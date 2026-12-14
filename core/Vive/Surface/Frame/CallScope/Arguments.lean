@@ -266,6 +266,8 @@ def arithmeticInput : Expr → Bool
 
 private def contextualNumber (e : Expr) := contextualInteger e || contextualFloat e
 
+def scalarInputSyntax (e : Expr) := booleanSyntax e || contextualNumber e
+
 /-- Only a concrete formal supplies storage in the caller. An abstract
     parameter can have the same spelling as an unrelated local type.
     A sibling or result can still give a contextual expression its precision. -/
@@ -273,7 +275,7 @@ def Callable.inputType? (c : Callable) (s : Callables) (shapes : RecordShapes) (
     (hint : Option String) : Option String := do
   let declared := if f.type.isNone && !c.consumesValue f then some "word" else c.inputHint f
   let target ← hint <|> if booleanSyntax e then some "bool" else declared
-  if declared.isSome && target != "word" && (booleanSyntax e || contextualNumber e) then
+  if declared.isSome && target != "word" && scalarInputSyntax e then
     return shapes.numberType s.storageType? target
   if some target == declared then return target
   let some carrier := shapes.scalar? target | declared
@@ -282,13 +284,10 @@ def Callable.inputType? (c : Callable) (s : Callables) (shapes : RecordShapes) (
       (arithmeticInput e || (e matches .call {text := "if word", ..} _) || contextualInteger e) then some target
   else declared
 
-def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.Formal) : Expr → Bool
+def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool
   | .call .. | .unary {text := "..", ..} (.literal _ 0) => true
-  | .propagate _ e => c.needsContext shapes f e
-  | e =>
-    let numeric := arithmeticInput e || (decimalAtom? e).isSome
-    contextualNumber e || (computedInput e && c.mode f == .take) ||
-      (numeric && (c.inputHint f).all fun ty => shapes.fixedInteger ty || (shapes.floatName? ty).isSome)
+  | .propagate _ e => c.needsContext f e
+  | e => arithmeticInput e || contextualNumber e || (computedInput e && c.mode f == .take)
 
 namespace Callables
 

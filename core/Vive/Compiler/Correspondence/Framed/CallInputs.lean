@@ -294,8 +294,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let detach := c.detachesValue f && !(complete && (arg.term matches .name _))
   let operand := if grant.isSome then arg.readAs grant
     else if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else if let some ty := c.inputType? ctx.calls scope.shapes arg.term f hint then arg.pass ty hint
-    else arg.readAs none hint
+    else do
+      let some ty ← (scope.operandContext ctx).inputReceiver? c arg.term f hint | arg.readAs none hint
+      arg.pass ty hint
   let slot ← inputSlot operand (detach || later)
   let value := slot.1
   let actual ← typeOf value

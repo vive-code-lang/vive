@@ -80,9 +80,11 @@ private def OperandContext.scalarLoan? (ty : String) : Option String := do
 private abbrev Callables.writtenArguments (s : Callables) :=
   AliasScope.writtenArguments s.aliasScope s.parameters
 
-private def Callables.readsScalar (s : Callables) (c : Callable) (f : Source.Formal) :=
-  (c.mode f matches .read | .value) &&
-    (f.type.bind (s.formalType? c)).any (fun ty => ty.isScalar || (ty matches .var _))
+private def scalarRead (ty : Core.Ty) := ty.isScalar || (ty matches .var _)
+
+private def Callables.readType? (s : Callables) (c : Callable) (f : Source.Formal) : Option Core.Ty := do
+  guard (c.mode f matches .read | .value)
+  f.type.bind (s.formalType? c)
 
 private def NamedConstructor.spelling (c : NamedConstructor) :=
   (c.written? <|> c.tag).getD ".(...)"
@@ -269,7 +271,7 @@ private def OperandContext.aliasInput? (h : OperandContext m) : Expr → m (Opti
     for (f,e,source) in slots do
       unless f.type.any (needsTypeArgument c.typeParams) do continue
       let some actual ← if let some x := source then h.aliasInput? x.val else pure (h.declared e) | continue
-      let actual := if h.calls.readsScalar c f then (h.scalarLoan? actual).getD actual else actual
+      let actual := if (h.calls.readType? c f).any scalarRead then (h.scalarLoan? actual).getD actual else actual
       provided := provided.push (e,actual,(f,actual))
     let param := fun (f : Source.Formal) => do
       let .var p ← f.type.bind (h.calls.formalType? c) | none
@@ -395,6 +397,21 @@ private def OperandContext.atWidth (k : Evidence) (ty : String) : Evidence :=
 
 @[inline] def OperandContext.contextualCall (e : Expr) : m Bool := do
   return (← h.callEvidence e).floatContext e
+
+/-- The expected argument keeps its type spelling. A word receiver can
+    encode a Boolean result. Untyped arithmetic or a choice can initialize
+    a temporary at the precision of a borrowed scalar. -/
+@[inline] def OperandContext.inputReceiver? (c : Callable) (e : Expr) (f : Source.Formal)
+    (hint : Option String) : m (Option String) := do
+  let ty := c.inputType? h.calls h.shapes e f hint
+  let choice := e matches .call {text := "if word", ..} _
+  if arithmeticInput e || choice then
+    if let some target := ty <|> hint then
+      let loan := h.scalarLoan? target
+      if choice && h.shapes.isWord (loan.getD target) then return some "word"
+      if let some scalar := loan then
+        unless (← h.callEvidence e) matches .typed do return some scalar
+  return ty
 
 /-- A scalar slot preserves the width and written arguments of a
     computed operand. A call can accept the result hint directly. -/
@@ -687,21 +704,34 @@ private def OperandContext.lendsResult (h : OperandContext m) :
     return (out.type.bind (h.calls.formalType? c) matches some (.ref _))
   | _ => pure false
 
-/-- Keep the referent of a shared scalar and the written type
-    arguments of a computed scalar input. -/
+/-- A scalar can have fixed storage even while its type arguments are
+    open. Keep a matching spelling and lend or widen at that precision. -/
 private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α) : m (Option String) := do
   let e := h.term x
   if (e matches .unary ..) && !arithmeticInput e then return none
-  if let some ty := h.declared e then return h.toOperandContext.scalarLoan? ty
-  if arithmeticInput e && h.calls.erasesArguments && h.calls.readsScalar c f then
-    return ← h.typedPeer? x
-  let applied := (e matches .call .. | .propagate .. | .field .. | .index ..) && f.type.any fun t =>
-    t.back == '>' && (h.calls.formalType? c t).any Core.Ty.isScalar
-  unless applied do
-    unless ← h.toOperandContext.lendsResult e do return none
-  let ty ← h.ordinary x
-  if applied && h.calls.hasArguments ty && h.shapes.isScalar ty then return some ty
-  return h.toOperandContext.scalarLoan? ty
+  let some formal := h.calls.readType? c f | return none
+  if let .ref t := formal then
+    unless t.isScalar && c.needsContext f e do return none
+    return some (h.calls.spelling (if scalarInputSyntax e then t else formal))
+  unless scalarRead formal do return none
+  let applied := formal.isScalar && f.type.any (·.back == '>')
+  let precision := if applied && c.needsContext f e then some (h.calls.spelling formal) else none
+  let declared := h.declared e
+  let computed := e matches .call .. | .propagate .. | .field .. | .index ..
+  let arith := arithmeticInput e && h.calls.erasesArguments
+  let some ty ← if declared.isSome then pure declared
+    else if arith then h.typedPeer? x
+    else if (computed && applied) || (← h.toOperandContext.lendsResult e) then
+      some <$> h.ordinary x
+    else pure none | return precision
+  let loan := h.toOperandContext.scalarLoan? ty
+  if applied then
+    if computed && loan.isSome then
+      unless (← h.toOperandContext.evidence e) matches .typed do return some (h.calls.spelling formal)
+    if let some actual := h.shapes.scalar? (loan.getD ty) then
+      if (scalarFit actual formal false).promotion?.isSome then return some (h.calls.spelling formal)
+      if computed && h.calls.hasArguments ty && loan.isNone then return some ty
+  return if arith then some ty else loan <|> precision
 
 private def OperandHints.scalarInputs (c : Callable) (param : String) (inputs peers : List (Source.Formal × α))
     (hints : Std.HashMap String String := {}) : m (PeerWidth (Source.Formal × α)) := do
@@ -907,11 +937,10 @@ def OperandHints.nestedHints
   let mut known := #[]
   let mut hints := {}
   for (f,x) in inputs do
-    unless h.calls.readsScalar c f do continue
     let some elem ← h.scalarInput? c f x | continue
     hints := hints.insert f.name elem
   if let [(f,x)] := inputs then
-    if !hints.isEmpty || results.all Option.isNone || !c.needsContext h.shapes f (h.term x) then return hints
+    if !hints.isEmpty || results.all Option.isNone || !c.needsContext f (h.term x) then return hints
   let typed := if hints.isEmpty then h else h.valuePeers
   for (param,peers) in h.calls.peerGroups c c.typeParams inputs do
     let some (first,_) := peers.head? | continue
@@ -924,7 +953,7 @@ def OperandHints.nestedHints
       known := known.push (first,t)
       for (f,_) in promoted do hints := hints.insert f.name t
   if known.size == c.typeParams.length then return hints
-  unless inputs.any (fun (f,x) => c.needsContext h.shapes f (h.term x) && (c.inputHint f).isNone) do return hints
+  unless inputs.any (fun (f,x) => c.needsContext f (h.term x) && (c.inputHint f).isNone) do return hints
   for (f,x) in inputs do
     if let some ty := hints[f.name]? <|> h.declared (h.term x) then known := known.push (f,ty)
     else if (h.term x matches .window .. | .unary {text := "edit", ..} (.window ..)) &&
@@ -951,7 +980,7 @@ def OperandHints.nestedHints
       let .ok instance_ := h.calls.inferStorage c known complete | return hints
       resolved := instance_
   for (f,x) in resolved.inputs.zip args do
-    if !hints.contains f.name && resolved.needsContext h.shapes f (h.term x) then
+    if !hints.contains f.name && resolved.needsContext f (h.term x) then
       if let some ty := resolved.inputType? h.calls h.shapes (h.term x) f (resolved.inputHint f) then
         hints := hints.insert f.name ty
   return hints
@@ -1014,7 +1043,7 @@ def OperandHints.producedType? (place : String → String) (c : Callable) (argum
           return some first
     let mut p := {}
     for (f,x) in inputs do
-      let source := if h.calls.readsScalar c f then h.valuePeers else h
+      let source := if (h.calls.readType? c f).any scalarRead then h.valuePeers else h
       let ty ← (known[f.name]?).elim (source.ordinary x) pure
       p ← h.addPeer p x (f,ty)
     let .ok instance_ := h.calls.inferExpression c p.typed none (defaults := p.defaults) | return none

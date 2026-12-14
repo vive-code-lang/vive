@@ -1495,6 +1495,16 @@ With `[c,b,a][2]` it infers `P = f64`. If `c` instead has type
 `Other<f32>` from `type Other<I> = word`, `[c,b,a][2]` keeps
 `Other<f32>`. That spelling supplies no argument to `Label<P>`.
 
+Specializing one input can fix the storage of another. Given
+`type Byte<K> = u8` and `fn read<K>(k:K, v:&Byte<K>):&Byte<K>@v => &v`,
+a `word` argument for `k` fixes `K`. With `fn id<T>(x:T):T => x`,
+`read(k, if p then 255 else id(255)? +% 1)?` lends a temporary
+holding 255 or 0. The open call and the addition use byte precision.
+Choosing between `read(k, 255)?` and `read(k, id(255)? +% 1)?`
+keeps the selected reference. An existing loan keeps its referent
+type. A Boolean choice can initialize a fresh word with 0 or 1.
+A value input with fixed integer storage can widen a typed argument.
+
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1)?)` returns 0.
 `sum(u8(255), u16(1))?` and `sum<word>(u8(255), 1)?` return 256.

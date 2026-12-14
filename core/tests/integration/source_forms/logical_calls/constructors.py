@@ -415,6 +415,31 @@ pub fn caller(n:word) -> value first second:word
         assert observe(fn, 77) == (0x429A0000, 0x4B800000, 0x4170000010000000)
         self.check_framed("sourceProgram")
 
+    def test_applied_input_uses_its_storage_after_a_peer_fixes_the_parameter(self):
+        fn = self.export("""type Byte<K> = u8
+type Count<K> = u16
+fn id<T>(x:T):T => x
+fn read<K>(k:K, v:&Byte<K>):&Byte<K>@v => &v
+fn bit(v:&word):&word@v => &v
+fn save<K>(k:K, v:Count<K>):Count<K> => v
+fn hold<K>(k:K, v:&K):&K@v => &v
+pub fn caller(p:bool, n:word) -> count bits flag:word
+  r := if p then read(n, 255)? else read(n, id(255)? +% 1)?
+  v:u8 := r
+  w := save(n, v)?
+  key:f32 := 0.0
+  a := if p then hold(key, id(16777216.0)? + 1.0)? else hold(key, 16777217.0)?
+  x:f32 := a
+  z:bool := !p
+  b := bit(if n == 0 then p else id(z)?)?
+  z = p
+  return word(w), x.bits, b
+""", [c.c_bool, c.c_uint64])
+        assert observe(fn, True, 0) == (255, 0x4B800000, 1)
+        assert observe(fn, False, 0) == (0, 0x4B800000, 0)
+        assert observe(fn, False, 1) == (0, 0x4B800000, 1)
+        self.check_framed("sourceProgram")
+
     def test_scalar_arguments_can_come_from_different_inputs(self):
         fn = self.export("""type Flag<I> = bool
 type Key<P,T> = T

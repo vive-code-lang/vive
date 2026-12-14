@@ -799,6 +799,12 @@ elements or choice arms with the selected scalar storage, Surface keeps
 the first written application. Later calls match that spelling against
 their input types.
 
+After a peer fixes an open parameter, a computed numeric
+argument can initialize storage of the formal's referent type.
+When a choice retains a reference to that argument, the shared
+slot for its lender uses the same referent. A Boolean choice can
+supply a word value or initialize fresh borrowed word storage.
+
 A Surface call evaluates arguments in source order. Taking arguments must identify distinct live duties by lexical binding and still be available when every actual is ready. A nested call that produces an owning argument gives the caller temporary custody until transfer. A failing argument or window check before transfer leaves cleanup with the caller. After entry the callee owns the transferred duties, including during input range checks. A retained loan never becomes an implicit cleanup target.
 
 An owning value, including a nested call result or constructed alternative, moves as its checked nominal place. The caller retains temporary custody until all arguments are ready. Public visibility leaves provider and finalizer authority with the defining module. [Owning result rules](../../surface/spec/SPEC.md#s-module-012)

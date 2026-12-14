@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.OperandHints
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.State
 
-namespace Vive.Surface.Frame.Callables
+namespace Vive.Surface.Frame
+
+variable {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
 
 private def choiceArms : Expr → List Expr → List Expr
   | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => choiceArms a (choiceArms b rest)
@@ -15,14 +17,16 @@ private def longer (a b : Lenders) := if a.length < b.length then b else a
 
 /-- A nested result retains its lenders. Visit those inputs before
     reserving the slot for the result itself. -/
-private partial def loanInputs {m} [Monad m] (calls : Callables) (shapes : RecordShapes)
-    (resolve : Expr → m (Option (Callable × List Expr))) (hint : Expr → m String)
-    (term : Expr) (acc : Lenders) : m Lenders := do
+private partial def loanInputs (h : OperandHints m Expr)
+    (resolve : Expr → m (Option (Callable × List Expr)))
+    (term : Expr) (result : String) (acc : Lenders) : m Lenders := do
   if term matches .call {text := "if word", ..} ⟨[_,_,_]⟩ then
     let row ← (choiceArms term []).foldlM (fun best arm => do
-      return longer best (← loanInputs calls shapes resolve hint arm [])) []
+      return longer best (← loanInputs h resolve arm result [])) []
     return row.reverse.zipIdx.foldl (fun xs ((_,kind),i) => (.parent term.site i,kind) :: xs) acc
   let some (c,actuals) ← resolve term | return acc
+  let calls := h.calls
+  let mut widths := none
   let parents := calls.resultLenders c
   let mut grants := acc
   let mut names : List String := []
@@ -36,22 +40,29 @@ private partial def loanInputs {m} [Monad m] (calls : Callables) (shapes : Recor
     let declared := if c.typeParams.isEmpty then f.type.filter calls.reborrows else none
     if let .unary {text := "&", ..} src := arg then
       unless (fieldPath src).1 matches .name .. | .index .. do continue
-      let kind ← declared.elim (hint arg) pure
+      let kind ← declared.elim (h.ordinary arg) pure
       grants := (.input arg.site f.name,kind) :: grants
       continue
-    let kind := unanchored (← hint arg)
+    let kind := unanchored (← h.ordinary arg)
     let produced := arg matches .propagate .. | .call ..
     if calls.reborrows kind then
       if repeated then
         grants := (.view arg.site f.name,kind) :: grants
         continue
       unless produced do continue
-      grants ← loanInputs calls shapes resolve hint arg grants
+      grants ← loanInputs h resolve arg kind grants
       grants := (.input arg.site f.name,kind) :: grants
     else if f.type.any calls.reborrows then
-      if produced && !calls.canForget shapes kind then
+      if produced && !calls.canForget h.shapes kind then
         grants := (.input arg.site f.name,kind) :: grants
-      let refType := declared.getD ("ref<" ++ kind ++ ">")
+      let mut refType := declared.getD ("ref<" ++ kind ++ ">")
+      -- A sole scalar lender of the result's type already fits.
+      if declared.isNone && c.needsContext f arg && h.shapes.isScalar kind &&
+          !((parents matches [_]) && calls.inlineResult refType result) then
+        if widths.isNone then widths := some (← h.nestedHints c actuals [some result])
+        if let some ty := c.inputHint f <|> widths.bind (fun xs => xs[f.name]?) then
+          let expected := if calls.reborrows ty then ty else "ref<" ++ ty ++ ">"
+          unless calls.inlineResult refType expected do refType := expected
       grants := (.view arg.site f.name,refType) :: grants
   return grants
 
@@ -70,15 +81,16 @@ private def slotOrder (calls : Callables) (types kinds : List String) : Option (
 
 /-- Reserve shared slots for loans that can back the selected result.
     A shorter arm lends through remaining slots of the result type. -/
-def choiceLenders? {m} [Monad m] (calls : Callables) (shapes : RecordShapes) (prior : Option ChoiceLenders)
+def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option ChoiceLenders)
     (e : Expr) (out ty : String) (resolve : Expr → m (Option (Callable × List Expr)))
-    (hint : Expr → m String) (fresh : String → m String) :
+    (fresh : String → m String) :
     m (Option ChoiceLenders) := do
   if prior.any (·.result == out) then return prior
   let arms ← (choiceArms e []).mapM fun arm => do
-    return (arm.site,(← loanInputs calls shapes resolve hint arm []).reverse)
+    return (arm.site,(← loanInputs h resolve arm ty []).reverse)
   let row := arms.foldl (fun best (_,xs) => longer best xs) []
   if row.isEmpty then return none
+  let calls := h.calls
   let types := row.map Prod.snd
   let rows := arms.map fun (_,xs) => xs.map Prod.snd ++ List.replicate (types.length - xs.length) ty
   let same := rows.all (· == types)
@@ -102,4 +114,4 @@ def choiceLenders? {m} [Monad m] (calls : Callables) (shapes : RecordShapes) (pr
     orders.zipWith (fun order arm => plan (order.map fun i => available[i]!) arm) arms
   return some ⟨out,plans.flatMap Prod.fst,plans.filterMap Prod.snd⟩
 
-end Vive.Surface.Frame.Callables
+end Vive.Surface.Frame

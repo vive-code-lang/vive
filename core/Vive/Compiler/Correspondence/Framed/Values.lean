@@ -428,8 +428,9 @@ private def selectValue (e : Expr) (site : Site) (test : Term)
   let calls := (← read).calls
   let some ty := kind.filter calls.reborrows | conditional site test yes no out
   let prior := (← get).choiceLenders?
-  let some p ← calls.choiceLenders? (← read).source.environment.shapes prior e out (Surface.Frame.unanchored ty)
-    lenderCall? lenderType (temporary ·) | conditional site test yes no out
+  let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
+  let some p ← hints.choiceLenders? prior e out (Surface.Frame.unanchored ty)
+    lenderCall? (temporary ·) | conditional site test yes no out
   let arm := fun (arg : Input) => do
     let some arm := p.arms.lookup arg.term.site | arg.readAs (some out)
     unless arm.aliases.isEmpty do
