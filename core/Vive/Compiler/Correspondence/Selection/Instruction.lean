@@ -69,7 +69,7 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
     let .view _ outer := (Check.slotAt d parent).ty | none
     let geometry ← match (Check.slotAt d dst).ty with
       | .view _ elem => (ObjectShape.projection src.records (outer.subst args) (elem.subst args) pr.path).toOption
-      | .bytes | .mutbytes => (ObjectShape.selectWindow src.records (outer.subst args) none pr.path).toOption
+      | .bytes | .mutbytes | .packedBytes .. => (ObjectShape.selectWindow src.records (outer.subst args) none pr.path).toOption
       | _ => none
     return .project dst parent index geometry
   let place ← match op with

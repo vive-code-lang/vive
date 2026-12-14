@@ -132,8 +132,8 @@ def ResultPath.prepare? (p : ResultPath α) (edit := false) : Read (Option α) :
 structure Input where
   term : Expr
   eval : Option String → Read String
-  /-- Supply a receiving type without an output slot. -/
-  produce? : Option (Option String → Read String) := none
+  /-- Use the receiving slot or its expected type for contextual reads. -/
+  produce? : Option (Option String → Option String → Read String) := none
   sequence? : Option (Read (Option SequencePlace)) := none
   window? : Option WindowRead := none
   indexReads : Array (Read String) := #[]
@@ -180,8 +180,7 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
             | _ => x.eval none
           readInteger x.term.site out src r
           return out
-  if dst.isNone && expected.isSome then
-    if let some app := x.produce? then return ← app expected
+  if let some app := x.produce? then return ← app (if dst.isNone then expected else none) dst
   x.eval dst
 
 def Input.numberType (x : Input) : Read String := do

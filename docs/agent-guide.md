@@ -479,9 +479,9 @@ pub fn lengths(src:bytes cut:word) -> left right:word
 
 A `fn` infers a unique lender across field types. Choose `@src` or admit `@left|right`. Name lenders around unanchored edits of potentially owning records. Scoped positions require anchors.
 
-`fn prefix(row:&u8[4], n:word):bytes<u16be> => row[..n]` lends `n` octets. `fn first(rows:bytes[]):bytes => rows[0]` lends one row. Inference prefers windows, then references or `u8[]`, then tables. Keep lenders live.
+`fn prefix(row:&u8[4], n:word):bytes<u16be> => row[..n]` lends `n` octets. `fn first(rows:bytes[]):view<u8> => rows[0]` lends one row. Inference prefers windows, then references or `u8[]`, then byte tables, then slices of stored rows. Keep lenders live.
 
-Compute scalars before returning `src[start,size]`. `on fail fail src` lends the whole range. Call `read(row.flags)?` to lend an array field. To return that loan, declare `row:&Row`. `&compact<T>` lends unread elements.
+Compute scalars before returning `src[start,size]`. `on fail fail src` lends the whole range. Call `read(row.flags)?` to lend an array field. Return `row.flags` from `row:&Row` or `rows[i].flags` from `rows:Row[]`. `&compact<T>` lends unread elements.
 
 ### Know the unit of every index
 

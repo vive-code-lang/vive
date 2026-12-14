@@ -167,7 +167,7 @@ proc singleton<T> in rows:mutview<T> index:word out?:mutview<T>@rows ok = out er
 end
 
 fn history_of(edit rows:mutview<Entry>, i:word) -> values:mutview<i16>@rows
-  return rows[i].row.history[..]
+  return rows[i].row.history
 
 fn first_cell<T>(edit rows:mutview<T>) -> cell:view<T>
   return rows[..1]

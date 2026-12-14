@@ -21,8 +21,11 @@ def loanSource? (sources : List Field) : Option (Ty → Option String) := do
     if x.ty.isTypedView then typed := typed.alter x.ty fun prev => some (x :: prev.getD [])
   return fun ty =>
     if shared.isEmpty && ty.readsOctets then
-      let storage := refs.filter (·.ty.storedByteRoot)
-      unique (if storage.isEmpty then refs.filter (·.ty == .slice .bytes) else storage)
+      let direct := refs.filter (·.ty.directByteRoot)
+      if !direct.isEmpty then unique direct
+      else
+        let tables := refs.filter (·.ty == .slice .bytes)
+        unique (if tables.isEmpty then refs.filter (·.ty.storedByteRoot) else tables)
     else if ty.isTypedView then
       match (if ty.isExclusiveView then mutable else raw), typed.getD ty [] with
       | [], [] => unique (if ty.isExclusiveView then writable else shared)

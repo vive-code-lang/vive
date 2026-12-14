@@ -6078,14 +6078,16 @@ A [private expression](#s-infer-004) can infer both the result type and its lend
 | Result | Compatible inputs |
 | --- | --- |
 | Reference or slice | Any reference or slice, regardless of element type |
-| Byte, packed or typed window | Any byte or typed window, with exclusive access if the result is writable |
+| Byte, packed or typed window | A byte or typed window, with exclusive access if the result is writable. Shared octet results can also name the lenders below. |
 
 For a typed result, inference first considers byte carriers and typed inputs of the exact result type. If none qualify, a single remaining compatible window can lend the result. For example, a [projected array field](../../core/tests/integration/object_views/access.vive) can name its enclosing row as its lender. Naming a lender does not allow reinterpreting unrelated element layouts.
 
-For a plain read-only `bytes` result, consider windows first, shared
-references and `u8[]` second, then `bytes[]` tables. Inference uses
-the first nonempty group if it has one member. Explicit origins can
-name inputs across groups. The checker verifies each returned projection.
+For a shared `bytes`, `view<u8>` or packed byte result, consider windows
+first. If there are none, consider references and `u8[]`, then `bytes[]`
+tables, then slices of records, arrays, buffers, cursors, cells or slots.
+The first nonempty group must have exactly one candidate for inference.
+Explicit origins can name inputs across groups. The checker verifies
+each returned projection.
 
 Assigning a window or slice to a compatible result borrows the entire
 descriptor. This also works in a refusal handler. The
@@ -6122,8 +6124,15 @@ For example, `packet.flags` and `packet.flags[..]` lend the same array.
 The [packet readers](examples/observations.vive) use `packet:Packet`
 to pass the flags to a helper and `&Packet` to return the field on
 either exit. An explicit `&packet.flags` borrows the array before
-later arguments run. They cannot change its storage. Indexing a collection to
-find the record still checks the index.
+later arguments run. They cannot change its storage.
+
+With `rows:Packet[]`, return `rows[i].flags` as `bool[]@rows`.
+A slice of fixed arrays can likewise lend `rows[i]`. Each subscript
+runs once. A failed lookup refuses before the next subscript runs.
+An array destination still receives the array value. For an object
+view, a typed view destination selects the whole projected array.
+An [editable result](../../core/tests/integration/object_views/access.vive)
+requires a mutable parent and exclusive access to the selected field.
 
 A `bytes` result can borrow a named `u8[]`, `&u8[N]`, `&buffer<u8>` or
 `&compact<u8>` on either exit. Use the name or `src[..]` to lend the
@@ -6140,9 +6149,11 @@ declared lender. A writable window requires writable lenders.
 A [conditional between field cuts](../../core/tests/integration/object_views/access.vive)
 can infer the lenders and evaluates only the selected arm. The lenders
 can be incoming or local windows. Shared `bytes`, `view<u8>` and packed byte
-results can also borrow from references, octet slices and tables of bytes.
-Use `rows[i][..]` to reborrow a table row with another descriptor type.
+results can also borrow from stored octets or a table row.
 For example, `fn cells(src:u8[]):bytes<u16be>@src => src` lends the whole slice.
+[`marker`](examples/observations.vive) returns `rows[i]` from a slice of
+fixed arrays or `labels[i]` from a byte table. Both lend all the selected
+octets, including any tail shorter than a packed element.
 Intermediate projections can end, but every named lender MUST stay live
 through the last use of `part`. A local origin cannot let a loan into
 frame-owned storage escape.

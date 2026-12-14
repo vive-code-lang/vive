@@ -538,9 +538,13 @@ fn literal dst:mutbytes, pos -> result
   let (fields,holders) ← unit "record Row keys:word[2] backup:word[2] derive copy forget
 fn first(a b:word[]):word => a[0] +% b[0]
 fn pair(row:Row):word => first(&row.keys, row.backup)?
-fn again(src spare:&word[2]):word => first(&src, spare)?"
+fn again(src spare:&word[2]):word => first(&src, spare)?
+fn selected(rows:Row[], i j:word):word[]@rows => if i == 0 then rows[j].backup else rows[i].keys
+record Block repr C data:u8[5] rest:u8[5] derive copy forget
+fn codes(rows:view<Block>, i:word):bytes<u16le>@rows => rows[i].data"
   framedEdits (fileCatalog fields holders) holders
-    [("pair","keys","backup"),("pair","backup","keys"),("again","src","spare")]
+    [("pair","keys","backup"),("pair","backup","keys"),("again","src","spare"),
+     ("selected","j","i"),("selected","keys","backup"),("codes","data","rest")]
   let cells ← Source.load "tests/integration/objects/packets.vive"
   let storage ← IO.ofExcept (Compiler.fromFiles cells)
   framedEdits (fileCatalog cells storage) storage [("sample", "index", "0")]

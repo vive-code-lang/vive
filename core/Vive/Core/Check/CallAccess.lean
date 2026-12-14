@@ -63,8 +63,13 @@ theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
   cases t <;> try rfl
   case packedBytes w f => cases w <;> rfl
 
-/-- A shared reference may hold an octet array or a nested allocation. -/
-def Ty.storedByteRoot (t : Ty) := t matches .ref _ | .slice .octet
+/-- References and direct octet slices precede byte tables in inference. -/
+def Ty.directByteRoot (t : Ty) := t matches .ref _ | .slice .octet
+
+/-- A slice can retain the inline octets or allocations of a selected row. -/
+def Ty.storedByteRoot (t : Ty) := t.directByteRoot || match t with
+  | .slice row => (row matches .array .. | .named .. | .buf _ | .compact _ | .cell _ | .slots _)
+  | _ => false
 
 /-- Shared descriptors that interpret the existing octets of storage. -/
 def Ty.readsOctets (t : Ty) := t matches .bytes | .view false .octet | .packedBytes false _

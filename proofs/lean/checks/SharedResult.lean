@@ -4,11 +4,12 @@ import ViveProofs.Surface.Frontend
 import Lean
 
 open ViveProofs.Surface.SharedResult
-run_cmd for ty in ["bytes","view<u8>","bytes<u16le>"] do
+
+private def checkField (ty input selection : String) : Lean.Elab.Command.CommandElabM Unit := do
   let text := s!"record Row payload:u8[8]
-pub fn choose(head:&Row, rows:&slots<buffer<u8>>, use i n:word):{ty}@head|rows
+pub fn choose(head:{input}, rows:&slots<buffer<u8>>, use i n:word):{ty}@head|rows
   if use != 0
-    whole:{ty} := head.payload[..]
+    whole:{ty} := {selection}
     if use == 2 return whole
     return whole[1,n]
   return rows[i][..n]"
@@ -25,3 +26,8 @@ pub fn choose(head:&Row, rows:&slots<buffer<u8>>, use i n:word):{ty}@head|rows
     | _ => ins
   if (check graph (q.withCode code) 5).isOk then
     throwError "traced a result through a refused cell loan"
+
+run_cmd for ty in ["bytes","view<u8>","bytes<u16le>"] do
+  checkField ty "&Row" "head.payload[..]"
+  checkField ty "Row[]" "head[i].payload"
+  checkField ty "cell<buffer<u8>>[]" "head[i][0]"

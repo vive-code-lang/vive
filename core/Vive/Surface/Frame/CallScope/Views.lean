@@ -434,6 +434,22 @@ def wholeRead (s : Callables) (ty target : String) : Bool :=
     ((dst matches .slice _) || dst.readsOctets) &&
     ((source ()).bind s.storageType?).any fun src => wholeLoan (.ref src) dst
 
+/-- Select how an indexed sequence or byte descriptor lends its contents. -/
+def indexedLoan? (s : Callables) (target : Option String) (src : String) (view : Bool) : Option ElementKind := do
+  let ty ← target
+  guard (ty != "word" && ty != src && unanchored ty != src)
+  let dst ← s.storageType? ty
+  guard (dst.isWindow || (dst matches .slice _))
+  let item ← s.storageType? src
+  if view then
+    guard (dst.isWindow && (item matches .array ..))
+    return .view
+  if item == .bytes then
+    guard (dst != .bytes && dst.readsOctets)
+    return .descriptor
+  guard (wholeLoan (.ref item) dst)
+  return .resident
+
 /-- A complete cut in the descriptor's units needs no bound calculation. -/
 def wholeCut (parent first count : Expr) (src dst : Core.Ty) (stride : Nat) : Bool :=
   entireWindow first count && stride == 1 &&

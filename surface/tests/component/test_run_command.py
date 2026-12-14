@@ -223,6 +223,12 @@ pub fn other():word
                 self.assertEqual(run("enabled", json.dumps(key)), dict(status="ok", result=True))
                 self.assertEqual(run("enabled", json.dumps(row)), dict(status="err", result=None))
                 changed = dict(row, flags=[False, True])
+                self.assertEqual(run("row_flags", json.dumps([[row, changed], 1])), dict(status="ok", result=[False, True]))
+                self.assertEqual(run("row_flags", json.dumps([[row, changed], 2])), dict(status="err", result=None))
+                inputs = [[[1, 2, 3]], ["hex:aa", "hex:baad", "hex:"]]
+                for i, value in enumerate(("hex:010203", "hex:baad", "hex:")):
+                    self.assertEqual(run("marker", json.dumps([*inputs, i])), dict(status="ok", result=value))
+                self.assertEqual(run("marker", json.dumps([*inputs, 3])), dict(status="err", result=None))
                 self.assertEqual(run("flags", json.dumps([row, changed])), dict(status="ok", result=[False, True]))
                 self.assertEqual(run("flags", json.dumps([key, changed])), dict(status="err", result=None, error=[True, False]))
                 self.assertEqual(run("tail", json.dumps([[row, key, row], 1])),

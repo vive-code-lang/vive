@@ -817,6 +817,14 @@ In [`deque_run`](../bench/owned-collections/deque.vive), either arm of
 an `if` expression pops a `Value`. The reader infers that result type
 from the type of `edit queue` in each arm.
 
+For an indexed result such as `return rows[j].keys`, the receiving type
+selects an array value, a loan of the stored sequence or an object-view
+projection. The [reader](../Vive/Compiler/Correspondence/Framed/Storage.lean)
+tracks the indices and field path. A packed projection uses the
+[byte geometry](../Vive/Compiler/Correspondence/Selection/Instruction.lean)
+of the selected field. The [origin checks](../../proofs/lean/checks/SharedResult.lean)
+also follow the loan through a cell that owns a buffer.
+
 For a [tuple assignment](../tests/integration/place_values/values.vive)
 such as `pos, part = segment(data, pos)?`, the call can place the borrowed
 `part` directly in its destination while staging the new `pos` elsewhere.

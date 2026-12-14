@@ -72,12 +72,28 @@ private def Evaluator.withPackedRead (eval : Evaluator) (source index : Expr) (o
       return
   eval.withPackedView source false access
 
+private def Evaluator.lendCell? (eval : Evaluator) (e : Expr) (dest : Option String)
+    (src : String) (view : Bool) (path? : Option IndexedPath := none) : Compile (Option String) := do
+  if src == "word" || dest.isNone then return none
+  match (← get).calls.indexedLoan? (← dest.bindM placeType) src view with
+  | none => return none
+  | some .view =>
+    let path ← path?.elim (indexedPath? e) (pure ∘ some)
+    let some w ← path.bindM IndexedPath.arrayWindow? | return none
+    return some (← w.openView e.site eval.coordinateInput false dest none)
+  | some .descriptor => return some (← assignSlot e.site dest (← eval.value e))
+  | some .resident =>
+    let loan ← eval.value (.unary (e.site.token "&") e)
+    return some (← assignSlot e.site dest loan)
+
 private def Evaluator.readPath (eval : Evaluator) (e : Expr) (path : IndexedPath) (dest : Option String) : Compile String := do
+  let view := path.steps[0]?.any (·.kind == "view")
+  if let some loan ← eval.lendCell? e dest path.ty view (some path) then return loan
   let out ← match dest with | some d => pure d | none => freshSlot path.ty
   -- Each loan checks its outer coordinate before the next index runs.
   -- Copy the parent only if a later index could replace its storage.
   if (← lastInputEdit path.steps IndexedStep.index (editsStorage true e)) == 0 then
-    if path.steps[0]?.any (·.kind == "view") then
+    if view then
       let place ← resolvePlace (e.site.token "[") path.base
       let root := String.intercalate "." (place.root :: place.fields)
       accessView e.site root path.ty path.steps (fun _ idx => eval.coordinateInput idx) .read out
@@ -162,6 +178,9 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let from_ ← bindingType parent
   let calls := (← get).calls
   let requested := target.bind calls.storageType?
+  if !(e matches .unary ..) && (requested matches some (.slice _)) &&
+      Callables.entireWindow first count && ((fieldPath parent).1 matches .index ..) then
+    if let some loan ← eval.lendCell? parent dest from_ false then return loan
   let some source := calls.storageType? from_ | invalidWindow site from_
   let some (op,window) := Callables.typedWindow? source (e matches .unary ..) requested
     | invalidWindow site from_
@@ -260,6 +279,7 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
   let declared ← fieldType? base
   if let some ty := declared then
     if let some (kind,elem) := (← get).shapes.indexed? ty then
+      if let some loan ← eval.lendCell? e dest elem (kind == "view") then return loan
       let place ← resolvePlace (s.token "[") base
       let root ← if place.fields.isEmpty then pure place.root else place.borrow (s.token "[") none
       let out ← match dest with | some d => pure d | none => freshSlot elem

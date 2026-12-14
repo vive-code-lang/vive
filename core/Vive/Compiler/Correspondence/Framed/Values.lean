@@ -379,6 +379,13 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
   let resolve := bitSlice? root.toInput first count
   let selected := fun dst => do
     if let some bits ← resolve then return ← bits.eval dst
+    if window.entire && !root.coordinates.isEmpty then
+      if let some p ← selected? base then
+        let calls := (← read).calls
+        let target ← dst.bindM typeOf
+        if !p.view && (target.bind calls.storageType? matches some (.slice _)) &&
+            (calls.indexedLoan? target p.ty false matches some .resident) then
+          return ← root.toInput.readAs dst
     window.open site false dst
   {scalar e selected with window? := some window, scalarWindow? := some resolve}
 

@@ -3393,7 +3393,7 @@
       "kind": "positive",
       "check": "check",
       "run": false,
-      "note": "The readers lend arrays, fields, unread cursor ranges and windows on either exit. A helper borrows the array field of a read-only record.",
+      "note": "The readers lend arrays, fields, unread cursor ranges and windows on either exit. A helper borrows a read-only record’s field. A slice lends the selected row’s flags. The marker lends packed bytes from either a fixed array or a byte table.",
       "contracts": [
         "VC-003",
         "VC-005"

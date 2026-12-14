@@ -225,7 +225,7 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
   if let some (t, args) := invocation arg.term then
     if let some app := arg.produce? then
       if (← callee? t args[0]?).isSome || (← constructorType? t hint).isSome then
-        return ← app hint
+        return ← app hint none
   let ty ← hint.elim (arg.typeHint) pure
   arg.readAs (some (← temporary ty))
 

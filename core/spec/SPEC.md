@@ -1131,7 +1131,7 @@ The actual can be the whole place or a window `data[first,count]`. Bounds and se
 
 A shared `bytes`, `view<u8>` or packed byte result may borrow a row of a
 retained `slice<bytes>` and name that table as its origin.
-It may also name a retained reference or `slice<u8>` as its origin. The projection may follow references to a byte array, a byte buffer or the unread suffix of a compaction cursor, including a place in an occupied indexed slot. The selected octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way.
+It may also name a retained reference, a `slice<u8>` or a slice of records, arrays, buffers, cursors, cells or slots. The projection may follow references to a byte array, a byte buffer or the unread suffix of a compaction cursor, including a place in an occupied indexed slot. The selected octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way.
 
 A local window can name its compatible incoming or local lenders.
 For example, `part:mutview<word>@left|right` can borrow a projected
@@ -1245,6 +1245,9 @@ from the first unread element. To lend the whole field, use
 `borrow.place src batch pending` then `borrow.place child src`.
 A shared descriptor argument may name a visible array, buffer or cursor
 field of a read-only product input. The loan leaves the product intact.
+An [indexed result](../../surface/spec/examples/observations.vive) can
+first select a row with `slice.get` and lend one of its array fields.
+A typed object view projects the array with `view.project`.
 
 For a shared raw, typed octet or packed destination, `borrow.place` can
 lend all initialized octets of a named `slice<u8>`, octet array or octet

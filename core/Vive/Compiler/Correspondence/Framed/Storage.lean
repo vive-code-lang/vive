@@ -325,9 +325,17 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
   load e.site base.term pos.coordinateInput dst pos.term.bytePosition?.isSome
 
 private def readPlace (affects : Bool → Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
-    (dst : Option String) : Read String := do
+    (dst : Option String) (contextual := false) : Read String := do
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
-  if let some p ← selected? e then return ← selectedRead (affects true e) e.site p base index coordinates dst
+  if let some p ← selected? e then
+    let value := selectedRead (affects true e) e.site p base index coordinates
+    if contextual && dst.isSome then
+      match (← read).calls.indexedLoan? (← dst.bindM typeOf) p.ty p.view with
+      | some .view => return ← (wholeArray e p coordinates).eval dst
+      | some .descriptor => return ← put e.site dst (← value none)
+      | some .resident => return ← put e.site dst (← borrowPath e.site e.site p coordinates none)
+      | none => pure ()
+    return ← value dst
   readField affects e base index coordinates dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
@@ -345,9 +353,11 @@ abbrev IndexEffects := Context → Environment → Bool → Expr → Expr → Bo
 def selectionWith (affects : IndexEffects) (e : Expr) (base : Term) (index : Option Input) : Term :=
   let coordinates := index.elim base.coordinates base.coordinates.push
   let whole := if index.isSome then none else some (base.element?.getD base.toInput)
-  let eval (dst : Option String) : Read String := fun ctx s =>
-    ((readPlace (affects ctx s) e base index coordinates dst).run ctx).run s
-  {scalar e eval with coordinates, element? := whole,sequence? := some (sequencePlace e coordinates)}
+  let select (contextual : Bool) (dst : Option String) : Read String := fun ctx s =>
+    ((readPlace (affects ctx s) e base index coordinates dst contextual).run ctx).run s
+  {scalar e (select false) with
+    coordinates, element? := whole, sequence? := some (sequencePlace e coordinates),
+    produce? := if coordinates.isEmpty then none else some (fun _ => select true)}
 
 def CapturedLookup (e : Expr) (snapshot : Bool) (dst : String) (s : Environment) :=
   ∃ q ∈ s.program.lookups.toList, q.expr = e ∧ q.snapshot = snapshot ∧ q.output = dst
@@ -392,7 +402,7 @@ private theorem selection_run {affects : IndexEffects} (base : Term) (pos : Opti
   simp only [selectionWith,scalar,scalarInput,ReaderT.run,StateT.run] at ran
   change ((readPlace (affects ctx state) e base pos
     (pos.elim base.coordinates base.coordinates.push) target).run ctx).run state = .ok (dst,out) at ran
-  simpa only [readPlace,pure_bind,bind_pure,read_step host,read_step typed] using ran
+  simpa only [readPlace,Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure,read_step host,read_step typed] using ran
 
 theorem selection_recorded {affects : IndexEffects} (base : Term) (pos : Input)
     (host : ((hostPath? e).run ctx).run state = .ok (none,next))
