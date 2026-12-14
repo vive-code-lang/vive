@@ -13,13 +13,13 @@ theorem selected (h : select fast text = some code) : interpret fast text = some
   cases found : Vive.C.Scalar.Lexer.functionSource text with
   | none => simp [select,sw,found] at h
   | some raw =>
-    cases got : read (raw.splitOn "\n") with
+    cases got : read (Vive.Source.Rows.fields raw).toList with
     | none => simp [select,sw,found,got] at h
     | some tree =>
       have run := evaluates (fast := fast) tree.val
       rw [tree.property] at run
       simp [select,sw,found,got] at h
-      simp [interpret,sw,found,run,h]
+      simp [interpret,Vive.C.Scalar.Header.activeText,Vive.C.Scalar.Header.activeLines,sw,found,run,h]
 
 private theorem many (texts : List String) (h : texts.mapM (select fast) = some out) :
     texts.mapM (interpret fast) = some out := by

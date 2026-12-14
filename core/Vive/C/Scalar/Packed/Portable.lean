@@ -45,8 +45,8 @@ def profile (vector : Bool) : String → Option Bool
 
 /-- The indexed reader starts after the exact two-word formal list. -/
 def lines (vector : Bool) (name text : String) : Option (List String) := do
-  let source ← Header.preprocessing (profile vector) [] [] (text.splitOn "\n")
-  let head :: rest := (source.splitOn "\n").map String.trim | none
+  let source ← Header.activeLines (profile vector) text
+  let head :: rest := source.map String.trim | none
   let [.name "static",.name "inline",.name "uint64_t",.name fn,.symbol "(",
     .name "uint64_t",.name "a",.symbol ",",.name "uint64_t",.name "b",.symbol ")",.symbol "{"] ←
     Lexer.tokenize head | none

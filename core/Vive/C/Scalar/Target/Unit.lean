@@ -20,13 +20,13 @@ def switches := hasDirective (opening · |>.isSome)
 def select (fast : Bool) (text : String) : Option String := do
   unless switches text do return text
   let source ← Lexer.functionSource text
-  let tree ← read (source.splitOn "\n")
+  let tree ← read (Source.Rows.fields source).toList
   return String.intercalate "\n" (tree.val.active fast)
 
 def interpret (fast : Bool) (text : String) : Option String := do
   unless switches text do return text
   let source ← Lexer.functionSource text
-  Header.preprocessing (condition fast) [] [] (source.splitOn "\n")
+  Header.activeText (condition fast) source
 
 def compile (selectText : String → Option String) (u : TranslationUnit) : Option TranslationUnit := do
   return {u with definitions := ← u.definitions.mapM selectText}

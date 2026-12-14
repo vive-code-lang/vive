@@ -9,8 +9,8 @@ namespace Vive.C.Scalar
 namespace Header
 
 def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :
-    List String → Option String
-  | [] => if stack.isEmpty then some (String.intercalate "\n" selected.reverse) else none
+    List String → Option (List String)
+  | [] => if stack.isEmpty then some selected.reverse else none
   | line :: lines => do
     if let some b := condition line then return ← preprocessing condition (b :: stack) selected lines
     match line with
@@ -23,6 +23,12 @@ def preprocessing (condition : String → Option Bool) (stack : List Bool) (sele
     | _ =>
       guard (!line.startsWith "#")
       preprocessing condition stack (if stack.all id then line :: selected else selected) lines
+
+def activeLines (condition : String → Option Bool) (text : String) :=
+  preprocessing condition [] [] (Source.Rows.fields text).toList
+
+def activeText (condition : String → Option Bool) (text : String) :=
+  (activeLines condition text).map (String.intercalate "\n")
 
 /-- Select the first matching declaration through its closing line. -/
 private def declaration (header : String) (opens : Substring → Bool) (stop : String) : Option String := do
@@ -39,7 +45,7 @@ def functionText (header start : String) : Option String :=
 
 def source (condition : String → Option Bool) (header name : String) (returnType := "uint64_t") : Option String := do
   let text ← functionText header s!"static inline {returnType} {name}("
-  preprocessing condition [] [] (text.splitOn "\n")
+  activeText condition text
 
 -- Keep thunk creation and forcing separate so Lean lifts the thunk,
 -- leaving the lexer call out of the module initializer.
@@ -62,7 +68,7 @@ def complete (text : String) (tokens : Tokens) : Option Unit := do
 def layout (header tag fields stop : String) (profile : String → Option Bool := fun _ => none) : Option Unit := do
   let first := tag.toSubstring
   let text ← declaration header (· == first) stop
-  let text ← preprocessing profile [] [] (text.splitOn "\n")
+  let text ← activeText profile text
   complete (tag ++ " " ++ fields ++ " " ++ stop) (← Lexer.tokenize text)
 
 def structLayout (header name fields : String) (profile : String → Option Bool := fun _ => none) :=

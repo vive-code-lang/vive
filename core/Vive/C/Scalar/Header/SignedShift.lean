@@ -52,33 +52,29 @@ def macroToken (w : WordWidth) : Token → Token
   | .name name => if name == s!"INT{w.bits}_MAX" then .number (2^(w.bits-1)-1) else .name name
   | t => t
 
-private def expr := Scalar.Parser.expression {}
+open Read (named skip after accept arg)
 
-private def implementation (w : WordWidth) : Tokens → Option Implementation
-  | .name "if" :: .symbol "(" :: rest => do
-    let (test,.symbol ")" :: .name "return" :: rest) ← expr rest | none
-    let (yes,.symbol ";" :: .name "return" :: rest) ← expr rest | none
-    let (no,[.symbol ";",.symbol "}"]) ← expr rest | none
-    return .portable test yes no
-  | .name ty :: .name "value" :: .symbol ";" ::
-    .symbol "(" :: .name "memcpy" :: .symbol ")" :: .symbol "(" ::
-    .symbol "&" :: .name "value" :: .symbol "," :: .symbol "&" :: .name "bits" :: .symbol "," ::
-    .name "sizeof" :: .name "value" :: .symbol ")" :: .symbol ";" :: .name "return" :: rest => do
-    guard (CType.parse? ty = some (signed w))
-    let (result,[.symbol ";",.symbol "}"]) ← expr rest | none
-    return .native result
-  | _ => none
+private def implementation (w : WordWidth) : Read Implementation := do
+  if ← accept "if (" then
+    let test ← Scalar.Parser.expression {}
+    let yes ← arg ") return"
+    return .portable test yes (← arg "; return")
+  guard (CType.parse? (← named) == some (signed w))
+  return .native (← arg "value; (memcpy)(&value, &bits, sizeof value); return")
 
 def read (native : Bool) (name : String) (w : WordWidth) (text : String) : Option Function := do
-  let source ← Header.preprocessing (profile native) [] [] (text.splitOn "\n")
-  let tokens ← Lexer.tokenize source
-  let .name "static" :: .name "inline" :: .name result :: .name fn :: .symbol "(" ::
-    .name param :: .name "bits" :: .symbol "," :: .name "uint64_t" :: .name "amount" ::
-    .symbol ")" :: .symbol "{" ::
-    .name "const" :: .name "unsigned" :: .name "k" :: .symbol "=" :: tail := tokens | none
-  guard (fn == name && CType.parse? result == some (signed w) && CType.parse? param == some (unsigned w))
-  let (value,.symbol ";" :: rest) ← expr (tail.map (macroToken w)) | none
-  return ⟨value,← implementation w rest⟩
+  let source ← Header.activeText (profile native) text
+  Read.complete (do
+    let ty ← after "static inline" named
+    Read.equal named name
+    let param ← after "(" named
+    guard (CType.parse? ty == some (signed w) && CType.parse? param == some (unsigned w))
+    skip "bits, uint64_t amount) { const unsigned k ="
+    modify (List.map (macroToken w))
+    let value ← Scalar.Parser.expression {}
+    let impl ← after ";" (implementation w)
+    skip "; }"
+    return ⟨value,impl⟩) (← Lexer.tokenize source)
 
 end Parser
 

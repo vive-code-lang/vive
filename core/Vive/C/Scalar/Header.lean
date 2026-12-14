@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Execution
 import Vive.C.Scalar.Expressions
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Reader
 
 /-!
 # Reading scalar helper definitions from a supplied runtime header
@@ -96,75 +96,61 @@ private def formal : String → Option Formal
   | "uint32_t" => some .u32
   | _ => none
 
-private def params : Tokens → Option (List (String × Formal) × Tokens)
-  | .name ty :: .name name :: tok :: ts => do
-    guard (Lexer.identifier name)
-    let v := (name, ← formal ty)
-    match tok with
-    | .symbol ")" => return ([v],ts)
-    | .symbol "," =>
-      let (more,ts) ← params ts
-      return (v :: more,ts)
-    | _ => none
-  | _ => none
+open Read (skip accept named after)
+private def identifier : Read String := do
+  let id ← named
+  guard (Lexer.identifier id)
+  return id
 
-private def expr := Scalar.Parser.expression {intrinsics := true}
+private def param : Read (String × Formal) := do
+  let ty ← liftM (formal (← named))
+  return (← identifier,ty)
 
-private def assignment : Tokens → Option ((String × Expr) × Tokens)
-  | .symbol "++" :: .name id :: .symbol ";" :: ts => do
-    guard (Lexer.identifier id)
-    return ((id,.binary .add (.load (.outer (.name id))) (.literal .int 1)),ts)
-  | .name id :: .symbol op :: ts => do
-    guard (Lexer.identifier id)
-    let (x,.symbol ";" :: rest) ← expr ts | none
-    let current := Expr.load (.outer (.name id))
-    match op with
-    | "<<=" => return ((id,.binary .shl current x),rest)
-    | ">>=" => return ((id,.binary .shr current x),rest)
-    | _ => none
-  | _ => none
+private def expr : Read Expr := Scalar.Parser.expression {intrinsics := true}
+private def statement : Read Expr := expr <* skip ";"
 
-private def assignments : Nat → Tokens → Option (List (String × Expr) × Tokens)
-  | _,.symbol "}" :: ts => some ([],ts)
-  | k+1,ts => do
-    let (x,ts) ← assignment ts
-    let (more,tail) ← assignments k ts
-    return (x :: more,tail)
-  | 0,_ => none
+private def assignment : Read (String × Expr) := do
+  let inc ← accept "++"
+  let id ← identifier
+  let current := Expr.load (.outer (.name id))
+  if inc then
+    skip ";"
+    return (id,.binary .add current (.literal .int 1))
+  if ← accept "<<=" then return (id,.binary .shl current (← statement))
+  return (id,.binary .shr current (← after ">>=" statement))
 
-private def body : Nat → Tokens → Option (Body × Tokens)
-  | _+1,.name "return" :: ts => do
-    let (x,.symbol ";" :: tail) ← expr ts | none
-    return (.done x,tail)
-  | n+1,.name "if" :: .symbol "(" :: ts => do
-    let (test,.symbol ")" :: ts) ← expr ts | none
-    let (taken,tail) ← match ts with
-      | .symbol "{" :: ts => do
-        let (yes,.symbol "}" :: rest) ← body n ts | none
-        pure (yes,rest)
-      | .name "return" :: _ => body n ts
-      | _ => none
-    let (next,tail) ← body n tail
-    return (.branch test taken next,tail)
-  | n+1,.name "while" :: .symbol "(" :: ts => do
-    let (test,.symbol ")" :: .symbol "{" :: ts) ← expr ts | none
-    let (steps,ts) ← assignments n ts
-    let (next,tail) ← body n ts
-    return (.loop test steps next,tail)
-  | n+1,.name ty :: .name name :: .symbol "=" :: ts => do
-    guard (Lexer.identifier name)
-    let t ← CType.parse? ty
-    let (rhs,.symbol ";" :: ts) ← expr ts | none
-    let (more,rest) ← body n ts
-    return (.bind name t rhs more,rest)
-  | _,_ => none
+private def test : Read Expr := after "(" expr <* skip ")"
+
+private def body : Fuel → Read Body
+  | .done => failure
+  | .more next => do
+    match ← named with
+    | "return" => return .done (← statement)
+    | "if" =>
+      let cond_ ← test
+      let yes ← if ← accept "{" then body (next ()) <* skip "}" else
+        Body.done <$> after "return" statement
+      return .branch cond_ yes (← body (next ()))
+    | "while" =>
+      let cond_ ← test
+      let steps ← after "{" (Read.many assignment)
+      return .loop cond_ steps (← after "}" (body (next ())))
+    | ty =>
+      let t ← liftM (CType.parse? ty)
+      let id ← identifier
+      let rhs ← after "=" statement
+      return .bind id t rhs (← body (next ()))
 
 def parse (text name : String) (result := CType.u64) : Option (Function result) := do
-  let .name "static" :: .name "inline" :: .name ty :: .name fn :: .symbol "(" :: ts ← Lexer.tokenize text | none
-  guard (fn == name && CType.parse? ty == some result)
-  let (ps,.symbol "{" :: ts) ← params ts | none
-  let (b,[.symbol "}"]) ← body ts.length ts | none
-  return ⟨ps,b⟩
+  Read.complete (do
+    let ty ← after "static inline" named
+    guard (CType.parse? ty == some result)
+    Read.equal named name
+    let ps ← after "(" (TokenReader.parameters param)
+    skip "{"
+    let b ← body (.length (← get))
+    skip "}"
+    return ⟨ps,b⟩) (← Lexer.tokenize text)
 
 end Parser
 

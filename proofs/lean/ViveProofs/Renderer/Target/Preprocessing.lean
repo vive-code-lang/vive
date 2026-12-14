@@ -74,8 +74,7 @@ private theorem through (t : Tree) :
     cases d.takes fast <;> cases st : stack.all id <;> simp [store,st]
 
 theorem evaluates (tree : Tree) :
-    preprocessing (condition fast) [] [] tree.lines = some (String.intercalate "\n" (tree.active fast)) := by
+    preprocessing (condition fast) [] [] tree.lines = some (tree.active fast) := by
   simpa [preprocessing,store] using through (stack := []) (acc := []) (tail := []) (fast := fast) tree
 
 end ViveProofs.Renderer.Target
-

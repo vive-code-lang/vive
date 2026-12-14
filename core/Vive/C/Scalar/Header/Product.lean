@@ -29,26 +29,32 @@ def Function.apply (fn : Function) (a b : UInt64) : Option (Number × Number) :=
   let values ← fn.locals.foldlM declare (inputs a b)
   output values fn.high fn.low
 
-private def body : Nat → Option CType → Tokens → Option Function
-  | 0,_,_ => none
-  | _+1,none,.name "const" :: .name "vv_product_words" :: .name dst :: .symbol "=" :: .symbol "{" :: ts => do
-    let (hi,.symbol "," :: rest) ← Parser.expression {} ts | none
-    let (lo,[.symbol "}",.symbol ";",.name "return",.name ret,.symbol ";",.symbol "}"]) ← Parser.expression {} rest | none
-    guard (ret == dst && Lexer.identifier dst)
-    return ⟨[],hi,lo⟩
-  | k+1,ty,ts => do
-    let (declared,rest) ← match ty,ts with
-      | some t,ts => pure (t,ts)
-      | none,.name "const" :: .name t :: ts => do pure (← CType.parse? t,ts)
-      | _,_ => none
-    let .name id :: .symbol "=" :: after := rest | none
+open Read (accept arg named skip)
+
+private def pair : Read Function := do
+  let id ← named
+  guard (Lexer.identifier id)
+  let hi ← arg "= {"
+  let lo ← arg ","
+  Read.equal (Read.after "}; return" named) id
+  skip "; }"
+  return ⟨[],hi,lo⟩
+
+private def body : Fuel → Option CType → Read Function
+  | .done,_ => failure
+  | .more next,ty => do
+    if ty.isNone then
+      skip "const"
+      if ← accept "vv_product_words" then return ← pair
+    let declared ← match ty with
+      | some t => pure t
+      | none => liftM (CType.parse? (← named))
+    let id ← named
     guard (Lexer.identifier id)
-    let (expr,.symbol punctuation :: remaining) ← Parser.expression {} after | none
-    let same ← match punctuation with
-      | "," => pure (some declared)
-      | ";" => pure none
-      | _ => none
-    let more ← body k same remaining
+    let expr ← arg "="
+    let comma ← accept ","
+    unless comma do skip ";"
+    let more ← body (next ()) (if comma then some declared else none)
     return {more with locals := (id,declared,expr) :: more.locals}
 
 private def declaresProduct (text : String) : Bool :=
@@ -61,7 +67,7 @@ def read (wide : Bool) (text : String) : Option Function := do
   guard (declaresProduct text)
   let switch := fun line => if line == "#if defined(__SIZEOF_INT128__)" then some wide else none
   let rest ← Header.functionTokens text "vv_word_product" "uint64_t a, uint64_t b" "vv_product_words" switch
-  body rest.length none rest
+  Read.complete (body (.length rest) none) rest
 
 def load (x : String) := Expr.load (.outer (.name x))
 
