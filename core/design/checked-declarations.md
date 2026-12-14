@@ -538,11 +538,12 @@ To check a generic library operation at a concrete type, save this
 client as `/tmp/iter_probe.vive`. It reads the iterator's length while
 the borrow from `deq` is live.
 
+<!-- vive:check -->
 ```vive
 import std.deque
-pub fn iter(edit deq:&deque.Deque<word>):word
-  using it := deque.iter(edit deq)?
-  return deque.iter_len(deq, edit it)?
+pub fn iter(deq:&deque.Deque<word>):word
+  using it := deque.iter(deq)?
+  return deque.iter_len(deq, it)?
 ```
 
 ```sh
