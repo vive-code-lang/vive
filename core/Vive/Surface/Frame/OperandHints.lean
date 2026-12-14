@@ -804,7 +804,7 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
 
 /-- Expand by declared field name before specializing the field types.
     Neither specialization nor inference evaluates a field or its index. -/
-@[inline] def NamedConstructor.prepare
+def NamedConstructor.prepare
     (c : NamedConstructor) (ty : String) (hints : OperandHints m α)
     (expand : List (String × String) → List (String × Int) → m (List α)) :
     m (String × List (α × String)) := do
