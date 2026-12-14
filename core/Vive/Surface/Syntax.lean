@@ -24,7 +24,7 @@ def qualifiedIntrinsic (name : String) := (allocationType? name).isSome || (Core
 /-- Resolve reserved spellings after reading the full call target. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
   let t := callName root members
-  if first.tagName.front == '`' then return t
+  if first.operandName.text.front == '`' then return t
   if members.isEmpty then
     let name := t.operandName.text
     let builtin := if name.back == '>' then

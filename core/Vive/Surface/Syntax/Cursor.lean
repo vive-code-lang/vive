@@ -307,7 +307,7 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except To
 /-- Keep the quote through type application and dotted selection. -/
 @[inline] def Token.callKey (root : Token) : Token :=
   let t := root.placeKey.unquoted.callee
-  if root.tagName.front == '`' then
+  if root.operandName.text.front == '`' then
     {t with role := .declared t.operandName.unquoted.text t.isConstructor}
   else t
 

@@ -1401,7 +1401,7 @@ built-in operations. A new declaration cannot change `min(a,b)`.
 To call a visible procedure or constructor of that name, write
 `` `min`(a,b) `` or qualify it, as in `ops.min(a,b)`. A type application
 such as `min<T>(a,b)` still names a declaration. A static row preserves
-the choice. In `` static for op in [max, `max`] ``, `op(a,b)` computes
+the choice even when a fragment takes the list from its caller. In `` static for op in [max, `max`] ``, `op(a,b)` computes
 the maximum in the first row and calls the declaration in the second.
 [Value operations](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 

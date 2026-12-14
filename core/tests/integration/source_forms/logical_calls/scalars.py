@@ -285,10 +285,12 @@ pub fn caller(on:bool) -> matched total valid:word
     def test_value_operations_survive_new_declarations(self):
         fn = self.export("""fn sizeof<T:integer>():word => 19
 fn max(a b:word):word => 123
+fragment Sum(place total, n, syntax operations)
+  static for op in operations
+    total +%= op(n,4)
 pub fn caller(n:word) -> best sum difference:word
   total := 0
-  static for op in [max, `max`]
-    total +%= op(n,4)
+  expand Sum(total, n, [max, `max`])
   return max(n,4), total, `sizeof`<u16>()? - sizeof<u16>()
 """, [WORD])
         assert observe(fn, 17) == (17, 140, 17)
