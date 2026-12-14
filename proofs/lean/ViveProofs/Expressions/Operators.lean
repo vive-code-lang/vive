@@ -81,6 +81,7 @@ theorem operator_iff : ((Expression.binary wrap token a b).run s).isOk ↔ WordO
     all_goals try rfl
     all_goals cases wrap <;> try rfl
     all_goals cases b <;> try rfl
+    all_goals try cases a <;> rfl
     all_goals
       rename_i count
       by_cases small : count < 64 <;>

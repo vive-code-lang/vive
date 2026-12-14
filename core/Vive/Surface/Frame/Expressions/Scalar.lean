@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
 import Vive.Core.FieldProjection
+import Vive.Core.IR.Word
 import Vive.Source.Float
 import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.Observe
@@ -239,6 +240,11 @@ def selectValue (s : Site) (written : String) (cmp : Comparison) (dst a b : Stri
 private def productLimit (n : Nat) := wordMax / max 1 n
 
 private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Option String) : Compile String := do
+  if op matches .wrapShiftL | .wrapShiftR then
+    if let some a := x.toNat? then
+      if let some b := y.toNat? then
+        let shift : Core.IR.Bin := if op == .wrapShiftL then .shl else .shr
+        return ← assignSlot s dest (toString (shift.eval a.toUInt64 b.toUInt64))
   let literal := if op == .add || op == .mul then (y.toNat?.map (x,·)) <|> (x.toNat?.map (y,·)) else none
   let checkSum := op == .add && literal.isNone
   let out ← resultPlace (if checkSum then none else dest)

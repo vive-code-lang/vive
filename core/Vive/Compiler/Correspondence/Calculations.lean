@@ -13,8 +13,13 @@ abbrev Fetch := Nat → Option Instr
 
 variable {read : Fetch} {use : WordUse} {env : Env}
 
+def WordUse.output (use : WordUse) (slots : Slots) : Option Reference.Value :=
+  match use.result with
+  | .lit value => some (.word value)
+  | .reg i => slots[i]!
+
 inductive Span (read : Fetch) (use : WordUse) : Nat → Nat → Nat → Shape → Meaning → Prop where
-  | done (atEnd : pc = use.stop) : Span read use 0 pc t s ⟨[],s[use.result]!⟩
+  | done (atEnd : pc = use.stop) : Span read use 0 pc t s ⟨[],s.read use.result⟩
   | set (here : read pc = some (.step (.set dst x) (pc+1) n))
       (tail : Span read use k (pc+1) t (s.set! dst (s.read x)) body) :
       Span read use (k+1) pc t s body
@@ -106,11 +111,15 @@ theorem Span.sound (expansion : Span read use k pc t shape body)
     (clock : env.size = t) (holds : Models env shape s)
     (ran : Attempt read policy k pc s m ok end_ out final) :
     use.continuation ok = some end_ ∧
-    Evaluation p policy body.result body.actions env m ok (if ok then out[use.result]! else none) final := by
+    Evaluation p policy body.result body.actions env m ok (if ok then use.output out else none) final := by
   induction expansion generalizing env s m with
   | done end_ =>
     obtain ⟨rfl,rfl,rfl,rfl⟩ := ran
-    exact ⟨by simp [WordUse.continuation,end_],.done (holds.get _)⟩
+    refine ⟨by simp [WordUse.continuation,end_],.done ?_⟩
+    unfold WordUse.output
+    cases use.result
+    · rfl
+    · exact holds.get _
   | set here _ ih =>
     obtain ⟨e,raw,tail⟩ := ran.consume here
     obtain ⟨w,x,eq⟩ := Result.bind_ok raw
@@ -156,7 +165,7 @@ theorem Span.sound (expansion : Span read use k pc t shape body)
 theorem WordUse.Valid.run (valid : use.Valid read s.size)
     (ran : Attempt read policy (use.stop-use.start) use.start s m ok end_ out final) :
     ∃ body, use.meaning s.size = .ok body ∧ use.continuation ok = some end_ ∧
-    Evaluation p policy body.result body.actions #[s] m ok (if ok then out[use.result]! else none) final := by
+    Evaluation p policy body.result body.actions #[s] m ok (if ok then use.output out else none) final := by
   obtain ⟨body,meaning,expansion⟩ := valid
   exact ⟨body,meaning,expansion.sound rfl (Models.identity _) ran⟩
 

@@ -39,6 +39,10 @@ def testName : Core.IR.Cmp → String
     remains, use private storage before publishing an authored destination. -/
 private def realize (site : Surface.Site) (meaning : Meaning) (a b : String)
     (target : Option String) : Read String := do
+  if let .word value := meaning.result then
+    let some dst := target | return toString value
+    effect site "set" [dst, toString value]
+    return dst
   let .value row slot := meaning.result | throw "expected an arithmetic result"
   let held := row < meaning.actions.length
   let final ← result (if held then none else target)

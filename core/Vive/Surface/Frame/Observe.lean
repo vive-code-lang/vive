@@ -12,7 +12,7 @@ namespace Vive.Surface.Frame.Observe
   let first := (← get).lines.size
   let wrap := (← get).logical.arithmetic.word == .wrapping
   let out ← emit_
-  if (comparison? t.text).isNone && (← placeType out).any (← get).shapes.isWord then
+  if out.toNat?.isSome || (← placeType out).any (← get).shapes.isWord then
     modify fun st =>
       let use : Calculation := ⟨t.text,wrap,x,y,out,first,st.lines.size,st.refusal?⟩
       {st with observed := st.observed.map fun o => {o with calculations := o.calculations.push use}}

@@ -113,7 +113,7 @@ theorem Expansion.word (cert : Expansion commands ctx graph q)
     (steps : Steps q policy (u.stop-u.start) pc slots m ok end_ out final) :
     ∃ j body, u.meaning slots.size = .ok body ∧ u.continuation ok = some j ∧
       Order.Reached cert.source q j end_ ∧
-      Evaluation graph policy body.result body.actions #[slots] m ok (if ok then out[u.result]! else none) final := by
+      Evaluation graph policy body.result body.actions #[slots] m ok (if ok then u.output out else none) final := by
   have valid := cert.words u member
   rw [←size,←RawStep.size visit] at valid
   obtain ⟨body,authored,span⟩ := valid

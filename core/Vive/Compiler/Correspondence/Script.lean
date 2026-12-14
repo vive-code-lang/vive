@@ -18,7 +18,7 @@ structure WordUse where
   wrapping : Bool
   left : Arg
   right : Arg
-  result : Nat
+  result : Arg
   start : Nat
   stop : Nat
   refusal : Option Nat

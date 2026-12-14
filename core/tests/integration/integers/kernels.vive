@@ -164,6 +164,8 @@ pub fn result_wide_divmod(hi lo divisor part:word) -> result:word
   q, r := wide_divmod(hi, lo, divisor)?
   select.eq result part 0 q r
 
+pub fn shifted_mask(x:word):word => x + ((1 <<% 127) >>% 124)
+
 pub fn shift(x:i32, count:i64) -> result:i32 => x << count
 pub fn magnitude(x:i8) -> result:u8 => u8(x)
 pub fn negative(x:u32) -> result:i8 => i8(x)

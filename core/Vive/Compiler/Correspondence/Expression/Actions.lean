@@ -83,6 +83,11 @@ def push (a : Action) : Build Nat := do
   modify fun st => {st with actions := st.actions.push a}
   return t
 
+def wrappedShift (op : IR.Bin) (a b : Symbol) : Build Symbol := do
+  match a,b with
+  | .word x,.word y => return .word (op.eval x y)
+  | _,_ => return .value (← push (.binary op a b)) 0
+
 def binary (wrapping : Bool) (token : String) (a b : Symbol) : Build Symbol := do
   if token == "/" || token == "%" then
     return .value (← push (.divide a b)) (if token == "/" then 0 else 1)
@@ -100,6 +105,7 @@ def binary (wrapping : Bool) (token : String) (a b : Symbol) : Build Symbol := d
           | .word n => pure (.word (IR.Bin.shr.eval top n))
           | _ => pure (.value (← push (.binary .shr (.word top) b)) 0)
         discard <| push (.test .le a limit)
+    else if op matches .shl | .shr then return ← wrappedShift op a b
     return .value (← push (.binary op a b)) 0
   let (op,wrap) ← match token with
     | "+" => pure (Arithmetic.add, wrapping) | "+%" => pure (Arithmetic.add, true)

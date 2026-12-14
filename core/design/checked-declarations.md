@@ -838,6 +838,12 @@ covers `all_bits_valid<T>()` and view stride. Folded arithmetic keeps
 its literal value, so a loop over fixed-width cells can still use
 that width when selecting a lane map.
 
+A wrapping word shift with two literal operands can produce a literal
+without a temporary. In [`shifted_mask`](../tests/integration/integers/kernels.vive),
+`(1 <<% 127) >>% 124` shifts by 63 and then 60, yielding 8.
+`sourceFramed` checks both literal results and the overflow guard on
+the subsequent addition.
+
 A generic numeric instruction retains each slot, literal and type bound
 in operand order. [Selection](../Vive/Compiler/Correspondence/Selection/Instruction.lean)
 reads that list at the caller’s type. For `5 - x`, it rejects a worker

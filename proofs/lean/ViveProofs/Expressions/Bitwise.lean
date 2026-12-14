@@ -146,6 +146,17 @@ private theorem wrappingRight : shiftRight true = fun x y => some (IR.Bin.shr.ev
   funext x y
   simp [shiftRight, shr]
 
+private theorem wrapped_shift (op : IR.Bin)
+    (h : (Expression.wrappedShift op a b >>= pure).run s = .ok (sym,st)) :
+    Computes s st sym a b (fun x y => some (op.eval x y)) := by
+  cases a <;> cases b <;> cases h <;> try exact binary_computes op s _ _
+  refine ⟨[], ⟨rfl, by simp, rfl⟩, ?_⟩
+  intro env x y size l r p policy answer rest m ok out final run
+  simp [Holds, Symbol.get] at l r
+  subst x
+  subst y
+  exact ⟨env,⟨size,fun h => h⟩,rfl,run⟩
+
 /-- The emitted bitwise instructions implement the surface result for
     both shift modes. A rejected count or lost high bit stops the suffix. -/
 theorem bitwise (token : String) (mem : token ∈ ["&", "|", "^", "<<", "<<%", ">>", ">>%"])
@@ -162,23 +173,21 @@ theorem bitwise (token : String) (mem : token ∈ ["&", "|", "^", "<<", "<<%", "
       cases accepted
       rw [checkedLeft]
       exact count (limit (counted s b) a b)
-    · cases accepted
-      rw [wrappingLeft]
-      exact binary_computes .shl s a b
+    · rw [wrappingLeft]
+      exact wrapped_shift .shl accepted
   · change Computes s st sym a b (shiftLeft true)
     rw [wrappingLeft]
-    cases wrap <;> cases accepted <;> exact binary_computes .shl s a b
+    cases wrap <;> exact wrapped_shift .shl accepted
   · change Computes s st sym a b (shiftRight wrap)
     cases wrap
     · rw [runRight] at accepted
       cases accepted
       rw [checkedRight]
       exact count (binary_computes .shr (counted s b) a b)
-    · cases accepted
-      rw [wrappingRight]
-      exact binary_computes .shr s a b
+    · rw [wrappingRight]
+      exact wrapped_shift .shr accepted
   · change Computes s st sym a b (shiftRight true)
     rw [wrappingRight]
-    cases wrap <;> cases accepted <;> exact binary_computes .shr s a b
+    cases wrap <;> exact wrapped_shift .shr accepted
 
 end ViveProofs.Expressions

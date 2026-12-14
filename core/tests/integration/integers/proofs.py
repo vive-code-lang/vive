@@ -15,6 +15,8 @@ if __name__ == '__main__':
     cover('slot_value', 'sourceEvaluation')
     cover('next_step', 'sourceFramed')
     cover('zero_divisor', 'renderedExport')
+    cover('shifted_mask', 'sourceFramed')
+    cover('shifted_mask', 'sourceEvaluation')
     cover('shift', 'renderedExport')
     generic = HERE / 'generic.vive'
     cover('signed_edge', 'sourceProgram', generic)

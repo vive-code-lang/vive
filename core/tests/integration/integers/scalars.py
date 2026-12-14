@@ -141,6 +141,7 @@ def mixed_widths():
     yield Probe('combine_scores', [i8, i32], i32, [(34, -10, 14), (99, 2, None), (75, 20, None)])
     yield Probe('advance_byte', [i8, u64], i16, [(127, 1, -128), (-1, 0, -1), (-1, 1, 0)])
     yield Probe('difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])
+    yield Probe('shifted_mask', [u64], u64, [(42, 50), (2**64 - 9, 2**64 - 1), (2**64 - 8, None)])
     yield Probe('shift', [i32, i64], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None), (3, 2**32, None)])
     yield Probe('magnitude', [i8], u8, [(127, 127), (-1, None)])
     yield Probe('negative', [u32], i8, [(127, 127), (128, None)])
