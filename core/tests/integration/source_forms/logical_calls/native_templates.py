@@ -806,9 +806,11 @@ pub fn caller(n:word):word => first(n)? +% second()? +% third()?
 
     def test_bare_family_input_can_supply_the_worker_arrow(self):
         fn = self.export("""family Make(item,arrow)
+  static for name in [base]
+    fn name():word => item
   fn target():word
     f := fn(item:word):word arrow item
-    return f(7)? +% item
+    return f(7)? +% base()?
 instantiate Make(3,=>)
 pub fn caller():word => target()?
 """, [])

@@ -208,6 +208,7 @@ termination_by row.utf8ByteSize - i
     continued headers to the full lexical reader. -/
 private def bodyCandidate (rows inputs : Array String) : Bool := Id.run do
   let starts := inputs.foldl (fun bits key => bits ||| initial (Lexer.byteAt key 0)) 0
+  let mut selected := false
   let mut margin : Option Nat := none
   let mut prior : Option Nat := none
   for row in rows do
@@ -217,11 +218,17 @@ private def bodyCandidate (rows inputs : Array String) : Bool := Id.run do
     if prior.any (· < indent) then return true
     prior := none
     if !inputs.isEmpty then
-      -- A selection can bind a name absent from the family's inputs.
-      if (Source.RowHead.after? code "static").isSome then return true
-      if margin.isNone then margin := some indent
-      if margin.any (indent ≤ ·) then continue
-      if mentions row inputs starts indent then return true
+      -- A declaration selector nests whole headers. Only a suite
+      -- under a declaration can bind a worker to a selected name.
+      if (Source.RowHead.after? code "static").isSome then
+        if margin.any (· < indent) then return true
+        selected := true
+        margin := none
+        continue
+      if !margin.any (· < indent) then
+        margin := some indent
+        continue
+      if selected || mentions row inputs starts indent then return true
       prior := some indent
       continue
     if !marker row ':' '=' indent then continue
