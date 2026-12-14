@@ -1,199 +1,83 @@
 import std.slice_chunks_mut (SliceChunksExactMut, SliceChunksMut, slice_chunks_exact_mut, slice_chunks_exact_mut_close, slice_chunks_exact_mut_len, slice_chunks_exact_mut_next, slice_chunks_exact_mut_next_back, slice_chunks_exact_mut_remainder, slice_chunks_mut, slice_chunks_mut_close, slice_chunks_mut_len, slice_chunks_mut_next, slice_chunks_mut_next_back, slice_rchunks_exact_mut, slice_rchunks_mut, visit_mut_chunk)
 
-pub record ChunkTrace entries:word fail:word seen:word
+pub record ChunkTrace entries fail seen:word
+places: word
+signature: out:mutbytes
+signature edit: state:ChunkTrace data:buffer<word>
+arithmetic wrapping
 
-proc edit_words(child:mutslice<word>, state:ChunkTrace) ok = err =
-  locals entries:word fail:word seen:word i:word n:word value:word
-  unpack state entries fail seen
-  add entries entries 1
-  slice.len n child
-  mul seen seen 33
-  add seen seen n
-  set i 0
-loop:
-  lt i n else done
-  set value 0
-  slice.exchange child i value else refused
-  mul seen seen 33
-  add seen seen value
-  add value value entries
-  slice.exchange child i value else refused
-  drop value
-  eq entries fail -> refused advance
-advance:
-  add i i 1
-  jump loop
-done:
-  eq entries fail -> refused success
-success:
-  pack state entries fail seen
-  return ok
-refused:
-  pack state entries fail seen
-  return err
-end
+fn edit_words edit child:mutslice<word>, state
+  with edit state as entries halt seen
+    entries++
+    seen = seen * 33 + child.len
+    for i in ..child.len
+      value := 0
+      slice.exchange child i value ?
+      seen = seen * 33 + value
+      value += entries
+      slice.exchange child i value ?
+      guard entries != halt
+    guard entries != halt
 bind visit_mut_chunk<ChunkTrace,word> edit_words
 
-proc event(out:mutbytes, i:word, n:word, ok_bit:word) ok = err =
-  locals at:word word:word
-  add at i 5
-  shl at at 3
-  shl word n 1
-  add word word ok_bit
-  bytes.write out at u64le word ?
-  return ok
-end
+fn event out i n ok_bit
+  at := (i + 5) << 3
+  step := (n << 1) + ok_bit
+  bytes.write out at u64le step ?
 
-proc short_history(out:mutbytes, data:buffer<word>, width:word, reverse:word, pattern:word, steps:word, with_rest:word, state:ChunkTrace) ok = err =
-  locals iter:SliceChunksMut<word> view:ref<SliceChunksMut<word>> i:word length:word bit:word status:word
-  eq reverse 0 -> left right
-left:
-  call slice_chunks_mut<word> data width iter -> started zero
-right:
-  call slice_rchunks_mut<word> data width iter -> started zero
-started:
-  set status 1
-  bytes.write out 0 u64le status else abort
-  set i 0
-loop:
-  ref.local view iter
-  call slice_chunks_mut_len<word> view length else held
-  drop view
-  lt i steps else close
-  and bit pattern 1
-  shr pattern pattern 1
-  eq bit 0 -> next back
-next:
-  call slice_chunks_mut_next<ChunkTrace,word> iter state -> ok_step refused_step
-back:
-  call slice_chunks_mut_next_back<ChunkTrace,word> iter state -> ok_step refused_step
-ok_step:
-  set status 1
-  jump record
-refused_step:
-  set status 0
-record:
-  call event out i length status else abort
-  drop length
-  add i i 1
-  jump loop
-close:
-  bytes.write out 32 u64le length else abort
-  call slice_chunks_mut_close<word> iter data else abort
-  set status 2
-done:
-  bytes.write out 24 u64le status ?
-  return ok
-held:
-  drop view
-abort:
-  call slice_chunks_mut_close<word> iter data else abort
-zero:
-  return err
-end
+family History name Cursor front rear exact
+  fn name out data width reverse, val pattern, steps with_rest state
+    let iter:Cursor<word>
+    if reverse == 0 then invoke front data width iter ?
+    else invoke rear data width iter ?
+    # Return the buffer even if the caller's report is too short.
+    scope
+      on fail
+        retry
+          invoke {front}_close iter data or retry
+        fail
+      bytes.write out 0 u64le 1 ?
+      i := 0
+      while true
+        remaining := {front}_len(&iter)?
+        if i == steps
+          bytes.write out 32 u64le remaining ?
+          break
+        status := 0
+        if pattern & 1 == 0
+          if try invoke {front}_next iter state then status = 1
+        else if try invoke {front}_next_back iter state then status = 1
+        pattern >>= 1
+        event(out, i, remaining, status)?
+        i++
+    static if exact
+      if with_rest != 0
+        status := 0
+        if try invoke slice_chunks_exact_mut_remainder iter state data then status = 1
+        bytes.write out 24 u64le status ?
+        return
+    retry
+      invoke {front}_close iter data or retry
+    bytes.write out 24 u64le 2 ?
 
-proc exact_history(out:mutbytes, data:buffer<word>, width:word, reverse:word, pattern:word, steps:word, with_rest:word, state:ChunkTrace) ok = err =
-  locals iter:SliceChunksExactMut<word> view:ref<SliceChunksExactMut<word>> i:word length:word bit:word status:word
-  eq reverse 0 -> left right
-left:
-  call slice_chunks_exact_mut<word> data width iter -> started zero
-right:
-  call slice_rchunks_exact_mut<word> data width iter -> started zero
-started:
-  set status 1
-  bytes.write out 0 u64le status else abort
-  set i 0
-loop:
-  ref.local view iter
-  call slice_chunks_exact_mut_len<word> view length else held
-  drop view
-  lt i steps else close
-  and bit pattern 1
-  shr pattern pattern 1
-  eq bit 0 -> next back
-next:
-  call slice_chunks_exact_mut_next<ChunkTrace,word> iter state -> ok_step refused_step
-back:
-  call slice_chunks_exact_mut_next_back<ChunkTrace,word> iter state -> ok_step refused_step
-ok_step:
-  set status 1
-  jump record
-refused_step:
-  set status 0
-record:
-  call event out i length status else abort
-  drop length
-  add i i 1
-  jump loop
-close:
-  bytes.write out 32 u64le length else abort
-  eq with_rest 0 -> close_plain take_rest
-take_rest:
-  call slice_chunks_exact_mut_remainder<ChunkTrace,word> iter state data -> took declined
-took:
-  set status 1
-  jump done
-declined:
-  set status 0
-  jump done
-close_plain:
-  call slice_chunks_exact_mut_close<word> iter data else abort
-  set status 2
-done:
-  bytes.write out 24 u64le status ?
-  return ok
-held:
-  drop view
-abort:
-  call slice_chunks_exact_mut_close<word> iter data else abort
-zero:
-  return err
-end
+instantiate History short_history SliceChunksMut slice_chunks_mut slice_rchunks_mut false
+instantiate History exact_history SliceChunksExactMut slice_chunks_exact_mut slice_rchunks_exact_mut true
 
-pub proc chunk_history(out:mutbytes, n:word, width:word, kind:word, pattern:word, steps:word, fail:word, with_rest:word, result?:word) ok = result err =
-  locals data:buffer<word> state:ChunkTrace i:word value:word entries:word trigger:word seen:word reverse:word at:word digest:word
-  buffer.init data n ?
-  set i 0
-fill:
-  lt i n else start
-  mul value i 5
-  add value value 11
-  buffer.put data value else failed
-  add i i 1
-  jump fill
-start:
-  set entries 0
-  set seen 7
-  set trigger fail
-  pack state entries trigger seen
-  and reverse kind 1
-  lt kind 2 -> short exact
-short:
-  call short_history out data width reverse pattern steps with_rest state -> finish finish
-exact:
-  call exact_history out data width reverse pattern steps with_rest state -> finish finish
-finish:
+pub fn chunk_history out n width kind pattern steps fail with_rest -> result
+  using data := buffer.init<word>(n)?
+  for i in ..n
+    buffer.put(data, i * 5 + 11)?
+  state := ChunkTrace(0, fail, 7)
+  reverse := kind & 1
+  if kind < 2 then invoke short_history .. either
+  else invoke exact_history .. either
   unpack state entries trigger seen
-  bytes.write out 8 u64le entries else failed
-  bytes.write out 16 u64le seen else failed
-  set digest seen
-drain:
-  buffer.take data value -> emit empty
-emit:
-  buffer.len i data
-  add at steps 5
-  add at at i
-  shl at at 3
-  bytes.write out at u64le value else failed
-  mul digest digest 33
-  add digest digest value
-  drop value
-  jump drain
-empty:
-  set result digest
-  drop data
-  return ok
-failed:
-  drop data
-  return err
-end
+  bytes.write out 8 u64le entries ?
+  bytes.write out 16 u64le seen ?
+  digest := seen
+  while try buffer.take(data, value)
+    at := (steps + 5 + data.len) << 3
+    bytes.write out at u64le value ?
+    digest = digest * 33 + value
+    drop value
+  return digest
