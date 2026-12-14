@@ -77,7 +77,7 @@ private def Callee.issueCall (callee : Callee) (site : Site) (args : Arguments) 
   let symbol := frame.signature.applied (callee.symbol ctx)
   -- Result and grant positions refer to the expanded physical frame.
   let sig ← if Frontend.Layouts.grouped c.frame then do
-      let frames ← liftM (Frontend.Layouts.frames ctx.source.layouts)
+      let frames ← liftM ctx.source.layouts.index.get
       let (p,_) ← liftM (Frontend.Layouts.groups frames (c.origin.file.getD "") ⟨symbol,c.frame,false⟩)
       pure p.frame
     else pure c.frame

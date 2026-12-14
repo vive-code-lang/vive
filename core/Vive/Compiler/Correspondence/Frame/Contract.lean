@@ -16,6 +16,17 @@ import Vive.Compiler.Correspondence.Slices
 namespace Vive.Compiler.Correspondence.Frame
 open Core
 
+/-- All readers of the source graph share one index. Its keys and field
+    order come from the retained frame declarations. -/
+structure Schemas where
+  modules : List Vive.Source.Module := []
+  index : Thunk (Result FrameSyntax.Index) := Thunk.mk fun _ => FrameSyntax.index <$> Frontend.Layouts.frames modules
+  exact : index.get = (FrameSyntax.index <$> Frontend.Layouts.frames modules) := by rfl
+
+def Schemas.scope (schemas : Schemas) (file : String) : Result Frontend.Layouts.Scope := do
+  let names := ((schemas.modules.find? (·.file == some file)).map (·.frameNames)).getD []
+  return {toIndex := ← schemas.index.get, names := .ofList names}
+
 structure Source where
   signature : Vive.Source.Signature
   body : Surface.Frame.Body
@@ -31,7 +42,7 @@ structure Source where
   declaredTypes : Option (Thunk (Result TypeScope)) := environment.calls.aliasScope.map (·.resolved)
   defaults : Surface.Frame.PlaceTypes := {}
   inheritedProgress : Bool := false
-  layouts : List Vive.Source.Module := []
+  layouts : Schemas := {}
   literals : Std.HashMap String Vive.Source.Declaration := {}
   byteFields : List ByteFields := []
   slice? : Option Slices.Projection := none
@@ -78,23 +89,22 @@ def Source.readonly (s : Source) :=
 def Source.capabilities (s : Source) :=
   s.slice?.elim (Frontend.parseCapabilities s.imports s.signature) (fun p => pure p.worker.capabilities)
 
-def frameNamesAt (schemas : List Vive.Source.Module) (origin : String) :=
-  ((schemas.find? (·.file == some origin)).map (·.frameNames)).getD []
-
 /-- Named groups are lexical declarations. Expand only their schemas,
     preserving hidden field names, nominal positions, and both states. -/
 def Source.expand (s : Source) (origin : String) (lines : Array Vive.Source.Line) :
     Result Vive.Source.Declaration := do
   let decl := {s.declaration with body := lines}
   let decl := s.expansion.elim decl (Vive.Source.locateDeclaration · decl)
-  if s.layouts.isEmpty then return decl
+  if s.layouts.modules.isEmpty then return decl
   -- Recover the written header first. Render body cuts using the expanded roles.
   let decl := if lines.isEmpty then decl else
     {decl with sourceSlots := s.signature.protectedSlots.map Prod.swap ++ decl.sourceSlots}
-  let frameNames := frameNamesAt s.layouts origin
-  let modules ← Frontend.Layouts.resolve ({file := some origin,declarations := #[decl],frameNames} :: s.layouts)
-  let some d := modules.head!.declarations[0]? | throw "missing framed layout"
-  return d
+  let scope ← s.layouts.scope origin
+  let d ← Frontend.Layouts.expandDeclaration scope origin decl
+  unless d.procedure.any Frontend.Layouts.needsType do return d
+  -- The retained schemas have no procedure bodies. Infer from this declaration.
+  let facts := Frontend.Layouts.collectFacts [{file := some origin, declarations := #[d]}]
+  return Frontend.Layouts.annotate facts origin d
 
 /-- The source and the checked entrance and exits use the same positions.
     Keep the named origin and the resolved exact root for the return proof. -/
@@ -139,7 +149,7 @@ def Source.ports (s : Source) : Result (List Port) := do
     return d.args.map (Port.ofSlot d)
   -- A lifted editor inherits lexical layouts and retains its written frame.
   let sig ← if s.signature.entry.any (· matches .group _) then do
-      if s.layouts.isEmpty then throw "missing frame layout"
+      if s.layouts.modules.isEmpty then throw "missing frame layout"
       let decl ← s.expand (s.declaration.header.file.getD "") #[]
       let some p := decl.procedure | throw "missing frame layout"
       pure p.frame

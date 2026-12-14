@@ -351,15 +351,14 @@ private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) 
     -- in the lexical scope of the generated worker.
     let (r,child) ← if Frontend.Layouts.grouped r.callee.frame then do
         let ctx ← read
-        let frames ← liftM (Frontend.Layouts.frames ctx.source.layouts)
         let file := ctx.source.declaration.header.file.getD ""
-        let names := Std.HashMap.ofList (Frame.frameNamesAt ctx.source.layouts file)
+        let scope ← liftM (ctx.source.layouts.scope file)
         let expand := fun (sig : Vive.Source.Signature) =>
-          Frontend.Layouts.groups frames file ⟨w.declaration,sig.bindFrames names,false⟩
+          Frontend.Layouts.groups scope.toIndex file ⟨w.declaration,sig.bindFrames scope.names,false⟩
         let (callee,_) ← liftM (expand r.callee.frame)
         let (worker,file?) ← liftM (expand r.signature)
         let roles := worker.frame.protectedSlots.map Prod.fst
-        let arguments ← liftM (Frontend.Layouts.bindArguments {layouts := frames,names,roles} file? r.layout.arguments)
+        let arguments ← liftM (Frontend.Layouts.bindArguments {scope with roles} file? r.layout.arguments)
         let expanded := {r with callee := {r.callee with frame := callee.frame},
                                 layout := {r.layout with slots := worker.frame.formals,arguments}}
         pure (expanded,← nested expanded)

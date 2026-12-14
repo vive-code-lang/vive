@@ -12,7 +12,7 @@ namespace Vive.Compiler.Correspondence
 open Core
 
 structure Layouts where
-  schemas : List Source.Module
+  schemas : Frame.Schemas
   literals : Std.HashMap String Source.Declaration
   bindings : Std.HashMap (String × String) Source.Signature
   inherited : Std.HashSet String := {}

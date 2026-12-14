@@ -187,7 +187,7 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     imports := s.imports,capabilities := ← Frontend.parseCapabilities s.imports s.signature
     deadlockFree := s.deadlockFree
     labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
-  let labels := if s.layouts.isEmpty then [] else locals.filterMap fun f =>
+  let labels := if s.layouts.modules.isEmpty then [] else locals.filterMap fun f =>
     (SourceSlots.operandLabel? f.name).map fun label => (f.name,label)
   let source := if labels.isEmpty then s else {s with declaration.sourceSlots := labels ++ s.declaration.sourceSlots}
   let expanded ← source.expand origin lines

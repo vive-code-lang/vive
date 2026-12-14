@@ -62,7 +62,7 @@ def Catalog.frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
   let scope := Thunk.mk fun _ => TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts
   let types := if hosts.isEmpty && p.records.isEmpty then none else some scope
   return {
-    schemas,literals := tables.declarations,bindings,fields,types
+    schemas := {modules := schemas},literals := tables.declarations,bindings,fields,types
     providers := Thunk.mk fun _ => tables.names.providers modules}
 
 /-- An external worker has a declared ABI but no Surface body. Resolve
