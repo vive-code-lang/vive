@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import Vive.Core.IR.Word
 
 namespace Vive.Core
 
@@ -24,5 +25,13 @@ def wordLiteral? (token : String) : Result (Option UInt64) := do
   let some n := n | return none
   unless n < 2^64 do throw s!"word literal '{token}' is out of range"
   return some n.toUInt64
+
+/-- Decode a full-width packed integer for a table or column. -/
+def WordTable.byteEntry (width : IR.WordWidth) (token : String) : Result UInt64 := do
+  let bytes ← ByteLiterals.decodePacked token
+  let count := width.bits / 8
+  unless bytes.size == count do
+    throw s!"big-endian entry has {bytes.size} bytes, expected {count} for u{width.bits}"
+  return bytes.foldl (fun word byte => (word <<< 8) ||| byte.toUInt64) 0
 
 end Vive.Core

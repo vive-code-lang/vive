@@ -12,7 +12,7 @@ open Vive.Source (Line)
 def Meaning (codes : Codes) (col : Column) (raw text : String) : Prop :=
   match col.encoding with
   | .floating p => Literal raw ∧ text = toString (encoded p raw).toNat
-  | .unsigned w => ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ text = toString n
+  | .unsigned w => ∃ n, Unsigned codes w raw n ∧ n < 2^w.bits ∧ text = toString n
   | .bytes => ∃ bytes, Grammar.ByteCells.Literal raw bytes ∧ text = Text.Hex.encode bytes
 
 theorem cell_iff (codes : Codes) (col : Column) :

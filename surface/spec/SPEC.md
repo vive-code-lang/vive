@@ -3722,7 +3722,7 @@ In a `static codes` declaration, indent fields beneath a bare `columns` to
 group a wide schema across lines. The fields follow source order. Dedenting
 to the `columns` margin starts the entries or an `order by name` directive.
 
-Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without a family annotation, a cell accepts a word literal, a qualified member such as `Event::Start`, or an integer-valued property of a built-in scalar type. In a cell or default, `Event::[]` supplies zero and requires a visible `Event` family. For example, the [little-endian cell layouts](../../core/std/byte_layouts.vive) use `u16.max` for a 16-bit mask. Scalar properties also work in unsigned column defaults and in numeric tables with a column schema. The value must be nonnegative and fit the declared `u8`, `u16`, `u32` or `u64` width. `word` denotes `u64` in code and numeric table columns, including `word<Event>` and `word<Event.mask>`.
+Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without a family annotation, a cell accepts an integer literal, a full-width packed literal, a qualified member such as `Event::Start`, or an integer-valued property of a built-in scalar type. In a cell or default, `Event::[]` supplies zero and requires a visible `Event` family. For example, the [little-endian cell layouts](../../core/std/byte_layouts.vive) use `u16.max` for a 16-bit mask. Scalar properties also work in unsigned column defaults and in numeric tables with a column schema. The value must be nonnegative and fit the declared `u8`, `u16`, `u32` or `u64` width. `word` denotes `u64` in code and numeric table columns, including `word<Event>` and `word<Event.mask>`.
 
 With `event:u8<Event> = ..`, each omitted cell selects the member of
 `Event` with the same name as its row. A grouped row `(Start Resume)`
@@ -3805,8 +3805,8 @@ expanded declaration must satisfy the ordinary numeric table rules.
 Each code or numeric table declares its own column types.
 Adjacent names share the next written type in that schema, so its last
 name must have a type. In `columns count:u16 low high:u32`, `low`
-and `high` both have type `u32`. A default applies only to its
-named column. For example, `columns count:u16 mode:u8<Mode>=Slow`
+and `high` both have type `u32`. Numeric table rows fill every column. A code
+default applies only to its named column. For example, `columns count:u16 mode:u8<Mode>=Slow`
 takes `count` from the row and defaults `mode` to `Mode::Slow`.
 Imports and archives expose the resolved schema.
 Index a numeric column with `table.label[i]`. The table name and
@@ -5018,11 +5018,14 @@ A `0x` or `0b` prefix needs a digit in its base. An underscore also needs a foll
 
 `BYTE-STRING` accepts text (`STRING`) or a byte literal written `b"..."`. A raw scalar contributes its UTF-8 bytes in both forms. The short escapes are `\\`, `\"`, `\n`, `\r`, `\t` and `\0`. Only text accepts `\u{hex}`. Only byte literals accept `\xHH`, which consumes two hexadecimal digits and emits one octet. For example, `"\u{ff}"` equals `b"\xc3\xbf"`, and `b"\xff"` has length one. Both forms end on the same line and add no terminator. Family constants, membership sets, match arms and byte operands use these rules. [Core operands](../../core/spec/SPEC.md#quoted-byte-arguments) · [Decoder proof](../../proofs/lean/ViveProofs/Grammar/ByteLiterals.lean)
 
-`BE-QUOTED-BYTES` is the single token `be"..."`. In an
-[integer table](../../core/spec/SPEC.md#literal-tables-and-row-offsets),
-it uses the escapes of `b"..."` and fills one cell, most significant byte first.
-A static family row can pass this spelling to a generated integer
-table. The bytes must fill the declared width exactly.
+`BE-QUOTED-BYTES` is the single token `be"..."`. It uses the escapes of
+`b"..."` and fills one integer cell, most significant byte first. The
+bytes must fill the declared width exactly. Use it in an
+[integer table](../../core/spec/SPEC.md#literal-tables-and-row-offsets)
+or an unsigned column without a family annotation. A code column can
+also take it as a default. Static family rows preserve the spelling.
+For a public fragment row such as `First Ink::Red be"AB"`, `api` reports
+the row pattern and the value of `Ink::Red`.
 
 `IDENT` excludes the spellings in `reserved-word`, including `view`, `true` and `false`. Context determines the meaning of other words. For example, `domain host = 0..=9` declares a domain named `host`, while `host Row value:word` declares the visible fields of a host object.
 

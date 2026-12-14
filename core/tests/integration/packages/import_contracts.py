@@ -707,6 +707,8 @@ pub family Palette name
     assert capture(owner.replace("Red=2", "Red=5"))["templates"] != old
     pigment.write_text(pigment.read_text().replace("Red=3", "Red=4"))
     assert capture(owner)["templates"] != old
+    packed = 'codes Ink = Red=3\npub fragment Seed\n  First Ink::Red be"AB"\n'
+    assert capture(packed)["templates"] != capture(packed.replace("Red=3", "Red=4"))["templates"]
     # Two catalogs with the same name supply distinct prices.
     helper = """codes Ink_R = Red=3
 codes Ink_B = Red=4

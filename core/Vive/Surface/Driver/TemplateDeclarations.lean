@@ -237,7 +237,7 @@ inductive FragmentContent where
 private def memberWord (word : String) :=
   let value := fun (w : String) =>
     let bare := if w.back == ':' then w.dropRight 1 else w
-    Identifier.valid bare || Core.ByteLiterals.quoted w ||
+    Identifier.valid bare || Core.ByteLiterals.quoted w || Core.ByteLiterals.packed w ||
       (Frame.CodeLabel.joined? w).isSome ||
       (Frame.integerConstant? w).isSome || (Frame.CodeColumns.floatingBits? .binary64 w).isSome
   ["(",")",".."].contains word || (spliceTerm? word).isSome || (Frame.CodeColumns.splitCell word).all value ||

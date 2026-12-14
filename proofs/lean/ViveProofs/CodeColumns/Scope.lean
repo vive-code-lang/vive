@@ -72,7 +72,20 @@ private theorem emptyLabel (family : Codes.FamilyName f allow) : CodeLabel.joine
     show Vive.Identifier.valid "[]" true = false by decide,guard]
 
 theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f allow) :
-    Value codes tagged n ↔ MemberValue codes f mask raw n := by
+    Unsigned codes w tagged n ↔ MemberValue codes f mask raw n := by
+  have clean : '"' ∉ tagged.toList := by
+    have q : '"' ∉ f.toList :=
+      family.hyphen.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+    simp only [Select] at x
+    split at x
+    · subst tagged; simpa [String.toList] using q
+    · obtain ⟨key,rfl⟩ := x
+      cases mask <;> simp <;> exact ⟨q,(Codes.FamilyName.simple key).unquoted⟩
+  have plain : ¬tagged.startsWith "be\"" := by
+    intro prefix_
+    obtain ⟨_,same⟩ := (Text.startsWith_iff ..).mp prefix_
+    exact clean (by rw [same];simp)
+  simp only [Unsigned,if_neg plain]
   cases mask
   · obtain ⟨member,rfl⟩ := x
     simp [Value,Codes.joined family member,MemberValue]

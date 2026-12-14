@@ -2576,11 +2576,13 @@ instantiate Samples Rates gain f32 0.5
 pub fn gain_bits():word => word(Rates.gain[0].bits)
 ```
 
-In an integer table, `be"..."` packs bytes into one cell, most significant
+In an integer table or an unsigned column without a family annotation,
+`be"..."` packs bytes into one cell, most significant
 byte first. The bytes must fill the declared width exactly. For example,
 `be"\x01e"` in a `u16` row gives `0x0165`. A
 [static row](../core/tests/integration/source_forms/table_rows/data.vive)
-can pass the same spelling to a generated table.
+can pass the same spelling to a generated table. In `codes`,
+`columns separator:u16=be"::"` supplies `0x3a3a` when a row omits that cell.
 
 ### Derive a catalog
 

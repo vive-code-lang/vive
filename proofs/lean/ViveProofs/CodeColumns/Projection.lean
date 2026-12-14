@@ -72,7 +72,7 @@ theorem numeric_table {c : Column} {j : Nat} (h : Schema d layout) (read : colum
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .unsigned w) :
     ∃ table ∈ out.toList.tail, table.header = line d.header (tableWords d.exported ["table",c.name,typeName (.unsigned w)]) ∧
       table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
-        ∃ n, Value codes src.words.tail[j]! n ∧ n < 2^w.bits ∧
+        ∃ n, Unsigned codes w src.words.tail[j]! n ∧ n < 2^w.bits ∧
           table.body[k]? = some (line src [toString n]) := by
   obtain ⟨table,mem,head,size,entries⟩ := stored_table (w := w) h read ok col (by simp [Column.width,typed])
   refine ⟨table,mem,head,size,fun k src idx => ?_⟩

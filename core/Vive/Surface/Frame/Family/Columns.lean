@@ -105,7 +105,7 @@ def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset
   let readers := scopes.map fun site => s.labelReader site before
   resolve d fun i j raw => do
     let .unsigned _ := (← fields[j]?).encoding | none
-    guard (raw.contains ':')
+    guard (raw.contains ':' && !Core.ByteLiterals.packed raw)
     let name := Source.labelPath (raw.takeWhile (· != ':'))
     let index? := columns[j]?.join <|> do
       let token ← (← cells[i]?).words[j+1]?

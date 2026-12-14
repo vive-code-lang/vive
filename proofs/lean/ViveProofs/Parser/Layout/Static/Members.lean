@@ -27,7 +27,7 @@ def Column (codes : Frame.Codes) (group : CodeGroup) (table : String) (index n :
     group.attributes = some attrs ∧ attrs.declaration.body[index+1]? = some row ∧
     prepared attrs row = .ok d ∧ Frame.CodeColumns.columns d id = .ok fields ∧
     fields.zipIdx.find? (·.1.name == table) = some (⟨field,token,.unsigned width⟩,j) ∧
-    d.body[1]!.words[j+1]? = some raw ∧ CodeColumns.Value (attrs.scope codes) raw n ∧ n < 2^width.bits
+    d.body[1]!.words[j+1]? = some raw ∧ CodeColumns.Unsigned (attrs.scope codes) width raw n ∧ n < 2^width.bits
 
 theorem column_iff : unsignedCell codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n := by
   constructor

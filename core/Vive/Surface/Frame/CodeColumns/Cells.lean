@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.WordLiteral
 import Vive.Surface.Frame.Codes
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.Lexer.Decimal
@@ -41,8 +42,10 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
     let data ← (readBytes raw).mapError atRow
     -- A compiled header carries exact bytes, independent of the host's string escapes.
     return data.foldl Core.ByteLiterals.appendHexByte ""
+  if Core.ByteLiterals.packed raw then
+    return toString (← (Core.WordTable.byteEntry width raw).mapError atRow).toNat
   let value ← (resolveNumber codes raw).mapError atRow
-  unless value < 2^width.bits do throw (atRow s!"'{raw}' does not fit u{width.bits}")
+  unless value >>> width.bits == 0 do throw (atRow s!"'{raw}' does not fit u{width.bits}")
   return toString value
 
 /-- Header byte columns contain two hex digits per byte. Reconstruct one

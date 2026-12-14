@@ -2262,7 +2262,7 @@ fragment Seed
   Start 4
 pub family Paint(name, T, input=Rows, seed=Seed)
   pub static codes name lookup find_{name}
-    columns width:T
+    columns width:T marker:u16=be"::"
     expand seed
     static for input in [input]
       static for key value in input
@@ -2284,7 +2284,7 @@ namespace
     static for key value in Entries_Large
       key=value
 pub fn caller() -> ours theirs ordinal:word
-  guard Order::Red == 31
+  guard Order::Red == 31 && Large::Start.marker == 0x3a3a
   a := Small::Start.width + Small::Blue.width
   b := Large::Start.width + Large::Blue.width
   return a, b, find_Small("Red")?

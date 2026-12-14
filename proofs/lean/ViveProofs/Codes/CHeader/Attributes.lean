@@ -7,12 +7,12 @@ namespace ViveProofs.Codes.CHeader
 open Vive.Source (Line)
 open Vive.Surface.Frame (Codes)
 open Vive.Surface.Frame.CodeColumns (Column Encoding cell)
-open ViveProofs.CodeColumns (Value Literal encoded cell_iff)
+open ViveProofs.CodeColumns (Unsigned Literal encoded cell_iff)
 
 /-- Meaning of a source attribute under its file's visible code families. -/
 def Attribute (codes : Codes) (c : Column) (raw : String) (arg : Argument) :=
   match c.encoding with
-  | .unsigned w => ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ Argument.number n = arg
+  | .unsigned w => ∃ n, Unsigned codes w raw n ∧ n < 2^w.bits ∧ Argument.number n = arg
   | .bytes => ∃ bs, Grammar.ByteCells.Literal raw bs ∧ Argument.bytes bs = arg
   | .floating p => Literal raw ∧ Argument.floating p (encoded p raw) = arg
 

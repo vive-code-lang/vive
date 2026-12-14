@@ -24,7 +24,7 @@ pub record EntrySize Large:u8 derive copy forget
 pub record Sizes<T> Small:T Large:T derive copy forget
 record Hidden Large:word derive copy forget
 pub codes Limit c lookup read_limit columns id:u8 = 0 a:f32 b:f64
-  (Low Floor) id: 7 -0.0 0.5
+  (Low Floor) id: be"\\x07" -0.0 0.5
 pub codes Kind c VIVE_CODES_KIND lookup kind_decode = Other ITEM Small=0x21 Large Sqall FirstTag MultiwordTestCase=65535 MultiwordTestCode
 """)
     (tags/'getter.vive').write_text("""pub import codes (ColorDark, EntrySize, Sizes, Limit, Kind, kind_decode, read_limit)
@@ -45,7 +45,7 @@ output) ("io/" ..
 pub table Calibration
   columns value:f32 offset group:u16
   -0.0 22 33
-  1.000000059604644775390625000000000001 32000 65535
+  1.000000059604644775390625000000000001 be"}\\x00" 65535
 pub table adjustment f64
   -0.0 1/4
 pub codes Sample c VIVE_CODES_SAMPLE columns gain:f32 delay:f64=0 note:bytes=""

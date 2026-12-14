@@ -14,7 +14,7 @@ open Vive.Core.ByteLiterals (decode packed decodePacked)
 def Big (token : String) (bytes : List UInt8) :=
   ∃ tail, token.toList = 'b' :: 'e' :: '"' :: tail ∧ Grammar.ByteLiterals.Body true tail bytes
 
-private theorem prefix_iff (s : String) : packed s ↔ ∃ tail, s.toList = 'b' :: 'e' :: '"' :: tail := by
+theorem prefix_iff (s : String) : packed s ↔ ∃ tail, s.toList = 'b' :: 'e' :: '"' :: tail := by
   simp only [packed,Bool.and_eq_true,beq_iff_eq]
   change (s.front = 'b' ∧ s.get ⟨'b'.utf8Size⟩ = 'e') ∧ _ ↔ _
   rw [Text.leading_pair (by decide) (by decide)]

@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.CodeColumns.Cells
 import ViveProofs.Codes.Header
 import ViveProofs.Grammar.ByteCells
+import ViveProofs.CoreSyntax.Physical.Tables.Scalar
 import ViveProofs.Text.Hex.Literal
 import ViveProofs.Grammar.Integer
 
@@ -48,15 +49,37 @@ private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes ra
       | none => simp [empty,read,throw]
       | some val => cases val <;> simp [empty,read,bind,Except.bind,pure,Except.pure,throw]; omega
 
+open CoreSyntax.Physical.Tables (Packed byteEntry_iff)
+
+/-- A packed literal supplies the whole column width, most significant
+    octet first. Other cells keep the ordinary number and member rules. -/
+def Unsigned (codes : Codes) (w : Vive.Core.IR.WordWidth) (raw : String) (n : Nat) :=
+  if raw.startsWith "be\"" then ∃ v, Packed w raw v ∧ n = v.toNat else Value codes raw n
+
 theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w : Vive.Core.IR.WordWidth) :
     cell codes site ⟨name,label,.unsigned w⟩ raw = .ok text ↔
-      ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ text = toString n := by
-  simp only [← resolve_iff]
-  unfold cell
+      ∃ n, Unsigned codes w raw n ∧ n < 2^w.bits ∧ text = toString n := by
+  have prefix_ : Vive.Core.ByteLiterals.packed raw = raw.startsWith "be\"" :=
+    Bool.eq_iff_iff.mpr ((CoreSyntax.Physical.Tables.prefix_iff raw).trans (Text.startsWith_iff raw "be\"").symm)
+  unfold cell Unsigned
   dsimp only
+  rw [prefix_]
+  by_cases pre : raw.startsWith "be\""
+  · simp only [pre,↓reduceIte,←byteEntry_iff]
+    cases read : Vive.Core.WordTable.byteEntry w raw with
+    | error e => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure]
+    | ok v =>
+      have fits := (byteEntry_iff.mp read).fits
+      change v.toNat < 2^w.bits at fits
+      simp [read,Except.mapError,bind,Except.bind,pure,Except.pure,fits,eq_comm]
+  simp only [if_neg pre,←resolve_iff]
   cases read : resolveNumber codes raw with
   | error e => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure]
-  | ok value => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure,eq_comm] <;> split <;> simp_all <;> omega
+  | ok value =>
+    by_cases fits : value < 2^w.bits <;>
+      simp [Nat.shiftRight_eq_div_pow,Nat.div_eq_zero_iff_lt (Nat.two_pow_pos _),
+        read,Except.mapError,bind,Except.bind,pure,Except.pure,throw,fits]
+    exact eq_comm
 
 theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
     cell codes site ⟨name,label,.bytes⟩ raw = .ok text ↔

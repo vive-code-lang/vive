@@ -1315,7 +1315,7 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Table literals retain selector scope. Inline lists see outer bindings. `[be"AB"]` supplies a `u16` table entry.
+Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Table literals retain selector scope. Inline lists see outer bindings. `[be"AB"]` supplies one packed `u16` cell.
 
 Procedures and later declarations in one call support `static for field in Color`. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members and labels stay literal.
 
