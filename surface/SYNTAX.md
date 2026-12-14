@@ -4006,12 +4006,20 @@ input. `guard true` tests the Boolean literal.
 In `fn(name count:word)`, `name` denotes the function input in the
 body, including when `..` forwards it. Write `{name}` to select an
 enclosing syntax input or static column. In `fn(..key:key)`, the first
-`key` names the group and the second selects its signature. Use a literal `fn`
+`key` names the group and the second selects its signature. In
+`Prefix Head(item:word)`, syntax inputs can supply `move fn`.
+A statement loop `static for Prefix in [move]` can supply the first word.
+In a compact signature, write `Prefix {Head} item:word` to distinguish
+the keyword input from a role.
+The worker binds `item` even if an input supplies the expression arrow. If a fragment input supplies
+`:=` as well, list the function name after `local` or pass it as a
+syntax input. Use a literal `fn`
 for an indented `using` worker with no result signature when a static
 column supplies its keyword. Only a role written in the header
 shadows a syntax input. For an implicitly opened
 field, write `row.value` or open `value` explicitly.
 The same rule holds in a `family` and a module-level `static for`.
+A family can supply the worker header tokens inside the loop.
 For example, with `item` bound to 3, a local function
 `fn(item:word):word => item +% {item}` returns 10 for argument 7.
 To generate a role name from `syntax name`,

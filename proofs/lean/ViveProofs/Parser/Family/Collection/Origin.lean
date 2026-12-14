@@ -83,6 +83,38 @@ def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalK
     (env : Vive.Surface.Frame.Substitution.Bindings) (privateRoots : Vive.Surface.Frame.PrivateRoots := .pure {}) (instance? : Option Vive.Surface.Frame.FamilyInstance := none) :=
   {site d j keys (some env) with caller := env, privateRoots,instance?}
 
+section
+open Vive.Surface.Frame Vive.Surface.Frame.Substitution
+
+/-- A role is lexical exactly when its header is active and no
+    active inner header classifies the occurrence as a type. -/
+def WorkerRole (sites : WorkerSites) (j distance : Nat) (env : Vive.Surface.Frame.Substitution.Bindings) :=
+  ∃ site ∈ sites[j]?.getD [], site.distance = distance ∧
+    (∀ c ∈ site.conditions, (bindName env c.key == c.token) = c.present) ∧
+    ∀ cs ∈ site.annotations, ¬∀ c ∈ cs, (bindName env c.key == c.token) = c.present
+
+theorem worker_role_iff (sites : WorkerSites) :
+    distance ∈ sites.inputs j env ↔ WorkerRole sites j distance env := by
+  simp [WorkerSites.inputs,WorkerRole,List.mem_filterMap,List.all_eq_true,List.any_eq_false,and_comm]
+
+theorem declared_worker_unbound (d : DeclarationFamily) (q : Qualifier) (active : WorkerRole d.locals.workers j distance env) :
+    q.binding? values name label (callSite d j keys env frames which).fragment distance rowText = none := by
+  have marked := (worker_role_iff _).mpr active
+  have nonempty := List.ne_nil_of_mem marked
+  simp only [callSite,site,Option.elim,List.isEmpty_eq_false_iff.mpr nonempty,Bool.and_false,Bool.false_eq_true,↓reduceIte]
+  exact Diagnostics.Substitution.worker_input _ _ marked
+
+theorem selected_worker_unbound (body : Body lines first b asm) (q : Qualifier)
+    (active : WorkerRole (WorkerSites.declarations b.rows) j distance env) :
+    q.binding? values name label (b.slot j env).fragment distance rowText = none := by
+  have marked := (worker_role_iff _).mpr active
+  have nonempty := List.ne_nil_of_mem marked
+  have cached : b.workers.get = WorkerSites.declarations b.rows := by rw [body.2.2.2.2.2]; rfl
+  simp only [FamilyBody.slot,cached,List.isEmpty_eq_false_iff.mpr nonempty,Bool.false_eq_true,↓reduceIte]
+  exact Diagnostics.Substitution.worker_input _ _ marked
+
+end
+
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
     d.expandRow j env pad keys frames which = .ok out ↔ Assembly.Rendered path (callSite d j keys env frames which) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by
   have file := h.parameters.1

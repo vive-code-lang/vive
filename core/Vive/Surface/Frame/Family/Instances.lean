@@ -40,6 +40,9 @@ def readBody (path : String) (body : FamilyBody) (lines : Thunk (Array String))
   let indent := body.indent + part.indent
   return {
     first := body.first+part.first,stop := body.first+part.stop,indent,
+    -- Worker sites count bytes from the end of the row. Changing a
+    -- margin preserves them, including the parent's supplied tokens.
+    workers := .mk fun _ => body.workers.get.extract part.first part.stop,
     rows := (body.rows.extract part.first part.stop).map (FamilyBody.visible indent)}
 
 /-- Declaration loops share collection lookup and binder shadowing. At module

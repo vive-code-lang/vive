@@ -561,11 +561,12 @@ pub fn caller(n:word) -> value original:word
         fn = self.export("""record Box k:word derive copy forget
 interface Check
   fn test(self:ref<Self>,first:word)
-fragment Probe(place dst,syntax item,syntax Head,syntax rows=[2])
+fragment Probe(place dst,syntax item,syntax Head,syntax Prefix=move,syntax move=fn,syntax rows=[2],syntax `init`=:=,syntax Body= =>) local first
   values:word[1] := [static for x in rows => x]
-  using p:Check := Head(item:word)
+  first `init` move(item:word):word Body item
+  using p:Check := Prefix Head(item:word)
     guard item == 7
-  p.test(7)?
+  p.test(first(7)?)?
   using row:Box := Box(item)
     x := match item
       0 => values[0]
@@ -666,12 +667,40 @@ pub fn caller(n:word) -> x y:word
     return worker(7)?
 instantiate Make(first,n)
 static for item in [3]
-  fn second():word
-    worker := fn(item:word):word => item +% {item}
-    return worker(7)?
-pub fn caller(n:word):word => first(n)? +% second()?
+  static for mode in [move]
+    static for head in [fn]
+      fn second():word
+        worker := mode head(item:word):word => item +% {item}
+        return worker(7)?
+fn id(x:word):word => x
+family Nested(bind,arrow,v,Ty)
+  static for item in [3]
+    static for head in [fn]
+      fn third():word
+        worker bind head(item Ty:word):word
+          add {bind} head(v:Ty):word {arrow} item +% Ty +% {item} +% id(static for n in [v] => n)?
+          return add(2)?
+        return worker(7,5)?
+instantiate Nested(:=,=>,19,word)
+pub fn caller(n:word):word => first(n)? +% second()? +% third()?
 """, [WORD])
-        self.assertEqual(observe(fn, 91)[0], 108)
+        self.assertEqual(observe(fn, 91)[0], 125)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_static_move_and_compact_opening_keep_distinct_roles(self):
+        fn = self.export("""record Cell repr C value:word derive copy forget
+fragment Work(place out,syntax head)
+  static for mode in [move]
+    one := mode head(x:word):word => x
+    out = one(3)?
+  static for mode in [fn]
+    two := mode head(value):Cell => value
+    cell := Cell(5)
+    out +%= two(head:cell)?
+pub fn caller() -> n:word
+  expand Work(n,fn)
+""", [])
+        self.assertEqual(observe(fn)[0], 8)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_quoted_fragment_places(self):

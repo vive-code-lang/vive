@@ -119,13 +119,18 @@ def infer (reserved : Std.HashMap String Bool) : List String → List String
 def resolve (runtime : Bool) (params : Array TemplateFormal) (rows : Array String)
     (written : Option (Array String)) : FragmentLocals :=
   let keys := written.getD #[]
-  if !runtime then {keys,workers := WorkerSites.declarations rows} else
+  if !runtime then
+    let inputs := params.map (fun f => Source.memberName f.key)
+    {keys,workers := WorkerSites.declarations rows inputs}
+  else
     let reserved := declared params keys
     let lines := logicalRows rows
+    let inputs := params.filterMap fun f =>
+      if (f.input matches .text | .capture .constant) && f.key.front != '{' then some (Source.memberName f.key) else none
     let keys := keys ++ (infer reserved (lines.flatMap (targets reserved)).toList).toArray
     let roles := (params.map fun f => Family.roleKey f.key) ++
       keys.filterMap (fun key => if key.front == '`' then some (Family.roleKey key) else none)
-    {keys, workers := if roles.isEmpty then #[] else WorkerSites.collect roles.contains rows lines}
+    {keys, workers := if roles.isEmpty then #[] else WorkerSites.collect roles.contains inputs rows lines}
 
 end FragmentLocals
 

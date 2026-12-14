@@ -188,4 +188,13 @@ def instantiate (origin : RowOrigin) (authored : String) (indent : Nat)
   else scan source env 0 0 row origin.role.qualifier
 
 end Substitution
+
+def bindName (bindings : Std.HashMap String String) (name : String) : String :=
+  if !name.contains '{' then bindings.getD name name
+  else if privateName name then
+    -- Keep the private prefix out of the source scanner, which reads backticks as quotes.
+    let base := name.takeWhile (· != '{')
+    base ++ Substitution.text (name.drop base.length) bindings
+  else Substitution.text name bindings
+
 end Vive.Surface.Frame

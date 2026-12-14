@@ -4119,7 +4119,15 @@ and `edit.call`.
 Names written as local function inputs or results shadow identically
 named family and fragment inputs, private places and static columns in
 the body. This includes module-level declaration loops.
-A template or static row can supply `fn`. An indented `using`
+A template can supply `:=`, `move`, `fn` and `=>` independently, including
+inside nested declaration loops. In an annotation such as `value:Ty`,
+`Ty` can name a template input even when an enclosing worker binds
+`Ty`. The selected arrow ends this header. A static row
+can supply the worker keyword. When a statement row supplies `move`,
+a template input can supply `fn` before `()`, `(item:Ty)` or
+`(..Args)`. A compact `item(field):Record` binds `item` and opens
+`field`. Module-level static rows can
+supply both `move` and `fn`. An indented `using`
 initializer with no written result can also open a cleanup scope.
 Its keyword must resolve to `fn` during fragment expansion for these
 roles to bind then. Write `fn` directly if the keyword would otherwise

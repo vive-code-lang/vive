@@ -21,9 +21,21 @@ def FragmentLocals.logicalRows (body : Array String) : Array (Array Token) := Id
     else pending := row.pop
   return rows
 
-/-- Byte offsets counted from the end of each row. A cleanup initializer
-    without a result also records the spelling that must resolve to `fn`. -/
-abbrev WorkerSites := Array (List (Nat × Option String))
+/-- Whether a template input must supply a particular declaration
+    token for a written role to belong to this worker. -/
+structure WorkerCondition where
+  key : String
+  token : String
+  present : Bool
+
+/-- A role occurrence counts bytes from the end of its row. An inner
+    header may use the same spelling in a type under different inputs. -/
+structure WorkerSite where
+  distance : Nat
+  conditions : List WorkerCondition
+  annotations : List (List WorkerCondition)
+
+abbrev WorkerSites := Array (List WorkerSite)
 
 namespace WorkerSites
 
@@ -48,38 +60,114 @@ private def workerKeyword? (ts : Array Token) (head : Nat) : Option String :=
       t.text == "=>" || t.text == "->" || t.text == ":" && ts[i-1]!.text == ")") (head+1)
     if result.isSome then none else some ts[head]!.text
 
-private def workerHead? (candidate : String → Bool) (ts : Array Token) (next : Option (Array Token)) :
-    Option (Nat × List String × List Nat) := do
-  let op ← ts.findIdx? (·.text == ":=")
-  let head := op + if ts[op+1]?.any (·.text == "move") then 2 else 1
-  guard (ts[head]?.any fun t => placeWord t.text || t.text.contains '{')
-  let (names,types) ← Logical.workerHeader? ts head (next.any (nestedWorker ts))
-  return (head,(names.map (Source.memberName ∘ Token.text)).filter candidate,types)
+private structure Head where
+  start : Nat
+  conditions : List WorkerCondition
+  roles : List String
+  types : List Nat
 
-def collect (candidate : String → Bool) (body : Array String)
+@[inline] private def input (bound : String → Bool) (name : String) :=
+  bound (Source.memberName name) || name.contains '{'
+
+/-- In a compact header a role can open fields with `(a b)` or
+    `(..)`. An empty or typed input list belongs to the keyword. -/
+private def keywordInputs (ts : Array Token) (i : Nat) : Bool :=
+  ts[i]?.any (·.text == "(") &&
+    (Logical.Layout.Line.firstIndex? ts (fun _ t => t.text matches ":" | "(" | ")" | "..") (i+1)).any fun j =>
+      match ts[j]!.text with
+      | ")" => j == i+1
+      | ".." => !ts[j+1]?.any (·.text == ")")
+      | _ => true
+
+private def atKeyword (candidate : String → Bool)
+    (ts : Array Token) (nested : Bool) (op : Nat) :
+    List Head := Id.run do
+  let word (i : Nat) := ts[i]?.any fun t => placeWord t.text || t.text.contains '{'
+  let first := op+1
+  if !word first then return []
+  let opener := ts[first]!.text
+  let supplied := input candidate opener
+  let next := word (first+1)
+  let paired := next && keywordInputs ts (first+2)
+  let moved := paired || (opener == "move" || supplied) && next
+  -- After a literal `move`, the next input can supply `fn` or
+  -- begin a compact signature when a later row binds `move` itself.
+  let choice? := if !moved || paired then none else if supplied then some (opener,"move")
+    else if candidate (Source.memberName ts[first+1]!.text) then some (ts[first+1]!.text,"fn") else none
+  let read (head : Nat) : Option Head := do
+    let (names,types) ← Logical.workerHeader? ts head nested
+    let conditions : List WorkerCondition := (workerKeyword? ts head).toList.map fun key => ⟨key,"fn",true⟩
+    let conditions := choice?.elim conditions fun (key,token) => ⟨key,token,head != first⟩ :: conditions
+    let conditions := if ts[op]!.text == ":=" then conditions else ⟨ts[op]!.text,":=",true⟩ :: conditions
+    return ⟨head,conditions,(names.map (Source.memberName ∘ Token.text)).filter candidate,types⟩
+  if !moved then return (read first).toList
+  let second := (read (first+1)).toList
+  if choice?.isNone then return second
+  return (read first).toList ++ second
+
+/-- A supplied expression arrow can end a written signature. Save
+    that reading only for iterations which supply the arrow. -/
+private def atOperator (candidate : String → Bool) (inputs : Array String)
+    (ts : Array Token) (nested : Bool) (op : Nat) :
+    List Head := Id.run do
+  -- An arrow inside a call or a list does not close the worker header.
+  if nested || ts.any (·.text == "=>") then
+    let written := atKeyword candidate ts nested op
+    unless written.isEmpty do return written
+  if inputs.isEmpty then return []
+  -- A nested static row can supply the keyword while a declared
+  -- input supplies the arrow.
+  let mut heads := []
+  for i in [op+2:ts.size-1] do
+    let key := ts[i]!.text
+    if !input inputs.contains key then continue
+    let alternate := ts.set! i {ts[i]! with text := "=>"}
+    let workers := atKeyword candidate alternate nested op
+    heads := workers.map (fun h => {h with conditions := ⟨key,"=>",true⟩ :: h.conditions}) ++ heads
+  return heads
+
+private def workerHeads (candidate : String → Bool) (inputs : Array String)
+    (ts : Array Token) (nested : Bool) :
+    List Head := Id.run do
+  if let some op := ts.findIdx? (·.text == ":=") then return atOperator candidate inputs ts nested op
+  if inputs.isEmpty then return []
+  let mut heads := []
+  for i in [1:ts.size-1] do
+    let key := ts[i]!.text
+    if input inputs.contains key then
+      heads := atOperator candidate inputs ts nested i ++ heads
+  return heads
+
+def collect (candidate : String → Bool) (inputs body : Array String)
     (rows : Array (Array Token)) : WorkerSites := Id.run do
   let mut sites := #[]
-  let mut stack : List (Nat × Option String × List String) := []
+  let mut stack : List (Nat × Head) := []
   let rows := rows.filter (·.size > 1)
   for j in [:rows.size] do
     let row := rows[j]!
     let first := row[0]!
     stack := stack.dropWhile (·.1 >= first.column)
-    if stack.isEmpty && !row.any (·.text == ":=") then continue
+    let nested := rows[j+1]?.any (nestedWorker row)
+    let header := nested || row.any fun t =>
+      (t.text matches "=>" | ":=") || !inputs.isEmpty && (t.text == "{" || inputs.contains (Source.memberName t.text))
+    if stack.isEmpty && !header then continue
     let ts := rowTemplate row
-    let worker := workerHead? candidate ts rows[j+1]?
-    if stack.isEmpty && !worker.any (fun (_,roles,_) => !roles.isEmpty) then continue
+    let workers := if header then workerHeads candidate inputs ts nested else []
+    if stack.isEmpty && !workers.any (fun w => !w.roles.isEmpty) then continue
     for i in [:ts.size] do
-      if let some (head,roles,types) := worker then
-        if i == head+1 && !roles.isEmpty then stack := (first.column,workerKeyword? ts head,roles) :: stack
-        if types.contains i then continue
+      for w in workers do
+        if i == w.start+1 && !w.roles.isEmpty then stack := (first.column,w) :: stack
+      let typed := workers.filterMap fun w => if w.types.contains i then some w.conditions else none
+      if typed.any (·.isEmpty) then continue
       let t := ts[i]!
       let name := Source.memberName t.text
-      for (_,head,roles) in stack do
-        if roles.contains name then
+      for (indent,w) in stack do
+        if w.roles.contains name then
+          if indent == first.column && w.types.contains i then continue
+          let annotations := if indent == first.column then [] else typed
           let remaining := (body[t.line-1]!.toSubstring.drop (t.column-1)).bsize
           while sites.size < t.line do sites := sites.push []
-          sites := sites.modify (t.line-1) fun xs => (remaining,head) :: xs
+          sites := sites.modify (t.line-1) fun xs => (⟨remaining,w.conditions,annotations⟩ : WorkerSite) :: xs
   return sites
 
 /-- A worker needs an expression arrow or an indented suite. Leave
@@ -98,9 +186,9 @@ private def bodyCandidate (rows : Array String) : Bool := Id.run do
   return false
 
 /-- Declaration templates can acquire columns in a nested selection. -/
-def declarations (body : Array String) : WorkerSites :=
-  if body.size > 1 && bodyCandidate body then
-    collect (fun name => Identifier.valid name true) body (FragmentLocals.logicalRows body)
+def declarations (body : Array String) (inputs : Array String := #[]) : WorkerSites :=
+  if body.size > 1 && (!inputs.isEmpty || bodyCandidate body) then
+    collect (fun name => Identifier.valid name true) inputs body (FragmentLocals.logicalRows body)
   else #[]
 
 end WorkerSites

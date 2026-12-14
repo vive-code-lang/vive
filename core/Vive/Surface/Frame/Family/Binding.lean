@@ -11,14 +11,6 @@ import Vive.Text.Scan
     shadow its enclosing name while its selector still sees that name. -/
 namespace Vive.Surface.Frame
 
-def bindName (bindings : Std.HashMap String String) (name : String) : String :=
-  if !name.contains '{' then bindings.getD name name
-  else if privateName name then
-    -- Keep the private prefix out of the source scanner, which reads backticks as quotes.
-    let base := name.takeWhile (· != '{')
-    base ++ Substitution.text (name.drop base.length) bindings
-  else Substitution.text name bindings
-
 /-- A finite initializer, positional constructor or call can select
     its entire operand list. A subscript is still an ordinary expression. -/
 def elementClose? (ts : Array Token) (i : Nat) : Option String := do
@@ -86,11 +78,16 @@ def interpolated (sources : Array RowOrigin) (t : Token) :=
     signature only if the row can shadow one of its names. -/
 private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.Bindings) : Bool := Id.run do
   let line := ts[head]!.line
+  let mut depth := 0
   for j in [head+1:ts.size] do
     let t := ts[j]!
-    if t.text == "=>" then return false
-    if t.line != line then return j < Logical.Rows.stop ts head ts.size
-    if t.text.front == '`' || env.contains t.placeKey.text then return true
+    if t.line != line then return depth != 0 || Logical.Rows.continued ts j
+    let mark := Logical.Rows.singleByte t.text
+    if mark == Lexer.ascii '(' || mark == Lexer.ascii ')' || mark == Lexer.ascii ':' || mark == Lexer.ascii ',' then
+      depth := Logical.Rows.depthAfter t.text depth
+    else
+      if t.text == "=>" then return false
+      if t.text.front == '`' || env.contains t.placeKey.text then return true
   return false
 
 private def workerHead? (ts : Array Token) (i : Nat) (env : Substitution.Bindings) : Option Nat := do

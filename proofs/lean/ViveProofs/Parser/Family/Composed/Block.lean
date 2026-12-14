@@ -21,6 +21,7 @@ def relocate (body : FamilyBody) (b : StaticBlock) : StaticBlock :=
   let indent := body.indent + part.indent
   ⟨b.family,{
     first := body.first+part.first,stop := body.first+part.stop,indent,
+    workers := .mk fun _ => body.workers.get.extract part.first part.stop,
     rows := (body.rows.extract part.first part.stop).map (visible indent)}⟩
 
 def Child (body : FamilyBody) (first : Nat) (f : Vive.Surface.Frame.Family) (sub : StaticBlock) :=
@@ -61,6 +62,18 @@ theorem Child.member (h : Child body first f b) (item : j < b.body.rows.size) :
   refine ⟨by omega,?_⟩
   obtain ⟨_,_,rfl⟩ := h
   simp [relocate,Nat.add_sub_cancel_left]
+
+/-- Each child row keeps all of its worker sites and their conditions.
+    The parent may omit trailing rows with no sites. -/
+theorem Child.workers (h : Child body first f b) (item : j < b.body.rows.size) :
+    b.body.workers.get[j]? = body.workers.get[first+j]? := by
+  obtain ⟨part,read,rfl⟩ := h
+  simp only [relocate,Array.size_map,Array.size_extract] at item
+  change (body.workers.get.extract part.first part.stop)[j]? = body.workers.get[first+j]?
+  rw [←read.bounds.1,Array.getElem?_extract]
+  split
+  · rfl
+  · exact (getElem?_neg _ _ (by omega)).symm
 
 end Composed
 

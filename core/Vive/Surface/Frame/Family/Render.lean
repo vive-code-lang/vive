@@ -98,10 +98,10 @@ def templateRole (rows : Source.AssemblyText.Literals lines asm) (j : Nat) : Row
   | some q => .operand q label?
 
 def WorkerSites.inputs (sites : WorkerSites) (j : Nat) (env : Bindings) :=
-  (sites[j]?.getD []).filterMap fun (remaining,head?) => do
-    let some head := head? | return remaining
-    let keyword := if head.contains '{' then Substitution.text head env else env.getD head head
-    if keyword == "fn" then some remaining else none
+  let active (cs : List WorkerCondition) :=
+    cs.all (fun c => (bindName env c.key == c.token) == c.present)
+  (sites[j]?.getD []).filterMap fun site =>
+    if active site.conditions && !site.annotations.any active then some site.distance else none
 
 def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :=
   let workerInputs := body.workers.get.inputs j env
