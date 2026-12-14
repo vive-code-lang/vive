@@ -135,13 +135,13 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 ## 3. Choose arithmetic before writing expressions
 
-Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 f64`. Conditions read `bool` or `&bool`. Test integers with `n != 0`. `type Delta = range<-60,60,i16>` fixes inclusive bounds. `domain Port = u16` requires explicit conversion. `domain Rank = 1..10` ends at 9, `1..=10` at 10. Convert intervals before bit operations.
+Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 f64`. Conditions read `bool` or `&bool`. Test integers with `n != 0`. `type Delta = range<-60,60,i16>` fixes inclusive bounds. `domain Port = u16` requires explicit conversion. `domain Rank = 1..10` ends at 9, `1..=10` at 10. Convert intervals before bitwise or wrapping operations.
 
 ### Range, width and order of evaluation
 
 | Need | Expression or rule |
 | --- | --- |
-| Checked conversion | `T(x)`. Numeric type names are reserved for conversions in `fn` and `proc`. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. `x = T(f()?)` assigns only on success. |
+| Checked conversion | `T(x)`. `fn` and `proc` reserve numeric type names. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. `x = T(f()?)` assigns only on success. |
 | Wide arithmetic | For `x:u8` and `b:bool`, `word(x + b)` adds at byte width. Widen first. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Integer counts wrap modulo the data width. |
 | Bit patterns | `x.bits` gives a word. `i8.from_bits(0b1_11111111)` keeps the low byte (−1). Both accept shared scalars. |
@@ -155,7 +155,7 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
-Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override with `fn f [checked]`. Static arithmetic in functions inherits wrapping. Under `[trap]`, failed integer operations and conversions fault past `on fail`. Bounds still refuse.
+Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override with `fn f [checked]`. Static arithmetic in functions inherits wrapping. Under `[trap]`, failed integer operations and conversions fault after cleanup, bypassing `on fail`. Bounds still refuse.
 
 `sizes.vive`
 
@@ -274,7 +274,7 @@ Only a failed `peek` read yields 256. Overflow and invalid prefixes propagate be
 
 Calls read scalar values and `val` inputs left to right and release saved copies on either exit. Edit first to pass the new value. For an editable physical scalar slot, `out := f(x)?` passes the value. Use `out := f(edit x)?` or `invoke f(x, out)?` to pass the place.
 
-Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Tuples stage values. `set r(...)` writes in sequence. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals or publish progress on both exits.
+Tuples stage values, so `a b = b a` swaps. `set r(...)` writes in sequence. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals or publish progress on both exits.
 
 ### Branches and iteration
 
@@ -328,12 +328,12 @@ pub fn ticks(k:word):word
 ```
 
 - Align `else` with `if`. Inline, use `if active then dst[i] |= mask`. A false test skips index and value. Omit `then` before transfers like `if test return a, b`.
-- `if test then x else y` selects one value. Write `return` even on the last line. `return f(x)?` drops partial results on refusal.
+- Write `return` even on the last line. `return f(x)?` drops partial results on refusal.
 - Statement matches run the first matching arm. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched integers and bytes fall through. `-2 | -1` groups literals. `(1 | 4)` matches 5. Quoted byte strings match exactly, including zeroes.
-- `x := match tag`, `x = match tag` and `return match tag` require coverage. End integer and byte matches with `_`. `a b := match tag` selects a pair, `a b:word := match tag` a shared initializer. `if` selects one operand. `rows[i].rate = match tag` evaluates `i` first. Write a value inline or indent statements ending in `yield value`. `yield fail` refuses the block. `return` leaves the function.
+- A value match must cover every case. End integer and byte matches with `_`. `a b := match tag` selects a pair, `a b:word := match tag` a shared initializer. `if` selects one value. `rows[i].rate = match tag` evaluates `i` first. Give a value inline or indent a block ending in `yield value`. `yield fail` refuses the block. `return` exits the function.
 - `x in a..b` excludes `b`, `x in a..=b` includes it. List constants as `x in [2 5 9]`. Separate expressions with commas as in `x in [1 << 4, 31]`. `x in "ABC"` tests for byte values 65–67. These tests also work in static conditions. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `..=n` includes n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
-- `while true` has no implicit exit. Use `break` to reach the following statement.
+- Exit `while true` with `break`.
 
 ## 5. Represent data and lend it to a caller
 
@@ -1460,7 +1460,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-`type` aliases preserve identity. `domain Octet = u8` creates a distinct eight-bit type. Complementing zero gives 255. `u8` accepts Booleans directly. Use `Octet(x > 0)` for the domain. Intervals supply bounds. Bitwise and wrapping operations require a representation. Domains and loops exclude the end with `..` and include it with `..=`.
+`type` aliases preserve identity. `domain Octet = u8` creates a distinct type. Complementing zero yields 255. `u8` accepts Booleans directly. Write `Octet(x > 0)` for the domain.
 
 `squares.vive`
 
@@ -1477,9 +1477,7 @@ pub fn squares(raw:word):word
   return word(total)?
 ```
 
-`./vive run squares.vive squares 10` returns 385. Input 11 refuses at `Count(raw)?`. Widen before multiplying because even 4² exceeds `Count.max`. The product reaches 100 and the sum 385.
-
-With `[trap]` on a function, failed numeric checks fault after cleanup. Refusal handlers cannot catch faults.
+`./vive run squares.vive squares 10` returns 385. Input 11 refuses at `Count(raw)?`. Widen before multiplying because 4² exceeds `Count.max` and products reach 100.
 
 ### Choose between an exit and a stored result
 
