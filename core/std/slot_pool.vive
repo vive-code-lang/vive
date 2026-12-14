@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.owned_vector (vector_push)
+import std.vector_storage (vector_push)
 
 # Absolute capacity for this many new IDs, counting the head even before
 # the first prepare. Recycled rows can reduce how many appends are needed.

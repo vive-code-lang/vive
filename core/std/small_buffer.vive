@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.owned_vector (vector_assign, vector_clear, vector_extend_to)
+import std.vector_bulk (vector_assign, vector_extend_to)
+import std.vector_storage (vector_clear)
 
 # A reserved output buffer for plain rows. One fits in the owner.
 # Once allocated, the backing is reused even for shorter results.

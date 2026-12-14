@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.byte_words (ByteSuffix)
 import std.byte_index (ByteBuilder, ByteIndex, byte_index_get, byte_index_get_hashed, byte_index_init, byte_index_intern, byte_index_intern_hashed)
-import std.owned_vector (vector_extend_bytes_reserved, vector_reserve)
+import std.vector_bulk (vector_extend_bytes_reserved)
+import std.vector_storage (vector_reserve)
 import std.splitmix64 (Golden)
 import std.swap (swap)
 import std.hash_buckets (ByteQuery)

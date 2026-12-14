@@ -1,7 +1,7 @@
 import std.vector_resize (ResizeSteps, VectorResize, vector_resize_finish, vector_resize_with)
-import std.owned_deque (Deque, deque_len, deque_push_back, deque_reserve, deque_truncate)
-import std.owned_vector (Vector, vector_push_reserved)
-pub import std.owned_vector (vector_resize_copy)
+import std.deque_storage (Deque, deque_len, deque_push_back, deque_reserve, deque_truncate)
+import std.vector_storage (Vector, vector_push_reserved)
+pub import std.vector_bulk (vector_resize_copy)
 
 instantiate ResizeSteps deque Deque DequeResize ring deque_push_back
 

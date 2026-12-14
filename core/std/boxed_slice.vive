@@ -1,4 +1,4 @@
-import std.owned_vector (Vector, vector_shrink_to_fit)
+import std.vector_storage (Vector, vector_shrink_to_fit)
 
 # A fixed-length owning slice. Conversion back to a vector moves its buffer
 # directly, with capacity equal to the slice length.

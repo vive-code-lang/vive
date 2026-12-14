@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.owned_vector (vector_push_reserved, vector_reserve)
+import std.vector_storage (vector_push_reserved, vector_reserve)
 methods vector_push_reserved as push_reserved, vector_reserve as reserve
 places: word
 arithmetic wrapping

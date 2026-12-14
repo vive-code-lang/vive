@@ -2,7 +2,7 @@
 import std.byte_copy (byte_copy_range)
 import std.byte_scans (ascii_prefix_length)
 import std.byte_words (byte_prefix_word)
-import std.owned_vector (vector_truncate)
+import std.vector_storage (vector_truncate)
 import std.word_byte_lanes (WordSplat, word_byte_equal_lanes)
 
 pub import std.byte_vector_core (ByteVector, byte_vector_len, byte_vector_slice)

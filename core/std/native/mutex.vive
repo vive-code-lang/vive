@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.owned_vector (vector_extend_bytes)
+import std.vector_bulk (vector_extend_bytes)
 methods vector_extend_bytes as extend_bytes
 places: word
 arithmetic wrapping
