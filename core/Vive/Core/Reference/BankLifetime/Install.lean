@@ -20,7 +20,7 @@ theorem Issuer.others (kind : Issuer i op) (raw : runOp policy ss m op = .ok out
     · exact Reference.from_words_frame raw
   intro j ne
   rcases writes with h|⟨_,h⟩ <;> rw [h]
-  exact Ownership.set_other _ _ ne
+  exact Slots.set_other ne
 
 private theorem issued (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!) :
     Evolution ss rs us (rs.set! i (Scheduler.issuedRow rs[i]!)) := by

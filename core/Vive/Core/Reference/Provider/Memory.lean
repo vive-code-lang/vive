@@ -53,9 +53,7 @@ theorem confined_window (units : ByteEdits d windows) (prepared : prepareCall s 
     (edits : Confined (writes d actual) m n) : Confined (actualWrites d args s) m n := by
   apply edits.weaken
   rintro r i ⟨j,v,⟨slot,decl,ty,_,view⟩,hit⟩
-  rw [CallInventory.value_eq_join] at view
-  have live : actual[j]? = some (some (.byteView v)) := by
-    cases found : actual[j]? <;> simp_all
+  have live := Slots.present.mp view
   have bound := (Array.getElem?_eq_some_iff.mp live).1
   rw [prepare_size prepared] at bound
   have byte w (hit : w ∈ windows) (at_ : w.position = j) : w.stride ≤ 1 :=

@@ -101,14 +101,8 @@ theorem Loop.exec_complete (loop : Loop proc head) {view : ByteView} (first n : 
   | succ n ih =>
     let next := s.set! loop.index (some (.word (first+1).toUInt64))
     let mem := writeField view m first word .u8
-    have inside : loop.index < s.size := by
-      by_cases h : loop.index < s.size
-      · exact h
-      · have miss := Array.getElem?_eq_none (xs := s) (Nat.le_of_not_lt h)
-        simp [readArg,liveAt,miss,bind,Except.bind] at index
-    have idx : readArg next (.reg loop.index) = .ok (first+1).toUInt64 := by
-      simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
-        bind,pure,Except.bind,Except.pure]
+    have idx : readArg next (.reg loop.index) = .ok (first+1).toUInt64 :=
+      readArg_set_word_self (readArg_reg_inside index) _
     have bound : readArg next loop.bound = .ok (first+(n+1)).toUInt64 :=
       (readArg_set_word_other loop.bound loop.stable.1 s _).trans limit
     have step := loop.lap first (first+(n+1)) (by omega) representable room index limit descriptor value fits external

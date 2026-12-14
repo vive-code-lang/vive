@@ -124,7 +124,7 @@ theorem Routed.openSlice (raw : runOp policy s m (.openSlice dst src start count
 theorem Routed.object {repr : ObjectShape.Layout} (width : 0 < repr.size)
     (raw : runOp policy s m (.object (.view dst src first count ⟨repr,.fromBytes⟩)) = .ok out) :
     Routed s out.slots i (sources dst src i) := by
-  rcases Interleaving.Objects.openedRange raw with eq|⟨parent,child,read,put,within⟩
+  rcases (Interleaving.Objects.viewed raw).narrowed with eq|⟨parent,child,read,put,within⟩
   · rw [eq]; exact same
   rw [put]
   apply derived

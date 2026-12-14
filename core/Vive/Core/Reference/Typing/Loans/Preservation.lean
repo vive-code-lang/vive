@@ -85,7 +85,7 @@ theorem Rule.parent (rule : Rule g f op) (d : Independent g op) (ran : runOp pol
 private theorem packed {s : Slots} {ids : List Nat} (distinct : (dest :: ids).Nodup) (mem : i ∈ ids) :
     ((moveArgs s ids).set! dest value)[i]! = none := by
   have diff : dest ≠ i := by rintro rfl; exact (List.nodup_cons.mp distinct).1 mem
-  rw [Ownership.set_other _ _ diff,moveArgs_value,if_pos mem]
+  rw [Slots.set_other diff,moveArgs_value,if_pos mem]
 
 theorem removed (shape : Shape g op) (h : Captures op i ∨ Closes op i)
     (ran : runOp policy s m op = .ok out) : out.slots[i]! = none := by

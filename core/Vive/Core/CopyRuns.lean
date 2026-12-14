@@ -1,5 +1,6 @@
 import Vive.Core.CopyBytes
 import Vive.Core.Optimize.PatternSteps
+import Vive.Core.ReferenceFacts
 
 /-! Recognize checked contiguous copy loops by following their actual successors.
     Private words may change freely. The only observed mutation is the destination. -/
@@ -255,11 +256,10 @@ theorem Pair.reference (q : Pair p) (getSrc : readByteView s q.source = .ok src)
   let w := src.wordAt m i.toNat q.layout
   let next := s.set! q.value (some (.word w))
   have get : readByteView next q.dest = .ok dst := by
-    simpa [next,readByteView,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,q.separate.2] using getDst
+    simpa only [next,readByteView_iff,Slots.set_other q.separate.2] using getDst
   have cursor : readArg next (.reg q.index) = .ok i := by
-    simpa [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,q.separate.1] using idx
-  have sample : readArg next (.reg q.value) = .ok w := by
-    simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,slot,bind,Except.bind,pure,Except.pure]
+    simpa only [next,readArg_word_iff,Slots.set_other q.separate.1] using idx
+  have sample : readArg next (.reg q.value) = .ok w := readArg_set_word_self slot w
   exact ⟨EqualFields.run_field getSrc idx inside,CopyBytes.store_field src dst get cursor sample external⟩
 
 /-- On the path established by the zero cursor and the bounded increment, the

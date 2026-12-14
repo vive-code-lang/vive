@@ -21,8 +21,8 @@ theorem Separate.entry (safe : Separate rs q args) : ExclusiveArgs rs q args := 
 theorem ExclusiveArgs.preserves (safe : ExclusiveArgs rs q s) (same : SameSlots q s t) : ExclusiveArgs rs q t := by
   intro i j ne views x y a b
   obtain ⟨lhs,rhs⟩ := Bool.and_eq_true_iff.mp views
-  rw [CallInventory.value_eq_join,same i (Bool.and_eq_true_iff.mp lhs).1,← CallInventory.value_eq_join] at a
-  rw [CallInventory.value_eq_join,same j rhs,← CallInventory.value_eq_join] at b
+  rw [Slots.read_congr (same i (Bool.and_eq_true_iff.mp lhs).1)] at a
+  rw [Slots.read_congr (same j rhs)] at b
   exact safe i j ne views x y a b
 
 private theorem ExclusiveArgs.roots (before : ExclusiveArgs rs q s) : (Roots.inputs rs q).sound s := by
@@ -88,7 +88,7 @@ private theorem IncomingSlots.supplies (inputs : IncomingSlots p q t) (same : Sa
   intro slot n src chosen v region pos seen touch
   obtain ⟨i,hit,rfl⟩ := Option.map_eq_some.mp chosen
   obtain ⟨held,value⟩ := inputs slot i v hit seen
-  rw [CallInventory.value_eq_join,same i held,←CallInventory.value_eq_join] at value
+  rw [Slots.read_congr (same i held)] at value
   exact ⟨v,v,value,rfl,touch,_,True.intro,touch⟩
 
 private theorem suppliesFields (facts : Known row s) :

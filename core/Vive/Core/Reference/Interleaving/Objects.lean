@@ -140,10 +140,7 @@ theorem reborrowedValue (raw : runOp policy s mem (.object (.reborrow dst src)) 
     (held : out.slots[dst]! = some v) : ∃ parent, s[src]! = some parent ∧ parent.whole = v := by
   obtain ⟨parent,read,done⟩ := Result.bind_ok raw
   cases done
-  by_cases bound : dst < s.size
-  · simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at held
-    exact ⟨parent,source_slot read,held⟩
-  simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,bound,getElem!_neg] at held
+  exact ⟨parent,source_slot read,Option.some.inj (Slots.written held)⟩
 
 theorem reborrowed (raw : runOp policy s mem (.object (.reborrow dst src)) = .ok out)
     (held : out.slots[dst]! = some (.byteView v)) : s[src]! = some (.byteView v) := by
@@ -188,15 +185,27 @@ theorem observed (raw : runOp policy s mem (.object op) = .ok out)
       | rfl
       | split
 
-/-- Valid operands either refuse without changing the frame or publish
-    a descriptor entirely inside the parent in byte coordinates. -/
+/-- Both a field and a window either refuse unchanged or install a
+    descriptor at a known coordinate inside the parent's byte range. -/
+abbrev Projected (op : Op) (dst parent child : Nat) (p : ByteView) (s : Slots) (m : Memory)
+    (run : Result Effect) :=
+  run = .ok ⟨false,s,m⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),m⟩ ∧
+    ByteOrigin.Within (p.extent parent) (v.extent child) ∧ (Coordinate.ofOp op).valid p.start (v.extent child)
+
+abbrev Observed (op : Op) (src dst parent child : Nat) (s : Slots) (m : Memory) (out : Effect) :=
+  ∃ p, readByteView s src = .ok p ∧ Projected op dst parent child p s m (.ok out)
+
+theorem Observed.narrowed (h : Observed op src dst parent child s m out) :
+    ByteOrigin.Narrowed s out.slots src dst parent child := by
+  obtain ⟨p,read,bad|⟨v,done,range,_⟩⟩ := h
+  · cases bad; exact .inl rfl
+  · cases done; exact .inr ⟨p,v,read,rfl,range⟩
+
 theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok p)
     (lo : readArg s start = .ok first) (len : readArg s count = .ok n) :
-    let run := runOp policy s mem (.object (.view dst src start count opening))
-    run = .ok ⟨false,s,mem⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),mem⟩ ∧
-      ByteOrigin.Within (p.extent opening.parentStride) (v.extent opening.childStride) ∧
-      (Coordinate.ofOp (.object (.view dst src start count opening))).valid p.start (v.extent opening.childStride) := by
-  simp only [runOp, objectOp, read, lo, len, bind, Except.bind, pure, Except.pure]
+    let op := Operation.object (.view dst src start count opening)
+    Projected op dst opening.parentStride opening.childStride p s mem (runOp policy s mem op) := by
+  simp only [Projected,runOp,objectOp,read,lo,len,bind,Except.bind,pure,Except.pure]
   split
   · rename_i typed
     split
@@ -236,23 +245,18 @@ theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok
       split at formed <;> cases formed; split <;> simp
   · exact .inl rfl
 
-theorem openedRange {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
-    ByteOrigin.Narrowed s out.slots src dst opening.parentStride opening.childStride := by
-  obtain ⟨p,read,next⟩ := Result.bind_ok raw
-  obtain ⟨_,lo,next⟩ := Result.bind_ok next
-  obtain ⟨_,len,_⟩ := Result.bind_ok next
-  rcases Objects.opening (opening := opening) (dst := dst) (policy := policy) (mem := mem) read lo len with
-    refused | ⟨v,success,within,_⟩
-  · cases raw.symm.trans refused; exact .inl rfl
-  · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within⟩
+theorem viewed (raw : runOp policy s m (.object (.view d i a n w)) = .ok out) :
+    Observed (.object (.view d i a n w)) i d w.parentStride w.childStride s m out := by
+  obtain ⟨v,read,next⟩ := Result.bind_ok raw
+  obtain ⟨_,first,next⟩ := Result.bind_ok next
+  obtain ⟨_,count,_⟩ := Result.bind_ok next
+  exact ⟨v,read,raw ▸ opening read first count⟩
 
 theorem projecting (read : readByteView s src = .ok p) (idx : readArg s index = .ok i)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
-    let run := runOp policy s mem (.object (.project dst src index pr))
-    run = .ok ⟨false,s,mem⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),mem⟩ ∧
-      ByteOrigin.Within (p.extent pr.parent.layout.size) (v.extent pr.layout.size) ∧
-      (Coordinate.ofOp (.object (.project dst src index pr))).valid p.start (v.extent pr.layout.size) := by
-  simp only [runOp,objectOp,read,idx,bind,Except.bind,pure,Except.pure]
+    let op := Operation.object (.project dst src index pr)
+    Projected op dst pr.parent.layout.size pr.layout.size p s mem (runOp policy s mem op) := by
+  simp only [Projected,runOp,objectOp,read,idx,bind,Except.bind,pure,Except.pure]
   split
   · exact .inl rfl
   have bound := Nat.mul_le_mul_right pr.parent.layout.size (show i.toNat + 1 ≤ p.length by omega)
@@ -262,13 +266,11 @@ theorem projecting (read : readByteView s src = .ok p) (idx : readArg s index = 
   · exact .inr ⟨_,rfl,⟨rfl,by simp only [extent_eq]; omega,by simp only [extent_eq]; omega⟩,
       room,i.toNat,Nat.le_refl _,by simp [ObjectShape.Projection.range,extent_eq,Nat.add_assoc],rfl⟩
 
-theorem projectedRange (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
+theorem selected (raw : runOp policy s m (.object (.project d i j pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
-    ByteOrigin.Narrowed s out.slots src dst pr.parent.layout.size pr.layout.size := by
-  obtain ⟨p,read,next⟩ := Result.bind_ok raw
+    Observed (.object (.project d i j pr)) i d pr.parent.layout.size pr.layout.size s m out := by
+  obtain ⟨v,read,next⟩ := Result.bind_ok raw
   obtain ⟨_,idx,_⟩ := Result.bind_ok next
-  rcases projecting (dst := dst) (policy := policy) (mem := mem) read idx room with refused | ⟨v,success,within,_⟩
-  · cases raw.symm.trans refused; exact .inl rfl
-  · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within⟩
+  exact ⟨v,read,raw ▸ projecting read idx room⟩
 
 end Vive.Core.Reference.Interleaving.Objects

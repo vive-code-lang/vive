@@ -120,10 +120,6 @@ private theorem projectField (root : liveAt s i = .ok (.reference (.record field
   change ((match fields[j]? with | some x => pure x | _ => throw "reference: invalid field") >>= _) = Except.ok v
   rw [hit]; rfl
 
-private theorem assigned {s : Slots} (inside : i < s.size) (w : UInt64) :
-    readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
-  simp only [readArg,liveAt_set_self inside]; rfl
-
 private theorem borrowed {a : Storage schema} (v : Valid a len fs s) (root : fs.has src .root) (fit : d < len)
     (picked : field schema f = some role)
     (raw : runOp policy s m (.borrow d src ⟨true,[f]⟩) = .ok out) :
@@ -155,7 +151,7 @@ private theorem projected {a : Storage schema} (read : readPlace s i path = .ok 
     (raw : runOp policy s m (.scalar d (.project i path)) = .ok out) : a.has out.slots d (.word .mask) := by
   simp [runOp,scalarResult,read,bind,Except.bind,pure,Except.pure] at raw
   cases raw
-  exact ⟨_,assigned fit _,rfl⟩
+  exact ⟨_,readArg_set_word_self fit _,rfl⟩
 
 private theorem issued {a : Storage schema} (g : a.gate) (v : Valid a len fs s)
     (raw : runOp policy s m op = .ok out) (fit : i < len) (claim : issue schema fs op out.ok = some (i,role)) :
@@ -194,7 +190,7 @@ private theorem issued {a : Storage schema} (g : a.gate) (v : Valid a len fs s)
     obtain ⟨l,left,more⟩ := Result.bind_ok raw
     obtain ⟨r,right,done⟩ := Result.bind_ok more
     cases done
-    exact ⟨_,assigned bound _,evaluated g v picked left right⟩
+    exact ⟨_,readArg_set_word_self bound _,evaluated g v picked left right⟩
   case load d view arg =>
     cases success : out.ok <;> rw [success] at claim <;> try exact Option.noConfusion claim
     dsimp only [issue] at claim
@@ -207,7 +203,7 @@ private theorem issued {a : Storage schema} (g : a.gate) (v : Valid a len fs s)
     have room := inside.fits (words := a.words) (by unfold Storage.gate at g; omega)
     rw [Directory.read_exact (Array.getElem?_eq_getElem room) read store] at raw
     cases raw
-    exact ⟨_,assigned bound _,idx.toNat,inside,Array.getElem?_eq_getElem room⟩
+    exact ⟨_,readArg_set_word_self bound _,idx.toNat,inside,Array.getElem?_eq_getElem room⟩
   case cmp fn x y =>
     cases fn <;> try exact Option.noConfusion claim
     cases failed : out.ok <;> rw [failed] at claim <;> try exact Option.noConfusion claim

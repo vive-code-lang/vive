@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Analysis.Indexed.Matching
 import Vive.Core.ReferenceHistory
 import Vive.Core.ClampedArithmetic
@@ -130,8 +131,7 @@ theorem Cut.result (c : Cut proc pc) (trace : Analysis.Visit (Reference.RawStep 
   obtain ⟨step,_,done⟩ := Result.bind_ok next
   cases done
   have valid : c.dst < before.size := by simpa [Array.set!_eq_setIfInBounds] using inside
-  exact ⟨b + step,by simp [readArg,liveAt,Array.set!_eq_setIfInBounds,
-    Array.getElem?_setIfInBounds_self_of_lt valid,bind,Except.bind,pure,Except.pure,IR.Bin.eval]⟩
+  exact ⟨b + step,readArg_set_word_self valid _⟩
 
 theorem Split.values (p : Split proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t)
     (inside : p.right.dst < t.size) :

@@ -211,11 +211,7 @@ private theorem Getter.exec (g : Getter p count name) (q : CheckedProc) (s : Slo
     Machine.exec p policy 4 (here q pc s) [] mem = .ok (.returned false s,mem) := by
   cases g with
   | @intro callee failure _ _ target _ native read fits deny =>
-    have value : s[i]? = some (some (.word x)) := by
-      cases h : s[i]? <;> simp [h] at input ⊢
-      exact input
-    obtain ⟨bound,atValue⟩ := Array.getElem?_eq_some_iff.mp value
-    have present : s[i]! = some (.word x) := by rw [getElem!_pos s i bound,atValue]
+    have present := (CallInventory.value_eq_join s i).trans input
     let child := entrySlots callee #[some (.word x)]
     have entry : child[0]?.join = some (.word x) := by simp [child,entrySlots]
     have loc : child[0]! = some (.word x) := by simp [child,entrySlots]
@@ -228,7 +224,7 @@ private theorem Getter.exec (g : Getter p count name) (q : CheckedProc) (s : Slo
         .ok (.next (here callee failure child) [k] mem) :=
       lookupStep callee child read entry (Nat.le_trans fits outside)
     have restored : restoreArgs (moveArgs s [i]) [i] (restoreParents [] child) = s := by
-      simpa [restoreArgs,restoreParents,moveArgs,loc] using restoreOne s value
+      simpa [restoreArgs,restoreParents,moveArgs,loc] using restoreOne s (Slots.present.mp present)
     have resume : advance p policy (here callee failure child) [k] mem = .ok (.next (here q no s) [] mem) := by
       simp [advance,deny,k,restored,bind,Except.bind,pure,Except.pure]
     rw [execNext call,execNext refused,execNext resume]

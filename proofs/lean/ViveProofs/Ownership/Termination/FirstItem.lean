@@ -19,12 +19,9 @@ def Room (buf : Nat) (s : Slots) := ∀ {cap live}, readBuffer s buf = .ok (cap,
 
 private theorem empty (pos : 0 < n) (s : Slots) : Room i (s.set! i (some (.buffer n #[]))) := by
   intro cap live h
-  have exists_ := (readCount h).1
-  have bound : i < s.size := by simpa [Array.set!_eq_setIfInBounds] using exists_
-  have hit : liveAt (s.set! i (some (.buffer n #[]))) i = .ok (.buffer n #[]) := by
-    simp [liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,bound]
-  rw [readBuffer,hit] at h
-  cases Except.ok.inj h
+  obtain ⟨_,read,done⟩ := Result.bind_ok h
+  cases Option.some.inj (Slots.written (liveAt_iff.mp read))
+  cases Except.ok.inj done
   exact pos
 
 theorem created (pos : 0 < v.toNat)

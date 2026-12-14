@@ -5,10 +5,6 @@ import Vive.Core.Reference.FrameOccupancy.Inventory
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
 
-theorem set_other (s : Slots) (v : Option Value) (apart : i ≠ j) :
-    (s.set! i v)[j]! = s[j]! := by
-  simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,apart]
-
 namespace Asset
 
 theorem moveShared (a : Asset) (s : Slots)
@@ -24,9 +20,9 @@ theorem moveShared (a : Asset) (s : Slots)
       by_cases h : i = j
       · subst j
         have none := (apart i hit).resolve_left (by simp)
-        rw [none,CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
+        rw [none,Slots.read_set]
         simp only [↓reduceIte]; split <;> rfl
-      · rw [set_other _ _ h]
+      · rw [Slots.set_other h]
     have rest := ih (s.set! i .none) (by
       apply distinct.imp_of_mem
       intro x y hit _ h
@@ -84,8 +80,8 @@ theorem installShared (a : Asset) (s : Slots) (writes : List (Nat × Option Valu
       by_cases h : i = q.fst
       · rw [← h]
         have zero := (apart q hq).resolve_left (by simp [h])
-        simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] using zero
-      · rw [set_other _ _ h]
+        exact ⟨by simpa using bound,by rwa [Slots.set_here bound]⟩
+      · rw [Slots.set_other h]
         simpa [Array.set!_eq_setIfInBounds] using empty _ (.tail _ (List.mem_map_of_mem hq)))
     change a.frame (publish (s.set! i v) rest) = _
     simp only [List.map_cons,weight.cons] at all ⊢
@@ -111,7 +107,7 @@ theorem unpack (a : Asset) (held : s[src]! = .some v) (bound : a.value v = weigh
   have ready := a.install (s.set! src .none) writes (dest.symm ▸ unique) (by
     rw [dest]
     intro i hi
-    rw [set_other _ _ (show src ≠ i from fun eq => apart (eq.symm ▸ hi))]
+    rw [Slots.set_other (show src ≠ i from fun eq => apart (eq.symm ▸ hi))]
     simpa [Array.set!_eq_setIfInBounds] using spare i hi)
   simp only [held,some,none,bound,Nat.add_zero] at clear
   rw [cost,clear] at ready
@@ -129,10 +125,10 @@ theorem views (a : Asset) (s : Slots) (parents : List (Nat × ByteView))
     let value := Option.some (Value.byteView view)
     have same (j : Nat) : a.slot (s.set! i value)[j]! = a.slot s[j]! := by
       by_cases diff : i ≠ j
-      · rw [set_other _ _ diff]
+      · rw [Slots.set_other diff]
       have : i = j := by omega
       subst j
-      rw [clear,CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
+      rw [clear,Slots.read_set]
       simp only [↓reduceIte]; split <;> simp [value]
     obtain ⟨whole,each⟩ := ih (s.set! i value) (fun j hit => (same j).trans (free j (.tail _ hit)))
     exact ⟨whole.trans (a.replace (by simp [value,clear])),fun j => (each j).trans (same j)⟩

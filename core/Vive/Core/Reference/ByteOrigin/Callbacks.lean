@@ -65,7 +65,7 @@ theorem Plan.callback [Measure] (plan : Plan p) (resolved : p.findProc? name = s
     apply (plan.borrow.body resolved).published leaf written
     intro i v _ seen
     rcases hold i with equal | ⟨_, absent⟩
-    · simpa only [CallInventory.value_eq_join, equal] using seen
+    · simpa only [Slots.read_congr equal] using seen
     · exact (absent v seen).elim
 
 /-- Discharge the complete serial reply obligation from actual
@@ -130,7 +130,7 @@ theorem Plan.visited [Measure] (plan : Plan p) (cb : Provider.Callback p q.decl 
   rcases retained previous cb safe input incoming i with same | ⟨_, absent⟩
   · apply kept.valid.mpr
     apply init.args i
-    simpa only [CallInventory.value_eq_join, same] using hit
+    simpa only [Slots.read_congr same] using hit
   · exact (absent v hit).elim
 
 /-- All selected handler reads, including in a call that will refuse

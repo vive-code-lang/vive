@@ -114,8 +114,8 @@ theorem slices_sound (seen : Matches rs args a s)
           rw [selected_array project,base_array]
           exact data
         have source := source_slot held
-        have projected := Projection.slice (xs := view.array) (lo := view.start) (hi := view.stop) source raw rfl (by
-          simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,within seen valid.1])
+        have projected := Projection.slice (xs := view.array) (lo := view.start) (hi := view.stop) source raw rfl
+          (Slots.set_here (within seen valid.1))
         exact ⟨seen.put dst (Fact.project (source ▸ seen.slot src) projected
           (.slice cells ⟨view.start_le_stop,view.stop_le_array_size⟩)),fun _ => preserved fun a =>
             a.replace (by simp [omitted a (seen.slot dst) valid.1])⟩

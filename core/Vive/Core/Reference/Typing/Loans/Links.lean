@@ -126,6 +126,6 @@ theorem Links.unchanged (h : Links g f s) (same : ∀ i, readType (g.ty i) → A
   have access := same i read
   refine ⟨?_,?_⟩
   · unfold parents; rw [context_kept i access ran]
-  · rw [CallInventory.value_eq_join,physical i access ran,← CallInventory.value_eq_join]
+  · rw [Slots.read_congr (physical i access ran)]
 
 end Vive.Core.Reference.Typed.Loans

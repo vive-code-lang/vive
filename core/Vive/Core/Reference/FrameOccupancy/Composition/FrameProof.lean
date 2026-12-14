@@ -29,8 +29,8 @@ theorem Matches.views (seen : Matches records args a s) (views : List (Nat × By
         by_cases h : i < a.size
         · exact h
         · rw [getElem!_neg a i h] at byte; contradiction
-      exact ⟨view,by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside],Resources.admits_all _⟩
-    · simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,same] using seen.slot j
+      exact ⟨view,Slots.set_here inside,Resources.admits_all _⟩
+    · simpa only [Slots.set_other same] using seen.slot j
 
 private theorem Fact.subst_holds (seen : Matches records args actuals values)
     (returned : Fact.Holds records values v f) : (f.subst actuals).Holds records args v := by

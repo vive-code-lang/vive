@@ -55,7 +55,7 @@ theorem Ready.window (st : Ready ctx f base m s c) (shape : WindowShape ctx dst 
   have mem : out.mem = m := Interleaving.Objects.observed ran (by simp)
   rw [mem]
   refine ⟨?_,.refl⟩
-  rcases Interleaving.Objects.openedRange ran with nop | ⟨v,next,read,e,part⟩
+  rcases (Interleaving.Objects.viewed ran).narrowed with nop | ⟨v,next,read,e,part⟩
   · rw [nop]; exact st.redirect shape.1 kept
   rw [e]
   apply st.put kept

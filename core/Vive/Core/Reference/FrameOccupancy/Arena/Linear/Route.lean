@@ -165,7 +165,7 @@ theorem joined {fork : Parallel.Site} (l : Route names d lp fork.left.slots [])
   have left := l.publish size (fun _ hit => cleared (List.mem_append_left _ hit)) lf
   have right := r.publish (s := restoreArgs saved fork.left.slots xs) ((restoreArgs_size _ _ _).trans size) (fun i hit => by
     have away : i ∉ fork.left.slots := fun h => (List.pairwise_append.mp fork.separate).2.2 _ h _ hit rfl
-    rw [CallInventory.value_eq_join,Range.restore_unpassed _ _ _ _ away,←CallInventory.value_eq_join]
+    rw [Slots.read_congr (Range.restore_unpassed _ _ _ _ away)]
     exact cleared (List.mem_append_right _ hit)) rf
   change count d (restoreArgs (restoreArgs saved _ _) _ _) = plus (count d saved) _
   rw [right,left]

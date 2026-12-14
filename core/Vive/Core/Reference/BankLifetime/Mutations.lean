@@ -56,7 +56,7 @@ theorem Locates.store (back : Locates key realm a i token xs)
   refine ⟨continued a yes slots,?_,rfl,?_⟩
   · simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,continued,bind,Except.bind,pure,Except.pure]
   · apply back.updated (b := continued a yes slots) (ys := xs.set! pos.toNat v) (by simp [Array.set!_eq_setIfInBounds]) rfl
-    simp [continued,slots,ys,CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,back.bound]
+    simp only [continued,slots,ys,Slots.read_set,back.bound,↓reduceIte]
 
 theorem has_none (key : View) (empty : a.frame.slots[i]! = none) : has key realm a i = false := by
   apply Bool.eq_false_iff.mpr
@@ -83,9 +83,8 @@ theorem Locates.move (back : Locates key realm a i token xs)
   · obtain ⟨row,held,_⟩ := back.bank
     apply back.updated (Nat.le_refl _)
     · simp [continued,banks,Array.set!_eq_setIfInBounds,bankRoom,held]
-    · simp [continued,slots,CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,dest]
+    · exact Slots.set_here (s:=a.frame.slots.set! i none) (by simpa using dest)
   · apply has_none
-    simp [continued,slots,CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,
-      Array.getElem?_setIfInBounds_ne (Ne.symm apart),back.bound]
+    simp only [continued,slots,Slots.set_other (Ne.symm apart),Slots.set_here back.bound]
 
 end Vive.Core.Reference.BankLifetime

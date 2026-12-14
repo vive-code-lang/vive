@@ -131,10 +131,7 @@ private theorem Ledger.destination (t : Ty) (h : Ledger stage m (plus (count d s
   all_goals
     obtain ⟨word,load,held⟩ := token.index
     obtain ⟨_,index,done⟩ := Result.bind_ok step
-    have get {i} (h : s[i]! = some (.word word)) : readArg s (.reg i) = .ok word := by
-      rw [CallInventory.value_eq_join] at h
-      simp only [readArg,liveAt,h,bind,Except.bind,pure,Except.pure]
-    rw [get load] at index
+    rw [readArg_word_iff.mpr load] at index
     cases index
   case fill =>
     obtain ⟨v,_,put⟩ := Result.bind_ok done

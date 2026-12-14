@@ -87,11 +87,6 @@ private theorem free (seen : Matches rs args row s) (h : row[i]! = .vacant) :
   rw [h] at empty
   exact ⟨within seen (by rw [h]; rfl),empty⟩
 
-private theorem read_ticket {slot : Nat} (at_ : s[slot]! = some (.word n)) :
-    readArg s (.reg slot) = .ok n := by
-  rw [CallInventory.value_eq_join] at at_
-  simp only [readArg,liveAt,at_,bind,Except.bind,pure,Except.pure]
-
 theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op)
     (world : Valid rs tags m) (access : Access tags t s m op)
     (raw : runOp policy s m (.destination op) = .ok out) :
@@ -138,7 +133,7 @@ theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op
   all_goals
     obtain ⟨word,load,held⟩ := token.index
     obtain ⟨_,index,done⟩ := Result.bind_ok step
-    rw [read_ticket load] at index
+    rw [readArg_word_iff.mpr load] at index
     cases index
   case fill =>
     obtain ⟨v,read,put⟩ := Result.bind_ok done

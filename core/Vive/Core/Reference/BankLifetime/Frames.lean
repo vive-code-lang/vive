@@ -32,7 +32,7 @@ def Retains (ss us : Slots) : Prop := ∀ i : Nat, Grows ss[i]! us[i]!
 theorem Retains.same (ss : Slots) : Retains ss ss := fun _ => .same _
 
 theorem Grows.setAt (h : Grows u v) (ss : Slots) (i : Nat) : Grows u (ss.set! i v)[i]! := by
-  rw [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,if_pos rfl]
+  rw [Slots.read_set,if_pos rfl]
   split
   · exact h
   · simp [Grows]
@@ -42,7 +42,7 @@ theorem Retains.set (h : Grows ss[i]! v) : Retains ss (ss.set! i v) := by
   by_cases eq : i = j
   · subst j
     exact h.setAt ss i
-  · rw [Ownership.set_other _ _ eq]; exact .same _
+  · rw [Slots.set_other eq]; exact .same _
 
 theorem Retains.trans (x : Retains ss us) (y : Retains us vs) : Retains ss vs := by
   intro i id zs held
@@ -152,7 +152,7 @@ theorem Maps.move (left : i < rs.size) (right : j < rs.size) :
     subst r
     refine ⟨_,getElem?_pos rs i left,carries ?_⟩
     exact (Grows.same _).setAt _ _
-  rw [Ownership.set_other _ _ (Ne.symm toDest)]
+  rw [Slots.set_other (Ne.symm toDest)]
   by_cases fromSrc : k = i
   · subst k
     simp [swap,Array.set!_eq_setIfInBounds,left,right,Ne.symm toDest] at held
@@ -162,7 +162,7 @@ theorem Maps.move (left : i < rs.size) (right : j < rs.size) :
     exact (show Grows ss[j]! none by simp [Grows]).setAt _ _
   · simp [swap,Array.set!_eq_setIfInBounds,Ne.symm fromSrc,Ne.symm toDest] at held
     simp only [flip,fromSrc,toDest,↓reduceIte]
-    rw [Ownership.set_other _ _ (Ne.symm fromSrc)]
+    rw [Slots.set_other (Ne.symm fromSrc)]
     exact ⟨_,held,.same _ _⟩
 
 theorem Evolution.move (left : i < rs.size) (right : j < rs.size) :

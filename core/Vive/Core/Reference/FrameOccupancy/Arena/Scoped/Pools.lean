@@ -78,7 +78,7 @@ theorem Ledger.finish (h : Ledger tags m f) (open_ : cells tags m pool = some xs
 theorem putPool {id : Nat} {s : Slots} (slot : Kind d i .pool) (room : i < s.size) (empty : s[i]! = none) :
     Adds (count d s) (count d (s.set! i (some (.opaque "destinations" id)))) (.owner ⟨id,itemType d i⟩) := by
   apply issueCredit slot.1 (Detached.ofRole (by simp [slot.2])) empty
-  simp only [credit,slot.2,set_here room,classify,↓reduceIte]
+  simp only [credit,slot.2,Slots.set_here room,classify,↓reduceIte]
 
 theorem dropPool {id : Nat} (slot : Kind d i .pool) (held : liveAt s i = .ok (.opaque "destinations" id)) :
     Adds (count d (s.set! i none)) (count d s) (.owner ⟨id,itemType d i⟩) :=

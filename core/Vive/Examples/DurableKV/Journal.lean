@@ -62,8 +62,7 @@ theorem Journal.acknowledgement {pc packet : Nat} {ack : String} {xs : List Nat}
     · exact small
     · simp [Array.getElem?_eq_none (Nat.le_of_not_gt small)] at input
   have body : old[packet]! = some (.byteView v) := by
-    rw [CallInventory.value_eq_join,Hosted.Path.descriptor history cert.control views here descriptor,
-      ← CallInventory.value_eq_join,entrySlots_value present]
+    rw [Slots.read_congr (Hosted.Path.descriptor history cert.control views here descriptor),entrySlots_value present]
     exact input
   rw [events] at reports
   obtain ⟨same,order⟩ := j.successful found result

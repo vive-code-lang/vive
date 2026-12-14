@@ -48,10 +48,8 @@ private theorem newToken {s : Slots} (raw : newOwner policy s m i n make = .ok o
       simp [vacant] at issued
     · obtain ⟨cells,_,made⟩ := Result.bind_ok raw
       cases made
-      have room := Ownership.inFrame issued
-      have bound : i < s.size := by simpa [Array.set!_eq_setIfInBounds] using room
-      simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at issued
-      exact ⟨issued.1.symm.trans (Ownership.requested allowed).1,by simp [issued.1]⟩
+      cases Slots.written issued
+      exact ⟨(Ownership.requested allowed).1,rfl⟩
 
 private theorem Issuer.created (issuer : Issuer i op) (raw : runOp policy s m op = .ok out)
     (vacant : s[i]! = none) (issued : out.slots[i]! = some (.owner token xs)) :

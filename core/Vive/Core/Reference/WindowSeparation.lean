@@ -32,10 +32,7 @@ theorem Descends.installed {src dst : Nat} {before after : Slots} (read : before
 theorem Descends.narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (some (actual,parents)))
     (arg : xs[i]? = some parent) (units : ∀ w ∈ ws, w.position = i → w.stride = n) : Descends s[parent]! actual[i]! n := by
   intro child live
-  have at_ : actual[i]? = some (some (.byteView child)) := by
-    cases found : actual[i]? <;> simp [CallInventory.value_eq_join,found] at live
-    simp [live]
-  exact prepare_byte_view prep arg at_ (fun w hit at_ => Nat.le_of_eq (units w hit at_))
+  exact prepare_byte_view prep arg (Slots.present.mp live) (fun w hit at_ => Nat.le_of_eq (units w hit at_))
 
 end ByteOrigin
 

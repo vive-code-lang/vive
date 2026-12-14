@@ -84,10 +84,7 @@ private theorem Ledger.destination (h : Ledger tags m (plus (count d s) other))
     cases read; cases got
     obtain ⟨word,load,held⟩ := token.index
     obtain ⟨_,index,done⟩ := Result.bind_ok step
-    have get {i} (h : s[i]! = some (.word word)) : readArg s (.reg i) = .ok word := by
-      rw [CallInventory.value_eq_join] at h
-      simp only [readArg,liveAt,h,bind,Except.bind,pure,Except.pure]
-    rw [get load] at index
+    rw [readArg_word_iff.mpr load] at index
     cases index
     have release := dropTicket typed.1.2.2.1 typed.1.2.2.2.1 token.parent load
     have after (v : Option Value) := h.settle (cells_iff.mpr lookup) held v (release.with other)

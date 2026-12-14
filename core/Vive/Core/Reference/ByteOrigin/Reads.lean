@@ -57,7 +57,7 @@ theorem Reads.objectView {layout : ObjectShape.Layout} (proof : Reads f m)
     out.slots = f.slots ∨ ∃ parent child, readByteView f.slots src = .ok parent ∧
       out.slots = f.slots.set! dst (some (.byteView child)) ∧ Within parent (child.extent layout.size) ∧
       valid out.mem (child.extent layout.size) := by
-  rcases Objects.openedRange ran with same | ⟨p,c,read,write,within⟩
+  rcases (Objects.viewed ran).narrowed with same | ⟨p,c,read,write,within⟩
   · exact .inl same
   have valid := proof.sources site (List.mem_singleton.mpr rfl) read
   have effect := Reference.Backing.extents ran rfl rfl

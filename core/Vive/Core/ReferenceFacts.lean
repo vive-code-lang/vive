@@ -7,11 +7,32 @@ theorem CallInventory.value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join :
   rw [getElem!_def]
   cases s[i]? <;> rfl
 
+/-- Equal frame entries have equal live values, including empty or absent slots. -/
+theorem Slots.read_congr {s t : Slots} {i j : Nat} (same : s[i]? = t[j]?) : s[i]! = t[j]! := by
+  simp only [CallInventory.value_eq_join,same]
+
+/-- Writing within the frame replaces one value. An absent slot still reads empty. -/
+theorem Slots.read_set {s : Slots} {i j : Nat} {v : Option Value} :
+    (s.set! i v)[j]! = if i = j then if i < s.size then v else none else s[j]! := by
+  rw [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
+  split <;> simp_all [CallInventory.value_eq_join]
+  split <;> rfl
+
+theorem Slots.set_other {s : Slots} {i j : Nat} {v : Option Value} (apart : i ≠ j) :
+    (s.set! i v)[j]! = s[j]! := by rw [read_set,if_neg apart]
+
+theorem Slots.set_here {s : Slots} {v : Option Value} (room : i < s.size) :
+    (s.set! i v)[i]! = v := by rw [read_set,if_pos rfl,if_pos room]
+
 /-- A successful read of the updated position recovers the written value. -/
 theorem Slots.written {s : Slots} {i : Nat} {a : Option Value}
     (hit : (s.set! i a)[i]! = some v) : a = some v := by
-  rw [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self] at hit
+  rw [read_set,if_pos rfl] at hit
   split at hit <;> first | exact hit | contradiction
+
+theorem Slots.present {s : Slots} {i : Nat} : s[i]! = some v ↔ s[i]? = some (some v) := by
+  rw [CallInventory.value_eq_join]
+  cases s[i]? <;> simp
 
 /-- A successful operand read identifies the live value in its slot. -/
 theorem liveAt_iff {s : Slots} : liveAt s i = .ok v ↔ s[i]! = some v := by
@@ -112,16 +133,22 @@ theorem readArg_reg_iff {s : Slots} : readArg s (.reg i) = .ok w ↔ s[i]? = som
     | none => simp [bind, Except.bind]
     | some value => cases value <;> simp [bind, Except.bind, pure, Except.pure]
 
+theorem readArg_word_iff {s : Slots} : readArg s (.reg i) = .ok w ↔ s[i]! = some (.word w) :=
+  readArg_reg_iff.trans Slots.present.symm
+
 theorem readArg_reg_inside (read : readArg s (.reg i) = .ok w) : i < s.size :=
   (Array.getElem?_eq_some_iff.mp (readArg_reg_iff.mp read)).1
 
 theorem readArg_set_word_self {s : Slots} (inside : i < s.size) (w : UInt64) :
     readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
-  apply readArg_reg_iff.mpr
-  simp [Array.set!_eq_setIfInBounds, inside]
+  exact readArg_word_iff.mpr (Slots.set_here inside)
+
+theorem readArg_written {s : Slots}
+    (read : readArg (s.set! d (some (.word v))) (.reg d) = .ok w) : w = v :=
+  Value.word.inj (Option.some.inj (Slots.written (readArg_word_iff.mp read))).symm
 
 theorem liveAt_set_self {s : Slots} (bound : i < s.size) (v : Value) : liveAt (s.set! i (some v)) i = .ok v := by
-  simp [liveAt, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt bound]
+  exact liveAt_iff.mpr (Slots.set_here bound)
 
 theorem liveAt_set_other {s : Slots} (away : d ≠ i) : liveAt (s.set! d v) i = liveAt s i := by
   simp [liveAt, Array.set!_eq_setIfInBounds, away]

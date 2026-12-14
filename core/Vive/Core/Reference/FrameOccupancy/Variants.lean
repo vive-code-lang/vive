@@ -43,7 +43,7 @@ private theorem nonowning (a : Asset) (ids : List Nat) (vs : List Value) (s : Sl
       rw [ih _ _ rest]
       · exact a.replace (by simp [ready i (.head _)])
       intro j hj
-      rw [set_other _ _ (show i ≠ j from fun eq => apart (eq.symm ▸ hj))]
+      rw [Slots.set_other (show i ≠ j from fun eq => apart (eq.symm ▸ hj))]
       exact ready j (.tail _ hj)
 
 @[simp] theorem borrowedPayload?_eq (rs : List Record) (ty : Ty) (tag : Nat) :

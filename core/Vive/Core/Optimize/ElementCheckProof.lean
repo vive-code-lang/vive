@@ -88,17 +88,12 @@ private theorem recorded (raw : runOp policy s m op = .ok out)
   cases Except.ok.inj (key.symm.trans word)
   exact result
 
-private theorem storedWord {s : Slots} (word : readArg (s.set! d (some (.word n))) (.reg d) = .ok i) : i = n := by
-  by_cases h : d < s.size
-  · simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,h,bind,Except.bind,pure,Except.pure] using word.symm
-  · simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,h,bind,Except.bind] at word
-
 private theorem measurement (raw : runOp policy s m (.len d table) = .ok out) (separate : d ≠ table) :
     Holds out.slots ⟨⟨table,[]⟩,.reg d,.length⟩ := by
   obtain ⟨n,size,done⟩ := Result.bind_ok raw
   obtain ⟨root,read,_⟩ := Result.bind_ok size
   cases done
-  refine ⟨root,?_,fun i pos => ⟨n,(measuring read).symm.trans size,storedWord pos⟩⟩
+  refine ⟨root,?_,fun i pos => ⟨n,(measuring read).symm.trans size,readArg_written pos⟩⟩
   intro x get
   change liveAt (s.set! d (some (.word n.toUInt64))) table = .ok x at get
   rw [liveAt,Range.set_other d _ table (by simpa using Ne.symm separate)] at get

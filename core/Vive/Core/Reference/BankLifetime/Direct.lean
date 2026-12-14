@@ -62,7 +62,7 @@ theorem step_move (site : a.frame.proc.code[a.frame.pc]? = some (.step (.move i 
 private theorem cleared (rs : Array System.Row) (ss : Slots) (i : Nat) (r : System.Row)
     (same : ∀ t, rs[i]? = some t → t.bank = r.bank ∧ t.next = r.next) :
     Evolution ss rs (ss.set! i none) (rs.set! i r) := by
-  apply Evolution.change (fun _ diff => Ownership.set_other _ _ diff)
+  apply Evolution.change (fun _ diff => Slots.set_other diff)
   intro t at_
   obtain ⟨name,cursor⟩ := same _ at_
   refine ⟨name,Nat.le_of_eq cursor,?_⟩

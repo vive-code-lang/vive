@@ -121,7 +121,7 @@ theorem Stable.keeps {k : Watch rs} (same : Stable q s t) (before : k.keeps q s)
   intro j v seen
   by_cases important : tracked q j
   · have receipt := same j (by simp [important])
-    rw [CallInventory.value_eq_join,receipt,← CallInventory.value_eq_join] at seen
+    rw [Slots.read_congr receipt] at seen
     exact before j v seen
   · simp [tracked,List.contains_iff_mem] at important
     simp [important.1,important.2]

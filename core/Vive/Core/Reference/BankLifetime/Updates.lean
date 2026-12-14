@@ -27,8 +27,8 @@ theorem Refresh.keeps (h : Refresh ss us) (slot : ss[i]! = some (.owner token xs
     by_cases eq : j = i
     · subst j
       cases Option.some.inj (held.symm.trans slot)
-      exact ⟨ys,by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Ownership.inFrame slot],more⟩
-    · rw [Ownership.set_other _ _ eq]; exact ⟨xs,slot,Nat.le_refl _⟩
+      exact ⟨ys,Slots.set_here (Ownership.inFrame slot),more⟩
+    · rw [Slots.set_other eq]; exact ⟨xs,slot,Nat.le_refl _⟩
 
 def stamp (r : Row) : Nat × Nat × Nat := (r.bank,r.next,epoch r)
 

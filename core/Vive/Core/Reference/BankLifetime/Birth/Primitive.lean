@@ -62,7 +62,7 @@ theorem Body.drop (body : Body p a.frame.proc) (site : a.frame.proc.code[a.frame
   have out_ : i ∉ pending p a.frame.proc a.frame.pc := by simpa [permitted,permits,pending] using body.operation site
   obtain ⟨cursor,rfl⟩ := dropped site ran
   split <;> refine body.advanced site true (by simp) cursor ?_
-  · apply writing (fun _ h => Ownership.set_other _ _ h)
+  · apply writing (fun _ h => Slots.set_other h)
     intro r _ yes
     exact (erased (fun h => out_ ((body.edges site true) i h).1) yes).elim
   · exact unchanged (fun _ _ => Retains.set (by simp [Grows]) _)

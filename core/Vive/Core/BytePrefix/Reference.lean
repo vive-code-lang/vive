@@ -63,12 +63,9 @@ theorem Chain.short {failure : Nat} (fields : Chain proc src failure pc last nee
       have stepped : advance p policy ⟨proc,pc,slots⟩ stack mem = .ok (.next ⟨proc,yes,updated⟩ stack mem) := by
         simp [advance,hit,raw,fit,updated,bind,Except.bind,pure,Except.pure]
       have seen' : liveAt updated src = .ok (.byteView view) := by
-        simpa [updated,liveAt,Array.set!_eq_setIfInBounds,away] using seen
+        simpa only [updated,liveAt_set_other away] using seen
       have inside : dst < slots.size := Nat.lt_of_lt_of_le slot frameSize
-      have ready' : Ready updated (some dst) := by
-        refine ⟨value,?_⟩
-        simp [updated,readArg,liveAt,Array.set!_eq_setIfInBounds,
-          Array.getElem?_setIfInBounds_self_of_lt inside,bind,Except.bind,pure,Except.pure]
+      have ready' : Ready updated (some dst) := ⟨value,readArg_set_word_self inside value⟩
       have same : SameArgs proc.decl.args.length slots updated := by
         intro j inArgs
         have neq : dst ≠ j := by omega

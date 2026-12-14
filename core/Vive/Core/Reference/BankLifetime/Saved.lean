@@ -25,7 +25,7 @@ private theorem word (ss : Slots) (rows : List Row) :
     split <;> simp
   · simp [dst] at eq
     subst t
-    rw [Ownership.set_other _ _ dst]
+    rw [Slots.set_other dst]
     exact .same _ _
 
 theorem restoredSlots (ran : Scheduler.runBank cfg a w (.restore i k) y n = .ok (.active b,z)) :

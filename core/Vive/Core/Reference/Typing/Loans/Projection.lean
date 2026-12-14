@@ -8,10 +8,8 @@ open Typing
 open FrameOccupancy.Composition (Projection source_slot place_read resident_read)
 variable {s : Slots} {i j : Nat} {v : Value}
 
-theorem written_value (held : (s.set! i (some v))[i]! = some x) : v = x := by
-  by_cases inside : i < s.size
-  · simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside] using held
-  simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside,getElem!_neg] at held
+theorem written_value (held : (s.set! i (some v))[i]! = some x) : v = x :=
+  Option.some.inj (Slots.written held)
 
 def Child (s : Slots) (parent : Nat) (v : Value) := ∃ root, s[parent]! = some root ∧ Projection root v
 
@@ -53,7 +51,7 @@ theorem opened (wrap : Value → Value) {fields : List (Nat × Value)} (held : (
     · by_cases same : k = i
       · subst k
         exact .inr ⟨u,.head _,(written_value old).symm⟩
-      exact .inl ((Ownership.set_other _ _ same).symm.trans old)
+      exact .inl ((Slots.set_other same).symm.trans old)
     exact .inr ⟨w,.tail _ mem,value⟩
 
 private theorem payload (ran : runOp policy s mem (.caseOf j code ids true) = .ok out)

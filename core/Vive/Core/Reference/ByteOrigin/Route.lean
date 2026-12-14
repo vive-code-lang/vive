@@ -9,7 +9,7 @@ theorem Present.set (h : Present (s.set! i x)[j]! v) : (j = i ∧ Present x v) �
   · subst j
     obtain ⟨val,at_,src⟩ := h
     exact .inl ⟨rfl,_,Slots.written at_,src⟩
-  · rw [Ownership.set_other _ _ (Ne.symm eq)] at h
+  · rw [Slots.set_other (Ne.symm eq)] at h
     exact .inr ⟨eq,h⟩
 
 theorem Present.cleared (h : Present (s.set! i none)[j]! v) : j ≠ i ∧ Present s[j]! v := by
@@ -31,7 +31,7 @@ def Routed (s t : Slots) (i : Nat) (from_ : List Nat) :=
 theorem Routed.kept (same : t[i]? = s[i]?) : Routed s t i [i] := by
   intro v present
   refine ⟨i,by simp,.same ?_⟩
-  simpa only [CallInventory.value_eq_join,same] using present
+  simpa only [Slots.read_congr same] using present
 
 theorem Routed.ended (s : Slots) (ids : List Nat) (i : Nat) : Routed s (moveArgs s ids) i (if i ∈ ids then [] else [i]) := by
   intro v have_

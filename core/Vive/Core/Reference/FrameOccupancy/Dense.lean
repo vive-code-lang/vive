@@ -76,7 +76,7 @@ theorem cell_consumed (seen : Matches rs args a s) (kind : a[src]! = .data (.cel
     have resize (key : Asset) : key.frame ((s.set! src none).set! dst (some v)) + key.quota 1 = key.frame s := by
       have one := key.set s (inFrame source) none
       have two := key.set (s.set! src none) (i := dst) (by simpa [Array.set!_eq_setIfInBounds] using free.1) (some v)
-      have same : (s.set! src none)[dst]! = s[dst]! := by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,ne]
+      have same : (s.set! src none)[dst]! = s[dst]! := Slots.set_other ne
       simp only [source,same,free.2 key,Asset.some,Asset.none,Asset.buffer] at one two
       simp only [show #[v].toList = [v] from rfl,weight.cons,weight.nil,Nat.add_zero] at one
       omega
@@ -139,7 +139,7 @@ theorem dense_sound (seen : Matches rs args a s)
       have one := key.set s (inFrame source) none
       have two := key.set (s.set! src none) (i := dst) (by simpa [Array.set!_eq_setIfInBounds] using within seen clean)
         (some (.buffer 1 #[v]))
-      have same : (s.set! src none)[dst]! = s[dst]! := by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,ne]
+      have same : (s.set! src none)[dst]! = s[dst]! := Slots.set_other ne
       simp only [source,same,omitted key (seen.slot dst) clean,Asset.some,Asset.none,Asset.buffer] at one two
       simp only [show #[v].toList = [v] from rfl,weight.cons,weight.nil,Nat.add_zero] at two
       omega

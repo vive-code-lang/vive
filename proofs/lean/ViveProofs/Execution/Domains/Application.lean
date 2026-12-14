@@ -59,7 +59,7 @@ theorem Values.resume (valid : Values g.records g.slots s) (width : s.size = g.s
     rw [ty] at kind ⊢
     rw [eq,(Typed.Loans.unwindowed app arg formal (nonwindow kind) prep).2] at held
     exact returned _ _ (by simpa using formal) _ held
-  rw [CallInventory.value_eq_join,Range.call_other _ _ _ _ passed,←CallInventory.value_eq_join] at held
+  rw [Slots.read_congr (Range.call_other _ _ _ _ passed)] at held
   exact valid _ _ found _ held
 
 end ViveProofs.Execution.Domains

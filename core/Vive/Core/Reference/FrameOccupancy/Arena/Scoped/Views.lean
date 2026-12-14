@@ -58,7 +58,7 @@ theorem Ledger.borrow (h : Ledger tags m (plus (count d s) other))
   let borrowed := Value.reference (.opaque "destinations" id)
   have change_ : Adds (count d s) (count d (s.set! dst (some borrowed))) (.view pool) := by
     apply issueCredit hit (h.detached (spare seen empty)) (spare seen empty)
-    simp only [credit,kind,set_here room,classify,same,borrowed,↓reduceIte]
+    simp only [credit,kind,Slots.set_here room,classify,same,borrowed,↓reduceIte]
     rfl
   exact ⟨h.issueView (cells_iff.mpr open_) (change_.with other),
     change_.local_ (by intro p eq; cases Option.some.inj eq; exact supported)⟩

@@ -60,7 +60,7 @@ theorem joined {fork : Parallel.Site} (l : Route d lp fork.left.slots []) (r : R
   have vacant_ : ∀ i ∈ fork.right.slots, mid[i]! = none := by
     intro i hit
     have away : i ∉ fork.left.slots := fun h => (List.pairwise_append.mp fork.separate).2.2 _ h _ hit rfl
-    rw [CallInventory.value_eq_join,Range.restore_unpassed _ _ _ _ away,←CallInventory.value_eq_join]
+    rw [Slots.read_congr (Range.restore_unpassed _ _ _ _ away)]
     exact cleared _ _ i (List.mem_append_right _ hit)
   have span : mid.size = d.slots.length := (restoreArgs_size _ _ _).trans size
   have result := r.publish (ledger.closedOver vacant_) vacant_ span rf (parents := []) (fun _ _ => rfl)

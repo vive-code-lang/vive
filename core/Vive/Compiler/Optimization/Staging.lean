@@ -43,7 +43,7 @@ private theorem prefixSet (tmp : n ≤ i) (s : Slots) (x y : Option Value) (d : 
     PrefixEqual n ((s.set! i x).set! d y) (s.set! d y) := by
   intro j h
   have other : i ≠ j := by omega
-  simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,other]
+  simp [↓Slots.read_set,other]
 
 private theorem assigned (site : proc.code[pc]? = some (.step (.set d a) y n)) (at_ : readArg s a = .ok v) :
     advance p policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,y,s.set! d (some (.word v))⟩ stack m) := by
@@ -134,7 +134,7 @@ private theorem indexAfter (inside : tmp < s.size) (at_ : readArg s (before tmp 
 private theorem prefixResult (private_ : n ≤ i) (value : Option UInt64) :
     PrefixEqual n (result (s.set! i v) m d value).slots (result s m d value).slots := by
   cases value
-  · intro k inside; exact Ownership.set_other _ _ (by omega)
+  · intro k inside; exact Slots.set_other (by omega)
   · exact prefixSet private_ _ _ _ _
 
 private theorem stagedIndex (site : q.code[pc]? = some (.step (.set tmp x) y z)) (valid : scratch q tmp)

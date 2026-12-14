@@ -38,10 +38,10 @@ theorem paths [Measure] (selected : routed p q out.ok i op = some ids) (ran : ru
   split at selected
   · split at selected <;> cases selected
     rename_i fit
-    exact .narrowed fit.1 fit.2 (Interleaving.Objects.openedRange ran)
+    exact .narrowed fit.1 fit.2 (Interleaving.Objects.viewed ran).narrowed
   · split at selected <;> cases selected
     rename_i fit
-    exact .narrowed fit.1 fit.2.1 (Interleaving.Objects.projectedRange ran fit.2.2)
+    exact .narrowed fit.1 fit.2.1 (Interleaving.Objects.selected ran fit.2.2).narrowed
   · obtain ⟨route, fits⟩ := Option.filter_eq_some.mp selected
     exact (pathsRaw route ran).scales fits
 

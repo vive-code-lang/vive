@@ -46,7 +46,7 @@ theorem Recovered.exclusive (h : Recovered q s m i (.buffer (.scalar .octet)) .o
   refine ⟨v,cap,cells,bytes,loan.descriptor,loan.source,read,size.symm,?_,done,done.expired⟩
   rw [slots]
   have inside := Ownership.inFrame loan.source
-  simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside]
+  exact Slots.set_here inside
 
 theorem unmarked (free : m.vacantRegions.isEmpty) : (store m).Packed := by
   refine ⟨?_,Std.HashSet.contains_of_isEmpty free⟩

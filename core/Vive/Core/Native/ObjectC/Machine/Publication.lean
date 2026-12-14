@@ -41,11 +41,11 @@ theorem Store.published (h : Match ctx base m slots c) (valid : ctx.object op) (
         cases held
         cases same
     | @window dst src off count layout =>
-      have within := Interleaving.Objects.openedRange run
+      have within := (Interleaving.Objects.viewed run).narrowed
       simp only [ObjectOp.destination,valid.2.1]
       exact .view (h.derived (Scope.bound place) valid.1 valid.2.1 within)
     | @projected dst src arg pr =>
-      have within := Interleaving.Objects.projectedRange run shape.2.2
+      have within := (Interleaving.Objects.selected run shape.2.2).narrowed
       simp only [ObjectOp.destination,valid.2.1]
       exact .view (h.derived (Scope.bound place) valid.1 valid.2.1 within)
 

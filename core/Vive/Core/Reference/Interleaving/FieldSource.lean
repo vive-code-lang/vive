@@ -42,7 +42,7 @@ def touches (key : WindowSlot) (s : Slots) (r : ByteRegion) (pos : Nat) :=
   ∃ v, s[key.slot]! = some (.byteView v) ∧ covers (v.extent key.size) r pos
 
 private theorem touches_same {s t : Slots} (eq : t[key.slot]? = s[key.slot]?) :
-    touches key t r pos ↔ touches key s r pos := by simp only [touches,CallInventory.value_eq_join,eq]
+    touches key t r pos ↔ touches key s r pos := by simp only [touches,Slots.read_congr eq]
 
 def WindowFact.holds : WindowFact → Slots → Prop
   | .column c, s => c.Holds c.child c.width s
@@ -136,7 +136,7 @@ private theorem put {s : Slots} {c : Column} (held : s[c.slot]! = some (.byteVie
   intro v value
   cases Value.byteView.inj (Option.some.inj (Slots.written value))
   refine ⟨parent,?_,inside,loc⟩
-  simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Ne.symm ne] using held
+  simpa only [Slots.set_other (Ne.symm ne)] using held
 
 private theorem reborrow {size : Nat} (h : Known row s) (issue : (basis row a size).inherit d n pos = some c)
     (read : readByteView s a = .ok v) (part : ByteOrigin.Within (v.extent size) (w.extent n))
@@ -153,23 +153,15 @@ private theorem primitive (h : Known row s) (raw : runOp policy s m op = .ok out
     (seen : issued p q row op = some c) : c.Holds c.child c.width out.slots := by
   unfold issued at seen
   split at seen <;> try contradiction
-  · rename_i dst src idx pr
-    split at seen <;> try contradiction
-    rename_i room
-    obtain ⟨_,read,next⟩ := Result.bind_ok raw
-    obtain ⟨_,index,_⟩ := Result.bind_ok next
-    rcases projecting (policy := policy) (mem := m) (dst := dst) read index room with refused | ⟨_,done,inside,loc⟩
-    · cases raw.symm.trans refused; contradiction
-    cases raw.symm.trans done
+  · split at seen <;> try contradiction
+    obtain ⟨_,read,bad|⟨_,done,inside,loc⟩⟩ := Objects.selected raw ‹_›
+    · cases bad; contradiction
+    cases done
     exact reborrow h seen read inside loc
-  · rename_i dst src off count shape
-    obtain ⟨_,read,next⟩ := Result.bind_ok raw
-    obtain ⟨_,lower,next⟩ := Result.bind_ok next
-    obtain ⟨_,len,_⟩ := Result.bind_ok next
-    rcases opening (policy := policy) (mem := m) (dst := dst) (opening := shape) read lower len with bad | ⟨_,done,sub,at_⟩
-    · cases raw.symm.trans bad; contradiction
-    cases raw.symm.trans done
-    exact reborrow h seen read sub at_
+  · obtain ⟨_,read,bad|⟨_,done,inside,loc⟩⟩ := Objects.viewed raw
+    · cases bad; contradiction
+    cases done
+    exact reborrow h seen read inside loc
   · rename_i dst src
     have dest : c.child = dst := by
       simp only [inherit] at seen
@@ -415,7 +407,7 @@ private theorem survives (h : Known row s) (same : ∀ i, untouched changed i �
   simp only [Bool.and_eq_true,beq_iff_eq] at fits
   rw [←fits.1]
   obtain ⟨v,read,touch⟩ := hit
-  rw [CallInventory.value_eq_join,same _ fits.2,←CallInventory.value_eq_join] at read
+  rw [Slots.read_congr (same _ fits.2)] at read
   obtain ⟨parent,live,inside,_⟩ := held v read
   exact ⟨parent,live,touch.inside inside⟩
 

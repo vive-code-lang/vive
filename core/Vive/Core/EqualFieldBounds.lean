@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.EqualFields
 import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.Machine
@@ -114,12 +115,10 @@ theorem Latch.exec_body (l : Latch proc pc r) (inside : r.a < s.size ∧ r.b < s
   let both := first.set! r.b (some (.word (b.wordAt m i.toNat .u8)))
   obtain ⟨ab,bi⟩ := l.readsDisjoint
   have dest : r.b < first.size := by simpa [first,Array.set!_eq_setIfInBounds] using inside.2
-  have ra : readArg both (.reg r.a) = .ok (a.wordAt m i.toNat .u8) := by
-    simp [both,first,readArg,liveAt,Array.set!_eq_setIfInBounds,Ne.symm ab,
-      Array.getElem?_setIfInBounds_self_of_lt inside.1,bind,pure,Except.bind,Except.pure]
+  have ra : readArg both (.reg r.a) = .ok (a.wordAt m i.toNat .u8) :=
+    (readArg_set_word_other (.reg r.a) (by simpa using ab) first _).trans (readArg_set_word_self inside.1 _)
   have rb : readArg both (.reg r.b) = .ok (a.wordAt m i.toNat .u8) := by
-    simp [both,readArg,liveAt,Array.set!_eq_setIfInBounds,equal,
-      Array.getElem?_setIfInBounds_self_of_lt dest,bind,pure,Except.bind,Except.pure]
+    rw [equal]; exact readArg_set_word_self dest _
   have ri : readArg both (.reg r.index) = .ok i := by
     simpa [both,first,readArg,liveAt,Array.set!_eq_setIfInBounds,r.indexStable,bi] using index
   rw [r.exec_reads program stack left right index lroom rroom]
@@ -230,8 +229,7 @@ private theorem Inputs.after {r : Reads proc pc} {l : Latch proc pc r} (h : Inpu
   have pair := r.loaded_keeps s a b i m
   have ixSize : r.index < (r.loaded s a b i m).size := by rw [pair.size]; exact h.present _ ix
   apply h.keep (pair.write ix (i+1))
-  simp [Reads.after,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt ixSize,
-    bind,pure,Except.bind,Except.pure]
+  exact readArg_set_word_self ixSize _
 
 /-- Number of Core machine steps in one equal-byte lap, including the backedge. -/
 def Latch.steps (l : Latch proc pc r) := l.header.steps + (2 + (l.onEqual.steps + (l.checkSteps + 2)))

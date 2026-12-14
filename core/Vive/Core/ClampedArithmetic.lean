@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Clamped.Plan
 import Vive.Core.RangeReference
 
@@ -37,21 +38,13 @@ theorem ordered_split (h : base ≤ cap) :
 
 open Reference
 
-private theorem read_after_set {s : Slots} {d : Nat} {v w : UInt64}
-    (read : readArg (s.set! d (some (.word v))) (.reg d) = .ok w) : w = v := by
-  by_cases inside : d < s.size
-  · simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,
-      Array.getElem?_setIfInBounds_self_of_lt inside,bind,Except.bind,pure,Except.pure] using read.symm
-  · simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside,
-      bind,Except.bind] at read
-
 private theorem bin_result {s : Slots} (raw : runOp policy s m (.bin fn d a b) = .ok out)
     (read : readArg out.slots (.reg d) = .ok v) :
     ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ v = fn.eval x y := by
   obtain ⟨x,l,next⟩ := Result.bind_ok raw
   obtain ⟨y,r,done⟩ := Result.bind_ok next
   cases done
-  exact ⟨x,y,l,r,read_after_set read⟩
+  exact ⟨x,y,l,r,readArg_written read⟩
 
 private def smaller (x y : UInt64) := if x < y then x else y
 
@@ -73,7 +66,7 @@ private theorem select_result {s : Slots} (raw : runOp policy s m (.select cmp d
   obtain ⟨x,l,next⟩ := Result.bind_ok raw
   obtain ⟨y,r,done⟩ := Result.bind_ok next
   by_cases h : cmp.eval x y = true <;> simp [h,l,r,bind,Except.bind,pure,Except.pure] at done <;>
-    subst out <;> exact ⟨x,y,l,r,by simpa [h] using read_after_set read⟩
+    subst out <;> exact ⟨x,y,l,r,by simpa [h] using readArg_written read⟩
 
 private theorem minimum_result {s : Slots} (raw : runOp policy s m (minimum test swapped d a b) = .ok out)
     (read : readArg out.slots (.reg d) = .ok v) :

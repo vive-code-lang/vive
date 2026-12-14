@@ -57,7 +57,7 @@ private theorem parked (member : i ∈ args) : moveArgs (s.set! i v) args = move
   by_cases rest : j ∈ args
   · simp only [rest,↓reduceIte]
   · have other : i ≠ j := fun same => rest (same ▸ member)
-    rw [Ownership.set_other _ _ other]
+    rw [Slots.set_other other]
 
 def sole (args : List Nat) (j i : Nat) := Analysis.Indexed.all args fun k slot => slot != i || k == j
 
@@ -75,7 +75,7 @@ private theorem Mirrors.write (same : Mirrors args s t) (addr : args[j]? = some 
     simp [Array.set!_eq_setIfInBounds,ok.1,valid]
   · have alias := List.all_eq_true.mp ok.2 (slot,k) (List.mem_zipIdx_iff_getElem?.mpr hit)
     have apart : i ≠ slot := by simpa [ne_comm,Ne.symm eq] using alias
-    rw [Ownership.set_other _ _ apart,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne eq,same hit]
+    rw [Slots.set_other apart,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne eq,same hit]
 
 structure Returns (args : List Nat) (initial : Slots) (caller callee : Effect) : Prop where
   exit : callee.ok = caller.ok

@@ -38,20 +38,12 @@ theorem size (u : Option Value) : number u < width := by
   · decide
 
 theorem read {w : UInt64} (r : readArg s (.reg i) = .ok w) : i < s.size ∧ get i s = w.toNat := by
-  obtain ⟨v,live,more⟩ := Result.bind_ok r
-  have value := FrameOccupancy.Composition.source_slot live
-  have hit : v = .word w := by cases v <;> cases more; rfl
-  constructor
-  · by_cases h : i < s.size
-    · exact h
-    · rw [getElem!_neg s i h] at value
-      contradiction
-  · simp only [get,value,hit,number]
+  exact ⟨readArg_reg_inside r,by simp only [get,readArg_word_iff.mp r,number]⟩
 
 def write (s : Slots) (i : Nat) (v : UInt64) := s.set! i (some (.word v))
 
 theorem put (h : i < s.size) : get i (write s i v) = v.toNat := by
-  simp [get,write,Array.set!_eq_setIfInBounds,getElem!_def,Array.getElem?_setIfInBounds_self,h,number]
+  simp only [get,write,Slots.set_here h,number]
 
 theorem initiated (step : Turn g q pc s dst t) (site : q.code[pc]? = some (.step (.set i (.lit v)) y n)) (pos : 0 < v.toNat) :
     dst = y ∧ get i t > 0 := by
@@ -61,7 +53,8 @@ theorem initiated (step : Turn g q pc s dst t) (site : q.code[pc]? = some (.step
   change 0 < get i (write s i v)
   by_cases h : i < s.size
   · rwa [put h]
-  · simp [get,write,Array.set!_eq_setIfInBounds,getElem!_def,Array.getElem?_setIfInBounds_self,h,number]
+  · rw [get,write,Slots.read_set,if_pos rfl,if_neg h]
+    exact Nat.zero_lt_one
 
 theorem compared (step : Turn g q pc s dst t) (site : q.code[pc]? = some (.step (.cmp cmp a b) y n)) :
     ∃ r v, readArg s a = .ok r ∧ readArg s b = .ok v ∧ dst = (if cmp.eval r v then y else n) ∧ t = s := by

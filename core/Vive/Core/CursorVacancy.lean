@@ -85,8 +85,7 @@ private theorem next_valid (different : cursor ≠ dst) (valid : Valid cursor lo
       have updated : liveAt
           ((slots.set! cursor (some (.compact capacity ⟨kept,holes+1,rest⟩))).set! dst (some item)) cursor =
           .ok (.compact capacity ⟨kept,holes+1,rest⟩) := by
-        simp [liveAt,Array.set!_eq_setIfInBounds,Ne.symm different,
-          Array.getElem?_setIfInBounds_self_of_lt inside]
+        rw [liveAt_set_other (Ne.symm different),liveAt_set_self inside]
       exact seen_valid updated (Nat.le_trans (Nat.min_le_right _ _) (Nat.add_le_add_right bound 1))
 
 private theorem keep_effect (valid : Valid cursor lower slots)
@@ -113,8 +112,7 @@ private theorem keep_effect (valid : Valid cursor lower slots)
       · have updated : liveAt
             ((slots.set! cursor (some (.compact capacity ⟨kept.push item,holes-1,unread⟩))).set! src none) cursor =
             .ok (.compact capacity ⟨kept.push item,holes-1,unread⟩) := by
-          simp [liveAt,Array.set!_eq_setIfInBounds,alias,
-            Array.getElem?_setIfInBounds_self_of_lt inside]
+          rw [liveAt_set_other alias,liveAt_set_self inside]
         exact ⟨lower-1,by simp [effect,alias],
           seen_valid updated (Nat.sub_le_sub_right bound 1)⟩
 

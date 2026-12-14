@@ -74,11 +74,11 @@ theorem change {xs : List Nat} (nodup : xs.Nodup) (member : i ∈ xs)
 theorem update {s : Slots} (hit : i ∈ registers d) (inRange : i < s.size) (v a k) :
     count d (s.set! i v) a k + localCount d s a k i = count d s a k + charge a (role d i) v k := by
   have delta := change (f := localCount d (s.set! i v) a k) (g := localCount d s a k)
-    (List.Pairwise.filter _ List.nodup_range) hit (fun j _ away => by simp only [localCount,set_other _ _ away])
-  simpa [count,registers,localCount,CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inRange] using delta
+    (List.Pairwise.filter _ List.nodup_range) hit (fun j _ away => by simp only [localCount,Slots.set_other away])
+  simpa only [count,registers,localCount,Slots.set_here inRange] using delta
 
 theorem skip {s : Slots} (out : i ∉ registers d) (v) : count d (s.set! i v) = count d s :=
-  unchanged fun _ h => set_other _ _ (fun eq => out (eq.symm ▸ h))
+  unchanged fun _ h => Slots.set_other (fun eq => out (eq.symm ▸ h))
 
 abbrev Stage := Option (Nat × Cells)
 def current (stage : Stage) := stage.map Prod.fst

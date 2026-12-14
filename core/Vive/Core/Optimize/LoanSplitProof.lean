@@ -103,13 +103,9 @@ private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out)
 
 private theorem extent_opened (raw : runOp policy before m (.object (.view dst src i n ⟨layout,.same⟩)) = .ok out)
     (ok : out.ok) : Descends before[src]! out.slots[dst]! layout.size := by
-  obtain ⟨_,read,next⟩ := Result.bind_ok raw
-  obtain ⟨_,first,next⟩ := Result.bind_ok next
-  obtain ⟨_,count,_⟩ := Result.bind_ok next
-  rcases Interleaving.Objects.opening (policy := policy) (mem := m) (dst := dst)
-    (opening := ⟨layout,.same⟩) read first count with bad | ⟨_,done,inside,_⟩
-  · cases raw.symm.trans bad; contradiction
-  cases raw.symm.trans done
+  obtain ⟨_,read,bad|⟨_,done,inside,_⟩⟩ := Interleaving.Objects.viewed raw
+  · cases bad; contradiction
+  cases done
   exact installed (readByteView_iff.mp read) rfl inside
 
 private theorem lens (input output width : Nat) :

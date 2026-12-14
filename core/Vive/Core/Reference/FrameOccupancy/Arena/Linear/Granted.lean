@@ -19,10 +19,6 @@ theorem Ledger.validSlot (h : Ledger stage m (plus (count d s) other)) (slot : K
 theorem opened (h : Ledger (some (i,xs)) m inventory) (t : Ty) : Opened (fun _ => t) t m i xs :=
   ⟨by simp [h.stores,known],rfl⟩
 
-private theorem found {value : Value} (hit : s[i]! = some value) : liveAt s i = .ok value := by
-  rw [CallInventory.value_eq_join] at hit
-  simp only [liveAt,hit]
-
 theorem Ledger.view (h : Ledger stage m (plus (count d s) other)) (slot : Kind d i .view)
     (live : s[i]!.isSome) :
     ∃ id xs, stage = some (id,xs) ∧ liveAt s i = .ok (.reference (.opaque "destinations" id)) := by
@@ -36,7 +32,7 @@ theorem Ledger.view (h : Ledger stage m (plus (count d s) other)) (slot : Kind d
       simp [charge,unit] at valid
       obtain ⟨rfl,pos⟩ := valid
       obtain ⟨⟨j,xs⟩,present,rfl⟩ := Option.map_eq_some'.mp pos
-      exact ⟨_,_,present,found at_⟩
+      exact ⟨_,_,present,liveAt_iff.mpr at_⟩
 
 theorem Ledger.owner (h : Ledger stage m (plus (count d s) other)) (slot : Kind d i .pool)
     (live : s[i]!.isSome) :
@@ -49,7 +45,7 @@ theorem Ledger.owner (h : Ledger stage m (plus (count d s) other)) (slot : Kind 
     simp [charge,unit] at valid
     obtain ⟨rfl,pos⟩ := valid
     obtain ⟨⟨j,xs⟩,present,rfl⟩ := Option.map_eq_some'.mp pos
-    exact ⟨_,_,present,found at_⟩
+    exact ⟨_,_,present,liveAt_iff.mpr at_⟩
 
 theorem Ledger.ticket (h : Ledger (some (id,xs)) m (plus (count d s) other)) (slot : Kind d i .ticket)
     (live : s[i]!.isSome) :

@@ -50,9 +50,8 @@ private theorem write_permits (p : Config) (shape : p.slots = s.size) (d : Nat)
     refine ⟨?_,?_,?_⟩
     · simp only [project, readLength_congr (liveAt_set_other different)]
     · intro j ne
-      simp [project, readArg, liveAt, Array.set!_eq_setIfInBounds, Ne.symm ne]
-    · simpa [project, readArg, liveAt, Array.set!_eq_setIfInBounds,
-        Array.getElem?_setIfInBounds_self_of_lt inBounds] using meaning
+      simp only [project,readArg,liveAt_set_other (Ne.symm ne)]
+    · simpa only [project,readArg_set_word_self inBounds,Except.toOption,Option.getD_some] using meaning
   · trivial
 
 

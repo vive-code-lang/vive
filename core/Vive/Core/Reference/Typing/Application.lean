@@ -129,7 +129,7 @@ theorem Parameters.views (h : Parameters rs d live values) (views : List (Nat ×
           Array.getElem?_setIfInBounds_self_of_lt valid, Option.join, active]
         exact .live (by rw [FrameOccupancy.Composition.window_layout bytes]; exact .bytes region)
       · simpa [Array.set!_eq_setIfInBounds, Array.setIfInBounds, valid] using h j a hit
-    · simpa [CallInventory.value_eq_join, Array.set!_eq_setIfInBounds, same] using h i a hit
+    · simpa only [Slots.set_other same] using h i a hit
 
 theorem window_formal (app : Application g d [] xs ws)
     (win : j ∈ ws.map (·.position)) (formal : d.args[j]? = some a) : a.live ∧ a.ty.isWindow := by

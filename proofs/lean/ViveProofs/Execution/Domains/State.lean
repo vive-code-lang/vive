@@ -40,7 +40,7 @@ theorem Values.outside (old : Values g.records g.slots s)
     (same : ∀ i, relevant g.records (g.ty i) → (after : Slots)[i]? = s[i]?) : Values g.records g.slots after := by
   intro i slot hit v got
   by_cases keep : relevant g.records slot.ty
-  · rw [CallInventory.value_eq_join,same i (by simpa [Env.ty,Env.slot,hit] using keep),←CallInventory.value_eq_join] at got
+  · rw [Slots.read_congr (same i (by simpa [Env.ty,Env.slot,hit] using keep))] at got
     exact old i slot hit v got
   exact Valid.plain (Bool.eq_false_iff.mpr keep)
 

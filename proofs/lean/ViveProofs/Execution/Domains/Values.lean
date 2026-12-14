@@ -28,13 +28,13 @@ theorem Values.read {g : Env} (h : Values g.records g.slots s) (ty : g.ty i = .i
 theorem Values.setSlot {g : Env} (old : Values g.records g.slots s)
     (ok : ∀ v, value = some v → Valid g.records (g.ty i) v) : Values g.records g.slots (s.set! i value) := by
   intro j formal found v seen
-  simp only [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds] at seen
+  simp only [Slots.read_set] at seen
   split at seen
   · split at seen <;> try contradiction
     subst j
     have have_ := ok v seen
     simpa [Env.ty,Env.slot,found] using have_
-  exact old _ _ found _ (by rwa [CallInventory.value_eq_join])
+  exact old _ _ found _ seen
 
 theorem Values.put {g : Env} (old : Values g.records g.slots s) (good : Valid g.records (g.ty i) v) :
     Values g.records g.slots (s.set! i (some v)) := old.setSlot (fun _ eq => Option.some.inj eq ▸ good)

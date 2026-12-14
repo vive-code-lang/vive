@@ -298,7 +298,7 @@ theorem objects_sound (seen : Matches rs args a s)
           | slice cells fit =>
             rename_i xs lo hi
             have issue := Projection.whole (xs := xs) (lo := lo) (hi := hi) input raw (by
-              simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,within seen valid.1,eq])
+              simp only [Slots.set_here (within seen valid.1),eq])
             refine ⟨seen.put dst ?_,fun _ => preserved fun key => key.replace ?_⟩
             · exact Fact.project fact issue (.slice cells fit)
             · simp [eq,omitted key (seen.slot dst) valid.1]

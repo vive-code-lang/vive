@@ -21,9 +21,9 @@ theorem clearMany (a : Asset) {xs : List Nat} {s : Slots} (empty : ∀ i ∈ xs,
     intro j member
     by_cases h : i = j
     · subst j
-      simp only [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,↓reduceIte]
+      simp only [Slots.read_set,↓reduceIte]
       split <;> rfl
-    · simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,h] using empty _ (.tail _ member)
+    · simpa only [Slots.set_other h] using empty _ (.tail _ member)
 
 private theorem release_empty (seen : Matches rs args row s) (plain : safeOp rs row (.releaseEmpty src))
     (funds : Asset.capacity.frame s ≤ m.held)

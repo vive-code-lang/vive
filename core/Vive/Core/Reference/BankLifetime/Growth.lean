@@ -26,7 +26,7 @@ theorem reserve_prefix (event : Reserve policy ss m i out) (found : ss[i]! = som
     cases Option.some.inj ((FrameOccupancy.Composition.source_slot held).symm.trans found)
     cases expr
     exact ⟨Array.replicate (n-xs.size) 0,by
-      simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Ownership.inFrame found,IndexedBuffer.extend]⟩
+      rw [Slots.set_here (Ownership.inFrame found)]; rfl⟩
 
 theorem reserve_effect (site : a.frame.proc.code[a.frame.pc]? = some (.step (.reserve i cap) y n))
     (ran : Scheduler.active p cfg policy a w = .ok (.active b,z)) :

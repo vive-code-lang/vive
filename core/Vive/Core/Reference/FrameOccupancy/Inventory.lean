@@ -153,9 +153,7 @@ theorem pair (a : Asset) {s : Slots} (l : i < s.size) (r : j < s.size) (diff : i
     a.frame ((s.set! i u).set! j v) = a.frame s := by
   have one := a.set s l u
   have two := a.set (s.set! i u) (i := j) (by simpa [Array.set!_eq_setIfInBounds] using r) v
-  have untouched : (s.set! i u)[j]! = s[j]! := by
-    simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,diff]
-  rw [untouched] at two
+  rw [Slots.set_other diff] at two
   omega
 
 end Asset
@@ -223,10 +221,8 @@ theorem omitted [Resources] (a : Asset) (present : Fact.Holds rs args v fact)
     obtain ⟨_,rfl,typed,_⟩ := present
     exact nonOwning_value a typed plain
 
-theorem inFrame {s : Slots} {i : Nat} (hit : s[i]! = some v) : i < s.size := by
-  apply Classical.byContradiction; intro outside
-  rw [getElem!_neg s i outside] at hit
-  contradiction
+theorem inFrame {s : Slots} {i : Nat} (hit : s[i]! = some v) : i < s.size :=
+  (Array.getElem?_eq_some_iff.mp (Slots.present.mp hit)).1
 
 theorem within {s : Slots} {i : Nat} (seen : Matches rs args f s) (h : disposable rs f[i]!) : i < s.size := by
   rw [← seen.size]

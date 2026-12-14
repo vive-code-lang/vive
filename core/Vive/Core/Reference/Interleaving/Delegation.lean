@@ -15,7 +15,7 @@ private theorem published {xs : List α} {pick : α → Nat} {put : α → Optio
       · rw [targeted] at last
         have room : i < s.size := by simpa using Ownership.inFrame last
         exact .inr ⟨head,.head _,targeted,by simpa [CallInventory.value_eq_join,room] using last⟩
-      · exact .inl ((Ownership.set_other _ _ targeted).symm.trans last)
+      · exact .inl ((Slots.set_other targeted).symm.trans last)
     · exact .inr ⟨x,.tail _ inside,valid⟩
 
 private theorem image {i : Nat} {result : Slots} (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
@@ -59,7 +59,7 @@ theorem Watch.receive {p : Checked} {k : Watch p.records} {pc : Nat}
     simp [important.1,important.2]
   have held := (allowed (has_rights ok here) site).2 i important
   rcases Bool.or_eq_true_iff.mp held with originalSlot|mutable
-  · rw [CallInventory.value_eq_join,original i originalSlot,← CallInventory.value_eq_join] at seen
+  · rw [Slots.read_congr (original i originalSlot)] at seen
     exact prior i v seen
   simp only [Bool.and_eq_true,found target,Option.any_some,Bool.not_eq_true'] at mutable
   rcases image prepared seen with originalSlot|⟨j,pair,received⟩

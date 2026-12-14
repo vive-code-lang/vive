@@ -88,7 +88,7 @@ theorem putTicket (slot : Kind d i .ticket) (room : i < s.size) (empty : s[i]! =
     Adds (count d s) (count d (s.set! i (some (.word w)))) (.ticket ⟨id,itemType d i⟩ w.toNat) := by
   have apart : i ≠ j := by intro eq; subst j; have := (parent_view src).2; simp [slot.2] at this
   apply issueCredit slot.1 (Detached.ofRole (by simp [slot.2])) empty
-  simp only [credit,slot.2,anchor,src,Option.some_bind,set_other _ _ apart,source_slot held,set_here room,classify,↓reduceIte]
+  simp only [credit,slot.2,anchor,src,Option.some_bind,Slots.set_other apart,source_slot held,Slots.set_here room,classify,↓reduceIte]
 
 theorem dropTicket (slot : Kind d i .ticket) (src : parent d i = some j)
     (held : liveAt s j = .ok (.reference (.opaque "destinations" id))) (ticket : s[i]! = some (.word w)) :

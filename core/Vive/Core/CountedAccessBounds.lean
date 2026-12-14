@@ -81,12 +81,7 @@ private theorem bin_result (atPC : p.code[pc]? = some (.step (.bin fn dst a b) y
     obtain ⟨x,left,more⟩ := Result.bind_ok executed
     obtain ⟨y,right,done⟩ := Result.bind_ok more
     cases done
-    refine ⟨x,y,left,right,?_⟩
-    by_cases bound : dst < s.size
-    · simpa [readArg,liveAt,Array.getElem?_setIfInBounds_self_of_lt bound,bind,Except.bind,pure,Except.pure] using read.symm
-    · have absent : (s.setIfInBounds dst (some (.word (fn.eval x y))))[dst]? = none :=
-        by simp [getElem?_eq_none_iff, Nat.le_of_not_gt bound]
-      simp [readArg,liveAt,absent,bind,Except.bind] at read
+    exact ⟨x,y,left,right,readArg_written read⟩
   | scheduled hit observed => rw [atPC] at hit; cases hit; cases observed
   | denied hit why => rw [atPC] at hit; cases hit; cases why
   | jump hit | windowRefused hit | call hit => rw [atPC] at hit; cases hit

@@ -18,10 +18,8 @@ private def descend : List Nat → Value → Option Value
 def Located (h : Holder) (s : Slots) (v : Value) :=
   ∀ x, liveAt s h.slot = .ok x → descend h.fields x = some v
 
-theorem read_written (h : liveAt (s.set! i (some v)) i = .ok x) : x = v := by
-  by_cases inside : i < s.size
-  · simpa [liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside] using h.symm
-  · simp [liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside] at h
+theorem read_written (h : liveAt (s.set! i (some v)) i = .ok x) : x = v :=
+  Option.some.inj (Slots.written (liveAt_iff.mp h)).symm
 
 private def scatter (s : Slots) (fs : List Nat) (vs : List Value) :=
   (fs.zip vs).foldl (fun frame (i,v) => frame.set! i (some v)) s

@@ -80,7 +80,7 @@ theorem unchanged {s t : Slots} (same : ∀ i ∈ registers d, s[i]! = t[i]!) : 
   rw [cost,cost,credit_eq (same i hit) (fun _ _ par => same _ (parent_view par).1)]
 
 theorem skip {s : Slots} (out : i ∉ registers d) (v) : count d (s.set! i v) = count d s :=
-  unchanged fun _ h => set_other _ _ (fun eq => out (eq.symm ▸ h))
+  unchanged fun _ h => Slots.set_other (fun eq => out (eq.symm ▸ h))
 
 def Detached (d : Proc) (s : Slots) (i : Nat) :=
   ∀ j ∈ registers d, parent d j = some i → s[j]! = none
@@ -92,12 +92,12 @@ theorem set {s : Slots} (hit : i ∈ registers d) (free : Detached d s i) (v k) 
     count d (s.set! i v) k + cost d s k i = count d s k + cost d (s.set! i v) k i := by
   apply Linear.change (List.Pairwise.filter _ List.nodup_range) hit
   intro j member ne
-  rw [cost,cost,credit_eq (set_other _ _ ne)]
+  rw [cost,cost,credit_eq (Slots.set_other ne)]
   intro live z par
   by_cases same : i = z
   · subst z
-    exact (live ((set_other _ _ ne).trans (free j member par))).elim
-  exact set_other _ _ same
+    exact (live ((Slots.set_other ne).trans (free j member par))).elim
+  exact Slots.set_other same
 
 theorem noLocals (ready : Linear.NoLocals d s) (k) : count d s k = weight (cost d s k) (arguments d) := by
   apply Linear.omitZero
@@ -123,9 +123,6 @@ theorem Adds.with (h : Adds f g r) (outside : Counts) : Adds (plus f outside) (p
   intro k
   rw [plus,plus,h k]
   omega
-
-theorem set_here {s : Slots} (room : i < s.size) (v) : (s.set! i v)[i]! = v := by
-  simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,room]
 
 theorem issueCredit {s : Slots} (slot : i ∈ registers d) (free : Detached d s i) (empty : s[i]! = none)
     (issued : credit d (s.set! i v) i = some r) : Adds (count d s) (count d (s.set! i v)) r := by

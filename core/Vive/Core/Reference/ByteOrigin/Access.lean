@@ -28,7 +28,7 @@ theorem Spans.objectView (proof : Spans p f m)
       out.slots = f.slots.set! dst (some (.byteView child)) ∧
       Within (parent.extent opening.parentStride) (child.extent opening.childStride) ∧
       Interleaving.valid out.mem (child.extent opening.childStride) := by
-  rcases Objects.openedRange ran with same | ⟨u,c,read,write,within⟩
+  rcases (Objects.viewed ran).narrowed with same | ⟨u,c,read,write,within⟩
   · exact .inl same
   obtain ⟨width,_⟩ := Bool.and_eq_true_iff.mp (proof.body.dimensions site rfl)
   have backing := proof.region site (.head _) read (beq_iff_eq.mp width)

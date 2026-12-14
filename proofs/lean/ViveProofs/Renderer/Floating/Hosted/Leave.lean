@@ -69,7 +69,7 @@ theorem retain (valid : site.Valid) (fetch : f.request pc = some r) (reply : Ret
     have keep : site.leaf.proc.decl.liveOnExit out.ok _ := match out.ok with
       | true => active.1.2
       | false => active.2
-    rw [CallInventory.value_eq_join,reply.preserved _ _ pos active.1.1 keep,← CallInventory.value_eq_join]
+    rw [Slots.read_congr (reply.preserved _ _ pos active.1.1 keep)]
   exact h.trans (kept _ claim)
 
 end ViveProofs.Renderer.Floating.Hosted

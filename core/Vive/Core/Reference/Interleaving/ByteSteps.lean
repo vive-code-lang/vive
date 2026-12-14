@@ -3,11 +3,6 @@ import Vive.Core.Reference.Interleaving.Delegation
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 
-private theorem viewAt (read : readByteView slots i = .ok v) : slots[i]! = some (.byteView v) := by
-  obtain ⟨x,slot,typed⟩ := Result.bind_ok read
-  cases x <;> cases typed
-  exact FrameOccupancy.Composition.source_slot slot
-
 def Stored (p : Checked) (q : CheckedProc) (s : Slots) :=
   ∀ (i : Nat) v, s[i]! = some v →
     FrameOccupancy.Composition.Shaped p.records (FrameOccupancy.Composition.layout p.records (Check.slotAt q.decl i).ty) v
@@ -22,7 +17,7 @@ private theorem Watch.effect {p : Checked} {k : Watch p.records} {pc : Nat} (h :
     · obtain ⟨d,i,src,shape,rfl⟩ := write
       simp only [grants,Bool.and_eq_true,beq_iff_eq] at grant
       obtain ⟨v,read,edits⟩ := Objects.written raw grant.2 (typed src)
-      have permission := (h d v (viewAt read)).1 grant.1.1
+      have permission := (h d v (readByteView_iff.mp read)).1 grant.1.1
       rw [grant.1.2] at permission
       exact ⟨edits.valid valid,fun pos missing => edits.outside _ _ (fun hit => missing (permission pos hit))⟩
     rw [Objects.observed raw (fun d i src shape eq => write ⟨d,i,src,shape,eq⟩)]
@@ -31,12 +26,12 @@ private theorem Watch.effect {p : Checked} {k : Watch p.records} {pc : Nat} (h :
   have safe : ∀ i src extent elem edit target, op = .restore src i extent elem edit → readByteView s i = .ok target →
       target.region ≠ k.view.region := by
     rintro i src n elem edit target rfl seen
-    exact (h i _ (viewAt seen)).2 (List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),rfl⟩)
+    exact (h i _ (readByteView_iff.mp seen)).2 (List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),rfl⟩)
   by_cases store : ∃ i x y l, op = .byteStore i x y l
   · obtain ⟨i,_,_,_,rfl⟩ := store
     obtain ⟨v,seen,edits⟩ := observed_store raw
     simp only [grants,Bool.and_eq_true,beq_iff_eq] at grant
-    have inside := (h i _ (viewAt seen)).1 grant.1
+    have inside := (h i _ (readByteView_iff.mp seen)).1 grant.1
     rw [grant.2,ByteView.extent_one] at inside
     exact ⟨edits.valid valid,fun pos missing => edits.outside _ _ (fun hit => missing (inside pos hit))⟩
   obtain ⟨backed,equal⟩ := Backing.unchanged raw ordinary (fun _ _ _ _ eq => store ⟨_,_,_,_,eq⟩) safe valid
@@ -52,7 +47,7 @@ theorem window_effect (ran : runOp policy s m (.openWindow win) = .ok out) :
   split at done <;> cases done
   · rename_i child found _
     cases first <;> try contradiction
-    exact .inr ⟨v,child,rfl,viewAt read,rfl,ByteView.window_within found⟩
+    exact .inr ⟨v,child,rfl,readByteView_iff.mp read,rfl,ByteView.window_within found⟩
   · exact .inl ⟨rfl,rfl⟩
 
 private theorem Watch.update {p : Checked} {k : Watch p.records} (prior : k.keeps q s) (target : Nat)
@@ -62,12 +57,9 @@ private theorem Watch.update {p : Checked} {k : Watch p.records} (prior : k.keep
   intro j y entered
   by_cases same : j = target
   · subst j
-    by_cases inside : target < s.size
-    · simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside] at entered
-      subst y; exact ⟨edit,fresh⟩
-    · simpa [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside] using prior target y (by
-        simpa [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside] using entered)
-  · exact prior j y ((Ownership.set_other _ _ (Ne.symm same)).symm.trans entered)
+    cases Slots.written entered
+    exact ⟨edit,fresh⟩
+  · exact prior j y ((Slots.set_other (Ne.symm same)).symm.trans entered)
 
 private theorem Watch.window {p : Checked} {k : Watch p.records} (was : k.keeps q s)
     (rights : (!editable q.decl dst ||
@@ -82,11 +74,11 @@ private theorem Watch.window {p : Checked} {k : Watch p.records} (was : k.keeps 
   · have privateView : dst ∉ retires q := by simpa [same,List.contains_iff_mem] using accept
     have permitted (grant : editable q.decl dst) : k.permits (child.extent (width p.records q.decl dst)) := by
       simp only [grant,Bool.not_true,Bool.false_or,Bool.and_eq_true,beq_iff_eq] at rights
-      have source := (was _ old (viewAt parent)).1 rights.1.1
+      have source := (was _ old (readByteView_iff.mp parent)).1 rights.1.1
       rw [rights.1.2] at source
       rw [rights.2]; exact fun i h => source i (h.inside within)
     exact Watch.update was _ permitted (fun h => (privateView h).elim) j v live
-  · exact was j v ((Ownership.set_other _ _ same).symm.trans live)
+  · exact was j v ((Slots.set_other same).symm.trans live)
 
 private theorem Watch.release {k : Watch rs} (was : k.keeps q s) (ids : List Nat) :
     k.keeps q (moveArgs s ids) := by
@@ -141,18 +133,17 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
       exact (was _ _ parent).1 rights.1
     · obtain ⟨_,_,done⟩ := Result.bind_ok raw
       cases done
-      exact was j v ((Ownership.set_other _ _ same).symm.trans live)
+      exact was j v ((Slots.set_other same).symm.trans live)
   · rename_i dst src _ _ repr _ _ ins
     cases ins
-    exact Watch.window was rights accept (Objects.openedRange raw) live
+    exact Watch.window was rights accept (Objects.viewed raw).narrowed live
   · rename_i dst src _ pr _ _ ins
     cases ins
     obtain ⟨room,permission⟩ := Bool.and_eq_true_iff.mp rights
-    exact Watch.window was permission accept (Objects.projectedRange raw (of_decide_eq_true room)) live
+    exact Watch.window was permission accept (Objects.selected raw (of_decide_eq_true room)).narrowed live
   · rename_i eq; cases eq; cases raw
   · have same := Schedule.primitive_kept accept raw
-    simp only [CallInventory.value_eq_join,same] at live
-    exact was j v ((CallInventory.value_eq_join s j).trans live)
+    exact was j v ((Slots.read_congr same).symm.trans live)
 
 theorem Watch.ordinary {p : Checked} {k : Watch p.records} {pc : Nat} (ok : permissions p names) (here : Registered p names q)
     (site : q.code[pc]? = some (.step op y n)) (raw : runOp policy s m op = .ok out)

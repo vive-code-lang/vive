@@ -42,14 +42,8 @@ private theorem exec_distance (a : Analysis proc) (n : Nat) (chosen : a.at? pc =
     have jumpOk : advance program policy ⟨proc,back,next⟩ stack m =
         .ok (.next ⟨proc,leg.next,next⟩ stack m) := by
       simp [advance,jump,bind,pure,Except.bind,Except.pure]
-    have inside : k.index < s.size := by
-      by_cases h : k.index < s.size
-      · exact h
-      · have miss := Array.getElem?_eq_none (xs := s) (Nat.le_of_not_lt h)
-        simp [readArg,liveAt,miss,bind,Except.bind] at index
-    have after : readArg next (.reg k.index) = .ok (first+1) := by
-      simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
-        bind,pure,Except.bind,Except.pure]
+    have after : readArg next (.reg k.index) = .ok (first+1) :=
+      readArg_set_word_self (readArg_reg_inside index) _
     have bound := (readArg_set_word_other k.limit stable s (first+1)).trans limit
     have rest := ih selected after bound (by omega)
     rw [show 3*(n+1)+1+fuel = (3*n+1+fuel)+3 by omega]

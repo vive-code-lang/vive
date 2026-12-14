@@ -52,10 +52,6 @@ private theorem used (member : i ∈ registers d) (hit : credit d s i = some k) 
   unfold plus
   omega
 
-private theorem found {value : Value} {s : Slots} (hit : s[i]! = some value) : liveAt s i = .ok value := by
-  rw [CallInventory.value_eq_join] at hit
-  simp only [liveAt,hit]
-
 theorem Ledger.view (h : Ledger tags m (plus (count d s) other)) (slot : Kind d i .view)
     (active : s[i]!.isSome) :
     ∃ id xs, Opened tags (itemType d i) m id xs ∧ liveAt s i = .ok (.reference (.opaque "destinations" id)) := by
@@ -71,7 +67,7 @@ theorem Ledger.view (h : Ledger tags m (plus (count d s) other)) (slot : Kind d 
       let pool := Pool.mk id (itemType d i)
       have hit : credit d s i = some (.view pool) := by simp [credit,slot.2,held,classify,pool]
       obtain ⟨xs,ok⟩ := Option.isSome_iff_exists.mp (h.views pool (used slot.1 hit))
-      exact ⟨id,xs,cells_iff.mp ok,found held⟩
+      exact ⟨id,xs,cells_iff.mp ok,liveAt_iff.mpr held⟩
 
 theorem Ledger.owner (h : Ledger tags m (plus (count d s) other)) (slot : Kind d i .pool)
     (active : s[i]!.isSome) :
@@ -89,7 +85,7 @@ theorem Ledger.owner (h : Ledger tags m (plus (count d s) other)) (slot : Kind d
     rw [h.owners] at pos
     cases open_ : cells tags m pool with
     | none => simp [presence,open_] at pos
-    | some xs => exact ⟨id,xs,cells_iff.mp open_,found held⟩
+    | some xs => exact ⟨id,xs,cells_iff.mp open_,liveAt_iff.mpr held⟩
 
 variable {id : Nat}
 

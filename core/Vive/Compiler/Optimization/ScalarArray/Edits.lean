@@ -202,7 +202,7 @@ def exchange (r : Row) (root : Nat) (k : UInt64) (item y n : Nat) :
       simp only [runOp,arr,readArg,hit,read,bind,Except.bind,pure,Except.pure]
     have first := omitted pair.1 (inert known array) (cleanSlot updated.release)
     have still : Hidden.Inert (s.set! root (some (.record (xs.set k.toNat v))))[item]! := by
-      simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,distinct] using inert known src
+      simpa only [Slots.set_other distinct] using inert known src
     have same := omitted first still (cleanSlot erased.release)
     exact ⟨_,_,read,cleanItem,stepped raw,⟨same,pair.2.untouched arr⟩,
       _,(liveAt_set_other distinct.symm).trans (liveAt_set_self (inside known array) _),

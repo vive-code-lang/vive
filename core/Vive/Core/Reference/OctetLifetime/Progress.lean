@@ -25,7 +25,7 @@ private theorem lend (width : s.size = q.decl.slots.length) (held : Holds q s be
   have selected : t[i]! = some (.byteView v) := by
     simp [t,Array.set!_eq_setIfInBounds,show i < s.size by rw [width]; exact bound,CallInventory.value_eq_join]
   have loan : Lent q t i v parent data :=
-    ⟨selected,by rw [src,show t[root]! = s[root]! from Ownership.set_other _ _ distinct];exact at_,payload,zero,len,⟨_,fresh⟩⟩
+    ⟨selected,by rw [src,show t[root]! = s[root]! from Slots.set_other distinct];exact at_,payload,zero,len,⟨_,fresh⟩⟩
   change Same q before s t at same
   refine ⟨same.input,?_,?_⟩
   · apply Holds.put _ loan

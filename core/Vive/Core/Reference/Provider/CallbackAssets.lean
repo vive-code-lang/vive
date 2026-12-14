@@ -33,8 +33,8 @@ private theorem first_only (a : Asset) {slots : Slots}
       simpa only [Array.getElem_toList] using eq
     rw [← position]
     by_cases zero : i = 0
-    · subst i; rw [CallInventory.value_eq_join]; simp [inside]
-    · rw [set_other _ _ (Ne.symm zero)]; exact others i inside zero
+    · subst i; rw [Slots.set_here inside]; rfl
+    · rw [Slots.set_other (Ne.symm zero)]; exact others i inside zero
   by_cases bound : 0 < slots.size
   · have sum := a.set slots bound none
     simp only [vacant,Asset.none,Nat.zero_add,Nat.add_zero] at sum

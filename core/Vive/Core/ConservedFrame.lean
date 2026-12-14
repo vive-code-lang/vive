@@ -89,14 +89,6 @@ theorem Describes.keep (d : Describes p s x) (same : ∀ j ∈ p.slots, t[j]? = 
   ⟨fun r w seen => d.words r w (readArg_reg_congr (same _ (List.mem_cons_of_mem _ (p.word_mem r))) ▸ seen),
    d.length.trans (Range.extent_eq (same _ (List.mem_cons_self ..))).symm⟩
 
-private theorem assigned (s : Slots) (d : Nat) (w : UInt64)
-    (seen : readArg (s.set! d (some (.word w))) (.reg d) = .ok v) : v = w := by
-  by_cases present : d < s.size
-  · simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt present,
-      bind,Except.bind,pure,Except.pure] using seen.symm
-  · simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,present,
-      bind,Except.bind,pure,Except.pure] at seen
-
 private theorem get_put (s : State) (c : Cursor) (v : UInt64) (r : WordRole) :
     (s.put c v).word r = if r = .cursor c then v else s.word r := by
   cases r with
@@ -109,7 +101,7 @@ theorem Describes.put (d : Describes p s x) (distinct : p.slots.Nodup) (c : Curs
   · intro r w seen
     rw [get_put]
     split <;> rename_i eq
-    · subst r; exact (assigned _ _ _ seen).symm
+    · subst r; exact (readArg_written seen).symm
     · have ne : p.slot r ≠ p.cursor c := fun h => eq (p.slot_inj distinct (b := .cursor c) h)
       apply d.words r w
       rw [← readArg_reg_congr (Range.set_other (s := s) (p.cursor c) (some (.word v)) _ (by simpa using ne))]

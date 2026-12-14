@@ -14,7 +14,7 @@ private theorem ExceptAt.refl : ExceptAt ids ss ss := fun _ _ => .same _
 private theorem ExceptAt.install (h : ExceptAt ids ss us) (here : j ∈ ids) :
     ExceptAt ids ss (us.set! j v) := by
   intro i absent
-  rw [Ownership.set_other _ _ (show j ≠ i from fun e => absent (e ▸ here))]
+  rw [Slots.set_other (show j ≠ i from fun e => absent (e ▸ here))]
   exact h i absent
 
 private theorem changed (h : nonOwner v) : ExceptAt ids ss (ss.set! i v) := by
