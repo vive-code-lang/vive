@@ -42,4 +42,26 @@ abbrev toMapArray (items : Array α) (entry : α → κ × β) :=
   rw [toMap_eq,insertList,Array.foldl_toList]
   rfl
 
+@[inline] def prependRow (m : Std.HashMap κ (List β)) (kv : κ × β) :=
+  m.alter kv.1 fun vs => some (kv.2 :: vs.getD [])
+
+/-- Retain every projected entry in source order, including duplicates. -/
+@[inline] def groupRows (rows : List α) (entry : α → κ × β) : Std.HashMap κ (List β) :=
+  rows.foldr (fun x m => prependRow m (entry x)) {}
+
+theorem groupRows_eq [LawfulBEq κ] (rows : List α) (entry : α → κ × β) (k : κ) :
+    (groupRows rows entry)[k]?.getD [] =
+      (rows.map entry).filterMap fun x => if x.1 == k then some x.2 else none := by
+  induction rows with
+  | nil => simp [groupRows]
+  | cons x rest ih =>
+    rw [groupRows,List.foldr_cons,←groupRows,List.map_cons,List.filterMap_cons]
+    by_cases e : (entry x).1 = k <;> simp [prependRow,Std.HashMap.getElem?_alter,e,ih]
+
+theorem groupRows_mem [LawfulBEq κ] (rows : List α) (entry : α → κ × β) (k : κ) (v : β) :
+    v ∈ (groupRows rows entry)[k]?.getD [] ↔ (k,v) ∈ rows.map entry := by
+  rw [groupRows_eq]
+  generalize rows.map entry = es
+  simp [List.mem_filterMap,Prod.exists]
+
 end Vive.Analysis

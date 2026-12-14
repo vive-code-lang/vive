@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Dependents.Closure
+import Vive.Analysis.Tables
 import Vive.Compiler.Correspondence.Schedule
 import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Correspondence.Alignment.Graph
@@ -103,15 +103,11 @@ abbrev Reached (s : Program) (q : CheckedProc) (i pc : Nat) :=
 /-- A lexical instruction can align with several physical PCs. Check its
     last visited PC first, preserving the order of refusal diagnostics. -/
 private def group (rows : List (Nat × Nat)) : Std.HashMap Nat (List Nat) :=
-  rows.foldl (fun m (key,pc) => m.insert key (pc :: m[key]?.getD [])) {}
+  rows.foldl Analysis.prependRow {}
 
 private theorem group_iff (rows : List (Nat × Nat)) (key pc : Nat) :
     pc ∈ (group rows)[key]?.getD [] ↔ (key,pc) ∈ rows := by
-  have eq : group rows = Dependents.predecessors (rows.reverse.map Prod.swap) := by
-    simp [group,Dependents.predecessors,List.foldr_map,List.foldr_reverse,List.foldl_map,Prod.swap]
-  rw [eq,Dependents.predecessor_iff]
-  simp
-  exact ⟨fun ⟨a,b,hit,e,f⟩ => f ▸ e ▸ hit,fun hit => ⟨key,pc,hit,rfl,rfl⟩⟩
+  simpa [group,Analysis.groupRows,List.foldr_reverse] using Analysis.groupRows_mem rows.reverse id key pc
 
 def Valid (s : Program) (q : CheckedProc) :=
   ∀ i pc, Reached s q i pc → ∃ next, Relation s q i pc next ∧ ∀ x ∈ next, Reached s q x.1 x.2

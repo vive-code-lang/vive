@@ -1,3 +1,4 @@
+import Vive.Analysis.Tables
 import Vive.Core.Clamped.Plan
 import Std.Data.HashMap.Lemmas
 import Vive.Core.OwnerCapacity.Plan
@@ -132,36 +133,25 @@ theorem determined (l : x ∈ plan p) (r : y ∈ plan p) (same : x.proc = y.proc
   have eq : a = b := (issued ..).1.symm.trans (same.trans (issued ..).1)
   subst b; rfl
 
-private def route (pcs : Std.HashMap String (List Nat)) (call : String × Nat) :=
-  pcs.insert call.1 (call.2 :: pcs.getD call.1 [])
-
 def directCalls (workers : List Worker) : Std.HashMap String (List Nat) :=
-  workers.foldl (fun pcs w => w.callers.foldl route pcs) {}
+  workers.foldl (fun pcs w => w.callers.foldl Analysis.prependRow pcs) {}
 
-private theorem route_eq (calls : List (String × Nat)) (pcs : Std.HashMap String (List Nat)) (name : String) :
-    (calls.foldl route pcs).getD name [] =
-      ((calls.filter (·.1 == name)).map Prod.snd).reverse ++ pcs.getD name [] := by
-  induction calls generalizing pcs with
-  | nil => simp
-  | cons call rest ih =>
-    rw [List.foldl_cons,ih]
-    by_cases same : call.1 = name <;> simp [route,Std.HashMap.getD_insert,same,List.append_assoc]
+private theorem calls_grouped (workers : List Worker) :
+    directCalls workers = Analysis.groupRows (workers.flatMap (·.callers)).reverse id := by
+  simp only [directCalls,Analysis.groupRows,List.foldr_reverse,id,List.flatMap_def,List.foldl_flatten,List.foldl_map]
 
 /-- Each caller receives its routed sites in reverse visitation order, including duplicates. -/
 theorem directCalls_eq (workers : List Worker) (name : String) :
     (directCalls workers).getD name [] =
       (((workers.flatMap (·.callers)).filter (·.1 == name)).map Prod.snd).reverse := by
-  have flat : directCalls workers = (workers.flatMap (·.callers)).foldl route {} := by
-    simp only [directCalls,List.flatMap_def,List.foldl_flatten,List.foldl_map]
-  rw [flat,route_eq]
-  simp
+  rw [calls_grouped,Std.HashMap.getD_eq_getD_getElem?,Analysis.groupRows_eq,List.map_id]
+  generalize workers.flatMap (·.callers) = calls
+  induction calls with
+  | nil => rfl
+  | cons x xs ih => by_cases same : x.1 = name <;> simp_all
 
 theorem direct_member (hit : pc ∈ (directCalls workers).getD name []) :
     ∃ w ∈ workers, (name,pc) ∈ w.callers := by
-  rw [directCalls_eq,List.mem_reverse,List.mem_map] at hit
-  obtain ⟨⟨n,k⟩,picked,rfl⟩ := hit
-  obtain ⟨member,same⟩ := List.mem_filter.mp picked
-  cases eq_of_beq same
-  exact List.mem_flatMap.mp member
+  simpa [calls_grouped,Std.HashMap.getD_eq_getD_getElem?,Analysis.groupRows_mem] using hit
 
 end Vive.Core.CallBounds

@@ -7,23 +7,11 @@ namespace ViveProofs.Effects.Package
 open Vive.Surface.Package
 open Std (HashMap)
 
-private theorem alias_step (deps : List (String × String)) (prior : HashMap String (List String))
-    (name key : String) :
-    name ∈ (deps.foldl (fun tab (label,id) => tab.insert id (label :: tab.getD id [])) prior).getD key [] ↔
-      (name,key) ∈ deps ∨ name ∈ prior.getD key [] := by
-  induction deps generalizing prior with
-  | nil => simp
-  | cons item rest ih =>
-    obtain ⟨label,id⟩ := item
-    rw [List.foldl_cons,ih,HashMap.getD_insert]
-    by_cases eq : id = key
-    · subst id
-      simp [or_assoc,or_left_comm,or_comm]
-    · simp [eq,Ne.symm eq]
-
 theorem aliases_exact (deps : List (String × String)) (name key : String) :
     name ∈ (dependencyAliases deps).getD key [] ↔ (name,key) ∈ deps := by
-  simp [dependencyAliases,alias_step]
+  simpa [dependencyAliases, HashMap.getD_eq_getD_getElem?, Vive.Analysis.groupRows,
+    List.foldr_reverse, Prod.exists, and_comm, and_left_comm, and_assoc] using
+    Vive.Analysis.groupRows_mem deps.reverse Prod.swap key name
 
 private theorem installed (labels : List String) (prior : HashMap String String)
     (name origin : String) :

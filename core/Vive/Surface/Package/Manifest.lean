@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Surface.Package.Archive
 import Vive.Surface.ModuleGraph
 
@@ -44,8 +45,7 @@ def Inputs.symbols (i : Inputs) (path : String) : Analysis.NameIndex String :=
   ⟨appendPart stem⟩
 
 def dependencyAliases (dependencies : List (String × String)) : Std.HashMap String (List String) :=
-  dependencies.foldl (init := {}) fun names (alias,key) =>
-    names.insert key (alias :: names.getD key [])
+  dependencies.foldl (fun m p => Analysis.prependRow m p.swap) {}
 
 /-- Direct dependencies name a package or one selected SDK module.
     Several names can refer to the same provider. -/

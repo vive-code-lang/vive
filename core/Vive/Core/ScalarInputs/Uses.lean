@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Core.ScalarInputs.Forwarding
 
 namespace Vive.Core.ScalarInputs.Forwarded
@@ -25,18 +26,7 @@ private def primitive? : Instr → Option Op
   | .step op .. => some op
   | _ => none
 
-private def keep (i : Nat) (u : Nat × Use) := if u.1 == i then some u.2 else none
-
-private def index (uses : List (Nat × Use)) : Std.HashMap Nat (List Use) :=
-  uses.foldr (fun (i,u) m => m.insert i (u :: m.getD i [])) {}
-
-private theorem index_eq (uses) (i) : (index uses).getD i [] = uses.filterMap (keep i) := by
-  induction uses with
-  | nil => simp [index]
-  | cons p rest ih =>
-    obtain ⟨j,u⟩ := p
-    rw [index,List.foldr_cons,←index,List.filterMap_cons]
-    by_cases h : j = i <;> simp [keep,h,Std.HashMap.getD_insert,ih]
+private abbrev keep (i : Nat) (u : Nat × Use) := if u.1 == i then some u.2 else none
 
 private def addUse (enqueue : Enqueue) (todo : List Formal) (u : Use) := enqueue todo u.1
 
@@ -103,14 +93,15 @@ private def worker (q : CheckedProc) : Worker :=
     preservation test, including operations without a known write set. -/
 private def indexedWorker (q : CheckedProc) : Worker :=
   let code := q.code.toList
-  let uses := index (code.flatMap calls)
+  let uses := Analysis.groupRows (code.flatMap calls) id
   let rest := code.filterMap primitive?
   withAllowedSlots q.decl.args.toArray q fun permitsSlot =>
     { follow := fun i e todo => (uses.getD i []).foldl (addUse e) todo
       valid := fun xs i => permitsSlot i && ((uses.getD i []).all (allowed xs) && rest.all (formalKeeps q.decl i)) }
 
 private theorem worker_eq (q : CheckedProc) : indexedWorker q = worker q := by
-  simp only [indexedWorker,worker,index_eq,withAllowedSlots_eq,next_all,allows_all,Array.foldl_toList,Array.all_toList]
+  simp only [indexedWorker,worker,Std.HashMap.getD_eq_getD_getElem?,Analysis.groupRows_eq,List.map_id,
+    withAllowedSlots_eq,next_all,allows_all,Array.foldl_toList,Array.all_toList]
 
 /-- Materialize only the procedures visited by the forwarding search. -/
 abbrev Index := Std.HashMap String (Thunk Worker)

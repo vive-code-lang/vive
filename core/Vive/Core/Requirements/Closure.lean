@@ -24,13 +24,7 @@ theorem Graph.facts_error {g : Graph}
 
 theorem indexed_iff {edges : List (String × Call)} :
     edge ∈ (indexCalls edges)[name]?.getD [] ↔ (name,edge) ∈ edges := by
-  induction edges with
-  | nil => simp [indexCalls]
-  | cons x xs ih =>
-    obtain ⟨n,c⟩ := x
-    by_cases same : n=name
-    · subst n; simp_all [indexCalls]
-    · simp_all [indexCalls,Std.HashMap.getElem?_insert,Ne.symm same]
+  simp [indexCalls,Analysis.groupRows_mem]
 
 private theorem sequences {f : α → Result (List β)} {xs : List α} (allowed : List β) :
     (∃ ys, xs.mapM f = .ok ys ∧ ys.flatten ⊆ allowed) ↔

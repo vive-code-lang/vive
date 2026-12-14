@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Core.Loans.State
 
 /-! Decide whether every possible parent of a projection reaches
@@ -45,9 +46,6 @@ def enabled (via : Nat → Bool) (f : Array SlotState) (known : Known) (i : Nat)
   let ps := parentsOf f i
   !ps.isEmpty && ps.all known.contains && via i
 
-def links (es : List (Nat × Nat)) : Users :=
-  es.foldr (fun (a,b) tab => tab.insert a (b :: tab.getD a [])) {}
-
 /-- Each newly justified parent wakes its users. Removing the reverse
     edges means even cycles terminate without an externally chosen bound. -/
 def walk (via : Nat → Bool) (frame : Array SlotState) (goal : Nat) (idx : Users) (todo : List Nat) (known : Known) : Bool :=
@@ -72,7 +70,7 @@ decreasing_by
   · apply Prod.Lex.right; simp
 
 def indexUsers (frame : Array SlotState) :=
-  links ((List.range frame.size).flatMap fun i => (parentsOf frame i).map (·,i))
+  Analysis.groupRows ((List.range frame.size).flatMap fun i => (parentsOf frame i).map (·,i)) id
 
 end Search
 

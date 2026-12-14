@@ -11,14 +11,7 @@ open Dependents
 theorem Dependents.predecessor_iff {α : Type} [BEq α] [LawfulBEq α] [Hashable α]
     {a b : α} {edges : List (α × α)} :
     a ∈ (predecessors edges)[b]?.getD [] ↔ (a,b) ∈ edges := by
-  induction edges with
-  | nil => simp [predecessors]
-  | cons pair rest ih =>
-    obtain ⟨c,k⟩ := pair
-    by_cases eq : k = b
-    · subst k
-      simpa [predecessors] using or_congr_right (a := a = c) ih
-    · simpa [predecessors,Std.HashMap.getElem?_insert,eq,Ne.symm eq] using ih
+  simp [predecessors,Analysis.groupRows_mem,Prod.exists,and_comm,and_left_comm,and_assoc]
 
 theorem dependents_closed {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
     {edges : List (α × α)} {seeds found : List α}

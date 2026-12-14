@@ -47,15 +47,6 @@ private theorem enabled_sound (valid : ∀ i ∈ known, CoveredBy via f roots i)
     exact .choices loan h (fun p hp => valid p (by simpa using List.all_eq_true.mp (Bool.and_eq_true_iff.mp yes).2 p hp))
   · contradiction
 
-private theorem linked (hit : (a,b) ∈ es) : b ∈ (links es).getD a [] := by
-  induction es with
-  | nil => simp at hit
-  | cons hd tl ih =>
-    obtain ⟨x,y⟩ := hd
-    rcases List.mem_cons.mp hit with eq | more
-    · cases eq; simp [links]
-    · by_cases h : x = a <;> simp_all [links,Std.HashMap.getD_insert]
-
 private theorem walk_exact (valid : ∀ i ∈ known, CoveredBy via frame roots i)
     (base : ∀ i ∈ roots, i ∈ known)
     (due : ∀ i, enabled via frame known i → i ∈ known ∨ i ∈ todo)
@@ -125,7 +116,8 @@ private theorem listed (h : i ∈ parentsOf frame j) : j ∈ (indexUsers frame).
     by_cases ok : j < frame.size
     · exact ok
     · simp [parentsOf,Array.getElem?_eq_none (Nat.le_of_not_gt ok)] at h
-  exact linked (List.mem_flatMap.mpr ⟨_,List.mem_range.mpr bound,List.mem_map_of_mem h⟩)
+  rw [indexUsers,Std.HashMap.getD_eq_getD_getElem?,Analysis.groupRows_mem,List.map_id]
+  exact List.mem_flatMap.mpr ⟨_,List.mem_range.mpr bound,List.mem_map_of_mem h⟩
 
 theorem check_iff : check via frame roots source = true ↔ CoveredBy via frame roots source := by
   let known := Std.HashSet.ofList roots

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Analysis.Reachable.Memo
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
@@ -145,7 +146,7 @@ structure Body where
   calls : List (String × Call)
 
 def indexCalls (edges : List (String × Call)) : Std.HashMap String (List Call) :=
-  edges.foldr (fun (name,edge) index => index.insert name (edge :: index[name]?.getD [])) {}
+  Analysis.groupRows edges id
 
 def Graph.ofBodies (bodies : List Body) : Graph :=
   ⟨bodies.flatMap (·.roots), indexCalls (bodies.flatMap (·.calls))⟩
@@ -202,7 +203,7 @@ def Table.ofFacts (facts : List Fact) : Table :=
       let key := f.semantic
       unless seen.contains key do
         seen := seen.insert key
-        rows := rows.alter f.procedure fun prior => some (f.use :: prior.getD [])
+        rows := Analysis.prependRow rows (f.procedure,f.use)
     return rows
 
 def Graph.solve (g : Graph) (p : Context) : Result Table := do
