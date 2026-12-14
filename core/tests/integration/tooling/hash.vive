@@ -92,6 +92,15 @@ pub fn reversed_resident(map:&table.Map<owner,owner> query:&owner) -> key:&owner
 pub fn read_count(map:&table.Map<owner,word> query:&owner) -> count:word
   return table.copy(map,query)?
 
+pub fn remove_pair(edit map:table.Map<owner,owner>, query:&owner) -> stored:owner, value:owner
+  stored,value = table.remove_entry(edit map,query)?
+
+pub fn remove_count(edit map:table.Map<owner,word>, query:&owner) -> count:word
+  return table.remove(edit map,query)?
+
+pub fn exchange_pair(edit map:table.Map<owner,owner>, query:&owner) -> stored:owner, value:owner
+  value,stored = table.remove_entry(edit map,query)?
+
 pub fn member(set:&members.Set<owner> query:&owner) -> item:&owner@set
   return members.get(set,query)?
 

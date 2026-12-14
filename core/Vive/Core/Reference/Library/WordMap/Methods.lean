@@ -101,6 +101,21 @@ private def iterate (kind : MapScan.Query) : Contract :=
     "Retains the map, every pair and memory" "new 64-bucket groups through the next pair"
     (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
 
+private def ownerMap (kind : OwnerMap.Borrow.Mode) (success refusal frame : String) : Contract :=
+  let values := if kind.copies then "word values" else "arbitrary values"
+  let cost := "query length + skipped buckets + (1 + query length) × earlier equal digests"
+  let work := match kind with | .query _ => cost | .remove _ => "max("++cost++", table width)"
+  rule "Vive.Core.Reference.Library.OwnerMap.Borrow.spec"
+    ("Owner keys with distinct contents and "++values++
+      " in a table with legal width, bounded load and reachable entries. All key lengths fit in a word")
+    success refusal frame work (OwnerMap.Borrow.spec kind) (OwnerMap.Borrow.certify? kind)
+
+private def ownerRemove (pair : Bool) :=
+  ownerMap (.remove pair)
+    (if pair then "Transfers the stored key and value without changing memory"
+      else "Releases the stored key and transfers its value")
+    miss "Retains the query, other pairs and capacity. Repairs the probe chain. A miss keeps the original map"
+
 private def borrow (kind : Borrow.Query) (owners := false) : Contract :=
   let (success,refusal) := match kind with
     | .has => ("Returns one exactly when the key is present",always)
@@ -108,13 +123,7 @@ private def borrow (kind : Borrow.Query) (owners := false) : Contract :=
     | .get => ("Lends the resident value matching the query",miss)
     | .pair => ("Lends the stored key and its matching value",miss)
   let frame := "Retains both inputs, all residents and memory"
-  if owners then
-    let values := if kind=.copy then "word values" else "arbitrary values"
-    rule "Vive.Core.Reference.Library.OwnerMap.Borrow.spec"
-      ("Owner keys with distinct contents and "++values++
-        " in a table with legal width, bounded load and reachable entries. All key lengths fit in a word")
-      success refusal frame "query length + skipped buckets + (1 + query length) × earlier equal digests"
-      (OwnerMap.Borrow.spec kind) (OwnerMap.Borrow.certify? kind)
+  if owners then ownerMap (.query kind) success refusal frame
   else
     rule "Vive.Core.Reference.Library.WordMap.Borrow.spec"
       ((if kind=.copy then valid else keyedTable) ++ ". A shared word query")
@@ -150,6 +159,8 @@ def get : Registry
   | "map_get",[.word,_] => some (borrow .get)
   | "map_get_key_value",[.word,_] => some (borrow .pair)
   | "map_contains",[.word,_] => some (borrow .has)
+  | "map_remove_entry",[.owner,_] => some (ownerRemove true)
+  | "map_remove",[.owner,_] => some (ownerRemove false)
   | "map_copy",[.owner,.word] => some (borrow .copy true)
   | "map_get",[.owner,_] => some (borrow .get true)
   | "map_get_key_value",[.owner,_] => some (borrow .pair true)

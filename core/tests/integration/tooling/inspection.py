@@ -500,6 +500,7 @@ def owned_collections():
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),
                            ("copy_word", "map_copy"), ("take_words", "map_into_next"),
                            ("find", "map_get"), ("held", "map_get"), ("pop", "map_remove"),
+                           ("remove_pair", "map_remove_entry"), ("remove_count", "map_remove"),
                            ("find_resident", "map_get_key_value"), ("read_count", "map_copy"),
                            ("pop_pair", "map_remove_entry"), ("reserve_values", "map_reserve"),
                            ("replace_value", "map_put"), ("replace", "set_replace"),
@@ -517,7 +518,7 @@ def owned_collections():
                            ("recover_map", "map_drain_finish_empty"), ("clear_drain", "map_drain_close"),
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
-    for name in ("absent", "rewind", "skip", "swapped", "swapped_pair", "reversed_resident", "echo_query"):
+    for name in ("absent", "rewind", "skip", "swapped", "swapped_pair", "reversed_resident", "exchange_pair", "echo_query"):
         assert proofs[name] is None, name
     # update starts with map_init but has a larger argument frame.
     update, = query("coverage", "tests/integration/objects/storage.vive", "update")["exports"]

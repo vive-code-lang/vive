@@ -468,6 +468,17 @@ counts skipped buckets with the same digest. The
 [search proof](../Vive/Core/Reference/Library/MapProbe/Search.lean)
 relates the stopping position to a full scan by key contents.
 
+Select `remove_pair` for `remove_entry`, which transfers the
+matching resident key and value. Select `remove_count` for
+`remove`, which releases the resident key and returns its value.
+Both keep the query and refuse a miss without changing anything.
+The [removal proof](../Vive/Core/Reference/Library/OwnerMap/Erase.lean)
+shows that shifting complete buckets restores reachability, preserves
+capacity and leaves every other lookup unchanged, including allocation
+identities. The instruction bound charges the larger of the probe
+work above and the table width. `exchange_pair` swaps the two
+returned owners and omits the claim.
+
 For a set of owners, select `member`. The
 [set lookup](../Vive/Core/Reference/Library/OwnerSet/Borrow.lean)
 proves `get` and `contains` for distinct contents, word-sized key
