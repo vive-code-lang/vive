@@ -9,9 +9,7 @@ places: word
 places vec:buffer<KeyValue<K,V>>
 
 fn sort_compare<K,V> vec i j edit order
-  a := &vec[i].key
-  b := &vec[j].key
-  ref.cmp order a b
+  ref.cmp(order, &vec[i].key, &vec[j].key)
 
 arithmetic wrapping
 

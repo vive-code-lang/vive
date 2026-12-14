@@ -9,12 +9,12 @@ open Vive.Core Reference Library IndexedSort
 namespace Compare
 
 def code (cmp : String) : List Instr :=
-  [.step (.borrowCell 5 0 (.reg 1)) 1 7,
-   .step (.borrow 4 5 ⟨true,[0]⟩) 2 2,
-   .step (.borrowCell 7 0 (.reg 2)) 3 8,
-   .step (.borrow 6 7 ⟨true,[0]⟩) 4 4,
+  [.step (.borrowCell 4 0 (.reg 1)) 1 7,
+   .step (.borrow 5 4 ⟨true,[0]⟩) 2 2,
+   .step (.borrowCell 6 0 (.reg 2)) 3 8,
+   .step (.borrow 7 6 ⟨true,[0]⟩) 4 4,
    .step (.set 3 (.lit 1)) 5 5,
-   .step (.call cmp [] [4,6,3] []) 9 9,
+   .step (.call cmp [] [5,7,3] []) 9 9,
    .ret true,
    .ret false,
    .step (.endLoans [4,5]) 7 7,
