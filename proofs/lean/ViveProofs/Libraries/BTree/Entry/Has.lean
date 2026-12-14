@@ -8,36 +8,34 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Entry.Has
 
-def code (get : String) : List Instr :=
-  [.step (.call get [] [0,1,3] []) 5 3,
+def code (lookup : String) : List Instr :=
+  [.step (.call lookup [] [0,1,3] []) 1 3,
    .step (.set 2 (.lit 1)) 2 2,
    .ret true,
    .step (.set 2 (.lit 0)) 4 4,
-   .ret true,
-   .step (.endLoans [3]) 1 1]
+   .ret true]
 
 abbrev Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) :=
-  Delegate p q code 1 (fun t => GetPair.Layout p t key)
+  Delegate p q code 1 (fun t => GetPair.Slot.Layout p t key)
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) :=
-  delegate p q 0 code 1 (fun t => GetPair.inspect p t key)
+  delegate p q 0 code 1 (fun t => GetPair.Slot.inspect p t key)
 
 def args (x : Needle v) (b : Option Value) := GetPair.args v x.needle b
 abbrev tag (v : Bool) := if v then (1 : UInt64) else 0
 
 theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Valid v) :
     ∃ n, Returns p pol n (Machine.frame q (args x none)) m true (args x (word (tag x.rank.isSome))) m := by
-  obtain ⟨_,ran⟩ := GetPair.worker (m:=m) (pol:=pol) g.inner x.toLookup ok
+  obtain ⟨_,ran⟩ := GetPair.Slot.worker (m:=m) (pol:=pol) g.inner x.toLookup ok
   apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=GetPair.slots x.toLookup none Bank.empty) ?_ rfl
-  refine At.call g.target (g.body.site 0) (·.set 3 (binding v.toStore x.rank)) ran rfl
+  refine At.call g.target (g.body.site 0) (·.set 3 (GetPair.Slot.value v x.rank)) ran rfl
     (restore_set rfl) ?_
   cases x.rank with
   | none =>
     refine At.set (g.body.site 3) 0 rfl ?_
     exact At.finish (g.body.site 4) (args x (word 0)) rfl ⟨rfl,rfl,rfl⟩
   | some i =>
-    refine At.clear (g.body.site 5) 3 rfl ?_
     refine At.set (g.body.site 1) 1 rfl ?_
     exact At.finish (g.body.site 2) (args x (word 1)) rfl ⟨rfl,rfl,rfl⟩
 

@@ -1,79 +1,30 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Relations.Probe.Worker
-import ViveProofs.Libraries.BTree.Relations.Merge.Worker
-import ViveProofs.Libraries.Resident.Transfers
+import ViveProofs.Libraries.BTree.Relations.Read
 
-namespace ViveProofs.Libraries.BTree
+namespace ViveProofs.Libraries.BTree.Relations.Scan
 
 open Vive.Core Reference Library IndexedSort
 
-namespace Relations
+def args (t : Trees) (w : Bool) (out : Option Bool) :=
+  #[ref t.a.object,ref t.b.object,word (number w),wordOf out]
 
-open Traversal
+def base (t : Trees) (w : Bool) (s : Bank) :=
+  (((s.set 0 (ref t.a.object)).set 1 (ref t.b.object)).put 2 (number w)).set 3 none
 
-namespace Scan
+def widths (t : Trees) := if t.a.n ≤ t.b.n/16 then [firstWidth t] else [firstWidth t,secondWidth t]
 
-def code (probe merge : String) : List Instr :=
-  [.step (.bin .shr 6 (.reg 3) (.lit 4)) 1 1,
-   .step (.cmp .le (.reg 2) (.reg 6)) 2 4,
-   .step (.call probe [] [0, 1, 2, 4, 5] []) 3 6,
-   .ret true,
-   .step (.call merge [] [0, 1, 2, 3, 4, 5] []) 5 6,
-   .ret true,
-   .ret false]
+def spec (t : Trees) (pol : RunPolicy) (w : Bool) (m : Memory) (requests : List Nat) : Post :=
+  fun ok vals mem => ∃ r, ok = r.isSome ∧ vals = args t w r ∧
+    decided (t.holds w 0 0) r ∧ Bill pol m requests ok mem
 
-structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
-  probe : Target p
-  merge : Target p
-  body : Body q (code probe.name merge.name) 1
-  probeJob : Probe.Layout p probe.proc key
-  mergeJob : Merge.Layout p merge.proc key
+def Result (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory)
+    (t : Trees) (w : Bool) (requests : List Nat) :=
+  ∃ n r mem, Returns p pol n (Machine.frame q (args t w none)) m r.isSome (args t w r) mem ∧
+    decided (t.holds w 0 0) r ∧ Bill pol m requests r.isSome mem
 
-def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let probe ← target p q 2
-  let merge ← target p q 4
-  let body ← body? q (code probe.name merge.name) 1
-  return ⟨probe,merge,body.down,
-    ← Probe.inspect p probe.proc key,
-    ← Merge.inspect p merge.proc key⟩
+theorem result (ran : Produces p pol (Machine.frame q (args t w none)) m (spec t pol w m requests)) :
+    Result p pol q m t w requests := by
+  obtain ⟨cost,_,_,mem,run_,r,rfl,rfl,claim⟩ := ran
+  exact ⟨cost,r,mem,run_,claim⟩
 
-def widths (t : Trees) := if t.a.n ≤ t.b.n/16 then [firstWidth t] else Merge.costs t
-
-def spec (t : Trees) (pol : RunPolicy) (w : Bool) (m : Memory) : Post := fun ok vals mem =>
-  ∃ i j ans, ok = ans.isSome ∧ vals = Merge.args t w i j ans ∧ decided (t.holds w 0 0) ans ∧ Bill pol m (widths t) ok mem
-
-theorem worker (t : Trees) (w : Bool) (g : Layout p q t.a.projection) :
-    ∃ n i j ans mem, Returns p pol n (Machine.frame q (Merge.args t w 0 0 none)) m ans.isSome (Merge.args t w i j ans) mem ∧
-      decided (t.holds w 0 0) ans ∧ Bill pol m (widths t) ans.isSome mem := by
-  have proof : Produces p pol (Machine.frame q (Merge.args t w 0 0 none)) m (spec t pol w m) := by
-    refine Produces.start g.body (n:=7) (s:=Merge.base t w 0 0 Bank.empty) ?_ rfl
-    have bit : t.b.n.toUInt64 >>> 4 = (t.b.n/16).toUInt64 := shifted t.b.fit 4 (by decide)
-    have smaller : t.b.n/16 < UInt64.size := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) t.b.fit
-    refine At.bin (g.body.site 0) bit rfl ?_
-    refine Resident.testLE (g.body.site 1) t.a.fit smaller rfl rfl ?_ ?_
-    · intro alt
-      obtain ⟨_,i,r,mem,ran,result,bill⟩ := Probe.worker (m:=m) (pol:=pol) t g.probeJob w
-      refine At.call g.probe (g.body.site 2) (fun s => (s.set 2 (reg (count_ t.a i))).set 5 (wordOf r)) ran rfl
-        (restore_pair rfl) ?_
-      have receipt : spec t pol w m r.isSome (Merge.args t w i 0 r) mem :=
-        ⟨i,0,r,rfl,rfl,result,by simpa [widths,alt] using bill⟩
-      cases r
-      · exact At.finish (g.body.site 6) _ (by rfl) receipt
-      · exact At.finish (g.body.site 3) _ (by rfl) receipt
-    · intro alt
-      obtain ⟨_,i,j,r,mem,ran,result,bill⟩ := Merge.worker (m:=m) (pol:=pol) t w g.mergeJob
-      refine At.call g.merge (g.body.site 4) (fun s => ((s.set 2 (reg (count_ t.a i))).set 3 (reg (count_ t.b j))).set 5 (wordOf r)) ran rfl
-        (Resident.restore_three rfl) ?_
-      have receipt : spec t pol w m r.isSome (Merge.args t w i j r) mem :=
-        ⟨i,j,r,rfl,rfl,result,by simpa [widths,show ¬ t.a.n ≤ t.b.n/16 by omega] using bill⟩
-      cases r
-      · exact At.finish (g.body.site 6) _ (by rfl) receipt
-      · exact At.finish (g.body.site 5) _ (by rfl) receipt
-  obtain ⟨n,_,_,mem,ran,i,j,ans,rfl,rfl,res⟩ := proof
-  exact ⟨n,i,j,ans,mem,ran,res⟩
-
-end Scan
-
-end Relations
-
-end ViveProofs.Libraries.BTree
+end ViveProofs.Libraries.BTree.Relations.Scan

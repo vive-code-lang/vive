@@ -45,6 +45,18 @@ theorem worker (g : Layout p q) (ok : Prepared v 0 s i) (active : i < v.n) :
   obtain ⟨cost,ran⟩ := proof
   exact ⟨cost,t,ran,ready,same⟩
 
+theorem finished (g : Layout p q) (ready : Prepared v 0 s i) (done_ : v.n ≤ i) :
+    ∃ cost, Returns p pol cost (Machine.frame q (Cursor.args v 0 i s none)) m false
+      (Cursor.args v 0 i s none) m := by
+  have end_ : visit v 0 i = none := by simp [visit,Nat.not_lt.mpr done_]
+  obtain ⟨_,_,ran,_,_,keep⟩ := Cursor.Next.worker (m:=m) (pol:=pol) g.inner v 0 i s ready
+  rw [keep end_,show after v 0 i = i by simp [after,end_]] at ran
+  simp only [Cursor.output,binding,end_,Option.map_none,Option.isSome_none] at ran
+  apply Produces.returns
+  refine Produces.start g.body (n:=4) (s:=Cursor.state v 0 i s) ?_ rfl
+  refine At.call g.target (g.body.site 0) (·.set 3 none) ran rfl (restore_set rfl) ?_
+  exact At.finish (g.body.site 3) (Cursor.args v 0 i s none) rfl ⟨rfl,rfl,rfl⟩
+
 theorem match_ (t : Trees) (live : t.leftIn i) :
     ∃ q : Entry.Needle t.b, q.needle = t.a.key i ∧ (q.rank.isSome = true ↔ t.appears i 0) := by
   obtain ⟨q,eq⟩ := Entry.Needle.chosen t.b (t.a.key i) (by rw [←t.order];exact t.a.valid i live)
