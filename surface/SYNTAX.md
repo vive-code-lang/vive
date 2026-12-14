@@ -2548,7 +2548,7 @@ In `static for name backward in Utf8Splits`, the first copy binds
 Start each row on its own line or separate rows with commas. A
 parenthesized tuple can span lines. In a generated row like
 `(i8(-128), -1)`, you can break after either opening parenthesis
-or the comma. Keep `i8(` and `-128` intact. A named
+or the comma. Keep `i8(` and the bare `-1` intact. A named
 table keeps the spelling of every cell. Even if a fragment has a
 parameter named `split`, the first cell above still supplies `split`.
 To substitute a parameter or a local static binding, write an inline

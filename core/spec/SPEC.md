@@ -288,7 +288,7 @@ primitive cell supplies its checked integer type. For a row
 `i8(-128) -1` and binders `x y`, `x +% y` selects signed byte
 addition and yields 127.
 
-In an indented or braced logical procedure, `n +%= step` reads `n`, adds `step` with wrapping arithmetic and writes the result to the same place. A static row can substitute an infix operator. Core checks the resulting expression or update under the same operand types, arithmetic policy and refusal rules as the written operator.
+In an indented logical procedure, `n +%= step` reads `n`, adds `step` with wrapping arithmetic and writes the result to the same place. A static row can substitute an infix operator. Core checks the resulting expression or update under the same operand types, arithmetic policy and refusal rules as the written operator.
 
 Under the [Surface trap policy](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision), a failed integer check runs pending scope cleanup and reaches `fault` at the operator or conversion. Core checks the disposal obligations there and in calling frames. There is no ordinary return or refusal from this edge. A scalar C export returns false and leaves fresh output pointers untouched. [Reference and native cases](../tests/integration/source_forms/logical_calls/scalars.py)
 
