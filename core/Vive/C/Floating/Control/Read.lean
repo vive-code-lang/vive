@@ -19,43 +19,42 @@ mask comparison is the bridge to the register-field theorem.
 namespace Vive.C.Floating.Control
 
 open Header (Source Profile)
-open Scalar (Token Tokens)
+open Vive.C.Read
 
-private def piece : Tokens → Option (Nat × Tokens)
-  | .unsigned a :: rest => some (a, rest)
-  | .symbol "(" :: .name "UINT64_C" :: .symbol "(" :: .number a :: .symbol ")" ::
-      .symbol "<<" :: .number k :: .symbol ")" :: rest => do
-    guard (k < 64)
-    return ((a*2^k) % 2^64, rest)
-  | _ => none
+private def unsigned : Vive.C.Read Nat := do
+  let .unsigned x ← next | failure
+  return x
 
-private def mask : Nat → Tokens → Option (Nat × Tokens)
-  | 0, _ => none
-  | fuel+1, ts => do
-    let (part, rest) ← piece ts
-    match rest with
-    | .symbol "|" :: more =>
-      let (tail, after_) ← mask fuel more
-      return (part ||| tail, after_)
-    | _ => return (part, rest)
+private def piece : Vive.C.Read Nat := do
+  if let some x ← optional unsigned then return x
+  let a ← after "(UINT64_C(" number
+  let k ← after ") <<" number
+  skip ")"
+  guard (k < 64)
+  return (a*2^k) % 2^64
+
+private def gate (src : Source) : Vive.C.Read Gate := do
+  if ← accept "(_mm_getcsr() &" then
+    let csr ← unsigned
+    let value ← after ") ==" unsigned
+    let cw ← after "&& vv_ieee_x87(" number
+    skip ")"
+    guard (cw < 2^16 && (src.includes.lookup "<xmmintrin.h>").isSome)
+    return .x86 csr value cw (← liftM (readX87 src))
+  if ← accept "!(vv_ieee_save() & (" then
+    guard (readSave src == some .fpcr)
+    let first ← piece
+    let rest ← many (after "|" piece)
+    skip "))"
+    return .arm (rest.foldl (· ||| ·) first)
+  if ← accept "vv_ieee_save() ==" then
+    guard (readSave src == some .frm)
+    return .riscv (← number)
+  skip "false"
+  return .refuse
 
 def predicate (src : Source) : Option Gate := do
-  let .name "return" :: test ← emptyParams src "vv_ieee_admitted" "bool" | none
-  match test with
-  | [.symbol "(", .name "_mm_getcsr", .symbol "(", .symbol ")", .symbol "&", .unsigned csr, .symbol ")",
-      .symbol "==", .unsigned value, .symbol "&&", .name "vv_ieee_x87", .symbol "(", .number cw, .symbol ")", .symbol ";"] =>
-    guard (cw < 2^16 && (src.includes.lookup "<xmmintrin.h>").isSome)
-    return .x86 csr value cw (← readX87 src)
-  | .symbol "!" :: .symbol "(" :: .name "vv_ieee_save" :: .symbol "(" :: .symbol ")" :: .symbol "&" ::
-      .symbol "(" :: terms =>
-    guard (readSave src == some .fpcr)
-    let (value, [.symbol ")", .symbol ")", .symbol ";"]) ← mask terms.length terms | none
-    return .arm value
-  | [.name "vv_ieee_save", .symbol "(", .symbol ")", .symbol "==", .number value, .symbol ";"] =>
-    guard (readSave src == some .frm)
-    return .riscv value
-  | [.name "false", .symbol ";"] => return .refuse
-  | _ => none
+  complete (after "return" (gate src) <* skip ";") (← emptyParams src "vv_ieee_admitted" "bool")
 
 def read (profile : Profile) (header control : String) :=
   (select profile header control).bind predicate

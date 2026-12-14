@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Floating.Header.Source
 import Vive.IEEE.Bits
+import Vive.C.Reader
 
 /-!
 # Reading the two implementations of a raw-bit transfer
@@ -60,6 +61,11 @@ private def ordinary (source : Source) (text : String) : Option Scalar.Tokens :=
   guard (ts.all fun | .name n => !source.names.contains n | _ => true)
   return ts
 
+open Vive.C.Read
+
+private def kind : Read Kind := do
+  liftM (Kind.parse? (← named))
+
 private def builtin (source : Source) (text : String) : Option Cast := do
   guard (text.startsWith "(")
   let [.symbol "(", .name arg, .symbol ")", .name "__builtin_bit_cast", .symbol "(", .name dst, .symbol ",",
@@ -69,7 +75,9 @@ private def builtin (source : Source) (text : String) : Option Cast := do
   return ⟨← Kind.parse? src, ← Kind.parse? dst, .builtin⟩
 
 def Source.functionText (src : Source) (name : String) : Option String := do
-  let starts := fun line => match Scalar.Lexer.tokenize line with
+  let starts := fun (line : String) =>
+    ((line.toSubstring.dropWhile Scalar.Lexer.spaces).dropPrefix? "static".toSubstring).isSome &&
+    match Scalar.Lexer.tokenize line with
     | some (.name "static" :: .name "inline" :: .name _ :: .name key :: .symbol "(" :: _) => key == name
     | _ => false
   let rest := src.lines.dropWhile (!starts ·)
@@ -77,23 +85,30 @@ def Source.functionText (src : Source) (name : String) : Option String := do
   let last ← rest[body.length]?
   return String.intercalate "\n" (body ++ [last])
 
-private def memory (source : Source) (text name : String) : Option Cast := do
-  let [.name "static", .name "inline", .name dst, .name fn, .symbol "(", .name src, .name arg, .symbol ")",
-      .symbol "{", .name ty, .name tmp, .symbol ";", .name "memcpy", .symbol "(", .symbol "&", .name to_,
-      .symbol ",", .symbol "&", .name from_, .symbol ",", .name "sizeof", .symbol "(", .name size,
-      .symbol ")", .symbol ")", .symbol ";", .name "return", .name out, .symbol ";", .symbol "}"] ←
-        ordinary source text | none
-  guard (fn == name && ty == dst && Scalar.Lexer.identifier tmp && Scalar.Lexer.identifier arg)
-  guard (tmp != "memcpy" && arg != "memcpy" && tmp != arg && tmp == to_ && arg == from_ && out == tmp)
-  let a ← Kind.parse? src
-  let b ← Kind.parse? dst
-  let sized ← if size == tmp then some b else if size == arg then some a else none
-  return ⟨a, b, .memcpy (bytes sized.precision)⟩
+private def copy (src dst : Kind) (arg tmp : String) : Read Cast := do
+  guard (Scalar.Lexer.identifier tmp && Scalar.Lexer.identifier arg &&
+    tmp != "memcpy" && arg != "memcpy" && tmp != arg)
+  equal (after "; memcpy(&" named) tmp
+  equal (after ", &" named) arg
+  let size ← after ", sizeof(" named
+  equal (after ")); return" named) tmp
+  skip "; }"
+  let ty ← if size == tmp then pure dst else if size == arg then pure src else failure
+  return ⟨src,dst,.memcpy (bytes ty.precision)⟩
 
-def Source.cast (src : Source) (name : String) : Option Cast :=
-  match src.macros.lookup name with
-  | some replacement => builtin src replacement
-  | none => (functionText src name).bind fun text => memory src text name
+private def memory (name : String) : Read Cast := do
+  let dst ← after "static inline" kind
+  equal named name
+  let src ← after "(" kind
+  let arg ← named
+  equal (after ") {" kind) dst
+  copy src dst arg (← named)
+
+def Source.cast (src : Source) (name : String) : Option Cast := do
+  if let some replacement := src.macros.lookup name then
+    builtin src replacement
+  else
+    complete (memory name) (← ordinary src (← src.functionText name))
 
 def octets : Nat → Nat → List UInt8
   | 0, _ => []

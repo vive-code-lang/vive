@@ -40,33 +40,42 @@ private def typedef (src : Source) (ty : String) :=
   src.lines.any fun line =>
     line.startsWith "typedef" && tokens src line == some [.name "typedef", .name ty, .name "vv_ieee_control", .symbol ";"]
 
-def readSave (src : Source) : Option Read := do
-  let .name ty :: .name id :: .symbol ";" :: .name "__asm__" :: .name "volatile" :: .symbol "(" :: rest ←
-    emptyParams src "vv_ieee_save" "vv_ieee_control" | none
-  let (ins, rest) := readTemplate rest
-  let [.symbol ":", .name "\"=r\"", .symbol "(", .name obj, .symbol ")", .symbol ")", .symbol ";",
-      .name "return", .name value, .symbol ";"] := rest | none
-  guard (Scalar.Lexer.identifier id && id == obj && value == id && typedef src ty)
-  match ty, ins with
-  | "uint64_t", "mrs %0, fpcr" => return .fpcr
-  | "unsigned", "frrm %0" => return .frm
-  | _, _ => none
+open Vive.C.Read
 
-private def controlWord (src : Source) : Option Unit := do
-  let .name "uint16_t" :: .name var :: .symbol ";" :: .name "__asm__" :: .name "goto" :: .symbol "(" :: rest ←
-    emptyParams src "vv_ieee_cw" "uint16_t" | none
-  let (ins,rest) := readTemplate rest
-  let [.symbol ":", .name "\"=m\"", .symbol "(", .name output, .symbol ")", .symbol ":", .symbol ":", .symbol ":",
-      .name dest, .symbol ")", .symbol ";", .name label, .symbol ":", .name "return", .name value, .symbol ";"] := rest | none
-  guard (Scalar.Lexer.identifier var && var == output && var == value)
-  guard (Scalar.Lexer.identifier dest && dest == label)
-  guard (ins == "fnstcw %0\\n\\tjmp %l[" ++ label ++ "]")
+private def landing (ins : String) : Vive.C.Read Unit := do
+  let dest ← after ") : : :" named
+  guard (Scalar.Lexer.identifier dest && ins == "fnstcw %0\\n\\tjmp %l[" ++ dest ++ "]")
+  equal (after ");" named) dest
+  skip ":"
+
+/-- Both helpers return the same object named by the assembly output.
+    The control-word read also jumps to its declared return label. -/
+private def assembly (jump : Bool) : Vive.C.Read (String × String) := do
+  let ty ← named
+  let id ← named
+  guard (Scalar.Lexer.identifier id)
+  if jump then skip "; __asm__ goto (" else skip "; __asm__ volatile ("
+  let (ins,rest) := readTemplate (← get)
+  set rest
+  equal (after ":" named) (if jump then "\"=m\"" else "\"=r\"")
+  equal (after "(" named) id
+  if jump then landing ins else skip "));"
+  equal (after "return" named) id
+  skip ";"
+  return (ty,ins)
+
+def readSave (src : Source) : Option Read := do
+  let (ty,ins) ← complete (assembly false) (← emptyParams src "vv_ieee_save" "vv_ieee_control")
+  guard (typedef src ty)
+  match ty,ins with
+  | "uint64_t","mrs %0, fpcr" => return .fpcr
+  | "unsigned","frrm %0" => return .frm
+  | _,_ => none
 
 def readX87 (src : Source) : Option Nat := do
-  controlWord src
-  let [.name "return", .symbol "(", .name "vv_ieee_cw", .symbol "(", .symbol ")", .symbol "&", .name "mask",
-      .symbol ")", .symbol "==", .number value, .symbol ";"] ←
-    body src "vv_ieee_x87" "bool" [.name "uint16_t", .name "mask"] | none
+  let ("uint16_t",_) ← complete (assembly true) (← emptyParams src "vv_ieee_cw" "uint16_t") | none
+  let ts ← body src "vv_ieee_x87" "bool" [.name "uint16_t",.name "mask"]
+  let value ← complete (after "return (vv_ieee_cw() & mask) ==" number <* skip ";") ts
   guard (value < 2^16)
   return value
 
