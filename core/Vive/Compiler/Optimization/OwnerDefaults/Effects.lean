@@ -133,11 +133,9 @@ private theorem store (held : s[p.owner]? = some (some (.owner id d.before)))
         exact .ok ⟨rfl,rfl,.patch safe⟩
       · simp only [outside,↓reduceIte] at safe ⊢
         refine .ok ⟨rfl,rfl,?_⟩
-        dsimp only
-        rw [Patch.replace]
         change Changes g p.name y p.stack (s.set! p.owner (.some (.owner id (d.write i.toNat w).before)))
-          (s.set! p.owner (.some (.owner id (d.write i.toNat w).after)))
-        rw [← Patch.install]
+          ((d.slots p.owner s).set! p.owner (.some (.owner id (d.write i.toNat w).after)))
+        rw [Patch.replace,← Patch.install]
         exact .patch (safe w)
 
 theorem primitive (plan : operation g d.before.size p op y n = some a) (permitted : d.Permitted g a) :
