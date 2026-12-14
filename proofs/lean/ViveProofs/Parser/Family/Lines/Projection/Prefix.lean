@@ -28,15 +28,18 @@ def Books (codes : Library) :=
   (∀ key g, codes.group? key = some g → Book g) ∧
   (∀ id g, codes.provider? id = some g → Book g)
 
+theorem Books.inDefinition (h : Books codes) (scope : Vive.Source.FileExports) :
+    Books (codes.inDefinition scope) := by
+  refine ⟨?_,h.2⟩
+  intro name g hit
+  cases sel : scope.codes[name]? <;> simp [Library.group?,Library.inDefinition,sel] at hit
+  exact h.2 _ _ hit
+
 theorem Books.atSite (h : Books codes) (s : Vive.Surface.Site) : Books (codes.atSite s) := by
   unfold Library.atSite
   cases codes.definition? s with
   | none => exact h
-  | some scope =>
-    refine ⟨?_,h.2⟩
-    intro name g hit
-    cases sel : scope.codes[name]? <;> simp [Library.group?,Library.inDefinition,sel] at hit
-    exact h.2 _ _ hit
+  | some scope => exact h.inDefinition scope
 
 def Available (src : DeclarationFamily.BookSource) :=
   ∀ codes, src.get = .ok codes → Books codes

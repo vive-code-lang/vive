@@ -98,13 +98,13 @@ Migration adds a template input that defaults to the original selector.
 The caller uses the record alias and a generated static table that
 preserves the code members and their assigned values.
 
-Draft 491 could use a caller’s catalog in an emitted numeric cell.
+Draft 491 could use a caller’s catalog in an emitted cell or byte splice.
 Migration passes that catalog to the template. In the
 [palette example](../tests/migration/palette.vive491), `Palette` takes
 `Order` for its `rank:u8<Order>` column and `Ink` for `Ink::Red`.
-`Shade` takes `Ink` and passes it to `Mark`, which contributes the
-`Ink::Red` cell to `static codes`. `Labels` takes the caller’s `Ink` and
-`Tint` and forwards them to `CellNames`. The nested loop emits `Red_0`
+`Shade` forwards `Ink` and `Glyph` to `Mark`, which contributes
+`Ink::Red` and `("!" ..Glyph.text)` to `static codes`. `Labels` forwards
+the caller’s `Ink` and `Tint` to `CellNames`. The nested loop emits `Red_0`
 and `Red_1`. Pass a catalog as an argument to select it in the caller’s
 file. Literals and defaults resolve where written.
 

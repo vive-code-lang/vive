@@ -79,13 +79,22 @@ def ArgumentRows.locate? (args : ArgumentRows) (offset : Nat) : Option (Nat × N
   let original := row.changes.foldl (fun col edit => edit.original col) (offset-row.offset)
   return (row.number,original+1)
 
+structure ByteOperand where
+  token : String
+  family : String
+  owner? : Option ModuleSite
+
+structure ColumnOrigins where
+  numbers : Array (Option ModuleSite) := #[]
+  pieces : Array ByteOperand := #[]
+
 inductive RowRole where
   | source
   | head
   | operand
   | joined (args : ArgumentRows)
   /-- Catalog operands keep their suppliers when projection rewrites a row. -/
-  | columns (owners : Thunk (Except String (Array (Option ModuleSite))))
+  | columns (owners : Thunk (Except String ColumnOrigins))
   deriving Inhabited
 
 def RowRole.isHead (role : RowRole) := role matches .head

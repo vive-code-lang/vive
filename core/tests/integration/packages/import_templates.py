@@ -544,39 +544,45 @@ pub fn size() -> row member total octets:word
 def generated_columns(work):
     source = """codes Ink = Red=2 Blue=5
 codes Kind = Low=8 High=9
-fragment Pair(syntax Source)
+codes Glyph columns text:bytes
+  Prefix "-"
+  Mark "a"
+fragment Pair(syntax Source, syntax Letter)
   static for book in [Ink]
     static for {book} in [Source]
-      (Red Blue) book::Red {book}::Blue
-      Solo book::Red {book}::Blue
-pub family Swatch Name Book
+      (Red Blue) (.. ..Glyph.text Letter::Mark.text) book::Red {book}::Blue
+      Solo (Letter::Mark.text ..Glyph.text) book::Red {book}::Blue
+pub family Swatch Name Book Letter
   variant Kind = Low | High derive copy forget
   pub codes Name columns left:u8<Ink>=.. right:u8<Book> first:u8=Ink::Red next:u8=Book::Red kind:u8<Kind>
     (Red Blue) Blue High
-  pub static codes Pairs columns source:u8 arg:u8
-    expand Pair(Book)
+  pub static codes Pairs columns text:bytes source:u8 arg:u8
+    expand Pair(Book, Letter)
 """
     lib = package(work, "palette", source)
     app = package(work, "client", """import palette (Swatch)
 codes Ink = Red=10 Blue=11
-instantiate Swatch Shade Ink
+codes Glyph columns text:bytes
+  Mark "xy"
+instantiate Swatch Shade Ink Glyph
 static for (name,l,r,a,b,k) in Shade
   fn cost_{name}():word => l + r + a + b + k
-pub fn selected() -> size runtime staticValue pair:word
+pub fn selected() -> size runtime staticValue pair spelling:word
   colors := Pairs::Red.source * 100 + Pairs::Blue.arg
   guard Pairs::Solo.source * 100 + Pairs::Solo.arg == colors
-  return sizeof<u8[Shade::Blue.left]>(), Shade::Red.next, cost_Blue()?, colors
+  letters := Pairs::Red.text.len * 100 + Pairs::Blue.text[4]
+  return sizeof<u8[Shade::Blue.left]>(), Shade::Red.next, cost_Blue()?, colors, letters
 """, lib.name)
-    assert invoke(app, "run", "--entry", "selected")["result"] == [5, 10, 29, 211]
+    assert invoke(app, "run", "--entry", "selected")["result"] == [5, 10, 29, 211, 745]
     definition = lib / "lib.vive"
     definition.write_text(source.replace("first:u8", "first:f64"))
     invoke(app, error="expected a decimal f64")
     definition.write_text(source.split("\n", 1)[1])
     invoke(app, error="unknown code 'Ink::Red'")
-    definition.write_text(source.replace("Red=2 Blue=5", "Red=3 Blue=7"))
-    assert invoke(app, "run", "--entry", "selected")["result"] == [7, 10, 32, 311]
+    definition.write_text(source.replace("Red=2 Blue=5", "Red=3 Blue=7").replace('Prefix "-"', 'Prefix "++"'))
+    assert invoke(app, "run", "--entry", "selected")["result"] == [7, 10, 32, 311, 843]
     pack_dependency(lib, app)
-    assert invoke(app, "run", "--entry", "selected", cache="cold")["result"] == [7, 10, 32, 311]
+    assert invoke(app, "run", "--entry", "selected", cache="cold")["result"] == [7, 10, 32, 311, 843]
 
 
 def column_dimensions(work):

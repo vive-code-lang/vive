@@ -39,7 +39,7 @@
 -    let (next,ds) ← ctx.codes s {d with header := LocalNames.nameCodes (ctx.owned.name r.number) d.header, body := s.columnTypes.annotate d.body}
 +    if d.body[0]?.any (fun line => line.words.head? == some "columns") then
 +      let source := slice.str.extract slice.startPos ⟨stop.byte⟩
-+      if let .ok ts := lex ctx.path source r.number then
++      if let .ok ts := lexMixed ctx.path source r.number then
 +        for i in [1:ts.size] do
 +          let t := ts[i]!
 +          if ts[i-1]!.text == "<" || (Frame.Codes.codeAt? t.text ts i).isSome then
@@ -51,7 +51,7 @@
      let stop := Rows.endIndented slice.str r.after
 --- a/core/Vive/Surface/Frame/Family/Projection.lean
 +++ b/core/Vive/Surface/Frame/Family/Projection.lean
-@@ -155,4 +155,19 @@
+@@ -155,4 +155,20 @@
    let some source ← FamilyFragment.finish path prepared | return #[row]
    let lines := (source.source.splitOn "\n").toArray
 +  let mut stop := 0
@@ -60,12 +60,13 @@
 +    if selector then stop := ((StaticBlock.header path lines i).toOption.map Prod.snd).getD 0
 +    let some site := source.sites[i]? | continue
 +    let some file := site.file | continue
-+    let .ok ts := lex file text site.number | continue
++    let .ok ts := lexMixed file text site.number | continue
 +    let first := if selector then (ts.findIdx? (·.text == "in")).getD ts.size + 1 else 0
 +    for j in [:ts.size] do
 +      let t := ts[j]!
 +      let book := i < stop && j >= first && ((codes.group? t.text).isSome || (codes.namedRows? t.text).isSome)
-+      if book || (grouped && (Codes.codeAt? t.text ts j).isSome) then
++      let spread := j > 0 && ts[j-1]!.text == ".." && ts[j-1]!.endColumn == t.column
++      if book || (grouped && (spread || (Codes.codeAt? t.text ts j).isSome)) then
 +        let (_,owner,row,col) := ((site.argumentSites []).lookup (t.column-1)).getD (false,file,site.number,site.column t.column)
 +        dbg_trace (selectionRead owner {t with line := row,column := col} (some 0))
 +        pure ()

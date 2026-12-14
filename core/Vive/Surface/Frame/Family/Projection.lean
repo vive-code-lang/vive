@@ -278,31 +278,43 @@ def fragments (grouped : Bool) (path : String) (families : TemplateScope) (codes
   unless rows.any (calls lines) do return rows
   contribute grouped path families codes lines sites move rows.toList #[]
 
-/-- Substitute a visible column after loop and fragment expansion. The
-    published rows use only ordinary byte literals, including in lookup keys. -/
-def splicePieces (codes : Codes) (inside : Bool) : List String → Except String (List String)
+/-- Two operands with the same spelling can select different catalogs.
+    Consume their suppliers in order as the row reader reaches each one. -/
+def nextPiece (scope : FamilyColumns.Scope) (sites : List ByteOperand) (token : String) :=
+  match sites with
+  | key :: rest =>
+    if token == key.token then ((scope.reader key.owner? key.family).getD scope.codes,rest)
+    else (scope.codes,sites)
+  | [] => (scope.codes,sites)
+
+/-- After expansion, publish ordinary byte literals, including in lookup keys. -/
+def splicePieces (scope : FamilyColumns.Scope) (sites : List ByteOperand) (inside : Bool) :
+    List String → Except String (List String)
   | [] => return []
   | token :: rest => do
-    let piece ← if inside then CodeColumns.projectedPiece codes token else pure token
+    let input := nextPiece scope sites token
+    let piece ← if inside then CodeColumns.projectedPiece input.1 token else pure token
     let active := token == "(" || (inside && token != ")")
-    return piece :: (← splicePieces codes active rest)
+    return piece :: (← splicePieces scope input.2 active rest)
 
-def spliceRow (codes : Codes) (path : String) (row : ExpandedRow) : Except String ExpandedRow := do
-  unless row.text.contains '.' do return row
+def spliceRow (scope : FamilyColumns.Scope) (path : String) (row : ExpandedRow) : Except String ExpandedRow := do
+  unless row.text.contains '.' && row.text.contains '(' do return row
   let words := Source.tokens row.text
-  match splicePieces codes false words with
+  let role := FamilyColumns.single row
+  let sites ← FamilyColumns.pieces row role
+  match splicePieces scope sites false words with
   | .ok pieces =>
     if pieces == words then return row
-    return ⟨"  " ++ String.intercalate " " pieces,{number:=row.origin.number,role:=FamilyColumns.single row}⟩
+    return ⟨"  " ++ String.intercalate " " pieces,{number:=row.origin.number,role}⟩
   | .error msg => failAt path (Site.atPosition row.origin.number (indent row+1)) "S_SYNTAX" msg
 
 def locate (path : String) (move : RowOrigin → RowOrigin) :=
   LocatedMessage.locate (fun n => some (move {number:=n})) (some path)
 
-def materialize (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
+def materialize (grouped : Bool) (path : String) (families : TemplateScope) (scope : FamilyColumns.Scope)
     (lines : Array String) (sites : Std.HashSet Nat) (move : RowOrigin → RowOrigin) (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
-  let rows ← fragments grouped path families codes lines sites move rows
-  if grouped then (rows.mapM (spliceRow codes path)).mapError (locate path move) else return rows
+  let rows ← fragments grouped path families scope.codes lines sites move rows
+  if grouped then (rows.mapM (spliceRow scope path)).mapError (locate path move) else return rows
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
 
@@ -374,7 +386,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let read := (headers path lines (pos+1) stop).read
     let sites := continuations entries
     let expanded ← (emit grouped index.codes path lines sites scope (indent schema) entries #[] none read).mapError (locate path move)
-    let expanded ← materialize grouped path families index.codes lines sites move expanded
+    let expanded ← materialize grouped path families ⟨index.codes,index.sibling?⟩ lines sites move expanded
     let entries := if sorted then byName expanded else expanded
     let columns := if attributes then #[columnRow] else #[]
     let data := if layout.isSome then entries else columns ++ entries

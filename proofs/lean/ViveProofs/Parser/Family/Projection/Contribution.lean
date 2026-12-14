@@ -108,8 +108,8 @@ theorem fragmentSource (h : fragments grouped path fs codes lines sites move rs 
   · cases h
     exact ⟨r,mem,Or.inl rfl⟩
 
-def Piece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
-  ∃ before, FragmentPiece grouped path codes parent before ∧ Rewritten codes before r
+def Piece (grouped : Bool) (path : String) (books : FamilyColumns.Scope) (parent r : ExpandedRow) :=
+  ∃ before, FragmentPiece grouped path books.codes parent before ∧ Rewritten books before r
 
 theorem materialized (h : materialize grouped path fs codes lines sites move rs = .ok out) (mem : r ∈ out.toList) :
     ∃ item ∈ rs.toList, Piece grouped path codes item r := by

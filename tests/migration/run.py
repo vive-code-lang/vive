@@ -446,25 +446,32 @@ def code_columns(work, draft, vive):
     src.write_text("""import palette.vive
 codes Order = A B
 codes Ink = Red=5
+codes Glyph columns text:bytes
+  A "a"
+  B "bc"
 codes Tint = Red=8
 instantiate Palette Colors
 static codes Tags
   expand Labels()
 end
-static codes Marks columns color:u8
+static codes Marks columns color:u8 text:bytes
   expand Shade Warm
 fn main():word
   guard Tags::Red_0 == 5 && Tags::Red_1 == 18
   return 100 * Colors::First.rank + 10 * Colors::First.color + Marks::Warm.color
+fn spelling():word => Marks::Warm.text.len + Marks::Warm.text[3]
 """)
-    # Draft native build emits a duplicate Colors_rank worker. Reference reads the caller's B=1.
+    # Draft native rejects this byte cell and emits Colors_rank twice.
     old = draft / "core/.lake/build/bin/surfaceCompiler"
-    assert run(old, "run", src, "--entry", "main")["value"] == 155
+    entries = {"main": 155, "spelling": 103}
+    for entry, word in entries.items():
+        assert run(old, "run", src, "--entry", entry)["value"] == word
     assert main(["--write", str(src)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", src, "--entry", "main")["result"] == 155
     binary = work / "colors"
-    run(vive, "build", src, "-o", binary, "--entry", "main")
-    assert run(binary)["rows"][0]["word"] == 155
+    for entry, word in entries.items():
+        assert run(vive, "run", src, "--entry", entry)["result"] == word
+        run(vive, "build", src, "-o", binary, "--entry", entry)
+        assert run(binary)["rows"][0]["word"] == word
 
 
 def imported_frames(work, draft, vive):

@@ -187,21 +187,42 @@ private theorem part (known : Books codes) (raw : Single x)
           exact rendered (known.1 _ _ ref) attrs body
         · exact h ▸ raw
 
-private theorem pieces (known : Books codes) (src : Written xs)
-    (h : Parser.Family.Projection.Pieces codes inside xs ys) : Written ys := by
-  induction xs generalizing inside ys with
+private theorem nextPiece_books {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known : Books scope.codes)
+    (sites : List Vive.Surface.Frame.ByteOperand) (token : String) :
+    Books (Vive.Surface.Frame.CodeProjection.nextPiece scope sites token).1 := by
+  cases sites with
+  | nil => exact known
+  | cons key tail =>
+    simp only [Vive.Surface.Frame.CodeProjection.nextPiece]
+    split
+    · change Books ((scope.reader key.owner? key.family).getD scope.codes)
+      cases key.owner? with
+      | none => exact known
+      | some owner =>
+        simp only [Vive.Surface.Frame.FamilyColumns.Scope.reader]
+        split
+        · exact known
+        · cases scope.codes.declaration? owner.file with
+          | none => exact known
+          | some file => exact known.inDefinition file
+    · exact known
+
+private theorem pieces {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known : Books scope.codes)
+    (src : Written xs) (h : Parser.Family.Projection.Pieces scope sites inside xs ys) : Written ys := by
+  induction xs generalizing sites inside ys with
   | nil => cases h; simp [Written]
   | cons x xs ih =>
     obtain ⟨_,_,rfl,one,rest⟩ := h
     obtain ⟨here,tail⟩ := List.forall_mem_cons.mp src
     refine List.forall_mem_cons.mpr ⟨?_,ih tail rest⟩
     split at one
-    · exact part known here one
+    · exact part (nextPiece_books known sites x) here one
     · exact one ▸ here
 
-private theorem rewritten (known : Books codes) (h : Parser.Family.Projection.Rewritten codes a b)
+private theorem rewritten {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known : Books scope.codes)
+    (h : Parser.Family.Projection.Rewritten scope a b)
     (src : Single a.text) : Single b.text := by
-  rcases h with rfl | ⟨_,joined,rfl⟩
+  rcases h with rfl | ⟨_,⟨_,_,joined⟩,rfl⟩
   · exact src
   · exact Single.append (by decide) ((pieces known (words src) joined).join (by decide))
 

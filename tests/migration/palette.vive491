@@ -5,7 +5,7 @@ family Palette name
 fragment Shade tag
   expand Mark tag
 fragment Mark tag
-  {tag} Ink::Red
+  {tag} Ink::Red ("!" ..Glyph.text)
 fragment Labels(input=Tint)
   expand CellNames(Ink, input)
 fragment CellNames(first, second)

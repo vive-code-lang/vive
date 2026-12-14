@@ -149,15 +149,17 @@ theorem part {token : String} (h : Vive.Surface.Frame.CodeColumns.projectedPiece
           exact ⟨g,n,attrs,d,visible,ordinal idx,schema,single one,
             rendered (ViveProofs.CodeColumns.Scope.readRow_index g schema one) h⟩
 
-def Pieces (codes : Codes) (inside : Bool) : List String → List String → Prop
+def Pieces (scope : FamilyColumns.Scope) (sites : List ByteOperand) (inside : Bool) : List String → List String → Prop
   | [], ys => ys = []
   | token::rest, ys =>
+    let input := nextPiece scope sites token
     ∃ part more, ys = part::more ∧
-      (if inside then Part codes token part else part = token) ∧
-      Pieces codes (token == "(" || (inside && token != ")")) rest more
+      (if inside then Part input.1 token part else part = token) ∧
+      Pieces scope input.2 (token == "(" || (inside && token != ")")) rest more
 
-theorem pieces {inside : Bool} (h : splicePieces codes inside xs = .ok ys) : Pieces codes inside xs ys := by
-  induction xs generalizing inside ys with
+theorem pieces {inside : Bool} (h : splicePieces codes sites inside xs = .ok ys) :
+    Pieces codes sites inside xs ys := by
+  induction xs generalizing sites inside ys with
   | nil => cases h; rfl
   | cons x xs ih =>
     rw [splicePieces] at h
@@ -173,19 +175,22 @@ theorem pieces {inside : Bool} (h : splicePieces codes inside xs = .ok ys) : Pie
       cases h
       exact ⟨x,more,rfl,by simp [test],ih made⟩
 
-def Rewritten (codes : Codes) (before after_ : ExpandedRow) :=
-  after_ = before ∨ ∃ words, Pieces codes false (Vive.Source.tokens before.text) words ∧
+def Rewritten (scope : FamilyColumns.Scope) (before after_ : ExpandedRow) :=
+  after_ = before ∨ ∃ words,
+    (∃ sites, FamilyColumns.pieces before (FamilyColumns.single before) = .ok sites ∧
+      Pieces scope sites false (Vive.Source.tokens before.text) words) ∧
     after_ = ⟨"  " ++ String.intercalate " " words,{number:=before.origin.number,role:=Vive.Surface.Frame.FamilyColumns.single before}⟩
 
-theorem rewritten (h : spliceRow codes path row = .ok result) : Rewritten codes row result := by
+theorem rewritten (h : spliceRow scope path row = .ok result) : Rewritten scope row result := by
   unfold spliceRow at h
   split at h
   · simp only [pure_bind] at h
+    obtain ⟨sites,read,h⟩ := bind_ok h
     split at h <;> try contradiction
     rename_i words made
     split at h
     · cases h; exact .inl rfl
-    · cases h; exact .inr ⟨_,pieces made,rfl⟩
+    · cases h; exact .inr ⟨_,⟨sites,read,pieces made⟩,rfl⟩
   · cases h; exact .inl rfl
 
 def ByteCell (j : Nat) (row : Vive.Source.Line) (data : List UInt8) :=

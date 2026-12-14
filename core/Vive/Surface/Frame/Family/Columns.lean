@@ -19,34 +19,50 @@ def Scope.reader (s : Scope) (site : Option ModuleSite) : String → Option Code
     let instance? := owner.instance?.map (owner.file,·)
     fun name => if instance?.isSome && s.sibling? name == instance? then none else codes
 
-/-- The ranges occupied by catalog annotations and scalar references.
-    Byte-column selections are consumed by projection itself. -/
-private def names (row : ExpandedRow) : Except String (Array (Nat × Nat)) := do
-  unless row.text.contains ':' do return #[]
+/-- Projection consumes byte pieces first. Leave the scalar ranges in
+    order for the catalog reader, including grouped cells and defaults. -/
+private def names (row : ExpandedRow) : Except String (Array (Nat × Nat) × Array (String × String × Nat)) := do
+  unless row.text.contains ':' || row.text.contains '.' do return (#[],#[])
   let ts ← lex (row.origin.file.getD "") row.text row.origin.number
   let mut out := #[]
+  let mut bytes := #[]
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
-    let (_,n) := Logical.signatureAt ts i
+    let (name,n) := Logical.signatureAt ts i
+    if i > 0 && ts[i-1]!.text == ".." && ts[i-1]!.endColumn == name.column then
+      if let some (family,_) := Identifier.qualified name.text then
+        bytes := bytes.push (".." ++ name.text,family,name.column)
+      continue
     let annotation := i >= 3 && ts[i-1]!.text == "<" && ts[i-3]!.text == ":"
     let j := i+n+1
     unless annotation || ts[j]?.any (·.text == "::") do continue
-    if ts[j+2]?.any (·.text == ".") && !ts[j+3]?.any (·.text == "mask") then continue
+    if !annotation && ts[j+2]?.any (·.text == ".") && ts[j+3]?.any (·.text != "mask") then
+      let word := name.text ++ "::" ++ ts[j+1]!.text ++ "." ++ ts[j+3]!.text
+      bytes := bytes.push (word,name.text,name.column)
+      continue
     out := out.push (ts[i]!.column,ts[j-1]!.endColumn)
-  return out
+  return (out,bytes)
 
-/-- Grouping, sorting and header publication preserve numeric operand
+/-- Grouping, sorting and header publication preserve operand
     order but can change all the columns and the diagnostic site. -/
 def sources (rows : List ExpandedRow) (owner? : ExpandedRow → Nat → Option ModuleSite) : RowRole :=
-  if !rows.any (·.text.contains ':') then .source else .columns (Thunk.mk fun _ => do
-    let mut out := #[]
+  if !rows.any (fun r => r.text.contains ':' || r.text.contains '.') then .source else .columns (Thunk.mk fun _ => do
+    let mut numbers := #[]
+    let mut pieces := #[]
     for row in rows do
-      for (col,_) in ← names row do out := out.push (owner? row col)
-    return out)
+      let (ranges,bytes) ← names row
+      for (col,_) in ranges do numbers := numbers.push (owner? row col)
+      for (word,book,col) in bytes do pieces := pieces.push (ByteOperand.mk word book (owner? row col))
+    return {numbers,pieces})
 
 def single (r : ExpandedRow) :=
   if r.origin.role matches .columns _ then r.origin.role
   else sources [r] fun row col => row.origin.owner? col
+
+def pieces (r : ExpandedRow) (role : RowRole) : Except String (List ByteOperand) := do
+  if r.origin.file.isNone && !(r.origin.role matches .columns _) then return []
+  let .columns sites := role | return []
+  return (← sites.get).pieces.toList
 
 private def issuer (scope : Option ModuleSite) := scope.map fun o => (o.file,o.instance?)
 
@@ -62,12 +78,12 @@ private def origins (root : Option ModuleSite) (rows : Array ExpandedRow) :
     let mut text := ""
     let mut stop := 0
     let recorded ← match row.origin.role with
-      | .columns sites => sites.get
+      | .columns sites => sites.get.map (·.numbers)
       | _ => pure #[]
     let supplied := row.origin.changes.any fun e =>
       e.inserted > 0 && (e.start != 0 || e.inserted > FamilyBody.padding row.text)
     if !recorded.isEmpty || supplied || issuer row.origin.literal? != issuer root then
-      for ((col,last),i) in (← names row).zipIdx do
+      for ((col,last),i) in (← names row).1.zipIdx do
         let owner := (recorded[i]?).getD (row.origin.owner? col)
         if issuer owner == issuer root then continue
         text := text ++ (row.text.drop stop).take (col-1-stop) ++ toString scopes.size
