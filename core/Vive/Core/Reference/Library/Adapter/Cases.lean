@@ -35,6 +35,18 @@ structure Implementation (spec : I → Call) (p : Checked) (q : CheckedProc) whe
   cost : Cost
   executes : ∀ x, (spec x).runs p q (cost.bound (spec x).units)
 
+/-- Use a proved worker at the arguments and initial memory of its symbolic pattern. -/
+@[inline] def Pattern.worker [DecidableEq W] [DecidableEq V] {e : World K W V} {spec : I → Call}
+    (t : Pattern W V) (request : K → I) (meaning : ∀ x, t.eval (e x) = spec (request x))
+    (read : ∀ q, Option (Implementation spec p q)) : Summarize e p := fun q f m => do
+  if h : f = t.args ∧ m = 0 then
+    let c ← read q
+    return ⟨t.ok,t.out,t.final,c.cost,false,fun x => by
+      have ran := c.executes (request x)
+      rw [←meaning x] at ran
+      rw [h.1,h.2]; exact ran,by intro bad; contradiction⟩
+  none
+
 abbrev Sample (classify : I → K) (k : K) := {i : I // classify i = k}
 
 structure Cases (spec : I → Call) (K W V : Type) (p : Checked) where

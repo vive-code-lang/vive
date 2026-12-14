@@ -9,15 +9,7 @@ namespace Vive.Core.Reference.Library.Adapter
     status, outputs and memory unchanged on every exit. -/
 def Cases.forward? [DecidableEq W] [DecidableEq V] (c : Cases spec K W V p)
     (read : ∀ q, Option (Implementation spec p q)) (q : CheckedProc) : Option (Implementation spec p q) :=
-  let worker (b : K) : Summarize (c.world b) p := fun q f m => do
-    let t := c.pattern b
-    if h : f=t.args ∧ m=0 then
-      let d ← read q
-      return ⟨t.ok,t.out,t.final,d.cost,false,fun x => by
-        have r := d.executes x.val
-        rw [←c.meaning b x] at r
-        rw [h.1,h.2];exact r,by intro z;contradiction⟩
-    none
+  let worker (b : K) := (c.pattern b).worker Subtype.val (c.meaning b) read
   read q <|> {c with reader:=fun b => {worker:=worker b}}.certify? q
 
 structure Visit where

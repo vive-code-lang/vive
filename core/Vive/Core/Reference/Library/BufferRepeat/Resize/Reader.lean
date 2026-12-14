@@ -115,19 +115,13 @@ private def refill (g : Fill.Worker q w) (big : b.order=.gt) (yes : b.ok) :
     rw [seeded,seeded,count,Nat.add_comm]
     exact run,by intro z;contradiction⟩
 
-private def exactGrow (d : Implementation (grow (w:=w) true) p q) (big : b.order≠.lt) :
-    Summary (env (w:=w) (e:=true) (b:=b)) p (entry env q (pattern w b).args) 0 :=
-  ⟨(pattern w b).ok,(pattern w b).out,(pattern w b).final,d.cost,false,fun x => by
-    have notSmall : ¬x.val.stop.toNat < x.val.live.size := by
-      intro small
-      exact big (by rw [←order x]; simp [position,small])
-    have match_ : (pattern w b).eval (env x) = grow true x.val := by
-      change (pattern w b).eval (values true x.val) = _
-      have eq := congrArg (fun l => (pattern w l).eval (values true x.val)) x.property
-      exact (eq.symm.trans (meaning x.val)).trans (if_neg notSmall)
-    have run := d.executes x.val
-    rw [←match_] at run
-    exact run,by intro z;contradiction⟩
+private theorem exactGrow (big : b.order≠.lt) (x : Input w true b) :
+    (pattern w b).eval (env x) = grow true x.val := by
+  have notSmall : ¬x.val.stop.toNat < x.val.live.size := by
+    intro small
+    exact big (by rw [←order x]; simp [position,small])
+  have eq := congrArg (fun l => (pattern w l).eval (values true x.val)) x.property
+  exact (eq.symm.trans (meaning x.val)).trans (if_neg notSmall)
 
 private def growth [DecidableEq Instr] (w : Bool) (p : Checked) (b : Label) (e : Bool) :
     Summarize (env (w:=w) (e:=e) (b:=b)) p :=
@@ -140,11 +134,9 @@ private def growth [DecidableEq Instr] (w : Bool) (p : Checked) (b : Label) (e :
       let g ← Fill.worker? w q
       return h.2.2.1 ▸ h.2.2.2 ▸ refill g.down h.1 h.2.1
     none
-  | true => fun q f m => do
-    if h : b.order≠.lt ∧ f=(pattern w b).args ∧ m=0 then
-      let d ← grow? w p q
-      return h.2.1 ▸ h.2.2 ▸ exactGrow d h.1
-    none
+  | true =>
+    if h : b.order≠.lt then (pattern w b).worker Subtype.val (exactGrow h) (grow? w p)
+    else fun _ _ _ => none
 
 private def compose [DecidableEq Instr] (w e : Bool) (p : Checked) (b : Label) :
     Reader (env (w:=w) (e:=e) (b:=b)) p where

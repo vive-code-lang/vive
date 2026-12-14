@@ -34,16 +34,9 @@ private theorem meaning (kind : Query) (b : Bool) (x : Input b) :
   cases kind <;> try rfl
   all_goals cases b <;> simp only [spec,h] <;> rfl
 
-private def useTake (b) (c : Implementation (spec .next) p q) :
-    Summary (world b) p (entry (world b) q (frame current .vacant)) 0 :=
-  ⟨b,(pat .next b).out,0,c.cost,false,fun x => by
-    have h := c.executes x.val
-    rw [←meaning .next b x] at h;exact h,by intro n;contradiction⟩
-private def worker (b : Bool) (p : Checked) : Summarize (world b) p := fun q f m => do
-  if h : f=frame current .vacant ∧ m=0 then
-    let c ← Walk.certify? p q
-    return h.1 ▸ h.2 ▸ useTake b c
-  none
+private def worker (b : Bool) (p : Checked) : Summarize (world b) p :=
+  (pat .next b).worker Subtype.val (meaning .next b) (Walk.certify? p)
+
 private def close (b : Bool) (f : Frame) (i) (h : f.object? i=some (.atom .row)) :
     Adapter.Effect (world b) (.releaseEmpty i) f 0 := match b with
   | true => ⟨false,f,0,fun x => by

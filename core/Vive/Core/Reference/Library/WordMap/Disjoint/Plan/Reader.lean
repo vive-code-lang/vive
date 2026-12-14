@@ -23,15 +23,7 @@ private theorem same (i : Nat) : IR.Cmp.lt.eval i.toUInt64 i.toUInt64=false := b
 
 variable [QueryKey.Reader K] [DecidableEq Instr]
 private def worker (p : Checked) : (k : Phase) → Summarize (world K k) p
-  | .lookup b => fun proc f m => do
-    let t := probe b
-    if h : f=t.args ∧ m=0 then
-      let d ← (Borrow.locator (K:=K) p).certify? proc
-      return ⟨t.ok,t.out,0,d.cost,false,fun x => by
-        have run := d.executes x.val.call
-        rw [←describes b x] at run
-        rw [h.1,h.2];exact run,by intro z;contradiction⟩
-    none
+  | .lookup b => (probe b).worker (fun x => x.val.call) (describes b) (Borrow.locator (K:=K) p).certify?
   | _ => fun _ _ _ => none
 
 variable (K) in

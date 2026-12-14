@@ -32,18 +32,9 @@ private theorem meaning (kind : Query) (b : Bool) (x : Input b) :
       unfold operation spec;rw [miss];rfl
     | have hit : x.val.hit.2=some (x.val.hit.2.getD (.word 0)) := by cases e:x.val.hit.2 <;> simp_all
       unfold operation spec;rw [hit];rfl
-private def useScan (b) (c : Implementation spec p q) :
-    Summary (world b) p (entry (world b) q (frame .slot .vacant)) 0 :=
-  ⟨b,frame .stop (out b),0,c.cost,false,fun x => by
-    have h := c.executes x.val
-    have eq : (pat .seek b).eval (world b x) = spec x.val := meaning .seek b x
-    rw [←eq] at h
-    exact h,by intro n;contradiction⟩
-private def worker (b : Bool) (p : Checked) : Summarize (world b) p := fun q f m => do
-  if h : f=frame .slot .vacant ∧ m=0 then
-    let c ← scan? p q
-    return h.1 ▸ h.2 ▸ useScan b c
-  none
+private def worker (b : Bool) (p : Checked) : Summarize (world b) p :=
+  (pat .seek b).worker Subtype.val (meaning .seek b) (scan? p)
+
 private def primitive (b : Bool) (op : Op) (s : Walk.Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
   match op with
   | .slen n i =>

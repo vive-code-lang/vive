@@ -57,17 +57,9 @@ private theorem meaning (kind : Query) (b : Bool) (x : Input b) :
     | have hit : x.val.hit=some x.val.pair := x.val.entry h
       simp only [Request.shared,Request.lendBucket,Request.read,hit];rfl
 
-private def useBucket (b) (c : Implementation Request.lendBucket p q) :
-    Summary (world b) p (entry (world b) q (frame current .vacant)) 0 :=
-  ⟨b,(pat .bucket b).out,0,c.cost,false,fun x => by
-    have h := c.executes x.val
-    have eq : (pat .bucket b).eval (world b x)=x.val.lendBucket := meaning .bucket b x
-    rw [←eq] at h;exact h,by intro n;contradiction⟩
-private def worker (b : Bool) (p : Checked) : Summarize (world b) p := fun q f m => do
-  if h : f=frame current .vacant ∧ m=0 then
-    let c ← Walk.certify? p q
-    return h.1 ▸ h.2 ▸ useBucket b c
-  none
+private def worker (b : Bool) (p : Checked) : Summarize (world b) p :=
+  (pat .bucket b).worker Subtype.val (meaning .bucket b) (Walk.certify? p)
+
 private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
   match op with
   | .slen n i =>

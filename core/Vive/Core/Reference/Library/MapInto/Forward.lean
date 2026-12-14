@@ -66,17 +66,8 @@ private theorem meaning (t : Take) (x : Input k v b) :
     all_goals simp only [←a,←c];rfl
 
 private def calls [DecidableEq Instr] (t : Take) (k v b : Bool) (p : Checked) :
-    Summarize (env (k:=k) (v:=v) (b:=b) t) p := fun q f m => do
-  let a := pattern t k v b
-  if h : f=a.args ∧ m=0 then
-    let c ← MapInto.certify? t.query p q
-    return ⟨a.ok,a.out,a.final,c.cost,false,fun x => by
-      have ran := c.executes x.val.cur
-      change (spec t x.val).runs p q (c.cost.bound (spec t x.val).units) at ran
-      rw [←meaning t x] at ran
-      rw [h.1,h.2]
-      exact ran,by intro z;contradiction⟩
-  none
+    Summarize (env (k:=k) (v:=v) (b:=b) t) p :=
+  (pattern t k v b).worker (fun x => x.val.cur) (meaning t) (MapInto.certify? t.query p)
 
 private def paths [DecidableEq Instr] (t : Take) (k v : Bool) (p : Checked) :
     Cases (spec (k:=k) (v:=v) t) Bool Bool Field p :=

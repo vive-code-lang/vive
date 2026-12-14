@@ -98,18 +98,8 @@ private theorem meaning (kind : Query) (b : Bool) (x : Input b) :
     | have hit : x.val.hit=some x.val.pair := by cases e:x.val.hit <;> simp_all [Cursor.pair]
       simp only [spec,transfer,hit];rfl
 
-private def useTake (b) (c : Implementation transfer p q) :
-    Summary (world b) p (entry (world b) q (frame current)) 0 :=
-  ⟨b,(pat .next b).out,0,c.cost,false,fun x => by
-    have h := c.executes x.val
-    have e : (pat .next b).eval (world b x)=transfer x.val := meaning .next b x
-    rw [←e] at h;exact h,by intro n;contradiction⟩
-
-private def worker [DecidableEq Instr] (b : Bool) (p : Checked) : Summarize (world b) p := fun q f m => do
-  if h : f=frame current ∧ m=0 then
-    let c ← transfer? p q
-    return h.1 ▸ h.2 ▸ useTake b c
-  none
+private def worker [DecidableEq Instr] (b : Bool) (p : Checked) : Summarize (world b) p :=
+  (pat .next b).worker Subtype.val (meaning .next b) (transfer? p)
 
 private theorem exhausted (x : Input b) : IR.Cmp.eq.eval x.val.t.len.toUInt64 0 = !b := by
   have fit : x.val.t.len < UInt64.size := x.val.count.symm ▸ x.val.left_fit
