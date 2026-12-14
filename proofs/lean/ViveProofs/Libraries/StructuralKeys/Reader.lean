@@ -34,16 +34,16 @@ def worker [DecidableEq Instr] (kind : Kind) (p : Checked) (q : CheckedProc) (k 
   | .foldRef => Fold.inspect p q k
   | .hashRef => inspectHash p q k
   | .equal => match k with
-    | .atom (.integer r) => (body? q (IndexedSort.Keys.Integer.equalCode r false) 2).map fun b => ⟨Owned.integerEqual b.down⟩
-    | .atom .octet => (body? q (IndexedSort.Keys.Integer.equalCode IntDomain.octet.rep false) 2).map fun b => ⟨Owned.octetEqual b.down⟩
+    | .atom a => (body? q (IndexedSort.Keys.Integer.equalCode a.rep false) 2).map fun b =>
+      ⟨fun _ _ _ _ left right => Atom.equal (borrowed:=false) b.down left right⟩
     | k => do
       let t ← target p q 3
       let child ← relate p t.proc .equality k
       let body ← body? q (Owned.equalCode t.name) 3
       return ⟨Owned.equal t child.down body.down⟩
   | .compare => match k with
-    | .atom (.integer r) => (body? q (IndexedSort.Keys.Integer.code r false) 2).map fun b => ⟨Owned.integer b.down⟩
-    | .atom .octet => (body? q (IndexedSort.Keys.Integer.code IntDomain.octet.rep false) 2).map fun b => ⟨Owned.octet b.down⟩
+    | .atom a => (body? q (IndexedSort.Keys.Integer.code a.rep false) 2).map fun b =>
+      ⟨fun _ _ _ _ left right => Atom.compare (borrowed:=false) b.down left right⟩
     | k => do
       let t ← target p q 2
       let child ← relate p t.proc .order k

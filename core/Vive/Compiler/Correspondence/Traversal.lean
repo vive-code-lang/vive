@@ -94,10 +94,9 @@ def describe (records : List Record) (kind : Keys.Kind) (t : Ty) : Option Steps 
     let comparing := kind == .compare
     let scalar := fun r => (integerRelation r false comparing).foldr (fun op => .next (.op op))
       (if comparing then stop else .branch (same 2) stop (.ret false))
-    some <| match t with
-    | .integer d => scalar d.storage.rep
-    | .octet => scalar ⟨false,.u8⟩
-    | _ =>
+    some <| match t.intDomain? with
+    | some d => scalar d.rep
+    | none =>
       if comparing then .next (borrow 3 0) (.next (borrow 4 1) (owned .compareRef t [3,4] [3,4,2] stop))
       else .next (borrow 2 0) (.next (borrow 3 1) (.next (.op (.set 4 (.lit 1)))
         (owned .equalRef t [2,3] [2,3,4] (.branch (same 4) stop (.ret false)))))

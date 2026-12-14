@@ -139,7 +139,7 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     (name : Kind → Ty → String) (helperName : String → String) : Result (Proc × List String) := do
   if let some read := kind.borrowed? ty then return (owned kind read ty name, [])
   if kind != .hashRef then
-    if integerLeaf ty then return (integerTraversal kind ty name, [])
+    if kind.integerLeaf ty then return (integerTraversal kind ty name, [])
     if let .named n ts := ty then
       let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
       return (recordTraversal kind r ts name, [])

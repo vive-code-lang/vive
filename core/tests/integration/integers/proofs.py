@@ -15,6 +15,7 @@ if __name__ == '__main__':
     cover('slot_value', 'sourceEvaluation')
     cover('next_step', 'sourceFramed')
     cover('matched', 'sourceEvaluation')
+    cover('same_words', 'renderedExport', CORE / 'bench/derived-keys/keys.vive')
     cover('matched', 'renderedExport')
     cover('ranked', 'renderedExport')
     cover('zero_divisor', 'renderedExport')

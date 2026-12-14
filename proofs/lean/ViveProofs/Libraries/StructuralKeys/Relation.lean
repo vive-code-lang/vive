@@ -51,19 +51,39 @@ def RelatedFrom (initial : UInt64) (op : Relation) (p : Checked) (q : CheckedPro
 
 abbrev Related := RelatedFrom 1
 
-/-- Numeric comparison agrees with raw key order on an actual octet. -/
-theorem Answer.octet (h : Answer op (.atom (.integer IntDomain.octet.rep)) (.octet a) (.octet b) r) :
-    Answer op (.atom .octet) (.octet a) (.octet b) r := by
-  cases op
-  · refine ⟨h.values,h.left.trans ?_,h.right.trans ?_⟩
-    all_goals simp [Order.on,Plan.order,Atom.number,Keys.value,ObjectCodec.raw?,IntDomain.decode_octet]
-  · simpa [Answer,Plan.same,Atom.number,Keys.value,ObjectCodec.raw?,IntDomain.decode_octet] using h
+def Atom.rep : Atom → IntRep
+  | .word => IntDomain.word.rep
+  | .octet => IntDomain.octet.rep
+  | .integer r => r
 
-theorem Related.octet (h : Related op p q (.atom (.integer IntDomain.octet.rep))) :
-    Related op p q (.atom .octet) := by
-  rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
-  obtain ⟨fuel,r,run_,answer⟩ := h pol m _ _ (.octet a) (.octet b)
-  exact ⟨fuel,r,run_,answer.octet⟩
+theorem Atom.plain (ready : Atom.Ready a x) : Keys.Integer.Plain x := by
+  cases a with
+  | integer => exact ready
+  | word | octet => obtain ⟨_,rfl⟩ := ready; constructor
+
+theorem Atom.decode (ready : Atom.Ready a x) : a.number x = a.rep.decode (Keys.value x) := by
+  cases a with
+  | integer => rfl
+  | word => exact (IntDomain.decode_word _).symm
+  | octet =>
+    obtain ⟨i,rfl⟩ := ready
+    simp [number,rep,Keys.value,ObjectCodec.raw?,IntDomain.decode_octet]
+
+theorem Atom.compare (body : Body q (Keys.Integer.code a.rep borrowed) (if borrowed then 4 else 2))
+    (left : Atom.Ready a x) (right : Atom.Ready a y) :
+    ∃ fuel tag, Returns p pol fuel (Machine.frame q (Keys.Integer.operands borrowed x y 1)) m true
+      (Keys.Integer.operands borrowed x y tag) m ∧ Rank (Plan.atom a).order x y tag := by
+  obtain ⟨fuel,tag,ran,h⟩ := Keys.Integer.compare (p:=p) (pol:=pol) (m:=m) body (plain left) (plain right)
+  refine ⟨fuel,tag,ran,h.values,h.left.trans ?_,h.right.trans ?_⟩
+  all_goals simp [Order.on,Keys.integerOrder,Plan.order,decode left,decode right]
+
+theorem Atom.equal (body : Body q (Keys.Integer.equalCode a.rep borrowed) (if borrowed then 3 else 2))
+    (left : Atom.Ready a x) (right : Atom.Ready a y) :
+    let same := (Plan.atom a).same x y
+    ∃ fuel, Returns p pol fuel (Machine.frame q (Keys.Integer.inputs borrowed x y true)) m
+      (borrowed || same) (Keys.Integer.inputs borrowed x y same) m := by
+  rw [Plan.same,decode left,decode right]
+  exact Keys.Integer.equal body (plain left) (plain right)
 
 def result (op : Relation) (plan : Plan) (x y : Value) (m : Memory) : Post := fun ok fields t =>
   ∃ r, ok = true ∧ fields = pair x y r ∧ t = m ∧ Answer op plan x y r

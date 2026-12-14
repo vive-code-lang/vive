@@ -4,6 +4,8 @@ record Empty
 record Triple a:word b:word c:word
 resource Pending id:word
 
+pub fn same_words(val left right:word): word => same(edit left, edit right)?
+
 pub fn empty_record() -> result:word
   using left := Empty()
   using right := Empty()
