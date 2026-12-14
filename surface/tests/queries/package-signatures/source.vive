@@ -1,10 +1,6 @@
 pub type Count = range<0,9>
-pub fn maximum<T>(a b:T):T
-  left := &a
-  right := &b
-  let order:word
-  ref.cmp order left right
-  if order == 0
+pub fn maximum<T:integer>(a b:T):T
+  if a < b
     return b
   return a
 
