@@ -142,6 +142,10 @@ private def workerHeads (candidate : String → Bool) (inputs : Array String)
     List Head := Id.run do
   -- Fragment arguments may themselves supply both worker operators.
   if ts[0]!.text == "expand" && keywordAt ts 1 && !candidate "expand" then return []
+  -- A fixed selector binds its labels. Its cells can supply worker
+  -- operators to the body, but none introduces a worker on this row.
+  if ts[0]!.text == "static" && (ts[1]!.text matches "for" | "expand") &&
+      !candidate "static" && !candidate ts[1]!.text then return []
   if let some op := ts.findIdx? (·.text == ":=") then return atOperator candidate inputs ts nested op
   if inputs.isEmpty then return []
   let mut heads := []
