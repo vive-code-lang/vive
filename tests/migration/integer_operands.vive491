@@ -40,7 +40,14 @@ fn checked_byte(pair active:bool):word
   return u8(active.value(255)? +% 1)?
 fn increment(negative:bool):word => word((if negative then id(-1)? else 0) +% 1)
 
+fn snapshot(flag:bool):word
+  x y := 4, 9
+  prior := if flag then loan(&x)? else loan(&y)?
+  x = 7
+  return prior +% x
+
 pub fn main():word
+  guard snapshot(true)? == 11 && snapshot(false)? == 16
   guard checked_byte(true, true)? == 42 && checked_byte(false, true)? == 42
   guard checked_byte(true, false)? == 2 && increment(true)? == 0
   guard wide(255, word.max)? == 254

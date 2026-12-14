@@ -194,11 +194,12 @@
    return n.toNat
 --- a/core/Vive/Surface/Frame/Expressions/Binding.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Binding.lean
-@@ -2,2 +2,3 @@
+@@ -2,2 +2,4 @@
  import Vive.Surface.Frame.CallScope.Arguments
++import Numbers
 +import Predicates
  import Vive.Surface.Frame.CallScope.Methods
-@@ -271,2 +272,10 @@
+@@ -271,2 +273,13 @@
  
 +def migrationBoolean (e : Expr) (includeLeaf : Bool) : Compile Bool :=
 +  Predicates.boolean (fun x => do return (← get).shapes.boolean (← bindingHint true x)) e includeLeaf
@@ -208,30 +209,33 @@
 +  let shadow ← hasCall (← callTarget "word")
 +  return Predicates.report (← get).cursor (if shadow then "indicator" else "word") e
 +
++def migrationType (e : Expr) (dest : Option Token := none) : Compile String := do
++  Numbers.inferredChoice (bindingHint true) e (← bindingType (← migrationWord e)) dest
++
  /-- An implicit assignment can give a slot its type even when an earlier
-@@ -275,3 +284,3 @@
+@@ -275,3 +288,3 @@
    let s ← get
 -  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType e)
-+  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType (← migrationWord e))
++  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← migrationType e)
    else writablePlace n
 --- a/core/Vive/Surface/Frame/Statements/Bindings.lean
 +++ b/core/Vive/Surface/Frame/Statements/Bindings.lean
 @@ -51,3 +51,3 @@
      if ← bindCall? #[n] e true then return
 -  let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
-+  let ty ← if annotation.isNone && s.logical.isSome then bindingType (← migrationWord e) else pure (annotation.getD "")
++  let ty ← if annotation.isNone && s.logical.isSome then migrationType e (some n) else pure (annotation.getD "")
    initialValue n ty e
 @@ -288,3 +288,3 @@
    if declaration then
 -    initialValue first (← bindingType e) e
-+    initialValue first (← bindingType (← migrationWord e)) e
++    initialValue first (← migrationType e (some first)) e
      expect ";"
 --- a/core/Vive/Surface/Frame/Expressions/Lower.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Lower.lean
 @@ -49,3 +49,3 @@
        return slot
 -    let slot ← freshSlot (← bindingType e)
-+    let slot ← freshSlot (← bindingType (← migrationWord e))
++    let slot ← freshSlot (← migrationType e)
      discard <| evaluator.word e (some slot)
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean

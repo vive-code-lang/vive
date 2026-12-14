@@ -398,19 +398,36 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
   specialization t args pin
   return retain
 
+private def binding (dest : Token) (ty : String) (retain : Bool) (introduced : Nat) (site : Site) :
+    Compile Unit := do
+  let at_ := Lean.toJson ((← get).cursor.path,dest.line,dest.column)
+  let info := Lean.toJson (ty,retain,introduced,site.migrationRows)
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "alias_binding",at_,info]).compress)
+
+private def wordLoans (hint : Expr → Compile String) : Expr → Compile Bool
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
+    if ← wordLoans hint a then wordLoans hint b else pure false
+  | .name _ => pure false
+  | e => do return (← get).calls.storageType? (← hint e) == some (.ref .word)
+
+/-- Keep the copy made by an inferred word choice before a later edit. -/
+def inferredChoice (hint : Expr → Compile String) (e : Expr) (ty : String) (dest : Option Token) :
+    Compile String := do
+  unless e matches .call {text := "if word", ..} _ do return ty
+  let copied ← if (← get).shapes.isWord ty then wordLoans hint e else pure false
+  if let some n := dest then binding n ty copied 1 e.site
+  else if copied then preserve e.site ty
+  return ty
+
 /-- An erased result can retain a different lexical argument at the caller.
     A selected ordinary worker supplies the other cases of the same binding. -/
 def aliasArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String))
     (targets : Option (Array (Option (Token × Bool)))) : Compile Unit := do
   let retain ← typeArguments t c resolved evidence
   if let some slots := targets then
-    let path := (← get).cursor.path
     for f in resolved.successResults, slot in slots do
       if let some (dest,lexical) := slot then
-        let at_ := Lean.toJson (path,dest.line,dest.column)
-        let introduced := if lexical then slots.size else 0
-        let info := Lean.toJson (f.type.getD "word",retain,introduced,t.migrationRows)
-        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "alias_binding",at_,info]).compress)
+        binding dest (f.type.getD "word") retain (if lexical then slots.size else 0) t.toSite
   else if retain then
     if let [f] := resolved.successResults then
       if let some ty := f.type then preserve t.toSite ty
