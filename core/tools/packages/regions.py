@@ -1,5 +1,4 @@
 """Materialize immutable package data independently of native workers."""
-from graphlib import TopologicalSorter, CycleError
 import json
 
 from .compiler import write
@@ -133,6 +132,7 @@ class Regions:
         self.versions[name] = self.store.expected("data", name)
 
     def generate(self, scope, images, bodies, base, compiler, stats):
+        from graphlib import TopologicalSorter, CycleError
         pkg = scope[-1]
         calls = None
         jobs, graph = {}, {}

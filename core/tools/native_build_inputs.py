@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import tempfile
 
 
@@ -28,6 +27,7 @@ def driver_inputs(argv, cwd):
         if arg.startswith("-Wl,"):
             pending.extend(arg[4:].split(","))
         elif arg.startswith("@"):
+            import shlex
             path = cwd / arg[1:]
             if path in files:
                 continue
