@@ -144,6 +144,22 @@ end
         assert lookup == method_api(path, " in key:T item?:T ok = item err =")
         assert lookup["fingerprint"] != method_api(path, "(key item?:T) ok = item err = item")["fingerprint"]
         assert lookup["fingerprint"] != method_api(path, "(read key:T,item?:T) ok = item err =")["fingerprint"]
+        owner = "pub record Pool p:destinations<word>\npub proc hold<T>(row:T) ok = err =\n  return ok\nend\n"
+        loan = owner.replace("  return ok", "  locals key:ref<T>\n  ref.local key row\n  drop key\n  return ok")
+        api = [CORE / ".lake/build/bin/surfaceCompiler", "api", path, "--entry", "hold"]
+        watch = "pub proc watch(read row:Pool) ok = err =\n  call hold<Pool> row ?\n  return ok\nend\n"
+        bound = loan + "proc quiet(row:Pool) ok = err =\n  return ok\nend\nbind hold<Pool> quiet\n"
+        loop = "proc loop<T,U>(row:T) ok = err =\n  return ok\nunused:\n  call loop<T,cell<U>> row ?\n  return ok\nend\n"
+        growing = [src.replace("  return ok", "  call loop<T,word> row ?\n  return ok") + loop for src in (owner, loan)]
+        for reader, writer in [(owner, loan), (bound, bound.replace("quiet(row", "quiet(edit row")), growing]:
+            path.write_text(reader)
+            before = json.loads(subprocess.check_output(api))
+            path.write_text(reader + watch)
+            subprocess.run([VIVE, "check", path], check=True, stdout=subprocess.DEVNULL)
+            path.write_text(writer)
+            after = json.loads(subprocess.check_output(api))
+            assert before["fingerprint"] != after["fingerprint"]
+            reject(path, writer + watch, "requires edit")
         bounded = method_api(path, " in key:range<1,99> item?:T ok = item err =")
         assert bounded == method_api(path, "(key:range<1,99>,item?:T) ok = item err =")
         reject(path, REPEATED_INPUT.replace("first second:word", "first first:word"),

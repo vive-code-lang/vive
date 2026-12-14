@@ -372,16 +372,27 @@ can win. An open tuple can also fix the storage and the selected worker
 through every helper. For example, `invoke keep<word,V,V>(x,x)?` can
 use a reader even when `keep<word,i16,u32>` writes the word. With
 `V,W` the writer can still win.
-[Scalar checks](../../core/spec/SPEC.md#literal-and-repeated-scalar-arguments)
+Owner reads and [scalar checks](../../core/spec/SPEC.md#literal-and-repeated-scalar-arguments)
 include forwarded positions in unreachable Core instructions. A required
 read can select a finite instance there even if no reachable call selects it.
 
-A `readOnly` duty with `ifReadOnly` gives the
-caller input and the selected method's `position` in source slots.
-When the caller needs that input preserved, the method must preserve
-that position. `bodyScalarWrites` lists inputs whose scalar value the
-body or its ordinary callees may change. Check further selections for
-the actual type tuple.
+A `readOnly` duty covers a scalar. An `ownerRead` duty covers a stored
+owner. `ifReadOnly` names the caller input and `position` names the
+selected method’s input, both in source slots. When the caller needs
+its input preserved, the method must preserve the indicated position. An
+`ownerRead` duty without `ifReadOnly` applies to every call of that
+body, including those through a private helper. `bodyScalarWrites`
+and `bodyOwnerWrites` list inputs whose scalar value or owned storage
+the body or its ordinary callees may change. A choice also lists
+owner inputs reserved for an edit or a take. `bodyOwnerReads` lists
+conditional permissions. Each names a `position` and the type argument
+indices `withoutDestinations`. These arguments must contain no
+destination arena in storage. `bodyWithoutDestinations` lists the
+same restriction for mandatory reads in this body and its ordinary
+callees. A `null` index means the loan reaches a destination in fixed
+storage. The frame and the choices for the actual type tuple still
+apply. If every choice grants the read unconditionally, the file API
+can omit its forwarding duty.
 
 A function or choice can list `faultFree`, `workerSafe` or `isolated`
 in `bodyExcludes` if its own instructions or ordinary callees rule

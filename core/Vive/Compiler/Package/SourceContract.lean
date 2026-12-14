@@ -44,9 +44,11 @@ private def View.requirements (v : View) (m : Member) (name : String) (source? :
   let selections := v.applications m.signature.name
   let defaultBody := (v.declarations.methods.lookup m.signature.name).any (·.hasDefault)
   let ordinary := selections.isEmpty && !defaultBody
+  let reads := if ordinary || m.abi.withoutDestinations.isEmpty then []
+    else v.selections.withoutDestinations m.signature.name
   let inputs := if ordinary && !Declarations.uncoveredInput m.signature m.abi.readOnly then {}
     else v.selections.inputs m.signature.name
-  let inputs := if ordinary then {inputs with bankWrites := []} else inputs
+  let inputs := if ordinary then {inputs with bankWrites := [], ownerWrites := []} else inputs
   let duties := Core.deferredIndex fun _ => v.selections.permissions m.signature.name
   let apps := selections.filterMap fun app => do
     let uses := Declarations.applicationRequirements (duties.get.getD app []) (inputs.forwarded.getD app [])
@@ -60,7 +62,7 @@ private def View.requirements (v : View) (m : Member) (name : String) (source? :
   let effects := if guarded && m.abi.resourceFlow.isNone then v.selections.effects m.signature.name else none
   ("requires",requires) :: (if apps.isEmpty then [] else [("applications",Promises.unique apps)]) ++
     (if blocked.isEmpty then [] else [("bodyExcludes",toJson blocked)]) ++
-    inputs.writes ++
+    inputs.writes ++ (if ordinary then [] else bodyReads inputs.ownerReads reads) ++
     Json.opt "bodyEffects" (effects.map fun es => Promises.unique (bodyEffects (source?.getD m.signature) es))
 
 /-- A re-export can expose a specialization without selecting its worker.
@@ -171,6 +173,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     ⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none,inputs.map fun _ => Prod.snd⟩
   let checked := a.product.reviewWorkers
   let selections := duties.checkedSelections {methods := u.methods, records := u.records, procs := checked}
+    (published? := some fun n => members[n]!.abi.ownerReads)
   let restrictions ← if u.methods.isEmpty then pure ⟨{},{},{}⟩ else do
     let blocked := checked.filter fun q => !members[q.decl.name]!.abi.isolated
     Declarations.bodyRestrictions blocked u.methods u.records

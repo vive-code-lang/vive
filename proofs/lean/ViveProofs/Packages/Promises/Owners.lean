@@ -21,7 +21,7 @@ theorem checkOwners : Promises.checkOwners old cur msg = .ok () ↔ OwnerRows ol
     cases r : fromJson? (α := List OwnerRead) cur <;>
     simp only [bind,Except.bind] <;> try simp
   erw [Result.forM_ok_iff]
-  simp [Owners,Promises.coversOwner,pure,Except.pure,throw]
+  simp [Owners,OwnerRead.coveredBy,pure,Except.pure,throw]
   rfl
 
 /-- A subset check preserves every previously allowed substitution. -/
@@ -36,6 +36,13 @@ theorem grants : Owners prior next ↔ ∀ i plain, Granted prior i plain → Gr
   · intro all r member
     obtain ⟨s,found,same,weaker⟩ := all r.position (· ∈ r.withoutDestinations) ⟨r,member,rfl,fun _ hk => hk⟩
     exact ⟨s,found,same,fun {_} hk => weaker _ hk⟩
+
+/-- The same comparison covers a single input at an unreachable growing call. -/
+theorem coveredBy (r : OwnerRead) (available : List OwnerRead) :
+    r.coveredBy available ↔ ∀ i plain, Granted [r] i plain → Granted available i plain := by
+  rw [← grants]
+  simp [OwnerRead.coveredBy,Owners]
+  rfl
 
 theorem OwnerRows.trans (a : OwnerRows old mid) (b : OwnerRows mid cur) : OwnerRows old cur := by
   obtain ⟨x,y,left,center,first⟩ := a

@@ -148,14 +148,11 @@ def checkNeeds (old current : Json) (message : String) : Result _root_.Unit := d
   included next.1 prior.1 message
   Need.check prior.2 next.2 message
 
-def coversOwner (cur old : Core.OwnerRead) : Bool :=
-  cur.position == old.position && cur.withoutDestinations.all old.withoutDestinations.contains
-
 def checkOwners (old current : Json) (message : String) : Result _root_.Unit := do
   let before : List Core.OwnerRead ← fromJson? old
   let after : List Core.OwnerRead ← fromJson? current
   before.forM fun grant => do
-    unless after.any (coversOwner · grant) do throw (message ++ toString grant.position)
+    unless grant.coveredBy after do throw (message ++ toString grant.position)
 
 def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
   let field := name ++ "." ++ key

@@ -40,7 +40,8 @@ def Input.bodyFields (i : Input) (calls : Core.Declarations.MethodSelections) :
   return fun n =>
     let worker := workers.getD n n
     let blocked := Core.Declarations.bodyExcludes policies worker
-    let writes := (calls.inputs n).writes
+    let inputs := calls.inputs n
+    let writes := inputs.writes ++ Compiler.bodyReads inputs.ownerReads (calls.withoutDestinations n)
     if blocked.isEmpty then writes else
     let effects := if Core.Declarations.checksResources policies worker then calls.effects n else none
     writes ++ ("bodyExcludes",toJson blocked) :: effects.toList.map fun es =>

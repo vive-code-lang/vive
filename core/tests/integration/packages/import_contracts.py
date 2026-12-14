@@ -1560,6 +1560,97 @@ pub fn answer(edit x y:word)
     failure = subprocess.run(check, capture_output=True)
     assert failure.returncode and b"verified read-only scalar" in failure.stderr, failure
 
+    # A different implementation can keep each owner's storage. Neither
+    # position appears in the permission common to all implementations.
+    owners = """pub record Pool p:destinations<word>
+pub proc select<K>(a:Pool,b:Pool) ok = err =
+  return ok
+end
+proc left(a:Pool,b:Pool) ok = err =
+  locals k:ref<Pool>
+  ref.local k a
+  drop k
+  return ok
+end
+proc right(a:Pool,b:Pool) ok = err =
+  locals k:ref<Pool>
+  ref.local k b
+  drop k
+  return ok
+end
+bind select<word> right
+bind select<u32> left
+pub proc hold<T>(a:Pool,b:Pool) ok = err =
+  call select<T> a b ?
+  return ok
+end
+"""
+    watch = """import lib as p
+pub proc watch(read a:p.Pool,b:p.Pool) ok = err =
+  call p.hold<word> a b ?
+  return ok
+end
+"""
+    # The private helper needs a preserved input even if both public
+    # inputs accept edits. An exact binding can skip ensure's loan.
+    conditional = """pub record Pool p:destinations<word>
+pub record Box<T> item:T
+proc choose<K>(a:Box<K>,b:Box<K>) ok = err =
+  locals key:ref<K>
+  ref.local key b.item
+  drop key
+  return ok
+end
+proc safe(a:Box<word>,b:Box<word>) ok = err =
+  return ok
+end
+bind choose<word> safe
+proc ensure<K>(read a:Box<K>) ok = err =
+  locals key:ref<K>
+  ref.local key a.item
+  drop key
+  return ok
+end
+proc quiet(read a:Box<Pool>) ok = err =
+  return ok
+end
+bind ensure<Pool> quiet
+proc helper<T>(read a:Box<T>,b:Box<T>) ok = err =
+  call choose<T> a b ?
+  call ensure<T> a ?
+  return ok
+end
+pub proc hold<T>(edit row:Box<T>,edit alt:Box<T>) ok = err =
+  call helper<T> row alt ?
+  return ok
+end
+"""
+    mutable = """import lib as p
+pub proc watch(edit row:p.Box<p.Pool>,edit alt:p.Box<p.Pool>) ok = err =
+  call p.hold<p.Pool> row alt ?
+  return ok
+end
+"""
+    dormant = conditional.replace("  call helper", "  return ok\nunused:\n  call helper")
+    direct = conditional.replace("  call choose", "  locals key:ref<T>\n  ref.local key a.item\n  drop key\n  call choose")
+    for source, changed, caller, worker, fact in (
+        (owners, owners.replace("select<T> a b", "select<T> b a"), watch, "hold", "applications"),
+        (owners, owners.replace("  return ok", "  locals k:ref<Pool>\n  ref.local k a\n  drop k\n  return ok", 1),
+         watch.replace("<word>", "<i32>"), "select", "bodyOwnerWrites"),
+        (owners, owners.replace("select<K>(a", "select<K>(edit a"),
+         watch.replace("<word>", "<i32>"), "select", "bodyOwnerWrites"),
+        (conditional, direct, mutable, "hold", "bodyWithoutDestinations"),
+        (conditional, conditional.replace("choose<T> a b", "choose<T> b a"), mutable, "hold", "applications"),
+        (dormant, dormant.replace("choose<T> a b", "choose<T> b a"), mutable, "hold", "applications"),
+    ):
+        client.write_text(caller)
+        old = capture(source)["procedures"][worker]
+        subprocess.run(check, check=True, stdout=subprocess.DEVNULL)
+        new = capture(changed)["procedures"][worker]
+        assert old["ownerReads"] == new["ownerReads"] and old.get(fact) != new.get(fact)
+        failure = subprocess.run(check, capture_output=True)
+        assert failure.returncode and b"requires edit" in failure.stderr, failure
+
     # An integer parameter has no fixed scalar representation in the ABI.
     pair = "pub fn pair<T:integer>(edit a b:T)\n"
     before = capture(pair + "  return\n")["procedures"]["pair"]

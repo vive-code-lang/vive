@@ -43,13 +43,14 @@ private abbrev Caller := Formal × Array (Thunk (List Parameter))
 
 /-- Reverse the whole-input edges. Expand each written type argument
     once for all its forwarded owners, even when a recursive type grows. -/
-private def callers (layouts : Layouts) (p : Checked) : Std.HashMap Formal (List Caller) := Id.run do
+private def callers (layouts : Layouts) (p : Checked) (stop : String → Bool) : Std.HashMap Formal (List Caller) := Id.run do
   let mut index := {}
   for q in p.procs do
     let d := q.decl
     let slots := d.args.toArray
     for ins in q.code do
       let .step (.call n ts args _) .. := ins | continue
+      if stop n then continue
       let vars := ts.toArray.map fun t => deferredIndex fun _ => exposed layouts d t
       let call := ((d.name,none),vars)
       index := index.alter (n,none) fun rows => some (call :: rows.getD [])
@@ -59,12 +60,12 @@ private def callers (layouts : Layouts) (p : Checked) : Std.HashMap Formal (List
         index := index.alter (n,some j) fun rows => some (row :: rows.getD [])
   return index
 
-def parameterLoans (p : Checked) : Loans := Id.run do
+def parameterLoans (p : Checked) (stop : String → Bool := fun _ => false) : Loans := Id.run do
   unless p.arenaReads?.isSome do return {}
   let layouts := Record.byName p.records
   let roots := p.procs.flatMap (openLoans layouts)
   if roots.isEmpty then return {}
-  let edges := callers layouts p
+  let edges := callers layouts p stop
   let required := Std.HashSet.ofList <| p.procs.flatMap fun q =>
     q.decl.requiredReadOnly.map fun i => (q.decl.name,some i)
   let transfer := fun (key,param) =>
@@ -78,8 +79,11 @@ def parameterLoans (p : Checked) : Loans := Id.run do
 def requirements (q : CheckedProc) (conditions : Thunk Loans) : List (Option Nat) :=
   if q.decl.params.isEmpty then [] else conditions.get.getD (q.decl.name,none) []
 
+def ownedInput (d : Proc) (s : Slot) :=
+  s.live && s.ty.owns && !ScalarInputs.scalarType d s.ty
+
 def eligible (d : Proc) (s : Slot) :=
-  s.live && s.ty.owns && !exclusive d s && !ScalarInputs.scalarType d s.ty
+  ownedInput d s && !exclusive d s
 
 def changes (p : Checked) (q : CheckedProc) (arena : Arenas) :=
   Std.HashSet.ofList (q.code.toList.flatMap (writes (loans p q.decl arena)))
@@ -115,6 +119,11 @@ def Reader.preserves (r : Reader p) (q : CheckedProc) (used : Candidates) (width
     | 1 => (violation? ctx key used.arenas).isNone
     | _ => (r.forwarding.cache.val.get.plan ctx key).all (permits r.checks.get)
 
+def permission? (conditions : Loans) (name : String) (slot input : Nat) : Option OwnerRead := do
+  let deps := conditions.getD (name,some slot) []
+  guard (!deps.contains none)
+  return ⟨input,(deps.filterMap id).mergeSort⟩
+
 /-- An inferred permission leaves the authored mode and the scalar
     sharing rule intact. A concrete destination loan prevents the grant. -/
 def permissions (r : Reader p) (q : CheckedProc) : List OwnerRead :=
@@ -126,8 +135,16 @@ def permissions (r : Reader p) (q : CheckedProc) : List OwnerRead :=
   Analysis.Indexed.filterMap d.args fun i s => do
     guard (eligible d s)
     guard (r.preserves q used width i)
-    let deps := r.loans.get.getD (d.name,some i) []
-    guard (!deps.contains none)
-    return ⟨i,(deps.filterMap id).mergeSort⟩
+    permission? r.loans.get d.name i i
+
+def bodyUses (p : Checked) (q : CheckedProc) (arenas : Arenas) : ScalarInputs.Retained ProcInstance :=
+  let d := q.decl
+  let grants := loans p d arenas
+  let inputs : ScalarInputs.Retained ProcInstance := d.args.toArray.mapIdx fun i s =>
+    if exclusive d s || (d.nativeLeaf.isSome && !headerRead d s i)
+    then none else some []
+  q.code.foldl (fun rows ins => match ins with
+    | .step (.call ..) .. => ScalarInputs.retain d ProcInstance.mk rows ins
+    | _ => ScalarInputs.clearWritten rows (writes grants ins)) inputs
 
 end Vive.Core.StorageInputs

@@ -12,6 +12,7 @@ import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 import Vive.Core.ScalarInputs.Rules
+import Vive.Core.StorageInputs.Permissions
 import Vive.Core.TypeBindings
 import Vive.Core.TypeGrowth.Calls
 import Vive.Core.IR.TypeTraversal
@@ -178,53 +179,99 @@ def uncoveredInput (d : Proc) (readOnly : List Nat) :=
   Analysis.withMembers width d.valueInputs fun copied =>
     !Analysis.Indexed.all d.args fun i s => !editableScalar kept copied i s
 
-private abbrev Scalars := Std.HashMap String (Proc × Thunk (ScalarInputs.Retained ProcInstance))
+private abbrev InputBodies := Std.HashMap String (Proc × Thunk (ScalarInputs.Retained ProcInstance))
 
-private def followScalar (bodies : Scalars) : BankEffects.Formal → Result (List BankEffects.Formal)
+private def InputUse.require (out : InputUse) (app : ProcInstance) (duty : InputDuty) :=
+  {out with forwarded := out.forwarded.alter app fun xs => some (duty :: xs.getD [])}
+
+private structure OwnerBodies where
+  bodies : InputBodies
+  loans : StorageInputs.Loans
+  untouched : String → Nat → Bool
+
+private def followInput (bodies : InputBodies) (inspect : Proc → Nat → Bool) : BankEffects.Formal → Result (List BankEffects.Formal)
   | (a,i) => do
     let some (d,rows) := bodies[a.name]? | throw "unknown procedure"
-    unless unprotected d i d.args[i]! do return []
+    unless inspect d i do return []
     let some children := rows.get[i]?.join | throw "input may change"
     let bindings := d.params.zip a.types
     return children.map fun (child,j) => (child.subst bindings,j)
 
 /-- An ordinary write prevents sharing a view's stack or repeating a
     scalar. At a method boundary the decision follows the selected input. -/
-private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (scalar : Thunk Scalars)
+private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (scalar : Thunk InputBodies)
+    (owner : Option (Thunk OwnerBodies)) (known : Thunk (List OwnerRead)) (choices : Thunk (Std.HashSet String))
     (source : String → String) (q : CheckedProc) : InputUse := Id.run do
   let inst := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
   let position := fun n i => match v.frames[n]? with
     | some frame => if i < frame.physical then none else some (frame.ordinary i)
     | none => some i
   let method := fun (a : ProcInstance) => (v.methods.lookup (source a.name)).isSome
+  let reached := fun (next : BankEffects.Formal → Result (List BankEffects.Formal)) (roots : List BankEffects.Formal) =>
+    if roots.all (fun k => method k.1) then .ok roots else
+    Analysis.Reachable.reachableFromRoots roots fun k => if method k.1 then .ok [] else next k
+  let forward := fun (start : InputUse) (targets : List BankEffects.Formal) (duty : Proc → Nat → Option InputDuty) =>
+    targets.foldl (fun out (a,j) => Id.run do
+      unless method a do return out
+      let app := {a with name := source a.name}
+      let some pos := position app.name j | return out
+      let some needed := duty v.procedures[app.name]! pos | return out
+      return out.require app needed) start
   let mut out : InputUse := {}
   for (s,i) in q.decl.args.zipIdx do
     let view := s.ty.isView
     unless view || unprotected q.decl i s do continue
     let some input := position (source inst.name) i | continue
-    let next := if view then BankEffects.forwarding [] bank.get else followScalar scalar.get
+    let next := if view then BankEffects.forwarding [] bank.get else
+      followInput scalar.get (fun d j => unprotected d j d.args[j]!)
     -- Start inside the body, even when this worker is itself a default.
-    let reached := (next (inst,i)).bind fun roots =>
-      Analysis.Reachable.reachableFromRoots roots fun k => if method k.1 then .ok [] else next k
-    let .ok targets := reached |
+    let .ok targets := (next (inst,i)).bind (reached next) |
       if view then out := {out with bankWrites := input :: out.bankWrites}
       else out := {out with scalarWrites := input :: out.scalarWrites}
       continue
-    for (a,j) in targets do
-      unless method a do continue
-      let app := {a with name := source a.name}
-      let some pos := position app.name j | continue
-      let d := v.procedures[app.name]!
-      unless view || unprotected d pos d.args[pos]! do continue
-      let duty := if view then InputDuty.sharedBank input pos else .readOnly input pos
-      out := {out with forwarded := out.forwarded.alter app fun xs => some (duty :: xs.getD [])}
-  return {out with bankWrites := out.bankWrites.reverse, scalarWrites := out.scalarWrites.reverse}
+    out := forward out targets fun d pos =>
+      if view then some (.sharedBank input pos)
+      else if unprotected d pos d.args[pos]! then some (.readOnly input pos) else none
+  -- The body of a default or an ordinary caller can offer more
+  -- than the permission common to all selected implementations.
+  if let some index := owner then
+    let common := deferredIndex fun _ => Std.HashSet.ofList <| known.get.filterMap fun g =>
+      if g.withoutDestinations.isEmpty then some g.position else none
+    -- The first hop is already symbolic in this worker's parameters.
+    let slots := deferredIndex fun _ => (index.get.bodies[inst.name]?).elim #[] (·.2.get)
+    for (s,i) in q.decl.args.zipIdx do
+      unless StorageInputs.ownedInput q.decl s do continue
+      let some input := position (source inst.name) i | continue
+      -- A choice can hide its frame, including positions reserved for an edit or a take.
+      if StorageInputs.exclusive q.decl s then
+        if choices.get.contains inst.name then out := {out with ownerWrites := input :: out.ownerWrites}
+        continue
+      let required := q.decl.requiredReadOnly.contains i
+      if !required && (StorageInputs.headerRead q.decl s i || common.get.contains i) then continue
+      let data := index.get
+      let roots := slots.get[i]?.join
+      if data.loans.isEmpty && roots.any List.isEmpty then continue
+      let path := do
+        let roots ← roots
+        let row ← StorageInputs.permission? data.loans inst.name i input
+        let targets ← (reached (followInput data.bodies (fun _ _ => true)) roots).toOption
+        return (row,targets)
+      let some (row,targets) := path |
+        out := {out with ownerWrites := input :: out.ownerWrites}
+        continue
+      if !required && !row.withoutDestinations.isEmpty then out := {out with ownerReads := row :: out.ownerReads}
+      out := forward out targets fun d j =>
+        if data.untouched d.name j || StorageInputs.headerRead d d.args[j]! j then none
+        else some (.ownerRead (if required then none else some input) j)
+  return {out with bankWrites := out.bankWrites.reverse, scalarWrites := out.scalarWrites.reverse,
+                   ownerWrites := out.ownerWrites.reverse, ownerReads := out.ownerReads.reverse}
 
 structure MethodSelections where
   calls : String → List ProcInstance := fun _ => []
   permissions : String → Std.HashMap ProcInstance (List Use) := fun _ => {}
   effects : String → Option (Nat × List Effects.Event) := fun _ => none
   inputs : String → InputUse := fun _ => {}
+  withoutDestinations : String → List (Option Nat) := fun _ => []
 
 /-- Intersect a granted input path with the resource actually passed to
     the method. Leave a check on the enclosing call if an origin is open. -/
@@ -310,27 +357,58 @@ private def permissions (v : RequirementView) (via : ProcInstance → List ProcI
       out := out.alter app fun xs => some (uses ++ xs.getD [])
   return out
 
-private def methodCalls (v : RequirementView) (sites : String → List (String × List Ty))
+private abbrev Sites := String → List TypeGrowth.Call
+
+private def methodCalls (v : RequirementView) (sites : Sites) (dormant : Thunk (Std.HashMap String (List TypeGrowth.Call)))
     (project : ProcInstance → List Effects.Permit → Grants) (base : MethodSelections) : MethodSelections :=
-  let forward := fun (a : ProcInstance) => (v.procedures[a.name]?).elim [] fun d =>
-    if (v.methods.lookup a.name).isSome then [] else ProcInstance.atSites (sites a.name) (d.params.zip a.types)
+  let written := fun n => dormant.get.getD n [] ++ sites n
+  let forward := fun (calls : Sites) (a : ProcInstance) => (v.procedures[a.name]?).elim [] fun d =>
+    if (v.methods.lookup a.name).isSome then [] else ProcInstance.atSites (calls a.name) (d.params.zip a.types)
   -- Admission checked finite specialization. Visit swapped arguments on
   -- recursive calls, then reuse this symbolic result for each caller.
-  let choices := v.procedures.map fun n d => Thunk.mk fun _ =>
+  let mandatory := fun (a : ProcInstance) =>
+    let d := v.procedures[a.name]!
+    if d.requiredReadOnly.isEmpty || (v.methods.lookup a.name).isSome then [] else
+    let types := d.params.zip a.types
+    (base.inputs a.name).forwarded.toList.flatMap fun (site,duties) =>
+      duties.filterMap fun
+        | .ownerRead none j => some (site.subst types,j)
+        | _ => none
+  let choices := fun (calls : Sites) => v.procedures.map fun n d => Thunk.mk fun _ =>
     let app := ProcInstance.mk n (d.params.map Ty.var)
-    let called := (app.reachableFrom fun a => .ok (forward a)).toOption.getD []
-    called.filter fun a => (v.methods.lookup a.name).isSome
-  let via := fun (a : ProcInstance) =>
+    let called := (app.reachableFrom fun a => .ok (forward calls a)).toOption.getD []
+    let selected := called.filter fun a => (v.methods.lookup a.name).isSome
+    let reads := deferredIndex fun _ => if selected.isEmpty then [] else called.flatMap mandatory
+    (selected,reads)
+  -- Admission can inspect more calls than execution. Keep resource
+  -- policies on the executable graph and share it when both agree.
+  let live := choices sites
+  let checked := deferredIndex fun _ => if dormant.get.isEmpty then live else choices written
+  let via := fun (review : Bool) (a : ProcInstance) =>
     if (v.methods.lookup a.name).isSome then [a] else
-    (choices[a.name]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[a.name]!.params.zip a.types))
+    let rows := if review then checked.get else live
+    (rows[a.name]?).elim [] fun calls => calls.get.1.map (·.subst (v.procedures[a.name]!.params.zip a.types))
+  -- A private read can constrain a selection even when its owner
+  -- is local to a helper or the public caller accepts an edit.
+  let inputs := fun name => Id.run do
+    let mut out := base.inputs name
+    for (n,ts) in written name do
+      if (v.methods.lookup n).isSome then continue
+      let some calls := checked.get[n]? | continue
+      let types := v.procedures[n]!.params.zip ts
+      for (site,j) in calls.get.2.get do
+        out := out.require (site.subst types) (.ownerRead none j)
+    return out
   {base with
-    calls := fun name => (sites name).flatMap fun (n,ts) => via ⟨n,ts⟩
-    permissions := permissions v via project}
+    inputs := inputs
+    calls := fun name => (written name).flatMap fun (n,ts) => via true ⟨n,ts⟩
+    permissions := permissions v (via false) project}
 
 /-- Follow checked calls up to the next method, including generated slice
     workers under their source names. Choices own their nested calls. -/
 def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
-    (names : Std.HashMap String String := {}) : MethodSelections :=
+    (names : Std.HashMap String String := {})
+    (published? : Option (String → List OwnerRead) := none) : MethodSelections :=
   let source := fun n => names.getD n n
   let ctx := deferredIndex fun _ => Effects.Context.mk p p.proceduresByName {names := []}
   let index := Thunk.mk fun _ => if names.isEmpty then ctx.get.procs else
@@ -341,34 +419,73 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     (Effects.body ctx.get inst).map fun (flow,inputs) => ((q.decl.args.length,flow.effects),inputs)
   let effects := fun (n : String) => (facts.get[n]?.bind (·.get)).map Prod.fst
   let banks := deferredIndex fun _ => BankEffects.index ctx.get.procs
-  let scalars := deferredIndex fun _ =>
-    let growing := deferredIndex fun _ => p.unreachableGrowth
+  let growing := deferredIndex fun _ => p.unreachableGrowth
+  let indexedBodies := fun (prove : CheckedProc → Nat → Bool) (read : CheckedProc → ScalarInputs.Retained ProcInstance) =>
     ctx.get.procs.map fun name q => (q.decl,Thunk.mk fun _ =>
-      let uses := ScalarInputs.bodyUses q
+      let uses := read q
       if q.decl.params.isEmpty || q.allReachable.toOption.getD false || growing.get.isEmpty then uses else
-      -- A declaration-wide scalar proof can cover this edge without substitution.
+      -- A declaration-wide read grant can cover this edge without substitution.
       -- Otherwise the forwarding path has no finite typed certificate.
       let blocked := fun (child : ProcInstance × Nat) => growing.get.contains (name,child.1)
       uses.mapIdx fun i row => row.bind fun children => do
         unless children.any blocked do return children
-        guard (ScalarInputs.preserves p q i)
+        guard (prove q i)
         return children.filter (!blocked ·))
-  let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ => inputUse v banks scalars source q
+  let scalars := deferredIndex fun _ => indexedBodies (fun q i => ScalarInputs.preserves p q i) ScalarInputs.bodyUses
+  let ownLoans := deferredIndex fun _ =>
+    StorageInputs.parameterLoans p fun n => (v.methods.lookup (source n)).isSome
+  let targets := deferredIndex fun _ => Analysis.toMap p.methods fun (n,b) =>
+    (source n,if b.hasDefault then n :: b.implementations else b.implementations)
+  let owner := if p.methods.isEmpty && published?.isSome then none else some <| deferredIndex fun _ =>
+    let arenas := StorageInputs.Arenas.forLoans p
+    -- Cut a type-growing, unreachable call only when the published
+    -- grant needs no conditions beyond the ones this body reports.
+    let grants := deferredIndex fun _ =>
+      let r : StorageInputs.Reader p := {}
+      p.indexByName fun q => deferredIndex fun _ =>
+        match published? with
+        | some f => f q.decl.name
+        | none => StorageInputs.permissions r q
+    let covered := fun (q : CheckedProc) i =>
+      let n := q.decl.name
+      (StorageInputs.permission? ownLoans.get n i i).any fun body =>
+        (grants.get[n]?).any fun rows => body.coveredBy rows.get
+    let bodies := indexedBodies covered (fun q => StorageInputs.bodyUses p q arenas)
+    -- A file has no package grant. Before emitting a forwarding duty,
+    -- check whether any of the available bodies touches the position.
+    let localRead := fun (n : String) (i : Nat) =>
+      !ownLoans.get.contains (n,some i) &&
+      (bodies[n]?).any fun (_,rows) => (rows.get[i]?.join).any List.isEmpty
+    let untouched := fun n i =>
+      published?.isNone && !v.frames.contains n && (targets.get[n]?).any fun impls =>
+        !impls.isEmpty && impls.all (fun key => localRead key i)
+    OwnerBodies.mk bodies ownLoans.get untouched
+  let choices := deferredIndex fun _ => Std.HashSet.ofList (targets.get.toList.flatMap Prod.snd)
+  let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ =>
+    let known := deferredIndex fun _ => (published?.map fun f => f q.decl.name).getD []
+    inputUse v banks scalars owner known choices source q
   let inputs := fun (n : String) =>
-    if (v.procedures[n]?).any (fun d => !d.isMethod && (d.args.any (·.ty.isView) || uncoveredInput d [])) then
+    if (v.procedures[n]?).any (fun d => !d.isMethod && (d.args.any (·.ty.isView) || uncoveredInput d [] ||
+        (owner.isSome && d.args.any (StorageInputs.ownedInput d)))) then
       (paths.get[n]?.map (·.get)).getD {} else {}
-  if p.methods.isEmpty then {effects,inputs} else
+  let withoutDestinations := fun n => (index.get[n]?).elim [] fun q => StorageInputs.requirements q ownLoans
+  let base : MethodSelections := {effects,inputs,withoutDestinations}
+  if p.methods.isEmpty then base else
   let bodies := index.get
   let v := if names.isEmpty then v else
     {v with procedures := bodies.fold (fun out n q => out.insertIfNew n q.decl) v.procedures}
-  let sites := fun n =>
-    let calls := (bodies[n]?.bind (·.callSites.toOption)).getD []
+  let renamed := fun (calls : List TypeGrowth.Call) =>
     if names.isEmpty then calls else calls.map fun (target,ts) => (source target,ts)
+  let sites := fun n => renamed ((bodies[n]?.bind (·.callSites.toOption)).getD [])
+  let dormant := deferredIndex fun _ => bodies.fold (init := ({} : Std.HashMap String (List TypeGrowth.Call))) fun table n q =>
+    let more := q.unreachableGenerics.filter fun (callee,ts) =>
+      !growing.get.contains (q.decl.name,ProcInstance.mk callee ts)
+    if more.isEmpty then table else table.insert n (renamed more)
   let project := fun (a : ProcInstance) grants =>
     match facts.get[a.name]?.bind (·.get) with
     | none => {}
     | some (_,inputs) => projected ctx.get source bodies[a.name]!.decl a.types inputs grants
-  methodCalls v sites project {effects,inputs}
+  methodCalls v sites dormant project base
 
 /-- Keep the instantiated selection keys before public spelling or a private
     implementation reduces the obligation to a check of the enclosing call. -/

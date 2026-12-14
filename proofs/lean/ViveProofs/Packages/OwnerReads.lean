@@ -61,8 +61,8 @@ theorem published (h : r ∈ permissions ({} : Reader p) q) :
     ∃ s, q.decl.args[r.position]? = some s ∧ s.live ∧ s.ty.owns ∧
       !exclusive q.decl s ∧ ReadPlan (.indexed p) q r.position := by
   obtain ⟨⟨s,i⟩,slot,passed⟩ := List.mem_filterMap.mp h
-  simp [guard,and_assoc,Option.bind_eq_some,eligible] at passed
-  obtain ⟨live,owns,role,_,checked,_,rfl⟩ := passed
+  simp [guard,and_assoc,Option.bind_eq_some,eligible,ownedInput,permission?] at passed
+  obtain ⟨live,owns,_,role,checked,_,rfl⟩ := passed
   exact ⟨s,List.mk_mem_zipIdx_iff_getElem?.mp slot,live,owns,by simpa using role,
     reviewed (publication_reviewed checked)⟩
 

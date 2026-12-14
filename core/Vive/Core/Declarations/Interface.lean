@@ -2,6 +2,7 @@
 import Vive.Core.Declarations.Formal
 import Vive.Core.IR.ByteFields
 import Vive.Core.IR.Interface
+import Vive.Core.IR.OwnerRead
 import Vive.Core.IR.Record
 import Vive.Core.Requirements.Uses
 
@@ -12,10 +13,13 @@ namespace Vive.Core.Declarations
 inductive InputDuty where
   | sharedBank (input position : Nat)
   | readOnly (input position : Nat)
+  | ownerRead (input : Option Nat) (position : Nat)
 
 structure InputUse where
   bankWrites : List Nat := []
   scalarWrites : List Nat := []
+  ownerWrites : List Nat := []
+  ownerReads : List OwnerRead := []
   forwarded : Std.HashMap ProcInstance (List InputDuty) := {}
 
 structure ReceiverBinding where

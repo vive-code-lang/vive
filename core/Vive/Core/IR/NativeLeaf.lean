@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.AmbientOp
 import Vive.Core.IR.Assembly
+import Vive.Core.IR.OwnerRead
 import Vive.Core.IR.ResourceEffect
 
 namespace Vive.Core
@@ -29,13 +30,6 @@ def ForeignMode.scopesControls (mode : ForeignMode) : Bool :=
 def ForeignMode.borrowsBytes : ForeignMode → Bool
   | .noescape .. | .defaultFP _ | .savedFP _ => true
   | _ => false
-
-/-- A caller can preserve this input when the listed type arguments
-    contain no destination arena in storage. -/
-structure OwnerRead where
-  position : Nat
-  withoutDestinations : List Nat
-  deriving Repr, Inhabited
 
 /-- Internal native call to an independently admitted concrete worker. The
     package linker issues these only after specialization and grant checking. -/

@@ -4556,12 +4556,31 @@ Repack older archives that lack these facts with the current compiler.
 These permissions leave the declared modes and the rules for repeating an
 actual unchanged.
 
-The scalar check includes unreachable instructions. For example, a
+A package pin protects the common grants. The release report separates
+a binding’s choices from its caller and default. `bodyOwnerWrites`
+lists inputs whose storage the body or its ordinary callees may change,
+including any reserved for an edit or a take in a hidden frame.
+`bodyOwnerReads` lists additional type conditions for preserving
+an input. Check the applications for further duties. The file `api`
+query also uses these body fields for ordinary procedures.
+For example, `{"kind":"ownerRead","ifReadOnly":0,"position":1}` means that
+preserving input 0 also requires the selected worker to preserve input 1.
+Without `ifReadOnly`, a declared read needs that position preserved
+even when the caller supplies editable storage. The selected target can
+preserve that position even if another target writes it.
+`bodyWithoutDestinations` lists mandatory restrictions imposed by this
+body and its ordinary callees. A binding can skip a private read
+inside the default but cannot skip a second read in the caller.
+The report can omit a forwarding duty if every choice grants the read
+unconditionally.
+
+Read checks include unreachable instructions. For example, a
 call to `loop<T,cell<U>>` in an unreachable block of `loop<T,U>`
 adds a layer of `cell` on each pass. Executable specialization can
-still finish. A proof for the generic body can cover the input at every
-type. Without that proof, an unbounded chain of instances leaves the
-input in `bodyScalarWrites`.
+still finish. A scalar proof or an owner grant for the whole
+declaration can cover a growing call. An owner grant must hold under
+the type conditions this body reports. Otherwise the unbounded chain
+leaves the input in `bodyScalarWrites` or `bodyOwnerWrites`.
 
 The `ensures` list accounts for all registered overrides. An unsafe override
 can keep `workerSafe` out of that list even if the default is safe to spawn.
