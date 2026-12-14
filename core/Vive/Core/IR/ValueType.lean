@@ -99,7 +99,7 @@ instance : LawfulBEq Ty where
 /-- Only the outer constructor and immediate names enter a lookup key. Exact
     equality still distinguishes nested type arguments. -/
 def headHash : Ty → UInt64
-  | .packedBytes w f => mixHash 23 (mixHash (hash w) (hash f.spelling))
+  | .packedBytes w f => mixHash 23 (mixHash (hash w) (hash f))
   | .view w _ => mixHash 19 (hash w)
   | .array n _ => mixHash 18 (hash n)
   | .arrayPrefix n _ => mixHash 24 (hash n)

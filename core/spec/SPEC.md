@@ -1103,9 +1103,17 @@ Surface lowers `data[first..=last]` to a counted window. It checks
 A failing check follows the caller’s refusal path before any later
 argument runs. The ordinary range and loan checks still precede entry.
 
-An array or buffer of `u8`, a reference to either, or a `slice<u8>` can lend its initialized octets as `bytes` for a call. A `compact<u8>` cursor or a reference to it lends the unread suffix, starting at offset zero. A directly held exclusive array or buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
+An array or buffer of `u8`, a reference to either or a `slice<u8>` can lend
+initialized octets as `bytes`, `view<u8>` or [packed bytes](examples/packed-buffer-call.vive).
+A `compact<u8>` cursor or a reference to it lends the unread suffix.
+Shared readers may use different packed layouts on the same octets.
+A directly held exclusive array or buffer can lend the writable forms.
+A cut on the storage counts octets. For example, `data[1,3]` gives a
+`bytes<u16be>` parameter one complete cell and a trailing byte.
 
-A read-only `bytes` result may select an existing descriptor from a
+The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
+
+A shared `bytes`, `view<u8>` or packed byte result may borrow a row of a
 retained `slice<bytes>` and name that table as its origin.
 It may also name a retained reference or `slice<u8>` as its origin. The projection may follow references to a byte array, a byte buffer or the unread suffix of a compaction cursor, including a place in an occupied indexed slot. The selected octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way.
 
@@ -1145,8 +1153,8 @@ Both ordinary exits preserve completed edits. Buffers retain their
 length and capacity.
 
 An array can also supply `slice<T>` with the same backing and bounds
-as a full `slice.open`. An octet array can supply `bytes` or
-`mutbytes`, including a checked window.
+as a full `slice.open`. An octet array can also lend a whole or
+bounded byte view.
 For other layouts, [`view.project`](../tests/integration/object_views/README.md)
 checks whether the selected object can be exposed as bytes.
 
@@ -1222,7 +1230,7 @@ from the first unread element. To lend the whole field, use
 A shared descriptor argument may name a visible array, buffer or cursor
 field of a read-only product input. The loan leaves the product intact.
 
-For a shared `bytes` or `view<u8>` destination, `borrow.place` can also
+For a shared raw, typed octet or packed destination, `borrow.place` can
 lend all initialized octets of a named `slice<u8>`, octet array or octet
 buffer, or the unread octets of a `compact<u8>` cursor. The array, buffer
 or cursor can also be a reference. This total

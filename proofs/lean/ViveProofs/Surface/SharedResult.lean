@@ -140,7 +140,7 @@ variable {g : Checked} {q : CheckedProc} {policy : RunPolicy} {initial : Slots}
 
 /-- A shared input named by the result in the worker declaration. -/
 def named (q : CheckedProc) (dst src : Nat) : Bool :=
-  q.decl.args[dst]?.any fun r => !r.live && r.ty == .bytes &&
+  q.decl.args[dst]?.any fun r => !r.live && r.ty.readsOctets &&
     q.decl.args[src]?.any fun a => a.live && a.ty.storedByteRoot && r.roots.contains a.name
 
 private def untouched (i : Nat) : Instr → Bool

@@ -25,8 +25,8 @@ theorem State.host (h : State g s) (forms : RecordForms g.records) (shape : Host
   case shareBytes d i =>
     obtain ⟨_,_,_,_,rfl⟩ := FrameOccupancy.Composition.shared_issued run
     apply h.values.put
-    simp only [Host,Ty.sharesOctets,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at shape
-    rcases shape.1 with kind | kind <;> rw [kind] <;> exact Valid.plain rfl
+    have win := (WindowHomes.sharesOctets_read shape).1
+    cases t : g.ty d <;> rw [t] at win <;> first | contradiction | exact Valid.plain rfl
   case textEq => cases done; exact h.values
   case field d i name member j =>
     obtain ⟨ts,prod,idx⟩ := Typed.host_field_layout forms shape

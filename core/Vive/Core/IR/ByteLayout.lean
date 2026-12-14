@@ -68,6 +68,8 @@ def PackedFormat.spelling : PackedFormat → String
   | .integer layout => layout.spelling
   | .floating p b => p.spelling ++ if b then "be" else "le"
 
+instance : Hashable PackedFormat := ⟨fun f => hash f.spelling⟩
+
 def PackedFormat.layout : PackedFormat → ByteLayout
   | .packet _ => .u8
   | .integer raw => raw

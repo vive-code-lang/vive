@@ -5,36 +5,29 @@ import Vive.Core.IR.Object.Proof
 /-! Permissions of octet projections through shared storage. -/
 namespace Vive.Core.WindowHomes
 
-/-- An element loan on such a traversal resolves to immutable
-    storage. A materialized loan cannot cross between two allowed slots. -/
-theorem sharedStep_loan (source target : Ty) (sx : sharedStep source) (tx : sharedStep target)
+/-- A window on a shared traversal takes the existing octets of its
+    lender. Such an edge cannot issue a temporary region. -/
+theorem sharedStep_loan (source target : Ty) (tx : sharedStep target)
   (issue : (source.elementLoan? target records).isSome) :
     source.sharesOctets target := by
   obtain ⟨⟨n,t⟩,typed⟩ := Option.isSome_iff_exists.mp issue
   have dst := (Ty.elementLoan_spec typed).2.1
   unfold sharedStep at tx
   split at tx <;> try contradiction
+  unfold Ty.readsOctets at tx
+  split at tx <;> try contradiction
   all_goals
     simp [Ty.elementLoan?, Ty.wholeView] at typed
-    split at typed <;> simp [guard,Option.bind_eq_some] at typed
-  all_goals try contradiction
-  all_goals try solve | rw [← typed.1.1]; rfl
+    split at typed <;> simp [guard,Option.bind_eq_some,Ty.viewsElement,Ty.isByteView,eq_comm (a:=Ty.octet)] at typed
+  all_goals try solve | rw [typed.1.1]; rfl | rw [typed.1]; rfl
   all_goals
     rename_i count elem eq
-    have byte : elem = Ty.octet := by
-      first
-      | exact typed.2.1.1
-      | by_cases h : Ty.octet = elem
-        · exact h.symm
-        · exact (typed.2.1 h).1
-    rw [byte] at eq
-    unfold sharedStep at sx
-    split at sx <;> try contradiction
-    simp only [Ty.referent] at eq
-    rw [eq]; rfl
+    rw [typed.2.1] at eq
+    unfold Ty.referent at eq
+    split at eq <;> rw [eq] <;> rfl
 
 theorem sharesOctets_read (h : Ty.sharesOctets source target) : target.isWindow ∧ !target.isExclusiveView := by
-  simp only [Ty.sharesOctets,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at h
-  rcases h.1 with rfl | rfl <;> exact ⟨rfl,rfl⟩
+  unfold Ty.sharesOctets Ty.readsOctets at h
+  split at h <;> first | contradiction | exact ⟨rfl,rfl⟩
 
 end Vive.Core.WindowHomes

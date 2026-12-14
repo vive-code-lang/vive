@@ -5967,8 +5967,10 @@ A local window can name compatible lenders, for example
 declared lender. A writable window requires writable lenders.
 A [conditional between field cuts](../../core/tests/integration/object_views/access.vive)
 can infer the lenders and evaluates only the selected arm. The lenders
-can be incoming or local windows. Read-only bytes can also borrow
-from references, octet slices and tables of byte descriptors.
+can be incoming or local windows. Shared `bytes`, `view<u8>` and packed byte
+results can also borrow from references, octet slices and tables of bytes.
+Use `rows[i][..]` to reborrow a table row with another descriptor type.
+For example, `fn cells(src:u8[]):bytes<u16be>@src => src` lends the whole slice.
 Intermediate projections can end, but every named lender MUST stay live
 through the last use of `part`. A local origin cannot let a loan into
 frame-owned storage escape.
@@ -6001,11 +6003,15 @@ The durable key-value server uses anchors to enforce two different application r
 
 #### Lending bytes to a call
 
-An array or buffer of `u8`, a reference to either, or a `u8[]` can lend its initialized octets as `bytes`. A directly held exclusive array or buffer can lend `mutbytes`. The lender must stay live through the last use of any returned byte view. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use `data[first,count]` to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
+An array or buffer of `u8`, a reference to either or a `u8[]` can lend
+initialized octets as `bytes`, `view<u8>` or [packed bytes](../../core/spec/examples/packed-buffer-call.vive).
+A `compact<u8>` cursor or a reference to it lends the unread suffix.
+Shared readers may use different packed layouts on the same octets.
+A directly held exclusive array or buffer can lend the writable forms.
+A cut on the storage counts octets. For example, `data[1,3]` gives a
+`bytes<u16be>` parameter one complete cell and a trailing byte.
 
-A shared reference to a `buffer<u8>` can also lend a `view<u8>`.
-The view covers initialized elements and keeps the buffer borrowed
-until its last use.
+The lender must stay live through the last use of any returned byte view. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use `data[first,count]` to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
 
 A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `T[]` input borrows the live elements of a `buffer<T>` place. In a typed Surface call, `p.rows` or `&p.rows` supplies `p.rows[..]`, with the length read at that argument's position. The temporary slice follows the same rules for simultaneous edits and returned references as the explicit window. Use `p.rows[first,count]` to supply a shorter interval.
 

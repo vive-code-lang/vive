@@ -82,7 +82,7 @@ def HeldResult (q : CheckedProc) (i : Nat) (v : ByteView) :=
   holdsStorage q i ∧ Held v
 
 theorem HeldResult.storage (h : HeldResult q i v) :
-    q.decl.slots[i]!.ty = .bytes ∧
+    q.decl.slots[i]!.ty.readsOctets ∧
     ∃ src ∈ q.decl.args, src.name ∈ q.decl.slots[i]!.roots ∧ src.ty.storedByteRoot := by
   simpa [holdsStorage,Check.slotAt_eq] using h.1
 

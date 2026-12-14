@@ -23,7 +23,9 @@ def beneath (h : WindowHomes) (root i : Nat) : Bool :=
 termination_by i
 
 /-- Traversal may cross a shared storage edge only at an octet projection. -/
-def sharedStep (ty : Ty) := ty matches .ref _ | .slice _ | .bytes | .view false .octet
+def sharedStep : Ty → Bool
+  | .ref _ | .slice _ => true
+  | ty => ty.readsOctets
 
 /-- Only windows can carry the allocation. A reference into inline storage
     also depends on the owner, but its storage loan expires in this frame. -/

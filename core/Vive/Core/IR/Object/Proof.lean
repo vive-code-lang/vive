@@ -29,6 +29,17 @@ theorem Ty.wholeView_iff (actual formal : Ty) : actual.wholeView formal ↔
   case view edit t =>
     cases edit <;> by_cases he : t = actual.referent <;> simp [he] <;> cases actual.referent <;> rfl
 
+theorem Ty.viewsElement_iff (formal elem : Ty) : formal.viewsElement elem ↔
+    formal = .view true elem ∨ formal = .view false elem ∨ elem = .octet ∧ formal.isByteView := by
+  cases formal <;> simp [Ty.viewsElement,Ty.isByteView]
+  case view edit t => cases edit <;> simp
+
+private theorem window (ok : Ty.viewsElement formal elem) : formal.isWindow := by
+  rcases (Ty.viewsElement_iff ..).mp ok with rfl | rfl | ⟨_,view⟩
+  · rfl
+  · rfl
+  · simp [Ty.isWindow,view]
+
 private theorem loanFacts (ok : Ty.elementLoan? actual formal records = some (count,elem)) :
     formal.isWindow ∧ (count.element elem).plain ∧
     match (generalizing := false) count with
@@ -61,23 +72,12 @@ private theorem loanFacts (ok : Ty.elementLoan? actual formal records = some (co
         exact Except.ok.inj full
       · rfl
     simp only [LoanExtent.element,same]
-    refine ⟨?_,plain,source,full,?_⟩
-    · by_cases a : formal = .view true t
-      · subst formal; rfl
-      by_cases b : formal = .view false t
-      · subst formal; rfl
-      simp [Ty.isWindow,(mode a b).2]
-    · intro edit; simpa [edit] using perm
+    exact ⟨window mode,plain,source,full,fun edit => by simpa [edit] using perm⟩
   · obtain ⟨⟨rfl,plain⟩,rfl,rfl⟩ := ok
     exact ⟨rfl,by simpa [LoanExtent.element,ObjectShape.plain] using plain,rfl,rfl⟩
   · obtain ⟨mode,shape,repr,plain,rfl,eq⟩ := ok
     rw [eq] at mode repr ⊢
-    refine ⟨?_,plain,rfl,by cases e : ObjectShape.ofType records elem <;> simp_all [Except.toOption]⟩
-    by_cases yes : formal = .view true elem
-    · rw [yes]; rfl
-    by_cases read : formal = .view false elem
-    · rw [read]; rfl
-    rw [(mode yes read).2]; rfl
+    exact ⟨window mode,plain,rfl,by cases e : ObjectShape.ofType records elem <;> simp_all [Except.toOption]⟩
 
 theorem Ty.elementLoan_spec (ok : Ty.elementLoan? actual formal records = some (count,elem)) :
     actual.referent = count.sourceType elem ∧ formal.isWindow ∧ (count.element elem).plain := by

@@ -66,7 +66,7 @@ def allArgs (q : CheckedProc) : Roots := .literal :: (List.range q.decl.args.len
 /-- A new immutable image may escape through a named shared storage input. -/
 def holdsStorage (q : CheckedProc) (i : Nat) :=
   let slot := Check.slotAt q.decl i
-  slot.ty == .bytes && q.decl.args.any (fun src => slot.roots.contains src.name && src.ty.storedByteRoot)
+  slot.ty.readsOctets && q.decl.args.any (fun src => slot.roots.contains src.name && src.ty.storedByteRoot)
 
 /-- Returned byte fields respect declared loan sources. An incoming
     parameter can retain its own descriptor on either ordinary exit. -/

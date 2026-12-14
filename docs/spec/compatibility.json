@@ -858,6 +858,20 @@
       "note": "A typed child retains its mutable byte parent. A shared reborrow and the restored array both observe the edit."
     },
     {
+      "id": "packed-buffer-call",
+      "path": "core/spec/examples/packed-buffer-call.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 18,
+      "contracts": [
+        "VC-003",
+        "VC-005"
+      ],
+      "note": "A packed write into a three-octet window refuses on its second cell. A reader returned from a slice and two overlapping readers with different byte orders observe the first write."
+    },
+    {
       "id": "byte-reborrow-mixed",
       "path": "core/spec/examples/byte-reborrow-mixed.vive",
       "profile": "storage",

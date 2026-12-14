@@ -111,7 +111,8 @@ def initialType (calls : Callables) (sig : Source.Signature) (place : String →
   unless (e matches .call {text := "if word", ..} _) && !ty.contains '@' do return ty
   let some target := calls.storageType? ty | return ty
   let intermediate := target.isWindow && intermediateView e false
-  unless (target matches .bytes | .slice _) || intermediate do return ty
+  let stored := target.readsOctets
+  unless stored || (target matches .slice _) || intermediate do return ty
   let some sources := windowSources? place (fun _ _ _ => none) e {} | return ty
   let mut pending := sources.roots
   let mut anchor := sources.projected || intermediate
@@ -121,12 +122,12 @@ def initialType (calls : Callables) (sig : Source.Signature) (place : String →
     unless input.live && pending.contains input.name do continue
     let some src := input.type.bind calls.storageType? | return ty
     unless target.acceptsLoanOrigin src do return ty
-    anchor := anchor || (target == .bytes && src.storedByteRoot)
+    anchor := anchor || (stored && src.storedByteRoot)
     pending := pending.erase input.name
   for name in pending do
     let some parent := (lookup name).bind calls.storageType? | return ty
     unless target.isWindow && target.acceptsLoanOrigin parent do return ty
-    anchor := anchor || (target == .bytes && parent.storedByteRoot)
+    anchor := anchor || (stored && parent.storedByteRoot)
   return if anchor then ty ++ "@" ++ String.intercalate "|" sources.names.toList else ty
 
 def packetField? (s : Callables) (fmt : Core.PackedFormat) (key : String) : Option Core.PackedField := do
@@ -413,7 +414,7 @@ def wholeRead (s : Callables) (ty target : String) : Bool :=
 /-- A field can lend through a reference to its resident storage. -/
 @[inline] def wholeField (s : Callables) (target : Option String) (source : Unit → Option String) : Bool :=
   target.any fun t => t != "word" && (s.storageType? t).any fun dst =>
-    (dst matches .slice _ | .bytes | .view false .octet) &&
+    ((dst matches .slice _) || dst.readsOctets) &&
     ((source ()).bind s.storageType?).any fun src => wholeLoan (.ref src) dst
 
 /-- A complete cut in the descriptor's units needs no bound calculation. -/

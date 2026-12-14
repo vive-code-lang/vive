@@ -4,11 +4,11 @@ import ViveProofs.Surface.Frontend
 import Lean
 
 open ViveProofs.Surface.SharedResult
-run_cmd
-  let text := "record Row payload:u8[8]
-pub fn choose(head:&Row, rows:&slots<buffer<u8>>, use i n:word):bytes@head|rows
+run_cmd for ty in ["bytes","view<u8>","bytes<u16le>"] do
+  let text := s!"record Row payload:u8[8]
+pub fn choose(head:&Row, rows:&slots<buffer<u8>>, use i n:word):{ty}@head|rows
   if use != 0
-    whole:bytes := head.payload[..]
+    whole:{ty} := head.payload[..]
     if use == 2 return whole
     return whole[1,n]
   return rows[i][..n]"

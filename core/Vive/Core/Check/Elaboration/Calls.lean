@@ -31,10 +31,10 @@ private def opensRange (src dst : Ty) (w : Option CallWindow) : Bool :=
   | .slice _ => w.isSome || (src.referent matches .array .. | .buf .. | .compact ..)
   | _ => false
 
-/-- Reuse an existing window only at the same element type. A scalar
-    array can lend either its elements or the whole inline array. -/
+/-- Keep each packed layout distinct. An array can also lend one
+    whole object or a range of its elements. -/
 inductive LoanForm where
-  | packed | elements | place
+  | packed (layout : PackedFormat) | elements | place
   deriving DecidableEq, Hashable
 
 abbrev LoanKey := Nat × LoanForm
@@ -55,10 +55,9 @@ structure CallArgs where
 /-- Choose a descriptor for this place. Resolving the generated loan
     checks the access mode and layout of the backing storage. -/
 private def elementForm? (src dst : Ty) (w : Option CallWindow) : Option LoanForm :=
-  if PlaceOperands.lendsRange src dst then some .elements
+  if PlaceOperands.lendsRange src dst then
+    some (if let .packedBytes _ fmt := dst then .packed fmt else .elements)
   else if w.isNone && src.wholeView dst then some .place
-  else if dst.isByteView && (inline src.sliceElement?).any (· == .octet) then
-    some (if dst.isOctetView then .elements else .packed)
   else none
 
 /-- How the call passes a supplied place. The source name, ordinal

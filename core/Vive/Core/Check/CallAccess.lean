@@ -70,9 +70,12 @@ theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
 /-- A shared reference may hold an octet array or a nested allocation. -/
 def Ty.storedByteRoot (t : Ty) := t matches .ref _ | .slice .octet
 
+/-- Shared descriptors that interpret the existing octets of storage. -/
+def Ty.readsOctets (t : Ty) := t matches .bytes | .view false .octet | .packedBytes false _
+
 /-- A read-only projection can retain the lender’s octets through its loan. -/
 def Ty.sharesOctets (source target : Ty) : Bool :=
-  (target == .bytes || target == .view false .octet) && (inline source.sliceElement?).any (· == .octet)
+  target.readsOctets && (inline source.sliceElement?).any (· == .octet)
 
 def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isWindow
 
@@ -81,7 +84,7 @@ def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isW
 def Ty.acceptsLoanOrigin (target parent : Ty) : Bool :=
   if target.isWindow then
     (parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)) ||
-      (target == .bytes && (parent.storedByteRoot || parent == .slice .bytes))
+      (target.readsOctets && (parent.storedByteRoot || parent == .slice .bytes))
   else parent matches .ref _ | .slice _
 
 /-- A slice reborrows shared inputs. A window can also name a local

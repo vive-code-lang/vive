@@ -24,7 +24,7 @@ def ElementLoan (records : List Record) (actual formal : Ty) (extent : LoanExten
       (actual.isLoan = false ∨ formal.isExclusiveView = false) ∧
       (formal = Ty.view true elem ∨ formal = Ty.view false elem)
   | .buffer shape => actual = Ty.buf elem ∧ ObjectShape.ofType records elem = Except.ok shape ∧
-      shape.plain ∧ (formal = Ty.view true elem ∨ formal = Ty.view false elem ∨ elem = Ty.octet ∧ formal = Ty.mutbytes)
+      shape.plain ∧ (formal = Ty.view true elem ∨ formal = Ty.view false elem ∨ elem = Ty.octet ∧ formal.isByteView)
   | .slice => actual = Ty.slice elem ∧ formal = Ty.view false elem ∧ (ObjectShape.scalar elem).bytePlain
 
 private theorem permission (e : actual.referent = Ty.array n t) :
@@ -38,7 +38,7 @@ private theorem permission (e : actual.referent = Ty.array n t) :
       have := congrArg sizeOf eq
       simp at this
     rcases mode with rfl | rfl <;> simp [Permitted,ne,Ty.isByteView]
-  simp [Ty.elementLoan?,same,e,Permitted,guard,Option.bind_eq_some,or_assoc]
+  simp [Ty.elementLoan?,same,e,Permitted,Ty.viewsElement_iff,guard,Option.bind_eq_some,or_assoc]
   cases ObjectShape.ofType records t <;> simp [Except.toOption]
   cases actual.isLoan <;> by_cases l : formal = Ty.view true t <;> by_cases r : formal = Ty.view false t <;> simp [l,r]
 
@@ -65,7 +65,7 @@ theorem element_iff : actual.elementLoan? formal records = some (extent,t) ↔ E
       simp [Ty.elementLoan?,mode,guard,eq,desc,Except.toOption,plain,access]
   | buffer shape =>
     by_cases h : actual = Ty.buf t ∧ ObjectShape.ofType records t = Except.ok shape
-    · simp [ElementLoan,h.1,h.2,Ty.elementLoan?,Ty.wholeView_iff,Ty.referent,guard,Option.bind_eq_some]
+    · simp [ElementLoan,h.1,h.2,Ty.elementLoan?,Ty.viewsElement_iff,Ty.wholeView_iff,Ty.referent,guard,Option.bind_eq_some]
       by_cases yes : formal = .view true t <;> by_cases read : formal = .view false t <;> simp [yes, read, and_comm, Except.toOption]
     · exact ⟨fun ok => (h (Ty.elementLoan_buffer ok)).elim,fun loan => (h ⟨loan.1,loan.2.1⟩).elim⟩
   | slice =>
@@ -75,7 +75,7 @@ theorem element_iff : actual.elementLoan? formal records = some (extent,t) ↔ E
 
 /-- A shared projection retains the existing octets of the sequence. -/
 def shared (actual formal : Ty) : Bool :=
-  (formal == .bytes || formal == .view false .octet) && actual.sliceElement?.any (· == .octet)
+  (formal matches .bytes | .view false .octet | .packedBytes false _) && actual.sliceElement?.any (· == .octet)
 
 theorem shared_eq : shared actual formal = actual.sharesOctets formal := rfl
 

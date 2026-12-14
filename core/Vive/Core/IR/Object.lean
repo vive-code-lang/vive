@@ -158,6 +158,12 @@ def Ty.wholeView (actual formal : Ty) : Bool :=
   | .view _ t => (t matches .named .. | .array ..) && t == actual.referent
   | _ => false
 
+/-- Byte descriptors store octets. Packed decoding happens in the view. -/
+def Ty.viewsElement (formal elem : Ty) : Bool :=
+  match formal with
+  | .view _ t => t == elem
+  | _ => elem == .octet && formal.isByteView
+
 /-- Only unrestricted elements can cross from typed storage to a native layout.
     Slices and references lend shared access. Directly held places and buffers can lend edits. -/
 def Ty.elementLoan? (actual formal : Ty) (records : List Record) : Option (LoanExtent × Ty) := do
@@ -169,8 +175,7 @@ def Ty.elementLoan? (actual formal : Ty) (records : List Record) : Option (LoanE
   match actual.referent, actual with
   | .array n t, _ =>
     guard (!actual.isLoan || !formal.isExclusiveView)
-    guard (formal == .view true t || formal == .view false t ||
-      (t == .octet && formal.isByteView))
+    guard (formal.viewsElement t)
     let shape ← (ObjectShape.ofType records t).toOption
     guard shape.plain
     return (.fixed n (if t.isScalar then none else some shape),t)
@@ -178,7 +183,7 @@ def Ty.elementLoan? (actual formal : Ty) (records : List Record) : Option (LoanE
     guard (formal == .view false t && (ObjectShape.scalar t).bytePlain)
     return (.slice,t)
   | _, .buf t =>
-    guard (formal == .view true t || formal == .view false t || (t == .octet && formal == .mutbytes))
+    guard (formal.viewsElement t)
     let shape ← (ObjectShape.ofType records t).toOption
     guard shape.plain
     return (.buffer shape,t)

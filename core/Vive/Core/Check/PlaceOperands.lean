@@ -204,7 +204,7 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
 /-- A typed range on resident elements first borrows the same whole
     descriptor as an unprojected call. Its checked open counts elements. -/
 def lendsRange (src dst : Ty) : Bool :=
-  if let .view _ t := dst then src.sliceElement? == some t else false
+  (inline src.sliceElement?).any dst.viewsElement
 
 def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) : Builder :=
   let j := b.slots.size

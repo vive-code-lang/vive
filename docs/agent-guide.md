@@ -479,7 +479,7 @@ pub fn lengths(src:bytes cut:word) -> left right:word
 
 A `fn` infers a unique lender across field types. Choose `@src` or admit `@left|right`. Name lenders around unanchored edits of potentially owning records. Scoped positions require anchors.
 
-`fn prefix(row:&u8[4], n:word):bytes => row[..n]` and `fn first(rows:bytes[]):bytes => rows[0]` lend bytes. Inference prefers windows, then references or `u8[]`, then tables. Returned loans keep slice arguments live.
+`fn prefix(row:&u8[4], n:word):bytes<u16be> => row[..n]` lends `n` octets. `fn first(rows:bytes[]):bytes => rows[0]` lends one row. Inference prefers windows, then references or `u8[]`, then tables. Keep lenders live.
 
 Compute scalars before returning `src[start,size]`. `on fail fail src` lends the whole range. Call `read(row.flags)?` to lend an array field. To return that loan, declare `row:&Row`. `&compact<T>` lends unread elements.
 
@@ -488,10 +488,10 @@ Compute scalars before returning `src[start,size]`. `on fail fail src` lends the
 | Expression | Meaning |
 | --- | --- |
 | `src[first,count]` | Start and length. Empty windows may start at the end. `edit` lends exclusively. |
-| `src[first..stop]` | Optional bounds, exclusive stop. `..=` requires and includes `stop`. Read or write element `first+i` with `[i]`, preserving its type. |
+| `src[first..stop]` | Optional bounds, exclusive stop. `..=` requires and includes it. `[i]` accesses element `first+i` at its original type. |
 | `src.u32le[i]`, `src.u32le[@i]` | Byte offsets `4*i` and `i`. |
 | `dst.u16(order)[@at] += n` | Requires indexed byte storage. Zero selects little endian, otherwise big. Field and sum must fit. |
-| `s:bytes<u24be>` | Same indexing. `s.stride` is 3, `s.len` counts whole cells, `s.bytes` includes tails. |
+| `s:bytes<u24be>` | Accepts octet arrays and buffers. `.stride` is 3, `.len` counts whole cells, `.bytes` includes tails. |
 | `for i, v in src.u32le` | Cell index and word. Skips tails. |
 | `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells. |
 

@@ -107,8 +107,10 @@ theorem Initial.returned_mutable [ByteOrigin.Measure] (init : Initial g q.decl x
     exact ext
   have held := init.returned ret ix has
   simp only [if_neg absent] at held
-  rw [held.storage.1] at mutable
-  contradiction
+  have read := held.storage.1
+  generalize q.decl.slots[i]!.ty = ty at mutable read
+  unfold Ty.readsOctets at read
+  split at read <;> contradiction
 
 /-- At every prefix and on every exit, each original row occupies
     its original index with its original extent. -/
