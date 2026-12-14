@@ -116,7 +116,7 @@ pub fn slice_select_nth_unstable_by<P,T> edit child, policy rank
   if rank != 0 && rank != n -% 1
     zero := 0
     budget := n +% n
-    select.lt budget budget n word.max budget
+    budget = if budget < n then word.max else budget
     child_select_range .. zero n rank budget ?
     return
   wanted := if rank == 0 then 0 else 2
