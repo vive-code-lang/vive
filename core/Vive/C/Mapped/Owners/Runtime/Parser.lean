@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Owners.Runtime.Model
 import Vive.C.Copying.Parser
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Reader
 
 /-! Parse the complete allocator, both forwarding functions and the
 drop sequence from the supplied header. The selected observation
@@ -10,7 +10,7 @@ The target represents size_t by an unsigned 64-bit word. -/
 namespace Vive.C.Mapped.Owners.Runtime.Parser
 
 open Scalar (Tokens)
-open Scalar.Header (consume complete functionTokens)
+open Read (skip after arg)
 
 private def expand : Tokens → Tokens
   | .name "sizeof" :: .symbol "(" :: .name "uint64_t" :: .symbol ")" :: rest => .unsigned 8 :: expand rest
@@ -20,51 +20,40 @@ private def expand : Tokens → Tokens
   | t :: rest => t :: expand rest
   | [] => []
 
-private def expression := Scalar.Parser.expression {}
+private def check : Read Scalar.Expr := arg "if (" <* skip ") return false;"
 
-private def check (ts : Tokens) : Option (Scalar.Expr × Tokens) := do
-  let (e,ts) ← (consume "if (" ts).bind expression
-  return (e,← consume ") return false;" ts)
-
-private def test (ts : Tokens) : Option (Scalar.Expr × Tokens) := do
+private def test : Read Scalar.Expr := fun ts => do
   let (head,_::rest) := ts.span (· != .symbol "?") | none
-  let (e,[]) ← expression head | none
-  return (e,rest)
+  return (← Read.complete (Scalar.Parser.expression {}) head,rest)
 
-private def flavor : String → Option Flavor
-  | "VV_OVERWRITE_ALLOC" => some .overwrite
-  | "vv_payload_calloc" => some .zeroed
-  | _ => none
+private def call : Read Request := do
+  let mode ← (skip "VV_OVERWRITE_ALLOC" *> pure Flavor.overwrite) <|>
+    (skip "vv_payload_calloc" *> pure Flavor.zeroed)
+  let n ← arg "("
+  let s ← arg ","
+  skip ")"
+  return ⟨mode,n,s⟩
 
-private def call (ts : Tokens) : Option (Request × Tokens) := do
-  let .name name :: .symbol "(" :: ts := ts | none
-  let (n,.symbol "," :: ts) ← expression ts | none
-  let (s,.symbol ")" :: ts) ← expression ts | none
-  return (⟨← flavor name,n,s⟩,ts)
-
-private def publishedLength (ts : Tokens) : Option Scalar.Expr := do
-  let (length,ts) ← (consume "*out = (vv_owner){.data = data, .len =" ts).bind expression
-  complete "}; return true; }" ts
-  return length
+private def publishedLength : Read Scalar.Expr :=
+  arg "*out = (vv_owner){.data = data, .len =" <* skip "}; return true;"
 
 private def formals := "vv_owner *out, uint64_t words"
 
-def allocate (header : String) : Option Acquire := do
-  let raw ← functionTokens header "vv_owner_allocate" (formals ++ ", bool overwritten")
-  let (limit,ts) ← check (expand raw)
-  let (nonempty,ts) ← (consume "uint64_t *data =" ts).bind test
-  let (use_,ts) ← (consume "(uint64_t*) vv_allocation_result(" ts).bind test
-  let (yes,.symbol ":" :: ts) ← call ts | none
-  let (no,ts) ← call ts
-  let (bad,ts) ← (consume ") : NULL;" ts).bind check
-  let length ← publishedLength ts
-  return ⟨limit,nonempty,use_,yes,no,bad,length⟩
+def allocate (header : String) : Option Acquire :=
+  Read.function header "bool" "vv_owner_allocate" (formals ++ ", bool overwritten") do
+    modify expand
+    let limit ← check
+    let nonempty ← after "uint64_t *data =" test
+    let use_ ← after "(uint64_t*) vv_allocation_result(" test
+    let yes ← call
+    let no ← after ":" call
+    let bad ← after ") : NULL;" check
+    return ⟨limit,nonempty,use_,yes,no,bad,← publishedLength⟩
 
-private def wrapper (header name : String) : Option Bool := do
-  let ts ← functionTokens header name formals
-  let .name mode :: rest ← consume "return vv_owner_allocate(out,words," ts | none
-  complete "); }" rest
-  if mode == "true" then some true else if mode == "false" then some false else none
+private def wrapper (header name : String) : Option Bool :=
+  Read.function header "bool" name formals do
+    skip "return vv_owner_allocate(out,words,"
+    (skip "true);" *> pure true) <|> (skip "false);" *> pure false)
 
 private def profile (observe : Bool) (line : String) := if line == "#ifdef VV_OBSERVE_OWNERS" then some observe else none
 
@@ -73,42 +62,35 @@ private def layout (observe : Bool) (header : String) : Option Unit :=
   Scalar.Header.structLayout header "vv_owner" ("uint64_t *data; size_t len;" ++ extra) (profile observe)
 
 private def receipt (observe : Bool) (header : String) : Option Unit := do
-  let ts ← functionTokens header "vv_owner_receipt" "vv_owner *owner" "void" (profile observe)
+  let ts ← Scalar.Header.functionTokens header "vv_owner_receipt" "vv_owner *owner" "void" (profile observe)
   let cb := if observe then "if (owner->issued) vv_rt_record_receipt(owner->bank, owner->epoch);" else ""
-  complete (cb ++ "(void)owner; }") ts
+  Scalar.Header.complete (cb ++ "(void)owner; }") ts
 
-private def release : Tokens → Option (List Action)
-  | [.symbol "}"] => some []
-  | .name "vv_owner_receipt" :: .symbol "(" :: .name "owner" :: .symbol ")" :: .symbol ";" :: rest => do
-    return .receipt :: (← release rest)
-  | .name "VV_FREE" :: .symbol "(" :: .name "owner" :: .symbol "->" :: .name "data" :: .symbol ")" :: .symbol ";" :: rest => do
-    return .free :: (← release rest)
-  | .name "owner" :: .symbol "->" :: .name "data" :: .symbol "=" :: .name "NULL" :: .symbol ";" :: rest => do
-    return .clearPointer :: (← release rest)
-  | .name "owner" :: .symbol "->" :: .name "len" :: .symbol "=" :: .number 0 :: .symbol ";" :: rest => do
-    return .clearLength :: (← release rest)
-  | _ => none
+private def release : Read Action :=
+  (skip "vv_owner_receipt(owner);" *> pure .receipt) <|>
+  (skip "VV_FREE(owner->data);" *> pure .free) <|>
+  (skip "owner->data = NULL;" *> pure .clearPointer) <|>
+  (skip "owner->len = 0;" *> pure .clearLength)
 
-def index (header : String) : Option Scalar.Expr := do
-  let ts ← functionTokens header "vv_word_index" "uint64_t offset" "size_t"
-  let (e,rest) ← expression (expand (← consume "return" ts))
-  complete ";}" rest
-  return e
+def index (header : String) : Option Scalar.Expr :=
+  Read.function header "size_t" "vv_word_index" "uint64_t offset" do
+    modify expand
+    arg "return" <* skip ";"
 
-def supply (header : String) : Option Supply := do
-  let ts ← functionTokens header "vv_owner_from" "vv_owner *out, const uint64_t *words, size_t count"
-  let (nonempty,ts) ← (consume "uint64_t *data = NULL; if (" (expand ts)).bind expression
-  let (limit,ts) ← (consume "){" ts).bind check
-  let (bytes,ts) ← (consume "uint64_t bytes =" ts).bind expression
-  let (failed,ts) ← (consume "; data = (uint64_t *)vv_allocation_result(vv_payload_alloc(bytes));" ts).bind check
-  let ts ← consume "vv_copy_disjoint_elements(data,words,count,sizeof *words); }" ts
-  let length ← publishedLength ts
-  return ⟨nonempty,limit,bytes,failed,length⟩
+def supply (header : String) : Option Supply :=
+  Read.function header "bool" "vv_owner_from" "vv_owner *out, const uint64_t *words, size_t count" do
+    modify expand
+    let nonempty ← arg "uint64_t *data = NULL; if ("
+    let limit ← after "){" check
+    let bytes ← arg "uint64_t bytes ="
+    let failed ← after "; data = (uint64_t *)vv_allocation_result(vv_payload_alloc(bytes));" check
+    skip "vv_copy_disjoint_elements(data,words,count,sizeof *words); }"
+    return ⟨nonempty,limit,bytes,failed,← publishedLength⟩
 
 def library (observe : Bool) (header : String) : Option Library := do
   layout observe header
   receipt observe header
-  let drop ← functionTokens header "vv_owner_drop" "vv_owner *owner" "void"
-  return ⟨← index header,← supply header,← Copying.read header,← allocate header,← wrapper header "vv_owner_new",← wrapper header "vv_owner_overwrite",observe,← release drop⟩
+  let drop ← Read.function header "void" "vv_owner_drop" "vv_owner *owner" (Read.many release)
+  return ⟨← index header,← supply header,← Copying.read header,← allocate header,← wrapper header "vv_owner_new",← wrapper header "vv_owner_overwrite",observe,drop⟩
 
 end Vive.C.Mapped.Owners.Runtime.Parser

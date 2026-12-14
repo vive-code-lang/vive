@@ -3,6 +3,7 @@ import Vive.C.Objects.Headers
 import Vive.C.Mapped.Declarations
 import Vive.C.Resources.Types
 import Vive.Core.Native.CSignatures
+import Vive.Source.Rows
 
 /-! Locate declarations in mixed sections with object layout checks.
 The object reader recognizes the guard and its layout checks before its typedef enters the token stream. -/
@@ -82,7 +83,7 @@ private def partition : Nat → List String → Option (List String)
 
 private def split? (text : String) : Option (List String) := do
   guard (text.contains '#')
-  let lines := text.splitOn "\n"
+  let lines := (Source.Rows.fields text).toList
   partition lines.length lines
 
 /-- Keep every original byte. The supported preprocessing groups put the

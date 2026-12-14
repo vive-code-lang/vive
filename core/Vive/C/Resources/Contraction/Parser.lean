@@ -1,15 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Contraction.Model
 import Vive.C.Resources.Header
+import Vive.C.Reader
 
 /-! Read the complete target expression, guarded free, and reallocation
 through the returned pointer in the runtime header. -/
 namespace Vive.C.Resources.Contraction
 
-open Scalar (Tokens)
-open Scalar.Header (consume complete functionTokens)
+open Read (skip after)
 
-private def field : Tokens → Option (Field × Tokens)
+private def field : Read Field
   | .name "floor" :: ts => some (.floor,ts)
   | .name "target" :: ts => some (.target,ts)
   | .name "stride" :: ts => some (.stride,ts)
@@ -17,30 +17,25 @@ private def field : Tokens → Option (Field × Tokens)
   | .name "buf" :: .symbol "->" :: .name "cap" :: ts => some (.capacity,ts)
   | _ => none
 
-private def after (text : String) (ts : Tokens) := (consume text ts).bind field
+@[inline] private def term (s : String) := after s field
 
-private def bound (header : String) : Option Bound := do
-  let ts ← functionTokens header "vv_buffer_shrink_target" "const vv_buffer *buf, uint64_t floor" "size_t"
-  let (ceiling,ts) ← after "if (floor >=" ts
-  let (kept,ts) ← after ") return" ts
-  let (live,ts) ← after "; return floor >" ts
-  let (high,ts) ← after "? (size_t)" ts
-  let (low,ts) ← after ":" ts
-  complete "; }" ts
-  return ⟨ceiling,kept,live,high,low⟩
+private def bound (header : String) : Option Bound :=
+  Read.function header "size_t" "vv_buffer_shrink_target" "const vv_buffer *buf, uint64_t floor" do
+    let r : Bound := ⟨← term "if (floor >=", ← term ") return", ← term "; return floor >", ← term "? (size_t)", ← term ":"⟩
+    skip ";"
+    return r
 
 def parse (header : String) : Option Library := do
   let select ← bound header
-  let ts ← functionTokens header "vv_buffer_shrink_to" "vv_buffer *buf, uint64_t floor, size_t stride"
-  let ts ← consume "size_t target = vv_buffer_shrink_target(buf, floor);" ts
-  let (same,ts) ← after "if (target ==" ts
-  let (discard,ts) ← after ") return true; if (!" ts
-  let ts ← consume ") { vv_buffer_free(buf); return true; }" ts
-  let (count,ts) ← after "void *data = vv_allocation_result(VV_REALLOC(buf->data," ts
-  let (width,ts) ← after "*" ts
-  let (published,ts) ← after ")); if (!data) return false; buf->data = data; buf->cap =" ts
-  complete "; return true; }" ts
-  return ⟨select,same,discard,count,width,published⟩
+  Read.function header "bool" "vv_buffer_shrink_to" "vv_buffer *buf, uint64_t floor, size_t stride" do
+    let same ← term "size_t target = vv_buffer_shrink_target(buf, floor); if (target =="
+    let discard ← term ") return true; if (!"
+    skip ") { vv_buffer_free(buf); return true; }"
+    let count ← term "void *data = vv_allocation_result(VV_REALLOC(buf->data,"
+    let width ← term "*"
+    let published ← term ")); if (!data) return false; buf->data = data; buf->cap ="
+    skip "; return true;"
+    return ⟨select,same,discard,count,width,published⟩
 
 def checked (header : String) := parse header == some expected
 

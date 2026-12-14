@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Storage
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Reader
 
 /-! Read the generated traversal of a contiguous buffer, a two-interval
 compaction cursor or a sparse store with occupancy bytes. Retain the
@@ -9,41 +9,36 @@ namespace Vive.C.Resources
 
 open Scalar (Tokens)
 open Scalar.Header (consume)
+open Read (skip after equal)
 
 structure Call where
   callee : String
   cast : String
   deriving Repr,DecidableEq
 
-private def invocation (area index : String) (ts : Tokens) : Option (Call × Tokens) := do
-  let .name callee :: ts := ts | none
-  let .name cast :: ts ← consume "(&(((" ts | none
-  let ts ← consume ("*)" ++ area ++ ".data)[" ++ index ++ "]));") ts
-  return (⟨callee,cast⟩,ts)
+private def invocation (area index : String) : Read Call := do
+  let callee ← Read.named
+  let cast ← after "(&(((" Read.named
+  skip ("*)" ++ area ++ ".data)[" ++ index ++ "]));")
+  return ⟨callee,cast⟩
 
-def bufferLoop (ts : Tokens) : Option (Call × Tokens) := do
-  let ts ← consume "while (p->len) {" ts
-  let (visit,ts) ← invocation "(*p)" "--p->len" ts
-  return (visit,← consume "}" ts)
+def bufferLoop : Read Call :=
+  after "while (p->len) {" (invocation "(*p)" "--p->len") <* skip "}"
 
-private def occupied (predicate : String) (ts : Tokens) : Option (Call × Tokens) := do
-  let ts ← consume ("if (p->len) { for (size_t i = p->cap; i-- > 0;) if (" ++ predicate ++ ") {") ts
-  let (visit,ts) ← invocation "(*p)" "i" ts
-  return (visit,← consume "} }" ts)
+private def occupied (predicate : String) : Read Call := do
+  skip ("if (p->len) { for (size_t i = p->cap; i-- > 0;) if (" ++ predicate ++ ") {")
+  invocation "(*p)" "i" <* skip "} }"
 
 def slotsLoop := occupied "p->used[i]"
 
-def runsLoop (ts : Tokens) : Option (Call × Tokens) := do
-  let (visit,tail) ← occupied "vv_slots_has_runs(p, i)" ts
-  return (visit,← consume "vv_slots_free(p);" tail)
+def runsLoop : Read Call := occupied "vv_slots_has_runs(p, i)" <* skip "vv_slots_free(p);"
 
-private def cursor (ts : Tokens) : Option (Call × Tokens) := do
-  let ts ← consume "for (size_t i = p->storage.len; i-- > p->read;) {" ts
-  let (a,ts) ← invocation "p->storage" "i" ts
-  let ts ← consume "} for (size_t i = p->kept; i-- > 0;) {" ts
-  let (b,ts) ← invocation "p->storage" "i" ts
-  guard (a = b)
-  return (a,← consume "}" ts)
+private def cursor : Read Call := do
+  let visit := invocation "p->storage" "i"
+  let a ← after "for (size_t i = p->storage.len; i-- > p->read;) {" visit
+  equal (after "} for (size_t i = p->kept; i-- > 0;) {" visit) a
+  skip "}"
+  return a
 
 def Kind.finish : Kind → String
   | .buffer => "vv_buffer_free(p);"
@@ -54,13 +49,10 @@ def cellFree (ptr : String) := "vv_buffer_free(&(vv_buffer){" ++ ptr ++ ",1,1});
 
 def cellVisit := invocation "(*p)" "0"
 
-def cell (ts : Tokens) : Option (Option Call × Tokens) := do
-  if let some tail := consume (cellFree "p->data") ts then return (none,tail)
-  let (call,ts) ← cellVisit ts
-  return (some call,← consume (cellFree "p->data") ts)
+def cell : Read (Option Call) := optional cellVisit <* skip (cellFree "p->data")
 
 def storage (ts : Tokens) : Option (Kind × Option Call × Tokens) :=
-  let checked := fun (k : Kind) (parse : Tokens → Option (Call × Tokens)) => do
+  let checked := fun (k : Kind) (parse : Read Call) => do
     let (visit,rest) ← parse ts
     pure (k,some visit,← consume k.finish rest)
   match ts with

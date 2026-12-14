@@ -2,6 +2,7 @@
 import Vive.C.Service.Body.Parser.Bytes
 import Vive.C.Service.Profile
 import Vive.C.TranslationUnit
+import Vive.Source.Delimited
 
 /-! The source texts selected by preprocessing, before interpreting
 labels and types. Identical selected inputs share the complete
@@ -20,7 +21,9 @@ private def quoted : List String → Option Tokens
 
 def sourceLines (text : String) : Option (List String) := do
   let hint := "#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif"
-  let src ← Scalar.Lexer.functionSource (text.replace hint "")
+  let src ← if text.contains '#' then
+      Scalar.Lexer.functionSource (text.replace hint "")
+    else pure text
   Preprocessor.sourceLines src
 
 def fromLines (profile : Profile) (src : Option (List String)) : Option String := do
@@ -30,7 +33,7 @@ def fromLines (profile : Profile) (src : Option (List String)) : Option String :
 def original (profile : Profile) (text : String) : Option String :=
   fromLines profile (sourceLines text)
 
-def tokens (raw : String) := quoted (raw.splitOn "\"")
+def tokens (raw : String) := quoted (Source.splitFields raw '"')
 
 def lex (text : String) (profile : Vive.C.Service.Profile := {}) := (original profile text).bind tokens
 

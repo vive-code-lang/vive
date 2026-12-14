@@ -24,7 +24,7 @@ structure Function where
   labels : Labels
 
 private def parseBlocks (signature source : String) : Option Function := do
-  let body ← tokensAt (source.splitOn "\n") signature
+  let body ← tokensAt (Source.Rows.fields source).toList signature
   let packet := fun ts => Objects.Parser.packet ts
   let (prologue,rest) ← packet body
   let blocks ← Scalar.Parser.labelledBlocks packet rest

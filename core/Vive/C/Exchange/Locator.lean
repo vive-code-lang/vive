@@ -19,7 +19,7 @@ theorem origin {label : String} (chosen : readAt unit profile signature label = 
   exact ⟨text,mem,labels,ts,f,l,got⟩
 
 def sparseHas (header : String) : Bool :=
-  let actual := Service.Runtime.Parser.chunk (header.splitOn "\n") "static inline bool vv_slots_has("
+  let actual := Service.Runtime.Parser.chunk (Source.Rows.fields header).toList "static inline bool vv_slots_has("
   let body := "static inline bool vv_slots_has(const vv_slots *s, uint64_t i) { return i < s->cap && s->used[i]; }"
   actual.isSome && actual == Scalar.Lexer.tokenize body
 

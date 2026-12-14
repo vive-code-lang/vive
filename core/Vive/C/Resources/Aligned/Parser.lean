@@ -1,54 +1,53 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Aligned.Model
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Reader
 
 /-! Read the cutoff, byte-size preflight, allocation, pointer
 adjustment and saved-base operations before the return or free. -/
 namespace Vive.C.Resources.Aligned
 
-open Scalar (Tokens)
-open Scalar.Header (functionTokens consume complete)
+open Read (skip after)
 
-private def field : Tokens → Option (Field × Tokens)
+private def field : Read Field
   | .name "bytes" :: ts => some (.bytes,ts)
   | .name "extra" :: ts => some (.extra,ts)
   | .name "alignment" :: ts => some (.alignment,ts)
   | .name "sizeof" :: .name "base" :: ts => some (.pointer,ts)
-  | ts => (consume "sizeof(void *)" ts).map (.pointer,·)
+  | ts => (Scalar.Header.consume "sizeof(void *)" ts).map (.pointer,·)
 
-private def get (text : String) (ts : Tokens) := (consume text ts).bind field
+@[inline] private def term (s : String) := after s field
 
-private def number (ts : Tokens) : Option (UInt64 × Tokens) := do
-  let .symbol "-" :: .number n :: ts := ts | none
+private def reduction : Read UInt64 := do
+  let n ← after "-" Read.number
   guard (n < 2^64)
-  return (n.toUInt64,ts)
+  return n.toUInt64
 
-private def move (ts : Tokens) : Option (Field × Field × UInt64 × Field) := do
-  let (gap,ts) ← get ")); if (!base) return NULL; unsigned char *data = (unsigned char *)base +" ts
-  let (mask,ts) ← get "; data += (-(uintptr_t)data) & (" ts
-  let (low,ts) ← number ts
-  let (slot,ts) ← get "); memcpy(data -" ts
-  complete ", &base, sizeof base); return data; }" ts
-  return (gap,mask,low,slot)
+private def layout : Read (Field × Field × UInt64 × Field) := do
+  let gap ← term ")); if (!base) return NULL; unsigned char *data = (unsigned char *)base +"
+  let mask ← term "; data += (-(uintptr_t)data) & ("
+  let low ← reduction
+  let save ← term "); memcpy(data -"
+  skip ", &base, sizeof base); return data;"
+  return (gap,mask,low,save)
 
-private def allocate (header : String) : Option Allocate := do
-  let ts ← functionTokens header "*vv_object_allocate" "size_t bytes, size_t alignment" "void"
-  let (base,ts) ← get "if (alignment <= _Alignof(max_align_t)) return vv_allocation_result(VV_REALLOC(NULL," ts
-  let (more,ts) ← get ")); size_t extra = sizeof(void *) +" ts
-  let (sub,ts) ← number ts
-  let (size,ts) ← get "; if (" ts
-  let (available,ts) ← get "> SIZE_MAX -" ts
-  let (n,ts) ← get ") return NULL; void *base = vv_allocation_result(VV_REALLOC(NULL," ts
-  let (addend,ts) ← get "+" ts
-  let (gap,mask,low,save) ← move ts
-  return ⟨base,more,sub,size,available,n,addend,gap,mask,low,save⟩
+private def allocate (header : String) : Option Allocate :=
+  Read.function header "void" "*vv_object_allocate" "size_t bytes, size_t alignment" do
+    let base ← term "if (alignment <= _Alignof(max_align_t)) return vv_allocation_result(VV_REALLOC(NULL,"
+    let more ← term ")); size_t extra = sizeof(void *) +"
+    let sub ← reduction
+    let size ← term "; if ("
+    let available ← term "> SIZE_MAX -"
+    let n ← term ") return NULL; void *base = vv_allocation_result(VV_REALLOC(NULL,"
+    let addend ← term "+"
+    let (gap,mask,low,save) ← layout
+    return ⟨base,more,sub,size,available,n,addend,gap,mask,low,save⟩
 
-private def deallocate (header : String) : Option Deallocate := do
-  let ts ← functionTokens header "vv_object_deallocate" "void *data, size_t bytes, size_t alignment" "void"
-  let (tested,ts) ← get "(void)bytes; void *base = data; if (" ts
-  let (before,ts) ← get "> _Alignof(max_align_t)) memcpy(&base, (unsigned char *)data -" ts
-  complete ", sizeof base); VV_FREE(base); }" ts
-  return ⟨tested,before⟩
+private def deallocate (header : String) : Option Deallocate :=
+  Read.function header "void" "vv_object_deallocate" "void *data, size_t bytes, size_t alignment" do
+    let tested ← term "(void)bytes; void *base = data; if ("
+    let before ← term "> _Alignof(max_align_t)) memcpy(&base, (unsigned char *)data -"
+    skip ", sizeof base); VV_FREE(base);"
+    return ⟨tested,before⟩
 
 def parse (header : String) : Option Program := do return ⟨← allocate header,← deallocate header⟩
 
