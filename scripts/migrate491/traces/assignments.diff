@@ -159,3 +159,13 @@
    | .assignment i => do
      let arms ← Conditional.arms path (line.extract (i+1) line.size) (line.extract 0 (i+1))
      return ⟨arms,.complete⟩
+@@ -237,4 +246,8 @@
+   | .block t | .binding t => failAt path t.toSite "S_SYNTAX" s!"expected a complete statement after {line[pos]!.text}"
+-  | _ =>
++  | _ => do
++    if line.any (·.text == ";") then
++      let marker := line[pos]!
++      let at_ := Lean.toJson (path,marker.line,marker.column)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "inline_statement",at_,.null]).compress)
+     let site := line[0]!.toSite
+     -- Keep the leading 'else' in the header. A later 'then' is a separator.

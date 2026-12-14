@@ -107,10 +107,17 @@ def _group_types(src, tokens, types, end, pad):
 
 
 def _statements(src, rows, labels):
-    """Split at observed jump labels and at statement separators."""
+    """Split at labels and separators in the block chosen by the draft."""
+    arms = {at for at, _ in src.trace("inline_statement")}
     for row in rows:
         start = 0
+        child = None
         for i, t in enumerate(row):
+            if t.start in arms and i + 1 < len(row):
+                start = i + 1
+                lead = src.text[src.offset(t.line):t.start]
+                child = expand_arm(src, row, start, lead)
+                continue
             label = t.start in labels and t.text == ":"
             if not label and t.text != ";":
                 continue
@@ -119,7 +126,7 @@ def _statements(src, rows, labels):
             start = i + 1
             if start < len(row) and t.line == row[start].line:
                 lead = src.text[src.offset(t.line):t.start]
-                pad = lead[:len(lead) - len(lead.lstrip())]
+                pad = child or lead[:len(lead) - len(lead.lstrip())]
                 gap = src.text[t.end:row[start].start].rstrip()
                 src.replace(t.end if label else t.start, row[start].start, gap + "\n" + pad)
         if start < len(row):

@@ -3,10 +3,8 @@ resource Pair one two:word
 places small:u8 wide:word
 
 fn probe(n:word):word
-  if n == 0
-    extra = 6
-  else
-    extra = n - 1
+  if n == 0 then first := 6; extra = first
+  else previous := n - 1; extra = previous
   extra := extra + 1
   let row:Row = Row(255), small? wide = 255
   count = ..row
