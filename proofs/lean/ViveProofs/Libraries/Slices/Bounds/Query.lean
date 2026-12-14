@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Resident.Transfers
 import ViveProofs.Libraries.Slices.Bounds.Worker
 import ViveProofs.Libraries.Slices.Parameter
 import ViveProofs.Libraries.Slices.Contains
@@ -28,19 +29,19 @@ end Bounds
 namespace Binary
 
 def code (lower compare : String) : List Instr :=
-  [.step (.call lower [] [0, 1, 2] []) 1 12,
-   .step (.len 5 0) 2 2,
-   .step (.cmp .lt (.reg 2) (.reg 5)) 3 9,
-   .step (.borrowCell 4 0 (.reg 2)) 4 11,
-   .step (.set 3 (.lit 1)) 5 5,
-   .step (.call compare [] [4, 1, 3] []) 6 6,
-   .step (.select .eq 3 (.reg 3) (.lit 1) (.lit 1) (.lit 0)) 7 7,
-   .step (.drop 4) 8 8,
+  [.step (.call lower [] [0, 1, 2] []) 1 11,
+   .step (.len 4 0) 2 2,
+   .step (.cmp .le (.reg 4) (.reg 2)) 3 5,
+   .step (.set 3 (.lit 0)) 4 4,
    .ret true,
-   .step (.set 3 (.lit 0)) 10 10,
+   .step (.borrowCell 5 0 (.reg 2)) 6 10,
+   .step (.set 3 (.lit 1)) 7 7,
+   .step (.call compare [] [5, 1, 3] []) 12 12,
+   .step (.select .eq 3 (.reg 3) (.lit 1) (.lit 1) (.lit 0)) 9 9,
    .ret true,
-   .step (.drop 2) 12 12,
-   .ret false]
+   .step (.drop 2) 11 11,
+   .ret false,
+   .step (.endLoans [5]) 8 8]
 
 structure Worker (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) where
   lower : Target p
@@ -80,24 +81,23 @@ theorem run (g : Worker rs p q ty) (valid : v.Valid g.key) (ready : g.key.Ready 
     obtain ⟨_,i,ran,bound⟩ := Bounds.Named.run g.bound valid ready
     refine At.call g.lower (b.site 0) (·.set 2 (reg i)) ran rfl (restore_set rfl) ?_
     refine length (b.site 1) (v := v) rfl ?_
-    refine At.lt (b.site 2) (Nat.lt_of_le_of_lt bound.limit v.sized) v.sized rfl rfl ?_ ?_
+    refine Resident.testLE (b.site 2) v.sized (Nat.lt_of_le_of_lt bound.limit v.sized) rfl rfl ?_ ?_
+    · intro end_
+      refine At.set (b.site 3) 0 rfl ?_
+      exact At.finish (b.site 4) (args v x (reg i) (word 0)) rfl ⟨i,false,rfl,rfl,rfl,bound,by simp [Nat.not_lt.mpr end_]⟩
     · intro inside
-      refine fetch (b.site 3) inside rfl rfl ?_
-      refine At.set (b.site 4) 1 rfl ?_
-      refine g.bound.worker.invoke (b.site 5) (valid i inside) ready rfl (fun _ => rfl) ?_
+      refine fetch (b.site 5) inside rfl rfl ?_
+      refine At.set (b.site 6) 1 rfl ?_
+      refine g.bound.worker.invoke (b.site 7) (valid i inside) ready rfl (fun _ => rfl) ?_
       intro r answer
-      refine At.selectEq (b.site 6) r 1 0 rfl rfl rfl ?_ ?_
+      refine At.clear (b.site 12) 5 rfl ?_
+      refine At.selectEq (b.site 8) r 1 0 rfl rfl rfl ?_ ?_
       · intro eq
         have same : g.key.same (v.read i) x := answer.tied.mp eq
-        refine Resident.dropRef (b.site 7) (v.read i) rfl ?_
-        exact At.finish (b.site 8) (args v x (reg i) (word 1)) rfl ⟨i,true,rfl,rfl,rfl,bound,by simp [same,inside]⟩
+        exact At.finish (b.site 9) (args v x (reg i) (word 1)) rfl ⟨i,true,rfl,rfl,rfl,bound,by simp [same,inside]⟩
       · intro diff
         have no : ¬g.key.same (v.read i) x := fun yes => diff (answer.tied.mpr yes)
-        refine Resident.dropRef (b.site 7) (v.read i) rfl ?_
-        exact At.finish (b.site 8) (args v x (reg i) (word 0)) rfl ⟨i,false,rfl,rfl,rfl,bound,by simp [no]⟩
-    · intro none_
-      refine At.set (b.site 9) 0 rfl ?_
-      exact At.finish (b.site 10) (args v x (reg i) (word 0)) rfl ⟨i,false,rfl,rfl,rfl,bound,by simp [none_]⟩
+        exact At.finish (b.site 9) (args v x (reg i) (word 0)) rfl ⟨i,false,rfl,rfl,rfl,bound,by simp [no]⟩
   obtain ⟨fuel,_,_,_,ran,i,b,rfl,rfl,rfl,yes⟩ := out
   exact ⟨fuel,i,b,ran,yes⟩
 

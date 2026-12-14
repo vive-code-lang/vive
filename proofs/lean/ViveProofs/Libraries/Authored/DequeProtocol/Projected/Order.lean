@@ -10,11 +10,11 @@ open Vive.Core Reference Library IndexedSort
 open scoped WordDeque.Transfer.Loop
 
 private def code (project : String) (fallible : Bool) (compare : String) : List Instr :=
-  [.step (.call project [] [0,1,3] []) 1 (if fallible then 6 else 1),
+  [.step (.call project [] [0,1,3] []) 1 (if fallible then 5 else 1),
    .step (.borrow 5 3 ⟨false,[]⟩) 2 2,
    .step (.set 4 (.lit 1)) 3 3,
-   .step (.call compare [] [5,2,4] []) 4 4,
-   .step (.drop 5) 5 5,.ret true,.ret false]
+   .step (.call compare [] [5,2,4] []) 6 6,
+   .ret true,.ret false,.step (.endLoans [5]) 4 4]
 
 structure Kernel (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) where
   project : Target p
@@ -24,7 +24,7 @@ structure Kernel (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) wh
 def inspect (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) : Option (Kernel rs p q ty) := do
   let project ← target p q 0
   let some (.step _ _ no) := (q.code[0]? : Option Instr) | none
-  let fallible := no == 6
+  let fallible := no == 5
   let compare ← Slices.Keyed.inspect .order (code project.name fallible) 1 3 rs p q ty
   return ⟨project,fallible,compare⟩
 
@@ -47,8 +47,8 @@ theorem refused (bad : g.fallible) (run_ : delivered g pol item s t none) :
   obtain ⟨n,h⟩ := run_
   let b := g.compare.body
   let f := frame item needle t none none none
-  have stop : Returns p pol 1 ⟨q,if g.fallible then 6 else 1,f⟩ t.mem false (fields t.policy item needle none none) t.mem := by
-    rw [if_pos bad]; exact ⟨f,ret (b.site 6),rfl⟩
+  have stop : Returns p pol 1 ⟨q,if g.fallible then 5 else 1,f⟩ t.mem false (fields t.policy item needle none none) t.mem := by
+    rw [if_pos bad]; exact ⟨f,ret (b.site 5),rfl⟩
   rw [Machine.frame,entry_vacant_locals b.vacant]
   exact ⟨_,g.project.call (s:=start) (b.site 0) rfl h (Nat.le_refl _) (by restoreDeque) stop⟩
 
@@ -67,12 +67,8 @@ theorem ranked (k : Key g.compare.key needle) (ready : g.compare.key.Ready needl
       .ok ⟨true,f none loan,t.mem⟩ := rfl
   have set_ : runOp pol (f none loan) t.mem (.set 4 (.lit 1)) =
       .ok ⟨true,f (some 1) loan,t.mem⟩ := rfl
-  have drop : runOp pol (f k.order loan) t.mem (.drop 5) =
-      .ok ⟨true,f k.order none,t.mem⟩ := by
-    change Except.ok (Effect.mk true _ (Reference.release (.reference _) _)) = _
-    rw [Reference.release]; rfl
-  have finish : Returns p pol 2 ⟨q,4,f k.order loan⟩ t.mem true out t.mem :=
-    ⟨_,(step (b.site 4) drop).trans (ret (b.site 5)),rfl⟩
+  have finish : Returns p pol 2 ⟨q,6,f k.order loan⟩ t.mem true out t.mem :=
+    ⟨f k.order none,(step (b.site 6) rfl).trans (ret (b.site 4)),rfl⟩
   have compare := g.compare.helper.call (s:=f (some 1) loan) (b.site 3)
     rfl compared (Nat.le_refl _) (by restoreDeque) finish
   have after := compare.before ((step (b.site 1) borrow).trans (step (b.site 2) set_))

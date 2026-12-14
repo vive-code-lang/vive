@@ -22,9 +22,7 @@ pub method settle_deque_key<P,K:ord>(policy:P key:K) ok policy err policy
 
 fn deque_project_order<P,T,K:ord> edit policy, item:&T needle -> key:K, order
   invoke project_deque_key .. ?
-  view := &key
-  ref.cmp order view needle
-  drop(view)
+  ref.cmp(order, &key, needle)
 
 # A stateful settlement consumes every projected key before the next probe.
 static for (operation, settle) in [(deque_binary_search_by_key, false), (deque_binary_search_by_key_with_settlement, true)]

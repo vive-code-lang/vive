@@ -10,22 +10,15 @@ pub fn slice_equal_words(data other:word[]) -> same
 
 # Specialize the two answers without copying a key or traversing the window twice.
 fragment FirstKey place data place needle place found static search
-  let item:&T, same
-  len := data.len
-  i := 0
-  next:
-  if i < len
-    slice.get item data i ?
-    ref.eq same item needle
-    drop(item)
-    if same != 1
-      i +%= 1
-      goto next
-    static if search
-      inject found Some i
-      return
-    static else
-      return 1
+  let same
+  for i in 0..data.len
+    ref.eq(same, &data[i], needle)
+    if same == 1
+      static if search
+        inject found Some i
+        return
+      static else
+        return 1
   static if search
     return None()
   static else

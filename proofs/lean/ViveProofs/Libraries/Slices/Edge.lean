@@ -42,72 +42,72 @@ theorem stream_iff {side : Edge} (valid : v.Valid k) (ok : pat.Valid k) :
     exact ⟨le,fun i h => (StructuralKeys.Plan.stream_iff (valid _ (by omega)) (ok i h)).mp (each i h)⟩
 
 def code (equal : String) : List Instr :=
-  [.step (.len 7 0) 1 1,
-   .step (.len 8 1) 2 2,
-   .step (.cmp .le (.reg 8) (.reg 7)) 3 19,
-   .step (.bin .sub 9 (.reg 7) (.reg 8)) 4 4,
-   .step (.select .eq 9 (.reg 2) (.lit 0) (.lit 0) (.reg 9)) 5 5,
-   .step (.set 10 (.lit 0)) 6 6,
-   .step (.cmp .lt (.reg 10) (.reg 8)) 7 17,
-   .step (.bin .add 11 (.reg 9) (.reg 10)) 8 8,
-   .step (.borrowCell 4 0 (.reg 11)) 9 22,
-   .step (.borrowCell 5 1 (.reg 10)) 10 21,
-   .step (.set 6 (.lit 1)) 11 11,
-   .step (.call equal [] [4, 5, 6] []) 12 12,
-   .step (.drop 4) 13 13,
-   .step (.drop 5) 14 14,
-   .step (.cmp .eq (.reg 6) (.lit 0)) 19 15,
-   .step (.bin .add 10 (.reg 10) (.lit 1)) 16 16,
-   .jump 6,
+  [.step (.len 4 0) 1 1,
+   .step (.len 5 1) 2 2,
+   .step (.cmp .le (.reg 5) (.reg 4)) 3 19,
+   .step (.bin .sub 6 (.reg 4) (.reg 5)) 4 4,
+   .step (.select .eq 6 (.reg 2) (.lit 0) (.lit 0) (.reg 6)) 5 5,
+   .step (.set 7 (.reg 5)) 6 6,
+   .step (.set 9 (.lit 0)) 7 7,
+   .step (.cmp .lt (.reg 9) (.reg 5)) 8 17,
+   .step (.set 8 (.reg 9)) 9 9,
+   .step (.bin .add 10 (.reg 6) (.reg 9)) 10 10,
+   .step (.borrowCell 11 0 (.reg 10)) 11 21,
+   .step (.borrowCell 12 1 (.reg 9)) 12 22,
+   .step (.set 13 (.lit 1)) 13 13,
+   .step (.call equal [] [11, 12, 13] []) 23 23,
+   .step (.cmp .eq (.reg 13) (.lit 0)) 19 15,
+   .step (.bin .add 9 (.reg 9) (.lit 1)) 16 16,
+   .jump 7,
    .step (.set 3 (.lit 1)) 18 18,
    .ret true,
    .step (.set 3 (.lit 0)) 20 20,
    .ret true,
-   .step (.drop 4) 22 22,
-   .ret false]
+   .ret false,
+   .step (.endLoans [11]) 21 21,
+   .step (.endLoans [11, 12]) 14 14]
 
-abbrev Worker := Keyed .equality code 8
-def inspect := Keyed.inspect .equality code 8 11
+abbrev Worker := Keyed .equality code 10
+def inspect := Keyed.inspect .equality code 10 13
 
 def args (v pat : View) (side : Edge) (out : Option Value) := #[v.slot,pat.slot,word side.tag,out]
 
 private def start_ (v pat : View) (side : Edge) (s : Bank) := (((s.set 0 v.slot).set 1 pat.slot).put 2 side.tag).set 3 none
 
 private def state (v pat : View) (side : Edge) (i : Nat) (s : Bank) :=
-  ((((start_ v pat side s).set 7 (reg v.n)).set 8 (reg pat.n)).set 9 (reg (side.start v pat))).set 10 (reg i)
+  ((((start_ v pat side s).set 4 (reg v.n)).set 5 (reg pat.n)).set 6 (reg (side.start v pat))).set 9 (reg i)
 
 private def goal (v pat : View) (side : Edge) (key : StructuralKeys.Plan) (m : Memory) :=
   decision (args v pat side) m (side.Matches key v pat)
 
 variable {v pat : View} {side : Edge} (g : Worker rs p q ty) (valid : v.Valid g.key) (ready : pat.Valid g.key)
 
-private theorem absent (no : ¬side.Matches g.key v pat) (out : Prefix (args v pat side (word 0)) (packed 12 (Bank.put s 3 0))) :
-    At p pol q 12 19 m s (goal v pat side g.key m) := by
-  refine At.write (g.body.site 19) 3 0 ?_ ?_
-  · simp [runOp,readArg,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
+private theorem absent (no : ¬side.Matches g.key v pat) (out : Prefix (args v pat side (word 0)) (packed 14 (Bank.put s 3 0))) :
+    At p pol q 14 19 m s (goal v pat side g.key m) := by
+  refine At.set (g.body.site 19) 0 rfl ?_
   exact At.finish (g.body.site 20) (args v pat side (word 0)) out ⟨false,rfl,rfl,rfl,by simp [no]⟩
 
 include valid ready in
 private theorem loop (fits_ : pat.n ≤ v.n) (i : Nat) (low : i ≤ pat.n)
     (checked : side.Matching g.key v pat i) (s : Bank) :
-    At p pol q 12 6 m (state v pat side i s) (goal v pat side g.key m) := by
+    At p pol q 14 7 m (state v pat side i s) (goal v pat side g.key m) := by
   let b := g.body
   let first := side.start v pat
-  refine At.lt (b.site 6) (Nat.lt_of_le_of_lt low pat.sized) pat.sized rfl rfl ?_ ?_
+  refine At.lt (b.site 7) (Nat.lt_of_le_of_lt low pat.sized) pat.sized rfl rfl ?_ ?_
   · intro inside
     have limit : first+pat.n ≤ v.n := fits fits_
     have hit : first+i < v.n := by omega
     let x := v.read (first+i)
     let y := pat.read i
-    refine At.bin (b.site 7) (add first i) rfl ?_
-    refine fetch (b.site 8) hit rfl rfl ?_
-    refine fetch (b.site 9) inside rfl rfl ?_
-    refine At.set (b.site 10) 1 rfl ?_
-    refine g.invoke (b.site 11) (valid _ hit) (ready _ inside) rfl (fun _ => rfl) ?_
+    refine At.set (b.site 8) i.toUInt64 rfl ?_
+    refine At.bin (b.site 9) (add first i) rfl ?_
+    refine fetch (b.site 10) hit rfl rfl ?_
+    refine fetch (b.site 11) inside rfl rfl ?_
+    refine At.set (b.site 12) 1 rfl ?_
+    refine g.invoke (b.site 13) (valid _ hit) (ready _ inside) rfl (fun _ => rfl) ?_
     intro r answer
     change r = StructuralKeys.bit (g.key.same x y) at answer
-    refine Resident.dropRef (b.site 12) x rfl ?_
-    refine Resident.dropRef (b.site 13) y rfl ?_
+    refine At.endLoans (b.site 23) rfl ?_
     refine At.zero (b.site 14) r rfl ?_ ?_
     · intro zero
       refine absent g ?_ rfl
@@ -133,14 +133,15 @@ include valid ready in
 theorem run (side : Edge) : Decides p pol q m (args v pat side) (side.Matches g.key v pat) := by
   apply decideResult
   let b := g.body
-  refine Produces.start b (n := 12) (s := start_ v pat side Bank.empty) ?_ rfl
+  refine Produces.start b (n := 14) (s := start_ v pat side Bank.empty) ?_ rfl
   refine length (b.site 0) (v := v) rfl ?_
   refine length (b.site 1) (v := pat) rfl ?_
   refine Resident.testLE (b.site 2) pat.sized v.sized rfl rfl ?_ ?_
   · intro bound
     refine At.bin (b.site 3) (Library.word_sub bound) rfl ?_
     refine Resident.choose (b.site 4) (x := side.tag) (v := 0) (i := 0) (j := v.n-pat.n) rfl rfl rfl rfl ?_
-    refine At.set (b.site 5) 0 rfl ?_
+    refine At.set (b.site 5) pat.n.toUInt64 rfl ?_
+    refine At.set (b.site 6) 0 rfl ?_
     exact At.rebase (loop (side := side) g valid ready bound 0 (Nat.zero_le _) (fun _ _ => by omega)) rfl
   · intro tooLong
     exact absent g (fun h => Nat.not_le_of_gt tooLong h.1) rfl
