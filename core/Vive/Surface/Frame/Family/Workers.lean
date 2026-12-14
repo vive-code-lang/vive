@@ -79,15 +79,16 @@ private def keywordInputs (ts : Array Token) (i : Nat) : Bool :=
       | ".." => !ts[j+1]?.any (·.text == ")")
       | _ => true
 
+@[inline] private def keywordAt (ts : Array Token) (i : Nat) :=
+  ts[i]?.any fun t => placeWord t.text || t.text.contains '{'
+
 private def atKeyword (candidate : String → Bool)
     (ts : Array Token) (nested : Bool) (op : Nat) :
     List Head := Id.run do
-  let word (i : Nat) := ts[i]?.any fun t => placeWord t.text || t.text.contains '{'
   let first := op+1
-  if !word first then return []
   let opener := ts[first]!.text
   let supplied := input candidate opener
-  let next := word (first+1)
+  let next := keywordAt ts (first+1)
   let paired := next && keywordInputs ts (first+2)
   let moved := paired || (opener == "move" || supplied) && next
   -- After a literal `move`, the next input can supply `fn` or
@@ -114,6 +115,7 @@ private def atKeyword (candidate : String → Bool)
 private def atOperator (candidate : String → Bool) (inputs : Array String)
     (ts : Array Token) (nested : Bool) (op : Nat) :
     List Head := Id.run do
+  if !keywordAt ts (op+1) then return []
   -- An arrow inside a call or a list does not close the worker header.
   if nested || ts.any (·.text == "=>") then
     let written := atKeyword candidate ts nested op
