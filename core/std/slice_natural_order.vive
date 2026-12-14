@@ -17,6 +17,6 @@ static for (operation, worker) in [(slice_sort, slice_sort_by), (slice_sort_unst
     using state := NaturalSliceOrder()
     worker(edit child, &state)?
 
-pub fn slice_select_nth_unstable<T:ord> edit child val rank:word
+pub fn slice_select_nth_unstable<T:ord> edit child, rank:word
   using state := NaturalSliceOrder()
   slice_select_nth_unstable_by(edit child, &state, rank)?

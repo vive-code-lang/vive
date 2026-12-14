@@ -67,7 +67,8 @@ and swaps whole values without allocating a buffer. It detects ordered and rever
 ranges, probes insertion and partitions mixed ranges with a heapsort fallback. Worst-case work is
 O(n log n). A refused read can leave an earlier permutation in place.
 
-- Rank selection leaves the pivot at the requested child-relative position and keeps the sibling intact. An invalid rank refuses before an edit. A comparator refusal can follow earlier swaps, but every original element remains in the child. [Selection](../slice_unstable_by.vive) · [Ownership checks](../../bench/slice-bound-sort/check_select_owners.py)
+- The [policy comparisons](../slice_child_order.vive) `slice_order_code_at` and `slice_view_order_code_at` read both indices as words. The same index can name both elements.
+- Rank selection takes a read-only word and leaves the pivot at the requested child-relative position and keeps the sibling intact. An invalid rank refuses before an edit. A comparator refusal can follow earlier swaps, but every original element remains in the child. [Selection](../slice_unstable_by.vive) · [Ownership checks](../../bench/slice-bound-sort/check_select_owners.py)
 - Stable comparator sorting recognizes ascending and strictly descending runs. For mixed runs it can merge indices and then permute elements. If scratch allocation fails, it merges in place. Equal keys retain encounter order on success and comparator refusal. [Stable sort](../slice_stable_by.vive) · [Comparison checks](../../bench/slice-bound-sort/README.md#stable-comparator-sorting)
 - `slice_sort_by_cached_key` projects each key at most once. The `_with_settlement` form settles every acquired key, including after a settlement refuses. Projection, allocation and settlement finish before the original elements move. [Cached keys](../slice_stable_by.vive) · [Allocation and settlement checks](../../bench/slice-bound-sort/check_cached_owners.py)
 

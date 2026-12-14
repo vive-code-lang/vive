@@ -146,50 +146,6 @@ def quickBody (args : List Nat) (leaf partition quick insertion heap : String) :
    .ret true,
    .ret false]
 
-/-- Both forms of indexed insertion keep the range, budget and locals
-    after the comparison operands. Interchange may need fewer operands. -/
-def insertionBody (cmpPrefix swapPrefix : List Nat) (cmp credit exchange : String) : List Instr :=
-  let base := cmpPrefix.length
-  let stop := base + 1
-  let probing := base + 2
-  let complete := base + 3
-  let i := base + 4
-  let moved := base + 5
-  let j := base + 6
-  let before := base + 7
-  let order := base + 8
-  let progress := base + 9
-  let available := base + 10
-  [.step (.set (base + 11) (.reg base)) 1 1,
-   .step (.set (base + 12) (.reg stop)) 2 2,
-   .step (.set (base + 13) (.reg probing)) 3 3,
-   .step (.set i (.reg base)) 4 4,
-   .step (.set moved (.lit 0)) 5 5,
-   .step (.bin .add i (.reg i) (.lit 1)) 6 6,
-   .step (.cmp .lt (.reg i) (.reg stop)) 7 24,
-   .step (.set j (.reg i)) 8 8,
-   .step (.cmp .lt (.reg base) (.reg j)) 9 5,
-   .step (.bin .sub before (.reg j) (.lit 1)) 10 10,
-   .step (.call cmp [] (cmpPrefix ++ [j,before,order]) []) 11 28,
-   .step (.cmp .eq (.reg order) (.lit 0)) 12 22,
-   .step (.drop order) 13 13,
-   .step (.cmp .eq (.reg probing) (.lit 0)) 19 14,
-   .step (.bin .sub progress (.reg i) (.reg base)) 15 15,
-   .step (.clear available) 16 16,
-   .step (.call credit [] [progress,available] []) 17 28,
-   .step (.cmp .lt (.reg moved) (.reg available)) 18 26,
-   .step (.bin .add moved (.reg moved) (.lit 1)) 19 19,
-   .step (.call exchange [] (swapPrefix ++ [j,before]) []) 20 28,
-   .step (.set j (.reg before)) 21 21,
-   .jump 8,
-   .step (.drop order) 23 23,
-   .jump 5,
-   .step (.set complete (.lit 1)) 25 25,
-   .ret true,
-   .step (.set complete (.lit 0)) 27 27,
-   .ret true,
-   .ret false]
-
 /-- Select the middle of three positions. The view starts after copying
     its public value parameters. The resident worker reads them in place. -/
 def pivotTail (args : List Nat) (first pc : Nat) (cmp : String) : List Instr :=

@@ -22,7 +22,7 @@ namespace child
   arithmetic wrapping
   # Full insertion finishes the range. The adaptive probe stops when observed
   # exchanges exceed the allowance earned by scanning the range.
-  fn insertion<P,T> edit child, policy val base end probing -> complete
+  fn insertion<P,T> edit child, policy base end val probing -> complete
     expand IndexedInsertion child slice_order_code_at slice.swap ..
 
   fn pivot<P,T> edit child, policy first mid last -> pivot
@@ -119,7 +119,7 @@ namespace child
 # Place the original rank-th element under the supplied comparison, with
 # smaller or equal elements before it and larger or equal elements after it.
 
-pub fn slice_select_nth_unstable_by<P,T> edit child, policy val rank
+pub fn slice_select_nth_unstable_by<P,T> edit child, policy rank
   let candidate, view:T[]
   n := child.len
   guard rank < n else refused

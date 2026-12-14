@@ -13,20 +13,19 @@ open Natural (defaultPolicy dropPolicy window)
 def publicArgs (w : Window) (xs : Storage) (k : Nat) := w.args xs ++ #[reg k]
 
 def naturalBody (byOrder : String) : List Instr :=
-  [.step (.set 6 (.reg 3)) 1 1,
-   .step (.pack 4 []) 2 2,
-   .step (.borrow 5 4 ⟨false,[]⟩) 3 3,
-   .step (.call byOrder [] [0, 1, 2, 5, 6] []) 8 9,
-   .step (.drop 4) 5 5,
+  [.step (.pack 4 []) 1 1,
+   .step (.borrow 5 4 ⟨false,[]⟩) 2 2,
+   .step (.call byOrder [] [0, 1, 2, 5, 3] []) 7 8,
+   .step (.drop 4) 4 4,
    .ret true,
-   .step (.drop 4) 7 7,
+   .step (.drop 4) 6 6,
    .ret false,
-   .step (.endLoans [5]) 4 4,
-   .step (.endLoans [5]) 6 6]
+   .step (.endLoans [5]) 3 3,
+   .step (.endLoans [5]) 5 5]
 
 structure Default (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) where
   worker : Target p
-  body : Body q (naturalBody worker.name) 3
+  body : Body q (naturalBody worker.name) 2
   plan : StructuralKeys.Plan
   declared : StructuralKeys.Declared rs .ordering ty plan
   selection : Layout p worker.proc
@@ -34,8 +33,8 @@ structure Default (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) w
 
 def read [DecidableEq Instr] (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) :
     Option (Default rs p q ty) := do
-  let worker ← target p q 3
-  let body ← body? q (naturalBody worker.name) 3
+  let worker ← target p q 2
+  let body ← body? q (naturalBody worker.name) 2
   let plan ← StructuralKeys.infer rs .ordering p.procs.length ty
   let selection ← inspect p worker.proc
   let calls ← Natural.inspect p (comparator selection.range).proc plan.val
@@ -47,26 +46,25 @@ private theorem wrap (g : Default rs p q ty) (pol_ : w.policy = defaultPolicy)
     (ran : Returns p pol fuel (Machine.frame g.worker.proc (args w w.initial k)) m ok (args w ys k) m) :
     ∃ n, Returns p pol n (Machine.frame q (publicArgs w w.initial k)) m ok (publicArgs w ys k) m := by
   let b := start w w.initial k
-  let packedPolicy := ((b.set 6 (reg k)).set 4 (some defaultPolicy))
+  let packedPolicy := b.set 4 (some defaultPolicy)
   apply Produces.returns
-  refine Produces.start g.body (s := b) (n := 7) ?_ rfl
-  refine At.set (g.body.site 0) k.toUInt64 rfl ?_
-  refine At.advance (g.body.site 1) (ok := true) (after := m) (t := packedPolicy) rfl ?_
-  refine At.advance (g.body.site 2) (ok := true) (after := m) (t := packedPolicy.set 5 w.policyRef) ?_ ?_
+  refine Produces.start g.body (s := b) (n := 6) ?_ rfl
+  refine At.advance (g.body.site 0) (ok := true) (after := m) (t := packedPolicy) rfl ?_
+  refine At.advance (g.body.site 1) (ok := true) (after := m) (t := packedPolicy.set 5 w.policyRef) ?_ ?_
   · unfold Window.policyRef
     rw [pol_]
     rfl
-  refine At.call g.worker (g.body.site 3) (·.set 0 (w.root ys)) ran rfl
+  refine At.call g.worker (g.body.site 2) (·.set 0 (w.root ys)) ran rfl
     (restore_set rfl) ?_
   cases ok with
   | false =>
-    refine At.clear (g.body.site 9) 5 rfl ?_
-    refine dropPolicy (g.body.site 6) rfl ?_
-    exact At.finish (g.body.site 7) (publicArgs w ys k) rfl ⟨rfl,rfl,rfl⟩
-  | true =>
     refine At.clear (g.body.site 8) 5 rfl ?_
-    refine dropPolicy (g.body.site 4) rfl ?_
-    exact At.finish (g.body.site 5) (publicArgs w ys k) rfl ⟨rfl,rfl,rfl⟩
+    refine dropPolicy (g.body.site 5) rfl ?_
+    exact At.finish (g.body.site 6) (publicArgs w ys k) rfl ⟨rfl,rfl,rfl⟩
+  | true =>
+    refine At.clear (g.body.site 7) 5 rfl ?_
+    refine dropPolicy (g.body.site 3) rfl ?_
+    exact At.finish (g.body.site 4) (publicArgs w ys k) rfl ⟨rfl,rfl,rfl⟩
 
 theorem Default.run (g : Default rs p q ty) (cap : Nat) (first count rank : UInt64)
     (inside : first.toNat + count.toNat ≤ xs.size) (addressable : first.toNat + count.toNat ≤ UInt64.size)

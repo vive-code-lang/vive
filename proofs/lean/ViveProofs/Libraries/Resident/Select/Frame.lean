@@ -9,27 +9,26 @@ open Vive.Core Reference Library IndexedSort
 namespace Select
 
 def code (endpoint exchange search : String) : List Instr :=
-  [.step (.set 12 (.reg 4)) 1 1,
-   .step (.set 7 (.reg 2)) 2 2,
-   .step (.cmp .lt (.reg 4) (.reg 2)) 3 21,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 6 4,
-   .step (.bin .sub 8 (.reg 2) (.lit 1)) 5 5,
-   .step (.cmp .eq (.reg 4) (.reg 8)) 8 15,
-   .step (.set 9 (.lit 0)) 7 7,
-   .jump 9,
-   .step (.set 9 (.lit 2)) 9 9,
-   .step (.openSlice 6 0 (.reg 1) (.reg 2)) 10 21,
-   .step (.call endpoint [] [6, 3, 7, 9, 5] []) 11 20,
-   .step (.drop 6) 12 12,
-   .step (.cmp .eq (.reg 4) (.reg 5)) 19 13,
-   .step (.call exchange [] [0, 1, 2, 12, 5] []) 14 21,
+  [.step (.set 7 (.reg 2)) 1 1,
+   .step (.cmp .lt (.reg 4) (.reg 2)) 2 20,
+   .step (.cmp .eq (.reg 4) (.lit 0)) 5 3,
+   .step (.bin .sub 8 (.reg 2) (.lit 1)) 4 4,
+   .step (.cmp .eq (.reg 4) (.reg 8)) 7 14,
+   .step (.set 9 (.lit 0)) 6 6,
+   .jump 8,
+   .step (.set 9 (.lit 2)) 8 8,
+   .step (.openSlice 6 0 (.reg 1) (.reg 2)) 9 20,
+   .step (.call endpoint [] [6, 3, 7, 9, 5] []) 10 19,
+   .step (.drop 6) 11 11,
+   .step (.cmp .eq (.reg 4) (.reg 5)) 18 12,
+   .step (.call exchange [] [0, 1, 2, 4, 5] []) 13 20,
    .ret true,
-   .step (.set 10 (.lit 0)) 16 16,
-   .step (.bin .add 11 (.reg 2) (.reg 2)) 17 17,
-   .step (.select .lt 11 (.reg 11) (.reg 2) (.lit 18446744073709551615) (.reg 11)) 18 18,
-   .step (.call search [] [0, 1, 2, 3, 10, 7, 12, 11] []) 19 21,
+   .step (.set 10 (.lit 0)) 15 15,
+   .step (.bin .add 11 (.reg 2) (.reg 2)) 16 16,
+   .step (.select .lt 11 (.reg 11) (.reg 2) (.lit 18446744073709551615) (.reg 11)) 17 17,
+   .step (.call search [] [0, 1, 2, 3, 10, 7, 4, 11] []) 18 20,
    .ret true,
-   .step (.drop 6) 21 21,
+   .step (.drop 6) 20 20,
    .ret false]
 
 abbrev comparator (s : Search.Layout p) := s.engine.child.view_.cmp
@@ -38,15 +37,15 @@ abbrev decoder (s : Search.Layout p) := s.engine.child.view_.decode
 structure Layout (p : Checked) (q : CheckedProc) where
   range : Search.Layout p
   extreme : Target p
-  body : Body q (code extreme.name range.engine.swapAt.name range.search.name) 8
+  body : Body q (code extreme.name range.engine.swapAt.name range.search.name) 7
   endpoint : Body extreme.proc (Endpoint.code (comparator range).name (decoder range).name range.engine.child.view_.fallible) 6
 
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let search ← target p q 18
+  let search ← target p q 17
   let range ← Search.inspect search
-  let extreme ← target p q 10
+  let extreme ← target p q 9
   let endpoint ← body? extreme.proc (Endpoint.code (comparator range).name (decoder range).name range.engine.child.view_.fallible) 6
-  let body ← body? q (code extreme.name range.engine.swapAt.name range.search.name) 8
+  let body ← body? q (code extreme.name range.engine.swapAt.name range.search.name) 7
   return ⟨range,extreme,body.down,endpoint.down⟩
 
 def Layout.edge (g : Layout p q) : Endpoint.Layout p g.extreme.proc :=
@@ -55,7 +54,7 @@ def Layout.edge (g : Layout p q) : Endpoint.Layout p g.extreme.proc :=
 def args (w : Window) (xs : Storage) (k : Nat) := w.childArgs xs ++ #[reg k]
 
 def state (w : Window) (k : Nat) (b : Bank) :=
-  ((((w.child w.initial b).set 4 (reg k)).set 5 none).set 7 (reg w.n)).set 12 (reg k)
+  (((w.child w.initial b).set 4 (reg k)).set 5 none).set 7 (reg w.n)
 
 structure Result (w : Window) (k : Nat) (ok : Bool) (ys : Storage) : Prop where
   valid : w.Valid ys

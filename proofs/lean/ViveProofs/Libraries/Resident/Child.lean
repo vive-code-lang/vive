@@ -33,23 +33,21 @@ theorem dropSlice (site : q.code[pc]? = some (.step (.drop i) y z)) (w : Window)
 namespace Child
 
 def code (shared : String) : List Instr :=
-  [.step (.set 8 (.reg 4)) 1 1,
-   .step (.set 9 (.reg 5)) 2 2,
-   .step (.openSlice 7 0 (.reg 1) (.reg 2)) 3 7,
-   .step (.call shared [] [7, 3, 8, 9, 6] []) 4 6,
-   .step (.drop 7) 5 5,
+  [.step (.openSlice 7 0 (.reg 1) (.reg 2)) 1 5,
+   .step (.call shared [] [7, 3, 4, 5, 6] []) 2 4,
+   .step (.drop 7) 3 3,
    .ret true,
-   .step (.drop 7) 7 7,
+   .step (.drop 7) 5 5,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   shared : Target p
-  body : Body q (code shared.name) 3
+  body : Body q (code shared.name) 1
   view_ : Shared.Layout p shared.proc
 
 def read [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let shared ← target p q 3
-  let body ← body? q (code shared.name) 3
+  let shared ← target p q 1
+  let body ← body? q (code shared.name) 1
   let view_ ← Shared.read p shared.proc
   return ⟨shared,body.down,view_⟩
 
@@ -65,19 +63,17 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs)
   apply Produces.returns
   let s := ((w.child xs Bank.empty).set 4 (reg i)).set 5 (reg j)
   let body := g.body
-  refine Produces.start body (n := 10) (s := s) ?_ rfl
-  refine At.set (body.site 0) i.toUInt64 rfl ?_
-  refine At.set (body.site 1) j.toUInt64 rfl ?_
-  refine openSlice (body.site 2) valid rfl rfl rfl ?_
-  refine At.call g.shared (body.site 3) (·.set 6 (r.map Value.word)) ran rfl
+  refine Produces.start body (n := 8) (s := s) ?_ rfl
+  refine openSlice (body.site 0) valid rfl rfl rfl ?_
+  refine At.call g.shared (body.site 1) (·.set 6 (r.map Value.word)) ran rfl
     (restore_set rfl) ?_
   cases r with
   | none =>
-    refine dropSlice (body.site 6) w xs rfl ?_
-    exact At.finish (body.site 7) (w.cmpArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
-  | some r =>
     refine dropSlice (body.site 4) w xs rfl ?_
-    exact At.finish (body.site 5) (w.cmpArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
+    exact At.finish (body.site 5) (w.cmpArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
+  | some r =>
+    refine dropSlice (body.site 2) w xs rfl ?_
+    exact At.finish (body.site 3) (w.cmpArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
 
 theorem Layout.compares (g : Layout p q) (cmp : Callable p g.view_.cmp.proc w g.view_.fallible) : Compares p q w := by
   intro pol m xs valid i j a b

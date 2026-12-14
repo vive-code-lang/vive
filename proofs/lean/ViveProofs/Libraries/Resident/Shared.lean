@@ -32,29 +32,27 @@ theorem borrow (site : q.code[pc]? = some (.step (.borrowCell dst src idx) y z))
 namespace Shared
 
 def code (cmp decode : String) (fallible : Bool) : List Instr :=
-  [.step (.set 8 (.reg 2)) 1 1,
-   .step (.set 9 (.reg 3)) 2 2,
-   .step (.borrowCell 5 0 (.reg 2)) 3 7,
-   .step (.borrowCell 6 0 (.reg 3)) 4 8,
-   .step (.call cmp [] [1, 5, 6, 7] []) 9 (if fallible then 10 else 9),
-   .step (.call decode [] [7, 4] []) 6 6,
+  [.step (.borrowCell 5 0 (.reg 2)) 1 5,
+   .step (.borrowCell 6 0 (.reg 3)) 2 6,
+   .step (.call cmp [] [1, 5, 6, 7] []) 7 (if fallible then 8 else 7),
+   .step (.call decode [] [7, 4] []) 4 4,
    .ret true, .ret false,
-   .step (.endLoans [5]) 7 7,
-   .step (.endLoans [5, 6]) 5 5,
-   .step (.endLoans [5, 6]) 7 7]
+   .step (.endLoans [5]) 5 5,
+   .step (.endLoans [5, 6]) 3 3,
+   .step (.endLoans [5, 6]) 5 5]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   cmp : Target p
   decode : Target p
   fallible : Bool
-  body : Body q (code cmp.name decode.name fallible) 5
+  body : Body q (code cmp.name decode.name fallible) 3
   decoder : Body decode.proc Natural.decodeCode 0
 
 def read [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let cmp ← target p q 4
-  let decode ← target p q 5
-  let fallible := hasRefusal q 4
-  let body ← body? q (code cmp.name decode.name fallible) 5
+  let cmp ← target p q 2
+  let decode ← target p q 3
+  let fallible := hasRefusal q 2
+  let body ← body? q (code cmp.name decode.name fallible) 3
   let dec ← body? decode.proc Natural.decodeCode 0
   return ⟨cmp,decode,fallible,body.down,dec.down⟩
 
@@ -69,22 +67,20 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
     ∃ n, Returns p pol n (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m := by
   apply Produces.returns
   let body := g.body
-  refine Produces.start body (n := 10) (s := w.sharedBank xs i j) ?_ rfl
-  refine At.set (body.site 0) i.toUInt64 rfl ?_
-  refine At.set (body.site 1) j.toUInt64 rfl ?_
-  refine borrow (body.site 2) valid a rfl rfl ?_
-  refine borrow (body.site 3) valid b rfl rfl ?_
-  refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (restore_set rfl) ?_
+  refine Produces.start body (n := 8) (s := w.sharedBank xs i j) ?_ rfl
+  refine borrow (body.site 0) valid a rfl rfl ?_
+  refine borrow (body.site 1) valid b rfl rfl ?_
+  refine At.call g.cmp (body.site 2) (·.set 7 (tag r)) ran rfl (restore_set rfl) ?_
   cases r with
   | none =>
     rw [permit rfl]
-    refine At.endLoans (body.site 10) rfl ?_
-    exact At.finish (body.site 7) (w.sharedArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
+    refine At.endLoans (body.site 8) rfl ?_
+    exact At.finish (body.site 5) (w.sharedArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
   | some r =>
-    refine At.endLoans (body.site 9) rfl ?_
-    refine At.call g.decode (body.site 5) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
+    refine At.endLoans (body.site 7) rfl ?_
+    refine At.call g.decode (body.site 3) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
       rfl (restore_pair rfl) ?_
-    exact At.finish (body.site 6) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
+    exact At.finish (body.site 4) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
 
 theorem Layout.compares (g : Layout p q) (worker_ : Callable p g.cmp.proc w g.fallible) : Compares p q w := by
   intro pol m xs valid i j a b

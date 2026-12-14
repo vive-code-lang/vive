@@ -20,7 +20,36 @@ def partitionBody (pivot partitionAt : String) : List Instr :=
    .ret true,
    .ret false]
 
-abbrev insertionBody := IndexedSort.insertionBody [0,1,2,3] [0,1,2]
+/-- The insertion range uses slots 4 and 5. The
+    probe flag alone gets a local snapshot. -/
+def insertionBody (cmp credit exchange : String) : List Instr :=
+  [.step (.set 15 (.reg 6)) 1 1,
+   .step (.set 8 (.reg 4)) 2 2,
+   .step (.set 9 (.lit 0)) 3 3,
+   .step (.bin .add 8 (.reg 8) (.lit 1)) 4 4,
+   .step (.cmp .lt (.reg 8) (.reg 5)) 5 22,
+   .step (.set 10 (.reg 8)) 6 6,
+   .step (.cmp .lt (.reg 4) (.reg 10)) 7 3,
+   .step (.bin .sub 11 (.reg 10) (.lit 1)) 8 8,
+   .step (.call cmp [] [0, 1, 2, 3, 10, 11, 12] []) 9 26,
+   .step (.cmp .eq (.reg 12) (.lit 0)) 10 20,
+   .step (.drop 12) 11 11,
+   .step (.cmp .eq (.reg 6) (.lit 0)) 17 12,
+   .step (.bin .sub 13 (.reg 8) (.reg 4)) 13 13,
+   .step (.clear 14) 14 14,
+   .step (.call credit [] [13, 14] []) 15 26,
+   .step (.cmp .lt (.reg 9) (.reg 14)) 16 24,
+   .step (.bin .add 9 (.reg 9) (.lit 1)) 17 17,
+   .step (.call exchange [] [0, 1, 2, 10, 11] []) 18 26,
+   .step (.set 10 (.reg 11)) 19 19,
+   .jump 6,
+   .step (.drop 12) 21 21,
+   .jump 3,
+   .step (.set 7 (.lit 1)) 23 23,
+   .ret true,
+   .step (.set 7 (.lit 0)) 25 25,
+   .ret true,
+   .ret false]
 
 /-- The common subgraph in the rank and sorting implementations. All
     repeated calls must resolve to their designated worker. -/
@@ -37,7 +66,7 @@ structure Engine (p : Checked) where
   pivot_ : Body pivot.proc (pivotBody compareAt.name) 3
   partitionAt_ : Body partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 6
   partition_ : Body partition.proc (partitionBody pivot.name partitionAt.name) 4
-  insertion_ : Body insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 10
+  insertion_ : Body insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 8
 
 private def readTuning [DecidableEq Instr] (p : Checked) (leaf credit : Target p) : Option (Tuning p) := do
   let scale ← target p credit.proc 1
@@ -53,16 +82,16 @@ private def checkBodies [DecidableEq Instr] (tuning : Tuning p)
   let pivot_ ← body? pivot.proc (pivotBody compareAt.name) 3
   let partitionAt_ ← body? partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 6
   let partition_ ← body? partition.proc (partitionBody pivot.name partitionAt.name) 4
-  let insertion_ ← body? insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 10
+  let insertion_ ← body? insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 8
   return ⟨tuning,compareAt,swapAt,pivot,partitionAt,partition,insertion,child,swap_.down,
           pivot_.down,partitionAt_.down,partition_.down,insertion_.down⟩
 
 def engine? [DecidableEq Instr] (p : Checked) (leaf insertion partition : Target p) : Option (Engine p) := do
   let pivot ← target p partition.proc 4
   let partitionAt ← target p partition.proc 5
-  let compareAt ← target p insertion.proc 10
-  let swapAt ← target p insertion.proc 19
-  let credit ← target p insertion.proc 16
+  let compareAt ← target p insertion.proc 8
+  let swapAt ← target p insertion.proc 17
+  let credit ← target p insertion.proc 14
   let tuning ← readTuning p leaf credit
   checkBodies tuning compareAt swapAt pivot partitionAt partition insertion
 
