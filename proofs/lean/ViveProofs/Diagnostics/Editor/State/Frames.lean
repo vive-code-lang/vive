@@ -40,10 +40,8 @@ private theorem indexed (idx : Index) : marks (idx.frameSlots p bounds lookup) =
   · rintro ⟨name,pc⟩ i
     simp only [Id.run]
     split <;> rfl
-  · apply retaining marks
-    · intro n i; simp only [Id.run]; split <;> rfl
-    · apply fixed marks
-      intro s i; simp only [Id.run]; split <;> rfl
+  · apply fixed marks
+    intro s i; simp only [Id.run]; split <;> rfl
 
 @[simp] theorem slots_entries (idx : Index) : entries (idx.frameSlots p bounds lookup) = entries idx := congrArg Prod.fst (indexed idx)
 

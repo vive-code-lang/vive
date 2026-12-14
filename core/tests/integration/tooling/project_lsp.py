@@ -400,6 +400,8 @@ fn min(a:word,b:word):word => a +% b
 fn mixed(x:word):word => min(x, 5) +% `min`(x, 5)?
 fn sizeof<T>():word => 43
 fn query():word => sizeof<word>() +% `sizeof`<word>()?
+record Box<T> T:T derive copy forget
+type Items<T> = Box<T>
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -426,6 +428,8 @@ fn query():word => sizeof<word>() +% `sizeof`<word>()?
         ask(20, "completion", "names", 33, names.splitlines()[33].index("min(") + 3),
         ask(21, "completion", "names", 26, names.splitlines()[26].index("word(x)") + 4),
         ask(22, "references", "names", 34, 3, context={"includeDeclaration": False}),
+        *(ask(n, "references", "names", n, names.splitlines()[n].index("T"),
+              context={"includeDeclaration": False}) for n in (36, 37)),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -459,6 +463,8 @@ fn query():word => sizeof<word>() +% `sizeof`<word>()?
         assert [r["range"]["start"] for r in values[18]] == [at(33, names.splitlines()[33].index("`min`"))]
         assert values[19] is None
         assert [r["range"]["start"] for r in values[22]] == [at(35, names.splitlines()[35].index("`sizeof`"))]
+        for n in (36, 37):
+            assert [r["range"]["start"] for r in values[n]] == [at(n, names.splitlines()[n].rindex("T"))]
         for i, name, spelling in [(20, "min", "`min`"), (21, "word", "alpha_word")]:
             edit = next(c["textEdit"] for c in values[i] if c["label"] == name)
             assert edit["newText"] == spelling, edit

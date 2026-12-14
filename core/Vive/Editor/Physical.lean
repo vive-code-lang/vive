@@ -114,18 +114,28 @@ private def Document.frameIndent? (doc : Document) (line : Nat) : Option Nat := 
     guard (Source.structuredSlots (Source.lineTokens text))
   return (← row[0]?).column
 
+private def Index.parameters (i : Index) (params : List String) (scope : Range)
+    (types : Array Token) (fallback : String → Option Token := fun _ => none) : Index :=
+  let doc := i.doc
+  let locals := params.foldl (fun (bs : Bindings) n =>
+    match types.find? (fun t => t.unquoted.text == n && scope.start ≤ doc.start t) <|> fallback n with
+    | some t => bs.push ⟨doc.symbol t .typeParameter n,scope⟩
+    | none => bs) i.locals
+  {i with locals}
+
 /-- Distinguish type uses from same-named places and procedures. -/
-private def Index.annotate (i : Index) (types : Array Token) (family : Symbols := {}) : Index :=
+private def Index.annotate (i : Index) (types : Array Token) (names : Bindings) (family : Symbols := {}) : Index :=
   let (sites,unbound) := Id.run do
     let mut sites := #[]
     let mut unbound := i.builtinSites
     for t in types do
       let word := t.unquoted.text
-      unless i.locals.contains word || family.contains word || i.globals[word]?.any (·.kind == .function) do continue
+      unless names.contains word || family.contains word || i.globals[word]?.any (·.kind == .function) do continue
       let p := i.doc.start t
       let row := i.doc.row t.line
       let key := (i.doc.nameAt t word row).1
       let dot := row[Analysis.partitionPoint row (·.column ≤ t.column)]?.any (·.text == ".")
+      if !dot && (i.visible? p key).any (·.kind == .typeParameter) then continue
       let alias := if dot then i.localKind? .module p key else none
       let sym := alias <|> i.localKind? .typeParameter p key <|>
         i.hiddenTypes[key]? <|> (i.globals[key]?).filter (·.kind != .function)
@@ -244,10 +254,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let bounds : Range := ⟨bounds.start,finish⟩
   let first := fun key => names[key]?.map Prod.fst
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
-  let mut idx := index
-  for n in p.params do
-    if let some t := types.find? (·.unquoted.text == n) <|> first n then
-      idx := idx.bind (doc.symbol t .typeParameter n) bounds
+  let mut idx := index.parameters p.params bounds types first
   for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels (SourceSlots.operandLabel s.name)
     -- A splice declares each of its places at the qualifier.
@@ -275,7 +282,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   idx := {idx with locals := (idx.scopedSlots p).foldl Bindings.push idx.locals}
   idx := idx.qualifiers p header members
   idx := {idx with locals := sites.foldl Bindings.push idx.locals}
-  return idx.annotate types (idx.familyAt bounds.start)
+  return idx.annotate types idx.locals (idx.familyAt bounds.start)
 
 private def fieldTokens (doc : Document) (name : Token) : Array Token := Id.run do
   let mut targets := #[]
@@ -441,11 +448,15 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         idx := idx.presentType visible s
       if kind == "type" && doc.uri == idx.doc.uri then
         let (row,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
+        let params := (idx.calls.typeScope.alias? name).elim [] Prod.fst
+        idx := idx.parameters params ⟨doc.stop t,doc.stop row.back!⟩ row
         if let some eq := row.findIdx? (·.text == "=") then annotations := annotations ++ row.extract (eq+1) row.size
       let some r := records[name]? | continue
       let ts := fieldTokens doc t
       let (tokens,refs) := declarations ts 0 ts.size
-      if doc.uri == idx.doc.uri then annotations := annotations ++ refs
+      if doc.uri == idx.doc.uri then
+        idx := idx.parameters r.params ⟨doc.stop t,doc.stop (ts.back?.getD t)⟩ ts
+        annotations := annotations ++ refs
       let fields := idx.recordFields r origin fun key detail =>
         (tokens[key]?).map fun (t,_) => doc.symbol t .field detail
       idx := idx.declaredFields doc name fields
@@ -456,7 +467,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       match idx.hiddenTypes[preferred]? <|> idx.globals[preferred]? with
       | some symbol => displayType globals alias symbol
       | none => globals
-  return ({idx with globals} : Index).annotate annotations
+  return ({idx with globals} : Index).annotate annotations index.locals
 
 /-- Read an authored header before namespace and static expansion. The
     compiler's template reader keeps interpolated names as one word. -/
