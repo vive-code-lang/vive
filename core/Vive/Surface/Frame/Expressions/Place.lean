@@ -297,8 +297,8 @@ def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := fal
     emit site ["drop",cell]
     if borrowed then emit site ["drop",root]
 
-def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) := do
-  let some path ← indexedPath? e | return none
+def borrowedPath? (t : Token) (e : Expr) (known : Option IndexedPath := none) : Compile (Option IndexedPath) := do
+  let some path ← known.elim (indexedPath? e) (pure ∘ some) | return none
   let calls := (← get).calls
   if path.steps[0]?.any (fun s => calls.elementKind s.kind s.elem != .resident) then
     problem t "expected an addressable resident"

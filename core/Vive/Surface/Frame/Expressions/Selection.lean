@@ -72,6 +72,14 @@ private def Evaluator.withPackedRead (eval : Evaluator) (source index : Expr) (o
       return
   eval.withPackedView source false access
 
+def Evaluator.borrow (eval : Evaluator) (op : Token) (e : Expr) (dest : Option String)
+    (known : Option IndexedPath := none) : Compile String := do
+  if let some path ← borrowedPath? op e known then
+    let (p,_) ← residentPlace e path eval.coordinateInput dest
+    if p.fields.isEmpty then return p.root
+    return ← p.borrow op dest
+  (← resolvePlace op e).borrow op dest
+
 private def Evaluator.lendCell? (eval : Evaluator) (e : Expr) (dest : Option String)
     (src : String) (view : Bool) (path? : Option IndexedPath := none) : Compile (Option String) := do
   if src == "word" || dest.isNone then return none
@@ -83,7 +91,7 @@ private def Evaluator.lendCell? (eval : Evaluator) (e : Expr) (dest : Option Str
     return some (← w.openView e.site eval.coordinateInput false dest none)
   | some .descriptor => return some (← assignSlot e.site dest (← eval.value e))
   | some .resident =>
-    let loan ← eval.value (.unary (e.site.token "&") e)
+    let loan ← eval.borrow (e.site.token "&") e none path?
     return some (← assignSlot e.site dest loan)
 
 private def Evaluator.readPath (eval : Evaluator) (e : Expr) (path : IndexedPath) (dest : Option String) : Compile String := do
@@ -152,7 +160,13 @@ def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
       | return ← eval.value range (some dst)
     let tmp ← eval.value range (some (← freshSlot raw.spelling))
     input := .name (base.site.token tmp)
-  if let some raw := (← declaredByteType? input).filter Callables.octetSequence then
+  let direct ← fieldType? input
+  let path ← if direct.isSome then pure none else indexedPath? input
+  let storage := (direct <|> path.map (·.ty)).bind (← get).calls.storageType?
+  if let some raw := storage.filter Callables.octetSequence then
+    if let some path := path then
+      if !ty.isExclusiveView && raw.referent matches .array .. then
+        return ← eval.readPath input path (some dst)
     return ← eval.value (wholeOctets input e.site raw ty.isExclusiveView) (some dst)
   let count ← freshWord
   eval.withPackedView input ty.isExclusiveView fun owner _ => do

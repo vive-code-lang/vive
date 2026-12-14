@@ -80,12 +80,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     let dst ← if let some dst := dest then pure dst else freshSlot ty
     emit op.toSite [instruction,src,dst]
     return dst
-  if op.text == "&" then
-    if let some path ← borrowedPath? op arg then
-      let (p,_) ← residentPlace arg path eval.coordinateInput dest
-      if p.fields.isEmpty then return p.root
-      return ← p.borrow op dest
-    return ← (← resolvePlace op arg).borrow op dest
+  if op.text == "&" then return ← eval.borrow op arg dest
   if op.text == "-" then
     if let .literal _ n := arg then
       match (← get).shapes.negativeType? n ((← dest.mapM placeType).join <|> expected) with
