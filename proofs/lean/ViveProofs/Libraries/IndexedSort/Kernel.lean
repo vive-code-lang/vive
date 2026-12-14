@@ -184,14 +184,14 @@ structure Kernel (p : Checked) (q : CheckedProc) where
   partition : Body h.partition.proc (partitionCode h) 11
   pivot : Body h.pivot.proc (medianBody [0] h.cmp.name) 3
   heap : Body h.heap.proc (heapCode h) 5
-  sift : Body h.sift.proc (siftCode h) 8
+  sift : Body h.sift.proc (siftCode h) 9
 
 private def quickBodies? [DecidableEq Instr] (h : Helpers p) := do
   let quick ← body? h.quick.proc (quickCode h) 10
   let partition ← body? h.partition.proc (partitionCode h) 11
   let pivot ← body? h.pivot.proc (medianBody [0] h.cmp.name) 3
   let heap ← body? h.heap.proc (heapCode h) 5
-  let sift ← body? h.sift.proc (siftCode h) 8
+  let sift ← body? h.sift.proc (siftCode h) 9
   return (quick,partition,pivot,heap,sift)
 
 def kernel? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel p q) := do

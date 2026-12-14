@@ -46,34 +46,36 @@ def siftBody (args storage : List Nat) (cmp exchange : String) : List Instr :=
   let base := args.length
   let start := base + 1
   let stop := base + 2
-  let order := base + 3
-  let node := base + 4
-  let parents := base + 5
-  let left := base + 6
-  let right := base + 7
-  let leftAt := base + 8
-  let rightAt := base + 9
+  let node := base + 3
+  let parents := base + 4
+  let best := base + 5
+  let right := base + 6
+  let chosen := base + 7
+  let rightAt := base + 8
+  let siblings := base + 9
   let parentAt := base + 10
+  let order := base + 11
   [.step (.set node (.reg start)) 1 1,
    .step (.bin .shr parents (.reg stop) (.lit 1)) 2 2,
-   .step (.cmp .lt (.reg node) (.reg parents)) 3 21,
-   .step (.bin .shl left (.reg node) (.lit 1)) 4 4,
-   .step (.bin .add left (.reg left) (.lit 1)) 5 5,
-   .step (.bin .add right (.reg left) (.lit 1)) 6 6,
-   .step (.cmp .lt (.reg right) (.reg stop)) 7 13,
-   .step (.bin .add leftAt (.reg base) (.reg left)) 8 8,
+   .step (.cmp .lt (.reg node) (.reg parents)) 3 22,
+   .step (.bin .shl best (.reg node) (.lit 1)) 4 4,
+   .step (.bin .add best (.reg best) (.lit 1)) 5 5,
+   .step (.bin .add right (.reg best) (.lit 1)) 6 6,
+   .step (.bin .add chosen (.reg base) (.reg best)) 7 7,
+   .step (.cmp .lt (.reg right) (.reg stop)) 8 14,
    .step (.bin .add rightAt (.reg base) (.reg right)) 9 9,
-   .step (.call cmp [] (args ++ [leftAt, rightAt, order]) []) 10 22,
-   .step (.cmp .eq (.reg order) (.lit 0)) 11 12,
-   .step (.set left (.reg right)) 12 12,
-   .step (.drop order) 13 13,
-   .step (.bin .add parentAt (.reg base) (.reg node)) 14 14,
-   .step (.bin .add leftAt (.reg base) (.reg left)) 15 15,
-   .step (.call cmp [] (args ++ [parentAt, leftAt, order]) []) 16 22,
-   .step (.cmp .eq (.reg order) (.lit 0)) 17 21,
-   .step (.drop order) 18 18,
-   .step (.call exchange [] (storage ++ [parentAt, leftAt]) []) 19 22,
-   .step (.set node (.reg left)) 20 20,
+   .step (.clear siblings) 10 10,
+   .step (.call cmp [] (args ++ [chosen, rightAt, siblings]) []) 11 23,
+   .step (.cmp .eq (.reg siblings) (.lit 0)) 12 14,
+   .step (.set best (.reg right)) 13 13,
+   .step (.set chosen (.reg rightAt)) 14 14,
+   .step (.bin .add parentAt (.reg base) (.reg node)) 15 15,
+   .step (.clear order) 16 16,
+   .step (.call cmp [] (args ++ [parentAt, chosen, order]) []) 17 23,
+   .step (.cmp .eq (.reg order) (.lit 0)) 19 18,
+   .jump 22,
+   .step (.call exchange [] (storage ++ [parentAt, chosen]) []) 20 23,
+   .step (.set node (.reg best)) 21 21,
    .jump 2,
    .ret true,
    .ret false]

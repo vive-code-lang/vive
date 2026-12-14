@@ -75,7 +75,7 @@ structure Workers (p : Checked) where
   candidate : Target p
 
 structure Layout (p : Checked) (q : CheckedProc) extends Workers p where
-  sift_ : Body sift.proc (siftBody engine.compareAt.name engine.swapAt.name) 8
+  sift_ : Body sift.proc (siftBody engine.compareAt.name engine.swapAt.name) 9
   heap_ : Body heap.proc (heapBody sift.name engine.swapAt.name) 5
   quick_ : Body quick.proc
     (quickBody engine.tuning.leaf.name engine.partition.name quick.name engine.insertion.name heap.name) 10
@@ -98,7 +98,7 @@ private def workers? (p : Checked) (q : CheckedProc) : Option (Workers p) := do
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let h ← workers? p q
   let e := h.engine
-  let sift ← body? h.sift.proc (siftBody e.compareAt.name e.swapAt.name) 8
+  let sift ← body? h.sift.proc (siftBody e.compareAt.name e.swapAt.name) 9
   let heap ← body? h.heap.proc (heapBody h.sift.name e.swapAt.name) 5
   let quick ← body? h.quick.proc (quickBody e.tuning.leaf.name e.partition.name h.quick.name e.insertion.name h.heap.name) 10
   let direction ← body? h.direction.proc (directionBody e.child.shared.name) 3

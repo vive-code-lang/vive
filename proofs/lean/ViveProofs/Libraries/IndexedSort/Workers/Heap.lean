@@ -13,7 +13,7 @@ structure HeapLayout (p : Checked) (row : Receiver) where
   swapAt : Target p
   sift : Target p
   heap : Target p
-  sift_ : Body sift.proc (siftBody row.inputs row.storage cmp.name swapAt.name) 8
+  sift_ : Body sift.proc (siftBody row.inputs row.storage cmp.name swapAt.name) 9
   heap_ : Body heap.proc (heapBody row.inputs row.storage sift.name swapAt.name) 5
 
 variable {α σ : Type} {row : Receiver}
@@ -27,7 +27,10 @@ private def entry (row : Receiver) (v : Range α σ) (data : σ) (start n : Nat)
   (((row.bank (v.root data) t).set row.size (reg (v.pos 0))).set (row.size+1) (reg start)).set (row.size+2) (reg n)
 
 private def state (row : Receiver) (v : Range α σ) (data : σ) (start n i : Nat) (t : Bank) :=
-  (((entry row v data start n t).set (row.size+3) none).set (row.size+4) (reg i)).set (row.size+5) (reg (n/2))
+  ((entry row v data start n t).set (row.size+3) (reg i)).set (row.size+4) (reg (n/2))
+
+private def picked (row : Receiver) (v : Range α σ) (data : σ) (start n i j : Nat) (t : Bank) :=
+  ((state row v data start n i t).set (row.size+5) (reg j)).set (row.size+7) (reg (v.pos j))
 
 abbrev result (row : Receiver) (v : Range α σ) (start n i : Nat) (data : σ) :=
   v.exit (args row v start n) (Sift v.order n (v.read data) i)
@@ -35,46 +38,45 @@ abbrev result (row : Receiver) (v : Range α σ) (start n i : Nat) (data : σ) :
 variable {data : σ} {v : Range α σ} (g : HeapLayout p row) (a : Access v row g.cmp g.swapAt pol)
   {start n i j : Nat} (valid : v.ready data) (width : n ≤ v.n)
 
-private abbrev PC (g : HeapLayout p row) (pol : RunPolicy) := At p pol g.sift.proc (row.size+11)
+private abbrev PC (g : HeapLayout p row) (pol : RunPolicy) := At p pol g.sift.proc (row.size+12)
 
 include a valid width in
 private theorem parent (best : Best v.order (v.read data) n i j) (t : Bank)
     (descend : ∀ u, v.ready u → ∀ b, PC g pol 2 (v.mem u) (state row v u start n j b) (result row v start n j u)) :
-    PC g pol 13 (v.mem data) ((state row v data start n i t).set (row.size+6) (reg j))
-        (result row v start n i data) := by
+    PC g pol 14 (v.mem data) (picked row v data start n i j t) (result row v start n i data) := by
   have left := Nat.lt_of_lt_of_le (Nat.lt_trans best.child.higher best.inside) width
   have right := Nat.lt_of_lt_of_le best.inside width
-  refine At.bin (g.sift_.site 13) (v.index i) slots_rfl ?_
-  refine At.bin (g.sift_.site 14) (v.index j) slots_rfl ?_
-  refine a.compare (g.sift_.site 15) valid left right slots_rfl (fun _ => slots_rfl) ?_ ?_
+  refine At.bin (g.sift_.site 14) (v.index i) slots_rfl ?_
+  refine At.clear (g.sift_.site 15) (row.size+11) slots_rfl ?_
+  refine a.compare (g.sift_.site 16) valid left right slots_rfl (fun _ => slots_rfl) ?_ ?_
   · intro r cmp
-    refine At.zero (g.sift_.site 16) r slots_rfl ?_ ?_
+    refine At.zero (g.sift_.site 17) r slots_rfl ?_ ?_
     · intro low
       have cmp := cmp.lower low
-      refine At.drop (g.sift_.site 17) r slots_rfl ?_
-      refine a.exchange (g.sift_.site 18) valid left right slots_rfl (fun _ => slots_rfl) ?_ ?_
+      refine a.exchange (g.sift_.site 19) valid left right slots_rfl (fun _ => slots_rfl) ?_ ?_
       rotate_left
       · intro denied
-        exact At.finish (g.sift_.site 22) (args row v start n data) slots_rfl
+        exact At.finish (g.sift_.site 23) (args row v start n data) slots_rfl
           ⟨data,rfl,rfl,valid,fun _ => denied,.refused⟩
       intro u ready swapped
-      refine At.set (g.sift_.site 19) j.toUInt64 slots_rfl (At.jump (g.sift_.site 20) ?_)
+      refine At.set (g.sift_.site 20) j.toUInt64 slots_rfl (At.jump (g.sift_.site 21) ?_)
       apply At.weaken (At.rebase (descend u ready) slots_rfl)
       rintro ok out mem ⟨outData,mem_,same,live,allow,rest⟩
       rw [swapped] at rest
       exact ⟨outData,mem_,same,live,allow,.down best cmp rest⟩
     · intro high
       have cmp := cmp.right high
-      exact At.finish (g.sift_.site 21) (args row v start n data) slots_rfl ⟨data,rfl,rfl,valid,by simp,
+      refine At.jump (g.sift_.site 18) ?_
+      exact At.finish (g.sift_.site 22) (args row v start n data) slots_rfl ⟨data,rfl,rfl,valid,by simp,
         .done fun c ch lt => v.order.trans (best.largest c ch lt) cmp⟩
   · intro h
-    exact At.finish (g.sift_.site 22) (args row v start n data) slots_rfl ⟨data,rfl,rfl,valid,fun _ => h,.refused⟩
+    exact At.finish (g.sift_.site 23) (args row v start n data) slots_rfl ⟨data,rfl,rfl,valid,fun _ => h,.refused⟩
 
 include a valid width in
+set_option maxHeartbeats 400000 in
 private theorem children (existsLeft : i < n/2) (t : Bank)
     (next : ∀ j, Best v.order (v.read data) n i j → ∀ b,
-      PC g pol 13 (v.mem data) ((state row v data start n i b).set (row.size+6) (reg j))
-        (result row v start n i data)) :
+      PC g pol 14 (v.mem data) (picked row v data start n i j b) (result row v start n i data)) :
     PC g pol 3 (v.mem data) (state row v data start n i t) (result row v start n i data) := by
   let l := 2*i+1
   let r := 2*i+2
@@ -84,25 +86,25 @@ private theorem children (existsLeft : i < n/2) (t : Bank)
   refine At.bin (g.sift_.site 3) (double i) slots_rfl ?_
   refine At.bin (g.sift_.site 4) (inc (2*i)) slots_rfl ?_
   refine At.bin (g.sift_.site 5) (inc l) slots_rfl ?_
-  refine At.lt (g.sift_.site 6) fits sz slots_rfl slots_rfl ?_ ?_
+  refine At.bin (g.sift_.site 6) (v.index l) slots_rfl ?_
+  refine At.lt (g.sift_.site 7) fits sz slots_rfl slots_rfl ?_ ?_
   · intro inside
-    refine At.bin (g.sift_.site 7) (v.index l) slots_rfl ?_
     refine At.bin (g.sift_.site 8) (v.index r) slots_rfl ?_
-    refine a.compare (g.sift_.site 9) valid (Nat.lt_of_lt_of_le left width) (Nat.lt_of_lt_of_le inside width)
+    refine At.clear (g.sift_.site 9) (row.size+9) slots_rfl ?_
+    refine a.compare (g.sift_.site 10) valid (Nat.lt_of_lt_of_le left width) (Nat.lt_of_lt_of_le inside width)
       slots_rfl (fun _ => slots_rfl) ?_ ?_
     · intro word_ cmp
-      refine At.zero (g.sift_.site 10) word_ slots_rfl ?_ ?_
+      refine At.zero (g.sift_.site 11) word_ slots_rfl ?_ ?_
       · intro low
         have cmp := cmp.lower low
-        refine At.set (g.sift_.site 11) r.toUInt64 slots_rfl ?_
-        refine At.drop (g.sift_.site 12) word_ slots_rfl ?_
+        refine At.set (g.sift_.site 12) r.toUInt64 slots_rfl ?_
+        refine At.set (g.sift_.site 13) (v.pos r).toUInt64 slots_rfl ?_
         exact At.rebase (next r (Best.right inside cmp)) slots_rfl
       · intro high
         have cmp := cmp.right high
-        refine At.drop (g.sift_.site 12) word_ slots_rfl ?_
         exact At.rebase (next l (Best.left left (fun _ => cmp))) slots_rfl
     · intro h
-      exact At.finish (g.sift_.site 22) (args row v start n data) slots_rfl ⟨data,rfl,rfl,valid,fun _ => h,.refused⟩
+      exact At.finish (g.sift_.site 23) (args row v start n data) slots_rfl ⟨data,rfl,rfl,valid,fun _ => h,.refused⟩
   · intro outside
     exact At.rebase (next l (Best.left left (fun h => False.elim (outside h)))) slots_rfl
 
@@ -118,7 +120,7 @@ private theorem loop {data : σ} {i : Nat} (valid : v.ready data) (bound : i < U
     intro u ready b
     exact loop ready (Nat.lt_trans best.inside size) b
   · intro leaf
-    refine At.finish (g.sift_.site 21) (args row v start n data) slots_rfl ⟨data,rfl,rfl,valid,by simp,.done ?_⟩
+    refine At.finish (g.sift_.site 22) (args row v start n data) slots_rfl ⟨data,rfl,rfl,valid,by simp,.done ?_⟩
     intro c child below
     unfold IndexedSort.Child at child
     omega
@@ -128,10 +130,10 @@ decreasing_by have := best.child.higher; have := best.inside; omega
 include a valid width in
 theorem run (bound : i < UInt64.size) :
     Produces p pol (Machine.frame g.sift.proc (args row v i n data)) (v.mem data) (result row v i n i data) := by
-  refine Produces.start g.sift_ (s := entry row v data i n Bank.empty) (n := row.size+11) ?_ slots_rfl
+  refine Produces.start g.sift_ (s := entry row v data i n Bank.empty) (n := row.size+12) ?_ slots_rfl
   refine At.set (g.sift_.site 0) i.toUInt64 slots_rfl ?_
   refine At.bin (g.sift_.site 1) (half (Nat.lt_of_le_of_lt width v.sized)) slots_rfl ?_
-  exact At.rebase (loop g a width valid bound) slots_rfl
+  exact loop g a width valid bound Bank.empty
 
 end Descend
 
