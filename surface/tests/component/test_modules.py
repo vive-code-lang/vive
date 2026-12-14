@@ -1018,6 +1018,43 @@ pub family Build name initial
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_composed_signatures_include_nondefault_selections(self):
+        provider = """static for (tone,digit) in [(R,3),(Y,4)]
+  signature Hue_{tone}(n:word={digit})
+pub family Build(name, shade=R)
+  pub fn {name}(..Hue_{shade}):word => n
+"""
+        client = """import palette (Build)
+instantiate Build(next, Y)
+pub fn answer():word => next()?
+"""
+        def review(source):
+            files = {'palette.vive': source}
+            result = request('run', path='root.vive', source=client, files=files, entry='answer')
+            return result['observation']['result'], request('api', path='palette.vive', source=source)['fingerprint']
+
+        before, old = review(provider)
+        after, new = review(provider.replace('(Y,4)', '(Y,5)'))
+        self.assertEqual((before, after), (4, 5))
+        self.assertNotEqual(old, new)
+
+    def test_a_literal_row_fixes_the_signature_in_a_selected_fragment(self):
+        source = """signature Hue_R(n:word=3)
+signature Hue_B(n:word=4)
+fragment Read(place out, syntax shade)
+  f := fn(..Hue_{shade}):word => n
+  out = f()?
+pub fragment Blue(place out, syntax {target}=Read)
+  static for shade in [B]
+    expand {target} out shade
+"""
+        def fingerprint(text):
+            return request('api', path='palette.vive', source=text)['fingerprint']
+
+        original = fingerprint(source)
+        self.assertEqual(original, fingerprint(source.replace('=3', '=5')))
+        self.assertNotEqual(original, fingerprint(source.replace('=4', '=5')))
+
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16
 signature `Group`(n:Width=3)

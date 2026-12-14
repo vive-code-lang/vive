@@ -408,8 +408,16 @@ parameter defaults, input types, readable worker headings, static
 declaration selectors, initializers and generated code columns.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
-literal contracts used in generated headers or closures, in order of
-use. The query follows known nested fragments once per set of fixed
+contracts used in generated headers or closures, in order of use.
+If part of a composed selector such as `..Hue_{shade}` can vary, each
+matching contract includes its `name`. The reader sorts these matches
+by name. A caller can supply `B` even if `shade` defaults to `R`, so
+both `Hue_B` and `Hue_R` contribute to the review. The
+reader uses the earlier signatures in the selector’s scope. A fixed
+argument or a literal loop row narrows the selection. With several
+independent slots the list can include names that no caller selects.
+Listing a name here does not export it.
+The query follows known nested fragments once per set of fixed
 syntax arguments, implicit inputs and enclosing catalog columns.
 A forwarded name keeps the scope
 of the file that supplied it. Each `expansions` entry lists `inputs`

@@ -463,7 +463,12 @@ names and its `expansions` for rows from nested helpers.
 A family or fragment can use a private signature in a generated
 header or closure. Look under `signatures` for those inputs, defaults
 and exits. This includes a signature passed by name to a nested helper.
-A signature supplied by a caller has no fixed shape here.
+A signature supplied by a caller has no fixed shape here. If the
+caller selects part of a name such as `..Hue_{shade}`, look for
+`name` on each matching signature. Even with `shade=R`, a caller
+that supplies `B` can use the inputs and defaults of `Hue_B`.
+A loop over `[B]` fixes that choice.
+[Signature selection examples](tests/component/test_modules.py)
 For a declaration family, `headers` shows worker headings and named
 signatures the reader can resolve before instantiation. A heading such as
 `pub fn {name}(x:word=3):word` shows the placeholder `name` and the
