@@ -1,118 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Rule
 import Vive.Compiler.Correspondence.Equality
-import Vive.Core.Reference.Library.Collection.Delegate
-import Vive.Core.Reference.Library.Collection.Laws.Iterator
-import Vive.Core.Reference.Library.Collection.Replacement
+import Vive.Core.Reference.Library.Collection.Methods.Windows
 
-/-! Each contract specifies the frame through named inputs, array
-    contents, slice positions and an ordered list of release effects. -/
-namespace ViveProofs.Libraries.Authored
-open Vive.Core
+namespace ViveProofs.Libraries.Authored.Catalog.Windows
+open Vive.Core.Reference.Library
 
-namespace Catalog
-open Reference Reference.Library Adapter
-namespace Windows
-open Reference.Library.Collection
-open Sequence (view buffer)
+open Vive.Core Reference.Library.Collection
+def make (c : Contract) (name input result failure frame : String) :=
+  Rule.ofCounted (Methods.Windows.make c name input result failure frame)
+def mathematical (c : Contract) (name input result failure frame : String)
+    (encode : I → Input) (spec : I → Adapter.Call) (agrees : ∀ x, c.spec (encode x) = spec x) :=
+  Rule.ofCounted (Methods.Windows.mathematical c name input result failure frame encode spec agrees)
 
-def make (c : Reference.Library.Collection.Contract) (name input result failure frame : String) :=
-  rule ("Vive.Core.Reference.Library.Collection."++name) input result failure frame "constant" c.spec c.certify?
-/-- Interpret a checked decision tree through an independent model. -/
-def mathematical (c : Reference.Library.Collection.Contract) (name input result failure frame : String)
-    (encode : I → Reference.Library.Collection.Input) (spec : I → Call) (agrees : ∀ x, c.spec (encode x) = spec x) :=
-  rule ("Vive.Core.Reference.Library.Collection."++name) input result failure frame "constant" spec
-    (Delegate.lift (c:=c) spec encode agrees)
-def sequence (s : Reference.Library.Collection.Source) := if s.kind = .buffer then "A buffer of arbitrary values with representable length" else "A window of arbitrary values with representable length"
-def read (s : Source) (c : Reference.Library.Collection.Contract) (name result failure : String) :=
-  make c ("Sequence."++name) (sequence s) result failure "Preserves the sequence, inputs and memory"
-def bad := "Refuses an out-of-range index"
-def empty := "Refuses an empty sequence"
-def sub (s : Source) := read s (Sequence.sub s) "sub"
-  "Returns the shared half-open interval with both endpoints relative to the source" "Refuses invalid endpoints"
-def get (s : Source) := read s (Sequence.atIndex s) "atIndex" "Borrows the indexed item" bad
-def displaced (fresh : Bool) (item : Term) :=
-  mathematical (if fresh then Sequence.replace item else Sequence.exchange item) "Sequence.displaced"
-    (sequence buffer)
-    (if fresh then "Copies in the item and returns the displaced resident in a fresh result"
-     else "Swaps the indexed resident and the live input item")
-    bad "Preserves every other resident, length, capacity and memory"
-    (fun r : {r // Laws.bounded buffer r} => r.val)
-    (fun r => Sequence.displaced r.val item fresh)
-    (fun r => by
-      cases fresh
-      · exact Sequence.exchange_exact r.val item
-      · exact Sequence.replace_exact r.val item r.property)
-def head := read view (Sequence.first view) "first" "Borrows the first item" empty
-def tail := read view (Sequence.last view) "last" "Borrows the last item" empty
-def whole (source : Term) := read buffer (Sequence.entire buffer source) "entire"
-  "Borrows all initialized elements" "Always succeeds"
-def heapRoot := tuple [store buffer]
-def peek (owner : Term) := read buffer (Sequence.get buffer [owner.ref] 0) "get"
-  "Borrows the resident root" empty
-def retainItem :=
-  let left := arg "left"
-  let scan := tuple [store buffer, bits left, bits (arg "repair")]
-  read buffer (Sequence.get buffer [scan.ref] (left-1)) "get"
-    "Borrows the last unvisited heap resident" "Refuses when no unvisited resident remains"
-def zero := read view (Sequence.isEmpty [store view] (length view)) "isEmpty" "Returns 1 iff the window is empty" "Always succeeds"
-def split := read view (Sequence.splitAt view) "splitAt" "Returns the prefix and suffix at the selected position" bad
-def front := read view (Sequence.splitFirst view) "splitFirst" "Returns the first loan and the remaining suffix" empty
-def back := read view (Sequence.splitLast view) "splitLast" "Returns the last loan and the remaining prefix" empty
+def registry : Registry := Rule.countedRegistry Collection.Methods.Windows.registry
 
-def iterator (k : Iterator.Kind) (name : String) : Option Rule :=
-  let item := "A sequence of representable length and its anchored interval"
-  let query (c : Reference.Library.Collection.Contract) (law res : String) :=
-    make c ("Iterator."++law) item res "Always succeeds on a valid interval"
-      "Retains the underlying sequence, inputs and memory"
-  let take (reverse nth : Bool) :=
-    let skip := k.source.kind == .slice
-    let spec := if skip then Iterator.skip k reverse nth else Iterator.step k reverse
-    let operation := if nth then "nth" else if reverse then "last" else "first"
-    let end_ := if reverse then "from the back" else "from the front"
-    make spec (if skip then "Iterator.skip" else "Iterator.step") item ("Borrows the "++operation++" remaining item "++end_)
-      "Refuses a skip outside the remaining interval and leaves an exhausted iterator"
-      "Advances the chosen endpoint past the loan. Retains the underlying sequence and memory"
-  match name with
-  | "iter" => some (query (Iterator.create k) "create" "Creates the iterator for all initialized items")
-  | "iter_len" => some (query (Iterator.size k) "size" "Returns the remaining count")
-  | "iter_clone" => some (query (Iterator.clone k) "clone" "Copies the anchored interval")
-  | "iter_as_slice" => some (query (Iterator.rest k) "rest" "Returns a shared view of the remaining interval")
-  | "iter_next" => some (take false false)
-  | "iter_next_back" => some (take true false)
-  | "iter_nth" => some (take false true)
-  | "iter_nth_back" => some (take true true)
-  | _ => none
-
-def method : String → Option Rule
-  | "slice_sub" => some (sub view)
-  | "slice_get" => some (get view)
-  | "slice_first" => some head
-  | "slice_last" => some tail
-  | "slice_is_empty" => some zero
-  | "slice_split_at" => some split
-  | "slice_split_first" => some front
-  | "slice_split_last" => some back
-  | "vector_slice" => some (sub buffer)
-  | "vector_as_slice" => some (whole (Sequence.root buffer))
-  | "vector_get" => some (get buffer)
-  | "vector_copy_at" => some (read buffer Sequence.copyAt "copyAt" "Copies the indexed item" bad)
-  | "vector_exchange" => some (displaced false (.atom (.arg "item")))
-  | "heap_as_slice" => some (whole heapRoot.ref)
-  | "heap_peek" => some (peek heapRoot)
-  | "heap_peek_mut_get" => some (peek (tuple [heapRoot]))
-  | "heap_retain_item" => some retainItem
-  | name =>
-    if name.startsWith "slice_" then iterator Iterator.slice (name.drop 6)
-    else if name.startsWith "vector_" then iterator Iterator.vector (name.drop 7)
-    else if name.startsWith "heap_" then iterator Iterator.heap (name.drop 5)
-    else none
-def registry : Registry
-  | "vector_replace",[t] => some (displaced true (if t == .word then bits (arg "item") else .atom (.arg "item")))
-  | name,[_] => method name
-  | _,_ => none
-
-end Windows
-end Catalog
-
-end ViveProofs.Libraries.Authored
+end ViveProofs.Libraries.Authored.Catalog.Windows

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Certificate
-import Vive.Core.Reference.Library.Collection.Dense.Append.Worker
-import Vive.Core.Reference.Library.Collection.Dense.Split.Worker
+import Vive.Core.Reference.Library.Collection.Dense.Methods
 import Vive.Compiler.Correspondence.Equality
 
 /-! The two public dense transfer operations preserve arbitrary
@@ -11,18 +10,10 @@ open Vive.Core
 
 namespace Catalog.DenseTransfer
 open Reference.Library.Collection.Dense
-def append := rule "Collection.Dense.Append.spec" "two valid buffers of arbitrary values"
-  "appends the complete donor in order and retains its emptied allocation"
-  "allocation refusal or unrepresentable length retains both input buffers"
-  "moves the resident values and charges any required capacity growth" "donor length" Append.spec Append.read?
-def split := rule "Collection.Dense.Split.spec" "a valid buffer of arbitrary values and any word index"
-  "retains the prefix and moves the suffix to an exact-sized buffer"
-  "an invalid index or a denied suffix allocation retains the input buffer"
-  "retains the original backing and charges for the suffix" "suffix length" Split.spec Split.read?
-def registry : Registry
-  | "vector_append",[_] => some append
-  | "vector_split_off",[_] => some split
-  | _,_ => none
+def append := Rule.ofCounted Methods.append
+def split := Rule.ofCounted Methods.split
+def registry : Registry := Rule.countedRegistry Methods.registry
+
 structure Family (lib : Inventory files) (ty : Ty) where
   join : Worker lib "vector_append" [ty] append
   part : Worker lib "vector_split_off" [ty] split

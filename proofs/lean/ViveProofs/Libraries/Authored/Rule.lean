@@ -30,4 +30,7 @@ def relation {I : Type} (name input success refusal frame : String) (spec : I �
 
 abbrev Registry := (name : String) → (types : List Ty) → Option Rule
 
+def Rule.countedRegistry (get : Raw.Registry) : Registry := fun name args =>
+  (get name args).map Rule.ofCounted
+
 end ViveProofs.Libraries.Authored
