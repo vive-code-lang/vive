@@ -5,7 +5,8 @@ import Vive.Editor.Document
 import Vive.Editor.Properties
 import Vive.Surface.Syntax
 import Vive.Surface.Authoring.Definition
-import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Logical
+import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Spelling
 
@@ -52,16 +53,41 @@ structure Binding where
   symbol : Symbol
   scope : Range
 
-open Surface.Frame.Logical.Layout in
-/-- In `if flag then else else else` only the middle `else` is
-    syntax. The expression reader gives the two delimiter sites. -/
-private def Document.branches (d : Document) : Std.HashSet Position := Id.run do
+private def qualifiedVerb (ts : Array Token) (j : Nat) :=
+  ts[j+1]?.any (·.text == ".") && ts[j+3]?.any (fun t => t.text == "(" || nameToken t) &&
+    Surface.Frame.primitiveName (ts[j]!.text ++ "." ++ ts[j+2]!.text)
+
+open Surface.Frame.Logical Surface.Frame.Logical.Layout in
+/-- Syntax can share its spelling with a declaration. Read complete
+    authored statements, including fragments and inline success branches. -/
+private def Document.syntaxSites (d : Document) : Std.HashSet Position := Id.run do
   let mut sites := {}
+  let mut arms : MatchStack := []
+  let mut enters := false
   let mut next := 0
   for n in [:d.rows.size] do
     if n < next || d.rows[n]!.isEmpty then continue
     let (row,stop) := Surface.Authoring.continuedRow d.rows n
     next := stop
+    let col := row[0]!.column
+    arms := armsAt col arms
+    if enters then arms := (col,.arm) :: arms
+    let first := (Line.arrow row (rowKind col arms)).elim 0 (·+1)
+    enters := Line.word row first "match" && Line.pending (row.extract first row.size) false
+    if first == row.size then continue
+    let head := Calls.inlineStart row first row.size
+    let stop := Calls.through row.size (Calls.adjacent row) (head+1)
+    let k := if Line.word row (stop-1) ":" then stop else head
+    -- A tested operation and its inline success branch can each name a verb.
+    for j in k :: (Calls.testHead? row first).toList do
+      if qualifiedVerb row j then
+        sites := (sites.insert (d.start row[j]!)).insert (d.start row[j+2]!)
+    let start := if Line.word row k "pub" then k+1 else k
+    if row[start]?.any (fun t => t.text matches "type" | "let" | "locals") then
+      for c in Surface.Frame.Dimension.uses row false do
+        let t := row[c.first]!
+        if c.isPrefix t then sites := sites.insert (d.start t)
+    -- In `if flag then else else else` only the middle `else` is syntax.
     let block := (row[0]!.text matches "if" | "else") && Line.pending row false
     let head := if row[0]!.text == "else" then 1 else 0
     if block then sites := sites.insert (d.start row[0]!)
@@ -89,7 +115,7 @@ def Bindings.push (m : Bindings) (b : Binding) : Bindings :=
 
 structure Index where
   doc : Document
-  branches : Thunk (Std.HashSet Position) := doc.branches
+  syntaxSites : Thunk (Std.HashSet Position) := doc.syntaxSites
   files : Std.HashMap String String := {}
   globals : Symbols := {}
   fields : Std.HashMap String Symbols := {}
@@ -183,6 +209,9 @@ def Index.valueOperation (i : Index) (t : Token) (name : String)
   if !i.builtinSites.isEmpty && i.builtinSites.contains (i.doc.start t) then return true
   let row := i.doc.row t.line
   let j := Analysis.partitionPoint row (fun next => next.column < t.column)
+  if (name == "prefix" || t.text matches "if" | "then" | "else" ||
+      qualifiedVerb row j || (j ≥ 2 && qualifiedVerb row (j-2))) &&
+      i.syntaxSites.get.contains (i.doc.start t) then return true
   unless row[j+1]?.any (fun next => next.text matches "(" | "<" | ".") do return false
   let pos := pathStart row j
   if pos > 0 && row[pos-1]!.text == "invoke" then return false
@@ -305,8 +334,7 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
 
 def Index.referenceToken (i : Index) (t : Token) (key : String) :=
   nameToken t && !i.valueOperation t key &&
-    (t.text.front == '`' || (!Surface.booleanWord key &&
-    (!(key matches "if" | "then" | "else") || !i.branches.get.contains (i.doc.start t))))
+    (t.text.front == '`' || !Surface.booleanWord key)
 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)

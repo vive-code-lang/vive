@@ -271,6 +271,22 @@ def session(work):
     ask(111, "definition", "counted", 5, row.index("Cell,"))
     ask(112, "definition", "counted", 5, row.rindex("Cell"))
     ask(113, "definition", "counted", 4, len("    2)>,"))
+    open_file("roles", """type prefix = word
+type Cursor = array<array<prefix,2>,prefix>
+pub fragment PopTwo(place dst)
+  let cur:array<array<prefix,1+1>,prefix>, top:word
+  xs:word[2] := [7,9]
+  array.open cur xs
+  using cur
+  if try prefix.take(cur,
+      top) then prefix.take cur dst ?
+  else dst = 0
+pub fn caller(prefix:word) -> n:word
+  expand PopTwo(n)
+  n = n +% prefix
+""")
+    ask(114, "references", "roles", 0, 5, context={"includeDeclaration": False})
+    ask(115, "references", "roles", 10, 14, context={"includeDeclaration": False})
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -281,6 +297,8 @@ def session(work):
     assert values[111] == values[113]
     assert values[111]["range"]["start"] == at(0, 5)
     assert values[112]["range"]["start"] == at(2, 12)
+    assert [r["range"]["start"] for r in values[114]] == [at(1, 26), at(3, 22)]
+    assert [r["range"]["start"] for r in values[115]] == [at(12, 11)]
     assert values[66]["range"]["start"] == at(4, 4), values[66]
     assert "await first" in values[67]["contents"]["value"], values[67]
     assert values[37]["signatures"][0]["label"] == "h.keep(x: bool) -> bool !{spawn}", values[37]
