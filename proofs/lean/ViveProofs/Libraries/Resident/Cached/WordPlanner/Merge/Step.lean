@@ -20,14 +20,14 @@ include g size more same state
 variable (active : k < d.n)
 include active
 
-private theorem choose (s : Bank) : PC p pol q 19 m (d.atBoth t i j k s) P := by
+private theorem choose (s : Bank) : PC p pol q 16 m (d.atBoth t i j k s) P := by
   have ih := state.i_high
   have jl := state.j_low
   have jh := state.j_high
   have sum := state.cursor
   have lim : d.n < UInt64.size := d.fit
   have mid : d.mid < d.n := d.high
-  refine testEq (g.body.site 19) rfl rfl (show i < UInt64.size by omega) (show d.mid < UInt64.size by omega) ?_ ?_
+  refine testEq (g.body.site 16) rfl rfl (show i < UInt64.size by omega) (show d.mid < UInt64.size by omega) ?_ ?_
   · intro eq
     have right : j < d.n := by omega
     unfold Data.atBoth
@@ -35,7 +35,7 @@ private theorem choose (s : Bank) : PC p pol q 19 m (d.atBoth t i j k s) P := by
     exact At.rebase (takeRight g d size more same state right (by omega)) rfl
   · intro no
     have left : i < d.mid := by omega
-    refine testEq (g.body.site 20) rfl rfl (show j-d.mid < UInt64.size by omega)
+    refine testEq (g.body.site 17) rfl rfl (show j-d.mid < UInt64.size by omega)
       (show d.n-d.mid < UInt64.size by omega) ?_ ?_
     · intro hit
       unfold Data.atBoth Data.loc
@@ -47,31 +47,31 @@ private theorem choose (s : Bank) : PC p pol q 19 m (d.atBoth t i j k s) P := by
       rw [d.lpos_ok left,d.rpos_ok jl right]
       exact select g d size more same state left right s
 
-private theorem whereRight (s : Bank) : PC p pol q 15 m (d.loc t i j k s) P := by
+private theorem whereRight (s : Bank) : PC p pol q 12 m (d.loc t i j k s) P := by
   have jl := state.j_low
   by_cases reverse_ : d.r = true
   · have neq : (Runs.flag d.r).toUInt64 ≠ 0 := by simp [Runs.flag,reverse_]
     have value : (d.n-1).toUInt64 - (j-d.mid).toUInt64 = d.rpos j := by simp [Data.rpos,reverse_]
-    refine At.zero (g.body.site 15) _ rfl (fun eq => (neq eq).elim) (fun _ => ?_)
-    refine At.bin (g.body.site 18) value rfl ?_
+    refine At.zero (g.body.site 12) _ rfl (fun eq => (neq eq).elim) (fun _ => ?_)
+    refine At.bin (g.body.site 15) value rfl ?_
     exact choose g d size more same state active s
   · have eq : (Runs.flag d.r).toUInt64 = 0 := by simp [Runs.flag,reverse_]
     have value : d.mid.toUInt64 + (j-d.mid).toUInt64 = d.rpos j := by rw [add,show d.mid+(j-d.mid)=j by omega]; simp [Data.rpos,reverse_]
-    refine At.zero (g.body.site 15) _ rfl (fun _ => ?_) (fun ne => (ne eq).elim)
-    refine At.bin (g.body.site 16) value rfl (At.jump (g.body.site 17) ?_)
+    refine At.zero (g.body.site 12) _ rfl (fun _ => ?_) (fun ne => (ne eq).elim)
+    refine At.bin (g.body.site 13) value rfl (At.jump (g.body.site 14) ?_)
     exact choose g d size more same state active s
 
-theorem whereLeft (s : Bank) : PC p pol q 11 m (d.state t i j k s) P := by
+theorem whereLeft (s : Bank) : PC p pol q 8 m (d.state t i j k s) P := by
   by_cases reverse_ : d.l = true
   · have neq : (Runs.flag d.l).toUInt64 ≠ 0 := by simp [Runs.flag,reverse_]
     have value : (d.mid-1).toUInt64 - i.toUInt64 = d.lpos i := by simp [Data.lpos,reverse_]
-    refine At.zero (g.body.site 11) _ rfl (fun eq => (neq eq).elim) (fun _ => ?_)
-    refine At.bin (g.body.site 14) value rfl ?_
+    refine At.zero (g.body.site 8) _ rfl (fun eq => (neq eq).elim) (fun _ => ?_)
+    refine At.bin (g.body.site 11) value rfl ?_
     exact whereRight g d size more same state active s
   · have eq : (Runs.flag d.l).toUInt64 = 0 := by simp [Runs.flag,reverse_]
     have value : i.toUInt64 = d.lpos i := by simp [Data.lpos,reverse_]
-    refine At.zero (g.body.site 11) _ rfl (fun _ => ?_) (fun ne => (ne eq).elim)
-    refine At.compute (g.body.site 12) 12 value rfl (At.jump (g.body.site 13) ?_)
+    refine At.zero (g.body.site 8) _ rfl (fun _ => ?_) (fun ne => (ne eq).elim)
+    refine At.compute (g.body.site 9) 12 value rfl (At.jump (g.body.site 10) ?_)
     exact whereRight g d size more same state active s
 
 end Merge
