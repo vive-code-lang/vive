@@ -134,6 +134,17 @@ def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
 def State.inputViews (s : State) : Callables.InputViews :=
   ⟨s.calls,s.shapes,fun n => s.shapes.placeType? s.types (s.path n)⟩
 
+/-- Keep selectors on byte storage as expressions. Even an unresolved
+    selector must retain its own scope through subscripts and windows. -/
+def Callables.InputViews.projectedOperand (v : Callables.InputViews) : Expr → Bool
+  | .window src .. | .index src .. => v.projectedOperand src
+  | .field base _ =>
+    let declared := fun src => (v.shapes.placeEvidence v.lookup src).bind v.calls.storageType?
+    match declared base with
+    | some ty => Callables.byteStorage ty
+    | none => v.projectedOperand base || (v.calls.byteReceiver? (m := Id) declared base).isSome
+  | _ => false
+
 def Callables.InputViews.forwardedMode (views : Callables.InputViews) (c : Callable) :=
   views.calls.forwardedMode c views.lookup
 
@@ -147,9 +158,9 @@ def filledValue (value : Expr) (byValue : Bool) (mode : String) : Expr :=
 
 /-- Reconstruct names with the original token's scope, including the
     declaration role chosen by a forwarding range. -/
-def FrameActual.operand (arg : FrameActual) (fallback : Site) (parent? : Option Expr := none) : Expr :=
+def FrameActual.operand (arg : FrameActual) (fallback : Site) : Expr :=
   let origin := arg.origin?.getD (fallback.token "")
-  let base := fun n => parent?.getD (.name {origin with text := n})
+  let base := fun n => Expr.name {origin with text := n}
   match arg.value with
   | .place n => base n
   | .window n i count => .window (base n) origin.toSite i count
@@ -238,9 +249,8 @@ def immediateWord (name : String) := Core.wordLiteral? name matches .ok (some _)
 
 /-- A full frame inherits the declared mode. A loan already has a
     marker, and a word immediate has no editable place. -/
-def Callable.frameInput (c : Callable) (site : Site) (f : Source.Formal) (arg : FrameActual)
-    (parent? : Option Expr := none) : Expr :=
-  let e := arg.operand site parent?
+def Callable.frameInput (c : Callable) (site : Site) (f : Source.Formal) (arg : FrameActual) : Expr :=
+  let e := arg.operand site
   let marker := (c.mode f).argument
   let keep := match e with
     | .name n => marker == "edit" && immediateWord n.text

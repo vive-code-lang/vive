@@ -90,6 +90,32 @@ instantiate Reader caller
 """)
         self.check_framed()
 
+    def test_invoked_layout_issuer(self):
+        wire = self.work / "wire.vive"
+        wire.write_text("""type Cell = bytes<u16be>
+packed Packet cells:u16be
+pub fn network(src:bytes<u16be>):word => src[0]
+pub fn first(src:bytes<u16le>):word => src[0]
+pub fn wordid(x:word):word => x
+pub family Read name layout
+  pub fn {name}(data:bytes) -> a b sum:word
+    on fail return ..0
+    invoke network(data.Packet.cells[..], a)?
+    invoke first(data.{layout}, b)?
+    place picked = data.{layout}
+    invoke first(picked[1..], n)?
+    invoke wordid(data.{layout}[1], d)?
+    return a, b, n +% d
+""")
+        fn = self.export("""import "wire.vive" (Read)
+type Cell = bytes<u16le>
+instantiate Read caller Cell
+""", [BYTE, c.c_size_t])
+        assert observe(fn, (c.c_uint8 * 4)(1, 2, 3, 4), 4) == (258, 513, 2054)
+        self.check_framed()
+        wire.write_text(wire.read_text().replace("invoke first(data.", "invoke network(data."))
+        self.assert_rejected([VIVE, "check", self.source], "expected bytes<u16be>")
+
     def test_window_of_packed_row(self):
         layout = """packed Packet items:u24be
 record Box repr C payload:u8[7] derive copy forget

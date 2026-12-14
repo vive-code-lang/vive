@@ -3394,7 +3394,8 @@ access to the underlying storage.
 In an imported family or fragment, `data.Samples` uses the layout in
 the defining file. Write `data.{layout}` to use a layout name the
 caller supplies as an argument. A [place alias or loop item](../core/tests/integration/source_forms/logical_calls/packed.py)
-keeps that choice. An [imported signature](../core/tests/integration/packages/import_templates.py)
+keeps that choice. In `invoke first(data.{layout}[i..], sample)?`,
+the layout must be visible to the caller. An [imported signature](../core/tests/integration/packages/import_templates.py)
 such as `signature Read(src.Samples:bytes)` also keeps the defining
 file's layout. In `fn first(..Read):word => Samples[0]`, the opened
 place reads from `src`.

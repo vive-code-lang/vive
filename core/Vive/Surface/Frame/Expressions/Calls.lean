@@ -716,19 +716,6 @@ def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
   let slots ← Sibling.results? env.calls placeType bindingType grant assignSlot dst values
   return slots.map List.toArray
 
-/-- A frame operand carries a textual place path. Recover an explicit
-    byte projection before resolving the callee's input permissions. -/
-private def operandProjection? (target : Token) (arg : CallOperand) : Compile (Option (String × Expr)) := do
-  let name ← match arg with
-    | .place p | .window p .. => pure p
-    | .resident .. => return none
-  unless name.contains '.' do return none
-  let last :: rest := (name.splitOn ".").reverse | return none
-  let base := String.intercalate "." rest.reverse
-  let expr := Expr.field (.name {target with text := base}) {target with text := last}
-  if (← byteProjection? expr).isSome then return some (name,expr)
-  return none
-
 /-- Opaque physical roles stay in order until Core expands them. -/
 private inductive BoundFrame where
   | places (args : List String)
@@ -755,12 +742,12 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
 
 @[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted := false) :
     Compile (List FrameActual × Option CallLayout × Option (List String)) := do
-  let written ← syntaxP (readCallOperands (← get).operand)
+  let views := (← get).inputViews
+  let written ← syntaxP (readCallOperands (← get).operand views.projectedOperand)
   let some layout := known | do
     if written.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
       problem target "call modes, named and computed operands require a visible signature"
     return (written,none,none)
-  let views := (← get).inputViews
   let (supplied,layout) ← suppliedFrame target written layout views
   let st ← get
   unless st.calls.bodySites.isEmpty do
@@ -778,7 +765,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
   if cuts?.isNone then
     let place (a : FrameActual) : Option String := do
       let .place n := a.value | none
-      guard (a.mode?.isNone && !n.contains '.')
+      guard a.mode?.isNone
       return n
     if let some row := args.mapM place then return .places row
   let some layout := known.filter (fun l => l.callee.frame.entry.length == args.length) | do
@@ -786,11 +773,10 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     return ← Observe.group (eval.opaqueFrame target args)
   let c := layout.callee
   let fields := c.frame.entry
-  let projections ← args.filterMapM fun a => operandProjection? target a.value
   let full := c.withDeclaredGrants (declared.getD layout).callee (← get).calls
   let separate := cuts?.isNone && ((← peek).text != "?" || !full.retainsOnRefusal)
   let child := (← get).inputViews.child
-  let mut capture := !projections.isEmpty
+  let mut capture := false
   for a in args, field in fields do
     if let .slot f := field then
       capture := capture || match a.value with
@@ -809,10 +795,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     let arg := actual.value
     if let .slot f := field then
       if f.live then
-        let parent? := match arg with
-          | .place n | .window n .. => projections.lookup n
-          | .resident .. => none
-        inputs := inputs.push (c.frameInput target.toSite f actual parent?)
+        inputs := inputs.push (c.frameInput target.toSite f actual)
         continue
     let .place n := arg | problem target s!"{frameKey field} requires a place"
     outputs := outputs.push (frameKey field,n)

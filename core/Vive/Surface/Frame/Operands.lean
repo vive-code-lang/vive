@@ -149,43 +149,47 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
     (c.placeExpr (start.toSite.token parts.head!))
   return .resident (← Parser.postfix (sub.select base start.toSite c.values?))
 
-/-- Recognize a complete expression between operand separators. Names
-    and their existing selectors use the place grammar. -/
-def computedOperand? : Parse (Option Expr) := do
-  unless (![",",")"].contains (← Surface.peekAt 1).text || booleanWord (← Surface.peek).text) do return none
-  let e ← if (← Surface.peek).text == ".." then Parser.argument else Surface.expression
+/-- Keep computations and typed selectors as written. Physical names
+    and ordinary windows use the place grammar. -/
+def computedOperand? (keep : Expr → Bool) : Parse (Option Expr) := do
+  let first ← Surface.peek
+  unless (![",",")"].contains (← Surface.peekAt 1).text || booleanWord first.text ||
+      (← get).fieldNames.contains first.unquoted.text) do return none
+  let e ← if first.text == ".." then Parser.argument else Surface.expression
   if [",",")"].contains (← Surface.peek).text &&
-      (compoundOperand e || (operandRange? e matches some (.fields ..))) then return some e
+      (compoundOperand e || (operandRange? e matches some (.fields ..)) || keep e) then return some e
   return none
 
-def parseCallOperand (operand : List String → Parse String := parseWord) : Parse CallOperand := fun cursor =>
-  match computedOperand? cursor with
+def parseCallOperand (operand : List String → Parse String := parseWord)
+    (keep : Expr → Bool := fun _ => false) : Parse CallOperand := fun cursor =>
+  match computedOperand? keep cursor with
   | .ok (some e) next => .ok (.resident e) next
   | _ => parsePlaceOperand operand cursor
 
 /-- A whole frame can omit its modes. Keep an explicit mode separate
     from the operand until the receiving signature is known. -/
-def parseMarkedOperand (operand : List String → Parse String := parseWord) : Parse (Option Token × CallOperand) := do
+def parseMarkedOperand (operand : List String → Parse String := parseWord)
+    (keep : Expr → Bool := fun _ => false) : Parse (Option Token × CallOperand) := do
   let head ← Surface.peek
   let next ← Surface.peekAt 1
   let mode ← if ["edit","move","take"].contains head.text && transferOperand next.text then
     some <$> Surface.take
   else pure none
-  return (mode, ← parseCallOperand operand)
+  return (mode, ← parseCallOperand operand keep)
 
-def frameActual (operand : List String → Parse String) : Parse FrameActual := do
+def frameActual (operand : List String → Parse String) (keep : Expr → Bool) : Parse FrameActual := do
   let cursor ← get
   let label ← if cursor.hasOperandLabel then do
       let (key,_) ← Parser.operandLabel
       pure (some key)
     else pure none
   let start ← get
-  let (mode,value) ← parseMarkedOperand operand
+  let (mode,value) ← parseMarkedOperand operand keep
   return ⟨mode,value,label,start.tokens[start.pos+mode.isSome.toNat]?⟩
 
-abbrev readCallOperands (operand : List String → Parse String) :=
-  parseOperands FrameActual.place (frameActual operand)
+abbrev readCallOperands (operand : List String → Parse String) (keep : Expr → Bool) :=
+  parseOperands FrameActual.place (frameActual operand keep)
 
-def parseCallOperands := readCallOperands parseWord
+def parseCallOperands := readCallOperands parseWord (fun _ => false)
 
 end Vive.Surface.Frame

@@ -80,20 +80,21 @@ inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.Call
       (suffix : Suffix expr (residentBase v (token s).toSite n (.index i)) v arg t) :
       Place name expr s (.resident arg) t
 
-def Computed (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
+def Computed (keep : Expr → Bool) (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   let group := (token s).text == ".."
-  ((token s 1).text ∉ [",",")"] ∨ booleanWord (token s).text) ∧
+  ((token s 1).text ∉ [",",")"] ∨ booleanWord (token s).text ∨
+    s.fieldNames.contains (token s).unquoted.text) ∧
     (if group then CallActual expr 1 s e t else expr 1 s e t) ∧
     (token t).text ∈ [",",")"] ∧
-    (Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)))
+    (Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)) || keep e)
 
-def Call (name : Relation String) (expr : ExprRule) (s : Cursor) (x : Frame.CallOperand) (t : Cursor) :=
-  (∃ e, Computed expr s e t ∧ x = .resident e) ∨
-  (¬(∃ e u, Computed expr s e u) ∧ Place name expr s x t)
+def Call (keep : Expr → Bool) (name : Relation String) (expr : ExprRule) (s : Cursor) (x : Frame.CallOperand) (t : Cursor) :=
+  (∃ e, Computed keep expr s e t ∧ x = .resident e) ∨
+  (¬(∃ e u, Computed keep expr s e u) ∧ Place name expr s x t)
 
-abbrev CallRule := Call (Operand ["[",",",")"]) ReadExpr
+abbrev CallRule := Call (fun _ => false) (Operand ["[",",",")"]) ReadExpr
 
-variable {read : List String → Parse String} {rule : Relation String}
+variable {keep : Expr → Bool} {read : List String → Parse String} {rule : Relation String}
 
 def ReadsRoot (read : List String → Parse String) (rule : Relation String) :=
   ∀ {s n t}, Reads (read ["[",",",")"]) s n t ↔ rule s n t
@@ -134,14 +135,14 @@ private theorem place_using (root : ReadsRoot read rule) :
       simpa [and_assoc,exists_and_left,postfix_iff,residentBase,Subscript.select] using tail
 
 private theorem computed_iff :
-    Reads Frame.computedOperand? s (some e) t ↔ Computed ReadExpr s e t := by
+    Reads (Frame.computedOperand? keep) s (some e) t ↔ Computed keep ReadExpr s e t := by
   simp [Frame.computedOperand?,Computed,reads_ite,and_assoc,argument_iff,ReadExpr]; grind
 
 theorem call_using (root : ReadsRoot read rule) :
-    Reads (Frame.parseCallOperand read) s x t ↔ Call rule ReadExpr s x t := by
+    Reads (Frame.parseCallOperand read keep) s x t ↔ Call keep rule ReadExpr s x t := by
   simp only [Call,← computed_iff,← place_using root]
   unfold Reads Frame.parseCallOperand
-  cases Frame.computedOperand? s with
+  cases Frame.computedOperand? keep s with
   | error _ _ => simp
   | ok opt next => cases opt <;> simp <;> grind
 
@@ -150,31 +151,31 @@ theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t :=
 
 /-- A mode token is separate from the operand only before an identifier.
     In particular, a bare place can still be named `edit`, `move` or `take`. -/
-def Marked (rule : Relation String) (s : Cursor) (x : Option Token × Frame.CallOperand) (t : Cursor) :=
+def Marked (keep : Expr → Bool) (rule : Relation String) (s : Cursor) (x : Option Token × Frame.CallOperand) (t : Cursor) :=
   let marked := (token s).text ∈ ["edit","move","take"] ∧
     transferOperand (token s 1).text = true
-  (marked ∧ Call rule ReadExpr (advance s) x.2 t ∧ some (token s) = x.1) ∨
-    (¬marked ∧ Call rule ReadExpr s x.2 t ∧ none = x.1)
+  (marked ∧ Call keep rule ReadExpr (advance s) x.2 t ∧ some (token s) = x.1) ∨
+    (¬marked ∧ Call keep rule ReadExpr s x.2 t ∧ none = x.1)
 
 theorem marked_using (root : ReadsRoot read rule) :
-    Reads (Frame.parseMarkedOperand read) s x t ↔ Marked rule s x t := by
+    Reads (Frame.parseMarkedOperand read keep) s x t ↔ Marked keep rule s x t := by
   cases x
   simp [Frame.parseMarkedOperand,Marked,reads_ite,call_using root,and_assoc,exists_and_left]
 
-abbrev MarkedCall := Marked (Operand ["[",",",")"])
+abbrev MarkedCall := Marked (fun _ => false) (Operand ["[",",",")"])
 
 theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t :=
   marked_using operand_iff
 
-def Actual (rule : Relation String) (s : Cursor) (x : Frame.FrameActual) (t : Cursor) :=
+def Actual (keep : Expr → Bool) (rule : Relation String) (s : Cursor) (x : Frame.FrameActual) (t : Cursor) :=
   let located := fun (u : Cursor) =>
-    x.origin? = u.tokens[u.pos+x.mode?.isSome.toNat]? ∧ Marked rule u (x.mode?,x.value) t
+    x.origin? = u.tokens[u.pos+x.mode?.isSome.toNat]? ∧ Marked keep rule u (x.mode?,x.value) t
   if s.hasOperandLabel then
     ∃ key u, OperandLabel s key u ∧ x.label? = some key.1 ∧ located u
   else x.label? = none ∧ located s
 
 theorem actual_using (root : ReadsRoot read rule) :
-    Reads (Frame.frameActual read) s x t ↔ Actual rule s x t := by
+    Reads (Frame.frameActual read keep) s x t ↔ Actual keep rule s x t := by
   cases x
   unfold Frame.frameActual Actual
   by_cases label : s.hasOperandLabel = true <;>
@@ -190,14 +191,14 @@ theorem actual_using (root : ReadsRoot read rule) :
 /-- Group delimiters carry neither a mode nor an override. A label
     precedes the marked operand at its own source site. -/
 theorem calls_using (root : ReadsRoot read rule) :
-    Reads (Frame.readCallOperands read) s xs t ↔
-      Arguments Frame.FrameActual.place (Actual rule) .list s xs t := by
+    Reads (Frame.readCallOperands read keep) s xs t ↔
+      Arguments Frame.FrameActual.place (Actual keep rule) .list s xs t := by
   rw [Frame.readCallOperands, operands_iff]
   exact Arguments.congr (fun _ _ _ => actual_using root)
 
 theorem calls_iff :
     Reads Frame.parseCallOperands s xs t ↔
-      Arguments Frame.FrameActual.place (Actual (Operand ["[",",",")"])) .list s xs t :=
+      Arguments Frame.FrameActual.place (Actual (fun _ => false) (Operand ["[",",",")"])) .list s xs t :=
   calls_using operand_iff
 
 theorem Words.span (h : Words s xs t) : Span s t := (arguments_progress (arguments_segment_iff.mpr h)).1

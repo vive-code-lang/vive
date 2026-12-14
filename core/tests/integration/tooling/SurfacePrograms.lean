@@ -82,21 +82,36 @@ private def mixed : IO Unit := do
 
 /-- Changing an imported worker must invalidate every caller's evidence. -/
 private def mixedProvider : IO Unit := do
-  let source := "import \"helper.vive\" (read)
+  let client := "import \"helper.vive\" (read)
 pub fn run(x:word):word => read(x)?"
+  let arithmetic := "pub fn read(x:word):word => x +% 1"
+  let instance_ := "import \"helper.vive\" (Read)
+type Cell = bytes<u24le>
+instantiate Read run Cell"
+  let template := "type Cell = bytes<u16be>
+pub fn read(x:word):word => x
+pub family Read name layout
+  pub fn {name}(src:bytes):word
+    invoke read(src.{layout}[0], n)?
+    return n"
   let directory ← IO.currentDir
   let file := directory / "client.vive"
   let helper := directory / "helper.vive"
-  let load := fun op => Source.load file [(file.toString,source),
-    (helper.toString,"pub fn read(x:word):word => x " ++ op ++ " 1")]
-  let files ← load "+%"
-  let p ← IO.ofExcept (Compiler.fromFiles files)
-  let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
-  let sel ← IO.ofExcept (Selection.validate (Selection.standalone p) p graph named "run")
-  discard <| IO.ofExcept (Whole.certify (fileCatalog files p) sel)
-  let changed ← load "+"
-  if (Whole.certify (fileCatalog changed p) sel).isOk then
-    throw (IO.userError "accepted changed arithmetic in an imported procedure")
+  for (source,provider,from_,to_) in [
+      (client,arithmetic,"+%","+"), (instance_,template,"{layout}","Cell")] do
+    let load := fun text => Source.load file [(file.toString,source),(helper.toString,text)]
+    let files ← load provider
+    let p ← IO.ofExcept (Compiler.fromFiles files)
+    let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
+    let sel ← IO.ofExcept (Selection.validate (Selection.standalone p) p graph named "run")
+    discard <| IO.ofExcept (Whole.certify (fileCatalog files p) sel)
+    let changed ← load (provider.replace from_ to_)
+    if (Whole.certify (fileCatalog changed p) sel).isOk then
+      throw (IO.userError s!"accepted imported {from_} replaced with {to_}")
+  let missing := instance_.replace "type Cell = bytes<u24le>" ""
+  let files ← Source.load file [(file.toString,missing),(helper.toString,template)]
+  if (Compiler.fromFiles files).isOk then
+    throw (IO.userError "resolved the caller's missing layout in the provider")
 
 private def aliases := "module copies
 import std.result (Result)

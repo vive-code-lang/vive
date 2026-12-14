@@ -136,8 +136,8 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
   args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row} · kind outputs?.isSome)
 
 def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Formal)
-    (arg : Surface.Frame.CallOperand) (parent? : Option Surface.Expr) :=
-  let e := c.signature.frameInput site f {value:=arg,mode?:=none} parent?
+    (arg : Surface.Frame.CallOperand) :=
+  let e := c.signature.frameInput site f {value:=arg,mode?:=none}
   -- A bare physical place lends its storage, including writeback.
   let e := match c.signature.mode f, e with
     | .frame, .name n => if env.hasPlace n.text then .unary (site.token "edit") e else e
@@ -278,7 +278,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
       let s ← get
       let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,
                          caller:=(← syntaxContext)}
-      let given := (sig.inputs.zip xs).map fun (param,x) => f.inputAt s site param x none
+      let given := (sig.inputs.zip xs).map fun (param,x) => f.inputAt s site param x
       let args ← f.evaluate given
       return ← args.val.dispatch site edge (fun e => effect site target (store :: args.val.inputs.map (·.slot)) e)
   for dst in op.operands.take (Surface.Frame.wordResults target) do
@@ -295,21 +295,6 @@ def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := 
 private def localWindow (calls : Surface.Frame.Callables) (formal : Source.Formal) :=
   calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..) | some .span | some (.named "mutslice" [_])
 
-/-- A byte member opens a full descriptor before the cut. An inline
-    array lends storage through an element grant even to a byte formal. -/
-private def grantedParent? (site : Surface.Site) (arg : Surface.Frame.CallOperand) : Read (Option Surface.Expr) := do
-  let root ← match arg with
-    | .place n | .window n .. => pure n
-    | .resident .. => return none
-  if root.contains '.' then
-    let field :: path := (root.splitOn ".").reverse | return none
-    let e := Surface.Expr.field (.name (site.token (".".intercalate path.reverse))) (site.token field)
-    if (← byteProjection? e).isSome then return some e
-  if arg matches .window .. then
-    let ty := (← nameType root).bind (← read).calls.storageType?
-    if ty.any (fun t => t.referent matches .array ..) then return some (.name (site.token root))
-  return none
-
 structure FrameInputs where
   callee : Callee
   inputs : List Input
@@ -320,8 +305,7 @@ structure FrameInputs where
     The ordinary, tested and joined forms use the same role mapping. -/
 def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
     (worker := false) : Read (Option FrameInputs) := do
-  unless op.invokes do return none
-  if !worker && op.selections?.isNone && !op.operands.any (fun n => n != ".." && n.contains '.') then return none
+  unless op.invokes && (worker || op.selections?.isSome) do return none
   let some c ← callee? op.callee | return none
   unless c.receiver.isNone do return none
   let calls := (← read).calls
@@ -332,25 +316,27 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   let written := op.selections?.getD (op.operands.map .place)
   let xs ← liftM (forwarded written (fs.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
   unless fs.length == xs.length do return none
-  let slots ← (fs.zip xs).mapM fun (f,x) => do
-    let parent? ← if Surface.Frame.requiredPlace f then grantedParent? site x else pure none
-    return (f,x,parent?)
+  let slots := fs.zip xs
   let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal
-  let selected := slots.any fun (field,x,r) => r.isSome || (x matches .resident ..) ||
-    match field,x with
-    | .slot f, .window .. => localWindow calls f || Surface.Frame.Sibling.maySplit xs id x
-    | _,_ => false
-  unless separate || selected || Windows.mayEdit xs do return none
+  unless separate || Windows.mayEdit xs do
+    let selected ← slots.anyM fun (field,x) => do
+      if x matches .resident .. then return true
+      let .window root .. := x | return false
+      if let .slot f := field then
+        if localWindow calls f || Surface.Frame.Sibling.maySplit xs id x then return true
+      unless Surface.Frame.requiredPlace field do return false
+      return ((← nameType root).bind calls.storageType?).any (fun t => t.referent matches .array ..)
+    unless selected do return none
   let mut inputs := #[]
   let mut outputs := #[]
   let mut places := []
   let env ← get
-  for (field,x,parent?) in slots do
+  for (field,x) in slots do
     let role := Surface.Frame.frameKey field
     if let .place key := x then places := (role,key) :: places
     if let .slot f := field then
       if f.live then
-        inputs := inputs.push (c.inputAt env site f x parent?)
+        inputs := inputs.push (c.inputAt env site f x)
         continue
     let .place key := x | throw "expected a result place or group"
     outputs := outputs.push (role,key)
