@@ -209,6 +209,32 @@ pub fn hidden
     assert edit["trial"]["line"] == "*/return/* 中 */joined(..)? // units"
 
 
+def scalar_inputs(path):
+    path.write_text("""fn selected(edit a b c:word)
+  let hold:word
+  move c hold
+  move hold c
+method apply<T>(a b c:T) ok = err =
+bind apply<word> selected
+fn relay<T>(edit a b c:T)
+  invoke apply<T>(b,c,a)?
+fn forward<U>(edit a b c:word)
+  invoke relay<word>(a,b,c)?
+record Policy
+method route<P,U>(a b c:word) ok = err =
+bind route<Policy,_> forward
+pub fn observe<U>(edit x y z:word)
+  invoke route<Policy,U>(x,y,z)?
+""")
+    report = inspect(path, "observe", "invoke route<Policy,U>(x,y,z)?",
+                     "invoke relay<word>(y,x,x)?", "invoke relay<word>(x,x,y)?")
+    original, = [s["call"] for s in report["sites"] if s.get("call")]
+    shared, written = report["trials"]
+    assert shared["admitted"] and not written["admitted"], report
+    for call in (original, shared["calls"][0]):
+        assert [b["scalarReadOnly"] for b in call["bindings"]] == [False, True, True], call
+
+
 def qualified_inputs(root):
     path = root / "bounds.vive"
     path.write_text("""signature Ends(val low:word, high:word)
@@ -300,6 +326,7 @@ def check():
         protocol_scope(Path(directory) / "grants.vive")
         compact_bindings(Path(directory))
         commented_call(Path(directory))
+        scalar_inputs(Path(directory) / "scalar.vive")
         qualified_inputs(Path(directory))
         conditional_values(Path(directory))
     # Both files instantiate DequeScope. Only the root's private wrap is visible.

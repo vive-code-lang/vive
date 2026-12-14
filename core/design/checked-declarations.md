@@ -319,8 +319,15 @@ state **before** that instruction.
   caller's physical `actual` slot, with its exit occupancy and origin.
   An anonymous result has an empty `formal` label. To look up the destination,
   match `actual` to a slot's `name`. If the caller returns it anonymously too,
-  the slot's `sourceName` is empty. A failed
-  window preflight keeps the input frame. `mayFault`, `workerSafe` and
+  the slot's `sourceName` is empty. A failed window preflight keeps the input frame.
+- In each binding, `scalarReadOnly` is `true` when Core verifies that
+  the selected worker and its callees preserve this
+  [scalar input](../spec/SPEC.md#literal-and-repeated-scalar-arguments).
+  A write followed by restoration fails this check. `false` means Core
+  could not verify preservation. `null` means the place is vacant or its
+  type at this call is not a concrete scalar. A logical call still needs
+  any declared `edit` argument marker.
+- `mayFault`, `workerSafe` and
   `isolated` include callees. Null means the effect depends on a type or
   implementation still to be selected. `byteBankWrites` lists zero-based
   span and view formals requiring separate saved-word stacks. For an open declaration the

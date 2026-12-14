@@ -59,6 +59,26 @@ private def groundCall (ts : List Ty) := !ts.isEmpty && ts.all TypeGrowth.isGrou
 /-- Follow the written call sites of an open template until a concrete
     tuple supplies the required scalar permission. These sites are finite
     even through recursive helpers. Monomorphic calls are already roots. -/
+def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.Reader p)
+    (reads : List (ProcInstance × Nat)) (known : Std.HashSet ProcInstance := {}) : List ProcInstance := Id.run do
+  let methods := p.methodReader reads.length
+  let uses := deferredIndex fun _ =>
+    p.proceduresByName.map fun _ q => (Thunk.mk fun _ => ScalarInputs.bodyUses q, reader.withInputs q id)
+  let called := Analysis.Reachable.reachableFromRoots reads fun (site,i) =>
+    if site.types.isEmpty || groundCall site.types then .ok []
+    else match (methods.lookup site.name).map (·.choose site.types ProcedureBindings.fixedReceiver?) with
+    | some (MethodChoice.forward worker) => .ok [(worker,i)]
+    | _ => .ok ((uses.get[site.name]?.bind fun (body,_) => body.get[i]?.join).getD [])
+  let mut seen := known
+  let mut roots := []
+  for (site,i) in called.toOption.getD [] do
+    if seen.contains site || !groundCall site.types then continue
+    unless (uses.get[site.name]?).any (fun (_,allowed) => !allowed i) do continue
+    if let .ok target := methods.selectMethod site then
+      seen := seen.insert site
+      roots := target :: roots
+  return roots.reverse
+
 private def requestedInstances (p : Checked) (earlier : Result (List ProcInstance)) : List ProcInstance := Id.run do
   let .ok prior := earlier | return []
   let known := deferredIndex fun _ => Std.HashSet.ofList prior
@@ -73,23 +93,7 @@ private def requestedInstances (p : Checked) (earlier : Result (List ProcInstanc
     | .step (.call name ts ..) .. => groundCall ts && !known.get.contains ⟨name,ts⟩ && dependsOnTypes name
     | _ => false) do return []
   let reads := p.procs.flatMap fun q => if q.decl.params.isEmpty then [] else readDemands q
-  let methods := p.methodReader reads.length
-  let uses := deferredIndex fun _ =>
-    p.proceduresByName.map fun _ q => (Thunk.mk fun _ => ScalarInputs.bodyUses q, reader.withInputs q id)
-  let called := Analysis.Reachable.reachableFromRoots reads fun (site,i) =>
-    if site.types.isEmpty || groundCall site.types then .ok []
-    else match (methods.lookup site.name).map (·.choose site.types ProcedureBindings.fixedReceiver?) with
-    | some (MethodChoice.forward worker) => .ok [(worker,i)]
-    | _ => .ok ((uses.get[site.name]?.bind fun (body,_) => body.get[i]?.join).getD [])
-  let mut seen := known.get
-  let mut roots := []
-  for (site,i) in called.toOption.getD [] do
-    if seen.contains site || !groundCall site.types then continue
-    unless (uses.get[site.name]?).any (fun (_,allowed) => !allowed i) do continue
-    if let .ok target := methods.selectMethod site then
-      seen := seen.insert site
-      roots := target :: roots
-  return roots.reverse
+  return reader.instancesForReads reads known.get
 
 def Checked.ordinaryRoots (p : Checked) := p.procs.filterMap fun q =>
   if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none

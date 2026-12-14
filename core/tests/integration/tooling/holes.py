@@ -138,6 +138,20 @@ fn use(x:word) -> y:word => ??use
     assert "duplicate(x)?" not in options(copy) and "duplicate(x)?" in options(use)
     query(path, copy="duplicate(x)?", reject="copying")
 
+    method = """fn selected(edit x:word) -> result:word
+  result = x +% 1
+method pick<T>(x:T result?:word) ok = result err =
+bind pick<word> selected
+pub fn use(x:word) -> result:word => ??choice
+"""
+    path.write_text(method)
+    call = options(query(path)[0])["pick(x)?"]["call"]
+    assert [b["scalarReadOnly"] for b in call["bindings"]] == [True, None]
+    assert not query(path, choice="pick(x)?")
+    path.write_text(method.replace("  result =", "  x += 1\n  result ="))
+    assert "pick(x)?" not in options(query(path)[0])
+    query(path, choice="pick(x)?", reject="requires edit")
+
     generic = """method Choose<T>(value?:T) ok value err -
 fn pick<T>(x:&T) -> n:word => ??choice
 fn wrap<T>(x:&T) -> n:word => pick(x)?
