@@ -504,17 +504,23 @@ def Document.headerNamespaces (doc : Document) (file : String) (headers : Source
 /-- Index a family's possible short spellings. The caller's compiler
     scope decides which of them an ordinary body can use. -/
 private def Index.localCalls (idx : Index) (prefixes : Array (Nat × String)) : Std.HashMap String Symbols := Id.run do
-  let mut families := {}
+  let mut families : Std.HashMap String Symbols := {}
   for (_,qualifier) in prefixes do
-    if qualifier.isEmpty || families.contains qualifier then continue
-    let mut names : Symbols := {}
-    for (key,s) in idx.globals do
-      unless s.kind == .function do continue
-      let some suffix := key.dropPrefix? qualifier | continue
-      let name := suffix.toString
-      if !name.startsWith qualifier && idx.calls.lexical key then
-        names := names.insert name {s with name}
-    families := families.insert qualifier names
+    if !qualifier.isEmpty then families := families.insert qualifier {}
+  if families.isEmpty then return families
+  -- Every nonempty namespace prefix ends in an underscore. Visit the
+  -- possible prefixes of each function once, including enclosing groups.
+  for (key,s) in idx.globals do
+    unless s.kind == .function do continue
+    for j in [:key.utf8ByteSize] do
+      if Surface.Lexer.byteAt key j != Surface.Lexer.ascii '_' then continue
+      let cut : String.Pos := ⟨j+1⟩
+      let qualifier := key.extract 0 cut
+      families := families.modify qualifier fun names =>
+        let name := key.extract cut key.endPos
+        if !name.startsWith qualifier && idx.calls.lexical key then
+          names.insert name {s with name}
+        else names
   return families
 
 def Index.fileFrame? (i : Index) (p : Core.Proc) : Option (Core.Proc × Symbol) := do
