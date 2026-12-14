@@ -461,6 +461,21 @@ pub fn read(n:word):word
     proofs = json.loads(report)["exports"][0]["proofs"]
     assert proofs.get("sourceFramed", {}).get("status") == "proved", proofs["sourceProgram"]
 
+    provider = work / "sensor.vive"
+    provider.write_text("""pub type Reading = Row
+pub opaque record Row open in alias.vive value:u16 derive copy forget
+pub fn make(n:word):Reading => Row(u16(n))
+""")
+    client.write_text("""import sensor (Reading, make)
+pub fn read(n:word):word
+  row:Reading := make(n)?
+  return word(row.value)
+""")
+    run_native_and_reference(work, client, "read", [(257, 257)])
+    provider.write_text(provider.read_text().replace(" open in alias.vive", ""))
+    denied = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert denied.returncode == 1 and "private to its module" in denied.stderr, denied
+
 
 def typed_generated_fields(work):
     provider = work / "firm.vive"

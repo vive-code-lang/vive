@@ -62,13 +62,19 @@ namespace Callables
 /-- Bind aliases against full target layouts in this caller's scope. Core
     resolves alias chains once, independently of declaration order. -/
 def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes := Id.run do
-  if s.aliases.isEmpty then return shapes
+  let published := shapes.indirect.isSome
+  if s.aliases.isEmpty || (published && shapes.direct.isEmpty) then return shapes
   let scope := s.typeScope
   let mut shapes := shapes
   for row in s.aliases do
     let ["type",lhs,"=",_] := row.words | continue
     let name := Source.Targets.name lhs
     let some (params,ty) := scope.alias? name | continue
+    -- Only a local or peer layout can expose more fields than the published alias.
+    if published then
+      match ty with
+      | .named target _ | .host (.record target) => unless shapes.direct.contains target do continue
+      | _ => continue
     if let some shape := shapes.preparedAlias? params ty then
       shapes := shapes.insert name shape
   return shapes

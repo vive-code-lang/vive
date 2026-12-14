@@ -129,7 +129,7 @@ def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordSh
   {scope with direct := scope.direct.insert name value, selectedNames := value.indexSelectors scope.selectedNames}
 
 def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
-  {scope with direct := scope.direct.insertMany provider.direct.toList, selectedNames := scope.selectedNames.insertMany provider.selectedNames}
+  {scope with direct := scope.direct.insertMany provider.direct, selectedNames := scope.selectedNames.insertMany provider.selectedNames}
 
 /-- Complete previously imported selections and use the same inventory
     for declarations read in source order, including forward children. -/
@@ -306,11 +306,6 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
   if let "domain" :: name :: "=" :: spec := words then
     let .ok i := Core.IntType.declared name spec | return shapes
     return shapes.insert name {parameters := [], layout := .atom (.integer i)}
-  if let ["type",lhs,"=",rhs] := words then
-    let .ok (alias,params) := Core.declaredName lhs | return shapes
-    let .ok ty := Core.parseTy params rhs | return shapes
-    let some shape := shapes.preparedAlias? params ty | return shapes
-    return shapes.insert alias shape
   let kind :: type :: fields := words | return shapes
   unless ["record","resource","variant","host"].contains kind do return shapes
   let .ok (name,params) := Core.typeApplication type | return shapes

@@ -95,7 +95,7 @@ structure HeaderProviders where
   public_ : ExportIndex := {}
   codes : Surface.Frame.Codes := {}
   tables : Surface.Frame.Tables := {}
-  shapes : Std.HashMap String Surface.Frame.RecordShape := {}
+  shapes : Surface.Frame.RecordShapes := {}
 
 private def FileExports.withCall (names : FileExports) (n target : String) (c : Surface.Frame.Callable) :=
   let protocols := match c.frame.member with
@@ -139,7 +139,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     return {calls,tables,headers := out.headers.insert file provider,preparedFrames,
             own := out.own.insert file own,public_ := out.public_.insert file public_,
             codes := (out.codes.includeDirect provider.codes).includeDirect frame.privateCases,
-            shapes := out.shapes.insertMany provider.shapes.direct}
+            shapes := out.shapes.includeDirect provider.shapes}
 
 /-- An explicit procedure parameter can be supplied by another root.
     Count identities, so re-exporting the same worker cannot create ambiguity. -/
@@ -165,24 +165,6 @@ def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except Strin
       | _ => throw (problem "has multiple providers")
     names := names.insert file scope
   return {files with names}
-
-/-- Derive public alias layouts from the complete nominal index. -/
-def HeaderProviders.resolveShapes (providers : HeaderProviders)
-    (names : Surface.Frame.ChildNames) : Std.HashMap String Surface.Frame.RecordShape := Id.run do
-  let calls := providers.calls
-  let mut shapes := providers.shapes
-  for declaration in calls.aliases do
-    let ["type",lhs,_,_] := declaration.words | continue
-    let name := Targets.name lhs
-    if shapes.contains name then continue
-    let some (params,ty) := calls.typeScope.alias? name | continue
-    let visible : Surface.Frame.RecordShapes := {indirect := some fun k => shapes[k]?}
-    if let some shape := visible.preparedAlias? params ty then
-      shapes := shapes.insert name shape
-  for (name,shape) in shapes do
-    if shape.selectors.ordered.any (·.1 == "*") then
-      shapes := shapes.insert name (shape.resolveSelectors names)
-  return shapes
 
 /-- An imported template and an open descriptor can issue calls in
     their defining file. Keep those workers out of ordinary name lookup. -/
@@ -232,8 +214,8 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
       views.insert target ((views.getD target {}).declare decl)) layouts) {}
   let frames := headers.fold (fun all _ provider => all.insertMany provider.frames) ({} : Std.HashMap String FrameSyntax.Frame)
   let names := providers.calls.childNames {}
-  let shapes := providers.resolveShapes names
-  let selectedNames := shapes.fold (fun keys _ shape => shape.indexSelectors keys) {}
+  let shapes := (providers.calls.aliasShapes providers.shapes).withChildNames names
+  let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes.direct[id]?),selectedNames := shapes.selectedNames}
   let catalog := Thunk.pure providers.codes
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let ns := files.names.getD file {}
@@ -245,7 +227,6 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     let bindings := plan.bindings file
     let instances := generatedBindings bindings.issued ns.own (calls.definitions[·]?)
     let calls := {calls with instances,nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
-    let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes[id]?), selectedNames}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect
     imported.insert file {calls,frames,shapes := layouts,templates := plan.templates file,
                           inputs? := bindings.inputs?, tables := ns.selectTables providers.tables,
