@@ -82,9 +82,7 @@ theorem single (st : Match ctx base m s c) (h : ObjectC.Group.extra ctx y n body
       split at rest <;> try contradiction
       rename_i val action
       obtain ⟨source,eqn⟩ := rest
-      obtain ⟨v,get,more⟩ := Result.bind_ok ran
-      obtain ⟨x,read,tail⟩ := Result.bind_ok more
-      obtain ⟨w,read_,_⟩ := Result.bind_ok tail
+      obtain ⟨v,x,w,get,read,read_,_⟩ := RepeatedStores.store_frame ran
       obtain ⟨d,same,live,view⟩ := st.view get kind name
       obtain ⟨enc,valid⟩ := byteResident d live same
       have idx_ := ObjectC.Machine.Eval.word (base := base) (st.arg read index)
@@ -103,11 +101,9 @@ theorem single (st : Match ctx base m s c) (h : ObjectC.Group.extra ctx y n body
         have stable : Keeps ctx.alignments m (RepeatedStores.writeField v m x.toNat w .u8) := by
           exact fun {_ _ _ _ eq} => keepsWrite live same room (_same := eq)
         exact ⟨_,by simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,idx_,action,rhs_,view,editable,written,yes,guard],stable (_same:=rfl) st,@stable,.same⟩
-      · have fail : v.length < x.toNat + ByteLayout.u8.bytes ∨ ByteLayout.u8.maxValue < w := by
-          by_cases h : x.toNat < v.length
-          · exact .inr (by change 255 < w; simpa using (fun ok => hit ⟨h,ok⟩ : ¬w ≤ 255))
-          · exact .inl (by change v.length < x.toNat + 1; omega)
-        simp [runOp,get,read,read_,fail,bind,Except.bind,pure,Except.pure] at ran
+      · have bad : ¬(x.toNat + ByteLayout.u8.bytes ≤ v.length ∧ w ≤ ByteLayout.u8.maxValue ∧ v.external) :=
+          fun fit => hit ⟨fit.1,fit.2.1⟩
+        rw [RepeatedStores.refused_field get read read_ bad] at ran
         cases ran
         exact ⟨_,by simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,no],st,id,.same⟩
     · contradiction
