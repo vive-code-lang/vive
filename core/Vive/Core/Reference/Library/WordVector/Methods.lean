@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.Adapter.Forward
-import Vive.Core.Reference.Library.WordVector.Read.Reader
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Remove
 import Vive.Core.Reference.Library.WordVector.Edit.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Init
@@ -34,9 +33,6 @@ def initAt (capacityFirst : Bool) : Raw.Contract :=
     "Refuses denied allocation, with no owner published","Preserves the capacity argument and tracks the allocation request","constant"⟩
     (packed (if capacityFirst then [some 0,none] else [none,some 0]) 1)
     WordVector.Capacity.Init.Request.spec WordVector.Capacity.Init.cases_
-def read (q : WordVector.Read.Query) (result : String) :=
-  project (model "Read.Query.call" result "Always succeeds" "Preserves all inputs and memory" "constant") (scalar 1 true)
-    q.call (fun p => WordVector.Read.cases_ p q)
 private def dense := "arbitrary vector residents with length ≤ capacity < 2^64"
 private def held := "retains the capacity, indices and memory"
 def pop := rule "Collection.Dense.Edit.Request.pop" dense
@@ -194,9 +190,6 @@ def popRemove :=
 def get : Registry
   | "vector_filled",[t] => some (BufferRepeat.Filled.method (t == .word))
   | "vector_init",[.word] => some (initAt false)
-  | "vector_len",[.word] => some (read .len "Returns the live item count")
-  | "vector_capacity",[.word] => some (read .capacity "Returns the allocation capacity")
-  | "vector_is_empty",[.word] => some (read .isEmpty "Returns 1 iff length is zero")
   | "vector_push",[_] => some (offer false false)
   | "vector_insert",[_] => some (offer true false)
   | "vector_push_reserved",[_] => some (offer false true)

@@ -629,6 +629,7 @@ def vector_callers():
     rows = query("coverage", "tests/integration/tooling/vector.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for name, method in (("create", "init"), ("offer", "insert"), ("collapse", "dedup"),
+                         ("live_owners", "len"), ("room_owners", "capacity"), ("empty_reply", "is_empty"),
                          ("extend_bytes", "extend_bytes"), ("reserved", "extend_bytes_reserved"),
                          ("put_bytes", "write_bytes_reserved"),
                          ("join_owners", "append"), ("cut_owners", "split_off"),
@@ -643,7 +644,7 @@ def vector_callers():
                          ("copies", "from_slice"), ("once", "from_slice"),
                          ("filled", "filled"), ("order", "compare_at")):
         assert proofs[name]["status"] == "proved" and proofs[name]["operation"] == "vector." + method, name
-    for name in ("ignore_bytes", "total_room", "wrong_donor", "skip_output", "hide_tag", "hide_word",
+    for name in ("misplaced_size", "ignore_bytes", "total_room", "wrong_donor", "skip_output", "hide_tag", "hide_word",
                  "first_check", "first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
         assert proofs[name] is None, name
 

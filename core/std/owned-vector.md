@@ -559,6 +559,15 @@ of those positions. A slice sorter supplies `slice.swap` and its child.
 
 `vector_get` takes a `&Vector<T>` and an index. It returns a `&T` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)
 
+For a borrowed vector of any element type, `vive coverage` can certify
+a selected caller that returns the count, capacity or empty flag as a
+word, a pair of words `(0, value)` or a variant with tag zero and that
+word as its payload. The [plain](../Vive/Core/Reference/Library/Collection/Handle.lean)
+and [tagged](../Vive/Core/Reference/Library/Collection/Dense/Query.lean)
+contracts retain the shared view and all Reference memory. Both length and
+capacity must be representable as words. See the
+[caller examples](../tests/integration/tooling/vector.vive).
+
 Use `xs[i]` for a copy, or call `vector_copy_at(&xs, i)` to handle refusal.
 The [record example](tests/collections/intervals.vive) imports `std.vector as vec`,
 saves `vec.copy_at(&joined, 2)?` and returns the displaced row from

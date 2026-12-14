@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Libraries.Report
 import Vive.Core.Reference.Library.WordVector.Read.Reader
+import Vive.Core.Reference.Library.Collection.Dense.Query
 import Vive.Core.Reference.Library.WordVector.Edit.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Init
@@ -15,9 +16,6 @@ open Core Reference.Library ProofReport
 open JsonOutput (Value encode)
 
 private def vectorReadClaim : WordVector.Read.Query → String × String
-  | .len => ("S-LIBRARY-023","Returns Ok with the length of the live prefix")
-  | .capacity => ("S-LIBRARY-025","Returns Ok with backing capacity, including spare cells")
-  | .isEmpty => ("S-LIBRARY-027","Returns Ok(true) exactly when the live prefix is empty")
   | .get => ("S-LIBRARY-026","Returns Ok with the word at the requested index, or Err(0) outside the live prefix")
   | .find => ("S-LIBRARY-027","Returns Found with the first matching index, or Missing if the key never occurs")
   | .contains => ("S-LIBRARY-027","Returns Ok(true) exactly when the key occurs in the live prefix")
@@ -27,6 +25,23 @@ private def elementName (words : Bool) := if words then "word" else "resident"
 private def vectorInputs (words : Bool) :=
   [s!"A {description words} with live length ≤ backing capacity < 2^64, word scalar inputs and fresh outputs"]
 private def vectorAssumptions := vectorInputs true
+
+private def vectorMetadata (p : Checked) (proc : CheckedProc) : Option Value := do
+  let boxed ← match proc.decl.args.map (fun s => (s.ty,s.live)) with
+    | [(Ty.ref (.buf _),true),(.word,false),(.word,false)] => pure false
+    | [(Ty.ref (.buf _),true),(.named ..,false)] => pure true
+    | _ => none
+  for (q,rule,name,claim) in [
+      (Collection.Dense.Query.len,"S-LIBRARY-023","len","the length of the live prefix"),
+      (.capacity,"S-LIBRARY-025","capacity","backing capacity, including spare cells"),
+      (.isEmpty,"S-LIBRARY-027","is_empty","1 for an empty prefix and 0 otherwise")] do
+    if let some d := q.certify? boxed p proc then
+      let spec := proved ["Vive.Core.Reference.Library.Collection.Dense.Query.agrees",
+        "Vive.Core.Reference.Library.Adapter.Implementation.executes"]
+        ["Returns tag 0 and " ++ claim, "Preserves the vector view and the entire memory"]
+        ["A shared vector with arbitrary residents and length ≤ capacity < 2^64"]
+      return operation rule ("vector." ++ name) (withField spec "referenceInstructionBound" (encode (toString d.cost.fixed)))
+  none
 
 private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Read.Query.all do
@@ -160,7 +175,7 @@ private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
 
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
-  | some (Ty.ref (.buf .word)) => vectorRead p proc
+  | some (Ty.ref (.buf e)) => vectorMetadata p proc <|> (if e == .word then vectorRead p proc else none)
   | some (Ty.buf .word) => vectorEdit true p proc <|> vectorCapacity true p proc <|> vectorInsert p proc <|> vectorErase true p proc <|> vectorTransfer true p proc <|> vectorResize p proc <|> vectorDedup p proc
   | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc <|> vectorErase false p proc <|> vectorEdit false p proc
   | some Ty.word => vectorInit p proc

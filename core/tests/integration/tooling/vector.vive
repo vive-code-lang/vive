@@ -104,6 +104,16 @@ pub fn reserve_owners(edit xs, extra:word) -> rc reason:word
 
 pub variant Pick<T> = Item found:T | Missing reason:word
 
+pub fn live_owners(xs:&v.Vector<owner>) -> tag n:word
+  return 0,v.len(xs)?
+pub fn room_owners(xs:&v.Vector<owner>) -> tag n:word
+  return 0,v.capacity(xs)?
+pub fn empty_reply(xs:&v.Vector<owner>) -> reply:Pick<word>
+  n := v.is_empty(xs)?
+  return Item(n)
+pub fn misplaced_size(xs:&v.Vector<owner>) -> tag n:word
+  return v.len(xs)?,0
+
 pub fn take_owner(edit xs, at:word) -> result:Pick<owner>
   if at >= xs.len return Missing(0)
   if try invoke v.remove(xs,at,old) return Item(move old)

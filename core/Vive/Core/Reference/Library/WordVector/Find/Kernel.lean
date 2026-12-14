@@ -16,7 +16,7 @@ private def here (q : CheckedProc) (l : Layout) (r : Request) (i : Nat) (stash :
   ⟨q,l.pc,l.inst r i.toUInt64 stash⟩
 
 private theorem enter (c : Paths p q l) (r : Request) :
-    ∃ saved, Leads p r.policy c.enter.cost.fixed (Machine.frame q (Query.find.args r)) r.mem
+    ∃ saved, Leads p r.policy c.enter.cost.fixed (Machine.frame q (Read.inputs r)) r.mem
       (here q l r 0 saved) r.mem := by
   let d : Sample .setup := ⟨r,0,#[],rfl⟩
   obtain ⟨saved,resume⟩ := c.enter.reaches d
@@ -72,7 +72,7 @@ def Certificate.cost (c : Certificate p q) : Cost :=
   ⟨c.paths.enter.cost.fixed+exitCost c.paths,c.paths.next.cost.fixed⟩
 
 theorem Certificate.finds (c : Certificate p q) (r : Request) :
-    Returns p r.policy (c.cost.bound (r.vec.position r.a)) (Machine.frame q (Query.find.args r)) r.mem
+    Returns p r.policy (c.cost.bound (r.vec.position r.a)) (Machine.frame q (Read.inputs r)) r.mem
       true (Query.find.output r) r.mem := by
   obtain ⟨saved,atHead⟩ := enter c.paths r
   have done := loop c.paths r (Nat.zero_add _) saved
