@@ -500,14 +500,14 @@ end"
 
 #guard disjointMethod.toOption == some true
 
-/-- Lowering signed comparison introduces a worker that extracts the
-    operand bits into words. It must keep the signed source width. -/
+/-- Hashing a signed integer introduces a worker that extracts the
+    operand bits into a word. It must keep the signed source width. -/
 private def keyBits : Bool := Id.run do
-  let source := "proc rank in a:i32 b:i32 out?:word ok = out err =\n  value.cmp out a b\n  return ok\nend"
+  let source := "proc digest in a:i32 out?:word ok = out err =\n  value.hash out a\n  return ok\nend"
   let .ok p := Vive.Compiler.fromSource source | return false
-  unless (Typing.certify p "rank").isOk do return false
-  let .ok (selected,_) := p.prepareRoots "rank" | return false
-  let .ok cert := Typing.certify selected "rank" | return false
+  unless (Typing.certify p "digest").isOk do return false
+  let .ok (selected,_) := p.prepareRoots "digest" | return false
+  let .ok cert := Typing.certify selected "digest" | return false
   for q in selected.procs do
     for ins in q.code do
       if let .step (.scalar out (.integer op a b)) .. := ins then
