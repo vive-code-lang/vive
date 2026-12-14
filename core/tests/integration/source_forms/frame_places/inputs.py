@@ -266,7 +266,8 @@ pub fn inferred(seed:word):word
   wide := u16(1)
   invoke combine(input, step, %State, wide, first)?
   edit.call(combine, rows, 0, wide, %State, step, second) ?
-  guard first == 256, second == 256
+  edit.call(combine<u8>, rows, 0, wide, %State, 255, third) ?
+  guard first == 256, second == 256, third == 256
   return echoed +% word(byte) +% data +% word(step)
 frame Counter rounds:u8
 proc score(%State, view xs:view<word>, edit sum:word, %Counter, view bias:word, answer?:word) ok(%State,xs,sum,%Counter,bias,answer) err(=)

@@ -2013,7 +2013,12 @@ and `ranges.call`, a read-only or `val` integer can widen at its
 declared position. When those inputs alone determine a generic
 integer parameter, they select a supplied type by the same rules as an
 expression call. A vacant result uses the specialization selected
-after widening. A named frame occupies one position. Edits and
+after widening. In a complete call or storage handler, typed places
+and type arguments carried by aliases constrain a read-only literal
+before it defaults to `word` or `i64`. The literal must fit the
+selected type. A decimal literal rounds once to the selected floating
+precision and defaults to `f64` if none is supplied. [Width examples](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+A named frame occupies one position. Edits and
 transfers keep the caller's place and type.
 [Grouped example](../../core/tests/integration/source_forms/frame_places/inputs.py)
 

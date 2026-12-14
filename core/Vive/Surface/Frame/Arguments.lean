@@ -198,7 +198,7 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
 /-- A word can be immediate. Other scalar literals take the declared
     precision, and read-only projections name a field in place. -/
 private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.InputViews)
-    (f : Source.Formal) (ty name : String) : Option CallOperand := do
+    (c : Callable) (f : Source.Formal) (ty name : String) : Option CallOperand := do
   if !name.front.isDigit then
     guard (name.contains '.' && (f.mode == .read || f.byValue))
     let root :: keys := name.splitOn "." | none
@@ -206,19 +206,20 @@ private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.Inp
     let actual := (views.lookup name).getD ty
     guard ((views.calls.storageType? actual).any Core.Ty.isScalar)
     return .resident <| keys.foldl (fun e k => .field e (origin.toSite.token k)) (cursor.placeExpr {origin with text := root})
-  let scalar ← views.calls.storageType? ty
+  let scalar ← if c.typeParams.isEmpty then views.calls.storageType? ty
+    else views.calls.formalType? c ty
   if scalar == .word then return .place (number.decimal name)
-  guard scalar.isScalar
+  guard (scalar.isScalar || (scalar matches .var _))
   let t := origin.toSite.token name
   if t.isDecimal then return .resident (.name t)
   return .resident (.literal t (← number.value? name))
 
 private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site : Site)
-    (windows : Callables.InputViews) (f : Source.Formal) : FrameActual := Id.run do
+    (windows : Callables.InputViews) (c : Callable) (f : Source.Formal) : FrameActual := Id.run do
   let some ty := f.type | return arg
   unless f.live do return arg
   if let .place src := arg.value then
-    if let some value := inputAtom? cursor (arg.origin?.getD (site.token src)) windows f ty src then
+    if let some value := inputAtom? cursor (arg.origin?.getD (site.token src)) windows c f ty src then
       return {arg with value}
   if ty == "word" then return arg
   let some cut@(.window base _ i n) := windows.cut? f.type (arg.operand site) | return arg
@@ -306,11 +307,12 @@ def frameNames (args : List FrameActual) := args.mapIdx fun i a => match a.value
     | some name => name.text
     | none => toString i
 
-def frameResidents (site : Token) (args : List FrameActual) (fields : List Source.Field)
+def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
     (views : Callables.InputViews) (cursor : Cursor) : List FrameActual := Id.run do
+  let fields := c.frame.entry
   unless args.length == fields.length do return args
   let args := args.zipWith (fun a field => match field with
-    | .slot f => a.contextual cursor site.toSite views f
+    | .slot f => a.contextual cursor site.toSite views c f
     | _ => a) fields
   if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do

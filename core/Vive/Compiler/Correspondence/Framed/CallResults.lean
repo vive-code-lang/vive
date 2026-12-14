@@ -39,7 +39,7 @@ private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destin
   if sig.typeParams.isEmpty then return sig
   let inputs ← sig.inputs.filterMapM fun f => do
     let place := (actual.lookup f.name).get!
-    let ty := hints.lookup f.name <|> (← typeOf place) <|> if place.front.isDigit then some "word" else none
+    let ty := hints.lookup f.name <|> (← typeOf place) <|> Surface.Frame.immediateType? place
     return ty.map (f, ·)
   let results ← (sig.successResults.zip dest).filterMapM fun (f, d) => do
     return (← d.type?).map (f, ·)

@@ -186,13 +186,12 @@ private def inferResultStorage (residents : Residents) (t : Token) (c : Callable
       evidence := evidence.push (f,residents.windows.input (← get).calls f.name ty (c.mode f == .edit))
       continue
     let name := args.get! f.name
-    if let some ty ← placeType name then
+    if let some ty := (← placeType name) <|> immediateType? name then
       let mut kind := ty
       if residents.child?.isSome && f.type.any (← get).inputViews.child then
         if let some (.buf elem) := (← get).calls.storageType? ty then
           kind := (Core.Ty.named "mutslice" [elem]).spelling
       evidence := evidence.push (f,kind)
-    else if name.front.isDigit then evidence := evidence.push (f,"word")
   if let some ds := dests then
     for (f,d) in c.successResults.toArray.zip ds do
       if let some ty ← d.expectedType then evidence := evidence.push (f,ty)
@@ -747,7 +746,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
         if let .place n := arg.value then
           if let some t := arg.origin? then syntaxP (st.checkDestination {t with text := n})
   let names? := if permitted then some (frameNames supplied) else none
-  return (frameResidents target supplied layout.callee.frame.entry views (← get).cursor,names?)
+  return (frameResidents target supplied layout.callee views (← get).cursor,names?)
 
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
     (args : List FrameActual) (cuts? : Option WindowCaptures := none) : Compile BoundFrame := do
@@ -792,8 +791,9 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     let .place n := arg | problem target s!"{frameKey field} requires a place"
     outputs := outputs.push (frameKey field,n)
   let hints ← if c.typeParams.isEmpty then pure {} else do
+    let results ← c.vacantHints outputs.toList nameType
     letI := operandLift target
-    (operandHints (← get) (bindingHint true)).nestedHints c inputs.toList []
+    (operandHints (← get) (bindingHint true)).nestedHints c inputs.toList results (complete := true)
   let p ← eval.captureInputs target c inputs hints separate true cuts?
   let names := outputs.foldl (fun m (k,v) => m.insert k v) p.names
   return .prepared c {p with names}

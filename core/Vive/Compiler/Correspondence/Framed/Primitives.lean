@@ -26,16 +26,20 @@ private def needsPlace (key : String) : Read Bool := do
 
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
-def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (args : List String) (store : Option (HandlerKind × String) := none) : Read (List String) := do
+def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (written : List String)
+    (store : Option (HandlerKind × String) := none) (literals := false) : Read (List String × List String) := do
   let skip := store.elim 0 (·.1.roles)
   let c ← read
   let callee := layout.callee
-  let (formals,args) := layout.individuals skip args
-  let mut evidence ← c.calls.handlerEvidence callee store nameType
-  for (f, key) in formals.zip args do
-    if let some ty := (← nameType key) <|> c.source.defaults.named? key then
-      evidence := evidence.push (f, ty)
-  let callee := (c.calls.inferStorage callee evidence (complete := true)).toOption.getD callee
+  let (formals,args) := layout.individuals skip written
+  -- The selected adapter must match the entire handler specialization.
+  let resolved ← c.calls.inferPlaces callee store (formals.zip args) nameType c.source.defaults.named? (allTypes := store.isSome)
+  let callee := resolved.toOption.getD callee
+  let values ← if !literals then pure written else
+    callee.handlerNumerals store c.source.environment.shapes written fun ty op vs => do
+      let n ← temporary ty
+      effect site op (n :: vs)
+      return n
   let named := (formals.map (·.name)).zip args
   let typeOf := callee.frame.withTypes id
   for (f, key) in (callee.frame.formals.drop skip).zip args do
@@ -45,7 +49,7 @@ def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (args : List 
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
       let dst ← introduce key place.ty
       beginResult site dst place.ty
-  return callee.inferred
+  return (callee.inferred,values)
 
 abbrev Written (op : Operation) := {r : Windows.Rows // op.windows? = some r.written}
 
@@ -69,7 +73,7 @@ private def preparePlaces (site : Site) (signature : Option Callable) (args : Li
   let fields := callee.argumentFields (store.elim 0 (·.1.roles))
   let values ← callee.widenInputs (← read).calls (← read).source.environment.shapes fields args nameType fun x ty d => do
     promoteInteger site (← name x) ty d
-  return (← freshResults site callee.layout values store, values)
+  freshResults site callee.layout values store (literals := true)
 
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
@@ -112,14 +116,15 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
 
 def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
   let frame := CallFrame.mk sig inputs outputs none
-  let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else freshResults site sig.layout frame.row
+  let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else Prod.fst <$> freshResults site sig.layout frame.row
   let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
   return {frame with vacant, signature.inferred := inferred}
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
     (outputs? : Option Bindings := none) (kind := "call") : Read Unit := do
   let separate := !(edge matches .propagate) || !callee.signature.retainsOnRefusal
-  let args ← callee.evaluate given (separate := separate) (complete := outputs?.isSome)
+  let results := callee.signature.vacantHints (outputs?.getD []) nameType
+  let args ← callee.evaluate given (results := results) (separate := separate) (complete := outputs?.isSome)
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.slot)
   let frame ← match outputs? with
     | none => CallFrame.prepare site callee.signature args.val.row none none []
@@ -188,7 +193,7 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
   let n := kind.extraBounds
   let places := EditCall.places written
   let fields := places.take n ++ signature.elim [] (fun t => (t.argumentFields kind.roles).map Surface.Frame.frameKey)
-  let defaults ← prepareDefaults signature (places.drop n)
+  let defaults := signature.elim {} (·.handlerDefaults)
   match h : forwarded places (EditCall.operands range? fields defaults) id with
   | .error why => throw why
   | .ok actual =>
@@ -200,13 +205,6 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
         let (formals,slots) := sig.layout.individuals kind.roles values
         for (f,x) in formals.zip slots do request (names.argument x) (sig.captureMode f)
     return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
-where
-  prepareDefaults (signature : Option Callable) (args : List String) : Read (Std.HashMap String String) := do
-    let some sig := signature | return {}
-    if (sig.frame.logical.bind (·.defaults?)).isNone then return {}
-    let .gap _ _ omitted _ := Surface.Frame.alignArguments args (sig.argumentFields kind.roles) (· == "..")
-      | return {}
-    sig.handlerDefaults omitted fun ty v => do put site (some (← temporary ty)) v
 
 /-- Literal and substituted handlers can belong to different files on one line. -/
 def Operation.handler (op : Operation) (c : Context) (name : String) : Except String String :=

@@ -293,7 +293,7 @@ private def preferSlots (c : Callable) (aliases : AliasScope) (scope : Core.Type
     Core checks every actual against the completed signature. -/
 def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
     (associations : Associations) (captured : TypeNames) (params : List String)
-    (aliases : Option AliasScope) (complete : Bool) : Except String Callable := do
+    (aliases : Option AliasScope) (complete allTypes : Bool) : Except String Callable := do
   if c.typeParams.isEmpty then return c
   -- An interface receiver fixes associated types in the resolved scope.
   let scope : Core.TypeScope ← if c.frame.member.isSome then aliases.elim (pure {}) (·.get) else pure {}
@@ -337,7 +337,8 @@ def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
   let types := c.typeParams.map fun n => (bindings.lookup n).elim n captured.spelling
   let resolved ← c.specialize types
   let typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)
-  let inferred := if typeParams.isEmpty && erased then types.take (c.erasedPrefix deferred) else []
+  let inferred := if !typeParams.isEmpty then []
+    else if allTypes then types else if erased then types.take (c.erasedPrefix deferred) else []
   return {resolved with typeParams, inferred}
 
 end Callable

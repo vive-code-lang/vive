@@ -26,10 +26,6 @@ private inductive Evidence where
   | typed | floating
   | digits (signed hidden : Bool)
 
-private def Callables.formalType? (s : Callables) (c : Callable) (ty : String) : Option Core.Ty :=
-  if c.typeParams.contains ty then some (.var ty) else
-  Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve c.typeParams (unanchored ty)).toOption
-
 /-- Bind forwarded and named inputs while keeping the position of each
     explicit operand. Group members and defaults have no written position. -/
 private def writtenInputs? (groups : Source.InputGroups) (c : Callable)
@@ -724,7 +720,7 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
 /-- Integer inputs fix their specialization before destinations.
     Other computed peers supply evidence only for open parameters. -/
 def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except String) m] (h : OperandHints m α)
-    (c : Callable) (args : List α) (results : List (Option String)) : m (Std.HashMap String String) := do
+    (c : Callable) (args : List α) (results : List (Option String)) (complete := false) : m (Std.HashMap String String) := do
   let inputs := c.inputs.zip args
   let mut known := #[]
   let mut hints := {}
@@ -753,7 +749,7 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except S
   if known.isEmpty && (inputs matches [_]) then return hints
   let mut resolved := c
   unless known.isEmpty do
-    let .ok instance_ := h.calls.inferStorage c known | return hints
+    let .ok instance_ := h.calls.inferStorage c known complete | return hints
     resolved := instance_
   unless resolved.typeParams.isEmpty do
     let mut p := {}
@@ -765,7 +761,7 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except S
       for (f,x) in p.computed do
         if f.type.any (needsTypeArgument wanted) && (h.declared (h.term x)).isNone then
           known := known.push (f, ← h.ordinary x)
-      let .ok instance_ := h.calls.inferStorage c known | return hints
+      let .ok instance_ := h.calls.inferStorage c known complete | return hints
       resolved := instance_
   for (f,x) in resolved.inputs.zip args do
     if !hints.contains f.name && resolved.needsContext h.shapes f (h.term x) then

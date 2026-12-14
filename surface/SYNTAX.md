@@ -3589,7 +3589,11 @@ In `if try invoke total(q.base, q.fee, due)`, the fee also widens to `u16`.
 A later argument can edit `q.fee` without changing the input already
 read. The output `due` uses the declared type `u16`. With a generic
 `fn total<T:integer>(base fee:T):T`, the same inputs select `u16` for
-both the sum and the vacant result.
+both the sum and the vacant result. In `invoke total(q.base, 1, due)`,
+`1` must fit the type of `q.base`. With only integer literals as inputs,
+an existing typed vacant result can supply the width. A trailing
+read-only literal in `edit.call` takes the selected input type as well.
+For example, `-0.0` at an `f32` input is negative zero in binary32.
 
 When `enabled(x)` returns a boolean on success, write
 `count:word := enabled(x)?` to receive zero or one. Aliases of

@@ -40,12 +40,9 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     unless ← needsDeclaration f n do return false
     let ty := (typeOf f).getD "word"
     return needsTypeArgument c.typeParams (unanchored ty)
-  unless needed || c.erasedPrefix (← get).calls.aliasScope != 0 do return (c,formals)
-  let mut evidence ← (← get).calls.handlerEvidence c store nameType
-  for (f,n) in args do
-    if let some ty := (← nameType n) <|> (← get).placeTypes.named? n then
-      evidence := evidence.push (f,ty)
-  let c ← liftM ((← get).calls.inferStorage c evidence (complete := true))
+  let st ← get
+  unless needed || c.erasedPrefix st.calls.aliasScope != 0 || (store.isSome && actuals.any numeral) do return (c,formals)
+  let c ← liftM (← st.calls.inferPlaces c store args nameType st.placeTypes.named?)
   return (c,c.frame.formals.drop (store.elim 0 (·.1.roles)))
 
 private def originIndex (row : List (Source.Formal × String)) : Thunk (Std.HashMap String String) :=
@@ -81,8 +78,7 @@ private def handlerActuals (site : Token) (c : Callable) (tokens : List Token) (
     Compile (List String) := do
   let s ← get
   let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted => do
-    let defaults ← c.handlerDefaults omitted fun ty v => do
-      Expressions.assignSlot site.toSite (some (← freshSlot ty)) v
+    let defaults := c.handlerDefaults
     omitted.mapM fun
       | .group marker | .capability marker => s.forwardRole gap marker false id
       | .slot f => match defaults[f.name]? with
@@ -106,12 +102,14 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands fields
   let values ← c.widenInputs (← get).calls (← get).shapes fields actuals nameType fun x ty d => do
     promoteInteger start.toSite (← resolve x) ty d
-  if !c.typeParams.isEmpty || c.frame.entry.any (fun | .slot f => !f.live | _ => false) then
-    let (formals,places) := layout.individuals skip values
-    let (callee,fields) ← inferOutputStorage c formals places store
-    declareCallOutputs start callee fields places
-    return (callee.applied start.text,values)
-  return (start.text,values)
+  let (fields,places) := layout.individuals skip values
+  let (callee,fields) ← inferOutputStorage c fields places store
+  let values ← callee.handlerNumerals store (← get).shapes values fun ty op vs => do
+    let n ← freshSlot ty
+    emit start.toSite (op :: n :: vs)
+    return n
+  if fields.any (!·.live) then declareCallOutputs start callee fields places
+  return (callee.applied start.text,values)
 
 private def declarePrimitiveOutputs (site : Site) (op : String) (args : List String) : Compile Unit := do
   if let some (shape,dsts,src) := ResultShape.operands? op args id then
@@ -164,7 +162,7 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
     (declared : Option String := none) : Compile String := do
   captureUse x mode
   let s ← get
-  let some ty := s.types[x]? <|> declared | return x
+  let some ty := s.types[x]? <|> immediateType? x <|> declared | return x
   let some op := mode.workerCopy? s.calls s.shapes ty | return x
   let tmp ← freshSlot ty
   emit site [op,tmp,x]

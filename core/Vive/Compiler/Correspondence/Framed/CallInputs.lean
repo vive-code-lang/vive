@@ -549,7 +549,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let fields := c.signature.inputs
     let hints ← if !c.signature.typeParams.isEmpty then do
       let types ← results
-      (scope.operandHints (← read)).nestedHints c.signature args types
+      (scope.operandHints (← read)).nestedHints c.signature args types complete
     else pure {}
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term
@@ -696,11 +696,12 @@ def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
   return ⟨r.1.val,r.1.property.1⟩
 
 /-- Window coordinates survive preparation of the next worker until an edit. -/
-def Callee.taskInputs (c : Callee) (given : List Input) (cuts : Windows.Saved) (complete := false) :
+def Callee.taskInputs (c : Callee) (given : List Input) (cuts : Windows.Saved) (outputs? : Option Bindings := none) :
     Read (Arguments × Windows.Saved) := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let (args,next) ← c.evaluateIn given scope false false (pure []) (some cuts) complete
+  let results := c.signature.vacantHints (outputs?.getD []) nameType
+  let (args,next) ← c.evaluateIn given scope false false results (some cuts) outputs?.isSome
   return (args.val,next)
 
 theorem Callee.evaluate_scope {c : Callee} {given : List Input} {args : {a // c.Written given a}}

@@ -114,6 +114,35 @@ pub fn caller(n:u8) -> direct narrow wide:word !{spawn}
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram", "sourceSchedule", "sourceInterleaving")
 
+    def test_integer_widths_in_complete_frames(self):
+        fn = self.export("""type Mark<I> = u8
+fn size<I:integer>(tag:Mark<I>, n:I):word => sizeof<I>()
+fn value<I:integer>(n:I):I => n
+pub fn caller(n:u8) -> bytes widened total:word !{spawn}
+  tag:Mark<u8> := n
+  invoke size(tag, 255, width)?
+  let wide:u16
+  invoke value(256, wide)?
+  invoke parallel value(255, left) | value(255, right)?
+  return width, word(wide), left +% right
+""", [c.c_uint8])
+        assert observe(fn, 255) == (1, 256, 510)
+        self.check_framed("sourceProgram", "sourceSchedule", "sourceInterleaving")
+        self.source.write_text(self.source.read_text().replace("size(tag, 255", "size(tag, 256"))
+        self.assert_rejected([VIVE, "check", self.source], "outside u8")
+
+    def test_storage_handler_literal_precision(self):
+        fn = self.export("""fn roundValue<F:float>(edit item:u8, amount:F):F => amount
+pub fn caller(n:u8) -> single negative:word
+  using cells:u8[1] := [n]
+  let rounded:f32
+  edit.call(roundValue, cells, 0, 16777217, rounded)?
+  edit.call(roundValue, cells, 0, -0.0, zero)?
+  return rounded.bits, zero.bits
+""", [c.c_uint8])
+        assert observe(fn, 3)[:2] == (0x4b800000, 0x8000000000000000)
+        self.check_framed("sourceProgram", "sourceResidentEdit")
+
     def test_generic_precision_shadows_type_alias(self):
         fn = self.export("""type Tag = u32
 fn bump<Tag:integer>(x:Tag):word => word(x +% 1)

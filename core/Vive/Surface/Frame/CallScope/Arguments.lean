@@ -10,6 +10,14 @@ import Vive.Surface.Frame.Scalar
 /-! Infer argument and result types from declared places and the call context. -/
 namespace Vive.Surface.Frame
 
+/-- An integer still written as an immediate in a physical frame has word width. -/
+@[inline] def immediateType? (name : String) : Option String :=
+  if name.front.isDigit then some "word" else none
+
+def Callables.formalType? (s : Callables) (c : Callable) (ty : String) : Option Core.Ty :=
+  if c.typeParams.contains ty then some (.var ty) else
+  Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve c.typeParams (unanchored ty)).toOption
+
 partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.run do
   if params.isEmpty then return false
   if params.contains ty then return true
@@ -21,6 +29,10 @@ partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.
 def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
   if c.typeParams.isEmpty then f.type
   else f.type.filter fun ty => !needsTypeArgument c.typeParams (unanchored ty)
+
+def Callable.vacantHints {m : Type → Type} [Monad m] (c : Callable) (places : List (String × String))
+    (typeOf : String → m (Option String)) : m (List (Option String)) :=
+  c.successResults.mapM fun f => (places.lookup f.name).elim (pure none) typeOf
 
 /-- A wider slot can receive every value of the input type.
     Edits, transfers and both exits keep their original places. -/
@@ -162,8 +174,8 @@ def allocationResult? (s : Callables) (t : Token) (expected : Option String) : O
   return ((expected.bind s.storageType?).map (·.referent.spelling)).getD ty
 
 def inferStorage (s : Callables) (c : Callable) (evidence : TypeEvidence)
-    (complete := false) (defaults : TypeEvidence := #[]) : Except String Callable :=
-  c.inferStorage evidence defaults s.associated s.captured s.parameters s.aliasScope complete
+    (complete := false) (defaults : TypeEvidence := #[]) (allTypes := false) : Except String Callable :=
+  c.inferStorage evidence defaults s.associated s.captured s.parameters s.aliasScope complete allTypes
 
 def inferExpression (s : Callables) (c : Callable) (evidence : TypeEvidence)
     (expected : Option String) (complete := false) (defaults : TypeEvidence := #[]) : Except String Callable := do

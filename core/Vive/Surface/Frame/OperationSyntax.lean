@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Lexer.Decimal
 import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.Operands.Words
 import Vive.Source.Targets
@@ -70,30 +71,63 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
 
-/-- Defaults belong to the declaration. A non-word literal needs a
-    slot of its declared type before a storage operation enters. -/
-def Callable.handlerDefaults [Monad m] (c : Callable) (omitted : List Source.Field)
-    (prepare : String → String → m String) : m (Std.HashMap String String) := do
-  let defaults := inputDefaults c.frame.logical
-  if defaults.isEmpty then return {}
-  let mut slots := {}
-  for field in omitted do
-    let .slot f := field | continue
-    if let some n := defaults[f.name]? then
-      let ty := f.type.getD "word"
-      let place ← if ty == "word" then pure (toString n) else prepare ty (toString n)
-      slots := slots.insert f.name place
-  return slots
+/-- Omitted inputs and written numerals use the same specialized slots. -/
+def Callable.handlerDefaults (c : Callable) : Std.HashMap String String :=
+  .ofList (((c.frame.logical.bind (·.defaults?)).getD []).map fun (name,n) => (name,toString n))
 
 /-- Infer from the resident type or from the two same-typed children. -/
-def Callables.handlerEvidence [Monad m] (calls : Callables) (callee : Callable)
+private def Callables.handlerEvidence [Monad m] (calls : Callables) (callee : Callable)
     (store : Option (HandlerKind × String)) (typeOf : String → m (Option String)) :
     m (Array (Source.Formal × String)) := do
   let some (kind,key) := store | return #[]
-  if callee.typeParams.isEmpty then return #[]
   let some first := callee.frame.formals.head? | return #[]
+  if (callee.inputHint first).isSome then return #[]
   let some elem := (← typeOf key).bind calls.residentType? | return #[]
   return #[(first,if kind matches .edit then elem else s!"mutslice<{elem}>")]
+
+@[inline] def numeral (x : String) := x.front.isDigit || (x.front == '-' && (x.drop 1).front.isDigit)
+
+/-- A resident and every typed place constrain a handler before its
+    trailing numerals. A physical immediate already has word width. -/
+def Callables.inferPlaces [Monad m] (s : Callables) (c : Callable) (store : Option (HandlerKind × String))
+    (args : List (Source.Formal × String)) (typeOf : String → m (Option String))
+    (declared : String → Option String) (allTypes := false) : m (Except String Callable) := do
+  if c.typeParams.isEmpty then return .ok c
+  let mut evidence ← s.handlerEvidence c store typeOf
+  let mut floats := #[]
+  let mut signed := #[]
+  let mut words := #[]
+  for (f,n) in args do
+    if let some ty := (← typeOf n) <|> declared n then
+      evidence := evidence.push (f,ty)
+    else if store.isSome && numeral n && (c.mode f matches .read | .value) then
+      let neg := n.front == '-'
+      let value := (default : Site).token (if neg then n.drop 1 else n)
+      if value.isDecimal then floats := floats.push (f,"f64")
+      else if neg then signed := signed.push (f,"i64")
+      else words := words.push (f,"word")
+    else if let some ty := immediateType? n then
+      evidence := evidence.push (f,ty)
+  return s.inferStorage c evidence true (floats ++ signed ++ words) allTypes
+
+/-- Keep word immediates. Other literals need a slot at the selected width or precision. -/
+def Callable.handlerNumerals [Monad m] (c : Callable) (store : Option (HandlerKind × String))
+    (shapes : RecordShapes) (args : List String) (prepare : String → String → List String → m String) : m (List String) := do
+  let some (kind,_) := store | return args
+  unless args.any numeral do return args
+  let fields := c.argumentFields kind.roles
+  unless fields.length == args.length do return args
+  (fields.zip args).mapM fun (field,x) => do
+    let .slot f := field | return x
+    unless numeral x && (c.mode f matches .read | .value) do return x
+    let some ty := c.inputHint f | return x
+    if ty == "word" then return x
+    if shapes.fixedInteger ty then
+      let value := if x.front == '-' then "-" ++ number.decimal (x.drop 1) else number.decimal x
+      return ← prepare ty "int.set" [value]
+    let some ps := shapes.floatPrecisions? ty | return x
+    let some bits := ps.mapM (fun p => (decimalBits? p x).map fun b => toString b.toNat) | return x
+    prepare ty "fp.from_bits" bits
 
 private def requests : Std.HashSet String :=
   .ofList (Frontend.bankNames ++ handlerVerbs.map Prod.fst ++ Vive.Std.Primitives.verbs)
