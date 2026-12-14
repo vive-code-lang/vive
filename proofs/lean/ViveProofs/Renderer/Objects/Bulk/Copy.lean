@@ -8,7 +8,7 @@ variable {p : Cycle c g} {j : Job} {s : Slots} {base : Bases} {m : Memory}
 
 private theorem copyTransfer (fit : j.Fits m) (width : j.width = g.width)
     (src : s[p.src]? = some (some (.descriptor j.src))) : Transfer p.toCounter j base [p.temp] s (j.prefix m) := by
-  apply Transfer.single p.staged.1
+  apply Transfer.single p.staged
   intro k t hit pos source
   have view := descriptorAt p.sHome (source.trans src)
   have size := p.width.trans width.symm
@@ -19,7 +19,7 @@ private theorem copyTransfer (fit : j.Fits m) (width : j.width = g.width)
   have read : Path c base ⟨p.start,t,j.prefix m k⟩ ⟨p.store,loaded,j.prefix m k⟩ := by
     apply walk p.read
     simp only [Block.eval,← p.width,rd,Option.map,loaded]
-  have next := pos.read d
+  have next := pos.read p.staged d
   have wr := step_write (yes := p.inc) (g := ⟨⟨g.dst,Bulk.load g.index⟩,p.failWrite⟩)
     p.printable p.plain fit hit size (next.index base) next.output itemAt image
   have write : Path c base ⟨p.store,loaded,j.prefix m k⟩ ⟨p.inc,loaded,j.prefix m (k+1)⟩ := by

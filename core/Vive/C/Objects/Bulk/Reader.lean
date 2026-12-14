@@ -52,8 +52,7 @@ private def certify (c : Code) (g : Gate) (shape : Core.ObjectShape) (tmp : Plac
       (direct g.index ∧ direct tmp) ∧
       Machine.numeric vs g.index = some .u64 ∧
       (Machine.numeric vs tmp = (ObjectC.stage shape).map Machine.ctype ∧
-        (cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧
-         bound ≠ .reg temp ∧ temp ≠ dst)) ∧
+        (cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧ temp ≠ dst)) ∧
       Group.lookup c g.header = some (.atom (g.branch start)) then
     return by
       rcases valid with ⟨⟨printable,plain,width⟩,⟨positive,iHome⟩,⟨tHome,sHome,dHome⟩,
@@ -79,7 +78,7 @@ private def source (p : Counter c g) : Option (Loop c g) := do
       return .fixed ⟨p,ready.down,kind,seed,value,expr,fill,hit.down,h.1,h.2.1,h.2.2.1,congrArg ByteArray.mk h.2.2.2.1,h.2.2.2.2⟩
     none
   | some (.slot ty) =>
-    if valid : Storage.named ty = none ∧ ObjectC.stage p.shape = none then
+    if valid : Storage.named ty = ObjectC.stage p.shape ∧ (ObjectC.stage p.shape = none ∨ g.src = p.tmp) then
       if direct : p.temp = p.src ∧ p.start = p.store then
         return .fill ⟨p,ty,fill,valid.1,valid.2,.inl direct⟩
       let ready ← staged

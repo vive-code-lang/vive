@@ -50,7 +50,7 @@ private theorem sliceTransfer (h : j.Fits m) (width : j.width = g.width)
   let buf := ObjectC.temporary .whole p.shape data (j.pos j.src+k*j.width) (fun _ => 0)
   let d := decode c.worker.vars p.tmp buf
   let loaded := (t.set! p.ref (some loan)).set! p.temp (some d)
-  have next := (pos.changed loan slot ⟨fresh.1,fresh.2.1,fresh.2.2.1⟩).read d
+  have next := (pos.changed loan slot ⟨fresh.1,fresh.2.1,fresh.2.2.1⟩).read p.staged d
   have got : Machine.get c.worker.vars loaded p.tmp = some d := by
     simp [Machine.get,p.tHome,loaded,Array.set!_eq_setIfInBounds,pos.temp]
   have incoming := decoded_input (base := base) stored ObjectC.temporary_size

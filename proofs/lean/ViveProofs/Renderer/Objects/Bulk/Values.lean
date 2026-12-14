@@ -9,13 +9,13 @@ open Core.Native.ObjectC.Machine (convert_word word_cast)
 open C.Scalar (Expr Place Number CType)
 variable {p : Counter c g} {j : Job} {s : Slots} {i : UInt64}
 
-private theorem scalarRead {a : Place} (direct : ¬(a matches .field ..))
-    (index_ : Machine.index vars a = some k) (kind_ : numeric vars a = some .u64)
+theorem scalarRead {a : Place} (direct : ¬(a matches .field ..))
+    (index_ : Machine.index vars a = some k) (kind_ : numeric vars a = some t)
     (value : s[k]? = some (some (.number i))) :
-    (Bulk.load a).eval (lookup vars s) = some ⟨.u64,i.toNat⟩ := by
+    (Bulk.load a).eval (lookup vars s) = some (C.Scalar.converted t i.toNat) := by
   have eq : lookup vars s (.outer a) = scalar vars s a := by
     cases a <;> first | rfl | contradiction
-  simp [Bulk.load,Expr.eval,eq,scalar,kind_,Machine.get,index_,value,contents,convert_word]
+  simp [Bulk.load,Expr.eval,eq,scalar,kind_,Machine.get,index_,value,contents,C.Scalar.converted]
 
 private theorem wordDomain (i : UInt64) : (0 ≤ (i.toNat : Int) && (i.toNat : Int) < 2^64) = true := by
   have := UInt64.toNat_lt i
@@ -32,8 +32,8 @@ private theorem wordRead (v : e.eval (lookup vars s) = some (Number.mk .u64 i.to
   exact (wordAccepted (arg := env vars s base) (x := ⟨.u64,i.toNat⟩) v (wordDomain i)).trans (congrArg some (word_cast i))
 
 theorem Progress.iRead (at_ : Progress p j s i) :
-    (Bulk.load g.index).eval (lookup c.worker.vars s) = some ⟨.u64,i.toNat⟩ :=
-  scalarRead p.indexDirect p.iHome p.iWord at_.cursor
+    (Bulk.load g.index).eval (lookup c.worker.vars s) = some ⟨.u64,i.toNat⟩ := by
+  simpa [C.Scalar.converted,convert_word] using scalarRead p.indexDirect p.iHome p.iWord at_.cursor
 
 private theorem limitRead (code : Limit vars e bound) (found : LimitAt s i bound) :
     e.eval (lookup vars s) = some ⟨.u64,i.toNat⟩ := by
@@ -45,7 +45,7 @@ private theorem limitRead (code : Limit vars e bound) (found : LimitAt s i bound
       change (i.toNat : Int) ≤ 18446744073709551615
       omega
     simp [Expr.eval,high]
-  | named direct home ty => exact scalarRead direct home ty found
+  | named direct home ty => simpa [C.Scalar.converted,convert_word] using scalarRead direct home ty found
 
 theorem Progress.lRead (at_ : Progress p j s i) :
     g.limit.eval (lookup c.worker.vars s) = some ⟨.u64,j.stop.toNat⟩ :=
@@ -90,10 +90,10 @@ theorem Progress.changed (at_ : Progress p j s i) (x : Datum) (home : t < s.size
     at_.temp,at_.cursor,at_.dst]
   simpa [Array.set!_eq_setIfInBounds,Array.setIfInBounds,home] using same
 
-theorem Progress.read (at_ : Progress p j s i) (x : Datum) :
+theorem Progress.read (at_ : Progress p j s i) (staged : p.Staged) (x : Datum) :
     Progress p j (s.set! p.temp (some x)) i := by
-  obtain ⟨it,_,_,_,tl,td⟩ := p.fresh
-  exact at_.changed x at_.temp ⟨Ne.symm it,tl,td⟩
+  obtain ⟨it,_,_,_,td⟩ := p.fresh
+  exact at_.changed x at_.temp ⟨Ne.symm it,staged.2.1,td⟩
 
 theorem Progress.next (at_ : Progress p j s i) (n : UInt64) :
     Progress p j (s.set! p.cursor (some (.number n))) n := by

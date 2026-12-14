@@ -403,6 +403,10 @@ pub fn fill_window(dst:mutview<u32>)
   for i in 1..19
     dst[i] = 0xa5c30719
 
+pub fn mark_run_end(dst:mutview<word>, first stop:word)
+  for i in first..stop
+    dst[i] = stop
+
 pub fn fill_pairs(dst:mutview<Pair>, first stop:word)
   let item:Pair
   item = Pair(0xabababab,0xabababab)

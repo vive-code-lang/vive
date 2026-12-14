@@ -16,7 +16,7 @@ abbrev HeldBound (c : ObjectWorkers.Certificate p l root u) (pc : Nat) : Arg →
 instance : Decidable (HeldBound c pc b) := by cases b <;> unfold HeldBound <;> infer_instance
 
 def input : Bulk.Loop w g → Kind
-  | .fill p => .object p.shape
+  | .fill p => (Native.ObjectC.stage p.shape).elim (.object p.shape) .number
   | .copy _ | .fixed _ => .view g.width
   | .slice p => .external p.src p.shape
 

@@ -42,7 +42,7 @@ structure Counter (c : Code) (g : Gate) where
   dHome : Machine.index c.worker.vars g.dst = some dst
   iWord : Machine.numeric c.worker.vars g.index = some .u64
   tKind : Machine.numeric c.worker.vars tmp = (ObjectC.stage shape).map Machine.ctype
-  fresh : cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧ bound ≠ .reg temp ∧ temp ≠ dst
+  fresh : cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧ temp ≠ dst
   first : Group.lookup c g.header = some (.atom (g.branch start))
   write : Reaches c (.atom (.object (.write tmp ⟨⟨g.dst,load g.index⟩,failWrite⟩ g.width (ObjectC.stage shape) (ObjectC.block shape).moves inc))) store
   advance : Reaches c (.atom (.assign g.index (.binary .add (load g.index) (.literal .u64 1)) back)) inc
@@ -50,7 +50,7 @@ structure Counter (c : Code) (g : Gate) where
   done : Reaches c (.atom (.ret true)) g.finish
 
 /-- Only staged transfers write the element slot. -/
-abbrev Counter.Staged (p : Counter c g) := p.temp ≠ p.src ∧ c.worker.params.length ≤ p.temp
+abbrev Counter.Staged (p : Counter c g) := p.temp ≠ p.src ∧ p.bound ≠ .reg p.temp ∧ c.worker.params.length ≤ p.temp
 
 structure Cycle (c : Code) (g : Gate) extends Counter c g where
   staged : toCounter.Staged
@@ -76,8 +76,8 @@ structure SliceCycle (c : Code) (g : Gate) extends Counter c g where
 structure Fill (c : Code) (g : Gate) extends Counter c g where
   ty : String
   fill : g.fill = some (.slot ty)
-  object_ : Storage.named ty = none
-  aggregate : ObjectC.stage shape = none
+  storage : Storage.named ty = ObjectC.stage shape
+  seed : ObjectC.stage shape = none ∨ g.src = tmp
   read : (temp = src ∧ start = store) ∨
     (toCounter.Staged ∧ Reaches c (.local_ (.copy temp ⟨src,false,0,ty⟩ g.width none store)) start)
 

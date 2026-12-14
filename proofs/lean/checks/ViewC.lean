@@ -622,7 +622,7 @@ run_cmd
         definitions := definitions.map (·.replace s!"{label}: goto {Vive.C.label yes};" s!"{label}: goto {label};")
       if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
         throwError "accepted a loop in place of a folded comparison"
-  for (name,width) in [("copy_span",4),("copy_pairs",8),("fill_pairs",8)] do
+  for (name,width) in [("copy_span",4),("copy_pairs",8),("fill_pairs",8),("mark_run_end",8)] do
     let graph ← IO.ofExcept (Objects.specialize r input name)
     let worker ← IO.ofExcept (r.prepare graph name)
     let raw ← IO.ofExcept (r.emit input name)
@@ -632,6 +632,10 @@ run_cmd
     let definitions := raw.unit.definitions.map (·.replace (argument width) (argument (2*width)))
     let wrong := {raw with unit := {raw.unit with definitions}}
     if (read (.ok wrong)).isOk then throwError "accepted {name} at twice the element width"
+    if name == "mark_run_end" then
+      let definitions := raw.unit.definitions.map (·.replace "const uint64_t value = a2;" "const uint64_t value = a1;")
+      if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+        throwError "accepted a fill seeded by the start index"
 
   let name := "fill_window"
   let graph ← IO.ofExcept (Objects.specialize r input name)

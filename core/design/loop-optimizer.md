@@ -2006,11 +2006,13 @@ relate bulk byte effects to ordered element stores. They assume fitted,
 initialized storage.
 
 For a call-free worker that ends in one copy from a view or a host
-record slice, or one fill from a live record, the [C reader](../Vive/C/Objects/Bulk/Reader.lean)
+record slice, or one fill from a live record or integer, the [C reader](../Vive/C/Objects/Bulk/Reader.lean)
 also checks the guard, loop and return. A record fill can read the
-original seed directly or through a private copy. From `core/`, run
+original seed directly or through a private copy. For an integer fill,
+the guard and the store must read the same live slot with the same C type.
+From `core/`, run
 `vive coverage tests/integration/object_views/access.vive copy_span`
-or replace `copy_span` with `copy_pairs` or `fill_pairs`. Check `renderedWorker` and
+or replace `copy_span` with `copy_pairs`, `fill_pairs` or `mark_run_end`. Check `renderedWorker` and
 `renderedExport` for the individual entry.
 
 The [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Profile.lean)

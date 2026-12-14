@@ -84,6 +84,10 @@ generated C are verified. When the worker has two build configurations,
 `renderedObjects` checks the reached object statements in both. See
 `renderedWorker` and `renderedExport` for control flow and public entry.
 
+Try the same command with `mark_run_end` to check a fill whose seed is
+the end of the run. The reader checks that the guard and the original loop use
+the same integer. A short destination can retain earlier writes on refusal.
+
 For `has_marker`, `renderedWorker` checks each embedded byte, including
 the zero byte, and the worker's comparison and refusal on short input.
 It covers a single worker without calls or alignment tests. Public entry

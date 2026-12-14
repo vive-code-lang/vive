@@ -14,7 +14,7 @@ def Transfer (p : Counter c g) (j : Job) (base : Bases) (temps : List Nat) (s : 
     ∃ u, Path c base ⟨p.start,t,heap k⟩ ⟨p.inc,u,heap (k+1)⟩ ∧
       Progress p j u (j.index k) ∧ u[p.src]? = s[p.src]? ∧ u.size = s.size ∧ Outside temps t u
 
-theorem Transfer.single (apart : p.temp ≠ p.src)
+theorem Transfer.single (staged : p.Staged)
     (body : ∀ k (t : Slots), k < j.count → Progress p j t (j.index k) → t[p.src]? = s[p.src]? →
       ∃ d : Datum, Path c base ⟨p.start,t,heap k⟩ ⟨p.inc,t.set! p.temp (some d),heap (k+1)⟩) :
     Transfer p j base [p.temp] s heap := by
@@ -24,8 +24,8 @@ theorem Transfer.single (apart : p.temp ≠ p.src)
     intro i hi
     have ne : p.temp ≠ i := Ne.symm (by simpa using hi)
     simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,pos.temp,ne]
-  refine ⟨_,path,pos.read d,?_,by simpa using size,kept⟩
-  exact (kept _ (by simpa using Ne.symm apart)).symm.trans src
+  refine ⟨_,path,pos.read staged d,?_,by simpa using size,kept⟩
+  exact (kept _ (by simpa using Ne.symm staged.1)).symm.trans src
 
 theorem Transfer.laps (body : Transfer p j base temps s heap) (start : Progress p j s j.first)
     (k : Nat) (bounded : k ≤ j.count) :

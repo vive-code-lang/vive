@@ -81,9 +81,7 @@ def LiveInput (loop : C.Objects.Bulk.Loop c.link.image.worker g)
     (base : Bases) (m : Memory) (cells : C.Objects.Machine.Slots) (j : Job) : Prop :=
   match loop with
   | .fixed _ => j.src = j.dst
-  | .fill p =>
-    j.src = j.dst ∧ ∃ val buf, cells[p.src]? = some (some (.inline buf)) ∧
-      buf.size = g.width ∧ ObjectC.ImageAt p.shape val buf
+  | .fill p => j.src = j.dst ∧ ∃ val buf, FillPayload p base cells val buf
   | _ =>
     cells[loop.counter.src]? = some (some (.descriptor j.src)) ∧
       ObjectC.Machine.Live c.link.image.scope.alignments base m j.src j.width (loop matches .slice ..)
@@ -118,9 +116,8 @@ private theorem ready {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : 
     | fixed p =>
       exact ⟨⟨dstView,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,rfl,target,room⟩
     | fill p =>
-      cases ks with | packed width image =>
-        refine ⟨⟨dstView,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,?_,target,room⟩
-        exact ⟨rfl,val,_,s,width.trans p.width,by omega,image.raw⟩
+      obtain ⟨buf,input⟩ := fillPayload (p := p) s ks
+      exact ⟨⟨dstView,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,⟨rfl,val,buf,input⟩,target,room⟩
     | copy p =>
       cases ks with | @view src _ source =>
         refine ⟨⟨src,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,?_,target,room⟩
@@ -161,9 +158,8 @@ private theorem shortcut {b : C.Objects.Bulk.Loop c.link.image.worker g} (h : Li
     exact SliceReady.shortcut (p := p) ⟨j,width,progress,slot,room p.ref (by simp [C.Objects.Bulk.Loop.temps]),
       fun yes => heap ▸ fits yes live.resident dst.resident⟩
   | fill p =>
-    obtain ⟨same,v,buf,slot,len,image⟩ := src
-    exact FillReady.shortcut (p := p) ⟨j,same,width,progress,v,buf,slot,len,image,
-      fun _ _ yes => heap ▸ fill_fits yes dst.resident⟩
+    obtain ⟨same,_,_,input⟩ := src
+    exact fillShortcut p same width progress input (fun _ _ yes => heap ▸ fill_fits yes dst.resident)
 
 theorem safe (pair : C.Objects.Bulk.Transfer hot c.link.image.worker) (layout : Layout c pair.cycle)
     (init : Initial c base args m) :
@@ -173,9 +169,9 @@ theorem safe (pair : C.Objects.Bulk.Transfer hot c.link.image.worker) (layout : 
     | fill p =>
       rcases p.read with ⟨same,_⟩ | ⟨staged,_⟩
       · simp [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Fill.temps,same]
-      · simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Fill.temps,staged.1] using staged.2
-    | copy p | fixed p => simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter] using p.staged.2
-    | slice p => simpa [C.Objects.Bulk.Loop.temps] using And.intro p.staged.2 p.privateRef
+      · simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Fill.temps,staged.1] using staged.2.2
+    | copy p | fixed p => simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter] using p.staged.2.2
+    | slice p => simpa [C.Objects.Bulk.Loop.temps] using And.intro p.staged.2.2 p.privateRef
   · intro n
     rw [←cold c pair.plain n]
     exact Objects.defined c init n
