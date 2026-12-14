@@ -185,8 +185,10 @@ def operands (boolean : Expr → Compile Bool) (a b : Expr) (x y : String)
   -- A named nonnegative subject was read as a word when this instance's
   -- literal fit. Another instance can still need the original offset.
   if !arithmetic && (u == some "word" || v == some "word") then
-    for e in [a,b] do
-      if let .literal _ n := e then preserve e.site (toString n) "amount"
+    for (e,subject) in [(a,b),(b,a)] do
+      if let .literal _ n := e then
+        preserve e.site (toString n) "amount"
+        if subject matches .name .. | .field .. | .index .. then preserve subject.site "word" "testSubject"
   -- An instance that needs no cast can still constrain another caller's promotion.
   if let some ty := u.filter shapes.fixedInteger then preserve a.site ty "peerSlot"
   if let some ty := v.filter shapes.fixedInteger then preserve b.site ty "peerSlot"

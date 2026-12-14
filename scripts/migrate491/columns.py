@@ -318,13 +318,13 @@ def integer_operands(src, resolved, select):
 
     roles = defaultdict(set)
     for pos, read in src.trace("numbers"):
-        if read.reason in ("value", "literal", "storedBits", "shift", "shiftSlot", "offset", "amount", "bitInput", "digit"):
+        if read.reason in ("value", "literal", "storedBits", "shift", "shiftSlot", "offset", "amount", "bitInput", "digit", "subtract"):
             roles[atom(pos)].add((pos, read.ty, read.reason))
     members = defaultdict(dict)
     for (pos, key), n in resolved.items():
         members[atom(pos)][key] = n
     bits = defaultdict(dict)
-    signed, literals, operands = {}, {}, {}
+    signed, literals, subtractions, operands = {}, {}, {}, {}
     for i in sorted((roles.keys() | members.keys()) - {None}):
         name = tokens[i].text
         if not (column := _field(src, i, name)):
@@ -358,7 +358,9 @@ def integer_operands(src, resolved, select):
             signed[i] = {k: f"i64({n})" if n.startswith("-") else n for k, n in values.items()}
             operands.update((role, name) for role in casts if role[1] == "i64")
         elif values or form.get("scalars"):
-            literals[i] = values
+            # A word input can subtract a magnitude that another use reads
+            # as a signed literal. Keep their selected spellings separate.
+            (subtractions if "subtract" in reasons else literals)[i] = values
             operands.update((role, name) for role in roles[i] if role[2] == "digit")
     renamed = set()
 
@@ -369,6 +371,7 @@ def integer_operands(src, resolved, select):
     for width, choices in bits.items():
         bind(choices, "bits_" + width if width else "bits", width)
     bind(signed, "signed")
+    bind(subtractions, "word")
     bind(literals, "value")
     return operands
 

@@ -494,8 +494,14 @@ def _literal_inputs(src, literals, overrides, widths):
 def _observations(src, events, raw, cells):
     needed = {start for start, read in events if read.reason == "value"}
     subtract = {read.first for _, read in events if read.reason == "subtract"}
+    peers = {start for start, read in events if read.reason == "peerSlot"}
+    tests = {read.first for start, read in events if read.reason == "testSubject" and start in peers}
     for start, read in events:
         ty, reason, _, last = read
+        # A word test against a fitting literal also works in the place's
+        # own domain. Promoting every row can erase a signed comparison.
+        if reason == "testSubject" or (reason == "value" and ty == "word" and read.first in tests):
+            continue
         # A signed peer matters only if another instance needs a conversion.
         if reason == "peer" and start not in needed:
             continue
