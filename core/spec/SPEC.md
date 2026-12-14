@@ -2203,6 +2203,7 @@ storage-map = [ "pub" ], "map", SYMBOL, [ "reverse" ],
               ( byte-layout, byte-layout | "inplace", byte-layout ),
               ( SYMBOL | MODULE ), [ "with", ( "word" | "bytes" ) ], [ "!{spawn}" | "!{}" ], NL ;
 place = OPERAND-NAME | FIELD-PATH ;
+storage-view = place | QUOTED-BYTES ;
 storage-word = place | WORD-LITERAL ;
 storage-integer = storage-word | NEGATIVE-DECIMAL ;
 bit-width = ( "8" | "16" | "32" | "64" ) | BYTE-EXTENT ;
@@ -2257,7 +2258,8 @@ storage-data-op = ( "clear" | "release" | "drop" ), place
                 | "field", place, place, FIELD-REF
                 | "len", place, place
                 | "get", place, place, storage-word ;
-storage-reference-op = ( "borrow.place" | "read.place" ), place, place, { NAME }
+storage-reference-op = "borrow.place", place, storage-view, { NAME }
+                     | "read.place", place, place, { NAME }
                      | ( "ref.local" | "ref.u8" | "ref.word" | "ref.len" | "ref.hash" ), place, place
                      | "ref.field", place, place, NAME
                      | ( "ref.cmp" | "ref.eq" ), place, place, place
@@ -2266,17 +2268,21 @@ storage-reference-op = ( "borrow.place" | "read.place" ), place, place, { NAME }
                      | "cell.borrow", place, place, storage-word ;
 storage-byte-op = ( "alloc" | "grow" | "owner.new" | "owner.grow" ), place, storage-word
                 | "owner.from", place, { storage-word }
-                | ( "owner.len" | "span.len" | "bytes.len" ), place, place
-                | ( "load" | "owner.load" | "span.load" | "bytes.load" ), place, place, storage-word
+                | ( "owner.len" | "span.len" ), place, place
+                | "bytes.len", place, storage-view
+                | ( "load" | "owner.load" | "span.load" ), place, place, storage-word
+                | "bytes.load", place, storage-view, storage-word
                 | ( "store" | "owner.store" | "bytes.store" ), place, storage-word, storage-word
-                | ( "span.open" | "bytes.window" ), place, place, storage-word, storage-word
+                | "span.open", place, place, storage-word, storage-word
+                | "bytes.window", place, storage-view, storage-word, storage-word
                 | "bytes.window",
-                  place, place, storage-word, storage-word, storage-word, storage-word, storage-word
-                | ( "bytes.read" | "slice.read" ), place, place, storage-word, byte-layout
-                | "bytes.read", place, place, FIELD-REF
+                  place, storage-view, storage-word, storage-word, storage-word, storage-word, storage-word
+                | "bytes.read", place, storage-view, storage-word, byte-layout
+                | "slice.read", place, place, storage-word, byte-layout
+                | "bytes.read", place, storage-view, FIELD-REF
                 | "bytes.write", place, storage-word, byte-layout, storage-word
                 | "bytes.write", place, FIELD-REF, storage-word
-                | "bytes.equal", place, place, place ;
+                | "bytes.equal", place, storage-view, storage-view ;
 storage-array-op = ( "view.open" | "view.int_bytes" | "slice.open" ), place, place, storage-word, storage-word
                  | "view.project", place, place, storage-word, { NAME }
                  | "array.begin", place
@@ -2318,7 +2324,7 @@ storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 storage-target = GENERIC-NAME | "..0<", TYPE-ARG, ">" | NAME, ".", storage-target
                | NAME, "<", storage-target, { ",", storage-target }, ">" ;
 storage-index = OPERAND-NAME | WORD-LITERAL ;
-storage-window = OPERAND-NAME, "[", storage-index, ",", storage-index, "]" ;
+storage-window = place, "[", storage-index, ",", storage-index, "]" ;
 storage-projection = OPERAND-NAME, ".", NAME, { ".", NAME } ;
 storage-operand = storage-projection | storage-index | storage-window | frame-ref | CUT-CAPABILITY
                 | QUOTED-BYTES, [ "[", storage-index, ",", storage-index, "]" ] ;

@@ -27,16 +27,6 @@ private theorem bank (s : StorageProc.Link g) : Single g arg Input := by
   apply Single.select (s.forms "storage-bank-operand" operand (by simp [shapes]))
   exact Single.union (place s) (fun _ => SystemRules.decimal_iff)
 
-private theorem first (h : Single g key p) :
-    Accepts g (.seq key next) ws ↔ ∃ x rest, ws = x::rest ∧ p x ∧ Accepts g next rest := by
-  rw [sequence]
-  constructor
-  · rintro ⟨_,rest,rfl,word,more⟩
-    obtain ⟨x,rfl,xs⟩ := (h _).mp word
-    exact ⟨x,rest,rfl,xs,more⟩
-  · rintro ⟨x,t,rfl,one,more⟩
-    exact ⟨[x],t,rfl,(h _).mpr ⟨x,rfl,one⟩,more⟩
-
 theorem form_iff (s : StorageProc.Link g) (v : Views g) : Accepts g (.ref "storage-request") ws ↔ Form ws := by
   rw [reference (s.forms "storage-request" syntax_ (by simp [shapes]))]
   have reg_ := place s
@@ -46,7 +36,7 @@ theorem form_iff (s : StorageProc.Link g) (v : Views g) : Accepts g (.ref "stora
   have ty : Single g (.token "TYPE-ARG") (fun w => ∃ tree, Types.Form w tree) := by
     intro words
     simp only [token_iff,vocabulary,isOk_iff,Types.read_iff]
-  simp only [syntax_,choice,copy,save,restore,view,channel,layout,keyword,first reg_,first arg_,first verbs,first keys,reg_ _,arg_ _,ty _]
+  simp only [syntax_,choice,copy,save,restore,view,channel,layout,keyword,reg_.first,arg_.first,verbs.first,keys.first,reg_ _,arg_ _,ty _]
   constructor
   · rintro (a|b|c|d|e|f)
     · obtain ⟨_,rfl,_,_,rfl,x,_,_,rfl,y,_,_,rfl,z,_,_,rfl,w,_,rfl,n⟩ := a

@@ -7,7 +7,7 @@ import Vive.Analysis.NameIndex
 namespace Vive.Source.StorageOp
 
 inductive Role where
-  | name | tag | place | word | integer | width | lane | truth | member | layout
+  | name | tag | place | word | integer | width | lane | truth | member | layout | view
   deriving DecidableEq, Repr
 
 structure Family where
@@ -106,8 +106,9 @@ def dataOps : Section where
 
 def referenceOps : Section where
   group := .reference
-  first := family "borrow.place" ["read.place"] [.place,.place] (some .name)
+  first := family "borrow.place" [] [.place,.view] (some .name)
   more := [
+    family "read.place" [] [.place,.place] (some .name),
     family "ref.local" ["ref.u8","ref.word","ref.len","ref.hash"] [.place,.place],
     family "ref.field" [] [.place,.place,.name],
     family "ref.cmp" ["ref.eq"] [.place,.place,.place],
@@ -120,16 +121,20 @@ def byteOps : Section where
   first := family "alloc" ["grow","owner.new","owner.grow"] [.place,.word]
   more := [
     family "owner.from" [] [.place] (some .word),
-    family "owner.len" ["span.len","bytes.len"] [.place,.place],
-    family "load" ["owner.load","span.load","bytes.load"] [.place,.place,.word],
+    family "owner.len" ["span.len"] [.place,.place],
+    family "bytes.len" [] [.place,.view],
+    family "load" ["owner.load","span.load"] [.place,.place,.word],
+    family "bytes.load" [] [.place,.view,.word],
     family "store" ["owner.store","bytes.store"] [.place,.word,.word],
-    family "span.open" ["bytes.window"] [.place,.place,.word,.word],
-    family "bytes.window" [] [.place,.place,.word,.word,.word,.word,.word],
-    family "bytes.read" ["slice.read"] [.place,.place,.word,.layout],
-    family "bytes.read" [] [.place,.place,.member],
+    family "span.open" [] [.place,.place,.word,.word],
+    family "bytes.window" [] [.place,.view,.word,.word],
+    family "bytes.window" [] [.place,.view,.word,.word,.word,.word,.word],
+    family "bytes.read" [] [.place,.view,.word,.layout],
+    family "slice.read" [] [.place,.place,.word,.layout],
+    family "bytes.read" [] [.place,.view,.member],
     family "bytes.write" [] [.place,.word,.layout,.word],
     family "bytes.write" [] [.place,.member,.word],
-    family "bytes.equal" [] [.place,.place,.place]]
+    family "bytes.equal" [] [.place,.view,.view]]
 
 def arrayOps : Section where
   group := .array

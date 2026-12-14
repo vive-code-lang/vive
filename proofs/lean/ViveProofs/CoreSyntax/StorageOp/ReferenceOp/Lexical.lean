@@ -42,7 +42,7 @@ private theorem borrow (names : NamesOn s ("borrow.place"::a::b::keys)) (fields 
     Operands [referenceOps] "borrow.place" (a::b::keys) := by
   obtain ⟨_,_,_,_,src,route,dst,_⟩ := h
   obtain ⟨place,sub⟩ := projected (names.get b) src
-  exact ⟨(names.get _).place dst,place,fun n m => Fields.Route.names fields route n (sub m)⟩
+  exact ⟨(names.get _).place dst,.inl place,fun n m => Fields.Route.names fields route n (sub m)⟩
 
 private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : FieldsNamed rs) (h : Read rs s a b keys op) :
     Operands [referenceOps] "read.place" (a::b::keys) := by

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.StorageOps
+import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.CoreSyntax.StorageOp.Words
 import ViveProofs.CoreSyntax.Physical.Bytes.Layouts
 
@@ -27,6 +28,7 @@ def _root_.Vive.Source.StorageOp.Role.valid : Role → String → Prop
   | .tag, s => OperandName s
   | .word, s => Word s
   | .place, s => Place s
+  | .view, s => Place s ∨ ∃ bs, Grammar.ByteLiterals.Literal s bs
   | .integer, s => Word s ∨ Negative s
   | .width, s => s ∈ widths ∨ Extent s
   | .lane, s => s ∈ laneWidths ∨ Extent s
@@ -35,8 +37,11 @@ def _root_.Vive.Source.StorageOp.Role.valid : Role → String → Prop
   | .layout, s => Layout s
 
 namespace Role
-export Vive.Source.StorageOp.Role (name tag place word integer width lane truth member layout valid)
+export Vive.Source.StorageOp.Role (name tag place word integer width lane truth member layout view valid)
 end Role
+
+local instance : Decidable (∃ bs, Grammar.ByteLiterals.Literal s bs) :=
+  decidable_of_iff _ Grammar.ByteLiterals.decoded
 
 instance : Decidable (Role.valid k s) := by cases k <;> simp only [Role.valid] <;> infer_instance
 

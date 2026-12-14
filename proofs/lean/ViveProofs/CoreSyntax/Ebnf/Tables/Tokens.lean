@@ -7,17 +7,8 @@ import ViveProofs.CoreSyntax.Physical.Tables.Entry
     spelling yields several bytes. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Tables
 open Grammar.Rule (token)
-open Grammar.ByteLiterals (Literal)
-open Vive.Core.ByteLiterals (decode)
+open Grammar.ByteLiterals (Literal decoded)
 open Physical.Tables (Big Entry)
-
-private theorem decoded : (decode s).isOk ↔ ∃ bs, Literal s bs := by
-  constructor
-  · intro h
-    cases e : decode s with
-    | error _ => rw [e] at h; cases h
-    | ok result => exact ⟨_,Grammar.ByteLiterals.decode_iff.mp e⟩
-  · rintro ⟨bs,lit⟩; rw [Physical.Tables.decode_list.mpr lit]; rfl
 
 theorem quoted : Accepts g (token "QUOTED-BYTES") ws ↔ ∃ s bytes, ws = [s] ∧ Literal s bytes := by
   constructor

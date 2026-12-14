@@ -22,6 +22,16 @@ theorem Single.union (x : Single g a p) (y : Single g b q) : Single g (.alt a b)
   exact ⟨fun h => by rcases h with ⟨_,rfl,s⟩|⟨_,rfl,s⟩ <;> first | exact ⟨_,rfl,.inl s⟩ | exact ⟨_,rfl,.inr s⟩,
     fun ⟨w,e,h⟩ => h.imp (fun k => ⟨w,e,k⟩) (fun k => ⟨w,e,k⟩)⟩
 
+theorem Single.first (h : Single g key p) :
+    Accepts g (.seq key next) ws ↔ ∃ x rest, ws = x::rest ∧ p x ∧ Accepts g next rest := by
+  rw [sequence]
+  constructor
+  · rintro ⟨_,rest,rfl,word,more⟩
+    obtain ⟨x,rfl,xs⟩ := (h _).mp word
+    exact ⟨x,rest,rfl,xs,more⟩
+  · rintro ⟨x,t,rfl,one,more⟩
+    exact ⟨[x],t,rfl,(h _).mpr ⟨x,rfl,one⟩,more⟩
+
 open Single
 
 theorem verbs : Single g (alternatives vs ne) (· ∈ vs) :=
@@ -32,9 +42,11 @@ private theorem decided (p : Prop) [Decidable p] : decide p = true ↔ p := by s
 private theorem dotted : Single g extent Extent :=
   leaf (fun s => decided (Extent s))
 
+theorem Single.place (h : g.lookup "place" = some slot) : Single g (ref "place") Place :=
+  select h (union (fun _ => operandName_iff) (leaf (fun w => decided (Path w))))
+
 private theorem place (s : Link g) : Single g (term .place) Place :=
-  select (s.role (show ("place",slot) ∈ roles by simp [roles]))
-    (union (fun _ => operandName_iff) (leaf (fun w => decided (Path w))))
+  Single.place (s.role (show ("place",slot) ∈ roles by simp [roles]))
 
 private theorem unsigned : Single g (token "WORD-LITERAL") Unsigned :=
   fun ws => by simp only [word_literal_iff,Unsigned,exists_and_left]
@@ -49,6 +61,9 @@ theorem Link.single (s : Link g) (k : Role) : Single g (term k) k.valid := by
   case tag => exact fun _ => operandName_iff
   case word => exact word s
   case place => exact place s
+  case view =>
+    exact select (s.role (show ("storage-view",view) ∈ roles by simp [roles]))
+      (union (place s) (leaf (fun _ => Grammar.ByteLiterals.decoded)))
   case integer =>
     exact select (s.role (show ("storage-integer",intArg) ∈ roles by simp [roles]))
       (union (word s) (leaf (fun w => decided (Negative w))))

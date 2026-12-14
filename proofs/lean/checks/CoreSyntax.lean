@@ -125,6 +125,24 @@ end"
   discard <| IO.ofExcept (pair.readModule "zero constructor" zeroCall)
   if (pair.read "zero constructor" (zeroCall.replace "..0<Count <word>>" "..0<Alias,Alias>")).isOk then
     throw <| IO.userError "an empty constructor needs one type"
+  let part := "pub mobile record Chunk payload:buffer<u8>
+pub mobile record Packet chunk:Chunk
+proc check_part(read src:bytes) ok = err =
+  locals n:word
+  bytes.equal n src \"AB\"
+  bytes.load n \"01\" n ?
+  eq n 49 ?
+  return ok
+end
+pub proc inspect(read p:ref<Packet> read count:word) ok = err =
+  call check_part p.chunk.payload[1,count] ?
+  return ok
+end"
+  discard <| IO.ofExcept (pair.readModule "projected byte input" part)
+  if (pair.read "literal write" (part.replace "bytes.load n \"01\" n" "bytes.store \"01\" n n")).isOk then
+    throw <| IO.userError "a byte literal cannot be a write target"
+  if (pair.read "window path" (part.replace "p.chunk.payload" "p..payload")).isOk then
+    throw <| IO.userError "a projected window needs a complete field path"
   let counts := "codes Flag = A B
 family Build(Book, width=u8(3))
   record Cell data:array<u8,width> derive copy forget

@@ -195,6 +195,16 @@ theorem decode_iff : decode text = .ok bytes ↔ Literal text bytes.toList := by
       simp [decode,first,binary_iff.mpr ⟨_,eq⟩]
       exact (read_iff (i := ⟨2⟩) start.tail.tail).mpr body
 
+theorem decoded : (decode s).isOk ↔ ∃ bs, Literal s bs := by
+  constructor
+  · intro h
+    cases e : decode s with
+    | error _ => rw [e] at h; cases h
+    | ok result => exact ⟨_,decode_iff.mp e⟩
+  · rintro ⟨bs,lit⟩
+    have ok : decode s = .ok bs.toArray := decode_iff.mpr (by simpa using lit)
+    rw [ok]; rfl
+
 open Vive.Surface (lex Site)
 
 /-- The physical operand is one located token, including when the next

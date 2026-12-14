@@ -23,9 +23,9 @@ private theorem window (names : NamesOn s ("bytes.window"::a::b::start::count::a
     Operands [byteOps] "bytes.window" (a::b::start::count::args) := by
   obtain ⟨_,_,target,parent,_,_,shape,_,_,lo,n,_⟩ := h
   rcases args with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_,_⟩⟩⟩⟩ <;> try contradiction
-  · exact ⟨named (names.get _) target,named (names.get _) parent,(names.get _).word lo,(names.get _).word n,rfl⟩
+  · exact ⟨named (names.get _) target,.inl (named (names.get _) parent),(names.get _).word lo,(names.get _).word n,rfl⟩
   · obtain ⟨_,_,_,pitch,rows,index,_⟩ := shape
-    exact ⟨named (names.get _) target,named (names.get _) parent,(names.get _).word lo,(names.get _).word n,(names.get _).word pitch,
+    exact ⟨named (names.get _) target,.inl (named (names.get _) parent),(names.get _).word lo,(names.get _).word n,(names.get _).word pitch,
       (names.get _).word rows,(names.get _).word index,rfl⟩
 
 theorem lexical_on (names : NamesOn s ws) : Meaning s ws op → Form ws := by
@@ -36,6 +36,7 @@ theorem lexical_on (names : NamesOn s ws) : Meaning s ws op → Form ws := by
   all_goals lexical_operands names
   all_goals first
     | (apply named <;> assumption)
+    | (left; apply named <;> assumption)
     | (apply editable <;> assumption)
     | (apply span <;> assumption)
     | (apply layout <;> assumption)

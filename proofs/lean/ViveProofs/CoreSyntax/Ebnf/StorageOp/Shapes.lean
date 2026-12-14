@@ -16,6 +16,7 @@ def term : Role → Rule
   | .tag => token "OPERAND-NAME"
   | .word => ref "storage-word"
   | .place => ref "place"
+  | .view => ref "storage-view"
   | .integer => ref "storage-integer"
   | .width => ref "bit-width"
   | .lane => ref "lane-width"
@@ -24,6 +25,7 @@ def term : Role → Rule
   | .layout => ref "byte-layout"
 
 abbrev extent := token "BYTE-EXTENT"
+abbrev view := Rule.alt (term .place) (token "QUOTED-BYTES")
 abbrev arg := Rule.alt (term .place) (token "WORD-LITERAL")
 abbrev slot := Rule.alt (token "OPERAND-NAME") (token "FIELD-PATH")
 abbrev intArg := Rule.alt (term .word) (token "NEGATIVE-DECIMAL")
@@ -47,7 +49,7 @@ def useSection (s : Section) := ref s.label
 
 def values := either useSection wordOps moreOps
 
-def roles : Rules := [("storage-word",arg),("place",slot),("storage-integer",intArg),
+def roles : Rules := [("storage-word",arg),("storage-view",view),("place",slot),("storage-integer",intArg),
   ("bit-width",bits),("lane-width",lane),("boolean-literal",truth)]
 
 def shapes : Rules := ("storage-value",values) :: roles ++ sections.map (fun s => (s.label,shape s))

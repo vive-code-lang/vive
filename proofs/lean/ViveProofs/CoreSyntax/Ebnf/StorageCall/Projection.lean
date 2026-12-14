@@ -2,39 +2,45 @@
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Actual
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Index
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Source
+import ViveProofs.Text.Join
 
 /-! The maintained storage-window grammar is exactly the packed
-    physical projection read by the checker with a named base and
+    physical projection with a whole or projected place and
     two lexical indices. Resolution preserves both indices. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Grammar.Rule (ref)
 open Vive.Core.Check (OperandScope)
 
-private theorem next (schema : Schema g) :
-    Accepts g (.seq (ref "storage-index") r) ws ↔ ∃ s rest, ws = s :: rest ∧ Index s ∧ Accepts g r rest := by
-  rw [sequence]
-  simp only [index_iff schema]
-  constructor
-  · rintro ⟨_,xs,rfl,⟨s,rfl,h⟩,read⟩
-    exact ⟨s,xs,rfl,h,read⟩
-  · rintro ⟨s,xs,rfl,h,read⟩
-    exact ⟨[s],xs,rfl,⟨s,rfl,h⟩,read⟩
-
 namespace Window
 
-def Form (w : Window) := CoreSyntax.StorageOp.OperandName w.owner ∧ Index w.start ∧ Index w.count
+def Form (w : Window) := CoreSyntax.StorageOp.Place w.owner ∧ Index w.start ∧ Index w.count
 
 theorem form_iff (schema : Schema g) : Accepts g (ref "storage-window") ws ↔ ∃ w, ws = w.parts ∧ Form w := by
-  simp only [reference schema.window,windowForm,operandName_first,keyword,next schema,literal_iff]
+  have base := Ebnf.StorageOp.Single.place schema.place
+  have index : Ebnf.StorageOp.Single g (ref "storage-index") Index := fun _ => index_iff schema
+  simp only [reference schema.window,windowForm,base.first,keyword,index.first,literal_iff]
   constructor
   · rintro ⟨o,_,rfl,owner,_,rfl,a,_,rfl,start,_,rfl,b,_,rfl,count,rfl⟩
     exact ⟨⟨o,a,b⟩,rfl,owner,start,count⟩
   · rintro ⟨⟨o,a,b⟩,rfl,owner,start,count⟩
     exact ⟨o,_,rfl,owner,_,rfl,a,_,rfl,start,_,rfl,b,_,rfl,count,rfl⟩
 
+private theorem owner_excludes (h : CoreSyntax.StorageOp.Place word) : '[' ∉ word.toList := by
+  have name (n) (ok : CoreSyntax.StorageOp.OperandName n) : '[' ∉ n.toList :=
+    Index.excludes (.inl ok) (by simp)
+  rcases h with owner|path
+  · exact name word owner
+  apply ((Text.splitOn_iff word '.').mp rfl).excludes (by decide)
+  change ∀ n ∈ word.splitOn ".", '[' ∉ n.toList
+  unfold CoreSyntax.StorageOp.Path at path
+  cases e : word.splitOn "." with
+  | nil => simp
+  | cons base fields =>
+    rw [e] at path
+    exact List.forall_mem_cons.mpr ⟨name base path.2.1,fun n m => name n (.inl (path.2.2 n m))⟩
+
 theorem Form.spelled (h : Form w) : Spelled (pack w.parts) w := by
-  have owner : Index w.owner := .inl h.1
-  exact ⟨rfl,owner.excludes (by simp),h.2.1.excludes (by simp),h.2.2.excludes (by simp),
+  exact ⟨rfl,owner_excludes h.1,h.2.1.excludes (by simp),h.2.2.excludes (by simp),
     h.2.1.excludes (by simp),h.2.2.excludes (by simp)⟩
 
 theorem syntax_iff (schema : Schema g) : Packed g (ref "storage-window") source ↔ ∃ w, parse source = some w ∧ Form w := by
@@ -46,7 +52,7 @@ theorem syntax_iff (schema : Schema g) : Packed g (ref "storage-window") source 
     exact ⟨w.parts,(form_iff schema).mpr ⟨_,rfl,valid⟩,(parse_iff.mp h).1⟩
 
 theorem Resolved.form (h : Resolved d w pos i v) (names : NamedSlots d) : Form w :=
-  ⟨names.named h.1,h.2.2.2.1.index names,h.2.2.2.2.index names⟩
+  ⟨.inl (names.named h.1),h.2.2.2.1.index names,h.2.2.2.2.index names⟩
 
 theorem checked_iff (schema : Schema g) (names : NamedSlots d) :
     (OperandScope.ofProc d).callActual word pos = .ok (i,some v) ↔ ∃ w, word = pack w.parts ∧
