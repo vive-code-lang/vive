@@ -216,6 +216,8 @@ instantiate Probe()"
     let path := s!"../../core/std/{name}.vive"
     discard <| IO.ofExcept (Grammar.recognize grammar "program" path (← IO.FS.readFile path))
 
+  discard <| IO.ofExcept (Grammar.recognize grammar "frame-header" "qualified frame exits"
+    "proc step(%lib.Counter.ready) -> %lib.Counter.ready ! %lib.Counter.empty" .mixed)
   discard <| IO.ofExcept (Grammar.recognize grammar "frame-header" "opened frame" "proc next(edit iter(..), item?) -> item" .mixed)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "branches" "match(c, Done, n, ->, selected, |, Missing, ->, absent)")
 
