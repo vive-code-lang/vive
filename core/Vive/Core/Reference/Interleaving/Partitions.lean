@@ -74,7 +74,7 @@ def windowGrants (p : Checked) (parent : CheckedProc) (gate : Parallel.Site) (l 
   decide (Windows xs ws ∧ Gates (returnedGrants p parent child xs ws) p.records (Roots.inputs p.records parent) gate l r)
 
 /-- Every incoming edge to the dispatch must complete a checked call. -/
-def publishedBy (p : Checked) (at_ : Nat) (accept : CheckedProc → List Nat → List CallWindow → Bool) : Instr → Bool
+@[inline] def publishedBy (p : Checked) (at_ : Nat) (accept : CheckedProc → List Nat → List CallWindow → Bool) : Instr → Bool
   | .jump k => k != at_
   | .step op y n => n != at_ && (y != at_ || match op with
       | .call name _ xs ws => (p.findProc? name).any fun f => f.decl.nativeLeaf.isNone && accept f xs ws

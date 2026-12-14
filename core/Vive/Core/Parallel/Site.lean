@@ -24,7 +24,7 @@ structure Site where
   unstarted : Nat
   separate : (left.slots ++ right.slots).Nodup
 
-def Site.inside (s : Site) (pc : Nat) : Bool :=
+@[inline] def Site.inside (s : Site) (pc : Nat) : Bool :=
   pc == s.leftPC || pc == s.rightYes || pc == s.rightNo
 
 def Site.continuation (s : Site) (left right : Bool) : Nat :=
@@ -37,7 +37,7 @@ def callAt (q : CheckedProc) (pc : Nat) : Result (String × List Ty × List Nat 
 
 /-- Only the gate and its first call may enter the protected
     calls of a dispatch. Both step edges count even for infallible operations. -/
-def Site.forbidden (s : Site) (pc : Nat) (ins : Instr) :=
+@[inline] def Site.forbidden (s : Site) (pc : Nat) (ins : Instr) :=
   pc != s.gate && pc != s.leftPC &&
     match ins with
     | .step _ y n => s.inside y || s.inside n
