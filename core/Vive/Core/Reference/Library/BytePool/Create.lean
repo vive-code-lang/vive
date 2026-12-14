@@ -8,7 +8,7 @@ open Adapter Adapter.Raw
 
 private def stores (table : Bool) : Initializer.Item :=
   let pool := Payload.tuple [.atom .buffer,.atom .buffer]
-  let index := Payload.tuple [.atom .slots,.word (.lit 18446744073709551615)]
+  let index := Payload.tuple [.atom .slots,.word (.lit (WordMap.mask 0))]
   if table then .tuple [index,pool] else pool
 
 def New.spec (table : Bool) := Initializer.spec (stores table)

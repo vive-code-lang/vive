@@ -1157,6 +1157,15 @@ arena. The payload alone needs only a live row. Select `finish` for
 the release of the index and transfer of the original pool, or
 `allocate` for the index width and allocation decision.
 
+Select `find` for the ordinal or `lookup` for the borrowed payload.
+The [index](../Vive/Core/Reference/Library/BytePool/Index/Model.lean)
+requires each occupied bucket to name a live row with the right
+spelling and mixed digest. A digest hit compares the whole spelling.
+`find_cached` and `cached` assume the supplied word is
+`byte_key_digest` of the query. These bounds count Reference
+instructions. Comparing two byte views is one instruction even when
+the native comparison reads many bytes.
+
 [Byte pool](byte_pool.vive) · [Checked example](../tests/integration/objects/ordered_fields.vive)
 
 ## Iteration and draining

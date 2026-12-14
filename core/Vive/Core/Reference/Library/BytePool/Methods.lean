@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Library.BytePool.Digest.Read
 import Vive.Core.Reference.Library.BytePool.Read
 import Vive.Core.Reference.Library.BytePool.Create
+import Vive.Core.Reference.Library.BytePool.Find
 import Vive.Core.Reference.Library.Adapter.Forward
 
 namespace Vive.Core.Reference.Library.BytePool.Methods
@@ -18,6 +19,7 @@ def get : Registry
   | "byte_key_digest",[] => some digest
   | name,types =>
     Read.get name types <|>
-    Create.get name types
+    Create.get name types <|>
+    Find.get name types
 
 end Vive.Core.Reference.Library.BytePool.Methods

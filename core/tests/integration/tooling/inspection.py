@@ -687,10 +687,15 @@ def byte_ordinals():
         ("allocate", "byte_pool_index"),
         ("finish", "byte_table_finish"),
         ("row", "byte_pool_at"),
+        ("lookup", "byte_table_get"),
+        ("cached", "byte_table_get_hashed"),
+        ("find", "byte_index_get"),
+        ("find_cached", "byte_index_get_hashed"),
     ):
         grant = proofs[caller]["librarySemantics"]
         assert grant["status"] == "proved" and grant["operation"] == worker, (caller, grant)
-    assert "librarySemantics" not in proofs["first"]
+    for caller in ("first", "find_nonzero"):
+        assert "librarySemantics" not in proofs[caller], caller
 
 
 def owned_collections():
