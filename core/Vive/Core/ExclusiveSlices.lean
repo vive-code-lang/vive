@@ -113,27 +113,32 @@ def editTargets (records : List Record) (scope : ProcedureScope) (n : Names) (st
   discover procs ({},[]) (fun _ => editOperands?) (editRequest records scope n stem)
 
 /-- The pair adapters requested for each lowered worker. -/
-structure PairTargets where
-  nestedSplits : Std.HashSet String := {}
-  ranges : Std.HashSet String := {}
+abbrev PairTargets := Std.HashSet (String × PairForm)
 
-def PairTargets.includeAll (pairs : PairTargets) (names : List String) : PairTargets :=
-  ⟨pairs.nestedSplits.insertMany names, pairs.ranges.insertMany names⟩
+@[inline] def pairOperands? (children : List Slot) (line : Line) : Option (PairForm × String) := do
+  let .text (op :: target :: parent :: _) := line.content | none
+  let kind ← match op with
+    | "split.call" => some PairKind.split
+    | "ranges.call" => some .ranges
+    | "#window" => some .window
+    | _ => none
+  return (if children.any (·.name == parent) then .child kind else .owner kind, target)
 
-@[inline] def pairOperands? (children : List Slot) (line : Line) : Option (PairKind × String) := do
-  let .text (command :: target :: parent :: _) := line.content | none
-  let nested := command == "split.call" && children.any (·.name == parent)
-  unless nested || (command == "ranges.call" || command == "#window") do none
-  return (if nested then .split else if command == "#window" then .window else .ranges, target)
+/-- A grant must be able to form the handler's refusal frame before entry. -/
+def freshRefusal? (d : Proc) := d.args.find? fun slot => !slot.live && d.liveOnExit false slot
 
-def pairRequest (scope : ProcedureScope) (d : Proc) (line : Line) (targets : PairTargets) (key : PairKind × String) :
+def missingOutput (s : Slot) :=
+  s!"a child grant can refuse before creating '{s.name}'. Forward existing children directly"
+
+def pairRequest (scope : ProcedureScope) (d : Proc) (line : Line) (targets : PairTargets) (key : PairForm × String) :
     Result PairTargets := do
-  let (mode,target) := key
+  let (form,target) := key
   let (name,_) ← nameArg target
   let callee ← scope.resolveAt d.layoutSite line.issuedIn name
-  match mode with
-  | .split => return {targets with nestedSplits := targets.nestedSplits.insert callee.name}
-  | .ranges | .window => return {targets with ranges := targets.ranges.insert callee.name}
+  if let some slot := freshRefusal? callee then throw (missingOutput slot)
+  let seen := targets.insert (callee.name,form)
+  -- A whole-buffer range pair calls the nested adapter at origin zero.
+  return if form matches .owner .ranges then seen.insert (callee.name,.child .ranges) else seen
 
 def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTargets :=
   discover procs {} (fun d => pairOperands? (children d)) (pairRequest scope)
@@ -143,12 +148,17 @@ def boundTargets (scope : ProcedureScope) (b : MethodBinding) : Result (List Str
   if (children generic).isEmpty then return []
   return [generic.name, (← scope.resolveBinding b.origin b.target b.targetIssuer?).name]
 
-private def pairForms (count : Nat) (nestedSplits ranges : Bool) : List PairForm :=
-  if count == 1 then
-    if ranges then [.owner .window,.child .window] else []
-  else
-    let rest := if ranges then [PairForm.owner .ranges,.child .ranges] else []
-    .owner .split :: (if nestedSplits then .child .split :: rest else rest)
+private def pairForms : Nat → List PairForm
+  | 1 => [.owner .window,.child .window]
+  | 2 => [.owner .split,.child .split,.owner .ranges,.child .ranges]
+  | _ => []
+
+/-- Export every callable grant for public handlers and templates. -/
+def PairTargets.includeAll (pairs : PairTargets) (exported : List Proc) : PairTargets :=
+  exported.foldl (init := pairs) fun seen d =>
+    let forms := pairForms (children d).length
+    if forms.isEmpty || (freshRefusal? d).isSome then seen
+    else forms.foldl (fun added form => added.insert (d.name,form)) seen
 
 /-- A source declaration emits its callable worker first, followed by
     any wrappers needed to adapt split or range arguments. -/
@@ -196,7 +206,7 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
     let some count := body.findIdx? (·.name == c.count) | throw (header "missing child count")
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
-  let forms := pairForms cs.length (pairs.nestedSplits.contains linked.name) (pairs.ranges.contains linked.name)
+  let forms := (pairForms cs.length).filter fun form => pairs.contains (linked.name,form)
   return ⟨worker, forms.map fun k => (frame.wrapper d n k).install d⟩
 
 /-- Policy bindings are checked against authored signatures. Only afterwards do
@@ -219,7 +229,7 @@ def Authored.interfaces (a : Authored) (scope : ProcedureScope)
   a.scope.procs.filterMap fun d => do
     guard (linkable templates d && !(children d).isEmpty)
     let (origin, base) ← a.targets[d.name]?
-    let forms := pairForms (children d).length (nestedSplits := true) (ranges := true)
+    let forms := pairForms (children d).length
     let entries := ("" :: forms.map PairForm.suffix).filterMap fun suffix => do
       let entry ← scope.locals[(origin,base ++ suffix)]?
       return (suffix,entry.name)
@@ -280,16 +290,8 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let ids := Std.HashMap.ofList (ids ++ imported.map fun (e,name) => (e.source.name,name))
   let aliases := imported.flatMap fun (e,name) => e.entries.map fun (suffix,target) => (name++suffix,target)
   let pairs ← pairTargets scope p.procs
-  let linkedPairs := if packageName.isEmpty then [] else
-    locals.procs.filterMap fun d => do
-      guard (linkable templates d)
-      match children d with
-      | [_,_] => return d.name
-      | [_] =>
-        guard (d.args.all fun s => s.live || !d.no.contains s.name)
-        return d.name
-      | _ => none
-  let pairs := pairs.includeAll linkedPairs
+  let exported := if packageName.isEmpty then [] else locals.procs.filter (linkable templates)
+  let pairs := pairs.includeAll exported
   let (edits, editWorkers) ← editTargets p.records scope n stem p.procs
   let bound ← p.bindings.flatMapM fun b => Check.atSource b.location (boundTargets scope b)
   let emit := lowerProc p.records scope ids edits n pairs (Std.HashSet.ofList bound)

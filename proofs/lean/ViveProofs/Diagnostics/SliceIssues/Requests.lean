@@ -16,11 +16,12 @@ inductive Target (scope : ProcedureScope) (d : Proc) (line : Line) (target : Str
   | token (bad : nameArg target = .error why)
   | lookup (name : nameArg target = .ok (spelling,args)) (unknown : scope.resolveAt d.layoutSite line.issuedIn spelling = .error why)
 
-def nested (d : Proc) (parent : String) := ∃ c ∈ children d, c.name = parent
-
 def PairIssue (scope : ProcedureScope) (d : Proc) (line : Line) (msg : String) :=
   ∃ op arg parent rest, line.words = op :: arg :: parent :: rest ∧
-    ((op = "ranges.call" ∨ op = "#window") ∨ op = "split.call" ∧ nested d parent) ∧ Target scope d line arg msg
+    (op = "split.call" ∨ op = "ranges.call" ∨ op = "#window") ∧
+    (Target scope d line arg msg ∨ ∃ name ts callee slot, nameArg arg = .ok (name,ts) ∧
+      scope.resolveAt d.layoutSite line.issuedIn name = .ok callee ∧ slot ∈ callee.args ∧
+      slot.live = false ∧ slot.name ∈ callee.no ∧ msg = missingOutput slot)
 
 def forPair (scope : ProcedureScope) :=
   onRequest (fun d => pairOperands? (children d)) (pairRequest scope)
@@ -40,17 +41,23 @@ theorem pair_cause {d : Proc} {line : Line} (h : forPair scope d state line = .e
   simp only [pairOperands?,pure_bind] at pick
   split at pick <;> try contradiction
   rename_i op arg parent rest text
-  split at pick <;> try contradiction
-  rename_i active
-  cases Option.some.inj pick
-  simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,List.any_eq_true] at active
-  refine ⟨op,arg,parent,rest,congrArg Vive.Source.Instruction.words text,active.symm,?_⟩
+  have shape : ∃ form, key = (form,arg) ∧ (op = "split.call" ∨ op = "ranges.call" ∨ op = "#window") := by
+    split at pick <;> try contradiction
+    all_goals exact ⟨_,(Option.some.inj pick).symm,by simp_all⟩
+  obtain ⟨form,rfl,active⟩ := shape
+  refine ⟨op,arg,parent,rest,congrArg Vive.Source.Instruction.words text,active,?_⟩
   simp only [pairRequest] at h
   rcases (bind_error _ _).mp h with bad | ⟨⟨n,args⟩,read,h⟩
-  · exact .token bad
-  rcases (bind_error _ _).mp h with bad | ⟨callee,_,h⟩
-  · exact .lookup read bad
-  repeat' first | contradiction | split at h
+  · exact .inl (.token bad)
+  rcases (bind_error _ _).mp h with bad | ⟨callee,found,h⟩
+  · exact .inl (.lookup read bad)
+  cases got : freshRefusal? callee with
+  | none => rw [got] at h; contradiction
+  | some slot =>
+    rw [got] at h
+    have live := List.find?_some got
+    simp [Proc.liveOnExit] at live
+    exact .inr ⟨n,args,callee,slot,read,found,List.mem_of_find?_eq_some got,live.1,live.2,(Except.error.inj h).symm⟩
 
 /-- The accepted target has an incompatible resident signature. -/
 inductive Signature : Proc → String → Prop where

@@ -174,6 +174,9 @@ def exclusive_defaults(work):
   return n
 pub fn paired(edit left right:mutslice<word>, n:word=7):word
   return n
+pub fn measured(edit left right:mutslice<word>, n:word) -> value:word ! code:word
+  if left.len == 0 fail n
+  return right.len
 pub fn add(edit left right:mutslice<f32>)
   left[0] = left[0] + right[0]
 """
@@ -181,7 +184,10 @@ pub fn add(edit left right:mutslice<f32>)
     caller = package(work, "split", """import quantity.api as m
 pub import quantity.api (add as sum)
 pub fn nested(edit left right:mutslice<word>) -> out:word
-  return m.quantity(edit left)?
+  n := m.quantity(edit left)?
+  out = match try m.measured(edit right, edit left, n)
+    err(code) => code
+    ok(length) => length
 pub fn test() -> out:word
   using data:buffer<word> := ..0
   split.call(nested, data, 0, out)?

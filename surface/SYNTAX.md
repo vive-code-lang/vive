@@ -3901,6 +3901,10 @@ select residents of the same parent. They can appear in either order if
 Invalid bounds and overlap refuse before entry. If the helper edits a
 resident and then refuses, the edit remains. Use `split.call` for two
 halves at one cut.
+Within a callback, `match try length(edit right, edit left)` forwards
+the existing children in that order. Its `err` arm can receive a fresh
+result from `length`. A split or window can refuse before the handler
+runs, so every refusal result must already have a live input slot.
 [Window and swap example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
 Given `data:&buffer<u8>`, write `part:view<u8> := data[first,count]`

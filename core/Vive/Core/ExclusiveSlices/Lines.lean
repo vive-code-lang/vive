@@ -87,9 +87,11 @@ def forward (get : String → Result Child) (root target : String) (caller calle
 /-- Each grant can lend from the backing owner or a live child. -/
 inductive PairKind where
   | split | ranges | window
+  deriving BEq, Hashable
 
 inductive PairForm where
   | owner (kind : PairKind) | child (kind : PairKind)
+  deriving BEq, Hashable
 
 def PairForm.suffix : PairForm → String
   | .owner .split => "_split"

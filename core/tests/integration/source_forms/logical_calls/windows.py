@@ -824,6 +824,35 @@ pub fn caller(index:word) -> first second size:word
         assert not fn(1, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed("sourceOwnership", "sourceSlicePair")
 
+    def test_forwarded_pair_refusal(self):
+        text = """type Part = mutslice<word>
+fn length(edit left right:Part) -> value:word ! code:word
+  if left.len == 0 fail 91
+  return right.len
+
+fn inspect(edit a b:Part, edit result:word)
+  result = match try length(edit b, edit a)
+    err(x) => x
+    ok(v) => v
+
+pub fn caller(cut:word) -> answer first last:word
+  using rows:buffer<word> := ..0
+  buffer.reserve rows 5 ?
+  for i in ..5
+    x := i
+    buffer.put rows x ?
+  result := 0
+  split.call(inspect, rows, cut, result)?
+  return result, rows[0], rows[4]
+"""
+        fn = self.export(text, [WORD])
+        assert observe(fn, 2) == (2, 0, 4)
+        assert observe(fn, 5) == (91, 0, 4)
+        assert not fn(6, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed("sourceOwnership", "sourceSlicePair")
+        self.source.write_text(text.replace("inspect, rows, cut, result", "length, rows, cut, result, code"))
+        self.assert_rejected([VIVE, "check", self.source], "before creating 'code'", "Forward existing children")
+
     def test_mutable_child_place(self):
         fn = self.export("""places: word
 mobile record Row count:word values:buffer<word>

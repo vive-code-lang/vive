@@ -4406,6 +4406,13 @@ or select a window with `quantity(edit data[lo..hi])?` from a buffer or
 child. A two-child provider can receive
 `visit(edit data[a..b], edit data[c..d])?` from the same parent.
 A change to a trailing default takes effect on the next build.
+
+A provider can receive existing children directly, for example through
+`match try m.measured(edit right, edit left, n)`. If a refusal result
+starts in a vacant slot, the package exports only the direct child
+worker. A new window or split can refuse before the handler creates
+that result.
+
 Each saved source slot carries a `mode` of `place`, `read`, `edit` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the
