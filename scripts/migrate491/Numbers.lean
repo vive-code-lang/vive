@@ -272,12 +272,16 @@ def shift (op : Token) (a b : Expr) (value count : String) : Compile Unit := do
 /-- Unsigned choices used the receiving type, or word for an intermediate. -/
 def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y : String) (target : Option String)
     (direct := false) : Compile Unit := do
+  let ctx ← get
+  let value := fun ty => (ctx.shapes.integerRead ctx.calls.storageType? (some ty) target).referent?.getD ty
+  let x := value x
+  let y := value y
   booleanPeer a (some y) (boolean a) (choice := true)
   booleanPeer b (some x) (boolean b) (choice := true)
   rawWidth a target
   rawWidth b target
-  let contextual := contextual (← get)
-  let s := (← get).shapes
+  let contextual := contextual ctx
+  let s := ctx.shapes
   -- A signed instance needed no arm conversion, even when another
   -- instance of the same family evaluated the choice in a word.
   if s.isInteger x && s.isInteger y then
@@ -332,6 +336,9 @@ def aliasArguments (t : Token) (c resolved : Callable) (evidence : Array (Source
   let bindings := fun (f : Source.Formal) (ty : String) => do
     let declared ← raw.resolve c.typeParams (unanchored (f.type.getD "word"))
     let supplied ← raw.resolve s.parameters (unanchored ty)
+    -- A place can supply a reference input without an explicit borrow.
+    let supplied := if (declared matches .ref ..) && !(supplied matches .ref ..) then
+      Core.Ty.ref supplied else supplied
     Core.Check.inferCallBinding "" [] declared supplied
   let mut chosen := []
   for f in c.inputs ++ c.successResults, g in resolved.inputs ++ resolved.successResults do
@@ -344,7 +351,6 @@ def aliasArguments (t : Token) (c resolved : Callable) (evidence : Array (Source
     | .ok bs => bs.any fun (n,a) =>
       (chosen.lookup n).any fun b => s.storageType? a.spelling != s.storageType? b.spelling
   let site := Lean.Json.mkObj [("argument", Lean.toJson ((← get).cursor.path,t.line,t.column))]
-  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin)]).compress)
-
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin,t.migrationRows)]).compress)
 
 end Vive.Surface.Frame.Numbers

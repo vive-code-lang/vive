@@ -14,13 +14,15 @@ instantiate Adjust low i8 (-1)
 
 type Ignore<T> = u8
 record Pair<A,B> repr C left:A right:B derive copy forget
-fn pick<I,U>(p:Pair<Ignore<I>,Echo<U>>, n:I):I => n
+fn pick<I,U>(p:&Pair<Ignore<I>,Echo<U>>, n:I):I => n
 fragment Choose pair out
-  out = pick(pair,255 +% 1)?
-static for name Key in [small u16, large u32]
-  fn {name}(byte:u8) -> result:word
-    pair:Pair<Ignore<u8>,Key> := Pair(byte,300)?
-    expand Choose pair result
+  out = pick(&pair,255 +% 1)?
+family Cases Left
+  static for name Key in [small u16, large u32]
+    fn {name}(byte:u8) -> result:word
+      pair:Pair<Ignore<Left>,Key> := Pair(byte,300)?
+      expand Choose pair result
+instantiate Cases u8
 
 fn loan<T>(x:&T):&T@x => &x
 fn last<T>(x y:T):T => y
@@ -32,4 +34,12 @@ pub fn main():word
   guard small(byte)? == 256 && large(byte)? == 256
   borrowed:word := last(loan(&byte)?,255 +% 1)?
   guard borrowed == 256
+  other:u8 := 1
+  near := &byte
+  far := &other
+  selected:word := last((if byte == 255 then near else loan(far)?),255 +% 1)?
+  guard selected == 256
+  static for Key in [u16 u32]
+    item:Pair<Ignore<u8>,Key> := Pair(byte,300)?
+    guard pick(item,255 +% 1)? == 256
   return prior(255, -128)?

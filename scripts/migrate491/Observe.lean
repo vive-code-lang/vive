@@ -29,8 +29,8 @@ private def argumentOrigins (files : Source.Files) : Json × Json × Json := Id.
     for row in e.sites, line in [1:e.sites.size+1] do
       if !row.invocations.isEmpty then
         invocations := invocations.push (toJson ((file,line),row.invocations))
-      if !row.staticCaller.isEmpty then
-        callers := callers.push (toJson ((file,line),row.staticCaller.toList))
+      if !row.staticCallers.isEmpty then
+        callers := callers.push (toJson ((file,line),row.staticCallers))
       for (offset,src) in row.argumentSites do
         sites := sites.push (toJson ((file,line,offset+1),src))
   return (.arr sites,.arr invocations,.arr callers)

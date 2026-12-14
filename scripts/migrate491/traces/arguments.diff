@@ -13,7 +13,7 @@
    caller : Substitution.Bindings := {}
    privateRoots : PrivateRoots := .pure {}
 +  invocations : Invocations := []
-+  staticCaller : Substitution.Bindings := {}
++  staticCallers : Invocations := []
 +  template : String := ""
 +  arguments : ArgumentMap := {}
    deriving Inhabited
@@ -57,17 +57,19 @@
 +  defaultSites : ArgumentSites := []
    deriving Inhabited
  
-@@ -116,4 +117,12 @@
+@@ -116,4 +117,14 @@
    scope : TemplateScope := {}
    privateRoots : PrivateRoots := .pure {}
 +  arguments : Substitution.Bindings → ArgumentMap := fun _ => {}
 +  invocations : Invocations := []
-+  staticCaller : Substitution.Bindings := {}
++  staticCallers : Invocations := []
 +
 +def Use.invoked (u : Use) (path : String) (site : RowOrigin) : Use :=
-+  {u with
-+    invocations := ((path,site.number),u.bindings.toList) :: site.invocations
-+    staticCaller := if site.invocations.isEmpty then site.caller else site.staticCaller}
++  let at_ := (path,site.number)
++  let caller := site.caller.toList
++  let params := (site.invocations.head?.map (·.2)).getD []
++  let rows := if caller.isEmpty || caller == params then site.staticCallers else (at_,caller) :: site.staticCallers
++  {u with invocations := (at_,u.bindings.toList) :: site.invocations, staticCallers := rows}
  
  def Use.privateKeys (u : Use) :=
 --- a/core/Vive/Surface/Frame/Family/Named.lean
@@ -114,7 +116,7 @@
      else none
    ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
 -    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {}⟩
-+    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {},argumentMap family origin args,[],{}⟩
++    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {},argumentMap family origin args,[],[]⟩
  
  def callHead (statements : Bool) : Parse Bool := do
 --- a/core/Vive/Surface/Frame/Family/Render.lean
@@ -128,7 +130,7 @@
 +    template := u.family.body[j]!
 +    arguments := u.arguments u.bindings
 +    invocations := u.invocations
-+    staticCaller := u.staticCaller}}
++    staticCallers := u.staticCallers}}
 +
  def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)
      (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) :=

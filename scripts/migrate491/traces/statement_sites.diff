@@ -1,0 +1,7 @@
+--- a/core/Vive/Surface/Token.lean
++++ b/core/Vive/Surface/Token.lean
+@@ -11,2 +11,4 @@
+   ordinal : Nat := 0
++  /-- Innermost selector first, with its position, row index and bindings. -/
++  migrationRows : List ((Nat × Nat) × Nat × List (String × String)) := []
+   deriving Inhabited, Repr

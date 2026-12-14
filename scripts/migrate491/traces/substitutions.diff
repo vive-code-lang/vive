@@ -81,7 +81,7 @@ diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/F
      put := fun _ body env i s => do
        let row ← body.expandRow f.file i env
 -      return s.add {row with origin := {row.origin with file := some f.file}}}
-+      return s.add {row with origin := {row.origin with file := some f.file, invocations := u.invocations}}}
++      return s.add {row with origin := {row.origin with file := some f.file, invocations := u.invocations, staticCallers := u.staticCallers}}}
    let result ← selectionRows writer body (relativeRows body) u.bindings 0 (out.selectMode line u.initialMode) none
    return result.selectMode line (u.after?.getD out.arithmetic)
 diff --git a/core/Vive/Surface/Frame/Family/Projection.lean b/core/Vive/Surface/Frame/Family/Projection.lean
@@ -114,7 +114,7 @@ diff --git a/core/Vive/Surface/Frame/Logical/Static.lean b/core/Vive/Surface/Fra
        let rows ← selection.rows.zipIdx.foldlM (fun (acc : Expanded) (row,n) => do
 -        let bound := bindRow selection.names row (body.shift+removed) template
 -        let nested ← expandWithQueries (tables.withRow selection.names row) path (bound.push tokens.back!)
-+        let bound := Elements.observe tables path selection.names row (body.shift+removed) template (tokens.extract (i+2) first)
++        let bound := Elements.observe tables path selection.names row (body.shift+removed) template head.toSite n (tokens.extract (i+2) first)
 +        let inner := {tables.withRow selection.names row with shift := tables.shift+body.shift+removed}
 +        let nested ← expandWithQueries inner path (bound.push tokens.back!)
          let tokens := enclose acc.tokens anchor splice nested.tokens outer n
@@ -122,14 +122,15 @@ diff --git a/core/Vive/Surface/Frame/Logical/Static.lean b/core/Vive/Surface/Fra
 diff --git a/core/Vive/Surface/Frame/Logical/Static/Elements.lean b/core/Vive/Surface/Frame/Logical/Static/Elements.lean
 --- a/core/Vive/Surface/Frame/Logical/Static/Elements.lean
 +++ b/core/Vive/Surface/Frame/Logical/Static/Elements.lean
-@@ -29,4 +29,31 @@ def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSe
+@@ -29,4 +29,32 @@ def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSe
  namespace Elements
  
 +def observe (tables : Family.Scope) (path : String) (names values : Array String)
-+    (removed : Nat) (ts : Array Token) (selector : Array Token := #[]) : Array Token := Id.run do
++    (removed : Nat) (ts : Array Token) (site : Site) (index : Nat) (selector : Array Token := #[]) : Array Token := Id.run do
 +  let env := Substitution.environment names values
 +  let mut stack := []
-+  let mut out := bindRow names values removed ts
++  let row := ((site.line,site.column+tables.shift),index,env.toList)
++  let mut out := (bindRow names values removed ts).map fun t => {t with migrationRows := row :: t.migrationRows}
 +  for i in [:ts.size] do
 +    let t := ts[i]!
 +    let (active,next) := RowBinding.step ts env stack i t
@@ -154,17 +155,17 @@ diff --git a/core/Vive/Surface/Frame/Logical/Static/Elements.lean b/core/Vive/Su
 +
  /-- Each row supplies one parenthesized expression. Its nested readers
      and refusals belong to the same ordinary operand as a written item. -/
-@@ -35,7 +62,7 @@ def append (site : Site) (out item : Array Token) : Array Token :=
+@@ -35,7 +63,7 @@ def append (site : Site) (out item : Array Token) : Array Token :=
    ((next.push (site.token "(")) ++ item).push (site.token ")")
  
 -def emit (site : Site) (f : Family) (body : Array Token) : Array Token :=
 +def emit (tables : Family.Scope) (path : String) (site : Site) (f : Family) (body : Array Token) : Array Token :=
    let template := rowTemplate body
 -  f.rows.foldl (fun out row => append site out (bindRow f.names row 0 template)) #[]
-+  f.rows.foldl (fun out row => append site out (observe tables path f.names row 0 template)) #[]
++  f.rows.zipIdx.foldl (fun out (row,n) => append site out (observe tables path f.names row 0 template site n)) #[]
  
  def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
-@@ -59,5 +86,5 @@ def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
+@@ -59,5 +87,5 @@ def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
      | some close =>
        let (f,first,stop) ← read tables path ts i close
 -      let cells := emit ts[i].toSite f (ts.extract first stop)

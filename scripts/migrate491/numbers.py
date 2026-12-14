@@ -162,23 +162,41 @@ class _Instance:
     site: tuple[Path, int] | None
     bindings: tuple[tuple[str, str], ...]
     parent: "_Instance | None" = None
+    local: tuple[tuple[str, str], ...] = ()
 
 
-def _invocation(src, calls, outer=()):
-    instance = _Instance(None, tuple(sorted(dict(outer).items()))) if outer else None
-    for (caller, row), args in reversed(calls):
+def _invocation(src, calls, scopes=None):
+    scopes = scopes or {}
+    root = scopes.get(0)
+    instance = _Instance(None, tuple(sorted(root.items()))) if root else None
+    for depth, ((caller, row), args) in enumerate(reversed(calls), 1):
         site = Path(src.locate(caller)), row
-        instance = _Instance(site, tuple(sorted(dict(args).items())), instance)
+        args = dict(args)
+        env = args | scopes.get(depth, {})
+        local = tuple(sorted(env.items())) if env != args else ()
+        instance = _Instance(site, tuple(sorted(args.items())), instance, local)
     return instance
 
 
-def observed_instance(src, file, line, pos=None):
-    """Recover the enclosing calls from the row that supplied a checked operand."""
+def observed_instance(src, file, line, pos=None, rows=None):
+    """Keep each static binding in the template where its selector was written."""
     origins = src.origins.get(file)
-    bindings = origins[line - 1][4] if origins else {}
+    bindings = dict(origins[line - 1][4]) if origins else {}
     site = file, line
-    instance = _invocation(src, src.enclosing(site, pos), src.static_callers.get(site))
-    return bindings, instance or _Instance(None, tuple(sorted(bindings.items())))
+    enclosing = src.enclosing(site, pos)
+    if rows is None:
+        # Selector tables and their cells share the original invocation key.
+        return bindings, _invocation(src, enclosing) or _Instance(None, tuple(sorted(bindings.items())))
+    calls = src.invocations.get(site, ())
+    callers = {tuple(at): dict(env) for at, env in src.static_callers.get(site, ())}
+    scopes = {depth: callers[tuple(at)] for depth, (at, _) in enumerate(reversed(calls)) if tuple(at) in callers}
+    scopes[len(calls)] = bindings.copy()
+    for (selector, _), (_, env) in reversed(rows):
+        depth = len(src.invocations.get((file, selector), ()))
+        scopes.setdefault(depth, {}).update(env)
+        bindings.update(env)
+    instance = _invocation(src, enclosing, scopes)
+    return bindings, instance or _Instance(None, ())
 
 
 def shared_value(src, instances):
@@ -273,12 +291,12 @@ def instance_arguments(src, requests, *, caller_scope=False):
                 for use, values in instances.items():
                     parents[use.parent].update(values)
                 return select(provider, pos, base, parents)
-        common = set.intersection(*({key + suffix for key, arg in use.bindings for suffix in ("", ".from_bits")
+        common = set.intersection(*({key + suffix for key, arg in (use.local or use.bindings) for suffix in ("", ".from_bits")
                                      if values == {arg + suffix}}
                                     for use, values in instances.items()))
         if len(common) == 1:
             return common.pop()
-        if base in ("operand_type", "choice_type") and all(u.site is None for u in instances):
+        if base in ("operand_type", "choice_type") and any(u.local or u.site is None for u in instances):
             if ty := columns.argument_type(provider, instances, pos):
                 return ty
         head = provider.path, provider.template_lines.get(row, row)
@@ -625,18 +643,18 @@ def _observations(src, events, raw, cells):
 def _type_arguments(src):
     """Retain an erased parameter across all expansions of the same call."""
     calls = defaultdict(list)
-    for start, (site, (args, pin)) in src.trace("type_arguments"):
-        calls[start].append((site, args, pin))
+    for start, (site, (args, (pin, rows))) in src.trace("type_arguments"):
+        calls[start].append((site, args, pin, rows))
     for start, selections in calls.items():
-        if not any(pin for _, _, pin in selections):
+        if not any(pin for _, _, pin, _ in selections):
             continue
         target = re.match(rf"{NAME.pattern}(?:\.{NAME.pattern})*(?=\s*\()", src.text[start:])
-        if not target or len({len(args) for _, args, _ in selections}) != 1:
+        if not target or len({len(args) for _, args, _, _ in selections}) != 1:
             src.review(start, "write the draft call's type arguments before expanding the alias")
             continue
         columns = defaultdict(lambda: defaultdict(set))
-        for (file, line), args, _ in selections:
-            _, key = observed_instance(src, src.locate(file), line, start)
+        for (file, line), args, _, rows in selections:
+            _, key = observed_instance(src, src.locate(file), line, start, rows)
             for i, arg in enumerate(args):
                 columns[i][key].add(arg)
         types = {i: shared_value(src, variants) for i, variants in columns.items()}
