@@ -4,7 +4,7 @@ import ViveProofs.Grammar.Lexer.Classes
 import ViveProofs.Parser.Family.Bindings
 import ViveProofs.Parser.Application.Trail
 import ViveProofs.Parser.Path.Syntax
-import ViveProofs.Text.Scan
+import ViveProofs.Text.Cursor
 
 /-! A prebound code symbol can occur in a substituted token, while
     an authored group and member are separate tokens. Every authored
@@ -46,7 +46,7 @@ private theorem whole_quote (tail : List Char) (atom : Lexeme ('`' :: tail)) :
 private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
     ¬Frame.Family.pathCell word true := by
   intro hit
-  simp only [Frame.Family.pathCell,Bool.not_true,Bool.false_or,Bool.and_eq_true,Bool.or_eq_true,bne_iff_ne] at hit
+  simp only [Frame.Family.pathCell,Bool.true_and,Bool.and_eq_true,Bool.or_eq_true] at hit
   obtain ⟨hit,unquoted⟩ := hit
   have single : ¬ ((word.front == '`') = true ∧ Frame.Family.followsQuote word) := by
     rintro ⟨front,more⟩
@@ -66,14 +66,10 @@ private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.t
   rw [start.byte,Grammar.Lexer.lead_letter] at first
   have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first (by
     simpa [start.byte,Grammar.Lexer.bytePrefix_zero start] using unquoted)
-  apply hit.2
-  apply start.scan_all.mpr
-  intro x mem
-  have excludes (mark : Char) (no : ¬Lexical.Subsequent mark false) : x ≠ mark :=
-    fun eq => n.excludes no (eq ▸ mem)
-  simp only [Bool.and_eq_true,bne_iff_ne]
-  refine ⟨⟨excludes _ ?_,excludes _ ?_⟩,excludes _ ?_⟩ <;>
-    unfold Lexical.Subsequent Lexical.Initial <;> decide
+  obtain ⟨x,mem,mark⟩ := (Text.any_iff ..).mp hit.2
+  simp only [Bool.or_eq_true,beq_iff_eq] at mark
+  rcases mark with (rfl | rfl) | rfl <;>
+    exact n.excludes (by unfold Lexical.Subsequent Lexical.Initial; decide) mem
 
 open Grammar.Lexer in
 private theorem openingMark (h : Lexeme (c :: tail)) (mark : c = '[' ∨ c = '(') : tail = [] := by

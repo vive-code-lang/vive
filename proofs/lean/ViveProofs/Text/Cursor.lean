@@ -75,27 +75,44 @@ theorem Suffix.next_tail (h : Suffix s i (c :: cs)) : Suffix s (s.next ⟨i⟩).
   rw [h.next]
   exact h.tail
 
+def window (s : String) (i : Nat) (xs : List Char) : Substring := ⟨s,⟨i⟩,⟨i + width xs⟩⟩
+
+theorem Suffix.any_window (h : Suffix s i (part ++ rest)) (p : Char → Bool) :
+    (window s i part).any p = part.any p := by
+  change String.anyAux s ⟨i+width part⟩ p ⟨i⟩ = _
+  induction part generalizing i with
+  | nil =>
+    rw [String.anyAux.eq_1,dif_neg (by change ¬ i < i+width [];simp)]
+    rfl
+  | cons c cs ih =>
+    have live : (⟨i⟩ : String.Pos) < ⟨i+width (c::cs)⟩ := by
+      change i < i + width (c::cs); have := c.utf8Size_pos; simp; omega
+    rw [String.anyAux.eq_1,dif_pos live,h.char]
+    have next : s.next ⟨i⟩ = ⟨i + c.utf8Size⟩ := congrArg String.Pos.mk h.next
+    dsimp only; rw [next]
+    simp only [width_cons,←Nat.add_assoc,ih h.tail,List.any_cons]
+    cases p c <;> rfl
+
+theorem Suffix.any {i : String.Pos} (h : Suffix s i.byteIdx cs) (p : Char → Bool) :
+    s.anyAux s.endPos p i = cs.any p := by
+  have complete : Suffix s i.byteIdx (cs ++ []) := by simpa using h
+  simpa only [window,Substring.any,←h.size] using complete.any_window p
+
 theorem Suffix.all {i : String.Pos} (h : Suffix s i.byteIdx cs) (p : Char → Bool) :
     s.anyAux s.endPos (fun c => !p c) i = false ↔ ∀ c ∈ cs, p c = true := by
-  induction cs generalizing i with
-  | nil =>
-    have last : ¬ (i : String.Pos) < s.endPos := by
-      change ¬ i.byteIdx < s.utf8ByteSize
-      simp [h.empty]
-    rw [String.anyAux.eq_1, dif_neg last]
-    simp
-  | cons c cs ih =>
-    have inside : (i : String.Pos) < s.endPos := h.inside
-    have here : s.get i = c := h.char
-    rw [String.anyAux.eq_1, dif_pos inside, here]
-    simp [ih h.next_tail]
+  rw [h.any]
+  simp
+
+theorem any_iff (s : String) (p : Char → Bool) :
+    s.any p = true ↔ ∃ c ∈ s.toList, p c := by
+  rw [String.any,Suffix.any (i := 0) (Suffix.start s),List.any_eq_true]
+
+theorem contains_iff (s : String) (ch : Char) : s.contains ch = true ↔ ch ∈ s.toList := by
+  rw [String.contains,any_iff]
+  simp
 
 theorem contains_false (s : String) (c : Char) : s.contains c = false ↔ c ∉ s.toList := by
-  have none := Suffix.all (i := 0) (Suffix.start s) (· != c)
-  simp only [bne,Bool.not_not,Bool.not_eq_true',beq_eq_false_iff_ne] at none
-  change s.contains c = false ↔ _ at none
-  rw [none]
-  exact ⟨fun h mem => h c mem rfl, fun no _ mem eq => no (eq ▸ mem)⟩
+  rw [←Bool.not_eq_true,contains_iff]
 
 private theorem extract_prefix (xs ys : List Char) (pos pad : Nat) (past : pad = 0 ∨ ys = []) :
     String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs + pad⟩ = xs := by
@@ -198,13 +215,5 @@ theorem Suffix.foldl {i : String.Pos} (h : Suffix s i.byteIdx cs) (f : α → Ch
     have first : s.get i = c := h.char
     rw [String.foldlAux.eq_1, dif_pos inside, first, ih h.next_tail]
     rfl
-
-theorem contains_iff (s : String) (ch : Char) : s.contains ch = true ↔ ch ∈ s.toList := by
-  have h := Suffix.all (i := 0) (Suffix.start s) (fun c => !(c == ch))
-  have absent : s.contains ch = false ↔ ch ∉ s.toList := by
-    simp only [Bool.not_not,Bool.not_eq_true',beq_eq_false_iff_ne] at h
-    rw [String.contains,String.any,h]
-    exact ⟨fun none mem => none ch mem rfl, fun none _ mem eq => none (eq ▸ mem)⟩
-  cases test : s.contains ch <;> simp_all
 
 end ViveProofs.Text

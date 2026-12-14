@@ -3,7 +3,6 @@ import Vive.Core.Check.Bodies
 import Vive.Core.IR.Traversal
 import Vive.Core.Typing.Operands
 import ViveProofs.Text.Prefix
-import ViveProofs.Text.Scan
 
 /-! A read-only field error names the final prohibited operand
     in traversal order. The list of typed operand roles records
@@ -11,10 +10,6 @@ import ViveProofs.Text.Scan
 namespace ViveProofs.CoreSyntax.StorageOp.Resolver.Projection
 open Vive.Core
 open Check (OperandScope)
-
-theorem candidate_eq (s : String) :
-    FieldProjection.candidate s = (s.utf8ByteSize ≥ 3 && s.contains '.') := by
-  rw [FieldProjection.candidate,Text.scan_contains]
 
 abbrev Use := IR.Role × Nat
 

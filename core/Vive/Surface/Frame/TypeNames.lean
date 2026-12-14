@@ -131,7 +131,7 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
   let inName := fun c => c != '<' && c != '>' && c != ',' && c != '@'
   let mut i := Text.scan ty inName
   if i == ty.utf8ByteSize then return rename ty.trim ty
-  let qualified := Text.scan ty (fun c => c != ':' && c != '.' && c != ',') != ty.utf8ByteSize
+  let qualified := ty.any (fun c => c == ':' || c == '.' || c == ',')
   let mut first := 0
   let mut arrays := []
   let mut result := ""

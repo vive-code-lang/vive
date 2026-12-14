@@ -11,11 +11,8 @@ import Vive.Text.Scan
     shadow its enclosing name while its selector still sees that name. -/
 namespace Vive.Surface.Frame
 
-@[inline] def hasBrace (name : String) :=
-  Vive.Text.scan name (· != '{') != name.utf8ByteSize
-
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=
-  if !hasBrace name then bindings.getD name name
+  if !name.contains '{' then bindings.getD name name
   else if privateName name then
     -- Keep the private prefix out of the source scanner, which reads backticks as quotes.
     let base := name.takeWhile (· != '{')
@@ -110,7 +107,7 @@ private def workerScope (sources : Array RowOrigin) (ts : Array Token) (i : Nat)
   let (roles,annotations) ← Logical.workerHeader? row 0 (ts[stop]?.any (·.column > column))
   let names := roles.filterMap fun t =>
     let name := t.placeKey.text
-    if outer.contains name && !hasBrace name && !interpolated sources t then some name else none
+    if outer.contains name && !name.contains '{' && !interpolated sources t then some name else none
   guard (!names.isEmpty)
   let inner := names.foldl (fun (env : Substitution.Bindings) name =>
     let key := "{" ++ name ++ "}"
@@ -183,7 +180,7 @@ def dedent (ts : Array Token) (removed : Nat) :=
   return {t with role,text := text ++ plain (t.text.drop pos)}
 
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
-  compose t holes (fun part => if hasBrace part then Substitution.text part env else part)
+  compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
     (fun key => (Substitution.interpolation env key).elim (key,true) (fun value => (value,false)))
 
 def firstKey (env : Substitution.Bindings) (t : Token) :=
@@ -237,7 +234,7 @@ def memberSite (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
     name of a surrounding binder. Preserve that substitution across
     the later statement expansion, even when the two names agree. -/
 def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
-  t.isDelimiter || !(t.role matches .composed _) && !hasBrace t.text && memberSite env ts i && match t.role with
+  t.isDelimiter || !(t.role matches .composed _) && !t.text.contains '{' && memberSite env ts i && match t.role with
   | .spelling _ => !interpolated sources t
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     Replacement.supplied row.changes (t.sourceColumn-1)
@@ -332,7 +329,7 @@ def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (v
 /-- An ordinary token with no binding cannot acquire a cell site.
     Ranges and interpolated names can still refer to other keys. -/
 @[inline] def unbound (env : Substitution.Bindings) (t : Token) :=
-  (t.role matches .ordinary) && !roleMarker t.text && !hasBrace t.text && !env.contains t.text
+  (t.role matches .ordinary) && !roleMarker t.text && !t.text.contains '{' && !env.contains t.text
 
 /-- Bind in source order without saving an environment for each token. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)

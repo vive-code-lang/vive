@@ -2,7 +2,7 @@
 import ViveProofs.Parser.Layout.Template.Indent
 import ViveProofs.Parser.Layout.Template.Reader
 import ViveProofs.Diagnostics.Substitution.Columns
-import ViveProofs.Text.Scan
+import ViveProofs.Text.Cursor
 
 /-! Each bound static row is a copy of the token template under its
     own parameter environment. Interpolations use the existing
@@ -59,13 +59,9 @@ def substitution (env : Std.HashMap String String) (name : String) :=
     base ++ String.mk ((parts env (name.drop base.length).toList).flatMap Segment.output)
   else String.mk ((parts env name.toList).flatMap Segment.output)
 
-@[local simp] private theorem brace_eq (name : String) : Frame.hasBrace name = name.contains '{' :=
-  ViveProofs.Text.scan_contains name '{'
-
 theorem bind_name (bindings : Std.HashMap String String) (name : String) :
     bindName bindings name = substitution bindings name := by
   unfold bindName substitution
-  rw [brace_eq]
   split
   · rfl
   · split <;> simp only [Diagnostics.Substitution.text_eq,Diagnostics.Substitution.rendered]
@@ -237,11 +233,11 @@ open Frame.RowBinding in
 theorem unbound_copy (sites : Frame.RowSites) (plain : unbound env t = true) :
     locate sites env t (token env t) = t := by
   have role := unbound_role plain
-  simp only [unbound,brace_eq,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.not_eq_true'] at plain
+  simp only [unbound,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.not_eq_true'] at plain
   obtain ⟨⟨⟨_,range⟩,no⟩,miss⟩ := plain
   have none := Std.HashMap.getElem?_eq_none_of_contains_eq_false miss
   have front := bare_front t.text no
-  simp only [token,bound?,Option.getD_none,role,bindName,brace_eq,no,Bool.not_false,↓reduceIte,Std.HashMap.getD_eq_getD_getElem?,none]
+  simp only [token,bound?,Option.getD_none,role,bindName,no,Bool.not_false,↓reduceIte,Std.HashMap.getD_eq_getD_getElem?,none]
   cases site : sites.get? t.text <;> simp [locate,firstKey,role,range,front,none,site,Id.run]
 
 private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token) :

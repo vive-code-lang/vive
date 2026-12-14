@@ -27,7 +27,7 @@ def followsQuote (s : String) :=
 @[inline] def pathCell (s : String) (members := false) :=
   let first := Lexer.byteAt s 0
   (Lexer.letter first || privateName s || (s.front == '`' && followsQuote s)) &&
-    Text.scan s (fun c => c != '[' && c != '.' && (!members || c != ':')) != s.utf8ByteSize &&
+    s.any (fun c => c == '[' || c == '.' || (members && c == ':')) &&
     Lexer.bytePrefix s 0 first == 0
 
 def placeCell (s : String) := placeWord s || pathCell s true
