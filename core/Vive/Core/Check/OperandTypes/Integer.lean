@@ -174,19 +174,35 @@ theorem Matched.integers (m : Matched d g) : Ensures (Typing.HasOperands g) (res
   by_cases size : (inputs.length == (if fn.unary then 1 else 2)) = true <;>
     simp only [size,↓reduceIte,pure_bind,Bool.false_eq_true] at ok <;> try contradiction
   obtain ⟨t,choice,ok⟩ := bind_ok ok
-  obtain ⟨src,read,ok⟩ := bind_ok ok
-  split at ok <;> try contradiction
-  rename_i enabled
-  obtain ⟨⟨_,_⟩,typed_,eq⟩ := bind_ok ok
-  cases Except.ok.inj eq
-  have count : inputs.length = (if fn.unary then 1 else 2) := eq_of_beq size
-  have allowed : fn.checked ∨ fn == .set ∨ rep.unrestricted := by simpa [or_assoc] using enabled
-  obtain ⟨a,b,origin⟩ := positions m choice count typed_
-  rw [m.ty] at origin
-  apply valid (m.bound hit)
-  refine ⟨target m refined,allowed,?_⟩
-  rw [detect origin a b]
-  exact ⟨src,domain read,rfl,a,b⟩
+  cases found : fn.floatSource? t with
+  | some p =>
+    simp only [found] at ok
+    obtain ⟨a,read,eq⟩ := bind_ok ok
+    have cast : fn = .cast := by
+      unfold IntFn.floatSource? at found
+      split at found <;> first | contradiction | rfl
+    rw [cast] at refined
+    cases Except.ok.inj eq
+    obtain ⟨bound,src⟩ := m.typed read
+    refine ⟨⟨target m refined,src⟩,?_⟩
+    rw [show Typing.operands (.scalar i (.toInt p rep a)) =
+      ([(IR.Role.read,a),(.write,i)],[]) from rfl]
+    simp [m.bound hit,bound]
+  | none =>
+    simp only [found] at ok
+    obtain ⟨src,read,ok⟩ := bind_ok ok
+    split at ok <;> try contradiction
+    rename_i enabled
+    obtain ⟨⟨_,_⟩,typed_,eq⟩ := bind_ok ok
+    cases Except.ok.inj eq
+    have count : inputs.length = (if fn.unary then 1 else 2) := eq_of_beq size
+    have allowed : fn.checked ∨ fn == .set ∨ rep.unrestricted := by simpa [or_assoc] using enabled
+    obtain ⟨a,b,origin⟩ := positions m choice count typed_
+    rw [m.ty] at origin
+    apply valid (m.bound hit)
+    refine ⟨target m refined,allowed,?_⟩
+    rw [detect origin a b]
+    exact ⟨src,domain read,rfl,a,b⟩
 
 private theorem openArgs {names_ : List String} (m : Matched d g) (ok : names_.mapM (openOperand d t) = .ok args) :
     args.length = names_.length ∧ (∀ i ∈ OpenArg.reads args, Typed g i t) ∧
@@ -231,9 +247,12 @@ private theorem openShape (m : Matched d g) (ordinary : ¬fn.shifts) (ok : openI
 private theorem openShift (m : Matched d g) (shift : fn.shifts)
     (dst : i < g.slots.size) (origin : integerSource d fn (d.slot i).ty names_ = .ok t)
     (opened : openIntegerTypes (d.slot i).ty t || openCount d fn names_)
-    (data : t.admitsInteger) (size : names_.length = (if fn.unary then 1 else 2))
+    (input : fn.admitsSource t) (size : names_.length = (if fn.unary then 1 else 2))
     (read : openInputs d fn t names_ = .ok args) :
     Typing.HasOperands g (.openScalar i (.integer fn) args) := by
+  have data : t.admitsInteger := by
+    have source : fn.floatSource? t = none := by cases fn <;> first | contradiction | rfl
+    simpa [IntFn.admitsSource,source] using input
   have mode : fn.unary = false ∧ fn.compares = false ∧ separate fn = false := by
     cases fn <;> first | contradiction | exact ⟨rfl,rfl,rfl⟩
   have same := selected origin
@@ -257,7 +276,7 @@ private theorem openShift (m : Matched d g) (shift : fn.shifts)
   have both : OpenArg.reads [a,b] = OpenArg.reads [a] ++ OpenArg.reads [b] := by cases a <;> rfl
   constructor
   · simp only [Typing.Shape,shift,mode.1,mode.2.1,Bool.false_eq_true,↓reduceIte]
-    refine ⟨?_,data,data,.inr (.inr (.inr trivial)),rfl,fun j h => (lhs j h).2,fun j h => ?_⟩
+    refine ⟨?_,data,input,.inr (.inr (.inr trivial)),rfl,fun j h => (lhs j h).2,fun j h => ?_⟩
     · simp only [openIntegerTypes,openCount,m.ty,shift,Bool.and_eq_true,Bool.or_eq_true,or_self,true_and] at opened
       rcases opened with atDst | atCount
       · exact .inl atDst
@@ -298,7 +317,7 @@ theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g)
     split at allowed <;> simp_all only [↓reduceIte,m.ty]
     · exact m.expected allowed
     split at allowed <;> first | assumption | contradiction
-  by_cases source_ : t.admitsInteger <;> simp only [source_,Bool.false_eq_true,↓reduceIte] at ok
+  by_cases source_ : fn.admitsSource t <;> simp only [source_,Bool.false_eq_true,↓reduceIte] at ok
   case neg => contradiction
   by_cases size_ : (names_.length == (if fn.unary then 1 else 2)) = true <;>
     simp only [size_,Bool.false_eq_true,↓reduceIte] at ok

@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Machine
 import ViveProofs.Arithmetic.Conversion.Model
 import ViveProofs.Arithmetic.Conversion.Range
+import ViveProofs.Arithmetic.Floating.Truncation
 
 /-!
 # Exact physical effect of a symbolic conversion instruction
@@ -74,6 +75,41 @@ private theorem entered_word {x : Arg} (got : readArg slots x = .ok w) : readInt
 theorem cast_value (dst : IntDomain) (t : Term) : (castResult dst t).eval vars = integerValue dst (t.eval vars) := by
   simp only [castResult,integerValue]
   split <;> rfl
+
+namespace Truncation
+open ViveProofs.Arithmetic.Floating.Truncation (Interprets words formula_exact reference)
+open Vive.Compiler.Correspondence.Conversion.Truncation (symbolic test value)
+open Vive.Compiler.Correspondence.Lexical (Inputs)
+
+private def bit (b : Bool) : UInt64 := if b then 1 else 0
+
+theorem symbol_reads (v : Inputs) :
+    Interprets symbolic (fun x a => x.eval v = a) (fun x a => x.eval v = bit a) := by
+  constructor
+  · intro; rfl
+  · intro x a y b f l r
+    simp only [symbolic,Term.eval,l,r]
+  · intro x a y b f l r
+    simp [symbolic,Term.eval_choose,Test.holds_cmp,l,r,Term.eval,bit]
+  · intro x a y b l r
+    simp only [symbolic,Term.eval,IR.Bin.eval,l,r]
+    cases a <;> cases b <;> rfl
+  · intro x a y b l r
+    simp only [symbolic,Term.eval,IR.Bin.eval,l,r]
+    cases a <;> cases b <;> rfl
+  · intro k j x a y b h l r
+    cases j <;> simp [symbolic,Term.eval_choose,Test.holds_cmp,h,l,r,Term.eval,IR.Cmp.eval,bit]
+
+theorem checked_value {bits : Term} (valid : Representable dom) (raw : Raw p)
+    (arg : bits.eval vars = raw.toNat.toUInt64) :
+    (if (test p dom bits).holds vars then some ((value p dom bits).eval vars) else none) =
+      (Reference.truncate? p dom raw).map (integerValue dom) := by
+  obtain ⟨refused,output⟩ := (symbol_reads vars).read (p:=p) (d:=dom) arg
+  rw [reference,←formula_exact valid]
+  simp only [test,value,Test.holds_cmp,Term.eval,cast_value,refused,output]
+  cases words.refuses p raw.toNat.toUInt64 (Vive.Core.Truncation.range p dom) <;> rfl
+
+end Truncation
 
 private theorem octet_bits (w : UInt64) : intWord (IntDomain.octet.rep.decode w) = w.toUInt8.toUInt64 := by
   apply UInt64.toNat_inj.mp
@@ -186,13 +222,33 @@ private theorem integer (read : WordReads vars tbl slots) (bytes : OctetReads va
         simp [admit,runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,cast_widen src valid v,
         Conversion.effect,pass,commit,cast_value]
 
-theorem classify (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots) (step : action? tbl op = some a) :
+private theorem truncates (read : PatternReads vars tbl slots)
+    (step : Vive.Compiler.Correspondence.Conversion.Truncation.read? tbl d p dom i = some a) :
+    IntegerWrite a ∧ runOp policy slots m (.scalar d (.toInt p dom i)) = .ok (effect vars slots a m) := by
+  unfold Vive.Compiler.Correspondence.Conversion.Truncation.read? at step
+  obtain ⟨fp,got,step⟩ := Option.bind_eq_some.mp step
+  split at step <;> try contradiction
+  rename_i bits source
+  obtain ⟨raw,input,same⟩ := read got source
+  simp only [guard] at step
+  split at step <;> try contradiction
+  rename_i valid
+  cases Option.some.inj step
+  constructor
+  · by_cases byte : dom = .octet <;> simp [IntegerWrite,Truncation.value,castResult,byte]
+  · simp only [runOp,scalarResult,input,bind,Except.bind,pure,Except.pure,Conversion.effect,pass,decide_eq_true_eq]
+    rw [←Truncation.checked_value valid raw same]
+    by_cases admitted : (Truncation.test p dom bits).holds vars <;> simp [admitted,Conversion.commit]
+
+theorem classify (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots)
+    (patterns : PatternReads vars tbl slots) (step : action? tbl op = some a) :
     (∃ d scalar, op = .scalar d scalar ∧ scalar? tbl d scalar = some a) ∨
       ((∀ d scalar, op = .scalar d scalar → scalar.arithmetic = false) ∧ IntegerWrite a ∧ runOp policy slots m op = .ok (effect vars slots a m)) := by
   cases op <;> try contradiction
   case scalar d op =>
     cases op <;> try exact .inl ⟨_,_,rfl,step⟩
-    exact .inr ⟨by intro _ _ eq; cases eq; rfl,integer read bytes step⟩
+    case integer => exact .inr ⟨by intro _ _ eq; cases eq; rfl,integer read bytes step⟩
+    case toInt => exact .inr ⟨by intro _ _ eq; cases eq; rfl,truncates patterns step⟩
   all_goals refine .inr ⟨by intros; contradiction, ?_⟩
   all_goals simp [action?, bind, Option.bind_eq_some] at step
   case set | countZeros =>
@@ -221,7 +277,7 @@ theorem classify (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl 
 
 theorem Model.effect (model : Model vars tbl slots) (step : action? tbl op = some a) :
     runOp policy slots m op = .ok (effect vars slots a m) := by
-  rcases classify model.word model.octets step with ⟨_, _, rfl, scalar_⟩ | ⟨_, _, ran⟩
+  rcases classify model.word model.octets model.patterns step with ⟨_, _, rfl, scalar_⟩ | ⟨_, _, ran⟩
   · obtain ⟨expr, e, result⟩ := model.scalar scalar_
     unfold Conversion.effect
     rw [runOp, result]

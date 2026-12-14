@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Conversion.Calls
+import Vive.Core.Truncation
 
 /-!
 # Reading a conversion's expression tree from its selected worker
@@ -34,6 +35,32 @@ def limits (p : Precision) (x : Term) : Option Test :=
     if known then none else some (Test.ofCmp .le x (.lit 0xffffffff))
   | .binary64 => none
 
+def castResult (dst : IntDomain) (x : Term) : Expression :=
+  if dst == .octet then .octet x else .word x
+
+namespace Truncation
+
+def symbolic : Core.Truncation.Words Term Term where
+  lit := .lit
+  bin := .bin
+  cmp f x y := .choose (.ofCmp f x y) (.lit 1) (.lit 0)
+  either := .bin .bor
+  andNot a b := .bin .band (.bin .xor b (.lit 1)) a
+  select b x y := .choose (.ofCmp .eq b (.lit 1)) x y
+
+def test (p : Precision) (d : IntDomain) (x : Term) :=
+  Test.ofCmp .eq (symbolic.refuses p x (Core.Truncation.range p d)) (.lit 0)
+
+def value (p : Precision) (d : IntDomain) (x : Term) :=
+  castResult d (symbolic.value p x d)
+
+def read? (tbl : Table) (dst : Nat) (p : Precision) (d : IntDomain) (src : Nat) : Option Action := do
+  let .word x := Expression.bits p (← tbl.float? p src) | none
+  guard (d.rep.lower ≤ d.lo ∧ d.lo ≤ d.hi ∧ d.hi ≤ d.rep.upper)
+  return ⟨some (dst,value p d x), some (test p d x)⟩
+
+end Truncation
+
 def scalar? (tbl : Table) (d : Nat) : ScalarInstr → Option Action
   | .copy src => do return assign d (← tbl.get src)
   | .fromBits p a => do
@@ -47,9 +74,6 @@ def scalar? (tbl : Table) (d : Nat) : ScalarInstr → Option Action
   | .binary p op i j => do return assign d (.fp p (.binary op (← tbl.float? p i) (← tbl.float? p j)))
   | .fma p i j k => do return assign d (.fp p (.fma (← tbl.float? p i) (← tbl.float? p j) (← tbl.float? p k)))
   | _ => none
-
-def castResult (dst : IntDomain) (x : Term) : Expression :=
-  if dst == .octet then .octet x else .word x
 
 /-- Octet storage already retains just the low eight bits. -/
 def bitsResult (dst : IntDomain) (x : Term) : Expression :=
@@ -88,6 +112,7 @@ def integer? (tbl : Table) (dst : Nat) (op : IntOp) (x y : Arg) : Option Action 
 
 def action? (tbl : Table) : Op → Option Action
   | .scalar d (.integer op x y) => integer? tbl d op x y
+  | .scalar d (.toInt p dom i) => Truncation.read? tbl d p dom i
   | .scalar d op => scalar? tbl d op
   | .countZeros side d a => do return assign d (.word (.count side (← tbl.word? a)))
   | .set d a => do return assign d (.word (← tbl.word? a))

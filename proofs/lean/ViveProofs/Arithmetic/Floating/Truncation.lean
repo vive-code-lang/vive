@@ -1,15 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Floating.Truncation.Words
+import ViveProofs.Arithmetic.Floating.Truncation.Range
+import Vive.Core.Reference.Primitive.Execution
 import ViveProofs.Arithmetic.Typed
 import ViveProofs.Arithmetic.Conversion.Word
 import ViveProofs.Arithmetic.Evaluation
 import Vive.IEEE.Ambient.Integer
 import ViveProofs.Arithmetic.Floating.Encoding
 
-/-! Align the hidden bit of a finite IEEE magnitude at bit 63.
-A shift then discards its fractional part. Large exponents and the
-signed boundary have separate refusal cases. -/
+/-! The guard checks the destination interval on raw IEEE bits. For
+admitted magnitudes of at least one, align the hidden bit at bit 63
+and shift right to discard the fractional part. -/
 namespace ViveProofs.Arithmetic.Floating.Truncation
 open Vive.Core
+open Vive.Core.Truncation (Words range)
 open Vive.IEEE
 open Vive.IEEE.Ambient (integral whole)
 
@@ -80,16 +84,6 @@ private theorem too_big (p : Precision) (v : Fields) (high : p.bias.toNat + 63 <
     _ = 2^p.fractionBits * 2^(scale p v).toNat := Nat.pow_add ..
     _ ≤ _ := Nat.mul_le_mul_right _ mag
 
-private theorem interval (r : IntRep) : -(2^63) ≤ r.lower ∧ r.upper < 2^64 := by
-  obtain ⟨s,w⟩ := r
-  cases s <;> cases w <;> decide
-
-private theorem rejected (valid : Representable d) (outside : x < -(2^63) ∨ 2^64 ≤ x) : checked d x = none := by
-  have lim := interval d.rep
-  simp only [Representable] at valid
-  unfold checked
-  rw [if_neg (by omega)]
-
 def sign (p : Precision) := (signWeight p).toUInt64
 def unsigned (p : Precision) (raw : Raw p) := raw.toNat.toUInt64 &&& (sign p - 1)
 def exponent (p : Precision) (raw : Raw p) := unsigned p raw >>> p.fractionBits.toUInt64
@@ -130,24 +124,6 @@ private theorem negative_field (p : Precision) (raw : Raw p) :
   cases p <;>
     simp [unpack,sign,signWeight,Precision.width,Precision.fractionBits,Precision.exponentBits] at hi ⊢ <;> omega
 
-private abbrev s64 := IntRep.mk true .u64
-private abbrev u64 := IntRep.mk false .u64
-
-def positive (d : IntDomain) (n : UInt64) := (IntOp.mk .cast u64 d).eval n 0
-
-def negative (d : IntDomain) (n : UInt64) :=
-  if n ≤ 0x8000000000000000 then (IntOp.mk .cast s64 d).eval (0 - n) 0 else none
-
-private theorem encoded_cast (valid : Representable d) (fit : InRange rep n) (zero : InRange rep 0) :
-    (IntOp.mk .cast rep d).eval (intWord n) 0 = (checked d n).map intWord :=
-  eval_eq (.mk .cast rep d) n 0 valid fit zero
-
-private theorem positive_exact (valid : Representable d) (n : UInt64) :
-    positive d n = (checked d n.toNat).map intWord := by
-  unfold positive
-  conv => lhs; arg 2; rw [←(count_word n).2]
-  exact encoded_cast valid (count_word n).1 (by decide)
-
 private theorem negated (n : UInt64) : 0 - n = intWord (-(n.toNat:Int)) := by
   apply UInt64.toNat_inj.mp
   rw [encode_nat,UInt64.toNat_sub]
@@ -155,68 +131,185 @@ private theorem negated (n : UInt64) : 0 - n = intWord (-(n.toNat:Int)) := by
   simp
   omega
 
-private theorem negative_exact (valid : Representable d) (n : UInt64) :
-    negative d n = (checked d (-(n.toNat : Int))).map intWord := by
-  unfold negative
-  by_cases h : n.toNat ≤ 2^63
-  · rw [if_pos (show n ≤ 0x8000000000000000 from h)]
-    have fit : InRange s64 (-(n.toNat : Int)) := by
-      change -(2^63) ≤ -(n.toNat:Int) ∧ -(n.toNat:Int) ≤ 2^63 - 1
-      omega
-    rw [negated]
-    exact encoded_cast valid fit (by decide)
-  rw [if_neg (show ¬n ≤ 0x8000000000000000 from h), rejected valid (by omega)]
-  rfl
-
 def limit (p : Precision) := (p.bias.toNat + 63).toUInt64
 
-def convert (p : Precision) (raw : Raw p) (d : IntDomain) : Option UInt64 :=
-  let exp := exponent p raw
-  if limit p < exp then none else
-  let shift := limit p - exp
-  if shift < 64 then
-    let n := valueBits p raw >>> shift
-    if raw.toNat.toUInt64 < sign p then positive d n else negative d n
-  else positive d 0
+private theorem wire (raw : Raw p) : raw.toNat.toUInt64.toNat = encoding p (unpack p raw) := by
+  rw [←encoded_nat (unpack_valid p raw),encode_unpack]
+  have lt : raw.toNat < 2^64 := Nat.lt_of_lt_of_le raw.isLt (by cases p <;> decide)
+  simp [Nat.mod_eq_of_lt lt]
 
-theorem conversion_exact (p : Precision) (raw : Raw p) (valid : Representable d) :
-    convert p raw d = ((integral (decode p raw)).bind (checked d)).map intWord := by
-  rw [decode_eq]
-  let v := unpack p raw
-  have maxexp : (limit p).toNat = p.bias.toNat + 63 := by cases p <;> rfl
-  have large : limit p < exponent p raw ↔ p.bias.toNat + 63 < v.exponent := by
-    change (limit p).toNat < (exponent p raw).toNat ↔ _
-    rw [maxexp,exp_field]
-  let shift := limit p - exponent p raw
-  change convert p raw d = ((integral (value p v)).bind (checked d)).map intWord
-  have bias := (bias_bounds p).2
-  by_cases inf : ¬v.exponent < p.special
-  · have high : limit p < exponent p raw := large.mpr (by omega)
-    unfold convert value
-    simp only [high,inf,↓reduceIte]
-    split <;> rfl
-  have finite : v.exponent < p.special := by omega
-  simp only [value,if_pos finite,integral,Option.bind]
-  by_cases high : p.bias.toNat + 63 < v.exponent
-  · have wide := too_big p v high
-    rw [convert,if_pos (large.mpr high),rejected valid (by split <;> omega)]
+theorem mag_eq (raw : Raw p) : words.mag p raw.toNat.toUInt64 = unsigned p raw := by
+  change raw.toNat.toUInt64 &&& (signWeight p - 1).toUInt64 = _
+  rw [unsigned,show (signWeight p - 1).toUInt64 = sign p - 1 by cases p <;> decide]
+
+private theorem magnitude_word (raw : Raw p) :
+    (words.mag p raw.toNat.toUInt64).toNat = Arithmetic.Ambient.magnitude p (unpack p raw) := by
+  rw [mag_eq,masked]
+  cases p <;> simp [Arithmetic.Ambient.magnitude,unpack,signWeight,Precision.width,Precision.special,
+    Precision.exponentBits,Precision.unit,Precision.fractionBits] <;> omega
+
+theorem one_eq (p : Precision) : (words.one p).toNat = p.integerCut 1 := by
+  have one : Nat.log2 1 = 0 := Nat.log2_two_pow (n:=0)
+  simp [Precision.integerCut,Precision.integerStep,one]
+  cases p <;> decide
+
+theorem read_guard (raw : Raw p) (fits : rangeFits r) :
+    words.refuses p raw.toNat.toUInt64 r = false ↔ accepts p (unpack p raw) r := by
+  have field := negative_field p raw
+  cases r with
+  | span first stop =>
+    change first < 2^64 ∧ stop < 2^64 at fits
+    change (decide (raw.toNat.toUInt64 < first.toUInt64) || decide (stop.toUInt64 ≤ raw.toNat.toUInt64)) = false ↔ _
+    simp only [accepts, Bool.or_eq_false_iff,decide_eq_false_iff_not, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le,wire]
+    simp [Nat.mod_eq_of_lt fits.1,Nat.mod_eq_of_lt fits.2]
+  | signed pos neg =>
+    change pos < 2^64 ∧ neg < 2^64 at fits
+    let m := words.mag p raw.toNat.toUInt64
+    change (!decide (m < words.one p) && decide ((if decide (raw.toNat.toUInt64 < sign p) then pos.toUInt64 else neg.toUInt64) ≤ m)) = false ↔ _
+    simp only [accepts,Bool.and_eq_false_iff,decide_eq_false_iff_not,decide_eq_true_eq,field]
+    cases s : (unpack p raw).negative <;>
+      simp [UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt,one_eq,m,magnitude_word,s,Nat.mod_eq_of_lt fits.1,Nat.mod_eq_of_lt fits.2]
+
+private theorem shr (x y : UInt64) : x >>> (y%64) = x >>> y := by
+  apply UInt64.toNat_inj.mp
+  simp
+
+private theorem shl (x y : UInt64) : x <<< (y%64) = x <<< y := by
+  apply UInt64.toNat_inj.mp
+  simp
+
+private theorem sign_bit (raw : Raw p) :
+    raw.toNat.toUInt64 >>> (p.width-1).toUInt64 = if (unpack p raw).negative then 1 else 0 := by
+  apply UInt64.toNat_inj.mp
+  have hi : raw.toNat < 2^p.width := raw.isLt
+  cases p <;>
+    simp [UInt64.toNat_shiftRight,Nat.shiftRight_eq_div_pow,unpack,signWeight,Precision.width,
+      Precision.fractionBits,Precision.exponentBits] at hi ⊢ <;> split <;> simp <;> omega
+
+private theorem signed_value (raw : Raw p) (n : UInt64) :
+    words.signed p raw.toNat.toUInt64 n = if (unpack p raw).negative then 0 - n else n := by
+  simp only [Words.signed,words,id,IR.Bin.eval,shr,sign_bit]
+  split
+  · rw [show (0:UInt64)-1 = -1 from rfl,UInt64.xor_neg_one,← UInt64.neg_eq_not_add]
     rfl
-  rw [←magnitude v (unpack_valid ..) (by omega)]
+  · simp
+
+private theorem absolute_value (raw : Raw p) (high : (unpack p raw).exponent ≤ p.bias.toNat + 63)
+    (nz : portion p (unpack p raw) ≠ 0) :
+    (words.absolute p (words.mag p raw.toNat.toUInt64)).toNat = portion p (unpack p raw) := by
+  let v := unpack p raw
+  let shift := limit p - exponent p raw
+  have abs : words.absolute p (words.mag p raw.toNat.toUInt64) = valueBits p raw >>> shift := by
+    rw [mag_eq]
+    simp only [Words.absolute,words,id,IR.Bin.eval,shr,shl,shift,limit,exponent,valueBits]
+  have maxexp : (limit p).toNat = p.bias.toNat + 63 := by cases p <;> rfl
   have dist : shift.toNat = distance p v := by
     have lim := (limit p).toNat_lt
     unfold shift distance
     rw [UInt64.toNat_sub,maxexp,exp_field]
     change (2^64 - v.exponent + (p.bias.toNat + 63)) % 2^64 = _
+    change v.exponent ≤ _ at high
     omega
-  have normal : shift < 64 ↔ distance p v < 64 := by
-    change shift.toNat < 64 ↔ _
-    rw [dist]
-  simp only [convert,large,high,↓reduceIte,show limit p - exponent p raw = shift from rfl,normal]
-  by_cases fits : distance p v < 64
-  · have amt : (valueBits p raw >>> shift).toNat = aligned p v / 2^(distance p v) := by
-      rw [UInt64.toNat_shiftRight,aligned_field,dist,Nat.mod_eq_of_lt fits,Nat.shiftRight_eq_div_pow]
-    have s : (raw.toNat.toUInt64 < sign p) ↔ v.negative = false := negative_field p raw
-    cases neg : v.negative <;> simp [fits,neg,s,positive_exact valid,negative_exact valid,amt]
-  cases v.negative <;> simp [fits,positive_exact valid]
+  have amt := magnitude v (unpack_valid ..) high
+  change _ = portion p v at amt
+  have fits : distance p v < 64 := by
+    apply Classical.byContradiction
+    intro no
+    rw [if_neg no] at amt
+    exact nz amt.symm
+  rw [if_pos fits] at amt
+  rw [abs,UInt64.toNat_shiftRight,aligned_field,dist,Nat.mod_eq_of_lt fits,Nat.shiftRight_eq_div_pow]
+  exact amt
+
+theorem value_exact (valid : Representable d) (raw : Raw p)
+    (ok : d.lo ≤ result p (unpack p raw) ∧ result p (unpack p raw) ≤ d.hi) :
+    words.value p raw.toNat.toUInt64 d = intWord (result p (unpack p raw)) := by
+  let v := unpack p raw
+  let x := raw.toNat.toUInt64
+  let m := words.mag p x
+  let n := words.absolute p m
+  have small : m < words.one p ↔ portion p v = 0 := by
+    simp only [m,x,UInt64.lt_iff_toNat_lt,one_eq,magnitude_word,Arithmetic.Ambient.magnitude_cut (unpack_valid ..)]
+    exact Nat.lt_one_iff
+  let full := if 0 ≤ d.lo then n else if d.hi ≤ 0 then 0 - n else words.signed p x n
+  have shape : words.value p x d =
+      (if d.lo ≤ 0 ∧ 0 ≤ d.hi then (if decide (m < words.one p) then 0 else full) else full) := by
+    change (if d.lo ≤ 0 ∧ 0 ≤ d.hi then (if words.below p x (range p d) then 0 else full) else full) = _
+    split
+    · simp only [range,if_neg (by omega : ¬0 < d.lo),if_neg (by omega : ¬d.hi < 0)]
+      rfl
+    · rfl
+  rw [shape]
+  change _ = intWord (result p v)
+  change d.lo ≤ result p v ∧ result p v ≤ d.hi at ok
+  by_cases zero : portion p v = 0
+  · have z : result p v = 0 := by simp [result,zero]
+    rw [z] at ok ⊢
+    simp only [if_pos ok,decide_eq_true_eq,if_pos (small.mpr zero)]
+    rfl
+  simp only [decide_eq_true_eq,if_neg (mt small.mp zero),ite_self]
+  have high : v.exponent ≤ p.bias.toNat + 63 := by
+    apply Classical.byContradiction
+    intro h
+    have wide := too_big p v (by omega)
+    change 2^64 ≤ portion p v at wide
+    have bound := interval d.rep
+    unfold Representable at valid
+    unfold result at ok
+    split at ok <;> omega
+  have size : n.toNat = portion p v := absolute_value raw high zero
+  have restored : words.signed p x n = if v.negative then 0 - n else n := signed_value raw n
+  unfold full
+  rw [restored]
+  unfold result at ok ⊢
+  by_cases neg : v.negative
+  · rw [if_pos neg] at ok ⊢
+    rw [if_neg (by omega : ¬0 ≤ d.lo)]
+    simp only [if_pos neg,ite_self,negated,size]
+  · rw [if_neg neg] at ok ⊢
+    rw [if_neg (by omega : ¬d.hi ≤ 0)]
+    simp only [if_neg neg,ite_self,←size,(count_word n).2]
+
+/-- Check the integer interval on raw IEEE encodings before forming
+    the magnitude. The instruction does not consult the host rounding
+    mode or operate on a native floating value. -/
+theorem formula_exact (valid : Representable d) (raw : Raw p) :
+    (if words.refuses p raw.toNat.toUInt64 (range p d) then none else some (words.value p raw.toNat.toUInt64 d)) =
+      ((Vive.IEEE.Ambient.integral (decode p raw)).bind (checked d)).map intWord := by
+  let v := unpack p raw
+  let z := result p v
+  have well := unpack_valid p raw
+  have admissible := (read_guard raw (range_fits (p:=p) valid)).trans ((accepted_iff valid well).trans (allowed_iff valid well))
+  change (_ = false ↔ v.exponent < p.special ∧ d.lo ≤ z ∧ z ≤ d.hi) at admissible
+  rw [decode_eq]
+  change _ = ((Vive.IEEE.Ambient.integral (value p v)).bind (checked d)).map intWord
+  by_cases finite : v.exponent < p.special
+  · have val : Vive.IEEE.Ambient.integral (value p v) = some z := by
+      rw [value,if_pos finite]
+      rfl
+    rw [val]
+    by_cases ok : d.lo ≤ z ∧ z ≤ d.hi
+    · have returns := admissible.mpr ⟨finite,ok⟩
+      simp only [returns,Bool.false_eq_true,↓reduceIte,Option.bind,checked,if_pos ok,Option.map_some]
+      exact congrArg some (value_exact valid raw ok)
+    · have fails : words.refuses p raw.toNat.toUInt64 (range p d) = true := by
+        apply Classical.byContradiction
+        intro no
+        exact ok (admissible.mp (Bool.eq_false_iff.mpr no)).2
+      simp [fails,checked,ok]
+  · have fails : words.refuses p raw.toNat.toUInt64 (range p d) = true := by
+      apply Classical.byContradiction
+      intro no
+      exact finite (admissible.mp (Bool.eq_false_iff.mpr no)).1
+    simp only [fails,↓reduceIte,value,if_neg finite]
+    split <;> rfl
+
+theorem reference (p : Precision) (d : IntDomain) (raw : Raw p) :
+    Reference.truncate? p d raw = ((integral (decode p raw)).bind (checked d)).map intWord := by
+  unfold Reference.truncate?
+  cases integral (decode p raw) with
+  | none => rfl
+  | some n =>
+    by_cases ok : d.lo ≤ n ∧ n ≤ d.hi <;> simp [checked,ok,IntDomain.contains,guard]
 
 end ViveProofs.Arithmetic.Floating.Truncation

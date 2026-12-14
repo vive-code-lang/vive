@@ -48,7 +48,7 @@ theorem less (hx : U get x a) (hy : U get y b) (l : a < 2^64) (r : b < 2^64) :
 theorem select (h : Test get c flag) (l : Val get x t a) (r : U get y b)
     (left : a < 2^64) (right : b < 2^64) (common : t.common .u64 = .u64 := by rfl) :
     U get (.cond c x y) (if flag then a else b) := by
-  have result := choose h l r
+  have result := Renderer.choose h l r
   rw [common] at result
   cases flag <;> simpa only [Bool.false_eq_true,↓reduceIte,exact64 left,exact64 right] using result
 

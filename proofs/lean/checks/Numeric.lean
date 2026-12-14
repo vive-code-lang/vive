@@ -232,14 +232,14 @@ run_cmd do
   let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files name)
   let some cast := ViveProofs.Renderer.Floating.Conversion.Truncation.certify c
     | throwError "missing truncation law for a generic interval conversion"
-  checkExactEntry files name (ViveProofs.Arithmetic.Conversion.Truncation.schema cast.precision cast.output cast.domain cast.generic)
+  checkExactEntry files name (ViveProofs.Arithmetic.Conversion.Truncation.schema cast.precision cast.output cast.domain)
   IO.println "Certified the exact public store for a negated IEEE comparison and a checked interval conversion."
   let direct := "pub fn byte(x:f32):u8 => u8(x)?\n"
   let b ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("cast.vive",direct)]} "byte")
   let some _ := ViveProofs.Renderer.Floating.Conversion.Truncation.certify b
     | throwError "missing truncation law for a concrete octet conversion"
   let unit := c.issued.artifact.unit
-  let altered := {unit with definitions := unit.definitions.map (·.replace " > UINT64_C(7)" " > UINT64_C(8)")}
+  let altered := {unit with definitions := unit.definitions.map (·.replace "UINT64_C(4620693217682128896)" "UINT64_C(4621256167635550208)")}
   if (Vive.Core.Native.FloatingC.Hosted.inspect c.issued.target name (c.lowering.toModule.symbol name) altered).isOk then
     throwError "accepted a float conversion outside the declared integer range"
   let src := "pub fn scaled(x:f32, n:i8, k:word):i8 => (i8(x)? + n) << k\n" ++

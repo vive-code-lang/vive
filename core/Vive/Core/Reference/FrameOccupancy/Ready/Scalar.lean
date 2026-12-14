@@ -40,7 +40,7 @@ def ScalarInputs (rs : List Record) (a : Facts) : ScalarInstr → Prop
   | .octetOfWord x | .fromBits _ x => WordOperand a x
   | .ofInt _ _ x => IntegerOperand a x
   | .wordOfOctet i => a[i]!.fits .octet
-  | .bits p i | .neg p i | .sqrt p i | .convert p _ i => a[i]!.fits (.fp p)
+  | .bits p i | .toInt p _ i | .neg p i | .sqrt p i | .convert p _ i => a[i]!.fits (.fp p)
   | .binary p _ i j => a[i]!.fits (.fp p) ∧ a[j]!.fits (.fp p)
   | .fma p i j k => a[i]!.fits (.fp p) ∧ a[j]!.fits (.fp p) ∧ a[k]!.fits (.fp p)
 
@@ -80,7 +80,7 @@ theorem Matches.scalarResult (seen : Matches rs args a s) (ok : ScalarInputs rs 
     obtain ⟨_, x, typed⟩ := seen.operand ok
     cases typed
     simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
-  case neg | sqrt | bits | convert =>
+  case neg | sqrt | bits | convert | toInt =>
     obtain ⟨_, x⟩ := seen.float ok
     simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
   case binary =>

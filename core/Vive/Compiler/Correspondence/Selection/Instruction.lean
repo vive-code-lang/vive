@@ -134,6 +134,9 @@ def specializedScalar (d : Proc) (subst : List (String × Ty)) (dst : Nat)
   match fn with
   | .integer f =>
     let out ← if f.compares then pure IntDomain.word else target.intDomain?
+    if let some p := f.floatSource? source then
+      let [.reg i] := inputs | none
+      return .toInt p out i
     let input ← (if f.shifts then target else source).intDomain?
     guard (inputs.length == if f.unary then 1 else 2)
     return .integer ⟨f,input.rep,out⟩ inputs.head! (inputs[1]?.getD (.lit 0))

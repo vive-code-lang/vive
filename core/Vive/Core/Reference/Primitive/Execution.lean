@@ -2,9 +2,16 @@
 import Vive.Core.Reference.Views
 import Vive.Core.Span.Project
 import Vive.IEEE
+import Vive.IEEE.Ambient.Integer
 
 /-! Execute one primitive instruction and return its ordinary edge, slots and memory. -/
 namespace Vive.Core.Reference
+
+/-- Truncate the mathematical value before testing the declared interval. -/
+def truncate? (p : IEEE.Precision) (d : IntDomain) (x : IEEE.Raw p) : Option UInt64 := do
+  let n ← IEEE.Ambient.integral (IEEE.decode p x)
+  guard (d.contains n)
+  return intWord n
 
 def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
   | .integer op a b => do
@@ -31,6 +38,7 @@ def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
     return none
   | .bits p i => do return some (.word (← readFloat slots p i).toNat.toUInt64)
   | .ofInt p r a => do return some (.fp p (IEEE.ofInt p (r.decode (← readInteger slots a))))
+  | .toInt p d src => do return (truncate? p d (← readFloat slots p src)).map (integerValue d)
   | .convert p q i => do return some (.fp q (IEEE.convert p q (← readFloat slots p i)))
   | .neg p i => do return some (.fp p (IEEE.negate p (← readFloat slots p i)))
   | .sqrt p i => do return some (.fp p (IEEE.sqrt p (← readFloat slots p i)))

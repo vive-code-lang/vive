@@ -24,7 +24,8 @@ def rounding(lib):
 
 def integer_casts(lib):
     targets = [('word', C.c_uint64, 0, 2**64 - 1), ('i64', C.c_int64, -2**63, 2**63 - 1),
-               ('u8', C.c_uint8, 0, 255), ('Count', C.c_uint64, 1, 7)]
+               ('u8', C.c_uint8, 0, 255), ('Count', C.c_uint64, 1, 7),
+               ('Large', C.c_uint64, 2**53 + 1, 2**53 + 4)]
     for width, fmt, arg in [(32, '<f', C.c_uint32), (64, '<d', C.c_uint64)]:
         for name, ty, lo, hi in targets:
             fn = getattr(lib, f'vive_f{width}_as_{name}')
@@ -39,6 +40,12 @@ def integer_casts(lib):
                     out = ty(37)
                     assert fn(bits, out) == fits, (fn.__name__, hex(bits))
                     assert out.value == (math.trunc(x) if fits else 37), (fn.__name__, hex(bits))
+
+    keep = lib.vive_keep_negative
+    keep.argtypes, keep.restype = [C.c_uint64, C.POINTER(C.c_int8)], C.c_bool
+    for x, want in [(-7.75, -7), (-8., -3), (-1., -1), (-.75, -3), (5., -3), (math.nan, -3)]:
+        out = C.c_int8()
+        assert keep(int.from_bytes(struct.pack('<d', x), 'little'), out) and out.value == want
 
 
 def integral_bits(lib):

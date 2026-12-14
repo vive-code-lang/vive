@@ -92,7 +92,7 @@ theorem choose_if (test : Eval get c tc flag) (left : Eval get x t n) (right : E
   rw [Expr.eval,eval_type left,eval_type right,test,left,right]
   by_cases h : flag = 0 <;> simp [h,converted]
 
-theorem choose (test : Test get c b) (left : Eval get x t n) (right : Eval get y u m) :
+protected theorem choose (test : Test get c b) (left : Eval get x t n) (right : Eval get y u m) :
     Eval get (.cond c x y) (t.common u) ((t.common u).convert (if b then n else m)) := by
   unfold Eval
   rw [Expr.eval,eval_type left,eval_type right,test,left,right]

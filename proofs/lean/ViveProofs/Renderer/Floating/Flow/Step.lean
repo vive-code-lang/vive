@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.InstructionStep
 import ViveProofs.Renderer.Floating.Flow.Division
-import ViveProofs.Renderer.Floating.Flow.Integer
+import ViveProofs.Renderer.Floating.Flow.Truncation
 import ViveProofs.Renderer.Floating.Adoption
 import ViveProofs.Renderer.Floating.Flow.Tables
 import ViveProofs.Renderer.Floating.Flow.Cells
@@ -189,6 +189,13 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
     | some n =>
       rw [result] at ran after obj
       exact proceed regular here.narrow fetch on_yes (.ordinary ran) ⟨covered.1,after,obj⟩
+  | truncate src dst _ kind valid =>
+    obtain ⟨ok,_,_,ran,after,done,obj⟩ := truncate_step (policy:=policy) (mem:=m)
+      c.typed here.physical fetch cells (apart _) src dst kind valid
+    rw [fragment_step target done]
+    cases ok
+    · exact proceed regular here.narrow fetch (on_no rfl) (.ordinary ran) ⟨covered.2 rfl,after,obj⟩
+    · exact proceed regular here.narrow fetch on_yes (.ordinary ran) ⟨covered.1,after,obj⟩
   | plainInteger types cert =>
     obtain ⟨n,ran,after,done,obj⟩ := plain_step (policy:=policy) (mem:=m) c.typed here.physical fetch cells
       (apart _) types cert

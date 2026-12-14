@@ -15,11 +15,10 @@ structure Certificate (f : OptimizedFile files name) where
   precision : Precision
   output : Ty
   domain : IntDomain
-  generic : Bool
   interval : output.intDomain? = some domain
   valid : Representable domain
   raw : f.issued.artifact.image.primitives = []
-  form : Verified f.translation.selected.graph f.issued.proof.original (schema precision output domain generic)
+  form : Verified f.translation.selected.graph f.issued.proof.original (schema precision output domain)
 
 /-- Recover the destination interval from the selected signature and
     check the formula on its original instructions and callees. -/
@@ -29,9 +28,8 @@ def certify (f : OptimizedFile files name) : Option (Certificate f) := do
   let .fp p := src.ty | none
   let ⟨d,dom⟩ ← dst.ty.intDomain?.attach
   if h : Native.ScalarC.Workers.ValidDomain d ∧ f.issued.artifact.image.primitives.isEmpty then
-    [false,true].findSome? fun generic => do
-      let form ← (schema p dst.ty d generic).program? f.translation.selected.graph q
-      return ⟨p,dst.ty,d,generic,dom,h.1,by simpa using h.2,form⟩
+    let form ← (schema p dst.ty d).program? f.translation.selected.graph q
+    return ⟨p,dst.ty,d,dom,h.1,by simpa using h.2,form⟩
   else none
 
 /-- A match in the original graph fixes both the completed C worker
@@ -44,7 +42,7 @@ theorem emitted {root : String} {f : OptimizedFile files root} (c : Certificate 
   have args : Hosted.Arguments f.issued.proof (unary (.fp c.precision x)) :=
     patterns c.form.interface rfl [x] rfl
   obtain ⟨ok,values,pub,done⟩ := emitted_tree (platform:=platform) c.form c.raw args host state
-  change Publishes 1 ((tree c.precision c.domain c.generic).eval _) _ _ at pub
+  change Publishes 1 ((tree c.precision c.domain).eval _) _ _ at pub
   rw [tree_eval c.valid] at pub
   exact ⟨ok,values,pub,done⟩
 

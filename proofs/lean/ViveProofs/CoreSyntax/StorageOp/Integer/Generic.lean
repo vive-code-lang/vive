@@ -129,7 +129,7 @@ def Open (s : OperandScope) (fn : IntFn) (out : String) (args : List String) (op
   s.decl.params ≠ [] ∧ ∃ i t inputs, SystemOp.Place s out i ∧ Source s fn (s.slot i).ty args t ∧
     (((∃ n, (s.slot i).ty = .var n) ∨ ∃ n, t = .var n) ∨ OpenDistance s fn args) ∧
     (if fn.compares then (s.slot i).ty = .boolean else (s.slot i).ty.admitsInteger) ∧
-    t.admitsInteger ∧ args.length = (if fn.unary then 1 else 2) ∧ OpenArgs s fn t args inputs ∧
+    fn.admitsSource t ∧ args.length = (if fn.unary then 1 else 2) ∧ OpenArgs s fn t args inputs ∧
     op = .openScalar i (.integer fn) inputs
 
 def Accepted (s : OperandScope) (fn : IntFn) (out : String) (args : List String) (op : Op) :=
@@ -177,7 +177,7 @@ theorem typed_iff : typedInteger s fn out args = .ok op ↔ Accepted s fn out ar
     by_cases opened : (openIntegerTypes (s.slot i).ty t || openCount s fn args) = true <;> simp only [opened,Bool.false_eq_true,↓reduceIte] at ok
     case neg => exact .inl (resolve_iff.mp ok)
     obtain ⟨⟨⟩,target,ok⟩ := Result.bind_ok ok
-    by_cases source_ : t.admitsInteger <;> simp only [source_,Bool.false_eq_true,↓reduceIte] at ok
+    by_cases source_ : fn.admitsSource t <;> simp only [source_,Bool.false_eq_true,↓reduceIte] at ok
     case neg => contradiction
     by_cases size_ : (args.length == (if fn.unary then 1 else 2)) = true <;>
       simp only [size_,Bool.false_eq_true,↓reduceIte] at ok
@@ -187,7 +187,15 @@ theorem typed_iff : typedInteger s fn out args = .ok op ↔ Accepted s fn out ar
       target_iff.mp target, source_,eq_of_beq size_,(args_iff (eq_of_beq size_)).mp reads,(Except.ok.inj eq).symm⟩
   · rintro (ground | ⟨params,i,t,inputs,index,origin,opened,target,source_,size_,reads,rfl⟩)
     · have ok := resolve_iff.mpr ground
-      obtain ⟨i,_,t,_,index,dst,origin,src,_,operands⟩ := ground
+      rcases ground with ⟨i,_,t,_,index,dst,origin,src,_,operands⟩ | cast
+      case inr =>
+        obtain ⟨i,_,name,p,_,rfl,rfl,index,dst,origin,_⟩ := cast
+        change s.index out = .ok i at index
+        have fixed : openIntegerTypes (s.slot i).ty (.fp p) = false := by
+          have dom := dst.2
+          generalize (s.slot i).ty = t at dom ⊢
+          cases dom <;> rfl
+        simp [typedInteger,index,source_iff.mpr origin,fixed,openCount,IntFn.shifts,ok,bind,Except.bind,pure,Except.pure]
       change s.index out = .ok i at index
       simp [typedInteger,index,source_iff.mpr origin,closed dst src,closedCount operands,ok,bind,Except.bind,pure,Except.pure]
     change s.index out = .ok i at index

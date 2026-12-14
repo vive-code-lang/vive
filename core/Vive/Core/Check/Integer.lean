@@ -69,6 +69,8 @@ def resolveInteger (scope : OperandScope) (op : IntFn) (out : String) (args : Li
   let dst ← integerTarget scope op i
   unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
   let source ← integerSource scope op target args
+  if let some p := op.floatSource? source then
+    return .scalar i (.toInt p dst (← scope.typed args.head! (.fp p)))
   let src ← integerDomain source
   unless op.checked || op == .set || dst.unrestricted do
     throw "bit operations require an unrestricted integer result"
@@ -119,7 +121,7 @@ def typedInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List
   let source ← integerSource scope op target args
   unless openIntegerTypes target source || openCount scope op args do return ← resolveInteger scope op out args
   openIntegerTarget op (scope.slot i)
-  unless source.admitsInteger do throw s!"expected an integer, found {source.spelling}"
+  unless op.admitsSource source do throw s!"expected an integer, found {source.spelling}"
   unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
   return .openScalar i (.integer op) (← openInputs scope op source args)
 

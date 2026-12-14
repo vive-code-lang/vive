@@ -8,6 +8,18 @@ namespace Vive.IEEE
 def Precision.integerLimit (p : Precision) (bits : Nat) : Nat :=
   (p.bias.toNat + bits) * p.unit
 
+/-- Number of IEEE encodings to advance past 2^k to reach at
+    least 2^k+n. Round the distance upward on the same binary grid. -/
+def Precision.integerStep (p : Precision) (k n : Nat) : Nat :=
+  let unit := 2 ^ (k-p.fractionBits)
+  (n * 2 ^ (p.fractionBits-k) + (unit-1)) / unit
+
+/-- First nonnegative IEEE encoding with integer part at least n. -/
+def Precision.integerCut (p : Precision) (n : Nat) : Nat :=
+  if n = 0 then 0 else
+    let k := n.log2
+    p.integerLimit k + p.integerStep k (n-2^k)
+
 /-- Unsigned truncation admits negative fractions whose integer part is zero. -/
 def truncWord? (p : Precision) (bits : Raw p) : Option UInt64 := do
   let .finite negative m e := decode p bits | none

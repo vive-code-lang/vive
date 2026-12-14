@@ -137,7 +137,7 @@ theorem eval_eq (op : IntOp) (a b : Int) (dst : Representable op.dst)
     | exact congrArg intWord (represent_xor d.rep a b)
     | by_cases zero : b = 0 <;> simp [zero, checked_encoded d dst]
 
-private theorem checked_contains (dst : Representable d) (ok : checked d n = some x) :
+theorem checked_contains (dst : Representable d) (ok : checked d n = some x) :
     d.contains x := by
   obtain ⟨fits, rfl⟩ := (check_accepts_iff (valueDomain d dst) n x).mp ok
   simpa [IntDomain.contains, Domain.Contains, valueDomain] using fits

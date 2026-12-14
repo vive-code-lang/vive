@@ -8,9 +8,9 @@ open FrameOccupancy.Composition (source_slot)
 private theorem scalar (raw : scalarResult ss op = .ok (some v)) (allowed : sameSlot (.scalar i op)) :
     Grows old (some v) := by
   cases op <;> try contradiction
-  case integer =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok raw
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
+  case integer | toInt =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok raw
+    try obtain ⟨_,_,done⟩ := Result.bind_ok done
     obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp (Except.ok.inj done)
     rw [← eq]; unfold integerValue; split <;> simp [Grows]
   case wordOfOctet =>

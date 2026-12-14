@@ -312,7 +312,7 @@ def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
 /-- Use the receiving width for literals. Calls can infer a missing type
     from the conversion, but publish only after producing a value. -/
 def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : String)
-    (dest expected : Option String) (convert := castInto) : Compile String := do
+    (dest expected : Option String) (explicit := false) : Compile String := do
   unless (← get).shapes.checkedPayload ty e do
     return ← scalarResult site ty dest expected fun dst =>
       discard <| if booleanSyntax e then eval.booleanValue e (some dst) none true else eval.value e (some dst)
@@ -321,7 +321,10 @@ def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : S
   let hint := if (e matches .call .. | .propagate ..) && !predicateSyntax e then some ty else none
   let src ← eval.numberInput e false hint
   if dest.isNone && expected.getD ty == ty && (← placeType src) == some ty then return src
-  scalarResult site ty dest expected fun dst => convert site dst src
+  if !explicit then
+    if let some from_ ← floatType? src then
+      problem (site.token ty) s!"expected an integer, found {from_}. Convert explicitly with {ty}(x)?"
+  scalarResult site ty dest expected fun dst => castInto site dst src
 
 def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bool) : Compile String := do
   if checked then

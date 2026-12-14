@@ -121,8 +121,12 @@ private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run d
     return types.map fun t => use (.property .floating t)
   | .integer fn =>
     let source := if fn.shifts then target else source
-    let mut needs := [Predicate.property .integer source]
-    if !fn.compares && target != source then needs := .property .integer target :: needs
+    let input : Property := match fn,source with
+      | .cast,.fp _ => .floating
+      | .cast,.var n => if q.decl.bounds.contains (.floating,n) then .floating else .integer
+      | _,_ => .integer
+    let mut needs := [Predicate.property input source]
+    if !fn.compares && (target != source || input == .floating) then needs := .property .integer target :: needs
     if fn == .bits then needs := .integerLimit source .width :: needs
     if let some limit := IntegerLimit.bits? fn then needs := .integerLimit target limit :: needs
     if fn.shifts then

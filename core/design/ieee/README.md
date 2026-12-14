@@ -36,6 +36,8 @@ imports bits and converts the result to the precision chosen by its
 In `y:f64 := as_float(x)?`, the argument supplies `I:integer` and
 the binding supplies `F:float`. The body `F(x)` rounds a signed or
 unsigned integer once, even for an interval without a bit width.
+In the other direction, use `I(x)?` to truncate toward zero and
+check the integer. The physical instruction is `int.cast dst x ?`.
 
 Pass a decimal or computed constant from a concrete caller. Here `x` fixes `T` to
 `f32`, so the compiler rounds the square root to binary32 before the call.
@@ -259,23 +261,26 @@ only literals in an integer comparison or cast, the checked instruction
 supplies the source width and signedness. The destination interval still
 determines which casts succeed.
 
-The [numeric proof client](../../../proofs/lean/checks/Numeric.lean) also checks
-the [truncation formula](../../../proofs/lean/ViveProofs/Arithmetic/Floating/Truncation.lean)
-on `f64_as_Count` and a direct `u8(x)?` conversion from `f32`.
-The [formula certificate](../../../proofs/lean/ViveProofs/Renderer/Floating/Conversion/Truncation.lean)
-matches the selected graph and its callees. For every input encoding,
+For `f64_as_Count`, look for `truncated_iff` under `renderedExport`.
+The [proof of the guard](../../../proofs/lean/ViveProofs/Arithmetic/Floating/Truncation/Range.lean)
+uses the first IEEE encoding at or above each integer cutoff, even
+when that integer has no exact encoding. The [worker proof](../../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Truncation.lean)
+checks the parsed C guard and shift against the
+[truncation formula](../../../proofs/lean/ViveProofs/Arithmetic/Floating/Truncation.lean).
+For every input encoding,
 the modeled C worker refuses NaNs and infinities. It truncates a finite
 value toward zero and succeeds exactly when that integer lies in the
 declared interval. Both signed zeros and fractions strictly between
 −1 and 1 give the integer zero, which `Count` excludes.
-For `f64_as_Count` and `f64_not_le`, the client also checks the
+For `f64_as_Count` and `f64_not_le`, the [numeric proof client](../../../proofs/lean/checks/Numeric.lean) checks the
 [public result formulas](../../../proofs/lean/ViveProofs/Exports/Floating/Exact.lean)
 against the original graph for the emitted C entry. With a writable destination
 of the declared type, success publishes the integer or the Boolean word and
 leaves all other caller storage unchanged. Refusal leaves the whole store
 unchanged. These wrappers operate on bits without a floating-point control
-check. The mathematical formulas require a separate check from
-`renderedWorker` and `renderedExport` coverage.
+check. The numerical result requires a match for the
+[formula](../../../proofs/lean/ViveProofs/Renderer/Floating/Conversion/Truncation.lean)
+in addition to the worker and wrapper proofs.
 
 For the reverse conversion, run
 `./vive coverage core/tests/integration/integers/precisions.vive temperature32`.

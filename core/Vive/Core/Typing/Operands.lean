@@ -69,6 +69,7 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
   | .wordOfOctet a => dst = .word ∧ g.ty a = .octet
   | .fromBits p _ => dst = .fp p
   | .ofInt p r a => dst = .fp p ∧ g.floatInteger r a
+  | .toInt p d a => dst.intDomain? = some d ∧ g.ty a = .fp p
   | .bits p a => dst = .word ∧ g.ty a = .fp p
   | .convert p q a => dst = .fp q ∧ g.ty a = .fp p ∧ p ≠ q
   | .neg p a | .sqrt p a => dst = .fp p ∧ g.ty a = .fp p
@@ -309,7 +310,7 @@ def Shape (g : Env) : Op → Prop
     | .integer fn =>
       let source := if fn.shifts then g.ty d else source
       (if fn.compares then g.ty d = .boolean else (g.ty d).admitsInteger) ∧
-      source.admitsInteger ∧ (fn.compares ∨ fn == .cast ∨ fn == .bits ∨ source = g.ty d) ∧
+      fn.admitsSource source ∧ (fn.compares ∨ fn == .cast ∨ fn == .bits ∨ source = g.ty d) ∧
       args.length = (if fn.unary then 1 else 2) ∧
       if fn.shifts then
         (∀ i ∈ OpenArg.reads (args.take 1), g.ty i = source) ∧

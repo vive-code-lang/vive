@@ -47,6 +47,11 @@ private def postconditions (a : Artifact graph root action) : List String × Lis
       if hasFormula a (Correspondence.Conversion.Floating.binary p op) then
         return (["binary_iff"], [s!"With reference primitives the result is the rounded {p.spelling} value of x {op.symbol} y"])
   if !a.call.adapter.strict then
+    if let [src,dst] := a.original.decl.args then
+      if let (.fp p,some d) := (src.ty,dst.ty.intDomain?) then
+        if decide (Native.ScalarC.Workers.ValidDomain d) &&
+            hasFormula a (Correspondence.Conversion.Truncation.schema p dst.ty d) then
+          return (["truncated_iff"], [s!"The wrapper truncates a finite {p.spelling} input toward zero. It succeeds exactly when that integer lies in {d.lo}..={d.hi} and publishes it. Nonfinite inputs refuse"])
     for up in [false, true] do
       if hasFormula a (unsigned up) then
         let rounding := if up then "ceiling" else "truncation toward zero"

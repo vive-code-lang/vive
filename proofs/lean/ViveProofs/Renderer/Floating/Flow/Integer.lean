@@ -15,14 +15,17 @@ open Arithmetic (InRange Representable AtPhysicalFrame AtFrame)
 variable {vars vs : Places} {addr : Address} {store : Store} {slots : Slots}
 variable {q : CheckedProc} {op : IntOp}
 
+theorem convert_integer (fit : InRange rep value) :
+    (CType.fixed rep).convert (intWord value).toNat = value := by
+  change Arithmetic.represent rep _ = _
+  rw [← Arithmetic.decode_encode,intWord_nat,Arithmetic.decode_exact _ _ fit]
+
 private theorem physical_integer (fit : InRange rep value) :
     physical (.fixed rep) (.word (intWord value)) ⟨.u64,(intWord value).toNat⟩ = ⟨.fixed rep,value⟩ := by
-  have eq : (CType.fixed rep).convert (intWord value).toNat = value := by
-    change Arithmetic.represent rep _ = _
-    rw [← Arithmetic.decode_encode,intWord_nat,Arithmetic.decode_exact _ _ fit]
+  have eq := convert_integer fit
   rw [physical_input _ (by rw [eq]),Vive.C.Scalar.converted,eq]
 
-private theorem physical_return (fit : InRange d.rep value) :
+theorem physical_return (fit : InRange d.rep value) :
     ∃ n, representation (integerValue d (intWord value)) = some n ∧
       physical (.fixed d.rep) (integerValue d (intWord value)) n = ⟨.fixed d.rep,value⟩ := by
   by_cases h : d = IntDomain.octet

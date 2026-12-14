@@ -93,6 +93,16 @@ theorem Holds.float (model : Holds round vars tbl slots) (term : tbl.float? p i 
   obtain ⟨bits, slot, val⟩ := (model.value i _ hit).float
   exact ⟨bits, Option.join_eq_some.mp slot, val⟩
 
+theorem Holds.patterns (model : Holds round vars tbl slots) : PatternReads vars tbl slots := by
+  intro p i t bits got source
+  obtain ⟨raw,read,calc_⟩ := model.float got
+  have known := Allows.project calc_
+  rw [source] at known
+  refine ⟨raw,(Arithmetic.Floating.read_float_iff ..).mpr read,?_⟩
+  generalize raw.toNat.toUInt64 = n at known ⊢
+  cases known
+  rfl
+
 theorem initial_Holds {q : CheckedProc} (args : FrameOccupancy.Composition.Inputs rs q.decl input) :
     Holds round (inputs input) (initial q) (entrySlots q input) := by
   have model := enter args

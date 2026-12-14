@@ -55,7 +55,7 @@ theorem scalar (model : Holds Root.permitted vars tbl slots) (site : q.code[pc]?
 theorem step (model : Holds Root.permitted vars tbl slots) (site : q.code[pc]? = some (.step op y n))
     (calc_ : action? tbl op = some a) (run : Run p policy ⟨q,pc,slots⟩ stack m ok out final) :
     Continues vars tbl slots a p policy q y n stack m ok out final := by
-  rcases classify (m := m) (policy := policy) model.word model.octets calc_ with ⟨_,_,rfl,scalar_⟩ | ⟨plain,writes,exec⟩
+  rcases classify (m := m) (policy := policy) model.word model.octets model.patterns calc_ with ⟨_,_,rfl,scalar_⟩ | ⟨plain,writes,exec⟩
   · exact scalar model site scalar_ run
   have go := after run site (unchanged plain) (advance_action site calc_ exec)
   unfold Continues

@@ -40,6 +40,15 @@ structure Verified (p : Checked) (q : CheckedProc) (s : Schema n) where
 def Schema.program? (s : Schema n) (p : Checked) (q : CheckedProc) : Option (Verified p q s) :=
   if api : Interface q.decl s then (recognizeProgram? p q n s.tree).map (fun h => ⟨api, h⟩) else none
 
+def Truncation.tree (p : Precision) (d : IntDomain) : Tree :=
+  let x := match p with
+    | .binary32 => Term.bin .band (.input 0) (.lit 0xffffffff)
+    | .binary64 => Term.input 0
+  .branch (Truncation.test p d x) (.accept (Truncation.value p d x)) .reject
+
+def Truncation.schema (p : Precision) (ty : Ty) (d : IntDomain) : Schema :=
+  ⟨.fp p,ty,Truncation.tree p d⟩
+
 def signed (p : Precision) : Schema :=
   ⟨.word, .fp p, .accept (.fp p (.ofInt ⟨true,.u64⟩ (.input 0)))⟩
 

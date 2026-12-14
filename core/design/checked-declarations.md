@@ -1198,6 +1198,13 @@ For a word containing integer bits, try
 describes the integer that the source selects before rounding. For
 example, `f32(i16.from_bits(raw))` reads the low 16 bits as a signed
 integer, so `0x1234ffff` gives −1.
+
+For the reverse conversion, try
+`./vive coverage core/tests/integration/ieee_bits/float_int_issuer.vive f64_as_Count`.
+When `renderedExport` lists [`truncated_iff`](../../proofs/lean/ViveProofs/Exports/Floating/Exact.lean),
+the modeled entry accepts exactly the finite inputs whose integer
+part fits the destination. Here 7.75 returns 7 and 0.75 refuses
+because the interval starts at 1. Refusal leaves caller storage unchanged.
 Converting via `f64` first can change the answer for a wide integer.
 That two-step expression does not receive the single-rounding theorem.
 

@@ -19,16 +19,23 @@ theorem resolved_same (h : Check.resolveInteger scope fn out args = .ok (.scalar
   case neg => simp only [count, ↓reduceIte] at h; contradiction
   simp only [count, checked, Bool.true_or, ↓reduceIte, pure_bind] at h
   obtain ⟨src, origin, h⟩ := Result.bind_ok h
-  obtain ⟨rep, found, h⟩ := Result.bind_ok h
-  obtain ⟨_, _, h⟩ := Result.bind_ok h
-  cases h
-  refine ⟨rfl, fun different => ?_⟩
-  have cast : (fn == .cast) = false := by cases fn <;> first | rfl | contradiction
-  simp only [Check.integerSource, hc, hd, cast, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at origin
-  cases origin
-  simp only [Check.integerTarget, hc, Bool.false_eq_true, ↓reduceIte] at domain
-  split at domain <;> try contradiction
-  cases Except.ok.inj (found.symm.trans domain)
-  rfl
+  cases float_ : fn.floatSource? src with
+  | some =>
+    simp only [float_] at h
+    obtain ⟨_,_,h⟩ := Result.bind_ok h
+    cases h
+  | none =>
+    simp only [float_] at h
+    obtain ⟨rep, found, h⟩ := Result.bind_ok h
+    obtain ⟨_, _, h⟩ := Result.bind_ok h
+    cases h
+    refine ⟨rfl, fun different => ?_⟩
+    have cast : (fn == .cast) = false := by cases fn <;> first | rfl | contradiction
+    simp only [Check.integerSource, hc, hd, cast, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at origin
+    cases origin
+    simp only [Check.integerTarget, hc, Bool.false_eq_true, ↓reduceIte] at domain
+    split at domain <;> try contradiction
+    cases Except.ok.inj (found.symm.trans domain)
+    rfl
 
 end ViveProofs.Compiler

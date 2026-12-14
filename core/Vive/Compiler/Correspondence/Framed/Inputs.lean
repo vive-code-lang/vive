@@ -188,7 +188,7 @@ def Input.numberInput (x : Input) (promoteBool := true)
   if promoteBool && shapes.boolean ty then boolWord x.term.site src else pure src
 
 def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
-    (dst expected : Option String) (convert := castInto) : Read String := do
+    (dst expected : Option String) (explicit := false) : Read String := do
   unless (← read).source.environment.shapes.checkedPayload ty arg.term do
     return ← receiveNumber site ty dst expected fun out => discard (arg.readAs (some out))
   if arg.term matches .name .. | .field .. | .index .. then
@@ -196,7 +196,9 @@ def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
   let hint := if (arg.term matches .call .. | .propagate ..) && !Surface.Frame.predicateSyntax arg.term then some ty else none
   let src ← arg.numberInput false hint
   if dst.isNone && expected.getD ty == ty && (← typeOf src) == some ty then return src
-  receiveNumber site ty dst expected fun out => convert site out src
+  if !explicit && ((← typeOf src).bind (← read).source.environment.shapes.floatName?).isSome then
+    throw "a floating argument requires an explicit integer conversion"
+  receiveNumber site ty dst expected fun out => castInto site out src
 
 def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String := do
   if checked then

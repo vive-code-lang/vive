@@ -5,11 +5,11 @@ import ViveProofs.Arithmetic.Ambient.Rounding
 /-!
 # Exact truncation thresholds
 
-The truncation magnitude of a finite value is below 2^k precisely below
-the encoding of that power. For an inclusive endpoint the entire
-fractional interval [2^k, 2^k + 1) also qualifies. The first
-excluded encoding advances 2^(fractionBits − k) steps when a unit
-spans several encodings and one step when spacing is already integral.
+For a positive integer threshold, start at the largest power of two
+at or below it. Round the remaining distance up to a whole number
+of IEEE encoding steps. This gives the first magnitude whose integer
+part reaches the threshold. For an inclusive bound of 2^k, the
+threshold is 2^k + 1.
 -/
 
 namespace ViveProofs.Arithmetic.Ambient
@@ -78,38 +78,80 @@ private theorem whole_edge (eq : v.exponent = p.bias.toNat + k) :
     show (-((k : Int) - f)).toNat = f-k by omega, Nat.add_mul, times]
   rw [Nat.mul_comm (2^k), Nat.mul_add_div (Nat.two_pow_pos _)]
 
-private theorem edge_lt (frac k f : Nat) :
-    frac * 2 ^ (k - f) / 2 ^ (f - k) < 1 ↔ frac < 2 ^ (f - k) := by
-  rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), Nat.one_mul]
-  by_cases le : k ≤ f
-  · simp [show k-f = 0 by omega]
-  · rw [show f-k = 0 by omega, Nat.pow_zero]
-    have := Nat.two_pow_pos (k-f)
-    simp [Nat.lt_one_iff, Nat.mul_eq_zero, Nat.ne_of_gt this]
+private theorem step_lt (p : Precision) (k n r : Nat) :
+    r < p.integerStep k n ↔ r * 2^(k-p.fractionBits) / 2^(p.fractionBits-k) < n := by
+  unfold Precision.integerStep
+  rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), Nat.lt_div_iff_mul_lt (Nat.two_pow_pos _),
+    Nat.add_sub_cancel]
+
+private theorem step_le (p : Precision) (h : n ≤ 2^k) : p.integerStep k n ≤ p.unit := by
+  apply Nat.le_of_not_gt
+  change ¬p.unit < p.integerStep k n
+  rw [step_lt, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)]
+  have le := Nat.mul_le_mul_right (2^(p.fractionBits-k)) h
+  unfold Precision.unit
+  rw [←Nat.pow_add, show p.fractionBits + (k-p.fractionBits) = k + (p.fractionBits-k) by omega,
+    Nat.pow_add]
+  omega
+
+private theorem below_step (h : Valid p v) (edge : n ≤ 2^k) :
+    magnitude p v < p.integerLimit k + p.integerStep k n ↔
+      whole (significand p v) (scale p v) < 2^k + n := by
+  unfold magnitude Precision.integerLimit
+  rcases Nat.lt_trichotomy v.exponent (p.bias.toNat + k) with lo | eq | hi
+  · have := whole_below h lo
+    have bound := Nat.mul_le_mul_right p.unit lo
+    rw [Nat.succ_mul] at bound
+    have := h.2
+    omega
+  · rw [whole_edge eq, eq, Nat.add_lt_add_iff_left, Nat.add_lt_add_iff_left, step_lt]
+  · have ge := whole_above hi
+    have bound := Nat.mul_le_mul_right p.unit hi
+    rw [Nat.succ_mul] at bound
+    rw [Nat.pow_succ] at ge
+    have := step_le p edge
+    omega
+
+theorem magnitude_cut (h : Valid p v) (n : Nat) :
+    magnitude p v < p.integerCut n ↔ whole (significand p v) (scale p v) < n := by
+  by_cases zero : n = 0
+  · simp [Precision.integerCut,zero]
+  have lo := Nat.log2_self_le zero
+  have hi := Nat.lt_log2_self (n:=n)
+  rw [Nat.pow_succ] at hi
+  rw [Precision.integerCut,if_neg zero,below_step h (show n-2^n.log2 ≤ 2^n.log2 by omega),
+    Nat.add_sub_of_le lo]
+
+private theorem unit_step (p : Precision) (k : Nat) (inc : Bool) :
+    p.integerStep k (if inc then 1 else 0) = if inc then 2^(p.fractionBits-k) else 0 := by
+  unfold Precision.integerStep
+  cases inc
+  · simp; exact Nat.div_eq_of_lt (by have := Nat.two_pow_pos (k-p.fractionBits); omega)
+  by_cases h : k ≤ p.fractionBits
+  · simp [show k-p.fractionBits = 0 by omega]
+  · have pos := Nat.two_pow_pos (k-p.fractionBits)
+    simp [show p.fractionBits-k = 0 by omega, Nat.add_sub_of_le pos,Nat.div_self pos]
 
 theorem magnitude_iff (h : Valid p v) (k : Nat) (inclusive : Bool) :
     magnitude p v < limit p k inclusive ↔ whole (significand p v) (scale p v) < endPoint k inclusive := by
-  unfold magnitude limit Precision.integerLimit endPoint
-  have frac := h.2
-  rcases Nat.lt_trichotomy v.exponent (p.bias.toNat + k) with lo | eq | hi
-  · have := whole_below h lo
-    have next : v.exponent * p.unit + p.unit ≤ (p.bias.toNat + k) * p.unit := by
-      rw [← Nat.succ_mul]
-      exact Nat.mul_le_mul_right p.unit lo
-    omega
-  · rw [whole_edge eq, eq]
-    cases inclusive
-    · simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_lt_add_iff_left, Nat.not_lt_zero]
-    · simp only [↓reduceIte, Nat.add_lt_add_iff_left, edge_lt]
-  · have hi' := whole_above hi
-    rw [Nat.pow_succ] at hi'
-    have next : (p.bias.toNat + k) * p.unit + p.unit ≤ v.exponent * p.unit := by
-      rw [← Nat.succ_mul]
-      exact Nat.mul_le_mul_right p.unit hi
-    have extra : 2 ^ (p.fractionBits-k) ≤ p.unit :=
-      Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _)
-    have pos := Nat.two_pow_pos k
-    cases inclusive <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+  rw [limit,endPoint,←unit_step]
+  apply below_step h
+  have := Nat.two_pow_pos k
+  split <;> omega
+
+theorem cut_le_special (p : Precision) (bound : n ≤ 2^64) :
+    p.integerCut n ≤ p.special * p.unit := by
+  by_cases zero : n = 0
+  · simp [Precision.integerCut,zero]
+  have hk : n.log2 < 65 := (Nat.log2_lt zero).mpr (by omega)
+  have hi := Nat.lt_log2_self (n:=n)
+  rw [Nat.pow_succ] at hi
+  have offset := step_le p (show n-2^n.log2 ≤ 2^n.log2 by omega)
+  have top := (bias_bound p).2
+  have next := Nat.mul_le_mul_right p.unit (show (p.bias.toNat + n.log2)+1 ≤ p.special by omega)
+  rw [Nat.succ_mul] at next
+  simp only [Precision.integerCut,if_neg zero,Precision.integerLimit]
+  omega
 
 theorem limit_le_special (p : Precision) (hk : k ≤ 64) (inclusive : Bool) :
     limit p k inclusive ≤ p.special * p.unit := by

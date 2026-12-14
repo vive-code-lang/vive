@@ -139,4 +139,14 @@ theorem bits_value (p : Precision) (x : FloatTerm) :
       change _ = ((x.eval vars).toNat % 2^32) % 2^64
       omega
 
+abbrev PatternReads (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (tbl : Table) (slots : Slots) :=
+  ∀ {p i t bits}, tbl.float? p i = some t → Expression.bits p t = .word bits →
+    ∃ raw, readFloat slots p i = .ok raw ∧ bits.eval vars = raw.toNat.toUInt64
+
+theorem Model.patterns (model : Model vars tbl slots) : PatternReads vars tbl slots := by
+  intro p i t bits got source
+  have eq := bits_value (vars:=vars) p t
+  rw [source] at eq
+  exact ⟨_,model.float got,Value.word.inj eq⟩
+
 end ViveProofs.Arithmetic.Conversion

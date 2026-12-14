@@ -62,6 +62,12 @@ def FloatFn.takesLiteral (fn : FloatFn) := fn matches .ofInt | .fromBits
 
 def Ty.admitsFloat (t : Ty) := t matches .fp _ | .var _
 
+def IntFn.floatSource? : IntFn → Ty → Option IEEE.Precision
+  | .cast,.fp p => some p
+  | _,_ => none
+
+def IntFn.admitsSource (fn : IntFn) (ty : Ty) := ty.admitsInteger || (fn.floatSource? ty).isSome
+
 /-- Register and immediate types needed before the precision is selected.
     Only bit interchange and numeric conversion can change the input type. -/
 def FloatFn.accepts (fn : FloatFn) (dst : Ty) (args : List (OpenArg Ty)) : Bool :=
@@ -153,6 +159,7 @@ inductive ScalarOp (Slot Word : Type) where
   | fromBits (p : IEEE.Precision) (a : Word)
   | bits (p : IEEE.Precision) (a : Slot)
   | ofInt (p : IEEE.Precision) (rep : IntRep) (a : Word)
+  | toInt (p : IEEE.Precision) (dst : IntDomain) (a : Slot)
   | convert (src dst : IEEE.Precision) (a : Slot)
   | neg (p : IEEE.Precision) (a : Slot)
   | sqrt (p : IEEE.Precision) (a : Slot)
@@ -163,7 +170,7 @@ inductive ScalarOp (Slot Word : Type) where
 abbrev ScalarInstr := ScalarOp Nat Arg
 
 namespace ScalarInstr
-export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet fromBits bits ofInt convert neg sqrt binary fma)
+export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet fromBits bits ofInt toInt convert neg sqrt binary fma)
 end ScalarInstr
 
 def ScalarOp.inputs : ScalarInstr → List Nat
@@ -173,14 +180,14 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .boolXor a b => [a,b]
   | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofInt _ _ (.reg i) => [i]
   | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofInt _ _ (.lit _) => []
-  | .wordOfOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
+  | .wordOfOctet i | .bits _ i | .toInt _ _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
 /-- Precision of the result when evaluation can change IEEE status. -/
 @[inline] def ScalarOp.arithmeticPrecision? : ScalarOp S W → Option IEEE.Precision
   | .ofInt p .. | .convert _ p _ | .sqrt p _ | .binary p .. | .fma p .. => some p
-  | .integer .. | .copy .. | .project .. | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool ..
+  | .integer .. | .toInt .. | .copy .. | .project .. | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool ..
   | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => none
 
 def ScalarOp.arithmetic (op : ScalarOp S W) : Bool := op.arithmeticPrecision?.isSome
@@ -352,7 +359,7 @@ def Operation.mayFail : Op → Bool
   | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.integer op ..) => op.fn.checked
   | .openScalar _ fn .. => fn.checked
-  | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
+  | .scalar _ (.toInt ..) | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
   | .protocol (.channel (.close _)) | .protocol (.publication .read)
   | .protocol (.transaction (.finish _)) | .protocol (.transaction (.invoke .abandon)) => false
   | .bank (.restore ..) | .bank (.views ..) | .bank (.copy ..) => true
@@ -365,7 +372,7 @@ def Operation.mayFail : Op → Bool
 def ScalarInstr.canTakeFailure : ScalarInstr → Bool
   | .fromBits .binary32 (.lit n) => !(n.toNat < 2^32)
   | .octetOfWord (.lit n) => !(n.toNat < 256)
-  | .fromBits .binary32 _ => true
+  | .toInt .. | .fromBits .binary32 _ => true
   | .integer op .. => op.fn.checked
   | .octetOfWord _ => true
   | _ => false

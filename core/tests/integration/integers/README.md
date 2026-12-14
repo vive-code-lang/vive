@@ -164,19 +164,21 @@ Each opcode starts with `int.` and takes the destination first. A binary operand
 | Opcode after `int.` | Meaning |
 | --- | --- |
 | `set dst src` | Copy the same type or assign a literal that fits. |
-| `cast dst src ?` | Preserve the mathematical value or refuse. |
+| `cast dst src ?` | Preserve an integer or truncate a finite float toward zero. Refuse if the result is out of range or the input is nonfinite. |
 | `bits dst src` | Convert modulo the destination width. A negative source sign-extends when widened. |
 | `add`, `sub`, `mul`, `div`, `rem`, `neg`, `shift_left`, `shift_right` | Check the result and provide a refusal edge. |
 | `wrap_add`, `wrap_sub`, `wrap_mul`, `and`, `or`, `xor`, `shl`, `shr` | Operate on fixed-width bits. |
 | `eq`, `lt`, `le` | Compare equal-typed operands and produce a boolean. |
 
-Reference checks operations on mathematical integers. For a checked cast
+Reference checks operations on mathematical integers. For a checked integer cast
 to the same or a wider representation, generated C tests only the bounds
 that exclude source values. For example, `word(x)` for `x:i8` needs
 only the lower bound. The `position` fixture also checks the upper
 bound because the result is restricted to 1 through 255. Narrowing casts
 and arithmetic can use overflow builtins. On refusal the destination
 keeps its previous value.
+[Floating inputs](../ieee_bits/float_int_issuer.vive) use the same opcode.
+For example, −0.75 converts to 0 if the destination admits zero.
 
 C lowering and the host compiler sit outside the scheduler theorem. See the [Core arithmetic contract](../../../spec/SPEC.md#physical-values-and-arithmetic).
 

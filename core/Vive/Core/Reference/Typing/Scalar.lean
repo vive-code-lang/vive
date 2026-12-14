@@ -108,6 +108,7 @@ private theorem scalar_kind (shape : Scalar g (g.ty d) expr) (refs : Sources g f
       have word : Layout.integer .word = .word := by decide
       exact congrArg some word
     · rw [layout_integer goal]
+  case toInt => rw [layout_integer shape.1]; rfl
   all_goals simp only [scalarPlace, shape, Fact.kind, layout]
 
 theorem Realizes.scalarValue (h : Realizes g f s)

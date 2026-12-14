@@ -111,6 +111,14 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .scalar i instr =>
     if let .integer fn x y := instr then
       if let some plan := Integer.checkedPlan? fn then return e.checkedInteger plan x y i yes no
+    if let .toInt p d src := instr then
+      let raw := floatWord (r src)
+      let bounds := Truncation.range p d
+      let low := truncation.below p raw bounds
+      let refuse := truncation.outside p raw "low" bounds
+      let result := truncation.result p raw "low" d
+      return "{ const int low = " ++ low ++ "; if (" ++ refuse ++ ") " ++ go no ++
+        " " ++ r i ++ " = " ++ result ++ "; } " ++ go yes
     let expression := match instr with
       | .sqrt p src => squareRoot p (orderedValue (e.place src)) (e.domainRoots.get.contains pc)
       | _ =>

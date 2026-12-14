@@ -3,9 +3,21 @@ import Vive.Core.IR.Operation
 import Vive.C.Objects.Labels
 import Vive.Core.Native.Floating
 import Vive.Core.Native.Integer
+import Vive.Core.Truncation
+import Vive.C.Word
 
 /-! Render checked scalar operations and their typed storage paths. -/
 namespace Vive.Core.Native
+
+def truncation : Truncation.Words String String where
+  lit w := s!"UINT64_C({w})"
+  bin f a b := "(" ++ C.binary f a b ++ ")"
+  cmp f a b := "(" ++ C.compare f a b ++ ")"
+  either a b := s!"({a} || {b})"
+  andNot a b := s!"(!{b} && {a})"
+  select c x y := s!"({c} ? {x} : {y})"
+
+def floatWord (x : String) := "((uint64_t)(" ++ x ++ "))"
 
 def placeExpression (base : String) (path : PlacePath) (labels : C.Objects.Labels := .indexed) :=
   labels.descend (if path.indirect then "(*" ++ base ++ ")" else base) path.fieldsRev
@@ -28,6 +40,7 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
   | .wordOfOctet i => return "(uint64_t)" ++ place i
   | .fromBits _ a => return word a
   | .ofInt p r a => return p.cBits (p.cCast (issue (Integer.cast r (word a))))
+  | .toInt p d i => return truncation.value p (floatWord (place i)) d
   | .bits _ i => return place i
   | .convert p q i => return q.cBits (q.cCast (load p i))
   | .neg p i => return place i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"

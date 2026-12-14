@@ -2,6 +2,7 @@
 import Vive.C.Floating.Header
 import Vive.Core.Native.FloatingC.Workers
 import Vive.Core.Native.FloatingC.Flow.Locations
+import Vive.Core.Truncation
 import Vive.Core.Native.ScalarC.Low
 import Vive.Core.Native.ScalarC.Boolean
 import Vive.Core.Native.ScalarC.Division
@@ -28,6 +29,22 @@ open ScalarC.Workers (Formula compare)
 
 def assignment (dst : Variable) (e : Expr) (yes : Nat) : Block :=
   .transfer ⟨none, dst.place, .integer e, C.label yes⟩
+
+def truncationWords : Truncation.Words Expr Expr where
+  lit x := .literal .u64 x.toNat
+  bin := C.Scalar.WordExpressions.wordBinary
+  cmp := C.Scalar.WordExpressions.compare
+  either := Expr.orElse
+  andNot a b := .andAlso (.unary .logicalNot b) a
+  select := Expr.cond
+
+def truncated (p : IEEE.Precision) (d : IntDomain) (src dst : Variable) (yes no : Nat) : C.Scalar.Fragment :=
+  let x := Expr.cast .u64 (.load (.outer src.place))
+  let bounds := Truncation.range p d
+  let low := Expr.load (.temp 0)
+  ⟨[.int],[.initializeConst 0 (truncationWords.below p x bounds),
+    .branch (truncationWords.outside p x low bounds) (C.label no),
+    .assign (.outer dst.place) (truncationWords.result p x low d)],C.label yes⟩
 
 def tabulation (v : Variable) (t : WordTable) (yes no : Nat) (stored : Bool) : Vive.C.Floating.Fragment :=
   let read := Vive.C.Scalar.Expr.load (.outer v.place)
@@ -84,6 +101,9 @@ inductive Rule (proc : CheckedProc) (vars : Places) : Instr → Block → Prop w
   | plainInteger (types : ScalarC.Workers.PlainTypesAt vars op dst x y)
       (cert : ScalarC.Plain.Certificate (rawHomes vars) op x y dst (C.label yes) (some f)) :
       Rule proc vars (.step (.scalar dst (.integer op x y)) yes no) (C.Floating.importFragment f)
+  | truncate {d : IntDomain} (src : vars i = some arg) (dst : vars j = some out)
+      (input : arg.ty = C.Floating.carrier p) (result : out.ty = .fixed d.rep) (valid : ScalarC.Workers.ValidDomain d) :
+      Rule proc vars (.step (.scalar j (.toInt p d i)) yes no) (C.Floating.importFragment (truncated p d arg out yes no))
   | reflexive : Rule proc vars (.step (.cmp cmp x x) yes no) (.control none (C.label (if cmp.eval 0 0 then yes else no)))
   | test (left : (homes vars).arg x = some a) (right : (homes vars).arg y = some b) :
       Rule proc vars (.step (.cmp cmp x y) yes no) (branch cmp a b yes no)
@@ -144,6 +164,13 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
     else
       let cert ← ScalarC.Plain.certify? (rawHomes vars) op x y dst (C.label yes) (some f)
       if types : ScalarC.Workers.PlainTypesAt vars op dst x y then return ⟨mixed ▸ Rule.plainInteger types cert⟩
+    none
+  | .step (.scalar j (.toInt p d i)) yes no,b => do
+    let ⟨arg,src⟩ ← (vars i).attach
+    let ⟨out,dst⟩ ← (vars j).attach
+    if h : arg.ty = C.Floating.carrier p ∧ out.ty = .fixed d.rep ∧
+        ScalarC.Workers.ValidDomain d ∧ C.Floating.importFragment (truncated p d arg out yes no) = b then
+      return ⟨h.2.2.2 ▸ Rule.truncate src dst h.1 h.2.1 h.2.2.1⟩
     none
   | .step (.cmp op x y) a z, b => do
     if h : x = y ∧ Block.control none (C.label (if op.eval 0 0 then a else z)) = b then

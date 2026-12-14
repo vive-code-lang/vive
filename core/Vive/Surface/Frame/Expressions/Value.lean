@@ -238,7 +238,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       return ← scalarResult t.toSite ty dest expected fun dst => do
         if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
         else discard <| toFloat t.toSite ty (← eval.numberInput a) (some dst)
-    return ← eval.convertInteger t.toSite a ty dest expected castNumber
+    return ← eval.convertInteger t.toSite a ty dest expected true
   if let some result ← eval.callResult? t args context dest checked then return result
   requireVisibleCall t
   let env ← get

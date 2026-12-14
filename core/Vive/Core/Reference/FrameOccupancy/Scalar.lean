@@ -22,9 +22,9 @@ theorem Matches.scalar (seen : Matches rs args a slots)
     · trivial
     · exact Fact.stored (seen.selected kind read)
   all_goals refine ⟨x,rfl,?_⟩
-  case integer =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok ran
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
+  case integer | toInt =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
+    try obtain ⟨_,_,done⟩ := Result.bind_ok done
     have ⟨_,_,eq⟩ := Option.map_eq_some.mp (Except.ok.inj done)
     rw [← eq]
     exact Shaped.integer _ _

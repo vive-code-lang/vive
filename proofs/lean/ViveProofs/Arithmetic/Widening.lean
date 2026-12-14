@@ -36,17 +36,13 @@ theorem load_bits_exact (allowed : Loops.Ordered.preservesLoad layout rep d)
   simp +decide [IntOp.eval, IntFn.checked] at exactValue ⊢
   exact exactValue.2
 
-/-- For a known non-floating operand, the typed cast uses the
-    explicit conversion rule of `integerFit`. -/
+/-- A scalar reads directly with the conversion rule of `integerFit`. -/
 theorem explicit_fit (shapes : RecordShapes) (source : shapes.scalar? u = some a)
-    (target : shapes.scalar? v = some b) (operand : shapes.floatName? u = none) :
-    shapes.castInput resolve (some u) (some v) =
-      .integer {fit := shapes.integerFit (some u) (some v) true} := by
-  simp [RecordShapes.floatName?,source] at operand
-  by_cases names : u = v
-  · subst v
-    simp [RecordShapes.castInput,RecordShapes.integerFit,scalarFit,Id.run,source,operand]
-  simp [RecordShapes.castInput,RecordShapes.integerFit,Id.run,names,source,target,operand]
+    (target : shapes.scalar? v = some b) :
+    shapes.integerRead resolve (some u) (some v) explicit =
+      {fit := shapes.integerFit (some u) (some v) explicit} := by
+  by_cases names : u = v <;>
+    simp [RecordShapes.integerRead,RecordShapes.integerFit,Id.run,names,source,target]
 
 /-- Copying instead of converting preserves the exact declared range. -/
 theorem identity_exact (shapes : RecordShapes) (same : shapes.integerFit (some u) (some v) explicit = .identity)

@@ -19,7 +19,7 @@ def checkedInteger (p : Precision) (d : IntDomain) (x : Raw p) : Option Datum :=
   ((Vive.IEEE.Ambient.integral (Vive.IEEE.decode p x)).bind (Arithmetic.checked d)).map fun n =>
     if d == .octet then .octet (intWord n).toUInt8 else .word (intWord n)
 
-theorem truncated_iff (form : Verified source c.original (Arithmetic.Conversion.Truncation.schema p ty d generic))
+theorem truncated_iff (form : Verified source c.original (Arithmetic.Conversion.Truncation.schema p ty d))
     (valid : Arithmetic.Representable d) (x : Raw p) (raw : c.call.adapter.strict = false)
     (ready : Ready c.call dst caller) :
     (∃ fuel, run c.call ctrl platform [.fp p x] dst caller fuel = .returned status out) ↔
@@ -27,7 +27,7 @@ theorem truncated_iff (form : Verified source c.original (Arithmetic.Conversion.
   have legal := typed (xs := [.fp p x]) form rfl
   apply known_iff (unguarded_iff (policy:={}) (mem:={}) legal raw ready)
   apply formula form legal
-  change (Arithmetic.Conversion.Truncation.tree p d generic).eval (inputs (unary (.fp p x))) = _
+  change (Arithmetic.Conversion.Truncation.tree p d).eval (inputs (unary (.fp p x))) = _
   rw [Arithmetic.Conversion.Truncation.tree_eval valid]
   unfold Arithmetic.Conversion.Truncation.truncated checkedInteger
   cases (Vive.IEEE.Ambient.integral (Vive.IEEE.decode p x)).bind (Arithmetic.checked d)

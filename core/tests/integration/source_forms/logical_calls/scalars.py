@@ -44,6 +44,21 @@ pub fn caller(ok:bool) -> converted direct calls:word
         assert observe(fn, True) == (19, 37, 2)
         self.check_framed()
 
+    def test_checked_aggregate_keeps_float_conversion_explicit(self):
+        source = """record Sample value:u8 derive copy forget
+fn sample<F:float>(x:F):Sample => Sample(u8(x)?)?
+pub fn caller(x:f32):word
+  on fail return 256
+  row := sample(x)?
+  return word(row.value)
+"""
+        fn = self.export(source, [c.c_uint32])
+        assert observe(fn, 0x40700000)[0] == 3
+        assert observe(fn, 0xbf800000)[0] == 256
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("Sample(u8(x)?)", "Sample(x)"))
+        self.assert_rejected([VIVE, "check", self.source], "expected an integer")
+
     def test_generic_precision_shadows_type_alias(self):
         fn = self.export("""type Tag = u32
 fn bump<Tag:integer>(x:Tag):word => word(x +% 1)

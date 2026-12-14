@@ -324,7 +324,7 @@ private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap :
     let tested ← lap.test ⟨.le,value,.literal limit,true⟩
     return tested.bind d value
   | .fromBits .binary64 w => return lap.bind d (← lap.read w)
-  | .project .. | .tag .. => none
+  | .project .. | .tag .. | .toInt .. => none
   | _ =>
     let typed ← op.traverse reg lap.read
     return lap.term d (.scalar typed)

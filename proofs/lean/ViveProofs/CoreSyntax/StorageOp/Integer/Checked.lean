@@ -29,7 +29,11 @@ theorem lexical_on (names : NamesOn s (spelling fn::out::args)) (read : Accepted
     · exact ⟨(names.get out) i target, inputs.valid a (by simp) (names.get _), rfl⟩
     · exact ⟨(names.get out) i target, inputs.valid a (by simp) (names.get _),
         inputs.valid b (by simp) (names.get _), rfl⟩
-  obtain ⟨i,_,_,_,target,_,_,_,_,shape⟩ := read
+  rcases read with ⟨i,_,_,_,target,_,_,_,_,shape⟩ | cast
+  case inr =>
+    obtain ⟨i,_,name,_,_,rfl,rfl,target,_,_,typed,_⟩ := cast
+    apply (roles .cast).accepts
+    exact ⟨(names.get out) i target,.inl (.inl ((names.get name).typed typed)),rfl⟩
   apply (roles fn).accepts
   unfold Arguments at shape
   split at shape <;> rename_i arity <;> simp only [arity,Bool.false_eq_true,↓reduceIte]

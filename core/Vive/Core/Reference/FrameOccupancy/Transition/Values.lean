@@ -70,6 +70,7 @@ def scalarPlace (rs : List Record) (a : Facts) : ScalarInstr → Fact
   | .copy i => a[i]!
   | .project i p => ((selected rs a[i]! p).map Fact.store).getD .unknown
   | .integer op .. => .data (.integer op.dst)
+  | .toInt _ d _ => .data (.integer d)
   | .octetOfWord _ => .data .octet
   | .convert _ p _ | .fromBits p _ | .ofInt p .. | .neg p _ | .sqrt p _ | .binary p .. | .fma p .. => .data (.fp p)
   | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool .. | .wordOfOctet .. | .bits .. => .data .word

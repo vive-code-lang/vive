@@ -31,6 +31,7 @@ def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
   | .fromBits p a => return .fromBits p (← w a)
   | .bits p a => return .bits p (← s a)
   | .ofInt p r a => return .ofInt p r (← w a)
+  | .toInt p d a => return .toInt p d (← s a)
   | .convert p q a => return .convert p q (← s a)
   | .neg p a => return .neg p (← s a)
   | .sqrt p a => return .sqrt p (← s a)

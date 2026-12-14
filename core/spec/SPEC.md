@@ -330,6 +330,12 @@ A typed literal must fit, including under wrapping arithmetic. In Surface, `-wor
 A signed decimal operand consists of an optional minus sign followed by one or more decimal digits. A bare `-` is invalid as a range endpoint, signed immediate, framed numeric annotation or signed run argument. Spell zero as `0` or `-0`. [Reader](../Vive/Core/Decimal.lean) · [Exact signed grammar](../../proofs/lean/ViveProofs/Text/Signed.lean)
 
 Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` for conversion modulo the destination width.
+`int.cast dst x ?` also accepts a floating slot. It truncates a finite
+value toward zero, checks the resulting integer against the destination
+interval, and refuses NaNs and infinities. It uses the IEEE encoding
+without consulting the host rounding mode or changing exception flags.
+The same instruction implements `I(x)?` for `I:integer` and `x:F`
+with `F:float`. [Examples](../tests/integration/ieee_bits/float_int_issuer.vive)
 
 A generic procedure can use the same operations on a type parameter.
 The checked declaration reports an integer requirement on that parameter.

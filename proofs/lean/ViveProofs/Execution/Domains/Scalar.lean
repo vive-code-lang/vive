@@ -26,6 +26,19 @@ theorem scalar {g : Env} (h : Values g.records g.slots s) (types : HasOperands g
     split at ty
     · rw [ty.1] at result ⊢; exact Valid.boolean result
     cases eq : g.ty dst <;> rw [eq] at ty result <;> first | contradiction | exact Valid.integer result | exact Valid.plain rfl
+  case toInt k d i =>
+    have ty := shape.1
+    cases eq : g.ty dst <;> rw [eq] at ty <;> first | contradiction | exact Valid.plain rfl | skip
+    cases Option.some.inj ty
+    apply Valid.integer
+    intro _
+    obtain ⟨_,_,run⟩ := bind_ok run
+    obtain ⟨w,eval,rfl⟩ := Option.map_eq_some.mp (Except.ok.inj run)
+    obtain ⟨n,_,passed⟩ := Option.bind_eq_some.mp eval
+    simp only [guard] at passed
+    split at passed <;> try contradiction
+    rename_i inside
+    exact ⟨n,inside,congrArg _ (Option.some.inj passed).symm⟩
   case copy i =>
     obtain ⟨_,hit,run⟩ := bind_ok run
     cases run
