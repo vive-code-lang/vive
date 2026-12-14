@@ -26,13 +26,13 @@ int main(int argc, char **argv) {
   if (!strcmp(mode, "orphan")) {
     pid_t child = fork();
     if (child < 0) return 1;
-    if (child > 0) return 0;
+    if (child == 0) { sleep(30); return 0; } /* hold the pipes after leader exit */
     char path[4096];
     if (snprintf(path, sizeof(path), "%s.child", argv[2]) >= (int)sizeof(path)) return 1;
     FILE *record = fopen(path, "wb");
     if (!record) return 1;
-    fprintf(record, "%ld\n", (long)getpid()); fclose(record);
-    sleep(30); return 0; /* retain inherited pipes after leader exit */
+    fprintf(record, "%ld\n", (long)child); fclose(record);
+    return 0;
   }
   if (!strcmp(mode, "stdout")) { for (int i=0;i<4096;i++) putchar('x'); return 0; }
   if (!strcmp(mode, "stderr")) { for (int i=0;i<4096;i++) fputc('x', stderr); return 0; }

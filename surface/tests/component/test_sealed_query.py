@@ -168,7 +168,15 @@ class SealedQueryControls(unittest.TestCase):
 
     def test_timeout_cleans_orphan_pipe_writer_after_group_leader_exits(self):
         self.provider.write_text('orphan\n')
-        with self.capture() as query:
+        launch = subprocess.Popen
+
+        def start_orphan(*args, **kwargs):
+            process = launch(*args, **kwargs)
+            # The leader records its child and exits. Preserve its PID for killpg.
+            os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT)
+            return process
+
+        with self.capture() as query, patch.object(subprocess, 'Popen', start_orphan):
             with self.assertRaises(QueryUnavailable) as error: query.snapshot(self.provider,cwd=self.directory,seconds=0.2)
             self.assertEqual(error.exception.reason,'query-timeout')
         child=int(Path(str(self.provider)+'.child').read_text())
