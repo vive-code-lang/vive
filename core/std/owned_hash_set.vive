@@ -248,22 +248,16 @@ namespace set
     pack cursor ..
 
   pub fn cursor_next<K> take cursor -> visit:HashSetVisit<K> ! cursor
-    let set, cells, meta, mask top free, key
-    unpack cursor set i
-    unpack set ..
-    scan:
-    let pos:word
-    if i < top
-      pos = i
-      i++
-      slots.take cells pos key else scan
-      pack set ..
-      pack cursor set i
-      pack visit cursor pos key
-      return
-    pack set ..
-    pack cursor set i
-    fail
+    let key, slot
+    with move cursor as ..
+      with edit set as ..
+        while true
+          guard next < top
+          slot = next
+          next++
+          if try slots.take(cells, slot, key) break
+      pack cursor ..
+      pack visit ..
 
   pub fn visit_close<K>(take visit:HashSetVisit<K>) -> cursor ! visit
     with move visit as cursor pos ..
@@ -320,80 +314,44 @@ namespace set
     unpack scan ..
 
 # Lazy binary operations keep both arenas alive. The first pass visits the
-# left set; union and symmetric difference then visit right-only keys.
-pub opaque record HashSetAlgebra<K> active:HashSetCursor<K> other:HashSet<K> mode phase:word
-pub opaque record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K> mode phase:word
-
-namespace set
-  arithmetic wrapping
-  fn algebra_open<K> take left right, mode -> iter ! left right
-    let cur:HashSetCursor<K>
-    invoke cursor left cur?
-    let copy phase:word
-    copy, phase = mode, 0
-    pack iter cur right copy phase
-
-  fn visit_in<K>(edit item:HashSetVisit<K>, edit other:HashSet<K>) -> found
-    with edit item as cur pos ..
-      invoke contains other key found?
+# left set. Union and symmetric difference then visit right-only keys (mode 4).
+pub opaque record HashSetAlgebra<K> active:HashSetCursor<K> other:HashSet<K> mode:word
+pub opaque record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K> mode:word
 
 namespace set_algebra
   arithmetic wrapping
   pub fn next<K> take iter -> visit:HashSetAlgebraVisit<K> ! iter
-    let first:HashSet<K>, found, item:HashSetVisit<K>
-    with move iter as cur ..
-      scan:
-      invoke set_cursor_next cur item else boundary
-      if mode == 0
-        guard phase != 0 else emit
-      invoke set_visit_in .. else broken_item
-      if mode == 1
-        guard found == 1 -> emit, skip
-      guard found != 0 else emit
-      skip:
-      drop(found)
-      invoke set_visit_close item cur else broken_item
-      goto scan
-      emit:
-      pack visit ..
-      return
-      boundary:
-      guard phase == 0 else exhausted
-      if mode != 0
-        guard mode == 3 else exhausted
-      invoke set_cursor_close cur first else broken_cur
-      invoke set_cursor other cur else broken_switch
-      move first other
-      phase = 1
-      goto scan
-      exhausted:
-      fail
-      broken_item:
-      fault()
-      broken_cur:
-      fault()
-      broken_switch:
-      fault()
+    with move iter as ..
+      while true
+        # Union accepts every left key. Intersection accepts matches.
+        # The other passes accept keys absent from the opposite set.
+        while try invoke set_cursor_next(active, item)
+          if mode == 0 || set_contains(&other, &item.key) == (mode == 1)
+            pack visit ..
+            return
+          if !try invoke set_visit_close(item, active) then fault()
+        guard mode == 0 || mode == 3
+        left := set_cursor_close(move active)
+        active = set_cursor(move other)
+        move left other
+        mode = 4
 
   pub fn visit_close<K>(take visit:HashSetAlgebraVisit<K>) -> iter ! visit
-    let cur:HashSetCursor<K>
     with move visit as ..
-      invoke set_visit_close item cur?
-      pack iter cur ..
+      active := set_visit_close(move item)?
+      pack iter ..
 
   pub fn close<K> take iter -> left right ! iter
-    with move iter as cur ..
-      if phase == 0
-        invoke set_cursor_close cur left?
-        move other right
-        return
-      invoke set_cursor_close cur right?
-      move other left
+    with move iter as ..
+      unpack active ..
+      if mode == 4 return move other, move set
+      return move set, move other
 
 static for (kind, value) in [(set_union, 0), (set_intersection, 1), (set_difference, 2), (set_symmetric_difference, 3)]
   pub fn kind<K> take left right -> iter ! left right
+    active := set_cursor(move left)
     mode := value
-    invoke set_algebra_open left right mode iter?
+    pack iter active right mode
 
 namespace set
   # Exactly count slots below left.top are occupied. Stop at the last key.
