@@ -53,6 +53,38 @@ pub fn caller(data:mutbytes, n:word):word
             assert observe(fn, (c.c_uint8 * 16)(), 16, n)[0] == expected
         self.check_framed("sourceOwnership", "selectedExecution")
 
+    def test_range_queries_capture_the_cut_and_share_mutable_bytes(self):
+        fn = self.export("""fn choose(edit i:word):u8
+  i +%= 1
+  return 4
+pub fn caller(data:mutbytes, val n:word):word
+  on fail return 90
+  keys:u8[4] := [4,2,3,4]
+  bytes.equal(same, data[..n], data[..n])
+  if try slice.rfind_byte(last, keys[n..], choose(edit n)?)
+    keys[0] = u8(n)?
+    return same + n * 10 + last
+  return 77
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 6)(*range(6))
+        assert [observe(fn, data, 6, n)[0] for n in range(6)] == [14, 23, 32, 41, 77, 90]
+        self.check_framed("sourceOwnership", "selectedExecution")
+
+    def test_copy_from_a_slice_releases_the_source_loan(self):
+        fn = self.export("""pub fn caller(n:word):word
+  on fail return 88
+  data:word[4] := [1,2,3,4]
+  using rows := buffer.init<word>(4)?
+  buffer.extend_from_slice(rows, data[..])?
+  buffer.copy_from_slice(rows, 0, n, data[4-n..])?
+  data[0] = 9
+  return rows[0]
+""", [WORD])
+        assert [observe(fn, n)[0] for n in range(6)] == [1, 4, 3, 2, 1, 88]
+        self.check_framed("sourceOwnership", "selectedExecution")
+        self.source.write_text(self.source.read_text().replace("data[4-n..]", "rows[..n]"))
+        self.assert_rejected([VIVE, "check", self.source], "live read", "rows")
+
     def test_view_write_promotes_an_octet_and_materializes_a_word(self):
         fn = self.export("""pub fn caller(data:mutbytes, n:word):word
   let rows:mutview<word>

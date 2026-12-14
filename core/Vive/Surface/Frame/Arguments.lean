@@ -43,8 +43,18 @@ def StorageInputs.signature (p : StorageInputs) : Callable :=
 @[inline] def Callable.detachesValue (c : Callable) (f : Source.Formal) : Bool :=
   c.captureMode f == .edit || c.consumesValue f
 
-private def itemType? (v : Callables.InputViews) (search : Bool) (store : String) : Option String := do
-  if search then return "u8"
+private inductive FinalInput where
+  | place | offer | value | octet
+  deriving BEq
+
+private def finalInput (op : String) : FinalInput :=
+  match op with
+  | "buffer.put" | "slots.put" | "compact.keep" | "prefix.put" | "slots.fill" | "cell.new" => .offer
+  | "array.fill" | "buffer.repeat" | "view.write" => .value
+  | _ => if octetSearch op then .octet else .place
+
+private def itemType? (v : Callables.InputViews) (item : FinalInput) (store : String) : Option String := do
+  if item == .octet then return "u8"
   match ← v.calls.storageType? (← v.lookup store) with
   | .array _ e | .arrayPrefix _ e | .view true e | .ref (.destinations e) => return v.calls.spelling e
   | ty => v.calls.residentResult? .take ty
@@ -56,7 +66,7 @@ private def scalarRead? (v : Callables.InputViews) (name : String) : Option Stri
   return ty
 
 /-- A simple place can still require a scalar read or promotion. -/
-private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem transfer search : Bool) : Bool := Id.run do
+private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (item : FinalInput) : Bool := Id.run do
   let mut path := ""
   for i in [cursor.pos+2:cursor.tokens.size:2] do
     let t := cursor.tokenAt (i-1)
@@ -67,29 +77,17 @@ private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem t
     let next := (cursor.tokenAt i).text
     if next == "." then continue
     if next == ")" then
-      if withItem && (key.front.isDigit || path != key) then return true
-      if transfer then return false
+      if item != .place && (key.front.isDigit || path != key) then return true
+      if item == .offer then return false
       let some ty := scalarRead? v path | return false
-      return !withItem || itemType? v search (cursor.tokenAt (cursor.pos+1)).receiverKey.unquoted.text != some ty
+      return item == .place || itemType? v item (cursor.tokenAt (cursor.pos+1)).receiverKey.unquoted.text != some ty
     if next != "," then return true
-    if (!withItem || i > cursor.pos+2) && (scalarRead? v path).isSome then return true
+    if (item == .place || i > cursor.pos+2) && (scalarRead? v path).isSome then return true
     path := ""
   return false
 
-/-- Read each value with the expression grammar. Other places and
-    layout names keep their issuing scope. -/
-private def storageInputs? (v : Callables.InputViews) (op : String) (operand : Parse String) (cursor : Cursor) :
-    Option (StorageInputs × Cursor) := do
-  guard ((cursor.tokenAt cursor.pos).text == "(")
-  let transfer := op == "buffer.put" || op == "slots.put" || op == "compact.keep" ||
-    op == "prefix.put" || op == "slots.fill" || op == "cell.new"
-  let search := op == "slice.find_byte" || op == "slice.rfind_byte"
-  let withItem := transfer || search || op == "array.fill" || op == "buffer.repeat" || op == "view.write"
-  guard (compoundRow v cursor withItem transfer search)
-  let s ← Source.StorageOp.catalog.get op
-  let borrowing := referenceQuery op
-  let forms := s.families.filter fun f => f.verbs.contains op &&
-    (withItem || borrowing || f.args.contains .word || f.extra == some .word)
+private def expressionRow? (op : String) (cursor : Cursor) (forms : List Source.StorageOp.Family) :
+    Option (Array (Nat × Expr) × List Source.StorageOp.Role × Cursor) := do
   guard (!forms.isEmpty)
   let read : Parse (Nat × Expr) := do
     let pos := (← get).pos
@@ -97,25 +95,49 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
   let .ok args rest := (Surface.take *> Parser.arguments read) cursor | none
   let form ← forms.find? fun f => f.args.length == args.size || (f.extra.isSome && f.args.length < args.size)
   let roles := form.args ++ form.extra.elim [] (List.replicate (args.size-form.args.length))
+  return (args,roles,rest)
+
+/-- Read each value with the expression grammar. Other places and
+    layout names keep their issuing scope. -/
+private def storageInputs? (v : Callables.InputViews) (op : String) (operand : Parse String) (cursor : Cursor) :
+    Option (StorageInputs × Cursor) := do
+  guard ((cursor.tokenAt cursor.pos).text == "(")
+  let item := finalInput op
+  guard (compoundRow v cursor item)
+  let s ← Source.StorageOp.catalog.get op
+  let borrowing := referenceQuery op
+  let sequence := sliceQuery op || op == "slice.get" || op == "span.load" || op == "span.len" ||
+    op == "buffer.copy_from_slice" || op == "buffer.extend_from_slice"
+  let forms := s.families.filter fun f => f.verbs.contains op &&
+    (item != .place || borrowing || sequence || (s.group == .byte && f.args.contains .view) ||
+      f.args.contains .word || f.extra == some .word)
+  let (args,roles,rest) ← expressionRow? op cursor forms
   let mut tokens := Array.emptyWithCapacity args.size
   let mut values := []
   for (pos,e) in args, role in roles do
     let i := tokens.size
     let t := cursor.tokenAt pos
-    let item := withItem && i+1 == args.size
-    if role == .word || item || (borrowing && i > 0) then
+    let final := item != .place && i+1 == args.size
+    let window := (e matches .window ..) && ((role == .view && s.group == .byte) || (sequence && role == .place))
+    let lent := i > 0 && (borrowing || window)
+    if role == .word || final || lent then
       tokens := tokens.push t
-      let field : Source.Formal := if item then
-        let ty := itemType? v search tokens[0]!.text
-        let mode := if transfer then offerMode v e else .value
+      let field : Source.Formal := if final then
+        let ty := itemType? v item tokens[0]!.text
+        let mode := if item == .offer then offerMode v e else .value
         { name := "item", type := ty, live := true, mode }
-      else if borrowing then { name := "ref" ++ toString i, type := none, live := true, mode := .read }
+      else if lent then
+        let ty := if role == .view then some "bytes" else if !window then none else do
+          let .window parent .. := e | none
+          let src ← v.shapes.placeEvidence v.lookup parent
+          return (← v.calls.window? src false).2
+        { name := "ref" ++ toString i, type := ty, live := true, mode := .read }
       else { name := "word" ++ toString i, type := some "word", live := true, mode := .value }
       values := (field,i,e) :: values
     else
       let .ok key _ := operand {cursor with pos} | none
       tokens := tokens.push {t with text := key}
-  return (⟨tokens,values.reverse,transfer⟩,rest)
+  return (⟨tokens,values.reverse,item == .offer⟩,rest)
 
 def readPrimitive (views : Callables.InputViews) (op : String) (operand : Parse String) :
     Parse ((List String × List Token) ⊕ StorageInputs) := do

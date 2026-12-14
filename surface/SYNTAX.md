@@ -286,6 +286,12 @@ In `if try slice.find_byte(at, part, u8(n)?)`, an absent byte takes
 the false branch. An out-of-range `n` propagates failure before the
 search. Use `slice.rfind_byte` for the last occurrence.
 
+Pass a range directly to a query or copy. For example,
+`slice.find_byte(at, keys[start..], 42)?` gives the index within
+the range. The query can introduce `at` as a word. Use
+`buffer.extend_from_slice(dst, rows[..n])?` to append the first
+`n` elements of a separate sequence.
+
 Use `buffer.put(dst, owner.from(x)?)?` to append a computed offer, or
 `slots.put(dst, i, item)?` to fill a vacant slot. Refusal keeps a named
 offer and disposes of a temporary. `buffer.put(dst, dst.len)?` appends

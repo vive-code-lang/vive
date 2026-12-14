@@ -1840,6 +1840,16 @@ hyphenated name in this position. A named value stays live. In
 and an absent byte takes the false branch.
 [Typed view writes and octet searches](../../core/tests/integration/source_forms/logical_calls/packed.py)
 
+A read-only byte-view input can be a range such as `src[first..stop]`.
+Slice length, reads, equality and searches, span length and loads,
+and the sources of `buffer.copy_from_slice` and `buffer.extend_from_slice`
+accept ranges too. Word queries can introduce their result.
+Indices are relative to the range. Its bounds are read once before
+later inputs. Failure to open it reaches the enclosing handler.
+A shared range keeps its lender borrowed through the last use of any
+reference from `slice.get`. Two shared byte ranges can overlap even
+when their parent is mutable. A buffer cannot copy from its own live slice.
+
 A byte layout's extent is a word constant in expressions. In
 `bytes.write(dst, Header.tag, Header.extent + n)?`, the selector
 names the field. A layout written in a fragment resolves in the

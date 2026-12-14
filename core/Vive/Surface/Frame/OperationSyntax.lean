@@ -256,14 +256,19 @@ def simpleDestination (dst : String) : Bool :=
 
 def referenceQuery (op : String) := op == "ref.cmp" || op == "ref.eq" || op == "ref.hash"
 
+def octetSearch (op : String) := op == "slice.find_byte" || op == "slice.rfind_byte"
+
+def sliceQuery (op : String) :=
+  octetSearch op || op == "slice.read" || op == "slice.len" || op == "slice.equal" || op == "slice.eq_words"
+
 /-- Number of implicit word destinations in the logical operation spelling. -/
 def wordResults : String → Nat
   | "divmod" => 2
   | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi"
   | "bytes.load" | "bytes.read" | "span.load"
-  | "view.len" | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
-  | "compact.len" | "slots.capacity" | "buffer.capacity" | "slice.equal" => 1
-  | op => if referenceQuery op || (Source.LayoutQuery.fromOp? op).isSome || op.startsWith "select." ||
+  | "view.len" | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "owner.len"
+  | "compact.len" | "slots.capacity" | "buffer.capacity" | "bytes.equal" => 1
+  | op => if referenceQuery op || sliceQuery op || (Source.LayoutQuery.fromOp? op).isSome || op.startsWith "select." ||
       (Core.IR.LaneOp.parse? op).isSome then 1 else 0
 
 /-- A fresh destination receives the shape selected by the operation.

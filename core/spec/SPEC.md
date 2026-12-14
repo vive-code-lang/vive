@@ -1150,6 +1150,10 @@ view's element type. For `slice.find_byte` and `slice.rfind_byte`,
 the searched byte reaches Core in a `u8` place. These instructions
 read the value and leave its place live.
 
+A range supplied to a Surface storage query or slice copy reaches
+Core as a checked span, slice or shared byte view. Its loan follows
+the same lifetime and overlap rules as a named input.
+
 Surface can prepare a computed offer in a fresh place before `buffer.put`,
 `slots.put`, `prefix.put`, `compact.keep`, `cell.new` or `slots.fill`. A slot index
 used across preparation retains its earlier value. Success transfers the
