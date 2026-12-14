@@ -1747,13 +1747,6 @@ the modeled entry accepts exactly the finite inputs whose integer
 part fits the destination. Here 7.75 returns 7 and 0.75 refuses
 because the interval starts at 1. Refusal leaves caller storage unchanged.
 
-For a Boolean result, try
-`./vive coverage core/tests/integration/compatibility/1.0/parity.vive even`.
-The [worker](../tests/integration/compatibility/1.0/parity.vive)
-stages a C `bool`. The public result pointer designates a `uint64_t`.
-[`Behavior.boolean`](../../proofs/lean/ViveProofs/Exports/Floating/Invoke.lean)
-gives the stored value on success, either zero or one.
-
 For checked scalar arithmetic, try
 `./vive coverage surface/tests/numeric/full-word/candidate.vive add`.
 On overflow the [worker](../../surface/tests/numeric/full-word/candidate.vive)
@@ -1765,6 +1758,20 @@ The wrapper checks the declared integer interval before the worker runs.
 The [interval proof](../../proofs/lean/ViveProofs/Renderer/Objects/Public.lean)
 interprets each input in its C carrier, including the sign bit. A failed
 check returns false without publishing a result.
+
+For [`eager_and`](../../surface/tests/numeric/bitwise/candidate.vive),
+the division by zero faults before the bitwise operation. The reader
+checks the emitted jump to the fault path. If a scalar statement or
+return has lost its label, the
+[reachability proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Access.lean)
+must rule out every incoming edge.
+
+For a Boolean result, try
+`./vive coverage core/tests/integration/compatibility/1.0/parity.vive even`.
+The [worker](../tests/integration/compatibility/1.0/parity.vive)
+stages a C `bool`. The public result pointer designates a `uint64_t`.
+[`Behavior.boolean`](../../proofs/lean/ViveProofs/Exports/Floating/Invoke.lean)
+gives the stored value on success, either zero or one.
 
 The [object wrapper](../Vive/C/Objects/Public/Parser.lean) applies the
 same rule at each Boolean position. The [mixed tuple](../../proofs/lean/checks/ViewC.lean)

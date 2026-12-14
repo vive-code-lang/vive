@@ -48,6 +48,19 @@ private theorem resolve (st : Match ctx base m s c) (types : IntTypes ctx op x y
     (fun _ h => argument st types.2.2.1 ry h op.dst.rep (right_domain ctx op y))
   exact ⟨a,b,eq,⟨x₂,y₂⟩,x₁,y₁⟩
 
+theorem zeroDivisor (bad : ZeroDivisor op y)
+    (ran : runOp policy s m (.scalar dst (.integer op x y)) = .ok out) : out = ⟨false,s,m⟩ := by
+  have zero : op.src.decode 0 = 0 := by
+    generalize op.src = r
+    obtain ⟨sign,width⟩ := r
+    cases sign <;> cases width <;> decide
+  obtain ⟨rfl,kind⟩ := bad
+  have cases_ : op.fn = .div ∨ op.fn = .rem := by split at kind <;> simp_all
+  have lit : readInteger s (.lit 0) = .ok 0 := rfl
+  cases a : readInteger s x <;> rcases cases_ with kind | kind <;>
+    simp [runOp,scalarResult,a,lit,IntOp.eval,kind,zero,bind,Except.bind,pure,Except.pure] at ran
+  all_goals exact ran.symm
+
 theorem output (h : (ctype k).Fits n) : Normal k (intWord n) := by
   cases k with
   | flag => rcases (boolean_fits n).mp h with e|e <;> subst n <;> decide
@@ -74,6 +87,9 @@ theorem integer (h : Match ctx base m s c) (rule : Integral ctx op x y dst yes n
     (ran : runOp policy s m (.scalar dst (.integer op x y)) = .ok out) :
     Follows ctx base m c (some dst) out yes no (block.eval ctx.vars c m.regions base) := by
   cases rule with
+  | zero bad =>
+    cases zeroDivisor bad ran
+    exact ⟨_,rfl,h,id,.same⟩
   | checked types same cert =>
     obtain ⟨a,b,rfl,⟨left,right⟩,_⟩ := resolve h types cert.inputs ran
     have target := (operands cert.inputs).2.2

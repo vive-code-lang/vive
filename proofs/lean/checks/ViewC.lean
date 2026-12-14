@@ -497,6 +497,8 @@ run_cmd
   checkObject "add" "domain Small = -32..=31\narithmetic trap\npub fn add(a b:Small):Small => a + b"
     [("(x1) <", "(x0) <"), ("(x1) > ((int64_t)(UINT64_C(31)))", "(x1) > ((int64_t)(UINT64_C(32)))"),
      ("vv_rt_p_0(&x0, &x1, &x2) != 1", "!vv_rt_p_0(&x0, &x1, &x2)")]
+  checkObject "eager" "domain Word = word\narithmetic trap\npub fn eager(n:Word):Word => 0 & (n / 0)"
+    [("L0: goto L3;", "L0: goto L2;"), ("goto F0;", "return false;")]
   checkObject "flag"
     "pub fn flag(src:view<bool>, i:word, tag:i16) -> before:word active:bool after:i16
   found := src[i]

@@ -50,6 +50,9 @@ private def byteWindow (w : Worker) (ts : Tokens) : Option Block := do
 def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Option Block := do
   if let some f := Parser.fragment tokens then
     if let some op := (infer reg w f).bind (compile · f) then return .object op
+  -- A folded refusal jumps over a statement whose label was removed.
+  if let some (dst,tail) := Scalar.Parser.jump tokens then
+    if !tail.isEmpty && (parsePlain tail).isSome then return .jump dst
   parsePlain tokens <|> comparison tokens <|> byteWindow w tokens
 
 structure Support where

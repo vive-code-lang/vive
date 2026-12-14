@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Machine.Scope
+import Vive.Core.Native.ObjectC.Machine.Integers
 import Vive.Core.Native.ViewC.Group.Access
 import Vive.Core.Native.ViewC.Packed
 import Vive.Core.Native.ScalarC.Words
@@ -31,6 +31,7 @@ abbrev ensured (plan : AccessPlan p root q) (pc : Nat) (op : Core.Op) :=
 
 def decided? (plan : AccessPlan p root q) (pc y n : Nat) : Core.Op → Option Nat
   | .cmp f x z => ScalarC.Workers.decided plan.stored pc f x z y n
+  | .scalar _ (.integer op _ z) => if Machine.ZeroDivisor op z then some n else none
   | _ => none
 
 def avoids (plan : AccessPlan p root q) (dst pc : Nat) : Instr → Prop
@@ -41,7 +42,7 @@ def avoids (plan : AccessPlan p root q) (dst pc : Nat) : Instr → Prop
 instance : Decidable (avoids plan dst pc ins) := by unfold avoids; split <;> infer_instance
 
 /-- A destination can lose its label if every incoming edge is
-    excluded by a checked packed access or a decided comparison. -/
+    excluded by a checked access, a comparison or a literal zero divisor. -/
 abbrev excluded (plan : AccessPlan p root q) (dst : Nat) :=
   dst ≠ 0 ∧ ∀ row ∈ q.code.toList.zipIdx, avoids plan dst row.2 row.1
 

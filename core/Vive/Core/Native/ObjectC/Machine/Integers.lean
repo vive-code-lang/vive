@@ -33,7 +33,10 @@ abbrev IntTypes (s : Scope) (op : IntOp) (x y : Arg) (i : Nat) (k : Storage) :=
 
 def physicalType (op : IntOp) := if op.fn.compares then Storage.flag else .integer op.dst.rep
 
+abbrev ZeroDivisor (op : IntOp) (y : Arg) := y = .lit 0 ∧ (op.fn matches .div | .rem)
+
 inductive Integral (s : Scope) (op : IntOp) (x y : Arg) (dst : Nat) (yes no : String) : Block → Prop where
+  | zero (bad : ZeroDivisor op y) : Integral s op x y dst yes no (.jump no)
   | checked (types : IntTypes s op x y dst (.integer op.dst.rep))
       (same : op.fn == .cast ∨ op.src = op.dst.rep)
       (cert : ScalarC.Certificate s.homes op x y dst yes no (some f)) : Integral s op x y dst yes no (.fragment f)
@@ -43,6 +46,8 @@ inductive Integral (s : Scope) (op : IntOp) (x y : Arg) (dst : Nat) (yes no : St
 
 def integral (s : Scope) (op : IntOp) (x y : Arg) (dst : Nat) (yes no : String) :
     (b : Block) → Option (PLift (Integral s op x y dst yes no b))
+  | .jump label =>
+    if h : ZeroDivisor op y ∧ no = label then some ⟨by rw [←h.2]; exact .zero h.1⟩ else none
   | .fragment f => do
     if ok : IntTypes s op x y dst (.integer op.dst.rep) ∧ (op.fn == .cast ∨ op.src = op.dst.rep) then
       return ⟨.checked ok.1 ok.2 (← ScalarC.certify? s.homes op x y dst yes no (some f))⟩

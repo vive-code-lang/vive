@@ -99,12 +99,16 @@ theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p r
       rename_i dst edge
       unfold decided? at edge
       split at edge <;> try contradiction
-      subst_vars
-      obtain ⟨x,left,more⟩ := Result.bind_ok ran
-      obtain ⟨v,right,done_⟩ := Result.bind_ok more
-      cases done_
-      have same := Renderer.Words.decided_edge plan.stored prior.toRaw edge left right
-      simp [same] at chosen
+      · subst_vars
+        obtain ⟨x,left,more⟩ := Result.bind_ok ran
+        obtain ⟨v,right,done_⟩ := Result.bind_ok more
+        cases done_
+        have same := Renderer.Words.decided_edge plan.stored prior.toRaw edge left right
+        simp [same] at chosen
+      · split at edge <;> try contradiction
+        subst_vars
+        cases zeroDivisor (by assumption) ran
+        simp_all
     rcases no with no | ⟨kind,pos,fit⟩
     · split at yes <;> simp_all
     have good := succeeds kind (Renderer.Views.Group.positionOnPath plan found saved (.lift prior) size pos)
