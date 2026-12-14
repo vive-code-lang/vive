@@ -1,37 +1,15 @@
 pub opaque record WindowCursor<T> anchored T[] offset:word
 
-pub proc window_begin<T> in view:slice<T> index:word pos?:WindowCursor<T>@view ok = pos err =
-  locals n:word offset:word
-  slice.len n view
-  le index n else miss
-  set offset index
-  pack pos offset
-  return ok
-miss:
-  return err
-end
+pub fn window_begin<T> view:T[], index:word -> pos:WindowCursor<T>@view
+  guard index <= view.len
+  return WindowCursor(index)
 
-# The cursor is returned intact at EOF. A successful item borrows the original
-# slice independently of the cursor.
-pub proc window_next<T> in view:slice<T> pos:WindowCursor<T>@view item?:ref<T>@view ok = item err =
-  locals offset:word
-  unpack pos offset
-  slice.get item view offset else eof
-  add offset offset 1
-  pack pos offset
-  return ok
-eof:
-  pack pos offset
-  return err
-end
+# At EOF the cursor keeps its offset. An item can outlive the cursor.
+pub fn window_next<T> view:T[] edit pos:WindowCursor<T>@view -> item:&T@view
+  with edit pos as offset
+    item = &view[offset]
+    offset +%= 1
 
-# A position associated with the input can also be returned on refusal.
-pub proc window_inverted<T> in view:slice<T> pos?:WindowCursor<T>@view ok view err view pos
-  locals zero:word
-  set zero 0
-  call window_begin<T> view zero pos -> made absent
-made:
-  return err
-absent:
-  return ok
-end
+# An exact view also anchors a result on refusal.
+pub fn window_inverted<T> view:T[] ! pos:WindowCursor<T>@view
+  if try invoke window_begin(view, 0, pos) then fail

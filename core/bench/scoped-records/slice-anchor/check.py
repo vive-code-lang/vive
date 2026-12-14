@@ -27,26 +27,24 @@ def accepted(args, **kw):
 def misuse_cases(tmp):
     lib = (HERE / 'windows.vive').read_text()
     source = (HERE / 'probe.vive').read_text()
-    next_call = 'call window_next<word> view moved item'
+    next_call = 'window_next(view, edit moved)'
+    transfer = '  using on fail moved:WindowCursor<word>@view := move pos'
+
+    def before_move(step):
+        return source.replace(transfer, '  ' + step + '\n' + transfer)
+
     mutations = [
         ('identical-sibling', source.replace(next_call, next_call.replace('view', 'sibling')), 'different view'),
         ('backing-parent', source.replace(next_call, next_call.replace('view', 'parent')), 'different view'),
-        ('joined-origin', source.replace('view pos item else bad_pos', 'left pos item else bad_pos'), 'different view'),
+        ('joined-origin', source.replace('window_next(view, edit pos)', 'window_next(left, edit pos)'), 'different view'),
         ('move-to-sibling', source.replace('moved:WindowCursor<word>@view', 'moved:WindowCursor<word>@sibling'), 'different view'),
-        ('drop-live-view', source.replace('  move pos moved', '  drop view\n  move pos moved'), 'has a live read'),
-        ('replace-live-view', source.replace('  move pos moved', '  slice.open view parent 0 0 else bad_sibling\n  move pos moved'), 'has a live read'),
-        ('use-after-drop', source.replace('  move pos moved', '  drop pos\n  move pos moved'), 'is not definitely live'),
-        ('private-forgery', source.replace('  move pos moved', '  unpack pos x\n  pack pos x\n  move pos moved'), 'private'),
+        ('drop-live-view', before_move('drop view'), 'has a live read'),
+        ('replace-live-view', before_move('view = parent[..0]'), 'has a live read'),
+        ('use-after-drop', before_move('drop pos'), 'is not definitely live'),
+        ('private-forgery', before_move('let x:word\n  unpack pos x\n  pack pos x'), 'private to its module'),
+        ('call-rebind', before_move('invoke subslice(parent, view)?') +
+         '\nfn subslice<T> src:T[] -> child:T[]@src => src[..0]\n', "'view' must be vacant"),
     ]
-    # A call with a vacant returned slice cannot use the cursor's live view as its result.
-    sub = """
-proc subslice<T> in src:slice<T> child?:slice<T>@src ok = child err =
-  slice.open child src 0 0 ?
-  return ok
-end
-"""
-    mutations.append(('call-rebind', source.replace('  move pos moved',
-        '  call subslice<word> parent view else bad_sibling\n  move pos moved') + sub, "'view' must be vacant"))
     for name, code, reason in mutations:
         (tmp / 'windows.vive').write_text(lib)
         path = tmp / (name + '.vive')
@@ -56,12 +54,9 @@ end
     declarations = [
         ('borrowed-field', 'record Bad<T> field:T[]', 'borrowed slice cannot be stored'),
         ('borrowed-element', 'record Bad<T> items:buffer<T[]>', 'borrowed slice cannot be stored'),
-        ('borrowed-anchor-element', 'opaque record Bad<T> anchored slice<ref<T>> offset:word', 'borrowed reference cannot be stored'),
+        ('borrowed-anchor-element', 'opaque record Bad<T> anchored &T[] offset:word', 'borrowed reference cannot be stored'),
         ('stored-position', 'record Bad<T> item:WindowCursor<T>', 'cannot be stored'),
-        ('borrowed-parameter-rebind', """proc rebind in view:slice<word> ok = err =
-  slice.open view view 0 0 ?
-  return ok
-end""", 'borrowed parameter cannot be rebound'),
+        ('borrowed-parameter-rebind', "fn rebind view:word[]\n  view = view[..0]", 'borrowed parameter cannot be rebound'),
         ('repeated-paired-field', 'opaque record Bad<T> paired left left left:WindowCursor<T> right:WindowCursor<T>', 'paired record requires'),
     ]
     for name, declaration, reason in declarations:
@@ -70,8 +65,9 @@ end""", 'borrowed parameter cannot be rebound'),
         p = run([TOOLS / 'vive', 'check', path])
         assert p.returncode == 1 and reason in p.stderr, (name, reason, p.stderr)
     entry = tmp / 'host.vive'
-    entry.write_text('import windows (WindowCursor, window_begin)\npub proc boundary in view:slice<word> pos?:WindowCursor<word>@view ok = pos err =\n'
-                     '  locals start:word\n  set start 0\n  call window_begin<word> view start pos ?\n  return ok\nend\n')
+    entry.write_text('import windows (WindowCursor, window_begin)\n'
+                     'pub fn boundary view:word[] -> pos:WindowCursor<word>@view\n'
+                     '  return window_begin(view, 0)?\n')
     accepted([TOOLS / 'vive', 'check', entry])
     refused = run([TOOLS / 'nativeC', 'export', entry, 'boundary', 'vive_boundary'])
     assert refused.returncode == 1 and not refused.stdout and 'WindowCursor' in refused.stderr, refused.stderr
@@ -93,11 +89,12 @@ def file_cases(tmp, cc, flags):
 
     src = client.read_text()
     (tmp / 'file.vive').write_text(library.read_text())
-    for name, statement in [('drop', 'drop pos\n  jump done'), ('fault', 'fault')]:
+    acquired = src.split('    if !try invoke end_file')[0]
+    for name, statement in [('drop', 'drop pos'), ('fault', 'fault()')]:
         bad = tmp / (name + '-live-file.vive')
-        bad.write_text(src.replace('call end_file view pos refused -> done pending', statement))
+        bad.write_text(acquired + '    ' + statement + '\n  return 1\n')
         result = run([TOOLS / 'vive', 'check', bad])
-        assert result.returncode == 1 and "'ReadPosition' has no implicit disposer" in result.stderr, result.stderr
+        assert result.returncode == 1 and "ReadPosition' has no implicit disposer" in result.stderr, result.stderr
     return trace
 
 def main(args):
