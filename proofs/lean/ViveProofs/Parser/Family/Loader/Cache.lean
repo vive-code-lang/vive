@@ -66,12 +66,13 @@ theorem lexical (views : HashMap String FrameInterface) (calls : Option Procedur
 
 theorem bound {start : Files}
     (bind_ : start.bindFrameImports focus seed symbol types codes templates retain = .ok result) :
-    ∃ f, start.bindFileNames symbol = .ok f ∧
+    let symbols := start.symbolsFor symbol
+    ∃ f, start.bindFileNames symbols = .ok f ∧
       ((callers f focus seed = [] ∧ result = f) ∨
-       (callers f focus seed ≠ [] ∧ ∃ plan, f.planHeaders (callers f focus seed) templates codes types symbol = .ok plan ∧
+       (callers f focus seed ≠ [] ∧ ∃ plan, f.planHeaders (callers f focus seed) templates codes types symbols = .ok plan ∧
           Installed plan result.preparedFrames ∧
           ∃ (p : HeaderProviders) (files : Files) (calls : Option ProcedureIndex),
-            result.frameImports = attached (p.imports files plan seed symbol) calls)) := by
+            result.frameImports = attached (p.imports files plan seed symbols) calls)) := by
   unfold Files.bindFrameImports at bind_
   obtain ⟨linked,names,h⟩ := bind_ok bind_
   unfold Files.bindHeaders at h

@@ -67,11 +67,11 @@ structure HeaderPlan where
 def Files.planHeaders (files : Files) (callers : List String)
     (templates : Surface.Frame.DeclarationFamilies) (codes : Surface.Frame.Codes := {})
     (types : String → Surface.Frame.TypeNames := fun _ => {})
-    (symbol : String → String → String := fun _ n => n) :
+    (symbols : FileSymbols := files.symbolsFor) :
     Except String HeaderPlan := do
   let external := if templates.isEmpty then templates else templates.filter fun _ d => d.signature?.isNone
   let families := (files.templateScopes files.families external).get
-  let expanded ← files.expandHeaders families codes symbol
+  let expanded ← files.expandHeaders families codes symbols
   let files := expanded.files
   let sources := expanded.sources
   let edges := files.dependencies
@@ -104,7 +104,7 @@ private def FileExports.withCall (names : FileExports) (n target : String) (c : 
   {names with procedures := names.procedures.insert n target,protocols}
 
 def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
-    (symbol : String → String → String)
+    (symbols : FileSymbols)
     (sources : List ExpandedSource) (plans : HeaderScopes) : Except String HeaderProviders := do
   sources.foldlM (init := {calls := seed}) fun out input => do
     let file := input.file
@@ -113,7 +113,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     let provider := frame.scope
     let preparedFrames := out.preparedFrames.insert file frame
     let ns := files.names.getD file {}
-    let key := (files.symbolsFor symbol file).get
+    let key := (symbols.get file).get
     let mut own := ns.own
     let mut public_ := ns.published
     for (n,c) in provider.calls.own do
@@ -206,7 +206,7 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
 
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
-    (seed : Surface.Frame.Callables) (symbol : String → String → String) : Std.HashMap String FrameInterface :=
+    (seed : Surface.Frame.Callables) (symbols : FileSymbols) : Std.HashMap String FrameInterface :=
   let headers := providers.headers
   let peerLayouts : Std.HashMap String Surface.Frame.RecordShapes := headers.fold (fun layouts file provider =>
     provider.shapes.peerLayouts.foldl (fun views (peer,decl) =>
@@ -220,7 +220,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let ns := files.names.getD file {}
     let scope : Surface.Frame.FileScope :=
-      {paths,symbolPrefix := (files.symbolsFor symbol file).get "",packageTypes := seed.typeOrigins,
+      {paths,symbolPrefix := (symbols.get file).get "",packageTypes := seed.typeOrigins,
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
        names := ns.procedures,tables := ns.tables}
     let calls := ns.calls (providers.calls.forFile file scope)
@@ -235,7 +235,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
 /-- Publish declarations and prepare the bodies using the resolved
     file scopes. Packages can supply their own module members first. -/
 def Files.bindHeaders (files : Files) (focus : Option String)
-    (seed : Surface.Frame.Callables) (symbol : String → String → String)
+    (seed : Surface.Frame.Callables) (symbols : FileSymbols)
     (types : String → Surface.Frame.TypeNames) (codes : Surface.Frame.Codes)
     (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) :
     Except String Files := do
@@ -243,16 +243,16 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   let callers := files.texts.filterMap fun (file,src) =>
     if includeAll || focus == some file || needsFrameImports src then some file else none
   if callers.isEmpty then return files
-  let plan ← files.planHeaders callers templates codes types symbol
+  let plan ← files.planHeaders callers templates codes types symbols
   let files := plan.files
   -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
-  let providers ← files.readProviders seedCalls symbol plan.sources plan.bindings
+  let providers ← files.readProviders seedCalls symbols plan.sources plan.bindings
   let bound := {providers with calls := providers.calls.bindAliases}
   let files ← files.bindExports providers.own providers.public_ (some bound.calls)
   let files ← providers.compose files
   let providers := {bound with calls := bound.bindCalls files seed,codes := codes.includeDirect bound.codes}
-  let imported := providers.imports files plan seed symbol
+  let imported := providers.imports files plan seed symbols
   let pending := providers.preparedFrames.fold (fun batch file p =>
     if p.inferred.isEmpty then batch else (file,p) :: batch) []
   let (resolved,templates) ← resolveExpressions (imported.getD · {}) pending
@@ -272,8 +272,9 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {})
     (templates : Surface.Frame.DeclarationFamilies := {}) (retainReaderTypes := false) :
     Except String Files := do
-  let files ← files.bindFileNames symbol
-  files.bindHeaders focus seed symbol types codes templates retainReaderTypes
+  let symbols := files.symbolsFor symbol
+  let files ← files.bindFileNames symbols
+  files.bindHeaders focus seed symbols types codes templates retainReaderTypes
 
 /-- Inspect the caller's lexical interface before lowering its implementation.
     Keep the defining scope even when a declaration originates in a template. -/

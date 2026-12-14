@@ -76,18 +76,28 @@ def Files.importsAt (files : Files) (file src : String) : Array (FileImport × S
 /-- Manifest units can share an owner. A standalone file owns its own scope. -/
 def Files.owner (files : Files) (file : String) := files.owners.getD file file
 
-/-- Prepare the relative module prefix once for all members of a file.
+/-- Prepare a shared scope once for each owner, including siblings that
+    name the same manifest unit. -/
+def sharedScopes (owners : List String) (view : String → α) : Analysis.NameIndex α :=
+  if owners.isEmpty then ⟨view⟩ else
+  let cache := owners.foldl (init := ({} : Std.DHashMap String fun n => {v // v = view n})) fun seen n =>
+    if seen.contains n then seen else seen.insert n ⟨view n,rfl⟩
+  ⟨fun n => match cache.get? n with | some hit => hit.val | none => view n⟩
+
+abbrev FileSymbols := Analysis.NameIndex (Analysis.NameIndex String)
+
+/-- Use one physical prefix per imported file throughout header binding.
     Manifest units use their package's symbol mapping. -/
-def Files.symbolsFor (files : Files) (symbol : String → String → String)
-    (file : String) : Analysis.NameIndex String :=
-  if !files.owners.isEmpty then ⟨symbol file⟩ else
-  match files.texts.head? with
-  | none => ⟨id⟩
-  | some (root,_) =>
-    if root == file then ⟨id⟩ else
+def Files.symbolsFor (files : Files) (symbol : String → String → String := fun _ n => n) : FileSymbols :=
+  if !files.owners.isEmpty then ⟨fun file => ⟨symbol file⟩⟩ else
+  match files.texts with
+  | [] => ⟨fun _ => ⟨id⟩⟩
+  | (root,_) :: deps =>
     let dir := (System.FilePath.mk root).parent.getD "."
-    let stem := FileNames.modulePrefix (relativeImport file dir)
-    ⟨(stem ++ ·)⟩
+    sharedScopes (deps.map Prod.fst) fun file =>
+      if root == file then ⟨id⟩ else
+      let stem := FileNames.modulePrefix (relativeImport file dir)
+      ⟨(stem ++ ·)⟩
 
 def Files.planImports (files : Files) : Except String ImportPlan := do
   let mut plan : ImportPlan := {}
@@ -130,13 +140,6 @@ private def receiverAliases (units declarations published : ExportIndex)
       inherent := (inherent.insert key members).insert target members
     return {src with inherent}
 
-/-- Reuse an owner's scope across the source files of a manifest unit. -/
-def siblingScopes {α : Type} (owners : Symbols) (view : String → α) : Analysis.NameIndex α :=
-  if owners.isEmpty then ⟨view⟩ else
-  let cache := owners.fold (init := ({} : Std.DHashMap String fun n => {v // v = view n})) fun seen _ n =>
-    if seen.contains n then seen else seen.insert n ⟨view n,rfl⟩
-  ⟨fun n => match cache.get? n with | some hit => hit.val | none => view n⟩
-
 def ImportScope.names (scope : ImportScope) (units : ExportIndex) (initial own published : FileExports)
     (entryTypes : Symbols) : FileNames :=
   let lexical := (scope.bind units initial).merge own
@@ -174,7 +177,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
   let base := units
   units := files.importPlan.publish units
   units := complete.elim units (receiverAliases units declarations published)
-  let scopes := siblingScopes files.owners fun owner =>
+  let scopes := sharedScopes files.owners.values fun owner =>
     let public_ := units.getD owner {}
     let shared := (base.getD owner {}).merge (internal.getD owner {})
     (public_,shared,public_.merge shared)
@@ -200,13 +203,13 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
 
 /-- Nominal identities are required before reading any procedure signature.
     Revisit generated declarations after expanding the source templates. -/
-def Files.dataExports (files : Files) (symbol : String → String → String)
+def Files.dataExports (files : Files) (symbols : FileSymbols)
     (file : String) (declared : LocalNames.Inventory) : FileExports × FileExports := Id.run do
-  let key := (files.symbolsFor symbol file).get
-  let localKey := if !files.owners.contains file then key else
-    let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."
-    let label := "@" ++ relativeImport file root ++ "#"
-    fun n => key (label ++ n)
+  let key := (symbols.get file).get
+  let label? := if !files.owners.contains file then none else some <| Thunk.mk fun _ =>
+    let dir := (System.FilePath.mk files.texts.head!.1).parent.getD "."
+    "@" ++ relativeImport file dir ++ "#"
+  let localKey := fun n => key (label?.elim n (·.get ++ n))
   -- Qualification must leave invalid spellings for the declaration reader.
   let select := fun (members : LocalNames.Members) (hyphens : Bool) =>
     members.foldl (init := (({}, {}) : Symbols × Symbols)) fun (own,pub) (n,visible,_) =>
@@ -237,24 +240,24 @@ def Files.availableFamilies (files : Files) : Except String FamilyMap :=
       return available.insert file (← Surface.Frame.declarationFamilies file src)
     else return available
 
-def Files.bindData (files : Files) (symbol : String → String → String)
+def Files.bindData (files : Files) (symbols : FileSymbols)
     (changes : Array (String × LocalNames.Inventory)) : Except String Files := do
   if changes.isEmpty then return files
   let mut own := files.names.map fun _ e => e.own
   let mut published := files.names.map fun _ e => e.published
   for (file,data) in changes do
-    let (local_,public_) := files.dataExports symbol file data
+    let (local_,public_) := files.dataExports symbols file data
     own := own.insert file local_
     published := published.insert file public_
   files.bindExports own published
 
 def Files.bindFileNames (files : Files)
-    (symbol : String → String → String := fun _ n => n) : Except String Files := do
+    (symbols : FileSymbols := files.symbolsFor) : Except String Files := do
   if !files.names.isEmpty then return files
   let importPlan ← files.planImports
   let families ← files.availableFamilies
   let inventories := files.texts.toArray.map fun (file,src) => (file,LocalNames.inventory src)
-  ({files with importPlan,families,inventories} : Files).bindData symbol inventories
+  ({files with importPlan,families,inventories} : Files).bindData symbols inventories
 
 abbrev ImportComponents := List (List Nat)
 
@@ -309,10 +312,10 @@ def ImportPlan.byBatch (p : ImportPlan) (groups : List (List String)) : Std.Hash
 /-- Bind the current batch against earlier publications. When any member
     generates declarations, cyclic peers also see their new public names. -/
 def Files.bindGroup (files : Files) (plans : Thunk (Std.HashMap String ImportPlan)) (group : List String)
-    (symbol : String → String → String) (changes : Array (String × LocalNames.Inventory) := #[]) : Files := Id.run do
+    (symbols : FileSymbols) (changes : Array (String × LocalNames.Inventory) := #[]) : Files := Id.run do
   let mut names := files.names
   for (file,data) in changes do
-    let (own,published) := files.dataExports symbol file data
+    let (own,published) := files.dataExports symbols file data
     names := names.alter file fun old => some {old.getD {} with own,published}
   let mut units := files.exports
   for file in group do units := units.insert file (names.getD file {}).published

@@ -89,7 +89,7 @@ theorem requested {files : Files} {key : String} (binding : files.bindFrameImpor
 
 theorem imported_iff {files : Files} (binding : files.bindFrameImports focus seed symbol types = .ok result)
     (member : (file,src) ∈ files.texts) (req : Directive.Requested src)
-    (names : files.bindFileNames symbol = .ok linked) (backed : SourceBacked files) :
+    (names : files.bindFileNames (files.symbolsFor symbol) = .ok linked) (backed : SourceBacked files) :
     (result.frameImports.getD file {}).templates.lookup? name = some d ↔ Scope.Visible linked file name d := by
   obtain ⟨_,set,choice⟩ := bound binding
   cases Except.ok.inj (names.symm.trans set)
@@ -98,7 +98,7 @@ theorem imported_iff {files : Files} (binding : files.bindFrameImports focus see
   have called : file ∈ callers linked focus seed := invoked member req
   rcases choice with ⟨none_,_⟩ | ⟨_,plan,built,_,p,base,calls,views⟩
   · rw [none_] at called; contradiction
-  have issued := published p base plan seed symbol file
+  have issued := published p base plan seed (files.symbolsFor symbol) file
   obtain ⟨keys,env⟩ := scopes built
   rw [←lexical _ calls file,←views,keys,if_pos called,env] at issued
   obtain ⟨scope,found,eq⟩ := Option.map_eq_some.mp issued

@@ -146,7 +146,7 @@ private theorem choice {cond : Prop} [Decidable cond] {l r : Except String α}
 /-- Names either survive the fast path or resolve against the providers
     read from the planned sources, including explicit procedure imports. -/
 def Resolved (start out : Files) (calls : Vive.Surface.Frame.Callables)
-    (symbol : String → String → String) (types : String → Vive.Surface.Frame.TypeNames)
+    (symbol : FileSymbols) (types : String → Vive.Surface.Frame.TypeNames)
     (codes : Vive.Surface.Frame.Codes) (templates : Vive.Surface.Frame.DeclarationFamilies) :=
   out = start ∨ ∃ callers plan providers lexical final_,
     start.planHeaders callers templates codes types symbol = .ok plan ∧
@@ -190,7 +190,8 @@ theorem bound_source (ok : Files.bindFrameImports start focus calls symbol types
   exact (headers ok).2.2.2.2.trans (installed names).2.2
 
 theorem bound_scope (ok : Files.bindFrameImports start focus calls symbol types codes templates retain = .ok out) :
-    ∃ linked, start.bindFileNames symbol = .ok linked ∧ Resolved linked out calls symbol types codes templates ∧
+    let symbols := start.symbolsFor symbol
+    ∃ linked, start.bindFileNames symbols = .ok linked ∧ Resolved linked out calls symbols types codes templates ∧
       out.texts = start.texts ∧ out.dependencies = start.dependencies ∧ out.aliases = start.aliases := by
   unfold Files.bindFrameImports at ok
   obtain ⟨linked,names,ok⟩ := bind_ok ok

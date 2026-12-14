@@ -90,7 +90,7 @@ def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (fil
     projections. Commit their generated names together before expanding
     dependent files. Each body reuses its original expansion. -/
 def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.TemplateScope)
-    (external : Surface.Frame.Codes) (symbol : String → String → String) : Except String ExpandedFiles := do
+    (external : Surface.Frame.Codes) (symbols : FileSymbols) : Except String ExpandedFiles := do
   let pending := Std.HashMap.ofList (files.texts.filter fun (_,src) => Rows.any src declarations)
   let literal := Thunk.mk fun _ => files.inventories.foldl (init := external) fun acc (file,data) =>
     acc.includeDirect (readCatalog file data.catalog (files.names.getD file {}))
@@ -106,7 +106,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
     let entry := files.texts.head?.map Prod.fst
     let mut refresh := false
     for component in groups do
-      if refresh then bound := bound.bindGroup plans component symbol
+      if refresh then bound := bound.bindGroup plans component symbols
       let mut changes := #[]
       for file in component do
         let some src := pending[file]? | continue
@@ -122,8 +122,8 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
       if !updated.isEmpty then
         -- A shared package or new entry types can affect every source scope.
         refresh := standalone && !updated.any (fun e => some e.1 == entry)
-        if refresh then bound := bound.bindGroup plans component symbol updated
-        else bound ← bound.bindData symbol updated
+        if refresh then bound := bound.bindGroup plans component symbols updated
+        else bound ← bound.bindData symbols updated
       let names := bound.names
       index := index.map fun scope => changes.foldl (init := scope) fun acc (file,e,declared) =>
         let siblings := (issued.getD file {}).codes
