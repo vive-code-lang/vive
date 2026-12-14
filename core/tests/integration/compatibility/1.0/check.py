@@ -66,6 +66,10 @@ if __name__ == "__main__":
         # Each item costs 5 plus the provider’s fee of 3. Shipment adds the buyer’s fee of 7.
         Probe("invoice", [Word], Word, [(0, 7), (3, 31), (2**61 - 1, 2**64 - 1), (2**61, None)],
               HERE / "invoice.vive"),
+        # The rebate excludes shipping. A refused second debit leaves the original balance.
+        Probe("purchase", [Word, Word, Word], Word,
+              [(100, 30, 5, 68), (35, 30, 5, 3), (34, 30, 5, 34), (29, 30, 5, 29),
+               (2**64 - 1, 2**64 - 1, 0, (2**64 - 1) // 10)], HERE / "purchase.vive"),
         Probe("prefix_sum", [c_void_p, c_size_t, Word], Word,
               [(b"", 0, 0), (b"\xff\0\x04", 2, 257), (b"\xff\0\x04", 3, 262), (b"\xff\0\x04", 4, None)],
               HERE / "prefix_sum.vive"),

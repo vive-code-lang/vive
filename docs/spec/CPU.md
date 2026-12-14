@@ -80,6 +80,11 @@ lends the two sides of a byte window to parallel workers as `mutview<u8>`.
 After launch, each nonempty side keeps its mark even when either worker
 refuses a length below 2. A cut past the end refuses before launch.
 
+The [purchase](../../core/tests/integration/compatibility/1.0/purchase.vive)
+forwards the item and shipping prices together. The worker debits a
+private word and returns a rebate on the item. If the balance covers
+the item but falls short on shipping, the caller keeps all its funds.
+
 The [prefix caller](../../core/tests/integration/compatibility/1.0/prefix_sum.vive)
 passes its `header` group to an [imported fragment](../../core/tests/integration/compatibility/1.0/byte_prefix.vive).
 The fragment’s own `header` borrows a byte prefix. Its quoted input
