@@ -485,15 +485,20 @@ def _inner_cells(src):
             # The draft could bind the caller's spelling twice, even
             # when one of the authored columns had a separate brace.
             hidden.add(name.span())
-        if supplied not in outer and key not in outer and "{" + key + "}" not in outer:
+        if supplied and supplied == take and "{" + supplied + "}" in outer:
+            # A written hole read the inner bare column. Keep the
+            # formal so each invocation still supplies its own name.
+            target = key
+        elif supplied not in outer and key not in outer and "{" + key + "}" not in outer:
             continue
+        else:
+            target = name[0] if take in (name[0], key) else take
         # Bare reads that bypassed a worker usually become {name}.
         # A distinct brace binding can shadow that spelling as well.
         if ((pos, name[0]) in workers
                 and any(k == "{" + key + "}" for _, (_, env) in rows for k, _ in env)):
             hidden.add(name.span())
         route = path(owner, rows)
-        target = name[0] if take in (name[0], key) else take
         sites[name.span(), member][route] = target, value, rows
 
     for name, owner, rows, label in substitutions.selected_labels(src):

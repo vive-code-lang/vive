@@ -1,0 +1,7 @@
+fragment Sum(dst, key)
+  static for key in [4, 5]
+    dst +%= {key} *% 100 +% key
+fn main() -> out:word
+  out = 0
+  static for {n} in [7, 11]
+    expand Sum(out, n)

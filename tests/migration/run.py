@@ -33,6 +33,7 @@ OUTCOMES = {
     "generated_workers": 9,
     "worker_labels": 2072,
     "supplied_binders": 66,
+    "inner_column": 1818,
     "selected_workers": 23,
     "grouped_workers": 38,
     "group_captures": 194,
