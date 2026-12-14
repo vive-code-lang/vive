@@ -13,7 +13,7 @@ class VectorIndexedRead(VectorCases):
         self.assertIsNone(roles()['vector_copy_at'][-1]['loanFrom'])
         self.assertEqual(roles()['vector_get'][-1]['loanFrom'], 'vec')
         self.refuses('fn wrong(vec:&buffer<word>) -> item:&word@vec\n  return v.copy_at(vec, 0)?',
-                     "matches both 'word' and 'ref<word>'")
+                     "'item': expected word, found ref<word>")
 
     def test_narrowing_a_copied_word_settles_the_owner(self):
         control = json.loads((STDLIB / 'vector-get/GUARD-CONTROL.json').read_text())
