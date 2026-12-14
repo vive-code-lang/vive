@@ -93,7 +93,7 @@ theorem Sample.writes (x : Sample s K) (q : Operation) : x.r.writes q = s.writes
 inductive State where | original | resized | written | proposal | resident | query | key
   deriving DecidableEq
 inductive Mark where
-  | value | old | hash | count | width | quarter | capacity | mask | pos | needed | target | newMask | dest
+  | hash | count | width | quarter | capacity | mask | pos | needed | target | newMask | dest
   deriving DecidableEq
 
 abbrev Frame := Structured Mark State
@@ -106,9 +106,7 @@ def mark (s : Case) := if s.moves then Mark.newMask else .mask
 def ready (s : Case) := if s.moves then State.resized else .original
 def position (s : Case) := if s.moves then Mark.dest else .pos
 def mem (s : Case) := if s.moves then 1 else 0
-def offered (q : Operation) : Part := if q=.copyOrInsert then .word (.ref .value) else .atom .proposal
-def stored (q : Operation) : Part := if q=.copyOrInsert then .word (.ref .old) else .atom .resident
-def bucket (q : Operation) : Part := .tuple [.word (.ref .hash),.atom .query,offered q]
+def bucket : Part := .tuple [.word (.ref .hash),.atom .query,.atom .proposal]
 def after (s : Case) (q : Operation) :=
   if s=.hit then match q with
     | .insert => 5
@@ -121,9 +119,9 @@ namespace Growth
 abbrev Pack (K : Type) := (Pair K → Value) → Pair K → List Value
 variable (pack : Pack K)
 
-def values (q : Operation) (x : Sample s K) : Env Mark State where
+def values (x : Sample s K) : Env Mark State where
   scalar
-    | .value => x.r.value | .old => x.r.old | .hash => KeyForm.hash x.r.key
+    | .hash => KeyForm.hash x.r.key
     | .count => x.r.table.len.toUInt64 | .width => x.r.table.width.toUInt64
     | .quarter => x.r.table.width.toUInt64 >>> 2
     | .capacity => x.r.table.capacity.toUInt64 | .mask => mask x.r.table.width
@@ -132,28 +130,28 @@ def values (q : Operation) (x : Sample s K) : Env Mark State where
     | .newMask => mask x.r.next.width | .dest => (x.r.next.cursor x.r.key).toUInt64
   object
     | .query => KeyForm.stored x.r.query | .key => KeyForm.stored x.r.key
-    | .original => x.r.table.backing (pack (x.r.contents q))
-    | .resized => x.r.next.backing (pack (x.r.contents q))
-    | .written => x.r.written.backing (pack (x.r.contents q))
-    | .proposal => x.r.proposal q
-    | .resident => x.r.resident q
+    | .original => x.r.table.backing (pack x.r.read)
+    | .resized => x.r.next.backing (pack x.r.read)
+    | .written => x.r.written.backing (pack x.r.read)
+    | .proposal => x.r.proposal
+    | .resident => x.r.resident
   policy := x.r.policy
   memory
     | 0 => x.r.mem
-    | 2 => release (x.r.proposal q) x.r.mem
-    | 3 => release (x.r.resident q) x.r.mem
+    | 2 => release x.r.proposal x.r.mem
+    | 3 => release x.r.resident x.r.mem
     | 4 => release (KeyForm.stored x.r.query) x.r.mem
-    | 5 => release (KeyForm.stored x.r.query) (release (x.r.proposal q) x.r.mem)
-    | 6 => release (KeyForm.stored x.r.query) (release (x.r.resident q) x.r.mem)
+    | 5 => release (KeyForm.stored x.r.query) (release x.r.proposal x.r.mem)
+    | 6 => release (KeyForm.stored x.r.query) (release x.r.resident x.r.mem)
     | _ => x.r.allocation.mem
   units := x.r.units
 
-abbrev env (q : Operation) (x : Sample s K) := (values pack q x).structured
+abbrev env (x : Sample s K) := (values pack x).structured
 
 end Growth
 
-abbrev values (q : Operation) (x : Sample s K) := Growth.values binding q x
-abbrev env (q : Operation) (x : Sample s K) := (values q x).structured
+abbrev values (x : Sample s K) := Growth.values binding x
+abbrev env (x : Sample s K) := (values x).structured
 
 end Write
 

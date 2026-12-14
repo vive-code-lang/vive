@@ -34,22 +34,18 @@ def final (r : Request K) (q : Operation) := if r.writes q then r.written else r
 
 def inserted (r : Request K) := r.allocation.ok && !r.found
 def old (r : Request K) := (r.table.get r.key).getD 0
-def payload (r : Request K) : Operation → UInt64
-  | .insert | .tryInsert => if r.inserted then 1 else 0
-  | .upsert => 0
-  | .copyOrInsert => if r.inserted then r.value else r.old
-/-- The copy-or-insert worker snapshots a word. A transfer can instead
-    store any value named by the logical pair. -/
-def contents (r : Request K) (q : Operation) := if q=.copyOrInsert then wordValue else r.read
-def proposal (r : Request K) (q : Operation) := r.contents q r.item
-def resident (r : Request K) (q : Operation) := r.contents q ⟨r.key,r.old⟩
-def args (r : Request K) (q : Operation) := #[some (r.table.owner (r.contents q)),some (KeyForm.stored r.query),some (r.proposal q),none,none]
+def proposal (r : Request K) := r.read r.item
+def payload (r : Request K) : Operation → Value
+  | .insert | .tryInsert => .word (if r.inserted then 1 else 0)
+  | .upsert => .word 0
+  | .copyOrInsert => if r.inserted then r.proposal else r.resident
+def args (r : Request K) := #[some (r.table.owner r.read),some (KeyForm.stored r.query),some r.proposal,none,none]
 def output (r : Request K) (q : Operation) :=
-  #[some ((r.final q).owner (r.contents q)),some (KeyForm.stored r.query),some (r.proposal q),word (if r.allocation.ok then 0 else 1),word (r.payload q)]
+  #[some ((r.final q).owner r.read),some (KeyForm.stored r.query),some r.proposal,word (if r.allocation.ok then 0 else 1),some (r.payload q)]
 def after (r : Request K) (q : Operation) :=
   if r.found then match q with
-    | .insert => release (KeyForm.stored r.query) (release (r.proposal q) r.mem)
-    | .upsert => release (KeyForm.stored r.query) (release (r.resident q) r.mem)
+    | .insert => release (KeyForm.stored r.query) (release r.proposal r.mem)
+    | .upsert => release (KeyForm.stored r.query) (release r.resident r.mem)
     | .copyOrInsert => release (KeyForm.stored r.query) r.mem
     | .tryInsert => r.mem
   else r.allocation.mem
@@ -131,9 +127,9 @@ theorem size (r : Request K) (q : Operation) :
   split <;> simp
 
 theorem selected (r : Request K) (ok : r.allocation.ok) :
-    (r.final .copyOrInsert).get r.key = some (r.payload .copyOrInsert) := by
+    ((r.final .copyOrInsert).get r.key).map (fun v => r.read ⟨r.key,v⟩) = some (r.payload .copyOrInsert) := by
   rw [stored]
-  cases h : r.table.get r.key <;> simp [writes,inserted,found,payload,old,h,ok]
+  cases h : r.table.get r.key <;> simp [writes,inserted,found,payload,proposal,item,Borrow.Request.resident,Borrow.Request.hit,h,ok]
 
 structure Guarantee (r : Request K) (q : Operation) : Prop where
   valid : (r.final q).Valid

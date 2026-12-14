@@ -62,7 +62,7 @@ def fromBytes := rule "Vive.Core.Reference.Library.PackedKey.From.spec"
   "Refuses an invalid window before allocation or a denied allocation" allocation
   "number of complete eight-byte packets requested" From.spec (Forward.read? 4 fromSize From.certify?)
 
-def get : Registry
+def get (graph : Option Checked) : Registry
   | "packed_copy_range",[] => some Copy.rule
   | "packed_write",[] => some Export.fullRule
   | "packed_write_prefix",[] => some Export.prefixRule
@@ -75,6 +75,6 @@ def get : Registry
   | "packed_bytes_hash",[] => some hash
   | "packed_eq_bytes",[] => some equal
   | "packed_prefix_word",[] => some Prefix.rule
-  | name,types => Edits.get name types <|> Map.get name types <|> Set.get name types
+  | name,types => Edits.get name types <|> Map.get graph name types <|> Set.get name types
 
 end Vive.Core.Reference.Library.PackedKey.Methods

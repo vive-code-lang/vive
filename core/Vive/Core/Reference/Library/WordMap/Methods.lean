@@ -123,33 +123,35 @@ private def size (q : Size.Operation) : Method := fun keys K =>
   project (model "Size.spec" result refusal resize "rehash scan and probe work" (profile keys false))
     (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
 
-private def borrow (kind : Borrow.Query) : Method := fun keys K =>
+private def borrow (kind : Borrow.Query) (v := Ty.word) : Method := fun keys K =>
   let (success,refusal) := match kind with
     | .has => ("Returns one exactly when the key is present",always)
-    | .copy => ("Returns a copy of the resident word",miss)
+    | .copy => ("Returns a copy of the resident value",miss)
     | .get => ("Lends the resident value matching the query",miss)
     | .pair => ("Lends the stored key and its matching value",miss)
-  let input := profile keys (kind==.copy) ++ (if keys.structural then "" else ". A shared word query")
-  ⟨model "Borrow.spec" success refusal "Retains both inputs, all residents and memory" (probeWork keys) input,
-    _,Borrow.spec (K:=K) kind,Borrow.certify? (K:=K) kind⟩
+  let input := profile keys (kind==.copy && v==.word) ++
+    (if keys.structural then "" else ". A shared word query")
+  let text := model "Borrow.spec" success refusal "Retains both inputs, all residents and memory" (probeWork keys) input
+  Snapshot.method text (if kind==.copy then Snapshot.domain v else none)
+    (fun p => (Borrow.paths (K:=K) kind p).family) (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
 
-private def remove (pair words : Bool) : Method := fun keys K =>
+private def remove (pair : Bool) (v : Ty) : Method := fun keys K =>
   let success := if pair then "Removes and returns the stored key and value"
     else if keys.structural then "Releases the stored key and transfers its value" else "Removes and returns the value"
   let frame := if keys.structural && !pair then "Retains the query, other pairs and capacity. Repairs the probe chain. A miss keeps the original map"
     else "Retains the query, other pairs, capacity and memory. Repairs the probe chain"
-  ⟨model "Remove.spec" success miss frame (repairWork keys) (profile keys words),
-    _,Remove.spec (K:=K) pair words,Remove.certify? (K:=K) pair words⟩
+  let text := model "Remove.spec" success miss frame (repairWork keys) (profile keys (v==.word))
+  Snapshot.method text (Snapshot.domain v) (Remove.paths (K:=K) pair) (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
 
-private def select (words : Bool) (kind : Entry.Mode) : Method := fun keys K =>
+private def select (v : Ty) (kind : Entry.Mode) : Method := fun keys K =>
   let (result,refusal,frame) := match kind with
     | .existing => ("Returns the occupied ticket and stored value",miss,
         "Retains the borrowed query and memory. A miss retains the original table")
     | .offer => ("Returns an occupied ticket and value on a hit or a vacant ticket on a miss",always,
         "The ticket keeps the table, position, hash and key. Only a hit clears a bucket. " ++
           (if keys.structural then "A hit releases the candidate and keeps the resident" else "Memory is unchanged"))
-  ⟨model "Entry.spec" result refusal frame (repairWork keys) (profile keys words),
-    _,Entry.spec (K:=K) kind words,Entry.certify? (K:=K) kind words⟩
+  let text := model "Entry.spec" result refusal frame (repairWork keys) (profile keys (v==.word))
+  Snapshot.method text (Snapshot.domain v) (Entry.paths (K:=K) kind) (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
 
 private def withdraw : Method := fun keys K =>
   ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
@@ -161,7 +163,7 @@ private def install : Method := fun keys K =>
     "On refusal retains the ticket and value. Records exact allocation effects" "maximum probe or rehash work"
     ("A ticket selected on a miss. " ++ profile keys false),_,Entry.Insert.spec (K:=K),Entry.Insert.certify? (K:=K)⟩
 
-private def write (q : Write.Operation) : Method := fun keys K =>
+private def write (q : Write.Operation) (v := Ty.word) : Method := fun keys K =>
   let result := match q with
     | .tryInsert => "Stores a fresh pair"
     | .insert => "Inserts a missing key and returns 1. On a hit, releases the proposal and returns 0"
@@ -171,11 +173,13 @@ private def write (q : Write.Operation) : Method := fun keys K =>
   let layout := if q == .tryInsert then {scalar 3 false [1,2] with status := .tag (.output 4) 1}
     else scalar 3 (q != .upsert) (if q == .copyOrInsert then [1] else [1,2])
   let frame := if q == .copyOrInsert then
-      "Retains the proposal word on both exits. Takes the key on success and retains it on refusal"
+      "Retains the proposal on both exits. Takes the key on success and retains it on refusal"
     else "Takes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
   let frame := if keys.structural && q != .tryInsert then frame++". A hit keeps the stored key and releases the offered key" else frame
-  fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work" (profile keys (q == .copyOrInsert)))
-    layout (Write.spec (K:=K) q) (fun p => Write.paths (K:=K) p q)
+  let input := profile keys (q==.copyOrInsert && v==.word) ++ Snapshot.input v
+  let text := model "Write.spec" result refusal frame "maximum probe or rehash work" input
+  if q==.copyOrInsert then fromFamily text layout _ (Write.snapshots (K:=K) (Snapshot.domain v))
+  else fromFamily text layout (Write.spec (K:=K) q) (fun p => Write.paths (K:=K) p q)
 
 private def filterNext : Method := fun keys K =>
   rule "Vive.Core.Reference.Library.WordMap.Filter.Walk.spec"
@@ -202,24 +206,28 @@ private def disjoint : Method := fun keys K =>
     ("sum over queries of zero-based query index + 3 + "++probeWork keys)
     (Disjoint.Request.result (K:=K)) (Disjoint.open? (K:=K))
 
-private def keyed : String → Ty → Option Method
+private def keyed (graph : Option Checked) : String → Ty → Option Method
   | "map_get_disjoint_mut",_ => some disjoint
   | "map_filter_next",_ => some filterNext
   | "map_filter_take",_ => some extract
   | "map_contains",_ => some (borrow .has)
   | "map_get",_ => some (borrow .get)
   | "map_get_key_value",_ => some (borrow .pair)
-  | "map_copy",.word => some (borrow .copy)
-  | "map_remove_entry",v => some (remove true (v==.word))
-  | "map_remove",v => some (remove false (v==.word))
-  | "map_open",v => some (select (v==.word) .existing)
-  | "map_entry",v => some (select (v==.word) .offer)
+  | "map_copy",v => do
+    if !Snapshot.supports graph v then none
+    return borrow .copy v
+  | "map_remove_entry",v => some (remove true v)
+  | "map_remove",v => some (remove false v)
+  | "map_open",v => some (select v .existing)
+  | "map_entry",v => some (select v .offer)
   | "map_occupied_remove",_ => some withdraw
   | "map_vacant_insert",_ => some install
   | "map_try_insert",_ => some (write .tryInsert)
   | "map_insert_if_absent",_ => some (write .insert)
   | "map_put",_ => some (write .upsert)
-  | "map_copy_or_insert",.word => some (write .copyOrInsert)
+  | "map_copy_or_insert",v => do
+    if !Snapshot.supports graph v then none
+    return write .copyOrInsert v
   | "map_reserve",_ => some (size .reserve)
   | "map_shrink_to",_ => some (size .shrink)
   | "map_shrink_to_fit",_ => some (size .fit)
@@ -259,7 +267,7 @@ def get (p : Option Checked) : Registry
   | name,types =>
     let selected := do
       let [ty,v] := types | none
-      let method ← keyed name v
+      let method ← keyed p name v
       match ty with
       | .word => return method .word UInt64
       | .owner => return method .owner OwnerKey.Key

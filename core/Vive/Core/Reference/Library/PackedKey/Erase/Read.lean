@@ -35,7 +35,7 @@ private def worker? [DecidableEq Instr] (b : Bool) (p : Checked) :
         rw [lookup x] at e
         exact e.extend (c.cost.mono (Nat.le_max_left ..)),by intro no;contradiction⟩
     if yes : b=true ∧ f=taking then
-      let c ← (WordMap.Remove.reader (K:=Key) p false true).check code taking taken true
+      let c ← (WordMap.Remove.reader (K:=Key) p true).check code taking taken true
       return ⟨true,taken,m,c.cost,false,fun x => by
         obtain ⟨rfl,rfl⟩ := yes
         rw [m0]
@@ -55,6 +55,4 @@ private def primitive (b : Bool) (op : Op) (f : WordMap.Remove.Frame) (m : Nat) 
 def paths [DecidableEq Instr] (pair : Bool) (p : Checked) : Cases (spec pair) Bool Mark Part p :=
   ⟨[false,true],by decide,found,world,pattern pair,meaning pair,fun b =>
     {worker:=worker? b p,primitive:=primitive b}⟩
-def certify? [DecidableEq Instr] (pair : Bool) (p : Checked) (proc : CheckedProc) := (paths pair p).certify? proc
-
 end Vive.Core.Reference.Library.PackedKey.Erase

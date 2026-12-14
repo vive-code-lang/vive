@@ -12,16 +12,16 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Write
 
 open Adapter
-variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K] {s : Case} {q : Operation}
+variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K] {s : Case}
 
-private def probe (q : Operation) : Lookup Mark State := ⟨.original,.mask,.atom .query,.atom .key,.hash,.pos,stored q⟩
+private def probe : Lookup Mark State := ⟨.original,.mask,.atom .query,.atom .key,.hash,.pos,.atom .resident⟩
 
-private theorem resident (x : Sample s K) : (probe q).Describes (env q x) (s == .hit) K := by
-  refine ⟨x.r.table,x.r.query,(x.r.contents q),x.r.invariant,Nat.le_max_left ..,rfl,x.found,?_⟩
+private theorem resident (x : Sample s K) : probe.Describes (env x) (s == .hit) K := by
+  refine ⟨x.r.table,x.r.query,x.r.read,x.r.invariant,Nat.le_max_left ..,rfl,x.found,?_⟩
   unfold QueryKey.result
   change _ = #[_,_,_,_,_,(x.r.table.get x.r.key).map _]
   by_cases hit : s = .hit
-  · subst s; rw [x.resident];cases q <;> rfl
+  · subst s; rw [x.resident]; rfl
   · rw [show (s == .hit) = false by simp [hit],x.miss hit]; rfl
 
 namespace Growth
@@ -30,7 +30,7 @@ private def bucketIn : Frame := #[reg .width,reg .needed]
 private def bucketOut : Frame := #[reg .target,reg .needed]
 
 private def buckets (h : s.grows) (c : Buckets.Certificate p proc) :
-    Summary (env (K:=K) pack q (s := s)) p (entry (env pack q) proc bucketIn) 0 :=
+    Summary (env (K:=K) pack (s := s)) p (entry (env pack) proc bucketIn) 0 :=
   ⟨s.moves,bucketOut,0,⟨Buckets.cost,0⟩,false,fun x => by
     have found := c.selects (policy := x.r.policy) (m := x.r.mem) x.r.valid.layout x.r.need_fit
     rw [←x.choice h]
@@ -41,10 +41,10 @@ private def before : Frame := #[store .original,reg .mask,reg .target]
 private def resized : Frame := #[store .resized,reg .newMask,reg .target]
 
 private def rehash (move : s.moves) (c : Rehash.Certificate p proc K) :
-    Summary (env (K:=K) pack q (s := s)) p (entry (env pack q) proc before) 0 :=
+    Summary (env (K:=K) pack (s := s)) p (entry (env pack) proc before) 0 :=
   ⟨s.ok,resized,1,⟨10,1⟩,false,fun x => by
     obtain ⟨layout,fit,eq,work⟩ := x.resizing move
-    have done := c.rehashes (fields := pack (x.r.contents q)) (policy := x.r.policy) (m := x.r.mem) x.r.valid layout fit
+    have done := c.rehashes (fields := pack x.r.read) (policy := x.r.policy) (m := x.r.mem) x.r.valid layout fit
     dsimp only at done
     rw [←eq,x.ok] at done
     exact done.extend (show Rehash.cost x.r.table x.r.target ≤ 10+1*x.r.units by unfold Rehash.cost; omega),
@@ -54,16 +54,16 @@ private def gapIn : Frame := #[store .resized,reg .newMask,reg .hash,.vacant]
 private def gapOut : Frame := #[store .resized,reg .newMask,reg .hash,reg .dest]
 
 private def gap (move : s = .grown) (c : Gap.Certificate p proc K) :
-    Summary (env (K:=K) pack q (s := s)) p (entry (env pack q) proc gapIn) 1 :=
+    Summary (env (K:=K) pack (s := s)) p (entry (env pack) proc gapIn) 1 :=
   ⟨true,gapOut,1,⟨6,4⟩,false,fun x => by
     have absent : x.r.next.get x.r.key = none := by
       rw [Request.next,x.r.prepared.2.2]
       exact x.miss (by rw [move]; decide)
-    have call := c.locates (fields := pack (x.r.contents q)) (policy := x.r.policy) (m := x.r.allocation.mem) x.r.prepared.1 absent
+    have call := c.locates (fields := pack x.r.read) (policy := x.r.policy) (m := x.r.allocation.mem) x.r.prepared.1 absent
     exact call.extend (show 6+4*x.r.next.depth x.r.key ≤ 6+4*x.r.units by dsimp only [Request.units]; omega),
     by intro h; contradiction⟩
 
-def worker? [Home.Select K] [DecidableEq Instr] (pack : Pack K) (p : Checked) (q : Operation) (s : Case) : Summarize (env (K:=K) pack q (s := s)) p := fun proc f m => do
+def worker? [Home.Select K] [DecidableEq Instr] (pack : Pack K) (p : Checked) (s : Case) : Summarize (env (K:=K) pack (s := s)) p := fun proc f m => do
   if fresh : m = 0 then
     if grows : s.grows then
       if same : f = bucketIn then return fresh ▸ same ▸ buckets grows (← Buckets.certify? p proc)
@@ -76,8 +76,8 @@ def worker? [Home.Select K] [DecidableEq Instr] (pack : Pack K) (p : Checked) (q
 
 end Growth
 
-def worker? [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Summarize (env (K:=K) q (s := s)) p := fun proc f m =>
-  Growth.worker? binding p q s proc f m <|> (probe q).worker? p resident proc f m
+def worker? [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (s : Case) : Summarize (env (K:=K) (s := s)) p := fun proc f m =>
+  Growth.worker? binding p s proc f m <|> probe.worker? p resident proc f m
 
 end Write
 

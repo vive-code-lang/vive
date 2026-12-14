@@ -21,11 +21,11 @@ def sample (x : Input b) : WordMap.Remove.Sample b Key :=
     cases e : (remove x.val).hit <;> simp_all⟩
 
 def spec (pair : Bool) (x : Request) : Call :=
-  let c := WordMap.Remove.spec pair false (remove x)
+  let c := WordMap.Remove.spec pair (remove x)
   {c with args:=c.args.set! 1 x.view,out:=c.out.set! 1 x.view}
 
 def env (b : Bool) (x : Input b) : Env Mark Store :=
-  let v := values false (sample x)
+  let v := values (sample x)
   {v with scalar:=fun k => if k=.hash then ContentKey.digest x.val.key else v.scalar k,
           object:=fun k => if k=.query then .byteView x.val.r.view else v.object k}
 
@@ -43,7 +43,7 @@ theorem meaning (pair b : Bool) (x : Input b) :
   unfold spec WordMap.Remove.spec
   rw [show remove x.val=(sample x).toRequest from rfl]
   dsimp only
-  rw [←physical (words:=false) (sample x),(sample x).lookup]
+  rw [←physical (sample x),(sample x).lookup]
   cases b <;>cases pair <;>rfl
 
 theorem cursor (x : Input b) : x.val.search.cursor=(sample x).pos := x.val.valid.aligned x.val.key

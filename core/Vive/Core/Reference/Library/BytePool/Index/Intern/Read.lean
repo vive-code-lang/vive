@@ -14,7 +14,7 @@ def worker? [DecidableEq Instr] (cached : Bool) (s : Phase) (p : Checked) :
     (env:=world cached s) State.sample (fun a=>by rw [a.plan];exact a.x.growth) (fun a=>by
       rw [a.plan]
       unfold Write.Growth.spec;rw [a.alloc];rfl)
-    (Write.Growth.reserve? (fun _=>fields) .insert s.index p)
+    (Write.Growth.reserve? (fun _=>fields) s.index p)
   let build := Collection.Delegate.service 1
     ⟨append .pool (atom .value),s.appends,append .updated (if s.appends then .vacant else atom .value),2⟩
     (env:=world cached s) (fun a=>a.x.append)

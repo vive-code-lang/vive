@@ -241,8 +241,26 @@ pub fn put_packed edit map:table.Map<PackedBytes,word>, take key:PackedBytes, ta
 pub fn take_packed edit set:members.Set<PackedBytes>, query:&PackedBytes -> key:PackedBytes
   return members.take(edit set, query)?
 
-record Stamp code:i16 tag:u8
+record Stamp code:i16 tag:u8 derive copy forget
 record Packet stamp:Stamp first second:owner
+
+pub fn read_stamp m:&table.Map<Packet,Stamp> k:&Packet -> value:Stamp => table.copy(m,k)?
+pub fn stamp_view m:&table.Map<PackedBytes,Stamp> query:bytes -> value:Stamp => table.copy_bytes(m,query)?
+pub fn coded_stamp m:&table.Map<Packet,Stamp> k:&Packet -> value:Stamp
+  stamp := table.copy(m,k)?
+  guard stamp.code != 0
+  return stamp
+
+pub fn obtain_stamp edit m:table.Map<Packet,Stamp> take k:Packet val initial:Stamp -> value:Stamp ! k
+  invoke table.copy_or_insert m k initial value ?
+
+pub fn read_code m:&table.Map<word,i16> k:&word -> value:i16
+  code := table.copy(m,k)?
+  value = code
+
+pub fn remove_code edit m:table.Map<PackedBytes,i16> query:bytes -> value:i16
+  code := table.remove_bytes(edit m,query)?
+  value = code
 
 pub fn save_packet edit map:table.Map<Packet,word> take key:Packet take value:word ! key value
   table.put(edit map, move key value)?

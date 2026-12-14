@@ -13,17 +13,20 @@ private def profile :=
   "ceil(byte count / 8) words each. Matching compares the zero-padded query words and byte counts"
 private def work := "query words + skipped buckets + (1 + query words) × earlier equal digests"
 
-private def borrow (kind : Borrow.Kind) (hit : String) : Contract :=
-  rule "Vive.Core.Reference.Library.PackedKey.Borrow.spec"
-    profile hit "Refuses an absent key" "Preserves the map, byte view and memory" work
-    (Borrow.spec kind) (Borrow.certify? kind)
+private def borrow (kind : Borrow.Kind) (hit : String) (v := Ty.word) : Contract :=
+  let text : Meaning := ⟨"Vive.Core.Reference.Library.PackedKey.Borrow.spec",
+    profile,hit,"Refuses an absent key","Preserves the map, byte view and memory",work⟩
+  Snapshot.method text (if kind==.copy then Snapshot.domain v else none)
+    (fun p => (Borrow.paths kind p).family) (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
 
-private def erase (pair : Bool) : Contract :=
-  rule "Vive.Core.Reference.Library.PackedKey.Erase.spec" profile
-    (if pair then "Transfers the resident key and value" else "Transfers the resident value and releases its key")
-    "Refuses an absent key without changing the map or memory"
-    ("Preserves the query, capacity and every other binding" ++ if pair then ", and memory" else "")
-    ("max("++work++", table width)") (Erase.spec pair) (Erase.certify? pair)
+private def erase (pair : Bool) (v : Ty) : Contract :=
+  let text : Meaning := ⟨"Vive.Core.Reference.Library.PackedKey.Erase.spec",profile,
+    (if pair then "Transfers the resident key and value" else "Transfers the resident value and releases its key"),
+    "Refuses an absent key without changing the map or memory",
+    ("Preserves the query, capacity and every other binding" ++ if pair then ", and memory" else ""),
+    "max("++work++", table width)"⟩
+  Snapshot.method text (Snapshot.domain v) (fun p => (Erase.paths pair p).family)
+    (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
 
 private def put : Contract :=
   rule "Vive.Core.Reference.Library.PackedKey.Put.Request.spec"
@@ -49,14 +52,16 @@ private def putText : Contract :=
     "Preserves the byte view and every other binding, with exact allocation and release effects"
     "byte length + complete query packets + maximum write probe or rehash work" Text.spec Text.certify?
 
-def get : Registry
+def get (graph : Option Checked) : Registry
   | "put_text",[_] => some putText
   | "get_text",[_] => some getText
   | "map_put_bytes",[_] => some put
   | "map_get_key_value_bytes",[_] => some (borrow .pair "Lends the resident key and value")
   | "map_get_bytes",[_] => some (borrow .get "Lends the resident value")
-  | "map_copy_bytes",[.word] => some (borrow .copy "Copies the resident word")
-  | "map_remove_entry_bytes",[_] => some (erase true)
-  | "map_remove_bytes",[_] => some (erase false)
+  | "map_copy_bytes",[v] => do
+    if !Snapshot.supports graph v then none
+    return borrow .copy "Copies the resident value" v
+  | "map_remove_entry_bytes",[v] => some (erase true v)
+  | "map_remove_bytes",[v] => some (erase false v)
   | _,_ => none
 end Vive.Core.Reference.Library.PackedKey.Map

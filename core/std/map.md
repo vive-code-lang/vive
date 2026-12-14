@@ -658,7 +658,20 @@ words, in field order. Within a layout, this sequence identifies the
 field values, even if two owners are adjacent. Different sequences can
 still have the same digest. In the
 [probe bound](#check-lookup-by-an-owner-key), key length counts the
-words in all owners. Borrowed byte queries
+words in all owners.
+
+For a value with an integer type or a record that derives `copy`,
+select `read_code`, `read_stamp` or `obtain_stamp`. The
+[copy model](../Vive/Core/Reference/Library/Adapter/Snapshot.lean)
+tracks the declared representation when the caller assigns an integer.
+For `copy_or_insert`, releasing a temporary copy must leave memory
+unchanged. This holds for a record when it holds for each field. The
+[write proof](../Vive/Core/Reference/Library/WordMap/Write/Model.lean)
+shows that successful `copy_or_insert` returns the complete value
+in the final bucket. `coded_stamp` refuses a stored zero code, so it
+cannot claim the same result as `read_stamp`.
+
+Borrowed byte queries
 such as `get_bytes` use a different worker.
 
 ## Check packed bytes
@@ -733,7 +746,9 @@ does not receive the unconditional claim.
 ### Locate or remove a resident by byte query
 
 Select `resident_view` to [lend the matching key and value](../Vive/Core/Reference/Library/PackedKey/Borrow/Model.lean).
-`read_view` lends the value and `copy_view` copies a word. The
+`read_view` lends the value, `copy_view` copies a word and
+`stamp_view` copies the complete two-field record. Select `remove_code`
+to check that removal forwards an `i16` resident unchanged. The
 [probe](../Vive/Core/Reference/Library/PackedKey/Probe.lean)
 models a valid map of packed keys with the word count above. It compares
 the full key whenever two cached digests agree. A miss leaves the map
