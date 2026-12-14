@@ -53,7 +53,7 @@ inductive Derived (library : Program) (records : List Record) (name : Naming) (h
     Request → Proc → Prop where
   | owned (kind read ty) (borrowed : kind.borrowed? ty = some read) :
       Derived library records name helpers (kind,ty) (Keys.owned kind read ty name)
-  | integer (kind ty) (leaf : kind.integerLeaf ty) :
+  | integer (kind ty) (leaf : integerLeaf ty) :
       Derived library records name helpers (kind,ty) (integerTraversal kind ty name)
   | record (kind sym ts) (found : records.find? (·.name == sym) = some r) :
       Derived library records name helpers (kind,.named sym ts) (recordTraversal kind r ts name)

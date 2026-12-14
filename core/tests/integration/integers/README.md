@@ -223,7 +223,8 @@ Read `exports[0].proofs.renderedWorker`. For `update`, it reports `proved` with 
 From the repository root, run `./vive coverage core/tests/integration/integers/kernels.vive ranked`.
 `renderedExport` covers the public function and its generated integer comparator.
 `value.cmp` reads both integer values directly and returns 0 for less, 1 for equal and 2 for greater.
-This comparison uses generated instructions, so it can compile without parsing the structural key library.
+For fixed-width integer keys, including `u8`, `ref.cmp` first reads both referents and uses the same arithmetic.
+These comparisons can compile without parsing the structural key library.
 The compiler loads that library on the first template request, such as the hash pipeline.
 The [key worker proof](../../../../proofs/lean/ViveProofs/Libraries/IndexedSort/Keys/Integer.lean)
 shows how adding the results of `right ≤ left` and `right < left` gives this rank in the declared signed or unsigned order.

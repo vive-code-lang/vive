@@ -20,10 +20,8 @@ theorem word (body : Body q Words.code 2) : Related .order p q (.atom .word) := 
 theorem integer (body : Body q (Keys.Integer.code r) 4) : Related .order p q (.atom (.integer r)) :=
   fun _ _ _ _ a b => Keys.Integer.compare (borrowed:=true) body a b
 
-theorem octet (body : Body q Keys.Octet.code 4) : Related .order p q (.atom .octet) := by
-  rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := Keys.Octet.widen (p := p) (pol := pol) (m := m) body a b
-  exact ⟨fuel,_,ran,IndexedSort.Rank.integerKeys _ _ (uint a.toUInt64 b.toUInt64) (uint b.toUInt64 a.toUInt64)⟩
+theorem octet (body : Body q Keys.Octet.code 4) : Related .order p q (.atom .octet) :=
+  (integer body).octet
 
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) :
     Option (PLift (Related .order p q (.atom a))) :=

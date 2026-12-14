@@ -58,8 +58,7 @@ theorem integer (body : Body q (Keys.Integer.code r false) 2) : Ordered p q (.at
 theorem octet (body : Body q (Keys.Integer.code IntDomain.octet.rep false) 2) : Ordered p q (.atom .octet) := by
   rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
   obtain ⟨fuel,r,run_,rank⟩ := Keys.Integer.compare (p:=p) (pol:=pol) (m:=m) body (.octet a) (.octet b)
-  refine ⟨fuel,r,run_,rank.values,rank.left.trans ?_,rank.right.trans ?_⟩
-  all_goals simp [Keys.integerOrder,Order.on,Plan.order,Atom.number,Keys.value,ObjectCodec.raw?,IntDomain.decode_octet]
+  exact ⟨fuel,r,run_,Answer.octet (op:=.order) rank⟩
 
 theorem ordered (t : Target p) (child : Related .order p t.proc k) (body : Body q (orderCode t.name) 2) :
     Ordered p q k := by

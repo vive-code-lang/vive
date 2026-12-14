@@ -17,7 +17,7 @@ def integerCode (r : IntRep) : List Instr :=
    .step (.select .eq 2 (.reg 4) (.reg 5) (.lit 1) (.lit 0)) 5 5,
    .ret true]
 
-def octetCode := Keys.Octet.pairCode (.select .eq 2 (.reg 4) (.reg 6) (.lit 1) (.lit 0))
+def octetCode := integerCode IntDomain.octet.rep
 
 private def post (a : Atom) (x y : Value) (m : Memory) : Post :=
   Post.exact true (pair x y (bit (a.bits x == a.bits y))) m
@@ -56,19 +56,15 @@ theorem integer (body : Body q (integerCode r) 3) : Related .equality p q (.atom
   refine select (body.site 4) a b rfl rfl ?_
   exact At.finish (body.site 5) (pair x y (bit (a == b))) rfl ⟨rfl,rfl,rfl⟩
 
-theorem octet (body : Body q octetCode 4) : Related .equality p q (.atom .octet) := by
-  rintro pol m _ _ ⟨i,rfl⟩ ⟨j,rfl⟩
-  apply equal
-  refine Keys.Octet.readPair body i j ?_
-  refine select (body.site 4) i.toUInt64 j.toUInt64 rfl rfl ?_
-  exact At.finish (body.site 5) (pair _ _ (bit (i.toUInt64 == j.toUInt64))) rfl ⟨rfl,rfl,rfl⟩
+theorem octet (body : Body q octetCode 3) : Related .equality p q (.atom .octet) :=
+  (integer body).octet
 
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) :
     Option (PLift (Related .equality p q (.atom a))) :=
   match a with
   | .word => (body? q WordVector.Comparison.equal.code 2).map fun b => ⟨words b.down⟩
   | .integer r => (body? q (integerCode r) 3).map fun b => ⟨integer b.down⟩
-  | .octet => (body? q octetCode 4).map fun b => ⟨octet b.down⟩
+  | .octet => (body? q octetCode 3).map fun b => ⟨octet b.down⟩
 
 end Scalar.Equal
 

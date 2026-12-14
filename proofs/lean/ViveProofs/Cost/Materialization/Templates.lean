@@ -16,7 +16,7 @@ open Helpers (Has Closed)
 namespace Library
 
 private def kinds : List Kind := [.foldRef,.equalRef,.compareRef]
-private def scalars : List Ty := [.word,.octet,.owner]
+private def scalars : List Ty := [.word,.owner]
 
 def templates := "structural_hash_pipeline" :: kinds.flatMap (fun k => scalars.map (spelling k))
 
@@ -40,7 +40,7 @@ def certify : Result (PLift Available) :=
     else .error "incomplete structural key templates"
 
 private theorem Ready.base (r : Ready lib) (primitive : KeyRequests.Primitive k t)
-    (indirect : k.integerLeaf t = false) (small : t ∈ scalars) :
+    (indirect : integerLeaf t = false) (small : t ∈ scalars) :
     Has lib (spelling k t) := by
   have kind : k ∈ kinds := by
     cases k <;> simp_all [KeyRequests.Primitive,Kind.borrowed?,kinds]
@@ -66,7 +66,7 @@ private theorem prepare (r : Ready (supplied lib)) (body_ : Recipe rs (k,t) chil
     simp [Keys.derive,op.1,op.2,row,bind,Except.bind]
     exact leaf _
   | scalar op val =>
-    by_cases direct : k.integerLeaf t = true
+    by_cases direct : integerLeaf t = true
     · simp [Keys.derive,op.1,op.2,direct,bind,Except.bind]
       exact leaf _
     have indirect := Bool.eq_false_iff.mpr direct

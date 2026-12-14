@@ -51,6 +51,20 @@ def RelatedFrom (initial : UInt64) (op : Relation) (p : Checked) (q : CheckedPro
 
 abbrev Related := RelatedFrom 1
 
+/-- Numeric comparison agrees with raw key order on an actual octet. -/
+theorem Answer.octet (h : Answer op (.atom (.integer IntDomain.octet.rep)) (.octet a) (.octet b) r) :
+    Answer op (.atom .octet) (.octet a) (.octet b) r := by
+  cases op
+  · refine ⟨h.values,h.left.trans ?_,h.right.trans ?_⟩
+    all_goals simp [Order.on,Plan.order,Atom.number,Keys.value,ObjectCodec.raw?,IntDomain.decode_octet]
+  · simpa [Answer,Plan.same,Atom.number,Keys.value,ObjectCodec.raw?,IntDomain.decode_octet] using h
+
+theorem Related.octet (h : Related op p q (.atom (.integer IntDomain.octet.rep))) :
+    Related op p q (.atom .octet) := by
+  rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
+  obtain ⟨fuel,r,run_,answer⟩ := h pol m _ _ (.octet a) (.octet b)
+  exact ⟨fuel,r,run_,answer.octet⟩
+
 def result (op : Relation) (plan : Plan) (x y : Value) (m : Memory) : Post := fun ok fields t =>
   ∃ r, ok = true ∧ fields = pair x y r ∧ t = m ∧ Answer op plan x y r
 
