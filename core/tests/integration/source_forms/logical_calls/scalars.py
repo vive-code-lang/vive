@@ -1354,7 +1354,7 @@ fn mark(edit trace:mutbytes, digit raw):word
 pub fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
   selected := combine(mark(edit trace, 1, raw)?, (mark(edit trace, 2, raw)?).bits[mark(edit trace, 3, pos)?,0])?
   guard f32.nan.bits[23..=30] == 255
-  saved := selected.bits[..=63] & (selected.bits ^ reset(edit selected)?)
+  saved := selected.bits[..=63] & (selected.bits[..word.bit_width] ^ reset(edit selected)?)
   row:Row := ..0
   row.bits[1] = f64.from_bits(raw).bits[..52]
   low := read_row(row.bits[..2])?
