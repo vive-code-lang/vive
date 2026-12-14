@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Parameters
 import Vive.Source.Rows.Indented
-import Vive.Surface.Frame.Family.Template
+import Vive.Surface.Frame.Family.Cells
 
 /-! Find written worker roles before expanding syntax inputs or static rows. -/
 namespace Vive.Surface.Frame
@@ -99,7 +99,11 @@ private def atKeyword (candidate : String → Bool)
     let conditions : List WorkerCondition := (workerKeyword? ts head).toList.map fun key => ⟨key,"fn",true⟩
     let conditions := choice?.elim conditions fun (key,token) => ⟨key,token,head != first⟩ :: conditions
     let conditions := if ts[op]!.text == ":=" then conditions else ⟨ts[op]!.text,":=",true⟩ :: conditions
-    return ⟨head,conditions,(names.map (Source.memberName ∘ Token.text)).filter candidate,types⟩
+    -- A column can supply a keyword and a worker can then bind that
+    -- same name. Its role starts after the last keyword.
+    let binds (name : String) := candidate name || paired &&
+      (name == Family.roleKey opener || name == Family.roleKey ts[head]!.text)
+    return ⟨head,conditions,(names.map (Source.memberName ∘ Token.text)).filter binds,types⟩
   if !moved then return (read first).toList
   let second := (read (first+1)).toList
   if choice?.isNone then return second

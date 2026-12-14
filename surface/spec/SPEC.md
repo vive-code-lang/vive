@@ -4126,7 +4126,8 @@ inside nested declaration loops. In an annotation such as `value:Ty`,
 can supply the worker keyword. When a statement row supplies `move`,
 a template input can supply `fn` before `()`, `(item:Ty)` or
 `(..Args)`. A compact `item(field):Record` binds `item` and opens
-`field`. Module-level static rows can
+`field`. A worker can bind roles with the same names as the columns
+that supplied its two keywords. Module-level static rows can
 supply both `move` and `fn`. An indented `using`
 initializer with no written result can also open a cleanup scope.
 Its keyword must resolve to `fn` during fragment expansion for these

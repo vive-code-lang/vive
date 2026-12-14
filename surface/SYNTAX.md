@@ -4010,7 +4010,8 @@ enclosing syntax input or static column. In `fn(..key:key)`, the first
 `Prefix Head(item:word)`, syntax inputs can supply `move fn`.
 A statement loop `static for Prefix in [move]` can supply the first word.
 In a compact signature, write `Prefix {Head} item:word` to distinguish
-the keyword input from a role.
+the keyword input from a role. In `Prefix Head(Prefix:word)`,
+the second `Prefix` names the worker input.
 The worker binds `item` even if an input supplies the expression arrow. If a fragment input supplies
 `:=` as well, list the function name after `local` or pass it as a
 syntax input. Use a literal `fn`

@@ -691,7 +691,7 @@ pub fn caller(n:word):word => first(n)? +% second()? +% third()?
         fn = self.export("""record Cell repr C value:word derive copy forget
 fragment Work(place out,syntax head)
   static for mode in [move]
-    one := mode head(x:word):word => x
+    one := mode head(mode:word):word => mode
     out = one(3)?
   static for mode in [fn]
     two := mode head(value):Cell => value
@@ -701,6 +701,18 @@ pub fn caller() -> n:word
   expand Work(n,fn)
 """, [])
         self.assertEqual(observe(fn)[0], 8)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_keyword_columns_can_name_worker_inputs(self):
+        fn = self.export("""fragment Get()
+  static for head in [fn]
+    static for mode in [move]
+      f := mode head(mode head:word):word => mode +% head
+      return f(2,3)?
+pub fn caller():word
+  expand Get()
+""", [])
+        self.assertEqual(observe(fn)[0], 5)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_quoted_fragment_places(self):
