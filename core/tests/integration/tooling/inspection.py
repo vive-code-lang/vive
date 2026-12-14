@@ -669,6 +669,11 @@ def owned_collections():
     for caller, worker in (("new_map", "map_init"), ("new_set", "set_init"),
                            ("make_key", "packed_from"), ("zero_key", "packed_zeroed"),
                            ("key_size", "packed_len"), ("key_byte", "packed_get"),
+                           ("resident_view", "map_get_key_value_bytes"),
+                           ("read_view", "map_get_bytes"),
+                           ("copy_view", "map_copy_bytes"),
+                           ("take_view", "map_remove_entry_bytes"),
+                           ("remove_view", "map_remove_bytes"),
                            ("hash_view", "packed_bytes_hash"), ("matches_view", "packed_eq_bytes"),
                            ("find_packed", "map_get_key_value"), ("put_packed", "map_put"),
                            ("take_packed", "set_take"), ("has_label", "map_contains"),
@@ -729,7 +734,7 @@ def owned_collections():
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     for name in ("absent", "rewind", "split_nonempty", "restore_nonempty", "skip", "swapped", "swapped_pair",
-                 "has_nonzero_label", "matches_nonempty", "nonempty_key",
+                 "has_nonzero_label", "matches_nonempty", "nonempty_key", "remove_nonempty",
                  "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member",
                  "changed_value", "changed_id", "changed_count", "reversed_members", "skip_probe",
                  "skip_slot", "skip_member", "reverse_inputs"):

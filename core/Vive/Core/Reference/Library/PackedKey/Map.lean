@@ -1,0 +1,33 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.PackedKey.Erase.Read
+import Vive.Core.Reference.Library.Adapter.Contract
+
+namespace Vive.Core.Reference.Library.PackedKey.Map
+open Adapter Adapter.Raw
+variable [DecidableEq Instr]
+
+private def profile :=
+  "A backed byte query with length fitting a word. A valid map with reachable, distinct packed keys of " ++
+  "ceil(byte count / 8) words each. Matching compares the zero-padded query words and byte counts"
+private def work := "query words + skipped buckets + (1 + query words) × earlier equal digests"
+
+private def borrow (kind : Borrow.Kind) (hit : String) : Contract :=
+  rule "Vive.Core.Reference.Library.PackedKey.Borrow.spec"
+    profile hit "Refuses an absent key" "Preserves the map, byte view and memory" work
+    (Borrow.spec kind) (Borrow.certify? kind)
+
+private def erase (pair : Bool) : Contract :=
+  rule "Vive.Core.Reference.Library.PackedKey.Erase.spec" profile
+    (if pair then "Transfers the resident key and value" else "Transfers the resident value and releases its key")
+    "Refuses an absent key without changing the map or memory"
+    ("Preserves the query, capacity and every other binding" ++ if pair then ", and memory" else "")
+    ("max("++work++", table width)") (Erase.spec pair) (Erase.certify? pair)
+
+def get : Registry
+  | "map_get_key_value_bytes",[_] => some (borrow .pair "Lends the resident key and value")
+  | "map_get_bytes",[_] => some (borrow .get "Lends the resident value")
+  | "map_copy_bytes",[.word] => some (borrow .copy "Copies the resident word")
+  | "map_remove_entry_bytes",[_] => some (erase true)
+  | "map_remove_bytes",[_] => some (erase false)
+  | _,_ => none
+end Vive.Core.Reference.Library.PackedKey.Map

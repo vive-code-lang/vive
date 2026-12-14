@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.PackedKey.Map
 import Vive.Core.Reference.Library.PackedKey.From.Read
 import Vive.Core.Reference.Library.PackedKey.Element.Read
 import Vive.Core.Reference.Library.PackedKey.Length
@@ -61,6 +62,6 @@ def get : Registry
   | "packed_from",[] => some fromBytes
   | "packed_bytes_hash",[] => some hash
   | "packed_eq_bytes",[] => some equal
-  | _,_ => none
+  | name,types => Map.get name types
 
 end Vive.Core.Reference.Library.PackedKey.Methods

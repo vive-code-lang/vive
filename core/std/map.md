@@ -684,6 +684,22 @@ their borrowed inputs. The instruction bounds count complete eight-byte
 packets. A caller that refuses empty queries, such as `matches_nonempty`,
 does not receive the unconditional claim.
 
+### Locate or remove a resident by byte query
+
+Select `resident_view` to [lend the matching key and value](../Vive/Core/Reference/Library/PackedKey/Borrow/Model.lean).
+`read_view` lends the value and `copy_view` copies a word. The
+[probe](../Vive/Core/Reference/Library/PackedKey/Probe/Model.lean)
+models a valid map of packed keys with the word count above. It compares
+the full key whenever two cached digests agree. A miss leaves the map
+and query intact. These reads need no allocation.
+
+`take_view` [removes the resident pair](../Vive/Core/Reference/Library/PackedKey/Erase/Model.lean).
+`remove_view` returns the value and releases the stored key. Both use
+the same bucket repair as a resident-key removal. The probe bound
+counts query words, skipped buckets and earlier equal digests. Removal
+uses the larger of that work and the table width. An extra refusal such
+as `remove_nonempty` omits the claim.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.

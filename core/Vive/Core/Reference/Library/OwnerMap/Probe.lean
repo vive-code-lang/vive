@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.MapProbe
-import Vive.Core.Reference.Library.OwnerMap.Model
+import Vive.Core.Reference.Library.OwnerMap.Path
 import Vive.Core.Reference.Library.WordMap.Home
 import Vive.Core.Reference.Library.OwnerKey.Hash
 import Vive.Core.Reference.Library.OwnerKey.Comparison
@@ -45,29 +45,10 @@ def result (read : Pair K → Value) (t : Table K) (k : K) :=
   let s := t.search k
   (model read t k).result s.cursor (s.get.map (Pair.fields read))
 
-private def budget (h e : Cost) : Cost := ⟨h.fixed+e.fixed+14,max (h.rate+e.rate) (e.fixed+6)⟩
-
-private theorem bound (h e : Cost) (n d misses : Nat) :
-    h.bound n+2+3+(e.bound n+9+(6*d+(e.bound n+6)*misses)) ≤
-      (budget h e).bound (n+d+(1+n)*misses) := by
-  let r := (budget h e).rate
-  have key : h.rate+e.rate≤r := Nat.le_max_left ..
-  have flat : e.fixed+6≤r := Nat.le_max_right ..
-  have words := Nat.mul_le_mul_right n key
-  have buckets := Nat.mul_le_mul_right d (show 6≤r by omega)
-  have each : e.bound n+6≤r*(1+n) := by
-    simp only [Cost.bound,Nat.mul_add,Nat.mul_one,Nat.add_mul] at *
-    omega
-  have collisions := Nat.mul_le_mul_right misses each
-  change _ ≤ h.fixed+e.fixed+14+r*(n+d+(1+n)*misses)
-  simp only [Nat.mul_add,←Nat.mul_assoc,Nat.add_mul,Cost.bound] at *
-  omega
-
-def Certificate.cost (c : Certificate K p q) := budget c.worker.hash.cert.cost c.worker.equal.cert.cost
+def Certificate.cost (c : Certificate K p q) :=
+  Path.budget c.worker.hash.cert.cost c.worker.equal.cert.cost 14
 
 private def Certificate.price (c : Certificate K p q) (k : K) := c.worker.equal.cert.cost.bound (units k)
-private def Certificate.spent (c : Certificate K p q) (t : Table K) (k : K) (i : Nat) :=
-  6*i+(c.price k+6)*t.collisions k i
 
 variable {t : Table K} {k : K} {read : Pair K → Value} {p : Checked} {q : CheckedProc}
 
@@ -99,41 +80,22 @@ private theorem stop (c : Certificate K p q) (v : t.Valid) :
     rw [if_pos yes] at vote
     exact c.worker.hit (x:=x) (y:=y.fields read) fit slot (same_hash yes) vote
 
-private theorem count {y : Pair K} (slot : t.at? ((t.search k).pos i)=some y) :
-    t.collisions k (i+1)=t.collisions k i+(if digest y.key=digest k then 1 else 0) := by
-  rw [Table.collisions,slot]
-
-private theorem increment (i n c : Nat) (match_ : Prop) [Decidable match_] :
-    6*(i+1)+(n+6)*(c+if match_ then 1 else 0) = 6*i+(n+6)*c+(if match_ then n+12 else 6) := by
-  split <;> simp only [Nat.mul_succ,Nat.add_zero] <;> omega
-
-private theorem charge (c : Certificate K p q) {y : Pair K} (slot : t.at? ((t.search k).pos i)=some y) :
-    c.spent t k (i+1) = c.spent t k i + (if digest y.key=digest k then c.price k+12 else 6) := by
-  unfold Certificate.spent
-  rw [count slot]
-  exact increment i (c.price k) (t.collisions k i) (digest y.key=digest k)
-
-private theorem pass_ (c : Certificate K p q) (v : t.Valid) (lt : i<(t.search k).depth)
-    (rest : (model read t k).reaches p policy q m f ((t.search k).pos (i+1)) j hit) :
-    ∃ fee, c.spent t k (i+1) = c.spent t k i + fee ∧
-      (model read t k).reaches p policy q m (f+fee) ((t.search k).pos i) j hit := by
+private theorem pass_ (c : Certificate K p q) (v : t.Valid) (i : Nat) (y : Pair K)
+    (row : t.at? i=some y) (no : ¬same y.key k) (fuel : Nat)
+    (rest : (model read t k).reaches p policy q m fuel (WordMap.next t.width i) j hit) :
+    (model read t k).reaches p policy q m (fuel+Path.fee k (c.price k) y) i j hit := by
   let x := model read t k
-  let s := t.search k
-  obtain ⟨y,at_,no⟩ := MapProbe.Search.before lt
-  have inside := MapProbe.Search.inside at_
-  rw [←(v.search k).advance lt] at rest
-  have slot := t.physical (s.pos i) read
-  have atRow : t.at? (s.pos i)=some y := at_
-  rw [atRow] at slot
-  have cost := charge c (t:=t) (k:=k) (i:=i) atRow
+  have inside := WordMap.Table.inside row
+  have slot := t.physical i read
+  rw [row] at slot
+  unfold Path.fee
   by_cases eq : digest y.key=digest k
   · have vote := test (t:=t) (k:=k) (read:=read) (policy:=policy) (m:=m) c y
-    rw [if_neg (show ¬same y.key k by exact Bool.eq_false_iff.mp no)] at vote
-    have keep := c.worker.collision (x:=x) (y:=y.fields read) v.layout inside slot eq vote rest
-    rw [if_pos eq] at cost
-    exact ⟨_,cost,keep.extend (by omega)⟩
-  · rw [if_neg eq] at cost
-    exact ⟨6,cost,c.worker.skip (x:=x) (y:=y.fields read) v.layout inside slot eq rest⟩
+    rw [if_neg no] at vote
+    rw [if_pos eq,←Nat.add_assoc]
+    exact c.worker.collision (x:=x) (y:=y.fields read) v.layout inside slot eq vote rest
+  · rw [if_neg eq]
+    exact c.worker.skip (x:=x) (y:=y.fields read) v.layout inside slot eq rest
 
 theorem Certificate.probe (c : Certificate K p q) (v : t.Valid) (k : K) (read : Pair K → Value) :
     Returns p policy (c.cost.bound (t.work k)) (frame q (model read t k).args) m
@@ -141,13 +103,17 @@ theorem Certificate.probe (c : Certificate K p q) (v : t.Valid) (k : K) (read : 
   let x := model read t k
   let s := t.search k
   let found := s.get.map (Pair.fields read)
-  have walk : x.reaches p policy q m (c.price k+9+c.spent t k s.depth) (s.pos 0) s.cursor found :=
-    MapProbe.Query.walk s.pos (c.spent t k) (fun _ lt _ rest => pass_ c v lt rest) (stop c v)
-  have good : s.Valid := v.search k
-  rw [good.start] at walk
+  let reach n i := x.reaches p policy q m n i s.cursor found
+  have drive := Path.walk (go:=reach) (k:=k) v (c.price k) (pass_ c v) (stop c v)
+  have walk : reach (c.price k+9+Path.spent t k (c.price k) s.depth) x.start := drive
   have run_ := c.worker.probe (x:=x) (home_fit t.width k) (t.physical s.origin read)
     (c.worker.hash.cert.executes ⟨k,policy,m⟩) (locates c.worker.locate.cert t.width k) walk
   rw [show found.isSome=s.get.isSome by simp [found]] at run_
-  exact run_.extend (bound _ _ _ _ _)
+  have work := Path.bound c.worker.hash.cert.cost c.worker.equal.cert.cost 14 (units k) s.depth (t.collisions k s.depth)
+  apply run_.extend
+  change c.worker.hash.cert.cost.bound (units k)+2+3+(c.price k+9+Path.spent t k (c.price k) s.depth) ≤ _
+  change _ ≤ c.cost.bound (t.work k) at work
+  unfold Certificate.price Path.spent
+  omega
 
 end Vive.Core.Reference.Library.OwnerMap.Probe

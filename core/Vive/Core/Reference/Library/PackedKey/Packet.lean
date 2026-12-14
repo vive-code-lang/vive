@@ -53,5 +53,9 @@ theorem load (r : Query) (i : Nat) (inside : i<r.group) (s : Slots)
   rw [Suffix.read r .u64be s _ room src pos,UTF8.Prefix.field,Bytes.Lanes.full,packet,Nat.min_eq_right (by omega)]
   rfl
 
+theorem complete_words (r : Query) : r.group≤ContentKey.units r.key := by
+  change r.group≤r.words.toArray.size
+  rw [List.size_toArray,r.count];exact r.complete
+
 end Query
 end Vive.Core.Reference.Library.PackedKey

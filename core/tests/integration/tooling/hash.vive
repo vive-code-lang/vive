@@ -114,6 +114,25 @@ pub fn absent(set:&members.Set<word> key:&word) -> yes:word
 pub fn held(map:&table.Map<word,owner> key:&word) -> value:&owner@map
   value = table.get(map,key)?
 
+pub fn resident_view(t:&table.Map<PackedBytes,owner>, query:bytes) -> key:&PackedBytes@t, value:&owner@t
+  return table.get_key_value_bytes(t,query)?
+
+pub fn read_view(t:&table.Map<PackedBytes,owner>, query:bytes) -> value:&owner@t
+  return table.get_bytes(t,query)?
+
+pub fn copy_view(t:&table.Map<PackedBytes,word>, query:bytes) -> value:word
+  return table.copy_bytes(t,query)?
+
+pub fn take_view(edit t:table.Map<PackedBytes,word>, query:bytes) -> k:PackedBytes, v:word
+  return table.remove_entry_bytes(edit t,query)?
+
+pub fn remove_view(edit t:table.Map<PackedBytes,owner>, query:bytes) -> v:owner
+  return table.remove_bytes(edit t,query)?
+
+pub fn remove_nonempty(edit t:table.Map<PackedBytes,owner>, query:bytes) -> v:owner
+  guard query.len > 0
+  return table.remove_bytes(edit t,query)?
+
 pub fn make_key(src:bytes, offset count:word):PackedBytes
   return packed_from(src, offset, count)?
 
