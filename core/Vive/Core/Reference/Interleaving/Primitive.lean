@@ -180,9 +180,7 @@ private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : 
   | .object (.write i x src shape) => match value : a[src]! with
     | .value d =>
       let ty := q.decl.slots[src]!.ty
-      let kind := FrameOccupancy.Composition.layout p.records ty
-      if ok : WordArg a x ∧ d.exposes (Entry.Data.item shape) ∧
-          ObjectShape.describes p.records shape ty ∧ Objects.fits p.records shape kind then
+      if ok : WordArg a x ∧ d.exposes (Entry.Data.item shape) ∧ Objects.StoreLayout p.records shape ty then
         store? entry a .object (fun h v => by
           obtain ⟨_,hx⟩ := ((Cell.models _).scalars h).word ok.1
           have cell := h.slot src

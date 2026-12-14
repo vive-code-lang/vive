@@ -17,7 +17,35 @@ def plainCut : Standard.Cut := ((0,{}),.right,.right)
 def Conserves (entry row : Row) : Prop :=
   (tokens row).Perm (tokens entry) ∧ (tokens row).Nodup
 
-instance (entry row : Row) : Decidable (Conserves entry row) := by unfold Conserves; infer_instance
+/-- Most instructions keep the input tokens in their incoming order.
+    Check each position and uniqueness together. A move that changes
+    the order falls back to the general permutation decision. -/
+private def unchanged (seen : Std.HashSet Nat) : List Nat → List Nat → Bool
+  | [], [] => true
+  | x :: xs, y :: ys => x == y && !seen.contains x && unchanged (seen.insert x) xs ys
+  | _, _ => false
+
+private theorem unchanged_tokens (ok : unchanged seen xs ys) :
+    xs = ys ∧ xs.Nodup ∧ ∀ x ∈ xs, x ∉ seen := by
+  induction xs generalizing seen ys with
+  | nil => cases ys <;> first | contradiction | simp
+  | cons x xs ih =>
+    cases ys <;> simp [unchanged] at ok
+    obtain ⟨⟨rfl,here⟩,tail⟩ := ok
+    obtain ⟨rfl,unique,missing⟩ := ih tail
+    simp only [Std.HashSet.mem_insert,beq_iff_eq,not_or] at missing
+    simp only [List.nodup_cons,List.forall_mem_cons,true_and]
+    refine ⟨⟨fun h => (missing x h).1 rfl,unique⟩,?_,fun y h => (missing y h).2⟩
+    simpa [Std.HashSet.mem_iff_contains] using here
+
+instance (entry row : Row) : Decidable (Conserves entry row) :=
+  let xs := tokens row
+  let ys := tokens entry
+  if ok : unchanged {} xs ys then
+    .isTrue (by
+      obtain ⟨eq,unique,_⟩ := unchanged_tokens ok
+      exact ⟨(show xs.Perm ys by rw [eq]),unique⟩)
+  else inferInstanceAs (Decidable (xs.Perm ys ∧ xs.Nodup))
 
 def Cell.isPayload (c : Cell) := c matches .payload _
 
@@ -29,7 +57,15 @@ def Returns (d : Proc) (entry row : Row) (ok : Bool) : Prop :=
   (∀ j : Fin row.size, (row[j.val]!).token.isSome = true → j.val < d.args.length) ∧
   (∀ j : Fin d.locals.length, d.locals[j].canForget = false → d.locals[j].byteSource.isNone → row[d.args.length+j.val]! = .empty)
 
-instance (d entry row ok) : Decidable (Returns d entry row ok) := by unfold Returns; infer_instance
+/-- Share the declaration arrays and short-circuit the checks at each return. -/
+instance (d entry row ok) : Decidable (Returns d entry row ok) := by
+  let args := d.args.toArray
+  let locals := d.locals.toArray
+  have arg (i : Fin d.args.length) : d.args[i] = args[i.val]'(by simp [args]) := by simp [args]
+  have local_ (i : Fin d.locals.length) : d.locals[i] = locals[i.val]'(by simp [locals]) := by simp [locals]
+  unfold Returns
+  simp only [arg, local_, Decidable.imp_iff_not_or]
+  infer_instance
 
 def Inventory (p : Checked) (q : CheckedProc) (args s : Slots) : Prop :=
   ∃ row, Realizes args row s ∧ Conserves (inputs p q) row
@@ -67,7 +103,12 @@ structure Point where
   scope : Scope
   pc : Nat
   row : Row
-  deriving DecidableEq, Hashable
+  deriving DecidableEq
+
+/-- The incoming row distinguishes states at the same instruction.
+    Scope equality still includes every input and grant. -/
+instance : Hashable Point where
+  hash i := mixHash (mixHash (hash i.scope.name) (hash i.pc)) (hash i.row)
 
 def Scope.start (k : Scope) (q : CheckedProc) : Point := ⟨k,0,withLocals q k.input⟩
 
@@ -194,14 +235,16 @@ private def checkAt (p : Checked) (q : CheckedProc) (replies : Replies) (i : Poi
       match found : f.code[i.pc]? with
       | none => none
       | some ins =>
-        if ready : i.pc = 0 → knownLocals f i.scope.input then
+        if ready : i.pc ≠ 0 ∨ knownLocals f i.scope.input then
           let row ← analyze p f replies i ins
-          return ⟨row.val,ok,f,ins,callee,ready,found,row.property⟩
+          return ⟨row.val,ok,f,ins,callee,Decidable.imp_iff_not_or.mpr ready,found,row.property⟩
         none
   none
 
 private def expand (p : Checked) (q : CheckedProc) (replies : Replies) (i : Point) : Result (List Point) :=
-  (checkAt p q replies i).elim (.error s!"{i.pc} {i.scope.name.getD q.decl.name}") (fun h => .ok h.val)
+  match checkAt p q replies i with
+  | some h => .ok h.val
+  | none => .error s!"{i.pc} {i.scope.name.getD q.decl.name}"
 
 /-- Only a nested frame supplies replies to a continuation. A root
     return already proves its own exit, including when the body recurs
@@ -215,7 +258,14 @@ private def result? (p : Checked) (q : CheckedProc) (i : Point) : Option Bool :=
 private def Complete (p : Checked) (q : CheckedProc) (replies : Replies) (points : List Point) : Prop :=
   ∀ i ∈ points, ∀ ok ∈ result? p q i, (ok,i.row) ∈ replies.getD i.scope []
 
-private instance (p q replies points) : Decidable (Complete p q replies points) := by unfold Complete; infer_instance
+private instance (p q replies points) : Decidable (Complete p q replies points) :=
+  decidable_of_iff (points.all fun i => (result? p q i).all fun ok => (replies.getD i.scope []).contains (ok,i.row))
+    (by
+      unfold Complete
+      rw [List.all_eq_true]
+      apply forall_congr'
+      intro i
+      cases result? p q i <;> simp)
 
 structure Worker (p : Checked) (q : CheckedProc) where
   ordinary : q.decl.nativeLeaf.isSome = false

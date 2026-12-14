@@ -151,6 +151,53 @@ theorem Data.fields {fs : Fields} {d : Data} (valid : d.accepts x)
 
 end Entry
 
+namespace Objects
+open ObjectCodec (parts paired)
+private theorem fits_of_aligned (h : representation rs obj k) (ok : ObjectCodec.aligned obj) :
+    Objects.fits rs obj k := by
+  rw [representation.eq_def] at h
+  split at h <;> try contradiction
+  · simpa [Objects.fits] using h
+  · rename_i n elem ts
+    obtain ⟨size,each⟩ := Bool.and_eq_true_iff.mp h
+    rw [Objects.fits, ObjectShape.layout]
+    refine Bool.and_eq_true_iff.mpr ⟨?_,List.all_eq_true.mpr ?_⟩
+    · simp [ObjectShape.Layout.array,beq_iff_eq.mp size]
+    · intro t hit
+      exact fits_of_aligned (List.all_eq_true.mp each t hit) (by simpa only [ObjectCodec.aligned] using ok)
+  · rename_i a fs ts
+    simp only [Bool.and_eq_true] at h
+    rw [Objects.fits]
+    apply List.all_eq_true.mpr
+    rintro ⟨⟨field,off⟩,t⟩ hit
+    have child : (field.val,off) ∈ parts (.product a fs) := by
+      rw [ObjectCodec.product_parts]
+      exact List.mem_map.mpr ⟨(field,off),(List.of_mem_zip hit).1,rfl⟩
+    have room := ((ObjectCodec.ordered_parts (ObjectCodec.aligned_ordered ok)).part child).2
+    obtain ⟨i,pos,ty⟩ := paired.mp hit
+    obtain ⟨_,eq⟩ := List.getElem?_eq_some_iff.mp pos
+    simp only [List.getElem_zip,Prod.mk.injEq] at eq
+    have pair : (field,t) ∈ fs.attach.zip ts := paired.mpr ⟨i,List.getElem?_eq_some_iff.mpr ⟨_,eq.1⟩,ty⟩
+    exact Bool.and_eq_true_iff.mpr ⟨decide_eq_true room,
+      fits_of_aligned (List.all_eq_true.mp h.2 _ pair) (ObjectCodec.aligned_part ok child)⟩
+termination_by sizeOf obj
+decreasing_by
+  · subst obj; simp; omega
+  · subst obj; exact ObjectCodec.smaller child
+
+def StoreLayout (rs : List Record) (shape : ObjectShape) (ty : Ty) : Prop :=
+  ObjectShape.describes rs shape ty ∧ Objects.fits rs shape (layout rs ty)
+
+/-- A declared layout with positive alignments fits without checking
+    every element of a fixed array. Zero alignments still use the offsets. -/
+instance (rs shape ty) : Decidable (StoreLayout rs shape ty) :=
+  decidable_of_iff (ObjectShape.describes rs shape ty ∧
+    (ObjectCodec.aligned shape ∨ Objects.fits rs shape (layout rs ty)))
+    ⟨fun ⟨spec,room⟩ => ⟨spec,room.elim (fits_of_aligned (represents spec)) id⟩,
+      fun ⟨spec,room⟩ => ⟨spec,.inr room⟩⟩
+
+end Objects
+
 private theorem writeRan (read : readByteView s dst = .ok parent) (at_ : readArg s idx = .ok position)
     (load : liveAt s src = .ok value) :
     ∃ ok n, runOp policy s mem (.object (.write dst idx src shape)) = .ok ⟨ok,s,n⟩ := by

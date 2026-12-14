@@ -47,7 +47,7 @@ inductive Cell where
   | payload (i : Nat)
   deriving DecidableEq, Hashable, Inhabited, Repr
 
-def Cell.token : Cell → Option Nat
+@[inline] def Cell.token : Cell → Option Nat
   | .words i home => if home = .capture then none else some i
   | .reference i _ | .slice i _ | .bytes i _ _ | .owned i | .boxed i | .payload i => some i
   | _ => none
