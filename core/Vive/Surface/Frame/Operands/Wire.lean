@@ -11,7 +11,7 @@ def byteDeclaration? (s : Callables) (key : String) := s.byteLayouts[key]?
     layout extent now when no record at this site can supply it. -/
 private def wireAt? (s : Callables) (t : Token) (required := false) : Except String (Option Core.ByteFields) := do
   let some (name,_) := Identifier.qualified t.text | return none
-  let here := s.nominals.lookup? name <|> if s.knowsType name then some name else none
+  let here := s.visibleType? name
   let key := (s.scopeAt? t.toSite).elim here (·.nominals[name]?)
   if !required && key == here then return none
   if let some d := key.bind s.byteDeclaration? then

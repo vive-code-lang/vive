@@ -126,6 +126,10 @@ def knowsType (s : Callables) (name : String) : Bool :=
     scope.packageTypes.contains name ||
       (s.typeOrigins.getD name []).any fun h => scope.paths.contains (h.file.getD "<source>")
 
+/-- A selected type may belong to another module outside the file's paths. -/
+def visibleType? (s : Callables) (name : String) :=
+  s.nominals.lookup? name <|> if s.knowsType name then some name else none
+
 /-- All callers share this scope. An ordinary structural match needs no
     alias table and keeps the author's spelling in the inferred place. -/
 def bindAliases (s : Callables) : Callables :=

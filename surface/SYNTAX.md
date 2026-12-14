@@ -3137,8 +3137,10 @@ at the marker. Each access checks the complete field in order.
 Use `src:bytes<Packet>` for a reader. `src.len` counts bytes and
 `src.words.len` counts complete words. A caller with a raw byte view
 can pass `src.Packet` or `edit dst.Packet` to a typed procedure. A
-single field can be selected directly as `src.Packet.marker`. The
-usual shared and exclusive loans apply to the backing sequence.
+single field can be selected directly as `src.Packet.marker`. In another
+module of the same package, `import wire (Packet as P)` lets you use
+`src.P.marker`. The usual shared and exclusive loans apply to the
+backing sequence.
 
 The order of a window and a field matters. `src[4,12].words` opens
 12 bytes at byte 4 and interprets them as three words.

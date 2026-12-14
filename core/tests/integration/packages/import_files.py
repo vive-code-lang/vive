@@ -91,6 +91,16 @@ def layout_imports(work):
     (app / "reader.vive").write_text("import sibling (Cell)\n" + read)
     invoke(app)
 
+    local = package(work, "cells", layout + "pub packed Packet low:u16le[0]\n", module="wire")
+    with (local / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="client"\nsources=["client.vive"]\n')
+    (local / "client.vive").write_text("""import wire (Cell as Big, Packet)
+pub fn read():word
+  data:u8[2] := [1,2]
+  return data.Big[0] +% data.Packet.low
+""")
+    assert invoke(local, "run", "--entry", "client.read")["result"] == 258 + 513
+
 
 def layout_peer(work):
     header = "pub opaque record Row open in edit-row.vive value:word\n"

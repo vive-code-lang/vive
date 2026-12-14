@@ -145,8 +145,7 @@ def rawBridge? (s : Callables) (parent : Option String) (dst : Core.Ty) : Option
 
 def namedLayout? (s : Callables) (label : String) : Option Core.PackedFormat := do
   if s.aliases.isEmpty then none else
-  let name := s.nominals.getD label label
-  guard (s.knowsType name)
+  let name ← s.visibleType? label
   (← s.storageType? name).packedFormat?
 
 /-- A fixed member denotes a value. A stream or layout selector
