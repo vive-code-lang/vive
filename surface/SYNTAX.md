@@ -3065,8 +3065,8 @@ value and a bare `i` keeps its outer meaning.
 Passing `{i}` to a nested fragment preserves that selection. Given
 `syntax key`, both `key` and `{key}` read the supplied `{i}`. A loop
 `static for {key} in [A]` changes only `{key}` and resolves `A` where
-the loop was written. If
-`i` and `{i}` select different code families, `expand Read({i})`
+the loop was written. Inside that loop, `get_{key}_{key}()?` calls
+`get_A_A`. If `i` and `{i}` select different code families, `expand Read({i})`
 passes the inner one even to a default like `n:word=book::Fee` that
 uses the preceding `syntax book` input.
 

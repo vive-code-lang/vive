@@ -3,24 +3,28 @@ import ViveProofs.Parser.Layout.Template.Joined
 
 /-! The body template is the ordered sequence of single tokens and
     maximal interpolated names. Each output retains the original
-    leading site and constructor metadata of its input interval. -/
+    leading site and combines private marks across its input interval. -/
 namespace ViveProofs.Parser.Layout.Template
 open Vive.Surface
 open Vive.Surface.Frame.Template
 open Vive.Surface.Frame (rowTemplate)
 
+def spanToken (ts : Array Token) (i j : Nat) :=
+  {ts[i]! with text := spelling ts i j, role := joinedRole ts i j,
+               width := ts[i]!.widthThrough ts[j-1]!}
+
 inductive Entry (ts : Array Token) (i : Nat) : Nat → Token → Prop
   | plain (fit : i < ts.size) (ordinary : ¬ Starts ts i) : Entry ts i (i+1) ts[i]!
-  | name (start : Starts ts i) (rest : Joined ts i j) : Entry ts i j {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!}
+  | name (start : Starts ts i) (rest : Joined ts i j) : Entry ts i j (spanToken ts i j)
 
 theorem Entry.bounds (e : Entry ts i j t) : i < j ∧ j ≤ ts.size := by
   cases e with
   | plain live => exact ⟨by omega,live⟩
   | name _ h => exact h.bounds
 
-theorem Entry.origin (e : Entry ts i j t) : t = {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!} := by
+theorem Entry.origin (e : Entry ts i j t) : t = spanToken ts i j := by
   cases e with
-  | plain live => simp [single live,Token.widthThrough,Token.endColumn,Nat.add_sub_cancel_left]
+  | plain live => simp [spanToken,single live,joinedRole,Token.widthThrough,Token.endColumn,Nat.add_sub_cancel_left]
   | name => rfl
 
 theorem Entry.position (e : Entry ts i j t) (lo : i ≤ k) (hi : k < j) :
@@ -35,7 +39,7 @@ theorem Entry.read (e : Entry ts i j t) : entry ts i = (j,t) := by
   unfold entry
   cases e with
   | plain _ no => simp [mt starts_iff.mp no]
-  | name start span => simp [starts_iff.mpr start,span.read]
+  | name start span => simp [starts_iff.mpr start,span.read,spanToken]
 
 theorem Entry.exists_ (ts : Array Token) (live : i < ts.size) : ∃ j t, Entry ts i j t := by
   by_cases ready : starts ts i

@@ -4410,7 +4410,9 @@ read 4 in that row. A further `static for {n} in [6]` changes only
 unchanged. The rule also applies when a fragment takes `n` as a place
 or a syntax input. When `{n}` is supplied for `syntax key`, both `key`
 and `{key}` select `{n}`. A separate binder for `{key}` MUST resolve
-its value in the selected cell’s scope and leave `key` unchanged.
+its value in the selected cell’s scope and leave `key` unchanged. Each
+occurrence of a hole in an interpolated name MUST retain its own
+binding, including after a literal prefix or another hole.
 
 A syntax input supplies the name bound by the directive. Suppose a
 fragment takes `syntax T=First, syntax U=First`. In `static for T in

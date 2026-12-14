@@ -95,11 +95,30 @@ theorem gather_forward (ts) (i) (out) (word : String → String := id) : i ≤ (
   · exact Nat.le_refl _
 termination_by ts.size-i
 
+/-- A forwarded hole can occupy a suffix or an interior piece. Its
+    private marks count expanded characters from the start of that piece. -/
+private def joinedMarks (ts : Array Token) (i stop : Nat) : LocalMarks := Id.run do
+  let mut marks := []
+  let mut offset := 0
+  for j in [i:stop] do
+    let t := ts[j]!
+    if let .composed parts := t.role then
+      for (p,m) in parts do marks := (offset+p,m) :: marks
+    offset := offset + t.text.length
+  return marks.reverse
+
+/-- A lone hole carries its mark on its opening brace. -/
+def joinedRole (ts : Array Token) (i stop : Nat) :=
+  if stop ≤ i+3 then ts[i]!.role else
+    let marks := joinedMarks ts i stop
+    if marks.isEmpty then ts[i]!.role else .composed marks
+
 @[inline] def entry (ts : Array Token) (i : Nat) :=
   let head := ts[i]!
   if starts ts i then
     let name := gather ts i ""
-    (name.1,{head with text := name.2, width := head.widthThrough ts[name.1-1]!})
+    (name.1,{head with text := name.2, role := joinedRole ts i name.1,
+                       width := head.widthThrough ts[name.1-1]!})
   else (i+1,head)
 
 theorem progress (live : i < ts.size) : i < (entry ts i).1 := by

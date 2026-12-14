@@ -1229,6 +1229,28 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
 
+    def test_interpolated_calls_keep_each_forwarded_column(self):
+        (self.work / "provider.vive").write_text("""fn get_AC_C_A():word => 7
+fn get_BD_D_B():word => 13
+fn CA_get():word => 17
+fn CB_get():word => 23
+pub fragment Make(place o, place p, syntax key, syntax item)
+  static for {key} {item} in [A C]
+    o = get_{key}{item}_{item}_{key}()?
+    p = {item}{key}_get()?
+""")
+        fn = self.export("""import provider (Make)
+fn get_AC_C_A():word => 17
+fn get_BD_D_B():word => 113
+fn CA_get():word => 117
+fn CB_get():word => 123
+pub fn caller() -> o p:word
+  static for value alt in [B D]
+    expand Make(o,p,{value},{alt})
+""", [])
+        self.assertEqual(observe(fn), (7, 17))
+        self.check_framed("sourceProgram")
+
     def test_braced_worker_arguments_keep_distinct_column_scopes(self):
         (self.work / "provider.vive").write_text("""type A = u8
 type B = u32

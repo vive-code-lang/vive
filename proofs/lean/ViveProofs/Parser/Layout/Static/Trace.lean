@@ -80,6 +80,12 @@ private theorem resolved (env ts i) (h : Located a t) :
     | refine h.trans ⟨rfl,?_,Nat.le_refl _,.inr rfl⟩
       cases part : t.part <;> simp [Token.atCell,Site.ordinal,part,Id.run]
 
+private theorem joined (ts : Array Token) (i j : Nat) :
+    Located ts[i]! {ts[i]! with role := Frame.Template.joinedRole ts i j} := by
+  unfold Frame.Template.joinedRole
+  dsimp only
+  repeat' first | split | exact .refl | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+
 private theorem composed (env t parts) : (Frame.RowBinding.composed env t parts).constructorName = none := by
   have fresh (pending : Frame.LocalMarks) (text : String) :
       ({t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse}).constructorName = none := by
@@ -92,14 +98,14 @@ theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
   rw [Template.dedent_eq]
   intro t mem
   obtain ⟨k,ok,rfl⟩ := List.mem_mapIdx.mp mem
-  obtain ⟨i,_,_,e⟩ := (Template.source p.raw).member (List.getElem_mem ok)
+  obtain ⟨i,j,_,e⟩ := (Template.source p.raw).member (List.getElem_mem ok)
   have live := Nat.lt_of_lt_of_le e.bounds.1 e.bounds.2
   have hit : p.raw[i]! ∈ p.raw.toList := by
     rw [getElem!_pos p.raw i live,Array.mem_toList_iff]
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ hit,?_⟩
   rw [e.origin]
-  exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+  exact (joined p.raw i j).trans ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
 theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem
@@ -108,7 +114,7 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
   have raw : p.raw[i]! ∈ p.raw.toList := by
     rw [getElem!_pos p.raw i live,Array.mem_toList_iff]
     exact Array.getElem_mem live
-  refine ⟨_,List.mem_cons_of_mem _ raw,?_⟩
+  refine ⟨_,List.mem_cons_of_mem _ raw,(joined p.raw i j).trans ?_⟩
   unfold Template.resolvedCopy
   split
   · exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩

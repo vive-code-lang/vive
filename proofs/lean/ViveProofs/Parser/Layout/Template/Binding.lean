@@ -422,8 +422,7 @@ theorem Substituted.origin (h : Substituted env removed ts out sites sources) (h
     ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧
       (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + extent ts i a) ∧
       t = resolvedCopy sources sites env (aligned (rowTemplate ts) removed) k
-        (positioned (rowTemplate ts) removed k
-          {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!}) := by
+        (positioned (rowTemplate ts) removed k (spanToken ts i j)) := by
   obtain ⟨template,trace,eq⟩ := h
   have arrived := trace.unique (source ts)
   subst template
