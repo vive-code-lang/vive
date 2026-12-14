@@ -812,6 +812,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
         used, missing = set(), calls.copy()
         names = {name for _, name in calls}
         targets = selections[caller]
+        qualified = {(line, col, key) for line, (col, key) in caller.trace("qualified_worker")}
         for index, (col, (target, _)) in caller.trace("worker_target"):
             written = target.partition("<")[0]
             target = caller.qualified_symbols.get(written, written)
@@ -824,6 +825,8 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
                 uses = list(_expanded_uses(caller, index, scopes[site]))
                 if uses:
                     missing.discard((site, target))
+                    if (index, col, written) in qualified:
+                        continue  # The syntax role refers to the interface itself.
                     # Resolve an imported worker at the module qualifier.
                     targets.append((site, pos, written, target == written, uses))
         for site, pos, target, worker, uses in targets:

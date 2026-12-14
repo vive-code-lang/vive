@@ -206,7 +206,8 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     if let some (.table table) := env.codes.namedRows? target then
       let owner := collection (·.staticTables.contains target) <|> table.site.file
       return ((name,toJson (owner.getD path, table.site.number)),true)
-    let origin ← (env.calls.typeOrigins.getD target []).head?
+    let origin ← (env.calls.typeOrigins.getD target []).head? <|>
+      (env.calls.firstMember? target).map fun member => {member.origin with file := member.modulePath}
     return ((name,toJson origin.location),paths.contains (origin.file.getD path))
   let linked := syntaxNames.filterMap fun ((name,_),local_) => if local_ then none else some name
   let report := Json.mkObj [("callees",toJson callees), ("linkedTypes",toJson linked),

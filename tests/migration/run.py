@@ -1157,6 +1157,7 @@ def check(draft, vive):
                         "inherited_frame": ("inherited_worker",),
                         "byte_writer": ("output",), "instruction_exports": ("ops",),
                         "instruction_workers": ("typed_workers",),
+                        "delegation": ("interface_call",),
                         "slice_types": ("slice_schema",),
                         "selected_calls": ("worker_rows",),
                         "selected_catalogs": ("catalog_rows", "east", "west"),

@@ -1,0 +1,2 @@
+family CheckConvert name
+  fn name(x:Counter):word => Convert.apply(&x,u8(3))?
