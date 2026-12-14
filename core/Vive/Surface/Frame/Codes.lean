@@ -14,12 +14,11 @@ structure CodeGroup.Builder where
   next : Nat
 
 @[inline] def CodeGroup.parseMember (line : Source.Line) (token : String) (next : Nat) : Except String (String × Nat) := do
-  let delimiter := fun s => Vive.Text.scan s (· != '=')
-  let stop := delimiter token
+  let stop := Vive.Text.scan token (· != '=')
   if stop == token.utf8ByteSize then return (token,next)
   let member := token.extract 0 ⟨stop⟩
   let raw := token.extract ⟨stop+1⟩ token.endPos
-  if delimiter raw != raw.utf8ByteSize then line.problem s!"invalid code '{token}'"
+  if raw.contains '=' then line.problem s!"invalid code '{token}'"
   let some (.ofNat n) := integerConstant? raw
     | line.problem s!"expected a nonnegative integer or scalar member for '{member}', got '{raw}'"
   return (member,n)

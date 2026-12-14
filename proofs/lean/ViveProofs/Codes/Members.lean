@@ -8,7 +8,6 @@ open Vive.Core.Result (bind_ok)
 
 theorem parse_iff : CodeGroup.parseMember line token n = .ok (key,value) ↔ Assigned token n key value := by
   unfold CodeGroup.parseMember Assigned
-  simp only [Text.scan_contains]
   rw [← Text.scan_contains token '=']
   by_cases plain : Vive.Text.scan token (· != '=') = token.utf8ByteSize
   · simp [plain,pure,Except.pure,eq_comm]

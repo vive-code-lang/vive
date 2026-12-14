@@ -69,4 +69,28 @@ where
 @[inline] def before (s : String) (delimiter : Char) : String :=
   s.extract 0 ⟨scan s (· != delimiter)⟩
 
+private theorem any_from (s : String) (p : Char → Bool) (i : Nat) :
+    String.anyAux s s.endPos p ⟨i⟩ = decide (scan s (fun c => !p c) i < s.utf8ByteSize) := by
+  rw [String.anyAux,scan]
+  by_cases h : i < s.utf8ByteSize
+  · have live : (⟨i⟩ : String.Pos) < s.endPos := h
+    have notEnd : ¬s.atEnd ⟨i⟩ := by simpa [String.atEnd] using h
+    simp only [dif_pos live,dif_neg notEnd,String.get'_eq,String.next'_eq]
+    by_cases found : p (s.get ⟨i⟩)
+    · simp [found,h]
+    · simpa [found] using any_from s p (s.next ⟨i⟩).byteIdx
+  · have dead : ¬ (⟨i⟩ : String.Pos) < s.endPos := h
+    have done : s.atEnd ⟨i⟩ := by simpa [String.atEnd] using h
+    rw [dif_neg dead,dif_pos done]; simp [h]
+termination_by s.utf8ByteSize-i
+decreasing_by exact Nat.sub_lt_sub_left h (String.lt_next s ⟨i⟩)
+
+/-- Share the byte traversal across delimiter checks. -/
+private def containsScalar (s : String) (c : Char) : Bool :=
+  scan s (· != c) < s.utf8ByteSize
+
+@[csimp] private theorem contains_eq : @String.contains = containsScalar := by
+  funext s c
+  exact any_from s (· == c) 0
+
 end Vive.Text
