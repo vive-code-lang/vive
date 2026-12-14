@@ -2,6 +2,7 @@
 import Vive.C.ByteIO
 import Vive.C.Scalar.Function
 import Vive.C.Reader
+import Vive.Source.Rows
 
 /-! Parse the two preprocessor arms of a packed element operation.
     A single pointer must supply every byte lane and the typed copy. -/
@@ -26,7 +27,7 @@ private def lines (rev : List Tokens) : List String → Option Tokens
     tokens. Reading a different label does not certify a hinted loop. -/
 def tokens (text : String) : Option Tokens := do
   let text ← Scalar.Lexer.functionSource text
-  if text.contains '#' then lines [] (text.splitOn "\n") else Scalar.Lexer.tokenize text
+  if text.contains '#' then lines [] (Source.Rows.fields text).toList else Scalar.Lexer.tokenize text
 
 structure Address where
   view : Place
@@ -37,10 +38,18 @@ structure Address where
 def scope : Scalar.Parser.Scope := { names := ["offset","value","in_element","out_element"] }
 
 private def pointer (ts : Tokens) : Option (Address × Tokens) := do
-  if let .symbol "(" :: .symbol "(" :: .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: rest := ts then
-    let (.load (.outer (.field p "data")),.symbol "+" :: .name "offset" :: .symbol ")" :: tail) ←
-      Scalar.Parser.operand scope rest | none
-    return (⟨p,0,true⟩,tail)
+  let (slice,ts) := match ts with
+    | .symbol "(" :: .symbol "(" :: .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: rest => (true,rest)
+    | _ => (false,ts)
+  if let some (.load (.outer (.field p "data")),.symbol "+" :: .name "offset" :: tail) :=
+      Scalar.Parser.operand scope ts then
+    if slice then
+      let .symbol ")" :: tail := tail | none
+      return (⟨p,0,true⟩,tail)
+    -- A closed pointer needs no arithmetic parser. Longer expressions can add a displacement.
+    if tail.head? == some (.symbol ")") || tail.head? == some (.symbol ",") then
+      return (⟨p,0,false⟩,tail)
+  guard (!slice)
   let (expr,tail) ← Scalar.Parser.expression scope ts
   let (base,displacement) := match expr with
     | .binary .add e (.literal _ (.ofNat n)) => (e,n)
@@ -48,7 +57,7 @@ private def pointer (ts : Tokens) : Option (Address × Tokens) := do
   let .binary .add (.load (.outer (.field p "data"))) (.load (.temp 0)) := base | none
   return (⟨p,displacement,false⟩,tail)
 
-private def lane (writing : Bool) (ts : Tokens) : Option (Address × Lane × Tokens) := do
+private def lane (writing : Bool) (ts : Tokens) : Option ((Address × Lane) × Tokens) := do
   let (shifted,ts) ← match writing,ts with
     | true,.symbol "(" :: ts => some (false,ts)
     | false,.symbol "(" :: .name "uint64_t" :: .symbol ")" :: .symbol "(" :: ts => some (false,ts)
@@ -65,21 +74,20 @@ private def lane (writing : Bool) (ts : Tokens) : Option (Address × Lane × Tok
       let .symbol "<<" :: .number s :: .symbol ")" :: ts := ts | none
       some (s,ts)
     else some (0,ts)
-  return (p,⟨i,shift⟩,ts)
+  return ((p,⟨i,shift⟩),ts)
 
-private def portable (writing : Bool) : Fuel → Tokens → Option (Address × List Lane × Tokens)
-  | .done,_ => none
-  | .more next,ts => do
-    let (addr,item,rest) ← lane writing ts
-    let more ← match writing,rest with
-      | false,.symbol ";" :: tail => return (addr,[item],tail)
-      | false,.symbol "|" :: tail => pure tail
-      | false,_ => none
-      | true,.symbol "(" :: _ => pure rest
-      | true,_ => return (addr,[item],rest)
-    let (base,lanes,tail) ← portable writing (next ()) more
+private def portable (writing : Bool) : Fuel → Read (Address × List Lane)
+  | .done => failure
+  | .more next => do
+    let (addr,item) ← lane writing
+    if writing then
+      unless (← get).head? == some (.symbol "(") do return (addr,[item])
+    else
+      if ← Read.accept ";" then return (addr,[item])
+      Read.skip "|"
+    let (base,lanes) ← portable writing (next ())
     guard (addr == base)
-    return (addr,item::lanes,tail)
+    return (addr,item::lanes)
 
 private def width? : String → Option Width
   | "uint16_t" => some .w16
@@ -116,21 +124,15 @@ private def alternative (writing : Bool) (ts : Tokens) : Option (Option (Word ×
   let ((w,p),.symbol "#else" :: rest) ← native writing name rest | none
   return (some (⟨w,big⟩,p),rest)
 
-def elementFrom (slice writing : Bool) (ts : Tokens) : Option (Address × Program × Tokens) := do
-  let (alt,ts) ← alternative writing ts
-  let ts ← match writing,ts with
-    | true,_ => pure ts
-    | false,.name "uint64_t" :: .name "value" :: .symbol "=" :: rest => pure rest
-    | false,_ => none
-  let (p,lanes,rest) ← portable writing (.length ts) ts
+def element (slice writing : Bool) : Read (Address × Program) := do
+  let alt ← alternative writing
+  unless writing do Read.skip "uint64_t value ="
+  let (p,lanes) ← portable writing (.length (← get))
   guard (p.slice == slice)
-  match alt,rest with
-  | none,rest => return (p,⟨lanes,none⟩,rest)
-  | some (copy,base),.symbol "#endif" :: tail =>
+  if let some (copy,base) := alt then
     guard (p == base)
-    return (p,⟨lanes,some copy⟩,tail)
-  | _,_ => none
-
-def element (writing : Bool) (ts : Tokens) := elementFrom false writing ts
+    Read.equal Read.next (.symbol "#endif")
+    return (p,⟨lanes,some copy⟩)
+  return (p,⟨lanes,none⟩)
 
 end Vive.C.Views.Packed

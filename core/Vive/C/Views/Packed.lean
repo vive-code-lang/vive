@@ -25,47 +25,31 @@ private def programs : List (ByteLayout × ByteIO.Program) :=
 def identify? (program : ByteIO.Program) : Option ByteLayout :=
   (programs.find? (·.2 == program)).map Prod.fst
 
-private def initializer (ts : Tokens) : Option (Expr × Tokens) := do
-  let (e,.symbol ";" :: rest) ← Scalar.Parser.expression scope ts | none
-  return (e,rest)
+private def initializer : Read Expr := Scalar.Parser.expression scope <* Read.skip ";"
 
-private def source? : Tokens → Option (Option Expr × Tokens)
-  | .name "const" :: .name "uint64_t" :: .name "value" :: .symbol "=" :: ts => do
-    let (e,rest) ← initializer ts
-    return (some e,rest)
-  | ts => some (none,ts)
-
-private def preamble : Tokens → Option (Option (Expr × String) × Tokens)
-  | .name "if" :: .symbol "(" :: ts => do
-    let (.branch cond_ fail,rest) ← Scalar.Parser.branch scope ts | none
-    return (some (cond_,fail),rest)
-  | ts => some (none,ts)
-
-private def target (ts : Tokens) : Option (Place × Nat × Tokens) := do
-  let (.outer out,.symbol "=" :: rest) ← Scalar.Parser.object scope ts | none
-  let (rhs,rest) ← initializer rest
-  match rhs with
-  | .load (.temp 1) => return (out,0,rest)
-  | .binary .shl (.load (.temp 1)) (.literal _ (.ofNat k)) => do
+private def target : Read (Transfer.Action × Nat) := do
+  let .outer out ← Scalar.Parser.object scope | failure
+  match ← Read.after "=" initializer with
+  | .load (.temp 1) => return (.load out,0)
+  | .binary .shl (.load (.temp 1)) (.literal _ (.ofNat k)) =>
     guard (k < 64)
-    return (out,k,rest)
-  | _ => none
+    return (.load out,k)
+  | _ => failure
 
-def parseFrom (slice : Bool) : Tokens → Option (Packed × Tokens)
-  | .symbol "{" :: .name "const" :: .name "uint64_t" :: .name "offset" :: .symbol "=" :: ts => do
-    let (index,ts) ← initializer ts
-    let (source,ts) ← source? ts
-    let (refusal,ts) ← preamble ts
-    let (address,program,ts) ← elementFrom slice source.isSome ts
-    let layout ← identify? program
-    let (action,shift,ts) ← match source with
-      | some src => pure (Transfer.Action.store src,0,ts)
-      | none => do
-        let (dst,k,rest) ← target ts
-        pure (Transfer.Action.load dst,k,rest)
-    let (success,.symbol "}" :: tail) ← Scalar.Parser.jump ts | none
-    return (⟨⟨address.view,index,action⟩,layout,address.displacement,shift,refusal,success⟩,tail)
-  | _ => none
+def parseFrom (slice : Bool) : Read Packed := do
+  let index ← Read.after "{const uint64_t offset =" initializer
+  let source ← optional (Read.after "const uint64_t value =" initializer)
+  let refusal ← optional do
+    let .branch cond_ fail ← Read.after "if (" (Scalar.Parser.branch scope) | failure
+    return (cond_,fail)
+  let (address,program) ← element slice source.isSome
+  let some layout := identify? program | failure
+  let (action,shift) ← match source with
+    | some src => pure (Transfer.Action.store src,0)
+    | none => target
+  let success ← Scalar.Parser.jump
+  Read.skip "}"
+  return ⟨⟨address.view,index,action⟩,layout,address.displacement,shift,refusal,success⟩
 
 def parse (ts : Tokens) := parseFrom false ts
 

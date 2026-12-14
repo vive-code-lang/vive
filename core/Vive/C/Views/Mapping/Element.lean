@@ -20,16 +20,14 @@ private def offsets (width : Nat) : Tokens → Option Tokens
 /-- A packed element consumes exactly its own braced scope. -/
 def scope (width : Nat) (read : Read α) : Read α := fun ts => do
   let .symbol "{" :: rest := ts | none
-  let inner := rest.takeWhile (· != .symbol "}")
-  let .symbol "}" :: tail := rest.drop inner.length | none
-  let (x,[]) ← read (← offsets width inner) | none
-  return (x,tail)
+  let (inner,.symbol "}" :: tail) := rest.span (· != .symbol "}") | none
+  return (← Read.complete read (← offsets width inner),tail)
 
-def element (store : Bool) (base : String) (width : Nat) : Read ByteLayout := fun ts => do
-  let (ptr,raw,tail) ← Packed.element store ts
-  let layout ← Packed.identify? raw
+def element (store : Bool) (base : String) (width : Nat) : Read ByteLayout := do
+  let (ptr,raw) ← Packed.element false store
+  let some layout := Packed.identify? raw | failure
   guard (ptr.view = .name base ∧ ptr.displacement = 0 ∧ layout.bytes = width)
-  return (layout,tail)
+  return layout
 
 def start := skip "for (size_t i = 0; i < elements; ++i)"
 
