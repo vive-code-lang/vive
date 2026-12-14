@@ -36,6 +36,7 @@ OUTCOMES = {
     "columns": 2644,
     "conditions": 30,
     "continued_names": 37,
+    "range_header": 137,
     "delayed_names": 1212,
     "type_words": 3,
     "delegation": 42,

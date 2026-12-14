@@ -29,7 +29,8 @@ def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
     return (.condition none,i+2)
   else
     let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens,pos := i}
-    return (.family f,c.pos)
+    if tokens[c.pos-1]!.text == "]" || Rows.reaches tokens i (c.pos-1) 0 then return (.family f,c.pos)
+    else failAt path tokens[i]!.toSite "S_SYNTAX" "keep a static selection on one logical line"
 
 abbrev limit := Rows.indented
 

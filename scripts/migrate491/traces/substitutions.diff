@@ -102,6 +102,14 @@ diff --git a/core/Vive/Surface/Frame/Family/Projection.lean b/core/Vive/Surface/
 diff --git a/core/Vive/Surface/Frame/Logical/Static.lean b/core/Vive/Surface/Frame/Logical/Static.lean
 --- a/core/Vive/Surface/Frame/Logical/Static.lean
 +++ b/core/Vive/Surface/Frame/Logical/Static.lean
+@@ -34,2 +34,7 @@ def read (tables : Family.Scope) (path : String) (tokens : Array Token)
+     let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens,pos := i}
++    let head := tokens[i]!
++    let last := tokens[c.pos-1]!
++    if head.line != last.line then
++      let stop := (tables.sites[last.line-1]?.map (·.number)).getD last.line
++      dbg_trace (tables.traceSite path head (Lean.toJson (stop,last.text == "]")) "static_headers")
+     return (.family f,c.pos)
 @@ -117,5 +117,5 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
    if head.text != "static" || !(["for","expand","if","let"].contains (FamilyDirective.operation tokens i) || alternative tokens i) then
      let last := Rows.stop tokens i

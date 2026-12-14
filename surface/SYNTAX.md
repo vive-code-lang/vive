@@ -2598,8 +2598,9 @@ For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 to start at `w1`. Write `1..=4` to include `w4`. A code or property
 can supply either bound, as in `Span::First..=Span::Last` or `1..Color.len`.
 Put calculations in parentheses, as in `static for j in ..(width / 2)`.
-A member, column or property name can be quoted. Inside a call,
-the bounds and range marker can span lines. Here
+A member, column or property name can be quoted. Keep a named table
+or range on the loop's logical line. Inside parentheses, the bounds
+and range marker can span lines. Here
 `pack()` passes 2 and 3 to `digits` and returns 23.
 
 <!-- vive:check -->
@@ -2690,6 +2691,10 @@ static for name amount in [small 1, same 0, large 2]
   static if amount != 0
     instantiate Step(name, amount)
 ```
+
+To put the table on several lines, end the header with `[` and
+start the closing line with `]`. A tuple such as `(name, amount)`
+can itself span lines.
 
 Defaults can use earlier parameters. The [slot pool](../core/std/linked-list.md#reuse-stable-row-ids)
 uses `Fresh=(Entry(..0))` so most callers can omit the initializer.

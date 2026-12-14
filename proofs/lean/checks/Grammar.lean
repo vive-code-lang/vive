@@ -42,7 +42,7 @@ private def checkTables (grammar : Grammar.Rules) : IO Unit := do
     discard <| IO.ofExcept (Vive.Source.parse source)
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" name source .logical)
   let forms ← IO.ofExcept (Parser.Family.Form.staticSchema grammar)
-  let table := #["static for (x, y) in [", "  (2,", "  3), (5, 7),", "]"]
+  let table := #["static for (x,", "  y) in [", "  (2,", "  3), (5, 7),", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
   let plain := #["static for x y in [", "  a 3, b 7, i8(-128) -1,", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "grouped pairs" plain 0 (by decide))

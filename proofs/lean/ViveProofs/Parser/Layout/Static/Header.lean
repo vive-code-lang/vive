@@ -9,6 +9,15 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (Directive read)
 
+/-- Table rows have their own bracket layout. Other selectors end on the
+    same logical line as the directive. -/
+def SelectionSpan (ts : Array Token) (i last : Nat) :=
+  ts[last]!.text = "]" ∨ ts[i]!.line = ts[last]!.line ∨ ∃ k, last < k ∧ Span ts (fun j => j ≤ last) ts[i]!.line 0 i k
+
+private theorem selectionSpan_iff : (ts[last]!.text == "]" || Frame.Logical.Rows.reaches ts i last 0) ↔
+    SelectionSpan ts i last := by
+  simp only [Bool.or_eq_true,reaches_iff,beq_iff_eq,SelectionSpan]
+
 def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
   if Frame.FamilyDirective.operation ts i = "let" then
     ∃ key text, Binding codes.constants path ts i key text first ∧ kind = .family {names := #[key], rows := #[#[text]]}
@@ -18,7 +27,7 @@ def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
   else if ts[i+1]!.text = "else" then
     kind = .condition none ∧ first = i+2
   else ∃ selection t, Family.Header (some codes) {path,tokens:=ts,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
-    kind = .family selection ∧ first = t.pos
+    SelectionSpan ts i (t.pos-1) ∧ kind = .family selection ∧ first = t.pos
 
 theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes path ts i kind first := by
   unfold Frame.Logical.Static.read Header
@@ -43,10 +52,17 @@ theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes pa
     rw [bind_result]
     constructor
     · rintro ⟨⟨f,t⟩,got,eq⟩
-      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj eq)
-      exact ⟨_,_,Family.header_iff.mp (finish_iff.mp got),rfl,rfl⟩
-    · rintro ⟨f,t,got,rfl,rfl⟩
-      exact ⟨(f,t),finish_iff.mpr (Family.header_iff.mpr got),rfl⟩
+      dsimp only at eq
+      split at eq
+      · rename_i line
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj eq)
+        exact ⟨_,_,Family.header_iff.mp (finish_iff.mp got),selectionSpan_iff.mp line,rfl,rfl⟩
+      · cases eq
+    · rintro ⟨f,t,got,line,rfl,rfl⟩
+      refine ⟨(f,t),finish_iff.mpr (Family.header_iff.mpr got),?_⟩
+      dsimp only
+      rw [if_pos (selectionSpan_iff.mpr line)]
+      rfl
 
 theorem Header.progress (h : Header codes path ts i kind first) : i < first := by
   unfold Header at h
@@ -57,7 +73,7 @@ theorem Header.progress (h : Header codes path ts i kind first) : i < first := b
     exact Nat.lt_of_lt_of_le (by omega) v.1.forward
   split at h
   · rw [h.2]; omega
-  · obtain ⟨_,t,got,_,rfl⟩ := h
+  · obtain ⟨_,t,got,_,_,rfl⟩ := h
     exact Nat.lt_of_lt_of_le (show i < i+5 by omega) got.span.2
 
 theorem Header.family (h : Header codes path ts i (.family f) first) (loop : Frame.FamilyDirective.operation ts i ≠ "let") :
@@ -67,7 +83,7 @@ theorem Header.family (h : Header codes path ts i (.family f) first) (loop : Fra
   · simp at h
   split at h
   · simp at h
-  · obtain ⟨s,t,got,eq,rfl⟩ := h
+  · obtain ⟨s,t,got,_,eq,rfl⟩ := h
     cases Directive.family.inj eq
     exact ⟨_,got,rfl⟩
 

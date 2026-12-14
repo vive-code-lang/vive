@@ -105,14 +105,8 @@ theorem excludes (h : NoOpening {path,tokens:=ts}) : ¬ Grammar.Layout.Spaced ts
   | cons x xs =>
     rw [row] at geo
     obtain ⟨margin,opened,_⟩ := geo
-    have hit := (Bool.and_eq_true_iff.mp opened).2
-    cases last : (xs.takeWhile (fun (t : Token) => t.line == x.line)).getLast? with
-    | none => simp [margin,last] at hit
-    | some t =>
-      have op : t.text = "[" := by simpa [margin,last] using hit
-      have mem := List.mem_of_getLast? last
-      have into : t ∈ xs := by simpa using List.mem_append_left (xs.dropWhile (fun (v : Token) => v.line == x.line)) mem
-      exact h t (by simp [row,into]) op
+    obtain ⟨t,mem,mark⟩ := Grammar.Layout.table_bracket margin opened
+    exact h t (by simpa [row] using mem) mark
 
 end NoOpening
 end ViveProofs.Parser.Family.Form

@@ -88,14 +88,17 @@ def table_start(tokens, index):
     head = tokens[index]
     if head.text != 'static' or index + 1 == len(tokens) or tokens[index + 1].text not in ('for', 'expand'):
         return False
-    # The grammar owns binder syntax. Layout needs only the opening bracket.
-    for i in range(index + 2, len(tokens)):
-        if tokens[i].line_start != head.line_start:
+    # Only a bracket at the end of a logical line continues a declaration.
+    margin = head.offset == head.line_start
+    depth = 0
+    for i in range(index + 1, len(tokens)):
+        left, right = tokens[i - 1], tokens[i]
+        depth += (left.text == '(') - (left.text == ')')
+        if not depth and margin and left.line_start != right.line_start:
             break
-        if tokens[i - 1].text == 'in' and tokens[i].text == '[':
-            # At the declaration margin the bracket must end its line.
-            return (head.offset > head.line_start or i + 1 == len(tokens)
-                    or tokens[i + 1].line_start != head.line_start)
+        if not depth and i > index + 3 and left.text == 'in':
+            return right.text == '[' and (not margin or i + 1 == len(tokens)
+                                          or tokens[i + 1].line_start != right.line_start)
     return False
 
 

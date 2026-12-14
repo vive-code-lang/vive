@@ -83,9 +83,10 @@ fn point():Point => .(static for i in 1
 """)
 
     def test_multiline_tables_with_multiple_and_indexed_binders(self):
-        self.grammar.accepts("""static for name amount in [
-  small 1,
-  same 0,
+        self.grammar.accepts("""static for (name,
+  amount) in [
+  (small, 1),
+  (same, 0),
 ]
   fn {name}() -> y:word
     y = amount

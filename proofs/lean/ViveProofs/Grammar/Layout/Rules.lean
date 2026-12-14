@@ -4,7 +4,7 @@ import Vive.Surface.Frame.Logical.Calls
 /-!
 The offside rule of the logical EBNF is stated on the located tokens of
 `lex`, before expansion of families or statements. A token-bearing
-line ends with NEWLINE unless an import list or an indented operand is open.
+line ends with NEWLINE unless a parenthesized group is open.
 Within an explicit static family table only the outer brackets delimit lines.
 A deeper first token opens one level, and a return to an earlier column closes
 all intervening levels. Layout starts at column
@@ -35,12 +35,31 @@ inductive Shift (t : Token) : List Nat → List Token → List Nat → Prop
   | align (d : Dedents t.column levels k out) :
       Shift t levels (List.replicate k (dedent t)) out
 
-/-- At the margin the declaration reader continues only when its
-    opening line ends in a bracket. Within a body the reader takes
-    the full token prefix, including across physical lines. -/
+private def opens (last : Token) (depth : Nat) : List Token → Bool
+  | [] => last.text == "["
+  | t :: rest =>
+    if depth == 0 && t.line != last.line then last.text == "["
+    else opens t (Vive.Surface.Frame.Logical.Rows.depthAfter t.text depth) rest
+
+/-- A declaration continues when its logical line ends in a bracket.
+    In a body a bracketed source may also share rows with its items. -/
 def tableStart (head : Token) (rest : List Token) :=
   Vive.Surface.Frame.Logical.Calls.literalHeader head rest &&
-    (head.column != 1 || (rest.takeWhile (fun (t : Token) => t.line == head.line)).getLast?.any (fun (t : Token) => t.text == "["))
+    (head.column != 1 || opens head 0 rest)
+
+theorem table_bracket (margin : head.column = 1) (h : tableStart head rest) :
+    ∃ t ∈ head :: rest, t.text = "[" := by
+  have found : opens head 0 rest := by simpa [margin] using (Bool.and_eq_true_iff.mp h).2
+  clear h margin
+  generalize 0 = depth at found
+  induction rest generalizing head depth with
+  | nil => exact ⟨head,by simp,beq_iff_eq.mp found⟩
+  | cons t ts ih =>
+    rw [opens] at found
+    split at found
+    · exact ⟨head,by simp,beq_iff_eq.mp found⟩
+    · obtain ⟨w,mem,mark⟩ := ih _ found
+      exact ⟨w,List.mem_cons_of_mem _ mem,mark⟩
 
 /-- Visible boundaries in a bracketed table determine whether
     the opening and closing rows are shared with the items. -/

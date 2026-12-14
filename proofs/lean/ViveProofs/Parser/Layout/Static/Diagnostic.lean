@@ -35,7 +35,11 @@ theorem checked_header (term : EndMarker ts) : Result path (Frame.Logical.Static
     · exact (Total.Result.syntaxError _ _).bind (by intros; trivial)
   split
   · trivial
-  · exact (family term).bind (by rintro ⟨_,_⟩ _; trivial)
+  · apply (family term).bind
+    rintro ⟨_,_⟩ _
+    split
+    · trivial
+    · exact Total.Result.syntaxError _ _
 
 theorem checked_choose (path head i levels test) :
     Result path (Frame.Logical.Static.choose path head i levels test) := by

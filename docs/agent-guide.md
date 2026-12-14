@@ -1317,7 +1317,7 @@ pub fn rgb(i:word): word
 
 `..Gains:u8` follows row order. Families use their own `Gains` or input `..{Keys}:u8`. Table literals keep their bare or protected selector’s scope. Inline lists see outer bindings. Procedures and later declarations in one call support `static for field in Color`. Use `p.{field}`, `Code::{field}`, `{field}: value` or `p.{field}: value`. Bare members and labels stay literal. Parentheses allow multiline ranges.
 
-A static table or code family named `Color` takes precedence over product fields.
+Ranges and named sources share the header’s logical line. Static tables and code families take precedence over product fields.
 
 `static for op n in [+% 1, *% 2]` with `x op= n` adds one then doubles with wrapping. Operators keep their precedence.
 

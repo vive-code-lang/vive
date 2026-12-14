@@ -3554,8 +3554,9 @@ Either bound can be an integer, a static binding, a code such as
 `Span::First`, a property such as `Color.len`, or an expression such as
 `(width / 2)`. A member, column or property name may be quoted. Inside parentheses
 a line break can precede the range marker or separate a member from its
-qualifier. Outside parentheses, a new row beginning with `..` after a
-named selection belongs to the body. The bounds read the enclosing
+qualifier. In a declaration or procedure body, the full range or named
+selection belongs on the logical line of `static for` or `static expand`.
+A new row beginning with `..` after a named selection belongs to the body. The bounds read the enclosing
 scope in source order.
 Computed bounds follow the word arithmetic and conditional evaluation
 rules of a static initializer. For example, `static for i in 1..Color.len`
@@ -3890,7 +3891,7 @@ reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
 [Member substitution](../../proofs/lean/ViveProofs/Parser/Layout/Template/Binding.lean)
 
-The outer brackets of a literal family table delimit its rows across physical lines. An index such as `rows[i].cost` can span lines inside the table. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline header ends the first line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
+The outer brackets of a literal family table delimit its rows across physical lines. An index such as `rows[i].cost` can span lines inside the table. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline table ends its first logical line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
 
 Block comments in template declarations, tables and bodies can contain apparent brackets and import lines. The prepasses mask the full lexical comment while retaining each line break and scalar column, so only visible tokens delimit the table or introduce declarations. An `expand` after `*/` still runs at its written indentation. [Comment interval proof](../../proofs/lean/ViveProofs/CoreSyntax/Comments/Effect.lean)
 

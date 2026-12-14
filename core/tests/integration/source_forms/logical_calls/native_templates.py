@@ -1453,7 +1453,7 @@ instantiate Total(Span::Last.stop)
         assert observe(fn) == (8, 6, 2)
 
     def test_computed_static_bounds(self):
-        fn = self.export("""codes Level = A B C
+        source = """codes Level = A B C
 static for i in Level::B..=Level::C
   fn param_{i}():word => i
 static codes Items
@@ -1467,13 +1467,16 @@ pub fn caller() -> count pairValue total:word
     acc +%= i
   static for n in ..(if n > 0 then n - 1 else 1 / 0)
     acc +%= n
-  static for k in Level.len..(2 + n)
+  static for k in Level.len..(
+    2 + n)
     acc +%= k
   result := pair(static for k in (Level.len - 1)
     ..=(n - 1) => k)?
   return Items::Item3, result, param_2()? +% acc
-""", [])
-        assert observe(fn) == (3, 23, 17)
+"""
+        assert observe(self.export(source, [])) == (3, 23, 17)
+        self.source.write_text(source.replace("Level.len..(\n    2", "Level.len..\n    (2"))
+        self.assert_rejected([VIVE, "check", self.source], "keep a static selection on one logical line")
 
     def test_imported_static_length(self):
         labels = self.work / "labels.vive"

@@ -1,5 +1,34 @@
-"""Preserve the first input's extent and inherited item modes in draft loops."""
+"""Preserve draft loop selections, extents and inherited item modes."""
+from bisect import bisect_left
 from itertools import groupby
+
+from .edits import comments
+
+
+def _selections(src):
+    """Join breaks in a checked range or named selection and record static loop verbs."""
+    ts = src.tokens
+    static = set()
+    for pos, (last, table) in src.trace("static_headers"):
+        head = bisect_left(ts, src.offset(*pos), key=lambda t: t.start)
+        depth = 0
+        notes = []
+        for i in range(head, len(ts) - 1):
+            left, right = ts[i], ts[i + 1]
+            if right.line > last:
+                break
+            if right.text == "for":
+                static.add(right.start)
+            depth += (left.text == "(") - (left.text == ")")
+            if table or depth or left.line == right.line:
+                continue
+            src.replace(left.end, right.start, " ")
+            if note := comments(src, (left, right)):
+                notes.append(note)
+        if notes:
+            margin = " " * (ts[head].column - 1)
+            src.replace(ts[head].start, ts[head].start, margin.join([*notes, ""]))
+    return static
 
 
 def _parts(row):
@@ -31,8 +60,10 @@ def _extend(src, first, last):
 def rewrite(src):
     if src.braced:
         return
+    static = _selections(src)
     for _, line in groupby(src.tokens, key=lambda t: t.line):
-        if next(line).text != "for":
+        head = next(line)
+        if head.text != "for" or head.start in static:
             continue
         parts = list(_parts(line))
         words = [p[0].text if len(p) == 1 else None for p in parts]
