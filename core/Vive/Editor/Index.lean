@@ -155,10 +155,18 @@ structure Callee where
 def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
   (i.authoredCall? p name).map (·.symbol)
 
+/-- A numeric type keeps its primitive meaning under a namespace.
+    The declaration and explicit type applications still name the worker. -/
+def Index.numericType (i : Index) (p : Position) (t : Token) (key : String) :=
+  !i.families.isEmpty && Core.primitiveConversion key && (i.familyAt p)[key]?.any fun s =>
+    !s.location.any (fun loc => loc.uri == i.doc.uri && contains loc.range p) &&
+    !(i.doc.row t.line).any (fun next => next.column == t.endColumn && next.text == "<")
+
 def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
     (names : SymbolLookup) : SymbolLookup := fun key => do
   let s ← names key
   if key != word then return s
+  if i.numericType p t key then guard (s.kind != .function && !i.doc.isCallee t)
   -- At a declaration, its authored site wins over a file-wide qualifier.
   if s.kind == .module then
     if let some decl := i.globals[key]? then
@@ -215,6 +223,7 @@ def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option 
     from lowering, including during an edit of its arguments. -/
 def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option Callee := do
   let p := i.doc.start callee
+  guard (!i.numericType p callee name)
   if let some hit := i.authoredCall? p name then return hit
   let s ← i.methodSites[p]?
   guard (s.kind == .function && (i.doc.nameAt callee).1 == name)

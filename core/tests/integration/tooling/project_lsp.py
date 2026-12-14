@@ -367,6 +367,8 @@ places value:word
 namespace alpha
   fn direct(value:word) -> y:word
     if !try invoke one value:value y:y then invoke value value:value y:y ?
+  fn word<T:integer>(x:T):T => x +% 1
+  fn combine(x:word):word => word(x)? +% word<word>(x)? +% alpha_word(x)?
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -385,6 +387,7 @@ namespace alpha
         ask(11, "definition", "names", 3, col + len("value(")),
         ask(12, "definition", "names", 16, names.splitlines()[16].index("value(")),
         ask(14, "definition", "names", 18, names.splitlines()[18].index("read(")),
+        ask(15, "references", "names", 25, 5, context={"includeDeclaration": False}),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -407,6 +410,9 @@ namespace alpha
         assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
         assert values[12]["range"]["start"] == at(0, 3), values[12]
         assert values[14]["range"]["start"] == at(17, 3), values[14]
+        calls = names.splitlines()[26]
+        assert [r["range"]["start"] for r in values[15]] == [
+            at(26, calls.index("word<")), at(26, calls.index("alpha_word"))], values[15]
 
     # The selection names the provider even when the caller has its own api_sum.
     header = "  pub fn sum(a:word=1, `else`:word=2):word => if a == 0 then `else` else a +% else"
