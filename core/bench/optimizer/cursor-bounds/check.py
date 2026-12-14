@@ -89,7 +89,7 @@ def check_guard(backend, runtime, work):
     text = (HERE / "select-odd.vive").read_text()
     store = "owner.store work kept word else drop"
     guarded = work / "guarded.vive"
-    guarded.write_text("import channel\n" + text.replace(store, store.replace("else drop", "else channel"))
+    guarded.write_text("import std.channel\n" + text.replace(store, store.replace("else drop", "else channel"))
                        .replace("drop:\n", "channel:\n  channel.peer-closed -> drop drop\ndrop:\n"))
     probe = entry(backend, runtime, work, guarded, "select_odd")
     for words in [(0,), (4, 11, 2, 7, 1), (2, 7)]:
@@ -98,7 +98,7 @@ def check_guard(backend, runtime, work):
     # A failing read still has an observable effect and cannot be elided.
     failing = work / "failing.vive"
     compact_text = (SUITE / "holdout/compact.vive").read_text()
-    failing.write_text("import channel\n" + compact_text.replace("owner.load word data read else failed",
+    failing.write_text("import std.channel\n" + compact_text.replace("owner.load word data read else failed",
                        "owner.load word data read else channel").replace("failed:\n",
                        "channel:\n  channel.peer-closed -> failed failed\nfailed:\n"))
     result = subprocess.run([backend, "export", failing, "compact", "vive_probe"], capture_output=True, text=True)
