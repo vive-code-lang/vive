@@ -265,8 +265,16 @@ def Emitter.wordSelect (e : Emitter) (pc : Nat) (edges : Edges) (f : Cmp) (dst :
       let useLow := small || (narrow && !((t,v) matches (.lit _,.lit _)))
       let cmp := if useLow then e.lowInput pc clip else e.arg
       let read := if useLow then C.word e.place else e.arg
-      let choose := if small then "vv_select32" else "vv_select"
-      s!"{choose}({C.compare f (cmp x) (cmp y)}, {read t}, {read v})"
+      let test := C.compare f (cmp x) (cmp y)
+      let field := fun (a : Arg) => match a with
+        | .reg i => e.fieldHomes.contains i
+        | _ => false
+      -- Ordered tests can use a conditional field load. Keep the helper's
+      -- unpredictable hint for flag and tag dispatch.
+      if !small && f != .eq && field t && field v then s!"{test} ? {read t} : {read v}"
+      else
+        let choose := if small then "vv_select32" else "vv_select"
+        s!"{choose}({test}, {read t}, {read v})"
   edges.assign (e.place dst) value
 
 def Emitter.lookupWord (e : Emitter) (edges : Edges) (index : Nat) (t : WordTable) : Statement := Id.run do
