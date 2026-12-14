@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.Import.Grammar
 import ViveProofs.CoreSyntax.Import.Row
 import ViveProofs.Grammar.Literals.Strings
 import ViveProofs.Parser.Lists
-import ViveProofs.Parser.Path.Catalog
+import ViveProofs.Parser.Path
 
 /-! A file import binds a qualifier and an ordered list of explicit
     selections. The token sites locate each provider independently. -/

@@ -114,10 +114,10 @@ def expect (spelling : String) : Parse Unit := do
     syntaxError t s!"expected an identifier, found '{t.text}'"
   return t
 
-/-- Fields, places and import selections use contextual keyword spellings. -/
+/-- Fields and places use contextual keyword spellings. -/
 def identifier : Parse Token := readName Cursor.acceptsName
 
-/-- A declaration requires the unreserved IDENT token. -/
+/-- Read an unreserved IDENT token. -/
 def declaredName : Parse Token := readName (fun _ => validName)
 
 /-- Read the maximal dotted suffix of a previously accepted name. -/
@@ -126,15 +126,15 @@ def declaredName : Parse Token := readName (fun _ => validName)
   while ← accept "." do name := name ++ "." ++ (← read).text
   return name
 
-/-- Catalog members and import selections share the same spelling, even
-    when a keyword or a hyphen requires backticks in an expression. -/
+/-- Read one declaration or member name, resolving backticks and the
+    authored spelling of a private place at its own site. -/
 def Parser.memberName (kind := "a catalog") : Parse Token := do
   let name := (← take).operandName.unquoted
   unless Identifier.valid name.text true do
     syntaxError name s!"expected {kind} name, found '{name.text}'"
   return name
 
-def catalogReference : Parse Token := do
+def reference : Parse Token := do
   let root ← Parser.memberName
   return {root with text := ← dottedFields Parser.memberName root.text}
 
@@ -158,10 +158,6 @@ def Parser.operandLabel : Parse (Token × Token) := do
   let colon ← peek
   expect ":"
   return ({root with text := key},colon)
-
-def reference : Parse Token := do
-  let start ← declaredName
-  return {start with text := ← referenceFields start.text}
 
 def Parser.power (s : String) : Nat :=
   if s.utf8ByteSize > 3 then 0 else

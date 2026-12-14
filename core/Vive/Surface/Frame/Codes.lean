@@ -121,7 +121,7 @@ structure CodeLabel where
 def Codes.parts? (name : String) : Option (String × String) := do
   guard (name.contains ':')
   let [group,member] := name.splitOn "::" | none
-  let family := if group.contains '`' then ".".intercalate ((group.splitOn ".").map Source.labelName) else group
+  let family := Source.labelPath group
   guard (Codes.familyName family true)
   return (family,member)
 

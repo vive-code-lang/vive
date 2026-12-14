@@ -58,9 +58,23 @@ def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Optio
   let args ← operands family.parameters origin
   return bound name.text family args origin
 
+/-- Nested calls are reread before the statement parser annotates local
+    places. Only a marked private root can supply a different spelling
+    for a template name. The arguments keep their private identities. -/
+def target (origin : Option RowOrigin) (name : Token) : Token :=
+  match origin with
+  | none => name
+  | some row =>
+    if row.fragment.isNone || !name.text.startsWith privateStem then name else
+    let root := name.text.takeWhile (· != '.')
+    match row.privateMark? name.column root with
+    | some {width, spelling? := some key} =>
+      {name with text := Source.labelName key ++ name.text.drop width}
+    | _ => name
+
 def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
   expect (if statements then "expand" else "instantiate")
-  applyTemplate families statements origin (← reference)
+  applyTemplate families statements origin (target origin (← reference))
 
 def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
   readLine (call families statements) path line number

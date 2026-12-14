@@ -61,7 +61,37 @@ private theorem bound_iff {name : Token} : Reads (Frame.DeclarationFamily.applyT
 
 def Application (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
     (s : Cursor) (out : Use) (t : Cursor) :=
-  (token s).text = invocation statements ∧ ∃ name u, Path (advance s) name u ∧ Bound origin fs statements name u out t
+  (token s).text = invocation statements ∧ ∃ name u, Path (advance s) name u ∧
+    Bound origin fs statements (Frame.DeclarationFamily.target origin name) u out t
+
+/-- A different callee needs a mark from the exact root column. A literal
+    that happens to look like a generated local keeps its own name. -/
+theorem target_choice (origin : Option Frame.RowOrigin) (name : Token) :
+    Frame.DeclarationFamily.target origin name = name ∨ ∃ (row : Frame.RowOrigin) (key : String) (width : Nat),
+      origin = some row ∧ row.privateMark? name.column (name.text.takeWhile (· != '.')) = some {width,spelling? := some key} ∧
+      Frame.DeclarationFamily.target origin name = {name with text := Vive.Source.labelName key ++ name.text.drop width} := by
+  cases origin with
+  | none => exact .inl rfl
+  | some row =>
+    simp only [Frame.DeclarationFamily.target]
+    split
+    · exact .inl rfl
+    split
+    · rename_i width key proof
+      exact .inr ⟨row,key,width,rfl,proof,rfl⟩
+    · exact .inl rfl
+
+/-- The first path token determines the lexical scope even when a private
+    place shares its spelling or a nested caller supplied the path. -/
+theorem Application.resolves (h : Application origin fs kind s out t) :
+    fs.at? s.path origin {(token (advance s)) with text := out.name} = some out.family := by
+  obtain ⟨_,n,u,p,key,hit,_⟩ := h
+  have site : (Frame.DeclarationFamily.target origin n).toSite = n.toSite := by
+    rcases target_choice origin n with same | ⟨_,_,_,_,_,same⟩ <;> rw [same]
+  have col := congrArg Site.column (site.trans p.site)
+  obtain ⟨_,_,fields,_⟩ := p
+  have loc : u.path = s.path := by rw [fields.endCursor]; rfl
+  simpa only [Frame.TemplateScope.at?,loc,col,key] using hit
 
 abbrev UseSpec := Application none
 

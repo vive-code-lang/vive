@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Grammar.Private
 import ViveProofs.Grammar.Lexer.Classes
 import ViveProofs.Parser.Family.Bindings
 import ViveProofs.Parser.Application.Trail
-import ViveProofs.Parser.Syntax
+import ViveProofs.Parser.Path.Syntax
 import ViveProofs.Text.Scan
 
 /-! A prebound code symbol can occur in a substituted token, while
@@ -109,6 +109,17 @@ theorem Input.span (h : Input s) (move : Span s t) : Input t :=
   ⟨fun eq => h.at_ (eq.trans move.tokens)⟩
 
 theorem Input.advance (h : Input s) : Input (advance s) := h.span .advance
+
+theorem Input.labels (input : Input s) : LabelStream s.tokens := by
+  intro t eq id
+  by_cases name : Frame.placeWord (token t).text
+  · exact (input.at_ eq).name (by simp [Frame.Family.placeCell,name])
+  have plain : ¬Vive.Identifier.privateName (token t).text ∧ (token t).text.front ≠ '`' := by
+    simp [Frame.placeWord,Frame.placeName,Frame.privateName] at name
+    exact ⟨Bool.eq_false_iff.mp name.1.2,name.2⟩
+  apply (Lexical.core_name_iff _).mpr
+  left
+  simpa [CatalogLabel,operandName_self _ plain.1,Token.unquoted,plain.2] using id
 
 theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have got := Grammar.Lexer.lex_located (scanned_iff.mpr h)

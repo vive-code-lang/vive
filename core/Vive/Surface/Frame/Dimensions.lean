@@ -44,7 +44,7 @@ def uses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat) := Id.ru
 private def family? (ts : Array Token) (i : Nat) : Option String := do
   if let some ref := Codes.codeAt? ts[i]!.text ts i then return ref.family
   guard (ts[i+1]?.any (·.text == "."))
-  let (path,_) ← (Pass.finish catalogReference {path := "",tokens := ts,pos := i}).toOption
+  let (path,_) ← (Pass.finish reference {path := "",tokens := ts,pos := i}).toOption
   guard (path.text.endsWith ".len")
   return path.text.dropRight 4
 

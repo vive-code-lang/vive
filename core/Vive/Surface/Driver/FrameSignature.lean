@@ -365,7 +365,7 @@ def TemplateInfo.report (row : TemplateInfo) : Except String Json := do
     | _,_ =>
       let form := if f.statements then "expand" else "instantiate"
       let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
-      (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
+      (form,form ++ " " ++ spellPlace target ++ "(" ++ ", ".intercalate args ++ ")")
   let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
   return schema.data.mergeObj <| Json.mkObj [
     ("name",row.name), ("scope",row.scope),

@@ -337,12 +337,16 @@ private def annotationTypes (f : Frame.DeclarationFamily) (owner : Frame.TypeNam
     | none => resolve n
     | some choices => (typeRoots (choices.map Frame.TypeNames.expandNotation)).flatMap resolve
 
-private def nestedUse (templates : Source.FamilyMap) (origin : Origin) (args : Captured) :
+private def nestedUse (templates : Source.FamilyMap) (owner : Frame.DeclarationFamily) (args : Captured) :
     Parse (Option (Frame.DeclarationFamily × List Operand)) := do
   expect "expand"
+  let root ← peek
   let key ← reference
-  let some name := fixedName origin args key.text | return none
-  let some f := (templates.getD name.site.1 {})[name.text]? | return none
+  -- A quoted root or captured place names the provider's literal template.
+  -- Only a syntax parameter can forward a target from another scope.
+  let literal := root.text.front == '`' || owner.parameters.any fun p => p.input.captured && p.key == root.text
+  let some name := fixedName owner.definitionId (if literal then {} else args) key.text | return none
+  let some f := (templates.getD name.site.1 {})[Source.labelPath name.text]? | return none
   unless f.statements do return none
   return some (f,← Frame.DeclarationFamily.operands f.parameters)
 
@@ -453,7 +457,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
         regions := regions.set! k {region with env.arithmetic := mode,settings := j :: region.settings}
         continue
     if ts[0]?.any (·.text == "expand") then
-      let parser := nestedUse templates.get f.definitionId local_
+      let parser := nestedUse templates.get f local_
       let .ok (some (g,operands),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
       if _found : g.definitionId ∈ available.get then
         let supplied := operands.foldl (init := ({} : Captured)) fun args p =>

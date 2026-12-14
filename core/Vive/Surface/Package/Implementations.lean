@@ -27,7 +27,7 @@ def Claim.read (file : String) (row : Source.Rows.Row) : Result Claim := do
   let (tokens,after_) ← Source.Rows.tokens file row
   let parse : Parse Claim := do
     expect "implements"
-    let name ← catalogReference
+    let name ← reference
     let params ← Parser.namesInParens
     return {name := name.text,actuals := params.toList.map (·.text)
             trailing := after_.number-row.number,expression := ← Frame.Logical.expressionTail}

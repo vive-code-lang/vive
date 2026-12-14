@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Cursor
+import ViveProofs.Grammar.Identifier
 
 /-! A qualified reference consumes one name and every ensuing dot/name
     pair. Its spelling includes all the fields in source order. The returned
@@ -54,27 +55,10 @@ abbrev DeclaredFields := Links (fun _ name => validName name)
 def spelling (root : String) (fields : List Token) : String :=
   fields.foldl (fun text field => text ++ "." ++ field.text) root
 
-def Path (s : Cursor) (n : Token) (t : Cursor) : Prop :=
-  validName (token s).text ∧ ∃ xs, DeclaredFields (advance s) xs t ∧
-    n = {token s with text := spelling (token s).text xs}
-
-theorem Path.site (h : Path s n t) : n.toSite = (token s).toSite := by
-  obtain ⟨_, _, _, rfl⟩ := h
-  rfl
-
-theorem Path.boundary (h : Path s n t) : (token t).text ≠ "." := by
-  obtain ⟨_, _, fields, _⟩ := h
-  exact fields.boundary
-
 theorem Links.span (h : Links allowed s xs t) : Span s t := by
   induction h with
   | stop _ => exact .refl
   | cons _ _ _ ih => exact (Span.advance.trans .advance).trans ih
-
-theorem Path.span (h : Path s n t) : Span s t ∧ s.pos < t.pos := by
-  obtain ⟨_, _, fields, _⟩ := h
-  rw [fields.endCursor]
-  exact ⟨⟨rfl, by dsimp [advance]; omega⟩, by dsimp [advance]; omega⟩
 
 def fieldStep (read : Parse Token) (add : α → Token → α) (name : α) : Parse (ForInStep α) := do
   if ← accept "." then return .yield (add name (← read))
@@ -144,12 +128,70 @@ theorem selectorFields_iff :
     Reads (dottedFields identifier name) s value t ↔ ∃ xs, Fields s xs t ∧ spelling name xs = value :=
   dottedFields_iff (fun _ _ _ => reads_identifier)
 
+def CatalogLabel (s : Cursor) := Grammar.Lexical.Name (token s).operandName.unquoted.text true
+
+abbrev CatalogFields := Links (fun s _ => CatalogLabel s)
+
+theorem memberName_iff : Reads (Parser.memberName kind) s n t ↔
+    CatalogLabel s ∧ (token s).operandName.unquoted = n ∧ advance s = t := by
+  simp [Parser.memberName,CatalogLabel,Grammar.Lexical.name_iff,reads_ite,and_assoc]
+
+/-- Recover the underlying token to use the common dotted-field theorem. -/
+private def rawMember : Parse Token := do
+  let t ← peek
+  let _ ← Parser.memberName
+  return t
+
+private theorem raw : ReaderOf rawMember (fun s _ => CatalogLabel s) := by
+  intro s n t
+  simp [rawMember,memberName_iff,and_assoc,and_comm,and_left_comm]
+
+private theorem decoded : Parser.memberName = (do return (← rawMember).operandName.unquoted) := by
+  funext s
+  simp only [rawMember,bind,EStateM.bind,peek_eq]
+  cases read : Parser.memberName "a catalog" s with
+  | error => rfl
+  | ok x t => rw [←(memberName_iff.mp read).2.1]; rfl
+
+private def qualify (s : String) (t : Token) := s ++ "." ++ t.operandName.unquoted.text
+
+private theorem qualifiedFields : Reads (dottedFields Parser.memberName name) s value t ↔
+    ∃ xs, CatalogFields s xs t ∧ xs.foldl qualify name = value := by
+  have eq : dottedFields Parser.memberName name = Pass.Recursion.loop (fieldStep rawMember qualify) name := by
+    rw [decoded]
+    unfold dottedFields fieldStep qualify
+    simp only [bind_assoc,pure_bind,bind_pure]
+    rfl
+  rw [eq, fieldLoop_iff raw]
+
+def Path (s : Cursor) (key : Token) (t : Cursor) :=
+  CatalogLabel s ∧ ∃ xs, CatalogFields (advance s) xs t ∧
+    key = {(token s).operandName.unquoted with text := xs.foldl qualify (token s).operandName.unquoted.text}
+
+theorem Path.site (h : Path s key t) : key.toSite = (token s).toSite := by
+  obtain ⟨_,_,_,rfl⟩ := h
+  have site : (token s).operandName.toSite = (token s).toSite := by
+    cases e : (token s).privateSpelling? (token s).text <;>
+      simp only [Token.operandName,e] <;> split <;> rfl
+  unfold Token.unquoted
+  split <;> exact site
+
+theorem Path.boundary (h : Path s n t) : (token t).text ≠ "." := by
+  obtain ⟨_, _, fields, _⟩ := h
+  exact fields.boundary
+
+theorem Path.span (h : Path s key t) : Span s t ∧ s.pos < t.pos := by
+  obtain ⟨_, _, fields, _⟩ := h
+  have moved := fields.span
+  refine ⟨Span.advance.trans moved,?_⟩
+  exact Nat.lt_of_succ_le moved.2
+
 theorem reference_iff : Reads reference s n t ↔ Path s n t := by
-  simp only [reference,reads_bind,reads_declaredName,referenceFields_iff,reads_pure]
+  simp only [reference,reads_bind,memberName_iff,qualifiedFields,reads_pure]
   constructor
-  · rintro ⟨_,_,⟨rfl,named,rfl⟩,_,_,⟨xs,fields,rfl⟩,rfl,rfl⟩
+  · rintro ⟨_,_,⟨named,rfl,rfl⟩,_,_,⟨xs,fields,rfl⟩,rfl,rfl⟩
     exact ⟨named,xs,fields,rfl⟩
   · rintro ⟨named,xs,fields,rfl⟩
-    exact ⟨_,_,⟨rfl,named,rfl⟩,_,_,⟨xs,fields,rfl⟩,rfl,rfl⟩
+    exact ⟨_,_,⟨named,rfl,rfl⟩,_,_,⟨xs,fields,rfl⟩,rfl,rfl⟩
 
 end ViveProofs.Parser

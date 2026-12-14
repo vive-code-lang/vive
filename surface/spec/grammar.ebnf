@@ -151,7 +151,7 @@ catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-row
 static-binding = "static", family-parameter, ":=", logical-value ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | catalog-name ) ;
 fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", family-parameter, { [ "," ], family-parameter } ] ;
-template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
+template-head = CORE-NAME, "(", [ template-names ], ")" | CORE-NAME, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
 (* Substitution turns the attached annotation into a place-type. *)
 template-parameter = ( "syntax", family-parameter
@@ -165,7 +165,7 @@ family-parameters = family-parameter, { family-parameter } | "(", family-names, 
                   | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", template-use ;
 (* The argument reader binds a name after the statement has been selected. *)
-template-use = ( IDENT | family-name ), { ".", IDENT }, template-arguments ;
+template-use = ( CORE-NAME | family-name ), { ".", CORE-NAME }, template-arguments ;
 fragment-call = "expand", template-use ;
 (* A syntax input can supply a statement or declaration keyword.
    A bare name or a single word with bound {name} pieces qualifies.

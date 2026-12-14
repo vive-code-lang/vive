@@ -13,6 +13,10 @@ def labelName (word : String) :=
     let n := memberName word
     if Identifier.valid n true then n else word
 
+/-- A substituted selection may contain several protected components. -/
+@[inline] def labelPath (name : String) :=
+  if name.contains '`' then ".".intercalate ((name.splitOn ".").map labelName) else name
+
 /-- Separate source publication from the physical product's permissions.
     `opaque Name` alone declares a host-owned type. -/
 def nominalHeader (words : List String) : Bool × List String :=

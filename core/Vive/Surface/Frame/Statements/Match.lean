@@ -343,7 +343,7 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
   if let some v := (← get).shapes.variant? input then
     return ← variantMatch t.toSite (← expressionValue source) v block
   let family ← if ← accept "as" then do
-      let label ← syntaxP Surface.catalogReference
+      let label ← syntaxP Surface.reference
       pure (some (label.text, ← findFamily label))
     else pure none
   let s ← get

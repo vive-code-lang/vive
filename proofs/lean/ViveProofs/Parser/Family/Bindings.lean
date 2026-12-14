@@ -108,7 +108,7 @@ theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.na
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.names.toList.Nodup) :
     ∃ ts name u xs t, Scanned path row lineNum ts ∧
-      Path (advance {path,tokens:=ts}) name u ∧ name.text = out.name ∧
+      Path (advance {path,tokens:=ts}) name u ∧ (Frame.DeclarationFamily.target source name).text = out.name ∧
       Supplied source out.family.parameters u xs t ∧
       t.pos+1 = ts.size ∧ Initialized out xs := by
   obtain ⟨ts,scan,t,⟨_,name,u,token_,key,_,_,args⟩,last⟩ := h

@@ -53,7 +53,7 @@ namespace Declared
 private theorem head_end (kind asm) : Ends (Frame.DeclarationFamily.header kind asm) := by
   intro base term
   have params := formals_end (kind && !asm) term
-  unfold Frame.DeclarationFamily.header
+  unfold Frame.DeclarationFamily.header Vive.Surface.Parser.memberName
   resolve params
 
 private theorem definition_end (kind asm) : Ends (Frame.DeclarationFamily.definition kind asm) := by
@@ -109,16 +109,12 @@ private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs
   unfold Frame.DeclarationFamily.call
   apply Total.After.bind _ _ (Total.After.expect _)
   intro _
-  have target : Total.After base reference := by
-    have tail := Total.After.referenceFields (base:=base) term
-    unfold reference
-    resolve tail
-  apply Total.After.bind _ _ target
+  apply Total.After.bind _ _ (Total.After.reference term)
   intro name
   unfold Frame.DeclarationFamily.applyTemplate
   refine Total.After.bind _ _ Total.After.get ?_
   intro cursor
-  cases fs.at? cursor.path origin name <;> resolve values
+  cases fs.at? cursor.path origin (Frame.DeclarationFamily.target origin name) <;> resolve values
 
 private theorem checked (h : Ends p) : Result path (readLine p path text lineNum) := by
   unfold readLine

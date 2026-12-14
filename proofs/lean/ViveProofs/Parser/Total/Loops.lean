@@ -67,10 +67,9 @@ theorem After.referenceFields (term : EndMarker base.tokens) (n : String) : Afte
   unfold Vive.Surface.referenceFields Vive.Surface.dottedFields
   resolve After.repeatedEnd
 
-theorem After.reference (term : Terminal base.tokens) : After base Vive.Surface.reference := by
-  have tail := After.referenceFields (base:=base) term.last
-  unfold Vive.Surface.reference
-  resolve tail
+theorem After.reference (term : EndMarker base.tokens) : After base Vive.Surface.reference := by
+  unfold Vive.Surface.reference Vive.Surface.dottedFields Vive.Surface.Parser.memberName
+  resolve After.repeatedEnd
 
 theorem After.application (root : Token) : After base (Vive.Surface.Parser.applicationName root) := by
   intro s before

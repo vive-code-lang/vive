@@ -43,13 +43,15 @@ private theorem selected {fs : Frame.TemplateScope} (hit : fs.at? path origin ta
 
 theorem Document.resolves (h : Document (Application source fs statements) path row lineNum out) :
     Present fs out.name out.family ∧ out.family.statements = statements := by
-  obtain ⟨_,_,_,⟨_,_,_,_,key,lookup,tag,_⟩,_⟩ := h
-  exact ⟨key ▸ selected lookup,tag⟩
+  obtain ⟨_,_,_,call,_⟩ := h
+  have lookup := Application.resolves call
+  obtain ⟨_,_,_,_,_,_,tag,_⟩ := call
+  exact ⟨selected lookup,tag⟩
 
 theorem Document.root (h : Document (UseSpec fs statements) path row lineNum out) :
     fs.lookup? out.name = some out.family := by
-  obtain ⟨_,_,_,⟨_,_,_,_,key,lookup,_⟩,_⟩ := h
-  simpa only [Frame.TemplateScope.at?,Option.bind_none,key] using lookup
+  obtain ⟨_,_,_,call,_⟩ := h
+  exact Application.resolves call
 
 def origin (r : Frame.ExpandedRow) :=
   let site := r.origin.atCall

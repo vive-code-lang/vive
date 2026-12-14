@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Header
 import ViveProofs.Parser.Family.Literal
-import ViveProofs.Parser.Path.Catalog
+import ViveProofs.Parser.Path
 import ViveProofs.Text.Cursor
 import Vive.Core.Result.Lists
 
@@ -123,7 +123,7 @@ theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n = .ok 
 
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
-  (token s).text ≠ "[" ∧ ∃ name, CatalogPath s name t ∧ ResolvedRows (scope.atSite name.toSite) name.text (tuple || arity > 1) arity rows
+  (token s).text ≠ "[" ∧ ∃ name, Path s name t ∧ ResolvedRows (scope.atSite name.toSite) name.text (tuple || arity > 1) arity rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -137,7 +137,7 @@ theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table 
     by_cases bracket : (token s).text = "["
     · simp [ByName,bracket,literal_iff,and_assoc,exists_and_left]
     · simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
-      simp [bracket,ByName,Literal,ItemLiteral,and_assoc,exists_and_left,catalogReference_iff,←resolvedRows_iff]
+      simp [bracket,ByName,Literal,ItemLiteral,and_assoc,exists_and_left,reference_iff,←resolvedRows_iff]
       apply exists_congr
       intro name
       cases (env.atSite name.toSite).boundRows name.text (tuple || n > 1) n <;> simp [eq_comm,and_comm]

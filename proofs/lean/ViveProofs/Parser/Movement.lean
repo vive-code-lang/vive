@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax.Lists
 import ViveProofs.Parser.Application
+import ViveProofs.Parser.Path
 
 /-! Source tokens, scope and mode survive every successful read by the
     mutually recursive expression, statement and block parsers. -/
@@ -118,8 +119,7 @@ theorem advances_number (t : Token) : Advances (number t) := by
   split <;> cursor_motion
 
 theorem advances_reference : Advances reference := by
-  unfold reference referenceFields dottedFields
-  cursor_motion
+  exact fun _ _ _ read => (reference_iff.mp read).span.1
 
 theorem advances_application (root : Token) : Advances (Vive.Surface.Parser.applicationName root) :=
   fun _ _ _ h => (Applications.application_iff.mp h).span

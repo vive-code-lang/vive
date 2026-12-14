@@ -34,7 +34,7 @@ and a scope that cannot name that marker, each positive precedence floor
 gives a defined result. An error preserves the cursor context and carries
 a located diagnostic on the input path.
 
-`reference_iff` specifies unreserved declaration paths and their source
+`reference_iff` specifies decoded declaration and catalog paths and their source
 locations. `reads_identifier` also admits keyword spellings, quoted names
 and lexical places in selections.
 

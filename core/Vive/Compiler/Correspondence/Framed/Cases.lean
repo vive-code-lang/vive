@@ -300,7 +300,7 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
 
 private def matchSubject : Parse (Expr × Option Surface.Token) := do
   let expr ← Surface.Frame.valueExpression
-  if ← Surface.accept "as" then return (expr,some (← Surface.catalogReference))
+  if ← Surface.accept "as" then return (expr,some (← Surface.reference))
   return (expr,none)
 
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) (total := false) : Read Unit := do

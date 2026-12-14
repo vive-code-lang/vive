@@ -266,6 +266,25 @@ pub fn caller(n:word) -> tag paid length:word
 """, [WORD])
         assert observe(fn, 23) == (2, 25, 9)
 
+    def test_template_names_and_private_place_arguments(self):
+        (self.work / "layout.vive").write_text("""pub family `add-one`(next)
+  fn {next}(i:word):word => i +% 1
+pub fragment `read-pair`(left, right)
+  return {left}, {right}, {left} +% {right}
+""")
+        imports = "import layout (`read-pair` as choose)\n"
+        self.source.write_text(imports)
+        report = subprocess.check_output([SURFACE, "signature", self.source, "--entry", "layout.add-one"])
+        template, = json.loads(report)["templates"]
+        fn = self.export(imports + template["calls"][0]["text"] + """
+fragment read(input) local choose
+  choose := next({input})?
+  expand choose(choose, {input})
+pub fn caller(i:word) -> successor original total:word
+  expand read(i)
+""", [WORD])
+        assert observe(fn, 17) == (18, 17, 35)
+
     def test_literal_rows_keep_qualified_members_and_indices(self):
         (self.work / "price.vive").write_text(
             "pub variant `price-kind` = Free | `unit-cost` n:word | Empty\n")

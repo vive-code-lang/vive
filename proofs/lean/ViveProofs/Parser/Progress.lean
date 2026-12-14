@@ -68,8 +68,9 @@ local macro "consuming" extra:term,* : tactic =>
     forward.operators, forward.postfixes, $[$extra:term],*])
 
 theorem consumes_reference : Consumes reference := by
-  unfold reference referenceFields dottedFields
-  consuming
+  intro s n t read
+  obtain ⟨_,_,fields,_⟩ := reference_iff.mp read
+  exact fields.span
 
 theorem consumes_primary (tok word) : Consumes (Vive.Surface.Parser.primary tok word) := by
   rw [Vive.Surface.Parser.primary.eq_def]

@@ -276,10 +276,7 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
     intro first
     split
     · resolve Total.After.expect
-    · have ref_ : After base catalogReference := by
-        unfold catalogReference dottedFields Parser.memberName
-        resolve Total.After.repeatedEnd
-      apply Total.After.bind _ _ ref_
+    · apply Total.After.bind _ _ (Total.After.reference term)
       intro n
       cases (codes.atSite n.toSite).boundRows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
 

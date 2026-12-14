@@ -173,7 +173,7 @@ theorem parts {family member : String} (a : FamilyName family) (b : ':' ∉ memb
   have valid : Codes.familyName family true := (familyName_iff _ true).mpr (by
     obtain ⟨xs,path,names⟩ := a
     exact ⟨xs,path,fun x hx => Grammar.Lexer.name_hyphen (names x hx)⟩)
-  simp [Codes.parts?,colon,split _ _ a.plain b,bare,valid,guard]
+  simp [Codes.parts?,Vive.Source.labelPath,colon,split _ _ a.plain b,bare,valid,guard]
 
 theorem joined {family member : String} (a : FamilyName family) (b : Name member) :
     CodeLabel.joined? (family ++ "::" ++ member) codes = some ⟨family,member,0,.ordinal⟩ := by
@@ -218,7 +218,7 @@ theorem joinedProtected {f m front back : String} (family : Name f true) (member
     ⟨[f],.last (markFree family (.inr rfl)),by simpa⟩
   have parts : Codes.parts? (front ++ "::" ++ back) = some (f,back) := by
     have same : ".".intercalate [f] = f := rfl
-    simp [Codes.parts?,colon,both,tick,one,quotedLabel family root,same,valid,guard]
+    simp [Codes.parts?,Vive.Source.labelPath,colon,both,tick,one,quotedLabel family root,same,valid,guard]
   simp [CodeLabel.joined?,parts,Text.unqualified no,quotedLabel member key,(name_iff _ true).mpr member,guard]
 
 end ViveProofs.Codes

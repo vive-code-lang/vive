@@ -13,10 +13,10 @@ namespace Declared
 
 def tag (statements : Bool) := if statements then "fragment" else "family"
 
-def name (s : Cursor) := token (advance s)
+def name (s : Cursor) := (token (advance s)).operandName.unquoted
 
 def Prefix (word : String) (s : Cursor) :=
-  (token s).text = word ∧ Vive.Surface.validName (name s).text
+  (token s).text = word ∧ CatalogLabel (advance s)
 
 def afterName (s : Cursor) := advance (advance s)
 
@@ -219,13 +219,8 @@ def Signature (statements assembly : Bool) (s : Cursor) (pair : Token × Array F
 
 theorem signature_iff : Reads (header statements assembly) s pair t ↔ Signature statements assembly s pair t := by
   cases pair
-  simp only [Signature,Prefix,tag,name,afterName,header,reads_bind,reads_expect,reads_declaredName,reads_pure,
-    Prod.mk.injEq,and_assoc,exists_and_left,exists_eq_left',formals_iff]
-  simp [and_comm,and_left_comm]
-  intro _
-  constructor
-  · rintro ⟨id,_,_,⟨⟨rfl,rfl⟩,nm⟩,xs⟩; exact ⟨nm,id,xs⟩
-  · rintro ⟨nm,id,xs⟩; exact ⟨id,_,_,⟨⟨rfl,rfl⟩,nm⟩,xs⟩
+  simp [Signature,Prefix,tag,name,afterName,header,memberName_iff,formals_iff,and_assoc,exists_and_left]
+  intro _ _; exact and_comm
 
 theorem Members.distinct (h : Members k p s ns t) : (ns.map (·.key)).toList.Nodup := by
   have nd := h.1

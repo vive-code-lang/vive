@@ -739,8 +739,8 @@ pub family Typed name
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds.len))
   dst = input
-pub fragment Via(place dst)
-  expand Assign dst
+pub fragment Via(place dst, syntax Assign=Fixed)
+  expand `Assign` dst
 pub fragment Fixed(place dst)
   expand Assign dst 11
 """

@@ -206,7 +206,7 @@ def formals (statements : Bool) : Parse (Array TemplateFormal) := do
 
 def header (statements : Bool) (assembly := false) : Parse (Token × Array TemplateFormal) := do
   expect (if statements then "fragment" else "family")
-  return (← declaredName,← formals (statements && !assembly))
+  return (← Parser.memberName "a template",← formals (statements && !assembly))
 
 def moreLocals : Parse Bool := do
   if (← peek).text == "<eof>" then return false

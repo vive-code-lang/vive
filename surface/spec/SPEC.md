@@ -3052,8 +3052,13 @@ A top-level `fragment Name(parameters)` defines a reusable sequence of source li
 
 A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
-identifies the template. Literal template calls, procedure calls and
-constructors use the defining file's bindings, including private helpers.
+identifies the template. Put backticks around a hyphenated name in
+both the declaration and the call, as in ``expand layout.`count-rows`(row)``. In
+`expand next(next)`, a private place named `next` supplies the argument
+and the visible fragment named `next` receives it. If `next` is a syntax
+parameter, `expand next(x)` uses the supplied name. Use
+``expand `next`(x)`` to select the literal name. Literal template calls,
+procedure calls and constructors use the defining file's bindings, including private helpers.
 A local function in a generated procedure shadows a helper of the same
 name, even under a namespace. A nested fragment's literal call keeps
 the fragment's binding.
@@ -3560,7 +3565,7 @@ A named family can contain declaration-level `static for` loops. At instantiatio
 
 A module-level `static for` can contain `instantiate` and nested `static for` declarations at the indentation of its first member. An inner row can use a bare outer parameter as a value, including on any line of a parenthesized argument list. Its own parameters shadow outer names within that copy. The compiler substitutes the active bindings in the application, then expands the chosen family's own template. The family uses its defining arithmetic mode. Every declaration loop restores its incoming arithmetic mode after the last row. Each loop may take an explicit list or select an earlier or imported table or code family visible to the outermost loop. In a nested declaration or code projection, a bare name after `in` uses its binding in the enclosing row, if present. The compiler resolves that name once and checks the selected collection's arity before binding the inner row. A selector bound by the enclosing row takes precedence over a global collection of the same name. [Nested declaration example](../../core/design/packages.md#share-a-private-helper-across-modules)
 
-Family and fragment names and their parameters are ordinary identifiers. A parameterless declaration family `family Probe()` is instantiated with `instantiate Probe()`. In a template, `expand Write_{op}({group}::{member})` substitutes the fragment name and qualified argument before expansion. In a procedure’s static loop, a fragment argument can carry an interpolated name or a qualified code with interpolation on either side of `::`. Its adjacent pieces retain their spelling until the loop substitutes its bindings. [Header and application derivations](../../proofs/lean/ViveProofs/Parser/Family/Grammar/Declared.lean)
+Family and fragment parameters use ordinary identifiers. A parameterless declaration family `family Probe()` is instantiated with `instantiate Probe()`. In a template, `expand Write_{op}({group}::{member})` substitutes the fragment name and qualified argument before expansion. In a procedure’s static loop, a fragment argument can carry an interpolated name or a qualified code with interpolation on either side of `::`. Its adjacent pieces retain their spelling until the loop substitutes its bindings. [Header and application derivations](../../proofs/lean/ViveProofs/Parser/Family/Grammar/Declared.lean)
 
 An unmarked text argument of `instantiate` or `expand` can contain
 comma-separated groups within parentheses. Each group has at least one
@@ -7747,7 +7752,9 @@ offers a `splice` with its parameter types, loan paths, modes, defaults
 and field openings. A whole signature offers a `header` using `fn` or
 `proc` and reports type parameters, both exits, the physical frame,
 `result_defaults` and `cold`. Actual arguments are checked at expansion. Imported template rows
-use the names visible in the entry file. A visible
+use the names visible in the entry file. Select a hyphenated name with
+`--entry layout.count-rows`. The returned call uses backticks, as in
+``expand layout.`count-rows`(row)``. A visible
 procedure and template of the same name can both appear under `--entry`,
 in `signatures` and `templates` respectively. For a private imported name,
 the diagnostic can identify the declaring file and its visibility. A
