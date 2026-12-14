@@ -689,6 +689,12 @@ static for (kind, typeName) in [(occupied, Occupied), (vacant, Vacant)]
 pub opaque record TreeSide path:owner depth:word
 pub opaque record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first last:word
 
+signature Start ..Reader, reverse
+signature Seek ..Reader edit query, strict reverse
+static table ReaderStarts
+  start Start end false
+  from Seek bound true
+
 namespace tree
   fn side_empty() -> side => .(owner.new(0)?, 0)
 
@@ -706,39 +712,19 @@ namespace tree
       else
         handle = 0
 
-  fn nodes<K,V> ..Reader -> nodes:&owner, root
-    nodes = &tree.nodes
-    root = tree.root
-
-  fn side_end<K,V> ..Reader, reverse -> side, handle
-    let nodes:&owner, root, path
-    invoke nodes .. ?
-    invoke path .. else bad_nodes
-    depth := 0
-    invoke spine .. root reverse else bad_path
-    pack side ..
-    handle = 0
-    invoke side_next .. else bad_side
-    drop(nodes)
-    return
-    bad_side:
-    drop side, handle
-    goto bad_nodes
-    bad_path:
-    drop(path)
-    bad_nodes:
-    drop(nodes)
-    fail
-
-  fn side_bound<K,V> ..Reader edit query, strict reverse -> side, handle
-    nodes := &tree.nodes
-    entries := &tree.entries
-    path, depth := bound_path(nodes, entries, query, tree.root, strict, reverse)?
-    pack side ..
-    using on fail side
-    next := 0
-    invoke side_next nodes side reverse next ?
-    handle = next
+  static for _ args worker bounded in ReaderStarts
+    fn side_{worker}<K,V> ..args -> side, handle
+      nodes, root := &tree.nodes, tree.root
+      static if bounded
+        path, depth := bound_path(nodes, &tree.entries, query, root, strict, reverse)?
+      static else
+        using on fail path := path(..)?
+        depth := 0
+        invoke spine .. root reverse ?
+      pack side ..
+      next := 0
+      side_next(.., edit next)?
+      handle = next
 
   # Compare the two initial residents once. After that, equality of stable slot
   # handles identifies the final member regardless of which end advances.
@@ -846,34 +832,20 @@ namespace tree
 
   # Descend a single spine. A shared extremum needs neither a path stack nor a key comparison.
   fn edge_ref<K,V> ..Reader, last -> pair
-    let nodes:&owner, count child slot
-    invoke nodes .. node ?
-    level:
-    ref.load count nodes node else empty
-    guard count != 0 else empty
-    at := node +% 10
-    ref.load child nodes at else empty
-    if child != 0
-      if last == 0
-        node = child
-        goto level
-      at +%= count
-      ref.load node nodes at else empty
-      goto level
-    select.nz pos last count 1
-    at = node +% pos
-    ref.load slot nodes at else empty
-    drop(nodes)
-    slot +%= 1
-    invoke handle tree slot pair?
-    return
-    empty:
-    drop(nodes)
-    fail
+    nodes, node := &tree.nodes, tree.root
+    while true
+      count := nodes[node]?
+      guard count != 0
+      children := node +% 10
+      child := nodes[children]?
+      if child == 0
+        pos := if last == 0 then 1 else count
+        slot := nodes[node +% pos]?
+        return &tree.entries[slot]
+      node = if last == 0 then child else nodes[children +% count]?
 
-static for (kind, value) in [(first, 0), (last, 1)]
-  pub fn btree_{kind}_key_value<K,V> ..Reader -> pair
-    invoke tree_edge_ref tree value pair?
+static for kind last in [(first, 0), (last, 1)]
+  pub fn btree_{kind}_key_value<K,V> ..Reader -> pair => tree_edge_ref(tree, last)?
 
 namespace tree
   fn range_shift<K,V> ..Reader edit front back:TreeSide edit first last, reverse
@@ -1007,9 +979,7 @@ namespace btree_read
 
   pub fn peek<K,V> ..Reader edit cursor -> pair => tree_handle(tree, cursor.handle)?
 
-  signature Start ..Reader, reverse
-  signature Seek ..Reader edit query, strict reverse
-  static for kind args worker in [(start, Start, end), (from, Seek, bound)]
+  static for kind args worker _ in ReaderStarts
     pub fn {kind}<K,V> ..args -> cursor
       side, handle := tree_side_{worker}(..)?
       direction := reverse

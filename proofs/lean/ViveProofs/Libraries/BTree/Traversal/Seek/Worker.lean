@@ -47,16 +47,16 @@ theorem worker : ∃ fuel out mem, Returns p pol fuel (Machine.frame q (args x k
     let s := public_ x Bank.empty
     refine Produces.start w.body (n:=12) (s:=s) ?_ rfl
     refine At.borrow (w.body.site 0) v.table rfl ?_
-    refine At.borrow (w.body.site 1) v.entries rfl ?_
-    refine At.write (w.body.site 2) 8 v.root.toUInt64 rfl ?_
+    refine At.write (w.body.site 1) 7 v.root.toUInt64 rfl ?_
+    refine At.borrow (w.body.site 2) v.entries rfl ?_
     refine At.call w.search (w.body.site 3)
       (fun b => (b.set 9 (out.bind (·.path.slot))).set 10 (out.bind (fun t => reg t.used))) get rfl (restore_pair rfl) ?_
     cases built with
     | unavailable receipt =>
-      refine At.advance (w.body.site 11) (ok:=true) (t:=s.set 8 (reg v.root)) (after:=mem) rfl ?_
+      refine At.advance (w.body.site 11) (ok:=true) (t:=s.set 7 (reg v.root)) (after:=mem) rfl ?_
       exact At.finish (w.body.site 9) (args x k none) rfl ⟨none,rfl,rfl,.unavailable receipt⟩
     | ready receipt pos =>
-      refine At.clear (w.body.site 10) 7 rfl ?_
+      refine At.clear (w.body.site 10) 8 rfl ?_
       exact At.rebase (publish w x receipt pos) rfl
   obtain ⟨n,_,_,t,proof,out,rfl,rfl,done_⟩ := ran
   exact ⟨n,out,t,proof,done_⟩

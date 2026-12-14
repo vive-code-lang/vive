@@ -5,25 +5,6 @@ namespace ViveProofs.Libraries.BTree
 
 open Vive.Core Reference Library IndexedSort
 
-namespace Nodes
-
-def code : List Instr :=
-  [.step (.borrow 1 0 ⟨true,[0]⟩) 1 1,
-   .step (.scalar 2 (.project 0 ⟨true,[3]⟩)) 2 2,
-   .ret true]
-
-def args (v : Arena) (out root : Option Value) := #[ref v.object,out,root]
-
-theorem worker (b : Body q code 0) (v : Arena) :
-    ∃ fuel, Returns p pol fuel (Machine.frame q (args v none none)) m true (args v (ref v.table) (reg v.root)) m := by
-  apply Produces.returns
-  refine Produces.start b (n:=3) (s:=Bank.empty.set 0 (ref v.object)) ?_ rfl
-  refine At.borrow (b.site 0) v.table rfl ?_
-  refine At.write (b.site 1) 2 v.root.toUInt64 rfl ?_
-  exact At.finish (b.site 2) (args v (ref v.table) (reg v.root)) rfl ⟨rfl,rfl,rfl⟩
-
-end Nodes
-
 /-- A zero handle marks exhaustion. Each other handle is a
     one-based slot identity, including a live resident at slot zero. -/
 def handle (v : Store) (i : Nat) := v.slot i+1

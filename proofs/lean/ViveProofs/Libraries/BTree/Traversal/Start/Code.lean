@@ -11,45 +11,38 @@ open Resident.Stable (Indices)
 
 namespace Start
 
-def code (nodes path spine take : String) : List Instr :=
-  [.step (.call nodes [] [0, 4, 5] []) 1 1,
-   .step (.call path [] [4, 5, 6] []) 2 10,
-   .step (.set 7 (.lit 0)) 3 3,
-   .step (.call spine [] [4, 6, 7, 5, 1] []) 4 9,
-   .step (.pack 2 [6, 7]) 5 5,
-   .step (.set 3 (.lit 0)) 6 6,
-   .step (.call take [] [4, 2, 1, 3] []) 7 7,
-   .step (.drop 4) 8 8,
+def code (path spine take : String) : List Instr :=
+  [.step (.borrow 4 0 ⟨true,[0]⟩) 1 1,
+   .step (.scalar 5 (.project 0 ⟨true,[3]⟩)) 2 2,
+   .step (.call path [] [4, 5, 6] []) 3 12,
+   .step (.set 7 (.lit 0)) 4 4,
+   .step (.call spine [] [4, 6, 7, 5, 1] []) 5 13,
+   .step (.pack 2 [6, 7]) 6 6,
+   .step (.set 8 (.lit 0)) 7 7,
+   .step (.call take [] [4, 2, 1, 8] []) 14 14,
+   .step (.set 3 (.reg 8)) 9 9,
    .ret true,
-   .step (.drop 6) 10 10,
-   .step (.drop 4) 11 11,
-   .ret false]
-
-structure Allocator (p : Checked) where
-  nodes : Target p
-  path : Target p
-  fields : Body nodes.proc Nodes.code 0
-  allocate : Body path.proc Path.code 4
-
-def allocator? (p : Checked) (q : CheckedProc) : Option (Allocator p) := do
-  let n ← target p q 0
-  let t ← target p q 1
-  return ⟨n,t,(← body? n.proc Nodes.code 0).down,(← body? t.proc Path.code 4).down⟩
+   .step (.drop 6) 11 11,
+   .ret false,
+   .step (.endLoans [4]) 11 11,
+   .step (.endLoans [4]) 10 10,
+   .step (.endLoans [4]) 8 8]
 
 structure Layout (p : Checked) (q : CheckedProc) where
-  alloc : Allocator p
+  path : Target p
   spine : Target p
   take : Target p
-  body : Body q (code alloc.nodes.name alloc.path.name spine.name take.name) 4
+  body : Body q (code path.name spine.name take.name) 5
+  allocate : Body path.proc Path.code 4
   descend : Spine.Layout p spine.proc
   pop : Side.Layout p take.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let alloc ← allocator? p q
-  let s ← target p q 3
-  let t ← target p q 6
-  return ⟨alloc,s,t,(← body? q (code alloc.nodes.name alloc.path.name s.name t.name) 4).down,← Spine.inspect p s.proc,
-    ← Side.inspect p t.proc⟩
+  let a ← target p q 2
+  let s ← target p q 4
+  let t ← target p q 7
+  return ⟨a,s,t,(← body? q (code a.name s.name t.name) 5).down,(← body? a.proc Path.code 4).down,
+    ← Spine.inspect p s.proc,← Side.inspect p t.proc⟩
 
 abbrev position (v : Arena) (r : UInt64) := first r 0 v.n
 
@@ -64,7 +57,7 @@ def frame (v : Arena) (r : UInt64) := ((base v r).set 4 (ref v.table)).set 5 (re
 def active_ (v : Arena) (r : UInt64) (t : Tape) := ((frame v r).set 6 t.path.slot).set 7 (reg t.used)
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (v : Arena) (r : UInt64) (z : Nat)
-    (pc : Nat) (mem : Memory) (s : Bank) := At p pol q 8 pc mem s (answer v r pol (needed v z) m)
+    (pc : Nat) (mem : Memory) (s : Bank) := At p pol q 9 pc mem s (answer v r pol (needed v z) m)
 
 variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m mem : Memory} {v : Arena} {r : UInt64}
   (g : Layout p q) (granted : Path.Granted pol m (needed v z) (some path) mem)
@@ -72,24 +65,25 @@ variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m mem : Memory} {v :
 include g granted
 
 private theorem publish (t : Tape) (same : path.Same t.path) (ready : Current v r t (position v r)) :
-    PC p pol q m v r z 4 mem (active_ v r t) := by
+    PC p pol q m v r z 5 mem (active_ v r t) := by
   let k := position v r
   let h := handleAt v r k
   obtain ⟨_,out,ran,pos,eq⟩ := Side.worker (m:=mem) (pol:=pol) g.pop v t r k 0 ready
-  refine At.advance (g.body.site 4) (ok:=true) (t:=(frame v r).set 2 (some t.value)) (after:=mem) rfl ?_
-  refine At.set (g.body.site 5) 0 rfl ?_
-  refine At.call g.take (g.body.site 6) (fun u => (u.set 2 (some out.value)).set 3 (reg h)) ran rfl
+  refine At.advance (g.body.site 5) (ok:=true) (t:=(frame v r).set 2 (some t.value)) (after:=mem) rfl ?_
+  refine At.set (g.body.site 6) 0 rfl ?_
+  refine At.call g.take (g.body.site 7) (fun u => (u.set 2 (some out.value)).set 8 (reg h)) ran rfl
     (restore_pair rfl) ?_
-  refine Resident.dropRef (g.body.site 7) v.table rfl ?_
-  exact At.finish (g.body.site 8) (args v r out) rfl ⟨some out,rfl,rfl,.available granted (same.trans eq) pos⟩
+  refine At.clear (g.body.site 14) 4 rfl ?_
+  refine At.set (g.body.site 8) h.toUInt64 rfl ?_
+  exact At.finish (g.body.site 9) (args v r out) rfl ⟨some out,rfl,rfl,.available granted (same.trans eq) pos⟩
 
-theorem fill (tree : Shape v z) : PC p pol q m v r z 2 mem ((frame v r).set 6 path.slot) := by
+theorem fill (tree : Shape v z) : PC p pol q m v r z 3 mem ((frame v r).set 6 path.slot) := by
   let reg_ := region v r path.size
   have bound : path.size < UInt64.size := granted.size ▸ fits v tree
   obtain ⟨_,out,ran,ready,eq⟩ := Spine.worker (m:=mem) (pol:=pol) g.descend reg_ ⟨path,0⟩ (from_root tree)
     (init_ready path bound) (init_room path granted.size)
-  refine At.set (g.body.site 2) 0 rfl ?_
-  refine At.call g.spine (g.body.site 3) (fun u => (u.set 6 out.path.slot).set 7 (reg out.used))
+  refine At.set (g.body.site 3) 0 rfl ?_
+  refine At.call g.spine (g.body.site 4) (fun u => (u.set 6 out.path.slot).set 7 (reg out.used))
     ran rfl (restore_pair rfl) ?_
   exact publish g granted out eq.toSame (Current.transfer ready eq.toSame)
 

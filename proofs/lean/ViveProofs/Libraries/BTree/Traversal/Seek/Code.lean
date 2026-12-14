@@ -63,17 +63,17 @@ def walk? (p : Checked) (q : CheckedProc) (k : StructuralKeys.Plan) : Option (Wa
 
 def code (walk side : String) : List Instr :=
   [.step (.borrow 6 0 ⟨true,[0]⟩) 1 1,
-   .step (.borrow 7 0 ⟨true,[1]⟩) 2 2,
-   .step (.scalar 8 (.project 0 ⟨true,[3]⟩)) 3 3,
-   .step (.call walk [] [6, 7, 1, 8, 2, 3, 9, 10] []) 10 11,
+   .step (.scalar 7 (.project 0 ⟨true,[3]⟩)) 2 2,
+   .step (.borrow 8 0 ⟨true,[1]⟩) 3 3,
+   .step (.call walk [] [6, 8, 1, 7, 2, 3, 9, 10] []) 10 11,
    .step (.pack 4 [9, 10]) 5 5,
    .step (.set 11 (.lit 0)) 6 6,
    .step (.call side [] [6, 4, 3, 11] []) 12 12,
    .step (.set 5 (.reg 11)) 8 8,
    .ret true,
    .ret false,
-   .step (.endLoans [7]) 4 4,
-   .step (.endLoans [6, 7]) 9 9,
+   .step (.endLoans [8]) 4 4,
+   .step (.endLoans [6, 8]) 9 9,
    .step (.endLoans [6]) 7 7]
 
 structure Layout (p : Checked) (q : CheckedProc) (k : StructuralKeys.Plan) where
