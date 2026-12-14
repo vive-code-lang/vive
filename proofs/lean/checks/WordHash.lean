@@ -11,13 +11,13 @@ open Vive.Compiler.Coverage.Libraries (firstCall? wordHash?)
 private abbrev Profile := String × Vive.Core.Ty × Vive.Core.Ty
 
 run_cmd
-  for file in ["owned_map_storage","owned_map_core","owned_hash_map","map","owned_hash_set","packed_bytes","byte_pool"] do
+  for file in ["owned_map_storage","owned_map_core","owned_hash_map","map","owned_hash_set","packed_bytes","byte_pool","byte_index"] do
     let lib ← IO.ofExcept (discover (← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")))
     let values : List Profile :=
       [("word",.word,.word),("owner",.owner,.owner)]
     let profiles : List Profile := match file with
-      | "packed_bytes" | "byte_pool" => [("byte view",.word,.word)]
-      | "owned_hash_map" | "map" | "owned_hash_set" => values
+      | "packed_bytes" => [("byte view",.word,.word)]
+      | "owned_hash_map" | "map" | "owned_hash_set" | "byte_pool" | "byte_index" => values
       | _ => values ++ [("word-owner",.word,.owner),("owner-word",.owner,.word)]
     for (profile,key,value) in profiles do
       let rows := (requests lib).map fun q =>

@@ -1146,6 +1146,17 @@ initializer on a hit, use `byte_index_intern` with that pair. It returns
 `Retained(initial)` on a hit and `Published` on a miss. Reading and finishing
 preserve payloads, including linear values.
 
+### Check ordinal coverage
+
+Run `./vive coverage core/tests/integration/tooling/ordinals.vive row`
+to check a [typed caller](../tests/integration/tooling/ordinals.vive).
+The [pool model](../Vive/Core/Reference/Library/BytePool/Model.lean)
+keeps an offset, a byte count and a payload for each live ordinal.
+Borrowing the pair refuses a missing row or a spelling outside the
+arena. The payload alone needs only a live row. Select `finish` for
+the release of the index and transfer of the original pool, or
+`allocate` for the index width and allocation decision.
+
 [Byte pool](byte_pool.vive) · [Checked example](../tests/integration/objects/ordered_fields.vive)
 
 ## Iteration and draining

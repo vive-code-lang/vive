@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.BytePool.Digest.Read
+import Vive.Core.Reference.Library.BytePool.Read
+import Vive.Core.Reference.Library.BytePool.Create
 import Vive.Core.Reference.Library.Adapter.Forward
 
 namespace Vive.Core.Reference.Library.BytePool.Methods
@@ -14,6 +16,8 @@ def digest := rule "Vive.Core.Reference.Library.BytePool.Digest.spec"
 
 def get : Registry
   | "byte_key_digest",[] => some digest
-  | _,_ => none
+  | name,types =>
+    Read.get name types <|>
+    Create.get name types
 
 end Vive.Core.Reference.Library.BytePool.Methods

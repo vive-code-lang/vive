@@ -439,7 +439,7 @@ def check():
     assert view["status"] == "proved" and view["counts"]["workers"] == 2, view
 
     groups = (package_entries, stranded_join, transaction_service, scoped_frames, joined_workers,
-              isolation, library_protocols, owned_collections, vector_callers, slice_callers, provider_clients, foreign_trust,
+              isolation, library_protocols, owned_collections, byte_ordinals, vector_callers, slice_callers, provider_clients, foreign_trust,
               forward_inputs, deque_trials, reexported_coverage)
     with ThreadPoolExecutor() as pool:
         jobs = [pool.submit(group) for group in groups]
@@ -678,6 +678,19 @@ def slice_callers():
                          ("pieces", "slice.split_at"), ("skip", "slice.iter_nth_back")):
         assert reads[name]["status"] == "proved" and reads[name]["operation"] == method, name
     assert reads["changed"] is None and reads["ignore_skip"] is None
+
+
+def byte_ordinals():
+    rows = query("coverage", "tests/integration/tooling/ordinals.vive")["exports"]
+    proofs = {row["sourceName"]: row["proofs"] for row in rows}
+    for caller, worker in (
+        ("allocate", "byte_pool_index"),
+        ("finish", "byte_table_finish"),
+        ("row", "byte_pool_at"),
+    ):
+        grant = proofs[caller]["librarySemantics"]
+        assert grant["status"] == "proved" and grant["operation"] == worker, (caller, grant)
+    assert "librarySemantics" not in proofs["first"]
 
 
 def owned_collections():

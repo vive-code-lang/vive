@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.byte_pool (BytePool, BytePoolIndex, ByteTable, byte_pool_at, byte_pool_index, byte_table_finish)
+
+places table:ByteTable<owner> pool:BytePool<owner> index:BytePoolIndex<owner> id reserve:word
+
+pub fn allocate reserve -> index
+  invoke byte_pool_index<owner> .. ?
+
+pub fn finish take table -> pool
+  invoke byte_table_finish .. ?
+
+pub fn row &pool id -> key:u8[]@pool value:&owner@pool
+  invoke byte_pool_at .. ?
+
+pub fn first &pool id -> key:u8[]@pool value:&owner@pool
+  guard id == 0
+  invoke byte_pool_at .. ?
