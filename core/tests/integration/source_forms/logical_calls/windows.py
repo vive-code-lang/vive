@@ -698,6 +698,46 @@ pub fn caller(edit data:mutview<u32>, cut:word):word !{spawn}
         assert list(data) == [27, 2, 3, 27]
         self.check_framed("workerSeparation", "dispatchEntry")
 
+    def test_workers_on_exchanged_lenders(self):
+        class Packet(c.Structure):
+            _fields_ = [("data", c.c_uint16 * 3), ("tags", c.c_uint32 * 2)]
+
+        fn = self.export("""record Packet repr C data:u16[3] tags:u32[2] derive copy forget
+
+fn order<T>(edit a b:mutview<T>, flip:word) -> x y:mutview<T>@a|b
+  if flip != 0
+    x y = edit b[..], edit a[..]
+  else
+    x y = edit a[..], edit b[..]
+  return x, y
+
+fn fields(edit p q:mutview<Packet>, flip cut:word) -> x:mutview<u16>@p|q y:mutview<u32>@p|q
+  a b := order(edit p, edit q, flip)?
+  l r := order(edit a[..cut], edit b[cut..], 1)?
+  return l[0].data[..], r[0].tags[..]
+
+fn paint<T>(edit xs:mutview<T>, ink:T)
+  xs[1] = ink
+
+pub fn caller(edit p q:mutview<Packet>, flip cut:word):word !{spawn}
+  x y := fields(edit p, edit q, flip, cut)?
+  total := x.len +% y.len
+  invoke parallel paint(edit x, 12) | paint(edit y, 34)?
+  return total
+""", [c.POINTER(Packet), c.c_size_t] * 2 + [WORD, WORD])
+        for flip in (0, 1):
+            p, q = (Packet * 3)(), (Packet * 2)()
+            assert observe(fn, p, 3, q, 2, flip, 1)[0] == 5
+            first, second = (q, p) if flip else (p, q)
+            assert first[0].tags[1] == 34 and second[1].data[1] == 12
+            assert first[1].data[1] == second[0].tags[1] == 0
+        before = bytes(p), bytes(q)
+        outputs = [WORD(91) for _ in range(3)]
+        for args in ((p, 3, q, 2, 0, 3), (p, 3, p, 3, 0, 1)):
+            assert not fn(*args, *(c.byref(out) for out in outputs))
+            assert outputs[0].value == 91 and (bytes(p), bytes(q)) == before
+        self.check_framed("workerSeparation", "dispatchEntry")
+
     def test_workers_with_returned_record_fields(self):
         class Row(c.Structure):
             _fields_ = [("counts", c.c_uint16 * 3), ("flags", c.c_uint32 * 2)]

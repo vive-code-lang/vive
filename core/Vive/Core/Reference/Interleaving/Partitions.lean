@@ -17,12 +17,12 @@ def Incompatible (f : CheckedProc) (i : Nat) (g : CheckedProc) (j : Nat) :=
 
 @[inline] def Roots.available (rs : List Record) (q : CheckedProc) (facts : List WindowFact) : Roots :=
   fun a b => Roots.inputs rs q a b ||
-    let x := WindowSlot.mk a.slot a.size
-    let y := WindowSlot.mk b.slot b.size
+    let x := a.key
+    let y := b.key
     facts.any (WindowFact.pairs x y) ||
       let l := WindowFact.source x facts
       let r := WindowFact.source y facts
-      l.slot != r.slot && Roots.inputs rs q ⟨l.slot,l.size,none,.unknown⟩ ⟨r.slot,r.size,none,.unknown⟩
+      (l.slot != r.slot && Roots.inputs rs q l.range r.range) || facts.any (WindowFact.available (Roots.inputs rs q) l r)
 
 abbrev InputRanges (n : Nat) := Fin n → Option InputRange
 
@@ -60,10 +60,6 @@ abbrev Selections (p : Checked) (q : CheckedProc) (pc : Nat) (child : CheckedPro
 def incoming (p : Checked) (parent : CheckedProc) : Carrier := fun slot size =>
   (incomingSlot? p parent slot).map fun src => ⟨src,size,none,.unknown⟩
 
-/-- Resolve unchanged descriptors before following returned grants. -/
-def returnedGrants (p : Checked) (parent child : CheckedProc) (xs : List Nat) (ws : List CallWindow) : Carrier :=
-  fun slot size => incoming p parent slot size <|> granted p child xs ws slot size
-
 def projected (p : Checked) (q : CheckedProc) (row : List WindowFact) : Carrier :=
   fun slot size => incoming p q slot size <|> field? row slot size <|> some ⟨slot,size,none,.unknown⟩
 
@@ -75,22 +71,9 @@ abbrev Gates (source : Carrier) (rs : List Record) (roots : Roots) (gate : Paral
   let y := source.worker rs r gate.right
   Division roots l x r y true ∧ Division roots r y l x true
 
-def windowGrants (p : Checked) (parent : CheckedProc) (gate : Parallel.Site) (l r child : CheckedProc)
-    (xs : List Nat) (ws : List CallWindow) :=
-  decide (Windows xs ws ∧ Gates (returnedGrants p parent child xs ws) p.records (Roots.inputs p.records parent) gate l r)
-
-/-- Every incoming edge to the dispatch must complete a checked call. -/
-@[inline] def publishedBy (p : Checked) (at_ : Nat) (accept : CheckedProc → List Nat → List CallWindow → Bool) : Instr → Bool
-  | .jump k => k != at_
-  | .step op y n => n != at_ && (y != at_ || match op with
-      | .call name _ xs ws => (p.findProc? name).any fun f => f.decl.nativeLeaf.isNone && accept f xs ws
-      | _ => false)
-  | _ => true
-
 def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site) (l r : CheckedProc)
     (facts := WindowFact.rows p q) :=
   decide (Gates (incoming p q) p.records (Roots.inputs p.records q) gate l r) ||
-    (pc != 0 && q.code.all (publishedBy p pc (windowGrants p q gate l r))) ||
     decide (let row := facts.atPC pc
             Gates (projected p q row) p.records (Roots.available p.records q row) gate l r)
 
@@ -144,45 +127,5 @@ theorem Partitions.site {pc : Nat} (cert : Partitions p names) (known : Register
   rcases Bool.or_eq_true_iff.mp member with pairs | origins
   · exact ⟨false,Analysis.Indexed.allArray_at pairs atPC⟩
   · exact ⟨true,Analysis.Indexed.allArray_at origins atPC⟩
-
-/-- Recover the actual completed call, even if several control edges
-    can enter the same dispatch. -/
-theorem Path.afterCall {accept : CheckedProc → List Nat → List CallWindow → Bool} {goal : Prop}
-    (steps : Path p policy q start pc s) (nonzero : pc ≠ 0)
-    (prior : q.code.all (publishedBy p pc accept))
-    (post : ∀ {k before xs ws actual parents child j out},
-      Path p policy q start k before →
-      prepareCall before xs ws = .ok (some (actual,parents)) →
-      Path p policy child (entrySlots child actual) j out → child.code[j]? = some (.ret true) → accept child xs ws →
-      s = restoreArgs (moveArgs before xs) xs (restoreParents parents out) → goal) : goal := by
-  have checked {k : Nat} {ins} (at_ : q.code[k]? = some ins) : publishedBy p pc accept ins := by
-    obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp at_
-    exact Array.all_eq_true.mp prior _ bound
-  cases steps with
-  | entry => contradiction
-  | jump _ site | denied _ site | windowRefused _ site =>
-    have link := checked site
-    simp [publishedBy] at link
-  | op _ site ran =>
-    have link := checked site
-    simp only [publishedBy,Bool.and_eq_true,Bool.or_eq_true,bne_iff_ne] at link
-    split at link
-    · have only := link.2.resolve_left (by simp)
-      split at only <;> contradiction
-    · exact (link.1 rfl).elim
-  | scheduled _ site observed =>
-    have link := checked site
-    cases observed <;> simp [publishedBy] at link <;> split at link <;> simp at link
-  | native _ site _ resolved leaf =>
-    have link := checked site
-    simp [publishedBy,Checked.findProc?_eq,resolved,leaf] at link
-    split at link <;> simp at link
-  | call past site prep resolved body exitAt =>
-    have link := checked site
-    simp only [publishedBy,Checked.findProc?_eq,resolved,Option.any_some,Bool.and_eq_true,Bool.or_eq_true,bne_iff_ne] at link
-    split at link
-    next good =>
-      exact post past prep body (good ▸ exitAt) (link.2.resolve_left (by simp)).2 rfl
-    next => exact (link.1 rfl).elim
 
 end Vive.Core.Reference.Interleaving.Hosted

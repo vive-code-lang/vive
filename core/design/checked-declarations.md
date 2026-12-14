@@ -1133,11 +1133,18 @@ each returned window back to its named lender. It checks containment
 at every successful return, including through wrappers, with the input
 and output strides. This also works for a single typed suffix with a
 computed offset. Workers borrowing from different surviving inputs rely
-on the caller's exclusive-input requirement. If a call returns children
-of both sides of an earlier split, their byte ranges stay disjoint
-even when two paths to the return exchange the output roles.
-This covers a tuple with a partition of one input and a window from
-another input between its parts.
+on the caller's exclusive-input requirement. A tuple can also partition one
+input and return a window from another between the parts.
+
+A helper can declare `x y:mutview<T>@a|b` and exchange the two
+lenders. The reader checks that any byte shared by `x` and `y`
+would have to belong to both `a` and `b`. The caller rules out
+that overlap using exclusive inputs or a split it has established.
+In [`test_workers_on_exchanged_lenders`](../tests/integration/source_forms/logical_calls/windows.py),
+two calls reorder record windows before a wrapper returns fields
+of different widths. If both call exits lead to the same instruction,
+the reader publishes new grants there only when the ordinary call
+has no window preflight and the callee has no failure return.
 
 For a contiguous tuple such as `return rows[..a], rows[a..b], rows[b..]`,
 the compiler and framed reader share the [source partition](../Vive/Surface/Frame/CallScope/Siblings.lean).

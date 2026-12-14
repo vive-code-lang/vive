@@ -38,11 +38,15 @@ private theorem Known.roots (known : Known facts s) (before : ExclusiveArgs rs q
   · exact before.roots _ _ ne inputs _ _ l r
   rcases Bool.or_eq_true_iff.mp local_ with issued | parents
   · exact fun rgn pos u v => known.pair issued rgn pos ⟨x,l,u⟩ ⟨y,r,v⟩
-  obtain ⟨different,distinct⟩ := Bool.and_eq_true_iff.mp parents
   intro rgn pos u v
-  obtain ⟨_,left,h⟩ := WindowFact.covered (key := ⟨a.slot,a.size⟩) known ⟨x,l,u⟩
-  obtain ⟨_,right,j⟩ := WindowFact.covered (key := ⟨b.slot,b.size⟩) known ⟨y,r,v⟩
-  exact before.roots _ _ (bne_iff_ne.mp different) distinct _ _ left right rgn pos h j
+  have x := WindowFact.covered (key := ⟨a.slot,a.size⟩) known ⟨x,l,u⟩
+  have y := WindowFact.covered (key := ⟨b.slot,b.size⟩) known ⟨y,r,v⟩
+  rcases Bool.or_eq_true_iff.mp parents with roots | matched
+  · obtain ⟨different,distinct⟩ := Bool.and_eq_true_iff.mp roots
+    obtain ⟨_,left,h⟩ := x
+    obtain ⟨_,right,j⟩ := y
+    exact before.roots _ _ (bne_iff_ne.mp different) distinct _ _ left right rgn pos h j
+  exact known.available before.roots matched rgn pos x y
 
 private def Received (row : InputRanges n) (rs : List Record) (q : CheckedProc) (s args : Slots) :=
   args.size = n ∧ ∀ (i : Fin n) src, row i = some src → ∀ x r pos, args[i.val]! = some (.byteView x) →
@@ -64,8 +68,7 @@ private theorem receivedCall (windowed : Windows xs ws) (prep : prepareCall s xs
   refine ⟨prepare_size prep,?_⟩
   intro i src chosen x region pos value touch
   cases chosen
-  obtain ⟨root,source,portion⟩ := Entry.projected prep windowed.1 windowed.2 i value
-  exact ⟨root,x,source,portion,touch,_,True.intro,touch⟩
+  exact InputRange.entered windowed prep i ⟨x,value,touch⟩
 
 def Distributed (rs : List Record) (a : Activation) (gate : Parallel.Site) (l r : CheckedProc) :=
   let x := gather a.frame.slots gate.left
@@ -83,12 +86,10 @@ private theorem Gates.split (ok : Gates source rs roots gate l r)
     Distributed rs a gate l r :=
   ⟨ok.1.transfer before supply.gather supply.gather,ok.2.transfer before supply.gather supply.gather⟩
 
-private theorem IncomingSlots.supplies (inputs : IncomingSlots p q t) (same : SameSlots q s t) :
-    (incoming p q).supplies s t := by
+private theorem IncomingSlots.supplies (inputs : IncomingSlots p q s) : (incoming p q).supplies s s := by
   intro slot n src chosen v region pos seen touch
   obtain ⟨i,hit,rfl⟩ := Option.map_eq_some.mp chosen
-  obtain ⟨held,value⟩ := inputs slot i v hit seen
-  rw [Slots.read_congr (same i held)] at value
+  obtain ⟨_,value⟩ := inputs slot i v hit seen
   exact ⟨v,v,value,rfl,touch,_,True.intro,touch⟩
 
 private theorem suppliesFields (facts : Known row s) :
@@ -120,11 +121,8 @@ private theorem receivedFields (facts : Known row s)
     | some field =>
       simp only [hit] at chosen
       cases chosen
-      obtain ⟨parent,read,part⟩ := Entry.projected prep windowed.1 windowed.2 i value
-      have scale w (h : Entry.window ws i = some w) : w.stride ≤ width rs f.decl i := by
-        apply Nat.le_of_eq
-        simpa [h] using stride
-      exact suppliesFields facts _ _ _ hit parent region pos read (touch.inside (part.within scale))
+      obtain ⟨parent,read,part⟩ := (InputRange.entered windowed prep i ⟨x,value,touch⟩).touch stride
+      exact suppliesFields facts _ _ _ hit parent region pos read part
   · exact plain chosen
 
 private theorem granted_split (here : Live source p names policy root args a)
@@ -133,27 +131,15 @@ private theorem granted_split (here : Live source p names policy root args a)
     (before : ExclusiveArgs p.records a.frame.proc a.frame.slots) : Distributed p.records a gate l r := by
   have inputs := here.incoming safe stable
   obtain ⟨initial,stack,hist⟩ := here.history
-  rcases (Bool.or_eq_true_iff.mp ok).symm with field | old
+  rcases Bool.or_eq_true_iff.mp ok with direct | field
+  · exact (of_decide_eq_true direct).split before.roots inputs.supplies
   · have facts := WindowFact.observed ⟨_,_,safe,stable,here.site.known⟩ hist origins
     apply (of_decide_eq_true field).split (facts.roots before)
-    apply (inputs.supplies .refl).orElse
+    apply inputs.supplies.orElse
     apply (suppliesFields facts).orElse
     intro slot n src chosen v region pos seen touch
     cases chosen
     exact ⟨v,v,seen,rfl,touch,_,True.intro,touch⟩
-  rcases Bool.or_eq_true_iff.mp old with direct | indirect
-  · exact (of_decide_eq_true direct).split before.roots (inputs.supplies .refl)
-  obtain ⟨pc,edges⟩ := Bool.and_eq_true_iff.mp indirect
-  have known := here.site.known
-  apply Path.afterCall hist (bne_iff_ne.mp pc) edges
-  intro k s xs ws actual parents child j out past prep body success release eq
-  obtain ⟨both,grants⟩ := of_decide_eq_true release
-  have same : SameSlots a.frame.proc s a.frame.slots := fun _ held =>
-    (Path.descriptor hist safe stable known held).trans (past.descriptor safe stable known held).symm
-  have distinct := before.preserves (fun _ held => (same _ held).symm)
-  have issued := granted_supplies both success prep body
-  rw [←eq] at issued
-  exact grants.split distinct.roots ((inputs.supplies same).orElse issued)
 
 def Partitions.requires (plan : Partitions p names) (q : CheckedProc) (s : Slots) :=
   q.decl.name ∈ plan.reaches → ExclusiveArgs p.records q s

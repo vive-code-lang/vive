@@ -69,12 +69,26 @@ structure InputRange where
   window? : Option CallWindow
   coordinate : Coordinate
 
+/-- A holder and its element width describe a byte footprint. -/
+structure WindowSlot where
+  slot : Nat
+  size : Nat
+  deriving DecidableEq
+
+def WindowSlot.range (k : WindowSlot) : InputRange := ⟨k.slot,k.size,none,.unknown⟩
+
+def touches (key : WindowSlot) (s : Slots) (r : ByteRegion) (pos : Nat) :=
+  ∃ v, s[key.slot]! = some (.byteView v) ∧ covers (v.extent key.size) r pos
+
+@[inline] def InputRange.key (x : InputRange) : WindowSlot := ⟨x.slot,x.size⟩
+abbrev InputRange.aligned (x : InputRange) := x.window?.all (·.stride == x.size)
+
 abbrev Roots := InputRange → InputRange → Bool
 
 /-- Distinct inputs inherit the caller's separation. For a repeated
     actual, compare preflight windows or the fields of a common parent. -/
 def InputRange.apart (x y : InputRange) (roots : Roots) :=
-  x.window?.all (·.stride == x.size) = true ∧ y.window?.all (·.stride == y.size) = true ∧
+  x.aligned = true ∧ y.aligned = true ∧
   if x.slot = y.slot then x.size = y.size ∧ (windowsApart x.window? y.window? ∨ x.coordinate.separate y.coordinate)
   else roots x y = true
 
@@ -86,19 +100,31 @@ def InputRange.hit (a : InputRange) (s : Slots) (region : ByteRegion) (pos : Nat
   ∃ parent x, s[a.slot]! = some (.byteView parent) ∧ Portion s parent x a.window? ∧
     covers (x.extent a.size) region pos ∧ ∃ v, a.coordinate.valid parent.start v ∧ covers v region pos
 
+theorem InputRange.hit.touch {u : InputRange} (hit : u.hit s r pos) (unit : u.aligned) :
+    touches u.key s r pos := by
+  obtain ⟨parent,_,read,portion,inside,_⟩ := hit
+  exact ⟨parent,read,inside.inside (portion.within fun w here => Nat.le_of_eq (by simpa [aligned,here] using unit))⟩
+
+theorem InputRange.entered (ready : Windows xs ws) (prep : prepareCall s xs ws = .ok (some (args,parents)))
+    (i : Fin xs.length) (touch : touches ⟨i,n⟩ args r pos) :
+    (InputRange.mk xs[i] n (Entry.window ws i) .unknown).hit s r pos := by
+  obtain ⟨_,seen,hit⟩ := touch
+  obtain ⟨_,source,portion⟩ := Entry.projected prep ready.1 ready.2 i seen
+  exact ⟨_,_,source,portion,hit,_,True.intro,hit⟩
+
 def Roots.sound (rule : Roots) (s : Slots) :=
   ∀ a b, a.slot ≠ b.slot → rule a b → ∀ x y, s[a.slot]! = some (.byteView x) → s[b.slot]! = some (.byteView y) →
     Native.Transfers.Separation.Apart (x.extent a.size) (y.extent b.size)
 
 theorem InputRange.apart.excludes (rule : InputRange.apart a b roots)
     (before : Roots.sound roots s) (left : a.hit s region pos) (right : b.hit s region pos) : False := by
-  obtain ⟨_,_,xAt,xView,u,_,here,first⟩ := left
-  obtain ⟨_,_,yAt,yView,v,_,there,last⟩ := right
-  obtain ⟨left,right,rule⟩ := rule
-  have aw w (h : a.window? = some w) : w.stride = a.size := by simpa [h] using left
-  have bw w (h : b.window? = some w) : w.stride = b.size := by simpa [h] using right
+  obtain ⟨aUnit,bUnit,rule⟩ := rule
   split at rule
   next same =>
+    obtain ⟨_,_,xAt,xView,u,_,here,first⟩ := left
+    obtain ⟨_,_,yAt,yView,v,_,there,last⟩ := right
+    have aw w (h : a.window? = some w) : w.stride = a.size := by simpa [aligned,h] using aUnit
+    have bw w (h : b.window? = some w) : w.stride = b.size := by simpa [aligned,h] using bUnit
     rw [same,yAt] at xAt
     cases xAt
     rw [rule.1] at u aw
@@ -106,33 +132,12 @@ theorem InputRange.apart.excludes (rule : InputRange.apart a b roots)
     · exact xView.apart yView aw bw windows u v
     · exact Coordinate.apart fields here there first last
   next different =>
-    have x := u.inside (xView.within (fun w h => Nat.le_of_eq (aw w h)))
-    have y := v.inside (yView.within (fun w h => Nat.le_of_eq (bw w h)))
+    obtain ⟨_,xAt,x⟩ := left.touch aUnit
+    obtain ⟨_,yAt,y⟩ := right.touch bUnit
     exact before a b different rule _ _ xAt yAt region pos x y
 
 def Carrier.supplies (source : Carrier) (s t : Slots) :=
   ∀ slot n src, source slot n = some src → ∀ v r pos, t[slot]! = some (.byteView v) →
     covers (v.extent n) r pos → src.hit s r pos
-
-/-- The result annotation proposes a source. LoanSplit verifies every
-    path to success and the final publication to this actual. -/
-def granted (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) : Carrier := fun slot size =>
-  let dst := xs.idxOf slot
-  let src? := (q.decl.args[dst]?.bind (·.exactRoot?)).bind fun name => q.decl.args.findIdx? (·.name == name)
-  let valid := src?.filter fun src => src < xs.length && width p.records q.decl src == size && LoanSplit.lent q xs ws src slot size
-  valid.map fun src => ⟨xs[src]!,size,Entry.window ws src,.unknown⟩
-
-theorem granted_supplies (windowed : Windows xs ws) (success : child.code[pc]? = some (.ret true))
-    (prep : prepareCall s xs ws = .ok (some (args,parents)))
-    (body : Provider.History p policy grant child (entrySlots child args) pc ret) :
-    (granted p child xs ws).supplies s (restoreArgs (moveArgs s xs) xs (restoreParents parents ret)) := by
-  intro slot n src chosen v region pos seen touch
-  obtain ⟨j,hit,rfl⟩ := Option.map_eq_some.mp chosen
-  have grant := (Option.filter_eq_some.mp hit).2
-  simp only [Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq] at grant
-  obtain ⟨u,actual,within⟩ := LoanSplit.returned grant.2 prep grant.1.1 body success v seen
-  let i : Fin xs.length := ⟨j, grant.1.1⟩
-  obtain ⟨root,source,portion⟩ := Entry.projected prep windowed.1 windowed.2 i actual
-  exact ⟨root,u,by simpa [getElem!_pos xs j i.isLt] using source,portion,touch.inside within,_,True.intro,touch⟩
 
 end Vive.Core.Reference.Interleaving.Hosted

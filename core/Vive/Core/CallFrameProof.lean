@@ -67,7 +67,8 @@ theorem scheduled_frame (obs : Provider.Observed d op s ok t)
 inductive Action (p : Checked) (policy : RunPolicy) (grant : Provider.Supply) :
     Op → Slots → Bool → Slots → Prop where
   | primitive (ran : runOp policy before m op = .ok out) (ok : out.ok = tag) : Action p policy grant op before tag out.slots
-  | refused : Action p policy grant op before false before
+  | refused (possible : Provider.canRefuse op || (op matches .call _ _ _ (_::_))) :
+    Action p policy grant op before false before
   | scheduled (ran : Provider.Observed d op before tag after) : Action p policy grant op before tag after
   | native (prep : prepareCall before xs ws = .ok (some (args,parents)))
     (found : p.findProc? name = some q) (leaf : q.decl.nativeLeaf = some provider)
@@ -94,9 +95,9 @@ theorem follow (seen : CheckedProc → Slots → Nat → Slots → Prop)
   | op past site raw prior =>
     exact step _ site past.frame_size prior (ordinary raw) (fun _ => primitive_frame raw) (.primitive raw rfl)
   | denied past site can prior =>
-    exact step false site past.frame_size prior (.inr (denied (Provider.mayDeny can))) (fun _ _ => rfl) .refused
+    exact step false site past.frame_size prior (.inr (denied (Provider.mayDeny can))) (fun _ _ => rfl) (.refused (by simp [can]))
   | windowRefused past site _ prior =>
-    exact step false site past.frame_size prior (.inr rfl) (fun _ _ => rfl) .refused
+    exact step false site past.frame_size prior (.inr rfl) (fun _ _ => rfl) (.refused rfl)
   | scheduled past site obs prior =>
     exact step _ site past.frame_size prior (scheduled obs) (fun _ => scheduled_frame obs) (.scheduled obs)
   | call past site prep found body ret prior _ =>
