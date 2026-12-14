@@ -375,40 +375,22 @@ namespace set
 
 namespace btree_set
   pub fn algebra_next<K> edit a b cursor -> item:&K@a|b
-    let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
     with edit cursor as ..
-      let want:word
-      if mode < 4
-        invoke set_merge_next .. -> held, empty
-      if mode == 4
-        want = 1
-        invoke set_probe_next a b left want n item -> held, empty
-      if mode == 5
-        want = 1
-        invoke set_probe_next b a right want m item -> held, empty
-      if mode == 6
-        want = 0
-        invoke set_probe_next a b left want n item -> held, empty
-      guard mode != 7 else empty
-      if mode == 8
-        invoke btree_set_first a item -> single, empty
-      if mode == 9
-        invoke btree_set_last a item -> single, empty
-      if mode == 11
-        invoke set_skip a left n else empty
-        mode = 10
-        goto tail
-      guard mode == 12 else tail
-      guard n > 1 else empty
-      tail:
-      invoke set_take a left n item -> held, empty
-      single:
-      mode = 7
-      held:
-      return
-      empty:
-      mode = 7
-      fail
+      on fail mode = 7
+      match mode
+        0 | 1 | 2 | 3 => invoke set_merge_next .. ?
+        4 | 6 => invoke set_probe_next(a, b, left, word(mode == 4), n, item)?
+        5 => invoke set_probe_next b a right 1 m item ?
+        7 => fail
+        8 | 9 =>
+          item = set_map_edge(&a.map, word(mode == 9))?
+          mode = 7
+        _ =>
+          if mode == 11
+            invoke set_skip a left n ?
+            mode = 10
+          guard mode != 12 || n > 1
+          invoke set_take a left n item ?
 
 # Set predicates borrow the resident key; a kept key stays in its original slot for the entire walk.
 pub opaque record SetRetain<K> scan:BTreeRetain<K,word>

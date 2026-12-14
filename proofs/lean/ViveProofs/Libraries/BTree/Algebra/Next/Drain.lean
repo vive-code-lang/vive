@@ -28,16 +28,17 @@ include g
 private theorem take (k : Mode) (l : i<t.a.n) (ca : Prepared t.a 0 a i)
     (next : ∀ u, Prepared t.a 0 u (i+1) → Good t (one t k (i+1) u b))
     (effect : Effect t (k.contents t i b.i) (k.contents t (i+1) b.i) (some (.left i))) :
-    PC p q pol m t (one t k i a b) 23 s := by
+    PC p q pol m t (one t k i a b) 33 s := by
   let c := one t k i a b
   let out := some (Origin.left i)
   obtain ⟨_,u,run_,ready,same⟩ := Side.Take.worker (pol:=pol) (m:=m) g.takeJob ca l
   let d := one t k (i+1) u b
-  refine At.call g.take (g.body.site 23) (fun z => ((z.set 4 (Side.own t.a (i+1) u)).set 7 (reg d.a.n)).set 3 (Algebra.output t out)) run_ rfl
+  refine At.call g.take (g.body.site 33) (fun z => ((z.set 4 (Side.own t.a (i+1) u)).set 7 (reg d.a.n)).set 3 (Algebra.output t out)) run_ rfl
     (Resident.restore_three rfl) ?_
+  refine At.jump (g.body.site 34) ?_
   exact At.rebase (finish (c:=c) g d out (next _ ready) ⟨same,.refl _⟩ effect) rfl
 
-private theorem drain (ca : Prepared t.a 0 a i) (cb : b.Valid t.b) (s : Bank) : PC p q pol m t (one t .drain i a b) 23 s := by
+private theorem drain (ca : Prepared t.a 0 a i) (cb : b.Valid t.b) (s : Bank) : PC p q pol m t (one t .drain i a b) 33 s := by
   let c := one t .drain i a b
   by_cases lt : i < t.a.n
   · refine take t g .drain lt ca (fun u hu => drainOK hu cb) ⟨lt,firstKey lt,?_⟩
@@ -47,16 +48,16 @@ private theorem drain (ca : Prepared t.a 0 a i) (cb : b.Valid t.b) (s : Bank) : 
   let d := one t .drain i u b
   have lack : Effect t (c.report t) (d.report t) none :=
     ⟨emptySuffix ge,show count_ t.a i = 0 by unfold count_;omega⟩
-  refine At.call g.take (g.body.site 23) (·.set 4 (Side.own t.a i u)) run_ rfl
+  refine At.call g.take (g.body.site 33) (·.set 4 (Side.own t.a i u)) run_ rfl
     (restore_set rfl) ?_
   exact At.rebase (finish (c:=c) g d none (drainOK ready cb) ⟨same,.refl _⟩ lack) rfl
 
-theorem all (h : Good t (one t .drain i a b)) : PC p q pol m t (one t .drain i a b) 23 s :=
+theorem all (h : Good t (one t .drain i a b)) : PC p q pol m t (one t .drain i a b) 33 s :=
   drain t g h.ca.1 h.cb s
 
-theorem omitLast (h : Good t (one t (.skip true) i a b)) : PC p q pol m t (one t (.skip true) i a b) 22 s := by
+theorem omitLast (h : Good t (one t (.skip true) i a b)) : PC p q pol m t (one t (.skip true) i a b) 32 s := by
   let c := one t (.skip true) i a b
-  refine At.lt (g.body.site 22) (i:=1) (by decide) (left_fit t.a i) rfl rfl ?_ ?_
+  refine At.lt (g.body.site 32) (i:=1) (by decide) (left_fit t.a i) rfl rfl ?_ ?_
   · intro pos
     have l : i+1<t.a.n := by unfold count_ at pos;omega
     refine take t g (.skip true) (by omega) h.ca.1 (fun u hu => skipOK l hu h.cb) ⟨h.aux,Selection.first_trimmed l,?_⟩
@@ -67,13 +68,14 @@ theorem omitLast (h : Good t (one t (.skip true) i a b)) : PC p q pol m t (one t
       ⟨Selection.trimmed_nil l,show count_ t.a (i+1) = 0 by unfold count_;omega⟩
     exact finish (c:=c) g c none h (State.refl _) lack s
 
-theorem omitFirst (h : Good t (one t (.skip false) i a b)) : PC p q pol m t (one t (.skip false) i a b) 18 s := by
+theorem omitFirst (h : Good t (one t (.skip false) i a b)) : PC p q pol m t (one t (.skip false) i a b) 29 s := by
   let c := one t (.skip false) i a b
   obtain ⟨_,u,run_,ready,same⟩ := Side.Skip.worker (pol:=pol) (m:=m) g.skipJob h.ca.1 h.aux
   let d := one t .drain (i+1) u b
-  refine At.call g.skip (g.body.site 18) (fun z => (z.set 4 (Side.own t.a (i+1) u)).set 7 (reg d.a.n)) run_ rfl
+  refine At.call g.skip (g.body.site 29) (fun z => (z.set 4 (Side.own t.a (i+1) u)).set 7 (reg d.a.n)) run_ rfl
     (restore_pair rfl) ?_
-  refine At.set (g.body.site 19) 10 rfl (At.jump (g.body.site 20) ?_)
+  refine At.set (g.body.site 30) 10 rfl ?_
+  refine test (g.body.site 31) false rfl ?_
   refine At.weaken (At.rebase (drain (b:=b) t g ready h.cb) rfl) ?_
   rintro _ _ _ ⟨v,out,done_,eq,mem,ok⟩
   exact ⟨v,out,done_,eq,mem,ok.valid,⟨same.trans ok.same.1,ok.same.2⟩,ok.response,ok.spent⟩

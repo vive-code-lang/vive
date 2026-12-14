@@ -22,26 +22,17 @@ private theorem leftGood {t : Trees} (ok : Good t (lhs t w i a b)) (h : Prepared
   cases w <;> exact ok.aux
 
 theorem probeL (t : Trees) (g : Layout p q t.a.projection) (w : Bool) (valid : Good t (lhs t w i a b)) :
-    PC p q pol m t (lhs t w i a b) (if w then 4 else 10) s := by
+    PC p q pol m t (lhs t w i a b) 12 s := by
   let src := lhs t w i a b
   obtain ⟨_,j,u,hit,ran,ok,same,spec⟩ := Skew.worker (m:=m) (pol:=pol) t w g.probeJob valid.ca.1
   let dst := lhs t w j u b
   let out := hit.map Origin.left
-  have put_ : q.code[if w then 4 else 10]? =
-      some (.step (.set 9 (.lit (number w))) (if w then 5 else 11) (if w then 5 else 11)) := by
-    cases w
-    · exact g.body.site 10
-    · exact g.body.site 4
-  have call_ : q.code[if w then 5 else 11]? = some (.step (.call g.probe.name [] [0,1,4,9,7,3] []) 25 27) := by
-    cases w
-    · exact g.body.site 11
-    · exact g.body.site 5
-  refine At.set put_ (number w) rfl ?_
-  refine At.call g.probe call_ (fun z => ((z.set 4 (Side.own t.a j u)).set 7 (reg (count_ t.a j))).set 3 (Algebra.output t out)) ran rfl
+  refine At.write (g.body.site 12) 10 (number w) (by cases w <;> rfl) ?_
+  refine At.call g.probe (g.body.site 13) (fun z => ((z.set 4 (Side.own t.a j u)).set 7 (reg (count_ t.a j))).set 3 (Algebra.output t out)) ran rfl
     (Resident.restore_three (by cases hit <;> rfl)) ?_
   have next := finish (pol:=pol) (m:=m) (c:=src) g dst out (leftGood valid ok) ⟨same,.refl _⟩ spec
   rw [show out.isSome = hit.isSome by simp [out]] at next
-  exact At.rebase next rfl
+  exact onSuccess (g.body.site 14) (At.rebase next rfl)
 
 private theorem rightClaim {t : Trees} {ans : Option Nat} (step : Effect t.flip src dst (ans.map Origin.left)) :
     Effect t src dst (ans.map Origin.right) := by
@@ -50,19 +41,18 @@ private theorem rightClaim {t : Trees} {ans : Option Nat} (step : Effect t.flip 
   | some j => exact ⟨step.1,by rw [Trees.same];exact step.2.1,step.2.2⟩
 
 theorem probeR (t : Trees) (g : Layout p q t.a.projection) (valid : Good t (rhs t a i b)) :
-    PC p q pol m t (rhs t a i b) 7 s := by
+    PC p q pol m t (rhs t a i b) 16 s := by
   let src := rhs t a i b
   have flip : Skew.Layout p g.probe.proc t.b.projection := t.order ▸ g.probeJob
   obtain ⟨_,j,u,hit,ran,ok,same,spec⟩ := Skew.worker (m:=m) (pol:=pol) t.flip true flip valid.cb.1
   let dst := rhs t a j u
   let out := hit.map Origin.right
   have good : Good t dst := ⟨valid.ca,Arm.good ok,valid.left,fun _ => rfl,True.intro⟩
-  refine At.set (g.body.site 7) 1 rfl ?_
-  refine At.call g.probe (g.body.site 8) (fun z => ((z.set 5 (Side.own t.b j u)).set 8 (reg (count_ t.b j))).set 3 (Algebra.output t out)) ran rfl
+  refine At.call g.probe (g.body.site 16) (fun z => ((z.set 5 (Side.own t.b j u)).set 8 (reg (count_ t.b j))).set 3 (Algebra.output t out)) ran rfl
     (Resident.restore_three (by cases hit <;> rfl)) ?_
   have next := finish (pol:=pol) (m:=m) (c:=src) g dst out good ⟨.refl _,same⟩ (rightClaim spec)
   rw [show out.isSome = hit.isSome by simp [out]] at next
-  exact At.rebase next rfl
+  exact onSuccess (g.body.site 17) (At.rebase next rfl)
 
 end Next
 

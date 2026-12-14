@@ -14,7 +14,10 @@ open Traversal Relations
 
 namespace Next
 
-open Relations.Merge (test)
+private theorem stop (g : Layout p q pr) (ok : P false (args t c none) m) (s : Bank) :
+    At p pol q 14 19 m (bank t c none s) P := by
+  refine Records.pack (g.body.site 19) (fields t c) rfl ?_
+  exact At.finish (g.body.site 20) (args t c none) rfl ok
 
 theorem step (t : Trees) (g : Layout p q t.a.projection) (c : State) (ok : Good t c) :
     PC p q pol m t c (entry c.mode) s := by
@@ -32,19 +35,16 @@ theorem step (t : Trees) (g : Layout p q t.a.projection) (c : State) (ok : Good 
   | probe w =>
     have l := left rfl
     subst n
-    cases w
-    · exact probeL t g false ok
-    · exact probeL t g true ok
+    exact probeL t g w ok
   | right =>
     have r := right rfl
     subst z
     exact probeR t g ok
   | done =>
-    exact finish g _ none ok (State.refl _) ⟨rfl,rfl⟩ s
+    refine stop g ?_ s
+    exact ⟨_,none,rfl,rfl,rfl,ok,State.refl _,⟨rfl,rfl⟩,fun _=>rfl⟩
   | edge last =>
-    cases last
-    · exact edge t g false ok
-    · exact edge t g true ok
+    exact edge t g last ok
   | drain =>
     have l := left rfl
     subst n
@@ -56,13 +56,19 @@ theorem step (t : Trees) (g : Layout p q t.a.projection) (c : State) (ok : Good 
     · exact omitFirst t g ok
     · exact omitLast t g ok
 
+private theorem enter (t : Trees) (g : Layout p q pr) (c : State)
+    (go : ∀ s, At p pol q 14 (entry c.mode) m (bank t c none s) P) :
+    Produces p pol (Machine.frame q (args t c none)) m P := by
+  let src := ((Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).set 2 (some (c.value t))
+  refine Produces.start g.body (n:=14) (s:=src) ?_ rfl
+  refine At.set (g.body.site 0) 1 rfl ?_
+  refine Records.unpack (g.body.site 1) (fields t c) rfl ?_
+  refine At.set (g.body.site 2) c.mode.word rfl ?_
+  exact At.rebase (fun u => choose t g c (go u)) rfl
+
 theorem worker (t : Trees) (g : Layout p q t.a.projection) (ok : Good t c) :
     ∃ cost d out, Returns p pol cost (Machine.frame q (args t c none)) m out.isSome (args t d out) m ∧ Update t c d out := by
-  let src := ((Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).set 2 (some (c.value t))
-  have proof : Produces p pol (Machine.frame q (args t c none)) m (post t c m) := by
-    refine Produces.start g.body (n:=10) (s:=src) ?_ rfl
-    refine Records.unpack (g.body.site 0) (fields t c) rfl ?_
-    exact choose t g c (step (s:=Bank.empty) t g c ok)
+  have proof := enter t g c (fun s => step (pol:=pol) (m:=m) (s:=s) t g c ok)
   obtain ⟨n,_,_,_,ran,d,o,rfl,rfl,rfl,h⟩ := proof
   exact ⟨n,d,o,ran,h⟩
 
@@ -70,18 +76,8 @@ theorem done (t : Trees) (g : Layout p q pr) (a b : Arm) :
     let c := State.mk .done a b
     ∃ cost, Returns p pol cost (Machine.frame q (args t c none)) m false (args t c none) m := by
   let d := State.mk .done a b
-  let src := ((Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).set 2 (some (d.value t))
   apply Produces.returns
-  refine Produces.start g.body (n:=10) (s:=src) ?_ rfl
-  refine Records.unpack (g.body.site 0) (fields t d) rfl ?_
-  refine test (g.body.site 1) false rfl ?_
-  refine test (g.body.site 3) false rfl ?_
-  refine test (g.body.site 6) false rfl ?_
-  refine test (g.body.site 9) false rfl ?_
-  refine test (g.body.site 12) true rfl ?_
-  refine At.set (g.body.site 27) 7 rfl ?_
-  refine Records.pack (g.body.site 28) (fields t d) rfl ?_
-  exact At.finish (g.body.site 29) (args t d none) rfl ⟨rfl,rfl,rfl⟩
+  exact enter t g d (stop g ⟨rfl,rfl,rfl⟩)
 
 end Next
 

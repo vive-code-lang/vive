@@ -14,29 +14,20 @@ namespace Next
 
 open Relations.Merge (test)
 
-def pick (g : Layout p q pr) (last : Bool) := if last then g.last else g.first
 def single (last : Bool) (a b : Arm) := State.mk (.edge last) a b
-private theorem selectKey (g : Edge.Set.Layout p q last) (v : Arena) (valid : Valid v) (l : 0<v.n) :
-    ∃ n, Returns p pol n (Machine.frame q (Edge.Set.args v none)) m true
-      (Edge.Set.args v (ref (v.key (Extrema.pos v last)))) m := by
+private theorem selectKey (g : Edge.SelectKey.Layout p q) (v : Arena) (valid : Valid v) (l : 0<v.n) :
+    ∃ n, Returns p pol n (Machine.frame q (Edge.SelectKey.args v last none)) m true
+      (Edge.SelectKey.args v last (ref (v.key (Extrema.pos v last)))) m := by
   have eq : Edge.rank v last = some (Extrema.pos v last) := by cases last <;> simp [Edge.rank,Edge.endpoint,Extrema.pos,Edge.flag,l]
-  simpa [Edge.key,member,eq,ref] using Edge.Set.worker (m:=m) (pol:=pol) g v valid
+  simpa [Edge.key,member,eq,ref] using Edge.SelectKey.worker (m:=m) (pol:=pol) g v last valid
 
 theorem edge (t : Trees) (g : Layout p q t.a.projection) (last : Bool) (h : Good t (single last a b)) :
-    PC p q pol m t (single last a b) (if last then 16 else 14) s := by
+    PC p q pol m t (single last a b) 23 s := by
   let c := single last a b
   let d := stopped c
   let i := Extrema.pos t.a last
   let out := some (Origin.left i)
   have live : 0<t.a.n := h.aux
-  have site : q.code[if last then 16 else 14]? = some (.step (.call (pick g last).name [] [0,3] []) 24 27) := by
-    cases last
-    · exact g.body.site 14
-    · exact g.body.site 16
-  have sel : Edge.Set.Layout p (pick g last).proc last := by
-    cases last
-    · exact g.firstJob
-    · exact g.lastJob
   have move : Effect t (c.report t) (d.report t) out := by
     refine ⟨Extrema.inside _ last live,⟨?_,?_⟩,⟨?_,?_⟩⟩
     · intro z
@@ -45,10 +36,14 @@ theorem edge (t : Trees) (g : Layout p q t.a.projection) (last : Bool) (h : Good
     · exact fun _ no => no.elim
     · exact Nat.le_refl 1
     · exact Nat.le_refl 1
-  obtain ⟨_,got⟩ := selectKey (m:=m) (pol:=pol) sel t.a (Relations.checked t.left) live
-  refine At.call (pick g last) site (·.set 3 (Algebra.output t out)) got rfl
+  obtain ⟨_,got⟩ := selectKey (m:=m) (pol:=pol) (last:=last) g.edgeJob t.a (Relations.checked t.left) live
+  refine At.borrow (g.body.site 23) t.a.object rfl ?_
+  refine At.write (g.body.site 24) 12 (Edge.flag last) (by cases last <;> rfl) ?_
+  refine At.call g.edge (g.body.site 25) (·.set 3 (Algebra.output t out)) got rfl
     (restore_set rfl) ?_
-  refine At.set (g.body.site 24) 7 rfl ?_
+  refine At.clear (g.body.site 40) 11 rfl ?_
+  refine At.set (g.body.site 26) 7 rfl ?_
+  refine At.jump (g.body.site 27) ?_
   exact At.rebase (finish (c:=c) g d out (Good.done h.ca h.cb) (State.refl c) move) rfl
 
 
