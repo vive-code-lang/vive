@@ -269,16 +269,20 @@ def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
     mark e.site next
     return left ++ (← b.inspect ctx)
 
+private def wordArm? (e : Expr) : Read (Option String) := do
+  if let .literal _ n := e then return some (toString n)
+  let ctx ← read
+  let st ← get
+  let owns := fun n => st.types[n]?.bind ctx.calls.storageType? matches some (.named ..)
+  let some t := ctx.source.body.logical.choicePlace? st.scope.names.place owns e
+    | return (Surface.Frame.wordConstant? e).map toString
+  let key ← name t.text
+  return if (← typeOf key).any ctx.source.environment.shapes.isWord then some key else none
+
 def conditional (site : Site) (test : Term) (yes no : Input) (out : String) : Read String := do
   let shapes := (← read).source.environment.shapes
   if (← typeOf out).any shapes.isWord then
-    let arm := fun
-      | Expr.literal _ n => pure (some (toString n))
-      | .name t => do
-        let key ← name t.text
-        return if (← typeOf key).any shapes.isWord then some key else none
-      | e => pure ((Surface.Frame.wordConstant? e).map toString)
-    if let (some a, some b) := (← arm yes.term, ← arm no.term) then
+    if let (some a, some b) := (← wordArm? yes.term, ← wordArm? no.term) then
       return ← test.selectWord (some out) a b
   alternatives site test.branch (yes.readAs (some out)) (no.readAs (some out))
   return out

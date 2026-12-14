@@ -158,6 +158,19 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     else pure (y,x)
   arithmetic op x y dest expected
 
+private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out : String) : Compile Bool := do
+  let arm := fun
+    | Expr.literal _ n => pure (if n <= wordMax then some (toString n) else none)
+    | e => do
+      let s ← get
+      let owns := fun n => s.types[n]?.bind s.calls.storageType? matches some (.named ..)
+      let some t := s.logical.choicePlace? s.path owns e | return (wordConstant? e).map toString
+      unless (← operandType t).any s.shapes.isWord do return none
+      return some (← resolveOperand t)
+  let (some a, some b) := (← arm yes, ← arm no) | return false
+  discard (eval.selectWord test (some out) a b)
+  return true
+
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) (checked : Bool) : Compile String := do
   let context := (← dest.mapM placeType).join <|> expected
@@ -168,16 +181,13 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
   if t.text == "if word" then
     let #[test,yes,no] := args | problem t "expected two conditional values"
     let shapes := (← get).shapes
-    let arm := fun
-      | Expr.literal _ n => pure (if n <= wordMax then some (toString n) else none)
-      | .name t => do
-        if (← operandType t).any shapes.isWord then return some (← resolveOperand t)
-        return none
-      | e => pure ((wordConstant? e).map toString)
+    let direct := eval.directChoice test yes no
+    if let some out := dest then
+      if context.any shapes.isWord then
+        if ← direct out then return out
     let select := fun result => do
-      if (← placeType result).any shapes.isWord then
-        if let (some a, some b) := (← arm yes, ← arm no) then
-          return ← discard (eval.selectWord test (some result) a b)
+      if dest != some result && (← placeType result).any shapes.isWord then
+        if ← direct result then return
       choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
     if context.any shapes.isInteger && !contextualInteger e then
       if let some ty ← (operandContext (← get)).selection? yes no (numberType yes) (numberType no) context then

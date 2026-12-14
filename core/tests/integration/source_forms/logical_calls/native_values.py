@@ -33,6 +33,30 @@ pub fn caller(seed other:word) -> outcome row quotient:word
         assert observe(fn, 8, 4) == (9, 9, 1)
         self.check_framed("renderedWorker")
 
+    def test_word_fields_after_edit(self):
+        fn = self.export("""record Pair first last:word derive copy forget
+fn tick(edit p:Pair):word
+  p.first = p.first +% 1
+  return p.first
+places: word
+places p:Pair
+places q:&Pair
+fn pick edit p(..), limit -> chosen
+  chosen = if tick(edit p)? < limit then first else last
+fn peek q(..), index -> chosen
+  chosen = if index == 0 then first else last
+pub fn caller(x y:word) -> chosen viewed other:word
+  p := Pair(x,y)
+  chosen = pick(edit p,y)?
+  opposite := fn(n) -> value
+    value = if n == 0 then p.last else p.first
+  return chosen, peek(&p,x)?, opposite(x)?
+
+""", [WORD, WORD])
+        assert observe(fn, 0, 9) == (1, 1, 9)
+        assert observe(fn, 8, 3) == (3, 3, 9)
+        self.check_framed()
+
     def test_nominal_predicates(self):
         source = """domain Code = u8
 domain Full = 0..=word.max
