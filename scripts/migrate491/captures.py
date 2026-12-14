@@ -636,6 +636,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
                 names.difference_update(syntax_names(value))
         caller.bindings["used"] = [n for n in caller.bindings["used"] if n not in names]
     _caller_columns(files, owner, words, rows)
+    substitutions.eager_names(files, owner, rows)
     return selections
 
 

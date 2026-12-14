@@ -169,6 +169,13 @@ the same name. Migration gives the catalog a fresh import name and
 keeps the type selection. When a list also uses the spelling to name
 a worker, the rewritten row carries both the spelling and the catalog.
 
+The draft could assemble `get_B` from `get_{key}` before a loop
+selected `A` for `key`. In 1.0 the name follows the selection and
+becomes `get_A`. Migration saves the original input before the loop
+and passes it separately to helpers that assemble names. In
+[this example](../tests/migration/initial_column.vive491) the default
+still calls `get_B`, and a caller passing `{outer}` still calls `get_A`.
+
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.
 Migration adds a template input that defaults to the original selector.

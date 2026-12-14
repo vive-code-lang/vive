@@ -1,0 +1,15 @@
+type A = u8
+type B = u16
+fn get_A():word => 5
+fn get_B():word => 6
+fragment Read(dst,alias)
+  dst = get_{alias}()? +% {alias}.bit_width
+fragment Work(dst,key=B)
+  static for key in [A]
+    expand Read(dst,{key})
+fn main() -> out:word
+  first := 0
+  expand Work(first)
+  static for {outer} in [B]
+    expand Work(out,{outer})
+  out +%= first *% 100

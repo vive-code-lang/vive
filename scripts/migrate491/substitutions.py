@@ -1,9 +1,10 @@
 """Preserve symbolic member selections and use-site table captures."""
 from collections import defaultdict
+from functools import cache
 from itertools import groupby
 
 from .names import quote_place
-from .edits import fresh
+from .edits import fresh, indent
 from .templates import NAME, expand_name
 
 
@@ -111,15 +112,136 @@ def _late_names(src, expansions, choices):
                 choices[x.start].add(True)
 
 
-def _origins(src):
+def _expansions(src):
     for file, rows in src.origins.items():
-        for row in rows:
+        for i, row in enumerate(rows, 1):
             if (row[0] or file) == str(src.path):
-                yield row
+                yield row, src.invocations.get((file, i), ())
     # Expanding a fragment removed the invocation row. Its arguments
     # may already contain member names selected by a static loop.
     for _, _, _, row in src.trace("fragment_read"):
-        yield row
+        yield row, ()
+
+
+def _origins(src):
+    return (row for row, _ in _expansions(src))
+
+
+def _segments(src, row):
+    for i, t in enumerate(row[:-2]):
+        if t.text != "{" or row[i + 2].text != "}":
+            continue
+        end = row[i + 2].end
+        left, right = src.text[t.start - 1:t.start], src.text[end:end + 1]
+        if left.isalnum() or left in ("_", "}") or right.isalnum() or right in ("_", "{"):
+            yield t._replace(text=src.text[t.start:end], end=end)
+
+
+def _save_inputs(src, head, last, roles):
+    def save(render):
+        block = render(head.start, last.end)
+        # Two inputs can both name the same deferred column. Bind them
+        # one at a time so no single header declares the column twice.
+        for key, name in roles.items():
+            block = f"static for {name} in [{key}]\n" + " " * (head.column - 1) + indent(block, "  ")
+        return block
+
+    src.replace(head.start, last.end, save)
+
+
+def eager_names(files, owner, rows):
+    """The draft could assemble get_B before a loop selected A for B."""
+    headers = {f"{src.path}:{t.line}": (t, src.tokens[f["stop"] - 1], f["fields"])
+               for src in files.values() for f in src.column_inputs
+               for t in [src.tokens[f["head"]]]}
+    if not headers:
+        return
+    parts = {site: xs for site, row in rows.items() if (xs := list(_segments(*row)))}
+    if not parts:
+        return
+
+    loops, deferred, reads = defaultdict(dict), defaultdict(list), []
+    for src in files.values():
+        for (_, line, changes, _, env), calls in _expansions(src):
+            if not env:
+                continue
+            site = f"{src.path}:{line}"
+            if site in headers:
+                loops[src][site] = headers[site]
+                if any(v.startswith("{") for v in env.values()):
+                    deferred[site].append((env, calls))
+            for t in parts.get(site, ()):
+                role, value = expand_name(t.text, env)
+                if role in env and value.isidentifier() and _replaced(t, changes):
+                    reads.append((site, t, role, env, calls))
+    if not loops or not reads:
+        return
+    names = {t.text for src in files.values() for t in src.tokens}
+    actuals = {f"{src.path}:{line}": dict(args) for src in files.values()
+               for line, args in src.trace("template_actuals")}
+
+    @cache
+    def initial(scope, role):
+        name = fresh(names, "initial_" + role.strip("{}`"))
+        names.add(name)
+        return name
+
+    saved, uses = defaultdict(dict), {}
+    for site, t, role, env, calls in reads:
+        root = rows[site][0], t
+        trail = []
+        while True:
+            src, row = rows[site]
+            enclosing = [at for at, (head, last, _) in loops[src].items()
+                         if head.line < row[0].line <= last.line]
+            if any(expand_name(field, env)[1].strip("{}") == env[role]
+                   for at in enclosing for field in headers[at][2]):
+                # Save the input before the outermost statement loop.
+                at = min(enclosing, key=lambda at: headers[at][0].line)
+                name = saved[at][role] = initial(at, role)
+                for child, key, caller in reversed(trail):
+                    name = child.member(initial(child, key), key, {caller: name})
+                uses[root] = name
+                break
+            if len(calls) < 2 or site not in owner:
+                break
+            (path, line), _ = calls[0]
+            caller = f"{path}:{line}"
+            trail.append((owner[site], role, caller))
+            col, term = actuals[caller][role]
+            provider = rows[caller][0]
+            if col and (m := NAME.match(provider.text, provider.offset(line, col))):
+                term = m[0]
+            site, env, calls = caller, dict(calls[1][1]), calls[1:]
+            role, value = expand_name(term or role, env)
+            if role not in env:
+                if not value.isidentifier():
+                    break
+                # A written literal belongs to this caller.
+                role = value
+                env[role] = value
+                calls = ()
+
+    for (src, t), name in uses.items():
+        src.replace(t.start, t.end, "{" + name + "}")
+    for at, roles in saved.items():
+        src = rows[at][0]
+        head, last, _ = headers[at]
+        _save_inputs(src, head, last, roles)
+        # A deferred input to the same loop still follows the selected column.
+        for env, calls in deferred[at]:
+            for role, name in roles.items():
+                value = env.get(role, "")
+                if not value.startswith("{"):
+                    continue
+                site = at
+                for j, ((path, line), _) in enumerate(calls):
+                    caller = f"{path}:{line}"
+                    via = j + 1 < len(calls) and value in dict(calls[j + 1][1]).values()
+                    owner[site].member(name, name, {caller: name if via else value})
+                    if not via:
+                        break
+                    site = caller
 
 
 def unpacked(src):
