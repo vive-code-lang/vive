@@ -168,18 +168,21 @@ def shared_inputs(work):
 fn add(view item, view:word) -> total:word
   return item +% view
 pub fn shared(seed:word) -> result:word => add(seed, 2)?
-proc bump(n:word, view step:word) ok(=) err(=)
-  n +%= step
+fn increment(edit n:word):word
+  n +%= 1
+  return n
+proc bump(n scale:word, view step:word) ok(=) err(=)
+  n +%= scale *% step
   if step == 1 fail
 pub fn bumps(seed:word):word !{spawn}
   n := seed
-  if !try invoke bump(n, seed +% 1) return n
+  if !try invoke bump(n, 0x2, increment(edit n)?) return n
   m := seed
-  invoke parallel bump(n, ..2) | bump(m, seed +% 4)?
+  invoke parallel bump(n, 2, ..2) | bump(m, 3, seed +% 4)?
   return n +% m
 """
     path.write_text(source)
-    run_cases(path, shared=[(41, 43)], bumps=[(0, 1), (4, 23)])
+    run_cases(path, shared=[(41, 43)], bumps=[(0, 3), (4, 47)])
     check_framed(path, 'shared')
     check_framed(path, 'bumps')
     path.write_text(source.replace('return item +% view', 'item +%= view\n  return item'))

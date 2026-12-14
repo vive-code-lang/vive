@@ -125,9 +125,14 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
     | some outputs => CallFrame.physical site callee.signature row outputs
   args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row} · kind outputs?.isSome)
 
-def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
-    (parent? : Option Surface.Expr := none) :=
-  (term (c.signature.frameInput site f {value:=arg,mode?:=none} parent?)).toInput
+def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Formal)
+    (arg : Surface.Frame.CallOperand) (parent? : Option Surface.Expr) :=
+  let e := c.signature.frameInput site f {value:=arg,mode?:=none} parent?
+  -- A bare physical place lends its storage, including writeback.
+  let e := match c.signature.mode f, e with
+    | .frame, .name n => if env.hasPlace n.text then .unary (site.token "edit") e else e
+    | _, _ => e
+  (term e).toInput
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
@@ -303,12 +308,13 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   let mut inputs := #[]
   let mut outputs := #[]
   let mut places := []
+  let env ← get
   for (field,x,parent?) in slots do
     let role := Surface.Frame.frameKey field
     if let .place key := x then places := (role,key) :: places
     if let .slot f := field then
       if f.live then
-        inputs := inputs.push (c.inputAt site f x parent?)
+        inputs := inputs.push (c.inputAt env site f x parent?)
         continue
     let .place key := x | throw "expected a result place or group"
     outputs := outputs.push (role,key)
