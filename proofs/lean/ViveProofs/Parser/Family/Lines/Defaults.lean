@@ -1,14 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Named
+import ViveProofs.Parser.Family.Named.Call
 import ViveProofs.Parser.Family.Lines.Bindings
 
 /-! Defaults use the preceding parameters' final spellings, including
     private capture names. Each marked substitution preserves one row. -/
 namespace ViveProofs.Parser.Family.Lines
 open Vive.Surface.Frame
-open DeclarationFamily (Operand Use)
+open DeclarationFamily (Capture DefaultScope Operand Use bound)
+open Declared (initial omittedInputs bound_parts)
 
-def Omitted (u : Use) := ∀ x ∈ u.omitted, Single x.2
+def Omitted (u : Use) := ∀ x ∈ u.omitted, Single x.source
 
 theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   unfold Omitted DeclarationFamily.Use.scoped
@@ -65,38 +66,86 @@ theorem preceding {name : String} (h : Environment e) : Environment (Declaration
   rw [preceding_scope]
   exact List.foldlRecOn (motive := Environment) _ _ h (fun _ prev _ _ => prev.erase _)
 
-theorem completed (h : Environment u.bindings) (srcs : Omitted u) :
-    Environment u.completed.bindings := by
-  unfold Use.completed DeclarationFamily.scopedArguments
-  dsimp only
-  apply List.foldlRecOn (motive := fun args : Substitution.Bindings × LocalKeys => Environment args.1)
-  · exact h
-  rintro ⟨bindings,keys⟩ prev ⟨name,src⟩ mem
-  dsimp only
-  exact prev.insert _ (default_single keys _ (srcs _ mem) (preceding prev))
+def Captures (vs : Array Capture) :=
+  ∀ v ∈ vs.toList, ∀ text roles, v.supplied? = some (text,roles) → Single text
+
+abbrev Saved (u : Use) := Captures u.values
+
+private theorem replace (valid : Captures vs) (clean : Single text) :
+    Captures (vs.modify i fun v => {v with supplied? := some (text,marks)}) := by
+  intro v mem src roles got
+  rw [Array.toList_modify] at mem
+  obtain ⟨j,hj,rfl⟩ := List.getElem_of_mem mem
+  rw [List.getElem_modify] at got
+  split at got
+  · cases Option.some.inj got
+    exact clean
+  · exact valid _ (List.getElem_mem _) _ _ got
+
+private theorem named {k : String} (env : Environment e) : Single e[k]! := by
+  rw [Std.HashMap.getElem!_eq_getD_default,Std.HashMap.getD_eq_getD_getElem?]
+  cases at_ : e[k]? with
+  | some v => exact env _ _ at_
+  | none => exact (by decide : Single "")
+
+theorem completed (env : Environment u.bindings) (sources : Omitted u) (values : Saved u) :
+    Environment u.completed.bindings ∧ Saved u.completed := by
+  let visible := u.omitted.head?.elim u.bindings (DeclarationFamily.preceding u.family u.bindings ·.key)
+  let start : DeclarationFamily.DefaultScope := ⟨u.bindings,u.keys,u.values,visible⟩
+  let valid := fun s : DeclarationFamily.DefaultScope => Environment s.bindings ∧ Environment s.visible ∧ Captures s.values
+  have h : valid (u.omitted.foldl (DefaultScope.fill u.family) start) := by
+    apply List.foldlRecOn (motive := valid)
+    · refine ⟨env,?_,values⟩
+      dsimp only [start,visible]
+      cases u.omitted.head?
+      · exact env
+      · exact preceding env
+    · rintro s ⟨current,seen,saved⟩ arg mem
+      have line := default_single s.keys u.family (sources arg mem) seen
+      unfold DefaultScope.fill
+      generalize DeclarationFamily.markedDefault arg.source s.visible s.keys u.family = v at *
+      rcases v with ⟨text,roles⟩
+      cases arg.captureIndex?
+      · exact ⟨current.insert _ line,seen.insert _ line,saved⟩
+      · exact ⟨current,seen.insert _ (named current),replace saved line⟩
+  exact ⟨h.1,h.2.2⟩
+
+private theorem omitted_single (all : Written (args.map Operand.text)) :
+    ∀ d ∈ omittedInputs n args, Single d.source := by
+  induction args generalizing n with
+  | nil => simp [omittedInputs]
+  | cons a args ih =>
+    obtain ⟨first,tail⟩ := List.forall_mem_cons.mp all
+    rw [omittedInputs]
+    split
+    · exact List.forall_mem_cons.mpr ⟨first,ih tail⟩
+    · exact ih tail
+
+private theorem captured_single {xs : List Operand} (all : Written (xs.map Operand.text)) :
+    Captures (xs.filterMap Operand.capture?).toArray := by
+  intro v mem text roles got
+  rw [List.toList_toArray] at mem
+  obtain ⟨x,member,hit⟩ := List.mem_filterMap.mp mem
+  unfold Operand.capture? at hit
+  split at hit
+  · cases hit
+    cases q : x.supplied? <;> simp [q] at got
+    rw [←got.1]
+    exact all _ (List.mem_map.mpr ⟨x,member,rfl⟩)
+  · contradiction
 
 theorem bound_single {name : String} {args : List Operand} (all : Written (args.map Operand.text)) :
-    let u := DeclarationFamily.bound name family args origin
-    Environment u.bindings ∧ Omitted u := by
-  let u := DeclarationFamily.bound name family args origin
-  have srcs : Omitted u := by
-    intro x mem
-    simp only [u,DeclarationFamily.bound] at mem
-    obtain ⟨v,have_,eq⟩ := List.mem_filterMap.mp mem
-    split at eq
-    · cases eq
-      exact all _ (List.mem_map.mpr ⟨v,have_,rfl⟩)
-    · contradiction
-  let raw := {u with
-    bindings := Std.HashMap.ofList (args.map fun (x : Operand) => (x.key,x.text))
-    keys := DeclarationFamily.forwarded origin args}
+    let u := bound name family args origin
+    Environment u.bindings ∧ Omitted u ∧ Saved u := by
+  let raw := initial name family args origin
+  have srcs : Omitted raw := omitted_single all
+  have saved : Saved raw := captured_single all
   have safe : Environment raw.bindings := by
-    simpa only [raw,List.zip_map'] using environment (args.map (·.key)) all
-  refine ⟨?_,srcs⟩
-  change Environment (if family.statements then (raw.bindings,raw.keys)
-    else DeclarationFamily.scopedArguments raw).1
+    simpa only [raw,initial,List.zip_map'] using environment (args.map (·.key)) all
+  rw [bound_parts]
   split
-  · exact safe
-  · exact completed safe (show Omitted raw from srcs)
+  · exact ⟨safe,srcs,saved⟩
+  · have done := completed safe srcs saved
+    exact ⟨done.1,srcs,done.2⟩
 
 end ViveProofs.Parser.Family.Lines

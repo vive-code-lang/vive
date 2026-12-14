@@ -468,8 +468,8 @@ pub fn caller(x:word) -> result original:word
     def test_quoted_syntax_input_keeps_the_selected_catalog(self):
         fn = self.export("""codes Keys = One=1
 codes Alt = One=2
-fragment Read(place dst, syntax `Keys`, cost:word=`Keys`::One)
-  dst = cost *% 10 +% Keys::One
+fragment Read(place dst, syntax `Keys`, cost:word=`Keys`::One, syntax total=(cost *% 10), price:word=total)
+  dst = price +% Keys::One
 fragment Visit(place dst, syntax color=Alt)
   static for book in [color]
     expand Read(dst,book)

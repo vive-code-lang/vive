@@ -8,8 +8,8 @@ import ViveProofs.Parser.Family.Named.Range
     The bindings associate corresponding positions in these lists. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
-open Frame (TemplateScope)
-open Frame.DeclarationFamily (Use Operand bound call)
+open Frame (TemplateScope DeclarationFamily TemplateInput RowOrigin)
+open Frame.DeclarationFamily (Use Operand DefaultInput bound call collect)
 
 namespace Declared
 
@@ -36,6 +36,69 @@ theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params origin) s 
   · have bare : ((token s).text == "(") = false := by simpa using left
     simp [left,bare,opening,paren,arranged_iff,Required,and_assoc,exists_and_left]
 
+/-- The position of a captured default counts only preceding captures. -/
+def omittedInputs (n : Nat) : List Operand → List DefaultInput
+  | [] => []
+  | x::xs =>
+    let rest := omittedInputs (if x.input.captured then n+1 else n) xs
+    if x.begin_.pos == x.last.pos then
+      ⟨x.key,x.text,if x.input.captured then some n else none⟩ :: rest
+    else rest
+
+/-- The initializer of each omitted capture updates its own formal,
+    including when syntax and place inputs alternate. -/
+theorem omitted_slot (d : DefaultInput) (member : d ∈ omittedInputs n xs) (saved : d.captureIndex? = some i) :
+    n ≤ i ∧ ((xs.filterMap Operand.capture?)[i-n]?).map (·.formal) = some d.key := by
+  induction xs generalizing n with
+  | nil => simp [omittedInputs] at member
+  | cons x xs ih =>
+    have seen : d = ⟨x.key,x.text,if x.input.captured then some n else none⟩ ∨
+        d ∈ omittedInputs (if x.input.captured then n+1 else n) xs := by
+      rw [omittedInputs] at member
+      split at member
+      · exact List.mem_cons.mp member
+      · exact .inr member
+    rcases seen with rfl | later
+    · cases form : x.input <;> simp [form,TemplateInput.captured] at saved
+      subst i
+      simp [Operand.capture?,form,List.filterMap_cons]
+    · cases form : x.input <;> simp [form,TemplateInput.captured] at later
+      · simpa [List.filterMap_cons,Operand.capture?,form] using ih later
+      · obtain ⟨le,hit⟩ := ih later
+        refine ⟨by omega,?_⟩
+        rw [show i-n = (i-(n+1))+1 by omega]
+        simpa [List.filterMap_cons,Operand.capture?,form] using hit
+
+private theorem gathered (origin : Option RowOrigin) (u : Use) (xs : List Operand) :
+    xs.foldl (collect origin) u =
+      {u with
+        bindings := u.bindings.insertMany (xs.map fun x => (x.key,x.text))
+        keys := (xs.foldl (collect origin) u).keys
+        values := (u.values.toList ++ xs.filterMap Operand.capture?).toArray
+        omitted := (omittedInputs u.values.size xs).reverse ++ u.omitted} := by
+  induction xs generalizing u with
+  | nil => cases u; simp [omittedInputs]
+  | cons x xs ih =>
+    conv => lhs; rw [List.foldl_cons, ih]
+    simp only [List.map_cons,Std.HashMap.insertMany_cons,List.foldl_cons,List.filterMap_cons]
+    cases h : x.input <;> by_cases blank : x.begin_.pos = x.last.pos <;>
+      simp [collect,omittedInputs,Operand.capture?,TemplateInput.captured,Id.run,h,blank,List.append_assoc]
+
+def initial (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use := {
+  name,family
+  bindings := Std.HashMap.ofList (args.map fun x => (x.key,x.text))
+  keys := (args.foldl (collect origin) {name,family,bindings := {}}).keys
+  values := (args.filterMap Operand.capture?).toArray
+  omitted := omittedInputs 0 args }
+
+/-- Every registered capture and default retains its original input order. -/
+theorem bound_parts (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) :
+    let raw := initial name family args origin
+    bound name family args origin = if family.statements then raw else raw.completed := by
+  unfold bound
+  rw [gathered]
+  simp [initial] <;> rfl
+
 def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) :=
   ∃ xs, Supplied origin out.family.parameters s xs t ∧ out = bound out.name out.family xs origin
 
@@ -54,7 +117,11 @@ private theorem bound_iff {name : Token} : Reads (Frame.DeclarationFamily.applyT
     by_cases context : f.statements = kind
     · simp [context,supplied_iff,and_assoc,exists_and_left]
       constructor
-      · rintro ⟨xs,read,rfl⟩; exact ⟨rfl,rfl,context,xs,read,rfl⟩
+      · rintro ⟨xs,read,rfl⟩
+        have eq := bound_parts name.text f xs origin
+        rw [eq]
+        cases body : f.statements <;> simp only [body,Bool.false_eq_true,↓reduceIte] at eq ⊢ <;>
+          exact ⟨rfl,rfl,context,xs,read,eq.symm⟩
       · rintro ⟨eq,rfl,_,xs,read,chosen⟩
         exact ⟨xs,read,by simpa [eq] using chosen.symm⟩
     · simp [context]; rintro _ rfl ctx; contradiction

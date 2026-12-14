@@ -220,7 +220,7 @@ private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : St
       (fun _ hit => all _ (List.mem_of_mem_drop hit))
 
 private theorem inputs (doc : Declared.Document (Declared.Application origin fs mode) path row n u) :
-    Environment u.bindings ∧ Omitted u := by
+    Environment u.bindings ∧ Omitted u ∧ Saved u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
   obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq⟩ := spec
   rw [eq]
@@ -230,29 +230,10 @@ theorem arguments (doc : Declared.Document (Declared.Application origin fs mode)
     Environment u.bindings := (inputs doc).1
 
 theorem omitted (doc : Declared.Document (Declared.Application origin fs mode) path row n u) :
-    Omitted u := (inputs doc).2
+    Omitted u := (inputs doc).2.1
 
-/-- Captures created by a forwarded name contain a complete operand
-    from the same grammar as the caller's explicit arguments. -/
-def Saved (u : DeclarationFamily.Use) :=
-  ∀ v ∈ u.values.toList, ∀ text roles, v.supplied? = some (text,roles) → Single text
-
-theorem saved (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Saved u := by
-  obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq⟩ := spec
-  have all := arranged hs ((stream scan).advance.span (name.span.1.trans Declared.opening_span))
-  intro v mem text roles got
-  rw [eq] at mem
-  change v ∈ (xs.filterMap DeclarationFamily.Operand.capture?).toArray.toList at mem
-  rw [List.toList_toArray] at mem
-  obtain ⟨x,member,hit⟩ := List.mem_filterMap.mp mem
-  unfold DeclarationFamily.Operand.capture? at hit
-  split at hit
-  · cases hit
-    cases q : x.supplied? <;> simp [q] at got
-    rw [←got.1]
-    exact all _ (List.mem_map.mpr ⟨x,member,rfl⟩)
-  · contradiction
+theorem saved (doc : Declared.Document (Declared.Application origin fs mode) path row n u) :
+    Saved u := (inputs doc).2.2
 
 theorem Saved.scoped_ {u : DeclarationFamily.Use} (h : Saved u) : Saved (u.scoped n active) := by
   unfold DeclarationFamily.Use.scoped

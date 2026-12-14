@@ -31,7 +31,7 @@ theorem invokes_iff : invokes r ↔ Invokes r := by
 
 theorem completed_no_defaults (u : Use) (h : u.omitted = []) : u.completed = u := by
   cases u
-  simp_all [Use.completed, Vive.Surface.Frame.DeclarationFamily.scopedArguments, Id.run]
+  simp_all [Use.completed]
 
 abbrev Context := Vive.Surface.Frame.FamilyPass.Prepared
 

@@ -45,31 +45,66 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
     simp [List.mem_iff_getElem?,List.getElem?_zip_eq_some,and_comm]
 
 namespace Declared
-open Frame.DeclarationFamily (Operand Use preceding scopedArguments)
+open Frame.DeclarationFamily (DefaultInput DefaultScope Operand Use preceding)
 
-/-- A declaration family's defaults follow their textual order.
-    A statement fragment also sees preceding private place bindings. -/
-def materialize (f : Frame.DeclarationFamily) (env : Frame.Substitution.Bindings) (ds : List (String × String)) :=
-  ds.foldl (fun e (key,src) => e.insert key (Frame.Substitution.text src (preceding f e key))) env
+private theorem expose (s : DefaultScope) (d : DefaultInput) :
+    (s.fill f d).visible = s.visible.insert d.key (s.fill f d).bindings[d.key]! := by
+  cases kind : d.captureIndex? <;> simp [DefaultScope.fill,kind,HashMap.getElem!_insert]
+
+private theorem retained (s : DefaultScope) (d : DefaultInput) (different : d.key ≠ k) :
+    (s.fill f d).bindings[k]! = s.bindings[k]! := by
+  cases kind : d.captureIndex? <;> simp [DefaultScope.fill,kind,HashMap.getElem!_insert,different]
+
+/-- After any prefix of defaults, exactly the processed inputs expose
+    their new spelling. All other keys keep their original visibility. -/
+theorem visible_inputs (s : DefaultScope) (ds : List DefaultInput) (k : String) :
+    let out := ds.foldl (DefaultScope.fill f) s
+    out.visible[k]? = if k ∈ ds.map DefaultInput.key then some out.bindings[k]! else s.visible[k]? := by
+  rw [←List.reverse_reverse ds]
+  generalize ds.reverse = xs
+  induction xs with
+  | nil => simp
+  | cons d xs ih =>
+    simp only [List.reverse_cons,List.foldl_append,List.foldl_cons,List.foldl_nil,List.map_append,List.map_singleton,
+      List.mem_append,List.mem_singleton]
+    rw [expose, HashMap.getElem?_insert]
+    by_cases equal : d.key = k
+    · subst k; simp
+    · rw [retained _ d equal]
+      simpa [equal,Ne.symm equal] using ih
+
+/-- Add the spelling of the selected input to the next default's scope.
+    A capture already has a private binding. -/
+def assign (s : Frame.Substitution.Bindings × Frame.Substitution.Bindings) (d : DefaultInput) :=
+  if d.captureIndex?.isSome then (s.1,s.2.insert d.key s.1[d.key]!) else
+    let text := Frame.Substitution.text d.source s.2
+    (s.1.insert d.key text,s.2.insert d.key text)
+
+def materialize (f : Frame.DeclarationFamily) (env : Frame.Substitution.Bindings) (ds : List DefaultInput) :=
+  let initial := ds.head?.elim env (preceding f env ·.key)
+  (ds.foldl assign (env,initial)).1
 
 theorem completion (u : Use) (decl : u.family.statements = false) :
-    (scopedArguments u).1 = materialize u.family u.bindings u.omitted := by
-  unfold materialize scopedArguments
-  symm
-  apply List.foldl_hom Prod.fst (init := (u.bindings,u.keys))
-  rintro ⟨env,keys⟩ ⟨name,src⟩
-  dsimp only
-  rw [Lines.marking _ _ _ _ decl]
+    u.completed.bindings = materialize u.family u.bindings u.omitted := by
+  let view := fun s : DefaultScope => (s.bindings,s.visible)
+  have same (s : DefaultScope) : u.omitted.foldl assign (view s) =
+      view (u.omitted.foldl (DefaultScope.fill u.family) s) := by
+    apply List.foldl_hom view
+    intro arg d
+    cases kind : d.captureIndex? <;> simp [view,assign,DefaultScope.fill,kind,Lines.marking _ _ _ _ decl]
+  exact congrArg Prod.fst (same _).symm
 
-theorem unaffected (h : k ∉ ds.map Prod.fst) : (materialize f e ds)[k]? = e[k]? := by
-  induction ds generalizing e with
-  | nil => rfl
-  | cons arg rest ih =>
-    rcases arg with ⟨name,src⟩
-    simp only [List.map_cons,List.mem_cons,not_or] at h
-    change (materialize f _ rest)[k]? = _
-    rw [ih h.2,HashMap.getElem?_insert]
-    simp [Ne.symm h.1]
+theorem unaffected (h : k ∉ ds.map DefaultInput.key) : (materialize f e ds)[k]? = e[k]? := by
+  unfold materialize
+  apply List.foldlRecOn (motive := fun s : Frame.Substitution.Bindings × Frame.Substitution.Bindings =>
+    s.1[k]? = e[k]?)
+  · rfl
+  intro s same d mem
+  have distinct : d.key ≠ k := fun eq => h (List.mem_map.mpr ⟨d,mem,eq⟩)
+  unfold assign
+  split
+  · exact same
+  · simpa [HashMap.getElem?_insert,distinct] using same
 
 /-- Every operand occupies its own formal's position and carries its
     original spelling. Only defaulted syntax is replaced after binding.
@@ -79,7 +114,7 @@ def Initialized (u : Use) (xs : List Operand) :=
   ∃ env, Bindings u.family.names.toList (xs.map Operand.text) env ∧
     u.bindings = if u.family.statements then env else materialize u.family env u.omitted
 
-theorem Initialized.lookup (h : Initialized u xs) (explicit : k ∉ u.omitted.map Prod.fst) :
+theorem Initialized.lookup (h : Initialized u xs) (explicit : k ∉ u.omitted.map DefaultInput.key) :
     u.bindings[k]? = some v ↔ ∃ i : Nat, u.family.names[i]? = some k ∧ (xs.map Operand.text)[i]? = some v := by
   obtain ⟨_,env,exact_,result⟩ := h
   rw [result]
@@ -98,12 +133,12 @@ theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.na
   have lookup := Family.bindings known (values := xs.map Operand.text)
     (by simpa using congrArg List.length keys)
   refine ⟨keys,_,lookup,?_⟩
-  rw [eq]
-  simp only [Frame.DeclarationFamily.bound,←keys,List.zip_map']
-  split
-  · rfl
-  · rename_i decl
-    rw [completion _ (by simpa using decl)]
+  rw [eq,bound_parts]
+  let raw := initial out.name out.family xs source
+  cases h : out.family.statements
+  · have decl : raw.family.statements = false := h
+    simpa [Use.completed,raw,initial,h,←keys,List.zip_map'] using completion raw decl
+  · simp [h,initial,←keys,List.zip_map']
 
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.names.toList.Nodup) :

@@ -78,27 +78,10 @@ private theorem binder {u : DeclarationFamily.Use} (env : Environment u.bindings
       exact List.foldlRecOn (motive := Environment) _ _ env (fun _ prev _ _ => prev.erase _)
 
 open Vive.Surface.Frame.FamilyFragment in
-private theorem default_saved {u : DeclarationFamily.Use} (env : Environment u.bindings) (values : Saved u)
-    (mem : v ∈ u.values.toList) (eq : (withDefault u v).supplied? = some (text,roles)) : Single text := by
-  unfold withDefault at eq
-  split at eq
-  · exact values v mem text roles eq
-  · cases yes : v.supplied? with
-    | none => simp [yes] at eq
-    | some pair =>
-      rw [yes] at eq
-      have spelled := congrArg Prod.fst (Option.some.inj eq)
-      dsimp only at spelled
-      rw [←spelled]
-      apply default_single _ _ (values v mem pair.1 pair.2 yes)
-      exact preceding env
-
-open Vive.Surface.Frame.FamilyFragment in
 private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindings) (values : Saved u) (h : Single r.text) :
     OutputRows (initializers u r) := by
   intro row hit
-  obtain ⟨raw,mem,rfl⟩ := List.mem_map.mp hit
-  let v := withDefault u raw
+  obtain ⟨v,mem,rfl⟩ := List.mem_map.mp hit
   have body : Single ((r.text.drop v.start).take (v.stop-v.start)) := by
     unfold Single
     rw [take_eq,show (r.text.drop v.start).toList = r.text.toList.drop v.start from Text.drop_eq ..]
@@ -114,7 +97,7 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
   | none => exact (begin_.append body).append (by decide : Single "")
   | some pair =>
     obtain ⟨text,roles⟩ := pair
-    exact (begin_.append (default_saved env values mem eq)).append (by decide : Single "")
+    exact (begin_.append (values v mem _ _ eq)).append (by decide : Single "")
 
 namespace Invocation
 open Vive.Surface.Frame.FamilyFragment.Invocation
@@ -173,7 +156,7 @@ theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) 
   obtain ⟨scope,vals⟩ : Environment u.bindings ∧ Saved u := by
     obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
     dsimp only [Saved,Fragment.scopedIn]
-    exact ⟨completed (scopedBindings (arguments parsed) _ _) (omitted parsed).scoped,(saved parsed).scoped_⟩
+    exact completed (scopedBindings (arguments parsed) _ _) (omitted parsed).scoped (saved parsed).scoped_
   have books : Projection.Available u.books := by rw [h.2.1.collections]; exact defs.2
   obtain ⟨rows,got,rfl⟩ := h.2.2
   have body := provided got (defs.1 _ _ h.2.1.resolved.1) scope books (indentation_ line)

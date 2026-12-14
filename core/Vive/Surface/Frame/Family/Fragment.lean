@@ -104,25 +104,19 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
     | some (text,_) => row.replace expr.length text
   row.replace (site.text.length-before.length-expr.length) ""
 
-/-- A default has no caller tokens. Its expression can refer to
-    earlier inputs, whose private names have now been allocated. -/
-def withDefault (u : Use) (v : DeclarationFamily.Capture) :=
-  if v.start != v.stop then v else
-    let env := DeclarationFamily.preceding u.family u.bindings v.formal
-    {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys u.family}
-
 def captureInputs (u : Use) : Inputs :=
   let params : Thunk (Std.HashMap String TemplateInput) := Thunk.mk fun _ =>
     u.family.parameters.foldl (fun ns f =>
       if f.input matches .text | .capture .constant then ns.insert f.key f.input else ns) {}
   let types := Thunk.mk fun _ =>
-    let erase := u.bindings.keys.filter fun k => !params.get.contains k
+    let names := params.get
+    let erase := u.bindings.keys.filter (!names.contains ·)
     erase.foldl (·.erase ·) u.bindings
   ⟨u.bindings,params,types,u.family.file,u.keys⟩
 
 def initializers (u : Use) (site : ExpandedRow) :=
   let env := captureInputs u
-  u.values.toList.map fun v => captured site env (withDefault u v)
+  u.values.toList.map (captured site env)
 
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do

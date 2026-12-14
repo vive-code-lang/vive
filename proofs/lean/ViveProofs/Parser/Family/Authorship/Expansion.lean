@@ -65,7 +65,7 @@ private theorem successors (h : Chain path fs active first hops r) (defs : Scope
       · obtain ⟨v,_,eq⟩ := List.mem_map.mp (List.mem_of_getElem? got)
         obtain ⟨base,es,src,trail⟩ := initial
         rw [←eq]
-        exact ⟨base,_,src,.argument trail _ (Vive.Surface.Frame.FamilyFragment.withDefault x.use v)⟩
+        exact ⟨base,_,src,.argument trail _ v⟩
       · obtain ⟨src,at_,_,origin⟩ := defs _ _ edge.use.resolved.1
         exact ⟨raw,_,provider (path:=path) origin at_ live (row.located origin live),.group .same change⟩
     obtain ⟨more,done⟩ := ih child

@@ -163,6 +163,11 @@ structure Capture where
 
 abbrev BookSource := Thunk (Except String Codes)
 
+structure DefaultInput where
+  key : String
+  source : String
+  captureIndex? : Option Nat
+
 structure Use where
   name : String
   family : DeclarationFamily
@@ -171,7 +176,7 @@ structure Use where
   values : Array Capture := #[]
   books : BookSource := Thunk.pure (.ok {})
   author? : Option ModuleSite := if family.assembly then some {file := family.file} else none
-  omitted : List (String × String) := []
+  omitted : List DefaultInput := []
   privateRoots : PrivateRoots := .pure {}
 
 def Use.privateKeys (u : Use) :=

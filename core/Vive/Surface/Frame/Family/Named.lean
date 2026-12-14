@@ -7,15 +7,6 @@ import Vive.Surface.Frame.Family.Block
     its own name before filling defaults that refer to earlier inputs. -/
 namespace Vive.Surface.Frame.DeclarationFamily
 
-def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
-  values.foldl (fun (keys : LocalKeys) x =>
-    if x.input.captured then keys else
-    let roles := origin.elim {} fun row => x.supplied?.getD (originSpan row x.begin_ x.last.pos).2
-    -- A wrapped parameter shields its argument from the private bare name,
-    -- even when the argument has no marks.
-    if roles.marks.isEmpty && roles.modules.isEmpty && x.key.front != '`' && x.key.front != '{' then keys
-    else keys.insert x.key {roles with declared:=false}) {}
-
 /-- Substitute text and preserve the scope of each selected token. -/
 def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String)
     (statement? : Option (String × Nat) := none) :=
@@ -35,22 +26,49 @@ def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name :
   let scope := f.locals.keys.foldl (·.erase ·) bindings
   f.parameters.foldl (fun e x => e.erase x.key) scope (start := f.parameters.findIdx (·.key == name))
 
-def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys :=
-  u.omitted.foldl (fun (bindings,keys) (name,src) =>
-    let env := preceding u.family bindings name
-    let (value,roles) := markedDefault src env keys u.family
-    (bindings.insert name value,keys.insert name roles)) (u.bindings,u.keys)
+structure DefaultScope where
+  bindings : Substitution.Bindings
+  keys : LocalKeys
+  values : Array Capture
+  visible : Substitution.Bindings
+
+def DefaultScope.fill (family : DeclarationFamily) (s : DefaultScope) (arg : DefaultInput) : DefaultScope :=
+  let (value,roles) := markedDefault arg.source s.visible s.keys family
+  match arg.captureIndex? with
+  | none =>
+    {s with
+      bindings := s.bindings.insert arg.key value
+      keys := s.keys.insert arg.key roles
+      visible := s.visible.insert arg.key value}
+  | some i =>
+    {s with
+      values := s.values.modify i fun v => {v with supplied? := some (value,roles)}
+      visible := s.visible.insert arg.key s.bindings[arg.key]!}
+
+/-- The trailing arguments or one forwarding range select consecutive
+    defaults. Each sees the initialized inputs that precede it. -/
+def Use.completed (u : Use) : Use :=
+  let visible := u.omitted.head?.elim u.bindings (preceding u.family u.bindings ·.key)
+  let s := u.omitted.foldl (DefaultScope.fill u.family) ⟨u.bindings,u.keys,u.values,visible⟩
+  {u with bindings := s.bindings,keys := s.keys,values := s.values}
+
+def collect (origin : Option RowOrigin) (u : Use) (x : Operand) : Use := Id.run do
+  let bindings := u.bindings.insert x.key x.text
+  let omitted := if x.begin_.pos == x.last.pos then
+      ⟨x.key,x.text,if x.input.captured then some u.values.size else none⟩ :: u.omitted
+    else u.omitted
+  if let some v := x.capture? then return {u with bindings,omitted,values := u.values.push v}
+  let roles := origin.elim {} fun row => x.supplied?.getD (originSpan row x.begin_ x.last.pos).2
+  -- A wrapped parameter shields its argument from a private bare name.
+  let keys := if roles.marks.isEmpty && roles.modules.isEmpty && x.key.front != '`' && x.key.front != '{'
+    then u.keys else u.keys.insert x.key {roles with declared := false}
+  return {u with bindings,keys,omitted}
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
-  let keys := forwarded origin args
-  let values := (args.filterMap Operand.capture?).toArray
-  let omitted := args.filterMap fun x =>
-    if !x.input.captured && x.begin_.pos == x.last.pos then some (x.key,x.text) else none
-  let bindings := Std.HashMap.ofList (args.map fun x => (x.key,x.text))
-  let u : Use := {name,family,bindings,keys,values,omitted}
-  -- Fragment defaults must wait for capture and local names in the caller's scope.
-  let final := if family.statements then (bindings,keys) else scopedArguments u
-  {u with bindings := final.1, keys := final.2}
+  let raw := args.foldl (collect origin) {name,family,bindings := {}}
+  let u := {raw with omitted := raw.omitted.reverse}
+  -- Fragment defaults wait for capture and local names.
+  if family.statements then u else u.completed
 
 def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin)
     (name : Token) : Parse Use := do
@@ -115,9 +133,5 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
     let privateRoots := Thunk.mk fun _ =>
       names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get
     {u with bindings,keys,privateRoots}
-
-def Use.completed (u : Use) : Use :=
-  let args := scopedArguments u
-  {u with bindings := args.1, keys := args.2}
 
 end Vive.Surface.Frame.DeclarationFamily
