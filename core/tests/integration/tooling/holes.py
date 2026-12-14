@@ -462,6 +462,19 @@ def file_imports(work):
         assert {"z(x)?", "step(x)?"} <= options(query(path, *args)[0]).keys()
         assert not query(path, *args, answer="z(x)?")
 
+    (work / "extra.vive").write_text("""pub record Policy<T> code:word derive copy forget
+pub interface Lookup<Tag>
+  fn get(self:&Self) -> n:word
+pub fn worker<T>(p:&Policy<T>) -> n:word => 9
+impl<T> Lookup<T> for Policy<T>
+  get = worker
+""")
+    for selection, text in (("Lookup as View", "View.get(p)?"), ("Lookup_get as Plain_get", "Plain_get(p)?")):
+        path.write_text(f"import extra (Policy, {selection})\nfn solve(p:&Policy<owner>):word => ??answer\n")
+        for args in ((), context):
+            assert text in options(query(path, *args)[0])
+            assert not query(path, *args, answer=text)
+
 
 def value_constructors(work):
     work.mkdir()

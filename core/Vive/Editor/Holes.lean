@@ -21,6 +21,10 @@ private def bindings (p : Edits.Program) (doc : Document) :
     Result (Std.HashMap String Peer × Std.HashMap String Source.Declaration × Surface.Frame.TypeNames) := do
   let (calls,types) ← scope p doc
   let names := Source.preferredNames (calls.fileScope.elim {} (·.names))
+  let visible := fun (name : String) (c : Surface.Frame.Callable) =>
+    c.frame.member.elim name fun m =>
+      let member := name.dropRight (m.name.length + 1) ++ "." ++ m.name
+      if calls.memberTarget? member == some name then member else name
   let declarations := p.declarations
   let mut peers := {}
   let mut local_ := {}
@@ -39,13 +43,13 @@ private def bindings (p : Edits.Program) (doc : Document) :
       if same || empty || peer then
         let some proc := d.procedure | continue
         let (_,c) ← Surface.Frame.Callable.ofProcedure d.header proc
-        peers := peers.insert q.decl.name ⟨name,q,c,empty⟩
+        peers := peers.insert q.decl.name ⟨visible name c,q,c,empty⟩
         continue
     -- A compiled provider supplies a signature without an editable declaration.
     let key := (d?.bind (·.procedure)).elim q.decl.name (fun proc => Source.Targets.name proc.name)
     let some spelling := names[key]? | continue
     let some c := calls.find? spelling | continue
-    peers := peers.insert q.decl.name ⟨spelling,q,c,false⟩
+    peers := peers.insert q.decl.name ⟨visible spelling c,q,c,false⟩
   return (peers,local_,types)
 
 private def constraints (ctx : Context) (q : CheckedProc) :=

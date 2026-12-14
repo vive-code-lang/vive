@@ -134,10 +134,13 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   let ⟨dst,types,indices,args,borrowed⟩ ← bindCall f peer
   let q := peer.worker
   let slots := f.slots
-  let ts ← (Check.inferredCallTypes q.decl.name q.decl.params types).toOption
   let actuals := indices.toList.map fun i => (i,none)
   let methods := ctx.requirements.methods.get.read
-  let op ← (Check.resolveCall ctx.src methods (.indexed f.body slots) q.decl ts actuals).toOption
+  let caller := Check.Caller.indexed f.body slots
+  let ts ← (if q.decl.interfaceMember.isSome then
+    Check.callTypes q.decl caller [] (actuals.map some) methods
+    else Check.inferredCallTypes q.decl.name q.decl.params types).toOption
+  let op ← (Check.resolveCall ctx.src methods caller q.decl ts actuals).toOption
   let .call worker ts .. := op | none
   let target ← ctx.effects.targets[worker]?
   guard (ctx.effects.preservesStorage target ts borrowed)

@@ -185,6 +185,8 @@ For a receiver binding such as `bind via<Policy,_> relay`, `call.procedure` can 
 
 The server checks new generic requirements against existing callers and lists any requirements left open for future callers. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
 
+An interface member appears under its visible name, such as `View.get(p)?`. The receiver can determine associated types that do not occur in the inputs or results. A direct procedure alias keeps its spelling.
+
 If your signature includes `..left:Row`, completions can use inputs such as `left.offset` and `left.data.len`. The `places` table links qualified names to checked slots. When the caller provides the callee’s grouped inputs under the same names, a suggestion such as `size(..)?` forwards them.
 
 Use `--fill` to try an expression of your own. While a hole remains, the checker suspends each unfinished path at its marker. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
