@@ -263,7 +263,10 @@ private def inferred (p : Frame.Order.Program) (x : NamedInput) (owner : Octets)
 def Receiver.projected (r : Receiver) (p : Frame.Order.Program) (q : CheckedProc) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
     (slot dst : Nat) (mode : Option Method) : Bool := Id.run do
   if (fullMember? expr x).isSome then return mode.isNone
-  if let some owner := rawSequence? p scope expr then return mode.isNone && inferred p x owner dst
+  if let some owner := rawSequence? p scope expr then
+    if mode.isNone then return inferred p x owner dst
+    return (mode matches some (.bytes ..)) && (x.grant?.bind Grant.opened?).isSome &&
+      (interval? expr x).isSome && inferred p x owner slot
   if !r.selectsLayout then return !(mode matches some (.bytes ..)) || (x.grant?.bind Grant.opened?).isSome
   if (Check.slotAt p.script.frame dst).ty != (Check.slotAt q.decl dst).ty then return false
   let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD x.first

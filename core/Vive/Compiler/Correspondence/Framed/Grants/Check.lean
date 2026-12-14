@@ -68,6 +68,8 @@ def typedProjection (g : Checked) (q : CheckedProc) (owner full : Nat) (path : C
     let target := (Check.slotAt q.decl full).ty
     source.any fun ty => match method with
       | some .shared => ty.sharesOctets target
+      | some (.bytes (.lit 0) (.reg _)) =>
+        (view matches some (.bytes ..)) && target.isByteView && target.acceptsByteWindow ty.byteCarrier
       | some (.elements n t) => decide (ty.elementLoan? target g.records = some (n,t))
       | _ => false
   | _ => false

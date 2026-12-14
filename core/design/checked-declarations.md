@@ -566,6 +566,11 @@ range. In the [typed octet example](../tests/integration/source_forms/logical_ca
 the inlined byte load and store. For typed operations, consult
 `renderedExport`.
 
+For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
+such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`
+follows the full byte view and the cut in sample units. When the bytes
+come from a record field, it also checks the field and its full extent.
+
 For a standard module, use its import name. From the checkout root,
 `./dev coverage std.search lower_bound` checks the lower bound search.
 If a standalone client uses `import proc adjust`, pass `--core-library

@@ -118,6 +118,18 @@ pub fn caller(rows:view<Box>, src:slice<Box>, row:&Box, i j:word):word
 """)
         self.check_framed()
 
+    def test_tested_packed_cuts(self):
+        self.source.write_text("""type Samples = bytes<u24be>
+record Box repr C raw:u8[7] derive copy forget
+fn first(data:Samples):word => data[0]
+pub fn caller(data:bytes, row:&Box, i j:word):word
+  if try invoke first(data.Samples[i..], x)
+    if try invoke first(row.raw.Samples[j..], y)
+      return x +% y
+  fail
+""")
+        self.check_framed()
+
     def test_wire_layout_issuer(self):
         wire = self.work / "wire.vive"
         wire.write_text("""bytefields Header 8 tag:u8@1
