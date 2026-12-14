@@ -32,9 +32,24 @@ def Source.read? (p : CheckedProc) (head : Nat) : Option Source := do
   guard slot.ty.isByteView
   return ⟨head,cursor,limit,strict,finish,read,load,view,slot.ty.byteCarrier == .bytes,value,next,short⟩
 
-def bump? (p : CheckedProc) (cursor pc : Nat) : Option Nat := do
-  let .step (.bin .add dst (.reg src) (.lit 1)) next _ ← p.code[pc]? | none
-  guard (cursor == src && cursor == dst)
+abbrev stepLimit := (UInt64.size-2).toUInt64
+
+/-- The only optional test before the increment excludes the last word. -/
+abbrev Check (p : CheckedProc) (index pc inc : Nat) :=
+  pc = inc ∨ ∃ no, p.code[pc]? = some (.step (.cmp .le (.reg index) (.lit stepLimit)) inc no)
+
+def beforeInc (p : CheckedProc) (index pc : Nat) : {inc // Check p index pc inc} :=
+  match hit : p.code[pc]? with
+  | some (.step (.cmp .le (.reg i) (.lit k)) yes no) =>
+    if h : i = index ∧ k = stepLimit then ⟨yes,.inr ⟨no,by simpa [h.1,h.2] using hit⟩⟩
+    else ⟨pc,.inl rfl⟩
+  | _ => ⟨pc,.inl rfl⟩
+
+def bump? (p : CheckedProc) (cursor pc : Nat) (key := false) : Option Nat := do
+  let inc := if key then (beforeInc p cursor pc).val else pc
+  let .step (.bin .add dst a b) next _ ← p.code[inc]? | none
+  guard (dst == cursor)
+  guard (a == .reg cursor && b == .lit 1 || key && b == .reg cursor && a == .lit 1)
   return next
 
 structure Test (α : Type) where

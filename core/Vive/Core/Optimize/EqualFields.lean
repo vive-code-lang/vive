@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.ByteScan
 import Vive.Core.Optimize.PatternSteps
 import Vive.Core.Optimize.LiveOut
 
@@ -105,19 +106,6 @@ private def stable (r : Reads p pc) (bound : Bound) : Bool :=
   written.Nodup && !written.contains r.left && !written.contains r.right &&
     bound.limits.all fun limit => !written.any fun k => limit == .reg k
 
-abbrev stepLimit := (UInt64.size-2).toUInt64
-
-/-- The only optional test before the increment excludes the last word. -/
-abbrev Check (p : CheckedProc) (index pc inc : Nat) :=
-  pc = inc ∨ ∃ no, p.code[pc]? = some (.step (.cmp .le (.reg index) (.lit stepLimit)) inc no)
-
-private def beforeInc (p : CheckedProc) (index pc : Nat) : {inc // Check p index pc inc} :=
-  match hit : p.code[pc]? with
-  | some (.step (.cmp .le (.reg i) (.lit k)) yes no) =>
-    if h : i = index ∧ k = stepLimit then ⟨yes,.inr ⟨no,by simpa [h.1,h.2] using hit⟩⟩
-    else ⟨pc,.inl rfl⟩
-  | _ => ⟨pc,.inl rfl⟩
-
 structure Latch (p : CheckedProc) (pc : Nat) (r : Reads p pc) where
   gate : Nat
   inc : Nat
@@ -126,7 +114,7 @@ structure Latch (p : CheckedProc) (pc : Nat) (r : Reads p pc) where
   failure : Nat
   bound : Bound
   onEqual : Test p r.compare r.a r.b gate
-  check : Check p r.index gate inc
+  check : ByteScan.Check p r.index gate inc
   bump : p.code[inc]? = some (.step (.bin .add r.index (.reg r.index) (.lit 1)) back failure)
   jump : p.code[back]? = some (.jump head)
   header : Header p head pc r.index bound
@@ -150,7 +138,7 @@ theorem Latch.keepsLimit (l : Latch p pc r) (written : k ∈ r.written)
 
 private def latch? (p : CheckedProc) (pc : Nat) (r : Reads p pc) : Option (Latch p pc r) := do
   let ⟨gate,edge⟩ ← test? p r.compare r.a r.b
-  let ⟨inc,check⟩ := beforeInc p r.index gate
+  let ⟨inc,check⟩ := ByteScan.beforeInc p r.index gate
   let ⟨.step (.bin .add dst (.reg i) (.lit 1)) back failure,bump⟩ ← p.instruction? inc | none
   let ⟨.jump head,jump⟩ ← p.instruction? back | none
   let ⟨bound,header⟩ ← header? p head pc r.index

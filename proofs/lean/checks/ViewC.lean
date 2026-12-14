@@ -194,6 +194,27 @@ run_cmd
         throwError "accepted a wrong search exit or count in {name}"
 
 run_cmd
+  let text := "arithmetic checked
+pub fn search(src:bytes, key start stop:word) -> at:word
+  i := start
+  while i < stop
+    v := src[i]
+    if v == key
+      return i
+    i = 1 + i
+  return i"
+  let src ← IO.ofExcept (Vive.Compiler.fromSource text)
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "search")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "search" src (some true))
+  let u := hot.product.unit
+  let wrong := u.definitions.map (·.replace "UINT64_C(18446744073709551614)" "UINT64_C(0)")
+  if (Native.ViewC.Group.readGroup hot.graph "search" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a checked increment that can refuse inside the skipped prefix"
+  let src ← IO.ofExcept (Vive.Compiler.fromSource (text.replace "v == key" "v < 32 && v != key"))
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "search")
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "search" src (some true))
+
+run_cmd
   -- A destination ahead of its source can read bytes from prior
   -- writes, so changing the helper's direction changes the result.
   let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn copy(edit data:mutbytes, src n:word) -> last:word

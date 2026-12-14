@@ -57,8 +57,8 @@ private inductive Edge where
   | compare (pc : Nat)
   | exit (pc : Nat)
 
-private def edge (p : CheckedProc) (s : ByteScan.Source) (pc : Nat) : Edge :=
-  if let some back := ByteScan.bump? p s.cursor pc then
+private def edge (p : CheckedProc) (s : ByteScan.Source) (key : Bool) (pc : Nat) : Edge :=
+  if let some back := ByteScan.bump? p s.cursor pc key then
     if back == s.head || (p.followJump back).val == s.head then .advance else .exit pc
   else if (ByteScan.testAt? p pc s.value).isSome then .compare pc
   else .exit pc
@@ -81,8 +81,11 @@ private def chain (p : CheckedProc) (s : ByteScan.Source) (pc : Nat) : Nat → O
   | 0 => none
   | fuel+1 => do
     let (test,yes,no) ← ByteScan.testAt? p pc s.value
-    let left := edge p s yes
-    let right := edge p s no
+    -- A word key can replay a guarded or commuted unit increment.
+    -- Literal and compound tests retain their specialized lane loops.
+    let key := pc == s.next && test.cmp == .eq && (test.bound matches .reg _)
+    let left := edge p s key yes
+    let right := edge p s key no
     let following := fun next => if pc < next then chain p s next fuel else none
     combine test left right following <|> combine (Test.flip test) right left following
 

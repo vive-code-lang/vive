@@ -265,7 +265,9 @@ The [rendered search proof](../../proofs/lean/ViveProofs/Renderer/Views/Group/Se
 replays scalar labels for each skipped byte and for the direct exit.
 In `byte_find` the first match exits. The speed profile tests up to two
 bytes directly, then uses C's `memchr` on the remaining span. A key
-above 255 never matches. In `byte_trim_start` the first difference
+above 255 never matches. The strict loop bound lets a word search
+advance its cursor safely through a checked increment, including
+addition of one in either order. In `byte_trim_start` the first difference
 exits. Run `./dev coverage std.byte_search byte_trim_start` from the
 checkout root to see both profiles. The
 [word proof](../../proofs/lean/ViveProofs/Renderer/Views/Seeking/Repeated.lean)

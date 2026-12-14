@@ -4,6 +4,7 @@ import Vive.Core.Reference.Machine
 
 namespace Vive.Core.EqualFields
 open Reference Reference.Machine
+open ByteScan (stepLimit)
 
 /-- Executing the two selected reads preserves memory and the caller stack.
     Both original destination slots hold their corresponding field at compare. -/
