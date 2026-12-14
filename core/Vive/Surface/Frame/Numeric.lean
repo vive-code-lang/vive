@@ -93,9 +93,7 @@ def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
     width. Other uses of its name can still select the descriptor. -/
 private def RecordShapes.sharedScalar? (shapes : RecordShapes) (ty : Core.Ty) : Option Core.Ty := do
   let .ref elem := ty | none
-  if let .var n := elem then guard (shapes.scalarParam n)
-  else guard elem.isScalar
-  return elem
+  (some elem).filter shapes.scalarCarrier
 
 def RecordShapes.scalarReferent? (shapes : RecordShapes) (ty : Core.Ty) :=
   (shapes.sharedScalar? ty).map shapes.captured.spelling

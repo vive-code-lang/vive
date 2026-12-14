@@ -1678,6 +1678,8 @@ For `echo(item, %State, answer)`, [`invoke echo(input, .., answer: echoed)?`](..
 forwards `%State` and writes the answer to `echoed`.
 In a complete frame, individual inputs also accept expressions,
 windows and explicit modes alongside groups and capabilities.
+An input can select an element or window of a computed sequence, as in
+`invoke echo((values(k)?)[i], out)?`.
 For example, `invoke score(%State, values[..1], edit total, seed +% 1, first)?`
 lends the first element of `values`, edits `total` and writes `first`.
 Suppose `%G` has fields `left` and `right`. If the caller takes `%G`,
@@ -5869,8 +5871,9 @@ below 0 or above 63. Wrapping arithmetic reduces the start modulo 64.
 After shifting right, the result keeps the low `width` bits. Positions
 past bit 63 contribute zero. For example, `i8.from_bits(255).bits[60,8]`
 is 15. Width 64 keeps the whole shifted word. Width 0 returns zero
-after the same operand evaluations and shift check. A sequence field
-named `bits` keeps its ordinary indexing and window rules.
+after the same operand evaluations and shift check. In a complete frame,
+a scalar selector supplies a word value. A sequence field named `bits`
+keeps its ordinary indexing and window rules.
 [Native and source checks](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 #### Packed integer lanes

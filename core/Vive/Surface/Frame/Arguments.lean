@@ -235,16 +235,15 @@ def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
 def State.inputViews (s : State) : Callables.InputViews :=
   ⟨s.calls,s.shapes,fun n => s.shapes.placeType? s.types (s.path n)⟩
 
-/-- Keep selectors on byte storage as expressions. Even an unresolved
-    selector must retain its own scope through subscripts and windows. -/
+/-- A selector on a scalar, byte storage or a computed receiver needs its
+    expression tree. Declared record fields can name physical frame places. -/
 def Callables.InputViews.projectedOperand (v : Callables.InputViews) : Expr → Bool
   | .window src .. | .index src .. => v.projectedOperand src
   | .field base _ =>
-    let declared := fun src => (v.shapes.placeEvidence v.lookup src).bind v.calls.storageType?
-    match declared base with
-    | some ty => Callables.byteStorage ty
-    | none => v.projectedOperand base || (v.calls.byteReceiver? (m := Id) declared base).isSome
-  | _ => false
+    match (v.shapes.placeEvidence v.lookup base).bind v.calls.storageType? with
+    | some ty => v.shapes.scalarCarrier ty.referent || Callables.byteStorage ty
+    | none => true
+  | src => compoundOperand src
 
 def Callables.InputViews.forwardedMode (views : Callables.InputViews) (c : Callable) :=
   views.calls.forwardedMode c views.lookup

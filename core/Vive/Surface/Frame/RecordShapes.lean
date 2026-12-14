@@ -242,6 +242,10 @@ def RecordShapes.floatParam (shapes : RecordShapes) (name : String) :=
 def RecordShapes.scalarParam (shapes : RecordShapes) (name : String) :=
   shapes.procedure?.any fun p => hasBound name (· matches .integer | .floating) p.bounds
 
+def RecordShapes.scalarCarrier (shapes : RecordShapes) : Core.Ty → Bool
+  | .var name => shapes.scalarParam name
+  | ty => ty.isScalar
+
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
   if let some t := Core.TypeExpr.builtinAtom ty then return ← (some t).filter (·.isScalar)
   if ty.back != '>' then
@@ -250,10 +254,7 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
   let head := Text.before ty '<'
   guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
   let params := shapes.procedure?.elim [] (·.params)
-  let t ← shapes.carrier? (← (Core.parseTy params ty).toOption)
-  if let .var n := t then guard (shapes.scalarParam n)
-  else guard t.isScalar
-  return t
+  (shapes.carrier? (← (Core.parseTy params ty).toOption)).filter shapes.scalarCarrier
 
 def RecordShapes.isScalar (shapes : RecordShapes) (ty : String) : Bool :=
   (shapes.scalar? ty).isSome

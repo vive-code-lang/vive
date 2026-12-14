@@ -3772,6 +3772,8 @@ exponent with `sample.bits[23,8]` and its fraction with
 words. On a word, `x.bits` reads `x` itself. Each selector returns a
 word. Use a constant width from 0 through 64. For example,
 `x.bits[..word.bit_width]` reads `x` before a later operand edits it.
+For a word input and a vacant output, `invoke echo(x.bits[..3], out)?`
+passes the low three bits.
 You can read the bits of a numeric limit directly.
 For example, `i64.min.bits` is `0x8000000000000000`.
 [Bit positions and shift checks](spec/SPEC.md#select-bits-of-a-scalar)

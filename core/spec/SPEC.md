@@ -386,7 +386,8 @@ use a word directly or obtain one with `int.bits` or `fp.bits`.
 A nonzero or computed start keeps its declared integer type. The shift
 uses unsigned word data under the procedure's arithmetic mode. A width
 below 64 masks the shifted word with `2^width - 1`. Both operands
-retain their evaluation order even when the mask is zero.
+retain their evaluation order even when the mask is zero. In a complete
+frame, the resulting word supplies the input slot.
 
 For a scalar of known width `w`, Surface lowers `.msb` to bit `w - 1`,
 `.high` to the upper `w / 2` bits and `.low` to the lower `w / 2`

@@ -1341,6 +1341,8 @@ pub fn caller x -> echo low high
     def test_bit_selectors(self):
         source = """places: word
 record Row bits:word[2] derive copy forget
+proc clear_word(value:word) ok(=) err(=)
+  value = 0
 fn read_row(xs:word[]):word => xs[1]
 fn echo<T>(x:T):T => x
 fn combine(a b):word => a ^ b
@@ -1357,10 +1359,15 @@ pub fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
   saved := selected.bits[..=63] & (selected.bits[..word.bit_width] ^ reset(edit selected)?)
   row:Row := ..0
   row.bits[1] = f64.from_bits(raw).bits[..52]
-  low := read_row(row.bits[..2])?
+  let low shift part:word
+  invoke read_row(row.bits[..2],low)?
   byte := i8.from_bits(raw)
   offset := u8(60)
-  return saved.bits[pos,64], (echo(byte)?).bits[offset,8] ^ raw.bits[pos], low
+  invoke clear_word(saved.bits[..word.bit_width])?
+  invoke echo(saved.bits[pos,64],shift)?
+  row.bits[0] = raw.bits[pos]
+  invoke combine((echo(byte)?).bits[offset,8],(echo(row.bits)?)[0],part)?
+  return shift, part, low
 """
         for wrapping in [False, True]:
             mode = "arithmetic wrapping\n" if wrapping else ""
