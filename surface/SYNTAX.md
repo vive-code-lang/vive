@@ -3996,7 +3996,7 @@ also passes a private place through this spelling.
 
 In a fragment with `static for T in [Next]`, a nested
 `` static for U in [`T`] `` keeps the literal catalog `T` for
-`U::Item`. Use `[T]` to select `Next::Item`. If you declare
+`U::Item` and `static for k in U`. Use `[T]` to select `Next`. If you declare
 `` static for `T` in [Next] ``, the quoted operand selects `Next`,
 even when an imported fragment forwards it to another fragment.
 If a fragment declares a bare `item` alongside `` syntax `item` ``,

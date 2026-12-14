@@ -681,6 +681,8 @@ fragment Literal(place dst)
   static for T in [Next]
     static for U in [`T`]
       expand Via(dst,U)
+      static for k in U
+        dst +%= 1
 fragment Selected(place dst)
   static for `T` in [Next]
     expand Via(dst,`T`)
@@ -690,7 +692,7 @@ pub fn caller() -> a b c:word
   expand Literal(a)
   expand Selected(b)
 """, [])
-        self.assertEqual(observe(fn), (11, 17, 23))
+        self.assertEqual(observe(fn), (13, 17, 23))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_protected_family_catalog_keeps_its_suppliers_site(self):

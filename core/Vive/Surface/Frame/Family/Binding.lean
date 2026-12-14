@@ -355,6 +355,10 @@ def typedCounts (ts : Array Token) (indented : Bool) (header := 0) :=
   counts.filter fun c => c.owner < header ||
     (header == 0 || ts[c.first]!.line == ts[c.stop]!.line) && inType {} shape c.owner indented
 
+/-- The row may supply both the loop keyword and the separator. -/
+private def selectorStart (env : Substitution.Bindings) (ts : Array Token) (j : Nat) :=
+  j > 0 && (token env ts[j-1]!).text == "in" && staticHeader ts (token env) (j-1)
+
 /-- Table cells can become declarations or places in an inner selection. -/
 private def tableCell (env : Substitution.Bindings) (ts : Array Token) (groups : Nat) : Nat → Bool
   | 0 => false
@@ -362,13 +366,14 @@ private def tableCell (env : Substitution.Bindings) (ts : Array Token) (groups :
     | "]" => tableCell env ts (groups+1) j
     | "[" =>
       if groups > 0 then tableCell env ts (groups-1) j
-      else j > 0 && (token env ts[j-1]!).text == "in" && staticHeader ts (token env) (j-1)
+      else selectorStart env ts j
     | "=" | ":=" | "=>" | ";" => false
     | _ => tableCell env ts groups j
 
 /-- Inside an explicit count, a substituted operand supplies its selected value. -/
 def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) : Bool := Id.run do
-  if catalogOperand ts i value || tableCell env ts 0 i then return true
+  if catalogOperand ts i value || (selectorStart env ts i && (Family.Range.dots? ts i).isNone) ||
+      tableCell env ts 0 i then return true
   unless i ≥ 2 && ts[i-1]!.text != "[" && inType env ts i do return false
   unless ts[i-1]!.text matches "," | "&" do return true
   let first := i - Logical.Calls.through i (fun j => !boundary ts[i-1-j]!.text) 0

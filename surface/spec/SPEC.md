@@ -4064,9 +4064,10 @@ still selects its cell, including in a type or a later default.
 A quoted reference to a bare private column carries both the literal
 declaration and the selected place through nested rows. In
 `` static for U in [`T`] ``, `U::Item` names the catalog `T`
-where the quote was written. A place operand `U` reads the selected
-cell with the scope of each index. If the supplying fragment bound
-the quoted key itself, both uses follow the selected cell.
+where the quote was written. `static for k in U` iterates that same
+catalog. A place operand `U` reads the selected cell with the scope
+of each index. If the supplying fragment bound the quoted key itself,
+each operand uses the selected cell.
 The explicit interpolation `{Assign}` selects the input in either
 declaration, including in a member, argument label
 or later default. A bare place of that name takes priority in `{Assign}`.
