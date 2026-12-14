@@ -50,6 +50,15 @@ structure CallLayout where
   callee : Callable
   slots? : Option (List Source.Formal)
 
+/-- Storage stays in declaration order. Protocol selectors, including
+    partial assertions on a joined arm, occupy no storage position. -/
+def Callable.cutFrame (c : Callable) (cut : List String) :=
+  if cut.isEmpty && !c.frame.entry.any (· matches .capability _) then c
+  else {c with frame.entry := c.storageRoles ++ cut.map .capability}
+
+def Callable.writtenFrame (c : Callable) (words : List String) :=
+  c.cutFrame (words.filter (Source.hasMarker · '@'))
+
 def Callable.layout (c : Callable) : CallLayout :=
   ⟨c, c.frame.entry.mapM fun | .slot f => some f | _ => none⟩
 

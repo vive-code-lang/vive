@@ -730,14 +730,14 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   return .places actuals.toList
 
 @[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted := false) :
-    Compile (List FrameActual × Option (List String)) := do
+    Compile (List FrameActual × Option CallLayout × Option (List String)) := do
   let written ← syntaxP (readCallOperands (← get).operand)
   let some layout := known | do
     if written.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
       problem target "call modes, named and computed operands require a visible signature"
-    return (written,none)
+    return (written,none,none)
   let views := (← get).inputViews
-  let supplied ← suppliedFrame target written layout views
+  let (supplied,layout) ← suppliedFrame target written layout views
   let st ← get
   unless st.calls.bodySites.isEmpty do
     let (fields,places) := layout.individuals 0 supplied
@@ -746,10 +746,11 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
         if let .place n := arg.value then
           if let some t := arg.origin? then syntaxP (st.checkDestination {t with text := n})
   let names? := if permitted then some (frameNames supplied) else none
-  return (frameResidents target supplied layout.callee views (← get).cursor,names?)
+  return (frameResidents target supplied layout.callee views (← get).cursor,some layout,names?)
 
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
-    (args : List FrameActual) (cuts? : Option WindowCaptures := none) : Compile BoundFrame := do
+    (args : List FrameActual) (cuts? : Option WindowCaptures := none)
+    (declared : Option CallLayout := none) : Compile BoundFrame := do
   if cuts?.isNone then
     let place (a : FrameActual) : Option String := do
       let .place n := a.value | none
@@ -762,7 +763,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
   let c := layout.callee
   let fields := c.frame.entry
   let projections ← args.filterMapM fun a => operandProjection? target a.value
-  let separate := cuts?.isNone && ((← peek).text != "?" || !c.retainsOnRefusal)
+  let separate := cuts?.isNone && ((← peek).text != "?" || !(declared.getD layout).callee.retainsOnRefusal)
   let child := (← get).inputViews.child
   let mut capture := !projections.isEmpty
   for a in args, field in fields do
@@ -801,22 +802,22 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
 private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : CallPrefix)
     (known : Option CallLayout) : Compile Operation := do
   let site := target.toSite
-  let (args,names?) ← readFrame target known (policy matches .permit _)
+  let (args,actual,names?) ← readFrame target known (policy matches .permit _)
   let op (args : List String) : Compile (List String) := do
-    let (symbol,raw) ← callPlaces target known args
+    let (symbol,raw) ← callPlaces target actual args
     let places ← raw.mapM resolveArgument
     match policy.opcode (names?.getD raw) with
     | .ok kind => return kind :: symbol :: "with" :: places
     | .error why => problem target why
-  match ← eval.boundFrame target known args with
+  match ← eval.boundFrame target actual args (declared := known) with
   | .places args => return .single site (← op args)
   | .prepared c p =>
     let actuals := frameArguments c.frame.entry frameKey p.names p.windows
     let words ← if p.residents.isEmpty then op actuals else do
       if policy matches .isolated | .permit _ then problem target "an indexed edit requires an ordinary call"
       let dests := c.successResults.map fun f => Destination.place (p.names.get! f.name)
-      let layout ← inferResultStorage p.residents target c p.names (some dests.toArray) none (complete := true)
-      let (formals,individuals) := layout.layout.individuals 0 actuals
+      let layout ← inferResultStorage p.residents target (known.elim c (·.callee)) p.names (some dests.toArray) none (complete := true)
+      let (formals,individuals) := c.layout.individuals 0 actuals
       declareCallOutputs target layout formals individuals
       -- A projected input names its formal until the selected row
       -- supplies the place. It has no slot in the caller.
@@ -837,6 +838,7 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     Compile (WorkerOperands × WorkerRelease × WindowCaptures) := do
   let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
   let (t,c) ← callLayout start.toSite name (← callAt name)
+  let (args,c,_) ← readFrame t c
   let worker (args : List String) (windows : Extents) : Compile WorkerOperands := do
     let (symbol,places) ← callPlaces t c args
     let row ← places.mapM resolveArgument
@@ -845,7 +847,6 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     let (_,slots) := layout.individuals 0 row
     let frame ← Frame.workerFrame t.toSite symbol layout.callee slots
     return .declared frame windows (layout.markers row)
-  let (args,_) ← readFrame t c
   match ← eval.boundFrame t c args (some cuts) with
   | .places args => return (← worker args {},{},cuts)
   | .prepared f p =>

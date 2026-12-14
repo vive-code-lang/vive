@@ -195,7 +195,7 @@ def editorExits (c : Callable) (inputs : List Source.Formal) : Source.Exit × So
     | other => pure other
   let exitOf := fun (e : Source.Exit) => do
     let fields ← e.fields.mapM fun field => do
-      let [name, ty] := field.splitOn ":" | return field
+      let some (name, some ty) := Source.Signature.liveSlot? field | return field
       return name ++ ":" ++ (← typeOf ty)
     pure {e with fields}
   let ok ← exitOf c.frame.ok

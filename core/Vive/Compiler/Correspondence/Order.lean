@@ -43,7 +43,9 @@ abbrev Outside (s : Script) (i : Nat) :=
   ∀ u ∈ s.calculations, i ≤ u.start ∨ u.stop ≤ i
 
 def policyAt (d : Proc) (i : Nat) :=
-  d.body[i]?.elim (false,none,none) fun line => (line.isolatedCall,line.effectLimit,line.grantCut)
+  d.body[i]?.elim (false,none,none,[]) fun line =>
+    let claims := match line.grantCut, line.content with | none, .invoke c => c.binding.grants | _,_ => []
+    (line.isolatedCall,line.effectLimit,line.grantCut,claims)
 
 def paths (graph : Checked) (physical : Op) (yes no : Nat × Nat) :=
   if Alignment.refusal graph graph physical then [yes,no] else [yes]

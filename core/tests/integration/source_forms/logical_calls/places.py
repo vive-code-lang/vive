@@ -319,11 +319,31 @@ pub proc caller(@txn:fresh) ok(@txn:fresh) err(@txn:fresh)
   edit.call(write, rows, 0, @txn:left)?
 '''
         indexed = source.replace("edit.call(write, rows, 0,", "invoke write(edit rows[0],")
+        inferred = indexed.replace(", @txn:left", "")
+        self.source.write_text(inferred.replace("write(edit n:word", "write<fresh:integer>(edit n:fresh"))
+        self.check_framed("sourceProgram", "sourceResidentEdit")
         for program in (source, indexed):
             self.source.write_text(program)
             self.check_framed("sourceProgram")
             self.source.write_text(program.replace("@txn:left", "@txn:right"))
             self.assert_rejected([VIVE, "check", self.source], "does not supply the declared protocol state")
+
+    def test_joined_frames_assert_part_of_the_derived_grant(self):
+        source = """import std.channel
+import std.transaction
+proc left(edit n:mutbytes, @tx, view k:u8, @txn:fresh) ok(=) err(=)
+  n[0] = k
+proc right(@rx, edit x:word) ok(=) err(=)
+  x = 0
+pub proc caller(@tx, @rx, @txn:fresh, edit rows:mutbytes) ok(=) err(=) !{spawn}
+  k:u8 := 42
+  x := 3
+  invoke parallel left(edit rows[..], .., @tx) | right(edit x, @txn:left)?
+"""
+        self.source.write_text(source)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("@txn:left", "@txn:right"))
+        self.assert_rejected([VIVE, "check", self.source], "disagrees with worker signatures")
 
     def test_indexed_refusal_consumes_an_offer(self):
         for header, offer in [

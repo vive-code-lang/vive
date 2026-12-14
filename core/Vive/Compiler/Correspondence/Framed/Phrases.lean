@@ -213,7 +213,7 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
                                     signature := default, file := none, logical := ctx.exits}
       match Pass.finish (Frame.suppliedFrame site written layout ctx.views) state with
       | .error why => .error why rest
-      | .ok (actual,_) =>
+      | .ok ((actual,layout),_) =>
         let inputs := Frame.frameResidents site actual layout.callee ctx.views cursor
         let args := inputs.map (·.value)
         if args.all (· matches .place ..) then .ok (Frame.frameNames inputs,none) rest

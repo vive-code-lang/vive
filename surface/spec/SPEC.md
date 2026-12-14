@@ -2563,10 +2563,11 @@ An ordinary refusal keeps any edit to the byte and consumes `token`.
 Selection can fail before calling `write`, leaving its named offers with the caller.
 An indexed call or a mutable child window can pass a named frame along
 with the selected place. A grant can precede the selected place.
-A result call infers its grants. An `invoke` can select each grant
-explicitly. When all grants are supplied, their selectors take no storage
-positions. For `proc put(@tx, edit part:mutslice<word>, view n:word) ok(=) err(=)`,
+Omit the grants to infer them, or write the complete cut on an
+`invoke`. Selectors occupy no storage positions. For `proc put(@tx, edit part:mutslice<word>, view n:word) ok(=) err(=)`,
 `invoke put(edit values[..], .., @tx)?` passes the child and forwards `n`.
+Omit `, @tx` for the same call with an inferred grant. A protocol state such as
+`@txn:fresh` keeps its name even inside a procedure with a type parameter named `fresh`.
 [Both exits and a failed selection](../../core/tests/integration/source_forms/logical_calls/places.py)
 
 A `place` can select a resident from an exclusive child. In
@@ -6920,6 +6921,12 @@ For explicit frame destinations, `invoke parallel left(frame) | right(frame) -> 
 A total `fork` has no ordinary unstarted continuation. The Reference interpreter runs both workers of a total fork even when its launch policy would refuse a fallible `parallel`. For native total forks, serial fallback requires both workers to be isolated. [Core worker admission and launch behavior](../../core/spec/SPEC.md#vc-008)
 
 #### Pass values and loans to workers
+
+For `invoke parallel`, either arm can assert part of the
+[derived cut](../../core/spec/SPEC.md#joined-workers-in-typed-storage).
+In `invoke parallel left(edit rows[..], .., @tx) | right(edit x, @txn:left)?`,
+the left worker receives the sending endpoint and the transaction.
+The assertions leave each worker's storage positions unchanged.
 
 - **Copy a scalar.** Each scalar read or by-value argument gets its own physical capture slot, including repeated names and literals. This applies even when the worker is certified read-only. Core scalars include booleans, octets, words, fixed or refined integers, `f32` and `f64`.
 - **Copy a value.** The caller snapshots a copyable `val` input before preparing the next worker. The sibling can edit the original. In [`snapshot_point(4)`](../../core/std/tests/sync/results.vive), the first worker reads 4. Preparing the second call increments the original to 5, and the second worker adds 5 to it. The joined result is 410. A refused launch returns 5. When a copy needs explicit disposal, the caller drops it on any joined outcome or preparation refusal.

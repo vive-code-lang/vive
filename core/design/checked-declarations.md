@@ -765,6 +765,11 @@ row with the same storage markers, followed by hidden closure inputs.
 The [`selected` example](../tests/integration/source_forms/frame_places/inputs.py)
 combines a named group, a window, an edit and a computed input.
 Result and grant positions refer to the expanded physical declaration.
+A complete Surface call binds its places separately from its protocol
+selectors. The original callee determines the inferred grants.
+[Command replay](../Vive/Compiler/Correspondence/Order.lean)
+compares the installed cut on ordinary calls and the written assertions
+on each joined arm.
 A logical caller can infer the type of a fresh destination on either
 side of the group. For read-only and value inputs,
 [`widened_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)

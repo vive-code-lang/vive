@@ -89,10 +89,13 @@ private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line
   let worker := fun (i : Nat) => s!"(worker {start+i})"
   let labels := (List.range' 1 3).map fun i => (worker i,start+i)
   let gate := {line with content := ["parallel dispatch","->",worker 1,j.unstarted]}
-  let d := {d with labels := labels ++ d.labels, body := d.body.push gate}
-  let d ← appendResolved d line left (a ++ ["->",worker 2,worker 3])
-  let d ← appendResolved d line right (b ++ j.yes.words)
-  appendResolved d line right (b ++ j.no.words)
+  -- A joined arm asserts a share of the derived allocation. Only an
+  -- ordinary call installs a new grant cut at the worker instruction.
+  let call := fun (t : String × List Ty) args edge =>
+    {line with content := .invoke ⟨t.1,Vive.Frontend.Body.parallelCut false args,edge⟩, resolvedCall := some t.2}
+  let body := d.body ++ #[gate, call left a (.branch (worker 2) (worker 3)),
+    call right b j.yes, call right b j.no]
+  return {d with labels := labels ++ d.labels, body}
 
 private def emit (d : Proc) (line : Core.Line) : Proc :=
   {d with body := d.body.push line}

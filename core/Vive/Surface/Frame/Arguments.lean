@@ -279,25 +279,19 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable)
   | .ok bound => return bound
   | .error why => problem site why
 
-/-- A complete grant cut has no storage positions. Bind the remaining
+/-- Grants have no storage positions. Bind the remaining
     operands by the usual name and range rules, preserving both orders. -/
 def suppliedFrame (site : Token) (args : List FrameActual) (layout : CallLayout)
-    (views : Callables.InputViews) : Compile (List FrameActual) := do
+    (views : Callables.InputViews) : Compile (List FrameActual × CallLayout) := do
   let c := layout.callee
-  if layout.slots?.isNone then
-    let (cut,places) := args.partition fun a =>
-      match a.value with | .place n => a.label?.isNone && Source.hasMarker n '@' | _ => false
-    if !cut.isEmpty then
-      let entry := c.storageRoles
-      if cut.length + entry.length == c.frame.entry.length then
-        let bound ← bindFrame site places {c with frame := {c.frame with entry}} views
-        return order c.frame.entry cut bound
-  bindFrame site args c views
-where
-  order : List Source.Field → List FrameActual → List FrameActual → List FrameActual
-    | .capability _ :: fs, x::xs, ys => x :: order fs xs ys
-    | _ :: fs, xs, y::ys => y :: order fs xs ys
-    | _, xs, ys => ys ++ xs
+  let grant? (a : FrameActual) := match a.value with
+    | .place n => if a.label?.isNone && Source.hasMarker n '@' then some n else none
+    | _ => none
+  if layout.slots?.isNone || args.any (fun a => (grant? a).isSome) then
+    let (cut,places) := args.partition (fun a => (grant? a).isSome)
+    let bound ← bindFrame site places (c.cutFrame []) views
+    return (bound ++ cut,(c.cutFrame (cut.filterMap grant?)).layout)
+  return (← bindFrame site args c views,layout)
 
 /-- Permissions follow ordered source paths. An unnamed computation
     can only be selected by its frame position. -/

@@ -77,7 +77,7 @@ private def preparePlaces (site : Site) (signature : Option Callable) (args : Li
 
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
-  let signature ← liftM (c.calls.lookup target)
+  let signature := (← liftM (c.calls.lookup target)).map (·.writtenFrame op.operands)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
   let (args,windows) ← op.supplied names
   let (inferred,values) ← preparePlaces site signature args
@@ -115,6 +115,7 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
 
 def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
+  let sig := sig.writtenFrame (outputs.map Prod.snd)
   let frame := CallFrame.mk sig inputs outputs none
   let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else Prod.fst <$> freshResults site sig.layout frame.row
   let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
@@ -317,7 +318,7 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   if !worker && op.selections?.isNone && !op.operands.any (fun n => n != ".." && n.contains '.') then return none
   let some c ← callee? op.callee | return none
   unless c.receiver.isNone do return none
-  let fs := c.signature.frame.entry
+  let fs := (c.signature.writtenFrame op.operands).frame.entry
   let written := op.selections?.getD (op.operands.map .place)
   let xs ← liftM (forwarded written (fs.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
   unless fs.length == xs.length do return none
