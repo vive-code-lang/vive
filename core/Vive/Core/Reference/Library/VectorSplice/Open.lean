@@ -31,16 +31,16 @@ private theorem prepared (ok : x.valid) :
     Returns p x.policy (quota h x) ⟨q,5,both x x.dst.cap none⟩ x.mem
       x.allocation.ok (result x) x.allocation.mem := by
   let a := both x x.dst.cap none
-  have cmp : runOp x.policy a x.mem (.cmp .le (.reg 7) (.reg 6)) =
-      .ok ⟨decide (x.src.len≤x.width),a,x.mem⟩ := by
-    rw [←cmp_le (sized x.source) (width_fits x)];rfl
+  have cmp : runOp x.policy a x.mem (.cmp .lt (.reg 6) (.reg 7)) =
+      .ok ⟨decide (x.width<x.src.len),a,x.mem⟩ := by
+    rw [←cmp_lt (width_fits x) (sized x.source)];rfl
   by_cases enough : x.src.len≤x.width
-  · rw [decide_eq_true enough] at cmp
+  · rw [decide_eq_false (Nat.not_lt.mpr enough)] at cmp
     have status : x.allocation=⟨true,x.dst.cap,x.mem⟩ := if_pos enough
     have tail_ := admitted (g:=none) h x ok
     simp only [status,↓reduceIte] at tail_ ⊢
     exact (tail_.before (step (h.body.site 5) cmp)).extend (by unfold quota;omega)
-  rw [decide_eq_false enough] at cmp
+  rw [decide_eq_true (Nat.lt_of_not_ge enough)] at cmp
   let g := word x.surplus.toUInt64
   let b := both x x.dst.cap g
   have extra : runOp x.policy a x.mem (.bin .sub 8 (.reg 7) (.reg 6)) = .ok ⟨true,b,x.mem⟩ := by

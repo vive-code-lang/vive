@@ -12,14 +12,13 @@ places: word
 
 namespace vector
   pub fn splice<T> take vec:buffer<T>, first stop take replacement:buffer<T> -> splice:VectorSplice<T> ! vec, replacement
-    let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
-    length = vec.len
+    length := vec.len
     guard first <= stop, stop <= length
-    removed = stop -% first
-    added = replacement.len
-    if !(added <= removed)
-      growth = added -% removed
-      invoke vector_reserve vec growth ?
+    removed := stop -% first
+    added := replacement.len
+    if added > removed
+      vector_reserve(edit vec, added -% removed)?
+    let index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
     if stop == length || removed == 0 || added < removed
       cut = first
       invoke drain vec cut stop drain?
@@ -28,27 +27,26 @@ namespace vector
       return
     index = first
     compact.open donor replacement
-    overlap:
-    guard index < stop else extras
-    compact.next donor item else overlap
-    put:
-    buffer.exchange vec index item else put
-    keep:
-    compact.keep donor item else keep
-    index +%= 1
-    goto overlap
-    extras:
-    compact.next donor item else seal
-    append:
-    buffer.put vec item -> extras, append
-    seal:
-    compact.close replacement donor else seal
+    # Bounds are valid and the donor covers the full interval.
+    while index < stop
+      retry
+        compact.next donor item or retry
+      buffer.exchange vec index item either
+      retry
+        compact.keep donor item or retry
+      index +%= 1
+    more:
+    if try compact.next(donor,item)
+      append:
+      buffer.put vec item -> more, append
+    retry
+      compact.close replacement donor or retry
     end = vec.len
-    rotate:
-    invoke vector_rotate vec stop length end else rotate
-    drain:
+    retry
+      invoke vector_rotate vec stop length end or retry
     cut = 0
-    invoke drain replacement cut removed drain else drain
+    retry
+      invoke drain replacement cut removed drain or retry
     mode = 0
     pack splice drain vec cut mode
     return
@@ -70,16 +68,16 @@ namespace vector
       if mode == 0
         move other vec
         move recovered other
-        goto release
-      move recovered vec
-      middle := vec.len
-      append:
-      invoke append vec other else append
-      end := vec.len
-      rotate:
-      invoke vector_rotate vec cut middle end else rotate
-      release:
-      buffer.release_empty other else release
+      else
+        move recovered vec
+        middle := vec.len
+        retry
+          invoke append vec other or retry
+        end := vec.len
+        retry
+          invoke vector_rotate vec cut middle end or retry
+      retry
+        buffer.release_empty other or retry
 
   # A caller with mandatory elements must consume the removed owners itself.
   pub fn splice_close<T> take splice -> vec:buffer<T> ! splice

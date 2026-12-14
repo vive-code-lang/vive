@@ -10,19 +10,19 @@ def code (reserve drain rotate : String) : List Instr :=
   [.step (.len 5 0) 1 1,
    .step (.cmp .le (.reg 1) (.reg 2)) 2 34,.step (.cmp .le (.reg 2) (.reg 5)) 3 34,
    .step (.bin .sub 6 (.reg 2) (.reg 1)) 4 4,.step (.len 7 3) 5 5,
-   .step (.cmp .le (.reg 7) (.reg 6)) 8 6,.step (.bin .sub 8 (.reg 7) (.reg 6)) 7 7,
+   .step (.cmp .lt (.reg 6) (.reg 7)) 6 8,.step (.bin .sub 8 (.reg 7) (.reg 6)) 7 7,
    .step (.call reserve [] [0,8] []) 8 34,
    .step (.cmp .eq (.reg 2) (.reg 5)) 11 9,.step (.cmp .eq (.reg 6) (.lit 0)) 11 10,
    .step (.cmp .lt (.reg 7) (.reg 6)) 11 16,.step (.set 11 (.reg 1)) 12 12,
    .step (.call drain [] [0,11,2,15] []) 13 34,
    .step (.set 12 (.lit 1)) 14 14,.step (.pack 4 [15,3,11,12]) 15 15,.ret true,
    .step (.set 9 (.reg 1)) 17 17,.step (.compactOpen 13 3 (.lit 0)) 18 18,
-   .step (.cmp .lt (.reg 9) (.reg 2)) 19 24,.step (.compactNext 13 14) 20 18,
-   .step (.exchange 0 (.reg 9) 14) 21 20,.step (.compactKeep 13 14) 22 21,
+   .step (.cmp .lt (.reg 9) (.reg 2)) 19 24,.step (.compactNext 13 14) 20 19,
+   .step (.exchange 0 (.reg 9) 14) 21 21,.step (.compactKeep 13 14) 22 21,
    .step (.bin .add 9 (.reg 9) (.lit 1)) 23 23,.jump 18,
    .step (.compactNext 13 14) 25 26,.step (.put 0 14) 24 25,.step (.compactClose 3 13) 27 26,
    .step (.len 10 0) 28 28,.step (.call rotate [] [0,2,5,10] []) 29 28,
-   .step (.set 11 (.lit 0)) 30 30,.step (.call drain [] [3,11,6,15] []) 31 29,
+   .step (.set 11 (.lit 0)) 30 30,.step (.call drain [] [3,11,6,15] []) 31 30,
    .step (.set 12 (.lit 0)) 32 32,.step (.pack 4 [15,0,11,12]) 33 33,.ret true,.ret false]
 
 structure Certificate (p : Checked) (q : CheckedProc) where
