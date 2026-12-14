@@ -59,25 +59,12 @@ def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet Stri
 
 namespace Callables
 
-/-- Bind aliases against full target layouts in this caller's scope. Core
-    resolves alias chains once, independently of declaration order. -/
-def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes := Id.run do
-  let published := shapes.indirect.isSome
-  if s.aliases.isEmpty || (published && shapes.direct.isEmpty) then return shapes
-  let scope := s.typeScope
-  let mut shapes := shapes
-  for row in s.aliases do
-    let ["type",lhs,"=",_] := row.words | continue
-    let name := Source.Targets.name lhs
-    let some (params,ty) := scope.alias? name | continue
-    -- Only a local or peer layout can expose more fields than the published alias.
-    if published then
-      match ty with
-      | .named target _ | .host (.record target) => unless shapes.direct.contains target do continue
-      | _ => continue
-    if let some shape := shapes.preparedAlias? params ty then
-      shapes := shapes.insert name shape
-  return shapes
+/-- Resolve every prepared body against the original layouts. Only a
+    local or peer layout can expose more fields than a published alias. -/
+def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes :=
+  if s.aliases.isEmpty || (shapes.indirect.isSome && shapes.direct.isEmpty) then shapes else
+    s.typeScope.foldAliases (fun out name (params,ty) =>
+      (shapes.preparedAlias? params ty).elim out (out.insert name)) shapes
 
 /-- A collection or its element can use a forward alias. The type
     scope resolves the alias. Field visibility comes from this file. -/

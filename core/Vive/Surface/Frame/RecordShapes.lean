@@ -287,21 +287,26 @@ def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String
     parameter. Mark only variables before specializing the target. -/
 def RecordShapes.preparedAlias? (shapes : RecordShapes) (params : List String)
     (body : Core.Ty) : Option RecordShape := do
+  let key := fun n => Core.TypeExpr.parameterPrefix ++ n
+  let spell := Core.Ty.spell {parameter := key}
+  let target := match body with
+    | .named n args => some (n,args)
+    | .host (.record n) => some (n,[])
+    | _ => none
+  if let some (name,args) := target then
+    if let some layout := shapes.direct[name]? then
+      let bound ← (layout.bind name (args.map spell)).toOption
+      return {bound with parameters := params.map key}
+  guard shapes.indirect.isNone
   if let some atom := shapes.carrier? body then
     return {parameters := params, layout := .atom atom}
-  let key := fun n => Core.TypeExpr.parameterPrefix ++ n
   let parameters := params.map key
-  let app ← (shapes.application (body.spell {parameter := key})).toOption
-  if let ("ref",[target]) := app then return {parameters,layout := .reference target}
-  if let some (kind,elem) := shapes.indexedApp? app then return {parameters,layout := .indexed kind elem}
-  let resolved ← ((← shapes.lookup? app.1).bind app.1 app.2).toOption
-  return {resolved with parameters}
+  if let .ref t := body then return {parameters,layout := .reference (spell t)}
+  let (kind,elem) ← shapes.indexed? (spell body)
+  return {parameters,layout := .indexed kind elem}
 
 private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
-  if let "domain" :: name :: "=" :: spec := words then
-    let .ok i := Core.IntType.declared name spec | return shapes
-    return shapes.insert name {parameters := [], layout := .atom (.integer i)}
   let kind :: type :: fields := words | return shapes
   unless ["record","resource","variant","host"].contains kind do return shapes
   let .ok (name,params) := Core.typeApplication type | return shapes

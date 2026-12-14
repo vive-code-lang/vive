@@ -133,7 +133,8 @@ def bindAliases (s : Callables) : Callables :=
   let definitions := s.aliases
   let hosts := s.hostNames
   let scope := Thunk.mk fun _ => do
-    let aliases ← definitions.mapM fun l => Core.parseAlias l.location l.words
+    let aliases ← definitions.reverse.mapM fun l =>
+      Core.problemAt l.location (Core.parseAlias l.location l.words)
     Core.TypeScope.ofHeaders aliases hosts
   definitions.foldl (fun out d => Id.run do
     let "type" :: name :: "packed" :: cells := d.words | return out

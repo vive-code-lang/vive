@@ -1,4 +1,5 @@
 import Vive.Analysis.ResultOrder
+import Vive.Core.Result.Location
 import Vive.Core.TypeSyntax
 
 namespace Vive.Core
@@ -94,6 +95,9 @@ structure TypeScope where
 /-- The prepared symbolic body associated with an alias name. -/
 abbrev TypeScope.alias? (scope : TypeScope) (n : String) : Option (List String × Ty) := scope.aliases[n]?
 
+@[inline] def TypeScope.foldAliases (scope : TypeScope) (f : α → String → List String × Ty → α) (init : α) : α :=
+  scope.aliases.fold f init
+
 def TypeScope.instantiate (bindings : List (String × Ty)) : Ty → Ty
   | .var n => (bindings.lookup n).getD (.var n)
   | .named n args => .named n (args.map (instantiate bindings))
@@ -181,8 +185,7 @@ def TypeScope.bindAliases (scope : TypeScope) (aliases : List Alias) : Result Ty
     declarations := declarations.insert a.name a
   let mut result := scope
   for a in aliases do
-    result ← (visit declarations {} result a).mapError fun msg =>
-      if msg.startsWith (a.location ++ ":") then msg else s!"{a.location}: {msg}"
+    result ← problemAt a.location (visit declarations {} result a)
   return result
 where
   visit (decls : Std.HashMap String Alias) (active : Std.HashSet String) (scope : TypeScope) (a : Alias) : Result TypeScope := do

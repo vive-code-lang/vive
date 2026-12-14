@@ -59,6 +59,13 @@ pub fn caller(x:f32):word
         self.source.write_text(source.replace("Sample(u8(x)?)", "Sample(x)"))
         self.assert_rejected([VIVE, "check", self.source], "expected an integer")
 
+    def test_invalid_alias_identifies_its_declaration(self):
+        self.source.write_text("""type Byte = u8
+type Pair<T,T> = T
+pub fn caller(n:word):word => word(Byte(n))
+""")
+        self.assert_rejected([VIVE, "check", self.source], ":2: duplicate type parameter 'Pair.T'")
+
     def test_generic_precision_shadows_type_alias(self):
         fn = self.export("""type Tag = u32
 fn bump<Tag:integer>(x:Tag):word => word(x +% 1)
