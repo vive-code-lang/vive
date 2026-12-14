@@ -24,21 +24,23 @@ run_cmd
   let row:mutbytes
   bytes.window row data origin width pitch rows index ?
   if width != 0
-    row[0] = 42
+    reverse := pitch.msb != 0
+    row[0] = if reverse then 42 else 17
 ")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p "mark")
   let heap := #[ByteArray.mk (Array.replicate 7 0)]
-  for (rows,ok) in [(3,true),(4,false)] do
+  for (origin,pitch,rows,ok,byte) in [(5,-2,3,true,42),(5,-2,4,false,0),(1,0,3,true,17)] do
     let input : ABI.Caller := ⟨fun _ => 16,
-      [.view ⟨some ⟨0,0⟩,7⟩,.word 5,.word 2,.word (-2),.word rows,.word 2],fun _ => none,false⟩
+      [.view ⟨some ⟨0,0⟩,7⟩,.word origin,.word 2,.word pitch,.word rows,.word 2],fun _ => none,false⟩
     let .returned (.flag status) out := ABI.call a.product.unit.definitions a.header.wrapper .specified 30 input heap
-      | throwError "stuck selecting a descending row"
-    unless status == ok && out[0]!.data == #[0,if ok then 42 else 0,0,0,0,0,0] do
-      throwError "wrong status or bytes for the descending row"
-  let defs := a.product.unit.definitions.map (·.replace " * " " + ")
-  if (Native.ViewC.Group.readGroup a.graph "mark" a.header.wrapper.target
-      {a.product.unit with definitions := defs}).isOk then
-    throwError "accepted a row offset that disagrees with its footprint guard"
+      | throwError "stuck selecting a guarded row"
+    unless status == ok && out[0]!.data == #[0,byte,0,0,0,0,0] do
+      throwError "wrong status or byte for pitch {pitch}"
+  for (before,after_) in [(" * "," + "),("bool s","uint64_t s")] do
+    let defs := a.product.unit.definitions.map (·.replace before after_)
+    if (Native.ViewC.Group.readGroup a.graph "mark" a.header.wrapper.target
+        {a.product.unit with definitions := defs}).isOk then
+      throwError "accepted an inconsistent row offset or Boolean local"
 
 run_cmd
   -- The fallback backedge repeats the checked body. Entering

@@ -52,16 +52,14 @@ def Plain (b : Block) := b matches .assign .. | .byte .. | .packed ..
 theorem plain {a : Action} (h : C.Views.Affine.ordinary a) : Plain (a.block k) := by cases a <;> first | rfl | contradiction
 
 private theorem current {b : Block} (simple : Plain b) (ran : b.eval vars s heap = some (.running f))
-    (other : b.output.bind (number? vars) ≠ some j) : f.slots[j]? = s[j]? := by
+    (other : b.output.bind (scalar? vars) ≠ some j) : f.slots[j]? = s[j]? := by
   have h := (Block.successor ran).2
   generalize f.slots = out at h ⊢
   cases h with
   | same => rfl
   | ref | view => contradiction
   | word known made =>
-    obtain ⟨n,where_,rest⟩ := Option.bind_eq_some.mp made
-    obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp rest
-    cases Option.some.inj eq
+    obtain ⟨n,_,where_,_,rfl⟩ := storedSlot made
     have ne : n ≠ j := by simpa [known,where_] using other
     simp [ne]
 
@@ -75,7 +73,7 @@ theorem inputs {b : Block} (simple : Plain b) (ran : b.eval vars s heap = some (
 theorem revise_ok {b : Block} (simple : Plain b) (ran : b.eval vars s heap = some (.running f))
     (env_ : Holds env base s i) : Holds (revise vars env b) base f.slots i := by
   intro j form hit
-  by_cases same : b.output.bind (number? vars) = some j
+  by_cases same : b.output.bind (scalar? vars) = some j
   · simp only [revise,same,if_true] at hit
     cases b <;> try contradiction
     rename_i p e k

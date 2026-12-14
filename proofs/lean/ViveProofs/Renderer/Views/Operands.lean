@@ -23,6 +23,24 @@ theorem number_bound {p : Place} (pos : C.Views.number? vars p = some i) : i < v
 theorem index_bound {p : Place} (pos : C.Views.index? vars p = some i) : i < vars.length :=
   named_bound (C.Views.named_index pos)
 
+theorem flagSlot {p : Place} (src : C.Views.flag? vars p = some i) :
+    C.Views.index? vars p = some i ∧ C.Views.number? vars p = none := by
+  unfold C.Views.flag? at src
+  split at src
+  · obtain ⟨idx,ty⟩ := Option.filter_eq_some.mp src
+    change _ = some i at idx
+    cases which : vars[i]? <;> simp [which] at ty
+    exact ⟨idx,by simp [C.Views.number?,idx,which,ty]⟩
+  · contradiction
+
+theorem scalar_bound {p : Place} (pos : C.Views.scalar? vars p = some i) : i < vars.length := by
+  cases loc : C.Views.number? vars p with
+  | some j =>
+    simp [loc] at pos
+    subst j
+    exact number_bound loc
+  | none => exact index_bound (flagSlot (by simpa [loc] using pos)).1
+
 theorem wide {p : Place} (pos : word? vars p = some i) : C.Views.number? vars p = some i ∧ C.Views.word32 vars i = false := by
   simpa [word?,Option.filter_eq_some] using pos
 
@@ -37,6 +55,21 @@ theorem Storage.wideWord (h : Storage n m s c homes) [Named homes vars]
   h.number (wide pos).1 read
 
 theorem word_bound {p : Place} (pos : word? vars p = some i) : i < vars.length := number_bound (wide pos).1
+
+/-- A scalar write replaces just its declared slot. At full width it preserves every bit. -/
+theorem storedSlot (put : putWord vars c p x = some out) :
+    ∃ i w, C.Views.scalar? vars p = some i ∧ i < c.size ∧ out = c.set! i (some (.word w)) := by
+  obtain ⟨j,pos,more⟩ := Option.bind_eq_some.mp put
+  obtain ⟨_,ok,done⟩ := Option.bind_eq_some.mp more
+  exact ⟨j,_,pos,by unfold guard at ok; split at ok <;> first | assumption | contradiction,(Option.some.inj done).symm⟩
+
+theorem storedWord (key : word? vars p = some i) (put : putWord vars c p x = some out) :
+    i < c.size ∧ out = c.set! i (some (.word x)) := by
+  obtain ⟨j,_,dst,bound,_⟩ := storedSlot put
+  obtain ⟨number,full⟩ := wide key
+  simp [number] at dst
+  subst j
+  exact ⟨bound,by simpa [putWord,number,guard,bound,C.Views.convert,full] using put.symm⟩
 
 theorem readonly {p : Place} (pos : view? vars p edit = some i) : view? vars p = some i := by
   obtain ⟨idx,kind⟩ := Option.filter_eq_some.mp pos

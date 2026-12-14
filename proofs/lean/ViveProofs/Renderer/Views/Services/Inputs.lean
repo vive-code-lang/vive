@@ -13,6 +13,7 @@ variable {w : Wrapper} {d : Proc} {kinds : List Kind} {h : Caller}
 
 def ty : Kind → Ty
   | .word => .word
+  | .flag => .boolean
   | .loan => .ref .word
   | .bytes false => .bytes
   | .bytes true => .mutbytes
@@ -20,7 +21,7 @@ def ty : Kind → Ty
 private theorem kind {k v : Kind} (h : Native.ViewC.kind? (ty k) = some v) : v = k := by
   cases k with
   | word => cases h; rfl
-  | loan => cases h
+  | loan | flag => cases h
   | bytes edit => cases edit <;> cases h <;> rfl
 
 def frame (d : Proc) (kinds : List Kind) (n : Nat) :=
@@ -52,7 +53,7 @@ def word (h : Caller) (i : Nat) : UInt64 := match h.inputs[i]? with
   | _ => 0
 
 def operand (h : Caller) : Kind × Nat → C.Views.Value
-  | (.word,i) => .word (word h i)
+  | (.word,i) | (.flag,i) => .word (word h i)
   | (.loan,i) => .loan none (word h i)
   | (.bytes _,i) => .view (h.view i)
 

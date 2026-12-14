@@ -114,10 +114,25 @@ instance : Decidable (field bounds size vars t no op) := by
 abbrev packedWith (bounds size : Bool) (vars : Vars) (y n : Nat) (t : C.Views.Packed) (op : Op) :=
   t.success = C.label y ∧ t.displacement = 0 ∧ t.shift = 0 ∧ field bounds size vars t n op
 
+def intCompare : IntFn → Option IR.Cmp
+  | .eq => some .eq | .lt => some .lt | .le => some .le | _ => none
+
+/-- Unsigned word comparisons write a Boolean local. Only its explicit
+    widening is a word operand. -/
+def boolean (vars : Vars) (target : Place) (i : Nat) : ScalarInstr → Expr → Prop
+  | .wordOfBool j,.cast ty (.load (.outer p)) =>
+    word? vars target = some i ∧ ty = .u64 ∧ C.Views.flag? vars p = some j
+  | .integer op a b,.binary f (.cast t x) (.cast u y) =>
+    C.Views.flag? vars target = some i ∧ op.src = IntDomain.word.rep ∧ op.dst = .word ∧
+    (intCompare op.fn).map compare = some f ∧ t = .u64 ∧ u = .u64 ∧ reads vars a x ∧ reads vars b y
+  | _,_ => False
+instance : Decidable (boolean vars dst i op e) := by unfold boolean; split <;> infer_instance
+
 def assignments (vars : Vars) (dst : Place) (e : Expr) : Op → Prop
   | .set i a => word? vars dst = some i ∧ reads vars a e
   | .bin f i a b => word? vars dst = some i ∧ binary vars (operator f) a b e
   | .len i j => word? vars dst = some i ∧ length vars j e
+  | .scalar i op => boolean vars dst i op e
   | _ => False
 instance : Decidable (assignments vars dst e op) := by unfold assignments; split <;> infer_instance
 

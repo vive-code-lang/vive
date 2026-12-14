@@ -29,12 +29,9 @@ theorem Agrees.assign_ (live : Agrees frame slots) (h : C.Views.Mapping.compute 
   cases p : word? vars dst with
   | none => intro _ _ h; contradiction
   | some i =>
-    obtain ⟨key,wide⟩ := wide p
-    simp only [putWord,key,Option.some_bind,Option.bind_eq_bind,convert,wide,Bool.false_eq_true,if_false] at put
-    obtain ⟨_,room,eq⟩ := Option.bind_eq_some.mp put
-    cases Option.some.inj eq
+    obtain ⟨room,rfl⟩ := storedWord p put
     intro pos k
-    exact live.write (by unfold guard at room; split at room <;> first | assumption | contradiction) ok
+    exact live.write room ok
 
 theorem estimate_ok {tree : Tree} (live : Agrees frame slots) (done : (tree.apply vars slots).result = some (status,out))
     (x_ : readWord out 0 = some x) : Matches (estimate tree vars frame) x := by

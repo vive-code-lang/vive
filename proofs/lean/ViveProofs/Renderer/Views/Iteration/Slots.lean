@@ -90,9 +90,8 @@ theorem kept {b : Block} (change_ : C.Views.Update vars s b t) : Keeps vars s t 
   cases change_ with
   | same => rfl
   | word _ put =>
-    obtain ⟨j,pos,more⟩ := Option.bind_eq_some.mp put
-    obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp more
-    cases done; exact kept _ (number_bound pos)
+    obtain ⟨_,_,pos,_,rfl⟩ := storedSlot put
+    exact kept _ (scalar_bound pos)
   | view dst => exact kept _ (index_bound (Option.filter_eq_some.mp dst).1)
   | ref made =>
     obtain ⟨j,_,_,pos,_,_,_,rfl⟩ := captured made

@@ -16,11 +16,9 @@ open C.Scalar.Motion (bump)
 open C.Views.Loans (touched)
 variable {p : Place} {e : Expr}
 
-theorem stablePut (writes : ∀ i, C.Views.number? vars p = some i → touched vars b i)
+theorem stablePut (writes : ∀ i, C.Views.scalar? vars p = some i → touched vars b i)
     (ran : putWord vars s p v = some t) : Stable vars b s t := by
-  obtain ⟨i,hit,rest⟩ := Option.bind_eq_some.mp ran
-  obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp rest
-  cases eq
+  obtain ⟨i,_,hit,_,rfl⟩ := storedSlot ran
   exact changed (writes _ hit)
 
 theorem actual (place_ : ordinary vars p) (wrote : putWord vars s p v = some t) :

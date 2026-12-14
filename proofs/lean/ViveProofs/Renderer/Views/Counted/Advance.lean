@@ -34,9 +34,7 @@ private theorem untouched {vars : Vars} {s t : Slots} {b : Statement} (ok : reta
   cases upd with
   | same => rfl
   | word target put =>
-    obtain ⟨j,slot,tail⟩ := Option.bind_eq_some.mp put
-    obtain ⟨_,_,e⟩ := Option.bind_eq_some.mp tail
-    cases e
+    obtain ⟨j,_,slot,_,rfl⟩ := storedSlot put
     have apart : j ≠ i := by simpa [retains,target,slot] using ok
     simp [readWord,apart]
   | ref _ | view _ => cases b <;> cases eq
@@ -44,12 +42,8 @@ private theorem untouched {vars : Vars} {s t : Slots} {b : Statement} (ok : reta
 private theorem updated {vars : Vars} {p : C.Scalar.Place} {s t : Slots} (pos : word? vars p = some i)
     (other : i ≠ j) (put : putWord vars s p value_ = some t) :
     readWord t i = some value_ ∧ readWord t j = readWord s j := by
-  obtain ⟨k,slot,tail⟩ := Option.bind_eq_some.mp put
-  cases Option.some.inj (slot.symm.trans (wide pos).1)
-  obtain ⟨_,ok,e⟩ := Option.bind_eq_some.mp tail
-  have bound : i < s.size := by unfold guard at ok; split at ok <;> first | assumption | contradiction
-  cases e
-  simp [readWord,bound,other,convert,(wide pos).2]
+  obtain ⟨bound,rfl⟩ := storedWord pos put
+  simp [readWord,bound,other]
 
 private theorem stepping (h : At c w f i j x n) (here : f.label ≠ c.loop.head) (tail : c.loop.tail f.label = false)
     (inc : c.loop.increment op) (ran : op.eval w.vars f.slots f.heap = some (.running dst)) (inside : c.loop.has dst.label) :

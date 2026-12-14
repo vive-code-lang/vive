@@ -6,6 +6,7 @@ import ViveProofs.Renderer.Views.Effects
 namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
 open C.Views (Vars Block)
+open Workers (WordVal word_cast)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots}
 
 def PossiblyWritten (m after : Memory) := Interleaving.Confined (fun _ _ => True) m after
@@ -27,6 +28,75 @@ theorem assigned (h : Storage vars.length m s c homes) (dst : C.Views.word? vars
     Follows (.assign target expr (C.label yes)) vars m c yes no ⟨true,s.set! i (some (.word x)),m⟩ homes :=
   assignedWithin h (wide dst).1 (by simp [C.Views.Fits,(wide dst).2]) value
 
+private theorem readFlag (h : Storage vars.length m s c homes) [Named homes vars]
+    (src : C.Views.flag? vars p = some i) (read : readArg s (.reg i) = .ok x) :
+    WordVal (C.Views.lookup vars c) (.cast .u64 (.load (.outer p))) x := by
+  obtain ⟨idx,n⟩ := flagSlot src
+  have got := h.word read (Named.named i (C.Views.named_index idx))
+  cases p with
+  | name => simp [WordVal,Eval,C.Scalar.Expr.eval,C.Views.lookup,n,src,got,C.Scalar.converted,word_cast]
+  | field | deref => simp [C.Views.flag?] at src
+
+private theorem readUnsigned (h : Storage vars.length m s c homes) [Named homes vars]
+    (src : ViewC.reads vars a e) (read : readInteger s a = .ok x) :
+    WordVal (C.Views.lookup vars c) (.cast .u64 e) x := by
+  have integer_ : readArg s a = .ok x := by
+    cases a with
+    | lit => exact read
+    | reg =>
+      obtain ⟨v,live,more⟩ := Result.bind_ok read
+      cases v <;> cases more
+      · simp [readArg,live,bind,Except.bind,pure,Except.pure]
+      · obtain ⟨_,_,holds⟩ := h.paired (Workers.live_cell live) (fun _ eq => by cases eq)
+        cases holds
+  exact eval_cast_eq (h.arg integer_ src) (word_range _)
+
+private theorem intComparison (op : IntOp) (shape : op.src = IntDomain.word.rep) (out : op.dst = .word)
+    (cmp : ViewC.intCompare op.fn = some f) (x y : UInt64) :
+    op.eval x y = some (if f.eval x y then 1 else 0) := by
+  have source (v : UInt64) : op.src.decode v = (v.toNat : Int) := by rw [shape,IntDomain.decode_word]
+  have target (v : UInt64) : intWord (op.dst.rep.decode v) = v := by
+    rw [out]
+    exact IntRep.encode_decode64 false v
+  have same : (x.toNat : Int) = (y.toNat : Int) ↔ x = y := by rw [← UInt64.toNat_inj]; omega
+  cases kind : op.fn <;> simp [kind,ViewC.intCompare] at cmp
+  all_goals
+    subst f
+    simp +decide [IntOp.eval,source,target,kind,IntFn.checked,IR.Cmp.eval,
+      UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,same] <;> split <;> rfl
+
+private theorem assignFlag (h : Storage vars.length m s c homes)
+    (target_ : C.Views.flag? vars target = some i) (result : Renderer.Test (C.Views.lookup vars c) expr b) :
+    Follows (.assign target expr (C.label yes)) vars m c yes no
+      ⟨true,s.set! i (some (.word (if b then 1 else 0))),m⟩ homes := by
+  obtain ⟨idx,n⟩ := flagSlot target_
+  have bound := index_bound idx
+  refine ⟨_,?_,h.updated bound .word,.assign _ _⟩
+  cases b <;> cases size : C.Views.word32 vars i <;>
+    simp [Block.eval,C.Views.value,result,C.Views.putWord,n,target_,h.physical_bound bound,guard,size,C.Views.convert] <;> rfl
+
+private theorem boolean (h : Storage vars.length m s c homes) [Named homes vars]
+    (source : ViewC.boolean vars target i op expr) (ran : runOp policy s m (.scalar i op) = .ok effect) :
+    Follows (.assign target expr (C.label yes)) vars m c yes no effect homes := by
+  obtain ⟨value,read,more⟩ := Result.bind_ok ran
+  unfold ViewC.boolean at source
+  split at source
+  · obtain ⟨dst,rfl,src⟩ := source
+    obtain ⟨x,live,ok⟩ := Result.bind_ok read
+    cases ok
+    cases more
+    exact assigned h dst (integer (readFlag h src live))
+  · obtain ⟨dst,shape,out,rel,rfl,rfl,aa,bb⟩ := source
+    obtain ⟨cmp,r,c⟩ := Option.map_eq_some.mp rel
+    cases c
+    obtain ⟨x,left,next⟩ := Result.bind_ok read
+    obtain ⟨y,right,eval⟩ := Result.bind_ok next
+    simp [intComparison _ shape out r,out,integerValue,show IntDomain.word ≠ .octet by decide] at eval
+    cases eval
+    cases more
+    exact assignFlag h dst (Words.cmp cmp (readUnsigned h aa left) (readUnsigned h bb right))
+  · contradiction
+
 theorem assignments (h : Storage vars.length m s c homes) [Named homes vars] (source : ViewC.assignments vars target expr op)
     (ran : runOp policy s m op = .ok effect) :
     Follows (.assign target expr (C.label yes)) vars m c yes no effect homes := by
@@ -42,6 +112,7 @@ theorem assignments (h : Storage vars.length m s c homes) [Named homes vars] (so
   · obtain ⟨_,read,e⟩ := Result.bind_ok ran
     cases e
     exact assigned h source.1 (integer (h.extent read source.2))
+  · exact boolean h source ran
   · contradiction
 
 theorem branch (h : Storage vars.length m s c homes) [Named homes vars] (source : ViewC.binary vars (some (ViewC.compare f)) a b expr)

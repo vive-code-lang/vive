@@ -28,7 +28,7 @@ inductive Rows (w : Worker) (counter : Place) (pos : Nat) (finish : String) : St
   | done : Rows w counter pos finish finish []
   | jump (row : w.fetch l = some (.jump k)) (tail : Rows w counter pos finish k xs) :
       Rows w counter pos finish l (.jump::xs)
-  | set (row : w.fetch l = some (.assign p e k)) (different : number? w.vars p ≠ some pos) (tail : Rows w counter pos finish k xs) :
+  | set (row : w.fetch l = some (.assign p e k)) (different : scalar? w.vars p ≠ some pos) (tail : Rows w counter pos finish k xs) :
       Rows w counter pos finish l (.set p e::xs)
   | increment (row : w.fetch l = some (.assign counter (bump counter) k)) (tail : Rows w counter pos finish k xs) :
       Rows w counter pos finish l (.increment::xs)
@@ -50,7 +50,7 @@ private def collect (w : Worker) (counter : Place) (id : Nat) (finish l : String
       return ⟨_,.jump row tail.property⟩
     | some (.assign p e k) =>
       let tail ← collect w counter id finish k n
-      if separate : number? w.vars p ≠ some id then return ⟨_,.set row separate tail.property⟩
+      if separate : scalar? w.vars p ≠ some id then return ⟨_,.set row separate tail.property⟩
       if same : p=counter ∧ e=bump counter then
         return ⟨_,.increment (by rw [same.1,same.2] at row; exact row) tail.property⟩
       none

@@ -52,10 +52,10 @@ def Calculation.targets : Calculation → List String
   | .numeric f => Numeric.targets f
 
 def Calculation.touched (vars : Vars) (home : Nat) : Calculation → Bool
-  | .guarded g => number? vars g.dst == some home
-  | .division d => d.quotient.bind (number? vars) == some home || d.remainder.bind (number? vars) == some home
+  | .guarded g => scalar? vars g.dst == some home
+  | .division d => d.quotient.bind (scalar? vars) == some home || d.remainder.bind (scalar? vars) == some home
   | .batch _ => false
-  | .saved u => number? vars u.dst == some home
-  | .numeric f => number? vars f.dst == some home
+  | .saved u => scalar? vars u.dst == some home
+  | .numeric f => scalar? vars f.dst == some home
 
 end Vive.C.Views

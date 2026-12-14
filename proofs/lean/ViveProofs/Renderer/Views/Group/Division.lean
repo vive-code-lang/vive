@@ -84,7 +84,7 @@ private theorem previous {k home : Nat} (src : (write c i dst n)[k]? = some (som
     simpa [write,ne] using src
 
 private theorem kept {projected : Bool} {w : C.Views.Worker} {k : Nat} (loc : placed projected w i dst)
-    (safe : dst.bind (C.Views.number? w.vars) ≠ some k) : (write c i dst n)[k]? = c[k]? := by
+    (safe : dst.bind (C.Views.scalar? w.vars) ≠ some k) : (write c i dst n)[k]? = c[k]? := by
   cases dst with
   | none => rfl
   | some p =>
@@ -133,8 +133,8 @@ theorem division {words : ScalarC.Workers.Bounds f.proc} (typed : Core.Typing.We
   obtain ⟨step₂,finished,normal⟩ := placed_write mode rem stored norm (a%b)
   have stable : Motion.Stable f.worker.vars (.calculation (.division t)) c out := by
     intro home safe
-    have same : t.quotient.bind (C.Views.number? f.worker.vars) ≠ some home ∧
-        t.remainder.bind (C.Views.number? f.worker.vars) ≠ some home := by
+    have same : t.quotient.bind (C.Views.scalar? f.worker.vars) ≠ some home ∧
+        t.remainder.bind (C.Views.scalar? f.worker.vars) ≠ some home := by
       simpa [C.Views.Loans.touched,C.Views.Calculation.touched] using safe
     exact (kept rem same.2).trans (kept quot same.1)
   have pinned : Loans.Pinned f.worker t.finish out :=

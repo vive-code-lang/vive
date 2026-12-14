@@ -22,7 +22,7 @@ def Input.kind : Input → Kind
   | .view w .. => .bytes w
 
 def Kind.range? (i : Nat) : Kind → Option Region
-  | .word | .loan => none
+  | .word | .loan | .flag => none
   | .bytes w => some (.view i w)
 
 def regions (parameters : List Kind) (pointers : Nat) :=

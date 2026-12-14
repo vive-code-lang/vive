@@ -8,7 +8,7 @@ import Vive.C.Views.Worker.Writes
 namespace Vive.C.Views.Affine
 
 def revise (vars : Vars) (env : Env) (cmd : Block) : Env := fun i =>
-  if cmd.output.bind (number? vars) = some i then
+  if cmd.output.bind (scalar? vars) = some i then
     match cmd with
     | .assign p e _ => if word? vars p = some i then analyze vars env e else none
     | _ => none
@@ -18,7 +18,7 @@ def written (rs : List Call.Route) (i : Nat) := rs.any fun r => r.writes && r.sl
 def forget (rs : List Call.Route) (env : Env) : Env := fun i => if written rs i then none else env i
 
 def untouched (g : Guard) (vars : Vars) (b : Block) :=
-  ∀ v ∈ g.kept, (v.home vars).isSome ∧ b.output.bind (number? vars) ≠ v.home vars
+  ∀ v ∈ g.kept, (v.home vars).isSome ∧ b.output.bind (scalar? vars) ≠ v.home vars
 instance : Decidable (untouched g vars b) := by unfold untouched; infer_instance
 
 def allowed (g : Guard) (vars : Vars) (rs : List Call.Route) :=

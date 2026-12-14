@@ -35,13 +35,21 @@ def number? (vars : Vars) (p : Place) : Option Nat :=
 def loan? (vars : Vars) (p : Place) : Option Nat :=
   (index? vars p).filter fun i => vars[i]?.any (·.mode.kind == .loan)
 
+/-- A private Boolean local has a direct place. -/
+def flag? (vars : Vars) : Place → Option Nat
+  | p@(.name _) => (index? vars p).filter fun i => vars[i]?.any (·.mode.kind == .flag)
+  | _ => none
+
+/-- Integer and Boolean assignments can both change a tracked slot. -/
+@[simp, inline] abbrev scalar? (vars : Vars) (p : Place) := number? vars p <|> flag? vars p
+
 def word? (vars : Vars) (p : Place) := (number? vars p).filter (!word32 vars ·)
 
 def view? (vars : Vars) (p : Place) (store := false) : Option Nat :=
   (index? vars p).filter fun i => vars[i]?.any fun v =>
     match v.mode.kind with
     | .bytes edit => !store || edit
-    | .word | .loan => false
+    | _ => false
 
 theorem named_number (h : number? vars p = some i) : namedAt vars i := by
   unfold number? at h
@@ -53,10 +61,13 @@ theorem named_word (h : word? vars p = some i) : namedAt vars i :=
 
 namespace Parser
 
-private def param (ts : Tokens) : Option (Variable × Tokens) := do
+private def binding (local_ : Bool) (ts : Tokens) : Option (Variable × Tokens) := do
   if let some (v,tail) := Scalar.Parser.variable? .restricted ts then
-    guard (v.ty == .u64 || v.ty == .u32)
-    return ({name := v.name, mode := ⟨.word,v.pointer⟩, word32 := v.ty == .u32},tail)
+    let kind ← match v.ty with
+      | .u64 | .u32 => some Kind.word
+      | .boolean => if local_ then some .flag else none
+      | _ => none
+    return ({name := v.name,mode := ⟨kind,v.pointer⟩,word32 := v.ty == .u32},tail)
   let tail := match ts with | .name "const" :: rest => rest | _ => ts
   let .name ty :: rest := tail | none
   if ty.startsWith "vv_ref_" then
@@ -69,9 +80,9 @@ private def param (ts : Tokens) : Option (Variable × Tokens) := do
 
 def declarations : Scalar.Parser.Declarations Variable where
   signature
-    | .name "bool" :: ts => Scalar.Parser.functionHeadWith param ts
+    | .name "bool" :: ts => Scalar.Parser.functionHeadWith (binding false) ts
     | _ => none
-  locals := Scalar.Parser.localDeclsWith fun ts => (param ts).filter fun (v,_) => !v.mode.pointer
+  locals := Scalar.Parser.localDeclsWith fun ts => (binding true ts).filter fun (v,_) => !v.mode.pointer
   name := Variable.name
 end Parser
 
@@ -119,19 +130,21 @@ def getView (vars : Vars) (s : Slots) (p : Place) (edit := false) := (view? vars
 def convert (word32 : Bool) (x : UInt64) := if word32 then x.toUInt32.toUInt64 else x
 
 def putWord (vars : Vars) (s : Slots) (target : Place) (word : UInt64) : Option Slots := do
-  let i ← number? vars target
+  let numeric := number? vars target
+  let i ← scalar? vars target
   guard (i < s.size)
-  return s.set! i (some (.word (convert (word32 vars i) word)))
+  let bits := if numeric.isSome then word else if word == 0 then 0 else 1
+  return s.set! i (some (.word (convert (word32 vars i) bits)))
 
 def integerCell (x : UInt64) (word32 : Bool := false) : Scalar.Cell :=
   ⟨if word32 then .u32 else .u64,some (x.toNat : Int),true⟩
 
-/-- The scalar evaluator reads a word variable or the size_t member
-    of a descriptor. Reads require an initialized slot. -/
+/-- Read a scalar object or a descriptor length from an initialized slot. -/
 def lookup (vars : Vars) (s : Slots) : Scalar.Lookup
   | .outer (.field p "len") => (getView vars s p).map (fun d => integerCell d.len)
   | .outer p => do
     if let some i := number? vars p then return integerCell (← readWord s i) (word32 vars i)
+    if let some i := flag? vars p then return ⟨.boolean,some (← readWord s i).toNat,true⟩
     let .deref base := p | none
     return integerCell (← deref s (← loan? vars base))
   | .temp i => (readWord s (vars.length+i)).map (fun n => integerCell n)

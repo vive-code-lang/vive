@@ -9,25 +9,17 @@ open Vive C.Views C.Views.Mapping C.Views.Program
 open C.Views.Mapping.Fixed (Rows section_ ticks)
 variable {w : Worker} {s u : Slots} {x : UInt64}
 
-private theorem shifted (written : putWord vars s p v = some t) :
-    ∃ k, number? vars p = some k ∧ k < s.size ∧ t = s.set! k (some (.word (convert (word32 vars k) v))) := by
-  obtain ⟨i,key,finish⟩ := Option.bind_eq_some.mp written
-  obtain ⟨_,ok,eq⟩ := Option.bind_eq_some.mp finish
-  exact ⟨i,key,by unfold guard at ok; split at ok <;> first | assumption | contradiction,(Option.some.inj eq).symm⟩
-
 theorem written (key : word? vars p = some pos) (val : C.Views.value (lookup vars s) e = some x)
     (wrote : compute vars s p e = some t) : readWord t pos = some x := by
-  obtain ⟨number,full⟩ := wide key
   unfold compute at wrote
   rw [val,Option.some_bind] at wrote
-  obtain ⟨k,eq,ok,rfl⟩ := shifted wrote
-  cases Option.some.inj (number.symm.trans eq)
-  simp [readWord,ok,convert,full]
+  obtain ⟨bound,rfl⟩ := storedWord key wrote
+  simp [readWord,bound]
 
-private theorem retained (other : number? vars p ≠ some pos) (wrote : compute vars s p e = some t) :
+private theorem retained (other : scalar? vars p ≠ some pos) (wrote : compute vars s p e = some t) :
     readWord t pos = readWord s pos := by
   obtain ⟨_,_,put⟩ := Option.bind_eq_some.mp wrote
-  obtain ⟨k,eq,ok,rfl⟩ := shifted put
+  obtain ⟨k,_,eq,_,rfl⟩ := storedSlot put
   have no : k ≠ pos := fun h => other (h ▸ eq)
   simp [readWord,no]
 

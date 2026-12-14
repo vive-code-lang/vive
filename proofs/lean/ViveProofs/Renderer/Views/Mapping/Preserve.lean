@@ -15,8 +15,7 @@ theorem stored (h : Present s i) (put : putWord vars s p x = some out) : Present
   have bound : j < s.size := by unfold guard at ok; split at ok <;> first | assumption | contradiction
   by_cases same : i=j
   · subst j
-    refine ⟨convert (word32 vars i) x,?_⟩
-    simp [readWord,bound]
+    simp [Present,readWord,bound]
   · obtain ⟨v,seen⟩ := h
     exact ⟨v,by simpa [readWord,Ne.symm same] using seen⟩
 

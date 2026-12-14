@@ -72,6 +72,6 @@ theorem pair (ok : matchingWidth vars p a b) :
           have cap := Words.LowBits.bounded_mask (a:=a) (.inr low)
           have same : (a &&& x.k).toUInt32.toUInt64 = (a &&& x.k) := UInt64.toNat_inj.mp (by rw [UInt32.toNat_toUInt64,UInt64.toNat_toUInt32,Nat.mod_eq_of_lt cap])
           simp only [Core.IR.Bin.eval,same]
-      simp only [Block.eval,l,r,Option.bind_eq_bind,Option.some_bind,putWord,dst,eq]
+      simp [Block.eval,l,r,putWord,dst,eq]
 
 end ViveProofs.Renderer.Views.Affine

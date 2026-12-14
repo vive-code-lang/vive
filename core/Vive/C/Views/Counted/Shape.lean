@@ -23,7 +23,7 @@ instance : Decidable (Loop.inputs t vars i j) := by unfold Loop.inputs; infer_in
 def Loop.ordinary (t : Loop) (l : String) := l ≠ t.next ∧ l ≠ t.head ∧ t.tail l = false
 instance : Decidable (Loop.ordinary t l) := by unfold Loop.ordinary; infer_instance
 
-def retains (vars : Vars) (b : Block) (slot : Nat) := b.output.bind (number? vars) ≠ some slot
+def retains (vars : Vars) (b : Block) (slot : Nat) := b.output.bind (scalar? vars) ≠ some slot
 instance : Decidable (retains vars b i) := by unfold retains; infer_instance
 
 def Loop.begin (t : Loop) : Statement → Prop

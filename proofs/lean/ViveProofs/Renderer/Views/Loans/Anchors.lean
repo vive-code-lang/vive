@@ -103,9 +103,7 @@ theorem changed (pins : Pinned w label s) (safe : anchored w b) (action : Update
   cases action with
   | same => exact stay fetch next pins
   | word loc put =>
-    obtain ⟨i,number,rest⟩ := Option.bind_eq_some.mp put
-    obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp rest
-    cases eq
+    obtain ⟨i,_,number,_,rfl⟩ := storedSlot put
     have change_ : touched w.vars b i := by
       unfold touched
       split <;> first | contradiction | simp [loc,number]

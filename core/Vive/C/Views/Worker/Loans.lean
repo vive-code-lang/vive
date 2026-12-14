@@ -15,11 +15,11 @@ def addressed (vars : Vars) (home : Nat) : Call.Operand → Bool
 def touched (vars : Vars) (b : Block) (home : Nat) :=
   match b with
   | .calculation d => d.touched vars home
-  | .product t => number? vars t.high == some home || number? vars t.low == some home
+  | .product t => scalar? vars t.high == some home || scalar? vars t.low == some home
   | .call site => site.args.any (addressed vars home)
   | .window w .. => view? vars w.dst == some home
   | .borrow dst .. => loan? vars dst == some home
-  | _ => b.output.bind (number? vars) == some home
+  | _ => b.output.bind (scalar? vars) == some home
 
 def targets (w : Worker) (l : String) : Except String (List String) :=
   .ok (((w.fetch l).map Block.targets).getD [])

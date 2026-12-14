@@ -21,7 +21,7 @@ theorem Shared.publish (same : Shared n s t) (vars : Vars) (dst : C.Scalar.Place
     (putWord vars s dst x = none ∧ putWord vars t dst x = none) ∨
     ∃ a b, putWord vars s dst x = some a ∧ putWord vars t dst x = some b ∧ Shared n a b := by
   unfold putWord
-  cases number? vars dst
+  cases scalar? vars dst
   · exact .inl ⟨rfl,rfl⟩
   rename_i i
   simp only [Option.bind_eq_bind,Option.some_bind,same.size]

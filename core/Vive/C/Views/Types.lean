@@ -6,6 +6,7 @@ inductive Kind where
   | word
   | loan
   | bytes (edit : Bool)
+  | flag
   deriving DecidableEq, Repr
 
 def descriptor (edit : Bool) := if edit then "vv_mutbytes" else "vv_bytes"
