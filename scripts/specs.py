@@ -87,9 +87,9 @@ class Edition:
             revision = lock['reviewed_commit']
             tree = f"https://github.com/vive-code-lang/vive/tree/{revision}/core"
             sources = (
-                f"Browse the [Core tree at the reviewed revision]({tree}). To read a reviewed file "
-                "locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). "
-                "In a checkout containing that commit, use `git show` with the recorded revision and path. "
+                f"Browse the [Core tree at the reviewed revision]({tree}). The [review record](../../docs/spec/sources.lock.json) "
+                "lists the files and directories in scope. A directory includes all tracked files below it at that commit. "
+                "In a checkout with that revision, use `git show` to read one file. "
                 "For example, this prints the Core checker as it stood at review time.\n\n"
                 f"```sh\ngit show {revision}:core/Vive/Core/Check.lean\n```"
             )
@@ -271,9 +271,9 @@ def check(*, write=False):
         print('Built both Markdown appendices and canonical HTML editions.')
     print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, '
           f'24 resource profiles, {len(syntax)} grammar examples.')
-    print(f'Source lock: {len(lock["files"])} paths at {lock["reviewed_commit"]}; '
-          'this check does not update the review or run conformance cases.')
-    return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': manifest['automatic_surface_lowering']}
+    print(f'The source review covers {len(lock["paths"])} file and directory entries at {lock["reviewed_commit"]}. '
+          'Checking the readers leaves the review unchanged and runs no conformance cases.')
+    return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_paths': len(lock['paths']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': manifest['automatic_surface_lowering']}
 
 
 def main():

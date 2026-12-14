@@ -4684,7 +4684,7 @@ covers the paired editions and conformance fixtures.</p>
 </section><section class="chapter"><h2 id="interface-source-appendix">Interface source appendix</h2>
 <p>Standalone Lean clients import <code>Vive.Compiler.Load</code> to load and check a Core program, <code>Vive.Source.Module</code> to read its source files, or <code>Vive.Core.SourceScope</code> for procedure lookup and diagnostics. <code>Vive.Core.ByteRanges.Guards</code> contains the host overlap rows and their coverage theorem. The full byte-range model is available from <code>Vive.Core.ByteRanges</code>.</p>
 <!-- sources:start -->
-<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/7918dcf5febd3f099ad5c60884e7e325369ddca3/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
+<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/7918dcf5febd3f099ad5c60884e7e325369ddca3/core">Core tree at the reviewed revision</a>. The <a href="../../docs/spec/sources.lock.json">review record</a> lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use <code>git show</code> to read one file. For example, this prints the Core checker as it stood at review time.</p>
 <pre><code class="language-sh">git show 7918dcf5febd3f099ad5c60884e7e325369ddca3:core/Vive/Core/Check.lean
 </code></pre>
 <!-- sources:end -->

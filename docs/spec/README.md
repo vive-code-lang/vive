@@ -100,14 +100,18 @@ The **edition** names the paired reference. Advance the **contract revision** wh
 
 Under the [1.x policy](CPU.md#compatibility-policy), earlier valid source must keep working unchanged in every minor and patch release. A breaking change needs a new major version, a new paired edition and migration instructions.
 
-The **reviewed commit** identifies the source inspected for the interface inventory. Compare that commit with the intended implementation revision. Update the inventory if paths moved. At the reviewed implementation commit, record the reason, then regenerate. The following example assumes a completed review of export admission.
+The [review record](sources.lock.json) names a Git commit and the repository-relative `paths` in scope. A path ending in `/` covers all tracked files below that directory at that commit. Use `git ls-tree -r --name-only COMMIT -- DIRECTORY` to list them and `git show COMMIT:PATH` to read a file. Untracked build products, working edits and later commits leave the recorded scope unchanged.
+
+Commit the implementation first. Inspect `git diff COMMIT HEAD -- PATH` for each affected entry. Review additions, moves and removals too. When you refresh the record, a directory will include any files committed under it at the new revision. Update entries for individual files or directories that moved and for new interfaces outside the listed directories.
+
+Record the reason for the review, then regenerate the references. This example assumes you reviewed export admission.
 
 ```sh
 .venv/bin/python scripts/specs.py --refresh-lock --reason "Reviewed VC-013 export admission and both outcome fixtures"
 make specs
 ```
 
-The refresh records `HEAD` in the lock, manifest, Surface checkpoint and change record. Commit the implementation before recording its revision. To inspect an inventoried path as reviewed, use `git show COMMIT:PATH` with the commit and path from the [lock](sources.lock.json).
+The refresh records `HEAD` in the lock, manifest, Surface checkpoint and change record.
 
 ## Conformance levels
 
