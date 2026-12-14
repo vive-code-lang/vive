@@ -154,7 +154,7 @@ def hostDeclarations (p : Checked) (l : Layout) (types : List Ty)
   for t in types do
     if !(t matches .named .. | .array ..) then continue
     out := out.push (← objectDeclaration p l sizes t true)
-  return out.toList ++ aliases p l types
+  return out.toList ++ aliases l types Declaration.typedef
 
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))
     (byValue := false) (snapshots : List Ty := []) (owners := false) :

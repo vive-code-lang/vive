@@ -216,18 +216,20 @@ namespace Object
 
 /-- Keep the nominal C type shared across modules. Each public spelling
     gives a typedef and, for an open interface, a name for its method table. -/
-def aliasNames (p : Checked) (l : Layout) (types : List Ty) : List (String × String) :=
-  if l.productAliases.isEmpty then [] else types.flatMap fun t => Id.run do
-    let exposed := l.aliasTypes t
-    if exposed.isEmpty || !l.isPublicObject t then return []
+def aliases (l : Layout) (types : List Ty) (declare : String → String → α) : List α := Id.run do
+  if l.productAliases.isEmpty then return []
+  let mut names := []
+  for t in types do
+    let .named n args := t | continue
+    let some labels := l.productAliases[n]? | continue
+    let some r := l.products[n]? | continue
     let source := l.productNames.val t
-    let dynamic := Foreign.isInterface p.findRecord? t
-    return exposed.flatMap fun alias =>
-      let target := objectName alias
-      (target,source) :: (if dynamic then [(target ++ "_vtable",source ++ "_vtable")] else [])
-
-def aliases (p : Checked) (l : Layout) (types : List Ty) : List Declaration :=
-  (aliasNames p l types).map fun (name,target) => .typedef name target
+    for label in labels do
+      let target := objectName (.named label args)
+      names := declare target source :: names
+      if !r.vtable.isEmpty then
+        names := declare (target ++ "_vtable") (source ++ "_vtable") :: names
+  return names.reverse
 
 /-- Declarations are separated by one newline. Only the bytes written
     by the public object writer participate in sharing. -/
@@ -268,7 +270,7 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
       let tag := if l.recursiveDrops && Foreign.isInterface p.findRecord? e then "struct " else ""
       return some {text := "typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";"}
     | _ => return none
-  let declarations := declarations ++ Object.aliases p l l.types
+  let declarations := declarations ++ Object.aliases l l.types Object.Declaration.typedef
   let imports := l.linkedImports?.toList.map fun b => HostABI.cLinkage
     (b.declaration l ++ s!"extern const struct {b.symbol} {b.symbol};")
   let dropTypes := l.dropTypes p
