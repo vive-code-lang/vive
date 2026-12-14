@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Layouts.Inference.Catalog
-import ViveProofs.Text.Split
+import ViveProofs.Text.Scan
 
 /-! Typed exit positions can ground a bare slot. The first position
     spelling the slot and a non-vacant type supplies that evidence,
@@ -12,8 +12,7 @@ open Vive.Source (Signature Formal Declaration Module)
 def stem (s : String) := String.mk (s.toList.takeWhile (· != '<'))
 
 theorem siteOf_eq : siteOf file s = (file,stem s) := by
-  unfold siteOf stem
-  rw [show (s.splitOn "<").head! = _ from Text.splitOn_head s '<']
+  rw [siteOf,Text.before_eq,Text.takeWhile]; rfl
 
 def Split (word name ty : String) :=
   word.toList = name.toList ++ ':' :: ty.toList ∧ ':' ∉ name.toList ∧ ':' ∉ ty.toList

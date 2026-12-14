@@ -23,7 +23,7 @@ def Request (names : List String) (target : String) (binding : Vive.Source.Call)
 theorem request_iff : (t,b) ∈ (c : Caller).calls args ↔ Request c.formals t b args := by
   unfold Caller.calls
   split
-  · simp [Request,←Call.parse_iff,complement,eq_comm]
+  · simp [Request,←Call.parse_iff,Vive.Analysis.withMembers,complement,eq_comm]
   · rename_i op name xs absent
     rw [Request.eq_2 _ _ _ _ _ _ absent,←directCall_iff]
     cases read : Vive.Source.Call.parseInputs xs <;> by_cases cond : Vive.Source.Call.direct op <;>
@@ -42,12 +42,11 @@ theorem direct (h : DirectCall op) (c : Caller) (binding : Call.Forwarding.Bindi
 def Actual (names : List String) (b : Vive.Source.Call) (arity i : Nat) (x : String) :=
   (∃ xs, b.operands = some xs ∧ xs[i]? = some x) ∨ (b.operands = none ∧ i < arity ∧ names[i]? = some x)
 
-private theorem actual_iff :
-    ((b : Vive.Source.Call).operands.getD (names.take n))[i]? = some x ↔ Actual names b n i x := by
+private theorem actual_iff (input : (ys : List Formal)[i]? = some y) :
+    ((b : Vive.Source.Call).operands.getD names)[i]? = some x ↔ Actual names b ys.length i x := by
+  obtain ⟨lt,_⟩ := List.getElem?_eq_some_iff.mp input
   unfold Actual
-  cases b.operands
-  · by_cases h : i < n <;> simp [List.getElem?_take,h]
-  · simp
+  cases b.operands <;> simp [lt]
 
 def Binding (r : Row) (b : Vive.Source.Call) (callee : Site) (p : Procedure) (pair : Pair) :=
   ∃ (i : Nat) (x : String) (f : Formal), Actual r.names b p.frame.formals.length i x ∧ p.frame.formals[i]? = some f ∧
@@ -64,7 +63,7 @@ private theorem zipped {xs : List String} {ys : List Formal} :
 
 private theorem positions (r : Row) (b : Vive.Source.Call) (p : Procedure) :
     (let ys := p.frame.formals
-     let xs := b.operands.getD (r.names.take ys.length)
+     let xs := b.operands.getD r.names
      pair ∈ (xs.zip ys).filterMap fun (x,f) => if r.names.contains x then some ((r.site,x),(callee,f.name)) else none) ↔
       Binding r b callee p pair := by
   constructor
@@ -74,10 +73,10 @@ private theorem positions (r : Row) (b : Vive.Source.Call) (p : Procedure) :
     dsimp only at put
     split at put
     · rename_i formal
-      exact ⟨i,x,f,actual_iff.mp act,input,List.contains_iff_mem.mp formal,(Option.some.inj put).symm⟩
+      exact ⟨i,x,f,(actual_iff input).mp act,input,List.contains_iff_mem.mp formal,(Option.some.inj put).symm⟩
     · cases put
   · rintro ⟨i,x,f,act,input,formal,rfl⟩
-    exact List.mem_filterMap.mpr ⟨(x,f),zipped.mpr ⟨i,actual_iff.mpr act,input⟩,if_pos (List.contains_iff_mem.mpr formal)⟩
+    exact List.mem_filterMap.mpr ⟨(x,f),zipped.mpr ⟨i,(actual_iff input).mpr act,input⟩,if_pos (List.contains_iff_mem.mpr formal)⟩
 
 def Across (ms : List Module) (r : Row) (target : String) (b : Vive.Source.Call) (edge : Pair) :=
   ∃ callee p, Index.Selected ms r.file target callee p ∧ Binding r b callee p edge
@@ -110,7 +109,7 @@ private theorem callers : pair ∈ (((r : Row).caller (catalog ms)).calls args).
 theorem pairs_iff : pair ∈ facts ms Row.pairs ↔ Occurs ms (Relates ms) pair := by
   apply occurs_iff
   intro r args read
-  simp only [Row.pairs,read,Caller.pairs,Row.place,Row.formals,Relates,Moved]
+  simp only [Row.pairs,read,Caller.pairs,Row.place,Row.declared,Relates,Moved]
   split
   · rename_i x y
     split <;> simp only [List.mem_cons,List.mem_reverse,callers] <;> simp_all [and_assoc]

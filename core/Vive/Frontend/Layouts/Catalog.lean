@@ -16,7 +16,7 @@ structure Catalog where
   hostFields : Std.HashMap String String := {}
   hostNames : Std.HashSet String := {}
 
-def siteOf (path name : String) : Site := (path,(name.splitOn "<").head!)
+def siteOf (path name : String) : Site := (path,Text.before name '<')
 
 def Catalog.target? (c : Catalog) (path name : String) : Option Site :=
   let localSite := siteOf path name

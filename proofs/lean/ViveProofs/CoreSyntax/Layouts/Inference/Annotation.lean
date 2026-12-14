@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Layouts.Inference.Closure
+import ViveProofs.CoreSyntax.Layouts.Inference.Signature
 import ViveProofs.CoreSyntax.Layouts.Declaration
 
 /-! Every changed parameter is a previously bare slot whose new
@@ -53,7 +54,7 @@ private theorem retained (g : Graph) (seed : Facts) (m : Module) : Published g s
 private theorem assigned (g : Graph) (seed : Facts) (path : String) (d : Declaration) :
     Publication g seed path d (annotate (g.close seed) path d) := by
   intro p read
-  simp only [annotate,read]
+  simp only [annotate,read,Index.siteOf_eq,Index.stem,←Text.splitOn_head]
   exact ⟨_,rfl,rfl,.map (annotated_field _ _ _) _⟩
 
 theorem publishes (ms : List Module) :

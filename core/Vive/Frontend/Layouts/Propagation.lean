@@ -101,6 +101,7 @@ def Graph.walk (g : Graph) : Pending → Facts
 termination_by q => rank (domain g) q
 decreasing_by exact Nat.lt_succ_of_le (propagate_rank ..)
 
-def Graph.close (g : Graph) (facts : Facts) := g.walk ⟨facts,facts.toList⟩
+def Graph.close (g : Graph) (facts : Facts) :=
+  if g.adjacent.isEmpty && g.elements.isEmpty then facts else g.walk ⟨facts,facts.toList⟩
 
 end Vive.Frontend.Layouts

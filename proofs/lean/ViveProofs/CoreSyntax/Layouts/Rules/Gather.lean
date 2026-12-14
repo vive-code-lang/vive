@@ -8,25 +8,6 @@ namespace ViveProofs.CoreSyntax.Layouts.Rules
 open Vive.Frontend.Layouts
 open Vive.Source (Module)
 
-private theorem put (f : Facts) (j : Job) (k : SlotId) :
-    (hint f j)[k]? = f[k]?.or ([j].lookup k) := by
-  cases j with
-  | mk x ty =>
-    by_cases key : x = k
-    · subst x
-      cases h : f[k]? <;> simp [hint,h,Std.HashMap.contains_eq_isSome_getElem?]
-    · have no : (k == x) = false := by simpa using (Ne.symm key)
-      unfold hint
-      split <;> simp [List.lookup_cons,no,Std.HashMap.getElem?_insert,key]
-
-private theorem put_all (s : Facts) (js : List Job) (k : SlotId) :
-    (js.foldl hint s)[k]? = s[k]?.or (js.lookup k) := by
-  induction js generalizing s with
-  | nil => simp
-  | cons j js ih =>
-    rw [List.foldl_cons,ih,put,show j::js = [j]++js from rfl,List.lookup_append]
-    cases s[k]? <;> rfl
-
 def Edge (g : Links) (x y : SlotId) := y ∈ g[x]?.getD []
 
 private theorem single (a : Links) (j k x y : SlotId) :
@@ -64,7 +45,7 @@ private theorem all (c : Catalog) (rs : List Row) (s : Constraints) : Scanned c 
     constructor
     · intro k
       rw [seed,List.flatMap_cons,List.lookup_append]
-      simp only [Row.step,Caller.read,put_all,Row.hints]
+      simp only [Row.step,Caller.read,Vive.Analysis.Associations.lookup_extend,Row.hints]
       cases s.initial[k]? <;> rfl
     · intro x y
       rw [get,List.flatMap_cons,List.mem_append]

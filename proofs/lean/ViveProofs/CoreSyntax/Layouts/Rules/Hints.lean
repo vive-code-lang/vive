@@ -10,14 +10,6 @@ open Vive.Source (Module)
 
 def hostPart (path : String) := String.mk (path.toList.takeWhile (· != '.'))
 
-private theorem host_part (path : String) : (path.splitOn ".").head? = some (hostPart path) := by
-  have first : (path.splitOn ".").head! = hostPart path := Text.splitOn_head path '.'
-  have nonempty : path.splitOn "." ≠ [] := ((Text.splitOn_iff path '.').mp rfl).nonempty
-  rw [←first]
-  cases e : path.splitOn "." with
-  | nil => contradiction
-  | cons => rfl
-
 def Ground (ms : List Module) (name ty : String) : List String → Prop
   | ["field",dst,src,path] =>
     (name = dst ∧ Index.Last (Index.bindings ms Index.fields) path ty) ∨ (name = src ∧ ty = hostPart path)
@@ -32,7 +24,7 @@ theorem ground_iff : (name,ty) ∈ (catalog ms).hostTypes args ↔ Ground ms nam
   unfold Catalog.hostTypes Ground
   split
   · rename_i dst src path
-    simp only [host_part,←Index.latest_iff,←Index.hostFields]
+    simp only [hostPart,Text.before_eq,Text.takeWhile,←Index.latest_iff,←Index.hostFields]
     cases (catalog ms).hostFields[path]? <;> simp [eq_comm]
   all_goals simp_all [or_and_right]
 
@@ -61,7 +53,7 @@ theorem hints_iff : j ∈ facts ms Row.hints ↔ Occurs ms (Hint ms) j := by
   obtain ⟨⟨site,name⟩,ty⟩ := j
   apply occurs_iff
   intro r args read
-  simp only [Row.hints,read,Caller.hints,Row.place,Row.index,Row.formals,List.mem_filterMap,List.mem_append]
+  simp only [Row.hints,read,Caller.hints,Row.place,Row.index,Row.declared,List.mem_filterMap,List.mem_append]
   have maps : (name,ty) ∈ (owners args).map (·,"owner") ↔ Owner args name ∧ ty = "owner" := by
     simp [owners_iff,←and_assoc]
     exact fun _ => eq_comm

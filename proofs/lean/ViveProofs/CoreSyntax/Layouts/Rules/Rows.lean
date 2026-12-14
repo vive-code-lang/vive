@@ -32,7 +32,7 @@ theorem program_iff : row ∈ Program ms ↔ Has ms row := by
     · rintro ⟨rfl,rfl,m⟩; exact ⟨_,m,rfl,rfl,rfl⟩
   simp only [Program,Index.contributed,each,Has]
 
-def Row.caller (r : Row) (c : Catalog) := Vive.Frontend.Layouts.caller c r.file r.proc
+def Row.caller (r : Row) (c : Catalog) := Vive.Frontend.Layouts.caller c r.file r.proc 1
 def Row.step (c : Catalog) (s : Constraints) (r : Row) := (r.caller c).read s r.line
 
 def Row.hints (c : Catalog) (r : Row) := (r.caller c).hints (arguments r.line)
@@ -44,7 +44,7 @@ def init (c : Catalog) : Constraints := ⟨c.signatures,{elements := {},adjacent
 theorem run (ms : List Module) : constraints ms = (Program ms).foldl (Row.step (catalog ms)) (init (catalog ms)) := by
   let c := catalog ms
   have one (path d s) : c.body path s d = (contents path d).foldl (Row.step c) s := by
-    cases p : d.procedure <;> simp [contents,p,Catalog.body,List.foldl_map,Row.step,Row.caller]
+    cases p : d.procedure <;> simp [contents,p,Catalog.body,List.foldl_map,Row.step,Row.caller,caller,Vive.Analysis.withMembers]
   change foldDeclarations ms c.body (init c) = _
   rw [Index.fold_entries]
   unfold Program Index.bindings

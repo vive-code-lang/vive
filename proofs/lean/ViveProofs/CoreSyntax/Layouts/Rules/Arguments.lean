@@ -47,6 +47,7 @@ def Row.names (r : Row) := r.proc.frame.formals.map (·.name)
 
 @[simp] theorem Row.place : (r.caller c).site = (r : Row).site := Index.siteOf_eq
 @[simp] theorem Row.formals : (r.caller c).formals = (r : Row).names := rfl
+@[simp] theorem Row.declared : ((r : Row).caller c).declared = r.names.contains := rfl
 @[simp] theorem Row.index : ((r : Row).caller c).index = c := rfl
 
 def Occurs (ms : List Module) (rule : Row → List String → α → Prop) (item : α) :=

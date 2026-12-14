@@ -69,7 +69,23 @@ theorem walk_spec (g : Graph) (h : Frontier g seed q) : Closure g seed (g.walk q
     exact ⟨h.keep,h.sound,fun j k x y => (h.ready j k x y).resolve_left (by simp)⟩
   | case2 facts job todo ih => rw [Graph.walk]; exact ih h.next
 
-theorem close_spec (g : Graph) (seed : Facts) : Closure g seed (g.close seed) := walk_spec g (.initial (seed_list _) g)
+theorem close_eq_walk (g : Graph) (seed : Facts) : g.close seed = g.walk ⟨seed,seed.toList⟩ := by
+  unfold Graph.close
+  split
+  · rename_i empty
+    obtain ⟨a,e⟩ := Bool.and_eq_true_iff.mp empty
+    have no_step (job : Job) (q : Pending) : g.propagate job q = q := by
+      cases job
+      simp [Graph.propagate,HashMap.getElem?_of_isEmpty a,HashMap.getElem?_of_isEmpty e,Pending.offer]
+    generalize seed.toList = work
+    induction work with
+    | nil => rw [Graph.walk]
+    | cons job tail ih => rw [Graph.walk,no_step,←ih]
+  · rfl
+
+theorem close_spec (g : Graph) (seed : Facts) : Closure g seed (g.close seed) := by
+  rw [close_eq_walk]
+  exact walk_spec g (.initial (seed_list _) g)
 
 theorem Closure.known_iff (h : Closure g seed out) (ok : Coherent g seed) : Known out j ↔ Derives g seed j := by
   constructor
