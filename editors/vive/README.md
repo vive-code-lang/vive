@@ -99,8 +99,9 @@ separate across modules, even if the parameter list or named argument spans line
 
 In `` h.`my-id`(`true`: x)? ``, follow `` `my-id` `` to the procedure
 and `` `true` `` to its parameter. References to that parameter exclude
-the Boolean literal `true`. Accepting a completion keeps the qualifier
-and any comments before the selected name.
+the Boolean literal `true`. In `` if ready then 1 else `else` ``, only
+the last word refers to a parameter named `` `else` ``. Accepting a
+completion keeps the qualifier and any comments before the selected name.
 
 In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
 such as `..left:Point`, type `left.` to see its members. Hover over

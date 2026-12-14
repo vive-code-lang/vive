@@ -27,7 +27,7 @@ theorem retained {key name : String} (i : Index) (names : SymbolLookup) (found :
 def Chosen (i : Index) (p : Pos) (t : Token) (loc : Range) (sym : Symbol) (hit : Range) :=
   let (name,start) := i.doc.nameAt t
   (i.methodSites[loc.start]? = some sym ∧ loc = hit) ∨
-  (i.methodSites[loc.start]? = none ∧ referenceToken t name ∧
+  (i.methodSites[loc.start]? = none ∧ i.referenceToken t name ∧
     Member i (i.memberScope i.doc (i.tokenScope p t name ((i.scope p)[·]?)) name start) name sym ∧
     (⟨start,loc.end⟩ : Range) = hit)
 
@@ -43,7 +43,7 @@ theorem resolve_iff (i : Index) (p : Pos) : i.resolve? p = some (s,r) ↔ ∃ t,
     let place := i.doc.span (t,t)
     simp only [Option.some.injEq,exists_eq_left',Choice,Chosen,←member_iff]
     cases receiver : i.methodSites[place.start]? <;> unfold place at receiver
-    · cases valid : referenceToken t (i.doc.nameAt t).1 <;>
+    · cases valid : i.referenceToken t (i.doc.nameAt t).1 <;>
         simp [receiver,valid,guard,Option.bind_eq_some,←and_assoc,exists_and_right]
     · simp [receiver]
 

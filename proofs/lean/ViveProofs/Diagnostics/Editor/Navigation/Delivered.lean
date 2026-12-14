@@ -22,7 +22,7 @@ theorem Selection.receiver (src : Selection i p s r)
 theorem Selection.lexical (src : Selection i p s r)
     (ordinary : i.methodSites[src.source.area.start]? = none) :
     let (key,start) := i.doc.nameAt src.token
-    referenceToken src.token key ∧ Member i
+    i.referenceToken src.token key ∧ Member i
       (i.memberScope i.doc (i.tokenScope p src.token key ((i.scope p)[·]?)) key start) key s := by
   rcases src.origin with ⟨method_,_⟩ | ⟨_,valid,member,_⟩
   · rw [method_] at ordinary;contradiction

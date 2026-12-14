@@ -18,7 +18,7 @@ open Navigation (Pos)
 structure Reference (idx : Index) (pos : Pos) (key : String) where
   token : Vive.Surface.Token
   picked : Navigation.under idx.doc pos = some token
-  named : referenceToken token (idx.doc.nameAt token).1
+  named : idx.referenceToken token (idx.doc.nameAt token).1
   ordinary : idx.methodSites[idx.doc.start token]? = none
   spelling : (idx.doc.nameAt token).1 = key
   global_ : Navigation.latest pos key idx.locals.toList = none

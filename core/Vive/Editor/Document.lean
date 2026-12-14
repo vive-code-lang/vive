@@ -86,10 +86,6 @@ def Document.atSpan (d : Document) (ts : Token × Token) : Location := ⟨d.uri,
 
 def nameToken (t : Token) := t.text.front == '`' || Identifier.valid t.text
 
-/-- Unqualified Boolean literals cannot denote the place with the quoted name. -/
-def referenceToken (t : Token) (key : String) :=
-  nameToken t && (!Surface.booleanWord key || t.text.front == '`')
-
 /-- Find the first component of a dotted name. A leading dot after
     an indexed or call receiver belongs to the selected suffix. -/
 def pathStart (row : Array Token) : Nat → Nat

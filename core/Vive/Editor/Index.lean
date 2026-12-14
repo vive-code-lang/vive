@@ -5,6 +5,7 @@ import Vive.Editor.Document
 import Vive.Editor.Properties
 import Vive.Surface.Syntax
 import Vive.Surface.Authoring.Definition
+import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Spelling
 
@@ -54,8 +55,38 @@ structure Binding where
   symbol : Symbol
   scope : Range
 
+open Surface.Frame.Logical.Layout in
+/-- In `if flag then else else else` only the middle `else` is
+    syntax. The expression reader gives the two delimiter sites. -/
+private def Document.branches (d : Document) : Std.HashSet Position := Id.run do
+  let mut sites := {}
+  let mut next := 0
+  for n in [:d.rows.size] do
+    if n < next || d.rows[n]!.isEmpty then continue
+    let (row,stop) := Surface.Authoring.continuedRow d.rows n
+    next := stop
+    let block := (row[0]!.text matches "if" | "else") && Line.pending row false
+    let head := if row[0]!.text == "else" then 1 else 0
+    if block then sites := sites.insert (d.start row[0]!)
+    for j in [:row.size] do
+      if row[j]!.text != "if" then continue
+      if block && j == head then
+        sites := sites.insert (d.start row[j]!)
+        if let some k := Line.transfer (row.extract j row.size) true false then
+          if Line.word row (j+k) "then" then sites := sites.insert (d.start row[j+k]!)
+      else
+        let tokens := row.push {row.back! with text := "<eof>"}
+        let read := fun pos => ((Surface.expression 1).finish {path := d.path,tokens,pos}).toOption
+        let some (_,yes) := read (j+1) | continue
+        unless Line.word row yes.pos "then" do continue
+        let some (_,no) := read (yes.pos+1) | continue
+        unless Line.word row no.pos "else" do continue
+        for k in [j,yes.pos,no.pos] do sites := sites.insert (d.start row[k]!)
+  return sites
+
 structure Index where
   doc : Document
+  branches : Thunk (Std.HashSet Position) := doc.branches
   files : Std.HashMap String String := {}
   globals : Symbols := {}
   fields : Std.HashMap String Symbols := {}
@@ -67,7 +98,8 @@ structure Index where
   /-- Receiver targets selected by frame lowering. -/
   methodSites : Std.HashMap Position Symbol := {}
   error : Option String := none
-  deriving Inhabited
+
+instance : Inhabited Index := ⟨{doc := default}⟩
 
 def Index.add (i : Index) (name : String) (s : Symbol) : Index :=
   {i with globals := i.globals.insert name s}
@@ -217,11 +249,15 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
   return fun key => names key <|>
     if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable} ty) else none
 
+def Index.referenceToken (i : Index) (t : Token) (key : String) :=
+  nameToken t && (t.text.front == '`' || (!Surface.booleanWord key &&
+    (!(key matches "if" | "then" | "else") || !i.branches.get.contains (i.doc.start t))))
+
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
   if let some s := i.methodSites[r.start]? then return (s,r)
   let (name,start) := i.doc.nameAt t
-  guard (referenceToken t name)
+  guard (i.referenceToken t name)
   let scope := i.tokenScope p t name visible
   let s ← i.lookup? (i.memberScope i.doc scope name start) name
   return (s,⟨start,r.end⟩)
