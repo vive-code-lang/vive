@@ -1,30 +1,23 @@
-import std.owned_vector (Vector)
 import "replace_child.vive" (replace_child)
 
-# The sibling stays live in this frame while the independent helper runs.
-pub proc apply_siblings<T>(left:mutslice<T>, right:mutslice<T>, li:word, ri:word, first:T, second:T, reverse:word, outcome:word) ok = err =
-  eq reverse 0 -> front back
-front:
-  call replace_child<T> left li first else left_refused
-  call replace_child<T> right ri second -> complete right_refused
-back:
-  call replace_child<T> right ri second else right_refused
-  call replace_child<T> left li first -> complete left_refused
-complete:
-  set outcome 0
-  return ok
-left_refused:
-  set outcome 2
-  return err
-right_refused:
-  set outcome 3
-  return err
-end
+pub signature Exchange li ri:word, edit first second:T, reverse:word
 
-# The preinitialized outcome also identifies a cut that refused before entry.
-pub proc edit_lexical_halves<T>(root:Vector<T>, mid:word, li:word, ri:word, first:T, second:T, reverse:word, outcome?:word) ok = outcome err =
-  set outcome 1
-  split.call apply_siblings<T> root mid li ri first second reverse outcome -> restored restored
-restored:
-  return ok
-end
+# The sibling stays live in this frame while the independent helper runs.
+pub fn apply_siblings<T> edit left right:mutslice<T>, ..Exchange, edit outcome:word
+  if reverse == 0
+    outcome = 2
+    replace_child(edit left, li, edit first)?
+    outcome = 3
+    replace_child(edit right, ri, edit second)?
+  else
+    outcome = 3
+    replace_child(edit right, ri, edit second)?
+    outcome = 2
+    replace_child(edit left, li, edit first)?
+  outcome = 0
+
+# A cut that refuses before entry leaves this outcome unchanged.
+pub fn edit_lexical_halves<T> edit root:buffer<T>, mid:word, ..Exchange -> outcome:word
+  outcome = 1
+  on fail return
+  apply_siblings(edit root[..mid], edit root[mid..], ..)?

@@ -1,59 +1,38 @@
 import std.vector_transfer (vector_append, vector_split_off)
-import std.owned_vector (Vector, vector_exchange, vector_release_empty)
+import std.vector_indexed (vector_exchange)
+import std.vector_storage (Vector, vector_release_empty)
 
-# Existing owning-vector control. The suffix has its own allocation.
-# The four outcomes are success, split refusal, left refusal and right refusal.
-pub proc edit_owned_halves<T>(root:Vector<T>, mid:word, li:word, ri:word, first:T, second:T, reverse:word, outcome?:word) ok = outcome err =
-  locals suffix:Vector<T>
-  call vector_split_off<T> root mid suffix else refused
-  eq reverse 0 -> left_first right_first
-left_first:
-  call vector_exchange<T> root li first else left_failed
-  call vector_exchange<T> suffix ri second -> edited right_failed
-right_first:
-  call vector_exchange<T> suffix ri second else right_failed
-  call vector_exchange<T> root li first -> edited left_failed
-edited:
-  set outcome 0
-  jump join
-left_failed:
-  set outcome 2
-  jump join
-right_failed:
-  set outcome 3
-join:
-  call vector_append<T> root suffix -> empty join
-empty:
-  call vector_release_empty<T> suffix -> done empty
-done:
-  return ok
-refused:
-  set outcome 1
-  return ok
-end
+fragment Append place dst place suffix
+  retry
+    invoke vector_append dst suffix or retry
+
+fragment Close place suffix
+  retry
+    invoke vector_release_empty suffix or retry
+
+# The suffix has its own allocation. Outcomes are success, split refusal,
+# left refusal and right refusal. Stop at the first refused exchange.
+pub fn edit_owned_halves<T> edit root:Vector<T>, mid li ri:word, edit first second:T, reverse:word -> outcome:word
+  if !try invoke vector_split_off root mid suffix then return 1
+  outcome = 0
+  if reverse == 0
+    if !try invoke vector_exchange root li first then outcome = 2
+    else if !try invoke vector_exchange suffix ri second then outcome = 3
+  else
+    if !try invoke vector_exchange suffix ri second then outcome = 3
+    else if !try invoke vector_exchange root li first then outcome = 2
+  expand Append root suffix
+  expand Close suffix
 
 # Independent suffix owners can be interchanged between same-shaped roots.
-pub proc mix_owned_halves<T>(a:Vector<T>, b:Vector<T>, mid:word) ok = err =
-  locals ar:Vector<T> br:Vector<T> na:word nb:word
-  buffer.len na a
-  buffer.len nb b
-  eq na nb else refused
-  call vector_split_off<T> a mid ar else refused
-  call vector_split_off<T> b mid br else restore
-append_b:
-  call vector_append<T> b ar -> append_a append_b
-append_a:
-  call vector_append<T> a br -> close_ar append_a
-close_ar:
-  call vector_release_empty<T> ar -> close_br close_ar
-close_br:
-  call vector_release_empty<T> br -> done close_br
-done:
-  return ok
-restore:
-  call vector_append<T> a ar -> close_restore restore
-close_restore:
-  call vector_release_empty<T> ar -> refused close_restore
-refused:
-  return err
-end
+pub fn mix_owned_halves<T> edit a b:Vector<T>, mid:word
+  guard a.len == b.len
+  ar := vector_split_off(edit a, mid)?
+  on fail
+    expand Append a ar
+    expand Close ar
+  br := vector_split_off(edit b, mid)?
+  expand Append b ar
+  expand Append a br
+  expand Close ar
+  expand Close br

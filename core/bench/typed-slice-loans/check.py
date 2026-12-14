@@ -53,8 +53,8 @@ def main():
         owned = os.path.relpath(HERE / "owned_halves.vive", out)
         selected = os.path.relpath(HERE / "lexical" / helper, out)
         base = SOURCE.read_text().replace('"owned_halves.vive"', f'"{owned}"')
-        source.write_text(f'import "{selected}" ({entry})\n' +
-                          base.replace("call edit_owned_halves<Duty>", f"call {entry}<Duty>"))
+        source.write_text(f'import "{selected}" ({entry} as edit_halves)\n' +
+                          base.replace("edit_owned_halves as edit_halves, ", ""))
     cc = os.environ.get("CC", "cc")
     rust = os.environ.get("RUSTC", "rustc")
     run = lambda argv, **kw: sp.run(argv, check=True, capture_output=True, **kw)
