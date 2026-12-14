@@ -27,9 +27,7 @@ structure Names where
   swap : String
 
 private def calleeName (target name : String) : String :=
-  match target.splitOn "<" with
-  | _ :: args@(_ :: _) => name ++ "<" ++ String.intercalate "<" args
-  | _ => name
+  name ++ target.dropWhile (· != '<')
 
 inductive EditOwner where
   | child | buffer | cell | slots | view | array (count : Nat) | ownedArray (count : Nat)

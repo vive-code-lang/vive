@@ -38,9 +38,7 @@ structure Request where
 def Request.words (r : Request) := [r.access.op,r.target,r.parent] ++ r.access.bounds ++ r.rest
 
 def renamed (target worker : String) :=
-  match target.splitOn "<" with
-  | _ :: args@(_ :: _) => worker ++ "<" ++ String.intercalate "<" args
-  | _ => worker
+  worker ++ target.dropWhile (· != '<')
 
 def Request.place (r : Request) (n : Names) : Option Child → List String
   | some c => [n.root,c.first,c.count]

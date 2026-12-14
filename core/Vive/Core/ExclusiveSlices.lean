@@ -60,7 +60,8 @@ private def freshPrefix (procs : List Proc) : String := Id.run do
   return base ++ toString used.size ++ "_"
 where
   reserveName (base word : String) (used : Std.HashSet String) : Std.HashSet String :=
-    (word.splitOn base).tail.foldl (init := used) fun seen suffix =>
+    let spelling := word.dropWhile (· != base.get 0)
+    (spelling.splitOn base).tail.foldl (init := used) fun seen suffix =>
       let stop := suffix.posOf '_'
       if stop == suffix.endPos then seen else seen.insert (suffix.extract 0 stop)
 
