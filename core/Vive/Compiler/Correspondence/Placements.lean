@@ -28,10 +28,6 @@ def Place.value (s : Slots) : Place → Result Reference.Value
   | .current i => liveAt s i
   | .vacancy i => liveAt #[] i
 
-def Place.stable (op : Op) : Place → Bool
-  | .current i => Lifetime.stable op (.reg i)
-  | .vacancy _ => true
-
 def PlacesAt (width : Nat) (op : Op) : Place → Place → Prop
   | .current i, .current j => Places width op i j
   | .vacancy i, .current j => i = j ∧ j < width ∧ (op = .drop j ∨ op = .clear j)
@@ -65,12 +61,6 @@ private theorem PlacesAt.value (moves : PlacesAt width op a b) (effect : Perform
   · cases moves
     rfl
 
-private theorem Place.same (h : Place.stable op place = true) (effect : Performs g d policy s op e status t) :
-    Place.value t place = Place.value s place := by
-  cases place with
-  | current i => exact Lifetime.unchanged (key := .reg i) effect h
-  | vacancy i => rfl
-
 def Sends (width : Nat) (g : Checked) (loc : Nat → Place) (i : Nat) : Option Instr → Prop
   | some (.jump j) => loc i = loc j
   | some (.step op y n) => PlacesAt width op (loc i) (loc y) ∧
@@ -82,17 +72,16 @@ instance : Decidable (Sends width g loc i ins) := by
   | none => unfold Sends; infer_instance
   | some op => cases op <;> unfold Sends <;> infer_instance
 
-def Keeps (p : Program) (slot : Place) : Instr → Prop
-  | .step op .. => transfer p.script op = true → Place.stable op slot = true
-  | _ => True
+def Place.Protected (p : Program) (q : CheckedProc) (i : Nat) : Place → Prop
+  | .current k => Lifetime.Preserved p q (.reg k) ∨ ∃ u ∈ p.script.loans, during u i ∧ k = u.saved
+  | .vacancy _ => True
 
-instance : Decidable (Keeps p slot ins) := by cases ins <;> unfold Keeps <;> infer_instance
+instance [DecidablePred (Lifetime.Preserved p q)] : Decidable (Place.Protected p q i loc) := by
+  cases loc <;> unfold Place.Protected <;> infer_instance
 
 abbrev Holds (p : Program) (q : CheckedProc) (first last : Nat) (loc : Nat → Place) :=
   ∀ i ∈ List.range' first (last-first),
-    Sends q.decl.slots.length p.graph loc i (p.read i) ∧
-      ((∀ ins ∈ q.code.toList, Keeps p (loc i) ins) ∨
-        ∃ u ∈ p.script.loans, during u i ∧ loc i = .current u.saved)
+    Sends q.decl.slots.length p.graph loc i (p.read i) ∧ (loc i).Protected p q i
 
 theorem Holds.carried (h : Holds p q first last loc) :
     Carried p q policy first last (fun i slots => Place.value slots (loc i)) := by
@@ -108,12 +97,16 @@ theorem Holds.carried (h : Holds p q first last loc) :
     | false => exact (sent.2 (ran.enabled rfl)).value ran width
     | true => exact sent.1.value ran width
   | insert permitted ran =>
-    obtain ⟨pass,_,_,hit⟩ := emitted_iff.mp permitted
-    obtain ⟨local_,stable⟩ := Bool.and_eq_true_iff.mp pass
-    rcases extra with all|⟨u,mem,at_,slot⟩
-    · exact Place.same (all _ hit local_) ran
-    · apply Place.same _ ran
-      rw [slot]
-      exact of_decide_eq_true stable u (List.mem_append_left _ mem) at_
+    change Place.value b (loc i) = Place.value a (loc i)
+    cases slot : loc i with
+    | vacancy _ => rfl
+    | current k =>
+      rw [slot] at extra
+      apply Lifetime.unchanged (key := .reg k) ran
+      obtain ⟨pass,_,_,hit⟩ := emitted_iff.mp permitted
+      obtain ⟨local_,stable⟩ := Bool.and_eq_true_iff.mp pass
+      rcases extra with all|⟨u,mem,at_,rfl⟩
+      · exact all _ hit local_
+      · exact of_decide_eq_true stable u (List.mem_append_left _ mem) at_
 
 end Vive.Compiler.Correspondence.Frame.Order

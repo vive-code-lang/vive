@@ -173,7 +173,7 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (sites : Indexed.Sites 
     if named : plan.Targets src p i then
       if h : plan.InSequence p i then
         let claims ← Invocation.all p q i plan.signature plan.arguments.inputs
-        let outputs ← CallOutputs.check plan p q i
+        let outputs ← CallOutputs.check plan sites.checks i
         let addr ← Address.check plan i sites
         return ⟨i,got,named,outputs.down,addr.down,h,claims.down⟩
       else throw "argument evaluation can skip or repeat a lexical position"

@@ -39,7 +39,20 @@ def Route (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv : 
   ∃ last, Capture.lookup p.script xs.first = .ok first ∧ Capture.lookup p.script xs.last = .ok last ∧
     Passage p first last ∧ xs.Transfers p q inv sig first last ∧ xs.Released p q inv sig first last
 
-private def transfer (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+def resume (p : Frame.Order.Program) (inv : Invocation) (ok : Bool) : Option Nat := do
+  let .step (.call ..) yes no ← p.read inv.pc | none
+  return if ok then yes else no
+
+def Required (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (ok : Bool) :=
+  ∀ xs first, plan.outputs ok = some xs → resume p inv ok = some first → xs.Route p q inv plan.signature first
+
+abbrev Valid (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) :=
+  ∀ ok, Required plan p q inv ok
+
+section
+variable (p : Frame.Order.Program) (q : CheckedProc) [DecidablePred (Frame.Lifetime.Preserved p q)]
+
+private def transfer (inv : Invocation)
     (sig : Source.Signature) (first last : Nat) (r : CallResult) :
     Result (PLift (∃ d : Delivery, d.Bound p.script inv sig r ∧ d.Valid p q inv first last)) := do
   match found : Delivery.resolve p inv sig first last r with
@@ -48,7 +61,7 @@ private def transfer (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocati
     if h : d.Valid p q inv first last then return ⟨d,Delivery.resolve_bound found,h⟩
     else throw s!"result '{r.formal}' differs on publication to '{r.destination}'"
 
-private def discard (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+private def discard (inv : Invocation)
     (sig : Source.Signature) (first last : Nat) (r : Dropped) :
     Result (PLift (∃ d : Delivery, d.Bound p.script inv sig r.binding ∧ d.Disposed p q first last)) := do
   match found : Delivery.resolve p inv sig first last r.binding with
@@ -57,7 +70,7 @@ private def discard (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
     if h : d.Disposed p q first last then return ⟨d,Delivery.resolve_bound found,h⟩
     else throw s!"unbound result '{r.formal}' lacks disposal"
 
-def route (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+def route (xs : CallOutputs) (inv : Invocation)
     (sig : Source.Signature) (first : Nat) : Result (PLift (xs.Route p q inv sig first)) := do
   match hit : Capture.lookup p.script xs.first with
   | .error e => throw e
@@ -73,17 +86,7 @@ def route (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv : 
         else throw "publication leaves the result interval"
     else throw s!"return reaches position {first} before publication at {pc}"
 
-def resume (p : Frame.Order.Program) (inv : Invocation) (ok : Bool) : Option Nat := do
-  let .step (.call ..) yes no ← p.read inv.pc | none
-  return if ok then yes else no
-
-def Required (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (ok : Bool) :=
-  ∀ xs first, plan.outputs ok = some xs → resume p inv ok = some first → xs.Route p q inv plan.signature first
-
-abbrev Valid (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) :=
-  ∀ ok, Required plan p q inv ok
-
-private def checkRoute (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+private def checkRoute (plan : InvocationPlan) (inv : Invocation)
     (ok : Bool) : Result (PLift (Required plan p q inv ok)) := do
   match pos : resume p inv ok with
   | none => return ⟨by simp [Required,pos]⟩
@@ -94,11 +97,15 @@ private def checkRoute (plan : InvocationPlan) (p : Frame.Order.Program) (q : Ch
       let v ← xs.route p q inv plan.signature first
       return ⟨by simpa [Required,pos,output] using v.down⟩
 
-def check (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) :
-    Result (PLift (Valid plan p q inv)) := do
-  let accept ← checkRoute plan p q inv true
-  let refuse ← checkRoute plan p q inv false
-  return ⟨fun ok => Bool.casesOn ok refuse.down accept.down⟩
+end
+
+def check (plan : InvocationPlan) (checks : Frame.Lifetime.Checks p q) (inv : Invocation) :
+    Result (PLift (Valid plan p q inv)) :=
+  letI := checks.preserved
+  do
+    let accept ← checkRoute p q plan inv true
+    let refuse ← checkRoute p q plan inv false
+    return ⟨fun ok => Bool.casesOn ok refuse.down accept.down⟩
 
 end CallOutputs
 

@@ -784,7 +784,8 @@ fn caller val n:Tick -> out
   let some interval := plan.members[0]? | throw (IO.userError "missing membership test")
   let .call op args := interval.token | throw (IO.userError "missing interval")
   let changed := {interval with token := .call op (args.set! 2 (.literal (op.toSite.token "33") 33))}
-  if (changed.certify (.prepare (Frame.Expansion.source b) q)).isOk then
+  let checks := Frame.Lifetime.Checks.prepare (Frame.Expansion.source b) q
+  if (changed.certify checks).isOk then
     throw (IO.userError "accepted a different upper bound")
   let some guard_ := plan.conditions[0]? | throw (IO.userError "missing condition")
   let .binary t left right := guard_.term | throw (IO.userError "missing disjunction")
@@ -803,13 +804,13 @@ fn caller val n:Tick -> out
   if (Framed.Invocation.all (Frame.Expansion.source b) q inv site.signature [late]).isOk then
     throw (IO.userError "accepted a lexical read after the second operand's edit")
   let early := {site with success := beforeIssue site.success}
-  if (Framed.CallOutputs.check early (Frame.Expansion.source b) q inv).isOk then
+  if (Framed.CallOutputs.check early checks inv).isOk then
     throw (IO.userError "accepted a reply before its value reached the caller's result")
   let some inner := plan.calls.find? (·.target.text == "bump") | throw (IO.userError "missing bump")
   let inv ← IO.ofExcept (inner.call b.script)
   let some refused := inner.failure? | throw (IO.userError "missing refusal")
   let early := {inner with failure? := some (beforeIssue refused)}
-  if (Framed.CallOutputs.check early (Frame.Expansion.source b) q inv).isOk then
+  if (Framed.CallOutputs.check early checks inv).isOk then
     throw (IO.userError "accepted a refusal before disposing of the unbound result")
 
 private def callSyntax := "places: word
