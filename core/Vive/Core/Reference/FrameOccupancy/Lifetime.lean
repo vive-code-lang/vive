@@ -6,62 +6,6 @@ import Vive.Core.Reference.Provider.Prefix
 namespace Vive.Core.Reference.Ownership
 open Machine Destruction
 
-/-- A past disposal remains an observable disposal in both streams. -/
-def Appends (m n : Memory) :=
-  m.released.toList <+: n.released.toList ∧ m.hostReleased.toList <+: n.hostReleased.toList
-
-theorem Appends.same (ids : m.released = n.released) (tokens : m.hostReleased = n.hostReleased) :
-    Appends m n := by simp [Appends,ids,tokens]
-
-theorem Appends.dispose (inv : Inventory) (m : Memory) : Appends m (inv.apply m) :=
-  ⟨⟨inv.owners,by simp [Inventory.apply]⟩,⟨inv.handles,by simp [Inventory.apply]⟩⟩
-
-theorem Appends.trans (a : Appends m n) (b : Appends n r) : Appends m r :=
-  ⟨a.1.trans b.1,a.2.trans b.2⟩
-
-private def stable (m : Memory) (out : Effect) :=
-  m.released = out.mem.released ∧ m.hostReleased = out.mem.hostReleased
-
-private theorem ensured (raw : action = Except.ok out) (h : Result.Ensures (stable m) action) : Appends m out.mem := by
-  unfold Result.Ensures at h
-  exact .same (h _ raw).1 (h _ raw).2
-
-private theorem unchanged_request (policy : RunPolicy) (m : Memory) (n : Nat) :
-    m.released = (Reference.request policy m n).2.released ∧
-      m.hostReleased = (Reference.request policy m n).2.hostReleased := by
-  unfold Reference.request; split <;> exact ⟨rfl,rfl⟩
-
-theorem receipts (raw : runOp policy s m op = .ok out) : Appends m out.mem := by
-  cases op <;> try contradiction
-  case drop =>
-    obtain ⟨v,_,done⟩ := Result.bind_ok raw
-    cases done
-    obtain ⟨_,checked⟩ := inventory_exists v
-    rw [release_inventory checked]
-    exact .dispose _ _
-  case host =>
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
-    cases done
-    exact .same rfl rfl
-  case' destination o => cases o
-  case' object o => cases o
-  case lend =>
-    obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
-    exact .same rfl rfl
-  case restore =>
-    obtain ⟨_,closed,_⟩ := ElementLoan.restored raw
-    rw [closed.frame]
-    exact .same rfl rfl
-  all_goals
-    apply ensured raw
-    simp only [runOp,objectOp,destinationOp,newOwner]
-    repeat' first
-      | intro _
-      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
-      | exact ⟨rfl,rfl⟩
-      | exact unchanged_request _ _ _
-      | split
-
 theorem advance_receipts (ran : advance p policy f stack m = .ok next) : Appends m (memory next) := by
   cases InstructionStep.observed ran with
   | fault site =>
@@ -69,7 +13,7 @@ theorem advance_receipts (ran : advance p policy f stack m = .ok next) : Appends
     obtain ⟨_,done⟩ := fault_inventory p policy f stack m site valid
     cases Except.ok.inj (ran.symm.trans done)
     exact .dispose _ _
-  | op _ raw => exact receipts raw
+  | op _ raw => exact (memory_frame raw).receipts
   | ret => cases stack <;> exact .same rfl rfl
   | call | jump | refused => exact .same rfl rfl
 

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Destinations
-import Vive.Core.Reference.FrameOccupancy.Arena.Other
+import Vive.Core.Reference.FrameOccupancy.Memory
 
 /-! A pool issued at prepare acquires its declared element type. Claims
     preserve the initialized cells, fills add a typed payload, and finish

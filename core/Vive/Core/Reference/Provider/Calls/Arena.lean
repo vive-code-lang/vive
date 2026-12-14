@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.Calls.Check
-import Vive.Core.Reference.FrameOccupancy.Arena.Other
+import Vive.Core.Reference.FrameOccupancy.Memory
 
 /-! When the selected call closure contains no destination operations,
     an ordinary returning invocation preserves every reservation

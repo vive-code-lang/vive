@@ -2,8 +2,7 @@
 import Vive.Core.CopyBytes.Contents
 import Vive.Core.Reference.OctetLifetime.Trim
 import Vive.Core.Reference.Preparation
-import Vive.Core.Reference.Destruction.Inventory
-import Vive.Core.Reference.ElementLoan
+import Vive.Core.Reference.FrameOccupancy.Memory
 
 namespace Vive.Core.Reference.Backing
 open Interleaving (valid)
@@ -88,50 +87,13 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem field.property
     simp_all; omega
 
-private def stable (m : Memory) (out : Effect) := out.mem.regions = m.regions ∧ out.mem.vacantRegions = m.vacantRegions
-
-private theorem ensured (raw : action = Except.ok out) (h : Result.Ensures (stable m) action) : stable m out := by
-  unfold Result.Ensures at h; exact h _ raw
-
-private def regular : Op → Bool
-  | .object _ | .byteStore .. | .restore .. | .lend .. => false
-  | _ => true
-
-private theorem requested (policy : RunPolicy) (m : Memory) (n : Nat) :
-    (Reference.request policy m n).2.regions = m.regions ∧
-      (Reference.request policy m n).2.vacantRegions = m.vacantRegions := by
-  unfold Reference.request; split <;> exact ⟨rfl,rfl⟩
-
-private theorem untouched (raw : runOp policy s m op = .ok out) (other : regular op) : stable m out := by
-  cases op <;> try contradiction
-  case drop =>
-    obtain ⟨v,_,done⟩ := Result.bind_ok raw
-    cases done
-    obtain ⟨_,checked⟩ := Destruction.inventory_exists v
-    rw [Destruction.release_inventory checked]
-    exact ⟨rfl,rfl⟩
-  case host =>
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
-    cases done
-    exact ⟨rfl,rfl⟩
-  case' destination op => cases op
-  all_goals
-    apply ensured raw
-    simp only [runOp,destinationOp,newOwner]
-    repeat' first
-      | intro _
-      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
-      | exact ⟨rfl,rfl⟩
-      | exact requested _ _ _
-      | split
-
 theorem unchanged (raw : runOp policy s m op = .ok out) (ordinary : ∀ obj, op ≠ .object obj)
     (noWrite : ∀ d i v l, op ≠ .byteStore d i v l)
     (safe : ∀ i src n elem edit target, op = .restore src i n elem edit →
       readByteView s i = .ok target → target.region ≠ view.region)
     (before : valid m view) : Unchanged m out.mem view := by
-  by_cases merely : regular op
-  · obtain ⟨data,occupied⟩ := untouched raw merely
+  by_cases merely : Ownership.keepsRegions op
+  · obtain ⟨data,occupied⟩ := (Ownership.memory_frame raw).regions merely
     exact ⟨by simpa only [valid,data,occupied] using before,by rw [data]⟩
   cases op <;> try exact (merely rfl).elim
   all_goals first
@@ -178,19 +140,13 @@ private theorem object (raw : runOp policy s m (.object op) = .ok out) : Extents
     cases finish
     exact change parent.region (object_extent _ _ _ _)
   all_goals
-    suffices left : stable m out by exact .ofRegions left.1 left.2
-    apply ensured raw
-    simp only [runOp,objectOp]
-    repeat' first
-      | intro _
-      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
-      | exact ⟨rfl,rfl⟩
-      | split
+    obtain ⟨data,vacant⟩ := (Ownership.memory_frame raw).regions rfl
+    exact .ofRegions data vacant
 
 theorem extents (raw : runOp policy s m op = .ok out)
     (allocated : op.lend? = none) (retired : op.restore? = none) : Extents m out.mem := by
-  by_cases merely : regular op
-  · obtain ⟨data,vacant⟩ := untouched raw merely
+  by_cases merely : Ownership.keepsRegions op
+  · obtain ⟨data,vacant⟩ := (Ownership.memory_frame raw).regions merely
     exact .ofRegions data vacant
   cases op <;> try exact (merely rfl).elim
   all_goals first
