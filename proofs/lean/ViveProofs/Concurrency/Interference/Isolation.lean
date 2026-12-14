@@ -30,11 +30,10 @@ private theorem recorded (ok : Confluence.record slots op = some f) :
   cases val : readArg slots value <;> simp only [val] at ok
   · contradiction
   split at ok
-  · contradiction
   · rename_i fits
     cases ok
-    simp only [Bool.or_eq_true,decide_eq_true_eq,not_or] at fits
-    exact ⟨_,_,_,rfl,view,Nat.le_of_not_gt fits.1.1⟩
+    exact ⟨_,_,_,rfl,view,fits.1⟩
+  · contradiction
 
 theorem offers {a : Thread} (rights : Hosted.rights p a.frame.proc) (write : a.write = some f) (lane : Fin f.layout.bytes) :
     Hosted.offers p.records a.frame.proc a.frame.slots f.view.region (f.start+lane.val) := by

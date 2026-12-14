@@ -43,7 +43,7 @@ def record (s : Slots) : Op → Option Field
     let v ← (readByteView s dst).toOption
     let i := (← (readArg s pos).toOption).toNat
     let b ← (readArg s word).toOption
-    if i + layout.bytes > v.length || b > layout.maxValue || !v.external then none else some ⟨v,i,b,layout⟩
+    if i + layout.bytes ≤ v.length ∧ b ≤ layout.maxValue ∧ v.external then some ⟨v,i,b,layout⟩ else none
   | _ => none
 
 def Thread.write (f : Thread) : Option Field := do
@@ -59,23 +59,11 @@ private theorem plain_record (pure_ : plain op) : record slots op = none := by c
 private theorem store (ran : runOp policy slots m (.byteStore dst i x layout) = .ok out) (n : Memory) :
     runOp policy slots n (.byteStore dst i x layout) =
       .ok {out with mem := apply n (record slots (.byteStore dst i x layout))} := by
-  obtain ⟨v,view,next⟩ := Result.bind_ok ran
-  obtain ⟨addr,idx,next⟩ := Result.bind_ok next
-  obtain ⟨word,val,_⟩ := Result.bind_ok next
-  by_cases h : addr.toNat + layout.bytes > v.length || word > layout.maxValue || !v.external
-  · simp only [runOp,view,idx,val,bind,Except.bind,h,if_true,pure,Except.pure] at ran ⊢
-    cases ran
-    simp only [record,view,idx,val,Except.toOption,bind,Option.bind,h,if_true]
-    rfl
-  · have room : addr.toNat + layout.bytes ≤ v.length := by
-      have no : ¬addr.toNat + layout.bytes > v.length := fun g => h (by simp [g])
-      omega
-    have fits : word ≤ layout.maxValue := UInt64.not_lt.mp (fun g => h (by simp [g]))
-    have external : v.external := by cases e : v.external <;> simp_all
-    rw [RepeatedStores.run_store_field view idx val room fits external] at ran ⊢
-    cases ran
-    simp only [record,view,idx,val,Except.toOption,bind,Option.bind,if_neg h]
-    rfl
+  obtain ⟨v,addr,word,view,idx,val,_⟩ := RepeatedStores.store_frame ran
+  rw [RepeatedStores.checked_store view idx val] at ran ⊢
+  cases ran
+  simp only [record,view,idx,val,Except.toOption,bind,Option.bind,decide_eq_true_eq]
+  split <;> rfl
 
 theorem transport (ok : primitive op) (ran : runOp policy slots m op = .ok out) (n : Memory) :
     runOp policy slots n op = .ok {out with mem := apply n (record slots op)} := by

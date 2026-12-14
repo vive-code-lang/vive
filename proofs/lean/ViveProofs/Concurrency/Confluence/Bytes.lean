@@ -109,20 +109,20 @@ theorem Field.commute {x y : Field} (ok : x.compatible y) (m : Memory) : x.apply
   exact congrArg (fun r => {m with regions := r}) eq
 
 @[simp] theorem Field.size (x : Field) (m : Memory) : (x.apply m).regions.size = m.regions.size := by
-  simp [Field.apply,RepeatedStores.writeField]
+  simp [Field.apply,RepeatedStores.writeField,ByteRegion.modify]
 
 private theorem Field.missing (x : Field) (absent : ¬x.view.region.valid m.regions) : x.apply m = m := by
   cases tag : x.view.region with
   | immutable _ => simp [tag,ByteRegion.valid] at absent
   | stored id =>
     have missing : ¬id < m.regions.size := by simpa [tag,ByteRegion.valid] using absent
-    simp [Field.apply,RepeatedStores.writeField,tag,ByteRegion.set,Array.set!_eq_setIfInBounds,
+    simp [Field.apply,RepeatedStores.writeField,ByteRegion.modify,tag,ByteRegion.set,Array.set!_eq_setIfInBounds,
       Array.setIfInBounds,missing]
 
 theorem Field.commute_present {x y : Field} {m : Memory} (ok : x.view.region.valid m.regions → x.compatible y) :
     x.apply (y.apply m) = y.apply (x.apply m) := by
   by_cases h : x.view.region.valid m.regions
   · exact Field.commute (ok h) m
-  · rw [x.missing h,x.missing (by simpa [Field.apply,RepeatedStores.writeField] using h)]
+  · rw [x.missing h,x.missing (by simpa [Field.apply,RepeatedStores.writeField,ByteRegion.modify] using h)]
 
 end ViveProofs.Concurrency.Confluence
