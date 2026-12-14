@@ -1,21 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.owned_hash_set (
-  HashSet, HashSetAlgebra, set_insert_if_absent, set_union,
-  set_intersection, set_difference, set_symmetric_difference
-)
+import std.set as members
 
 places: word
-places left right set:HashSet<owner> iter:HashSetAlgebra<owner>
+places left right set:members.Set<owner> iter:members.Algebra<owner>
 
 pub fn key rank -> data:owner
   tail := rank ^ 90
   owner.from data rank tail?
 
 pub fn offer edit set, rank
-  set_insert_if_absent(edit set, key(rank)?)?
+  members.insert_if_absent(edit set, key(rank)?)?
 
 pub fn open take left right, op -> iter ! left right
-  if op == 0 return set_union(move left, move right)?
-  if op == 1 return set_intersection(move left, move right)?
-  if op == 2 return set_difference(move left, move right)?
-  return set_symmetric_difference(move left, move right)?
+  if op == 0 return members.union(move left, move right)?
+  if op == 1 return members.intersection(move left, move right)?
+  if op == 2 return members.difference(move left, move right)?
+  return members.symmetric_difference(move left, move right)?

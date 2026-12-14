@@ -214,6 +214,48 @@ can remain live across all three queries.
 
 [Set operations](set.vive) · [Ordered keys](btree.md)
 
+### Visit a union, intersection or difference
+
+`members.union`, `intersection`, `difference` and `symmetric_difference`
+take both sets and return a `members.Algebra<K>`. They compute each
+result as you visit it. The traversal allocates no new set or keys.
+
+| Operation | Keys visited |
+| --- | --- |
+| `union` | Keys from either set |
+| `intersection` | Keys present in both |
+| `difference` | Left keys absent from the right |
+| `symmetric_difference` | Keys present in only one set |
+
+If both sets hold equal keys in separate allocations, union and
+intersection visit the left resident. Each successful `algebra_next` returns a
+`members.AlgebraVisit<K>`. Read `visit.item.key` and use
+`algebra_visit_close` to recover the iterator before advancing.
+Exhaustion leaves the iterator available.
+
+To recover both inputs in their original order, use
+`left, right = members.algebra_close(move iter)`. You can close early.
+This function consumes both sets and sums each distinct word once,
+wrapping on overflow.
+
+<!-- vive:check -->
+```vive
+import std.set as members
+
+pub fn sum_union(take left right:members.Set<word>) -> total:word
+  iter := members.union(move left, move right)
+  sum := 0
+  while try invoke members.algebra_next(iter, visit)
+    sum +%= visit.item.key
+    on fail drop(visit)
+    iter = members.algebra_visit_close(move visit)?
+  drop iter
+  return sum
+```
+
+The [set algebra workload](../bench/set-algebra/README.md) also
+checks early close and which allocation supplies an equal key.
+
 ### Filter keys in place
 
 A `members.Filter<K>` owns the set during a predicate walk. Each

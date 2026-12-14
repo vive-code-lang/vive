@@ -1,21 +1,18 @@
 import residents (key, offer, open)
-import std.owned_hash_set (
-  HashSet, HashSetVisit, set_init, set_take, set_cursor, set_cursor_next, set_visit_close,
-  set_cursor_close, set_algebra_next, set_algebra_visit_close, set_algebra_close,
-  set_is_subset, set_is_superset, set_is_disjoint
-)
+import std.set as members
+import std.owned_hash_set (HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 
 places: word
-places left right set:HashSet<owner>
+places left right set:members.Set<owner>
 arithmetic wrapping
 
 fn remove_sentinel edit set
   using query := key(8)?
-  using original := set_take(edit set, &query)?
+  using original := members.take(edit set, &query)?
 
 # Remove a sentinel from slot zero. Bit four reinserts into that slot.
 fn build mask reverse -> set
-  set = set_init<owner>(8)?
+  set = members.init<owner>(8)?
   on fail drop(set)
   offer(edit set, 8)?
   for i in ..4
@@ -47,8 +44,8 @@ fn scan edit set, limit, edit h
 
 fn algebra edit left right, op limit, edit h
   iter := open(move left, move right, op)?
-  expand Walk(iter, item, limit, h, set_algebra_next, set_algebra_visit_close, &item.item)
-  if !try invoke set_algebra_close(iter, left, right) then fault()
+  expand Walk(iter, item, limit, h, members.algebra_next, members.algebra_visit_close, &item.item)
+  if !try invoke members.algebra_close(iter, left, right) then fault()
 
 pub fn set_trace a b op limit -> result
   left := build(a, 0)?
@@ -58,9 +55,9 @@ pub fn set_trace a b op limit -> result
   h := 0
   if op < 4 then algebra(edit left, edit right, op, limit, edit h)?
   else if op == 4 then scan(edit left, limit, edit h)?
-  else if op == 5 then h = set_is_subset(&left, &right)
-  else if op == 6 then h = set_is_superset(&left, &right)
-  else h = set_is_disjoint(&left, &right)
+  else if op == 5 then h = members.is_subset(&left, &right)
+  else if op == 6 then h = members.is_superset(&left, &right)
+  else h = members.is_disjoint(&left, &right)
   scan(edit left, 64, edit h)?
   scan(edit right, 64, edit h)?
   drop left
@@ -71,7 +68,7 @@ pub fn set_trace a b op limit -> result
 pub fn abandon_equal op -> result
   iter := open(build(2, 0)?, build(2, 1)?, if op == 0 then 0 else 1)?
   on fail drop(iter)
-  using item := set_algebra_next(move iter)?
+  using item := members.algebra_next(move iter)?
   h := 0
   if !try observe(&item.item, edit h) then fault()
   return h

@@ -1,20 +1,18 @@
 import residents (offer, open)
-import std.owned_hash_set (
-  HashSet, HashSetAlgebraVisit, set_init, set_algebra_next, set_algebra_visit_close, set_algebra_close
-)
+import std.set as members
 
 places: word
 arithmetic wrapping
 
-fn fill n start -> set:HashSet<owner>
-  set = set_init<owner>(n)?
+fn fill n start -> set:members.Set<owner>
+  set = members.init<owner>(n)?
   on fail drop(set)
   mask := n - 1
   for i in ..n
     rank := ((i * 2654435761 + 109) & mask) + start
     offer(edit set, rank)?
 
-fn fold_visit visit:&HashSetAlgebraVisit<owner>, edit sum bits
+fn fold_visit visit:&members.AlgebraVisit<owner>, edit sum bits
   key := &visit.item.key
   score := key[0] * 257 + key[1]
   sum += score
@@ -27,11 +25,11 @@ pub fn algebra_owners_run n mode -> result
   sum := 0
   bits := 0
   count := 0
-  while try invoke set_algebra_next(iter, visit)
+  while try invoke members.algebra_next(iter, visit)
     if !try fold_visit(&visit, edit sum, edit bits) then fault()
     count++
-    if !try invoke set_algebra_visit_close(visit, iter) then fault()
-  if !try invoke set_algebra_close(iter, left, right) then fault()
+    if !try invoke members.algebra_visit_close(visit, iter) then fault()
+  if !try invoke members.algebra_close(iter, left, right) then fault()
   drop left
   drop right
   return (sum * 33 + bits) * 33 + count
