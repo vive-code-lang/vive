@@ -86,6 +86,17 @@ private def checkSelectedFunction (pair : CoreSyntax.Composition.Reference sg cg
     throw <| IO.userError "local worker keyword escaped its loop"
 
 private def checkSelectedFrame (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let worker := "family Build({Op}, {Local}, {Stop}, {Trap}, {Plan}, Name)\n" ++
+    "  pub proc Name(x:word out?:word) ok = out err =\n    {Plan} 16\n    {Local} temp:word\n" ++
+    "    lt x 99 else failed\n    a{Op} temp x 1\n    dup out temp\n    return ok\n" ++
+    "  failed:\n    {Trap}\n  e{Stop}\n  fn helper():word => 3\n" ++
+    "instantiate Build(dd, locals, nd, fault, tabulate, read)\npub fn caller():word => read(8)?\n"
+  discard <| IO.ofExcept (pair.readModule "selected operations" worker)
+  for bad in ["zz{Op}","a{Missing}"] do
+    if (pair.read "selected operations" (worker.replace "a{Op}" bad)).isOk then
+      throw <| IO.userError s!"accepted unresolved operation {bad}"
+  if (pair.readModule "selected operations" (worker.replace "Build(dd," "Build(ddd,")).isOk then
+    throw <| IO.userError "accepted the instantiated instruction addd"
   let text := "family Build({Head}, Kind, Mode, {slot}, {Cell})\n  Kind {Cell} = word\n" ++
     "  pub Mode read<T>(x:T # )\n    {slot}?:T) ok = {slot} err =\n" ++
     "  pub pr{Head} worker(x:{Cell} # )\n    {slot}?:{Cell}) ok = {slot} err =\n" ++

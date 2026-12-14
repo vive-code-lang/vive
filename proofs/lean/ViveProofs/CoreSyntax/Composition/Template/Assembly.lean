@@ -127,10 +127,11 @@ private def region? (outer : Bool) (path hd : String) (rows : List String) : Opt
 private def sibling (hd : String) (rows : List String) :=
   rows.head?.any (fun row => depth row == depth hd)
 
-/-- A physical procedure can place labels and instructions at its
-    header's margin. Its closing row still belongs to the procedure. -/
-private def throughEnd (rows : List String) :=
-  rows.findIdx (fun row => words false row == ["end"]) + 1
+/-- A supplied word alone can spell either `fault` or `end`.
+    The physical frame and its siblings determine the valid split. -/
+private def closings (sg : Rules) (names : Array String) (rows : List String) :=
+  rows.zipIdx.filterMap fun (row,i) =>
+    if Template.Closes sg names (words false row) then some (i+1) else none
 
 /-- After normalizing instruction blocks, a remaining selector governs
     assembly clauses. Read those scopes as for a staged fragment. The
@@ -176,10 +177,9 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
         (sibling hd (xs.drop stop.val) ∧
           Scoped sg cg path false names (raw.takeBody stop.val).source ∧
           Scoped sg cg path false names (xs.drop stop.val)) ∨
-        (let k := throughEnd xs
-         let more := xs.drop k
-         stop.val < k ∧ (raw.takeBody k).WithGroups (Template.Frame sg cg names) ∧
-           (more = [] ∨ sibling hd more ∧ Scoped sg cg path false names more))
+        (∃ k ∈ closings sg names xs,
+          stop.val < k ∧ (raw.takeBody k).WithGroups (Template.Frame sg cg names) ∧
+            (xs.drop k = [] ∨ sibling hd (xs.drop k) ∧ Scoped sg cg path false names (xs.drop k)))
       | none =>
         match selector? path hd outer with
         | some (rule,params) =>
@@ -234,8 +234,13 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
         letI := decideScopes c r path false names n (raw.takeBody stop.val).source
           (by simp [xs,p,Part.heading,raw] at fits; simp [raw,Part.takeBody,Part.source]; simp at h; omega)
         letI := decideScopes c r path false names n (xs.drop stop.val) (by simp; omega)
-        letI := (raw.takeBody (throughEnd xs)).withGroups _ (Template.frame sg r names)
-        letI := decideScopes c r path false names n (xs.drop (throughEnd xs)) (by simp; omega)
+        letI : DecidablePred (fun k : Nat =>
+            stop.val < k ∧ (raw.takeBody k).WithGroups (Template.Frame sg r.rules names) ∧
+              (xs.drop k = [] ∨ sibling hd (xs.drop k) ∧ Scoped sg r.rules path false names (xs.drop k))) :=
+          fun k => by
+            letI := (raw.takeBody k).withGroups _ (Template.frame sg r names)
+            letI := decideScopes c r path false names n (xs.drop k) (by simp; omega)
+            infer_instance
         infer_instance
       · split
         · rename_i rule params _

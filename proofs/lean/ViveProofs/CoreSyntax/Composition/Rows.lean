@@ -44,10 +44,13 @@ theorem original_text (text : String) : printRows (rows text) = text := Text.spl
 
 def active (asm : Bool) (xs : List String) := xs.filter fun s => !(words asm s).isEmpty
 
-def Ended (asm : Bool) (src : List String) (body : List String → Prop) :=
-  ∃ xs last, active asm src = xs ++ [last] ∧ words asm last = ["end"] ∧ body xs
+def Ended (asm : Bool) (src : List String) (body : List String → Prop)
+    (closes : List String → Prop := (· = ["end"])) :=
+  ∃ xs last, active asm src = xs ++ [last] ∧ closes (words asm last) ∧ body xs
 
-def ended (asm src) (p : List String → Prop) (test_ : DecidablePred p) : Decidable (Ended asm src p) := by
+def ended (asm src) (p : List String → Prop) (test_ : DecidablePred p)
+    (closes : List String → Prop := (· = ["end"])) [DecidablePred closes] :
+    Decidable (Ended asm src p closes) := by
   cases rev : (active asm src).reverse with
   | nil =>
     apply isFalse
@@ -55,7 +58,7 @@ def ended (asm src) (p : List String → Prop) (test_ : DecidablePred p) : Decid
     simp [h] at rev
   | cons last rest =>
     letI := test_ rest.reverse
-    refine decidable_of_iff (words asm last = ["end"] ∧ p rest.reverse) ?_
+    refine decidable_of_iff (closes (words asm last) ∧ p rest.reverse) ?_
     exact ⟨fun h => ⟨rest.reverse,last,by simpa using congrArg List.reverse rev,h⟩,by
       rintro ⟨xs,z,e,ok,m⟩
       simp [e] at rev

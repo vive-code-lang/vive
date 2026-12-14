@@ -6,7 +6,9 @@ import ViveProofs.CoreSyntax.Ebnf.StorageProc.Row
 namespace ViveProofs.CoreSyntax.Ebnf.StorageProc
 open Grammar (Rules)
 
-def starts (ws : List String) := ["locals","tabulate","stage"].contains (ws.headD "")
+def directiveHeads := ["locals","tabulate","stage"]
+
+def starts (ws : List String) := directiveHeads.contains (ws.headD "")
 
 def Contents (g : Rules) (rows : List (List String)) :=
   (∀ x ∈ rows.takeWhile starts, Directive g x) ∧ (∀ x ∈ rows.dropWhile starts, Row g x)

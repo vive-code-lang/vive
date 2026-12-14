@@ -3651,10 +3651,12 @@ declaration expansion. Procedure-local loops expand later during lowering.
 A family can also supply `type`, `proc` or `method`. For example,
 `pr{tail} read(x:word out?:word) ok = out err =` introduces a physical
 procedure when `tail` is `oc`. Keep its Core instructions and closing
-`end` in the family. A method ends at its signature. The
-[physical template reader](../../proofs/lean/ViveProofs/CoreSyntax/Composition/Template/Frame.lean)
-derives the supplied keyword and reads the frame using its formal names.
-The prepared grammar checks the instantiated declaration with concrete names.
+`end` in the family. A parameter can also supply an instruction,
+a directive or the closing word. For example, `a{op} out x 1` with
+`op` set to `dd` emits `add out x 1`. A method ends at its signature.
+The [physical template reader](../../proofs/lean/ViveProofs/CoreSyntax/Composition/Template/Frame.lean)
+derives each supplied keyword and checks a Core spelling that fits its
+operands. The prepared grammar checks the actual instantiated words.
 
 When a family parameter holds a complete call, write `match try {read}`
 to select its exit. The [word-span reader](../tests/libraries/word-spans/borrowed.vive)
