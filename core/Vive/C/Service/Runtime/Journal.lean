@@ -28,19 +28,19 @@ structure Growth where
 def Growth.standard : Growth := ⟨2,2,8,70,70⟩
 
 namespace Parser
-open Scalar.Header
+open Read (skip after number)
 
-def growth (ls : List String) : Option Growth := do
-  let ts ← definition ls "static void vive_channel_record" "uint64_t value"
-  let ts ← consume "if (vive_queue.count == vive_queue.capacity) {" ts
-  let .number divisor :: ts ← consume "if (vive_queue.capacity > SIZE_MAX / sizeof *vive_queue.sent /" ts | none
-  let .number overflow :: ts ← consume ") _Exit(" ts | none
-  let .number factor :: ts ← consume "); size_t capacity = vive_queue.capacity ?" ts | none
-  let .number initial :: ts ← consume "* vive_queue.capacity :" ts | none
-  let ts ← consume "; uint64_t *sent = realloc(vive_queue.sent, capacity * sizeof *sent);" ts
-  let .number oom :: ts ← consume "if (!sent) _Exit(" ts | none
-  complete "); vive_queue.sent = sent; vive_queue.capacity = capacity; } vive_queue.sent[vive_queue.count++] = value; }" ts
-  return ⟨divisor,factor,initial,overflow,oom⟩
+def growth (ls : List String) : Option Growth :=
+  functionBody ls "static void vive_channel_record" "uint64_t value" do
+    skip "if (vive_queue.count == vive_queue.capacity) {"
+    let divisor ← after "if (vive_queue.capacity > SIZE_MAX / sizeof *vive_queue.sent /" number
+    let overflow ← after ") _Exit(" number
+    let factor ← after "); size_t capacity = vive_queue.capacity ?" number
+    let initial ← after "* vive_queue.capacity :" number
+    skip "; uint64_t *sent = realloc(vive_queue.sent, capacity * sizeof *sent);"
+    let oom ← after "if (!sent) _Exit(" number
+    skip "); vive_queue.sent = sent; vive_queue.capacity = capacity; } vive_queue.sent[vive_queue.count++] = value;"
+    return ⟨divisor,factor,initial,overflow,oom⟩
 
 end Parser
 

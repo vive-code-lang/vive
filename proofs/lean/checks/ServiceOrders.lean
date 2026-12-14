@@ -166,6 +166,9 @@ run_cmd
   let publication ← IO.FS.readFile "../../core/runtime/publication.h"
   let header ← IO.FS.readFile "../../core/runtime/runtime.h"
   let body ← IO.FS.readFile "../../core/runtime/runtime.c"
+  let duplicate := body ++ "\nuint64_t vv_rt_reserve_private(size_t count) { return 0; }\n"
+  if (Vive.C.Service.Runtime.Banking.certify ⟨header,duplicate⟩ false).isOk then
+    throwError "accepted two definitions of the private range allocator"
   let owners ← Vive.C.RuntimeHeader.read "../../core/runtime"
   discard <| IO.ofExcept (Vive.C.Service.Runtime.Receipts.certify ⟨⟨header,body⟩,owners⟩)
   for mode in [false,true] do

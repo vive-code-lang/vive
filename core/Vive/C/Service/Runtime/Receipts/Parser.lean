@@ -34,11 +34,11 @@ structure Kernel where
 def Kernel.standard : Kernel := ⟨.bank,.epoch,.bank,.epoch,70,70⟩
 
 namespace Parser
-open Scalar (Tokens)
 open Scalar.Header
-open Runtime.Parser (chunk definition)
+open Read (skip after number)
+open Runtime.Parser (chunk functionBody)
 
-private def member : Tokens → Option (Field × Tokens)
+private def member : Read Field
   | .name "bank" :: tail => some (.bank,tail)
   | .name "epoch" :: tail => some (.epoch,tail)
   | _ => none
@@ -51,32 +51,32 @@ private def layout (ls : List String) : Option Unit := do
   let ls ← consume "static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;" ls
   complete "static struct receipt *receipts; static struct receipt **next_receipt = &receipts;" ls
 
-private def push (ls : List String) : Option Nat := do
-  let ts ← definition ls "static void push" "struct vive_node **head, uint64_t value"
-  let ts ← consume "struct vive_node *node = malloc(sizeof *node);" ts
-  let .number fail :: ts ← consume "if (!node) _Exit(" ts | none
-  complete "); *node = (struct vive_node){value, *head}; *head = node; }" ts
-  return fail
+private def push (ls : List String) : Option Nat :=
+  functionBody ls "static void push" "struct vive_node **head, uint64_t value" do
+    skip "struct vive_node *node = malloc(sizeof *node);"
+    let fail ← after "if (!node) _Exit(" number
+    skip "); *node = (struct vive_node){value, *head}; *head = node;"
+    return fail
 
-private def append (ls : List String) : Option (Field × Field × Nat) := do
-  let ts ← definition ls "void vv_rt_record_receipt" "uint64_t bank, uint64_t epoch"
-  let ts ← consume "struct receipt *entry = malloc(sizeof *entry);" ts
-  let .number fail :: ts ← consume "if (!entry) _Exit(" ts | none
-  let (bankField,ts) ← member (← consume "); *entry = (struct receipt){" ts)
-  let (epochField,ts) ← member (← consume "," ts)
-  let ts ← consume ",NULL}; pthread_mutex_lock(&receipt_lock);" ts
-  let ts ← consume "*next_receipt = entry; next_receipt = &entry->next;" ts
-  complete "pthread_mutex_unlock(&receipt_lock); }" ts
-  return (bankField,epochField,fail)
+private def append (ls : List String) : Option (Field × Field × Nat) :=
+  functionBody ls "void vv_rt_record_receipt" "uint64_t bank, uint64_t epoch" do
+    skip "struct receipt *entry = malloc(sizeof *entry);"
+    let fail ← after "if (!entry) _Exit(" number
+    let bankField ← after "); *entry = (struct receipt){" member
+    let epochField ← after "," member
+    skip ",NULL}; pthread_mutex_lock(&receipt_lock);"
+    skip "*next_receipt = entry; next_receipt = &entry->next;"
+    skip "pthread_mutex_unlock(&receipt_lock);"
+    return (bankField,epochField,fail)
 
-private def collect (ls : List String) : Option (Field × Field) := do
-  let ts ← definition ls "void vv_rt_collect_receipts" "struct vive_row *rows, size_t count"
-  let ts ← consume "while (receipts) { struct receipt *entry = receipts; receipts = entry->next;" ts
-  let ts ← consume "for (size_t i = 0; i < count; ++i) {" ts
-  let (key,ts) ← member (← consume "if (rows[i].bank == entry->" ts)
-  let (value,ts) ← member (← consume ") { push(&rows[i].receipts, entry->" ts)
-  complete "); break; } } free(entry); } next_receipt = &receipts; }" ts
-  return (key,value)
+private def collect (ls : List String) : Option (Field × Field) :=
+  functionBody ls "void vv_rt_collect_receipts" "struct vive_row *rows, size_t count" do
+    skip "while (receipts) { struct receipt *entry = receipts; receipts = entry->next;"
+    skip "for (size_t i = 0; i < count; ++i) {"
+    let key ← after "if (rows[i].bank == entry->" member
+    let value ← after ") { push(&rows[i].receipts, entry->" member
+    skip "); break; } } free(entry); } next_receipt = &receipts;"
+    return (key,value)
 
 def read (text : Banking.Source) : Option Kernel := do
   let lines ← Banking.Parser.lines text true

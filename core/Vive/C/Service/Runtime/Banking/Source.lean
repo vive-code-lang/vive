@@ -16,26 +16,22 @@ structure Source where
 
 namespace Parser
 open Scalar.Header
+open Read (skip)
 
 private def layout (ls : List String) (mode : Bool) : Option Unit := do
-  let ts ← Runtime.Parser.chunk ls "struct vive_bank_pair {"
-  complete "struct vive_bank_pair { size_t pending; uint64_t first; };" ts
-  let ts ← Runtime.Parser.chunk ls "struct vive_row {"
-  let ts ← consume "struct vive_row { union { uint64_t word; struct { uint64_t *cells; uint64_t length;" ts
-  let ts ← if mode then consume "uint64_t epoch;" ts else some ts
-  let ts ← consume "} owner; } v; uint64_t bank; uint64_t next; struct vive_node *saved;" ts
-  let ts ← if mode then consume "struct vive_node *receipts;" ts else some ts
-  complete "};" ts
+  complete "struct vive_bank_pair { size_t pending; uint64_t first; };" (← Runtime.Parser.chunk ls "struct vive_bank_pair {")
+  let row : Read Unit := do
+    skip "struct vive_row { union { uint64_t word; struct { uint64_t *cells; uint64_t length;"
+    if mode then skip "uint64_t epoch;"
+    skip "} owner; } v; uint64_t bank; uint64_t next; struct vive_node *saved;"
+    if mode then skip "struct vive_node *receipts;"
+    skip "};"
+  Read.complete row (← Runtime.Parser.chunk ls "struct vive_row {")
 
 def units (text : Source) (mode : Bool) : Option (List String × List String) := do
-  let define := [("VIVE_OBSERVE",if mode then "1" else "0")]
-  let settings : C.Preprocessor.Settings := {builtin := fun _ => none}
-  let header ← C.Preprocessor.selectFrom settings define text.header
-  let guards := ("VIVE_NATIVE_RUNTIME_H","")::define
-  guard (header.macros == guards && header.names == guards.map Prod.fst)
+  let header ← Runtime.Parser.active text.header mode (some "VIVE_NATIVE_RUNTIME_H")
   layout header.lines mode
-  let body ← C.Preprocessor.selectFrom settings define text.body
-  guard (body.macros == define && body.names == define.map Prod.fst)
+  let body ← Runtime.Parser.active text.body mode
   let includes := body.includes.map Prod.fst
   guard (includes.contains "\"runtime.h\"" && includes.contains "<stdatomic.h>" && includes.contains "<pthread.h>")
   return (header.lines,body.lines)

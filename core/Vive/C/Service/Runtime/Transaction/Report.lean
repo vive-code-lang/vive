@@ -14,8 +14,8 @@ namespace Vive.C.Service.Runtime.Transaction
 open Vive.Runtime.Service (RunOptions)
 
 namespace Parser
-open Scalar.Header
-open Runtime.Parser (definition literal literals)
+open Read (skip after)
+open Runtime.Parser (functionBody literal literals)
 
 private def identity (format : String) : Option Nat := do
   let start := "{\"id\":"
@@ -31,15 +31,15 @@ def reporter (mode : Bool) (ls : List String) : Option (Option Nat) := do
   if !mode then
     guard (!(ls.any (·.startsWith name)))
     return none
-  let ts ← definition ls name "void" literals
-  let (begin_,ts) ← literal (← consume "printf(" ts)
-  guard (begin_ == ",\"transaction\":{\"applied\":%u,\"receipts\":[")
-  let (mid,ts) ← literal (← consume ",vive_txn_applied); if (vive_txn_receipt) printf(" ts)
-  let id_ ← identity mid
-  let (end_,ts) ← literal (← consume ",vive_txn_receipt); fputs(" ts)
-  guard (end_ == "]}")
-  complete ",stdout); }" ts
-  return some id_
+  functionBody ls name "void" (tokenize := literals) do
+    let begin_ ← after "printf(" literal
+    guard (begin_ == ",\"transaction\":{\"applied\":%u,\"receipts\":[")
+    let mid ← after ",vive_txn_applied); if (vive_txn_receipt) printf(" literal
+    let some id_ := identity mid | failure
+    let end_ ← after ",vive_txn_receipt); fputs(" literal
+    guard (end_ == "]}")
+    skip ",stdout);"
+    return some id_
 end Parser
 
 end Vive.C.Service.Runtime.Transaction
