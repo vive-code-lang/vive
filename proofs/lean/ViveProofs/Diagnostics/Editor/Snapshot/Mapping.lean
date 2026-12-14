@@ -40,7 +40,8 @@ theorem resolved (run : Returned (Snapshot.resolve base choices req site bundled
   split at run <;> obtain ⟨eq,_⟩ := given.mp run <;> cases (Prod.mk.inj eq).1
   all_goals exact ⟨⟨rfl,rfl,rfl⟩,.unchanged rfl rfl⟩
 
-theorem Update.edge {x y : Snapshot} (h : Update x y) (deps) : Update x {y with dependencies := deps} :=
+theorem Update.edge {x y : Snapshot} (h : Update x y) (deps) {library?} :
+    Update x {y with dependencies := deps, library?} :=
   ⟨⟨h.1.index,h.1.source,h.1.lexical⟩,h.2.added,h.2.prepared⟩
 
 end Capture

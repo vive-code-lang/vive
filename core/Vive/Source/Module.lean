@@ -18,6 +18,8 @@ structure ImportContext where
 
 structure Snapshot extends Files where
   seen : Std.HashSet String := {}
+  /-- Resolve the installation on the first standard import in this capture. -/
+  library? : Option System.FilePath := none
 
 def Snapshot.resolve (input : Snapshot) (choices : Implementations)
     (requested : System.FilePath) (site : Option String) (bundled : Option Surface.ModuleGraph.ResolvedFile := none) :
@@ -69,12 +71,13 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
       input := {input with dependencies := deps}
       continue
     let site := some (importSite key dep.line)
-    let request ← if dep.standard then do
-      pure ((← Surface.ModuleGraph.library) / dep.label)
-    else pure (importPath path preamble.owner? dep).2
+    let (request,library?) ← if dep.standard then do
+      let root ← input.library?.elim Surface.ModuleGraph.library pure
+      pure (root / dep.label,some root)
+    else pure ((importPath path preamble.owner? dep).2,input.library?)
     let (resolved,child) ← input.resolve choices request site
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
-    input ← Snapshot.visit child {resolved with dependencies := deps} supplied choices {site}
+    input ← Snapshot.visit child {resolved with dependencies := deps, library?} supplied choices {site}
   return input
 partial_fixpoint
 

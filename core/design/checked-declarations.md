@@ -95,7 +95,9 @@ VIVE_LIBRARY_ROOT=.. lake env lean --run tools/declarations.lean examples/resour
 
 When invoking Lean directly from `core/`, set `VIVE_LIBRARY_ROOT` to the
 checkout root so the loader can find the standard library.
-The Surface query commands supply the location automatically.
+The Surface query commands supply the location automatically. The first
+standard file import in a snapshot locates the library. Later imports in
+that snapshot reuse the directory and still resolve each file separately.
 
 For [file queries](../Vive/Core/Declarations/Projection.lean), import
 `Vive.Core.Declarations` in Lean. Use `fromFile path` for the public view
