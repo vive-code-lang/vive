@@ -110,13 +110,16 @@ impl Read<u16> for T
   get = T_value
 impl Read<T> for Row
   get = point
-fn next<T>(p:&T):word => word(Read.get<T,u16>(p)? +% 1)
+fn next<T>(p:&T):word
+  expected := word(Read.get<T,u16>(p)? +% 1)
+  guard expected == word(Read.get(p)? +% u16(1))
+  return expected
 fn score<T:integer>(row:Row, n:T):word
   p := row.get()?
   return word(p.value()?) + next(&p)? + word(p.get()? +% 1) + word(n)
 pub fn select_point(seed:word):word => score<word>(Row(T(65535)),seed)?
 """)
-    reject(work, shadow.read_text().replace("Read.get<T,u16>(p)", "Read.get(p)"), "cannot infer the result type")
+    reject(work, shadow.read_text().replace("u16(1)", "1"), "no implementation for 'Read_get<T,word>'")
     private = HERE / "private.vive"
     closure = HERE / "closure.vive"
     implement = HERE / "implement.vive"
