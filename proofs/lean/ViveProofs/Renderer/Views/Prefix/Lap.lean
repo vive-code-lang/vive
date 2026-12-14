@@ -12,30 +12,30 @@ variable (h : At a s d hi i z) (b : UInt8)
 include h
 
 theorem At.fork (fork : p.start ≠ .carry) :
-    Trace w 1 ⟨a.take.success,sampled a s b,m⟩
+    ScalarTrace w 1 ⟨a.take.success,sampled a s b,m⟩
       (.running ⟨if i = 0 then a.branch.special else a.branch.regular,sampled a s b,m⟩) := by
   have f := a.fork
   simp only [Branch.fork,if_neg fork] at f
   rcases f.1 with right | left
   · have eq := test_eq (h.read b.toUInt64).index (eval_literal (word_range 0))
-    exact run right rfl (by simp [Block.eval,Plan.zero,eq])
+    exact ScalarTrace.one right rfl (by simp [Block.eval,Plan.zero,eq])
   · have eq := test_eq (eval_literal (word_range 0)) (h.read b.toUInt64).index
-    exact run left rfl (by simp [Block.eval,Plan.zeroLeft,eq,eq_comm])
+    exact ScalarTrace.one left rfl (by simp [Block.eval,Plan.zeroLeft,eq,eq_comm])
 
 private theorem At.compute :
-    Trace w 2 ⟨a.branch.regular,sampled a s b,m⟩
+    ScalarTrace w 2 ⟨a.branch.regular,sampled a s b,m⟩
       (.running ⟨a.branch.join_,slot (combined a s z b) a.fields.state (byte (p.eval z b.toUInt64)),m⟩) :=
-  (run a.reduce rfl (h.combine b)).then_ (run a.mask rfl (h.mask b))
+  (ScalarTrace.one a.reduce rfl (h.combine b)).then_ (ScalarTrace.one a.mask rfl (h.mask b))
 
 theorem At.middle :
-    Trace w (p.cost w i-6) ⟨a.take.success,sampled a s b,m⟩ (.running ⟨a.finish,kept a s i z b,m⟩) := by
+    ScalarTrace w (p.cost w i-6) ⟨a.take.success,sampled a s b,m⟩ (.running ⟨a.finish,kept a s i z b,m⟩) := by
   have f := a.fork
   by_cases pre : p.start = .carry
   · simp only [Branch.fork,if_pos pre] at f
     simpa [kept,reset,update,Plan.cost,pre,f.1,f.2] using h.compute b (m:=m)
   · simp only [Branch.fork,if_neg pre] at f
     have branch := h.fork b pre (m:=m)
-    have first_ := run (m:=m) f.2.1 rfl (h.first b)
+    have first_ := ScalarTrace.one (m:=m) f.2.1 rfl (h.first b)
     have other := h.compute b (m:=m)
     have order : p.firstJumps w = (a.branch.join_ == a.finish) := by simp [Plan.firstJumps,a.proposed]
     by_cases direct : a.branch.join_ = a.finish
@@ -59,7 +59,7 @@ def advance (a : Shape w p) (s : Slots) (i z : UInt64) (x : UInt8) :=
 
 theorem At.lap (lt : i < hi) (fit : i < d.len) (load : d.load? m i = some b)
     (store : d.store? m i (update p (i==0) z b.toUInt64).toUInt8 = some out) :
-    Trace w (p.cost w i) ⟨p.fallback,s,m⟩ (.running ⟨p.fallback,advance a s i z b,out⟩) := by
+    ScalarTrace w (p.cost w i) ⟨p.fallback,s,m⟩ (.running ⟨p.fallback,advance a s i z b,out⟩) := by
   have arg (plain : p.start = .carry) :
       value (lookup w.vars (kept a s i z b)) (p.masked a.tmp) = some (update p (i==0) z b.toUInt64) := by
     have hit : readWord (kept a s i z b) a.fields.work = some (part p z b) := by

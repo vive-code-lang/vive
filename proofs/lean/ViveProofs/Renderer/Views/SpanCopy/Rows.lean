@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.SpanCopy.Operands
-import ViveProofs.Renderer.Views.Relocate.Trace
+import ViveProofs.Renderer.Views.ScalarTrace
 
 /-! A scalar iteration reads from the current input heap,
     writes the byte to the destination and increments its cursor.
@@ -12,7 +12,6 @@ open C.Views.Lanes (word)
 open Paint (slot)
 variable {w : Worker} {p : Plan} {a : Template w p} {s : Slots} {j : Job} {i : UInt64}
 
-open Relocate (Sequence)
 variable {b : UInt8} {m out : Heap} {n k : Nat}
 
 private def frame (a : Template w p) (label : String) (s : Slots) (j : Job) (i : UInt64) (b : UInt8)
@@ -71,19 +70,19 @@ private theorem move (h : At a s j (j.index k)) (span : Room j n) (lt_ : k < n) 
 
 private theorem pathway (h : At a s j (j.index k)) (span : Room j n) (lt_ : k < n) (visit_ : Visit j k m b out)
     (path_ : Path a final l ph ed len) (ok : Fits a ed) :
-    Sequence w len (frame a l s j (j.index k) b ed ph m out)
-      ⟨p.fallback,publish a final s j (j.index k) b,out⟩ := by
+    ScalarTrace w len (frame a l s j (j.index k) b ed ph m out)
+      (.running ⟨p.fallback,publish a final s j (j.index k) b,out⟩) := by
   induction path_ with
-  | done => exact .stop
+  | done => exact .done
   | @more l _ ph _ _ _ _ _ hit row tail_ ih =>
-    refine .next ?_ (by cases row <;> rfl) (move h span lt_ visit_ ok row) (ih ?_)
+    refine (ScalarTrace.one ?_ (by cases row <;> rfl) (move h span lt_ visit_ ok row)).then_ (ih ?_)
     · cases ph <;> exact hit
     · cases row with
       | address _ _ at_ | sample _ _ at_ => exact ok.add at_
       | _ => exact ok
 
 abbrev Tour (w : Worker) (p : Plan) (s : Slots) (m : Heap) (n : Nat) (t : Slots) (out : Heap) :=
-  Sequence w n ⟨p.fallback,s,m⟩ ⟨p.fallback,t,out⟩
+  ScalarTrace w n ⟨p.fallback,s,m⟩ (.running ⟨p.fallback,t,out⟩)
 
 theorem once (c : Shape w p) (h : At c.slots s j (j.index k)) (span : Room j n) (lt_ : k < n) (visit_ : Visit j k m b out) :
     Tour w p s m c.length (publish c.slots c.edits s j (j.index k) b) out :=

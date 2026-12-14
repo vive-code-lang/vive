@@ -13,48 +13,48 @@ abbrev ticks (p : Plan) := if p.start = .carry then 4 else 5
 
 private theorem enough : 4 ≤ ticks p := by unfold ticks; split <;> omega
 
-private theorem fault (hit : w.fetch l = some b) (kind : simple b) (undef : b.eval w.vars s m = none) :
-    Trace w 1 ⟨l,s,m⟩ .undefined :=
+private theorem fault (hit : w.fetch l = some b) (kind : scalarRow b) (undef : b.eval w.vars s m = none) :
+    ScalarTrace w 1 ⟨l,s,m⟩ .undefined :=
   .finish hit kind (by simp [step,hit,undef]) (by intros; simp)
 
 variable (h : At a s d hi i z)
 include h
 
 private theorem At.reading (lt : i < hi) :
-    Trace w 2 ⟨p.fallback,s,m⟩ (.running ⟨a.read,s,m⟩) := by
+    ScalarTrace w 2 ⟨p.fallback,s,m⟩ (.running ⟨a.read,s,m⟩) := by
   have hd := h.header (m:=m)
   rw [if_pos lt] at hd
   exact hd.then_ (jump a.enter)
 
 private theorem At.missed (lt : i < hi) (no : a.check = none) (bad : d.load? m i = none) :
-    Trace w 3 ⟨p.fallback,s,m⟩ .undefined := by
+    ScalarTrace w 3 ⟨p.fallback,s,m⟩ .undefined := by
   obtain ⟨⟨v,idx⟩,load⟩ := a.takes
   exact (h.reading lt).then_ (fault a.load rfl (by
     simp [Block.eval,C.Views.access,enabled,no,idx,integer h.index,load,v,h.input,bad]))
 
 private theorem At.refused (lt : i < hi) (yes : a.check ≠ none) (outside : ¬ i < d.len) :
-    Trace w 4 ⟨p.fallback,s,m⟩ (.returned false s m) := by
+    ScalarTrace w 4 ⟨p.fallback,s,m⟩ (.returned false s m) := by
   obtain no | ⟨guard_,fail,ret⟩ := a.guarded
   · contradiction
   have disabled : enabled (lookup w.vars s) a.check = some false := by
     simp [enabled,guard_,Plan.within,test_lt h.index (sizeField h.input),outside]
-  have miss : Trace w 1 ⟨a.read,s,m⟩ (.running ⟨a.fail,s,m⟩) :=
-    run a.load rfl (by simp [Block.eval,C.Views.access,disabled,fail])
+  have miss : ScalarTrace w 1 ⟨a.read,s,m⟩ (.running ⟨a.fail,s,m⟩) :=
+    ScalarTrace.one a.load rfl (by simp [Block.eval,C.Views.access,disabled,fail])
   exact ((h.reading lt).then_ miss).then_ (returned ret)
 
 private theorem At.complete (stop : ¬ i < hi) (put : putWord w.vars s a.result z = some after_) :
-    Trace w 3 ⟨p.fallback,s,m⟩ (.returned true after_ m) := by
+    ScalarTrace w 3 ⟨p.fallback,s,m⟩ (.returned true after_ m) := by
   have hd := h.header (m:=m)
   rw [if_neg stop] at hd
-  have leave_ : Trace w 1 ⟨a.stop,s,m⟩ (.running ⟨a.done,after_,m⟩) :=
-    run a.leave_ rfl (by simp [Block.eval,integer h.seed,put])
+  have leave_ : ScalarTrace w 1 ⟨a.stop,s,m⟩ (.running ⟨a.done,after_,m⟩) :=
+    ScalarTrace.one a.leave_ rfl (by simp [Block.eval,integer h.seed,put])
   exact (hd.then_ leave_).then_ (returned a.ret)
 
 private theorem At.overwrite (nz : i ≠ 0) (lt : i < hi) (read : d.load? m i = some b)
     (allowed : a.check = none ∨ i < d.len) :
-    Trace w (ticks p) ⟨p.fallback,s,m⟩ (.running ⟨a.maskAt,combined a s z b,m⟩) := by
+    ScalarTrace w (ticks p) ⟨p.fallback,s,m⟩ (.running ⟨a.maskAt,combined a s z b,m⟩) := by
   have loaded := h.load lt b read allowed
-  have calc_ := run a.reduce rfl (h.combine (l:=a.maskAt) (m:=m) b)
+  have calc_ := ScalarTrace.one a.reduce rfl (h.combine (l:=a.maskAt) (m:=m) b)
   unfold ticks
   split
   · rename_i yes
@@ -76,7 +76,7 @@ include h
 
 theorem residual (k : At a t d hi i z) (eq : ExceptAt (scratch a) s t) (valid : Lanes.Readable d m)
     (nz : i ≠ 0) (result_ : word? w.vars a.result = some idx) :
-    ∃ n left right, Trace w n ⟨p.fallback,s,m⟩ left ∧
+    ∃ n left right, ScalarTrace w n ⟨p.fallback,s,m⟩ left ∧
       C.Views.Prefix.tail w ⟨p.fallback,t,m⟩ (ticks p) = (n,right) ∧ Exit w.params.length left right := by
   have bound := enough (p:=p)
   by_cases below : i < hi

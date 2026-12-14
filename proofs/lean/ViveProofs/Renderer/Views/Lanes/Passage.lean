@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Lanes.Rows
-import Vive.C.Views.Worker.Passage
+import ViveProofs.Renderer.Views.ScalarTrace
 
 /-! A successful group follows one complete scalar cycle per byte.
     The final slot values equal one publication of the last sampled
@@ -9,19 +9,9 @@ namespace ViveProofs.Renderer.Views.Lanes
 open Vive C.Views C.Views.Lanes
 variable {w : Worker} {p : Plan} {s t : Slots} {i end_ len : UInt64} {a : Descriptor} {heap : Heap}
 
-open C.Views.Program (Passage ClosedAt advance)
+open C.Views.Program (Passage advance)
 variable {get : C.Views.Program.Resolver}
 variable {k : Shape w p} {x : UInt8}
-
-private theorem closed (action : C.Views.Lanes.Action p select state b next lbl) (hit : w.fetch l = some b) : ClosedAt get w l := by
-  intro call_ eq
-  rw [hit] at eq
-  cases action <;> cases eq
-
-private theorem advanced (action : C.Views.Lanes.Action p select state b next lbl) (hit : w.fetch l = some b)
-    (eval : b.eval w.vars data heap = some (.running f)) :
-    advance get w ⟨l,data,heap⟩ ks = .go w f ks := by
-  cases action <;> simp [advance,hit,C.Views.Program.ordinary,C.Views.step,eval]
 
 abbrev Tour (get : Program.Resolver) (w : Worker) (ks : List Program.Saved) (heap : Heap) (p : Plan) (n : Nat) (s t : Slots) :=
   Passage get Packed.portable n (.go w ⟨p.fallback,s,heap⟩ ks) (.go w ⟨p.fallback,t,heap⟩ ks)
@@ -33,9 +23,8 @@ theorem path {k : Layout w p} {finish : String × Phase} (h : At k s a i end_) (
   induction chain with
   | done => exact .done
   | more hit op _ ih =>
-    apply Passage.step (closed op hit)
-    rw [advanced op hit (move h span fit read ok op)]
-    exact ih
+    have one := ScalarTrace.one hit (by cases op <;> rfl) (move h span fit read ok op)
+    exact one.pass.then_ ih
 
 theorem opens (rows : C.Views.Lanes.Path w p select (dst,.advanced) l .enter n) :
     advance get w ⟨l,s,heap⟩ ks = Program.ordinary get w ⟨l,s,heap⟩ ks := by

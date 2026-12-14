@@ -49,7 +49,7 @@ theorem replay (take : j.test p.minimum) (ready : Covered j.view base m) :
     obtain ⟨x,read⟩ := live.load (within room.src lt)
     have path := iterations a room j.skip (Nat.le_of_lt lt) has
     have final_ := (active a (last:=valueOf c s o) lt).then_ (front a room lt read)
-    have chain := (path.then_ final_).passage (find := find) (ks:=ks)
+    have chain := (path.then_ final_).pass (find := find) (ks:=ks)
     have len : p.front+1+7*j.skip = p.cost j + 1 := by simp [Plan.cost,part_]; omega
     refine ⟨_,lastLane a part_ room lt has read,?_⟩
     simpa only [point,a.initial,Route.label,len] using chain

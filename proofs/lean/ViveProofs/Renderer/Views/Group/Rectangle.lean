@@ -47,7 +47,7 @@ theorem rectangle (ok : RectangleCheck f pc plan) :
     unfold C.Views.Rectangle.gate at first
     simp only [advance,first] at rest
     unfold frame at on run
-    simp only [openRectangle,on,run,Nat.add_sub_cancel]
+    simp only [openRectangle,C.Views.Program.guarded,on,run,Nat.add_sub_cancel]
     exact .deliver rest .same
 
 end ViveProofs.Renderer.Views.Group

@@ -14,7 +14,7 @@ theorem dispatch (h : At a s d hi i z) (back : 0 < d.len.toNat → ∃ q, Covere
     (result_ : word? w.vars a.result = some dest) (enabled : Bool) :
     p.run w ⟨loc,s,m⟩ enabled = some none ∨
       ∃ k left right, p.run w ⟨loc,s,m⟩ enabled = some (some (k+1,right)) ∧
-        Trace w (k+1) ⟨p.fallback,s,m⟩ left ∧ Exit w.params.length left right := by
+        ScalarTrace w (k+1) ⟨p.fallback,s,m⟩ left ∧ Exit w.params.length left right := by
   let n := (p.window.count i hi d.len).toNat / 16
   unfold Plan.run
   simp only [integer h.index,integer h.limit,bind,Option.bind]

@@ -37,7 +37,7 @@ private theorem zero (room : Space i hi d.len k) : ((cursor i k) == 0) = (i == 0
   · rintro ⟨rfl,rfl⟩; rfl
 
 abbrev Circuit (_a : Shape w p) (n : Nat) (s t : Slots) (m out : Heap) :=
-    Trace w n ⟨p.fallback,s,m⟩ (.running ⟨p.fallback,t,out⟩)
+    ScalarTrace w n ⟨p.fallback,s,m⟩ (.running ⟨p.fallback,t,out⟩)
 
 private theorem visited (allow : p.eligible i z) (room : Space i hi d.len 16) (valid : Covered d q m)
     (h : At a s d hi i z) (fit : k ≤ 16) :

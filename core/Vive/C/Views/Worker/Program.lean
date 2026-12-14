@@ -67,16 +67,18 @@ def increment (w : Worker) (f : Frame) (stack : List Saved) (i : Iteration.Incre
   | some (l,s) => .go w ⟨l,s,f.heap⟩ stack
   | none => .undefined
 
+abbrev update (w : Worker) (stack : List Saved) : Status → Next
+  | .running f => .go w f stack
+  | .returned ok s m => leave ok s m stack
+  | .undefined => .undefined
+
 def ordinary (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
   | some (.increment i) => increment w f stack i
   | some (.calculation d) => calculate d w f stack
   | some (.product p) => first p w f stack
   | some (.call site) => (enter find site w f.slots f.heap stack).getD .undefined
-  | _ => match step w f host with
-    | .running f => .go w f stack
-    | .returned ok s m => leave ok s m stack
-    | .undefined => .undefined
+  | _ => update w stack (step w f host)
 
 def inside (w : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match c.step w.vars f host with
@@ -84,18 +86,25 @@ def inside (w : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved) (h
   | some (next,none) => .go w next stack
   | none => .undefined
 
-def startLoop (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host)
-    (loop : Counted.Loop) (opened : Option (Option Counted.Cursor)) : Next :=
+section
+variable (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host)
+
+/-- A preheader can fail to read its operands, resume the scalar
+    fallback, or take a shortcut with the captured inputs. -/
+@[inline] def guarded (fallback : String) (opened : Option (Option α)) (take : α → Next) : Next :=
   match opened with
   | none => .undefined
-  | some none => ordinary find w {f with label := loop.gate.no} stack host
-  | some (some c) => inside w {f with label := loop.head} c stack host
+  | some none => ordinary find w {f with label := fallback} stack host
+  | some (some job) => take job
 
-def paint (w : Worker) (f : Frame) (c : Paint.Cursor) (ks : List Saved) : Next :=
+def startLoop (loop : Counted.Loop) (opened : Option (Option Counted.Cursor)) : Next :=
+  guarded find w f stack host loop.gate.no opened fun c => inside w {f with label := loop.head} c stack host
+
+def paint (w : Worker) (f : Frame) (c : Paint.Cursor) (stack : List Saved) : Next :=
   match c.next w.vars f.slots f.heap with
   | none => .undefined
-  | some (.more next heap) => .painting w {f with heap} next ks
-  | some (.done dst slots heap) => .go w ⟨dst,slots,heap⟩ ks
+  | some (.more next heap) => .painting w {f with heap} next stack
+  | some (.done dst slots heap) => .go w ⟨dst,slots,heap⟩ stack
 
 /-- Charge a fused branch the cost of its corresponding labeled
     instructions. The result is resumed when the budget covers them. -/
@@ -103,35 +112,26 @@ def pause (f : Frame) (resume : Next) : Nat → Next
   | 0 => resume
   | n+1 => .delayed f resume n
 
-def delay (w : Worker) (f : Frame) (ks : List Saved) := pause f (.go w f ks)
+def delay (w : Worker) (f : Frame) (stack : List Saved) := pause f (.go w f stack)
 
-def openMap (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Mapping.Plan) : Next :=
-  match p.open? w.vars f.slots with
-  | none => .undefined
-  | some none => ordinary find w {f with label := p.fallback} stack host
-  | some (some job) =>
+def openMap (p : Mapping.Plan) : Next :=
+  guarded find w f stack host p.fallback (p.open? w.vars f.slots) fun job =>
     let ended := p.finish find host job w f
     match ended.result with
     | none => pause f .undefined (ended.steps-1)
     | some (ok,target) => pause target (leave ok target.slots target.heap stack) (ended.steps-1)
 
-def openRectangle (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Rectangle.Plan) : Next :=
-  match p.open? w.vars f.slots with
-  | none => .undefined
-  | some none => ordinary find w {f with label := p.fallback} stack host
-  | some (some j) =>
+def openRectangle (p : Rectangle.Plan) : Next :=
+  guarded find w f stack host p.fallback (p.open? w.vars f.slots) fun j =>
     let run := p.run find w f j
     pause f (run.result.elim .undefined fun end_ => .go w end_ stack) (run.steps-1)
 
-def openAffine (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Affine.Loop) : Next :=
-  match p.toGuard.open? w.vars f.slots with
-  | none => .undefined
-  | some none => ordinary find w {f with label := p.fallback} stack host
-  | some (some n) =>
+def openAffine (p : Affine.Loop) : Next :=
+  guarded find w f stack host p.fallback (p.toGuard.open? w.vars f.slots) fun n =>
     let run := p.run find w host f n
     pause f (run.result.elim .undefined fun end_ => .go w end_ stack) (run.steps-1)
 
-def openMove (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Relocate.Whole) : Next :=
+def openMove (p : Relocate.Whole) : Next :=
   match test (lookup w.vars f.slots) p.guard_ with
   | none => .undefined
   | some false => ordinary find w {f with label := p.direct} stack host
@@ -143,7 +143,7 @@ def openMove (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (ho
       | none => .undefined
       | some target => delay w target stack (7*j.laps.toNat)
 
-def openRelocation (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Relocate.Plan) : Next :=
+def openRelocation (p : Relocate.Plan) : Next :=
   match p.capture w.vars f.slots with
   | none => .undefined
   | some j =>
@@ -153,11 +153,8 @@ def openRelocation (find : Resolver) (w : Worker) (f : Frame) (stack : List Save
       | some target => delay w target stack (p.cost j)
     else ordinary find w {f with label := p.fallback} stack host
 
-def openPaint (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Paint.Plan) : Next :=
-  match p.open? w.vars f.slots with
-  | none => .undefined
-  | some none => ordinary find w {f with label := p.fallback} stack host
-  | some (some j) => paint w f j.begin stack
+def openPaint (p : Paint.Plan) : Next :=
+  guarded find w f stack host p.fallback (p.open? w.vars f.slots) fun j => paint w f j.begin stack
 
 def scan (w : Worker) (f : Frame) (cursor : Option Scan.Cursor) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match cursor with
@@ -172,14 +169,10 @@ def scan (w : Worker) (f : Frame) (cursor : Option Scan.Cursor) (stack : List Sa
     | .returned ok s m => leave ok s m stack
     | .undefined => .undefined
 
-def openScan (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Scan.Plan) : Next :=
-  match p.open? w.vars f.slots with
-  | none => .undefined
-  | some none => ordinary find w {f with label := p.direct} stack host
-  | some (some j) => scan w f (some j.begin) stack host
+def openScan (p : Scan.Plan) : Next :=
+  guarded find w f stack host p.direct (p.open? w.vars f.slots) fun j => scan w f (some j.begin) stack host
 
-def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host)
-    (chosen : Option String) : Next :=
+def decideBranch (chosen : Option String) : Next :=
   match chosen with
   | none => .undefined
   | some label => ordinary find w {f with label} stack host
@@ -192,9 +185,9 @@ def charge (frame : Frame) (result : Next) (cost : Nat) : Nat → Next
 
 /-- The repeat helper takes its mismatch edge after the matching prefix.
     On exhaustion the physical worker resumes its ordinary bounds test. -/
-def finishSeeking (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : Seeking.Plan) : Next :=
+def finishSeeking (p : Seeking.Plan) : Next :=
   match p.exit? with
-  | none => ordinary find w f ks host
+  | none => ordinary find w f stack host
   | some miss =>
     let s := f.slots
     let read := lookup w.vars s
@@ -202,62 +195,55 @@ def finishSeeking (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (
     | some d, some i, some bound =>
       if i < bound ∧ i < d.len then
         match (d.load? f.heap i).bind (fun x => putWord w.vars s p.last x.toUInt64) with
-        | some t => delay w {f with label := miss,slots := t} ks (Seeking.finalCost w p miss - 1)
+        | some t => delay w {f with label := miss,slots := t} stack (Seeking.finalCost w p miss - 1)
         | none => .undefined
-      else ordinary find w f ks host
+      else ordinary find w f stack host
     | _,_,_ => .undefined
 
-def openSeeking (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : Seeking.Plan) :=
+def openSeeking (p : Seeking.Plan) :=
   match p.capture w.vars f.slots f.heap with
   | none => Next.undefined
   | some (n,s) =>
     let final := {f with label := p.direct,slots := s}
-    charge final (finishSeeking find w final ks host p) (Seeking.cost w p) n
+    charge final (finishSeeking find w final stack host p) (Seeking.cost w p) n
 
-def openSpanCopy (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : SpanCopy.Plan) :=
+def openSpanCopy (p : SpanCopy.Plan) :=
   match p.capture w.vars f.slots with
   | none => Next.undefined
   | some j =>
     if j.test p then
       match p.resume j w f.slots f.heap with
       | none => Next.undefined
-      | some after_ => delay w after_ ks (j.count.toNat*SpanCopy.cost w p-1)
-    else ordinary find w {f with label := p.fallback} ks host
+      | some after_ => delay w after_ stack (j.count.toNat*SpanCopy.cost w p-1)
+    else ordinary find w {f with label := p.fallback} stack host
 
-def openLanes (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : Lanes.Plan) :=
+def openLanes (p : Lanes.Plan) :=
   match p.run w.vars f.slots f.heap with
   | none => Next.undefined
-  | some (0,_) => ordinary find w {f with label := p.fallback} ks host
-  | some (n+1,out) => delay w ⟨p.fallback,out,f.heap⟩ ks ((n+1)*Lanes.cost w p-1)
+  | some (0,_) => ordinary find w {f with label := p.fallback} stack host
+  | some (n+1,out) => delay w ⟨p.fallback,out,f.heap⟩ stack ((n+1)*Lanes.cost w p-1)
 
-def openPrefix (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved)
-    (host : ByteIO.Host) (p : Prefix.Plan) (enabled := true) :=
-  match p.run w f enabled with
-  | none => Next.undefined
-  | some none => ordinary find w {f with label := p.fallback} ks host
-  | some (some (n,r)) =>
-    let next := match r with
-      | .undefined => Next.undefined
-      | .running out => .go w out ks
-      | .returned ok slots heap => leave ok slots heap ks
-    pause f next (n-1)
+def openPrefix (p : Prefix.Plan) (enabled := true) :=
+  guarded find w f stack host p.fallback (p.run w f enabled) fun (n,r) => pause f (update w stack r) (n-1)
 
-def openBatch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (b : Motion.Batch) :=
+def openBatch (b : Motion.Batch) :=
   match b.run w.vars f.slots with
   | some out => ordinary find w ⟨b.target,out,f.heap⟩ stack host
   | none => Next.undefined
 
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
-def mark (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Hoisted.Set) : Next :=
+def mark (p : Hoisted.Set) : Next :=
   match p.run w.vars f.slots with
   | some s => ordinary find w ⟨p.target,s,f.heap⟩ stack host
   | none => .undefined
 
-def opening (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (o : Iteration.Opening) : Next :=
+def opening (o : Iteration.Opening) : Next :=
   match o.pick w.vars f.slots with
   | some (l,s) => ordinary find w ⟨l,s,f.heap⟩ stack host
   | none => .undefined
+
+end
 
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with

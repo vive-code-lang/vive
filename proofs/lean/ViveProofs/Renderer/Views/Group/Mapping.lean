@@ -51,7 +51,7 @@ theorem mapping (stack : Stack im notes policy scope m f start ks ls)
   have span : Mapping.Window job u v m := ⟨enc,rep,has,live⟩
   have apart : Mapping.Separated plan u v := fun wants => pairAt cur stack hit wants _ _ su sv
   have pick := Mapping.open_ c columns rd wr
-  unfold openMap
+  unfold openMap C.Views.Program.guarded
   generalize plan.open? f.worker.vars cs = x at pick ⊢
   cases pick with
   | fallback => exact .standard .same

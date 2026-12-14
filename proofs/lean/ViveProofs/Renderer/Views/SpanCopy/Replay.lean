@@ -31,7 +31,7 @@ theorem before (c : Shape w p) (h : At c.slots s j j.first) (cover : Covers j ba
   induction k with
   | zero =>
     refine ⟨s,m,rfl,cover,?_,by simpa,fun _ _ _ => rfl⟩
-    simpa using (show Tour w p s m 0 s m from .stop)
+    simpa using (show Tour w p s m 0 s m from .done)
   | succ k ih =>
     obtain ⟨t,mid,ran,live,trace,at_,kept⟩ := ih (by omega)
     obtain ⟨b,out,visit_,alive⟩ := live.step span (show k < n by omega)

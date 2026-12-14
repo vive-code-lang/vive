@@ -79,7 +79,7 @@ theorem spanCopy (ok : ViewC.SpanCopy.Ready f pc plan) :
     have pos : 0<len := Nat.mul_pos (by omega) (SpanCopy.positive ok.shape)
     have done : SpanCopy.Tour f.worker plan cs m.regions (len-1+1) out heap :=
       (show len = len-1+1 by omega) ▸ seq
-    have trail := (done.passage (find:=resolve unit.definitions) (ks:=ls)).rest
+    have trail := (done.pass (find:=resolve unit.definitions) (ks:=ls)).rest
     rw [SpanCopy.head ok.shape] at trail
     exact .fused trail
   · simp only [yes,Bool.false_eq_true,↓reduceIte]

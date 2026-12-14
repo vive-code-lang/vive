@@ -14,7 +14,7 @@ include a
 theorem iterations (room : Room j) (k : Nat) (le : k ≤ j.laps.toNat) (ran : j.history m k = some o) :
     Steps c s (7*k) .test (frame j 0 (previous c s)) m .test (cursor c s j k o) o.heap := by
   induction k generalizing o with
-  | zero => cases Option.some.inj ran; exact .stop
+  | zero => cases Option.some.inj ran; exact .done
   | succ k ih =>
     obtain ⟨before,was,step_⟩ := Option.bind_eq_some.mp ran
     obtain ⟨x,read,tail⟩ := Option.bind_eq_some.mp step_
@@ -26,14 +26,14 @@ theorem iterations (room : Room j) (k : Nat) (le : k ≤ j.laps.toNat) (ran : j.
     exact path.then_ turn
 
 private theorem lastTest (t : Cells) (end_ : t.laps = 0) :
-    Sequence w 1 (point c s .test t m) ⟨c.route.exit,board c s t,m⟩ := by
+    ScalarTrace w 1 (point c s .test t m) (.running ⟨c.route.exit,board c s t,m⟩) := by
   let e := c.route.block p .test
   have v : Workers.WordVal (access c s t) (C.Views.Counted.constant 0) 0 := eval_literal (word_range 0)
   have test := condition ((asWord (a.lapsAt t)).equal (asWord v))
   unfold access at test
   have ran : e.eval w.vars (board c s t) m = some (.running ⟨c.route.exit,board c s t,m⟩) := by
     simp [e,Route.block,Block.eval,test,end_]
-  exact .next (c.row .test) rfl ran .stop
+  exact ScalarTrace.one (c.row .test) rfl ran
 
 theorem completed (room : Room j) (trace : j.history m j.laps.toNat = some state)
     (value : state.last = some x) :
@@ -45,7 +45,7 @@ theorem completed (room : Room j) (trace : j.history m j.laps.toNat = some state
   have ready_ : cursor c s j j.laps.toNat state = post := by simp [cursor,valueOf,value,post]
   rw [ready_] at trail
   have ln : post.laps = 0 := by simp [post,frame]
-  have seq := (trail.then_ (lastTest a post ln)).passage (find:=find) (ks:=ks)
-  simpa only [point,Route.label,a.initial,Nat.add_comm 1] using seq
+  have seq := (trail.then_ (lastTest a post ln)).pass (find:=find) (ks:=ks)
+  simpa only [Program.update,point,Route.label,a.initial,Nat.add_comm 1] using seq
 
 end ViveProofs.Renderer.Views.Relocate

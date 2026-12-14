@@ -40,7 +40,7 @@ private theorem pair : Steps c s 2 .advanceSrc (frame j i last) m (afterAdvance 
 private theorem before : Steps c s (if p.down then 2 else 0) (firstPhase p.down) (frame j i last) m .fetch (during j i last) m := by
   cases neg : p.down
   · simp [firstPhase,during,frame,Job.address,←a.order,neg]
-    exact .stop
+    exact .done
   · simpa [firstPhase,afterAdvance,during,advanced,Job.address,←a.order,neg] using (pair a (i:=i) (last:=last) (m:=m))
 
 private theorem afterWrite :
@@ -48,7 +48,7 @@ private theorem afterWrite :
   cases neg : p.down
   · simpa [afterPut,afterAdvance,during,frame,Job.address,←a.order,neg] using (pair a (i:=i) (last:=last) (m:=m))
   · simp [afterPut,during,advanced,Job.address,←a.order,neg]
-    exact .stop
+    exact .done
 
 theorem front (room : Room j) (more : i < j.laps.toNat) (read : j.view.load? m (j.address j.src i) = some b) :
     Steps c s p.front (firstPhase p.down) (frame j i last) m .put (during j i (wordValue b.toUInt64)) m := by
