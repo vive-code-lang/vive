@@ -102,7 +102,11 @@ theorem transfer (h : Storage vars.length m s c homes) [Named homes vars] (sourc
     have chk := writeTest (no := no) readX (sizeField found) reach (fun h => fits h readY)
     rw [←test_,enc.length] at chk
     by_cases fail : v.length < x.toNat + l.bytes ∨ l.maxValue < y
-    · simp [runOp,readV,readX,readY,fail,bind,Except.bind,pure,Except.pure] at ran
+    · have outside : ¬(x.toNat + l.bytes ≤ v.length ∧ y ≤ l.maxValue) := by
+        rcases fail with low | big
+        · omega
+        · exact fun h => (show ¬y ≤ l.maxValue from by simpa using big) h.2
+      simp [runOp,readV,readX,readY,enc.external,outside,bind,Except.bind,pure,Except.pure] at ran
       cases ran
       refine ⟨_,fun profile => ?_,h,.refl⟩
       simp [C.Views.packed,off,C.Views.Packed.arg,action,rhs,chk,fail]
