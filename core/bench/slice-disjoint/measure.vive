@@ -1,65 +1,36 @@
 import std.slice_disjoint_mut (slice_get_disjoint_mut, visit_disjoint_mut)
 
-extern c proc meter = rotation_meter in active:word ok = err =
+extern c fn meter(active:word) = rotation_meter
 pub opaque record Count visits:word
+places: word
+signature edit: state:Count
+arithmetic wrapping
 
-proc reverse_both(first:mutslice<word>, second:mutslice<word>, state:Count) ok = err =
-  locals visits:word
+fn reverse_both edit first second:mutslice<word>, state
   slice.reverse first ?
   slice.reverse second ?
-  unpack state visits
-  add visits visits 2
-  pack state visits
-  return ok
-end
+  state.visits += 2
 bind visit_disjoint_mut<Count,word> reverse_both
 
-proc visit_nested(child:mutslice<word>, suffix:mutslice<word>, a:word, b:word, c:word, d:word, state:Count) ok = err =
-  call slice_get_disjoint_mut child a b c d state ?
-  return ok
-end
+fn visit_nested edit child suffix:mutslice<word>, a b c d state
+  invoke slice_get_disjoint_mut .. ?
 
-proc trim(prefix:mutslice<word>, tail:mutslice<word>, size:word, a:word, b:word, c:word, d:word, state:Count) ok = err =
+fn trim edit prefix tail:mutslice<word>, size a b c d state
   split.call visit_nested tail size a b c d state ?
-  return ok
-end
 
-pub proc measure_pair(n:word, a:word, b:word, c:word, d:word, nested:word, result?:word) ok = result err =
-  locals root:buffer<word> state:Count visits:word i:word item:word size:word
-  buffer.init root n ?
-  set i 0
-fill:
-  lt i n else start
-  mul item i 5
-  add item item 11
-  buffer.put root item else failed
-  add i i 1
-  jump fill
-start:
-  set visits 0
-  pack state visits
-  call meter 1 else held
-  eq nested 0 -> direct inside
-direct:
-  ranges.call visit_disjoint_mut<Count,word> root a b c d state -> stop stop
-inside:
-  sub size n 2
-  split.call trim root 1 size a b c d state -> stop stop
-stop:
-  call meter 0 else held
-  unpack state result
-fold:
-  buffer.take root item else done
-  mul result result 33
-  add result result item
-  drop item
-  jump fold
-done:
-  drop root
-  return ok
-held:
-  drop state
-failed:
-  drop root
-  return err
-end
+pub fn measure_pair n a b c d nested -> result
+  using root := buffer.init<word>(n)?
+  for i in ..n
+    buffer.put(root, i * 5 + 11)?
+  using state := Count(0)
+  meter(1)?
+  if nested == 0
+    ranges.call visit_disjoint_mut<Count,word> root a b c d state either
+  else
+    size := n - 2
+    split.call trim root 1 size a b c d state either
+  meter(0)?
+  result = state.visits
+  while try buffer.take(root, item)
+    result = result * 33 + item
+    drop item
