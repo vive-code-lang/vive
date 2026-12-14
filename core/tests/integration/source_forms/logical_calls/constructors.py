@@ -327,6 +327,57 @@ pub fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("Pair(7,", "Pair(i8(7),"))
         self.assert_rejected([VIVE, "check", bad], "matches both 'i8' and 'u16'")
 
+    def test_temporary_fields_and_elements_keep_type_arguments(self):
+        fn = self.export("""type Mark<T> = u8
+type Byte = Mark<u8>
+record Box<T> item:T derive copy forget
+record Pair<A,B> low:A high:B derive copy forget
+fn box<T>(edit count:word, x:T):Box<T>
+  count += 1
+  return Box(x)?
+fn index(edit count:word):word
+  count += 1
+  return 0
+fn pack<T>(x:T):T[1] => [x]
+fn first<A,B>(pair:Pair<A,B>):A => pair.low
+fn pick<T>(tag:Mark<T>, y:T):T => y
+fn sum<F:float>(a b:F):F => a + b
+pub fn caller(n:u8) -> projected nested count:word
+  tag:Mark<f32> := n
+  byte:Byte := n
+  calls := 0
+  a := pick(box(edit calls, tag)?.item, 16777216.0)?
+  b := sum(1.0, pick(first(Pair(low:tag, high:1)?)?, 16777216.0)?)?
+  c := pick(pack(byte)?[index(edit calls)?], 255)? +% 1
+  return a.bits, b.bits, calls +% word(c)
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0x4B800000, 0x4B800000, 2)
+        self.check_framed("sourceProgram")
+
+    def test_nested_result_uses_the_workers_spelling_after_promotion(self):
+        fn = self.export("""type Mark<F> = bool
+type Key<T> = word
+record Row<T> key:Key<T> data:T derive copy forget
+fn id<T>(x:T):T => x
+fn carry<T>(key:Key<T>, x:T):T => x
+fn pick<F:float>(tag:Mark<F>, y:F):F => y
+fn sum<F:float>(a b:F):F => a + b
+fn step<T:integer>(key:Key<T>, a b:T):T => a +% b
+fn plus<I:integer>(a b:I):I => a +% b
+pub fn caller(n:u8) -> forwarded projected wide:word
+  marked:Key<Mark<f32>> := 0
+  narrow:Key<u8> := 0
+  flag := n != 0
+  tag:Mark<f32> := flag
+  a := sum(1.0, pick(carry(marked, flag)?, 16777216.0)?)?
+  b := sum(1.0, pick(Row(narrow, id([flag, tag])?[0])?.data, 16777216.0)?)?
+  c := plus(step(narrow, n, u16(1))?, 1)?
+  return a.bits, b.bits, c
+""", [c.c_uint8])
+        for n in (0, 255):
+            assert observe(fn, n) == (0x4B800000, 0x4B800000, n + 2)
+        self.check_framed("sourceProgram")
+
     def test_nested_aliases_keep_the_closest_matching_application(self):
         fn = self.export("""type Mark<P> = u8
 type Tag<P,Q> = Mark<P>

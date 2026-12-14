@@ -1079,6 +1079,15 @@ pub fn wrap(tag:Mark<u8>):word
 
 `items[0].value` supplies `I = u8`. The addition wraps to zero
 before the result widens to `word`. Use `pick<word>` for 256.
+You can also select directly from a result. With the same tag,
+`pick(Box(tag)?.value, 255)? +% 1` wraps to zero. Indexing a
+returned array also keeps the element's type arguments. A
+successful selection runs the producer and the index once each.
+
+After `methods pick`, `tag.pick(255)?` uses the same inputs as
+`pick(tag, 255)?`. A type argument on the receiver fixes the
+width only if it matches the parameter of the selected method.
+`pick(Mark<u8>(0), 255)?` also supplies `I = u8`.
 
 With `type Row<I> = Box<Mark<I>>`, passing a `Row<u8>` to a
 `Box<Mark<I>>` input also supplies `I = u8`. With

@@ -1273,8 +1273,13 @@ literal defaults. Retain a matched spelling that resolves to the
 selected storage, including inside a structured field. A type argument
 supplied by a matching input fixes the result even if that type is
 also the literal default. This rule applies to computed inputs,
-including generic calls that forward such a value or extract it
-from a named aggregate.
+including a field or element selected directly from a returned
+aggregate. Match a scalar constructor by its established result
+type. A method's receiver is its first input. Looking up a type
+does not evaluate the producer or the index. Use the same
+integer widening and first matched spelling for a nested result
+as for its worker. An unrelated parameter can stay open while
+identifying the selected field's written arguments.
 
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1)?)` returns 0.

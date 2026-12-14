@@ -1,4 +1,5 @@
 """Selected declarations, fields and members."""
+import ctypes as c
 import json
 import subprocess
 import unittest
@@ -7,6 +8,27 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_method_receivers_supply_the_same_evidence_as_written_inputs(self):
+        fn = self.export("""type Mark<T> = u8
+type Other<T> = u8
+record Box<T> item:T derive copy forget
+fn Box_read<T>(self:&Box<T>):T => self.item
+fn pick<T>(tag:Mark<T>, y:T):T => y
+fn sum<F:float>(a b:F):F => a + b
+methods pick
+pub fn caller(n:u8) -> bits wide narrow:word
+  tag:Mark<f32> := n
+  rows := [Box(tag)?]
+  full:Mark<word> := n
+  plain:Other<word> := n
+  a := sum(1.0, pick(rows[0].read()?, 16777216.0)?)?
+  b := sum(1.0, pick(Mark<f32>(n), 16777216.0)?)?
+  return if a.bits == b.bits then a.bits else 0, full.pick(y:255)? +% n, plain.pick(y:255)? +% n
+""", [c.c_uint8])
+        assert observe(fn, 7) == (0x4B800000, 262, 6)
+        assert observe(fn, 255) == (0x4B800000, 510, 254)
+        self.check_framed("sourceProgram")
+
     def test_whole_family_at_integer_limits(self):
         fn = self.export("""codes Tail = High=word.max Low=18446744073709551613 Middle
 codes Ends = Zero Last=word.max
