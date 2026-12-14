@@ -318,9 +318,9 @@ def helper_objects(work):
         invoke(pkg, cache, "pack", "-o", pkg.with_suffix(".vpkg"))
     diamond = work/"helper-diamond"
     diamond.mkdir()
-    (diamond/"lib.vive").write_text("pub import single (single_compute)\npub import pair (pair_other)\n")
+    (diamond/"lib.vive").write_text("pub import one (single_compute)\npub import pair (pair_other)\n")
     (diamond/"vive.toml").write_text('[package]\nlanguage="1"\nname="diamond"\nversion="1"\n[dependencies]\n'
-                                     'single={artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
+                                     'one={package="single",artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
                                      '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
     observe(diamond, "distributed-objects", (11, 9), work/"diamond-cache")
     check_archive_reuse(diamond, work/"diamond-cache")
@@ -353,6 +353,7 @@ def helper_objects(work):
 
     source.write_text(source.read_text().replace("add out n 2", "add out n 3"))
     assert observe(src, "shared-edit", (13, 10)) == {symbol["bump"]}
+    # The first archive changed. The unchanged second archive must still agree.
     invoke(one, cache, "pack", "-o", work/"single.vpkg")
     invoke(diamond, work/"diamond-cache", "build", error="conflicting prebuilt workers for " + symbol["bump"])
 

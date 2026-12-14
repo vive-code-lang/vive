@@ -193,7 +193,7 @@ def objects(linked):
 
 
 def install(installed, package, *, restored):
-    """An unchanged admission graph already established agreement on shared workers."""
+    """Unchanged archive admissions in the same graph have already compared shared workers."""
     target, rows = package.archive["target"], package.archive["objects"]
     if not restored and (shared := {n: installed[n] for n in rows if n in installed}):
         with open_archive(package.path) as archive:

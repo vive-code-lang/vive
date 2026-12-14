@@ -4480,8 +4480,9 @@ they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library
 defines it in `deque_storage.vive`. Optional summaries supplied for the same
 worker must also agree. Native workers with the same symbol must match in
-target and object bytes. The builder reuses this comparison while the
-ordered dependency graph and all its admissions and files are unchanged.
+target and object bytes. When the dependency graph stays the same, editing
+a source file keeps the comparisons between unchanged archives. Replacing
+an archive repeats the comparisons for it and subsequent suppliers.
 
 If a new compiler infers a fact the old archive lacks, the build can
 report `conflicting effects`. A `duplicate visible declaration` names

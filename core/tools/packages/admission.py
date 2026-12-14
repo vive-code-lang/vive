@@ -127,6 +127,7 @@ class CheckedPackages:
         self.packages, self.images, self.located = packages, images, located
         self._indices, self.installed, self.body_versions, self.structure = {}, {}, {}, {}
         self.receipts = []
+        self._archive_generations = {}
 
     def index(self, package):
         # Public interface and program queries may need declarations even
@@ -151,13 +152,15 @@ class CheckedPackages:
     def restore(self, saved, inputs):
         if saved is None or saved["inputs"] != inputs:
             return False
+        self._archive_generations = {self.packages[i].key: row["generation"]
+                                     for i, row in saved["receipts"] if self.packages[i].binary}
         for i, row in saved["receipts"]:
             pkg = self.packages[i]
             if (self.images.store.expected("admission", pkg.key) != row["generation"]
                     or not sources_current(pkg, row)):
                 return False
         for i, row in saved["receipts"]:
-            self.publish(self.packages[i], row, restored=True)
+            self.publish(self.packages[i], row)
         return True
 
     def record(self, i, package, state):
@@ -173,12 +176,16 @@ class CheckedPackages:
         self.receipts.append([i, row])
         self.publish(package, row)
 
-    def publish(self, package, row, *, restored=False):
+    def publish(self, package, row):
         self.images.files.update(row["files"])
         if package.binary:
             from .distribution import install
 
-            install(self.installed, package, restored=restored)
+            # The previous graph compared these suppliers. After a replacement,
+            # later archives may overlap it and must compare their objects again.
+            if self._archive_generations.get(package.key) != row["generation"]:
+                self._archive_generations.clear()
+            install(self.installed, package, restored=bool(self._archive_generations))
         self.structure[package.key] = row["structure_version" if self.located else "layout_version"]
         self.body_versions.update((name, [package.key, v]) for name, v in row["versions"].items())
 
