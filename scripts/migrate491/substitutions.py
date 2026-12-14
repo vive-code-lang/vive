@@ -145,6 +145,7 @@ def separate_inputs(files, fragments, rows, gaps):
     if not renamed:
         return
     for src, headers in renamed.items():
+        src.renamed_formals = headers
         for _, line, edits, _, bindings in _origins(src):
             aliases = headers.get(src.template_lines.get(line))
             if not aliases:

@@ -1,0 +1,16 @@
+places: word
+
+fragment Add step bonus=bonus output=total
+  output += step + bonus
+
+fragment Batch bonus total
+  expand Add 3
+  expand Add 7 .. total
+
+fn main():word
+  bonus := 9
+  total := 6
+  extra := 17
+  other := 2
+  expand Batch extra other
+  return other * 1000 + total

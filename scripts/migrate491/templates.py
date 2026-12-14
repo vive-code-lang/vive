@@ -43,15 +43,17 @@ def rewrite(src):
 def _actuals(caller, row, qualified):
     tokens = {t.column: t for t in row}
     supplied, defaults = {}, {}
+    enclosing = caller.renamed_formals.get(caller.template_lines.get(row[0].line), {})
     instances = (args for line, args in caller.trace("template_actuals") if line == row[0].line)
     for key, (col, value) in chain.from_iterable(instances):
         if col is None:
             defaults.setdefault(key, set()).add(qualified.get((key, value), value))
         elif key not in supplied:
             # Every forwarded operand shares the draft's one marker.
-            operand = tokens.pop(col, key)
+            name = enclosing.get(key, key)
+            operand = tokens.pop(col, name)
             if not isinstance(operand, str) and operand.text == "..":
-                caller.forwarded_heads[operand.start] = key
+                caller.forwarded_heads[operand.start] = name
             supplied[key] = operand
     for line, col, _, required, optional in caller.trace("template_ranges"):
         if line == row[0].line and not required and not optional:

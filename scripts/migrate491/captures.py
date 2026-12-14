@@ -882,7 +882,7 @@ def rewrite(files, sdk=()):
                 family = any(t.text == "family" for t in row[:2])
                 begin = next((i+1 for i, t in enumerate(row) if t.text == "="), len(row))
                 active.default_names = {t.text for t in row[begin:]}
-                if family and begin < len(row):
+                if begin < len(row):
                     active.default_sources = _default_sources(src, row)
                 for value in src.qualified_defaults.get(line, {}).values():
                     active.default_names.update(re.findall(r"\w+", value))
@@ -995,6 +995,23 @@ def rewrite(files, sdk=()):
             if scope != src.path or start > line:
                 template.share({name})
     _locals(files, fragments.values(), owner)
+    # A draft default could read a place from the caller, bypassing
+    # even a same-named argument on the surrounding fragment.
+    defaults = defaultdict(lambda: defaultdict(set))
+    for src in files.values():
+        for line, arguments in src.trace("template_actuals"):
+            for key, (column, value) in arguments:
+                if column is None:
+                    defaults[f"{src.path}:{line}"][key].add(value)
+
+    def places(fragment, site):
+        for key, values in defaults.get(site, {}).items():
+            earlier, _ = fragment.default_sources.get(key, (None, None))
+            if not earlier and len(values) == 1:
+                value, = values
+                if value in fragment.slots:
+                    yield key, value
+
     # A nested call also needs any caller bindings forwarded implicitly.
     pending = [*fragments.values(), *sdk]
     while pending:
@@ -1010,8 +1027,13 @@ def rewrite(files, sdk=()):
             if (family := families.get(site)) and family.observe(set(), inner.syntax, words[site], required):
                 pending.append(family)
             if (outer := owner.get(site)) and outer.observe(
-                    inner.slots, inner.syntax, words[site], forwarded[site] | required):
+                    inner.slots, inner.syntax, words[site],
+                    forwarded[site] | required | {name for _, name in places(inner, site)}):
                 pending.append(outer)
+    for fragment in fragments.values():
+        for site in fragment.callers:
+            for key, name in places(fragment, site):
+                fragment.member(key, name, {site: quote_place(name)})
     for _, home, formals in declarations.values():
         if home:
             home.syntax.update(home.inputs.intersection(formals))

@@ -98,6 +98,7 @@ OUTCOMES = {
     "value_operations": 203,
     "selected_calls": 679,
     "selected_aliases": 484,
+    "default_places": 26018,
     "instruction_names": 84,
     "instruction_exports": 196,
     "byte_writer": 107,

@@ -89,6 +89,7 @@ class Draft(Source):
         self.shared_roles = {}
         self.parameter_groups = {}
         self.forwarded_heads = {}
+        self.renamed_formals = {}
         self.qualified_defaults = {}
         self.member_defaults = {}
         self.member_labels = set()
