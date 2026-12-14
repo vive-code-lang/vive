@@ -503,7 +503,8 @@ frame-successors = "?" | "else", name-part | "->", name-part, { ",", name-part }
 (* S-FRAME-002. A declaration can name a Core operation directly. *)
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-type ], ">" ;
-dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
+dimension = dimension-term, { ( "+" | "-" ), dimension-term }
+          | ( "word" | integer-type ), "(", INT, ")" ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 (* A name in a fixed dimension must resolve to a static value. *)
 dimension-atom = INT | name-part | code-value, [ ".", name-part ]

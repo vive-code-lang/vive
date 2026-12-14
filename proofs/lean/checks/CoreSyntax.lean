@@ -126,9 +126,10 @@ end"
   if (pair.read "zero constructor" (zeroCall.replace "..0<Count <word>>" "..0<Alias,Alias>")).isOk then
     throw <| IO.userError "an empty constructor needs one type"
   let counts := "codes Flag = A B
-family Build Book
+family Build(Book, width=u8(3))
+  record Cell data:array<u8,width> derive copy forget
   pub proc caller in n?:word ok = n err =
-    type.size n array<array<u8,Book.len>,(5 * 3 + Book.len)>
+    type.size n array<array<Cell,Book.len>,(5 * 3 + Book.len)>
     return ok
   end
 instantiate Build(Flag)"
