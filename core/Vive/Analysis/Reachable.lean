@@ -13,6 +13,9 @@ variable [LawfulBEq α] {roots pending seen found : List α} {callees : α → E
 def Collected.Matches (out : Collected α σ) (inspect : α → β) (add : σ → β → σ) (start : σ) (order : List α) :=
   (∀ x, out.members.contains x = order.contains x) ∧ out.value = (order.map inspect).foldl add start
 
+private theorem Collected.Matches.lookup (prior : (Collected.mk idx acc).Matches inspect add start seen.reverse)
+    (a : α) : idx.contains a = seen.contains a := by simpa using prior.1 a
+
 private theorem empty : (Collected.mk {} start).Matches inspect add start [] := by simp [Collected.Matches]
 
 private theorem extend (match_ : (Collected.mk index acc).Matches inspect add start seen.reverse) (a : α) :
@@ -38,18 +41,16 @@ private theorem walk_scan (ran : walk inspect getCalls add pending idx acc = som
   cases work with
   | nil => cases hit; exact ⟨_,.finish,prior⟩
   | cons a pending =>
-    have mem : index.contains a = seen.contains a := by simpa using prior.1 a
     dsimp only at hit
-    split at hit
-    · rename_i known
-      obtain ⟨order,scan,state⟩ := ih _ _ _ _ hit seen out prior rfl
-      exact ⟨order,.skip (mem ▸ known) scan,state⟩
-    · rename_i fresh
-      split at hit
+    rw [prior.lookup] at hit
+    cases status : seen.contains a <;> simp only [status,Bool.false_eq_true,↓reduceIte] at hit
+    · split at hit
       · cases hit
       · rename_i children called
         obtain ⟨order,scan,state⟩ := ih _ _ _ _ hit (a :: seen) out (extend prior a) rfl
-        exact ⟨order,.visit (mem ▸ Bool.eq_false_iff.mpr fresh) called scan,state⟩
+        exact ⟨order,.visit status called scan,state⟩
+    · obtain ⟨order,scan,state⟩ := ih _ _ _ _ hit seen out prior rfl
+      exact ⟨order,.skip status scan,state⟩
 
 private theorem Scan.exec (run : Scan (getCalls ∘ inspect) pending seen found)
     (prior : (Collected.mk idx acc).Matches inspect add start seen.reverse) :
@@ -57,12 +58,11 @@ private theorem Scan.exec (run : Scan (getCalls ∘ inspect) pending seen found)
   induction run generalizing idx acc with
   | finish => rw [walk]; exact ⟨_,rfl,prior⟩
   | skip known _ ih =>
-    rw [walk, if_pos (by simpa [prior.1] using known)]
+    rw [walk,prior.lookup,if_pos known]
     exact ih prior
   | @visit a _ _ _ _ fresh expanded _ ih =>
-    have absent : ¬idx.contains a := by simpa [prior.1] using fresh
     dsimp only [Function.comp_apply] at expanded
-    rw [walk,if_neg absent]
+    rw [walk,prior.lookup,if_neg (Bool.eq_false_iff.mp fresh)]
     simp only [expanded]
     exact ih (extend prior a)
 
@@ -119,24 +119,14 @@ theorem foldFromRoots_of_order (ran : reachableFromRoots roots (getCalls ∘ ins
 omit [Hashable α] in
 private theorem Scan.covered (run : Scan callees pending seen found) :
     ∀ i, i ∈ seen ∨ i ∈ pending → i ∈ found := by
-  induction run with
-  | finish =>
+  induction run
+  case finish => simp
+  all_goals
+    rename_i ih
     intro i member
-    simpa using member
-  | skip known _ ih =>
-    intro i member
-    rcases member with prior | scheduled
-    · exact ih _ (.inl prior)
-    · rcases List.mem_cons.mp scheduled with rfl | later
-      · exact ih _ (.inl (List.contains_iff_mem.mp known))
-      · exact ih _ (.inr later)
-  | visit _ _ _ ih =>
-    intro i member
-    rcases member with prior | scheduled
-    · exact ih _ (.inl (List.mem_cons_of_mem _ prior))
-    · rcases List.mem_cons.mp scheduled with rfl | later
-      · exact ih _ (.inl List.mem_cons_self)
-      · exact ih _ (.inr (List.mem_append.mpr (.inr later)))
+    apply ih
+    simp only [List.mem_cons] at member
+    rcases member with old | rfl | later <;> simp_all
 
 omit [Hashable α] in
 private theorem Scan.expanded (run : Scan callees pending seen found) :
@@ -226,10 +216,8 @@ private theorem finite_scan (permitted : List α)
       have remain : ∀ x ∈ permitted, x ∈ f :: seen ∨ x ∈ available.erase f := by
         intro x hx
         by_cases same : x = f
-        · exact .inl (List.mem_cons.mpr (.inl same))
-        · rcases covers x hx with prior | left
-          · exact .inl (List.mem_cons_of_mem _ prior)
-          · exact .inr ((List.mem_erase_of_ne same).mpr left)
+        · simp [same]
+        · simpa [same,List.mem_erase_of_ne same] using covers x hx
       obtain ⟨out,run⟩ := finite_scan permitted closed (available.erase f) (cs ++ rest) (f :: seen) remain
         (fun x hx => (List.mem_append.mp hx).elim (valid x) (fun h => scheduled x (List.mem_cons_of_mem _ h)))
       exact ⟨out,.visit (Bool.eq_false_iff.mpr known) expanded run⟩
@@ -353,16 +341,12 @@ private theorem Scan.replay {other : α → β} (run : Scan (getCalls ∘ inspec
   induction run generalizing idx acc with
   | finish => rw [walk,walk]
   | skip known _ ih =>
-    conv => lhs; rw [walk,if_pos (by simpa [prior.1] using known)]
-    conv => rhs; rw [walk,if_pos (by simpa [prior.1] using known)]
+    simp only [walk.eq_2,prior.lookup,if_pos known]
     exact ih same prior
   | @visit a _ _ _ _ fresh expanded rest ih =>
-    have absent : ¬idx.contains a := by simpa [prior.1] using fresh
     have visited := same a (rest.covered _ (.inl List.mem_cons_self))
     dsimp only [Function.comp_apply] at expanded
-    conv => lhs; rw [walk,if_neg absent]
-    conv => rhs; rw [walk,if_neg absent]
-    simp only [visited,expanded]
+    simp only [walk.eq_2,prior.lookup,if_neg (Bool.eq_false_iff.mp fresh),visited,expanded]
     exact ih same (extend prior a)
 
 /-- Once a traversal succeeds, the rows at its recorded names determine
@@ -380,14 +364,14 @@ private theorem Refusal.exec (failed : Refusal (getCalls ∘ inspect) pending se
     walk inspect getCalls add pending idx acc = some (.error message) := by
   induction failed generalizing idx acc with
   | stop fresh why =>
-    rw [walk,if_neg (by simpa [prior.1] using fresh)]
+    rw [walk,prior.lookup,if_neg (Bool.eq_false_iff.mp fresh)]
     dsimp only [Function.comp_apply] at why
-    simp only [why]
+    simp [why]
   | skip known _ ih =>
-    rw [walk,if_pos (by simpa [prior.1] using known)]
+    rw [walk,prior.lookup,if_pos known]
     exact ih prior
   | visit fresh called _ ih =>
-    rw [walk,if_neg (by simpa [prior.1] using fresh)]
+    rw [walk,prior.lookup,if_neg (Bool.eq_false_iff.mp fresh)]
     dsimp only [Function.comp_apply] at called
     simp only [called]
     exact ih (extend prior _)
