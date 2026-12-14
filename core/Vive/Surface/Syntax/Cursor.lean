@@ -2,7 +2,7 @@
 import Vive.Source.TypeGroups
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Family.Private
-import Vive.Surface.Lexer.ASCII
+import Vive.Surface.Lexer
 import Vive.Surface.Pass.Recursion
 
 /-! The token stream and its lexical context. Reading names and literals
@@ -302,7 +302,20 @@ def bindTypeNames (resolve : TypeLookup) (ts : List Token) : Except Token String
       lender := lender || t.text == "@"
   return out ++ (← flush word)
 
-def typeSpelling : Except Token String → Parse String
+/-- A worker supplied as one symbol owns its entire type argument list. -/
+def capturedName (resolve : TypeLookup) (owner : Token) (raw : String) : Except Token String := do
+  let name := raw.takeWhile (· != '<')
+  let suffix := raw.drop name.length
+  let atom := (suffix.drop 1).dropRight 1
+  if suffix.back == '>' && Identifier.valid atom then
+    let some ty := resolve owner.toSite atom | throw (owner.toSite.token atom)
+    return if ty == atom then raw else name ++ "<" ++ ty ++ ">"
+  let .ok args := lex "" suffix 1 | throw owner
+  -- Keep adjacent words distinct so the type reader can report the invalid name.
+  if (Parser.splitWord? args 0 args.size).isSome then return raw
+  return name ++ (← bindTypeNames resolve (args.pop.toList.map fun t => owner.toSite.token t.text))
+
+@[inline] def typeSpelling : Except Token α → Parse α
   | .ok ty => pure ty
   | .error t => syntaxError t s!"'{t.text}' is not in the template's defining scope"
 
@@ -318,6 +331,12 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except To
     {t with role := .declared t.operandName.unquoted.text t.isConstructor}
   else t
 
+@[inline] def Token.boundKey (root : Token) (resolve? : Option TypeLookup) : Except Token Token := do
+  let key := root.callKey
+  let some resolve := resolve? | return key
+  unless key.text.back == '>' do return key
+  return {key with text := ← capturedName resolve root key.text}
+
 /-- Form a specialized name from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
     operator for the expression reader. -/
@@ -325,7 +344,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   let next ← peek
   let some pos := Parser.applicationEnd c.tokens c.pos root next
-    | return if next.text == "(" then root.callKey else root.receiverKey.unquoted
+    | typeSpelling (if next.text == "(" then root.boundKey c.typeName? else .ok root.receiverKey.unquoted)
   let args := (c.tokens.extract c.pos pos).toList
   Parser.checkTypeWords c.tokens c.pos pos
   let suffix ← typeSpelling (typeArguments c.typeName? args)

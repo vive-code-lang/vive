@@ -17,6 +17,7 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
   let site ← Surface.peek
   let word ← collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
   if word == ".." || cursor.hasPlace word then return word
+  if word.back == '>' then return ← typeSpelling (boundWord start (← get).pos word true)
   if site.text == "%" && !calls.bodySites.isEmpty then
     let t := start.tokens[start.pos+1]!
     if let some scope := calls.scopeAt? t.toSite then

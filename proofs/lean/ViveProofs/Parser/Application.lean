@@ -202,13 +202,29 @@ def suffixAt (s : Cursor) (stop : Nat) :=
 def nameAt (root : Token) (suffix : String) :=
   {root.callKey with text := root.callKey.text ++ suffix}
 
+/-- Only a captured specialization can change the key. Its type names
+    all come from the token that supplied it, and binding preserves its role. -/
+theorem boundKey_source {root key : Token} (bound : root.boundKey resolve? = .ok key) :
+    key = root.callKey ∨
+    ∃ scope text, resolve? = some scope ∧ root.callKey.text.back = '>' ∧
+      capturedName scope root root.callKey.text = .ok text ∧ key = {root.callKey with text} := by
+  cases resolve? with
+  | none => exact .inl (Except.ok.inj bound).symm
+  | some scope =>
+    by_cases applied : root.callKey.text.back = '>'
+    · cases spelling : capturedName scope root root.callKey.text <;>
+        simp [Token.boundKey,applied,spelling,Functor.map,Except.map] at bound
+      exact .inr ⟨scope,_,rfl,applied,spelling,bound.symm⟩
+    · simp [Token.boundKey,applied] at bound
+      exact .inl (Except.ok.inj bound).symm
+
 def plainName (root : Token) (s : Cursor) :=
-  if (token s).text == "(" then root.callKey else root.receiverKey.unquoted
+  if (token s).text == "(" then root.boundKey s.typeName? else .ok root.receiverKey.unquoted
 
 /-- A call uses its authored name and explicit type arguments. A place
     keeps its slot identity and leaves any following infix operator unread. -/
 inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
-  | same (absent : ¬∃ stop, Candidate root s stop) : Applied root s (plainName root s) s
+  | same (absent : ¬∃ stop, Candidate root s stop) (bound : plainName root s = .ok key) : Applied root s key s
   | typed (args : Candidate root s stop) (whole : WholeWords s.tokens s.pos stop)
       (bound : suffixAt s stop = .ok suffix) : Applied root s (nameAt root suffix) {s with pos := stop}
 
@@ -226,7 +242,7 @@ theorem find_iff : applicationEnd s.tokens s.pos root (token s) = some stop ↔ 
 theorem application_step :
     applicationName root s =
       match applicationEnd s.tokens s.pos root (token s) with
-      | none => .ok (plainName root s) s
+      | none => typeSpelling (plainName root s) s
       | some stop =>
         match splitWord? s.tokens s.pos stop with
         | none =>
@@ -250,8 +266,8 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
   · cases hit : applicationEnd s.tokens s.pos root (token s) with
     | none =>
       intro eq
-      cases eq
-      exact .same (by rintro ⟨stop,h⟩; rw [find_iff.mpr h] at hit; contradiction)
+      obtain ⟨bound,rfl⟩ := reads_typeSpelling.mp eq
+      exact .same (by rintro ⟨stop,h⟩; rw [find_iff.mpr h] at hit; contradiction) bound
     | some stop =>
       dsimp only
       cases gap : splitWord? s.tokens s.pos stop
@@ -264,15 +280,15 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
         contradiction
   · intro form
     cases form with
-    | same no =>
+    | same no bound =>
       cases hit : applicationEnd s.tokens s.pos root (token s) with
-      | none => rfl
+      | none => exact reads_typeSpelling.mpr ⟨bound,rfl⟩
       | some stop => exact (no ⟨stop,find_iff.mp hit⟩).elim
     | typed h whole bound => simp only [find_iff.mpr h,(splitWord_iff ..).mpr whole,bound]
 
 theorem Applied.span (h : Applied root s n t) : Span s t := by
   cases h with
-  | same _ => exact .refl
+  | same _ _ => exact .refl
   | @typed stop _ args _ _ =>
     have pos := args.2.2.extent.1
     exact ⟨rfl,show s.pos ≤ stop by omega⟩

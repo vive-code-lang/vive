@@ -2630,7 +2630,9 @@ Braces keep the procedure input `rows` literal. Pass a visible table
 name such as `weights.Steps` to reuse its rows at several instances.
 If a family selects operations with `static for op in [Read callback]`,
 it looks up `Read` in its own file and `callback` where that argument
-was written. An inner loop can pass `op` to another template without
+was written. Passing `` `size<Width>` `` as a family argument selects
+both `size` and `Width` in the caller's scope.
+An inner loop can pass `op` to another template without
 changing which name it denotes. You can also make `[Read callback]`
 the default for a later parameter, `ops`, and write `static for op in ops`.
 [Imported examples](../core/tests/integration/packages/import_templates.py)

@@ -33,6 +33,27 @@ pub fn caller() -> compound scalar nested:word
         assert observe(fn) == (16, 0, 8)
         self.check_framed()
 
+    def test_captured_worker_type_arguments_keep_their_scope(self):
+        provider = self.work / "provider.vive"
+        body = """pub fn size<I>(n:I):word => sizeof<I>()
+pub family Sizes name worker Selected
+  pub fn name(n:u8) -> own supplied expr:word
+    using cells:u16[1] := [u16(n)]
+    edit.call(`size<Width>`,cells,0,selected)?
+    invoke `size<Width>`(n,x)?
+    invoke worker(n,supplied)?
+    return x *% 10 +% selected, supplied, `size<Width>`(n)? *% 10 +% size<Selected>(n)?
+"""
+        provider.write_text("type Width = u16\n" + body)
+        fn = self.export("""import provider (Sizes,size)
+type Width = u32
+instantiate Sizes caller `size<Width>` Width
+""", [c.c_uint8])
+        assert observe(fn, 255) == (22, 4, 24)
+        self.check_framed("sourceProgram", "sourceResidentEdit", "selectedLink")
+        provider.write_text(body)
+        self.assert_rejected([VIVE, "check", self.source], "'Width' is not in the template's defining scope")
+
     def test_literal_dimensions(self):
         (self.work / "blocks.vive").write_text("module blocks\npub type Row = u16[0x1_0]\n")
         fn = self.export("""import blocks as b

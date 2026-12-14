@@ -76,7 +76,11 @@ theorem After.application (root : Token) : After base (Vive.Surface.Parser.appli
   unfold Preserves
   rw [Applications.application_step]
   cases hit : Vive.Surface.Parser.applicationEnd s.tokens s.pos root (token s) with
-  | none => exact .refl
+  | none =>
+    dsimp only
+    cases Applications.plainName root s with
+    | ok _ => exact .refl
+    | error t => exact After.syntaxError t _ s before
   | some stop =>
     dsimp only
     cases gap : Vive.Surface.Parser.splitWord? s.tokens s.pos stop with

@@ -80,7 +80,10 @@ def boundWord (start : Cursor) (stop : Nat) (raw : String) (callee := false) : E
   let resolve := start.typeName?.getD {name? := fun _ name => some name}
   let tokens := (start.tokens.extract start.pos stop).toList
   if !callee then return ← bindTypeNames resolve tokens
-  return raw.takeWhile (· != '<') ++ (← bindTypeNames resolve (tokens.dropWhile (·.text != "<")))
+  let args := tokens.dropWhile fun t => !t.operandName.text.contains '<'
+  let owner :: _ := args | return raw
+  if owner.text != "<" then return ← capturedName resolve owner raw
+  return raw.takeWhile (· != '<') ++ (← bindTypeNames resolve args)
 
 def typeWord (stops : List String) (callee := false) : Parse String := do
   let start ← get

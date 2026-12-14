@@ -123,7 +123,8 @@ also in [nested expansions and indexed calls](../../core/tests/integration/typed
 The same rule applies to a generated [mapper, provider callback or disposal worker](../../core/tests/integration/packages/interop_calls.py).
 A literal worker belongs to the definition’s scope. A worker supplied
 as a family argument belongs to the caller’s scope. Each type argument
-in a callback such as `via worker<Kind>` likewise resolves where written.
+in a callback such as `via worker<Kind>` likewise resolves where written,
+including a type argument inside a [quoted worker name](../../core/tests/integration/source_forms/logical_calls/families.py).
 For example, a fragment can declare `Metric := n` and call
 `Metric(Metric)?` to convert that local value through `type Metric = u8`.
 A worker named `Metric` at the expansion site has no effect on the conversion.
