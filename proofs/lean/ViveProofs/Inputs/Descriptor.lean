@@ -37,7 +37,7 @@ private theorem listed (args : List Nat) (name : String) :
     · contradiction
 
 private theorem step (ins : Instr) :
-    (ByteInputs.localKeeps i ins ∧ Contains p (ByteInputs.edges i ins)) ↔ Kind.descriptor.permits p i ins := by
+    (ByteInputs.localKeeps i ins ∧ Contains p (ByteInputs.edges i ins)) ↔ Kind.descriptor.permits d p i ins := by
   have empty_ : Contains p [] := by simp [Contains]
   cases ins with
   | step op y n =>
@@ -48,7 +48,7 @@ private theorem step (ins : Instr) :
 
 private theorem collect (code : List Instr) (vs : List FormalPlan.Edge) :
     (∃ rs, ByteInputs.collect i code vs = some rs ∧ Contains p rs) ↔
-      (∀ ins ∈ code, Kind.descriptor.permits p i ins) ∧ Contains p vs := by
+      (∀ ins ∈ code, Kind.descriptor.permits d p i ins) ∧ Contains p vs := by
   induction code generalizing vs with
   | nil => simp [ByteInputs.collect]
   | cons ins more ih =>

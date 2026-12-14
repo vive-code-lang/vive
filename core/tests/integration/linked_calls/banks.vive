@@ -2,7 +2,7 @@ pub proc main in left?:word right?:word ok left right err left right
   set left 10
   set right 30
   call remember with right left else refused
-  call erase right else refused
+  call erase_copies with left right else refused
   restore left left else refused
   add right right 1
   return ok
@@ -24,7 +24,11 @@ proc increment in value:word ok = err =
   return ok
 end
 
-proc erase in val value:word ok = err =
+proc erase in val first:word val second:word ok = err =
   cleanup
   return ok
 end
+
+fn erase_copies(mark value:word)
+  invoke erase(mark, mark)?
+  invoke erase(value, 0)?

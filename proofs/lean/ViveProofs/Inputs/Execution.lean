@@ -11,19 +11,22 @@ import Vive.Core.Reference.Preparation
 namespace ViveProofs.Inputs
 open Vive.Core Reference
 
-theorem Kind.primitive {k : Kind} (permit : k.permits p i (.step op y n)) (run : runOp policy s m op = .ok out) :
+theorem Kind.primitive {k : Kind} (permit : k.permits d p i (.step op y n)) (run : runOp policy s m op = .ok out) :
     out.slots[i]? = s[i]? := by
   rcases Machine.call_or_primitive op with ⟨_,_,_,_,rfl⟩ | non
   · contradiction
   cases k
-  · rw [Kind.permits.eq_2 _ _ _ _ _ non] at permit
+  · rw [Kind.permits.eq_2 _ _ _ _ _ _ non] at permit
     exact Range.preservesSlot_sound run permit
-  · rw [Kind.permits.eq_3 _ _ _ _ _ non] at permit
-    exact ScalarInputs.primitive_keeps run permit
+  · rw [Kind.permits.eq_3 _ _ _ _ _ _ non] at permit
+    apply ScalarInputs.primitive_keeps run
+    cases op <;> first | exact permit | cases run
 
-private theorem observed {k : Kind} (permit : k.permits p i (.step op y n)) (step : Provider.Observed d op s ok next) :
+private theorem observed {k : Kind} (permit : k.permits d p i (.step op y n)) (step : Provider.Observed d op s ok next) :
     next[i]? = s[i]? := by
-  cases step <;> first | rfl | (cases k <;> contradiction)
+  cases k with
+  | descriptor => cases step <;> first | rfl | contradiction
+  | word => exact ScalarInputs.scheduled_keeps step (by cases step <;> exact permit)
 
 theorem returned (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (known : ∀ j, (i,j) ∈ args.zipIdx → result[j]? = actual[j]?) :
@@ -38,7 +41,7 @@ theorem at_entry (prepared : prepareCall s args ws = .ok (some (actual,parents))
   rw [prepare_size prepared]
   exact (List.getElem?_eq_some_iff.mp (List.mk_mem_zipIdx_iff_getElem?.mp m)).1
 
-private theorem at_pc {k : Kind} {pc : Nat} (a : k.accepts q p i) (read : q.code[pc]? = some ins) : k.permits p i ins :=
+private theorem at_pc {k : Kind} {pc : Nat} (a : k.accepts q p i) (read : q.code[pc]? = some ins) : k.permits q.decl p i ins :=
   a.2 ins (List.mem_of_getElem? (by simpa only [Array.getElem?_toList] using read))
 
 private theorem authorizes {k : Kind} {pc : Nat} (a : k.accepts q p i)

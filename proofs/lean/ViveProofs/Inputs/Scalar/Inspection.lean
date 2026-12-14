@@ -11,7 +11,7 @@ open Vive.Core
 open ScalarInputs (Formal)
 
 def Body (q : CheckedProc) (i : Nat) (active : Available) :=
-  ScalarInputs.eligible q i ∧ ∀ ins ∈ q.code.toList, Kind.word.permits active i ins
+  ScalarInputs.eligible q i ∧ ∀ ins ∈ q.code.toList, Kind.word.permits q.decl active i ins
 
 def provider? (decl : Proc) := match decl.nativeLeaf with
   | some (.linked w) => some w

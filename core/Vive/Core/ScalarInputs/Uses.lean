@@ -20,9 +20,10 @@ private def calls : Instr → List (Nat × Use)
     args.zipIdx.map fun (a,j) => (a,(name,j), !selected.contains j)
   | _ => []
 
-private def other : Instr → Bool
-  | .step (.call ..) .. => false
-  | _ => true
+private def primitive? : Instr → Option Op
+  | .step (.call ..) .. => none
+  | .step op .. => some op
+  | _ => none
 
 private def keep (i : Nat) (u : Nat × Use) := if u.1 == i then some u.2 else none
 
@@ -57,11 +58,11 @@ private theorem next_eq (ins : Instr) (i) (enqueue) (todo) :
 
 private theorem allows_eq (ins : Instr) (i) (xs) :
     (((calls ins).filterMap (keep i)).all (allowed xs) &&
-      (!other ins || permits xs i ins)) = permits xs i ins := by
+      (primitive? ins).all (formalKeeps d i)) = permits d xs i ins := by
   unfold calls
   split
   · rename_i name ts args ws y n
-    simp only [other,Bool.not_false,Bool.true_or,Bool.and_true,permits,positions_eq]
+    simp only [primitive?,Option.all_none,Bool.and_true,permits,permitsWith,positions_eq]
     generalize args.zipIdx = as
     induction as with
     | nil => rfl
@@ -70,7 +71,9 @@ private theorem allows_eq (ins : Instr) (i) (xs) :
       by_cases eq : a = i
       · simp [eq,keep,allowed] at *; rw [ih]
       · simp [bne,beq_eq_false_iff_ne.mpr eq,keep] at *; exact ih
-  · rw [other.eq_2] <;> first | assumption | simp
+  · rename_i other
+    unfold permits permitsWith
+    split <;> first | exact (other _ _ _ _ _ _ rfl).elim | simp [primitive?, *]
 
 private theorem next_all (code : List Instr) (i) (e) (todo) :
     ((code.flatMap calls).filterMap (keep i)).foldl (addUse e) todo =
@@ -81,12 +84,12 @@ private theorem next_all (code : List Instr) (i) (e) (todo) :
 
 private theorem allows_all (code : List Instr) (i) (xs) :
     (((code.flatMap calls).filterMap (keep i)).all (allowed xs) &&
-      (code.filter other).all (permits xs i)) = code.all (permits xs i) := by
+      (code.filterMap primitive?).all (formalKeeps d i)) = code.all (permits d xs i) := by
   induction code with
   | nil => rfl
   | cons h t ih =>
     rw [List.flatMap_cons,List.filterMap_append,List.all_append,List.all_cons,←ih,←allows_eq h]
-    cases eq : other h <;> simp [eq,Bool.and_assoc,Bool.and_left_comm]
+    cases eq : primitive? h <;> simp [eq,Bool.and_assoc,Bool.and_left_comm]
 
 structure Worker where
   follow : Nat → Enqueue → List Formal → List Formal
@@ -94,17 +97,17 @@ structure Worker where
 
 private def worker (q : CheckedProc) : Worker :=
   { follow := fun i e todo => q.code.foldl (forward i e) todo
-    valid := fun xs i => eligible q i && q.code.all (permits xs i) }
+    valid := fun xs i => eligible q i && q.code.all (permits q.decl xs i) }
 
 /-- Number each call once. Non-call instructions retain their original
     preservation test, including operations without a known write set. -/
 private def indexedWorker (q : CheckedProc) : Worker :=
   let code := q.code.toList
   let uses := index (code.flatMap calls)
-  let rest := code.filter other
+  let rest := code.filterMap primitive?
   withAllowedSlots q.decl.args.toArray q fun permitsSlot =>
     { follow := fun i e todo => (uses.getD i []).foldl (addUse e) todo
-      valid := fun xs i => permitsSlot i && ((uses.getD i []).all (allowed xs) && rest.all (permits xs i)) }
+      valid := fun xs i => permitsSlot i && ((uses.getD i []).all (allowed xs) && rest.all (formalKeeps q.decl i)) }
 
 private theorem worker_eq (q : CheckedProc) : indexedWorker q = worker q := by
   simp only [indexedWorker,worker,index_eq,withAllowedSlots_eq,next_all,allows_all,Array.foldl_toList,Array.all_toList]

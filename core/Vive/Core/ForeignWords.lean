@@ -58,7 +58,7 @@ theorem caller_input (args : List Nat) (caller : Slots)
 theorem forwarded_input (found : p.procs.find? (·.decl.name == name) = some proc)
     (host : proc.decl.nativeLeaf.isSome = true)
     (closed : formals.all (ScalarInputs.validates p formals) = true)
-    (permitted : ScalarInputs.permits formals i (.step (.call name types args []) yes no) = true) :
+    (permitted : ScalarInputs.permits d formals i (.step (.call name types args []) yes no) = true) :
     (restoreArgs (moveArgs caller args) args
       (returnedWords proc.decl ((args.map fun a => caller[a]!).toArray) ok staged))[i]? = caller[i]? := by
   apply caller_input
@@ -66,7 +66,7 @@ theorem forwarded_input (found : p.procs.find? (·.decl.name == name) = some pro
   have passed := List.all_eq_true.mp permitted (i,j) pair
   have member : formals.contains (name,j) = true := by simpa using passed
   have checked := List.all_eq_true.mp closed (name,j) (List.contains_iff_mem.mp member)
-  have details : retainedInput proc.decl j = true ∧ proc.code.all (ScalarInputs.permits formals j) = true := by
+  have details : retainedInput proc.decl j = true ∧ proc.code.all (ScalarInputs.permits proc.decl formals j) = true := by
     simpa [ScalarInputs.validates,found,ScalarInputs.eligible,host] using checked
   exact details.1
 

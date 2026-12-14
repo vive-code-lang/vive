@@ -12,7 +12,7 @@ open Frame.Order (Performs)
 
 def permits (formals : List Formal) (slot : Nat) : Instr → Bool
   | .step (.bank ..) .. | .step (.protocol ..) .. => false
-  | other => ScalarInputs.permits formals slot other
+  | other => ScalarInputs.permitsWith primitiveKeeps formals slot other
 
 def valid (g : Checked) (formals : List Formal) (key : Formal) :=
   (g.findProc? key.1).any fun proc => proc.decl.nativeLeaf.isNone && proc.code.all (permits formals key.2)

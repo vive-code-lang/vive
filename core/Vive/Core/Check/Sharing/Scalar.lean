@@ -60,7 +60,7 @@ private theorem eligible_slot (scope_ : ScalarWorker q)
   simp only [ProviderKeeps,leaf]
   exact .inr ⟨input.1,.inl input.2⟩
 
-private theorem forwarded (h : permits xs i ins) : forwards i ins ⊆ xs := by
+private theorem forwarded (h : permits d xs i ins) : forwards i ins ⊆ xs := by
   unfold forwards
   split
   · intro child mem
@@ -75,7 +75,7 @@ private theorem forwarded (h : permits xs i ins) : forwards i ins ⊆ xs := by
     For a local implementation every site permits that scalar's use. -/
 theorem Confirmed.input (ready : Confirmed xs r i) (scope_ : ScalarWorker q) (same : q.decl = r.decl) :
     ∃ s, q.decl.args[i]? = some s ∧ s.ty.isScalar ∧ ProviderKeeps q.decl i s ∧
-      (q.decl.nativeLeaf = none → ∀ ins ∈ r.code.toList, permits xs i ins) := by
+      (q.decl.nativeLeaf = none → ∀ ins ∈ r.code.toList, permits q.decl xs i ins) := by
   cases ready with
   | linked leaf pos => exact (scope_.linked _ (same.symm ▸ leaf)).elim
   | external yes =>
@@ -88,16 +88,19 @@ theorem Confirmed.input (ready : Confirmed xs r i) (scope_ : ScalarWorker q) (sa
     obtain ⟨j,valid,at_⟩ := List.getElem_of_mem present
     have allowed := Array.all_eq_true.mp rows j (by simpa using valid)
     simp at at_
-    rwa [at_] at allowed
+    rwa [at_,←same] at allowed
 
 theorem permits_keeps (ty : t.isScalar)
     (separate : stored ins ≠ some i)
-    (h : permits xs i ins) : Keeps d i t ins ∧ forwards i ins ⊆ xs := by
+    (h : permits d xs i ins) : Keeps d i t ins ∧ forwards i ins ⊆ xs := by
   refine ⟨?_,forwarded h⟩
-  unfold permits at h
+  unfold permits permitsWith at h
   split at h
   · exact call_keeps (no_view ty)
-  · exact scalar_keeps (no_view ty) separate h
+  · unfold formalKeeps at h
+    split at h
+    · simp [Keeps,no_view ty,h,show operands (.bank .cleanup) = ([],[]) from rfl]
+    · exact scalar_keeps (no_view ty) separate h
   unfold Keeps
   split <;> simp_all
 

@@ -32,10 +32,12 @@ def addressed? : Instr → Option Nat
 
 /-- Native word plans use worker names. A generic declaration also needs
     the type tuple that selects the worker at each forwarded position. -/
-@[inline] def retain (target : String → List Ty → α) (slots : Retained α) : Instr → Retained α
+@[inline] def retain (d : Proc) (target : String → List Ty → α) (slots : Retained α) : Instr → Retained α
   | .step (.call name ts args windows) .. =>
     let callee := target name ts
     Analysis.Indexed.foldl args slots fun rows j a => pass callee (fun k => windows.any (·.position == k)) rows (a,j)
+  | .step (.bank .cleanup) .. =>
+    slots.mapIdx fun i row => if ValueInputs.retained d i then row else none
   | .step op .. =>
     match clobbers true op with
     | some changed => clearWritten slots changed
@@ -48,12 +50,12 @@ def bodyUses (q : CheckedProc) : Retained ProcInstance :=
   if q.decl.nativeLeaf.isSome then
     Foreign.withRetainedInputs q.decl args fun allowed =>
       args.mapIdx fun i _ => if allowed i then some [] else none
-  else q.code.foldl (retain ProcInstance.mk) (Array.replicate args.size (some []))
+  else q.code.foldl (retain q.decl ProcInstance.mk) (Array.replicate args.size (some []))
 
-def retainWords := retain fun name _ => name
+def retainWords (d : Proc) := retain d fun name _ => name
 
-def wordStep (slots : WordSlots) (ins : Instr) : WordSlots :=
-  let kept := retainWords slots ins
+def wordStep (d : Proc) (slots : WordSlots) (ins : Instr) : WordSlots :=
+  let kept := retainWords d slots ins
   (addressed? ins).elim kept fun i => kept.setIfInBounds i none
 
 /-- Scan the body once. Writes discard a formal, and calls record the positions
@@ -61,21 +63,23 @@ def wordStep (slots : WordSlots) (ins : Instr) : WordSlots :=
 def wordRules (proc : CheckedProc) : FormalPlan.Rules :=
   let slots := initial proc
   if slots.all Option.isNone then [] else
-    Analysis.Indexed.entries (proc.code.foldl wordStep slots) id
+    Analysis.Indexed.entries (proc.code.foldl (wordStep proc.decl) slots) id
 
 def planFormals (plan : FormalPlan.Plan) : List Formal :=
   plan.flatMap fun (name,positions) => positions.map (name,·)
 
 /-- Check all protected formals against this instruction's footprint. -/
-def primitiveGroup (members : Std.HashSet Nat) (op : Op) : Bool :=
-  match clobbers true op with
-  | some changed => changed.all fun i => !members.contains i
-  | none => members.isEmpty
+def primitiveGroup (d : Proc) (members : Std.HashSet Nat) : Op → Bool
+  | .bank .cleanup => members.toList.all (ValueInputs.retained d)
+  | op =>
+    match clobbers true op with
+    | some changed => changed.all fun i => !members.contains i
+    | none => members.isEmpty
 
-def permitsGroup (formals : Std.HashSet Formal) (members : Std.HashSet Nat) : Instr → Bool
+def permitsGroup (d : Proc) (formals : Std.HashSet Formal) (members : Std.HashSet Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => Analysis.Indexed.all args fun j a =>
     !members.contains a || (formals.contains (name,j) && !windows.any (·.position == j))
-  | .step op .. => primitiveGroup members op
+  | .step op .. => primitiveGroup d members op
   | _ => true
 
 /-- Resolve the procedure once and check its kept positions together. -/
@@ -84,7 +88,7 @@ def validatesGroup (workers : Std.HashMap String CheckedProc) (formals : Std.Has
   group.2.isEmpty || (workers[group.1]?).any fun proc =>
     let members := Std.HashSet.ofList group.2
     withAllowedSlots proc.decl.args.toArray proc fun allowed =>
-      group.2.all allowed && proc.code.all (permitsGroup formals members)
+      group.2.all allowed && proc.code.all (permitsGroup proc.decl formals members)
 
 /-- Share the procedure and position indexes across the entire certificate. -/
 def validatesPlan (p : Checked) (plan : FormalPlan.Plan) :=

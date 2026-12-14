@@ -42,10 +42,6 @@ instance : Coe Program Scope where
 
 private def words (p : Checked) := ScalarInputs.planFormals (ScalarInputs.buildPlan p)
 
-private theorem keptScheduled (h : Provider.Observed d op s ok t) (kept : ScalarInputs.primitiveKeeps i op) :
-    t[i]? = s[i]? := by
-  cases h <;> first | rfl | contradiction
-
 private theorem returned_at (member : (name,i) ∈ words p) (found : p.procs.find? (·.decl.name == name) = some proc)
     (leaf : proc.decl.nativeLeaf = some provider) (answer : ByValue proc.decl args ok ret) (inside : i < args.size) :
     ret[i]? = (entrySlots proc args)[i]? := by
@@ -55,8 +51,8 @@ private theorem returned_at (member : (name,i) ∈ words p) (found : p.procs.fin
 private theorem held (path : Provider.History p policy (Assumptions.byValue.grant p) proc start pc s) :
     ∀ name i, p.procs.find? (·.decl.name == name) = some proc → (name,i) ∈ words p → s[i]? = start[i]? := by
   have approved {name i proc} {pc : Nat} {ins} (found : p.procs.find? (·.decl.name == name) = some proc)
-      (member : (name,i) ∈ words p) (site : proc.code[pc]? = some ins) : ScalarInputs.permits (words p) i ins := by
-    have row : ScalarInputs.eligible proc i = true ∧ proc.code.all (ScalarInputs.permits (words p) i) = true := by
+      (member : (name,i) ∈ words p) (site : proc.code[pc]? = some ins) : ScalarInputs.permits proc.decl (words p) i ins := by
+    have row : ScalarInputs.eligible proc i = true ∧ proc.code.all (ScalarInputs.permits proc.decl (words p) i) = true := by
       simpa [ScalarInputs.validates,found,words] using List.all_eq_true.mp (ScalarInputs.buildPlan_closed p) (name,i) member
     obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
     simpa [eq] using Array.all_eq_true.mp row.2 pc bound
@@ -68,11 +64,11 @@ private theorem held (path : Provider.History p policy (Assumptions.byValue.gran
     have test := approved found member site
     have keeps : ScalarInputs.primitiveKeeps i op := by cases op <;> first | exact test | cases raw
     exact (ScalarInputs.primitive_keeps raw keeps).trans (prior name i found member)
-  | @scheduled _ _ _ _ op _ _ _ _ _ site obs prior =>
+  | @scheduled proc _ _ _ op _ _ _ _ _ site obs prior =>
     intro name i found member
     have test := approved found member site
-    have keeps : ScalarInputs.primitiveKeeps i op := by cases obs <;> exact test
-    exact (keptScheduled obs keeps).trans (prior name i found member)
+    have keeps : ScalarInputs.formalKeeps proc.decl i op := by cases obs <;> exact test
+    exact (ScalarInputs.scheduled_keeps obs keeps).trans (prior name i found member)
   | call _ site prep hit _ _ prior child =>
     intro name i found member
     apply Eq.trans _ (prior name i found member)

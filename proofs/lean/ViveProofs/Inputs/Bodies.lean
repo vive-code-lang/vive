@@ -27,16 +27,16 @@ def Kind.eligible (k : Kind) (q : CheckedProc) (i : Nat) (s : Slot) : Prop := ma
 def Kind.initial (k : Kind) (q : CheckedProc) (i : Nat) :=
   ∃ s, q.decl.args[i]? = some s ∧ k.eligible q i s
 
-def Kind.permits (k : Kind) (p : Available) (i : Nat) : Instr → Prop
+def Kind.permits (k : Kind) (d : Proc) (p : Available) (i : Nat) : Instr → Prop
   | .step (.call name _ args windows) _ _ => ∀ j, args[j]? = some i →
       p (name,j) ∧ (k = .word → windows.any (·.position == j) = false)
   | .step op _ _ => match k with
     | .descriptor => Range.preservesSlot i op
-    | .word => ScalarInputs.primitiveKeeps i op
+    | .word => ScalarInputs.formalKeeps d i op
   | _ => True
 
 def Kind.accepts (k : Kind) (q : CheckedProc) (p : Available) (i : Nat) :=
-  k.initial q i ∧ ∀ ins ∈ q.code.toList, k.permits p i ins
+  k.initial q i ∧ ∀ ins ∈ q.code.toList, k.permits q.decl p i ins
 
 def Kind.provides (k : Kind) (g : Checked) (p : Available) (j : Edge) :=
   ∃ q ∈ g.procs, q.decl.name = j.1 ∧ k.accepts q p j.2

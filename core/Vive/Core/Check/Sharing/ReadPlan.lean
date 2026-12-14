@@ -7,15 +7,17 @@ import Vive.Core.Typing.Contracts
 namespace Vive.Core.ScalarInputs
 open Typing
 
-private theorem direct_keeps (ok : untouched i op) : primitiveKeeps i op := by
+theorem direct_keeps (ok : untouched i op) : formalKeeps d i op := by
+  unfold formalKeeps
+  split <;> try contradiction
   obtain ⟨slots,eq,miss⟩ := Range.preservesSlot_on_edge ok true
   have known : written true op = some slots := by
     unfold written
     split <;> first | exact eq | contradiction
   simp [primitiveKeeps,known,miss]
 
-private theorem direct_permits (ok : keeps i ins) : permits xs i ins := by
-  unfold permits
+private theorem direct_permits (ok : keeps i ins) : permits d xs i ins := by
+  unfold permits permitsWith
   split
   · rename_i name ts args windows y n
     have no : i ∉ args := by simpa [keeps,untouched,Range.preservesSlot,Range.writtenSlots] using ok
@@ -30,7 +32,7 @@ private theorem direct_permits (ok : keeps i ins) : permits xs i ins := by
 inductive Confirmed (xs : List Formal) (q : CheckedProc) (i : Nat) : Prop where
   | linked (leaf : q.decl.nativeLeaf = some (.linked w)) (position : i ∈ w.readOnly)
   | external (data : Foreign.retainedInput q.decl i)
-  | checked (input : eligible q i) (code : q.code.all (permits xs i))
+  | checked (input : eligible q i) (code : q.code.all (permits q.decl xs i))
 
 def ReadPlan (p : Checked) (key : Formal) :=
   ∃ plan : List Formal, key ∈ plan ∧ ∀ k ∈ plan, Found (p.findProc? k.1) fun q => Confirmed plan q k.2

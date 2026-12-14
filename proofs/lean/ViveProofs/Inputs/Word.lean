@@ -15,15 +15,16 @@ private theorem actual (args : List Nat) :
   exact h j (List.mk_mem_zipIdx_iff_getElem?.mp m)
 
 private theorem retained (xs : WordSlots) (op : Instr) :
-    Ready p (retainWords xs op) i ↔ Ready p xs i ∧ Kind.word.permits p i op := by
+    Ready p (retainWords d xs op) i ↔ Ready p xs i ∧ Kind.word.permits d p i op := by
   unfold retainWords retain
   split
   · rename_i name ts args w yes no
     rw [call,actual]
     simp [Kind.permits]
-  · rename_i op yes no other
+  · by_cases held : ValueInputs.retained d i <;> simp [Kind.permits,formalKeeps,Ready,held]
+  · rename_i op yes no call_ other
     rw [Kind.permits.eq_3]
-    · simp only [primitiveKeeps_eq]
+    · simp only [formalKeeps,other,primitiveKeeps_eq]
       cases clobbers true op with
       | none => simp [Ready]
       | some ds => simp [clearWritten,drop]
@@ -31,14 +32,14 @@ private theorem retained (xs : WordSlots) (op : Instr) :
   · rw [Kind.permits.eq_4] <;> first | assumption | simp
 
 private theorem step (xs : WordSlots) (op : Instr) :
-    Ready p (wordStep xs op) i ↔
-      (Ready p xs i ∧ addressed? op ≠ some i) ∧ Kind.word.permits p i op := by
+    Ready p (wordStep d xs op) i ↔
+      (Ready p xs i ∧ addressed? op ≠ some i) ∧ Kind.word.permits d p i op := by
   unfold wordStep
   cases addressed? op <;> simp [disabled,retained,eq_comm,and_comm,and_left_comm,and_assoc]
 
 private theorem process (xs : WordSlots) (code : List Instr) :
-    Ready p (code.foldl wordStep xs) i ↔
-      (Ready p xs i ∧ AddressFree code i) ∧ ∀ ins ∈ code, Kind.word.permits p i ins := by
+    Ready p (code.foldl (wordStep d) xs) i ↔
+      (Ready p xs i ∧ AddressFree code i) ∧ ∀ ins ∈ code, Kind.word.permits d p i ins := by
   unfold AddressFree
   induction code generalizing xs with
   | nil => simp
@@ -57,7 +58,7 @@ private theorem listed (xs : WordSlots) : Offers (Vive.Analysis.Indexed.entries 
 
 theorem offers (q : CheckedProc) : Offers (wordRules q) p i ↔ Kind.word.accepts q p i := by
   change Offers (if (ScalarInputs.initial q).all Option.isNone then [] else
-    Vive.Analysis.Indexed.entries (q.code.foldl wordStep (ScalarInputs.initial q)) id) p i ↔ _
+    Vive.Analysis.Indexed.entries (q.code.foldl (wordStep q.decl) (ScalarInputs.initial q)) id) p i ↔ _
   rw [Kind.accepts,←initial]
   split
   · rename_i no

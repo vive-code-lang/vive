@@ -54,23 +54,28 @@ theorem primitiveKeeps_eq (i : Nat) (op : Op) :
   | some ds => simp [primitiveKeeps, clobbers, h]
 
 private theorem primitiveGroup_eq (slots : List Nat) (op : Op) :
-    primitiveGroup (.ofList slots) op = slots.all (fun i => primitiveKeeps i op) := by
-  simp only [primitiveGroup, primitiveKeeps_eq]
+    primitiveGroup d (.ofList slots) op = slots.all (fun i => formalKeeps d i op) := by
+  unfold primitiveGroup
+  split
+  · apply Bool.eq_iff_iff.mpr
+    simp [formalKeeps,List.all_eq_true,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+  rename_i other
+  simp only [formalKeeps, other, primitiveKeeps_eq]
   cases clobbers true op with
   | none => rw [Std.HashSet.isEmpty_ofList]; cases slots <;> rfl
   | some changed => simpa only [Option.any_some, Std.HashSet.contains_ofList] using disjoint_eq changed slots
 
 private theorem permitsGroup_eq (formals : List Formal) (slots : List Nat) (instr : Instr) :
-    permitsGroup (.ofList formals) (.ofList slots) instr = slots.all (fun i => permits formals i instr) := by
+    permitsGroup d (.ofList formals) (.ofList slots) instr = slots.all (fun i => permits d formals i instr) := by
   unfold permitsGroup
   split
   · rename_i name types args windows yes no
-    simp only [permits, Std.HashSet.contains_ofList]
+    simp only [permits,permitsWith, Std.HashSet.contains_ofList]
     exact calls_eq slots args.zipIdx (fun j => formals.contains (name,j) && !windows.any (·.position == j))
   · rename_i op yes no other
-    simpa only [permits, other] using primitiveGroup_eq slots op
+    simpa only [permits,permitsWith, other] using primitiveGroup_eq slots op
   · rename_i other single
-    simp [permits, other, single]
+    simp [permits,permitsWith, other, single]
 
 private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : String) (positions : List Nat) :
     validatesGroup p.proceduresByName (.ofList formals) (name,positions) =
@@ -122,7 +127,7 @@ theorem buildPlan_foreign_input (p : Checked) {name : String} {i : Nat} {leaf : 
       ∀ s ok, (s,i) ∉ Foreign.exitWrites leaf.decl (vacantParams leaf.decl.args.zipIdx) ok := by
   have valid := List.all_eq_true.mp (buildPlan_closed p) (name,i) selected
   change (p.findProc? name).any (fun proc =>
-    eligible proc i && proc.code.all (permits (planFormals (buildPlan p)) i)) = true at valid
+    eligible proc i && proc.code.all (permits proc.decl (planFormals (buildPlan p)) i)) = true at valid
   rw [found] at valid
   simp only [Option.any_some, Bool.and_eq_true] at valid
   have retained := valid.1

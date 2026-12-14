@@ -32,7 +32,7 @@ private theorem start (f : g.findProc? n = some q) (ordinary : q.decl.nativeLeaf
     Maintains g root a q xs 0 xs := ⟨by rw [named f]; exact f,ordinary,fun _ _ _ => rfl⟩
 
 private theorem at_site {g : Checked} {pc : Nat} (accept : Obligations g a) (f : Maintains g root a q xs pc ys)
-    (m : a (q.decl.name,i)) (site : q.code[pc]? = some op) : Kind.word.permits a i op := by
+    (m : a (q.decl.name,i)) (site : q.code[pc]? = some op) : Kind.word.permits q.decl a i op := by
   have e := accept.body m f.1
   rw [Accepts,f.2.1] at e
   exact e.2 _ (List.mem_of_getElem? (by simpa only [Array.getElem?_toList] using site))

@@ -30,7 +30,7 @@ private def writeOrigin {p : Checked} (ctx : Forwarding p) (proc : CheckedProc) 
   let formals := forwardingPlan p (proc.decl.name,i) ctx
   for (name,pos) in formals.reverse do
     let some worker := ctx.find? name | continue
-    let some pc := worker.code.findIdx? (fun op => !permits formals pos op) | continue
+    let some pc := worker.code.findIdx? (fun op => !permits worker.decl formals pos op) | continue
     let line := worker.decl.body[pc]!
     let input := worker.decl.args[pos]!.name
     return s!"'{line.words.head!}' at {line.location} may write '{input}' in '{worker.decl.sourceName}'."

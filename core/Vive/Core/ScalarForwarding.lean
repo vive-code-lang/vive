@@ -1,3 +1,4 @@
+import Vive.Core.Reference.Provider.Scheduled
 import Vive.Core.WordInputs
 import Vive.Core.ScalarInputs.Plan
 import Vive.Core.ScalarInputs.Preservation
@@ -99,8 +100,8 @@ theorem restore_plain (prepared : prepareCall s args windows = .ok (some (values
     (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
   simpa using restore_projection (i := i) (callee := callee) (returned := returned) id prepared (by simpa using same)
 
-private theorem permitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all (permits formals i) = true)
-    (atPC : proc.code[pc]? = some instr) : permits formals i instr = true := by
+private theorem permitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all (permits proc.decl formals i) = true)
+    (atPC : proc.code[pc]? = some instr) : permits proc.decl formals i instr = true := by
   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
   simpa [same] using Array.all_eq_true.mp all pc bound
 
@@ -116,9 +117,17 @@ theorem primitive_keeps (raw : runOp policy s m op = .ok out)
     have unknown : Range.writtenSlots true op = none := by cases op <;> first | exact summary | rfl | contradiction
     exact SlotUse.unlisted_frame unknown (by simpa [primitiveKeeps, summary] using rule) raw
 
+theorem scheduled_keeps (obs : Provider.Observed d op s ok out) (kept : formalKeeps d i op) :
+    out[i]? = s[i]? := by
+  cases obs <;> first | rfl | contradiction | skip
+  change ValueInputs.retained d i = true at kept
+  apply Range.moved_other
+  simp [ValueInputs.mem_cleanup,kept,ValueInputs.clears]
+  cases d.slots[i]? <;> rfl
+
 private theorem plan_slot (closed : formals.all (validates p formals) = true)
     (path : History p policy proc start pc s) :
-    ∀ i, proc.code.all (permits formals i) = true → s[i]? = start[i]? := by
+    ∀ i, proc.code.all (permits proc.decl formals i) = true → s[i]? = start[i]? := by
   induction path with
   | entry => intro _ _; rfl
   | jump _ _ prior | windowRefused _ _ _ prior => exact prior
@@ -137,7 +146,7 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
     have both : formals.contains (name,j) = true ∧ windows.any (·.position == j) = false := by
       simpa using passed
     have allowed := List.all_eq_true.mp closed (name,j) (List.contains_iff_mem.mp both.1)
-    have calleeRow : eligible callee j = true ∧ callee.code.all (permits formals j) = true := by
+    have calleeRow : eligible callee j = true ∧ callee.code.all (permits callee.decl formals j) = true := by
       simpa [validates,found] using allowed
     exact ⟨both.2,child j calleeRow.2⟩
 
@@ -146,7 +155,7 @@ theorem planFormal_slot (found : p.procs.find? (·.decl.name == name) = some pro
     (member : (name,i) ∈ planFormals (buildPlan p)) (path : History p policy proc start pc s) :
     s[i]? = start[i]? := by
   have closed := buildPlan_closed p
-  have row : eligible proc i = true ∧ proc.code.all (permits (planFormals (buildPlan p)) i) = true := by
+  have row : eligible proc i = true ∧ proc.code.all (permits proc.decl (planFormals (buildPlan p)) i) = true := by
     simpa [validates,found] using List.all_eq_true.mp closed (name,i) member
   exact plan_slot closed path i row.2
 
@@ -164,7 +173,7 @@ theorem preserves_slot (found : p.procs.find? (·.decl.name == name) = some proc
     change (formals.contains (proc.decl.name,i) && formals.all (validates p formals)) = true at forwarded
     obtain ⟨member,closed⟩ := Bool.and_eq_true_iff.mp forwarded
     have allowed := List.all_eq_true.mp closed _ (List.contains_iff_mem.mp member)
-    have row : eligible proc i = true ∧ proc.code.all (permits formals i) = true := by
+    have row : eligible proc i = true ∧ proc.code.all (permits proc.decl formals i) = true := by
       simpa [validates,found] using allowed
     exact plan_slot closed path i row.2
 

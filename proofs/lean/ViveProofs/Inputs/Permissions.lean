@@ -54,8 +54,8 @@ theorem Distinct.find (h : Distinct g) : g.findProc? n = some q ↔ q ∈ g.proc
     exact findDecl?_named h m
 
 theorem permits_iff (ins : Instr) (xs) :
-    ScalarInputs.permits xs i ins ↔ Kind.word.permits (· ∈ xs) i ins := by
-  unfold ScalarInputs.permits
+    ScalarInputs.permits d xs i ins ↔ Kind.word.permits d (· ∈ xs) i ins := by
+  unfold ScalarInputs.permits ScalarInputs.permitsWith
   split
   · rename_i n ts args w yes no
     rw [Kind.permits.eq_1,List.all_eq_true]

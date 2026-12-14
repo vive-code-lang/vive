@@ -1,4 +1,5 @@
 import Vive.Core.WrittenSlots
+import Vive.Core.ValueInputs.Cleanup
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.SlotUse
 import Vive.Core.Instantiation.MethodIndex
@@ -75,11 +76,18 @@ def primitiveKeeps (i : Nat) (op : Op) : Bool :=
   | some changed => some changed
   | none => if op.implicitFrame then none else some (SlotUse.fold op [] fun xs _ i => i :: xs)
 
-def permits (formals : List Formal) (i : Nat) : Instr → Bool
+/-- A retained input lives outside the bank swept by cleanup. -/
+@[inline] def formalKeeps (d : Proc) (i : Nat) : Op → Bool
+  | .bank .cleanup => ValueInputs.retained d i
+  | op => primitiveKeeps i op
+
+@[inline] def permitsWith (kept : Nat → Op → Bool) (formals : List Formal) (i : Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
       a != i || (formals.contains (name,j) && !windows.any (·.position == j))
-  | .step op .. => primitiveKeeps i op
+  | .step op .. => kept i op
   | _ => true
+
+abbrev permits (d : Proc) := permitsWith (formalKeeps d)
 
 /-- Build graph-wide facts at most once, and only if forwarding needs them. -/
 structure Forwarding (p : Checked) where
@@ -99,7 +107,7 @@ def Forwarding.indexed (p : Checked)
 def validates (p : Checked) (formals : List Formal) (key : Formal)
     (ctx := Forwarding.direct p) : Bool :=
   (ctx.find? key.1).any fun proc =>
-    eligible proc key.2 && proc.code.all (permits formals key.2)
+    eligible proc key.2 && proc.code.all (permits proc.decl formals key.2)
 
 /-- Explicit targets of a generic procedure that also has a default body. -/
 def specializations (p : Checked) (name : String) (lookup := fun n => p.methods.lookup n) : List (List Ty × String) :=

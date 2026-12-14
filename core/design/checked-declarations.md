@@ -331,6 +331,9 @@ state **before** that instruction.
 - In each binding, `scalarReadOnly` is `true` when Core verifies that
   the selected worker and its callees preserve this
   [scalar input](../spec/SPEC.md#literal-and-repeated-scalar-arguments).
+  In the [bank example](../tests/integration/linked_calls/banks.vive),
+  `erase_copies` can pass `mark` twice. The callee uses `val` copies, so
+  `cleanup` keeps the caller's word and its saved stack.
   An open argument can still fix the worker. For example, two uses of
   the same type parameter exclude an override that needs different types
   at those positions. Check the call's `types` when comparing permissions.

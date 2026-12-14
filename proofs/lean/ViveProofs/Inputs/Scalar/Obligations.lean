@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inputs.Scalar.Decision
+import Vive.Core.Check.Sharing.ReadPlan
 
 /-! A successful language-level read-only decision justifies a
     preservation obligation at every relevant input position.
@@ -18,23 +19,14 @@ def Obligations (g : Checked) (active : Available) :=
 
 def Assured (g : Checked) (r : ScalarInputs.Formal) := ∃ active, active r ∧ Obligations g active
 
-private theorem direct_primitive (ok : Range.preservesSlot i op) : ScalarInputs.primitiveKeeps i op := by
-  have same : ScalarInputs.written true op = Range.writtenSlots true op := by
-    unfold ScalarInputs.written
-    split <;> first | contradiction | rfl
-  unfold ScalarInputs.primitiveKeeps
-  rw [same]
-  cases hit : Range.writtenSlots true op <;> simp [Range.preservesSlot,hit] at ok
-  simpa using ok
-
-private theorem direct_permits {i ins} (safe : ScalarInputs.keeps i ins) : Kind.word.permits a i ins := by
+private theorem direct_permits {i ins} (safe : ScalarInputs.keeps i ins) : Kind.word.permits d a i ins := by
   unfold Kind.permits
   split
   · rename_i n ts args w yes no
     intro j m
     have h := List.mem_of_getElem? m
     simp [ScalarInputs.keeps,ScalarInputs.untouched,h] at safe
-  · exact direct_primitive safe
+  · exact ScalarInputs.direct_keeps safe
   · trivial
 
 theorem Check.accepts (h : Check grants q i active) : Accepts q i active := by
