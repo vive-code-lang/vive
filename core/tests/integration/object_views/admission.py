@@ -63,6 +63,14 @@ fn increment(edit rows:mutview<Item<word>>, i:word) -> value:word
                            (fields.replace('y:array<u32', 'y:array<u16'), False),
                            (array_loan, True)):
         check(text, accepted)
+    projection = """record Tag repr C code:u8[3] derive copy forget
+fn pass(src:view<Tag>):view<Tag>@src => src
+fn pick(first:view<Tag>, rows:view<Tag>, i:word):bytes@first|rows
+  if i == 0 return rows[0].code
+  return pass(first)?[0].code
+"""
+    check(projection, True)
+    check(projection.replace("first:view<Tag>", "first:&Tag"), False)
     views = fields.replace('edit row:Row', 'edit rows:mutview<Row>, i j:word').replace(
         'row.x, edit row.y', 'rows[i].x[..], edit rows[j].y[..]')
     check(views, True)

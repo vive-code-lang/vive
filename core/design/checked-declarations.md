@@ -835,6 +835,9 @@ tracks the indices and field path. A packed projection uses the
 [byte geometry](../Vive/Compiler/Correspondence/Selection/Instruction.lean)
 of the selected field. The [origin checks](../../proofs/lean/checks/SharedResult.lean)
 also follow the loan through a cell that owns a buffer.
+When a window and stored input can both lend the result,
+[`sharedPath_loan`](../Vive/Core/Loans/Shared.lean) shows that every
+element loan on an accepted step shares its source’s octets.
 
 For a [tuple assignment](../tests/integration/place_values/values.vive)
 such as `pos, part = segment(data, pos)?`, the call can place the borrowed

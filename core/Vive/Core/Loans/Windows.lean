@@ -27,14 +27,19 @@ def sharedStep : Ty → Bool
   | .ref _ | .slice _ => true
   | ty => ty.readsOctets
 
+/-- A non-octet window can continue through other windows. A projection
+    from shared storage must keep its immutable octets. -/
+def sharedPath (h : WindowHomes) (s : Array SlotState) (i : Nat) :=
+  let t := h.ty i
+  sharedStep t || (t.isWindow && (CoveredBy.Search.parentsOf s i).all fun p => (h.ty p).isWindow)
+
 /-- Only windows can carry the allocation. A reference into inline storage
     also depends on the owner, but its storage loan expires in this frame. -/
-def via (h : WindowHomes) (window : Bool) (roots : List Nat) : Nat → Bool :=
+def via (h : WindowHomes) (window : Bool) (roots : List Nat) (s : Array SlotState) : Nat → Bool :=
   if window && roots.any (fun i => h.ty i matches .named ..) then
     fun i => (h.ty i).isWindow
   else if window && roots.any (fun i => (h.ty i).storedByteRoot) then
-    -- Other typed views can pass through a materialized element loan.
-    fun i => sharedStep (h.ty i)
+    h.sharedPath s
   else fun i => (h.ty i).isLoan
 
 def lenders (h : WindowHomes) (window : Bool) (roots : List Nat) (size : Nat) : List Nat :=
@@ -47,11 +52,11 @@ def lenders (h : WindowHomes) (window : Bool) (roots : List Nat) (size : Nat) : 
   else roots
 
 abbrev Covers (h : WindowHomes) (window : Bool) (s : Array SlotState) (roots : List Nat) (i : Nat) :=
-  CoveredBy (h.via window roots) s (h.lenders window roots s.size) i
+  CoveredBy (h.via window roots s) s (h.lenders window roots s.size) i
 
 /-- Look for physical subowners only if the direct descriptor path fails. -/
 def accepts (h : WindowHomes) (window : Bool) (s : Array SlotState) (roots : List Nat) (i : Nat) : Bool :=
-  let step := h.via window roots
+  let step := h.via window roots s
   if CoveredBy.accepts step s roots i then true
   else window && CoveredBy.accepts step s (h.lenders window roots s.size) i
 

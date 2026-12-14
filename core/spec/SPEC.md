@@ -1135,7 +1135,7 @@ The actual can be the whole place or a window `data[first,count]`. Bounds and se
 
 A shared `bytes`, `view<u8>` or packed byte result may borrow a row of a
 retained `slice<bytes>` and name that table as its origin.
-It may also name a retained reference, a `slice<u8>` or a slice of records, arrays, buffers, cursors, cells or slots. The projection may follow references to a byte array, a byte buffer or the unread suffix of a compaction cursor, including a place in an occupied indexed slot. The selected octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way.
+It may also name a retained reference, a `slice<u8>` or a slice of records, arrays, buffers, cursors, cells or slots. The projection may follow references to a byte array, a byte buffer or the unread suffix of a compaction cursor, including a place in an occupied indexed slot. A returned projection through one or more windows can still name the original window alongside a stored input. Every edge from shared storage into a window must lend the original octets. The selected octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way.
 
 A local window can name its compatible incoming or local lenders.
 For example, `part:mutview<word>@left|right` can borrow a projected

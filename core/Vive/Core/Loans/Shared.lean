@@ -30,4 +30,27 @@ theorem sharesOctets_read (h : Ty.sharesOctets source target) : target.isWindow 
   unfold Ty.sharesOctets Ty.readsOctets at h
   split at h <;> first | contradiction | exact ⟨rfl,rfl⟩
 
+private theorem window_no_element (source target : Ty) (w : source.isWindow) :
+    source.elementLoan? target records = none := by
+  have no : source.wholeView target = false := by
+    unfold Ty.wholeView
+    split <;> try rfl
+    split <;> try rfl
+    all_goals cases source <;> first | contradiction | rfl
+  unfold Ty.elementLoan?
+  rw [no]
+  cases source <;> first | contradiction | rfl
+
+/-- Every element loan on the path must share the
+    original octets, even when the result has several possible lenders. -/
+theorem sharedPath_loan {h : WindowHomes} (tx : h.sharedPath s i)
+    (parent : p ∈ CoveredBy.Search.parentsOf s i)
+    (issue : ((h.ty p).elementLoan? (h.ty i) records).isSome) :
+    (h.ty p).sharesOctets (h.ty i) := by
+  rcases Bool.or_eq_true_iff.mp tx with plain | through
+  · exact sharedStep_loan _ _ plain issue
+  have w := List.all_eq_true.mp (Bool.and_eq_true_iff.mp through).2 _ parent
+  rw [window_no_element _ _ w] at issue
+  contradiction
+
 end Vive.Core.WindowHomes

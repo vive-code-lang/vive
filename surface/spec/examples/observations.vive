@@ -89,6 +89,10 @@ pub fn row_flags(rows:Packet[], i:word):bool[]@rows => rows[i].flags
 pub fn marker(rows:u8[3][], labels:bytes[], i:word):bytes<u16le>@rows|labels
   return if i < rows.len then rows[i] else labels[i]
 
+pub fn lookup(rows:view<u8[3]>, backup:&u8[3], start i:word):bytes@rows|backup
+  on fail return backup
+  return rows[start..][i]
+
 pub fn flags(expected actual:&Packet) -> found:bool[]@actual ! wanted:bool[]@expected
   on fail fail expected.flags
   guard actual.count == expected.count

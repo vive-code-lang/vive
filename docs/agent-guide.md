@@ -481,7 +481,7 @@ A `fn` infers a unique lender across field types. Choose `@src` or admit `@left|
 
 `fn prefix(row:&u8[4], n:word):bytes<u16be> => row[..n]` lends `n` octets. `fn first(rows:bytes[]):view<u8> => rows[0]` lends a row. Inference tries windows, references or `u8[]`, byte tables, then stored rows.
 
-Keep lenders live and compute scalars first. `on fail fail src` lends all. `read(row.flags)?` borrows an array. Return `row.flags` from `row:&Row` or `rows[i].flags` from `rows:Row[]`. `&compact<T>` lends unread elements.
+Cuts retain lenders. Compute scalars first. `on fail fail src` lends all. `read(row.flags)?` borrows an array. Return `row.flags` from `row:&Row` or `rows[i].flags` from `rows:Row[]`. `&compact<T>` lends unread elements.
 
 ### Know the unit of every index
 

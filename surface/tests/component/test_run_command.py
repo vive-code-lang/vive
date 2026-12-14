@@ -229,6 +229,9 @@ pub fn other():word
                 for i, value in enumerate(("hex:010203", "hex:baad", "hex:")):
                     self.assertEqual(run("marker", json.dumps([*inputs, i])), dict(status="ok", result=value))
                 self.assertEqual(run("marker", json.dumps([*inputs, 3])), dict(status="err", result=None))
+                for start, i, value in ((1, 0, "hex:040506"), (2, 0, "hex:070809"), (3, 0, "hex:070809")):
+                    self.assertEqual(run("lookup", json.dumps(["hex:010203040506", [7, 8, 9], start, i])),
+                                     dict(status="ok", result=value))
                 self.assertEqual(run("flags", json.dumps([row, changed])), dict(status="ok", result=[False, True]))
                 self.assertEqual(run("flags", json.dumps([key, changed])), dict(status="err", result=None, error=[True, False]))
                 self.assertEqual(run("tail", json.dumps([[row, key, row], 1])),

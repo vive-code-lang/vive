@@ -6247,6 +6247,9 @@ For example, `fn cells(src:u8[]):bytes<u16be>@src => src` lends the whole slice.
 [`marker`](examples/observations.vive) returns `rows[i]` from a slice of
 fixed arrays or `labels[i]` from a byte table. Both lend all the selected
 octets, including any tail shorter than a packed element.
+In [`lookup`](examples/observations.vive), `rows[start..][i]` can return
+its entire row or the handler can return a stored backup. A cut or
+an intermediate result keeps the original window as its lender.
 Intermediate projections can end, but every named lender MUST stay live
 through the last use of `part`. A local origin cannot let a loan into
 frame-owned storage escape.
