@@ -93,8 +93,13 @@ def _standard(before, additions, relocated):
 
 def _selection(src, data, path, value):
     """Find the source span of a selector, even if another table has the same value."""
-    group, name, field = path
-    before = data[group][name][field]
+    def lookup(table):
+        for key in path:
+            table = table[key]
+        return table
+
+    field = path[-1]
+    before = lookup(data)
     if before == value:
         return
     replacement = json.dumps(value, ensure_ascii=False)
@@ -106,10 +111,10 @@ def _selection(src, data, path, value):
             edited = tomllib.loads(src.text[:lo] + replacement + src.text[hi:])
         except ValueError:
             continue
-        if edited[group][name][field] == value:
+        if lookup(edited) == value:
             src.replace(lo, hi, replacement)
             return
-    src.review(0, f"cannot locate {group}.{name}.{field}")
+    src.review(0, "cannot locate " + ".".join(map(str, path)))
 
 
 def public_siblings(manifest, roots, units, files, features):
@@ -220,14 +225,14 @@ def adapter_module(manifests, client, src):
     return module
 
 
-def _export_file(files, anchor, entries, aliases, *, kind="path", unit=None):
+def _export_file(files, anchor, entries, aliases, *, kind="path", unit=None, stem="header_types"):
     """Publish selected members, using a type alias for a variant with separate codes."""
     from .imports import _provider
     root = anchor.path
     occupied = {p.stem for p in root.parent.glob("*.vive")} | {p.stem for p in files}
     if unit:
         occupied.update(_module_names(unit))
-    name = "header_types" if unit else root.stem + "_exports"
+    name = stem if unit else root.stem + "_exports"
     target = root.with_name(fresh(occupied, name) + ".vive")
     taken = {n for _, n in entries}
     for source in files.values():
@@ -247,6 +252,8 @@ def _export_file(files, anchor, entries, aliases, *, kind="path", unit=None):
                 rows.append(f"pub type {head} = {alias}.{head}")
     files[target] = source = Source(target, "")
     source.replace(0, 0, "\n".join(rows) + "\n")
+    if unit:
+        source.manifest, source.adapter = root, True
     return target
 
 
@@ -265,9 +272,19 @@ def native_exports(src, selection, files):
     # procedure at the root and reexport a same-named type in its own unit.
     if roles := members(selection.shared_types):
         path = _export_file(files, src, roles, {}, kind="module", unit=selection)
-        files[path].manifest, files[path].adapter = src.path, True
         selection.published.update((path.stem + "." + n, module + "." + n) for module, n in roles)
-    return members({n: p for n, p in selection.native.items() if n not in selection.published})
+    remaining = members({n: p for n, p in selection.native.items() if n not in selection.published})
+    if not remaining:
+        return []
+    # Preserve the authored root type when only the C worker is linked.
+    local = {name for s in files.values() if not s.adapter and getattr(s, "manifest", None) == src.path
+             and not s.module_prefix for name in s.local_exports & s.bindings["typeHeads"].keys()}
+    linked = local & selection.exports
+    conflicts = [(m, n) for m, n in remaining if n in linked]
+    if conflicts:
+        path = _export_file(files, src, conflicts, {}, kind="module", unit=selection, stem="header_workers")
+        selection.frames.update((n, (path.stem + "." + n, False)) for _, n in conflicts)
+    return [(m, n) for m, n in remaining if n not in linked]
 
 
 def _export_roots(manifest, groups, files, pairs, prefix=""):
@@ -402,10 +419,45 @@ def _sections(text):
             yield None, start, source
 
 
-def _redirect(src, redirects, nl):
-    """Retarget an export alias in any TOML table without changing its C symbol."""
+def _procedures(src, selection):
+    """Keep the prefix and placement of a linked worker when its module changes."""
+    linked = {n: t for n, (t, generated) in selection.frames.items() if not generated}
+    selected, expansions = set(), {}
+    data = tomllib.loads(src.text)
+    if not linked or not isinstance(groups := data.get("exports"), list):
+        return selected
+    for i, group in enumerate(groups):
+        before = group.get("procedures", [])
+        names = before.split() if isinstance(before, str) else before
+        after = []
+        for name in names:
+            members = selection.selectors.get(name, [name])
+            moved = linked.keys() & set(members)
+            if not moved:
+                after.append(name)
+                continue
+            selected.update(moved)
+            after.extend(linked.get(n, n) for n in members)
+            if name in selection.selectors:
+                prefix = group.get("prefix", "vive_")
+                expansions[prefix + name] = [prefix + n for n in members]
+        if after != names:
+            value = " ".join(after) if isinstance(before, str) else after
+            _selection(src, data, ("exports", i, "procedures"), value)
+    for field in ("inline", "local", "call_sites", "bound_calls"):
+        if symbols := data.get("native", {}).get(field):
+            names = [n for s in symbols for n in expansions.get(s, [s])]
+            _selection(src, data, ("native", field), names)
+    return selected
+
+
+def _redirect(src, selection, nl):
+    """Retarget native exports without changing their C symbols."""
+    selected = _procedures(src, selection)
     local = []
-    for name, (target, generated) in redirects.items():
+    for name, (target, generated) in selection.frames.items():
+        if name in selected:
+            continue
         data = tomllib.loads(src.text)
         exports = data.get("exports", {})
         groups = [{"aliases": exports}] if isinstance(exports, dict) else exports
@@ -436,7 +488,7 @@ def _redirect(src, redirects, nl):
 
 
 def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *,
-             features=(), pairs=None, forwarded=(), redirects=None):
+             features=(), pairs=None, forwarded=(), native=None):
     """Migrate the package sources and selected dependencies in ordinary table sections."""
     data = tomllib.loads(src.text)
     nl = "\r\n" if "\r\n" in src.text else "\n"
@@ -448,13 +500,13 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *,
     for name, base, section in _sections(src.text):
         if name is None and (expanded := _expand_root(src, section, nl, data)):
             manifest(expanded, additions, files, dependencies, relocated,
-                     features=features, pairs=pairs, forwarded=forwarded, redirects=redirects)
+                     features=features, pairs=pairs, forwarded=forwarded, native=native)
             src.replace(0, len(src.text), expanded.apply())
             src.issues.extend(expanded.issues)
             return
         if name == {"package": {}}:
-            if redirects:
-                _redirect(src, redirects, nl)
+            if native and native.frames:
+                _redirect(src, native, nl)
             declared = True
             table = data["package"]
             newline = "\r\n" if src.text[base - 2:base] == "\r\n" else "\n"

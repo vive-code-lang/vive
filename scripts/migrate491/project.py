@@ -74,7 +74,7 @@ def dependency_keys(package, packages):
 class Selections:
     """Make the used members of a draft dependency closure direct imports."""
 
-    def __init__(self, draft, package, routes, keys, native):
+    def __init__(self, draft, package, routes, keys, native, selectors):
         self.draft, self.directory = draft, package["directory"]
         self.package = package
         self.routes, self.keys = routes, keys
@@ -85,6 +85,7 @@ class Selections:
         self.exports = set(package["exports"]) | workers.keys()
         self.published = {}
         self.frames = {}
+        self.selectors = dict(selectors)
         self.native = records | workers
         self.shared_types = {n: p for n, p in records.items() if n in workers}
 
@@ -394,7 +395,7 @@ def observe_project(path: Path, draft: Path, features=()):
                    if name != (issuer := key.partition("@")[0])}
         routes = providers(catalogs, packages, draft, modules, keys)
         native = [{n: locate(p) for n, p in group} for group in report.pop("nativeExports")]
-        manifests[manifest] = Selections(draft, package, routes, keys, native)
+        manifests[manifest] = Selections(draft, package, routes, keys, native, report.pop("nativeSelectors"))
         units = {}
         for dep in package["imports"]:
             for unit in packages[dep]["logicalModules"]:

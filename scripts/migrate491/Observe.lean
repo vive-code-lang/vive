@@ -291,22 +291,29 @@ structure PackageInput extends Compiler.Package.SourceRequest where
   exports : List String
   deriving FromJson
 
-/-- The C header exposes each exported worker and its nominal slot types.
-    An unsuffixed catalog can select a worker from a linked package. -/
-private def nativeExports (selectors : List String) (files : Source.Files)
-    (image : Compiler.Package.Unit) (checked : Core.Checked)
-    : Core.Result (List (String × String) × List (String × String)) := do
-  if selectors.isEmpty then return ([],[])
-  let mut names := Std.HashSet.ofList selectors
+/-- Expand a native selector from the package's published catalog. An
+    unsuffixed selector can also name a worker from a linked package. -/
+private def nativeSelectors (selectors : List String) (image : Compiler.Package.Unit) :
+    Core.Result (List (String × List String)) := do
+  if selectors.isEmpty then return []
+  let mut selected := []
   let available := Std.HashSet.ofList ((image.members.filter (!·.signature.isPrivate)).map (·.signature.name))
   for selector in selectors do
-    if let [catalog, suffix] := selector.splitOn "::*" then
-      for frame in files.preparedFrames.values do
-        if let some group := frame.scope.codes.group? catalog then
-          for (key,_) in group.members do
-            let name := key ++ suffix
-            if suffix.isEmpty || available.contains name then
-              names := names.insert name
+    let [catalog, suffix] := selector.splitOn "::*" | continue
+    let some decl := image.headers.findSome? fun m =>
+      m.declarations.find? fun d => d.words.take 2 == ["codes",catalog] | continue
+    let (_, group) ← Surface.Frame.CodeColumns.declare {} decl
+    let names := group.members.toList.filterMap fun (key,_) =>
+      let name := key ++ suffix
+      if suffix.isEmpty || available.contains name then some name else none
+    selected := (selector,names) :: selected
+  return selected
+
+/-- The C header exposes each exported worker and its nominal slot types. -/
+private def nativeExports (selectors : List String) (checked : Core.Checked)
+    : Core.Result (List (String × String) × List (String × String)) := do
+  if selectors.isEmpty then return ([],[])
+  let names := Std.HashSet.ofList selectors
   let workers := checked.procs.filter fun p => names.contains p.decl.name && !p.decl.isPrivate
   let mut types : Std.HashSet String := {}
   let roots := workers.flatMap fun p => p.decl.args.map (·.ty)
@@ -353,8 +360,10 @@ def packages (requests : Array PackageInput) : IO Json := do
       let checked ← IO.ofExcept <| Compiler.Package.link (result.product.image :: units)
       let dependencies := r.imports.map fun key => (key,catalogs[key]!)
       let report ← packageReport r input checked exports
-      let native ← IO.ofExcept <| nativeExports entry.exports input.files result.product.image checked
+      let selectors ← IO.ofExcept <| nativeSelectors entry.exports result.product.image
+      let native ← IO.ofExcept <| nativeExports (entry.exports ++ selectors.flatMap Prod.snd) checked
       let report := report.setObjVal! "nativeExports" (toJson native)
+      let report := report.setObjVal! "nativeSelectors" (toJson selectors)
       reports := reports.push (report.setObjVal! "dependencies" (Json.mkObj dependencies))
   return .arr reports
 

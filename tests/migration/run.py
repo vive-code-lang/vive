@@ -1,5 +1,6 @@
 """Replay independent draft outcomes through migration, Reference and native code."""
 from contextlib import chdir, redirect_stderr, redirect_stdout
+import ctypes
 from io import StringIO
 import json
 from pathlib import Path
@@ -257,10 +258,10 @@ def versioned_dependencies(work, draft, vive):
     (app / "vive.toml").write_text('dependencies={bridge={path="../bridge"},codec={path="../1"}}\n'
                                    '[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
                                    '[[module]]\nname="bridge"\ncore=["other.vive"]\n'
-                                   '[[exports]]\nprocedures="Commands::*"\n')
+                                   '[[exports]]\nprocedures="Commands::*"\n[native]\nlocal=["vive_Commands::*"]\n')
     (app / "other.vive").write_text("pub fn relay():word => 42\n")
     lib = app / "lib.vive"
-    lib.write_text("private type codec = Size\ncodes Commands = Wide\ninstantiate Convert(convert, Wide)\n"
+    lib.write_text("private type codec = Size\ntype small = u16\ncodes Commands = Wide small\ninstantiate Convert(convert, Wide)\n"
                    "pub fn sum(a:Small,b:Wide):codec => word(Wide(word(a))?) + convert(b)?\n"
                    "pub fn main():word => sum(small()?,wide()?)? + relay()? + Wide::Seed\n")
     files, candidate = propose([app], draft)
@@ -270,6 +271,12 @@ def versioned_dependencies(work, draft, vive):
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
     assert run(vive, "run", app, "--entry", "main")["result"] == 562
     assert run(vive, "run", app, "--entry", "Wide", "--inputs", "3")["result"] == 20
+    library = work / "client.so"
+    run(vive, "package", "build", app, "--kind", "shared", "-o", library, "--cache", work / "cache")
+    small = ctypes.CDLL(str(library)).vive_small
+    small.restype = ctypes.c_bool
+    result = ctypes.c_uint8()
+    assert small(ctypes.byref(result)) and result.value == 7
 
 
 def feature_exports(work, draft, vive):

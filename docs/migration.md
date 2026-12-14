@@ -88,7 +88,14 @@ If the package roots leave an exported name unpublished, the tool adds a
 file such as `vive_exports.vive` to the package sources. Even a package
 with `sources = []` can keep a C type such as `vv_owned_Mutex` this way.
 When the C worker and a linked record share a name, a separate module
-such as `header_types` publishes the record.
+such as `header_types` publishes the record. If the root already publishes
+a type called `Entry`, the linked C worker can move to
+`header_workers.Entry`. The C symbol stays the same. To call that worker
+from the command line, copy the new procedure name from the manifest
+and use `--entry header_workers.Entry`. If the worker was part of a
+wildcard selection, migration lists the procedures selected by that
+catalog explicitly and updates any matching native placement lists.
+Update these lists when you add new procedures.
 
 If a module exports a value type and a separate procedure or interface with
 the same name, rename one and update its uses. If an import qualifier shares
