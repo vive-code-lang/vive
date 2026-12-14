@@ -95,7 +95,7 @@ theorem same_scope (s : ImportScope) (a b : ExportIndex)
     · congr 1
       apply fold_eq
       intro p hit acc
-      rw [aliases p hit]
+      simp [QualifiedImports.add,aliases p hit]
     · intro d hit acc
       rw [selected d hit]
   unfold ImportScope.names

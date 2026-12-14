@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Exports
 import ViveProofs.HashMaps
+import ViveProofs.Lists
 
 /-! An import qualifier cannot change a short nominal binding. Of
     the provider's exports, only exact selections can affect it. -/
 namespace ViveProofs.CoreSyntax.Import
-open Vive.Source (FileExports ExportIndex ImportScope Symbols)
+open Vive.Source (FileExports ExportIndex ImportScope Symbols QualifiedImports)
 open Std (HashMap)
 
 theorem selected_type (dst src : FileExports) (name label key : String) :
@@ -36,20 +37,68 @@ theorem qualified_type (dst src : FileExports) (alias key : String) (short : '.'
     split <;> simp [String.toList]
   simp [put,HashMap.getElem?_insert,diff]
 
+private theorem lookup_smaller (a b : HashMap String α) (k : String) :
+    (a.fold (fun out n v => out.insertIfNew n v) b)[k]? = (b[k]? <|> a[k]?) := by
+  rw [HashMap.fold_eq_foldl_toList]
+  have extend (xs : List (String × α)) (slots : HashMap String α) :
+      (xs.foldl (fun out x => out.insertIfNew x.1 x.2) slots)[k]? = (slots[k]? <|> xs.lookup k) := by
+    induction xs generalizing slots with
+    | nil => simp
+    | cons row xs ih =>
+      obtain ⟨j,v⟩ := row
+      simp only [List.foldl_cons,List.lookup_cons,ih,HashMap.getElem?_insertIfNew]
+      by_cases eq : k = j
+      · subst k
+        simp only [HashMap.mem_iff_contains,HashMap.contains_eq_isSome_getElem?]
+        cases slots[j]? <;> simp
+      · simp [beq_eq_false_iff_ne.mpr eq,Ne.symm eq]
+  rw [extend]
+  have look : a.toList.lookup k = a[k]? := by
+    have keys : (a.toList.map Prod.fst).Nodup := by
+      simpa only [List.Nodup,List.pairwise_map,beq_eq_false_iff_ne] using (HashMap.distinct_keys_toList (m:=a))
+    apply Option.ext
+    intro v
+    exact (Lists.lookup_iff keys).trans HashMap.mem_toList_iff_getElem?_eq_some
+  rw [look]
+theorem overlay (dest src : HashMap String α) (key : String) :
+    (FileExports.overlay dest src)[key]? = (src[key]? <|> dest[key]?) := by
+  unfold FileExports.overlay
+  split
+  · rw [HashMap.getElem?_of_isEmpty ‹src.isEmpty›]; rfl
+  split
+  · rw [HashMap.getElem?_of_isEmpty ‹dest.isEmpty›]
+    cases src[key]? <;> rfl
+  split
+  · exact lookup_smaller dest src key
+  · exact HashMaps.lookup_union dest src key
+
+private theorem qualified_view (shared : QualifiedImports units) (dst : FileExports) (alias dep key : String)
+    (short : '.' ∉ key.toList) :
+    (shared.add dst alias dep).nominals[key]? = dst.nominals[key]? := by
+  unfold QualifiedImports.add
+  split
+  · exact qualified_type _ _ _ _ short
+  · rename_i api _
+    rw [api.property]
+    change (FileExports.overlay dst.nominals (({} : FileExports).qualify _ alias).nominals)[key]? = _
+    rw [overlay,qualified_type _ _ _ _ short]
+    simp
+
 def offer (units : ExportIndex) (key : String) (d : Vive.Source.Selection) :=
   if d.local_ = key then (units.getD d.source {}).nominals[d.name]? else none
 
 private def takeLast (old new : Option String) := new <|> old
 
-theorem binding (scope : ImportScope) (units : ExportIndex) (own : FileExports) (short : '.' ∉ key.toList) :
-    (scope.bind units own).nominals[key]? =
+theorem binding (scope : ImportScope) (units : ExportIndex) (own : FileExports) (short : '.' ∉ key.toList)
+    (shared : QualifiedImports units := {}) :
+    (scope.bind units own shared).nominals[key]? =
       (scope.selected.toList.map (offer units key)).foldl takeLast own.nominals[key]? := by
-  let qualified := scope.qualifiers.fold (fun acc alias dep => acc.qualify (units.getD dep {}) alias) own
+  let qualified := scope.qualifiers.fold shared.add own
   let read := fun (acc : FileExports) => acc.nominals[key]?
   have same : read qualified = read own := by
     unfold qualified
     rw [HashMap.fold_eq_foldl_toList]
-    exact preserve _ read _ (fun _ _ _ => qualified_type _ _ _ key short)
+    exact preserve _ read _ (fun _ _ _ => qualified_view _ _ _ _ key short)
   let use_ := fun (out : FileExports) (d : Vive.Source.Selection) =>
     out.select (units.getD d.source {}) d.name d.local_
   change read (scope.selected.foldl use_ qualified) = _
@@ -62,31 +111,22 @@ theorem binding (scope : ImportScope) (units : ExportIndex) (own : FileExports) 
   simp only [read,use_,takeLast,offer,selected_type]
   split <;> rfl
 
-theorem overlay (dest src : HashMap String α) (key : String) :
-    (FileExports.overlay dest src)[key]? = (src[key]? <|> dest[key]?) := by
-  unfold FileExports.overlay
-  split
-  · rw [HashMap.getElem?_of_isEmpty ‹src.isEmpty›]; rfl
-  split
-  · rw [HashMap.getElem?_of_isEmpty ‹dest.isEmpty›]
-    cases src[key]? <;> rfl
-  exact HashMaps.lookup_union dest src key
-
 /-- Short nominal lookup before the independent collision check. -/
 theorem lexical_type (scope : ImportScope) (units : ExportIndex) (base own : FileExports)
-    (short : '.' ∉ key.toList) :
-    ((scope.bind units base).merge own).nominals[key]? =
+    (short : '.' ∉ key.toList) (shared : QualifiedImports units := {}) :
+    ((scope.bind units base shared).merge own).nominals[key]? =
       (own.nominals[key]? <|> (scope.selected.toList.map (offer units key)).foldl takeLast base.nominals[key]?) := by
-  change (FileExports.overlay (scope.bind units base).nominals own.nominals)[key]? = _
-  rw [overlay,binding scope units base short]
+  change (FileExports.overlay (scope.bind units base shared).nominals own.nominals)[key]? = _
+  rw [overlay,binding scope units base short shared]
 
 /-- Adding exports leaves an existing short name unchanged if the
     explicitly selected identity for that name stays the same. -/
 theorem stable_type (scope : ImportScope) (own : FileExports) (short : '.' ∉ key.toList)
     (same : ∀ d ∈ scope.selected, d.local_ = key →
-      (a.getD d.source {}).nominals[d.name]? = (b.getD d.source {}).nominals[d.name]?) :
-    (scope.bind a own).nominals[key]? = (scope.bind b own).nominals[key]? := by
-  rw [binding _ _ _ short,binding _ _ _ short]
+      (a.getD d.source {}).nominals[d.name]? = (b.getD d.source {}).nominals[d.name]?)
+    (left : QualifiedImports a := {}) (right : QualifiedImports b := {}) :
+    (scope.bind a own left).nominals[key]? = (scope.bind b own right).nominals[key]? := by
+  rw [binding _ _ _ short left,binding _ _ _ short right]
   have eq : scope.selected.toList.map (offer a key) = scope.selected.toList.map (offer b key) := by
     apply List.map_congr_left
     intro d hit
@@ -97,8 +137,9 @@ theorem stable_type (scope : ImportScope) (own : FileExports) (short : '.' ∉ k
   rw [eq]
 
 theorem local_type (scope : ImportScope) (own : FileExports) (short : '.' ∉ key.toList)
-    (free : ∀ d ∈ scope.selected, d.local_ ≠ key) : (scope.bind units own).nominals[key]? = own.nominals[key]? := by
-  rw [binding _ _ _ short,List.foldl_map]
+    (free : ∀ d ∈ scope.selected, d.local_ ≠ key) (shared : QualifiedImports units := {}) :
+    (scope.bind units own shared).nominals[key]? = own.nominals[key]? := by
+  rw [binding _ _ _ short shared,List.foldl_map]
   apply preserve _ id
   exact fun d mem _ => by simp [takeLast,offer,free d (Array.mem_toList.mp mem)]
 
@@ -118,9 +159,10 @@ private theorem chosen (ids : List (Option String)) (hit : init = some target �
 theorem exact_type (scope : ImportScope) (units : ExportIndex) (own : FileExports) (d : Vive.Source.Selection)
     (selected : d ∈ scope.selected) (short : '.' ∉ d.local_.toList)
     (unique : ∀ e ∈ scope.selected, e.local_ = d.local_ → e = d)
-    (found : (units.getD d.source {}).nominals[d.name]? = some target) :
-    (scope.bind units own).nominals[d.local_]? = some target := by
-  rw [binding _ _ _ short]
+    (found : (units.getD d.source {}).nominals[d.name]? = some target)
+    (shared : QualifiedImports units := {}) :
+    (scope.bind units own shared).nominals[d.local_]? = some target := by
+  rw [binding _ _ _ short shared]
   have eq : offer units d.local_ d = some target := by simp [offer,found]
   apply chosen _ (.inr (List.mem_map.mpr ⟨d,Array.mem_toList.mpr selected,eq⟩))
   intro x hit

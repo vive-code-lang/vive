@@ -262,8 +262,10 @@ pub fn sliced_index(n:word):word
 
 def typed_path_scopes(work):
     for name, delta, field in [("low", 2, "a"), ("high", 7, "b")]:
+        # The bridge and high share h for low. The caller uses h for high.
+        imports = "import low as h\n" if name == "high" else ""
         (work / f"{name}.vive").write_text(f"""module {name}
-pub record Cell {field}:word derive copy forget
+{imports}pub record Cell {field}:word derive copy forget
 places built:Cell
 pub fn make(x:word) -> out:Cell
   let built
@@ -272,7 +274,7 @@ pub fn make(x:word) -> out:Cell
 fn secret() -> out:word
   return 8
 """)
-    (work / "bridge.vive").write_text("pub import low (Cell as Item, make as get)\n")
+    (work / "bridge.vive").write_text("pub import low as h (Cell as Item, make as get)\n")
     source = r"""import/* selected exports */bridge (
   Item, // a type
   get as left

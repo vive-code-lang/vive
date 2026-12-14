@@ -17,9 +17,10 @@ def contains (s : FileExports) (name : String) :=
   {s with tables,columns := default}
 
 /-- Most files leave several declaration groups empty. Reuse the
-    populated index when it is the only source of entries. -/
+    larger index, giving incoming declarations priority. -/
 @[inline] def overlay (dest src : Std.HashMap String α) :=
-  if src.isEmpty then dest else if dest.isEmpty then src else dest.union src
+  if src.isEmpty then dest else if dest.isEmpty then src else
+  if dest.size < src.size then dest.fold (fun out n v => out.insertIfNew n v) src else dest.union src
 
 @[inline] private def update (dest src : FileExports) (f : Symbols → Symbols → Symbols)
     (protocols : Protocols) : FileExports :=
@@ -155,8 +156,32 @@ def ImportPlan.publish (plan : ImportPlan) (units : ExportIndex) : ExportIndex :
       if own.tables.contains d.name then {src with tables := own.tables,columns := own.columns} else src
     index.alter owner fun old => some ((old.getD {}).select src d.name d.local_)) units
 
-def ImportScope.bind (scope : ImportScope) (units : ExportIndex) (initial : FileExports := {}) : FileExports :=
-  let qualified := scope.qualifiers.fold (fun acc alias dep => acc.qualify (units.getD dep {}) alias) initial
+abbrev QualifiedImports (units : ExportIndex) := Std.DHashMap (String × String)
+  fun k => {ns // ns = ({} : FileExports).qualify (units.getD k.2 {}) k.1}
+
+/-- Only materialize a scope if multiple clients use the same qualifier
+    for the same source. Exact selections remain file-local. -/
+def ImportPlan.sharedImports (plan : ImportPlan) (units : ExportIndex) : QualifiedImports units := Id.run do
+  if plan.scopes.size < 2 then return {}
+  let mut seen : Std.HashSet (String × String) := .emptyWithCapacity plan.scopes.size
+  let mut views : QualifiedImports units := {}
+  for (_,scope) in plan.scopes do
+    if scope.qualifiers.isEmpty then continue
+    for key in scope.qualifiers do
+      let (used,next) := seen.containsThenInsert key
+      seen := next
+      if used && !views.contains key then
+        views := views.insert key ⟨({} : FileExports).qualify (units.getD key.2 {}) key.1,rfl⟩
+  return views
+
+def QualifiedImports.add (views : QualifiedImports units) (dst : FileExports) (alias dep : String) : FileExports :=
+  match views.get? (alias,dep) with
+  | none => dst.qualify (units.getD dep {}) alias
+  | some api => dst.merge api.val
+
+def ImportScope.bind (scope : ImportScope) (units : ExportIndex) (initial : FileExports := {})
+    (shared : QualifiedImports units := {}) : FileExports :=
+  let qualified := scope.qualifiers.fold shared.add initial
   scope.selected.foldl (fun acc d => acc.select (units.getD d.source {}) d.name d.local_) qualified
 
 /-- A group selects each worker under the new qualifier. Check its

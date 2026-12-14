@@ -141,8 +141,8 @@ private def receiverAliases (units declarations published : ExportIndex)
     return {src with inherent}
 
 def ImportScope.names (scope : ImportScope) (units : ExportIndex) (initial own published : FileExports)
-    (entryTypes : Symbols) : FileNames :=
-  let lexical := (scope.bind units initial).merge own
+    (entryTypes : Symbols) (shared : QualifiedImports units := {}) : FileNames :=
+  let lexical := (scope.bind units initial shared).merge own
   let bindings := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
   {toFileExports := {lexical with imports := scope.labels},types := {bindings,entryTypes},own,published}
 
@@ -181,6 +181,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     let public_ := units.getD owner {}
     let shared := (base.getD owner {}).merge (internal.getD owner {})
     (public_,shared,public_.merge shared)
+  let qualified := files.importPlan.sharedImports units
   let mut names := {}
   let mut exports := {}
   let mut moduleExports := files.moduleExports
@@ -193,7 +194,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     let (public_,shared,initial) := scopes.get owner
     let own := declarations.getD file {}
     let scope := files.importPlan.scopes.getD file {}
-    let current := scope.names units initial own (published.getD file {}) (if entry == some file then {} else entryTypes)
+    let current := scope.names units initial own (published.getD file {}) (if entry == some file then {} else entryTypes) qualified
     if let some calls := complete then
       scope.check units file owner shared own current.toFileExports fun key => (calls.byteDeclaration? key).isSome
     names := names.insert file current
