@@ -149,10 +149,12 @@ def firstKey (env : Substitution.Bindings) (t : Token) :=
 
 /-- A private place keeps its keyword spelling until its own binding
     supplies a value. An unrelated caller binding cannot substitute it. -/
-@[inline] def boundText (env : Substitution.Bindings) (t : Token) :=
+@[inline] def bound? (env : Substitution.Bindings) (t : Token) : Option Token :=
   match t.role with
-  | .privateWord key => env.getD key t.text
-  | _ => bindName env t.text
+  | .privateWord key => env[key]?.map fun text => {t with text,role := .ordinary}
+  | _ =>
+    let text := bindName env t.text
+    if text == t.text then none else some {t with text}
 
 @[inline] def token (env : Substitution.Bindings) (t : Token) :=
   match t.role with
@@ -161,9 +163,7 @@ def firstKey (env : Substitution.Bindings) (t : Token) :=
     match env[t.text]? with
     | some text => {t with text,role := .ordinary}
     | none => composed env t parts
-  | _ =>
-    let text := boundText env t
-    if text == t.text then t else {t with text}
+  | _ => (bound? env t).getD t
 
 /-- Static bodies omit the sentinel expected by the declaration reader. -/
 private def localInBody (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
@@ -208,7 +208,10 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) :
   let some origin := sites[key]? | return t
   let some name := env[key]? | return t
   if !braced && name != t.text then return t
-  return {t with sourceLine := origin.sourceLine,sourceColumn := origin.sourceColumn}
+  let role := match origin.place? with
+    | some key => if t.text == name then .privateWord key else t.role
+    | none => t.role
+  return {t with role,sourceLine := origin.sourceLine,sourceColumn := origin.sourceColumn}
 
 /-- An ordinary token with no binding cannot acquire a cell site.
     Ranges and interpolated names can still refer to other keys. -/

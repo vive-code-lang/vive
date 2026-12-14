@@ -35,10 +35,15 @@ structure ColumnName where
 
 def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
 
+/-- A selected word can have a private place as well as its spelling. -/
+structure Frame.CellSite extends Site where
+  place? : Option String := none
+  deriving Repr, DecidableEq
+
 /-- A range chooses its operands after static row expansion. Keep the
     selections and renamings in the order a written name sees them. -/
 inductive RangeStep where
-  | select (cells : List (String × String × Option Site))
+  | select (cells : List (String × String × Option Frame.CellSite))
   | copy (line : Nat) (stamp : String)
   deriving Repr, DecidableEq
 

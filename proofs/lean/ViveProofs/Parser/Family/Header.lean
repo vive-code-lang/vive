@@ -132,7 +132,7 @@ theorem Delivered.value (h : Delivered scope b s t rows f) :
     exact ⟨rfl,rfl⟩
   · subst f; exact ⟨rfl,rfl⟩
 
-private theorem sites (m : Frame.RowSites) (names : List String) (site : Site) (key : String) :
+private theorem sites (m : Frame.RowSites) (names : List String) (site : Frame.CellSite) (key : String) :
     (m.insertMany (names.map fun n => (n,site)))[key]? =
       if key ∈ names then some site else m[key]? := by
   induction names generalizing m with
@@ -146,10 +146,10 @@ private theorem sites (m : Frame.RowSites) (names : List String) (site : Site) (
 theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (first : Token) (rows : Array (Array String))
     (tracked : scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty)) (name : Vive.Identifier.valid first.text)
     (key_ : key ∈ b.fields.toList) :
-    ((b.catalog scope first rows).origins i)[key]? = some first.toSite := by
+    ((b.catalog scope first rows).origins i)[key]? = some {toSite := first.toSite} := by
   unfold Frame.Family.Binders.catalog Frame.Family.Scope.tracksSites Frame.Family.origins
   simp only [tracked,name,Bool.and_self,↓reduceIte]
-  have of_ (xs : List (String × Site)) : Std.HashMap.ofList xs = (∅ : Frame.RowSites).insertMany xs := rfl
+  have of_ (xs : List (String × Frame.CellSite)) : Std.HashMap.ofList xs = (∅ : Frame.RowSites).insertMany xs := rfl
   simp [of_,sites,key_]
 
 theorem delivered_iff (b : Binders) : Reads (b.select scope) s f t ↔

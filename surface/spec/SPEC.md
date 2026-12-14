@@ -3355,8 +3355,11 @@ The same rule holds for quoted places. In
 place as operands. A caller's unrelated `` `if` `` cannot affect the
 default. As in a procedure, quote a place named `true` or `false`.
 A fragment can forward a private place named by a keyword. When a
-static column shadows that name, `..` passes the selected place
-for the duration of the loop.
+static column shadows that name, explicit and forwarded operands
+resolve to the selected place for the duration of the loop.
+A cell containing a private keyword keeps both its spelling and its
+place. For example, a column selecting a private `let` can introduce
+a declaration at the start of a statement or read that place as a value.
 In a fragment, `width(..bounds)?` selects the fields of the captured or
 private `bounds`. A caller's place with that name cannot change the selection.
 [Captured inputs and defaults](../../core/tests/integration/source_forms/logical_calls/native_templates.py)

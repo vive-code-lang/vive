@@ -71,7 +71,7 @@ theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × N
     outer bare name, even after binding other fields of the row. -/
 theorem protected_key (scope : InstanceScope) (owner : RowAuthor) (sites : RowSites)
     (hole : key.front = '{') (fresh : ∀ p ∈ rest, p.1 ≠ key)
-    (caller : sites[key]?.bind (scope.input? owner lines arg? value) = none) :
+    (caller : sites[key]?.bind (fun cell => scope.input? owner lines arg? value cell.toSite) = none) :
     (scope.rowKeys owner lines arg? sites (prior ++ (key,value)::rest)).find? key = some {} := by
   have hit : (scope.rowKeys owner lines arg? sites (prior ++ (key,value)::rest))[key]? = some {} := by
     unfold InstanceScope.rowKeys

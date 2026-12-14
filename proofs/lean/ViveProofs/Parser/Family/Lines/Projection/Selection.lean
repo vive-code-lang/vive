@@ -14,7 +14,7 @@ open Vive.Source (Line)
 namespace Projection
 open Vive.Surface (Token)
 open Vive.Surface.Frame (rowTemplate bindName)
-open Vive.Surface.Frame.RowBinding (boundText)
+open Vive.Surface.Frame.RowBinding (bound?)
 open Vive.Surface.Frame.FamilyDirective (bindToken operands selector)
 open Parser.Layout.Template (letters preserved)
 open Parser.Family.Projection (Selected)
@@ -43,24 +43,30 @@ theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemp
   · exact real.line _ bad rfl
 
 theorem bindToken_eq (sources env ts i t) : bindToken sources env ts i t =
-    if Vive.Surface.Frame.RowBinding.literal sources env ts i t then t else {t with text := boundText env t} := by
-  simp only [bindToken,Bool.or_eq_true,beq_iff_eq]
-  by_cases eq : boundText env t = t.text <;> simp [eq]
+    if Vive.Surface.Frame.RowBinding.literal sources env ts i t then t else (bound? env t).getD t := by
+  unfold bindToken
+  cases bound? env t <;> simp
 
 theorem boundToken {t : Token} (h : Environment env) (clean : Single t.text) :
     Single (bindToken sources env ts i t).text := by
   rw [bindToken_eq]
   split
   · exact clean
-  change Single (boundText env t)
   have lookup (key) : Single (env.getD key t.text) := by
     rw [Std.HashMap.getD_eq_getD_getElem?]
     cases hit : env[key]? with
     | none => exact clean
     | some v => exact h _ _ hit
-  unfold boundText
+  unfold bound?
   split
-  · exact lookup _
+  · rename_i key _
+    cases hit : env[key]? with
+    | none => exact clean
+    | some v => exact h _ _ hit
+  dsimp only
+  split
+  · exact clean
+  change Single (bindName env t.text)
   unfold bindName
   split
   · exact lookup _

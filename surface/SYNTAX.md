@@ -3441,8 +3441,10 @@ the enclosing place named `true` and the number 7.
 
 A call can also forward a private place with a keyword name. If
 `pick` takes `` `read`:word ``, `pick(..)?` passes the fragment's
-`read`. Inside `static for read in [item]`, `pick(..)?` passes
-`item`. After the loop it passes the private `read` again.
+`read`. Inside `static for read in [item]`, both `pick(read)?`
+and `pick(..)?` pass `item`. After the loop they use the private
+`read` again. In `static for chosen in [read]`, use `chosen` to read
+that same private place.
 
 Forwarding uses the formal’s spelling. In a fragment that declares
 `local {value}`, a forwarded `{value}` names the private place.

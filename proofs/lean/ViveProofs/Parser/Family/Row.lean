@@ -96,8 +96,8 @@ theorem readRow_iff {item : Reading α} (rule : ∀ {s x t}, Reads reader s x t 
 
 theorem row_iff : Reads (Frame.Family.row tuple n) s xs t ↔ Row tuple n s xs t := readRow_iff rowValue_iff
 
-def LocatedValue (s : Cursor) (x : String × Site) (t : Cursor) :=
-  RowValue s x.1 t ∧ x.2 = (token s).toSite
+def LocatedValue (s : Cursor) (x : String × Frame.CellSite) (t : Cursor) :=
+  RowValue s x.1 t ∧ x.2 = Frame.Family.cellSite (token s) x.1
 
 theorem locatedValue_iff : Reads Frame.Family.locatedValue s x t ↔ LocatedValue s x t := by
   obtain ⟨name,site⟩ := x

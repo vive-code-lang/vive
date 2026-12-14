@@ -61,7 +61,7 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
 def InstanceScope.rowKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
     (arg? : Option String) (sites : RowSites) (terms : List (String × String)) : LocalKeys :=
   terms.foldl (fun keys (k,v) =>
-    match sites[k]?.bind (s.input? file lines arg? v) with
+    match sites[k]?.bind (fun cell => s.input? file lines arg? v cell.toSite) with
     | some role => keys.insert k role
     -- An explicit inner key must not inherit the bare outer key’s owner.
     | none => if k.front == '{' then keys.insert k {} else keys.erase k) s.keys

@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Origins
 namespace Vive.Surface.Frame
 open scoped Pass.Recursion
 
-abbrev RowSites := Std.HashMap String Site
+abbrev RowSites := Std.HashMap String CellSite
 
 inductive FamilySites where
   | common (sites : RowSites)
@@ -97,7 +97,7 @@ def Binders.fresh (b : Binders) :=
 def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
   {names := b.names, rows := if b.index?.isSome then rows.mapIdx (fun i fields => #[toString i] ++ fields) else rows}
 
-def Binders.located (b : Binders) (rows : Array (Array (String × Site))) : Family :=
+def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : Family :=
   {b.family (rows.map (·.map Prod.fst)) with
     sites := .cells (rows.map fun row => Std.HashMap.ofList (b.fields.toList.zip (row.toList.map Prod.snd)))}
 
@@ -176,7 +176,7 @@ def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
     (first : Token) (rows : Array (Array String)) : Family :=
   let sites : RowSites :=
     if scope.any (·.tracksSites) && Identifier.valid first.text then
-      Std.HashMap.ofList (b.fields.toList.map fun key => (key,first.toSite))
+      Std.HashMap.ofList (b.fields.toList.map fun key => (key,{toSite := first.toSite}))
     else {}
   {b.family rows with sites := .common sites}
 

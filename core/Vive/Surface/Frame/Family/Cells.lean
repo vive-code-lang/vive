@@ -251,9 +251,16 @@ def readLiteral (cell : Parse α) (arity : Nat) : Parse (Array (Array α)) := do
 
 abbrev literal := readLiteral rowValue
 
-def locatedValue : Parse (String × Site) := do
+def cellSite (first : Token) (value : String) : CellSite :=
+  let place? := match first.role with
+    | .privateWord key => if first.text == value then some key else none
+    | _ => none
+  {toSite := first.toSite, place?}
+
+def locatedValue : Parse (String × CellSite) := do
   let first ← peek
-  return (← rowValue,first.toSite)
+  let value ← rowValue
+  return (value,cellSite first value)
 
 end Family
 

@@ -71,11 +71,30 @@ fragment Take(place dst, syntax item)
   `true` := 5
   static for read in [item]
     dst = pick(..)?
+    dst +%= read
   dst +%= pick(..)?
-pub fn caller(item:word) -> result:word
-  expand Take(result, item)
+pub fn caller(`read`:word) -> result:word
+  expand Take(result, read)
 """, [WORD])
-        self.assertEqual(observe(fn, 7)[0], 34)
+        self.assertEqual(observe(fn, 7)[0], 41)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_selected_word_can_declare_and_read_a_private_place(self):
+        fn = self.export("""fn pick(x:word):word => x
+fragment Read(syntax x, place dst)
+  dst = pick(..)?
+fragment Take(place dst) local spare picked
+  `let`:word := 17
+  static for head key in [let picked]
+    head spare key:u8
+    key = 5
+    x{head}:word := word(key)
+    expand Read(x{head},dst)
+    dst +%= head
+pub fn caller() -> result:word
+  expand Take(result)
+""", [])
+        self.assertEqual(observe(fn)[0], 22)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_generated_column_reports_the_selected_name(self):
