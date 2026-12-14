@@ -397,8 +397,11 @@ def syntax_names(value):
 
 def _syntax_reads(files, owner, words, rows, families, marks):
     selections = defaultdict(list)
+    inherited, needed = defaultdict(set), defaultdict(set)
     bindings = {src: syntax_scope(src) for src in files.values()}
     for src in files.values():
+        opaque = {row[k+1].text for row, k, _ in products.declarations(src)
+                  if row[0].text == "private" and row[k].text == "variant"}
         _field_spreads(src, owner, bindings, marks)
         for line, name in src.fragment_inputs:
             site = f"{src.path}:{line}"
@@ -414,6 +417,9 @@ def _syntax_reads(files, owner, words, rows, families, marks):
                         bindings[caller][n] != bindings[src].get(n)}
             selected.update(n for n in fragment.parameters.get(caller, ())
                             if n in names and n in src.bindings["syntax"])
+            if caller is not src and (private := (names & opaque & bindings[caller].keys()) - selected):
+                inherited[caller].update(private)
+            needed[caller].update(selected)
             pasted = selected and (term := NAME.match(src.text, pos)) and "{" in term[0]
             if selected and (site in families or pasted):
                 for route, env in uses:
@@ -440,6 +446,13 @@ def _syntax_reads(files, owner, words, rows, families, marks):
                         _capture_name(src, fragment, t, marks)
             fragment.share(selected - reserved)
             caller.bindings["used"].extend(sorted(selected))
+    # A provider keeps the members of an opaque variant in its own scope.
+    # Only the caller's independent uses need an import.
+    for caller, names in inherited.items():
+        names.difference_update(needed[caller], (t.text.strip("`") for t in caller.tokens))
+        for _, (_, value) in caller.trace("syntax_read"):
+            names.difference_update(syntax_names(value))
+        caller.bindings["used"] = [n for n in caller.bindings["used"] if n not in names]
     return selections
 
 

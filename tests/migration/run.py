@@ -862,6 +862,19 @@ def imported_worker(work, draft, vive):
     assert main(["--write", str(module)], draft=draft, vive=vive) == 0
     assert run(vive, "run", module, "--entry", "reader.main")["result"] == OUTCOMES["family_captures"]
 
+    # In a flat package the peer uses the provider's private member. Its
+    # import must leave the public Order in the sibling root unambiguous.
+    flat = work / "flat_catalog"
+    flat.mkdir()
+    (flat / "vive.toml").write_text('[package]\nname = "flat"\nversion = "1"\n')
+    (flat / "catalog.vive").write_text("private variant Order = B | A\n"
+                                      "family Score(name, k=Order::A)\n  pub fn name():word => k\n")
+    (flat / "peer.vive").write_text("import catalog.vive\ninstantiate Score(other)\n")
+    (flat / "lib.vive").write_text("import catalog.vive\nimport peer.vive\ncodes Order = A B\n"
+                                  "instantiate Score(first)\npub fn main():word => first()? + 10 * other()?\n")
+    assert main(["--write", str(flat)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", flat, "--entry", "main")["result"] == 10
+
 
 def word_constructor(path, draft, vive):
     text = "places: word\ntype clz = u8\nfn main():word => clz(1)\n"
