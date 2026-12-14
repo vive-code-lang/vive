@@ -20,7 +20,7 @@ def Produced (frames : Vive.Frontend.Layouts.Scope) (names : Option String) (lab
     before_.any (·.startsWith "%") ∧ bindArguments frames names (if c.marked then before_.drop 1 else before_) = .ok c.args
 
 theorem produced (ok : supplied? frames names label ws = .ok (some c)) : Produced frames names label ws c := by
-  simp only [supplied?,Text.isPrefixOf_eq] at ok
+  simp only [supplied?,Vive.Source.hasMarker] at ok
   split at ok
   · rename_i op target rest
     split at ok
@@ -44,7 +44,7 @@ theorem supplied_iff : supplied? fs ns label ws = .ok (some c) ↔ Produced fs n
   rintro ⟨lab,rest,pre,rfl,split_,flag,has,inputs⟩
   have span := split_.read
   unfold operand at span
-  simp only [supplied?,Text.isPrefixOf_eq,Call.Supplied.read_mode,span,has,if_true,pure_bind,flag,inputs,←lab]
+  simp only [supplied?,Vive.Source.hasMarker,Call.Supplied.read_mode,span,has,if_true,pure_bind,flag,inputs,←lab]
   rfl
 
 private theorem marked (fs ns rest) : bindArguments fs ns ("with" :: rest) =

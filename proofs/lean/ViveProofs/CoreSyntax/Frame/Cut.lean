@@ -14,7 +14,8 @@ def CutPart (frames : List Frame) (w : String) (ts : List String) :=
 def Rendered (fs : List Frame) (render : Frame → String → String) (w : String) (xs : List String) :=
   (∃ u, Chosen fs w u ∧ xs = (names u.frame).map (render u.frame)) ∨ (¬marked '%' w ∧ xs = [w])
 
-theorem cut_render (schemas : Collection ms fs) : cutPart fs w render = .ok ts ↔ Rendered fs render w ts := by
+theorem cut_render (schemas : Collection ms fs) :
+    cutPart fs w render = .ok ts ↔ Rendered fs (fun f => (render f).get) w ts := by
   by_cases m : marked '%' w
   · have yes : w.startsWith "%" := marked_iff.mpr m
     simp [cutPart,Text.isPrefixOf_eq,yes,bind_iff,resolve_iff schemas yes,Rendered,m,pure,Except.pure]

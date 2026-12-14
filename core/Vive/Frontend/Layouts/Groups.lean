@@ -14,22 +14,24 @@ open FrameSyntax (Frame)
     keeps Surface quotations from spelling the binding. -/
 def hiddenName (frame name : String) := s!"(private `{frame} {name}`)"
 
-/-- Imported members belong to their frame. An ungrouped caller
-    supplies ordinary places, subject to the checked brand at the cut. -/
-@[inline] def physical (file? : Option String) (frame : Frame) (name : String) (exposed := frame.exposed.contains) :=
-  if file?.any (frame.hides · name exposed) then hiddenName frame.key name else name
+/-- A bound import has private slots for its unexposed members.
+    Other cuts supply ordinary places for brand checking. -/
+@[inline] def physical (file? : Option String) (frame : Frame) : Analysis.NameIndex String :=
+  if file?.any (frame.origin != ·) then
+    Analysis.withMembers frame.exposed.length frame.exposed fun exposed =>
+      ⟨fun name => if exposed name then name else hiddenName frame.key name⟩
+  else ⟨id⟩
 
 /-- Prepare the state and exposure lookups once per field walk. -/
 abbrev withSlots (file? : Option String) (u : FrameSyntax.Use)
     (read : (String → String) → (SourceSlots.Field → Bool) → α) :=
   let names := u.selected.getD []
   Analysis.withMembers names.length names fun selected =>
-    Analysis.withMembers u.frame.exposed.length u.frame.exposed fun exposed =>
-      read (physical file? u.frame · exposed) (u.active · selected)
+    read (physical file? u.frame).get (u.active · selected)
 
 def inputGroup (file? : Option String) (u : FrameSyntax.Use) :=
   withSlots file? u fun name live =>
-    u.frame.fields.zipIdx.map fun (field,i) => Field.slot
+    u.frame.fields.mapIdx fun i field => Field.slot
       {name := name field.name, type := field.type, live := live field, brand := some ⟨u.frame.name,i,u.frame.origin⟩}
 
 def entryField (frames : FrameSyntax.Index) (file? : Option String) : Field → Except String (Option Frame × List Field)
@@ -49,7 +51,8 @@ structure Layout where
 
 /-- The entry already supplies each active member's type. -/
 def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
-  withSlots file? u fun name live => (u.frame.fields.filter live).map fun field => name field.name
+  withSlots file? u fun name live =>
+    u.frame.fields.filterMap fun field => if live field then some (name field.name) else none
 
 /-- Group exits require the corresponding entry group. A bare exit
     can name an ordinary slot beside a hidden member with the same spelling. -/
@@ -58,7 +61,7 @@ def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
     let u ← FrameSyntax.resolve frames w
     unless caller.frames.any (·.key == u.frame.key) do throw s!"frame mismatch in result '{w}'"
     return resultGroup (some caller.origin) u
-  let name := (Source.splitFields w ':').head!
+  let name := Text.before w ':'
   if let some f := caller.frames.find? fun f => f.hides caller.origin name && f.fields.any (·.name == name) then
     unless caller.entry.any (fun | .slot x => x.name == name | _ => false) do
       throw s!"private field '{name}' of frame {f.name}"

@@ -53,7 +53,7 @@ private theorem labels (e : Schemas.Groups.Entry fs ns xs ys) : identities ys = 
 
 private theorem plain (ns : Option String) (fr : Vive.FrameSyntax.Frame) (valid : Header.Name n) :
     (binding ns fr n).startsWith "@" = false := by
-  unfold binding Vive.Frontend.Layouts.physical
+  rw [binding_eq]
   split
   · apply Bool.eq_false_iff.mpr
     intro hit

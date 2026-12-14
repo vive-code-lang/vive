@@ -18,8 +18,8 @@ def spelled (ns : Option String) (fr : Frame) (f : Field) := binding ns fr f.nam
 def projection (ns : Option String) (u : Use) := (u.frame.fields.filter (occupancy u)).map (spelled ns u.frame)
 
 theorem project (ns : Option String) (u : Use) : resultGroup ns u = projection ns u := by
-  apply congrArg (List.map (spelled ns u.frame))
-  exact List.filter_congr fun _ mem => active_eq mem
+  rw [resultGroup,bind_slots,←List.filterMap_filter,List.filterMap_eq_map']
+  exact congrArg _ (List.filter_congr fun _ mem => active_eq mem)
 
 theorem named_result (p : Proper f) (live : (s,ls) ∈ f.states) :
     projection ns ⟨f,some ls⟩ = (f.fields.filter (fun x => ls.contains x.name)).map (spelled ns f) := by

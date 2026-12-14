@@ -85,19 +85,22 @@ def resolve (frames : Index) (word : String) : Result Use := do
 @[inline] def Use.active (u : Use) (f : Field) (selected := (u.selected.getD []).contains) :=
   (u.selected.isNone || selected f.name) && f.type.isSome
 
-abbrev Frame.hides (f : Frame) (origin name : String) (exposed := f.exposed.contains) :=
-  f.origin != origin && !exposed name
+abbrev Frame.hides (f : Frame) (origin name : String) :=
+  f.origin != origin && !f.exposed.contains name
 
-@[inline] def cutPart (frames : Index) (w : String) (name : Frame → String → String := fun _ => id) : Result (List String) := do
+@[inline] def cutPart (frames : Index) (w : String)
+    (labels : Frame → Analysis.NameIndex String := fun _ => ⟨id⟩) : Result (List String) := do
   if Source.hasMarker w '%' then
     let frame := (← resolve frames w).frame
-    return frame.fields.map fun f => name frame f.name
+    let names := labels frame
+    return frame.fields.map fun f => names.get f.name
   return [w]
 
 /-- Named storage in an explicit call/fork cut occupies its physical slots. -/
-abbrev cutTokens (frames : Index) (words : List String) (name : Frame → String → String := fun _ => id)
+abbrev cutTokens (frames : Index) (words : List String)
+    (labels : Frame → Analysis.NameIndex String := fun _ => ⟨id⟩)
     (key : String → String := id) :=
-  words.flatMapM fun w => cutPart frames (key w) name
+  words.flatMapM fun w => cutPart frames (key w) labels
 
 end Vive.FrameSyntax
 

@@ -43,7 +43,7 @@ theorem Expansion.policy (ex : Expansion fs path p q ns) (source : Unbranded p.f
   cases Option.some.inj tag
   refine ⟨u,x,⟨⟨w,chosen⟩,rfl,rfl,hit⟩,rfl,rfl,?_⟩
   by_cases own : u.frame.origin = path <;> by_cases seen : x.name ∈ u.frame.exposed <;>
-    simp [Policy,Public,formal,binding,Vive.Frontend.Layouts.physical,Vive.FrameSyntax.Frame.hides,own,seen]
+    simp [Policy,Public,formal,binding_eq,Vive.FrameSyntax.Frame.hides,own,seen]
 
 theorem Policy.spellable (p : Policy file fr x name) (h : name ∈ Vive.Source.tokens src) :
     Public file fr x ∧ name = x.name := by

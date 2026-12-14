@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Layouts.Groups
 import ViveProofs.CoreSyntax.Frame.Entry
+import ViveProofs.Text.Scan
 
 /-! A grouped exit uses a declared input frame. When a name belongs
     to a hidden member, an individual exit needs a visible namesake. -/
@@ -34,7 +35,7 @@ private theorem visible (caller : Layout) (n : String) :
 private theorem ordinary (off : ¬marked '%' w) :
     exitPart fs caller w = .ok ts ↔ (Private caller (fieldName w) → VisibleSlot caller (fieldName w)) ∧ ts = [w] := by
   have plain : ¬Vive.Source.hasMarker w '%' := fun h => off (marked_iff.mp h)
-  have name_ : (Vive.Source.splitFields w ':').head! = fieldName w := Text.splitOn_head w ':'
+  have name_ : Vive.Text.before w ':' = fieldName w := by rw [Text.before_eq,Text.takeWhile];rfl
   let n := fieldName w
   let test := fun f : Frame => f.hides caller.origin n && f.fields.any (·.name == n)
   have hidden : Private caller n ↔ ∃ f ∈ caller.frames, test f := by

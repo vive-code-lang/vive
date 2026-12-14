@@ -5,11 +5,18 @@ import ViveProofs.CoreSyntax.Frame.Groups.Hidden
     declaration's type, selected occupancy and nominal identity.
     Their source order determines their physical ordinals. -/
 namespace ViveProofs.CoreSyntax.Schemas.Groups
-open Vive.FrameSyntax (Use)
-open Vive.Frontend.Layouts (withSlots inputGroup entryField)
+open Vive.FrameSyntax (Frame Use)
+open Vive.Frontend.Layouts (physical hiddenName withSlots inputGroup entryField)
 open Vive.Source (Field Formal)
 
-abbrev binding := Vive.Frontend.Layouts.physical
+abbrev binding (ns : Option String) (f : Frame) := (physical ns f).get
+
+theorem binding_eq (ns : Option String) (f : Frame) (n : String) :
+    binding ns f n = if ns.any (f.hides · n) then hiddenName f.key n else n := by
+  cases ns with
+  | none => rfl
+  | some file =>
+    by_cases own : f.origin = file <;> simp [binding,physical,Vive.Analysis.withMembers,Frame.hides,own]
 
 def occupancy (u : Use) (x : Vive.SourceSlots.Field) :=
   (selectedNames u).contains x.name && x.type.isSome
@@ -30,7 +37,7 @@ def fields (ns : Option String) (u : Use) := u.frame.fields.zipIdx.map fun (v,i)
     withSlots ns u read = read (binding ns u.frame) u.active := rfl
 
 theorem actual (ns : Option String) (u : Use) : inputGroup ns u = fields ns u := by
-  rw [inputGroup,bind_slots]
+  rw [inputGroup,bind_slots,List.mapIdx_eq_zipIdx_map]
   apply List.map_congr_left
   rintro ⟨x,i⟩ pair
   have mem := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp pair)

@@ -46,15 +46,17 @@ def operand (roles : List String) (name : String) :=
 structure Scope extends FrameSyntax.Index where
   names : Std.HashMap String String := {}
   roles : List String := []
-  bound? : Option (List String) := none
+  bound? : Option (String → Bool) := none
 
 def Scope.forEntry (s : Scope) (entry : List Source.Field) (file? : Option String) :=
-  {s with bound? := file?.map fun _ => frameKeys entry fun w => (FrameSyntax.reference w).toOption.map Prod.fst}
+  {s with bound? := file?.map fun _ =>
+    let keys := frameKeys entry fun w => (FrameSyntax.reference w).toOption.map Prod.fst
+    Analysis.withMembers keys.length keys id}
 
 /-- A header keeps private names for the frames it binds. -/
 def Scope.place (s : Scope) (file? : Option String) (frame : FrameSyntax.Frame) :=
-  let names := physical (if s.bound?.all (·.contains frame.key) then file? else none) frame
-  if s.roles.isEmpty then names else operand s.roles ∘ names
+  let names := physical (if s.bound?.all (· frame.key) then file? else none) frame
+  if s.roles.isEmpty then names else ⟨operand s.roles ∘ names.get⟩
 
 def bindArguments (frames : Scope) (file? : Option String) (args : List String) :=
   FrameSyntax.cutTokens frames.toIndex args (frames.place file?) (Source.frameMarker frames.names)
@@ -101,7 +103,7 @@ def supplied? (frames : Scope) (file? : Option String) (label : Option String)
   let op :: target :: rest := words | return none
   let some mode := Source.CallMode.parse? op | return none
   let (args, suffix) := rest.span fun w => !["->","else","?"].contains w
-  unless args.any ("%".isPrefixOf ·) do return none
+  unless args.any (Source.hasMarker · '%') do return none
   let marked := args.head? == some "with"
   let inputs ← bindArguments frames file? (if marked then args.drop 1 else args)
   return some ⟨label,mode,target,marked,inputs,suffix⟩

@@ -23,7 +23,7 @@ def Generated (n : String) := Header.Name n ∨ ∃ fr k, Clear fr ∧ Header.Na
 
 theorem generated (ns : Option String) (fr : Vive.FrameSyntax.Frame) (owner : Clear fr.key)
     (key : Header.Name n) : Generated (binding ns fr n) := by
-  unfold binding Vive.Frontend.Layouts.physical
+  rw [binding_eq]
   split
   · exact .inr ⟨_,_,owner,key,rfl⟩
   · exact .inl key
