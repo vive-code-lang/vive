@@ -10,26 +10,16 @@ import Vive.Surface.Syntax
 /-! Read frame arguments and results in the current lexical scope. -/
 namespace Vive.Surface.Frame
 
-@[inline] private def gatherOperand (start : Cursor) (site : Token) (stops : List String) : Parse String := do
-  if site.text.front.isAlphanum && !stops.contains site.text then
-    let mut path := symbolText site.placeKey
-    for i in [start.pos+1:start.tokens.size:2] do
-      let next := (start.tokenAt i).text
-      if stops.contains next then
-        set {start with pos:=i}
-        return number.decimal path
-      if next != "." then break
-      let field := start.tokenAt (i+1)
-      if !field.text.front.isAlphanum || stops.contains field.text then break
-      path := path ++ "." ++ symbolText field
-  collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
-
 /-- Only names visible in the caller can denote its existing storage.
     A compound or quoted operand can name a slot that no token reserved. -/
 def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
   let start ← get
   let site ← Surface.peek
-  let word ← gatherOperand start site stops
+  let word ←
+    if site.text.front.isAlphanum && !stops.contains site.text && stops.contains (← Surface.peekAt 1).text then do
+      discard Surface.take
+      pure (number.decimal (symbolText site.placeKey))
+    else collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
   if word == ".." || cursor.hasPlace word then return word
   if word.back == '>' then return ← typeSpelling (boundWord start (← get).pos word true)
   if site.text == "%" && !calls.bodySites.isEmpty then
