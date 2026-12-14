@@ -38,16 +38,17 @@ theorem agreement (y : Integer d) : ContentKey.same x y ↔ x.logical = y.logica
 def convert (d : IntDomain) (src : Nat) : ScalarInstr :=
   .integer ⟨.bits,d.rep,.word⟩ (.reg src) (.lit 0)
 
+theorem read (v : liveAt t i = .ok x.stored) : readInteger t (.reg i) = .ok x.carrier := by
+  by_cases octet : d == .octet <;>
+    simp [readInteger,v,stored,integerValue,carrier,octet,bind,Except.bind,pure,Except.pure]
+
 theorem encode (v : liveAt t i = .ok x.stored) :
     runOp pol t m (.scalar out (convert d i)) = .ok ⟨true,t.set! out (word x.bits),m⟩ := by
-  have val : readInteger t (.reg i)=.ok x.carrier := by
-    by_cases octet : d == .octet <;>
-      simp [readInteger,v,stored,integerValue,carrier,octet,bind,Except.bind,pure,Except.pure]
   have zero : readInteger t (.lit 0)=.ok 0 := rfl
   have eval : (IntOp.mk .bits d.rep .word).eval x.carrier 0 = some x.bits := by
     change some (intWord ((IntRep.mk false .u64).decode x.bits)) = _
     rw [IntRep.encode_decode64]
-  rw [runOp,convert,scalarResult,val,zero]
+  rw [runOp,convert,scalarResult,x.read v,zero]
   simp only [bind,Except.bind,pure,Except.pure,eval,Option.map]
   rfl
 

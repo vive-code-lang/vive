@@ -652,6 +652,8 @@ can use cached hashes alone. A key containing a variant, as in
 The reader checks the selected [hash](../Vive/Core/Reference/Library/ProductKey/Fold.lean)
 and [equality](../Vive/Core/Reference/Library/ProductKey/Equal.lean)
 workers when the operation uses them. The
+[integer test](../Vive/Core/Reference/Library/ProductKey/Integer/Equal.lean)
+reads both borrowed keys and compares their decoded values. The
 [hash input](../Vive/Core/Reference/Library/ProductKey/Domain.lean)
 contains each integer's bits and each owner's length followed by its
 words, in field order. Within a layout, this sequence identifies the
