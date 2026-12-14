@@ -10,6 +10,14 @@ open Collection.Dense.Edit Adapter
 inductive Operation where | pop | replace | swap | swapRemove | release
   deriving DecidableEq
 
+inductive Output
+  | direct (words : Bool)
+  | tagged (kind : ReplyKind)
+
+def Output.scalar : Output → Bool
+  | .direct words => words
+  | .tagged k => k.scalar
+
 namespace Operation
 def name : Operation → String
   | .pop => "pop" | .replace => "replace" | .swap => "swap" | .swapRemove => "swap_remove" | .release => "release"
@@ -49,14 +57,24 @@ def retained (q : Operation) (r : Request) :=
 def memory (q : Operation) (r : Request) :=
   if q = .release then Reference.release (.buffer r.cap r.items) r.mem else r.mem
 
-structure Input (q : Operation) (form : ReplyKind) extends Request where
+structure Input (q : Operation) (form : Output) extends Request where
   scalar : form.scalar → ∃ n, q.observed toRequest = .word n
 
-def spec (q : Operation) (form : ReplyKind) (x : q.Input form) : Call :=
+def withResult (q : Operation) (slots : Array α) (item : α) :=
+  if q.displaces then slots.push item else slots
+
+def spec (q : Operation) (form : Output) (x : q.Input form) : Call :=
   let r := x.toRequest
   let slots owner := q.ports owner (word r.first) (word r.second)
-  ⟨replyArgs form.boxed (slots (r.owner r.items)) none,r.mem,r.policy,0,true,
-    reply form.boxed (slots (q.retained r)) (q.ok r) (q.observed r),q.memory r⟩
+  let input := slots (r.owner r.items)
+  let out := slots (q.retained r)
+  match form with
+  | .direct _ =>
+    ⟨q.withResult input none,r.mem,r.policy,0,q.ok r,
+      q.withResult out (if q.ok r then some (q.observed r) else none),q.memory r⟩
+  | .tagged k =>
+    ⟨replyArgs k.boxed input none,r.mem,r.policy,0,true,
+      reply k.boxed out (q.ok r) (q.observed r),q.memory r⟩
 
 theorem updated (q : Operation) (r : Request) : (q.update r).size ≤ r.cap ∧ r.cap < 2^64 := by
   refine ⟨Nat.le_trans ?_ r.valid,r.fit⟩
@@ -72,9 +90,9 @@ end Operation
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
   form : ReplyKind
   shape : q.signature proc = some form
-  worker : Implementation (q.spec form) p proc
+  worker : Implementation (q.spec (.tagged form)) p proc
 
-theorem Certificate.edits (d : Certificate p proc q) (x : q.Input d.form) :
-    (q.spec d.form x).runs p proc (d.worker.cost.bound 0) := d.worker.executes x
+theorem Certificate.edits (d : Certificate p proc q) (x : q.Input (.tagged d.form)) :
+    (q.spec (.tagged d.form) x).runs p proc (d.worker.cost.bound 0) := d.worker.executes x
 
 end Vive.Core.Reference.Library.WordVector.Edit

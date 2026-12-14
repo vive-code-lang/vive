@@ -33,26 +33,28 @@ def initAt (capacityFirst : Bool) : Raw.Contract :=
     "Refuses denied allocation, with no owner published","Preserves the capacity argument and tracks the allocation request","constant"⟩
     (packed (if capacityFirst then [some 0,none] else [none,some 0]) 1)
     WordVector.Capacity.Init.Request.spec WordVector.Capacity.Init.cases_
-private def dense := "arbitrary vector residents with length ≤ capacity < 2^64"
-private def held := "retains the capacity, indices and memory"
-def pop := rule "Collection.Dense.Edit.Request.pop" dense
+private def dense (words : Bool) :=
+  if words then "a word vector with length ≤ capacity < 2^64"
+  else "arbitrary vector residents with length ≤ capacity < 2^64"
+private def held := "retains the capacity, scalar inputs and memory"
+private def bad := "an invalid index leaves every resident in place and the result vacant"
+private def edit (q : WordVector.Edit.Operation) (words : Bool) (success refusal : String) :=
+  rule "WordVector.Edit.Operation.spec" (dense words) success refusal held "constant"
+    (q.spec (.direct words)) (WordVector.Edit.direct? q words)
+def pop (words : Bool) := edit .pop words
   "transfers the last resident and retains the earlier ones"
-  "an empty vector leaves the result vacant" held "constant"
-  Collection.Dense.Edit.Request.pop WordVector.Edit.pop?
-def swap := rule "Collection.Dense.Edit.Request.swap" dense
+  "an empty vector leaves the result vacant"
+def swap := edit .swap false
   "exchanges the indexed residents, including a swap with itself"
-  "an index outside the live sequence leaves every resident in place" held "constant"
-  Collection.Dense.Edit.Request.swap WordVector.Edit.swap?
-def remove (ordered : Bool) :=
-  let bad := "an invalid index leaves every resident in place and the result vacant"
-  if ordered then
-    rule "Collection.Dense.Edit.Request.remove true" dense
-      "transfers the indexed resident and keeps the order of every other resident" bad held "suffix length"
-      (fun r : Collection.Dense.Edit.Request => r.remove true) Collection.Dense.Edit.remove?
-  else
-    rule "Collection.Dense.Edit.Request.remove false" dense
-      "transfers the indexed resident and fills its position with the last one" bad held "constant"
-      (fun r : Collection.Dense.Edit.Request => r.remove false) WordVector.Edit.swapRemove?
+  "an index outside the live sequence leaves every resident in place"
+def replace := edit .replace true
+  "copies in the word, returning the displaced resident and preserving every other item" bad
+def swapRemove (words : Bool) := edit .swapRemove words
+  "transfers the indexed resident and fills its position with the last one" bad
+def remove (words : Bool) :=
+  rule "Collection.Dense.Edit.Request.remove" (dense words)
+    "transfers the indexed resident and keeps the order of every other resident" bad held "suffix length"
+    (Collection.Dense.Edit.selected (w:=words)) (Collection.Dense.Edit.remove? words)
 def fill (wordCopy : Bool) :=
   Raw.Contract.forwardWidth (rule "BufferRepeat.Overwrite.Request.spec"
     "a vector with length ≤ capacity < 2^64, a word index and count, and a seed the checker allows copying and forgetting"
@@ -198,14 +200,15 @@ def get : Registry
   | "vector_push_slice",[_] => some pushSlice
   | "vector_assign",[_] => some assign
   | "vector_write_reserved",[_] => some write
-  | "vector_remove",[_] => some (remove true)
+  | "vector_remove",[t] => some (remove (t == .word))
   | "vector_truncate",[_] => some trim
   | "vector_clear",[_] => some clear
-  | "vector_pop",[_] => some pop
+  | "vector_pop",[t] => some (pop (t == .word))
   | "vector_pop_if",[_] => some popIf
   | "vector_pop_if_keep",[_] => some popKeep
   | "vector_pop_if_remove",[_] => some popRemove
-  | "vector_swap_remove",[_] => some (remove false)
+  | "vector_swap_remove",[t] => some (swapRemove (t == .word))
+  | "vector_replace",[.word] => some replace
   | "vector_swap",[_] => some swap
   | "vector_fill_reserved",[t] => some (fill (t == .word))
   | "vector_extend_to",[t] => some (extendTo (t == .word))

@@ -4,13 +4,13 @@ import Vive.Core.Reference.Library.WordVector.Edit.Slots
 /-! A swap followed by a take returns the former indexed resident. -/
 namespace Vive.Core.Reference.Library.WordVector.Edit
 open Adapter Collection.Dense.Edit
-variable {q : Operation} {k : ReplyKind} {s : Bool} {f : Frame}
+variable {q : Operation} {k : Output} {s : Bool} {f : Frame}
 
 private theorem buffer (x : Input q k s) (h : f.object? i = some (.atom .original)) :
     readBuffer ((env x).slots f) i = .ok (x.val.cap,x.val.items) := by
   rw [readBuffer,(env x).held h];rfl
 
-private def consume (k : ReplyKind) (f : Frame) (i j : Nat) := (f.set! i (obj .updated)).set! j (picked k).symbol
+private def consume (k : Output) (f : Frame) (i j : Nat) := (f.set! i (obj .updated)).set! j (picked k).symbol
 private theorem consumed (x : Input q k s) :
     (env x).slots (consume k f i j) =
       (((env x).slots f).set! i (x.val.toRequest.owner (q.update x.val.toRequest))).set! j
@@ -81,7 +81,7 @@ private theorem takeLast (x : Input .swapRemove k true) (src : f.object? i = som
   simp [Operation.observed,Operation.update,Operation.swapped,
     valid,Request.back,Request.owner]
 
-def primitive (q : Operation) (form : ReplyKind) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
+def primitive (q : Operation) (form : Output) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (env (q:=q) (k:=form) (s:=s)) op f m) :=
   match q,s,op with
   | .release,_,.drop i =>

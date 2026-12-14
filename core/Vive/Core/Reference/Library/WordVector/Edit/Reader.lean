@@ -52,7 +52,7 @@ private theorem backing (x : Source q form b) :
     ∃ c xs, (frame x).object (.atom .original) = .buffer c xs ∧ (frame x).scalar .len = xs.size.toUInt64 :=
   ⟨_,_,rfl,rfl⟩
 
-private def base (p : Checked) (q : Operation) (form : ReplyKind) (b : Key q) : Reader (frame (form:=form) (q:=q) (b:=b)) p where
+private def base (p : Checked) (q : Operation) (form : Output) (b : Key q) : Reader (frame (form:=form) (q:=q) (b:=b)) p where
   primitive op f m := (primitive q form (status q b.val) op f m).map fun d =>
     ⟨d.ok,d.out,d.final,fun x => d.sound (scope x)⟩
   calculate f a l := match f,a,l with
@@ -65,7 +65,7 @@ private def base (p : Checked) (q : Operation) (form : ReplyKind) (b : Key q) : 
       else none
     | _,_,_ => none
 
-private def reader (p : Checked) (q : Operation) (form : ReplyKind) (b : Key q) : Reader (frame (form:=form) (q:=q) (b:=b)) p :=
+private def reader (p : Checked) (q : Operation) (form : Output) (b : Key q) : Reader (frame (form:=form) (q:=q) (b:=b)) p :=
   let left := if q.arity = 0 then .lit 0 else .ref .first
   let primary := observe (base p q form b) (.atom .original) left .len b.val.1 backing (by
     intro x
@@ -82,7 +82,7 @@ private def reader (p : Checked) (q : Operation) (form : ReplyKind) (b : Key q) 
     simpa only [key,bound,two,↓reduceIte] using second)
   else primary
 
-private def cases_ (p : Checked) (q : Operation) (form : ReplyKind) : Cases (q.spec form) (Key q) Mark Cell p where
+private def cases_ (p : Checked) (q : Operation) (form : Output) : Cases (q.spec form) (Key q) Mark Cell p where
   all := (tests q).attach
   covers := by intro k;exact List.mem_attach _ _
   classify r := key q r.toRequest
@@ -94,53 +94,10 @@ private def cases_ (p : Checked) (q : Operation) (form : ReplyKind) : Cases (q.s
 def certify? (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
   match h : q.signature proc with
   | none => none
-  | some form => ((cases_ p q form).family.certify? proc).map fun worker => ⟨form,h,worker⟩
+  | some form => ((cases_ p q (.tagged form)).family.certify? proc).map fun worker => ⟨form,h,worker⟩
 
-private def endpoint (q : Operation) (ok : Bool) : Pattern Mark Cell :=
-  let frame src item :=
-    let f := q.ports (obj src) (reg .first) (reg .second)
-    if q.displaces then f.push item else f
-  let args := frame .original .vacant
-  ⟨args,ok,if ok then frame .updated (obj .old) else args,0⟩
+def direct? (q : Operation) (words : Bool) (p : Checked) (proc : CheckedProc) :
+    Option (Implementation (q.spec (.direct words)) p proc) :=
+  (cases_ p q (.direct words)).certify? proc
 
-private def ordinary? (q : Operation) (spec : Request → Call)
-    (exact_ : ∀ r, (endpoint q (q.ok r)).eval (values q r).structured = spec r)
-    (p : Checked) (proc : CheckedProc) : Option (Implementation spec p proc) := do
-  let c := cases_ p q .packedOwner
-  let paths : Cases (fun r : q.Input .packedOwner => spec r.toRequest) (Key q) Mark Cell p :=
-    { c with
-      pattern := fun b => endpoint q (status q b.val)
-      meaning := fun b x => by
-        have ok : q.ok x.val.toRequest = status q b.val := (scope x).property
-        rw [←ok];exact exact_ x.val.toRequest }
-  let d ← paths.certify? proc
-  return ⟨d.cost,fun r => d.executes ⟨r,by intro h;contradiction⟩⟩
-
-def pop? := ordinary? .pop Request.pop (by
-  intro r
-  cases h : r.items.back? with
-  | none =>
-    have e := Array.size_eq_zero_iff.mpr (Array.back?_eq_none_iff.mp h)
-    simp only [Operation.ok,Request.n,e,Request.pop,h];rfl
-  | some x =>
-    have n : r.n ≠ 0 := by intro e;rw [Array.size_eq_zero_iff.mp e] at h;contradiction
-    simp only [Operation.ok,decide_eq_true n,Request.pop,h]
-    change (⟨_,_,_,_,_,#[_,some (Operation.pop.observed r)],_⟩ : Call) = _
-    rw [Operation.observed,h];rfl)
-
-def swap? := ordinary? .swap Request.swap (by
-  intro r
-  by_cases h : r.i < r.n ∧ r.j < r.n
-  · simp only [Operation.ok,decide_eq_true h,Request.swap,dif_pos h]
-    change (⟨_,_,_,_,_,r.swapArgs (Operation.swap.update r),_⟩ : Call) = _
-    rw [Operation.update,dif_pos h];rfl
-  · simp only [Operation.ok,decide_eq_false h,Request.swap,dif_neg h];rfl)
-
-def swapRemove? := ordinary? .swapRemove (fun r => r.remove false) (by
-  intro r
-  by_cases h : r.i < r.n
-  · simp only [Operation.ok,decide_eq_true h,Request.remove,dif_pos h]
-    change (⟨_,_,_,_,_,r.args (Operation.swapRemove.update r) (some (Operation.swapRemove.observed r)),_⟩ : Call) = _
-    rw [Operation.update,Operation.swapped,Operation.observed,dif_pos h,dif_pos h];rfl
-  · simp only [Operation.ok,decide_eq_false h,Request.remove,dif_neg h];rfl)
 end Vive.Core.Reference.Library.WordVector.Edit

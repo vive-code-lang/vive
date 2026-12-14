@@ -16,7 +16,7 @@ def Request.cursor (r : Request) : Core.Compaction Value := ⟨r.front.toArray,1
 structure Pick (w : Bool) extends Request where
   scalar : w → ∃ n, toRequest.chosen = .word n
 
-def selected (x : Pick w) := x.toRequest.remove true
+def selected (x : Pick w) := x.toRequest.remove
 def extracted (form : ReplyKind) (x : Pick form.scalar) : Call :=
   let r := x.toRequest
   let items := if r.i < r.n then r.survivors else r.items
@@ -173,9 +173,8 @@ def extracted? [DecidableEq Instr] (form : ReplyKind) (p : Checked) (q : Checked
       by_cases hit : x.toRequest.i < x.toRequest.n <;> simp only [hit,decide_true,decide_false,Bool.false_eq_true,↓reduceIte] <;> rfl }
   out.certify? q
 
-def remove? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
-    Option (Implementation (fun r : Request => r.remove true) p q) := do
-  let d ← (paths false p).certify? q
-  return ⟨d.cost,fun r => d.executes ⟨r,by intro z;contradiction⟩⟩
+def remove? [DecidableEq Instr] (words : Bool) (p : Checked) (q : CheckedProc) :
+    Option (Implementation (selected (w:=words)) p q) :=
+  (paths words p).certify? q
 
 end Vive.Core.Reference.Library.Collection.Dense.Edit

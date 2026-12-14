@@ -146,6 +146,18 @@ pub fn hide_word(edit rows:v.Vector<word>, at item:word) -> rc value:word
   if try invoke v.replace(rows,at,item,old) return 0,item
   return 1,0
 
+pub fn checked_word(edit xs:v.Vector<word>, at:word) -> item:word
+  guard at < xs.len
+  return v.remove(edit xs,at)?
+
+pub fn previous_word(edit xs:v.Vector<word>, at value:word) -> item:word
+  guard at < xs.len
+  return v.replace(edit xs,at,value)?
+
+pub fn next_word(edit xs:v.Vector<word>, at value:word) -> item:word
+  guard at < xs.len
+  return v.replace(edit xs,at,value)? +% 1
+
 pub fn swap_out(edit xs, at:word) -> item:owner
   guard at < xs.len
   return v.swap_remove(edit xs,at)?

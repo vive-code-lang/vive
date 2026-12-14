@@ -447,8 +447,9 @@ The [Reference release model](../Vive/Core/Reference/ReleaseProof.lean)
 visits residents from last to first and releases each one’s children before
 its backing. One `drop` step can therefore release many allocations.
 
-The [edit models](../Vive/Core/Reference/Library/Collection/Dense/Edit/Model.lean)
-track the transferred resident and the surviving sequence, including
+The [single-slot and swap](../Vive/Core/Reference/Library/WordVector/Edit/Model.lean)
+and [ordered removal](../Vive/Core/Reference/Library/Collection/Dense/Edit/Model.lean)
+models track the transferred resident and the surviving sequence, including
 nested owners. The selected Reference bounds are 2 steps for a pop or
 swap, 6 for swap removal and $10+2k$ for ordered removal with $k$
 survivors after the removed index. Refusal changes no resident or memory.
@@ -462,6 +463,8 @@ of returning that word. `limit_owners` retains the prefix and accounts
 for disposal of each removed resident.
 
 The same replies can carry the result of `v.pop` or `v.swap_remove`.
+A caller can also check the index and return the transferred word on
+success. See `checked_word` for removal and `previous_word` for replacement.
 `swap_out` checks its index and returns the removed owner directly.
 `replace_tag` returns the displaced word. `hide_word` returns the incoming
 word, so its proof is absent. `swap_owners` checks both indices.
