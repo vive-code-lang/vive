@@ -51,6 +51,9 @@ def quotedBinding (q : Qualifier) (env : Bindings) (key : String) (rest : Chars)
   let name := if (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then (key.drop 1).dropRight 1 else key
   q.binding? env name (fun _ => label?.any (· == remaining) || label rest) locals remaining source
 
+def holeName (cs : Chars) :=
+  if cs.head? == some '`' then '`' :: quoted '`' cs.tail else cs.takeWhile identifier
+
 def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Option Vive.Surface.Frame.LocalRow) (source : String)
     (label? : Option Nat := none) : Segment :=
   let name := cs.takeWhile identifier
@@ -65,7 +68,8 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Opt
     else ⟨c::name,q.binding? env key (fun _ => label?.any (· == width (c::cs)) || label (cs.dropWhile identifier)) locals (width (c::cs)) source⟩
   else if c.isDigit then ⟨c::name,none⟩
   else if c == '{' then
-    if (cs.dropWhile identifier).head? == some '}' then
+    let name := holeName cs
+    if (cs.drop name.length).head? == some '}' then
       match interpolation env (String.mk name) q.embedded with
       | some v => ⟨c::name ++ ['}'],some v⟩
       | none => ⟨c::name,none⟩
@@ -75,24 +79,42 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Opt
 private theorem quoted_prefix (q : Char) (cs : Chars) : quoted q cs <+: cs := by
   fun_induction quoted <;> rw [quoted.eq_def] <;> simp_all
 
+private theorem hole_split (cs : Chars) : holeName cs ++ cs.drop (holeName cs).length = cs := by
+  have pre : holeName cs <+: cs := by
+    unfold holeName
+    split
+    · rename_i yes
+      obtain ⟨rest,rfl⟩ := List.head?_eq_some_iff.mp (beq_iff_eq.mp yes)
+      obtain ⟨xs,eq⟩ := quoted_prefix '`' rest
+      exact ⟨xs,congrArg (List.cons '`') eq⟩
+    · exact ⟨_,List.takeWhile_append_dropWhile ..⟩
+  obtain ⟨rest,eq⟩ := pre
+  have after_ := congrArg (List.drop (holeName cs).length) eq
+  rw [List.drop_left] at after_
+  rw [←after_,eq]
+
 theorem consumes (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) :
     (token q env c cs locals source label?).original ≠ [] ∧ (token q env c cs locals source label?).original <+: (c::cs) := by
   have word : cs.takeWhile identifier <+: cs := ⟨_,List.takeWhile_append_dropWhile ..⟩
-  have close (h : (cs.dropWhile identifier).head? = some '}') : cs.takeWhile identifier ++ ['}'] <+: cs := by
+  have hole : holeName cs <+: cs := ⟨_,hole_split cs⟩
+  have close (h : (cs.drop (holeName cs).length).head? = some '}') : holeName cs ++ ['}'] <+: cs := by
     obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp h
-    exact ⟨rest, by simp [←eq]⟩
+    exact ⟨rest, by simpa [eq] using hole_split cs⟩
   simp only [token]
-  repeat' first | split | solve | simp [word,quoted_prefix] | simp_all
+  repeat' first | split | solve | simp [word,hole,quoted_prefix] | simp_all
 
 theorem interpolation_keys (hit : interpolation env name embedded = some word) :
-    ∃ cell, (env[name]? = some cell ∨ env["{" ++ name ++ "}"]? = some cell) ∧
+    ∃ cell, (env[name]? = some cell ∨ env["{" ++ name ++ "}"]? = some cell ∨ env["`" ++ name ++ "`"]? = some cell) ∧
       Vive.Surface.Frame.Substitution.spelling embedded cell = word := by
   unfold interpolation at hit
   obtain ⟨cell,found,rfl⟩ := Option.map_eq_some.mp hit
   refine ⟨cell,?_,rfl⟩
   cases key : env["{" ++ name ++ "}"]? with
-  | none => left; simpa [key] using found
-  | some v => right; simpa [key] using found
+  | some v => right; left; simpa [key] using found
+  | none =>
+    cases plain : env[name]? with
+    | some v => left; simpa [key,Vive.Surface.Frame.Family.explicit?,plain] using found
+    | none => right; right; simpa [key,Vive.Surface.Frame.Family.explicit?,plain] using found
 
 theorem protected_literal (locals : Option Vive.Surface.Frame.LocalRow)
     (literal : (locals.bind (·.keys.find? key)).any (·.declared) = false) (absent : env[key]? = none) :
@@ -171,6 +193,15 @@ private theorem isChar (h : Suffix s i cs) (x : Char) (ok : x ≠ default) :
     simp [peek]; exact Ne.symm ok
   | cons c cs => rw [h.char]; rfl
 
+private theorem hole_end (h : Suffix s i cs) : holeEnd s ⟨i⟩ = ⟨i + width (holeName cs)⟩ := by
+  rw [holeEnd,isChar h '`' (by decide),holeName]
+  split
+  · rename_i yes
+    obtain ⟨rest,rfl⟩ := List.head?_eq_some_iff.mp (beq_iff_eq.mp yes)
+    rw [show s.next ⟨i⟩ = ⟨i + '`'.utf8Size⟩ from String.Pos.ext h.next,quote _ h.tail]
+    simp [Nat.add_assoc]
+  · exact word h
+
 private theorem label_eq (h : Suffix s i cs) : labelAt s ⟨i⟩ = label cs := by
   induction cs generalizing i with
   | nil => rw [labelAt,dif_neg (by simp [h.empty])]; rfl
@@ -224,14 +255,15 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   split
   · simp [Segment.atByte,j,name,Nat.add_assoc]
   split
-  · dsimp only [name,more] at *
+  · have holePart : Suffix s j (holeName cs ++ cs.drop (holeName cs).length) := by rw [hole_split]; exact tail
+    simp only [hole_end tail,holePart.extract,isChar holePart.advance '}' (by decide)]
     split
     · rename_i yes
-      cases interpolation env (String.mk (cs.takeWhile identifier)) q.embedded <;>
+      cases interpolation env (String.mk (holeName cs)) q.embedded <;>
         simp [Segment.atByte,j,Nat.add_assoc]
       have yes' := beq_iff_eq.mp yes
       obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp yes'
-      have next := part.advance
+      have next := holePart.advance
       rw [eq] at next
       apply String.Pos.ext
       simpa [j,Nat.add_assoc] using next.next

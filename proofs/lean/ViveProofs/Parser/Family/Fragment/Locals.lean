@@ -209,8 +209,13 @@ theorem privateSymbol_address (eq : privateSymbol (localValue first active i) = 
   obtain ⟨a,b,c,d,_⟩ := privateIndexed_address (congrArg (· ++ "") eq)
   exact ⟨a,b,c,d⟩
 
+/-- An explicit interpolation may select a protected parameter. -/
+def Registered (key name : String) :=
+  key = name ∨ key = "{" ++ name ++ "}" ∨ key = "`" ++ name ++ "`" ∨
+    ∃ bare, key = "{" ++ bare ++ "}" ∧ name = "`" ++ bare ++ "`"
+
 private theorem lookup {keys : LocalKeys} (hit : keys.find? key = some entry) :
-    ∃ name, keys[name]? = some entry ∧ (key = name ∨ key = "{" ++ name ++ "}" ∨ key = "`" ++ name ++ "`") := by
+    ∃ name, keys[name]? = some entry ∧ Registered key name := by
   cases eq : keys[key]? with
   | some _ =>
     simp [LocalKeys.find?,eq] at hit
@@ -218,10 +223,21 @@ private theorem lookup {keys : LocalKeys} (hit : keys.find? key = some entry) :
   | none =>
     simp [LocalKeys.find?,eq,guard,Option.bind_eq_some] at hit
     have text := ViveProofs.Text.enclosed key hit.1.1
+    have read := hit.2
     by_cases h : key.front = '{' ∧ key.back = '}'
-    · rw [h.1,h.2] at text; exact ⟨_,hit.2,.inr (.inl text)⟩
+    · rw [h.1,h.2] at text
+      simp [h.1,Vive.Surface.Frame.Family.explicit?] at read
+      cases plain : keys[Vive.Identifier.inside key]? with
+      | some v =>
+        simp [plain] at read
+        exact ⟨_,by simpa [read] using plain,.inr (.inl text)⟩
+      | none =>
+        simp [plain] at read
+        exact ⟨_,read,.inr (.inr (.inr ⟨_,text,rfl⟩))⟩
     · obtain ⟨l,r⟩ := hit.1.2 (fun l r => h ⟨l,r⟩)
-      rw [l,r] at text; exact ⟨_,hit.2,.inr (.inr text)⟩
+      rw [l,r] at text
+      simp [l] at read
+      exact ⟨_,read,.inr (.inr (.inl text))⟩
 
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
@@ -233,7 +249,7 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       let key := (source.source.drop j).take e.removed
       e.start ≤ x ∧ x < e.start + e.inserted ∧
       ∃ name entry pinned, source.keys[name]? = some entry ∧
-        (key = name ∨ key = "{" ++ name ++ "}" ∨ key = "`" ++ name ++ "`") ∧
+        Registered key name ∧
         (x-e.start,pinned) ∈ entry.marks ∧ mark = pinned.atKey key := by
   induction edits generalizing i with
   | nil => cases hit

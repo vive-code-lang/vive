@@ -65,7 +65,7 @@ theorem Inserted.output (h : Inserted ps) (src : '\n' ∉ ps.flatMap Segment.ori
 theorem interpolated {name : String} (bindings : Environment env)
     (hit : Vive.Surface.Frame.Substitution.interpolation env name embedded = some word) : Single word := by
   obtain ⟨cell,key,rfl⟩ := Diagnostics.Substitution.interpolation_keys hit
-  have one : Single cell := by rcases key with key | key <;> exact bindings _ _ key
+  have one : Single cell := by rcases key with key | key | key <;> exact bindings _ _ key
   unfold Vive.Surface.Frame.Substitution.spelling
   split
   · cases Vive.Surface.Frame.integerCell? cell <;> first | exact one | exact integer _

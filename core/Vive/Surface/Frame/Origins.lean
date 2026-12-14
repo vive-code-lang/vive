@@ -61,12 +61,13 @@ def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
 abbrev LocalKeys := Std.HashMap String LocalKey
 abbrev Substitution.Bindings := Std.HashMap String String
 
-/-- A wrapped spelling first tries its own key, then the plain name. -/
+/-- A wrapped occurrence keeps its exact key. A hole can also name a protected input. -/
 def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
   keys[key]? <|> do
     guard (key.length ≥ 2 && ((key.front == '{' && key.back == '}') ||
                               (key.front == '`' && key.back == '`')))
-    keys[Identifier.inside key]?
+    let name := Identifier.inside key
+    if key.front == '{' then Family.explicit? keys name else keys[name]?
 
 structure LocalRow where
   source : String

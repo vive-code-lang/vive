@@ -41,12 +41,13 @@ theorem Plan.rebind (src : Plan path srcOrigin row k env pad ps) (bind_ : Subsum
     obtain ⟨_,ok⟩ := parts.rebind bind_
     exact ⟨_,.interpolated payload ok⟩
 
-/-- The symbolic value of a formal is its identifier in either binding mode. -/
+/-- The symbolic value of a formal is its identifier in each supported spelling. -/
 def formals (names : Array String) :=
   HashMap.ofList (names.toList.zip (names.map Vive.Surface.Frame.Family.unbraced).toList)
 
 def Supports (names : Array String) (env : HashMap String String) :=
-  ∀ name, name ∈ names.toList ∨ ("{" ++ name ++ "}") ∈ names.toList → ∃ v, Bound env name v
+  ∀ name, ("{" ++ name ++ "}") ∈ names.toList ∨ name ∈ names.toList ∨
+    ("`" ++ name ++ "`") ∈ names.toList → ∃ v, Bound env name v
 
 theorem Supports.subsumes (h : Supports names env) (distinct : names.toList.Nodup) :
     Subsumes (formals names) env := by
@@ -57,8 +58,12 @@ theorem Supports.subsumes (h : Supports names env) (distinct : names.toList.Nodu
     exact List.mem_of_getElem? mem
   obtain ⟨raw,hit,_⟩ := Option.map_eq_some.mp used.1
   cases braced : (formals names)["{" ++ name ++ "}"]? with
-  | none => exact h name (.inl (key_in name raw (by simpa [braced] using hit)))
-  | some x => exact h name (.inr (key_in _ x braced))
+  | some x => exact h name (.inl (key_in _ x braced))
+  | none =>
+    cases bare : (formals names)[name]? with
+    | some x => exact h name (.inr (.inl (key_in name x bare)))
+    | none =>
+      exact h name (.inr (.inr (key_in _ raw (by simpa [braced,Vive.Surface.Frame.Family.explicit?,bare] using hit))))
 
 def Symbolic (names : Array String) (row : String) :=
   ∃ ps, Plan "" {number:=1} row 0 (formals names) "" ps

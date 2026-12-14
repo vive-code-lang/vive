@@ -12,7 +12,7 @@ namespace Substitution
 /-- Resolve a statement word, including adjacent literal and bound pieces. -/
 def keyword (env : Bindings) (locals : Option LocalRow) (ts : Array Token) (i : Nat) :=
   let resolve := fun k =>
-    let value := env[k]? <|> if k.front == '{' then env[Family.unbraced k]? else none
+    let value := env[k]? <|> if k.front == '{' then Family.explicit? env (Family.unbraced k) else none
     match value with
     | none => k
     | some v =>
@@ -74,7 +74,7 @@ def spelling (embedded : Bool) (v : String) :=
   if embedded then (integerCell? v).elim v (toString ∘ Prod.snd) else v
 
 def interpolation (env : Bindings) (name : String) (embedded := true) : Option String :=
-  (env["{" ++ name ++ "}"]? <|> env[name]?).map (spelling embedded)
+  (env["{" ++ name ++ "}"]? <|> Family.explicit? env name).map (spelling embedded)
 
 def nameEnd (s : String) (i : String.Pos) : String.Pos :=
   ⟨Vive.Text.scan s (fun c => c.isAlphanum || c == '_') i.byteIdx⟩
@@ -104,6 +104,15 @@ private theorem quotedEnd_forward (s : String) (q : Char) (i : String.Pos) :
   · exact Nat.le_trans (Nat.le_of_lt (Nat.lt_trans (s.lt_next _) (s.lt_next _))) (by assumption)
   · exact Nat.le_trans (Nat.le_of_lt (s.lt_next _)) (by assumption)
 
+def holeEnd (s : String) (i : String.Pos) :=
+  if s.get i == '`' then quotedEnd s '`' (s.next i) else nameEnd s i
+
+private theorem hole_forward (s : String) (i : String.Pos) : i.byteIdx ≤ (holeEnd s i).byteIdx := by
+  unfold holeEnd
+  split
+  · exact Nat.le_trans (Nat.le_of_lt (s.lt_next i)) (quotedEnd_forward ..)
+  · exact nameEnd_forward ..
+
 structure Step where
   stop : String.Pos
   /-- A matched binding, with the width of its original token in characters. -/
@@ -129,7 +138,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
       ⟨stop, (q.binding? env name label locals remaining s).map (fun v => (key.length,v))⟩
   else if c.isDigit then {stop := nameEnd s j}
   else if c == '{' then
-    let stop := nameEnd s j
+    let stop := holeEnd s j
     let name := s.extract j stop
     if s.get stop == '}' then
       match interpolation env name q.embedded with
@@ -142,7 +151,8 @@ private theorem forward (s : String) (env : Bindings) (i : String.Pos) (q : Qual
     (h : i.byteIdx < s.utf8ByteSize) : i.byteIdx < (step s env i q locals label?).stop.byteIdx := by
   have one := s.lt_next i
   have word := nameEnd_forward s (s.next i)
-  have bracket := s.lt_next (nameEnd s (s.next i))
+  have hole := hole_forward s (s.next i)
+  have bracket := s.lt_next (holeEnd s (s.next i))
   have quote := quotedEnd_forward s (s.get i) (s.next i)
   simp only [step]
   repeat' first | split | exact h | (dsimp only; omega)

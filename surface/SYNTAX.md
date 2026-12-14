@@ -3793,6 +3793,13 @@ a declaration family. With `syntax Assign=Fixed`, `expand Assign n`
 uses the default `Fixed`, while `` expand `Assign` n `` selects the
 [fragment named Assign](tests/component/test_modules.py).
 To supply the protected spelling itself, declare `` syntax `Assign` ``.
+An explicit `{Assign}` also selects that input. For example, with
+`` syntax `else` `` bound to `right`, `join({else}: 7)?` supplies `right`.
+The [label and default example](../core/tests/integration/source_forms/logical_calls/native_templates.py)
+also passes a private place through this spelling.
+If a fragment declares a bare `item` alongside `` syntax `item` ``,
+`{item}` reads the private place and `` {`item`} `` selects the input.
+Quote a hyphenated input in an interpolation, as in `` {`first-name`} ``.
 A forwarding range `..` can still select that input by its role name.
 For example, in `` fragment Put(syntax `out`) ``, the declaration
 `` `out` := 7 `` binds the supplied name. After `expand Put(answer)`

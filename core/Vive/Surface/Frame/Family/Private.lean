@@ -26,4 +26,8 @@ instance : Inhabited PrivateRoots := ⟨.pure {}⟩
 def Family.unbraced (key : String) :=
   if key.front == '{' then Identifier.inside key else key
 
+/-- Inside an explicit hole, both input spellings name the same role. -/
+@[inline] def Family.explicit? (inputs : Std.HashMap String α) (name : String) :=
+  inputs[name]? <|> inputs["`" ++ name ++ "`"]?
+
 end Vive.Surface.Frame

@@ -55,7 +55,7 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
 /-- An explicit brace binding has priority over the fallback to
     a bare name. Constants and loop parameters share this rule. -/
 private def overlaps (env : Substitution.Bindings) (key : String) :=
-  env.contains key || key.startsWith "{" && env.contains (Family.unbraced key)
+  env.contains key || key.startsWith "{" && (Family.explicit? env (Family.unbraced key)).isSome
 
 private def shadow (env : Substitution.Bindings) (name : String) :=
   if name.startsWith "{" then env.insert name name else env.erase name

@@ -348,6 +348,31 @@ pub fn caller(x:word) -> result original:word
         self.assertEqual(observe(fn, 13)[:2], (20, 91))
         self.check_framed("sourceProgram")
 
+    def test_protected_parameter_supplies_a_label_and_default(self):
+        fn = self.export("""fn join(`else`:word=0, right:word=0):word => `else` *% 100 +% right
+fragment Sum(place dst, syntax `else`, syntax first={else})
+  dst = join(`else`: first, {else}: 7)?
+fragment Work(place dst)
+  right := 2
+  expand Sum(dst,right)
+pub fn caller(n:word) -> value original:word
+  right := n
+  expand Work(value)
+  original = right
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[:2], (207, 91))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_protected_hole_selects_a_distinct_input(self):
+        fn = self.export("""fragment Add(place value, syntax `item`, syntax `first-name`)
+  item := 3
+  value = {item} *% 100 +% {`item`} *% 10 +% {`first-name`}
+pub fn caller(n:word) -> result:word
+  expand Add(result,n,7)
+""", [WORD])
+        self.assertEqual(observe(fn, 2)[0], 327)
+        self.check_framed("sourceProgram")
+
     def test_quoted_fragment_places(self):
         source = """record Box Tag:word derive copy forget
 fragment Add(place dst, a:word, b:word)
