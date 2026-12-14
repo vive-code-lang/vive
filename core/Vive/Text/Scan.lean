@@ -93,4 +93,59 @@ private def containsScalar (s : String) (c : Char) : Bool :=
   funext s c
   exact any_from s (· == c) 0
 
+/-- When byte and scalar counts agree, every scalar occupies one byte. -/
+private theorem scalarWidths (cs : List Char) (a i : String.Pos) :
+    cs.length ≤ String.utf8ByteSize.go cs ∧
+    (String.utf8ByteSize.go cs = cs.length → (String.utf8GetAux cs a i).utf8Size = 1) := by
+  induction cs generalizing a with
+  | nil => exact ⟨Nat.le_refl _, fun _ => rfl⟩
+  | cons c cs ih =>
+    have ⟨count, rest⟩ := ih (a+c)
+    have := c.utf8Size_pos
+    simp only [String.utf8ByteSize.go,List.length_cons,String.utf8GetAux]
+    refine ⟨by omega, fun h => ?_⟩
+    split
+    · omega
+    · exact rest (by omega)
+
+private theorem asciiAdvance (s : String) (b e p n : Nat) (fits : b+p ≤ e) (ascii : s.utf8ByteSize = s.length) :
+    b + ((Substring.mk s ⟨b⟩ ⟨e⟩).nextn n ⟨p⟩).byteIdx = min (b+p+n) e := by
+  induction n generalizing p with
+  | zero => simp [Substring.nextn,Nat.min_eq_left fits]
+  | succ n ih =>
+    simp only [Substring.nextn,Substring.next,String.Pos.add_eq,String.Pos.mk.injEq,
+      String.next,String.Pos.addChar_byteIdx,String.get,(scalarWidths s.data 0 ⟨b+p⟩).2 ascii]
+    split <;> rw [ih _ (by omega)] <;> omega
+
+/-- Clip a scalar offset directly on ASCII input. Keep the UTF-8 walk otherwise. -/
+@[inline] private def slicePos (s : String) (b e : String.Pos) (n : Nat) : String.Pos :=
+  if s.utf8ByteSize = s.length ∧ b.byteIdx ≤ e.byteIdx then
+    ⟨min (b.byteIdx+n) e.byteIdx⟩
+  else b + (Substring.mk s b e).nextn n 0
+
+private theorem slicePos_eq (ss : Substring) (n : Nat) :
+    ss.startPos + ss.nextn n 0 = slicePos ss.str ss.startPos ss.stopPos n := by
+  unfold slicePos
+  split
+  · rename_i h
+    obtain ⟨s,⟨b⟩,⟨e⟩⟩ := ss
+    exact String.Pos.ext (asciiAdvance s b e 0 n h.2 h.1)
+  · rfl
+
+@[inline] private def dropScalars (ss : Substring) (n : Nat) :=
+  {ss with startPos := slicePos ss.str ss.startPos ss.stopPos n}
+
+@[inline] private def takeScalars (ss : Substring) (n : Nat) :=
+  {ss with stopPos := slicePos ss.str ss.startPos ss.stopPos n}
+
+@[csimp] private theorem drop_eq : Substring.drop = dropScalars := by
+  funext ss n
+  unfold dropScalars
+  rw [←slicePos_eq]; rfl
+
+@[csimp] private theorem take_eq : Substring.take = takeScalars := by
+  funext ss n
+  unfold takeScalars
+  rw [←slicePos_eq]; rfl
+
 end Vive.Text
