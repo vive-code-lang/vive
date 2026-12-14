@@ -121,10 +121,11 @@ without rereading the node count or checking for children at each step.
 The [traversal proof](../../proofs/lean/ViveProofs/Libraries/BTree/Traversal/Advance/Worker.lean)
 relates each step to its rank in the ordered tree.
 
-Append and interior split place the entries of a new arena in key order.
-The tree can build that index by counting down through the slots. When it
-rebuilds an existing arena, it follows saved links so its surviving entries
-can stay in their original slots.
+Append and split place the entries of a new arena in key order. The
+tree can build its index by counting down through the slots. A split
+that pops entries from one end prepares the new index before it moves
+the first pair. When rebuilding an existing arena, the tree follows
+saved links so the surviving entries can stay in their original slots.
 
 A node holds up to nine entry indices and ten child indices. Each non-root node has at least four entries, and all leaves have the same depth. Insertion splits full nodes before descent. Removal borrows from a sibling or merges children before descent, then contracts an empty root. Balancing moves indices. Arena growth can relocate typed key and value slots while preserving their contents. Separate free lists recycle nodes and vacant slots.
 

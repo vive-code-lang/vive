@@ -1589,35 +1589,26 @@ namespace tree
     upper := total - lower
     return min(upper, lower), upper < lower
 
-namespace tree
   # pop_end already visits the smaller partition in key order. Its j-th
   # resident goes straight to its final slot, without an insertion search.
-  # Fill the links of the new sorted arena and build its node index once.
+  # Build the dense index before touching any resident of the old tree.
   fn collect_split<K,V>(edit tree small:BTreeMap<K,V>, count high)
     let pair:KeyValue<K,V>, key, value
-    let at:word
     with edit small as ..
-      taken := 0
-      take:
-      if taken != count
-        invoke btree_pop_end tree high pair else rollback
-        at = taken
-        if high != 0
-          at = count -% taken -% 1
-        owner.store links at at else restore
-        slots.put entries at pair else restore
-        taken +%= 1
-        goto take
       head := count
-      invoke repack .. false root top_node else rollback
+      invoke repack .. true root top_node ?
+      taken := 0
+      while taken < count
+        invoke btree_pop_end tree high pair else rollback
+        at := if high != 0 then count - taken - 1 else taken
+        slots.put entries at pair else restore
+        taken++
       top = count
       return
       rollback:
       if taken != 0
-        taken -%= 1
-        at = taken
-        guard high != 0 else recover
-        at = count -% taken -% 1
+        taken--
+        at := if high != 0 then count - taken - 1 else taken
         recover:
         slots.take entries at pair -> restore, recover
         restore:
@@ -1627,6 +1618,7 @@ namespace tree
       top = 0
       fail
 
+namespace tree
   # The old index remains intact while the traversal writes descending chains
   # of occupied slot handles. Vacant slots keep their original free-list links.
   fn chain_handles edit nodes:&owner edit path depth links, count edit head
@@ -1703,23 +1695,18 @@ namespace btree
   # Reserve for the exact number of residents that cross between the two arenas.
 
   pub fn split_off<K,V> edit tree query -> upper:BTreeMap<K,V>
-    let small:BTreeMap<K,V>, count high_side total
-    view := &tree
-    invoke tree_split_count view .. else close_view
+    let small:BTreeMap<K,V>
+    count, high_side := tree_split_count(&tree, query)?
     if count == 0
-      invoke tree_alloc 0 small else refused
-      goto partition
-    invoke init small count else refused
-    guard count >= 64 else incremental
-    # Rebuild both indexes only when the smaller partition is near the middle.
-    invoke len tree total else release
-    guard count < ((total >> 3) *% 3) else bulk
-    incremental:
-    invoke tree_collect_split .. high_side else release
-    goto partition
-    bulk:
-    invoke tree_bulk_split .. high_side total else release
-    partition:
+      invoke tree_alloc 0 small ?
+    else
+      invoke init small count ?
+      total := tree.entries.len
+      # Rebuild both indexes only near the middle of a substantial tree.
+      if count >= 64 && count >= ((total >> 3) *% 3)
+        invoke tree_bulk_split .. high_side total else release
+      else
+        invoke tree_collect_split .. high_side else release
     if high_side == 0
       move tree upper
       move small tree
@@ -1728,7 +1715,6 @@ namespace btree
     return
     release:
     invoke release_empty small -> refused, release
-    close_view:
     refused:
     fail
 
