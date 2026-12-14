@@ -24,16 +24,18 @@ structure Dispatch (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (r : R
   requested : Selection.instanceOf p.context.named callee.decl.name = some adapter
   params : r.handler.types ≠ [] → adapter.types = r.handler.types
 
-def dispatch (p : Frame.Order.Program) (q : CheckedProc) (r : Roles) (pc : Nat) : Result (Dispatch p q pc r) :=
+def dispatch (p : Frame.Order.Program) (q : CheckedProc) (r : Roles) (homes : Frame.Homes.Reader q)
+    (pc : Nat) : Result (Dispatch p q pc r) :=
   match site : q.code[pc]? with
   | some (.step (.call name ts args []) y n) =>
     match found : p.graph.findProc? name with
     | some callee =>
       match requested : Selection.instanceOf p.context.named callee.decl.name with
       | some adapter =>
-        if h : callee.decl.nativeLeaf.isNone ∧ supplied (available p.graph q pc) args r.arguments ∧
+        if h : callee.decl.nativeLeaf.isNone ∧ supplied (availableFrom p.graph q homes.val pc) args r.arguments ∧
             (r.handler.types ≠ [] → adapter.types = r.handler.types) then
-          .ok ⟨name,ts,args,y,n,callee,adapter,site,found,Option.isNone_iff_eq_none.mp h.1,h.2.1,requested,h.2.2⟩
+          .ok ⟨name,ts,args,y,n,callee,adapter,site,found,Option.isNone_iff_eq_none.mp h.1,
+            by simpa only [available,homes.property] using h.2.1,requested,h.2.2⟩
         else .error s!"different storage operands at {pc} for '{r.handler.name}'"
       | none => .error s!"missing storage instance at {pc}"
     | none => .error s!"missing selected adapter '{name}'"

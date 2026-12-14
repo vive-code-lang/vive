@@ -28,8 +28,10 @@ private theorem literal (h : readArg s (.reg i) = .ok n) : s[i]! = some (.word n
   cases ok
   exact FrameOccupancy.Composition.source_slot live
 
-def available (g : Checked) (q : CheckedProc) (pc i : Nat) (n : UInt64) :=
-  Frame.Homes.sameWord (Frame.Homes.known q pc) (.reg i) (.lit n) || EditCall.Literals.hoisted g q pc i n
+def availableFrom (g : Checked) (q : CheckedProc) (homes : Nat → Frame.Homes.Facts) (pc i : Nat) (n : UInt64) :=
+  Frame.Homes.sameWord (homes pc) (.reg i) (.lit n) || EditCall.Literals.hoisted g q pc i n
+
+abbrev available (g : Checked) (q : CheckedProc) := availableFrom g q (Frame.Homes.known q)
 
 def Holds (literal_ : Nat → UInt64 → Bool) (s : Slots) := ∀ i n, literal_ i n → s[i]! = some (.word n)
 

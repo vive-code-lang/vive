@@ -38,9 +38,9 @@ structure Called (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (w : Pla
   selected : SlicePair.Selected (w.kind r) n p.graph callee
   handler : EditCall.Bound toDispatch w.call w.verb selected.name selected.handler.decl
 
-def called (p : Frame.Order.Program) (q : CheckedProc) (w : Plan) (r : Roles) (pc : Nat) :
+def called (p : Frame.Order.Program) (q : CheckedProc) (w : Plan) (r : Roles) (homes : Frame.Homes.Reader q) (pc : Nat) :
     Result (PLift (Nonempty (Called p q pc w r))) := do
-  let d ← EditCall.dispatch p q r pc
+  let d ← EditCall.dispatch p q r homes pc
   let k := w.kind r
   let n := d.callee.decl.args.length - k.width
   if h : SlicePair.Header p.graph.records d.callee.decl k n then
@@ -56,7 +56,7 @@ def Valid (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) (w : 
 def check (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) (w : Plan) (sites : Indexed.Sites p q) :
     Result (PLift (Valid src p q w)) := do
   let ⟨r,h⟩ ← EditCall.roles src w.call p.script q (target src w)
-  let ok ← sites.each r.key _ (Indexed.approach p q sites r.key _ (called p q w r) q.code.size)
+  let ok ← sites.each r.key _ (Indexed.approach p q sites r.key _ (called p q w r sites.pcs.homes) q.code.size)
   return ⟨r,h,ok.down⟩
 
 def all (src : Frame.Source) (sites : Indexed.Sites p q) :

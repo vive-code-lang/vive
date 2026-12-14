@@ -60,9 +60,10 @@ private def selected (q : CheckedProc) (x : Places) (sites : Indexed.Sites p q) 
   let some worker ← pure (Library.Worker.find? p.graph q pc Library.BufferRepeat.worker?) | throw "different buffer.repeat worker"
   let call : Call p.graph := ⟨worker,count,y,n⟩
   if h : q.code[pc]? = some (.step (.call worker.name [] (call.args x) []) y n) ∧
-      (x.dest ≠ count ∧ x.dest ≠ x.seed) ∧ agrees (available p.graph q pc) count x.count then
+      (x.dest ≠ count ∧ x.dest ≠ x.seed) ∧
+      agrees (CallOperands.availableFrom p.graph q sites.pcs.homes.val pc) count x.count then
     if ok : Usable q pc x call sites.states then
-      return ⟨call,h.1,h.2.1,h.2.2,sites.flow ▸ ok⟩
+      return ⟨call,h.1,h.2.1,by simpa only [available,sites.pcs.homes.property] using h.2.2,sites.flow ▸ ok⟩
     else throw "unavailable buffer.repeat operands"
   else throw "different buffer.repeat arguments"
 
