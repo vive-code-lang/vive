@@ -20,6 +20,13 @@ def prove_indices(probe):
   return &items[i]
 """)
     prove(probe, 'at', 'referenceFrame', 'workerSafety', 'renderedObjects')
+    probe.write_text("""fn size<T>(data:slice<T>):word => data.len
+fn count<T>(edit data:mutview<T>):word => data.len
+pub fn width(edit rows:array<array<word,2>,2>, i:word):word
+  n := size(rows[i])?
+  return n +% count(edit rows)?
+""")
+    prove(probe, 'width', 'sourceEvaluation')
     for index in ('next(edit c.at)?', 'sqrt(f32(next(edit c.at)?)).bits'):
         probe.write_text(f"""record Cursor at:word derive copy forget
 record Reader rows:slots<cell<word>> cursor:Cursor
@@ -57,6 +64,7 @@ if __name__ == '__main__':
         prove(SOURCE, name)
     prove(SOURCE, 'advance_stamp', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'lookup_pair', 'renderedWorker', 'renderedExport')
+    prove(SOURCE, 'edit_pairs', 'sourceOwnership')
     prove(SOURCE, 'field_choice', 'sourceOwnership')
     prove(SOURCE, 'field_suffix', 'sourceOwnership')
     prove(SOURCE, 'cut_update', 'sourceOwnership')

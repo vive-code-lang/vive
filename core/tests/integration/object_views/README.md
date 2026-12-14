@@ -146,8 +146,10 @@ rendered C worker for this example is outside the current proof profile.
 In [`edit_pairs`](access.vive), `mark_pair(edit tables[1], i)?` lends
 a two-element array to a `mutview<Pair>` worker. The write to
 `pairs[i].right` survives a later refusal. `item_at(tables[1][0], 0)?`
-lends one record to a generic reader. Both uses preserve the original
-storage. To keep the array as one object, ask for a
+infers the element type from a copy of the selected `Pair` and lends
+that copy to the reader. An explicit `item_at<Pair>(tables[1][0], 0)?`
+lends the resident record directly. `sourceFramed` checks these different
+paths. To keep the array as one object, ask for a
 `view<array<Pair,2>>` instead. Its length is one. Use
 `view.project pairs image 0 ?` to borrow the two elements again.
 

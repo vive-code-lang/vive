@@ -742,6 +742,9 @@ When `row` is a shared reference and `keys` is an inline array,
 follows the field reference and the
 [whole borrow](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)
 to the argument. With `rows[j].keys`, the caller first checks `j`.
+For a [generic input](../tests/integration/object_views/README.md), the
+caller can infer the element type from a copied selection. The reader
+tracks that copy and keeps edits tied to the original place.
 
 For a [tuple assignment](../tests/integration/place_values/values.vive)
 such as `pos, part = segment(data, pos)?`, the call can place the borrowed

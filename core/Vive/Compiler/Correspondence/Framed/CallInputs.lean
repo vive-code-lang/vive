@@ -339,7 +339,9 @@ private def parameter (scope : PlaceScope)
       return (operand,next)
     return ← issued (← arg.eval none) {indices := []} next
   if let some read_ := arg.sequence? then
-    let ty := (← read).calls.storageType? (f.type.getD "")
+    -- A shared loan needs a known input type. An edit always keeps the place.
+    let target := if c.mode f == .edit then f.type else c.inputHint f
+    let ty := target.bind ctx.calls.storageType?
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
       if let some src ← read_ then return ← issued src.name {indices := src.indices} next
   let (v,seen) ← argument first scope c f arg hint later worker complete changes i
