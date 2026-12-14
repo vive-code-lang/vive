@@ -2433,6 +2433,24 @@ ordinal and put `tabulate Task.len` before its first instruction.
 The [point example](../core/design/packages.md#tabulate-an-indexed-value)
 returns a record and generates its lookup table at build time.
 
+### Generate a numeric table
+
+A declaration `family` or `static for` can supply a table's name,
+column names, widths and cells. An integer table can also take its
+offsets name and width from the template. Here `Rates.gain[0]` is
+`0.5` and `Rates.count[0]` is `2`.
+
+<!-- vive:check -->
+```vive
+family Samples name field width value
+  table {name}
+    columns {field}:width count:u32
+    value 2
+instantiate Samples Rates gain f32 0.5
+
+pub fn gain_bits():word => word(Rates.gain[0].bits)
+```
+
 ### Derive a catalog
 
 Choose members by their attributes at compile time. This example uses

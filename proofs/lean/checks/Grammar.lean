@@ -240,6 +240,13 @@ static codes Actions columns label:bytes help:bytes empty:u8=`Glyph`::[]
   discard <| IO.ofExcept (Vive.Source.parse labels)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "projected byte groups" labels .logical)
 
+  let costs := "static for name kind first in [costs u16 7]
+  table {name} kind offsets starts u8
+    first 5
+pub fn score():word => word(costs[0]) +% word(starts[1])"
+  discard <| IO.ofExcept (Vive.Source.parse costs)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "generated numeric rows" costs .logical)
+
   let measures := "static table Measures
   a 3, (b, 7)
   a 3

@@ -3317,6 +3317,11 @@ Each unsigned column generates a `Family.column` table in source row order. The 
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
+In a declaration `family` or `static for`, a numeric table can take
+its name, column names, widths and row values from the template. The
+optional offsets name and width can also come from bindings. Each
+expanded declaration must satisfy the ordinary numeric table rules.
+
 Each code or numeric table declares its own column types.
 Adjacent names share the next written type in that schema, so its last
 name must have a type. In `columns count:u16 low high:u32`, `low`

@@ -98,6 +98,19 @@ fn point():Point => .(static for i in 1
     return y
 """)
 
+    def test_generated_numeric_columns(self):
+        self.grammar.accepts("""codes Event
+  Start
+family Samples name field width kind value
+  table {name}
+    columns {field} back:f{width} item:u8<{kind}>
+    -value 1/{value} 0
+instantiate Samples Rates gain 32 Event 2
+""")
+        for text in ("table costs kind\n  7\n", "table costs u16\n  first\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                self.grammar.accepts(text)
+
     def test_selected_imports_and_re_exports(self):
         self.grammar.accepts('import "steps.vive" as ops (advance), std.result (Result)')
         self.grammar.accepts('pub import lib.steps (Cell as Item, next), "keys.vive" (Key)')

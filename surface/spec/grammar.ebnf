@@ -46,7 +46,7 @@ logical-declaration = import-declaration | "methods", method, { ",", method }, N
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
 (* A logical declaration can itself be a family instance or another static header with its body. *)
-template-declaration = logical-declaration | "ambient", "fn", ambient-name, "=", ambient-name, ".", ambient-operation, NEWLINE
+template-declaration = logical-declaration | template-table | "ambient", "fn", ambient-name, "=", ambient-name, ".", ambient-operation, NEWLINE
                      | provider-binding, ( "effect" | "nowait" ), template-effect-name, effect-target, [ ":", CORE-NAME ], NEWLINE
                      | static-binding, NEWLINE
                      | "static", "if", logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
@@ -106,6 +106,16 @@ numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 ratio-cell = [ "-" ], INT, "/", INT ;
 scalar-member = code-name, ".", code-name ;
 numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell | scalar-member ;
+(* A template can supply the table name, widths, index and cells. Expansion
+   must produce a numeric-table with literal rows. *)
+template-table = [ "pub" ], "table", name-part,
+                 ( name-part, [ "offsets", name-part, name-part ], NEWLINE, INDENT
+                 | NEWLINE, INDENT, "columns", template-column, { template-column }, NEWLINE ),
+                 template-row, { template-row }, DEDENT ;
+template-column = name-part, [ ":", name-part, [ "<", catalog-name, [ ".", "mask" ], ">" ] ] ;
+template-row = template-cell, { template-cell }, NEWLINE ;
+template-cell = integer-cell | name-part, ".", name-part
+              | [ "-" ], ( FLOAT | ( INT | name-part ), [ "/", ( INT | name-part ) ] ) ;
 code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
@@ -117,7 +127,7 @@ projected-piece = byte-part | family-parameter | "..", name-part, ".", name-part
                 | name-part, "::", name-part, ".", name-part ;
 projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
 (* A final header can receive its body at instantiation. *)
-family-declaration = family-member | logical-type-decl | ambient-declaration
+family-declaration = family-member | template-table | logical-type-decl | ambient-declaration
                    | code-declaration | static-code-declaration | literal-table
                    | namespace-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | ( core-binding | frame-header | function-header ), NEWLINE
