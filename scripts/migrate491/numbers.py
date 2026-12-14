@@ -647,13 +647,13 @@ def _observations(src, events, raw, cells):
         yield span, ty, reason, caller, key
     # Both ends of an expanded choice can point to a single formal.
     # Use its argument tokens and the draft width at this invocation.
-    choices = src.trace("choice_inputs")
-    arms = {(r.first, r.last): r.ty for _, r, _, _ in choices if r.reason == "arm"}
-    for span, read, provider, pos in choices:
-        _, key = observed_instance(provider, *read.first[:2], pos, read.rows)
+    choices = [(span, r, observed_instance(provider, *r.first[:2], pos, r.rows)[1])
+               for span, r, provider, pos in src.trace("choice_inputs")]
+    arms = {(r.first, r.last, use): r.ty for _, r, use in choices if r.reason == "arm"}
+    for span, read, key in choices:
         ty, reason = read.ty, read.reason
-        if reason == "naturalBound" and arms[read.first, read.last] != "word":
-            ty, reason = arms[read.first, read.last], "bound"
+        if reason == "naturalBound" and (arm := arms[read.first, read.last, key]) != "word":
+            ty, reason = arm, "value"
         yield span, ty, "value" if reason == "choice" else reason, {}, key
 
 
