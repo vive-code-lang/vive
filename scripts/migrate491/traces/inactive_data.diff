@@ -14,7 +14,11 @@
 +  return rangeRows lo (if firstOnly then min hi (lo+1) else hi)
 --- a/core/Vive/Surface/Frame/Family/Instances.lean
 +++ b/core/Vive/Surface/Frame/Family/Instances.lean
-@@ -72,3 +72,127 @@
+@@ -3,2 +3,3 @@
+ import Vive.Surface.Frame.Family.Projection
++import Vive.Surface.Frame.Logical.Provider
+ import Vive.Analysis.ResultOrder
+@@ -72,3 +73,140 @@
 +private structure StoredRows where
 +  sample : Substitution.Bindings
 +  root : Substitution.Bindings
@@ -137,12 +141,25 @@
 +          w.mark stop
 +        resume := k+1
 +        continue
-+    if let some edge := (body.expandRow w.path j choices.sample).toOption.bind inactiveEdge? then w.mark edge
++    let expand := fun e => (body.expandRow w.path j e).toOption
++    let isFn := fun (row : ExpandedRow) => Source.Bodies.functionHead row.text.toSubstring.trimLeft
++    let header := if choices.unresolved && Source.RowHead.begins head ["private"] then
++        choices.find? fun e => (expand e).filter isFn
++      else none
++    let some row := header.orElse (fun _ => expand choices.sample) | continue
++    if let some edge := inactiveEdge? row then w.mark edge
++    else if isFn row then
++      let .ok ts := lexFrame w.path row.text row.origin.number | continue
++      let tokens := Logical.explicitHeader ts
++      let marker := (Logical.bodyMarker? tokens true).map (fun k => row.origin.column tokens[k]!.column)
++      let data := Lean.toJson (row.origin.number, Source.Bodies.shortHead row.text.toSubstring.trimLeft, marker)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "inactive_fn",.str w.path,data]).compress)
++      pure ()
 +
  mutual
    def selections (w : Writer)
        (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
-@@ -97,6 +221,7 @@
+@@ -97,6 +235,7 @@
      | some (first, .rows f test) =>
        let sub ← nested w.path body lines first f
        w.check sub.body

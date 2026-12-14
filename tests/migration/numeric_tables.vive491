@@ -6,8 +6,8 @@ family Pack verb table b end stop
 instantiate Pack table weights be 1 end
 
 static table Markers
-  0 skip never
-  1 table end
+  0 skip never proc
+  1 table end limit
 
 static for enabled verb schema done in [1 table columns end]
   static if enabled
@@ -15,14 +15,16 @@ static for enabled verb schema done in [1 table columns end]
       {schema} count:u8
       0X01
     {done}
+    private fn limit(i:word = 0):word => word(limits.count[i])
   static else
-    static for flag open close in Markers
+    static for flag open close reader in Markers
       static for proc in 0 .. 3
         static if flag * proc == 2
           {open} limits
             columns count:u8 aux:u8
           proc 11
           {close}
+          private {reader}(i:word = 0):word = word(limits.count[i])
 
 private table samples u8 offsets starts u8
   "abc"
@@ -36,4 +38,4 @@ static for (name, bits, cell) in [
     cell
   end
 
-fn main():word => weights[0] + weights[1] + limits.count[0] + starts[2] + samples[3] + labels_small[1] + labels_wide[0]
+fn main():word => weights[0] + weights[1] + limit() + starts[2] + samples[3] + labels_small[1] + labels_wide[0]

@@ -107,6 +107,7 @@ def headers(src):
     if src.braced:
         return []
     choices = _selections(src)
+    inactive = dict(src.trace("inactive_fn"))
     result = []
     interface_column = 0
     for line, group in groupby(src.tokens, key=lambda t: t.line):
@@ -123,7 +124,8 @@ def headers(src):
         if not in_interface:
             protocol = kind in ("interface", "dynamic") and intro + 1 < len(row) and row[intro + 1].text != ":"
             interface_column = row[0].column if protocol else 0
-        seen = next((i for i, t in enumerate(row) if t.start in choices), None)
+        short, marker = inactive.get(line, (False, None))
+        seen = next((i for i, t in enumerate(row) if t.start in choices), 1 if short else None)
         if kind == "method" and not in_interface:
             i, kind = intro + 1, "raw_method"
         elif kind == "map" and intro + 4 < len(row):
@@ -160,6 +162,8 @@ def headers(src):
         if not selected and kind in ("fn", "signature"):
             selected = _unexpanded(row, i, name)
         markers = {s.marker for s in selected if s.marker is not None}
+        if not selected and marker:
+            markers = sites & {src.offset(line, marker)}
         if len(markers) > 1:
             src.review(row[i].start, "expansions disagree about the start of the body")
             continue
@@ -285,8 +289,8 @@ def _result(src, h, inherited=None):
     if h.body and h.kind != "extern":
         marker = h.body[0]
         if len(h.body) == 1 or inherited:
-            # A trailing => used the default result type for a statement body.
-            if marker.text == "=>" and not types:
+            # A trailing => needs a result type from the header or an expansion.
+            if marker.text == "=>" and not types and not h.typed_result:
                 src.review(marker.start, "include a caller that expands this implicit result")
                 return
             if arrow is None and local and None not in types and not h.typed_result:

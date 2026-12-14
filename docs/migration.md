@@ -369,6 +369,10 @@ both delimiters under one set of bindings. If the declaration kind or
 closing line is ambiguous, the tool leaves the files untouched. Supply a
 caller that selects the branch.
 
+In the table example, the skipped function’s name comes from a stored row.
+Its `private {reader}` shorthand becomes a file-local `fn {reader}`.
+The input keeps its `= 0` default and the expression body begins with `=>`.
+
 Keep `end` on a raw procedure or assembly block. In this
 [generated layout](../tests/migration/inherited_frame.vive491),
 the [worker](../tests/migration/inherited_worker.vive491) now imports
