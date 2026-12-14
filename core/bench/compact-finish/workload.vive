@@ -1,31 +1,15 @@
 import std.compaction (compact_finish)
 
-proc prefix in n:word mode:word count?:word ok = count err =
-  eq mode 3 -> all fraction
-all:
-  set count n
-  return ok
-fraction:
-  shr count n 2
-  mul count count mode
-  return ok
-end
+fn prefix n mode:word -> count:word
+  if mode == 3 return n
+  count = n >> 2
+  count *%= mode
 
-pub proc remove_prefix<T> in vec:buffer<T> n:word mode:word ok = err =
-  locals cur:compact<T> item:T left:word
-  call prefix n mode left else refused
-  compact.open cur vec
-scan:
-  eq left 0 -> finish take
-take:
-  compact.next cur item else finish
-  drop item
-  sub left left 1
-  jump scan
-finish:
-  call compact_finish<T> cur vec -> done refused
-done:
-  return ok
-refused:
-  return err
-end
+pub fn remove_prefix<T> edit vec:buffer<T>, n mode:word
+  left := prefix(n, mode)?
+  compact.open(cur, vec)
+  while left != 0
+    if !try compact.next(cur, item) break
+    drop item
+    left -%= 1
+  vec = compact_finish(move cur)?
