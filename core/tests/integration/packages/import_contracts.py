@@ -811,6 +811,41 @@ pub fragment Price(place out, v, syntax color=R)
     prices = capture(fixed)["templates"]
     assert prices != capture(fixed.replace("B=7", "B=8"))["templates"]
     assert prices == capture(fixed.replace("R=3", "R=4"))["templates"]
+    # Both providers write Pair<X,Y>. Their typed operands require different widths.
+    (work / "widths.vive").write_text("pub type A = word[5]\npub type B = word[7]\npub type Pair<L,R> = L\n")
+    for name, x, y in (("narrow", "A", "B"), ("wide", "B", "A")):
+        (work / f"{name}.vive").write_text(f"""import widths (Pair, {x} as X, {y} as Y)
+pub fragment Read(place out, xs:Pair<X,Y>)
+  out = xs[0]
+""")
+    take = """import narrow as n
+import wide as w
+codes Gate = Open=1
+pub fragment Take(place out, a, b, static flag=1)
+  static if flag == Gate::Open
+    expand n.Read(out,(a))
+  static else
+    expand w.Read(out,(a))
+"""
+    reviewed = capture(take)["templates"]
+    for edit in (("Open=1", "Open=2"), ("(a)", "(b)"),
+                 ("  static else", "    expand w.Read(out,(a))\n  static else")):
+        assert capture(take.replace(*edit))["templates"] != reviewed
+    same = take.replace("w.Read", "n.Read")
+    assert capture(same.replace("Open=1", "Open=2"))["templates"] == capture(same)["templates"]
+    loop = take.partition("  static if")[0].replace("place out, a, b", "syntax out, syntax a, syntax b")
+    loop += "  static for i in ..Gate::Open\n    expand w.Read(out,a)\n"
+    assert capture(loop.replace("Open=1", "Open=0"))["templates"] != capture(loop)["templates"]
+    worker = """import wide as w
+codes Gate = Open=1
+pub family Build flag=1
+  pub fn read(xs:word[5]):word
+    out := 0
+    static if flag != Gate::Open
+      expand w.Read(out,xs)
+    return out
+"""
+    assert capture(worker.replace("Open=1", "Open=2"))["templates"] != capture(worker)["templates"]
     # Even an empty mask requires a catalog. Both slots use the same shade.
     mask = tint.replace("Tint_R", "Tint_R_R").replace("Tint_B", "Tint_B_B").replace("Other", "Tint_B_R")
     mask += "  pub codes name columns cost:u8<Tint_{shade}_{shade}.mask>\n    One 0\n"
@@ -926,6 +961,8 @@ pub family Make flag=0
     assert capture(gate.replace("Red=7", "Red=4"))["templates"] != reviewed
     removed = gate.replace("static else\n        expand Emit enabled", "static else")
     assert capture(removed)["templates"] != reviewed
+    counted = gate.replace("static if n == 7", "static for i in ..n")
+    assert capture(counted.replace("Red=7", "Red=0"))["templates"] != capture(counted)["templates"]
     literal = gate.replace("n == 7", "true")
     shadowed = gate.replace("  static if n", "  static n := 7\n  static if n")
     for body in (literal, shadowed):

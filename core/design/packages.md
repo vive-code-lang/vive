@@ -4295,7 +4295,7 @@ If it uses `static if` to select clauses or instructions, check
 `selections` and the `bindings`, rows and `constants` that supply
 each guard. For a called `asm fragment` with a guard, look under
 `expansions` in the selection that calls it. A code value used in
-a guard can leave a worker without any instructions.
+a guard or range bound can leave a worker without any instructions.
 A heading bound to Core instructions keeps its source result labels,
 including anonymous results.
 A declaration that still needs caller syntax appears in `patterns`.
@@ -4314,8 +4314,14 @@ If public inputs `a` and `b` both default to `1`, the size alone
 can’t tell you which one the call passes for `N`. Check `argument`
 on the helper’s input to see the expression passed through the call.
 For a captured value such as `Fee::{tag}`, its `constants` show
-the selected code values. Identical expansion entries appear once,
-in order of first use.
+the selected code values. If two providers write `Item` with different
+widths, follow the input’s `references` to the corresponding type
+declarations. Check `argument` to see which public operand must fit.
+A static branch or loop that selects a typed input or a default can
+have its own `expansions` under `selections`, including inside a
+generated worker. A call in another arm can impose a different
+width on the same operand. Within a scope, identical expansion
+entries appear once, in order of first use.
 Only inputs forwarded by name with `..` carry a `name`.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier

@@ -11,7 +11,9 @@ open Lean
 
 structure Scope where
   parent : Nat := 0
-  asm? : Option Nat := none
+  /-- Site of the containing fragment or generated worker. -/
+  body? : Option Nat := none
+  assembly := false
   visible := true
   expansions : Array Json := #[]
   indent : Nat
@@ -41,7 +43,7 @@ structure GuardCall where
   row? : Option Json
 
 private inductive Clause where
-  | enter (group : Nat) (op : String)
+  | enter (group : Nat) (op : String) (range : Bool)
   | bind (group : Nat) (key input : String)
   | call (use : GuardCall)
 
@@ -58,6 +60,8 @@ def Scopes.earlier? (g : Scopes) (i : Nat) (name : String) :=
 
 def Scopes.catalogs (g : Scopes) (i : Nat) (data := false) :=
   (g.issued.get.definite.filter fun _ d => (d.catalog || data) && d.after ≤ i).keys
+
+def Scopes.active (g : Scopes) := g.groups[0]?.any fun s => s.body?.isSome && s.visible
 
 def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
 
@@ -369,12 +373,29 @@ def mentions (keys : Frame.Substitution.Bindings) (used : Std.HashSet String) (t
     row.origin.changes.foldl (init := used) fun found e =>
       found.insert ((row.text.drop e.start).take e.inserted)
 
+/-- Distinct invocations may forward different arguments through a
+    helper with the same contract. Show each entry once in this scope. -/
+private def distinct (uses : Array Json) : Array Json := Id.run do
+  if uses.size < 2 then return uses
+  let mut printed : Std.HashSet Json := {}
+  let mut output := #[]
+  for e in uses do
+    let (repeat_,next) := printed.containsThenInsert e
+    printed := next
+    unless repeat_ do output := output.push e
+  return output
+
+def addExpansions (row : Json) (uses : Array Json) : Json :=
+  if uses.isEmpty then row else row.setObjVal! "expansions" (.arr (distinct uses))
+
 /-- Walk the clauses backwards so each guard reads the binding at its
     own site. An earlier input can be shadowed by a loop or a local word.
-    Other static values may be private instruction operands. -/
-def Scopes.guardedAssembly (all : Scopes) (calls : List GuardCall) : Scopes := Id.run do
+    A call in an else arm also depends on the corresponding test. -/
+def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) : Scopes := Id.run do
   if all.clauses.isEmpty then return all
+  if calls.isEmpty && all.active && !all.groups[0]!.assembly then return {}
   let mut out := all.groups
+  let mut paired : Std.HashSet Nat := {}
   let mut rebound : Std.HashSet String := {}
   let mut needed : Array (Option (Std.HashSet String)) := Array.replicate out.size none
   let uses := calls.map fun q => (q.site,Clause.call q)
@@ -382,7 +403,8 @@ def Scopes.guardedAssembly (all : Scopes) (calls : List GuardCall) : Scopes := I
     match clause with
     | .call use =>
       let i := all.sites[use.site]!
-      needed := needed.modify i fun names => some ((names.getD {}).insertMany use.inputs)
+      let used := use.inputs.foldl (mentions out[i]!.bindings) (needed[i]!.getD {})
+      needed := needed.set! i (some used)
       if let some row := use.row? then
         out := out.modify i fun g => {g with expansions := g.expansions.push row}
     | .bind i key input =>
@@ -394,16 +416,29 @@ def Scopes.guardedAssembly (all : Scopes) (calls : List GuardCall) : Scopes := I
       let source := "static " ++ key ++ " := " ++ input
       out := out.set! i {g with definitions := g.definitions.push source}
       needed := needed.set! i (some (mentions g.bindings (active.erase name) input))
-    | .enter i op =>
+    | .enter i op range =>
       let g := out[i]!
       let test := op == "if" || op == "else"
-      if !test && needed[i]!.isNone then
+      -- Even when no operand uses the index, a counted loop can be empty.
+      let required := if g.assembly then test || range else test && paired.contains g.parent
+      if !required && needed[i]!.isNone then
         out := out.set! i {g with visible := false}
         continue
+      if test && !g.assembly then
+        paired := if op == "else" then paired.insert g.parent else paired.erase g.parent
+        -- Two plain arms can impose the same input requirements in
+        -- the same order. A root with other calls keeps its source order.
+        if op == "if" && (g.parent != 0 || !rootCalls) && !g.expansions.isEmpty && g.definitions.isEmpty then
+          if let some right := out[i+1]? then
+            if right.parent == g.parent && right.selector == "static else" && right.definitions.isEmpty &&
+                !(out[i+2]?.any (·.parent == i+1)) && distinct g.expansions.reverse == distinct right.expansions then
+              out := (out.set! i {g with visible := false}).set! (i+1) {right with visible := false}
+              out := out.modify g.parent fun p => {p with expansions := p.expansions ++ g.expansions}
+              continue
       let mut active := needed[i]!.getD {}
       let names := if op != "for" then #[] else g.loops.head?.elim #[] (·.names)
       let loop := names.any fun key => active.contains (Frame.Family.unbraced key)
-      let dependency := if test then g.selector else if loop then g.dependency else ""
+      let dependency := if test then g.selector else if loop || range then g.dependency else ""
       if loop then
         for key in names do active := active.erase (Frame.Family.unbraced key)
       unless dependency.isEmpty do active := mentions g.bindings active dependency
@@ -418,27 +453,32 @@ def Scopes.guardedAssembly (all : Scopes) (calls : List GuardCall) : Scopes := I
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
     (catalog : String → Option Collection) (catalogs : Catalogs)
     (defs : Thunk Frame.TemplateScope) : Scopes := Id.run do
-  if !f.assembly && (f.statements || !f.body.any (fun s =>
+  let expands := Thunk.mk fun _ => f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
+  let fragment := f.assembly || (f.statements && expands.get)
+  let worker := fun s => Source.Bodies.functionHead s && expands.get
+  if !fragment && (f.statements || !f.body.any (fun s =>
       let row := s.toSubstring.drop f.indent
       Frame.FamilyDirective.starts (Source.RowHead.bare row) "static" || Source.Bodies.isNamespace row || Source.codesHead row || Frame.variantHead row ||
-        Source.RowHead.begins (Source.RowHead.bare row) ["asm","fn"])) then return {}
-  let mut groups : Array Scope := #[{indent := f.indent,bindings := identity.get,asm? := if f.assembly then some 0 else none}]
-  let mut clauses := if f.assembly then [(0,Clause.enter 0 "asm")] else []
+        Source.RowHead.begins (Source.RowHead.bare row) ["asm","fn"] || worker row)) then return {}
+  let mut groups : Array Scope :=
+    #[{indent := f.indent,bindings := identity.get,assembly := f.assembly,body? := if fragment then some 0 else none}]
+  let mut clauses := if fragment then [(0,Clause.enter 0 "fragment" false)] else []
   let mut sites := Array.replicate f.body.size 0
   let mut earlier : Thunk Siblings := .pure {}
   for i in [:f.body.size] do
     let parent := sites[i]!
     let g := groups[parent]!
     let s := f.body[i]!.toSubstring.drop g.indent
-    let native := g.asm?.isSome
-    let fields? := if native then none else projectedFields? f.body i s g.bindings fun key => (catalog key).map (·.name)
-    if !native && g.fields?.isNone && Source.Rows.topLevel s &&
+    let privateBody := g.body?.isSome
+    let fields? := if privateBody then none else projectedFields? f.body i s g.bindings fun key => (catalog key).map (·.name)
+    if !privateBody && g.fields?.isNone && Source.Rows.topLevel s &&
         (Source.codesHead s || Source.projectedCollection s || Source.staticTable s || Source.Headers.productHead s) then
       earlier := earlier.map (sibling f g (parent == 0) defs i fields?.isSome)
-    let some op := if native then
-        if Source.AssemblyText.header s then some "instructions" else Frame.FamilyDirective.control? s
+    let some op := if privateBody then
+        if g.assembly && Source.AssemblyText.header s then some "instructions"
+        else Frame.FamilyDirective.control? s
       else if Source.RowHead.begins (Source.RowHead.bare s) ["asm","fn"] then some "asm" else
-      if fields?.isSome then some "project" else
+      if worker s then some "worker" else if fields?.isSome then some "project" else
       if Source.Bodies.isNamespace s then some "namespace" else Frame.FamilyDirective.control? s | continue
     let (next,.ok raw) := f.selector i | continue
     let tokens := Frame.rowTemplate raw
@@ -451,11 +491,11 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     if op == "let" then
       let .ok (key,c) := Frame.StaticWord.binder f.file tokens 0 | continue
       let name := Frame.Family.unbraced key
-      if g.asm?.isSome then
+      if privateBody then
         clauses := (i,.bind parent key (expression (tokens.extract c.pos tokens.size))) :: clauses
       groups := groups.set! parent {g with
         bindings := g.bindings.insert name name
-        definitions := if g.asm?.isSome then g.definitions else g.definitions.push selector}
+        definitions := if privateBody then g.definitions else g.definitions.push selector}
       continue
     let first := Frame.FamilyBody.next f.body Frame.FamilyBody.content next
     let some line := f.body[first]? | continue
@@ -463,8 +503,10 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     unless indent > g.indent do continue
     let stop := Frame.FamilyBody.nextStart f.body
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
+    if op == "worker" && !f.body.any (fun row => (Frame.FamilyDirective.control? row.toSubstring.trimLeft).isSome) first stop then continue
     let scope : Scope :=
-      {parent,indent,selector,asm? := if op == "asm" then some i else g.asm?,
+      {parent,indent,selector,body? := if op == "asm" || op == "worker" then some i else g.body?,
+       assembly := op == "asm" || g.assembly,
        bindings := g.bindings,loops := g.loops,fields? := fields? <|> g.fields?}
     let previous := earlier
     let choose := fun (key : String) (c : Collection) =>
@@ -477,9 +519,11 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       scope.loop f.file tokens (fun k => (catalog k).map (choose k))
         (fun ls k => (catalogs ls k).map (choose k)) possible | continue
     for j in [next:stop] do sites := sites.set! j groups.size
-    if scope.asm?.isSome then clauses := (i,.enter groups.size op) :: clauses
+    if scope.body?.isSome then
+      let range := op == "for" && tokens.any fun t => t.text == ".." || t.text == "..="
+      clauses := (i,.enter groups.size op range) :: clauses
     groups := groups.push scope
-  if !f.assembly && groups.size == 1 && groups[0]!.definitions.isEmpty then return {issued := earlier}
+  if !fragment && groups.size == 1 && groups[0]!.definitions.isEmpty then return {issued := earlier}
   return {groups,sites,clauses,issued := earlier}
 
 /-- A decoded literal root can coincide with the name of a syntax input. -/
@@ -714,19 +758,6 @@ def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : Stri
     if let .ok (some ty,_) := Pass.finish read {path := "",tokens,pos := i} then out := ty :: out
   return (declarationKey text,out)
 
-/-- Distinct invocations may forward different arguments through a
-    helper with the same contract. Show each entry once in this scope. -/
-def addExpansions (row : Json) (uses : Array Json) : Json := Id.run do
-  if uses.isEmpty then return row
-  if uses.size == 1 then return row.setObjVal! "expansions" (.arr uses)
-  let mut printed : Std.HashSet Json := {}
-  let mut output := #[]
-  for e in uses do
-    let (repeat_,next) := printed.containsThenInsert e
-    printed := next
-    unless repeat_ do output := output.push e
-  return row.setObjVal! "expansions" (.arr output)
-
 structure Generated where
   scopes : Scopes := {}
   headers : Array Heading := #[]
@@ -754,7 +785,7 @@ private def Declarations.addTo (d : Declarations) (row : Json) (defs : Array Str
 
 def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFamily) (spell : Frame.TypeNames) : Json := Id.run do
   let ⟨g,headers,data,frames,patterns⟩ := issued
-  if !f.assembly && headers.isEmpty && data.isEmpty && frames.isEmpty && patterns.isEmpty then return row
+  if !g.active && headers.isEmpty && data.isEmpty && frames.isEmpty && patterns.isEmpty then return row
   let bound := fun site key => (g.at? site).elim (f.names.contains key) (·.bindings.contains key)
   let identity := Thunk.mk fun _ => placeholders f
   let names := fun site nominal label =>

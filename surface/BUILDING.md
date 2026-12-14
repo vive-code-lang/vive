@@ -510,6 +510,7 @@ The same view shows the typed inputs and exits of a generated
 For conditional assembly, open the worker’s `selections`. If a branch
 calls a guarded `asm fragment`, its `expansions` show the argument
 and condition that decide which instructions the branch can emit.
+Check static range bounds as well. An empty range emits nothing.
 The report gives each grouped field its type, so `x y:word`
 appears as `x:word y:word`.
 When a syntax input builds a keyword such as `pub` or `fn`, look
@@ -550,6 +551,12 @@ arguments change it, the input’s `default` shows the new expression.
 For a change to a type or a default, also check each input’s
 `argument` when present. Two public inputs with the same default
 can give different sizes when callers supply their own values.
+For a typed input, `argument` can also show which public operand must
+fit the type. Check `references` for the declarations behind names
+like `Item` shared by two providers. If a static condition or loop
+controls the requirement, look inside that arm’s `expansions` under
+the fragment or generated worker’s `selections`. Check the same
+place for an applied default.
 For a family that declares `fn name(x:T)` with `T=Width`, look up
 the defining file’s `Width` in the module’s type declarations.
 

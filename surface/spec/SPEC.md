@@ -456,14 +456,22 @@ Only earlier syntax arguments substitute into a default. When
 substitution changes the spelling, the input includes the original
 `annotation` alongside its `type`, or the substituted `default`
 alongside the expression in `defaults`.
-For a supplied input used in a type or an applied default,
-`argument` shows the caller’s expression. The reader omits fixed
-syntax already displayed by substitution. It retains public input
+For a public input passed to a typed parameter, or an operand used in
+a type or an applied default, `argument` shows the caller’s expression.
+The reader omits fixed syntax already displayed by substitution or
+an input already identified by `name`. It retains public input
 names through nested calls, even when their defaults are identical.
 A captured operand can also carry `constants` for its lexical code
-reads.
-The reader follows distinct invocations and keeps each identical
-expansion entry once, in order of first use.
+reads. An input’s optional `references` names the declarations in
+its type in expression order. For an open name, matching spellings
+are sorted within that position.
+In a fragment or a generated worker, a static selection can control a
+typed input or an applied default. Its `expansions` show that arm’s
+requirements. The review includes the code reads and lexical bindings
+that control the selection.
+Two plain arms with identical requirements can share one entry in
+the enclosing scope. Within each scope the reader keeps identical
+expansion entries once, in order of first use.
 An entry’s `constants` reports code reads in input types and selected
 defaults, including choices passed as a complete operand such as
 `Fee::{color}` or `Ink_{shade}.len`. The supplying file binds the
@@ -588,7 +596,9 @@ from the same invocation. A whole column passed to a fragment keeps
 its supplying scope. Declaration-level static initializers appear in
 `bindings` in their scope. The report keeps declaration branches
 symbolic and does not run workers.
-It includes static conditions on assembly clauses and instructions.
+It includes static conditions and counted ranges that select assembly
+clauses or instructions. An empty range omits its body even when no
+operand uses the index.
 When a guard reads a local binding, a collection row or a fragment
 argument, the report includes that dependency. Each branch retains
 its own guarded `expansions`. Private values used only as instruction
