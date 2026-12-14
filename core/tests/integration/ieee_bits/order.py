@@ -35,6 +35,10 @@ def order(lib, width, infinity, quiet):
     finite.argtypes, finite.restype = [lane, C.POINTER(C.c_uint64)], C.c_bool
     zero = getattr(lib, f'vive_f{width}_is_zero')
     zero.argtypes, zero.restype = [lane, C.POINTER(C.c_uint64)], C.c_bool
+    signs = getattr(lib, f'vive_f{width}_signs')
+    signs.argtypes, signs.restype = [lane] + [C.POINTER(C.c_uint64)] * 6, C.c_bool
+    lib.seed_round()
+    assert signs(infinity + 1, *results[:6]) and lib.retained_flags()
     lib.seed_round()
     assert compare(infinity + 1, 0, *results) and lib.retained_flags()
     score = lane()
@@ -53,9 +57,12 @@ def order(lib, width, infinity, quiet):
 
     classify = [word_op(lib, f'f{width}_bits_{op}') for op in ('is_nan', 'canonical')]
     for bits in cases:
+        a = decode(bits)
+        nan = math.isnan(a)
+        expected = [a < 0, a > 0, a <= 0, a >= 0, False, not nan]
+        assert signs(bits, *results[:6]) and [v.value for v in results[:6]] == expected, (width, bits)
         assert zero(bits, out) and out.value == (bits in (0, sign))
-        assert finite(bits, out) and out.value == (bits if math.isfinite(decode(bits)) else quiet)
-        nan = math.isnan(decode(bits))
+        assert finite(bits, out) and out.value == (bits if math.isfinite(a) else quiet)
         raw = bits | noise
         for fn, expected in zip(classify, (nan, quiet if nan else raw)):
             assert fn(raw, out) and out.value == expected, (fn.__name__, raw, out.value)

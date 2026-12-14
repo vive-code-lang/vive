@@ -118,7 +118,7 @@ private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : R
   effect site "slice.open" [view,place,"0",toString n] .propagate
   return view
 
-private def orderedTest (e : Expr) (ty op l r : String) : Read (String × String × String) := do
+private def orderedTest (e : Expr) (swap : Bool) (ty op l r : String) : Read (String × String × String) := do
   let word := typed e.site none "word"
   let (sign,low,infinity,ceiling) ← match (← read).source.environment.shapes.floatPrecision? ty with
     | some p =>
@@ -130,11 +130,24 @@ private def orderedTest (e : Expr) (ty op l r : String) : Read (String × String
       let fraction ← word "type.fraction_bits" [ty]
       let inf ← word "sub" [sign,← word "shl" ["1",fraction]]
       pure (sign, low, inf, word "type.bit_mask" [ty])
+  if l == r then
+    let raw ← word "fp.bits" [l]
+    if op == "lt" then return ("lt",raw,raw)
+    return ("le",← word "and" [raw,low],infinity)
+  if let some rightZero := Surface.Frame.zeroOnRight? e swap then
+    let raw ← word "fp.bits" [if rightZero then l else r]
+    let magnitude ← word "and" [raw,low]
+    if op == "eq" then return ("le",magnitude,"0")
+    let lt := op == "lt"
+    let oriented ← if lt != rightZero then word "xor" [raw,sign] else pure raw
+    let sentinel := if lt then "0" else toString Surface.wordMax
+    let key ← word "select.lt" [infinity,magnitude,sentinel,oriented]
+    return if lt then ("lt",sign,key) else ("le",key,sign)
   if op == "eq" then
     let x ← word "fp.bits" [l]
     let y ← word "fp.bits" [r]
     let both ← word "and" [← word "or" [x,y],low]
-    let limit ← if Surface.Frame.comparesZero e then pure "0" else word "select.eq" [x,y,infinity,"0"]
+    let limit ← word "select.eq" [x,y,infinity,"0"]
     return ("le",both,limit)
   let rank := fun x unordered => do
     let raw ← word "fp.bits" [x]
@@ -152,7 +165,7 @@ private def leafOperands (e : Expr) (cmp : Comparison) (a b : String) (direct :=
   if let some ty ← floatPlace? a then
     unless (← floatPlace? b) == some ty do throw "incompatible floating operands"
     if (← get).scope.ambient then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
-    return ← orderedTest e ty operator l r
+    return ← orderedTest e cmp.swapped ty operator l r
   if operator == "eq" then
     if let some ty ← typeOf a then
       if (← read).calls.hostType? ty == some .text then return ("str-eq", a, b)

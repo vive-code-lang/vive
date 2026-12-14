@@ -12,14 +12,16 @@ def predicateSyntax : Expr → Bool
   | .call op _ => membership op.text
   | _ => false
 
-/-- Ignore the sign and exponent of a zero coefficient. -/
-def comparesZero : Expr → Bool
-  | .binary _ a b =>
-    let zero := fun e => (decimalAtom? e).any fun t =>
-      let digits := t.text.toSubstring.takeWhile fun c => c != 'e' && c != 'E'
-      !digits.any (fun c => c.isDigit && c != '0')
-    zero a || zero b
-  | _ => false
+/-- Locate a decimal zero after the comparison orders its operands.
+    Its sign and exponent do not affect the numerical relation. -/
+def zeroOnRight? (e : Expr) (swapped : Bool) : Option Bool := do
+  let .binary _ a b := e | none
+  let zero := fun atom => (decimalAtom? atom).any fun t =>
+    let digits := t.text.toSubstring.takeWhile fun c => c != 'e' && c != 'E'
+    !digits.any (fun c => c.isDigit && c != '0')
+  if zero a then return swapped
+  if zero b then return !swapped
+  none
 
 def booleanSyntax (e : Expr) := (e matches .boolean ..) || predicateSyntax e
 

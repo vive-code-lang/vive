@@ -103,7 +103,7 @@ private def comparisonField (site : Site) (row ty : String) (path : List String)
 
 /-- Equality can compare the original encodings. Ordering reflects
     negative magnitudes below the shared zero, between two NaN sentinels. -/
-private def numberTest (e : Expr) (ty op left right : String) : Compile (String × String × String) := do
+private def numberTest (e : Expr) (swap : Bool) (ty op left right : String) : Compile (String × String × String) := do
   let value := floatResult e.site "word" none
   let (sign,low,inf,high) ← if let some p := (← get).shapes.floatPrecision? ty then
       let top := 2 ^ (p.width - 1)
@@ -114,12 +114,26 @@ private def numberTest (e : Expr) (ty op left right : String) : Compile (String 
       let unit ← value "shl" ["1",← value "type.fraction_bits" [ty]]
       let inf ← value "sub" [sign,unit]
       pure (sign, low, inf, value "type.bit_mask" [ty])
+  if left == right then
+    let x ← value "fp.bits" [left]
+    if op == "lt" then return ("lt",x,x)
+    return ("le",← value "and" [x,low],inf)
+  if let some rightZero := zeroOnRight? e swap then
+    let bits ← value "fp.bits" [if rightZero then left else right]
+    let mag ← value "and" [bits,low]
+    if op == "eq" then return ("le",mag,"0")
+    -- For numbers, bits > sign means x < 0 and bits ≤ sign means x ≥ 0.
+    -- Flip the sign to test x > 0 or x ≤ 0.
+    let strict := op == "lt"
+    let raw ← if rightZero == strict then pure bits else value "xor" [bits,sign]
+    let key ← value "select.lt" [inf,mag,if strict then "0" else toString wordMax,raw]
+    return if strict then ("lt",sign,key) else ("le",key,sign)
   if op == "eq" then
     let x ← value "fp.bits" [left]
     let y ← value "fp.bits" [right]
     let both ← value "and" [← value "or" [x,y],low]
     -- Equal encodings must be ordered. Unequal encodings can match only at zero.
-    let limit ← if comparesZero e then pure "0" else value "select.eq" [x,y,inf,"0"]
+    let limit ← value "select.eq" [x,y,inf,"0"]
     return ("le",both,limit)
   let key := fun x nan => do
     let bits ← value "fp.bits" [x]
@@ -157,7 +171,7 @@ private def leafOperands (e : Expr) (cmp : Comparison) (x y : String) (direct :=
       let other := right.getD "word"
       syntaxP <| parseError (site.token y) "S_TYPE" s!"Floating comparisons need the same precision. Convert {ty} or {other} explicitly."
     if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
-    return ← numberTest e ty op l r
+    return ← numberTest e cmp.swapped ty op l r
   if !direct && ((← integerType? x).isSome || (← integerType? y).isSome) then
     let test ← integerPredicate site
     return ("eq",← test op l r,"1")

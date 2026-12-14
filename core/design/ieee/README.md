@@ -228,16 +228,18 @@ An inlined helper can branch on a different condition in each lane. For eligible
 
 Run `./vive coverage core/tests/integration/ieee_bits/order.vive f32_compare`
 to check the [six comparisons and two selections](../../tests/integration/ieee_bits/order.vive).
-When a typed comparison supplies a Boolean, the worker can write its
-result directly. Negating an ordering test reverses the comparison
-after computing the two keys, so `!(x < y)` includes unordered pairs.
+A typed comparison can write its Boolean result directly. Negation
+applies to the prepared test, so `!(x < y)` includes unordered pairs.
 For strict equality, the worker combines both encodings with bitwise OR
 and clears the sign bit. If the encodings match, the result must be at
-most the positive infinity encoding. Otherwise it must be zero. A
-comparison with a signed decimal zero always uses the zero bound.
-[The equality proof](../../../proofs/lean/ViveProofs/Arithmetic/Order/Boolean.lean)
-covers both bounds, assuming one operand has zero magnitude for the
-specialized test.
+most the positive infinity encoding. Otherwise it must be zero.
+
+With a decimal zero, only the other operand’s sign and magnitude matter.
+Both zeros compare equal. NaNs fail every ordering test. For a repeated
+operand, `x < x` is false and `x <= x` and `x == x` hold exactly when
+`x` is a number. The [comparison proofs](../../../proofs/lean/ViveProofs/Arithmetic/Order/Boolean.lean)
+cover these expressions, assuming zero magnitude for the known zero.
+
 The `renderedWorker` proof follows the generic helpers through constant
 folding and matches the emitted C workers. It preserves each Boolean as
 zero or one through copies, XOR, word conversion and calls. Boolean

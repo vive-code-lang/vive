@@ -124,7 +124,7 @@ private theorem flipped (h : Valid p v) (t : Valid p w)
   rw [← Nat.xor_assoc]
   exact xor_mask (Nat.xor_lt_two_pow fit mask)
 
-private theorem xor_weight (h : Valid p v) :
+theorem xor_weight (h : Valid p v) :
     encoding p v ^^^ signWeight p =
       if v.negative then magnitude p v else signWeight p + magnitude p v := by
   cases sign : v.negative

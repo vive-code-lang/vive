@@ -54,34 +54,28 @@ private theorem ranked (generic : Bool) (h : Valid p v) (bits : natural env x = 
   cases v.negative <;> simp
 
 /-- The bitwise OR of the magnitudes must be at most infinity if the
-    encodings agree, or zero otherwise. A known zero tightens either bound. -/
-def equality (p : Precision) (generic zero : Bool) (x y : Term) : Test :=
-  let limit := if zero then .lit 0 else Terms.eq x y (inf p generic) (.lit 0)
+    encodings agree, or zero otherwise. -/
+def equality (p : Precision) (generic : Bool) (x y : Term) : Test :=
+  let limit := Terms.eq x y (inf p generic) (.lit 0)
   .ofCmp .le (.bin .band (.bin .bor x y) (low p generic)) limit
 
-theorem compare_equal (generic zero : Bool) (h : Valid p v) (t : Valid p w)
-    (a : natural env x = encoding p v) (b : natural env y = encoding p w)
-    (known : zero → magnitude p v = 0 ∨ magnitude p w = 0) :
-    (equality p generic zero x y).holds env ↔ Equal (atFields p v) (atFields p w) := by
+theorem compare_equal (generic : Bool) (h : Valid p v) (t : Valid p w)
+    (a : natural env x = encoding p v) (b : natural env y = encoding p w) :
+    (equality p generic x y).holds env ↔ Equal (atFields p v) (atFields p w) := by
   let u := Term.bin .bor x y
-  change natural env (.bin .band u _) ≤ natural env (if zero then .lit 0 else Terms.eq _ _ _ _) ↔ _
+  change natural env (.bin .band u _) ≤ natural env (Terms.eq _ _ _ _) ↔ _
   rw [masked,pattern_eq h t]
   by_cases same : encoding p v = encoding p w
   · have union : natural env u = encoding p v := by
       rw [show natural env u = natural env x ||| natural env y from UInt64.toNat_or ..,a,b,←same,Nat.or_self]
     rw [mag_source h union, ←nan_test h]
-    split
-    · rename_i hz
-      have z := known hz
-      have m : magnitude p v = magnitude p w := by rw [←mod_sign h,←mod_sign t,same]
-      omega
-    · rw [eq_term,a,b,if_pos same,inf_limit]
-      omega
-  · cases zero <;> simp [eq_term,a,b,same,show natural env (.lit 0) = 0 from rfl,u,bor_eq h t a b]
+    rw [eq_term,a,b,if_pos same,inf_limit]
+    omega
+  · simp [eq_term,a,b,same,show natural env (.lit 0) = 0 from rfl,u,bor_eq h t a b]
 
 private def test (p : Precision) (generic : Bool) (op : IR.Cmp) (x y : Term) : Test :=
   match op with
-  | .eq => equality p generic false x y
+  | .eq => equality p generic x y
   | cmp => .ofCmp cmp (ordered p generic x (Terms.mask p)) (ordered p generic y (.lit 0))
 
 def relation (op : IR.Cmp) (x y : Point) : Bool :=
@@ -98,13 +92,55 @@ private theorem correct (generic : Bool) (h : Valid p v) (t : Valid p w)
   rw [mask_eval] at l
   change _ = key p false w 0 at r
   cases op <;> simp only [relation,decide_eq_true_eq]
-  case eq => exact compare_equal generic false h t a b (by simp)
+  case eq => exact compare_equal generic h t a b
   case lt =>
     rw [←key_lt h t,←l,←r]
     rfl
   case le =>
     rw [←key_le h t,←l,←r]
     rfl
+
+def zeroTest (p : Precision) (generic rightZero : Bool) (op : IR.Cmp) (x : Term) : Test :=
+  let sign := Terms.sign p
+  let mag := Term.bin .band x (low p generic)
+  let flip := Term.bin .xor x sign
+  match op with
+  | .eq => .ofCmp .le mag (.lit 0)
+  | .lt => .ofCmp .lt sign (Terms.lt (inf p generic) mag (.lit 0) (if rightZero then x else flip))
+  | .le => .ofCmp .le (Terms.lt (inf p generic) mag (.lit (-1)) (if rightZero then flip else x)) sign
+
+theorem compare_zero (generic rightZero : Bool) (h : Valid p v) (t : Valid p w)
+    (bits : natural env x = encoding p v) (zero : magnitude p w = 0) (op : IR.Cmp) :
+    (zeroTest p generic rightZero op x).holds env ↔
+      if rightZero then relation op (atFields p v) (atFields p w) else relation op (atFields p w) (atFields p v) := by
+  have lt (a b : Term) : (Test.ofCmp .lt a b).holds env ↔ natural env a < natural env b := .rfl
+  have leq (a b : Term) : (Test.ofCmp .le a b).holds env ↔ natural env a ≤ natural env b := .rfl
+  have range : p.special*p.unit < signWeight p ∧ 2*signWeight p ≤ 2^64 := by cases p <;> decide
+  have small := magnitude_lt h
+  have number : ¬nan p w := by simp [←nan_test t,zero]
+  have origin : code p w = 0 := by simp [code,signed,zero]
+  cases op <;> cases rightZero <;>
+    simp only [relation,zeroTest,Bool.false_eq_true,↓reduceIte,decide_eq_true_eq,lt,leq,lt_term,
+      masked,mag_source h bits,xor_eval,sign_eval,bits,inf_limit,xor_weight h,
+      same t h,same h t,less t h,less h t,le t h,le h t,origin,number,←nan_test h,
+      show natural env (.lit 0) = 0 from rfl,show natural env (.lit (-1)) = 2^64-1 from rfl]
+  all_goals cases s : v.negative <;> simp [code,signed,whole,s] <;> (try split) <;> omega
+
+def selfTest (p : Precision) (generic : Bool) (op : IR.Cmp) (x : Term) : Test :=
+  if op == .lt then .ofCmp .lt x x else .ofCmp .le (.bin .band x (low p generic)) (inf p generic)
+
+/-- A strict inequality with the same operand always fails.
+    A non-strict comparison or equality holds exactly for numbers. -/
+theorem compare_self (generic : Bool) (h : Valid p v) (bits : natural env x = encoding p v) (op : IR.Cmp) :
+    (selfTest p generic op x).holds env ↔
+      relation op (atFields p v) (atFields p v) := by
+  cases op <;> simp only [relation,decide_eq_true_eq]
+  case lt =>
+    change natural env x < natural env x ↔ Before _ _
+    simp [less h h]
+  all_goals
+    change natural env (.bin .band x _) ≤ natural env (inf p generic) ↔ _
+    simp [masked,mag_source h bits,inf_limit,le h h,same h h,←nan_test h]
 
 private theorem encoding_at (x : Raw p) (read : env i = x.toNat.toUInt64) :
     natural env (rawInput p i) = encoding p (unpack p x) := by

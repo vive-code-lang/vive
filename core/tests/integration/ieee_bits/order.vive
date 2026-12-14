@@ -6,6 +6,7 @@ instantiate FloatNumberKey rank64 u64 f64.inf.bits
 
 type Sample<T> = T
 fn below<F:float>(a b:Sample<F>):bool => a < b
+fn at_most_zero<F:float>(x:Sample<F>):bool => 0.0 >= x
 fn lesser<F:float>(a b:F):F => min(a,b)
 fn finite_or_nan<F:float>(x:F):word
   return if -F.inf < x && x < F.inf then x.bits else Sample<F>.nan.bits
@@ -14,6 +15,9 @@ static for F in [f32, f64]
   pub fn {F}_finite_or_nan(x:F):word => finite_or_nan(x)?
 
   pub fn {F}_is_zero(x:F):bool => -0.0e1 == x
+
+  pub fn {F}_signs(x:F) -> negative positive nonpositive nonnegative less ordered:bool
+    return x < 0, x > -0.0, at_most_zero(x)?, -0.0e1 <= x, x < x, x <= x
 
   pub fn {F}_compare(a b:F) -> eq ne lt le gt ge:bool low high:F
     return a == b, a != b, below(a,b)?, a <= b, a > b, a >= b, lesser(a,b)?, max(a,b)
