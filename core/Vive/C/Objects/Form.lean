@@ -13,29 +13,35 @@ inductive Form where
   | record (aligned : Nat) (fields : List Field)
   deriving DecidableEq, Repr
 
-def Form.words : Form → List String
-  | .array e n => ["a",e,toString n]
-  | .record n fs => "r" :: toString n :: fs.flatMap fun f => [f.type_,"n" ++ f.name]
-
 /-- Header guards share a typedef only for identical C member types,
     names, alignment and array counts. -/
-def Form.key (f : Form) (name : String) :=
-  Identifier.sequence (name :: f.words)
+def Form.key (f : Form) (name : String) : String :=
+  match f with
+  | .array e n => Identifier.sequence [name,"a",e,toString n]
+  | .record n fs => loop (Identifier.sequence [name,"r",toString n]) "" (Identifier.component "") fs
+where
+  -- A run of same-typed members needs just one encoded type name.
+  loop (out ty code : String) : List Field → String
+    | [] => out
+    | f :: fs =>
+      let code := if f.type_ == ty then code else Identifier.component f.type_
+      loop (Identifier.appendComponent (out ++ code) ("n" ++ f.name)) f.type_ code fs
 
 def Form.typedef (f : Form) (name : String) : String :=
   match f with
   | .array e n => "typedef struct { " ++ e ++ s!" data[{n}]; " ++ "} " ++ name ++ ";"
   | .record n fs =>
-    let fields := fs.map fun f => s!"  {f.type_} {f.name};"
     let align := if n == 1 then "" else s!"__attribute__((aligned({n}))) "
-    "typedef struct " ++ align ++ "{\n" ++ String.intercalate "\n"
-      (if fields.isEmpty then ["  unsigned char unused;"] else fields) ++ "\n} " ++ name ++ ";"
+    let start := "typedef struct " ++ align ++ "{\n"
+    let body := if fs.isEmpty then start ++ "  unsigned char unused;\n" else
+      fs.foldl (fun out field => out ++ "  " ++ field.type_ ++ " " ++ field.name ++ ";\n") start
+    body ++ "} " ++ name ++ ";"
 
 def Form.declaration (f : Form) (name : String) (guarded : Bool) :=
   let decl := f.typedef name
   if guarded then
     let guard_ := "VV_OBJECT_" ++ f.key name
-    String.intercalate "\n" ["#ifndef " ++ guard_, "#define " ++ guard_, decl, "#endif"]
+    s!"#ifndef {guard_}\n#define {guard_}\n{decl}\n#endif"
   else decl
 
 end Vive.C.Objects.Declarations

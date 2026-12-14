@@ -105,10 +105,12 @@ def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape
   let decl := form.declaration name (public_ || header)
   unless public_ do return declare decl
   let size ← sizes.val t
-  let offsets := fields.zipWith (fun f offset => s!"offsetof({name}, {f.name}) == {offset}") size.offsets
-  let checks := ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++ offsets).map
-      fun test => s!"static_assert({test}, \"Vive C object layout\");"
-  let text := String.intercalate "\n" (decl :: checks ++ projection.toList)
+  let finish := fun (out : String) (n : Nat) => out ++ ") == " ++ toString n ++ ", \"Vive C object layout\");"
+  let text := finish (decl ++ "\nstatic_assert(sizeof(" ++ name) size.size
+  let mut text := finish (text ++ "\nstatic_assert(alignof(" ++ name) size.alignment
+  let member := "\nstatic_assert(offsetof(" ++ name ++ ", "
+  for f in fields, offset in size.offsets do text := finish (text ++ member ++ f.name) offset
+  if let some body := projection then text := text.push '\n' ++ body
   return {text, name := some name, form? := if header then some form else none}
 
 private def dropSignature (l : Layout) (t : Ty) (param := "p") : String :=

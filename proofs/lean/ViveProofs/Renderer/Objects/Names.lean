@@ -184,6 +184,28 @@ theorem across {l u : Layout} (lhs : l.namePrefix = scope a) (rhs : u.namePrefix
   · exact iff_of_false (Ne.symm (apart (namespace_ok _) _ _ _)) (fun h => by cases h.1)
   · exact iff_of_false (fun h => diff (private_scope h)) (fun h => by cases h.1)
 
+private def words : Form → List String
+  | .array e n => ["a",e,toString n]
+  | .record n fs => "r" :: toString n :: fs.flatMap fun f => [f.type_,"n" ++ f.name]
+
+private theorem appends (out name : String) :
+    appendComponent out name = out ++ component name := by
+  apply String.ext
+  simp [component,appendComponent,ViveProofs.Text.appendPlain,String.append,String.push,List.append_assoc]
+
+private theorem repeated (fs : List Vive.C.Objects.Declarations.Field) (out ty : String) :
+    Form.key.loop out ty (component ty) fs =
+        (fs.flatMap fun f => [f.type_,"n" ++ f.name]).foldl appendComponent out := by
+  induction fs generalizing out ty with
+  | nil => rfl
+  | cons f fs ih =>
+    by_cases ok : f.type_ = ty <;> simp [Form.key.loop,ok,ih,←appends]
+
+private theorem key_words (f : Form) (name : String) : f.key name = Vive.Identifier.sequence (name :: words f) := by
+  cases f with
+  | array => rfl
+  | record => simp only [Form.key,repeated,words,Vive.Identifier.sequence,List.foldl_cons,List.foldl_nil]
+
 private theorem members {xs ys : List Vive.C.Objects.Declarations.Field}
     (eq : xs.flatMap (fun f => [f.type_,"n" ++ f.name]) = ys.flatMap (fun f => [f.type_,"n" ++ f.name])) : xs = ys := by
   induction xs generalizing ys with
@@ -197,14 +219,14 @@ private theorem members {xs ys : List Vive.C.Objects.Declarations.Field}
       have same := cancel b
       rw [show x = y by cases x; cases y; cases a; cases same; rfl,ih tail]
 
-private theorem form_inj {x y : Form} (eq : x.words = y.words) : x = y := by
-  cases x <;> cases y <;> simp [Form.words] at eq
+private theorem form_inj {x y : Form} (eq : words x = words y) : x = y := by
+  cases x <;> cases y <;> simp [words] at eq
   · rw [eq.1,nat_inj eq.2]
   · rw [nat_inj eq.1,members eq.2]
 
 theorem guard_iff {x y : Form} : x.key n = y.key m ↔ n = m ∧ x = y := by
-  rw [Form.key,Form.key,Wire.Component.sequence,List.cons.injEq]
-  exact and_congr_right fun _ => ⟨form_inj,congrArg Form.words⟩
+  rw [key_words,key_words,Wire.Component.sequence,List.cons.injEq]
+  exact and_congr_right fun _ => ⟨form_inj,congrArg words⟩
 
 theorem guarded {x y : Form} (key : x.key n = y.key m) : x.declaration n true = y.declaration m true := by
   obtain ⟨rfl,rfl⟩ := guard_iff.mp key
