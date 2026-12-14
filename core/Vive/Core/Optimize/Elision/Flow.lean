@@ -184,7 +184,7 @@ where
     return prerequisites path next site rest step
 
 /-- Carry a fixed view length through a loop once. If a later access
-    requires a longer prefix than the first, try the longest one first. -/
+    requires a longer prefix, try that bound at the header and access. -/
 private def seedExtents (c : Search) (p : CheckedProc) (pcs : Array Nat)
     (goal : Instr → Option Form) : Rows := Id.run do
   let mut rows : Rows := {}
@@ -198,7 +198,8 @@ private def seedExtents (c : Search) (p : CheckedProc) (pcs : Array Nat)
       largest := largest.insert owner (g, old.map fun _ => pc)
   for (_,g,site) in largest do
     if let some pc := site then
-      if let some found := (derive c [] rows pc g {}).rows? then rows := found
+      if let some head := (derive c [] rows c.firstHeader g {}).rows? then
+        rows := (derive c [] head pc g {}).rows?.getD head
   return rows
 
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)

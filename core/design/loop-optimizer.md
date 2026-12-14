@@ -472,8 +472,9 @@ edge.
 At or after a loop header, several accesses can require successively
 longer prefixes of the same view. The
 [search](../Vive/Core/Optimize/Elision/Flow.lean) tries the longest
-fixed prefix first. For example, a length of 64 bytes can justify
-eight 8-byte stores into the same SHA-512 state view. The search then
+fixed prefix at the first loop header, then at the access that needs
+it. A bound of 64 bytes, for example, can justify eight 8-byte stores
+into the same SHA-512 state view. The search then
 visits all the original accesses and proposes a table of inequalities.
 The [checker](../Vive/Core/Optimize/Elision/Certificate.lean) tests the table against
 the [address effects](../Vive/Core/Optimize/Elision/Address.lean) and
