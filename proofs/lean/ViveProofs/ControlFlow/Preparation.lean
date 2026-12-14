@@ -30,7 +30,7 @@ private theorem call (hit : prepareCall p scope methods d visible b site pc inv 
   have eq : finalB.lines = b.lines := final.trans (carried.trans initial)
   rw [←eq]
   cases Except.ok.inj done
-  simp [Builder.addLine]; omega
+  simp [Builder.addLine]
 
 private theorem line_grows (hit : prepareLine p scope methods d visible names b pc site = .ok out) :
     b.lines.size < out.lines.size := by
