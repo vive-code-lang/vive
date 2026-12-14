@@ -18,12 +18,12 @@ def code (swap_ grant : String) : List Instr :=
    .ret true, .ret false]
 
 def window (target_ : String) : List Instr :=
-  [.step (.cmp .le (.reg 3) (.reg 2)) 1 6,
+  [.step (.cmp .le (.reg 3) (.reg 2)) 1 7,
    .step (.bin .sub 5 (.reg 2) (.reg 3)) 2 2,
-   .step (.cmp .le (.reg 4) (.reg 5)) 3 6,
+   .step (.cmp .le (.reg 4) (.reg 5)) 3 7,
    .step (.bin .add 6 (.reg 1) (.reg 3)) 4 4,
    .step (.call target_ [] [0,6,4] []) 5 6,
-   .ret true, .ret false]
+   .ret true, .ret false, .ret false]
 
 def child : List Instr :=
   [.step (.reverseRange 0 (.reg 1) (.reg 2)) 1 2, .ret true, .ret false]

@@ -37,7 +37,10 @@ def ChildFrame.wrapper (f : ChildFrame) (d : Proc) (n : Names) (form : PairForm)
   let ordinary := d.args.drop (children d).length
   let early := n.refusal ++ "_bounds"
   let drops := AdapterBody.drops (Std.HashSet.ofList d.no) ordinary
-  let cleanup := if drops.isEmpty then [] else (drops ++ [op "return" "err"]).modify 0 (·.named early)
+  -- The handler can edit its inputs on refusal. A separate return keeps
+  -- those results out of the SSA joins for rejected bounds.
+  let refuse := op "return" "err"
+  let bounds := (drops ++ [refuse]).modify 0 (·.named early)
   let (kind,child) := match form with
     | .child k => (k,true)
     | .owner k => (k,false)
@@ -52,8 +55,8 @@ def ChildFrame.wrapper (f : ChildFrame) (d : Proc) (n : Names) (form : PairForm)
      yes := outputs d head d.yes, no := outputs d head d.no, requiredReadOnly := d.requiredReadOnlyFor args,
      windows := if child then [⟨1,2⟩] else d.childWindows,
      code := {before, target := f.name, args := n.root :: coordinates ++ ordinary.map (·.name), edge := .otherwise n.refusal,
-              after := [op "return" "ok", (op "return" "err").named n.refusal] ++ cleanup} : Wrapper}
-  let le := fun a b => (op "le" a [b]).otherwise (if cleanup.isEmpty then n.refusal else early)
+              after := [op "return" "ok", refuse.named n.refusal] ++ bounds} : Wrapper}
+  let le := fun a b => (op "le" a [b]).otherwise early
   match kind with
   | .split =>
     let check := le n.cut size
