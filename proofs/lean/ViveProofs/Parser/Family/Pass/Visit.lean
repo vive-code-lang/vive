@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Step
+import ViveProofs.Parser.Family.Pass.Products
 
 /-! Both directions of the single-step correspondence. Successful
     execution gives a uniquely determined state after the event. -/
@@ -11,18 +12,6 @@ open Vive.Core.Result (bind_ok)
 
 namespace Pass
 open Vive.Surface.Frame.FamilyOutput (named selected composed)
-
-open Vive.Surface.Frame.CodeProjection (Prefix ProductInputs savedLayout)
-
-private theorem savedLayout_eq (slots) : savedLayout lookup slots = lookup := by
-  funext k
-  unfold savedLayout
-  split
-  · rename_i cell hit; exact cell.get.property
-  · rfl
-
-theorem copies_eq (p : Prefix) (repeated : Bool) : p.codes repeated = p.codes := by
-  simp only [Prefix.codes,ProductInputs.index,savedLayout_eq,ite_self]
 
 theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     (h : Step path lines mask fs s e t) : visit path lines hidden fs s = .ok t := by

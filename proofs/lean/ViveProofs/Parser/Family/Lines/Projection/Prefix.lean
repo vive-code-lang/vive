@@ -206,7 +206,7 @@ theorem advanceIndex {p : Prefix} (input : OutputRows previous.toList) (old : Bo
   cases eq
   rw [Std.Range.forIn_eq_forIn_range'] at loop
   refine ⟨?_,rfl⟩
-  apply forIn_inv loop (fun s => Books s.groups) old
+  apply forIn_inv loop (fun s => Books s.2.groups) old
   intro i _ next s inv step
   split at step
   · cases step; exact inv

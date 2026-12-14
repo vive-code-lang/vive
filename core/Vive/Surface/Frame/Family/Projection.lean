@@ -31,17 +31,23 @@ structure ProductSource where
 structure ProductInputs where
   types : TypeNames
   inputs : List ProductSource := []
+  mayReadCatalog : Bool := false
   owners : Std.TreeMap String (String × ProductSource × Option Source.Rows.HeaderRow) := {}
+
+private def aliasRow (row : Source.Rows.HeaderRow) :=
+  Source.RowHead.begins (Source.RowHead.bare row.slice) ["type"]
 
 def ProductInputs.add (p : ProductInputs) (path : String) (e : Expansion)
     (data : Source.LocalNames.Inventory) (offset : Nat) : ProductInputs := Id.run do
   if data.nominal.isEmpty then return p
+  -- A spread or count can read a catalog at the selector's site.
+  let mayReadCatalog := p.mayReadCatalog || e.source.contains '.' || Text.hasPair e.source ':'
   let input : ProductSource := ⟨path,e,data.nominal,offset⟩
   let mut owners := p.owners
   for (n,_,row) in data.nominal do
-    let row? := if Source.RowHead.begins (Source.RowHead.bare row.slice) ["type"] then none else some row
+    let row? := if aliasRow row then none else some row
     owners := owners.insert (p.types.getD n n) (n,input,row?)
-  return {p with owners,inputs := input :: p.inputs}
+  return {p with owners,mayReadCatalog,inputs := input :: p.inputs}
 
 /-- Repeated copies read a layout once from their common lexical scope. -/
 def savedLayout (lookup : String → Option RecordShape)
@@ -50,29 +56,51 @@ def savedLayout (lookup : String → Option RecordShape)
   | some layout => layout.get.val
   | none => lookup name
 
-def ProductInputs.index (p : ProductInputs) (codes : Codes) (repeated : Bool) : Source.Headers.ProductIndex :=
+/-- Pass the prepared scope as a value so field reads share its first
+    evaluation. Only the requested alias needs a specialized layout. -/
+def aliasLayout (scope : Thunk Source.Headers.Products) (name : String) :=
+  let {shapes,calls} := scope.get
+  let key := Core.TypeExpr.nominalKey name
+  let alias := (calls.layoutScope? shapes).bind (·.alias? key)
+  alias.bind (calls.aliasShape? shapes key) <|> shapes.declared? name
+
+/-- Force a suspended index through its cell. Directly composing maps
+    can duplicate the whole inventory in the compiled selector. -/
+@[noinline] private def shared (value : Thunk α) := value.get
+
+def ProductInputs.index (p : ProductInputs) (codes : Codes) : Source.Headers.ProductIndex :=
   let prior := codes.products.get
+  if p.inputs.isEmpty then prior else
   let initial : Source.Headers.Products := {shapes := {prior.shapes with captured := {}}}
   let read := fun row (acc : Source.Headers.Products) (src : ProductSource) =>
     let e := src.image
     acc.read src.path src.rows p.types (fragmentScope codes e) e codes.issued.get true row src.offset
   let headers := prior.headers.map fun source => p.inputs.reverse.foldl (read none) source
-  let aliases := headers.map (·.resolved)
+  let prepare := fun (h : Source.Headers.Products) => {h with calls := h.calls.bindAliases}
+  let aliases := headers.map prepare
+  let single := fun src => prior.headers.map fun h => prepare (read none h src)
+  -- Adjacent selectors use the latest batch. Build an index of the earlier
+  -- batches only when several aliases can share a read of their source.
+  let earlier := Thunk.mk fun _ => p.inputs.foldl
+    (fun (xs : Std.HashMap Nat _) src => xs.insert src.offset (single src)) {}
+  let latest? := match p.inputs with
+    | src :: _ :: _ => some (src.offset,single src)
+    | _ => none
   let lookup := fun key =>
     match p.owners[key]? with
     | none => initial.shapes.declared? key
     | some (_,input,some row) => (read (some row) initial input).shapes.declared? key
-    | some (_,input,none) =>
-      -- A forwarding alias can have an abstract layout until its arguments are bound.
-      let source := {initial with calls := prior.headers.get.calls}
-      let current := (read none source input).resolved.declared? key
-      current.filter (·.product.isSome) <|> aliases.get.declared? key
-  let layout := if repeated then
-    savedLayout lookup (p.owners.inner.map fun name _ => Thunk.mk fun _ => ⟨lookup name,rfl⟩)
-    else lookup
+    | some (name,input,none) =>
+      let current := latest?.bind fun (offset,scope) =>
+        let source := if input.offset == offset then scope
+          else if input.rows.any (fun (other,_,row) => name != other && aliasRow row) then
+            (shared earlier).getD input.offset (single input)
+          else single input
+        aliasLayout source key
+      current.filter (·.product.isSome) <|> aliasLayout aliases key
   -- A newly emitted name maps to itself until the file binds its symbols.
   let name? := fun key => prior.name? key <|> (p.owners[key]?.map Prod.fst).filter (· == key)
-  {shapes := {captured := p.types, indirect := some layout}, headers,name?}
+  {shapes := {captured := p.types, indirect := some lookup}, headers,name?}
 
 /-- Index only the rows emitted since the last projection. Field selectors
     are the only consumers that force the nominal index. -/
@@ -80,12 +108,17 @@ structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
   products : Thunk ProductInputs := groups.products.map fun prior => {types := prior.shapes.captured}
+  layouts : Thunk Source.Headers.ProductIndex := groups.products
   region : Source.Rows.Section := .declarations
 
 def Prefix.codes (p : Prefix) (repeated := false) : Codes :=
-  let {groups,products,..} := p
+  let {groups,products,layouts,..} := p
   {groups with products := products.map fun pending =>
-    if pending.inputs.isEmpty then groups.products.get else pending.index groups repeated}
+    let index := if pending.mayReadCatalog then pending.index groups else layouts.get
+    let indirect := index.shapes.indirect.map fun lookup =>
+      if repeated then savedLayout lookup (pending.owners.inner.map fun name _ => Thunk.mk fun _ => ⟨lookup name,rfl⟩)
+      else lookup
+    {index with shapes.indirect := indirect}}
 
 def bindCatalog (scope : Codes) (src : Array ExpandedRow)
     (lines : Array String) (i : Nat) (d : Source.Declaration) (offset : Nat) := do
@@ -109,6 +142,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offs
   let data := Thunk.mk fun _ => Source.LocalNames.inventory expanded.source
   let issued := p.groups.issued.map fun prior => Source.issuedDeclarations expanded data.get prior offset
   let mut next := p
+  let mut names := false
   for i in [:lines.size] do
     let row := lines[i]!
     let (region,header) := next.region.advance row.toSubstring
@@ -120,21 +154,26 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offs
       next := {next with groups := retain next.groups groups d.header.words[2]!}
       continue
     if variantHead row.toSubstring then
+      names := true
       let stop := FamilyBody.nextStart lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1) (FamilyBody.after row 0)
       let text := String.intercalate "\n" (lines.extract i stop).toList
       let d ← (Source.Headers.indentedProduct path text (i+1) none (indexOnly := true)).mapError (expanded.locateError (some path))
       let groups := next.groups.includeVariant (expanded.locate d.header)
       next := {next with groups := (TypeNames.declared? d).elim groups (retain next.groups groups)}
       continue
-    unless Source.codesHead row.toSubstring do continue
+    unless Source.codesHead row.toSubstring do
+      names := names || Source.LocalNames.candidate row.toSubstring
+      continue
     let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring)
     let d ← (bindCatalog {next.groups with issued} src lines i d offset).mapError (expanded.locateError (some path))
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
     next := {next with groups := retain next.groups updated book.header.words[1]!}
-  let products := p.products.map (·.add path expanded data.get offset)
-  return {next with stop := rows.size,products,groups.issued := issued}
+  let groups := {next.groups with issued}
+  let products := if names then p.products.map (·.add path expanded data.get offset) else p.products
+  let layouts := if names then Thunk.mk fun _ => (shared products).index groups else p.layouts
+  return {next with stop := rows.size,products,layouts,groups}
 
 /-- Each projected catalog is bound against its own preceding declarations.
     Parse its rendered rows only if another selector needs that name. -/

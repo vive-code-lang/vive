@@ -74,14 +74,23 @@ def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet Stri
 
 namespace Callables
 
+/-- An index containing only indirect layouts projects its aliases on demand. -/
+def layoutScope? (s : Callables) (shapes : RecordShapes) :=
+  if s.aliases.isEmpty || (shapes.indirect.isSome && shapes.direct.isEmpty) then none else some s.typeScope
+
+/-- Preserve written type arguments while projecting a prepared alias. -/
+def aliasShape? (s : Callables) (shapes : RecordShapes) (name : String) (decl : List String × Core.Ty) :=
+  let (params,ty) := decl
+  let opened := if AliasScope.projects ty then s.aliasScope.bind (fun scope => scope.projected.get[name]?) else none
+  shapes.preparedAlias? params (opened.elim ty AliasProjection.body)
+
 /-- Resolve every prepared body against the original layouts. Only a
     local or peer layout can expose more fields than a published alias. -/
 def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes :=
-  if s.aliases.isEmpty || (shapes.indirect.isSome && shapes.direct.isEmpty) then shapes else
-    let projected := (s.aliasScope.map (·.projected.get)).getD {}
-    s.typeScope.foldAliases (fun out name (params,ty) =>
-      let body := if AliasScope.projects ty then (projected[name]?).elim ty AliasProjection.body else ty
-      (shapes.preparedAlias? params body).elim out (out.insert name)) shapes
+  match s.layoutScope? shapes with
+  | none => shapes
+  | some types => types.foldAliases (fun out name decl =>
+      (s.aliasShape? shapes name decl).elim out (out.insert name)) shapes
 
 /-- A collection or its element can use a forward alias. The type
     scope resolves the alias. Field visibility comes from this file. -/

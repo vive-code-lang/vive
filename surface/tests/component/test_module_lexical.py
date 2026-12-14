@@ -140,6 +140,18 @@ pub fn peek(val c:Choice):u8
             request('check', path='client.vive', source=source, files={'peer.vive': peer})
         self.assertIn('expected word, found Row', caught.exception.message)
 
+    def test_alias_fields_use_the_catalog_at_the_selection_site(self):
+        source = """static for k in [A B]
+  record Row{k} data:word[Width{k}::Size] tail:word
+  type Columns{k} = Row{k}
+  static codes Width{k}
+    Size=3
+  static for field i in Columns{k}
+    fn rank{k}_{field}():word => i
+pub fn report():word => rankA_data()? * 10 + rankB_tail()?
+"""
+        self.assertEqual(report(source, []), 1)
+
     def test_alias_parameter_preserves_fixed_fields_and_their_loan(self):
         source = """record T n:word derive copy forget
 record Pair<L,R> fixed:L actual:R derive copy forget
