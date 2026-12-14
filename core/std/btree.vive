@@ -937,42 +937,29 @@ namespace btree_read
 pub resource BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> path:owner root split front back:word
 
 namespace btree_into
-  pub fn iter<K,V>(take tree) -> iter ! tree
-    let nodes path, entries, root top_node free_node top free
-    unpack tree nodes entries path ..
-    split := path.len >> 1
+  pub fn iter<K,V> take tree(..) -> iter ! tree
+    split := links.len >> 1
     front, back := 0, split
-    pack iter ..
+    pack iter nodes entries links ..
 
-  pub fn len<K,V>(iter:&BTreeIntoIter<K,V>) -> left
-    left = iter.entries.len
+  pub fn len<K,V>(&iter) -> left => iter.entries.len
 
 namespace tree
-  fn into_step<K,V> edit iter, reverse -> pair:KeyValue<K,V>
-    let view:&owner
-    with edit iter as ..
-      guard entries.len != 0 else empty
-      select.nz depth reverse back front
-      select.nz floor reverse split 0
-      view = &nodes
-      if depth == floor
-        invoke spine view .. root reverse else bad_view
-      slot := 0
-      invoke advance view .. else bad_view
-      slots.take entries slot pair else empty
-      if reverse == 0
-        front = depth
-        goto done
-      back = depth
-      done:
-      return
-      bad_view:
-      empty:
-      fail
+  fn into_step<K,V> edit iter(..), reverse -> pair:KeyValue<K,V>
+    guard entries.len != 0
+    depth := if reverse == 0 then front else back
+    floor := if reverse == 0 then 0 else split
+    view := &nodes
+    if depth == floor
+      invoke spine view .. root reverse ?
+    slot := 0
+    invoke advance view .. ?
+    slots.take entries slot pair ?
+    if reverse == 0 then front = depth
+    else back = depth
 
 static for step reverse in IterSteps
-  pub fn btree_into_{step}<K,V> edit iter -> pair:KeyValue<K,V>
-    invoke tree_into_step iter reverse pair?
+  pub fn btree_into_{step}<K,V> edit iter -> pair:KeyValue<K,V> => tree_into_step(edit iter, reverse)?
 
 pub fn btree_into_release_empty<K,V> take iter ! iter
   with move iter as ..
@@ -985,85 +972,62 @@ pub fn btree_into_release_empty<K,V> take iter ! iter
 pub fn btree_into_reuse_empty<K,V> take iter -> tree ! iter
   with move iter as ..
     guard entries.len == 0
-    let top_node:word
+    top_node := 0
     if root != 0
       nodes[20] = 0
       nodes[30] = 0
       root, top_node = 20, 40
-      goto empty
-    top_node = 0
-    empty:
     free_node, top, free := 0, 0, 0
     pack tree nodes entries path ..
 
-# A cleared tree releases its storage. Empty iterator recovery retains capacity.
-pub fn btree_clear<K,V>(edit tree)
-  let empty:BTreeMap<K,V>, iter
-  empty = tree_alloc(0)?
-  invoke btree_into_iter .. else drop_empty
-  move empty tree
-  invoke btree_into_drop iter ?
-  return
-  drop_empty:
-  drop(empty)
-  fail
-
-fn tree_into_drain<K,V>(edit iter)
-  let pair:KeyValue<K,V>, key, value
-  while try invoke btree_into_next(..)
-    unpack pair ..
-    drop key, value
-
 namespace btree
-  # Preserve the original capacity when the caller intends to refill it.
+  # Releasing every allocation leaves a fresh, empty map.
+  pub fn clear<K,V>(edit tree)
+    empty := tree_alloc<K,V>(0)?
+    iter := into_iter(move tree)?
+    move empty tree
+    into_drop(move iter)?
+
+  fn drain<K,V>(edit iter)
+    while try invoke into_next(iter, item)
+      unpack item ..
+      drop key, value
 
   pub fn clear_reuse<K,V>(edit tree)
-    let iter
-    invoke into_iter .. ?
-    drain:
-    invoke tree_into_drain iter either
-    invoke into_reuse_empty .. else drain
+    iter := into_iter(move tree)?
+    repeat
+      invoke drain .. either
+    until try invoke into_reuse_empty(..)
 
-  # Disposal follows the same ascending order as repeated next. The resource
-  # declaration requires clients to choose this operation or empty-only release.
+  # Settle every unread resident in ascending order.
   pub fn into_drop<K,V>(take iter)
-    let nodes path, entries, root split front back:word
-    invoke tree_into_drain iter else remaining
-    invoke into_release_empty iter -> done, remaining
-    remaining:
+    if try invoke drain(..)
+      if try invoke into_release_empty(..) return
     unpack iter ..
     drop entries, path, nodes
     fail
-    done:
 
 # The projection owns the pair iterator, including every unread resident.
 pub resource BTreeIntoProjection<K,V,M> inner:BTreeIntoIter<K,V>
 
-
-static for field Mode Item Other left right in MapProjections
+static for field Mode Item _ left right in MapProjections
   pub fn btree_into_{field}s<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,BTree{Mode}> ! table
-    invoke btree_into_iter table iter.inner?
+    return .(btree_into_iter(move table)?)
 
-  fn tree_into_{field}s_step<K,V> edit iter:BTreeIntoProjection<K,V,BTree{Mode}>, reverse -> item:Item
-    let pair:KeyValue<K,V>, other:Other
-    invoke tree_into_step iter.inner .. ?
-    unpack pair left right
-    drop(other)
-
-  static for step direction in IterSteps
+  static for step _ in IterSteps
     pub fn btree_into_{field}s_{step}<K,V>(edit iter:BTreeIntoProjection<K,V,BTree{Mode}>) -> item:Item
-      invoke tree_into_{field}s_step iter direction item?
+      pair := btree_into_{step}(edit iter.inner)?
+      unpack pair left right
+      drop(other)
 
 namespace btree_into
-  pub fn projection_len<K,V,M>(iter:&BTreeIntoProjection<K,V,M>) -> n
-    pairs := &iter.inner
-    invoke len pairs n?
+  pub fn projection_len<K,V,M>(iter:&BTreeIntoProjection<K,V,M>) -> n => len(&iter.inner)?
 
   instantiate IntoPairs BTree btree_into_release_empty
 
   pub fn projection_drop<K,V,M>(take iter:BTreeIntoProjection<K,V,M>)
-    unpack iter pairs
-    invoke btree_into_drop pairs ?
+    unpack iter ..
+    btree_into_drop(move inner)?
 
 namespace
   arithmetic wrapping

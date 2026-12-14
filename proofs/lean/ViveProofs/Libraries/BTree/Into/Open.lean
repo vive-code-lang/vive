@@ -17,38 +17,38 @@ open Resident.Stable (Indices)
 namespace Open
 
 def code : List Instr :=
-  [.step (.unpack 0 [2, 4, 3, 5, 6, 7, 8, 9]) 1 1,
-   .step (.len 11 3) 2 2,
-   .step (.bin .shr 10 (.reg 11) (.lit 1)) 3 3,
-   .step (.set 12 (.lit 0)) 4 4,
-   .step (.set 13 (.reg 10)) 5 5,
-   .step (.pack 1 [2, 4, 3, 5, 10, 12, 13]) 6 6,
+  [.step (.unpack 0 [7, 8, 9, 10, 11, 12, 13, 14]) 1 1,
+   .step (.borrow 4 9 ⟨false,[]⟩) 2 2,
+   .step (.len 3 4) 3 3,
+   .step (.drop 4) 4 4,
+   .step (.bin .shr 2 (.reg 3) (.lit 1)) 5 5,
+   .step (.set 5 (.lit 0)) 6 6,
+   .step (.set 6 (.reg 2)) 7 7,
+   .step (.pack 1 [7, 8, 9, 10, 2, 5, 6]) 8 8,
    .ret true]
+
+abbrev Layout (q : CheckedProc) := Body q code 13
+
+def inspect (q : CheckedProc) : Option (PLift (Layout q)) := body? q code 13
 
 def inputs (v : Arena) := #[some v.object,none]
 def outputs (v : Arena) := #[none,some (value v (begin_ v) (whole v))]
 
-def locals (v : Arena) :=
-  let first := ((Bank.empty.set 2 (some v.table)).set 4 (some v.entries)).set 3 v.links.slot
-  ((((first.set 5 (reg v.root)).put 6 v.topNode).put 7 v.freeNode).put 8 v.top).put 9 v.free
-
-def final_ (v : Arena) :=
-  let init := (Bank.empty.set 1 (some (value v (begin_ v) (whole v)))).set 11 (reg v.links.size)
-  (((init.put 6 v.topNode).put 7 v.freeNode).put 8 v.top).put 9 v.free
-
-theorem worker (body : Body q code 12) (v : Arena) (fit : v.links.size < UInt64.size) :
+theorem worker (body : Layout q) (v : Arena) (fit : v.links.size < UInt64.size) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (inputs v)) m true (outputs v) m := by
   apply Produces.returns
   let init := Bank.empty.set 0 (some v.object)
-  refine Produces.start body (n:=14) (s:=init) ?_ ?_
+  refine Produces.start body (n:=15) (s:=init) ?_ ?_
   · refine Records.unpack (body.site 0) (match v.object with | .record vs => vs | _ => []) rfl ?_
-    refine At.write (body.site 1) 11 v.links.size.toUInt64 rfl ?_
-    refine At.bin (body.site 2) (show v.links.size.toUInt64 >>> 1 = (split v).toUInt64 from shifted fit 1 (by decide)) rfl ?_
-    refine At.set (body.site 3) 0 rfl ?_
-    refine At.set (body.site 4) (split v).toUInt64 rfl ?_
-    refine Records.pack (body.site 5) (match value v (begin_ v) (whole v) with | .record vs => vs | _ => []) rfl ?_
-    exact At.finish (body.site 6) (outputs v) rfl ⟨rfl,rfl,rfl⟩
-  · apply initialSlots (n:=2) (inputs v) init rfl _ 12
+    refine At.borrow (body.site 1) (.owner v.links.id_ v.links.table) rfl ?_
+    refine At.write (body.site 2) 3 v.links.size.toUInt64 rfl ?_
+    refine Resident.dropRef (body.site 3) (.owner v.links.id_ v.links.table) rfl ?_
+    refine At.bin (body.site 4) (show v.links.size.toUInt64 >>> 1 = (split v).toUInt64 from shifted fit 1 (by decide)) rfl ?_
+    refine At.set (body.site 5) 0 rfl ?_
+    refine At.set (body.site 6) (split v).toUInt64 rfl ?_
+    refine Records.pack (body.site 7) (match value v (begin_ v) (whole v) with | .record vs => vs | _ => []) rfl ?_
+    exact At.finish (body.site 8) (outputs v) rfl ⟨rfl,rfl,rfl⟩
+  · apply initialSlots (n:=2) (inputs v) init rfl _ 13
     intro i h; simp [init,Bank.set,Bank.empty,show 0 ≠ i by omega]
 
 end Open

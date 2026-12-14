@@ -221,41 +221,31 @@ pub resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>
 
 namespace btree
   pub fn set_into_iter<K>(take set) -> iter:BTreeSetIntoIter<K> ! set
-    let inner:BTreeIntoIter<K,word>
-    with move set as tree
-      invoke into_iter tree inner?
-      pack iter inner
+    with move set as ..
+      return .(into_iter(move map)?)
 
-  pub fn set_into_len<K>(iter:&BTreeSetIntoIter<K>) -> n
-    inner := &iter.inner
-    invoke into_len inner n?
+  pub fn set_into_len<K>(iter:&BTreeSetIntoIter<K>) -> n => into_len(&iter.inner)?
 
-static for step _ in IterSteps
-  pub fn btree_set_into_{step}<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
-    let pair:KeyValue<K,word>, unit
-    with edit iter as ..
-      invoke btree_into_{step} inner pair ?
+  static for step _ in IterSteps
+    pub fn set_into_{step}<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
+      pair := into_{step}(edit iter.inner)?
       unpack pair key unit
 
-namespace btree
   pub fn set_into_release_empty<K>(take iter:BTreeSetIntoIter<K>) ! iter
     with move iter as ..
-      invoke into_release_empty inner ?
+      into_release_empty(move inner)?
 
   pub fn set_into_reuse_empty<K>(take iter:BTreeSetIntoIter<K>) -> set ! iter
-    let tree:BTreeMap<K,word>
     with move iter as ..
-      invoke into_reuse_empty inner tree?
-      pack set tree
+      return .(into_reuse_empty(move inner)?)
 
-static for (operation, worker) in [(btree_set_clear, btree_clear), (btree_set_clear_reuse, btree_clear_reuse)]
-  pub fn operation<K>(edit set)
-    with edit set as tree
-      invoke worker tree ?
+  static for op in [clear, clear_reuse]
+    pub fn set_{op}<K>(edit set)
+      btree_{op}(edit set.map)?
 
-pub fn btree_set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
-  unpack iter inner
-  invoke btree_into_drop inner ?
+  pub fn set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
+    unpack iter ..
+    into_drop(move inner)?
 
 # Each side carries the exact map-field position of its own set. The pair
 # retains both views after exhaustion until the caller releases it.

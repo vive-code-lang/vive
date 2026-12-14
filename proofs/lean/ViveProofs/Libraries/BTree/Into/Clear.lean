@@ -19,12 +19,11 @@ open Resident.KeySort.Planning (identity)
 
 def code (empty_ into discard : String) : List Instr :=
   [.step (.set 3 (.lit 0)) 1 1,
-   .step (.call empty_ [] [3, 1] []) 2 7,
+   .step (.call empty_ [] [3, 1] []) 2 6,
    .step (.call into [] [0, 2] []) 3 6,
    .step (.move 1 0) 4 4,
-   .step (.call discard [] [2] []) 5 7,
+   .step (.call discard [] [2] []) 5 6,
    .ret true,
-   .step (.drop 1) 7 7,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
@@ -33,7 +32,7 @@ structure Layout (p : Checked) (q : CheckedProc) where
   end_ : Target p
   body : Body q (code fresh.name consume.name end_.name) 3
   new_ : Allocation.Layout p fresh.proc
-  open_ : Body consume.proc Open.code 12
+  open_ : Open.Layout consume.proc
   drop_ : Drop.Layout p end_.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
@@ -41,7 +40,7 @@ def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let j ← target p q 2
   let e ← target p q 4
   return ⟨t,j,e,(← body? q (code t.name j.name e.name) 3).down,← Allocation.inspect p t.proc,
-    (← body? j.proc Open.code 12).down,← Drop.inspect p e.proc⟩
+    (← Open.inspect j.proc).down,← Drop.inspect p e.proc⟩
 
 def finish (v : Arena) (m : Memory) := Drop.finish v (whole v) (identity (identity m))
 

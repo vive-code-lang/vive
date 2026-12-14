@@ -25,11 +25,11 @@ def code (worker : String) : List Instr :=
    .ret true]
 
 def setCode (worker : String) : List Instr :=
-  [.step (.unpack 0 [3]) 1 1,
-   .step (.call worker [] [3, 2] []) 2 4,
-   .step (.pack 1 [2]) 3 3,
+  [.step (.unpack 0 [2]) 1 1,
+   .step (.call worker [] [2, 3] []) 2 4,
+   .step (.pack 1 [3]) 3 3,
    .ret true,
-   .step (.pack 0 [3]) 5 5,
+   .step (.pack 0 [2]) 5 5,
    .ret false]
 
 def source (v : Arena) (set : Bool) := if set then wrap v.object else v.object
@@ -37,10 +37,10 @@ def source (v : Arena) (set : Bool) := if set then wrap v.object else v.object
 def ctor (set : Bool) := if set then setCode else code
 def locals (set : Bool) := if set then 2 else 1
 abbrev Layout (p : Checked) (q : CheckedProc) (set : Bool) :=
-  Delegate p q (ctor set) (locals set) (fun f => PLift (Body f Open.code 12))
+  Delegate p q (ctor set) (locals set) (fun f => PLift (Open.Layout f))
 
 def inspect (p : Checked) (q : CheckedProc) (set : Bool) : Option (Layout p q set) :=
-  delegate p q (if set then 1 else 0) (ctor set) (locals set) (fun f => body? f Open.code 12)
+  delegate p q (if set then 1 else 0) (ctor set) (locals set) (fun f => Open.inspect f)
 
 theorem worker {set : Bool} (g : Layout p q set) (v : Arena) (fit : v.links.size < UInt64.size) :
     ∃ fuel, Returns p pol fuel (Machine.frame q #[some (source v set),none]) m true
@@ -58,7 +58,7 @@ theorem worker {set : Bool} (g : Layout p q set) (v : Arena) (fit : v.links.size
     exact At.finish (g.body.site 2) out rfl ⟨rfl,rfl,rfl⟩
   · refine Produces.start g.body (n:=4) (s:=init) ?_ rfl
     refine Records.unpack (g.body.site 0) [v.object] rfl ?_
-    refine At.call g.target (g.body.site 1) (fun t => (t.set 3 none).set 2 (some val)) run_ rfl
+    refine At.call g.target (g.body.site 1) (fun t => (t.set 2 none).set 3 (some val)) run_ rfl
       (restore_pair rfl) ?_
     refine Records.pack (g.body.site 2) [val] rfl ?_
     exact At.finish (g.body.site 3) out rfl ⟨rfl,rfl,rfl⟩

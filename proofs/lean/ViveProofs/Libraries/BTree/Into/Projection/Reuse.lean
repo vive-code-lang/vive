@@ -40,7 +40,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) (size : Into.Reuse.sized v) (ok
     refine Records.pack (g.body.site 4) [a] rfl ?_
     exact At.finish (g.body.site 5) #[some (wrap a),none] rfl ⟨rfl,rfl,rfl⟩
   · simp only [Into.Reuse.result,result,live,decide_false,↓reduceIte,Bool.not_false] at ran ⊢
-    refine At.call g.target (g.body.site 1) (fun u => (u.set 3 none).set 2 (some b)) ran rfl
+    refine At.call g.target (g.body.site 1) (fun u => (u.set 2 none).set 3 (some b)) ran rfl
       (restore_pair rfl) ?_
     refine Records.pack (g.body.site 2) [b] rfl ?_
     exact At.finish (g.body.site 3) #[none,some (wrap b)] rfl ⟨rfl,rfl,rfl⟩
@@ -83,21 +83,19 @@ end CreateSet
 
 namespace ClearSet
 
-def code (name : String) : List Instr :=
+def code (reuse : Bool) (name : String) : List Instr :=
   [.step (.unpack 0 [1]) 1 1,
-   .step (.call name [] [1] []) 2 4,
+   .step (.call name [] [1] []) 2 (if reuse then 2 else 4),
    .step (.pack 0 [1]) 3 3,
-   .ret true,
-   .step (.pack 0 [1]) 5 5,
-   .ret false]
+   .ret true] ++ if reuse then [] else [.step (.pack 0 [1]) 5 5, .ret false]
 
-abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 1 (Clear.Layout p)
-def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 1 code 1 (Clear.inspect p)
+abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q (code false) 1 (Clear.Layout p)
+def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 1 (code false) 1 (Clear.inspect p)
 
-abbrev Reusable (p : Checked) (q : CheckedProc) := Delegate p q code 1 (ClearReuse.Layout p)
-def reusable (p : Checked) (q : CheckedProc) : Option (Reusable p q) := delegate p q 1 code 1 (ClearReuse.inspect p)
+abbrev Reusable (p : Checked) (q : CheckedProc) := Delegate p q (code true) 1 (ClearReuse.Layout p)
+def reusable (p : Checked) (q : CheckedProc) : Option (Reusable p q) := delegate p q 1 (code true) 1 (ClearReuse.inspect p)
 
-private theorem around {f : CheckedProc → Type} (g : Delegate p q code 1 f)
+private theorem around {f : CheckedProc → Type} (g : Delegate p q (code r) 1 f)
     (run_ : Returns p pol k (Machine.frame g.target.proc #[some a]) m true #[some b] mem) :
     ∃ cost, Returns p pol cost (Machine.frame q #[some (wrap a)]) m true #[some (wrap b)] mem := by
   apply Produces.returns

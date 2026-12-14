@@ -41,7 +41,7 @@ def name : Method → String
 def Impl (p : Checked) (q : CheckedProc) : Method → Type
   | .init => Vacancy.Init.Layout p q
   | .length => PLift (Body q Length.code 1)
-  | .open_ => PLift (Body q Open.code 12)
+  | .open_ => PLift (Open.Layout q)
   | .count => PLift (Body q Length.code 1)
   | .front => Reader.Layout p q false
   | .back => Reader.Layout p q true
@@ -54,7 +54,7 @@ def Impl (p : Checked) (q : CheckedProc) : Method → Type
 def read (p : Checked) (q : CheckedProc) : (op : Method) → Option (Impl p q op)
   | .init => Vacancy.Init.inspect p q
   | .length => body? q Length.code 1
-  | .open_ => body? q Open.code 12
+  | .open_ => Open.inspect q
   | .count => body? q Length.code 1
   | .front => Reader.inspect p q false
   | .back => Reader.inspect p q true

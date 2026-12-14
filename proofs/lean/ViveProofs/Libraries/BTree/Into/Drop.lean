@@ -14,14 +14,14 @@ open Resident.Stable (Indices)
 namespace Drop
 
 def code (drain free : String) : List Instr :=
-  [.step (.call drain [] [0] []) 1 2,
-   .step (.call free [] [0] []) 7 2,
-   .step (.unpack 0 [1, 3, 2, 4, 5, 6, 7]) 3 3,
-   .step (.drop 3) 4 4,
+  [.step (.call drain [] [0] []) 1 3,
+   .step (.call free [] [0] []) 2 3,
+   .ret true,
+   .step (.unpack 0 [1, 2, 3, 4, 5, 6, 7]) 4 4,
    .step (.drop 2) 5 5,
-   .step (.drop 1) 6 6,
-   .ret false,
-   .ret true]
+   .step (.drop 3) 6 6,
+   .step (.drop 1) 7 7,
+   .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   drain : Target p
@@ -50,7 +50,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) (ok : Consuming v s x) :
   refine At.call g.drain (g.body.site 0) (·.set 0 (some (value v out y))) ran rfl
     (restore_set rfl) ?_
   refine At.call g.free (g.body.site 1) (·.set 0 none) last rfl (restore_set rfl) ?_
-  exact At.finish (g.body.site 7) #[none] rfl ⟨rfl,rfl,rfl⟩
+  exact At.finish (g.body.site 2) #[none] rfl ⟨rfl,rfl,rfl⟩
 
 end Drop
 

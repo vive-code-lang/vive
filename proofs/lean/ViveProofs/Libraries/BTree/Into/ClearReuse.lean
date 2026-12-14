@@ -25,7 +25,7 @@ structure Layout (p : Checked) (q : CheckedProc) where
   drain : Target p
   last : Target p
   body : Body q (code first.name drain.name last.name) 1
-  start_ : Body first.proc Open.code 12
+  start_ : Open.Layout first.proc
   items : Drain.Layout p drain.proc
   recycle : Body last.proc Reuse.code 12
 
@@ -33,7 +33,7 @@ def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let t ← target p q 0
   let j ← target p q 1
   let e ← target p q 2
-  return ⟨t,j,e,(← body? q (code t.name j.name e.name) 1).down,(← body? t.proc Open.code 12).down,
+  return ⟨t,j,e,(← body? q (code t.name j.name e.name) 1).down,(← Open.inspect t.proc).down,
     ← Drain.inspect p j.proc,(← body? e.proc Reuse.code 12).down⟩
 
 def end_ (v : Arena) := Drain.atEnd (whole v)

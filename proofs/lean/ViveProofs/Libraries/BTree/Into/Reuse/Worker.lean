@@ -35,8 +35,8 @@ theorem worker (body : Body q code 12) (fit : Fits v z) (enough : sized v) (ok :
     exact At.rebase k rfl
   · intro nz
     have live_ : x.live := by unfold Interval.length at nz; unfold Interval.live; omega
-    refine Records.pack (body.site 15) (Step.fields v s x) rfl ?_
-    refine At.finish (body.site 16) (args v s x) rfl ?_
+    refine Records.pack (body.site 14) (Step.fields v s x) rfl ?_
+    refine At.finish (body.site 15) (args v s x) rfl ?_
     simp [Post.exact,result,live_]
 
 end Reuse

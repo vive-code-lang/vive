@@ -26,7 +26,7 @@ private theorem position : x.cut b = (zone v b).at_ (x.rank b) := by
   simpa [Region.at_] using (Traversal.live low (Range.visit_eq ok.items.hi active b)).2
 
 private theorem advance (t : Tape) (ready : (zone v b).Ready t (x.cut b)) (ch : (zone v b).Changed (s.side b) t)
-    (u : Bank) : PC p pol q m v x s b 8 (walking v x s b t u) := by
+    (u : Bank) : PC p pol q m v x s b 12 (walking v x s b t u) := by
   let h := zone v b
   let i := x.rank b
   have here : i < h.v.n := by simpa [h] using Range.inside (back:=b) ok.items.hi active
@@ -36,17 +36,17 @@ private theorem advance (t : Tape) (ready : (zone v b).Ready t (x.cut b)) (ch : 
     cases b <;> simp [h,i,zone,Region.past,past,Interval.next,Interval.cut,Interval.rank,active]
   rw [eq] at valid
   simp only [Advance.args,h,zone_arena,zone_dir] at ran
-  refine At.set (g.body.site 8) 0 rfl ?_
-  refine At.call g.take (g.body.site 9) (fun a => ((a.set 6 out.path.slot).set 12 (reg out.used)).set 14 (reg (v.slot i)))
+  refine At.set (g.body.site 12) 0 rfl ?_
+  refine At.call g.take (g.body.site 13) (fun a => ((a.set 11 out.path.slot).set 5 (reg out.used)).set 8 (reg (v.slot i)))
     ran rfl (Resident.restore_three rfl) ?_
-  refine At.clear (g.body.site 20) 3 rfl ?_
+  refine At.clear (g.body.site 22) 7 rfl ?_
   exact At.rebase (consume g ok active out valid (ch.trans changed)) rfl
 
 variable (fit : Fits v z)
 include fit
 
 private theorem prime (blank : (s.side b).used = (zone v b).floor) (first_ : x.cut b = start v b) (u : Bank) :
-    PC p pol q m v x s b 7 (walking v x s b (s.side b) u) := by
+    PC p pol q m v x s b 11 (walking v x s b (s.side b) u) := by
   let h := zone v b
   let t := s.side b
   have width : t.path.size = v.links.size := ok.same.size
@@ -65,7 +65,7 @@ private theorem prime (blank : (s.side b).used = (zone v b).floor) (first_ : x.c
   obtain ⟨_,out,ran,valid,changed⟩ := Spine.worker (pol:=pol) (m:=m) g.spine h t tree empty capacity
   have ready : h.Ready out (x.cut b) := by simpa [first_,start,Region.first,h] using valid
   simp only [Spine.args,h,zone_arena,zone_dir] at ran
-  refine At.call g.open_ (g.body.site 7) (fun a => (a.set 6 out.path.slot).set 12 (reg out.used))
+  refine At.call g.open_ (g.body.site 11) (fun a => (a.set 11 out.path.slot).set 5 (reg out.used))
     ran rfl (restore_pair rfl) ?_
   exact At.rebase (advance g ok b active out ready changed) rfl
 
@@ -77,14 +77,14 @@ private theorem classify (x_ : Track v b t k) :
   | warm valid => exact .inr valid
 
 def dispatch (v : Arena) (x : Interval) (s : Cursor) (b : Bool) (u : Bank) :=
-  (walking v x s b (s.side b) u).set 13 (reg (zone v b).floor)
+  (walking v x s b (s.side b) u).set 6 (reg (zone v b).floor)
 
-theorem path (u : Bank) : PC p pol q m v x s b 6 (dispatch v x s b u) := by
+theorem path (u : Bank) : PC p pol q m v x s b 10 (dispatch v x s b u) := by
   have cap := zone_cap v b
   have width := fit.path
   have track := ok.track b
   have depth := track.depth
-  refine Resident.testEq (i:=(s.side b).used) (j:=(zone v b).floor) (g.body.site 6) rfl rfl (by omega) (by omega) ?_ ?_
+  refine Resident.testEq (i:=(s.side b).used) (j:=(zone v b).floor) (g.body.site 10) rfl rfl (by omega) (by omega) ?_ ?_
   · intro same
     rcases classify b track with ⟨low,first_⟩|ready
     · exact At.rebase (prime g ok b active fit low first_) rfl
