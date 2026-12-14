@@ -1318,68 +1318,55 @@ namespace btree_into
 namespace
   arithmetic wrapping
   # Walk dense slots from count - 1 to zero, or follow the saved links.
-  # A vacant child node holds its entry count, unit and next separator.
-  # Each separator points to its left child until it receives its entry handle.
-
-  fn tree_repack edit nodes links head, count, dense:bool, edit root top
+  # A pending child holds its entry count, unit and next separator.
+  fn tree_repack edit nodes links val head, count, dense:bool, edit root top
     unit := 1
     while count >= unit * 10
       unit *= 10
     root, top = 20, 40
     node, n, after := root, count, 0
-    visit:
-    let i handle:word
-    if unit == 1
-      nodes[node] = n
-      nodes[node + 10] = 0
-      i = n
-      while i != 0
-        handle = head - 1
+    while true
+      if unit == 1
+        nodes[node] = n
+        nodes[node + 10] = 0
+        while n != 0
+          handle := head - 1
+          if dense then head = handle
+          else head = links[handle]?
+          nodes[node + n] = handle
+          n--
+        if after == 0 return
+        handle := head - 1
         if dense then head = handle
         else head = links[handle]?
-        nodes[node + i] = handle
-        i--
-      goto resume
-    total := n + 1
-    divmod children rem total unit ?
-    if rem != 0
-      children++
-    select.eq minimum node root 2 5
-    children .= max(minimum)
-    keys := children - 1
-    nodes[node] = keys
-    total = n - keys
-    divmod base extra total children ?
-    divmod child_unit rem unit 10 ?
-    let separator:word
-    i, separator = 0, after
-    child_next:
-    child := top
-    top += 20
-    nodes[node + 10 + i] = child
-    plus := word(i < extra)
-    nodes[child] = (base + plus)
-    nodes[child + 1] = child_unit
-    nodes[child + 2] = separator
-    if i != keys
-      i++
-      separator = node + i
-      nodes[separator] = child
-      goto child_next
-    node = child
-    enter:
-    n = nodes[node]?
-    unit = nodes[node + 1]?
-    after = nodes[node + 2]?
-    goto visit
-    resume:
-    if after != 0
-      node = nodes[after]?
-      handle = head - 1
-      if dense then head = handle
-      else head = links[handle]?
-      nodes[after] = handle
-      goto enter
+        nodes[after] = handle
+        # The left edge is nine words beyond its separator.
+        node = nodes[after + 9]?
+        n = nodes[node]?
+        unit = nodes[node + 1]?
+        after = nodes[node + 2]?
+        continue
+
+      # Each child holds at most unit - 1 entries. Together with
+      # k - 1 separators, k children cover at most k * unit - 1.
+      minimum := if node == root then 2 else 5
+      children := max(n / unit + 1, minimum)
+      keys := children - 1
+      nodes[node] = keys
+      total := n - keys
+      divmod base extra total children ?
+      unit /= 10
+      for i in ..keys
+        nodes[node + 10 + i] = top
+        nodes[top] = base + word(i < extra)
+        nodes[top + 1] = unit
+        nodes[top + 2] = after
+        after = node + 1 + i
+        top += 20
+      # The last child never receives an extra entry. Enter it directly.
+      nodes[node + 10 + keys] = top
+      node, n = top, base
+      top += 20
 
 # Ordered retains leave the cursor's original node index intact while the
 # predicate runs. Each retained slot links to the previous retained slot.
@@ -1434,8 +1421,7 @@ namespace btree_retain
             owner.store tree.links slot head else link
             head = slot + 1
           slots.len count tree.entries
-          build_head := head
-          invoke tree_repack tree.nodes tree.links build_head count false tree.root tree.top_node ?
+          invoke tree_repack tree.nodes tree.links head count false tree.root tree.top_node ?
           tree.free_node = 0
         drop(path)
 

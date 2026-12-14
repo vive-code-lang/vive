@@ -135,6 +135,11 @@ that pops entries from one end prepares the new index before it moves
 the first pair. When rebuilding an existing arena, the tree follows
 saved links so the surviving entries can stay in their original slots.
 
+The rebuild visits children from right to left. Each pending child
+holds its subtree size, level and the address of the next separator.
+After filling a leaf, the rebuild puts the next entry in that separator
+and follows its left edge. This uses the reserved nodes as a stack.
+
 A node holds up to nine entry indices and ten child indices. Each
 non-root node has at least four entries, and all leaves have the same
 depth. Insertion splits full nodes before descent. Removal borrows
