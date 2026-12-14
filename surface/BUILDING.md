@@ -360,6 +360,10 @@ The emitted procedure keeps its name, `sum_to`. For names that need backticks, t
 
 See [named callable composition](tests/named-exports/README.md) for an example with two modules. A caller importing the generated file sees the same published type names, field access, constructor defaults and `derive zero` initializers. To rename the entry, pass `--export-name` with a fresh [Core name](spec/SPEC.md#s-export-001). A linked product uses `pub import` to keep the defining file's scope. When copying the module, Vive renames the declaration and its calls. For standalone `emit-core` or `build`, choose a concrete scalar procedure. To bind a generic procedure, call it from a concrete wrapper. The generated entry is `main`. When copying a local `main`, the compiler renames it and its calls.
 
+A copied `frame State x:Cell<Tone>` uses type names from the generated
+file’s imports. With `import hue (Shade as Tone, Cell)`, the field
+still holds a `Cell` of the imported `Shade` type.
+
 Supply values for the live word slots in order. The single vacant word can appear anywhere and can get its type from an exit. For `in left:word r right:word ok left r:word right err left right`, `--inputs 3 15` sets `left` to 3 and `right` to 15. [Example](tests/component/test_named_exports.py)
 
 The generated `main` carries the worker's protocol grants and preserves its result on each exit. For a [channel service](../core/tests/integration/linked_calls/service.vive), run `./vive run FILE` on the emitted file without an entry argument. Core supplies the initial grants and reports the channel activity and result rows. A callable host entry cannot supply these grants.

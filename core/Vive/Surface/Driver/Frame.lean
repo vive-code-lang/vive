@@ -276,7 +276,8 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
       let d := types.coreBody (types.declaration d)
       let d := Id.run (d.mapCallback (pure ∘ target))
       let header := match d.header.words with
-        | "frame" :: n :: fs => {d.header with content := .text ("frame" :: d.sourceName?.getD n :: fs)}
+        | "frame" :: n :: fs =>
+          {d.header with content := .text ("frame" :: d.sourceName?.getD n :: fs.map types.procedureSlot)}
         | _ => rewrite d.header
       let procedure := d.procedure.map fun p => {p with frame := p.frame.bindFrames labels}
       result := result.push {d with header,procedure,body := d.body.map rewrite}

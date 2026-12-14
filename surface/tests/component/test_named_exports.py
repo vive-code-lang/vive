@@ -43,6 +43,26 @@ pub fn run(i:word):word
         with self.assertRaisesRegex(Diagnostic, 'primitive numeric conversion'):
             request('run', path=path, entry='run', inputs=[7])
 
+    def test_imported_frame_fields_keep_their_width_in_copied_core(self):
+        path = self.base / 'client.vive'
+        path.write_text("""import hue (Shade as Tone, Cell)
+pub frame State x:Cell<Tone> spare:word
+  expose spare
+  state ready spare x
+proc advance(%State.ready)
+  x.value +%= 1
+pub fn run():word
+  x := Cell<Tone>(255)
+  spare := 3
+  invoke advance(%State.ready)?
+  return word(x.value)
+""")
+        for width, expected in [('u8', 0), ('u16', 256)]:
+            (self.base / 'hue.vive').write_text(
+                f'pub type Shade = {width}\npub record Cell<T> value:T derive copy forget\n')
+            unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
+            self.assertEqual(self.replay(unit)['result'], expected)
+
     def test_renamed_row_table_keeps_its_offsets(self):
         path = ROOT / 'core/tests/integration/compatibility/1.0/status.vive'
         unit = request('emit-core-export', path=path, entry='checksum',
