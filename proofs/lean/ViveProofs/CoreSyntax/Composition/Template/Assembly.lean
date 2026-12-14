@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Concrete
 import ViveProofs.CoreSyntax.Composition.Templates
+import ViveProofs.CoreSyntax.Composition.Template.Frame
 import ViveProofs.Parser.Family.Assembly.Rebind
 
 /-! An assembly declaration family binds the interpolation names.
@@ -10,7 +11,8 @@ namespace ViveProofs.CoreSyntax.Composition
 open Grammar (Closed Rules Sentence)
 open Parser.Family.Assembly (Symbolic)
 open Parser.Family.Declared (Document Signature header_iff)
-open Vive.Surface.Frame.DeclarationFamily (header readLine)
+open Vive.Surface.Frame.DeclarationFamily (readLine)
+open Vive.Surface.Frame.DeclarationFamily renaming header → familyHeader
 namespace NamedAssembly
 
 def Content (block : String → List String → Prop) : List String → Prop
@@ -44,7 +46,7 @@ def family (c : Closed sg) (path : String) (check : ∀ hd xs, Decidable (block 
 
 theorem Source.original (h : Source sg cg path hd xs) :
     Sentence sg "family-header" path hd .mixed ∧ ∃ pair head members,
-      readLine (header false) path hd 1 = .ok pair ∧ active true xs = head :: members ∧
+      readLine (familyHeader false) path hd 1 = .ok pair ∧ active true xs = head :: members ∧
       (∀ raw ∈ head::members, Symbolic (pair.2.map (·.key)) raw) ∧ SourceAssembly sg cg path head members := by
   obtain ⟨start,_,body,params,read,known⟩ := h
   cases eq : active true xs with
@@ -56,7 +58,7 @@ theorem Source.original (h : Source sg cg path hd xs) :
 theorem Source.concrete (r : Ebnf.Reference md) (h : Source sg r.rules path hd xs)
     (silent : ∀ v ∈ xs, ¬Sentence sg "fragment-call" path v .mixed) :
     Sentence sg "family-header" path hd .mixed ∧ ∃ pair head members body last tokens,
-      readLine (header false) path hd 1 = .ok pair ∧ active true xs = head :: members ∧
+      readLine (familyHeader false) path hd 1 = .ok pair ∧ active true xs = head :: members ∧
       (∀ raw ∈ head::members, Symbolic (pair.2.map (·.key)) raw) ∧ active true members = body ++ [last] ∧
       tokens.flatten = words false head ++ ["\n"] ++ Ebnf.Assembly.content (body.map (located path)) ++ words true last ++ ["\n"] ∧
       Ebnf.Grouped r.rules (.ref "storage-assembly") tokens := by
@@ -76,7 +78,7 @@ private def selector? (path heading : String) (outer : Bool) : Option (String ×
   | "namespace"::_ => return ("namespace-header",#[])
   | "family"::_ =>
     guard outer
-    let (_,params) ← (readLine (accept "pub" *> header false) path heading 1).toOption
+    let (_,params) ← (readLine (accept "pub" *> familyHeader false) path heading 1).toOption
     return ("family-header", params.map (·.key))
   | "static"::"for"::_ => return ("static-header", ← Staged.loopNames? path heading)
   | _ => none
@@ -114,6 +116,11 @@ private def region? (outer : Bool) (path hd : String) (rows : List String) : Opt
 private def sibling (hd : String) (rows : List String) :=
   rows.head?.any (fun row => depth row == depth hd)
 
+/-- A physical procedure can place labels and instructions at its
+    header's margin. Its closing row still belongs to the procedure. -/
+private def throughEnd (rows : List String) :=
+  rows.findIdx (fun row => words false row == ["end"]) + 1
+
 /-- After normalizing instruction blocks, a remaining selector governs
     assembly clauses. Read those scopes as for a staged fragment. The
     prepared declaration still derives concrete target and member rows. -/
@@ -141,7 +148,7 @@ private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array 
 /-- Each header introduces names only for its indented body. A
     predicate inside a family or loop checks both arms under the
     incoming names. A template may mix complete assembly declarations
-    with logical declarations and symbolic storage rows. -/
+    with procedures, methods, logical declarations and storage rows. -/
 def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String) : List String → Prop
   | [] => False
   | h::rest =>
@@ -154,8 +161,12 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
     | none =>
       match region? outer path hd xs with
       | some stop =>
-        sibling hd (xs.drop stop.val) ∧
-        Scoped sg cg path false names (hd :: xs.take stop.val) ∧ Scoped sg cg path false names (xs.drop stop.val)
+        (sibling hd (xs.drop stop.val) ∧
+          Scoped sg cg path false names (hd :: xs.take stop.val) ∧ Scoped sg cg path false names (xs.drop stop.val)) ∨
+        (let k := throughEnd xs
+         let more := xs.drop k
+         stop.val < k ∧ Template.Frame sg cg names ⟨hd,xs.take k⟩ ∧
+           (more = [] ∨ sibling hd more ∧ Scoped sg cg path false names more))
       | none =>
         match selector? path hd outer with
         | some (rule,params) =>
@@ -176,7 +187,8 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs
             else outer = false ∧
               ((∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
-                nested hd xs ∧ Sentence sg "declaration-block" path (printRows (hd::xs)) (.logical (some names)))
+                (nested hd xs ∧ Sentence sg "declaration-block" path (printRows (hd::xs)) (.logical (some names))) ∨
+                Template.Frame sg cg names p)
 termination_by lines => lines.length
 decreasing_by
   all_goals simp_wf
@@ -207,6 +219,8 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
         have fits : stop.val < xs.length := stop.isLt
         letI := decideScopes c r path false names n (hd :: xs.take stop.val) (by simp; omega)
         letI := decideScopes c r path false names n (xs.drop stop.val) (by simp; omega)
+        letI := Template.frame sg r names ⟨hd,xs.take (throughEnd xs)⟩
+        letI := decideScopes c r path false names n (xs.drop (throughEnd xs)) (by simp; omega)
         infer_instance
       · split
         · rename_i rule params _
@@ -222,6 +236,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
             letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
             letI := sentence c "declaration-block" path (printRows (hd::xs)) (.logical (some names))
+            letI := Template.frame sg r names p
             split <;> infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)

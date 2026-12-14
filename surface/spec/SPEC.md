@@ -3559,6 +3559,14 @@ A loop binder is visible only in its indented body. The [paired grammar reader](
 tracks each keyword in the authored source and rechecks the source after
 declaration expansion. Procedure-local loops expand later during lowering.
 
+A family can also supply `type`, `proc` or `method`. For example,
+`pr{tail} read(x:word out?:word) ok = out err =` introduces a physical
+procedure when `tail` is `oc`. Keep its Core instructions and closing
+`end` in the family. A method ends at its signature. The
+[physical template reader](../../proofs/lean/ViveProofs/CoreSyntax/Composition/Template/Frame.lean)
+derives the supplied keyword and reads the frame using its formal names.
+The prepared grammar checks the instantiated declaration with concrete names.
+
 When a family parameter holds a complete call, write `match try {read}`
 to select its exit. The [word-span reader](../tests/libraries/word-spans/borrowed.vive)
 passes `raw.read_at(part, word(i))` or `raw.count_words(part)` for `read`.
@@ -4169,7 +4177,7 @@ family-instance = "instantiate", template-use ;
 (* The argument reader binds a name after the statement has been selected. *)
 template-use = ( IDENT | family-name ), { ".", IDENT }, template-arguments ;
 fragment-call = "expand", template-use ;
-(* A syntax input can supply a statement keyword or introduce a function.
+(* A syntax input can supply a statement or declaration keyword.
    A bare name or a single word with bound {name} pieces qualifies.
    KEYWORD-END matches its last token, KEYWORD-PART each earlier token.
    Local loop binders are visible only inside their indented body. *)
@@ -4225,9 +4233,9 @@ path = IDENT, { ".", IDENT } ;
 procedure-visibility = [ "pub", [ "policy" ] ] ;
 (* The mixed reader pairs this header with a Core instruction block through its end row. *)
 core-binding = ( function-header | frame-header ), "=", "core", [ "(", CORE-NAME, ")" ] ;
-frame-header = procedure-visibility, "proc", place-name, [ "cold" ], frame-contract ;
+frame-header = procedure-visibility, ( "proc" | template-keyword ), place-name, [ "cold" ], frame-contract ;
 frame-procedure = frame-header, logical-body ;
-frame-contract = ( frame-signature | ":", place-path, frame-exits ), [ authority ] ;
+frame-contract = ( frame-signature | ":", role-path, frame-exits ), [ authority ] ;
 frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")", frame-exits ;
 frame-exits = "ok", frame-mask, "err", frame-mask | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
 frame-mask = "(", [ ( "=" | frame-member ), { ",", frame-member } ], ")" ;
@@ -4516,7 +4524,7 @@ logical-type-decl = indented-impl | [ "pub" ], ( indented-interface | indented-d
                     | NEWLINE, INDENT, { product-fields, NEWLINE }, [ permissions, NEWLINE ], DEDENT )
                   | "packed", CORE-NAME, ( packed-field, { packed-field }, NEWLINE
                     | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
-                  | domain-decl, NEWLINE | "type", place-name, "=", place-type, NEWLINE ) ;
+                  | domain-decl, NEWLINE | ( "type" | template-keyword ), place-name, "=", place-type, NEWLINE ) ;
 progress = "[", "deadlock_free", "]" ;
 template-effect-name = [ place-path, "." ], family-name, { ".", ( CORE-NAME | family-name ) } ;
 effect-path = place-path, effect-target ;

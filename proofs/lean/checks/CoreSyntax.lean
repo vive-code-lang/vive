@@ -83,6 +83,18 @@ private def checkSelectedFunction (pair : CoreSyntax.Composition.Reference sg cg
   if (pair.read "worker" outside).isOk then
     throw <| IO.userError "local worker keyword escaped its loop"
 
+private def checkSelectedFrame (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let text := "family Build({Head}, Kind, Mode, {slot}, {Cell})\n  Kind {Cell} = word\n" ++
+    "  pub Mode read<T> in x:T {slot}?:T ok = {slot} err =\n" ++
+    "  pub pr{Head} worker(x:{Cell} {slot}?:{Cell}) ok = {slot} err =\n" ++
+    "    lt x 100 else refused\n    dup {slot} x\n    return ok\n" ++
+    "  refused:\n    return err\n  end\n  bind read<{Cell}> worker\n" ++
+    "instantiate Build(oc, type, method, out, Cell)\npub fn caller():word => read<Cell>(9)?\n"
+  discard <| IO.ofExcept (pair.readModule "selected frame" text)
+  for (before,after) in [("pr{Head}","pr {Head}"),("x:{Cell}","x:{unknown}")] do
+    if (pair.read "selected frame" (text.replace before after)).isOk then
+      throw <| IO.userError s!"accepted an unbound frame word '{after}'"
+
 private def checkMethod (r : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
@@ -231,6 +243,7 @@ instantiate Bind lookup"
   checkAssemblyChoice pair
   checkSelectedWord pair
   checkSelectedFunction pair
+  checkSelectedFrame pair
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)

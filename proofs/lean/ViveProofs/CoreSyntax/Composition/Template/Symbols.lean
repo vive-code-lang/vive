@@ -11,7 +11,8 @@ namespace ViveProofs.CoreSyntax.Composition.Template
 open Grammar (Rules Rule Derives Vocabulary)
 open Vive.Surface (Token lex)
 
-def Bound (names : Array String) (a b : Vive.Surface.Token) := a.text = "{" → b.text ∈ names
+def Bound (names : Array String) (a b : Vive.Surface.Token) :=
+  a.text = "{" → b.text ∈ names ∨ ("{" ++ b.text ++ "}") ∈ names
 
 instance : Decidable (Bound names a b) := by unfold Bound; infer_instance
 
