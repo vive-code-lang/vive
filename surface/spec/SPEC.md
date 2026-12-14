@@ -467,6 +467,19 @@ Forwarding an operand preserves the scope of its types. A caller-selected
 helper can constrain any of its operands. An explicit value skips the
 default for that input.
 
+The template then lists the imports selected by its generated declarations.
+A leading `%` identifies a frame or state. For example, reassigning the
+imports for `x:A, y:B` or `%L, %R` changes `references` even when
+the set of reached types and layouts stays the same. A family default
+such as `X=A` binds `A` before the generated worker introduces its own
+type parameters.
+
+For an open selector, `matchedImports` records the `[name, type]` pair for
+each import that matches. For example, `%Tag{suffix}` can use a frame
+imported as `TagRead`. Renaming the import to `TagWrite` changes which
+values of `suffix` match. A caller-supplied name with no fixed binding
+adds no import.
+
 A template’s optional `constants` object maps scalar code reads to their values,
 including masks, column cells and family lengths. If a template can
 select either a mask bit or a column of that name, the column key

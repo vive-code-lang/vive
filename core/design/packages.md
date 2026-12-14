@@ -4429,6 +4429,13 @@ A generated layout reports `public` and the slot `names`.
 The file that instantiates it owns the layout and can use unexposed
 fields. Look under `patterns` for interpolated members and states.
 
+A declaration family’s `references` identifies imports used by the
+declarations it generates. A checked key starting with `%` names a frame
+or state. For example, if two imports exchange the aliases `L` and `R`,
+a worker using `%L, %R` changes even though both layouts are still present.
+For a pattern such as `x:Tag{suffix}`, `matchedImports` also shows the imported
+names that a caller can select. Each pair gives the name and its checked type.
+
 Procedure facts include the defining owner and name in `definition`.
 Each method binding reports the obligations, effects and guarantees of
 its own specialization. A public target also identifies its definition as

@@ -962,11 +962,21 @@ pub family Typed name
             self.assertNotEqual(request('api', **query)['fingerprint'], old['fingerprint'])
             self.assertEqual(request('run', **call)['observation']['result'], 70000)
 
-        # A procedure type parameter can supply the same name as the private alias.
-        bound = default.replace('fn name(', 'fn name<Width:integer>(')
-        before = request('api', path='data.vive', source=bound)
-        after = request('api', path='data.vive', source=bound.replace('u16', 'u32'))
-        self.assertEqual(before['fingerprint'], after['fingerprint'])
+        # T defaults to the alias before the worker introduces its own Width.
+        captured = default.replace('fn name(', 'fn name<Width:integer>(')
+        generic = captured.replace('x:T', 'x:Width')
+        for source, uses_alias in ((captured, True), (generic, False)):
+            before = request('api', path='data.vive', source=source)
+            after = request('api', path='data.vive', source=source.replace('u16', 'u32'))
+            self.assertEqual(before['fingerprint'] != after['fingerprint'], uses_alias)
+
+        use = call['source'] + '\npub fn read(x:u16):word => value_of<u8>(x)?'
+        files['data.vive'] = captured
+        reply = request('run', **common, source=use, entry='read', inputs=[257])
+        self.assertEqual(reply['observation']['result'], 257)
+        files['data.vive'] = generic
+        with self.assertRaisesRegex(Diagnostic, 'expected u8, found u16'):
+            request('api', **common, source=use)
 
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7

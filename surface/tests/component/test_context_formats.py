@@ -308,6 +308,47 @@ pub family Raw name
                 changed = query(name, model.replace(f'{role} = word', f'{role} = u8'))
                 self.assertNotEqual(changed['fingerprint'], first['fingerprint'])
 
+    def test_family_distinguishes_rebound_imports_with_the_same_inventory(self):
+        files = {name + ".vive": f"pub type Lane = {ty}\npub frame State n:{ty}\n"
+                 for name, ty in (("first", "u8"), ("second", "u16"))}
+
+        def review(a, b, left, right):
+            files["owner.vive"] = f"""import first (Lane as {a}, State as {left})
+import second (Lane as {b}, State as {right})
+pub family Build name
+  pub proc name in x:A y:B %L %R ok = err =
+    return ok
+  end
+"""
+            return request("api", path="root.vive", source="pub import owner (Build)", files=files)
+
+        original = review("A", "B", "L", "R")
+        for changed in (review("B", "A", "L", "R"), review("A", "B", "R", "L")):
+            self.assertEqual(changed["frames"], original["frames"])
+            self.assertEqual(changed["aliases"], original["aliases"])
+            self.assertNotEqual(changed["fingerprint"], original["fingerprint"])
+
+    def test_family_reviews_the_names_available_to_a_suffix(self):
+        files = {"lib.vive": "pub type Lane = u8\npub frame State n:u8\n"}
+
+        def review(slot, scalar, frame):
+            files["owner.vive"] = f"""import lib (Lane as Tag{scalar}, State as Tag{frame})
+pub family Build name suffix
+  pub proc name in {slot} ok = err =
+    return ok
+  end
+"""
+            return request("api", path="root.vive", source="pub import owner (Build)", files=files)
+
+        for slot in ("x:Tag{suffix}", "%Tag{suffix}"):
+            original = review(slot, "Input", "Group")
+            for group, changed in [(False, review(slot, "Other", "Group")),
+                                   (True, review(slot, "Input", "Other"))]:
+                if group == slot.startswith("%"):
+                    self.assertNotEqual(changed["fingerprint"], original["fingerprint"])
+                else:
+                    self.assertEqual(changed, original)
+
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8
 frame State value:Hidden

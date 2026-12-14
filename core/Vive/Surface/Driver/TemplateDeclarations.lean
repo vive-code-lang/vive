@@ -785,7 +785,7 @@ def rawSlots? (row : Substring) : Option (List String) := do
 /-- An explicit annotation can still name a private type when a different
     part of the heading needs caller syntax. -/
 def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : String × List String := Id.run do
-  let text := Frame.Substitution.text text bindings
+  let text := if bindings.isEmpty then text else Frame.Substitution.text text bindings
   if dataHead text.toSubstring then
     -- A header can declare traits before its indented fields.
     let tokens := fun row : String => Source.nominalTokens row.toSubstring
@@ -809,7 +809,7 @@ def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : Stri
   for i in [:tokens.size] do
     unless tokens[i]!.text == ":" do continue
     if let .ok (some ty,_) := Pass.finish read {path := "",tokens,pos := i} then out := ty :: out
-  return (declarationKey text,out)
+  return (declarationKey text,out.reverse)
 
 structure Generated where
   scopes : Scopes := {}

@@ -576,6 +576,16 @@ to see the value and frame.
 For the `EmptyValue` family, `patterns` shows the `bind` that lets a
 generic client use the generated constructor. Also look there for
 table rows, interface members and provider declarations.
+
+A declaration family lists imported types used in generated fields or
+slots under `references`.
+A name starting with `%` identifies an imported frame or state. If the
+heading uses `%L` and `%R`, check these names to see which layout
+each alias selects. For an open pattern like `%Tag{suffix}`,
+`matchedImports` lists pairs of imported names and resolved types.
+If `["TagByte", "%lib.Read"]` appears there, passing `Byte` selects
+the frame `lib.Read`.
+
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. For `expand Worker_{key} out`,
 `target` and `operands` identify the caller’s choice and what the
