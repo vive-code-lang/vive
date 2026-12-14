@@ -312,12 +312,9 @@ theorem instruction_sound (raw : runOp policy s mem op = .ok out) (shape : slots
     obtain ⟨view,get,more⟩ := Result.bind_ok raw
     obtain ⟨idx,read,more⟩ := Result.bind_ok more
     obtain ⟨_,_,done⟩ := Result.bind_ok more
-    dsimp only at done
-    split at done
-    · cases done; cases ok
-    · rename_i fit
-      simp at fit
-      apply accessed read; rw [bytes_length get]; omega
+    cases done
+    apply accessed read; rw [bytes_length get]
+    exact (of_decide_eq_true ok).1
   · split <;> try simp
     rename_i ok
     obtain ⟨v,live,more⟩ := Result.bind_ok raw
