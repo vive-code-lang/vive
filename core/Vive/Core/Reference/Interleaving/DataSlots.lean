@@ -238,6 +238,21 @@ private def project? (k : DataSlots α) (a : Array α)
 
 @[inline] def rule? (k : DataSlots α) (p : Checked) (q : CheckedProc) (a : Array α) :
     (op : Op) → Option (k.Rule a op)
+  | .equalViews d i j =>
+    if pair : (k.sequence? a[i]! = some (.bytes 1) ∧ k.sequence? a[j]! = some (.bytes 1)) ∨
+        (k.sequence? a[i]! = some .slice ∧ k.sequence? a[j]! = some .slice) then
+      some ⟨k.putWord a d,false,rfl,fun {_ _ slots mem} m h => by
+        have compared : ∃ b, equalViewValues slots mem i j = .ok b := by
+          rcases pair with ⟨l,r⟩ | ⟨l,r⟩
+          · obtain ⟨_,x⟩ := m.sequence (h.slot i) l
+            obtain ⟨_,y⟩ := m.sequence (h.slot j) r
+            simp [equalViewValues,liveAt_iff.mpr x,readByteView_iff.mpr y]
+          · obtain ⟨_,_,_,x,_⟩ := m.sequence (h.slot i) l
+            obtain ⟨_,_,_,y,_⟩ := m.sequence (h.slot j) r
+            simp [equalViewValues,readSlice,liveAt_iff.mpr x,liveAt_iff.mpr y]
+        obtain ⟨b,seen⟩ := compared
+        exact .inl ⟨_,by simp [runOp,seen] <;> rfl,m.putWord h d (if b then 1 else 0)⟩⟩
+    else none
   | .len d i =>
     if kind : (k.sequence? a[i]!).isSome then
       some ⟨k.putWord a d,false,rfl,fun m h => by

@@ -21,16 +21,15 @@ def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLay
     value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
   return value
 
-def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := do
-  match ← liveAt slots a with
-  | .byteView x =>
-    let y ← readByteView slots b
-    if x.length != y.length then return false
+def ByteView.sameBytes (x y : ByteView) (mem : Memory) :=
+  x.length == y.length &&
     let xs := mem.regions[x.region]!
     let ys := mem.regions[y.region]!
-    for i in [:x.length] do
-      if xs[x.start+i]! != ys[y.start+i]! then return false
-    return true
+    x.length.all fun i _ => xs[x.start+i]! == ys[y.start+i]!
+
+def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := do
+  match ← liveAt slots a with
+  | .byteView x => return x.sameBytes (← readByteView slots b) mem
   | .slice cells first stop =>
     let y ← readSlice slots b
     return IndexedBuffer.equalSlices (cells.toSubarray first stop) y equalInteger

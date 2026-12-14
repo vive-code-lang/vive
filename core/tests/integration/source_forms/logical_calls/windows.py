@@ -714,6 +714,22 @@ pub fn caller(edit xs ys:mutbytes, skip:word):word !{spawn}
         assert list(xs) == [17, 3, 31, 19] and list(ys) == [31, 9]
         self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
 
+    def test_workers_compare_both_halves(self):
+        for kind, cell, last in (("bytes", c.c_uint8, 4), ("view<u16>", c.c_uint16, 259), ("word[]", WORD, 4)):
+            fn = self.export(f"""fn equal(a b:{kind}):word
+  return a == b
+pub fn caller(a b:{kind}, n:word):word !{{spawn}}
+  same := a == b
+  invoke parallel equal(a[..n], b[..n], prefix) | equal(a[n..], b[n..], suffix)?
+  return prefix + suffix + same
+""", [c.POINTER(cell), c.c_size_t] * 2 + [WORD])
+            a = (cell * 3)(1, 2, 3)
+            b = (cell * 3)(1, 2, last)
+            assert observe(fn, a, 3, a, 3, 0)[0] == 3
+            assert observe(fn, a, 3, b, 3, 2)[0] == 1
+            assert observe(fn, a, 3, a, 2, 2)[0] == 1
+            self.check_framed("dispatchEntry", "interleaving")
+
     def test_workers_narrow_read_only_ranges(self):
         fn = self.export("""fn indexed(xs:word[], i:word):word
   return xs[i]

@@ -1516,6 +1516,11 @@ Some queries establish stronger or more specific results.
   positive width, every row must fit even when selecting the first.
   At zero width, only the row index must be in range. An invalid
   index can refuse in one worker while its sibling still writes.
+  Workers can also compare byte windows, integer views or integer slices with
+  `==`. In
+  [`test_workers_compare_both_halves`](../tests/integration/source_forms/logical_calls/windows.py),
+  the caller compares both inputs. Each worker then compares its
+  corresponding half, including when a half is empty.
   In [`indexed_pair`](../std/tests/sync/results.vive), the caller reads
   a 16-bit little-endian index at byte offset `pos` and selects a
   record from `rows`. Either lookup can refuse before launch. Each
