@@ -1634,7 +1634,13 @@ Some queries establish stronger or more specific results.
   These individual readers can decline a program
   covered by the more general ownership proof.
 - `scheduler` covers the [common protocol machine](../Vive/Language.lean)
-  and its library laws. `dequeRead` proves which element an admitted
+  and its library laws. An integer or Boolean stored as a Reference word
+  fits a word slot. For example, the [signed minimum](../../surface/tests/numeric/signed/source.vive)
+  projects to a word containing the high bit. The reader evaluates integer
+  operations on two literals and preserves the bits of full-width copies.
+  It declines slots stored as octets. This projection checks the slot kind.
+  The `typing` result covers the declared scalar type.
+  `dequeRead` proves which element an admitted
   indexed or front read returns, including refusal.
 - The [journal proof](../tests/integration/foreign_callback/README.md#journal-writes-before-acknowledgement)
   uses the replies to a particular invocation. Acknowledgement requires

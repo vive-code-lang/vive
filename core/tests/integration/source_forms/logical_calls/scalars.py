@@ -227,6 +227,16 @@ pub fn caller [wrapping] (x:word) -> below stepped raw:word
         self.source.write_text(source.replace("-word(1)", "-1"))
         self.assert_rejected([VIVE, "check", self.source], "literal -1 is outside word")
 
+    def test_scheduler_keeps_signed_word_results(self):
+        fn = self.export("""pub type Key = i64
+pub fn caller(id:Key) -> echoed:Key least:Key ready:bool
+  echoed = id
+  least = -9223372036854775808
+  ready = true
+""", [c.c_int64])
+        assert observe(fn, -19) == (2**64 - 19, 2**63, 1)
+        self.check_framed("scheduler")
+
     def test_static_integer_width(self):
         source = """pub fn caller() -> low stride signed:word
   static byte := u8(255) +% 1

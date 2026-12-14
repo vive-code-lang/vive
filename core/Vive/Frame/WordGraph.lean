@@ -36,9 +36,11 @@ open Core
 private def boundaries (p : Proc) : Result (Standard.Ctx × Standard.Ctx × Standard.Ctx) := do
   let slots ← p.args.mapM fun s => do
     let kind ← match s.ty with
-      | .word => pure System.Kind.word
+      | .word | .boolean => pure System.Kind.word
       | .owner => pure System.Kind.owner
-      | _ => throw s!"slot '{s.name}' has type {s.ty.spelling}, outside the scheduler's word and owner rows"
+      | ty =>
+        if ty.intDomain?.any (· != .octet) then pure System.Kind.word
+        else throw s!"slot '{s.name}' has type {s.ty.spelling}, outside the scheduler's word and owner rows"
     return (s,kind)
   let row := fun (live : Slot → Bool) =>
     slots.map fun (s,kind) => if live s then kind else .vacant
@@ -55,6 +57,14 @@ private def operation (p : Proc) : Op → Option Standard.Op
   | .bank op => some (.inl (.system op.model))
   | .clear i => system (.clear i)
   | .set dst a => system (.set dst a)
+  | .scalar dst (.integer op (.lit x) (.lit y)) => do
+    system (.set dst (.lit (← op.eval x y)))
+  | .scalar dst (.integer op src (.lit _)) => do
+    -- At width 64 both canonicalizations preserve every bit, including the sign.
+    guard ((op.fn matches .set | .bits) && op.src.width == .u64 && op.dst.rep.width == .u64)
+    system (.set dst src)
+  | .scalar dst (.boolSet b) => system (.set dst (.lit (if b then 1 else 0)))
+  | .scalar dst (.copy src) | .scalar dst (.wordOfBool src) => system (.set dst (.reg src))
   | .countZeros .low dst a => system (.ctz dst a)
   | .bin f dst a b => system (.bin f dst a b)
   | .cmp f a b => system (.test f a b)
