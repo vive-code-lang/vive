@@ -13,7 +13,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
   let scope := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
-    ⟨s.cursor.placeNames.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
+    ⟨s.cursor.placeNames.toArray,s.bindings,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
   let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := enclosing.inputs shadow storage aliases (b.groups? s.calls s.signature.entry)
   let h := capturedLoans h fields
   let sig := h.declaration.procedure.get!.frame
@@ -34,7 +34,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     editor?, blockValue? := editor?.map fun _ => .resident
     reserved := s.reserved.union outer, logical
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
-    cursor := {s.cursor with tokens, pos := 0, placeNames := scope.union lexical, fieldNames := {},
+    cursor := {s.cursor with tokens, pos := 0, placeNames := lexical.union scope, fieldNames := {},
                              placeVisible := calls.placeVisible}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
@@ -50,7 +50,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
   let (_,compiled) ← liftM <| Pass.finish run child.physicalBindings
   let modes := captures.modes s.calls s.file compiled.captures
   let used := captures.all.filterMap fun x => modes[x.name]?.map fun m => {x with mode := m}
-  return (h,compiled,used.toList)
+  return (h,compiled,captures.inOrder used)
 
 private def lexical (t : Token) (target : String) (c : Callable) (frame : Source.Signature) (captures : List Capture)
     (moveAll : Bool) : Compile Unit := do

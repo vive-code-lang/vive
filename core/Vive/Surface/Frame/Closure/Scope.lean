@@ -202,8 +202,8 @@ def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes :
   return {calls with workerFormals := names}
 
 structure Enclosing where
-  visible : List String
-  binding : String → String
+  visible : Array String
+  bindings : Std.HashMap String String
   path : String → String
   fields : NamedPlaces
   projected : Std.HashMap String String
@@ -214,6 +214,11 @@ structure Enclosing where
 structure Candidates where
   all : Array Capture := #[]
   groups : Array Capture := #[]
+  ordered : Bool := false
+
+/-- Direct captures need a stable order only when the worker uses them. -/
+def Candidates.inOrder (cs : Candidates) (xs : Array Capture) : List Capture :=
+  (if cs.ordered then xs else xs.qsort fun a b => a.name < b.name).toList
 
 structure Inputs where
   visible : Std.HashSet String
@@ -262,30 +267,27 @@ def Candidates.modes (cs : Candidates) (s : Callables) (file : Option String)
 def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List String)
     (aliases : List (String × NamedPlace) := []) (declared? : Option (List Capture) := none) : Inputs := Id.run do
   let shadow := fun key => hide key || aliases.any (·.1 == key)
-  let size := s.visible.length + (declared?.getD []).length
-  let mut captures : Array Capture := .mkEmpty size
-  let mut names : Std.HashMap String String := .emptyWithCapacity size
-  let mut visible : Std.HashSet String := .emptyWithCapacity size
+  let size := s.visible.size + (declared?.getD []).length
   let grouped := declared?.any fun gs => !gs.isEmpty || s.visible.any (Source.hasMarker · '%')
+  let mut captures : Array Capture := .mkEmpty size
+  let mut visible : Std.HashSet String := .emptyWithCapacity size
   let mut groups := #[]
   let mut renamed := #[]
-  for name in s.visible do
+  for name in (if grouped then s.visible.qsort (· < ·) else s.visible) do
     if shadow name || s.fields.contains name then continue
     let marker := Source.hasMarker name '%'
     if marker && !grouped then continue
-    let actual := s.binding name
+    let actual := s.bindings.getD name name
     let some ty := s.types[actual]? | continue
     -- A public group member and its lexical shadow need distinct slots.
     let key := if grouped && actual != name && actual != SourceSlots.operandName name then
       Identifier.privatePrefix ++ captureName renamed.size (fun k => s.types.contains (Identifier.privatePrefix ++ k))
       else name
     if key != name then renamed := renamed.push (name,NamedPlace.mk ty actual [] [])
-    names := names.insert actual key
     visible := visible.insert key
     let c := Capture.mk key actual (if ty.isEmpty then "word" else ty) .read
     if marker then groups := groups.push c else captures := captures.push c
   for g in declared?.getD [] do
-    names := names.insert g.actual g.name
     visible := visible.insert g.name
     groups := groups.push g
   let mut outer := visible
@@ -294,7 +296,17 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   let projected := s.projected.toList ++ members.map fun name => (name,name)
   let fields := renamed.toList ++ (s.fields.toList.filter (!shadow ·.1)).map fun (key,path) =>
     (key,captureOwner path s.path storage)
+  for (f,_) in s.calls do
+    if privateName f then visible := visible.insert f
   let hidden := s.calls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
+  -- Earlier workers can reuse their operands while the same names are visible.
+  if !grouped && fields.isEmpty && projected.isEmpty &&
+      (hidden.isEmpty || (s.bindings.isEmpty && hidden.all outer.contains)) then
+    return ⟨visible,{all := captures},outer,s.calls,aliases,{}⟩
+  -- Give aliases and shadowed backing places stable lexical identities.
+  unless grouped do captures := captures.qsort fun a b => a.name < b.name
+  let mut names : Std.HashMap String String := .emptyWithCapacity size
+  for c in captures ++ groups do names := names.insert c.actual c.name
   for actual in hidden ++ fields.flatMap (·.2.inputs) ++ projected.map Prod.snd do
     unless names.contains actual do
       -- Fragment locals have numeric addresses. Hidden backing places
@@ -307,7 +319,6 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   for (f,call) in s.calls do
     let actuals := call.actuals.map fun (name,mode) => (SourceSlots.operandName (names.get! name),mode)
     calls := calls.insert f {call with actuals}
-    if privateName f then visible := visible.insert f
   let fields := fields.map fun (key,path) => (key,path.capture names.get!)
   let mut projections := {}
   for (member,actual) in projected do
@@ -316,7 +327,7 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
     outer := outer.erase parent
     projections := projections.insert (".".intercalate (parent::fields)) (names.get! actual)
   -- Groups expand after all individual captures, keeping their read-only indices.
-  return ⟨visible,⟨captures ++ groups,groups⟩,outer,calls,aliases ++ fields,projections⟩
+  return ⟨visible,⟨captures ++ groups,groups,true⟩,outer,calls,aliases ++ fields,projections⟩
 
 /-- Convert the inferred enclosing operands into a region driver with the
     worker's original exits. The resident itself remains live on both. -/
