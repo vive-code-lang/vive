@@ -70,8 +70,8 @@ def trailingDefaults (site : Token) (ps : List Parameter) : Parse Unit :=
     fun p => s!"required result '{p.name}' follows a default"
 
 def validate (s : Schema) (site : Token) : Parse Unit := do
-  let roots := Std.HashSet.ofList (s.inputs.filterMap (·.inputPath.head?))
-  each site s.added (fun p => !roots.contains p.name) fun p => s!"duplicate input name '{p.name}'"
+  Analysis.withMembers s.added.length (s.inputs.filterMap (·.inputPath.head?)) fun roots =>
+    each site s.added (fun p => !roots p.name) fun p => s!"duplicate input name '{p.name}'"
   trailingDefaults site s.outputs
   each site s.outputs s.successFits fun x => s!"success result '{label s x.name}' must match a result place or a taken input"
   each site s.errors s.failureFits fun x => s!"conflicting failure type for '{label s x.name}'"
@@ -79,8 +79,8 @@ def validate (s : Schema) (site : Token) : Parse Unit := do
   distinctNames site "success output" (s.outputs.map Parameter.name)
   distinctNames site "failure place" s.failure
   if s.failure.isEmpty then return
-  let allowed := Std.HashSet.ofList s.allowed
-  each site s.failure allowed.contains fun f => s!"unknown or already retained failure place '{label s f}'"
+  Analysis.withMembers s.failure.length s.allowed fun allowed =>
+    each site s.failure allowed fun f => s!"unknown or already retained failure place '{label s f}'"
 
 /-- Bind a loan to the nearest enclosing group that declares its source.
     Keep the written name when no group matches so it goes through the

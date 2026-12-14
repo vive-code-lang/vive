@@ -86,7 +86,7 @@ private theorem distinct_iff : Reads (Schema.distinctNames site kind names) s u 
 
 theorem validate_iff : Reads (Schema.validate p site) s u t ↔ Legal p ∧ s = t := by
   cases u
-  simp [Schema.validate,Schema.trailingDefaults,Std.HashSet.contains_ofList,each_iff,reads_ite,success_iff,distinct_iff,and_assoc,exists_and_left]
+  simp [Schema.validate,Schema.trailingDefaults,Vive.Analysis.withMembers,each_iff,reads_ite,success_iff,distinct_iff,and_assoc,exists_and_left]
   have returned : (p.failure = [] ∧ s = t ∨
       p.failure ≠ [] ∧ (∀ f ∈ p.failure, f ∈ p.allowed) ∧ s = t) ↔
       (∀ f ∈ p.failure, f ∈ p.allowed) ∧ s = t := by
