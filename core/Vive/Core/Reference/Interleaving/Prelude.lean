@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result.Bind
-import Vive.Core.Span
 import Vive.Core.Reference.Interleaving.Transfers
 import Vive.Core.Reference.Interleaving.Objects
 
@@ -80,9 +79,8 @@ def Shape.writable (a : Shape) := a matches .bytes _ true _
 def Shape.holds (o : Frames) : Shape → Option Value → Prop
   | .empty, v => v = none
   | .value d, v => ∃ x, v = some x ∧ d.accepts x
-  | .reference d, v => ∃ x, v = some (.reference x) ∧ d.accepts x
-  | .slice d, v => ∃ xs lo hi, v = some (.slice xs lo hi) ∧
-      ∀ (i : Nat) x, (xs.toSubarray lo hi)[i]? = some x → d.accepts x
+  | .reference d, v => d.borrowed v
+  | .slice d, v => d.sliced v
   | .bytes i w n, v => ∃ x, v = some (.byteView x) ∧ Bounded o i w n x
   | .span, v => ∃ xs, v = some (.span xs)
   | .owner, v => ∃ id xs, v = some (.owner id xs)
@@ -106,47 +104,21 @@ theorem Shape.holds.grow (h : Shape.holds o a v) (more : o <+: after) : Shape.ho
 theorem Fit.grow (fit : Fit o a s) (more : o <+: after) : Fit after a s :=
   ⟨fit.size,fun i => (fit.slot i).grow more⟩
 
-private theorem Fit.put (h : Fit o a s) (i : Nat) (ok : shape.holds o value) :
-    Fit o (a.set! i shape) (s.set! i value) :=
-  SlotRelation.put h i ok
+@[inline] def Shape.capture? (c : Shape) :=
+  match c with
+  | .span | .bytes .. => some c
+  | _ => none
 
-private def localShape (a : Shapes) (slot : Slot) :=
-  match slot.byteSource with
-  | some (.input i) => a[i]!
-  | _ => Shape.empty
-
-def initialized (q : CheckedProc) (a : Shapes) := q.decl.locals.all fun slot =>
-  match slot.byteSource with
-  | some (.input i) => a[i]!.origin?.isSome || a[i]! == .span
-  | none => true
-  | some (.literal _) => false
-
-def locals (q : CheckedProc) (a : Shapes) := a ++ q.decl.locals.toArray.map (localShape a)
+abbrev initialized := Copies.known Shape.capture?
+abbrev locals := Copies.locals Shape.capture? .empty
 
 theorem Fit.enter (h : Fit o a s) (valid : initialized q a) :
     Fit o (locals q a) (entrySlots q s) := by
-  apply SlotRelation.enter h q (localShape a)
-  intro value declared
-  have legal := List.all_eq_true.mp valid value declared
-  unfold localShape initialLocal
-  cases chosen : value.byteSource with
-  | none => rfl
-  | some source =>
-    cases source with
-    | literal _ => simp_all
-    | input j =>
-      have shape := h.slot j
-      have value : initialView s (.input j) = s[j]! := by
-        cases ty : a[j]! <;> simp [chosen,ty,Shape.origin?] at legal
-        all_goals
-          rw [ty] at shape
-          first | obtain ⟨v,stored,_⟩ := shape | obtain ⟨v,stored⟩ := shape
-          rw [initialView,← CallInventory.value_eq_join,stored]; rfl
-      simpa [value] using shape
-
-theorem Fit.gather (h : Fit o a s) (xs : List Nat) :
-    Fit o (gatherArgs a xs) (gatherArgs s xs) :=
-  SlotRelation.gather h xs
+  apply Copies.enter Shape.capture? (blank := .empty) h valid rfl
+  intro c v dst held copy
+  cases c <;> cases copy
+  case span => obtain ⟨_,rfl⟩ := held; exact ⟨_,rfl⟩
+  case bytes => obtain ⟨_,rfl,within⟩ := held; exact ⟨_,rfl,within⟩
 
 def Fits (i : Nat) : Shape → Cell → Prop
   | .empty, .empty => True
@@ -177,7 +149,7 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
   · cases h; exact ⟨rfl,ok⟩
   · cases h; exact ⟨rfl,ok⟩
   · obtain ⟨rfl,paths⟩ := h
-    obtain ⟨v,hv,valid⟩ := ok
+    obtain ⟨v,hv,valid⟩ := Data.target ok
     exact ⟨_,hv,rfl,Data.fields valid paths⟩
   · obtain ⟨rfl,paths⟩ := h
     obtain ⟨xs,lo,hi,hv,valid⟩ := ok
@@ -208,19 +180,6 @@ theorem Receives.widths (ok : Receives p f a) : Interleaving.widths (inputs p f)
   · simp only [Interleaving.widths,strides,getElem!_neg a i inside,getElem!_neg (inputs p f) i (ok.1.symm ▸ inside)]
     rfl
 
-def Captures (c : Arm p arm) (a : Shapes) : Prop := Receives p c.proc (gatherArgs a arm.slots)
-
-instance (c : Arm p arm) (a : Shapes) : Decidable (Captures c a) := by unfold Captures; infer_instance
-
-theorem Fit.captures {c : Arm p arm} (h : Fit o a s) (ok : Captures c a) :
-    Realizes (Interleaving.gather s arm) (inputs p c.proc) (Interleaving.gather s arm) :=
-  (h.gather _).receives ok
-
-theorem Captures.widths {c : Arm p arm} (ok : Captures c a) : Widths.passed (strides a) arm.slots c.widths := by
-  intro i hi
-  rw [Arm.widths,Receives.widths ok]
-  simp only [strides,gatherArgs_value a arm.slots (List.getElem?_eq_getElem hi)]
-
 def Shape.separate : Shape → Shape → Prop
   | .bytes left _ _, .bytes right _ _ => ∃ x ∈ left, ∃ y ∈ right, x.frame = y.frame ∧ (x.slot ≠ y.slot ∨ x.coordinate.separate y.coordinate)
   | _, _ => True
@@ -229,11 +188,27 @@ instance (x y) : Decidable (Shape.separate x y) := by unfold Shape.separate; spl
 
 /-- A writer needs permission at every enclosing range. Two captures
     may use separate inputs or disjoint fields of one input. -/
-def Permitted (q : Proc) (row : Shapes) (xs : List Nat) : Prop :=
-  ∀ i ∈ xs, Hosted.editable q i → row[i]!.origin?.isSome = true →
-    row[i]!.writable = true ∧ ∀ j ∈ xs, i ≠ j → row[i]!.separate row[j]!
+def Permitted (target : Proc) (row : Shapes) (xs peers : List Nat) : Prop :=
+  ∀ arg : Fin xs.length, let i := xs[arg]
+    Hosted.editable target arg → row[i]!.origin?.isSome = true →
+      row[i]!.writable = true ∧ ∀ j ∈ peers, i ≠ j → row[i]!.separate row[j]!
 
-instance (q row xs) : Decidable (Permitted q row xs) := by unfold Permitted; infer_instance
+instance (d row xs peers) : Decidable (Permitted d row xs peers) := by
+  unfold Permitted; infer_instance
+
+def Captures (c : Arm p arm) (row : Shapes) (peers : List Nat) : Prop :=
+  Receives p c.proc (gatherArgs row arm.slots) ∧ Permitted c.proc.decl row arm.slots peers
+
+instance (c : Arm p arm) (row xs) : Decidable (Captures c row xs) := by unfold Captures; infer_instance
+
+abbrev Dispatch (c : Interleaving.Certificate p q pc) (row : Shapes) :=
+  let xs := c.site.left.slots ++ c.site.right.slots
+  row.size = q.decl.slots.length ∧ Captures c.left row xs ∧ Captures c.right row xs
+
+theorem Captures.widths {c : Arm p arm} (ok : Captures c a xs) : Widths.passed (strides a) arm.slots c.widths := by
+  intro i hi
+  rw [Arm.widths,Receives.widths ok.1]
+  simp only [strides,gatherArgs_value a arm.slots (List.getElem?_eq_getElem hi)]
 
 theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
     ∃ roots w n, shape = .bytes roots w n ∧ Bounded o roots w n v := by
@@ -243,7 +218,7 @@ theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
     obtain ⟨x,eq,value⟩ := used
     cases eq
     cases Data.shape value
-  | reference => obtain ⟨_,eq,_⟩ := used; cases eq
+  | reference => contradiction
   | slice => obtain ⟨_,_,_,eq,_⟩ := used; cases eq
   | bytes =>
     obtain ⟨_,eq,within⟩ := used
@@ -267,42 +242,44 @@ theorem Fit.view (h : Fit o a s) (view : a[i]!.origin?.isSome) :
   exact ⟨v,held,by simp [readByteView,held],
     fun child part => ⟨child,rfl,bounds.narrow (extent_within _ part)⟩⟩
 
-theorem Fit.valid (h : Fit o a s) (safe : Frames.valid o m) (allowed : Permitted d a xs) :
-    Backed (strides a) s m ∧ ExclusiveOn (strides a) d s xs := by
-  constructor
-  · intro i v byte
-    obtain ⟨roots,_,_,shape,known⟩ := h.origin byte
-    simp only [strides,shape,Shape.width]
-    obtain ⟨pos,member⟩ := List.exists_mem_of_ne_nil roots known.1
-    obtain ⟨f,_,frame,held,within,_⟩ := known.2 pos member
-    exact within.backed ((safe f (List.mem_of_getElem? frame)).1 _ _ held)
-  · intro i hi j hj x y neq mutable vx vy region offset lhit rhit
-    obtain ⟨_,edit,n,ref,l⟩ := h.origin vx
-    obtain ⟨_,_,_,other,r⟩ := h.origin vy
-    simp only [strides,other,Shape.width] at rhit
-    obtain ⟨right,alone⟩ := allowed i hi mutable (by simp [ref,Shape.origin?])
-    have editable : edit = true := by cases edit <;> simp_all [Shape.writable]
-    have apart := alone j hj neq
-    rw [ref,other] at apart
-    obtain ⟨u,hu,v,hv,same,distinct⟩ := apart
-    obtain ⟨f,_,frame,left,within,grant,lpos⟩ := l.2 u hu
-    obtain ⟨_,_,frame',right',extent',_,rpos⟩ := r.2 v hv
-    rw [←same,frame] at frame'
-    cases frame'
-    have mutable := grant editable
-    simp only [strides,ref,Shape.width] at lhit
-    by_cases sameSlot : u.slot = v.slot
-    · rw [←sameSlot,left] at right'
-      cases right'
-      exact Coordinate.apart (distinct.resolve_left (fun neq => neq sameSlot)) lpos rpos lhit rhit
-    exact (safe f (List.mem_of_getElem? frame)).2 _ _ _ _ sameSlot mutable left right' _ _
-      (lhit.inside within) (rhit.inside extent')
+theorem Fit.backed (h : Fit o a s) (safe : Frames.valid o m) : Backed (strides a) s m := by
+  intro i v byte
+  obtain ⟨roots,_,_,shape,known⟩ := h.origin byte
+  simp only [strides,shape,Shape.width]
+  obtain ⟨pos,member⟩ := List.exists_mem_of_ne_nil roots known.1
+  obtain ⟨f,_,frame,held,within,_⟩ := known.2 pos member
+  exact within.backed ((safe f (List.mem_of_getElem? frame)).1 _ _ held)
+
+theorem Fit.exclusive (h : Fit o a s) (safe : Frames.valid o m)
+    (allowed : Permitted d a xs peers) : ExclusiveOn (strides a) d s xs peers := by
+  intro i j hj x y neq mutable vx vy region offset lhit rhit
+  obtain ⟨_,edit,n,ref,l⟩ := h.origin vx
+  obtain ⟨_,_,_,other,r⟩ := h.origin vy
+  simp only [strides,other,Shape.width] at rhit
+  obtain ⟨right,alone⟩ := allowed i mutable (by rw [ref]; rfl)
+  have editable : edit = true := by cases edit <;> simp_all [Shape.writable]
+  have apart := alone j hj neq
+  rw [ref,other] at apart
+  obtain ⟨u,hu,v,hv,same,distinct⟩ := apart
+  obtain ⟨f,_,frame,left,within,grant,lpos⟩ := l.2 u hu
+  obtain ⟨_,_,frame',right',extent',_,rpos⟩ := r.2 v hv
+  rw [←same,frame] at frame'
+  cases frame'
+  have mutable := grant editable
+  simp only [strides,ref,Shape.width] at lhit
+  by_cases sameSlot : u.slot = v.slot
+  · rw [←sameSlot,left] at right'
+    cases right'
+    exact Coordinate.apart (distinct.resolve_left (fun neq => neq sameSlot)) lpos rpos lhit rhit
+  exact (safe f (List.mem_of_getElem? frame)).2 _ _ _ _ sameSlot mutable left right' _ _
+    (lhit.inside within) (rhit.inside extent')
 
 theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Frames.valid o m)
-    (allowed : Permitted q.decl a (c.site.left.slots ++ c.site.right.slots))
-    (left : Captures c.left a) (right : Captures c.right a) : Inputs c s m := by
-  obtain ⟨fit,apart⟩ := h.valid safe allowed
-  exact Inputs.ofCaller fit left.widths right.widths apart (h.captures left) (h.captures right)
+    (ready : Dispatch c a) : Inputs c s m := by
+  obtain ⟨_,left,right⟩ := ready
+  exact Inputs.ofCaller (h.backed safe) left.widths right.widths
+    (h.exclusive safe left.2) (h.exclusive safe right.2)
+    (Fit.receives (h.gather _) left.1) (Fit.receives (h.gather _) right.1)
 
 def signature (p : Checked) (d : Proc) : Option Shapes := do
   let shapes ← d.args.zipIdx.mapM fun (slot,i) =>
@@ -330,6 +307,13 @@ def Shape.slots : DataSlots Shape where
   ref := .reference
   data? | .value d => some d | _ => none
   select | .reference d, path => d.field path | _, _ => none
+  discard c := c matches .value .. | .bytes ..
+  whole? c := match c with
+    | .span | .owner | .bytes .. | .slice .. => some c
+    | _ => none
+  span := .span
+  subslice | .reference d => .slice d | _ => .empty
+  item | .slice d => .reference d | _ => .empty
   sequence? | .span | .owner => some .words | .bytes _ _ n => some (.bytes n) | .slice .. => some .slice | _ => none
   field c op n := match c with
     | .bytes roots edit _ => .bytes (roots.advance (Coordinate.ofOp op)) edit n
@@ -343,14 +327,26 @@ theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
     cases c <;> cases data
     exact seen
   write := fun valid => ⟨_,rfl,valid⟩
-  borrow := fun valid => ⟨_,rfl,valid⟩
+  borrow := fun valid => valid
+  discard := by
+    intro c v m held ok
+    cases c <;> try contradiction
+    case value => obtain ⟨x,live,data⟩ := held; exact ⟨x,live,Data.release data⟩
+    case bytes => obtain ⟨_,live,_⟩ := held; exact ⟨_,live,by simp [Reference.release]⟩
+  whole := by
+    intro c v d held kind
+    cases c <;> cases kind <;> exact ⟨rfl,held⟩
+  array := fun _ _ _ _ items => ⟨_,_,_,rfl,items⟩
+  span := fun xs => ⟨xs,rfl⟩
   sequence := by
     intro c v t seen kind
     cases c <;> cases kind
     case span => exact .inl seen
     case owner => exact .inr seen
     case bytes => obtain ⟨_,held,_⟩ := seen; exact ⟨_,held⟩
-    case slice => obtain ⟨_,_,_,held,_⟩ := seen; exact ⟨_,_,_,held⟩
+    case slice =>
+      obtain ⟨xs,lo,hi,loc,each⟩ := seen
+      exact ⟨xs,lo,hi,loc,each,fun _ _ _ items => ⟨_,_,_,rfl,items⟩⟩
   field := by
     intro c parent child width n op live kind inside place
     cases c <;> cases kind
@@ -360,70 +356,16 @@ theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
   target := by
     intro c v path t seen hit
     cases c <;> try contradiction
-    obtain ⟨_,held,ok⟩ := seen
+    obtain ⟨_,held,ok⟩ := Data.target seen
     exact ⟨_,held,Data.project ok hit⟩
   occupied := by
     intro c v seen
-    cases c <;> simp [Shape.holds] at seen <;> simp [Shape.slots]
+    cases c <;> simp [Shape.holds,Data.sliced,Data.borrowed] at seen <;> simp [Shape.slots]
     all_goals cases v <;> simp_all
 
 def word (a : Shapes) (x : Arg) := decide (Shape.slots.word a x)
 
 theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v :=
   ((Shape.models o).scalars h).word (of_decide_eq_true valid)
-
-/-- An instruction before dispatch. Refusal preserves the incoming slots. -/
-structure Setup (row : Shapes) (op : Op) (next : Shapes) (refuses : Bool) : Prop where
-  serial : CallTree.serial op
-  sound : ∀ {o s policy m}, Fit o row s →
-    (∃ out, runOp policy s m op = .ok ⟨true,out,m⟩ ∧ Fit o next out) ∨
-    (refuses = true ∧ runOp policy s m op = .ok ⟨false,s,m⟩)
-
-@[inline] private def Setup.data (rule : Shape.slots.Rule a op) :
-    {next : Shapes × Bool // Setup a op next.1 next.2} :=
-  ⟨(rule.next,rule.mayRefuse),rule.serial,fun h => rule.sound (Shape.models _) h⟩
-
-def setup? (p : Checked) (q : CheckedProc) (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
-  | .openSpan d i x y =>
-    if args : Shape.slots.sequence? a[i]! = some .words ∧ word a x ∧ word a y then
-      some ⟨(a.set! d .span,true),⟨rfl,fun h => by
-        obtain ⟨xs,seen⟩ := (Shape.models _).words h args.1
-        obtain ⟨offset,first⟩ := h.word args.2.1
-        obtain ⟨n,size⟩ := h.word args.2.2
-        cases cut : Span.project xs offset.toNat n.toNat
-        · exact .inr ⟨rfl,by simp [runOp,seen,first,size,cut]⟩
-        · exact .inl ⟨_,by simp [runOp,seen,first,size,cut] <;> rfl,h.put d ⟨_,rfl⟩⟩⟩⟩
-    else none
-  | .openSlice d i x y => match kind : a[i]! with
-    | .slice t =>
-      if args : word a x ∧ word a y then
-        some ⟨(a.set! d (.slice t),true),⟨rfl,fun h => by
-          have source := h.slot i
-          rw [kind] at source
-          obtain ⟨xs,lo,hi,hv,valid⟩ := source
-          obtain ⟨offset,first⟩ := h.word args.1
-          obtain ⟨n,size⟩ := h.word args.2
-          cases cut : Span.project (xs.toSubarray lo hi) offset.toNat n.toNat
-          · exact .inr ⟨rfl,by simp [runOp,liveAt_iff.mpr hv,first,size,cut]⟩
-          · refine .inl ⟨_,by simp [runOp,liveAt_iff.mpr hv,first,size,cut] <;> rfl,
-              h.put d ⟨_,_,_,rfl,?_⟩⟩
-            intro pos v seen
-            rw [Span.restore_endpoints,Span.read_project cut] at seen
-            split at seen <;> first | exact valid _ _ seen | contradiction⟩⟩
-      else none
-    | _ => none
-  | .object (.reborrow d i) =>
-    if kind : (Shape.slots.sequence? a[i]!).isSome then
-      some ⟨(a.set! d a[i]!,false),⟨rfl,fun h => by
-        obtain ⟨v,live,same,_⟩ := (Shape.models _).descriptor h kind
-        exact .inl ⟨_,by simp [runOp,objectOp,liveAt_iff.mpr live,same] <;> rfl,h.put d (live ▸ h.slot i)⟩⟩⟩
-    else none
-  | .drop i =>
-    if kind : a[i]!.origin?.isSome then
-      some ⟨(a.set! i .empty,false),⟨rfl,fun h => by
-        obtain ⟨v,held,_,_⟩ := h.view kind
-        exact .inl ⟨_,by simp [runOp,held,Reference.release] <;> rfl,h.put i rfl⟩⟩⟩
-    else (Shape.slots.rule? p q a (.drop i)).map Setup.data
-  | op => (Shape.slots.rule? p q a op).map Setup.data
 
 end Vive.Core.Reference.Interleaving.Entry

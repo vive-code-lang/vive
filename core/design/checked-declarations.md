@@ -1560,6 +1560,17 @@ Some queries establish stronger or more specific results.
   on two word spans and the end of the first loan if the second fails.
   In `two_terms`, it checks the packed cell count and each subrange
   of the incoming typed slice. Each selected element retains its type.
+  The same [rules](../Vive/Core/Reference/Interleaving/DataSlots.lean)
+  follow read-only ranges before launch and inside a worker. In
+  [`test_workers_narrow_read_only_ranges`](../tests/integration/source_forms/logical_calls/windows.py)
+  one worker slices a slice again and calls a reader. Its element
+  still belongs to the original input. The other worker reads from
+  a word span and a local fixed array. An out-of-range cut or
+  index can refuse without modifying the inputs.
+  The entry check uses each helper or worker’s access to its arguments.
+  [Two workers](../tests/integration/source_forms/logical_calls/windows.py)
+  can read a mutable input and its suffix even when one of them writes
+  to a separate output.
   In `four_words`, each worker lends its span to two nested readers.
   Both readers retain the original input, and only one descriptor
   carries the obligation to return it.

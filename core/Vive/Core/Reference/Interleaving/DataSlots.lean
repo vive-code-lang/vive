@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result.Bind
+import Vive.Core.Span
 import Vive.Core.Reference.Primitive.Words
 import Vive.Core.Reference.Interleaving.Scalars
 import Vive.Core.Reference.Refusal
@@ -14,11 +15,6 @@ inductive Sequence where
   | words | bytes (width : Nat) | slice
   deriving DecidableEq
 
-def Sequence.holds : Sequence → Option Value → Prop
-  | .words, v => (∃ xs, v = some (.span xs)) ∨ ∃ id xs, v = some (.owner id xs)
-  | .bytes _, v => ∃ x, v = some (.byteView x)
-  | .slice, v => ∃ xs lo hi, v = some (.slice xs lo hi)
-
 /-- The caller tracks input origins and the worker tracks unique holders.
     They share the rules for data, sequences and projected byte windows. -/
 structure DataSlots (α : Type) where
@@ -28,10 +24,24 @@ structure DataSlots (α : Type) where
   data? : α → Option Entry.Data
   present : α → Bool
   select : α → List Nat → Option Entry.Data
+  discard : α → Bool
+  whole? : α → Option α
+  span : α
+  subslice : α → α
+  item : α → α
   sequence? : α → Option Sequence
   field : α → Op → Nat → α
 
 namespace DataSlots
+def Residents (rel : α → Option Value → Prop) (item : α) (xs : Subarray Value) :=
+  ∀ (index : Nat) v, xs[index]? = some v → rel item (some (.reference v))
+
+private theorem Residents.project {item : α} (all : Residents rel item xs) (cut : Span.project xs lo n = some child) :
+    Residents rel item (child.array.toSubarray child.start child.stop) := by
+  intro i x at_
+  rw [Span.restore_endpoints,Span.read_project cut] at at_
+  split at at_ <;> first | exact all _ _ at_ | contradiction
+
 variable {α : Type} [Inhabited α] (k : DataSlots α)
 
 def projected (c : α) (via : Bool) (path : List Nat) : Option Entry.Data :=
@@ -47,12 +57,25 @@ def clear (a : Array α) (ids : List Nat) := ids.foldl (fun row i => row.set! i 
 def unpack (a : Array α) (dst : List Nat) (ds : List Entry.Data) :=
   (dst.zip ds).foldl (fun row (i,d) => row.set! i (k.value d)) a
 
+def BuildsSlice (rel : α → Option Value → Prop) (elem : α) :=
+  ∀ xs lo hi, Residents rel elem (xs.toSubarray lo hi) → rel (k.subslice elem) (some (.slice xs lo hi))
+
+def Contents (rel : α → Option Value → Prop) (c : α) : Sequence → Option Value → Prop
+  | .words, v => (∃ xs, v = some (.span xs)) ∨ (∃ id xs, v = some (.owner id xs))
+  | .bytes _, v => ∃ x, v = some (.byteView x)
+  | .slice, v =>
+    ∃ xs lo hi, v = some (.slice xs lo hi) ∧ Residents rel (k.item c) (xs.toSubarray lo hi) ∧ k.BuildsSlice rel (k.item c)
+
 structure Models (rel : α → Option Value → Prop) : Prop where
   vacant : rel k.empty none
   write : ∀ {d x}, d.accepts x → rel (k.value d) (some x)
   borrow : ∀ {d x}, d.accepts x → rel (k.ref d) (some (.reference x))
   read : ∀ {c v d}, rel c v → k.data? c = some d → ∃ x, v = some x ∧ d.accepts x
-  sequence : ∀ {c v t}, rel c v → k.sequence? c = some t → t.holds v
+  discard : ∀ {c v m}, rel c v → k.discard c → ∃ x, v = some x ∧ Reference.release x m = m
+  whole : ∀ {c v d}, rel c v → k.whole? c = some d → (k.sequence? c).isSome ∧ rel d v
+  array : ∀ d, k.BuildsSlice rel (k.ref d)
+  span : ∀ xs, rel k.span (some (.span xs))
+  sequence : ∀ {c v t}, rel c v → k.sequence? c = some t → k.Contents rel c t v
   field : ∀ {c parent child width n op}, rel c (some (.byteView parent)) → k.sequence? c = some (.bytes width) →
     ByteOrigin.Within (extent width parent) (extent n child) → (Coordinate.ofOp op).valid parent.start (extent n child) →
     rel (k.field c op n) (some (.byteView child))
@@ -84,7 +107,7 @@ theorem Models.descriptor {i : Nat} (m : k.Models rel) (h : SlotRelation rel a s
   cases t with
   | words => rcases held with ⟨xs,seen⟩ | ⟨_,xs,seen⟩ <;> exact ⟨_,seen,rfl,xs.size,by rw [readLength,liveAt_iff.mpr seen]; rfl⟩
   | bytes => obtain ⟨v,seen⟩ := held; exact ⟨_,seen,rfl,v.length,by rw [readLength,liveAt_iff.mpr seen]; rfl⟩
-  | slice => obtain ⟨_,lo,hi,seen⟩ := held; exact ⟨_,seen,rfl,hi-lo,by rw [readLength,liveAt_iff.mpr seen]; rfl⟩
+  | slice => obtain ⟨_,lo,hi,seen,_⟩ := held; exact ⟨_,seen,rfl,hi-lo,by rw [readLength,liveAt_iff.mpr seen]; rfl⟩
 
 theorem Models.scalars (m : k.Models rel) (h : SlotRelation rel a s) :
     Scalar.Readable (fun i => k.scalar? a[i]!) s := by
@@ -149,6 +172,39 @@ private theorem Models.contents (m : k.Models rel) (h : SlotRelation rel a s) (p
     obtain ⟨v,loc,ok⟩ := m.read (h.slot i) here
     exact ⟨v,.inl (liveAt_iff.mpr loc),ok⟩
 
+private def element? (k : DataSlots α) (src : α) : Option α :=
+  match k.contents? src with
+  | some (.array _ d) => some (k.ref d)
+  | _ => if k.sequence? src = some .slice then some (k.item src) else none
+
+private inductive Storage (s : Slots) (i : Nat) : Subarray Value → Prop where
+  | fixed (read : liveAt s i = .ok (.record xs)) : Storage s i xs.toArray.toSubarray
+  | borrowed (read : liveAt s i = .ok (.reference (.record xs))) : Storage s i xs.toArray.toSubarray
+  | slice (read : liveAt s i = .ok (.slice xs lo hi)) : Storage s i (xs.toSubarray lo hi)
+
+private theorem dense (xs : List Value) (i : Nat) : (xs.toArray.toSubarray)[i]? = xs[i]? := by
+  simp [Array.toSubarray,Subarray.size,getElem?_def]
+  split
+  · change some (xs.toArray[0+i]'(by simp;omega)) = some xs[i]
+    simp
+  · rfl
+
+private theorem Models.storage (m : k.Models rel) (h : SlotRelation rel a s)
+    (pick : k.element? a[i]! = some elem) :
+    ∃ xs, Storage s i xs ∧ Residents rel elem xs ∧ k.BuildsSlice rel elem := by
+  unfold element? at pick
+  split at pick
+  · cases pick
+    obtain ⟨_,loc,ok⟩ := m.contents h ‹_›
+    obtain ⟨xs,rfl,_,each⟩ := array_members.mp ok
+    refine ⟨_,loc.elim Storage.fixed Storage.borrowed,?_,m.array _⟩
+    intro j x hit
+    rw [dense] at hit
+    exact m.borrow (each x (List.mem_of_getElem? hit))
+  split at pick <;> cases pick
+  obtain ⟨_,_,_,loc,each,wrap⟩ := m.sequence (h.slot i) (t := .slice) ‹_›
+  exact ⟨_,.slice (liveAt_iff.mpr loc),each,wrap⟩
+
 private theorem Models.unpack (m : k.Models rel) (h : SlotRelation rel a s)
     (values : Entry.Members ds vs) (dst : List Nat) :
     SlotRelation rel (k.unpack a dst ds) ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some x)) s) := by
@@ -194,20 +250,45 @@ private def project? (k : DataSlots α) (a : Array α)
           obtain ⟨xs,rfl,size,_⟩ := array_members.mp ok
           exact .inl ⟨_,by rcases loc with loc | loc <;> simp [runOp,readLength,loc,size] <;> rfl,m.putWord h _ n.toUInt64⟩⟩
       | _ => none
-  | .borrowCell d i x => match kind : k.contents? a[i]! with
-    | some (.array _ t) =>
+  | .borrowCell d i x => match kind : k.element? a[i]! with
+    | some elem =>
       if idx : k.word a x then
-        some ⟨a.set! d (k.ref t),true,rfl,fun m h => by
-          obtain ⟨v,loc,ok⟩ := m.contents h kind
-          obtain ⟨xs,rfl,_,each⟩ := array_members.mp ok
+        some ⟨a.set! d elem,true,rfl,fun m h => by
+          obtain ⟨xs,loc,each,_⟩ := m.storage h kind
           obtain ⟨j,read⟩ := (m.scalars h).word idx
-          cases item : xs[j.toNat]? with
-          | none => exact .inr ⟨rfl,by rcases loc with loc | loc <;> simp [runOp,loc,read,item]⟩
+          cases hit : xs[j.toNat]? with
+          | none =>
+            refine .inr ⟨rfl,?_⟩
+            cases loc <;> rename_i live <;> simp [runOp,live,read,←dense,hit]
           | some y =>
-            exact .inl ⟨_,by rcases loc with loc | loc <;> simp [runOp,loc,read,item] <;> rfl,
-              h.put _ (m.borrow (each y (List.mem_of_getElem? item)))⟩⟩
+            refine .inl ⟨_,?_,h.put _ (each _ _ hit)⟩
+            cases loc <;> rename_i live <;> simp [runOp,live,read,←dense,hit]⟩
       else none
-    | _ => none
+    | none => none
+  | .openSpan d i x y =>
+    if args : k.sequence? a[i]! = some .words ∧ k.word a x ∧ k.word a y then
+      some ⟨a.set! d k.span,true,rfl,fun m h => by
+        obtain ⟨xs,seen⟩ := m.words h args.1
+        obtain ⟨offset,first⟩ := (m.scalars h).word args.2.1
+        obtain ⟨n,size⟩ := (m.scalars h).word args.2.2
+        cases cut : Span.project xs offset.toNat n.toNat
+        · exact .inr ⟨rfl,by simp [runOp,seen,first,size,cut]⟩
+        · exact .inl ⟨_,by simp [runOp,seen,first,size,cut] <;> rfl,h.put d (m.span _)⟩⟩
+    else none
+  | .openSlice d i x y => match kind : k.element? a[i]! with
+    | some elem =>
+      if args : k.word a x ∧ k.word a y then
+        some ⟨a.set! d (k.subslice elem),true,rfl,fun m h => by
+          obtain ⟨xs,loc,valid,wrap⟩ := m.storage h kind
+          obtain ⟨offset,first⟩ := (m.scalars h).word args.1
+          obtain ⟨n,size⟩ := (m.scalars h).word args.2
+          cases cut : Span.project xs offset.toNat n.toNat
+          · refine .inr ⟨rfl,?_⟩
+            cases loc <;> rename_i live <;> simp [runOp,live,first,size,cut]
+          · refine .inl ⟨_,?_,h.put d (wrap _ _ _ (valid.project cut))⟩
+            cases loc <;> rename_i live <;> simp [runOp,live,first,size,cut]⟩
+      else none
+    | none => none
   | .exchange i x j => match kind : k.data? a[i]! with
     | some (.array n t) =>
       if args : k.word a x ∧ k.data? a[j]! = some t then
@@ -252,13 +333,19 @@ private def project? (k : DataSlots α) (a : Array α)
   | .object (.project _ _ x pr) =>
     if ok : k.word a x ∧ pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size then
       k.project? a (.field ok.1 ok.2) else none
-  | op@(.object (.reborrow d i)) => match kind : k.sequence? a[i]! with
-    | some (.bytes n) =>
-      some ⟨a.set! d (k.field a[i]! op n),false,rfl,fun m h => by
-        obtain ⟨v,live⟩ := m.sequence (h.slot i) kind
-        exact .inl ⟨_,by simp [runOp,objectOp,liveAt_iff.mpr live] <;> rfl,
-          h.put d (m.field (child := v) (live ▸ h.slot i) kind (.refl _) (by subst op; exact True.intro))⟩⟩
-    | _ => none
+  | .object (.reborrow d i) => match kind : k.whole? a[i]! with
+    | some view =>
+      some ⟨a.set! d view,false,rfl,fun m h => by
+        obtain ⟨valid,copy⟩ := m.whole (h.slot i) kind
+        obtain ⟨_,live,same,_⟩ := m.descriptor h valid
+        exact .inl ⟨_,by simp [runOp,objectOp,liveAt_iff.mpr live,same] <;> rfl,h.put d (live ▸ copy)⟩⟩
+    | none => match source : k.element? a[i]! with
+      | some elem =>
+        some ⟨a.set! d (k.subslice elem),false,rfl,fun m h => by
+          obtain ⟨_,loc,valid,wrap⟩ := m.storage h source
+          cases loc <;> rename_i live
+          all_goals exact .inl ⟨_,by simp [runOp,objectOp,live] <;> rfl,h.put d (wrap _ _ _ valid)⟩⟩
+      | none => none
   | op@(.openWindow w) => match kind : k.sequence? a[w.source]! with
     | some (.bytes width) =>
       if args : WindowOperands (k.word a) w then
@@ -353,12 +440,12 @@ private def project? (k : DataSlots α) (a : Array α)
         exact .inl ⟨_,by simp [runOp,liveAt_iff.mpr loc] <;> rfl,
           m.unpack (h.put i m.vacant) parts _⟩⟩
     | none => none
-  | .drop i => match kind : k.data? a[i]! with
-    | some _ =>
-      some ⟨a.set! i k.empty,false,rfl,fun m h => by
-        obtain ⟨v,loc,valid⟩ := m.read (h.slot _) kind
-        exact .inl ⟨_,by simp [runOp,liveAt_iff.mpr loc,Entry.Data.release valid] <;> rfl,h.put _ m.vacant⟩⟩
-    | none => none
+  | .drop i =>
+    if drop : k.discard a[i]! then
+      some ⟨a.set! i k.empty,false,rfl,fun {_ _ _ mem} m h => by
+        obtain ⟨_,loc,released⟩ := m.discard (m := mem) (h.slot i) drop
+        exact .inl ⟨_,by simp [runOp,liveAt_iff.mpr loc,released] <;> rfl,h.put _ m.vacant⟩⟩
+    else none
   | op =>
     if ok : WordInputs (k.word a) op then
       some ⟨WordInputs.writes k.putWord a op,Operation.canTakeFailure op,

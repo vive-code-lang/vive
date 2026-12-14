@@ -93,8 +93,8 @@ private def rowHash (a : Row) :=
     | .alias view => hash view
     | .empty => 0
     | .value _ => 1
-    | .localRef _ => 2
-    | .derived j _ | .words j _ | .reference j _ | .slice j _
+    | .localRef _ | .localSpan | .localSlice _ => 2
+    | .subslice j _ | .derived j _ | .words j _ | .reference j _ | .slice j _
     | .bytes j .. | .owned j | .boxed j | .payload j => j.toUInt64 + 3)
 
 instance : Hashable Scope where

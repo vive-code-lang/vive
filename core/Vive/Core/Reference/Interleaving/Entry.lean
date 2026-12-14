@@ -9,17 +9,15 @@ open Scheduler (Activation World Task)
 /-- Follow setup, helper returns and refusals up to the first fork.
     The frame count gives each set of projected inputs a distinct origin. -/
 inductive Route (p : Checked) : (Nat → Bool → Shapes → Prop) → CheckedProc → Nat → Nat → Shapes → Prop where
-  | gate (c : Interleaving.Certificate p q pc) (arity : a.size = q.decl.slots.length)
-      (allowed : Permitted q.decl a (c.site.left.slots ++ c.site.right.slots))
-      (left : Captures c.left a) (right : Captures c.right a) : Route p done q frame pc a
+  | gate (c : Interleaving.Certificate p q pc) (ready : Dispatch c a) : Route p done q frame pc a
   | finish (atPC : q.code[pc]? = some (.ret ok)) (ready : done frame ok a) : Route p done q frame pc a
   | jump (atPC : q.code[pc]? = some (.jump i)) (next : Route p done q frame i a) : Route p done q frame pc a
-  | op (atPC : q.code[pc]? = some (.step f y n)) (setup : Setup a f b refuses)
-      (failure : refuses = true → Route p done q frame n a)
-      (next : Route p done q frame y b) : Route p done q frame pc a
+  | op (atPC : q.code[pc]? = some (.step f y n)) (setup : Shape.slots.Rule a f)
+      (failure : setup.mayRefuse = true → Route p done q frame n a)
+      (next : Route p done q frame y setup.next) : Route p done q frame pc a
   | call (atPC : q.code[pc]? = some (.step (.call name ts xs ws) y n)) (found : Machine.findProc p name = .ok callee)
       (plain : callee.decl.nativeLeaf.isSome = false) (cut : Capabilities.callCut q pc callee.decl = plainCut)
-      (projected : ws.isEmpty = false → Permitted q.decl a xs ∧ Windowed q.decl a callee.decl xs ws)
+      (projected : ws.isEmpty = false → Windowed q.decl a callee.decl xs ws)
       (failure : (!ws.isEmpty) = true → Route p done q frame n a)
       (known : initialized callee (callShapes frame a callee.decl xs ws))
       (child : Route p returned callee (nextFrame frame ws) 0 (locals callee (callShapes frame a callee.decl xs ws)))
@@ -52,9 +50,9 @@ private theorem Route.reaches (r : Route p done q frame pc a) (size : frame = o.
       Fit fresh row out → Frames.valid fresh v.memory → Before p cfg policy ⟨⟨q,last,out⟩,stack,noGrants,bs,saved⟩ v) :
     Before p cfg policy ⟨⟨q,pc,slots⟩,stack,noGrants,banks,saved⟩ w := by
   induction r generalizing slots stack banks saved w o with
-  | gate c arity allowed left right =>
-    have ready := fit.inputs safe allowed left right
-    refine .gate c ready (fit.size.symm.trans arity) ?_
+  | gate c checked =>
+    have ready := fit.inputs safe checked
+    refine .gate c ready (fit.size.symm.trans checked.1) ?_
     intro tick ticks
     apply prefixes
     · exact ready
@@ -64,7 +62,7 @@ private theorem Route.reaches (r : Route p done q frame pc a) (size : frame = o.
     apply Before.go (v := w) _ rfl (ih (banks := banks) (saved := saved) size fit safe base)
     simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site]
   | op site rule _ _ no ih =>
-    rcases rule.sound (policy := policy) (m := w.memory) fit with ⟨s,ok,typed⟩ | ⟨can,bad⟩
+    rcases rule.sound (policy := policy) (mem := w.memory) (Shape.models _) fit with ⟨s,ok,typed⟩ | ⟨can,bad⟩
     · exact Before.advance (CallTree.runs rule.serial site ok) fun _ => ih size typed safe base
     · exact Before.advance (CallTree.runs rule.serial site bad) fun _ => no can size fit safe base
   | call site found plain cut projected _ known _ _ no enter resume =>
@@ -126,9 +124,7 @@ private def route (steps : Nat) (exit : Scope σ p q done)
         match op, stepKind op with
         | _, .fork rfl =>
           let c ← Interleaving.certify p q pc
-          if shape : row.size = q.decl.slots.length ∧ Permitted q.decl row (c.site.left.slots ++ c.site.right.slots) ∧
-              Captures c.left row ∧ Captures c.right row then
-            return ⟨.gate c shape.1 shape.2.1 shape.2.2.1 shape.2.2.2⟩
+          if shape : Dispatch c row then return ⟨.gate c shape⟩
           throw (error "dispatch has an unproved input shape")
         | _, .call name _ xs ws rfl =>
           match found : Machine.findProc p name with
@@ -137,7 +133,7 @@ private def route (steps : Nat) (exit : Scope σ p q done)
             let child := callShapes frame row callee.decl xs ws
             if valid : callee.decl.nativeLeaf.isSome = false ∧ Capabilities.callCut q pc callee.decl = plainCut ∧
                 initialized callee child = true then
-              if loans : ws.isEmpty = false → Permitted q.decl row xs ∧ Windowed q.decl row callee.decl xs ws then
+              if loans : ws.isEmpty = false → Windowed q.decl row callee.decl xs ws then
                 let rejected ← failure n (!ws.isEmpty)
                 let returned ← Scope.open p callee
                   (fun fresh ok out => Route p done q fresh (if ok then y else n) (resumed row xs ws out))
@@ -147,10 +143,10 @@ private def route (steps : Nat) (exit : Scope σ p q done)
               throw (error "window arguments lack a backed, exclusive origin")
             throw (error "entry calls a foreign, granted or initialized frame before dispatch")
         | op, .setup =>
-          let some rule := setup? p q row op | throw (error "unsupported preparation before dispatch")
-          let rejected ← failure n rule.val.2
-          let next ← route rest exit frame y rule.val.1
-          return ⟨.op site rule.property rejected.down next.down⟩
+          let some rule := Shape.slots.rule? p q row op | throw (error "unsupported preparation before dispatch")
+          let rejected ← failure n rule.mayRefuse
+          let next ← route rest exit frame y rule.next
+          return ⟨.op site rule rejected.down next.down⟩
       | _ => throw (error "setup ends before dispatch")
   let ready ← visit
   if share then exit.seen.modify (·.insert key ready)

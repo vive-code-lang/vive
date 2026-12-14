@@ -26,7 +26,7 @@ private instance (d row f args) : Decidable (Reborrow d row f args) := by unfold
 
 /-- Compare repeated actuals after resolving their preflight cuts once. -/
 def Windowed (caller : Proc) (row : Shapes) (callee : Proc) (xs : List Nat) (ws : List CallWindow) : Prop :=
-  (ws.map (·.position)).Nodup ∧ xs.length = callee.args.length ∧
+  Permitted callee row xs xs ∧ (ws.map (·.position)).Nodup ∧ xs.length = callee.args.length ∧
   (∀ w ∈ ws, w.position < xs.length ∧ row[xs[w.position]!]!.origin?.isSome = true ∧
     word row w.start = true ∧ word row w.count = true ∧ w.stride = strides row xs[w.position]!) ∧
   Reborrow caller row callee (requests xs ws)
@@ -35,11 +35,11 @@ instance (d row f xs ws) : Decidable (Windowed d row f xs ws) := by unfold Windo
 
 theorem Windowed.editable (ok : Windowed d row f xs ws) (i : Fin xs.length) (write : Hosted.editable f i) :
     Hosted.editable d xs[i] :=
-  (ok.2.2.2 _ (requested i) write).1
+  (ok.2.2.2.2 _ (requested i) write).1
 
 theorem Windowed.units (ok : Windowed d row f xs ws) (j : Fin xs.length)
     (hit : w ∈ ws) (at_ : w.position = j.val) : w.stride = strides row xs[j] := by
-  simpa [at_,j.isLt] using (ok.2.2.1 w hit).2.2.2.2
+  simpa [at_,j.isLt] using (ok.2.2.2.1 w hit).2.2.2.2
 
 private theorem Windowed.advance (ok : Windowed d row f xs ws) (j : Fin xs.length)
     (w : CallWindow) (hit : window ws j.val = some w) : w.stride = strides row xs[j] :=
@@ -188,18 +188,18 @@ theorem projected (done : prepareCall s xs ws = .ok (some (actual,parents)))
     in the new frame is backed, with exclusive writes even when one
     mutable input supplied multiple projected operands. -/
 theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
-    (base : Backed (strides row) s m ∧ ExclusiveOn (strides row) d s xs) :
+    (safe : Frames.valid o m) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
       let next := rebase o.length row f xs ws
       let fresh := Origin.mk f args (strides next)
       Fit (issued o fresh ws) next args ∧ Origin.valid fresh m := by
   have ready (w : CallWindow) (member : w ∈ ws) : WindowInputs s xs w := by
-    obtain ⟨inside,view,i,n,_⟩ := ok.2.2.1 w member
+    obtain ⟨inside,view,i,n,_⟩ := ok.2.2.2.1 w member
     obtain ⟨_,_,v,_⟩ := fit.view view
     obtain ⟨_,x⟩ := fit.word i
     obtain ⟨_,y⟩ := fit.word n
     exact ⟨inside,_,_,_,v,x,y⟩
-  rcases prepared ready ok.1 with bad|⟨args,kept,hit,ready⟩
+  rcases prepared ready ok.2.1 with bad|⟨args,kept,hit,ready⟩
   · exact .inl bad
   have size := prepare_size hit
   have bounded (i : Nat) (v : ByteView) (value : args[i]! = some (.byteView v)) : i < xs.length := by
@@ -222,7 +222,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     obtain ⟨_,hv,view⟩ := atIndex.parent
     change valid m (extent (strides (rebase o.length row f xs ws) i) v)
     rw [rebase_width ⟨i,bounded _ _ seen⟩]
-    exact (enclosed view (ok.advance ⟨i,bounded _ _ seen⟩)).backed (base.1 _ _ hv)
+    exact (enclosed view (ok.advance ⟨i,bounded _ _ seen⟩)).backed (fit.backed safe _ _ hv)
   · intro i j x y ne edit vx vy r b touchedX touchedY
     change args[i]! = _ at vx
     change args[j]! = _ at vy
@@ -234,7 +234,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     rw [show args[c.val]! = _ from vy] at right
     obtain ⟨l,hl,lx⟩ := left.parent
     obtain ⟨k,hk,ry⟩ := right.parent
-    obtain ⟨w,positive,checked⟩ := ok.2.2.2 _ (requested a) edit
+    obtain ⟨_,positive,checked⟩ := ok.2.2.2.2 _ (requested a) edit
     change covers (extent (strides (rebase o.length row f xs ws) a.val) x) r b at touchedX
     rw [rebase_width a] at touchedX
     change covers (extent (strides (rebase o.length row f xs ws) c.val) y) r b at touchedY
@@ -248,7 +248,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
       cases hl
       rw [←same] at rightWidth
       exact lx.apart ry leftWidth rightWidth (checked _ (requested c) ne same) touchedX touchedY
-    · exact base.2 _ (List.getElem_mem a.isLt) _ (List.getElem_mem c.isLt) l k same w hl hk _ _
+    · exact fit.exclusive safe ok.1 a _ (List.getElem_mem c.isLt) l k same edit hl hk _ _
         (touchedX.inside (enclosed lx leftWidth))
         (touchedY.inside (enclosed ry rightWidth))
 
@@ -256,7 +256,7 @@ def callShapes (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : Lis
   if ws.isEmpty then gatherArgs row xs else rebase frame row d xs ws
 
 theorem callSetup (fit : Fit o row s) (safe : Frames.valid o m)
-    (ok : ws.isEmpty = false → Permitted d row xs ∧ Windowed d row f xs ws) :
+    (ok : ws.isEmpty = false → Windowed d row f xs ws) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
       let next := callShapes o.length row f xs ws
       let context := issued o ⟨f,args,strides next⟩ ws
@@ -264,8 +264,7 @@ theorem callSetup (fit : Fit o row s) (safe : Frames.valid o m)
   cases ws
   · simpa only [issued,callShapes,List.isEmpty_nil,↓reduceIte,List.append_nil] using
       Or.inr ⟨_,_,prepare_empty s xs,fit.gather xs,safe⟩
-  obtain ⟨allowed,ready⟩ := ok rfl
-  rcases ready.prepare fit (fit.valid safe allowed) with refused|⟨args,kept,take,shape,rights⟩
+  rcases (ok rfl).prepare fit safe with refused|⟨args,kept,take,shape,rights⟩
   · exact .inl refused
   · exact .inr ⟨_,_,take,shape,safe.issue rights⟩
 

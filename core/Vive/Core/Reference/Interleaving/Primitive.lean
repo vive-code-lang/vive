@@ -15,11 +15,16 @@ def Cell.slots : DataSlots Cell where
     | .localRef d, path => d.field path
     | .reference _ fs, path | .derived _ fs, path => fs.lookup path
     | _, _ => none
+  discard c := c matches .value .. | .localRef .. | .derived .. | .subslice .. | .localSlice .. | .alias .. | .localSpan
+  whole? c := c.view?.map .alias <|> c.capture?
+  span := .localSpan
+  subslice | .derived i fs => .subslice i fs | .localRef d => .localSlice d | _ => .empty
+  item | .slice i fs | .subslice i fs => .derived i fs | .localSlice d => .localRef d | _ => .empty
   sequence?
-    | .words .. => some .words
+    | .localSpan | .words .. => some .words
     | .bytes _ _ n => some (.bytes n)
     | .alias a => some (.bytes a.width)
-    | .slice .. => some .slice
+    | .slice .. | .subslice .. | .localSlice .. => some .slice
     | _ => none
   field c _ n := match c with
     | .bytes i w width => .alias ⟨i,w,width,n⟩
@@ -34,14 +39,43 @@ theorem Cell.models (args : Slots) : Cell.slots.Models (fun cell value => cell.h
     cases c <;> cases data
     exact seen
   write := fun valid => ⟨_,rfl,valid⟩
-  borrow := fun valid => ⟨_,rfl,valid⟩
+  borrow := fun valid => valid
+  discard := by
+    intro c v m held ok
+    cases c <;> try contradiction
+    case value =>
+      obtain ⟨x,live,data⟩ := held
+      exact ⟨x,live,Entry.Data.release data⟩
+    case' derived => obtain ⟨_,_,_,_,_,_,here,_⟩ := held
+    case' alias | subslice | localSlice => obtain ⟨_,_,_,here,_⟩ := held
+    case' localRef => obtain ⟨_,here,_⟩ := Entry.Data.target held
+    case' localSpan => obtain ⟨_,here⟩ := held
+    all_goals exact ⟨_,here,by simp [Reference.release]⟩
+  whole := by
+    intro c v d held kind
+    cases c <;> try contradiction
+    case words i home => cases home <;> cases kind <;> exact ⟨rfl,held⟩
+    all_goals cases kind
+    case bytes =>
+      obtain ⟨x,root,live⟩ := held
+      exact ⟨rfl,x,x,root,live.trans root,.refl _⟩
+    case alias | localSpan => exact ⟨rfl,held⟩
+  array := fun _ _ _ _ items => ⟨_,_,_,rfl,items⟩
+  span := fun xs => ⟨xs,rfl⟩
   sequence := by
     intro c v t seen data
     cases c <;> cases data
+    case localSpan => exact .inl seen
     case words => exact WordHome.readable seen.2
     case bytes => obtain ⟨_,root,loc⟩ := seen; exact ⟨_,loc.trans root⟩
     case alias => obtain ⟨_,_,_,loc,_⟩ := seen; exact ⟨_,loc⟩
-    case slice => obtain ⟨_,_,_,root,loc,_⟩ := seen; exact ⟨_,_,_,loc.trans root⟩
+    case slice =>
+      obtain ⟨xs,lo,hi,root,same,each⟩ := seen
+      exact ⟨xs,lo,hi,same.trans root,fun j x hit => ⟨xs,lo,hi,j,x,root,rfl,hit,each _ _ hit⟩,
+        fun ys a b items => ⟨ys,a,b,rfl,items⟩⟩
+    case subslice | localSlice =>
+      obtain ⟨xs,lo,hi,loc,each⟩ := seen
+      exact ⟨xs,lo,hi,loc,each,fun ys a b items => ⟨ys,a,b,rfl,items⟩⟩
   field := by
     intro c parent child width n op live kind inside _
     cases c <;> cases kind
@@ -55,7 +89,7 @@ theorem Cell.models (args : Slots) : Cell.slots.Models (fun cell value => cell.h
   target := by
     intro c v path t seen hit
     cases c <;> try contradiction
-    case localRef => obtain ⟨_,loc,ok⟩ := seen; exact ⟨_,loc,Entry.Data.project ok hit⟩
+    case localRef => obtain ⟨_,loc,ok⟩ := Entry.Data.target seen; exact ⟨_,loc,Entry.Data.project ok hit⟩
     case reference => obtain ⟨_,root,loc,ok⟩ := seen; exact ⟨_,loc.trans root,ok _ _ hit⟩
     case derived => obtain ⟨_,_,_,_,_,_,loc,_,ok⟩ := seen; exact ⟨_,loc,ok _ _ hit⟩
   occupied := Cell.occupation
@@ -73,22 +107,6 @@ private theorem Realizes.view (h : Realizes args a s) (kind : a[i]!.view? = some
   case alias =>
     obtain ⟨_,_,root,here,inside⟩ := value
     exact ⟨_,_,root,readByteView_iff.mpr here,inside⟩
-
-def Cell.localValue (c : Cell) := c matches .derived .. | .localRef .. | .alias ..
-
-private theorem Realizes.disposable (h : Realizes args a s) (disposable : a[i]!.localValue = true) :
-    ∃ x, liveAt s i = .ok x ∧ Reference.release x m = m := by
-  have cell := h.slot i
-  cases eq : a[i]! <;> simp [eq,Cell.localValue] at disposable <;> rw [eq] at cell
-  case alias =>
-    obtain ⟨_,_,_,here,_⟩ := cell
-    exact ⟨_,liveAt_iff.mpr here,by simp [Reference.release]⟩
-  case localRef =>
-    obtain ⟨_,hv,_⟩ := cell
-    exact ⟨_,liveAt_iff.mpr hv,by simp [Reference.release]⟩
-  case derived =>
-    obtain ⟨_,_,_,_,_,_,hv,_⟩ := cell
-    exact ⟨_,liveAt_iff.mpr hv,by simp [Reference.release]⟩
 
 /-- The store instruction determines both the target slot and the
     multiplier converting its element count to an occupied byte range. -/
@@ -134,31 +152,6 @@ private def store? (entry a : Row) (kind : StoresTo op i size)
   | none => none
 
 private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a op e}
-  | .borrowCell d i x =>
-    match kind : a[i]! with
-    | .slice j fields =>
-      if idx : WordArg a x then
-        some ⟨[(true,a.set! d (.derived j fields)),(false,a)],⟨rfl,fun {_ s m _} h => by
-          have cell := h.slot i
-          rw [kind] at cell
-          obtain ⟨xs,lo,hi,root,same,elements⟩ := cell
-          obtain ⟨n,hn⟩ := ((Cell.models _).scalars h).word idx
-          have atSlot := liveAt_iff.mpr (same.trans root)
-          cases found : (xs.toSubarray lo hi)[n.toNat]? with
-          | none =>
-            exact ⟨⟨false,s,m⟩,a,by simp [runOp,hn,atSlot,found],by simp,h,.refl⟩
-          | some v =>
-            exact ⟨⟨true,_,m⟩,_,by simp [runOp,hn,atSlot,found] <;> rfl,
-              List.mem_cons_self,h.put _ ⟨_,_,_,_,v,root,rfl,found,elements _ v found⟩,.refl⟩⟩⟩
-      else none
-    | _ => none
-  | .drop i =>
-    if kind : a[i]!.localValue then
-      some ⟨[(true,a.set! i .empty)],⟨rfl,fun {_ s m _} h => by
-        obtain ⟨_,loc,released⟩ := h.disposable (m := m) kind
-        exact ⟨⟨true,_,m⟩,_,by simp [runOp,loc,released] <;> rfl,
-          List.mem_cons_self,h.put i rfl,.refl⟩⟩⟩
-    else none
   | .unpack i [d] => match kind : a[i]! with
     | .boxed j =>
       some ⟨[(true,(a.set! i .empty).set! d (.payload j))],⟨rfl,fun {_ s m _} h => by
@@ -166,7 +159,7 @@ private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : 
         rw [kind] at cell
         obtain ⟨v,root,loc⟩ := cell
         exact ⟨⟨true,_,m⟩,_,by simp [runOp,liveAt_iff.mpr (loc.trans root)] <;> rfl,
-          List.mem_cons_self,(h.put i (cell := .empty) rfl).put d ⟨v,root,rfl⟩,.refl⟩⟩⟩
+          List.mem_cons_self,(h.put i (cell := Cell.empty) rfl).put d (cell := Cell.payload j) ⟨v,root,rfl⟩,.refl⟩⟩⟩
     | _ => none
   | .pack d [i] => match kind : a[i]! with
     | .payload j =>
@@ -175,7 +168,7 @@ private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : 
         rw [kind] at cell
         obtain ⟨v,root,loc⟩ := cell
         exact ⟨⟨true,_,m⟩,_,by simp [runOp,liveAt_iff.mpr loc,List.mapM_cons] <;> rfl,
-          List.mem_cons_self,(h.put i (cell := .empty) rfl).put d ⟨v,root,root.symm⟩,.refl⟩⟩⟩
+          List.mem_cons_self,(h.put i (cell := Cell.empty) rfl).put d (cell := Cell.boxed j) ⟨v,root,root.symm⟩,.refl⟩⟩⟩
     | _ => none
   | .object (.write i x src shape) =>
     let d := Entry.Data.item shape

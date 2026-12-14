@@ -39,6 +39,9 @@ inductive Cell where
   | reference (i : Nat) (fields : Fields)
   | slice (i : Nat) (fields : Fields)
   | derived (i : Nat) (fields : Fields)
+  | subslice (i : Nat) (fields : Fields)
+  | localSpan
+  | localSlice (d : Entry.Data)
   | words (i : Nat) (home : WordHome)
   | bytes (i : Nat) (write : Bool) (width : Nat)
   | alias (view : Descriptor)
@@ -62,6 +65,7 @@ def Cell.view? : Cell → Option Descriptor
 def Cell.capture? : Cell → Option Cell
   | .bytes i false w => some (.alias ⟨i,false,w,w⟩)
   | .alias v => some (.alias {v with write := false})
+  | .localSpan => some .localSpan
   | .words i .span | .words i .capture => some (.words i .capture)
   | _ => none
 
@@ -187,15 +191,36 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true n) : 
     all_goals simp_all [Ty.isExclusiveView]
   exact fromKind grant
 
+def Entry.Data.sliced (d : Entry.Data) (v : Option Value) :=
+  ∃ xs lo hi, v = some (.slice xs lo hi) ∧
+    ∀ (i : Nat) x, (xs.toSubarray lo hi)[i]? = some x → d.accepts x
+
+def Entry.Data.borrowed (d : Entry.Data) : Option Value → Prop
+  | some (.reference x) => d.accepts x
+  | _ => False
+
+theorem Entry.Data.target {d : Entry.Data} (held : d.borrowed v) : ∃ x, v = some (.reference x) ∧ d.accepts x := by
+  unfold borrowed at held
+  split at held <;> first | exact ⟨_,rfl,held⟩ | contradiction
+
+/-- Even after further slicing, each element is a resident of the
+    original input. The worker keeps the input token separately. -/
+def Cell.resident (args : Slots) (i : Nat) (fields : Fields) (value : Option Value) :=
+  ∃ xs lo hi, ∃ (index : Nat) (x : Value), args[i]! = some (.slice xs lo hi) ∧ value = some (.reference x) ∧
+    (xs.toSubarray lo hi)[index]? = some x ∧ fields.accepts x
+
 def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
   | .empty => value = none
   | .value d => ∃ x, value = some x ∧ d.accepts x
-  | .localRef d => ∃ x, value = some (.reference x) ∧ d.accepts x
+  | .localRef d => d.borrowed value
   | .reference i fields => ∃ x, args[i]! = some (.reference x) ∧ value = args[i]! ∧ fields.accepts x
   | .slice i fields => ∃ xs lo hi, args[i]! = some (.slice xs lo hi) ∧ value = args[i]! ∧
       ∀ (index : Nat) v, (xs.toSubarray lo hi)[index]? = some v → fields.accepts v
-  | .derived i fields => ∃ xs lo hi, ∃ (index : Nat) (x : Value), args[i]! = some (.slice xs lo hi) ∧ value = some (.reference x) ∧
-      (xs.toSubarray lo hi)[index]? = some x ∧ fields.accepts x
+  | .derived i fields => resident args i fields value
+  | .subslice i fields => ∃ xs lo hi, value = some (.slice xs lo hi) ∧
+      ∀ (j : Nat) x, (xs.toSubarray lo hi)[j]? = some x → resident args i fields (some (.reference x))
+  | .localSlice t => t.sliced value
+  | .localSpan => ∃ xs, value = some (.span xs)
   | .bytes i _ _ => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
   | .alias a => ∃ root current, args[a.root]! = some (.byteView root) ∧ value = some (.byteView current) ∧
       ByteOrigin.Within (extent a.rootWidth root) (extent a.width current)
@@ -207,12 +232,15 @@ def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
 theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.present := by
   cases cell <;> simp only [holds] at h <;> simp [present]
   case empty => simp [h]
-  case value | localRef => obtain ⟨_,rfl,_⟩ := h; rfl
+  case localRef => obtain ⟨_,rfl,_⟩ := Entry.Data.target h; rfl
+  case value => obtain ⟨_,rfl,_⟩ := h; rfl
   case reference => obtain ⟨_,hv,rfl,_⟩ := h; simp [hv]
   case slice => obtain ⟨_,_,_,hv,rfl,_⟩ := h; simp [hv]
   case derived => obtain ⟨_,_,_,_,_,_,rfl,_⟩ := h; rfl
   case bytes => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
   case alias => obtain ⟨_,_,_,rfl,_⟩ := h; rfl
+  case subslice | localSlice => obtain ⟨_,_,_,rfl,_⟩ := h; rfl
+  case localSpan => obtain ⟨_,rfl⟩ := h; rfl
   case words => rcases WordHome.readable h.2 with ⟨_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
   case owned => exact h.2
   case boxed => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
@@ -249,61 +277,70 @@ theorem Realizes.incoming (ready : Realizes args (inputs p q) args)
   · rw [if_pos occupied]; exact kind_token cell linear
   · contradiction
 
-theorem Realizes.put (h : Realizes args a s) (i : Nat) (value : cell.holds args v) :
-    Realizes args (a.set! i cell) (s.set! i v) :=
-  SlotRelation.put h i value
+namespace Copies
+variable {α : Type} [Inhabited α] (copy : α → Option α)
 
-/-- Compiler-generated view copies point at their original input.
-    Creating a copy never duplicates the input's linear token. -/
-private def initializedCell (a : Row) (slot : Slot) :=
+private def initial (empty : α) (a : Array α) (slot : Slot) :=
   match slot.byteSource with
-  | some (.input i) => a[i]!.capture?.getD .empty
-  | _ => Cell.empty
+  | some (.input i) => (copy a[i]!).getD empty
+  | _ => empty
 
-def knownLocals (q : CheckedProc) (row : Row) := q.decl.locals.all fun slot =>
+@[inline] def known (q : CheckedProc) (a : Array α) := q.decl.locals.all fun slot =>
   match slot.byteSource with
-  | some (.input i) => row[i]!.capture?.isSome
+  | some (.input i) => (copy a[i]!).isSome
   | none => true
   | some (.literal _) => false
 
-def withLocals (q : CheckedProc) (row : Row) := row ++ q.decl.locals.toArray.map (initializedCell row)
+@[inline] def locals (empty : α) (q : CheckedProc) (a : Array α) :=
+  a ++ q.decl.locals.toArray.map (initial copy empty a)
 
-theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
-    Realizes args (withLocals q a) (entrySlots q s) := by
-  apply SlotRelation.enter h q (initializedCell a)
-  intro value declared
-  have legal := List.all_eq_true.mp valid value declared
-  unfold initializedCell initialLocal
-  cases chosen : value.byteSource with
-  | none => rfl
+theorem enter {rel : α → Option Value → Prop} (h : SlotRelation rel a s)
+    (allowed : known copy q a) (vacant : rel blank none)
+    (kept : ∀ c v dst, rel c v → copy c = some dst → rel dst (v.filter Value.isView)) :
+    SlotRelation rel (locals copy blank q a) (entrySlots q s) := by
+  apply SlotRelation.enter h q (initial copy blank a)
+  intro kind member
+  have valid := List.all_eq_true.mp allowed kind member
+  unfold initial initialLocal
+  cases src : kind.byteSource with
+  | none => exact vacant
   | some source =>
     cases source with
     | literal _ => simp_all
     | input j =>
-      have shape := h.slot j
-      cases ty : a[j]! <;> simp [chosen,ty,Cell.capture?] at legal ⊢
-      case words k home =>
-        rw [ty] at shape
-        cases home <;> try contradiction
-        all_goals
-          obtain ⟨original,xs,hv⟩ := shape
-          simp only [Cell.capture?,initialView,← CallInventory.value_eq_join,hv,Option.filter_some,Value.isView,ite_true]
-          exact ⟨hv.symm.trans original,_,rfl⟩
-      case bytes k write n =>
-        cases write <;> try contradiction
-        rw [ty] at shape
-        obtain ⟨v,hv,original⟩ := shape
-        simp only [Cell.capture?,initialView,← CallInventory.value_eq_join,original,hv,Option.filter_some,Value.isView,ite_true]
-        exact ⟨v,v,hv,rfl,.refl _⟩
-      case alias =>
-        rw [ty] at shape
-        obtain ⟨_,v,hv,original,within⟩ := shape
-        simp only [initialView,← CallInventory.value_eq_join,original,Option.filter_some,Value.isView,ite_true]
-        exact ⟨_,v,hv,rfl,within⟩
+      simp only [src] at valid
+      obtain ⟨dst,hit⟩ := Option.isSome_iff_exists.mp valid
+      change rel ((copy a[j]!).getD blank) (initialView s (.input j))
+      rw [hit,initialView,←CallInventory.value_eq_join]
+      exact kept _ _ dst (h.slot j) hit
 
-theorem Realizes.gather (h : Realizes args a s) (xs : List Nat) :
-    Realizes args (gatherArgs a xs) (gatherArgs s xs) :=
-  SlotRelation.gather h xs
+end Copies
+
+/-- A view copied at entry does not duplicate its input token. -/
+abbrev knownLocals := Copies.known Cell.capture?
+abbrev withLocals := Copies.locals Cell.capture? .empty
+
+theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
+    Realizes args (withLocals q a) (entrySlots q s) := by
+  apply Copies.enter Cell.capture? (blank := .empty) h valid rfl
+  intro c v dst held copy
+  cases c <;> try contradiction
+  case localSpan =>
+    cases copy
+    obtain ⟨_,rfl⟩ := held
+    exact ⟨_,rfl⟩
+  case words k home =>
+    cases home <;> cases copy
+    all_goals obtain ⟨same,_,rfl⟩ := held; exact ⟨same,_,rfl⟩
+  case bytes k write n =>
+    cases write <;> cases copy
+    obtain ⟨x,root,live⟩ := held
+    rw [live,root]
+    exact ⟨x,x,root,rfl,.refl _⟩
+  case alias =>
+    cases copy
+    obtain ⟨_,_,root,rfl,within⟩ := held
+    exact ⟨_,_,root,rfl,within⟩
 
 def vacate (a : Row) (xs : List Nat) := xs.foldl (fun row i => row.set! i .empty) a
 

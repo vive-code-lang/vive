@@ -677,6 +677,46 @@ pub fn caller(edit data:mutbytes, cut first width pitch count mask:word):word !{
             assert result.value == 19 and data[10] == 37 and sum(data) == 37
         self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
 
+    def test_workers_can_both_read_a_writable_parent(self):
+        fn = self.export("""fn peek(xs:bytes):word
+  return xs[0]
+fn mark(edit ys:mutbytes, part:bytes)
+  ys[0] = part[0]
+pub fn caller(edit xs ys:mutbytes, skip:word):word !{spawn}
+  rest := xs[skip..]
+  invoke parallel peek(xs, a) | mark(edit ys, rest)?
+  return a
+""", [BYTE, c.c_size_t] * 2 + [WORD])
+        xs = (c.c_uint8 * 4)(17, 3, 31, 19)
+        ys = (c.c_uint8 * 2)(0, 9)
+        assert observe(fn, xs, 4, ys, 2, 2)[0] == 17
+        assert list(xs) == [17, 3, 31, 19] and list(ys) == [31, 9]
+        self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
+
+    def test_workers_narrow_read_only_ranges(self):
+        fn = self.export("""fn indexed(xs:word[], i:word):word
+  return xs[i]
+fn window(xs:word[], lo hi:word):word
+  tail := xs[lo..]
+  part := tail[..hi]
+  return indexed(part, 1)?
+fn first(xs:span, lo:word):word
+  tail := xs[lo..]
+  weights:word[3] := .(1 2 3)
+  scale := weights[lo..]
+  return tail[0] *% scale[0]
+pub fn caller(xs:word[], ys:span, lo hi:word):word !{spawn}
+  invoke parallel window(xs, lo, hi, l) | first(ys, lo, r)?
+  return l +% r
+""", [c.POINTER(WORD), c.c_size_t] * 2 + [WORD, WORD])
+        xs, ys = (WORD * 4)(3, 5, 7, 9), (WORD * 3)(17, 19, 23)
+        assert observe(fn, xs, 4, ys, 3, 1, 2)[0] == 45
+        result = WORD(71)
+        for lo, hi in ((1, 1), (2, 3), (3, 0)):
+            assert not fn(xs, 4, ys, 3, lo, hi, c.byref(result), None, None)
+            assert result.value == 71
+        self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
+
     def test_partition_spans_worker_arguments(self):
         source = """fn mark(edit lo:mutbytes)
   if lo.len > 0

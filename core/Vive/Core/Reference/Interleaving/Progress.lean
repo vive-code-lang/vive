@@ -97,7 +97,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
         (slots := slots) (stack := stack) (banks := banks) (saved := saved) atPC (prepare_empty _ _) callee.found callee.plain cut
       have first := closed _ List.mem_cons_self
       refine ⟨_,v,did,.running (.here first
-        (.call frames path live atPC callee.found partition ?_) ((live.gather _).enter (c.ready first callee.found)) .entry),?_,?_⟩
+        (.call frames path live atPC callee.found partition ?_) (Realizes.enter (live.gather _) (c.ready first callee.found)) .entry),?_,?_⟩
       · exact fun r member => closed _ (.tail _ (List.mem_map.mpr ⟨r,member,rfl⟩))
       · rw [same]; exact .refl
       · rw [same]; exact .same
@@ -129,8 +129,8 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
         have left := closed _ List.mem_cons_self
         have right := closed _ (.tail _ List.mem_cons_self)
         refine ⟨_,v,ran,.nested (.here seen frames live path) gate (serial_start gate.replay authorized) ?_
-          (.running (.here left (.root gate.left.found) ((live.gather _).enter (c.ready left gate.left.found)) .entry))
-          (.running (.here right (.root gate.right.found) ((live.gather _).enter (c.ready right gate.right.found)) .entry)),?_,?_⟩
+          (.running (.here left (.root gate.left.found) (Realizes.enter (live.gather _) (c.ready left gate.left.found)) .entry))
+          (.running (.here right (.root gate.right.found) (Realizes.enter (live.gather _) (c.ready right gate.right.found)) .entry)),?_,?_⟩
         · intro x own y other
           exact closed _ (.tail _ (.tail _ (.tail _ (List.mem_flatMap.mpr ⟨x,own,List.mem_map.mpr ⟨y,other,rfl⟩⟩))))
         · rw [same]; exact .refl
