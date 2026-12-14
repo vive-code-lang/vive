@@ -2747,7 +2747,11 @@ code members or table rows. An alias such as `type Layout = Identity<Color>`
 can use an imported `type Identity<K> = K`. It exposes the fields of
 `Color` visible in this file. A generic record has the same labels for
 all its arguments. A family can use a record, table or code family
-it emitted earlier in the same call. Imported families keep the original
+it emitted earlier in the same call. This also works if the caller supplies
+the declaration keyword. For example, with `type` as the argument for
+`kind`, the row `kind Lane = u8` declares a local `Lane`. Write
+`x:Lane` to use it. Give a file alias a distinct name if a worker needs
+the file’s type. Imported families keep the original
 catalog for earlier field spreads and code columns. Each copy of `instantiate`
 in a module loop starts a separate call. Here `blue_index()` returns 2.
 

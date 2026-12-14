@@ -726,7 +726,9 @@ types, including through a selector forwarded to a helper. For
 `Size_{tag}`, a fixed row selects one name. An overridable syntax
 default reaches all matching names in the scope of `Size_`. If
 the family declares `type Size_{tag}`, that sibling supplies the
-type. The literal `Size_tag` can still reach a separate private
+type. A caller can supply the declaration keyword. The resulting type,
+frame, code family or table belongs to the instance that wrote the row.
+The literal `Size_tag` can still reach a separate private
 definition. A leading syntax input uses the scope of its argument
 or default. This applies separately to the root of `lib.Item`
 and to each type in `Box<{lib}.Item>[Count::One]`, even when a nested

@@ -5,12 +5,13 @@ import Vive.Source.Bodies.Dispatch
 
 namespace Vive.Source
 
-/-- Index generated siblings while publishing the inventory of the expansion. -/
+/-- A sibling belongs to the family that wrote the declaration, even
+    when a caller supplies its keyword. -/
 def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inventory)
     (initial : Issued := {}) (offset := 0) : Issued :=
   let add := fun (out : Issuers) (n,_,row) =>
     let line := (row : Rows.HeaderRow).number
-    match (e.site? line).bind (·.owner? 1) with
+    match (e.site? line).bind (·.literal?) with
     | some ⟨file,some i,_⟩ => out.insert n ⟨(file,i),offset+line⟩
     | _ => out
   {nominal := declared.nominal.foldl add initial.nominal, codes := declared.codes.foldl add initial.codes,

@@ -140,6 +140,18 @@ pub fn peek(val c:Choice):u8
             request('check', path='client.vive', source=source, files={'peer.vive': peer})
         self.assertIn('expected word, found Row', caught.exception.message)
 
+    def test_a_selected_keyword_keeps_the_instance_as_issuer(self):
+        owner = """type Lane = u16
+pub family Build name kind
+  kind Lane = u8
+  pub fn name(x:Lane):word => word(x +% 1)
+"""
+        source = """import owner (Build)
+instantiate Build next type
+pub fn report():word => next(255)?
+"""
+        self.assertEqual(report(source, [], files={"owner.vive": owner}), 0)
+
     def test_alias_fields_use_the_catalog_at_the_selection_site(self):
         source = """static for k in [A B]
   record Row{k} data:word[Width{k}::Size] tail:word
