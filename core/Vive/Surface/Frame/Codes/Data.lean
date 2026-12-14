@@ -102,7 +102,11 @@ def NamedRows.merge (a b : NamedRows) : NamedRows :=
   | _,.invalid _ => b
 
 structure Codes where
+  rendered : Std.TreeMap String (Thunk (Option CodeGroup × Option NamedRows)) := {}
+  issued : Thunk Source.Issued := .pure {}
+  owner? : Site → Option ModuleSite := fun _ => none
   products : Thunk Source.Headers.ProductIndex := .pure {}
+  enclosingProducts? : Option (Thunk Source.Headers.ProductIndex) := none
   staticTables : Std.HashMap String NamedRows := {}
   inheritedRows? : String → Option NamedRows := fun _ => none
   direct : Std.HashMap String CodeGroup := {}
@@ -133,24 +137,55 @@ def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Dec
     | _ => group}
 
 def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
-  codes.direct[name]? <|> codes.indirect.bind (· name)
+  codes.direct[name]? <|> match codes.rendered[name]? with
+    | none => codes.indirect.bind (· name)
+    | some d => d.get.1
 
-/-- Restrict lookup to the selections of a template's defining file.
-    A missing selection cannot fall through to a client's declarations. -/
-def Codes.inDefinition (codes : Codes) (scope : Source.FileExports) : Codes :=
-  {codes with direct := {}, staticTables := {},
-              indirect := some fun n => scope.codes[n]?.bind codes.provider?,
-              inheritedRows? := fun n => scope.tables[n]?.bind codes.providerRows?}
+def NamedRows.merge? (a b : Option NamedRows) : Option NamedRows :=
+  match a,b with
+  | some x,some y => some (x.merge y)
+  | _,_ => a <|> b
+
+def Codes.namedRows? (s : Codes) (name : String) : Option NamedRows :=
+  let earlier := match s.rendered[name]? with
+    | none => s.inheritedRows? name
+    | some d => d.get.2
+  NamedRows.merge? (s.staticTables[name]?) earlier
+
+def Codes.sibling (codes : Codes) (site : Option ModuleSite) (kind : Source.Issued → Source.Issuers)
+    (name : String) (before? : Option Nat := none) :=
+  site.any fun owner =>
+    owner.instance?.isSome && (kind codes.issued.get).owns owner name before?
+
+/-- A literal belongs to its provider unless this invocation has
+    already emitted the declaration it selects. -/
+@[inline] def Codes.inDefinition (codes : Codes) (scope : Source.FileExports)
+    (owner : Option ModuleSite := none) : Codes :=
+  let {provider?,providerRows?,..} := codes
+  let select := fun n => if codes.sibling owner (·.codes) n then codes.group? n else scope.codes[n]?.bind provider?
+  let rows := fun n => if codes.sibling owner (·.tables) n then codes.namedRows? n else scope.tables[n]?.bind providerRows?
+  {codes with direct := {},staticTables := {},rendered := {},indirect := some select,inheritedRows? := rows}
 
 def Codes.atSite (codes : Codes) (site : Site) :=
-  (codes.definition? site).elim codes codes.inDefinition
+  match codes.definition? site with
+  | none => codes
+  | some exports => codes.inDefinition exports (codes.owner? site)
+
+/-- A column keeps the provider of its label or byte splice. Arguments
+    and earlier outputs read from the instantiating file. -/
+def Codes.labelReader (codes : Codes) (site : Option ModuleSite) (before? : Option Nat) : String → Option Codes :=
+  match site.bind (fun owner => codes.declaration? owner.file) with
+  | none => fun _ => none
+  | some ns =>
+    let provider := codes.inDefinition ns
+    fun name => if codes.sibling site (·.codes) name before? then none else some provider
 
 def Codes.groupAt? (codes : Codes) (t : Token) :=
   (codes.atSite t.toSite).group? t.text
 
 def Codes.inOwner (codes : Codes) (names : Std.HashMap String String) :=
   if names.isEmpty then codes else
-  {codes with direct := {}, indirect := some fun n =>
+  {codes with direct := {}, rendered := {}, indirect := some fun n =>
     let id := names.getD n n
     codes.provider? id <|> codes.group? id}
 
@@ -172,14 +207,6 @@ def Codes.extent (codes : Codes) (operand : String) : String :=
   if operand.endsWith ".len" then
     (codes.group? (operand.dropRight 4)).elim operand (fun g => toString g.members.size)
   else operand
-
-def NamedRows.merge? (a b : Option NamedRows) : Option NamedRows :=
-  match a,b with
-  | some x,some y => some (x.merge y)
-  | _,_ => a <|> b
-
-def Codes.namedRows? (s : Codes) (name : String) : Option NamedRows :=
-  NamedRows.merge? (s.staticTables[name]?) (s.inheritedRows? name)
 
 @[inline] private def addRows (tables : Std.HashMap String NamedRows) (name : String) (v : NamedRows) :=
   tables.insert name ((tables[name]?).elim v (·.merge v))

@@ -9,13 +9,23 @@ open Vive.Surface.Frame
 open Vive.Source (labelName)
 open Vive.Surface (Token ColumnName Cursor Site)
 
-/-- A template's lexical selections determine both lookups, including
-    when the client has a different declaration under the same name. -/
+/-- A literal uses the defining file unless this invocation has
+    issued the same kind of declaration. -/
 theorem defining_scope (cs : Codes) (site : Site) (name : String)
     (scope : cs.definition? site = some owner) :
-    (cs.atSite site).group? name = owner.codes[name]?.bind cs.provider? ∧
-    (cs.atSite site).namedRows? name = owner.tables[name]?.bind cs.providerRows? := by
+    (cs.atSite site).group? name = (if cs.sibling (cs.owner? site) (·.codes) name then cs.group? name else owner.codes[name]?.bind cs.provider?) ∧
+    (cs.atSite site).namedRows? name = (if cs.sibling (cs.owner? site) (·.tables) name then cs.namedRows? name else owner.tables[name]?.bind cs.providerRows?) := by
   simp [Codes.atSite,scope,Codes.inDefinition,Vive.Surface.Frame.Codes.group?,Codes.namedRows?,NamedRows.merge?]
+
+/-- A cell leaves a known provider only for an earlier catalog
+    from this same invocation. -/
+theorem label_caller_iff (cs : Codes) (owner : ModuleSite) (before : Nat) (name : String)
+    (provider : cs.declaration? owner.file = some ns) :
+    cs.labelReader (some owner) (some before) name = none ↔
+      ∃ i src, owner.instance? = some i ∧ cs.issued.get.codes[name]? = some src ∧
+        src.call = (owner.file,i) ∧ src.line < before := by
+  cases inst : owner.instance? <;> cases known : cs.issued.get.codes[name]? <;>
+    simp [Codes.labelReader,provider,Codes.sibling,Vive.Source.Issuers.owns,inst,known]
 
 /-- Only the owning dictionary supplies a declared column. A method
     call after a qualified ordinal has its usual receiver. -/

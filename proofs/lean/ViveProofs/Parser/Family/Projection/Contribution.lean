@@ -31,8 +31,8 @@ theorem fragment_selector (codes : Codes) (src : Vive.Surface.Frame.Expansion) (
     let s : FamilyOutput.InstanceScope := {source? := some (.fragment src.sites,lines)}
     (s.codes {codes with fragmentSites := src.sites}).definition? t = (fragmentScope codes src).definition? t := by
   let owners := src.sites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)
-  change ((owners.map (fun d => {modules:=[(0,d)] : LocalKey})).bind fun role =>
-    (role.modules.lookup 0).bind (fun owner => codes.declaration? owner.file)) =
+  change ((owners.map (fun d => {modules:=[(0,d)] : LocalKey})).bind (·.modules.lookup 0)).bind
+    (fun owner => codes.declaration? owner.file) =
     (owners.bind fun owner => (owner.instance?.bind (({} : Std.HashMap Nat Vive.Source.FileExports)[·]?)) <|>
        codes.declaration? owner.file)
   cases owners with
@@ -108,8 +108,8 @@ theorem fragmentSource (h : fragments grouped path fs codes lines sites move rs 
   · cases h
     exact ⟨r,mem,Or.inl rfl⟩
 
-def Piece (grouped : Bool) (path : String) (books : FamilyColumns.Scope) (parent r : ExpandedRow) :=
-  ∃ before, FragmentPiece grouped path books.codes parent before ∧ Rewritten books before r
+def Piece (grouped : Bool) (path : String) (books : Codes) (parent r : ExpandedRow) :=
+  ∃ before, FragmentPiece grouped path books parent before ∧ Rewritten books before r
 
 theorem materialized (h : materialize grouped path fs codes lines sites move rs = .ok out) (mem : r ∈ out.toList) :
     ∃ item ∈ rs.toList, Piece grouped path codes item r := by

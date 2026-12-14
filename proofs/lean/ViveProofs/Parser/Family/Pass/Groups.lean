@@ -33,8 +33,8 @@ private theorem flat (h : Output.Copies file b values rows) : Groups rows := by
     obtain ⟨_,_,rfl⟩ := first
     exact .append (.one blockHeader) ih
 
-private theorem composed (h : Composed.Trace rules (.copies b env values) rows) : Groups rows := by
-  induction values generalizing rows with
+private theorem composed (h : Composed.Walk rules (.copies b env values) s t rows) : Groups rows := by
+  induction values generalizing rows s t with
   | nil => cases h; exact .empty
   | cons _ _ ih =>
     cases h with
@@ -56,13 +56,16 @@ theorem Step.groups (h : Step path lines mask fs s e t)
     obtain ⟨_,_,rfl⟩ := made
     exact .one blockHeader
   | selection _ _ _ made _ => exact flat made
-  | instances _ _ _ _ made => exact composed made
+  | instances _ _ _ _ made =>
+    obtain ⟨_,walk⟩ := made
+    exact composed walk
   | iteration _ _ _ _ made =>
     dsimp only
     rw [enclose_rows]
     split
     · exact .one (by assumption)
-    · exact composed made
+    · obtain ⟨_,walk⟩ := made
+      exact composed walk
   | _ => contradiction
 
 theorem opened (ctx : Headers.Context) (s : Headers.Scope) (r : Rows.Row)

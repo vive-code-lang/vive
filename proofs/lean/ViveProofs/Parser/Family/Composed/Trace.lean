@@ -12,8 +12,9 @@ import ViveProofs.Parser.Family.Composed.Binding
     Lexical group boundaries appear at the site of the invocation. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
-open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive once enter dedent)
-open Vive.Surface.Frame.FamilyOutput (InstanceScope catalogEnd)
+open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive once enter dedent closeCopy)
+open Vive.Surface.Frame.FamilyOutput (InstanceScope State catalogEnd)
+open Vive.Surface.Frame.CodeProjection (Prefix)
 namespace Composed
 
 def line (body : FamilyBody) (i : Nat) := body.first+i+1
@@ -23,10 +24,10 @@ def line (body : FamilyBody) (i : Nat) := body.first+i+1
 structure Rules where
   writer : Writer
   accepts : FamilyBody → Prop
-  piece : FamilyBody → InstanceScope → Nat → List ExpandedRow → Prop
+  piece : Codes → FamilyBody → InstanceScope → Nat → List ExpandedRow → Prop
   check : ∀ {body}, writer.check body = .ok () ↔ accepts body
-  emit : ∀ {body env i s t}, writer.put (directive body writer.mask i) body env i s = .ok t ↔
-    ∃ rows, piece body env i rows ∧ Output.Flow s rows t
+  emit : ∀ {codes body env i s t}, writer.put codes (directive body writer.mask i) body env i s = .ok t ↔
+    ∃ rows, piece codes body env i rows ∧ Output.Flow s rows t
 
 def Action (w : Writer) (body : FamilyBody) (env : InstanceScope) (i : Nat)
     (prev : Option Bool) (d : Option (Nat × Vive.Surface.Frame.FamilyDirective.Action)) :=
@@ -64,8 +65,8 @@ theorem Action.progress (h : Action w body env i prev (some (first,op))) (live :
   | loop _ capture _ => exact (capture.range live).1
   | staged => exact (FamilyBody.group_bounds live).1
 
-def Opening (r : Rules) (body : FamilyBody) (env : InstanceScope) (i : Nat) (rows : List ExpandedRow) :=
-  if grouped body r.writer.mask i then r.piece body env i rows else rows = []
+def Opening (r : Rules) (codes : Codes) (body : FamilyBody) (env : InstanceScope) (i : Nat) (rows : List ExpandedRow) :=
+  if grouped body r.writer.mask i then r.piece codes body env i rows else rows = []
 
 def closing (group : Bool) (number : Nat) := if group then [dedent number] else []
 
@@ -81,44 +82,64 @@ def all (b : StaticBlock) (env : InstanceScope) := Task.copies b env b.family.ro
 
 def afterBlock (body : FamilyBody) (sub : StaticBlock) := sub.body.stop-body.first
 
+def ReadsPrefix (r : Rules) (s : State) (body : FamilyBody) (i : Nat) (p : Prefix) :=
+  s.read r.writer.root (directive body r.writer.mask i) (Vive.Surface.Frame.FamilyOutput.bodyView r.writer body) i = .ok p
+
+def endBlock (group : Bool) (n : Nat) (s : State) :=
+  if group then s.push (dedent n) else s
+
 def enclosed (n : Nat) (xs : List ExpandedRow) :=
   if xs.isEmpty then [] else ([enter n] ++ xs) ++ [dedent n]
 
-inductive Trace (r : Rules) : Task → List ExpandedRow → Prop
-  | empty : Trace r (.copies b env []) []
-  | copy (item : Trace r (.group b.body (extend b env v)) xs)
-      (rest : Trace r (.copies b env vs) ys) :
-      Trace r (.copies b env (v::vs)) (xs++ys)
-  | marked (item : Trace r (.rows body env 0 none) xs) :
-      Trace r (.group body env) (enclosed (r.writer.site.getD (body.first+1)) xs)
-  | end_ (outside : i ≥ body.rows.size) : Trace r (.rows body env i prev) []
-  | assembly (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
+/-- Each selector sees exactly the preceding output of this invocation. -/
+inductive Walk (r : Rules) : Task → State → State → List ExpandedRow → Prop
+  | empty : Walk r (.copies b env []) s s []
+  | copy (item : Walk r (.group b.body (extend b env v)) s mid xs)
+      (rest : Walk r (.copies b env vs) mid t ys) :
+      Walk r (.copies b env (v::vs)) s t (xs++ys)
+  | marked {body : FamilyBody} {env : InstanceScope} {s mid : State} {xs : List ExpandedRow}
+      (item : Walk r (.rows body env 0 none) (s.push (enter (r.writer.site.getD (body.first+1)))) mid xs) :
+      Walk r (.group body env) s (mid.boundary (closeCopy (r.writer.site.getD (body.first+1)) (s.rows.size+1)))
+        (enclosed (r.writer.site.getD (body.first+1)) xs)
+  | end_ (outside : i ≥ body.rows.size) : Walk r (.rows body env i prev) s s []
+  | assembly (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
+      (plain : Action (r.writer.atBooks p) body env i prev none)
       (site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = some stop)
-      (written : Staged.Output (r.writer.assembly body env i stop) "" xs)
-      (rest : Trace r (.rows body env stop none) ys) :
-      Trace r (.rows body env i prev) (xs++ys)
-  | project (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
+      (written : Staged.Output ((r.writer.atBooks p).assembly body env i stop) "" xs)
+      (rest : Walk r (.rows body env stop none) ⟨xs.foldl Array.push s.rows,p⟩ t ys) :
+      Walk r (.rows body env i prev) s t (xs++ys)
+  | project (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
+      (plain : Action (r.writer.atBooks p) body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
       (yes : projected body r.writer.mask i)
-      (made : r.writer.project body env i (catalogEnd body i) = .ok xs)
-      (rest : Trace r (.rows body env (catalogEnd body i) none) ys) :
-      Trace r (.rows body env i prev) (xs.toList ++ ys)
-  | emit (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
+      (made : (r.writer.atBooks p).project body env i (catalogEnd body i) = .ok xs)
+      (rest : Walk r (.rows body env (catalogEnd body i) none) ⟨s.rows ++ xs,p.publish r.writer.root xs⟩ t ys) :
+      Walk r (.rows body env i prev) s t (xs.toList ++ ys)
+  | emit (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
+      (plain : Action (r.writer.atBooks p) body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
-      (ordinary : ¬projected body r.writer.mask i) (written : r.piece body env i xs)
-      (rest : Trace r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) ys) :
-      Trace r (.rows body env i prev) (xs++ys)
-  | local_ (inside : i < body.rows.size) (read : Action r.writer body env i prev (some (stop,.binding name value)))
-      (rest : Trace r (.rows body (env.insert name value) stop none) xs) :
-      Trace r (.rows body env i prev) xs
-  | nest (inside : i < body.rows.size) (yes : Action r.writer body env i prev (some (first,.rows f test)))
+      (ordinary : ¬projected body r.writer.mask i) (written : r.piece p.codes body env i xs)
+      (append : Output.Flow s.rows xs out)
+      (rest : Walk r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) ⟨out,p.emitted r.writer.root out⟩ t ys) :
+      Walk r (.rows body env i prev) s t (xs++ys)
+  | local_ (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
+      (read : Action (r.writer.atBooks p) body env i prev (some (stop,.binding name value)))
+      (rest : Walk r (.rows body (env.insert name value) stop none) ⟨s.rows,p⟩ t xs) :
+      Walk r (.rows body env i prev) s t xs
+  | nest (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
+      (yes : Action (r.writer.atBooks p) body env i prev (some (first,.rows f test)))
       (block : Child body first f sub)
       (allowed : r.accepts sub.body)
-      (opening : Opening r body env i before)
-      (inner : Trace r (all sub env) xs)
-      (rest : Trace r (.rows body env (afterBlock body sub) test) ys) :
-      Trace r (.rows body env i prev)
+      (opening : Opening r p.codes body env i before)
+      (append : Output.Flow s.rows before out)
+      (inner : Walk r (all sub env) ⟨out,p⟩ mid xs)
+      (rest : Walk r (.rows body env (afterBlock body sub) test)
+        (endBlock (grouped body r.writer.mask i) (r.writer.site.getD (line body i)) mid) t ys) :
+      Walk r (.rows body env i prev) s t
         ((before ++ (xs ++ closing (grouped body r.writer.mask i) (r.writer.site.getD (line body i)))) ++ ys)
+
+def Trace (r : Rules) (task : Task) (rows : List ExpandedRow) :=
+  ∃ final, Walk r task (.start r.writer.codes) final rows
 
 /-- The remaining rows decrease on entry to a nested block.
     At equal size, starting or finishing a copy decreases the tuple count. -/

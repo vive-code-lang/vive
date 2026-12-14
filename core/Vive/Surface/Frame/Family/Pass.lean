@@ -77,13 +77,13 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     let header := original first head.2
     let family ← iteration books.codes path header
     let body ← FamilyBody.read path lines head.1
-    let rows ← FamilyOutput.instances books.codes path families hidden.contains ⟨family,body⟩ {} #[]
+    let rows ← FamilyOutput.instances (books.codes (family.rows.size > 1)) path families hidden.contains ⟨family,body⟩ {} #[]
     return s.finish body.stop books (enclose (original first line) rows)
   | .selection =>
     let b ← StaticBlock.read path lines s.pos
     if FamilyOutput.composed hidden.contains b then
       let books ← s.books.advance path out
-      let rows ← FamilyOutput.instances books.codes path families hidden.contains b {} #[]
+      let rows ← FamilyOutput.instances (books.codes (b.family.rows.size > 1)) path families hidden.contains b {} #[]
       return s.finish b.body.stop books rows
     else
       let rows ← FamilyOutput.selected path b out

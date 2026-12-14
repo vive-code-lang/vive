@@ -5,6 +5,27 @@ import Vive.Surface.Token
 import Vive.Surface.Frame.TypeNames
 
 /-! Header names required before elaborating procedures. -/
+namespace Vive.Source.Bodies
+
+def isNamespace (s : Substring) :=
+  RowHead.firstByte s == Surface.Lexer.ascii 'n' &&
+    (s == "namespace".toSubstring || RowHead.begins s ["namespace"])
+
+/-- The declaration renderer emits this row at a namespace dedent. -/
+def namespaceEnd := "end namespace"
+
+def isNamespaceEnd (s : Substring) := s == namespaceEnd.toSubstring
+
+def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
+  match lineTokens s with
+  | ["namespace"] => pure ""
+  | ["namespace",name] =>
+    if Identifier.valid name then pure (name ++ "_")
+    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+  | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+
+end Vive.Source.Bodies
+
 namespace Vive.Source.LocalNames
 
 open Surface.Frame (TypeNames)
@@ -95,29 +116,12 @@ def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.r
     let catalog := if words.head? == some "private" then found.catalog else found.catalog.add row visible
     return {found with codes := found.codes.push (name,visible,row.number),catalog}
 
+/-- Group markers and function headers introduce no catalog entries. -/
+@[inline] def candidate (row : Substring) :=
+  !Bodies.functionHead row && !Bodies.isNamespace row && !Bodies.isNamespaceEnd row
+
 def inventory (src : String) :=
   Rows.foldHeaders src (fun (out : Inventory) row =>
-    if Bodies.functionHead row.slice then out else out.add row) {}
+    if candidate row.slice then out.add row else out) {}
 
 end Vive.Source.LocalNames
-
-namespace Vive.Source.Bodies
-
-def isNamespace (s : Substring) :=
-  RowHead.firstByte s == Surface.Lexer.ascii 'n' &&
-    (s == "namespace".toSubstring || RowHead.begins s ["namespace"])
-
-/-- The declaration renderer emits this row at a namespace dedent. -/
-def namespaceEnd := "end namespace"
-
-def isNamespaceEnd (s : Substring) := s == namespaceEnd.toSubstring
-
-def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
-  match lineTokens s with
-  | ["namespace"] => pure ""
-  | ["namespace",name] =>
-    if Identifier.valid name then pure (name ++ "_")
-    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
-  | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
-
-end Vive.Source.Bodies

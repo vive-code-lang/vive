@@ -12,9 +12,21 @@ open Vive.Core.Result (bind_ok)
 namespace Pass
 open Vive.Surface.Frame.FamilyOutput (named selected composed)
 
+open Vive.Surface.Frame.CodeProjection (Prefix ProductInputs savedLayout)
+
+private theorem savedLayout_eq (slots) : savedLayout lookup slots = lookup := by
+  funext k
+  unfold savedLayout
+  split
+  · rename_i cell hit; exact cell.get.property
+  · rfl
+
+theorem copies_eq (p : Prefix) (repeated : Bool) : p.codes repeated = p.codes := by
+  simp only [Prefix.codes,ProductInputs.index,savedLayout_eq,ite_self]
+
 theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     (h : Step path lines mask fs s e t) : visit path lines hidden fs s = .ok t := by
-  simp only [visit,route_eq ok]
+  simp only [visit,route_eq ok,copies_eq]
   cases h with
   | hidden at_ => rw [at_]; simp [append,copy,pure,Except.pure]
   | lookup at_ out =>
@@ -55,7 +67,7 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     visit path lines hidden fs s = .ok t ↔ ∃ e, Step path lines mask fs s e t := by
   refine ⟨?_,fun ⟨_,h⟩ => h.run ok live⟩
   intro h
-  simp only [visit,route_eq ok] at h
+  simp only [visit,route_eq ok,copies_eq] at h
   cases at_ : route mask lines s.pos <;> rw [at_] at h
   case hidden =>
     cases h

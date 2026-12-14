@@ -23,14 +23,14 @@ def definition (f : DeclarationFamily) : FamilyBody :=
 def provider (codes : Codes) (root : String) (fs : TemplateScope) (path : String) (n : Nat) : Rules where
   writer := {
     codes, root, templates := fs, path, mask := fun _ => false, check := Vive.Surface.Frame.Collection.validate path, site := some n
-    put := fun _ body env i s => do
+    put := fun _ _ body env i s => do
       let row ← body.expandRow path i env.values
       return s.push (env.record path body.rows[i]! row)}
   accepts b := Collection.Clean b false
-  piece body env i rows := ∃ r, Copy path body env i r ∧ rows = [env.record path body.rows[i]! r]
+  piece _ body env i rows := ∃ r, Copy path body env i r ∧ rows = [env.record path body.rows[i]! r]
   check := Collection.validate_iff
   emit := by
-    intro b env i s t
+    intro _ b env i s t
     constructor
     · intro h
       obtain ⟨row,src,done⟩ := Vive.Core.Result.bind_ok h
@@ -46,8 +46,10 @@ def Expanded (codes : Codes) (root : String) (fs : TemplateScope) (u : Use) (n :
     rows = Output.enclosed n u.family body
 
 theorem expanded_iff : namedSelection codes root fs u n s = .ok t ↔
-    ∃ rows, Expanded codes root fs u n rows ∧ Output.Flow s rows t :=
-  Output.enclosed_iff (run := perform (provider codes root fs u.family.file n)
+    ∃ rows, Expanded codes root fs u n rows ∧ Output.Flow s rows t := by
+  have eq := Output.enclosed_iff (t := t) (last := Vive.Surface.Frame.FamilyOutput.dedent n) (run := perform (provider codes root fs u.family.file n)
     (.rows (definition u.family) (InstanceScope.ofUse u n) 0 none) (s.push (beginFamily n u.family))) perform_iff
+  simp only [perform,bind_assoc,pure_bind] at eq
+  exact eq
 
 end ViveProofs.Parser.Family.Composed

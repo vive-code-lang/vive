@@ -69,46 +69,92 @@ private theorem catalog {w : Vive.Surface.Frame.FamilyOutput.Writer} {body : Viv
   obtain ⟨r,mem,rfl⟩ := List.mem_map.mp hit
   exact produced r mem
 
-private theorem trace (h : Composed.Trace r task rows) (books : Projection.Books r.writer.codes)
-    (input : Supplies task) (written : ∀ {body env i xs}, r.piece body env i xs →
-      Single body.rows[i]! → Environment env.values → OutputRows xs) : OutputRows rows := by
+open Vive.Surface.Frame.FamilyOutput (State)
+
+private def StateLines (s : State) :=
+  OutputRows s.rows.toList ∧ Projection.Books s.books.codes
+
+private theorem StateLines.entered {body : Vive.Surface.Frame.FamilyBody} (h : StateLines s) (ready : Composed.ReadsPrefix r s body i p) :
+    StateLines ⟨s.rows,p⟩ := by
+  refine ⟨h.1,?_⟩
+  unfold Composed.ReadsPrefix State.read at ready
+  split at ready
+  · exact Projection.advance h.1 h.2 ready
+  · cases ready; exact h.2
+
+private theorem StateLines.wrote {s : State} (h : StateLines s) (ok : OutputRows xs)
+    (append : Output.Flow s.rows xs out) : StateLines ⟨out,s.books⟩ := by
+  refine ⟨?_,h.2⟩
+  change OutputRows out.toList
+  rw [append]
+  exact h.1.append ok
+
+private def Pieces (r : Composed.Rules) :=
+  ∀ {codes body env i xs}, r.piece codes body env i xs → Projection.Books codes →
+    Single body.rows[i]! → Environment env.values → OutputRows xs
+
+private theorem walkLines (h : Composed.Walk r task s t rows) (written : Pieces r)
+    (input : Supplies task) (initial : StateLines s) : StateLines t := by
   induction h with
-  | empty | end_ => simp [OutputRows]
-  | @marked _ _ xs _ ih =>
-    cases xs with
-    | nil => exact ih input
-    | cons _ _ => exact ((enter _).append (ih input)).append (dedent _)
+  | empty | end_ => exact initial
+  | @marked body _ s mid _ _ ih =>
+    let n := r.writer.site.getD (body.first+1)
+    have start := initial.wrote (enter n) (Output.push_flow _ _)
+    have done := ih input start
+    refine ⟨?_,done.2⟩
+    change OutputRows (Vive.Surface.Frame.FamilyOutput.closeCopy n (s.rows.size+1) mid.rows).toList
+    unfold Vive.Surface.Frame.FamilyOutput.closeCopy
+    split
+    · rw [Array.toList_pop]
+      exact fun x hit => done.1 x (List.dropLast_subset _ hit)
+    · exact (done.wrote (dedent n) (Output.push_flow _ _)).1
   | copy _ _ first ih =>
     obtain ⟨rows,env,vs⟩ := input
     obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs
-    exact (first ⟨rows,added env one⟩).append (ih ⟨rows,env,tail⟩)
-  | assembly _ _ _ emitted _ ih => exact (leafRows emitted input.1 input.2 books).append (ih input)
-  | project _ _ _ _ made _ ih => exact (catalog made input.1 input.2 books).append (ih input)
-  | emit _ _ _ _ emitted _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
-  | @local_ _ _ _ _ _ name value _ _ read _ ih =>
-    have valid := values read input.2 books
-    exact ih ⟨input.1, many (xs:= [(name,value)]) input.2 (List.forall_mem_cons.mpr ⟨valid,by simp⟩)⟩
-  | @nest i body _ _ _ _ _ _ before _ _ _ read block_ _ opening _ _ inner ih =>
-    have valid := values read input.2 books
-    have start : OutputRows before := by
+    exact ih ⟨rows,env,tail⟩ (first ⟨rows,added env one⟩ initial)
+  | assembly _ ready _ _ emitted _ ih =>
+    have here := initial.entered ready
+    exact ih input (here.wrote (leafRows emitted input.1 input.2 here.2) (Output.flow_iff.mp rfl))
+  | project _ ready _ _ _ made _ ih =>
+    have here := initial.entered ready
+    have issued := catalog made input.1 input.2 here.2
+    exact ih input ⟨(here.wrote issued Array.toList_append).1, Projection.publish issued here.2⟩
+  | emit _ ready _ _ _ emitted added _ ih =>
+    have here := initial.entered ready
+    have out := (here.wrote (written emitted here.2 (input.1.at_ _) input.2) added).1
+    exact ih input ⟨out,Projection.emitted out here.2⟩
+  | @local_ _ _ _ _ _ _ _ name value _ _ _ ready read _ ih =>
+    have here := initial.entered ready
+    have valid := values read input.2 here.2
+    exact ih ⟨input.1, many (xs:= [(name,value)]) input.2 (List.forall_mem_cons.mpr ⟨valid,by simp⟩)⟩ here
+  | nest _ ready read block_ _ opening pre _ _ inner ih =>
+    have here := initial.entered ready
+    have valid := values read input.2 here.2
+    have start := here.wrote (by
       unfold Composed.Opening at opening
       split at opening
-      · exact written opening (input.1.at_ _) input.2
-      · simp [opening,OutputRows]
-    have stop : OutputRows (Composed.closing (Composed.grouped body r.writer.mask i) (r.writer.site.getD (Composed.line body i))) := by
-      unfold Composed.closing
-      split
-      · exact dedent _
-      · simp [OutputRows]
-    have inside := (inner (child block_ input.1 input.2 valid)).append stop
-    exact (start.append inside).append (ih input)
+      · exact written opening here.2 (input.1.at_ _) input.2
+      · simp [opening,OutputRows]) pre
+    have inside := inner (child block_ input.1 input.2 valid) start
+    apply ih input
+    unfold Composed.endBlock
+    split
+    · exact inside.wrote (dedent _) (Output.push_flow _ _)
+    · exact inside
+
+private theorem trace (h : Composed.Trace r task rows) (books : Projection.Books r.writer.codes)
+    (input : Supplies task) (written : Pieces r) : OutputRows rows := by
+  obtain ⟨out,steps⟩ := h
+  have rows_ := (walkLines steps written input ⟨by simp [State.start,OutputRows],books⟩).1
+  change OutputRows out.rows.toList at rows_
+  rwa [show out.rows.toList = rows from steps.executes.2] at rows_
 
 theorem repeated (call : Declared.Document (Declared.Application origin fs false) path src n u)
     (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes path fs u k rows) : OutputRows rows := by
   obtain ⟨body_,walk,rfl⟩ := h
   have center : OutputRows body_ := by
     apply trace walk books ⟨defs _ _ call.resolves.1,arguments call⟩
-    rintro body env i xs ⟨r,copy,rfl⟩ line scope x hit
+    rintro _ body env i xs ⟨r,copy,rfl⟩ _ line scope x hit
     rw [List.mem_singleton.mp hit]
     change Single r.text
     exact substituted copy line (by decide : Single "") scope.scoped_
@@ -117,7 +163,7 @@ theorem repeated (call : Declared.Document (Declared.Application origin fs false
 theorem composed (h : Composed.Trace (Composed.declarations codes path fs mask) task rows) (defs : Providers fs)
     (books : Projection.Books codes) (input : Supplies task) : OutputRows rows := by
   apply trace h books input
-  intro body env i xs item line scope
+  intro _ body env i xs item live line scope
   cases item with
   | row _ copy =>
     intro x hit
@@ -125,7 +171,7 @@ theorem composed (h : Composed.Trace (Composed.declarations codes path fs mask) 
     exact substituted copy line (by decide : Single "") scope.scoped_
   | named _ _ _ used made =>
     rcases made with ⟨_,expanded⟩ | ⟨_,flat⟩
-    · exact repeated used defs books expanded
+    · exact repeated used defs live expanded
     · exact named used defs flat
 
 theorem instances (src : Block path lines start b) (input : Written lines.toList) (defs : Providers fs)

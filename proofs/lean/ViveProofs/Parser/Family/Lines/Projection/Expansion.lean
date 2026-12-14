@@ -207,7 +207,7 @@ private theorem part (known : Books codes) (raw : Single x)
           exact rendered (known.1 _ _ ref) attrs body
         · exact h ▸ raw
 
-private theorem nextPiece_books {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known : Books scope.codes)
+private theorem nextPiece_books {scope : Vive.Surface.Frame.Codes} (known : Books scope)
     (sites : List Vive.Surface.Frame.ByteOperand) (token : String) :
     Books (Vive.Surface.Frame.CodeProjection.nextPiece scope sites token).1 := by
   cases sites with
@@ -215,19 +215,18 @@ private theorem nextPiece_books {scope : Vive.Surface.Frame.FamilyColumns.Scope}
   | cons key tail =>
     simp only [Vive.Surface.Frame.CodeProjection.nextPiece]
     split
-    · change Books ((scope.reader key.owner? key.family).getD scope.codes)
-      cases key.owner? with
+    · change Books ((scope.labelReader key.owner? none key.family).getD scope)
+      unfold Vive.Surface.Frame.Codes.labelReader
+      cases key.owner?.bind (fun owner => scope.declaration? owner.file) with
       | none => exact known
-      | some owner =>
-        simp only [Vive.Surface.Frame.FamilyColumns.Scope.reader]
+      | some ns =>
+        dsimp only
         split
         · exact known
-        · cases scope.codes.declaration? owner.file with
-          | none => exact known
-          | some file => exact known.inDefinition file
+        · exact known.inDefinition ns
     · exact known
 
-private theorem pieces {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known : Books scope.codes)
+private theorem pieces {scope : Vive.Surface.Frame.Codes} (known : Books scope)
     (src : Written xs) (h : Parser.Family.Projection.Pieces scope sites inside xs ys) : Written ys := by
   induction xs generalizing sites inside ys with
   | nil => cases h; simp [Written]
@@ -239,7 +238,7 @@ private theorem pieces {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known :
     · exact part (nextPiece_books known sites x) here one
     · exact one ▸ here
 
-private theorem rewritten {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known : Books scope.codes)
+private theorem rewritten {scope : Vive.Surface.Frame.Codes} (known : Books scope)
     (h : Parser.Family.Projection.Rewritten scope a b)
     (src : Single a.text) : Single b.text := by
   rcases h with rfl | ⟨_,joined,rfl⟩

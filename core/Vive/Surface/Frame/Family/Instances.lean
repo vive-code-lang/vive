@@ -51,7 +51,7 @@ structure Writer where
   codes : Codes
   path : String
   mask : Nat → Bool
-  put : Substring → FamilyBody → InstanceScope → Nat → Buffer → Except String Buffer
+  put : Codes → Substring → FamilyBody → InstanceScope → Nat → Buffer → Except String Buffer
   check : FamilyBody → Except String Unit := fun _ => pure ()
   site : Option Nat := none
 
@@ -120,16 +120,47 @@ def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i sto
 def Writer.assembly (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) :=
   FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env.values
 
+/-- Copies and nested directives share the output already rendered.
+    Each selector indexes only the rows since the preceding read. -/
+structure State where
+  rows : Buffer := #[]
+  books : CodeProjection.Prefix
+
+/-- A repeated call keeps its caller's bindings and starts a new set of siblings. -/
+def State.start (codes : Codes) : State :=
+  let {products,..} := codes
+  {books := {groups := {codes with enclosingProducts? := some products},issued := .pure {}}}
+
+/-- Opening or closing a namespace changes the aligned cursor without
+    issuing a name. Closing an empty copy removes its opener. -/
+@[inline] def State.boundary (s : State) (edit : Buffer → Buffer) : State :=
+  let p := s.books
+  let aligned := p.stop == s.rows.size
+  let rows := edit s.rows
+  let stop := if aligned then rows.size else p.stop
+  let region := if aligned then .declarations else p.region
+  ⟨rows,{p with stop,region}⟩
+
+@[inline] def State.push (s : State) (r : ExpandedRow) := s.boundary (·.push r)
+
+def State.read (s : State) (path : String) (head : Substring) (view : BodyView) (i : Nat) :=
+  if s.books.stop < s.rows.size && (FamilyDirective.control head && (view.header i).readsBooks || Source.projectedCollection head ||
+      FamilyDirective.applies head || Source.RowHead.begins head ["asm"]) then
+    s.books.advance path s.rows
+  else .ok s.books
+
+@[inline] def Writer.atBooks (w : Writer) (books : CodeProjection.Prefix) := {w with codes := books.codes}
+
 mutual
   def copyRows (w : Writer) (body : FamilyBody) (view : BodyView)
-      (env : InstanceScope) (n : Nat) (out : Buffer) : Except String Buffer := do
-    let start := out.size + 1
+      (env : InstanceScope) (n : Nat) (out : State) : Except String State := do
+    let start := out.rows.size + 1
     let rows ← selectionRows w body view env 0 (out.push (enter n)) none
-    return closeCopy n start rows
+    return rows.boundary (closeCopy n start)
   partial_fixpoint
 
   def selections (w : Writer)
-      (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
+      (b : StaticBlock) (parent : InstanceScope) (out : State) : Except String State :=
     let view := bodyView w b.body (b.family.rows.size > 1)
     let n := w.site.getD (b.body.first+1)
     let selection := parent.selection b
@@ -139,31 +170,34 @@ mutual
   partial_fixpoint
 
   def selectionRows (w : Writer)
-      (body : FamilyBody) (view : BodyView) (env : InstanceScope) (i : Nat) (out : Buffer)
-      (previous : Option Bool) : Except String Buffer := do
+      (body : FamilyBody) (view : BodyView) (env : InstanceScope) (i : Nat) (out : State)
+      (previous : Option Bool) : Except String State := do
     if i ≥ body.rows.size then return out
     let head := directive body w.mask i
-    match ← w.action head body env i previous view.header with
+    let books ← out.read w.root head view i
+    let out := {out with books}
+    let scope := w.atBooks books
+    match ← scope.action head body env i previous view.header with
     | none =>
       match FamilyAssembly.leafEnd? body.rows i head with
       | some stop =>
-        let rows ← FamilyAssembly.render (w.assembly body env i stop) ""
-        selectionRows w body view env stop (rows.foldl Array.push out) none
+        let rows ← FamilyAssembly.render (scope.assembly body env i stop) ""
+        selectionRows w body view env stop {out with rows := rows.foldl Array.push out.rows} none
       | none =>
         if Source.projectedCollection head then
           let stop := catalogEnd body i
-          let rows ← w.project body env i stop
-          selectionRows w body view env stop (out ++ rows) none
+          let rows ← scope.project body env i stop
+          selectionRows w body view env stop ⟨out.rows ++ rows,books.publish w.root rows⟩ none
         else
-          let next ← w.put head body env i out
-          selectionRows w body view env (afterRow head body i) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
+          let next ← w.put scope.codes head body env i out.rows
+          selectionRows w body view env (afterRow head body i) ⟨next,books.emitted w.root next⟩ (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
     | some (stop, .binding key value) =>
       selectionRows w body view (env.insert key value) stop out none
     | some (first, .rows f test) =>
       let sub ← view.nested first f
       let group := Source.Bodies.isNamespace head
-      let start ← if group then w.put head body env i out else pure out
-      let result ← selections w sub env start
+      let start ← if group then w.put scope.codes head body env i out.rows else pure out.rows
+      let result ← selections w sub env {out with rows := start}
       let number := w.site.getD (body.first+i+1)
       let result := if group then result.push (dedent number) else result
       selectionRows w body view env (sub.body.stop-body.first) result test
@@ -184,12 +218,11 @@ def namedSelection (codes : Codes) (root : String) (fs : TemplateScope) (u : Dec
   let body := declarationBody f
   let writer : Writer := {
     codes, root, templates := fs, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
-    put := fun _ body env i s => do
+    put := fun _ _ body env i s => do
       let row ← body.expandRow f.file i env.values
       return s.push (env.record f.file body.rows[i]! row)}
-  let rows ← selectionRows writer body (bodyView writer body) (InstanceScope.ofUse u line) 0
-    (out.push (beginFamily line f)) none
-  return rows.push (dedent line)
+  let rows ← selectionRows writer body (bodyView writer body) (InstanceScope.ofUse u line) 0 (.start codes) none
+  return (out.push (beginFamily line f) ++ rows.rows).push (dedent line)
 
 def callRow (body : FamilyBody) (path : String) (env : InstanceScope) (i : Nat) (r : ExpandedRow) :
     Except String ExpandedRow := do
@@ -210,7 +243,9 @@ def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
   else return out.push row
 
 def instances (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
-    (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
-  selections {root:=path,templates:=fs,codes,path,mask,put := emit codes path fs} b parent out
+    (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer := do
+  let writer : Writer := {root:=path,templates:=fs,codes,path,mask,put := fun live => emit live path fs}
+  let final ← selections writer b parent (.start codes)
+  return out ++ final.rows
 
 end Vive.Surface.Frame.FamilyOutput

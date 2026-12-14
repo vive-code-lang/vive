@@ -116,9 +116,9 @@ def Intro (path : String) (words : List String) (exported : Bool) (number : Nat)
       labels.toList ∧ intro_ = labels.map fun text => {header with text}
   else intro_ = #[header]
 
-def Contributions (grouped : Bool) (path : String) (fs : TemplateScope) (books : FamilyColumns.Scope) (lines : Array String)
+def Contributions (grouped : Bool) (path : String) (fs : TemplateScope) (books : Codes) (lines : Array String)
     (margin : Nat) (source expanded : List ExpandedRow) (scope : FamilyOutput.InstanceScope) (move : RowOrigin → RowOrigin) :=
-  ∃ bound raw : Array ExpandedRow, Rows grouped books.codes path lines (continuations source) scope none margin source bound.toList ∧
+  ∃ bound raw : Array ExpandedRow, Rows grouped books path lines (continuations source) scope none margin source bound.toList ∧
     materialize grouped path fs books lines (continuations source) move bound = .ok raw ∧ expanded = raw.toList
 
 def Expansion (path : String) (lines : Array String) (pos : Nat)
@@ -131,7 +131,7 @@ def Expansion (path : String) (lines : Array String) (pos : Nat)
     Body.UntilStart lines closing (pos+1) stop ∧ stop ≤ lines.size ∧ after_ = stop ∧
     Schema (content lines pos stop) schema rest ∧ (attrs → (fields (bindColumns scope schema) layout).tail.any (·.contains ':')) ∧
     books.advance path previous = .ok index ∧ index.stop = previous.size ∧
-    Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs ⟨index.codes,index.sibling?⟩ lines (indent schema) (inputs selected) expanded scope move ∧
+    Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs index.codes lines (indent schema) (inputs selected) expanded scope move ∧
     (if lexical selected then Ordered expanded entries.toList else entries.toList = expanded) ∧
     let data := dataRows layout attrs (bindColumns scope schema) entries
     Intro path ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) data intro_ ∧ out = intro_.toList ++ data.toList
@@ -139,6 +139,11 @@ def Expansion (path : String) (lines : Array String) (pos : Nat)
 private theorem advanced {books : Prefix} (h : books.advance path previous = .ok index) :
     index.stop = previous.size := by
   unfold Prefix.advance at h
+  dsimp only at h
+  split at h
+  · cases h
+    rfl
+  simp only [pure_bind] at h
   obtain ⟨_,_,h⟩ := bind_ok h
   cases h
   rfl

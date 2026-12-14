@@ -64,13 +64,13 @@ theorem assemblyLeaf (home : (file,text) ∈ texts)
     rwa [getElem!_pos (lines.extract i stop) j inside,Array.getElem_extract]
   exact located result pos.1 rfl home
 
-private theorem trace (h : Composed.Trace r task rows) (home : (r.writer.path,text) ∈ texts) (source : Captured text (template task))
-    (written : ∀ {body env i xs}, Captured text body → i < body.rows.size → r.piece body env i xs → All texts path xs)
+private theorem trace (h : Composed.Walk r task s t rows) (home : (r.writer.path,text) ∈ texts) (source : Captured text (template task))
+    (written : ∀ {codes body env i xs}, Captured text body → i < body.rows.size → r.piece codes body env i xs → All texts path xs)
     (restore : ∀ {n}, Site text n → ∃ src, (path,src) ∈ texts ∧ Site src (r.writer.site.getD n)) : All texts path rows := by
   induction h with
   | empty | end_ => simp [All]
   | copy _ _ left right => exact (left source).append (right source)
-  | @marked body _ xs item ih =>
+  | @marked body _ _ _ xs item ih =>
     cases xs with
     | nil => simp [Composed.enclosed,All]
     | cons row rest =>
@@ -79,16 +79,16 @@ private theorem trace (h : Composed.Trace r task rows) (home : (r.writer.path,te
         cases item <;> first | assumption | contradiction
       obtain ⟨src,member,site⟩ := restore (source.site live)
       exact ((enter member site).append (ih source)).append (dedent member site)
-  | @assembly i body _ _ _ _ _ _ _ _ emits _ rest =>
+  | @assembly i _ body _ _ _ _ _ _ _ _ _ _ _ emits _ rest =>
     refine (assemblyLeaf home emits ?_).append (rest source)
     intro j live
     have same : body.first+i+1+j = line body (i+j) := by unfold line; omega
     rw [same]
     exact source _ live
-  | project live _ _ yes made _ rest => exact (catalog live yes made source home).append (rest source)
-  | emit live _ _ _ one _ rest => exact (written source live one).append (rest source)
-  | local_ _ _ _ rest => exact rest source
-  | @nest i body _ _ _ _ _ _ before _ _ live _ child _ opening _ _ inner rest =>
+  | project live _ _ _ yes made _ rest => exact (catalog (w:=r.writer.atBooks _) live yes made source home).append (rest source)
+  | emit live _ _ _ _ one _ _ rest => exact (written source live one).append (rest source)
+  | local_ _ _ _ _ rest => exact rest source
+  | @nest i _ body _ _ _ _ _ _ _ before _ _ _ _ _ live _ _ child _ opening _ _ _ inner rest =>
     obtain ⟨src,member,site⟩ := restore (source.site live)
     have start : All texts path before := by
       unfold Composed.Opening at opening
@@ -109,11 +109,11 @@ private theorem templateSource (h : Collection.Origin d.file text key d) : Captu
 
 theorem repeated (h : Composed.Expanded codes path fs u n rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
     (home : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
-  obtain ⟨body_,walk,rfl⟩ := h
+  obtain ⟨body_,⟨_,walk⟩,rfl⟩ := h
   obtain ⟨src,at_,_,origin⟩ := defs _ _ found
   have center : All texts path body_ := by
     refine trace walk at_ (templateSource origin) ?_ (fun _ => ⟨_,home,site⟩)
-    rintro body env i xs capture live ⟨r,copy,rfl⟩ x hit
+    rintro _ body env i xs capture live ⟨r,copy,rfl⟩ x hit
     rw [List.mem_singleton.mp hit]
     obtain ⟨raw,ps,pos,len,no,_,map⟩ := capture.copy live copy
     let out := env.record u.family.file body.rows[i]! r
@@ -125,8 +125,9 @@ theorem repeated (h : Composed.Expanded codes path fs u n rows) (defs : Scope te
 
 theorem composed (h : Composed.Plan codes path fs mask b rows) (parent : Body lines i b.body)
     (input : Input text lines) (defs : Scope texts fs) (home : (path,text) ∈ texts) : All texts path rows := by
-  refine trace h home (region parent input) ?_ (fun site => ⟨_,home,site⟩)
-  intro body env j xs read live item
+  obtain ⟨_,walk⟩ := h
+  refine trace walk home (region parent input) ?_ (fun site => ⟨_,home,site⟩)
+  intro _ body env j xs read live item
   cases item with
   | row _ hit =>
     intro x mem

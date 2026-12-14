@@ -57,7 +57,7 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : T
 
 theorem problem_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size) :
     visit path lines hidden fs s = .error msg ↔ Problem path lines mask fs s msg := by
-  simp only [Problem,visit,route_eq ok]
+  simp only [Problem,visit,route_eq ok,copies_eq]
   cases route mask lines s.pos <;>
     simp [masked_eq ok,bind_failed,Declared.application_iff,Block.read_iff live,Body.read_iff,pure,Except.pure,
       branch_failed,Composed.loops_iff,Composed.needed_iff]

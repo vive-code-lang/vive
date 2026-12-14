@@ -78,7 +78,10 @@ theorem add_iff {d : Vive.Source.Declaration} (head : d.header.words = "codes" :
     simp [Codes.add,head,pass,bind,Except.bind,pure,Except.pure]
     rfl
 
-def group? (codes : Codes) (family : String) := codes.direct[family]? <|> codes.indirect.bind (· family)
+def group? (codes : Codes) (family : String) :=
+  codes.direct[family]? <|> match codes.rendered[family]? with
+    | none => codes.indirect.bind (· family)
+    | some d => d.get.1
 def lookup (codes : Codes) (family member : String) := (group? codes family).bind (·.byName[member]?)
 
 theorem family {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)

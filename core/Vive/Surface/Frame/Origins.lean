@@ -327,3 +327,26 @@ def Expansion.locateError (e : Expansion) (file : Option String) :=
   LocatedMessage.locate e.site? file
 
 end Vive.Surface.Frame
+
+namespace Vive.Source
+
+structure Issuer where
+  call : String × Nat
+  line : Nat
+
+abbrev Issuers := Std.TreeMap String Issuer
+
+/-- A type and a code family can have the same name and different issuers. -/
+structure Issued where
+  nominal : Issuers := {}
+  codes : Issuers := {}
+  tables : Issuers := {}
+  deriving Inhabited
+
+/-- Types can refer forward. A catalog operand sees only earlier declarations. -/
+def Issuers.owns (names : Issuers) (owner : Surface.Frame.ModuleSite) (name : String)
+    (before? : Option Nat := none) :=
+  owner.instance?.any fun i => names[name]?.any fun src =>
+    src.call == (owner.file,i) && before?.all (src.line < ·)
+
+end Vive.Source

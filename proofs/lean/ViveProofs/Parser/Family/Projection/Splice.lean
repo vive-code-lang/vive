@@ -149,7 +149,7 @@ theorem part {token : String} (h : Vive.Surface.Frame.CodeColumns.projectedPiece
           exact ⟨g,n,attrs,d,visible,ordinal idx,schema,single one,
             rendered (ViveProofs.CodeColumns.Scope.readRow_index g schema one) h⟩
 
-def Pieces (scope : FamilyColumns.Scope) (sites : List ByteOperand) (inside : Bool) : List String → List String → Prop
+def Pieces (scope : Codes) (sites : List ByteOperand) (inside : Bool) : List String → List String → Prop
   | [], ys => ys = []
   | token::rest, ys =>
     let input := nextPiece scope sites token
@@ -175,7 +175,7 @@ theorem pieces {inside : Bool} (h : splicePieces codes sites inside xs = .ok ys)
       cases h
       exact ⟨x,more,rfl,by simp [test],ih made⟩
 
-def Rewritten (scope : FamilyColumns.Scope) (before after_ : ExpandedRow) :=
+def Rewritten (scope : Codes) (before after_ : ExpandedRow) :=
   after_ = before ∨ ∃ words,
     Pieces scope (FamilyColumns.pieces before (FamilyColumns.single before)) false (Vive.Source.tokens before.text) words ∧
     after_ = ⟨"  " ++ String.intercalate " " words,{number:=before.origin.number,role:=Vive.Surface.Frame.FamilyColumns.single before}⟩

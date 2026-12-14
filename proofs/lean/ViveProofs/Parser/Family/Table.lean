@@ -98,18 +98,18 @@ theorem NamedTable.checked (h : NamedTable scope key n rows) (mem : xs ∈ rows.
   obtain ⟨width,clean⟩ := valid xs mem
   exact ⟨width,fun x at_ bad => clean x at_ ((ViveProofs.Text.contains_iff ..).mpr bad)⟩
 
-/-- A field selector uses the provider of its name. An unbound literal
-    cannot fall through to a product in the instantiating file. -/
+/-- Literals select the defining file's product unless the same invocation
+    emitted it earlier. Arguments select the product in the caller's scope. -/
 theorem fieldOrigin {codes : Frame.Codes}
     (read : Frame.Family.declaredFields? (codes.atSite site) site name = some fs) :
-    ∃ key, (match codes.definition? site with
-      | some owner => owner.nominals[name]?
-      | none => codes.products.get.shapes.captured.lookup? name) = some key ∧
-      codes.products.get.shapes.product? key = some fs := by
+    let provider := (codes.definition? site).filter fun _ => !codes.sibling (codes.owner? site) (·.nominal) name
+    let products := if provider.isSome then codes.enclosingProducts?.getD codes.products else codes.products
+    ∃ key, provider.elim (products.get.name? name) (·.nominals[name]?) = some key ∧
+      products.get.shapes.product? key = some fs := by
   unfold Frame.Family.declaredFields? at read
   have found := (Option.filter_eq_some.mp read).1
   cases origin : codes.definition? site <;>
-    simp only [Frame.Codes.atSite,origin,Option.elim_some,Option.elim_none,Frame.Codes.inDefinition] at found <;>
+    simp only [Frame.Codes.atSite, origin, Frame.Codes.inDefinition, Frame.Codes.sibling] at found ⊢ <;>
     exact Option.bind_eq_some.mp found
 
 /-- Row i names field i. An indexed selection also supplies its ordinal. -/

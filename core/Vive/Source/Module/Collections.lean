@@ -9,7 +9,7 @@ namespace Vive.Source
 /-- Collect named rows before generating declarations. Only visible rows
     from declaration sections contribute to the catalog. -/
 def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (types : Surface.Frame.TypeNames)
-    (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.FamilyColumns.Scope := {}) : Surface.Frame.Codes :=
+    (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.Codes := {}) : Surface.Frame.Codes :=
   let qualify := fun n => types.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
     if staticTable r.slice && !tableProjection r.slice then
@@ -48,13 +48,13 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
     let products := catalog.products.get
     let layouts := products.shapes
     let direct := if importsOnly then ns.own.nominals.fold (fun acc _ id => acc.erase id) layouts.direct else layouts.direct
-    {products with shapes := {layouts with direct, captured := ns.types}}
+    {shapes := {layouts with direct, captured := ns.types},headers := products.headers}
   {products, indirect := if ns.codes.isEmpty then none else some group,
    inheritedRows? := rows, provider? := fun id => index.get.group? id,
    providerRows? := fun id => index.get.namedRows? id}
 
 def readCatalog (file : String) (rows : LocalNames.Catalog) (ns : FileNames)
-    (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.FamilyColumns.Scope := {}) : Surface.Frame.Codes :=
+    (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.Codes := {}) : Surface.Frame.Codes :=
   if ns.own.codes.isEmpty && ns.own.tables.isEmpty then {} else
   (codeHeaders file rows.public_ ns.types expansion scope).includeDirect (codeHeaders file rows.private_ ns.types expansion scope)
 
@@ -155,9 +155,8 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
         else bound ← bound.bindData symbols updated
       let names := bound.names
       index := index.map fun scope => changes.foldl (init := scope) fun acc (file,e,declared) =>
-        let siblings := (issued.getD file {}).codes
         let codes := bound.headerCatalog (.pure scope) file
-        let data := readCatalog file declared.catalog (names.getD file {}) e ⟨codes,(siblings[·]?)⟩
+        let data := readCatalog file declared.catalog (names.getD file {}) e {codes with issued := .pure (issued.getD file {})}
         {acc with direct := acc.direct.insertMany data.direct, staticTables := acc.staticTables.insertMany data.staticTables}
   let sources := files.texts.map fun (file,src) =>
     match prepared[file]? with
@@ -173,7 +172,8 @@ def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=
 def generatedBindings (issued : Issued) (own : FileExports)
     (declared? : String → Option FileExports) : Std.HashMap Nat FileExports :=
   let add := fun (sites : Issuers) (siblings : FileExports) (initial : Std.HashMap Nat FileExports) =>
-    sites.fold (init := initial) fun out name (file,at_) =>
+    sites.foldl (init := initial) fun out name src =>
+      let (file,at_) := src.call
       match out[at_]? <|> declared? file with
       | none => out
       | some owner => out.insert at_ (owner.select siblings name name)

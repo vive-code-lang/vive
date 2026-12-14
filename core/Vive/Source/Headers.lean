@@ -102,20 +102,20 @@ def Products.index (p : Products) : ProductIndex := {shapes := p.resolved, heade
 
 def Products.read (p : Products) (path source : String) (types : Frame.TypeNames) (codes : Frame.Codes)
     (image : Option Frame.Expansion) (issued : Issued) (local_ := false)
-    (selected? : Option Rows.HeaderRow := none) : Products :=
+    (selected? : Option Rows.HeaderRow := none) (offset := 0) : Products :=
   let providers := fun file => (codes.declaration? file).elim types fun ns => (ns.nominals : Frame.TypeNames)
   let books := fun file => (codes.declaration? file).elim codes codes.inDefinition
-  let bindings : HeaderBindings := {types,issued,providers,books}
+  let bindings : HeaderBindings := {types,issued,offset,providers,books}
   let b := image.elim bindings bindings.expanded
   let dimension := Frame.Dimension.declared codes (fun _ name => some name)
   let route := {b.typeName?.getD dimension with counts := dimension.counts}
   let add := fun (acc : Products) (r : Rows.HeaderRow) => Id.run do
-    if Bodies.functionHead r.slice then return acc
+    unless LocalNames.candidate r.slice do return acc
     let (_,_,kind :: _) := recordModifiers (nominalHeader (lineTokens r.slice)).2 | return acc
     unless ["record","type","resource","host"].contains kind do return acc
     let text := source.extract r.slice.startPos ⟨(Rows.bodyEnd source r.after (Rows.nesting r.slice 0)).byte⟩
     let .ok d := indentedProduct path text r.number (some "vacant") codes
-      (route? := some route) (spread? := b.spread?) | return acc
+      (route? := some route) (spread? := b.spread? (some path)) | return acc
     let d := types.declaration d
     let shapes := if local_ then acc.shapes.declare d else (importShape acc.shapes d).toOption.getD acc.shapes
     return {shapes,calls := acc.calls.withType d}
@@ -142,7 +142,7 @@ def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String 
   return (next,#[← Frame.CodeColumns.header group d ctx.locate])
 
 def Context.catalog (ctx : Context) (s : Scope) (r : Row) (stop : Cursor) (d : Declaration) := do
-  let scope := {codes := ctx.imported, sibling? := (ctx.issued.codes[·]?) : Frame.FamilyColumns.Scope}
+  let scope := {ctx.imported with issued := .pure ctx.issued}
   ctx.codes s (← Frame.FamilyColumns.read scope ctx.sites r stop d)
 
 /-- One declaration reader supplies the lexical name and physical header,
@@ -199,7 +199,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
         inheritedRows? := fun n => s.privateCases.namedRows? n <|> ctx.imported.namedRows? n
         indirect := some fun n => s.privateCases.group? n <|> ctx.imported.group? n}
       pure #[← indentedProduct ctx.file text first s.defaults.defaultType (Frame.Logical.CodeScope.withTypes codes ctx.types)
-        (route? := ctx.typeName?) (spread? := ctx.spread?)]
+        (route? := ctx.typeName?) (spread? := ctx.spread? ctx.file)]
   if Frame.variantHead row then return (← ctx.variant s ds[0]!, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls

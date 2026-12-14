@@ -12,5 +12,6 @@ structure Products where
 structure ProductIndex where
   shapes : Surface.Frame.RecordShapes := {}
   headers : Thunk Products := .pure {shapes}
+  name? : String → Option String := shapes.captured.lookup?
 
 end Vive.Source.Headers

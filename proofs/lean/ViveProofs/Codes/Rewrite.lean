@@ -102,8 +102,9 @@ private theorem back (out : Array Token) : out.back? = out.toList.getLast? := by
 theorem expansion {family : String} (out : Array Token) :
     (Codes.expand codes path out t family name mask reader).map Array.toList =
       (fragment codes path out.toList t family name mask reader).map (out.toList ++ ·) := by
-  unfold Codes.expand fragment Vive.Surface.Frame.Codes.group? group?
-  cases codes.direct[family]? <|> codes.indirect.bind (· family) with
+  unfold Codes.expand fragment
+  rw [show Vive.Surface.Frame.Codes.group? codes family = group? codes family from rfl]
+  cases group? codes family with
   | none => rfl
   | some g =>
     dsimp only

@@ -5,20 +5,12 @@ import Vive.Source.Bodies.Dispatch
 
 namespace Vive.Source
 
-abbrev Issuers := Std.HashMap String (String × Nat)
-
-/-- A type and a code family can have the same name and different issuers. -/
-structure Issued where
-  nominal : Issuers := {}
-  codes : Issuers := {}
-  tables : Issuers := {}
-  deriving Inhabited
-
 /-- Index generated siblings while publishing the inventory of the expansion. -/
-def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inventory) (initial : Issued := {}) : Issued :=
+def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inventory)
+    (initial : Issued := {}) (offset := 0) : Issued :=
   let add := fun (out : Issuers) (n,_,line) =>
     match (e.site? line).bind (·.owner? 1) with
-    | some ⟨file,some i,_⟩ => out.insert n (file,i)
+    | some ⟨file,some i,_⟩ => out.insert n ⟨(file,i),offset+line⟩
     | _ => out
   {nominal := declared.nominal.foldl add initial.nominal, codes := declared.codes.foldl add initial.codes,
    tables := declared.tables.foldl add initial.tables}
@@ -31,6 +23,7 @@ structure HeaderBindings where
   inputs? : Option InputTemplates := none
   sites : Array Surface.Frame.RowOrigin := #[]
   issued : Issued := {}
+  offset : Nat := 0
   providers : String → Surface.Frame.TypeNames := fun _ => {}
   books : String → Surface.Frame.Codes := fun _ => {}
   typeName? : Option Surface.TypeLookup := none
@@ -79,16 +72,14 @@ def HeaderBindings.enter (b : HeaderBindings) (group : Surface.Frame.GroupBounda
   -- a declaration in the file receiving this instance.
   return {defaults with groups := outer.groups,issuer? := b.issuer? (some origin),lexical? := b.typeName?,nominals := b.types.bindings}
 
-/-- A generated header can refer forward to a type in its own instance. -/
-def Issuers.owns (names : Issuers) (owner : Surface.Frame.ModuleSite) (name : String) :=
-  owner.instance?.any fun i => names[name]? == some (owner.file,i)
-
 /-- A spread selects a catalog where its name was supplied. A generated
     sibling is in the current file even when its name is template text. -/
-def HeaderBindings.spread? (b : HeaderBindings) (site : Surface.Site) (name : String) :
+def HeaderBindings.spread? (b : HeaderBindings) (file : Option String) (site : Surface.Site) (name : String) :
     Option Surface.Frame.Codes := do
   let owner ← b.sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn)
-  if b.issued.codes.owns owner name || b.issued.tables.owns owner name then none
+  -- The completed file cannot supply its own future output as a lexical import.
+  let before := if file == some owner.file then none else some (b.offset + site.sourceLine)
+  if b.issued.codes.owns owner name before || b.issued.tables.owns owner name before then none
   else some (b.books owner.file)
 
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=

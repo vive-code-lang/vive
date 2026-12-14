@@ -3475,11 +3475,19 @@ initializer and statement loop all read the table’s weights.
 
 Static queries and constant set members follow the same lexical rule
 as annotations. A type name passed to an imported family belongs
-to the caller. A literal name in the family belongs to the provider.
+to the caller. A literal selector uses the provider's bindings.
+If this call has already emitted a type, table or code family of that
+name, later selectors use the emitted declaration for that category.
+The rule holds across nested blocks and successive loop rows. An
+imported family’s literal in a field spread or code column keeps the
+binding at that row. Later output cannot redirect it. The scope ends
+with the call.
 Neither `T.bit_width` nor `static for field in T` can inspect a
 procedure's open type parameter `T`.
 [Procedure lookup](../../proofs/lean/ViveProofs/Parser/Layout/Origin.lean) ·
-[Field origin and order](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
+[Field origin and order](../../proofs/lean/ViveProofs/Parser/Family/Table.lean) ·
+[Catalog selection](../../proofs/lean/ViveProofs/Codes/Access.lean) ·
+[Ordered expansion](../../proofs/lean/ViveProofs/Parser/Family/Composed/Reader.lean)
 
 One bare parameter takes each literal cell as a row. For example,
 `static for field in [start count]` selects `start` and then `count`.

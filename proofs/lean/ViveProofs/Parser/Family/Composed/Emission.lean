@@ -88,9 +88,9 @@ theorem emit_iff : emit codes path fs (directive body mask i) body env i s = .ok
       exact applied_iff.mpr ⟨_,made,flow⟩
 
 def declarations (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool) : Rules where
-  writer := {root:=path,templates:=fs,codes,path,mask,put:=emit codes path fs}
+  writer := {root:=path,templates:=fs,codes,path,mask,put:=fun live => emit live path fs}
   accepts := fun _ => True
-  piece := Piece codes path fs mask
+  piece live := Piece live path fs mask
   check := by simp [pure,Except.pure]
   emit := emit_iff
 
@@ -100,8 +100,8 @@ def Plan (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bo
 
 theorem instances_iff : instances codes path fs mask b env s = .ok t ↔
     ∃ rows, Trace (declarations codes path fs mask) (all b env) rows ∧ Output.Flow s rows t := by
-  change Vive.Surface.Frame.FamilyOutput.selections (declarations codes path fs mask).writer _ _ _ = _ ↔ _
-  rw [all_eq,perform_iff]
+  rw [←perform_iff,perform,←all_eq]
+  rfl
 
 theorem built_iff : instances codes path fs mask b {} #[] = .ok buf ↔
     Plan codes path fs mask b buf.toList := by

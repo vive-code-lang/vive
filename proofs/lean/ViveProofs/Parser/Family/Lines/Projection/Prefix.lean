@@ -28,18 +28,21 @@ def Books (codes : Library) :=
   (∀ key g, codes.group? key = some g → Book g) ∧
   (∀ id g, codes.provider? id = some g → Book g)
 
-theorem Books.inDefinition (h : Books codes) (scope : Vive.Source.FileExports) :
-    Books (codes.inDefinition scope) := by
+theorem Books.inDefinition (h : Books codes) (scope : Vive.Source.FileExports)
+    (owner : Option Vive.Surface.Frame.ModuleSite := none) : Books (codes.inDefinition scope owner) := by
   refine ⟨?_,h.2⟩
   intro name g hit
-  cases sel : scope.codes[name]? <;> simp [Library.group?,Library.inDefinition,sel] at hit
-  exact h.2 _ _ hit
+  by_cases own : codes.sibling owner (·.codes) name
+  · apply h.1 name g
+    simpa [Library.group?,Library.inDefinition,own] using hit
+  · cases sel : scope.codes[name]? <;> simp [Library.group?,Library.inDefinition,own,sel] at hit
+    exact h.2 _ _ hit
 
 theorem Books.atSite (h : Books codes) (s : Vive.Surface.Site) : Books (codes.atSite s) := by
   unfold Library.atSite
   cases codes.definition? s with
   | none => exact h
-  | some scope => exact h.inDefinition scope
+  | some scope => exact h.inDefinition scope _
 
 def Available (src : DeclarationFamily.BookSource) :=
   ∀ codes, src.get = .ok codes → Books codes
@@ -135,48 +138,91 @@ private theorem resolved (input : Raw d.body)
   · cases read; exact original
 
 theorem bound_rows (input : Raw d.body)
-    (h : Vive.Surface.Frame.FamilyColumns.bind scope d src = .ok out) : Raw out.body := by
+    (h : Vive.Surface.Frame.FamilyColumns.bind scope d src offset = .ok out) : Raw out.body := by
   unfold Vive.Surface.Frame.FamilyColumns.bind at h
   obtain ⟨_,qual,h⟩ := bind_ok h
   obtain ⟨_,_,read⟩ := bind_ok h
   exact resolved (qualify_rows input qual) read
 
 private theorem projected_rows (input : Raw d.body)
-    (h : Vive.Surface.Frame.CodeProjection.bindCatalog scope src lines i d = .ok out) : Raw out.body := by
+    (h : Vive.Surface.Frame.CodeProjection.bindCatalog scope src lines i d offset = .ok out) : Raw out.body := by
   unfold Vive.Surface.Frame.CodeProjection.bindCatalog at h
   simp only [pure_bind] at h
   split at h
   · exact bound_rows input h
   · cases h; exact input
 
+private theorem Books.rendered {name : String} {cell : Thunk (Option CodeGroup × Option Vive.Surface.Frame.NamedRows)} (prior : Books codes)
+    (read : ∀ g, cell.get.1 = some g → Book g) :
+    Books {codes with rendered := codes.rendered.insert name cell} := by
+  refine ⟨?_,prior.2⟩
+  intro n g hit
+  simp only [Library.group?, Std.TreeMap.getElem?_insert] at hit
+  cases known : codes.direct[n]? <;> rw [known] at hit
+  case some =>
+    apply prior.1 n g
+    simpa [Library.group?,known] using hit
+  by_cases found : compare name n = .eq <;> simp only [found,↓reduceIte] at hit
+  · exact read g hit
+  · apply prior.1 n g
+    simpa only [Library.group?,known] using hit
+
+private theorem Books.retain (prior : Books codes) (new : Books updated) (name : String) :
+    Books (Vive.Surface.Frame.CodeProjection.retain codes updated name) := by
+  cases codes
+  unfold Vive.Surface.Frame.CodeProjection.retain
+  dsimp only
+  split
+  · exact new
+  · apply Books.rendered prior
+    exact new.1 name
+
 /-- A projection keeps earlier issuers and applies the file reader's
     inventory to exactly the new rows. The vocabulary stays single-line. -/
 theorem advanceIndex {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
-    (h : p.advance path previous = .ok out) :
+    (h : p.advance path previous offset = .ok out) :
     let chunk := Image.pack (previous.extract p.stop previous.size)
     Books out.codes ∧ out.issued.get = Vive.Source.issuedDeclarations chunk
-      (Vive.Source.LocalNames.inventory chunk.source) p.issued.get := by
+      (Vive.Source.LocalNames.inventory chunk.source) p.issued.get offset := by
   unfold Prefix.codes at old ⊢
   unfold Prefix.advance at h
   dsimp only at h
+  split at h
+  next empty =>
+    cases h
+    refine ⟨old,?_⟩
+    have no : Vive.Source.LocalNames.inventory (Image.pack #[]).source = {} := by
+      change Vive.Source.LocalNames.inventory "" = {}
+      unfold Vive.Source.LocalNames.inventory Vive.Source.Rows.foldHeaders
+      rw [Vive.Source.Rows.foldHeaders.walk]
+      rfl
+    rw [Array.isEmpty_iff.mp empty,no]
+    rfl
+  simp only [pure_bind] at h
   generalize e : (previous.extract p.stop previous.size).map ExpandedRow.text = lines at h
   generalize Image.pack (previous.extract p.stop previous.size) = expanded at h ⊢
   have safe : Written lines.toList := e ▸ slice input _
   obtain ⟨codes,loop,eq⟩ := bind_ok h
   cases eq
   rw [Std.Range.forIn_eq_forIn_range'] at loop
-  let issuers := Vive.Source.issuedDeclarations expanded (Vive.Source.LocalNames.inventory expanded.source) p.issued.get
+  let issuers := Vive.Source.issuedDeclarations expanded (Vive.Source.LocalNames.inventory expanded.source) p.issued.get offset
   apply forIn_inv loop (fun s => Books s.groups ∧ s.issued.get = issuers) ⟨old,rfl⟩
   intro i _ next s inv step
-  simp only [pure_bind] at step
   split at step
   · cases step; exact inv
   split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
-    cases step; exact inv
+    cases step
+    refine ⟨?_,inv.2⟩
+    apply Books.retain inv.1
+    exact inv.1
   split at step
-  · obtain ⟨_,_,step⟩ := bind_ok step
-    cases step; exact ⟨inv.1.variant _ _,inv.2⟩
+  · obtain ⟨d,_,step⟩ := bind_ok step
+    cases step
+    refine ⟨?_,inv.2⟩
+    cases TypeNames.declared? d with
+    | none => exact inv.1.variant _ _
+    | some _ => exact inv.1.retain (inv.1.variant _ _) _
   split at step <;> try {cases step; exact inv}
   have valid := capture (path:=path) (pos:=i) safe (catalogWords (physical safe i))
   generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.catalogWords lines[i]!.toSubstring) = d at step valid
@@ -185,10 +231,39 @@ theorem advanceIndex {p : Prefix} (input : OutputRows previous.toList) (old : Bo
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact ⟨declared inv.1 (qualify_rows (located expanded valid) qual) dec,inv.2⟩
+  exact ⟨inv.1.retain (declared inv.1 (qualify_rows (located expanded valid) qual) dec) _,inv.2⟩
 
 theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
-    (h : p.advance path previous = .ok out) : Books out.codes := (advanceIndex input old h).1
+    (h : p.advance path previous offset = .ok out) : Books out.codes := (advanceIndex input old h).1
+
+theorem publish {p : Prefix} (input : OutputRows rows.toList) (old : Books p.codes) :
+    Books (p.publish path rows inlineOnly).codes := by
+  unfold Prefix.publish
+  dsimp only [Id.run]
+  split <;> try exact old
+  split <;> try exact old
+  split <;> try exact old
+  rename_i name code matched
+  apply Books.rendered old
+  intro g hit
+  change (match Prefix.advance {groups := p.groups, issued := p.issued, region := p.region} path rows p.stop with
+      | .ok q => (q.groups.group? name, q.groups.namedRows? name)
+      | .error issue => (none,some (Vive.Surface.Frame.NamedRows.invalid issue))).1 = some g at hit
+  cases ready : Prefix.advance {groups := p.groups, issued := p.issued, region := p.region} path rows p.stop with
+  | error e => rw [ready] at hit; cases hit
+  | ok q => rw [ready] at hit; exact (advance (p:={groups := p.groups, issued := p.issued, region := p.region}) input old ready).1 name g hit
+
+theorem emitted {p : Prefix} (input : OutputRows rows.toList) (old : Books p.codes) :
+    Books (p.emitted path rows).codes := by
+  unfold Prefix.emitted
+  split <;> try exact old
+  dsimp only
+  split <;> try exact old
+  split
+  · apply publish _ old
+    rw [Array.toList_extract]
+    exact fun r hit => input r (List.mem_of_mem_drop (List.mem_of_mem_take hit))
+  · exact old
 
 end Projection
 

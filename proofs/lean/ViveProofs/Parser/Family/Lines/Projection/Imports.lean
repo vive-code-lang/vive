@@ -91,9 +91,8 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
 private theorem generatedBooks (bound : Files) (issued : HashMap String Vive.Source.Issued)
     (changes : Array (String × Vive.Surface.Frame.Expansion × Vive.Source.LocalNames.Inventory)) (known : Books codes) :
     Books (changes.foldl (init := codes) fun acc (file,e,declared) =>
-      let siblings := (issued.getD file {}).codes
       let scope := bound.headerCatalog (.pure codes) file
-      let data := readCatalog file declared.catalog (bound.names.getD file {}) e ⟨scope,(siblings[·]?)⟩
+      let data := readCatalog file declared.catalog (bound.names.getD file {}) e {scope with issued := .pure (issued.getD file {})}
       {acc with direct := acc.direct.insertMany data.direct, staticTables := acc.staticTables.insertMany data.staticTables}) := by
   rw [←Array.foldl_toList]
   apply List.foldlRecOn (motive := Books)

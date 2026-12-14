@@ -16,16 +16,17 @@ open Vive.Surface (Site TypeLookup)
     declares a collection of the same name. A generated sibling is local. -/
 theorem spreadOrigin (b : HeaderBindings) (site : Site) (name : String) (caller : Codes)
     (found : b.sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn) = some owner) :
-    (b.spread? site name).getD caller =
+    (b.spread? file site name).getD caller =
       if owner.instance?.any (fun i =>
-        b.issued.codes[name]? == some (owner.file,i) || b.issued.tables[name]? == some (owner.file,i))
+        b.issued.codes[name]?.any (fun src => src.call == (owner.file,i) && (decide (file = some owner.file) || src.line < b.offset + site.sourceLine)) ||
+        b.issued.tables[name]?.any (fun src => src.call == (owner.file,i) && (decide (file = some owner.file) || src.line < b.offset + site.sourceLine)))
       then caller else b.books owner.file := by
-  cases pos : owner.instance? <;>
-    simp [HeaderBindings.spread?,Vive.Source.Issuers.owns,found,pos] <;> split <;> rfl
+  cases pos : owner.instance? <;> by_cases local_ : file = some owner.file <;>
+    simp [HeaderBindings.spread?,Vive.Source.Issuers.owns,found,pos,local_,Option.all] <;> split <;> rfl
 
 theorem spreadArgument (b : HeaderBindings) (site : Site) (name : String) (caller : Codes)
     (given : b.sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn) = none) :
-    (b.spread? site name).getD caller = caller := by
+    (b.spread? file site name).getD caller = caller := by
   simp [HeaderBindings.spread?,given]
 
 theorem localParameter {types : TypeLookup} {binders : List (String × Site)}

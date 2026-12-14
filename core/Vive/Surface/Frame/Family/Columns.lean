@@ -5,20 +5,6 @@ import Vive.Surface.Frame.CodeColumns.Cells
 
 namespace Vive.Surface.Frame.FamilyColumns
 
-structure Scope where
-  codes : Codes := {}
-  sibling? : String → Option (String × Nat) := fun _ => none
-
-/-- Arguments and siblings belong to the instantiating file. A literal
-    in an imported family can use only its author's selections. -/
-def Scope.reader (s : Scope) (site : Option ModuleSite) : String → Option Codes :=
-  match site with
-  | none => fun _ => none
-  | some owner =>
-    let codes := (s.codes.declaration? owner.file).map s.codes.inDefinition
-    let instance? := owner.instance?.map (owner.file,·)
-    fun name => if instance?.isSome && s.sibling? name == instance? then none else codes
-
 /-- Projection consumes byte pieces first. Leave the scalar ranges in
     order for the catalog reader, including grouped cells and defaults. -/
 private def names (row : ExpandedRow) : Array (Nat × Nat) × Array (String × String × Nat) := Id.run do
@@ -105,7 +91,7 @@ def resolve (d : Source.Declaration) (owner? : Nat → Nat → String → Option
 
 /-- Capture lexical selections while the physical rows still have
     per-token origins. Leave the family expansion itself intact. -/
-def bind (s : Scope) (d : Source.Declaration) (rows : Array ExpandedRow) :
+def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset := 0) :
     Except String Source.Declaration := do
   let root := rows[0]!.origin.literal?
   let (scopes,cells) := origins root rows
@@ -114,8 +100,9 @@ def bind (s : Scope) (d : Source.Declaration) (rows : Array ExpandedRow) :
   let columns := ((cells[0]?.map Source.Line.words).getD []).tail.toArray.map fun field => do
     let [_,role] := field.splitOn "<" | none
     (role.dropRight 1).toNat?
-  let home := s.reader root
-  let readers := scopes.map s.reader
+  let before := some (offset + d.header.number)
+  let home := s.labelReader root before
+  let readers := scopes.map fun site => s.labelReader site before
   resolve d fun i j raw => do
     let .unsigned _ := (← fields[j]?).encoding | none
     guard (raw.contains ':')
@@ -132,9 +119,9 @@ def generated (codes : Codes) (site? : Nat → Option RowOrigin) (d : Source.Dec
     (CodeColumns.schema? d).isSome && ((o.file.bind codes.declaration?).isSome ||
       d.body.any fun line => (site? line.number).any (fun s => s.role matches .columns _))
 
-def read (s : Scope) (sites : Array RowOrigin) (r : Source.Rows.Row) (stop : Source.Rows.Cursor)
+def read (s : Codes) (sites : Array RowOrigin) (r : Source.Rows.Row) (stop : Source.Rows.Cursor)
     (d : Source.Declaration) : Except String Source.Declaration := do
-  unless generated s.codes (fun n => sites[n-1]?) d do return d
+  unless generated s (fun n => sites[n-1]?) d do return d
   let text := r.slice.str.extract r.slice.startPos ⟨stop.byte⟩
   let rows := (Source.Rows.fields text).mapIdx fun i row => ExpandedRow.mk row (sites[r.number-1+i]?.getD {number := i+1})
   bind s d rows

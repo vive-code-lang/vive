@@ -2543,13 +2543,18 @@ After the record declaration, the same loop can generate declarations,
 code members or table rows. An alias such as `type Layout = Identity<Color>`
 can use an imported `type Identity<K> = K`. It exposes the fields of
 `Color` visible in this file. A generic record has the same labels for
-all its arguments. Here `blue_index()` returns 2.
+all its arguments. A family can use a record, table or code family
+it emitted earlier in the same call. Imported families keep the original
+catalog for earlier field spreads and code columns. Here `blue_index()` returns 2.
 
 ```vive
-record Pixel<Channel> red green blue:Channel
-static codes Component
-  static for field i in Pixel
-    field=i
+family MakePixels
+  record Pixel<Channel> red green blue:Channel
+  static codes Component
+    static for field i in Pixel
+      field=i
+
+instantiate MakePixels
 
 pub fn blue_index():word => Component::blue
 ```

@@ -12,32 +12,33 @@ namespace Composed
 open Vive.Core.Result (bind_ok)
 open Output (Flow)
 
-private theorem explain (task : Task) (h : perform r task s = .ok t) :
-    ∃ rows, Trace r task rows ∧ Flow s rows t := by
+private theorem explain (task : Task) (h : walk r task s = .ok t) :
+    ∃ rows, Walk r task s t rows := by
   cases which : task with
   | copies b env tuples =>
     rw [which] at h
     cases values : tuples with
     | nil =>
       rw [values] at h
-      cases h; exact ⟨[],.empty,Output.flow_iff.mp rfl⟩
+      cases h; exact ⟨[],.empty⟩
     | cons v vs =>
       rw [values,cons_eq] at h
       obtain ⟨p,one,remaining⟩ := bind_ok h
-      obtain ⟨_,head,pre⟩ := explain _ one
-      obtain ⟨_,tail,post⟩ := explain _ remaining
-      exact ⟨_,.copy head tail,pre.append post⟩
+      obtain ⟨_,head⟩ := explain _ one
+      obtain ⟨_,tail⟩ := explain _ remaining
+      exact ⟨_,.copy head tail⟩
   | group body env =>
     rw [which,group_eq] at h
     obtain ⟨_,one,eq⟩ := bind_ok h
-    obtain ⟨_,step,flow⟩ := explain _ one
+    obtain ⟨_,step⟩ := explain _ one
     cases eq
-    exact ⟨_,.marked step,marked_flow flow⟩
+    exact ⟨_,.marked step⟩
   | rows body env i prev =>
     rw [which] at h
     by_cases live : i < body.rows.size
     · rw [step_eq live] at h
-      obtain ⟨step,read,more⟩ := bind_ok h
+      obtain ⟨book,entered,act⟩ := bind_ok h
+      obtain ⟨step,read,more⟩ := bind_ok act
       have chosen := (action_iff live).mp read
       cases step with
       | none =>
@@ -47,27 +48,25 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
           next yes =>
             have advance : i+1 ≤ catalogEnd body i := (FamilyBody.seek_bounds ..).1
             obtain ⟨xs,made,remaining⟩ := bind_ok more
-            have left : Flow s xs.toList (s ++ xs) := Array.toList_append
-            obtain ⟨_,tail,right⟩ := explain _ remaining
-            exact ⟨_,.project live chosen site yes made tail,left.append right⟩
+            obtain ⟨_,tail⟩ := explain _ remaining
+            exact ⟨_,.project live entered chosen site yes made tail⟩
           next ordinary =>
             have advance := step_gt (mask:=r.writer.mask) live
             obtain ⟨p,one,remaining⟩ := bind_ok more
             obtain ⟨_,part,left⟩ := r.emit.mp one
-            obtain ⟨_,tail,right⟩ := explain _ remaining
-            exact ⟨_,.emit live chosen site ordinary part tail,left.append right⟩
+            obtain ⟨_,tail⟩ := explain _ remaining
+            exact ⟨_,.emit live entered chosen site ordinary part left tail⟩
         · have bounds := Staged.leaf_span live site
           obtain ⟨xs,rendered,remaining⟩ := bind_ok more
-          have left : Flow s xs (xs.foldl Array.push s) := Output.flow_iff.mp rfl
-          obtain ⟨_,tail,right⟩ := explain _ remaining
-          exact ⟨_,.assembly live chosen site (Staged.render_iff.mp rendered) tail,left.append right⟩
+          obtain ⟨_,tail⟩ := explain _ remaining
+          exact ⟨_,.assembly live entered chosen site (Staged.render_iff.mp rendered) tail⟩
       | some pair =>
         obtain ⟨stop,op⟩ := pair
         cases op with
         | binding name value =>
           have advance := chosen.progress live
-          obtain ⟨_,tail,right⟩ := explain _ more
-          exact ⟨_,.local_ live chosen tail,right⟩
+          obtain ⟨_,tail⟩ := explain _ more
+          exact ⟨_,.local_ live entered chosen tail⟩
         | rows f test =>
           obtain ⟨sub,read,more⟩ := bind_ok more
           have child := nested_iff.mp read
@@ -76,16 +75,12 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
           obtain ⟨_,begin_,more⟩ := bind_ok more
           obtain ⟨_,opening,pre⟩ := begin_iff.mp begin_
           obtain ⟨p,one,remaining⟩ := bind_ok more
-          let n := r.writer.site.getD (line body i)
-          let group := grouped body r.writer.mask i
-          obtain ⟨_,part,left⟩ := explain _ one
-          have inside := left.append (close_flow p group n)
-          obtain ⟨_,tail,right⟩ := explain _ remaining
-          exact ⟨_,.nest live chosen child (r.check.mp allowed) opening part tail,
-            (pre.append inside).append right⟩
+          obtain ⟨_,part⟩ := explain _ one
+          obtain ⟨_,tail⟩ := explain _ remaining
+          exact ⟨_,.nest live entered chosen child (r.check.mp allowed) opening pre part tail⟩
     · have done := Nat.le_of_not_gt live
       rw [end_eq done] at h
-      cases h; exact ⟨[],.end_ done,Output.flow_iff.mp rfl⟩
+      cases h; exact ⟨[],.end_ done⟩
 termination_by task.measure
 decreasing_by
   all_goals subst task
@@ -94,19 +89,39 @@ decreasing_by
   all_goals simp only [Task.measure,all,List.length_cons,Nat.sub_zero]
   all_goals first | (apply Prod.Lex.right; omega) | (apply Prod.Lex.left; omega)
 
+theorem walk_iff : walk r task s = .ok t ↔ ∃ rows, Walk r task s t rows :=
+  ⟨explain _,fun ⟨_,h⟩ => h.executes.1⟩
+
+/-- An invocation appends the rows it derived to the enclosing output. -/
+def perform (r : Rules) (task : Task) (s : Buffer) : Except String Buffer := do
+  let final ← walk r task (.start r.writer.codes)
+  return s ++ final.rows
+
 theorem perform_iff : perform r task s = .ok t ↔
     ∃ rows, Trace r task rows ∧ Flow s rows t := by
-  refine ⟨explain _,?_⟩
-  rintro ⟨_,h,flow⟩
-  obtain ⟨_,res,done⟩ := h.executes s
-  rwa [done.unique flow] at res
+  constructor
+  · intro h
+    obtain ⟨out,done,eq⟩ := bind_ok h
+    obtain ⟨xs,derivation⟩ := walk_iff.mp done
+    cases eq
+    have same : out.rows.toList = xs := derivation.executes.2
+    exact ⟨_,⟨_,derivation⟩,same ▸ Array.toList_append⟩
+  · rintro ⟨xs,⟨out,derivation⟩,flow⟩
+    obtain ⟨done,same⟩ := derivation.executes
+    have adds : Flow s xs (s ++ out.rows) := (show out.rows.toList = xs from same) ▸ Array.toList_append
+    rw [perform,done,←adds.unique flow]
+    rfl
+
+theorem Trace.executes (h : Trace r task rows) (s : Buffer) :
+    ∃ t, perform r task s = .ok t ∧ Flow s rows t := by
+  have appended : Flow s rows (rows.foldl Array.push s) := Output.flow_iff.mp rfl
+  exact ⟨_,perform_iff.mpr ⟨_,h,appended⟩,appended⟩
 
 theorem Trace.unique (h : Trace r task xs) (k : Trace r task ys) : xs = ys := by
-  let s : Buffer := #[]
-  obtain ⟨_,res,left⟩ := h.executes s
-  obtain ⟨_,out,right⟩ := k.executes s
-  cases Except.ok.inj (res.symm.trans out)
-  exact left.symm.trans right
+  obtain ⟨_,left⟩ := h
+  obtain ⟨_,right⟩ := k
+  cases Except.ok.inj (left.executes.1.symm.trans right.executes.1)
+  exact left.executes.2.symm.trans right.executes.2
 
 end Composed
 

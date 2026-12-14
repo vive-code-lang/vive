@@ -151,7 +151,7 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
       (∃ j, ∃ hj : j < lines.size, pos < j ∧ ∃ env margin, P env ∧
         ∃ raw placed_, Entry (Authored lines) ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table")
           {text:=lines[j],origin:={number:=j+1}} margin env raw ∧ Recorded scope.source?.isSome raw placed_ ∧
-          Piece ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path ⟨index.codes,index.sibling?⟩ placed_ x) := by
+          Piece ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path index.codes placed_ x) := by
   obtain ⟨n,schema,rest,expanded,entries,head,_,live,_,slice,_,_,_,rows,order,title,rfl⟩ := plan
   rw [List.mem_append] at m
   rcases m with pre|data

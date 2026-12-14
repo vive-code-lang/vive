@@ -14,75 +14,104 @@ open FamilyOutput (InstanceScope)
     origins as statement fragments, including forwarded operands. -/
 def fragmentScope (codes : Codes) (source : Expansion)
     (instances : Std.HashMap Nat Source.FileExports := {}) : Codes :=
-  {codes with fragmentSites := source.sites, definition? := fun t => do
-    let owner ← (FamilyOutput.RowAuthor.fragment source.sites).at? t
-    owner.instance?.bind (instances[·]?) <|> codes.declaration? owner.file}
+  let {declaration?,..} := codes
+  let owner? := (FamilyOutput.RowAuthor.fragment source.sites).at?
+  {codes with owner?,fragmentSites := source.sites, definition? := fun t => do
+    let owner ← owner? t
+    owner.instance?.bind (instances[·]?) <|> declaration? owner.file}
+
+structure ProductSource where
+  path : String
+  image : Expansion
+  offset : Nat
 
 /-- Keep emitted sources without retaining a snapshot of every catalog.
     An alias may name a product emitted by a different declaration. -/
 structure ProductInputs where
   types : TypeNames
-  inputs : List (String × Expansion) := []
-  owners : Std.HashMap String ((String × Expansion) × Option Source.Rows.HeaderRow) := {}
+  inputs : List ProductSource := []
+  owners : Std.TreeMap String (String × ProductSource × Option Source.Rows.HeaderRow) := {}
 
 def ProductInputs.add (p : ProductInputs) (path : String) (e : Expansion)
-    (data : Source.LocalNames.Inventory) : ProductInputs := Id.run do
+    (data : Source.LocalNames.Inventory) (offset : Nat) : ProductInputs := Id.run do
   if data.nominal.isEmpty then return p
-  let input := (path,e)
-  let mut types := p.types
+  let input : ProductSource := ⟨path,e,offset⟩
   let mut owners := p.owners
   let rows : Std.HashMap Nat Source.Rows.HeaderRow :=
-    Source.Rows.foldHeaders e.source (fun out r => out.insert r.number r) {}
+    Source.Rows.foldHeaders e.source (fun out r =>
+      if Source.LocalNames.candidate r.slice then out.insert r.number r else out) {}
   for (n,_,line) in data.nominal do
-    if (types.lookup? n).isNone then types := {types with bindings := types.bindings.insert n n}
     let row? := rows[line]?.filter fun r => !Source.RowHead.begins (Source.RowHead.bare r.slice) ["type"]
-    owners := owners.insert (types.getD n n) (input,row?)
-  return {types,owners,inputs := input :: p.inputs}
+    owners := owners.insert (p.types.getD n n) (n,input,row?)
+  return {p with owners,inputs := input :: p.inputs}
 
-def ProductInputs.index (p : ProductInputs) (codes : Codes) (issued : Source.Issued) : Source.Headers.ProductIndex :=
+/-- Repeated copies read a layout once from their common lexical scope. -/
+def savedLayout (lookup : String → Option RecordShape)
+    (slots : Std.DTreeMap String fun name => Thunk {x // x = lookup name}) (name : String) :=
+  match slots.get? name with
+  | some layout => layout.get.val
+  | none => lookup name
+
+def ProductInputs.index (p : ProductInputs) (codes : Codes) (issued : Thunk Source.Issued)
+    (repeated : Bool) : Source.Headers.ProductIndex :=
   let prior := codes.products.get
   let initial : Source.Headers.Products := {shapes := {prior.shapes with captured := {}}}
-  let read := fun row (acc : Source.Headers.Products) (path,e) =>
-    acc.read path e.source p.types (fragmentScope codes e) e issued true row
+  let read := fun row (acc : Source.Headers.Products) (src : ProductSource) =>
+    let e := src.image
+    acc.read src.path e.source p.types (fragmentScope codes e) e issued.get true row src.offset
   let headers := prior.headers.map fun source => p.inputs.reverse.foldl (read none) source
   let aliases := headers.map (·.resolved)
   let lookup := fun key =>
     match p.owners[key]? with
     | none => initial.shapes.declared? key
-    | some (input,some row) => (read (some row) initial input).shapes.declared? key
-    | some (input,none) =>
+    | some (_,input,some row) => (read (some row) initial input).shapes.declared? key
+    | some (_,input,none) =>
       -- A forwarding alias can have an abstract layout until its arguments are bound.
       let source := {initial with calls := prior.headers.get.calls}
       let current := (read none source input).resolved.declared? key
       current.filter (·.product.isSome) <|> aliases.get.declared? key
-  {shapes := {captured := p.types, indirect := some lookup}, headers}
+  let layout := if repeated then
+    savedLayout lookup (p.owners.inner.map fun name _ => Thunk.mk fun _ => ⟨lookup name,rfl⟩)
+    else lookup
+  -- A newly emitted name maps to itself until the file binds its symbols.
+  let name? := fun key => prior.name? key <|> (p.owners[key]?.map Prod.fst).filter (· == key)
+  {shapes := {captured := p.types, indirect := some layout}, headers,name?}
 
 /-- Index only the rows emitted since the last projection. Field selectors
     are the only consumers that force the nominal index. -/
 structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
-  issued : Thunk Source.Issued := .pure {}
+  issued : Thunk Source.Issued := groups.issued
   products : Thunk ProductInputs := groups.products.map fun prior => {types := prior.shapes.captured}
   region : Source.Rows.Section := .declarations
 
-def Prefix.codes (p : Prefix) : Codes :=
-  {p.groups with products := p.products.map (·.index p.groups p.issued.get)}
+def Prefix.codes (p : Prefix) (repeated := false) : Codes :=
+  let {products,..} := p.groups
+  {p.groups with issued := p.issued, products := p.products.map fun inputs =>
+    if inputs.inputs.isEmpty then products.get else inputs.index p.groups p.issued repeated}
 
-def Prefix.sibling? (p : Prefix) (name : String) := p.issued.get.codes[name]?
-
-def bindCatalog (scope : FamilyColumns.Scope) (src : Array ExpandedRow)
-    (lines : Array String) (i : Nat) (d : Source.Declaration) := do
-  unless FamilyColumns.generated scope.codes (fun n => src[n-1]?.map ExpandedRow.origin) d do return d
+def bindCatalog (scope : Codes) (src : Array ExpandedRow)
+    (lines : Array String) (i : Nat) (d : Source.Declaration) (offset : Nat) := do
+  unless FamilyColumns.generated scope (fun n => src[n-1]?.map ExpandedRow.origin) d do return d
   let stop := FamilyBody.nextStart lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1)
-  FamilyColumns.bind scope d (src.extract i stop)
+  FamilyColumns.bind scope d (src.extract i stop) offset
 
-def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
+/-- Pending catalogs retain their preceding declarations. Keep interleaved
+    additions in the same persistent tree instead of copying whole indexes. -/
+def retain (prior updated : Codes) (name : String) : Codes :=
+  let {rendered,..} := prior
+  if rendered.isEmpty || prior.direct.contains name || prior.staticTables.contains name then updated else
+  let value := Thunk.pure (updated.group? name,updated.namedRows? name)
+  {prior with rendered := rendered.insert name value}
+
+def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offset := p.stop) : Except String Prefix := do
   let src := rows.extract p.stop rows.size
+  if src.isEmpty then return {p with stop := rows.size}
   let lines := src.map (·.text)
   let expanded := Expansion.pack src
   let data := Thunk.mk fun _ => Source.LocalNames.inventory expanded.source
-  let issued := p.issued.map fun prior => Source.issuedDeclarations expanded data.get prior
+  let issued := p.issued.map fun prior => Source.issuedDeclarations expanded data.get prior offset
   let mut next := {p with issued}
   for i in [:lines.size] do
     let row := lines[i]!
@@ -91,22 +120,60 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
     if !header then continue
     if Source.staticTable row.toSubstring then
       let d ← (LiteralTable.capture path lines i).mapError (expanded.locateError (some path))
-      next := {next with groups := next.groups.includeTable {d with header := expanded.locate d.header}}
+      let groups := next.groups.includeTable {d with header := expanded.locate d.header}
+      next := {next with groups := retain next.groups groups d.header.words[2]!}
       continue
     if variantHead row.toSubstring then
       let stop := FamilyBody.nextStart lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1) (FamilyBody.after row 0)
       let text := String.intercalate "\n" (lines.extract i stop).toList
       let d ← (Source.Headers.indentedProduct path text (i+1) none (indexOnly := true)).mapError (expanded.locateError (some path))
-      next := {next with groups := next.groups.includeVariant (expanded.locate d.header)}
+      let groups := next.groups.includeVariant (expanded.locate d.header)
+      next := {next with groups := (TypeNames.declared? d).elim groups (retain next.groups groups)}
       continue
     unless Source.codesHead row.toSubstring do continue
     let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring)
-    let d ← (bindCatalog ⟨next.groups,next.sibling?⟩ src lines i d).mapError (expanded.locateError (some path))
+    let d ← (bindCatalog {next.groups with issued := next.issued} src lines i d offset).mapError (expanded.locateError (some path))
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
-    next := {next with groups := updated}
-  return {next with stop := rows.size, products := next.products.map (·.add path expanded data.get)}
+    next := {next with groups := retain next.groups updated book.header.words[1]!}
+  let products := next.products.map (·.add path expanded data.get offset)
+  return {next with stop := rows.size, products}
+
+/-- Each projected catalog is bound against its own preceding declarations.
+    Parse its rendered rows only if another selector needs that name. -/
+def Prefix.publish (p : Prefix) (path : String) (rows : Array ExpandedRow) (inlineOnly := false) := Id.run do
+  let some r := rows[0]? | return p
+  let head := r.text.toSubstring
+  let (region,true) := p.region.advance head | return p
+  let kind := match Source.catalogWords head,inlineOnly with
+    | ["static","table",n],false => some (n,false)
+    | ["codes",n],false | "codes"::n::"="::_::_,true => some (n,true)
+    | _,_ => none
+  let some (name,codes) := kind | return p
+  let {groups,issued,stop,region := prior,..} := p
+  let read := Thunk.mk fun _ =>
+    let books : Prefix := {groups,issued,region := prior}
+    match books.advance path rows stop with
+    | .ok q => (q.groups.group? name, q.groups.namedRows? name)
+    | .error issue => (none,some (.invalid issue))
+  let groups := {groups with rendered := groups.rendered.insert name read}
+  let issued := match r.origin.owner? 1 with
+    | some ⟨file,some i,_⟩ => issued.map fun seen =>
+      if codes then {seen with codes := seen.codes.insert name ⟨(file,i),stop+1⟩}
+      else {seen with tables := seen.tables.insert name ⟨(file,i),stop+1⟩}
+    | _ => issued
+  return {p with stop := stop + rows.size, region, issued, groups}
+
+/-- An inline vocabulary is complete on its header. Treat it like a
+    completed projection without indexing intervening namespace markers. -/
+def Prefix.emitted (p : Prefix) (path : String) (rows : Array ExpandedRow) :=
+  if p.stop+1 != rows.size then p else
+  let head := rows[p.stop]!.text.toSubstring
+  if head.trimLeft.isEmpty then {p with stop := rows.size,region := (p.region.advance head).1}
+  else if !p.groups.rendered.isEmpty && Source.codesHead head then
+    p.publish path (rows.extract p.stop rows.size) true
+  else p
 
 def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :
     Except String Family :=
@@ -191,6 +258,12 @@ inductive Header where
   | loop (input : Thunk (Except String (FamilyDirective.LoopInput × Nat)))
   | staged (input : Thunk (Nat × Except String (Array Token)))
   | plain
+
+/-- An inline list cannot select an earlier declaration. -/
+def Header.readsBooks : Header → Bool
+  | .loop input => input.get.toOption.any fun ((_,c),_) => c.tokens[c.pos]!.text != "["
+  | .staged _ => true
+  | .plain => false
 
 def readHeader (path : String) (lines : Array String) (i : Nat) : Header :=
   let key := keyword? lines i
@@ -352,15 +425,15 @@ def fragments (grouped : Bool) (path : String) (families : TemplateScope) (codes
 
 /-- Two operands with the same spelling can select different catalogs.
     Consume their suppliers in order as the row reader reaches each one. -/
-def nextPiece (scope : FamilyColumns.Scope) (sites : List ByteOperand) (token : String) :=
+def nextPiece (scope : Codes) (sites : List ByteOperand) (token : String) :=
   match sites with
   | key :: rest =>
-    if token == key.token then ((scope.reader key.owner? key.family).getD scope.codes,rest)
-    else (scope.codes,sites)
-  | [] => (scope.codes,sites)
+    if token == key.token then ((scope.labelReader key.owner? none key.family).getD scope,rest)
+    else (scope,sites)
+  | [] => (scope,sites)
 
 /-- After expansion, publish ordinary byte literals, including in lookup keys. -/
-def splicePieces (scope : FamilyColumns.Scope) (sites : List ByteOperand) (inside : Bool) :
+def splicePieces (scope : Codes) (sites : List ByteOperand) (inside : Bool) :
     List String → Except String (List String)
   | [] => return []
   | token :: rest => do
@@ -369,7 +442,7 @@ def splicePieces (scope : FamilyColumns.Scope) (sites : List ByteOperand) (insid
     let active := token == "(" || (inside && token != ")")
     return piece :: (← splicePieces scope input.2 active rest)
 
-def spliceRow (scope : FamilyColumns.Scope) (path : String) (row : ExpandedRow) : Except String ExpandedRow := do
+def spliceRow (scope : Codes) (path : String) (row : ExpandedRow) : Except String ExpandedRow := do
   unless row.text.contains '.' && row.text.contains '(' do return row
   let words := Source.tokens row.text
   let role := FamilyColumns.single row
@@ -383,9 +456,9 @@ def spliceRow (scope : FamilyColumns.Scope) (path : String) (row : ExpandedRow) 
 def locate (path : String) (move : RowOrigin → RowOrigin) :=
   LocatedMessage.locate (fun n => some (move {number:=n})) (some path)
 
-def materialize (grouped : Bool) (path : String) (families : TemplateScope) (scope : FamilyColumns.Scope)
+def materialize (grouped : Bool) (path : String) (families : TemplateScope) (scope : Codes)
     (lines : Array String) (sites : Std.HashSet Nat) (move : RowOrigin → RowOrigin) (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
-  let rows ← fragments grouped path families scope.codes lines sites move rows
+  let rows ← fragments grouped path families scope lines sites move rows
   if grouped then (rows.mapM (spliceRow scope path)).mapError (locate path move) else return rows
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
@@ -446,8 +519,8 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let rows := bodyRows (lines.extract (pos+1) stop) (pos+2)
     let schema :: rest := collectColumns rows | failAt owner site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous
-    let columnRow := bindColumns scope schema
-    let fields := layout.getD (Source.tokens columnRow.text)
+    let columnRow := Thunk.mk fun _ => bindColumns scope schema
+    let fields := layout.getD (Source.tokens columnRow.get.text)
     let attributes := fields.head? == some "columns"
     if attributes && !fields.tail.any (·.contains ':') then
       failAt owner site "S_SYNTAX" "expected columns after static codes"
@@ -458,10 +531,10 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let read := (headers path lines (pos+1) stop).read
     let sites := continuations entries
     let expanded ← (emit grouped index.codes path lines sites scope (indent schema) entries #[] none read).mapError (locate path move)
-    let expanded ← materialize grouped path families ⟨index.codes,index.sibling?⟩ lines sites move expanded
+    let expanded ← materialize grouped path families index.codes lines sites move expanded
     let entries := if sorted then byName expanded else expanded
-    let columns := if attributes then #[columnRow] else #[]
-    let data := if layout.isSome then entries else columns ++ entries
+    let data := if layout.isSome then entries else
+      (if attributes then #[columnRow.get] else #[]) ++ entries
     let intro_ ← if ((Source.codeParts raw).1.drop 2).contains "lookup" then do
       let src := #[header] ++ data
       let siteOf := fun n => src[n-1]?.map fun r => move r.origin

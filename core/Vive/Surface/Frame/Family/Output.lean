@@ -52,11 +52,12 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
 
 /-- Identify the owner of each selector before substituting its name. -/
 @[inline] def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
-  {codes with definition? := fun site => do
+  let {declaration?,..} := codes
+  let owner? := fun site => do
     let (owner,lines) ← env.source?
     let role ← env.authored? owner lines site
-    let src ← role.modules.lookup 0
-    codes.declaration? src.file}
+    role.modules.lookup 0
+  {codes with owner?,definition? := fun site => (owner? site).bind fun src => declaration? src.file}
 
 @[inline] def bindKey (keys : LocalKeys) (k : String) : Option LocalKey → LocalKeys
   | some role => keys.insert k role
