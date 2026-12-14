@@ -14,9 +14,7 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (types : Surface.F
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
     if staticTable r.slice && !tableProjection r.slice then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after).byte⟩
-      let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
-      let name := qualify d.header.words[2]!
-      let d := {d with header := {d.header with content := .text ["static","table",name]}}
+      let .ok d := Surface.Frame.LiteralTable.read file text r.number qualify | return state
       return state.includeTable (expansion.elim d (locateDeclaration · d))
     let words := catalogWords r.slice
     let head := (nominalHeader words).2

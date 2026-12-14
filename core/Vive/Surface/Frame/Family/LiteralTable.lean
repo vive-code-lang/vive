@@ -7,7 +7,8 @@ namespace Vive.Surface.Frame.LiteralTable
 
 /-- Read an indented table directly from its module or an isolated
     header. The first ungrouped dedent ends the capture. -/
-def readLines (file : Option String) (lines : Array String) (first : Nat) (start := 0) : Except String Source.Declaration := do
+def readLines (file : Option String) (lines : Array String) (first start : Nat)
+    (qualify : String → String) : Except String Source.Declaration := do
   let path := file.getD "<source>"
   let (exported,name) ← DeclarationFamily.readLine Family.tableName path lines[start]! (first+start)
   let mut rows : Array Source.Line := #[]
@@ -24,12 +25,12 @@ def readLines (file : Option String) (lines : Array String) (first : Nat) (start
           s!"expected {rows[0]!.words.length} columns in static table row, found {cells.size}"
       rows := rows.push ⟨site.line,.text cells.toList,file,site.column⟩
   if rows.isEmpty then failAt path name.toSite "S_SYNTAX" "expected rows after static table"
-  return {exported,header := ⟨first+start,["static","table",name.text],file,1⟩,body := rows}
+  return {exported,header := ⟨first+start,["static","table",qualify name.text],file,1⟩,body := rows}
 
-def read (file : Option String) (text : String) (first : Nat) :=
-  readLines file (Source.Comments.templateRows text) first
+def read (file : Option String) (text : String) (first : Nat) (qualify : String → String) :=
+  readLines file (Source.Comments.templateRows text) first 0 qualify
 
 def capture (path : String) (lines : Array String) (i : Nat) : Except String Source.Declaration :=
-  readLines path lines 1 i
+  readLines path lines 1 i id
 
 end Vive.Surface.Frame.LiteralTable

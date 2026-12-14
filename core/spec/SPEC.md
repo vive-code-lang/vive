@@ -290,7 +290,9 @@ the label. For an input group `..r:Row`, `r.{field}: value` names
 one of the group's flattened inputs.
 
 A static selection uses a named table or code family before reflecting
-product fields. A table and code family of the same name are ambiguous.
+product fields. Backticks preserve the table’s name, including hyphens,
+in declarations, imports and selections. A table and code family of
+the same name are ambiguous.
 The [pixel example](examples/static-named-rows.vive) uses the table
 `Pixel` to declare the product `Pixel`. Its two channels carry weights
 7 and 11. The program returns `2 * 7 + 3 * 11`, or 47.

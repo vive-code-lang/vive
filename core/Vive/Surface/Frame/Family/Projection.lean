@@ -147,7 +147,7 @@ def Prefix.publish (p : Prefix) (path : String) (rows : Array ExpandedRow) (inli
   let head := r.text.toSubstring
   let (region,true) := p.region.advance head | return p
   let kind := match Source.catalogWords head,inlineOnly with
-    | ["static","table",n],false => some (n,false)
+    | ["static","table",n],false => some (Source.memberName n,false)
     | ["codes",n],false | "codes"::n::"="::_::_,true => some (n,true)
     | _,_ => none
   let some (name,codes) := kind | return p

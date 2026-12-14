@@ -144,7 +144,7 @@ typed-role = typed-names | place-selection, ":", role-type ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = name-part, { name-part }, ":", role-type ;
 family-header = [ "pub" ], "family", template-head ;
-literal-table = [ "pub" ], "static", "table", ( IDENT | family-name ),
+literal-table = [ "pub" ], "static", "table", ( CORE-NAME | family-name ),
                 ( NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT
                 | "=", NEWLINE, INDENT, generated-rows, DEDENT ) ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;

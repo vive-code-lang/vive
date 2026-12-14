@@ -183,10 +183,8 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       {header := {line with content := .text (line.words.map slot)},exported := RowHead.begins row ["pub"]}
     return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},#[d])
   if staticTable row then
-    let d ← Frame.LiteralTable.read ctx.file text first
-    let source := d.header.words[2]!
-    let name := ctx.types.getD source source
-    let d := {d with header := {d.header with content := .text ["static","table",name]}}
+    let d ← Frame.LiteralTable.read ctx.file text first fun n => ctx.types.getD n n
+    let name := d.header.words[2]!
     if s.codes.staticTables.contains name || s.privateCases.staticTables.contains name then
       failAt ctx.path (Site.atPosition first 1) "S_SYNTAX" s!"duplicate static table '{name}'"
     let next := if d.exported then {s with codes := s.codes.includeTable d}

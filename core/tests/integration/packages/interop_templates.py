@@ -216,17 +216,17 @@ def literal_row_templates(tmp):
     (api / 'vive.toml').write_text('[package]\nlanguage="1"\nname="rules"\nversion="1"\nsources=["rules.vive"]\n'
                                   '[dependencies]\npolicy={path="../policy"}\n')
     table.write_text('''import policy (RowPolicy)
-pub static table Factors =
+pub static table `field-factors` =
   left 2
   static for key coefficient in [left 3, right 5]
     (key,
 coefficient)
-pub static table Shape
+pub static table `row-shape`
   left 7, right 0
 pub static table Single
   left 1
 pub static table Main
-  score Factors
+  score `field-factors`
 pub static table Extra
   scalar Single
 pub static table Groups =
@@ -269,7 +269,7 @@ rules={path="../rules"}
 score="vive_score"
 position="vive_position"
 ''')
-    (app / 'lib.vive').write_text('''import rules as r (Scorer, Shape, Groups, Main, Extra, Single, Factors, Measure, Sizes, PairSize, Client)
+    (app / 'lib.vive').write_text('''import rules as r (Scorer, `row-shape`, Groups, Main, Extra, Single, `field-factors`, Measure, Sizes, PairSize, Client)
 type Width = u8
 static table Widths
   Width
@@ -288,7 +288,7 @@ static for rows in Groups
   static for name rows in rows
     instantiate Scorer(name, rows, Ordinal)
 codes Tail = last=6 endmark=2
-record Pair ..Shape:word ..Tail:u8 derive copy forget
+record Pair ..`row-shape`:word ..Tail:u8 derive copy forget
 pub fn position():word
   p := Pair(10, 20, 3, 4)
   return p.right + p.last

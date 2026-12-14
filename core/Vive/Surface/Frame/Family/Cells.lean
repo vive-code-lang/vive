@@ -187,7 +187,7 @@ def tableName : Parse (Bool × Token) := do
   let exported ← accept "pub"
   expect "static"
   expect "table"
-  return (exported, ← declaredName)
+  return (exported, ← Parser.memberName "a static table")
 
 def bracedName (key : String) :=
   key.front == '{' && key.back == '}' && validName (unbraced key)

@@ -569,7 +569,7 @@ pub family Declare Input
     Entry refused
   record Cell ..Fields:word ..{Input}:word derive copy forget
   static for source in [Cell]
-    static table Fields =
+    static table `Fields` =
       static for label i in source
         (label,i)
   static codes Labels

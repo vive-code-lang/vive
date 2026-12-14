@@ -3162,14 +3162,20 @@ A static row inside a logical procedure supplies whole names and parts of names.
 
 A `static table` names literal rows for reuse in `static for`, `static expand` and `static codes`. An indented line starts one or more comma-separated rows. A row consists of space-separated cells or a parenthesized tuple. The tuple may span lines at any indentation. The first row establishes the width, and each selector binds that many fields. Use `_` for a field you want to skip. The compiler keeps repeated rows in source order and resolves symbols in the generated declarations or statements.
 
+A literal or generated table follows the naming rules for templates.
+Quote a hyphenated name wherever you declare, import or select it.
+The quotes preserve its spelling. `Rows` and `` `Rows` `` name the same table.
+If a template input would replace a keyword of the declaration, bind
+and use an explicit hole such as `{table}`.
+
 ```vive
-static table Contributions
+static table `score-weights`
   base 2
   extra 3, base 1
 
 fn score base extra:word -> result:word
   result = 0
-  static for value factor in Contributions
+  static for value factor in `score-weights`
     result +%= value *% factor
 ```
 

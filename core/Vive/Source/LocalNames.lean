@@ -99,11 +99,13 @@ def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.r
     return {found with inputs := found.inputs.push (n,public_,row.number)}
   | "codes" :: name :: _ | "static" :: "codes" :: name :: _ =>
     return {found with codes := found.codes.push (name,public_,row.number),catalog := found.catalog.add row public_}
-  | "table" :: name :: _ :: "offsets" :: offsets :: _ =>
-    return {found with tables := (found.tables.push (name,public_,row.number)).push (offsets,public_,row.number)}
-  | "table" :: name :: _ | "static" :: "table" :: name :: _ =>
-    let catalog := if words.head? == some "static" then found.catalog.add row public_ else found.catalog
-    return {found with tables := found.tables.push (name,public_,row.number),catalog}
+  | "table" :: name :: tail =>
+    let tables := found.tables.push (name,public_,row.number)
+    let _ :: "offsets" :: offsets :: _ := tail | return {found with tables}
+    return {found with tables := tables.push (offsets,public_,row.number)}
+  | "static" :: "table" :: name :: _ =>
+    let tables := found.tables.push (memberName name,public_,row.number)
+    return {found with tables,catalog := found.catalog.add row public_}
   | _ =>
     let header := (nominalHeader raw).2
     let (_,_,kind :: raw :: _) := recordModifiers header | return found

@@ -284,7 +284,7 @@ fn last() -> result:word => Item::right_small"
   discard <| IO.ofExcept (Vive.Source.parse supplied)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "supplied catalog rows" supplied .logical)
 
-  let factors := "static table Factors =
+  let factors := "static table `field-factors` =
   static for key coefficient in [left 3, right 5]
     (key, coefficient)"
   discard <| IO.ofExcept (Grammar.recognize grammar "literal-table" "generated tuples" factors .logical)

@@ -2700,16 +2700,18 @@ the default for a later parameter, `ops`, and write `static for op in ops`.
 A row can pair a comparison with an arithmetic operation. Write the
 operator on its own in the table. Use its name between operands or
 before `=` in a numeric update. Braces mark the comparison here.
+Use backticks around a hyphenated table name in its declaration,
+imports and selectors.
 
 <!-- vive:check -->
 ```vive
-static table Rules
+static table `score-rules`
   > +% 1
   == *% 2
 
 fn score n:word -> points:word
   points = 5
-  static for {test} update amount in Rules
+  static for {test} update amount in `score-rules`
     if n {test} 4
       points update= amount
   return points
