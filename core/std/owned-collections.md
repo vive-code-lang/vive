@@ -288,6 +288,14 @@ For example, the keys `9, 3, 9` get IDs `0, 1, 0` in an empty map.
 Keep that map append-only and use `map_intern` for every insertion.
 Deleting keys or inserting arbitrary values can give two keys the same ID.
 
+Run `./vive coverage core/tests/integration/tooling/ordinals.vive number`
+to see the Reference guarantee for owner keys. The
+[ordering proof](../Vive/Core/Reference/Library/WordMap/Intern/Laws.lean)
+relates each stored ID to its position in the sequence of distinct keys.
+Only a successful insertion extends that sequence. The
+[example](../tests/integration/tooling/ordinals.vive) also includes
+`one_based`, whose different return value omits the guarantee.
+
 <!-- vive:check -->
 ```vive
 import std.owned_hash_map (HashMap, map_intern)

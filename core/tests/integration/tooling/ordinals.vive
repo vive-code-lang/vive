@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.owned_map_storage (HashMap, map_intern)
 import std.byte_pool (
   BytePool, BytePoolIndex, ByteTable, byte_pool_at, byte_pool_index, byte_pool_intern,
   byte_pool_replace, byte_pool_reserve, byte_table_edit, byte_table_edit_value, byte_table_finish,
@@ -81,3 +82,12 @@ bind byte_table_edit_value<Count,word> advance
 
 pub fn revise edit rows:ByteTable<Count>, id edit delta
   invoke byte_table_edit rows id delta ?
+
+places ids:HashMap<owner,word> key:owner
+
+pub fn number edit ids take key -> selected ! key
+  return map_intern(edit ids, move key)?
+
+pub fn one_based edit ids take key -> selected ! key
+  n := map_intern(edit ids, move key)?
+  return n +% 1

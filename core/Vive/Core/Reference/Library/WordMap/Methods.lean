@@ -13,7 +13,7 @@ import Vive.Core.Reference.Library.WordMap.Filter.Take
 import Vive.Core.Reference.Library.WordMap.Filter.Reader
 import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Init.Read
-import Vive.Core.Reference.Library.WordMap.Write.Read
+import Vive.Core.Reference.Library.WordMap.Intern.Laws
 import Vive.Core.Reference.Library.WordMap.Remove.Read
 import Vive.Core.Reference.Library.MapScan.Visit
 import Vive.Core.Reference.Library.WordMap.Entry
@@ -206,6 +206,12 @@ private def disjoint : Method := fun keys K =>
     ("sum over queries of zero-based query index + 3 + "++probeWork keys)
     (Disjoint.Request.result (K:=K)) (Disjoint.open? (K:=K))
 
+private def number : Method := fun keys K =>
+  rule "Vive.Core.Reference.Library.WordMap.Intern.spec" (profile keys true)
+    "Returns the existing ID or assigns the prior key count. Starting empty, interning alone numbers keys in encounter order"
+    noSpace "Retains every earlier binding. Success consumes the key. Refusal returns it and the original map"
+    "maximum probe or rehash work" (Intern.spec (K:=K)) Intern.certify?
+
 private def keyed (graph : Option Checked) : String → Ty → Option Method
   | "map_get_disjoint_mut",_ => some disjoint
   | "map_filter_next",_ => some filterNext
@@ -266,8 +272,11 @@ def get (p : Option Checked) : Registry
   | "map_init",[_,_] => some init
   | name,types =>
     let selected := do
-      let [ty,v] := types | none
-      let method ← keyed p name v
+      let ty::args := types | none
+      let method ← match name,args with
+        | "map_intern",[] => some number
+        | _,[v] => keyed p name v
+        | _,_ => none
       match ty with
       | .word => return method .word UInt64
       | .owner => return method .owner OwnerKey.Key
