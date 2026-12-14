@@ -10,7 +10,7 @@ namespace Remove
 
 namespace Close
 open Machine
-variable {t : Table} {x : Pair} {read : Pair → Value}
+variable {K : Type} [KeyForm K] {k : K} {t : Table K} {x : Pair K} {read : Pair K → Value}
 
 private def code (callee : String) : List Instr :=
   [.step (.set 4 (.reg 2)) 1 1,
@@ -27,12 +27,12 @@ private def code (callee : String) : List Instr :=
    .step (.smove 0 (.reg 4) 0 (.reg 2)) 14 1,
    .step (.set 2 (.reg 4)) 15 15,.jump 1,.ret true,.step (.endLoans [3]) 5 5]
 
-structure Certificate (p : Checked) (q : CheckedProc) where
-  worker : Worker p Home.Certificate
+structure Certificate (p : Checked) (q : CheckedProc) (K : Type := UInt64) [KeyForm K] where
+  worker : Worker p (Home.Locates K p)
   body : Body q (code worker.name) 10
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
-  let w ← Worker.find? p q 6 Home.certify?
+def certify? [Home.Select K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q K) := do
+  let w ← Worker.find? p q 6 (Home.Select.read? (K:=K) p)
   let b ← body? q (code w.name) 10
   return ⟨w,b.down⟩
 
@@ -46,14 +46,14 @@ structure Temp where
   right : Option Value := none
   rh : Option Value := none
 
-def args (read : Pair → Value) (t : Table) (hole : Nat) := #[some (t.storage read),word (mask t.width),word hole.toUInt64]
-def slots (read : Pair → Value) (t : Table) (hole pos : Nat) (tmp : Temp) :=
+def args (read : Pair K → Value) (t : Table K) (hole : Nat) := #[some (t.storage read),word (mask t.width),word hole.toUInt64]
+def slots (read : Pair K → Value) (t : Table K) (hole pos : Nat) (tmp : Temp) :=
   #[some (t.storage read),word (mask t.width),word hole.toUInt64,none,word pos.toUInt64,tmp.inc,tmp.hash,tmp.home,tmp.origin,
     tmp.left,tmp.lh,tmp.right,tmp.rh]
 
 private def plus (tmp : Temp) (pos : Nat) := {tmp with inc := word (pos.toUInt64+1)}
 
-private theorem go (c : Certificate p q) (v : Chain t b hole pos) :
+private theorem go (c : Certificate p q K) (v : Chain t b hole pos) :
     run p policy q m (fuel+2) 1 (slots read t hole pos tmp) =
       run p policy q m fuel 3 (slots read t hole (following t pos) (plus tmp pos)) := by
   let mid := slots read t hole pos (plus tmp pos)
@@ -65,7 +65,7 @@ private theorem go (c : Certificate p q) (v : Chain t b hole pos) :
     _ = run p policy q m (fuel+1) 2 mid := step (ok := true) (c.body.site 1) rfl
     _ = _ := step (c.body.site 2) band
 
-theorem vacant (c : Certificate p q) (v : Chain t b hole pos) (stop : t.at? (following t pos) = none) :
+theorem vacant (c : Certificate p q K) (v : Chain t b hole pos) (stop : t.at? (following t pos) = none) :
     Returns p policy 4 ⟨q,1,slots read t hole pos tmp⟩ m true (args read t hole) m := by
   let i := following t pos
   have fit : i < 2^64 := Nat.lt_trans (next_lt v.cursor) v.layout.fits
@@ -75,16 +75,16 @@ theorem vacant (c : Certificate p q) (v : Chain t b hole pos) (stop : t.at? (fol
   refine ⟨s,?_,rfl⟩
   exact (go c v).trans ((step (c.body.site 3) test).trans (ret (c.body.site 16)))
 
-def loaded (tmp : Temp) (pos : Nat) (k : UInt64) :=
-  {plus tmp pos with hash := word (digest k), origin := none}
+def loaded (tmp : Temp) (pos : Nat) (k : K) :=
+  {plus tmp pos with hash := word (KeyForm.hash k), origin := none}
 
-theorem fetch (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? (following t pos) = some x) :
+theorem fetch (c : Certificate p q K) (v : Chain t b hole pos) (hit : t.at? (following t pos) = some x) :
     run p policy q m (fuel+6) 1 (slots read t hole pos tmp) =
       run p policy q m fuel 6 (slots read t hole (following t pos) (loaded tmp pos x.key)) := by
   let i := following t pos
   let s := slots read t hole i (plus tmp pos)
   let borrowed := s.set! 3 (some (.reference (x.record read)))
-  let hashed := borrowed.set! 6 (word (digest x.key))
+  let hashed := borrowed.set! 6 (word (KeyForm.hash x.key))
   let done := hashed.set! 3 none
   have test : runOp policy s m (.borrowCell 3 0 (.reg 4)) = .ok ⟨true,borrowed,m⟩ := by
     rw [Table.borrow (read := read) (t := t) rfl rfl (Nat.lt_trans (Table.inside hit) v.layout.fits),hit]

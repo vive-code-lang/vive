@@ -6,7 +6,7 @@ import Vive.Core.Reference.Library.WordMap.Edit
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Table
-variable {t u : Table} {x : Pair} {k : UInt64} {i j : Nat} {val : Option Pair}
+variable {t u : Table K} {x : Pair K} {k : K} {i j : Nat} {val : Option (Pair K)}
 
 theorem old_at (hit : (t.put i none).at? j = some x) : t.at? j = some x ∧ i ≠ j := by
   have ne : i ≠ j := by
@@ -19,13 +19,13 @@ theorem old_at (hit : (t.put i none).at? j = some x) : t.at? j = some x ∧ i �
 theorem Unique.erase (unique : t.Unique) (i : Nat) : (t.put i none).Unique :=
   fun a b k v w h h' => unique a b k v w (old_at h).1 (old_at h').1
 
-theorem Unique.remove (unique : t.Unique) (hit : t.at? i = some x) : (t.put i none).get x.key = none := by
+theorem Unique.remove [DecidableEq K] (unique : t.Unique) (hit : t.at? i = some x) : (t.put i none).get x.key = none := by
   apply (missing ..).mpr
   intro j b e
   obtain ⟨a,ne⟩ := old_at e
   exact ne (unique i j x.key x.value b hit a)
 
-theorem agrees (ut : t.Unique) (uu : u.Unique)
+theorem agrees [DecidableEq K] (ut : t.Unique) (uu : u.Unique)
     (equiv : ∀ v, (∃ i, t.at? i = some ⟨k,v⟩) ↔ ∃ j, u.at? j = some ⟨k,v⟩) :
     t.get k = u.get k := by
   apply Option.ext
@@ -34,7 +34,7 @@ theorem agrees (ut : t.Unique) (uu : u.Unique)
   rw [ut.lookup,uu.lookup]
   exact equiv v
 
-theorem unaffected (ut : t.Unique) (uu : (t.put i val).Unique) (lt : i < t.width)
+theorem unaffected [DecidableEq K] (ut : t.Unique) (uu : (t.put i val).Unique) (lt : i < t.width)
     (prev : ∀ v, t.at? i ≠ some ⟨k,v⟩) (next : ∀ v, val ≠ some ⟨k,v⟩) :
     (t.put i val).get k = t.get k := by
   apply agrees uu ut
@@ -46,7 +46,7 @@ theorem unaffected (ut : t.Unique) (uu : (t.put i val).Unique) (lt : i < t.width
     simp [put_hit lt,prev v,next v]
   · rw [put_ne same]
 
-theorem Unique.removed (ut : t.Unique) (hit : t.at? i = some x) (k : UInt64) :
+theorem Unique.removed [DecidableEq K] (ut : t.Unique) (hit : t.at? i = some x) (k : K) :
     (t.put i none).get k = if k = x.key then none else t.get k := by
   by_cases e : k = x.key
   · subst k; rw [if_pos rfl,ut.remove hit]

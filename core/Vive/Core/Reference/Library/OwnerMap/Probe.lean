@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.MapProbe
 import Vive.Core.Reference.Library.OwnerMap.Model
+import Vive.Core.Reference.Library.WordMap.Home
 import Vive.Core.Reference.Library.OwnerKey.Hash
 import Vive.Core.Reference.Library.OwnerKey.Comparison
 
@@ -23,6 +24,11 @@ private theorem locates (c : Locate q) (n : Nat) (k : Key) :
   calc
     _ = run p policy q m 1 1 out := step (ok:=true) (c.down.site 0) rfl
     _ = _ := ret (c.down.site 1)
+
+instance : WordMap.Home.Select Key where
+  read? _ q := do
+    let c ← body? q code 0
+    return ⟨fun _ key => (locates c _ key).extend (Nat.le_succ _)⟩
 
 structure Certificate (p : Checked) (q : CheckedProc) where
   worker : MapProbe.Certificate (Implementation OwnerKey.Hash.spec p) Locate

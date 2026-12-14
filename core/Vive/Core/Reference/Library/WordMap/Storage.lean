@@ -2,12 +2,12 @@
 import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.Reference.Library.WordMap.Edit
 
-/-! Reference primitive effects with the word-map representation. A hit
+/-! Reference primitive effects on the map backing. A hit
     transfers one complete bucket and adjusts the occupancy count. -/
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Table
-variable {read : Pair → Value} {t : Table} {x : Pair} {s : Slots} {j : Nat}
+variable [KeyForm K] {read : Pair K → Value} {t : Table K} {x : Pair K} {s : Slots} {j : Nat}
 
 theorem indexed (h : liveAt s a = .ok (t.storage read)) : readIndexed s a = .ok (t.len,t.buckets read) := by
   rw [readIndexed,h]; rfl
@@ -48,7 +48,7 @@ theorem occupied (atSlot : t.at? i = some x) : (t.buckets read)[i]? = some (some
   apply Option.join_eq_some.mp
   rw [buckets_at _ _ read,atSlot]; rfl
 
-variable {u : Table} {i : Nat}
+variable {u : Table K} {i : Nat}
 
 theorem smove (src : liveAt s a = .ok (t.storage read)) (dst : liveAt s b = .ok (u.storage read)) (diff : a ≠ b)
     (from_ : readArg s fromArg = .ok i.toUInt64) (dest : readArg s toArg = .ok j.toUInt64)
@@ -76,7 +76,7 @@ theorem exchange (hold : liveAt s a = .ok (t.storage read)) (index : readArg s a
     bind,Except.bind,pure,Except.pure]
   rfl
 
-theorem sinit (cap : readArg s arg = .ok j.toUInt64) (fit : j < 2^64)
+theorem sinit {read : Pair → Value} (cap : readArg s arg = .ok j.toUInt64) (fit : j < 2^64)
     (res : Reference.request policy m j = (ok,final)) :
     runOp policy s m (.sinit a arg) =
       .ok ⟨ok,if ok then s.set! a ((blank j).storage read) else s,final⟩ := by

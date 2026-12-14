@@ -15,8 +15,8 @@ private def code : List Instr :=
 abbrev Certificate (q : CheckedProc) := PLift (Body q code 1)
 def certify? [DecidableEq Instr] (q : CheckedProc) : Option (Certificate q) := body? q code 1
 
-def args (n : Nat) (k : UInt64) := #[word (mask n),word (digest k),none]
-def output (n : Nat) (k : UInt64) := #[word (mask n),word (digest k),word (home n k).toUInt64]
+def args [KeyForm K] (n : Nat) (k : K) := #[word (mask n),word (KeyForm.hash k),none]
+def output [KeyForm K] (n : Nat) (k : K) := #[word (mask n),word (KeyForm.hash k),word (KeyForm.home n k).toUInt64]
 
 theorem Certificate.locates (c : Certificate q) (fit : n < 2^64) (k : UInt64) :
     Returns p policy 3 (frame q (args n k)) m true (output n k) m := by
@@ -33,6 +33,18 @@ theorem Certificate.locates (c : Certificate q) (fit : n < 2^64) (k : UInt64) :
     _ = run p policy q m 2 1 mid := step (ok := true) (c.down.site 0) rfl
     _ = run p policy q m 1 2 out := step (c.down.site 1) mult
     _ = _ := ret (c.down.site 2)
+
+/-- A checked home calculation over the resident's cached digest. -/
+structure Locates (K : Type) [KeyForm K] (p : Checked) (q : CheckedProc) : Type where
+  runs : ∀ {policy m n}, n < 2^64 → (k : K) → Returns p policy 3 (frame q (args n k)) m true (output n k) m
+
+class Select (K : Type) [KeyForm K] where
+  read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Locates K p q)
+
+instance : Select UInt64 where
+  read? _ q := do
+    let c ← certify? q
+    return ⟨fun fit key => Certificate.locates c fit key⟩
 
 end Home
 

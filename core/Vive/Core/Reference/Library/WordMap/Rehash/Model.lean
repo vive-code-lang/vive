@@ -111,12 +111,6 @@ theorem Moving.correct (h : t.Moving u) : Combined t u (t.transfer u) := by
 
 def rebuild (t : Table) (n : Nat) := t.transfer (blank n)
 
-structure Equivalent (t u : Table) (width : Nat) : Prop where
-  valid : u.Valid
-  layout : u.width = width
-  count : u.len = t.len
-  lookup : ∀ k, u.get k = t.get k
-
 theorem prepare (q : t.Unique) (layout : Layout n) (enough : t.len ≤ room n) : t.Moving (blank n) :=
   ⟨q,blank_valid layout,by simp,by simpa [capacity]⟩
 

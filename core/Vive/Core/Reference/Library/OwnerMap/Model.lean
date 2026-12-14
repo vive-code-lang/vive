@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Library.OwnerKey.Equal
 import Vive.Core.Reference.Library.MapProbe.Search
 import Vive.Core.Reference.Library.MapScan.Model
-import Vive.Core.Reference.Library.WordMap.Placement
+import Vive.Core.Reference.Library.WordMap.Model
 
 /-! Owner maps compare the words in each key. Equal keys can have
     different allocation identities, and distinct keys can have equal
@@ -13,36 +13,27 @@ open WordMap (Layout mask room)
 
 def home (n : Nat) (k : Key) := (k.hash &&& mask n).toNat
 theorem home_fit (n : Nat) (k : Key) : home n k<2^64 := UInt64.toNat_lt_size _
-theorem home_lt (layout : Layout n) (k : Key) (nz : 0<n) : home n k<n :=
-  Digest.bucket_lt _ layout.fits nz
+theorem home_lt (k : Key) (nz : 0<n) : home n k<n := by
+  by_cases fit : n<2^64
+  · exact Digest.bucket_lt _ fit nz
+  · exact Nat.lt_of_lt_of_le (home_fit n k) (Nat.le_of_not_gt fit)
 
-structure Pair where
-  key : Key
-  value : UInt64
+instance : WordMap.KeyForm Key := ⟨Key.hash,Key.owner,home,home_lt⟩
 
-def wordValue (x : Pair) := Value.word x.value
+abbrev Pair := WordMap.Pair Key
+abbrev Table := WordMap.Table Key
+def wordValue := WordMap.wordValue (K:=Key)
 def Pair.fields (read : Pair → Value) (x : Pair) : MapScan.Pair := ⟨x.key.hash,x.key.owner,read x⟩
-
-structure Table where
-  cells : Array (Option Pair)
 
 namespace Table
 variable {t : Table}
 
-def width (t : Table) := t.cells.size
-def len (t : Table) := (t.cells.toList.filterMap id).length
-def at? (t : Table) (i : Nat) := t.cells[i]?.join
+/-- The map probes by contents. The structural equality of full keys
+    also distinguishes allocation identities in the physical table. -/
 def search (t : Table) (k : Key) : MapProbe.Search Pair := ⟨t.cells,home t.width k,(·.key.same k)⟩
-def buckets (t : Table) (read : Pair → Value) := t.cells.map (Option.map fun x => (x.fields read).bucket)
-def storage (t : Table) (read : Pair → Value) := Value.indexed t.len (t.buckets read)
-def owner (t : Table) (read : Pair → Value) := Value.record [t.storage read,.word (mask t.width)]
-
 theorem physical (i : Nat) (read : Pair → Value) :
     (t.buckets read)[i]?.join = ((t.at? i).map (Pair.fields read)).map MapScan.Pair.bucket := by
-  rw [buckets,Array.getElem?_map,at?]
-  cases t.cells[i]? with
-  | none => rfl
-  | some x => cases x <;> rfl
+  rw [WordMap.Table.buckets_at t i read];cases t.at? i <;> rfl
 
 structure Valid (t : Table) : Prop where
   layout : Layout t.width
@@ -51,7 +42,7 @@ structure Valid (t : Table) : Prop where
   reachable : ∀ i x, t.at? i=some x → ∀ j<t.width, (t.search x.key).dist j<(t.search x.key).dist i → t.at? j≠none
 
 theorem Valid.search (v : t.Valid) (k : Key) : (t.search k).Valid := by
-  refine ⟨home_lt v.layout k,fun nz => Nat.lt_of_le_of_lt v.load (v.layout.spare nz),?_,?_⟩
+  refine ⟨home_lt k,fun nz => Nat.lt_of_le_of_lt v.load (v.layout.spare nz),?_,?_⟩
   · intro i j x y h g yes other
     exact v.unique i j x y h g (Key.same_of_match yes other)
   · intro i x hit yes j inside near

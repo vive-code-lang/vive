@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Remove.Repair
+import Vive.Core.Reference.Library.WordMap.Probe
 import Vive.Core.Reference.Library.Adapter.Proof
 
 /-! S-LIBRARY-033/043. Removal returns the stored pair or refuses

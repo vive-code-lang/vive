@@ -7,10 +7,10 @@ import Vive.Core.Reference.Library.WordMap.Storage
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Table
-variable {t : Table} {x : Pair} {i j : Nat}
+variable {t : Table K} {x : Pair K} {i j : Nat}
 
-def move (t : Table) (src dst : Nat) (x : Pair) := (t.put src none).put dst x
-@[simp] theorem move_width (t : Table) (i j x) : (t.move i j x).width = t.width := by simp [move]
+def move (t : Table K) (src dst : Nat) (x : Pair K) := (t.put src none).put dst x
+@[simp] theorem move_width (t : Table K) (i j x) : (t.move i j x).width = t.width := by simp [move]
 theorem moved (lt : j < t.width) : (t.move i j x).at? j = some x := put_hit (by simpa)
 theorem moved_from (ne : i ≠ j) (lt : i < t.width) : (t.move i j x).at? i = none := by
   rw [move,put_ne ne.symm,put_hit lt]
@@ -26,14 +26,14 @@ theorem move_len (hit : t.at? i = some x) (dest : j < t.width) (free : t.at? j =
   rw [move,insert_len (by simpa) vacant]
   exact erase_len hit
 
-theorem Unique.shift (u : t.Unique) (hit : t.at? i = some x) (lt : j < t.width) :
+theorem Unique.shift [DecidableEq K] (u : t.Unique) (hit : t.at? i = some x) (lt : j < t.width) :
     (t.move i j x).Unique := by
   apply (u.erase i).write (x := x) (by simpa)
   intro k v e
   exact ((missing ..).mp (u.remove hit) k v e).elim
 
-theorem Unique.preserved (u : t.Unique) (hit : t.at? i = some x) (lt : j < t.width)
-    (free : t.at? j = none) (k : UInt64) : (t.move i j x).get k = t.get k := by
+theorem Unique.preserved [DecidableEq K] (u : t.Unique) (hit : t.at? i = some x) (lt : j < t.width)
+    (free : t.at? j = none) (k : K) : (t.move i j x).get k = t.get k := by
   have r := u.shift hit lt
   by_cases same : k = x.key
   · subst k
@@ -45,7 +45,7 @@ theorem Unique.preserved (u : t.Unique) (hit : t.at? i = some x) (lt : j < t.wid
     rw [u.removed hit,if_neg same] at eq
     exact eq
 
-variable {read : Pair → Value}
+variable [KeyForm K] {read : Pair K → Value}
 
 theorem move_storage (hit : t.at? i = some x) (lt : j < t.width) (free : t.at? j = none) :
     (t.move i j x).storage read = .indexed t.len (((t.buckets read).set! i none).set! j (x.record read)) := by

@@ -12,6 +12,7 @@ structure Key where
   id : Nat
   cells : Array UInt64
   fits : cells.size < UInt64.size
+  deriving DecidableEq
 
 def Key.owner (x : Key) := Value.owner x.id x.cells
 def Key.view (x : Key) := Value.reference x.owner

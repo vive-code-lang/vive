@@ -9,11 +9,11 @@ namespace Remove
 
 namespace Close
 open Machine
-variable {t : Table} {x : Pair} {read : Pair → Value}
+variable {K : Type} [KeyForm K] {k : K} {t : Table K} {x : Pair K} {read : Pair K → Value}
 
-def result (read : Pair → Value) (e : End) := args read e.table e.hole
+def result (read : Pair K → Value) (e : End K) := args read e.table e.hole
 
-private theorem walk (c : Certificate p q) (v : Chain t b hole pos) (enough : Enough t b pos n) :
+private theorem walk [DecidableEq K] (c : Certificate p q K) (v : Chain t b hole pos) (enough : Enough t b pos n) :
     Returns p policy (20*n) ⟨q,1,slots read t hole pos tmp⟩ m true (result read (sweep n t hole pos)) m := by
   induction n generalizing t hole pos tmp with
   | zero => have := v.progress enough; omega
@@ -33,7 +33,7 @@ private theorem walk (c : Certificate p q) (v : Chain t b hole pos) (enough : En
       simp only [skip,↓reduceIte]
       exact ih (v.keep hit skip) bound
 
-theorem Certificate.repairs (c : Certificate p q) (v : Chain t b hole hole) :
+theorem Certificate.repairs [DecidableEq K] (c : Certificate p q K) (v : Chain t b hole hole) :
     Returns p policy (20*t.width+1) (frame q (args read t hole)) m true (result read (repair t hole)) m := by
   have done := walk (read := read) (policy := policy) (m := m) (tmp := {}) c v (n := t.width) (Nat.le_add_right ..)
   rw [frame,entry_vacant_locals c.body.vacant]

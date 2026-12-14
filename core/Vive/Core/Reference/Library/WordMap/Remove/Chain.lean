@@ -9,19 +9,19 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Remove
 
-variable {t : Table} {x : Pair} {b hole pos : Nat}
+variable {K : Type} [KeyForm K] {k : K} {t : Table K} {x : Pair K} {b hole pos : Nat}
 
-def Ordered (n b : Nat) (k : UInt64) (i : Nat) :=
-  distance n b (home n k) ≤ distance n b i
+def Ordered (n b : Nat) (k : K) (i : Nat) :=
+  distance n b (KeyForm.home n k) ≤ distance n b i
 
-def Path (n b : Nat) (k : UInt64) (i j : Nat) :=
-  distance n b (home n k) ≤ distance n b j ∧ distance n b j < distance n b i
+def Path (n b : Nat) (k : K) (i j : Nat) :=
+  distance n b (KeyForm.home n k) ≤ distance n b j ∧ distance n b j < distance n b i
 
 theorem path (order : Ordered n b k i) (cut : b < n) (src : i < n) (dst : j < n) :
-    distance n (home n k) j < distance n (home n k) i ↔ Path n b k i j :=
-  interval cut (home_lt k (by omega)) src dst order
+    distance n (KeyForm.home n k) j < distance n (KeyForm.home n k) i ↔ Path n b k i j :=
+  interval cut (KeyForm.inside k (by omega)) src dst order
 
-structure Chain (t : Table) (b hole pos : Nat) : Prop where
+structure Chain (t : Table K) (b hole pos : Nat) : Prop where
   layout : Layout t.width
   load : t.len ≤ t.capacity
   unique : t.Unique
@@ -38,7 +38,7 @@ structure Chain (t : Table) (b hole pos : Nat) : Prop where
 
 private theorem ordered (h : t.Reachable) (lt : b < t.width) (vacancy : t.at? b = none)
     (hit : t.at? i = some x) : Ordered t.width b x.key i :=
-  cut lt (home_lt _ (by omega)) (Table.inside hit) (Table.different hit vacancy)
+  cut lt (KeyForm.inside _ (by omega)) (Table.inside hit) (Table.different hit vacancy)
     (fun early => h i x hit b lt early vacancy)
 
 theorem start (v : t.Valid) (hit : t.at? i = some x) : ∃ b, Chain (t.put i none) b i i := by
@@ -64,9 +64,9 @@ theorem start (v : t.Valid) (hit : t.at? i = some x) : ∃ b, Chain (t.put i non
       have lin := ordered v.reachable lt vacancy old
       exact v.reachable j y old _ ok ((path lin lt (Table.inside old) ok).mpr p)
 
-def following (t : Table) (pos : Nat) := next t.width pos
-def crosses (t : Table) (k : UInt64) (hole i : Nat) := t.dist k hole < t.dist k i
-instance (t : Table) (k : UInt64) (hole i : Nat) : Decidable (crosses t k hole i) :=
+def following (t : Table K) (pos : Nat) := next t.width pos
+def crosses (t : Table K) (k : K) (hole i : Nat) := t.dist k hole < t.dist k i
+instance (t : Table K) (k : K) (hole i : Nat) : Decidable (crosses t k hole i) :=
   inferInstanceAs (Decidable (_ < _))
 
 namespace Chain

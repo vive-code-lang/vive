@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Remove.Chain
-import Vive.Core.Reference.Library.WordMap.Rehash.Model
 
 /-! Shifting a resident earlier along its own path preserves the chain
     invariant. A complete scan restores reachability and preserves all
@@ -9,13 +8,15 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Remove
 
-variable {t : Table} {x y : Pair} {hole i : Nat}
+variable {K : Type} {t : Table K} {x y : Pair K} {hole i : Nat}
 
 private theorem old (ne : hole ≠ j) (live : (t.move i hole x).at? j = some y) : t.at? j = some y := by
   rw [Table.move,Table.put_ne ne] at live
   exact (Table.old_at live).1
 
-theorem Chain.shift (c : Chain t b hole pos) (hit : t.at? i = some x)
+variable [KeyForm K]
+
+theorem Chain.shift [DecidableEq K] (c : Chain t b hole pos) (hit : t.at? i = some x)
     (cross : crosses t x.key hole i) : Chain (t.move i hole x) b i i := by
   have route := (c.condition hit).mp cross
   have lt := Table.inside hit
@@ -42,7 +43,7 @@ theorem Chain.shift (c : Chain t b hole pos) (hit : t.at? i = some x)
     by_cases there : hole = a
     · subst a; rw [Table.moved c.gap]; simp
     rw [Table.moved_ne (Ne.symm same) there]
-    have protected_ (p : Pair) (j : Nat) (atSlot : t.at? j = some p) (earlier : Path t.width b p.key j a) :
+    have protected_ (p : Pair K) (j : Nat) (atSlot : t.at? j = some p) (earlier : Path t.width b p.key j a) :
         t.at? a ≠ none := by
       rcases c.covered j p atSlot a alt earlier with safe | ⟨e,_⟩
       · exact safe
@@ -54,13 +55,13 @@ theorem Chain.shift (c : Chain t b hole pos) (hit : t.at? i = some x)
       exact protected_ x i hit ⟨path_.1,Nat.lt_trans path_.2 route.2⟩
     · exact protected_ y j (old here live) path_
 
-structure End where
-  table : Table
+structure End (K : Type := UInt64) where
+  table : Table K
   hole : Nat
 
 /-- A full circuit suffices, since the original vacancy at the cut is
     preserved. The result includes the final hole parameter of hm_close. -/
-def sweep : Nat → Table → Nat → Nat → End
+def sweep : Nat → Table K → Nat → Nat → End K
   | 0,t,hole,_ => ⟨t,hole⟩
   | fuel+1,t,hole,pos =>
     let i := following t pos
@@ -69,9 +70,9 @@ def sweep : Nat → Table → Nat → Nat → End
     | some x =>
       if crosses t x.key hole i then sweep fuel (t.move i hole x) i i else sweep fuel t hole i
 
-def repair (t : Table) (hole : Nat) := sweep t.width t hole hole
+def repair (t : Table K) (hole : Nat) := sweep t.width t hole hole
 
-def Enough (t : Table) (b pos fuel : Nat) := t.width ≤ fuel + distance t.width b pos
+def Enough (t : Table K) (b pos fuel : Nat) := t.width ≤ fuel + distance t.width b pos
 
 theorem Chain.advance (c : Chain t b hole pos) (hit : t.at? (following t pos) = some x)
     (fuel : Enough t b pos (n+1)) : Enough t b (following t pos) n := by
@@ -84,7 +85,7 @@ theorem Chain.progress (c : Chain t b hole pos) (fuel : Enough t b pos n) : 0 < 
   unfold Enough at fuel
   omega
 
-theorem Chain.sweep (c : Chain t b hole pos) (fuel : Enough t b pos n) :
+theorem Chain.sweep [DecidableEq K] (c : Chain t b hole pos) (fuel : Enough t b pos n) :
     Table.Equivalent t (sweep n t hole pos).table t.width := by
   induction n generalizing t hole pos with
   | zero => have := c.progress fuel; omega
@@ -103,12 +104,12 @@ theorem Chain.sweep (c : Chain t b hole pos) (fuel : Enough t b pos n) :
     · simp only [show ¬crosses t x.key hole (following t pos) from cross,↓reduceIte]
       exact ih (c.keep h cross) next
 
-theorem Chain.repaired (c : Chain t b hole hole) : Table.Equivalent t (repair t hole).table t.width :=
+theorem Chain.repaired [DecidableEq K] (c : Chain t b hole hole) : Table.Equivalent t (repair t hole).table t.width :=
   c.sweep (Nat.le_add_right ..)
 
-def erased (t : Table) (i : Nat) := repair (t.put i none) i
+def erased (t : Table K) (i : Nat) := repair (t.put i none) i
 
-theorem corrected (v : t.Valid) (hit : t.at? i = some x) :
+theorem corrected [DecidableEq K] (v : t.Valid) (hit : t.at? i = some x) :
     Table.Equivalent (t.put i none) (erased t i).table t.width := by
   obtain ⟨_,chain⟩ := start v hit
   simpa [erased] using chain.repaired

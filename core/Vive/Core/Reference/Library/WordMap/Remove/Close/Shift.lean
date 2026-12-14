@@ -9,16 +9,16 @@ namespace Remove
 
 namespace Close
 open Machine
-variable {t : Table} {x : Pair} {read : Pair → Value}
+variable {K : Type} [KeyForm K] {k : K} {t : Table K} {x : Pair K} {read : Pair K → Value}
 
-def located (tmp : Temp) (t : Table) (k : UInt64) :=
-  let pos := word (home t.width k).toUInt64
+def located (tmp : Temp) (t : Table K) (k : K) :=
+  let pos := word (KeyForm.home t.width k).toUInt64
   {tmp with home := pos,origin := pos}
 
-theorem test (c : Certificate p q) (layout : Layout t.width) (gap : hole < t.width) (idx : i < t.width) :
+theorem test (c : Certificate p q K) (layout : Layout t.width) (gap : hole < t.width) (idx : i < t.width) :
     ∃ last, run p policy q m (fuel+5) 8 (slots read t hole i (located tmp t k)) =
       run p policy q m fuel (if crosses t k hole i then 13 else 1) (slots read t hole i last) := by
-  let root := home t.width k
+  let root := KeyForm.home t.width k
   let start := located tmp t k
   let s := slots read t hole i
   let u := t.dist k hole
@@ -27,7 +27,7 @@ theorem test (c : Certificate p q) (layout : Layout t.width) (gap : hole < t.wid
   let b := {a with lh := word u.toUInt64}
   let d := {b with right := word (i.toUInt64-root.toUInt64)}
   let e := {d with rh := word v.toUInt64}
-  have lt := home_lt k (show 0 < t.width by omega)
+  have lt := KeyForm.inside k (show 0 < t.width by omega)
   have bandA : runOp policy (s a) m (.bin .band 10 (.reg 9) (.reg 1)) = .ok ⟨true,s b,m⟩ := by
     unfold b u Table.dist
     rw [←distance_op layout lt gap]; rfl
@@ -47,7 +47,7 @@ theorem test (c : Certificate p q) (layout : Layout t.width) (gap : hole < t.wid
     _ = run p policy q m (fuel+1) 12 (s e) := step (c.body.site 11) bandB
     _ = _ := by simpa only [decide_eq_true_eq] using step (p := p) (n := fuel) (c.body.site 12) cmp
 
-theorem move (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? i = some x) :
+theorem move (c : Certificate p q K) (v : Chain t b hole pos) (hit : t.at? i = some x) :
     run p policy q m (fuel+3) 13 (slots read t hole i tmp) = run p policy q m fuel 1 (slots read (t.move i hole x) i i tmp) := by
   let dst := t.move i hole x
   let s := slots read t hole i tmp
@@ -62,12 +62,12 @@ theorem move (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? i = som
     _ = run p policy q m (fuel+1) 15 last := step (ok := true) (c.body.site 14) rfl
     _ = _ := jump (c.body.site 15)
 
-private theorem received (t : Table) (pos hole i : Nat) (k : UInt64) (tmp : Temp) :
+private theorem received (t : Table K) (pos hole i : Nat) (k : K) (tmp : Temp) :
     let s := slots read t hole i (loaded tmp pos k)
     restoreArgs s [1,6,8] (Home.output t.width k) =
-      s.set! 8 (word (home t.width k).toUInt64) := rfl
+      s.set! 8 (word (KeyForm.home t.width k).toUInt64) := rfl
 
-theorem resident (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? (following t pos) = some x)
+theorem resident (c : Certificate p q K) (v : Chain t b hole pos) (hit : t.at? (following t pos) = some x)
     (placed : crosses t x.key hole (following t pos) → ∀ e, Returns p policy fuel
       ⟨q,1,slots read (t.move (following t pos) hole x) (following t pos) (following t pos) e⟩ m true out m)
     (kept : ¬crosses t x.key hole (following t pos) → ∀ e, Returns p policy fuel
@@ -76,9 +76,9 @@ theorem resident (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? (fo
   let i := following t pos
   let pending := loaded tmp pos x.key
   let s := slots read t hole i pending
-  let received_ := s.set! 8 (word (home t.width x.key).toUInt64)
+  let received_ := s.set! 8 (word (KeyForm.home t.width x.key).toUInt64)
   let active := slots read t hole i (located pending t x.key)
-  have loc := Home.Certificate.locates (p := p) (policy := policy) (m := m) c.worker.cert v.layout.fits x.key
+  have loc := c.worker.cert.runs (policy:=policy) (m:=m) v.layout.fits x.key
   obtain ⟨data,path_⟩ := test (policy := policy) (m := m) (fuel := fuel+3) (tmp := pending) (k := x.key)
     c v.layout v.gap (Table.inside hit)
   have cont : Returns p policy (fuel+8) ⟨q,8,active⟩ m true out m := by
