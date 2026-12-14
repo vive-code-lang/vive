@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Refusals
 import Vive.Core.Declarations.Linked
+import Vive.Core.DeferredIndex
 import Vive.Core.SourceScope
 import Vive.Core.SSA.Signatures
 
@@ -28,15 +29,20 @@ def archivedScope (procs : List Proc) : ProcedureScope :=
 abbrev LinkedScope (input : Checked) :=
   {scope : ProcedureScope // scope = archivedScope input.declarations.procs}
 
-/-- Lexical lookup and fixed exits belong to the linked source. SSA calls
-    must use the signatures of the selected graph. -/
-structure Bindings (linked graph : Checked) where
+/-- All selections from one input share its lexical lookup and fixed exits. -/
+structure LinkedBindings (linked : Checked) where
   scope : LinkedScope linked := ⟨_,rfl⟩
   withoutErr : {names // names = linked.withoutErr} := ⟨_,rfl⟩
+
+/-- SSA calls use the signatures of the selected graph. -/
+structure Bindings (linked graph : Checked) extends LinkedBindings linked where
   calls : {sigs // sigs = SSA.signatures graph.declarations.procs} := ⟨_,rfl⟩
 
+def Bindings.prepare (linked graph : Checked) : Thunk (Bindings linked graph) :=
+  deferredIndex fun _ => {}
+
 theorem Bindings.unique (b : Bindings linked graph) : b = {} := by
-  rcases b with ⟨⟨_,rfl⟩,⟨_,rfl⟩,⟨_,rfl⟩⟩
+  rcases b with ⟨⟨⟨_,rfl⟩,⟨_,rfl⟩⟩,⟨_,rfl⟩⟩
   rfl
 
 end Vive.Compiler.Correspondence.Frame

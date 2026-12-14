@@ -12,15 +12,20 @@ structure Reader where
   catalog : Catalog
   src : Selection.Inputs
   input : Checked
+  lexical : Thunk (Frame.LinkedBindings input) := deferredIndex fun _ => {}
+
+/-- Reuse the selected signatures in every interpretation of this graph. -/
+def Reader.bindings (r : Reader) (graph : Checked) : Thunk (Frame.Bindings r.input graph) :=
+  deferredIndex fun _ => {toLinkedBindings := r.lexical.get}
 
 def report (source : Option FileSource) (input : Checked) : Reader :=
   let catalog := match source with
     | some s => s.catalog input
     | none => Catalog.ofProgram input fun _ => .ok none
-  ⟨false,catalog,Selection.standalone input,input⟩
+  {packageInput := false,catalog,src := Selection.standalone input,input}
 
 def reportPackage (units : List Package.Unit) (sources : List Package.Admitted) (input : Checked) : Reader :=
-  ⟨true,packageCatalog sources input units,Selection.packages units,input⟩
+  {packageInput := true,catalog := packageCatalog sources input units,src := Selection.packages units,input}
 
 /-- The validation performed for the sourceProgram claim. -/
 def Reader.ProgramValidated (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc) : Prop :=

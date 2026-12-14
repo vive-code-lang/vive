@@ -23,7 +23,8 @@ private def issued (lookup : String → Option String → Option String) (d : So
     body := body.set! i {line with content}
   return {d with body}
 
-def labelled {catalog : Catalog} (cert : Certificate catalog q) (input : Checked) : Result Frame.Script := do
+def labelled {catalog : Catalog} (cert : Certificate catalog q) (input : Checked)
+    (scope : Frame.LinkedScope input := ⟨_,rfl⟩) : Result Frame.Script := do
   let s := cert.source
   let d := s.declaration
   unless d.words.head? == some "proc" do throw Catalog.missingBody
@@ -39,7 +40,7 @@ def labelled {catalog : Catalog} (cert : Certificate catalog q) (input : Checked
   let resolve := fun n => Source.Targets.bound? n <|> lookup n none
   let fields := if layouts.fields.isEmpty then [] else ByteFields.visible layouts.fields s.environment.calls.nominals.bindings.toList
   Frame.scriptFrom {s with resolve,byteFields := fields,slice?} input q.decl.name q.decl.origin
-    rows.locals rows.lines {} (physical := true)
+    rows.locals rows.lines {} (scope := scope) (physical := true)
 
 def mapper (catalog : Catalog) (q : Proc) (d : Source.Declaration) (n : String) : Option String :=
   let file := q.origin
@@ -49,34 +50,39 @@ def mapper (catalog : Catalog) (q : Proc) (d : Source.Declaration) (n : String) 
 
 /-- Interpret the canonical byte loop with the mapper selected at its declaration.
     Resolve its operands against the linked declarations and methods. -/
-def loop (cert : Certificate catalog q) (input : Checked) (spec : MapSpec) (target : String) : Result Frame.Script :=
+def loop (cert : Certificate catalog q) (input : Checked) (spec : MapSpec) (target : String)
+    (scope : Frame.LinkedScope input := ⟨_,rfl⟩) : Result Frame.Script :=
   let d := cert.source.declaration
   let file := q.decl.origin
   let p := spec.elaborate q.decl.name file d.header.location d.isPrivate
   let body := p.body.map fun l => if l.words.head? == some "call" then
     {Check.retargetWorker target l with resolvedCall := some []} else l
   let p := {p with body,deadlockFree := cert.source.deadlockFree}
-  Frame.scriptOf {records := input.records,procs := input.declarations.procs} input.methods p file
+  Frame.scriptOf {records := input.records,procs := scope.val.procs} input.methods p file (scope := scope.val)
 
-def mapCommands (cert : Certificate catalog q) (input : Checked) : Result Frame.Script := do
+def mapCommands (cert : Certificate catalog q) (input : Checked)
+    (scope : Frame.LinkedScope input) : Result Frame.Script := do
   let d := cert.source.declaration
   let "map" :: args := d.words | throw "expected a byte map"
   let h ← Syntax.MapHeader.parse args
   let spec ← h.spec d.isPrivate
   let some n := mapper catalog q.decl d h.mapper | throw "missing lexical mapper"
-  loop cert input spec n
+  loop cert input spec n scope
 
-def commands (cert : Certificate catalog q) (input : Checked) :=
-  if cert.source.declaration.words.head? = some "map" then mapCommands cert input else labelled cert input
+def commands (cert : Certificate catalog q) (input : Checked) (scope : Frame.LinkedScope input := ⟨_,rfl⟩) :=
+  if cert.source.declaration.words.head? = some "map" then mapCommands cert input scope else labelled cert input scope
 
 structure Body (cert : Certificate catalog q) (ctx : Selection.Context) (graph : Checked) where
   expansion : Frame.Expansion (commands cert ctx.linked) ctx graph q
   forward : Alignment.Certificate (Frame.withEntry graph expansion.proc) graph q.decl.name
   backward : Alignment.Certificate graph (Frame.withEntry graph expansion.proc) q.decl.name
 
-def body (cert : Certificate catalog q) (ctx : Selection.Context) (graph : Checked) :
-    Result (Body cert ctx graph) := do
-  let t := (← Frame.certifyCommands ctx graph q (commands cert ctx.linked)).body
+def body (cert : Certificate catalog q) (ctx : Selection.Context) (graph : Checked)
+    (bindings : Frame.Bindings ctx.linked graph := {}) : Result (Body cert ctx graph) := do
+  let b ← Frame.certifyCommands ctx graph q (commands cert ctx.linked bindings.scope) bindings
+  let t : Frame.Expansion (commands cert ctx.linked) ctx graph q := by
+    rw [bindings.unique] at b
+    exact b.body
   let interpreted := Frame.withEntry graph t.proc
   return ⟨t, ← Alignment.certify interpreted graph q.decl.name, ← Alignment.certify graph interpreted q.decl.name⟩
 

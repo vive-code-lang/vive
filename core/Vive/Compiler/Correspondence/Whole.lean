@@ -79,9 +79,9 @@ structure Certificate (catalog : Catalog) (v : Selection.Validation src linked g
   forward : Alignment.Certificate meaning graph root
   backward : Alignment.Certificate graph meaning root
 
-def certify (catalog : Catalog) (v : Selection.Validation src linked graph named root) :
+def certify (catalog : Catalog) (v : Selection.Validation src linked graph named root)
+    (bindings : Thunk (Frame.Bindings linked graph) := Frame.Bindings.prepare linked graph) :
     Result (Certificate catalog v) := do
-  let bindings := deferredIndex fun _ => ({} : Frame.Bindings linked graph)
   let width := graph.procs.length
   let original := Link.workers v.meaning width
   let checked := Link.workers graph width

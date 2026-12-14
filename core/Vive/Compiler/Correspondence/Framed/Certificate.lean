@@ -66,8 +66,8 @@ structure Certificate (c : Whole.Certificate catalog v) where
   forward : Alignment.Certificate (interpreted c members) graph root
   backward : Alignment.Certificate graph (interpreted c members) root
 
-def certify (c : Whole.Certificate catalog v) : Result (Certificate c) := do
-  let bindings := Core.deferredIndex fun _ => ({} : Frame.Bindings linked graph)
+def certify (c : Whole.Certificate catalog v)
+    (bindings : Thunk (Frame.Bindings linked graph) := Frame.Bindings.prepare linked graph) : Result (Certificate c) := do
   let ws ← Certification.inventory (worker · bindings) c.members
   let p := interpreted c ws.val
   return ⟨ws.val, ws.property, ← Alignment.certify p graph root, ← Alignment.certify graph p root⟩

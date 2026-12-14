@@ -112,7 +112,8 @@ private def signatureReport (checks : ProofReport.EntryChecks graph root) (physi
        "Every reachable abstract return satisfies that signature and the local disposal obligations"]
       [source, "No concrete execution claim"]
 
-private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Selection.Context) (graph : Checked) : Value := Id.run do
+private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Selection.Context) (graph : Checked)
+    (bindings : Thunk (Frame.Bindings ctx.linked graph)) : Value := Id.run do
   let kind := cert.source.declaration.words.head?
   if kind == some "table" then
     match Tables.certify catalog.tables graph ctx.named q.decl.name with
@@ -124,7 +125,7 @@ private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Se
         ["The selected literal table, its retained declaration and primitive literal decoding",
          "One live input word and at least two Reference steps"]
   let mapped := kind == some "map"
-  match Physical.body cert ctx graph with
+  match Physical.body cert ctx graph bindings.get with
   | .error e => return unsupported q.decl e
   | .ok _ =>
     let origin := if mapped then "Physical.Body.mapping" else "Physical.Body.rows"
@@ -138,9 +139,12 @@ private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Se
        "These include the returned slots and ordinary exit, or a fault, and the final memory and provider state"]
       [scope,"The same inputs, execution policy, selected callees and provider oracle. Step counts and fault details are abstracted"]
 
-private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : Checked)
+private def sourceClaims (transitive : Bool) (r : Reader) (graph : Checked)
     (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name)
-    (ctx? : Option Selection.Context := none) : List (String × Value) := Id.run do
+    (selected? : Option (Selection.Validation r.src r.input graph named q.decl.name) := none)
+    (bindings : Thunk (Frame.Bindings r.input graph) := r.bindings graph) : List (String × Value) := Id.run do
+  let catalog := r.catalog
+  let input := r.input
   let source := catalog q.decl.name
   let safe := if transitive && (source matches .ok (some _)) then sourceSafety checks else none
   let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)] ++ safe.toList.map ("sourceSafety", ·)
@@ -162,7 +166,8 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
     match result with
     | .error e => return rows (fail (if body.isSome then e else Catalog.missingBody)) (fail e)
     | .ok (.inr cert) =>
-      let evaluation := ctx?.elim (fail "requires a selected link") (fun ctx => physicalEvaluation cert ctx graph)
+      let evaluation := selected?.elim (fail "requires a selected link")
+        (fun v => physicalEvaluation cert v.context graph bindings)
       return rows evaluation (ownership graph q.decl.name checks)
     | .ok (.inl s) =>
       let owned := if (Frame.unpack? s q).isSome then
@@ -259,9 +264,10 @@ private def schedule {v : Selection.Validation src linked graph named root}
   [("sourceSchedule",clock),("sourceInterleaving",actions)]
 
 private def framed {v : Selection.Validation src linked graph named root}
-    (cert : Whole.Certificate catalog v) (entry : Proc) : List (String × Value) := Id.run do
+    (cert : Whole.Certificate catalog v) (entry : Proc)
+    (bindings : Thunk (Frame.Bindings linked graph)) : List (String × Value) := Id.run do
   unless cert.members.any (fun m => (Framed.retained m.authored).isSome) do return []
-  let status := match Framed.certify cert with
+  let status := match Framed.certify cert bindings with
     | .ok _ =>
       proved ["Framed.retained_iff","Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
         "Framed.Certificate.observations_iff","Framed.Certificate.shared_effects","Frame.Order.execution_iff",
@@ -368,28 +374,28 @@ private def framed {v : Selection.Validation src linked graph named root}
 
 def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (checks : ProofReport.EntryChecks graph q.decl.name) : List (String × Value) := Id.run do
-  let ⟨packageInput,catalog,src,input⟩ := reader
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
     let contract := if q.decl.isMethod || q.decl.nativeLeaf.isSome then [] else
-      sourceClaims false catalog input graph named q checks
+      sourceClaims false reader graph named q checks
     return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)] ++ contract
   let scheduled := graph.procs.any (fun body => Parallel.hasGate body || Capabilities.usesSchedule body)
-  let selection := Selection.validate src input graph named q.decl.name
+  let selection := Selection.validate reader.src reader.input graph named q.decl.name
+  let bindings := reader.bindings graph
   let report_ := fun link program all (extra : Option (List (String × Value))) =>
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
-      sourceClaims all catalog input graph named q checks (selection.toOption.map (·.context)) ++
-      Tables.report catalog.tables graph named q.decl.name
+      sourceClaims all reader graph named q checks selection.toOption bindings ++
+      Tables.report reader.catalog.tables graph named q.decl.name
   match selection with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
   | .ok validation =>
-    match Whole.certify catalog validation with
-    | .error e => return report_ (selected packageInput) (unsupported q.decl e) false none
+    match Whole.certify reader.catalog validation bindings with
+    | .error e => return report_ (selected reader.packageInput) (unsupported q.decl e) false none
     | .ok cert =>
       let extra := if scheduled then some (schedule q.decl cert) else none
-      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert ++
-        Framed.TaskDuty.report cert
+      return framed cert q.decl bindings ++ report_ (selected reader.packageInput) (whole cert) true extra ++
+        Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert ++ Framed.TaskDuty.report cert
 
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do
   let q ← before.procedure entry
@@ -410,7 +416,8 @@ private theorem status_unsupported (d : Proc) (why) :
     field? (unsupported d why) "status" = some (.string "unsupported") := by rfl
 
 private theorem framed_skip {v : Selection.Validation src linked graph named root}
-    (cert : Whole.Certificate catalog v) (d : Proc) : (framed cert d).lookup "sourceProgram" = none := by
+    (cert : Whole.Certificate catalog v) (d : Proc) (bindings : Thunk (Frame.Bindings linked graph)) :
+    (framed cert d bindings).lookup "sourceProgram" = none := by
   simp only [framed]
   split <;> (first | rfl | split <;> rfl)
 
@@ -418,15 +425,15 @@ theorem Reader.program_verdict (r : Reader) (graph : Checked) (named : Selection
     (checks : ProofReport.EntryChecks graph q.decl.name) (tail : List (String × Value)) :
     verdict? "sourceProgram" (r.claims graph named q checks ++ tail) = some (.string "proved") ↔
       r.ProgramValidated graph named q := by
-  cases r with
-  | mk packageInput catalog src input =>
-    simp only [ProgramValidated,claims,verdict?]
-    split <;> rename_i concrete
-    · cases h : Selection.validate src input graph named q.decl.name with
-      | error why => simp +decide [Id.run,List.lookup_append,List.lookup,h,status_unsupported,concrete]
-      | ok v =>
-        cases hc : Whole.certify catalog v <;>
-          simp +decide [Id.run,List.lookup_append,List.lookup,h,hc,framed_skip,status_whole,status_unsupported,concrete]
-    · simp +decide [Id.run,List.lookup_append,List.lookup,status_unsupported,concrete]
+  have shared : r.bindings graph = Frame.Bindings.prepare r.input graph :=
+    Thunk.ext (r.bindings graph).get.unique
+  simp only [ProgramValidated,claims,verdict?,shared]
+  split <;> rename_i concrete
+  · cases h : Selection.validate r.src r.input graph named q.decl.name with
+    | error why => simp +decide [Id.run,List.lookup_append,List.lookup,h,status_unsupported,concrete]
+    | ok v =>
+      cases hc : Whole.certify r.catalog v <;>
+        simp +decide [Id.run,List.lookup_append,List.lookup,h,hc,framed_skip,status_whole,status_unsupported,concrete]
+  · simp +decide [Id.run,List.lookup_append,List.lookup,status_unsupported,concrete]
 
 end Vive.Compiler.Correspondence
