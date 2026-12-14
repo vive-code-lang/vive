@@ -35,7 +35,8 @@ theorem exported (ok : Files.bindExports before own public_ complete = .ok out) 
 
 open LocalNames (Members Inventory)
 
-private def withoutSites (rows : Members) := rows.map fun r => (r.1,r.2.1,0)
+private def withoutSites (rows : Members) : Members :=
+  rows.map fun r => (r.1,r.2.1,⟨Rows.Cursor.row {} "",Nat.le_refl _,rfl⟩)
 
 private theorem withoutSites_eq {a b : Members} (same : a.isEqv b fun m n => m.1 == n.1 && m.2.1 == n.2.1) :
     withoutSites a = withoutSites b := by

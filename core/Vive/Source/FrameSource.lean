@@ -8,7 +8,8 @@ namespace Vive.Source
 /-- Index generated siblings while publishing the inventory of the expansion. -/
 def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inventory)
     (initial : Issued := {}) (offset := 0) : Issued :=
-  let add := fun (out : Issuers) (n,_,line) =>
+  let add := fun (out : Issuers) (n,_,row) =>
+    let line := (row : Rows.HeaderRow).number
     match (e.site? line).bind (·.owner? 1) with
     | some ⟨file,some i,_⟩ => out.insert n ⟨(file,i),offset+line⟩
     | _ => out

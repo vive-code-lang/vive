@@ -835,10 +835,11 @@ private def issuedTypes (f : Frame.DeclarationFamily) (selected : TemplateDeclar
     (identity : Thunk Frame.Substitution.Bindings) (known : Captured) (source : String) :
     Array String := Id.run do
   let mut out := #[]
-  for (name,_,line) in (Source.LocalNames.inventory source).nominal do
-    let scope := selected.at? (line-1)
+  for (name,_,header) in (Source.LocalNames.inventory source).nominal do
+    let pos := header.number-1
+    let scope := selected.at? pos
     let env := scope.elim identity.get (·.bindings)
-    let row := f.body[line-1]!.toSubstring.trimLeft
+    let row := f.body[pos]!.toSubstring.trimLeft
     unless row.contains '{' || env.contains name do
       out := out.push name
       continue

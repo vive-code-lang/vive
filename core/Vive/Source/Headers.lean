@@ -100,7 +100,7 @@ def Products.resolved (p : Products) := p.calls.bindAliases.aliasShapes p.shapes
 
 def Products.index (p : Products) : ProductIndex := {shapes := p.resolved, headers := .pure p}
 
-def Products.read (p : Products) (path source : String) (types : Frame.TypeNames) (codes : Frame.Codes)
+def Products.read (p : Products) (path : String) (rows : LocalNames.Members) (types : Frame.TypeNames) (codes : Frame.Codes)
     (image : Option Frame.Expansion) (issued : Issued) (local_ := false)
     (selected? : Option Rows.HeaderRow := none) (offset := 0) : Products :=
   let providers := fun file => (codes.declaration? file).elim types fun ns => (ns.nominals : Frame.TypeNames)
@@ -110,9 +110,9 @@ def Products.read (p : Products) (path source : String) (types : Frame.TypeNames
   let dimension := Frame.Dimension.declared codes (fun _ name => some name)
   let route := {b.typeName?.getD dimension with counts := dimension.counts}
   let add := fun (acc : Products) (r : Rows.HeaderRow) => Id.run do
-    unless LocalNames.candidate r.slice do return acc
     let (_,_,kind :: _) := recordModifiers (nominalHeader (lineTokens r.slice)).2 | return acc
     unless ["record","type","resource","host"].contains kind do return acc
+    let source := r.slice.str
     let text := source.extract r.slice.startPos ⟨(Rows.bodyEnd source r.after (Rows.nesting r.slice 0)).byte⟩
     let .ok d := indentedProduct path text r.number (some "vacant") codes
       (route? := some route) (spread? := b.spread? (some path)) | return acc
@@ -121,7 +121,7 @@ def Products.read (p : Products) (path source : String) (types : Frame.TypeNames
     return {shapes,calls := acc.calls.withType d}
   match selected? with
   | some r => add p r
-  | none => Rows.foldHeaders source add p
+  | none => rows.foldl (fun acc (_,_,row) => add acc row) p
 
 private def Context.catalogKey (ctx : Context) (n : String) := ctx.catalogNames.getD n n
 

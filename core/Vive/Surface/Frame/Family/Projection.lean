@@ -23,6 +23,7 @@ def fragmentScope (codes : Codes) (source : Expansion)
 structure ProductSource where
   path : String
   image : Expansion
+  rows : Source.LocalNames.Members
   offset : Nat
 
 /-- Keep emitted sources without retaining a snapshot of every catalog.
@@ -35,13 +36,10 @@ structure ProductInputs where
 def ProductInputs.add (p : ProductInputs) (path : String) (e : Expansion)
     (data : Source.LocalNames.Inventory) (offset : Nat) : ProductInputs := Id.run do
   if data.nominal.isEmpty then return p
-  let input : ProductSource := ⟨path,e,offset⟩
+  let input : ProductSource := ⟨path,e,data.nominal,offset⟩
   let mut owners := p.owners
-  let rows : Std.HashMap Nat Source.Rows.HeaderRow :=
-    Source.Rows.foldHeaders e.source (fun out r =>
-      if Source.LocalNames.candidate r.slice then out.insert r.number r else out) {}
-  for (n,_,line) in data.nominal do
-    let row? := rows[line]?.filter fun r => !Source.RowHead.begins (Source.RowHead.bare r.slice) ["type"]
+  for (n,_,row) in data.nominal do
+    let row? := if Source.RowHead.begins (Source.RowHead.bare row.slice) ["type"] then none else some row
     owners := owners.insert (p.types.getD n n) (n,input,row?)
   return {p with owners,inputs := input :: p.inputs}
 
@@ -52,13 +50,12 @@ def savedLayout (lookup : String → Option RecordShape)
   | some layout => layout.get.val
   | none => lookup name
 
-def ProductInputs.index (p : ProductInputs) (codes : Codes) (issued : Thunk Source.Issued)
-    (repeated : Bool) : Source.Headers.ProductIndex :=
+def ProductInputs.index (p : ProductInputs) (codes : Codes) (repeated : Bool) : Source.Headers.ProductIndex :=
   let prior := codes.products.get
   let initial : Source.Headers.Products := {shapes := {prior.shapes with captured := {}}}
   let read := fun row (acc : Source.Headers.Products) (src : ProductSource) =>
     let e := src.image
-    acc.read src.path e.source p.types (fragmentScope codes e) e issued.get true row src.offset
+    acc.read src.path src.rows p.types (fragmentScope codes e) e codes.issued.get true row src.offset
   let headers := prior.headers.map fun source => p.inputs.reverse.foldl (read none) source
   let aliases := headers.map (·.resolved)
   let lookup := fun key =>
@@ -82,14 +79,13 @@ def ProductInputs.index (p : ProductInputs) (codes : Codes) (issued : Thunk Sour
 structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
-  issued : Thunk Source.Issued := groups.issued
   products : Thunk ProductInputs := groups.products.map fun prior => {types := prior.shapes.captured}
   region : Source.Rows.Section := .declarations
 
 def Prefix.codes (p : Prefix) (repeated := false) : Codes :=
-  let {products,..} := p.groups
-  {p.groups with issued := p.issued, products := p.products.map fun inputs =>
-    if inputs.inputs.isEmpty then products.get else inputs.index p.groups p.issued repeated}
+  let {groups,products,..} := p
+  {groups with products := products.map fun pending =>
+    if pending.inputs.isEmpty then groups.products.get else pending.index groups repeated}
 
 def bindCatalog (scope : Codes) (src : Array ExpandedRow)
     (lines : Array String) (i : Nat) (d : Source.Declaration) (offset : Nat) := do
@@ -111,8 +107,8 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offs
   let lines := src.map (·.text)
   let expanded := Expansion.pack src
   let data := Thunk.mk fun _ => Source.LocalNames.inventory expanded.source
-  let issued := p.issued.map fun prior => Source.issuedDeclarations expanded data.get prior offset
-  let mut next := {p with issued}
+  let issued := p.groups.issued.map fun prior => Source.issuedDeclarations expanded data.get prior offset
+  let mut next := p
   for i in [:lines.size] do
     let row := lines[i]!
     let (region,header) := next.region.advance row.toSubstring
@@ -132,13 +128,13 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offs
       continue
     unless Source.codesHead row.toSubstring do continue
     let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring)
-    let d ← (bindCatalog {next.groups with issued := next.issued} src lines i d offset).mapError (expanded.locateError (some path))
+    let d ← (bindCatalog {next.groups with issued} src lines i d offset).mapError (expanded.locateError (some path))
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
     next := {next with groups := retain next.groups updated book.header.words[1]!}
-  let products := next.products.map (·.add path expanded data.get offset)
-  return {next with stop := rows.size, products}
+  let products := p.products.map (·.add path expanded data.get offset)
+  return {next with stop := rows.size,products,groups.issued := issued}
 
 /-- Each projected catalog is bound against its own preceding declarations.
     Parse its rendered rows only if another selector needs that name. -/
@@ -151,19 +147,20 @@ def Prefix.publish (p : Prefix) (path : String) (rows : Array ExpandedRow) (inli
     | ["codes",n],false | "codes"::n::"="::_::_,true => some (n,true)
     | _,_ => none
   let some (name,codes) := kind | return p
-  let {groups,issued,stop,region := prior,..} := p
+  let {groups,stop,region := prior,..} := p
   let read := Thunk.mk fun _ =>
-    let books : Prefix := {groups,issued,region := prior}
+    let books : Prefix := {groups,region := prior}
     match books.advance path rows stop with
     | .ok q => (q.groups.group? name, q.groups.namedRows? name)
     | .error issue => (none,some (.invalid issue))
-  let groups := {groups with rendered := groups.rendered.insert name read}
+  let {rendered,issued,..} := groups
   let issued := match r.origin.owner? 1 with
     | some ⟨file,some i,_⟩ => issued.map fun seen =>
       if codes then {seen with codes := seen.codes.insert name ⟨(file,i),stop+1⟩}
       else {seen with tables := seen.tables.insert name ⟨(file,i),stop+1⟩}
     | _ => issued
-  return {p with stop := stop + rows.size, region, issued, groups}
+  let groups := {groups with issued,rendered := rendered.insert name read}
+  return {p with stop := stop + rows.size,region,groups}
 
 /-- An inline vocabulary is complete on its header. Treat it like a
     completed projection without indexing intervening namespace markers. -/

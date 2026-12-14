@@ -73,7 +73,7 @@ private theorem Prepared.add (known : Prepared files templates rows) (hit : Sour
   · exact known k x read
 
 private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared files templates rows)
-    (library : Books (idx : Thunk Library).get) (bound : Files) (generated : List (String × Vive.Surface.Frame.Expansion × Vive.Source.Issued)) :
+    (library : Books (idx : Thunk Library).get) (bound : Files) (generated) :
     ∀ input ∈ files.texts.map (fun (file,src) =>
       match rows[file]? with
       | some saved => saved

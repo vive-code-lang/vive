@@ -95,17 +95,17 @@ def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (fil
 /-- Rebind aliases against the current graph, including unchanged files
     that select a type generated in an earlier component. -/
 def Files.expansionIndex (files : Files) (index : Thunk Surface.Frame.Codes)
-    (generated : List (String × Surface.Frame.Expansion × Issued)) (client : String) := index.map fun catalog =>
+    (generated : List (String × Surface.Frame.Expansion × Issued × LocalNames.Members)) (client : String) := index.map fun catalog =>
   let products := catalog.products.map fun prior =>
     let images := Std.HashMap.ofList generated
-    let inventory := files.texts.foldl (init := prior.headers.get) fun acc (file,src) =>
+    let inventory := files.inventories.foldl (init := prior.headers.get) fun acc (file,data) =>
       if file == client then acc else
       let names := (files.names.getD file {}).types
       let codes := files.headerCatalog (.pure catalog) file false
       match images[file]? with
-      | none => acc.read file src names codes none {}
-      | some (e,issued) =>
-        acc.read file e.source names (Surface.Frame.CodeProjection.fragmentScope codes e) e issued
+      | none => acc.read file data.nominal names codes none {}
+      | some (e,issued,rows) =>
+        acc.read file rows names (Surface.Frame.CodeProjection.fragmentScope codes e) e issued
     let admitted := inventory.shapes.peerLayouts.foldl (fun current (peer,d) =>
       if d.header.file.any (fun file => peerPath file peer == client) then current.declare d else current)
       inventory.shapes
@@ -147,7 +147,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
       for (file,e,data) in changes do
         let own := issuedDeclarations e data
         issued := issued.insert file own
-        generated := (file,e,own) :: generated
+        generated := (file,e,own,data.nominal) :: generated
         unless original[file]?.any data.sameNames do updated := updated.push (file,data)
       if !updated.isEmpty then
         -- A shared package or new entry types can affect every source scope.

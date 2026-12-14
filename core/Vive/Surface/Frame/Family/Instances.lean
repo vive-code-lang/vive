@@ -130,8 +130,7 @@ structure State where
 
 /-- A repeated call keeps its caller's bindings and starts a new set of siblings. -/
 def State.start (codes : Codes) : State :=
-  let {products,..} := codes
-  {books := {groups := {codes with enclosingProducts? := some products},issued := .pure {}}}
+  {books := {groups := {codes with enclosingProducts? := some codes.products,issued := .pure {}}}}
 
 /-- Opening or closing a namespace changes the aligned cursor without
     issuing a name. Closing an empty copy removes its opener. -/

@@ -64,7 +64,7 @@ def nameCodes (published : String → String) (header : Line) : Line :=
   | _ => header
 
 /-- Name, visibility and row of each declaration. -/
-abbrev Members := Array (String × Bool × Nat)
+abbrev Members := Array (String × Bool × Rows.HeaderRow)
 
 structure Catalog where
   public_ : Array Rows.HeaderRow := #[]
@@ -96,28 +96,28 @@ def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.r
     let n := if name.front == '`' then (name.drop 1).takeWhile (· != '`')
       else name.takeWhile fun c => c.isAlphanum || c == '_'
     if n.isEmpty || name.startsWith "edit:" || name == "edit" && rest.head?.any (·.startsWith ":") then return found
-    return {found with inputs := found.inputs.push (n,public_,row.number)}
+    return {found with inputs := found.inputs.push (n,public_,row)}
   | "codes" :: name :: _ | "static" :: "codes" :: name :: _ =>
     let name := memberName name
-    return {found with codes := found.codes.push (name,public_,row.number),catalog := found.catalog.add row public_}
+    return {found with codes := found.codes.push (name,public_,row),catalog := found.catalog.add row public_}
   | "table" :: name :: tail =>
-    let tables := found.tables.push (name,public_,row.number)
+    let tables := found.tables.push (name,public_,row)
     let _ :: "offsets" :: offsets :: _ := tail | return {found with tables}
-    return {found with tables := tables.push (offsets,public_,row.number)}
+    return {found with tables := tables.push (offsets,public_,row)}
   | "static" :: "table" :: name :: _ =>
-    let tables := found.tables.push (memberName name,public_,row.number)
+    let tables := found.tables.push (memberName name,public_,row)
     return {found with tables,catalog := found.catalog.add row public_}
   | _ =>
     let header := (nominalHeader raw).2
     let (_,_,kind :: raw :: _) := recordModifiers header | return found
     let some name := nominal? kind raw | return found
-    let found := {found with nominal := found.nominal.push (name,public_,row.number)}
+    let found := {found with nominal := found.nominal.push (name,public_,row)}
     if kind == "frame" then return {found with frames := found.frames.push name}
     if kind != "variant" then return found
     let visible := public_ && header.head? != some "private"
     -- A physical Core private variant has no Surface case family.
     let catalog := if words.head? == some "private" then found.catalog else found.catalog.add row visible
-    return {found with codes := found.codes.push (name,visible,row.number),catalog}
+    return {found with codes := found.codes.push (name,visible,row),catalog}
 
 /-- Group markers and function headers introduce no catalog entries. -/
 @[inline] def candidate (row : Substring) :=

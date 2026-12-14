@@ -182,8 +182,8 @@ private theorem Books.retain (prior : Books codes) (new : Books updated) (name :
 theorem advanceIndex {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
     (h : p.advance path previous offset = .ok out) :
     let chunk := Image.pack (previous.extract p.stop previous.size)
-    Books out.codes ∧ out.issued.get = Vive.Source.issuedDeclarations chunk
-      (Vive.Source.LocalNames.inventory chunk.source) p.issued.get offset := by
+    Books out.codes ∧ out.codes.issued.get = Vive.Source.issuedDeclarations chunk
+      (Vive.Source.LocalNames.inventory chunk.source) p.codes.issued.get offset := by
   unfold Prefix.codes at old ⊢
   unfold Prefix.advance at h
   dsimp only at h
@@ -205,24 +205,22 @@ theorem advanceIndex {p : Prefix} (input : OutputRows previous.toList) (old : Bo
   obtain ⟨codes,loop,eq⟩ := bind_ok h
   cases eq
   rw [Std.Range.forIn_eq_forIn_range'] at loop
-  let issuers := Vive.Source.issuedDeclarations expanded (Vive.Source.LocalNames.inventory expanded.source) p.issued.get offset
-  apply forIn_inv loop (fun s => Books s.groups ∧ s.issued.get = issuers) ⟨old,rfl⟩
+  refine ⟨?_,rfl⟩
+  apply forIn_inv loop (fun s => Books s.groups) old
   intro i _ next s inv step
   split at step
   · cases step; exact inv
   split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
     cases step
-    refine ⟨?_,inv.2⟩
-    apply Books.retain inv.1
-    exact inv.1
+    apply Books.retain inv
+    exact inv
   split at step
   · obtain ⟨d,_,step⟩ := bind_ok step
     cases step
-    refine ⟨?_,inv.2⟩
     cases TypeNames.declared? d with
-    | none => exact inv.1.variant _ _
-    | some _ => exact inv.1.retain (inv.1.variant _ _) _
+    | none => exact inv.variant _ _
+    | some _ => exact inv.retain (inv.variant _ _) _
   split at step <;> try {cases step; exact inv}
   have valid := capture (path:=path) (pos:=i) safe (catalogWords (physical safe i))
   generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.catalogWords lines[i]!.toSubstring) = d at step valid
@@ -231,7 +229,7 @@ theorem advanceIndex {p : Prefix} (input : OutputRows previous.toList) (old : Bo
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact ⟨inv.1.retain (declared inv.1 (qualify_rows (located expanded valid) qual) dec) _,inv.2⟩
+  exact inv.retain (declared inv (qualify_rows (located expanded valid) qual) dec) _
 
 theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
     (h : p.advance path previous offset = .ok out) : Books out.codes := (advanceIndex input old h).1
@@ -246,12 +244,12 @@ theorem publish {p : Prefix} (input : OutputRows rows.toList) (old : Books p.cod
   rename_i name code matched
   apply Books.rendered old
   intro g hit
-  change (match Prefix.advance {groups := p.groups, issued := p.issued, region := p.region} path rows p.stop with
+  change (match Prefix.advance {groups := p.groups, region := p.region} path rows p.stop with
       | .ok q => (q.groups.group? name, q.groups.namedRows? name)
       | .error issue => (none,some (Vive.Surface.Frame.NamedRows.invalid issue))).1 = some g at hit
-  cases ready : Prefix.advance {groups := p.groups, issued := p.issued, region := p.region} path rows p.stop with
+  cases ready : Prefix.advance {groups := p.groups, region := p.region} path rows p.stop with
   | error e => rw [ready] at hit; cases hit
-  | ok q => rw [ready] at hit; exact (advance (p:={groups := p.groups, issued := p.issued, region := p.region}) input old ready).1 name g hit
+  | ok q => rw [ready] at hit; exact (advance (p:={groups := p.groups, region := p.region}) input old ready).1 name g hit
 
 theorem emitted {p : Prefix} (input : OutputRows rows.toList) (old : Books p.codes) :
     Books (p.emitted path rows).codes := by
