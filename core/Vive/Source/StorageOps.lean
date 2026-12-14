@@ -186,16 +186,16 @@ def moreOps := [integerOps,laneOps,floatOps,dataOps,referenceOps,byteOps,arrayOp
 def sections := wordOps :: moreOps
 
 private def entries (ss : List Section) :=
-  ss.flatMap fun s => s.families.flatMap fun f => f.verbs.map (·,s.group)
+  ss.flatMap fun s => s.families.flatMap fun f => f.verbs.map (·,s)
 
-private def lookup (ss : List Section) : Analysis.NameIndex (Option Group) :=
+private def lookup (ss : List Section) : Analysis.NameIndex (Option Section) :=
   ⟨fun key => ((entries ss).find? (·.1 == key)).map Prod.snd⟩
 
-@[inline] private def foldVerbs (ss : List Section) (init : α) (visit : α → String → Group → α) :=
+@[inline] private def foldVerbs (ss : List Section) (init : α) (visit : α → String → Section → α) :=
   ss.foldl (fun m s => s.families.foldl (fun a f =>
-    f.verbs.foldl (fun t key => visit t key s.group) a) m) init
+    f.verbs.foldl (fun t key => visit t key s) a) m) init
 
-private def indexed (ss : List Section) : Analysis.NameIndex (Option Group) :=
+private def indexed (ss : List Section) : Analysis.NameIndex (Option Section) :=
   let count := foldVerbs ss 0 (fun n _ _ => n+1)
   let table := foldVerbs ss (.emptyWithCapacity count) Std.HashMap.insertIfNew
   ⟨fun key => table[key]?⟩
@@ -209,15 +209,15 @@ private def indexed (ss : List Section) : Analysis.NameIndex (Option Group) :=
   rw [show (entries ss).length = (entries ss).foldl (fun n _ => n + 1) 0 by simp]
   simp only [Analysis.Associations.indexBy,entries,List.flatMap,List.foldl_flatten,List.foldl_map,foldVerbs]
 
-private def verbs := lookup sections
+/-- All arities of a spelling belong to the same grammar section. -/
+def catalog := lookup sections
 
-/-- The parser and resolver use the same index. Multiple arities of a
-    verb belong to the same grammar section. -/
-def group? (key : String) : Option Group := verbs.get key
+def group? (key : String) : Option Group := (catalog.get key).map Section.group
 
 theorem group_mem (hit : group? key = some group) :
     ∃ s ∈ sections, s.group = group ∧ ∃ f ∈ s.families, key ∈ f.verbs := by
-  unfold group? verbs lookup at hit
+  unfold group? catalog lookup at hit
+  simp only [Option.map_map] at hit
   obtain ⟨row,found,rfl⟩ := Option.map_eq_some'.mp hit
   have named := List.find?_some found
   have mem := List.mem_of_find?_eq_some found
@@ -228,6 +228,6 @@ theorem group_mem (hit : group? key = some group) :
 def isVerb (key : String) : Bool := (group? key).isSome
 
 theorem isVerb_iff : isVerb key ↔ ∃ s ∈ sections, ∃ f ∈ s.families, key ∈ f.verbs := by
-  simp [isVerb, group?, verbs, lookup, entries]
+  simp [isVerb, group?, catalog, lookup, entries]
 
 end Vive.Source.StorageOp

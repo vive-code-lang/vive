@@ -86,8 +86,7 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
   let search := op == "slice.find_byte" || op == "slice.rfind_byte"
   let withItem := transfer || search || op == "array.fill" || op == "buffer.repeat" || op == "view.write"
   guard (compoundRow v cursor withItem transfer search)
-  let group ← Source.StorageOp.group? op
-  let s ← Source.StorageOp.sections.find? (·.group == group)
+  let s ← Source.StorageOp.catalog.get op
   let borrowing := referenceQuery op
   let forms := s.families.filter fun f => f.verbs.contains op &&
     (withItem || borrowing || f.args.contains .word || f.extra == some .word)
