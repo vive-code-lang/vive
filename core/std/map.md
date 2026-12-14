@@ -678,6 +678,14 @@ into a backed, writable byte view. The [worker](../Vive/Core/Reference/Library/P
 validates the entire window before changing memory. A successful
 write preserves the key, the view and every byte outside that window.
 
+Select `copy_region` to check an
+[interval copy between two packed keys](../Vive/Core/Reference/Library/PackedKey/Copy/Model.lean).
+Both intervals must fit. The copy keeps the destination length and
+every byte outside its interval. The last partial word may move whole
+when both intervals reach their ends and that source word is aligned.
+[Zero padding stays zero](../Vive/Core/Reference/Library/PackedKey/Copy/Block.lean)
+if both keys were padded. Refusal leaves both keys unchanged.
+
 Select `key_prefix` for a nonempty interval of packed bytes. The
 [returned word](../Vive/Core/Reference/Library/PackedKey/Prefix/Model.lean)
 contains the first eight bytes in big-endian order, padded with zeros

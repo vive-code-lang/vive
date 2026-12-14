@@ -8,6 +8,8 @@ Each word stores eight bytes in big-endian order. The final word is padded with 
 
 All public offsets and counts use bytes. `packed_copy_range(edit row, &key, dst, start, n)?` copies between two packed strings, retaining the other bytes of `row`. `packed_write(&row, out, dst)?` writes the full string to a mutable byte view. Each operation checks both ranges before its first store. Use `packed_grow(edit row, size)?` first to extend a short destination with zero bytes.
 
+See [Check packed bytes](../../std/map.md#check-packed-bytes) for typed callers and the Reference guarantees for these operations.
+
 ## Check construction and scans
 
 Run the [driver](check.py) from `core/` with the [pinned toolchain](../../lean-toolchain), Python 3 and GCC with sanitizer support.
