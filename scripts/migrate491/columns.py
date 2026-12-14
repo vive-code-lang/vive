@@ -3,9 +3,8 @@ from bisect import bisect_left
 from collections import defaultdict
 from itertools import groupby
 import re
-from textwrap import indent
 
-from .edits import fresh
+from .edits import fresh, indent
 
 DIGITS = {"true": "1", "false": "0"}
 

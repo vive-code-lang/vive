@@ -1,4 +1,6 @@
 """Replay independent draft outcomes through migration, Reference and native code."""
+from contextlib import chdir, redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import shutil
@@ -1031,6 +1033,24 @@ def sdk_capture(path, draft, vive):
     assert lib.read_text() == source and (pkg / "vive.toml").read_text() == manifest
 
 
+def reviewed_utf8(path, draft, vive):
+    path.write_text("""namespace Data
+fn count():word => "α\u2028β".len
+namespace
+family Size text
+  fn extra():word
+    static marker := text
+    return marker.len
+instantiate Size("α\u2028β")
+fn main():word => Data_count()? +% extra()?""")
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    assert run(old, "run", path, "--entry", "main")["value"] == 14
+    with chdir(path.parent), redirect_stdout(StringIO()) as patch:
+        assert main([path.name], draft=draft, vive=vive) == 0
+    subprocess.run(["git", "apply"], input=patch.getvalue().encode(), cwd=path.parent, check=True)
+    assert run(vive, "run", path, "--entry", "main")["result"] == 14
+
+
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
@@ -1057,6 +1077,7 @@ def check(draft, vive):
         imported_frames(Path(tmp), draft, vive)
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
+        reviewed_utf8(path, draft, vive)
         packed_family(path, draft, vive)
         captured_type(path, draft, vive)
         implicit_result(path, draft, vive)

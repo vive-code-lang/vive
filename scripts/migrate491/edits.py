@@ -2,11 +2,21 @@
 from bisect import bisect_right
 from copy import copy
 from dataclasses import dataclass, field
+from io import StringIO
 from pathlib import Path
 from typing import Callable
 
 
 Render = Callable[[int, int], str]
+
+
+def source_lines(text):
+    """Keep LF endings. Unicode separators can occur inside a literal or comment."""
+    return StringIO(text).readlines()
+
+
+def indent(text, prefix):
+    return "".join(prefix + row if row.strip() else row for row in source_lines(text))
 
 
 def fresh(names, name):

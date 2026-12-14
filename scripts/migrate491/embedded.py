@@ -1,5 +1,6 @@
 """Lift the authored block without specializing a family's names or slots."""
 from . import braced, values
+from .edits import source_lines
 from .providers import Review
 
 
@@ -51,6 +52,6 @@ def rewrite(src):
         except Review as error:
             src.review(ts[0].start, str(error))
             continue
-        notes = ["  " + t for t in braced.comments(src, ts).splitlines()]
+        notes = ["  " + t.rstrip("\r\n") for t in source_lines(braced.comments(src, ts))]
         src.replace(ts[0].start, ts[-1].end, ("\n" + pad).join([header, *notes, *fn.lines]))
     return rows

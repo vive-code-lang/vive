@@ -1,8 +1,8 @@
 """Preserve draft late reads and locally handled selection failures."""
 from collections import defaultdict
 import re
-from textwrap import indent
 
+from .edits import indent, source_lines
 from .imports import type_names
 from .methods import receiver_call
 from .values import fresh
@@ -207,7 +207,7 @@ def _stage(src, offset, suffix, steps, moves, checks, names):
     either = prefix in ("", "invoke") and suffix and suffix[0].text == "either"
     handler = None
     if checks and (prefix in ("if try", "if try invoke") or either):
-        for row in src.text[stop:].splitlines(keepends=True):
+        for row in source_lines(src.text[stop:]):
             code = row.partition("#")[0].rstrip()
             if code and not row.startswith(margin + " "):
                 if code == margin + "else":

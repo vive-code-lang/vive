@@ -1,10 +1,9 @@
 """Keep draft frame operands and their nested edits while changing block layout."""
 import re
 from itertools import groupby
-from textwrap import indent
 
 from . import interfaces
-from .edits import comments
+from .edits import comments, indent
 
 
 def worker_blocks(src):
@@ -163,7 +162,7 @@ def _layout(render, ts, header, vacant, interface):
             if not any(c in group for c in ("//", "/*", "#")):
                 group = re.sub(r"[ \t]*\r?\n\s*", " ", group)
             group = header(group)
-        for part in group.splitlines():
+        for part in group.split("\n"):
             text = part.strip()
             if not text:
                 continue

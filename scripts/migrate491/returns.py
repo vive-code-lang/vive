@@ -2,9 +2,8 @@
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from itertools import groupby
-from textwrap import indent
 
-from .edits import comments
+from .edits import comments, indent
 
 
 def _offset(src, site):

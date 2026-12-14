@@ -1,7 +1,8 @@
 """Give draft declaration switches an explicit lexical extent."""
 from itertools import groupby
 from operator import attrgetter
-from textwrap import indent
+
+from .edits import indent, source_lines
 
 
 def _switches(rows):
@@ -39,7 +40,7 @@ def _scope(src, render, rows, end):
             if policy != baseline:
                 output.append(pad + "  arithmetic " + policy + "\n")
         group = target
-        lines = text.splitlines(keepends=True)
+        lines = source_lines(text)
         # Keep comments introducing the next declaration with that declaration.
         i = len(lines)
         while i and (not lines[i - 1].strip() or lines[i - 1].startswith((pad + "#", pad + "//"))):
@@ -87,7 +88,7 @@ def _scope(src, render, rows, end):
         if first.text in ("arithmetic", "defaults"):
             # The policy rule separates defaults into one declaration and
             # one arithmetic row, including the mode captured by a family.
-            lines = text.splitlines(keepends=True)
+            lines = source_lines(text)
             at = next((k for k, s in enumerate(lines) if s.lstrip().startswith("arithmetic ")), None)
             if at is not None:
                 for initial in lines[:at]:

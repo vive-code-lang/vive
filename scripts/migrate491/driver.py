@@ -17,7 +17,7 @@ from . import (assignments, braced, builtins, byte_index, call_order, calls, cap
                products, returns, sdk_fragments, sdk_values, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import Draft, observe_files
-from .edits import Source
+from .edits import Source, source_lines
 from .project import import_dependencies, observe_project, same_roles
 
 FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, names, literals, methods, imports,
@@ -241,7 +241,7 @@ def check_project(vive, path, files, result, features):
 
 def show_diff(path, source, output):
     name = os.path.relpath(path)
-    for line in difflib.unified_diff(source.splitlines(keepends=True), output.splitlines(keepends=True),
+    for line in difflib.unified_diff(source_lines(source), source_lines(output),
                                      fromfile="a/" + name, tofile="b/" + name):
         sys.stdout.write(line)
         if not line.endswith("\n"):

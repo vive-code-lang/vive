@@ -36,7 +36,7 @@ def _run(draft, tool, *args, cwd=None, request=None):
     result = subprocess.run([exe, *args], cwd=cwd, text=True, capture_output=True,
                             input=request, env={**os.environ, "VIVE_LIBRARY_ROOT": str(draft)})
     traces, errors = [], []
-    for line in result.stderr.splitlines():
+    for line in result.stderr.removesuffix("\n").split("\n"):
         if line.startswith("VIVE491 "):
             traces.append(json.loads(line[8:]))
         else:

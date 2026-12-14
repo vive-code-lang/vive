@@ -1,7 +1,7 @@
 """Preserve draft procedure slots across lexical bindings and jumps."""
 from collections import defaultdict
-from textwrap import indent
 
+from .edits import indent
 from .returns import expand_arm
 
 
