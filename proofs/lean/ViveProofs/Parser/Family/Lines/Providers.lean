@@ -32,7 +32,7 @@ theorem kept (h : Single row) : Single (visible indent row) := by
     · exact blanked h
     · exact h
 
-theorem body (input : Written lines.toList) (h : Body lines first region) : Written region.rows.toList := by
+theorem body (input : Written lines.toList) (h : Body lines first region asm) : Written region.rows.toList := by
   intro r mem
   obtain ⟨j,live,rfl⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp mem)
   obtain ⟨inside,eq,_⟩ := Body.member h live
