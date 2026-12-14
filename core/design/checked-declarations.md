@@ -1409,6 +1409,14 @@ call, value check, byte order and refusal. The same proof covers
 [identity copies](../bench/byte-copy/copy.vive) when the source and
 destination ranges are disjoint.
 
+When an object worker copies a number, the
+[assignment proof](../../proofs/lean/ViveProofs/Renderer/Objects/Step.lean)
+checks that both slots have the same C representation. A copy leaves
+the source live. A move vacates it in Reference. For example, a
+[generic callee](../tests/integration/object_views/proofs.py) borrows
+an array and returns a `u8`. The caller adds at that width,
+so 255 wraps to zero before widening to `word`.
+
 For an [indexed record update](../tests/integration/object_views/access.vive),
 try `./vive coverage core/tests/integration/object_views/access.vive cut_store`.
 The C worker jumps past a word overflow test because the increment

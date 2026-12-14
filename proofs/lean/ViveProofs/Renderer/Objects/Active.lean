@@ -13,7 +13,8 @@ private theorem plainAllowed : plain ctx (.step op y n) b → Views.atom op := b
 
 theorem allowed (rule : Rule q pc ctx (.step op y n) b) : Views.atom op := by
   cases rule with
-  | load | object | integer | move | decided => rfl
+  | load | object | integer | decided => rfl
+  | assign _ _ _ _ kind => rcases kind with rfl | rfl <;> rfl
   | compute w _ _ => rw [←w.same]; cases w.formula <;> rfl
   | plain h => exact plainAllowed h
 

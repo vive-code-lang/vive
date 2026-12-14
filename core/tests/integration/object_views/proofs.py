@@ -15,6 +15,13 @@ def prove(source, name, *additional):
 
 
 def prove_indices(probe):
+    probe.write_text("""type Mark<I> = u8
+fn pick<I>(xs:Mark<I>[], n:I):I => n
+pub fn next(n:u8):word
+  items:Mark<u8>[2] := [n,n]
+  return pick(items,n)? +% 1
+""")
+    prove(probe, 'next', 'renderedWorker', 'renderedExport')
     probe.write_text("""pub fn at(items:u16[], i:word) -> item:&u16 ! rest:u16[]
   on fail fail items
   return &items[i]

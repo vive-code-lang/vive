@@ -56,8 +56,9 @@ instance : Decidable (byte s d a i y t) := by unfold byte; infer_instance
     describe the logical element count of each descriptor. A direct
     octet load without a branch requires a checked index bound. -/
 inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Prop where
-  | move (from_ : s.home src = some p) (to_ : s.home dst = some q') (read : s.cell k src) (write : s.cell k dst) :
-      Rule q pc s (.step (.move src dst) y n) (.assign q' (.load (.outer p)) (C.label y))
+  | assign (from_ : s.home src = some p) (to_ : s.home dst = some q') (read : s.cell k src) (write : s.cell k dst)
+      (kind : op = .move src dst ∨ op = .scalar dst (.copy src)) :
+      Rule q pc s (.step op y n) (.assign q' (.load (.outer p)) (C.label y))
   | integer (ok : Integral s op x z d (C.label y) (C.label n) b) : Rule q pc s (.step (.scalar d (.integer op x z)) y n) b
   | plain (ok : plain s i b) : Rule q pc s i b
   | decided (plan : ScalarC.Workers.Bounds q) (edge : ScalarC.Workers.decided plan pc f x z y n = some target) :
@@ -74,12 +75,19 @@ structure Analysis (q : CheckedProc) where
   bounds : ScalarC.Workers.Bounds q := ScalarC.Workers.bounds q
   gaps : Thunk (GapPlan.Plan q) := Thunk.mk fun _ => GapPlan.planAccesses q
 
+private def assignment (s : Scope) (src dst y : Nat) (p d : C.Scalar.Place) (next : String)
+    (kind : op = Core.Op.move src dst ∨ op = .scalar dst (.copy src)) :
+    Option (PLift (Rule q pc s (.step op y n) (.assign d (.load (.outer p)) next))) := do
+  let .number k := s.kind src | none
+  if h : s.home src = some p ∧ s.home dst = some d ∧ s.cell k src ∧ s.cell k dst ∧ C.label y = next then
+    return ⟨h.2.2.2.2 ▸ Rule.assign h.1 h.2.1 h.2.2.1 h.2.2.2.1 kind⟩
+  none
+
 private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (b : Block) → Option (PLift (Rule q pc s i b))
-  | .step (.move src dst) y _,.assign d (.load (.outer p)) next => do
-    let .number k := s.kind src | none
-    if h : s.home src = some p ∧ s.home dst = some d ∧ s.cell k src ∧ s.cell k dst ∧ C.label y = next then
-      return ⟨h.2.2.2.2 ▸ Rule.move h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
-    none
+  | .step (.move src dst) y _,.assign d (.load (.outer p)) next =>
+    assignment s src dst y p d next (.inl rfl)
+  | .step (.scalar dst (.copy src)) y _,.assign d (.load (.outer p)) next =>
+    assignment s src dst y p d next (.inr rfl)
   | .step (.cmp f x z) y n,.jump label =>
     match edge : ScalarC.Workers.decided a.bounds pc f x z y n with
     | some target => if eq : C.label target = label then some ⟨eq ▸ Rule.decided a.bounds edge⟩ else none
