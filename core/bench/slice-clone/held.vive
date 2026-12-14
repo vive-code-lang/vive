@@ -1,92 +1,47 @@
-import std.owned_vector (Vector)
-import std.slice (vector_slice)
 import std.slice_clone as s
 import duty (Duty, open_duty, clone_duty, settle_duty, duty_tag)
 
-proc settle_vec in vec:Vector<Duty> total:word ok total err total
-  locals item:Duty
-next:
-  buffer.take vec item else empty
-  call settle_duty item total -> next next
-empty:
-  buffer.release_empty vec -> done next
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-# The receiver can settle independently created obligations while the first
-# original is still lent. The defining module alone supplies clone_duty.
-proc copies in view:slice<Duty> first:ref<Duty> limit:word total:word ok = err =
-  locals scan:s.SliceClone<Duty>@view slot:s.SliceCloneSlot<Duty>@view item:ref<Duty> clone:Duty dest:Vector<Duty> count:word original:word
-  call s.slice_to_vec<Duty> view scan else refused
-  set count 0
-next:
-  lt count limit else stop
-  call s.slice_clone_next<Duty> view scan slot item else stop
-  call clone_duty item clone else declined
-  drop item
-  call s.slice_clone_put<Duty> view slot clone scan else settle_clone
-  add count count 1
-  jump next
-settle_clone:
-  call settle_duty clone total -> cancel cancel
-declined:
-  drop item
-cancel:
-  call s.slice_clone_cancel<Duty> view slot scan else cancel
-stop:
-  call s.slice_clone_finish<Duty> view scan dest -> settle partial
-partial:
-  call s.slice_clone_into_partial<Duty> view scan dest else partial
-settle:
-  call settle_vec dest total -> done done
-done:
-  call duty_tag first original else refused
-  add total total original
-  add total total 1
-  return ok
-refused:
-  return err
-end
+fn settle(take duty:Duty, edit total)
+  if try invoke settle_duty(duty, total) return
 
-pub proc held in n:word limit:word result?:word ok = result err =
-  locals src:Vector<Duty> root:ref<Vector<Duty>> view:slice<Duty> first:ref<Duty> duty:Duty i:word zero:word total:word
-  set total 0
-  set zero 0
-  set i 0
-  buffer.init src n else refused
-fill:
-  lt i n else open
-  call open_duty i duty else discard
-  buffer.put src duty else settle_item
-  add i i 1
-  jump fill
-open:
-  ref.local root src
-  call vector_slice<Duty> root zero n view else invalid
-  slice.get first view 0 else empty
-  call copies view first limit total -> complete no_copies
-complete:
-  drop first
-empty:
-  drop view
-  drop root
-  call settle_vec src total -> done done
-done:
-  set result total
-  return ok
-no_copies:
-  drop first
-  drop view
-  drop root
-  jump discard
-invalid:
-  drop root
-  jump discard
-settle_item:
-  call settle_duty duty total -> discard discard
-discard:
-  call settle_vec src total -> refused refused
-refused:
-  return err
-end
+fn settle_vec(take vec:buffer<Duty>, edit total)
+  while true
+    if try buffer.take(vec, item)
+      settle(move item, edit total)?
+    else
+      if try buffer.release_empty(vec) return
+
+# Keep the original lent while settling every independent clone.
+fn copies(view:Duty[], first:&Duty, limit, edit total)
+  scan := s.slice_to_vec(view)?
+  repeat limit
+    if !try invoke s.slice_clone_next(view, scan, slot, item) break
+    on fail
+      scan = s.slice_clone_cancel(view, move slot)?
+      break
+    clone := clone_duty(item)?
+    drop item
+    on fail settle(move clone, edit total)?
+    scan = s.slice_clone_put(view, move slot, move clone)?
+  if !try invoke s.slice_clone_finish(view, scan, dest)
+    dest = s.slice_clone_into_partial(view, move scan)?
+  settle_vec(move dest, edit total)?
+  total += duty_tag(first)? + 1
+
+pub fn held n limit -> result
+  total := 0
+  src := buffer.init<Duty>(n)?
+  scope
+    on fail settle_vec(move src, edit total)?
+    for i in ..n
+      item := open_duty(i)?
+      on fail settle(move item, edit total)?
+      buffer.put src item ?
+    using view := src[..]
+    if n != 0
+      copies(view, &view[0], limit, edit total)?
+  settle_vec(move src, edit total)?
+  return total

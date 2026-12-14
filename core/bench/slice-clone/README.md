@@ -1,6 +1,11 @@
 # Slice cloning and repetition
 
-`slice_to_vec` and `vector_extend_from_slice` reserve a destination and return a cursor anchored to the source slice. Each visit loans an original. The caller supplies its independently constructed clone or cancels the visit. The caller can recover the partially filled vector on interruption. For copyable elements, [`vector_from_slice`](../../std/owned-vector.md#copy-a-typed-slice) checks the length times the copy count before allocating. The word client compares a count supplied at runtime with a single copy.
+`slice_to_vec` and `vector_extend_from_slice` reserve a destination and return a cursor anchored to the source slice. Each visit loans an original. The caller supplies its independently constructed clone or cancels the visit. The caller can recover the partially filled vector on interruption. For copyable elements, [`vector_from_slice`](../../std/owned-vector.md#copy-a-typed-slice) checks the length times the copy count before allocating. The [word client](words.vive) compares a count supplied at runtime with a single copy.
+
+The [owner client](owners.vive) cancels the pending slot on refusal. It
+drops the original storage before reading the clones. The [mandatory
+client](held.vive) keeps the first original lent while settling every
+clone through its [defining module](duty.vive).
 
 The Rust 1.88 cases include 186 actual clone panics. During native replay, 654 completed owner clones had distinct allocations, 399 visits were cancelled, and the observer recorded 6,796 original releases. The mandatory-value fixture has 188 allocation histories and four rejected clients, including cross-source use and substitution of a reference for an owned value. [Rust and native histories](check.py) · [Mandatory clones](held_check.py)
 

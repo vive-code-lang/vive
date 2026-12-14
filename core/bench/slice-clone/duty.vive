@@ -1,46 +1,13 @@
 pub resource Duty payload:owner
 
-pub proc open_duty in tag:word duty?:Duty ok = duty err =
-  locals data:owner tail:word
-  xor tail tag 90
-  owner.from data tag tail ?
-  pack duty data
-  return ok
-end
+arithmetic wrapping
 
-pub proc clone_duty in original:ref<Duty> copy?:Duty ok = copy err =
-  locals view:ref<owner> tag:word
-  ref.field view original payload
-  ref.load tag view 0 else unreadable
-  drop view
-  call open_duty tag copy ?
-  return ok
-unreadable:
-  drop view
-  return err
-end
+pub fn open_duty(tag:word) -> duty:Duty => Duty(owner.from(tag, tag ^ 90)?)
 
-pub proc settle_duty in duty:Duty total:word ok total err total
-  locals data:owner tag:word
-  unpack duty data
-  owner.load tag data 0 else malformed
-  drop data
-  add total total tag
-  add total total 1
-  return ok
-malformed:
-  drop data
-  return err
-end
+pub fn clone_duty(original:&Duty) -> copy:Duty => open_duty(original.payload[0])?
 
-pub proc duty_tag in duty:ref<Duty> tag?:word ok = tag err =
-  locals view:ref<owner>
-  ref.field view duty payload
-  ref.load tag view 0 -> done malformed
-done:
-  drop view
-  return ok
-malformed:
-  drop view
-  return err
-end
+pub fn settle_duty(take duty:Duty, edit total:word)
+  using data := move duty.payload
+  total += data[0] + 1
+
+pub fn duty_tag(duty:&Duty) -> tag:word => duty.payload[0]
