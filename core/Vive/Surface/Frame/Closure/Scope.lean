@@ -26,14 +26,17 @@ private def sibling (root : String) : List String → List String → Option (St
     if a == b then sibling child path storage else some (child,path)
   | _,_ => none
 
-/-- A record opened between alias formation and capture parks its
-    fields in individual locals. Capture the current physical owner. -/
-def captureOwner (path : NamedPlace) (resolve : String → String) (storage : List String := []) : NamedPlace :=
+/-- An opened record parks its fields in individual locals. A stored
+    function inside a shared worker captures the outer environment's
+    field, so its snapshot contains the value and cannot retain a loan. -/
+def captureOwner (path : NamedPlace) (resolve : String → String) (storage : List String) (stored : Bool) : NamedPlace :=
   let key := ".".intercalate (("#" ++ path.root) :: path.fields.map Token.text)
   match (resolve key).splitOn "." with
   | root :: fields =>
-    let sibling? := if storage.head? == some root then sibling root fields (storage.drop 1) else none
-    let (root,fields) := sibling?.getD (root,fields)
+    let member? := if storage.head? == some root then sibling root fields (storage.drop 1)
+      else if stored && root == Environment.receiverSlot then fields.head?.map fun n => (root ++ "." ++ n,fields.drop 1)
+      else none
+    let (root,fields) := member?.getD (root,fields)
     {path with root,fields := locatedFields fields path.fields}
   | [] => path
 
@@ -265,7 +268,7 @@ def Candidates.modes (cs : Candidates) (s : Callables) (file : Option String)
     a captured operand, while forwarding uses only visible names.
     Each reader subsequently determines which places the body uses. -/
 def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List String)
-    (aliases : List (String × NamedPlace) := []) (declared? : Option (List Capture) := none) : Inputs := Id.run do
+    (aliases : List (String × NamedPlace)) (declared? : Option (List Capture)) (stored : Bool) : Inputs := Id.run do
   let shadow := fun key => hide key || aliases.any (·.1 == key)
   let size := s.visible.size + (declared?.getD []).length
   let grouped := declared?.any fun gs => !gs.isEmpty || s.visible.any (Source.hasMarker · '%')
@@ -295,7 +298,7 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   let members := (s.types[root]?).elim [] (fun ty => siblings s.shapes root ty (storage.drop 1))
   let projected := s.projected.toList ++ members.map fun name => (name,name)
   let fields := renamed.toList ++ (s.fields.toList.filter (!shadow ·.1)).map fun (key,path) =>
-    (key,captureOwner path s.path storage)
+    (key,captureOwner path s.path storage stored)
   for (f,_) in s.calls do
     if privateName f then visible := visible.insert f
   let hidden := s.calls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
@@ -309,9 +312,10 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   for c in captures ++ groups do names := names.insert c.actual c.name
   for actual in hidden ++ fields.flatMap (·.2.inputs) ++ projected.map Prod.snd do
     unless names.contains actual do
-      -- Fragment locals have numeric addresses. Hidden backing places
-      -- use a separate private name shared by lowering and replay.
-      let name := Identifier.privatePrefix ++ "capture" ++ toString captures.size
+      -- A lexical worker can pass the receiver on to another worker.
+      -- Preserve that identity for any stored function further inside.
+      let name := if actual == Environment.receiverSlot then actual else
+        Identifier.privatePrefix ++ "capture" ++ toString captures.size
       names := names.insert actual name
       outer := outer.insert name
       captures := captures.push ⟨name,actual,(s.shapes.placeType? s.types actual).get!,.read⟩

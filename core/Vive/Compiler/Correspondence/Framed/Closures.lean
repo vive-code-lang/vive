@@ -77,7 +77,8 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
   let path := parent.program.scopePath ++ [parent.nextChild]
   let editor? := b.selection?.map fun _ =>
     Surface.Frame.EditTarget.nested stem parent.editor? ctx.source.signature ctx.source.body.logical
-  let derive := fun (h : Header) (projection : Option (Receiver × List Surface.Frame.Closure.Capture)) => do
+  let derive := fun (h : Header) (pass : Surface.Frame.CapturePass)
+      (projection : Option (Receiver × List Surface.Frame.Closure.Capture)) => do
     let ctx := projection.elim ctx fun (env,xs) =>
       let shapes := ctx.source.environment.shapes.add (env.declaration (Surface.Frame.Closure.receiverFields xs))
       {ctx with source.environment.shapes := shapes}
@@ -88,14 +89,19 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
         pure (h.withResultType ty)
       else pure h
     let (inner,start) := child ctx h r
-    let start := {start with program := {scopePath := path},editor?,blockValue? := editor?.map fun _ => .resident}
+    let start := {start with program := {scopePath := path},editor?,capturePass := pass,
+                             blockValue? := editor?.map fun _ => .resident}
     let (_,done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)
     pure (h,done_, r.plan ctx done_.uses)
-  let (h,done_,capture) ← derive h none
+  let pass := parent.capturePass.child (recv.any (·.shared))
+  let (h,done_,capture) ← derive h pass none
   let captures := capture.selected
   let receiver? := recv.filter (·.projects ctx.source.environment.shapes captures)
-  let (h,done_,capture) ← if let some e := receiver? then
-      derive h (some (e,captures))
+  let pending := receiver?.isSome || done_.capturePass == .deferred
+  if pending && parent.capturePass != .body then
+    modify fun s => {s with capturePass := .deferred}
+  let (h,done_,capture) ← if pending && parent.capturePass == .body then
+      derive h .body (receiver?.map (·,captures))
     else pure (h,done_,capture)
   let proc := h.declaration.procedure.get!
   let (_,original) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header proc)

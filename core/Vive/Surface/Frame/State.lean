@@ -136,8 +136,20 @@ structure State.Scope where
   calls : Callables := {}
   localCalls : Std.HashMap String LocalCall := {}
 
+/-- During capture discovery, nested workers postpone reading through
+    their receivers. Only the final pass needs their projected bodies. -/
+inductive CapturePass where
+  | body
+  | uses
+  | deferred
+  deriving BEq
+
+def CapturePass.child (pass : CapturePass) (shared : Bool) : CapturePass :=
+  if shared || pass != .body then .uses else .body
+
 structure State.Workers where
   editor? : Option EditTarget := none
+  capturePass : CapturePass := .body
   captures : Std.HashMap String CallMode := {}
   outer : Std.HashSet String := {}
   generated : WorkerNames := {}

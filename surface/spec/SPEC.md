@@ -7862,6 +7862,11 @@ changes to the original record leave that copy unchanged. The caller must
 keep the receiver live until the loan ends. A result such as
 `&word@self|other` can also borrow the input `other`.
 
+When a stored function copies a read capture, its enclosing function
+reads that place even if it has no other use for it. An enclosing lexical
+read capture supplies the original place's current value. An enclosing
+stored read capture supplies its earlier copy.
+
 For a method with one fresh result, an explicit input list such as
 `fn(x, y) => &x` can rename the parameters. Their method types apply
 in declaration order. Written annotations and named place types take

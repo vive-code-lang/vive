@@ -3198,6 +3198,10 @@ by reference. The result names that receiver as a lender. The caller keeps
 the environment live for the duration of the loan.
 [Borrowing a captured record field](../tests/integration/callable/implement.vive)
 
+Creating a nested stored function counts as a read of each place it copies.
+If the place belongs to an outer shared receiver, the inner environment
+stores the field value.
+
 #### Declaration queries
 
 Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` for per-entry [proofs and assumptions](../../core/design/checked-declarations.md#check-proof-coverage). For a resolved graph and the selected input-preservation plan, the [Core typing decision](../../core/design/explicit-typing.md) succeeds exactly when the rules admit a derivation. The [retained frame reader](../../proofs/lean/ViveProofs/Parser/Layout/Retained/Replay.lean) traces the selected body to its source declaration. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. The editor can report an unfinished expression's type and exit duties with [typed holes](../../editors/vive/README.md#typed-holes). Executable builds require the completed program.

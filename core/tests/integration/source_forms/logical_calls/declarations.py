@@ -946,6 +946,26 @@ pub fn caller(..left:Base) -> observed original other:word
         assert observe(fn, 7) == (7, 7, 10)
         self.check_framed()
 
+    def test_nested_stored_functions_read_the_enclosing_place(self):
+        fn = self.export("""record Row amount:word derive copy forget
+interface Read
+  fn get(self:&Self):word
+pub fn caller(n:word) -> saved current again:word
+  row := Row(n)
+  using early:Read := fn
+    relay := fn():word
+      using inner:Read := fn => row.amount
+      return inner.get()?
+    return relay()?
+  late := fn():word
+    using inner:Read := fn => row.amount
+    return inner.get()?
+  row.amount = 100
+  return early.get()?, late()?, early.get()?
+""", [WORD])
+        assert observe(fn, 7) == (7, 100, 7)
+        self.check_framed()
+
     def test_contextual_loan_source(self):
         source = """interface Pick
   fn get(self:ref<Self>, first second:ref<word>) -> view:ref<word>@first

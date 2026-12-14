@@ -9,13 +9,14 @@ namespace Vive.Surface.Frame.Closure
 
 private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens : Array Token) (storage : List String)
     (editor? : Option EditTarget) (aliases : List (String × NamedPlace))
+    (pass : CapturePass)
     (receiver? : Option (Environment × List Capture) := none) : Compile (Logical.Header × State × List Capture) := do
   let s ← get
   let scope := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toArray,s.bindings,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
-  let inputs := enclosing.inputs shadow storage aliases (b.groups? s.calls s.signature.entry)
+  let inputs := enclosing.inputs shadow storage aliases (b.groups? s.calls s.signature.entry) b.spec.isSome
   let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let shapes := receiver?.elim s.shapes fun (env,xs) => s.shapes.add (env.declaration (receiverFields xs))
   let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := inputs
@@ -35,7 +36,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
     signature := sig, file := s.file, scope, types, outer, localCalls, projections
-    editor?, blockValue? := editor?.map fun _ => .resident
+    editor?, blockValue? := editor?.map fun _ => .resident, capturePass := pass
     reserved := s.reserved.union outer, logical
     tables := s.tables, codes := s.codes, shapes, placeTypes := s.placeTypes
     cursor := {s.cursor with tokens, pos := 0, placeNames := lexical.union scope, fieldNames := {},
@@ -123,13 +124,17 @@ def read (run : Compile Unit) : Compile Token := do
     | none => pure []
     | some sel => do pure ((← resolveOperand sel.source).splitOn ".")
   let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
-  let (h,compiled,captures) ← body run b h tokens storage editor? aliases
+  let pass := parent.capturePass.child (env.any (·.shared))
+  let (h,compiled,captures) ← body run b h tokens storage editor? aliases pass
   if let some e := env then e.checkCaptures t captures
   -- The lexical pass fixes the stored fields. A worker that reads through
   -- the receiver resolves those places again against the resulting record.
   let receiver? := env.filter (·.projects parent.shapes captures)
-  let (h,compiled,extra) ← if let some e := receiver? then
-      body run b h tokens storage editor? aliases (some (e,captures))
+  let pending := receiver?.isSome || compiled.capturePass == .deferred
+  if pending && parent.capturePass != .body then
+    modify fun s => {s with capturePass := .deferred}
+  let (h,compiled,extra) ← if pending && parent.capturePass == .body then
+      body run b h tokens storage editor? aliases .body (receiver?.map (·,captures))
     else pure (h,compiled,captures)
   let decl := h.declaration
   let proc := decl.procedure.get!

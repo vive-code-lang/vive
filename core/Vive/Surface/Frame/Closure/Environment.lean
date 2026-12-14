@@ -149,6 +149,7 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
   let mut fields := #[]
   for c in captures do
     let field ← if moveAll || c.mode != .read then pure c.actual else do
+      unless (← get).outer.isEmpty do captureUse (c.actual.takeWhile (· != '.')) .read
       let copy ← freshSlot c.ty
       emit t.toSite ["dup",copy,c.actual]
       pure copy

@@ -124,6 +124,7 @@ structure Environment where
   routes : Std.HashMap (Nat × Option String) String := {}
   pending : Array (Array (String × Close) × Option String) := #[]
   uses : Requests := {}
+  capturePass : Surface.Frame.CapturePass := .body
   workers : Array (String × Program) := #[]
   generated : Surface.Frame.WorkerNames := {}
   helperCount : Nat := 0

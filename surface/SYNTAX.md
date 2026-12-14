@@ -4841,6 +4841,10 @@ For `fn get(self:&Self) -> value:&word@self`, write
 Keep `task` live until the caller finishes using the loan.
 The [field example](../core/tests/integration/callable/implement.vive)
 lends either field of a copied record or a separate input.
+An inner stored function reads its captures when you create it.
+In the [nested example](../core/tests/integration/source_forms/logical_calls/declarations.py),
+`early` supplies its stored copy of `row`. The lexical function `late`
+reads `row` after the caller changes it.
 You can also splice a signature in the list. If `Pair` supplies
 `left.data` and `right.data`, write `fn(..Pair) => &left.data`.
 If the method already takes `..Pair`, you can omit the input list
