@@ -32,14 +32,26 @@ theorem Certificate.program (v : Certificate r path text ctx) : Program r.rules 
   | surface h => exact .inl h
   | composed h => exact .inr ((document_iff r.closed r.envelope r.storage).mp h)
 
+/-- A closing row points to Core's block reader. Choosing it first
+    avoids charting a physical slot list as a logical signature. -/
+private def closingRow (text : String) :=
+  (rows text).any fun row =>
+    (Vive.Source.RowHead.dropPrefix? row.toSubstring.trimLeft "end").any fun tail =>
+      let rest := tail.trimLeft
+      rest.isEmpty || rest.front == '#' || rest.front == '/'
+
 def Reference.read (r : Reference s c) (path text : String) (ctx : Context := {}) :
     Result (Certificate r path text ctx) :=
-  match Grammar.recognize r.rules "program" path text ctx.profile with
-  | .ok d => .ok (.surface d.down)
-  | .error _ =>
+  let logical := fun _ : Unit =>
+    (Grammar.recognize r.rules "program" path text ctx.profile).toOption.map fun d =>
+      Certificate.surface (r := r) d.down
+  let composed := fun _ : Unit =>
     letI := document r.closed r.envelope r.storage path text ctx
-    if h : Document r.closed r.storage path text ctx then .ok (.composed h)
-    else .error s!"{path}: no Surface or composed grammar derivation"
+    if h : Document r.closed r.storage path text ctx then some (Certificate.composed h) else none
+  let found := if closingRow text then composed () <|> logical () else logical () <|> composed ()
+  match found with
+  | some cert => .ok cert
+  | none => .error s!"{path}: no Surface or composed grammar derivation"
 
 theorem Reference.read_iff (r : Reference s c) :
     (r.read path text ctx).isOk ↔ Program r.rules r.storage.rules path text ctx := by
@@ -50,14 +62,15 @@ theorem Reference.read_iff (r : Reference s c) :
     | ok d => exact d.program
   · intro p
     unfold Reference.read
+    dsimp only
     cases eq : Grammar.recognize r.rules "program" path text ctx.profile with
-    | ok _ => rfl
-    | error _ =>
-      rcases p with ok | ok
-      · have t := (Grammar.recognize_iff r.closed _).mpr ok
-        rw [eq] at t
-        cases t
-      · have t := (document_iff r.closed r.envelope r.storage).mpr ok
-        simp [t]; rfl
+    | ok v =>
+      cases closingRow text <;> by_cases h : Document r.closed r.storage path text ctx <;>
+        simp [h,Except.toOption] <;> rfl
+    | error e =>
+      have no : ¬ Sentence r.rules "program" path text ctx.profile :=
+        mt (Grammar.recognize_iff r.closed _).mpr (by simp [eq,Except.isOk,Except.toBool])
+      have has := (document_iff r.closed r.envelope r.storage).mpr (p.resolve_left no)
+      cases closingRow text <;> simp [has,Except.toOption] <;> rfl
 
 end ViveProofs.CoreSyntax.Composition
