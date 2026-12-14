@@ -18,10 +18,7 @@ open IEEE IEEE.Ambient
 namespace Literal
 
 def parts? : List Char → Option (List Char × List Char)
-  | '0'::'x'::raw =>
-    match (String.mk raw).splitOn "p" with
-    | [ds, exponent] => some (ds.toList,exponent.toList)
-    | _ => none
+  | '0'::'x'::raw => Hexadecimal.split? 'p' raw
   | _ => none
 
 def unsuffix? (p : Precision) (src : List Char) : Option (List Char) :=
@@ -36,12 +33,8 @@ def coefficient? (p : Precision) (token : String) : Option (Nat × Int) := do
   let exp ← unsuffix? p exponent
   return (n, ← Core.decimalInt? (String.mk exp))
 
-def candidate (p : Precision) (n : Nat) (t : Int) : Raw p :=
-  let exp := (t+p.bias+p.fractionBits).toNat
-  BitVec.ofNat p.width (if n < p.unit then n else exp * p.unit + (n - p.unit))
-
 def verified? (p : Precision) (n : Nat) (t : Int) : Option (Raw p) := do
-  let x := candidate p n t
+  let x := p.rounded false (t + p.fractionBits) n
   let .finite false m u := decode p x | none
   guard (m = n ∧ u = t)
   return x

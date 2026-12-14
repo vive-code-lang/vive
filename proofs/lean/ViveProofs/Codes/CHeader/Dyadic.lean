@@ -1,28 +1,38 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.CHeader.Integer
-import ViveProofs.Text.Split
 
 namespace ViveProofs.Codes.CHeader
 
 def Split (sep : Char) (src a b : List Char) := src = a ++ sep :: b ∧ sep ∉ a ∧ sep ∉ b
 
-private def split? (sep : Char) (src : List Char) : Option (List Char × List Char) :=
-  match (String.mk src).splitOn (String.singleton sep) with
-  | [a,b] => some (a.toList,b.toList)
-  | _ => none
+open Vive.C.Hexadecimal (split?)
 
-private theorem split_iff : split? sep src = some (a,b) ↔ Split sep src a b := by
+private theorem span (pred : Char → Bool) (src acc : List Char) :
+    List.span.loop pred src acc = (acc.reverse ++ src.takeWhile pred, src.dropWhile pred) := by
+  induction src generalizing acc with
+  | nil => simp [List.span.loop]
+  | cons x xs ih => cases e : pred x <;> simp [List.span.loop, e, ih]
+
+theorem split_iff : split? sep src = some (a,b) ↔ Split sep src a b := by
+  simp only [split?, List.span, span, List.reverse_nil, List.nil_append]
   constructor
   · intro h
-    unfold split? at h
     split at h
-    · rename_i x y eq
-      cases Option.some.inj h
-      exact (Text.splitOn_two _ _).mp eq
     · contradiction
-  · intro h
-    have yes := (Text.splitOn_two (String.mk src) sep (a := String.mk a) (b := String.mk b)).mpr h
-    simp [split?,yes]
+    · rename_i c right parts
+      obtain ⟨rfl, tail⟩ := Prod.mk.inj parts
+      split at h
+      · contradiction
+      · cases Option.some.inj h
+        have ender := List.head_dropWhile_not (· != sep) (l := src) (by simp [tail])
+        have plain := List.all_eq_true.mp (List.all_takeWhile (l := src) (p := (· != sep)))
+        simp [tail] at ender
+        subst c
+        exact ⟨by rw [← tail, List.takeWhile_append_dropWhile],
+          by intro bad; simpa using plain sep bad, by assumption⟩
+  · rintro ⟨rfl,left,right⟩
+    have plain : ∀ c ∈ a, c != sep := fun c mem => bne_iff_ne.mpr (fun eq => left (eq ▸ mem))
+    simp [List.dropWhile_append_of_pos plain, List.takeWhile_append_of_pos plain, right]
 
 def Exponent (src : List Char) (pow : Int) :=
   match src with
@@ -52,12 +62,8 @@ private def coefficient? (src : List Char) : Option (Nat × Nat) := do
   return (m,frac.length)
 
 private theorem coefficient_iff : coefficient? src = some (n,w) ↔ Coefficient src n w := by
-  simp [coefficient?,Coefficient,Option.bind_eq_some,guard,split_iff,digits_iff,and_assoc]
-  constructor
-  · rintro ⟨x,y,shape,left,right,_,h,rfl,i⟩
-    exact ⟨x,y,shape,left,right,h,i⟩
-  · rintro ⟨x,y,shape,left,right,h,i⟩
-    exact ⟨x,y,shape,left,right,_,h,rfl,i⟩
+  simp [coefficient?,Coefficient,Option.bind_eq_some,guard,split_iff,digits_iff,
+    and_comm, and_left_comm, and_assoc, exists_and_left]
 
 /-- The C hexadecimal floating token denotes n × 2^scale, with one
     factor of 2^-4 per fractional hex digit. -/
@@ -78,11 +84,7 @@ def dyadic? (src : List Char) : Option (Nat × Int) :=
 
 theorem dyadic_iff : dyadic? src = some (n,s) ↔ Dyadic src n s := by
   unfold dyadic? Dyadic
-  split <;> simp [Option.bind_eq_some,split_iff,coefficient_iff,power_iff,and_assoc]
-  constructor
-  · rintro ⟨x,y,d,_,w,c,p,h,rfl,same⟩
-    exact ⟨x,y,d,w,c,p,h,same⟩
-  · rintro ⟨x,y,d,w,c,p,h,same⟩
-    exact ⟨x,y,d,_,w,c,p,h,rfl,same⟩
+  split <;> simp [Option.bind_eq_some, split_iff, coefficient_iff, power_iff, and_assoc]
+  simp [and_comm, and_left_comm, and_assoc, exists_and_left]
 
 end ViveProofs.Codes.CHeader
