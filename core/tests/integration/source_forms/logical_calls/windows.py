@@ -252,6 +252,25 @@ pub fn caller(data:Wire) -> code bits size
         assert observe(fn, data, len(data)) == (1223, 0x40000000, 3)
         self.check_framed()
 
+    def test_nested_selection_before_a_tested_edit(self):
+        fn = self.export("""pub record Row repr C value:word derive copy forget
+pub record Grid repr C rows:Row[2] derive copy forget
+fn write(edit item:word, n:word)
+  item = n
+  guard n < 10
+pub fn caller(edit grids:mutview<Grid>, g i n:word):word
+  on fail return 81
+  match try write(edit grids[g].rows[i].value, n)
+    ok => return 1
+    err => return 0
+""", [OUT, c.c_size_t, WORD, WORD, WORD])
+        data = (WORD * 4)()
+        assert observe(fn, data, 2, 1, 0, 7)[0] == 1
+        assert observe(fn, data, 2, 1, 1, 13)[0] == 0
+        assert observe(fn, data, 2, 0, 2, 5)[0] == 81
+        assert list(data) == [0, 0, 7, 13]
+        self.check_framed()
+
     def test_resident_windows(self):
         fn = self.export("""places: word
 

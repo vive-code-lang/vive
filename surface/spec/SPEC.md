@@ -3004,6 +3004,8 @@ and edited windows MUST be disjoint. Both exits recover the row
 at its captured index. See the [indexed call tests](../../core/tests/integration/source_forms/logical_calls/windows.py).
 
 A path may select several residents, as in `swap(edit books[i].pages[j].image next)?`.
+With `books:mutview<Book>`, a tested edit checks both indices before
+entering the callee. A bad index follows the caller's failure path.
 Vive captures the coordinates from the outside in. Arguments sharing
 `books[i]` select that book once. Disjoint fields of the book and its
 pages may participate in the same call. Each selection must obey the

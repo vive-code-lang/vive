@@ -64,19 +64,21 @@ structure ResidentCheck where
 def residentChecks (calls : Callables) (site : Site) (rows : Array ResidentRow)
     (extent? : String → Option (String × String)) : Array ResidentCheck := Id.run do
   let parents := rows.toList.filterMap (·.parent?)
-  let mut paths : Array Expr := #[]
+  let mut paths : Array (Expr × Bool) := #[]
   let mut checks := #[]
   for row in rows, i in [:rows.size] do
     let store := match row.parent? with
       | none => Expr.name (site.token row.store)
-      | some parent => if row.store.isEmpty then paths[parent]! else
-          (row.store.splitOn ".").foldl (fun base name => .field base (site.token name)) paths[parent]!
+      | some parent =>
+        let base := paths[parent]!.1
+        if row.store.isEmpty then base else
+          (row.store.splitOn ".").foldl (fun p name => .field p (site.token name)) base
     let item := Expr.index store site (.name (site.token row.index))
-    paths := paths.push item
+    let native := row.parent?.any (fun i => paths[i]!.2) || (calls.storageType? row.ty matches some (.view ..))
+    paths := paths.push (item,native)
     let windows := row.paths.reverse.filterMap fun (name,path) => (extent? name).map (path,·)
     unless windows.isEmpty && parents.contains i do
-      let mode := if calls.storageType? row.ty matches some (.view ..) then "" else "&"
-      checks := checks.push ⟨item,mode,windows⟩
+      checks := checks.push ⟨item,if native then "" else "&",windows⟩
   return checks
 
 structure ResidentFrame where
