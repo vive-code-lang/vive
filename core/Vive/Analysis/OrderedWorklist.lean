@@ -18,15 +18,12 @@ theorem prepend_perm (xs ys : List α) : (prepend rank xs ys).Perm (xs ++ ys) :=
     exact ih.cons x
 
 private def put (xs : List α) (todo : Queue α) :=
-  xs.foldr (Queue.insert rank) todo
+  xs.reverse.foldl (fun q x => Queue.insert rank x q) todo
 
 private theorem view_put (xs : List α) (q : Queue α) :
     view rank (put rank xs q) = prepend rank xs (view rank q) := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    change view rank (Queue.insert rank x (put rank xs q)) = [x].merge (prepend rank xs (view rank q)) (before rank)
-    rw [Queue.view_insert,ih]
+  rw [put,prepend,List.foldl_reverse]
+  exact (List.foldr_hom _ fun x ys => (Queue.view_insert rank x ys).symm).symm
 
 abbrev Expand (α σ : Type) := α → σ → Except String (List α × σ)
 
@@ -59,7 +56,7 @@ private abbrev Reply (claim : Except String σ → Prop) := {out : Except String
         exact keep _ _ (.step (by simp only [visit,did]; rfl) ran))
 partial_fixpoint
 
-private def checked (first : α) (state : σ) (step : Expand α σ) :
+@[inline] private def checked (first : α) (state : σ) (step : Expand α σ) :
     Reply (Worklist.run [first] state (visit rank step) = ·) :=
   haveI : Nonempty (Reply (Worklist.run [first] state (visit rank step) = ·)) := ⟨⟨_,rfl⟩⟩
   walk rank step (Queue.singleton first) state (by
@@ -67,7 +64,7 @@ private def checked (first : α) (state : σ) (step : Expand α σ) :
     rw [Queue.view_singleton] at ran
     exact ran.result)
 
-def run (first : α) (state : σ) (step : Expand α σ) :=
+@[inline] def run (first : α) (state : σ) (step : Expand α σ) :=
   (checked rank first state step).val
 
 theorem run_eq : run rank first state step = Worklist.run [first] state (visit rank step) :=

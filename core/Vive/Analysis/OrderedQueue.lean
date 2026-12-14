@@ -87,7 +87,7 @@ theorem view_insert (x : α) (q : Queue α) :
       (popEarlier limit rest).map fun (y,tail) => (y,.run n x xs tail)
     else some (take n x xs rest (popEarlier x rest))
 
-@[specialize] def pop : Queue α → Option (α × Queue α)
+@[inline] def pop : Queue α → Option (α × Queue α)
   | .empty => none
   | .run n x xs rest => some (take n x xs rest (popEarlier rank x rest))
 
