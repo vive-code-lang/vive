@@ -792,11 +792,18 @@ pub fn caller(base:word) -> a b c:word
                              "defining scope")
 
     def test_contextual_storage_names_in_indexed_edits(self):
-        fn = self.export("""fragment Measure(place dst, n:word)
+        fn = self.export("""type move = u8
+codes read = First=1
+record Position max:word
+fragment Measure(place dst, n:word)
   read:word[1] := ..0
   edit read[0] as entry?
     entry = n
-  dst = read[0]
+  using move := Position(1)
+  static for slot first in [move.max read::First]
+    `take`:word := slot -% word(first)
+    static for item in [read[take]]
+      dst = item
 pub fn caller(n:word) -> result untouched:word
   read:word[1] := [91]
   with:word[1] := ..0

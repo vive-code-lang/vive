@@ -3395,6 +3395,10 @@ resolve to the selected place for the duration of the loop.
 A cell containing a private keyword keeps both its spelling and its
 place. For example, a column selecting a private `let` can introduce
 a declaration at the start of a statement or read that place as a value.
+In a row, a field or index path resolves its root and each bare index
+in the scope where it is written. A private receiver takes precedence
+over a type endpoint. Field labels and qualified code names keep their
+spelling.
 In a fragment, `width(..bounds)?` selects the fields of the captured or
 private `bounds`. A caller's place with that name cannot change the selection.
 [Captured inputs and defaults](../../core/tests/integration/source_forms/logical_calls/native_templates.py)

@@ -19,7 +19,13 @@ open Vive.Surface.Frame.FamilyDirective (bindToken operands selector)
 open Parser.Layout.Template (letters preserved)
 open Parser.Family.Projection (Selected)
 
-theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, Single x.text) : Stream {path,tokens:=ts} := by
+private theorem indexed {ts : Array Token} (all_ : ∀ x ∈ ts.toList, SingleToken x) (i : Nat) :
+    SingleToken ts[i]! := by
+  by_cases bound : i < ts.size
+  · rw [getElem!_pos ts _ bound]; exact all_ _ (Array.mem_toList_iff.mpr (Array.getElem_mem bound))
+  · rw [getElem!_neg ts _ bound]; exact SingleToken.plain rfl (by decide : Single "")
+
+theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, SingleToken x) : Stream {path,tokens:=ts} := by
   constructor
   intro t eq
   change t.tokens = ts at eq
@@ -27,14 +33,17 @@ theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, Single x.text) : S
   rw [eq]
   cases hit : ts[t.pos+0]? with
   | some x => exact all_ x (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit))
-  | none =>
-    change Single ts[ts.size-1]!.text
-    by_cases bound : ts.size-1 < ts.size
-    · rw [getElem!_pos ts _ bound]; exact all_ _ (Array.mem_toList_iff.mpr (Array.getElem_mem bound))
-    · rw [getElem!_neg ts _ bound]; exact (by decide : Single "")
+  | none => exact indexed all_ _
 
-theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, Single x.text := by
-  intro x mem lf
+theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, SingleToken x := by
+  intro x mem
+  apply SingleToken.plain
+  · obtain ⟨i,_,_,entry⟩ := (Parser.Layout.Template.source ts).member mem
+    have lt := Nat.lt_of_lt_of_le entry.bounds.1 entry.bounds.2
+    have plain := lexical scan (Array.mem_toList_iff.mpr (Array.getElem_mem lt))
+    rw [←getElem!_pos ts i lt] at plain
+    cases entry <;> exact plain
+  intro lf
   have raw : '\n' ∈ letters (rowTemplate ts).toList := List.mem_flatMap.mpr ⟨x,mem,lf⟩
   rw [preserved] at raw
   obtain ⟨t,idx,bad⟩ := List.mem_flatMap.mp raw
@@ -47,32 +56,33 @@ theorem bindToken_eq (sources env ts i t) : bindToken sources env ts i t =
   unfold bindToken
   cases bound? env t <;> simp
 
-theorem boundToken {t : Token} (h : Environment env) (clean : Single t.text) :
-    Single (bindToken sources env ts i t).text := by
+theorem boundToken {t : Token} (h : Environment env) (clean : SingleToken t) :
+    SingleToken (bindToken sources env ts i t) := by
   rw [bindToken_eq]
   split
   · exact clean
   have lookup (key) : Single (env.getD key t.text) := by
     rw [Std.HashMap.getD_eq_getD_getElem?]
     cases hit : env[key]? with
-    | none => exact clean
+    | none => exact clean.1
     | some v => exact h _ _ hit
   unfold bound?
   split
   · rename_i key _
     cases hit : env[key]? with
     | none => exact clean
-    | some v => exact h _ _ hit
+    | some v => exact SingleToken.plain rfl (h _ _ hit)
   dsimp only
   split
   · exact clean
+  apply clean.rename
   change Single (bindName env t.text)
   unfold bindName
   split
   · exact lookup _
   split
-  · exact (clean.takeWhile _).append (substituted_text (clean.drop _) h)
-  · exact substituted_text clean h
+  · exact (clean.1.takeWhile _).append (substituted_text (clean.1.drop _) h)
+  · exact substituted_text clean.1 h
 
 theorem operand (s : Scanned path line n ts) (h : Environment env)
     (mem : t ∈ operands sources env (rowTemplate ts) start) : Single t.text := by
@@ -80,7 +90,7 @@ theorem operand (s : Scanned path line n ts) (h : Environment env)
     List.extract_eq_drop_take] at mem
   obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
   have part := List.mem_of_mem_drop (List.mem_of_mem_take (List.getElem_mem hi))
-  exact boundToken h (rejoined (scanned_iff.mpr s) _ part)
+  exact (boundToken h (rejoined (scanned_iff.mpr s) _ part)).1
 
 private theorem supplied {nm : String} (s : Staged.Supply src env nm computed codes) (h : Available src) : Books codes := by
   unfold Staged.Supply at s
@@ -107,7 +117,7 @@ private theorem prepared (s : Scanned path line n ts) (h : Environment env) (sta
     rcases Array.mem_or_eq_of_mem_setIfInBounds (Array.mem_toList_iff.mp mem) with old | rfl
     · exact all_ _ (Array.mem_toList_iff.mpr old)
     simp only [Vive.Surface.Frame.Family.bracedName,Vive.Surface.validName,Bool.and_eq_true] at braced
-    exact name ((Grammar.Lexical.name_iff _).mp braced.1.2.1)
+    exact (indexed all_ start).rename (name ((Grammar.Lexical.name_iff _).mp braced.1.2.1))
   apply whole
   rw [Array.toList_mapIdx]
   intro x mem

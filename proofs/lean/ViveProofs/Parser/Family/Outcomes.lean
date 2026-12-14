@@ -146,7 +146,7 @@ private theorem fieldsEnd (term : EndMarker base.tokens) (n : String) : After ba
   unfold Frame.Family.cellFields dottedFields Frame.Family.cellLabel readName
   resolve Total.After.repeatedEnd
 
-private theorem qualified (symbol : String) (bare : Bool) : Ends (Frame.Family.qualified symbol bare) := by
+private theorem qualified (root : Token) (symbol : String) (bare : Bool) : Ends (Frame.Family.qualified root symbol bare) := by
   intro base term
   have indexed : Total.After base (Frame.Family.indices symbol bare) := by
     unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Frame.Family.indexKey Frame.Family.cellLabel readName
@@ -161,7 +161,7 @@ private theorem qualified (symbol : String) (bare : Bool) : Ends (Frame.Family.q
 
 private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   intro base term
-  have label (n : String) := qualified n bare term
+  have label (root : Token) (n : String) := qualified root n bare term
   unfold Frame.Family.value
   apply Total.After.bind _ _ Total.After.take
   intro t

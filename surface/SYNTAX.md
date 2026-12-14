@@ -3475,7 +3475,9 @@ A call can also forward a private place with a keyword name. If
 `read`. Inside `static for read in [item]`, both `pick(read)?`
 and `pick(..)?` pass `item`. After the loop they use the private
 `read` again. In `static for chosen in [read]`, use `chosen` to read
-that same private place.
+that same private place. In `[read[take]]`, both the array `read`
+and its index `take` can be private. If `move` is a private record,
+`[move.max]` selects its field even when a type is also named `move`.
 
 Forwarding uses the formal’s spelling. In a fragment that declares
 `local {value}`, a forwarded `{value}` names the private place.

@@ -60,7 +60,7 @@ private theorem selections (h : Indices bare stem s v t) (valid : Schema g) (inp
     exact ((Syntax.literal mark).seq (address.seq (pos.seq ((Syntax.literal close).seq
       (labels fields start))))).more (ih (start.span fields.span))
 
-private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g catalogPath s u) (q : Qualified bare key u v t) :
+private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g catalogPath s u) (q : Qualified root bare key u v t) :
     Syntax g (ref "family-symbol") s t := by
   unfold Qualified at q
   split at q
@@ -73,7 +73,8 @@ private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g 
     · have form := stem.seq ((Syntax.literal mark).seq ((label input.advance id).seq suffix))
       exact form.grant (valid.cells _ (qualified coreName) (by simp [values]))
   next =>
-    exact (stem.seq (selections q valid input)).grant (valid.cells _ _ (by simp [values]))
+    obtain ⟨_,path,_⟩ := q
+    exact (stem.seq (selections path valid input)).grant (valid.cells _ _ (by simp [values]))
 
 theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Syntax g cell s t := by
   have atom := input.at_ (t:=s) rfl

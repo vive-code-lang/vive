@@ -40,7 +40,7 @@ def indexKey : Parse String := do
     let member ← cellLabel
     return family ++ "::" ++ member.text
   unless placeCell i.text do discard (number i)
-  return i.text
+  return i.placeKey.text
 
 def index : Parse String := do
   if ← accept "@" then return "@" ++ (← indexKey)
@@ -63,13 +63,20 @@ def indices (stem : String) (bare : Bool) : Parse String := do
     path ← cellFields (path ++ "[" ++ i ++ "]")
   return path
 
-def qualified (symbol : String) (bare : Bool) : Parse String := do
+/-- A field or index selects storage. A lone name can still supply
+    grammar, and a qualified code keeps its lexical family. -/
+def placePath (root : Token) (path : String) :=
+  match root.role with
+  | .privateWord key => if path == root.text then path else key ++ path.drop root.text.length
+  | _ => path
+
+def qualified (root : Token) (symbol : String) (bare : Bool) : Parse String := do
   if ← accept "::" then
     let member ← take
     unless member.text == "*" || placeWord member.text do
       syntaxError member "expected a code member name or '*'"
     return ← cellFields (symbol ++ "::" ++ member.text)
-  indices symbol bare
+  return placePath root (← indices symbol bare)
 
 /-- Forward a table or parenthesized expression as one cell. Authored
     opening and closing delimiters are always separate tokens. -/
@@ -82,7 +89,7 @@ def value (bare := false) : Parse String := do
     if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
     return t.text
   if placeCell t.text then
-    qualified (← cellFields t.text) bare
+    qualified t (← cellFields t.text) bare
   else if t.text.front.isDigit || groupCell t.text then
     return t.text
   else syntaxError t "expected a symbol, integer, or byte literal"

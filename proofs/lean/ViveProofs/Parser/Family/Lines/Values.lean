@@ -10,10 +10,34 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Surface
 
-structure Stream (s : Cursor) : Prop where
-  safe : ∀ {t : Cursor}, t.tokens = s.tokens → Single (token t).text
+theorem lexical (scan : Vive.Surface.lex p src n = .ok ts) (mem : t ∈ ts.toList) :
+    t.role = .ordinary := by
+  obtain ⟨_,eq,valid⟩ := Grammar.Lexer.lex_located scan
+  rw [eq] at mem
+  rcases List.mem_append.mp mem with head | tail
+  · obtain ⟨_,_,_,site⟩ := (valid _ head).source
+    rw [site]
+    rfl
+  · rw [List.mem_singleton.mp tail]
+    rfl
 
-theorem Stream.here (h : Stream s) : Single (token s).text := h.safe rfl
+def SingleToken (t : Token) := Single t.text ∧ Single t.placeKey.text
+
+theorem SingleToken.plain (role : t.role = .ordinary) (clean : Single t.text) : SingleToken t :=
+  ⟨clean,by simpa [Token.placeKey,role] using clean⟩
+
+theorem SingleToken.rename (h : SingleToken t) (clean : Single text) : SingleToken {t with text} := by
+  refine ⟨clean,?_⟩
+  have place := h.2
+  unfold Token.placeKey at place ⊢
+  split <;> simp_all
+
+structure Stream (s : Cursor) : Prop where
+  safe : ∀ {t : Cursor}, t.tokens = s.tokens → SingleToken (token t)
+
+theorem Stream.here (h : Stream s) : Single (token s).text := (h.safe rfl).1
+
+theorem Stream.place (h : Stream s) : Single (token s).placeKey.text := (h.safe rfl).2
 
 theorem Stream.span (h : Stream s) (move : Span s t) : Stream t := ⟨fun eq => h.safe (eq.trans move.tokens)⟩
 
@@ -24,6 +48,7 @@ theorem stream (scan : Scanned path row n ts) : Stream {path,tokens:=ts} := by
   intro s eq
   have same : s.tokens = ts := eq
   have at_ : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ scan.terminal)
+  apply SingleToken.plain (lexical (scanned_iff.mpr scan) at_)
   rcases Grammar.Lexer.lex_member (scanned_iff.mpr scan) at_ with eof | lex
   · rw [eof]; exact (by decide : Single "<eof>")
   · exact fun h => lex.line _ h rfl
@@ -40,7 +65,7 @@ private theorem key (q : IndexKey s v t) (h : Stream s) : Single v := by
   · obtain ⟨_,_,_,fields,_,_,rfl,_⟩ := q
     exact ((dotted fields h.advance h.here).append (by decide : Single "::")).append
       (h.advance.span fields.span).advance.here
-  · rw [←q.2.1]; exact h.here
+  · rw [←q.2.1]; exact h.place
 
 private theorem indexWord (q : Index s v t) (h : Stream s) : Single v := by
   unfold Index at q
@@ -61,12 +86,22 @@ private theorem selections (q : Indices bare stem s v t) (head : Single stem) (h
     have start := (h.advance.span p.span).advance
     exact ih (dotted fields start index) (start.span fields.span)
 
-private theorem qualified (q : Qualified bare stem s v t) (head : Single stem) (h : Stream s) : Single v := by
+private theorem qualified (q : Qualified root bare stem s v t) (place : Single root.placeKey.text)
+    (head : Single stem) (h : Stream s) : Single v := by
   unfold Qualified at q
   split at q
   · obtain ⟨_,_,fields,rfl⟩ := q
     exact dotted fields h.advance.advance ((head.append (by decide : Single "::")).append h.advance.here)
-  · exact selections q head h
+  · obtain ⟨_,path,rfl⟩ := q
+    have clean := selections path head h
+    unfold Frame.Family.placePath
+    split
+    · rename_i key role
+      split
+      · exact clean
+      · have root_ : Single key := by simpa [Token.placeKey,role] using place
+        exact root_.append (clean.drop _)
+    · exact clean
 
 theorem value (v : Value s w t bare) (h : Stream s) : Single w := by
   unfold Value at v
@@ -75,7 +110,7 @@ theorem value (v : Value s w t bare) (h : Stream s) : Single w := by
   · rw [←v.2.1]; exact h.here
   split at v
   · obtain ⟨_,_,fields,q⟩ := v
-    exact qualified q (dotted fields h.advance h.here) (h.advance.span fields.span)
+    exact qualified q h.place (dotted fields h.advance h.here) (h.advance.span fields.span)
   · rw [←v.2.1]; exact h.here
 
 theorem integerSpelling (name : Option String) (n : Int) (valid : ∀ k ∈ name, Single k) :
@@ -100,7 +135,7 @@ private theorem rowValue (h : RowValue s v t) (input : Stream s) : Single v := b
     apply integerSpelling
     intro k mem
     obtain ⟨i,_,rfl⟩ := Option.map_eq_some.mp mem
-    exact input.safe (t:={s with pos:=s.pos+i}) rfl
+    exact (input.safe (t:={s with pos:=s.pos+i}) rfl).1
   split at h
   · exact value h input
   · rw [←h.2.1]; exact input.here
@@ -116,7 +151,7 @@ private theorem textual (v : Declared.Textual s w t) (h : Stream s) : Single w :
   apply Written.join _ (by decide)
   intro x hit
   obtain ⟨i,_,rfl⟩ := List.mem_map.mp hit
-  have fresh := h.safe (t:={s with pos := i}) rfl
+  have fresh := (h.safe (t:={s with pos := i}) rfl).1
   dsimp only
   split
   · exact (by decide : Single " ").append fresh

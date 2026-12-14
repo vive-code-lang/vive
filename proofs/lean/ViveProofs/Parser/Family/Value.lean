@@ -33,7 +33,7 @@ def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
       (token u).text = "::" ∧
       Frame.placeWord (token (advance u)).text ∧
       spelling key xs ++ "::" ++ (token (advance u)).text = v ∧ advance (advance u) = t
-  else (Frame.Family.placeCell key ∨ Grammar.Lexical.integer key) ∧ key = v ∧ next = t
+  else (Frame.Family.placeCell key ∨ Grammar.Lexical.integer key) ∧ (token s).placeKey.text = v ∧ next = t
 
 theorem indexKey_iff : Reads (Frame.Family.indexKey) s v t ↔ IndexKey s v t := by
   simp only [Frame.Family.indexKey,IndexKey,reads_bind,reads_take,reads_peek]
@@ -128,23 +128,36 @@ theorem Indices.span (h : Indices bare stem s v t) : Span s t := by
     obtain ⟨_,_,_,index,_,_,fields,_⟩ := next
     exact ((Span.advance.trans index.span).trans .advance).trans (fields.span.trans ih)
 
-def Qualified (bare : Bool) (stem : String) (s : Cursor) (value : String) (t : Cursor) :=
+/-- Joining a field or index preserves its suffix and the root's physical place. -/
+theorem private_selector (root : Vive.Surface.Token) (suffix : String) (nonempty : suffix ≠ "") :
+    Frame.Family.placePath root (root.text ++ suffix) = root.placeKey.text ++ suffix := by
+  have neq : root.text ++ suffix ≠ root.text := by
+    intro eq
+    exact nonempty (String.ext (by simpa using congrArg String.data eq))
+  have rest : (root.text ++ suffix).drop root.text.length = suffix := by
+    apply String.ext
+    simp [Text.drop_eq,String.length]
+  unfold Frame.Family.placePath Vive.Surface.Token.placeKey
+  split <;> simp_all
+
+def Qualified (root : Vive.Surface.Token) (bare : Bool) (stem : String) (s : Cursor) (value : String) (t : Cursor) :=
   if (token s).text = "::" then
     let word := (token (advance s)).text
     Member word ∧
       ∃ fs, CellFields (advance (advance s)) fs t ∧ spelling (stem ++ "::" ++ word) fs = value
-  else Indices bare stem s value t
+  else ∃ path, Indices bare stem s path t ∧ Frame.Family.placePath root path = value
 
-theorem qualified_iff : Reads (Frame.Family.qualified stem bare) s v t ↔ Qualified bare stem s v t := by
+theorem qualified_iff : Reads (Frame.Family.qualified root stem bare) s v t ↔ Qualified root bare stem s v t := by
   simp only [Frame.Family.qualified,Qualified,Member,reads_bind]
   by_cases cp : (token s).text = "::" <;> simp [cp,indices_iff,cellFields_iff,reads_ite,and_assoc,exists_and_left]
 
-theorem Qualified.span (q : Qualified bare stem s v t) : Span s t := by
+theorem Qualified.span (q : Qualified root bare stem s v t) : Span s t := by
   unfold Qualified at q
   split at q
   · obtain ⟨_,_,fields,_⟩ := q
     exact (Span.advance.trans .advance).trans fields.span
-  · exact q.span
+  · obtain ⟨_,path,_⟩ := q
+    exact path.span
 
 abbrev Quoted := Vive.Core.ByteLiterals.quoted
 def NumberOrGroup (word : String) :=
@@ -155,7 +168,7 @@ def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text
   if Quoted w then (Vive.Core.ByteLiterals.decode w).isOk ∧ w = v ∧ advance s = t
   else if Vive.Surface.Frame.Family.placeCell w then
-    ∃ fields u, CellFields (advance s) fields u ∧ Qualified bare (spelling w fields) u v t
+    ∃ fields u, CellFields (advance s) fields u ∧ Qualified (token s) bare (spelling w fields) u v t
   else NumberOrGroup w ∧ w = v ∧ advance s = t
 
 theorem value_iff : Reads (Frame.Family.value bare) s v t ↔ Value s v t bare := by
