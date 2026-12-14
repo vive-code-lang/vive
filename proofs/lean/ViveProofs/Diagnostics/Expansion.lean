@@ -26,6 +26,11 @@ theorem declaration_line (e : Expansion) (decl : Declaration) (i : Nat) :
     (locateDeclaration e decl).body[i]? = decl.body[i]?.map e.locate := by
   simp [locateDeclaration]
 
+theorem declaration_scope (e : Expansion) (decl : Declaration) (i : Nat) :
+    ((locateDeclaration e decl).scopedPlaces?.getD [])[i]? =
+      ((decl.scopedPlaces?.getD [])[i]?).map (ScopedPlace.locate e) := by
+  cases h : decl.scopedPlaces? <;> simp [locateDeclaration,h]
+
 /-- Expansion also runs before type and signature checking. If the
     header parser rejects a generated token, the reported location
     comes from that token's source-map entry. -/

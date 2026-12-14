@@ -75,7 +75,7 @@ In `import std.words as w`, select `std`, `words` or `w` to open the module. The
 
 For [standard modules](../../core/std/modules.md), use the standalone file settings. In `import std.utf8 (utf8_validate as validate)`, either name leads to the declaration in the installed module. **Find All References** on `validate` or `utf8.utf8_validate` includes both names in the import and calls under either spelling in open files.
 
-In a `match try` arm such as `ok(value) => return value`, hover shows the type of that successful output. **Go to Definition** on the second `value` selects the pattern. Inside `next(value:value)?`, the first occurrence selects the parameter in `next`. The second selects the local argument. After the arm, an outer binding named `value` is visible again.
+In a `match try` arm such as `ok(value) => return value`, hover shows the type of that successful output. **Go to Definition** on the second `value` selects the pattern. Inside `next(value:value)?`, the first occurrence selects the parameter in `next`. The second selects the local argument. After the arm, an outer binding named `value` is visible again. In namespaces and `static for` bodies, these links use the original branch and declaration positions.
 
 In a project file with `import west (value)` and `import east as d`, `d.value` leads to the definition in `east`. The short name `value` leads to the caller’s own manifest module if it declares that name, otherwise to `west`. If a record parameter is also named `d`, the first `d.value` in `d.value(d.value)` selects the imported procedure. The argument selects the parameter’s field. With a packed dependency, hovering over the qualifier shows the module name. There is no source location for the module.
 

@@ -295,12 +295,12 @@ pub fn choose(value:word):word
       if value
         return 3
   return value
-
-pub fn offset(n:word):word
-  if n > 0
-    n := n +% 1
+namespace count
+  pub fn offset(n:word):word
+    if n > 0
+      n := n +% 1
+      return n
     return n
-  return n
 
 pub record Row<T> item:T derive copy forget
 fn shadow<T:integer>(x:T):T

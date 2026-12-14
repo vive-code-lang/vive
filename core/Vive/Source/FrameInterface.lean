@@ -74,11 +74,18 @@ def FrameInterface.inputTemplates (env : FrameInterface) : Surface.Frame.Templat
 def FrameInterface.ownInputs (env : FrameInterface) : Surface.Frame.DeclarationFamilies :=
   env.inputs?.elim {} (·.own)
 
+/-- A renamed place has a declaration and two visibility boundaries.
+    All three positions refer to the expanded token stream. -/
+def ScopedPlace.locate (e : Surface.Frame.Expansion) (p : ScopedPlace) : ScopedPlace :=
+  let point := fun (x : Nat × Nat) => (e.site? x.1).elim x (·.tokenSite x.2)
+  {p with site := point p.site, start := point p.start, stop := point p.stop}
+
 /-- Map locations in expanded source back to the originating file or template. -/
 def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=
   let locate := expanded.locate
   let template := (expanded.site? d.header.number).bind (·.file)
   {d with header := locate d.header, body := d.body.map locate,
+          scopedPlaces? := d.scopedPlaces?.map (·.map (ScopedPlace.locate expanded)),
           localHeader? := if template.isNone || template == expanded.localFamilyFile then d.localHeader? else none}
 
 end Vive.Source
