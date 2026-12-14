@@ -151,7 +151,7 @@ private def parts (op : String) (args : List String) (range? : Option RangeScope
   if op == "tabulate" then return args.map (← read).source.environment.codes.extent
   if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args id then
     let c ← read
-    if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
+    if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) (← get).scope.names.place then
       for (dst,ty) in dsts.zip types do
         if (← needsPlace dst) then
           discard <| introduce dst ((c.source.defaults.named? dst).getD ty)

@@ -171,12 +171,15 @@ def wordResults : String → Nat
     The checked operation still establishes permission and loan origin. -/
 inductive ResultShape where
   | range | slice | copy | item | loan | cell | buffer | payload (tag : String)
+  | ticket (view : String) | slots
 
 def ResultShape.operands? (op : String) (args : List α) (text : α → String) : Option (ResultShape × List α × α) :=
   match op, args with
   | "view.open", [dst,src,_,_] => some (.range,[dst],src)
   | "slice.open", [dst,src,_,_] => some (.slice,[dst],src)
   | "dup", [dst,src] => some (.copy,[dst],src)
+  | "slots.claim", [dst,src,_] => some (.ticket (text src),[dst],src)
+  | "slots.finish", [dst,src] => some (.slots,[dst],src)
   | "cell.from_buffer", [dst,src] => some (.cell,[dst],src)
   | "buffer.from_cell", [dst,src] => some (.buffer,[dst],src)
   | "slots.take", [src,_,dst] | "buffer.take", [src,dst] | "cell.take", [src,dst] => some (.item,[dst],src)
@@ -186,7 +189,7 @@ def ResultShape.operands? (op : String) (args : List α) (text : α → String) 
   | _, _ => none
 
 def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : RecordShapes)
-    (parent : Option String) : Option (List String) := do
+    (parent : Option String) (place : String → String) : Option (List String) := do
   let spelling ← parent
   let ty ← calls.storageType? spelling
   match shape with
@@ -195,6 +198,12 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
     return [unanchored spelling]
   | .slice => return [calls.spelling (.slice (← ty.sliceElement?))]
   | .copy => return [calls.spelling ty.referent]
+  | .ticket view =>
+    let .ref (.destinations elem) := ty | none
+    return [calls.spelling (.destination elem) ++ "@" ++ place view]
+  | .slots =>
+    let .destinations elem := ty | none
+    return [calls.spelling (.slots elem)]
   | .cell =>
     let .buf elem := ty | none
     return [calls.spelling (.cell elem)]

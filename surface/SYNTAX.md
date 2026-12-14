@@ -1523,6 +1523,9 @@ For a fresh local, `slots.borrow row jobs i ?` infers the reference
 type. Likewise, `job := buffer.take(jobs)?` infers the element type,
 `dup item source` copies a copyable referent, and
 `if try case(item, Some, value)` infers the selected payload.
+When [reserving a result slot](../core/std/sync.md#reserve-a-result-slot),
+`slots.claim ticket out i ?` ties a fresh ticket to `out` and
+`slots.finish results pool` infers the sparse result type.
 For a single access, you can often skip the intermediate binding.
 The [image example](../core/tests/integration/packages/queue/image.vive)
 reads and updates `store[0].pixels[i]` in place.

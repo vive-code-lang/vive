@@ -69,14 +69,15 @@ The scheduler uses at most one worker per job and splits the worker count in two
 
 ### Reserve a result slot
 
-Use `destinations<T>` when workers know where each result belongs. Allocate with `slots.prepare pool capacity ?`, then borrow `out = &pool`. A claim at a vacant index returns a single-use `destination<T>@out` tied to that exact view, including across calls. An invalid, reserved or filled index refuses the claim. Use the ticket to fill one slot or cancel its reservation. Both operations consume the ticket and always succeed.
+Use `destinations<T>` when workers know where each result belongs. Allocate with `slots.prepare pool capacity ?`, then borrow `out := &pool`. A claim at a vacant index returns a single-use `destination<T>@out` tied to that exact view, including across calls. An invalid, reserved or filled index refuses the claim. Use the ticket to fill one slot or cancel its reservation. Both operations consume the ticket and always succeed.
 
 ```vive
-fn write<T>(out:ref<destinations<T>>, index:word, take item:T) ! item
-  let ticket:destination<T>@out
+fn write<T>(out:&destinations<T>, index:word, take item:T) ! item
   slots.claim ticket out index ?
   slots.fill out ticket item
 ```
+
+In a logical function, `slots.claim` infers a fresh ticket’s type from the view in scope. Likewise, `slots.finish` infers `slots<T>` for fresh result storage.
 
 Separate workers can hold distinct views of one arena if the payload is mobile. Claim sets one atomic membership byte. Fill writes the payload, and cancel clears the byte. Workers have no access to resident reads or a shared count. After join and the last loan, `slots.finish results pool` consumes the arena, counts the filled cells by their membership bytes and returns ordinary `slots<T>` over the original allocation. [Worked collisions and cancellation](tests/sync/destinations.vive) · [Membership model](../Vive/Core/Destination/History.lean) · [Task-group benchmark](../bench/concurrency/destinations/README.md)
 

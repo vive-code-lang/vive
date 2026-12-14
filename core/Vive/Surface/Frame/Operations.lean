@@ -103,7 +103,8 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
 private def declarePrimitiveOutputs (site : Site) (op : String) (args : List String) : Compile Unit := do
   if let some (shape,dsts,src) := ResultShape.operands? op args id then
     if ← dsts.anyM needsPlace then
-      if let some types := shape.types? (← get).calls (← get).shapes (← nameType src) then
+      let st ← get
+      if let some types := shape.types? st.calls st.shapes (← nameType src) st.path then
         for (dst,ty) in dsts.zip types do
           if ← needsPlace dst then discard <| declare (site.forwarded dst) (((← get).placeTypes.named? dst).getD ty)
   for dst in args.take (wordResults op) do
