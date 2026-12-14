@@ -553,6 +553,11 @@ If a helper declares `syntax T, n:word=sizeof<T>()` and the caller
 supplies `Lane` for `T`, look for the caller’s `Lane` in the inventory.
 An explicit `n` skips that default for this call. The same rule
 applies to numeric properties such as `Lane.bit_width`.
+With `syntax op=ops.sizeof`, a caller can still pass `sizeof`
+for `op<Lane>()?`. Look for `Lane` in the inventory. A helper
+receiving `ops.{name}` calls a function in `ops`. The module
+prefix excludes the intrinsic. With `Lane.bit_{part}`, the
+caller can supply `width` directly or in a row collection.
 Check `references` on the template or expansion for the declared
 types behind these queries. Swapping the imports for `L` and `R` in
 `sizeof<L>() + 3*sizeof<R>()` changes their order.

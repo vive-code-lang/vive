@@ -460,6 +460,9 @@ such as `T.bit_width`. The template or expansion lists these names in
 `references`. Required operands come first, then applied defaults
 in parameter order. Numeric properties in static
 selectors and bindings that affect input requirements follow them.
+A syntax parameter can select a layout call or numeric property
+even when its default names something else. A fixed operand or
+the literal parts of a composed name narrow that choice.
 Forwarding an operand preserves the scope of its types. A caller-selected
 helper can constrain any of its operands. An explicit value skips the
 default for that input.

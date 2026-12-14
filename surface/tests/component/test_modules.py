@@ -869,6 +869,25 @@ pub fragment Build(place dst)
         self.assertNotIn('reads.Limit', overridden.get('aliases', {}))
         self.assertNotIn('Lane', overridden.get('aliases', {}))
 
+    def test_caller_can_choose_an_intrinsic_even_with_a_qualified_default(self):
+        fields = dict(path='app.vive', files={'ops.vive': 'pub fn sizeof<V>():word => 17'})
+        source = """import ops
+type Lane = u8
+type Hidden = u8
+type Number = u16
+fragment Size(place dst,syntax key,syntax part,syntax fixed,
+              n:word=key<Lane>()?,m:word=Number.bit_{part},z:word=fixed<Hidden>()?)
+  dst = n + m + z
+pub fragment Read(place dst,syntax names,syntax op=ops.sizeof,syntax name=sizeof)
+  static for part in names
+    expand Size(dst,op,part,ops.{name})
+"""
+        api = request('api', source=source, **fields)
+        self.assertEqual(set(api['aliases']), {'Lane', 'Number'})
+        for args, result in [('dst,[width]', 50), ('dst,[width],sizeof', 34)]:
+            client = source + f'pub fn run() -> dst:word\n  expand Read({args})'
+            self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], result)
+
     def test_default_distinguishes_rebound_imports_in_the_same_inventory(self):
         fields = dict(path='app.vive', files={'lib.vive': 'pub type A = u8\npub type B = u16'})
         reports = []

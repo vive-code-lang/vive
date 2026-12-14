@@ -147,6 +147,8 @@ private structure Review extends Source.HeaderBindings where
   display : String → String
   shapes : Frame.RecordShapes
   subject : String
+  hasTypes : Thunk Bool
+  supplied : Links := {}
 
 /-- Resolve only fixed scalar code reads, in their lexical catalog. -/
 private def codeReads (b : Review) (origin : Origin) (text : String)
@@ -512,17 +514,34 @@ private def nominalRefs (providers : String → Frame.TypeNames) (binder : Strin
 private def layoutTypes (b : Review) (f : Frame.DeclarationFamily)
     (known : Thunk Captured) (text : String) (expressions : Links) : List String := Id.run do
   unless text.contains '.' || (text.contains '<' && text.contains '(') || !expressions.isEmpty do return []
+  unless b.hasTypes.get do return []
   let site := f.definitionId
   let refs := fun ty =>
     (fixedArgument b site known.get true ty).toList.flatMap (nominalRefs b.providers "")
+  -- A caller can replace a syntax default or a whole row collection.
+  -- A helper may receive only part of a name, as in `ops.{name}`.
+  let fixed := fun key (value : Option Fixed) =>
+    if value.any (·.literal) || f.parameters.any (fun p =>
+        p.input.captured && Frame.Family.unbraced p.key == Frame.Family.unbraced key)
+      then some (value.elim "" (·.text)) else
+    match input? b.supplied key with
+    | none => none
+    | some a => if a.text.contains '{' then some a.text else if a.argument then none else value.map (·.text)
+  let selector := fun (key : String) =>
+    match input? known.get key with
+    | some value => (fixed key value).getD (marker key)
+    | none => if key.contains '{' then bound (known.get.filterMap fixed) key else key
   let query := fun key =>
-    (fixedPath site known.get key key).any fun a => (Source.LayoutQuery.fromCall? a.text).isSome
+    let key := selector key
+    if key.contains '{' then !(choices key fun _ => #["sizeof","alignof","all_bits_valid"]).isEmpty
+    else (Source.LayoutQuery.fromCall? key).isSome
   -- Read a whole application directly when no subexpression can supply
   -- another member or call. The token reader handles compound expressions.
   if expressions.isEmpty && text.endsWith ">()" then
     let app := text.dropRight 2
     let root := Text.before app '<'
-    if Identifier.valid root && query root && !app.any (fun c => c == '(' || c == '.' || c.isWhitespace) then
+    let count := app.contains '.' && (app.contains '[' || app.contains ',')
+    if Identifier.valid root && query root && !count && !app.any (fun c => c == '(' || c.isWhitespace) then
       if let .ok [ty] := Core.TypeExpr.applicationArgs app root then return refs ty
   let .ok raw := lex site.1 text site.2 | return []
   let ts := Frame.rowTemplate raw
@@ -534,8 +553,12 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily)
     Frame.RowBinding.typeShape args (Frame.Dimension.uses args)
   let spelling := fun first stop => String.join ((ts.extract first stop).toList.map (·.text))
   let property := fun (j : Nat) => ts[j]?.any fun t =>
-    let name := if t.text.front == '{' then (argument? known.get t.text).elim t.text (·.text) else t.text
-    (NumericMember.named? (Source.labelName name)).isSome && !ts[j+1]?.any (·.text == "(")
+    if ts[j+1]?.any (·.text == "(") then false else
+    let name := Source.labelName (if t.text.contains '{' then selector t.text else t.text)
+    if name.contains '{' then !(choices name fun _ =>
+      #["min","max","extent","inf","nan","bits","bit_width","bit_mask","msb_mask","is_signed",
+        "fraction_bits","exponent_bits","exponent_bias"]).isEmpty
+    else (NumericMember.named? name).isSome
   -- A live value can own the member even when its name is quoted.
   let member := fun (i j : Nat) => Id.run do
     let key := ts[i]!.text
@@ -577,7 +600,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     !r.scopes.rebound.contains (Frame.Family.unbraced key)
   let atSite := fun site => types ((r.scopes.at? site).elim [] (·.loops))
   let numeric := fun loops (word : String) =>
-    if word.contains '.' then fromLoops (fun args text => layoutTypes b f args text {}) known loops word else []
+    if word.contains '.' && b.hasTypes.get then fromLoops (fun args text => layoutTypes b f args text {}) known loops word else []
   let mut out := []
   let mut layouts := []
   for g in r.scopes.groups do
@@ -864,7 +887,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f b known.get outer?
   let row := body?.elim row fun r => (r.toGenerated.report row f {}).1
-  let catalog := templateConstants f b known (fun i => positions[i]?.any omitted) body? outer?
+  let catalog := templateConstants f {b with supplied := links} known (fun i => positions[i]?.any omitted) body? outer?
   let reads? := selectors?.map (·.guards)
   let required? := if !f.assembly && constrained then some ((reads?.getD {}).insertMany
     (uses.toList.map Frame.Family.unbraced)) else reads?
@@ -1148,6 +1171,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         modify fun r => {r with clauses := r.clauses.insert f.definitionId scopes?}
       return scopes?
   let scope := b.inputs?.getD {}
+  let b := passed?.elim b fun args => {b with supplied := args.2}
   let passed := passed?.elim {} (·.1)
   let links : Thunk Links := Thunk.mk fun _ => passed?.elim
     (.ofList (f.parameters.toList.map fun p => (p.key,{text := p.key,kind := publicSupply p.input}))) (·.2)
@@ -1483,6 +1507,11 @@ decreasing_by
   simp only [Std.HashSet.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at h
   omega
 
+/-- The two sources of nominal bindings in `Files.headerScopes`. -/
+private def declaredTypes (files : Source.Files) : Thunk Bool :=
+  Core.deferredIndex fun _ =>
+    !files.templateBindings.isEmpty || files.names.values.any (fun n => !n.nominals.isEmpty)
+
 /-- Both file and package views use the defining header reader. The package
     contract keeps canonical identities. File queries display lexical names. -/
 def templateFacts (files : Source.Files) (selected : Source.Symbols)
@@ -1491,6 +1520,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
   let display : Thunk Frame.TypeNames := .pure (display?.getD {})
   let spell := display?.elim id (·.resolve)
   let wanted := Std.HashSet.ofList selected.values
+  let hasTypes := declaredTypes files
   let scopes := Thunk.mk fun _ => (files.templateScopes files.families).get
   let available := Thunk.mk fun _ => Std.HashSet.ofList <| files.families.values.flatMap fun m =>
     m.values.map (·.definitionId)
@@ -1516,7 +1546,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       if display?.isNone then row := row.setObjVal! "name" (toJson symbol)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
       let bindings : Review :=
-        {subject := name,display := spell,toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
+        {subject := name,display := spell,hasTypes,toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
          shapes := (files.frameImports.getD file {}).shapes,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
