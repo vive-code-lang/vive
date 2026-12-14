@@ -279,7 +279,7 @@ open Analysis.Worklist
 
 def priority (c : Config) (e : Edge) : Nat := c.rank e.1 c.code[e.1]!
 
-def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α) :=
+@[inline] def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α) :=
   fun (pc,incoming) (seen,snapshots) => do
     let some joined ← enter c pc seen[pc]! incoming | return ([],seen,snapshots)
     let seen := if retains c pc then seen.set! pc (some joined.live) else seen
