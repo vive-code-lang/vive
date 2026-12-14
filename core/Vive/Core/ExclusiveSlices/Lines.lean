@@ -141,8 +141,7 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
     measured dst name edge
   | _ => return line
 where
-  -- A physical place named `with` can occupy the first operand.
-  supplied (target : String) (args : List String) := "call" :: target :: "with" :: args
+  supplied (target : String) (args : List String) := "call" :: target :: args
   get (name : String) : Result Child := (spans.find? (·.name == name)).elim
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   indexed (worker : String) (args : List String) : Result Line := do

@@ -4,45 +4,40 @@ import ViveProofs.CoreSyntax.Call.Forwarding
 import ViveProofs.Text.Prefix
 
 /-! The physical cut and its lowered place list select the same
-    ordered bindings. Only a standalone marker changes the mode.
+    ordered bindings.
     Replacing an input by a compiler-generated scratch place
     preserves the operand position of every later input. -/
 namespace ViveProofs.CoreSyntax.Call.Forwarding
 open Vive.Source.Call (resultArguments parseInputs select parse)
 
 private theorem select_map {α β : Type} [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β]
-    (f : α → β) (src dst : α) (from_ to_ : β) (g : α → Bool) (h : β → Bool)
-    (first : ∀ x, f x = from_ ↔ x = src) (only : ∀ x, f x = to_ ↔ x = dst)
+    (f : α → β) (dst : α) (to_ : β) (g : α → Bool) (h : β → Bool)
+    (only : ∀ x, f x = to_ ↔ x = dst)
     (filter_ : ∀ x, h (f x) = g x) (ws : List α) :
-    (select from_ to_ h (ws.map f)).1 = (select src dst g ws).1.map (List.map f) ∧
-      (select from_ to_ h (ws.map f)).2 = (select src dst g ws).2.map f := by
-  have head_ : ((ws.map f).head? == some from_) = (ws.head? == some src) := by
-    apply Bool.eq_iff_iff.mpr
-    cases ws <;> simp [first]
+    (select to_ h (ws.map f)).1 = (select dst g ws).1.map (List.map f) ∧
+      (select to_ h (ws.map f)).2 = (select dst g ws).2.map f := by
   have whole (xs : List α) : (xs.map f == [to_]) = (xs == [dst]) := by
     apply Bool.eq_iff_iff.mpr
     cases xs <;> simp [only]
-  have strip (m : Bool) : (if m then (ws.map f).drop 1 else ws.map f) = (if m then ws.drop 1 else ws).map f := by
-    cases m <;> cases ws <;> rfl
   have kept (xs : List α) : (xs.map f).filter (!h ·) = (xs.filter (!g ·)).map f := by
     simp only [List.filter_map,Function.comp_def,filter_]
-  have choice (m : Bool) (xs : List α) :
-      (if (xs.map f).isEmpty && !m then none else some (if xs.map f == [to_] then [] else xs.map f)) =
-        (if xs.isEmpty && !m then none else some (if xs == [dst] then [] else xs)).map (List.map f) := by
+  have choice (xs : List α) :
+      (if (xs.map f).isEmpty then none else some (if xs.map f == [to_] then [] else xs.map f)) =
+        (if xs.isEmpty then none else some (if xs == [dst] then [] else xs)).map (List.map f) := by
     have e : (xs.map f).isEmpty = xs.isEmpty := by cases xs <;> rfl
     rw [whole,e]
     split
     · rfl
     · split <;> rfl
-  simp only [select,head_,strip,List.partition_eq_filter_filter,Function.comp_def,kept]
-  exact ⟨choice _ _,by simp only [List.filter_map,Function.comp_def,filter_]⟩
+  simp only [select,List.partition_eq_filter_filter,Function.comp_def,kept]
+  exact ⟨choice _,by simp only [List.filter_map,Function.comp_def,filter_]⟩
 
 theorem plain_inputs (no : "=>" ∉ words) : parseInputs words = .ok (parse words) := by
   simp [parseInputs,no,pure,Except.pure]
 
 private theorem ordinary (words : List String) : bundle (words.map bare) = parse words := by
-  obtain ⟨a,b⟩ := select_map bare "with" "-" (bare "with") (bare "-") (·.startsWith "@") grant
-    (by simp [bare]) (by simp [bare]) (by simp [bare,grant]) words
+  obtain ⟨a,b⟩ := select_map bare "-" (bare "-") (·.startsWith "@") grant
+    (by simp [bare]) (by simp [bare,grant]) words
   change chosen (words.map bare) = (parse words).operands.map (List.map bare) at a
   change offered (words.map bare) = (parse words).grants.map bare at b
   unfold bundle
@@ -92,7 +87,7 @@ private theorem flag (w : Input) : (actual callee pc w).startsWith "@" = grant w
 
 theorem positions (xs : List Input) :
     (parse (xs.map (actual callee pc))).operands = (chosen xs).map (List.map (actual callee pc)) :=
-  (select_map (actual callee pc) (bare "with") (bare "-") "with" "-" grant (·.startsWith "@")
-    (key (by decide)) (key (by decide)) flag xs).1
+  (select_map (actual callee pc) (bare "-") "-" grant (·.startsWith "@")
+    (key (by decide)) flag xs).1
 
 end ViveProofs.CoreSyntax.Call.Forwarding

@@ -9,7 +9,7 @@ seed:
 next:
   restore result second -> observable read
 observable:
-  call poll with data result -> done failed
+  call poll data result -> done failed
 read:
   owner.load result data 0 else done
 done:

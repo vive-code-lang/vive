@@ -2,7 +2,7 @@ pub proc main in count bank value ok value:word err value:word
   set count 16
   set value 0
   save bank 73
-  call even with count bank value -> done done
+  call even count bank value -> done done
 done:
   clear count
   return ok

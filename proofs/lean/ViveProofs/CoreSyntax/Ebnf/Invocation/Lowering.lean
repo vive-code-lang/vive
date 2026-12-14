@@ -48,7 +48,7 @@ structure Join where
 namespace Join
 
 def Bound (p : Proc) (rest : List String) (j : Join) :=
-  Split "->" rest j.args [j.ok,j.err] ∧ Call.Binding ("with" :: j.args) j.binding ∧
+  Split "->" rest j.args [j.ok,j.err] ∧ Call.Binding (Vive.Source.Call.given j.args) j.binding ∧
     grantCut? p.imports j.binding.grants = .ok j.cut
 
 def workers (j : Join) (p : Proc) (left right : String) :=

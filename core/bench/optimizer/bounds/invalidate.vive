@@ -28,7 +28,7 @@ replaced:
   add count count 1
   set index 0
   owner.store buf index 31 else bad
-  call replace with buf -> returned no_buf
+  call replace buf -> returned no_buf
 returned:
   owner.load value buf index else callee_replaced
   jump bad

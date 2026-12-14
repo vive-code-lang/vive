@@ -32,7 +32,7 @@ theorem Request.suffix (h : Request ln) : ∃ args, ln.words = args ++ ["?"] := 
     simp [Vive.Source.Instruction.words,end_,Check.Continuation.words]
   | supplied c =>
     change c.suffix = ["?"] at end_
-    refine ⟨(c.label.map (· ++ ":")).toList ++ c.mode.word :: c.target :: (if c.marked then "with"::c.args else c.args),?_⟩
+    refine ⟨(c.label.map (· ++ ":")).toList ++ c.mode.word :: c.target :: c.args,?_⟩
     simp [Vive.Source.Instruction.words,Vive.Source.SuppliedCall.words,end_]
 
 theorem Request.last (h : Request ln) : ln.words.getLast? = some "?" := List.getLast?_eq_some_iff.mpr h.suffix

@@ -1,7 +1,7 @@
 pub proc main in left?:word right?:word ok left right err left right
   set left 10
   set right 30
-  call save_word with right left else refused
+  call save_word right left else refused
   restore left left else refused
   add right right 1
   return ok

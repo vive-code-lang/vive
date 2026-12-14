@@ -292,9 +292,9 @@ A `.vir` contains editable JSON with the linked declarations, module choices, ty
 
 If the instruction tokens stay the same, a layout query keeps its resolved type and a literal lookup keeps its table from the embedded source. You can adjust whitespace between tokens or add a trailing `#` comment without losing those operands. To change the type or table, edit the module and run `opt refresh`.
 
-An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd with fd` allows a read on input 0. The `with` marker is optional here. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
+An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd fd` allows a read on input 0. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
 
-In `call f with with else`, the first `with` is the marker and the next two words name slots. A window such as `data[i,size]` reads both slots in the caller’s body, including any updates to a value parameter. If `set size i` made the two values equal, editing that assignment changes just the length.
+In an edited block, `call f with else` passes the slots named `with` and `else`. A window such as `data[i,size]` reads both slots in the caller’s body, including any updates to a value parameter. If `set size i` made the two values equal, editing that assignment changes just the length.
 
 Two modules can each declare a private `helper`. To edit a call's operands, keep its saved target (for example, `helper@3`). Replay binds it to the same module's worker. A replacement callee must be visible to the caller.
 

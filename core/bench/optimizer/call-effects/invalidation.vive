@@ -31,7 +31,7 @@ end
 pub proc exercise in work:owner index:word carrier:word kept:owner result:word observed:word ok = err =
   owner.load carrier kept 0 else failed
   owner.load observed kept index else failed
-  call mutate with work index carrier -> inspect inspect
+  call mutate work index carrier -> inspect inspect
 inspect:
   owner.load result kept 0 else failed
   mul result result 100

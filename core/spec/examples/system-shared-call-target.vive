@@ -8,7 +8,7 @@ skipped_first:
 second:
   eq value 99 -> skipped_second invoke
 invoke:
-  call adjust with value -> finished
+  call adjust value -> finished
 skipped_second:
   set value 800
 finished:

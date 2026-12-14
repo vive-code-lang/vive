@@ -552,7 +552,7 @@ run_cmd
   let indexed ← IO.FS.readFile "../../core/examples/dispatch.vive"
   discard <| IO.ofExcept (CoreSyntax.Dispatch.Selection.fromSource
     (indexed.replace "in write7 write11" "in write7/* other */write11"))
-  let tail := "proc pass in a:word ok a:word err -\n  tail finish with a\nend\nproc finish in b:word ok b:word err -\n  branch done bad\ndone: return ok\nbad: fault\nend"
+  let tail := "proc pass in a:word ok a:word err -\n  tail finish a\nend\nproc finish in b:word ok b:word err -\n  branch done bad\ndone: return ok\nbad: fault\nend"
   discard <| IO.ofExcept (reference.readOriginal tail)
   discard <| IO.ofExcept (reference.readDocument tail)
   for m in (← IO.ofExcept (Vive.Source.parse tail)) :: examples do

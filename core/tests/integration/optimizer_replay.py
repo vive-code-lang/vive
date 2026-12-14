@@ -36,7 +36,7 @@ def edit_call_policy(tmp):
     opt('repro', source, 'entry', '--out', saved)
     edit = ('edit', saved, '--at', '0', '--out', saved, '--replace')
     assert 'isolated call' in opt(*edit, '  call.isolated\tread_fd fd', fail=True)
-    opt(*edit, 'call.permit[read@fd] read_fd with fd')
+    opt(*edit, 'call.permit[read@fd] read_fd fd')
     opt('replay', saved, '--through', 'input')
 
 

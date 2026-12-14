@@ -18,64 +18,37 @@ private theorem grant_test (s : String) : hasMarker s '@' = grant s := by
   rw [Bool.eq_iff_iff,hasMarker,Text.startsWith_iff,grant]
   cases s.toList <;> simp
 
-/-- Only an initial standalone with token introduces an explicit list. -/
-inductive Introduction : List String → Bool → List String → Prop
-  | explicit : Introduction ("with" :: ws) true ws
-  | compact (ordinary : ws.head? ≠ some "with") : Introduction ws false ws
-
-theorem Introduction.total (ws : List String) : ∃ mode args, Introduction ws mode args := by
-  cases ws with
-  | nil => exact ⟨_,_,.compact (by simp)⟩
-  | cons head rest =>
-    by_cases with_ : head = "with"
-    · subst head; exact ⟨_,_,.explicit⟩
-    · exact ⟨_,_,.compact (by simp [with_])⟩
-
-inductive Operands : Bool → List String → Option (List String) → Prop
-  | infer : Operands false [] none
-  | empty : Operands true [] (some [])
-  | dash : Operands mode ["-"] (some [])
-  | listed (present : xs ≠ []) (ordinary : xs ≠ ["-"]) : Operands mode xs (some xs)
+inductive Operands : List String → Option (List String) → Prop
+  | infer : Operands [] none
+  | dash : Operands ["-"] (some [])
+  | listed (present : xs ≠ []) (ordinary : xs ≠ ["-"]) : Operands xs (some xs)
 
 def Binding (words : List String) (call : Call) :=
-  ∃ mode args, Introduction words mode args ∧ Operands mode (places args) call.operands ∧ call.grants = grants args
+  Operands (places words) call.operands ∧ call.grants = grants words
 
-private def selected (mode : Bool) (xs : List String) :=
-  if xs.isEmpty && !mode then none else some (if xs == ["-"] then [] else xs)
+private def selected (xs : List String) :=
+  if xs.isEmpty then none else some (if xs == ["-"] then [] else xs)
 
-private theorem select_iff : selected mode args = out ↔ Operands mode args out := by
+private theorem select_iff : selected args = out ↔ Operands args out := by
   constructor
   · rintro rfl
     by_cases empty : args = []
     · subst args
-      cases mode
-      · exact .infer
-      · exact .empty
+      exact .infer
     · by_cases dash : args = ["-"]
-      · subst args; simpa [selected] using Operands.dash (mode := mode)
+      · subst args; simpa [selected] using Operands.dash
       · simp [selected,empty,dash]
         exact .listed empty dash
   · intro h
     cases h with
-    | infer | empty => rfl
+    | infer => rfl
     | dash => simp [selected]
     | listed ne no => simp [selected,ne,no]
 
-private theorem read_intro (h : Introduction words mode args) :
-    Call.parse words = ⟨selected mode (places args),grants args⟩ := by
-  have key : (words.head? == some "with") = mode := by cases h <;> simp_all
-  have strip : (if mode then words.drop 1 else words) = args := by cases h <;> rfl
-  simp only [Call.parse,Call.select,key,strip,grant_test,List.partition_eq_filter_filter]
-  rfl
-
 theorem parse_iff : Call.parse words = call ↔ Binding words call := by
-  constructor
-  · rintro rfl
-    obtain ⟨_,_,intro⟩ := Introduction.total words
-    rw [read_intro intro]
-    exact ⟨_,_,intro,select_iff.mp rfl,rfl⟩
-  · rintro ⟨_,_,intro,sel,gs⟩
-    rw [read_intro intro,select_iff.mpr sel,← gs]
+  obtain ⟨ops,gs⟩ := call
+  simp only [Call.parse,Call.select,grant_test,List.partition_eq_filter_filter,Binding,←select_iff,
+    Call.mk.injEq,grants,places,selected,Function.comp_def,eq_comm]
 
 /-- Syntactic invariants of a parsed call, before the operands are
     interpreted in a scope. -/
@@ -84,14 +57,14 @@ structure Printable (call : Call) : Prop where
   places : ∀ n ∈ call.operands.getD [], grant n = false
   explicit : call.operands ≠ some ["-"]
 
-theorem Operands.subset (h : Operands mode xs out) : out.getD [] ⊆ xs := by
+theorem Operands.subset (h : Operands xs out) : out.getD [] ⊆ xs := by
   cases h <;> simp
 
-theorem Operands.noDash (h : Operands mode xs out) : out ≠ some ["-"] := by
+theorem Operands.noDash (h : Operands xs out) : out ≠ some ["-"] := by
   cases h <;> simp_all
 
 theorem Binding.printable (h : Binding words c) : Printable c := by
-  obtain ⟨_,_,_,sel,gs⟩ := h
+  obtain ⟨sel,gs⟩ := h
   refine ⟨?_,?_,sel.noDash⟩
   · intro x mem
     rw [gs] at mem
@@ -117,17 +90,16 @@ theorem bind_iff : Call.bind c name locals arity = .ok actuals ↔
 def explicitSlots (args : List String) := if places args = ["-"] then [] else places args
 
 theorem explicit (args) :
-    Vive.Source.Call.parse ("with" :: args) = ⟨some (explicitSlots args),grants args⟩ := by
-  apply parse_iff.mpr
-  refine ⟨true,args,.explicit,?_,rfl⟩
-  unfold explicitSlots
-  split
-  · rename_i dash
-    rw [dash]
-    exact .dash
-  · rename_i notDash
-    cases e : places args with
-    | nil => exact .empty
-    | cons x xs => exact .listed (List.cons_ne_nil x xs) (e ▸ notDash)
+    Call.parse (Call.given args) = ⟨some (explicitSlots args),grants args⟩ := by
+  have all_ : args.all (hasMarker · '@') ↔ places args = [] := by
+    simp [places,List.all_eq_true,List.filter_eq_nil_iff,grant_test]
+  rw [parse_iff,Binding,←select_iff]
+  unfold Call.given
+  by_cases empty : places args = []
+  · rw [if_pos (all_.mpr empty)]
+    have dash : grant "-" = false := by decide
+    simp [selected,explicitSlots,places,grants,dash,show args.filter _ = [] from empty]
+  · rw [if_neg (mt all_.mp empty)]
+    simp [selected,explicitSlots,empty]
 
 end ViveProofs.CoreSyntax.Call

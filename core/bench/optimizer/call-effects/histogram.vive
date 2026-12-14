@@ -27,7 +27,7 @@ short:
 long:
   set remaining 1048573
 start:
-  call walk with bins delta bucket old links cursor remaining digest before after -> done drop
+  call walk bins delta bucket old links cursor remaining digest before after -> done drop
 done:
   release bins
   release links
@@ -56,7 +56,7 @@ loop:
   owner.load before links cursor else invalid
   and bucket before 15
   add delta before 1
-  call bump with bins delta bucket old -> resumed invalid
+  call bump bins delta bucket old -> resumed invalid
 resumed:
   owner.load after links cursor else invalid
   mul digest digest 33

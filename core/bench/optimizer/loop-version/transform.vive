@@ -4,7 +4,7 @@ pub proc main in dst src request copied reason last ok copied:word reason:word l
   owner.new dst 2 else failed
   owner.new src 3 else no_src
   set request 3
-  call transform with dst src request copied reason last -> finish finish
+  call transform dst src request copied reason last -> finish finish
 finish:
   release dst
   release src

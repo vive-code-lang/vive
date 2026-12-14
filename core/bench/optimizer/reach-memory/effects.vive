@@ -20,7 +20,7 @@ combine:
   owner.load after data 1 else failed
   add result result after
   owner.store data 0 result else unreachable
-  call readback with data result -> done failed
+  call readback data result -> done failed
 done:
   clear after
   clear i

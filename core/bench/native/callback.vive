@@ -22,11 +22,11 @@ select_right:
   set base 2
 call_first:
   owner.load input arena 4 else drop_arena
-  call invoke with arena base first second env input value -> got_first failed
+  call invoke arena base first second env input value -> got_first failed
 got_first:
   set first value
   owner.load input arena 5 else drop_arena
-  call invoke with arena base first second env input value -> got_second failed
+  call invoke arena base first second env input value -> got_second failed
 got_second:
   set second value
   release arena

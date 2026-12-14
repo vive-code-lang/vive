@@ -75,9 +75,9 @@ theorem plain (no : "=>" ∉ words) : Groups words (words.map bare) := by
     exact .pass (fun e => no (by simp [e])) (by cases ws <;> simp_all [eq_comm]) (ih rest)
 
 def grant (g : Input) := g.2.isNone && g.1.startsWith "@"
-def chosen (xs : List Input) := (select (bare "with") (bare "-") grant xs).1
+def chosen (xs : List Input) := (select (bare "-") grant xs).1
 
-def offered (xs : List Input) := (select (bare "with") (bare "-") grant xs).2
+def offered (xs : List Input) := (select (bare "-") grant xs).2
 
 def bundle (gs : List Input) : Vive.Source.Call :=
   ⟨(chosen gs).map (List.map Prod.fst), (offered gs).map Prod.fst⟩

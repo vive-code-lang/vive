@@ -20,7 +20,7 @@ seed:
   save scratch 73
   move scratch data
 invoke:
-  call probe with data result -> done failed
+  call probe data result -> done failed
 done:
   return ok
 failed:

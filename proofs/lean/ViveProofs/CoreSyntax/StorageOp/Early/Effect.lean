@@ -17,12 +17,12 @@ def measure (children : List Child) (name dst : String) (rest : List String) (sr
     (∀ c ∈ children, c.name ≠ name) ∧ out = src
 
 def call (n : ExclusiveSlices.Names) (target : String) (c : Child) (xs : List String) (src : Line) :=
-  {src with content := ["call",target ++ "<" ++ c.elem.spelling ++ ">","with",n.root,c.first,c.count] ++ xs
+  {src with content := ["call",target ++ "<" ++ c.elem.spelling ++ ">",n.root,c.first,c.count] ++ xs
             resolvedCall := some [c.elem]}
 
 def Effect (n : ExclusiveSlices.Names) (children : List Child) (src out : Line) : List String → Prop
   | "buffer.repeat" :: dst :: count :: seed :: rest =>
-    out = {src with content := ["call",n.root ++ "_repeat","with",dst,count,seed] ++ rest}
+    out = {src with content := ["call",n.root ++ "_repeat",dst,count,seed] ++ rest}
   | "slice.view" :: dst :: k :: rest =>
     ChildUse children k (fun c => {src with content := ["slice.open",dst,n.root,c.first,c.count] ++ rest}) out
   | "slice.exchange" :: k :: i :: item :: rest =>

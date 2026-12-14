@@ -1667,8 +1667,8 @@ Physical `mul`, `sub`, `add` wrap. Reject a nonzero high product and insufficien
 | `lt a b ?`, `eq a b else done` | Continue if true. Else refuse or branch. |
 | `select.lt out a b x y` | Copy x if a < b, else y. Both live. Also `select.eq`, `select.le`. |
 | `select.nz step reverse back front` | Choose back if reverse is nonzero, else front. Both live. |
-| `jump again`, `again:` | Jump and label. In `fn` use `goto again`. |
-| `call f a b out -> hit miss` | Full frame. Branch with the selected live set. |
+| `jump again`, `again:` | In `fn` use `goto again`. |
+| `call f a b out -> hit miss` | Exit masks apply. Omission passes the prefix. `-` passes none. |
 | `move source dest` | **Source first**. Vacate source and fill vacant dest. |
 | `return ok`, `return err` | Publish an exit. `fault` unwinds separately. |
 

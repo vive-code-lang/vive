@@ -73,7 +73,7 @@ def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc :
 /-- A fork partitions the frame explicitly, including empty partitions.
     An omitted parallel cut retains the implicit positional binding. -/
 def parallelCut (partitioned : Bool) (args : List String) :=
-  Vive.Source.Call.parse (if partitioned || !args.isEmpty then "with" :: args else [])
+  Vive.Source.Call.parse (if partitioned || !args.isEmpty then Vive.Source.Call.given args else [])
 
 /-- The ordinary call checker sees all four pairs of worker exits and untouched dispatch refusal.
     Internal labels contain a space and cannot be targeted by source. -/
@@ -119,7 +119,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
   | "fork" :: left :: right :: "with" :: rest => do
     let (actuals, exits) ← Vive.Source.splitClause "->" rest
     let [yes, no] := exits | throw "fork requires success and refusal labels"
-    let binding := Vive.Source.Call.parse ("with" :: actuals)
+    let binding := Vive.Source.Call.parse (Vive.Source.Call.given actuals)
     let leftSlots := binding.operands.getD []
     let rightSlots := (p.args.map (·.name)).filter (!leftSlots.contains ·)
     let line := {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants, totalFork := true}

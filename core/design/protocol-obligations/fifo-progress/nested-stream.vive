@@ -31,7 +31,7 @@ failed:
 end
 
 proc read in received:word @rx ok received:word err received:word
-  call twice with received @rx -> done failed
+  call twice received @rx -> done failed
 done:
   return ok
 failed:

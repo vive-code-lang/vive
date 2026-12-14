@@ -29,7 +29,7 @@ pub proc exercise in first:owner kept:owner result ok first:owner kept:owner res
   set result 0
   owner.store first 0 99 else returned
   owner.store kept 0 41 else returned
-  call replace with first -> inspect refused
+  call replace first -> inspect refused
 inspect:
   owner.load result first 0 -> wrong absent
 absent:

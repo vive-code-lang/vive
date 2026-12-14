@@ -1,7 +1,7 @@
 # Independent system-machine counterpart of sum_to.
 pub proc main in n i total ok total:word err -
   set n 20
-  call sum_to with n i total -> done failed
+  call sum_to n i total -> done failed
 done:
   return ok
 failed:

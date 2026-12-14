@@ -149,7 +149,7 @@ def emitCall (site : Site) (target : String) (args : List String) (edge : Core.C
   let mut continuation := edge
   if edge matches .propagate then
     if let some label ← failureTarget then continuation := .otherwise label
-  append site (.invoke ⟨target,Source.Call.parse ("with" :: args),continuation⟩)
+  append site (.invoke ⟨target,Source.Call.parse (Source.Call.given args),continuation⟩)
 
 def emit (site : Site) (words : List String) : Compile Unit := do
   if words.getLast? == some "?" then

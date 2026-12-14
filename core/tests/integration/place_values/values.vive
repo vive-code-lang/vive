@@ -237,7 +237,7 @@ pub proc projected_discard in value:word enabled:word result?:word ok = result e
   locals field:word off:Offset
   set field value
   pack off field
-  call copy_if with off.bits enabled 17 result _ -> accepted refused
+  call copy_if off.bits enabled 17 result _ -> accepted refused
 refused:
   return err
 accepted:

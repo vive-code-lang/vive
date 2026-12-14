@@ -883,7 +883,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     let st ← get
     let places := Closure.receiverCut st.calls st.shapes st.types places
     match policy.opcode st.calls st.file st.signature.entry (names?.getD raw) with
-    | .ok kind => return kind :: symbol :: "with" :: places
+    | .ok kind => return kind :: symbol :: Source.Call.given places
     | .error why => problem target why
   match ← eval.boundFrame target actual args (declared := known) with
   | .places args => return .single site (← op args)
@@ -900,7 +900,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
       -- supplies the place. It has no slot in the caller.
       let places ← (c.frame.entry.zip actuals).mapM fun (f, x) =>
         if p.residents.rows.any (fun row => (row.paths.lookup (frameKey f)).isSome) then pure x else resolveArgument x
-      let cut := Source.Call.parse ("with" :: places)
+      let cut := Source.Call.parse (Source.Call.given places)
       pure ((← p.residents.operation target layout cut.operands.get!) ++ cut.grants)
     if p.owners.isEmpty then return .single site words
     let enclosing := (← get).closing.drop p.owners.size

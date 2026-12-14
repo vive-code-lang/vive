@@ -10,22 +10,18 @@ open Header (Name)
 
 inductive Arguments (g : Rules) : List String → List String → Prop where
   | omitted : Arguments g [] []
-  | given (e : Bool) (shape : CutRule.Render g ws ts) : Arguments g (marker e ++ ws) (marker e ++ ts)
+  | given (shape : CutRule.Render g ws ts) : Arguments g ws ts
 
 theorem arguments_iff (r : CutRule g) : Accepts g operands terms ↔ ∃ args, Arguments g args terms := by
-  rw [operands,optional]
+  rw [operands,optional,CutRule.derive_iff r]
   constructor
-  · rintro (rfl|h)
+  · rintro (rfl|⟨_,shape⟩)
     · exact ⟨[],.omitted⟩
-    obtain ⟨_,_,rfl,s,c⟩ := sequence.mp h
-    obtain ⟨e,rfl⟩ := markers_iff.mp s
-    obtain ⟨_,shape⟩ := (CutRule.derive_iff r).mp c
-    exact ⟨_,.given e shape⟩
+    · exact ⟨_,.given shape⟩
   · rintro ⟨_,op⟩
     cases op with
     | omitted => exact .inl rfl
-    | given e shape =>
-      exact .inr (.seq (markers_iff.mpr ⟨e,rfl⟩) ((CutRule.derive_iff r).mpr ⟨_,shape⟩))
+    | given shape => exact .inr ⟨_,shape⟩
 
 theorem cut_iff (r : Ruleset g) : (∃ terms, CutRule.Render g words terms) ↔ CutRule.Syntax words := by
   rw [←CutRule.syntax_iff r.cut r.frames]
@@ -38,11 +34,11 @@ theorem inputs_iff (r : Ruleset g) : (∃ terms, Arguments g words terms) ↔ In
   · rintro ⟨_,a⟩
     cases a with
     | omitted => exact .inl rfl
-    | given e render => exact .inr ⟨e,_,rfl,(cut_iff r).mp ⟨_,render⟩⟩
-  · rintro (rfl|⟨e,_,rfl,args⟩)
+    | given render => exact .inr ((cut_iff r).mp ⟨_,render⟩)
+  · rintro (rfl|args)
     · exact ⟨_,.omitted⟩
     obtain ⟨_,shape⟩ := (cut_iff r).mpr args
-    exact ⟨_,.given e shape⟩
+    exact ⟨_,.given shape⟩
 
 inductive Display (g : Rules) : List String → List String → Prop where
   | invoke (mode : Accepts g opcode op) (callee : Name f) (inputs : Arguments g args ts) (to_ : Destinations e) :

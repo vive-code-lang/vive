@@ -3,7 +3,7 @@ import std.channel
 pub proc produce in val packet:word @tx ok packet err packet
   locals data:owner out:word
   owner.from data packet else close_failed
-  call increment_owner with data out else release_failed
+  call increment_owner data out else release_failed
   drop data
   channel.send out else close_failed
   channel.close-tx

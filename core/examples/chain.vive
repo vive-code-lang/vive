@@ -25,7 +25,7 @@ entry:
   owner.store arena 15 0 else drop_arena
   owner.store arena 16 97 else drop_arena
   owner.store arena 17 0 else drop_arena
-  call walk with arena cursor digest count base index value -> finished failed
+  call walk arena cursor digest count base index value -> finished failed
 finished:
   release arena
   return ok
@@ -53,7 +53,7 @@ visit:
   mul digest digest 3
   add digest digest value
   owner.load cursor arena base else drop_arena
-  call walk with arena cursor digest count base index value -> counted failed
+  call walk arena cursor digest count base index value -> counted failed
 counted:
   add count count 1
 done:

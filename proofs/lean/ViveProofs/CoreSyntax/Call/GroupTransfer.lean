@@ -19,8 +19,8 @@ open Schemas (Collection)
 theorem members_iff (schemas : Collection ms fs.layouts) :
     supplied? fs ns label ws = .ok (some c) ↔
     c.label = label ∧ ∃ rest pre, ws = c.mode.word :: c.target :: rest ∧
-      Cut Layouts.operand rest pre c.suffix ∧ (pre.head? == some "with") = c.marked ∧
-      pre.any (·.startsWith "%") ∧ Segments (Item fs ns) (if c.marked then pre.drop 1 else pre) c.args := by
+      Cut Layouts.operand rest pre c.suffix ∧
+      pre.any (·.startsWith "%") ∧ Segments (Item fs ns) pre c.args := by
   simp only [Layouts.supplied_iff,Produced,Layouts.Cuts.bindArguments_iff schemas]
 
 theorem installed (src : (ln : Vive.Source.Line).content = .text words)

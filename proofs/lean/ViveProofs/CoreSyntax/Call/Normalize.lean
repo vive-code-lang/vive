@@ -72,7 +72,6 @@ theorem normalize_idempotent (ws : List String) :
     obtain ⟨no,parsed⟩ := ofWords_iff.mp h
     apply ofWords_iff.mpr
     refine ⟨?_,parsed.print⟩
-    intro mark
-    rcases parsed.tokens mark with hit | keyword | dash <;> contradiction
+    exact fun mark => no (parsed.tokens mark)
 
 end ViveProofs.CoreSyntax.Call

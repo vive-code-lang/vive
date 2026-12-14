@@ -108,9 +108,8 @@ def supplied? (frames : Scope) (file? : Option String) (label : Option String)
   let some mode := Source.CallMode.parse? op | return none
   let (args, suffix) := rest.span fun w => !["->","else","?"].contains w
   unless args.any (Source.hasMarker · '%') do return none
-  let marked := args.head? == some "with"
-  let inputs ← bindArguments frames file? (if marked then args.drop 1 else args)
-  return some ⟨label,mode,target,marked,inputs,suffix⟩
+  let inputs ← bindArguments frames file? args
+  return some ⟨label,mode,target,inputs,suffix⟩
 
 def bindingLines (frames : Scope) (file? : Option String)
     (line : Source.Line) : Except String Source.Line := do

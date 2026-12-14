@@ -61,8 +61,7 @@ theorem cut_iff (only : Only ws) : grantCut? imports ws = .ok x ↔ Cut imports 
       exact ⟨_,p,t,_,_,⟨perm,active⟩,one,two,rfl⟩
 
 theorem binding_only (b : Call.Binding words c) : Only c.grants := by
-  obtain ⟨mode,args,_,_,g⟩ := b
-  rw [g]
+  rw [b.2]
   intro x mem
   have yes := (List.mem_filter.mp mem).2
   have first : x.toList.head? = some '@' := eq_of_beq yes

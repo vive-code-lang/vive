@@ -29,18 +29,16 @@ def CallMode.parse? : String → Option CallMode
 @[inline] def Call.direct (op : String) :=
   op == "call" || op == "tail" || op == "call.isolated" || "call.permit[".isPrefixOf op
 
-/-- Recognize the explicit operand marker, the empty cut and grants.
+/-- Separate grant selectors from physical places.
     The elements can be single words or grouped scalar result bindings. -/
-@[inline] def Call.select {α : Type} [BEq α] (marker dash : α) (isGrant : α → Bool) (words : List α) :
+@[inline] def Call.select {α : Type} [BEq α] (dash : α) (isGrant : α → Bool) (words : List α) :
     Option (List α) × List α :=
-  let explicit := words.head? == some marker
-  let tokens := if explicit then words.drop 1 else words
-  let (grants, args) := tokens.partition isGrant
-  let operands := if args.isEmpty && !explicit then none else some (if args == [dash] then [] else args)
+  let (grants, args) := words.partition isGrant
+  let operands := if args.isEmpty then none else some (if args == [dash] then [] else args)
   (operands, grants)
 
 def Call.parse (words : List String) : Call :=
-  let (operands, grants) := select "with" "-" (hasMarker · '@') words
+  let (operands, grants) := select "-" (hasMarker · '@') words
   ⟨operands, grants⟩
 
 /-- Each input can have one destination for its success writeback. -/
@@ -58,7 +56,7 @@ def Call.parseInputs (words : List String) : Except String Call := do
   unless words.contains "=>" do return parse words
   let args ← resultArguments words
   let isGrant := fun (src, dst?) => dst?.isNone && hasMarker src '@'
-  let (operands, grants) := select ("with", none) ("-", none) isGrant args
+  let (operands, grants) := select ("-", none) isGrant args
   return ⟨operands.map (List.map Prod.fst), grants.map Prod.fst⟩
 
 /-- Textual instructions and generated calls enter the same elaborator.
@@ -78,8 +76,12 @@ def Instruction.ofWords (words : List String) : Instruction :=
     | _ => .text words
   else .text words
 
-/-- Expanded frame operands remain distinct from the call's control words. -/
-def SuppliedCall.inputs (c : SuppliedCall) := "with" :: c.args
+/-- Grants alone infer the caller prefix. An explicit list with only
+    grants must request zero storage positions. -/
+def Call.given (args : List String) :=
+  if args.all (hasMarker · '@') then "-" :: args else args
+
+abbrev SuppliedCall.inputs (c : SuppliedCall) := Call.given c.args
 
 def Instruction.unmarked (body : List String) : Instruction → Instruction
   | .supplied c => .supplied {c with label := none}

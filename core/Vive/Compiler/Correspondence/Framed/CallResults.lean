@@ -232,7 +232,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
     let first ← checkpoint site
     let ranges := inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let row := cs.signature.frame.formals.map fun arg => (ranges.lookup arg.name).getD (cs.slot arg)
-    effect site "call" (cs.signature.applied t.text :: "with" :: row) route
+    effect site "call" (cs.signature.applied t.text :: Source.Call.given row) route
     let last ← checkpoint site
     return (first,last)
   let failed := cs.failure

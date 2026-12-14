@@ -395,6 +395,12 @@ sibling packages, `rows=Endings` still selects the provider’s table.
 If one prefix needs different scopes in the same invocation, pass
 the full names in separate rows.
 
+A [direct Core call](../tests/migration/direct_operand.vive491) lists its
+places immediately after the target. Migration drops the optional `with`
+marker and inserts `-` when the old marker explicitly supplied no places.
+The same rule applies to `call.isolated`, `call.permit[…]` and `tail`.
+Structural separators in `fork`, `dispatch` and `match call` stay intact.
+
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 writes `pub frame` to preserve the draft’s visibility, indents `expose`
 and `state` under the header and removes the closing `end`. A

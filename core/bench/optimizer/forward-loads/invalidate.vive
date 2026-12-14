@@ -19,7 +19,7 @@ pub proc main in data side idx carrier observed result ok result:word err -
   set idx 1
   owner.load observed data idx else bad
   add result result observed
-  call replace with data side -> replaced bad
+  call replace data side -> replaced bad
 replaced:
   owner.load observed data idx else bad
   add result result observed

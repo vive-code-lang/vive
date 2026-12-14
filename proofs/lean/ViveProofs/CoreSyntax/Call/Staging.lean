@@ -251,7 +251,9 @@ theorem appendSupplied (ok : Vive.Core.Syntax.appendSupplied p line c = .ok q) :
   split at ok
   · exact stage ok (fun _ _ _ _ _ emit => sent emit)
   · rename_i no
-    have none_ : "=>" ∉ c.inputs := by simpa [Vive.Source.SuppliedCall.inputs] using no
+    have none_ : "=>" ∉ c.inputs := by
+      unfold Vive.Source.SuppliedCall.inputs Vive.Source.Call.given
+      split <;> simpa using no
     obtain ⟨l,put,ok⟩ := Result.bind_ok ok
     cases ok
     refine ⟨_,plain none_,l,.pushed (Nat.le_refl _) l,?_⟩

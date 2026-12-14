@@ -12,7 +12,7 @@ inductive Dispatch.Transfer where
   | tail (invalid : String)
 
 def Dispatch.Transfer.binding : Transfer → Call
-  | .call args .. => Call.parse ("with" :: args)
+  | .call args .. => Call.parse (Call.given args)
   | .tail .. => Call.parse []
 
 def Dispatch.Transfer.isTail : Transfer → Bool

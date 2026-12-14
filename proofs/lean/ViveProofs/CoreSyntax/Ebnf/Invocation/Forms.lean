@@ -15,7 +15,7 @@ local infixr:60 " ⋅ " => Rule.seq
 
 abbrev name := token "NAME"
 def opcode := Rule.alt (literal "call") (.alt (literal "call.isolated") Restricted.form)
-def operands := Rule.optional (Rule.optional (literal "with") ⋅ ref "cut")
+def operands := Rule.optional (ref "cut")
 def targets := name ⋅ Rule.many name
 def edges := Rule.optional (ref "edges")
 def direct := opcode ⋅ name ⋅ operands ⋅ edges
@@ -37,9 +37,7 @@ structure Ruleset (g : Rules) : Prop where
 
 def Mode (op : String) := op = "call" ∨ op = "call.isolated" ∨ Restricted.Syntax op
 
-def marker (explicit : Bool) := if explicit then ["with"] else []
-
-def Inputs (ws : List String) := ws = [] ∨ ∃ explicit cut, ws = marker explicit ++ cut ∧ CutRule.Syntax cut
+def Inputs (ws : List String) := ws = [] ∨ CutRule.Syntax ws
 
 def Destinations (e : Continuation) := e = .next ∨ Named true e
 
@@ -61,9 +59,6 @@ inductive Form : List String → Prop where
 
 theorem opcode_iff (link : PermitRule g) : Packed g opcode op ↔ Mode op := by
   simp only [opcode,Packed.alt_iff,Packed.lit_iff,Restricted.syntax_iff link,Mode]
-
-theorem markers_iff : Accepts g (.optional (.literal "with")) ts ↔ ∃ e, ts = marker e := by
-  simp [optional,literal_iff,marker]
 
 theorem destinations_iff (link : Edges g) : Accepts g edges ws ↔ ∃ e, ws = e.words ∧ Destinations e := by
   rw [edges,optional,edges_iff link]

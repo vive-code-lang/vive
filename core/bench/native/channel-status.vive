@@ -4,7 +4,7 @@ import std.channel
 # a fork joins with the right child's status, in either scheduling order.
 pub proc main in value @tx ok value:word err value:word !{spawn}
   set value 91
-  call send with value @tx -> after_call failed
+  call send value @tx -> after_call failed
 after_call:
   channel.peer-closed -> failed first
 first:

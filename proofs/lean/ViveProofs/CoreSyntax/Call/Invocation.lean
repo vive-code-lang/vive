@@ -70,25 +70,20 @@ theorem call_iff : (Instruction.text words).call? = .ok (some inv) ↔ Invokes w
 theorem Invokes.print (h : Invokes words inv) : Invokes (Instruction.invoke inv).words inv := by
   obtain ⟨args,_,inputs,binding⟩ := h
   refine ⟨inv.binding.words,rfl,?_,binding.printable.binding⟩
-  intro token mem
-  rcases binding.words mem with old | rfl | rfl
-  · exact inputs token old
-  all_goals simp [Argument]
+  exact fun token mem => inputs token (binding.words mem)
 
 theorem Invokes.reparse (h : Invokes words inv) :
     (Instruction.text (Instruction.invoke inv).words).call? = .ok (some inv) :=
   call_iff.mpr h.print
 
 theorem Invokes.tokens (h : Invokes words inv) (mem : tok ∈ (Instruction.invoke inv).words) :
-    tok ∈ words ∨ tok = "with" ∨ tok = "-" := by
+    tok ∈ words := by
   obtain ⟨args,rfl,_,binding⟩ := h
   simp only [Instruction.words,List.mem_cons,List.mem_append] at mem ⊢
   rcases mem with eq | eq | arg | edge
-  · exact .inl (.inl eq)
-  · exact .inl (.inr (.inl eq))
-  · rcases binding.words arg with marked | sep
-    · exact .inl (.inr (.inr (.inl marked)))
-    · exact .inr sep
-  · exact .inl (.inr (.inr (.inr edge)))
+  · exact .inl eq
+  · exact .inr (.inl eq)
+  · exact .inr (.inr (.inl (binding.words arg)))
+  · exact .inr (.inr (.inr edge))
 
 end ViveProofs.CoreSyntax.Call

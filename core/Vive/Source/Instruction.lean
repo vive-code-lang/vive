@@ -22,12 +22,10 @@ structure Call where
   grants : List String
   deriving Repr, Inhabited
 
-/-- The explicit marker disambiguates both an empty operand list and
-    a list whose first place is itself named `with`. -/
+/-- A dash requests no places. Omitting them selects the caller prefix. -/
 def Call.operandWords : Option (List String) → List String
   | none => []
-  | some [] => ["with","-"]
-  | some args@("with" :: _) => "with" :: args
+  | some [] => ["-"]
   | some args => args
 
 def Call.words (c : Call) := Call.operandWords c.operands ++ c.grants
@@ -51,20 +49,18 @@ def CallMode.word : CallMode → String
   | .permit body => "call.permit[" ++ body ++ "]"
 
 /-- A physical call after substituting named frame members. The
-    original optional marker and edge stay separate from the expanded
+    target and edge stay separate from the expanded
     operand names, which may themselves spell source keywords. -/
 structure SuppliedCall where
   label : Option String
   mode : CallMode
   target : String
-  marked : Bool
   args : List String
   suffix : List String
   deriving Repr, Inhabited
 
 def SuppliedCall.words (c : SuppliedCall) :=
-  let args := if c.marked then "with" :: c.args else c.args
-  (c.label.map (· ++ ":")).toList ++ c.mode.word :: c.target :: (args ++ c.suffix)
+  (c.label.map (· ++ ":")).toList ++ c.mode.word :: c.target :: (c.args ++ c.suffix)
 
 inductive Instruction where
   | text (tokens : List String)

@@ -49,7 +49,7 @@ pub proc main in %Crate.empty spare answer ok answer:word err -
   owner.store spare 0 73 else spare_only
   set value 1
   call crate_init else refused
-  call crate_read with %Crate else read_failed
+  call crate_read %Crate else read_failed
   eq value 42 else read_failed
   call crate_drop -> dropped dropped
 dropped:
@@ -118,7 +118,7 @@ def run(*args):
 def check_erasure(root, backend, source):
     """Compile the same client and library with their raw slot declarations."""
     def raw(text):
-        return (text.replace("with %Crate", "with data value secret")
+        return (text.replace("call crate_read %Crate", "call crate_read data value secret")
                     .replace("%Crate.empty", "data:vacant value:vacant secret:vacant")
                     .replace("%Crate.capacity", "data:vacant value:word secret:vacant")
                     .replace("%Crate", "data:owner value:word secret:word"))
@@ -239,9 +239,9 @@ def check_rejections(root, binaries):
         ("hidden dispatch tag", "%Crate", "  taildispatch secret in crate_read -> miss\nmiss:\n  return err",
          private, "secret"),
         ("private helper", "%Crate", "  tail reveal", private, "reveal"),
-        ("state on a grouped operand", "%Crate", calls("call crate_read with %Crate.empty"), "state suffix", "Crate"),
+        ("state on a grouped operand", "%Crate", calls("call crate_read %Crate.empty"), "state suffix", "Crate"),
         ("raw receiver", raw, calls("call crate_read"), shape, "crate_read"),
-        ("explicit raw receiver", raw, calls("call crate_read with data value secret"), shape, "crate_read"),
+        ("explicit raw receiver", raw, calls("call crate_read data value secret"), shape, "crate_read"),
         ("raw constructor", "data value:word secret", calls("call crate_init"), shape, "crate_init"),
         ("raw return as frame", raw, "  return ok", shape, "%Crate"),
         ("nominal tail", "%Impostor", "  tail crate_read", shape, "crate_read"),

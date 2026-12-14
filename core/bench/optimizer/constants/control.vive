@@ -23,7 +23,7 @@ loop:
   lt i 3 -> loop done
 done:
   set x 9
-  call adjust with x -> finish finish
+  call adjust x -> finish finish
 finish:
   add total total x
   clear i

@@ -9,7 +9,7 @@ pub proc kept in data:bytes index:word marker:word out?:word ok = out err =
   locals length:word
   bytes.len length data
   lt index length ?
-  call replace with marker length ?
+  call replace marker length ?
   bytes.load out data index ?
   return ok
 end
@@ -18,7 +18,7 @@ pub proc retained in data:bytes index:word marker:word out?:word ok = out err =
   locals length:word
   bytes.len length data
   lt index length ?
-  call replace with index marker ?
+  call replace index marker ?
   bytes.load out data index ?
   return ok
 end
@@ -27,7 +27,7 @@ pub proc changed in data:bytes index:word replacement:word out?:word ok = out er
   locals length:word
   bytes.len length data
   lt index length ?
-  call replace with replacement index ?
+  call replace replacement index ?
   bytes.load out data index ?
   return ok
 end
@@ -53,7 +53,7 @@ end
 pub proc owner_reads in data:owner index:word marker:word out?:word ok = out err =
   locals seen:word
   owner.load seen data index ?
-  call replace with marker seen ?
+  call replace marker seen ?
   owner.load out data index ?
   return ok
 end
@@ -239,7 +239,7 @@ pub proc copied_call in data:bytes index:word tag:word out?:word ok = out err =
   locals saved:word seen:word
   set saved index
   bytes.load seen data saved ?
-  call redirect with tag saved -> field field
+  call redirect tag saved -> field field
 field:
   bytes.load out data saved ?
   return ok

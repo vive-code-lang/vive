@@ -79,7 +79,7 @@ private def Callee.issueCall (callee : Callee) (site : Site) (args : Arguments) 
   let types := (← get).types
   let places := if complete then Surface.Frame.Closure.receiverCut ctx.calls ctx.source.environment.shapes types frame.row
     else frame.signature.frame.formals.map frame.slot
-  effect site kind (frame.signature.applied callee.target.text :: "with" :: places) edge
+  effect site kind (frame.signature.applied callee.target.text :: Source.Call.given places) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
     let actions := fs.map fun f =>
@@ -138,7 +138,7 @@ def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Co
   let kind ← liftM (op.policy.opcode c.calls (some c.origin) c.writtenEntry
     (if op.operands.contains ".." then args.supplied else op.operands))
   let places := Surface.Frame.Closure.receiverCut c.calls c.source.environment.shapes (← get).types args.places
-  let command := effect site kind (args.symbol :: "with" :: places) edge
+  let command := effect site kind (args.symbol :: Source.Call.given places) edge
   let some rows := args.windows? | return ← command
   let names := (← get).scope.names
   let first ← checkpoint site

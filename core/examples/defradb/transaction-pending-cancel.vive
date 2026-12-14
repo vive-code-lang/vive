@@ -9,9 +9,9 @@ applied:
 pending:
   transaction.poll-cancel -> recover cancelled
 recover:
-  call resolve with @txn:left -> done failed
+  call resolve - @txn:left -> done failed
 cancelled:
-  call resolve with @txn:left -> failed failed
+  call resolve - @txn:left -> failed failed
 done:
   return ok
 failed:

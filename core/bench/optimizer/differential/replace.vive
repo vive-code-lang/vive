@@ -14,7 +14,7 @@ create:
   owner.store table 0 23 else invalid
   owner.load answer table 0 else invalid
   save table length
-  call replace with table length -> inspect refused
+  call replace table length -> inspect refused
 inspect:
   owner.load answer table 0 -> found missing
 found:

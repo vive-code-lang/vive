@@ -422,7 +422,7 @@ pub family Pair name marker
   pub proc name(%State, %marker)
     invoke step(%State)?
   proc raw(%State,%marker) ok = err =
-    call step with %State ?
+    call step %State ?
     return ok
   end
 """)

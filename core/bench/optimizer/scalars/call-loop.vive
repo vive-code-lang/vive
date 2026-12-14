@@ -4,7 +4,7 @@ pub proc main in item index digest ok digest:word err -
   set digest 0
 loop:
   set item index
-  call roundtrip with item -> next failed
+  call roundtrip item -> next failed
 next:
   mul digest digest 33
   add digest digest item

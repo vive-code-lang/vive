@@ -46,7 +46,7 @@ def unmarked (args : List String) := args.takeWhile (fun w => !["->","else","?"]
 def InputsAt (ls : List ByteFields) (recv : String → Bool) (i : Vive.Source.Instruction)
     (target : String) (args words : List String) :=
   match i with
-  | .supplied c => ∃ xs, Types.Each (Extent ls recv) c.args xs ∧ words = "with" :: xs
+  | .supplied c => ∃ xs, Types.Each (Extent ls recv) c.args xs ∧ words = Vive.Source.Call.given xs
   | _ => ∃ xs, CallInputs ls recv (target :: args) (target :: xs) ∧ words = unmarked xs
 
 private theorem Regular.before (r : Regular ls recv ln out) (h : ln.content.before ws = unmarked ws) :

@@ -141,7 +141,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
     let left :: right :: "with" :: more := args | throw "missing fork partition"
     let (words,exits) ← Vive.Source.splitClause "->" more
     let [yes,no] := exits | throw "missing fork outcomes"
-    let binding := Vive.Source.Call.parse ("with" :: words)
+    let binding := Vive.Source.Call.parse (Vive.Source.Call.given words)
     let selected := binding.operands.getD []
     let remaining := (d.args.map (·.name)).filter (!selected.contains ·)
     let cut ← Vive.Std.Primitives.grantCut? d.imports binding.grants

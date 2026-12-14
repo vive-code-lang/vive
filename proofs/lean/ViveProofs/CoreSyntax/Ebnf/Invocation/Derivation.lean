@@ -70,7 +70,7 @@ theorem cut (h : CutRule.Render g ws ts) : Blocks ws ts := by
 theorem args (h : Arguments g ws ts) : Blocks ws ts := by
   cases h with
   | omitted => exact plain _
-  | given _ c => exact (plain _).append (cut c)
+  | given c => exact cut c
 
 theorem display (h : Display g ws ts) : Blocks ws ts := by
   cases h with

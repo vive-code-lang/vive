@@ -687,7 +687,8 @@ live input at its declared index with its type, origins and brand.
 physical statement expansion. `Body.finished` gives the source label order,
 uniqueness, bounds and preservation of the resolved header. `Call.call_iff`
 specifies the operands, grants and edge of a textual call, and
-`Call.words_normalize` proves that rendering it preserves its meaning.
+`Call.words_normalize` proves that rendering preserves its meaning.
+`Call.Invokes.tokens` proves that every printed word occurs in the input.
 `Call.recheck_call` recovers the target, continuation and ordered operands
 from the invocation used during specialization. `Decode.resolveLine_iff`
 characterizes every resolved control edge given the operation decoder

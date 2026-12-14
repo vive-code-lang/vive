@@ -28,10 +28,10 @@ failed:
 end
 
 proc leaf in src:word dst result:word ok dst:word result:word err dst:word result:word
-  call stash with src dst result -> moved moved
+  call stash src dst result -> moved moved
 moved:
   move src dst
-  call pop with src dst result -> choose abort
+  call pop src dst result -> choose abort
 choose:
   branch done abort
 done:

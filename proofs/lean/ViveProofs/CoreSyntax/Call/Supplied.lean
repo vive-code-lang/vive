@@ -49,8 +49,7 @@ theorem read_mode (m : CallMode) : CallMode.parse? m.word = some m := by
 theorem recognized_iff : CallMode.parse? op = some m ↔ op = m.word :=
   ⟨fun h => (recognized h).symm,fun h => h.symm ▸ read_mode m⟩
 
-def raw (c : SuppliedCall) := if c.marked then "with" :: c.args else c.args
-def body (c : SuppliedCall) := c.mode.word :: c.target :: (raw c ++ c.suffix)
+def body (c : SuppliedCall) := c.mode.word :: c.target :: (c.args ++ c.suffix)
 
 theorem statement (c : SuppliedCall) : Vive.Source.statement c.words = (c.label,body c) := by
   change Vive.Source.statement ((c.label.map (· ++ ":")).toList ++ body c) = _

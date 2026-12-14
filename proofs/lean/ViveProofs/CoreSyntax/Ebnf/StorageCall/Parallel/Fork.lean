@@ -20,7 +20,7 @@ theorem direct (src : (ln : Line).words = "parallel"::args) :
     appendStatement resolve records p ln = .ok out ↔ ∃ w, Layout args w ∧ Produced resolve ln (plan p ln w) out := by
   simp only [appendStatement,src,append_iff]
 
-def binding (actuals : List String) := Vive.Source.Call.parse ("with" :: actuals)
+def binding (actuals : List String) := Vive.Source.Call.parse (Vive.Source.Call.given actuals)
 
 def fork (p : Proc) (left right : String) (inputs : List String) (yes no : String) : Pair :=
   let xs := (binding inputs).operands.getD []
@@ -34,7 +34,7 @@ def Spawn (resolve : Resolve) (p : Proc) (ln : Line) (left right : String) (ws :
 
 private theorem words (p : Proc) (l r : String) (args) (yes no) :
     (fork p l r args yes no).words =
-      let left := (Vive.Source.Call.parse ("with" :: args)).operands.getD []
+      let left := (Vive.Source.Call.parse (Vive.Source.Call.given args)).operands.getD []
       let right := (p.args.map (·.name)).filter (!left.contains ·)
       [l] ++ left ++ ["|",r] ++ right ++ ["->",yes,no,no,no,no] := by
   simp [fork,binding,Pair.words,Worker.words,Pair.exits]

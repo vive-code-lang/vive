@@ -37,6 +37,27 @@ def _frame_operands(src):
             src.review(src.offset(line), "omit states from the generated frame operands " + ", ".join(words))
 
 
+def _direct_markers(src):
+    """A direct cut spells its places or explicitly requests zero places."""
+    marker = re.compile(r"with\b[ \t]*")
+    sites = list(src.trace("direct_marker"))
+    for _, row in src.skipped_calls:
+        text = src.text[row[0].start:row[-1].end]
+        site = re.match(r"(?:call(?:\.isolated|\.permit\[.*?\])?|tail)\s+\S+\s+(with)(?:\s|$)", text)
+        if site:
+            args = re.split(r"\s(?:->|else|\?)(?:\s|$)", text[site.end(1):])[0].split()
+            if args[:1] != ["=>"]:
+                sites.append((row[0].start + site.start(1), all(w.startswith("@") for w in args)))
+    for offset, empty in sites:
+        hit = marker.match(src.text, offset)
+        if not hit:
+            src.review(offset, "replace the generated call marker with '-' or list the places directly")
+        elif empty:
+            src.replace(offset, offset + 4, "-")
+        else:
+            src.replace(offset, hit.end(), "")
+
+
 def _empty_frames(src):
     events = src.trace("empty_frame")
     if not events:
@@ -183,6 +204,7 @@ def rewrite(src):
             src.review(offset, f"spell the generated target as {spelling} to retain the draft operation")
     _applications(src)
     _frame_operands(src)
+    _direct_markers(src)
     _empty_frames(src)
     actions = {}
     shared = {(line, name) for line, _, name in local_sites(src, "shared")}
