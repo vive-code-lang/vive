@@ -1481,9 +1481,11 @@ pub fn caller(x:word) -> mask choice count:word
   static marker := b"A\0é\xff"
   static if marker.len == 5 && marker.stride == 1
     Greeting marker
-fn size() -> n:word ! reason:word
-  static marker := b"A\0é\xff"
-  return marker.len
+family Measure k
+  fn {k}() -> n:word ! reason:word
+    static marker := b"\\\"{k}"
+    return marker.len
+instantiate Measure size
 pub fn caller() -> length last blank:word
   static {empty} := ""
   msg := Label::Greeting.message

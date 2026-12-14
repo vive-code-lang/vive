@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Substitution
-import ViveProofs.Text.Scan
+import ViveProofs.Grammar.Lexer.Quotes
+import ViveProofs.Grammar.Lexer.Names
 import ViveProofs.Text.Suffix
 
 /-! VC-018. The template scanner works at UTF-8 byte positions.
@@ -8,6 +9,7 @@ import ViveProofs.Text.Suffix
     Only a complete bound symbol or a braced interpolation changes. -/
 namespace ViveProofs.Diagnostics.Substitution
 open Vive.Surface.Frame.Substitution ViveProofs.Text
+open Grammar.Lexer (identifier)
 
 /-- A header separator introduces a name even when a colon follows it. -/
 theorem header_input (q : Qualifier) (c : Char) (env : Bindings) (name : String)
@@ -19,17 +21,13 @@ theorem header_input (q : Qualifier) (c : Char) (env : Bindings) (name : String)
 
 abbrev Chars := List Char
 
-def identifier (c : Char) := c.isAlphanum || c == '_'
-
-def quoted (q : Char) : Chars → Chars
+def quoted (q : Char) (cs : Chars) (esc := false) : Chars :=
+  match cs with
   | [] => []
   | x :: xs =>
-    if x == q then [x]
-    else if x == '\\' then
-      match xs with
-      | [] => [x]
-      | next :: rest => x :: next :: quoted q rest
-    else x :: quoted q xs
+    if x == '\n' then cs
+    else if x == q && !esc then [x]
+    else x :: quoted q xs (!esc && x == '\\')
 
 structure Segment where
   original : Chars
@@ -76,8 +74,10 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Opt
     else ⟨c::name,none⟩
   else ⟨[c],none⟩
 
-private theorem quoted_prefix (q : Char) (cs : Chars) : quoted q cs <+: cs := by
-  fun_induction quoted <;> rw [quoted.eq_def] <;> simp_all
+private theorem quoted_prefix (q : Char) (cs : Chars) (esc := false) : quoted q cs esc <+: cs := by
+  induction cs generalizing esc with
+  | nil => simp [quoted]
+  | cons x xs ih => rw [quoted]; split <;> (try split) <;> simp [ih]
 
 private theorem hole_split (cs : Chars) : holeName cs ++ cs.drop (holeName cs).length = cs := by
   have pre : holeName cs <+: cs := by
@@ -148,30 +148,34 @@ theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched
     subst c
     exact .braced _ (by assumption)
 
-theorem word (h : Suffix s i cs) : nameEnd s ⟨i⟩ = ⟨i + width (cs.takeWhile identifier)⟩ :=
-  congrArg String.Pos.mk (h.scan (p:=identifier))
+theorem word (h : Suffix s i (c::cs)) :
+    nameAfter s ⟨i⟩ = ⟨i+c.utf8Size + width (cs.takeWhile identifier)⟩ := by
+  let j : Vive.Surface.Lexer.Offset i := ⟨(s.next ⟨i⟩).byteIdx,s.lt_next _⟩
+  apply String.Pos.ext
+  change (Vive.Surface.Lexer.nameEnd s j).val = _
+  rw [(Grammar.Lexer.nameEnd_longest j h.next_tail).2,show j.val = _ from h.next]
 
-theorem quote (q : Char) (h : Suffix s i cs) : quotedEnd s q ⟨i⟩ = ⟨i + width (quoted q cs)⟩ := by
-  cases cs with
-  | nil => rw [quotedEnd.eq_1,dif_neg (by simp [h.empty])]; simp [quoted]
-  | cons c cs =>
-    rw [quotedEnd.eq_1,dif_pos h.inside,h.char,String.next,h.char,shift_pos,quoted.eq_def]
-    by_cases done : c = q
-    · simp [done]
-    simp only [beq_iff_eq,done,ite_false]
-    by_cases esc : c = '\\'
-    · subst c
-      cases cs with
-      | nil =>
-        have tail := h.tail
-        simp [String.atEnd,tail.empty,quoted]
-        rw [quotedEnd.eq_1,dif_neg (by simp)]
-      | cons d ds =>
-        have more := h.tail.inside
-        have go := quote q h.tail.tail
-        simpa [String.atEnd,Nat.not_le_of_lt more,String.next,h.tail.char,Nat.add_assoc] using go
-    · simp [esc,quote q h.tail,Nat.add_assoc]
-termination_by cs.length
+open Vive.Surface.Lexer Grammar.Lexer in
+private theorem quote_stop (q : Quote mark) (i : Offset start) (h : Suffix s i.val cs) (col : Nat) (esc : Bool) :
+    ((quoteEnd s (ascii mark) i col esc).map fun x => x.1.val).getD s.utf8ByteSize =
+      i.val + width (quoted mark cs esc) := by
+  induction cs generalizing i col esc with
+  | nil => rw [quoteEnd,dif_neg (by simp [h.empty])]; simp [quoted,h.empty]
+  | cons c cs ih =>
+    rw [quoteEnd,dif_pos h.inside,h.getByte,quoted]
+    simp only [lead_beq _ q.ascii,lead_beq '\n' (by decide),lead_beq '\\' (by decide)]
+    split
+    · simp [h.size]
+    split
+    · simp [Offset.next,h.next]
+    · rw [ih (i.next s) h.next_tail]
+      simp [Offset.next,h.next,Nat.add_assoc]
+
+theorem quote (q : Grammar.Lexer.Quote c) (h : Suffix s i (c::cs)) :
+    quotedEnd s c ⟨i⟩ = ⟨i + (c.utf8Size + width (quoted c cs))⟩ := by
+  have ok := quote_stop q (Vive.Surface.Lexer.Offset.first i) (h.forward q.ascii) 0 false
+  unfold quotedEnd
+  split <;> simp_all [Vive.Surface.Lexer.Offset.first,String.endPos,q.ascii.size,Nat.add_assoc]
 
 private theorem last (xs : List Char) (i : Nat) :
     String.utf8GetAux xs ⟨i⟩ ⟨i + width xs⟩ = default := by
@@ -193,13 +197,12 @@ private theorem isChar (h : Suffix s i cs) (x : Char) (ok : x ≠ default) :
     simp [peek]; exact Ne.symm ok
   | cons c cs => rw [h.char]; rfl
 
-private theorem hole_end (h : Suffix s i cs) : holeEnd s ⟨i⟩ = ⟨i + width (holeName cs)⟩ := by
-  rw [holeEnd,isChar h '`' (by decide),holeName]
+private theorem hole_end (h : Suffix s i (c::cs)) : holeEnd s ⟨i⟩ = ⟨i+c.utf8Size + width (holeName cs)⟩ := by
+  simp only [holeEnd,show s.next ⟨i⟩ = ⟨i+c.utf8Size⟩ from String.Pos.ext h.next,isChar h.tail '`' (by decide),holeName]
   split
   · rename_i yes
     obtain ⟨rest,rfl⟩ := List.head?_eq_some_iff.mp (beq_iff_eq.mp yes)
-    rw [show s.next ⟨i⟩ = ⟨i + '`'.utf8Size⟩ from String.Pos.ext h.next,quote _ h.tail]
-    simp [Nat.add_assoc]
+    simpa using quote (.inr rfl) h.tail
   · exact word h
 
 private theorem label_eq (h : Suffix s i cs) : labelAt s ⟨i⟩ = label cs := by
@@ -225,7 +228,7 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   have part : Suffix s j (name ++ more) := by rwa [cut] at tail
   have withC : Suffix s i ((c::name) ++ more) := by simpa only [List.cons_append,←cut]
   have next : s.next ⟨i⟩ = ⟨j⟩ := String.Pos.ext input.next
-  have endName : nameEnd s ⟨j⟩ = ⟨j + width name⟩ := word tail
+  have endName : nameAfter s ⟨i⟩ = ⟨j + width name⟩ := word input
   have full : s.extract ⟨i⟩ ⟨j + width name⟩ = String.mk (c::name) := by
     simpa [j,Nat.add_assoc] using withC.extract
   have close := isChar part.advance '}' (by decide)
@@ -235,7 +238,8 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   split
   · simp [Segment.atByte,String.endPos,input.size]
   split
-  · simp [Segment.atByte,quote _ tail,j,Nat.add_assoc]
+  · rename_i mark
+    simp [Segment.atByte,quote (.inl (beq_iff_eq.mp mark)) input,j,Nat.add_assoc]
   by_cases qt : (c == '`') = true
   · obtain ⟨rest,eq⟩ := quoted_prefix c cs
     have text : Suffix s i ((c::quoted c cs) ++ rest) := by simpa [eq]
@@ -246,7 +250,7 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
       simpa using cut_
     have next_ := label_eq text.advance
     simp only [width_cons] at next_
-    simp [Segment.atByte,quote _ tail,j,Nat.add_assoc,spelled,qt,quotedBinding,Text.inside_eq,after_,next_]
+    simp [Segment.atByte,quote (.inr (beq_iff_eq.mp qt)) input,j,Nat.add_assoc,spelled,qt,quotedBinding,Text.inside_eq,after_,next_]
   simp only [Bool.eq_false_iff.mpr qt,Bool.false_or,Bool.false_and,Bool.not_false,Bool.true_and,Bool.false_eq_true,
     ite_false,part.extract,full,isChar part.advance '"' (by decide),label_eq part.advance]
   split
@@ -256,7 +260,7 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   · simp [Segment.atByte,j,name,Nat.add_assoc]
   split
   · have holePart : Suffix s j (holeName cs ++ cs.drop (holeName cs).length) := by rw [hole_split]; exact tail
-    simp only [hole_end tail,holePart.extract,isChar holePart.advance '}' (by decide)]
+    simp only [show holeEnd s ⟨i⟩ = ⟨j + width (holeName cs)⟩ from hole_end input,holePart.extract,isChar holePart.advance '}' (by decide)]
     split
     · rename_i yes
       cases interpolation env (String.mk (holeName cs)) q.embedded <;>

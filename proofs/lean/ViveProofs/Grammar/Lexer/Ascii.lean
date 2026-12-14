@@ -62,6 +62,10 @@ theorem lead_eq (right : Ascii d) : lead c = ascii d ↔ c = d := by
   · intro eq
     rw [eq, right.lead]
 
+theorem lead_beq (d : Char) (hd : Ascii d) : (lead c == ascii d) = (c == d) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq,lead_eq hd]
+
 theorem lead_between (lo : Ascii a) (hi : Ascii b) :
     ascii a ≤ lead c ∧ lead c ≤ ascii b ↔ a ≤ c ∧ c ≤ b := by
   change (ascii a).toNat ≤ (lead c).toNat ∧ (lead c).toNat ≤ (ascii b).toNat ↔

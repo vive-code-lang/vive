@@ -129,12 +129,9 @@ private theorem bytes (h : Suffix s i (xs ++ ys)) (stop : j = i + width xs)
         change ¬ (Text.lead c).toNat ≥ 128
         rw [small.lead,small.value]
         exact Nat.not_le_of_gt small
-      have eq (m : Char) (hm : Ascii m) : (Text.lead c == ascii m) = (c == m) := by
-        apply Bool.eq_iff_iff.mpr
-        simpa only [beq_iff_eq] using lead_eq hm (c := c)
       simp only [countPlain,small,not_true_eq_false,low,decide_false,Bool.false_or,
-        eq '"' (by decide),eq '`' (by decide),eq '#' (by decide),eq '/' (by decide),
-        eq '(' (by decide),eq ')' (by decide)]
+        lead_beq '"' (by decide),lead_beq '`' (by decide),lead_beq '#' (by decide),lead_beq '/' (by decide),
+        lead_beq '(' (by decide),lead_beq ')' (by decide)]
       have t : Suffix s (i+1) (cs ++ ys) := by simpa [small.size] using here.tail
       have end_ : j = i+1 + width cs := by simpa [small.size,Nat.add_assoc] using stop
       split

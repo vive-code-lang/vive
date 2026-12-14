@@ -105,10 +105,7 @@ theorem quoteEnd_spec (q : Quote mark) (i : Offset start) (h : Suffix s i.val cs
   | cons c cs ih =>
     rw [quoteEnd, dif_pos h.inside, h.getByte]
     dsimp only
-    have slash : (lead c == ascii '\\') = (c == '\\') := by
-      apply Bool.eq_iff_iff.mpr
-      simp only [beq_iff_eq, lead_eq (d := '\\') (by decide)]
-    simp only [slash, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq,
+    simp only [lead_beq '\\' (by decide), Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq,
       lead_eq (d := '\n') (by decide), lead_eq q.ascii]
     split
     · rename_i lf

@@ -3,7 +3,6 @@ import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.LocalSyntax
-import Vive.Text.Scan
 
 namespace Vive.Surface.Frame
 
@@ -76,42 +75,22 @@ def spelling (embedded : Bool) (v : String) :=
 def interpolation (env : Bindings) (name : String) (embedded := true) : Option String :=
   (env["{" ++ name ++ "}"]? <|> Family.explicit? env name).map (spelling embedded)
 
-def nameEnd (s : String) (i : String.Pos) : String.Pos :=
-  ⟨Vive.Text.scan s (fun c => c.isAlphanum || c == '_') i.byteIdx⟩
+/-- Scan the identifier tail after a name character, digit or opening brace. -/
+@[inline] def nameAfter (s : String) (i : String.Pos) : String.Pos :=
+  ⟨(Lexer.nameEnd s ⟨(s.next i).byteIdx,s.lt_next i⟩).val⟩
 
+/-- Start at the opening quote. An unterminated token has no more bindings. -/
 def quotedEnd (s : String) (q : Char) (i : String.Pos) : String.Pos :=
-  if _h : i.byteIdx < s.utf8ByteSize then
-    let c := s.get i
-    let j := s.next i
-    if c == q then j
-    else if c == '\\' && !s.atEnd j then quotedEnd s q (s.next j)
-    else quotedEnd s q j
-  else i
-termination_by s.utf8ByteSize - i.byteIdx
-decreasing_by
-  · exact Nat.sub_lt_sub_left _h (Nat.lt_trans (s.lt_next i) (s.lt_next _))
-  · exact Nat.sub_lt_sub_left _h (s.lt_next i)
+  match Lexer.quoteEnd s (Lexer.ascii q) (Lexer.Offset.first i.byteIdx) 0 false with
+  | some (stop,_) => ⟨stop.val⟩
+  | none => s.endPos
 
-theorem nameEnd_forward (s : String) (i : String.Pos) : i.byteIdx ≤ (nameEnd s i).byteIdx := by
-  cases i; simp only [nameEnd]
-  fun_induction Vive.Text.scan <;> rw [Vive.Text.scan] <;> simp_all
-  exact Nat.le_trans (Nat.le_of_lt (s.lt_next _)) (by assumption)
-
-private theorem quotedEnd_forward (s : String) (q : Char) (i : String.Pos) :
-    i.byteIdx ≤ (quotedEnd s q i).byteIdx := by
-  fun_induction quotedEnd <;> rw [quotedEnd.eq_1] <;> simp_all +zetaDelta only [ite_false,ite_true,dite_false,dite_true,Bool.false_eq_true,Nat.le_refl]
-  · exact Nat.le_of_lt (s.lt_next _)
-  · exact Nat.le_trans (Nat.le_of_lt (Nat.lt_trans (s.lt_next _) (s.lt_next _))) (by assumption)
-  · exact Nat.le_trans (Nat.le_of_lt (s.lt_next _)) (by assumption)
+theorem nameAfter_forward (s : String) (i : String.Pos) : i.byteIdx < (nameAfter s i).byteIdx :=
+  (Lexer.nameEnd s ⟨(s.next i).byteIdx,s.lt_next i⟩).property
 
 def holeEnd (s : String) (i : String.Pos) :=
-  if s.get i == '`' then quotedEnd s '`' (s.next i) else nameEnd s i
-
-private theorem hole_forward (s : String) (i : String.Pos) : i.byteIdx ≤ (holeEnd s i).byteIdx := by
-  unfold holeEnd
-  split
-  · exact Nat.le_trans (Nat.le_of_lt (s.lt_next i)) (quotedEnd_forward ..)
-  · exact nameEnd_forward ..
+  let j := s.next i
+  if s.get j == '`' then quotedEnd s '`' j else nameAfter s i
 
 structure Step where
   stop : String.Pos
@@ -125,10 +104,10 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
   let c := s.get i
   let j := s.next i
   if c == '#' || (c == '/' && s.get j == '/') then {stop := s.endPos}
-  else if c == '"' then {stop := quotedEnd s c j}
+  else if c == '"' then {stop := quotedEnd s c i}
   else if c == '`' || c.isAlpha || c == '_' then
     let quoted := c == '`'
-    let stop := if quoted then quotedEnd s c j else nameEnd s j
+    let stop := if quoted then quotedEnd s c i else nameAfter s i
     let key := s.extract i stop
     let name := if quoted && (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then Identifier.inside key else key
     if !quoted && (name == "b" || name == "be") && s.get stop == '"' then {stop}
@@ -136,9 +115,9 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
       let remaining := s.utf8ByteSize-i.byteIdx
       let label := fun _ => label?.any (· == remaining) || labelAt s stop
       ⟨stop, (q.binding? env name label locals remaining s).map (fun v => (key.length,v))⟩
-  else if c.isDigit then {stop := nameEnd s j}
+  else if c.isDigit then {stop := nameAfter s i}
   else if c == '{' then
-    let stop := holeEnd s j
+    let stop := holeEnd s i
     let name := s.extract j stop
     if s.get stop == '}' then
       match interpolation env name q.embedded with
@@ -150,10 +129,20 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
 private theorem forward (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier)
     (h : i.byteIdx < s.utf8ByteSize) : i.byteIdx < (step s env i q locals label?).stop.byteIdx := by
   have one := s.lt_next i
-  have word := nameEnd_forward s (s.next i)
-  have hole := hole_forward s (s.next i)
-  have bracket := s.lt_next (holeEnd s (s.next i))
-  have quote := quotedEnd_forward s (s.get i) (s.next i)
+  have word := nameAfter_forward s i
+  have bound (mark : Char) (j : String.Pos) (le : i.byteIdx ≤ j.byteIdx) :
+      i.byteIdx < (quotedEnd s mark j).byteIdx := by
+    unfold quotedEnd
+    split
+    · next stop _ _ => exact Nat.lt_of_le_of_lt le stop.property
+    · exact h
+  have hole : i.byteIdx < (holeEnd s i).byteIdx := by
+    simp only [holeEnd]
+    split
+    · exact bound _ _ (Nat.le_of_lt one)
+    · exact word
+  have bracket := s.lt_next (holeEnd s i)
+  have quote := bound (s.get i) i (Nat.le_refl _)
   simp only [step]
   repeat' first | split | exact h | (dsimp only; omega)
 

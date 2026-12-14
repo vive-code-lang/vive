@@ -1,13 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Render
-import ViveProofs.Grammar.Identifier
-import ViveProofs.Diagnostics.Substitution.Tokens
+import ViveProofs.Grammar.Lexer.Names
 
 /-! In explicitly interpolated assembly the only placeholder is
     a complete braced ASCII identifier. Braces enclosing other
     text remain ordinary characters. -/
 namespace ViveProofs.Parser.Family
-open Diagnostics.Substitution (identifier)
+open Grammar.Lexer (identifier identifier_iff)
 open Grammar.Lexical (Name name_iff)
 
 namespace Assembly
@@ -25,13 +23,8 @@ def probe : List Char → Option String
 private theorem chars {name : String} (h : Name name) : ∀ c ∈ name.toList, identifier c := by
   rcases name with ⟨_ | ⟨c,cs⟩⟩
   · contradiction
-  · have first := (Grammar.Lexical.initial_iff c).mpr h.1
-    have tail := h.2
-    intro a m
-    rcases List.mem_cons.mp m with rfl | mem
-    · rcases Bool.or_eq_true_iff.mp first with f | f <;> simp [identifier,Char.isAlphanum,f]
-    · have more := (Grammar.Lexical.subsequent_iff a false).mpr (tail a mem)
-      simpa [identifier] using more
+  · exact List.forall_mem_cons.mpr ⟨(identifier_iff c).mpr (.inl h.1),
+      fun x m => (identifier_iff x).mpr (h.2 x m)⟩
 
 theorem probe_iff : probe input = some name ↔ ∃ rest, Hole input name rest := by
   constructor

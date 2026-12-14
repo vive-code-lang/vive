@@ -15,9 +15,9 @@ namespace Assembly
 def parameter? (source : String) (pos : String.Pos) : Option (String × String.Pos) :=
   if source.get pos != '{' then none else
     let start := source.next pos
-    let stop := Substitution.nameEnd source start
-    let name := source.extract start stop
-    if source.get stop == '}' && Identifier.valid name then some (name,source.next stop) else none
+    let stop := Substitution.nameAfter source pos
+    if source.get stop == '}' && Lexer.letter (Lexer.byteAt source start.byteIdx) then
+      some (source.extract start stop,source.next stop) else none
 
 /-- A staged literal substitutes a whole braced name only if it is bound.
     An explicit GNU template still requires each such name to be bound. -/
@@ -25,9 +25,8 @@ def reference? (source : String) (pos : String.Pos) (env : Bindings) (literal : 
   (parameter? source pos).filter fun name => !literal || (Substitution.interpolation env name.1).isSome
 
 private theorem forward (h : parameter? source pos = some (name,stop)) : pos.byteIdx < stop.byteIdx := by
-  have := source.lt_next pos
-  have := Substitution.nameEnd_forward source (source.next pos)
-  have := source.lt_next (Substitution.nameEnd source (source.next pos))
+  have := Substitution.nameAfter_forward source pos
+  have := source.lt_next (Substitution.nameAfter source pos)
   unfold parameter? at h
   split at h
   · cases h
