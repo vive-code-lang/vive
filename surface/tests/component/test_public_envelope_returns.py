@@ -47,7 +47,7 @@ class PublicEnvelopeReturns(unittest.TestCase):
     def test_a_later_argument_can_refuse_before_the_owner_moves(self):
         source = SOURCE.read_text()
         for old, new, reason in [
-            ("      invoke p.discard(returned) either", "", "different ownership states"),
+            ("      invoke p.discard(returned) either", "", "'returned' must be vacant"),
             ("p.finish(move returned, 0, post)", "p.finish(move report, 0, post)", "not definitely live"),
             ("p.relay(move report, gate)", "p.relay(report, gate)", "take report:WriteState.*Pass 'move report'"),
         ]:

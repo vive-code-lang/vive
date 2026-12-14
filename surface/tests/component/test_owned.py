@@ -60,7 +60,7 @@ fn consume(take owner:ExitResource):bool
             ('owner: move owner', 'owner: owner', "Pass 'move owner'"),
             ('read(edit owner)?', 'read(move owner)?', "Pass 'edit owner'"),
             ('host.finish_resource(owner, ignored)', 'host.read_resource(owner, ignored)',
-             'vacant on another'),
+             "'owner' must be vacant"),
         ]:
             with self.subTest(new=new), self.assertRaisesRegex(Diagnostic, reason):
                 check(PROGRAM.replace(old, new))
