@@ -28,7 +28,8 @@ private theorem prefix_iff (s : String) : s.startsWith "__" = true ↔ ['_','_']
 theorem identifier_iff : identifier s = true ↔
     CType.parse? s = none ∧ s ∉ reserved ∧ ¬ ['_','_'] <+: s.toList := by
   rw [←prefix_iff]
-  simp [identifier,and_assoc]
+  change ((CType.parse? s).isNone && !reserved.contains s && !s.startsWith "__") = true ↔ _
+  simp [and_assoc]
 
 def numbered? (s : String) := stems.any fun stem =>
   (s.toList.take stem.toList.length == stem.toList) &&
