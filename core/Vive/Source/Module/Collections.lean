@@ -108,7 +108,13 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
   let mut issued := {}
   unless pending.isEmpty do
     let original := Analysis.toMapArray files.inventories id
-    for component in files.importOrder do
+    let standalone := files.owners.isEmpty && files.moduleExports.isEmpty
+    let groups := files.importOrder
+    let plans := Thunk.mk fun _ => files.importPlan.byBatch groups
+    let entry := files.texts.head?.map Prod.fst
+    let mut refresh := false
+    for component in groups do
+      if refresh then bound := bound.bindGroup plans component symbol
       let mut changes := #[]
       for file in component do
         let some src := pending[file]? | continue
@@ -121,7 +127,11 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
       for (file,e,data) in changes do
         issued := issued.insert file (issuedDeclarations e data)
         unless original[file]?.any data.sameNames do updated := updated.push (file,data)
-      bound ← bound.bindData symbol updated
+      if !updated.isEmpty then
+        -- A shared package or new entry types can affect every source scope.
+        refresh := standalone && !updated.any (fun e => some e.1 == entry)
+        if refresh then bound := bound.bindGroup plans component symbol updated
+        else bound ← bound.bindData symbol updated
       let names := bound.names
       index := index.map fun scope => changes.foldl (init := scope) fun acc (file,e,declared) =>
         let data := readCatalog file declared.catalog (names.getD file {}) e

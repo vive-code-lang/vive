@@ -48,4 +48,57 @@ theorem ordered_batches : (importBatches graph groups).flatten = groups ∧
   | nil => simp [importBatches]
   | cons g gs => simpa [importBatches,Valid] using aux gs (.ofList g) [g] [] (singleton g) (by simp [Valid]) (by simp)
 
+/-- Re-exports inside a batch keep exactly the order chosen by the import plan. -/
+theorem forwarding (p : ImportPlan) (groups : List (List String)) (batch : String) :
+    let ids := Std.HashMap.ofList (groups.flatMap fun g => g.map fun file => (file,g.head!))
+    ((p.byBatch groups).getD batch {}).forwarding.toList =
+      p.forwarding.toList.filter fun item => ids.getD item.1 item.1 == batch := by
+  let ids := Std.HashMap.ofList (groups.flatMap fun g => g.map fun file => (file,g.head!))
+  let add := fun (m : Std.HashMap String ImportPlan) (item : String × Selection) =>
+    m.alter (ids.getD item.1 item.1) fun old => some {forwarding := (old.getD {}).forwarding.push item}
+  have filter_ (xs : List (String × Selection)) (init : Std.HashMap String ImportPlan) :
+      ((xs.foldl add init).getD batch {}).forwarding.toList =
+        (init.getD batch {}).forwarding.toList ++ xs.filter (fun item => ids.getD item.1 item.1 == batch) := by
+    induction xs generalizing init with
+    | nil => simp
+    | cons x xs ih =>
+      rw [List.foldl_cons,ih]
+      dsimp only [add]
+      rw [Std.HashMap.getD_alter]
+      by_cases in_ : ids.getD x.1 x.1 = batch
+      · simp [in_,←Std.HashMap.getD_eq_getD_getElem?,List.append_assoc]
+      · simp [in_]
+  unfold ImportPlan.byBatch
+  split
+  · rename_i empty
+    simp [Array.isEmpty_iff.mp empty]
+  · rw [←Array.foldl_toList]
+    simpa [ids,add] using filter_ p.forwarding.toList {}
+
+private theorem fold_eq {xs : List α} {a b : β → α → β}
+    (same : ∀ x ∈ xs, ∀ acc, a acc x = b acc x) (init : β) : xs.foldl a init = xs.foldl b init := by
+  induction xs generalizing init with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.foldl_cons,same x (.head _) init]
+    exact ih (fun y hit => same y (.tail _ hit)) _
+
+/-- Changing unrelated publications cannot alter a file's resolved names. -/
+theorem same_scope (s : ImportScope) (a b : ExportIndex)
+    (aliases : ∀ p ∈ s.qualifiers.toList, a.getD p.2 {} = b.getD p.2 {})
+    (selected : ∀ d ∈ s.selected.toList, a.getD d.source {} = b.getD d.source {}) :
+    s.names a initial own direct entry = s.names b initial own direct entry := by
+  have bound : s.bind a initial = s.bind b initial := by
+    unfold ImportScope.bind
+    simp only [Std.HashMap.fold_eq_foldl_toList,←Array.foldl_toList]
+    apply Eq.trans (fold_eq (b:=fun acc d => acc.select (b.getD d.source {}) d.name d.local_) ?_ _)
+    · congr 1
+      apply fold_eq
+      intro p hit acc
+      rw [aliases p hit]
+    · intro d hit acc
+      rw [selected d hit]
+  unfold ImportScope.names
+  rw [bound]
+
 end ViveProofs.CoreSyntax.Import

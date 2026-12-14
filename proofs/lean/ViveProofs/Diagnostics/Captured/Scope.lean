@@ -91,6 +91,9 @@ theorem Published.trans (one : Published a b) (two : Published b c) : Published 
   obtain ⟨_,_,_,rfl⟩ := two
   exact ⟨_,_,_,rfl⟩
 
+theorem grouped (files : Files) (plans group symbol changes) :
+    Published files (files.bindGroup plans group symbol changes) := ⟨_,_,_,rfl⟩
+
 /-- Dependency components commit their generated names in order. -/
 theorem generated (ok : Files.expandHeaders start templates codes symbol = .ok out) :
     Published start out.files := by
@@ -98,18 +101,30 @@ theorem generated (ok : Files.expandHeaders start templates codes symbol = .ok o
   dsimp only at ok
   split at ok
   · cases Except.ok.inj ok; exact .refl _
-  obtain ⟨⟨fs,cat,_,prepared⟩,run,ok⟩ := bind_ok ok
+  obtain ⟨⟨fs,cat,_,prepared,_⟩,run,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   refine forIn_inv run (fun x => Published start x.1) (.refl _) ?_
-  rintro _ _ ⟨prev,idx,issued,known⟩ b kept step
-  obtain ⟨⟨changes,_⟩,_,step⟩ := bind_ok step
-  simp only [pure_bind] at step
+  rintro group _ ⟨prev,idx,issued,known,refresh⟩ b kept step
+  let plans := Thunk.mk fun _ => start.importPlan.byBatch start.importOrder
+  have fresh := kept.trans (grouped prev plans group symbol #[])
+  dsimp only at step
   split at step
-  · cases Except.ok.inj step; exact kept
-  obtain ⟨⟨_,_⟩,_,step⟩ := bind_ok step
-  obtain ⟨_,export_,step⟩ := bind_ok step
-  cases Except.ok.inj step
-  exact kept.trans (published_data export_)
+  all_goals
+    simp only [pure_bind] at step
+    obtain ⟨⟨changes,_⟩,_,step⟩ := bind_ok step
+    split at step
+    · cases Except.ok.inj step; assumption
+    obtain ⟨⟨_,updated⟩,_,step⟩ := bind_ok step
+    dsimp only at step
+    split at step
+    · split at step
+      · cases Except.ok.inj step
+        apply Published.trans _ (grouped _ plans group symbol updated)
+        assumption
+      · obtain ⟨_,export_,step⟩ := bind_ok step
+        cases Except.ok.inj step
+        exact Published.trans (by assumption) (published_data export_)
+    · cases Except.ok.inj step; assumption
 
 theorem planned (ok : Files.planHeaders start callers templates codes types symbol = .ok plan) :
     Published start plan.files := by

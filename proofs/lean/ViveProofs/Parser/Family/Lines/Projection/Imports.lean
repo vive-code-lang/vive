@@ -88,6 +88,19 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
   · exact known _ _ (by assumption)
   · exact ⟨at_,⟨bound,idx,library,rfl⟩,rfl⟩
 
+private theorem generatedBooks (names : HashMap String FileNames)
+    (changes : Array (String × Vive.Surface.Frame.Expansion × Vive.Source.LocalNames.Inventory)) (known : Books codes) :
+    Books (changes.foldl (init := codes) fun acc (file,e,declared) =>
+      let data := readCatalog file declared.catalog (names.getD file {}) e
+      {acc with direct := acc.direct.insertMany data.direct, staticTables := acc.staticTables.insertMany data.staticTables}) := by
+  rw [←Array.foldl_toList]
+  apply List.foldlRecOn (motive := Books)
+  · exact known
+  · rintro acc got ⟨owner,image,declared⟩ _
+    exact overlay got literal
+
+attribute [local irreducible] Files.bindGroup Files.bindData
+
 /-- Each imported alias denotes a selected group of single-line member words.
     Cyclic peers share the previous component's index. -/
 theorem declarationCodes (ok : Files.expandHeaders files templates external symbol = .ok out)
@@ -108,36 +121,36 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
   split at ok
   · cases Except.ok.inj ok
     exact ⟨literals,finish none_ literals _⟩
-  obtain ⟨⟨fs,cat,_,rows⟩,run,ok⟩ := bind_ok ok
+  obtain ⟨⟨fs,cat,_,rows,_⟩,run,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   have checked : Books cat.get ∧ Prepared files templates rows := by
-    refine forIn_inv run (fun x => Books x.2.1.get ∧ Prepared files templates x.2.2.2) ⟨literals,none_⟩ ?_
-    rintro group _ ⟨prev,idx,issued,known⟩ next ⟨books,inputs⟩ step
-    obtain ⟨⟨changes,saved⟩,scan,step⟩ := bind_ok step
-    have kept : Prepared files templates saved := by
-      refine forIn_inv scan (fun x => Prepared files templates x.2) inputs ?_
-      rintro file _ ⟨updates,pre⟩ after_ inv read
-      dsimp only at read
-      split at read
-      · rename_i src found
-        have listed_ := (listed (m := {}) found).resolve_right (by simp)
-        have present := (List.mem_filter.mp listed_).1
-        split at read <;> cases Except.ok.inj read <;>
-          exact inv.add ⟨present,⟨prev,idx,books,rfl⟩,rfl⟩
-      · cases Except.ok.inj read; exact inv
-    simp only [pure_bind] at step
+    refine forIn_inv run (fun x => Books x.2.1.get ∧ Prepared files templates x.2.2.2.1) ⟨literals,none_⟩ ?_
+    rintro group _ ⟨prev,idx,issued,known,refresh⟩ next ⟨books,inputs⟩ step
+    dsimp only at step
     split at step
-    · cases Except.ok.inj step; exact ⟨books,kept⟩
-    obtain ⟨⟨_,_⟩,_,step⟩ := bind_ok step
-    obtain ⟨bound,_,step⟩ := bind_ok step
-    cases Except.ok.inj step
-    refine ⟨?_,kept⟩
-    change Books (changes.foldl _ idx.get)
-    rw [←Array.foldl_toList]
-    apply List.foldlRecOn (motive := Books)
-    · exact books
-    · rintro acc got ⟨owner,image,declared⟩ _
-      exact overlay got literal
+    all_goals
+      simp only [pure_bind] at step
+      obtain ⟨⟨changes,saved⟩,scan,step⟩ := bind_ok step
+      have kept : Prepared files templates saved := by
+        refine forIn_inv scan (fun x => Prepared files templates x.2) inputs ?_
+        rintro file _ ⟨updates,pre⟩ after_ inv read
+        dsimp only at read
+        split at read
+        · rename_i src found
+          have listed_ := (listed (m := {}) found).resolve_right (by simp)
+          have present := (List.mem_filter.mp listed_).1
+          split at read <;> cases Except.ok.inj read <;>
+            exact inv.add ⟨present,⟨_,idx,books,rfl⟩,rfl⟩
+        · cases Except.ok.inj read; exact inv
+      simp only [pure_bind] at step
+      split at step
+      · cases Except.ok.inj step; exact ⟨books,kept⟩
+      obtain ⟨⟨_,_⟩,_,step⟩ := bind_ok step
+      dsimp only at step
+      split at step <;> try split at step
+      all_goals
+        first | cases Except.ok.inj step | obtain ⟨bound,_,step⟩ := bind_ok step; cases Except.ok.inj step
+        exact ⟨generatedBooks _ changes books,kept⟩
   exact ⟨checked.1,finish checked.2 checked.1 _⟩
 
 end ViveProofs.Parser.Family.Lines.Projection

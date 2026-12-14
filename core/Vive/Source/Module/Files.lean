@@ -137,6 +137,12 @@ def siblingScopes {α : Type} (owners : Symbols) (view : String → α) : Analys
     if seen.contains n then seen else seen.insert n ⟨view n,rfl⟩
   ⟨fun n => match cache.get? n with | some hit => hit.val | none => view n⟩
 
+def ImportScope.names (scope : ImportScope) (units : ExportIndex) (initial own published : FileExports)
+    (entryTypes : Symbols) : FileNames :=
+  let lexical := (scope.bind units initial).merge own
+  let bindings := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
+  {toFileExports := {lexical with imports := scope.labels},types := {bindings,entryTypes},own,published}
+
 /-- Concatenate published declarations of sibling files before resolving
     re-exports. Private interface members are visible only to siblings. -/
 def Files.bindExports (files : Files) (declarations published : ExportIndex)
@@ -184,12 +190,10 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     let (public_,shared,initial) := scopes.get owner
     let own := declarations.getD file {}
     let scope := files.importPlan.scopes.getD file {}
-    let lexical := (scope.bind units initial).merge own
+    let current := scope.names units initial own (published.getD file {}) (if entry == some file then {} else entryTypes)
     if let some calls := complete then
-      scope.check units file owner shared own lexical fun key => (calls.byteDeclaration? key).isSome
-    let bindings := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
-    let types : Surface.Frame.TypeNames := {bindings, entryTypes := if entry == some file then {} else entryTypes}
-    names := names.insert file ({toFileExports := {lexical with imports := scope.labels},types,own,published := published.getD file {}} : FileNames)
+      scope.check units file owner shared own current.toFileExports fun key => (calls.byteDeclaration? key).isSome
+    names := names.insert file current
     exports := exports.insert file public_
     if files.owners.contains file then moduleExports := moduleExports.insert owner public_
   return {files with names,exports,moduleExports}
@@ -294,5 +298,31 @@ def Files.templateScopes (files : Files) (available : FamilyMap)
     let own := available.getD file {}
     let direct := (scopes.getD file {}).filter fun name _ => !own.contains name
     {direct,definitions}⟩
+
+/-- Keep the original order of re-exports inside each dependency batch. -/
+def ImportPlan.byBatch (p : ImportPlan) (groups : List (List String)) : Std.HashMap String ImportPlan :=
+  if p.forwarding.isEmpty then {} else
+  let ids := Std.HashMap.ofList (groups.flatMap fun g => g.map (fun file => (file,g.head!)))
+  p.forwarding.foldl (init := {}) fun map item => map.alter (ids.getD item.1 item.1) fun old =>
+    some {forwarding := (old.getD {}).forwarding.push item}
+
+/-- Bind the current batch against earlier publications. When any member
+    generates declarations, cyclic peers also see their new public names. -/
+def Files.bindGroup (files : Files) (plans : Thunk (Std.HashMap String ImportPlan)) (group : List String)
+    (symbol : String → String → String) (changes : Array (String × LocalNames.Inventory) := #[]) : Files := Id.run do
+  let mut names := files.names
+  for (file,data) in changes do
+    let (own,published) := files.dataExports symbol file data
+    names := names.alter file fun old => some {old.getD {} with own,published}
+  let mut units := files.exports
+  for file in group do units := units.insert file (names.getD file {}).published
+  let exports := (plans.get.getD group.head! {}).publish units
+  for file in group do
+    let before := names.getD file {}
+    let scope := files.importPlan.scopes.getD file {}
+    let shared := if files.interfaces.contains file then before.published.merge before.own else before.published
+    let initial := (exports.getD file {}).merge shared
+    names := names.insert file (scope.names exports initial before.own before.published before.types.entryTypes)
+  return {files with names,exports}
 
 end Vive.Source
