@@ -2,7 +2,7 @@ import std.slice_split_mut (MutableSplitEnds, MutableSplitLimit, SliceSplitMut, 
 import std.slice_chunk_by_mut (SliceChunkByMut, chunk_mut_together, slice_chunk_by_mut, slice_chunk_by_mut_close, slice_chunk_by_mut_next, slice_chunk_by_mut_next_back)
 import std.slice_edit (edit_mut_item)
 import std.slice_chunks_mut (visit_mut_chunk)
-import "borrowed_groups.vive" (visit_group_window)
+import cursors (visit_group_window)
 import std.slice_take_mut (SliceOneSided, SliceTakeMut, slice_range_from, slice_range_to, slice_range_to_inclusive, slice_split_off_first_mut, slice_split_off_last_mut, slice_split_off_mut, slice_take_mut, slice_take_mut_close, slice_take_mut_len)
 
 extern c proc meter = rotation_meter in active:word ok = err =

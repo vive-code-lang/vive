@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.slice_take_mut (SliceTakeMut, SliceOneSided, slice_range_from, slice_range_to, slice_range_to_inclusive, slice_split_off_first_mut, slice_split_off_last_mut, slice_split_off_mut)
+import std.slice_split_mut (MutableSplitEnds, MutableSplitLimit, SliceSplitMut, slice_rsplit_mut, slice_rsplitn_mut, slice_split_inclusive_mut, slice_split_mut, slice_splitn_mut)
+import std.slice_chunk_by_mut (slice_chunk_by_mut_visit, slice_chunk_by_mut_visit_back)
+
+places: word
+signature edit: policy:P visitor:V
+
+fn visit_window<P,T,V> edit child suffix:mutslice<T>, policy visitor back
+  if back == 0 then invoke slice_chunk_by_mut_visit .. ?
+  else invoke slice_chunk_by_mut_visit_back .. ?
+
+fn window_tail<P,T,V> edit prefix tail:mutslice<T>, size policy visitor back
+  split.call visit_window<P,T,V> tail size policy visitor back ?
+
+pub fn visit_group_window<P,T,V> edit data:buffer<T>, policy visitor, val first end, back
+  size := end -% first
+  split.call window_tail<P,T,V> data first size policy visitor back ?
+
+pub fragment OpenEnds syntax P syntax T syntax data syntax policy syntax kind syntax iter
+  let iter:SliceSplitMut<P,T,MutableSplitEnds>
+  if kind == 0 then invoke slice_split_mut data policy iter ?
+  else if kind == 1 then invoke slice_rsplit_mut data policy iter ?
+  else invoke slice_split_inclusive_mut data policy iter ?
+
+pub fragment OpenBounded syntax P syntax T syntax data syntax policy syntax kind syntax limit syntax iter
+  let iter:SliceSplitMut<P,T,MutableSplitLimit>
+  if kind == 3 then invoke slice_splitn_mut data policy limit iter ?
+  else invoke slice_rsplitn_mut data policy limit iter ?
+
+# The low three bits of a trace command select a range or one end.
+pub fn take_edge<T,V> edit cursor:SliceTakeMut<T>, visitor, val op at
+  if op < 3
+    let range:SliceOneSided
+    if op == 0 then range = slice_range_to(at)?
+    else if op == 1 then range = slice_range_to_inclusive(at)?
+    else range = slice_range_from(at)?
+    slice_split_off_mut(edit cursor, move range, edit visitor)?
+  else if op == 3
+    slice_split_off_first_mut(edit cursor, edit visitor)?
+  else
+    slice_split_off_last_mut(edit cursor, edit visitor)?
