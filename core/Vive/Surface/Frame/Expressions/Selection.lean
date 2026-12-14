@@ -110,8 +110,7 @@ private def Evaluator.readPath (eval : Evaluator) (e : Expr) (path : IndexedPath
   if (← lastInputEdit path.steps IndexedStep.index (editsStorage true e)) == 0 then
     if view then
       let place ← resolvePlace (e.site.token "[") path.base
-      let root := String.intercalate "." (place.root :: place.fields)
-      accessView e.site root path.ty path.steps (fun _ idx => eval.coordinateInput idx) .read out
+      accessView e.site place.path path.ty path.steps (fun _ idx => eval.coordinateInput idx) .read out
     else
       let (place,loans) ← residentPlace e path eval.coordinateInput
       if place.fields.isEmpty then emit e.site ["dup",out,place.root]
@@ -207,9 +206,8 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let ty := calls.spelling window
   let projection ← byteProjection? parent
   let input := (projection.map Prod.fst).getD parent
-  let src ← if let some path ← sharedSequence? input ty eval.coordinateInput then pure path else do
-    let place ← resolvePlace token input
-    pure (".".intercalate (place.root :: place.fields))
+  let src ← if let some path ← sharedSequence? input ty eval.coordinateInput (window := true) then pure path
+    else Place.path <$> resolvePlace token input
   let storage ← if projection.isSome then declaredByteType? input else pure (some source)
   let op := Callables.projectedWindow storage op
   let child := storage.bind Core.ExclusiveSlices.element?

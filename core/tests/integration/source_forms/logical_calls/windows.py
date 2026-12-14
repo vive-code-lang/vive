@@ -619,6 +619,27 @@ pub fn caller(a b:word):word
                 [(1, 3), (2, 2), (3, 2), (1, 5)]] == [14, 99, 99, 99]
         self.check_framed("sourceOwnership")
 
+    def test_window_checks_each_row_before_its_next_index(self):
+        source = """record Row data:word[3] derive copy forget
+record Box cells:Row[2] derive copy forget
+fn tick(edit pos:word, j:word):word
+  pos++
+  return j
+fn read(src:slice<word>):word => src[1]
+pub fn caller(i j:word):word
+  rows:Box[2] := ..0
+  rows[0].cells[0].data[1] = 7
+  pos := i
+  on fail return pos
+  part:slice<word> := rows[pos].cells[tick(edit pos, j)?].data[0,2]
+  x := part[1]
+  y := read(rows[i].cells[word(j)].data[..])?
+  return pos + x + y
+"""
+        fn = self.export(source, [WORD, WORD])
+        self.check_framed()
+        assert [observe(fn, i, j)[0] for i, j in ((0, 0), (0, 2), (2, 0))] == [15, 1, 2]
+
     def test_partition_indexed_octets_across_an_edit(self):
         source = """pub record Row repr C data:u8[5] derive copy forget
 fn advance(edit i:word):word

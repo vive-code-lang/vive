@@ -4524,6 +4524,10 @@ reads a 16-bit field in the selected byte order.
 The window keeps the element type. For example, if `xs` holds
 typed octets, write `word(xs[first..stop][i])` for word arithmetic.
 
+`rows[pos].cells[next(edit pos)?].data[..]` borrows the selected array.
+If `pos` is out of range, `next` never runs. A later argument cannot
+replace the borrowed row. [Window example](../core/tests/integration/source_forms/logical_calls/windows.py)
+
 For a word span `xs` and an owner `box`, write
 `using part := if mode == 0 then xs else box[start..]`. The first arm
 borrows all of `xs`. Only the second arm checks `start`.

@@ -20,6 +20,8 @@ structure Place where
   root : String
   fields : List String
 
+@[inline] def Place.path (p : Place) := ".".intercalate (p.root :: p.fields)
+
 def placeToken (t : Token) (arg : Expr) : Compile Token := do
   let some (base,fields) := placePath arg | problem t "expected an addressable place"
   return {base with text := ".".intercalate (base.text :: fields)}
@@ -235,7 +237,7 @@ def ArrayWindow.openView (window : ArrayWindow) (site : Site) (index : Expr → 
   let out ← dest.elim (freshSlot (calls.spelling ty)) pure
   let place ← resolvePlace (site.token "[") window.path.base
   captureUse place.root (if mutable then .edit else .read)
-  accessView site (".".intercalate (place.root :: place.fields)) (calls.spelling window.elem) window.path.steps
+  accessView site place.path (calls.spelling window.elem) window.path.steps
     (fun _ i => index i) (.project mutable) out
   return out
 
@@ -294,24 +296,24 @@ def borrowedPath? (t : Token) (e : Expr) (known : Option IndexedPath := none) : 
   return some path
 
 def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String)
-    (selected : Option IndexedPath := none) : Compile (Option String) := do
+    (selected : Option IndexedPath := none) (window := false) : Compile (Option String) := do
   unless (e matches .field .. | .index ..) &&
       ((← get).calls.storageType? formal).any (fun dst => dst.byteCarrier matches .bytes | .view false _ | .slice _) do
     return none
   let sequence := (← get).calls.viewStorage
   if (placePath e).isSome then
     let place ← resolvePlace (e.site.token "") e
-    let path := String.intercalate "." (place.root :: place.fields)
+    let path := place.path
     unless (← placeType path).any sequence do return none
     captureUse place.root .read
     return some path
   let some path ← selected.elim (indexedPath? e) (pure ∘ some) | return none
-  -- Granting an implicit loan changes what other arguments may edit.
-  -- Keep the lexical boundary even when a value read could avoid a copy.
+  -- A window requests a loan. An inner call in a bare argument still
+  -- requests a value so later arguments can edit its storage.
   unless sequence path.ty && !path.steps[0]?.any (·.kind == "view") &&
-      !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) do return none
+      (window || !path.steps.any (mayEdit ·.index) 1) do return none
   let (place,_) ← residentPlace e path index
-  return some (String.intercalate "." (place.root :: place.fields))
+  return some place.path
 
 /-- An indexed array lends its complete storage directly to a reader. -/
 def wholeOctets (src : Expr) (site : Site) (ty : Core.Ty) (edit : Bool) : Expr :=

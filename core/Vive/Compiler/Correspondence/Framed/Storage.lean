@@ -326,13 +326,11 @@ private def readPlace (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
     return ← value dst
   readField affects e base index coordinates dst
 
-def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
+def sequencePlace (e : Expr) (positions : Array Input) (window := false) : Read (Option SequencePlace) := do
   if let some path := components e then return ← namedSequence path
   let sequence := (← read).calls.viewStorage
   let some p ← selected? e | return none
-  -- A shared argument can remain live across later arguments. A call in
-  -- an inner index still requests a value, even for a pure conversion.
-  if !sequence p.ty || p.view || snapshotNeeded mayWrite positions then return none
+  if !sequence p.ty || p.view || (!window && snapshotNeeded mayWrite positions) then return none
   return some (← loanPath e.site p positions)
 
 /-- Resolve subscript effects in the lexical scope at the start of the read. -/

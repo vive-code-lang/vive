@@ -369,7 +369,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (first count : Input) : Term :=
   let parent : Read SequencePlace := do
     if (← heldDescriptor? base).isSome then return ⟨← valuePlace base.site (← root.eval none),[]⟩
-    if let some src ← sequencePlace base root.coordinates then return src
+    if let some src ← sequencePlace base root.coordinates true then return src
     let (place,keys) ← address base
     return ⟨".".intercalate (place::keys),[]⟩
   let acquire : Option Site → Read String := fun edit => do

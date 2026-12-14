@@ -400,10 +400,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let name ← if let some j := first?.filter (· < i) then pure (names.get! callee.inputs[j]!.name)
       else if projected then
         eval.valuePlace (if mode == "edit" || first?.isSome then .unary (a.site.token "edit") root else root)
-      else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput selected then pure path else do
+      else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput selected true then pure path else do
         let place ← resolvePlace (site.token "[") root
         captureUse place.root (callee.mode f)
-        pure (String.intercalate "." (place.root :: place.fields))
+        pure place.path
       if mayEdit root then saved := {}
       let receiver := if projected then .name (root.site.token name) else root
       let width := windowCount receiver name count
