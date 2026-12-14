@@ -4,4 +4,13 @@ fn prior(x:u8, y:i8):word
   debit := (if x == 255 then y else id(-1)?) +% -1
   guard debit == -129
   return total
-pub fn main():word => prior(255, -128)?
+type Echo<T> = T
+fn echo<T>(x:T):Echo<T> => x
+family Adjust name I delta
+  fn name(x:I, top:word):word => (x +% echo(delta)?).bits
+instantiate Adjust wide u8 top
+instantiate Adjust low i8 (-1)
+pub fn main():word
+  guard wide(255, word.max)? == 254
+  guard low(-128, 0)? == word.max - 128
+  return prior(255, -128)?

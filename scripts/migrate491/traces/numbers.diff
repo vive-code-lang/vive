@@ -218,10 +218,10 @@
 @@ -279,4 +279,8 @@
      if mayEdit a then saved := {}
      let hint := callee.inputHint f <|> hints[f.name]?
-+    if (callee.inputHint f).isNone && (callee.mode f matches .read | .value) then
-+      if let some target := hint.filter (← get).shapes.isInteger then
-+        if let .ok ty _ := bindingHint true arg (← get) then
-+          Numbers.typedOperand arg ty target
++    if !callee.typeParams.isEmpty && (callee.inputHint f).isNone && (callee.mode f matches .read | .value) then
++      if let .ok ty _ := bindingHint true arg (← get) then
++        let target := hint.getD ty
++        if (← get).shapes.isInteger target then Numbers.typedOperand arg ty target
      let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
        if let some v ← eval.application? arg hint none then pure (some v)
 @@ -335,5 +339,7 @@

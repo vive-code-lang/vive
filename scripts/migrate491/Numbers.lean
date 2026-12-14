@@ -209,8 +209,8 @@ def operands (boolean : Expr → Compile Bool) (a b : Expr) (x y : String)
   genericPeer a u v
   genericPeer b v u
   let shapes := (← get).shapes
-  if u == some "word" && v.any shapes.fixedInteger then preserve a.site "word" "materialized"
-  if v == some "word" && u.any shapes.fixedInteger then preserve b.site "word" "materialized"
+  if u.any shapes.isWord && v.any shapes.fixedInteger then preserve a.site "word" "materialized"
+  if v.any shapes.isWord && u.any shapes.fixedInteger then preserve b.site "word" "materialized"
   -- A named nonnegative subject was read as a word when this instance's
   -- literal fit. Another instance can still need the original offset.
   if !arithmetic && (u == some "word" || v == some "word") then
@@ -281,13 +281,14 @@ def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y 
   if !contextual a && s.fixedInteger x then preserve a.site ty
   else if !contextual b && s.fixedInteger y then preserve b.site ty
 
-/-- Draft destinations could fix a generic input or convert a chosen
-    field. Preserve that target on a computed integer with another type. -/
+/-- Draft destinations could fix a generic input or convert a chosen field.
+    An unchanged input still supplies a width if another expansion needs a cast. -/
 def typedOperand (e : Expr) (ty target : String) : Compile Unit := do
   let contextual := contextual (← get)
   let s := (← get).shapes
   if !contextual e && s.isInteger ty && !(s.integerFit (some ty) (some target) matches .identity) then
     preserve e.site target
+  else preserve e.site target "peerSlot"
 
 /-- A declared field could determine the type of the entire initializer.
     Keep any resulting narrowing and the draft's former promotions. -/
