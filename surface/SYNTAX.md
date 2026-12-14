@@ -723,6 +723,11 @@ typed results can determine the rest. For example, in the
 map supplies both `K` and `V`. With no typed destination for a new
 map, `map_init<word,word>(n)?` supplies both types.
 
+Given `type Held<T> = &T` and `type Mark<I> = u8`, passing
+`item:Held<Mark<u8>>` to `hold<T>(x:&T)` infers `T = Mark<u8>`.
+If `hold` returns `&T@x`, passing its result to a parameter of type
+`&Mark<I>` infers `I = u8`. [Loan example](../core/tests/integration/source_forms/logical_calls/windows.py)
+
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.

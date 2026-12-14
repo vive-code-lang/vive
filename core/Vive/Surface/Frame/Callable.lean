@@ -76,6 +76,16 @@ def Associations.insert (a : Associations) (key : AssociationKey) (types : Assoc
 def Associations.combine (a more : Associations) : Associations :=
   ⟨a.entries.insertMany more.entries, a.bound.insertMany more.bound⟩
 
+/-- Open the outer loan, following identity aliases. Keep the caller's
+    arguments inside the referent so they can determine later calls. -/
+def lexicalLoan? (scope : Core.TypeScope) : Core.Ty → Option Core.Ty
+  | t@(.ref _) => some t
+  | .named n args => match scope.alias? n with
+    | some (ps, t@(.ref _)) => some (t.subst (ps.zip args))
+    | some (ps, .var p) => ((ps.zip (args.map (lexicalLoan? scope))).lookup p).join
+    | _ => none
+  | _ => none
+
 namespace Callable
 
 private def declarationError (origin : Source.Line) (code message : String) : Except String α :=
@@ -239,6 +249,9 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
     let .ok f := if c.typeParams.contains declared then .ok (.var declared)
       else scope.resolve c.typeParams (unanchored declared) | continue
     let .ok a := scope.resolve params (unanchored actual) | continue
+    let a ← match f, a, deferred with
+      | .ref (.var _), .named .., some aliases => pure ((lexicalLoan? (← aliases.get) a).getD a)
+      | _, _, _ => pure a
     let mut bs := bindInput bindings f a
     if let some aliases := deferred then
       -- A view of an aliased array borrows its element.

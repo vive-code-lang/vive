@@ -44,6 +44,21 @@ pub fn caller(index:word) -> a b c:word
         assert not fn(42, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
 
+    def test_borrowing_through_an_alias_keeps_the_type_argument(self):
+        fn = self.export("""type Mark<T> = u8
+type Held<T> = &T
+type Same<T> = T
+fn hold<T>(x:&T):&T@x => &x
+fn step<I:integer>(x:&Mark<I>):I => I(x)? +% 1
+fn read(x:Same<Held<Mark<u8>>>):word
+  v := hold(x)?
+  return word(step(v)?)
+pub fn caller(n:u8) -> value inferred wide:word
+  return n, read(&n)?, step<word>(&n)?
+""", [c.c_uint8])
+        assert observe(fn, 255) == (255, 0, 256)
+        self.check_framed("sourceProgram")
+
     def test_unread_octet_loans(self):
         examples = CORE.parent / "surface/spec/examples/observations.vive"
         fn = self.export(examples.read_text() + """
