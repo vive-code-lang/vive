@@ -38,6 +38,7 @@ OUTCOMES = {
     "code_blocks": 16,
     "column_defaults": 1292,
     "collections": 65,
+    "compact_inputs": 5,
     "columns": 2644,
     "conditions": 30,
     "continued_names": 37,

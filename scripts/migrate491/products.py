@@ -11,13 +11,27 @@ PRODUCTS = frozenset(("type", "record", "resource", "variant", "struct", "opaque
                       "packed", "bytefields", "codes", "table", "frame", "layouts"))
 
 
+def _table_header(row, at, hidden):
+    """Group the authored words that expanded to the visibility and table keyword."""
+    j = next(i for i, t in enumerate(row) if t.start == at)
+    prefix = [row[0]._replace(text="private", end=row[j - 1].end)] if hidden else []
+    end = name_end(row[j:])
+    keyword = row[j]._replace(text="table", end=end)
+    return [*prefix, keyword, *(t for t in row[j + 1:] if t.start >= end)]
+
+
 def declarations(src, kinds=PRODUCTS):
     """Visit declaration scopes, skipping bodies such as interface members."""
+    tables = {src.position(at)[0]: (at, hidden) for at, hidden in src.trace("literal_tables")}
+    ends = {src.position(at)[0] for at, _ in src.trace("table_ends")}
     rows = [list(row) for _, row in groupby(src.tokens, key=lambda t: t.line)]
     i = 0
     while i < len(rows):
         row = rows[i]
         i += 1
+        selected = tables.get(row[0].line)
+        if selected:
+            row = _table_header(row, *selected)
         k = 0
         while k < len(row) and row[k].text in {"private", "mobile", "sealed"}:
             k += 1
@@ -39,7 +53,12 @@ def declarations(src, kinds=PRODUCTS):
             while i < len(rows):
                 cells = rows[i]
                 i += 1
-                if (len(cells) == 1 and cells[0].text == "end"
+                if selected:
+                    # A data parameter can itself be named end.
+                    if cells[0].line in ends:
+                        rows[i - 1] = [cells[0]._replace(text="end", end=cells[-1].end)]
+                        break
+                elif (len(cells) == 1 and cells[0].text == "end"
                         and (not explicit or cells[0].column == row[0].column)):
                     break
         else:
@@ -61,18 +80,22 @@ def name_end(tokens):
     return end
 
 
-def indent_rows(src, head, body):
+def indent_rows(src, head, body, *, flat=False):
     """Indent draft data rows and remove their closing marker, keeping any comment."""
-    # Shift the whole block so a static projection keeps its nested indentation.
-    base = min((cells[0].column for cells in body[:-1]), default=head.column + 1)
-    if base <= head.column:
-        shift = " " * (head.column + 2 - base)
-        for cells in body[:-1]:
-            src.replace(cells[0].start, cells[0].start, shift)
+    starts = [cells[0] for cells in body[:-1]]
+    base = min((t.column for t in starts), default=head.column + 1)
+    margin = head.column + 2 if base <= head.column else base
+    if flat:
+        margin = max(margin, max((t.column for t in starts), default=margin))
+    for t in starts:
+        # A static projection keeps its nested indentation. Numeric rows are peers.
+        shift = margin - (t.column if flat else base)
+        if shift:
+            src.replace(t.start, t.start, " " * shift)
     end, = body[-1]
     start = src.offset(end.line)
     stop = src.text.find("\n", end.end) + 1 or len(src.text)
-    if src.text[start:stop].strip() == "end":
+    if src.text[start:stop].strip() == src.text[end.start:end.end]:
         src.replace(start, stop, "")
     else:
         src.replace(end.start, stop, src.text[end.end:stop].lstrip(" \t"))
@@ -93,8 +116,8 @@ def rewrite(src):
         head, kind = row[0], row[k]
         table = literal_table(row, k)
         if table or kind.text == "frame":
-            indent_rows(src, head, body)
-        if kind.text == "codes" or (table and body[0][0].text == "columns"):
+            indent_rows(src, head, body, flat=table)
+        if kind.text == "codes" or table:
             # Draft Surface lexing split 0Xf into 0 and Xf.
             for cells in [row, *body]:
                 for zero, suffix in pairwise(cells):
@@ -119,6 +142,9 @@ def rewrite(src):
         if head.text == "private":
             if kind.text in {"type", "table"}:
                 src.replace(head.start, row[1].start, "")
+                note = src.text[head.end:row[1].start].rstrip()
+                if note:
+                    src.replace(kind.end, kind.end, note)
             else:
                 modifier = "pub" if kind.text == "resource" else "pub opaque"
                 src.replace(head.start, head.end, modifier)

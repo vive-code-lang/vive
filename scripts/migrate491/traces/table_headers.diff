@@ -1,0 +1,18 @@
+--- a/core/Vive/Source/Headers.lean
++++ b/core/Vive/Source/Headers.lean
+@@ -388,6 +388,15 @@
+   let slice := r.slice
+   if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
+   if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
++  let keyword := (RowHead.after? slice "private").getD slice
++  if RowHead.begins keyword ["table"] then
++    let column := (slice.str.extract slice.startPos keyword.startPos).length + 1
++    let site := Lean.toJson (ctx.path,r.number,column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "literal_tables",site,Lean.toJson (column != 1)]).compress)
++    if let some last := (Rows.seek slice.str (fun row => codeEnd row.trimLeft) r.after).2 then
++      let site := Lean.toJson (ctx.path,last.number,1)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "table_ends",site,.null]).compress)
++      pure ()
+   if numericTableHead slice then
+     let (next,ds) ← ctx.numeric s r
+     return (next,.group (NumericTables.stop slice.str r.after) ds)

@@ -6,6 +6,12 @@ from .products import indent_rows
 
 
 def rewrite(src):
+    # Separate touching operands where the draft reader started another argument.
+    arguments = {src.offset(line, col) for line, args in src.trace("template_actuals")
+                 for _, (col, _) in args[1:] if col is not None}
+    for left, arg in pairwise(src.tokens):
+        if arg.start in arguments and left.end == arg.start and left.text != ",":
+            src.replace(arg.start, arg.start, " ")
     for line in src.trace("template_headers"):
         pos = src.offset(line)
         src.replace(pos, pos, "pub ")

@@ -1,6 +1,13 @@
-table weights u16
-357
-end
+family Pack verb table b end stop schema
+  {verb} table u16
+    b"\x01c"
+    end
+  {stop}
+  {verb} limits
+    {schema} count:u8
+    0X01
+  {stop}
+instantiate Pack table weights be 1 end columns
 private table samples u8 offsets starts u8
   "abc"
 5 4
@@ -13,4 +20,4 @@ static for (name, bits, cell) in [
     cell
   end
 
-fn main():word => weights[0] + starts[2] + samples[3] + labels_small[1] + labels_wide[0]
+fn main():word => weights[0] + weights[1] + limits.count[0] + starts[2] + samples[3] + labels_small[1] + labels_wide[0]

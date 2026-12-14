@@ -1,0 +1,9 @@
+fragment Count dst text
+  dst = text.len
+fragment More name
+  expand Count {name}"\x80."
+fn main():word
+  b be := ..0
+  expand Count b("abc")
+  expand More be
+  return b + be
