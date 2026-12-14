@@ -52,6 +52,25 @@ On Apple M5 Max, the direct operations and the explicit cursor produced identica
 
 The adjacent cases include 120 comparator and 21 disposer refusals. Six invalid clients were rejected through each of Core checking, Reference execution and C export. Separate native package clients matched the Reference answers for 48 projected-key and 26 adjacent inputs, first with the library source present and again after replacing it with a prebuilt package and removing that source. The raw tables, inputs and qualifications are available through `python3 scripts/artifacts.py restore core-vector-dedup-policies --from release`. [Producing revision](https://github.com/vive-code-lang/vive/commit/b1fc2ff6541288b762421ebf52bf901a11e43843) · [Private evidence archive](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/core-vector-dedup-policies-20261107.tar.gz)
 
+### Policy execution in Core
+
+The [installed method reader](../../../proofs/lean/ViveProofs/Libraries/Authored/Deduplication.lean)
+links the mutable predicate and resident settlement to their selected methods.
+[Public.executes](../../Vive/Core/Reference/Library/VectorDedup/Adjacent/Policy.lean)
+proves the capacity, survivor order, edited values, callback states, memory
+and exit specified by the [adjacent fold](../../Vive/Core/Reference/Library/VectorDedup/Adjacent/Model.lean).
+For input length `n < 2^64`, the Reference machine needs at most
+`9*n + 6` instructions plus the budgets of the decisions and settlements
+it reaches. The default wrapper uses four more instructions and its
+settlement releases the discarded value in two.
+
+The proof assumes finite ordinary returns for the selected callbacks with
+the state and values they hand back on each exit. It gives no termination
+or functional guarantee for an arbitrary client method. The
+[executable proof checks](../../../proofs/lean/checks/Authored.lean)
+read the concrete policy and default wrappers from the two owner traces.
+Native execution, backing addresses and Rust unwinding are separate replay results.
+
 ## Read-only deduplication cost
 
 The [typed workloads](cost.vive) export `dedup_words` and

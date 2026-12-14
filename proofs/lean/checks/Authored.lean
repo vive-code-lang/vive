@@ -29,17 +29,40 @@ private def checkLibrary (family : String) : IO Unit := do
       e.val.proc.params.map (fun _ => ty)
   discard <| IO.ofExcept (certifyModule lib requests)
 
-private def checkClient (file proc family : String) (ty : Vive.Core.Ty) (names : List String) : IO Unit := do
+private def withClient (file proc family : String)
+    (check : {files : Files} → (lib : Inventory files) → Client.Root lib.checked proc → IO Unit) : IO Unit := do
   let src ← Vive.Source.load ("../../core/bench/"++file++".vive")
   let client ← IO.ofExcept (discover src)
   let root ← IO.ofExcept (Client.Root.capture client.checked proc)
   let some (origin,_) := src.texts.find? (fun t => t.1.endsWith ("/"++family++".vive"))
     | throw (IO.userError s!"missing {family} module")
-  let lib := client.inModule origin
-  for name in names do
-    let req ← IO.ofExcept (lib.query name [ty])
-    let some model := chooseRule lib.rules req | throw (IO.userError s!"missing model for {name}")
-    discard <| IO.ofExcept (root.certify req model)
+  check (client.inModule origin) root
+
+private def checkClient (file proc family : String) (ty : Vive.Core.Ty) (names : List String) : IO Unit :=
+  withClient file proc family fun lib root => do
+    for name in names do
+      let req ← IO.ofExcept (lib.query name [ty])
+      let some model := chooseRule lib.rules req | throw (IO.userError s!"missing model for {name}")
+      discard <| IO.ofExcept (root.certify req model)
+
+open Vive.Core.Reference.Library.VectorDedup in
+private def checkDeduplication : IO Unit := do
+  withClient "vector-dedup-by/projected-owners" "projected_owners" "vector_dedup_by" fun lib root => do
+    let policy := Vive.Core.Ty.named "KeyProjection" []
+    let settle := Vive.Core.Ty.named "KeyCleanup" []
+    let row := Vive.Core.Ty.named "KeyedResident" []
+    discard <| IO.ofExcept (Deduplication.mutable (lib:=lib) root policy settle row)
+  withClient "vector-dedup-by/trace" "dedup_trace" "vector_dedup_by" fun lib root => do
+    let policy := Vive.Core.Ty.named "Visits" []
+    let implicit_ (name : String) (types : List Vive.Core.Ty) := do
+      let q ← IO.ofExcept (lib.query name types)
+      let some entry := root.lookup? q | throw (IO.userError s!"missing {name}")
+      let some worker := Adjacent.implicit? root.graph entry.val.proc
+        | throw (IO.userError s!"{name} no longer wraps the default settlement")
+      return worker.public_.cert.worker.cert.h
+    let some g := Adjacent.mutable? (←implicit_ "vector_dedup_by_with" [policy,.owner])
+      | throw (IO.userError "changed mutable decision")
+    discard <| IO.ofExcept (Deduplication.target (lib:=lib) root "same_vector_dedup_items" [policy,.owner] g.predicate)
 
 run_cmd
   let jobs ← libraries.mapM fun family => IO.asTask (checkLibrary family)
@@ -113,6 +136,7 @@ run_cmd
 
   checkClient "vector-dedup-by/held" "held_trace" "vector_dedup_by" (.named "Duty" [])
     ["vector_dedup_by","vector_dedup_pair","vector_dedup_same","vector_dedup_distinct","vector_dedup_finish"]
+  checkDeduplication
   let splice ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/vector_splice.vive"))
   discard <| IO.ofExcept (SplicingVector.certify splice .owner)
   discard <| IO.ofExcept (SplicingVector.disposable splice .owner)
