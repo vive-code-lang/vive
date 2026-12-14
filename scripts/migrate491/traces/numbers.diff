@@ -215,14 +215,24 @@
            readInteger e.site out (← eval.word e) r
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -169,3 +169,5 @@
+@@ -155,3 +155,8 @@
+     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
+-  if c.typeParams.isEmpty then return c
++  let targets := dests.map fun ds => ds.map fun
++    | Destination.bind token lexical => some (token,lexical)
++    | _ => none
++  if c.typeParams.isEmpty then
++    Numbers.aliasArguments t c c #[] targets
++    return c
+   let mut evidence := #[]
+@@ -169,3 +174,5 @@
    match (← get).calls.inferExpression c evidence expected with
 -  | .ok resolved => pure resolved
 +  | .ok resolved =>
-+    Numbers.aliasArguments t c resolved evidence
++    Numbers.aliasArguments t c resolved evidence targets
 +    pure resolved
    | .error why => problem t s!"{t.text}: {why}"
-@@ -279,4 +281,8 @@
+@@ -279,4 +286,8 @@
      if mayEdit a then saved := {}
      let hint := callee.inputHint f <|> hints[f.name]?
 +    if !callee.typeParams.isEmpty && (callee.inputHint f).isNone && (callee.mode f matches .read | .value) then
@@ -231,7 +241,7 @@
 +        if (← get).shapes.isInteger target then Numbers.typedOperand arg ty target
      let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
        if let some v ← eval.application? arg hint none then pure (some v)
-@@ -335,5 +341,7 @@
+@@ -335,5 +346,7 @@
        let out ← dst.elim (freshSlot ty) pure
        match conversion with
 -      | .integer r => readInteger t.toSite out result r

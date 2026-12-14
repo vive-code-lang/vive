@@ -148,6 +148,16 @@ class Draft(Source):
         i = bisect_left(arg.tokens, arg.offset(row, end[2]), key=lambda t: t.start)
         return arg, (arg.offset(row, col), arg.tokens[i].end)
 
+    def _result_bindings(self):
+        # If one specialization needs an annotation, it must fit every
+        # worker selected at that binder, including ordinary procedures.
+        events = self.trace("alias_binding")
+        typed = {pos for pos, (_, (_, (retain, _))) in events if retain}
+        self._traces["alias_binding"] = [
+            (pos, (site, ty, count, rows))
+            for pos, (site, (ty, (_, (count, rows)))) in events if pos in typed
+        ]
+
     def _choice_inputs(self):
         records = self.trace("numbers")
         arms = {(r.first, r.last): area for _, r in records
@@ -207,7 +217,7 @@ class Draft(Source):
                 gap = name == "member_prefixes" and payload == ","
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
                                       "all_fields", "cell_integer", "value_ops", "worker_alias", "type_arguments",
-                                      "scalar_place"):
+                                      "scalar_place", "alias_binding"):
                     payload = (filename, line), payload
                 if name == "numbers":
                     ty, (reason, (end, rows)) = payload
@@ -226,6 +236,7 @@ class Draft(Source):
             if src:
                 src._traces.setdefault(name, []).append(payload)
         for src in sources.values():
+            src._result_bindings()
             src._choice_inputs()
 
 

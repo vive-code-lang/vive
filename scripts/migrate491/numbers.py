@@ -673,6 +673,38 @@ def _worker_names(src, sites):
     return workers
 
 
+def _alias_bindings(src):
+    """Retain lexical result arguments that differed from the checked specialization."""
+    hints = defaultdict(lambda: defaultdict(set))
+    for pos, ((file, line), ty, count, rows) in src.trace("alias_binding"):
+        _, use = observed_instance(src, src.locate(file), line, pos, rows)
+        hints[pos, count][use].add(ty)
+    tuples = defaultdict(dict)
+    for (pos, count), variants in hints.items():
+        target = NAME.match(src.text, pos)
+        if not count:
+            # The ordinary assignment pass declares draft procedure-wide slots.
+            src.tuple_vacancies.add((src.position(pos)[0], target[0]))
+            continue
+        ty = shared_value(src, variants)
+        if ty is None:
+            values = {u: {v if v.isidentifier() else f"`{v}`" for v in vs} for u, vs in variants.items()}
+            ty = instance_arguments(src, {pos: (pos, "operand_type", values)}, unused="_").get(pos)
+        if not ty:
+            continue
+        if count == 1:
+            src.replace(target.end(), target.end(), ":" + ty)
+        else:
+            eq = src.text.index(":=", target.end())
+            tuples[eq][pos] = f"{target[0]}:{ty}"
+    for eq, group in tuples.items():
+        start = src.text.rfind("\n", 0, min(group)) + 1
+        pad = re.match(r"[ \t]*", src.text[start:])[0]
+        pos = start + len(pad)
+        src.replace(pos, pos, "let " + ", ".join(group[p] for p in sorted(group)) + "\n" + pad)
+        src.replace(eq, eq + 2, "=")
+
+
 def _type_arguments(src):
     """Retain an erased parameter across all expansions of the same call."""
     calls = defaultdict(list)
@@ -719,6 +751,7 @@ def _type_arguments(src):
 
 
 def rewrite(src):
+    _alias_bindings(src)
     _type_arguments(src)
     _shared_results(src)
     casts = {}

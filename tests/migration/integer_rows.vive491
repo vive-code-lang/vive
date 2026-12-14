@@ -9,4 +9,28 @@ fn narrow(n:word):word
   p := Pair(x, next(edit seen, n)?)?
   row := [u16(n)?, x]?
   return word(p.left +% p.right) + word(row[0] +% row[1]) + seen
-pub fn main():word => narrow(1)? + narrow(256)?
+
+type Mark<K> = u8
+fn choose<K>(tag:Mark<K>, value:K):K => value
+fn first<I>(tag:Mark<I>, n:I):Mark<I> => u8(sizeof<I>())
+fn plain(tag:u8, n:u16):Mark<u16> => 2
+fn pair_size<I>(tag:Mark<I>, n:&I) -> key:Mark<I>, size:word
+  key = u8(sizeof<I>())?
+  size = sizeof<I>()
+pub fn main():word
+  tag:Mark<u8> := 255
+  pair := Pair(tag,1)?
+  row := [tag,1]
+  a := pair.left
+  b := row[0]
+  guard choose(a,255 +% 1)? == 256
+  guard choose(b,255 +% 1)? == 256
+  n:u16 := 255
+  static for K expected in [first 0, plain 256]
+    mark := K(tag,n)?
+    item := choose(mark,255)?
+    guard mark == 2 && word(item +% 1) == expected
+  key, size := pair_size(tag,&n)?
+  item := choose(key,255)?
+  guard size == 2 && word(item +% 1) == 0
+  return narrow(1)? + narrow(256)?

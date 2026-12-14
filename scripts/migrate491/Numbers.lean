@@ -314,13 +314,15 @@ def inferredField (hint : Expr → Compile String) (e : Expr) (target : String) 
 
 /-- On retry, the draft could erase a lexical match such as Ignore<u8>.
     Recover all the chosen parameters from the specialized signature. -/
-def aliasArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String)) :
-    Compile Unit := do
+private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String)) :
+    Compile Bool := do
   let s := (← get).calls
-  unless s.aliasScope.isSome && resolved.typeParams.isEmpty do return
+  let some aliases := s.aliasScope | return false
+  unless resolved.typeParams.isEmpty do return false
   let nested := evidence.filter fun (f,_) => f.live && f.type.any fun ty =>
     !c.typeParams.contains (unanchored ty) && needsTypeArgument c.typeParams (unanchored ty)
-  if nested.isEmpty then return
+  if nested.isEmpty then return false
+  let .ok scope := aliases.get | return false
   let raw : Core.TypeScope := {}
   let bindings := fun (f : Source.Formal) (ty : String) => do
     let declared ← raw.resolve c.typeParams (unanchored (f.type.getD "word"))
@@ -329,17 +331,53 @@ def aliasArguments (t : Token) (c resolved : Callable) (evidence : Array (Source
     let supplied := if (declared matches .ref ..) && !(supplied matches .ref ..) then
       Core.Ty.ref supplied else supplied
     Core.Check.inferCallBinding "" [] declared supplied
-  let mut chosen := []
-  for f in c.inputs ++ c.successResults, g in resolved.inputs ++ resolved.successResults do
-    if let some ty := g.type then
-      if let .ok bs := bindings f ty then chosen := bs ++ chosen
-  let some args := c.typeParams.mapM fun n => (chosen.lookup n).map Core.Ty.spelling | return
-  let pin := nested.any fun (f,ty) =>
-    match bindings f ty with
-    | .error _ => false
-    | .ok bs => bs.any fun (n,a) =>
-      (chosen.lookup n).any fun b => s.storageType? a.spelling != s.storageType? b.spelling
+  let arguments := fun (specialized : Callable) => Id.run do
+    let mut env := []
+    for f in c.inputs ++ c.successResults, g in specialized.inputs ++ specialized.successResults do
+      if let some ty := g.type then
+        if let .ok bs := bindings f ty then env := bs ++ env
+    return env
+  let chosen := arguments resolved
+  let physical := (c.inferStorage evidence s.associated scope s.parameters).toOption.getD resolved
+  let actual := arguments physical
+  let different := fun (n : String) (a : Core.Ty) =>
+    (chosen.lookup n).any fun b => s.storageType? a.spelling != s.storageType? b.spelling
+  -- Core could select I = u16 while Surface recorded Mark<u8> at
+  -- the destination. The two results have the same representation.
+  let outputs := resolved.successResults.zip physical.successResults
+  let differs := physical.typeParams.isEmpty && actual.any (fun (n,a) => different n a) &&
+      outputs.all fun (f,g) => f.type.bind s.storageType? == g.type.bind s.storageType?
+  let retain := differs && outputs.any fun (f,g) => f.type != g.type
+  let env := if differs then actual else chosen
+  let some args := c.typeParams.mapM fun n => (env.lookup n).map Core.Ty.spelling | return false
+  let pin := differs || nested.any fun (f,ty) =>
+    let bs := (bindings f ty).toOption.getD []
+    let declared := unanchored (f.type.getD "word")
+    -- An inferred field may have supplied just the storage type,
+    -- losing a parameter written in the original alias.
+    let lost := (scope.resolve c.typeParams declared).toOption.any fun stored =>
+      c.typeParams.any fun n => (bs.lookup n).isNone &&
+        needsTypeArgument [n] declared && !needsTypeArgument [n] stored.spelling
+    lost || bs.any fun (n,a) => different n a
   let site := Lean.Json.mkObj [("argument", Lean.toJson ((← get).cursor.path,t.line,t.column))]
   dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin,t.migrationRows)]).compress)
+  return retain
+
+/-- An erased result can retain a different lexical argument at the caller.
+    A selected ordinary worker supplies the other cases of the same binding. -/
+def aliasArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String))
+    (targets : Option (Array (Option (Token × Bool)))) : Compile Unit := do
+  let retain ← typeArguments t c resolved evidence
+  if let some slots := targets then
+    let path := (← get).cursor.path
+    for f in resolved.successResults, slot in slots do
+      if let some (dest,lexical) := slot then
+        let at_ := Lean.toJson (path,dest.line,dest.column)
+        let introduced := if lexical then slots.size else 0
+        let info := Lean.toJson (f.type.getD "word",retain,introduced,t.migrationRows)
+        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "alias_binding",at_,info]).compress)
+  else if retain then
+    if let [f] := resolved.successResults then
+      if let some ty := f.type then preserve t.toSite ty
 
 end Vive.Surface.Frame.Numbers

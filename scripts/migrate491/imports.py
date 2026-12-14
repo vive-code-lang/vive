@@ -16,6 +16,8 @@ def type_names(ty):
 
 def used_names(src):
     names = set(src.bindings["used"])
+    for _, (_, ty, _, _) in src.trace("alias_binding"):
+        names.update(type_names(ty))
     # A shared inferred slot becomes a typed declaration before its branch.
     for _, slot in src.trace("assignments"):
         if slot["shared"]:
