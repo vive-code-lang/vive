@@ -18,7 +18,7 @@ private theorem wrapper (r : Recipe rs x [child]) (s : Accessible rs child) : Ac
 theorem accessible (h : Inline.Sized rs t) (kind : Keys.Kind) : Accessible rs (kind,t) := by
   induction h generalizing kind with
   | intro t _ ih =>
-    have direct (k) (op : Primitive k) : Accessible rs (k,t) := by
+    have direct (k) (op : Primitive k t) : Accessible rs (k,t) := by
       refine .intro _ ?_
       rintro child ⟨xs,found,member⟩
       cases recipe found with
@@ -30,18 +30,7 @@ theorem accessible (h : Inline.Sized rs t) (kind : Keys.Kind) : Accessible rs (k
         apply ih f.ty ?_ k
         simp only [Inline.stored,findDecl?_eq,decl]
         exact List.mem_map_of_mem (contained m)
-    have fold := direct .foldRef ⟨rfl,by simp⟩
-    have hash := wrapper .fold fold
-    have cmp := direct .compareRef ⟨rfl,by simp⟩
-    have eq := direct .equalRef ⟨rfl,by simp⟩
-    cases kind
-    · exact wrapper (.borrowed rfl) hash
-    · exact fold
-    · exact hash
-    · exact wrapper (.borrowed rfl) eq
-    · exact wrapper (.borrowed rfl) cmp
-    · exact cmp
-    · exact eq
+    exact fromPrimitive kind direct fun _ _ r child => wrapper r child
 
 theorem cycle_free (rs : Inline.Layouts records) (initial : List Key) :
     ¬ Vive.Analysis.Postorder.Cycle initial (dependencies records) := by

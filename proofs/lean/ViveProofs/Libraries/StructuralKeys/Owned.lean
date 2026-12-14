@@ -52,6 +52,15 @@ def Hashed (p : Checked) (q : CheckedProc) (k : Plan) :=
 
 private def bank (x y : Value) : Bank := (Bank.empty.set 0 (some x)).set 1 (some y)
 
+theorem integer (body : Body q (Keys.Integer.code r false) 2) : Ordered p q (.atom (.integer r)) :=
+  fun _ _ _ _ a b => Keys.Integer.compare (borrowed:=false) body a b
+
+theorem octet (body : Body q (Keys.Integer.code IntDomain.octet.rep false) 2) : Ordered p q (.atom .octet) := by
+  rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
+  obtain ⟨fuel,r,run_,rank⟩ := Keys.Integer.compare (p:=p) (pol:=pol) (m:=m) body (.octet a) (.octet b)
+  refine ⟨fuel,r,run_,rank.values,rank.left.trans ?_,rank.right.trans ?_⟩
+  all_goals simp [Keys.integerOrder,Order.on,Plan.order,Atom.number,Keys.value,ObjectCodec.raw?,IntDomain.decode_octet]
+
 theorem ordered (t : Target p) (child : Related .order p t.proc k) (body : Body q (orderCode t.name) 2) :
     Ordered p q k := by
   intro pol m x y a b

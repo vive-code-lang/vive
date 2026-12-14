@@ -17,10 +17,8 @@ theorem word (body : Body q Words.code 2) : Related .order p q (.atom .word) := 
   obtain ⟨fuel,ran⟩ := Words.compare (p := p) (pol := pol) (m := m) body a b 1
   exact ⟨fuel,_,ran,IndexedSort.Rank.integerKeys _ _ (uint a b) (uint b a)⟩
 
-theorem integer (body : Body q (Keys.Integer.code r) 3) : Related .order p q (.atom (.integer r)) := by
-  intro pol m x y a b
-  obtain ⟨fuel,ran⟩ := Keys.Integer.compare (p := p) (pol := pol) (m := m) body a b
-  exact ⟨fuel,_,ran,IndexedSort.Rank.integerKeys _ _ (Keys.Integer.order r x y) (Keys.Integer.order r y x)⟩
+theorem integer (body : Body q (Keys.Integer.code r) 4) : Related .order p q (.atom (.integer r)) :=
+  fun _ _ _ _ a b => Keys.Integer.compare (borrowed:=true) body a b
 
 theorem octet (body : Body q Keys.Octet.code 4) : Related .order p q (.atom .octet) := by
   rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
@@ -31,7 +29,7 @@ def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) :
     Option (PLift (Related .order p q (.atom a))) :=
   match a with
   | .word => (body? q Words.code 2).map fun b => ⟨word b.down⟩
-  | .integer r => (body? q (Keys.Integer.code r) 3).map fun b => ⟨integer b.down⟩
+  | .integer r => (body? q (Keys.Integer.code r) 4).map fun b => ⟨integer b.down⟩
   | .octet => (body? q Keys.Octet.code 4).map fun b => ⟨octet b.down⟩
 
 end Scalar.Compare

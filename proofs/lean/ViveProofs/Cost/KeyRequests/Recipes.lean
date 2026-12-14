@@ -17,7 +17,7 @@ inductive Scalar : Ty → Prop
   | integer : Scalar (.integer n)
   | owner : Scalar .owner
 
-def Primitive (kind : Keys.Kind) := kind.borrowed? = none ∧ kind ≠ .hashRef
+def Primitive (kind : Keys.Kind) (t : Ty) := kind.borrowed? t = none ∧ kind ≠ .hashRef
 
 /-- Comparison reads the declared ordering projection. Folding and
     equality read all fields in declaration order. -/
@@ -31,10 +31,10 @@ theorem contained (m : f ∈ fields k r ts) : f ∈ r.fieldsAt ts := by
 /-- The immediate subroutines of a key worker in the order in which
     its structural traversal uses them. -/
 inductive Recipe (records : List Record) : Key → List Key → Prop
-  | borrowed (read : k.borrowed? = some borrowed) : Recipe records (k,t) [(borrowed,t)]
+  | borrowed (read : k.borrowed? t = some borrowed) : Recipe records (k,t) [(borrowed,t)]
   | fold : Recipe records (.hashRef,t) [(.foldRef,t)]
-  | scalar (op : Primitive k) (value : Scalar t) : Recipe records (k,t) []
-  | record (op : Primitive k) (decl : records.find? (·.name == n) = some r) :
+  | scalar (op : Primitive k t) (value : Scalar t) : Recipe records (k,t) []
+  | record (op : Primitive k (.named n ts)) (decl : records.find? (·.name == n) = some r) :
       Recipe records (k,.named n ts) ((fields k r ts).map fun f => (k,f.ty))
 
 theorem Recipe.lookup (plan : Recipe records key xs) : dependencies records key = .ok xs := by
@@ -58,7 +58,7 @@ theorem recipe (read : dependencies records key = .ok xs) : Recipe records key x
     cases read
     exact .fold
   rename_i diff
-  have op : Primitive k := ⟨by cases e : k.borrowed? <;> first | rfl | exact (absent _ e).elim,fun h=>diff (by simp [h])⟩
+  have op : Primitive k t := ⟨by cases e : k.borrowed? t <;> first | rfl | exact (absent _ e).elim,fun h=>diff (by simp [h])⟩
   split at read
   · cases read; exact .scalar op .word
   · cases read; exact .scalar op .octet
@@ -95,25 +95,35 @@ def Concrete (rs : List Record) (t : Ty) := Scalar t ∨ ∃ n ts r, t = .named 
 
 theorem Concrete.recipe (ok : Concrete rs key.2) : ∃ xs, Recipe rs key xs := by
   obtain ⟨k,t⟩ := key
-  cases read : k.borrowed?
+  cases read : k.borrowed? t
   · by_cases fold : k = .hashRef
     · subst k; exact ⟨_,.fold⟩
-    have op : Primitive k := ⟨read,fold⟩
+    have op : Primitive k t := ⟨read,fold⟩
     rcases ok with scalar|⟨_,_,_,rfl,known⟩
     · exact ⟨_,.scalar op scalar⟩
     exact ⟨_,.record op known⟩
   exact ⟨_,.borrowed read⟩
 
-private theorem fundamental (h : Required rs first (k,t)) : ∃ op, Primitive op ∧ Required rs first (op,t) := by
-  have fold : Required rs first (.hashRef,t) → Required rs first (.foldRef,t) := fun h=>.child h .fold List.mem_cons_self
-  cases k
-  · exact ⟨.foldRef,⟨rfl,by simp⟩,fold (.child h (.borrowed rfl) List.mem_cons_self)⟩
-  · exact ⟨.foldRef,⟨rfl,by simp⟩,h⟩
-  · exact ⟨.foldRef,⟨rfl,by simp⟩,fold h⟩
-  · exact ⟨.equalRef,⟨rfl,by simp⟩,.child h (.borrowed rfl) List.mem_cons_self⟩
-  · exact ⟨.compareRef,⟨rfl,by simp⟩,.child h (.borrowed rfl) List.mem_cons_self⟩
-  · exact ⟨.compareRef,⟨rfl,by simp⟩,h⟩
-  · exact ⟨.equalRef,⟨rfl,by simp⟩,h⟩
+/-- Normalize any workers on the same type before visiting the fields. -/
+theorem fromPrimitive {p : Keys.Kind → Prop} (k : Keys.Kind)
+    (leaf : ∀ k, Primitive k t → p k)
+    (step : ∀ a b, Recipe rs (a,t) [(b,t)] → p b → p a) : p k := by
+  have plain (k : Keys.Kind) (n : k.borrowed? t = none) : p k := by
+    by_cases h : k = .hashRef
+    · subst k; exact step _ _ .fold (leaf .foldRef ⟨rfl,by simp⟩)
+    exact leaf k ⟨n,h⟩
+  cases read : k.borrowed? t
+  · exact plain k read
+  apply step _ _ (.borrowed read)
+  apply plain
+  cases k <;> simp only [Keys.Kind.borrowed?] at read
+  all_goals (try split at read) <;> cases read <;> rfl
+
+private theorem fundamental (h : Required rs first (k,t)) : ∃ op, Primitive op t ∧ Required rs first (op,t) := by
+  revert h
+  apply fromPrimitive (rs:=rs) (t:=t) k
+  · exact fun a prim h => ⟨a,prim,h⟩
+  exact fun _ _ r ih h => ih (.child h r List.mem_cons_self)
 
 theorem represented (sel : Required rs first k) (valid : ∀ k, Required rs first k → ∃ xs, Recipe rs k xs) :
     Concrete rs k.2 := by

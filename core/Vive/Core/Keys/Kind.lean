@@ -24,11 +24,17 @@ def Kind.name : Kind → String
   | .equal => "equal"
   | .compare => "compare"
 
-/-- Owning operations borrow their operands for the same structural traversal. -/
-def Kind.borrowed? : Kind → Option Kind
+/-- The library supplies the borrowed octet workers. -/
+def Kind.integerLeaf (k : Kind) : Ty → Bool
+  | .integer _ => true
+  | .octet => k == .compare
+  | _ => false
+
+/-- Owning operations use a borrowed traversal except for integer comparison. -/
+def Kind.borrowed? (k : Kind) (t : Ty) : Option Kind := match k with
   | .hash => some .hashRef
   | .equal => some .equalRef
-  | .compare => some .compareRef
+  | .compare => if k.integerLeaf t then none else some .compareRef
   | _ => none
 
 def Kind.ofRef : RefRelation → Kind

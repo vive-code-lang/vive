@@ -220,6 +220,12 @@ Read `exports[0].proofs.renderedWorker`. For `update`, it reports `proved` with 
 
 ### Prove a public call
 
+From the repository root, run `./vive coverage core/tests/integration/integers/kernels.vive ranked`.
+`renderedExport` covers the public function and its generated integer comparator.
+`value.cmp` reads both integer values directly and returns 0 for less, 1 for equal and 2 for greater.
+The [key worker proof](../../../../proofs/lean/ViveProofs/Libraries/IndexedSort/Keys/Integer.lean)
+shows how adding the results of `right ≤ left` and `right < left` gives this rank in the declared signed or unsigned order.
+
 For a word binary instruction that the compiler emits as one assignment, `Renderer.Words.Width.lowered` proves the emitted text parses with the selected operands and success label. This includes ordinary expressions, modular 32-bit computations, masks, constant shifts reduced modulo 64, and shifts whose dynamic count is proved below 32. At a reached site, `Width.Issued.step` derives the bounds used by the renderer from the selected worker plan. Given corresponding input bits and a writable destination of the selected width, it proves the exact next Reference frame and C store. A private 32-bit destination receives the low 32 bits of the Reference result. [Emission and step theorem](../../../../proofs/lean/ViveProofs/Renderer/Words/Width.lean) · [Bounds from the optimizer](../../../../proofs/lean/ViveProofs/Renderer/Words/Width/Bounds.lean)
 
 A [literal branch](../../../bench/optimizer/literal-branches/branches.vive) can emit a single assignment using unsigned subtraction, a mask and xor. The [reader](../../../Vive/Compiler/Rendered/Literals.lean) reconstructs a select at the actual C label. Its [source proof](../../../Vive/Compiler/Optimization/Fusion.lean) follows the comparison, the selected assignment and any jump to the shared continuation. The other incoming edges still enter their original arms. The [C proof](../../../../proofs/lean/ViveProofs/Renderer/Words/Blend.lean) establishes the selected word for either comparison result.

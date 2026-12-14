@@ -6,7 +6,7 @@ namespace ViveProofs.Diagnostics.KeySources
 open Vive.Core
 
 /-- The instruction vocabulary of the three direct generator forms. -/
-def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","value.cmp","select.eq"]
+def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","int.le","int.lt","bool-word","add","select.eq"]
 
 def allowed (words : List String) := vocabulary.contains (words.headD "")
 
@@ -31,10 +31,8 @@ theorem owned (k read ty name) : Direct (name k ty) (Keys.owned k read ty name) 
   apply direct
   cases k <;> rfl
 
-theorem integer (k d name) : Direct (name k (.integer d)) (Keys.integerTraversal k d name) := by
-  unfold Keys.integerTraversal
-  apply direct
-  cases d.storage.rep.signed <;> cases k <;> rfl
+theorem integer (k d name) : Direct (name k d) (Keys.integerTraversal k d name) := by
+  cases k <;> exact direct rfl
 
 theorem record (k r ts name) : Direct (name k (.named r.name ts)) (Keys.recordTraversal k r ts name) := by
   unfold Keys.recordTraversal

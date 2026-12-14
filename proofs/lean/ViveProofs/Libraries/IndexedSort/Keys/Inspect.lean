@@ -29,7 +29,7 @@ mutual
       else none
     | .integer r,.scalar (.integer d) => do
       if same : d.storage.rep = r then
-        let b ← body? q (Integer.code d.storage.rep) 3
+        let b ← body? q (Integer.code d.storage.rep) 4
         return ⟨same ▸ Integer.means b.down⟩
       else none
     | plan,.product width fs => do

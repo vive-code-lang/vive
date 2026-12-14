@@ -38,11 +38,14 @@ def worker [DecidableEq Instr] (kind : Kind) (p : Checked) (q : CheckedProc) (k 
     let child ← relate p t.proc .equality k
     let body ← body? q (Owned.equalCode t.name) 3
     return ⟨Owned.equal t child.down body.down⟩
-  | .compare => do
-    let t ← target p q 2
-    let child ← relate p t.proc .order k
-    let body ← body? q (Owned.orderCode t.name) 2
-    return ⟨Owned.ordered t child.down body.down⟩
+  | .compare => match k with
+    | .atom (.integer r) => (body? q (IndexedSort.Keys.Integer.code r false) 2).map fun b => ⟨Owned.integer b.down⟩
+    | .atom .octet => (body? q (IndexedSort.Keys.Integer.code IntDomain.octet.rep false) 2).map fun b => ⟨Owned.octet b.down⟩
+    | k => do
+      let t ← target p q 2
+      let child ← relate p t.proc .order k
+      let body ← body? q (Owned.orderCode t.name) 2
+      return ⟨Owned.ordered t child.down body.down⟩
   | .hash => do
     let t ← target p q 1
     let child ← inspectHash p t.proc k

@@ -35,12 +35,7 @@ theorem Atom.bits_eq (a : Atom) (x y : Value) : a.bits x = a.bits y ↔ a.number
     change Keys.Integer.bits r x = Keys.Integer.bits r y ↔ _
     constructor
     · intro eq
-      have same : Keys.Integer.biased r x = Keys.Integer.biased r y := by simp [Keys.Integer.biased,eq]
-      have left := Keys.Integer.biased_value r x
-      have right := Keys.Integer.biased_value r y
-      simp only [same] at left
-      change r.decode (Keys.value x) = r.decode (Keys.value y)
-      omega
+      exact (Keys.Integer.decoded r x).symm.trans ((congrArg r.decode eq).trans (Keys.Integer.decoded r y))
     · intro eq
       exact congrArg intWord eq
 

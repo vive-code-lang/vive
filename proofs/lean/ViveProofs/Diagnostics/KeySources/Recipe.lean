@@ -48,10 +48,10 @@ theorem unchanged {line : Line} (other : line.words.head? ≠ some "call") : ren
     or uses the exact procedure found by name in the input library. -/
 inductive Derived (library : Program) (records : List Record) (name : Naming) (helpers : String → String) :
     Request → Proc → Prop where
-  | owned (kind read ty) (borrowed : kind.borrowed? = some read) :
+  | owned (kind read ty) (borrowed : kind.borrowed? ty = some read) :
       Derived library records name helpers (kind,ty) (Keys.owned kind read ty name)
-  | integer (kind domain) :
-      Derived library records name helpers (kind,.integer domain) (integerTraversal kind domain name)
+  | integer (kind ty) (leaf : kind.integerLeaf ty) :
+      Derived library records name helpers (kind,ty) (integerTraversal kind ty name)
   | record (kind sym ts) (found : records.find? (·.name == sym) = some r) :
       Derived library records name helpers (kind,.named sym ts) (recordTraversal kind r ts name)
   | template (kind ty) (found : library.procs.find? (·.name == spelling kind ty) = some d) :

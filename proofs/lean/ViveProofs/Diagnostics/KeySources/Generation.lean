@@ -41,7 +41,7 @@ theorem derived (read : Keys.derive lib records k t name h = .ok (d,needed)) : D
        have src := chosen recipe
        cases Except.ok.inj ok
        exact .template _ _ src)
-    | cases Except.ok.inj read; exact .integer _ _
+    | cases Except.ok.inj read; exact .integer _ _ (by assumption)
     | cases Except.ok.inj read; exact .record _ _ _ (by assumption)
     | obtain ⟨_,_,read⟩ := Result.bind_ok read
     | split at read

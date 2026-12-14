@@ -37,7 +37,7 @@ theorem Permitted.concrete (p : Permitted rs k) : Concrete rs k.2 :=
   let ⟨t,_,d,ok⟩ := p
   value t (d.imp_right And.left) ok
 
-private theorem uses (r : Uses k d) (hit : k.borrowed? = some b) : Uses b d := by
+private theorem uses (r : Uses k d) (hit : k.borrowed? t = some b) : Uses b d := by
   rcases r with rfl|⟨_,rfl⟩
   · exact .inl rfl
   cases hit

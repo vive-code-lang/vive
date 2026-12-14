@@ -83,23 +83,26 @@ def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   fromBlocks (name kind ty) "" args locals (args.map (·.name))
     [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
-/-- Folding observes sign-extended bits. Signed order becomes unsigned
-    word order after flipping the top bit of each extended value. -/
-def integerTraversal (kind : Kind) (d : IntType) (name : Kind → Ty → String) : Proc :=
-  let ty := Ty.integer d
+/-- Rank counts how many of right ≤ left and right < left hold.
+    Folding and equality observe sign-extended bits. -/
+def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
+  let direct := kind == .compare
   let folding := kind == .foldRef
   let operands := if folding then ["key"] else ["left","right"]
-  let args := operands.map (slot · (.ref ty) true) ++ [slot "out" .word true]
-  let locals := slot "x" ty :: operands.map fun n => slot (n ++ "Bits") .word
-  let read := operands.flatMap fun n =>
-    let bits := n ++ "Bits"
-    [["dup","x",n],["int.bits",bits,"x"]] ++
-      (if d.storage.rep.signed && kind == .compareRef then [["xor",bits,bits,"9223372036854775808"]] else [])
-  let finish := if folding then [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]]
-    else if kind == .compareRef then [["value.cmp","out","leftBits","rightBits"]]
-    else [["select.eq","out","leftBits","rightBits","1","0"]]
-  fromBlocks (name kind ty) "" args locals (args.map (·.name))
-    [("entry",read ++ finish ++ [["return","ok"]])]
+  let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ [slot "out" .word true]
+  let entry := if direct || kind == .compareRef then
+    let (x,y) := if direct then ("left","right") else ("x","y")
+    let locals := [slot "test" .boolean,slot "strict" .word] ++ if direct then [] else [slot x ty,slot y ty]
+    let load := if direct then [] else [["dup",x,"left"],["dup",y,"right"]]
+    (locals,load ++ [["int.le","test",y,x],["bool-word","out","test"],
+      ["int.lt","test",y,x],["bool-word","strict","test"],["add","out","strict","out"]])
+  else
+    let locals := slot "x" ty :: operands.map fun n => slot (n ++ "Bits") .word
+    let read := operands.flatMap fun n => [["dup","x",n],["int.bits",n ++ "Bits","x"]]
+    let finish := if folding then [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]]
+      else [["select.eq","out","leftBits","rightBits","1","0"]]
+    (locals,read ++ finish)
+  fromBlocks (name kind ty) "" args entry.1 (args.map (·.name)) [("entry",entry.2 ++ [["return","ok"]])]
 
 def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     (name : Kind → Ty → String) : Proc :=
@@ -120,9 +123,9 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
 /-- Construct the requested worker and identify its direct library callees. -/
 @[inline] def derive (library : Program) (records : List Record) (kind : Kind) (ty : Ty)
     (name : Kind → Ty → String) (helperName : String → String) : Result (Proc × List String) := do
-  if let some read := kind.borrowed? then return (owned kind read ty name, [])
+  if let some read := kind.borrowed? ty then return (owned kind read ty name, [])
   if kind != .hashRef then
-    if let .integer d := ty then return (integerTraversal kind d name, [])
+    if kind.integerLeaf ty then return (integerTraversal kind ty name, [])
     if let .named n ts := ty then
       let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
       return (recordTraversal kind r ts name, [])

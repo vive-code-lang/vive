@@ -8,11 +8,12 @@ open ViveProofs.Libraries.StructuralKeys
 
 run_cmd
   discard <| IO.ofExcept ViveProofs.Typing.Producer.Images.certifyCompiler
-  let cases := [("derived-keys/keys.vive",["packet_order","packet_hash","packet_equal","empty_record","phantom","word_alias"]),
-    ("borrowed-hash/probe.vive",["hash_views"]),("borrowed-order/priority.vive",["projected"])]
+  let cases := [("bench/derived-keys/keys.vive",["packet_order","packet_hash","packet_equal","empty_record","phantom","word_alias"]),
+    ("bench/borrowed-hash/probe.vive",["hash_views"]),("bench/borrowed-order/priority.vive",["projected"]),
+    ("tests/integration/integers/kernels.vive",["ranked"])]
   let mut workers := 0
   for (file,roots) in cases do
-    let files ← Vive.Source.load ("../../core/bench/" ++ file)
+    let files ← Vive.Source.load ("../../core/" ++ file)
     for root in roots do
       let cert ← IO.ofExcept (certify files root)
       if cert.requests.isEmpty then throwError "{root}: expected generated keys"
