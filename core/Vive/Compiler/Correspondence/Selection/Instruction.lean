@@ -108,7 +108,7 @@ def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
   | op :: out :: spelling :: edge =>
     let some query := Source.LayoutQuery.fromOp? op | return old
     let some [t] := line.resolvedCall | none
-    guard (TypeExpr.read spelling).isOk
+    guard (TypeExpr.read (SourceSlots.operandLabel spelling)).isOk
     guard (Check.Continuation.parse edge).isOk
     let scope := Check.OperandScope.ofProc d
     guard ((← (scope.typed out .word).toOption) == dst)

@@ -4115,6 +4115,9 @@ in bytes without constructing a value. In a generic function, size,
 alignment and the stride of a typed view can depend on `T`. Each takes
 its value from the concrete type used at the call. A record with a word
 and a byte, for instance, has size 16 and alignment 8.
+The [layout example](../core/tests/integration/source_forms/logical_calls/native_data.py)
+declares `` type `else` = u16 ``. Its size and alignment are both 2,
+including inside a generic function.
 Stores and borrowed views contribute only their descriptors.
 For example, `sizeof<slots<Row>>()` measures the descriptor, and
 `sizeof<Row>()` measures a resident. See the [aligned page](../core/tests/integration/objects/README.md#measure-storage-without-creating-it).

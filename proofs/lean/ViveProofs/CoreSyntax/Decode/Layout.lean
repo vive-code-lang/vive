@@ -33,7 +33,7 @@ private theorem slot_iff : Check.checkSlotType p ps t = .ok () ↔ QueryType p.r
 
 def Measurement (rs : List Record) (s : OperandScope) (types : Option (List Ty))
     (q : LayoutQuery) (dst arg : String) (op : Op) :=
-  ∃ tree t v i, Types.Form arg tree ∧ types = some [t] ∧
+  ∃ tree t v i, Types.Form (Vive.SourceSlots.operandLabel arg) tree ∧ types = some [t] ∧
     QueryType rs s.decl.params t ∧
     TypeLayout.measure rs t q = .ok v ∧ s.typed dst .word = .ok i ∧ op = .set i (.lit v)
 

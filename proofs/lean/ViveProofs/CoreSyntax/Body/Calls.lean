@@ -76,15 +76,17 @@ theorem appendCall_expands (h : Syntax.appendCall p line name args = .ok q) : Ex
   (appendCall_emits h).toExpansion
 
 /-- The layout operand resolves in the declaring procedure's type scope.
-    The original spelling, destination and edges remain on the same row. -/
+    The physical operand protects a control word and preserves both edges. -/
 theorem append_layout_iff (scope : TypeScope) (query : Vive.Source.LayoutQuery)
     (source : line.words = query.op :: dst :: spelling :: edge) :
     appendInstruction scope.resolve p line = .ok q ↔
       ∃ t, Types.Denotes scope p.params spelling t ∧
-        q = {p with body := p.body.push {line with resolvedCall := some [t]}} := by
+        q = {p with body := p.body.push {line with
+          content := .text (query.op :: dst :: Vive.SourceSlots.operandName spelling :: edge),
+          resolvedCall := some [t]}} := by
   have action : appendInstruction scope.resolve p line = (do
       let t ← scope.resolve p.params spelling
-      return {p with body := p.body.push {line with resolvedCall := some [t]}}) := by
+      return {p with body := p.body.push (Vive.Frontend.layoutLine line query.op dst spelling edge [t])}) := by
     unfold appendInstruction
     rw [source]
     cases query <;> rfl
@@ -110,7 +112,7 @@ theorem appendInstruction_emits (h : appendInstruction resolve p line = .ok q) :
       exact .push _ stamp
     | obtain ⟨_,_,h⟩ := Result.bind_ok h
       cases h
-      exact .push _ ⟨rfl,id⟩
+      exact .push _ ⟨rfl,by intro e; cases e⟩
     | cases h
       exact .push _ (.same _)
 

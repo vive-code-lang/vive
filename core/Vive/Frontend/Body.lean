@@ -17,6 +17,12 @@ open Vive.Core
 open Vive.SourceSlots (identifier)
 open Header (Resolve slot)
 
+/-- A layout query's type can be named `else`. Keep the operand
+    distinct from a continuation after resolving the lexical name. -/
+def layoutLine (line : Line) (op dst name : String) (edge : List String) (types : List Ty) : Line :=
+  { line with content := .text (op :: dst :: SourceSlots.operandName name :: edge),
+              resolvedCall := some types }
+
 /-- Each worker keeps a distinct physical capture. An immutable incoming view
     can supply several descriptors of the same storage through the join. -/
 def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
@@ -58,10 +64,10 @@ def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc :
     let call ← resolveCall resolve p.params {ln with grantCut := cut} target
     return {p with body := p.body.push call}
   | words =>
-    if let op :: _ :: spelling :: _ := words then
+    if let op :: dst :: spelling :: edge := words then
       if (Vive.Source.LayoutQuery.fromOp? op).isSome then
         let t ← resolve p.params spelling
-        return {p with body := p.body.push {ln with resolvedCall := some [t]}}
+        return {p with body := p.body.push (layoutLine ln op dst spelling edge [t])}
     return {p with body := p.body.push ln}
 
 /-- A fork partitions the frame explicitly, including empty partitions.

@@ -86,6 +86,17 @@ pub record Grid cells:Tile[(
         fn = self.export("import tiles as t\npub fn caller():word => sizeof<t.Grid>()\n", [])
         assert observe(fn)[0] == 20
 
+    def test_layout_queries_keep_the_type_named_else(self):
+        fn = self.export("""type `else` = u16
+fn size<T>(n:word):word => sizeof<else>() +% sizeof<T>() +% n
+pub fn caller(n:word) -> width alignment bits:word
+  width = size<u8>(n)?
+  alignment = alignof<else>()
+  type.bit_width bits `else`
+""", [WORD])
+        self.assertEqual(observe(fn, 5)[:3], (8, 2, 16))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_type_token_boundaries(self):
         fragment = """fragment Read(place dst)
   x4:word := 9

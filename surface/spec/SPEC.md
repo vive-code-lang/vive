@@ -1899,7 +1899,8 @@ Use `for item in &rows` or `for i, item in &rows` to bind `item := &rows[i]` ins
 
 Use `sizeof<T>()` and `alignof<T>()` for the inline size and alignment
 of a type in bytes. Both expressions produce a `word` at specialization.
-They accept one type argument and no values. Quote the name to call a
+They accept one type argument and no values. With `` type `else` = u16 ``,
+`sizeof<else>()` and `alignof<else>()` both yield 2. Quote the name to call a
 declaration with this form, as in `` `sizeof`<T>() ``. [Core's layout rules](../../core/spec/SPEC.md#object-layout-and-allocation)
 apply even when `T` has no `repr C`. For example, `sizeof<buffer<Row>>()`
 measures the descriptor. Use `sizeof<Row>()` for the spacing of inline

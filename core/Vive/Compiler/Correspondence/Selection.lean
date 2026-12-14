@@ -21,7 +21,7 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
         ObjectShape.ofType src.records t = .ok before ∧ before.layout.size = old.toNat ∧
         ObjectShape.ofType src.records (t.subst args) = .ok after ∧ after.layout.size = value.toNat) ∨
        (∃ query : Source.LayoutQuery, ∃ spelling t, row.words = query.op :: name :: spelling :: edge ∧
-        (TypeExpr.read spelling).isOk ∧ row.resolvedCall = some [t] ∧
+        (TypeExpr.read (SourceSlots.operandLabel spelling)).isOk ∧ row.resolvedCall = some [t] ∧
         TypeLayout.measure src.records t query = .ok old ∧
         TypeLayout.measure src.records (t.subst args) query = .ok value)) := by
   have ok {α} {r : Result α} {v} : r.toOption = some v → r = .ok v := by
