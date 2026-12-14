@@ -10,6 +10,8 @@ The [plugin](plugin.vive) declares `impl Decode<word> for Scale`. On a three-byt
 
 The host imports `Decoder` and `measure`. The descriptor carries its binding to `Decode`. The host’s `verify` calls `reader.weight(input)?` and compares the result with an expected value. It uses the same table slot as `Decode.weight(reader, input)?`, including when the interface comes from a compiled package. The C client exercises both an unequal result and a refusal by the plugin.
 
+The [catalog](rows.vive) borrows `bytes[]` from the receiver. In the [C client](rows.c) a method counts labels starting with `X` and a direct `noescape` provider totals the bytes across all labels. Both receive a `const vv_bytes *` and a row count. They borrow the table and each read-only byte range for the duration of the call. `vive_abi.h` defines `vv_bytes`. The generated provider header includes it here.
+
 ## Run the plugin and host
 
 From the repository root, use the [Core toolchain](../../../README.md#try-it), Python 3.11+, a C11 compiler (`CC`), `ar` and a platform with `dlopen` and `dlsym`.

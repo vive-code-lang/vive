@@ -45,7 +45,7 @@ private def bridge (symbol name : String) (slots : MethodSlots) : String := Id.r
     else if let .slice elem := ty then
       setup := setup.push s!"  vv_slice {arg}_slice;"
       outputs := outputs.push s!"&{arg}_slice"
-      publish := publish.push s!"  *{arg} = (const {Native.objectName elem} *){arg}_slice.data; *{arg}_len = {arg}_slice.len;"
+      publish := publish.push s!"  *{arg} = (const {Native.loanElement elem} *){arg}_slice.data; *{arg}_len = {arg}_slice.len;"
     else if ty == .boolean then
       setup := setup.push ("  uint64_t " ++ arg ++ "_word;")
       outputs := outputs.push ("&" ++ arg ++ "_word")

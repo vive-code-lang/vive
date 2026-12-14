@@ -1,0 +1,11 @@
+pub dynamic Catalog(source)
+  fn labels(id:word) -> names:bytes[]
+  fn count(names:bytes[]) -> n:word
+
+extern c noescape fn octets(names:bytes[]) -> n:word = label_octets
+
+pub fn summary(source:&Catalog, id:word) -> used:word, size:word
+  names := source.labels(id)?
+  found := source.count(names)?
+  size = octets(names)?
+  used = found

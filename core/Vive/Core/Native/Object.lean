@@ -19,18 +19,18 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
   let table := name ++ "_vtable"
   let transfer := "vv_transfer_" ++ name
   let reader := "vv_reader_" ++ name
+  let element := fun (ty : Ty) => if ty == .bytes || Foreign.isStore ty then "core::ffi::c_void" else rustType ty
   let fields := methods.map fun (member,slots) =>
     let args := slots.flatMap fun slot => match Foreign.tableParam records slot with
       | .readBytes => ["*const u8","usize"]
       | .writeBytes => ["*mut u8","usize"]
       | .ownerRead _ => [reader]
       | .objectRef e => ["*const " ++ rustType e]
-      | .objectSlice e => ["*const " ++ rustType e,"usize"]
-      | .objectOut (.slice .bytes) => ["*mut *const core::ffi::c_void","*mut usize"]
-      | .objectOut (.slice e) => ["*mut *const " ++ rustType e,"*mut usize"]
+      | .objectSlice e => ["*const " ++ element e,"usize"]
+      | .objectOut (.slice e) => ["*mut *const " ++ element e,"*mut usize"]
       | .objectOut (.ref e) =>
         if (Foreign.privateCarrier? records slot).isSome then ["*mut core::ffi::c_void"]
-        else ["*mut *const " ++ if Foreign.isStore e then "core::ffi::c_void" else rustType e]
+        else ["*mut *const " ++ element e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
       | .ownerIn _ => [transfer]
       | .ownerOut _ => ["*mut core::ffi::c_void"]

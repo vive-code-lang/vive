@@ -43,6 +43,7 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     else ObjectShape.validate records s.ty
     return edit
   if s.ty.byteCarrier matches .view true _ then throw "a foreign mutable view requires a live edit input"
+  if shape matches .objectSlice .bytes then return shape
   if let some ty := shape.objectType? then ObjectShape.validate records ty
   return shape
 

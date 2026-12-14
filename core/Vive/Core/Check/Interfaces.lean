@@ -17,7 +17,7 @@ def methodSlot (find : String → Option Record) (records : List Record) (ty : T
     unless (store.dropParams records).isSome do throw "open stores require disposable residents"
     return ()
   let loan := (Foreign.receiverLoan? (ty,mode)).isSome
-  if loan && ty == .slice .bytes then return ()
+  if mode != .edit && ty == .slice .bytes then return ()
   if ty.isBorrowed && mode == .output && !loan then
     throw "return a shared ref<T> or slice<T> borrowed from the receiver"
   let obj := match ty with | .ref e | .slice e | .view true e => e | t => t

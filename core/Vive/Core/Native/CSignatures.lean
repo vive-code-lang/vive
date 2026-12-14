@@ -25,7 +25,7 @@ private def recordTag (symbol : String) (position : Nat) : String :=
 def foreignField (name : String) (index : Nat) : String :=
   if Identifier.valid name then "out_" ++ name else "out" ++ toString index
 
-private def loanElement (t : Ty) : String :=
+def loanElement (t : Ty) : String :=
   if t == .bytes then "struct vv_bytes"
   else if HostABI.isState t then "struct " ++ HostABI.stateCarrier t
   else objectName t
@@ -43,7 +43,8 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
       "struct " ++ HostABI.Snapshot.reader t
     else "const " ++ loanElement t ++ " *"
   | .objectOut (.slice t) => "const " ++ loanElement t ++ " *"
-  | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
+  | .objectSlice t => loanElement t
+  | .objectView t | .objectIn t | .objectOut t | .objectRef t => objectName t
   | .ownerRead t => "struct " ++ HostABI.Snapshot.reader t
   | .ownerIn t => "struct " ++ HostABI.transferName t
   | .ownerOut t => HostABI.ownerResultName t
@@ -332,11 +333,13 @@ def HostABI.resultIncludes := s!"#ifndef {HostABI.resultGuard}\n#define {HostABI
 def providerHeaderStart (symbol : String) : String :=
   s!"/* Vive foreign providers for {symbol} */\n"
 
-/-- The wrapper's header already supplies its standard C types. A buffer
-    parameter additionally needs the Core runtime descriptor. -/
+/-- Buffers and tables of borrowed byte rows use runtime descriptors. -/
 def providerDeclarations (providers : List (String × Provider)) : String :=
-  let buffers := providers.any fun (_,provider) => provider.params.any fun p => p == .bufferIn || p == .bufferOut
-  let includes := if buffers then HostABI.hostInclude ++ "\n" else ""
+  let descriptors := providers.any fun (_,provider) => provider.params.any fun
+    | .bufferIn | .bufferOut | .objectSlice .bytes => true
+    | .callback slots => slots.any (·.1 == .slice .bytes)
+    | _ => false
+  let includes := if descriptors then HostABI.hostInclude ++ "\n" else ""
   if providers.isEmpty then "" else
     includes ++ HostABI.cLinkage (String.intercalate "\n" (foreignPrototypes providers))
 

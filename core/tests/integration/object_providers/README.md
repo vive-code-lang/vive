@@ -44,5 +44,6 @@ extern c noescape fn publish(edit rows:mutview<Window>, accept:word) -> count:wo
 | `edit p:Window`, `edit tick:word` | A writable `vv_obj_Window *` and a `uint64_t *`. |
 | `edit rows:mutview<Window>` | A `vv_obj_Window *` and a `size_t` element count. |
 | `data:slice<i16>` | A `const int16_t *` and a `size_t` **element count**. |
+| [`rows:bytes[]`](../open_interface/rows.vive) | A `const struct vv_bytes *` and a `size_t` row count. Each descriptor has a read-only `data` pointer and a byte length `len`. |
 
 The `.providers.h` and `.abi.h` headers share the generated C object declarations. Exporting `twice` requires `--trust-foreign-module` for `provider.vive`. The runner checks rejection both for a missing grant at export and for a slice declaration missing `noescape` at admission. Under the [foreign-input contract](../../../spec/SPEC.md#vc-013), C must respect the layout and integer refinements, initialize every promised output, keep borrowed pointers within the call and return without unwinding. Both loans stay live on success and ordinary refusal. See [object layout and stable addresses](../objects/README.md) for how the box retains its resident.

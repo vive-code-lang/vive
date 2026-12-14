@@ -91,6 +91,12 @@ def main(work):
         subprocess.run([*cc, HERE / "host.c", *workers, work / "vive_direct.c", *dl, "-o", client], check=True)
         subprocess.run([client, plugin], check=True)
 
+    rows = HERE / "rows.vive"
+    subprocess.run([*emit, rows, work, "summary", "vive_summary", "--value-root", "vive_summary",
+                    "--trust-foreign-module", rows], check=True)
+    subprocess.run([*cc, HERE / "rows.c", work / "vive_summary.c", "-o", client], check=True)
+    subprocess.run([client], check=True)
+
     # A stale interface can have the same nominal name but a different
     # slot order. Including both headers must diagnose that mismatch.
     contract = VIEW.read_text().splitlines(keepends=True)

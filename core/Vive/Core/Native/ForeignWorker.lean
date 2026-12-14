@@ -246,7 +246,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let len := view ++ "len"
       match role with
       | .readBytes | .writeBytes => [data,len]
-      | .objectSlice t => [s!"(const {objectName t} *){data}",len]
+      | .objectSlice t => [s!"(const {loanElement t} *){data}",len]
       | .objectOut (.slice _) => ["&" ++ out i,"&" ++ out i ++ "_len"]
       -- Empty byte-backed windows need not have an aligned base.
       | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
