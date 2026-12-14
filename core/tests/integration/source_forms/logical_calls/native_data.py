@@ -131,6 +131,21 @@ pub fn caller() -> n:word
 """, [])
         self.assertEqual(observe(fn)[0], 128)
 
+    def test_generated_layout_reports_the_failing_code_reference(self):
+        (self.work / "provider.vive").write_text("""codes K = A B
+pub family Read Arg
+  pub proc caller in n?:word ok = n err =
+    type.size n u16[Arg::B + K::C]
+    return ok
+  end
+""")
+        self.source.write_text("""import provider (Read)
+codes K = A B C
+instantiate Read K
+""")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "provider.vive:4:30: S_SYNTAX: unknown code 'K::C'")
+
     def test_type_token_boundaries(self):
         fragment = """fragment Read(place dst)
   x4:word := 9

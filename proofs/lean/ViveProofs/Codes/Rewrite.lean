@@ -6,7 +6,7 @@ open Vive.Surface.Frame
 open Vive.Source (labelName)
 open Vive.Core.Result (bind_ok)
 
-open Vive.Surface (Site Token failAt)
+open Vive.Surface (Site Token failAt SyntaxResult)
 
 /-- A family path precedes the selector and member. -/
 @[simp] def writtenLabel (name : String) (extra : Nat) : List Token → Option CodeLabel
@@ -100,7 +100,7 @@ private theorem back (out : Array Token) : out.back? = out.toList.getLast? := by
   simp [Array.back?,List.getLast?_eq_getElem?]
 
 theorem expansion {family : String} (out : Array Token) :
-    (Codes.expand codes path out t family name mask reader).map Array.toList =
+    (SyntaxResult.inFile path (Codes.expand codes out t family name mask reader)).map Array.toList =
       (fragment codes path out.toList t family name mask reader).map (out.toList ++ ·) := by
   unfold Codes.expand fragment
   rw [show Vive.Surface.Frame.Codes.group? codes family = group? codes family from rfl]
@@ -110,18 +110,18 @@ theorem expansion {family : String} (out : Array Token) :
     dsimp only
     simp only [← back, Bool.and_eq_true, beq_iff_eq]
     by_cases start : name = "[" ∧ out.back?.any (·.text == "in")
-    · simp [start,Except.map,pure,Except.pure]
+    · simp [start,Except.map,SyntaxResult.inFile,pure,Except.pure]
     simp only [start,↓reduceIte]
     by_cases star : name = "*"
     · simp only [star,beq_self_eq_true,↓reduceIte,← back]
-      cases out.back?.any (·.text == "in") <;> simp [failAt, Except.map,bind,Except.bind,pure,Except.pure]
+      cases out.back?.any (·.text == "in") <;> simp [SyntaxResult.inFile, failAt, Except.map,bind,Except.bind,pure,Except.pure]
     · simp only [beq_iff_eq,star,↓reduceIte]
       unfold CodeGroup.value
       cases g.byName[name]? with
       | none => rfl
       | some i =>
         by_cases fits : i < 64 <;> cases mask <;>
-          simp [fits,CodeGroup.bit,failAt,token,Except.map,bind,Except.bind,pure,Except.pure]
+          simp [fits,CodeGroup.bit,SyntaxResult.inFile,failAt,token,Except.map,bind,Except.bind,pure,Except.pure]
         all_goals cases reader <;> simp
         all_goals rename_i tab read; cases read g tab.qualified i <;> simp
 
@@ -173,8 +173,8 @@ theorem RewriteCells.unique (a : RewriteCells reader codes path subset pre ts r)
       rfl
 
 private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : Nat) (subset : Option (String × Site)) (acc : Array Token) :
-    RewriteCells reader codes path subset acc.toList (ts.toList.drop i) ((Codes.resolveWith.go codes path ts reader i subset acc).map Array.toList) := by
-  rw [Codes.resolveWith.go]
+    RewriteCells reader codes path subset acc.toList (ts.toList.drop i) ((SyntaxResult.inFile path (Codes.bindReferences.go codes ts reader i subset acc)).map Array.toList) := by
+  rw [Codes.bindReferences.go]
   by_cases inside : i < ts.size
   · rw [dif_pos inside, List.drop_eq_getElem_cons (l := ts.toList) inside]
     let tail := ts.toList.drop (i+1)
@@ -195,7 +195,7 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
       · simpa using process codes path ts (i+1) none (acc.push ts[i])
     rw [label_at ts inside]
     conv =>
-      enter [7, 2, 2]
+      enter [7, 2, 2, 2]
       change reference codes subset ts[i] tail
     cases h : reference codes subset ts[i] tail with
     | none =>
@@ -207,12 +207,12 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
       let context := atRef codes subset ts[i]
       rw [show codes.atSite (subset.elim ts[i].toSite Prod.snd) = context from rfl]
       have shape := expansion (reader:=reader) (codes := context) (path := path) (t := ts[i]) (family := f) (name := m) (mask := mode) acc
-      cases read : context.expand path acc ts[i] f m mode reader <;> cases part : fragment context path acc.toList ts[i] f m mode reader <;>
-          simp [read,part,Except.map] at shape
+      cases read : context.expand acc ts[i] f m mode reader <;> cases part : fragment context path acc.toList ts[i] f m mode reader <;>
+          simp [read,part,SyntaxResult.inFile,failAt,Except.map] at shape
       · cases shape
         exact RewriteCells.invalid h part
       · rename_i next piece
-        change RewriteCells reader codes path _ _ _ ((Codes.resolveWith.go codes path ts reader (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next).map Array.toList)
+        change RewriteCells reader codes path _ _ _ ((SyntaxResult.inFile path (Codes.bindReferences.go codes ts reader (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next)).map Array.toList)
         apply RewriteCells.named h part
         simpa [shape,tail] using process codes path ts (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next
   · rw [dif_neg inside, List.drop_eq_nil_of_le (as := ts.toList) (Nat.le_of_not_gt inside)]
@@ -246,7 +246,7 @@ private theorem unchanged (pre : List Token) (h : Plain xs) :
 theorem resolveWith_iff (codes : Codes) (ts : Array Token) (reader : Option ColumnReader) :
     (codes.resolveWith path ts reader).map Array.toList = result ↔ RewriteCells reader codes path none [] ts.toList result := by
   have parsed : RewriteCells reader codes path none [] ts.toList ((codes.resolveWith path ts reader).map Array.toList) := by
-    unfold Codes.resolveWith
+    unfold Codes.resolveWith Codes.bindReferences
     split
     · exact process codes path ts 0 none #[]
     · rename_i h

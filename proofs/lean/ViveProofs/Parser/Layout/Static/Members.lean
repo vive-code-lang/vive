@@ -101,6 +101,11 @@ theorem words_iff : codes.resolveWith path ts (some (unsignedCell codes)) = .ok 
   rw [← Codes.resolveWith_iff]
   cases codes.resolveWith path ts (some (unsignedCell codes)) <;> simp [Except.map]
 
+private theorem bound_words :
+    (codes.bindReferences ts (some (unsignedCell codes))).toOption = some out ↔ Words codes "" ts out := by
+  rw [← words_iff, Frame.Codes.resolveWith]
+  cases codes.bindReferences ts (some (unsignedCell codes)) <;> simp [SyntaxResult.inFile,failAt,Except.toOption]
+
 private theorem ok_option (r : Except String α) : r.toOption = some a ↔ r = .ok a := by
   cases r <;> simp [Except.toOption]
 
@@ -123,9 +128,9 @@ theorem computed_size_iff : Frame.Dimension.evaluate codes ts = some (out,size) 
     change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _ at read
     simp [and_assoc,exists_and_left] at read
     obtain ⟨_,c,parsed,close,rfl,rfl⟩ := read
-    exact ⟨words_iff.mp ((ok_option _).mp words),_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_iff.mp eval,rfl⟩
+    exact ⟨bound_words.mp words,_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_iff.mp eval,rfl⟩
   · rintro ⟨words,e,c,n,parsed,close,eval,rfl⟩
-    refine Option.bind_eq_some.mpr ⟨out,(ok_option _).mpr (words_iff.mpr words),?_⟩
+    refine Option.bind_eq_some.mpr ⟨out,bound_words.mpr words,?_⟩
     refine Option.bind_eq_some.mpr ⟨(e,advance c),?_,?_⟩
     · rw [ok_option,finish_iff]
       change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _
@@ -153,12 +158,17 @@ theorem required_size :
   | none => rfl
   | some pair => cases pair; rfl
 
+theorem required_code_issue (bad : Frame.Dimension.readCount codes ts = none)
+    (failed : codes.bindReferences ts (some (unsignedCell codes)) = .error issue) :
+    Frame.Dimension.required codes ts = .error issue := by
+  simp [Frame.Dimension.required,bad,failed,Id.run]
+
 theorem readAt_iff : Frame.Dimension.readAt path codes ts = .ok n ↔
     ∃ size, Frame.Dimension.required codes ts = .ok size ∧ n = some size := by
   unfold Frame.Dimension.readAt
   cases Frame.Dimension.required codes ts with
-  | ok v => simp [eq_comm]
-  | error e => cases codes.resolve path ts <;> simp [TypeResult.inFile,failAt,Bind.bind,Except.bind]
+  | ok v => simp [SyntaxResult.inFile, Except.map, eq_comm]
+  | error e => simp [SyntaxResult.inFile,failAt,Except.map]
 
 /-- A generated count updates only its own position, even on failure. -/
 theorem generated_count {ts probe : Array Token}

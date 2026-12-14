@@ -168,18 +168,19 @@ def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token :=
     expressions index the column's table after resolving the same name. -/
 abbrev ColumnReader := CodeGroup → String → Nat → Except String String
 
-def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
-    (name member : String) (read := CodeRead.ordinal) (readCell : Option ColumnReader := none) : Except String (Array Token) := do
+def Codes.expand (codes : Codes) (result : Array Token) (token : Token)
+    (name member : String) (read := CodeRead.ordinal) (readCell : Option ColumnReader := none) : SyntaxResult (Array Token) := do
+  let fail {α : Type} (msg : String) : SyntaxResult α := .error ⟨token,msg⟩
   let some group := codes.group? name
-    | failAt path token.toSite "S_SYNTAX" (Codes.unknownFamily name (if member == "[" then none else some member))
+    | fail (Codes.unknownFamily name (if member == "[" then none else some member))
   if member == "[" && result.back?.any (·.text == "in") then
     return result.push {token with text := "["}
   if member == "*" then
     unless result.back?.any (·.text == "in") do
-      failAt path token.toSite "S_SYNTAX" "use a whole code family after 'in'"
+      fail "use a whole code family after 'in'"
     return result ++ group.membership token.toSite
   match group.value name member (read == .mask) with
-  | .error msg => failAt path token.toSite "S_SYNTAX" msg
+  | .error msg => fail msg
   | .ok value =>
     let ordinal := {token with text := toString value}
     match read with
@@ -191,15 +192,15 @@ def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token :
       | some atRow =>
         match atRow group col.qualified value with
         | .ok digits => return result.push {token with text := digits}
-        | .error msg => failAt path token.toSite "S_SYNTAX" msg
+        | .error msg => fail msg
     | _ => return result.push ordinal
 
-def Codes.resolveWith (codes : Codes) (path : String) (tokens : Array Token)
-    (readCell : Option ColumnReader) : Except String (Array Token) :=
+def Codes.bindReferences (codes : Codes) (tokens : Array Token)
+    (readCell : Option ColumnReader) : SyntaxResult (Array Token) :=
   if tokens.any (fun t => t.text == "::" || t.operandName.text.contains ':') then go 0 none #[]
   else .ok tokens
 where
-  go (i : Nat) (subset : Option (String × Site)) (result : Array Token) : Except String (Array Token) := do
+  go (i : Nat) (subset : Option (String × Site)) (result : Array Token) : SyntaxResult (Array Token) := do
     if h : i < tokens.size then
       let token := tokens[i]
       -- Bare members use the subset's scope. Elsewhere only a joined
@@ -215,10 +216,14 @@ where
             if token.text == "," || token.text == "]" then none else some ⟨family,Source.labelName name,0,.ordinal⟩
         if let some ⟨name,member,extra,read⟩ := label then
           go (i+1+extra) (if member == "[" then some (name,token.toSite) else subset)
-            (← context.expand path result token name member read readCell)
+            (← context.expand result token name member read readCell)
         else go (i+1) (if token.text == "]" then none else subset) (result.push token)
     else return result
   termination_by tokens.size - i
+
+def Codes.resolveWith (codes : Codes) (path : String) (tokens : Array Token)
+    (readCell : Option ColumnReader) :=
+  SyntaxResult.inFile path (codes.bindReferences tokens readCell)
 
 def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) :=
   codes.resolveWith path tokens none

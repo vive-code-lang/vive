@@ -1663,7 +1663,9 @@ count, with or without parentheses. If a family sets `width` to `u8(3)`,
 `array<u8,width>` has three elements. The count
 must be positive and fit the declared integer type.
 In an imported fragment, `1+Missing.len` identifies `Missing` if that
-catalog is absent. A zero divisor or an out-of-range typed literal,
+catalog is absent. If the defining catalog has no member `C` in
+`Arg::B + K::C`, the error points to `K::C` in the template.
+A zero divisor or an out-of-range typed literal,
 such as `1/0` or `u8(256)`, gives an error showing the whole count.
 In `array<array<T,n>,prefix>`, the last argument marks the initialized
 prefix of the array. It keeps this meaning even when the client or

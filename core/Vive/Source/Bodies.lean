@@ -97,7 +97,7 @@ def Context.headerWorker (ctx : Context) (row : Rows.Row) (d : Declaration)
         let ty ← Headers.memberType route ctx.path (name.drop worker.length) first.line (first.column+worker.length)
         pure (worker ++ ty)
       else
-        Surface.TypeResult.inFile ctx.path <|
+        Surface.SyntaxResult.inFile ctx.path <|
           Surface.Frame.boundWord {path := ctx.path,tokens,typeName? := some route} tokens.size name true
     lexicalWorker calls d.header {first with text := name} qualifier
 

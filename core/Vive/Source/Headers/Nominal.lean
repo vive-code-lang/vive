@@ -177,7 +177,7 @@ def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Exce
     discard <| Pass.finish (Parser.checkTypeWords args 0 args.size) {path,tokens := args}
     pure (bindTypeNames route args.toList)
     else pure (route.bindAt site ty)
-  TypeResult.inFile path bound
+  SyntaxResult.inFile path bound
 
 /-- Bind before completing a group or flattening an indented declaration.
     Each type atom still has the column of its own template argument. -/

@@ -314,7 +314,7 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
         let some read := read? | continue
         let suffix := if col.isEmpty then "" else "." ++ col
         for key in members do
-          let .ok #[value] := codes.expand origin.1 #[] ts[i]! catalog key read
+          let .ok #[value] := codes.expand #[] ts[i]! catalog key read
             (some (Frame.CodeColumns.unsignedCell codes)) | continue
           let some n := value.text.toInt? | continue
           out := (#[value.toSite.token (name ++ "::" ++ key ++ suffix)],n) :: out

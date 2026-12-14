@@ -69,7 +69,7 @@ private abbrev phrase (ts expanded : Array Token) :=
   (Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}}).toOption
 
 def evaluate (codes : Codes) (ts : Array Token) : Option (Array Token × String) := do
-  let expanded ← (codes.resolveWith "" ts (some (CodeColumns.unsignedCell codes))).toOption
+  let expanded ← (codes.bindReferences ts (some (CodeColumns.unsignedCell codes))).toOption
   let (e,_) ← phrase ts expanded
   let n ← fold (length? codes) e
   return (expanded,toString n)
@@ -88,24 +88,20 @@ private def missing? (codes : Codes) : Expr → Option Token
 
 /-- Use the same expression for diagnostics so grouped and qualified
     catalog names retain the token that supplied them. -/
-def required (codes : Codes) (ts : Array Token) : TypeResult String :=
+def required (codes : Codes) (ts : Array Token) : SyntaxResult String :=
   match readCount codes ts with
   | some (_,value) => .ok value
   | none => .error <| Id.run do
-    let expanded := codes.resolveWith "" ts (some (CodeColumns.unsignedCell codes))
+    let expanded := codes.bindReferences ts (some (CodeColumns.unsignedCell codes))
+    if let .error e := expanded then return e
     if let some (e,_) := expanded.toOption.bind (phrase ts) then
       if let some t := missing? codes e then
-        if (codes.definition? t.toSite).isSome then return TypeIssue.missing t
+        if (codes.definition? t.toSite).isSome then return SyntaxIssue.missing t
         return ⟨t,s!"unknown catalog '{t.text}' in array count"⟩
     return ⟨ts[0]!,s!"cannot evaluate array count '{countText ts}' as a fixed integer"⟩
 
-/-- Preserve code-reference errors before reporting the failed calculation. -/
-def readAt (path : String) (codes : Codes) (ts : Array Token) : Except String (Option String) :=
-  match required codes ts with
-  | .ok value => .ok (some value)
-  | .error e => do
-    let _ ← codes.resolve path ts
-    TypeResult.inFile path (.error e)
+def readAt (path : String) (codes : Codes) (ts : Array Token) :=
+  (SyntaxResult.inFile path (required codes ts)).map some
 
 private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColumn)
 
@@ -145,7 +141,7 @@ def bound? (env : TypeNames) (ts : Array Token) :=
     start := c.stop
   return if start == 0 then ts else out ++ ts.extract start ts.size
 
-private def withCounts (name? : Site → String → Option String) (read : Array Token → TypeResult (Option String)) : TypeLookup :=
+private def withCounts (name? : Site → String → Option String) (read : Array Token → SyntaxResult (Option String)) : TypeLookup :=
   {name?, counts := fun ts => do
     unless ts.any (fun t => t.text == "[" || Logical.Rows.arrayHead t.text) do return ts
     let ts := ts.toArray

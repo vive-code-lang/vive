@@ -13,7 +13,7 @@ structure TypeNames where
   /-- Bare type identities of the entry file, outside this file's lexical scope. -/
   entryTypes : TypeBindings := {}
   /-- Counts in generated types can share a spelling but differ by token origin. -/
-  counts : Std.HashMap (Nat × Nat) (Thunk (TypeResult String)) := {}
+  counts : Std.HashMap (Nat × Nat) (Thunk (SyntaxResult String)) := {}
   /-- A physical slot in this file uses a loan or dimension spelling. -/
   annotatedSlots : Bool := false
   deriving Inhabited
