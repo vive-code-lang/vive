@@ -14,7 +14,7 @@ structure Definitions where
   peers : Std.HashMap (String × String) (Option Proc) := {}
 
 private def lexicalName (symbol : String) :=
-  Source.Targets.name ((symbol.splitOn "@").head!)
+  Source.Targets.name (Text.before symbol '@')
 
 def Definitions.index (p : Checked) : Definitions :=
   p.procs.foldr (fun q names =>

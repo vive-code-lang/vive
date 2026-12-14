@@ -175,7 +175,7 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
     if let some (_,target) := ctx.calls.window? ty false then return target
   | .unary {text := "edit", ..} _ =>
     if let some (_,target) := ctx.calls.window? ty true then return target
-  | .unary .. => return "ref<" ++ (ty.splitOn "@").head! ++ ">"
+  | .unary .. => return "ref<" ++ Surface.Frame.unanchored ty ++ ">"
   | _ => pure ()
   return "word"
 

@@ -194,8 +194,7 @@ def Context.requestCall (ctx : Context) (c : Surface.Frame.Callable) (skip : Nat
 
 private def mention (place : String) : Read Unit := do
   unless (← get).uses.outer.isEmpty do
-    let root := (place.splitOn "[").head!
-    request (root.splitOn ".").head! .read
+    request (place.takeWhile fun c => c != '.' && c != '[') .read
 
 def name (place : String) : Read String := do
   let n := (← get).scope.names.place place

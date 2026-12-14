@@ -267,7 +267,7 @@ structure InvocationPlan where
 
 def InvocationPlan.resultPlace? (p : InvocationPlan) (receiver : String) : Option ResultPlace := do
   let [out] := p.success.places | none
-  guard ((receiver.splitOn ".").head? == some out.destination)
+  guard (Text.before receiver '.' == out.destination)
   let pos := p.signature.formals.findIdx (·.name == out.formal)
   return ⟨p.target,pos,out.destination,p.first,p.last⟩
 

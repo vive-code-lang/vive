@@ -66,7 +66,7 @@ def borrowType (e : Expr) : Read String := do
   if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
   let (root, fields) ← address e
   let some ty ← typeOf (".".intercalate (root :: fields)) | throw "missing referent type"
-  let base := (ty.splitOn "@").head!
+  let base := Surface.Frame.unanchored ty
   if fields.isEmpty && (← read).calls.reborrows base then return base
   return "ref<" ++ base ++ ">"
 
@@ -551,7 +551,7 @@ def holdBeforeWith (affects : Expr → Expr → Bool) (e : Expr) (slot : String 
   if let .unary t moved := rhs then
     if t.text == "move" then
       let (root, _) ← address moved
-      return ← hold e (src,(src.splitOn ".").head? == some root)
+      return ← hold e (src,Text.before src '.' == root)
   hold e (src,affects e rhs)
 
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
