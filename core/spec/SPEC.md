@@ -1113,11 +1113,16 @@ In a parenthesized Surface instruction such as
 Core receives slots or literals in those positions. A failed input
 takes the caller's failure edge before the storage instruction runs.
 The storage operation determines which places are live on each edge.
+For `array.fill` and `buffer.repeat`, the seed reaches Core in a live
+place of the destination's element type. A named seed stays live.
+The caller releases a temporary seed on either exit if its type
+requires disposal.
 
 Surface can prepare a computed offer in a fresh place before `buffer.put`,
-`slots.put` or `compact.keep`. A slot index used across preparation
-retains its earlier value. The primitive takes the offer place only on success. The caller
-drops a prepared temporary on the refusal path. A descriptor property
+`slots.put`, `prefix.put`, `compact.keep` or `slots.fill`. A slot index
+used across preparation retains its earlier value. Success transfers the
+offer. On refusal, the caller drops a prepared temporary. If preparation
+fails before `slots.fill`, the ticket stays live. A descriptor property
 such as `dst.capacity` supplies a fresh scalar. A [declared product
 field](../tests/integration/source_forms/logical_calls/places.py) transfers
 its place even when it has the same name.

@@ -14,119 +14,111 @@ namespace Vive.Surface.Frame
 private def scalarProperty (key : String) :=
   descriptorField key || key == "stride" || (EncodingPart.ofName? key).isSome
 
-private def scalarMember : Expr → Bool
-  | .field _ key => scalarProperty key.text
-  | _ => false
+/-- A descriptor offers a scalar value. A declared field transfers its place. -/
+private def offerMode (v : Callables.InputViews) (item : Option String) (e : Expr) : Source.SlotMode := Id.run do
+  if e matches .window .. then return .value
+  let .field _ key := e | return .place
+  if computedInput e && item.any v.shapes.isScalar then return .value
+  unless scalarProperty key.text do return .place
+  let (.name root,fields) := fieldPath e | return .place
+  let some ty := v.lookup root.text | return .place
+  if v.shapes.residentField? ty fields (· == "stride") matches .ok none then return .value
+  return .place
 
-private def putOperands? (arity : Nat) : Parse (Option (Token × Array Expr)) := fun cursor => Id.run do
-  if (cursor.tokenAt cursor.pos).text != "(" then return .ok none cursor
-  let .ok args rest := (Surface.take *> Parser.arguments Parser.argument) cursor | return .ok none cursor
-  if args.size != arity then return .ok none cursor
-  let offer := args.back!
-  let indexed := arity == 3 && !(args[1]! matches .name .. | .literal ..)
-  unless computedInput offer || scalarMember offer || (indexed && offer.namedSelector?.isSome) do return .ok none cursor
-  let some store := storagePlace? args[0]! | return .ok none cursor
-  return .ok (some (store,args.extract 1 arity)) rest
+/-- Computed inputs keep their positions among the places and selectors. -/
+structure StorageInputs where
+  tokens : Array Token
+  values : List (Source.Formal × Nat × Expr)
+  transfer : Bool
 
-/-- Read expression operands without changing the meaning of a named offer. -/
-@[inline] def putInputs? (op : String) : Parse (Option (Token × Array Expr)) := fun cursor =>
-  if op == "buffer.put" || op == "compact.keep" then putOperands? 2 cursor
-  else if op == "slots.put" then putOperands? 3 cursor
-  else .ok none cursor
-
-inductive PutSource where
-  | places (operands : List Token)
-  | capture (mode : Source.SlotMode)
-
-/-- A descriptor offers a scalar. A declared field transfers its place.
-    A bare index needs no snapshot across a named field. -/
-def putSource {m} [Monad m] (shapes : RecordShapes) (typeAt : String → m (Option String))
-    (xs : List CallOperand) : m PutSource := do
-  let .resident e := xs.getLast! | return .capture .place
-  unless scalarMember e do return .capture .place
-  let (.name root,fields) := fieldPath e | return .capture .place
-  let some ty ← typeAt root.text | return .capture .place
-  if shapes.residentField? ty fields (· == "stride") matches .ok none then return .capture .value
-  let offer := {root with text := ".".intercalate (root.text :: fields)}
-  return match xs with
-    | [_] => .places [offer]
-    | [.resident (.name index),_] => .places [index,offer]
-    | _ => .capture .place
-
-/-- Capture the coordinates and offer as call inputs. Only the offer is
-    consumed on success. The store remains a primitive place. -/
-def putFrame (op : String) (ty : Option String) (mode : Source.SlotMode) : Callable :=
-  let index : Source.Formal := {name:="index",type:=some "word",live:=true,mode:=.value}
-  let item : Source.Formal := {name:="item",type:=ty,live:=true,mode}
-  let coords := if op == "slots.put" then [index] else []
+def StorageInputs.signature (p : StorageInputs) : Callable :=
+  let fields := p.values.map Prod.fst
   { modulePath := none, origin := default, typeParams := [],
-    frame := { entry := (coords ++ [item]).map .slot,
-               ok := ⟨false,coords.map (·.name)⟩, err := ⟨true,[]⟩,
-               logical := some { consumed := .ofList ["item"], failure := ["item"] } } }
+    frame := { entry := fields.map .slot, err := ⟨true,[]⟩,
+               ok := if p.transfer then ⟨false,fields.dropLast.map (·.name)⟩ else ⟨true,[]⟩,
+               logical := some (if p.transfer then { consumed := .ofList ["item"], failure := ["item"] } else {}) } }
 
-/-- Each word keeps its position among the written places and selectors. -/
-structure WordInputs where
-  tokens : List Token
-  values : List (Nat × Expr)
+/-- Detach an unmarked value when the receiver can overwrite or consume its slot. -/
+@[inline] def Callable.detachesValue (c : Callable) (f : Source.Formal) : Bool :=
+  c.captureMode f == .edit || (f.byValue && c.frame.logical.any (·.consumed.contains f.name))
 
-private def wordRoles? (op : String) (arity : Nat) : Option (List Source.StorageOp.Role) := do
-  let group ← Source.StorageOp.group? op
-  let section_ ← Source.StorageOp.sections.find? (·.group == group)
-  let form ← section_.families.find? fun f =>
-    f.verbs.contains op && (f.args.length == arity || (f.extra.isSome && f.args.length < arity))
-  return form.args ++ form.extra.elim [] (List.replicate (arity-form.args.length))
+private def needsWordRead (v : Callables.InputViews) (name : String) : Bool :=
+  !name.front.isDigit && (v.lookup name).any fun ty =>
+    ty != "word" && (v.shapes.isScalar ty || v.calls.reborrows ty)
 
-/-- Simple names, literals and qualified places need only the bare operand reader. -/
-private def compoundRow (cursor : Cursor) : Bool := Id.run do
-  if (cursor.tokenAt cursor.pos).text != "(" then return false
+/-- A simple place can still require a scalar read or promotion. -/
+private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem : Bool) : Bool := Id.run do
+  let mut path := ""
   for i in [cursor.pos+2:cursor.tokens.size:2] do
-    if booleanWord (cursor.tokenAt (i-1)).text then return true
+    let t := cursor.tokenAt (i-1)
+    let key := t.receiverKey.unquoted.text
+    if booleanWord t.text then return true
+    if !path.isEmpty && (key == "extent" || scalarProperty key) then return true
+    path := if path.isEmpty then key else path ++ "." ++ key
     let next := (cursor.tokenAt i).text
-    if next == ")" then return false
-    if next != "," then
-      if next != "." then return true
-      let key := (cursor.tokenAt (i+1)).text
-      if key == "extent" || scalarProperty key then return true
+    if next == "." then continue
+    if next != "," && next != ")" then return true
+    if (!withItem || i > cursor.pos+2) && needsWordRead v path then return true
+    if next == ")" then return withItem && (key.front.isDigit || path != key)
+    path := ""
   return false
 
-/-- Word inputs use the expression grammar, where < can be a
-    comparison. Place and layout positions retain their lexical bindings. -/
-private def wordInputs? (op : String) (operand : Parse String) (cursor : Cursor) :
-    Option (WordInputs × Cursor) := do
-  guard (compoundRow cursor)
+/-- Read each value with the expression grammar. Other places and
+    layout names keep their issuing scope. -/
+private def storageInputs? (v : Callables.InputViews) (op : String) (operand : Parse String) (cursor : Cursor) :
+    Option (StorageInputs × Cursor) := do
+  guard ((cursor.tokenAt cursor.pos).text == "(")
+  let transfer := op == "buffer.put" || op == "slots.put" || op == "compact.keep" ||
+    op == "prefix.put" || op == "slots.fill"
+  let withItem := transfer || op == "array.fill" || op == "buffer.repeat"
+  guard (compoundRow v cursor withItem)
+  let group ← Source.StorageOp.group? op
+  let s ← Source.StorageOp.sections.find? (·.group == group)
+  let forms := s.families.filter fun f => f.verbs.contains op &&
+    (withItem || f.args.contains .word || f.extra == some .word)
+  guard (!forms.isEmpty)
   let read : Parse (Nat × Expr) := do
     let pos := (← get).pos
     return (pos,← Callables.primitiveOperand op Parser.argument)
   let .ok args rest := (Surface.take *> Parser.arguments read) cursor | none
-  let roles ← wordRoles? op args.size
-  let positions := (roles.zipIdx.filter (fun (role,_) => role == .word)).map Prod.snd
-  guard (positions.any fun i =>
-    let (pos,e) := args[i]!
-    (cursor.tokenAt pos).text == "(" || !(e matches .name .. | .literal ..))
-  let tokens ← (roles.zip args.toList).mapM fun (role,pos,_) => do
+  let form ← forms.find? fun f => f.args.length == args.size || (f.extra.isSome && f.args.length < args.size)
+  let roles := form.args ++ form.extra.elim [] (List.replicate (args.size-form.args.length))
+  let mut tokens := Array.emptyWithCapacity args.size
+  let mut values := []
+  for (pos,e) in args, role in roles do
+    let i := tokens.size
     let t := cursor.tokenAt pos
-    if role == .word then return t
-    let .ok key _ := operand {cursor with pos} | none
-    return {t with text := key}
-  return (⟨tokens,positions.map fun i => (i,args[i]!.2)⟩,rest)
+    let item := withItem && i+1 == args.size
+    if role == .word || item then
+      tokens := tokens.push t
+      let field : Source.Formal := if item then
+        let ty := (v.lookup tokens[0]!.text).bind fun store => do
+          match ← v.calls.storageType? store with
+          | .array _ e | .arrayPrefix _ e | .ref (.destinations e) => return v.calls.spelling e
+          | ty => v.calls.residentResult? .take ty
+        let mode := if transfer then offerMode v ty e else .value
+        { name := "item", type := ty, live := true, mode }
+      else { name := "word" ++ toString i, type := some "word", live := true, mode := .value }
+      values := (field,i,e) :: values
+    else
+      let .ok key _ := operand {cursor with pos} | none
+      tokens := tokens.push {t with text := key}
+  return (⟨tokens,values.reverse,transfer⟩,rest)
 
-def readPrimitive (calls : Callables) (op : String) (operand : Parse String) :
-    Parse ((List String × List Token) ⊕ WordInputs) := do
-  let some (inputs,rest) := wordInputs? op operand (← get)
-    | return .inl (← calls.primitiveArguments op operand)
+def readPrimitive (views : Callables.InputViews) (op : String) (operand : Parse String) :
+    Parse ((List String × List Token) ⊕ StorageInputs) := do
+  let some (inputs,rest) := storageInputs? views op operand (← get)
+    | return .inl (← views.calls.primitiveArguments op operand)
   set rest
   return .inr inputs
 
-def WordInputs.signature (p : WordInputs) : Callable :=
-  let fields : List Source.Formal := p.values.map fun (i,_) =>
-    { name := "word" ++ toString i, type := some "word", live := true, mode := .value }
-  { modulePath := none, origin := default, typeParams := [],
-    frame := { entry := fields.map .slot, ok := ⟨true,[]⟩, err := ⟨true,[]⟩, logical := some {} } }
-
-def WordInputs.supply (p : WordInputs) (names : List String) : List Token := Id.run do
-  let mut row := p.tokens.toArray
-  for ((i,_),name) in p.values.zip names do
-    row := row.modify i fun t => {t with text := name}
+/-- An array copies an occupied place, including for a literal seed. -/
+def StorageInputs.supply [Monad m] (p : StorageInputs) (op : String) (names : List String)
+    (materialize : String → m String) : m (List Token) := do
+  let mut row := p.tokens
+  for (_,i,_) in p.values, name in names do
+    let x ← if op == "array.fill" && name.front.isDigit then materialize name else pure name
+    row := row.modify i fun t => {t with text := x}
   return row.toList
 
 /-- Keep the copy identity on a bare range when selecting its roles. -/

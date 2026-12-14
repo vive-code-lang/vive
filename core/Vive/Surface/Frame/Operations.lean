@@ -192,49 +192,41 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
 /-- A primitive can introduce storage. A written destination has its
     own scope even when the operator came from a different file. -/
 private def primitiveDestinations (s : State) (op : String) (tokens : List Token) : Parse Unit := do
-  if tokens.isEmpty then return
+  if s.calls.bodySites.isEmpty || tokens.isEmpty then return
   let outputs := match ResultShape.operands? op tokens Token.text with
     | some (_,destinations,_) => destinations
     | none => if op == "unpack" then tokens.drop 1 else tokens.take (wordResults op)
   for t in outputs do s.checkDestination t
 
-def primitiveOperation (start : Token) (op : String) (prepare : Compile (List String × List Token)) : Compile (List String) := do
-  if op == "call" || op.startsWith "call." then
-    problem start "use 'invoke' for a physical call"
+def primitiveOperation (start : Token) (op : String) (args : List String) (tokens : List Token) :
+    Compile (List String) := do
   let st ← get
-  -- A private procedure can share a primitive's spelling. Mention
-  -- it only when the operands cannot form the primitive.
-  let words ← try
-    let (args,tokens) ← prepare
-    if let some kind := handlerVerbs.lookup op then
-      let handler :: store :: index :: rest := args
-        | problem start s!"{op} requires a handler, store and coordinates"
-      -- A substituted handler can belong to a different file from the operator.
-      let t := tokens.head?.getD (start.toSite.token handler)
-      let t := {t with text := ← callAt t}
-      let n := kind.extraBounds
-      let callee ← lookupCall t
-      let (grants,arguments) := (rest.drop n).partition (Source.hasMarker · '@')
-      let written := (tokens.drop (3+n)).filter fun t => !Source.hasMarker t.text '@'
-      let (symbol,places) ← callPlaces t (callee.map Callable.layout) arguments (some (kind,store)) written
-      let owner ← resolveArgument store
-      let inputs ← (index :: rest.take n ++ places).mapM resolveArgument
-      unless st.outer.isEmpty do
-        captureUse owner .edit
-        if let some c := callee then
-          st.captureCall c kind.roles (inputs.drop (1+n))
-      let (target,inputs) := match ← lexicalWorker? t.text with
-        | none => (symbol,inputs)
-        | some fn => (fn.target,inputs ++ fn.actuals.map Prod.fst)
-      return ← handlerCall start.toSite op target owner (inputs ++ grants) (handlerReads kind callee)
-    syntaxP (primitiveDestinations st op tokens)
-    let raw ← primitiveOperands start op args tokens
-    let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)
-      else Source.Targets.mapM (op :: raw) callTarget
-    resolveOperands words
-  catch error =>
-    requireVisibleCall (start.toSite.token op)
-    throw error
+  if let some kind := handlerVerbs.lookup op then
+    let handler :: store :: index :: rest := args
+      | problem start s!"{op} requires a handler, store and coordinates"
+    -- A substituted handler can belong to a different file from the operator.
+    let t := tokens.head?.getD (start.toSite.token handler)
+    let t := {t with text := ← callAt t}
+    let n := kind.extraBounds
+    let callee ← lookupCall t
+    let (grants,arguments) := (rest.drop n).partition (Source.hasMarker · '@')
+    let written := (tokens.drop (3+n)).filter fun t => !Source.hasMarker t.text '@'
+    let (symbol,places) ← callPlaces t (callee.map Callable.layout) arguments (some (kind,store)) written
+    let owner ← resolveArgument store
+    let inputs ← (index :: rest.take n ++ places).mapM resolveArgument
+    unless st.outer.isEmpty do
+      captureUse owner .edit
+      if let some c := callee then
+        st.captureCall c kind.roles (inputs.drop (1+n))
+    let (target,inputs) := match ← lexicalWorker? t.text with
+      | none => (symbol,inputs)
+      | some fn => (fn.target,inputs ++ fn.actuals.map Prod.fst)
+    return ← handlerCall start.toSite op target owner (inputs ++ grants) (handlerReads kind callee)
+  syntaxP (primitiveDestinations st op tokens)
+  let raw ← primitiveOperands start op args tokens
+  let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)
+    else Source.Targets.mapM (op :: raw) callTarget
+  let words ← resolveOperands words
   if let ["buffer.repeat",dst,n,seed] := words then
     let values ← handlerWords (@captureWord start.toSite) (fun _ => true) [n,seed]
     return "buffer.repeat" :: dst :: values

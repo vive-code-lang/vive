@@ -15,11 +15,19 @@ namespace Vive.Surface.Frame
 def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
   let start ← get
   let site ← Surface.peek
-  let word ←
-    if site.text.front.isAlphanum && !stops.contains site.text && stops.contains (← Surface.peekAt 1).text then do
-      discard Surface.take
-      pure (number.decimal (symbolText site.placeKey))
-    else collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
+  let word ← do
+    if site.text.front.isAlphanum && !stops.contains site.text then
+      let mut path := symbolText site.placeKey
+      for i in [start.pos+1:start.tokens.size:2] do
+        let next := (start.tokenAt i).text
+        if stops.contains next then
+          set {start with pos:=i}
+          return number.decimal path
+        if next != "." then break
+        let field := start.tokenAt (i+1)
+        if !field.text.front.isAlphanum || stops.contains field.text then break
+        path := path ++ "." ++ symbolText field
+    collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
   if word == ".." || cursor.hasPlace word then return word
   if word.back == '>' then return ← typeSpelling (boundWord start (← get).pos word true)
   if site.text == "%" && !calls.bodySites.isEmpty then
@@ -35,12 +43,13 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
     | .error why => syntaxError site why
   mapArgument (fun path => do
     let root := path.takeWhile (· != '.')
-    if path != root then
+    let visible := cursor.hasPlace root
+    if path != root && !(visible && cursor.placeVisible {site with text := root}) then
       let spelling ← if path == word then typeSpelling (boundWord start (← get).pos path true) else pure path
       let fields := spelling.splitOn "."
       let endpoint := cursor.endpoint? {site with text := root} fields.getLast! fun () => ".".intercalate fields.dropLast
       if let some n := endpoint.bind ScalarEndpoint.value? then return toString n
-    if !cursor.hasPlace root && hidden root then
+    if !visible && hidden root then
       syntaxError site s!"no visible place '{root}'"
     return selectedPath cursor.values? path) word
 

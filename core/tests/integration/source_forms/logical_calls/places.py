@@ -50,6 +50,75 @@ pub proc caller(edit rows:buffer<word>) ok(=) err(=)
 """)
             self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
 
+    def test_failed_offer_preserves_the_destination_ticket(self):
+        fn = self.export("""type Rows = owner[1]
+pub fn caller(n:word):word
+  let cur:array<Rows,prefix>, source:Rows
+  array.begin(cur)
+  using on fail cur
+    prefix.put(cur, owner.from(n)?)?
+    if try prefix.put(cur, owner.from(7)?)
+      drop(cur)
+      return 100
+    array.close(source, cur)?
+  using source
+  let pool:destinations<u8>
+  slots.prepare(pool, 1)?
+  out := &pool
+  if try slots.claim(ticket, out, 0)
+    on fail
+      slots.cancel(out, ticket)
+      slots.finish(empty, pool)
+      using empty
+      return empty.len
+    slots.fill(out, ticket, u8(source[0][0])?)
+  slots.finish(rows, pool)
+  using rows
+  return word(rows[0]) + 1
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 7, 255, 256)] == [1, 8, 256, 0]
+        self.check_framed("sourceOwnership", "destinationOwnership", "selectedExecution")
+        self.source.write_text(self.source.read_text().replace("      slots.cancel(out, ticket)\n", ""))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
+    def test_put_consumes_scalar_results_and_preserves_their_sources(self):
+        fn = self.export("""record Entry value:word derive forget
+pub fn caller(n:word):word
+  using rows := buffer.init<word>(2)?
+  k := n
+  buffer.put(rows, k)?
+  buffer.take(rows, k)?
+  buffer.put(rows, k.bits[0,64])?
+  buffer.put(rows, Entry(k).value)?
+  return k +% rows[0] +% rows[1]
+""", [WORD])
+        assert [observe(fn, k)[0] for k in (0, 4, 2**64 - 1)] == [0, 12, 2**64 - 3]
+        self.check_framed("sourceOwnership", "selectedExecution")
+
+    def test_fill_copies_a_temporary_after_reading_the_count(self):
+        fn = self.export("""opaque record Item value:u8 derive copy
+fn make(edit count:word, key:word) -> out:Item
+  count++
+  guard key < 4
+  return Item(u8(count)?)
+pub fn caller(key:word):word
+  count := 0
+  on fail return 90 +% count
+  let mask:word[2], cells:Item[2], rows:buffer<Item>
+  array.fill(mask, 3)
+  array.fill(cells, Item(u8(key & mask[1])?))
+  using cells
+  seen := &cells[0]
+  set(count, seen.value)
+  if try buffer.repeat(rows, count, make(edit count, key)?)
+    using rows
+    if rows.len == 0 then return count
+    return rows.len * 10 + word(rows[0].value)
+  return count
+""", [WORD])
+        assert [observe(fn, n)[0] for n in range(6)] == [1, 12, 23, 34, 91, 92]
+        self.check_framed("sourceOwnership", "selectedExecution")
+
     def test_repeat_keeps_a_seed_that_requires_disposal(self):
         fn = self.export("""opaque record Entry value:word derive copy
 pub fn caller(n:word):word

@@ -874,8 +874,7 @@ record Bucket hits:word bytes:buffer<u8>
 pub fn probe(cell index:word) -> seen value:word
   using table := slots.init<Bucket>(2)?
   let raw:buffer<u8>
-  initial:u8 := 65
-  buffer.repeat raw 3 initial ?
+  buffer.repeat(raw, 3, 65)?
   slots.put(table, 0, Bucket(0, move raw))?
   on fail return 0, 0
   visit := fn(edit bucket:Bucket):word
@@ -891,7 +890,7 @@ pub fn probe(cell index:word) -> seen value:word
 | Primitive | Success |
 | --- | --- |
 | `dst := buffer.init<T>(cap)?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. |
-| `buffer.repeat dst count seed ?` | Store count copies. |
+| `buffer.repeat(dst, count, seed)?` | Evaluate the seed once and store copies. |
 | `buffer.put(dst, item)?`, `item := buffer.take(dst)?` | Append within capacity or pop. |
 | `store := slots.init<T>(cap)?` | Create vacancies. `.len` counts occupants. Index below `.capacity`. |
 | `slots.put(store, i, item)?`, `item := slots.take(store, i)?` | Fill a vacancy or take its item. |

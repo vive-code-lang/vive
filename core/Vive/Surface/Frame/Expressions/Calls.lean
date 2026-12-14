@@ -408,7 +408,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let prior ← get
     -- Bare physical frame places were passed above. An unmarked scalar
     -- expression here supplies a value even if it names an existing slot.
-    let detach := mode.isEmpty && callee.captureMode f == .edit
+    let detach := mode.isEmpty && callee.detachesValue f
     let existing := if detach || i < last then some prior.types else none
     let computed := mode.isEmpty && (computedInput arg || bits)
     -- A reader can borrow a fresh owner. Its caller keeps it on both exits.
@@ -890,21 +890,26 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     let row := frameArguments f.frame.entry frameKey p.names {}
     return (← worker row p.windows,WorkerRelease.prepare f p.owners.reverse.toList,p.cuts)
 
-private def Evaluator.captureOperands (eval : Evaluator) (site : Site) (name : Token) (c : Callable)
-    (args : List Expr) : Compile (List String) := do
-  let offered := (c.inputs.zip args).map fun (f,e) => c.frameInput site f (.input e)
-  let supplied ← eval.captureInputs name c offered.toArray {} true
-  return c.inputs.map fun f => supplied.names.get! f.name
-
-private def Evaluator.readOperands (eval : Evaluator) (start name : Token) :
-    Compile (List String × List Token) := do
+private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compile Operation := do
+  let op := name.text
+  if op == "call" || op.startsWith "call." then problem start "use 'invoke' for a physical call"
   let s ← get
-  match ← syntaxP (readPrimitive s.calls name.text (s.operand [",",")"])) with
-  | .inl row => return row
-  | .inr p =>
-    let names ← eval.captureOperands start.toSite name p.signature (p.values.map Prod.snd)
-    let tokens := p.supply names
-    return (← liftM (s.calls.fieldArgs name.text tokens),tokens)
+  try
+    match ← syntaxP (readPrimitive s.inputViews op (s.operand [",",")"])) with
+    | .inl (args,tokens) => return .single start.toSite (← primitiveOperation start op args tokens)
+    | .inr p =>
+      let c := p.signature
+      let offered := p.values.map fun (f,_,e) => c.frameInput start.toSite f (.input e)
+      let given ← eval.captureInputs name c offered.toArray {} true
+      let names := p.values.map fun (f,_) => given.names.get! f.name
+      let tokens ← p.supply op names (fun x => captureWord start.toSite x)
+      let words ← primitiveOperation start op (← liftM (s.calls.fieldArgs op tokens)) tokens
+      if given.owners.isEmpty then return .single start.toSite words
+      return .single start.toSite words (some ((← get).closing.drop given.owners.size))
+  catch error =>
+    -- A hidden procedure can have the spelling of a primitive.
+    requireVisibleCall (start.toSite.token op)
+    throw error
 
 def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
   if let some site ← syntaxP parallelHead then
@@ -916,17 +921,7 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
     modify fun s => {s with closing := enclosing}
     return .joined site jobs left right
   let ⟨start,policy,name⟩ ← syntaxP CallHead.read
-  if policy matches .primitive then
-    if let some (dst,args) ← syntaxP (putInputs? name.text) then
-      let s ← get
-      let store ← resolveOperand dst
-      match ← putSource s.shapes nameType (args.toList.map .resident) with
-      | .places xs => return .single start.toSite (name.text :: store :: (← xs.mapM resolveOperand))
-      | .capture mode =>
-        let c := putFrame name.text (s.calls.itemType? .take (← placeType store)) mode
-        let operands ← eval.captureOperands start.toSite name c args.toList
-        return .single start.toSite (name.text :: store :: operands) (some s.closing)
-    return .single start.toSite (← primitiveOperation start name.text (eval.readOperands start name))
+  if policy matches .primitive then return ← eval.primitive start name
   let (t,c) ← callLayout start.toSite name (← callAt name)
   eval.invocation t policy c
 

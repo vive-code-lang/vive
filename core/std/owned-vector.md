@@ -109,14 +109,15 @@ places: word
 pub record Counter value:word derive copy forget
 
 pub fn counters(n:word) -> rows:buffer<Counter>
-  seed := Counter(0)
-  buffer.repeat rows n seed ?
+  buffer.repeat(rows, n, Counter(0))?
 ```
 
 On success, length and capacity both equal `n`. Zero elements require no storage. Allocation refusal leaves the destination vacant. The count and seed keep their values on both exits, so you can supply read-only inputs directly. Use `buffer.init` to reserve capacity with an empty live prefix.
 
-A record can grant `derive copy` alone. Keep its seed under `using`
-or transfer or dispose of it yourself on both exits.
+The caller evaluates the seed once, after reading the count, even for
+an empty buffer. A record can grant `derive copy` alone. The caller
+releases a temporary seed of that type on both exits. Keep a named
+seed under `using` or transfer or dispose of it yourself.
 
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
 

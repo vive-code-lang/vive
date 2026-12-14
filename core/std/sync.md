@@ -77,6 +77,10 @@ fn write<T>(out:&destinations<T>, index:word, take item:T) ! item
   slots.fill out ticket item
 ```
 
+In `slots.fill(out, ticket, make()?)`, the view supplies the result type.
+If `make` fails, the ticket is still live. The handler can fill the slot
+or cancel the reservation.
+
 In a logical function, `slots.claim` infers a fresh ticket’s type from the view in scope. Likewise, `slots.finish` infers `slots<T>` for fresh result storage.
 
 Separate workers can hold distinct views of one arena if the payload is mobile. Claim sets one atomic membership byte. Fill writes the payload, and cancel clears the byte. Workers have no access to resident reads or a shared count. After join and the last loan, `slots.finish results pool` consumes the arena, counts the filled cells by their membership bytes and returns ordinary `slots<T>` over the original allocation. [Worked collisions and cancellation](tests/sync/destinations.vive) · [Membership model](../Vive/Core/Destination/History.lean) · [Task-group benchmark](../bench/concurrency/destinations/README.md)

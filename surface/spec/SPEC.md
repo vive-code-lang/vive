@@ -1769,6 +1769,14 @@ The caller evaluates word inputs once in their written order. Each
 keeps the value read before later edits. A failed input reaches the
 enclosing handler and preserves completed edits. In `if try`, only
 refusal of the instruction takes the false branch.
+A word input follows the same conversions as a `word` parameter.
+For example, `set(dst, octet)` reads a `u8` as a word.
+
+The destination supplies the seed type in `array.fill(items, Pair(7, 9))`
+and `buffer.repeat(rows, n, Pair(7, 9))?`. The caller reads the count
+before the seed and evaluates the seed once even for zero elements.
+The instruction copies that value. A named seed stays live. When a
+fresh seed requires disposal, the caller releases it on both exits.
 [Ordered storage inputs](../../core/tests/integration/source_forms/logical_calls/places.py)
 
 A byte layout's extent is a word constant in expressions. In
@@ -1839,15 +1847,19 @@ Both spellings keep their meaning if a module or receiver named `owner`
 adds a matching procedure. Write `` owner.`from`(x)? `` or
 `` owner.`new`(n)? `` to call that procedure.
 
-`buffer.put(dst, item)?`, `slots.put(dst, i, item)?` and
-`compact.keep(cur, item)?` accept computed offers. The store is a place.
+`buffer.put(dst, item)?`, `slots.put(dst, i, item)?`,
+`prefix.put(cur, item)?`, `compact.keep(cur, item)?` and
+`slots.fill(out, ticket, item)` accept computed offers. The store is a place.
 The slot index is evaluated once before the offer, even if making the
 offer edits that index. The element type supplies context to the offer. Success transfers
 it to the store. Refusal leaves a named offer live and disposes of a
 computed one. Name any offer that requires explicit disposal.
 A descriptor or numeric property computes a scalar. For example,
-`buffer.put(dst, dst.len)?` appends the length before the put. A declared
-product field with the same name transfers as a place.
+`buffer.put(dst, dst.len)?` appends the length before the put.
+`buffer.put(dst, k.bits)?` and `buffer.put(dst, k.bits[0,64])?`
+leave the word `k` live. To transfer `k` and reuse its vacant
+place, write `buffer.put(dst, k)?`. A declared product field
+named `len` or `bits` transfers as a place.
 In `if try slots.put(dst, i, make()?)`, a failure of `make` propagates
 to the enclosing handler. Only refusal by the put takes the false branch.
 Inside a fragment, `buffer.put(dst, Metric(page.start)?)?` looks up
@@ -7200,7 +7212,7 @@ Core spells the same bound `call.permit[write@0.file,sync@0.file]` before the ca
 
 If construction fails, the caller keeps the whole input. After successful construction the caller receives the unstarted prefix in the original buffer and a sparse result for each index in the claimed suffix. A failed thread creation can reduce the number of workers.
 
-A logical procedure can reserve its own result slot in a fixed `destinations<T>` arena. Given `out:&destinations<T>`, `slots.claim(ticket,out,i)?` returns `ticket:destination<T>@out` for one vacant index. A fresh ticket inherits the element type and the exact view in lexical scope. Pass that view with the ticket. Settle it with `slots.fill(out,ticket,item)` to move in the result, or `slots.cancel(out,ticket)` to return the slot to vacancy. Both consume the ticket. After every loan has ended, the owner uses `slots.finish(results,pool)` to recover readable sparse storage. A fresh `results` has type `slots<T>`. [Core loan rule](../../core/spec/SPEC.md#vc-005) · [Reserve a result slot](../../core/std/sync.md#reserve-a-result-slot)
+A logical procedure can reserve its own result slot in a fixed `destinations<T>` arena. Given `out:&destinations<T>`, `slots.claim(ticket,out,i)?` returns `ticket:destination<T>@out` for one vacant index. A fresh ticket inherits the element type and the exact view in lexical scope. Pass that view with the ticket. Settle it with `slots.fill(out,ticket,item)` to move in the result, or `slots.cancel(out,ticket)` to return the slot to vacancy. Both consume the ticket. If an expression in `slots.fill(out, ticket, make()?)` fails before the fill, the handler still owns the ticket. It can fill the slot or cancel the reservation. After every loan has ended, the owner uses `slots.finish(results,pool)` to recover readable sparse storage. A fresh `results` has type `slots<T>`. [Core loan rule](../../core/spec/SPEC.md#vc-005) · [Reserve a result slot](../../core/std/sync.md#reserve-a-result-slot)
 
 <a id="s-task-001"></a>
 #### S-TASK-001 - Scoped calls and observation

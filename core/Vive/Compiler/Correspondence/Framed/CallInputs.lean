@@ -290,7 +290,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     else arg.readAs none hint
   let actual ← typeOf value
   let generic := actual.any (← read).calls.abstractInput
-  let detach := c.captureMode f == .edit && !(complete && (arg.term matches .name _))
+  let detach := c.detachesValue f && !(complete && (arg.term matches .name _))
   let copy := !complete && detach && value.front.isDigit
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
     else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))

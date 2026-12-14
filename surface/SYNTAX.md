@@ -275,10 +275,17 @@ to right before the instruction. For a byte layout named `Header`,
 `Header.extent` gives its size in bytes. Name the destinations, stores
 and layout selectors.
 
+Write `array.fill(cells, 11)` or `buffer.repeat(rows, n, Pair(7, 9))?`
+to fill storage with copies. Its element type determines how to read
+the seed. The caller evaluates the seed once, after any count.
+
 Use `buffer.put(dst, owner.from(x)?)?` to append a computed offer, or
 `slots.put(dst, i, item)?` to fill a vacant slot. Refusal keeps a named
 offer and disposes of a temporary. `buffer.put(dst, dst.len)?` appends
 the previous length. A product field named `len` remains a named offer.
+`prefix.put(cur, item)?` appends to an array prefix.
+`slots.fill(out, ticket, item)` settles a reservation.
+Both accept computed offers.
 The reserved expressions `buffer.take(dst)?` and `slots.take(dst, i)?`
 return the removed item. Use `using job := buffer.take(jobs)?` to keep
 a popped owner until scope exit.
