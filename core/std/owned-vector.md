@@ -528,16 +528,22 @@ and memory effects in the selected Core bodies. Pass
 `../../core/std/rearrange.vive` to check reversal and rotation separately.
 [Drain session](../../proofs/lean/ViveProofs/Libraries/Authored/DrainingVector.lean) · [Three reversals](../Vive/Core/Reference/Library/Rearrange/RotateCalls.lean) · [Destruction order](../Vive/Core/Reference/Library/VectorDrain/Close.lean)
 
-Splicing replaces the interval with the donor in order. Use
-`vector_splice_next` or `vector_splice_next_back` to take displaced
+Splicing replaces the interval with the donor in order. Opening reserves
+room for any increase in length before moving a resident. Invalid bounds,
+capacity overflow or refused growth return both inputs intact. Only a
+refused allocation request increments the attempt count on failure.
+
+Use `vector_splice_next` or `vector_splice_next_back` to take displaced
 residents. If any remain, `vector_splice_finish_empty` refuses and
 returns the splice unchanged. If the elements are disposable,
 `vector_splice_close` drops the unread residents from front to back.
-Both successful paths free the unused backing. Neither requests more
-storage. The [checked Core contracts](../Vive/Core/Reference/Library/VectorSplice/Model.lean)
-cover both endpoints, length, finish and close. Finish and close assume
-the result is already installed or the cut is valid and the replacement
-fits in the reserved capacity. From `proofs/lean`, inspect the workers
+Both successful paths free the donor's former backing without another
+allocation request. The [checked Core session](../../proofs/lean/ViveProofs/Libraries/Authored/SplicingVector.lean)
+covers all six operations. After any sequence of endpoint requests,
+the front replies, unread interval and reversed back replies reconstruct
+the original interval. The [opening contract](../Vive/Core/Reference/Library/VectorSplice/Plan.lean)
+tracks both allocations, whether the replacement is already installed or
+will be inserted on finish. From `proofs/lean`, inspect the workers
 selected for mandatory and disposable elements.
 
 ```sh

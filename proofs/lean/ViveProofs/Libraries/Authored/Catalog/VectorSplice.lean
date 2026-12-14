@@ -2,9 +2,17 @@
 import ViveProofs.Libraries.Authored.Rule
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.VectorSplice.Close
+import Vive.Core.Reference.Library.VectorSplice.Open
 
 namespace ViveProofs.Libraries.Authored.Catalog.VectorSplice
 open Vive.Core.Reference.Library
+
+def start : Rule :=
+  rule "VectorSplice.begin_" "Valid vectors and two arbitrary word bounds"
+    "Stages the displaced interval for consumption and reserves room for the replacement in order"
+    "Invalid bounds, capacity overflow or refused growth return both vectors unchanged"
+    "Accounts for capacity and allocation attempts before any transfer" "combined input length"
+    VectorSplice.begin_ VectorSplice.Open.read?
 
 def endpoint (back : Bool) : Rule :=
   let side := if back then "last" else "first"
@@ -37,6 +45,7 @@ def settle : Rule :=
     "result length plus unread count" VectorSplice.close VectorSplice.Close.read?
 
 def registry : Registry
+  | "vector_splice",[_] => some start
   | "vector_splice_len",[_] => some count
   | "vector_splice_next",[_] => some (endpoint false)
   | "vector_splice_next_back",[_] => some (endpoint true)

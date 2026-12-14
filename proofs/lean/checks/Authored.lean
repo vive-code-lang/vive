@@ -98,9 +98,12 @@ run_cmd
 
   checkClient "vector-dedup-by/held" "held_trace" "vector_dedup_by" (.named "Duty" [])
     ["vector_dedup_by","vector_dedup_pair","vector_dedup_same","vector_dedup_distinct","vector_dedup_finish"]
+  let splice ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/vector_splice.vive"))
+  discard <| IO.ofExcept (SplicingVector.certify splice .owner)
+  discard <| IO.ofExcept (SplicingVector.disposable splice .owner)
   checkClient "vector-splice/owners" "splice_case" "vector_splice" (.named "Cell" [])
-    ["vector_splice_len","vector_splice_next","vector_splice_next_back","vector_splice_finish_empty"]
-  checkClient "vector-splice/auto_close" "auto_close" "vector_splice" .owner ["vector_splice_close"]
+    ["vector_splice","vector_splice_len","vector_splice_next","vector_splice_next_back","vector_splice_finish_empty"]
+  checkClient "vector-splice/auto_close" "auto_close" "vector_splice" .owner ["vector_splice","vector_splice_close"]
 
   let src ← Vive.Source.load "../../core/bench/slice-bound-sort/owners.vive"
   let client ← IO.ofExcept (discover src)
