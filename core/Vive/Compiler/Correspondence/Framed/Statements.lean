@@ -89,7 +89,7 @@ private def holdArray (p : Selected) : Read (Expr × OctetTarget) := do
   let some (.array count .octet) := (← read).calls.storageType? p.ty | throw "expected an indexed octet array"
   request p.root .edit
   let coords ← p.path.coordinates.mapM fun e => do
-    let x ← hold e (← coordinateInput e) true
+    let x ← hold e (← inputSlot (coordinateInput e))
     return (x.saved,← savedIndex e x.saved)
   let some old := p.path.atIndices (coords.reverse.map Prod.snd) | throw "missing indexed receiver"
   return (old.val.rebuild,⟨p,count,coords.map Prod.fst⟩)
@@ -140,9 +140,9 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
       | _ => pure (base,none,none)
     let owner ← ownerField base
     let format := if owner then none else order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
-    let endian ← order.mapM fun p => do hold p.order (← wordInput p.order) (mayWrite offset || block?.isSome || mayWrite e)
-    let index_ ← coordinateInput offset
-    let held ← if block?.isSome then hold offset index_ true else holdBefore offset index_ e
+    let endian ← order.mapM fun p => do hold p.order (← inputSlot (wordInput p.order) (mayWrite offset || block?.isSome || mayWrite e))
+    let index_ ← inputSlot (coordinateInput offset)
+    let held ← if block?.isSome then hold offset index_ else holdBefore offset index_ e
     let i ← byteOffset at_ held.saved width
     let rhs ← if let some op := origin.update then do
       let position ← if let some n := i.toNat? then pure (.literalAt offset.site n)

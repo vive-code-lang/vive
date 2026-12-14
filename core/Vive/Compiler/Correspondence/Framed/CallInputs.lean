@@ -223,13 +223,14 @@ def Context.indexEffects (ctx : Context) (s : Environment) (resident : Bool) (sr
 
 abbrev Context.editsStorage (ctx : Context) (s : Environment) := ctx.indexEffects s true
 
-def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
+def holdBefore (e : Expr) (src : String × Bool) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
   holdBeforeWith ((← read).indexEffects (← get) false) e src rhs
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     (shifted := false) : Read (String × String) := do
+  let first := fun value => do holdBefore a.term (← inputSlot value (mayWrite b.term)) b.term
   if shifted then
-    let held ← holdBefore a.term (← a.number a dst) b.term
+    let held ← first (a.number a dst)
     let count ← b.numberInput
     consumes [held]
     return (held.saved, count)
@@ -240,7 +241,7 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     if compared then
       if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput
     x.number other dst saved
-  let held ← holdBefore a.term (← input a b none) b.term
+  let held ← first (input a b none)
   let y ← input b a (some held.saved)
   consumes [held]
   return (held.saved, y)
@@ -294,27 +295,30 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let selected ← (fields?.filter scope.declaresWord).mapM fun (root,keys) => do
     let pos ← checkpoint arg.term.site
     return ({place := root, first := pos, access := some (.field,keys)} : InputRead)
-  let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else if let some ty := c.inputType? (← read).calls scope.shapes arg.term f hint then arg.pass ty hint
-    else arg.readAs none hint
-  let actual ← typeOf value
-  let generic := actual.any (← read).calls.abstractInput
+  let ctx ← read
   let detach := c.detachesValue f && !(complete && (arg.term matches .name _))
+  let operand := if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
+    else if let some ty := c.inputType? ctx.calls scope.shapes arg.term f hint then arg.pass ty hint
+    else arg.readAs none hint
+  let slot ← inputSlot operand (detach || later)
+  let value := slot.1
+  let actual ← typeOf value
+  let generic := actual.any ctx.calls.abstractInput
   let copy := !complete && detach && value.front.isDigit
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
-    else if copy || generic || actual.any (← read).isScalar then pure (some {place := value, first := ← checkpoint arg.term.site})
+    else if copy || generic || actual.any ctx.isScalar then pure (some {place := value, first := ← checkpoint arg.term.site})
     else pure none
-  let aggregate := f.byValue && actual.isSome && !actual.any (← read).isScalar
+  let aggregate := f.byValue && actual.isSome && !actual.any ctx.isScalar
   let capture ← if later && (generic || aggregate) then
       pure ((← liftM changes.get).changesAfter i value)
     else pure false
-  let retained := worker && aggregate && scope.types.contains value && !actual.any ((← read).calls.canForget scope.shapes)
+  let retained := worker && aggregate && scope.types.contains value && !actual.any (ctx.calls.canForget scope.shapes)
   if copy || capture || retained then
     let start := (← get).program.commands.size
     let dst ← temporary (if copy then "word" else actual.getD "")
     effect arg.term.site (if copy then "set" else "dup") [dst, value]
     return ← finish dst trace (some {place := value, saved := dst, start}) (capture || retained)
-  let held ← hold arg.term value ((detach || later) && (scope.types.contains value || !(← get).types.contains value))
+  let held ← hold arg.term slot
   finish held.saved trace (some held)
 
 private def parameter (scope : PlaceScope)

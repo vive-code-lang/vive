@@ -186,7 +186,7 @@ private def localSlot (name ty : String) (source : Option String := none) : Comp
     let word := if ty.isEmpty then name else name ++ ":" ++ ty
     let word := source.elim word (fun symbol => word ++ "=" ++ symbol)
     let newlyDeclared := if source.isNone then name :: st.newlyDeclared else st.newlyDeclared
-    (name, {st with locals := st.locals.push word, types := st.types.insert name ty, newlyDeclared})
+    (name, {st with localSlots := st.localSlots.push (name,word), types := st.types.insert name ty, newlyDeclared})
 
 def freshSlot (ty : String) : Compile String := do
   localSlot (← fresh) ty
@@ -312,7 +312,7 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) (lifted :
   let start := s.cursor.tokens[0]!.toSite
   let file := s.file
   let mut lines := #[]
-  if !s.locals.isEmpty then lines := lines.push ⟨start.line,"locals" :: s.locals.toList,file,start.column⟩
+  if !s.localSlots.isEmpty then lines := lines.push ⟨start.line,"locals" :: s.locals.toList,file,start.column⟩
   if s.matchGuards.isEmpty then lines := lines ++ s.lines
   else
     for h : i in [:s.lines.size] do

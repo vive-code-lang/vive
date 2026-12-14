@@ -122,8 +122,9 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
     (shifted := false) : Compile (String × String) := Observe.group do
+  let first := fun value => do holdBefore lhs (← inputSlot value (mayEdit rhs)) rhs
   if shifted then
-    let l ← holdBefore lhs (← eval.intOperand lhs lhs dest) rhs
+    let l ← first (eval.intOperand lhs lhs dest)
     return (l, ← eval.numberInput rhs)
   -- Comparisons take their integer domain from an operand. A typed
   -- arithmetic destination can supply it without storing either literal.
@@ -138,16 +139,13 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
       if (env.calls.comparableProduct? env.shapes ty).isSome then
         return ← eval.value (.unary (e.site.token "&") e)
     eval.intOperand e other dest saved
-  let l ← holdBefore lhs (← input lhs rhs none) rhs
+  let l ← first (input lhs rhs none)
   return (l,← input rhs lhs (some l))
 
 def Evaluator.operands (eval : Evaluator) (args : Array Expr)
     (operand : Nat → Expr → Compile String := fun _ => eval.wordInput) : Compile (Array String) := Observe.group do
   let last ← lastInputEdit args id
-  let mut values := #[]
-  for arg in args do
-    values := values.push (← hold arg (← operand values.size arg) (values.size < last))
-  return values
+  args.mapIdxM fun i arg => do hold arg (← inputSlot (operand i arg) (i < last))
 
 /-- Interpret a set subject's canonical encoding after evaluating it in
     its own type. Sign extension puts negative values above all bytes. -/

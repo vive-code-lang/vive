@@ -414,19 +414,19 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     -- Bare physical frame places were passed above. An unmarked scalar
     -- expression here supplies a value even if it names an existing slot.
     let detach := mode.isEmpty && callee.detachesValue f
-    let existing := if detach || i < last then some prior.types else none
+    let lexical := !prior.outer.isEmpty
     let computed := mode.isEmpty && (computedInput arg || bits)
     -- A reader can borrow a fresh owner. Its caller keeps it on both exits.
     let reader := callee.mode f == .read
     let before := if (f.byValue || reader) && !hint.any prior.isScalar then some prior.types else none
-    let temporary ← if computed && callee.mode f == .take then do
-      if let some v ← eval.application? arg hint none then pure (some v)
-      else
-        let ty ← hint.elim (bindingType arg) pure
-        some <$> eval.value arg (some (← freshSlot ty))
-    else pure none
-    let v ← if let some n := temporary then pure n
-      else eval.callInput t callee f a arg mode hint
+    let temporary := computed && callee.mode f == .take
+    let operand := do
+      unless temporary do return ← eval.callInput t callee f a arg mode hint
+      if let some v ← eval.application? arg hint none then return v
+      let ty ← hint.elim (bindingType arg) pure
+      eval.value arg (some (← freshSlot ty))
+    let slot ← inputSlot operand (detach || i < last)
+    let v := slot.1
     let literal := !complete && detach && v.front.isDigit
     let mut snap? := if literal then some "word" else none
     if captures?.isSome && f.byValue && before.any (·.contains v) then
@@ -442,18 +442,14 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let tmp ← freshSlot ty
       emit arg.site [if literal then "set" else "dup",tmp,v]
       pure tmp
-      else if mode.isEmpty then do
-        -- Reading or widening a loan already produces a fresh value.
-        let types := (← get).types
-        hold arg v (existing.any fun before => before.contains v || !types.contains v)
-      else pure v
+      else if mode.isEmpty then hold arg slot else pure v
     if mode.isEmpty then
       let s ← get
       reads := reads.add s.calls s.shapes callee f s.types value i
-    unless prior.outer.isEmpty do captureUse value (callee.captureMode f)
+    if lexical then captureUse value (callee.captureMode f)
     names := names.insert f.name value
     let retained := snap?.isSome || (before.any (!·.contains value) && (← get).types.contains value)
-    if temporary.isSome || retained then
+    if temporary || retained then
       let s ← get
       let ty ← placeType value
       let loan := reader && (ty.bind s.calls.storageType?).any Core.Ty.isBorrowed

@@ -6,18 +6,6 @@ import Vive.Surface.Frame.Operands.Paths
 
 namespace Vive.Surface.Frame
 
-/-- These expressions can return the original scalar place, including a
-    conversion to its own numeric type. -/
-def RecordShapes.namesScalar {m} [Monad m] (shapes : RecordShapes)
-    (types : TypeNames) (resolve : String → m String) : Expr → m Bool
-  | .name t => pure (!t.isDecimal)
-  | .window (.field _ {text := "bits", ..}) _ (.literal _ 0) count =>
-    pure (count.constantDigits matches .literal _ 64)
-  | .field .. => pure true
-  | .propagate _ e => shapes.namesScalar types resolve e
-  | .call n _ => do return shapes.isScalar (types.resolve (← resolve n.text))
-  | _ => pure false
-
 /-- Numeric conversions and IEEE intrinsics can only edit through their
     operands. A visible procedure of the same name keeps its own effects. -/
 private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
@@ -60,6 +48,15 @@ def Callables.abstractInput (s : Callables) (ty : String) : Bool :=
 abbrev InputEdits := Std.HashMap (Option String) Nat
 
 namespace InputEdits
+
+/-- A slot allocated by the operand already holds its value. Only
+    earlier places may need a snapshot before a later edit. -/
+@[inline] def capture {m} [Monad m] (slots : m (Array (String × String)))
+    (value : m String) (later : Bool) : m (String × Bool) := do
+  unless later do return (← value, false)
+  let start := (← slots).size
+  let src ← value
+  return (src, ((← slots)[start:].findRev? (·.1 == src)).isNone)
 
 /-- A hidden edit can select just one element or window. For aliasing
     with that selection, retain the name of its enclosing object. -/

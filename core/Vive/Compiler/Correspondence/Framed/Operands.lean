@@ -525,12 +525,16 @@ def resultSlot (site : Site) (ty : String) (scratch := false) : Read String := d
   beginResult site place ty scratch
   return place
 
+@[inline] def inputSlot (value : Read String) (later := true) :=
+  Surface.Frame.InputEdits.capture (do return (← get).program.locals) value later
+
 /-- Keep evidence of the read even when the source needs no copy. The
     validator checks stability over the entire intervening expression. -/
-def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRead := do
+def hold (e : Expr) (slot : String × Bool) : Read Surface.Frame.ScalarRead := do
+  let (src,needed) := slot
   let start := (← get).program.commands.size
   let ctx ← read
-  if needed && Id.run (ctx.source.environment.shapes.namesScalar ctx.calls.nominals (pure ∘ resolveTarget ctx) e) then
+  if needed then
     if let some ty ← scalarType? src then
       let saved ← temporary ty
       effect e.site (if ctx.source.environment.shapes.isWord ty then "set" else "dup") [saved, src]
@@ -541,12 +545,14 @@ def Context.editsInput (ctx : Context) (e : Expr) : Bool :=
   let bound := fun name => ctx.localCalls.contains name || ctx.calls.contains name
   Id.run (ctx.source.environment.shapes.editsInput ctx.calls.nominals e (pure ∘ resolveTarget ctx) (pure ∘ bound))
 
-def holdBeforeWith (affects : Expr → Expr → Bool) (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
+def holdBeforeWith (affects : Expr → Expr → Bool) (e : Expr) (slot : String × Bool) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
+  unless slot.2 do return ← hold e slot
+  let src := slot.1
   if let .unary t moved := rhs then
     if t.text == "move" then
       let (root, _) ← address moved
-      return ← hold e src ((src.splitOn ".").head? == some root)
-  hold e src (affects e rhs)
+      return ← hold e (src,(src.splitOn ".").head? == some root)
+  hold e (src,affects e rhs)
 
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
   let stop := (← get).program.commands.size

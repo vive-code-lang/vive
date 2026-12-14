@@ -6,22 +6,18 @@ import Vive.Surface.Frame.Expressions.Scalar
 
 namespace Vive.Surface.Frame
 
-/-- A plain scalar name still denotes its place. Read it now when
-    evaluating a later operand could write that place. Compound values
-    already have temporary storage. Edit, move and loan operands retain
-    their identity across evaluation of the other arguments. -/
-private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
+@[inline] def inputSlot (value : Compile String) (later := true) :=
+  InputEdits.capture (State.localSlots <$> get) value later
+
+/-- Preserve a scalar read across later edits to its place. -/
+def hold (e : Expr) (slot : String × Bool) : Compile String := Observe.read slot.1 do
+  let (src,later) := slot
   unless later do return src
-  let s ← get
-  unless ← s.shapes.namesScalar s.calls.nominals callTarget e do return src
   let some ty ← placeType src | return src
   unless (← get).isScalar ty do return src
   let dst ← freshSlot ty
   emit e.site [if (← get).shapes.isWord ty then "set" else "dup",dst,src]
   return dst
-
-def hold (e : Expr) (src : String) (later : Bool) : Compile String :=
-  Observe.read src (snapshot e src later)
 
 namespace Expressions
 
@@ -65,12 +61,14 @@ def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
 
 /-- A move into a temporary vacates only its source. Keeping unrelated
     indices in place preserves the connection between a load and an edit. -/
-def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String := do
+def holdBefore (e : Expr) (slot : String × Bool) (next : Expr) : Compile String := do
+  unless slot.2 do return ← hold e slot
+  let src := slot.1
   if let .unary op item := next then
     if op.text == "move" then
       let (_,moved,_) ← transfer op item
-      return ← hold e src ((src.splitOn ".").head? == (moved.splitOn ".").head?)
-  hold e src (← editsStorage false e next)
+      return ← hold e (src,(src.splitOn ".").head? == (moved.splitOn ".").head?)
+  hold e (src,← editsStorage false e next)
 
 /-- A named parent retains its lexical aliases. An indexed parent already
     has a resident loan, so its indices must not be evaluated again. -/

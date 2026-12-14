@@ -73,13 +73,13 @@ private def lexical (t : Token) (target : String) (c : Callable) (frame : Source
     {s with scope := s.scope.insert t.text, calls, localCalls, cursor := {s.cursor with values?, placeNames}}
 
 private def wrap (r : EditResult) (compiled : State) : State :=
-  let locals := r.outputs.map fun f => f.name ++ ":" ++ f.type.getD "word"
+  let locals := r.outputs.map fun f => (f.name,f.name ++ ":" ++ f.type.getD "word")
   let resume := ["return",r.destination.name,EditExit.resume.tag] ++ r.outputs.map (·.name) ++ r.kept EditExit.resume.tag
   let lines := compiled.lines.map fun l => match l.words with
     | ["return","ok"] => {l with content := .text resume}
     | ["return",dst,tag] => if dst == r.destination.name then {l with content := .text (l.words ++ r.kept tag)} else l
     | _ => l
-  {compiled with lines, locals := compiled.locals ++ locals.toArray}
+  {compiled with lines, localSlots := compiled.localSlots ++ locals.toArray}
 
 private def dispatch (site : Site) (place : String) (result : EditResult) (actual : Source.Formal → String) : Compile Unit := do
   let arms ← result.arms.mapM fun arm => do

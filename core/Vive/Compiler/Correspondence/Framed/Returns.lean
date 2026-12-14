@@ -19,7 +19,7 @@ private def inspect (dst : String) (e : Expr) (later exit_ : Bool) : Read Held :
   if let .name token := e then
     if exit_ && (← name token.text) == dst then
       let tag ← checkpoint e.site
-      let held ← hold e dst later
+      let held ← hold e (dst,later)
       return ⟨dst, dst, held.saved, tag⟩
   let slot := (← read).calls.resultPlace ty
   let storage ← if slot.direct then pure dst else temporary slot.ty

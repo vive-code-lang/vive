@@ -174,8 +174,11 @@ structure State extends State.Procedure, State.Control, State.Scope, State.Worke
   serial : Nat := 0
   lines : Array Source.Line := #[]
   newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
-  locals : Array String := #[]
+  /-- Physical slot names and their Core declarations, in allocation order. -/
+  localSlots : Array (String × String) := #[]
   types : Std.HashMap String String := {}
+
+def State.locals (s : State) := s.localSlots.map Prod.snd
 
 def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
   ⟨s.locals,s.lines,s.matchGuards,o.toObserved,s.observations.values.map (·.ticket)⟩

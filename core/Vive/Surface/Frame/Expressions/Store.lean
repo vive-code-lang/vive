@@ -68,7 +68,7 @@ private def sequenceFields (action : SequenceAction) : Compile Unit := do
         | .write put => do
           let rhs ← syntaxP valueExpression
           let (atField, v) ← Observe.group do
-            let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) index rhs else pure index
+            let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) (index,true) rhs else pure index
             return (atField, ← format.precision.elim (evaluator.wordInput rhs) (floatPayload rhs))
           put layout.toSite atField (some format.raw) v
           pure atField
@@ -168,10 +168,9 @@ private def captureIndices (steps : Array IndexedStep) (later : Option Expr) : C
   let lastEdit ← lastInputEdit steps IndexedStep.index
   let mut indices := #[]
   for step in steps do
-    let src ← evaluator.coordinateInput step.index
-    let idx ← match later with
-      | some rhs => if indices.size < lastEdit then hold step.index src true else holdBefore step.index src rhs
-      | none => hold step.index src true
+    let next := if indices.size < lastEdit then none else later
+    let src ← inputSlot (evaluator.coordinateInput step.index) (next.elim true mayEdit)
+    let idx ← next.elim (hold step.index src) (holdBefore step.index src)
     indices := indices.push idx
   return indices
 
@@ -298,9 +297,9 @@ def store (supply : String → Compile Unit) : Compile Unit := do
   let index := cell.elim index (·.pos)
   let prepare := fun (src : Expr) => do
     let (endian,idx,v) ← Observe.group do
-      let endian ← endian.mapM fun order => do hold order (← evaluator.wordInput order) (mayEdit index || rhs?.elim true mayEdit)
-      let offset ← evaluator.coordinateInput index
-      let raw ← rhs?.elim (hold index offset true) (holdBefore index offset)
+      let endian ← endian.mapM fun order => do hold order (← inputSlot (evaluator.wordInput order) (mayEdit index || rhs?.elim true mayEdit))
+      let offset ← inputSlot (evaluator.coordinateInput index)
+      let raw ← rhs?.elim (hold index offset) (holdBefore index offset)
       let idx ← cellOffset site (cell.elim 1 (·.stride)) raw
       let precision := cell.bind (·.layout.precision)
       let rhs ← match rhs? with

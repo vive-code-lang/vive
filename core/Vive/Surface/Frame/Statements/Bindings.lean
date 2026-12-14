@@ -130,7 +130,7 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later : Bool) : C
       | .name src => some src
       | _ => if single then movedField? scope.path e else none
     if let some src := source? then
-      if (← resolveOperand src) == dst then return ← hold e dst later
+      if (← resolveOperand src) == dst then return ← hold e (dst,later)
   let slot := (← get).calls.resultPlace (← destinationType dst)
   let place ← if single || slot.direct then pure dst else freshSlot slot.ty
   expressionTo place e

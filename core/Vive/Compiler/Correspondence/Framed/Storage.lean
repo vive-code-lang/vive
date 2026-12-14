@@ -122,7 +122,7 @@ private def selectBits (affects : Expr → Expr → Bool) (source : Input) (star
 where
   operation (op : Surface.Token) (a b : Input) : Input :=
     {term := .binary op a.term b.term, eval := fun dst => do
-      let x ← holdBeforeWith affects a.term (← a.word) b.term
+      let x ← holdBeforeWith affects a.term (← inputSlot a.word) b.term
       let y ← b.numberInput
       consumes [x]
       calculate op x.saved y dst}
@@ -193,7 +193,7 @@ def readPackedField (affects : Bool → Expr → Expr → Bool) (site : Site) (s
     (dst : Option String) : Read String :=
   packedRead site fmt.precision dst fun bits => do
     let access := fun root op => do
-      let held ← order.mapM fun ord => do holdBeforeWith (affects false) ord.term (← ord.wordInput) pos.term
+      let held ← order.mapM fun ord => do holdBeforeWith (affects false) ord.term (← inputSlot ord.wordInput) pos.term
       let offset ← byteOffset site (← pos.coordinateInput) width
       let load_ := fun layout => effect site op [bits,root,offset,layout] .propagate
       if let some endian := held then
@@ -467,11 +467,11 @@ private def positions (affects : IndexEffects) (rhs? : Option Expr) (remaining :
     let state ← get
     let scope := PlaceScope.mk state.scope.names state.types ctx.source.environment.shapes
     let first ← checkpoint x.term.site
-    let index ← x.coordinateInput
-    let ready ← checkpoint x.term.site
     let later := if count > 0 then none else rhs?
-    let r ← later.elim (hold x.term index true) (holdBeforeWith (affects ctx (← get) false) x.term index)
-    let c := Windows.Coordinate.mk x.term scope index r.saved first ready ready
+    let index ← inputSlot x.coordinateInput (later.elim true mayWrite)
+    let ready ← checkpoint x.term.site
+    let r ← later.elim (hold x.term index) (holdBeforeWith (affects ctx (← get) false) x.term index)
+    let c := Windows.Coordinate.mk x.term scope index.1 r.saved first ready ready
     let rest ← positions affects rhs? count xs
     return ⟨(r,c)::rest.val,by simp only [List.map_cons,c,rest.property]⟩
 

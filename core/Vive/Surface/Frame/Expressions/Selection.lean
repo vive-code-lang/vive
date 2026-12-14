@@ -343,7 +343,7 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
         let offset := do cellOffset s p.stride (← eval.coordinateInput p.pos)
         if let some order := p.order? then
           let (endian,i) ← Observe.group do
-            let endian ← holdBefore order (← eval.wordInput order) p.pos
+            let endian ← holdBefore order (← inputSlot (eval.wordInput order)) p.pos
             return (endian,← offset)
           endianAccess s p.layout.raw endian fun name => emit s [op,r,root,i,name,"?"]
         else emit s [op,r,root,← offset,p.layout.raw,"?"]

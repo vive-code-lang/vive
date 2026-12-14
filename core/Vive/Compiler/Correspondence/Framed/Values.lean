@@ -507,7 +507,7 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
         let (first,second) := if lhs.term matches .name .. | .literal .. then (lhs,rhs) else (rhs,lhs)
         if ← dst.elim (pure false) boolPlace <||> (boolean first <&&> boolean second) then
           return ← receiveNumber t.toSite "bool" dst expected fun out => do
-            let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" (some "bool")) rhs.term
+            let a ← holdBefore lhs.term (← inputSlot (lhs.toInput.pass "bool" (some "bool"))) rhs.term
             let b ← rhs.toInput.pass "bool" (some "bool")
             consumes [a]
             effect t.toSite "bool-xor" [out, a.saved, b]
@@ -696,7 +696,7 @@ def floatPayload (e : Expr) (p : IEEE.Precision) : Read String := do
   return bits
 
 def packedPair (index e : Expr) (fmt : Option IEEE.Precision) : Read (String × String) := do
-  let held ← holdBefore index (← coordinateInput index) e
+  let held ← holdBefore index (← inputSlot (coordinateInput index)) e
   let v ← fmt.elim (wordInput e) (floatPayload e)
   consumes [held]
   return (held.saved,v)

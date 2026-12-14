@@ -184,7 +184,7 @@ private def elements (s : Site) (ordinal : Option Token) (binding : Logical.Item
   return .indexed length bindItem
 
 private def bounds (lo hi : Expr) : Compile (String × String) := do
-  let value ← expressionValue lo
+  let value ← inputSlot (expressionValue lo) (mayEdit hi)
   let limit ← freshWord
   Observe.group do
     let first ← holdBefore lo value hi

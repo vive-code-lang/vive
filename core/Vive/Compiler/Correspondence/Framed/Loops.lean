@@ -11,7 +11,7 @@ open Surface (Expr Site Token Parse)
 private abbrev Extent := Surface.Frame.RangeSeed (Read Unit)
 
 private def endpoints (lo hi : Expr) : Read (String × String) := do
-  let first ← word lo
+  let first ← inputSlot (word lo) (mayWrite hi)
   let stop ← temporary
   let held ← holdBefore lo first hi
   discard <| valueInto hi stop

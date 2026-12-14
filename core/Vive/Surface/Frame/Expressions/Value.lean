@@ -149,7 +149,7 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     if ← isBoolean dest <||> (boolean first <&&> boolean second) then
       return ← scalarResult op.toSite "bool" dest expected fun out => do
         let (x,y) ← Observe.group do
-          let x ← holdBefore lhs (← eval.input lhs (some "bool") (some "bool")) rhs
+          let x ← holdBefore lhs (← inputSlot (eval.input lhs (some "bool") (some "bool"))) rhs
           return (x,← eval.input rhs (some "bool") (some "bool"))
         emit op.toSite ["bool-xor",out,x,y]
   let (x,y) ← eval.pair lhs rhs dest (shifted := (IntegerOp.shift? op.text).isSome)
@@ -327,7 +327,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       | none => eval.value payload dst
       | some first => do
         let (x,y) ← Observe.group do
-          let x ← holdBefore payload (← eval.word payload) first
+          let x ← holdBefore payload (← inputSlot (eval.word payload)) first
           return (x,← eval.numberInput first)
         arithmetic (site.token ">>") x y dst
     if full then return selected

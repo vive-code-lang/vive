@@ -75,13 +75,10 @@ def Input.number (x other : Input) (dst : Option String) (saved : Option String 
 
 def inputValues (xs : List Input) (operand : Nat → Input → Read String := fun _ => Input.wordInput) : Read (List String) := do
   let ctx ← read
-  let mut remaining := xs.countP fun x => ctx.editsInput x.term
-  let mut reads := #[]
-  for x in xs do
-    if ctx.editsInput x.term then remaining := remaining - 1
-    reads := reads.push (← hold x.term (← operand reads.size x) (remaining != 0))
-  consumes reads.toList
-  return reads.toList.map (·.saved)
+  let last := xs.length - 1 - xs.reverse.findIdx (fun x => ctx.editsInput x.term)
+  let reads ← xs.mapIdxM fun i x => do hold x.term (← inputSlot (operand i x) (i < last))
+  consumes reads
+  return reads.map (·.saved)
 
 def assignBool (site : Site) (dst : Option String) (b : Bool) : Read String := do
   if let some d := dst then
