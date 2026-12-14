@@ -4114,6 +4114,8 @@ For example, in `` fragment Put(syntax `out`) ``, the declaration
 `` `out` := 7 `` binds the supplied name. After `expand Put(answer)`
 the caller can read `answer`. A separate `out := 9` stays private.
 For `syntax out`, a separate `` `out` := 9 `` stays private.
+If you pass a type for `syntax T`, `sizeof<{T}>()` uses your type
+even inside a `` static for `T` in [Local] `` in the fragment.
 For `syntax {out}`, write `{out} := 7` to declare the supplied name
 and `out := 9` to declare a private place.
 With `` syntax `true` ``, `` `true`.value `` reads the supplied

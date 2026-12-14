@@ -1229,6 +1229,26 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
 
+    def test_private_quoted_column_preserves_the_supplied_type_scope(self):
+        (self.work / "lib.vive").write_text("""type x = u8
+type y = u32
+type z = u16
+fragment Charge(place dst, n:word)
+  dst = n
+pub fragment Choose(place dst, place same, syntax T=x)
+  static for `T` in [y]
+    expand Charge(dst,sizeof<{T}>())
+  static for `T` in [z]
+    same = {T}.bit_width
+""")
+        fn = self.export("""import lib (Choose)
+type z = word
+pub fn caller() -> dst same:word
+  expand Choose(dst,same,z)
+""", [])
+        self.assertEqual(observe(fn)[:2], (8, 64))
+        self.check_framed("sourceProgram")
+
     def test_interpolated_calls_keep_each_forwarded_column(self):
         (self.work / "provider.vive").write_text("""fn get_AC_C_A():word => 7
 fn get_BD_D_B():word => 13

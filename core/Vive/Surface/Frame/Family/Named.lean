@@ -69,9 +69,9 @@ def collect (origin : Option RowOrigin) (u : Use) (x : Operand) : Use := Id.run 
     else u.omitted
   if let some v := x.capture? then return {u with bindings,omitted,values := u.values.push v}
   let roles := origin.elim {} fun row => x.supplied?.getD (originSpan row x.begin_ x.last.pos).2
-  -- A wrapped parameter shields its argument from a private bare name.
-  let keys := if roles.marks.isEmpty && roles.holes.isEmpty && roles.modules.isEmpty && x.key.front != '`' && x.key.front != '{'
-    then u.keys else u.keys.insert x.key {roles with declared := false}
+  -- An empty role still identifies the caller. A private wrapped
+  -- declaration with the same letters cannot supply its origin.
+  let keys := u.keys.insert x.key {roles with declared := false}
   return {u with bindings,keys,omitted}
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=

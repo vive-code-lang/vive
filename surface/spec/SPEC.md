@@ -4308,6 +4308,9 @@ A declaration through a protected syntax parameter introduces the
 supplied name in its own scope. A separate bare declaration with
 the same letters belongs to the fragment.
 Likewise, a bare syntax parameter leaves a quoted declaration private.
+The supplied name in `{T}` for `syntax T` MUST retain its lexical
+scope inside a private `` static for `T` ``, even when the selected
+cell spells the same name.
 With a braced parameter `{out}`, a literal `out` declaration stays private.
 The bare, braced and quoted spellings of a name share one parameter
 position and cannot be declared together.
