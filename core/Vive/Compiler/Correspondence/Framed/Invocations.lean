@@ -10,6 +10,16 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core Core.Reference
 open Frame (Lifetime)
 
+/-- Locate a transfer before the call or result boundary. -/
+@[inline] def Capture.actionAt (p : Frame.Order.Program) (first last : Nat) (take : Op → Bool) : Nat := Id.run do
+  for i in [first:last] do
+    if let some (.step op ..) := p.read i then
+      if take op then return i
+  return last
+
+def Capture.copyAt (p : Frame.Order.Program) (first last : Nat) (src : Arg) (dst : Nat) (same := last) :=
+  if src = .reg dst then same else Capture.actionAt p first last fun op => decide (Lifetime.Copy op src (.reg dst))
+
 namespace Invocation
 
 def input (p : Frame.Order.Program) (place : String) : InputAccess → Result (Arg × Lifetime.Mode)
@@ -52,24 +62,15 @@ theorem position {name : String} {i : Invocation} {sig : ChildForward.Signature}
     · contradiction
   · contradiction
 
-/-- The final operand usually is the saved place itself. A preparation
-    copy can instead place it in a private actual slot. -/
-private def publication (s : Frame.Order.Program) (i : Invocation) (initial : Nat) (saved : Arg)
-    (actual : Nat) : Nat :=
-  if saved = .reg actual then i.pc else
-    ((List.range' initial (i.pc-initial)).find? fun pc => match s.read pc with
-      | some (.step op ..) => decide (Lifetime.Copy op saved (.reg actual))
-      | _ => false).getD i.pc
-
 private def staging (r : InputRead) (s : Frame.Order.Program) (i : Invocation)
     (first : Nat) (saved : Arg) (actual : Nat) : Result (Arg × Nat × Nat × Nat) := do
   match r.middle? with
-  | none => return (saved,actual,0,publication s i first saved actual)
+  | none => return (saved,actual,0,Capture.copyAt s first i.pc saved actual)
   | some (tmp,label) =>
     let .reg slot := saved | throw "projected actual requires storage"
     let head ← Capture.operand s.script tmp
     let pos ← Capture.lookup s.script label
-    return (head,slot,i.pc-publication s i pos saved actual,pos)
+    return (head,slot,i.pc-Capture.copyAt s pos i.pc saved actual,pos)
 
 def resolve (s : Frame.Order.Program) (i : Invocation) (arg : NamedInput) (r : InputRead)
     (actual : Nat) : Result (Capture × Lifetime.Mode) := do

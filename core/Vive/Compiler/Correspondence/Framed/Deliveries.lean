@@ -21,12 +21,6 @@ structure Delivery where
 
 namespace Delivery
 
-private def copyAt (p : Frame.Order.Program) (first last src dst : Nat) :=
-  if src = dst then first else ((List.range' first (last-first)).find? fun i =>
-    match p.read i with
-    | some (.step op ..) => decide (Lifetime.Copy op (.reg src) (.reg dst))
-    | _ => false).getD last
-
 def position (sig : Source.Signature) (key : String) :=
   sig.formals.findIdx? (·.name == key)
 
@@ -36,8 +30,8 @@ def resolve (p : Frame.Order.Program) (inv : Invocation) (sig : Source.Signature
   let some slot := inv.args[pos]? | throw s!"missing result actual {pos}"
   let .reg saved ← Capture.operand p.script result.held | throw "unnamed result storage"
   let .reg target ← Capture.operand p.script result.destination | throw "unnamed result target"
-  let mid := copyAt p first last slot saved
-  let send := if saved = target then last else copyAt p mid last saved target
+  let mid := Capture.copyAt p first last (.reg slot) saved (same := first)
+  let send := Capture.copyAt p mid last (.reg saved) target
   return ⟨pos,slot,saved,target,mid,send⟩
 
 def Bound (d : Delivery) (s : Frame.Script) (i : Invocation) (sig : Source.Signature) (r : CallResult) :=
@@ -88,9 +82,9 @@ def Dropped.binding (r : Dropped) : CallResult := ⟨r.formal,r.place,r.place⟩
 namespace Delivery
 
 private def disposal (p : Frame.Order.Program) (first last slot : Nat) :=
-  ((List.range' first (last-first)).find? fun i => match p.read i with
-    | some (.step (.drop j) ..) | some (.step (.clear j) ..) => j == slot
-    | _ => false).getD last
+  Capture.actionAt p first last fun
+    | .drop j | .clear j => j == slot
+    | _ => false
 
 private def released (slot at_ i : Nat) : Frame.Order.Place :=
   if i ≤ at_ then .vacancy slot else .current slot
