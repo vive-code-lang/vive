@@ -75,18 +75,27 @@ private abbrev Unchanged (cfg : CFG) (pc i : Nat) (v : Value) :=
     refine ⟨miss,fun _ src => ⟨src,fun side => .kept ?_ src⟩⟩
     cases side <;> first | exact onYes | exact onNo | rfl⟩
 
+/-- Changes in a returning arm overlay the index shared with its sibling. -/
+private def lastWrite (start i : Nat) : List Writes → Nat
+  | [] => start
+  | ws :: earlier => ws[i]?.getD (lastWrite start i earlier)
+
 private structure Chain (cfg : CFG) (pc : Nat) where
   start : Nat
   writes : Writes
-  back : ∀ i v, Named cfg (writes[i]?.getD start) i v → Named cfg pc i v
+  earlier : List Writes
+  back : ∀ i v, Named cfg (writes[i]?.getD (lastWrite start i earlier)) i v → Named cfg pc i v
 
 private def beginChain (cfg : CFG) (pc : Nat) : Chain cfg pc :=
-  ⟨pc,{},by simp⟩
+  ⟨pc,{},[],by simp [lastWrite]⟩
+
+private def Chain.fork (c : Chain cfg pc) : Chain cfg pc :=
+  ⟨c.start,{},c.writes::c.earlier,by simpa [lastWrite] using c.back⟩
 
 private def Chain.extend (prior : Chain cfg prev) (pc : Nat)
     (order : Follows cfg pc prev) : Chain cfg pc :=
   let out := (indexed pc).mark cfg prev prior.writes
-  ⟨prior.start,out.val,by
+  ⟨prior.start,out.val,prior.earlier,by
     intro i v src
     by_cases hit : out.val[i]? = some pc
     · simpa only [hit,Option.getD_some] using src
@@ -418,6 +427,15 @@ private def Cleanup.index (cfg : CFG) : Cleanups cfg := Id.run do
       seen := seen.insert pc summary
   return seen
 
+/-- The last separate arm entered from each block. Shared failure
+    cleanups have their own summaries. -/
+private def siblingSites (cfg : CFG) : Array Nat := Id.run do
+  let mut tests := Array.replicate cfg.predecessors.size 0
+  for h : pc in [:cfg.predecessors.size] do
+    if let [.from test _] := cfg.predecessors[pc] then
+      if test + 1 < pc then tests := tests.set! cfg.heads[test]! pc
+  return tests
+
 private structure Renaming (s : Type) where
   cfg : CFG
   chains : ST.Ref s (Chains cfg)
@@ -426,6 +444,7 @@ private structure Renaming (s : Type) where
   parameterReads : ST.Ref s (Array Nat)
   edges : ST.Ref s (Std.DHashMap Nat (EdgeOrder cfg))
   cleanups : Thunk (Cleanups cfg)
+  siblings : Thunk (Array Nat)
 
 private def Renaming.edgeOrder (r : Renaming s) (pc : Nat) : ST s (EdgeOrder r.cfg pc) := do
   if let some plan := (← r.edges.get).get? pc then return plan
@@ -461,7 +480,7 @@ private def Chain.across {start : Nat} (prior : Chain cfg start) (saved : Chains
   let rule := indexed pc
   let some region := coverRegion? rule cfg start pc start (beginRegion rule cfg start prior.writes)
     | return ⟨pc,beginChain cfg pc,saved⟩
-  let next : Chain cfg pc := ⟨prior.start,region.writes,by
+  let next : Chain cfg pc := ⟨prior.start,region.writes,prior.earlier,by
     intro i v src
     by_cases hit : region.writes[i]? = some pc
     · simpa only [hit,Option.getD_some] using src
@@ -493,23 +512,32 @@ private def Renaming.takeChain (r : Renaming s) (pc : Nat) : ST s (Chain r.cfg p
   r.chains.modifyGet fun seen =>
     (seen.getD pc (beginChain r.cfg pc),seen.erase pc)
 
-/-- A deferred release can jump out of a forward block and straight
-    back to its continuation. Include both edges in the write index. -/
-private def Renaming.previousPair? (r : Renaming s) (pc : Nat) : ST s (Option (Chain r.cfg pc)) := do
-  match back : r.cfg.predecessors[pc]! with
+/-- A release can run beyond the ordinary return and jump back.
+    Carry names across both edges from the block that lent the slots. -/
+@[inline] private def deferred? (cfg : CFG) (pc : Nat) :
+    Option ((head : Nat) × (Chain cfg head → Chain cfg pc)) := do
+  match back : cfg.predecessors[pc]! with
   | [.from tail side] =>
-    if tail ≤ pc then return none
-    let some p := parent? r.cfg tail | return none
-    unless p.val < pc do return none
-    let prior ← r.takeChain r.cfg.heads[p.val]!
-    let release := (prior.through p.val).extend tail p.property
-    return some (release.extend pc (.inl ⟨side,back⟩))
-  | _ =>
-    if (parent? r.cfg pc).isSome then return some (← r.takeChain pc)
-    return none
+    guard (pc < tail)
+    let p ← parent? cfg tail
+    guard (p.val < pc)
+    return ⟨cfg.heads[p.val]!,fun prev =>
+      let release := (prev.through p.val).extend tail p.property
+      release.extend pc (.inl ⟨side,back⟩)⟩
+  | _ => none
 
 private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : ST s (Current r.cfg) := do
-  let some p := parent? r.cfg pc | return c
+  let some p := parent? r.cfg pc |
+    -- The jump over the sibling identifies the merge of both arms.
+    -- Interior joins must leave the enclosing index in place.
+    if let edges@(_ :: _ :: _) := r.cfg.predecessors[pc]! then
+      if c.pc != c.chain.start && allWithin c.pc pc edges then
+        let sibling := r.siblings.get[c.pc]!
+        if sibling != 0 && edges.contains (.from (sibling-1) .success) then
+          return c.chain.across c.saved pc
+    let some ⟨head,carry⟩ := deferred? r.cfg pc | return c
+    let some prev := c.at? head | return c
+    return ⟨pc,carry prev,c.saved.insert c.pc c.chain⟩
   let head := r.cfg.heads[p.val]!
   if r.cfg.predecessors[pc]! matches [_] then
     -- Keep the common starting point across a jump into a later join.
@@ -518,34 +546,63 @@ private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : S
     let effect := r.cfg.effects[p.val]!
     if effect.success.isEmpty && effect.refusal.isEmpty then
       let last := pc-1
-      if head == p.val || r.cfg.heads[last]! != p.val+1 || r.cfg.effects[last]!.reads.isEmpty then return c
-    if h : c.pc = head ∧ head ≠ 0 then return (h.1 ▸ c.chain).next c.saved pc p
-    if regionExit r.cfg c.pc head then return c.chain.across c.saved pc
+      if p.val == last then return c
+      if r.cfg.effects[last]!.reads.isEmpty then
+        -- The loop body may have advanced its own index. Resume from
+        -- the entering block when the next site follows the backedge.
+        if let [.from back .success,.from entry _] := r.cfg.predecessors[head]! then
+          if back == last && entry < head then
+            if let some prior := c.at? r.cfg.heads[entry]! then return prior.across c.saved pc
+        return c
+      if let some prior := c.at? head then return prior.next (c.saved.erase head) pc p
+    if h : c.pc = head then return (h ▸ c.chain).next c.saved pc p
+    -- Keep the common starting block while either arm can still
+    -- jump to the merge. Cover both arms there in one pass.
+    if c.pc != c.chain.start then
+      let sibling := r.siblings.get[c.pc]!
+      if sibling != 0 && r.cfg.effects[sibling-1]!.reads.isEmpty then return c
+    if regionExit r.cfg c.pc head then
+      -- A fallible operation in the first arm may follow earlier
+      -- branches. Its sibling needs the writes up to the last test.
+      if let [.from test _] := r.cfg.predecessors[head]! then
+        if test + 1 == head then
+          let branch := r.cfg.heads[test]!
+          let sibling := r.siblings.get[branch]!
+          if sibling != 0 then
+            let prior := if c.pc == branch then c else c.chain.across c.saved branch
+            -- A direct exit or jump needs no separate copy of the index.
+            if sibling == pc+1 || r.cfg.effects[sibling-1]!.reads.isEmpty then return prior
+            return prior.chain.fork.across (prior.saved.insert prior.pc prior.chain) pc
+      return c.chain.across c.saved pc
     unless (parent? r.cfg head).isSome && (r.cfg.predecessors[head]! matches [_]) do return c
     let saved := match r.cfg.predecessors[c.pc]! with
       | [.from prev _] =>
         if r.cfg.heads[prev]! == c.chain.start then c.saved else c.saved.insert c.pc c.chain
       | _ => c.saved
     return (beginChain r.cfg head).next saved pc p
-  let some prior ← r.previousPair? head | return c
+  let prior ← match deferred? r.cfg head with
+    | some ⟨source,carry⟩ => pure (carry (← r.takeChain source))
+    | none => r.takeChain head
   r.chains.modify (·.insert pc ((prior.through p.val).extend pc p.property))
   return c
 
 private def Chain.earlier? (chain : Chain cfg pc) (i : Nat) :
     Option {prev // ∀ v, Named cfg prev i v → Named cfg pc i v} := do
-  let start := chain.writes[i]?.getD chain.start
+  let start := chain.writes[i]?.getD (lastWrite chain.start i chain.earlier)
   guard (start != pc)
   return ⟨start,chain.back i⟩
 
-/-- Pairs from one instruction use the forward index. Direct refusals
-    and jumps from a later cleanup share the same path summaries. -/
-@[inline] private def Renaming.earlier? (r : Renaming s) (pc i : Nat) (a b : Edge) :
+/-- Forward joins reuse the last-write index. Refusals and jumps
+    from a later cleanup share a summary of unchanged slots. -/
+@[inline] private def Renaming.earlier? (r : Renaming s) (current : Current r.cfg) (pc i : Nat) (a b : Edge) :
     ST s (Option {prev // ∀ v, Named r.cfg prev i v → Named r.cfg pc i v}) := do
   let .from later out := a | return none
   let .from prev via := b | return none
   if later == prev then
     return ((← r.chains.get).get? pc).bind (·.earlier? i)
-  unless (via matches .refusal) && ((out matches .refusal) || pc < later) do return none
+  unless (via matches .refusal) && ((out matches .refusal) || pc < later) do
+    if h : current.pc = pc then return (h ▸ current.chain).earlier? i
+    return none
   let paths := r.cleanups.get
   if paths.isEmpty then return none
   let some p := paths.get? pc | return none
@@ -731,7 +788,7 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
       let v ← follow origin.val known origin.val (fun h => h)
       r.record pc slot ⟨v.val,origin.property _ v.property⟩
     | a::b::_ =>
-      if let some prior ← r.earlier? pc slot a b then
+      if let some prior ← r.earlier? chain pc slot a b then
         let v ← Renaming.read r chain prior.val slot known
         return ← r.record pc slot ⟨v.val,prior.property _ v.property⟩
       r.join pc slot order fun first hint => follow first (hint <|> known) first (fun h => h)
@@ -776,7 +833,7 @@ def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runS
   let effects := cfg.effects
   let names : Renaming s := ⟨cfg, ← ST.mkRef {}, ← ST.mkRef (Stored.empty size), ← ST.mkRef Parameters.empty,
     ← ST.mkRef (Array.replicate size 0), ← ST.mkRef {},
-    Thunk.mk fun _ => Cleanup.index cfg⟩
+    Thunk.mk fun _ => Cleanup.index cfg, Thunk.mk fun _ => siblingSites cfg⟩
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]

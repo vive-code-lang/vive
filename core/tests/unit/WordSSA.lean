@@ -211,6 +211,21 @@ private def rejoinedCalls : Bool := Id.run do
   let shared := init ++ #[gate 2 3 7,step 3 (.set 1 (.lit 11)),gate 4 5 7,xor 5,.ret true,.ret false]
   let separate := init ++ #[gate 2 4 3,.ret false,step 4 (.set 1 (.lit 11)),gate 4 8 6,
     step 6 (.set 2 (.lit 19)),.ret false,xor 8,.ret true]
+  -- A successful test can do cleanup out of line before rejoining.
+  let deferred := init ++ #[gate 2 8 7,step 3 (.set 2 (.lit 5)),gate 4 9 7,xor 5,.ret true,.ret false,
+    .step (.set 1 (.lit 11)) 3 3,.jump 5]
+  -- The divisor changes at a join. An early return divides again,
+  -- while its sibling still needs the preceding quotient and remainder.
+  let divide := fun ok => (.step (.divmod 1 2 (.reg 1) (.reg 0)) ok 12 : Instr)
+  let early := SSA.build d #[divide 1,divide 2,gate 2 3 5,step 3 (.set 0 (.lit 4)),.jump 6,.jump 6,
+    gate 3 10 7,divide 8,step 8 (.bin .xor 0 (.reg 0) (.reg 1)),.ret false,xor 10,.ret true,.ret false]
+  let some divisor := early.valueAt? 6 0 | return false
+  let env := ({} : SSA.Environment).insert (.input 0) 9
+  if early.valueAt? 8 0 != some divisor || (early.enter (.from 5 .success) env).read divisor != some 9 ||
+     (early.enter (.from 4 .success) env).read divisor != some 4 then return false
+  for i in [1,2] do
+    if early.valueAt? 9 i != some (.result 7 i true) || early.valueAt? 10 i != some (.result 1 i true) then
+      return false
   let check := fun (body : Array Instr) (ok first second : Nat) (y : UInt64) =>
     let g := SSA.build d body
     let refused := fun (branch last : Nat) =>
@@ -218,7 +233,7 @@ private def rejoinedCalls : Bool := Id.run do
       g.sites[last]!.returns.map (fun arg => SSA.Environment.read env arg.value)
     g.valueAt? ok 1 == some (.literal 11) && g.valueAt? ok 2 == some (.literal 5) &&
       refused 2 first == [some 3,some 5] && refused second 7 == [some 11,some y]
-  return check shared 5 7 4 5 && check separate 8 3 5 19
+  return check shared 5 7 4 5 && check separate 8 3 5 19 && check deferred 5 7 4 5
 
 -- Refusal can enter from any call. The middle two edges see the
 -- first call's success value. The later two and the final success see the intervening write.
