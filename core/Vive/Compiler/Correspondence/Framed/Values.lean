@@ -413,7 +413,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   return ty
 
 private def lenderType : Expr → Read String
-  | .propagate _ e => lenderType e
+  | .propagate _ e | .binary {text := ":", ..} _ e => lenderType e
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
     (operandContext (← read) (← get)).choiceType a b (← lenderType a) (← lenderType b)
   | e@(.call t args) =>

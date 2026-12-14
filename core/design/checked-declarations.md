@@ -782,6 +782,11 @@ The [examples](../tests/integration/source_forms/logical_calls/native_values.py)
 read a field after editing its record in the test and skip a division in
 the unchosen arm.
 
+When a choice returns a loan, `sourceFramed` [infers the lender’s type](../Vive/Compiler/Correspondence/Framed/Values.lean)
+from the supplied values. In the [record example](../tests/integration/source_forms/logical_calls/scalars.py),
+`Item(mark:true,data:owner.from(7)?)` and `Item(false,owner.from(n)?)`
+both have type `Item<bool>`. Each arm lends the `data` field.
+
 For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
 [reads both bounds](../Vive/Compiler/Correspondence/Framed/Membership/Syntax.lean)

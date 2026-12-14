@@ -451,6 +451,17 @@ pub fn caller(k p:bool, index:word):word
             assert not fn(order, True, 1, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
         self.check_framed("sourceOwnership", "selectedExecution")
 
+    def test_selected_loan_infers_the_named_constructor_field(self):
+        fn = self.export("""record Item<T> mark:T data:owner
+fn field<T>(row:&Item<T>):&owner@row => &row.data
+pub fn caller(n:word):word
+  r := if n == 0 then field(Item(mark:true,data:owner.from(7)?))? else field(Item(false,owner.from(n)?))?
+  return r[0]
+""", [WORD])
+        assert observe(fn, 0)[0] == 7
+        assert observe(fn, 41)[0] == 41
+        self.check_framed("sourceOwnership", "selectedExecution")
+
     def test_selected_aggregates_lend_their_storage_at_entry(self):
         source = """record Row cell:word derive copy forget
 fn bump(edit row:Row, edit xs:word[2], k:word):word
