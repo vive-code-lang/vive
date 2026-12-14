@@ -708,6 +708,15 @@ In the [tasks package](../tests/integration/packages/scopes/tasks.vive),
 Coverage resolves the child’s call in the module that owns `tasks.vive`,
 even though another file implements `right`.
 
+Run `./dev coverage core/tests/integration/packages/scopes tasks.right`
+to check that implementation. The [interface](../tests/integration/packages/scopes/api.vive)
+declares the roles and exits. The [body](../tests/integration/packages/scopes/worker.vive)
+supplies the slot names in `implements right in m seed out?`.
+`sourceContract` checks the bound signature, including any renamed
+takes, against the worker. `sourceEvaluation` interprets the labelled
+body for this entry. Callers still list it under `sourceProgram.workers.core`.
+A cached frame alone cannot replace a missing interface.
+
 `selectedLink` checks each inline byte literal against the destination
 pool. That pool cannot verify the bytes a package initializer assigns
 to a linked data symbol.

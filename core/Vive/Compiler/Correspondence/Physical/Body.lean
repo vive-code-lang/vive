@@ -86,19 +86,6 @@ def body (cert : Certificate catalog q) (ctx : Selection.Context) (graph : Check
   let interpreted := Frame.withEntry graph t.proc
   return ⟨t, ← Alignment.certify interpreted graph q.decl.name, ← Alignment.certify graph interpreted q.decl.name⟩
 
-/-- Attaching a frame preserves the original declaration, including the file grants. -/
-theorem Certificate.site (cert : Certificate catalog q) :
-    ∃ ms m d p, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
-      d ∈ m.declarations ∧ d.header.location = q.decl.location ∧
-      cert.source.declaration = {d with procedure := some p} := by
-  obtain ⟨ms,m,d,p,read,mem,file,decl,site,_,_,_,_,ready⟩ := cert.retained
-  unfold frame at ready
-  obtain ⟨⟨env,layouts⟩,_,made⟩ := Result.bind_ok ready
-  dsimp only at made
-  obtain ⟨sig,_,made⟩ := Result.bind_ok made
-  rw [← Except.ok.inj made]
-  exact ⟨ms,m,d,p,read,mem,file,decl,site,rfl⟩
-
 /-- The interpreted instructions are the rows of a retained raw declaration. -/
 theorem Body.rows {cert : Certificate catalog q} (b : Body cert ctx graph)
     (raw : cert.source.declaration.words.head? = some "proc") :

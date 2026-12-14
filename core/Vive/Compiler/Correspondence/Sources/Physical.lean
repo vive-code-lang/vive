@@ -30,12 +30,17 @@ def frame (catalog : Catalog) (worker : String) (m : Source.Module) (d : Source.
   let types := params.foldl Surface.Frame.TypeNames.erase environment.calls.nominals
   return {s with signature := types.signature (← expanded)}
 
-/-- A byte map and a literal table each imply one fixed calling convention.
-    Interpret it from the declaration without reading the generated worker. -/
-def header (d : Source.Declaration) : Result Source.Procedure := do
+/-- A labelled implementation gets its signature from its shared interface.
+    Byte maps and literal tables have fixed calling conventions. -/
+def header (d : Source.Declaration) (implementation : String → Option Source.Signature := fun _ => none) :
+    Result Source.Procedure := do
   let retained : Source.Exit := ⟨true,[]⟩
   match d.words with
-  | "proc" :: _ => d.parseProcedure
+  | "proc" :: name :: attrs =>
+    if attrs.isEmpty || attrs == ["cold"] then
+      let some sig := implementation name | throw "missing shared declaration"
+      return ⟨name,sig,!attrs.isEmpty⟩
+    d.parseProcedure
   | ["table",n,w] =>
     let _ ← Core.tableWidth w
     return ⟨n,{entry := [place "index" "word"],ok := retained,err := retained},false⟩
@@ -52,15 +57,15 @@ where
 
 /-- A declaration names its worker before the signature. This distinguishes
     template expansions with the same file and location. -/
-theorem header_name (made : header d = .ok p) : d.words[1]? = some p.name := by
+theorem header_name (made : header d implementation = .ok p) : d.words[1]? = some p.name := by
   unfold header at made
   dsimp only at made
   split at made <;> try contradiction
-  · rename_i args row
-    cases args with
-    | nil => simp [Source.Declaration.parseProcedure,row,Source.Line.problem] at made
-    | cons name args =>
-      simp only [Source.Declaration.parseProcedure,row,Source.Declaration.readSignature] at made
+  · rename_i name attrs row
+    split at made
+    · split at made <;> try contradiction
+      rw [← Except.ok.inj made,row]; rfl
+    · simp only [pure_bind,Source.Declaration.parseProcedure,row,Source.Declaration.readSignature] at made
       obtain ⟨_,_,eq⟩ := Result.bind_ok made
       rw [← Except.ok.inj eq,row]; rfl
   · rename_i _ _ row
@@ -81,15 +86,15 @@ theorem header_name (made : header d = .ok p) : d.words[1]? = some p.name := by
     rw [← Except.ok.inj ready,← Except.ok.inj same]; rfl
 
 /-- Both declarations use the same worker identity and type parameters.
-    Neither has a logical transfer plan. -/
+    Any logical take in a shared interface uses the implementation's slot name. -/
 abbrev Linked (catalog : Catalog) (q : Proc) (p : Source.Procedure) (key : ProcedureName) :=
   catalog.tables.names.locals[(q.origin,key.name)]? = some q.name ∧ key.params = q.params ∧
-    p.frame.logical.isNone ∧ q.takenInputs?.isNone
+    p.frame.logical.map (·.consumed.names) = q.takenInputs?
 
 /-- The captured header belongs to the linked worker's file and site. -/
 def Retained (catalog : Catalog) (q : CheckedProc) (s : Frame.Source) : Prop :=
   ∃ ms m d p, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧ d ∈ m.declarations ∧
-    d.header.location = q.decl.location ∧ header d = .ok p ∧
+    d.header.location = q.decl.location ∧ header d (catalog.implementation q.decl) = .ok p ∧
     ∃ key, declaredProc p.name = .ok key ∧ Linked catalog q.decl p key ∧
       frame catalog q.decl.name m d p key.params = .ok s
 
@@ -103,18 +108,46 @@ theorem Certificate.ports (cert : Certificate catalog q) :
     ∃ s, Retained catalog q s ∧ s.ports = .ok (q.decl.args.map (Frame.Port.ofSlot q.decl)) :=
   ⟨cert.source,cert.retained,by rw [cert.contract.parsed,cert.contract.same]⟩
 
-/-- No names or inherited promises are taken from checked instructions. -/
-theorem Certificate.scope (cert : Certificate catalog q) :
-    ∃ layouts, catalog.scope q.decl.origin q.decl.name = .ok (cert.source.environment,layouts) ∧
-      cert.source.inheritedProgress = layouts.inherited.contains q.decl.name := by
-  obtain ⟨_,_,_,_,_,_,file,_,_,_,_,_,_,ready⟩ := cert.retained
+private theorem frame_inputs (ready : frame catalog worker m d p params = .ok s) :
+    ∃ layouts, catalog.scope (m.file.getD "") worker = .ok (s.environment,layouts) ∧
+      s.inheritedProgress = layouts.inherited.contains worker ∧ s.declaration = {d with procedure := some p} := by
   unfold frame at ready
   obtain ⟨⟨env,layout⟩,lookup,made⟩ := Result.bind_ok ready
   dsimp only at made
   obtain ⟨sig,_,made⟩ := Result.bind_ok made
   rw [← Except.ok.inj made]
+  exact ⟨layout,lookup,rfl,rfl⟩
+
+/-- No names or inherited promises are taken from checked instructions. -/
+theorem Certificate.scope (cert : Certificate catalog q) :
+    ∃ layouts, catalog.scope q.decl.origin q.decl.name = .ok (cert.source.environment,layouts) ∧
+      cert.source.inheritedProgress = layouts.inherited.contains q.decl.name := by
+  obtain ⟨_,_,_,_,_,_,file,_,_,_,_,_,_,ready⟩ := cert.retained
+  obtain ⟨layout,lookup,promise,_⟩ := frame_inputs ready
   rw [file] at lookup
-  exact ⟨layout,lookup,rfl⟩
+  exact ⟨layout,lookup,promise⟩
+
+/-- Attaching a frame preserves the original declaration, including the file grants. -/
+theorem Certificate.site (cert : Certificate catalog q) :
+    ∃ ms m d p, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
+      d ∈ m.declarations ∧ d.header.location = q.decl.location ∧
+      cert.source.declaration = {d with procedure := some p} := by
+  obtain ⟨ms,m,d,p,read,mem,file,decl,site,_,_,_,_,ready⟩ := cert.retained
+  obtain ⟨_,_,_,attached⟩ := frame_inputs ready
+  exact ⟨ms,m,d,p,read,mem,file,decl,site,attached⟩
+
+/-- A labelled body without its own signature must bind a shared declaration.
+    Its logical takes name the same input slots as the checked implementation. -/
+theorem Certificate.implementation (cert : Certificate catalog q)
+    (shared : cert.source.declaration.words = ["proc",name] ∨ cert.source.declaration.words = ["proc",name,"cold"]) :
+    ∃ sig, catalog.implementation q.decl name = some sig ∧ sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
+  obtain ⟨_,_,d,p,_,_,_,_,_,parsed,_,_,roles,ready⟩ := cert.retained
+  obtain ⟨_,_,_,attached⟩ := frame_inputs ready
+  rw [attached] at shared
+  change d.words = ["proc",name] ∨ d.words = ["proc",name,"cold"] at shared
+  refine ⟨p.frame,?_,roles.2.2⟩
+  rcases shared with h|h <;> cases bound : catalog.implementation q.decl name <;>
+    simp [header,h,bound,pure,Except.pure,throw] at parsed <;> cases parsed <;> rfl
 
 def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate catalog q)) := do
   let ⟨ms,read⟩ ← (Result.attach catalog.tables.modules.get).toOption
@@ -125,13 +158,13 @@ def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate
           let ⟨name,spelled⟩ ← d.words[1]?.attach
           let ⟨key,named⟩ ← (Result.attach (declaredProc name)).toOption
           if target : catalog.tables.names.locals[(q.decl.origin,key.name)]? = some q.decl.name then
-            let ⟨p,parsed⟩ ← (Result.attach (header d)).toOption
-            if raw : key.params = q.decl.params ∧ p.frame.logical.isNone ∧ q.decl.takenInputs?.isNone then
+            let ⟨p,parsed⟩ ← (Result.attach (header d (catalog.implementation q.decl))).toOption
+            if roles : key.params = q.decl.params ∧ p.frame.logical.map (·.consumed.names) = q.decl.takenInputs? then
               return do
                 let ⟨s,ready⟩ ← Result.attach (frame catalog q.decl.name m d p key.params)
                 let c ← Frame.contract s q
                 have same : p.name = name := Option.some.inj ((header_name parsed).symm.trans spelled)
-                return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,raw⟩,ready⟩,c⟩
+                return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,roles⟩,ready⟩,c⟩
             else none
           else none
         else none

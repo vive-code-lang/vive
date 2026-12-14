@@ -3,6 +3,7 @@ import Vive.Analysis.Membership
 import Vive.Compiler.Correspondence.Sources.Readers
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Imports
+import Vive.Surface.Package.Implementations
 
 /-! Find source in the admitted image that published the worker. An
     archive without retained source is an external boundary. -/
@@ -62,6 +63,37 @@ private abbrev publishers (packages : List PackageSources) : Analysis.Associatio
       simp only [List.map_cons,List.lookup_cons,List.any_cons,BEq.comm (a := n)]
       cases m.signature.name == n <;> simp [step]
 
+namespace Physical
+open Surface.Package
+
+/-- Only pending declarations in the same module can provide a frame. -/
+def interface? (prepared : Prepared) (owner name : String) : Option Surface.Frame.Logical.Header :=
+  prepared.direct.toList.findSome? fun (_,text) => do
+    guard (text.owner? == some owner)
+    let (_,decls) ← text.bodyInputs?
+    text.headers.toList.findSome? fun (line,h) => do
+      guard (decls.interfaces.contains line)
+      let p ← h.declaration.procedure
+      guard (Source.Targets.name p.name == name)
+      return h
+
+/-- Re-read the implementation's slot names and bind them to the declaration.
+    The admitted instruction rows carry a linked name but no explicit signature. -/
+def claim (prepared : Prepared) (file site name : String) : Option Source.Signature := do
+  let text ← prepared.direct[file]?
+  let owner ← text.owner?
+  let (line,_) ← text.headers.toList.find? fun (_,h) => h.instructions && h.declaration.header.location == site
+  let row ← LogicalSource.row? (Source.Rows.all text.text) line
+  let claim ← (Claim.read file row).toOption
+  guard claim.raw
+  let origin ← interface? prepared owner claim.name
+  let h ← (claim.bind origin file line).toOption
+  let p ← h.declaration.procedure
+  guard (Source.Targets.withName p.name claim.name (text.names.declarationSymbol claim.name) == name)
+  return p.frame
+
+end Physical
+
 def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=
   let names := Definitions.index p
@@ -75,7 +107,10 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
   let scope := fun file name => do
     let some unit := packages.lookup name | throw "worker has no admitted source"
     return (unit.admitted.sources.lexical.getD file {},{(← layouts.get) with children := unit.children})
-  Catalog.ofProgram p (tables := tables) (scope := scope) fun q => do
+  let implementation := fun (q : Proc) name => do
+    let unit ← packages.lookup q.name
+    Physical.claim unit.admitted.sources q.origin q.location name
+  Catalog.ofProgram p (tables := tables) (scope := scope) (implementation := implementation) fun q => do
     let some unit := packages.lookup q.decl.name | return none
     if ← Catalog.declaredProvider layouts names p q then return none
     if Frame.providerForwarder p q then return none

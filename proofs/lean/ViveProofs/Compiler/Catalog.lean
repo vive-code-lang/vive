@@ -7,7 +7,7 @@ open Vive.Core Vive.Compiler.Correspondence
 /-- Every successfully forced catalog entry comes from the callback
     for a checked procedure with exactly the requested name. -/
 theorem catalog_origin {p : Checked} {read : CheckedProc → Result (Option Recorded)}
-    (found : (Catalog.ofProgram p read tables scope).lookup n = .ok authored) :
+    (found : (Catalog.ofProgram p read tables scope implementation).lookup n = .ok authored) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (read q).map (Option.map Recorded.source) = .ok authored := by
   let put := fun (m : Std.HashMap String Catalog.Entry) (q : CheckedProc) =>
     m.insert q.decl.name (deferredIndex fun _ => read q)
@@ -32,7 +32,7 @@ theorem catalog_origin {p : Checked} {read : CheckedProc → Result (Option Reco
   · contradiction
 
 theorem catalog_retained {p : Checked} {read : CheckedProc → Result (Option Recorded)}
-    (found : (Catalog.ofProgram p read tables scope).lookup n = .ok (some s)) :
+    (found : (Catalog.ofProgram p read tables scope implementation).lookup n = .ok (some s)) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ r, read q = .ok (some r) ∧ r.source = s := by
   obtain ⟨q,mem,name,hit⟩ := catalog_origin found
   cases h : read q with

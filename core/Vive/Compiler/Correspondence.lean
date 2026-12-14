@@ -100,14 +100,18 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
   else none
 
-private def signatureReport (checks : ProofReport.EntryChecks graph root) (physical : Bool) : Value :=
+private def signatureReport (checks : ProofReport.EntryChecks graph root) (physical : Option (List String)) : Value :=
   match checks.types with
   | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
   | .ok _ =>
-    let theorems := if physical then ["Physical.Certificate.ports","Frame.Contract.checkedExit"] else ["Frame.Contract.checkedExit"]
-    let source := if physical then "Retained physical header, lexical type scope and annotated Core control flow after expansion and linking"
-      else "Resolved Surface signature and annotated Core control flow"
-    proved theorems
+    let (headers,source) := match physical with
+      | none => ([],"Resolved Surface signature and annotated Core control flow")
+      | some ["proc",_] | some ["proc",_,"cold"] =>
+        (["Physical.Certificate.implementation","Physical.Certificate.ports"],
+          "The retained module interface, slot names at the implements site, lexical type scope and annotated Core control flow")
+      | some _ =>
+        (["Physical.Certificate.ports"],"Retained physical header, lexical type scope and annotated Core control flow after expansion and linking")
+    proved (headers ++ ["Frame.Contract.checkedExit"])
       ["After frame expansion the slot types, entry modes, exit occupancy, loan origins and child windows agree with the checked signature",
        "Every reachable abstract return satisfies that signature and the local disposal obligations"]
       [source, "No concrete execution claim"]
@@ -159,7 +163,8 @@ private def sourceClaims (transitive : Bool) (r : Reader) (graph : Checked)
       | none => (Physical.certify? catalog q).map (·.map Sum.inr)
     let some result := header | return bad Catalog.missingBody
     let sig := match result with
-      | .ok kind => signatureReport checks (kind matches .inr _)
+      | .ok (.inl _) => signatureReport checks none
+      | .ok (.inr c) => signatureReport checks (some c.source.declaration.words)
       | .error e => fail e
     if symbolic then return [("sourceContract",sig)]
     let rows := fun e o => ("sourceContract",sig) :: pair e o
@@ -219,7 +224,7 @@ private def whole {v : Selection.Validation src linked graph named root}
       "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Expansion.word",
       "Frame.Order.History.callOutcome","Frame.Order.Reply.worker",
       "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Homes.same_call"]
-    ["All retained procedure bodies, including recursive and generic instances, are interpreted together",
+    ["All retained Surface bodies, including recursive and generic instances, are interpreted together",
      "Each remaining worker has an admitted Core definition, a generated adapter or key recipe, or a declared provider",
      "Every recorded call identifies a refused window preflight or the prepared arguments and restored parents. Local replies have a callee history ending at the declared return",
      "The source and target programs have the same finite outcomes, memory and provider state in both directions"]

@@ -482,7 +482,19 @@ private def testPackageNames : IO Unit := do
     let units := [a.product.image]
     let p ← IO.ofExcept (Compiler.Package.link units)
     let some q := p.procs.find? (·.decl.sourceName == name) | throw (IO.userError name)
-    allClaims p (reportPackage units [a] p) [q.decl.name]
+    let reader := reportPackage units [a] p
+    allClaims p reader [q.decl.name]
+    if name == "packet.valid" then
+      let some impl := p.procs.find? (·.decl.sourceName == "packet.read") | throw (IO.userError "packet.read")
+      allClaims p reader [impl.decl.name]
+      let wrong := {impl with decl.takenInputs? := some ["input"]}
+      if let some (.ok _) := Physical.certify? reader.catalog wrong then
+        throw (IO.userError "accepted a different take list with the same physical exits")
+      -- The admitted body still carries a cached frame after the interface is removed.
+      let direct := a.sources.direct.erase "packets@1/interface.vive"
+      let missing := packageCatalog [{a with sources.direct := direct}] p units
+      if let some (.ok _) := Physical.certify? missing impl then
+        throw (IO.userError "certified an implementation without its interface")
 
 open C.Service.Runtime in
 /-- Extract both payloads before comparing them so the frame can be freed. -/
