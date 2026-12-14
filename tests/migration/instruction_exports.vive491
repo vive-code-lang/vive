@@ -4,8 +4,9 @@ import ops as lane;
 import ops as f32;
 import ops as buffer;
 import ops as slots;
+fn selected():word => owner.new(17)?;
 pub fn main():word {
-  a := owner.new(17)?;
+  a := selected()?;
   b := owner.from(2, 3)?;
   c := lane.avg(17, 3, 8)?;
   d := f32.from_bits(17)?;
