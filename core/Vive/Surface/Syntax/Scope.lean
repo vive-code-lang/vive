@@ -138,8 +138,8 @@ def PlaceIndex.expression (i : PlaceIndex) (alias : String → Token) : Expr :=
 structure NamedPlace where
   ty : String
   root : String
-  fields : List String
-  items : List (PlaceIndex × List String) := []
+  fields : List Token
+  items : List (PlaceIndex × List Token) := []
   deriving Inhabited
 
 def NamedPlace.projected (path : NamedPlace) : Bool :=
@@ -149,16 +149,18 @@ def NamedPlace.spelling (path : NamedPlace) : String :=
   path.items.foldl (fun base (i,fs) =>
     let (idx,byte) := match i with | .saved n b => (n,b) | .literal v b => (toString v,b)
     let idx := if byte then "@" ++ idx else idx
-    ".".intercalate ((base ++ "[" ++ idx ++ "]") :: fs)) (".".intercalate (path.root :: path.fields))
+    ".".intercalate ((base ++ "[" ++ idx ++ "]") :: fs.map Token.text))
+    (".".intercalate (path.root :: path.fields.map Token.text))
 
 def NamedPlace.expression (path : NamedPlace) (useSite : Token) (symbols : Option ValueNames := none) : Expr :=
   let alias := fun text => { useSite with text, role := .spelling useSite.tagName }
-  let fields := fun (e : Expr) (fs : List String) => fs.foldl (fun x f => selectedField symbols x (alias f)) e
+  let fields := fun (e : Expr) (fs : List Token) => fs.foldl (fun x f =>
+    selectedField symbols x (useSite.fieldAlias f)) e
   let root := fields (.name (alias ("#" ++ path.root))) path.fields
   path.items.foldl (fun e (i,fs) =>
     fields (.index e useSite.toSite (i.expression alias)) fs) root
 
-def NamedPlace.append (path : NamedPlace) (fields : List String) (ty : String) : NamedPlace :=
+def NamedPlace.append (path : NamedPlace) (fields : List Token) (ty : String) : NamedPlace :=
   match path.items.getLast? with
   | none => {path with ty,fields := path.fields ++ fields}
   | some (i,fs) => {path with ty,items := path.items.dropLast ++ [(i, fs ++ fields)]}
@@ -184,9 +186,11 @@ inductive PlaceNames where
 
 structure PlaceBinding where
   target : Token
-  path : String
+  fields : List Token
   names : PlaceNames
-  items : List (Expr × List String) := []
+  items : List (Expr × List Token) := []
+
+def PlaceBinding.path (b : PlaceBinding) := ".".intercalate (b.target.text :: b.fields.map Token.text)
 
 structure Logical.Parameter where
   inputPath : List String := []

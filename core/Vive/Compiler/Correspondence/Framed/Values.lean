@@ -162,7 +162,7 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
   | .field _ key =>
     if (Surface.EncodingPart.ofName? key.text).isSome then
       if (← encodingType? ty).isSome then return "word"
-    if let some role := (ctx.calls.storageType? ty).bind (ctx.calls.byteSelection? · key.text) then
+    if let some role := (ctx.calls.storageType? ty).bind (ctx.calls.byteSelection? · key) then
       if let some view := role.view? false then return view.spelling
       if let .member f := role then return (Surface.Frame.PackedLayout.ofFormat f.format).valueType
     if let .ok member := shapes.project ty [key.text] then return member

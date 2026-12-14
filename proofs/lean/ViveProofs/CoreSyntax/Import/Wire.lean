@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FileNames
+import Vive.Surface.Frame.CallScope.Views
 import ViveProofs.CoreSyntax.Physical.Bytes.Collection
 
 namespace ViveProofs.CoreSyntax.Import
@@ -7,6 +8,22 @@ open Vive.Core (ByteFields)
 open Vive.Source (FileNames)
 open Std (HashMap)
 open Physical.Bytes (Collection)
+
+/-- An alias can move the access to another lexical site without
+    changing the selected layout. -/
+theorem alias_layout (s : Vive.Surface.Frame.Callables) (alias key : Vive.Surface.Token) :
+    s.layoutName? (alias.fieldAlias key) = s.layoutName? key := rfl
+
+theorem alias_selection (s : Vive.Surface.Frame.Callables) (alias key : Vive.Surface.Token) :
+    s.byteSelection? ty (alias.fieldAlias key) = s.byteSelection? ty key := rfl
+
+/-- An uncaptured selector has exactly the issuer's lookup, including
+    absence when only the caller has a declaration at this name. -/
+theorem issuer_layout (s : Vive.Surface.Frame.Callables) (key : Vive.Surface.Token)
+    (active : s.aliases.isEmpty = false) (origin : key.fieldOrigin = (site,none))
+    (scope : s.scopeAt? site = some issuer) :
+    s.layoutName? key = issuer.nominals[key.text]? := by
+  simp [Vive.Surface.Frame.Callables.layoutName?,active,origin,scope]
 
 /-- A linked module retains exactly the lexical labels of wire declarations. -/
 theorem linked_wire {ns : FileNames} (linked : ns.link m s = .ok out) :

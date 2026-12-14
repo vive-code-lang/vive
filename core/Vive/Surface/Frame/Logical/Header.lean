@@ -210,12 +210,25 @@ def signatureScope (s : HeaderScope) (path : String) (ts : Array Token)
     failAt path ts[0]!.toSite "S_SIGNATURE" s!"duplicate signature '{name.text}'"
   HeaderScope.define s name (tokens.extract 2 (tokens.size-1)) h
 
+/-- Bind a group's layout selectors before another file imports it. -/
+def captureOpening (types? : Option TypeLookup) (resolve : String → String) (b : PlaceBinding) : PlaceBinding :=
+  let lookup? := types?.map deferred
+  let bind := fun (name : String) (t : Token) =>
+    let key := (lookup?.bind fun r => r t.toSite name).getD name
+    {t with role := .signatureType (if key == name then resolve name else key)}
+  let fields := List.map fun (t : Token) => bind t.text t
+  let names : PlaceNames := match b.names with
+    | .fields fs s => .fields (fs.map fun (raw,t) => (raw,bind raw t)) s
+    | other => other
+  {b with fields := fields b.fields, names, items := b.items.map fun (i,fs) => (i,fields fs)}
+
 def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes) (resolve : String → String)
     (typeName? : Option TypeLookup := none) : Except String PublishedInputs := do
   unless InputGroup.eligible (tokens.extract 2 (tokens.size-1)) do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
   let h ← readSignature path tokens defaults typeName?
-  PublishedInputs.check <| h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}
+  PublishedInputs.check <| h.inputs.map fun p => if p.captured then p else
+    {p with ty := resolve p.ty, captured := true, opening? := p.opening?.map (captureOpening typeName? resolve)}
 
 def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token)
     (typeName? : Option TypeLookup := none) : Except String HeaderScope := do

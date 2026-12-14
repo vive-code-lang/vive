@@ -65,6 +65,8 @@ inductive TokenRole where
   /-- Each index of a packed path can come from a different input. -/
   | indexed (indices : List Site)
   | spelling (name : String)
+  /-- A projected alias keeps its own use site and the selector's lexical origin. -/
+  | fieldAlias (name : String) (site : Site) (nominal? : Option String)
   | column (name : ColumnName)
   /-- A constructor selected in a template’s defining scope. -/
   | constructor
@@ -162,16 +164,26 @@ def Token.through (t last : Token) : Token :=
 /-- Authored spelling after call qualification or place projection. -/
 @[inline] def Token.constructorName (t : Token) : Option String :=
   match t.role with
-  | .spelling name | .sumTag name | .declared name _ | .rowPlace name _ => some name
+  | .spelling name | .fieldAlias name .. | .sumTag name | .declared name _ | .rowPlace name _ => some name
   | _ => none
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
+
+@[inline] def Token.fieldOrigin (t : Token) : Site × Option String :=
+  match t.role with
+  | .fieldAlias _ site nominal? => (site,nominal?)
+  | .signatureType name => (t.toSite,some name)
+  | _ => (t.toSite,none)
+
+def Token.fieldAlias (t field : Token) : Token :=
+  let origin := field.fieldOrigin
+  {t with text := field.text,role := .fieldAlias t.tagName origin.1 origin.2}
 
 /-- A static row may complete the spelling after a private root. -/
 def Token.privateSpelling? (t : Token) (name : String) : Option String :=
   if Identifier.privateName name then
     match t.role with
-    | .spelling key | .declared key _ =>
+    | .spelling key | .fieldAlias key .. | .declared key _ =>
       if name.back == '>' && key.back != '>' then some (key ++ name.dropWhile (· != '<')) else some key
     | .qualified _ (some key) =>
       let root := if key.front == '`' then (key.drop 1).dropRight 1 else key

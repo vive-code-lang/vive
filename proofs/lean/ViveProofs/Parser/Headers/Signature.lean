@@ -154,7 +154,8 @@ theorem published_scope (s : HeaderScope) (ts : Array Token)
 def Published (path : String) (ts : Array Token) (defaults : PlaceTypes) (resolve : String → String) (out : PublishedInputs)
     (typeName? : Option Vive.Surface.TypeLookup := none) :=
   eligible (parametersOf ts) ∧ ∃ h, SignatureOnly path defaults ts h typeName? ∧
-    (h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}) = out.val
+    (h.inputs.map fun p => if p.captured then p else
+      {p with ty := resolve p.ty, captured := true, opening? := p.opening?.map (Vive.Surface.Frame.Logical.captureOpening typeName? resolve)}) = out.val
 
 theorem publishInputs_iff : publishInputs path ts defaults resolve types? = .ok out ↔ Published path ts defaults resolve out types? := by
   unfold publishInputs Published parametersOf

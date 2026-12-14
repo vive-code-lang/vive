@@ -66,18 +66,18 @@ theorem place_bare (s : Cursor) (t : Token) :
   · rfl
   · rename_i path h
     let alias := fun text => { t with text, role := .spelling t.tagName }
-    let project := fun x field => selectedField s.values? x (alias field)
-    have keep (xs : List String) (e : Expr)
+    let project := fun x field => selectedField s.values? x (t.fieldAlias field)
+    have keep (xs : List Token) (e : Expr)
         (old : e.bareName? = some (t.toSite.token t.tagName)) :
         (xs.foldl project e).bareName? =
           some (t.toSite.token t.tagName) := by
       induction xs generalizing e with
       | nil => exact old
       | cons head tail ih => exact ih _ rfl
-    let select := fun (e : Expr) (item : PlaceIndex × List String) =>
+    let select := fun (e : Expr) (item : PlaceIndex × List Token) =>
       let idx := item.1.expression alias
       item.2.foldl project (Expr.index e t.toSite idx)
-    have items (xs : List (PlaceIndex × List String)) (e : Expr)
+    have items (xs : List (PlaceIndex × List Token)) (e : Expr)
         (old : e.bareName? = some (t.toSite.token t.tagName)) :
         (xs.foldl select e).bareName? = some (t.toSite.token t.tagName) := by
       induction xs generalizing e with

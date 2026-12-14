@@ -330,6 +330,24 @@ pub fn run() -> result:word
     b.write_text("pub signature Second ..Late\npub signature Late value:word\n")
     invoke(files, error="unknown signature")
 
+    # An opening keeps the defining file's layout in either signature form.
+    lib = package(work, "wire", """type Cell = bytes<u16be>
+packed Packet items:u16be
+pub signature Input(src(Cell):bytes)
+pub signature Read(src.Packet.items:bytes) -> n:word
+""")
+    app = package(work, "reader", """import wire (Input, Read)
+type Cell = bytes<u16le>
+fn group(..Input):word => Cell[0]
+fn whole:Read => items[0]
+pub fn read(data:bytes):word
+  return group(data)? *% 1000000 +% whole(data)? *% 1000 +% data.Cell[0]
+""", "wire")
+    args = ("run", "--entry", "read", "--inputs", "hex:0102")
+    assert invoke(app, *args)["result"] == 258258513
+    pack_dependency(lib, app)
+    assert invoke(app, *args)["result"] == 258258513
+
 
 def grouped_imports(work):
     provider = package(work, "gauges", """record Count value:u8 derive copy forget

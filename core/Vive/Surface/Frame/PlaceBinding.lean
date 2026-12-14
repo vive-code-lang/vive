@@ -18,8 +18,12 @@ def placeCoordinate (c : Cursor) : Expr → Expr
 
 /-- Collection traversal has a stable counter even if the body edits
     its named ordinal. Use that counter as the captured place index. -/
-def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : PlaceBinding :=
-  {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(.name item,[])]}
+def PlaceBinding.element (root : Token) (source : Expr) (fields : Nat) (item : Token) : PlaceBinding :=
+  ⟨root,collect source fields [],.alias item,[(.name item,[])]⟩
+where
+  collect : Expr → Nat → List Token → List Token
+    | .field base tag, n+1, acc => collect base n (tag::acc)
+    | _, _, acc => acc
 
 /-- Sibling bindings share a snapshot of each named coordinate until
     another expression can edit the word. -/
@@ -38,23 +42,31 @@ def PlaceBinding.capture [Monad m] (b : PlaceBinding) (seen : PlaceIndices)
       indices := indices.push idx
   return (indices.toList,seen)
 
-private def placeLayout? (calls : Callables) (ty key : String) : Option String := do
-  guard (calls.byteProperty key)
+private def placeLayout? (calls : Callables) (ty : String) (key : Token) : Option String := do
+  guard (calls.byteName key)
   let source ← calls.storageType? ty
   let role ← calls.byteSelection? source key
   return (← role.view? false).spelling
+
+/-- A physical prefix can replace a group or insert implicit children.
+    Keep the sites of the written selectors that follow it. -/
+def locatedFields (names : List String) (written : List Token) (site : Site := default) : List Token :=
+  if written.map Token.text == names then written else
+  (names.foldr (fun name (out,keys) => match keys with
+    | key::rest => if key.text == name then (key::out,rest) else (site.token name::out,keys)
+    | [] => (site.token name::out,[])) ([],written.reverse)).1
 
 private def cellPayload (p : NamedPlace) (ty : String) : NamedPlace :=
   {p with ty, items := p.items ++ [(.literal 0,[])]}
 
 private def selectFields (calls : Callables) (shapes : RecordShapes) (start : NamedPlace)
-    (written : List String) : Except String NamedPlace := do
+    (written : List Token) : Except String NamedPlace := do
   let mut path := start
-  for name in written do
-    if let some elem := shapes.payload? path.ty (.field name) then
+  for key in written do
+    if let some elem := shapes.payload? path.ty (.field key.text) then
       path := cellPayload path elem
-    let step := (shapes.selected? path.ty name).toList ++ [name]
-    let ty ← shapes.projectWith (placeLayout? calls) path.ty step
+    let step := ((shapes.selected? path.ty key.text).map key.toSite.token).toList ++ [key]
+    let ty ← shapes.projectWith Token.text (placeLayout? calls) path.ty step
     path := path.append step ty
   return path
 
@@ -64,22 +76,23 @@ def PlaceBinding.spelling (b : PlaceBinding) : String :=
       | .name t => t.text
       | .literal _ n => toString n
       | _ => "..."
-    ".".intercalate ((path ++ "[" ++ position ++ "]") :: fields)) b.path
+    ".".intercalate ((path ++ "[" ++ position ++ "]") :: fields.map Token.text)) b.path
 
 /-- Resolve the root and its type without reading an element. Aliases of
     a selected item inherit its fixed selectors, including in a closure. -/
 def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : RecordShapes)
     (types : Std.HashMap String String) (aliases : NamedPlaces) (base : String)
     (indices : List PlaceIndex) : Except String (List (Token × NamedPlace)) := do
-  let mut path ← if let some prior := aliases[b.target.text]?.filter (!·.items.isEmpty) then do
-      selectFields calls shapes prior (b.path.splitOn ".").tail!
+  let mut path ← if let some prior := aliases[b.target.text]?.filter (·.projected) then do
+      selectFields calls shapes prior b.fields
     else do
       let root :: fields := base.splitOn "." | throw "expected a typed place"
       let some ty := types[root]? | throw s!"unknown place '{b.target.operandName.text}'"
-      match shapes.projectWith (placeLayout? calls) ty fields with
-      | .ok ty => pure (⟨ty,root,fields,[]⟩ : NamedPlace)
+      let keys := locatedFields fields b.fields b.target.toSite
+      match shapes.projectWith Token.text (placeLayout? calls) ty keys with
+      | .ok ty => pure (⟨ty,root,keys,[]⟩ : NamedPlace)
       | .error _ =>
-        let .ok path := selectFields calls shapes ⟨ty,root,[],[]⟩ fields | throw s!"unknown field '{b.path}'"
+        let .ok path := selectFields calls shapes ⟨ty,root,[],[]⟩ keys | throw s!"unknown field '{b.path}'"
         pure path
   for idx in indices, (position,fields) in b.items do
     let idx ← if position.bytePosition?.isSome then do
@@ -102,10 +115,10 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     let record := ((calls.storageType? path.ty).map fun ty => calls.spelling ty.referent).getD path.ty
     let bound := if let .remaining names := b.names then names else {}
     return (← shapes.fields record).filterMap fun (field,ty) =>
-      if bound.contains field then none else some (b.target.toSite.forwarded field,path.append [field] ty)
+      if bound.contains field then none else some (b.target.toSite.forwarded field,path.append [b.target.toSite.token field] ty)
   | .fields fields selector? =>
     fields.mapM fun (field,label) => do
-      let .ok selected := selectFields calls shapes path [field] | throw s!"unknown field '{b.spelling}.{field}'"
+      let .ok selected := selectFields calls shapes path [{label with text := field}] | throw s!"unknown field '{b.spelling}.{field}'"
       return (if selector?.isSome then label else label.toSite.forwarded field,selected)
 
 end Vive.Surface.Frame

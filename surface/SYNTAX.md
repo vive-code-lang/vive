@@ -3281,6 +3281,14 @@ or `src.Samples` on a borrowed `buffer<u8>`. Pass the result to
 another procedure without copying the bytes. An edit requires exclusive
 access to the underlying storage.
 
+In an imported family or fragment, `data.Samples` uses the layout in
+the defining file. Write `data.{layout}` to use a layout name the
+caller supplies as an argument. A [place alias or loop item](../core/tests/integration/source_forms/logical_calls/packed.py)
+keeps that choice. An [imported signature](../core/tests/integration/packages/import_templates.py)
+such as `signature Read(src.Samples:bytes)` also keeps the defining
+file's layout. In `fn first(..Read):word => Samples[0]`, the opened
+place reads from `src`.
+
 An indexed row can hold a fixed byte array, as in
 `rows[i].data.Samples[j] += delta`. Vive evaluates each coordinate
 once and reads the old cell before evaluating `delta`. A simple

@@ -111,7 +111,8 @@ partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
   let shapes := (← get).shapes
   let some (kind,elem) := (← get).calls.indexedElement? shapes path.ty | return none
   unless path.steps.isEmpty || kind == "array" || residentStore kind do return none
-  let some ty ← liftM (shapes.residentField? elem fields (← get).calls.byteProperty) | return none
+  let key? := if let .field _ key := e then some key else none
+  let some ty ← liftM (shapes.residentField? elem fields ((← get).calls.byteProperty key?)) | return none
   return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}
 
 def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat) := do
@@ -128,8 +129,8 @@ def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
 def packedMember? (base : Expr) (tag : Token) (source : Option String := none) :
     Compile (Option (Expr × Core.PackedField)) := do
   let calls := (← get).calls
-  if !calls.layoutKey tag.text then return none
-  let some (root,.member f) ← calls.byteField? declaredByteType? base tag.text source | return none
+  if !calls.packetKeys.contains tag.text then return none
+  let some (root,.member f) ← calls.byteField? declaredByteType? base tag source | return none
   return some (root,f)
 
 /-- Offset members use the ordinary packed read or write at the declared
@@ -148,7 +149,7 @@ def byteProjection? (e : Expr) (source : Option String := none) : Compile (Optio
     | .field base field => pure (base,field,false)
     | .unary {text := "edit",..} (.field base field) => pure (base,field,true)
     | _ => return none
-  let some (root,role) ← (← get).calls.byteField? declaredByteType? base field.text source | return none
+  let some (root,role) ← (← get).calls.byteField? declaredByteType? base field source | return none
   return (role.view? edit).map (root,·)
 
 def heldDescriptor? (e : Expr) : Compile (Option Core.Ty) := do

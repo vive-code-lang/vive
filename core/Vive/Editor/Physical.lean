@@ -307,7 +307,7 @@ private def packedDetail (key : String) (f : Core.PackedField) : String :=
 
 private def layoutSelector? (calls : Surface.Frame.Callables) (alias key : String) (s : Symbol) : Option Symbol := do
   guard (!alias.contains '.' && (calls.typeScope.alias? key).any (·.1.isEmpty))
-  let fmt ← calls.namedLayout? alias
+  let fmt ← (← calls.storageType? key).packedFormat?
   if let .packet id := fmt then return {s with typeName := id.val}
   let detail := packedDetail alias ⟨fmt,none⟩
   return {s with kind := .field,presentation := .pure {detail},typeName := "bytes"}

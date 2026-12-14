@@ -143,10 +143,10 @@ def rawBridge? (s : Callables) (parent : Option String) (dst : Core.Ty) : Option
   guard (source.packedFormat?.isSome && !dst.acceptsByteWindow source)
   return dst.byteCarrier
 
-def namedLayout? (s : Callables) (label : String) : Option Core.PackedFormat := do
+def layoutName? (s : Callables) (key : Token) : Option String :=
   if s.aliases.isEmpty then none else
-  let name ← s.visibleType? label
-  (← s.storageType? name).packedFormat?
+  let (site,name?) := key.fieldOrigin
+  name? <|> (s.scopeAt? site).elim (s.visibleType? key.text) (·.nominals[key.text]?)
 
 /-- A fixed member denotes a value. A stream or layout selector
     denotes a view and takes its entire extent from the receiver. -/
@@ -186,22 +186,21 @@ def packedCarrier (ty : Core.Ty) (editing : Bool) : String × String :=
 
 def lengthOp (read_ : String) := if read_ == "slice.read" then "slice.len" else "bytes.len"
 
-def layoutKey (s : Callables) (key : String) : Bool :=
-  s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.getD key key))
-
-def byteSelection? (s : Callables) (ty : Core.Ty) (name : String) : Option ByteSelection := do
+def byteSelection? (s : Callables) (ty : Core.Ty) (key : Token) : Option ByteSelection := do
   guard (byteStorage ty)
+  let name := key.text
   if let some fmt := ty.packedFormat? then
     if name == "bytes" then return .layout none
     if let some field := s.packetField? fmt name then return .member field
-  let fmt ← Core.PackedFormat.scalar? name <|> s.namedLayout? name
+  let fmt ← Core.PackedFormat.scalar? name <|> ((s.layoutName? key).bind s.storageType?).bind Core.Ty.packedFormat?
   return .layout (some fmt)
 
-private def byteName (s : Callables) (key : String) :=
-  key == "bytes" || (Core.PackedFormat.scalar? key).isSome || s.layoutKey key
+def byteName (s : Callables) (key : Token) :=
+  key.text == "bytes" || s.packetKeys.contains key.text || (Core.PackedFormat.scalar? key.text).isSome ||
+    (s.layoutName? key).any s.typeOrigins.contains
 
-def byteProperty (s : Callables) (field : String) :=
-  field == "stride" || s.byteName field
+def byteProperty (s : Callables) (key? : Option Token) (field : String) :=
+  field == "stride" || key?.any s.byteName
 
 /-- Selectors preserve the extent. Each cut becomes the receiver of
     the following selector, with bounds in the preceding layout's units.
@@ -217,9 +216,9 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
       return some (e,Core.Ty.bytesOf false a.packedFormat?)
     return none
   | e@(.field parent key) => do
-    if s.byteName key.text then
+    if s.byteName key then
       if let some (root,ty) ← s.byteReceiver? declared parent then
-        let role := s.byteSelection? ty key.text
+        let role := s.byteSelection? ty key
         return (role.bind (ByteSelection.view? false)).map (root,·)
     return ((← declared e).filter byteStorage).map (e,·)
   | e => do return ((← declared e).filter byteStorage).map (e,·)
@@ -281,11 +280,11 @@ def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option
   windowChoice? declared e
 
 def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
-    (base : Expr) (name : String) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do
-  unless s.byteName name do return none
+    (base : Expr) (tag : Token) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do
+  unless s.byteName tag do return none
   let source := hint.bind s.storageType?
   let some (root,ty) ← source.elim (s.byteReceiver? declared base) (fun ty => pure (some (base,ty))) | return none
-  return (s.byteSelection? ty name).map (root,·)
+  return (s.byteSelection? ty tag).map (root,·)
 
 /-- Structural equality visits only complete products visible at the comparison site. -/
 private def nominalType? (calls : Callables) (ty : String) : Option Core.Ty := do

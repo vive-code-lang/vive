@@ -169,7 +169,7 @@ private def elements (s : Site) (ordinal : Option Token) (binding : Logical.Item
   let bindItem := fun independent counter => do
     if mode == .place then
       if loan.isSome then problem item "expected an indexed place for a place binder"
-      return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter]
+      return ← bindPlaceNames (PlaceBinding.element root source path.length item) [.saved counter]
     let i := Expr.name (ordinal.getD {item with text := counter})
     let at_ := fun key =>
       let cell := Expr.index source s key

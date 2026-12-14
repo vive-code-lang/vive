@@ -127,7 +127,9 @@ private def Plan.contract (p : Plan) (h : Frame.Logical.Header) : Except String 
         tokens := tokens.push {t with role := .signatureInput bound.size}
         bound := bound.push ps
         continue
-    let name := (Frame.Logical.signatureAt sig.tokens i).1.text
+    -- The head can name a qualified type. Each following selector keeps its own scope.
+    let name := if i > 0 && sig.tokens[i-1]!.text == "." then labelName t.operandName.text
+      else (Frame.Logical.signatureAt sig.tokens i).1.text
     let value := (resolve.bind fun r => r t.toSite name).getD name
     let key ← if i > 0 && sig.tokens[i-1]!.text == "%" then do
         let lookup := (p.bindings.typeName?.bind (·.frameNames? t.toSite)).getD p.bindings.types.lookup?

@@ -107,8 +107,7 @@ def Selection (target : Token) (rename : Option Token) (s : Cursor) (binding : P
     DirectFields s fields u ∧
     Series (fun w => (token w).text = "[") IndexedFields u items.toList v ∧
     SelectedNames rename ((items.back?.map Prod.snd).getD fields).back? v names t ∧
-    ⟨target,".".intercalate (target.text :: fields.toList.map Token.text),names,
-      items.toList.map fun (i,fs) => (i,fs.toList.map Token.text)⟩ = binding
+    ⟨target,fields.toList,names,items.toList.map fun (i,fs) => (i,fs.toList)⟩ = binding
 
 theorem selection_iff : Reads (selection target rename) s binding t ↔ Selection target rename s binding t := by
   simp [selection,Selection,manyWhile_iff indexed_iff,direct_iff,selected_iff,and_assoc,exists_and_left]

@@ -38,6 +38,39 @@ pub fn caller(n:word) -> field item member:word
         assert observe(fn, 42) == (42, 43, 48)
         self.check_framed()
 
+    def test_packed_layout_issuer(self):
+        wire = self.work / "wire.vive"
+        wire.write_text("""type Cell = bytes<u16be>
+pub fragment Read place src syntax layout place a place b place n
+  a = src.Cell[0]
+  place head = src.{layout}[0]
+  b = head
+  n = 0
+  for place x in src.Cell
+    n +%= x
+""")
+        fn = self.export("""import "wire.vive" (Read)
+type Cell = bytes<u16le>
+pub fn caller(data:bytes) -> a b n:word
+  on fail return ..0
+  expand Read data Cell a b n
+""", [BYTE, c.c_size_t])
+        assert observe(fn, (c.c_uint8 * 4)(1, 2, 3, 4), 4) == (258, 513, 1030)
+        self.check_framed()
+        wire.write_text(wire.read_text().split("\n", 1)[1])
+        self.assert_rejected([VIVE, "check", self.source], "unknown byte layout")
+
+    def test_packed_layout_in_resident(self):
+        (self.work / "wire.vive").write_text("""type Cell = bytes<u16be>
+pub record Box repr C Cell:u8[2] derive copy forget
+pub family Reader name
+  pub fn {name}(row:view<Box>):word => row[0].Cell.Cell[0]
+""")
+        self.source.write_text("""import "wire.vive" (Box, Reader)
+instantiate Reader caller
+""")
+        self.check_framed()
+
     def test_wire_layout_issuer(self):
         wire = self.work / "wire.vive"
         wire.write_text("""bytefields Header 8 tag:u8@1

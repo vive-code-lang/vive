@@ -147,8 +147,7 @@ def selection (target : Token) (rename : Option Token)
   let items ← manyWhile (·.text == "[") (indexedFields index)
   let last := (items.back?.map Prod.snd).getD fields
   let names ← placeNames target rename last.back?
-  let path := ".".intercalate (target.text :: fields.toList.map Token.text)
-  return ⟨target, path, names, items.toList.map fun (i,fs) => (i,fs.toList.map Token.text)⟩
+  return ⟨target,fields.toList,names,items.toList.map fun (i,fs) => (i,fs.toList)⟩
 
 def placeBinding (index : Parse Expr) (leaf : Token → Token := id) : Parse PlaceBinding := do
   let first ← parseName
@@ -172,7 +171,7 @@ def openingBefore? (separator : Option String) : Parse (Option (Token × List Pl
   let .ok (root,fields) cursor := openingTarget (← get) | return none
   unless separator.all (fun required => cursor.tokens[cursor.pos]?.any (·.text == required)) do return none
   set cursor
-  return some (marker.toSite.token root, [⟨marker.toSite.token root,root,.fields fields none,[]⟩])
+  return some (marker.toSite.token root, [⟨marker.toSite.token root,[],.fields fields none,[]⟩])
 
 /-- A signature introduces its selected fields as formal names. -/
 def formalOpening (b : PlaceBinding) : PlaceBinding :=

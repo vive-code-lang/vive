@@ -53,7 +53,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
         else
           let named := names.toList.findSome? fun (alias,path) => do
             guard (path.items.isEmpty && "#" ++ path.root == n.text)
-            return alias :: (← path.fields.isPrefixOf? fields)
+            return alias :: (← (path.fields.map Token.text).isPrefixOf? fields)
           let path := ".".intercalate (named.getD (n.text :: fields))
           s!" Pass '{marker} {path}'."
       | none => s!" Bind the argument to a local place and pass it with '{marker}'."

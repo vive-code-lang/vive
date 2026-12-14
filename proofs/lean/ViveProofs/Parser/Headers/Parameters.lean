@@ -30,7 +30,7 @@ private theorem openingBefore_eq (sep : Option String) (s : Cursor) :
         match openingTarget s with
         | .ok (name, fields) t =>
           if sep.all (fun required => t.tokens[t.pos]?.any (·.text == required)) then
-            .ok (some ((token s).toSite.token name, [⟨(token s).toSite.token name,name,.fields fields none,[]⟩])) t
+            .ok (some ((token s).toSite.token name, [⟨(token s).toSite.token name,[],.fields fields none,[]⟩])) t
           else .ok none s
         | .error .. => .ok none s
       else .ok none s := by
@@ -45,7 +45,7 @@ private theorem openingBefore_eq (sep : Option String) (s : Cursor) :
 theorem openingBefore_iff : Reads (openingBefore? sep) s (some out) t ↔
     ((token s 1).text = "(") ∧
     ∃ target, Target s target t ∧ sep.all (fun required => t.tokens[t.pos]?.any (·.text == required)) ∧
-      ((token s).toSite.token target.1, [⟨(token s).toSite.token target.1,target.1,.fields target.2 none,[]⟩]) = out := by
+      ((token s).toSite.token target.1, [⟨(token s).toSite.token target.1,[],.fields target.2 none,[]⟩]) = out := by
   simp only [← target_iff,Reads,openingBefore_eq]
   by_cases h : (token s 1).text = "("
   · simp only [h,if_true,true_and]

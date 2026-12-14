@@ -29,12 +29,12 @@ private def sibling (root : String) : List String → List String → Option (St
 /-- A record opened between alias formation and capture parks its
     fields in individual locals. Capture the current physical owner. -/
 def captureOwner (path : NamedPlace) (resolve : String → String) (storage : List String := []) : NamedPlace :=
-  let key := ".".intercalate (("#" ++ path.root) :: path.fields)
+  let key := ".".intercalate (("#" ++ path.root) :: path.fields.map Token.text)
   match (resolve key).splitOn "." with
   | root :: fields =>
     let sibling? := if storage.head? == some root then sibling root fields (storage.drop 1) else none
     let (root,fields) := sibling?.getD (root,fields)
-    {path with root,fields}
+    {path with root,fields := locatedFields fields path.fields}
   | [] => path
 
 def stored (c : Cursor) :=

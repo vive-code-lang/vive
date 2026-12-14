@@ -93,7 +93,7 @@ private def items (site : Site) (ordinal : Option Token) (item : Surface.Frame.L
       let some (root :: fields) := (components src).orElse (fun _ =>
           src.namedSelector?.map fun (root,fields) => root.text :: fields)
         | throw "expected a named collection"
-      let b := Surface.Frame.PlaceBinding.element (s.token root) fields item.item
+      let b := Surface.Frame.PlaceBinding.element (s.token root) src fields.length item.item
       return ← bindPlaceNames b [.saved counter]
     let i := Expr.name (ordinal.getD {item.item with text := counter})
     let at_ := fun key =>
