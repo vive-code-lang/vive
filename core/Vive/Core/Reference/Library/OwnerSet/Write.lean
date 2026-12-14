@@ -5,18 +5,15 @@ import Vive.Core.Reference.Library.WordSet.Write.Replace
 /-! Insertion keeps an existing resident. Replacement stores the
     offered identity instead. Both preserve every other lookup. -/
 namespace Vive.Core.Reference.Library.OwnerSet.Write
-open OwnerKey (Key)
+open ContentKey
+variable {K : Type} [ContentKey K] [Inhabited K]
 open WordSet.Write (outcome)
 
-private theorem same {x y k : Key} (eq : x.same y) : x.same k=y.same k := by
-  unfold Key.same at *
-  rw [of_decide_eq_true eq]
+def Stores (t u : Table K) (k : K) :=
+  u.Valid ∧ ∀ q, u.lookup q=if same k q then some k else t.lookup q
 
-def Stores (t u : Table) (k : Key) :=
-  u.Valid ∧ ∀ q, u.lookup q=if k.same q then some k else t.lookup q
-
-private theorem introduced {t u : Table} {k : Key} (v : t.Valid) (w : WordSet.Table.Valid u)
-    (mem : ∀ x,x∈u.items ↔ x=k ∨ x∈t.items ∧ ¬x.same k) : Stores t u k := by
+private theorem introduced {t u : Table K} {k : K} (v : t.Valid) (w : WordSet.Table.Valid u)
+    (mem : ∀ x,x∈u.items ↔ x=k ∨ x∈t.items ∧ ¬same x k) : Stores t u k := by
   have ok : u.Valid := ⟨w,by
     intro x y a b eq
     rcases (mem x).mp a with rfl | ⟨left,no⟩
@@ -27,7 +24,7 @@ private theorem introduced {t u : Table} {k : Key} (v : t.Valid) (w : WordSet.Ta
       · exact (no eq).elim
       · exact v.distinct left right eq⟩
   refine ⟨ok,fun q => ?_⟩
-  by_cases equal : k.same q
+  by_cases equal : same k q
   · rw [if_pos equal]
     exact ok.hits.mpr ⟨(mem k).mpr (.inl rfl),equal⟩
   · rw [if_neg equal]
@@ -35,13 +32,13 @@ private theorem introduced {t u : Table} {k : Key} (v : t.Valid) (w : WordSet.Ta
     intro x
     change _=some x ↔ _=some x
     rw [ok.hits,v.hits,mem]
-    by_cases yes : x.same q
+    by_cases yes : same x q
     · have ne : x≠k := fun e => equal (e ▸ yes)
-      have other : ¬x.same k := fun h => equal ((same h) ▸ yes)
+      have other : ¬same x k := fun h => equal ((same_congruent h) ▸ yes)
       simp [ne,other]
     · simp [yes]
 
-variable (r : WordSet.Write.Request Key)
+variable [DecidableEq K] (r : WordSet.Write.Request K)
 
 theorem inserted (ok : (outcome true r).ok) : Stores r.t (outcome true r).t r.key := by
   have v : Table.Valid r.t := r.invariant
@@ -52,8 +49,8 @@ theorem inserted (ok : (outcome true r).ok) : Stores r.t (outcome true r).t r.ke
   constructor
   · rintro (e|live)
     · exact .inl e
-    by_cases eq : x.same r.key
-    · have yes : x.same r.query := by rw [same eq];exact Table.selection ..
+    by_cases eq : same x r.key
+    · have yes : same x r.query := by rw [same_congruent eq];exact Table.selection ..
       exact .inl ((v.selected_iff live).mp yes)
     · exact .inr ⟨live,eq⟩
   · exact fun h => h.imp_right And.left

@@ -3,6 +3,7 @@ import std.map as table
 import std.set as members
 import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 import std.option (Option)
+import std.packed_bytes (PackedBytes)
 
 pub fn restore_pairs(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
   return table.restore(move held values)?
@@ -112,6 +113,24 @@ pub fn absent(set:&members.Set<word> key:&word) -> yes:word
 
 pub fn held(map:&table.Map<word,owner> key:&word) -> value:&owner@map
   value = table.get(map,key)?
+
+pub fn find_packed(map:&table.Map<PackedBytes,owner>, query:&PackedBytes) -> key:&PackedBytes@map, value:&owner@map
+  return table.get_key_value(map, query)?
+
+pub fn put_packed(edit map:table.Map<PackedBytes,word>, take key:PackedBytes, take value:word) ! key value
+  table.put(edit map, move key value)?
+
+pub fn take_packed(edit set:members.Set<PackedBytes>, query:&PackedBytes) -> key:PackedBytes
+  return members.take(edit set, query)?
+
+record Label<T> parts:T kind:word
+
+pub fn has_label(map:&table.Map<Label<owner>,word>, query:&Label<owner>) -> present:word
+  return table.contains(map, query)?
+
+pub fn has_nonzero_label(map:&table.Map<Label<owner>,word>, query:&Label<owner>) -> present:word
+  guard query.kind != 0
+  return table.contains(map, query)?
 
 pub fn find_resident(map:&table.Map<owner,owner> query:&owner) -> key:&owner@map, value:&owner@map
   key,value = table.get_key_value(map,query)?

@@ -626,6 +626,28 @@ preserves every lookup by contents, including the resident identity.
 The Reference bound adds the total length of the resident keys to
 the old high water mark because the move hashes each key once.
 
+## Check a record key
+
+Use the [coverage command](#check-lookup-by-an-owner-key) and select
+`find_packed`, `put_packed` or `take_packed` for a map lookup,
+map update or set removal with a `PackedBytes` key. The
+[record model](../Vive/Core/Reference/Library/ContentKey.lean) compares
+both the owned words and the byte count, so a trailing zero byte can
+distinguish two keys with identical stored words. A lookup lends the
+resident pair and set removal returns the stored key. Replacing a map
+value keeps the resident key and releases the offered key.
+
+The same profile covers a user record with an owner followed by a
+word. Select `has_label` for a `Label<owner>` whose second field is a
+category.
+The reader checks the selected [hash](../Vive/Core/Reference/Library/PackedKey/Fold.lean)
+and [comparison](../Vive/Core/Reference/Library/PackedKey/Equal.lean)
+workers when the operation uses them. `has_nonzero_label` adds a refusal
+for category zero, so it omits the membership claim. In the
+[probe bound](#check-lookup-by-an-owner-key), key length counts words
+in the owner. Borrowed byte queries
+such as `get_bytes` use a different worker.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.

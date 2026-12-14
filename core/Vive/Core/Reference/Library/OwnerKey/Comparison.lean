@@ -1,41 +1,42 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.OwnerKey.Equal
+import Vive.Core.Reference.Library.ContentKey.Operations
 import Vive.Core.Reference.Library.Adapter.Cases
 
-/-! Follow the selected equality adapter to the comparison of owner contents. -/
+/-! Follow the selected equality adapter to the comparison of key contents. -/
 namespace Vive.Core.Reference.Library.OwnerKey.Comparison
-open Adapter
-structure Input where
-  left : Key
-  right : Key
+open Adapter ContentKey
+variable {K : Type} [ContentKey K]
+structure Input (K : Type) where
+  left : K
+  right : K
   policy : RunPolicy
   mem : Memory
-def spec (x : Input) : Call :=
-  let answer := if x.left.same x.right then 1 else 0
-  ⟨#[some x.left.view,some x.right.view,none],x.mem,x.policy,x.right.cells.size,true,
-    Equal.args x.left x.right answer,x.mem⟩
+def spec (x : Input K) : Call :=
+  let answer := if same x.left x.right then 1 else 0
+  ⟨#[some (view x.left),some (view x.right),none],x.mem,x.policy,units x.right,true,
+    pair x.left x.right answer,x.mem⟩
 
-private def env (x : Input) : Env Unit Bool where
-  scalar _ := if x.left.same x.right then 1 else 0
-  object right := if right then x.right.view else x.left.view
+private def env (x : Input K) : Env Unit Bool where
+  scalar _ := if same x.left x.right then 1 else 0
+  object right := if right then view x.right else view x.left
   policy := x.policy
   memory _ := x.mem
-  units := x.right.cells.size
+  units := units x.right
 private def args (answer : Symbol Unit Bool) : Template Unit Bool := #[.object false,.object true,answer]
 private def result := args (.word (.ref ()))
 
-private def calls [DecidableEq Instr] (p : Checked) : Summarize env p := fun q f m => do
+variable [Operations K]
+
+private def calls [DecidableEq Instr] (p : Checked) : Summarize (env (K:=K)) p := fun q f m => do
   if h : f=args (.word (.lit 1)) then
-    let c ← Equal.certify? q
-    return ⟨true,result,m,⟨7,6⟩,false,fun x => by
+    let c ← Operations.equal? (K:=K) p q
+    return ⟨true,result,m,c.cost,false,fun x => by
       rw [h]
-      change Returns _ _ (7+6*x.right.cells.size) _ _ _ _ _
-      rw [Nat.add_comm 7]
-      exact Equal.Certificate.compares c.down x.left x.right 1,by intro z;contradiction⟩
+      exact c.run x.left x.right,by intro z;contradiction⟩
   none
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) := do
-  let reader : Reader env p := {worker:=calls p}
+def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) := do
+  let reader : Reader (env (K:=K)) p := {worker:=calls p}
   let c ← reader.check q (args .vacant) result true
   return ⟨c.cost,fun x => c.executes x⟩
 

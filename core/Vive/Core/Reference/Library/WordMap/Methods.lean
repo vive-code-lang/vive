@@ -7,6 +7,8 @@ import Vive.Core.Reference.Library.WordMap.Borrow
 import Vive.Core.Reference.Library.OwnerMap.Erase
 import Vive.Core.Reference.Library.OwnerMap.Write
 import Vive.Core.Reference.Library.OwnerMap.Resize
+import Vive.Core.Reference.Library.PackedKey.Equal
+import Vive.Core.Reference.Library.ContentKey.Profile
 import Vive.Core.Reference.Library.WordMap.Filter.Take
 import Vive.Core.Reference.Library.WordMap.Filter.Reader
 import Vive.Core.Reference.Library.WordMap.Size.Read
@@ -18,10 +20,11 @@ import Vive.Core.Reference.Library.WordMap.Entry
 import Vive.Core.Reference.Library.WordMap.Disjoint.Certificate
 import Vive.Core.Reference.Library.MapDisjoint.Certificate
 
-/-! Hash maps with word or owner keys and typed values.
+/-! Hash maps with scalar or structural keys and typed values.
     Shared queries and returned keys retain their physical loans. -/
 namespace Vive.Core.Reference.Library.WordMap.Methods
 open Adapter Adapter.Raw
+open ContentKey (Shape forRecord)
 variable [DecidableEq Instr]
 
 private def valid := "Distinct word keys and word values in a table with legal width, bounded load and reachable entries"
@@ -103,55 +106,61 @@ private def iterate (kind : MapScan.Query) : Contract :=
     "Retains the map, every pair and memory" "new 64-bucket groups through the next pair"
     (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
 
-private def profile (owners words : Bool) :=
-  if owners then ownerTable words else if words then valid else keyedTable
-private def probeWork (owners : Bool) :=
-  if owners then "query length + skipped buckets + (1 + query length) × earlier equal digests" else "skipped buckets"
-private def repairWork (owners : Bool) :=
-  if owners then "max("++probeWork true++", table width)" else "table width"
+private def profile (keys : Shape) (words : Bool) :=
+  match keys with
+  | .word => if words then valid else keyedTable
+  | .owner => ownerTable words
+  | .record =>
+    ContentKey.records++". The table has legal width, bounded load, reachable entries and "++
+    (if words then "word values" else "arbitrary values")
+
+private def probeWork (keys : Shape) :=
+  if keys==.word then "skipped buckets" else "query length + skipped buckets + (1 + query length) × earlier equal digests"
+private def repairWork (keys : Shape) :=
+  if keys==.word then "table width" else "max("++probeWork keys++", table width)"
 
 section
 variable (K : Type) [KeyForm K] [DecidableEq K] [QueryKey K] [QueryKey.Reader K] [Home.Select K]
 
-private def borrow (owners : Bool) (kind : Borrow.Query) : Contract :=
+private def borrow (keys : Shape) (kind : Borrow.Query) : Contract :=
   let (success,refusal) := match kind with
     | .has => ("Returns one exactly when the key is present",always)
     | .copy => ("Returns a copy of the resident word",miss)
     | .get => ("Lends the resident value matching the query",miss)
     | .pair => ("Lends the stored key and its matching value",miss)
-  let input := profile owners (kind==.copy) ++ (if owners then "" else ". A shared word query")
-  ⟨model "Borrow.spec" success refusal "Retains both inputs, all residents and memory" (probeWork owners) input,
+  let input := profile keys (kind==.copy) ++ (if keys.structural then "" else ". A shared word query")
+  ⟨model "Borrow.spec" success refusal "Retains both inputs, all residents and memory" (probeWork keys) input,
     _,Borrow.spec (K:=K) kind,Borrow.certify? (K:=K) kind⟩
 
-private def remove (owners pair words : Bool) : Contract :=
+private def remove (keys : Shape) (pair words : Bool) : Contract :=
   let success := if pair then "Removes and returns the stored key and value"
-    else if owners then "Releases the stored key and transfers its value" else "Removes and returns the value"
-  let frame := if owners && !pair then "Retains the query, other pairs and capacity. Repairs the probe chain. A miss keeps the original map"
+    else if keys.structural then "Releases the stored key and transfers its value" else "Removes and returns the value"
+  let frame := if keys.structural && !pair then "Retains the query, other pairs and capacity. Repairs the probe chain. A miss keeps the original map"
     else "Retains the query, other pairs, capacity and memory. Repairs the probe chain"
-  ⟨model "Remove.spec" success miss frame (repairWork owners) (profile owners words),
+  ⟨model "Remove.spec" success miss frame (repairWork keys) (profile keys words),
     _,Remove.spec (K:=K) pair words,Remove.certify? (K:=K) pair words⟩
 
-private def select (owners words : Bool) (kind : Entry.Mode) : Contract :=
+private def select (keys : Shape) (words : Bool) (kind : Entry.Mode) : Contract :=
   let (result,refusal,frame) := match kind with
     | .existing => ("Returns the occupied ticket and stored value",miss,
         "Retains the borrowed query and memory. A miss retains the original table")
     | .offer => ("Returns an occupied ticket and value on a hit or a vacant ticket on a miss",always,
         "The ticket keeps the table, position, hash and key. Only a hit clears a bucket. " ++
-          (if owners then "A hit releases the candidate and keeps the resident" else "Memory is unchanged"))
-  ⟨model "Entry.spec" result refusal frame (repairWork owners) (profile owners words),
+          (if keys.structural then "A hit releases the candidate and keeps the resident" else "Memory is unchanged"))
+  ⟨model "Entry.spec" result refusal frame (repairWork keys) (profile keys words),
     _,Entry.spec (K:=K) kind words,Entry.certify? (K:=K) kind words⟩
 
-private def withdraw (owners : Bool) : Contract :=
+private def withdraw (keys : Shape) : Contract :=
   ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
-    "Preserves capacity, every other binding and memory" (repairWork owners) ("A ticket selected on a hit. " ++ profile owners false),
+    "Preserves capacity, every other binding and memory" (repairWork keys) ("A ticket selected on a hit. " ++ profile keys false),
     _,Entry.remove (K:=K),Entry.remove? (K:=K)⟩
 
-private def install (owners : Bool) : Contract :=
+private def install (keys : Shape) : Contract :=
   ⟨model "Entry.Insert.spec" "Inserts the candidate key with the offered value" noSpace
     "On refusal retains the ticket and value. Records exact allocation effects" "maximum probe or rehash work"
-    ("A ticket selected on a miss. " ++ profile owners false),_,Entry.Insert.spec (K:=K),Entry.Insert.certify? (K:=K)⟩
+    ("A ticket selected on a miss. " ++ profile keys false),_,Entry.Insert.spec (K:=K),Entry.Insert.certify? (K:=K)⟩
 
-private def write (owners : Bool) (q : Write.Operation) : Contract :=
+private def write (keys : Shape) (q : Write.Operation) : Contract :=
   let result := match q with
     | .tryInsert => "Stores a fresh pair"
     | .insert => "Inserts a missing key and returns 1. On a hit, releases the proposal and returns 0"
@@ -163,56 +172,56 @@ private def write (owners : Bool) (q : Write.Operation) : Contract :=
   let frame := if q == .copyOrInsert then
       "Retains the proposal word on both exits. Takes the key on success and retains it on refusal"
     else "Takes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
-  let frame := if owners && q != .tryInsert then frame++". A hit keeps the stored key and releases the offered key" else frame
-  fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work" (profile owners (q == .copyOrInsert)))
+  let frame := if keys.structural && q != .tryInsert then frame++". A hit keeps the stored key and releases the offered key" else frame
+  fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work" (profile keys (q == .copyOrInsert)))
     layout (Write.spec (K:=K) q) (fun p => Write.paths (K:=K) p q)
 
-private def filterNext (owners : Bool) : Contract :=
+private def filterNext (keys : Shape) : Contract :=
   rule "Vive.Core.Reference.Library.WordMap.Filter.Walk.spec"
-    (profile owners false++". The filter's position and count describe the unread suffix from its original vacancy")
+    (profile keys false++". The filter's position and count describe the unread suffix from its original vacancy")
     "Transfers the first unread value. The visit retains the resident key, hash and bucket"
     "On exhaustion returns the same filter"
     "Retains all other buckets and memory. Keeping the pair advances past it"
     "backward vacancy probes + forward bucket probes"
     (Filter.Walk.spec (K:=K)) (Filter.Walk.certify? (K:=K))
 
-private def extract (owners : Bool) : Contract :=
+private def extract (keys : Shape) : Contract :=
   rule "Vive.Core.Reference.Library.WordMap.Filter.Take.spec"
-    (profile owners false++". The visit holds the next pair in cyclic order from the filter's original vacancy")
+    (profile keys false++". The visit holds the next pair in cyclic order from the filter's original vacancy")
     "Returns the original key and the filter at the vacated bucket after repairing its chain"
     always "Preserves exactly the unvisited pairs, the original vacancy, table width and memory" "table width"
     (Filter.Take.spec (K:=K)) (Filter.Take.certify? (K:=K))
 
-private def disjoint (owners : Bool) : Contract :=
+private def disjoint (keys : Shape) : Contract :=
   rule "Vive.Core.Reference.Library.WordMap.Disjoint.Request.result"
-    (profile owners false++". A slice of query keys whose length fits a word")
+    (profile keys false++". A slice of query keys whose length fits a word")
     "Moves each hit into a ticket and editable value at its query position. Repeated misses remain vacant"
     "Refuses duplicate hits or a denied scratch, ticket or value allocation, retaining the original table"
     "Preserves the queries and unselected buckets. Only success retains two query-sized stores"
-    ("sum over queries of zero-based query index + 3 + "++probeWork owners)
+    ("sum over queries of zero-based query index + 3 + "++probeWork keys)
     (Disjoint.Request.result (K:=K)) (Disjoint.open? (K:=K))
 
-private def keyed (owners : Bool) : String → Ty → Option Contract
-  | "map_get_disjoint_mut",_ => some (disjoint K owners)
-  | "map_filter_next",_ => some (filterNext K owners)
-  | "map_filter_take",_ => some (extract K owners)
-  | "map_contains",_ => some (borrow K owners .has)
-  | "map_get",_ => some (borrow K owners .get)
-  | "map_get_key_value",_ => some (borrow K owners .pair)
-  | "map_copy",.word => some (borrow K owners .copy)
-  | "map_remove_entry",v => some (remove K owners true (v==.word))
-  | "map_remove",v => some (remove K owners false (v==.word))
-  | "map_open",v => some (select K owners (v==.word) .existing)
-  | "map_entry",v => some (select K owners (v==.word) .offer)
-  | "map_occupied_remove",_ => some (withdraw K owners)
-  | "map_vacant_insert",_ => some (install K owners)
-  | "map_try_insert",_ => some (write K owners .tryInsert)
-  | "map_insert_if_absent",_ => some (write K owners .insert)
-  | "map_put",_ => some (write K owners .upsert)
-  | "map_copy_or_insert",.word => some (write K owners .copyOrInsert)
-  | "map_reserve",_ => some (size K .reserve (profile owners false))
-  | "map_shrink_to",_ => some (size K .shrink (profile owners false))
-  | "map_shrink_to_fit",_ => some (size K .fit (profile owners false))
+private def keyed (keys : Shape) : String → Ty → Option Contract
+  | "map_get_disjoint_mut",_ => some (disjoint K keys)
+  | "map_filter_next",_ => some (filterNext K keys)
+  | "map_filter_take",_ => some (extract K keys)
+  | "map_contains",_ => some (borrow K keys .has)
+  | "map_get",_ => some (borrow K keys .get)
+  | "map_get_key_value",_ => some (borrow K keys .pair)
+  | "map_copy",.word => some (borrow K keys .copy)
+  | "map_remove_entry",v => some (remove K keys true (v==.word))
+  | "map_remove",v => some (remove K keys false (v==.word))
+  | "map_open",v => some (select K keys (v==.word) .existing)
+  | "map_entry",v => some (select K keys (v==.word) .offer)
+  | "map_occupied_remove",_ => some (withdraw K keys)
+  | "map_vacant_insert",_ => some (install K keys)
+  | "map_try_insert",_ => some (write K keys .tryInsert)
+  | "map_insert_if_absent",_ => some (write K keys .insert)
+  | "map_put",_ => some (write K keys .upsert)
+  | "map_copy_or_insert",.word => some (write K keys .copyOrInsert)
+  | "map_reserve",_ => some (size K .reserve (profile keys false))
+  | "map_shrink_to",_ => some (size K .shrink (profile keys false))
+  | "map_shrink_to_fit",_ => some (size K .fit (profile keys false))
   | _,_ => none
 end
 
@@ -249,8 +258,9 @@ def get : Registry
   | "map_init",[_,_] => some init
   | name,types =>
     let selected := match types with
-      | [.word,v] => keyed UInt64 false name v
-      | [.owner,v] => keyed OwnerKey.Key true name v
+      | [.word,v] => keyed UInt64 .word name v
+      | [.owner,v] => keyed OwnerKey.Key .owner name v
+      | [.named key args,v] => (keyed PackedKey.Key .record name v).map (forRecord key args)
       | _ => none
     selected <|> MapInto.Methods.get name types
 

@@ -6,6 +6,8 @@ import Vive.Core.Reference.Library.OwnerSet.Erase
 import Vive.Core.Reference.Library.OwnerSet.Resize
 import Vive.Core.Reference.Library.OwnerSet.Write
 import Vive.Core.Reference.Library.OwnerSet.Relation
+import Vive.Core.Reference.Library.PackedKey.Equal
+import Vive.Core.Reference.Library.ContentKey.Profile
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
 import Vive.Core.Reference.Library.WordSet.Algebra.Reader
@@ -18,6 +20,7 @@ import Vive.Core.Reference.Library.WordSet.Write.Replace
 /-! Hash-set operations and generic iterators on their raw slot frames. -/
 namespace Vive.Core.Reference.Library.WordSet.Methods
 open Adapter Adapter.Raw
+open ContentKey (Shape forRecord)
 variable [DecidableEq Instr]
 
 private def invariant := "distinct residents, valid bucket and free-list links, and 3×capacity<2^64"
@@ -32,25 +35,28 @@ def init := rule (raw++"Init.spec") "A word reserve"
 def clear := rule (raw++"Clear.spec") model "Removes all residents and resets the high water mark"
   "Always succeeds" "Preserves capacity, both allocations and memory" "slot capacity"
   WordSet.Clear.spec WordSet.Clear.certify?
-private def profile (structural : Bool) := if structural then owners else model
-private def moveWork (structural : Bool) :=
-  if structural then "high water mark + total resident key length" else "slots below high water mark"
-private def writeWork (structural : Bool) :=
-  if structural then "maximum query or rehash work" else moveWork false
+private def profile : Shape → String
+  | .word => model
+  | .owner => owners
+  | .record => ContentKey.records++". Valid bucket and free-list links, with 3×capacity<2^64"
+private def moveWork (keys : Shape) :=
+  if keys.structural then "high water mark + total resident key length" else "slots below high water mark"
+private def writeWork (keys : Shape) :=
+  if keys.structural then "maximum query or rehash work" else moveWork .word
 private def noSpace := "Refuses unrepresentable growth or denied allocation, retaining all inputs"
 
-private def shrink (K : Type) [Key K] [Hash.Select K] (structural fit : Bool) :=
-  rule (raw++"Shrink.spec") (profile structural++". Capacity is zero or a power of two of at least four")
+private def shrink (K : Type) [Key K] [Hash.Select K] (keys : Shape) (fit : Bool) :=
+  rule (raw++"Shrink.spec") (profile keys++". Capacity is zero or a power of two of at least four")
   (if fit then "Chooses the least legal capacity for all residents" else
     "Keeps capacity if the floor is at least the current capacity. Otherwise chooses the least legal capacity for the residents and floor")
   "Refuses denied allocation, keeping the original set"
   "Preserves resident order and records exact allocation and release effects"
-  (moveWork structural)
+  (moveWork keys)
   (Shrink.spec (K:=K) (fit:=fit)) (fun p => (Shrink.paths (K:=K) p fit).certify?)
 
 section
 variable (K : Type) [Key K] [QueryKey K] [DecidableEq K] [Hash.Select K] [Find.Compare K]
-private def read (structural : Bool) (kind : Read.Query) :=
+private def read (keys : Shape) (kind : Read.Query) :=
   let missing := "Refuses an absent key"
   let always := "Always succeeds"
   let shared := "Retains all inputs and memory"
@@ -63,42 +69,42 @@ private def read (structural : Bool) (kind : Read.Query) :=
     | .get => ("Borrows the resident matching the query",missing,shared)
     | .take => ("Transfers the matching resident without changing memory",missing,edit)
     | .erase => ("Removes and releases the matching resident",missing,edit)
-  let work := if structural then "query length + (1 + query length) × skipped residents" else "skipped residents"
-  rule (raw++"Read.spec") (profile structural) success refusal frame work
+  let work := if keys.structural then "query length + (1 + query length) × skipped residents" else "skipped residents"
+  rule (raw++"Read.spec") (profile keys) success refusal frame work
     (Read.spec (K:=K) kind) (Read.certify? (K:=K) kind)
 
-private def reserve (structural : Bool) :=
-  project ⟨raw++"Write.spec",profile structural,
+private def reserve (keys : Shape) :=
+  project ⟨raw++"Write.spec",profile keys,
       "Reserves capacity for the live count plus the increment, retaining all residents in order",
-      noSpace,"Retains the additional count and records exact allocation effects",moveWork structural⟩
+      noSpace,"Retains the additional count and records exact allocation effects",moveWork keys⟩
     (scalar 2) (Write.spec (K:=K) false false) (fun p => Write.paths (K:=K) p false false)
 
-private def insert (structural attempt : Bool) :=
+private def insert (keys : Shape) (attempt : Bool) :=
   let layout := if attempt then {scalar 2 false [1] with status := .tag (.output 3) 1} else scalar 2 true [1]
   let success := if attempt then "Stores a fresh key" else "Returns 1 on insertion. A duplicate releases the offer and returns 0"
   let refusal := if attempt then "Refuses duplicate keys or failed growth, retaining the set and key" else noSpace
-  project ⟨raw++"Write.spec",profile structural,success,refusal,
+  project ⟨raw++"Write.spec",profile keys,success,refusal,
       "Consumes the offer on success. Keeps an existing resident. Reuses the first hole before growing. Records exact allocation effects",
-      writeWork structural⟩ layout (Write.spec (K:=K) true (!attempt)) (fun p => Write.paths (K:=K) p true (!attempt))
+      writeWork keys⟩ layout (Write.spec (K:=K) true (!attempt)) (fun p => Write.paths (K:=K) p true (!attempt))
 
-private def replace (structural : Bool) :=
-  rule (raw++"Write.Replace.spec") (profile structural)
+private def replace (keys : Shape) :=
+  rule (raw++"Write.Replace.spec") (profile keys)
     "Returns Some of the displaced resident on a hit, or None when inserting a fresh key"
     noSpace "A hit stores the offered key in the same slot, preserving the directory, other keys and memory"
-    (writeWork structural) (Write.Replace.spec (K:=K)) (Write.Replace.certify? (K:=K))
+    (writeWork keys) (Write.Replace.spec (K:=K)) (Write.Replace.certify? (K:=K))
 
-private def relation [Relation.Laws K] (structural : Bool) (q : Relation.Query) :=
+private def relation [Relation.Laws K] (keys : Shape) (q : Relation.Query) :=
   let condition := match q with
     | .subset => "every left resident belongs to the right set"
     | .superset => "every right resident belongs to the left set"
     | .disjoint => "the sets have no common resident"
-  rule (raw++"Relation.spec") (if structural then "Two shared sets compared by key contents. "++owners else "Two shared word sets, each with "++invariant)
+  rule (raw++"Relation.spec") (if keys.structural then "Two shared sets compared by key contents. "++profile keys else "Two shared word sets, each with "++invariant)
     ("Returns 1 if "++condition++", and 0 otherwise") "Always succeeds"
     "Retains both sets and memory" "maximum high water mark + total query work for the smaller set"
     (Relation.spec (K:=K) q) (Relation.certify? (K:=K) q)
 
-private def nextAlgebra (structural : Bool) :=
-  rule (raw++"Algebra.Walk.spec") ("Both sets satisfy the key profile. "++profile structural++
+private def nextAlgebra (keys : Shape) :=
+  rule (raw++"Algebra.Walk.spec") ("Both sets satisfy the key profile. "++profile keys++
     ". The active position is at most the high water mark")
     "Visits the first remaining key of the requested operation. Only the left input supplies a shared key"
     "On exhaustion returns the iterator past the last slot of its final pass"
@@ -106,21 +112,21 @@ private def nextAlgebra (structural : Bool) :=
     "cursor steps + scanned slots + membership work"
     (Algebra.Walk.spec (K:=K)) (Algebra.Walk.certify? (K:=K))
 
-private def keyed [Relation.Laws K] (structural : Bool) : String → Option Contract
-  | "set_algebra_next" => some (nextAlgebra K structural)
-  | "set_get" => some (read K structural .get)
-  | "set_contains" => some (read K structural .contains)
-  | "set_take" => some (read K structural .take)
-  | "set_erase" => some (read K structural .erase)
-  | "set_try_insert" => some (insert K structural true)
-  | "set_insert_if_absent" => some (insert K structural false)
-  | "set_replace" => some (replace K structural)
-  | "set_reserve" => some (reserve K structural)
-  | "set_shrink_to" => some (shrink K structural false)
-  | "set_is_subset" => some (relation K structural .subset)
-  | "set_is_superset" => some (relation K structural .superset)
-  | "set_is_disjoint" => some (relation K structural .disjoint)
-  | "set_shrink_to_fit" => some (shrink K structural true)
+private def keyed [Relation.Laws K] (keys : Shape) : String → Option Contract
+  | "set_algebra_next" => some (nextAlgebra K keys)
+  | "set_get" => some (read K keys .get)
+  | "set_contains" => some (read K keys .contains)
+  | "set_take" => some (read K keys .take)
+  | "set_erase" => some (read K keys .erase)
+  | "set_try_insert" => some (insert K keys true)
+  | "set_insert_if_absent" => some (insert K keys false)
+  | "set_replace" => some (replace K keys)
+  | "set_reserve" => some (reserve K keys)
+  | "set_shrink_to" => some (shrink K keys false)
+  | "set_is_subset" => some (relation K keys .subset)
+  | "set_is_superset" => some (relation K keys .superset)
+  | "set_is_disjoint" => some (relation K keys .disjoint)
+  | "set_shrink_to_fit" => some (shrink K keys true)
   | _ => none
 end
 
@@ -231,16 +237,17 @@ def get : Registry
   | "set_is_empty",[.word] => some (rule (raw++"Clear.isEmpty") model
       "Returns 1 exactly when there are no residents" "Always succeeds" "Retains the shared set and memory"
       "constant" Clear.isEmpty Clear.isEmpty?)
-  | "set_len",[.word] => some (read UInt64 false .len)
-  | "set_capacity",[.word] => some (read UInt64 false .cap)
-  | "set_drop",[.word] => some (read UInt64 false .drop)
+  | "set_len",[.word] => some (read UInt64 .word .len)
+  | "set_capacity",[.word] => some (read UInt64 .word .cap)
+  | "set_drop",[.word] => some (read UInt64 .word .drop)
   | "set_clear",[_] => some SetInto.Methods.clear
   | "set_len",[_] => some (SetInto.Methods.into .setLen)
   | "set_capacity",[_] => some (SetInto.Methods.into .capacity)
   | "set_is_empty",[_] => some (SetInto.Methods.into .isEmpty)
   | "set_drop",[_] => some (SetInto.Methods.into .dropSet)
-  | name,[.word] => keyed UInt64 false name
-  | name,[.owner] => keyed OwnerKey.Key true name
+  | name,[.word] => keyed UInt64 .word name
+  | name,[.owner] => keyed OwnerKey.Key .owner name
+  | name,[.named key args] => (keyed PackedKey.Key .record name).map (forRecord key args)
   | _,_ => none
 
 end Vive.Core.Reference.Library.WordSet.Methods

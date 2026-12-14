@@ -5,12 +5,14 @@ import Vive.Core.Reference.Library.WordSet.Erase
 /-! Taking a structural match recycles its index and preserves
     the allocation identity of every surviving key. -/
 namespace Vive.Core.Reference.Library.OwnerSet.Request
-variable (r : Request)
+open ContentKey
+variable {K : Type} [ContentKey K] [Inhabited K] [DecidableEq K]
+variable (r : Request K)
 
-def erase (r : Request) : Table := WordSet.erase r.t r.key
+def erase (r : Request K) : Table K := WordSet.erase r.t r.key
 
-theorem remaining (x : OwnerKey.Key) :
-    x∈r.erase.items ↔ x∈r.table.items ∧ ¬x.same r.query := by
+theorem remaining (x : K) :
+    x∈r.erase.items ↔ x∈r.table.items ∧ ¬same x r.query := by
   unfold erase
   rw [WordSet.erased_members r.valid]
   by_cases live : x∈r.table.items

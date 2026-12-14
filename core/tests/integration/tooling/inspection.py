@@ -653,6 +653,8 @@ def owned_collections():
     rows = query("coverage", "tests/integration/tooling/hash.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for caller, worker in (("new_map", "map_init"), ("new_set", "set_init"),
+                           ("find_packed", "map_get_key_value"), ("put_packed", "map_put"),
+                           ("take_packed", "set_take"), ("has_label", "map_contains"),
                            ("offer_key", "map_entry"), ("install_value", "map_vacant_insert"),
                            ("offer_owner", "map_entry"), ("open_owner", "map_open"),
                            ("withdraw_owner", "map_occupied_remove"),
@@ -710,6 +712,7 @@ def owned_collections():
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     for name in ("absent", "rewind", "split_nonempty", "restore_nonempty", "skip", "swapped", "swapped_pair",
+                 "has_nonzero_label",
                  "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member",
                  "changed_value", "changed_id", "changed_count", "reversed_members", "skip_probe",
                  "skip_slot", "skip_member", "reverse_inputs"):

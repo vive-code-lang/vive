@@ -5,11 +5,15 @@ import Vive.Core.Reference.Library.WordSet.Relation.Model
 /-! Membership across two owners compares key contents.
     A match can name a different allocation in each set. -/
 namespace Vive.Core.Reference.Library.OwnerSet
-open OwnerKey (Key)
-instance : WordSet.Relation.Laws Key where
+open ContentKey
+variable {K : Type} [ContentKey K] [Inhabited K]
+private theorem laws (zero : units (default : K) = 0) : WordSet.Relation.Laws K where
   same := by
-    change Equivalence (fun x y : Key => decide (x.cells.toList=y.cells.toList)=true)
+    change Equivalence (fun x y : K => decide (contents x=contents y)=true)
     simp only [decide_eq_true_eq]
     exact ⟨fun _ => rfl,fun eq => eq.symm,fun a b => a.trans b⟩
-  empty := rfl
+  empty := zero
+
+instance : WordSet.Relation.Laws OwnerKey.Key := laws rfl
+instance : WordSet.Relation.Laws PackedKey.Key := laws rfl
 end Vive.Core.Reference.Library.OwnerSet

@@ -5,19 +5,16 @@ import Vive.Core.Reference.Library.WordMap.Write.Model
 /-! A write keeps the key allocation already resident on a hit.
     Rehashing and replacement preserve every other structural lookup. -/
 namespace Vive.Core.Reference.Library.OwnerMap.Write
-open OwnerKey (Key)
+open ContentKey
+variable {K : Type} [ContentKey K] [DecidableEq K]
 open WordMap.Write (Request)
-variable (r : Request Key) (q : WordMap.Write.Operation)
+variable (r : Request K) (q : WordMap.Write.Operation)
 
-private theorem same {a b : Key} (h : a.same b) (c : Key) : a.same c=b.same c := by
-  unfold Key.same at *
-  rw [of_decide_eq_true h]
-
-private theorem chosen : r.key.same r.query := Table.selection r.table r.query
+private theorem chosen : same r.key r.query := Table.selection r.table r.query
 
 /-- A write affects only entries matching the query contents. -/
-theorem residents (x : Pair) :
-    x∈(r.final q).entries ↔ if r.writes q ∧ x.key.same r.query then x=r.item else x∈r.table.entries := by
+theorem residents (x : Pair K) :
+    x∈(r.final q).entries ↔ if r.writes q ∧ same x.key r.query then x=r.item else x∈r.table.entries := by
   have g := r.guarantee q
   have v : Table.Valid r.table := r.invariant
   have slot : x∈(r.final q).entries ↔ (r.final q).get x.key=some x.value := by
@@ -26,7 +23,7 @@ theorem residents (x : Pair) :
     rw [WordMap.Table.member,r.valid.unique.lookup]
   rw [slot,g.lookup]
   by_cases edit : r.writes q ∧ x.key=r.key
-  · have yes : r.writes q ∧ x.key.same r.query := ⟨edit.1,edit.2.symm ▸ chosen r⟩
+  · have yes : r.writes q ∧ same x.key r.query := ⟨edit.1,edit.2.symm ▸ chosen r⟩
     rw [if_pos yes,if_pos edit]
     constructor
     · intro e
@@ -48,7 +45,7 @@ theorem valid : Table.Valid (r.final q) := by
   intro i j a b f g equated
   have lhs := (residents r q a).mp (((r.final q).member a).mpr ⟨i,f⟩)
   have rhs := (residents r q b).mp (((r.final q).member b).mpr ⟨j,g⟩)
-  rw [same equated] at lhs
+  rw [same_congruent equated] at lhs
   have eq : a=b := by
     split at lhs <;> rename_i change_
     · rw [if_pos change_] at rhs
@@ -61,21 +58,21 @@ theorem valid : Table.Valid (r.final q) := by
       exact Option.some.inj (u.symm.trans v)
   subst b;exact w.unique i j _ _ _ f g
 
-theorem updated (k : Key) :
+theorem updated (k : K) :
     (Table.search (r.final q) k).get =
-      if r.writes q ∧ k.same r.query then some r.item else (Table.search r.table k).get := by
+      if r.writes q ∧ same k r.query then some r.item else (Table.search r.table k).get := by
   have ok := valid r q
-  by_cases edit : r.writes q ∧ k.same r.query
+  by_cases edit : r.writes q ∧ same k r.query
   · rw [if_pos edit,Table.hits ok]
-    have yes : r.item.key.same r.query := chosen r
-    refine ⟨?_,Key.same_of_match yes edit.2⟩
+    have yes : same r.item.key r.query := chosen r
+    refine ⟨?_,same_of_match yes edit.2⟩
     rw [residents,if_pos (And.intro edit.1 yes)]
   · rw [if_neg edit]
     apply Option.ext
     intro x
     change _=some x ↔ _=some x
     rw [Table.hits ok,Table.hits (show Table.Valid r.table from r.invariant)]
-    by_cases accepts : x.key.same k
-    · rw [residents,same accepts,if_neg edit]
+    by_cases accepts : same x.key k
+    · rw [residents,same_congruent accepts,if_neg edit]
     · simp [accepts]
 end Vive.Core.Reference.Library.OwnerMap.Write

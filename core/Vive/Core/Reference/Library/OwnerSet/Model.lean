@@ -1,72 +1,75 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordSet.Find
-import Vive.Core.Reference.Library.OwnerKey.Equal
+import Vive.Core.Reference.Library.ContentKey.Operations
 
 /-! Equal contents route to the same bucket. Resolving a query to
     the resident identity preserves the predecessor and slot index. -/
 namespace Vive.Core.Reference.Library.OwnerSet
-open OwnerKey (Key)
+open ContentKey
+variable {K : Type} [ContentKey K] [Inhabited K]
 open Adapter
 
-instance : WordSet.Key Key where
-  default := ⟨0,#[],by decide⟩
-  value := Key.owner
-  digest := Key.hash
-  work k := k.cells.size
+instance : Inhabited OwnerKey.Key := ⟨⟨0,#[],by decide⟩⟩
+instance : Inhabited PackedKey.Key := ⟨⟨default,0⟩⟩
 
-abbrev Table := WordSet.Table Key
+instance : WordSet.Key K where
+  value := stored
+  digest := digest
+  work := units
+
+abbrev Table (K := OwnerKey.Key) [ContentKey K] [Inhabited K] := WordSet.Table K
 namespace Table
-def lookup (t : Table) (k : Key) := t.items.find? (·.same k)
-def selected (t : Table) (k : Key) := (t.lookup k).getD k
+def lookup (t : Table K) (k : K) := t.items.find? (fun x => same x k)
+def selected (t : Table K) (k : K) := (t.lookup k).getD k
 
-structure Valid (t : Table) : Prop where
+structure Valid (t : Table K) : Prop where
   full : WordSet.Table.Valid t
-  distinct : ∀ {x y : Key}, x∈t.items → y∈t.items → x.same y → x=y
+  distinct : ∀ {x y : K}, x∈t.items → y∈t.items → same x y → x=y
 
-variable {t : Table} {k x : Key}
-theorem selection (t : Table) (k : Key) : (t.selected k).same k := by
+variable {t : Table K} {k x : K}
+theorem selection (t : Table K) (k : K) : same (t.selected k) k := by
   unfold selected
   cases h : t.lookup k with
   | none => exact decide_eq_true rfl
-  | some x => exact List.find?_some (p:=fun z : Key => z.same k) h
+  | some x => exact List.find?_some (p:=fun z : K => same z k) h
 
-theorem Valid.hits (v : t.Valid) : t.lookup k=some x ↔ x∈t.items ∧ x.same k := by
+theorem Valid.hits (v : t.Valid) : t.lookup k=some x ↔ x∈t.items ∧ same x k := by
   constructor
-  · exact fun h => ⟨List.mem_of_find?_eq_some h,List.find?_some (p:=fun z : Key => z.same k) h⟩
+  · exact fun h => ⟨List.mem_of_find?_eq_some h,List.find?_some (p:=fun z : K => same z k) h⟩
   · rintro ⟨mem,yes⟩
     cases h : t.lookup k with
     | none => exact (List.find?_eq_none.mp h x mem yes).elim
     | some y =>
-      have other : y.same k := List.find?_some (p:=fun z : Key => z.same k) h
-      rw [v.distinct (List.mem_of_find?_eq_some h) mem (Key.same_of_match other yes)]
+      have other : same y k := List.find?_some (p:=fun z : K => same z k) h
+      rw [v.distinct (List.mem_of_find?_eq_some h) mem (same_of_match other yes)]
 
 theorem Valid.selected_iff (v : t.Valid) (live : x∈t.items) :
-    x.same k ↔ x=t.selected k := by
+    same x k ↔ x=t.selected k := by
   constructor
   · intro yes
     have h := v.hits.mpr ⟨live,yes⟩
     simp [selected,h]
   · intro e;rw [e];exact t.selection k
-theorem fresh (t : Table) (k : Key) (h : t.selected k∉t.items) : t.selected k=k := by
+theorem fresh (t : Table K) (k : K) (h : t.selected k∉t.items) : t.selected k=k := by
   cases e : t.lookup k with
   | none => simp [selected,e]
   | some x =>
     have live : x∈t.items := List.mem_of_find?_eq_some e
     exact (h (by simpa [selected,e] using live)).elim
 
-instance : WordSet.QueryKey Key where
+instance : WordSet.QueryKey K where
   valid := Valid
   full := Valid.full
-  same := Key.same
+  same := ContentKey.same
   select := selected
   agrees v _ _ := v.selected_iff
-  digest t k := Key.same_hash (selection t k)
+  digest t k := same_hash (selection t k)
   fresh := fresh _
 end Table
 
-abbrev Request := WordSet.Request Key
+abbrev Request (K := OwnerKey.Key) [ContentKey K] [Inhabited K] := WordSet.Request K
 
-theorem Request.matching (r : Request) :
+theorem Request.matching [DecidableEq K] (r : Request K) :
     (if r.has then some r.key else none) = Table.lookup r.t r.query := by
   have v : Table.Valid r.t := r.invariant
   have mem : r.has ↔ r.key∈r.t.items := decide_eq_true_iff
@@ -80,11 +83,8 @@ theorem Request.matching (r : Request) :
     have eq : x=r.key := (v.selected_iff h).mp e
     exact no (mem.mpr (eq ▸ h))
 
-instance [DecidableEq Instr] : WordSet.Find.Compare Key where
+instance [Operations K] [DecidableEq Instr] : WordSet.Find.Compare K where
   read? p q := do
-    let c ← OwnerKey.Equal.certify? q
-    return ⟨⟨7,6⟩,fun x => by
-      change Returns p _ (7+6*x.key.cells.size) _ _ _ _ _
-      rw [Nat.add_comm 7]
-      exact OwnerKey.Equal.Certificate.compares c.down x.item x.key 1⟩
+    let c ← Operations.equal? (K:=K) p q
+    return ⟨c.cost,fun x => c.run x.item x.key⟩
 end Vive.Core.Reference.Library.OwnerSet
