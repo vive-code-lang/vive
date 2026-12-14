@@ -1686,6 +1686,27 @@ pub signature Sig<T>(x:Item):Item
         view["source"] = "pub import firm (Item as T, second, Sig, first)"
         self.assertEqual(selected, request("api", entry="second", **view))
 
+    def test_a_captured_local_type_survives_a_matching_import_qualifier(self):
+        view = dict(path="app.vive", source="""pub import hue as app (pair)
+pub type T = u8
+signature Part(x:T)
+pub signature Sig<T>(..Part,z:app.T):word
+pub fn get:Sig
+  return word(x +% 1) +% word(z +% 1)
+""", files={"hue.vive": "pub type T = u16\npub fn pair(v:T):T => v"})
+        api = request("api", **view)
+        worker, = request("signature", entry="get", **view)["signatures"]
+        types = [r["type"] for r in worker["parameters"]]
+        self.assertEqual([api["aliases"][t]["resolved"]["kind"] for t in types], ["u8", "u16"])
+        view["files"]["hue.vive"] = view["files"]["hue.vive"].replace("u16", "u8")
+        self.assertNotEqual(api["fingerprint"], request("api", **view)["fingerprint"])
+
+        view["source"] = view["source"].replace("as app", "as ink").replace("app.T", "ink.T")
+        unshadowed = request("api", **view)
+        view["files"]["old/app.vive"] = "pub type T = u32"
+        view["source"] = 'import "old/app.vive" as old\n' + view["source"]
+        self.assertEqual(unshadowed, request("api", **view))
+
     def test_generated_worker_keeps_the_callers_selected_roles(self):
         source = """import factory (Pick)
 type T = u16

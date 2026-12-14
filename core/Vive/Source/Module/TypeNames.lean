@@ -15,7 +15,10 @@ def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols
   let claim (stems : Std.HashMap String (Option String)) (name file : String) :=
     let owner := some file
     stems.insert name (if stems.getD name owner == owner then owner else none)
-  let mut stems := {}
+  let here := System.FilePath.mk origin
+  let localName := (declared origin).getD (here.fileStem.getD "_source" ++ ".")
+  let mut stems := claim {} localName origin
+  let mut shadow := false
   let mut paths := ({} : Symbols).insert origin ""
   let mut queue := #[origin]
   for i in [:scopes.size] do
@@ -48,9 +51,13 @@ def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols
     for (alias,dep) in edges.qsort (fun a b => a.1 < b.1) do
       let path := paths[file]! ++ alias ++ "."
       stems := claim stems path dep
+      if path == localName then shadow := true
       if paths.contains dep then continue
       paths := paths.insert dep path
       if scopes.contains dep then queue := queue.push dep
+  -- Generic contracts can qualify a captured local type with this file's
+  -- name. An import with the same qualifier already owns that spelling.
+  if shadow then paths := paths.insert origin (here.fileName.getD origin ++ "::")
   let mut names := published
   for (file,scope) in files.names do
     let header := declared file

@@ -679,6 +679,9 @@ reexport `Item as T` from `firm` and a whole signature binds `<T>`,
 look for `firm.Item` in roles that use the declared type and in
 the type inventory. A role with type `T` uses the type parameter.
 Vive chooses these labels for each procedure and signature separately.
+If an import uses the current module's name as its qualifier, the
+file review can show `app.vive::T` for a local type and `app.T`
+for the imported type.
 
 For `%Deque.capacity`, look in `frames.Deque`. The `slots` array
 gives the storage kind at each position. `exposed` maps visible names

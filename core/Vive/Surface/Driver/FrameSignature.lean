@@ -183,15 +183,19 @@ structure SignatureNames where
   qualified : Thunk TypeBindings := .pure {}
   hasCase? : Option (Source.Formal → String → Bool) := none
 
+def qualifiedType (qualified : TypeBindings) (owner key label : String) : String :=
+  let name := qualified.getD key key
+  if name == key then owner ++ label else name
+
 /-- Keep the parameter bare when a selected nominal has the same spelling. -/
 def SignatureNames.distinct (labels : SignatureNames) (types : TypeNames) (owner : String)
     (params : List String) : TypeNames :=
   params.foldl (init := types) fun ns n =>
     match labels.visible[n]? with
     | some key =>
-      if key != n && ns.lookup? key == some n then
-        ns.insert key (labels.qualified.get.getD key (owner ++ n))
-      else ns
+      if ns.lookup? key != some n then ns else
+      let marked := if key == n then Core.TypeExpr.nominalPrefix ++ key else key
+      ns.insert marked (qualifiedType labels.qualified.get owner key n)
     | none => ns
 
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
@@ -297,12 +301,12 @@ def capturedNames (types : TypeNames) (owner : String) (qualified : Thunk TypeBi
   let mut fixed := []
   for key in typeRoots marked do
     if let some root := Core.TypeExpr.nominalName? key then
-      names := names.insert key (owner ++ "." ++ root)
+      names := names.insert key (qualifiedType qualified.get (owner ++ ".") root root)
       fixed := key :: fixed
     else
       let label := names.getD key key
       if params.contains label then
-        names := names.insert key (qualified.get.getD key (owner ++ "." ++ label))
+        names := names.insert key (qualifiedType qualified.get (owner ++ ".") key label)
         fixed := (Core.TypeExpr.nominalPrefix ++ key) :: fixed
   return (names,fixed)
 

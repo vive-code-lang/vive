@@ -420,6 +420,8 @@ If a type parameter shadows a visible name for a declared type
 used in that signature, the role and the type inventory give the
 qualified name. The parameter keeps its bare name. Each procedure
 and signature chooses the spelling in its own parameter scope.
+When an import qualifier occupies the local module name, a captured
+local type uses the filename followed by `::` and the type name.
 Each entry gives its `kind`, ordered `parameters`,
 `requires_body` and declared `arithmetic` mode. The optional `roles`
 object gives the captured default place type and named input roles,

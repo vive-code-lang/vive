@@ -88,9 +88,7 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     for key in reached do
       let some (kind,info) := info? key | continue
       let others := (labels.spellings key).erase (preferred key)
-      let captured := if !fixed.contains key then [] else
-        let name := qualified.getD key key
-        [if name == key then i.name ++ "." ++ key else name]
+      let captured := if fixed.contains key then [qualifiedType qualified (i.name ++ ".") key (preferred key)] else []
       for name in preferred key :: others ++ captured do
         groups := groups.alter kind fun rows => some ((name,info) :: rows.getD [])
     return bindings ++ groups.toList.map fun (kind,rows) =>
