@@ -199,6 +199,15 @@ def SignatureNames.distinct (labels : SignatureNames) (types : TypeNames) (owner
       ns.insert marked (qualifiedType labels.qualified.get owner key n)
     | none => ns
 
+/-- Show the issuer's member labels without exposing internal slot identities.
+    The defining file still controls which of these members a caller may name. -/
+def displayMembers (frame : Source.Signature) :=
+  if !frame.entry.any (· matches .group _) then frame else
+    let candidate := fun (s : String) => s.contains '('
+    let entry := frame.entry.any fun | .slot f => f.type.any candidate | _ => false
+    if entry || frame.ok.fields.any candidate || frame.err.fields.any candidate
+    then frame.relabel Frontend.Layouts.memberLabel else frame
+
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     (types : TypeNames := {}) (labels : SignatureNames := {visible := scope.nominals.bindings}) : SignatureInfo :=
   let orig := c.origin
@@ -208,6 +217,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
   let owner := if c.typeParams.isEmpty && !target.contains '<' then "" else
     let label := labels.owner? <|> orig.file.bind fun f => (_root_.System.FilePath.mk f).fileStem
     label.getD "_source" ++ "."
+  let c : Callable := {c with frame := displayMembers c.frame}
   let original := c
   let c := if types.isEmpty then c else
     let names := labels.distinct types owner c.typeParams

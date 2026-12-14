@@ -931,7 +931,23 @@ exit unspecified, the procedure can supply it. After
 `signature Input<T>(x:T)`, `fn get:Input:T` adds an anonymous
 result and `fn get:Input -> item:T` names that result. After
 `signature Slots(n y?:word)`, `proc pick:Slots ok(n,y) err(n)`
-supplies both masks. [Complete example](../../core/tests/integration/packages/import_templates.py)
+supplies both masks.
+
+A whole signature retains the defining file’s masks and loans on its named
+frame members. Given `frame Pair a:bytes b:bytes` and
+`pub signature Pick(%Pair, side:word, out?:bytes@a|b) ok(=,out) err(=)`,
+the provider can implement `pub proc pick:Pick`. A consumer can write
+`proc relay:q.Pick` and `invoke q.pick(..)?`.
+The result still borrows from `a` or `b` in that pair.
+
+An exit mask can also declare the type of a hidden vacant slot. With
+`frame Cache item:bytes saved:vacant`, the provider can publish
+`pub signature Save(%Cache) ok(=,saved:bytes@item) err(=)`.
+A consumer forwarding that signature returns the filled `saved` slot
+on success. Consumers cannot name hidden members in their own bodies
+or masks. A private name in a loan or mask must identify a single
+hidden member among the defining file’s own groups in that signature.
+[Source and archive examples](../../core/tests/integration/packages/import_templates.py)
 
 An interface method resolves signatures and place defaults
 in the same scope as a function. Its first expanded input must still

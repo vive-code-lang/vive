@@ -14,6 +14,13 @@ open FrameSyntax (Frame)
     keeps Surface quotations from spelling the binding. -/
 def hiddenName (frame name : String) := s!"(private `{frame} {name}`)"
 
+/-- Recognize an internal lender in both spaced and compact operands. -/
+def hiddenOperand (name : String) := name.startsWith "(private" && name.endsWith "`)"
+
+/-- Public reports show the declared member label. Checking uses the complete identity. -/
+def memberLabel (name : String) :=
+  if hiddenOperand name then ((name.dropRight 2).toSubstring.takeRightWhile (· != ' ')).toString else name
+
 /-- A bound import has private slots for its unexposed members.
     Other cuts supply ordinary places for brand checking. -/
 @[inline] def physical (file? : Option String) (frame : Frame) : Analysis.NameIndex String :=

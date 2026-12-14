@@ -33,7 +33,9 @@ theorem Tokens.site (h : Tokens path file ts table defaults qualifier out #[] ty
   obtain ⟨_,prep,norm,selected,subst,_,_,read,posted⟩ := h
   obtain ⟨y,initial,site⟩ := prep.first start
   have some_ : norm[0]? = some y := subst.first initial
-  obtain ⟨_,_,where_,row,col⟩ := read.procedure
+  obtain ⟨_,yes,where_,row,col⟩ := read.procedure
+  obtain ⟨_,eq,_⟩ := importSlots_keeps _ yes
+  rw [eq] at posted
   simp [token,Vive.Surface.Frame.Logical.InputGroup.prepend,Id.run,some_] at row col
   exact ⟨posted.site.1.trans where_, (posted.site.2.1.trans row).trans (congrArg Site.line site),
     (posted.site.2.2.trans col).trans (congrArg Site.column site)⟩

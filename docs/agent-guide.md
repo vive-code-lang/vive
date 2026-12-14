@@ -1118,7 +1118,7 @@ Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?` or `rows[..n][i
 
 ### Share a group and an opaque type
 
-`pub signature` shares roles and exits across files. Write `fn f:q.Name` or `proc f:q.Name`. Splice only nonempty input groups.
+`fn f:q.Name` or `proc f:q.Name` inherits a `pub signature`, including hidden slots and loans. Splice only nonempty input groups.
 
 `data/vive.toml`
 

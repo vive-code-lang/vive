@@ -13,17 +13,18 @@ def operandTypes (types : Std.HashMap String String) : Std.HashMap String String
   types.fold (init := {}) fun out name ty =>
     out.insert (SourceSlots.operandName name) (Surface.Frame.mapAnchors ty SourceSlots.operandName)
 
+def relabelField (name : String → String) (n : String) :=
+  if !n.contains ':' then name n else match splitFields n ':' with
+  | [label,ty] => name label ++ ":" ++ Surface.Frame.mapAnchors ty name
+  | _ => name n
+
 /-- Entry positions, access modes and ownership on each exit are unchanged.
     Rename loan roots along with the places they borrow. -/
 def Signature.relabel (frame : Signature) (name : String → String) : Signature :=
   let entry := frame.entry.map fun
     | .slot f => Field.slot {f with name := name f.name, type := f.type.map (Surface.Frame.mapAnchors · name)}
     | other => other
-  let field := fun (n : String) =>
-    if !n.contains ':' then name n else match n.splitOn ":" with
-    | [label,ty] => name label ++ ":" ++ Surface.Frame.mapAnchors ty name
-    | _ => name n
-  let exit := fun (e : Exit) => {e with fields := e.fields.map field}
+  let exit := fun (e : Exit) => {e with fields := e.fields.map (relabelField name)}
   let logical := frame.logical.map fun l => {l with
     consumed := .ofList (l.consumed.names.map name), success := l.success.map name, failure := l.failure.map name
     defaults? := l.defaults?.map (·.map fun (n,v) => (name n,v))

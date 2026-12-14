@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature.ResultTypes
+import Vive.Frontend.Layouts.Groups
 import Vive.Frontend.Capabilities
 import Vive.Core.TypeSyntax
 import Vive.Core.Check.LenderTypes
@@ -19,7 +20,8 @@ def groupPath (name : String) :=
 
 /-- Loan roots can use a protected operand, a marked slot or a group path. -/
 def lender (name : String) : Result String :=
-  if ((SourceSlots.operandLabel? name).isSome || Identifier.privateName name) || (name.contains '.' && groupPath name)
+  if SourceSlots.operandRoot name || Identifier.privateName name || Layouts.hiddenOperand name ||
+      (name.contains '.' && groupPath name)
   then .ok name else identifier name
 
 def annotation (name spelling : String) : Result (String × Option (LoanOrigin String)) :=

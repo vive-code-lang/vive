@@ -467,6 +467,52 @@ pub proc advance(%First, %right.State.live)
     invoke(app, error="conflicts with a frame")
 
 
+def hidden_slots(work):
+    lib = package(work, "loans", "pub import owner (Entry, Inputs as Ports, Choose, Decide, Save, choose, save)\n")
+    (lib / "owner.vive").write_text("""pub record Entry value:word
+pub frame Inputs a:&Entry b:&Entry saved:vacant
+  state live a b
+pub signature Decide(%Inputs.live, side:word, result?:&word@a|b)
+pub signature Choose(%Inputs.live, side:word, result:vacant) ok(=,result:&word@a|b) err(=)
+pub signature Save(%Inputs.live) ok(=,saved:&word@a) err(=)
+pub proc save:Save
+  saved = &a.value
+pub proc choose:Choose
+  result = if side == 0 then &a.value else &b.value
+""")
+    client = """import loans as q (Ports as Pair)
+frame Inputs a:word b:word
+pub proc relay:q.Choose
+  invoke q.choose(%Pair,side,result)?
+pub proc decide:q.Decide ok(=,result) err(=)
+  invoke q.choose(..)?
+pub proc save:q.Save
+  invoke q.save(..)?
+"""
+    app = package(work, "borrowed", client, "loans")
+    for cache in ("source", "packed"):
+        if cache == "packed":
+            pack_dependency(lib, app)
+        invoke(app, cache=cache)
+        rows = invoke(app, "signature", cache=cache)["signatures"]
+        slots = {row["name"]: row for row in rows}
+        for name in ("relay", "decide"):
+            assert slots[name]["success"][0]["type"] == "ref<word>@a|b"
+        assert "saved:ref<word>@a" in slots["save"]["frame"]["ok"]
+    source = app / "lib.vive"
+    source.write_text(client.replace("ok(=,result)", "ok(=,result:&word@a|b)"))
+    invoke(app, error="wrong loan origin")
+    source.write_text(client.replace("ok(=,result)", "ok(=,result,saved:&word@a)"))
+    invoke(app, error="private field 'saved'")
+    source.write_text(client.replace("invoke q.choose(%Pair,side,result)?", "result = &a.value"))
+    invoke(app, error="unknown place 'a.value'")
+    source.write_text("""pub frame Left a:bytes
+pub frame Right a:bytes
+pub signature Ambiguous(%Left,%Right,out?:bytes@a) ok(=,out) err(=)
+""")
+    invoke(app, error="ambiguous private field 'a'")
+
+
 def whole_signatures(work):
     lib = package(work, "contracts", "pub import owner (P as Code, Add, Choose, Echo, Generic)\n")
     (lib / "owner.vive").write_text("""pub domain P = 3..=12
@@ -826,5 +872,5 @@ fn trim(i:word):word => spare(i)?
 if __name__ == "__main__":
     run(static_types)
     run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
-        grouped_imports, scoped_frames, whole_signatures, family_signatures, generated_dimensions, generated_columns, column_dimensions,
-        first_publication, table_dependencies)
+        grouped_imports, scoped_frames, hidden_slots, whole_signatures, family_signatures, generated_dimensions,
+        generated_columns, column_dimensions, first_publication, table_dependencies)

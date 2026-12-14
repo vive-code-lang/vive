@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.Ebnf.TypeForms
 import ViveProofs.CoreSyntax.Resolved.Slots
 import ViveProofs.Text.Pattern
-import ViveProofs.Text.Prefix
+import ViveProofs.Text.Suffix
 
 /-! The resolved name, vacancy marker, type and loan roots of a
     physical storage slot supply the terminals of typed-slot. -/
@@ -39,7 +39,7 @@ private theorem compact_quote (h : Grammar.Lexical.QuotedOperand s) : compact s 
   rcases h with rfl | rfl | rfl <;> rfl
 
 private theorem compact_lender (h : Resolved.Lender s) : Resolved.Lender (compact s) := by
-  rcases h with id_ | (quote | marked) | ⟨dot,parts⟩
+  rcases h with id_ | (quote | marked | hidden) | ⟨dot,parts⟩
   · rw [Types.packed_name id_]; exact .inl id_
   · rw [compact_quote quote]; exact .inr (.inl (.inl quote))
   · open Vive.Identifier in
@@ -47,11 +47,17 @@ private theorem compact_lender (h : Resolved.Lender s) : Resolved.Lender (compac
     obtain ⟨tail,e⟩ := (Text.startsWith_iff s privatePrefix).mp marked.2
     have spelling : s = privatePrefix ++ String.mk tail := congrArg String.mk e
     rw [spelling,Text.compact_append,show compact privatePrefix = privatePrefix from rfl]
-    right; left; right
+    right; left; right; left
     simp only [privateName,Bool.and_eq_true,Text.extractPrefix_iff]
     constructor
     · exact (Text.front_iff _ '#' (by decide)).mpr rfl
     · exact (Text.startsWith_iff ..).mpr ⟨_,rfl⟩
+  · right; left; right; right
+    simp only [Vive.Frontend.Layouts.hiddenOperand,Bool.and_eq_true,Text.startsWith_iff,Text.endsWith_iff] at hidden ⊢
+    obtain ⟨⟨tail,first⟩,⟨head,last⟩⟩ := hidden
+    constructor
+    · exact ⟨Text.squeeze tail,by change Text.squeeze s.toList = _; rw [first,Text.squeeze_append]; rfl⟩
+    · exact ⟨Text.squeeze head,by change Text.squeeze s.toList = _; rw [last,Text.squeeze_append]; rfl⟩
   · have ids : (s.splitOn ".").map compact = s.splitOn "." := by
       cases eq : s.splitOn "." with
       | nil => rfl

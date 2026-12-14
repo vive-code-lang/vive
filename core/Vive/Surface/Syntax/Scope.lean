@@ -271,6 +271,8 @@ structure Logical.SignatureTemplate where
   defaults : HeaderRoles := {}
   names : List String := []
   bound : Array PublishedInputs := #[]
+  /-- The issuer and frame keys of private members named by its masks or loans. -/
+  privateSlots? : Option (String × Std.HashMap String String) := none
 
 abbrev Logical.Signatures := Std.TreeMap String Logical.SignatureTemplate
 

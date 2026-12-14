@@ -65,7 +65,8 @@ private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
     transfer reuses a slot, those masks alone cannot identify the results. -/
 private def apiDeclaration (types : Frame.TypeNames) (name : String) (d : Source.Declaration) : Json := Id.run do
   let p := d.procedure.get!
-  let sig := if types.isEmpty then p.frame else (types.shadow p.name).signature p.frame
+  let sig := displayMembers p.frame
+  let sig := if types.isEmpty then sig else (types.shadow p.name).signature sig
   let paths := Source.inputLabels sig.logical
   let sig := if paths.isEmpty then sig else sig.relabel (fun n => paths.getD n n)
   let frame := json [("name",name),("frame",toJson (d.frameWords sig))]

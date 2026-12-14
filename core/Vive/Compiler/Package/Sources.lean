@@ -97,7 +97,10 @@ private def collectTemplates (files : Source.Files) (origin : String → String)
   let file := origin path
   let templates := (defs.union groups).fold (init := out.templates) fun rows name d =>
     let sourceSite? := d.sourceSite?.map fun (p,site) => (origin p,site)
-    (names.own.templates[name]!,{d with file,sourceSite?, selectors := ⟨_,rfl⟩}) :: rows
+    let signature? := d.signature?.map fun
+      | .whole sig => .whole {sig with privateSlots? := sig.privateSlots?.map fun (_,slots) => (file,slots)}
+      | other => other
+    (names.own.templates[name]!,{d with file,sourceSite?,signature?, selectors := ⟨_,rfl⟩}) :: rows
   if defs.isEmpty then return {out with templates}
   let scope := names.definition (files.preparedFrames.getD path {}).scope.calls.methods
   return {out with templates,templateBindings := (file,scope) :: out.templateBindings}

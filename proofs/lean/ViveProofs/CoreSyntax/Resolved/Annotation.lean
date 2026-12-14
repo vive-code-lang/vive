@@ -16,18 +16,21 @@ open CoreSyntax.Header (Name bind_iff identifier_iff)
     path of ordinary names in a Core instruction body. -/
 def Lender (n : String) :=
   let parts := n.splitOn "."
-  Name n ∨ (Grammar.Lexical.QuotedOperand n ∨ Vive.Identifier.privateName n) ∨
+  Name n ∨ (Grammar.Lexical.QuotedOperand n ∨ Vive.Identifier.privateName n ∨ Vive.Frontend.Layouts.hiddenOperand n) ∨
     (n.contains '.' ∧ (Name (parts.headD "") ∨ Grammar.Lexical.QuotedOperand (parts.headD "")) ∧
       ∀ part ∈ parts.tail, Name part)
 
 theorem lender_iff : lender text = .ok name ↔ Lender text ∧ name = text := by
   unfold lender
   split <;> rename_i h <;>
-    simp only [Vive.Frontend.Header.groupPath,Grammar.Lexical.operandRoot_iff,Grammar.Lexical.quotedOperand_iff,Bool.or_eq_true,beq_iff_eq,Bool.and_eq_true,List.all_eq_true,Grammar.Lexical.name_iff] at h
-  · have allowed : Lender text := .inr h
+    simp only [Vive.Frontend.Header.groupPath,Grammar.Lexical.operandRoot_iff,Bool.or_eq_true,
+      Bool.and_eq_true,List.all_eq_true,Grammar.Lexical.name_iff,or_assoc] at h
+  · have allowed : Lender text := by simpa only [Lender,Name,or_assoc] using h
     simp only [allowed,true_and,Except.ok.injEq,eq_comm]
-  · rw [identifier_iff]
-    simp only [Lender,Name,h,or_false]
+  · have no : ¬ Lender text := by simpa only [Lender,Name,or_assoc] using h
+    rw [identifier_iff]
+    have bad : ¬ Name text := fun ok => no (.inl ok)
+    simp only [bad,no,false_and]
 
 private theorem names_iff : (names : List String).mapM lender = .ok xs ↔
     names = xs ∧ ∀ n ∈ names, Lender n := by

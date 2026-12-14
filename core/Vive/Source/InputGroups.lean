@@ -11,24 +11,37 @@ open Frame.Logical (publicKey)
 abbrev Key := String × String
 abbrev Captures := Std.HashMap Key Frame.CapturedSignature
 
+abbrev LocalFrames := Thunk (Except String (List FrameSyntax.Frame))
+
+local instance : Inhabited LocalFrames := ⟨.pure (.ok [])⟩
+
+/-- Reuse the header reader for the defining file. Only whole signatures
+    that name private members in a mask or loan need these layouts. -/
+private def layouts (ctx : Headers.Context) (rows : Array Rows.Row) : LocalFrames := Thunk.mk fun _ => do
+  let scope ← rows.foldlM (fun s r => Prod.fst <$> ctx.plan s r) {}
+  return scope.frames.rev
+
 structure Provider where
   path : String
   bindings : HeaderBindings
   directives : Array (Bool × Array Token)
   names : Frame.DeclarationFamilies
+  frames : LocalFrames
   locate : String → String
 
 def provider? (file source : String) (bindings : HeaderBindings) (expansion : Option Frame.Expansion) (templates : Bool) :
     Except String (Option Provider) := do
   let bindings := expansion.elim bindings bindings.expanded
   let ctx : Headers.Context := {bindings with file := some file,locate := id,exportedOnly := true}
-  let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.HeaderRow) =>
+  let select := fun (rows : Array (Bool × Rows.Row) × Array Rows.Row) (r : Rows.HeaderRow) =>
     let places := Bodies.isPlaceDeclaration r.slice
     if places || Bodies.isSignatureDeclaration r.slice || Bodies.isNamespace r.slice || Bodies.isNamespaceEnd r.slice then
-      rows.push (places,r.toRow) else rows
+      (rows.1.push (places,r.toRow),rows.2)
+    else if RowHead.begins (RowHead.bare r.slice) ["frame"] then (rows.1,rows.2.push r.toRow) else rows
+  let (headers,frames) := Rows.foldHeaders source select (#[],#[])
   let mut directives := #[]
   let mut names : Frame.DeclarationFamilies := {}
-  for (places,r) in Rows.foldHeaders source select #[] do
+  for (places,r) in headers do
     let ts ← ctx.tokens r
     directives := directives.push (places,ts)
     let public_ := ts[0]!.text == "pub"
@@ -44,7 +57,7 @@ def provider? (file source : String) (bindings : HeaderBindings) (expansion : Op
     names := names.insert (publicKey name)
       {file,sourceSite?,exported := public_,firstLine := line+1,parameters := #[],body := #[],indent := 0,statements := false,arithmetic := .checked}
   let locate := fun issue => expansion.elim issue fun e => e.locateError (some file) issue
-  return if names.isEmpty then none else some ⟨file,bindings,directives,names,locate⟩
+  return if names.isEmpty then none else some ⟨file,bindings,directives,names,layouts ctx frames,locate⟩
 
 structure Plan where
   key : Key
@@ -53,6 +66,7 @@ structure Plan where
   tokens : Array Token
   whole : Bool
   dependencies : List (Token × Key)
+  frames : LocalFrames
   locate : String → String
   deriving Inhabited
 
@@ -104,9 +118,41 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
       let group := Frame.Logical.InputGroup.eligible sig
       if group || public_ || p.names.contains (publicKey n.text) then
         let refs := dependencies p.path scope key tokens
-        plans := plans.push ⟨(p.path,key p.path (publicKey n.text)),bindings,defaults,tokens,!group,refs,p.locate⟩
+        plans := plans.push ⟨(p.path,key p.path (publicKey n.text)),bindings,defaults,tokens,!group,refs,p.frames,p.locate⟩
       signatures := signatures.insert n.text {tokens := if group then Frame.Logical.publicGroup n else sig}
   return plans
+
+/-- A private reference must come from one of the issuer's own entry groups. -/
+private def Plan.privateSlots (p : Plan) (sig : Source.Signature) :
+    Except String (Option (String × Std.HashMap String String)) := do
+  unless sig.hasGroups do return none
+  let roles := sig.formals
+  let visible := Std.HashSet.ofList (roles.map (·.name))
+  let masks := (sig.ok.fields ++ sig.err.fields).filterMap fun token =>
+    if visible.contains token || hasMarker token '%' || hasMarker token '@' then none
+    else (Frontend.Header.exitSlot token).toOption
+  let fields := roles.map (fun f => (f.name,f.type)) ++ masks
+  let roots := fields.flatMap fun (n,ty) =>
+    let args := ty.bind fun t => (Frontend.Header.annotation n t).toOption.bind Prod.snd
+    (args.map Core.LoanOrigin.roots).getD []
+  let labels := (masks.map Prod.fst ++ roots).map SourceSlots.operandLabel
+  let labels := labels.filter (!visible.contains ·)
+  if labels.isEmpty then return none
+  let requested := Std.HashSet.ofList labels
+  let entry := (sig.bindFrames p.bindings.types.bindings).entry
+  let keys := Frontend.Layouts.frameKeys entry fun token => (FrameSyntax.reference token).toOption.map Prod.fst
+  let mut hidden : Std.HashMap String String := {}
+  for fr in ← p.frames.get do
+    let key := (p.bindings.types.lookup? fr.name).getD fr.key
+    unless keys.contains key do continue
+    for field in fr.fields do
+      let n := field.name
+      if requested.contains n && !fr.exposed.contains n then
+        let (seen,next) := hidden.containsThenInsert n key
+        if seen then
+          failAt p.key.1 p.tokens[1]!.toSite "S_SIGNATURE" s!"ambiguous private field '{n}' in local frames"
+        hidden := next
+  return if hidden.isEmpty then none else some (p.key.1,hidden)
 
 /-- Store the selected roles and typed dependencies. A caller can reuse the
     contract without resolving those names again in its own instance. -/
@@ -137,7 +183,7 @@ private def Plan.contract (p : Plan) (h : Frame.Logical.Header) : Except String 
         pure key
       else pure (if value != name then value else types.captureName name name)
     tokens := tokens.push (if key == name then t else {t with role := .signatureType key})
-  return {sig with tokens,bound,defaults := {roles with named}}
+  return {sig with tokens,bound,defaults := {roles with named},privateSlots? := ← p.privateSlots h.frame}
 
 def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.CapturedSignature := do
   let mut groups := p.defaults.groups

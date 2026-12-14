@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Header
 import Vive.Source.Procedure
+import Vive.Source.Signature.Labels
 import Vive.Surface.Frame.Logical.Frames
 import Vive.Surface.Frame.Logical.Provider
 
@@ -321,6 +322,31 @@ def borrowedTypes? (tokens : Array Token) (shared : Nat)
   let first := if shared == 0 then 0 else argumentStart tokens + 1 + shared
   return {first,stop := tokens.size-tail,names := {}}
 
+/-- A named procedure can append its own exits to the issuer's entry.
+    Only the issuer's own exits and loans refer to its private slots. -/
+def SignatureTemplate.bindSlots (sig : SignatureTemplate) (members : Std.HashMap String String)
+    (extraInputs extraExits : Bool) (frame : Source.Signature) :=
+  let name := fun n =>
+    let label := SourceSlots.operandLabel n
+    (members[label]?).elim n (Frontend.Layouts.hiddenName · label)
+  let ty := fun t => mapAnchors t name
+  let slot := if extraExits then id else Source.relabelField name
+  let skip := if !extraInputs then none else
+    some (Std.HashSet.ofList ((frame.formals.map (·.name)).filter (!sig.names.contains ·)))
+  TypeNames.mapFrame frame ty slot skip
+
+def Header.importSlots (h : Header) (file : Option String) (extraInputs : Bool)
+    (tokens : Array Token) (contract : Option (SignatureTemplate × Nat)) :=
+  let foreign? := contract.bind fun (sig,tail) => do
+    let (owner,members) ← sig.privateSlots?
+    guard (file.any (· != owner))
+    return (sig,tail,members)
+  match foreign? with
+  | none => h
+  | some (sig,tail,members) =>
+    let extraExits := tokens[tokens.size-tail]?.any (fun (t : Token) => t.text == "ok")
+    {h with declaration := h.declaration.withFrame (sig.bindSlots members extraInputs extraExits h.frame)}
+
 def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "")
     (shared : Array Token := #[]) (typeName? : Option TypeLookup := none) : Except String Header := do
@@ -330,7 +356,8 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
   let roles := contract.elim id (·.1.bind)
   let reader := parseHeader file {signatures,defaults} roles (input[0]?.any (·.text == "pub"))
   let signatureTypes? := borrowedTypes? tokens shared.size contract
-  completeHeader path tokens prepared (← Pass.finish reader {path,tokens,typeName?,signatureTypes?}).1
+  let h := (← Pass.finish reader {path,tokens,typeName?,signatureTypes?}).1
+  completeHeader path tokens prepared (h.importSlots file (!shared.isEmpty) tokens contract)
 
 /-- The lexical type pass has already run for published inputs. -/
 def Header.resolved (h : Header) : Option (Std.HashSet String) :=

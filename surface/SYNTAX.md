@@ -1878,7 +1878,10 @@ To share a whole contract, put `pub signature Echo<T>(x:T):T` in
 `codec.vive`. After `import codec`, write `fn echo:codec.Echo => x`.
 For `pub signature Split(n out?:word) ok(=,out) err(=)`, write
 `proc split:codec.Split` and return `ok(out = n)` on success.
-The provider supplies both exits. Only nonempty input groups can be spliced.
+The provider supplies both exits. Its masks and loans can refer to
+hidden frame members. To pass that frame on, reuse the signature and
+[forward with `..`](spec/SPEC.md#declare-inputs-and-the-two-exits).
+Only nonempty input groups can be spliced.
 A family can supply the worker’s name. In `family Make name`, write
 `fn name:codec.Echo => x`, then use `instantiate Make echo`. In
 `fn name<Kind:ord>:Group:word` a family can supply the worker name,
