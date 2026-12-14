@@ -536,7 +536,14 @@ also account for any capacity request. An invalid insertion index refuses
 before allocation. Their selected Reference bounds are $14$ for push and
 $24+4k$ for insertion.
 
-Use `v.release_empty` after taking all elements that require explicit settlement. A record's implicit destructor drops its fields in reverse declaration order. [Disposal and suffix checks](../bench/vector-truncate/README.md)
+Use `v.release_empty` after taking all elements that require explicit settlement.
+In [`leftover`](../tests/integration/tooling/vector.vive), `None` means
+the empty backing was freed. `Some` transfers the populated vector back
+to the caller. Checking for live items first preserves both outcomes
+when the length fits in a word. The [release proof](../Vive/Core/Reference/Library/Collection/Laws/Handle.lean)
+covers a result carrying `Ok(0)` or `Err(move xs)`.
+
+A record's implicit destructor drops its fields in reverse declaration order. [Disposal and suffix checks](../bench/vector-truncate/README.md)
 
 In a [batch of pinned windows](../tests/integration/allocators/pins.vive),
 each iteration can append a new record directly.
@@ -618,8 +625,7 @@ of those positions. A slice sorter supplies `slice.swap` and its child.
 
 For a borrowed vector of any element type, `vive coverage` can certify
 a selected caller that returns the count, capacity or empty flag as a
-word, a pair of words `(0, value)` or a variant with tag zero and that
-word as its payload. The [plain](../Vive/Core/Reference/Library/Collection/Handle.lean)
+word, a pair of words `(0, value)`, `Ok(value)` or `Some(value)`. The [plain](../Vive/Core/Reference/Library/Collection/Handle.lean)
 and [tagged](../Vive/Core/Reference/Library/Collection/Dense/Query.lean)
 contracts retain the shared view and all Reference memory. Both length and
 capacity must be representable as words. See the

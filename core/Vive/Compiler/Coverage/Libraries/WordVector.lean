@@ -27,18 +27,19 @@ private def vectorInputs (words : Bool) :=
 private def vectorAssumptions := vectorInputs true
 
 private def vectorMetadata (p : Checked) (proc : CheckedProc) : Option Value := do
-  let boxed ← match proc.decl.args.map (fun s => (s.ty,s.live)) with
-    | [(Ty.ref (.buf _),true),(.word,false),(.word,false)] => pure false
-    | [(Ty.ref (.buf _),true),(.named ..,false)] => pure true
+  let format ← match proc.decl.args.map (fun s => (s.ty,s.live)) with
+    | [(Ty.ref (.buf _),true),(.word,false),(.word,false)] => pure Collection.Dense.Edit.Format.pair
+    | [(Ty.ref (.buf _),true),(.named name _,false)] => pure ((Collection.Dense.Edit.Format.sum? p name).getD .result)
     | _ => none
   for (q,rule,name,claim) in [
       (Collection.Dense.Query.len,"S-LIBRARY-023","len","the length of the live prefix"),
       (.capacity,"S-LIBRARY-025","capacity","backing capacity, including spare cells"),
       (.isEmpty,"S-LIBRARY-027","is_empty","1 for an empty prefix and 0 otherwise")] do
-    if let some d := q.certify? boxed p proc then
+    if let some d := q.certify? format p proc then
+      let tag := if format == .optional then 1 else 0
       let spec := proved ["Vive.Core.Reference.Library.Collection.Dense.Query.agrees",
         executionTheorem]
-        ["Returns tag 0 and " ++ claim, "Preserves the vector view and the entire memory"]
+        [s!"Returns tag {tag} and {claim}", "Preserves the vector view and the entire memory"]
         ["A shared vector with arbitrary residents and length ≤ capacity < 2^64"]
       return operation rule ("vector." ++ name) (withField spec "referenceInstructionBound" (encode (toString d.cost.fixed)))
   none
@@ -201,6 +202,20 @@ private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
   let operationName := if d.exactGrowth then "vector.resize_exact" else "vector.resize"
   return linearBound "VC-007" operationName spec d.worker.cost s!"{item} of requested length change"
 
+private def vectorRelease (p : Checked) (proc : CheckedProc) : Option Value := do
+  let (_,[(Ty.named ..,false)]) ← Collection.Dense.Edit.receiver? proc 0 | none
+  let c := Collection.Dense.releasing p
+  for f in Collection.Dense.Edit.Format.sums do
+    if let some d := f.read? (flow:=.offer) c (fun _ _ => ⟨_,rfl⟩) proc then
+      let ns := "Vive.Core.Reference.Library.Collection.Handle."
+      let done := if f == .optional then "tag 0 without a payload" else "Ok(0)"
+      let spec := proved [executionTheorem,ns ++ "dispose",ns ++ "retain"]
+        [s!"If empty, releases the backing and returns {done}",
+         "Otherwise tag 1 carries the original vector with its full contents, capacity and memory unchanged"]
+        ["An owned vector with length below 2^64 and a vacant reply slot"]
+      return operation "S-LIBRARY-023" "vector.release_empty" (withField spec "referenceInstructionBound" (encode d.cost.fixed))
+  none
+
 private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
   let (t,out) ← Collection.Dense.Edit.receiver? proc 0
   for form in Collection.Dense.Edit.replies false out do
@@ -230,7 +245,7 @@ def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
     let words := elem == .word
     vectorEdit words p proc <|> vectorCapacity words p proc <|> vectorReplace p proc <|>
       vectorInsert p proc <|> vectorErase words p proc <|> vectorTransfer words p proc <|>
-      vectorResize p proc <|> vectorDedup p proc
+      vectorResize p proc <|> vectorDedup p proc <|> vectorRelease p proc
   | some Ty.word => vectorInit p proc
   | _ => none
 

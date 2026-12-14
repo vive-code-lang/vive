@@ -17,6 +17,14 @@ pub fn collapsed(edit xs) -> status:Option<word>
   if try v.dedup(edit xs) return Some(0)
   return None()
 
+pub fn maybe_size(xs:&v.Vector<owner>) -> count:Option<word>
+  return Some(xs.len)
+
+pub fn leftover(take xs) -> rest:Option<v.Vector<owner>>
+  if xs.len != 0 return Some(move xs)
+  if try v.release_empty(move xs) return None()
+  return Some(move xs)
+
 pub fn extra(edit xs, other:word)
   v.dedup(edit xs)?
 pub fn ignore(edit xs, n:word)
