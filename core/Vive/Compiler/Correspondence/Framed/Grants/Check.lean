@@ -20,9 +20,8 @@ inductive Carrier (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : N
       (flow : r.Valid g q operand) (closed : Sealed r g q operand) : Carrier g q actuals slot path dst operand (some r.method)
 
 private def source? (dst : Nat) : Instr → Option (Nat × Method)
-  | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.elements n t) else none
+  | .step (.lend i h n t) .. => if i = dst then some (h,.elements n t) else none
   | .step (.host (.shareBytes i h)) .. => if i = dst then some (h,.shared) else none
-  | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
   | .step (.object (.view i h a n v)) .. =>
     if ok : i = dst ∧ v.byElement then some (h,.view a n ⟨v,ok.2⟩) else none
   | .step (.openSpan i h a n) .. => if i = dst then some (h,.span a n) else none
@@ -67,7 +66,6 @@ def typedProjection (g : Checked) (q : CheckedProc) (owner full : Nat) (path : C
     let target := (Check.slotAt q.decl full).ty
     source.any fun ty => match method with
       | some .shared => ty.sharesOctets target
-      | some .dense => ty.lendsOctets target
       | some (.elements n t) => decide (ty.elementLoan? target g.records = some (n,t))
       | _ => false
   | _ => false

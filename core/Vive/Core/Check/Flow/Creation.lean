@@ -27,7 +27,7 @@ def Writes (g : Env) (op : Op) := changes op (creates g op) .vacant = changes op
 instance : Decidable (Writes g op) := by unfold Writes; infer_instance
 
 def run (g : Env) (s : Live) (op : Op) :=
-  if Typing.restoresOctets op then s else applyChanges s (changes op (creates g op) .vacant)
+  if Typing.restoresLoan op then s else applyChanges s (changes op (creates g op) .vacant)
 
 private theorem moved : changes (.move src dst) (creates g (.move src dst)) .vacant =
     [(dst,(g.roots dst).elim .live .loan),(src,.vacant)] := rfl
@@ -48,7 +48,7 @@ theorem produced (p : Parents c g) (fixed : Edits.repeated op = false) (apart : 
   case cellTake.h => exact Array.setIfInBounds_comm _ _ apart
   case divmod.h | destination.fill.h => exact Edits.set_same_comm _ _ _ _
   all_goals try rfl
-  all_goals dsimp only [run,Typing.restoresOctets,creates,loanSource,HostView.Operation.destination]
+  all_goals dsimp only [run,Typing.restoresLoan,creates,loanSource,HostView.Operation.destination]
   all_goals try simp only [Bool.false_eq_true,↓reduceIte,Typing.changes_get,Typing.changes_table,
     Typing.changes_fromWords,Typing.changes_openScalar,Typing.changes_scalar,Typing.changes_window]
   case' openSlice.h => dsimp only [noChild] at child; simp only [child]
@@ -81,7 +81,7 @@ theorem computes (p : Parents c g) (one : direct op) (apart : Typing.Plain.Apart
   dsimp only [transfer]
   simp only [bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark]
   intros
-  dsimp only [run,Typing.restoresOctets]
+  dsimp only [run,Typing.restoresLoan]
   simp [Typing.group_apply]
 
 theorem direct_local (one : direct op) : Typing.Plain.localOp op := by

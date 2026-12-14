@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Layout
-import Vive.Core.Reference.Views
+import Vive.Core.Reference.Loans
 
 /-! Extracting a homogeneous scalar slice preserves its exact ordered
     contents, including an empty interval and a nonzero starting index. -/
@@ -28,11 +28,6 @@ private theorem materialized {xs : Subarray Value} {step : β → Value → Resu
     exact ok _ (Array.getElem_mem _))
   exact ⟨t,ran,Array.toList_inj.mp (by simpa [empty_] using eq)⟩
 
-inductive OctetSource : Value → Subarray Value → Prop where
-  | buffer : OctetSource (.buffer cap values) values.toSubarray
-  | shared : OctetSource (.reference (.buffer cap values)) values.toSubarray
-  | slice : OctetSource (.slice values first stop) (values.toSubarray first stop)
-
 private theorem packed (cells : Subarray Value) (typed : ∀ item ∈ cells.array, Shaped rs .octet item) :
     ∃ data : ByteArray, cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size) = .ok data ∧
       data.data.map Value.octet = IndexedBuffer.materialize cells :=
@@ -42,14 +37,14 @@ private theorem packed (cells : Subarray Value) (typed : ∀ item ∈ cells.arra
       cases typed item h with
       | octet => exact ⟨_,rfl,by simp [ByteArray.push]⟩)
 
-/-- A successful loan appends exactly the selected octets as a fresh region. -/
-theorem lendOctets_exact (read : liveAt slots i = .ok v) (source : OctetSource v cells)
-    (typed : ∀ item ∈ cells.array, Shaped rs .octet item) :
-    ∃ data : ByteArray, lendOctets slots m i = .ok (⟨m.regions.size,0,data.size⟩,{m with regions := m.regions.push data}) ∧
-      data.data.map Value.octet = IndexedBuffer.materialize cells := by
-  obtain ⟨data,ran,eq⟩ := packed cells typed
-  refine ⟨data,?_,eq⟩
-  cases source <;> simp only [lendOctets,read,bind,Except.bind,pure,Except.pure] at * <;> erw [ran]
+/-- The object codec of a typed octet buffer represents every initialized element. -/
+theorem octetBuffer_exact (read : liveAt slots i = .ok (.buffer cap xs))
+    (typed : ∀ item ∈ xs, Shaped rs .octet item) :
+    ∃ data : ByteArray, lendElements slots m i (.buffer (.scalar .octet)) .octet =
+      .ok (⟨m.regions.size,0,data.size⟩,{m with regions := m.regions.push data}) ∧ data.data.map Value.octet = xs := by
+  obtain ⟨bs,_,same⟩ := packed (rs := rs) xs.toSubarray (by simpa [Array.toSubarray] using typed)
+  have eq : bs.data.map Value.octet = xs := by simpa [IndexedBuffer.materialize,Array.toSubarray] using same
+  exact ⟨bs,ElementLoan.lendOctetBuffer bs (eq.symm ▸ read),eq⟩
 
 inductive SharedSource : Value → Subarray Value → Prop where
   | cursor : SharedSource (.compact cap c) c.pending.toArray.toSubarray

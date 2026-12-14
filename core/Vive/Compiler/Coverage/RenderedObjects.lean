@@ -28,7 +28,7 @@ private def summary (l : Native.Lowering) (external_ profiles : Bool) : Value :=
      "For a whole slice formed from storage, the descriptor operand supplies the address and count of initialized array or buffer elements or unread cursor elements. Its address is null if that range is empty",
      "LP64 little-endian native ABI with standard scalar sizes and alignment, active generated declarations, separate valid storage for memcpy and stable source values during fill",
      "Window opening uses representable addresses and a region base aligned to the element type. The absolute test characterizes other origins",
-     "The claim concerns one reached block. Control flow to that block, C headers and macros, ABI realization, C compilation and machine execution are assumed"]
+     "The claim concerns one reached object statement. Storage loan issuance and retirement are outside this profile. Control flow to that block, C headers and macros, ABI realization, C compilation and machine execution are assumed"]
   let stage := if external_ then "export" else "lowering"
   let report := withField body "stage" (encode stage)
   let entries := [("blocks",encode (Native.ObjectC.count l)),("workers",encode (l.workerFrames.countP (Native.ObjectC.uses ·.proc)))]

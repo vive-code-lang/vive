@@ -57,7 +57,7 @@ structure CallArgs where
 private def elementForm? (src dst : Ty) (w : Option CallWindow) : Option LoanForm :=
   if PlaceOperands.lendsRange src dst then some .elements
   else if w.isNone && src.wholeView dst then some .place
-  else if dst.isByteView && (src.referent matches .array _ .octet | .compact .octet) then some .bytes
+  else if dst.isByteView && (inline src.sliceElement?).any (· == .octet) then some .bytes
   else none
 
 /-- How the call passes a supplied place. The source name, ordinal
@@ -66,7 +66,7 @@ inductive PlaceStorage where
   | direct (stride : Nat)
   | shadow (src : Slot)
   | range (src : Slot) (ty : Ty)
-  | loan (src : Slot) (ty : Ty) (kind : Option LoanForm) (stride : Nat)
+  | loan (src : Slot) (ty : Ty) (kind : LoanForm) (stride : Nat)
 
 /-- An omitted output needs only its scalar type. An explicit place
     can use its own slot, a separate result, a range or a shared loan. -/
@@ -92,9 +92,9 @@ abbrev Operand.Storage : Operand → Type
     if src.ty.isWindow then
       if w.isSome then return .direct (← projectionStride records ty)
       return .direct 1
-    let kind := elementForm? src.ty ty w
-    if formal.live && (kind.isSome || src.ty.lendsOctets ty) then
-      return .loan src ty kind (← if w.isSome then projectionStride records ty else pure 1)
+    if formal.live then
+      if let some kind := elementForm? src.ty ty w then
+        return .loan src ty kind (← if w.isSome then projectionStride records ty else pure 1)
     return .direct 1
 
 def CallArgs.unused (args : CallArgs) (line : Line) (pc pos : Nat)
@@ -131,11 +131,11 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
     {args.push temp j with builder}
   | .place n i w, .loan src ty kind stride =>
     let current := args.builder
-    let key : LoanKey := (i,kind.getD .bytes)
+    let key : LoanKey := (i,kind)
     let j := args.loans.getD key current.slots.size
     let shared :=
       if j == current.slots.size then
-        let builder := {current with toBuilder := current.toBuilder.lend line src.name ty kind.isSome}
+        let builder := {current with toBuilder := current.toBuilder.lend line src.name ty}
         {args with builder, loans := args.loans.insert key j}
       else if ty.isExclusiveView then
         {args with builder := current.modify j (fun s => {s with ty}) (fun _ => rfl)}

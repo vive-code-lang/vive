@@ -76,7 +76,7 @@ theorem Realizes.forgettable (h : Realizes g f s) (perm : Discards g) (free : Ty
   · rw [getElem!_neg s i (by omega)]; rfl
 
 theorem Realizes.overwrite (h : Realizes g f s) (perm : Discards g) (access : Access g f op .write i)
-    (normal : restoresOctets op = false) (a : Asset) : a.slot s[i]! = 0 := by
+    (normal : restoresLoan op = false) (a : Asset) : a.slot s[i]! = 0 := by
   simp only [Access,normal,Bool.false_eq_true,↓reduceIte] at access
   rcases access.2 with (can | missing) | ⟨_,taken⟩
   · exact h.forgettable perm can a

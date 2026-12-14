@@ -29,8 +29,8 @@ def loans (p : Checked) (d : Proc) : Thunk (Nat → Bool) := deferredIndex fun _
 private def writableLoan (grants : Thunk (Nat → Bool)) : Op → Option Nat
   | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .compactLast dst src
   | .object (.reborrow dst src)
-  | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..)
-  | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ =>
+  | .lend dst src .. | .object (.view dst src ..) | .object (.project dst src ..)
+  | .openWindow ⟨dst,src,_,_,_⟩ =>
     if grants.get dst then some src else none
   | _ => none
 

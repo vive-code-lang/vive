@@ -229,6 +229,54 @@ theorem objects_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : objects rs a typed op = some e) :
     Handled rs args s m out e := by
   cases op <;> try contradiction
+  case' lend | restore => dsimp only [objects] at check
+  case lend dst _ _ _ =>
+    split at check <;> cases check
+    rename_i clean
+    obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
+    exact ⟨seen.put dst ⟨_,rfl,Resources.admits_all _⟩,fun _ => region_update rfl fun key =>
+      key.replace (by simp [omitted key (seen.slot dst) clean])⟩
+  case restore dst i n t edit =>
+    obtain ⟨_,closed,pass,result⟩ := ElementLoan.restored raw
+    have regions := closed.frame
+    cases edit
+    · cases check
+      change out.slots = s at result
+      exact ⟨by simpa [Edges.observed,pass,result] using seen,
+        fun _ => region_update regions fun _ => by rw [result]⟩
+    simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at check
+    obtain ⟨_,_,_,read,slots⟩ := result
+    split at check <;> cases check
+    rename_i ok
+    have before := seen.value ok.1 closed.held
+    split at read
+    rotate_left
+    · cases read
+      rw [closed.slots] at slots
+      refine ⟨?_,fun _ => region_update regions fun _ => by rw [slots]⟩
+      have typed := seen.put dst (Fact.stored before)
+      rw [closed.slots] at typed
+      simpa [Edges.observed,pass,slots] using typed
+    have after := restore_typed (resources := Resources.unrestricted) ok.2.1 read
+    refine ⟨by simpa [Edges.observed,pass,slots] using seen.put dst (Fact.stored after),
+      fun _ => region_update regions ?_⟩
+    intro key
+    rw [slots]
+    apply key.replace
+    rw [source_slot closed.held,Asset.some,Asset.some]
+    cases n with
+    | slice => contradiction
+    | buffer _ =>
+      obtain ⟨_,_,_,rfl,_,rfl⟩ := ElementLoan.buffer_restored read
+      rw [buffer_quota key ok.2.1 ok.2.2 before,buffer_quota key ok.2.1 ok.2.2 after]
+    | place _ =>
+      rw [inline_zero key (represents ok.2.1) ok.2.2 before,inline_zero key (represents ok.2.1) ok.2.2 after]
+    | fixed len shape =>
+      let array := ObjectShape.array len (shape.getD (.scalar t))
+      have spec : array.describes rs (.array len t) := by
+        simpa [array,ObjectShape.describes,LoanExtent.element] using ok.2.1
+      have plain : array.plain := by simpa [array,ObjectShape.plain,LoanExtent.element] using ok.2.2
+      rw [inline_zero key (represents spec) plain before,inline_zero key (represents spec) plain after]
   case object op =>
     cases op <;> dsimp only [objects] at check
     case reborrow dst src =>
@@ -263,53 +311,6 @@ theorem objects_sound (seen : Matches rs args a s)
         refine ⟨seen.put dst ?_,fun _ => preserved fun key => key.replace ?_⟩
         · rw [eq]; exact fact
         · rw [eq,←input,omitted key (seen.slot dst) clean.1,omitted key (seen.slot src) clean.2.1]
-    case lend dst _ _ _ =>
-      split at check <;> cases check
-      rename_i clean
-      obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
-      exact ⟨seen.put dst ⟨_,rfl,Resources.admits_all _⟩,fun _ => region_update rfl fun key =>
-        key.replace (by simp [omitted key (seen.slot dst) clean])⟩
-    case restore dst i n t edit =>
-      obtain ⟨_,closed,pass,result⟩ := ElementLoan.restored raw
-      have regions := (ElementLoan.readonly closed).2
-      cases edit
-      · cases check
-        change out.slots = s at result
-        exact ⟨by simpa [Edges.observed,pass,result] using seen,
-          fun _ => region_update regions fun _ => by rw [result]⟩
-      simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at check
-      obtain ⟨_,_,_,read,slots⟩ := result
-      split at check <;> cases check
-      rename_i ok
-      have before := seen.value ok.1 (ElementLoan.held closed)
-      split at read
-      rotate_left
-      · cases read
-        rw [(ElementLoan.readonly closed).1] at slots
-        refine ⟨?_,fun _ => region_update regions fun _ => by rw [slots]⟩
-        have typed := seen.put dst (Fact.stored before)
-        rw [(ElementLoan.readonly closed).1] at typed
-        simpa [Edges.observed,pass,slots] using typed
-      have after := restore_typed (resources := Resources.unrestricted) ok.2.1 read
-      refine ⟨by simpa [Edges.observed,pass,slots] using seen.put dst (Fact.stored after),
-        fun _ => region_update regions ?_⟩
-      intro key
-      rw [slots]
-      apply key.replace
-      rw [source_slot (ElementLoan.held closed),Asset.some,Asset.some]
-      cases n with
-      | slice => contradiction
-      | buffer _ =>
-        obtain ⟨_,_,_,rfl,_,rfl⟩ := ElementLoan.buffer_restored read
-        rw [buffer_quota key ok.2.1 ok.2.2 before,buffer_quota key ok.2.1 ok.2.2 after]
-      | place _ =>
-        rw [inline_zero key (represents ok.2.1) ok.2.2 before,inline_zero key (represents ok.2.1) ok.2.2 after]
-      | fixed len shape =>
-        let array := ObjectShape.array len (shape.getD (.scalar t))
-        have spec : array.describes rs (.array len t) := by
-          simpa [array,ObjectShape.describes,LoanExtent.element] using ok.2.1
-        have plain : array.plain := by simpa [array,ObjectShape.plain,LoanExtent.element] using ok.2.2
-        rw [inline_zero key (represents spec) plain before,inline_zero key (represents spec) plain after]
     case' beginPrefix | openPrefix | closePrefix | pushPrefix | popPrefix =>
       split at check <;> try contradiction
       split at check <;> cases check

@@ -69,7 +69,7 @@ def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
     some "reserved call literal name in procedure"
   else if b.discards && reserved ("unused result ".isPrefixOf ·) then
     some "reserved discarded result name in procedure"
-  else if b.viewInputs && reserved (fun n => "octet loan ".isPrefixOf n || "element loan ".isPrefixOf n) then
+  else if b.viewInputs && reserved ("element loan ".isPrefixOf ·) then
     some "reserved call loan name in procedure"
   else none
 

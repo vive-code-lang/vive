@@ -22,7 +22,7 @@ def focus (g : Env) (op : Op) : Env :=
 
 private theorem focused_updates (g : Env) (op : Op) : updates (focus g op) f op b = updates g f op b := by
   cases op <;> try rfl
-  case object sub | bank sub => cases sub <;> rfl
+  case bank sub => cases sub <;> rfl
   case call n ts args ws =>
     dsimp only [updates,focus,name?,Option.bind]
     cases g.callee n <;> rfl

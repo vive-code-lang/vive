@@ -52,7 +52,7 @@ abbrev WindowShape (ctx : Scope) (dst src : Nat) (l : ObjectShape.Opening) :=
 theorem Ready.window (st : Ready ctx f base m s c) (shape : WindowShape ctx dst src l)
     (ran : runOp policy s m (.object (.view dst src i n l)) = .ok out)
     (kept : Carries dst c vals) : Ready ctx f base out.mem out.slots vals ∧ Confined (other f) m out.mem := by
-  have mem : out.mem = m := Interleaving.Objects.observed ran rfl rfl (by simp)
+  have mem : out.mem = m := Interleaving.Objects.observed ran (by simp)
   rw [mem]
   refine ⟨?_,.refl⟩
   rcases Interleaving.Objects.openedRange ran with nop | ⟨v,next,read,e,reg,lo,hi⟩

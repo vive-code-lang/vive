@@ -26,6 +26,7 @@ theorem State.advance (h : State g s) (forms : RecordForms g.records) (tags : Ty
   cases op
   case destination => exact h.destination shape backing ran
   case object => exact h.objects shape ran
+  case restore => exact h.restored shape ran
   case host => exact h.host forms shape ran
   case scalar =>
     obtain ⟨v,result,done⟩ := Result.bind_ok ran
@@ -49,7 +50,6 @@ theorem State.advance (h : State g s) (forms : RecordForms g.records) (tags : Ty
       simp only [pure_bind] at next
       split at next <;> cases next <;> first | exact h.values | exact h.values.clear _
   case endLoans => cases ran; exact h.values.remove _
-  case returnOctets => exact h.octets shape ran
   case pack => exact h.pack shape ran
   case unpack => exact h.unpack shape ran
   case inject => exact h.inject forms tags shape ran
@@ -89,6 +89,8 @@ theorem State.advance (h : State g s) (forms : RecordForms g.records) (tags : Ty
     | rw [shape.1] at relevant_; contradiction
     | rw [shape.2.1] at relevant_; contradiction
     | rw [view shape.2.1] at relevant_; contradiction
-    | rw [view (Typed.byte_of_lends shape)] at relevant_; contradiction
+    | have kind := (Ty.elementLoan_spec shape).2.1
+      generalize g.ty _ = ty at relevant_ kind
+      cases ty <;> contradiction
 
 end ViveProofs.Execution.Domains

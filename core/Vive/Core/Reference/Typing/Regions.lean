@@ -38,9 +38,10 @@ private theorem isolated {v : ByteView} (h : Regions r source m) (input : r.text
     case immutable => simp [key]
     rw [place] at allowed
     exact (h.ordinary _).mp allowed v input
-  have safe : ∀ i a b target, op = .returnOctets i a b → readByteView s i = .ok target → target.region ≠ v.region := by
-    rintro i a b target rfl read
-    exact apart (byte_layout (byte_of_lends shape.1)) read
+  have safe : ∀ i a extent elem edit target, op = .restore a i extent elem edit →
+      readByteView s i = .ok target → target.region ≠ v.region := by
+    rintro i a n elem edit target rfl read
+    exact apart (window_layout (Ty.elementLoan_spec shape.1).2.1) read
   by_cases store : ∃ d i y l, op = .byteStore d i y l
   · obtain ⟨_, _, _, _, rfl⟩ := store
     obtain ⟨view, read, bound⟩ := Interleaving.observed_store ran
@@ -64,14 +65,8 @@ private theorem isolated {v : ByteView} (h : Regions r source m) (input : r.text
       obtain ⟨_, _, finish⟩ := Result.bind_ok done
       cases finish
       exact ByteRegion.set_other diff.symm _
-    cases obj
-    · exact Reference.Backing.lent_kept ran valid
-    · apply Reference.Backing.restored_kept ran _ valid
-      intro _ read
-      exact apart (window_layout (Ty.elementLoan_spec shape.1).2.1) read
-    all_goals
-      rw [Interleaving.Objects.observed ran rfl rfl (fun _ _ _ _ eq => write ⟨_, _, _, _, eq⟩)]
-      exact ⟨valid, rfl⟩
+    rw [Interleaving.Objects.observed ran (fun _ _ _ _ eq => write ⟨_, _, _, _, eq⟩)]
+    exact ⟨valid, rfl⟩
   exact Reference.Backing.unchanged ran (fun _ eq => object ⟨_, eq⟩)
     (fun _ _ _ _ eq => store ⟨_, _, _, _, eq⟩) safe valid
 

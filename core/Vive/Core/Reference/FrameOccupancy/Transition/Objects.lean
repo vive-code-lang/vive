@@ -61,9 +61,9 @@ def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opt
       if disposable rs a[dst]! ∧ disposable rs a[src]! ∧ (a[src]!.kind = some .bytes ∨ a[src]!.kind = some .span) then
         some {yes := a.set! dst a[src]!}
       else none
-  | .object (.lend dst ..) =>
+  | .lend dst .. =>
     if disposable rs a[dst]! then some {yes := a.set! dst .bytes} else none
-  | .object (.restore dst _ n t edit) =>
+  | .restore dst _ n t edit =>
     let target := layout rs (n.sourceType t)
     let shape := n.element t
     if !edit then some {yes := a}

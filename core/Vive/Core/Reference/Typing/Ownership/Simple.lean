@@ -39,16 +39,16 @@ theorem Realizes.write_bound (h : Realizes g f s) (types : HasOperands g op) (po
   h.width.symm ▸ types.2.1 _ port
 
 theorem Realizes.free_write (h : Realizes g f s) (perm : Discards g) (reads : Reads g f op)
-    (port : written op i) (normal : restoresOctets op = false) (a : Asset) : a.slot s[i]! = 0 :=
+    (port : written op i) (normal : restoresLoan op = false) (a : Asset) : a.slot s[i]! = 0 :=
   h.overwrite perm (reads.2.1 _ port).1 normal a
 
 theorem Realizes.room (h : Realizes g f s) (perm : Discards g) (types : HasOperands g op) (reads : Reads g f op)
-    (port : written op i) (normal : restoresOctets op = false) : Room s i :=
+    (port : written op i) (normal : restoresLoan op = false) : Room s i :=
   ⟨h.size.symm ▸ h.write_bound types port, h.free_write perm reads port normal⟩
 
 theorem storage_write (perm : Discards g) (types : HasOperands g op)
     (reads : Reads g f op) (port : written op i) (owns : ¬ Inert g.records (g.ty i))
-    (normal : restoresOctets op = false) : disposable g.records (row g f)[i]! := by
+    (normal : restoresLoan op = false) : disposable g.records (row g f)[i]! := by
   have allowed := (reads.2.1 _ port).1
   simp only [Access,normal,Bool.false_eq_true,↓reduceIte] at allowed
   rcases allowed.2 with (free | empty) | ⟨_,old⟩
@@ -88,7 +88,7 @@ theorem Realizes.simple_cost (h : Realizes g f s) (perm : Discards g) (types : H
     row_disposable (h.write_bound types port) (by rw [ty]; rfl)
   have bytes {i} (port : written op i) (ty : (g.ty i).isByteView) : disposable g.records (row g f)[i]! :=
     row_disposable (h.write_bound types port) (by rw [byte_layout ty]; rfl)
-  have owner {i} (port : written op i) (ty : g.ty i = .owner) (norm : restoresOctets op = false) :
+  have owner {i} (port : written op i) (ty : g.ty i = .owner) (norm : restoresLoan op = false) :
       disposable g.records (row g f)[i]! := storage_write perm types reads port (by rw [ty]; exact owned_asset) norm
   have seen := @Realizes.facts Resources.unrestricted _ _ _ #[] h.forget
   have shape := types.1
@@ -122,7 +122,6 @@ theorem Realizes.simple_cost (h : Realizes g f s) (perm : Discards g) (types : H
     apply bytes _ shape.2.1
     obtain ⟨_,_,_,_,series⟩ := w
     cases series <;> write_port <;> simp [Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run]
-  case lendOctets => exact bytes (by write_port) (byte_of_lends shape)
   all_goals first | exact word (by write_port) shape | exact word (by write_port) shape.1
 
 end Vive.Core.Reference.Typed

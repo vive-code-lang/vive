@@ -35,49 +35,30 @@ private theorem lend (width : s.size = q.decl.slots.length) (held : Holds q s be
     rw [apart unique added,selected,←keep,same.locals]
     simpa [claim,fresh,ByteRegion.stored?,←len] using initial.push data
 
-/-- The raw return selects an outstanding materialization of its
-    actual source. Its final bytes have the same initialized extent. -/
-def Recovered (q : CheckedProc) (s : Slots) (m : Memory) (i : Nat) (edit : Bool) (out : Effect) :=
-  ∃ v parent original bytes value, Lent q s i v parent original ∧ (store m).held v.region = some bytes ∧
-    bytes.size = original.size ∧ Restoration bytes edit parent value ∧ Contents parent original ∧
-    out.slots = s.set! (source q i) (some value) ∧ Reclaimed m out.mem v.region
-
-theorem recovered (octets : elements? q i = none) (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
-    (on : i ∈ before) (initial : Inventory base m (locals q s before))
-    (ran : runOp policy s m (.returnOctets i root edit) = .ok out) : Recovered q s m i edit out := by
-  obtain ⟨v,parent,original,lent⟩ := held i on
-  obtain ⟨data,read,eq⟩ := lent.backed initial unique on
-  obtain ⟨⟨value,n⟩,returned,done⟩ := Result.bind_ok ran
-  cases done
-  have loan : readByteView s i = .ok v := readByteView_iff.mpr lent.descriptor
-  change (store m).held v.region = some data at read
-  obtain ⟨storage,retired⟩ := returned_exact initial.packed read loan (same ▸ liveAt_iff.mpr lent.source) returned
-  exact ⟨v,parent,original,data,value,lent,read,eq.trans lent.length.symm,storage,by simpa [Snapshot,octets] using lent.snapshot,by rw [same],retired⟩
-
 /-- The updated array or buffer is decoded from the complete region
     before retirement. Read-only loans leave the original slots alone. -/
-def RecoveredElements (q : CheckedProc) (s : Slots) (m : Memory) (i : Nat) (count : LoanExtent) (elem : Ty)
+def Recovered (q : CheckedProc) (s : Slots) (m : Memory) (i : Nat) (count : LoanExtent) (elem : Ty)
     (edit : Bool) (out : Effect) :=
   ∃ v parent original data, Lent q s i v parent original ∧ (store m).held v.region = some data ∧
       data.size = original.size ∧ Reclaimed m out.mem v.region ∧
       (if edit then ∃ item, ElementLoan.restore count elem data parent = some item ∧
         out.slots = s.set! (source q i) (some item) else out.slots = s)
 
-theorem recoveredElements (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
+theorem recovered (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
     (on : i ∈ before) (initial : Inventory base m (locals q s before))
-    (ran : runOp policy s m (.object (.restore root i count elem edit)) = .ok out) :
-    RecoveredElements q s m i count elem edit out := by
+    (ran : runOp policy s m (.restore root i count elem edit) = .ok out) :
+    Recovered q s m i count elem edit out := by
   obtain ⟨v,parent,original,lent⟩ := held i on
   obtain ⟨data,read,eq⟩ := lent.backed initial unique on
   change (store m).held v.region = some data at read
   obtain ⟨_,closed,_,stored⟩ := ElementLoan.restored ran
   have loan : readByteView s i = .ok v := readByteView_iff.mpr lent.descriptor
-  obtain ⟨_,retired⟩ := returned_exact initial.packed read loan (same ▸ liveAt_iff.mpr lent.source) closed
+  have retired := returned_exact initial.packed read loan closed
   refine ⟨_,_,_,_,lent,read,eq.trans lent.length.symm,retired,?_⟩
   cases edit
   · exact stored
   · obtain ⟨w,item,at_,decoded,published⟩ := stored
-    cases Except.ok.inj ((ElementLoan.held closed).symm.trans (same ▸ liveAt_iff.mpr lent.source))
+    cases Except.ok.inj (closed.held.symm.trans (same ▸ liveAt_iff.mpr lent.source))
     cases Except.ok.inj (at_.symm.trans loan)
     obtain ⟨_,stored⟩ := lent.stored
     have ext : v.external := by rw [ByteView.external,stored]; rfl
@@ -112,15 +93,6 @@ theorem primitive (width : s.size = q.decl.slots.length) (held : Holds q s befor
   split at ordinary
   · obtain ⟨check,other⟩ := Bool.and_eq_true_iff.mp law
     obtain ⟨kind,start⟩ := of_decide_eq_true check
-    obtain ⟨parent,data,at_,payload,eq⟩ := issue ran
-    exact lend width held initial next start (preserve other ran) at_
-      (by simpa [Snapshot,kind] using payload) _ rfl rfl (by simp [physical,kind]) eq
-  · obtain ⟨check,other⟩ := Bool.and_eq_true_iff.mp law
-    obtain ⟨kind,src,_,on,rest⟩ := of_decide_eq_true check
-    obtain ⟨_,_,_,_,_,lent,_,_,_,_,_,gone⟩ := recovered kind src held prior on initial ran
-    exact retire held initial prior (preserve other ran) on rest lent gone
-  · obtain ⟨check,other⟩ := Bool.and_eq_true_iff.mp law
-    obtain ⟨kind,start⟩ := of_decide_eq_true check
     obtain ⟨parent,len,items,at_,payload,eq⟩ := ElementLoan.lent ran
     refine lend width held initial next start (preserve other ran) (FrameOccupancy.Composition.source_slot at_)
       (by rw [Snapshot,kind]; exact ⟨len,items,payload,rfl⟩) _ rfl rfl ?_ eq
@@ -128,7 +100,7 @@ theorem primitive (width : s.size = q.decl.slots.length) (held : Holds q s befor
     simp [physical,kind,ObjectShape.layout,ByteArray.size]
   · obtain ⟨check,other⟩ := Bool.and_eq_true_iff.mp law
     obtain ⟨_,src,_,on,rest⟩ := of_decide_eq_true check
-    obtain ⟨_,_,_,_,lent,_,_,gone,_⟩ := recoveredElements src held prior on initial ran
+    obtain ⟨_,_,_,_,lent,_,_,gone,_⟩ := recovered src held prior on initial ran
     exact retire held initial prior (preserve other ran) on rest lent gone
   · contradiction
 

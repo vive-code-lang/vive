@@ -14,10 +14,10 @@ def code (prepare append copy : String) : List Instr :=
    .step (.cmp .le (.reg 1) (.reg 5)) 3 13,.step (.set 3 (.reg 5)) 4 4,
    .step (.len 6 0) 5 5,.step (.cmp .lt (.reg 6) (.reg 5)) 6 9,
    .step (.call prepare [] [0,1,3] []) 7 13,.step (.call append [] [0,2] []) 8 13,.jump 12,
-   .step (.len 7 2) 10 10,.step (.lendOctets 9 0) 11 11,
+   .step (.len 7 2) 10 10,.step (.lend 9 0 (.buffer (.scalar .octet)) .octet) 11 11,
    .step (.call copy [] [2,9,8] [window]) 15 17,.ret true,.ret false,
-   .step (.endLoans [9]) 12 12,.step (.returnOctets 9 0 true) 14 14,
-   .step (.endLoans [9]) 13 13,.step (.returnOctets 9 0 true) 16 16]
+   .step (.endLoans [9]) 12 12,.step (.restore 0 9 (.buffer (.scalar .octet)) .octet true) 14 14,
+   .step (.endLoans [9]) 13 13,.step (.restore 0 9 (.buffer (.scalar .octet)) .octet true) 16 16]
 
 structure Writes (p : Checked) (q : CheckedProc) where
   prepare : Worker p (Collection.Dense.Batch.Prepare.Prepares p)

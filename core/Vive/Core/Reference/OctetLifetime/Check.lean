@@ -7,8 +7,8 @@ namespace Vive.Core.Reference.OctetLifetime
 
 private def reason (q : CheckedProc) (live : List Nat) : Instr → String
   | .ret _ => s!"outstanding octet loans on ordinary return: {live.map fun i => q.decl.slots[i]!.name}"
-  | .step (.lendOctets i s) .. | .step (.object (.lend i s ..)) .. => s!"unresolved lifetime of '{q.decl.slots[i]!.name}' materialized from '{q.decl.slots[s]!.name}'"
-  | .step (.returnOctets i s _) .. | .step (.object (.restore s i ..)) .. => s!"unresolved restoration of '{q.decl.slots[s]!.name}' from '{q.decl.slots[i]!.name}'"
+  | .step (.lend i s ..) .. => s!"unresolved lifetime of '{q.decl.slots[i]!.name}' materialized from '{q.decl.slots[s]!.name}'"
+  | .step (.restore s i ..) .. => s!"unresolved restoration of '{q.decl.slots[s]!.name}' from '{q.decl.slots[i]!.name}'"
   | .step (.call name ..) .. => s!"unresolved descriptors or outstanding loans across call to '{name}'"
   | .step .joinStart .. => "unresolved descriptors or outstanding loans across worker transfer"
   | _ => "unresolved descriptor, parent or live set of a temporary octet loan"

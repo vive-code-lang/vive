@@ -89,7 +89,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let extent := match parent with
         | .array count _ => LoanExtent.fixed count none
         | _ => .slice
-      Object.render e pc (.lend dst src extent .octet) yes no
+      Object.lend e dst src extent yes
     | .table dst _ rows =>
       if (e.tableSize? dst).isSome then return edges.success (ByteTable.init (r dst) (rows.map e.place))
       let name := byteTableName pc
@@ -134,8 +134,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .countZeros side i x => return e.countZeros pc edges side i x
   | .bin f i x y => return e.wordBinary pc edges f i x y arithmetic
   | .divmod q rem x y => return e.divide pc edges q rem x y arithmetic
-  | .clear _ | .endLoans _ | .returnOctets .. => return go yes
-  | .lendOctets dst src => Object.render e pc (.lend dst src (.buffer (.scalar .octet)) .octet) yes no
+  | .clear _ | .endLoans _ | .restore .. => return go yes
+  | .lend dst src extent _ => Object.lend e dst src extent yes
   | .bank op =>
     match op with
     | .save i value => return edges.success s!"vv_rt_save({e.bank i}, {a value});"

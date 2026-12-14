@@ -58,7 +58,7 @@ private theorem rawRetains (allowed : sameSlot op = true) (raw : runOp policy ss
     · obtain ⟨_,_,last⟩ := Result.bind_ok done
       obtain ⟨_,_,finish⟩ := Result.bind_ok last
       cases finish; exact .same _
-  case lendOctets | slen | scap =>
+  case lend | slen | scap =>
     obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
     cases done
     exact .set (by simp [Grows])

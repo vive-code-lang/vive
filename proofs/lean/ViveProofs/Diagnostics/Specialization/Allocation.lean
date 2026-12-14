@@ -15,8 +15,6 @@ private theorem transfer (slots : Array Slot) (loc : String) (op : Op) :
 
 private theorem release (made : Loans.Release plan site item) : raw item.2 ≠ ["fault"] := by
   cases made <;> simp [raw,Loans.endLine,Loans.returnLine,Line.words,Vive.Source.Instruction.words]
-  unfold Check.LoanLiveness.restoreName
-  split <;> simp
 
 private theorem moved (shape : FaultOrCall ins) : FaultOrCall (action ins) := by
   cases shape with

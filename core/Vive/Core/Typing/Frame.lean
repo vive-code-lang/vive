@@ -183,7 +183,7 @@ def partitioned (g : Env) : Op → Bool
   | .pack a ids | .unpack a ids => Check.partition g.slot a ids
   | _ => false
 
-def restoresOctets (op : Op) := op matches .returnOctets .. | .object (.restore ..)
+def restoresLoan (op : Op) := op matches .restore ..
 
 def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
   let live := Holds f i true
@@ -197,7 +197,7 @@ def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
   | .update => live ∧ Available f i scopedRead
   | .take => live ∧ (inPlace ∨ Available f i)
   | .write =>
-    if restoresOctets op then live
+    if restoresLoan op then live
     else (inPlace ∨ Available f i) ∧ (new ∨ (inPlace ∧ (f[i]? matches some (.partitioned ..))))
   | .clear => (op matches .endLoans _) ∨ (forgettable (g.slot i) ∧ Available f i)
   | .actual => True
@@ -212,7 +212,7 @@ def CanBorrow (f : Frame) (root : Roots) : Prop :=
 instance : Decidable (CanBorrow f root) := by unfold CanBorrow; split <;> infer_instance
 
 def ExclusiveReads (g : Env) (f : Frame) (op : Op) : Prop :=
-  restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
+  restoresLoan op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
     ∀ a ∈ (operands op).1, (a.1 matches .read | .update | .address | .actual) → a.2 ∈ h.1.parents → op.projectsApart a.2 h.1
 
 /-- A place that may change must be available and disjoint from the
@@ -266,7 +266,7 @@ def loanSource (op : Op) (ty : Ty := .word) : Option Roots := match op with
   | .host (.get _ a _) => if ty == .bytes then some (.exact a none) else none
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
   | .object (.reborrow _ a)
-  | .object (.lend _ a ..) | .object (.view _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
+  | .lend _ a .. | .object (.view _ a ..) | .caseOf a _ _ true => some (.exact a none)
   | .object (.project _ a _ pr) => some (.exact a (some (.range pr.range)))
   | .borrow _ a path => some (.exact a path.loanField)
   | .openWindow w => some (.exact w.source none)
@@ -312,7 +312,7 @@ def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState
   match op with
   | .call name _ args _ =>
     callWrites g ((g.callee name).getD default) args ok
-  | .returnOctets .. | .object (.restore ..) => []
+  | .restore .. => []
   | .bank .cleanup => if ok then ((List.range f.size).filter (cleanSlot g)).map (·,.vacant) else []
   | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
     match role with
@@ -375,7 +375,6 @@ private theorem taken_eq (fit : Fits g a b) : takeState g a op = takeState g b o
 theorem Fits.writes (fit : Fits g a b) : updates g a op ok = updates g b op ok := by
   unfold updates
   split
-  · rfl
   · rfl
   · rfl
   · rw [fit.1,fit.2.1]

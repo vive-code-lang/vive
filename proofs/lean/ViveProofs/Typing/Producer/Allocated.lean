@@ -36,7 +36,7 @@ def mutable : Op → Option Nat
 structure Preserved (op mapped : Op) : Prop where
   popped : popped mapped = popped op
   mutable : mutable mapped = mutable op
-  restores : restoresOctets mapped = restoresOctets op
+  restores : restoresLoan mapped = restoresLoan op
   standard : standard mapped = standard op
   grouped : grouped mapped = grouped op
   guarded {ty} : Check.Flow.AccessFacts.guard ty mapped = Check.Flow.AccessFacts.guard ty op
@@ -58,7 +58,7 @@ theorem popped_eq (r : ReadMap) (op : Op) : popped (r.operation op) = popped op 
 theorem mutable_eq (r : ReadMap) (op : Op) : mutable (r.operation op) = mutable op :=
   (preserved r op).mutable
 
-theorem restore (op : Op) (r : ReadMap) : restoresOctets (r.operation op) = restoresOctets op :=
+theorem restore (op : Op) (r : ReadMap) : restoresLoan (r.operation op) = restoresLoan op :=
   (preserved r op).restores
 
 theorem standard_eq (op : Op) (r : ReadMap) : standard (r.operation op) = standard op :=
@@ -129,7 +129,7 @@ theorem slots (op : Op) (r : ReadMap) :
 
 theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (h : Queries c f op)
     (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
-    (duty : Obligations g f (r.operation op)) (plain : restoresOctets op = false)
+    (duty : Obligations g f (r.operation op)) (plain : restoresLoan op = false)
     (roots : Sources g f (r.operation op)) (reuse : Reuse c g) (width : f.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
     (guards : Guarded g (r.operation op)) (sep : Separates g f (r.operation op)) :
@@ -197,8 +197,8 @@ theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.oper
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
     (guards : Guarded g (r.operation op)) (apart : Separates g f (r.operation op))
     (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Reads g f (r.operation op) := by
-  have plain : restoresOctets op = false := by
-    unfold restoresOctets
+  have plain : restoresLoan op = false := by
+    unfold restoresLoan
     split <;> first | contradiction | rfl
   have enough (queried : Queries c f op) (duties_ : Obligations g f (r.operation op)) :=
     mapped ok queried r s w duties_ plain (roots.sources r ok) reuse width ty types guards apart

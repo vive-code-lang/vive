@@ -20,7 +20,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
     | .move src dst | .exchange src _ dst | .compactOpen dst src _ => some [src,dst]
     | .put src dst | .take src dst | .sput src _ dst | .stake src _ dst | .smove src _ dst _
     | .cellStorage dst src _ | .exchangeField src _ _ dst => some (if ok then [src,dst] else [])
-    | .lendOctets d _ | .returnOctets _ d _ => some [d]
+    | .lend d .. | .restore d .. => some [d]
     | .endLoans fields => some fields
     | .openWindow ⟨d,_,_,_,_⟩ => some (if ok then [d] else [])
     | .caseOf src _ fields borrowed => some (if ok then (if borrowed then fields else src :: fields) else [])

@@ -17,8 +17,9 @@ variable {c : Carrier} {start s : Slots} {q : CheckedProc} {pc : Nat}
 
 def route (c : Carrier) (q : CheckedProc) : Grants.Route :=
   let ty := (Check.slotAt q.decl c.owner).ty
-  let shared := ty.sharesOctets (Check.slotAt q.decl c.parent).ty
-  ⟨⟨c.owner,{},c.owner⟩,c.parent,if shared then .shared else .dense⟩
+  let target := (Check.slotAt q.decl c.parent).ty
+  let grant := if ty.sharesOctets target then none else ty.elementLoan? target []
+  ⟨⟨c.owner,{},c.owner⟩,c.parent,grant.elim .shared (fun (n,t) => .elements n t)⟩
 
 def Issued (c : Carrier) (g : Checked) (q : CheckedProc) (policy : RunPolicy) (start s : Slots)
     (log : List Event) (view : ByteView) :=

@@ -48,8 +48,8 @@ end" | return false
   let inject (p : Program) := {p with procs := p.procs.map fun d =>
     {d with body := d.body.map fun line =>
       match line.words with
-      | ["set","result","1"] => {line with content := ["lend octets","view","data"]}
-      | ["set","result","2"] => {line with content := ["return octets","view","data"]}
+      | ["set","result","1"] => {line with content := ["lend elements","view","data"]}
+      | ["set","result","2"] => {line with content := ["return elements","view","data"]}
       | _ => line}}
   return !(Vive.Compiler.check [src] (pure ∘ inject)).isOk
 

@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Operands
-import Vive.Core.Reference.RegionStore
 import Vive.Core.Reference.ObjectCodec.Carrier
 import Vive.Core.ByteLayout
 import Vive.Core.IndexedBuffer.Operations
 
-/-! Evaluate byte and object views, including loan creation and restoration. -/
+/-! Evaluate byte and object access through views. -/
 namespace Vive.Core.Reference
 
 def equalInteger : Value → Value → Bool
@@ -87,26 +86,6 @@ def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Effect := 
     | _, _ => slots
   return ⟨ok,frame,mem⟩
 
-/-- Model values store octets in a typed vector. While borrowed, the byte
-    region is authoritative. Native views point into that vector directly. -/
-def lendOctets (slots : Slots) (mem : Memory) (root : Nat) : Result (ByteView × Memory) := do
-  let cells ← match ← liveAt slots root with
-    | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
-    | .slice xs first stop => pure (xs.toSubarray first stop)
-    | _ => throw "reference: expected dense octets"
-  let data ← cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size)
-  return (⟨mem.regions.size, 0, data.size⟩,{mem with regions := mem.regions.push data})
-
-def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) :
-    Result (Value × Memory) := do
-  let view ← readByteView slots loan
-  let value ← liveAt slots root
-  let restored ← if !edit then pure value else do
-    let .buffer cap _ := value | throw "reference: expected an exclusive buffer"
-    pure (.buffer cap (mem.regions[view.region]!.data.map Value.octet))
-  let some region := view.region.stored? | return (value,mem)
-  return (restored,reclaimRegion mem region)
-
 /-- Raw object windows share the byte region. Readers decode a fresh value
     and check every restricted field before publishing it. -/
 def readObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat) : Option Value := do
@@ -156,47 +135,6 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
 
-/-- The payload of a shared slice excludes the rest of its backing array. -/
-def ElementLoan.payload : LoanExtent → Value → Result (Nat × Value)
-  | .place _, value => pure (1,.record [value.referent])
-  | .fixed n _, value => pure (n,value.referent)
-  | .slice, .slice xs first stop =>
-    let cells := xs.extract first stop
-    pure (cells.size,.record cells.toList)
-  | .slice, _ => throw "reference: expected a slice"
-  | .buffer _, .buffer _ xs => pure (xs.size,.record xs.toList)
-  | .buffer _, _ => throw "reference: expected a buffer"
-
-/-- Native borrows initialized elements directly. Reference represents
-    their bytes in a fresh region with a descriptor measured in elements. -/
-def lendElements (slots : Slots) (mem : Memory) (root : Nat) (extent : LoanExtent) (elem : Ty) : Result (ByteView × Memory) := do
-  let value ← liveAt slots root
-  let (count,items) ← ElementLoan.payload extent value
-  let shape := ObjectShape.array count (extent.element elem)
-  let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items
-  return (⟨mem.regions.size, 0, count⟩, {mem with regions := mem.regions.push data})
-
-/-- Restore only initialized elements, retaining the original buffer capacity. -/
-def ElementLoan.restore (extent : LoanExtent) (elem : Ty) (data : ByteArray) (value : Value) : Option Value :=
-  match extent with
-  | .place shape => readObject shape data 0
-  | .fixed n shape => readObject (.array n (shape.getD (.scalar elem))) data 0
-  | .slice => none
-  | .buffer shape => do
-    let .buffer cap xs := value | none
-    let .record ys ← readObject (.array xs.size shape) data 0 | none
-    return .buffer cap ys.toArray
-
-def returnElements (slots : Slots) (mem : Memory) (loan root : Nat) (extent : LoanExtent) (elem : Ty) (edit : Bool) :
-    Result (Value × Memory) := do
-  let (value,after) ← returnOctets slots mem loan root false
-  if !edit then return (value,after)
-  let view ← readByteView slots loan
-  if !view.external then return (value,after)
-  let some updated := ElementLoan.restore extent elem mem.regions[view.region]! value
-    | throw "reference: invalid element loan restoration"
-  return (updated,after)
-
 /-- Keep a descriptor's range. For resident storage, lend only the live elements. -/
 def Value.whole (v : Value) : Value :=
   match v.referent with
@@ -212,12 +150,6 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
   let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
   match op with
   | .reborrow dst src => return publish dst (← liveAt slots src).whole
-  | .lend view root count elem =>
-    let (v,updated) ← lendElements slots mem root count elem
-    return ⟨true,slots.set! view (some (.byteView v)),updated⟩
-  | .restore root view count elem edit =>
-    let (v,updated) ← returnElements slots mem view root count elem edit
-    return ⟨true,slots.set! root (some v),updated⟩
   | .beginPrefix dst _ => return publish dst (.record [])
   | .openPrefix dst src _ =>
     let v ← liveAt slots src

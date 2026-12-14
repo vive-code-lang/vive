@@ -34,7 +34,7 @@ theorem simple (roots : Unbound c) (fixed : Edits.repeated op = false) (apart : 
   case move.h | cellTake.h => exact Array.setIfInBounds_comm _ _ apart
   case divmod.h | destination.fill.h => exact Edits.set_same_comm _ _ _ _
   all_goals try rfl
-  all_goals dsimp only [run,Typing.restoresOctets,creates,Typing.loanSource,HostView.Operation.destination]
+  all_goals dsimp only [run,Typing.restoresLoan,creates,Typing.loanSource,HostView.Operation.destination]
   all_goals try simp only [Bool.false_eq_true,↓reduceIte,Typing.changes_get,Typing.changes_table,
     Typing.changes_fromWords,Typing.changes_openScalar,Typing.changes_scalar,Typing.changes_window]
   all_goals repeat' first | rfl | apply Edits.out | apply Edits.failed | apply Edits.with_result; intro _ _ | split | contradiction

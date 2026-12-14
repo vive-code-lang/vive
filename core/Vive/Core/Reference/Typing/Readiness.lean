@@ -37,8 +37,8 @@ theorem ready (forms : (op matches .host .. | .caseOf ..) → RecordForms g.reco
   case destination => exact destination_inputs types reads
   case host => exact host_inputs (forms rfl) types reads text_
   case object => exact .inr (.inl (object_inputs types reads))
-  case lendOctets => exact .inr (.inl (lend_inputs types reads))
-  case returnOctets => exact .inr (.inl (loan_inputs types reads))
+  case lend => exact .inr (.inl (lend_inputs types reads))
+  case restore => exact .inr (.inl (loan_inputs types reads))
   case equalViews => exact .inr (.inl (equal_views types reads))
   case openWindow => exact .inr (.inl (series_inputs types reads))
   all_goals

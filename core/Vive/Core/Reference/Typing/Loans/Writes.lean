@@ -18,23 +18,16 @@ def Avoids (i : Nat) (op : Op) :=
 
 private theorem missing {ids : List Nat} (ok : ∀ j ∈ ids, j ≠ i) : i ∉ ids := fun h => ok i h rfl
 
-private theorem immutable (ran : runOp policy s m (.returnOctets v src false) = .ok out) : out.slots = s := by
-  obtain ⟨⟨value,_⟩,read,done⟩ := Result.bind_ok ran
-  cases done
-  exact (ElementLoan.readonly read).1
-
 theorem physical (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok out) :
     out.slots[i]? = s[i]? := by
   cases op <;> try contradiction
   case' destination op | object op | host op => cases op
   case' borrow _ _ p => obtain ⟨b,fs⟩ := p; cases b
   case' caseOf _ _ _ borrow => cases borrow
-  case' object.restore _ _ _ _ edit =>
+  case' restore _ _ _ _ edit =>
     cases edit
     · obtain ⟨_,_,_,same⟩ := ElementLoan.restored ran
       rw [show out.slots = s from same]
-  case' returnOctets _ _ edit =>
-    cases edit <;> try rw [immutable ran]
   case' scalar _ expr => cases expr
   case' openWindow w => obtain ⟨d,src,x,n,series⟩ := w; cases series
   case boolEq =>

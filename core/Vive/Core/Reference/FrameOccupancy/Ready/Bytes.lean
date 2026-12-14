@@ -15,8 +15,12 @@ instance (row series) : Decidable (SeriesOperands row series) := by
   cases series <;> unfold SeriesOperands <;> infer_instance
 
 def ByteOperands (row : Facts) : Op → Prop
-  | .lendOctets _ src => lends row src
-  | .returnOctets loan src edit => returnsLoan row loan src edit
+  | .restore root view extent elem edit =>
+    (row[view]!.fits .bytes ∧ row[root]!.present = some true) ∧ (extent.element elem).plain ∧
+      (extent = .slice → edit = false) ∧ ((extent matches .buffer _) → row[root]!.fits (.buffer elem))
+  | .lend _ src extent elem =>
+    row[src]!.present = some true ∧ (extent = .slice → row[src]!.fits (.slice elem)) ∧
+      ((extent matches .buffer _) → row[src]!.fits (.buffer elem))
   | .equalViews _ left right => compares row left right
   | .object op => ObjectOperands row op
   | .byteLoad _ src i _ => row[src]!.fits .bytes ∧ WordOperand row i
@@ -52,14 +56,45 @@ private theorem octets {cells : Array Value} (typed : ∀ v ∈ cells, Shaped rs
 theorem Matches.runsBytes (seen : Matches rs args row s) (ok : ByteOperands row op) :
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction
-  case lendOctets =>
-    obtain ⟨⟨_,_⟩,ran⟩ := seen.loan (m := m) ok
-    simp only [runOp,ran,bind,Except.bind]
-    exact ⟨_,rfl⟩
-  case returnOctets =>
-    obtain ⟨⟨_,_⟩,ran⟩ := seen.closeLoan (m := m) ok
-    simp only [runOp,ran,bind,Except.bind]
-    exact ⟨_,rfl⟩
+  case lend dst src extent elem =>
+    cases extent with
+    | fixed _ _ | place _ =>
+      obtain ⟨_,value⟩ := seen.live ok.1
+      simp [runOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
+    | slice =>
+      obtain ⟨_,value,shape⟩ := seen.operand (ok.2.1 rfl)
+      cases shape
+      simp [runOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
+    | buffer _ =>
+      obtain ⟨_,value,shape⟩ := seen.operand (ok.2.2 rfl)
+      cases shape
+      simp [runOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
+  case restore root view n elem edit =>
+    obtain ⟨w,read⟩ := seen.byteView ok.1.1
+    obtain ⟨v,held⟩ := seen.live ok.1.2
+    cases key : w.region with
+    | immutable _ => simp [runOp,returnElements,read,held,key,bind,Except.bind,pure,Except.pure]
+    | stored r =>
+      cases edit
+      · simp [runOp,returnElements,read,held,key,bind,Except.bind,pure,Except.pure]
+      have decoded : ∃ x, ElementLoan.restore n elem m.regions[r]! v = some x := by
+        cases n with
+        | slice => exact Bool.noConfusion (ok.2.2.1 rfl)
+        | fixed len shape =>
+          obtain ⟨_,made⟩ := ObjectCodec.array_items (s := shape.getD (.scalar elem)) (n := len)
+            (data := m.regions[r]!) (off := 0) ok.2.1
+          exact ⟨_,made⟩
+        | place shape => exact Option.isSome_iff_exists.mp (ObjectCodec.plain_decodes ok.2.1)
+        | buffer shape =>
+          obtain ⟨_,src,shaped⟩ := seen.operand (ok.2.2.2 rfl)
+          cases Except.ok.inj (src.symm.trans held)
+          cases shaped with
+          | @buffer xs _ _ items =>
+            obtain ⟨_,made⟩ := ObjectCodec.array_items (s := shape) (n := xs.size)
+              (data := m.regions[r]!) (off := 0) ok.2.1
+            simp [ElementLoan.restore,made]
+      obtain ⟨_,made⟩ := decoded
+      simp [runOp,returnElements,read,held,key,made,bind,Except.bind,pure,Except.pure]
   case equalViews =>
     obtain ⟨_,ran⟩ := seen.compareViews (m := m) ok
     simp only [runOp,ran,bind,Except.bind]

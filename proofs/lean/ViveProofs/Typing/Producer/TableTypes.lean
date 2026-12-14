@@ -24,9 +24,6 @@ private theorem elsewhere (here : carrier (g.ty i)) (ty : ReadMap.Preserves g.sl
 private theorem noncarrier (h : t matches Ty.ref _) : carrier t = false := by
   cases t <;> first | rfl | contradiction
 
-private theorem lender (ok : Ty.lendsOctets t s) : carrier t = false := by
-  cases t <;> first | rfl | contradiction
-
 private theorem element_lender (h : Ty.elementLoan? t formal rs = some (n,elem)) : carrier t = false := by
   have source := (Ty.elementLoan_spec h).1
   cases n
@@ -59,21 +56,12 @@ theorem primitive_keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known 
     have h : g.ty (r.slot a) = .boolean ∧ g.ty (r.slot b) = .boolean := t.1
     change ((true && a != i) && b != i) = ((true && r.slot a != i) && r.slot b != i)
     rw [same here ty.places (j := a) (by rw [h.1]; rfl),same here ty.places (j := b) (by rw [h.2]; rfl)]
-  | returnOctets v s edit =>
+  | restore s v n elem edit =>
     cases edit <;> try contradiction
-    have h : (g.ty (r.slot s)).lendsOctets (g.ty (r.slot v)) := t.1.1
-    obtain ⟨x,y⟩ := elsewhere here ty.places (lender h)
+    have h : (g.ty (r.slot s)).elementLoan? (g.ty (r.slot v)) g.records = some (n,elem) := t.1.1
+    obtain ⟨x,y⟩ := elsewhere here ty.places (element_lender h)
     change (![s].contains i) = (![r.slot s].contains i)
     simp [Ne.symm x,Ne.symm y]
-  | object action =>
-    cases action with
-    | restore s v n elem edit =>
-      cases edit <;> try contradiction
-      have h : (g.ty (r.slot s)).elementLoan? (g.ty (r.slot v)) g.records = some (n,elem) := t.1.1
-      obtain ⟨x,y⟩ := elsewhere here ty.places (element_lender h)
-      change (![s].contains i) = (![r.slot s].contains i)
-      simp [Ne.symm x,Ne.symm y]
-    | _ => contradiction
   | relateRefs f d a b =>
     have h : (g.ty (r.slot a) matches .ref _) ∧ g.ty (r.slot a) = g.ty (r.slot b) := t.1.2
     change (![a,b,d].contains i) = (![r.slot a,r.slot b,d].contains i)

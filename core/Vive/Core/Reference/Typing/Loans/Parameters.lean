@@ -34,7 +34,7 @@ theorem consuming (sig : Signature g)
   case' caseOf _ _ _ b => cases b
   case' openWindow w => obtain ⟨_,_,_,_,series⟩ := w; cases series
   case' host h | object h | destination h => cases h
-  case' returnOctets _ _ edit | object.restore _ _ _ _ edit => cases edit
+  case' restore _ _ _ _ edit => cases edit
   all_goals
     dsimp only [mutates] at hit
     operand_facts at hit
@@ -149,22 +149,13 @@ theorem Input.avoids (given : Input g i) (sig : Signature g) (nom : ∀ r ∈ g.
       omega
     · rw [given.retain] at forget; contradiction
   case write =>
-    by_cases back : restoresOctets op
+    by_cases back : restoresLoan op
     · cases op <;> try exact Bool.false_ne_true back
-      · rename_i obj
-        cases obj <;> try exact Bool.false_ne_true back
-        rename_i edit
-        cases edit <;> operand_facts at port
-        subst i
-        have loan := given.kind
-        have owned := Ty.elementLoan_owned types.1.1 types.1.2.symm
-        rw [loan] at owned
-        contradiction
       rename_i edit
       cases edit <;> operand_facts at port
       subst i
-      have loan := given.kind
-      rw [mutable_lender types.1] at loan
+      have owned := Ty.elementLoan_owned types.1.1 types.1.2.symm
+      rw [given.kind] at owned
       contradiction
     · simp [Access,back,Holds,given.retain,orig] at permission
 

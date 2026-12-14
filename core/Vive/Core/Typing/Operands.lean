@@ -112,8 +112,6 @@ instance : Decidable (Destination g op) := by unfold Destination; split <;> infe
 
 def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .reborrow d a => (g.ty d).acceptsWholeLoan (g.ty a)
-  | .lend v a n t => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t)
-  | .restore a v n t edit => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t) ∧ edit = (g.ty v).isExclusiveView
   | .fill d a n => g.ty d = .array n (g.ty a)
   | .beginPrefix d n => Found (element (g.ty d)) fun t => g.ty d = .arrayPrefix n t
   | .openPrefix d a n | .closePrefix a d n =>
@@ -245,8 +243,8 @@ def Shape (g : Env) : Op → Prop
   | .protocol a => Protocol g a
   | .bank a => Bank g a
   | .clear _ => True
-  | .lendOctets v s => (g.ty s).lendsOctets (g.ty v)
-  | .returnOctets v s edit => (g.ty s).lendsOctets (g.ty v) ∧ (edit = true ↔ g.ty v = .mutbytes)
+  | .lend v a n t => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t)
+  | .restore a v n t edit => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t) ∧ edit = (g.ty v).isExclusiveView
   | .endLoans ids => ∀ i ∈ ids, g.caller.args.length ≤ i ∧ (g.ty i).isLoan
   | .scalar d expr => Scalar g (g.ty d) expr
   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .lookup d _ => g.ty d = .word

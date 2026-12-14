@@ -46,7 +46,7 @@ private theorem retained (op : Op)
 private theorem roles (h : Primitive op) : Roles op := by
   cases op <;> try contradiction
   case' destination arg | object arg | host arg | protocol arg | bank arg | scalar _ arg => cases arg
-  case' caseOf _ _ _ b | returnOctets _ _ b | object.restore _ _ _ _ b => cases b
+  case' caseOf _ _ _ b | restore _ _ _ _ b => cases b
   case' openWindow w => obtain ⟨a,b,c,d,s⟩ := w; cases s
   all_goals try { apply retained; rw [Traversal.operands_eq]; rfl }
   all_goals

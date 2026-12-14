@@ -5,13 +5,6 @@ import Vive.Core.TypeBindings
 /-! Call permissions for whole slots and projected byte windows. -/
 namespace Vive.Core
 
-/-- Only a dense, initialized octet sequence can back a byte descriptor.
-    A reference or slice never grants write permission. -/
-def Ty.lendsOctets : Ty → Ty → Bool
-  | .buf .octet, .bytes | .buf .octet, .mutbytes
-  | .ref (.buf .octet), .bytes | .slice .octet, .bytes => true
-  | _, _ => false
-
 /-- A shared call loan preserves the backing storage, element type and extent. -/
 def Ty.sharedView? : Ty → Option Ty
   | .mutbytes => some .bytes

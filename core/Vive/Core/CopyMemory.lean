@@ -17,7 +17,7 @@ private theorem set_other (b : ByteArray) {i j : Nat} (valid : i < b.size) (diff
     change (a.set! j x)[i]'(by simpa [Array.set!_eq_setIfInBounds] using ok) = a[i]'ok
     simpa [Array.set!_eq_setIfInBounds] using Array.getElem_setIfInBounds_ne (xs := a) (a := x) ok diff.symm
 
-private theorem write_size (b : ByteArray) (start n : Nat) (f : Nat → UInt8) :
+theorem write_size (b : ByteArray) (start n : Nat) (f : Nat → UInt8) :
     (writeBytes b start f n).size = b.size := by
   induction n <;> simp_all [writeBytes,set_size]
 

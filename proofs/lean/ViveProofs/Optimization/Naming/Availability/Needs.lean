@@ -60,7 +60,7 @@ private theorem checkedSpecial (special : ¬simple op)
   case call => exact queried (call ok)
   case pack => exact packed ok
   case unpack => exact opened ok
-  case returnOctets v i edit | object.restore i v _ _ edit =>
+  case restore i v _ _ edit =>
     simp only [Check.transfer] at ok
     split at ok <;> try contradiction
     rename_i match_

@@ -40,17 +40,17 @@ theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records
   cases op
   case destination => exact st.destination types.1 ran pass store mint
   case scalar => simpa only [pass] using st.scalar types reads ran
-  case object => exact st.objects types.1 ran pass reads fresh
+  case object | lend | restore => exact st.objects types.1 ran pass reads fresh rfl
   case host => exact st.hostSlots forms types.1 ran pass
   case pack | unpack | inject | caseOf => exact st.aggregateSlots forms tags types reads ran pass rfl
-  case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve | returnOctets =>
+  case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve =>
     exact st.collections types.1 reads ran pass rfl
   case cellNew | cellTake | cellStorage | shrinkTo | swap | reverseRange | exchange => exact st.denseSlots types.1 reads ran pass rfl
   case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copies types.1 reads ran rfl
   case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast =>
     exact st.cursor types reads ran pass rfl
   case borrow | borrowCell | openSlice | openSpan => exact st.views types reads ran pass rfl
-  all_goals first | exact st.simple types.1 reads ran pass rfl fresh | cases ran
+  all_goals first | exact st.simple types.1 reads ran pass rfl | cases ran
 
 end
 

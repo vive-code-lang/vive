@@ -9,7 +9,7 @@ open Scheduler (Activation Task World)
 def editable (d : Proc) (i : Nat) := d.slots[i]?.any (·.ty.isExclusiveView)
 
 def retires (f : CheckedProc) := f.code.toList.filterMap fun
-  | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => some i
+  | .step (.restore _ i ..) .. => some i
   | _ => none
 
 private def protectedSlots (q : CheckedProc) :=
@@ -39,14 +39,14 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
       decide (Delegates p.records q.decl child xs ∧ ∀ w ∈ ws, w.stride = width p.records child.decl w.position)
   | .openWindow w => !editable q.decl w.dst ||
       (editable q.decl w.source && width p.records q.decl w.source == 1 && width p.records q.decl w.dst == 1)
-  | .lendOctets dst src => !editable q.decl dst || q.decl.slots[src]?.any (·.ty == .buf .octet)
-  | .returnOctets src dst edit => !edit || (editable q.decl src && q.decl.slots[dst]?.any (·.ty == .buf .octet))
+  | .lend dst src extent elem => !editable q.decl dst || q.decl.slots[src]?.any (·.ty == extent.sourceType elem)
+  | .restore dst src extent elem edit => !edit || (editable q.decl src && q.decl.slots[dst]?.any (·.ty == extent.sourceType elem))
   | _ => true
 
-/-- Only issuing a fresh octet loan can create a descriptor that this
+/-- Only issuing a fresh materialized loan can create a descriptor that this
     frame may retire. A forwarded view has to come back unchanged. -/
 def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr → Bool
-  | .step (.lendOctets ..) .. | .step (.object (.lend ..)) .. | .step (.endLoans ..) .. | .step (.drop _) .. | .step (.clear _) .. => true
+  | .step (.lend ..) .. | .step (.endLoans ..) .. | .step (.drop _) .. | .step (.clear _) .. => true
   | .step (.openWindow w) .. => w.dst != i || !temporary.contains i
   | .step (.object (.reborrow dst _)) ..
   | .step (.object (.view dst ..)) .. | .step (.object (.project dst ..)) .. => dst != i || !temporary.contains i

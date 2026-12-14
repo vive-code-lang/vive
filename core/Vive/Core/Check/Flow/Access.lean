@@ -6,7 +6,7 @@ import Vive.Core.Typing.Delta.Plain
 /-! Successful primitive operand queries imply the declarative access
     rules and the extra requirements on structural keys and tickets. -/
 namespace Vive.Core.Check.Flow.AccessFacts
-open Typing (Env Holds Available Access HasOperands Reads Obligations Separates From restoresOctets)
+open Typing (Env Holds Available Access HasOperands Reads Obligations Separates From restoresLoan)
 open Result
 
 theorem holds_iff (inside : i < f.size) : Holds f i v ↔ Present f i v := by
@@ -24,12 +24,12 @@ theorem Free.available (h : Free s i) : Available s i w := by
 
 def Reuse (c : TransferScope) (g : Env) := ∀ i < g.slots.size, (c.slot i).canForget → Typing.forgettable (g.slot i)
 
-private theorem ordinary (one : simple op) : restoresOctets op = false := by
+private theorem ordinary (one : simple op) : restoresLoan op = false := by
   cases op
   case' object a => cases a
   all_goals first | rfl | contradiction
 
-theorem Query.access (query : Query c s r i) (restore : restoresOctets op = false) (reuse : Reuse c g)
+theorem Query.access (query : Query c s r i) (restore : restoresLoan op = false) (reuse : Reuse c g)
     (width : s.size = g.slots.size) (inside : i < g.slots.size) : Access g s op r i := by
   have holds : ∀ v, Present s i v → Holds s i v := fun _ h => (holds_iff (by omega)).mpr h
   cases r with
@@ -76,9 +76,9 @@ theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
   simp [roots b] at mem
 
 def guard (ty : Nat → Ty) : Op → Option FrameLoan
-  | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if (ty dst).byteCarrier == .mutbytes then some (.exact src none) else none
+  | .openWindow ⟨dst,src,_,_,_⟩ => if (ty dst).byteCarrier == .mutbytes then some (.exact src none) else none
   | .object (.reborrow dst src)
-  | .object (.lend dst src ..) | .object (.view dst src ..) => if (ty dst).isExclusiveView then some (.exact src none) else none
+  | .lend dst src .. | .object (.view dst src ..) => if (ty dst).isExclusiveView then some (.exact src none) else none
   | .object (.project dst src _ pr) => if (ty dst).isExclusiveView then some (.exact src (some (.range pr.range))) else none
   | _ => none
 
@@ -130,7 +130,7 @@ theorem Sources.call : Sources g s (.call n ts args ws) := by
   intro _ _ _ _ origin
   cases origin
 
-theorem Queries.reads (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
+theorem Queries.reads (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresLoan op = false)
     (roots : Sources g s op) (reuse : Reuse c g) (width : s.size = g.slots.size)
     (source : ∀ src, guard g.ty op = some src → Typing.CanBorrow s src) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by
@@ -143,7 +143,7 @@ theorem Queries.reads (queried : Queries c s op) (duty : Obligations g s op) (re
   exact source _ (results ref mem writing exclusive src get)
 
 theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
-    (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
+    (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresLoan op = false)
     (roots : Sources g s op) (reuse : Reuse c g) (width : s.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by

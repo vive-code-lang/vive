@@ -75,7 +75,9 @@ private theorem loanFacts (ok : Ty.elementLoan? actual formal records = some (co
     refine ⟨?_,plain,rfl,by cases e : ObjectShape.ofType records elem <;> simp_all [Except.toOption]⟩
     by_cases yes : formal = .view true elem
     · rw [yes]; rfl
-    · rw [mode yes]; rfl
+    by_cases read : formal = .view false elem
+    · rw [read]; rfl
+    rw [(mode yes read).2]; rfl
 
 theorem Ty.elementLoan_spec (ok : Ty.elementLoan? actual formal records = some (count,elem)) :
     actual.referent = count.sourceType elem ∧ formal.isWindow ∧ (count.element elem).plain := by

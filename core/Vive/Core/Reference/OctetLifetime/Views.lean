@@ -35,24 +35,29 @@ theorem Session.prepared (session : Session p post base f ks m) (member : i ∈ 
   exact ⟨_,_,_,loan,region,bound,valid_held found (by change child.start + _ ≤ _; omega),
     valid_held found (by omega)⟩
 
-theorem Recovered.shared (h : Recovered q s m i false out) :
+theorem Recovered.shared (h : Recovered q s m i extent elem false out) :
     out.slots = s ∧ ∃ view, s[i]! = some (.byteView view) ∧ Reclaimed m out.mem view.region ∧ ¬valid out.mem view := by
-  obtain ⟨v,parent,initial,data,value,loan,_,_,restore,snapshot,slots,done⟩ := h
-  cases restore
-  refine ⟨?_,v,loan.descriptor,done,done.expired⟩
-  rw [slots,←loan.source]
-  have inside := Ownership.inFrame loan.source
-  rw [getElem!_pos s (source q i) inside]
-  simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside]
+  obtain ⟨v,_,_,_,loan,_,_,done,slots⟩ := h
+  exact ⟨slots,v,loan.descriptor,done,done.expired⟩
 
-theorem Recovered.exclusive (h : Recovered q s m i true out) :
+theorem Recovered.exclusive (h : Recovered q s m i (.buffer (.scalar .octet)) .octet true out)
+    (kind : elements? q i = some (.buffer (.scalar .octet),.octet)) :
     ∃ view cap cells data, s[i]! = some (.byteView view) ∧ s[source q i]! = some (.buffer cap cells) ∧
       (store m).held view.region = some data ∧ data.size = cells.size ∧
       out.slots[source q i]! = some (.buffer cap (data.data.map Value.octet)) ∧
       Reclaimed m out.mem view.region ∧ ¬valid out.mem view := by
-  obtain ⟨v,parent,original,bytes,_,loan,read,len,restore,snapshot,slots,done⟩ := h
-  obtain ⟨cap,cells,rfl,extent,rfl⟩ := restore.edited snapshot len
-  refine ⟨v,cap,cells,bytes,loan.descriptor,loan.source,read,extent.symm,?_,done,done.expired⟩
+  obtain ⟨v,parent,original,bytes,loan,read,len,done,item,decoded,slots⟩ := h
+  obtain ⟨cap,cells,_,rfl,_⟩ := ElementLoan.buffer_restored decoded
+  have size : cells.size = bytes.size := by
+    have image := loan.snapshot
+    rw [Snapshot,kind] at image
+    obtain ⟨_,_,shape,payload⟩ := image
+    cases shape
+    rw [len,payload,Backing.object_extent]
+    simp [ObjectShape.layout,LoanExtent.element,ByteArray.size]
+    exact (Nat.mul_one _).symm
+  cases Option.some.inj (decoded.symm.trans (ElementLoan.restoreOctetBuffer bytes size))
+  refine ⟨v,cap,cells,bytes,loan.descriptor,loan.source,read,size.symm,?_,done,done.expired⟩
   rw [slots]
   have inside := Ownership.inFrame loan.source
   simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside]

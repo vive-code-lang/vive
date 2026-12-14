@@ -29,7 +29,7 @@ def safeOp (rs : List Record) (row : Facts) : Op → Bool
   | .borrow d .. | .borrowCell d .. | .openWindow ⟨d,_,_,_,_⟩
   | .scalar d _ | .load d .. | .byteLoad d .. | .lookup d _ | .octetLoad d .. | .octetFind d ..
   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .capacity d _
-  | .scap d _ | .slen d _ | .sfind d .. | .smask d .. | .equalViews d .. | .lendOctets d _ =>
+  | .scap d _ | .slen d _ | .sfind d .. | .smask d .. | .equalViews d .. =>
       disposable rs row[d]!
   | .protocol (.recvWord _ d) | .bank (.restore d _) => disposable rs row[d]!
   | .divmod q r .. => disposable rs row[q]! && disposable rs row[r]!

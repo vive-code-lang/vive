@@ -4,7 +4,7 @@ import Vive.Core.Reference.ElementLoan
 import Vive.Core.Reference.OctetLifetime.Issue
 
 /-! The image of the granted sequence in the Reference store. A
-    dense octet loan and a typed element loan publish fresh descriptors.
+    typed loan publishes a fresh descriptor.
     Shared octets retain their image without allocating a region.
     A slice retains its backing and projected endpoints. -/
 namespace Vive.Compiler.Correspondence.Framed.Grants
@@ -24,8 +24,6 @@ def encoded (extent : LoanExtent) (items : Reference.Value) (n : Nat) (t : Ty) :
 
 inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Reference.Value → Memory → Prop where
   | shared (contents : sharedOctets raw = .ok view) : Image s raw m .shared (.byteView view) m
-  | dense (contents : OctetLifetime.Contents raw data) :
-      Image s raw m .dense (.byteView ⟨m.regions.size,0,data.size⟩) {m with regions := m.regions.push data}
   | elements (payload : ElementLoan.payload extent raw = .ok (n,items)) :
       Image s raw m (.elements extent t) (.byteView ⟨m.regions.size,0,n⟩) {m with regions := m.regions.push (encoded extent items n t)}
   | slice (available : Grants.elements raw = .ok cells) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
@@ -75,11 +73,6 @@ theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner
     obtain ⟨v,n,items,read,payload,eq⟩ := ElementLoan.lent ran
     cases eq
     exact ⟨v,_,read,.elements payload,rfl⟩
-  | dense =>
-    obtain ⟨⟨_,_⟩,get,done⟩ := Result.bind_ok ran
-    obtain ⟨v,bs,read,src,rfl,rfl⟩ := OctetLifetime.lent get
-    cases done
-    exact ⟨v,_,read,.dense src,rfl⟩
   | slice => exact Grants.slice ran accept
   | span =>
     obtain ⟨cells,read,more⟩ := Result.bind_ok ran

@@ -89,39 +89,6 @@ theorem products (seen : Matches rs args row s) (guard : ProductPorts s op)
       exact preserved fun a => a.unpack (source_slot held) (by simp) uniq (by omega)
         (fun i hit => ⟨(clean i hit).1,(clean i hit).2 a⟩)
 
-theorem return_octets (seen : Matches rs args row s)
-    (raw : runOp policy s m op = .ok out) (known : octets row op = some edges) :
-    Step s m out := by
-  cases op <;> try contradiction
-  case returnOctets loan src edit =>
-    simp only [octets] at known
-    split at known <;> try contradiction
-    rename_i will
-    obtain ⟨⟨v,mem⟩,read,done⟩ := Result.bind_ok raw
-    cases done
-    obtain ⟨view,_,_,regions,same | ⟨editable,_,cap,xs,held,rfl⟩⟩ := ElementLoan.returned read
-    · rw [same.2,regions]
-      exact ⟨Nat.le_refl _,fun a => by cases a <;> rfl⟩
-    have typed : row[src]! = .data (.buffer .octet) := by simpa [editable] using will
-    cases seen.value (shape := .buffer .octet) (.inr (by rw [typed]; rfl)) held with
-    | buffer items =>
-      rw [regions]
-      refine ⟨Nat.le_refl _,fun a => ?_⟩
-      have plain : weight a.value xs.toList = 0 := by
-        apply weight.zero
-        intro x hit
-        cases items x (Array.mem_toList_iff.mp hit) <;> simp
-      have encoded (bytes : ByteArray) : weight a.value (bytes.data.map Value.octet).toList = 0 := by
-        apply weight.zero
-        intro x hit
-        obtain ⟨_,_,rfl⟩ := Array.mem_map.mp (Array.mem_toList_iff.mp hit)
-        simp
-      have update : a.frame (s.set! src (some (.buffer cap (m.regions[view.region]!.data.map Value.octet)))) = a.frame s := by
-        apply a.replace
-        simp only [source_slot held,Asset.some,Asset.buffer,plain,encoded]
-      simp only [update]
-      cases a <;> rfl
-
 /-- The certificate reader screens destinations and aliases. The proof
     accounts for every asset against the actual interpreter transition. -/
 theorem primitive_balance (seen : Matches rs args row s) (guard : safeOp rs row op)
@@ -137,8 +104,6 @@ theorem primitive_balance (seen : Matches rs args row s) (guard : safeOp rs row 
   · exact storage_balance seen guard raw h
   rcases chose h with h | h
   · exact sparse_balance seen guard raw h
-  rcases chose h with h | h
-  · exact return_octets seen raw h
   rcases chose h with h | h
   · cases op <;> try contradiction
     exact reserve_balance raw

@@ -8,18 +8,6 @@ namespace Vive.Core.Reference.Ownership.Arena
 private theorem sameRequest : Unchanged m (Reference.request policy m n).2 := by
   unfold Reference.request; split <;> exact ⟨rfl,rfl⟩
 
-private theorem lend (raw : lendOctets s m i = .ok pair) : Unchanged m pair.2 := by
-  suffices h : Result.Ensures (fun pair : ByteView × Memory => Unchanged m pair.2) (lendOctets s m i) by
-    unfold Result.Ensures at h; exact h _ raw
-  unfold lendOctets
-  repeat' first | exact ⟨rfl,rfl⟩ | intro _ | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw] | split
-
-private theorem restore (raw : returnOctets s m i root edit = .ok pair) : Unchanged m pair.2 := by
-  suffices h : Result.Ensures (fun pair : Value × Memory => Unchanged m pair.2) (returnOctets s m i root edit) by
-    unfold Result.Ensures at h; exact h _ raw
-  unfold returnOctets
-  repeat' first | exact ⟨rfl,rfl⟩ | intro _ | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw] | split
-
 private theorem new (raw : newOwner policy s m d size fill = .ok out) : Unchanged m out.mem := by
   unfold newOwner at raw
   cases req : Reference.request policy m size with
@@ -51,22 +39,16 @@ theorem ordinary (other : ∀ t, op ≠ .destination t)
   case fromWords d xs =>
     unfold Result.Ensures; intro _ run; exact new (size := xs.length) (fill := fun _ => xs.toArray.mapM (readArg s)) run
 
-  case lendOctets | returnOctets =>
+  case lend =>
     unfold Result.Ensures; intro _ run
-    obtain ⟨⟨v,m'⟩,read,done⟩ := Result.bind_ok run
-    cases done
-    first | exact lend read | exact restore read
-  case' object op =>
-    cases op
-    case lend =>
-      unfold Result.Ensures; intro _ run
-      obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent run
-      exact ⟨rfl,rfl⟩
-    case restore =>
-      unfold Result.Ensures; intro _ run
-      obtain ⟨_,closed,_⟩ := ElementLoan.restored run
-      exact restore closed
-    all_goals simp only [runOp,objectOp]
+    obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent run
+    exact ⟨rfl,rfl⟩
+  case restore =>
+    unfold Result.Ensures; intro _ run
+    obtain ⟨_,closed,_⟩ := ElementLoan.restored run
+    rw [closed.frame]
+    exact ⟨rfl,rfl⟩
+  case' object op => cases op <;> simp only [runOp,objectOp]
   all_goals try simp only [runOp,Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
   all_goals repeat' first
     | exact ⟨rfl,rfl⟩

@@ -89,7 +89,7 @@ private def residualPrice (p : CheckedProc) : Nat := Id.run do
         path.indirect && !path.fieldsRev.isEmpty &&
           (args[src]?.any fun a => a.live && (a.ty matches .ref _)) &&
           (p.graph.valueAt? pc src matches some (.input _))
-      | .clear _ | .endLoans _ | .returnOctets .. => true
+      | .clear _ | .endLoans _ | .restore .. => true
       | _ => false
     if constant || alias then price := price - 1
   return max price 1
@@ -131,7 +131,7 @@ private def knownWord? (p : CheckedProc) (pc : Nat) : Arg → Option Nat
 private def fixedCount? (p : CheckedProc) (pc slot : Nat) : Option Nat := do
   let .result site _ true ← p.graph.valueAt? pc slot | none
   match p.code[site]! with
-  | .step (.object (.lend _ _ (.fixed n _) _)) .. => pure n
+  | .step (.lend _ _ (.fixed n _) _) .. => pure n
   | .step (.object (.view _ _ _ count _)) ..
   | .step (.openSlice _ _ _ count) .. | .step (.openSpan _ _ _ count) .. => knownWord? p site count
   | .step (.openWindow w) .. => knownWord? p site w.count

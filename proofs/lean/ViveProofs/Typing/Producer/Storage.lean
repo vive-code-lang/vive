@@ -9,7 +9,7 @@ open Check.Flow.AccessFacts
 
 /-- A restoring instruction in the source walk holds the exact
     loan and observes a live lender. -/
-theorem restoring (ok : Check.transfer c pc held f (.returnOctets v root edit) = .ok out) :
+theorem restoring (ok : Check.transfer c pc held f (.restore root v n elem edit) = .ok out) :
     f[v]! = .borrowed root ∧ Present f root true := by
   simp only [Check.transfer] at ok
   split at ok <;> try contradiction
@@ -29,7 +29,7 @@ private theorem Ready.holds (map_ : Ready f r) (src : Present f i true) : Holds 
   occupied ((map_ i).elim (fun eq => by rw [eq]; exact src) id)
 
 private theorem loan_reads (view : Holds f v true) (lender : Holds f root true)
-    (apart : Separates g f (.returnOctets v root edit)) : Reads g f (.returnOctets v root edit) := by
+    (apart : Separates g f (.restore root v n elem edit)) : Reads g f (.restore root v n elem edit) := by
   refine ⟨?_,?_,apart,trivial⟩
   · cases edit <;> change ∀ i ∈ ([] : List Nat), _ <;> simp
   intro arg member
@@ -40,9 +40,9 @@ private theorem loan_reads (view : Holds f v true) (lender : Holds f root true)
     · first | exact lender | exact view
     simp [writeRoots,loanSource]
 
-theorem returned (ok : Check.transfer c pc held f (.returnOctets v root edit) = .ok out) (r : ReadMap)
-    (slots : Ready f r.slot) (apart : Separates g f (r.operation (.returnOctets v root edit))) :
-    Reads g f (r.operation (.returnOctets v root edit)) := by
+theorem returned (ok : Check.transfer c pc held f (.restore root v n elem edit) = .ok out) (r : ReadMap)
+    (slots : Ready f r.slot) (apart : Separates g f (r.operation (.restore root v n elem edit))) :
+    Reads g f (r.operation (.restore root v n elem edit)) := by
   obtain ⟨here,live⟩ := restoring ok
   have got : Present f v true := by unfold Present; rw [here]; rfl
   cases edit
@@ -110,7 +110,7 @@ private theorem bounded_reverse (bound : ChildLoans.window? c.decl 0 (.reg k) (.
   rw [pub]
   exact Check.Flow.Arguments.window_available allowed
 
-def direct (op : Op) := standard op || restoresOctets op || (mutable op).isSome
+def direct (op : Op) := standard op || restoresLoan op || (mutable op).isSome
 
 theorem direct_eq (r : ReadMap) (op : Op) : direct (r.operation op) = direct op := by
   simp only [direct,standard_eq,restore,mutable_eq]
@@ -124,7 +124,7 @@ theorem direct_reads (r : ReadMap) (one : direct op) (bounds : Coordinates c g o
   simp only [direct,Bool.or_eq_true] at one
   rcases one with (ordinary | restore_) | pop
   · exact primitive_reads r ordinary home s w places roots reuse width ty types guards apart ok
-  · unfold restoresOctets at restore_
+  · unfold restoresLoan at restore_
     split at restore_ <;> first | contradiction | exact returned (pc := pc) (held := SlotState.hasLoan f) ok r s apart
   obtain ⟨dst,at_⟩ := Option.isSome_iff_exists.mp pop
   unfold mutable at at_

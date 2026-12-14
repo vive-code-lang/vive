@@ -37,9 +37,7 @@ theorem Realizes.collection_cost (st : Realizes g f s) (perm : Discards g) (type
   · exact storage_balance seen guard ran h
   rcases chose h with h | h
   · exact sparse_balance seen guard ran h
-  rcases chose h with h | h
   · cases op <;> try contradiction
     exact reserve_balance ran
-  · exact return_octets seen ran h
 
 end Vive.Core.Reference.Typed

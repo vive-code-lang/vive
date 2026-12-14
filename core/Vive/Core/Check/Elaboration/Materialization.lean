@@ -116,14 +116,14 @@ private theorem issue (base_ : Frame b args) (op : Operand) (mode : op.Storage) 
       .whole s.size (by simp [Builder.push,PlaceOperands.Builder.push])⟩
   case direct => exact ⟨⟨⟨a,p,l,c⟩,s⟩,Nat.le_refl _,_,rfl,.direct⟩
   case loan n i w src ty kind stride =>
-    obtain ⟨lo,hi⟩ := s.next (i,kind.getD .bytes)
+    obtain ⟨lo,hi⟩ := s.next (i,kind)
     split
     · have lt := Nat.lt_succ_of_le hi
       exact ⟨⟨⟨a,p,l,c⟩,(s.push _ rfl).record _ lo (by simpa using lt)⟩,
         by simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push],_,rfl,
         .loan lo (by simpa [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] using lt)⟩
     · rename_i diff
-      have lt : args.loans.getD (i,kind.getD .bytes) args.builder.slots.size < args.builder.slots.size :=
+      have lt : args.loans.getD (i,kind) args.builder.slots.size < args.builder.slots.size :=
         Nat.lt_of_le_of_ne hi (by simpa only [beq_iff_eq] using diff)
       split
       · exact ⟨⟨⟨a,p,l,c⟩,s.upgrade _⟩,by simp [Builder.modify],_,rfl,.loan lo (by simpa [Builder.modify] using lt)⟩

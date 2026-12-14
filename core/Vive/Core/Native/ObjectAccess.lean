@@ -97,6 +97,17 @@ private def outside (e : Emitter) (pc view : Nat) (index : Arg) : String :=
     s!"{end_} == 0 || {end_} > {limit}"
   else s!"{at_} >= {limit}"
 
+/-- Native loans refer to the original storage throughout their lifetime. -/
+def lend (e : Emitter) (dst src : Nat) (n : LoanExtent) (yes : Nat) : Result Statement := do
+  let ty ← e.typeAt dst
+  let ptr := if ty.isExclusiveView then "uint8_t" else "const uint8_t"
+  let owner := placeExpression (e.place src) ⟨(← e.typeAt src) matches .ref _, []⟩
+  let (data,count) := match n with
+    | .place _ => (s!"&({owner})","1")
+    | .fixed k _ => (s!"&({owner}.data)",toString k)
+    | .slice | .buffer _ => (owner ++ ".data",owner ++ ".len")
+  return e.place dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){(" ++ ptr ++ " *)" ++ data ++ ", " ++ count ++ "}; " ++ go yes
+
 def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Statement := do
   let r := e.place
   let a := e.arg
@@ -111,16 +122,6 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
       else if ty.sliceElement?.isSome then pure ((← e.indexedStore src).unreadView t)
       else pure ("VV_LITERAL(" ++ t ++ "){" ++ r src ++ ".data, " ++ r src ++ ".len}")
     return r dst ++ " = " ++ value ++ "; " ++ go yes
-  | .lend dst src n _ =>
-    let ty ← e.typeAt dst
-    let ptr := if ty.isExclusiveView then "uint8_t" else "const uint8_t"
-    let owner := placeExpression (r src) ⟨(← e.typeAt src) matches .ref _, []⟩
-    let (data,count) := match n with
-      | .place _ => (s!"&({owner})","1")
-      | .fixed k _ => (s!"&({owner}.data)",toString k)
-      | .slice | .buffer _ => (owner ++ ".data",owner ++ ".len")
-    return r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){(" ++ ptr ++ " *)" ++ data ++ ", " ++ count ++ "}; " ++ go yes
-  | .restore .. => return go yes
   | .beginPrefix dst _ => return s!"{r dst}.len = 0; " ++ go yes
   | .openPrefix dst src n => return moveCells (array dst) (r src) ++ s!"{r dst}.len = {n}; " ++ go yes
   | .pushPrefix home item count =>

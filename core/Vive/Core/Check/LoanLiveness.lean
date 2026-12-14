@@ -27,7 +27,8 @@ def holdUntilJoin (code : Array Instr) (info : Array Uses) (live : Array Nat) :
 
 structure Lender where
   root : Nat
-  issue : Op
+  extent : LoanExtent
+  elem : Ty
 
 /-- Decisions for the original instruction positions. Inserting an
     edge-local lifetime end uses these facts at the source and target. -/
@@ -43,21 +44,13 @@ structure Plan where
 /-- Local loans eligible for release in declaration order. -/
 def Plan.locals (p : Plan) := BitMask.indices p.slots.size p.mask
 
-def collectLender (loans : Std.HashMap Nat Lender) (ins : Instr) :=
-  if let .step op .. := ins then
-    match op.lend? with
-    | some (view,root) => loans.insert view ⟨root,op⟩
-    | none => loans
-  else loans
+def collectLender (loans : Std.HashMap Nat Lender) (ins : Instr) : Std.HashMap Nat Lender :=
+  match ins with
+  | .step (.lend view root extent elem) .. => loans.insert view ⟨root,extent,elem⟩
+  | _ => loans
 
-/-- Reuse the representation selected when issuing the loan. -/
 def restore (view : Nat) (lender : Lender) (child : Ty) : Op :=
-  match lender.issue with
-  | .object (.lend _ _ count elem) => .object (.restore lender.root view count elem child.isExclusiveView)
-  | _ => .returnOctets view lender.root (child == .mutbytes)
-
-def restoreName (op : Op) :=
-  if op matches .object _ then "return elements" else "return octets"
+  .restore lender.root view lender.extent lender.elem child.isExclusiveView
 
 def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc)
     (code : Array Instr) : Plan :=
@@ -87,7 +80,7 @@ def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
         | none => (pc,ops,lines)
         | some loan =>
           let op := restore i loan p.slots[i]!.ty
-          let release := {line with content := [restoreName op, p.slots[i]!.name, p.slots[loan.root]!.name]}
+          let release := {line with content := ["return elements", p.slots[i]!.name, p.slots[loan.root]!.name]}
           (ops.size,ops.push (.step op pc pc),lines.push release)
 
 @[inline] def Plan.insert (p : Plan) (d : Proc) (pc : Nat) (ins : Instr)

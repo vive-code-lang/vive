@@ -97,26 +97,19 @@ theorem traced (seen : Analysis.Visit (RawStep p policy) start i s) :
     obtain ⟨v,prior⟩ := ih
     exact ⟨_,.next prior ⟨move,rfl⟩⟩
 
-/-- The only possible changes to a resident projection are byte loans
-    returned to it. The native return of such a loan is a control edge.
-    In the logical interpreter it replaces the buffer's byte sequence. -/
+/-- A restored buffer keeps its native descriptor. The interpreter
+    replaces its initialized elements with the decoded region. -/
 inductive ViaLoan (old : Value) : Value → Prop where
   | same : ViaLoan old old
-  | returned {s : Slots} (via : ViaLoan old v) (read : liveAt s src = .ok v)
-      (restore : returnOctets s m loan src edit = .ok (y,m')) : ViaLoan old y
+  | returned (via : ViaLoan old v) (restore : ElementLoan.restore (.buffer shape) elem data v = some y) :
+      ViaLoan old y
 
 theorem ViaLoan.nonBuffer (via : ViaLoan x y) (plain : ∀ cap xs, x ≠ .buffer cap xs) : x = y := by
   induction via with
   | same => rfl
-  | @returned v _ _ _ edit _ _ _ prev read restore ih =>
-    cases ih
-    cases edit
-    · exact Except.ok.inj (read.symm.trans (ElementLoan.held restore))
-    · obtain ⟨_,_,more⟩ := Result.bind_ok restore
-      obtain ⟨value,hit,more⟩ := Result.bind_ok more
-      cases Except.ok.inj (read.symm.trans hit)
-      simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at more
-      cases x <;> first | contradiction | exact (plain _ _ rfl).elim
+  | returned _ restore ih =>
+    obtain ⟨_,_,_,buffer,_⟩ := ElementLoan.buffer_restored restore
+    exact (plain _ _ (ih.trans buffer)).elim
 
 private def Marks (v : Vacancy) (s : Slots) (original : Value) :=
   ∀ j h x, v.origins[j]?.join = some h → part original j = some x →
@@ -139,18 +132,21 @@ private theorem captured (issued : Located ⟨elem,[]⟩ s original) :
     cases Option.some.inj (issued r read) <;> exact at_
 
 private def RestoreLoan (op : Op) (s t : Slots) :=
-  ∀ {dst src edit x y}, op = .returnOctets dst src edit → Located ⟨src,[]⟩ s y → ViaLoan x y →
+  ∀ {dst src shape elem edit x y}, op = .restore src dst (.buffer shape) elem edit → Located ⟨src,[]⟩ s y → ViaLoan x y →
     ∃ z, Located ⟨src,[]⟩ t z ∧ ViaLoan x z
 
 private theorem returnsLoan (ran : runOp policy s m op = .ok out) : RestoreLoan op s out.slots := by
-  intro dst src edit x y op before history
+  intro dst src shape elem edit x y op before history
   cases op
-  obtain ⟨⟨v,m'⟩,restore,done⟩ := Result.bind_ok ran
-  cases done
-  obtain ⟨_,_,rest⟩ := Result.bind_ok restore
-  obtain ⟨q,read,_⟩ := Result.bind_ok rest
-  cases Option.some.inj (before q read)
-  exact ⟨v,fun _ hit => congrArg some (read_written hit),.returned history read restore⟩
+  obtain ⟨v,closed,_,update⟩ := ElementLoan.restored ran
+  cases edit
+  · rw [show out.slots = s from update]; exact ⟨_,before,history⟩
+  obtain ⟨_,item,_,read,slots⟩ := update
+  rw [slots]
+  split at read
+  · cases Option.some.inj (before v closed.held)
+    exact ⟨item,fun _ hit => congrArg some (read_written hit),.returned history read⟩
+  · rw [read,closed.slots]; exact ⟨_,before,history⟩
 
 private theorem payload (there : h.payload? op ok = some g) (before : Located h s y) (source : ViaLoan x y)
     (keep : Unchanged op ok s t) (move : Relocation op s t) (return_ : RestoreLoan op s t) :
@@ -242,7 +238,7 @@ private theorem issued (old : Tracks v ⟨s,origin⟩) (ran : runOp policy s m o
     · exact pass
 
 private def Foreign : Op → Bool
-  | .stake .. | .pack .. | .unpack .. | .returnOctets .. => false
+  | .stake .. | .pack .. | .unpack .. | .restore _ _ (.buffer _) _ _ => false
   | _ => true
 
 private theorem foreign (old : Tracks v ⟨s,origin⟩) (kind : Foreign op) (keep : Unchanged op ok s t) :
@@ -251,7 +247,7 @@ private theorem foreign (old : Tracks v ⟨s,origin⟩) (kind : Foreign op) (kee
     intro h g x place
     unfold Holder.relocated? at place
     split at place <;> contradiction)
-    (by intro _ _ _ _ _ eq; cases eq; contradiction)
+    (by intro _ _ _ _ _ _ _ eq; cases eq; contradiction)
   have absent : removed? s op = none := by unfold removed?; split <;> first | contradiction | rfl
   rw [absent]
   unfold next

@@ -11,7 +11,7 @@ VC-005 permits a buffer, a shared buffer reference, or an octet slice to
 supply an ordinary byte argument. A shared projection can carry immutable bytes
 in its descriptor. Its bounds depend only on that payload, and it
 holds no region in the store. A loan materializes a fresh whole region
-with `lendOctets`, prepares windows for the callee, and inserts returns
+with `lend`, prepares windows for the callee, and inserts returns
 at the last uses. Inline arrays and shared slices of unrestricted scalars
 can lend typed views with the same lifetime. The descriptor counts elements
 and the region extent counts bytes. `OctetLifetime.certify` checks the
@@ -33,11 +33,11 @@ and concurrent workers. `Session.live` recovers the original materialized
 bytes for the source still present in its slot, and the current whole
 region of the same length. `Session.prepared` gives the physical region
 and bounds at a selected call. `Session.retiring` identifies the lease
-consumed by a selected return. `Recovered.shared` preserves the parent
-value. `Recovered.exclusive` publishes all current bytes in order with
-the original capacity and length. `Session.retiringElements` recovers
-the array type, extent and updated values after an exclusive call, or
-the unchanged array or slice after a shared call. `Reclaimed.contents` proves the
+consumed by a selected return and recovers its type and extent.
+`Recovered.shared` preserves the parent value. An exclusive return
+decodes the current region at the issued layout. For an octet buffer,
+`Recovered.exclusive` proves that the new elements are the current bytes
+in order, with the original capacity and length. `Reclaimed.contents` proves the
 occupied bytes of every other region survive, including when out-of-order
 returns require trimming several vacant trailing regions.
 

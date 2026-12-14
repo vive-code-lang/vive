@@ -6,22 +6,9 @@ open Interleaving
 open Hosted (SameSlots)
 variable {p : Checked} {q child : CheckedProc} {i j : Nat} {live : List Nat} {s args out : Slots}
 
-private theorem kept (proof : fixed p q i y n op) (raw : runOp policy s m op = .ok effect) :
-    effect.slots[i]? = s[i]? := by
-  unfold fixed at proof
-  split at proof
-  · obtain ⟨_,_,_,_,rfl⟩ := issue raw
-    simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp proof]
-  · obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
-    cases done
-    simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp proof]
-  · cases raw
-    exact Range.moved_other s _ i (by simpa using proof)
-  · exact Schedule.primitive_kept proof raw
-
 theorem preserve (law : stable p q live (.step op y n)) (raw : runOp policy s m op = .ok effect) :
     Same q live s effect.slots :=
-  fun i member => kept (List.all_eq_true.mp law i member) raw
+  fun i member => Schedule.primitive_kept (List.all_eq_true.mp law i member) raw
 
 theorem delegate (law : stable p q live (.step (.call name ts ids ws) y n))
     (found : Machine.findProc p name = .ok child) (parent : i ∈ watched q live)

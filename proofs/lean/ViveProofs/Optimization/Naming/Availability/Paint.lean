@@ -22,19 +22,19 @@ theorem mapped (r : ReadMap) (change_ : Changes k) :
   intro hit
   exact ⟨(k,i),hit,by rw [id_]⟩
 
-theorem regular (p : Primitive op) (r : ReadMap) (no : restoresOctets op = false) : edits (r.operation op) := by
+theorem regular (p : Primitive op) (r : ReadMap) (no : restoresLoan op = false) : edits (r.operation op) := by
   cases op <;> first | contradiction | rfl | skip
   case bank b | object b | protocol b | destination b | host b => cases b <;> first | contradiction | rfl
 
-theorem restored (r : ReadMap) (yes : restoresOctets op) : result g f (r.operation op) ok = f := by
+theorem restored (r : ReadMap) (yes : restoresLoan op) : result g f (r.operation op) ok = f := by
   rw [←restore op r] at yes
   exact Plain.restored yes
 
 theorem old (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out)
-    (restores : restoresOctets op) (pos : Gains op i) : mark f i := by
-  unfold restoresOctets at restores
+    (restores : restoresLoan op) (pos : Gains op i) : mark f i := by
+  unfold restoresLoan at restores
   split at restores <;> try contradiction
-  case h_1 v j edit | h_2 j v _ _ edit =>
+  case h_1 j v _ _ edit =>
     simp only [Check.transfer] at ok
     split at ok <;> try contradiction
     simp only [pure_bind] at ok
@@ -45,8 +45,8 @@ theorem old (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out)
     rw [pos]
     exact input
 
-private theorem loss (h : Loses op i) : restoresOctets op = false := by
-  unfold restoresOctets
+private theorem loss (h : Loses op i) : restoresLoan op = false := by
+  unfold restoresLoan
   split <;> try rfl
   all_goals
     simp [Loses,Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,
@@ -91,7 +91,7 @@ private theorem changes_mem (r : ReadMap) (reg : edits (r.operation op)) :
 theorem gained (prim : Primitive op) (ty : HasOperands g op) (width : f.size = g.slots.size)
     (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (r : ReadMap) (h : Gains op i) :
     mark (result g f (r.operation op) true) i = true := by
-  cases yes : restoresOctets op
+  cases yes : restoresLoan op
   case true => rw [restored r yes]; exact old ok yes h
   have item := regular prim r yes
   have inside : i < f.size := by rw [width]; exact h.elim (fun k => ty.2.1 _ k) (fun k => ty.2.1 _ k)

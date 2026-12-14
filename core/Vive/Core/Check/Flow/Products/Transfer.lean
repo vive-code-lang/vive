@@ -50,7 +50,7 @@ theorem Matched.reads (h : Matched c g) (schema : Schema g) (roles : PairRoles g
     (guards : Guarded g op) (sep : Typing.Separates g s op)
     (ran : transfer c pc (SlotState.hasLoan s) s op = .ok out) : Typing.Reads g s op := by
   have grouped : AccessFacts.grouped op := by unfold composite at one; split at one <;> first | contradiction | rfl
-  have restore_ : Typing.restoresOctets op = false := by unfold composite at one; split at one <;> first | contradiction | rfl
+  have restore_ : Typing.restoresLoan op = false := by unfold composite at one; split at one <;> first | contradiction | rfl
   have coverage := (h.output schema roles one types ran).2
   by_cases part : Typing.partitioned g op
   · exact AccessFacts.partitioned_reads h.places part reuse width types duty coverage guards sep ran

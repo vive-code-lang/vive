@@ -126,21 +126,6 @@ theorem simple_balance (seen : Matches rs args row s) (guard : safeOp rs row op)
       obtain ⟨_,_,done⟩ := Result.bind_ok next
       cases done
       exact ⟨Nat.le_refl _,fun a => by cases a <;> rfl⟩
-  case lendOctets d _ =>
-    obtain ⟨⟨view,mem⟩,read,done⟩ := Result.bind_ok raw
-    cases done
-    obtain ⟨_,_,step⟩ := Result.bind_ok read
-    have same : mem.owners = m.owners ∧ mem.held = m.held ∧ mem.released = m.released ∧ mem.hostReleased = m.hostReleased := by
-      dsimp only at step
-      split at step <;> try contradiction
-      all_goals
-        simp only [pure_bind] at step
-        obtain ⟨_,_,endStep⟩ := Result.bind_ok step
-        cases endStep
-        exact ⟨rfl,rfl,rfl,rfl⟩
-    have eq (a : Asset) := a.replace (s := s) (i := d) (v := some (.byteView view))
-       (by rw [omitted a (seen.slot d) guard]; simp)
-    exact ⟨by simp [same.1],fun a => by simp only [eq]; cases a <;> simp [Asset.held,Asset.released,same]⟩
   all_goals
     dsimp only [safeOp] at guard
     apply ensured raw

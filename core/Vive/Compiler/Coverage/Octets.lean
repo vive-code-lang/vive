@@ -7,15 +7,15 @@ open Core ProofReport Reference.OctetLifetime
 
 private def accepted (external_ temporary shared : Bool) (tree : String) : JsonOutput.Value :=
   let proofs := ["certify","Covers.prefix","Covers.serial","Covers.provider","Covers." ++ tree,"Running.focus"] ++
-    (if temporary then ["Session.live","Session.prepared","Session.retiring","Session.retiringElements",
+    (if temporary then ["Session.live","Session.prepared","Session.retiring",
       "Recovered.shared","Recovered.exclusive","Reclaimed.contents","Inventory.sole","Running.noEscape"] else []) ++
     (if shared then ["issueShared","sharedWindow","valid_immutable"] else []) ++ ["Running.restored","Running.preserves"]
   let facts := if temporary then
-    ["Each temporary loan holds a fresh whole region containing the initialized bytes of its buffer, shared buffer reference, octet slice or inline scalar array. All windows prepared from one loan share its region and stay in bounds",
-     "A shared return preserves the source value. An exclusive return publishes the current buffer bytes with the original capacity and length or decodes the edited array at its declared type and extent. Either return retires precisely its own region and preserves every other occupied byte",
+    ["Each temporary loan holds a fresh whole region containing the encoded elements of its source at the declared layout. All windows prepared from one loan share its region and stay in bounds",
+     "A shared return preserves the source value. An exclusive return publishes the current octet buffer bytes with the original capacity and length or decodes the edited elements at their declared type and extent. Either return retires precisely its own region and preserves every other occupied byte",
      "A region held by a temporary loan at any worker during the run is absent at either ordinary root exit"] else []
   let facts := facts ++ if shared then
-    ["Each immutable grant retains exactly the initialized octets selected from the live array, buffer, shared reference or slice. Issuing the descriptor leaves the region store unchanged",
+    ["Each immutable grant retains exactly the initialized octets selected from the live array, buffer, unread compaction cursor, shared reference or slice. Issuing the descriptor leaves the region store unchanged",
      "A byte window opened within that image retains the same immutable bytes and remains valid in any region store"] else []
   let facts := facts ++ ["On either ordinary root exit, region count, occupied extents, vacancy positions and incoming descriptors are restored",
     "Existing valid input views retain backing at every successful prefix of a typed provider execution or hosted worker schedule"]

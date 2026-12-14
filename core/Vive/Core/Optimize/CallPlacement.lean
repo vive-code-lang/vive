@@ -28,7 +28,7 @@ def forwardTarget? (p : CheckedProc) (resident := false) : Option String := Id.r
     | .ret .. | .step (.set ..) .. | .step (.move ..) .. | .step (.borrow ..) ..
     | .step (.endLoans ..) .. | .step (.clear ..) .. => pure ()
     | .jump .. | .step (.pack ..) .. | .step (.unpack ..) ..
-    | .step (.object (.lend ..)) .. | .step (.object (.restore ..)) .. =>
+    | .step (.lend ..) .. | .step (.restore ..) .. =>
       unless resident do return none
     | _ => return none
   return target

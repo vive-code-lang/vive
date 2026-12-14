@@ -174,7 +174,6 @@ theorem written (raw : runOp policy s mem (.object (.write dst index src shape))
   omega
 
 theorem observed (raw : runOp policy s mem (.object op) = .ok out)
-    (issued : (Operation.object op).lend? = none) (retired : (Operation.object op).restore? = none)
     (noWrite : ∀ d i src shape, op ≠ .write d i src shape) : out.mem = mem := by
   suffices h : Result.Ensures (fun o : Effect => o.mem = mem) (objectOp s mem op) from
     (by unfold Result.Ensures at h; exact h _ raw)

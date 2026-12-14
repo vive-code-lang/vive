@@ -55,16 +55,18 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp_all; omega
 
-theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : Duplicates g (.object op))
-    (types : HasOperands g (.object op)) (reads : Reads g f (.object op)) (enough : Asset.capacity.frame s ≤ m.held)
-    (ran : runOp policy s m (.object op) = .ok out) : Ownership.Step s m out := by
-  have basis (known : (FrameOccupancy.Composition.objects g.records (row g f) (fun i => layout g.records (g.ty i)) (.object op)).isSome) :
+theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : Duplicates g op)
+    (types : HasOperands g op) (reads : Reads g f op) (enough : Asset.capacity.frame s ≤ m.held)
+    (ran : runOp policy s m op = .ok out) (kind : op matches .object .. | .lend .. | .restore ..) :
+    Ownership.Step s m out := by
+  have basis (known : (FrameOccupancy.Composition.objects g.records (row g f) (fun i => layout g.records (g.ty i)) op).isSome) :
       Ownership.Step s m out := by
     obtain ⟨_,some_⟩ := Option.isSome_iff_exists.mp known
     have seen := @Realizes.facts Resources.unrestricted _ _ _ #[] st.forget
     letI := Resources.unrestricted
     exact (FrameOccupancy.Composition.objects_sound seen ran some_).cost enough
-  cases op
+  cases op <;> try contradiction
+  case' object action => cases action
   case reborrow dst src =>
     have facts := sources reads
     operand_facts at facts

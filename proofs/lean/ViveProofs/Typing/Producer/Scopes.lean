@@ -74,7 +74,7 @@ theorem Issued.exclusiveReads (made : Issued q c t)
     (width : s.size = (env p q.decl plan).slots.size)
     (checked : Inspection c pc s op) : ExclusiveReads (env p q.decl plan) s op := by
   unfold ExclusiveReads
-  cases restoration : restoresOctets op
+  cases restoration : restoresLoan op
   case true => exact .inl rfl
   right
   rintro ⟨held,i⟩ mem exclusive pair input tested

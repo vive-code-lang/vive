@@ -178,7 +178,7 @@ def Ty.elementLoan? (actual formal : Ty) (records : List Record) : Option (LoanE
     guard (formal == .view false t && (ObjectShape.scalar t).bytePlain)
     return (.slice,t)
   | _, .buf t =>
-    guard (formal == .view true t || formal == .view false t)
+    guard (formal == .view true t || formal == .view false t || (t == .octet && formal == .mutbytes))
     let shape ← (ObjectShape.ofType records t).toOption
     guard shape.plain
     return (.buffer shape,t)

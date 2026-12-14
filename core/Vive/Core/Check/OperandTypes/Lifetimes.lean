@@ -11,31 +11,30 @@ open Typing
 
 private theorem collected {prior : Std.HashMap Nat Lender} {xs : List Instr} {v : Nat} {parent : Lender}
     (hit : (xs.foldl collectLender prior)[v]? = some parent) :
-    prior[v]? = some parent ∨ ∃ y n, .step parent.issue y n ∈ xs ∧ parent.issue.lend? = some (v,parent.root) := by
+    prior[v]? = some parent ∨ ∃ y n, .step (.lend v parent.root parent.extent parent.elem) y n ∈ xs := by
   induction xs generalizing prior with
   | nil => exact .inl hit
   | cons ins tail ih =>
-    obtain old | ⟨y,n,found,pair⟩ := ih hit
+    obtain old | ⟨y,n,found⟩ := ih hit
     · unfold collectLender at old
-      split at old <;> try exact .inl old
       split at old <;> try exact .inl old
       rw [Std.HashMap.getElem?_insert] at old
       split at old
       · rename_i same
         cases eq_of_beq same
         cases Option.some.inj old
-        exact .inr ⟨_,_,.head _,by assumption⟩
+        exact .inr ⟨_,_,.head _⟩
       exact .inl old
-    exact .inr ⟨y,n,.tail _ found,pair⟩
+    exact .inr ⟨y,n,.tail _ found⟩
 
 theorem lender {v : Nat} {parent : Lender} (hit : (plan callee quiet d code).lenders[v]? = some parent) :
-    ∃ (pc y n : Nat), code[pc]? = some (.step parent.issue y n) ∧ parent.issue.lend? = some (v,parent.root) := by
+    ∃ (pc y n : Nat), code[pc]? = some (.step (.lend v parent.root parent.extent parent.elem) y n) := by
   change (code.foldl collectLender {})[v]? = some parent at hit
   rw [←Array.foldl_toList] at hit
-  obtain bad | ⟨y,n,mem,pair⟩ := collected hit
+  obtain bad | ⟨y,n,mem⟩ := collected hit
   · simp at bad
   obtain ⟨pc,found⟩ := List.mem_iff_getElem?.mp mem
-  exact ⟨pc,y,n,by simpa using found,pair⟩
+  exact ⟨pc,y,n,by simpa using found⟩
 
 theorem local_loan {i : Nat} (hit : i ∈ (plan callee quiet d code).locals) :
     let slots := (plan callee quiet d code).slots
@@ -67,20 +66,12 @@ theorem end_operands {g : Env} {ids : List Nat}
     exact (valid i (List.mem_reverse.mp hi)).2.1
   simp
 
-theorem return_operands {g : Env} (loan : op.lend? = some (v,root)) (has : HasOperands g op) :
-    HasOperands g (restore v ⟨root,op⟩ (g.ty v)) := by
-  unfold Operation.lend? at loan
-  split at loan <;> try contradiction
-  all_goals cases Option.some.inj loan
-  · simp only [restore]
-    refine ⟨⟨has.1,beq_iff_eq⟩,?_,?_⟩
-    all_goals have bounds := has.2.1
-    all_goals cases (g.ty v == .mutbytes) <;> simp [Traversal.operands_eq,Operation.traverse,StateT.run_bind,
-      StateT.run_pure,Traversal.recordSlot_run] at bounds ⊢ <;> exact bounds
-  · simp only [restore]
-    refine ⟨⟨has.1,rfl⟩,?_,?_⟩
-    all_goals have bounds := has.2.1
-    all_goals cases (g.ty v).isExclusiveView <;> simp [Traversal.operands_eq,Operation.traverse,StateT.run_bind,
-      StateT.run_pure,Traversal.recordSlot_run] at bounds ⊢ <;> exact bounds
+theorem return_operands {g : Env} {l : Lender} (has : HasOperands g (.lend v l.root l.extent l.elem)) :
+    HasOperands g (restore v l (g.ty v)) := by
+  unfold restore
+  refine ⟨⟨has.1,rfl⟩,?_,?_⟩
+  all_goals have bounds := has.2.1
+  all_goals cases (g.ty v).isExclusiveView <;> simp [Traversal.operands_eq,Operation.traverse,StateT.run_bind,
+    StateT.run_pure,Traversal.recordSlot_run] at bounds ⊢ <;> exact bounds
 
 end Vive.Core.Check.LoanLiveness

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Views
+import Vive.Core.Reference.Loans
 import Vive.Core.Span.Project
 import Vive.IEEE
 import Vive.IEEE.Ambient.Integer
@@ -98,12 +98,12 @@ def destinationOp (policy : RunPolicy) (slots : Slots) (mem : Memory)
     return ⟨true,(slots.set! src none).set! dst result,{mem with arenas := mem.arenas.erase id}⟩
 
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
-  | .lendOctets dst src => do
-    let (view,updated) ← lendOctets slots mem src
-    return ⟨true, slots.set! dst (some (.byteView view)), updated⟩
-  | .returnOctets dst src edit => do
-    let (value,updated) ← returnOctets slots mem dst src edit
-    return ⟨true, slots.set! src (some value), updated⟩
+  | .lend view root count elem => do
+    let (v,updated) ← lendElements slots mem root count elem
+    return ⟨true,slots.set! view (some (.byteView v)),updated⟩
+  | .restore root view count elem edit => do
+    let (v,updated) ← returnElements slots mem view root count elem edit
+    return ⟨true,slots.set! root (some v),updated⟩
   | .endLoans loans => return ⟨true, loans.foldl (fun state i => state.set! i none) slots, mem⟩
   | .clear i => return ⟨true, slots.set! i none, mem⟩
   | .destination op => destinationOp policy slots mem op

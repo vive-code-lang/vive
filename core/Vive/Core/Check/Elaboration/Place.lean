@@ -99,8 +99,8 @@ inductive Opened (b : Builder) (site : Line) : Builder × Line → Prop where
   | view (op : site.words = "view.open" :: dst :: src :: args)
       (source : b.index src = .ok i) (target : b.index dst = .ok j)
       (storage : ¬b.slots[i]!.ty.isWindow) (compatible : lendsRange b.slots[i]!.ty (windowParent b.slots[j]!.ty)) :
-    Opened b site (b.lend site src (windowParent b.slots[j]!.ty) true,
-      {site with content := ["view.open",dst,(b.lend site src (windowParent b.slots[j]!.ty) true).slots.back!.name] ++ args})
+    Opened b site (b.lend site src (windowParent b.slots[j]!.ty),
+      {site with content := ["view.open",dst,(b.lend site src (windowParent b.slots[j]!.ty)).slots.back!.name] ++ args})
 
 theorem operation_cases (ok : operation rs d site b = .ok pair) :
     ∃ mid row, resolvePlaces rs d site b = .ok (mid,row) ∧ Opened mid row pair := by

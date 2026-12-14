@@ -4,7 +4,6 @@ import Vive.Core.Reference.Primitive.Frame
 import Vive.Core.Check.SlotNames
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.FrameOccupancy.Sparse
-import Vive.Core.Reference.FrameOccupancy.Octets
 import Vive.Core.Reference.FrameOccupancy.Scalar
 import Vive.Core.Reference.FrameOccupancy.Growth
 import Vive.Core.Reference.FrameOccupancy.Copies
@@ -17,15 +16,10 @@ import Vive.Core.Reference.FrameOccupancy.Variants
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
-/-- The typed source of an ordinary byte window and the index of a
-    newly materialized loan belong to the ordinary region domain. -/
-structure Issuance [Resources] (s : Slots) (m : Memory) (op : Op) : Prop where
-  window : ∀ w parent, op = .openWindow w → readByteView s w.source = .ok parent → Resources.admits parent.region
-  fresh : ∀ dst src, op = .lendOctets dst src → Resources.bytes m.regions.size
-
 theorem simple_sound [Resources] (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : simple d a op = some edges)
-    (permits : Issuance s mem op := by constructor <;> intros <;> first | apply Resources.admits_all | trivial) :
+    (permits : ∀ w parent, op = .openWindow w → readByteView s w.source = .ok parent → Resources.admits parent.region
+      := by intros; apply Resources.admits_all) :
     edges.observed records args out := by
   cases op <;> try cases known
   case choice | protocol | bank => cases ran
@@ -101,7 +95,7 @@ theorem simple_sound [Resources] (seen : Matches records args a s)
       obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp narrowed
       refine seen.put dst ⟨_,rfl,?_⟩
       rw [(ByteView.window_within formed).region]
-      exact permits.window _ v rfl held
+      exact permits _ v rfl held
     · exact ⟨_,rfl,seen⟩
   case releaseEmpty src =>
     obtain ⟨v,_,next⟩ := Result.bind_ok ran
@@ -154,14 +148,6 @@ theorem simple_sound [Resources] (seen : Matches records args a s)
     · exact seen
     · exact ⟨_,rfl,seen⟩
   case clear i => cases ran; exact seen.put i rfl
-  case lendOctets dst src =>
-    obtain ⟨v,region,frame⟩ := Backing.loan ran
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok ran
-    cases done
-    change Matches records args (a.set! dst .bytes) _
-    dsimp only at frame
-    rw [frame]
-    exact seen.put dst ⟨v,rfl,region ▸ permits.fresh dst src rfl⟩
   case endLoans xs => cases ran; exact seen.clear xs
   case move src dst =>
     obtain ⟨v,read,done⟩ := Result.bind_ok ran
@@ -225,8 +211,6 @@ theorem primitive_sound (seen : Matches records args a s)
   · exact storage_sound seen ran h
   rcases chose h with h | h
   · exact sparse_sound seen ran h
-  rcases chose h with h | h
-  · exact octets_sound seen ran h
   rcases chose h with h | h
   · exact growth_sound seen ran h
   · exact (transfers_sound seen ran h).next

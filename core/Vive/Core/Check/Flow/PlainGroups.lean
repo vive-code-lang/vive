@@ -37,7 +37,7 @@ private theorem collect {purpose : α → β → Result (ForInStep β)} {apply_ 
   exact h _ ran
 
 local macro "outputs" : tactic => `(tactic|
-  (dsimp only [run,Typing.restoresOctets,creates,Typing.loanSource];
+  (dsimp only [run,Typing.restoresLoan,creates,Typing.loanSource];
    simp [Id.run,pure,bind,Typing.apply_tail,Typing.group_apply]))
 
 theorem Unbound.ending :

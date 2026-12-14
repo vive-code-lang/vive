@@ -11,7 +11,6 @@ open Core Reference
 open Frame.Order (Actual Performs Event)
 
 inductive Method where
-  | dense
   | shared
   | elements (extent : LoanExtent) (elem : Ty)
   | slice (first count : Arg)
@@ -23,9 +22,8 @@ inductive Method where
 def Method.window (size : Nat) := Method.bytes (.lit 0) (.reg size)
 
 def Method.operation (d h : Nat) : Method → Op
-  | .dense => .lendOctets d h
   | .shared => .host (.shareBytes d h)
-  | .elements n t => .object (.lend d h n t)
+  | .elements n t => .lend d h n t
   | .slice a b => .openSlice d h a b
   | .span a b => .openSpan d h a b
   | .view a b opening => .object (.view d h a b opening.val)

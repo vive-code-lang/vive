@@ -7,7 +7,7 @@ open Vive.Core
 
 open Check Check.Flow
 
-def guarded (op : Op) := !(op matches .returnOctets .. | .object (.restore ..))
+def guarded (op : Op) := !(op matches .restore ..)
 
 def window (c : Config) (pc : Nat) (s : Live) (root : Nat) :=
   let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains root)

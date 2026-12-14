@@ -63,7 +63,7 @@ theorem Same.locals (h : Same q live s t) : locals q t live = OctetLifetime.loca
 
 def Snapshot (q : CheckedProc) (i : Nat) (parent : Value) (original : ByteArray) : Prop :=
   match elements? q i with
-    | none => Contents parent original
+    | none => False
     | some (extent,t) => ∃ n items, ElementLoan.payload extent parent = .ok (n,items) ∧
       let shape := ObjectShape.array n (extent.element t)
       original = writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items

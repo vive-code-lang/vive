@@ -199,8 +199,6 @@ def ScalarOp.floating : ScalarOp S W → Bool
 
 /-- A byte-backed typed view never exposes a typed pointer into its region. -/
 inductive ObjectOp (Slot Word : Type) where
-  | lend (view root : Slot) (count : LoanExtent) (elem : Ty)
-  | restore (root view : Slot) (count : LoanExtent) (elem : Ty) (edit : Bool)
   | fill (dst elem : Slot) (count : Nat)
   | view (dst src : Slot) (first count : Word) (layout : ObjectShape.Opening)
   | project (dst src : Slot) (index : Word) (projection : ObjectShape.Projection)
@@ -216,7 +214,7 @@ inductive ObjectOp (Slot Word : Type) where
 
 def ObjectOp.destination : ObjectOp S W → S
   | .reborrow dst _
-  | .lend dst .. | .restore dst .. | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst ..
+  | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst ..
   | .beginPrefix dst .. | .openPrefix dst .. | .closePrefix dst .. | .pushPrefix dst .. | .popPrefix dst .. => dst
 
 /-- A typed store updates its backing region and retains the descriptor slot. -/
@@ -265,8 +263,8 @@ inductive Operation (Slot Word : Type) where
   | protocol (op : Vive.Std.ProtocolOp Slot)
   | bank (op : IR.BankOp Slot Word)
   | clear (slot : Slot)
-  | lendOctets (view root : Slot)
-  | returnOctets (view root : Slot) (edit : Bool)
+  | lend (view root : Slot) (count : LoanExtent) (elem : Ty)
+  | restore (root view : Slot) (count : LoanExtent) (elem : Ty) (edit : Bool)
   | endLoans (loans : List Slot)
   | choice
   | scalar (dst : Slot) (instr : ScalarOp Slot Word)
@@ -351,7 +349,7 @@ def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=
 /-- Operations that accept explicit refusal propagation, even if an operand rules it out. -/
 def Operation.mayFail : Op → Bool
   | .destination op => (op matches .prepare .. | .claim ..)
-  | .object op => !(op matches .fill .. | .beginPrefix .. | .openPrefix .. | .lend .. | .restore .. | .reborrow ..)
+  | .object op => !(op matches .fill .. | .beginPrefix .. | .openPrefix .. | .reborrow ..)
   | .boolEq .. | .caseOf .. | .openWindow .. => true
   | .host op => op.mayFail
   | .cellStorage _ _ narrow => narrow
@@ -424,11 +422,11 @@ export Operation (mayFail canTakeFailure)
 end Op
 
 def Operation.lend? : Operation S W → Option (S × S)
-  | .lendOctets v s | .object (.lend v s ..) => some (v,s)
+  | .lend v s .. => some (v,s)
   | _ => none
 
 def Operation.restore? : Operation S W → Option (S × S)
-  | .returnOctets v s _ | .object (.restore s v ..) => some (v,s)
+  | .restore s v .. => some (v,s)
   | _ => none
 
 end Vive.Core

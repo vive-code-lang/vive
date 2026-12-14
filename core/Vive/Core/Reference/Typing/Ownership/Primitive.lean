@@ -23,10 +23,10 @@ theorem Realizes.cost (forms : RecordForms g.records) (tags : WordTags g.records
   cases op
   case destination => exact (local_ _ rfl).elim
   case scalar => exact st.scalar_cost dups types reads ran
-  case object => exact st.object_cost perm dups types reads enough ran
+  case object | lend | restore => exact st.object_cost perm dups types reads enough ran rfl
   case host => exact st.host_cost forms nominals types reads enough ran
   case pack | unpack | inject | caseOf => exact st.product_cost forms tags perm types reads rfl enough ran
-  case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve | returnOctets =>
+  case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve =>
     exact st.collection_cost perm types reads rfl ran
   case cellNew | cellTake | cellStorage | shrinkTo | swap | reverseRange | exchange => exact st.dense_cost perm types reads rfl enough ran
   case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copy_cost dups types.1 reads ran rfl

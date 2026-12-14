@@ -17,16 +17,14 @@ private def viewElem : Ty → Option Ty
 def neededType (e : Emitter) : Op → Option Ty
   | .view d a _ _ l => viewElem ((types e).ty (if l.mode = .toBytes then a else d))
   | .project _ a .. => viewElem ((types e).ty a)
-  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. | .reborrow .. => none
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix .. | .reborrow .. => none
   | .fill d .. | .read d .. | .write _ _ d _ => some ((types e).ty d)
 
 def Same (s : ObjectShape) : Op → Prop
   | .view _ _ _ _ l => s.layout = l.layout
   | .project _ _ _ pr => s = pr.parent
   | .read _ _ _ t | .write _ _ _ t => s = t
-  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. | .reborrow .. => False
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix .. | .reborrow .. => False
   | .fill _ _ n => match s with | .array m _ => n = m | _ => False
 
 instance : Decidable (Same s op) := by unfold Same; split <;> (try split) <;> infer_instance
@@ -76,8 +74,7 @@ def word : Arg → List Need
   | .reg i => [number i]
 
 def needed (e : Emitter) : Op → List Need
-  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. => []
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix .. => []
   | .reborrow d a | .fill d a _ => [typed e d true,typed e a false]
   | .view d a o n _ => typed e d true :: typed e a false :: word o ++ word n
   | .project d a i _ | .read d a i _ => typed e d true :: typed e a false :: word i
@@ -111,8 +108,7 @@ def Spec (table : Table) (e : Emitter) : Op → Type
   | op => Description table.objects e op
 
 def specification (table : Table) (e : Emitter) : (op : Op) → Option (Spec table e op)
-  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. => none
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix .. => none
   | .reborrow _ a => if h : lender table e a then some ⟨h⟩ else none
   | .fill d a n => if h : FixedArray table e d a n then some ⟨h⟩ else none
   | .read d a i s => describe table.objects e (.read d a i s)

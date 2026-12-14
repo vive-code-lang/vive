@@ -11,35 +11,6 @@ structure Unchanged (m n : Memory) (v : ByteView) : Prop where
   valid : Interleaving.valid n v
   same : n.regions[v.region]! = m.regions[v.region]!
 
-private theorem issued (raw : runOp policy s m (.lendOctets i src) = .ok out) :
-    ∃ data : ByteArray, out = ⟨true,s.set! i (some (.byteView ⟨m.regions.size,0,data.size⟩)),
-      {m with regions := m.regions.push data}⟩ := by
-  obtain ⟨⟨_,_⟩,read,done⟩ := Result.bind_ok raw
-  cases done
-  obtain ⟨_,_,step⟩ := Result.bind_ok read
-  dsimp only at step
-  split at step <;> try contradiction
-  all_goals
-    simp only [pure_bind] at step
-    obtain ⟨data,_,done⟩ := Result.bind_ok step
-    cases done
-    exact ⟨data,rfl⟩
-
-theorem loan (raw : runOp policy s m (.lendOctets i src) = .ok out) :
-    ∃ view : ByteView, view.region = .stored m.regions.size ∧ out.slots = s.set! i (some (.byteView view)) := by
-  obtain ⟨data,rfl⟩ := issued raw
-  exact ⟨_,rfl,rfl⟩
-
-/-- The first free index is outside all earlier occupied regions. -/
-theorem fresh (raw : runOp policy s m (.lendOctets i src) = .ok out)
-    (bound : i < s.size) (allocated : !m.vacantRegions.contains m.regions.size) :
-    ∃ view, out.slots[i]? = some (some (.byteView view)) ∧ view.region = .stored m.regions.size ∧ valid out.mem view := by
-  obtain ⟨data,rfl⟩ := issued raw
-  refine ⟨⟨m.regions.size,0,data.size⟩,by simp [Array.set!_eq_setIfInBounds,bound],rfl,?_,?_,allocated⟩
-  · change m.regions.size < (m.regions.push data).size; simp
-  · change 0 + data.size ≤ (m.regions.push data)[m.regions.size]!.size
-    simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_push]
-
 theorem window (parent : valid m view) (formed : view.window start count = some child) :
     valid m child :=
   (ByteView.window_within formed).backed parent
@@ -71,10 +42,10 @@ private theorem push (before : valid m v) :
   exact ⟨⟨by simp [ByteRegion.valid]; omega,by simpa only [ByteRegion.get_stored,same] using room,used⟩,same⟩
 
 open OctetLifetime in
-private theorem endLoan (raw : returnOctets slots m i src edit = .ok (updated,n))
+private theorem endLoan (closed : ElementLoan.Closed slots m i src value n)
     (safe : ∀ target, readByteView slots i = .ok target → target.region ≠ view.region)
     (before : valid m view) : Unchanged m n view := by
-  obtain ⟨target,read,retired,_⟩ := ElementLoan.returned raw
+  obtain ⟨target,read,retired⟩ := closed.retired
   cases key : target.region with
   | immutable _ => simp [key,ByteRegion.stored?] at retired; subst n; exact ⟨before,rfl⟩
   | stored dst =>
@@ -134,7 +105,7 @@ private theorem ensured (raw : action = Except.ok out) (h : Result.Ensures (stab
   unfold Result.Ensures at h; exact h _ raw
 
 private def regular : Op → Bool
-  | .object _ | .byteStore .. | .returnOctets .. | .lendOctets .. => false
+  | .object _ | .byteStore .. | .restore .. | .lend .. => false
   | _ => true
 
 private theorem requested (policy : RunPolicy) (m : Memory) (n : Nat) :
@@ -167,7 +138,8 @@ private theorem untouched (raw : runOp policy s m op = .ok out) (other : regular
 
 theorem unchanged (raw : runOp policy s m op = .ok out) (ordinary : ∀ obj, op ≠ .object obj)
     (noWrite : ∀ d i v l, op ≠ .byteStore d i v l)
-    (safe : ∀ i src edit target, op = .returnOctets i src edit → readByteView s i = .ok target → target.region ≠ view.region)
+    (safe : ∀ i src n elem edit target, op = .restore src i n elem edit →
+      readByteView s i = .ok target → target.region ≠ view.region)
     (before : valid m view) : Unchanged m out.mem view := by
   by_cases merely : regular op
   · obtain ⟨data,occupied⟩ := untouched raw merely
@@ -176,19 +148,9 @@ theorem unchanged (raw : runOp policy s m op = .ok out) (ordinary : ∀ obj, op 
   all_goals first
     | exact (ordinary _ rfl).elim
     | exact (noWrite _ _ _ _ rfl).elim
-    | obtain ⟨_,rfl⟩ := issued raw; exact push before
-    | obtain ⟨⟨_,_⟩,ended,done⟩ := Result.bind_ok raw
-      cases done
-      exact endLoan ended (fun target => safe _ _ _ target rfl) before
-
-theorem kept (raw : runOp policy s m op = .ok out) (ordinary : ∀ obj, op ≠ .object obj)
-    (safe : ∀ i src edit target, op = .returnOctets i src edit → readByteView s i = .ok target → target.region ≠ view.region)
-    (before : valid m view) : valid out.mem view := by
-  by_cases edited : ∃ d i v l, op = .byteStore d i v l
-  · obtain ⟨_,_,_,_,rfl⟩ := edited
-    obtain ⟨_,_,confined⟩ := Interleaving.observed_store raw
-    exact confined.valid before
-  exact (unchanged raw ordinary (fun _ _ _ _ eq => edited ⟨_,_,_,_,eq⟩) safe before).valid
+    | obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw; exact push before
+    | obtain ⟨_,closed,_⟩ := ElementLoan.restored raw
+      exact endLoan closed (fun target => safe _ _ _ _ _ target rfl) before
 
 /-- Region occupancy and the length of each underlying byte array. -/
 structure Extents (m n : Memory) : Prop where
@@ -214,9 +176,7 @@ private theorem change {m : Memory} (r : ByteRegion) (same : data.size = m.regio
   change data.data[i]? = m.regions[r]!.data[i]?
   rw [getElem?_neg data.data i late,getElem?_neg m.regions[r]!.data i (by change ¬i < m.regions[r]!.size; rw [←same]; exact late)]
 
-private theorem object (raw : runOp policy s m (.object op) = .ok out)
-    (allocated : (Operation.object op).lend? = none)
-    (retired : (Operation.object op).restore? = none) : Extents m out.mem := by
+private theorem object (raw : runOp policy s m (.object op) = .ok out) : Extents m out.mem := by
   cases op <;> try contradiction
   case write =>
     obtain ⟨parent,_,next⟩ := Result.bind_ok raw
@@ -245,21 +205,10 @@ theorem extents (raw : runOp policy s m op = .ok out)
     exact .ofRegions data vacant
   cases op <;> try exact (merely rfl).elim
   all_goals first
-    | exact object raw allocated retired
+    | exact object raw
     | contradiction
     | obtain ⟨_,_,confined⟩ := Interleaving.observed_store raw
       exact .ofWrites confined
-
-theorem lent_kept (raw : runOp policy s m (.object (.lend i src count elem)) = .ok out)
-    (before : valid m view) : Unchanged m out.mem view := by
-  obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
-  exact push before
-
-theorem restored_kept (raw : runOp policy s m (.object (.restore src i count elem edit)) = .ok out)
-    (safe : ∀ target, readByteView s i = .ok target → target.region ≠ view.region)
-    (before : valid m view) : Unchanged m out.mem view := by
-  obtain ⟨_,ended,_⟩ := ElementLoan.restored raw
-  exact endLoan ended safe before
 
 /-- A write preserves the extent of every region. Only a loan return
     can retire the region that backs a live descriptor. -/
@@ -267,13 +216,14 @@ theorem persists (raw : runOp policy s m op = .ok out)
     (safe : ∀ i src target, op.restore? = some (i,src) → readByteView s i = .ok target → target.region ≠ view.region)
     (before : valid m view) : valid out.mem view := by
   by_cases access : ∃ o, op = .object o
-  · obtain ⟨o,rfl⟩ := access
-    cases o <;> first
-      | exact (lent_kept raw before).valid
-      | exact (restored_kept raw (fun v => safe _ _ v rfl) before).valid
-      | exact (object raw rfl rfl).backed before
-  apply kept raw (fun a eq => access ⟨a,eq⟩) _ before
-  rintro i src _ target rfl read
+  · obtain ⟨_,rfl⟩ := access
+    exact (object raw).backed before
+  by_cases edited : ∃ d i v l, op = .byteStore d i v l
+  · obtain ⟨_,_,_,_,rfl⟩ := edited
+    obtain ⟨_,_,confined⟩ := Interleaving.observed_store raw
+    exact confined.valid before
+  refine (unchanged raw (fun a eq => access ⟨a,eq⟩) (fun _ _ _ _ eq => edited ⟨_,_,_,_,eq⟩) ?_ before).valid
+  rintro i src _ _ _ target rfl read
   exact safe i src target rfl read
 
 end Vive.Core.Reference.Backing

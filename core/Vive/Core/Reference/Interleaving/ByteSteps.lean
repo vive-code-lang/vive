@@ -25,22 +25,12 @@ private theorem Watch.effect {p : Checked} {k : Watch p.records} {pc : Nat} (h :
       have permission := (h d v (viewAt read)).1 grant.1.1
       rw [grant.1.2] at permission
       exact ⟨edits.valid valid,fun pos missing => edits.outside _ _ (fun hit => missing (permission pos hit))⟩
-    cases obj with
-    | lend =>
-      obtain ⟨backed,equal⟩ := Backing.lent_kept raw valid
-      exact ⟨backed,fun _ _ => by rw [equal]⟩
-    | restore root i =>
-      have release : i ∈ retires q :=
-        List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),rfl⟩
-      obtain ⟨backed,equal⟩ := Backing.restored_kept raw (fun _ seen => (h i _ (viewAt seen)).2 release) valid
-      exact ⟨backed,fun _ _ => by rw [equal]⟩
-    | _ =>
-      rw [Objects.observed raw rfl rfl (fun d i src shape eq => write ⟨d,i,src,shape,eq⟩)]
-      exact Watch.refl valid
+    rw [Objects.observed raw (fun d i src shape eq => write ⟨d,i,src,shape,eq⟩)]
+    exact Watch.refl valid
   have ordinary : ∀ obj, op ≠ .object obj := fun obj eq => object ⟨obj,eq⟩
-  have safe : ∀ i src edit target, op = .returnOctets i src edit → readByteView s i = .ok target →
+  have safe : ∀ i src extent elem edit target, op = .restore src i extent elem edit → readByteView s i = .ok target →
       target.region ≠ k.view.region := by
-    rintro i src edit target rfl seen
+    rintro i src n elem edit target rfl seen
     exact (h i _ (viewAt seen)).2 (List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),rfl⟩)
   by_cases store : ∃ i x y l, op = .byteStore i x y l
   · obtain ⟨i,_,_,_,rfl⟩ := store
@@ -114,12 +104,6 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
   have accept := allowed j sensitive
   unfold accepts at accept
   split at accept
-  · rename_i dst src _ _ ins
-    cases ins
-    obtain ⟨x,fresh,row⟩ := Backing.loan raw
-    have different : x.region ≠ k.view.region := by rw [fresh]; exact valid.fresh
-    rw [row] at live
-    exact Watch.update was _ (fun _ _ hit => (different hit.1).elim) (fun _ => different) j v live
   · rename_i dst src count elem _ _ ins
     cases ins
     obtain ⟨_,len,_,_,_,rfl⟩ := ElementLoan.lent raw

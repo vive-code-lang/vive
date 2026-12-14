@@ -74,7 +74,7 @@ theorem Position.primitive (h : Position p args outside f) (typed : Typed p f)
   obtain ⟨keep,bound,after⟩ := OctetLifetime.primitive h.loans.width h.loans.bindings live
     (OctetLifetime.active_nodup ..) (OctetLifetime.active_nodup ..) (h.loans.body.edge site out.ok) ran
   exact ⟨⟨h.registered, h.body,⟨h.loans.body,(run_size ran).trans h.loans.width,bound⟩,h.input,
-    h.origins.primitive h.body h.loans.body h.loans.bindings live h.loans.width typed site ran⟩,keep,after⟩
+    h.origins.primitive h.body h.loans.body h.loans.width typed site ran⟩,keep,after⟩
 
 /-- At use, each descriptor borrows a literal, an immutable image,
     an argument or an outstanding octet loan. -/

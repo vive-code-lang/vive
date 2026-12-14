@@ -94,6 +94,43 @@ private theorem Valid.whole (h : Valid rs t v) (ok : t.sliceElement? = some e) :
 
 variable {g : Env}
 
+theorem State.restored (h : State g s) (shape : Typing.Shape g (.restore a v n t edit))
+    (run : runOp policy s m (.restore a v n t edit) = .ok out) : Values g.records g.slots out.slots := by
+  obtain ⟨_,closed,_,saved⟩ := ElementLoan.restored run
+  cases edit
+  · rw [show out.slots = s from saved]; exact h.values
+  obtain ⟨_,_,_,read,slots⟩ := saved
+  split at read
+  rotate_left
+  · rw [slots,read,closed.slots]; exact h.values
+  rw [slots]
+  apply h.values.put
+  obtain ⟨owned,exclusive⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
+  rw [owned]
+  cases n with
+  | slice => contradiction
+  | fixed len layout =>
+    have item := ObjectShape.ofType_describes (Ty.elementLoan_fixed shape.1).2
+    exact decoded (by simp [LoanExtent.sourceType,ObjectShape.describes,item]) read
+  | place _ =>
+    exact decoded (ObjectShape.ofType_describes (Ty.elementLoan_place shape.1).2.1) read
+  | buffer layout =>
+    obtain ⟨cap,xs,ys,_,decodedRows,rfl⟩ := ElementLoan.buffer_restored read
+    have item := ObjectShape.ofType_describes (Ty.elementLoan_buffer shape.1).2
+    have ok : Valid g.records (.array xs.size t) (.record ys) :=
+      decoded (by simp [ObjectShape.describes,item]) decodedRows
+    refine .mk True.intro (.buffer ?_)
+    have rows := ok.children
+    change Contents _ (.product (List.replicate xs.size t)) _ at rows
+    intro value hit
+    obtain ⟨i,idx⟩ := List.mem_iff_getElem?.mp (by simpa using hit : value ∈ ys)
+    have bound := (List.getElem?_eq_some_iff.mp idx).1
+    have width : xs.size = ys.length := by
+      cases rows with
+      | plain => contradiction
+      | product width _ => simpa using width
+    exact rows.field (by simp [width,bound]) idx
+
 theorem State.objects (h : State g s) (shape : Typing.Object g op)
     (run : runOp policy s m (.object op) = .ok out) : Values g.records g.slots out.slots := by
   cases op
@@ -175,49 +212,12 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     apply h.values.put
     rw [show g.ty d = .array n (g.ty src) from shape]
     exact Valid.array (by simp [h.read held]) (by simp)
-  case restore a v n t edit =>
-    obtain ⟨_,closed,_,saved⟩ := ElementLoan.restored run
-    cases edit
-    · rw [show out.slots = s from saved]; exact h.values
-    obtain ⟨_,_,_,read,slots⟩ := saved
-    split at read
-    rotate_left
-    · rw [slots,read,(ElementLoan.readonly closed).1]; exact h.values
-    rw [slots]
-    apply h.values.put
-    obtain ⟨owned,exclusive⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
-    rw [owned]
-    cases n with
-    | slice => contradiction
-    | fixed len layout =>
-      have item := ObjectShape.ofType_describes (Ty.elementLoan_fixed shape.1).2
-      exact decoded (by simp [LoanExtent.sourceType,ObjectShape.describes,item]) read
-    | place _ =>
-      exact decoded (ObjectShape.ofType_describes (Ty.elementLoan_place shape.1).2.1) read
-    | buffer layout =>
-      obtain ⟨cap,xs,ys,_,decodedRows,rfl⟩ := ElementLoan.buffer_restored read
-      have item := ObjectShape.ofType_describes (Ty.elementLoan_buffer shape.1).2
-      have ok : Valid g.records (.array xs.size t) (.record ys) :=
-        decoded (by simp [ObjectShape.describes,item]) decodedRows
-      refine .mk True.intro (.buffer ?_)
-      have rows := ok.children
-      change Contents _ (.product (List.replicate xs.size t)) _ at rows
-      intro value hit
-      obtain ⟨i,idx⟩ := List.mem_iff_getElem?.mp (by simpa using hit : value ∈ ys)
-      have bound := (List.getElem?_eq_some_iff.mp idx).1
-      have width : xs.size = ys.length := by
-        cases rows with
-        | plain => contradiction
-        | product width _ => simpa using width
-      exact rows.field (by simp [width,bound]) idx
   case write =>
     exact h.values.outside fun _ _ => Reference.object_frame run (by simp [ObjectOp.slotWrites])
-  case lend d _ _ _ | view d _ _ _ _ | project d _ _ _ =>
+  case view d _ _ _ _ | project d _ _ _ =>
     have bare : relevant g.records (g.ty d) = false := by
       first
       | rw [shape.1]; rfl
-      | have kind := (Ty.elementLoan_spec shape).2.1
-        cases ty : g.ty d <;> rw [ty] at kind <;> first | rfl | contradiction
       | have kind := shape.1
         cases ty : g.ty d <;> rw [ty] at kind <;> first | rfl | contradiction
     apply h.values.outside

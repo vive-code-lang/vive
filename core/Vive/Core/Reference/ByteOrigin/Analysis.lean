@@ -63,8 +63,8 @@ abbrev Worker (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) (site : Par
   ∀ i ∈ selected p q, ∀ x ∈ both p (here t pc) site i, ∀ l r : Bool, x ∈ roots (here t (site.continuation l r)) i
 
 def forwards (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) : Op → Bool
-  | .lendOctets i _ | .host (.shareBytes i _) => stride p q i == 1
-  | .object (.lend i _ n elem) => stride p q i ≤ (n.element elem).layout.size
+  | .host (.shareBytes i _) => stride p q i == 1
+  | .lend i _ n elem => stride p q i ≤ (n.element elem).layout.size
   | .call name _ args ws => validInputs (here t pc) args &&
       (projected p q args ws && (p.findProc? name).all (fun child => aligned p q child args))
   | .joinStart => (Parallel.site q pc).toOption.any (fun site => decide (Worker p q t pc site))

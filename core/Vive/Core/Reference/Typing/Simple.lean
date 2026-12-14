@@ -3,7 +3,6 @@ import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Reference.Typing.Operands
 import Vive.Core.Reference.Typing.Rows
 import Vive.Core.Reference.FrameOccupancy.Operations
-import Vive.Core.Loans.Octets
 
 /-! Ordered writes in the logical transfer correspond to the actual
     interpreter's writes, including last-use clearing of several loans. -/
@@ -20,20 +19,16 @@ theorem clear_reverse (ids : List Nat) (f : Frame) :
     ids.reverse.foldl (fun s i => s.setIfInBounds i .vacant) f = ids.foldl (fun s i => s.setIfInBounds i .vacant) f :=
   assign_perm (List.reverse_perm ids) (fun _ => .vacant) f
 
-theorem byte_of_lends (ok : Ty.lendsOctets t loan) : loan.isByteView := by
-  rcases Ty.octet_view ok with ⟨rfl,_⟩ | ⟨rfl,_⟩ <;> rfl
-
 def Fresh [Resources] (m : Memory) (op : Op) :=
   ∀ dst src, op.lend? = some (dst,src) → Resources.bytes m.regions.size
 
 theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
     (ran : runOp policy s m op = .ok out) (success : out.ok)
-    (known : simple g.caller (row g f) op = some e) (fresh : Fresh m op) :
+    (known : simple g.caller (row g f) op = some e) :
     Realizes g (result g f op true) out.slots := by
-  have matched := simple_sound (st.facts (args := #[])) ran known ⟨by
+  have matched := simple_sound (st.facts (args := #[])) ran known (by
     rintro w view rfl read
-    exact st.byteRegion (byte_layout (Ty.byteWindow_parent shape.2.2)) read, by
-    rintro dst src rfl; exact fresh dst src rfl⟩
+    exact st.byteRegion (byte_layout (Ty.byteWindow_parent shape.2.2)) read)
   simp only [Edges.observed, success, if_true] at matched
   apply Describes.realizes _ matched
   have base := st.describes
@@ -52,9 +47,6 @@ theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Read
     have k : layout g.records (g.ty d) = .bytes := byte_layout shape.2.1
     cases series <;> reduce_writes <;> simp [Option.mapM, StateT.run_bind, StateT.run_pure, recordArg_run]
     all_goals exact base.write (fact := .bytes) (by rw [k]; rfl)
-  case lendOctets d src =>
-    reduce_writes
-    exact base.write (by rw [byte_layout (byte_of_lends shape)]; rfl)
   case lookup | store =>
     reduce_writes
     operand_facts at refs

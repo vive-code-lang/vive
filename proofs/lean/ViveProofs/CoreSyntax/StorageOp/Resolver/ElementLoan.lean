@@ -24,7 +24,7 @@ def ElementLoan (records : List Record) (actual formal : Ty) (extent : LoanExten
       (actual.isLoan = false ∨ formal.isExclusiveView = false) ∧
       (formal = Ty.view true elem ∨ formal = Ty.view false elem)
   | .buffer shape => actual = Ty.buf elem ∧ ObjectShape.ofType records elem = Except.ok shape ∧
-      shape.plain ∧ (formal = Ty.view true elem ∨ formal = Ty.view false elem)
+      shape.plain ∧ (formal = Ty.view true elem ∨ formal = Ty.view false elem ∨ elem = Ty.octet ∧ formal = Ty.mutbytes)
   | .slice => actual = Ty.slice elem ∧ formal = Ty.view false elem ∧ (ObjectShape.scalar elem).bytePlain
 
 private theorem permission (e : actual.referent = Ty.array n t) :
@@ -66,7 +66,7 @@ theorem element_iff : actual.elementLoan? formal records = some (extent,t) ↔ E
   | buffer shape =>
     by_cases h : actual = Ty.buf t ∧ ObjectShape.ofType records t = Except.ok shape
     · simp [ElementLoan,h.1,h.2,Ty.elementLoan?,Ty.wholeView_iff,Ty.referent,guard,Option.bind_eq_some]
-      by_cases yes : formal = .view true t <;> simp [yes, and_comm, Except.toOption]
+      by_cases yes : formal = .view true t <;> by_cases read : formal = .view false t <;> simp [yes, read, and_comm, Except.toOption]
     · exact ⟨fun ok => (h (Ty.elementLoan_buffer ok)).elim,fun loan => (h ⟨loan.1,loan.2.1⟩).elim⟩
   | slice =>
     by_cases h : actual = Ty.slice t
@@ -79,14 +79,8 @@ def shared (actual formal : Ty) : Bool :=
 
 theorem shared_eq : shared actual formal = actual.sharesOctets formal := rfl
 
-def grant (src dst : Nat) (actual formal : Ty) (materialized : Op) : Op :=
-  if shared actual formal then .host (.shareBytes dst src) else materialized
-
-theorem grant_eq : grant src dst actual formal op =
-    if actual.sharesOctets formal then .host (.shareBytes dst src) else op := rfl
-
 def emit (lend : Bool) (root dst : Nat) (n : LoanExtent) (t formal : Ty) : Op :=
-  .object (if lend then .lend dst root n t else .restore root dst n t formal.isExclusiveView)
+  if lend then .lend dst root n t else .restore root dst n t formal.isExclusiveView
 
 def Projection (records : List Record) (lend : Bool) (src dst : Nat) (actual ty : Ty) (op : Op) :=
   if lend && shared actual ty then .host (.shareBytes dst src) = op

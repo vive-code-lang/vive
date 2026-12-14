@@ -94,10 +94,13 @@ theorem prefix_distinct {g : Env} (ty : g.ty h = Ty.arrayPrefix n (g.ty i)) : h 
   have size := congrArg sizeOf ty
   simp at size
 
-theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
-    (ran : runOp policy s m (.object op) = .ok out) (pass : out.ok) (reads : Reads g f (.object op)) (fresh : Fresh m (.object op)) :
-    Realizes g (result g f (.object op) true) out.slots := by
-  cases op <;> reduce_writes
+theorem Realizes.objects (st : Realizes g f s) (shape : Shape g op)
+    (ran : runOp policy s m op = .ok out) (pass : out.ok) (reads : Reads g f op) (fresh : Fresh m op)
+    (kind : op matches .object .. | .lend .. | .restore ..) :
+    Realizes g (result g f op true) out.slots := by
+  cases op <;> try contradiction
+  case' object action => cases action
+  all_goals reduce_writes
   case reborrow d src =>
     obtain ⟨_,held,done⟩ := Result.bind_ok ran
     cases done
@@ -122,7 +125,7 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     obtain ⟨_,_,_,read,slots⟩ := saved
     split at read
     rotate_left
-    · rw [slots,read,(ElementLoan.readonly closed).1]; exact st
+    · rw [slots,read,closed.slots]; exact st
     rw [slots]
     have held : Holds f src true := (reads.2.1 (.write,src) List.mem_cons_self).1
     apply st.describes.realizes (args := #[])

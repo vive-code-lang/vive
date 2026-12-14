@@ -27,7 +27,6 @@ def simple (d : Proc) (a : Facts) : Op → Option Edges
   | .load dst .. | .byteLoad dst .. | .octetLoad dst .. | .octetFind dst .. | .lookup dst _ => some ⟨a.set! dst (.data .word),some a⟩
   | .equalViews dst .. | .sfind dst .. | .smask dst .. | .countZeros _ dst _ | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
     some { yes := a.set! dst (.data .word) }
-  | .lendOctets dst _ => some {yes := a.set! dst .bytes}
   | .endLoans xs => some { yes := clear a xs }
   | _ => none
 
@@ -36,6 +35,6 @@ def transfers (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) 
 
 def primitive (rs : List Record) (d : Proc) (a : Facts) (op : Op) : Option Edges :=
   let typed := fun i => layout rs (Check.slotAt d i).ty
-  simple d a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op <|> growth a op <|> transfers rs a typed op
+  simple d a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> growth a op <|> transfers rs a typed op
 
 end Vive.Core.Reference.FrameOccupancy.Composition

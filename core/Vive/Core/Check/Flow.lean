@@ -149,7 +149,7 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
   if let some ps := c.places then d.atInstruction pc (checkPlaceAccess c.scope pc ps s loans op)
   -- Reference reconciles typed storage immediately before ending the
   -- whole loan group. Children in that group still retain the view.
-  if !loans.mutableRoots.isEmpty && !(op matches .returnOctets .. | .object (.restore ..)) then
+  if !loans.mutableRoots.isEmpty && !(op matches .restore ..) then
     for src in inspectionInputs op do
       if let some i := loans.exclusiveRoot? c.places c.slots s op src then
         let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains i)

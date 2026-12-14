@@ -979,7 +979,7 @@ private def poolRange : IO Unit := do
   let some site := plan.calls.find? (·.target.text == "order_rows") | throw (IO.userError "missing range")
   let inv ← IO.ofExcept (site.call b.script)
   let wrong := q.withCode (q.code.map fun ins => match ins with
-    | .step (.object (.restore ..)) next _ => .jump next
+    | .step (.restore ..) next _ => .jump next
     | _ => ins)
   let args := site.arguments.expanded.zip site.arguments.inputs
   let source := Frame.Expansion.source b

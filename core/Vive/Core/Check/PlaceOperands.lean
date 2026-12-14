@@ -202,12 +202,11 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
 def lendsRange (src dst : Ty) : Bool :=
   if let .view _ t := dst then src.sliceElement? == some t else false
 
-def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) (elements : Bool) : Builder :=
+def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) : Builder :=
   let j := b.slots.size
-  let name := if elements then s!"element loan {j}" else s!"octet loan {j}"
-  let op := if elements then "lend elements" else "lend octets"
+  let name := s!"element loan {j}"
   let slot : Slot := {name, ty, location := some line.location}
-  let loan : Line := {location := line.location, content := [op,name,src]}
+  let loan : Line := {location := line.location, content := ["lend elements",name,src]}
   {b.push slot with viewInputs := true, before := b.before.push loan}
 
 /-- Before opening a byte window on resident octets, borrow the
@@ -223,7 +222,7 @@ def operation (records : List Record) (d : Proc) (site : Line) (initial : Builde
   if b.slots[src]!.ty.isWindow then return (b,line)
   let ty := windowParent b.slots[← b.index dst]!.ty
   unless lendsRange b.slots[src]!.ty ty do return (b,line)
-  let b := b.lend line root ty true
+  let b := b.lend line root ty
   return (b,{line with content := ["view.open",dst,b.slots.back!.name] ++ args})
 
 structure Expansion where

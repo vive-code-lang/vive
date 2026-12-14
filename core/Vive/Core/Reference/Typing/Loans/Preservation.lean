@@ -46,9 +46,8 @@ theorem Rule.creation (rule : Rule g f op) (d : Independent g op) (kind : readTy
     (issue : Issues op i) : Available f i ∧ f[i]? = some .vacant := by
   have normal := d kind (.inl issue)
   have read := (rule.reads.2.1 _ issue.port).1
-  have fresh : restoresOctets op = false := by
-    cases op <;> first | contradiction | rfl | skip
-    case object obj => cases obj <;> first | contradiction | rfl
+  have fresh : restoresLoan op = false := by
+    cases op <;> first | contradiction | rfl
   have required := rule.mandatory i (rule.types.2.1 _ issue.port) (read_loan kind)
   simpa only [Access,fresh,normal,required,Bool.false_eq_true,↓reduceIte,false_or,false_and,or_false,Holds] using read
 

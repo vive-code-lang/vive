@@ -57,12 +57,10 @@ private theorem footprint (op : Op) (known : (written true op).isSome) :
     simp [passes]
   case object e =>
     cases e <;> first | exact fun _ x => x | contradiction | skip
-    case restore _ _ _ _ edit =>
-      cases edit <;> first | exact fun _ x => x | exact List.nil_subset _
   case openWindow w =>
     obtain ⟨d,a,x,n,series⟩ := w
     cases series <;> exact fun _ h => h
-  case returnOctets v a edit =>
+  case restore _ _ _ _ edit =>
     cases edit <;> first | exact fun _ x => x | exact List.nil_subset _ | skip
   case relateRefs f d a b =>
     change [d] ⊆ [a,b,d]

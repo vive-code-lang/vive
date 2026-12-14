@@ -16,7 +16,7 @@ instance (rs d) : Decidable (ClosedInputs rs d) := by unfold ClosedInputs; infer
 def structural : Op → Bool
   | .pack .. | .inject .. | .compactOpen .. | .compactClose .. | .compactKeep .. | .compactLast ..
   | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice ..
-  | .borrowCell .. | .returnOctets .. | .init .. | .put .. | .releaseEmpty .. | .sinit .. | .sput .. | .smove .. => true
+  | .borrowCell .. | .restore .. | .init .. | .put .. | .releaseEmpty .. | .sinit .. | .sput .. | .smove .. => true
   | _ => false
 
 /-- These primitive forms retain each surviving top-level owner in its
@@ -26,7 +26,7 @@ def sameSlot : Op → Bool
   | .scalar _ (.copy ..) | .scalar _ (.project ..) => false
   | .set .. | .countZeros .. | .bin .. | .divmod .. | .cmp .. | .boolEq .. | .select .. | .lookup ..
   | .load .. | .store .. | .openSpan .. | .clear .. | .endLoans .. | .scalar ..
-  | .borrow .. | .len .. | .capacity .. | .equalViews .. | .openWindow .. | .lendOctets ..
+  | .borrow .. | .len .. | .capacity .. | .equalViews .. | .openWindow .. | .lend ..
   | .byteLoad .. | .byteStore .. | .slen .. | .scap .. | .shas .. | .openSlice .. => true
   | _ => false
 

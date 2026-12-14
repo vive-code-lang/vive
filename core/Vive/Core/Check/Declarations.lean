@@ -66,7 +66,6 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool)
     and may be reified by a concrete worker. -/
 def Line.callLoanAction (l : Line) : Bool :=
   match l.content with
-  | .text ("lend octets" :: _) | .text ("return octets" :: _)
   | .text ("lend elements" :: _) | .text ("return elements" :: _) => true
   | _ => false
 

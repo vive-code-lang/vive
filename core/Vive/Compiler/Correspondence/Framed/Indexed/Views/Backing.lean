@@ -32,7 +32,7 @@ private theorem quiet_mem {op : Op} (ok : quiet op) (ran : runOp policy s m op =
     exact ⟨fit,rfl⟩
   exact Backing.unchanged ran (fun t eq => obj ⟨t,eq⟩)
     (fun _ _ _ _ eq => by rw [eq] at ok; contradiction)
-    (fun _ _ _ _ eq => by rw [eq] at ok; contradiction) fit
+    (fun _ _ _ _ _ _ eq => by rw [eq] at ok; contradiction) fit
 
 private structure StableBody (names : List String) (q : CheckedProc) : Prop where
   ordinary : q.decl.nativeLeaf = none

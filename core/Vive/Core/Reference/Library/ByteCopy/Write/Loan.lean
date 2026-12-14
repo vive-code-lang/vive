@@ -10,29 +10,10 @@ def resident (data : ByteArray) := data.data.map Value.octet
 def issued (m : Memory) (data : ByteArray) := {m with regions:=m.regions.push data}
 def view (m : Memory) (data : ByteArray) : ByteView := ⟨m.regions.size,0,data.size⟩
 
-private theorem fold (xs : List UInt8) (first : ByteArray) :
-    (xs.map Value.octet).foldlM pushOctet first = .ok ⟨first.data ++ xs.toArray⟩ := by
-  induction xs generalizing first with
-  | nil => simp [pure,Except.pure]
-  | cons x xs ih =>
-    rw [List.map_cons,List.foldlM_cons]
-    change (xs.map Value.octet).foldlM pushOctet (first.push x) = _
-    rw [ih]
-    congr 2
-    apply Array.toList_inj.mp; simp [ByteArray.push,List.append_assoc]
-
-private theorem material (data : ByteArray) :
-    (resident data).toSubarray.foldlM pushOctet (ByteArray.emptyWithCapacity (resident data).toSubarray.size) = .ok data := by
-  unfold Subarray.foldlM
-  rw [Array.foldlM_start_stop,←Array.foldlM_toList]
-  have full : (data.data.toList.map Value.octet).take data.data.size = data.data.toList.map Value.octet :=
-    List.take_of_length_le (by simp)
-  simp [resident,ByteArray.emptyWithCapacity,Array.toSubarray,full,fold]
-
 theorem lend (held : liveAt s root = .ok (.buffer capacity (resident xs))) :
-    runOp policy s m (.lendOctets dst root) =
+    runOp policy s m (.lend dst root (.buffer (.scalar .octet)) .octet) =
       .ok ⟨true,s.set! dst (some (.byteView (view m xs))),issued m xs⟩ := by
-  simp only [runOp,lendOctets,held,bind,Except.bind,pure,Except.pure,material]
+  simp only [runOp,ElementLoan.lendOctetBuffer xs held,bind,Except.bind,pure,Except.pure]
   rfl
 
 open OctetLifetime in
@@ -41,15 +22,15 @@ private theorem popped (m : Memory) (tail : m.vacantRegions.contains (m.regions.
   simp only [reclaimRegion,Store.retire,store,issued,Array.size_push,beq_self_eq_true,↓reduceIte,Store.shorten,Array.pop_push]
   rw [Store.trim.eq_def,dif_neg (by simp [Store.last,tail])]
 
-theorem reclaim (tail : m.vacantRegions.contains (m.regions.size-1)=false)
+theorem reclaim (size : xs.size = written.size) (tail : m.vacantRegions.contains (m.regions.size-1)=false)
     (loan : readByteView s dst = .ok (view m old)) (held : liveAt s root = .ok (.buffer capacity xs)) :
-    runOp policy s (issued m written) (.returnOctets dst root true) =
+    runOp policy s (issued m written) (.restore root dst (.buffer (.scalar .octet)) .octet true) =
       .ok ⟨true,s.set! root (some (.buffer capacity (resident written))),m⟩ := by
-  have region : (view m old).region.stored? = some m.regions.size := rfl
-  have payload : (issued m written).regions[(view m old).region]! = written := by
+  have region : (view m old).region = .stored m.regions.size := rfl
+  have payload : (issued m written).regions[m.regions.size]! = written := by
     change (m.regions.push written)[m.regions.size]! = written
     rw [getElem!_pos _ _ (by simp)];simp
-  simp only [runOp,returnOctets,loan,held,region,payload,bind,Except.bind,pure,Except.pure,
+  simp only [runOp,returnElements,loan,held,region,payload,ElementLoan.restoreOctetBuffer _ size,bind,Except.bind,pure,Except.pure,
     Bool.not_true,Bool.false_eq_true,↓reduceIte]
   rw [popped m tail]
   rfl

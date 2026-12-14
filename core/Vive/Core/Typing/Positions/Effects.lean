@@ -84,14 +84,11 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     subst i
     have byte := typed.2.1
     cases kind : g.ty win.dst <;> rw [kind] at pos byte <;> contradiction
-  case' returnOctets _ _ edit | object.restore _ _ _ _ edit => cases edit
+  case' restore _ _ _ _ edit => cases edit
   all_goals delta_facts at m
   all_goals try simp [group] at m
   all_goals try subst i
   all_goals try solve | constructor | constructor; assumption
-  case returnOctets.true =>
-    rw [mutable_lender typed] at pos
-    contradiction
   all_goals simp only [Shape,Destination,Object,Protocol,Bank] at typed
   all_goals try solve
     | rw [typed] at pos; contradiction
@@ -133,7 +130,7 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
   case compactClose =>
     have buf := typed.1
     split at buf <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
-  case object.restore.true _ _ extent _ =>
+  case restore.true _ _ extent _ =>
     obtain ⟨root,_⟩ := Ty.elementLoan_exclusive typed.1 typed.2.symm
     rw [root] at pos
     cases extent <;> try contradiction
@@ -162,7 +159,7 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     obtain ⟨win,_⟩ | ⟨dst,_⟩ | ⟨_,dst,_⟩ := Ty.whole_types typed
     · cases t : g.ty d <;> rw [t] at pos win <;> contradiction
     all_goals rw [dst] at pos; contradiction
-  case object.lend d _ _ _ =>
+  case lend d _ _ _ =>
     have win := (Ty.elementLoan_spec typed).2.1
     cases t : g.ty d <;> rw [t] at pos win <;> contradiction
   case object.project d _ _ _ | object.view d _ _ _ _ =>
@@ -178,8 +175,6 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     rw [eq] at same
     rw [←Option.some.inj same,supplied child] at pos
     contradiction
-  case lendOctets =>
-    rcases Ty.octet_view typed with ⟨view,_⟩ | ⟨view,_⟩ <;> rw [view] at pos <;> contradiction
 
 theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCopies g op) (typed : Shape g op)
     (kind : (g.ty i).isLoan = false) (declared : g.roots i = some root) (port : (.write,i) ∈ (operands op).1) :

@@ -79,11 +79,6 @@ private theorem selected {i root : Nat} {xs : List Nat} {loan : Bool}
     (pick : (i,SlotState.live) ∈ group xs (fun _ => .live) ++ if loan then [] else [(root,.vacant)]) : i ∈ xs := by
   cases loan <;> simpa [group] using pick
 
-private theorem octets {ty : Ty} (lends : ty.lendsOctets t) (edit : t.isExclusiveView) : t = Ty.mutbytes := by
-  rcases Ty.octet_view lends with ⟨rfl,_⟩ | ⟨mutable_,_⟩
-  · contradiction
-  exact mutable_
-
 private theorem window {t : Ty} (bytes : t.isByteView) (edit : t.isExclusiveView) : t.byteCarrier = Ty.mutbytes := by
   cases t <;> first | contradiction | rfl | skip
   case packedBytes w f => cases w <;> first | contradiction | rfl
@@ -136,8 +131,7 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
   case host.get => split at origin <;> first | contradiction | rename_i typ; rw [eq_of_beq typ] at edit; contradiction
   all_goals have eq := Option.some.inj origin
   all_goals subst src
-  case object.reborrow | object.lend | object.view | object.project => dsimp only [guard]; rw [if_pos edit]
-  case lendOctets => dsimp only [guard]; simp [octets types edit,Ty.byteCarrier]
+  case object.reborrow | lend | object.view | object.project => dsimp only [guard]; rw [if_pos edit]
   case openWindow => dsimp only [guard]; simp [window types.2.1 edit]
   case destination.claim =>
     have slot := types.1

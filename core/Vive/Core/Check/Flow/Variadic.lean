@@ -88,7 +88,7 @@ theorem standard_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) 
   simp only [Bool.or_eq_true] at one
   rcases one with (prim | group_) | end_
   · exact reads h prim roots reuse width ty types guards apart
-  · have restore : Typing.restoresOctets op = false := by
+  · have restore : Typing.restoresLoan op = false := by
       cases op <;> first | rfl | contradiction
     exact checked_reads h (grouped_queries group_ flat h) (grouped_duties roots group_) restore (.empty roots) reuse width ty types guards apart
   cases op <;> try contradiction

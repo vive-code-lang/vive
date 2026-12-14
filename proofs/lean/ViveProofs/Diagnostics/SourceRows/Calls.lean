@@ -10,13 +10,9 @@ open Vive.Core Check
 open Elaboration
 variable {holds : Line → Prop} {d : Proc} {line site : Line}
 
-private theorem loanRow (elements : Bool) :
-    (if elements then "lend elements" else "lend octets") ∈ introduced := by
-  cases elements <;> decide
-
 private theorem lent {b : PlaceOperands.Builder} (parent : Accepts holds site.location)
-    (pre : All holds b.before) : All holds (b.lend site n ty elements).before :=
-  All.push.mpr ⟨pre,parent _ rfl (loanRow elements)⟩
+    (pre : All holds b.before) : All holds (b.lend site n ty).before :=
+  All.push.mpr ⟨pre,parent _ rfl (by change "lend elements" ∈ introduced; decide)⟩
 
 private theorem cleanup {args : CallArgs} (parent : Accepts holds loc) (saved : All holds args.drops) :
     All holds (args.cleanup d pc edge loc) := by

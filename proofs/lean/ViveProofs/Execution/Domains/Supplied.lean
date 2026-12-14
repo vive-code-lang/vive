@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Domains.State
-import Vive.Core.Reference.ElementLoan
 import Vive.Core.Reference.Typing.Host
 import Vive.Core.Reference.Typing.Collections
 
-/-! Host accessors select the declared member of the supplied product or slice. Restoring an octet loan writes bytes. -/
+/-! Host accessors select the declared member of the supplied product or slice. -/
 namespace ViveProofs.Execution.Domains
 open Vive.Core Reference Typing
 open ViveProofs.Arithmetic (Representable InRange range_of_contains)
@@ -59,15 +58,5 @@ theorem State.host (h : State g s) (forms : RecordForms g.records) (shape : Host
       apply h.values.put
       rw [getElem!_pos cells (lo+n.toNat) (by omega)]
       exact items _ (Array.getElem_mem _)
-
-theorem State.octets (h : State g s) (shape : Shape g (.returnOctets dst src edit))
-    (run : runOp policy s m (.returnOctets dst src edit) = .ok out) : Values g.records g.slots out.slots := by
-  obtain ⟨⟨v,after⟩,read,done⟩ := Result.bind_ok run
-  cases done
-  apply h.values.put
-  obtain ⟨_,_,_,_,⟨held,_⟩ | ⟨rfl,_,_,_,_,rfl⟩⟩ := ElementLoan.returned read
-  · exact h.read held
-  rw [Typed.mutable_lender shape]
-  exact .mk True.intro (.buffer (fun _ _ => Valid.plain rfl))
 
 end ViveProofs.Execution.Domains

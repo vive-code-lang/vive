@@ -10,18 +10,11 @@ namespace Vive.Compiler.Correspondence.Framed.Grants
 open Core Reference
 open Frame.Order (Continuation Actual Event Performs)
 
-inductive Encoding where
-  | dense
-  | elements (extent : LoanExtent) (element : Ty)
+abbrev Encoding := LoanExtent × Ty
 
 def Method.encoding? : Method → Option Encoding
-  | .dense => some .dense
-  | .elements n t => some (.elements n t)
+  | .elements n t => some (n,t)
   | _ => none
-
-def Encoding.restore (dst holder : Nat) (edit : Bool) : Encoding → Op
-  | .dense => .returnOctets dst holder edit
-  | .elements n t => .object (.restore holder dst n t edit)
 
 structure Release where
   slot : Nat
@@ -36,7 +29,7 @@ def Route.closing (r : Route) (q : CheckedProc) (m : Encoding) (operand := r.tar
 namespace Release
 variable {h : Release} {q : CheckedProc} {pc : Nat}
 
-def op (h : Release) := h.method.restore h.slot h.holder h.edit
+def op (h : Release) : Op := .restore h.holder h.slot h.method.1 h.method.2 h.edit
 
 def needs (d : Nat) : Op → Bool | .call _ _ args _ => args.contains d | _ => false
 
@@ -52,11 +45,9 @@ def check (h : Release) (g : Checked) (q : CheckedProc) : Option (PLift (h.Relea
   (h.flow.checkAt g q (final q) "unrestored sequence loan").toOption
 
 def Recovered (m : Encoding) (dst holder : Nat) (edit : Bool) (s : Slots) (mem : Memory) (after : Effect) : Prop :=
-  match m with
-  | .dense => ∃ v, returnOctets s mem dst holder edit = Except.ok (v,after.mem) ∧ after.slots = s.set! holder (some v)
-  | .elements extent t => ∃ v, returnOctets s mem dst holder false = Except.ok (v,after.mem) ∧
+  ∃ v, ElementLoan.Closed s mem dst holder v after.mem ∧
     (if edit then ∃ (view : ByteView) (item : Reference.Value), readByteView s dst = Except.ok view ∧
-      (if view.external then ElementLoan.restore extent t mem.regions[view.region]! v = some item else item = v) ∧
+      (if view.external then ElementLoan.restore m.1 m.2 mem.regions[view.region]! v = some item else item = v) ∧
       after.slots = s.set! holder (some item)
      else after.slots = s)
 
@@ -67,17 +58,11 @@ theorem recovery {o : Op} (he : o = h.op) (ran : Performs g d policy s o e tag t
   cases ran with
   | primitive raw =>
     rw [he] at raw
-    cases method with
-    | dense =>
-      obtain ⟨⟨v,_⟩,back,done⟩ := Result.bind_ok raw
-      cases done
-      exact ⟨_,_,raw,rfl,rfl,rfl,v,back,rfl⟩
-    | elements n el =>
-      obtain ⟨v,ret,tag,same⟩ := ElementLoan.restored raw
-      exact ⟨_,_,raw,tag,rfl,rfl,v,ret,same⟩
-  | denied may => rw [he] at may; cases method <;> contradiction
-  | scheduled got => cases got <;> cases method <;> cases he
-  | declined | returned => cases method <;> cases he
+    obtain ⟨v,ret,tag,same⟩ := ElementLoan.restored raw
+    exact ⟨_,_,raw,tag,rfl,rfl,v,ret,same⟩
+  | denied may => rw [he] at may; contradiction
+  | scheduled got => cases got <;> cases he
+  | declined | returned => cases he
 
 def Occurs (h : Release) (g : Checked) (q : CheckedProc) (policy : RunPolicy) (from_ : Nat) (start : Slots)
     (log : List Event) (last : List Event) := ∃ i slots prefix_ y n mem after,

@@ -18,14 +18,14 @@ def uses (q : CheckedProc) := q.code.any fun ins => match ins with
 /-- Recover the association between each materialized view and the
     source slot. Every issuance and return in the body checks it. -/
 def source (q : CheckedProc) (i : Nat) := (q.code.findSome? fun
-  | .step (.lendOctets dst src) .. | .step (.object (.lend dst src ..)) .. => if i = dst then some src else none
+  | .step (.lend dst src ..) .. => if i = dst then some src else none
   | _ => none).getD i
 
 /-- The issued descriptor contains the resolved layout of a nominal element.
     One logical element must occupy at least one byte of its region. -/
 def elements? (q : CheckedProc) (i : Nat) : Option (LoanExtent × Ty) :=
   let issued := q.code.findSome? fun
-    | .step (.object (.lend dst _ extent elem)) .. => if i = dst then some (extent,elem) else none
+    | .step (.lend dst _ extent elem) .. => if i = dst then some (extent,elem) else none
     | _ => none
   issued.filter fun (extent,elem) => 0 < (extent.element elem).layout.size
 
@@ -37,8 +37,8 @@ def table (q : CheckedProc) : Array (List Nat) :=
       let op := q.code[pc]!
       let mask := op.successors.foldl (fun b i => b ||| state[i]!) 0
       match op with
-      | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. => BitMask.without mask (BitMask.bit i)
-      | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => mask ||| BitMask.bit i
+      | .step (.lend i ..) .. => BitMask.without mask (BitMask.bit i)
+      | .step (.restore _ i ..) .. => mask ||| BitMask.bit i
       | _ => mask
     masks.map (BitMask.indices q.decl.slots.length)
 
@@ -48,17 +48,8 @@ def active (q : CheckedProc) := atSite (table q)
 def watched (q : CheckedProc) (live : List Nat) :=
   Analysis.Indexed.matching q.decl.args Schedule.incoming ++ live ++ live.map (source q)
 
-def fixed (p : Checked) (q : CheckedProc) (i y n : Nat) : Op → Bool
-  | .lendOctets dst .. | .returnOctets _ dst _ => dst != i
-  | .endLoans ids => !ids.contains i
-  | op => Schedule.preserves p q.decl i (.step op y n)
-
-def keeps (p : Checked) (q : CheckedProc) (i : Nat) : Instr → Bool
-  | .step op y n => fixed p q i y n op
-  | _ => true
-
 def stable (p : Checked) (q : CheckedProc) (live : List Nat) (ins : Instr) :=
-  (watched q live).all (fun i => keeps p q i ins)
+  (watched q live).all (fun i => Schedule.preserves p q.decl i ins)
 
 def entering (q : CheckedProc) (before after : List Nat) (i root : Nat) :=
   i < q.decl.slots.length ∧ i ≠ root ∧ source q i = root ∧ i ∈ after ∧ before = after.filter (· != i)
@@ -71,11 +62,9 @@ instance (q b a i root edit) : Decidable (retiring q b a i root edit) := by unfo
 def transfer (p : Checked) (q : CheckedProc) (before after : List Nat) (op : Op) (y n : Nat) : Bool :=
   let site : Instr := .step op y n
   match op with
-  | .lendOctets i root => decide (elements? q i = none ∧ entering q before after i root) && stable p q before site
-  | .returnOctets i root edit => decide (elements? q i = none ∧ retiring q before after i root edit) && stable p q after site
-  | .object (.lend i root count elem) =>
+  | .lend i root count elem =>
     decide (elements? q i = some (count,elem) ∧ entering q before after i root) && stable p q before site
-  | .object (.restore root i count elem edit) =>
+  | .restore root i count elem edit =>
     decide (elements? q i = some (count,elem) ∧ retiring q before after i root edit) && stable p q after site
   | _ => before == after && stable p q before site
 
@@ -145,7 +134,7 @@ theorem Body.edge (h : Body p q) (site : q.code[pc]? = some (.step op y n)) (ok 
   · exact yes
 
 def staticStep : Op → Bool
-  | .lendOctets .. | .returnOctets .. | .object (.lend ..) | .object (.restore ..) => false
+  | .lend .. | .restore .. => false
   | _ => true
 
 theorem steady (same : staticStep op) (law : transfer p q before after op y n) :

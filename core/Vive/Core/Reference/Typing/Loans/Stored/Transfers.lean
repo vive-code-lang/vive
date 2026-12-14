@@ -41,7 +41,7 @@ private theorem fields [Resources] (h : Carriers names g f s)
   · exact gone (expose.erased run rule.types.1 ok)
   have write : Issues op i := by cases expose <;> exact mem
   have access := (rule.reads.2.1 _ write.port).1
-  have regular : restoresOctets op = false := by cases expose <;> rfl
+  have regular : restoresLoan op = false := by cases expose <;> rfl
   simp only [Access,regular,normal,required,Bool.false_eq_true,↓reduceIte,false_or,false_and,or_false] at access
   have empty : s[i]! = none := by simpa using frame.presence access.2
   intro j read origin _ v held

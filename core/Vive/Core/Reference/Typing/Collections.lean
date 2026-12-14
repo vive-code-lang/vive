@@ -7,21 +7,14 @@ import Vive.Core.Reference.Typing.Projection
     resident element, including the occupancy count of a sparse table. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (layout Fact Edges chose storage storage_sound sparse sparse_sound growth growth_sound octets octets_sound)
+open FrameOccupancy.Composition (layout Fact Edges chose storage storage_sound sparse sparse_sound growth growth_sound)
 
 variable {resources : Resources}
 
 def collectionOp : Op → Bool
   | .init .. | .sinit .. | .sput .. | .stake .. | .put .. | .take .. | .smove .. | .exchangeField ..
-  | .smoveWithin .. | .srotate .. | .reserve .. | .returnOctets .. => true
+  | .smoveWithin .. | .srotate .. | .reserve .. => true
   | _ => false
-
-theorem lender_live (h : Reads g f (.returnOctets v root edit)) : Holds f root true := by
-  cases edit
-  · exact (h.2.1 (.read, root) List.mem_cons_self).1
-  · exact (h.2.1 (.write, root) List.mem_cons_self).1
-
-theorem mutable_lender (h : Shape g (.returnOctets v root true)) : g.ty root = .buf .octet := Typing.mutable_lender h
 
 theorem container_distinct {g : Env} (kind : g.ty a = .buf (g.ty e) ∨ g.ty a = .slots (g.ty e)) : e ≠ a := by
   rintro rfl
@@ -29,7 +22,7 @@ theorem container_distinct {g : Env} (kind : g.ty a = .buf (g.ty e) ∨ g.ty a =
 
 def collection (g : Env) (f : Frame) (op : Op) :=
   let a := row g f
-  storage g.records a (fun i => layout g.records (g.ty i)) op <|> sparse g.records a op <|> growth a op <|> octets a op
+  storage g.records a (fun i => layout g.records (g.ty i)) op <|> sparse g.records a op <|> growth a op
 
 theorem Realizes.derive_collection (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
     (kind : collectionOp op) : Derived g (result g f op true) (collection g f op) := by
@@ -38,17 +31,10 @@ theorem Realizes.derive_collection (st : Realizes g f s) (shape : Shape g op) (r
   have base := st.describes
   have refs := sources reads
   cases op <;> try contradiction
-  case returnOctets v src edit =>
-    cases edit
-    · exact ⟨_,rfl,base⟩
-    · have cell := live_fact (g := g) (lender_live reads)
-      rw [mutable_lender shape, layout] at cell
-      simp [collection,storage,sparse,growth,octets,cell]
-      exact base
   all_goals
     simp only [Shape] at shape
     operand_facts at refs
-    simp only [collection, storage,sparse,growth,octets]
+    simp only [collection,storage,sparse,growth]
     reduce_writes
   case init | sinit =>
     split at shape <;> try contradiction
@@ -104,8 +90,6 @@ theorem Realizes.collections (st : Realizes g f s) (shape : Shape g op) (reads :
   · exact positive (storage_sound st.facts ran h) pass
   rcases chose h with h | h
   · exact positive (sparse_sound st.facts ran h) pass
-  rcases chose h with h | h
   · exact positive (growth_sound st.facts ran h) pass
-  · exact positive (octets_sound st.facts ran h) pass
 
 end Vive.Core.Reference.Typed

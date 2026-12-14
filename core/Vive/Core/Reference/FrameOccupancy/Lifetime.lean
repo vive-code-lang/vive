@@ -26,11 +26,6 @@ private theorem ensured (raw : action = Except.ok out) (h : Result.Ensures (stab
   unfold Result.Ensures at h
   exact .same (h _ raw).1 (h _ raw).2
 
-private theorem both {action : Result (α × Memory)} (raw : action = .ok (v,n))
-    (h : Result.Ensures (fun p => m.released = p.2.released ∧ m.hostReleased = p.2.hostReleased) action) :
-    Appends m n := by
-  unfold Result.Ensures at h; exact .same (h _ raw).1 (h _ raw).2
-
 private theorem unchanged_request (policy : RunPolicy) (m : Memory) (n : Nat) :
     m.released = (Reference.request policy m n).2.released ∧
       m.hostReleased = (Reference.request policy m n).2.hostReleased := by
@@ -48,29 +43,18 @@ theorem receipts (raw : runOp policy s m op = .ok out) : Appends m out.mem := by
     obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
     cases done
     exact .same rfl rfl
-  case lendOctets | returnOctets =>
-    obtain ⟨⟨_,_⟩,action,done⟩ := Result.bind_ok raw
-    cases done
-    apply both action
-    simp only [lendOctets,returnOctets]
-    repeat' first
-      | intro _
-      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
-      | exact ⟨True.intro,True.intro⟩
-      | exact ⟨rfl,rfl⟩
-      | split
   case' destination o => cases o
   case' object o => cases o
-  case object.lend =>
+  case lend =>
     obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
     exact .same rfl rfl
-  case object.restore =>
+  case restore =>
     obtain ⟨_,closed,_⟩ := ElementLoan.restored raw
-    rw [(ElementLoan.readonly closed).2]
+    rw [closed.frame]
     exact .same rfl rfl
   all_goals
     apply ensured raw
-    simp only [runOp,objectOp,destinationOp,newOwner,lendOctets,returnOctets]
+    simp only [runOp,objectOp,destinationOp,newOwner]
     repeat' first
       | intro _
       | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]

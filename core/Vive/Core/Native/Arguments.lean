@@ -25,7 +25,7 @@ def callViews (q : CheckedProc) : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => I
   let mut views := {}
   for ins in q.code do
     match ins with
-    | .step (.host (.shareBytes i _)) .. | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. =>
+    | .step (.host (.shareBytes i _)) .. | .step (.lend i ..) .. =>
       views := views.insert i
     | .step .joinStart .. => return {}
     | _ => pure ()

@@ -21,8 +21,7 @@ abbrev Subview (pr : ObjectShape.Projection) :=
 /-- The object script covers layout and value access. Materialized loans and
     transfers of an initialized array prefix require a model of custody. -/
 def Inspectable : Op → Prop
-  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. => False
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix .. => False
   | .reborrow .. | .fill .. => True
   | .view _ _ _ _ l => Geometric l.layout
   | .read _ _ _ s | .write _ _ _ s => Printable s
@@ -47,8 +46,7 @@ def copies (mode : LoadMode) (s : ObjectShape) : Copies :=
 
 def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) : Option Command := do
   match op with
-  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. => none
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix .. => none
   | .reborrow dst src => return .reborrow (← h.place dst) (← h.place src) yes
   | .fill dst src n => return .fill (← h.place dst) (← h.place src) n yes
   | .view dst src off count l =>

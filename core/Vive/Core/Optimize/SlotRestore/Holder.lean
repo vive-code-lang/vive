@@ -32,11 +32,11 @@ def Holder.relocated? (h : Holder) : Op → Option Holder
 def Holder.after? (h : Holder) (op : Op) (ok : Bool) :=
   if CallFrame.keeps {} h.slot ok op then some h else if ok then h.relocated? op else none
 
-/-- Returning an octet loan leaves the descriptor in its original
-    place. Edits went straight to its separately allocated bytes. -/
+/-- Returning a buffer loan leaves the descriptor in its original
+    place. Edits went straight to its separately allocated elements. -/
 def Holder.payload? (h : Holder) (op : Op) (ok : Bool) :=
   match op with
-  | .returnOctets _ src _ => if h == Holder.mk src [] then some h else h.after? op ok
+  | .restore src _ (.buffer _) _ _ => if h == Holder.mk src [] then some h else h.after? op ok
   | _ => h.after? op ok
 
 def stableIndex (idx : Arg) (op : Op) (ok : Bool) : Bool :=
@@ -47,10 +47,10 @@ def stableIndex (idx : Arg) (op : Op) (ok : Bool) : Bool :=
   if stableIndex idx op ok then table.after? op ok else none
 
 /-- Writes that simply invalidate a key or a location. Transfers into
-    products and octet loan returns must follow the individual holder. -/
+    products and buffer loan returns must follow the individual holder. -/
 @[inline] def overwrites? (op : Op) (ok : Bool) : Option (List Nat) :=
   match op with
-  | .pack .. | .unpack .. | .returnOctets .. => none
+  | .pack .. | .unpack .. | .restore _ _ (.buffer _) _ _ => none
   | _ => inline (ScalarInputs.written ok op)
 
 end Vive.Core.SlotRestore

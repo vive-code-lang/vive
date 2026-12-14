@@ -73,7 +73,7 @@ theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     (parsed : expected ctx.homes op y n whole = some cmd) (ran : runOp policy slots m (.object op) = .ok effect) :
     ObjectC.Operands ctx.homes (project f ctx c base) slots m op := by
   cases op with
-  | beginPrefix | openPrefix | closePrefix | pushPrefix | popPrefix | fill | lend | restore => contradiction
+  | beginPrefix | openPrefix | closePrefix | pushPrefix | popPrefix | fill => contradiction
   | reborrow d a =>
     obtain ⟨_,src,_⟩ := Result.bind_ok ran
     obtain ⟨_,_,more⟩ := Option.bind_eq_some.mp parsed

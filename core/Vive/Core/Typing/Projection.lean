@@ -62,7 +62,7 @@ theorem projection_separate {k : Nat} (ok : Reads g f (.object (.project dst src
   rcases edit with creating | existing
   · have ready := (projection_access ok).2.2.2.2 creating
     exact FieldRange.available_iff.mp ready loan (List.mem_of_getElem? found) (.head _)
-  · have rule := ok.2.2.1.1.resolve_left (by simp [restoresOctets])
+  · have rule := ok.2.2.1.1.resolve_left (by simp [restoresLoan])
     have selected := rule (loan,k) (List.mem_zipIdx_iff_getElem?.mpr found) existing
       (.address,src) (by cases idx <;> exact .head _) rfl (.head _)
     exact selected.2

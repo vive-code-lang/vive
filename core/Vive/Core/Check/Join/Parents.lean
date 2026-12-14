@@ -28,9 +28,6 @@ theorem window_loan (window : t.isWindow) : Ty.isLoan t := by
 private theorem byte_loan (byte : t.isByteView) : Ty.isLoan t := by
   cases t <;> first | contradiction | rfl
 
-private theorem octets (ok : s.lendsOctets t) : Ty.isLoan t := by
-  rcases Ty.octet_view ok with ⟨rfl,_⟩ | ⟨rfl,_⟩ <;> rfl
-
 private theorem ref_loan (eq : a.map Ty.ref = some t) : Ty.isLoan t := by
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some.mp eq
   rfl
@@ -91,12 +88,11 @@ private theorem immediate (types : HasOperands g op) (write : (.write,i) ∈ (op
     obtain ⟨dst,_⟩ | ⟨dst,_⟩ | ⟨_,dst,_⟩ := Ty.whole_types shape
     · exact window_loan dst
     all_goals rw [dst]; rfl
-  case object.lend => exact window_loan (Ty.elementLoan_spec shape).2.1
+  case lend => exact window_loan (Ty.elementLoan_spec shape).2.1
   case object.view | object.project => exact window_loan shape.1
   case openWindow.mk.none | openWindow.mk.some => exact byte_loan shape.2.1
   case host.get => rename_i bytes; rw [beq_iff_eq.mp bytes]; rfl
   case openSpan => rw [shape.2.1]; rfl
-  case lendOctets => exact octets shape
   case openSlice => exact slice_loan shape.2
   case borrow => exact ref_loan shape
   case borrowCell | compactLast => exact ref_loan shape.2

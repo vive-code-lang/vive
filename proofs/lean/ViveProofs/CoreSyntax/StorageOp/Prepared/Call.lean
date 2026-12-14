@@ -16,11 +16,6 @@ private theorem modified (h : Allocated b) (i : Nat) (f : Slot → Slot) (kept :
   rw [Array.toList_modify]
   exact h.update f kept i
 
-private theorem loan (elements : Bool) (j : Nat) : Spelling (if elements then s!"element loan {j}" else s!"octet loan {j}") := by
-  split
-  · right; reserved_word "element"
-  · right; reserved_word "octet"
-
 theorem call (fields : FieldsNamed p.records) (start : Allocated b)
     (hit : prepareCall p scope methods d visible b site pc inv results = .ok out) :
     Allocated out := by
@@ -47,7 +42,7 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
     case direct => exact prior
     case loan =>
       split
-      · apply Inventory.push prior; exact loan _ _
+      · apply Inventory.push prior; right; reserved_word "element"
       split
       · exact modified prior _ _ _
       · exact prior

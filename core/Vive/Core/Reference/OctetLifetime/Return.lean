@@ -1,29 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.OctetLifetime.Trim
+import Vive.Core.Reference.ElementLoan
 
 namespace Vive.Core.Reference.OctetLifetime
 variable {m n : Memory} {s t : Store} {data : ByteArray} {v : ByteView} {i : Nat}
-
-/-- Shared returns restore the exact source value. Exclusive returns
-    republish the initialized bytes under the source buffer's capacity. -/
-inductive Restoration (data : ByteArray) : Bool → Value → Value → Prop
-  | shared (v : Value) : Restoration data false v v
-  | exclusive (cap : Nat) (xs : Array Value) :
-      Restoration data true (.buffer cap xs) (.buffer cap (data.data.map Value.octet))
-
-private theorem returned (stored : v.region = .stored r) (loan : readByteView slots i = .ok v) (root : liveAt slots src = .ok value)
-    (raw : returnOctets slots m i src edit = .ok (updated,n)) :
-    Restoration m.regions[v.region]! edit value updated ∧ n = reclaimRegion m r := by
-  obtain ⟨target,read,rest⟩ := Result.bind_ok raw
-  cases Except.ok.inj (read.symm.trans loan)
-  obtain ⟨before,held,rest⟩ := Result.bind_ok rest
-  cases Except.ok.inj (held.symm.trans root)
-  simp only [show v.region.stored? = some r by rw [stored]; rfl] at rest
-  cases edit <;> simp only [Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure_bind] at rest
-  case' true =>
-    cases value <;> try contradiction
-    simp only [pure_bind] at rest
-  all_goals cases rest; exact ⟨by constructor,rfl⟩
 
 structure Reclaimed (m n : Memory) (r : ByteRegion) : Prop where
   stored : ∃ i, r = .stored i
@@ -34,13 +14,13 @@ structure Reclaimed (m n : Memory) (r : ByteRegion) : Prop where
 /-- Retirement removes exactly the named region, including empty
     buffers. Every remaining occupied index retains its original bytes. -/
 theorem returned_exact (init : (store m).Packed) (read : (store m).held v.region = some data)
-    (loan : readByteView slots i = .ok v) (root : liveAt slots src = .ok value)
-    (raw : returnOctets slots m i src edit = .ok (updated,n)) :
-    Restoration data edit value updated ∧ Reclaimed m n v.region := by
+    (loan : readByteView slots i = .ok v) (closed : ElementLoan.Closed slots m i src value n) : Reclaimed m n v.region := by
   obtain ⟨r,stored,found⟩ := Store.held_at read
-  obtain ⟨after,rfl⟩ := returned stored loan root raw
-  rw [show m.regions[v.region]! = data from Store.held_payload read] at after
-  refine ⟨after,⟨r,stored⟩,rfl,init.retire (Store.inside found),?_⟩
+  obtain ⟨_,lookup,retired⟩ := closed.retired
+  cases Except.ok.inj (loan.symm.trans lookup)
+  simp only [stored,ByteRegion.stored?,Option.elim] at retired
+  subst n
+  refine ⟨⟨r,stored⟩,rfl,init.retire (Store.inside found),?_⟩
   intro j
   simpa [stored] using Store.retire_read (store m) r j
 

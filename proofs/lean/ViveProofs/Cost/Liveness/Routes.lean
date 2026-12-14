@@ -231,7 +231,7 @@ theorem routed (p : Plan) (d : Proc) (valid : ControlFlow.Graph code) (pc_ : pc 
 
 def Discharged (a : Input) (dst : Nat) : Op → Prop
   | .endLoans loans => Safe a dst loans ∧ loans ≠ []
-  | .returnOctets i _ _ | .object (.restore _ i ..) => i < a.width ∧ eligible a.decl a.slots i ∧ ¬Needed a.problem dst i
+  | .restore _ i .. => i < a.width ∧ eligible a.decl a.slots i ∧ ¬Needed a.problem dst i
   | _ => False
 
 theorem Guarded.discharged (guard : Guarded a p) (ok : dst < a.code.size) :
@@ -246,8 +246,7 @@ theorem Guarded.discharged (guard : Guarded a p) (ok : dst < a.code.size) :
     split at oct <;> try contradiction
     obtain ⟨i,mem,eq⟩ := List.mem_filterMap.mp (List.mem_reverse.mp oct)
     obtain ⟨root,_,rfl⟩ := Option.map_eq_some'.mp eq
-    unfold restore
-    split <;> exact ⟨(safe.eligible i mem).1,(safe.eligible i mem).2,safe.discharged i mem⟩
+    exact ⟨(safe.eligible i mem).1,(safe.eligible i mem).2,safe.discharged i mem⟩
   exact ⟨safe,guard.nonempty zero⟩
 
 def Target.safe (a : Input) (t : Target) :=

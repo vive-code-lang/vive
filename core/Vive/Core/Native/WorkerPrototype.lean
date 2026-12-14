@@ -146,7 +146,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     for pc in [:w.proc.code.size] do
       match w.proc.code[pc]! with
       | .step (.len _ src) .. => lengths := src :: lengths
-      | .step (.object (.lend dst _ extent _)) .. =>
+      | .step (.lend dst _ extent _) .. =>
         if extent matches .fixed .. | .place _ then places := places.insert dst
       | .step (.call name _ args windows) yes no =>
         if let some edit := residents[name]? then

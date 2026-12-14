@@ -9,9 +9,7 @@ open Authored
 
 theorem privateOp (tag : Generated.Tag k) : ¬ Authored.Token k := by
   simp only [Generated.Tag,List.mem_cons,List.not_mem_nil,or_false] at tag
-  rcases tag with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact spaced "lend" (by unfold Bare; decide) ⟨_,rfl⟩
-  · exact spaced "return" (by unfold Bare; decide) ⟨_,rfl⟩
+  rcases tag with rfl | rfl | rfl | rfl
   · exact spaced "end" (by unfold Bare; decide) ⟨_,rfl⟩
   · exact spaced "lend" (by unfold Bare; decide) ⟨_,rfl⟩
   · exact spaced "return" (by unfold Bare; decide) ⟨_,rfl⟩

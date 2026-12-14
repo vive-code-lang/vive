@@ -78,16 +78,12 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
         if (slot dst).ty == .bytes then return s.set! dst (← borrowState scope s dst src)
       return mark s dst true
     return s
-  | .lendOctets dst src => unchanged do
-    fresh dst; read src
-    if (slot dst).ty.byteCarrier == .mutbytes then available src
-    pure (s.set! dst (← borrowState scope s dst src))
   | .object (.reborrow dst src)
-  | .object (.lend dst src ..) => unchanged do
+  | .lend dst src .. => unchanged do
     fresh dst; read src
     if (slot dst).ty.isExclusiveView then available src
     pure (s.set! dst (← borrowState scope s dst src))
-  | .returnOctets view root _ | .object (.restore root view ..) =>
+  | .restore root view .. =>
     unless s[view]! == .borrowed root do
       throw s!"'{(slot view).name}' must hold the storage loan of '{(slot root).name}'"
     read root

@@ -39,7 +39,7 @@ theorem take_edit (h : (.take,i) ∈ (operands op).1) : (i,.maybeScalar) ∈ cha
 theorem single_write {i j : Nat} (hit : (i,SlotState.live) ∈ [(j,SlotState.live)]) : i = j :=
   (Prod.mk.inj (List.mem_singleton.mp hit)).1
 
-def edits (op : Op) := !(op matches .call .. | .returnOctets .. | .object (.restore ..) | .bank .cleanup)
+def edits (op : Op) := !(op matches .call .. | .restore .. | .bank .cleanup)
 
 theorem updates_roles (regular : edits op) :
     updates g f op ok = if ok then changes op (writeState g op) (takeState g f op) else [] := by
@@ -160,8 +160,8 @@ theorem changes_get : changes (.host (.get d a i)) w t = [(d,w d)] := rfl
 
 theorem changes_remap (map : ReadMap) (op : Op) : changes (map.operation op) w t = changes op w t := by
   cases op
-  case' destination o | object o | host o | protocol o | bank o | returnOctets _ _ o => cases o
-  case object.restore _ _ _ _ edit => cases edit <;> rfl
+  case' destination o | object o | host o | protocol o | bank o => cases o
+  case restore _ _ _ _ edit => cases edit <;> rfl
   case borrow _ _ path => obtain ⟨edit,_⟩ := path; cases edit <;> rfl
   case' openWindow win => cases win; rename_i d src first size extra; cases extra
   case' caseOf _ _ _ loan => cases loan

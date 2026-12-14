@@ -21,8 +21,8 @@ def Part.next (x : Part Key) (stop : Nat) : Key := x.index?.getD ⟨stop,.lit 0�
 
 /-- Primitive steps that preserve every valid region. Calls have no primitive step. -/
 def quiet : Op → Bool
-  | .object (.lend ..) | .object (.restore ..)
-  | .object (.write ..) | .byteStore .. | .returnOctets .. => false
+  | .lend .. | .restore ..
+  | .object (.write ..) | .byteStore .. => false
   | _ => true
 
 def quietInstruction : Instr → Bool

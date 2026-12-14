@@ -18,8 +18,7 @@ def declared (e : Emitter) (t : Ty) : Option C.Objects.Layout := do
 def context (e : Emitter) (op : Op) : Option Context := do
   let ty := (types e).ty
   match op with
-  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
-  | .lend .. | .restore .. => none
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix .. => none
   | .reborrow d a =>
     let src := ty a
     let whole := Context.whole (src matches .ref _)

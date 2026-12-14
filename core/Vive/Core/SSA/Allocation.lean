@@ -47,10 +47,7 @@ private theorem Builder.SiteEffects.bind_effects (op : Op) (word : Arg → Word)
     op.mapOperands (info.bindHome fixed row live permit) word =
     op.mapOperands (fun role i => (info.bindSlot fixed row live i).atHome permit role) word := by
   cases op <;> try rfl
-  case destination x | host x | protocol x | bank x | returnOctets _ _ x | caseOf _ _ _ x => cases x <;> rfl
-  case object x =>
-    cases x <;> try rfl
-    rename_i edit; cases edit <;> rfl
+  case destination x | object x | host x | protocol x | bank x | restore _ _ _ _ x | caseOf _ _ _ x => cases x <;> rfl
   case clear i => exact congrArg Operation.clear (bind_clear (op:=.clear i) (.inl rfl))
   case endLoans xs =>
     simp only [Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id]

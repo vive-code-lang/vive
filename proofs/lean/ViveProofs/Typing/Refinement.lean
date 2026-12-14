@@ -140,7 +140,7 @@ theorem access_of_fits (fit : Fits g a b) (h : Access g b op role i) : Access g 
   | clear => exact h.imp_right fun ⟨can, free⟩ => ⟨can, available_of_fits fit free⟩
   | write =>
     simp only [Access] at h ⊢
-    by_cases returning : restoresOctets op <;> simp only [returning, Bool.false_eq_true, ↓reduceIte] at h ⊢
+    by_cases returning : restoresLoan op <;> simp only [returning, Bool.false_eq_true, ↓reduceIte] at h ⊢
     · exact holds_of_fits fit h
     obtain ⟨free, next⟩ := h
     refine ⟨free.imp_right (available_of_fits fit), ?_⟩

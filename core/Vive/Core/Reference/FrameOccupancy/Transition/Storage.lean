@@ -47,11 +47,6 @@ def sparse (rs : List Record) (a : Facts) : Op → Option Edges
     return ⟨a,some a⟩
   | _ => none
 
-def octets (a : Facts) : Op → Option Edges
-  | .returnOctets _ src edit =>
-    if !edit || a[src]! == .data (.buffer .octet) then some {yes := a} else none
-  | _ => none
-
 def growth (a : Facts) : Op → Option Edges
   | .reserve i _ =>
     if a[i]! matches .data .owner | .data (.buffer _) | .data (.indexed _) then some ⟨a,some a⟩ else none

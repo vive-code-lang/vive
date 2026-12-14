@@ -46,7 +46,7 @@ theorem lending (h : Writes p q) :
   let s := work r r.live (width_ r)
   have n : runOp r.policy (work r r.live) r.mem (.len 7 2) = .ok ⟨true,s,r.mem⟩ := rfl
   have root : liveAt s 0 = .ok (.buffer r.cap r.live) := rfl
-  have lend : runOp r.policy s r.mem (.lendOctets 9 0) = .ok ⟨true,sent r,Loan.issued r.mem r.old⟩ :=
+  have lend : runOp r.policy s r.mem (.lend 9 0 (.buffer (.scalar .octet)) .octet) = .ok ⟨true,sent r,Loan.issued r.mem r.old⟩ :=
     Loan.lend root
   rw [step (h.body.site 9) n,if_pos rfl,step (h.body.site 10) lend,if_pos rfl]
 
@@ -55,9 +55,10 @@ theorem reclaimed (h : Writes p q) :
     Returns p r.policy 3 ⟨q,15,received r⟩ (Loan.issued r.mem r.written) true (r.args r.result) r.mem := by
   have loan : readByteView (received r) 9 = .ok (parent r) := rfl
   have root : liveAt (received r) 0 = .ok (.buffer r.cap r.live) := rfl
-  have give : runOp r.policy (received r) (Loan.issued r.mem r.written) (.returnOctets 9 0 true) =
+  have give : runOp r.policy (received r) (Loan.issued r.mem r.written) (.restore 0 9 (.buffer (.scalar .octet)) .octet true) =
       .ok ⟨true,returned r,r.mem⟩ := by
-    rw [Loan.reclaim r.closed loan root,(r.inPlace inside).2]
+    have size : r.live.size = r.written.size := r.extent.trans (CopyBytes.write_size ..).symm
+    rw [Loan.reclaim size r.closed loan root,(r.inPlace inside).2]
     rfl
   have close : runOp r.policy (returned r) r.mem (.endLoans [9]) =
       .ok ⟨true,work r r.result (width_ r) (width_ r),r.mem⟩ := rfl

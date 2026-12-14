@@ -38,17 +38,15 @@ theorem Unbound.write (h : Unbound g) (op : Op) (i : Nat) : writeState g op i = 
 def localOp (op : Op) := !(op matches .call .. | .bank .cleanup)
 
 def run (d : Proc) (ty : Nat → Ty) (f : Frame) (op : Op) (taken : SlotState := .vacant) : Frame :=
-  if restoresOctets op then f else applyChanges f (changes op (fun i => creates d op (ty i)) taken)
+  if restoresLoan op then f else applyChanges f (changes op (fun i => creates d op (ty i)) taken)
 
-theorem ordinary (h : localOp op) (restoring : ¬restoresOctets op) : edits op := by
+theorem ordinary (h : localOp op) (restoring : ¬restoresLoan op) : edits op := by
   cases op
-  case' object o | bank o => cases o
+  case' bank o => cases o
   all_goals first | rfl | contradiction
 
-theorem restored (h : restoresOctets op) : result g f op ok = f := by
-  cases op <;> try contradiction
-  case' object o => cases o <;> try contradiction
-  all_goals rfl
+theorem restored (h : restoresLoan op) : result g f op ok = f := by
+  cases op <;> first | contradiction | rfl
 
 theorem Unbound.result (h : Unbound g) (primitive : localOp op) :
     Typing.result g f op true = run g.caller g.ty f op (takeState g f op) := by
@@ -58,7 +56,7 @@ theorem Unbound.result (h : Unbound g) (primitive : localOp op) :
   rw [result_edits (ordinary primitive (by assumption)),funext (h.write op)]
 
 theorem failure (local_ : localOp op) : result g f op false = f := by
-  by_cases restoring : restoresOctets op
+  by_cases restoring : restoresLoan op
   · exact restored restoring
   exact refusal_edits (ordinary local_ restoring)
 
@@ -80,8 +78,8 @@ theorem apart_of_shape (h : Shape g op) : Apart op := by
   all_goals exact True.intro
 
 private theorem mapped (r : ReadMap) (op : Op) :
-    (localOp (r.operation op), restoresOctets (r.operation op), Apart (r.operation op)) =
-      (localOp op, restoresOctets op, Apart op) := by
+    (localOp (r.operation op), restoresLoan (r.operation op), Apart (r.operation op)) =
+      (localOp op, restoresLoan op, Apart op) := by
   cases op
   case' destination o | object o | host o | protocol o | bank o => cases o
   case' caseOf _ _ _ loan => cases loan
@@ -94,7 +92,7 @@ private theorem mapped (r : ReadMap) (op : Op) :
 theorem local_eq (r : ReadMap) (op : Op) : localOp (r.operation op) = localOp op :=
   congrArg Prod.fst (mapped r op)
 
-theorem restores_eq (r : ReadMap) (op : Op) : restoresOctets (r.operation op) = restoresOctets op :=
+theorem restores_eq (r : ReadMap) (op : Op) : restoresLoan (r.operation op) = restoresLoan op :=
   congrArg (fun x => x.2.1) (mapped r op)
 
 theorem apart_eq (r : ReadMap) (op : Op) : Apart (r.operation op) = Apart op :=

@@ -8,7 +8,7 @@ import Vive.Core.Result.Lists
     visit to each instruction, with loan lookups expressed as scans. -/
 namespace Vive.Core.Check.Flow
 
-open Typing (operands restoresOctets)
+open Typing (operands restoresLoan)
 
 private theorem input (op : Op) : ∀ pair ∈ (operands op).1, inspectedRole pair.1 → pair.2 ∈ inspectionInputs op := by
   apply Operation.foldOperands_rel op
@@ -25,14 +25,14 @@ private theorem input (op : Op) : ∀ pair ∈ (operands op).1, inspectedRole pa
     · exact fun pair mem yes => List.mem_cons_of_mem _ (all pair mem yes)
 
 private theorem checked_inputs (ok : access c pc s loans op = .ok ())
-    (ordinary : restoresOctets op = false) (enabled : loans.mutableRoots.isEmpty = false) :
+    (ordinary : restoresLoan op = false) (enabled : loans.mutableRoots.isEmpty = false) :
     ∀ i ∈ inspectionInputs op, loans.exclusiveRoot? c.places c.slots s op i = none := by
   unfold access at ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases place : c.places <;> simp only [place] at ok
   all_goals
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    change (if !loans.mutableRoots.isEmpty && !restoresOctets op then _ else _) = _ at ok
+    change (if !loans.mutableRoots.isEmpty && !restoresLoan op then _ else _) = _ at ok
     simp only [enabled,ordinary,Bool.not_false,Bool.true_and,if_true] at ok
     obtain ⟨_,loop,_⟩ := Result.bind_ok ok
     refine Result.each loop ?_
@@ -47,7 +47,7 @@ private theorem checked_inputs (ok : access c pc s loans op = .ok ())
 
 /-- Inspection of an exclusive root can select only a disjoint
     field. A different inspected place cannot overlap the lender. -/
-theorem exclusiveInput (ok : access c pc s loans op = .ok ()) (ordinary : restoresOctets op = false)
+theorem exclusiveInput (ok : access c pc s loans op = .ok ()) (ordinary : restoresLoan op = false)
     (index : loans.Indexed c.places c.slots s) (src : i ∈ inspectionInputs op)
     (bound : k < s.size) (view : c.slots[k]!.ty.isExclusiveView) (parent : j ∈ s[k]!.parents) :
     (i = j → op.projectsApart i s[k]!) ∧ (i ≠ j → ∀ ps, c.places = some ps → ps.inspects op i j = false) := by
@@ -78,7 +78,7 @@ def held (c : Config) (s : Live) := if c.loanStates then SlotState.hasLoan s els
 
 structure Inspection (c : Config) (pc : Nat) (s : Live) (op : Op) : Prop where
   accepted : ∃ out, transfer c.scope pc (held c s) s op = .ok out
-  exclusive : c.loanStates → restoresOctets op = false → Protected c s op
+  exclusive : c.loanStates → restoresLoan op = false → Protected c s op
   places : Disjoint c s op
 
 theorem inspects (inv : Carries c v) (out : outcomes c pc v.live v.loans op = .ok (a,b)) :
