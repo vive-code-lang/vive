@@ -126,9 +126,11 @@ def parse? (line : Nat) : List String → Option FileImport
 end FileImport
 
 structure ImportHeader where
-  owner? : Option String := none
+  module? : Option (String × Nat) := none
   items : Array FileImport := #[]
   deriving Inhabited
+
+@[inline] def ImportHeader.owner? (h : ImportHeader) := h.module?.map Prod.fst
 
 def ImportHeader.step (path : String) (row : Rows.Row)
     (state : Rows.Section × ImportHeader) : Except String ((Rows.Section × ImportHeader) × Rows.Extent) := do
@@ -138,7 +140,7 @@ def ImportHeader.step (path : String) (row : Rows.Row)
   if RowHead.begins row.slice ["module"] then
     let (owner,extent) ← FileImport.moduleRow path row
     if info.owner?.isSome then throw s!"{path}:{row.number}: duplicate module name"
-    return ((.declarations,{info with owner? := some owner}),extent)
+    return ((.declarations,{info with module? := some (owner,row.number)}),extent)
   if fileGroupDirective row.slice then
     let (items,extent) ← FileImport.readRow path row
     let deps := items.filter (·.protocol?.isNone)

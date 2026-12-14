@@ -26,7 +26,7 @@ theorem Header.document {key : String} (h : Header a types d doc key sym) :
     refine ⟨(t,t),.several (tokens := [t]) rfl rfl ?_,rfl⟩
     simp [Parser.Operands.render,String.join,Vive.Surface.Frame.symbolText,Document.symbol,Document.symbolAt]
 
-theorem Registration.document {key : String} (h : Registration r a docs key sym) :
+theorem Registration.document {key : String} (h : Registration a docs key sym) :
     ∃ (k : String) (d : Document) (site : Token × Token), docs[k]? = some d ∧ Letters sym.name site ∧ sym.location = some (d.atSpan site) := by
   cases h with
   | physical_ _ _ read hdr => obtain ⟨t,origin⟩ := hdr.document;exact ⟨_,_,t,read,origin⟩
@@ -37,7 +37,7 @@ theorem Registration.document {key : String} (h : Registration r a docs key sym)
 theorem installed {k : String} (b : Built producer img a) (found : img.symbols[k]? = some sym) :
     ∃ (key : String) (doc : Document) (site : Token × Token), img.docs[key]? = some doc ∧ Letters sym.name site ∧
       sym.location = some (doc.atSpan site) ∧ Nonempty (Read (request producer b.deps) a.paths b.files key doc) := by
-  have src := catalog _ _ _ _ _ (b.catalog ▸ found)
+  have src := catalog _ _ _ _ (b.catalog ▸ found)
   obtain ⟨key,d,t,seen,label,site⟩ := src.document
   exact ⟨_,_,_,seen,label,site,b.files_read.2 key d seen⟩
 

@@ -9,7 +9,7 @@ open Vive.Core
 namespace Projects.Globals
 open Vive.Editor
 
-open Vive.Compiler.Package (Admitted SourceRequest)
+open Vive.Compiler.Package (Admitted)
 open Vive.Surface.Frame (TypeNames)
 open Vive.Source (Declaration)
 open Projects (Map)
@@ -25,14 +25,14 @@ inductive Header (a : Admitted) (types : TypeNames) (d : Declaration) (doc : Doc
       (read : doc.typeSite? (types.declaration d) n = some t) :
       Header a types d doc ((TypeNames.declared? d).getD n) (doc.symbol t .struct (String.intercalate " " (types.declaration d).nominalWords))
 
-inductive Registration (r : SourceRequest) (a : Admitted) (docs : Map) : String → Symbol → Prop
+inductive Registration (a : Admitted) (docs : Map) : String → Symbol → Prop
   | physical_ (unit_ : m ∈ a.modules) (decl : d ∈ m.declarations)
-      (live : docs[d.header.file.getD ""]? = some doc) (source : Header a types d doc k s) : Registration r a docs k s
+      (live : docs[d.header.file.getD ""]? = some doc) (source : Header a types d doc k s) : Registration a docs k s
 
-def All (r : SourceRequest) (a : Admitted) (docs : Map) (symbols : Symbols) :=
-  ∀ (k : String) (s : Symbol), symbols[k]? = some s → Registration r a docs k s
+def All (a : Admitted) (docs : Map) (symbols : Symbols) :=
+  ∀ (k : String) (s : Symbol), symbols[k]? = some s → Registration a docs k s
 
-theorem All.inserted (ok : All r a docs symbols) (entry : Registration r a docs k s) : All r a docs (symbols.insert k s) := by
+theorem All.inserted (ok : All a docs symbols) (entry : Registration a docs k s) : All a docs (symbols.insert k s) := by
   intro key sym hit
   rw [Std.HashMap.getElem?_insert] at hit
   split at hit

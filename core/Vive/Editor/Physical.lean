@@ -463,12 +463,11 @@ def scopedPlaces (units : List Source.Module) (file : String) : Std.HashMap Stri
       places := places.insert (Source.Targets.name p.name) ps
   return places
 
-def Document.moduleHeader? (doc : Document) : Option Symbol := do
-  let row ← doc.rows.find? (fun row => row[0]?.any (·.text == "module"))
-  let first ← row[1]?
-  let tokens := row.push {row.back! with text := "<eof>"}
-  let (name,_) ← (Source.FileImport.moduleDeclaration.finish {path := doc.path,tokens}).toOption
-  return doc.symbolAt name (first,row.back!) .module ("module " ++ name)
+/-- Only the import reader knows which logical row is a module header. -/
+def Document.moduleHeader? (doc : Document) (info : Source.ImportHeader) : Option Symbol := do
+  let (name,line) ← info.module?
+  let ts ← doc.nameSpan? name (line-1) 1
+  return doc.symbolAt name ts .module ("module " ++ name)
 
 def Document.fileModule (doc : Document) (name : String) : Symbol :=
   let t := (Surface.Site.atPosition 1 1).token ""
@@ -481,7 +480,7 @@ def moduleHeader (s : Option Symbol) : Std.HashMap Position Binding :=
     declared module name. A file without a module opens at its start. -/
 def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document)
     (edges : Array (Source.FileImport × String)) : Index := Id.run do
-  let header := fun (d : Document) => (input.preambles[d.path]?.bind (·.owner?)).bind fun _ => d.moduleHeader?
+  let header := fun (d : Document) => input.preambles[d.path]?.bind d.moduleHeader?
   let mut idx : Index := {doc,modulePaths := moduleHeader (header doc)}
   for (entry,path) in edges do
     let some alias := entry.alias | continue

@@ -37,6 +37,7 @@ structure PackageImage extends SymbolCatalog where
   templateBindings : Surface.Package.TemplateBindings := []
   admitted : Option Admitted := none
   docs : Std.HashMap String Document := {}
+  moduleHeaders : Symbols := {}
   fileScopes : Std.HashMap String FileScope := {}
   fileTypes : Surface.Frame.TypeNames := {}
 
@@ -91,20 +92,29 @@ def procedureSymbol (ids : PrivateNames) (doc : Document) (d : Source.Declaratio
   let ts ← doc.findProcedure name d.header.number d.header.column
   return (key,doc.frameSymbol name ts n (Surface.Driver.frameSignatureInfo {} n c))
 
-private def moduleSources (r : SourceRequest) (docs : Std.HashMap String Document) : Symbols := Id.run do
+private def moduleSources (r : SourceRequest) (docs : Std.HashMap String Document)
+    (files : Source.Files) : Symbols × Symbols := Id.run do
+  let mut headers : Symbols := {}
+  for (path,head) in files.preambles do
+    if head.module?.isNone then continue
+    let some doc := docs[documentKey r path]? | continue
+    let some s := doc.moduleHeader? head | continue
+    headers := headers.insert doc.path s
   let specs := {name := "",sources := r.sources} :: r.logicalModules.getD []
   let mut origins := {}
   for spec in specs do
     let key := label r spec.name
     let some doc := spec.files.findSome? (fun file => docs[documentKey r file]?) | continue
     let name := if spec.name.isEmpty then r.identity.takeWhile (· != '@') else spec.name
-    let owner := doc.moduleHeader?.getD (doc.fileModule name)
-    origins := origins.insert key {owner with target := key}
-  return origins
+    let site := headers[doc.path]?
+    let owner := {site.getD (doc.fileModule name) with target := key}
+    origins := origins.insert key owner
+    if site.isSome then headers := headers.insert doc.path owner
+  return (origins,headers)
 
 /-- Index definitions by the linker's physical identity. A caller's lexical
     qualifier is applied later, so two aliases still navigate to one body. -/
-def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Document) : SymbolCatalog := Id.run do
+def catalog (a : Admitted) (docs : Std.HashMap String Document) : Symbols := Id.run do
   let ids := privateNames a.product.image.members
   let mut symbols := {}
   let mut published : Surface.Frame.TypeNames := {}
@@ -124,7 +134,7 @@ def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Docume
         let sym := doc.symbol t .struct (String.intercalate " " d.nominalWords)
         let id := nominal.getD n
         symbols := symbols.insert id sym
-  return {symbols,origins := moduleSources r docs}
+  return symbols
 
 /-- An archive supplies the checked contracts but has no navigable files. -/
 private def archiveSymbols (unit : Compiler.Package.Unit) : Symbols := Id.run do
@@ -173,10 +183,11 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     let existing := (old.bind (·.docs[key]?)).filter (fun d => d.path == canonical && d.map.source == text)
     let doc := existing.getD (Document.parse canonical text)
     docs := docs.insert key doc
+  let (origins,moduleHeaders) := moduleSources r docs loaded.files
   return {
     unit := a.product.image, api := modules a.sources.logical, admitted := some a, docs
     templates := a.sources.templates, templateBindings := a.templateBindings
-    toSymbolCatalog := catalog r a docs, fileScopes := fileScopes r loaded.files
+    symbols := catalog a docs, origins, moduleHeaders, fileScopes := fileScopes r loaded.files
     fileTypes := Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls
       (Surface.Package.frameTypeNames a.sources.scope) }
 
@@ -227,9 +238,7 @@ def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
     (scope : Option FileScope) (calls : Surface.Frame.Callables)
     (modules : Surface.Package.Scope) (catalog : SymbolCatalog) : Index := Id.run do
   let types := img.fileTypes.insertMany (Surface.Driver.sourceTypeNames calls)
-  let header := doc.moduleHeader?.map fun s =>
-    ((img.origins.toArray.find? (fun (_,sym) => sym.location == s.location)).map Prod.snd).getD s
-  let mut idx : Index := {doc,calls,modulePaths := moduleHeader header,typeNames := types.bindings}
+  let mut idx : Index := {doc,calls,modulePaths := moduleHeader img.moduleHeaders[doc.path]?,typeNames := types.bindings}
   let some sc := scope | return idx
   for (n,id) in sc.names.procedures do
     let some c := calls.find? n | continue
@@ -241,7 +250,7 @@ def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
   for (entry,path) in sc.imports do
     let some alias := entry.alias | continue
     let key := modules.names.getD path path
-    let other := (img.docs[documentKey r path]?).map fun d => d.moduleHeader?.getD (d.fileModule entry.name)
+    let other := (img.docs[documentKey r path]?).map fun d => img.moduleHeaders.getD d.path (d.fileModule entry.name)
     let fallback : Symbol := {
       name := alias, target := key, kind := .module
       presentation := .pure {detail := "module " ++ entry.name}}

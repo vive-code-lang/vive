@@ -9,15 +9,15 @@ open Vive.Core
 namespace Projects.Globals
 open Vive.Editor
 
-open Vive.Compiler.Package (Admitted SourceRequest)
+open Vive.Compiler.Package (Admitted)
 open Vive.Surface.Frame (TypeNames)
 
-theorem catalog (r : SourceRequest) (a : Admitted) (docs : Map) : All r a docs (Project.catalog r a docs).symbols := by
+theorem catalog (a : Admitted) (docs : Map) : All a docs (Project.catalog a docs) := by
   unfold Project.catalog
   index_loops
   generalize names : (forIn a.sources.scope.modules.toList _ _ : Id TypeNames) = published
   generalize raw : (forIn a.modules _ _ : Id Symbols) = symbols
-  have base : All r a docs symbols := by
+  have base : All a docs symbols := by
     rw [←raw]
     apply State.preserves _ (by simp [All])
     intro m unit_ tab ok

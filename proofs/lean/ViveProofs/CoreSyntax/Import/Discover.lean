@@ -16,7 +16,7 @@ def Event (path text : String) (r : Row) (s t : State) (skip : Extent) : Prop :=
   let (next,decl) := s.1.advance r.slice
   if decl && Vive.Source.RowHead.begins r.slice ["module"] then
     s.2.owner? = none ∧ ∃ name, Written Module path text r name skip ∧
-      (Section.declarations,{s.2 with owner? := some name}) = t
+      (Section.declarations,{s.2 with module? := some (name,r.number)}) = t
   else if decl && fileGroupDirective r.slice then
     ∃ deps, WrittenGroup path text r deps skip ∧
       (Section.declarations,{s.2 with items := s.2.items ++ deps.filter (·.protocol?.isNone)}) = t
