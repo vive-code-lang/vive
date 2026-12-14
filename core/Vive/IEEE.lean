@@ -18,7 +18,7 @@ def sum : Number → Number → Number
   | .infinity s, _ | _, .infinity s => .infinity s
   | .finite s a e, .finite t b f =>
     let common := min e f
-    let z := signed s (a * 2^(e-common).toNat) + signed t (b * 2^(f-common).toNat)
+    let z := signed s (a <<< (e-common).toNat) + signed t (b <<< (f-common).toNat)
     let negative := if z == 0 then s && t else decide (z < 0)
     .finite negative z.natAbs common
 

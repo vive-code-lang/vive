@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.IEEE
+import Vive.IEEE.EncodingBounds
 
 /-! Signed rounding, nonfinite results and uniqueness of finite-input binary32 FMA folds. -/
 namespace Vive.IEEE
@@ -95,26 +96,6 @@ theorem div_nonfinite_left (h : Nonfinite p a) : Nonfinite p (div p a b) := by
   | nan => cases y : decode p b <;> simp [div,x,y,nan_nonfinite]
   | infinity s => cases y : decode p b <;> simp [div,x,y,nan_nonfinite,inf_nonfinite]
 
-private theorem logRatio_one {n : Nat} (nonzero : n ≠ 0) : logRatio n 1 = (n.log2 : Int) := by
-  have one : (1 : Nat).log2 = 0 := by simp [Nat.log2]
-  simp [logRatio, one, Nat.log2_self_le nonzero]
-
-private theorem rounding_bound {n : Nat} {shift : Int}
-    (limit : shift + (n.log2 : Int) ≤ 23) : nearestEven n 1 shift ≤ 2^24 := by
-  let up := (max shift 0).toNat
-  let down := (max (-shift) 0).toNat
-  have powers : n.log2 + 1 + up ≤ 24 + down := by
-    dsimp [up, down]; omega
-  have smaller := Nat.mul_lt_mul_of_pos_right (Nat.lt_log2_self (n := n)) (Nat.two_pow_pos up)
-  rw [← Nat.pow_add] at smaller
-  have top := Nat.lt_of_lt_of_le smaller (Nat.pow_le_pow_right (by decide : 0 < 2) powers)
-  rw [Nat.pow_add] at top
-  have q : (n * 2^up) / (2^down) < 2^24 := (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos down)).2 top
-  unfold nearestEven
-  dsimp [up, down] at q
-  simp only [Nat.one_mul]
-  split <;> omega
-
 private theorem fields_regular (neg : Bool) {e frac : Nat} (he : e < 255) (hf : frac < 8388608) :
     (decode .binary32 (fields .binary32 neg e frac)).isNaN = false := by
   have regular (base : Nat) (hbase : base = 0 ∨ base = 2147483648) :
@@ -151,7 +132,7 @@ private theorem packed_regular (neg : Bool) (n : Nat) (scale : Int) :
   have hi : (n.log2 : Int) + scale ≤ e := Int.le_max_right ..
   have bound : rounded ≤ 16777216 := by
     change nearestEven n 1 (scale - e + 23) ≤ 2^24
-    exact rounding_bound (by omega)
+    exact nearestEven_integer_bound (bits := 23) (by omega)
   let exponent := if 16777216 ≤ rounded then e+1 else e
   let significand := if 16777216 ≤ rounded then rounded/2 else rounded
   change (decode .binary32 (if 127 < e then infinity .binary32 neg

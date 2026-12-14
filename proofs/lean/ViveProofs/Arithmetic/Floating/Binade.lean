@@ -45,14 +45,6 @@ private theorem below_of_powers {a b : Nat} (left : n < 2 ^ a) (right : 2 ^ b �
     _ = 2 ^ b * 2 ^ t.toNat := Nat.pow_add ..
     _ ≤ d * 2 ^ t.toNat := Nat.mul_le_mul_right _ right
 
-private theorem reaches_iff (n d : Nat) (k : Int) :
-    (if 0 ≤ k then d * 2 ^ k.toNat ≤ n else d ≤ n * 2 ^ (-k).toNat) ↔ ¬ Below n d k := by
-  by_cases pos : 0 ≤ k
-  · have neg : (-k).toNat = 0 := by omega
-    simp [pos, neg, Below]
-  · have neg : k.toNat = 0 := by omega
-    simp [pos, neg, Below]
-
 theorem logRatio_binade (hn : 0 < n) (hd : 0 < d) : Binade n d (Vive.IEEE.logRatio n d) := by
   let k := (n.log2 : Int) - (d.log2 : Int)
   have hi : Below n d (k + 1) :=
@@ -63,13 +55,11 @@ theorem logRatio_binade (hn : 0 < n) (hd : 0 < d) : Binade n d (Vive.IEEE.logRat
     unfold Below at h ⊢
     rw [Int.neg_neg] at h
     omega
-  change Binade n d (if (if 0 ≤ k then d * 2 ^ k.toNat ≤ n else d ≤ n * 2 ^ (-k).toNat)
-    then k else k - 1)
-  by_cases reached : ¬ Below n d k
-  · rw [if_pos ((reaches_iff ..).mpr reached)]
-    exact ⟨reached, hi⟩
-  · rw [if_neg (mt (reaches_iff ..).mp reached)]
-    exact ⟨lo, by simpa using Classical.not_not.mp reached⟩
+  simp only [logRatio, Nat.shiftLeft_eq]
+  split
+  · exact ⟨Nat.not_lt.mpr (by assumption), hi⟩
+  · have mid : Below n d k := Nat.lt_of_not_ge (by assumption)
+    exact ⟨lo, by simpa using mid⟩
 
 theorem logRatio_iff (hn : 0 < n) (hd : 0 < d) : Vive.IEEE.logRatio n d = t ↔ Binade n d t :=
   ⟨fun eq => eq ▸ logRatio_binade hn hd, (logRatio_binade hn hd).unique⟩

@@ -32,13 +32,12 @@ def decode (p : Precision) (raw : Raw p) : Number :=
 /-- Exact floor(log2(n/d)) for positive integers. -/
 def logRatio (n d : Nat) : Int :=
   let k := Int.ofNat n.log2 - Int.ofNat d.log2
-  let reaches := if 0 ≤ k then d * 2^k.toNat ≤ n else d ≤ n * 2^(-k).toNat
-  if reaches then k else k-1
+  if d <<< k.toNat ≤ n <<< (-k).toNat then k else k-1
 
 /-- Round (n/d) × 2^shift to the nearest integer. A tie chooses an even result. -/
 def nearestEven (n d : Nat) (shift : Int) : Nat :=
-  let a := n * 2^(max shift 0).toNat
-  let b := d * 2^(max (-shift) 0).toNat
+  let a := n <<< shift.toNat
+  let b := d <<< (-shift).toNat
   let q := a/b
   let twice := 2*(a%b)
   if b < twice || (b == twice && q%2 == 1) then q+1 else q

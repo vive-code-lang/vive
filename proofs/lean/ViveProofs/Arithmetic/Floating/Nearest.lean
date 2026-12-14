@@ -35,9 +35,7 @@ private theorem quotient_nearest (n d : Nat) (positive : 0 < d) :
   · constructor <;> omega
 
 theorem nearestEven_spec (positive : 0 < d) : GridNearest n d e (nearestEven n d e) := by
-  have up : (max e 0).toNat = e.toNat := by omega
-  have down : (max (-e) 0).toNat = (-e).toNat := by omega
-  simp only [GridNearest, nearestEven, up, down]
+  simp only [GridNearest, nearestEven, Nat.shiftLeft_eq]
   exact quotient_nearest _ _ (Nat.mul_pos positive (Nat.two_pow_pos _))
 
 namespace Nearest

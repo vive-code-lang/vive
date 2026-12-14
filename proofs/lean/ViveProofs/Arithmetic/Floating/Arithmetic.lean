@@ -31,7 +31,7 @@ private theorem of_sum (x y : Number) :
     Exact.ofNumber (Vive.IEEE.sum x y) = (Exact.ofNumber x).add (Exact.ofNumber y) := by
   cases x <;> cases y <;> first
     | rfl
-    | simp only [Vive.IEEE.sum, Exact.ofNumber, Exact.add, Nat.mul_one] <;> try rfl
+    | simp only [Vive.IEEE.sum, Exact.ofNumber, Exact.add, Nat.mul_one, Nat.shiftLeft_eq] <;> try rfl
   case infinity.infinity s t => cases s <;> cases t <;> rfl
 
 private theorem of_product (x y : Number) :
