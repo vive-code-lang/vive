@@ -652,6 +652,19 @@ such as `get_bytes` use a different worker.
 
 Use the [coverage command](#check-lookup-by-an-owner-key) with the callers below.
 
+Select `make_key` to check
+[construction from a byte window](../Vive/Core/Reference/Library/PackedKey/From/Read.lean).
+If the offset plus count exceeds the source length, construction refuses
+before allocating. Otherwise the [model](../Vive/Core/Reference/Library/PackedKey/From/Model.lean)
+accounts for admission or refusal of the word storage. Success produces a
+fresh key with the requested byte count. Reading each octet gives the
+original byte at the window offset plus the octet index.
+
+The `zero_key` caller checks [zero-filled construction](../Vive/Core/Reference/Library/PackedKey/Zero.lean).
+Select `key_size` for the stored byte count or `key_byte` to check
+[indexed access](../Vive/Core/Reference/Library/PackedKey/Element/Read.lean).
+An index at or past the count refuses without changing the key or memory.
+
 Select `hash_view` and `matches_view` to check the digest and equality
 of a borrowed byte view. The [encoding](../Vive/Core/Reference/Library/PackedKey/Query.lean)
 packs eight bytes per word in big-endian order and pads the last word with

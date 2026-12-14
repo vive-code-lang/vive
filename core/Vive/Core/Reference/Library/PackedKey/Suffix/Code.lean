@@ -1,29 +1,32 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.PackedKey.Extent
 
-/-! Both selected loops expand the same short-packet reader. Only the
+/-! The three selected loops expand the same short-packet reader. Only the
     source register, its scratch area, and the two boundaries move. -/
 namespace Vive.Core.Reference.Library.PackedKey.Suffix
 open Machine
 inductive Layout where
-  | digest | compare
+  | digest | compare | store
 
 def Layout.src : Layout → Nat
   | .digest => 0
   | .compare => 1
-def Layout.pc (l : Layout) (i : Nat) := (match l with | .digest => 19 | .compare => 23) + i
+  | .store => 4
+def Layout.pc (l : Layout) (i : Nat) := (match l with | .digest => 19 | .compare => 23 | .store => 17) + i
 def Layout.slot (l : Layout) (i : Nat) := (match l with | .compare => 14 | _ => 13) + i
-def Layout.fail (l : Layout) := match l with
+def Layout.fail (l : Layout) (i : Nat) := match l with
   | .digest => 61
   | .compare => 62
+  | .store => 58+i
 
 def Layout.put (l : Layout) (op : Op) (i : Nat) := IR.Instruction.step op (l.pc i) (l.pc i)
-def Layout.load (l : Layout) (idx : Nat) (addr : Arg) (fmt : ByteLayout) (i : Nat) : Instr :=
-  IR.Instruction.step (.byteLoad (l.slot idx) l.src addr fmt) (l.pc i) l.fail
+def Layout.load (l : Layout) (site idx : Nat) (addr : Arg) (fmt : ByteLayout) (i : Nat) : Instr :=
+  IR.Instruction.step (.byteLoad (l.slot idx) l.src addr fmt) (l.pc i) (l.fail site)
 
 inductive Step where
   | half | full
 def Step.offset : Step → Nat | .half => 7 | .full => 14
+def Step.load : Step → Nat | .half => 2 | .full => 4
 def Step.pc : Step → Nat | .half => 8 | .full => 17
 def Step.layout : Step → ByteLayout | .half => .u16be | .full => .u32be
 def Step.width (b : Step) := b.layout.bytes
@@ -41,10 +44,10 @@ def Step.block (b : Step) (l : Layout) : List Instr :=
    .step (.cmp .le (.lit size) (.reg (r k))) (pc (i+2)) (pc (i+9)),
    put (.len (r (k+2)) l.src) (i+3),
    put (.bin .sub (r (k+1)) (.reg (r (k+2))) (.lit size)) (i+4),
-   load (k+3) (.lit 0) fmt (i+5),
+   load b.load (k+3) (.lit 0) fmt (i+5),
    put (.bin .mul (r (k+4)) (.lit 8) (.reg (r (k+1)))) (i+6),
    put (.bin .shl (r (k+5)) (.reg (r (k+3))) (.reg (r (k+4)))) (i+7),
-   load (k+6) (.reg (r (k+1))) fmt (i+8),
+   load (b.load+1) (k+6) (.reg (r (k+1))) fmt (i+8),
    put (.bin .bor (r 2) (.reg (r (k+5))) (.reg (r (k+6)))) (i+9)]
 
 def lead (l : Layout) : List Instr :=
@@ -57,7 +60,7 @@ def lead (l : Layout) : List Instr :=
    .step (.cmp .le (.lit 8) (.reg (r 4))) (pc 3) (pc 7),
    put (.len (r 5) l.src) 4,
    put (.bin .sub (r 6) (.reg (r 5)) (.lit 8)) 5,
-   load 2 (.reg (r 6)) .u64be 6,.jump (pc 26),load 2 (.lit 0) .u8 8]
+   load 0 2 (.reg (r 6)) .u64be 6,.jump (pc 26),load 1 2 (.lit 0) .u8 8]
 
 def end_ (l : Layout) : List Instr :=
   let r := l.slot
@@ -115,6 +118,7 @@ def Area.fill (a : Area r) (out : Option Value) (s : State := {}) : Slots :=
   match a.layout with
   | .digest => (v :: front ++ tail_).toArray
   | .compare => (k[12]! :: v :: front ++ tail_ ++ [none,none,none,none,none]).toArray
+  | .store => (front ++ v :: tail_ ++ [none,none,none,k[12]!,k[13]!]).toArray
 
 def Runs (p : Checked) (r : Query) (q : CheckedProc) (x : Area r) (n i : Nat) (v : Option Value)
     (s : State) (dst : Slots) :=
