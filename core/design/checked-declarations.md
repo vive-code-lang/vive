@@ -260,6 +260,14 @@ For a byte window retained on a prepared call,
 [`Choice.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Arguments/Index.lean)
 recovers the resolved operand at the same position with the same start
 and count. A loan can change the slot that supplies the bytes.
+For `sourceFramed`, the
+[grant reader](../Vive/Compiler/Correspondence/Framed/Grants/Requests.lean)
+takes the units of a cut from the receiver in the caller. With an octet
+array, `data[..n]` supplies `n` bytes even when the worker reads
+three-byte cells. In `data.u24be[..n]` the caller selected the layout
+first, so the cut supplies `3 * n` bytes. The
+[packed loan example](../tests/integration/source_forms/logical_calls/windows.py)
+uses disjoint octet ranges and returns a different view on each exit.
 For a direct invocation followed through admission,
 [`Route.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Route.lean)
 traces each allocated window to that source operand. The worker's

@@ -31,10 +31,10 @@ private def opensRange (src dst : Ty) (w : Option CallWindow) : Bool :=
   | .slice _ => w.isSome || (src.referent matches .array .. | .buf .. | .compact ..)
   | _ => false
 
-/-- Keep each packed layout distinct. An array can also lend one
-    whole object or a range of its elements. -/
+/-- An array lends its elements or the whole object. All interpretations
+    of its octets borrow one descriptor for separation and restoration. -/
 inductive LoanForm where
-  | packed (layout : PackedFormat) | elements | place
+  | elements | place
   deriving DecidableEq, Hashable
 
 abbrev LoanKey := Nat × LoanForm
@@ -55,8 +55,7 @@ structure CallArgs where
 /-- Choose a descriptor for this place. Resolving the generated loan
     checks the access mode and layout of the backing storage. -/
 private def elementForm? (src dst : Ty) (w : Option CallWindow) : Option LoanForm :=
-  if PlaceOperands.lendsRange src dst then
-    some (if let .packedBytes _ fmt := dst then .packed fmt else .elements)
+  if PlaceOperands.lendsRange src dst then some .elements
   else if w.isNone && src.wholeView dst then some .place
   else none
 
@@ -94,7 +93,7 @@ abbrev Operand.Storage : Operand → Type
       return .direct 1
     if formal.live then
       if let some kind := elementForm? src.ty ty w then
-        return .loan src ty kind (← if w.isSome then projectionStride records ty else pure 1)
+        return .loan src ty.byteCarrier kind (← if w.isSome then projectionStride records ty else pure 1)
     return .direct 1
 
 def CallArgs.unused (args : CallArgs) (line : Line) (pc pos : Nat)

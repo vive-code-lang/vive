@@ -491,7 +491,7 @@ Keep lenders live and compute scalars first. `on fail fail src` lends all. `read
 | `src[first..stop]` | Optional bounds, exclusive stop. `..=` requires and includes it. `[i]` accesses element `first+i` at its original type. |
 | `src.u32le[i]`, `src.u32le[@i]` | Byte offsets `4*i` and `i`. |
 | `dst.u16(order)[@at] += n` | Requires indexed byte storage. Zero selects little endian, otherwise big. Field and sum must fit. |
-| `s:bytes<u24be>` | Accepts octet arrays and buffers. `.stride` is 3, `.len` counts whole cells, `.bytes` includes tails. |
+| `s:bytes<u24be>` | Pass octet views, arrays or buffers. `.len` counts whole cells of `.stride` 3. `.bytes` includes tails. |
 | `for i, v in src.u32le` | Cell index and word. Skips tails. |
 | `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells. |
 

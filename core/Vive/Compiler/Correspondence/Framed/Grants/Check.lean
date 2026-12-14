@@ -131,11 +131,11 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   indexed : CarrierOf plan.arguments.scope e x p q inv.pc slot path
   suitable : Suitable inv
   literal : MatchesLiteral q e slot path
-  named : Lexical p plan.arguments.scope e x
-  origin : Addressed p e (receiver p.script plan.arguments.scope e x) slot path
-  opened : projected p q plan.arguments.scope e x slot supply.full supply.method
+  named : (receiver p.script plan.arguments.scope e x).lexical p plan.arguments.scope e
+  origin : Addressed p e (receiver p.script plan.arguments.scope e x).name slot path
+  opened : (receiver p.script plan.arguments.scope e x).projected p q plan.arguments.scope e x slot supply.full supply.method
   actual : inv.Argument plan.signature x.formal pos descriptor
-  request : Extent p q inv.pc (cutStride q slot descriptor supply.access) (interval? e x) window
+  request : Extent p q inv.pc ((receiver p.script plan.arguments.scope e x).cutStride q slot supply.full) (interval? e x) window
   scope : supply.scoped window
   stride : Nat
   units : clipStride p.graph q descriptor (callBounds? x supply.access window) = .ok stride
@@ -146,20 +146,21 @@ abbrev Bound.method (x : Bound plan inv p q e input) := x.supply.access
 
 def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
     (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
-  let ⟨⟨slot,path⟩,source⟩ ← locate p e (receiver p.script plan.arguments.scope e x)
+  let root := receiver p.script plan.arguments.scope e x
+  let ⟨⟨slot,path⟩,source⟩ ← locate p e root.name
   let nested ← Grants.source plan.arguments.scope e x request sites inv.pc slot path
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
   | .ok (pos,dst) =>
     let some issued := supply p.graph q inv.args slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
     let method := issued.access
-    let ⟨window,req⟩ ← extent sites.checks inv.pc (cutStride q slot dst method) (interval? e x) request
-    if scope : issued.scoped window ∧ projected p q plan.arguments.scope e x slot issued.full issued.method then
+    let ⟨window,req⟩ ← extent sites.checks inv.pc (root.cutStride q slot issued.full) (interval? e x) request
+    if scope : issued.scoped window ∧ root.projected p q plan.arguments.scope e x slot issued.full issued.method then
       let clip := callBounds? x method window
       match units : clipStride p.graph q dst clip with
       | .error why => throw why
       | .ok stride =>
-        if form : Suitable inv ∧ MatchesLiteral q e slot path ∧ Lexical p plan.arguments.scope e x ∧
+        if form : Suitable inv ∧ MatchesLiteral q e slot path ∧ root.lexical p plan.arguments.scope e ∧
             inv.windows.filter (·.position == pos) = (clip.map (·.window pos stride)).toList then
           let ⟨suitable,literal,named,formed⟩ := form
           let cut := localCut x method

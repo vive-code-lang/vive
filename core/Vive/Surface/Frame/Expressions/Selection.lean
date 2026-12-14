@@ -136,7 +136,7 @@ private def Evaluator.cutSource (eval : Evaluator) (parent : Expr) (edit : Bool)
 def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
     (dest expected : Option String) : Compile String := do
   if let some given := ((← dest.mapM placeType).join <|> expected).bind (← get).calls.storageType? then
-    if given.isByteView && (given.packedFormat? != ty.packedFormat? || (given.isExclusiveView && !ty.isExclusiveView)) then
+    if given.isByteView && !ty.lendsView given then
       problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
   let base ← match base with
     | .window parent site first n => pure (.window (← eval.cutSource parent ty.isExclusiveView) site first n)

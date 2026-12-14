@@ -4128,8 +4128,12 @@ access requires `i < src.len`, including in a wrapping context, and
 starts at byte `i * w`. A window must fit in the complete-field count.
 `src.bytes` exposes the full byte extent, including any incomplete tail.
 Use `src.u24be` as a view value to choose a layout. The index in
-`src.u24be[i]` also counts complete fields. A mutable argument can
-be borrowed for reading under the same layout.
+`src.u24be[i]` also counts complete fields. A packed parameter
+can interpret plain `bytes` or `view<u8>` directly. In a call like
+`read(src[1,3])` on plain octets, the layout applies to the three
+bytes starting at byte one. Editing requires an exclusive argument.
+An already packed argument keeps its format. To let the formal
+choose another format, pass `src.bytes`.
 An [anchored position](../../core/spec/SPEC.md#positions-in-mutable-bytes)
 keeps that layout and the descriptor's permissions.
 
@@ -6210,8 +6214,8 @@ The durable key-value server uses anchors to enforce two different application r
 An array or buffer of `u8`, a reference to either or a `u8[]` can lend
 initialized octets as `bytes`, `view<u8>` or [packed bytes](../../core/spec/examples/packed-buffer-call.vive).
 A `compact<u8>` cursor or a reference to it lends the unread suffix.
-Shared readers may use different packed layouts on the same octets.
-A directly held exclusive array or buffer can lend the writable forms.
+A directly held writable array or buffer can lend an exclusive range.
+One call can use a different format for each cut of the same storage.
 A cut on the storage counts octets. For example, `data[1,3]` gives a
 `bytes<u16be>` parameter one complete cell and a trailing byte.
 

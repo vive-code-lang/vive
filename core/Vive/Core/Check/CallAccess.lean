@@ -10,20 +10,20 @@ def Ty.isOctetView : Ty → Bool
   | .bytes | .mutbytes | .view _ .octet => true
   | _ => false
 
-/-- A call keeps the element type or packed format of the descriptor. -/
-def Ty.sameViewLayout : Ty → Ty → Bool
-  | .view _ a, .view _ b => a == b
-  | .packedBytes _ a, .packedBytes _ b => a == b
-  | a, b => a.isOctetView && b.isOctetView
-
+/-- An octet range can acquire a packed format. An existing format
+    and other element types must agree. Access can only decrease. -/
 def Ty.lendsView (actual formal : Ty) :=
-  actual.sameViewLayout formal && (!formal.isExclusiveView || actual.isExclusiveView)
+  let layout := match actual,formal with
+    | .view _ a, .view _ b => a == b
+    | .packedBytes _ a, .packedBytes _ b => a == b
+    | a, .bytes | a, .mutbytes | a, .packedBytes .. | a, .view _ .octet => a.isOctetView
+    | _, _ => false
+  layout && (!formal.isExclusiveView || actual.isExclusiveView)
 
 def Ty.acceptsCallArg (formal actual : Ty) :=
   actual == formal || actual.lendsView formal
 
-/-- An explicit raw projection may acquire or discard a scalar layout.
-    A call or ordinary typed window preserves it. -/
+/-- A byte projection may also discard a layout or select a field format. -/
 def Ty.acceptsByteWindow (target parent : Ty) : Bool :=
   parent.isByteView && (!target.isExclusiveView || parent.isExclusiveView) &&
     (target.packedFormat?.isNone || parent.packedFormat?.isNone || target.packedFormat? == parent.packedFormat? ||
@@ -42,10 +42,7 @@ private theorem Ty.octet_window (h : Ty.isOctetView t) : t.isWindow := by
 
 theorem Ty.lends_windows (h : Ty.lendsView actual formal) : actual.isWindow ∧ formal.isWindow := by
   have same := (Bool.and_eq_true_iff.mp h).1
-  unfold sameViewLayout at same
-  split at same <;> try exact ⟨rfl,rfl⟩
-  obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp same
-  exact ⟨octet_window x,octet_window y⟩
+  split at same <;> first | exact ⟨rfl,rfl⟩ | exact ⟨octet_window same,rfl⟩ | contradiction
 
 theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
     (dst.isWindow ∧ src.isWindow) ∨ (dst = .span ∧ src = .span) ∨

@@ -13,7 +13,7 @@ variable {inv : Invocation} {p : Frame.Order.Program} {q : CheckedProc} {pc : Na
 theorem Bound.field (x : Bound plan inv p q e input) (written : lexicalPath? p plan.arguments.scope e = some (base,keys)) :
     ∃ owner, Capture.operand p.script base = .ok (.reg owner) ∧ FieldLoan.locate p owner keys (parentAccess e) = .ok (x.slot,x.path) ∧
       ∀ s v, FieldLoan.Follows p s owner keys v (parentAccess e) ↔ readPlace s x.slot x.path = .ok v := by
-  have spelling : (receiver p.script plan.arguments.scope e input).splitOn "." = base :: keys := by simpa [Lexical,written] using x.named
+  have spelling : (receiver p.script plan.arguments.scope e input).name.splitOn "." = base :: keys := by simpa [Receiver.lexical,written] using x.named
   obtain ⟨b,fs,i,terms,origin,path_⟩ := x.origin
   obtain ⟨rfl,rfl⟩ := List.cons.inj (terms.symm.trans spelling)
   exact ⟨i,origin,path_,fun _ _ => FieldLoan.Follows.read path_⟩

@@ -81,9 +81,6 @@ private def pair (checks : Frame.Lifetime.Checks p q) (pc : Nat)
 def stride (q : CheckedProc) (slot : Nat) :=
   (Check.slotAt q.decl slot).ty.packedFormat?.elim 1 (·.layout.bytes)
 
-def cutStride (q : CheckedProc) (owner descriptor : Nat) (method : Option Method) :=
-  stride q (if method matches some (.bytes ..) then descriptor else owner)
-
 def byteTerms (width : Nat) (es : Option (Surface.Expr × Surface.Expr)) :=
   es.map fun (a,n) => (Windows.byteCount width a,Windows.byteCount width n)
 
@@ -199,12 +196,20 @@ def byteRoot? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr)
     return (r.place,keys)
   (path.filter (Address.byteSelector script)).map Prod.fst
 
-def receiver (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
-  let address := ((addressWindow? expr).bind scope.path?).map Address.key
-  (literalPlace? script expr <|> byteRoot? script scope expr x <|> address).getD x.actual
+structure Receiver where
+  name : String
+  selectsLayout : Bool
 
-def Lexical (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
-  (lexicalPath? p scope expr).all (fun path => (receiver p.script scope expr x).splitOn "." == path.1 :: path.2)
+def receiver (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) : Receiver :=
+  let selection := byteRoot? script scope expr x
+  let address := ((addressWindow? expr).bind scope.path?).map Address.key
+  ⟨(literalPlace? script expr <|> selection <|> address).getD x.actual, selection.isSome⟩
+
+def Receiver.cutStride (r : Receiver) (q : CheckedProc) (owner full : Nat) :=
+  stride q (if r.selectsLayout then full else owner)
+
+def Receiver.lexical (r : Receiver) (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) :=
+  (lexicalPath? p scope expr).all fun path => r.name.splitOn "." == path.1 :: path.2
 
 private def prior? (p : Frame.Order.Program) (pc : Nat) : Option Op := do
   guard (pc != 0)
@@ -248,11 +253,11 @@ private def inferred (p : Frame.Order.Program) (x : NamedInput) (owner : Octets)
 
 /-- A format projection opens the full byte extent before either cut
     is evaluated. Without cuts the descriptor itself is the argument. -/
-def projected (p : Frame.Order.Program) (q : CheckedProc) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
+def Receiver.projected (r : Receiver) (p : Frame.Order.Program) (q : CheckedProc) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
     (slot dst : Nat) (mode : Option Method) : Bool := Id.run do
   if (fullMember? expr x).isSome then return mode.isNone
   if let some owner := rawSequence? p scope expr then return mode.isNone && inferred p x owner dst
-  if (byteRoot? p.script scope expr x).isNone then return !(mode matches some (.bytes ..)) || (x.grant?.bind Grant.opened?).isSome
+  if !r.selectsLayout then return !(mode matches some (.bytes ..)) || (x.grant?.bind Grant.opened?).isSome
   if (Check.slotAt p.script.frame dst).ty != (Check.slotAt q.decl dst).ty then return false
   let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD x.first
   let .ok lo := Capture.lookup p.script start | return false

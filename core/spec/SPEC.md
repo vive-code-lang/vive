@@ -1110,7 +1110,7 @@ In typed storage, `slice.open dst cur start count` can borrow from a `compact<T>
 
 A [single-anchor record or variant](#positions-tied-to-one-or-two-views) can store a `bytes` field. For example, `opaque record Item anchored bytes data:bytes` lets `item:Item@root` hold a window of `root` while `root` remains live. A `mutbytes` descriptor can [anchor a position](#positions-in-mutable-bytes) and lend a shared window to its `bytes` field. The checker rejects `mutbytes` fields and unanchored `bytes` fields. It rejects both descriptor types as container elements or generic type arguments.
 
-As live call inputs, `bytes` and `view<u8>` have the same access and count individual octets. So do `mutbytes` and `mutview<u8>`. Either exclusive descriptor can lend either read-only form without copying storage. A raw byte view supplies `u8` when inferring the element type of a generic typed view. Packed formats and other element types retain their declared layouts. A [whole or bounded reborrow](examples/octet-result-views.vive) can use either octet spelling while retaining its parent. The caller’s fresh result slot must have the declared type.
+As live call inputs, `bytes` and `view<u8>` have the same access and count individual octets. So do `mutbytes` and `mutview<u8>`. Either exclusive descriptor can lend either read-only form without copying storage. A raw byte view supplies `u8` when inferring the element type of a generic typed view. Plain octets can take the [packed format](examples/packed-buffer-call.vive) of a live formal or a loan destination. A cut on plain octets counts bytes. Packed formats and other element types retain their declared layouts. A [whole or bounded reborrow](examples/octet-result-views.vive) can use either octet spelling while retaining its parent. The caller’s fresh result slot must have the declared type.
 
 If several parameters receive the same whole descriptor, all must be read-only. The usual [separation and refusal rules apply across both forms](examples/octet-call-views.vive). A mutable whole view may also share its parent with the literal empty window described below. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
 
@@ -1122,8 +1122,8 @@ argument runs. The ordinary range and loan checks still precede entry.
 An array or buffer of `u8`, a reference to either or a `slice<u8>` can lend
 initialized octets as `bytes`, `view<u8>` or [packed bytes](examples/packed-buffer-call.vive).
 A `compact<u8>` cursor or a reference to it lends the unread suffix.
-Shared readers may use different packed layouts on the same octets.
-A directly held exclusive array or buffer can lend the writable forms.
+A directly held writable array or buffer can lend an exclusive range.
+One call can use a different format for each cut of the same storage.
 A cut on the storage counts octets. For example, `data[1,3]` gives a
 `bytes<u16be>` parameter one complete cell and a trailing byte.
 

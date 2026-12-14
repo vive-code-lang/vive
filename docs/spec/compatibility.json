@@ -869,7 +869,7 @@
         "VC-003",
         "VC-005"
       ],
-      "note": "A packed write into a three-octet window refuses on its second cell. A reader returned from a slice and two overlapping readers with different byte orders observe the first write."
+      "note": "A packed write into a three-octet window refuses on its second cell. Slice and window readers observe the first write in two byte orders. A disjoint edit transfers a cell between formats on the same buffer."
     },
     {
       "id": "byte-reborrow-mixed",

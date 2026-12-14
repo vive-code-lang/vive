@@ -36,6 +36,29 @@ pub fn caller(edit src:mutview<u8>) -> old count next:word
         assert (a.value, b.value, d.value) == (51, 52, 53)
         self.check_framed("renderedViews")
 
+    def test_packed_results_use_the_callers_cut_units(self):
+        fn = self.export("""fn transfer(a:bytes<u24be>, edit b:mutbytes<u16le>, done:word) -> part:mutbytes<u16le>@b ! original:bytes<u24be>@a
+  on fail fail a
+  b[0] = a[0] & 255
+  guard done != 0
+  return edit b[..]
+
+pub fn caller(cut n done:word) -> prior head tail:word
+  data:u8[16] := [1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16]
+  if try invoke transfer(data[..cut], edit data[cut,n], done, part, original)
+    old := part[0]?
+    part[0] = 85
+    return old, word(data[cut]), word(data[15])
+  before := original[0]?
+  return before, word(data[0]), word(data[15])
+""", [WORD] * 3)
+        assert observe(fn, 3, 2, 1) == (3, 85, 16)
+        assert observe(fn, 14, 2, 0) == (0x010203, 1, 0)
+        out = [WORD(789) for _ in range(3)]
+        assert not fn(3, 14, 1, *(c.byref(x) for x in out))
+        assert all(x.value == 789 for x in out)
+        self.check_framed("octetLoans", "sourceOwnership")
+
     def test_literal_windows_keep_their_payload_and_bounds(self):
         fn = self.export(r"""fn pick(xs ys zs:bytes) -> x y z:word
   return xs[0],ys[0],zs[0]
