@@ -17,8 +17,8 @@ def bulkUses : Op → Option (Nat × List Property)
 
 private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
-    | .word | .octet | .integer _ | .owner => some (.done [])
-    | .var n => some (.done [n])
+    | .word | .octet | .integer _ | .owner => some .done
+    | .var n => some (.parameter n)
     | .named name args => do
       let r ← records.find? (·.name == name)
       guard r.cases.isEmpty
@@ -39,11 +39,11 @@ def Property.parameters (records : List Record) : Property → Ty → Option (Li
   | .order => keyParams records true
   | .cObject => ObjectShape.parametersOf records
   | .integer => Ty.collectParams fun
-    | .var n => some (.done [n])
-    | t => if t.intDomain?.isSome then some (.done []) else none
+    | .var n => some (.parameter n)
+    | t => if t.intDomain?.isSome then some .done else none
   | .floating => Ty.collectParams fun
-    | .var n => some (.done [n])
-    | .fp _ => some (.done [])
+    | .var n => some (.parameter n)
+    | .fp _ => some .done
     | _ => none
 
 def Property.refusal (k : Property) (t : Ty) : String :=

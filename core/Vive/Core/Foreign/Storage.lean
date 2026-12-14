@@ -8,15 +8,15 @@ namespace Vive.Core.Foreign
 
 def headerStep (records : List Record) (stores : Bool) (snapshot := false)
     (index := RecordIndex.direct records) : Ty → Option ParamStep
-  | .buf _ | .slots _ => if stores then some (.done []) else none
-  | .array _ elem => some (.element elem)
+  | .buf _ | .slots _ => if stores then some .done else none
+  | .array _ elem => some (.follow [elem])
   | .named name args => do
     let r ← index.val name
     guard ((!snapshot || (r.derives.contains .duplicate && r.derives.contains .forget)) &&
       !r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
       r.vtable.isEmpty && r.allocator.isNone)
     return .fields (r.fieldsAt args)
-  | t => if t.isScalar then some (.done []) else none
+  | t => if t.isScalar then some .done else none
 
 /-- A header can handle a product, array or variant locally if each
     member has a local layout. Store descriptors need a linked disposer. -/

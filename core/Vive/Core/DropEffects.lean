@@ -20,7 +20,7 @@ private def project (rows : Rows) (formal : String → Nat) : Ty → Nat
       args.attach.zipIdx.foldl (fun out (arg,i) =>
         if mask.testBit (i+1) then out ||| project rows formal arg.val else out) 0
   | t => match _h : Ty.dropStepWith (fun _ => none) t with
-    | some (.element e) => project rows formal e
+    | some (.follow [e]) => project rows formal e
     | _ => 0
 termination_by t => sizeOf t
 decreasing_by

@@ -174,16 +174,9 @@ private theorem empty_at (step : Ty → Option ParamStep) (mem : t ∈ roots)
     | step _ called child ih => exact .step ih called child
   have done_ : ys.flatMap (ParamStep.parameters step) = [] :=
     List.flatMap_eq_nil_iff.mpr fun u hu => empty u (inside hu)
-  unfold Ty.collectParams
-  rw [ParamStep.collected]
-  cases h : step t with
-  | none =>
-    obtain ⟨_,ok,_⟩ := closed _ seen
-    simp [ParamStep.children,h] at ok
-  | some s =>
-    cases s
-    case done => simpa [ParamStep.parameters,h] using empty t seen
-    all_goals simp [read,done_,Except.toOption] <;> rfl
+  rw [ParamStep.collected,read]
+  simp [Except.toOption,done_]
+  rfl
 
 /-- C owner admission preserves the first refusal as well as all successes. -/
 theorem checkOwners_eq (rs : List Record) (roots : List Ty) :

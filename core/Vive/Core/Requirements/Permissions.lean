@@ -30,21 +30,10 @@ def Valid (rs : List Record) (k : Duty) (t : Ty) := (k.property.parameters rs t)
 
 private def Implements (rs : List Record) (k : Duty) :=
   ∃ step, (∀ t, k.property.parameters rs t = Ty.collectParams step t) ∧
-    (∀ n, step (.var n) = some (.done [n])) ∧
-    ∀ t, (ParamStep.children step t).toOption = k.children rs t
+    (∀ n, step (.var n) = some (.parameter n)) ∧
+    ∀ t cs, ParamStep.children step t = .ok cs ↔ k.children rs t = some cs
 
-private def visible : Option ParamStep → Option (List Ty)
-| none => none
-| some (.done _) => some []
-| some (.element ty) => some [ty]
-| some (.fields fs) => some (fs.map Field.ty)
-
-private theorem view_eq (step : Ty → Option ParamStep) (t) :
-    (ParamStep.children step t).toOption = visible (step t) := by
-  unfold ParamStep.children
-  cases step t with
-  | none => rfl
-  | some k => cases k <;> rfl
+private abbrev visible (row : Option ParamStep) := (ParamStep.expand row).toOption
 
 private theorem when_ (P : Prop) [Decidable P] (f : Unit → Option α) :
     (guard P : Option Unit).bind f = if P then f () else none := by
@@ -57,20 +46,22 @@ private theorem some_if (p : Prop) [Decidable p] (x : α) : (if p then some x el
   by_cases h : p <;> simp [h]
 
 private theorem implemented (k : Duty) (kind : k ≠ .object) (rs) : Implements rs k := by
+  have agree (r : Result (List Ty)) (o : Option (List Ty)) (same : r.toOption = o) :
+      ∀ cs, r = .ok cs ↔ o = some cs := by cases same; cases r <;> simp [Except.toOption]
   unfold Implements
   cases k <;> first | contradiction | skip
   all_goals simp only [Duty.property,Property.parameters,Ty.useParams,ValueUse.step,Ty.dropParams,
     show (ValueUse.duplicate == .share) = false from rfl,show (ValueUse.forget == .share) = false from rfl,
     show (ValueUse.share == .share) = true from rfl,Bool.false_eq_true,↓reduceIte]
   all_goals refine ⟨_,fun _ => rfl, fun _ => rfl,?_⟩
-  all_goals intro t; cases t <;> try rfl
+  all_goals intro t; refine agree _ _ ?_; cases t <;> try rfl
   all_goals rename_i n args
   all_goals cases h : rs.find? (·.name == n)
-  all_goals rw [view_eq]
+  all_goals unfold ParamStep.children
   all_goals change _ = (findDecl? rs Record.name n >>= _)
   all_goals simp only [ParamStep.value,Ty.dropStep,Ty.dropStepWith,ThreadAccess.step,ThreadAccess.stepWith,findDecl?_eq,h,bind,when_,visible_if]
   all_goals simp [when_,visible_if,some_if,Record.isScoped,h,and_assoc]
-  all_goals simp [visible,Ty.intDomain?]
+  all_goals simp [visible,ParamStep.expand,Except.toOption,Ty.intDomain?]
   case dispose.named.some r => cases r.isResource <;> cases r.hostBinding <;> rfl
   all_goals split <;> simp_all
 
@@ -82,11 +73,7 @@ theorem observed (read : d.property.parameters rs t = some params) (kind : d ≠
   have visit {u} (p : Typing.Component rs d t u) : Reach [t] (ParamStep.children step) u := by
     induction p with
     | here => exact .root List.mem_cons_self
-    | child _ edge mem ih =>
-      have ok := (children _).trans edge
-      cases h : ParamStep.children step _ <;> rw [h] at ok <;> try contradiction
-      cases Option.some.inj ok
-      exact .step ih h mem
+    | child _ edge mem ih => exact .step ih ((children _ _).mpr edge) mem
   rw [same] at read
   exact (Ty.collectParams_covers read (visit path)).2 n (by simp [ParamStep.parameters,vars])
 
@@ -100,11 +87,7 @@ theorem Valid.extend (valid : Valid rs k t) (kind : k ≠ .object)
   obtain ⟨nodes,run⟩ := valid
   refine ⟨nodes,reachableFromRoots_transport run ?_⟩
   intro u _ cs hit
-  have same := sub u cs (by rw [←read,hit]; rfl)
-  rw [←fetch] at same
-  cases found : ParamStep.children b u <;> rw [found] at same
-  · contradiction
-  exact congrArg Except.ok (Option.some.inj same)
+  exact (fetch u cs).mpr (sub u cs ((read u cs).mp hit))
 
 theorem Valid.forget_extend (valid : Valid [] .forget t) : Valid rs .forget t := by
   apply valid.extend (by decide)
@@ -149,7 +132,7 @@ theorem Valid.children (h : Valid rs k t) : ∃ ts, k.children rs t = some ts �
   unfold Valid at *
   simp only [same] at *
   obtain ⟨cs,read_,all⟩ := Ty.collectParams_step h
-  exact ⟨cs,by rw [←children,read_]; rfl,all⟩
+  exact ⟨cs,(children _ _).mp read_,all⟩
 
 /-- Obtain one finite closed assignment for every permission validated
     by the compiler, including its recursive nominal fields. -/
@@ -177,12 +160,7 @@ theorem validates (closed : Typing.Closed rs ps) (used : (k,t) ∈ ps) (kind : k
   apply admits_iff_finite_solution.mpr
   refine ⟨known,by simp [member,used],fun u h => ?_⟩
   obtain ⟨cs,yes,all⟩ := closed _ (Std.HashSet.mem_toList.mpr ((member u).mp h))
-  refine ⟨cs,?_,fun t m => (member t).mpr (all t m)⟩
-  have got := (children u).trans yes
-  cases r : ParamStep.children step u <;> rw [r] at got
-  · contradiction
-  cases Option.some.inj got
-  rfl
+  exact ⟨cs,(children _ _).mpr yes,fun t m => (member t).mpr (all t m)⟩
 
 /-- Structural collection checks precisely the finite permission
     obligations. Object layout additionally constructs a finite tree. -/

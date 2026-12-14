@@ -125,8 +125,9 @@ opaque mobile record Hold dispose clobbers_fp c settle value:word
 fn consume<T>(take obj:T)
   drop obj
 """
-    reject(effect + rounding.read_text().replace("  with ambient", "  consume(Hold(stop))?\n  with ambient"),
-           "releases storage that may change floating-point controls")
+    for value in ("Hold(stop)", "[Hold(stop)]"):
+        reject(effect + rounding.read_text().replace("  with ambient", f"  consume({value})?\n  with ambient"),
+               "releases storage that may change floating-point controls")
     # Even a strict operation behind a 'false' guard in the selected method
     # requires default controls. Check the source before eliminating branches.
     reject(rounding.read_text().replace("with ambient", "if (stop ^ stop) != 0"),

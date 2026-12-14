@@ -6,38 +6,34 @@ import Vive.Core.Requirements.Structural
 namespace Vive.Core
 
 open Analysis.Reachable
+
+private theorem worklist (step : Ty → Option ParamStep) (t : Ty) :
+    t.collectParams step = (collectFromRoots [t] step ParamStep.expand ParamStep.names).toOption.map List.eraseDups := by
+  unfold Ty.collectParams collectFromRoots foldFromRoots
+  rw [Fold.walk.eq_def]
+  simp only [Std.HashSet.contains_empty, Bool.false_eq_true, ↓reduceIte, List.append_nil]
+  cases step t with
+  | none => rfl
+  | some row =>
+    cases row <;> simp only [ParamStep.collect,ParamStep.expand,ParamStep.names,List.reverseAux,Except.toOption]
+    case done | parameter => rw [Fold.walk.eq_def]; rfl
+    case follow =>
+      cases Fold.walk step ParamStep.expand _ _ _ _ with
+      | none => rfl
+      | some r => cases r <;> rfl
+
+/-- Every successful query reports the distinct obligations in discovery order. -/
 theorem ParamStep.collected (step : Ty → Option ParamStep) (t : Ty) :
-    collect step t =
+    t.collectParams step =
       (reachableFromRoots [t] (children step)).toOption.map
         fun nodes => (nodes.flatMap (parameters step)).eraseDups := by
-  rw [collect,collectFromRoots_toOption,Option.map_map]
+  rw [worklist, collectFromRoots_toOption, Option.map_map]
   rfl
 
 theorem Ty.collectParams_iff {step : Ty → Option ParamStep} {t : Ty} :
     (t.collectParams step).isSome ↔ ∃ xs, reachableFromRoots [t] (ParamStep.children step) = .ok xs := by
-  unfold Ty.collectParams
   rw [ParamStep.collected]
-  cases h : step t with
-  | none =>
-    constructor
-    · intro no; contradiction
-    rintro ⟨xs,got⟩
-    obtain ⟨_,bound,closed⟩ := reachableFromRoots_exact got
-    obtain ⟨_,allowed,_⟩ := closed _ ((bound _).mpr (.root List.mem_cons_self))
-    simp [ParamStep.children,h] at allowed
-  | some move =>
-    cases move with
-    | done =>
-      constructor
-      · intro _
-        apply admits_iff_finite_solution.mpr
-        refine ⟨[t],fun _ h => h,?_⟩
-        intro x mem
-        cases List.mem_singleton.mp mem
-        exact ⟨[],by simp [ParamStep.children,h],by simp⟩
-      · intro _; rfl
-    | fields _ | element _ =>
-      cases reachableFromRoots [t] (ParamStep.children step) <;> simp [Except.toOption]
+  cases reachableFromRoots [t] (ParamStep.children step) <;> simp [Except.toOption]
 
 theorem Ty.collectParams_step {step : Ty → Option ParamStep} {t : Ty} (ok : (t.collectParams step).isSome) :
     ∃ cs, ParamStep.children step t = .ok cs ∧ ∀ u ∈ cs, (u.collectParams step).isSome := by
@@ -53,45 +49,23 @@ theorem Ty.collectParams_covers {step : Ty → Option ParamStep} {t u : Ty}
     (admitted : t.collectParams step = some deps)
     (path : Analysis.Reachable.Reach [t] (ParamStep.children step) u) :
     (step u).isSome ∧ ∀ n ∈ ParamStep.parameters step u, n ∈ deps := by
-  unfold Ty.collectParams at admitted
-  rw [ParamStep.collected] at admitted
-  cases root : step t with
-  | none => simp [root] at admitted
-  | some x =>
-    cases x
-    case done ns =>
-      have same : u = t := by
-        induction path with
-        | root member => simpa using member
-        | step _ called member ih =>
-          rw [ih] at called
-          simp [ParamStep.children,root] at called
-          subst_vars
-          contradiction
-      subst u
-      simp [root] at admitted
-      simp [ParamStep.parameters,root,admitted]
-    all_goals
-      cases ran : Analysis.Reachable.reachableFromRoots [t] (ParamStep.children step) with
-      | error => simp [root,ran,Except.toOption] at admitted
-      | ok found =>
-        obtain ⟨_, reach, defined⟩ := Analysis.Reachable.reachableFromRoots_exact ran
-        have present := (reach u).2 path
-        obtain ⟨_,good,_⟩ := defined u present
-        refine ⟨?_, ?_⟩
-        · cases h : step u <;> simp_all [ParamStep.children]
-        · intro n hn
-          simp [root,ran,Except.toOption] at admitted
-          subst deps
-          exact (mem_eraseDups ..).mpr (List.mem_flatMap.mpr ⟨_,present,hn⟩)
+  obtain ⟨nodes,ran⟩ := Ty.collectParams_iff.mp (Option.isSome_iff_exists.mpr ⟨_,admitted⟩)
+  obtain ⟨_,reach,defined⟩ := reachableFromRoots_exact ran
+  have present := (reach u).mpr path
+  obtain ⟨_,good,_⟩ := defined u present
+  refine ⟨?_,fun n hn => ?_⟩
+  · cases h : step u <;> simp_all [ParamStep.children]
+  rw [ParamStep.collected,ran] at admitted
+  cases Option.some.inj admitted
+  exact (mem_eraseDups ..).mpr (List.mem_flatMap.mpr ⟨_,present,hn⟩)
 
 /-- Extending a permission rule without changing any successful step
     preserves the residual parameters throughout a reachable graph. -/
 theorem Ty.collectParams_transport {before after : Ty → Option ParamStep} {t : Ty}
     (same : ∀ x v, before x = some v → after x = some v)
     (ran : t.collectParams before = some xs) : t.collectParams after = some xs := by
-  obtain ⟨visited,old⟩ := Ty.collectParams_iff.mp (show (t.collectParams before).isSome by simp [ran])
-  obtain ⟨_,reached,closed⟩ := reachableFromRoots_exact old
+  obtain ⟨visited,old⟩ := Ty.collectParams_iff.mp (Option.isSome_iff_exists.mpr ⟨_,ran⟩)
+  obtain ⟨_,_,closed⟩ := reachableFromRoots_exact old
   have eq (u : Ty) (hit : u ∈ visited) : after u = before u := by
     obtain ⟨_,step,_⟩ := closed u hit
     cases read_ : before u with
@@ -99,16 +73,12 @@ theorem Ty.collectParams_transport {before after : Ty → Option ParamStep} {t :
     | some v => exact same _ _ read_
   have result := reachableFromRoots_transport (next := ParamStep.children after) old
     fun u h _ kids => by simpa only [ParamStep.children,eq u h] using kids
-  have summary : ParamStep.collect after t = ParamStep.collect before t := by
-    rw [ParamStep.collected,ParamStep.collected,result,old]
-    have entries : visited.flatMap (ParamStep.parameters after) = visited.flatMap (ParamStep.parameters before) := by
-      rw [List.flatMap,List.flatMap]
-      apply congrArg List.flatten
-      apply List.map_congr_left
-      intro u h
-      simp only [ParamStep.parameters,eq u h]
-    exact congrArg (fun ns : List String => some ns.eraseDups) entries
-  have initial := eq t ((reached t).mpr (.root List.mem_cons_self))
-  simpa only [Ty.collectParams,initial,summary] using ran
+  have entries : visited.flatMap (ParamStep.parameters after) = visited.flatMap (ParamStep.parameters before) := by
+    rw [List.flatMap,List.flatMap]
+    apply congrArg List.flatten
+    apply List.map_congr_left
+    intro u h
+    simp only [ParamStep.parameters,eq u h]
+  simpa only [ParamStep.collected,result,old,Except.toOption,Option.map,entries] using ran
 
 end Vive.Core

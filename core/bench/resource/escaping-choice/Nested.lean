@@ -53,8 +53,7 @@ private theorem phantom_disposer (t : Ty) : (.named "Phantom" [t] : Ty).dropPara
   have visited : Analysis.Reachable.reachableFromRoots [root] go = .ok [root,.word] :=
     Analysis.Reachable.result_of_scan (.visit rfl first (.visit (by simp [root]) leaf .finish))
   change Ty.collectParams (Ty.dropStep records) root = some []
-  unfold Ty.collectParams
-  rw [ParamStep.collected, fields]
+  rw [ParamStep.collected]
   dsimp only [go] at visited
   rw [visited]
   simp [ParamStep.parameters, fields, Except.toOption]

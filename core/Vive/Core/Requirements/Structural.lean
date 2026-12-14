@@ -6,38 +6,42 @@ import Vive.Analysis.Reachable.Fold
 
 namespace Vive.Core
 
-/-- A structural permission either finishes here, follows a store's element,
-    or collects obligations from the fields of a nominal specialization. -/
+/-- A structural use succeeds at a leaf, requires a parameter or
+    visits the component types in declaration order. -/
 inductive ParamStep where
-  | done (params : List String := [])
-  | element (ty : Ty)
-  | fields (members : List Field)
+  | done
+  | parameter (name : String)
+  | follow (types : List Ty)
+
+abbrev ParamStep.fields (members : List Field) := ParamStep.follow (members.map Field.ty)
 
 abbrev ParamStep.expand : Option ParamStep → Except String (List Ty)
   | none => .error ""
-  | some (.done _) => .ok []
-  | some (.element e) => .ok [e]
-  | some (.fields fs) => .ok (fs.map Field.ty)
+  | some .done | some (.parameter _) => .ok []
+  | some (.follow ts) => .ok ts
 
 abbrev ParamStep.names : Option ParamStep → List String
-  | some (.done ps) => ps
+  | some (.parameter n) => [n]
   | _ => []
 
 def ParamStep.children (step : Ty → Option ParamStep) (t : Ty) := ParamStep.expand (step t)
 
 def ParamStep.parameters (step : Ty → Option ParamStep) (t : Ty) := ParamStep.names (step t)
 
-/-- Visit each reachable specialization once, in field order. Keep one
-    compiled traversal for all structural permission queries. -/
-@[noinline] def ParamStep.collect (step : Ty → Option ParamStep) (t : Ty) : Option (List String) :=
-  (Analysis.Reachable.collectFromRoots [t] step expand names).toOption.map List.eraseDups
+/-- Continue with the root already visited. Cycles skip it, and its
+    fields need only be resolved once. -/
+@[noinline] def ParamStep.collect (step : Ty → Option ParamStep) (t : Ty) (children : List Ty) :=
+  let out := Analysis.Reachable.Fold.walk step expand (fun ns p => (names p).reverseAux ns)
+    children (({} : Std.HashSet Ty).insert t) []
+  (out.bind Except.toOption).map (·.value.reverse.eraseDups)
 
 /-- Answer leaf queries without building a worklist. -/
 @[macro_inline] def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) : Option (List String) :=
   match step t with
   | none => none
-  | some (.done ps) => some ps
-  | _ => ParamStep.collect step t
+  | some .done => some []
+  | some (.parameter n) => some [n]
+  | some (.follow ts) => ParamStep.collect step t ts
 
 /-- Transferring a value gives one worker custody. Sharing gives several
     workers read access to the same reachable representation. -/
@@ -46,11 +50,11 @@ inductive ThreadAccess where
   deriving BEq
 
 def ThreadAccess.stepWith (access : ThreadAccess) (lookup : String → Option Record) : Ty → Option ParamStep
-  | .boolean | .word | .octet | .integer _ | .fp _ => some (.done [])
-  | .destinations t | .destination t => if access == .transfer then some (.element t) else none
-  | .owner => if access == .transfer then some (.done []) else none
-  | .var name => some (.done [name])
-  | .array _ t | .cell t | .buf t | .slots t => some (.element t)
+  | .boolean | .word | .octet | .integer _ | .fp _ => some .done
+  | .destinations t | .destination t => if access == .transfer then some (.follow [t]) else none
+  | .owner => if access == .transfer then some .done else none
+  | .var name => some (.parameter name)
+  | .array _ t | .cell t | .buf t | .slots t => some (.follow [t])
   | .named name args => do
     let r ← lookup name
     let explicit := match access with
@@ -67,9 +71,9 @@ def ThreadAccess.stepWith (access : ThreadAccess) (lookup : String → Option Re
 
 /-- The payloads that a nominal declaration permits the caller to use. -/
 @[macro_inline] def ParamStep.value (fields : String → List Ty → Option (List Field)) : Ty → Option ParamStep
-  | .boolean | .word | .octet | .integer _ | .fp _ | .host _ => some (.done [])
-  | .var n => some (.done [n])
-  | .array _ e => some (.element e)
+  | .boolean | .word | .octet | .integer _ | .fp _ | .host _ => some .done
+  | .var n => some (.parameter n)
+  | .array _ e => some (.follow [e])
   | .named name args => ParamStep.fields <$> fields name args
   | _ => none
 
@@ -90,15 +94,15 @@ def ThreadAccess.stepWith (access : ThreadAccess) (lookup : String → Option Re
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
 def Ty.dropStepWith (record? : String → Option Record) : Ty → Option ParamStep
-    | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .ref _ | .slice _ => some (.done [])
-    | .var n => some (.done [n])
+    | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .ref _ | .slice _ => some .done
+    | .var n => some (.parameter n)
     | .destination _ | .destinations _ => none
-    | .array _ e | .arrayPrefix _ e | .cell e | .buf e | .slots e | .compact e => some (.element e)
+    | .array _ e | .arrayPrefix _ e | .cell e | .buf e | .slots e | .compact e => some (.follow [e])
     | .named name args => do
       let r ← record? name
       if r.isResource then none else if r.isHostOwned then do
         discard r.hostBinding
-        return .done []
+        return .done
       else return .fields (r.fieldsAt args)
 
 @[inline] def Ty.dropStep (rs : List Record) := Ty.dropStepWith (findDecl? rs Record.name)
@@ -111,12 +115,12 @@ def Ty.hostOwnedBinding (rs : List Record) : Ty → Option HostOwnedBinding
 
 /-- Store descriptors do not embed their element payload in the descriptor. -/
 def Ty.inlineFields (rs : List Record) : Ty → Option ParamStep
-  | .array _ e | .arrayPrefix _ e => some (.element e)
+  | .array _ e | .arrayPrefix _ e => some (.follow [e])
   | .named name args =>
     match rs.find? (·.name == name) with
     | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
-    | none => some (.done [])
-  | _ => some (.done [])
+    | none => some .done
+  | _ => some .done
 
 def Ty.embedsHostOwned (rs : List Record) (t : Ty) : Bool :=
   (!t.isScalar && (rs.findM? (m := Id) (·.isHostOwned)).isSome) &&
