@@ -1114,7 +1114,9 @@ patterns. Padding is allowed in a typed view. A `view<T>` shares
 the storage. A `mutview<T>` requires exclusive access. An inline
 place behind a shared reference grants only read access. Overlap
 rules apply even when one argument borrows a whole array and another
-borrows its elements. A returned view keeps its lender borrowed through its last use.
+borrows its elements. A child view keeps its lender borrowed through
+its last use. Passing the lender to an exclusive byte or typed view
+parameter [requires ending that loan](examples/typed-call-bypass.vive).
 Both ordinary exits preserve completed edits. Buffers retain their
 length and capacity.
 

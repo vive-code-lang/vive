@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn change(edit xs:mutview<u8>):word
+  xs[0] = 5
+  return 0
+
+fn held(edit xs:mutbytes):word
+  child:bytes := xs[..1]
+  i := change(edit xs)?
+  return child[i]

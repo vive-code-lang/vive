@@ -2297,6 +2297,17 @@
       ]
     },
     {
+      "id": "typed-call-bypass",
+      "path": "core/spec/examples/typed-call-bypass.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "mutable view call would bypass a live loan",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
       "id": "mutable-position-call-bypass",
       "path": "core/spec/examples/mutable-position-call-bypass.vive",
       "profile": "storage",

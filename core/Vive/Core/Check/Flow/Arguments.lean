@@ -24,7 +24,7 @@ private theorem hasLoan {s : Live} {i j : Nat} {v : SlotState} (slot : s[j]? = s
   obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp slot
   exact Array.any_eq_true.mpr ⟨_,bound,(SlotState.mem_parents _).mp parent⟩
 
-private theorem allowed (records : SameLookup c.program.records rs) (ty : formal.ty.byteCarrier == .mutbytes)
+private theorem allowed (records : SameLookup c.program.records rs) (ty : formal.ty.isExclusiveView)
     (ok : mutableLoans c pc s bindings i formal = .ok ()) : Allowed rs bindings s i := by
   rintro ⟨v,j⟩ hit parent
   have slot : s[j]? = some v := by simpa using List.mem_zipIdx_iff_getElem?.mp hit

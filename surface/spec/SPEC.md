@@ -6192,7 +6192,10 @@ borrow distinct fields of one record. Refusal preserves any completed
 writes. In [`split_pairs`](../../core/tests/integration/object_views/access.vive),
 `first_to(rows[..cut], edit rows[cut..])` lends disjoint read
 and write ranges of one buffer. A returned view keeps the backing
-storage borrowed through its last use.
+storage borrowed through its last use. A shared child allows other
+readers of the parent. Finish using that child before
+[lending the parent for edits](../../core/spec/examples/typed-call-bypass.vive),
+even if the callee uses a different octet spelling.
 [Core call rules](../../core/spec/SPEC.md#vc-005)
 
 For example, `change(data[0,1],data[1,size],x)` lends the first byte for reading and the following `size` bytes for writing. The example starts with `abcd`. With `size = 4`, the caller skips the oversized window and the middle bytes still read `bc`. With `size = 1`, both windows fit. The callee writes `e` and then refuses on a second write past the end of its window. The caller now reads `ec`. [Checked octet loans](../../core/std/tests/byte_buffer/main.vive) · [Expected observations](../../core/std/tests/byte_buffer/check.py)

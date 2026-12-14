@@ -151,11 +151,13 @@ def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (f
 
 @[inline] def Check.mutableLoans (scope : TransferScope) (pc : Nat) (s : Live)
     (bindings : List (Nat × Slot)) (actual : Nat) (formal : Slot) : Result Unit := do
-  if formal.ty.byteCarrier == .mutbytes && SlotState.hasLoan s actual then
+  if formal.ty.isExclusiveView && SlotState.hasLoan s actual then
     let passed := bindings.filterMap fun (i,arg) =>
       if arg.live && arg.ty.mutablePosition scope.program.records then some i else none
     unless ScopedRecords.coversMutableLoans s actual passed.contains do
-      throw (s!"mutable byte call would bypass a live record position on '{(scope.slot actual).name}'" ++
+      let why := if formal.ty.isByteView then "mutable byte call would bypass a live record position"
+        else "mutable view call would bypass a live loan"
+      throw (s!"{why} on '{(scope.slot actual).name}'" ++
         scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
 
 end Vive.Core
