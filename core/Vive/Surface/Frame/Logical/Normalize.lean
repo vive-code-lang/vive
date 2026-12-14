@@ -13,15 +13,16 @@ def headerEnd := "=" :: bodyMarkers ++ ["<eof>"]
 def bodyMarker? (ts : Array Token) := ts.findIdx? (·.text == "=>")
 
 /-- Position following the closing parenthesis of an entry list. -/
-def afterInputs? (ts : Array Token) (start : Nat) : Option Nat := Id.run do
-  let mut depth := 0
-  for i in [start:ts.size] do
-    let word := ts[i]!.text
-    if word == "(" then depth := depth + 1
-    if word == ")" then
-      depth := depth - 1
-      if depth == 0 then return some (i+1)
-  return none
+def afterInputs? (ts : Array Token) (start : Nat) : Option Nat := scan start 0
+where
+  scan (i depth : Nat) :=
+    if h : i < ts.size then
+      let word := ts[i].text
+      if word == ")" then
+        if depth ≤ 1 then some (i+1) else scan (i+1) (depth-1)
+      else scan (i+1) (if word == "(" then depth+1 else depth)
+    else none
+  termination_by ts.size-i
 
 def nameIndex (tokens : Array Token) :=
   let i := if tokens[0]?.any (·.text == "pub") then 1 else 0
