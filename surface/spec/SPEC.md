@@ -2838,8 +2838,11 @@ receiver opens the loan there, including any bounds check. A bare scalar
 argument lends its evaluated value at call entry. If a later argument
 edits that scalar, the call uses its saved value. A repeated shared
 reference can reborrow at entry too.
-The arms share temporary input slots when their storage types agree
-in order. This includes a choice passed as a shared argument, such as
+The arms share temporary input slots of matching storage types.
+For example, one callee may take a word reference and then a record
+reference, and the other may take the same types in reverse order.
+Each call still evaluates its arguments in the written order. A shared
+argument can itself be a choice, such as
 `r := hold(if flag then hold(&x)? else &y)?`. Each call infers its
 type arguments from its own operands. The possible lenders of `r`
 come from the caller's arguments even when the two callees name

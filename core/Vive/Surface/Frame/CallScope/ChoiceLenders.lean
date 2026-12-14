@@ -52,6 +52,17 @@ private partial def loanInputs {m} [Monad m] (calls : Callables)
       grants := (.view arg.site f.name,refType) :: grants
   return grants
 
+/-- Pair each temporary with the next available slot of its storage
+    type. The inputs stay in evaluation order. -/
+private def slotOrder (calls : Callables) (types kinds : List String) : Option (List Nat) := do
+  let mut free := types.zipIdx
+  let mut order := []
+  for kind in kinds do
+    let pair ← free.find? fun (ty,_) => calls.inlineResult kind ty
+    free := free.erase pair
+    order := pair.2 :: order
+  return order.reverse
+
 /-- Reserve shared slots for loans that can back the selected result.
     A shorter arm lends through remaining slots of the result type. -/
 def choiceLenders? {m} [Monad m] (calls : Callables) (prior : Option ChoiceLenders)
@@ -66,18 +77,24 @@ def choiceLenders? {m} [Monad m] (calls : Callables) (prior : Option ChoiceLende
   let types := row.map Prod.snd
   let rows := arms.map fun (_,xs) => xs.map Prod.snd ++ List.replicate (types.length - xs.length) ty
   let same := rows.all (· == types)
-  unless same || rows.all (fun xs => (xs.zip types).all fun (a,b) => calls.inlineResult a b) do return none
+  let aligned := same || rows.all (fun xs => (xs.zip types).all fun (a,b) => calls.inlineResult a b)
+  let some orders := if aligned then some [] else rows.mapM (slotOrder calls types) | return none
   let slots ← if let some p := prior then
       types.zipIdx.mapM fun (kind,i) => (p.slots.lookup (.parent e.site i)).elim (fresh kind) pure
     else types.mapM fresh
-  let inputs := arms.flatMap fun (_,xs) => (xs.map Prod.fst).zip slots
-  let paths := (arms.zip rows).filterMap fun ((site,xs),kinds) =>
-    let rest := slots.drop xs.length
-    if same && rest.isEmpty then none else
+  let arms := arms.zip rows
+  let plan := fun (places : List String) ((site,xs),kinds) =>
+    let inputs := (xs.map Prod.fst).zip places
+    let rest := places.drop xs.length
+    let path := if same && rest.isEmpty then none else
       -- Equal storage can carry different type arguments. Keep each
       -- specialization in the lexical scope of its own call.
-      let aliases := if same then [] else slots.zip (kinds.map (TypeNames.storageName calls.parameters))
+      let aliases := if same then [] else places.zip (kinds.map (TypeNames.storageName calls.parameters))
       some (site,LoanArm.mk (rest.headD out) (rest.zip (rest.drop 1 ++ [out])) aliases)
-  return some ⟨out,inputs,paths⟩
+    (inputs,path)
+  let plans := if orders.isEmpty then arms.map (plan slots) else
+    let available := slots.toArray
+    orders.zipWith (fun order arm => plan (order.map fun i => available[i]!) arm) arms
+  return some ⟨out,plans.flatMap Prod.fst,plans.filterMap Prod.snd⟩
 
 end Vive.Surface.Frame.Callables

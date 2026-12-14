@@ -430,6 +430,27 @@ pub fn caller(pick:bool, index:word):word
             self.source.write_text(source.replace("  b :=", f"  {place} = 7\n  b :="))
             self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_reference_choices_pair_lenders_without_reordering_arguments(self):
+        fn = self.export("""record Box x:word derive copy forget
+fn left(a:&word, b:&Box, p:bool):&word@a|b => if p then &a else &b.x
+fn right(b:&Box, a:&word, p:bool):&word@a|b => left(a,b,p)?
+fn advance(edit i:word):word
+  previous := i
+  i = i + 1
+  return previous
+pub fn caller(k p:bool, index:word):word
+  ns:word[2] := [11,13]
+  rows:Box[2] := [Box(31),Box(33)]
+  i := index
+  r := if k then left(&ns[advance(edit i)?],&rows[advance(edit i)?],p)? else right(&rows[advance(edit i)?],&ns[advance(edit i)?],p)?
+  return 100*i + word(r)
+""", [c.c_bool, c.c_bool, WORD])
+        for order, value, field in ((True, 211, 233), (False, 213, 231)):
+            assert observe(fn, order, True, 0)[0] == value
+            assert observe(fn, order, False, 0)[0] == field
+            assert not fn(order, True, 1, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        self.check_framed("sourceOwnership", "selectedExecution")
+
     def test_selected_inputs_lend_the_value_read_before_an_edit(self):
         source = """fn advance(edit x:word):word
   x = x +% 1

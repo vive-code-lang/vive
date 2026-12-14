@@ -3539,6 +3539,10 @@ An explicit `&x` opens the loan immediately and prevents that edit.
 If `larger(a b:&u8):&u8@a|b` lends either input,
 `r := if pick then larger(&x,&y)? else &y` does too. Finish reading
 `r` before editing either byte.
+Two procedures can take matching loans in different positions.
+If each can lend a byte from `x` or a field of `row`, write
+`r := if pick then left(&x,&row)? else right(&row,&x)?`.
+The selected call evaluates its arguments from left to right.
 Write `r:u8 := …` to copy the chosen byte instead.
 
 ### Choose arithmetic defaults
