@@ -565,7 +565,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
             if selected:
                 for route, env in uses:
                     key, target = _name_input(src, pos, env)
-                    root = (target or "").partition(".")[0]
+                    root = _selection_root(target or "")
                     # The caller's static row may fill in the tail after expansion.
                     if pasted and value in selected:
                         root = value
@@ -712,13 +712,17 @@ def _name_input(src, pos, env):
 _WORKER_PREFIX = re.compile(r"(?:invoke[ \t]+)?(?:\w+\.)*")
 
 
+def _selection_root(value):
+    return value.partition("::")[0].partition(".")[0]
+
+
 def _selector_input(src, pos, env, target, used, worker=True, call=None):
     """Follow a checked name outward through its enclosing row selections."""
     start = _WORKER_PREFIX.match(src.text, pos).end() if worker else pos
     key, value = _name_input(src, start, env)
     if worker and (value, target) in src.receiver_targets.get(pos, ()):
         target = value
-    if not worker and value == target.partition(".")[0]:
+    if not worker and value and (value == _selection_root(target) or _selection_root(value) == target):
         target = value
     if key in env and value == target:
         target = env[key]
@@ -735,6 +739,7 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
         index = s["selector"]
         # A binder can shadow the input that supplied its own collection.
         # Recover the enclosing bindings when they agree across iterations.
+        bound = env
         before = src.selector_scopes.get((call, tokens[index].line))
         if before is not None:
             env = before
@@ -744,9 +749,19 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
             for row in s["cells"]:
                 cell = row[field][0]
                 name, value = _name_input(src, tokens[cell].start, env)
-                if value in (target, target.partition(".")[0]):
-                    choices[name].append(cell)
-            key, sites = choices.popitem() if len(choices) == 1 else (None, ())
+                if value in (target, _selection_root(target)):
+                    choices[name].append(row)
+            if not worker and len(choices) > 1:
+                # A literal and a composed name can supply the same code.
+                # Use the other bound names to identify the authored row.
+                def active(row):
+                    return all(expand_name(term[0], env)[1] == bound[k]
+                               for k, (a, b) in zip(s["fields"], row) if k != key and k in bound
+                               and (term := NAME.fullmatch(src.text, tokens[a].start, tokens[b].end)))
+
+                choices = {n: rs for n, rows in choices.items() if (rs := list(filter(active, rows)))}
+            key, rows = choices.popitem() if len(choices) == 1 else (None, ())
+            sites = [row[field][0] for row in rows]
         else:
             sites = [index]
             key, value = _name_input(src, tokens[index].start, env)

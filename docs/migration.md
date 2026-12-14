@@ -185,14 +185,24 @@ East opens `Billing` with `types Billing: *`. The variant
 `BillingFeeA` supplies the type `FeeA`, while the imported code
 `FeeA::Rate` has value 3. The static selector `Zone{lane}` also
 opens `BillingZoneA` even though the spelling `ZoneA` disappears
-when the loop expands. West explicitly selects `FeeXB`. In
-`Check`, an extra column carries the catalog and leaves `lane` free
-to name the worker. In `Charge`, east supplies `Fee` and west
-supplies `FeeX` as the prefix. The generated selection compares
-the complete name, so west reads `FeeXB` for lane `B` and east
-reads `FeeB`. `Tax{lane}` keeps the provider’s codes. In the
-`Prices` fragment, the assembly instruction stays inside the loop
-that supplies its immediate.
+when the loop expands. West explicitly selects `FeeXB`.
+
+When a local variant or scalar supplies the type and the provider
+supplies only the codes, the import can keep the same name. `Check`
+and the `Prices` assembly fragment take the prefix once. `Charge`
+already takes the prefix as an input. East supplies `Fee`, so lane
+`B` reads `FeeB`. West supplies `FeeX` and reads `FeeXB`. `Tax{lane}`
+keeps the provider’s codes. If a local record or generated table
+needs the collection name too, migration gives the import a separate
+name.
+
+The [quote rows](../tests/migration/fee_columns.vive491) pass
+`Fee{lane}::Rate` and `FeeA::Rate` through `amount` and `value`.
+Both rows read `FeeA` in lane `A`. In lane `B`, `quoteB` reads
+`FeeB` and `baseB` still reads `FeeA`. The [caller](../tests/migration/selected_cells.vive491)
+passes `FeeA` and the `Fee` prefix. A new caller can write
+`instantiate Quotes FeeB FeeX`. Then `baseA()` returns 11 and
+`quoteA()` returns 23.
 
 A package can declare a variant `PortA<T>` in one file and
 assign public codes named `PortA` in another. Migration adds a

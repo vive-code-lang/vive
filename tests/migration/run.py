@@ -123,6 +123,7 @@ OUTCOMES = {
     "value_operations": 203,
     "selected_calls": 679,
     "selected_catalogs": 8644314,
+    "selected_cells": 3031103,
     "selected_aliases": 484,
     "default_places": 26018,
     "instruction_names": 84,
@@ -1286,6 +1287,7 @@ def check(draft, vive):
                         "slice_types": ("slice_schema",),
                         "selected_calls": ("worker_rows",),
                         "selected_catalogs": ("catalog_rows", "east", "west", "fees"),
+                        "selected_cells": ("fees", "fee_columns"),
                         "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):
@@ -1335,6 +1337,13 @@ def check(draft, vive):
                 other = path.with_name("other.vive")
                 other.write_text(path.read_text().replace("[1 table columns end]", "[0 table columns end]"))
                 assert run(vive, "run", other, "--entry", "main")["result"] == 404
+            if name == "selected_cells":
+                fresh = path.with_name("extra.vive")
+                fresh.write_text('import "fee_columns.vive" (Quotes)\n'
+                                 'import "fees.vive" (FeeB, FeeXA, FeeXB)\n'
+                                 'instantiate Quotes FeeB FeeX\n'
+                                 'pub fn main():word => quoteA()? + 100 * baseA()?\n')
+                assert run(vive, "run", fresh, "--entry", "main")["result"] == 1123
             if name == "selected_catalogs":
                 fresh = path.with_name("extra.vive")
                 fresh.write_text('import "catalog_rows.vive" (Status)\n'

@@ -254,6 +254,19 @@ def bind_fields(rows, scopes, selections, prefix):
     for src, t, names, params, template, width in requests:
         owners = catalogs | prior.get((src, t.start), {})
         raw = NAME.match(src.text, t.start)[0]
+        # Pass a composed prefix once when each hidden import can keep its
+        # name beside the selected type. A table emitted here takes that role.
+        literal = names == {raw} and (not template or raw in template.inputs)
+        composed = t.text.isidentifier() and raw.startswith(t.text + "{")
+        if names.isdisjoint(params) and (literal or composed):
+            callers = {src}
+            if template:
+                callers.update(c for _, c, _, _ in template.instances)
+            reads = [(c, n) for c in callers for n in imports(c, names)]
+            if reads and all(n in c.bindings["sharedCodes"] and n not in c.local_exports for c, n in reads):
+                for c, n in reads:
+                    c.catalog_aliases[n] = n, owners[c, n]
+                continue
         before = t.line if (src, t.start) in operands else None
         position = src.tokens.index(t)
         target = follow(position, raw)

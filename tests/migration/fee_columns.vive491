@@ -1,0 +1,5 @@
+family Quotes
+  static for lane in [A B]
+    static for worker amount in [quote{lane} Fee{lane}::Rate, base{lane} FeeA::Rate]
+      static for value in [amount]
+        fn {worker}():word => value

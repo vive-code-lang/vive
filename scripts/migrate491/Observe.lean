@@ -74,7 +74,11 @@ open Surface Surface.Frame in
 private def columnInputs (files : Source.Files) (path : String) (tokens : Array Surface.Token) := Id.run do
   let cell : Parse (Nat × Nat) := do
     let pos := (← get).pos
-    if (← peek).text == "{" then discard (Family.parameter true)
+    if Template.starts tokens pos then
+      let (after,head) := Template.entry tokens pos
+      modify fun c => {c with pos := after}
+      discard (Family.qualified (← referenceFields head.text) false)
+    else if (← peek).text == "{" then discard (Family.parameter true)
     else discard Family.rowValue
     return (pos,(← get).pos-1)
   let env := (files.frameImports.getD path {}).includeProvider (files.preparedFrames.getD path {}).localScope

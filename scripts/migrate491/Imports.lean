@@ -231,6 +231,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     return none
   -- A type selection and a catalog read can use the same short name.
   let mut aliasCatalogs := []
+  let mut sharedCodes := []
   let mut typeOwners := []
   let mut localTypes := []
   let mut syntaxNames := []
@@ -241,7 +242,15 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     if name != target then
       if let some (owner,member) := catalog? name then
         if owner == some path then site := some (owner,member)
-        else if member != toJson target then aliasCatalogs := (name,owner) :: aliasCatalogs
+        else if member != toJson target then
+          aliasCatalogs := (name,owner) :: aliasCatalogs
+          -- A local variant or scalar leaves the collection role available.
+          let local_ := nominal.any fun d => d.file == some path &&
+            ((Source.recordModifiers d.words).2.2.head? == some "variant" ||
+              (env.calls.storageType? target).any (·.isScalar))
+          let pureCodes := (owner.bind (files.preparedFrames[·]?)).any fun provider =>
+            !provider.scope.calls.typeOrigins.contains name
+          if member == toJson name && local_ && pureCodes then sharedCodes := name :: sharedCodes
     else if let some (book,_) := site then
       -- Two imports may have supplied the type and the codes independently.
       if let some file := nominal.bind (·.file) then
@@ -258,7 +267,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
       syntaxNames := ((name,toJson origin.location),paths.contains (origin.file.getD path)) :: syntaxNames
   let linked := syntaxNames.filterMap fun ((name,_),local_) => if local_ then none else some name
   let report := Json.mkObj [("callees",toJson callees), ("linkedTypes",toJson linked),
-    ("aliasCatalogs",toJson aliasCatalogs),
+    ("aliasCatalogs",toJson aliasCatalogs), ("sharedCodes",toJson sharedCodes),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
