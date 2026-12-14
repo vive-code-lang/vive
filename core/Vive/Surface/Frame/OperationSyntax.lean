@@ -8,10 +8,46 @@ import Vive.Source.StorageOps
 import Vive.Std.Primitives
 import Vive.Core.IR.Lanes.Syntax
 import Vive.Core.IR.ResourceEffect
+import Vive.Core.WordLiteral
 
 /-! Call prefixes and primitive destination types shared by the source readers. -/
 namespace Vive.Surface.Frame
 open Source.Targets (HandlerKind handlerVerbs)
+
+/-- Bounds and declared inputs are read-only. Leave literals in other
+    positions for Core's check that the handler cannot write them back. -/
+def handlerReads (kind : HandlerKind) (callee? : Option Callable) (i : Nat) : Bool :=
+  let bounds := 1 + kind.extraBounds
+  i < bounds || callee?.any fun c =>
+    (c.frame.formals[kind.roles + (i - bounds)]?).any fun f => c.mode f matches .read | .value
+
+def childReads (verb : String) (callee : Callable) :=
+  handlerReads ((handlerVerbs.lookup verb).getD .window) (some callee)
+
+/-- Only dispatch literals share scratch. A named coordinate may need to
+    remain live while evaluating another call and gets its own slot. -/
+@[specialize] def handlerSlot [Monad m] (slots : Array String) (reuse? : Option Nat)
+    (fresh : m String) (keep : String → m Unit) : m String := do
+  let some i := reuse? | return ← fresh
+  if let some dst := slots[i]? then return dst
+  let dst ← fresh
+  keep dst
+  return dst
+
+@[specialize] def handlerWords [Monad m] [MonadLiftT (Except String) m]
+    (capture : String → Option Nat → m String) (reads : Nat → Bool) (args : List String) : m (List String) := do
+  let mut saved := []
+  let mut values := #[]
+  for src in args do
+    let mut arg := src
+    if let some n ← liftM (Core.wordLiteral? src) then
+      if reads values.size then
+        if let some name := saved.lookup n then arg := name
+        else
+          arg ← capture src (some saved.length)
+          saved := (n,arg) :: saved
+    values := values.push arg
+  return values.toList
 
 /-- A field passed as a whole input has its own formal position. Strip
     that actual's prefix before checking any deeper projection. -/

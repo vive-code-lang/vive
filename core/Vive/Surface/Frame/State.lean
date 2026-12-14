@@ -133,6 +133,7 @@ structure State.Workers where
   observed : Option ObservedFrame := none
 
 structure State.Storage where
+  wordTemps : Array String := #[]
   reserved : Std.HashSet String := {}
   scopedPlaces : List Source.ScopedPlace := []
   /-- Labels for fresh storage. Arm-specific names of an existing place stay lexical. -/

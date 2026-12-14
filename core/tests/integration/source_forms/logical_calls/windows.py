@@ -896,6 +896,26 @@ pub fn caller() -> first second last:word
         self.check_framed("sourceOwnership", "sourceSlicePair")
         assert observe(fn) == (1, 3, 2)
 
+    def test_split_literals_after_a_provider_call(self):
+        call = "visit(edit rows[..1], edit rows[1..], 1)?"
+        split = "split.call visit rows 0x2 1?"
+        self.source.write_text(f"""extern c fn inspect n:word = inspect
+fn visit(edit left right:mutslice<word>, count:word)
+  inspect(count)?
+pub fn caller(edit rows:buffer<word>)
+  inspect(1)?
+  {call}
+  {split}
+""")
+        self.check_framed("sourceSlicePair")
+        for transfer in ("invoke " + call, split):
+            self.source.write_text(f"""proc visit(edit left right:mutslice<word>, edit count:word) ok(=) err(=)
+  count = 2
+pub fn caller(edit rows:buffer<word>)
+  {transfer}
+""")
+            self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
+
     def test_child_window_grants(self):
         header = """type Child = mutslice<word>
 fn count(edit data:mutview<word>):word

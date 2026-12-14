@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CallInputs
 import Vive.Compiler.Correspondence.Framed.ChildForward
+import Vive.Surface.Frame.OperationSyntax
 
 /-! Calls have one ordered physical frame and two publication plans.
     On refusal an unbound fresh result is disposed. A bound result is
@@ -282,6 +283,12 @@ def Arguments.dispatch (args : Arguments) (site : Surface.Site) (edge : Core.Che
   | _ => args.invoke (enter edge)
   releaseInputs captured
 
+private def captureWord (site : Site) (src : String) (reuse? : Option Nat := none) : Read String := do
+  let dst ← Surface.Frame.handlerSlot (← get).wordTemps reuse? temporary fun slot =>
+    modify fun s => {s with wordTemps := s.wordTemps.push slot}
+  effect site "set" [dst,src]
+  return dst
+
 def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation) :
     Read (Arguments × CallFrame × EditCall.Plan) := do
@@ -290,10 +297,6 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let args := (← callee.evaluate given true (resultHints dest expected) separate).val
   let ctx ← read
   let site := callee.written.toSite
-  let snapshot := fun src => do
-    let dst ← temporary
-    effect site "set" [dst,src]
-    pure dst
   if let some child := args.child? then
     let (verb,arity,coordinates) := child.layout
     let children := callee.signature.inputs.take arity
@@ -307,7 +310,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     for (place,mode) in captures do request place mode
     let state := state ++ captures.map Prod.fst
     let cuts ← coordinates.mapM fun src =>
-      if state.contains src && src.toNat?.isNone then snapshot src else pure src
+      if state.contains src && src.toNat?.isNone then captureWord site src else pure src
     let key ← checkpoint site
     let plan ← liftM (relayPlan site (callee.symbol ctx) first.actual cuts.head! (cuts.tail ++ state) key (verb := verb))
     return (args,frame,plan)
@@ -339,34 +342,39 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let r := relay layout.outer
     let target ← r.worker target?
     let slot := (args.row.lookup field).get!
-    let state ← layout.state.mapM fun src => if src.toNat?.isSome then snapshot src else pure src
     let at_ ← checkpoint site
     let plan ← if edit : EditCall.EditedRow args owner slot then
-        liftM (relayPlan site target owner slot state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
+        liftM (relayPlan site target owner slot layout.state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
       else throw "no edit of the first resident"
     return (args,frame,plan)
 
-def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuation) : Read Unit := do
-  effect plan.site "edit.call" plan.request edge
-  modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
+/-- Keep literals in the lexical plan. At the dispatch, CallOperands
+    checks the exact word in every register that supplies a literal. -/
+def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuation)
+    (pair? : Option Core.ExclusiveSlices.PairKind) (reads : Nat → Bool := fun _ => true) : Read Unit := do
+  let args ← Surface.Frame.handlerWords (@captureWord plan.site) reads (plan.index :: plan.state)
+  let key ← checkpoint plan.site
+  effect plan.site plan.op.target (plan.target :: plan.owner :: args) edge
+  let plan := {plan with key}
+  modify fun s => {s with program := match pair? with
+    | none => {s.program with editors := s.program.editors.push plan}
+    | some mode => {s.program with pairs := s.program.pairs.push ⟨plan,mode⟩}}
 
-def EditCall.Plan.grant (plan : EditCall.Plan) (edge : Core.Check.Continuation) : Read Unit := do
-  let mode? : Option Core.ExclusiveSlices.PairKind := match plan.op.target with
-    | "#window" => some .window
-    | "split.call" => some .split
-    | "ranges.call" => some .ranges
-    | _ => none
-  let some mode := mode? | return ← plan.dispatch edge
-  effect plan.site plan.op.target plan.request edge
-  modify fun s => {s with program := {s.program with pairs := s.program.pairs.push ⟨plan,mode⟩}}
+def EditCall.Plan.grant (plan : EditCall.Plan) (callee : Callable) (edge : Core.Check.Continuation) : Read Unit :=
+  let pair := fun mode => plan.dispatch edge (some mode) (Surface.Frame.childReads plan.op.target callee)
+  match plan.op.target with
+  | "#window" => pair .window
+  | "split.call" => pair .split
+  | "ranges.call" => pair .ranges
+  | _ => plan.dispatch edge none
 
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let (args,frame,plan) ← callee.prepareResident given dest expected edge
   if let some direct := edge then
-    args.dispatch plan.site direct plan.grant
+    args.dispatch plan.site direct (plan.grant frame.signature)
     return []
-  args.invoke (plan.grant .propagate)
+  args.invoke (plan.grant frame.signature .propagate)
   return (← frame.accepted plan.site args).results
 
 def residentOperand (x : Input) : Read Bool :=

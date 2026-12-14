@@ -9,6 +9,19 @@ import Vive.Surface.Frame.OperationSyntax
 namespace Vive.Surface.Frame
 open Source.Targets (HandlerKind handlerVerbs)
 
+def captureWord (site : Site) (src : String) (reuse? : Option Nat := none) : Compile String := do
+  let dst ← handlerSlot (← get).wordTemps reuse? freshWord fun slot =>
+    modify fun s => {s with wordTemps := s.wordTemps.push slot}
+  emit site ["set",dst,src]
+  return dst
+
+/-- A storage call may follow a host reply that touched the shared
+    word used by an earlier ordinary call. Supply its literals afresh. -/
+def handlerCall (site : Site) (verb target owner : String) (args : List String)
+    (reads : Nat → Bool := fun _ => true) : Compile (List String) := do
+  let values ← handlerWords (@captureWord site) reads args
+  return verb :: target :: owner :: values
+
 private def needsPlace (key : String) : Compile Bool := do
   unless simpleDestination key do return false
   let some dst ← visiblePlace? key | return true
@@ -188,9 +201,12 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
       let t := tokens.head?.getD (start.toSite.token handler)
       let t := {t with text := ← callAt t}
       let n := kind.extraBounds
-      let places ← callPlaces t ((← lookupCall t).map Callable.layout) (rest.drop n)
+      let callee ← lookupCall t
+      let places ← callPlaces t (callee.map Callable.layout) (rest.drop n)
         (some (kind,store)) (tokens.drop (3+n))
-      return op :: t.text :: (← (store :: index :: rest.take n ++ places).mapM resolveArgument)
+      let owner ← resolveArgument store
+      let inputs ← (index :: rest.take n ++ places).mapM resolveArgument
+      return ← handlerCall start.toSite op t.text owner inputs (handlerReads kind callee)
     syntaxP (primitiveDestinations st op tokens)
     let raw ← primitiveOperands start op args tokens
     let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)

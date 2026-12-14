@@ -46,10 +46,12 @@ theorem editor_recorded {op : Operation} {ctx : Context}
   unfold performIn at run
   simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
   change ((issueEditor ctx site op edge).run ctx).run s = .ok ((),done) at run
-  obtain ⟨⟨plan,_⟩,_,more⟩ := Core.Result.bind_ok run
-  obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
+  obtain ⟨⟨⟨plan,_⟩,_⟩,_,more⟩ := Core.Result.bind_ok run
+  obtain ⟨_,_,pending⟩ := Core.Result.bind_ok more
+  obtain ⟨⟨key,_⟩,_,issue⟩ := Core.Result.bind_ok pending
+  obtain ⟨_,_,last⟩ := Core.Result.bind_ok issue
   cases last
-  exact ⟨plan.val,by simp,plan.property⟩
+  exact ⟨{plan.val with key},by simp,plan.property⟩
 
 theorem pair_recorded {op : Operation} {ctx : Context}
     (primitive : op.invokes = false) (target : op.target = PairCall.form splitAt)
@@ -61,10 +63,12 @@ theorem pair_recorded {op : Operation} {ctx : Context}
     unfold performIn at run
     simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
     cases splitAt <;> simpa [PairCall.form] using run
-  obtain ⟨⟨plan,_⟩,_,more⟩ := Core.Result.bind_ok use_
-  obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
+  obtain ⟨⟨⟨plan,_⟩,_⟩,_,more⟩ := Core.Result.bind_ok use_
+  obtain ⟨_,_,pending⟩ := Core.Result.bind_ok more
+  obtain ⟨⟨key,_⟩,_,issue⟩ := Core.Result.bind_ok pending
+  obtain ⟨_,_,last⟩ := Core.Result.bind_ok issue
   cases last
-  exact ⟨⟨plan.val,PairCall.pair splitAt⟩,by simp,rfl,plan.property⟩
+  exact ⟨⟨{plan.val with key},PairCall.pair splitAt⟩,by simp,rfl,plan.property⟩
 
 theorem repeat_recorded {op : Operation} {ctx : Context}
     (primitive : op.invokes = false) (target : op.target = "buffer.repeat")

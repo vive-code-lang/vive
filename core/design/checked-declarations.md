@@ -811,6 +811,12 @@ In the same file, `child` calls
 `state_store(edit roots[0].children, 0, node(0)?)?`. The caller writes
 the index into `children` to a separate slot after `node(0)?` returns.
 The proof that this index is zero is independent of the host reply in `node`.
+Surface also supplies literal bounds and declared inputs just before
+`edit.call`, `split.call` and `ranges.call`. The reader checks each
+decimal or hexadecimal word at the call. An editable or unmarked
+`proc` parameter still needs Core’s read-only check for a literal.
+If a host previously received that word, `sourceFramed` can remain
+unsupported for this parameter.
 
 When selection fails, [`sourceResidentEdit`](../Vive/Compiler/Correspondence/ResidentEdit/Refusal.lean)
 checks every drop against the adapter's refusal exit. It proves that

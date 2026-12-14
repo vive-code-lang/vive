@@ -105,6 +105,7 @@ structure Scope where
   fieldNames : Surface.NamedPlaces := {}
 
 structure Environment where
+  wordTemps : Array String := #[]
   scope : Scope := {}
   blockValue? : Option Surface.Frame.BlockValue := none
   editor? : Option Surface.Frame.EditTarget := none

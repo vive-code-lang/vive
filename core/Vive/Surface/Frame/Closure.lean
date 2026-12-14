@@ -143,9 +143,7 @@ def read (run : Compile Unit) : Compile Token := do
   if let some sel := b.selection? then
     let mut index ← expressionIndex sel.index
     if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) then
-      let saved ← freshWord
-      emit sel.index.site ["set",saved,index]
-      index := saved
+      index ← captureWord sel.index.site index
     let fs := original.frame.formals.drop 1
     let actual := editorPlace aliases
     let names := fs.map actual
@@ -162,7 +160,7 @@ def read (run : Compile Unit) : Compile Token := do
         pure ("call" :: call :: index :: names)
       else do
         captureUse (← resolveArgument sel.store) .edit
-        pure ("edit.call" :: target :: sel.store :: index :: names)
+        handlerCall t.toSite "edit.call" target sel.store (index :: names)
     let words ← resolveOperands args
     for cap in captures do
       captureAs cap.actual cap.mode (compiled.editor?.any fun e => !e.localMoves.contains cap.name)

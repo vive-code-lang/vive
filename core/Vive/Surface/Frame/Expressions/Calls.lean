@@ -123,9 +123,7 @@ private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → C
         | none => pure ((← fieldType? base).getD "")
         | some i => liftM <| (← get).shapes.project rs[i]!.elem path
       let some elem := (← get).calls.residentType? ty | problem t "expected editable indexed storage"
-      let value ← eval index
-      let saved ← freshWord
-      emit index.site ["set",saved,value]
+      let saved ← captureWord index.site (← eval index)
       rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
       parent? := some (rs.size - 1)
     path := fields
@@ -152,10 +150,6 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
 
 private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
-  let snapshot := fun src => do
-    let dst ← freshWord
-    emit t.toSite ["set",dst,src]
-    pure dst
   if let some child := inputs.child? then
     unless inputs.rows.isEmpty && callee.failureResults.all (·.live) do
       problem t "child windows cannot be combined with a resident edit or fresh outputs on refusal"
@@ -165,8 +159,8 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
     let state := bound.operands.get!.drop arity
     -- A cut denotes an input value even when the worker edits the same place.
     let cuts ← cuts.mapM fun src =>
-      if state.contains src && src.toNat?.isNone then snapshot src else pure src
-    return [op,target,actuals.head!] ++ cuts ++ state
+      if state.contains src && src.toNat?.isNone then captureWord t.toSite src else pure src
+    return ← handlerCall t.toSite op target actuals.head! (cuts ++ state) (childReads op callee)
   if !callee.preflightRefusal || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure with no fresh outputs on refusal"
   let some plan := ResidentCall.layout? inputs.rows inputs.windows callee actuals
@@ -174,8 +168,7 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
   let mut target? := none
   for frame in plan.inner do target? := some (← ResidentFrame.worker frame t callee target?)
   let target ← ResidentFrame.worker plan.outer t callee target?
-  let state ← plan.state.mapM fun src => if src.toNat?.isSome then snapshot src else pure src
-  return ["edit.call",target,plan.receiver.store,plan.receiver.index] ++ state
+  handlerCall t.toSite "edit.call" target plan.receiver.store (plan.receiver.index :: plan.state)
 
 private def inferResultStorage (residents : Residents) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do

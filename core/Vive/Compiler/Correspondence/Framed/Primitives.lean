@@ -182,9 +182,8 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
 
 def Operation.invokes (op : Operation) := !(op.policy matches .primitive)
 
-private def handlerArgs (kind : HandlerKind) (c : Context) (site : Site) (range? : Option RangeScope)
-    (target store : String) (written : List String) : Read (EditCall.Extra range? written) := do
-  let signature ← liftM (c.calls.lookup target)
+private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option RangeScope)
+    (signature : Option Callable) (target store : String) (written : List String) : Read (EditCall.Extra range? written) := do
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
   let n := kind.extraBounds
   let fields := written.take n ++ signature.elim [] (fun t => (t.frameOperands (·.name)).drop kind.roles)
@@ -208,29 +207,28 @@ def Operation.handler (op : Operation) (c : Context) (name : String) : Except St
   | none => .ok (resolveTarget c name)
   | some t => c.targetAt {t with text := name}
 
-private def callbackPlan (c : Context) (site : Site) (op : Operation)
-    (more : String → String → (xs : List String) → Read (EditCall.Extra op.range? xs)) :
-    Read {p : EditCall.Plan // p.site = site ∧ p.op = op ∧ op.handler c p.handler = .ok p.target} := do
+private def callbackPlan (kind : HandlerKind) (c : Context) (site : Site) (op : Operation) :
+    Read ({p : EditCall.Plan // p.site = site ∧ p.op = op ∧ op.handler c p.handler = .ok p.target} × (Nat → Bool)) := do
   match h : op.operands with
   | handler :: store :: index :: state =>
     match selected : op.handler c handler with
     | .error e => throw e
     | .ok target =>
-      let args ← more target store state
+      let sig ← liftM (c.calls.lookup target)
+      let args ← handlerArgs kind site op.range? sig target store state
       let names := (← get).scope.names
       let key ← checkpoint site
-      return ⟨⟨site,op,handler,target,store,index,state,h,args,names,key,none⟩,rfl,rfl,selected⟩
+      let plan := EditCall.Plan.mk site op handler target store index state h args names key none
+      return (⟨plan,rfl,rfl,selected⟩,Surface.Frame.handlerReads kind sig)
   | _ => throw "missing resident edit arguments"
 
 def Operation.issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let plan ← callbackPlan c site op (handlerArgs .edit c site op.range?)
-  plan.val.dispatch edge
+  let (plan,reads) ← callbackPlan .edit c site op
+  plan.val.dispatch edge none reads
 
 def Operation.issuePair (splitAt : Bool) (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let plan ← callbackPlan c site op (handlerArgs (if splitAt then .split else .ranges) c site op.range?)
-  effect site (PairCall.form splitAt) plan.val.request edge
-  let pair := PairCall.Plan.mk plan.val (PairCall.pair splitAt)
-  modify fun s => {s with program := {s.program with pairs := s.program.pairs.push pair}}
+  let (plan,reads) ← callbackPlan (if splitAt then .split else .ranges) c site op
+  plan.val.dispatch edge (some (PairCall.pair splitAt)) reads
 
 def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge : Continuation) : Read Unit := do
   match args : op.operands with
