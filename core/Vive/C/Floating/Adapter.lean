@@ -23,12 +23,7 @@ structure Adapter where
   call : Scalar.Adapter
   deriving Repr, DecidableEq
 
-/-- The scalar ABI widens a staged Boolean to a word on publication. -/
-def published : Scalar.CType → Scalar.CType
-  | .boolean => .u64
-  | t => t
-
-abbrev Adapter.destination (a : Adapter) := published a.call.result
+abbrev Adapter.destination (a : Adapter) := a.call.result.published
 
 def Adapter.finish (a : Adapter) (dst : Nat) (caller : Store) (ret : Status) :=
   a.call.finish dst caller ret a.destination
@@ -46,7 +41,7 @@ def Parser.admission (decl : Option Scalar.Parser.Tuple.ResultType) (name : Stri
 def Parser.parseAdapter (text : String) : Option Adapter := do
   let (name,params,start) ← Scalar.Parser.adapterStart text
   let (strict,body) ← admission none name (params.map (·.name)) start
-  return ⟨strict, ← Scalar.Parser.adapterBody name params body published⟩
+  return ⟨strict, ← Scalar.Parser.adapterBody name params body⟩
 
 def Parser.parseTuple (text : String) : Option (Bool × Scalar.TupleAdapter) := do
   let (decl,name,params,ts) ← Scalar.Parser.Tuple.signature text

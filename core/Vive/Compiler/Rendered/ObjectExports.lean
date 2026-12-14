@@ -16,11 +16,10 @@ private def element (ty : Ty) : Option (Bool × Ty) := match ty.byteCarrier with
   | _ => none
 
 /-- The public C element type denotes the declared Core shape at the
-    certified stride and alignment. Numeric results use their own
-    declared representation in private worker staging. -/
+    certified stride and alignment. Results use their host carrier. -/
 inductive Declared (reg : Registry) (rs : List Record) (s : Slot) : Shape → Prop where
   | input (occupied : s.live) (decl : stage (.scalar s.ty) = some t) : Declared reg rs s (.number t)
-  | output (empty : s.live = false) (decl : stage (.scalar s.ty) = some t) : Declared reg rs s (.result t)
+  | output (empty : s.live = false) (decl : stage (.scalar s.ty.hostResultCarrier) = some t) : Declared reg rs s (.result t)
   | span (occupied : s.live) (view : element s.ty = some (edit,t))
       (logical : ObjectShape.ofType rs t = .ok shape) (actual : ABI.Physical reg ty shape) :
       Declared reg rs s (.span edit ty shape.layout.size shape.layout.alignment)
@@ -29,7 +28,7 @@ private def declare (reg : Registry) (rs : List Record) (s : Slot) : (p : Shape)
   | .number t =>
     if h : s.live ∧ stage (.scalar s.ty) = some t then some ⟨.input h.1 h.2⟩ else none
   | .result t =>
-    if h : s.live = false ∧ stage (.scalar s.ty) = some t then some ⟨.output h.1 h.2⟩ else none
+    if h : s.live = false ∧ stage (.scalar s.ty.hostResultCarrier) = some t then some ⟨.output h.1 h.2⟩ else none
   | .span edit name width alignment =>
     match h : element s.ty with
     | some (mode,ty) =>
@@ -56,10 +55,11 @@ private def matchDecl (reg : Registry) (rs : List Record) (d : Proc) (ps : List 
     return ⟨⟨size,all.down⟩⟩
   else none
 
-def returns (q : Proc) (ctx : Native.ObjectC.Machine.Scope) (d : Position) :=
-  (q.args[d.1]?).any (q.liveOnExit true) ∧ ctx.kind d.1 = .number d.2
+def returns (q : Proc) (ctx : Native.ObjectC.Machine.Scope) (w : Wrapper) (d : Position) :=
+  (q.args[d.1]?).any (q.liveOnExit true) ∧
+    ctx.kind d.1 = .number (if w.flags.contains d.1 then .flag else d.2)
 
-instance : Decidable (returns q ctx d) := by unfold returns; infer_instance
+instance : Decidable (returns q ctx w d) := by unfold returns; infer_instance
 
 abbrev context (c : ObjectWorkers.Certificate p l root u) :=
   c.link.image.scope
@@ -73,7 +73,7 @@ structure Entry (c : ObjectWorkers.Certificate p l root u) (symbol : String) whe
   signature : Matches (registry u.declarations) p.records c.link.original.decl header.parameters
   reports : c.link.image.worker.signed → header.status = .one
   guards : C.Objects.Public.Covers header
-  results : ∀ d ∈ destinations header.parameters, returns c.link.image.proc.decl (context c) d
+  results : ∀ d ∈ destinations header.parameters, returns c.link.image.proc.decl (context c) header d
 
 def readEntry (c : ObjectWorkers.Certificate p l root u) (symbol : String) : Result (Entry c symbol) := do
   match parsed : C.Objects.Public.wrapper u symbol with
@@ -84,9 +84,9 @@ def readEntry (c : ObjectWorkers.Certificate p l root u) (symbol : String) : Res
     if h : w.target = l.toModule.symbol root ∧ w.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer ∧
         w.slices = Machine.borrowed c.link.image.proc then
       if ranges : C.Objects.Public.Covers w ∧ (c.link.image.worker.signed → w.status = .one) then
-        if out : ∀ d ∈ destinations w.parameters, returns c.link.image.proc.decl (context c) d then
+        if out : ∀ d ∈ destinations w.parameters, returns c.link.image.proc.decl (context c) w d then
           return ⟨w,parsed,h.1,h.2.1,h.2.2,sig.down,ranges.2,ranges.1,out⟩
-        else throw "worker leaves a result pointer uninitialized"
+        else throw "worker result is unavailable or has the wrong staging type"
       else throw "public pointer guards differ from the declared interval policy"
     else throw "public wrapper calls a different worker or passes different arguments"
 

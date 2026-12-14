@@ -16,7 +16,7 @@ private theorem present {x : Option Slot} (ok : x.any f) : ∃ v, x = some v ∧
   | none => contradiction
   | some v => exact ⟨v,rfl,ok⟩
 
-private theorem stages (out : Compiler.Rendered.ObjectExports.returns q.decl ctx d)
+private theorem stages (out : Compiler.Rendered.ObjectExports.returns q.decl ctx w d)
     (typed : Typed.Parameters rs q.decl (q.decl.liveOnExit true) s) (match_ : Match ctx base m s c) :
     ∃ raw, c[d.1]?.join = some (.number raw) := by
   obtain ⟨a,hit,live⟩ := present out.1
@@ -28,7 +28,7 @@ private theorem stages (out : Compiler.Rendered.ObjectExports.returns q.decl ctx
   cases kind
   exact ⟨_,Option.join_eq_some.mpr pos⟩
 
-private theorem actual (out : Compiler.Rendered.ObjectExports.returns q.decl ctx d) :
+private theorem actual (out : Compiler.Rendered.ObjectExports.returns q.decl ctx w d) :
     (outputs q.decl true c)[d.1]?.join = c[d.1]?.join := by
   obtain ⟨slot,found,live⟩ := present out.1
   have bound := (List.getElem?_eq_some_iff.mp found).1

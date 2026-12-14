@@ -1530,6 +1530,11 @@ stages a C `bool`. The public result pointer designates a `uint64_t`.
 [`Behavior.boolean`](../../proofs/lean/ViveProofs/Exports/Floating/Invoke.lean)
 gives the stored value on success, either zero or one.
 
+The [object wrapper](../Vive/C/Objects/Public/Parser.lean) applies the
+same rule at each Boolean position. The [mixed tuple](../../proofs/lean/checks/ViewC.lean)
+returns a `word`, a `bool` and an `i16` from a function on `view<bool>`.
+The three destinations have types `uint64_t *`, `uint64_t *` and `int16_t *`.
+
 For a [packed map](../bench/byte-map/continuation.vive), try
 `./vive coverage core/bench/byte-map/continuation.vive fallible_pair`.
 This mapper reads little-endian pairs, refuses the marker `0x1234` and

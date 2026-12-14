@@ -78,7 +78,7 @@ theorem carried (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.a
   exact ⟨by rw [value,holds]; rfl,kind.symm⟩
 
 private theorem encoded_public (x : Datum) (t : CType) (kind : (x.encoded t).ty = t) :
-    let dst := Vive.C.Floating.published t
+    let dst := Vive.C.Scalar.CType.published t
     dst.convert (x.encoded t).val = (x.encoded dst).val := by
   have fit : (x.encoded t).ty.Fits (x.encoded t).val := Renderer.Floating.Flow.physical_fits x.rep
   rw [kind] at fit
@@ -100,7 +100,7 @@ theorem boolean_destination (ready : Ready c dst caller) (flag : c.adapter.call.
   rw [flag] at kind
   have fit : (x.encoded .boolean).ty.Fits (x.encoded .boolean).val := Renderer.Floating.Flow.physical_fits x.rep
   rw [kind,Renderer.boolean_fits] at fit
-  have dstTy : c.adapter.destination = .u64 := by simp [Vive.C.Floating.Adapter.destination,flag,Vive.C.Floating.published]
+  have dstTy : c.adapter.destination = .u64 := by simp [Vive.C.Floating.Adapter.destination,flag,Vive.C.Scalar.CType.published]
   have eq : CType.u64.convert (x.encoded .boolean).val = (x.encoded .u64).val := encoded_public x .boolean kind
   rw [observes ready,dstTy,←eq]
   rcases fit with h|h

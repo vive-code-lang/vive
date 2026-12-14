@@ -462,37 +462,39 @@ end")
     if plan.choices.contains "pick" != (root == "direct") then
       throwError "incorrect specialization of the shared worker in {root}"
 
-run_cmd
-  let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "pub fn same(a b:view<i16>) -> ok:word => a == b")
+private def checkObject (name src : String) (changes : List (String × String)) :
+    Lean.Elab.Command.CommandElabM Unit := do
+  let input ← IO.ofExcept (Vive.Compiler.fromSource src)
   let r : Request := {symbol := "vive_entry"}
-  let g ← IO.ofExcept (Objects.specialize r input "same")
-  let worker ← IO.ofExcept (r.prepare g "same")
-  let raw ← IO.ofExcept (r.emit input "same")
-  let read := ObjectExports.readArtifact g worker.lowering "same" r.symbol
+  let g ← IO.ofExcept (Objects.specialize r input name)
+  let worker ← IO.ofExcept (r.prepare g name)
+  let raw ← IO.ofExcept (r.emit input name)
+  let read := ObjectExports.readArtifact g worker.lowering name r.symbol
   let _ ← IO.ofExcept (read (.ok raw))
-  for (before,after) in [("p0, n0, sizeof *p0", "p0, n1, sizeof *p0"), ("== 0); goto", "!= 0); goto")] do
+  for (before,after) in changes do
     let definitions := raw.unit.definitions.map (·.replace before after)
     if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
-      throwError "accepted the wrong element count or comparison result"
+      throwError "accepted changed C for {name} at {before}"
 
 run_cmd
-  let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "pub fn matches(data signature:bytes, start:word) -> same:word => data[start,start] == signature")
-  let r : Request := {symbol := "vive_entry"}
-  let g ← IO.ofExcept (Objects.specialize r input "matches")
-  let worker ← IO.ofExcept (r.prepare g "matches")
-  let raw ← IO.ofExcept (r.emit input "matches")
-  let read := ObjectExports.readArtifact g worker.lowering "matches" r.symbol
-  let _ ← IO.ofExcept (read (.ok raw))
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn less(i:word):bool => i < 9")
+  let raw ← IO.ofExcept ((request false).emit input "less")
+  let wrong := raw.unit.definitions.getLast!.replace "uint64_t *result" "bool *result"
+  if (Vive.C.Scalar.Parser.parseAdapter wrong).isSome then throwError "accepted a byte-sized Boolean result"
+  checkObject "flag"
+    "pub fn flag(src:view<bool>, i:word, tag:i16) -> before:word active:bool after:i16
+  found := src[i]
+  return i, found, tag"
+    [("uint64_t *result1", "bool *result1"), ("bool x4;", "uint64_t x4;"),
+     ("uint64_t x3;", "bool x3;"), ("*result1 = x4;", "*result1 = x3;")]
+  checkObject "same"
+    "pub fn same(a b:view<i16>) -> ok:word => a == b"
+    [("p0, n0, sizeof *p0", "p0, n1, sizeof *p0"), ("== 0); goto", "!= 0); goto")]
   -- When offset and count coincide, swapping the order of the bounds checks is invisible.
-  for (before,after) in [("a0.len ||", "a1.len ||"), ("(size_t)a2 :", "(size_t)a2 * 2 :")] do
-    let definitions := raw.unit.definitions.map (·.replace before after)
-    if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
-      throwError "accepted a changed byte window at {before}"
-
-run_cmd
-  let input ← IO.ofExcept (Vive.Compiler.fromSource
+  checkObject "matches"
+    "pub fn matches(data signature:bytes, start:word) -> same:word => data[start,start] == signature"
+    [("a0.len ||", "a1.len ||"), ("(size_t)a2 :", "(size_t)a2 * 2 :")]
+  checkObject "read_field"
     "record Row repr C data:u8[4] derive copy forget
 fn change(edit rows:mutview<Row>, i:word) -> offset:word
   rows[0].data[0] = 9
@@ -500,17 +502,8 @@ fn change(edit rows:mutview<Row>, i:word) -> offset:word
 pub fn read_field(edit bytes:mutbytes, i:word) -> old:word
   let rows:mutview<Row>
   view.open rows bytes 0 1 ?
-  return rows[0].data.u16be[@change(edit rows,i)?]")
-  let r : Request := {symbol := "vive_entry"}
-  let g ← IO.ofExcept (Objects.specialize r input "read_field")
-  let worker ← IO.ofExcept (r.prepare g "read_field")
-  let raw ← IO.ofExcept (r.emit input "read_field")
-  let read := ObjectExports.readArtifact g worker.lowering "read_field" r.symbol
-  let _ ← IO.ofExcept (read (.ok raw))
-  for (before,after) in [("const uint8_t *)","const uint16_t *)"), (".len - 2)",".len - 1)")] do
-    let definitions := raw.unit.definitions.map (·.replace before after)
-    if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
-      throwError "accepted a changed address or bound in the octet slice"
+  return rows[0].data.u16be[@change(edit rows,i)?]"
+    [("const uint8_t *)","const uint16_t *)"), (".len - 2)",".len - 1)")]
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource

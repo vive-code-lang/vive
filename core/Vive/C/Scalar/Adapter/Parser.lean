@@ -8,6 +8,11 @@ import Vive.C.Scalar.Expressions
     the result pointer only after the worker succeeds. -/
 namespace Vive.C.Scalar
 
+/-- The scalar ABI widens a staged Boolean to a word on publication. -/
+def CType.published : CType → CType
+  | .boolean => .u64
+  | t => t
+
 namespace Parser
 
 def falseReturn (ts : Tokens) : Option Tokens := ts.dropPrefix? [.name "return",.name "false",.symbol ";"]
@@ -50,13 +55,12 @@ private def singleResult : TokenReader (Variable × String) := fun ts => do
   return ((slot,target),rest)
 
 /-- Resolve the positional inputs, staged result and output pointer. -/
-def adapterBody (name : String) (params : List Variable) (rest : Tokens)
-    (published : CType → CType := id) : Option Adapter := do
+def adapterBody (name : String) (params : List Variable) (rest : Tokens) : Option Adapter := do
   let out :: rev := params.reverse | none
   let inputs := rev.reverse
   let (checks, rest) := checks {names := inputs.map Variable.name} rest
   let ((slot,target),rest) ← singleResult rest
-  guard (out.pointer && published slot.ty == out.ty && Lexer.identifier target && name != target)
+  guard (out.pointer && slot.ty.published == out.ty && Lexer.identifier target && name != target)
   guard (allDistinct (target :: slot.name :: params.map Variable.name))
   let (passed, rest) ← arguments inputs rest
   let .symbol "&" :: .name tmp :: .symbol ")" :: .symbol ")" :: rest := rest | none
@@ -68,7 +72,11 @@ def adapterBody (name : String) (params : List Variable) (rest : Tokens)
     the result local. Names in a preflight test resolve to input positions. -/
 def parseAdapter (text : String) : Option Adapter := do
   let (name, params, rest) ← adapterStart text
-  adapterBody name params rest
+  let adapter ← adapterBody name params rest
+  -- This model writes the staged type directly. The mixed numeric
+  -- adapter models conversion to the host carrier.
+  guard (adapter.result == adapter.result.published)
+  return adapter
 
 end Parser
 

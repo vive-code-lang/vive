@@ -20,6 +20,8 @@ structure Wrapper where
   geometry : List Nat
   tests : List Views.Test
   status : Scalar.StatusTest
+  /-- Slots staged as C Booleans and published as unsigned words. -/
+  flags : List Nat
   deriving Repr, DecidableEq
 
 namespace Parser
@@ -57,6 +59,14 @@ private def locals (i : Nat) : List Formal → Tokens → Option (List String ×
 
 private def reserved := Views.Guards.helpers ++ ["vv_slice","vv_bytes","vv_mutbytes","vv_addr_range","uint8_t","size_t","uintptr_t","SIZE_MAX","alignof"]
 
+private def stagedFlags (i : Nat) : List Scalar.Variable → List Scalar.Variable → Option (List Nat)
+  | [],[] => some []
+  | tmp::ts,dst::ds => do
+    guard (dst.ty == tmp.ty.published)
+    let rest ← stagedFlags (i+1) ts ds
+    return if tmp.ty == .boolean then i::rest else rest
+  | _,_ => none
+
 def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (name,params,ts) ← signature reg text
   let (args,outs) := params.span (!·.shape.output)
@@ -68,9 +78,10 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   let temps := call.staged
   let names := [name,call.target] ++ params.flatMap Formal.names ++ defs ++ ids ++ temps.map Scalar.Variable.name
   guard (allDistinct (names ++ reserved))
-  guard (temps.map Scalar.Variable.ty == outputs.map Scalar.Variable.ty && call.supplied operands)
+  guard (call.supplied operands)
+  let flags ← stagedFlags args.length temps outputs
   guard (Scalar.Parser.Tuple.publication none outputs temps (← Scalar.Parser.Tuple.decline none end_))
-  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status⟩
+  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status,flags⟩
 
 end Parser
 
