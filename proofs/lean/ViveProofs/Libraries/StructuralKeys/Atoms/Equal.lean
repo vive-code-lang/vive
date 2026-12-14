@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.WordVector.Equal
+import Vive.Core.Reference.Library.WordVector.Comparison
 import ViveProofs.Libraries.IndexedSort.Keys.Octet
 import ViveProofs.Libraries.StructuralKeys.Relation
 
@@ -36,9 +36,9 @@ private theorem select (site : q.code[pc]? = some (.step (.select .eq dst (.reg 
   by_cases eq : x = y <;> simp [runOp,left,right,read,IR.Cmp.eval,bit,eq,bind,pure,Except.bind,Except.pure,
     packed_set,-Array.set!_eq_setIfInBounds]
 
-theorem words (body : Body q WordVector.Equal.code 2) : Related .equality p q (.atom .word) := by
+theorem words (body : Body q WordVector.Comparison.equal.code 2) : Related .equality p q (.atom .word) := by
   rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
-  refine ⟨4,_,WordVector.Equal.compares body a b,?_⟩
+  refine ⟨4,_,WordVector.Comparison.equal.compares body a b 1,?_⟩
   change bit (Atom.word.bits (.word a) == Atom.word.bits (.word b)) = bit ((Plan.atom .word).same (.word a) (.word b))
   simp only [Plan.same,bit,beq_iff_eq,Atom.bits_eq]
 
@@ -66,7 +66,7 @@ theorem octet (body : Body q octetCode 4) : Related .equality p q (.atom .octet)
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) :
     Option (PLift (Related .equality p q (.atom a))) :=
   match a with
-  | .word => (body? q WordVector.Equal.code 2).map fun b => ⟨words b.down⟩
+  | .word => (body? q WordVector.Comparison.equal.code 2).map fun b => ⟨words b.down⟩
   | .integer r => (body? q (integerCode r) 3).map fun b => ⟨integer b.down⟩
   | .octet => (body? q octetCode 4).map fun b => ⟨octet b.down⟩
 

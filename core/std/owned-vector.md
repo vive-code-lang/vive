@@ -48,6 +48,11 @@ in the caller, including the default of one copy. The `overwrite`
 caller uses the same instructions to change one of its inputs. It
 has no such proof.
 
+The `order` caller checks both index lookups, the generated
+comparison of two unsigned words and release of the loans.
+`backward` swaps the two indices, so it does not have this proof.
+This comparison report is specific to word elements.
+
 ## Build a short output
 
 [`SmallBuffer<T>`](small_buffer.vive) stores one plain row inline. A larger

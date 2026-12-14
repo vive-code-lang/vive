@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Objects.Scalar
+import Vive.Core.Reference.Library.WordVector.Comparison
 import ViveProofs.Libraries.IndexedSort.Comparator
 
 namespace ViveProofs.Libraries.IndexedSort
@@ -42,24 +43,14 @@ theorem loaded (h : Loaded (.scalar .word) x) : ∃ a, x = .word a := by
 theorem sound (x y : UInt64) : Three order (.word x) (.word y) (rank x y) :=
   Rank.three (Rank.integerKeys x y UInt64.le_iff_toNat_le UInt64.le_iff_toNat_le)
 
-def code : List Instr :=
-  [.step (.scalar 3 (.project 0 { indirect := true, fieldsRev := [] })) 1 1,
-   .step (.scalar 4 (.project 1 { indirect := true, fieldsRev := [] })) 2 2,
-   .step (.bin .order 2 (.reg 3) (.reg 4)) 3 3,
-   .ret true]
+abbrev code := WordVector.Comparison.order.code
 
 def bank (x y : Value) (initial : UInt64) : Bank := ((Bank.empty.set 0 (ref x)).set 1 (ref y)).put 2 initial
 
 theorem compare (body : Body q code 2) (x y initial : UInt64) :
     let result := pair (.word x) (.word y) (rank x y)
     ∃ fuel, Returns p pol fuel (Machine.frame q (pair (.word x) (.word y) initial)) m true result m := by
-  let out := pair (.word x) (.word y) (rank x y)
-  apply Produces.returns
-  refine Produces.start body (s := bank (.word x) (.word y) initial) (n := 5) ?_ rfl
-  refine At.write (body.site 0) 3 x rfl ?_
-  refine At.write (body.site 1) 4 y rfl ?_
-  refine At.write (body.site 2) 2 (rank x y) rfl ?_
-  exact At.finish (body.site 3) out rfl ⟨rfl,rfl,rfl⟩
+  exact ⟨4,WordVector.Comparison.order.compares body x y initial⟩
 
 theorem comparator (body : Body q code 2) : Comparator p pol q (.scalar .word) order := by
   intro x y left right m

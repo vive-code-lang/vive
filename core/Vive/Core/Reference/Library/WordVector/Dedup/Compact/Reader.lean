@@ -1,18 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordVector.Dedup.Model
 import Vive.Core.Reference.Library.VectorDedup.Natural.Execution
-import Vive.Core.Reference.Library.WordVector.Equal
+import Vive.Core.Reference.Library.WordVector.Comparison
 
 namespace Vive.Core.Reference.Library.WordVector.Dedup.Compact
 open Machine
 
 structure Certificate (p : Checked) (q : CheckedProc) where
   worker : VectorDedup.Natural.Certificate p q
-  equal : Body worker.cmp.proc Equal.code 2
+  equal : Body worker.cmp.proc Comparison.equal.code 2
 
 def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
   let worker ← VectorDedup.Natural.read? p q
-  let cmp ← body? worker.cmp.proc Equal.code 2
+  let cmp ← body? worker.cmp.proc Comparison.equal.code 2
   return ⟨worker,cmp.down⟩
 
 private theorem uniform (h : VectorDedup.Natural.Charges (α:=UInt64) (fun _ n => n = 4) xs n) :
@@ -39,7 +39,7 @@ theorem Certificate.compacts (c : Certificate p q) (r : Request) :
   let xs := r.vec.items.toList
   have fit : (xs.map Value.word).length < UInt64.size := by simp only [List.length_map];exact r.valid.length
   have cmp : VectorDedup.Natural.Reads c.worker.cmp r.policy Value.word (· == ·)
-      (fun _ => True) (fun _ n => n = 4) := fun _ x y _ _ => ⟨4,Equal.compares c.equal x y,rfl⟩
+      (fun _ => True) (fun _ n => n = 4) := fun _ x y _ _ => ⟨4,Comparison.equal.compares c.equal x y 1,rfl⟩
   obtain ⟨ticks,walk,prices⟩ := cmp.walk r.mem (xs:=xs) (fun _ _ => True.intro)
   have used : ticks ≤ 4*xs.length := by
     rw [uniform prices,List.length_tail];omega

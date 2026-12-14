@@ -37,3 +37,6 @@ pub proc overwrite(src:Pair[], dst?:v.Vector<Pair>, edit n:word) -> dst
   let spare:word
   n = 1
   invoke v.from_slice(src,n,dst)?
+
+pub fn order(src:&v.Vector<word>, i j:word) -> cmp:word => v.compare_at(src,i,j)?
+pub fn backward(src:&v.Vector<word>, i j:word) -> cmp:word => v.compare_at(src,j,i)?
