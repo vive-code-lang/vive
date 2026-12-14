@@ -341,6 +341,26 @@ pub fn caller(k:word):word
         assert [observe(fn, k)[0] for k in range(3)] == [133, 137, 125]
         self.check_framed()
 
+    def test_call_overwrites_match_results(self):
+        fn = self.export("""resource Job n:word
+fn step(take job:Job, y:word) -> next:Job, score:word
+  unpack job x
+  guard x < y
+  return Job(y), x +% 1
+pub fn caller(k:word):word
+  job rank := match k
+    0 => Job(2), 6
+    _ => Job(7), 3
+  job rank = step(move job, rank)?
+  unpack job n
+  return n *% 10 +% rank
+""", [WORD])
+        assert observe(fn, 0)[0] == 63
+        out = WORD(99)
+        assert not fn(1, c.byref(out), None, None)
+        assert out.value == 99
+        self.check_framed("sourceOwnership")
+
     def test_match_values(self):
         source = """fn check(edit n:word) -> value:word ! rejected:word
   n +%= 1

@@ -213,19 +213,18 @@ def slot (place ty : String) : Read String := do
   let ty := Surface.Frame.TypeNames.storageName (← read).calls.parameters ty
   modify fun st =>
     {st with program := {st.program with locals := st.program.locals.push (place, ty)},
-             types := st.types.insert place ty}
+             types := st.types.insert place ty, newlyDeclared := place :: st.newlyDeclared}
   return place
 
 def temporary (ty : String := "word") : Read String := do
   let state ← get
   slot ((← read).privateStem.val ++ toString state.program.locals.size) ty
 
-def nameLocal (key place : String) (vacant := true) : Read Unit := do
+def nameLocal (key place : String) : Read Unit := do
   if key == "_" then return
   modify fun e =>
     let bound := e.scope.names.bindings.insert key place
-    {e with newlyDeclared := if vacant then place :: e.newlyDeclared else e.newlyDeclared,
-            scope := {e.scope with names := {e.scope.names with bindings := bound},
+    {e with scope := {e.scope with names := {e.scope.names with bindings := bound},
                                    declared := e.scope.declared.insert key,
                                    fieldNames := e.scope.fieldNames.erase key}}
 
@@ -242,13 +241,11 @@ def localStorage (key ty : String) : Read String := do
   let ctx ← read
   let label := SourceSlots.operandName key
   let privateName := key == "_" || key.startsWith ctx.privateStem.val || Surface.Frame.privateName key || ctx.calls.parameters.contains key
-  let place ← if env.scope.inner || env.types.contains label || privateName then temporary ty else slot label ty
-  modify fun s => {s with newlyDeclared := place :: s.newlyDeclared}
-  return place
+  if env.scope.inner || env.types.contains label || privateName then temporary ty else slot label ty
 
 def introduce (key ty : String) : Read String := do
   let place ← localStorage key ty
-  nameLocal key place false
+  nameLocal key place
   return place
 
 def writablePlace (key : String) : Read String := do

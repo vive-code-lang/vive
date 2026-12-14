@@ -40,7 +40,7 @@ def bindCall? (targets : Array Destination) (expr : Expr) (scalarPrefix := false
     for target in targets, src in results do
       let dst ← match target with
         | .temporary => pure src
-        | .bind n true => nameLocal n src false *> pure src
+        | .bind n true => nameLocal n src *> pure src
         | .bind n false => do
           let dst ← writablePlace n
           publishResult n.toSite dst src

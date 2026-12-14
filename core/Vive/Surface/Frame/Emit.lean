@@ -172,16 +172,16 @@ def closeTo (mark : Nat) (failing := false) : Compile Unit := do
     if step.id == mark then break
     if failing || step.onSuccess then emit step.site step.words
 
-private def localSlot (name ty : String) (source : Option String := none) : Compile Unit := do
-  let ty := TypeNames.storageName (← get).calls.parameters ty
-  let word := if ty.isEmpty then name else name ++ ":" ++ ty
-  let word := source.elim word (fun symbol => word ++ "=" ++ symbol)
-  modify fun st => {st with locals := st.locals.push word, types := st.types.insert name ty}
+private def localSlot (name ty : String) (source : Option String := none) : Compile String :=
+  modifyGet fun st =>
+    let ty := TypeNames.storageName st.calls.parameters ty
+    let word := if ty.isEmpty then name else name ++ ":" ++ ty
+    let word := source.elim word (fun symbol => word ++ "=" ++ symbol)
+    let newlyDeclared := if source.isNone then name :: st.newlyDeclared else st.newlyDeclared
+    (name, {st with locals := st.locals.push word, types := st.types.insert name ty, newlyDeclared})
 
 def freshSlot (ty : String) : Compile String := do
-  let n ← fresh
-  localSlot n ty
-  return n
+  localSlot (← fresh) ty
 
 def boolWord (site : Site) (pred : String) : Compile String := do
   let bits ← freshSlot "word"
@@ -220,12 +220,12 @@ private def lexicalEnd (cursor : Cursor) : Nat × Nat := Id.run do
   let first := cursor.tokens[0]!
   return (first.line,first.sourceColumn)
 
-/-- Introduce a lexical name after its backing slot has been selected. -/
-def nameLocal (name : Token) (n : String) (localOnly := true) (physical := n) : Compile Unit := do
+/-- Give a slot a lexical name without changing its occupancy.
+    At a match join it already holds the selected value. -/
+def nameLocal (name : Token) (n : String) (physical := n) : Compile Unit := do
   if name.text == "_" then return
   (← get).checkLocal name
   modify fun s => {s with
-    newlyDeclared := if localOnly then n :: s.newlyDeclared else s.newlyDeclared
     -- An implicit destination need not occur among the reserved source tokens.
     reserved := s.reserved.insert name.text
     bindings := if name.text == n then s.bindings.erase n else s.bindings.insert name.text n
@@ -239,7 +239,7 @@ private def authoredName (n : String) := n != "_" && !privateName n
 
 /-- Label fresh storage with its source name, including the result slots of tuple initializers. -/
 def nameStorage (name : Token) (slot : String) : Compile Unit := do
-  nameLocal name slot false
+  nameLocal name slot
   if name.text != slot && authoredName name.text then
     modify fun s => {s with slotLabels := (slot,name.text) :: s.slotLabels}
 
@@ -251,8 +251,6 @@ def localStorage (name : Token) (ty : String) (source : Option String := none) :
   let hidden := !authoredName name.text || st.nested || st.types.contains label || st.calls.parameters.contains name.text
   let n ← if hidden then fresh else pure label
   localSlot n ty source
-  if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
-  return n
 
 def declare (name : Token) (ty : String) (source : Option String := none) : Compile String := do
   let n ← localStorage name ty source

@@ -28,10 +28,7 @@ private def resultHints (dest : Option (List Destination)) (expected : Option St
 
 def Destination.allocate (d : Destination) (ty : String) : Read String :=
   match d with
-  | .temporary => do
-    let slot ← Framed.temporary ty
-    modify fun env => {env with newlyDeclared := slot :: env.newlyDeclared}
-    return slot
+  | .temporary => Framed.temporary ty
   | .place n => pure n
   | .binding key true => introduce key ty
   | .binding key false => writablePlace key

@@ -276,7 +276,7 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
     left.release (key == "unstarted")
     for (label,slot) in bindings do
       if label.text == "_" then emit label.toSite ["drop",slot]
-      else nameLocal label slot false
+      else nameLocal label slot
     return (first,key)
   exhaustive site "exit" order written fun _ key => key
 

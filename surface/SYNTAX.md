@@ -883,7 +883,9 @@ For `item count := match kind`, supply both results together with
 For a Boolean choice, write `true => left, n` and `false => right, m`.
 If only the first value changes, write `item count = if ready then left else right, n`.
 With a shared type, `a b:word := match kind` selects one word for
-both locals. [Examples with owners and shadowed names](../core/tests/integration/source_forms/logical_calls/results.py)
+both locals. A call can use the selected values and replace them on
+success, as in `job rank = step(move job, rank)?`.
+[Examples with owners and shadowed names](../core/tests/integration/source_forms/logical_calls/results.py)
 
 [Coverage and transfer rules](spec/SPEC.md#match-values)
 

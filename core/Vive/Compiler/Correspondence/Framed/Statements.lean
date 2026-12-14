@@ -26,7 +26,7 @@ private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read
   let key := token.text
   let dst ← localStorage key (← initialType ty e)
   discard <| valueInto e dst
-  nameLocal key dst false
+  nameLocal key dst
   return dst
 
 def shareInitial (key : Surface.Token) (slot ty : String) (rest : List Surface.Token) : Read Unit := do
@@ -203,7 +203,7 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
       valueInto e (← temporary (← initialHint e))
     let siblings ← siblingResults? none es
     let slots ← siblings.elim (es.mapM one) pure
-    for (n, src) in names.zip slots do nameLocal n.text src false
+    for (n, src) in names.zip slots do nameLocal n.text src
     return slots
   let places ← if slots.isEmpty then names.mapM tuplePlace else pure slots
   let places ← (places.zip es).mapM fun (place,e) => do

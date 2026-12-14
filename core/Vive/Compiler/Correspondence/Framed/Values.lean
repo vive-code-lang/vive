@@ -582,7 +582,7 @@ def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := fals
     let bound ← (outputs.zip task.results).mapM fun (d,src) => do
       if d matches .temporary then return src
       if let .binding key true := d then
-        nameLocal key src false
+        nameLocal key src
         return src
       let dst ← d.allocate ((← typeOf src).getD "word")
       publishValue t.toSite src dst

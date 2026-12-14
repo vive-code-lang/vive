@@ -250,7 +250,7 @@ private def bindExit (site : Site) (frame : CallFrame) (tag : String) (keys : Li
   for (key,field) in names.zip fields do
     let some key := key | continue
     let slot := frame.slot field
-    if key == "_" then effect site "drop" [slot] else nameLocal key slot false
+    if key == "_" then effect site "drop" [slot] else nameLocal key slot
 
 private def exitTags : Parse (List (String × List Token)) := do
   let left ← payload

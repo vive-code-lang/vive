@@ -194,7 +194,7 @@ private def observe (binding : Token) (arm : Arm) (ty : String) : Compile Unit :
   -- Only await resolves this key. It has no physical storage to lend or
   -- transfer as an ordinary operand, even when it shadows another place.
   let key := "#await_" ++ ticket
-  nameLocal binding key false ticket
+  nameLocal binding key ticket
   let obs : Observation := ⟨ticket,arm.results.map Prod.snd⟩
   modify fun s => {s with observations := s.observations.insert key obs
                           slotLabels := (ticket,"await " ++ spellName binding.text) :: s.slotLabels}
@@ -250,7 +250,7 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
     if let some job := front then
       unless job.names.size == initial.results.length do
         problem job.call.target s!"bind {initial.results.length} foreground results"
-      for n in job.names, (_,result) in initial.results do nameLocal n result false
+      for n in job.names, (_,result) in initial.results do nameLocal n result
     while !(← accept "<dedent>") do statement
   let mut joins ← fallsThrough
   if joins then jump site done_

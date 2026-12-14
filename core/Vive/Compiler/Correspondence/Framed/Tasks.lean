@@ -80,7 +80,7 @@ private def issue (ty : String) (key : Token) (arm : Arm) : Read Unit := do
   let ticket ← temporary ty
   let task : Surface.Frame.Observation := ⟨ticket,arm.results.map Prod.snd⟩
   effect key.toSite "pack" [ticket]
-  nameLocal key.text ticket false
+  nameLocal key.text ticket
   modify fun s => {s with scope := {s.scope with observations := s.scope.observations.insert ticket task}}
 
 def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option (Read Unit)) : Read Unit := do
@@ -118,7 +118,7 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     for (key,_,arm) in children.reverse do issue ty key arm
     if let some (keys,arm) := foreground then
       unless keys.length == arm.results.length do throw "foreground result arity"
-      for (key,(_,src)) in keys.zip arm.results do nameLocal key.text src false
+      for (key,(_,src)) in keys.zip arm.results do nameLocal key.text src
     body
   let mut joins ← fallsThrough
   if joins then goto site done_

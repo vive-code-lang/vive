@@ -69,10 +69,7 @@ where
 
 private def Destination.locate (d : Destination) (ty : String) : Compile String :=
   match d with
-  | .temporary => do
-    let slot ← freshSlot ty
-    modify fun s => {s with newlyDeclared := slot :: s.newlyDeclared}
-    return slot
+  | .temporary => freshSlot ty
   | .place n => pure n
   | .bind token true => declare token ty
   | .bind token false => writablePlace token
