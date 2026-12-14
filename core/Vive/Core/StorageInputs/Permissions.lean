@@ -25,35 +25,37 @@ private def openLoans (layouts : Layouts) (q : CheckedProc) : List Access :=
   let d := q.decl
   if d.params.isEmpty then [] else
   let slots := deferredIndex fun _ => d.slots.toArray
+  let vars := deferredIndex fun _ =>
+    TypeQuery.memo (d.slots.filterMap (·.ty.inner?)) id (fun _ => true) (exposed layouts d)
   let width := d.args.length
   let grant := fun (dst src : Nat) => do
     guard (src < width && slots.get[src]!.ty.owns)
     match slots.get[dst]!.ty with
     | .ref t | .slice t =>
       guard (!TypeGrowth.isGround t)
-      return (exposed layouts d t).map fun param => ((d.name,some src),param)
+      return (vars.get.val t).map fun param => ((d.name,some src),param)
     | _ => none
   q.code.toList.flatMap fun
     | .step op .. => (withLoan? grant op).getD []
     | _ => []
 
-private abbrev Caller := Formal × Proc × Array Ty
+private abbrev Caller := Formal × Array (Thunk (List Parameter))
 
-/-- Reverse the whole-input edges. Substitution needs just the type
-    arguments at the written site, even when a recursive type grows. -/
-private def callers (p : Checked) : Std.HashMap Formal (List Caller) := Id.run do
+/-- Reverse the whole-input edges. Expand each written type argument
+    once for all its forwarded owners, even when a recursive type grows. -/
+private def callers (layouts : Layouts) (p : Checked) : Std.HashMap Formal (List Caller) := Id.run do
   let mut index := {}
   for q in p.procs do
     let d := q.decl
     let slots := d.args.toArray
     for ins in q.code do
       let .step (.call n ts args _) .. := ins | continue
-      let tys := ts.toArray
-      let call := ((d.name,none),d,tys)
+      let vars := ts.toArray.map fun t => deferredIndex fun _ => exposed layouts d t
+      let call := ((d.name,none),vars)
       index := index.alter (n,none) fun rows => some (call :: rows.getD [])
       for (arg,j) in args.zipIdx do
         unless (slots[arg]?).any (·.ty.owns) do continue
-        let row := ((d.name,some arg),d,tys)
+        let row := ((d.name,some arg),vars)
         index := index.alter (n,some j) fun rows => some (row :: rows.getD [])
   return index
 
@@ -62,13 +64,12 @@ def parameterLoans (p : Checked) : Loans := Id.run do
   let layouts := Record.byName p.records
   let roots := p.procs.flatMap (openLoans layouts)
   if roots.isEmpty then return {}
-  let edges := callers p
+  let edges := callers layouts p
   let required := Std.HashSet.ofList <| p.procs.flatMap fun q =>
     q.decl.requiredReadOnly.map fun i => (q.decl.name,some i)
   let transfer := fun (key,param) =>
-    let via := (edges.getD key []).flatMap fun (caller,d,ts) =>
-      let vars := param.elim [none] fun j => exposed layouts d ts[j]!
-      vars.map (caller,·)
+    let via := (edges.getD key []).flatMap fun (caller,vars) =>
+      (param.elim [none] fun j => (vars[j]?.map Thunk.get).get!).map (caller,·)
     if required.contains key then ((key.1,none),param) :: via else via
   let seen := (Analysis.Reachable.reachableFromRoots roots (fun k => .ok (transfer k))).toOption.getD []
   return seen.foldl (fun facts (key,param) =>
