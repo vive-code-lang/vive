@@ -1,154 +1,76 @@
 import std.slice_edit (edit_mut_item, slice_first_mut, slice_last_mut, slice_get_mut, slice_iter_mut, slice_iter_mut_rev)
 
 pub resource Resident box:owner value:word
-record Editor seen:word order:word halt:word replace:word
+record Editor seen order halt replace:word
+places: word
+arithmetic wrapping
 
-proc edit in state:Editor item:Resident ok = err =
-  locals old:owner fresh:owner seen:word order:word halt:word replace:word tag:word value:word next:word
-  unpack state seen order halt replace
-  unpack item old value
-  owner.load tag old 0 else refused
-  add seen seen 1
-  mul order order 33
-  add order order tag
-  eq replace 0 -> write allocate
-allocate:
-  add next tag 1000
-  owner.from fresh next else refused
-  drop old
-  move fresh old
-write:
-  add value value seen
-  eq seen halt -> refused accepted
-accepted:
-  pack item old value
-  pack state seen order halt replace
-  return ok
-refused:
-  pack item old value
-  pack state seen order halt replace
-  return err
-end
-bind edit_mut_item<Editor,Resident> edit
+fn change edit state:Editor edit item:Resident
+  with edit state as ..
+    with edit item as box value
+      tag := box[0]
+      seen++
+      order = order * 33 + tag
+      if replace != 0
+        fresh := owner.from(tag + 1000)?
+        drop box
+        move fresh box
+      value += seen
+      guard seen != halt
+bind edit_mut_item<Editor,Resident> change
 
-proc first_right in left:mutslice<Resident> right:mutslice<Resident> state:Editor ok = err =
-  call slice_first_mut<Editor,Resident> right state ?
-  return ok
-end
+fn first_right edit left child:mutslice<Resident> edit state:Editor
+  slice_first_mut(..)?
 
-proc visit in child:mutslice<Resident> val op:word val index:word state:Editor ok = err =
-  eq op 0 -> first maybe_last
-first:
-  call slice_first_mut<Editor,Resident> child state ?
-  return ok
-maybe_last:
-  eq op 1 -> last maybe_index
-last:
-  call slice_last_mut<Editor,Resident> child state ?
-  return ok
-maybe_index:
-  eq op 2 -> element maybe_forward
-element:
-  call slice_get_mut<Editor,Resident> child index state ?
-  return ok
-maybe_forward:
-  eq op 3 -> forward maybe_backward
-forward:
-  call slice_iter_mut<Editor,Resident> child state ?
-  return ok
-maybe_backward:
-  eq op 4 -> backward nested
-backward:
-  call slice_iter_mut_rev<Editor,Resident> child state ?
-  return ok
-nested:
+fn visit edit child:mutslice<Resident> op index edit state:Editor
+  if op == 0 return slice_first_mut(..)?
+  if op == 1 return slice_last_mut(..)?
+  if op == 2 return slice_get_mut(..)?
+  if op == 3 return slice_iter_mut(..)?
+  if op == 4 return slice_iter_mut_rev(..)?
   split.call first_right child index state ?
-  return ok
-end
 
-proc choose in left:mutslice<Resident> right:mutslice<Resident> mode:word index:word state:Editor ok = err =
-  locals side:word op:word
-  and side mode 1
-  shr op mode 1
-  eq side 0 -> prefix suffix
-prefix:
-  call visit left op index state ?
-  return ok
-suffix:
-  call visit right op index state ?
-  return ok
-end
+fn choose edit left right:mutslice<Resident> mode index edit state:Editor
+  op := mode >> 1
+  if (mode & 1) == 0 return visit(edit left, op, index, edit state)?
+  visit(edit right, op, index, edit state)?
 
-proc settle in vec:buffer<Resident> ok - err -
-  locals item:Resident box:owner value:word
-next:
-  buffer.take vec item else empty
+fn close take item:Resident
   unpack item box value
   drop box
-  drop value
-  jump next
-empty:
-  buffer.release_empty vec -> done empty
-done:
-  return ok
-end
 
-proc emit in out:mutbytes pos:word val x:word ok = err =
-  locals offset:word
-  shl offset pos 3
-  bytes.write out offset u64le x ?
-  add pos pos 1
-  return ok
-end
+fn settle take vec:buffer<Resident>
+  while try buffer.take(vec, item)
+    invoke close item either
+  retry
+    buffer.release_empty vec or retry
 
-pub proc edit_case in out:mutbytes n:word cut:word mode:word index:word options:word result?:word ok = result err =
-  locals vec:buffer<Resident> state:Editor item:Resident box:owner id:word value:word seen:word order:word halt:word replace:word status:word pos:word
-  buffer.init vec n ?
-  set id 0
-fill:
-  lt id n else open
-  add id id 1
-  mul value id 17
-  owner.from box id else bad_vec
-  pack item box value
-  buffer.put vec item else unplaced
-  jump fill
-open:
-  set seen 0
-  set order 7
-  and halt options 255
-  shr replace options 8
-  pack state seen order halt replace
-  split.call choose vec cut mode index state -> accepted refused
-accepted:
-  set status 1
-  jump header
-refused:
-  set status 0
-header:
+fn emit value:word edit out:mutbytes edit pos
+  out.u64le[pos] = value
+  pos++
+
+pub fn edit_case edit out:mutbytes n cut mode index options -> result
+  vec := buffer.init<Resident>(n)?
+  on fail settle(move vec)?
+  for id in 1..=n
+    item := Resident(owner.from(id)?, id * 17)
+    on fail close(move item)?
+    buffer.put(vec, item)?
+  state := Editor(0, 7, options & 255, options >> 8)
+  status := 0
+  if try split.call(choose, vec, cut, mode, index, state) then status = 1
   unpack state seen order halt replace
-  set pos 0
-  call emit out pos status else bad_vec
-  call emit out pos seen else bad_vec
-  call emit out pos order else bad_vec
-pop:
-  buffer.take vec item else done
-  unpack item box value
-  owner.load id box 0 else bad_box
-  drop box
-  call emit out pos id else bad_vec
-  call emit out pos value else bad_vec
-  jump pop
-done:
-  buffer.release_empty vec else done
-  move pos result
-  return ok
-unplaced:
-  unpack item box value
-bad_box:
-  drop box
-bad_vec:
-  call settle vec -> failure failure
-failure:
-  return err
-end
+  pos := 0
+  emit(status, ..)?
+  emit(seen, ..)?
+  emit(order, ..)?
+  while try buffer.take(vec, item)
+    unpack item box value
+    let tag
+    using box
+      tag = box[0]
+    emit(tag, ..)?
+    emit(value, ..)?
+  retry
+    buffer.release_empty vec or retry
+  return pos

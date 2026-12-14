@@ -8,6 +8,13 @@ The reference implementation takes one value from the compaction cursor and keep
 
 A read of one child can stay live while a checked worker edits, reverses or splits the other child. The checker tracks the bounds granted by the split. The same-child path still rejects. The receiver switches direction, checks empty and invalid cuts, and observes edits on ordinary refusal. Set `CC` to a compiler with ASan and UBSan and run `python3 bench/slice-edit/check_sibling_views.py "$PWD" /tmp/vive-sibling-views` from Core. [Source](sibling.vive) · [Replay](check_sibling_views.py) · [Raw programmatic input](ChildClaims.lean)
 
+See the [word visitor](probe.vive) for a callback with two `edit` parameters.
+The [owner visitor](owners.vive) opens the resident with `with edit`, allocates
+a replacement before releasing the old owner and restores the current fields
+on either exit. In the [sibling probe](sibling.vive), changing the selected
+action from `Action::Edit` to `Action::Reverse` or `Action::Nested` reverses
+or splits the destination while the source stays borrowed.
+
 ## Run the replacement and refusal checks
 
 From `core/`, run `lake build vive nativeC nativeOwn referenceCases declarations` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.

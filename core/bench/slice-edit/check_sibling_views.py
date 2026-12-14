@@ -34,13 +34,8 @@ def check(core, out):
     out.mkdir()
     bins = core / ".lake/build/bin"
     original = (HERE / "sibling.vive").read_text()
-    nested = ("proc nested in a:mutslice<word> b:mutslice<word> v:slice<word> "
-              "i:word h:word ok = err =\n  call copy_one b v i h ?\n  return ok\nend\n")
-    programs = {"edit": original, "reverse": original, "nested": original + "\n" + nested}
-    for side in ("left", "right"):
-        call = "  call copy_one " + side
-        programs["reverse"] = programs["reverse"].replace(call, f"  slice.reverse {side} else refused\n" + call)
-        programs["nested"] = programs["nested"].replace(call, "  split.call nested " + side + " 1")
+    programs = {mode: original.replace("Action::Edit", f"Action::{mode.title()}")
+                for mode in ("edit", "reverse", "nested")}
 
     cases = list(product((0, 1, 2, 3, 4, 5, MAX), (0, 1), (0, 1, 2, 4, MAX), (0, 1)))
     tape = "".join(" ".join(map(str, case)) + "\n" for case in cases)
@@ -74,7 +69,7 @@ int main(void) {
 
     for mode, source in programs.items():
         path = out / f"overlap-{mode}.vive"
-        path.write_text(source.replace("slice.view view left", "slice.view view right"))
+        path.write_text(source.replace("(==, left, right)", "(==, right, right)"))
         for args in ([bins/"vive","check",path], [bins/"nativeC","export",path,"sibling_case","vive_sibling"]):
             result = subprocess.run(args, capture_output=True, text=True)
             assert result.returncode == 1 and "has a live read" in result.stderr, result.stderr

@@ -1,95 +1,42 @@
-# The handler's fault drops its item. The parked cursor still owns every
-# other resident, including the prefix outside this mutable child.
-proc may_fault in item:owner ok = err =
-  locals tag:word
-  owner.load tag item 0 ?
-  eq tag 3 -> crash done
-crash:
-  fault
-done:
-  return ok
-end
+# A fault settles the selected item before the parked child and its prefix.
+places: word
 
-proc choose in left:mutslice<owner> right:mutslice<owner> index:word ok = err =
+fn may_fault edit item:owner
+  if item[0] == 3 then fault()
+
+fn choose edit left right:mutslice<owner> index
   edit.call may_fault right index ?
-  return ok
-end
 
-# Move two owners out of the buffer. A fault now unwinds the selected
-# item, another occupied slot and the remaining buffer prefix.
-proc choose_slots in vec:buffer<owner> index:word ok = err =
-  locals slots:slots<owner> item:owner
-  slots.init slots 3 ?
-  buffer.take vec item else refused
-  slots.put slots 0 item else lost
-  buffer.take vec item else refused
-  slots.put slots 1 item else lost
-  edit.call may_fault slots index else refused
-  drop slots
-  return ok
-lost:
-  drop item
-refused:
-  drop slots
-  return err
-end
+# The parked slots and remaining buffer prefix keep separate owners.
+fn choose_slots edit vec:buffer<owner> index
+  using slots := slots.init<owner>(3)?
+  for i in ..2
+    buffer.take vec item ?
+    using on fail item
+    slots.put(slots, i, item)?
+  edit.call may_fault slots index ?
 
-# The last resident occupies the selected slot in the parked prefix.
-# A fault must therefore visit it at that slot's turn during cleanup.
-proc choose_array in vec:buffer<owner> index:word ok = err =
-  locals cur:array<array<owner,4>,prefix> rows:array<owner,4> item:owner
+# Cleanup visits the last resident at the selected slot of the parked array.
+fn choose_array edit vec:buffer<owner> index
+  let cur:array<array<owner,4>,prefix>, rows:array<owner,4>
   array.begin cur
-next:
-  buffer.take vec item else finish
-  prefix.put cur item else full
-  jump next
-finish:
-  array.close rows cur else short
-  edit.call may_fault rows index else refused
-  drop rows
-  return ok
-refused:
-  drop rows
-  return err
-full:
-  drop item
-short:
-  drop cur
-  return err
-end
+  using on fail cur
+    while try buffer.take(vec, item)
+      using on fail item
+      prefix.put cur item ?
+    array.close rows cur ?
+  using rows
+  edit.call may_fault rows index ?
 
-pub proc fault_case in kind:word index:word result?:word ok = result err =
-  locals vec:buffer<owner> item:owner i:word cut:word
-  buffer.init vec 4 ?
-  set i 0
-fill:
-  lt i 4 else edit
-  add i i 1
-  owner.from item i else bad_vec
-  buffer.put vec item else bad_item
-  jump fill
-edit:
-  eq kind 0 else other
-  set cut 1
-  split.call choose vec cut index else ordinary_refusal
-  jump success
-other:
-  eq kind 1 else array_edit
-  call choose_slots vec index else ordinary_refusal
-  jump success
-array_edit:
-  call choose_array vec index else ordinary_refusal
-success:
-  drop vec
-  set result 1
-  return ok
-ordinary_refusal:
-  drop vec
-  set result 0
-  return ok
-bad_item:
-  drop item
-bad_vec:
-  drop vec
-  return err
-end
+pub fn fault_case kind index -> result
+  using vec := buffer.init<owner>(4)?
+  for i in 1..=4
+    buffer.put(vec, owner.from(i)?)?
+  on fail return 0
+  if kind == 0
+    split.call choose vec 1 index ?
+  else if kind == 1
+    choose_slots(edit vec, index)?
+  else
+    choose_array(edit vec, index)?
+  return 1

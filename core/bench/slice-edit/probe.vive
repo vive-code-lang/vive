@@ -1,55 +1,24 @@
 import std.slice_edit (edit_mut_item, slice_iter_mut)
 
 record Counter visits:word
-proc increment in state:Counter item:word ok = err =
-  locals visits:word
-  unpack state visits
-  add visits visits 1
-  add item item visits
-  pack state visits
-  return ok
-end
+arithmetic wrapping
+
+fn increment edit state:Counter edit item:word
+  state.visits++
+  item += state.visits
 bind edit_mut_item<Counter,word> increment
 
-proc right in left:mutslice<word> child:mutslice<word> state:Counter ok = err =
-  call slice_iter_mut<Counter,word> child state ?
-  return ok
-end
+fn right edit left child:mutslice<word> edit state:Counter
+  slice_iter_mut(edit child, edit state)?
 
-pub proc visit_probe in result?:word ok result err -
-  locals vec:buffer<word> state:Counter x:word visits:word
-  buffer.init vec 3 ?
-  set x 10
-  buffer.put vec x else failed_value
-  set x 20
-  buffer.put vec x else failed_value
-  set x 30
-  buffer.put vec x else failed_value
-  set visits 0
-  pack state visits
-  split.call right vec 1 state else failed_state
-  unpack state visits
-  buffer.take vec x else failed
-  mul visits visits 100
-  add visits visits x
-  drop x
-  buffer.take vec x else failed
-  mul visits visits 100
-  add visits visits x
-  drop x
-  buffer.take vec x else failed
-  mul visits visits 100
-  add visits visits x
-  drop x
-  drop vec
-  move visits result
-  return ok
-failed_state:
-  drop state
-  jump failed
-failed_value:
-  drop x
-failed:
-  drop vec
-  return err
-end
+pub fn visit_probe():word
+  using vec := buffer.init<word>(3)?
+  for i in 1..=3
+    buffer.put(vec, 10 * i)?
+  using state := Counter(0)
+  split.call right vec 1 state?
+  digest := state.visits
+  while try buffer.take(vec, item)
+    digest = digest * 100 + item
+    drop item
+  return digest
