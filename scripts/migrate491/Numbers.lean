@@ -248,8 +248,9 @@ def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y 
   if !contextual a && s.fixedInteger x then preserve a.site ty
   else if !contextual b && s.fixedInteger y then preserve b.site ty
 
-/-- A checked field used to convert each selected arm independently. -/
-def checkedArm (e : Expr) (ty target : String) : Compile Unit := do
+/-- Draft destinations could fix a generic input or convert a chosen
+    field. Preserve that target on a computed integer with another type. -/
+def typedOperand (e : Expr) (ty target : String) : Compile Unit := do
   let contextual := contextual (← get)
   let s := (← get).shapes
   if !contextual e && s.isInteger ty && !(s.integerFit (some ty) (some target) matches .identity) then

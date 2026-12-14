@@ -53,6 +53,7 @@ OUTCOMES = {
     "named_frame": 42,
     "names": 272,
     "nested_residents": 16770,
+    "integer_peers": 512,
     "numbers": 260,
     "numeric_inputs": 128,
     "numeric_tables": 403,

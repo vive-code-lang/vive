@@ -105,8 +105,8 @@
 @@ -226,4 +232,6 @@
    unless (← get).shapes.checkedPayload target e do return ← eval.value e (some dst)
    if let .call {text := "if word", ..} #[test, yes, no] := e then
-+    Numbers.checkedArm yes (← bindingHint true yes) target
-+    Numbers.checkedArm no (← bindingHint true no) target
++    Numbers.typedOperand yes (← bindingHint true yes) target
++    Numbers.typedOperand no (← bindingHint true no) target
      if (← get).shapes.isWord target && ((yes,no) matches (.literal .., .literal ..)) then return ← eval.value e (some dst)
      choose e.site (eval.branch test) (eval.payload yes dst true) (eval.payload no dst true)
 --- a/core/Vive/Surface/Frame/Expressions/Selection.lean
@@ -199,7 +199,16 @@
            readInteger e.site out (← eval.word e) r
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -335,5 +335,7 @@
+@@ -279,4 +279,8 @@
+     if mayEdit a then saved := {}
+     let hint := callee.inputHint f <|> hints[f.name]?
++    if (callee.inputHint f).isNone && (callee.mode f matches .read | .value) then
++      if let some target := hint.filter (← get).shapes.isInteger then
++        if let .ok ty _ := bindingHint true arg (← get) then
++          Numbers.typedOperand arg ty target
+     let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
+       if let some v ← eval.application? arg hint none then pure (some v)
+@@ -335,5 +339,7 @@
        let out ← dst.elim (freshSlot ty) pure
        match conversion with
 -      | .integer r => readInteger t.toSite out result r
