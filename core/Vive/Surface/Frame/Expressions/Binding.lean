@@ -149,10 +149,16 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   if booleanSyntax e then return "bool"
   let projecting := projecting || (producer? e).isSome
   let bindingType := bindingHint projecting
-  if let some selected ← fixedPacket? e then return ← bindingType selected
-  if let some (_,ty) ← byteProjection? e then return ty.spelling
-  if (← bitField? bindingType e).isSome then return "word"
-  if let some ty ← hostType? e then return ty
+  match e with
+  | .field .. | .unary .. =>
+    if let some selected ← fixedPacket? e then return ← bindingType selected
+    if let some (_,ty) ← byteProjection? e then return ty.spelling
+  | .index .. | .window .. =>
+    if (← bitField? bindingType e).isSome then return "word"
+  | _ => pure ()
+  if e matches .field .. | .index .. then
+    let calls := (← get).calls
+    if let some ty := (← hostPath? e).bind (calls.hostStorage? ·.type) then return ty
   match e with
   | .awaitTask op arg => return (← placeType (← awaitResult op arg).2).get!
   | .propagate _ v => return ← bindingType v

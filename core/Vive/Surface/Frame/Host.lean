@@ -15,18 +15,6 @@ def hostPath? (e : Expr) : Compile (Option Host.Path) := do
   | .ok path => pure path
   | .error reason => problem (e.site.token "") reason
 
-partial def hostType? (e : Expr) : Compile (Option String) := do
-  match e with
-  | .propagate _ arg => hostType? arg
-  | .name t => do
-    let ty ← operandType t
-    let calls := (← get).calls
-    return ty.filter fun n => (calls.hostType? n).isSome
-  | .field .. | .index .. =>
-    let calls := (← get).calls
-    return (← hostPath? e).bind (calls.hostStorage? ·.type)
-  | _ => return none
-
 def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option String) : Compile String := do
   let mut source ← resolveOperand path.root
   let calls := (← get).calls
