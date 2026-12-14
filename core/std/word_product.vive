@@ -54,9 +54,14 @@ namespace limb
     guard divisor != 0
     r := 0
     at := dividend.len
+    # The first two limbs fit in a word before the first division.
+    if at > 1
+      at--
+      r = dividend[at]
     while at != 0
       at--
-      r = ((r << 32) | dividend[at]) % divisor
+      r = (r << 32) | dividend[at]
+      if r != 0 then r %= divisor
     return u32.from_bits(r)
 
   # In a two-limb window, tail supplies the incoming bits.
@@ -68,6 +73,12 @@ namespace limb
 
   pub fn remainder dst dividend divisor
     n := length(divisor)?
+    # With one slot, a single-limb divisor needs no dividend width check.
+    if n == 1 && dst.len != 0
+      dst[0] = remainder_u32(dividend, divisor[0])?
+      for i in 1..dst.len
+        dst[i] = 0
+      return
     m := length(dividend)?
     guard n != 0, dst.len >= min(m, n)
 
@@ -79,9 +90,6 @@ namespace limb
     for i in prefix..dst.len
       dst[i] = 0
     if at == 0 return
-    if n == 1
-      dst[0] = remainder_u32(dividend, divisor[0])?
-      return
 
     digits := edit dst[0,n]
     factor := divisor[0,n]
