@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.SetScan.Reader
 import Vive.Core.Reference.Library.OwnerSet.Borrow
+import Vive.Core.Reference.Library.OwnerSet.Resize
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
@@ -9,13 +10,14 @@ import Vive.Core.Reference.Library.WordSet.Clear.Reader
 import Vive.Core.Reference.Library.WordSet.Shrink.Reader
 import Vive.Core.Reference.Library.WordSet.Write.Replace
 
-/-! Word-set operations and generic iterators on their raw slot frames. -/
+/-! Hash-set operations and generic iterators on their raw slot frames. -/
 namespace Vive.Core.Reference.Library.WordSet.Methods
 open Adapter Adapter.Raw
 variable [DecidableEq Instr]
 
 private def invariant := "distinct residents, valid bucket and free-list links, and 3×capacity<2^64"
 def model := "A consistent word set with "++invariant
+private def owners := "Distinct owner contents and word-sized key lengths. Valid bucket and free-list links, with 3×capacity<2^64"
 private def raw := "Vive.Core.Reference.Library.WordSet."
 def init := rule (raw++"Init.spec") "A word reserve"
   "Returns an empty set at the least legal width covering the request"
@@ -35,12 +37,14 @@ private def offered := "Consumes the word on success. Reuses the first hole befo
 def reserve := write false (scalar 2)
   "Reserves capacity for the live count plus the increment, retaining all residents in order"
   noSpace "Retains the additional count and records exact allocation effects"
-def shrink (fit : Bool) := rule (raw++"Shrink.spec") (model++". Capacity is zero or a power of two of at least four")
+private def shrink (K : Type) [Key K] [Hash.Select K] (structural fit : Bool) :=
+  rule (raw++"Shrink.spec") ((if structural then owners else model)++". Capacity is zero or a power of two of at least four")
   (if fit then "Chooses the least legal capacity for all residents" else
     "Keeps capacity if the floor is at least the current capacity. Otherwise chooses the least legal capacity for the residents and floor")
   "Refuses denied allocation, keeping the original set"
   "Preserves resident order and records exact allocation and release effects"
-  "slots below high water mark" (Shrink.spec (fit:=fit)) (fun p => (Shrink.paths p fit).certify?)
+  (if structural then "high water mark + total resident key length" else "slots below high water mark")
+  (Shrink.spec (K:=K) (fit:=fit)) (fun p => (Shrink.paths (K:=K) p fit).certify?)
 def insert := write true (scalar 2 true [1])
   "Returns 1 on insertion and 0 on a duplicate" noSpace offered
 def tryInsert := write true {scalar 2 false [1] with status := .tag (.output 3) 1}
@@ -71,7 +75,7 @@ private def lookup (kind : OwnerSet.Borrow.Query) :=
     | .take => ("Transfers the matching resident without changing memory",missing,edit)
     | .erase => ("Removes and releases the matching resident",missing,edit)
   rule "Vive.Core.Reference.Library.OwnerSet.Borrow.spec"
-    "Distinct owner contents and word-sized key lengths. Valid bucket and free-list links, with 3×capacity<2^64"
+    owners
     success refusal frame "query length + (1 + query length) × skipped residents"
     (OwnerSet.Borrow.spec kind) (OwnerSet.Borrow.certify? kind)
 def relation (q : Relation.Query) :=
@@ -122,8 +126,10 @@ def get : Registry
   | "set_insert_if_absent",[.word] => some insert
   | "set_replace",[.word] => some replace
   | "set_reserve",[.word] => some reserve
-  | "set_shrink_to",[.word] => some (shrink false)
-  | "set_shrink_to_fit",[.word] => some (shrink true)
+  | "set_shrink_to",[.word] => some (shrink UInt64 false false)
+  | "set_shrink_to",[.owner] => some (shrink OwnerKey.Key true false)
+  | "set_shrink_to_fit",[.word] => some (shrink UInt64 false true)
+  | "set_shrink_to_fit",[.owner] => some (shrink OwnerKey.Key true true)
   | "set_is_empty",[.word] => some (rule (raw++"Clear.isEmpty") model
       "Returns 1 exactly when there are no residents" "Always succeeds" "Retains the shared set and memory"
       "constant" Clear.isEmpty Clear.isEmpty?)

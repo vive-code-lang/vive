@@ -542,6 +542,16 @@ its original slot and the removed slot becomes the first reusable
 hole. Both operations preserve the query, capacity and directory
 invariant.
 
+Select `trim_members` for `members.shrink_to` or `fit_members` for
+`members.shrink_to_fit`. The capacity must be zero or a power of two
+of at least four. A rejected allocation leaves the set intact. A
+successful move compacts holes and rebuilds the bucket chains, keeping
+the same residents in physical order. The
+[resize proof](../Vive/Core/Reference/Library/OwnerSet/Resize.lean)
+preserves every lookup by contents, including the resident identity.
+The Reference bound adds the total length of the resident keys to
+the old high water mark because the move hashes each key once.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.

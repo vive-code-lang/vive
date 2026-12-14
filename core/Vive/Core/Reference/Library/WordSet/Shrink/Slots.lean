@@ -3,6 +3,7 @@ import Vive.Core.Reference.Library.WordSet.Shrink.Model
 import Vive.Core.Reference.Library.Adapter.Structure
 
 namespace Vive.Core.Reference.Library.WordSet.Shrink
+variable {K : Type} [Key K]
 open Adapter
 
 inductive Status where | keep | resize (prefer ok : Bool)
@@ -11,22 +12,23 @@ def Status.issued : Status → Bool | .keep => false | .resize .. => true
 def Status.prefer : Status → Bool | .keep => false | .resize b _ => b
 def Status.ok : Status → Bool | .keep => true | .resize _ b => b
 
-def classify (r : Request fit) :=
+def classify (r : Request fit K) :=
   if r.active then Status.resize (decide (r.t.len<r.floor.toNat)) r.result.ok else .keep
-abbrev Group (fit : Bool) := Sample (classify (fit:=fit))
+variable (K) in
+abbrev Group (fit : Bool) := Sample (classify (K:=K) (fit:=fit))
 
-structure Facts (r : Request fit) (s : Status) : Prop where
+structure Facts (r : Request fit K) (s : Status) : Prop where
   issued : r.active=s.issued
   prefer : s.issued → decide (r.t.len<r.floor.toNat)=s.prefer
   ok : r.result.ok=s.ok
 
-theorem facts (r : Request fit) : Facts r (classify r) := by
+theorem facts (r : Request fit K) : Facts r (classify r) := by
   unfold classify
   split
   · exact ⟨by assumption,fun _ => rfl,rfl⟩
   · have h : r.active=false := Bool.eq_false_iff.mpr (by assumption)
     exact ⟨h,by intro no; contradiction,by rw [r.inactive h]; rfl⟩
-theorem known (x : Group fit s) : Facts x.val s := by
+theorem known (x : Group K fit s) : Facts x.val s := by
   have h := facts x.val; rwa [x.property] at h
 
 inductive Mark where
@@ -37,7 +39,7 @@ inductive Data where | row (new : Bool) | dir (new : Bool)
 abbrev Part := Payload Mark Data
 abbrev Slot := Symbol Mark Part
 
-def model (fit : Bool) (s : Status) (x : Group fit s) : Env Mark Data :=
+def model (fit : Bool) (s : Status) (x : Group K fit s) : Env Mark Data :=
   let r := x.val
   let table := fun (new : Bool) => if new then r.result.t else r.t
   { scalar
@@ -47,9 +49,10 @@ def model (fit : Bool) (s : Status) (x : Group fit s) : Env Mark Data :=
       | .row b => (table b).row.storage | .dir b => (table b).dir.owner
     memory m := if m=0 then r.mem else r.result.mem
     policy := r.policy
-    units := r.t.top }
+    units := Rehash.work r.t.slots }
 
-abbrev env (fit : Bool) (s : Status) := World.structured (model fit s)
+variable (K) in
+abbrev env (fit : Bool) (s : Status) := World.structured (model (K:=K) fit s)
 def fields (b : Bool) : List Part :=
   [.atom (.row b),.atom (.dir b),.word (.ref (.mask b)),.word (.ref (.top b)),.word (.ref (.free b))]
 def frame (fit b : Bool) : Structured Mark Data :=
@@ -59,7 +62,7 @@ def frame (fit b : Bool) : Structured Mark Data :=
 def pat (fit : Bool) (s : Status) : Pattern Mark Part :=
   ⟨frame fit false,s.ok,frame fit s.issued,if s.issued then 1 else 0⟩
 
-theorem meaning (fit : Bool) (s : Status) (x : Group fit s) : (pat fit s).eval (env fit s x)=spec x.val := by
+theorem meaning (fit : Bool) (s : Status) (x : Group K fit s) : (pat fit s).eval (env K fit s x)=spec x.val := by
   have h := known x
   simp only [spec,h.ok]
   cases s with

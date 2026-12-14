@@ -29,13 +29,16 @@ def result : Term :=
   Digest.finish (Formula.binary .mul (Formula.lit Digest.seed ^^^ key) 1099511628211)
 theorem formula (w : UInt64) : result.eval (fun _ => w)=hash w := rfl
 
-structure Input where
-  w : UInt64
+structure Input (K : Type := UInt64) where
+  w : K
   m : Memory
   policy : RunPolicy
-def frame (ref : Bool) (w h : UInt64) : Slots := #[if ref then some (.reference (.word w)) else word w,word h]
-def spec (ref : Bool) (x : Input) : Call :=
-  ⟨frame ref x.w 0,x.m,x.policy,0,true,frame ref x.w (hash x.w),x.m⟩
+variable {K : Type} [Key K]
+def frame (ref : Bool) (w : K) (h : UInt64) : Slots :=
+  let v := WordDeque.Resident.value w
+  #[some (if ref then .reference v else v),word h]
+def spec (ref : Bool) (x : Input K) : Call :=
+  ⟨frame ref x.w 0,x.m,x.policy,Key.work x.w,true,frame ref x.w (Key.digest x.w),x.m⟩
 
 abbrev Obj := Payload Term Unit
 private def arg (ref : Bool) : Obj := if ref then .ref (.word (.ref key)) else .word (.ref key)
@@ -55,12 +58,18 @@ private def worker (p : Checked) : Reader (World.structured env) p where
       change op.eval ((env x).number a) ((env x).number b) = (env x).number n.asNumber
       rw [env,Formula.asNumber_eq,Formula.eval_apply,Formula.number,Formula.number]⟩
 
-abbrev Certificate (r : Bool) (p : Checked) (q : CheckedProc) := Implementation (spec r) p q
+abbrev Certificate (r : Bool) (p : Checked) (q : CheckedProc) (K : Type := UInt64) [Key K] :=
+  Implementation (spec (K:=K) r) p q
+class Select (K : Type) [Key K] where
+  read? : ∀ r p q, Option (Certificate r p q K)
+
 def raw? (r : Bool) (p : Checked) (q : CheckedProc) : Option (Certificate r p q) := do
   let c ← (worker p).check q (pat r).args (pat r).out true
   return ⟨c.cost,fun x => by
     have h := c.executes x
     cases r <;> exact h⟩
+instance : Select UInt64 where read? := raw?
+
 end Hash
 
 end Vive.Core.Reference.Library.WordSet

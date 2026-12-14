@@ -4,8 +4,9 @@ import Vive.Core.Reference.Library.WordSet.Rehash.Model
 /-! Resizing accounts for four held words per slot. Denial restores the
     held count. Attempt and release histories remain in the exact outcome. -/
 namespace Vive.Core.Reference.Library.WordSet.Rehash
+variable {K : Type} [Key K]
 
-theorem paid (x : Input) : x.directory.held=x.mem.held+(if (Alloc.directory x.job).1 then words x.cap else 0) := by
+theorem paid (x : Input K) : x.directory.held=x.mem.held+(if (Alloc.directory x.job).1 then words x.cap else 0) := by
   have key : (Alloc.directory x.job).2.held=x.mem.held+(if (Alloc.directory x.job).1 then words x.cap else 0) :=
     Alloc.charged ..
   unfold Input.directory Alloc.after
@@ -13,7 +14,7 @@ theorem paid (x : Input) : x.directory.held=x.mem.held+(if (Alloc.directory x.jo
 
 private theorem freed (d : Directory) (m : Memory) : (Reference.release d.owner m).held=m.held-words d.cap := by
   simp [Directory.owner,release]
-theorem held (x : Input) :
+theorem held (x : Input K) :
     x.result.mem.held=if x.result.ok then x.mem.held+4*x.cap-4*x.t.cap else x.mem.held := by
   have a := paid x
   have b : x.grow.2.held=x.directory.held+(if x.grow.1 then x.cap-x.t.cap else 0) := Alloc.charged ..

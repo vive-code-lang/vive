@@ -137,6 +137,12 @@ pub fn obtain_count(edit map:table.Map<owner,word>, take key:owner, val proposal
 pub fn install_owner(take ticket:table.VacantEntry<owner,owner>, take value:owner) -> map:table.Map<owner,owner> ! ticket value
   return table.vacant_insert(move ticket value)?
 
+pub fn trim_members(edit set:members.Set<owner>, minimum:word)
+  members.shrink_to(edit set,minimum)?
+
+pub fn fit_members(edit set:members.Set<owner>)
+  members.shrink_to_fit(edit set)?
+
 pub fn member(set:&members.Set<owner> query:&owner) -> item:&owner@set
   return members.get(set,query)?
 

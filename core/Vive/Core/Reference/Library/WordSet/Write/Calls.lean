@@ -63,7 +63,8 @@ private def moveCall (c : Rehash.Worker p q) (k : Path b) (yes : k.issued) :
   ⟨k.ok,move true,1,c.cost,false,fun x => by
     have h := c.executes (job b x.val)
     have ok : (Rehash.spec (job b x.val)).ok=k.ok := answer (follows x) yes
-    unfold Call.runs at h; rw [ok] at h; exact h,by intro no; contradiction⟩
+    have units : (Rehash.spec (job b x.val)).units = (env k x).units := Rehash.word_work _
+    unfold Call.runs at h; rw [ok,units] at h; exact h,by intro no; contradiction⟩
 private def trySize (p : Checked) (k : Path b) : Summarize (env k) p := fun q f m => do
   if h : f=sizeFrame b (reg .cap) ∧ m=0 ∧ k.ready then
     let c ← grow? b p q
