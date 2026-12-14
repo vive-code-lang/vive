@@ -177,10 +177,10 @@ contains one member, for example `["data", "vv_obj_Pair [2]"]`. Nested
 members use the same public type names as the prototypes. Use the header
 for explicitly aligned products (`align` greater than one) and interfaces.
 
-When these exports accept [opaque owners](#own-a-private-record-in-the-caller)
-or [snapshots](#keep-a-value-after-its-store-changes), `owners` lists
-their C carrier names. The target C compiler fills one
-row per name in `vv_owners_packet_api`. Each row holds three `size_t`
+`owners` lists the C carrier names for [opaque owners](#own-a-private-record-in-the-caller)
+and [snapshots](#keep-a-value-after-its-store-changes), including snapshots
+inside result structs. The target C compiler fills one row per name in
+`vv_owners_packet_api`. Each row holds three `size_t`
 values in order. They give the size and alignment of the whole carrier
 and the byte offset of its live state. For `vv_owned_T`, that field is
 the disposer pointer. For `vv_snapshot_T`, it is the `uint8_t` readiness

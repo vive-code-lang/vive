@@ -326,11 +326,15 @@ If the declaration returns values on refusal, check `reply.refused` before
 reading them. Faults and input rejection clear both flags. A product
 inside the result uses the same layout as a by-value argument.
 
-For a [snapshot field](../core/tools/native.md#borrow-a-result-on-either-exit-from-c),
-register the whole carrier, for example `types={"vv_snapshot_Missing": Missing}`.
-Match the header’s `value` field and trailing `uint8_t ready`. On refusal,
-pass `C.byref(reply.out_reason)` to a consumer. A take can clear `ready`.
-Only a ready snapshot has a readable value.
+For a [snapshot result](../core/tools/native.md#borrow-a-result-on-either-exit-from-c),
+the library supplies the carrier’s size, alignment and readiness offset.
+On refusal, pass `C.byref(reply.out_reason)` to a typed consumer. A take can
+clear `reply.out_reason.ready`. The payload stays opaque in Python.
+
+For alignment above eight bytes or to inspect the payload directly, register
+the whole carrier, for example `types={"vv_snapshot_Missing": Missing}`.
+Match the header’s `value` field and trailing `uint8_t ready`. Only a ready
+snapshot has a readable value.
 
 To borrow a slice or window, add
 [`packet` and its `BE16` alias](../surface/spec/examples/observations.vive)

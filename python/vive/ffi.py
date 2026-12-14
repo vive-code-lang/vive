@@ -92,6 +92,11 @@ class Bindings:
                     self._types["vv_read_" + label] = _OwnerArgument(layout, True)
                 else:
                     self._types["const " + name + " *"] = address
+                    # Snapshot fields carry integer bits. Keep the payload opaque
+                    # and reproduce its C alignment up to the readiness byte.
+                    if align <= C.alignment(C.c_uint64):
+                        payload = f"uint{8 * align}_t [{offset // align}]"
+                        self._fields[name] = [("_value", payload), ("ready", "uint8_t")]
         self._types.update(types or {})
 
     @property

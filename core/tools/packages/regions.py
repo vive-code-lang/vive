@@ -95,6 +95,9 @@ class Regions:
                         owners[carrier[:-2]] = unit
                 row.append(types[t])
             functions[symbol] = row
+            for _, t in units[unit].get("results", {}).get(args[0], ()):
+                if t.startswith("vv_snapshot_"):
+                    owners.setdefault(spelling(t), unit)
         document = dict(types=list(types), functions=functions)
         for kind in ("results", "objects"):
             layouts = {key: fields for info in units.values()

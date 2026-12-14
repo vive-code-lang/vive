@@ -461,7 +461,8 @@ def loan_results(work):
     (src / "vive.toml").write_text(
         '[package]\nlanguage="1"\nname="loans"\nversion="1"\n'
         '[exports]\npacket="vive_packet"\ntrim="vive_trim"\nfind="vive_find"\n'
-        '[native]\nsignatures="api"\nvalue_roots=["vive_trim", "vive_find"]\n')
+        'inspect_count="vive_inspect"\ntake_report="vive_report"\n'
+        '[native]\nsignatures="api"\nvalue_roots=["vive_trim", "vive_find", "vive_inspect"]\n')
     example = ROOT / "surface/spec/examples/observations.vive"
     (src / "lib.vive").write_text(example.read_text() + """
 pub fn trim(edit xs:mutview<u32>, i:word) -> rest:mutview<u32>@xs => xs[i..]
@@ -471,6 +472,15 @@ pub fn find(src:bytes, reason:&Label, at:word) -> body:bytes@src ! code:&word@re
   code = &reason.code
   body = src[at..]
   drop(code)
+
+pub fn inspect_count(n:word) -> item:Packet ! reason:Report
+  row := Packet(n, ..0)
+  if n > 255 fail Report.Hit(row)
+  return row
+pub fn take_report(take r:Report):word
+  match r
+    Hit(row) => return row.count
+    Miss => return 0
 """)
     product = work / "loans.so"
     vive.build(src, product, cc=CC, cache=work / "cache")
@@ -499,6 +509,15 @@ pub fn find(src:bytes, reason:&Label, at:word) -> body:bytes@src ! code:&word@re
     assert found.ok and found.out_body.data == C.addressof(data) + 2
     refused = find(data, len(data), C.byref(reason), 11)
     assert refused.refused and refused.out_code == C.addressof(reason)
+
+    inspect = api.bind("vive_inspect")
+    accepted = inspect(255)
+    assert accepted.ok and accepted.out_item.ready and not accepted.out_reason.ready
+    rejected = inspect(256)
+    assert rejected.refused and not rejected.out_item.ready and rejected.out_reason.ready
+    count = Word()
+    assert api.bind("vive_report")(C.byref(rejected.out_reason), C.byref(count))
+    assert count.value == 256 and not rejected.out_reason.ready
 
 
 def resize_owner(work):
