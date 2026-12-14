@@ -45,6 +45,9 @@ class Fragment:
         self.inputs.update(names - self.bound)
         self.syntax.update(names)
 
+    def share_local(self, name):
+        self.shared.add(self.composed.get(name, name))
+
     def member(self, role, value, overrides):
         self.share({role})
         self.fallbacks.setdefault(role, (value, {}))[1].update(overrides)
@@ -276,7 +279,7 @@ def _observe_slots(op, fragment, written, slots, labels):
         if home is not fragment:
             outer.add(name)
             if home:
-                home.shared.add(home.composed.get(name, name))
+                home.share_local(name)
         elif home and name in written and name not in home.bound:
             if name in home.composed:
                 home.literal_reads.add((op["location"], name))
@@ -943,7 +946,7 @@ def rewrite(files, sdk=()):
                         if declaring is not fragment:
                             called.add(name)
                             if declaring:
-                                declaring.shared.add(declaring.composed.get(name, name))
+                                declaring.share_local(name)
                 if (fragment or site in families) and (provider := rows[site][0]) is not src:
                     for name in op["targets"]:
                         if name in origins[src] and origins[src][name] != origins[provider].get(name):
@@ -973,10 +976,20 @@ def rewrite(files, sdk=()):
     selections = _syntax_reads(files, fragments | scopes, defaults | words, rows, families, braces)
     _family_calls(foreign, selections, families, rows, braces)
     for src in files.values():
-        for pos, (_, name) in src.trace("member_shadows"):
-            header = fragments.get(f"{src.path}:{src.position(pos)[0]}")
+        for pos, (site, name) in src.trace("member_shadows"):
+            line, _ = src.position(pos)
+            authored = f"{src.path}:{line}"
+            header = fragments.get(authored)
             if header and name in header.default_names and pos not in src.member_defaults:
-                header.share({name})
+                root = header.composed.get(name, name)
+                header.share({root})
+                if root != name:
+                    header.literal_reads.add((authored, name))
+            # A token in a grouped argument or default can refer to a
+            # local that the fragment creates before evaluating the input.
+            path, body_line, _ = src.authored(*site, 1)
+            if (path, body_line) != (src.path, line) and (body := owner.get(f"{path}:{body_line}")):
+                body.share_local(name)
         for pos, ((path, _), (name, (target, closure))) in src.trace("worker_alias"):
             if path == str(src.path) and not closure:
                 continue

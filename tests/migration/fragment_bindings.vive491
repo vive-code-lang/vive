@@ -37,11 +37,11 @@ fragment Adjust(rows, recover, leave)
     n += 2
     delta = 13 / (n -% 5) {recover} {leave} 17
 
-fragment Cells out
+fragment Cells out left=(scratch_a)
   static expand i in [a b]
     cell_{i}:word := 123
     scratch_{i}:word := 17
-  out = scratch_a +% scratch_b
+  out = left +% scratch_b
 
 fragment Select
   static expand name in [first last]

@@ -14,7 +14,8 @@ family Choose key T term
 static for key Ty in [positive Positive, signed i8]
   instantiate Choose key Ty (if flag then min(n,n) else -1)
 
-fragment Add dst x term=(if x == 0 then true else x)
+fragment Add dst x term=(if empty then true else x)
+  empty:bool := x == 0
   dst = word(x +% term)
 
 fragment Write dst value=i8.min
