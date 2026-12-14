@@ -45,96 +45,85 @@ private theorem Matched.floatNumber (m : Matched d g) :
 
 private theorem float_operands (target : Typed g i (.fp p)) (input : g.floatInteger r x) :
     Typing.HasOperands g (.scalar i (.ofInt p r x)) := by
-  refine ⟨⟨target.2,input⟩,?_⟩
-  have slots : Typing.operands (.scalar i (.ofInt p r x)) =
-      ([(IR.Role.write,i)],Typing.Traversal.registers x) := by cases x <;> rfl
-  rw [slots]
-  refine ⟨by simpa using target.1,?_⟩
-  intro j used
-  cases x <;> try contradiction
-  cases List.mem_singleton.mp used
-  obtain ⟨_,_,_,arg⟩ := input
-  exact ⟨arg.1,.inl rfl⟩
+  refine ⟨⟨target.2,input⟩,?_,?_⟩
+  · intro j used
+    cases x <;> cases List.mem_singleton.mp used <;> exact target.1
+  · intro j used
+    cases x <;> try contradiction
+    cases List.mem_singleton.mp used
+    obtain ⟨_,_,_,arg⟩ := input
+    exact ⟨arg.1,.inl rfl⟩
 
 private theorem branches {p : Prop} [Decidable p] {a b : Result α}
     (yes : Ensures Q a) (no : Ensures Q b) : Ensures Q (if p then a else b) := by
   split <;> assumption
 
-/-- Bit extraction reads the input precision. All other opcodes read
-    the result precision before matching the operands. Keep the outer
-    conditional separate so Lean only expands that token matcher once. -/
-macro "scalarCases " read:tactic : tactic => `(tactic| (
+/-- Extraction reads the operand precision. The remaining instructions
+    read the target precision before matching their operands. -/
+macro "scalarCases" : tactic => `(tactic| (
   unfold resolveScalar
   apply branches
-  case' yes =>
-    split <;> try exact ensures_throw _
-    $read
+  case' yes => split <;> try exact ensures_throw _
   case' no =>
-    $read
-    tokenCases
+    split <;> try exact ensures_throw _
+    simp only [pure_bind]
+    split <;> try exact ensures_throw _
 ))
 
-theorem Matched.scalars (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveScalar d name dst inputs) := by
-  scalarCases (apply through m.floating; rintro ⟨i,p⟩ ⟨hi,ty⟩)
+private theorem Matched.scalars (m : Matched d g) (hi : i < g.slots.size) :
+    Ensures (Typing.HasOperands g) (resolveScalar d fn i name inputs) := by
+  scalarCases
   all_goals typedReads m
     (OperandScope.float => apply through m.floating; rintro ⟨_,_⟩ ⟨_,_⟩)
     (floatInteger => apply through m.floatNumber; rintro ⟨x,r⟩ type_)
-  all_goals try exact float_operands ⟨hi,ty⟩ type_
+    (expectTy => apply through (Matched.checksType m); intro _ _)
+  all_goals try simp only [m.ty] at *
+  all_goals try exact float_operands ⟨hi,by assumption⟩ type_
   all_goals try split
   all_goals operandShape
   all_goals repeat' first | assumption | rfl | constructor
   all_goals simp_all only [Typing.Shape,Typing.Scalar,beq_iff_eq]
   exact Ne.symm (by assumption)
 
-private theorem openedFloat (opened : openFloating d name dst inputs)
-    (tag : FloatFn.ofName? name = some fn) (index : d.index dst = .ok i)
-    (read : inputs.mapM (floatInput d fn) = .ok xs) :
-    ((d.slot i).ty matches .var _) ∨
-      (OpenArg.reads (xs.map floatArg)).any (fun j => (d.slot j).ty matches .var _) := by
-  simp only [openFloating,Bool.and_eq_true,Bool.or_eq_true,tag,index] at opened
-  rcases opened.2 with target | head
-  · exact .inl target
-  right
-  cases inputs with
-  | nil => contradiction
-  | cons n ns =>
-    have pair := mapM_ok_iff.mp read
-    cases xs with
-    | nil => contradiction
-    | cons a rest =>
-      have hit : floatInput d fn n = .ok a := (List.cons.inj pair).1
-      cases a with
-      | lit w => simp [hit,Except.toOption,floatArg,OpenArg.reg?] at head
-      | reg j =>
-        apply List.any_eq_true.mpr
-        exact ⟨j,by simp [OpenArg.reads,OpenArg.reg?,floatArg],by simpa [hit,Except.toOption,floatArg,OpenArg.reg?] using head⟩
-
-theorem typedFloating_cases (ok : typedFloating d name dst inputs = .ok op) :
-    resolveScalar d name dst inputs = .ok op ∨
-    ∃ fn i xs, d.index dst = .ok i ∧ inputs.mapM (floatInput d fn) = .ok xs ∧
-      ((((d.slot i).ty matches .var _) ∨ (OpenArg.reads (xs.map floatArg)).any (fun j => (d.slot j).ty matches .var _)) ∧
-        fn.accepts (d.slot i).ty ((xs.map floatArg).map (OpenArg.map fun j => (d.slot j).ty))) ∧
-      op = .openScalar i (.floating fn) (xs.map floatArg) := by
-  by_cases opened : openFloating d name dst inputs <;>
-    simp only [typedFloating,opened,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure] at ok
-  case neg => exact .inl ok
-  cases hit : FloatFn.ofName? name <;> simp only [hit] at ok
+theorem typedFloating_rule
+    (closed : ∀ fn i, d.index dst = .ok i → Ensures Q (resolveScalar d fn i name inputs))
+    (param : ∀ fn i xs, d.index dst = .ok i → inputs.mapM (floatInput d fn) = .ok xs →
+      openFloating d fn i inputs → fn.accepts (d.slot i).ty ((xs.map floatArg).map (OpenArg.map fun j => (d.slot j).ty)) →
+      Q (.openScalar i (.floating fn) (xs.map floatArg))) :
+    Ensures Q (typedFloating d name dst inputs) := by
+  unfold Ensures at closed ⊢
+  intro op ok
+  unfold typedFloating at ok
+  cases tag : FloatFn.ofName? name <;> simp only [tag] at ok
   · contradiction
-  · rename_i fn
-    obtain ⟨i,index,ok⟩ := bind_ok ok
-    obtain ⟨xs,args,ok⟩ := bind_ok ok
-    split at ok
-    · exact .inr ⟨fn,i,xs,index,args,⟨openedFloat opened hit index args,by assumption⟩,(Except.ok.inj ok).symm⟩
-    · contradiction
+  rename_i fn
+  obtain ⟨i,index,ok⟩ := bind_ok ok
+  by_cases opened : openFloating d fn i inputs <;>
+    simp only [opened,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure] at ok
+  case neg => exact closed fn i index op ok
+  obtain ⟨xs,args,ok⟩ := bind_ok ok
+  split at ok
+  · cases Except.ok.inj ok
+    exact param fn i xs index args opened (by assumption)
+  · contradiction
 
 theorem Matched.typedFloats (m : Matched d g) : Ensures (Typing.HasOperands g) (typedFloating d name dst inputs) := by
-  have concrete := m.scalars (name:=name) (dst:=dst) (inputs:=inputs)
-  unfold Ensures at concrete ⊢
-  intro op ok
-  rcases typedFloating_cases ok with closed | ⟨fn,i,xs,index,args,allowed,rfl⟩
-  · exact concrete _ closed
+  apply typedFloating_rule (fun _ _ hit => m.scalars (m.bound hit))
+  intro fn i xs index args opened allowed
   refine ⟨?_,?_⟩
-  · simpa only [Typing.Shape,m.ty] using allowed
+  · simp only [m.ty] at allowed
+    refine ⟨?_,allowed⟩
+    simp only [←m.ty]
+    simp only [openFloating,Bool.and_eq_true,Bool.or_eq_true] at opened
+    rcases opened.2 with target | head
+    · exact .inl target
+    right
+    rw [mapM_ok_iff] at args
+    rcases inputs with _ | ⟨n,ns⟩ <;> rcases xs with _ | ⟨a,rest⟩ <;> try contradiction
+    have hit := (List.cons.inj args).1
+    cases a <;> simp [hit,Except.toOption,floatArg,OpenArg.reg?] at head
+    simp [OpenArg.reads,OpenArg.reg?,floatArg]
+    exact .inl head
   simp [Typing.Traversal.openScalar,List.forall_mem_append]
   rintro role j (⟨h,_⟩ | ⟨_,rfl⟩)
   · obtain ⟨a,mem,eq⟩ := List.mem_filterMap.mp h

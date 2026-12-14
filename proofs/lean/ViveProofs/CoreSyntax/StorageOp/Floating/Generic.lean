@@ -12,13 +12,6 @@ open Vive.Core Check
 def Parameter (s : OperandScope) (name : String) :=
   ∃ i n, SystemOp.Place s name i ∧ (s.slot i).ty = .var n
 
-private theorem parameter_iff :
-    ((s.index name).toOption.any fun i => (s.slot i).ty matches .var _) ↔ Parameter s name := by
-  unfold Parameter SystemOp.Place
-  cases h : s.index name with
-  | error e => simp [Except.toOption,h]
-  | ok i => cases t : (s.slot i).ty <;> simp [Except.toOption,h,t]
-
 def Input (s : OperandScope) (fn : FloatFn) (name : String) (a : Arg) :=
   if fn.takesLiteral then
     if fn == .ofInt then Numeric s name a else SystemOp.Word s name a
@@ -56,9 +49,12 @@ private theorem source_iff :
     | lit => simp [Except.toOption,h,floatArg,OpenArg.reg?]
     | reg i => cases t : (s.slot i).ty <;> simp [Except.toOption,h,floatArg,OpenArg.reg?,t]
 
-private theorem generic_iff : openFloating s key dst args ↔ Generic s key dst args := by
-  cases tag : FloatFn.ofName? key <;> cases args <;> simp [openFloating,Generic,tag] <;>
-    intro _ <;> first | exact parameter_iff | exact or_congr parameter_iff source_iff
+private theorem generic_iff (tag : FloatFn.ofName? key = some fn) (index : s.index dst = .ok i) :
+    openFloating s fn i args ↔ Generic s key dst args := by
+  have target : ((s.slot i).ty matches .var _) ↔ Parameter s dst := by
+    cases h : (s.slot i).ty <;> simp [Parameter,SystemOp.Place,index,h]
+  cases args <;> simp [openFloating,Generic,tag] <;>
+    intro _ <;> first | exact target | exact or_congr target source_iff
 
 def Open (s : OperandScope) (key dst : String) (args : List String) (op : Op) :=
   ∃ fn, FloatFn.ofName? key = some fn ∧ ∃ i, SystemOp.Place s dst i ∧ ∃ xs, Inputs s fn args xs ∧
@@ -70,25 +66,27 @@ def Accepted (s : OperandScope) (key dst : String) (args : List String) (op : Op
   (Generic s key dst args ∧ Open s key dst args op)
 
 theorem typed_iff : typedFloating s key dst args = .ok op ↔ Accepted s key dst args op := by
-  unfold Accepted
-  rw [←generic_iff]
-  by_cases open_ : openFloating s key dst args <;>
-    simp only [typedFloating,open_,Bool.false_eq_true,↓reduceIte,not_true_eq_false,not_false_eq_true,
-      false_and,true_and,false_or,or_false,bind_pure,pure_bind]
-  case neg => exact resolve_iff
-  unfold Open
-  cases tag : FloatFn.ofName? key with
-  | none => simp [tag]
-  | some fn =>
-    simp only [tag,Option.some.injEq,exists_eq_left',Header.bind_iff,inputs_iff,SystemOp.Place]
-    refine exists_congr fun i => and_congr_right fun _ => exists_congr fun xs => and_congr_right fun _ => ?_
-    split
-    · rename_i allowed
-      exact ⟨fun read => ⟨allowed,(Except.ok.inj read).symm⟩,fun h => by rw [h.2]; rfl⟩
-    · rename_i denied
-      constructor
-      · intro bad; cases bad
-      · exact fun h => (denied h.1).elim
+  unfold typedFloating Accepted Open
+  cases tag : FloatFn.ofName? key <;> cases index : s.index dst
+  all_goals try {
+    have absent : ¬ Meaning s key dst args op := mt lookup (by simp [tag,index])
+    simp [tag,index,absent,SystemOp.Place,Header.bind_iff] }
+  rename_i fn i
+  rw [←generic_iff tag index]
+  by_cases opened : openFloating s fn i args <;>
+    simp only [index,tag,SystemOp.Place,Option.some.injEq,Except.ok.injEq,exists_eq_left',
+      Header.bind_iff,opened,Bool.false_eq_true,↓reduceIte,not_true_eq_false,not_false_eq_true,
+      false_and,true_and,false_or,or_false,pure_bind,bind_pure]
+  case neg => exact resolve_iff tag index
+  simp only [inputs_iff]
+  refine exists_congr fun xs => and_congr_right fun _ => ?_
+  split
+  · rename_i allowed
+    exact ⟨fun read => ⟨allowed,(Except.ok.inj read).symm⟩,fun h => by rw [h.2]; rfl⟩
+  · rename_i denied
+    constructor
+    · intro bad; cases bad
+    · exact fun h => (denied h.1).elim
 
 private def role (fn : FloatFn) := if fn.takesLiteral then Role.word else Role.place
 

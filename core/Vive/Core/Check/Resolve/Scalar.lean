@@ -15,32 +15,33 @@ def floatInteger (s : OperandScope) (text : String) : Result (Arg × IntRep) := 
   let some d := ty.intDomain? | throw s!"expected an integer, found {ty.spelling}"
   return (arg,d.rep)
 
-def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
-  if name == "fp.bits" then
+def resolveScalar (d : OperandScope) (fn : FloatFn) (i : Nat) (name : String) (args : List String) : Result Op := do
+  if fn == .bits then
     let [a] := args | throw "fp.bits expects one floating operand"
-    let (i,p) ← d.float a
-    return .scalar (← d.typed dst .word) (.bits p i)
-  let (i,p) ← d.float dst
+    let (j,p) ← d.float a
+    expectTy (d.slot i) .word
+    return .scalar i (.bits p j)
+  let .fp p := (d.slot i).ty | throw s!"'{(d.slot i).name}' must have type f32 or f64"
   let r := fun n => d.typed n (.fp p)
-  let instr ← match name, args with
-    | "fp.from_bits", [a] => pure (.fromBits p (← d.word a))
-    | "fp.from_bits", [a,b] => do
+  let instr ← match fn, args with
+    | .fromBits, [a] => pure (.fromBits p (← d.word a))
+    | .fromBits, [a,b] => do
       let narrow ← d.word a
       let wide ← d.word b
       pure (.fromBits p (if p == .binary32 then narrow else wide))
-    | "fp.of_word", [a] => do
+    | .ofInt, [a] => do
       let (x,r) ← floatInteger d a
       pure (.ofInt p r x)
-    | "fp.convert", [a] => do
+    | .convert, [a] => do
       let (j,q) ← d.float a
       pure (if p == q then .copy j else .convert q p j)
-    | "fp.neg", [a] => pure (.neg p (← r a))
-    | "fp.sqrt", [a] => pure (.sqrt p (← r a))
-    | "fp.add", [a,b] => pure (.binary p .add (← r a) (← r b))
-    | "fp.sub", [a,b] => pure (.binary p .sub (← r a) (← r b))
-    | "fp.mul", [a,b] => pure (.binary p .mul (← r a) (← r b))
-    | "fp.div", [a,b] => pure (.binary p .div (← r a) (← r b))
-    | "fp.fma", [a,b,c] => pure (.fma p (← r a) (← r b) (← r c))
+    | .neg, [a] => pure (.neg p (← r a))
+    | .sqrt, [a] => pure (.sqrt p (← r a))
+    | .add, [a,b] => pure (.binary p .add (← r a) (← r b))
+    | .sub, [a,b] => pure (.binary p .sub (← r a) (← r b))
+    | .mul, [a,b] => pure (.binary p .mul (← r a) (← r b))
+    | .div, [a,b] => pure (.binary p .div (← r a) (← r b))
+    | .fma, [a,b,c] => pure (.fma p (← r a) (← r b) (← r c))
     | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
   return .scalar i instr
 
@@ -54,18 +55,17 @@ def floatInput (d : OperandScope) (fn : FloatFn) (name : String) : Result Arg :=
   else do return .reg (← d.index name)
 
 /-- Conversion and bit extraction can have an open input and a closed result. -/
-def openFloating (d : OperandScope) (name dst : String) (args : List String) : Bool :=
+def openFloating (d : OperandScope) (fn : FloatFn) (i : Nat) (args : List String) : Bool :=
   let parameter := fun i => (d.slot i).ty matches .var _
-  !d.decl.params.isEmpty && ((d.index dst).toOption.any parameter ||
-    (FloatFn.ofName? name).any fun fn => args.head?.any fun n =>
-      (floatInput d fn n).toOption.any fun a => (floatArg a).reg?.any parameter)
+  !d.decl.params.isEmpty && (parameter i || args.head?.any fun n =>
+    (floatInput d fn n).toOption.any fun a => (floatArg a).reg?.any parameter)
 
 /-- Preserve the exact operands and the unresolved precision until the
     caller's type arguments are available. -/
 def typedFloating (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
-  unless openFloating d name dst args do return ← resolveScalar d name dst args
-  let some fn := FloatFn.ofName? name | throw s!"unknown scalar instruction '{name}'"
+  let some fn := FloatFn.ofName? name | throw s!"unknown or malformed scalar instruction '{name}'"
   let i ← d.index dst
+  unless openFloating d fn i args do return ← resolveScalar d fn i name args
   let xs ← args.mapM (floatInput d fn)
   let inputs := xs.map floatArg
   unless fn.accepts (d.slot i).ty (inputs.map (OpenArg.map fun j => (d.slot j).ty)) do

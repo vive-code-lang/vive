@@ -23,20 +23,15 @@ private theorem lane_ : Ensures (Immediate g) (resolveLane d dst op inputs) := b
   unfold resolveLane
   sources
 
-private theorem scalar_ (m : Matched d g) : Ensures (Immediate g) (resolveScalar d name dst inputs) := by
-  scalarCases (apply through m.floating; rintro ⟨i,p⟩ ⟨_,ty⟩)
+private theorem typedFloat_ (m : Matched d g) : Ensures (Immediate g) (typedFloating d name dst inputs) := by
+  apply typedFloating_rule
+  case param => intros; exact True.intro
+  intro fn i _
+  scalarCases
   all_goals sources
   change Requirements.Valid g.records .copy (g.ty i)
-  rw [ty]
+  rw [←m.ty,show (d.slot i).ty = .fp _ by assumption]
   rfl
-
-private theorem typedFloat_ (m : Matched d g) : Ensures (Immediate g) (typedFloating d name dst inputs) := by
-  have concrete := scalar_ (name:=name) (dst:=dst) (inputs:=inputs) m
-  unfold Ensures at concrete ⊢
-  intro op ok
-  rcases typedFloating_cases ok with closed | ⟨_,_,_,_,_,_,rfl⟩
-  · exact concrete _ closed
-  · exact True.intro
 
 private theorem sparse_ : Ensures (Immediate g) (resolveSparseOp rs d words) := by
   opcodeCases resolveSparseOp
@@ -152,7 +147,7 @@ theorem Matched.immediate (m : Matched d g) (lookup : SameLookup p.records g.rec
     Ensures (Immediate g) (resolveOp p d words) := by
   unfold resolveOp
   repeat' first
-    | simp only [pure_bind,bind_pure,integer_,lane_,scalar_ m,typedFloat_ m,normal_ m lookup]
+    | simp only [pure_bind,bind_pure,integer_,lane_,typedFloat_ m,normal_ m lookup]
     | split
     | exact ensures_throw _
   all_goals sources
