@@ -307,7 +307,10 @@ Its `word` argument fixes the instance needed for the read even while
 `U` is unknown. Core checks the selected method bodies when the abstract
 declaration cannot establish that permission. A nominal receiver binding
 can supply it while other type arguments are open if no exact override
-can win.
+can win. An open tuple can also fix the storage and the selected worker
+through every helper. For example, `invoke keep<word,V,V>(x,x)?` can
+use a reader even when `keep<word,i16,u32>` writes the word. With
+`V,W` the writer can still win.
 [Scalar checks](../../core/spec/SPEC.md#literal-and-repeated-scalar-arguments)
 include forwarded positions in unreachable Core instructions. A required
 read can select a finite instance there even if no reachable call selects it.

@@ -1898,6 +1898,13 @@ a binding for `Policy,_` can establish the read while `T` is open if no
 exact override can take precedence. A worker that may overwrite an input
 still needs a distinct writable place.
 
+An open tuple can fix every slot and every forwarded call. For example,
+suppose `keep<T,A,B>` preserves both inputs of type `T` except at
+`<word,i16,u32>`. In `call keep<word,V,V> n n ?`, the inputs are words
+and no substitution for `V` selects the writer. Core can certify the
+read without another caller. With independent parameters `V,W`, that
+writer can win, so the same repeated input is refused.
+
 The scalar check also covers calls in unreachable labeled blocks. If
 a protected input passes through such a call, Core can check its
 selected instance without a reachable caller of the same instance.

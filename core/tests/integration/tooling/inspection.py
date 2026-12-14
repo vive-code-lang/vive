@@ -210,6 +210,14 @@ pub fn hidden
 
 
 def scalar_inputs(path):
+    def check(caller, line, shared, rejected, roles):
+        report = inspect(path, caller, line, shared, rejected)
+        original, = [s["call"] for s in report["sites"] if s.get("call")]
+        yes, no = report["trials"]
+        assert yes["admitted"] and not no["admitted"], report
+        for call in (original, yes["calls"][0]):
+            assert [b["scalarReadOnly"] for b in call["bindings"]] == roles, call
+
     path.write_text("""fn selected(edit a b c:word)
   let hold:word
   move c hold
@@ -226,13 +234,22 @@ bind route<Policy,_> forward
 pub fn observe<U>(edit x y z:word)
   invoke route<Policy,U>(x,y,z)?
 """)
-    report = inspect(path, "observe", "invoke route<Policy,U>(x,y,z)?",
-                     "invoke relay<word>(y,x,x)?", "invoke relay<word>(x,x,y)?")
-    original, = [s["call"] for s in report["sites"] if s.get("call")]
-    shared, written = report["trials"]
-    assert shared["admitted"] and not written["admitted"], report
-    for call in (original, shared["calls"][0]):
-        assert [b["scalarReadOnly"] for b in call["bindings"]] == [False, True, True], call
+    check("observe", "invoke route<Policy,U>(x,y,z)?",
+          "invoke relay<word>(y,x,x)?", "invoke relay<word>(x,x,y)?", [False, True, True])
+
+    # Equal type arguments exclude the writer even across a helper.
+    path.write_text("""fn keep<T,A,B>(edit a b:T)
+  return
+fn write(edit a b:word)
+  a = 19
+bind keep<word,i16,u32> write
+fn relay<A,B>(edit a b:word)
+  invoke keep<word,A,B>(a,b)?
+pub fn via<V,W>(edit x y:word)
+  invoke relay<V,V>(x,y)?
+""")
+    check("via", "invoke relay<V,V>(x,y)?",
+          "invoke relay<V,V>(x,x)?", "invoke relay<V,W>(x,x)?", [True, True])
 
     # Unreachable calls still forward the first two protected scalars.
     # A missing implementation for the third place is independent.
@@ -262,13 +279,25 @@ pub proc via(x y z:word) ok = err =
   return ok
 end
 """)
-    report = inspect(path, "via", "call route<word> x y z ?",
-                     "call route<word> x x z ?", "call route<word> x y y ?")
-    original, = [s["call"] for s in report["sites"] if s.get("call")]
-    shared, missing = report["trials"]
-    assert shared["admitted"] and not missing["admitted"], report
-    for call in (original, shared["calls"][0]):
-        assert [b["scalarReadOnly"] for b in call["bindings"]] == [True, True, False], call
+    check("via", "call route<word> x y z ?",
+          "call route<word> x x z ?", "call route<word> x y y ?", [True, True, False])
+
+    # An unbound method handling the third input leaves the first two alone.
+    path.write_text("""record Policy
+method absent<T>(c:T) ok = err =
+method route<P,T,U>(a b c:word) ok = err =
+proc worker<T,U>(a b c:word) ok = err =
+  call absent<word> c ?
+  return ok
+end
+bind route<Policy,_,_> worker
+pub proc via<V>(x y z:word) ok = err =
+  call route<Policy,word,V> x y z ?
+  return ok
+end
+""")
+    check("via", "call route<Policy,word,V> x y z ?",
+          "call route<Policy,word,V> x x z ?", "call route<Policy,word,V> x y y ?", [True, True, False])
 
 
 def qualified_inputs(root):

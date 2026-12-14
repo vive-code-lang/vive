@@ -106,13 +106,13 @@ private def selectedInputs {p : Checked} (reader : ScalarInputs.Reader p) (targe
   guard (!types.isEmpty || (target.code.any (· matches .step (.call ..) ..) &&
     p.procs.any (!·.decl.params.isEmpty)))
   let site := ProcInstance.mk target.decl.name types
-  let ground := types.all TypeGrowth.isGround
-  let chosen ← if ground then (p.selectMethod site).toOption else
+  let typed := reader.fixedForReads site
+  let chosen ← if typed then (p.selectMethod site).toOption else
     some (AdmissionInstances.callTarget p.methods (.ofList []) site true)
   let q ← if target.decl.name == chosen.name then some target else p.findProc? chosen.name
   -- Without forwarded inputs, substitution only affects which slots
   -- are scalar. Reuse the checked instruction footprints.
-  if ground && !q.code.any (· matches .step (.call ..) ..) then
+  if typed && !q.code.any (· matches .step (.call ..) ..) then
     let bindings := q.decl.params.zip chosen.types
     let args := q.decl.args.map fun s => {s with ty := s.ty.subst bindings}
     let leaf := {q with decl := {q.decl with args}}
@@ -121,9 +121,9 @@ private def selectedInputs {p : Checked} (reader : ScalarInputs.Reader p) (targe
   let bodies := p.instanceReader
   -- With fixed callees, even an open worker can head a concrete call
   -- graph. An empty substitution keeps its own declaration symbolic.
-  let fixed := ground || ((reader.context.val.specializations chosen.name).isEmpty &&
+  let fixed := typed || ((reader.context.val.specializations chosen.name).isEmpty &&
     q.callSites.toOption.any (List.all · (fun (_,ts) => ts.all TypeGrowth.isGround)))
-  let root := if ground then chosen else {chosen with types := []}
+  let root := if typed then chosen else {chosen with types := []}
   let direct := if fixed then (bodies.instancesFrom [root]).toOption.getD [] else []
   -- The scalar checker inspects every instruction. A reachable closure
   -- suffices only when it covers the workers' whole bodies.
@@ -140,7 +140,7 @@ private def selectedInputs {p : Checked} (reader : ScalarInputs.Reader p) (targe
     let bindings := target.decl.params.zip types
     let reads := target.decl.args.zipIdx.filterMap fun (arg,i) =>
       if arg.live && (arg.ty.subst bindings).isScalar then some (site,i) else none
-    let roots := p.methodRoots ++ if ground then [chosen] else []
+    let roots := p.methodRoots ++ if typed then [chosen] else []
     let extra := reader.instancesForReads reads
     -- An unused selection can be missing for one input while another
     -- has a complete preservation path.

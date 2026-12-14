@@ -324,6 +324,9 @@ state **before** that instruction.
 - In each binding, `scalarReadOnly` is `true` when Core verifies that
   the selected worker and its callees preserve this
   [scalar input](../spec/SPEC.md#literal-and-repeated-scalar-arguments).
+  An open argument can still fix the worker. For example, two uses of
+  the same type parameter exclude an override that needs different types
+  at those positions. Check the call's `types` when comparing permissions.
   A write followed by restoration fails this check. `false` means Core
   could not verify preservation. `null` means the place is vacant or its
   type at this call is not a concrete scalar. A logical call still needs

@@ -25,7 +25,13 @@ private def abstractInput (d : Proc) (s : Slot) :=
   s.live && (if s.ty matches .var _ then d.isMethod || !ScalarInputs.scalarType d s.ty
              else d.isMethod && s.ty.isScalar)
 
-/-- A concrete tuple can start instance admission. Helpers and foreign
+/-- Distinct bare parameters only rename the worker's own parameters. -/
+private def narrows (types : List Ty) :=
+  match types with
+  | [] | [.var _] => false
+  | _ => !types.all (· matches .var _) || !allDistinct types
+
+/-- A fixed type argument can start instance admission. Helpers and foreign
     callbacks can forward its type arguments to other procedures. -/
 private def calledGenerics (p : Checked) : Std.HashSet String := Id.run do
   let mut hasRoot := false
@@ -35,7 +41,7 @@ private def calledGenerics (p : Checked) : Std.HashSet String := Id.run do
     let sites := if flow.allReachable then flow.calls else q.unreachableGenerics ++ flow.calls
     for (name,ts) in sites do
       unless ts.isEmpty do
-        hasRoot := hasRoot || q.decl.params.isEmpty || ts.all TypeGrowth.isGround
+        hasRoot := hasRoot || q.decl.params.isEmpty || ts.any TypeGrowth.isGround
         names := names.insert name
   return if hasRoot then names else {}
 
@@ -56,7 +62,35 @@ private def unresolvedRead (p : Checked) :=
     (reader.context.val.find? site.name).any fun target =>
       reader.withInputs target fun allowed => !allowed i
 
-private def groundCall (ts : List Ty) := !ts.isEmpty && ts.all TypeGrowth.isGround
+/-- Open type arguments may leave every slot and selection fixed.
+    An optional alias must also have all its reachable implementations. -/
+def ScalarInputs.Reader.fixedForReads {p : Checked} (reader : ScalarInputs.Reader p)
+    (site : ProcInstance) (growing := deferredIndex fun _ => p.unreachableGrowth) : Bool := Id.run do
+  if site.types.all TypeGrowth.isGround then return true
+  unless narrows site.types do return false
+  let methods := p.methodReader 1
+  let openOverride := fun (i : ProcInstance) =>
+    !i.types.all TypeGrowth.isGround && (methods.lookup i.name).any (·.mayOverride i.types)
+  let select := fun req => do
+    let target ← methods.selectMethod req
+    -- A receiver's alias is also visible to direct calls of its worker.
+    if openOverride req || (target != req && openOverride target) then throw "open override"
+    return target
+  let .ok root := select site | return false
+  unless narrows root.types do return false
+  let closed := root.reachableFrom fun inst => do
+    let some q := reader.context.val.find? inst.name | throw "unknown procedure"
+    if q.decl.isMethod then throw inst.unbound
+    if inst.types.all TypeGrowth.isGround then return ← methods.select (← q.calleesAt inst.types)
+    let bindings := q.decl.params.zip inst.types
+    let fixed := fun (t : Ty) => TypeGrowth.isGround (t.subst bindings)
+    unless q.decl.slots.all (fixed ·.ty) && q.implicitForgets.all (fixed ·.2) do throw "open worker frame"
+    -- Ground unreachable calls are checked by input position below.
+    let openSites := q.unreachableGenerics.filter fun (_,ts) => !ts.all fixed
+    if openSites.any (fun (name,ts) => growing.get.contains (inst.name,⟨name,ts⟩)) then
+      throw "unbounded scalar forwarding"
+    (ProcInstance.atSites (openSites ++ (← q.callSites)) bindings).mapM select
+  return closed.isOk
 
 /-- Open helpers forward through the finite set of written calls. For
     an instance, follow scalar positions across unreachable calls only
@@ -86,7 +120,8 @@ def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.R
       if known.contains site then return []
       let active := (p.methodCallees site reader.context.val.find? methods.select).toOption.getD []
       return required site ++ active.map (·,none)
-    if !site.types.all TypeGrowth.isGround then
+    let typed := if hasUnreachable then reader.fixedForReads site growing else site.types.all TypeGrowth.isGround
+    unless typed do
       match (methods.lookup site.name).map (·.choose site.types ProcedureBindings.fixedReceiver?) with
       | some (MethodChoice.forward worker) => return [(worker,pos)]
       | _ => return (next site.name i).map demand
@@ -102,7 +137,7 @@ def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.R
   let mut roots := []
   for (site,pos) in called.toOption.getD [] do
     let some i := pos | continue
-    if seen.contains site || !groundCall site.types || !needed site i then continue
+    if seen.contains site || site.types.isEmpty || !reader.fixedForReads site growing || !needed site i then continue
     if let .ok target := methods.selectMethod site then
       seen := seen.insert site
       roots := target :: roots
@@ -124,7 +159,8 @@ private def requestedInstances (p : Checked) (earlier : Result (List ProcInstanc
       !known.get.contains (.ofCall name ts (q.decl.params.zip site.types))
   unless (hasUnreachable && prior.any missing) || p.procs.any (fun q => !q.decl.params.isEmpty && q.code.any fun ins =>
     match ins with
-    | .step (.call name ts ..) .. => groundCall ts && !known.get.contains ⟨name,ts⟩ && dependsOnTypes name
+    | .step (.call name ts ..) .. => !ts.isEmpty && reader.fixedForReads ⟨name,ts⟩ &&
+        !known.get.contains ⟨name,ts⟩ && dependsOnTypes name
     | _ => false) do return []
   let reads := p.procs.flatMap fun q => if !hasUnreachable && q.decl.params.isEmpty then [] else readDemands q
   return reader.instancesForReads reads prior known.get hasUnreachable
