@@ -530,6 +530,20 @@ and memory effects in the selected Core bodies. Pass
 
 ## Compare adjacent residents
 
+For structural equality, use [`vector_dedup(edit vec)?`](dedup.vive).
+An owner key is its sequence of words. Even if two adjacent keys occupy
+different allocations, the first resident of the run stays in the vector.
+The later duplicates are released in input order. Capacity stays the
+same. Two equal keys separated by a different key both survive.
+The [owner model](../Vive/Core/Reference/Library/VectorDedup/Owners/Model.lean)
+accounts for the identities of both the retained and released residents.
+From `proofs/lean`, inspect the selected Core instructions, including the
+equality worker, for the [owner client](../bench/vector-dedup/dedup_owners.vive).
+
+```sh
+lake env lean --run tools/CoreLibrary.lean -- --client ../../core/bench/vector-dedup/dedup_owners.vive dedup_owners_run
+```
+
 Open a [comparison scan](vector_dedup_by.vive) with
 `vector_dedup_by(move vec)?`. Empty input returns the vector on refusal.
 `vector_dedup_pair` transfers a decision handle, the later resident and

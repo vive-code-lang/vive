@@ -14,6 +14,7 @@ import Vive.Core.Reference.Library.Collection.Dense.Batch.Rows
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Assign
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Write
 import Vive.Core.Reference.Library.WordVector.Dedup.Reader
+import Vive.Core.Reference.Library.VectorDedup.Owners.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 
 /-! Raw vector operations projected from their sequence
@@ -155,6 +156,12 @@ def resize (w exactGrowth : Bool) :=
 def dedup :=
   project (model "Dedup.spec" "Removes consecutive duplicates (List.eraseReps)" "Always succeeds"
     "Retains the vector capacity and memory" "input length") (scalar 1) WordVector.Dedup.spec WordVector.Dedup.cases_
+def dedupOwners :=
+  rule "Vive.Core.Reference.Library.VectorDedup.Owners.spec"
+    "An owner vector with representable vector and payload lengths"
+    "Keeps the first allocation of each consecutive run of equal word sequences"
+    "Always succeeds" "Retains vector capacity and releases later duplicates in input order"
+    "input residents plus payload words" VectorDedup.Owners.spec VectorDedup.Owners.read?
 def get : Registry
   | "vector_init",[.word] => some init
   | "vector_split_off",[.word] => some splitOff
@@ -186,6 +193,7 @@ def get : Registry
   | "vector_resize_exact",[t] => some (resize (t == .word) true)
   | "vector_resize_copy",[t] => some (resize (t == .word) false)
   | "vector_dedup",[.word] => some dedup
+  | "vector_dedup",[.owner] => some dedupOwners
   | _,_ => none
 end Vector
 end Catalog
