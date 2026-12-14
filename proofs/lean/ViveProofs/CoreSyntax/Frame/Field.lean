@@ -26,17 +26,19 @@ theorem split_typed (valid : Name n) (ty : String) :
   apply (Text.splitOn_iff _ ':').mpr
   simpa using Text.Delimited.more (no_colon valid) ((Text.splitOn_iff ty ':').mp rfl)
 
+private theorem common_type (h : ty = "word" ∨ ty = "vacant") : Storage ty := by
+  refine ⟨.app ty [],.named (Types.atom ?_) ?_ .nil⟩ <;> rcases h with rfl | rfl <;>
+    simp [Name,Grammar.Lexical.Name,Grammar.Lexical.Initial,Grammar.Lexical.Subsequent,Types.Regular]
+
 private theorem typed_field (hit : annotation? s = some (raw,ty)) :
     parse s = .ok f ↔ Name raw ∧ Storage ty ∧ f = ⟨raw,declared ty⟩ := by
-  by_cases vacant : ty = "vacant"
-  · subst ty
-    have allowed : Storage "vacant" := by
-      have valid : Name "vacant" := by
-        simp [Name,Grammar.Lexical.Name,Grammar.Lexical.Initial,Grammar.Lexical.Subsequent]
-      exact ⟨.app "vacant" [],.named (Types.atom valid) (by simp [Types.Regular]) .nil⟩
-    simp [parse,hit,identifier_iff,bind_iff,allowed,declared,pure,Except.pure,and_assoc]
-    exact fun _ => eq_comm
-  simp [parse,vacant,hit,identifier_iff,bind_iff,Types.read_iff,Storage,declared,pure,Except.pure,and_assoc]
+  by_cases plain : ty = "word" ∨ ty = "vacant"
+  · have ok := common_type plain
+    rcases plain with rfl | rfl <;>
+      simp [parse,hit,identifier_iff,bind_iff,ok,declared,pure,Except.pure,and_assoc] <;>
+      exact fun _ => eq_comm
+  simp only [not_or] at plain
+  simp [parse,plain.1,plain.2,hit,identifier_iff,bind_iff,Types.read_iff,Storage,declared,pure,Except.pure,and_assoc]
   exact fun _ _ _ => eq_comm
 
 theorem parse_iff : parse token = .ok f ↔ Spells token f := by

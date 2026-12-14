@@ -14,6 +14,7 @@ def parse (token : String) : Result Field := do
   let some (raw,ty) := Source.annotation? token
     | throw s!"frame field '{token}' needs a type. Use :vacant for an untyped slot."
   let name ← identifier raw
+  if ty == "word" then return ⟨name,some "word"⟩
   if ty == "vacant" then return ⟨name,none⟩
   let _ ← Core.TypeExpr.read ty
   return ⟨name,some ty⟩
