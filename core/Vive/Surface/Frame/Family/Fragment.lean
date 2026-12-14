@@ -315,10 +315,42 @@ def render (rs : Array ExpandedRow) (order : Option (Array (Placement rs.size)))
 
 end Body
 
+/-- Projection reads the rows as source. Give the marked identifiers a
+    common fresh suffix if a literal uses their prefix. Recording just
+    the insertions preserves the authored columns of every operand. -/
+private def projected (rows : Array ExpandedRow) : Array ExpandedRow := Id.run do
+  let mut next := 0
+  let mut edits := #[]
+  for i in [:rows.size] do
+    let r := rows[i]!
+    unless r.text.contains privateStem.front do continue
+    let mut positions := #[]
+    let .ok ts := lex "" r.text 1 | continue
+    for t in ts do
+      unless t.text.startsWith privateStem do continue
+      if let some m := r.origin.privateMark? t.column t.text then
+        positions := positions.push (t.column - 1 + m.width)
+      else next := max next ((t.text.splitOn "_").getLast!.toNat?.getD 0 + 1)
+    if !positions.isEmpty then edits := edits.push (i,positions)
+  if next == 0 then return rows
+  let suffix := "_" ++ toString next
+  let mut out := rows
+  for (i,positions) in edits do
+    let src := rows[i]!
+    let mut row := {src with text := ""}
+    let mut start := 0
+    for stop in positions do
+      row := {row with text := row.text ++ (src.text.drop start).take (stop-start)}
+      row := row.replace 0 suffix
+      start := stop
+    out := out.set! i {row with text := row.text ++ src.text.drop start}
+  return out
+
 def finish (path : String) (p : FamilyPass.Prepared) (statements := true) : Except String (Option Expansion) := do
   let (out,tree) ← Body.read path p statements
   if !out.expanded then return none
   let order ← Body.place path out.rows tree
-  return some (Expansion.pack (Body.render out.rows order))
+  let rows := Body.render out.rows order
+  return some (Expansion.pack (if statements then rows else projected rows))
 
 end Vive.Surface.Frame.FamilyFragment

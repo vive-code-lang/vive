@@ -51,18 +51,23 @@
      let stop := Rows.endIndented slice.str r.after
 --- a/core/Vive/Surface/Frame/Family/Projection.lean
 +++ b/core/Vive/Surface/Frame/Family/Projection.lean
-@@ -155,4 +155,14 @@
+@@ -155,4 +155,19 @@
    let some source ← FamilyFragment.finish path prepared | return #[row]
    let lines := (source.source.splitOn "\n").toArray
-+  if grouped then
-+    for (text,i) in lines.zipIdx do
-+      let some site := source.sites[i]? | continue
-+      let some file := site.file | continue
-+      let .ok ts := lex file text site.number | continue
-+      for j in [:ts.size] do
-+        let t := ts[j]!
-+        if (Codes.codeAt? t.text ts j).isSome then
-+          dbg_trace (selectionRead file {t with column := site.column t.column} (some 0))
-+          pure ()
++  let mut stop := 0
++  for (text,i) in lines.zipIdx do
++    let selector := FamilyDirective.control? text.toSubstring.trimLeft == some "for"
++    if selector then stop := ((StaticBlock.header path lines i).toOption.map Prod.snd).getD 0
++    let some site := source.sites[i]? | continue
++    let some file := site.file | continue
++    let .ok ts := lex file text site.number | continue
++    let first := if selector then (ts.findIdx? (·.text == "in")).getD ts.size + 1 else 0
++    for j in [:ts.size] do
++      let t := ts[j]!
++      let book := i < stop && j >= first && ((codes.group? t.text).isSome || (codes.namedRows? t.text).isSome)
++      if book || (grouped && (Codes.codeAt? t.text ts j).isSome) then
++        let (_,owner,row,col) := ((site.argumentSites []).lookup (t.column-1)).getD (false,file,site.number,site.column t.column)
++        dbg_trace (selectionRead owner {t with line := row,column := col} (some 0))
++        pure ()
    let members_ ← (emit grouped codes path lines {} 2 (bodyRows lines 1) #[]).mapError (source.locateError (some path))
    return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}

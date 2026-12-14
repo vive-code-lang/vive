@@ -53,7 +53,9 @@ private theorem placed_member (hit : x ∈ placed scope rows) :
   unfold InstanceScope.locate
   cases scope.source? with
   | none => exact ⟨fun _ => rfl,rfl,rfl,rfl⟩
-  | some _ => exact ⟨by simp,rfl,rfl,rfl⟩
+  | some entry =>
+    obtain ⟨author,lines⟩ := entry
+    cases author <;> exact ⟨by simp,rfl,rfl,rfl⟩
 
 def Captured (grouped active : Bool) (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
   ∃ row ∈ before, ∃ env margin, P env ∧ margin ≤ indent row ∧

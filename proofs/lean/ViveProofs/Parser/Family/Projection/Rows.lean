@@ -154,17 +154,17 @@ private theorem choose (p : Bool) (a b : Except String α) (k : α → Except St
 private theorem indexed (env : InstanceScope) (f : Family) lines
     (k : Array ExpandedRow → InstanceScope → Except String (Array ExpandedRow)) (out : Array ExpandedRow) :
     let render := fun acc row => k acc ((env.plan f lines).select row)
-    (if env.source?.isNone then f.rows.foldlM (fun acc row => render acc (row,0)) out
+    let shared := match f.sites with | .common _ => true | _ => env.source?.isNone
+    (if shared then f.rows.foldlM (fun acc row => render acc (row,0)) out
       else f.rows.zipIdx.foldlM render out) = f.rows.zipIdx.foldlM render out := by
   dsimp only
-  cases owner : env.source? with
-  | some _ => rfl
-  | none =>
+  cases kind : f.sites <;> cases owner : env.source? <;> try rfl
+  all_goals
     simp only [Option.isNone_none,↓reduceIte,←Array.foldlM_toList,Array.toList_zipIdx]
     conv => lhs; rw [←List.zipIdx_map_fst 0 f.rows.toList,List.foldlM_map]
     congr 1
     funext acc row
-    simp [InstanceScope.plan, FamilyOutput.RowSelection.select,owner]
+    simp [InstanceScope.plan, FamilyOutput.RowSelection.select,owner,kind]
 
 private theorem copies (go : ∀ env acc out, emit grouped codes path lines sites env m body acc = .ok out →
     ∃ ys, Rows grouped codes path lines sites env none m body ys ∧ out.toList = acc.toList ++ ys)
@@ -233,7 +233,7 @@ theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .
             dsimp only at h
             rw [choose] at h
             obtain ⟨mid,all,more⟩ := bind_ok h
-            rw [indexed env f lines (fun acc scope => emit grouped codes path lines sites scope (indent first) (first::body) acc),
+            erw [indexed env f lines (fun acc scope => emit grouped codes path lines sites scope (indent first) (first::body) acc),
               ←Array.foldlM_toList,Array.toList_zipIdx] at all
             obtain ⟨xs,each,a⟩ := copies (fun _ _ _ h =>
               emitted h (fun y mem => inside y (List.mem_append_left _ mem))) all

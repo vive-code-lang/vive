@@ -203,12 +203,15 @@ def RowOrigin.literal? (o : RowOrigin) :=
 /-- The lexical module of a token at its first column. A literal or
     private declaration uses its provider. An argument retains the module that supplied
     it, with none denoting the instantiating file. -/
-def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
-  Replacement.lookup o.changes (column-1) o.literal? fun first width offset => do
+def RowOrigin.ownerAt? (o : RowOrigin) (column : Nat) (literal : Option ModuleSite) : Option ModuleSite :=
+  Replacement.lookup o.changes (column-1) literal fun first width offset => do
     let row ← o.fragment
     let entry ← row.keys.find? ((row.source.drop first).take width)
-    if entry.declared then o.literal?
+    if entry.declared then literal
     else entry.modules.lookup offset
+
+@[inline] def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
+  o.ownerAt? column o.literal?
 
 def sameScope (sites : Array RowOrigin) (a b : Site) : Bool :=
   let key := fun (site : Site) =>

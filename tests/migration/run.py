@@ -445,10 +445,16 @@ def code_columns(work, draft, vive):
     src.write_text("""import palette.vive
 codes Order = A B
 codes Ink = Red=5
+codes Tint = Red=8
 instantiate Palette Colors
+static codes Tags
+  expand Labels()
+end
 static codes Marks columns color:u8
   expand Shade Warm
-fn main():word => 100 * Colors::First.rank + 10 * Colors::First.color + Marks::Warm.color
+fn main():word
+  guard Tags::Red_0 == 5 && Tags::Red_1 == 18
+  return 100 * Colors::First.rank + 10 * Colors::First.color + Marks::Warm.color
 """)
     # Draft native build emits a duplicate Colors_rank worker. Reference reads the caller's B=1.
     old = draft / "core/.lake/build/bin/surfaceCompiler"

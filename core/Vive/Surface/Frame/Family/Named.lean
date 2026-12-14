@@ -104,7 +104,12 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
       let value := stem ++ toString i
       let spelling? := if active.statements then some (Family.unbraced key) else none
       let entry := {marks := [(0,{width := value.length,spelling?})],declared := active.statements : LocalKey}
-      (bindings.insert key value, keys.insert key entry)
+      let env := bindings.insert key value
+      let local_ := keys.insert key entry
+      if active.statements then (env,local_) else
+        -- Projection substitutes the value later, including inside names.
+        let hole := "{" ++ Family.unbraced key ++ "}"
+        (env.insert hole ("{" ++ value ++ "}"),local_.insert hole {marks := [(1,{width := value.length})]})
     let parent := active.privateRoots
     let privateRoots := Thunk.mk fun _ =>
       names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get

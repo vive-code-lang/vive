@@ -7,8 +7,8 @@ import ViveProofs.Parser.Family.Scope.Order
     come from the selected collection. Binding its ordered fields
     shadows inherited names without reinterpreting the values. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (StaticBlock ModuleSite RowSites)
-open Vive.Surface.Frame.FamilyOutput (InstanceScope RowSelection)
+open Vive.Surface.Frame (StaticBlock RowSites)
+open Vive.Surface.Frame.FamilyOutput (InstanceScope RowAuthor RowSelection)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
 open Std (HashMap)
@@ -29,7 +29,7 @@ theorem lookup (b : StaticBlock) (parent : InstanceScope) (row : Array String ×
   obtain ⟨k,w⟩ := x
   by_cases eq : k = key <;> simp [Scope.Prefer,Scope.Empty,HashMap.getElem?_insert,eq]
 
-private theorem uniform (s : InstanceScope) (file : ModuleSite) (lines : Array String)
+private theorem uniform (s : InstanceScope) (file : RowAuthor) (lines : Array String)
     (sites : RowSites) (names values : List String) (width : names.length = values.length) :
     s.rowKeys file lines none sites ((names.zip names).filter (·.1 != "_")) =
     s.rowKeys file lines none sites ((names.zip values).filter (·.1 != "_")) := by
@@ -66,6 +66,24 @@ theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × N
       p.rowKeys file lines b.family.argument? (sites[row.2]?.getD {}) (fields b row.1) := by
   simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,cells]
   rfl
+
+/-- A protected argument without a module cannot fall through to an
+    outer bare name, even after binding other fields of the row. -/
+theorem protected_key (scope : InstanceScope) (owner : RowAuthor) (sites : RowSites)
+    (hole : key.front = '{') (fresh : ∀ p ∈ rest, p.1 ≠ key)
+    (caller : sites[key]?.bind (scope.input? owner lines arg? value) = none) :
+    (scope.rowKeys owner lines arg? sites (prior ++ (key,value)::rest)).find? key = some {} := by
+  have hit : (scope.rowKeys owner lines arg? sites (prior ++ (key,value)::rest))[key]? = some {} := by
+    unfold InstanceScope.rowKeys
+    rw [List.foldl_append,List.foldl_cons]
+    apply List.foldlRecOn (motive := fun (keys : Vive.Surface.Frame.LocalKeys) => keys[key]? = some {})
+    · simp [hole,caller]
+    · rintro keys kept ⟨label,v⟩ mem
+      have different : label ≠ key := fresh _ mem
+      dsimp only
+      split <;> try split
+      all_goals simp [Std.HashMap.getElem?_insert,Std.HashMap.getElem?_erase,different,kept]
+  simp [Vive.Surface.Frame.LocalKeys.find?,hit]
 
 end Composed
 

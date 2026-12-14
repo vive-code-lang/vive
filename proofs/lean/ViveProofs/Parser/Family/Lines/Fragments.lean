@@ -26,7 +26,7 @@ open Vive.Surface.Frame in
 private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bindings) (n : Nat) (a : FamilyFragment.Active) :
     Environment (u.scoped n a).bindings := by
   intro key value bound
-  rcases Fragment.scoped_binding bound with original | ⟨i,_,rfl,_⟩
+  rcases Fragment.scoped_binding bound with original | ⟨i,_,_,mode⟩
   · exact h _ _ original
   have nums : Written ((n :: a.root :: a.parents.map Prod.snd).map toString) := by
     intro _ hit
@@ -34,7 +34,10 @@ private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bi
     exact number j
   have stem := ((by decide : Single privateStem).append (nums.join (by decide : Single "_"))).append
     (by decide : Single "_")
-  exact stem.append (number i)
+  have addr : Single (Fragment.localValue n a i) := stem.append (number i)
+  rcases mode with ⟨_,rfl,_⟩ | ⟨_,_,rfl,_⟩
+  · exact addr
+  · exact ((by decide : Single "{").append addr).append (by decide : Single "}")
 
 open Vive.Surface.Frame.FamilyFragment in
 private theorem captured_text (r : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture) :

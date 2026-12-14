@@ -10,53 +10,66 @@ namespace Vive.Surface.Frame.FamilyOutput
 
 abbrev Buffer := Array ExpandedRow
 
+/-- Declarations have a single provider. Expanded fragment operands
+    can each have their own provider, even on the same physical row. -/
+inductive RowAuthor where
+  | declaration (owner : ModuleSite)
+  | fragment (sites : Array RowOrigin)
+
+@[inline] def RowAuthor.at? (author : RowAuthor) (site : Site) : Option ModuleSite :=
+  match author with
+  | .declaration owner => some owner
+  | .fragment sites => sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn)
+
 /-- The next selector reads the enclosing bindings in these physical
     rows. A literal name belongs to its provider. A substituted name
     inherits the lexical origin of the operand, even if spelled alike. -/
 structure InstanceScope where
   values : Substitution.Bindings := {}
   keys : LocalKeys := {}
-  source? : Option (ModuleSite × Array String) := none
+  source? : Option (RowAuthor × Array String) := none
 
 def InstanceScope.ofUse (u : DeclarationFamily.Use) (line : Nat) : InstanceScope :=
-  ⟨u.bindings,u.keys,some ({file := u.family.file,instance? := some line},u.family.body)⟩
+  ⟨u.bindings,u.keys,some (.declaration {file := u.family.file,instance? := some line},u.family.body)⟩
 
 @[inline] def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
   {s with values := s.values.insert key value, keys := s.keys.erase key}
 
-private def InstanceScope.authored? (s : InstanceScope) (owner : ModuleSite) (lines : Array String)
-    (site : Site) : Option LocalKey :=
-  let src := lines[site.sourceLine-1]!
-  let start := (src.toSubstring.drop (site.sourceColumn-1)).startPos
-  let part := Substitution.step src s.values start .bare
-  if part.value?.isSome then s.keys.find? (src.extract start part.stop)
-  else some {modules := [(0,owner)]}
+private def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
+    (site : Site) : Option LocalKey := Id.run do
+  unless s.values.isEmpty do
+    let src := lines[site.sourceLine-1]!
+    let start := (src.toSubstring.drop (site.sourceColumn-1)).startPos
+    let part := Substitution.step src s.values start .bare
+    if part.value?.isSome then return s.keys.find? (src.extract start part.stop)
+  return (owner.at? site).map fun src => {modules := [(0,src)]}
 
-def InstanceScope.input? (s : InstanceScope) (owner : ModuleSite) (lines : Array String)
+def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
     (argument? : Option String) (value : String) (site : Site) : Option LocalKey :=
   if let some name := argument? then
     (s.keys.find? name).map (·.slice (site.sourceColumn-1) value.length)
   else s.authored? owner lines site
 
 /-- Identify the owner of each selector before substituting its name. -/
-def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
+@[inline] def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
   {codes with definition? := fun site => do
     let (owner,lines) ← env.source?
     let role ← env.authored? owner lines site
     let src ← role.modules.lookup 0
     codes.declaration? src.file}
 
-def InstanceScope.rowKeys (s : InstanceScope) (file : ModuleSite) (lines : Array String)
+def InstanceScope.rowKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
     (arg? : Option String) (sites : RowSites) (terms : List (String × String)) : LocalKeys :=
   terms.foldl (fun keys (k,v) =>
     match sites[k]?.bind (s.input? file lines arg? v) with
     | some role => keys.insert k role
-    | none => keys.erase k) s.keys
+    -- An explicit inner key must not inherit the bare outer key’s owner.
+    | none => if k.front == '{' then keys.insert k {} else keys.erase k) s.keys
 
 structure RowSelection where
   scope : InstanceScope
   family : Family
-  source? : Option (ModuleSite × Array String)
+  source? : Option (RowAuthor × Array String)
 
 /-- Catalog roles ignore the cell values. Bind their field names once,
     skipping placeholders and shadowing inherited keys as for any row. -/
@@ -80,12 +93,16 @@ def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) :=
 
 def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
   let fragment := if s.keys.isEmpty then none else some {source:=src, keys:=s.keys : LocalRow}
-  {r with origin := {r.origin with file := some path, fragment, instance? := s.source?.bind (·.1.instance?)}}
+  let instance? := match s.source? with | some (.declaration d,_) => d.instance? | _ => none
+  {r with origin := {r.origin with file := some path, fragment, instance?}}
 
 @[inline] def InstanceScope.locate (scope : InstanceScope) (r : ExpandedRow) :=
   match scope.source? with
+  | some (.declaration file,lines) => scope.record file.file lines[r.origin.number-1]! r
+  | some (.fragment _,_) =>
+    let fragment := r.origin.fragment.map fun (entry : LocalRow) => {entry with keys := scope.keys}
+    {r with origin := {r.origin with fragment}}
   | none => r
-  | some (file,lines) => scope.record file.file lines[r.origin.number-1]! r
 
 def beginFamily (line : Nat) (f : DeclarationFamily) : ExpandedRow :=
   ⟨"namespace",{number := line, boundary := .family f.arithmetic f.definitionId f.roles}⟩

@@ -2347,7 +2347,11 @@ The choice introduces no runtime branch or storage.
 
 To reuse a row pattern, invoke a fragment with `expand` and indent
 its inputs underneath. The fragment receives the rows at its `..body`
-splice after the enclosing selector binds its names. [Generate rows with a shared prefix and suffix](../core/design/packages.md#derive-a-lookup-from-several-code-families)
+splice after the enclosing selector binds its names. In a fragment,
+`static for i, book in [Private supplied]` keeps each catalog’s scope.
+Nest `static for key n in book` to read its entries. A name like
+`{key}_{i}` uses the selected key and the outer row number.
+[Generate rows with a shared prefix and suffix](../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
 <a id="use-local-names-for-related-types"></a>
 <a id="select-calls-from-a-procedure-family"></a>

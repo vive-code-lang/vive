@@ -545,7 +545,10 @@ def generated_columns(work):
     source = """codes Ink = Red=2 Blue=5
 codes Kind = Low=8 High=9
 fragment Pair(syntax Source)
-  (Red Blue) Ink::Red Source::Blue
+  static for book in [Ink]
+    static for {book} in [Source]
+      (Red Blue) book::Red {book}::Blue
+      Solo book::Red {book}::Blue
 pub family Swatch Name Book
   variant Kind = Low | High derive copy forget
   pub codes Name columns left:u8<Ink>=.. right:u8<Book> first:u8=Ink::Red next:u8=Book::Red kind:u8<Kind>
@@ -561,6 +564,7 @@ static for (name,l,r,a,b,k) in Shade
   fn cost_{name}():word => l + r + a + b + k
 pub fn selected() -> size runtime staticValue pair:word
   colors := Pairs::Red.source * 100 + Pairs::Blue.arg
+  guard Pairs::Solo.source * 100 + Pairs::Solo.arg == colors
   return sizeof<u8[Shade::Blue.left]>(), Shade::Red.next, cost_Blue()?, colors
 """, lib.name)
     assert invoke(app, "run", "--entry", "selected")["result"] == [5, 10, 29, 211]

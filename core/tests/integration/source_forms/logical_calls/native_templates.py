@@ -853,10 +853,12 @@ pub family Build(name, entries, tags, defaults=Rows)
     static for key n in names
       static extra := Signal::{key} + tags::{key}
       fn {name}_{i}_{key}():word => n + extra
-pub fragment Derive syntax tags
-  static for key n in Rows
-    static value := n + Signal::{key} + tags::{key}
-    {key}=value
+codes vvlocal_7_1_0 = Stride=100
+pub fragment Derive(syntax entries, syntax tags, syntax defaults=Rows)
+  static for i, names in [defaults entries]
+    static for key n in names
+      static value := vvlocal_7_1_0::Stride * i + n + Signal::{key} + tags::{key}
+      {key}_{i}=value
 """)
         fn = self.export("""import book (Build, Derive)
 static table Rows
@@ -864,12 +866,13 @@ static table Rows
 codes Signal = A=1 B=2 C=3
 instantiate Build(weight, Rows, Signal)
 static codes Derived
-  expand Derive(Signal)
+  expand Derive(Rows, Signal)
 pub fn caller() -> literal supplied defaulted:word
   a := weight_0_A() + weight_0_B()
   b := weight_1_A() + weight_1_B()
   c := weight_2_A() + weight_2_B()
-  guard Derived::A == weight_0_A() && Derived::B == weight_0_B()
+  guard Derived::A_0 == weight_0_A() && Derived::B_0 == weight_0_B()
+  guard Derived::A_1 == 100 + weight_1_A() && Derived::B_1 == 100 + weight_1_B()
   return a, b, c
 """, [])
         self.assertEqual(observe(fn), (31, 30, 31))

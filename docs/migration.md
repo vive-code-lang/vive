@@ -103,8 +103,10 @@ Migration passes that catalog to the template. In the
 [palette example](../tests/migration/palette.vive491), `Palette` takes
 `Order` for its `rank:u8<Order>` column and `Ink` for `Ink::Red`.
 `Shade` takes `Ink` and passes it to `Mark`, which contributes the
-`Ink::Red` cell to `static codes`. A literal catalog name resolves
-where it was written.
+`Ink::Red` cell to `static codes`. `Labels` takes the caller’s `Ink` and
+`Tint` and forwards them to `CellNames`. The nested loop emits `Red_0`
+and `Red_1`. Pass a catalog as an argument to select it in the caller’s
+file. Literals and defaults resolve where written.
 
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a

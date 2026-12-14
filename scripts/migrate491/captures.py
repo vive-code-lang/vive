@@ -859,7 +859,10 @@ def rewrite(files, sdk=()):
                 names = set(chain.from_iterable(selector["rows"])) if selector["rows"] else words[site]
                 fragment.worker_rows.append((names, src, token.start, selector["rows"]))
         _member_defaults(src, fragments, scopes)
-    selections = _syntax_reads(files, scopes, words, rows, families, braces)
+    # A projected selector forwarded by several fragments can originate in
+    # a parameter default on the first fragment's header.
+    defaults = {site: f.default_names for site, f in fragments.items()}
+    selections = _syntax_reads(files, fragments | scopes, defaults | words, rows, families, braces)
     _family_calls(foreign, selections, families, rows, braces)
     for src in files.values():
         for pos, (_, name) in src.trace("member_shadows"):

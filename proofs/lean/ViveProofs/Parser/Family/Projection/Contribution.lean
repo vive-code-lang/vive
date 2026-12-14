@@ -25,10 +25,25 @@ theorem physical_member (h : row ∈ bodyRows lines 1 sources) :
   cases eq
   simp [Nat.add_comm]
 
+/-- The first selector retains the same owner as in the fragment's physical
+    rows. Later selections can also inherit keys from the enclosing row. -/
+theorem fragment_selector (codes : Codes) (src : Vive.Surface.Frame.Expansion) (lines : Array String) (t : Vive.Surface.Site) :
+    let s : FamilyOutput.InstanceScope := {source? := some (.fragment src.sites,lines)}
+    (s.codes {codes with fragmentSites := src.sites}).definition? t = (fragmentScope codes src).definition? t := by
+  let owners := src.sites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)
+  change ((owners.map (fun d => {modules:=[(0,d)] : LocalKey})).bind fun role =>
+    (role.modules.lookup 0).bind (fun owner => codes.declaration? owner.file)) =
+    (owners.bind fun owner => (owner.instance?.bind (({} : Std.HashMap Nat Vive.Source.FileExports)[·]?)) <|>
+       codes.declaration? owner.file)
+  cases owners with
+  | none => rfl
+  | some owner => cases h : owner.instance? <;> simp [h,List.lookup]
+
 def FragmentPiece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
   r = parent ∨ ∃ src : Vive.Surface.Frame.Expansion, ∃ ys : List ExpandedRow,
     let rows := bodyRows (physical src.source) 1 src.sites
-    Rows grouped (fragmentScope codes src) path (physical src.source) (continuations rows) {} none 2 rows ys ∧
+    let scope : FamilyOutput.InstanceScope := {source? := some (.fragment src.sites,physical src.source)}
+    Rows grouped {codes with fragmentSites := src.sites} path (physical src.source) (continuations rows) scope none 2 rows ys ∧
     ∃ y ∈ ys, r = contributed grouped src.sites parent.origin.number y
 
 theorem piece (h : contribution grouped path fs codes move parent body = .ok rs) (mem : r ∈ rs.toList) :

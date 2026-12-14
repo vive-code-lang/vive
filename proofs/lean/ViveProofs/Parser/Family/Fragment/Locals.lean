@@ -16,15 +16,32 @@ def localValue (first : Nat) (active : Active) (i : Nat) :=
   privateStem ++ String.intercalate "_" ((first :: active.root :: active.parents.map Prod.snd).map toString) ++ "_" ++ toString i
 
 def LocalBinding (u : Use) (first : Nat) (active : Active) (key value : String) (keys : LocalKeys) :=
-  ∃ i, (key,i) ∈ u.privateKeys.toList.zipIdx ∧ value = localValue first active i ∧
-    let spelling? := if active.statements then some (Family.unbraced key) else none
-    keys[key]? = some {marks := [(0,{width := value.length,spelling?})],declared := active.statements}
+  ∃ i name, (name,i) ∈ u.privateKeys.toList.zipIdx ∧
+    let addr := localValue first active i
+    let spelling? := if active.statements then some (Family.unbraced name) else none
+    (key = name ∧ value = addr ∧
+      keys[key]? = some {marks := [(0,{width := addr.length,spelling?})],declared := active.statements}) ∨
+    (active.statements = false ∧ key = "{" ++ Family.unbraced name ++ "}" ∧ value = "{" ++ addr ++ "}" ∧
+      keys[key]? = some {marks := [(1,{width := addr.length})]})
 
-/-- An added binding comes from a declared local and marks exactly its full spelling. -/
+/-- A new binding addresses a declared local. Its marker covers the
+    complete identifier, with any projection braces kept outside it. -/
 theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]? = some v) :
     u.bindings[key]? = some v ∨ LocalBinding u first active key v (u.scoped first active).keys := by
   let issued := fun (pair : Substitution.Bindings × LocalKeys) =>
     pair.1[key]? = some v → u.bindings[key]? = some v ∨ LocalBinding u first active key v pair.2
+  have put {env : Substitution.Bindings} {keys : LocalKeys} {name value mark} (known : issued (env,keys))
+      (added : LocalBinding u first active name value (keys.insert name mark)) :
+      issued (env.insert name value, keys.insert name mark) := by
+    intro hit
+    rw [Std.HashMap.getElem?_insert] at hit
+    split at hit
+    · rename_i same
+      cases beq_iff_eq.mp same
+      cases Option.some.inj hit
+      exact .inr added
+    · rename_i different
+      simpa only [LocalBinding,Std.HashMap.getElem?_insert,if_neg different] using known hit
   have original : issued (u.bindings,u.keys) := .inl
   revert bound
   unfold Use.scoped
@@ -32,18 +49,19 @@ theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]?
   split
   · exact original
   · refine List.foldlRecOn (motive := issued) _ _ original ?_
-    rintro ⟨env,keys⟩ earlier ⟨label,i⟩ hit eq
-    dsimp only at eq
-    rw [Std.HashMap.getElem?_insert] at eq
-    split at eq
-    · rename_i same
-      cases beq_iff_eq.mp same
-      cases Option.some.inj eq
-      exact .inr ⟨i,hit,rfl,by simp⟩
-    · rename_i different
-      rcases earlier eq with kept | ⟨j,mem,issued,mark⟩
-      · exact .inl kept
-      · exact .inr ⟨j,mem,issued,by simpa [Std.HashMap.getElem?_insert, different] using mark⟩
+    rintro ⟨env,keys⟩ earlier ⟨label,i⟩ hit
+    let value := localValue first active i
+    let spelling? := if active.statements then some (Family.unbraced label) else none
+    let added := keys.insert label {marks := [(0,{width := value.length,spelling?})],declared := active.statements}
+    have raw : issued (env.insert label value,added) := put earlier ⟨i,label,hit,.inl ⟨rfl,rfl,by simp [value,spelling?]⟩⟩
+    let hole := "{" ++ Family.unbraced label ++ "}"
+    change issued (if active.statements then (env.insert label value,added) else
+      ((env.insert label value).insert hole ("{" ++ value ++ "}"),added.insert hole {marks:= [(1,{width:=value.length})]}))
+    split
+    · exact raw
+    · rename_i projection
+      apply put raw
+      exact ⟨i,label,hit,.inr ⟨by simpa using projection,rfl,rfl,by simp [value,hole]⟩⟩
 
 private theorem delimiter (n : Nat) : '_' ∉ (toString n).toList := by
   intro h

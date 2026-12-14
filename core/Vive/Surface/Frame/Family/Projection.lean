@@ -88,9 +88,12 @@ def memberLine (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : 
   else ⟨row.origin.number,tupleParts (row::more),none,1⟩
 
 def cellSites (scope : InstanceScope) (sites : Array RowOrigin) (rows : List ExpandedRow) :=
-  if scope.source?.isSome then FamilyColumns.sources rows fun r col => (scope.locate r).origin.owner? col
-  else if sites.isEmpty then .source
-  else FamilyColumns.sources rows fun r col => sites[r.origin.number-1]?.bind (·.owner? (r.origin.column col))
+  match scope.source? with
+  | some (.declaration _,_) => FamilyColumns.sources rows fun r col => (scope.locate r).origin.owner? col
+  | _ =>
+    if sites.isEmpty then .source else FamilyColumns.sources rows fun r col =>
+      let o := (scope.locate r).origin
+      o.ownerAt? col (sites[o.number-1]?.bind (·.owner? (o.column col)))
 
 /-- Share a member's cells after substituting each physical operand.
     A literal table retains its tuple. Both use the first row's site. -/
@@ -210,9 +213,10 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let child := indent first
     let plan := scope.plan f lines
-    /- Only providers carry cell-specific selector roles. -/
+    /- Only explicit lists carry per-cell selector roles. -/
     let render := fun acc row => emit grouped codes path lines sites (plan.select row) child body acc none read
-    let out ← if scope.source?.isNone then f.rows.foldlM (fun acc row => render acc (row,0)) out
+    let shared := match f.sites with | .common _ => true | _ => scope.source?.isNone
+    let out ← if shared then f.rows.foldlM (fun acc row => render acc (row,0)) out
       else f.rows.zipIdx.foldlM render out
     emit grouped codes path lines sites scope margin next out test read
 partial_fixpoint
@@ -229,8 +233,7 @@ def bodyRows (lines : Array String) (first : Nat) (sources : Array RowOrigin := 
 def fragmentScope (codes : Codes) (source : Expansion)
     (instances : Std.HashMap Nat Source.FileExports := {}) : Codes :=
   {codes with fragmentSites := source.sites, definition? := fun t => do
-    let row ← source.sites[t.sourceLine-1]?
-    let owner ← row.owner? t.sourceColumn
+    let owner ← (FamilyOutput.RowAuthor.fragment source.sites).at? t
     owner.instance?.bind (instances[·]?) <|> codes.declaration? owner.file}
 
 /-- Resolve one contribution after substituting its enclosing loop. Project
@@ -248,7 +251,8 @@ def contribution (grouped : Bool) (path : String) (families : TemplateScope) (co
   let lines := Source.Rows.fields source.source
   let rows := bodyRows lines 1 source.sites
   let read := (headers path lines 0 lines.size).read
-  let members_ ← (emit grouped (fragmentScope codes source) path lines (continuations rows) {} 2 rows #[] none read).mapError
+  let scope : InstanceScope := {source? := some (.fragment source.sites,lines)}
+  let members_ ← (emit grouped {codes with fragmentSites := source.sites} path lines (continuations rows) scope 2 rows #[] none read).mapError
     (source.locateError (some path))
   return members_.map (contributed grouped source.sites row.origin.number)
 
@@ -337,7 +341,9 @@ def published (raw : List String) (exported : Bool) :=
 def bindColumns (scope : InstanceScope) (schema : ExpandedRow) :=
   if scope.values.isEmpty then schema else
   let fields := Substitution.scan schema.text scope.values 0 0 ⟨"",{number:=0}⟩
-  let role := scope.source?.elim .source fun (owner,_) => FamilyColumns.single (scope.record owner.file schema.text fields)
+  let role := match scope.source? with
+    | some (.declaration owner,_) => FamilyColumns.single (scope.record owner.file schema.text fields)
+    | _ => .source
   {schema with text := fields.text, origin.role := role}
 
 def expand (path : String) (lines : Array String) (pos : Nat)
