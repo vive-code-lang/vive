@@ -131,7 +131,7 @@ def catalog (a : Admitted) (docs : Std.HashMap String Document) : Symbols := Id.
         if let some (key,sym) := procedureSymbol ids doc d p then symbols := symbols.insert key sym
       else if let some n := Surface.Frame.TypeNames.declared? d then
         let some t := doc.typeSite? d n | continue
-        let sym := doc.symbol t .struct (String.intercalate " " d.nominalWords)
+        let sym := doc.nominalSymbol t d
         let id := nominal.getD n
         symbols := symbols.insert id sym
   return symbols

@@ -23,7 +23,7 @@ inductive Header (a : Admitted) (types : TypeNames) (d : Declaration) (doc : Doc
       Header a types d doc k s
   | nominal (known : TypeNames.declared? (types.declaration d) = some n)
       (read : doc.typeSite? (types.declaration d) n = some t) :
-      Header a types d doc ((TypeNames.declared? d).getD n) (doc.symbol t .struct (String.intercalate " " (types.declaration d).nominalWords))
+      Header a types d doc ((TypeNames.declared? d).getD n) (doc.nominalSymbol t (types.declaration d))
 
 inductive Registration (a : Admitted) (docs : Map) : String → Symbol → Prop
   | physical_ (unit_ : m ∈ a.modules) (decl : d ∈ m.declarations)

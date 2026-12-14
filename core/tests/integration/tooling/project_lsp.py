@@ -402,6 +402,9 @@ fn sizeof<T>():word => 43
 fn query():word => sizeof<word>() +% `sizeof`<word>()?
 record Box<T> T:T derive copy forget
 type Items<T> = Box<T>
+static for j in [1, 2]
+  record Slot{j}<T> value:T derive copy forget
+fn pair(a:Slot1<word>,b:Slot2<word>):word => a.value +% b.value
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -430,6 +433,7 @@ type Items<T> = Box<T>
         ask(22, "references", "names", 34, 3, context={"includeDeclaration": False}),
         *(ask(n, "references", "names", n, names.splitlines()[n].index("T"),
               context={"includeDeclaration": False}) for n in (36, 37)),
+        ask(38, "references", "names", 40, 10, context={"includeDeclaration": True}),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -465,6 +469,8 @@ type Items<T> = Box<T>
         assert [r["range"]["start"] for r in values[22]] == [at(35, names.splitlines()[35].index("`sizeof`"))]
         for n in (36, 37):
             assert [r["range"]["start"] for r in values[n]] == [at(n, names.splitlines()[n].rindex("T"))]
+        assert [r["range"] for r in values[38]] == [
+            {"start": at(39, 9), "end": at(39, 16)}, {"start": at(40, 10), "end": at(40, 15)}]
         for i, name, spelling in [(20, "min", "`min`"), (21, "word", "alpha_word")]:
             edit = next(c["textEdit"] for c in values[i] if c["label"] == name)
             assert edit["newText"] == spelling, edit

@@ -292,7 +292,7 @@ private def fieldTokens (doc : Document) (name : Token) : Array Token := Id.run 
     if !braced && l > name.line && row[0]?.any (·.column ≤ indent) then break
     for j in [:row.size] do
       let t := row[j]!
-      if l == name.line && t.column ≤ name.column then continue
+      if l == name.line && t.column < name.endColumn then continue
       if t.text == "{" then braced := true
       if t.text == "}" then return targets
       targets := targets.push t
@@ -305,24 +305,16 @@ private def packedDetail (key : String) (f : Core.PackedField) : String :=
     | none => (key ++ "[i]",s!"{layout.bytes} * i")
   s!"{access} → {layout.valueType} ({f.format.spelling} at byte {offset})"
 
-/-- A generated alias can have an authored name such as `LE{width}`. -/
-private def aliasSite? (doc : Document) (header : Source.Line) : Option (Token × Token) := do
-  let row := doc.row header.number
-  let start ← row.findIdx? (fun t => t.column >= header.column && t.text == "type")
-  let stop ← row.findIdx? (fun t => t.column >= header.column && t.text == "=")
-  guard (start + 1 < stop)
-  return (← row[start + 1]?, ← row[stop - 1]?)
-
 private def Index.addLayout (idx : Index) (key : String) (s : Symbol) : Index :=
   {idx with fields := idx.fields.insert "bytes" ((idx.fields.getD "bytes" {}).insert key s)}
 
-private def packetSymbols (doc : Document) (name : Token) (entries : Core.PackedFields) : Symbols := Id.run do
-  let ts := fieldTokens doc name
+private def packetSymbols (doc : Document) (site : Token × String) (entries : Core.PackedFields) : Symbols := Id.run do
+  let ts := fieldTokens doc site.1
   let (tokens,_) := declarations ts 0 ts.size
   let mut fields := {}
   for (key,f) in entries do
     let some (t,_) := tokens[key]? | continue
-    let detail := packedDetail (name.text ++ "." ++ key) f
+    let detail := packedDetail (site.2 ++ "." ++ key) f
     fields := fields.insert key (doc.symbol t .field detail)
   return fields
 
@@ -376,18 +368,24 @@ private def Index.declaredFields (i : Index) (doc : Document) (name : String) (m
       if (i.visible? field.range.start key).isSome then bs.push ⟨field,field.range⟩ else bs) i.locals
   {i with fields := i.fields.insert name members,locals}
 
-/-- A caller's alias names the type in signatures. Its declaration site
-    belongs to the original spelling, after the provider's modifiers. -/
-def Document.typeSite? (doc : Document) (d : Source.Declaration) (visible : String) : Option Token := do
+/-- Keep the authored spelling and the identity of its expansion. -/
+def Document.typeSite? (doc : Document) (d : Source.Declaration) (visible : String) : Option (Token × String) := do
   let key := Identifier.short (d.sourceName?.getD visible)
   let row := doc.row d.header.number
   let start ← row.findIdx? (·.column ≥ d.header.column)
   -- The longest declaration head is `pub opaque mobile record Name`.
   let head := row.extract start (start+5)
   let (_,_,words) := Source.recordModifiers (Source.nominalHeader (head.toList.map (·.text))).2
-  if let some t := head[head.size - words.length + 1]? then
-    if t.unquoted.text == key then return t
-  doc.findName key d.header.number d.header.column
+  let j := start + (head.size - words.length) + 1
+  if let some t := row[j]? then
+    if t.unquoted.text == key then return (t,key)
+    let (stop,word) := Surface.Frame.Template.entry row j
+    if stop > j+1 then return (word,key)
+  return (← doc.findName key d.header.number d.header.column,key)
+
+def Document.nominalSymbol (doc : Document) (site : Token × String) (d : Thunk Source.Declaration) : Symbol :=
+  {name := site.1.unquoted.text, target := site.2, kind := .struct, location := some (doc.atToken site.1),
+   presentation := Thunk.mk fun _ => {detail := String.intercalate " " d.get.nominalWords}}
 
 /-- Field visibility belongs to the checked record. The provider supplies
     source locations only when it ships the declaration. -/
@@ -411,6 +409,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
   let records := Core.Record.byName types
+  let names := index.typeNames
   let mut annotations := #[]
   for unit in units do
     for d in unit.declarations do
@@ -419,32 +418,29 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       unless kind == "frame" || Surface.Frame.TypeNames.dataKinds.contains kind do continue
       let some doc := docs[d.header.file.getD ""]? | continue
       let name := Source.Targets.name n
-      let visible := idx.typeNames.getD name name
+      let visible := names.getD name name
+      let some site := doc.typeSite? d visible | continue
       let sourceName := Identifier.short visible
       let inScope := idx.calls.nominals.getD visible visible == name
       let layout := if kind == "type" && name == n && visible == sourceName && inScope
         then idx.calls.namedLayout? visible else none
       if let some fmt := layout.filter (fun x => !(x matches .packet _)) then
         let f : Core.PackedField := ⟨fmt,none⟩
-        let some ts := aliasSite? doc d.header | continue
-        let s := doc.symbolAt visible ts .struct (String.intercalate " " d.nominalWords)
-        if inScope then idx := idx.presentType visible s
+        let s := doc.nominalSymbol site d
+        idx := idx.presentType visible s
         idx := idx.addLayout visible {s with kind := .field, presentation := .pure {detail := packedDetail visible f}, typeName := "bytes"}
         continue
-      let some t := doc.typeSite? d visible | continue
+      let t := site.1
+      let symbol := doc.nominalSymbol site (Surface.Frame.TypeNames.declaration names d)
       if let "type" :: _ :: "packed" :: cells := words then
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
-        let label := String.intercalate " " (Surface.Frame.TypeNames.declaration idx.typeNames d).nominalWords
-        let s := {doc.symbol t .struct label with typeName := id.val}
+        let s := {symbol with typeName := id.val}
         if inScope then idx := idx.presentType visible s
-        idx := idx.declaredFields doc id.val (packetSymbols doc t entries)
+        idx := idx.declaredFields doc id.val (packetSymbols doc site entries)
         if let some (.packet selected) := layout then
           if selected == id then idx := idx.addLayout visible s
         continue
-      if inScope then
-        let shown := Surface.Frame.TypeNames.declaration idx.typeNames d
-        let s := doc.symbol t .struct (String.intercalate " " shown.nominalWords)
-        idx := idx.presentType visible s
+      if inScope then idx := idx.presentType visible symbol
       if kind == "type" && doc.uri == idx.doc.uri then
         let (row,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
         let params := (idx.calls.typeScope.alias? name).elim [] Prod.fst
