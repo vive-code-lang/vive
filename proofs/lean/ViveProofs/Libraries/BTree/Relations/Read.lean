@@ -46,8 +46,8 @@ theorem worker (g : Layout p q) (ok : Prepared v 0 s i) (active : i < v.n) :
   exact ⟨cost,t,ran,ready,same⟩
 
 theorem match_ (t : Trees) (live : t.leftIn i) :
-    ∃ q : Lookup t.b, q.needle = t.a.key i ∧ (q.rank.isSome = true ↔ t.appears i 0) := by
-  obtain ⟨q,eq⟩ := Lookup.exists_ t.b (t.a.key i) (by rw [←t.order];exact t.a.valid i live)
+    ∃ q : Entry.Needle t.b, q.needle = t.a.key i ∧ (q.rank.isSome = true ↔ t.appears i 0) := by
+  obtain ⟨q,eq⟩ := Entry.Needle.chosen t.b (t.a.key i) (by rw [←t.order];exact t.a.valid i live)
   refine ⟨q,eq,?_,?_⟩
   · intro h
     obtain ⟨j,e⟩ := Option.isSome_iff_exists.mp h
@@ -62,9 +62,8 @@ theorem membership (t : Trees) (g : Entry.Has.Layout p q t.a.projection) (live :
     ∃ cost yes, Returns p pol cost (Machine.frame q (GetPair.args t.b (t.a.key i) none)) m true
       (GetPair.args t.b (t.a.key i) (word (number yes))) m ∧ (yes = true ↔ t.appears i 0) := by
   obtain ⟨needle,eq,hit⟩ := match_ t live
-  obtain ⟨place,cut⟩ := (Entry.query needle).exists_cut
   have w : Entry.Has.Layout p q t.b.projection := t.order ▸ g
-  obtain ⟨cost,ran⟩ := Entry.Has.worker (m:=m) (pol:=pol) w ⟨needle,place,cut⟩ (checked t.right)
+  obtain ⟨cost,ran⟩ := Entry.Has.worker (m:=m) (pol:=pol) w needle (checked t.right)
   rw [←eq]
   exact ⟨cost,needle.rank.isSome,ran,hit⟩
 

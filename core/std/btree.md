@@ -59,7 +59,14 @@ tree for membership. See the [Rust comparison, refusals and timings](../bench/bt
 
 Open `btree_set_union`, `btree_set_intersection`, `btree_set_difference` or `btree_set_symmetric_difference` with two shared views. Pass the same views in the same order to `btree_set_algebra_next`. Each step lends a key in ascending order. Opening can refuse allocation with both owners intact. Further steps allocate nothing and stay exhausted after the last key. Closing the position releases its paths. Keep both views while using a returned key.
 
-When equal keys have different payloads, union lends the left resident. Intersection lends the left resident during a merge, the smaller set’s resident during a probe, and the left endpoint when the ranges only touch. Difference yields only left residents. [Tagged residents and allocation checks](../bench/btree-set-algebra/README.md)
+When equal keys have different payloads, union lends the left resident.
+Intersection lends the left resident during a merge or at a shared
+endpoint. During a probe, the reader advances once per candidate,
+tests membership in the other tree and lends that same candidate on
+a match. It can therefore lend a right resident when the right set
+is smaller. Difference always lends left residents, including when
+it probes for missing keys. See the
+[tagged residents and allocation checks](../bench/btree-set-algebra/README.md).
 
 `btree_set_algebra_size_hint` takes the same views and position as the advance operation. It returns lower and upper bounds on the remaining count without advancing. Both bounds are zero after exhaustion. A clone starts with the same bounds and tracks its own advances. [Suffix and size-hint checks](../bench/btree-set-algebra/check_hints.py)
 

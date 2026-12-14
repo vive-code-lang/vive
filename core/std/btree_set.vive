@@ -557,20 +557,11 @@ namespace set
   # Scan one ordered stream and look its residents up in the larger set. A hit
   # returns the small stream's original key, including a right-side intersection.
   fn probe_next<K> edit small other:&BTreeSet<K> edit side:SetAlgebraSide<K>@small want edit remaining -> item:&K@small
-    let x resident:&K
-    peek := 0
-    scan:
-    invoke side_key small side peek x?
-    let found:word
-    if try invoke btree_set_get(other, x, resident)
-      found = 1
-    else
-      found = 0
-    if found == want
+    while remaining != 0
       invoke take small .. item ?
-      return
-    invoke skip small .. ?
-    goto scan
+      if btree_set_contains(other, item)? == want return
+      drop(item)
+    fail
 
 namespace btree_set
   pub fn algebra_next<K> edit a b cursor -> item:&K@a|b

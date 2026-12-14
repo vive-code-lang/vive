@@ -12,51 +12,37 @@ open Traversal Relations
 
 namespace Skew
 
-def code (peek find take skip : String) : List Instr :=
-  [.step (.set 8 (.lit 0)) 1 1,
-   .step (.call peek [] [0, 2, 8, 6] []) 2 11,
-   .step (.call find [] [1, 6, 7] []) 12 13,
-   .step (.set 9 (.lit 1)) 4 4,
-   .jump 6,
-   .step (.set 9 (.lit 0)) 6 6,
-   .step (.cmp .eq (.reg 9) (.reg 3)) 7 9,
-   .step (.call take [] [0, 2, 4, 5] []) 8 11,
+def code (take has : String) : List Instr :=
+  [.step (.cmp .eq (.reg 4) (.lit 0)) 8 1,
+   .step (.call take [] [0, 2, 4, 5] []) 2 8,
+   .step (.clear 6) 3 3,
+   .step (.call has [] [1, 5, 6] []) 4 8,
+   .step (.cmp .eq (.reg 6) (.reg 3)) 5 6,
    .ret true,
-   .step (.call skip [] [0, 2, 4] []) 10 11,
-   .jump 1,
-   .ret false,
-   .step (.endLoans [6, 7]) 3 3,
-   .step (.endLoans [6]) 5 5]
+   .step (.drop 5) 7 7,
+   .jump 0,
+   .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
-  peek : Target p
-  find : Target p
   take : Target p
-  skip : Target p
-  body : Body q (code peek.name find.name take.name skip.name) 4
-  peekJob : Side.Key.Layout p peek.proc
-  findJob : BTree.Set.Layout p find.proc key false
+  has : Target p
+  body : Body q (code take.name has.name) 1
   takeJob : Side.Take.Layout p take.proc
-  skipJob : Side.Skip.Layout p skip.proc
+  hasJob : Entry.Has.Set.Layout p has.proc key
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let peek ← target p q 1
-  let find ← target p q 2
-  let take ← target p q 7
-  let skip ← target p q 9
-  let body ← body? q (code peek.name find.name take.name skip.name) 4
-  return ⟨peek,find,take,skip,body.down,
-    ← Side.Key.inspect p peek.proc,
-    ← BTree.Set.inspect p find.proc key false,
+  let take ← target p q 1
+  let has ← target p q 3
+  let body ← body? q (code take.name has.name) 1
+  return ⟨take,has,body.down,
     ← Side.Take.inspect p take.proc,
-    ← Side.Skip.inspect p skip.proc⟩
+    ← Entry.Has.Set.inspect p has.proc key⟩
 
 def args (t : Trees) (w : Bool) (i : Nat) (s : Tape) (hit : Option Nat) :=
   #[Shared.loan t.a,Shared.loan t.b,Side.own t.a i s,word (number w),reg (count_ t.a i),member t.a.toStore hit]
 def bank (t : Trees) (w : Bool) (i : Nat) (s : Tape) (u : Bank) :=
   let base := (((u.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).set 2 (Side.own t.a i s)).put 3 (number w)
-  (((base.set 4 (reg (count_ t.a i))).set 5 none).set 6 none).set 7 none
-def pos (t : Trees) (w : Bool) (i : Nat) (s : Tape) (u : Bank) := (bank t w i s u).put 8 0
+  (base.set 4 (reg (count_ t.a i))).set 5 none
 
 def result (t : Trees) (w : Bool) (i : Nat) (a : Tape) (j : Nat) (b : Tape) (out : Option Nat) :=
   Prepared t.a 0 b j ∧ a.path.Same b.path ∧ Effect t (search t w i) (search t w j) (out.map Origin.left)
@@ -64,37 +50,14 @@ def result (t : Trees) (w : Bool) (i : Nat) (a : Tape) (j : Nat) (b : Tape) (out
 def post (t : Trees) (w : Bool) (i : Nat) (a : Tape) (m : Memory) : Post := fun ok vals mem =>
   ∃ j b hit, ok = hit.isSome ∧ vals = args t w j b hit ∧ m = mem ∧ result t w i a j b hit
 
-private theorem find (t : Trees) (g : BTree.Set.Layout p q t.a.projection false) (live : t.leftIn i) :
-    ∃ cost r, Returns p pol cost (Machine.frame q (BTree.Set.args t.b (t.a.key i) none none)) m r.isSome
-      (BTree.Set.args t.b (t.a.key i) none (member t.b.toStore r)) m ∧ (r.isSome = true ↔ t.appears i 0) := by
+theorem membership (t : Trees) (g : Entry.Has.Set.Layout p q t.a.projection) (live : t.leftIn i) :
+    ∃ cost yes, Returns p pol cost (Machine.frame q #[Shared.loan t.b, ref (t.a.key i), none]) m true
+      #[Shared.loan t.b, ref (t.a.key i), word (number yes)] m ∧ (yes = true ↔ t.appears i 0) := by
   obtain ⟨needle,eq,hit⟩ := Relations.Read.match_ t live
-  have w : BTree.Set.Layout p q t.b.projection false := t.order ▸ g
-  obtain ⟨cost,ran⟩ := BTree.Set.get (m:=m) (pol:=pol) w needle (Relations.checked t.right)
-  rw [eq] at ran
-  exact ⟨cost,_,ran,hit⟩
-
-def follow (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (t : Trees) (w : Bool) (i : Nat) (a : Tape) :=
-  ∀ yes, (yes = true ↔ t.appears i 0) → i < t.a.n → ∀ s, At p pol q 10 6 m ((pos t w i a s).put 9 (number yes)) (post t w i a m)
-
-theorem read (t : Trees) (g : Layout p q t.a.projection) (ok : Prepared t.a 0 a i) (go : follow p pol q m t w i a) (s : Bank) :
-    At p pol q 10 1 m (pos t w i a s) (post t w i a m) := by
-  obtain ⟨_,peek⟩ := Side.Key.peek (pol:=pol) (m:=m) g.peekJob ok
-  refine At.call g.peek (g.body.site 1) (·.set 6 (Side.key t.a i)) peek rfl (restore_set rfl) ?_
-  by_cases live : i < t.a.n
-  · simp only [Side.key,Relations.Read.forward live,Option.isSome_some,↓reduceIte]
-    obtain ⟨_,hit,ran,h⟩ := find (m:=m) (pol:=pol) t g.findJob live
-    refine At.call g.find (g.body.site 2) (·.set 7 (member t.b.toStore hit)) ran rfl (restore_set rfl) ?_
-    cases hit with
-    | none =>
-      refine At.clear (g.body.site 13) 6 rfl ?_
-      refine At.set (g.body.site 5) 0 rfl ?_
-      exact At.rebase (go false h live) rfl
-    | some j =>
-      refine At.advance (g.body.site 12) (ok:=true) (t:=pos t w i a s) (after:=m) rfl ?_
-      refine At.set (g.body.site 3) 1 rfl (At.jump (g.body.site 4) ?_)
-      exact go true h live s
-  · simp only [Side.key,visit,live,↓reduceIte,Option.isSome_none,Bool.false_eq_true]
-    exact At.finish (g.body.site 11) (args t w i a none) rfl ⟨i,a,none,rfl,rfl,rfl,ok,.refl _,endSeek (by omega),rfl⟩
+  have w : Entry.Has.Set.Layout p q t.b.projection := t.order ▸ g
+  obtain ⟨cost,ran⟩ := Entry.Has.Set.worker (m:=m) (pol:=pol) w needle (Relations.checked t.right)
+  rw [←eq]
+  exact ⟨cost,needle.rank.isSome,ran,hit⟩
 
 end Skew
 
