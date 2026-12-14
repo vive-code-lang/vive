@@ -59,13 +59,18 @@ def locals : Fuel → Tokens → Vars × List (Nat × Array UInt8) × Tokens
       (v::vs,data,rest)
 
 private def matchesHeader (w : Function) (h : Head) : Bool :=
-  h.banked && h.signed == w.signed && h.params == w.proc.params
+  h.banked == w.banked && h.signed == w.signed && h.params == w.proc.params
 
 def forwarding (w : Function) (ts : Tokens) : Option Function := do
-  guard w.banked
   let (h,.symbol "{" :: ts) ← header ts | none
   let symbol ← if h.reserved then reservedName? h.name else some h.name
   guard (matchesHeader w h && symbol ++ "_body" == w.symbol)
+  if !w.banked then
+    let .name "vv_rt_reserve_private" :: .symbol "(" :: .number n :: _ := ts | none
+    let args := String.intercalate ", " (h.params.map Variable.name)
+    guard (!h.reserved && n > 0 &&
+      ts == (← Scalar.Lexer.tokenize (s!"vv_rt_reserve_private({n});return {w.symbol}({args});" ++ "}")))
+    return {w with symbol,privateCount := n}
   let .name "struct" :: .name "vive_row" :: .name "locals" :: .symbol "[" :: .number n :: _ := ts | none
   guard (n > 0)
   let public_ := (List.range h.params.length).map fun i => s!"banks[{i}]"
@@ -84,6 +89,6 @@ def forwarding (w : Function) (ts : Tokens) : Option Function := do
     guard (tail == (← Scalar.Lexer.tokenize ("{return " ++ h.name ++ "(" ++ actuals ++ ");}")))
   else
     guard rest.isEmpty
-  return {w with symbol,privateRows := n,reserved := h.reserved}
+  return {w with symbol,privateCount := n,reserved := h.reserved}
 
 end Vive.C.Service.Body.Parser

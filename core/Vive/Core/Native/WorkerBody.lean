@@ -68,7 +68,8 @@ private partial def zeroProduct? (l : Layout) (g : Checked) (t : Ty) (field : St
 
 private def Emitter.zeroRepeat? (e : Emitter) : Option String := do
   let elem ← BufferRepeat.element? e.proc.decl
-  guard (!e.banked && !e.layout.layoutAllocator elem && !e.debugInfo.any (·.stepping))
+  -- The observed activation reader follows the repeat worker's labels.
+  guard (!e.frames.privateBanks.contains e.proc.decl.name && !e.layout.layoutAllocator elem && !e.debugInfo.any (·.stepping))
   let zero ← zeroProduct? e.layout e.graph elem (e.place 2)
   return "  if (" ++ zero ++ ") return vv_buffer_zeroed(&" ++ e.place 0 ++ ", " ++
     e.place 1 ++ e.layout.storeArgs elem ++ ");"
@@ -183,22 +184,25 @@ private def Emitter.reserved? (e : Emitter) : Option String :=
 /-- Private banks are owned by this activation. The body borrows their
     addresses, so ordinary returns and fault returns use the same disposal. -/
 private def Emitter.activation (e : Emitter) (prototype body : String) (count : Nat) : String :=
-  let reserved := e.reserved?
   let args := List.range e.argumentCount
-  let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
   let target := e.toModule.symbol e.proc.decl.name
   let params := args.map e.formal
-  let call := target ++ "_body(" ++ String.intercalate ", " ("frame" :: params) ++ ")"
-  let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count
-  let init := if reserved.isSome then s!"  vv_rt_init_private_at(locals, {count}, first);"
-    else s!"  vv_rt_init_private(locals, {count});"
-  let lines := [
-    s!"  struct vive_row locals[{count}]" ++ " = {0};", init,
-    "  struct vive_row *frame[] = {" ++ String.intercalate ", " rows ++ "};",
-    s!"  int status = {call};"] ++ cleanup ++ ["  return status;"]
+  let call := fun actuals => target ++ "_body(" ++ String.intercalate ", " actuals ++ ")"
+  let reserve := s!"vv_rt_reserve_private({count})"
+  let reserved := e.reserved?
+  let lines := if !e.banked then
+      [s!"  {reserve};", s!"  return {call params};"]
+    else
+      let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
+      let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count
+      let init := if reserved.isSome then s!"  vv_rt_init_private_at(locals, {count}, first);"
+        else s!"  vv_rt_init_private(locals, {count});"
+      [s!"  struct vive_row locals[{count}]" ++ " = {0};", init,
+        "  struct vive_row *frame[] = {" ++ String.intercalate ", " rows ++ "};",
+        "  int status = " ++ call ("frame" :: params) ++ ";"] ++ cleanup ++ ["  return status;"]
   let activation := e.sourceHelper (C.function (reserved.getD prototype) (lines.map Statement.text))
   let ordinary := if reserved.isNone then [] else
-    let actuals := String.intercalate ", " (s!"vv_rt_reserve_private({count})" :: "banks" :: params)
+    let actuals := String.intercalate ", " (reserve :: "banks" :: params)
     [e.sourceHelper (C.function prototype [.text s!"  return {target}_reserved({actuals});"])]
   body ++ "\n\n" ++ String.intercalate "\n\n" (activation :: ordinary)
 

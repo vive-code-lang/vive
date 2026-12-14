@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+proc edit_item in item:word ok = err =
+  set item 7
+  return ok
+end
+
+proc result in value:word ok value err =
+  locals copy:word
+  set copy value
+  drop value
+  move copy value
+  return ok
+end
+
+pub proc main in value?:word ok value err value
+  locals cells:array<word,1>
+  set value 0
+  array.fill cells value
+  edit.call edit_item cells 0 ?
+  array.exchange cells 0 value ?
+  call result value ?
+  return ok
+end

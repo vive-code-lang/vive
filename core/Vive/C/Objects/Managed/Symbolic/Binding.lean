@@ -103,7 +103,6 @@ theorem bound : Through (active e) (Definitions.bindArgs defs name w args rows r
   simp only [homes,width,fill]
   apply Through.static
   intro _
-  cases Vive.C.Service.Banks.enter [] fn.privateRows (reserve.getD w.nextBank)
   apply Through.returns
   simp only [active,fill,temps]
 

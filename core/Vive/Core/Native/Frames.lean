@@ -74,13 +74,18 @@ def Frames.lower (optimized : Optimizer.Program) (root : String) (inputs : Input
   -- Each reached activation contributes its locals to the service's bank
   -- sequence. An earlier helper can affect a later allocation's identity
   -- even when the helper itself never allocates.
-  if reportBanks && !frames.banks.isEmpty then
+  let countLocals := reportBanks && !frames.banks.isEmpty
+  if countLocals then
     for p in graph.procs do
-      unless p.decl.locals.isEmpty do
-        frames := {frames with banks := frames.banks.insert p.decl.name}
       for pc in Parallel.gates p do
         if let .ok s := Parallel.site p pc then
           frames := {frames with arms := (frames.arms.insert s.left.name).insert s.right.name}
+    -- Fork arms take a preassigned interval. A direct resident adapter
+    -- skips the ordinary activation. Keep their physical frames.
+    for name in frames.arms.toList ++ graph.residentEdits.map Prod.fst do
+      if let some p := procedures[name]? then
+        unless p.decl.locals.isEmpty do
+          frames := {frames with banks := frames.banks.insert name}
   let mut pending := frames.banks.toList
   for _ in [:graph.procs.length] do
     let name :: rest := pending | break
@@ -90,7 +95,7 @@ def Frames.lower (optimized : Optimizer.Program) (root : String) (inputs : Input
         frames := {frames with banks := frames.banks.insert caller}
         pending := caller :: pending
   for p in graph.procs do
-    if frames.banked p.decl.name && !p.decl.locals.isEmpty then
+    if (countLocals || frames.banked p.decl.name) && !p.decl.locals.isEmpty then
       frames := {frames with privateBanks := frames.privateBanks.insert p.decl.name p.decl.locals.length}
     unless p.decl.locals.isEmpty do continue
     for h : pc in [:p.code.size] do

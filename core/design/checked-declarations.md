@@ -1060,6 +1060,10 @@ and `--lost-ack`, and FIFO send and receive read `--channel-io-error`.
 Reconciliation and close need no new host input. All workers share
 one allocation flag and at most one `--deny BANK EPOCH` key.
 With `--allocation-fails`, changing the key creates no extra profiles.
+When a launch can observe bank identities, a helper without bank operands
+[reserves an identity for each local](../Vive/Core/Native/WorkerBody.lean).
+The [reader](../Vive/C/Service/Body/Calls.lean) advances the sequence
+without creating rows for that helper. A later allocation sees the same key.
 The [service tests](../../proofs/lean/checks/ServiceOrders.lean) rule out
 a FIFO race that would require two distinct denials after a successful allocation.
 

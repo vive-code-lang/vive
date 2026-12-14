@@ -30,6 +30,10 @@ def banks(work):
             [(["--deny", str(first), "0"], "ok", [42]),
              (["--deny", str(first + 1), "0"], "err", [42])], observe=True)
 
+    # A resident adapter also consumes private identities. The next
+    # helper moves its local bank to a public row, where compare sees it.
+    service(programs, FIXTURES / "private-edit.vive", [([], "ok", [7])], observe=True)
+
     nested = FIXTURES / "private-banks.vive"
     service(programs, nested, [([], "ok", [13, 13, 13])], observe=True)
     # A refused conditional launch calls stamp directly from fallback.

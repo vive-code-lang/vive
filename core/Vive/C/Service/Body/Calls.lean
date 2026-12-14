@@ -79,8 +79,8 @@ def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args 
   let banks := (rows.getD []).take args.length
   guard (!fn.banked || (banks.length == args.length && banks.all (· < w.rows.size)))
   let base := reserved.getD w.nextBank
-  let (fresh,after_) := Vive.C.Service.Banks.enter [] fn.privateRows base
-  let nextBank := if reserved.isSome then w.nextBank else after_
+  let fresh := Vive.C.Service.Banks.initial base fn.privateRows
+  let nextBank := if reserved.isSome then w.nextBank else base + fn.privateCount.toUInt64
   let bankIds := banks ++ List.range' w.rows.size fn.privateRows
   let frame := Frame.mk fn fn.proc.entry refs bankIds w.cells.size (cells.size + fn.tempCount) w.rows.size []
   let life := w.life ++ Array.replicate (cells.size-w.cells.size) w.serial ++ Array.replicate fn.tempCount 0
