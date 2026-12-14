@@ -54,7 +54,7 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
   let (carrier,op) := Callables.packedCarrier (if projection.isSome || root?.isNone then .bytes else ty) editing
   if !held && Callables.directPacked ty then
     if let some root := root? then return ← access root op
-  let range := if held then base else wholeOctets src site ty
+  let range := if held then base else wholeOctets src site ty editing
   let window ← freshSlot carrier
   discard <| eval.value (if editing then .unary (site.token "edit") range else range) (some window)
   access window op
@@ -125,11 +125,10 @@ private def bindCuts (bind_ : Expr → Compile Expr) : Expr → Compile Expr
   | e => pure e
 
 private def Evaluator.cutSource (eval : Evaluator) (parent : Expr) (edit : Bool) (target : Option String := none) : Compile Expr := do
-  if (← heldDescriptor? parent).isSome then return .name (parent.site.token (← eval.valuePlace parent))
-  unless clipped parent do return parent
+  unless clipped parent || (← heldDescriptor? parent).isSome do return parent
   let edit := edit || (target.bind (← get).calls.storageType?).any Core.Ty.isExclusiveView
   let bind_ := fun (p : Expr) => do
-    let src ← eval.value (if edit then .unary (p.site.token "edit") p else p)
+    let src ← eval.valuePlace (if edit then .unary (p.site.token "edit") p else p)
     pure (Expr.name (p.site.token src))
   bind_ (← bindCuts bind_ parent)
 
@@ -154,7 +153,7 @@ def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
     let tmp ← eval.value range (some (← freshSlot raw.spelling))
     input := .name (base.site.token tmp)
   if let some raw := (← declaredByteType? input).filter Callables.octetSequence then
-    return ← eval.value (wholeOctets input e.site raw) (some dst)
+    return ← eval.value (wholeOctets input e.site raw ty.isExclusiveView) (some dst)
   let count ← freshWord
   eval.withPackedView input ty.isExclusiveView fun owner _ => do
     emit e.site ["bytes.len",count,owner]

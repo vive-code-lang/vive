@@ -90,6 +90,34 @@ instantiate Reader caller
 """)
         self.check_framed()
 
+    def test_window_of_packed_row(self):
+        layout = """packed Packet items:u24be
+record Box repr C payload:u8[7] derive copy forget
+"""
+        fn = self.export(layout + """fn advance(edit i:word):word
+  pos := i
+  i +%= 1
+  return pos
+pub fn caller(rows:slice<Box>, start:word) -> n value calls:word
+  on fail return ..0
+  calls = 0
+  cells := rows[advance(edit calls)?].payload.Packet.items[start..]
+  n = cells.len
+  value = cells[0]
+  return n, value, calls
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 7)(1, 2, 3, 4, 5, 6, 7)
+        assert observe(fn, data, 1, 0) == (2, 0x010203, 1)
+        assert observe(fn, data, 1, 1) == (1, 0x040506, 1)
+        self.check_framed()
+        self.source.write_text(layout + """fn head(cells:bytes<u24be>):word => cells[0]
+pub fn caller(rows:view<Box>, src:slice<Box>, row:&Box, i j:word):word
+  a := head(rows[i].payload.Packet.items[j..])?
+  b := head(row.payload.Packet.items[j..])?
+  return a +% b +% head(src[i].payload.Packet.items)?
+""")
+        self.check_framed()
+
     def test_wire_layout_issuer(self):
         wire = self.work / "wire.vive"
         wire.write_text("""bytefields Header 8 tag:u8@1

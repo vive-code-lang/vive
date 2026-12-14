@@ -96,19 +96,26 @@ def listSize? : Surface.Expr → Option Nat
   | .call {text := "[]",..} args => some args.size
   | _ => none
 
+private def byteMember? (p : Frame.Order.Program) (q : CheckedProc) (dst src : Nat)
+    (fields : List String) : Option (List String) := do
+  guard (Check.slotAt q.decl dst).ty.isByteView
+  let .view _ elem := (Check.slotAt q.decl src).ty | none
+  return (← octetsAt? p q.decl.layoutSite elem fields).1
+
 /-- A complete indexed member ends with a projection. A nested cut
     instead uses the opening just before its outer coordinates. -/
-def openingForm (e : Surface.Expr) (i : NamedInput) (op : Op) :=
+def openingForm (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) (i : NamedInput) (op : Op) :=
   match fullMember? e i, op with
   | none, .pack _ items | none, .host (.table _ _ items) =>
     listSize? (parent e) == some items.length
   | some fields, .object (.project _ _ _ pr) => pr.path == fields
-  | none, .object (.project _ _ _ pr) =>
-    Surface.Frame.clipped (parent e) || memberFields? e == some pr.path
+  | none, .object (.project dst src _ pr) =>
+    Surface.Frame.clipped (parent e) || (memberFields? e).any fun fields =>
+      fields == pr.path || byteMember? p q dst src fields == some pr.path
   | none, .host (.get ..) => (parent e matches .index ..)
   | none, .openWindow _ | none, .object (.reborrow ..) =>
     Surface.Frame.clipped (parent e) || i.grant?.any (literalSource (parent e))
-  | none, .object (.view _ _ _ _ ⟨_,.toBytes⟩) =>
+  | none, .object (.view _ _ _ _ ⟨_,.toBytes⟩) | none, .host (.shareBytes ..) =>
     Surface.Frame.clipped (parent e) || (parent e matches .field ..)
   | none, _ => Surface.Frame.clipped (parent e)
   | _, _ => false
@@ -118,7 +125,7 @@ structure Opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (
   pc : Nat
   at_ : i.opening? p.script = some pc
   op : Op
-  form : openingForm e i op
+  form : openingForm p q e i op
   dst : openedSlot? op = some slot
   bare : path = {}
   before : pc < stop
@@ -132,7 +139,7 @@ def opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : Ch
   let some ⟨pc,at_⟩ := (i.opening? p.script).attach | throw "missing receiver opening"
   let some (.step op _ n) := p.read pc | throw "missing receiver opening"
   let lifetime := Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop
-  if valid : openingForm e i op ∧ openedSlot? op = some slot ∧ path = {} ∧ pc < stop ∧ p.read pc = some (.step op (pc+1) n) ∧
+  if valid : openingForm p q e i op ∧ openedSlot? op = some slot ∧ path = {} ∧ pc < stop ∧ p.read pc = some (.step op (pc+1) n) ∧
       (op.canTakeFailure = false ∨ n ≤ pc ∨ stop < n) ∧ Frame.Order.Increasing p pc stop ∧ lifetime.Retained p q then
     let ⟨form,dst,bare,before,step,edge,order,held⟩ := valid
     return ⟨pc,at_,op,form,dst,bare,before,⟨n,step,edge⟩,order,held⟩

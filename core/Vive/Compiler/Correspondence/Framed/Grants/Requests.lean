@@ -144,16 +144,23 @@ structure Octets where
   path : Core.PlacePath
   ty : Ty
 
-/-- A format selector on contiguous octets computes the descriptor
-    for a whole range. Locate the place beneath the selector. -/
+/-- Resolve the storage beneath one or more layout selectors. -/
+def octetsAt? (p : Frame.Order.Program) (site : LayoutSite) (root : Ty)
+    (fields : List String) : Option (List String × Ty) := do
+  let mut ty := root
+  for (key,i) in fields.zipIdx do
+    if Surface.Frame.Callables.octetSequence ty then return (fields.take i,ty)
+    let (_,next) ← (FieldProjection.resolve p.graph.records site ty [key]).toOption
+    ty := next
+  none
+
 def rawSequence? (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) : Option Octets := do
   let (key,fields) ← scope.path? (parent expr)
   guard !fields.isEmpty
   let .reg root ← (Capture.operand p.script key).toOption | none
   let src := (Check.slotAt (ValueInputs.bodyScope p.script.frame) root).ty
-  let (_,ty) ← (FieldProjection.resolve p.graph.records p.script.frame.layoutSite src fields.dropLast).toOption
-  guard (Surface.Frame.Callables.octetSequence ty)
-  let (slot,path) ← (FieldLoan.locate p root fields.dropLast).toOption
+  let (fields,ty) ← octetsAt? p p.script.frame.layoutSite src fields
+  let (slot,path) ← (FieldLoan.locate p root fields).toOption
   return ⟨slot,path,ty⟩
 
 /-- An inline window names its complete byte payload. The script interns

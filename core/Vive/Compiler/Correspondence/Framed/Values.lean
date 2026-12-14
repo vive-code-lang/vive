@@ -118,6 +118,8 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       if let some (src,ty) ← byteProjection? arg then
         let ty := Core.Ty.bytesOf true ty.packedFormat?
         if src matches .window .. then return ← projectWindow t.toSite (input.element?.getD input.toInput) ty dst
+        if let some (p,_) ← arrayField? src then
+          return ← p.loan t.toSite input.coordinates (some (← result dst ty.spelling))
         return ← wholeBytes t.toSite src ty dst
       let some w := input.window? | throw "an edit binding requires a window"
       w.open arg.site true dst

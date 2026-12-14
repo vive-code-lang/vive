@@ -153,8 +153,6 @@ def byteProjection? (e : Expr) (source : Option String := none) : Compile (Optio
   return (role.view? edit).map (root,·)
 
 def heldDescriptor? (e : Expr) : Compile (Option Core.Ty) := do
-  if let some (src,ty) ← byteProjection? e then
-    if ← readsByteColumn indexedTable? src then return some ty
   (← get).calls.heldDescriptor? declaredByteType? e
 
 def byteExtent? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
@@ -326,11 +324,15 @@ def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile Strin
   let (place,_) ← residentPlace e path index
   return some (String.intercalate "." (place.root :: place.fields))
 
-def wholeOctets (src : Expr) (site : Site) (ty : Core.Ty) : Expr :=
-  let count := match ty.referent with
-    | .array count _ => if (placePath src).isNone then .name (site.token "..") else .literalAt site count
-    | _ => .field src (site.token "len")
-  Expr.window src site (.literalAt site 0) count
+/-- An indexed array lends its complete storage directly to a reader. -/
+def wholeOctets (src : Expr) (site : Site) (ty : Core.Ty) (edit : Bool) : Expr :=
+  let range := Expr.window src site (.literalAt site 0)
+  match ty.referent with
+  | .array n _ =>
+    if (placePath src).isSome then range (.literalAt site n)
+    else if edit then range (.name (site.token ".."))
+    else src
+  | _ => range (.field src (site.token "len"))
 
 end Expressions
 

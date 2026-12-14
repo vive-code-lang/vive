@@ -59,6 +59,7 @@ def NamedInput.opening? (i : NamedInput) (s : Frame.Script) : Option Nat := do
   guard (pos > (← (Capture.lookup s i.first).toOption))
   if g.bounds?.isNone then
     guard (s.forms[pos-1]? matches some (.effect (.object (.project ..)) _) |
+      some (.effect (.host (.shareBytes ..)) _) |
       some (.effect (.object (.view _ _ _ _ ⟨_,.toBytes⟩)) _))
   return pos-1
 

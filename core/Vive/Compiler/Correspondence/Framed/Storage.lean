@@ -182,22 +182,17 @@ private def readWindow (site : Site) (window : Input) (fmt : Surface.Frame.Packe
     effect site op [bits,src,← position,fmt.raw] .propagate
     effect window.term.site "drop" [src]
 
-/-- The spelling of the implicit full range ends in [..]. Keep its selected
-    coordinates on the normal window path to tie both the loan and extent to
-    the same row. -/
-private def wholeArray (origin : Expr) (p : Selected) (positions : Array Input) : Input := Id.run do
-  let site := origin.site
-  let start := Expr.literalAt site 0
-  let count := Expr.name (site.token "..")
-  let w : WindowRead := {
-    parent := origin
-    receiver := loanPath site p positions
-    start, count, readStart := pure "0"
-    readCount := throw "missing full array extent"
-    acquire := fun _ => throw "expected a selected physical array"
-    indexReads := positions.map Input.coordinateInput }
-  return {term := .window origin site start count, eval := w.open site false,
-          hint? := some (fun _ => pure "bytes"), window? := some w}
+/-- The loan carries the extent of the same row that supplied its address. -/
+def Selected.loan (p : Selected) (site : Site) (positions : Array Input) (dst : Option String) : Read String := do
+  if p.view then
+    let some (.array _ elem) := (← read).calls.storageType? p.ty | throw "missing projected array"
+    return ← p.lend site (positions.map Input.coordinateInput) elem false dst (← dst.bindM typeOf)
+  put site dst (← borrowPath site site p positions none)
+
+private def selectedBytes (origin : Expr) (p : Selected) (positions : Array Input) : Input where
+  term := origin
+  hint? := some (fun _ => pure "bytes")
+  eval := p.loan origin.site positions
 
 /-- Select storage before running the optional order and the index. A fixed
     array is a value, so an operand that can replace it needs an earlier copy. -/
@@ -231,7 +226,7 @@ def readPackedField (affects : Bool → Expr → Expr → Bool) (site : Site) (s
         else discard <| receiver.eval (some item)
         withPackedSource (.name (src.site.token item)) false access
         return ← effect site "clear" [item]
-      if let some p := path then return ← window (wholeArray src p selector.coordinates)
+      if let some p := path then return ← window (selectedBytes src p selector.coordinates)
     withPackedSource src false access
 
 def rowReceiver? (root : Input) : Expr → Read (Option Expr) :=
@@ -259,11 +254,13 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           let bits := ps.map fun p => toString (Surface.Frame.specialBits p (key.text == "nan"))
           effect key.toSite "fp.from_bits" (out :: bits)
         else effect key.toSite "int.set" [out,ty ++ "." ++ key.text]
-    if key.text == "len" || key.text == "stride" then
-      if let some (src,ty) ← byteProjection? base.term then
-        if let some (.array _ .octet) ← declaredType? src then
-          if let some p ← selected? src then
-            return ← extent e.site (wholeArray src p base.coordinates) ty (key.text == "stride") dst
+    let property := key.text == "len" || key.text == "stride"
+    if let some (src,ty) ← byteProjection? (if property then base.term else e) then
+      if let some (.array _ .octet) ← declaredType? src then
+        if let some p ← selected? src then
+          let loan := selectedBytes src p coordinates
+          if property then return ← extent e.site loan ty (key.text == "stride") dst
+          return ← loan.eval (some (← result dst ty.spelling))
     if held then
       if let some (.index src site (.unary _ (.literal _ offset))) ← fixedLocation? e then
         let some fmt := Surface.Frame.PackedLayout.access? src | throw "unknown packed field"
@@ -331,9 +328,8 @@ private def readPlace (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
     let value := selectedRead (affects true e) e.site p base index coordinates
     if contextual && dst.isSome then
       match (← read).calls.indexedLoan? (← dst.bindM typeOf) p.ty p.view with
-      | some .view => return ← (wholeArray e p coordinates).eval dst
+      | some .view | some .resident => return ← p.loan e.site coordinates dst
       | some .descriptor => return ← put e.site dst (← value none)
-      | some .resident => return ← put e.site dst (← borrowPath e.site e.site p coordinates none)
       | none => pure ()
     return ← value dst
   readField affects e base index coordinates dst

@@ -3332,10 +3332,12 @@ place reads from `src`.
 
 An indexed row can hold a fixed byte array, as in
 `rows[i].data.Samples[j] += delta`. Vive evaluates each coordinate
-once and reads the old cell before evaluating `delta`. A simple
-read selects the array before evaluating `j`. If computing `j`
-could replace the array, Vive may have to save it. Compute the index
-first if you want to read the updated array.
+once and reads the old cell before evaluating `delta`.
+The window `rows[i].data.Samples[j..]` contains the complete samples
+from `j` to the end of that row. A simple read selects the array
+before evaluating `j`. If computing `j` could replace the array,
+Vive may have to save it. Compute the index first if you want to
+read the updated array.
 
 If `next` edits only a separate scalar cursor, you can write
 `rows[i].data.Samples[next(edit cursor)?]` without copying the

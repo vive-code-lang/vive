@@ -24,8 +24,7 @@ def WindowRead.prepared (x : WindowRead) (edit : Option Surface.Site) : Read Win
   return x.fromSlot (← x.acquire edit)
 
 def WindowRead.cutSource (x : WindowRead) (edit : Bool) (target : Option String := none) : Read WindowRead := do
-  if (← heldDescriptor? x.parent).isSome then return ← x.prepared none
-  unless clipped x.parent do return x
+  unless clipped x.parent || (← heldDescriptor? x.parent).isSome do return x
   let writable := edit || (target.bind (← read).calls.storageType?).any Core.Ty.isExclusiveView
   x.prepared (if writable then some x.parent.site else none)
 
@@ -56,7 +55,7 @@ def WindowRead.entire (x : WindowRead) := Windows.entire x.start x.count
 
 /-- Each complete projection checks the current row before the next
     coordinate is read. The last descriptor stays live for its consumer. -/
-def WindowRead.lend (x : WindowRead) (site : Surface.Site) (p : Selected) (elem : Core.Ty)
+def Selected.lend (p : Selected) (site : Surface.Site) (indices : Array (Read String)) (elem : Core.Ty)
     (edit : Bool) (dst hint : Option String) : Read String := do
   let calls := (← read).calls
   let ty := Surface.Frame.Callables.projectedType elem edit (hint.bind calls.storageType?)
@@ -64,7 +63,7 @@ def WindowRead.lend (x : WindowRead) (site : Surface.Site) (p : Selected) (elem 
   let out ← result dst (calls.spelling ty)
   let mut root := p.root
   for (step,i) in p.steps.zipIdx do
-    let some action := x.indexReads[i]? | throw "missing projected coordinate"
+    let some action := indices[i]? | throw "missing projected coordinate"
     let pos ← action
     let child ← match p.steps[i+1]? with
       | none => pure out
@@ -82,8 +81,9 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   let target ← dst.elim (pure none) typeOf
   let mut window := window
   if let some (p,elem) ← arrayField? window.parent then
-    if window.entire then return ← window.lend site p elem edit dst target
-    window := window.fromSlot (← window.lend site p elem edit none target)
+    let lend := p.lend site window.indexReads elem edit
+    if window.entire then return ← lend dst target
+    window := window.fromSlot (← lend none target)
   window ← window.cutSource edit target
   let from_ ← typeFor window.parent
   let calls := (← read).calls

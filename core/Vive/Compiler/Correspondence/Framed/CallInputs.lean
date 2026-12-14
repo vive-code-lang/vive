@@ -334,7 +334,7 @@ private def parameter (scope : PlaceScope)
     let saved := if mayWrite w.parent then {saved with slots := {}} else saved
     let mut w := w
     if let some (p,elem) ← arrayField? w.parent then
-      let view ← w.lend e.site p elem edit none f.type
+      let view ← p.lend e.site w.indexReads elem edit none f.type
       if w.entire then return ← issued view {indices := []} saved
       w := w.fromSlot view
     w ← if let some (.window _ site lo count) := selected then

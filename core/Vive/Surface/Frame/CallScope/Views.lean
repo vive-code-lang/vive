@@ -298,11 +298,11 @@ private def windowChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty))
   | e@(.name _) => do return (← declared e).filter (fun ty => ty matches .slice .. | .view .. | .span)
   | _ => pure none
 
-/-- The selected arm produces one descriptor. Check only the place types
-    here, leaving both sets of bounds in their respective branches. -/
+/-- Hold a selected descriptor so its coordinates run once and subsequent
+    bounds use its layout. Here we inspect only the place types. -/
 def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (e : Expr) : m (Option Core.Ty) := do
-  unless e matches .index .. | .call {text := "if word", ..} _ do return none
+  unless (indexedSource? e).isSome || (e matches .call {text := "if word", ..} _) do return none
   if let some (_,ty) ← s.byteReceiver? declared e then
     if ty.byteCarrier == .bytes then return some ty
   windowChoice? declared e

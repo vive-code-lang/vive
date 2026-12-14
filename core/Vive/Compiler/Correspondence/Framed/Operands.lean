@@ -68,8 +68,6 @@ def initialType (ty : String) (e : Expr) : Read String := do
   return ctx.calls.initialType ctx.source.signature s.scope.names.place (s.types[·]?) ty e
 
 def heldDescriptor? (e : Expr) : Read (Option Core.Ty) := do
-  if let some (src,ty) ← byteProjection? e then
-    if ← Surface.Frame.readsByteColumn indexedTable? src then return some ty
   (← read).calls.heldDescriptor? declaredType? e
 
 def borrowType (e : Expr) : Read String := do
@@ -187,7 +185,7 @@ def typeFor : Expr → Read String
       if raw.offset.isSome then return (Surface.Frame.PackedLayout.ofFormat raw.format).valueType
     if let some (_, ty) ← byteProjection? e then return ty.spelling
     if (f.text == "len" || f.text == "stride") && (components base).isNone then
-      if ((← read).calls.storageType? (← typeFor base)).any Core.Ty.isByteView then return "word"
+      if ((← read).calls.storageType? (← typeFor base)).any Surface.Frame.Callables.byteStorage then return "word"
     if (← encodingPart? e).isSome then
       if (← encodingType? (← typeFor base)).isSome then return "word"
     if let some ty ← hostStorage? e then return ty
