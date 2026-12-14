@@ -27,6 +27,10 @@ class Operand(NamedTuple):
     rows: list
 
 
+class Rejected(ValueError):
+    """The draft compiler could not admit this input."""
+
+
 def _run(draft, tool, *args, cwd=None, request=None):
     exe = draft / "core/.lake/build/bin" / tool
     result = subprocess.run([exe, *args], cwd=cwd, text=True, capture_output=True,
@@ -38,8 +42,8 @@ def _run(draft, tool, *args, cwd=None, request=None):
         else:
             errors.append(line)
     if result.returncode:
-        raise ValueError("\n".join(errors) or result.stdout.strip() or
-                         f"{exe} exited with status {result.returncode}")
+        raise Rejected("\n".join(errors) or result.stdout.strip() or
+                       f"{exe} exited with status {result.returncode}")
     return json.loads(result.stdout), traces
 
 
@@ -331,14 +335,21 @@ def observe_files(paths, draft: Path, libraries=()):
     draft = draft.resolve()
     sources, events = {}, []
     providers = [str(p.resolve()) for p in libraries]
-    pending = [(path, providers, {path}) for path in map(Path.resolve, paths)]
+    pending = [(path, path, providers, {path}) for path in map(Path.resolve, paths)]
     while pending:
-        path, selected, captured = pending.pop()
+        root, path, selected, captured = pending.pop()
         if path in sources:
             if sources[path].libraries != selected:
                 sources[path].review(0, "the callers selected different providers")
             continue
-        src, traces = load_file(path, draft, selected)
+        try:
+            src, traces = load_file(path, draft, selected)
+        except Rejected:
+            if path == root:
+                raise
+            # A draft file can instantiate a family with types visible only
+            # from its importer. Retain those dependencies as named imports.
+            src, traces = load_file(path, draft, [*selected, str(root)])
         sources[path] = src
         # The draft captures a brace graph as one unit. Its lexical members
         # share that unit's providers without separate physical visits.
@@ -348,7 +359,7 @@ def observe_files(paths, draft: Path, libraries=()):
         for p in src.sources:
             if p not in captured and not p.is_relative_to(draft):
                 captured.add(p)
-                pending.append((p, inherited.get(str(p), []), captured))
+                pending.append((root, p, inherited.get(str(p), []), captured))
         events.extend(traces)
     collect(sources, events)
     return sources

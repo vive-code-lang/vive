@@ -79,6 +79,7 @@ OUTCOMES = {
     "residents": 10212020,
     "row_order": 21302,
     "schemas": 5,
+    "importer_types": 12,
     "selected_inputs": 1089782,
     "scoped_codes": 139,
     "member_defaults": 5681,
@@ -977,6 +978,7 @@ def check(draft, vive):
             options = []
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
                         "selected_inputs": ("selections", "units"),
+                        "importer_types": ("width_workers",),
                         "call_order": ("call_order_provider",),
                         "inherited_frame": ("inherited_worker",),
                         "byte_writer": ("output",), "instruction_exports": ("ops",),
@@ -993,6 +995,11 @@ def check(draft, vive):
                 shutil.copyfile(HERE / f"{name}-provider.vive491", Path(tmp) / "storage.vive")
                 options = ["--core-library", str(library)]
             old = draft / "core/.lake/build/bin/surfaceCompiler"
+            if name == "importer_types":
+                wide = path.with_name("wide.vive")
+                wide.write_text(path.read_text().replace("u8", "u32"))
+                assert run(old, "run", wide, "--entry", "main")["value"] == 42
+                assert main(["--write", str(path), str(wide)], draft=draft, vive=vive)
             for compiler in (old, vive):
                 if compiler == vive:
                     if main(["--write", str(path), *options], draft=draft, vive=vive):

@@ -1,0 +1,4 @@
+import width_workers.vive
+type UnitA = u8
+type UnitB = u16
+fn main():word => 10 * sizeA()? + sizeB()?
