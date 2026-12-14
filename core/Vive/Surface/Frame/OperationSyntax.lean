@@ -144,7 +144,10 @@ def CallHead.read (worker := false) : Parse CallHead := do
     let quoted := t.text.front == '`' || ((c.tokenAt (c.pos+1)).text == "." && (c.tokenAt (c.pos+2)).text.front == '`')
     if quoted && primitiveName name then
       Surface.parseError t "S_CALL" s!"No visible procedure matches '{name}'. Remove the backticks to use the Core instruction."
-  return ⟨start, policy, {t with text := name}⟩
+  -- A fragment's private worker can share its spelling with a file procedure.
+  let target := if (worker || !(policy matches .primitive)) && t.privateSpelling? t.text == some name
+    then t else {t with text := name}
+  return ⟨start, policy, target⟩
 
 def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do
   match policy with

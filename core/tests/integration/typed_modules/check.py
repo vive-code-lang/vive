@@ -97,6 +97,12 @@ pub fragment Join(syntax callback, place input)
   let a b:word
   invoke parallel right(input, a) | callback(input, b)?
   return a +% b
+pub fragment Local(place input)
+  let a b c:word
+  right := fn(n:word):word => n +% 8
+  invoke right(input,a)?
+  invoke parallel right(a,b) | right(a,c)?
+  return b +% c
 """)
     (work / "firm<%3C>.vive").write_text("""import middle
 method operation<T> in x:word y?:word ok = y err =
@@ -117,6 +123,8 @@ pub family Both Key callback
     return a +% b
   pub fn crossed(x:word):word !{spawn}
     expand middle.Join(right,x)
+  pub fn shadowed(x:word):word !{spawn}
+    expand middle.Local(x)
   pub proc indexed in x:word y ok x:word y:word err -
     dispatch x in callback right callback with x y -> done failed missed
   done:
@@ -135,9 +143,9 @@ pub record Box data:word derive copy forget
 instantiate Both Box right
 """)
     client = work / "ordered.vive"
-    for entry, expected in [("paired", 102), ("crossed", 87), ("serial", 102)]:
+    for entry, expected in [("paired", 102), ("crossed", 87), ("serial", 102), ("shadowed", 116)]:
         run_native_and_reference(work, client, entry, [(42, expected)])
-    for entry in ("paired", "crossed", "serial", "leaf"):
+    for entry in ("paired", "crossed", "serial", "leaf", "shadowed"):
         report = subprocess.check_output([BIN / "vive", "coverage", client, entry])
         proof = json.loads(report)["exports"][0]["proofs"]["sourceFramed"]
         assert proof["status"] == "proved", proof["firstUnsupported"]

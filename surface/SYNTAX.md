@@ -4315,7 +4315,10 @@ the parenthesized argument list when passing a table of rows.
 
 Pass the places a fragment can read or write as parameters. Give
 temporary values ordinary names. Each expansion has its own private
-bindings, even inside another expansion.
+bindings, even inside another expansion. If a fragment declares a
+worker named `right`, `invoke right(x,a)?` calls that worker even when
+the file defines a procedure named `right`. The same rule applies to
+both workers of [`invoke parallel`](../core/tests/integration/typed_modules/check.py).
 
 ```vive
 fragment Swap place a place b
