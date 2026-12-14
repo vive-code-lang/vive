@@ -81,11 +81,22 @@ where
       return project src (fields src) none rest
     return .fields src
 
-private def State.roleExpr? (s : State) (label : Token) : Option Expr := do
-  let t ← s.role? label
-  if s.logical.inputGroups.widths.contains t.text then return .name t
-  guard (s.cursor.hasPlace t.text)
-  return s.cursor.placeExpr t
+/-- A forwarded role denotes a group, a named place or a selected
+    path. Resolve code members in the scope of their indices. -/
+def roleOperand? (cursor : Cursor) (codes : Codes) (groups : Source.InputGroups) (t : Token) : Option Expr := do
+  if groups.widths.contains t.text then return .name t
+  if cursor.hasPlace t.text then return cursor.placeExpr t
+  guard (Family.pathCell t.text)
+  let parts := selectorParts t
+  guard (cursor.hasPlaceAt (← parts.head?).placeKey.unquoted)
+  let parts ← (codes.resolve cursor.path parts.toArray).toOption
+  let tokens := parts.push (t.toSite.token "<eof>")
+  let reader := (Parser.rangeSource >>= Parser.postfix) <* Surface.expect "<eof>"
+  let .ok e _ := reader {cursor with tokens,pos := 0} | none
+  return e
+
+private def State.roleExpr? (s : State) (label : Token) :=
+  (s.role? label).bind (roleOperand? s.cursor s.codes s.logical.inputGroups)
 
 def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) :=

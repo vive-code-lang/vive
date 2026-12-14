@@ -373,7 +373,7 @@ def residentOperand (x : Input) : Read Bool :=
   return x.residentWindow?.isSome || (← x.resident?).isSome
 
 def Callee.selectsResident (c : Callee) (given : List Input) : Read Bool := do
-  let actuals := if c.fieldNames.isEmpty && c.receiver.isNone then given
+  let actuals := if c.caller.fieldNames.isEmpty && c.receiver.isNone then given
     else ((c.arguments given).toOption.map BoundInputs.actuals).getD given
   if actuals.head?.any (·.window?.isSome) then
     let child := Surface.Frame.Callables.InputViews.child {calls := (← read).calls}

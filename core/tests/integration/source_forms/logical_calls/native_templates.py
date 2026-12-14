@@ -97,6 +97,31 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn)[0], 22)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_forwarded_edits_use_the_selected_field_or_element(self):
+        source = """codes Slot = Last=1
+record Row value:word
+fn bump(edit item:word):word
+  item +%= 1
+  return item
+fragment Take(place dst)
+  using read := Row(17)
+  data:word[2] := [3,5]
+  dst = 0
+  static for item in [read.value data[Slot::Last] data[false]]
+    dst +%= bump(..)?
+  dst +%= read.value +% data[1]
+pub fn caller():word
+  let score:word
+  expand Take(score)
+  return score
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 52)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+        self.source.write_text(source.replace("data[Slot::Last]", "data[secret]")
+                                     .replace("let score:word", "secret := 1\n  let score:word"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "fragment needs an input for 'secret'")
+
     def test_generated_column_reports_the_selected_name(self):
         self.source.write_text("""fragment Count(place dst)
   static for name in [a]

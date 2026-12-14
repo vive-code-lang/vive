@@ -255,8 +255,8 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
     let store ← name op.operands.head!
     let sig := Surface.Frame.putFrame target ((← typeOf store).bind c.calls.residentType?)
     let s ← get
-    let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,fieldNames:=s.scope.fieldNames,
-                       views:=inputViews c s,inputGroups:=inputGroups c}
+    let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,
+                       caller:=(← syntaxContext)}
     let given := (sig.inputs.zip xs).map fun (param,x) => f.inputAt s site param x none
     let args ← f.evaluate given
     return ← args.val.dispatch site edge (fun e => effect site target (store :: args.val.inputs.map (·.slot)) e)

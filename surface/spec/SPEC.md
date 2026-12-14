@@ -3500,6 +3500,8 @@ in the scope where it is written. A private receiver takes precedence
 over a type endpoint. Field labels and qualified code names keep their
 spelling. Each index, including an index by a qualified code, retains
 its own lexical scope when a nested row selects the path again.
+A call expression such as `bump(..)?` in the fragment forwards the
+selected place using the callee’s input mode.
 In a fragment, `width(..bounds)?` selects the fields of the captured or
 private `bounds`. A caller's place with that name cannot change the selection.
 [Captured inputs and defaults](../../core/tests/integration/source_forms/logical_calls/native_templates.py)

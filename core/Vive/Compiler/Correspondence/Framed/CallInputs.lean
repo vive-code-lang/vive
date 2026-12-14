@@ -15,10 +15,8 @@ structure Callee where
   target : Token
   signature : Callable
   receiver : Option (Expr × String) := none
-  fieldNames : Surface.NamedPlaces
-  views : Surface.Frame.Callables.InputViews
+  caller : SyntaxContext
   indexedMode : String := ""
-  inputGroups : Source.InputGroups := {}
 
 def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
   ⟨scope.operandContext ctx,Input.term,(·.typeHint true)⟩
@@ -26,12 +24,9 @@ def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame
 def operandHints (ctx : Context) (s : Environment) :=
   PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
-def inputGroups (ctx : Context) := ctx.source.body.logical.inputGroups
-
-private def resolved (ctx : Context) (s : Environment) (t : Token) (target : String)
+private def resolved (caller : SyntaxContext) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
-  ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c),
-    s.scope.fieldNames,inputViews ctx s,"",inputGroups ctx⟩
+  ⟨t, {t with text := target}, c, receiver.map (caller.views.calls.receiverInput c),caller,""⟩
 
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if let some method := t.indexedMethod? then
@@ -39,15 +34,14 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
     let some path ← selected? (Surface.Frame.Expressions.storedReceiver place) | return none
     let target ← liftM <| ctx.calls.requireMethod ctx.origin t.toSite path.ty method
     let some c ← liftM (ctx.calls.lookup target) | return none
-    let choice := resolved ctx (← get) t target c
+    let choice := resolved (← syntaxContext) t target c
     return some {choice with indexedMode := ctx.calls.receiverMode c path.ty}
   let indexedType := fun place => do return (← selected? place).map (·.ty)
-  let symbols := (← syntaxContext).values?
-  let cursor : Surface.Cursor := {path := ctx.origin,tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
+  let caller ← syntaxContext
+  let cursor := Phrase.cursor caller []
   let some (receiver,target) ← ctx.calls.receiverTarget? t cursor nameType indexedType | return none
-  let s ← get
   let signature ← liftM (ctx.calls.lookup target)
-  return signature.map fun c => resolved ctx s t target c (some receiver)
+  return signature.map fun c => resolved caller t target c (some receiver)
 
 def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := do
   if t.isIntrinsic || t.isConstructor || Surface.Frame.contextualConstructor t.text then return none
@@ -55,7 +49,7 @@ def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := 
   if t.isReceiver || t.indexedMethod?.isSome then return ← member? ctx t first
   let name ← liftM (ctx.targetAt t)
   let signature ← liftM (ctx.calls.lookup name)
-  if let some c := signature then return some (resolved ctx (← get) t name c)
+  if let some c := signature then return some (resolved (← syntaxContext) t name c)
   member? ctx t first
 
 /-- Inferred operands have fixed local selectors. Interpret their
@@ -65,6 +59,7 @@ private def placeTerm (e : Expr) : Term :=
   | .field base _ => selectionWith (fun ctx _ _ _ => ctx.editsInput) e (placeTerm base) none
   | .index base _ pos => selectionWith (fun ctx _ _ _ => ctx.editsInput) e (placeTerm base) (some (placeTerm pos).toInput)
   | .literal t n => scalar e fun dst => put t.toSite dst (toString n)
+  | .boolean site b => scalar e fun dst => assignBool site dst b
   | .unary {text := "-", ..} (.literal t n) => scalar e fun dst => put t.toSite dst ("-" ++ toString n)
   | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
   | _ => scalar e (projection e)
@@ -96,16 +91,18 @@ def numeral (t : Token) (n : Nat) : Term :=
 
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
-def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
-    (views : Surface.Frame.Callables.InputViews) (given : List Input)
+def Input.inferred (caller : SyntaxContext) (given : List Input)
     (site : Surface.Site) (target : Option Source.LogicalCall := none) :
     Analysis.NameIndex ((Expr → String) → Bool → Input) :=
-  let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
+  let views := caller.views
+  let groups := caller.exits.inputGroups
+  let cursor := Phrase.cursor caller []
   let gap? := given.find? (fun arg => arg.spelling == "..")
   let lookup := fun (t : Token) =>
     let scope := (views.calls.owner? t.toSite).bind (·.inputs?)
     let actual := scope.bind fun i => views.calls.inputRole? i t
-    cursor.placeExpr (actual.getD t)
+    let role := actual.getD t
+    (Surface.Frame.roleOperand? cursor caller.codes groups role).getD (cursor.placeExpr role)
   let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term views.fields target groups (some ∘ lookup))
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
@@ -142,7 +139,7 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
   let given ← if form matches .forwarded then
-    Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) (c.views.forwardedMode c.signature)
+    Input.grouped c.caller.exits.inputGroups c.signature.frame.logical given fields (·.name) (c.caller.views.forwardedMode c.signature)
   else pure given
   if (form matches .named) || (given.length < fields.length && c.signature.frame.logical.any (·.defaults?.isSome)
       && !given.any (Surface.Frame.rangeArgument ·.term)) then
@@ -151,8 +148,8 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   return given
 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
-  let field := Input.inferred c.fieldNames c.inputGroups c.views grouped c.target.toSite c.signature.frame.logical
-  c.signature.inputs.map (fun f => field.get f.name (c.views.forwardedMode c.signature f) f.byValue)
+  let field := Input.inferred c.caller grouped c.target.toSite c.signature.frame.logical
+  c.signature.inputs.map (fun f => field.get f.name (c.caller.views.forwardedMode c.signature f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
@@ -489,7 +486,7 @@ def siblingCallee (site : Surface.Site) (loans : List String) : Read Callee := d
   let ctx ← read
   let target ← siblingWorker site loans
   let decl := Surface.Frame.Sibling.callable ⟨site.line,.text [],ctx.origin,site.column⟩ loans
-  return resolved ctx (← get) (site.token target) target decl
+  return resolved (← syntaxContext) (site.token target) target decl
 
 def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array NamedInput)
     (residents : Array Surface.Frame.ResidentRow) : Read (Array NamedInput) := do

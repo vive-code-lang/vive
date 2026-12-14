@@ -107,6 +107,7 @@ structure SyntaxContext where
   views : Frame.Callables.InputViews := {}
   enclosingExit? : Option Frame.LogicalExits := none
   typeName? : Option Surface.TypeLookup := views.calls.typeName?
+  codes : Frame.Codes := {}
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray

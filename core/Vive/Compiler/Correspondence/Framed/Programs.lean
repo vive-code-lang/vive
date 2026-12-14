@@ -464,11 +464,12 @@ def inputViews (ctx : Context) (s : Environment) :=
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
+  let codes := c.source.environment.codes
   let values := c.calls.valueNames? c.source.environment.shapes c.source.body.logical.qualifier c.localCalls.contains
   let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings s.scope.fieldNames
   return ⟨values,c.origin,s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
     fun t => ((c.targetAt t).bind c.calls.lookup).toOption.join, inputViews c s, none,
-    c.calls.typeName? (Surface.Frame.Dimension.declared c.source.environment.codes)⟩
+    c.calls.typeName? (Surface.Frame.Dimension.declared codes),codes⟩
 
 end Vive.Compiler.Correspondence.Framed

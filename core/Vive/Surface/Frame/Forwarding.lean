@@ -36,14 +36,14 @@ private def selectedRole (cells : List (String × String × Option CellSite)) (t
   if let some (name,site) := cells.lookup t.text then
     let some origin := site | return {t with text := name}
     return {t with
-      text := origin.place?.getD name, role := .ordinary
+      text := origin.place?.getD name, role := origin.indices?.elim .ordinary TokenRole.indexed
       sourceLine := origin.sourceLine, sourceColumn := origin.sourceColumn}
   unless t.text.contains '{' || t.role matches .composed _ do return t
   let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
   let sites := Std.HashMap.ofList (cells.filterMap fun (key,_,site) => site.map (key,·))
   let name := RowBinding.token env t
   let chosen := (RowBinding.locate sites env t name).placeKey
-  if chosen.toSite != name.toSite then return {chosen with role := .ordinary}
+  if chosen.toSite != name.toSite && !(chosen.role matches .indexed _) then return {chosen with role := .ordinary}
   return chosen
 
 /-- A private input selected by name follows the same sequence of

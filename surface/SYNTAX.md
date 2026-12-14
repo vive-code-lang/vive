@@ -3511,6 +3511,10 @@ Forwarding uses the formal’s spelling. In a fragment that declares
 `local {value}`, a forwarded `{value}` names the private place.
 For a plain `value` formal, pass `{value}` explicitly. The range
 can use only the fragment’s inputs and locals.
+For `fn bump(edit item:word):word`, a fragment can write
+`static for item in [row.value data[Slot::Last]]` and call `bump(..)?`.
+Each call edits the selected place, just like `bump(edit item)?`.
+Supply a caller’s array or index to the fragment explicitly.
 [Binding rules](spec/SPEC.md#expand-declarations-at-compile-time)
 
 ### Pass a mixed input list through a template
