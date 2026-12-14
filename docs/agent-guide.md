@@ -1774,16 +1774,14 @@ C writes results only on success. Entry rejection leaves inputs untouched. Compl
 
 Zero one `vv_slot_state` per history. `expand EnsureState(s, create()?)` fills vacant slot zero. Then use `update(edit s[0], x)?`. `s:&slots<T>` takes `const vv_slot_state *`. Faults invalidate edited handles. Disposal releases residents and resets the handle.
 
-Import each operation from `std.slot_state`. Decide who keeps a refused item.
-
-| What the caller needs | Operation |
+| Intent | Import from `std.slot_state` |
 |---|---|
 | Reserve | `state_reserve_index(edit s, i)?` checks i and grows, preserving residents. |
-| Fill a vacant reserved slot | `state_put(edit s, i, move item)?` returns item on refusal. `state_insert(edit s, i, move item)?` drops it. |
+| Fill a vacant reserved slot | `state_put(edit s, i, move item)?` returns item on refusal. `state_insert` with the same arguments drops it. |
 | Grow or replace | `state_store(edit s, i, move item)?` drops the old item on success, returns the offer on refusal. |
-| Edit resident and store | `expand WithSlot(s, i, item)` restores edits on fall-through and propagated refusal. Keep i vacant. Settle item on explicit exits. |
+| Edit resident | `expand WithSlot(s, i, item)` restores edits on fall-through and propagated refusal. Keep i vacant. Settle item on explicit exits. |
 
-`state_store(edit s, i, create()?)?` disposes of a rejected temporary. Indent a named transfer under `using on fail item`, ending the handler before a later call can refuse.
+`state_store(edit s, i, create()?)?` disposes of a rejected temporary. Indent a named transfer under `using on fail item`. End that handler before another fallible call.
 
 Match headers to `vive/runtime`. Keep writes disjoint. Never copy an owner. End loans before editing, moving or releasing owners. Dispose before unloading.
 
@@ -1792,7 +1790,7 @@ Match headers to `vive/runtime`. Keep writes disjoint. Never copy an owner. End 
 - Define `VIVE_CPP_NAMES` before the header in C++17+ for `vive::types::Row` or `vive::codes::Color` from `codes Color c`.
 - C++20 with `VIVE_CPP_SPANS` adds `vive::borrowed::vive_sample(bytes, 1, &out)`. `vive::slot_state` owns a store, `vv_val_Image` an inline record. Both move and reset.
 
-Alias the package class with `using`. Avoid reserved names and macros. Pass `{bytes}` directly, **bare `bytes` to `get_if`** for deduction. One public reference gives a nullable pointer. Scalars, tuples, private references and ranges give optionals. A present range has `data()` and `size()`, possibly zero. Supply owner destinations. Put `vive::borrowed::values` first for native floats. Link `levels/read.cpp` as above with `c++ -std=c++20`.
+Alias the package class with `using`. Avoid reserved names and macros. Pass `{bytes}` directly, **bare `bytes` to `get_if`** for deduction. One public reference gives a nullable pointer. Scalars, tuples, private references and ranges give optionals. Present ranges have `data()` and possibly zero `size()`. Supply owner destinations. Put `vive::borrowed::values` first for native floats. Link `levels/read.cpp` as above with `c++ -std=c++20`.
 
 `levels/read.cpp`
 
@@ -1815,13 +1813,13 @@ int main() {
 
 ### Package decisions
 
-- Set `sources = ["a.vive", "b.vive"]` to replace `lib.vive`.
+- `sources = ["a.vive", "b.vive"]` replaces `lib.vive`.
 - Add `codec = { path = "../codec", version = "1" }` under `[dependencies]`. Use `import codec (read)` or `import codec.packet as wire`. `./vive deps DIR` lists selections, `lock DIR` records them and `check DIR --locked` verifies them.
-- Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
-- A named `[[module]]` lists `sources` and may share declarations through an `interface` file. Quote dotted export names.
+- In `[exports]`, map entries to unique ASCII C identifiers starting with `vive_`. Group with `[[exports]]`, `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
+- Named `[[module]]` entries list `sources`. Share declarations through an `interface` file. Quote dotted export names.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
-- Build a dependency with `./vive package pack DIR -o codec.vpkg`. Select `codec = { artifact = "../codec.vpkg" }` and keep the same imports.
-- For an executable, `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. After `struct vive_f_result r = vive_f(7);`, read `r.out_v0` if `r.ok`.
+- After `./vive package pack DIR -o codec.vpkg`, use `codec = { artifact = "../codec.vpkg" }` with unchanged imports.
+- `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes executable inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. After `struct vive_f_result r = vive_f(7);`, read `r.out_v0` if `r.ok`.
 - `./vive emit-core-export FILE --entry f --export-name e -o low.vive` exports `e`. In `= core`, quote `else`, `true` and `false` roles, as in `` `else`.base ``. Use `= core(out)` for anonymous results. Print C with `./vive export low.vive e vive_f`. Grant copied C bindings with `--trust-foreign-module low.vive`.
 - `./vive bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`. A refusal payload gives `Result<T,E>`. `values` names public copyable records and variants. Match `values::Reply::Ok(n)`. Spell keywords like `r#type`. Edits take `&mut T`. A returned loan keeps its named inputs borrowed.
 
@@ -1931,7 +1929,7 @@ pub fn test_codes()
 
 Run `./vive test foreign`. Grant the defining package, version and path. Link with `--provider-object FILE`. `value` accepts zero as data, `zero` requires status zero, `nonnegative` checks signed status and `nonnull` checks an address. The default uses a Boolean outcome and staged outputs.
 
-Give one C hint per operand. For a view, `_` passes pointer and length. `data:const void*` passes only the pointer, so pass `src.len` as `n`. `out:uint64_t*` supplies `code`. Construct `opaque record Pin dispose c unpin id:word` after acquisition. Grant its file for `void unpin(uint64_t)`.
+Give one C hint per operand. For views, `_` passes pointer and length. With `data:const void*`, supply length separately as `n` (`src.len`). `out:uint64_t*` supplies `code`. Construct `opaque record Pin dispose c unpin id:word` after acquisition. Grant its file for `void unpin(uint64_t)`.
 
 Indirect calls take a trusted address first. Parenthesize remaining hints after `*fp` or a grouped label like `*ctx.fp`. Null refuses. Match the type, here `uint64_t (*)(uint64_t)`.
 
