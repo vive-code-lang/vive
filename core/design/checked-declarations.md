@@ -1453,6 +1453,12 @@ Some queries establish stronger or more specific results.
   comparisons, conversions and bit operations. A
   [host supplying a scalar](../Vive/Core/Reference/Provider/Worker.lean)
   must use the indicated precision for a floating-point result.
+  In `update`, the caller shares a copy of a row containing two
+  stamps. Each worker reads the second copied stamp and updates a
+  selected stamp in its own row. An out-of-range index refuses in
+  that worker. The other worker can still publish its edit.
+  The worker proof follows fixed-array literals, repeated elements,
+  lengths, read loans and exchanges, including arrays of records.
   A plain input record needs its declared member count and the
   interpreter’s value types at every leaf. An array needs its declared
   length. Reading a typed view establishes these facts for the copy.

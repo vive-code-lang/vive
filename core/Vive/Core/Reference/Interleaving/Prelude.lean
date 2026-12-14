@@ -150,7 +150,7 @@ theorem Fit.gather (h : Fit o a s) (xs : List Nat) :
 
 def Fits (i : Nat) : Shape → Cell → Prop
   | .empty, .empty => True
-  | .value d, .value t => d.exposes t
+  | .value d, .value t => d = t
   | .value (.product [_]), .boxed j => i = j
   | .value _, .owned j => i = j
   | .bytes _ _ n, .bytes j _ m => i = j ∧ n = m
@@ -166,8 +166,7 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
   unfold Fits at h
   split at h
   · exact ok
-  · obtain ⟨v,loc,data⟩ := ok
-    exact ⟨v,loc,Data.adapt h data⟩
+  · cases h; exact ok
   · cases h
     obtain ⟨v,hv,terms⟩ := ok
     obtain ⟨_,rfl,fields⟩ := (Data.accepts_parts (d := .product [_]) rfl).mp terms
@@ -380,8 +379,9 @@ structure Setup (row : Shapes) (op : Op) (next : Shapes) (refuses : Bool) : Prop
     (∃ out, runOp policy s m op = .ok ⟨true,out,m⟩ ∧ Fit o next out) ∨
     (refuses = true ∧ runOp policy s m op = .ok ⟨false,s,m⟩)
 
-private theorem Setup.data (rule : Shape.slots.Rule a op e) : Setup a op e.1 e.2 :=
-  ⟨rule.serial,fun h => rule.sound (Shape.models _) h⟩
+@[inline] private def Setup.data (rule : Shape.slots.Rule a op) :
+    {next : Shapes × Bool // Setup a op next.1 next.2} :=
+  ⟨(rule.next,rule.mayRefuse),rule.serial,fun h => rule.sound (Shape.models _) h⟩
 
 def setup? (p : Checked) (q : CheckedProc) (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
   | .openSpan d i x y =>
@@ -423,7 +423,7 @@ def setup? (p : Checked) (q : CheckedProc) (a : Shapes) : (op : Op) → Option {
       some ⟨(a.set! i .empty,false),⟨rfl,fun h => by
         obtain ⟨v,held,_,_⟩ := h.view kind
         exact .inl ⟨_,by simp [runOp,held,Reference.release] <;> rfl,h.put i rfl⟩⟩⟩
-    else (Shape.slots.rule? p q a (.drop i)).map fun r => ⟨r.val,Setup.data r.property⟩
-  | op => (Shape.slots.rule? p q a op).map fun r => ⟨r.val,Setup.data r.property⟩
+    else (Shape.slots.rule? p q a (.drop i)).map Setup.data
+  | op => (Shape.slots.rule? p q a op).map Setup.data
 
 end Vive.Core.Reference.Interleaving.Entry

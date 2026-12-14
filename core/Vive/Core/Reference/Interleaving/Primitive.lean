@@ -177,18 +177,16 @@ private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : 
         exact ⟨⟨true,_,m⟩,_,by simp [runOp,liveAt_iff.mpr loc,List.mapM_cons] <;> rfl,
           List.mem_cons_self,(h.put i (cell := .empty) rfl).put d ⟨v,root,root.symm⟩,.refl⟩⟩⟩
     | _ => none
-  | .object (.write i x src shape) => match value : a[src]! with
-    | .value d =>
-      let ty := q.decl.slots[src]!.ty
-      if ok : WordArg a x ∧ d.exposes (Entry.Data.item shape) ∧ Objects.StoreLayout p.records shape ty then
-        store? entry a .object (fun h v => by
-          obtain ⟨_,hx⟩ := ((Cell.models _).scalars h).word ok.1
-          have cell := h.slot src
-          rw [value] at cell
-          obtain ⟨_,held,data⟩ := cell
-          exact writeItem v hx ok.2.2.1 ok.2.2.2 held (Entry.Data.adapt ok.2.1 data))
-      else none
-    | _ => none
+  | .object (.write i x src shape) =>
+    let d := Entry.Data.item shape
+    if ok : WordArg a x ∧ a[src]! = .value d ∧ Objects.StoreLayout p.records shape (Check.slotAt q.decl src).ty then
+      store? entry a .object (fun h v => by
+        obtain ⟨_,hx⟩ := ((Cell.models _).scalars h).word ok.1
+        have cell := h.slot src
+        rw [ok.2.1] at cell
+        obtain ⟨_,held,data⟩ := cell
+        exact writeItem v hx ok.2.2.1 ok.2.2.2 held data)
+    else none
   | .byteStore i x y layout =>
     if ok : WordArg a x ∧ WordArg a y then
       store? entry a .byte (fun h v => by
@@ -201,8 +199,8 @@ private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : 
 
 def classify (p : Checked) (q : CheckedProc) (entry a : Row) (op : Op) : Option {e : Edges // Rule entry a op e} :=
   match Cell.slots.rule? p q a op with
-  | some ⟨e,action⟩ =>
-    some ⟨(true,e.1) :: if e.2 then [(false,a)] else [],⟨action.serial,fun {args _ m policy} h => by
+  | some action =>
+    some ⟨(true,action.next) :: if action.mayRefuse then [(false,a)] else [],⟨action.serial,fun {args _ m policy} h => by
       rcases action.sound (policy := policy) (mem := m) (Cell.models args) h with ⟨_,run,next⟩ | ⟨may,run⟩
       · exact ⟨_,_,run,List.mem_cons_self,next,.refl⟩
       · exact ⟨_,a,run,by simp [may],h,.refl⟩⟩⟩

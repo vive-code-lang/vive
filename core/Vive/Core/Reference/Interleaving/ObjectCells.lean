@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Interleaving.Frame
 import Vive.Core.Reference.Interleaving.Objects
 import Vive.Core.Reference.FrameOccupancy.Objects
-import Vive.Core.Reference.ObjectCodec.LayoutPath
+import Vive.Core.Reference.ObjectCodec.Path
 
 namespace Vive.Core.Reference.Interleaving
 open FrameOccupancy.Composition
@@ -100,20 +100,15 @@ private def Data.child : Data → Nat → Option Data
   | .array n e, i => if i < n then some e else none
   | _, _ => none
 
-private def Data.leaf : Data → List Nat → Option Scalar
-  | .scalar k, [] => some k
-  | _, [] => none
-  | d, i :: rest => (d.child i).bind (Data.leaf · rest)
+private def Data.descend : Data → List Nat → Option Data
+  | d, [] => some d
+  | d, i :: rest => (d.child i).bind (Data.descend · rest)
 
-private theorem Data.leaf_shaped (ok : Data.accepts d v) (pick : d.leaf path = some k) : k.shaped path v := by
+private theorem Data.descend_shaped (ok : Data.accepts d v) (pick : d.descend path = some k) : k.shaped path v := by
   induction path generalizing d v with
-  | nil =>
-    cases d <;> cases pick
-    cases ok with
-    | scalar hit => exact hit
-    | fields shape => contradiction
+  | nil => cases pick; exact ⟨_,rfl,ok⟩
   | cons i path ih =>
-    rw [leaf] at pick
+    rw [descend] at pick
     obtain ⟨e,hit,more⟩ := Option.bind_eq_some.mp pick
     have kids : ∃ ks, d.parts = some ks ∧ ks[i]? = some e := by
       cases d <;> try contradiction
@@ -125,24 +120,13 @@ private theorem Data.leaf_shaped (ok : Data.accepts d v) (pick : d.leaf path = s
     obtain ⟨xs,rfl,size,each⟩ := (Data.accepts_parts shape).mp ok
     have bound : i < xs.length := size ▸ (List.getElem?_eq_some_iff.mp slot).1
     have present := getElem?_pos xs i bound
-    exact ⟨_,present,ih (each _ (ObjectCodec.paired.mpr ⟨i,slot,present⟩)) more⟩
+    obtain ⟨x,read,stored⟩ := ih (each _ (ObjectCodec.paired.mpr ⟨i,slot,present⟩)) more
+    exact ⟨x,(ObjectCodec.field_lookup present).trans read,stored⟩
 
-@[inline] def Data.field (d : Data) (path : List Nat) := d.leaf path.reverse
+@[inline] def Data.field (d : Data) (path : List Nat) := d.descend path.reverse
 
 theorem Data.project (valid : d.accepts x) (hit : Data.field d path = some k) : k.shaped path.reverse x :=
-  Data.leaf_shaped valid hit
-
-/-- Packing an array produces a record with one entry per element. -/
-def Data.exposes : Data → Data → Bool
-  | actual@(.product _), expected@(.array ..) => actual.parts == expected.parts
-  | actual, expected => actual == expected
-
-theorem Data.adapt {actual expected : Data} (ok : actual.exposes expected) (held : actual.accepts v) : expected.accepts v := by
-  unfold exposes at ok
-  split at ok
-  · rw [Data.accepts_parts (d := .array ..) rfl]
-    exact (Data.accepts_parts (beq_iff_eq.mp ok)).mp held
-  · exact (beq_iff_eq.mp ok) ▸ held
+  Data.descend_shaped valid hit
 
 theorem Data.fields {fs : Fields} {d : Data} (valid : d.accepts x)
     (paths : ∀ f ∈ fs, d.field f.1 = some f.2) : Fields.accepts fs x := by

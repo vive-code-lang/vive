@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.ObjectCodec.LayoutPath
 import Vive.Core.Reference.Interleaving.Columns
 import Vive.Core.Reference.Interleaving.Layouts
 import Vive.Core.Reference.FrameOccupancy.Backing
@@ -7,6 +8,7 @@ import Vive.Core.Reference.FrameOccupancy.Facts
 namespace Vive.Core.Reference.Interleaving.Objects
 open FrameOccupancy.Composition
 open ByteView (extent_eq)
+open ObjectCodec (paired)
 
 private theorem fold (xs : List α) (data : ByteArray) (f : ByteArray → α → ByteArray) (i : Nat)
     (same : ∀ x ∈ xs, ∀ a, (f a x).data[i]? = a.data[i]?) : (xs.foldl f data).data[i]? = data.data[i]? := by
@@ -14,13 +16,6 @@ private theorem fold (xs : List α) (data : ByteArray) (f : ByteArray → α →
   | nil => rfl
   | cons head tail ih =>
     rw [List.foldl_cons,ih _ (fun x h => same x (.tail _ h)),same head (.head _)]
-
-private theorem member {left : List α} {right : List β} {i : Nat}
-    (a : left[i]? = some x) (b : right[i]? = some y) : (x,y) ∈ left.zip right := by
-  obtain ⟨l,rfl⟩ := List.getElem?_eq_some_iff.mp a
-  obtain ⟨r,rfl⟩ := List.getElem?_eq_some_iff.mp b
-  have pair := List.getElem_mem (l := left.zip right) (show i < (left.zip right).length by simp only [List.length_zip]; omega)
-  rwa [List.getElem_zip] at pair
 
 /-- Bytes occupied by scalar members at their declared offsets. Product
     alignment gaps and trailing padding have no member. -/
@@ -56,7 +51,7 @@ theorem untouched {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits r
       have hit := List.mem_zipIdx_iff_getElem?.mp inList
       have valid : i < ts.length := arity.symm ▸ (List.getElem?_eq_some_iff.mp hit).1
       have spec := List.all_eq_true.mp each ts[i] (List.getElem_mem valid)
-      refine untouched (fields _ v (member (getElem?_pos ts i valid) hit)) spec bs _ pos ?_
+      refine untouched (fields _ v (paired.mpr ⟨i,getElem?_pos ts i valid,hit⟩)) spec bs _ pos ?_
       have limit := Nat.mul_le_mul_right elem.layout.size valid
       have top := of_decide_eq_true length
       intro byte
@@ -69,17 +64,12 @@ theorem untouched {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits r
     | product arity fields =>
       apply fold
       rintro ⟨⟨field,shift⟩,v⟩ inList bs
-      obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp inList
-      obtain ⟨valid,pair⟩ := List.getElem?_eq_some_iff.mp hit
-      have key : i < ts.length := by rw [arity]; rw [List.length_zip] at valid; omega
-      rw [List.getElem_zip,Prod.mk.injEq] at pair
-      have x := List.getElem?_eq_some_iff.mpr ⟨_,pair.1⟩
-      have y := List.getElem?_eq_some_iff.mpr ⟨_,pair.2⟩
-      have t := getElem?_pos ts i key
-      obtain ⟨room,fit⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp size _ (member x t))
+      obtain ⟨i,x,y⟩ := paired.mp inList
+      have t := getElem?_pos ts i (arity.symm ▸ (List.getElem?_eq_some_iff.mp y).1)
+      obtain ⟨room,fit⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp size _ (paired.mpr ⟨i,x,t⟩))
       have top : shift + field.val.layout.size ≤ (ObjectShape.product align fs).layout.size := of_decide_eq_true room
       dsimp only at fit
-      exact untouched (fields _ v (member t y)) fit bs (off+shift) pos
+      exact untouched (fields _ v (paired.mpr ⟨i,t,y⟩)) fit bs (off+shift) pos
         (fun byte => apart (.field (List.mem_of_getElem? x) top byte))
   · apply CopyBytes.write_outside?
     cases obj

@@ -22,17 +22,6 @@ def Scalar.accepts : Scalar → Value → Prop
   | .fp p, .fp q _ => p = q
   | _, _ => False
 
-/-- Shape of an immutable target along a selected path, outermost field first. -/
-def Scalar.shaped (k : Scalar) : List Nat → Value → Prop
-  | [], v => k.accepts v
-  | j :: rest, .record xs => ∃ x, xs[j]? = some x ∧ k.shaped rest x
-  | _ :: _, _ => False
-
-abbrev Fields := List (List Nat × Scalar)
-
-def Fields.accepts (fields : Fields) (x : Value) : Prop :=
-  ∀ path k, fields.lookup path = some k → k.shaped path.reverse x
-
 namespace Entry
 open scoped Vive.Core.Result
 
@@ -126,8 +115,8 @@ theorem Data.release (ok : Data.accepts d v) : Reference.release v m = m := by
         simp only [List.foldr_cons,ih k x (.head _)]
         exact rest (Nat.succ.inj size) (fun d y hit => ih d y (.tail _ hit))
 
-theorem target (via : Bool) (h : liveAt s i = .ok (if via then .reference x else x)) :
-    readPlace s i ⟨via,[]⟩ = .ok x := by
+theorem target (via : Bool) (path : List Nat) (h : liveAt s i = .ok (if via then .reference x else x)) :
+    readPlace s i ⟨via,path⟩ = readFields x path.reverse := by
   unfold readPlace
   change ((do let v ← liveAt s i; _) >>= _) = _
   cases via <;> simp [h] <;> rfl
@@ -149,5 +138,15 @@ theorem Data.collect {types : Nat → Option Data} {xs : List Nat} (valid : xs.m
     obtain ⟨vs,ran,ordered⟩ := ih tail
     exact ⟨x::vs,by simp [List.mapM_cons,hx,ran],Members.cons.mpr ⟨typed,ordered⟩⟩
 
+/-- A projection establishes the carrier of exactly the selected value. -/
+def Data.shaped (d : Data) (path : List Nat) (x : Value) :=
+  ∃ v, readFields x path = .ok v ∧ d.accepts v
+
 end Entry
+
+abbrev Fields := List (List Nat × Entry.Data)
+
+def Fields.accepts (fields : Fields) (x : Value) : Prop :=
+  ∀ path k, fields.lookup path = some k → k.shaped path.reverse x
+
 end Vive.Core.Reference.Interleaving

@@ -881,6 +881,38 @@ pub fn caller(edit samples:mutview<Sample>):word !{spawn}
         assert result.value == 91 and bytes(rows) == before
         self.check_framed("dispatchEntry", "interleaving")
 
+    def test_workers_edit_array_members_using_a_shared_copy(self):
+        class Stamp(c.Structure):
+            _fields_ = [("tick", WORD), ("code", c.c_uint16)]
+
+        class Event(c.Structure):
+            _fields_ = [("size", WORD), ("stamps", Stamp * 2)]
+
+        fn = self.export("""pub record Stamp repr C tick:word code:u16 derive copy forget
+pub record Event repr C size:word stamps:Stamp[2] derive copy forget
+
+fn update(edit dst:mutview<Event>, sample:ref<Event>, index:word)
+  row := dst[0]
+  row.size = sample.stamps.len
+  row.stamps[index].tick +%= sample.stamps[1].tick
+  dst[0] = row
+
+pub fn caller(edit rows:mutview<Event>, index:word):word !{spawn}
+  sample := rows[0]
+  invoke parallel update(edit rows[..1], &sample, index) | update(edit rows[1..], &sample, 0)?
+  return rows.len
+""", [c.POINTER(Event), c.c_size_t, WORD])
+        rows = (Event * 2)(Event(0, (Stamp(2, 1), Stamp(5, 2))),
+                           Event(0, (Stamp(7, 3), Stamp(11, 4))))
+        assert observe(fn, rows, 2, 1)[0] == 2
+        assert [r.size for r in rows] == [2, 2]
+        assert [s.tick for r in rows for s in r.stamps] == [2, 10, 12, 11]
+        result = WORD(91)
+        assert not fn(rows, 2, 2, c.byref(result), None, None)
+        assert result.value == 91
+        assert [(s.tick, s.code) for r in rows for s in r.stamps] == [(2, 1), (10, 2), (22, 3), (11, 4)]
+        self.check_framed("dispatchEntry", "interleaving")
+
     def test_workers_with_returned_record_fields(self):
         class Row(c.Structure):
             _fields_ = [("counts", c.c_uint16 * 3), ("flags", c.c_uint32 * 2)]

@@ -98,17 +98,9 @@ theorem tokens_toList (a : Row) : tokens a = a.toList.filterMap Cell.token := by
   congr 1
   funext c rest; cases c.token <;> rfl
 
-private def fieldKind (records : List Record) : Ty → List Nat → Option Scalar
-  | t, [] => Scalar.ofType t
-  | .named n args, i :: rest => do
-    let r ← records.find? (·.name == n)
-    let field ← (r.fieldsAt args)[i]?
-    fieldKind records field.ty rest
-  | _, _ => none
-
 private def projected (q : CheckedProc) : List (List Nat) :=
   (q.code.filterMap fun
-    | .step (.scalar _ (.project _ ⟨true,fields⟩)) .. => some fields
+    | .step (.scalar _ (.project _ ⟨true,fields⟩)) .. | .step (.borrow _ _ ⟨true,fields⟩) .. => some fields
     | _ => none).toList.eraseDups
 
 private def singleField (records : List Record) : Ty → Bool
@@ -131,8 +123,20 @@ def Entry.Data.ofType (records : List Record) (ty : Ty) (worker? : Option Proc :
   | t => return .scalar (← Scalar.ofType t)
 partial_fixpoint
 
+private def fieldKind (records : List Record) : Ty → List Nat → Option Entry.Data
+  | t, [] => Entry.Data.ofType records t
+  | .array n t, i :: rest => if i < n then fieldKind records t rest else none
+  | .named n args, i :: rest => do
+    let r ← records.find? (·.name == n)
+    let field ← (r.fieldsAt args)[i]?
+    fieldKind records field.ty rest
+  | _, _ => none
+
 def kind (records : List Record) (worker : Proc) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
-  let fields t := paths.get.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
+  let fields (t : Ty) :=
+    -- An indexed loan and a length read both use the whole fixed array.
+    let selected := if t matches .array .. then paths.get.insert [] else paths.get
+    selected.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
   match ty with
   | .bytes => .bytes i false 1
   | .mutbytes => .bytes i true 1
