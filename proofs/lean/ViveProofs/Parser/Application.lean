@@ -219,7 +219,7 @@ theorem boundKey_source {root key : Token} (bound : root.boundKey resolve? = .ok
       exact .inl (Except.ok.inj bound).symm
 
 def plainName (root : Token) (s : Cursor) :=
-  if (token s).text == "(" then root.boundKey s.typeName? else .ok root.receiverKey.unquoted
+  if (token s).text == "(" then root.boundKey s.typeName? else .ok root.receiverName
 
 /-- A call uses its authored name and explicit type arguments. A place
     keeps its slot identity and leaves any following infix operator unread. -/
@@ -229,7 +229,7 @@ inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
       (bound : suffixAt s stop = .ok suffix) : Applied root s (nameAt root suffix) {s with pos := stop}
 
 theorem find_iff : applicationEnd s.tokens s.pos root (token s) = some stop ↔ Candidate root s stop := by
-  unfold Candidate applicationEnd Token.insertedBefore
+  unfold Candidate applicationEnd Vive.Surface.Parser.applicationStart Token.insertedBefore
   rw [atEnd_eq]
   split
   · rename_i hit

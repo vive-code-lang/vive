@@ -34,6 +34,9 @@ def qualifiedIntrinsic (name : String) :=
 
 /-- Resolve reserved spellings after reading the full call target. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
+  let root := match root.role with
+    | .rowPlace _ cell => if c.hasPlaceAt root then root.atCell cell else root.literalRoot
+    | _ => root
   let t := callName root members
   let rootName := first.operandName.text
   let lookup := fun (_ : Unit) => (c.values?.bind (·.operation? t)).getD t
@@ -77,7 +80,7 @@ def Parser.assignmentOp : Parse (Option Token) := do
 def Parser.rangeSource : Parse Expr := do
   let root ← take
   let c ← get
-  let mut source := c.placeExpr root.receiverKey.unquoted
+  let mut source := c.placeExpr root.receiverName
   while ← accept "." do source := selectedField c.values? source (← identifier).unquoted
   return source
 

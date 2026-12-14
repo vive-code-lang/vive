@@ -56,7 +56,7 @@ private theorem located (sites env key t) : Located t (Frame.RowBinding.locate s
     | split
     | exact .refl
     | refine ⟨rfl,?_,Nat.le_refl _,?_⟩
-      · first | rfl | cases h : t.part <;> simp [Frame.RowBinding.atCell,Site.ordinal,h,Id.run]
+      · first | rfl | cases h : t.part <;> simp [Token.atCell,Site.ordinal,h,Id.run]
       · first | exact .inl rfl | exact .inr rfl
 
 private theorem selected (sites env ts i) (src : Located a key) (val : Located a t) :
@@ -78,7 +78,7 @@ private theorem resolved (env ts i) (h : Located a t) :
     | split
     | exact h
     | refine h.trans ⟨rfl,?_,Nat.le_refl _,.inr rfl⟩
-      cases part : t.part <;> simp [Frame.RowBinding.atCell,Site.ordinal,part,Id.run]
+      cases part : t.part <;> simp [Token.atCell,Site.ordinal,part,Id.run]
 
 private theorem composed (env t parts) : (Frame.RowBinding.composed env t parts).constructorName = none := by
   have fresh (pending : Frame.LocalMarks) (text : String) :

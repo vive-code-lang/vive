@@ -4028,6 +4028,10 @@ In a fragment with `static for T in [Next]`, a nested
 even when an imported fragment forwards it to another fragment.
 If `T` is a type and the column is bare, an inner
 `` static for {U} in [`T`] `` selects that type in `sizeof<{U}>()`.
+`{U}.bit_width` reads a visible record field if the cell names a
+place. Otherwise it reads the property of `T`. For a procedure `T`,
+`{U}(x)?` calls it unless the cell names a visible local worker.
+`{U}<word>(x)?` applies the type argument to `T`.
 If a fragment declares a bare `item` alongside `` syntax `item` ``,
 `{item}` reads the private place and `` {`item`} `` selects the input.
 Quote a hyphenated input in an interpolation, as in `` {`first-name`} ``.

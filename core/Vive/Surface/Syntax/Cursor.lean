@@ -48,7 +48,8 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name
 
 @[inline] def Cursor.hasPlaceAt (c : Cursor) (t : Token) :=
-  c.hasPlace t.text && c.placeVisible t
+  let name := if t.role matches .rowPlace .. then t.text.takeWhile (· != '.') else t.text
+  c.hasPlace name && c.placeVisible t
 
 @[inline] def booleanWord (word : String) := word == "true" || word == "false"
 
@@ -69,6 +70,29 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
     A quoted keyword can then denote a place without shadowing the keyword. -/
 @[inline] def Token.unquoted (t : Token) : Token :=
   if t.text.front == '`' then {t with text := Identifier.inside t.text} else t
+
+/-- A selected receiver can hold several independently quoted fields. -/
+private def receiverPath (t : Token) : Token :=
+  if !t.text.contains '.' then t.unquoted else
+  let fields := (t.text.splitOn ".").map fun name =>
+    if name.front == '`' then Identifier.inside name else name
+  {t with text := String.intercalate "." fields}
+
+@[inline] def Token.receiverName (root : Token) : Token :=
+  let t := root.receiverKey
+  if t.role matches .rowPlace .. then receiverPath t else t.unquoted
+
+/-- A static cell supplies a new lexical site. Preserve the printed
+    sibling number without following the old argument's scope. -/
+@[inline] def Token.atCell (t : Token) (site : Site) : Token :=
+  let part := if t.part matches .grouped _ then t.part else .whole
+  {t with part,role := .ordinary,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn}
+
+/-- A forwarded cell retains a literal declaration at the original site. -/
+@[inline] def Token.literalRoot (t : Token) : Token :=
+  match t.role with
+  | .rowPlace key _ => Token.unquoted {t with text := key}
+  | _ => t
 
 /-- Field labels, vacant arguments and generated private names can
     appear before the corresponding place is bound. -/
@@ -207,7 +231,7 @@ def Parser.signedNumber : Parse Int := do
 
 def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr := Id.run do
   if !fields.isEmpty then
-    let typeName := fun () => (callName root fields.pop).text
+    let typeName := fun () => (callName root.literalRoot fields.pop).text
     if let some value := c.endpoint? root fields.back!.text typeName then
       -- An explicit encoding has type word, even on a literal endpoint.
       if fields.back!.text == "bits" then
@@ -219,7 +243,7 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
       for drop in [1:fields.size] do
         let n := fields.size - drop
         unless (EncodingPart.ofName? fields[n]!.text).isSome do break
-        let typeName := fun () => (callName root (fields.extract 0 (n-1))).text
+        let typeName := fun () => (callName root.literalRoot (fields.extract 0 (n-1))).text
         if let some v := c.endpoint? root fields[n-1]!.text typeName then
           return (fields.extract n fields.size).foldl .field (v.expr root)
   return fields.foldl (selectedField c.values?) (c.placeExpr root)
@@ -263,11 +287,12 @@ termination_by tokens.size - pos
 
 /-- A gap before the opener selects comparison. Inserted tokens can
     share their predecessor's position. -/
+@[inline] def Parser.applicationStart (root next : Token) :=
+  next.text == "<" &&
+    (root.atEnd (fun l c => next.line == l && next.column == c) || root.insertedBefore next)
+
 @[inline] def Parser.applicationEnd (tokens : Array Token) (i : Nat) (root next : Token) :=
-  if next.text == "<" &&
-      (root.atEnd (fun l c => next.line == l && next.column == c) || root.insertedBefore next) then
-    angleEnd tokens (i+1) 1
-  else none
+  if Parser.applicationStart root next then angleEnd tokens (i+1) 1 else none
 
 /-- A type's spelling may join names to punctuation, but never to another word. -/
 def Parser.splitWord? (ts : Array Token) (first stop : Nat) : Option Token :=
@@ -330,7 +355,8 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except To
 
 /-- Keep the quote through type application and dotted selection. -/
 @[inline] def Token.callKey (root : Token) : Token :=
-  let t := root.receiverKey.unquoted.callee
+  if root.role matches .catalog .. then root.unquoted else
+  let t := root.receiverName.callee
   if root.operandName.text.front == '`' then
     {t with role := .declared t.operandName.unquoted.text t.isConstructor}
   else t
@@ -348,7 +374,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   let next ← peek
   let some pos := Parser.applicationEnd c.tokens c.pos root next
-    | typeSpelling (if next.text == "(" then root.boundKey c.typeName? else .ok root.receiverKey.unquoted)
+    | typeSpelling (if next.text == "(" then root.boundKey c.typeName? else .ok root.receiverName)
   let args := (c.tokens.extract c.pos pos).toList
   Parser.checkTypeWords c.tokens c.pos pos
   let suffix ← typeSpelling (typeArguments c.typeName? args)

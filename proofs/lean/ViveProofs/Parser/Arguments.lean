@@ -44,7 +44,7 @@ theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
 theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
     (free : s.hasPlaceAt n = false)
     (member : NumericMember.named? key.text = some property)
-    (endpoint : s.scalarEndpoint? (some n) n.text property = some v)
+    (endpoint : s.scalarEndpoint? (some n) n.literalRoot.text property = some v)
     (direct : key.text ≠ "bits") :
     s.fieldExpr n #[key] = v.expr n := by
   simp [Cursor.fieldExpr, Cursor.endpoint?, callName, Id.run, *]
@@ -53,7 +53,7 @@ theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
     a following subscript. -/
 theorem endpoint_bits {s : Cursor} (n key : Token) (path : Array Token) (v : Nat)
     (tag : key.text = "bits")
-    (known : s.endpoint? n "bits" (fun () => (callName n path).text) = some (.encoding v)) :
+    (known : s.endpoint? n "bits" (fun () => (callName n.literalRoot path).text) = some (.encoding v)) :
     s.fieldExpr n (path.push key) = .field ((ScalarEndpoint.encoding v).expr n) key := by
   simp [Cursor.fieldExpr, tag, known, Id.run]
 

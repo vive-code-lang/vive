@@ -4140,6 +4140,16 @@ With a bare `T` column and `` static for {U} in [`T`] ``,
 `sizeof<{U}>()` reads the type `T` where the quote was written. In
 `sizeof<array<{U},{U} + 1>>()`, the second `{U}` reads the selected
 value for the count.
+For an inner `` static for U in [`T`] ``, `U.bit_width` reads a
+field of a visible selected place, or the property of the literal
+type `T` if there is no such place. A byte literal or indexed
+place keeps its own properties. A code member supplies its own `.mask`,
+and a code member or typed constant supplies its `.bits`. `.len`
+selects the literal catalog. `U<word>.bit_width` applies the type
+argument to `T`. For an unqualified call such as `U(x)?` or
+`invoke U(x,out)?`, a visible local worker named by the cell takes
+priority over the declaration `T` in the scope of the quote.
+`U<word>(x)?` applies the argument to that declaration.
 The explicit interpolation `{Assign}` selects the input in either
 declaration, including in a member, argument label
 or later default. A bare place of that name takes priority in `{Assign}`.

@@ -138,7 +138,7 @@ theorem forwarded_place (role : (locatedCopy sources sites env ts i t).role = .c
     let got := resolvedCopy sources sites env ts i t
     got.text = place ∧ got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn ∧
       got.role = if keys.isEmpty then .ordinary else .indexed keys := by
-  simp [resolvedCopy,Frame.RowBinding.resolveCell,Frame.RowBinding.atCell,Id.run,bound,role,whole,operand]
+  simp [resolvedCopy,Frame.RowBinding.resolveCell,Token.atCell,Id.run,bound,role,whole,operand]
 
 /-- Row substitution preserves implicit operand punctuation and its site. -/
 theorem delimiter_fixed (delim : t.isDelimiter) :
@@ -195,7 +195,7 @@ theorem completed_site (sites : Frame.RowSites) (role : t.role = .composed holes
     rw [role]
     split <;> simp_all
   simp [locatedCopy,Frame.RowBinding.literal,Token.isDelimiter,Frame.RowBinding.selected,role,copy,key,Frame.RowBinding.locate,
-    whole,filled,name,bare,at_,Frame.RowBinding.atCell,Id.run]
+    whole,filled,name,bare,at_,Token.atCell,Id.run]
 
 /-- Only a binding for the invocation's private key can replace an operand. -/
 theorem private_operand (role : t.role = .privateWord key)
@@ -221,7 +221,7 @@ theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key)
   have filled : sites.isNone = false := by cases sites <;> simp_all [Frame.RowSites.get?]
   cases selected : cell.role <;> cases keys : cell.indices? <;>
     simp [locatedCopy,Frame.RowBinding.selected,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.firstKey,filled,
-      bare,operand,at_,Frame.CellSite.place,keys,selected,Token.placeKey,Frame.RowBinding.atCell,Id.run]
+      bare,operand,at_,Frame.CellSite.place,keys,selected,Token.placeKey,Token.atCell,Id.run]
 
 private theorem copied_name (role : t.role = .ordinary)
     (bound : Frame.RowBinding.literal sources (envAt sources env ts i) ts i t = false) :

@@ -257,12 +257,6 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     Replacement.supplied row.changes (t.sourceColumn-1)
 
-/-- A static cell supplies a new lexical site. Preserve the printed
-    sibling number without following the old argument's scope. -/
-@[inline] def atCell (t : Token) (site : Site) : Token :=
-  let part := if t.part matches .grouped _ then t.part else .whole
-  {t with part,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn}
-
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
 def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) : Token := Id.run do
@@ -287,27 +281,31 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) :
     | .spelling name => .composed [(0,⟨t.text.length,some name⟩)]
     | .catalog place cell => .catalog place cell (origin.indices?.getD [])
     | .ordinary => origin.indices?.elim t.role TokenRole.indexed
-  return {atCell t origin.toSite with role}
+  return {t.atCell origin.toSite with role}
 
 /-- A qualifier may be grouped with any of its fields. -/
-private def catalogSuffix (ts : Array Token) (i groups : Nat) (property field : Bool) : Bool :=
+private def catalogSuffix (env : Substitution.Bindings) (ts : Array Token) (i groups : Nat) (value : String) : Bool :=
   if h : i < ts.size then
     match ts[i].text with
     | "::" => true
-    | "." => property && ts[i+1]?.any (·.text == "len") || catalogSuffix ts (i+2) groups property true
-    | ")" => groups > 0 && catalogSuffix ts (i+1) (groups-1) property field
-    | "[" => property && field
+    | "." =>
+      let projection := (value.front == '(' || value.contains ':') && ts[i+1]?.any fun t =>
+        let member := if privateName t.text || t.text.contains '{' then token env t else t
+        member.unquoted.text matches "mask" | "bits"
+      (!projection && !Core.ByteLiterals.quoted value && !value.contains '[') ||
+        catalogSuffix env ts (i+2) groups value
+    | ")" => groups > 0 && catalogSuffix env ts (i+1) (groups-1) value
     | _ => false
   else false
 termination_by ts.size-i
 
-/-- Byte literals and indexed places retain their own properties. -/
-def catalogOperand (ts : Array Token) (i : Nat) (value : String) :=
+/-- A value projection can select a literal, a code member or an indexed place. -/
+def catalogOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) :=
   let groups := Logical.Calls.through i (fun n => ts[i-1-n]!.text == "(") 0
   let first := i-groups
   let query := first > 0 && (ts[first-1]!.text == "as" ||
     (groups > 0 && (ts[first-1]!.operandName.text matches "nameof" | "maskof")))
-  query || catalogSuffix ts (i+1) groups (!Core.ByteLiterals.quoted value && !value.contains '[') false
+  query || catalogSuffix env ts (i+1) groups value
 
 private def boundary (word : String) := word matches ":" | ".." | ":=" | "=" | "=>" | ";"
 
@@ -374,25 +372,33 @@ private def tableCell (env : Substitution.Bindings) (ts : Array Token) (groups :
 
 /-- Inside an explicit count, a substituted operand supplies its selected value. -/
 def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) : Bool := Id.run do
-  if catalogOperand ts i value || (selectorStart env ts i && (Family.Range.dots? ts i).isNone) ||
+  if catalogOperand env ts i value || (selectorStart env ts i && (Family.Range.dots? ts i).isNone) ||
       tableCell env ts 0 i then return true
-  unless i ≥ 2 do return false
-  let prev := ts[i-1]!.text
-  unless prev matches "<" | "," | "&" do return prev != "[" && inType env ts i
+  let next := ts[i+1]?
+  if next.any (·.text == "(") then return true
+  let target := next.any (Parser.applicationStart ts[i]!)
+  if target && (Parser.angleEnd ts (i+2) 1).isSome then return true
+  let prev := if i < 2 then "" else ts[i-1]!.text
+  unless target || (prev matches "<" | "," | "&") do return prev != "[" && inType env ts i
   let typed := inType env ts i
   if typed && prev == "<" then return true
   let stop := Logical.Rows.stop ts i ts.size
-  if !typed && !ts.any (fun t => (token env t).text matches ">" | ">>") (i+1) stop then return false
+  let terminal := fun t =>
+    let word := (token env t).text
+    if target then word matches "(" | "." else word matches ">" | ">>"
+  if !typed && !ts.any terminal (i+1) stop then return false
   let first := i - Logical.Calls.through i (fun j => !boundary ts[i-1-j]!.text) 0
   let row := ts.extract first stop
   let ty := (row.map (token env)).set! (i-first) ts[i]!
   let counts := Dimension.uses ty
   if counts.any (fun c => c.first ≤ i-first && i-first < c.stop) then return false
   if typed then return true
-  -- A complete hole or explicit count can hide a balanced application.
+  -- A joined name or computed count can hide a balanced application.
   let shape := (typeShape ty counts).map fun t =>
-    if Family.bracedName t.text then {t with text := Family.unbraced t.text} else t
-  return inType env shape (i-first)
+    if t.text.contains '{' then {t with text := "T"} else t
+  let j := i-first
+  return (target && (Parser.applicationEnd shape (j+1) ts[i]! shape[j+1]!).isSome) ||
+    (prev != "[" && inType env shape j)
 
 /-- A forwarded cell can already carry the place of an earlier row. -/
 def placeSite (t : Token) := match t.role with
@@ -404,7 +410,7 @@ def placeSite (t : Token) := match t.role with
   let .catalog place cell indices := t.role | return t
   if Family.followsQuote t.text || lexicalOperand env ts i place then return t
   let role := if indices.isEmpty then .ordinary else TokenRole.indexed indices
-  return {atCell t cell with text := place, role}
+  return {t.atCell cell with text := place, role}
 
 /-- Backticks let a declaration reader keep the literal and a place
     reader take the selected cell. -/

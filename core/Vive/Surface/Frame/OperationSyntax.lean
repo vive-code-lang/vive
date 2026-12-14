@@ -240,6 +240,9 @@ def CallHead.read (worker := false) : Parse CallHead := do
   -- A fragment's private worker can share its spelling with a file procedure.
   let target := if (worker || !(policy matches .primitive)) && t.privateSpelling? t.text == some name
     then t else {t with text := name}
+  let target := if (target.role matches .catalog ..) && !(policy matches .primitive) && (c.tokenAt (c.pos+1)).text == "(" then
+    (c.values?.bind (·.operation? target)).getD target
+    else target
   return ⟨start, policy, target⟩
 
 def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do

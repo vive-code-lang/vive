@@ -41,7 +41,7 @@ private def roleCell? (cells : List (String × String × Option CellSite)) (labe
 private def selectedRole (cells : List (String × String × Option CellSite)) (t : Token) : Token := Id.run do
   if let some (name,site) := roleCell? cells t.text then
     let some origin := site | return {t with text := name}
-    return {RowBinding.atCell t origin.toSite with
+    return {t.atCell origin.toSite with
       text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed}
   unless t.text.contains '{' || t.role matches .composed _ do return t
   let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))

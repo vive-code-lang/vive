@@ -25,14 +25,14 @@ def projected (s : Cursor) :=
 
 def RangeSource (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   ∃ xs, Fields (advance s) xs t ∧
-    xs.foldl (fun src t => selectedField s.values? src t.unquoted) (s.placeExpr (token s).receiverKey.unquoted) = e
+    xs.foldl (fun src t => selectedField s.values? src t.unquoted) (s.placeExpr (token s).receiverName) = e
 
 theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t := by
   have eq : Parser.rangeSource = (do
       let root ← take
       let c ← get
       Pass.Recursion.loop (fieldStep identifier (fun src t => selectedField c.values? src t.unquoted))
-        (c.placeExpr root.receiverKey.unquoted)) := by
+        (c.placeExpr root.receiverName)) := by
     unfold Parser.rangeSource fieldStep
     simp only [pure_bind,bind_pure]
     rfl

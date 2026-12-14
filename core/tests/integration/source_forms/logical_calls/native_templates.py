@@ -687,6 +687,54 @@ pub fn caller() -> out:word
         self.assertEqual(observe(fn)[0], 268)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_quoted_column_distinguishes_type_properties_from_record_fields(self):
+        fn = self.export("""type T = u16
+type Cell = u8
+type Tag<U> = U
+codes Flags = Keep Drop
+codes Mode = Bit=3
+record Entry bit_width:word derive copy forget
+record Box item:Entry derive copy forget
+fn get(x:Entry):word => x.bit_width
+methods get
+fragment Pick(place width,place lane,place value,syntax box)
+  static for (T,Tag,key) in [(Cell,Cell,bit_width)]
+    static for (A,B) in [(`T`,`Tag`)]
+      width = A.{key}
+      lane = B<u32>.bit_width
+  static for T in [box.item]
+    value = `T`.bit_width +% `T`.get()?
+  static for (Flags,length,flag) in [(Mode::Bit,len,mask)]
+    static for U in [`Flags`]
+      value +%= U.{length} +% U.{flag} +% U.bits
+pub fn caller() -> width lane value:word
+  `source-box` := Box(Entry(23))
+  expand Pick(width,lane,value,`source-box`)
+""", [])
+        self.assertEqual(observe(fn), (16, 32, 59))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_quoted_column_distinguishes_declared_calls_from_local_workers(self):
+        (self.work / "provider.vive").write_text("pub fn get():word => 11\n")
+        fn = self.export("""import "provider.vive" as Peer
+fn Name():word => 11
+fn Other():word => 17
+fn Pick<X>(n:X):word => 31
+fragment Run(place declared,place worker,place typed,syntax f)
+  static for (Name,Pick,Peer,end) in [(Other,f,f,d)]
+    static for (G,H,P) in [(`Name`,`Pick`,`Peer`)]
+      invoke P.get(declared)?
+      declared +%= G()?
+      invoke H(3,worker)?
+      worker = H(worker)?
+      typed = H<wor{end}>(5)?
+pub fn caller() -> declared worker typed:word
+  f := fn(n:word):word => n +% 2
+  expand Run(declared,worker,typed,f)
+""", [])
+        self.assertEqual(observe(fn), (22, 7, 31))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_braced_column_supplies_a_type_and_a_computed_count(self):
         fn = self.export("""type T = u8
 type Next = u64

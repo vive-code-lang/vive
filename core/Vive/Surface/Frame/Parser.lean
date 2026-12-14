@@ -144,6 +144,10 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
   if calls.definitions.isEmpty && calls.instances.get.isEmpty then Option.none
   else some {
     operation? := fun t => do
+      if let .catalog _ cell _ := t.role then
+        let chosen := t.receiverName
+        if localWorker chosen.text && t.text.back != '>' && calls.placeVisible chosen then
+          return chosen.atCell cell
       guard (!t.isIntrinsic && !t.isConstructor)
       let owner ← calls.owner? t.toSite
       let scope ← calls.scopeOf? owner
