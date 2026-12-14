@@ -404,50 +404,18 @@ namespace btree_set_algebra
 
   # Both finite bounds describe the remaining sequence, without advancing it.
   pub fn size_hint<K> a b edit cursor -> lower upper
-    let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
-    with edit cursor as ..
-      if mode != 7
-        guard !(mode in [8, 9]) else single
-        if mode != 0
-          guard mode != 1 else common
-          guard mode != 2 else subtract
-          guard mode != 3 else either
-          guard mode != 4 else left_bound
-          guard mode != 5 else right_bound
-          guard mode == 6 -> subtract, only_left
-        lower = max(n, m)
-        goto total
-        either:
-        lower = 0
-        total:
-        upper = n +% m
-        goto done
-        common:
-        lower = 0
-        upper = min(n, m)
-        goto done
-        subtract:
-        lower = n -% m
-        select.lt lower n m 0 lower
-        upper = n
-        goto done
-        left_bound:
-        lower, upper = 0, n
-        goto done
-        right_bound:
-        lower, upper = 0, m
-        goto done
-        only_left:
-        lower = n
-        if mode != 10
-          lower -%= 1
-        upper = lower
-        goto done
-        single:
-        upper = lower = 1
-        goto done
-      upper = lower = 0
-      done:
+    n, m := cursor.n, cursor.m
+    return match cursor.mode
+      0 => max(n, m), n +% m
+      1 => 0, min(n, m)
+      2 | 6 => n -% min(n, m), n
+      3 => 0, n +% m
+      4 => 0, n
+      5 => 0, m
+      7 => 0, 0
+      8 | 9 => 1, 1
+      10 => n, n
+      _ => n -% 1, n -% 1
 
 namespace set
   # Compare the pending residents without consuming either. 0/1/2 are the

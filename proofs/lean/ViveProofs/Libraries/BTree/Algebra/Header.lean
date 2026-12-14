@@ -39,7 +39,7 @@ def Method.Impl (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Me
 def Method.read (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : (op : Method) → Option (op.Impl p q key)
   | .open_ k => Create.Public.inspect p q k key
   | .next => Next.inspect p q key
-  | .size => body? q Hint.code 5
+  | .size => body? q Hint.code 11
   | .clone => Clone.inspect p q key
 
 def cursorShape (rs : List Record) (ty : Ty) :=

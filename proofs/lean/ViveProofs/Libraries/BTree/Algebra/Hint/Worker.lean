@@ -31,19 +31,21 @@ theorem formula (g : Layout q) (t : Trees) (s : State) (ok : Good t s) :
   | right => exact right g _
   | done => exact spent g _
   | edge last => cases last <;> exact singleton g _
-  | drain => exact drain g _ rfl
+  | drain => exact drain g _
   | skip last =>
     have lt : a.i < t.a.n := ok.aux
     have eq : a.n=t.a.n-a.i := ok.left rfl
     have pos : 1 ≤ a.n := by omega
-    cases last <;> exact trimmed g _ (by change (OfNat.ofNat _ : UInt64) ≠ 10;decide) pos
+    cases last <;> exact trimmed g _ pos
 
 theorem worker (g : Layout q) (t : Trees) (s : State) (ok : Good t s) :
     ∃ n, Returns p pol n (Machine.frame q (args t s none)) m true (args t s (some (s.report t).bounds)) m := by
   rw [←shape t s ok]
   apply Produces.returns
-  refine Produces.start g (n:=10) (s:=init t s) ?_ rfl
-  refine Records.unpack (g.site 0) (Next.fields t s) rfl ?_
+  refine Produces.start g (n:=16) (s:=init t s) ?_ rfl
+  refine At.write (g.site 0) 5 s.a.n.toUInt64 rfl ?_
+  refine At.write (g.site 1) 6 s.b.n.toUInt64 rfl ?_
+  refine At.write (g.site 2) 7 s.mode.word rfl ?_
   exact select g (formula g t s ok)
 
 end Hint
