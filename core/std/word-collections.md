@@ -108,6 +108,15 @@ A frame belongs to its declaring file. Publish its name with `pub frame`. To use
 
 Vector indexing and deque endpoint access take O(1) time. Push takes amortized O(1) because capacity doubles on growth. The deque moves the wrapped prefix into the new half of its buffer. The vector keeps its head at zero. Growth can relocate the backing allocation under the same owner and zeroes new cells. Word copies check both ranges before writing and permit overlap.
 
-Map and set operations take expected O(1) time with well-distributed keys and O(n) in the worst case. Each group holds eight key/value pairs, eight fingerprint bytes in a control word and a count of entries displaced past the group. Lookup tests all eight fingerprints together, compares full encoded keys for candidates and stops at zero overflow or after a full traversal. Erase decrements overflow counts along the probe path, so deletions leave no tombstones. Growth doubles capacity at a load factor of 3/4 and reuses the stored mixed keys. The hash is fixed and unseeded, for trusted inputs. Separate occupancy metadata permits every word, including zero, as a key or value.
+Map and set operations take expected O(1) time with well-distributed keys and O(n) in the worst case. Each group holds eight key/value pairs, eight fingerprint bytes in a control word and a count of entries displaced past the group. Lookup tests all eight fingerprints together, compares full encoded keys for candidates and stops at zero overflow or after a full traversal. Erase decrements overflow counts along the probe path, so deletions leave no tombstones.
+
+At a load factor of 3/4, inserting a new key doubles capacity. The table keeps
+its original backing until it has copied every live pair using the stored
+mixed keys. During growth the two backings together hold three times as
+many words as the original. If allocation fails, `map_put` preserves the
+old entries and the offered key and value.
+
+The hash is fixed and unseeded, for trusted inputs. Separate occupancy
+metadata permits every word, including zero, as a key or value.
 
 The [Lean hash proof](../Vive/WordHash.lean) establishes that distinct 64-bit keys have distinct encodings. The Core machine checks ownership and memory bounds. Borrowing resident elements from these four word frames and proving the complete collection algorithms remain open. The [model checks](../bench/collections/check.py) compare operations with independent lists, dictionaries and set membership. The [recorded native benchmarks](../bench/collections/RESULTS.md) compare matched workloads with C++ and Rust.
