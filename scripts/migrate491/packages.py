@@ -16,15 +16,27 @@ def _files(value):
 
 
 def _key(name):
-    return rf"""({name}|'{name}'|"{name}")"""
+    # Double-quoted keys can spell letters with Unicode escapes.
+    return rf"""({name}|'{name}'|"(?:[^"\\\n]|\\.)*")"""
 
 
 def _field(section, key, value):
-    """Find the original key and string or array, including multiline values."""
-    match = re.search(rf"(?m)^[ \t]*{_key(key)}[ \t]*=[ \t]*", section)
-    if not match:
-        raise ValueError(f"cannot locate {key} in this TOML table")
-    start = match.end()
+    """Find the original key and its complete value."""
+    # The prefix must end in an assignment, even if a multiline string
+    # contains an example of this same key and value.
+    field = rf"(?m)^[ \t]*{_key(key)}[ \t]*=[ \t]*"
+    for match in re.finditer(field, section):
+        start = match.end()
+        try:
+            before = tomllib.loads(section[:start] + "false")
+        except tomllib.TOMLDecodeError:
+            continue
+        if before.get(key) is False:
+            return match.span(1), (start, _value_end(section, start, value))
+    raise ValueError(f"cannot locate {key} in this TOML table")
+
+
+def _value_end(section, start, value):
     delimiter = "]" if isinstance(value, list) else section[start]
     if isinstance(value, str) and section.startswith(delimiter * 3, start):
         delimiter *= 3
@@ -36,8 +48,8 @@ def _field(section, key, value):
         except tomllib.TOMLDecodeError:
             continue
         if parsed.get("value") == value:
-            return match.span(1), (start, stop)
-    raise ValueError(f"cannot locate the complete {key} value")
+            return stop
+    raise ValueError("cannot locate the complete TOML value")
 
 
 def _combine(section, table, keys, sources=None):
@@ -45,15 +57,13 @@ def _combine(section, table, keys, sources=None):
     if not names or names == ["sources"] and sources is None:
         return
     fields = [_field(section, n, table[n]) for n in names]
-    values = [table.pop(n) for n in names]
+    values = [table[n] for n in names]
     key, value = fields[0]
     if names[0] != "sources":
         yield (*key, "sources")
-    table["sources"] = values[0]
     if len(values) > 1 or sources is not None:
         files = sources if sources is not None else list(dict.fromkeys(f for v in values for f in _files(v)))
         if files != _files(values[0]):
-            table["sources"] = files
             yield (*value, json.dumps(files, ensure_ascii=False))
         for (start, _), (_, stop) in fields[1:]:
             yield start, stop, ""
@@ -265,24 +275,37 @@ def _export_roots(manifest, groups, files, pairs, prefix=""):
     return [[name for paths in group.values() for name in paths] for group in roots]
 
 
+def _sections(text):
+    """A table header cannot interrupt a TOML value or multiline string."""
+    first = 0
+    for boundary in re.finditer(r"\n(?=[ \t]*\[)|\Z", text):
+        source = text[first:boundary.end()]
+        try:
+            tomllib.loads(source)
+        except tomllib.TOMLDecodeError:
+            continue
+        if source.lstrip().startswith("["):
+            header, _, body = source.partition("\n")
+            yield tomllib.loads(header.strip()), boundary.end() - len(body), body
+        first = boundary.end()
+
+
 def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, features=(), pairs=None):
     """Rewrite only affected fields. Other manifest edits can use the same spans."""
     data = tomllib.loads(src.text)
+    nl = "\r\n" if "\r\n" in src.text else "\n"
     units = iter(data.get("module", []))
+    declared = False
     scope_exports = files and (pairs or data.get("module"))
     adapters = [s for s in (files or {}).values() if s.adapter and s.manifest == src.path]
     std = data.get("dependencies", {}).get("std")
-    header = r"""(?m)^[ \t]*(\[\[?)[ \t]*["']?([\w.-]+)["']?[ \t]*(\]\]?)[ \t]*(?:#.*)?\r?$"""
-    headers = list(re.finditer(header, src.text))
-    for i, h in enumerate(headers):
-        name, base = h[1] + h[2] + h[3], h.end()
-        section = src.text[base:headers[i + 1].start() if i + 1 < len(headers) else None]
-        if name == "[package]":
+    for name, base, section in _sections(src.text):
+        if name == {"package": {}}:
+            declared = True
             table = data["package"]
-            newline = "\r\n" if src.text[base - 1] == "\r" else "\n"
+            newline = "\r\n" if src.text[base - 2:base] == "\r\n" else "\n"
             if "language" not in table:
-                src.replace(base + 1, base + 1, 'language = "1"' + newline)
-                data["package"]["language"] = "1"
+                src.replace(base, base, 'language = "1"' + newline)
             templates = _files(table.get("templates", []))
             default = [] if templates or data.get("module") else ["lib.vive"]
             roots = _files(table.get("sources", default)) + templates
@@ -294,9 +317,9 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
                 if sources != selected[feature]:
                     _selection(src, data, ("features", feature, "sources"), sources)
             if paths != roots and "sources" not in table and "templates" not in table:
-                src.replace(base + 1, base + 1, "sources = " + json.dumps(paths, ensure_ascii=False) + newline)
+                src.replace(base, base, "sources = " + json.dumps(paths, ensure_ascii=False) + newline)
             changes = _combine(section, table, ["sources", "templates"], paths if paths != roots else None)
-        elif name == "[[module]]":
+        elif name == {"module": [{}]}:
             table = next(units, None)
             if table is None:
                 src.review(base, "cannot identify this module table")
@@ -313,7 +336,6 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
         except ValueError as e:
             src.review(base, str(e))
             return
-    nl = "\r\n" if "\r\n" in src.text else "\n"
     for adapter in adapters:
         file = adapter.path
         rows = ["", "[[module]]", f'name = "{file.stem}"', f'sources = ["{file.name}"]', ""]
@@ -325,10 +347,9 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
     if additions:
         edges["std"] = {"modules": additions}
     _add_dependencies(src, data.get("dependencies", {}), edges, nl)
-    if "language" not in data.get("package", {}):
+    if not declared:
         src.review(0, 'declare language = "1" in a [package] table')
-    if "templates" in data.get("package", {}) or any(
-            "core" in m or "surface" in m for m in data.get("module", [])):
+    if next(units, None) is not None:
         src.review(0, "use a [package] or [[module]] table for the draft source list")
 
 

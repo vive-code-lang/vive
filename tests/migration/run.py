@@ -284,8 +284,8 @@ def linked_package(app, draft, vive):
     name = "𠮷/worker.vive"
     worker = app / name
     worker.parent.mkdir(parents=True)
-    (app / "vive.toml").write_text('[package]\nname="app"\nversion="1"\n'
-                                   '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
+    (app / "vive.toml").write_text('[[module]]\nname="reader"\ncore=["lib.vive"]\n'
+                                   '[package]\nname="app"\nversion="1"\n')
     (app / "lib.vive").write_text(f'pub import "{name}"\ntype Unit = u16\ntype ByteKey = u8\n'
                                   "type WideKey = u32\n"
                                   "instantiate Build(width)\npub fn main():word\n"
