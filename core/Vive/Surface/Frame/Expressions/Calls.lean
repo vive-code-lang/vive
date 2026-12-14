@@ -343,7 +343,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     if complete then
       if let .name n := a then
         if callee.mode f == .frame || immediateWord n.text then
-          names := names.insert f.name (← resolveOperand n)
+          let place ← resolveOperand n
+          unless (← get).outer.isEmpty do captureUse place (callee.captureMode f)
+          names := names.insert f.name place
           continue
     let bits := (← bitField? bindingType a).isSome
     let mut indexed := (fieldPath (residentRoot arg)).1 matches .index ..
@@ -744,7 +746,6 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   let (supplied,layout) ← suppliedFrame target written layout views
   let st ← get
   unless st.calls.bodySites.isEmpty do
-    let layout := if st.calls.frames.isEmpty then layout else layout.atCut st.calls 0 (frameNames supplied)
     let (fields,places) := layout.individuals 0 supplied
     for arg in places, field in fields do
       if !field.live then
@@ -768,7 +769,8 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
   let c := layout.callee
   let fields := c.frame.entry
   let projections ← args.filterMapM fun a => operandProjection? target a.value
-  let separate := cuts?.isNone && ((← peek).text != "?" || !(declared.getD layout).callee.retainsOnRefusal)
+  let full := c.withDeclaredGrants (declared.getD layout).callee (← get).calls
+  let separate := cuts?.isNone && ((← peek).text != "?" || !full.retainsOnRefusal)
   let child := (← get).inputViews.child
   let mut capture := !projections.isEmpty
   for a in args, field in fields do
@@ -821,7 +823,8 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     let words ← if p.residents.isEmpty then op actuals else do
       if policy matches .isolated | .permit _ then problem target "an indexed edit requires an ordinary call"
       let dests := c.successResults.map fun f => Destination.place (p.names.get! f.name)
-      let layout ← inferResultStorage p.residents target (known.elim c (·.callee)) p.names (some dests.toArray) none (complete := true)
+      let full := c.withDeclaredGrants (known.elim c (·.callee)) (← get).calls
+      let layout ← inferResultStorage p.residents target full p.names (some dests.toArray) none (complete := true)
       let (formals,individuals) := (layout.writtenFrame actuals).layout.individuals 0 actuals
       declareCallOutputs target layout formals individuals
       -- A projected input names its formal until the selected row

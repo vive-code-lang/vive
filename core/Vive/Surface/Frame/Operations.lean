@@ -79,7 +79,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
 private def callActuals (site : Token) (layout : CallLayout) (skip : Nat)
     (row : List String) (tokens : List Token) : Compile (CallLayout × List String) := do
   let s ← get
-  if tokens.isEmpty then return (layout.atCut s.calls skip row,row)
+  if tokens.isEmpty then return (if skip == 0 then layout else layout.atCut s.calls skip row,row)
   let c := layout.callee
   let fields := c.argumentFields skip
   let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted => do

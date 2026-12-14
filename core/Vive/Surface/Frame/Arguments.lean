@@ -279,20 +279,6 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable)
   | .ok bound => return bound
   | .error why => problem site why
 
-/-- Grants have no storage positions. Bind the remaining
-    operands by the usual name and range rules, preserving both orders. -/
-def suppliedFrame (site : Token) (args : List FrameActual) (layout : CallLayout)
-    (views : Callables.InputViews) : Compile (List FrameActual × CallLayout) := do
-  let c := layout.callee
-  let grant? (a : FrameActual) := match a.value with
-    | .place n => if a.label?.isNone && Source.hasMarker n '@' then some n else none
-    | _ => none
-  if layout.slots?.isNone || args.any (fun a => (grant? a).isSome) then
-    let (cut,places) := args.partition (fun a => (grant? a).isSome)
-    let bound ← bindFrame site places (c.cutFrame []) views
-    return (bound ++ cut,(c.cutFrame (cut.filterMap grant?)).layout)
-  return (← bindFrame site args c views,layout)
-
 /-- Permissions follow ordered source paths. An unnamed computation
     can only be selected by its frame position. -/
 def frameNames (args : List FrameActual) := args.mapIdx fun i a => match a.value with
@@ -300,6 +286,22 @@ def frameNames (args : List FrameActual) := args.mapIdx fun i a => match a.value
   | .resident e => match catalogName? (residentRoot e) with
     | some name => name.text
     | none => toString i
+
+/-- Grants have no storage positions. Bind the remaining
+    operands by the usual name and range rules, preserving both orders. -/
+def suppliedFrame (site : Token) (args : List FrameActual) (layout : CallLayout)
+    (views : Callables.InputViews) : Compile (List FrameActual × CallLayout) := do
+  let c := layout.callee
+  let finish (bound : List FrameActual) (layout : CallLayout) :=
+    (bound, if views.calls.frames.isEmpty then layout else layout.atCut views.calls 0 (frameNames bound))
+  let grant? (a : FrameActual) := match a.value with
+    | .place n => if a.label?.isNone && Source.hasMarker n '@' then some n else none
+    | _ => none
+  if layout.slots?.isNone || args.any (fun a => (grant? a).isSome) then
+    let (cut,places) := args.partition (fun a => (grant? a).isSome)
+    let bound ← bindFrame site places (c.cutFrame []) views
+    return finish (bound ++ cut) (c.cutFrame (cut.filterMap grant?)).layout
+  return finish (← bindFrame site args c views) layout
 
 def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
     (views : Callables.InputViews) (cursor : Cursor) : List FrameActual := Id.run do

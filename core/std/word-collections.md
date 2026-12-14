@@ -102,8 +102,9 @@ A fresh individual destination takes its type from the corresponding
 position even if the caller and callee group different slots. For
 example, a local `frame Work x:u8 out:u16` with `state Input x` can
 define `proc step(%Work.Input) -> %Work`. Here `invoke step(x, answer)?`
-introduces `answer` as a `u16`. The same rule applies to the trailing
-places of `edit.call`, `split.call` and `ranges.call`.
+introduces `answer` as a `u16`. Computed inputs, indexed edits and
+the trailing places of `edit.call`, `split.call` and `ranges.call`
+also follow these positions.
 
 A local function forwarding a group captures the enclosing places that
 supply its members. For example, given `frame Bias else:word`, you can

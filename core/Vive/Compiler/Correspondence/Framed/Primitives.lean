@@ -322,14 +322,17 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   if !worker && op.selections?.isNone && !op.operands.any (fun n => n != ".." && n.contains '.') then return none
   let some c ← callee? op.callee | return none
   unless c.receiver.isNone do return none
-  let fs := (c.signature.writtenFrame op.operands).frame.entry
+  let calls := (← read).calls
+  let actual := c.signature.writtenFrame op.operands
+  let bound := if calls.frames.isEmpty then actual else (actual.layout.atCut calls 0 op.operands).callee
+  let fs := bound.frame.entry
+  let c := if calls.frames.isEmpty then c else {c with signature := bound.withDeclaredGrants c.signature calls}
   let written := op.selections?.getD (op.operands.map .place)
   let xs ← liftM (forwarded written (fs.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
   unless fs.length == xs.length do return none
   let slots ← (fs.zip xs).mapM fun (f,x) => do
     let parent? ← if Surface.Frame.requiredPlace f then grantedParent? site x else pure none
     return (f,x,parent?)
-  let calls := (← read).calls
   let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal
   let selected := slots.any fun (field,x,r) => r.isSome || (x matches .resident ..) ||
     match field,x with

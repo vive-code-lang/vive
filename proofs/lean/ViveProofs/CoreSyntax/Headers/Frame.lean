@@ -199,7 +199,7 @@ private theorem collected {s : Callables} (read : collect s fields args acc = so
         obtain ⟨fr,state⟩ := pair
         simp [g,f] at read
         obtain ⟨rest,eq,slots⟩ := ih read
-        refine ⟨.group n :: rest,by simpa using eq,?_⟩
+        refine ⟨.group ("%" ++ fr.key ++ state.elim "" ("." ++ ·)) :: rest,by simpa using eq,?_⟩
         intro i x at_
         cases i with
         | zero => simp at at_
@@ -252,9 +252,20 @@ theorem projected_slot (s : Callables) (layout : CallLayout) (skip : Nat) (args 
     · rename_i row read
       obtain ⟨rest,rfl,slots⟩ := collected read
       refine .inr ⟨fields,_,expanded,?_,slots⟩
-      split <;> simp_all [Callable.layout]
+      split <;> simp_all [Callable.layout,Callable.atEntry]
     · exact .inl rfl
   · exact .inl rfl
+
+/-- An indexed worker keeps the declared grants in order for any supplied storage cut. -/
+theorem declared_grants (s : Callables) (bound declared : Callable) :
+    let grant : Vive.Source.Field → Bool := (· matches .capability _)
+    (bound.withDeclaredGrants declared s).frame.entry.filter grant = declared.frame.entry.filter grant := by
+  intro grant
+  unfold Callable.withDeclaredGrants
+  split
+  · rfl
+  · change (bound.frame.entry.filter (fun x => !(grant x)) ++ declared.frame.entry.filter grant).filter grant = _
+    simp [List.filter_filter,Bool.and_not_self]
 
 def start (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (codes : Codes) : Context :=

@@ -75,6 +75,28 @@ private def sameCut (s : Callables) : List Source.Field → List String → Bool
   | [],[] => true
   | _,_ => false
 
+/-- Project both exits along with storage. Captures and resident workers
+    need the same masks for selection, success and refusal. -/
+def Callable.atEntry (declared : Callable) (s : Callables) (entry : List Source.Field) : Callable :=
+  let groups := entry.filterMap fun
+    | .group g => (s.frame? g).map (·.1.key)
+    | _ => none
+  let kept := Analysis.NameIndex.first id groups
+  let member (n : String) : List String := Id.run do
+    unless Source.hasMarker n '%' do return [n]
+    let some (f,state) := s.frame? n | return [n]
+    if (kept.get f.key).isSome then return [n]
+    let .ok active := f.select state | return [n]
+    return Frontend.Layouts.resultGroup declared.modulePath ⟨f,active⟩
+  let exit_ (e : Source.Exit) :=
+    if e.fields.any (Source.hasMarker · '%') then {e with fields := e.fields.flatMap member} else e
+  {declared with frame := {declared.frame with entry,ok := exit_ declared.frame.ok,err := exit_ declared.frame.err}}
+
+/-- A resident editor always borrows the declaration’s grants. -/
+def Callable.withDeclaredGrants (bound declared : Callable) (s : Callables) : Callable :=
+  if s.frames.isEmpty then declared else
+  {bound with frame.entry := bound.storageRoles ++ declared.frame.entry.filter (· matches .capability _)}
+
 /-- Keep complete storage markers where the caller wrote them. Individual
     arguments take their types from the corresponding physical positions. -/
 def CallLayout.atCut (layout : CallLayout) (s : Callables) (skip : Nat) (args : List String) : CallLayout := Id.run do
@@ -85,7 +107,7 @@ def CallLayout.atCut (layout : CallLayout) (s : Callables) (skip : Nat) (args : 
   let some slots := fields.flatMapM (expand c.modulePath) | return layout
   let some row := collect slots args [] | return layout
   let entry := if skip == 0 then row else c.storageRoles.take skip ++ row
-  return {c with frame.entry := entry}.layout
+  return (c.atEntry s entry).layout
 where
   expand (file : Option String) : Source.Field → Option (List Source.Field)
     | .group marker => do
@@ -97,8 +119,9 @@ where
     | [],acc => if fields.isEmpty then some acc.reverse else none
     | n::ns,acc =>
       if Source.hasMarker n '%' then do
-        let (f,_) ← s.frame? n
-        collect (fields.drop f.fields.length) ns (.group n :: acc)
+        let (f,state) ← s.frame? n
+        let key := "%" ++ f.key ++ state.elim "" ("." ++ ·)
+        collect (fields.drop f.fields.length) ns (.group key :: acc)
       else if Source.hasMarker n '@' then
         collect fields ns (.capability n :: acc)
       else match fields with

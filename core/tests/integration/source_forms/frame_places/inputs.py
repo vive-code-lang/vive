@@ -306,9 +306,10 @@ def grouped_destination(work):
     source = """frame Parts lhs:u8 rhs:u8
 frame Pair rhs:u8 total:u16
   state Ready rhs
-proc push(edit value:u8,view lhs:u8,%Pair.Ready) ok(value,lhs,%Pair) err(=)
-  total = u16(lhs) +% u16(rhs)
+proc push(edit value:u8,view lhs:u8,%Pair.Ready) ok(value,lhs,%Pair) err(value,lhs,%Pair.Ready)
   value = rhs
+  guard lhs != 0
+  total = u16(lhs) +% u16(rhs)
 fragment Push(place dest, syntax pair, syntax result)
   edit.call(push, dest, 0, pair, result)?
 pub fn sum(seed:word):word
@@ -317,9 +318,20 @@ pub fn sum(seed:word):word
   rows:u8[1] := ..0
   expand Push(rows, %Parts, amount)
   return word(amount) +% word(rows[0])
+pub fn selected(seed:word):word
+  x := u8(seed)?
+  rhs:u8 := 7
+  rows:u8[1] := ..0
+  on fail return word(rows[0]) +% 100
+  invoke push(edit rows[0], x +% 1, rhs, amount)?
+  return word(amount) +% word(rows[0])
 """
     path.write_text(source)
-    run_cases(path, sum=[(42, 56), (255, 269), (256, None)])
+    run_cases(path, sum=[(42, 56), (255, 269), (256, None)], selected=[(42, 57), (255, 107), (256, None)])
+    check_framed(path, 'selected')
+    check_framed(path, 'sum')
+    path.write_text(source.replace('expand Push(rows, %Parts, amount)', 'edit.call(push, rows, 0, 2, rhs, amount)?'))
+    run_cases(path, sum=[(42, 16)])
     check_framed(path, 'sum')
     path.write_text(source.replace('pair, result)?', 'pair, amount)?'))
     error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
@@ -480,9 +492,10 @@ pub fn captured(seed:word):word
     run_cases(path, shifted=[(42, 84)], captured=[(42, 84)])
     check_framed(path, 'shifted')
     check_framed(path, 'captured')
-    path.write_text(source.replace('edit.call(add,cells,0,%Bias)', 'invoke add(edit cells[0], %Bias)'))
-    run_cases(path, captured=[(42, 84)])
-    check_framed(path, 'captured')
+    for peer in ('%Bias', '`else`'):
+        path.write_text(source.replace('edit.call(add,cells,0,%Bias)', f'invoke add(edit cells[0], {peer})'))
+        run_cases(path, captured=[(42, 84)])
+        check_framed(path, 'captured')
 
 
 if __name__ == '__main__':
