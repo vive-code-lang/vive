@@ -59,41 +59,13 @@ def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet Stri
 
 namespace Callables
 
-private abbrev Projections := Std.HashMap String Core.Ty
-
-/-- Open checked aliases at the root. A field or element keeps
-    arguments absent from storage. Share each symbolic body across
-    forward declarations before substituting the caller's arguments. -/
-private def projectionBody? (s : Callables) : String → List String → Projections → Option (Core.Ty × Projections) :=
-  symbolic
-where
-  symbolic (name : String) (params : List String) (cache : Projections) : Option (Core.Ty × Projections) := do
-    if let some t := cache[name]? then return (t,cache)
-    let origin ← (s.typeOrigins[name]?).bind List.head?
-    let ["type",_,"=",rhs] := origin.words | none
-    let (t,cache) ← root (← (Core.parseTy params rhs).toOption) cache
-    return (t,cache.insert name t)
-  partial_fixpoint
-  root (ty : Core.Ty) (cache : Projections) : Option (Core.Ty × Projections) := do
-    let .named n args := ty | return (ty,cache)
-    let some (ps,body) := s.typeScope.alias? n | return (ty,cache)
-    let bindings := ps.zip args
-    if let .var p := body then return ← root (← bindings.lookup p) cache
-    let (t,cache) ← symbolic n ps cache
-    return (t.subst bindings,cache)
-  partial_fixpoint
-
 /-- Resolve every prepared body against the original layouts. Only a
     local or peer layout can expose more fields than a published alias. -/
 def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes :=
   if s.aliases.isEmpty || (shapes.indirect.isSome && shapes.direct.isEmpty) then shapes else
-    let initial : RecordShapes × Projections := (shapes,{})
-    (s.typeScope.foldAliases (fun (out,cache) name (params,ty) =>
-      let (body,cache) := match ty with
-      | .array .. | .view .. | .slice .. | .ref .. | .buf .. | .cell .. | .slots .. | .named _ (_ :: _) =>
-        (s.projectionBody? name params cache).getD (ty,cache)
-      | _ => (ty,cache)
-      ((shapes.preparedAlias? params body).elim out (out.insert name),cache)) initial).1
+    let projected := (s.aliasScope.map (·.projected.get)).getD {}
+    s.typeScope.foldAliases (fun out name (params,ty) =>
+      (shapes.preparedAlias? params (projected.getD name ty)).elim out (out.insert name)) shapes
 
 /-- A collection or its element can use a forward alias. The type
     scope resolves the alias. Field visibility comes from this file. -/

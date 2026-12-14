@@ -1079,6 +1079,13 @@ pub fn wrap(tag:Mark<u8>):word
 `items[0].value` supplies `I = u8`. The addition wraps to zero
 before the result widens to `word`. Use `pick<word>` for 256.
 
+With `type Row<I> = Box<Mark<I>>`, passing a `Row<u8>` to a
+`Box<Mark<I>>` input also supplies `I = u8`. With
+`type Items<I> = Mark<I>[2]` and `items:Items<u8>`, pass
+`items[..]` to a `Mark<I>[]` input. An editable window keeps the
+same element argument. A function that lends a shared reference
+onward keeps the arguments in its referent.
+
 Add `?` to check integer fields against their declared ranges.
 
 ```vive

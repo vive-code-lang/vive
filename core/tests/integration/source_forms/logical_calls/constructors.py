@@ -279,6 +279,27 @@ pub fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("Pair(7,", "Pair(i8(7),"))
         self.assert_rejected([VIVE, "check", bad], "matches both 'i8' and 'u16'")
 
+    def test_aggregate_arguments_fix_the_width_before_a_wider_destination(self):
+        fn = self.export("""type Mark<I> = u8
+type Items<I> = Mark<I>[2]
+type Range<I> = Mark<I>[]
+record Box<T> item:T derive copy forget
+type Row<I> = Box<Mark<I>>
+fn at<I:integer>(xs:Range<I>, y:I):I => I(xs[0])? +% y
+fn step<I:integer>(x:Box<Mark<I>>):I => I(x.item)? +% 1
+fn replace<I:integer>(edit xs:mutview<Mark<I>>, y:I):I
+  xs[0] = 7
+  return y +% 1
+pub fn caller(n:u8) -> prefix changed boxed:word
+  items:Items<u8> := [n,n]
+  row:Row<u8> := Box(n)
+  r:word := replace(edit items[1..], 255)?
+  return at(items[..1], 1)?, r +% items[1], step(row)?
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0, 7, 0)
+        assert observe(fn, 23) == (24, 7, 24)
+        self.check_framed("sourceProgram")
+
     def test_projected_alias_arguments_survive_nested_construction(self):
         fn = self.export("""type Tag<I> = bool
 record Box<T> value:T derive copy forget

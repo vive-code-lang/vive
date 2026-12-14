@@ -604,6 +604,9 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except S
   unless inputs.any (fun (f,x) => c.needsContext h.shapes f (h.term x) && (c.inputHint f).isNone) do return hints
   for (f,x) in inputs do
     if let some ty := hints[f.name]? <|> h.declared (h.term x) then known := known.push (f,ty)
+    else if (h.term x matches .window .. | .unary {text := "edit", ..} (.window ..)) &&
+        f.type.any (appliedParameter c.typeParams) then
+      known := known.push (f, ← h.ordinary x)
   for (f,ty?) in c.successResults.zip results do
     if let some ty := ty? then known := known.push (f,ty)
   -- A lone input without a destination has no peer.

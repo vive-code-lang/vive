@@ -1221,6 +1221,16 @@ Given `type Mark<U> = u8` and `type Same<U> = U`,
 matching `Pair<Mark<I>,Same<J>>` against `Pair<Mark<u8>,u16>`
 infers `I = u8` and `J = u16`, even though `Mark` omits `U`.
 
+When either side names an aggregate or loan through an alias, open
+the outer constructor and match its written arguments before using
+the fully expanded storage. With `type Held<I> = &Mark<I>`, an
+`&T` input can infer `T = Mark<u8>` from a `Held<u8>`.
+Returning that loan preserves the referent's arguments. A shared
+or editable window supplies its parent's element arguments before
+the result destination can constrain a literal input. Two different
+scalar aliases with identical storage supply no matching arguments
+on that basis alone.
+
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1)?)` returns 0.
 `sum(u8(255), u16(1))?` and `sum<word>(u8(255), 1)?` return 256.

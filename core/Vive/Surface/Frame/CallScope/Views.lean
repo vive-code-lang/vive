@@ -365,7 +365,16 @@ def typedWindow? (parent : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Op
 def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option String := none) :
     Option (String × String) := do
   let (op,ty) ← typedWindow? (← s.storageType? parent) edit (dest.bind s.storageType?)
-  return (op,s.spelling ty)
+  -- A fresh window uses the checked grant kind and the parent’s element arguments.
+  let written : Option Core.Ty := do
+    guard (dest.isNone && !s.aliases.isEmpty && (ty matches .view .. | .slice ..))
+    let raw ← (Core.parseTy s.parameters (unanchored parent)).toOption
+    let scope ← s.aliasScope
+    let src := scope.parent s.typeScope raw
+    let item ← match src.referent with | .view _ t => some t | src => src.sliceElement?
+    guard (item.anyTerm fun t => t matches .named _ (_ :: _))
+    if let .view w _ := ty then some (.view w item) else some (.slice item)
+  return (op,s.spelling (written.getD ty))
 
 /-- Separate a checked grant from an invocation that handles refusal
     locally or changes the incoming frame on that exit. -/

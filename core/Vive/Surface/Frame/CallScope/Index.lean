@@ -136,16 +136,14 @@ def bindAliases (s : Callables) : Callables :=
   if s.aliases.isEmpty && s.hostNames.isEmpty then s else
   let definitions := s.aliases
   let hosts := s.hostNames
-  let scope := Thunk.mk fun _ => do
-    let aliases ← definitions.reverse.mapM fun l =>
-      Core.problemAt l.location (Core.parseAlias l.location l.words)
-    Core.TypeScope.ofHeaders aliases hosts
+  let parsed := Thunk.mk fun _ => definitions.reverse.mapM fun l =>
+    Core.problemAt l.location (Core.parseAlias l.location l.words)
   definitions.foldl (fun out d => Id.run do
     let "type" :: name :: "packed" :: cells := d.words | return out
     let .ok (id,fields) := Core.packedDeclaration name cells | return out
     let keys := fields.fold (fun keys key _ => keys.insert key) out.packetKeys
     return {out with packetKeys := keys, packets := out.packets.insert id.val fields})
-    {s with aliasScope := some {resolved := scope}}
+    {s with aliasScope := some (AliasScope.prepare parsed hosts)}
 
 private def sharedName? (s : Callables) (name : String) :=
   match s.fileScope with

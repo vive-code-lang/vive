@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Aliases
-import Vive.Core.IR.TypeTraversal
+import Vive.Surface.Frame.AliasScope
 import Vive.Core.TypeBindings
 import Vive.Source.Signature.ResultTypes
 import Vive.Source.Syntax
@@ -76,25 +75,6 @@ def Associations.insert (a : Associations) (key : AssociationKey) (types : Assoc
 
 def Associations.combine (a more : Associations) : Associations :=
   ⟨a.entries.insertMany more.entries, a.bound.insertMany more.bound⟩
-
-/-- Open the outer loan, following identity aliases. Keep the caller's
-    arguments inside the referent so they can determine later calls. -/
-def lexicalLoan? (scope : Core.TypeScope) : Core.Ty → Option Core.Ty
-  | t@(.ref _) => some t
-  | .named n args => match scope.alias? n with
-    | some (ps, t@(.ref _)) => some (t.subst (ps.zip args))
-    | some (ps, .var p) => ((ps.zip (args.map (lexicalLoan? scope))).lookup p).join
-    | _ => none
-  | _ => none
-
-/-- Index only aliases whose resolved body drops a type parameter. -/
-structure AliasScope where
-  resolved : Thunk (Except String Core.TypeScope)
-  erasing : Thunk (Std.HashSet String) := Thunk.mk fun _ => resolved.get.toOption.elim {} fun scope =>
-    scope.foldAliases (fun ns name (ps,ty) =>
-      if ps.any (fun p => !ty.anyTerm (· == .var p)) then ns.insert name else ns) {}
-
-abbrev AliasScope.get (s : AliasScope) := s.resolved.get
 
 abbrev TypeEvidence := Array (Source.Formal × String)
 
@@ -268,7 +248,7 @@ private def bindInput (bindings : Core.TypeBindings.Env) (f a : Core.Ty) :=
 
 /-- If slot matching selects different storage from an erased lexical
     argument, the worker and its result must use the same specialization. -/
-private def preferSlots (c : Callable) (scope : Core.TypeScope) (captured : TypeNames)
+private def preferSlots (c : Callable) (aliases : AliasScope) (scope : Core.TypeScope) (captured : TypeNames)
     (params : List String) (evidence : TypeEvidence)
     (known : Core.TypeBindings.Env) (complete : Bool) : Core.TypeBindings.Env := Id.run do
   let typeOf := c.frame.withTypes id
@@ -287,7 +267,7 @@ private def preferSlots (c : Callable) (scope : Core.TypeScope) (captured : Type
       let lexical : Option Core.Ty := if same retained then some retained else do
         let f ← (({} : Core.TypeScope).resolve c.typeParams raw).toOption
         let a ← (({} : Core.TypeScope).resolve params actual).toOption
-        let a := if f matches .ref (.var _) then (lexicalLoan? scope a).getD a else a
+        let a := if f matches .ref _ then (aliases.loan? scope a).getD a else a
         ((bindInput [] f a).lookup p).filter same
       chosen := (p,lexical.getD t) :: chosen
   return chosen ++ known
@@ -311,7 +291,7 @@ def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
       else scope.resolve c.typeParams (unanchored declared) | continue
     let .ok a := scope.resolve params (unanchored actual) | continue
     let a ← match f, a, deferred with
-      | .ref (.var _), .named .., some aliases => pure ((lexicalLoan? (← aliases.get) a).getD a)
+      | .ref _, .named .., some aliases => pure ((aliases.loan? (← aliases.get) a).getD a)
       | _, _, _ => pure a
     let mut bs := bindInput bindings f a
     if let some aliases := deferred then
@@ -324,17 +304,20 @@ def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
         | _, _ => pure false
       if view || f.anyTerm (fun | .var n => (bs.lookup n).isNone | _ => false) then
         let expanded ← aliases.get
-        let .ok f := expanded.resolve c.typeParams (unanchored declared) | continue
-        let .ok a := expanded.resolve params (unanchored actual) | continue
-        bs := (if view then bindings else bs) ++ bindInput [] f a
+        let .ok target := expanded.resolve c.typeParams (unanchored declared) | continue
+        let .ok stored := expanded.resolve params (unanchored actual) | continue
+        if view then bs := bindings
+        if let some (expected,value) := aliases.inputs? expanded target f a then
+          bs := bindInput bs expected value
+        bs := bs ++ bindInput [] target stored
     bindings := bs
     if c.typeParams.all (fun n => (bs.lookup n).isSome) then break
   if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some types ← c.associated? associations captured receiver then return ← c.specialize types
   if erased then
-    if let some scope := deferred.bind (·.get.toOption) then
-      bindings := c.preferSlots scope captured params evidence bindings complete
+    if let some aliases := deferred then
+      bindings := c.preferSlots aliases (← aliases.get) captured params evidence bindings complete
   let types := c.typeParams.map fun n => (bindings.lookup n).elim n captured.spelling
   let resolved ← c.specialize types
   let typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)

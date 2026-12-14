@@ -278,6 +278,21 @@ pub fn caller(bits:word, flag:bool) -> sum flipped before:word
         assert observe(fn, 0x80000000, False) == (0x3f000000, 1, 0x80000000)
         self.check_framed()
 
+    def test_a_reborrow_keeps_the_referents_type_arguments(self):
+        fn = self.export("""type Mark<I> = u8
+type Held<I> = &Mark<I>
+type Same<T> = T
+fn loan<T>(x:&T):&T@x => &x
+fn next<I:integer>(x:&Mark<I>):I => I(x)? +% 1
+fn value<I:integer>(x:Mark<I>):I => I(x)? +% 1
+fn read(x:Same<Held<u8>>) -> bare direct returned:word
+  return value(x)?, next(x)?, value(loan(x)?)?
+pub fn caller(n:u8) -> bare direct returned:word => read(&n)?
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0, 0, 0)
+        assert observe(fn, 23) == (24, 24, 24)
+        self.check_framed("sourceProgram")
+
     def test_alias_fixes_integer_precision_inside_arithmetic(self):
         fn = self.export("""type Mark<T> = u8
 fn add<I:integer>(x:Mark<I>, y:I):I => I(x)? +% y
