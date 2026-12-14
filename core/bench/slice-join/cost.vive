@@ -26,8 +26,7 @@ static for role joiner in Joins
   pub fn measure_{role} count width gap -> digest
     using rows := buffer.init<buffer<word>>(count)?
     for i in ..count
-      using on fail row := word_row(i * width, width)?
-        buffer.put rows row ?
+      buffer.put(rows, word_row(i * width, width)?)?
     using sep := word_row(count * width, gap)?
     using dest := joiner(rows[..], sep[..])?
     h := dest.len

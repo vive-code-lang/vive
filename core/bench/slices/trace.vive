@@ -67,8 +67,7 @@ fn edge(part:word[], first:bool, h) -> result
 pub fn splits n start end mid -> result
   using vec := buffer.init<word>(n)?
   for i in ..n
-    value := i * 29 + 5
-    buffer.put vec value ?
+    buffer.put(vec, i * 29 + 5)?
   src := vector_slice(&vec, start, end)?
   left right := slice_split_at(src, mid)?
   h := left.len * 33 + right.len
@@ -82,8 +81,7 @@ pub fn splits n start end mid -> result
 pub fn slice_fault n -> result
   using vec := buffer.init<owner>(n)?
   for i in ..n
-    using on fail item := make_key(i)?
-      buffer.put vec item ?
+    buffer.put(vec, make_key(i)?)?
   view:owner[] := vec[..n]
   on fail return 0
   element := &view[0]

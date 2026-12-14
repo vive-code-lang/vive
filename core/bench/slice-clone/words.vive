@@ -8,8 +8,7 @@ pub fn words n first stop copies one -> result
   scope
     using src := buffer.init<word>(n)?
     for i in ..n
-      value := i + 7
-      buffer.put src value ?
+      buffer.put(src, i + 7)?
     dest = vector_from_slice(src[first..stop], if one == 0 then copies else 1)?
   using dest
   h := dest.len

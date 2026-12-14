@@ -47,7 +47,6 @@ fn walk(data:owner[], skip mode) -> h
 pub fn iter_trace n first amount skip mode -> result
   using vec := buffer.init<owner>(n)?
   for i in ..n
-    using on fail item := make_key(i)?
-      buffer.put vec item ?
+    buffer.put(vec, make_key(i)?)?
   if try slice.open(data, vec, first, amount) return walk(data, skip, mode)?
   return 23

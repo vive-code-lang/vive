@@ -53,8 +53,7 @@ instantiate Drain drain_exact SliceChunksExact slice_chunks_exact slice_rchunks_
 pub fn chunks_trace n first length width kind pattern -> h
   using vec := buffer.init<owner>(n)?
   for i in ..n
-    using on fail item := make_key(i)?
-      buffer.put vec item ?
+    buffer.put(vec, make_key(i)?)?
   data:owner[] := vec[first,length]
   if kind < 2 return drain(data, width, kind & 1, pattern)?
   return drain_exact(data, width, kind & 1, pattern)?

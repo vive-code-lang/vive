@@ -21,8 +21,7 @@ pub family Fixture K key_of
     buffer.init list width ?
     using on fail list
     for i in ..width
-      using on fail key := key_of(query_rank(code, i)?)?
-        buffer.put list key ?
+      buffer.put(list, key_of(query_rank(code, i)?)?)?
 
 # Release the queries on both exits, before either receiver reads the result.
 pub fn open_batch<K> take map:HashMap<K,owner>, take list:buffer<K> -> held:MapDisjoint<K,owner>, values:slots<owner> ! map

@@ -19,8 +19,7 @@ fn build n count offset shape change -> vec:buffer<owner>
     tag := rank(n, offset + i, shape)?
     if (change == 1 && i == 0) || (change == 2 && i == count - 1)
       tag ^= 1024
-    using on fail box := make_key(tag)?
-      buffer.put vec box ?
+    buffer.put(vec, make_key(tag)?)?
 
 fn digest(rest:owner[]) -> h
   total := rest.len + 97

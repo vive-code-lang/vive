@@ -34,8 +34,7 @@ family Lifecycle K key_of element
   fn build_{K} count base mode pattern -> vec:buffer<K>
     using on fail vec = buffer.init(count)?
     for i in ..count
-      using on fail item := key_of(key(..)?)?
-        buffer.put vec item ?
+      buffer.put(vec, key_of(key(..)?)?)?
 
   pub fn match_{K} n mode -> result
     k base := dimensions(..)?

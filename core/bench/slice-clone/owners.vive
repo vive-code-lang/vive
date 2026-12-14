@@ -7,8 +7,7 @@ fn build count base -> vec:buffer<owner>
   using on fail vec = buffer.init(count)?
   for i in ..count
     tag := base + i
-    using on fail value := owner.from(tag, tag ^ 90)?
-      buffer.put vec value ?
+    buffer.put(vec, owner.from(tag, tag ^ 90)?)?
 
 fn collect(view:owner[], take scan:s.SliceClone<owner>@view, limit retry) -> dest:buffer<owner> completed
   completed = 0

@@ -8,8 +8,7 @@ fn make_rows shape n -> rows:buffer<buffer<word>>
   using on fail rows = buffer.init(n)?
   for i in ..n
     length := (shape >> (i << 1)) & 3
-    using on fail row := word_row((i + 1) << 8, length)?
-      buffer.put rows row ?
+    buffer.put(rows, word_row((i + 1) << 8, length)?)?
 
 # Retry the first item and finish early at the chosen count.
 fn concat_words(rows:buffer<word>[], limit) -> dest:buffer<word>
