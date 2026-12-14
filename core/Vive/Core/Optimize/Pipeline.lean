@@ -57,6 +57,7 @@ structure Context (graph : Checked) (inputs : InputPlan) where
   caseDecisions : CheckedProc → Array (Option Bool)
   counts : SlotRestore.FieldCounts
   wordInputs : Loops.Inputs
+  shortWindows : String → Nat → Nat → Bool
   demands : Std.HashMap String BitDemand.Plan
   extents : Elision.Incoming graph inputs
   storage : Thunk Loops.Storage.Prepared
@@ -75,6 +76,7 @@ def context (graph : Checked) (root : String) (inputs : InputPlan) (effects : Ef
     arities := Reference.incomingArities graph,
     procedures := Thunk.mk fun _ => graph.proceduresByName,
     caseDecisions := if options.variants then Variants.decisions graph.records else fun _ => #[],
+    shortWindows := Loops.shortWindows graph root,
     counts := SlotRestore.fieldCounts graph.records }
 
 def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : Procedure := Id.run do
@@ -114,7 +116,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
   let elisions := Elision.validate verifier claims
   let bounds := elisions.data
   let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords low ctx.procedures
-  let loops := Loops.plan graph p analysis recipes ctx.storage elisions.descriptors
+  let loops := Loops.plan graph p analysis recipes ctx.storage ctx.shortWindows elisions.descriptors
     (fun pc => bounds[pc]!.ordinary) (fun r => wordInputs.atHeader p r true)
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
   let policy := if ctx.policy.isEmpty then loops.policy else ctx.policy.getD p.decl.name {}

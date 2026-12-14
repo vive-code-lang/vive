@@ -1955,6 +1955,13 @@ copy runs the ordinary loop. A short fill resumes that loop at the
 first unavailable element. Both preserve the writes before refusal.
 An explicit `view.open` checks the whole range before any loop writes.
 
+For a worker that fills consecutive bytes, the planner follows each
+caller’s view back through slices and branches to its array field.
+If every field is shorter than one bulk group and the view stays the
+same size, an in-bounds forward fill keeps the ordinary C loop.
+Try `./vive coverage core/tests/integration/object_views/access.vive field_suffix`
+to check a call that fills a suffix of an array field.
+
 For a guarded byte fill, the [C model](../../proofs/lean/ViveProofs/Renderer/Views/Paint/Machine.lean)
 counts the scalar labels through the final test, including jumps from
 a range binding to the store. The bulk write leaves the same bytes

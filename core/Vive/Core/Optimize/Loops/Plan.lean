@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.ContextCalls.Index
 import Vive.Core.Optimize.Loops.Offers
 import Vive.Core.Optimize.Loops.Recipes
 import Vive.Core.Optimize.Loops.Ordered
@@ -124,9 +125,35 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
   let entryBounds := EntrySpan.covered entry unchecked proved
   return ⟨info,effects,⟨source,rfl⟩,defs,facts,ordinary,entryBounds,entry,words⟩
 
+private partial def shortWindow (p : CheckedProc) (width : Nat) (v : SSA.Value) :
+    StateM (Std.HashMap SSA.Value Bool) Bool := do
+  if let some ok := (← get)[v]? then return ok
+  modify (·.insert v false)
+  let ok ← match v with
+    | .param .. =>
+      match p.graph.joins.get.byValue[v]? with
+      | some row => row.inputs.allM (shortWindow p width)
+      | none => pure false
+    | .result pc slot true => match p.graph.sites[pc]!.instruction with
+      | .step (.object (.project d _ _ field)) .. => pure (slot == d.home && field.count * field.layout.size < width)
+      | .step (.openWindow w) .. =>
+        if slot == w.dst.home then (w.source.input?).elim (pure false) (shortWindow p width) else pure false
+      | _ => pure false
+    | _ => pure false
+  modify (·.insert v ok)
+  return ok
+
+/-- An internal worker can receive views smaller than a single bulk
+    group. Compute the incoming sites only when that could affect cost. -/
+def shortWindows (graph : Checked) (root : String) : String → Nat → Nat → Bool :=
+  let index := deferredIndex fun _ => ContextCalls.CallIndex.forRoot graph root
+  fun name slot width => name != root && index.get.sites[name]?.any fun rows => rows.all fun site =>
+    let input := site.args?.bind fun args => args[slot]?.bind SSA.Binding.input?
+    input.any fun v => (shortWindow site.caller width v).run' {}
+
 def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     (analysis : Analysis p) (recipes : Recipes p stored)
-    (storage : Thunk Storage.Prepared)
+    (storage : Thunk Storage.Prepared) (short : String → Nat → Nat → Bool)
     (descriptors : Thunk CallFrame.Plan) (proved : Nat → Bool)
     (localWords : Region → List (Nat × UInt64) := fun _ => []) : Plans p stored := Id.run do
   let ⟨info,effects,replay,defs,facts,ordinary,entryBounds,entry,words⟩ := analysis
@@ -145,6 +172,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     let some r := info.atHeader? o.entry | return o
     unless EntrySpan.directedMove entry r row.toScan do return o
     return {o with cost := {o.cost with scalar := (regionWork r).get}}
+  let mut shortFills : Std.HashSet Nat := {}
   let mut wordTests : Std.HashSet Nat := {}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
@@ -153,7 +181,14 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       for pc in ordered.proved do wordTests := wordTests.insert pc
       let schedule := ordered.offer.bind (·.validated? replay.val)
       if let some candidate := schedule then
-        offers := offers.push (Offer.ordered candidate orderedCount known (regionWork r))
+        let offer := Offer.ordered candidate orderedCount known (regionWork r)
+        if let .counted _ #[c] := candidate then
+          if let some {transfer := .fill (.byte _), destination := .view s, remainder := .done, ..} := c.bulk then
+            if s.width == 1 && s.step == 1 && proved s.pc && short p.decl.name s.view offer.cost.lanes &&
+                (effects.summary p.decl.name).during.stableExtent s.view then
+              shortFills := shortFills.insert r.header
+              continue
+        offers := offers.push offer
         if let some span := candidate.sharedSpan? then
           offers := offers.push (Offer.ordered span spanCount known (regionWork r))
           spanCount := spanCount + 1
@@ -200,6 +235,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let projection : Affine.Projector p := ⟨effects,slots⟩
   let affine := projection.select info facts inputWords
   for h : i in [:affine.size] do
+    if affine[i].stages.size == 1 && shortFills.contains affine[i].entry then continue
     unless affine[i].validates info projection do continue
     let some approved := affine[i].approve? slots.get | continue
     let o := Offer.affine approved i
