@@ -403,6 +403,8 @@ def observe_project(path: Path, draft: Path, features=()):
                 units[name] = name if name.startswith("std.") else keys[dep] + "." + name
         units.update((u["name"], u["name"]) for u in package["logicalModules"])
         files = report.pop("files")
+        for _, decl in report["callGraph"][0]:
+            decl[0] = locate(decl[0])
         for key in ("spawn", "refusals"):
             report[key] = list(map(locate, report[key]))
         for rows in report["origins"].values():

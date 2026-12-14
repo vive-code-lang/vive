@@ -78,7 +78,12 @@ share a separate file of type declarations, supply it with `--core-library`.
 When a family takes a table from a package dependency, the caller’s new
 import selects that table. If a public procedure launches workers only when
 the family expands in another file, migration adds `!{spawn}` to the
-declaration in the family.
+declaration in the family. A literal `fork` or `parallel` in a
+[skipped static arm](../tests/migration/skipped_launch.vive491) also
+adds `!{spawn}` to the public worker and its checked public callers.
+All specializations of a public declaration share this bound, even
+when the selected arm does not launch.
+Surface writes `invoke parallel` once for both frames.
 
 If a package exports a linked procedure through `[exports]` or
 `[[exports]]`, migration publishes its original worker and the nominal

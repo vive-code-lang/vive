@@ -4,29 +4,8 @@ from itertools import pairwise
 import re
 
 from .assignments import local_sites
-from .products import declarations
 from .signatures import declaration_name
 from .templates import NAME, expand_name
-
-
-def _unexpanded_calls(src):
-    """Locate literal call rows in skipped arms and unused templates."""
-    if src.braced:
-        return
-    expanded = {line for file, rows in src.origins.items()
-                for owner, line, *_ in rows if (owner or file) == str(src.path)}
-    for _, _, body in declarations(src, {"proc", "fn", "fragment"}):
-        for row in body:
-            if row[0].line in expanded:
-                continue
-            if len(row) > 2 and row[1].text == ":":
-                row = row[2:]
-            if len(row) < 2 or not (NAME.match(row[1].text) or row[1].text in {".", "{"}):
-                continue
-            op = row[0].text
-            if op in {"call", "tail", "fork", "parallel", "dispatch", "invoke"} or (
-                    op == "match" and row[1].text == "call"):
-                yield row
 
 
 def _frame_operands(src):
@@ -34,18 +13,11 @@ def _frame_operands(src):
     marker = re.compile(rf"%\s*(?P<frame>{NAME.pattern})\s*(?P<suffix>\.\s*(?P<state>{NAME.pattern}))")
     ts = src.tokens
     sites = list(src.trace("frame_operands"))
-    sites.extend((row[0].line, None) for row in _unexpanded_calls(src))
+    sites.extend((row[0].line, None) for _, row in src.skipped_calls)
     for line, words in sites:
-        start = bisect_left(ts, src.offset(line), key=lambda t: t.start)
         hits = []
-        depth = 0
-        last = line
-        for i in range(start, len(ts)):
+        for i, depth in src.call_positions(line):
             t = ts[i]
-            if t.line > last and not depth:
-                break
-            last = t.line
-            depth += (t.text == "(") - (t.text == ")")
             if t.text == "%" and (match := marker.match(src.text, t.start)):
                 if words is not None or not depth or ts[i - 1].text in {"(", ","}:
                     hits.append(match)

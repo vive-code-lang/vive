@@ -58,7 +58,7 @@ def declarations(src, kinds=PRODUCTS):
         if selected:
             row = _data_header(row, *selected)
         k = 0
-        while k < len(row) and row[k].text in {"private", "mobile", "sealed"}:
+        while k < len(row) and row[k].text in {"private", "pub", "policy", "mobile", "sealed"}:
             k += 1
         if k == len(row):
             continue

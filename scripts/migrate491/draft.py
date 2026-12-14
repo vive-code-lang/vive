@@ -10,6 +10,7 @@ from typing import NamedTuple
 from . import columns, products, scoped_codes, substitutions
 from .assignments import relocate, result_slot
 from .edits import Source
+from .templates import NAME
 
 
 class Token(NamedTuple):
@@ -63,6 +64,45 @@ class Draft(Source):
     def data_lines(self):
         return {cells[0].line for _, _, body in products.declarations(self, {"table", "frame"})
                 for cells in body}
+
+    def call_positions(self, line):
+        """Visit the call's tokens and continue across a parenthesized operand list."""
+        start = bisect_left(self.tokens, self.offset(line), key=lambda t: t.start)
+        depth = 0
+        for i in range(start, len(self.tokens)):
+            t = self.tokens[i]
+            if t.line > line and not depth:
+                break
+            line = t.line
+            depth += (t.text == "(") - (t.text == ")")
+            yield i, depth
+
+    @cached_property
+    def skipped_calls(self):
+        """Literal calls for which no selected worker emitted an instruction."""
+        if self.braced:
+            return []
+        calls = []
+        for header, _, body in products.declarations(self, {"proc", "fn", "fragment"}):
+            for row in body:
+                if f"{self.path}:{row[0].line}" in self.emitted:
+                    continue
+                if len(row) > 2 and row[1].text == ":":
+                    row = row[2:]
+                if row[0].text in {"if", "while"}:
+                    i = 2 if len(row) > 1 and row[1].text == "!" else 1
+                    if len(row) > i + 1 and row[i].text == "try":
+                        row = row[i+1:]
+                if len(row) < 2 or not (NAME.match(row[1].text) or row[1].text in {".", "{"}):
+                    continue
+                op = row[0].text
+                if op in {"call", "tail", "fork", "parallel", "dispatch", "invoke"} or (
+                        op == "match" and row[1].text == "call"):
+                    if op == "parallel":
+                        row = [self.tokens[i] for i, _ in self.call_positions(row[0].line)
+                               if self.tokens[i].start >= row[0].start]
+                    calls.append((header[0].line, row))
+        return calls
 
     @cached_property
     def physical_receivers(self):
@@ -144,6 +184,7 @@ class Draft(Source):
         self.member_defaults = {}
         self.member_labels = set()
         self.saved_fields = {}
+        self.call_graph = report["callGraph"]
         self.spawn = set(report["spawn"])
         self.refusals = set(report["refusals"])
         self.procedures = report["procedures"]
@@ -246,6 +287,10 @@ class Draft(Source):
         return data["result"]
 
     def collect(self, events, sources):
+        # An expanded worker may still contain an unselected static arm.
+        emitted = {op["location"] for src in sources.values() for p in src.procedures for op in p["body"]}
+        for src in sources.values():
+            src.emitted = emitted
         # Static layout drops indentation after template expansion. Undo it first.
         for name, path, shifts in events:
             if name == "indent":
@@ -361,10 +406,8 @@ def collect(sources, events):
         static_callers.update(src.static_callers)
         arguments.update(src.arguments)
     indents = {}
-    spawn = {site for src in sources.values() for site in src.spawn}
     refusals = {site for src in sources.values() for site in src.refusals}
     for src in sources.values():
-        src.spawn = spawn
         src.refusals = refusals
         src.origins = origins
         src.invocations = invocations

@@ -1,0 +1,25 @@
+private proc add_one in n:word ok = err =
+  add n n 1
+  return ok
+end
+
+static for version in [1]
+  static if version == 0
+    proc step in a:word b:word ok = err =
+      fork add_one add_one with a -> ready ready
+    ready:
+      return ok
+    end
+  pub fn worker():word
+    static if version
+      return 42
+    static else
+      a := 18
+      b := 21
+      if !try parallel invoke add_one(
+        a
+      ) | invoke add_one(b) fail
+      invoke step(a, b)?
+      return a +% b
+
+fn main():word => worker()?

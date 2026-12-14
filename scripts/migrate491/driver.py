@@ -47,6 +47,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         manifests, files = observe_project(paths[0], draft, features)
     else:
         manifests, files = {}, observe_files(paths, draft, libraries)
+    spawn.propagate(files)
     sdk_values.attach(files, draft.resolve(), paths[0].resolve().parent, manifests)
 
     @cache
