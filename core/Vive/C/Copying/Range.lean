@@ -2,7 +2,6 @@
 import Vive.C.Copying.Parser
 
 namespace Vive.C.Copying
-open Scalar.Header (functionTokens consume complete)
 
 /-- Offsets and lengths are in elements until the range has passed the
     division guard. The worker supplies a positive element width. -/
@@ -10,15 +9,16 @@ def fits (maxSize dn sn first stop width : Nat) : Bool :=
   first < stop && stop ≤ dn && stop ≤ sn && stop ≤ maxSize / width
 
 /-- Read the whole gate and its call to the existing byte transfer. -/
-private def gate (header : String) : Option Unit := do
-  let ts ← functionTokens header "vv_try_copy_range"
+private def gate (header : String) : Option Unit :=
+  Read.function header "bool" "vv_try_copy_range"
     "void *target, size_t dn, const void *input, size_t sn, uint64_t first, uint64_t stop, size_t width"
-  let ts ← consume "if (first >= stop || stop > dn || stop > sn || stop > SIZE_MAX / width) return false;" ts
-  let ts ← consume "size_t offset = first * width, bytes = (stop - first) * width;" ts
-  let ts ← consume "uint8_t *dst = (uint8_t *)target + offset;" ts
-  let ts ← consume "const uint8_t *src = (const uint8_t *)input + offset;" ts
-  let ts ← consume "if (vv_byte_ranges_overlap(dst, bytes, src, bytes)) return false;" ts
-  complete "vv_copy_disjoint(dst, src, bytes); return true; }" ts
+    (Read.skip "if (first >= stop || stop > dn || stop > sn || stop > SIZE_MAX / width) return false;
+      size_t offset = first * width, bytes = (stop - first) * width;
+      uint8_t *dst = (uint8_t *)target + offset;
+      const uint8_t *src = (const uint8_t *)input + offset;
+      if (vv_byte_ranges_overlap(dst, bytes, src, bytes)) return false;
+      vv_copy_disjoint(dst, src, bytes);
+      return true;")
 
 def readRange (header : String) : Option Library :=
   (gate header).bind fun _ => read header
