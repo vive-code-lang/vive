@@ -76,7 +76,7 @@ def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
   | .hidden n => (s,r.declarationSkip n s.scope.physicalBody)
   | .logical h =>
     let inferred := if h.needsResultType then r.number :: s.inferred else s.inferred
-    ({s with headers := s.headers.insert r.number h,inferred},r.declarationSkip h.trailing h.instructions)
+    ({s with headers := s.headers.insert r.number h,inferred},r.declarationSkip h.trailing h.instructions h.bodyRange?)
   | .group stop ds =>
     ({s with interfaces := s.interfaces.insert r.number (stop.number,⟨stop.byte⟩,ds)},r.after.extent stop)
 
@@ -294,7 +294,10 @@ def Context.tokenHeader (ctx : Context) (s : Scope) (r : Row) (tokens : Array To
   let input := if assembly then #[tokens[0]!.toSite.token "fn"] ++ tokens.extract 2 tokens.size
     else core.elim tokens (·.header tokens)
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures s.defaults s.qualifier #[] ctx.typeName?
-  let h := {h with trailing := tokens.back!.line - r.number}
+  let trailing := tokens.back!.line - r.number
+  let bodyRange? := if ctx.exportedOnly || assembly || core.isSome || !h.expression.isEmpty then none else
+    some (Rows.BodyRange.capture (r.through trailing))
+  let h := {h with trailing,bodyRange?}
   if assembly then assemblyHeader input h else core.elim (pure h) (·.bind h)
 
 def Context.header (ctx : Context) (s : Scope) (r : Row) := do

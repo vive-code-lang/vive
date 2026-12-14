@@ -111,7 +111,7 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
     let ds ← Surface.Frame.Interface.elaborate ctx.raw.calls d
     return (state.append ds,row.headerSkip header.trailing)
   let last := row.through header.trailing
-  let (body,stop) := Rows.indented last
+  let (body,stop) := Rows.indented last header.bodyRange?
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (last.number + 1)
     ctx.lexical ctx.sites
   return (state.appendFrame group,row.after.extent stop)

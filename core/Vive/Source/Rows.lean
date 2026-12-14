@@ -27,7 +27,7 @@ termination_by source.utf8ByteSize - pos
 structure Cursor where
   byte : Nat := 0
   number : Nat := 0
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
 structure Row where
   number : Nat

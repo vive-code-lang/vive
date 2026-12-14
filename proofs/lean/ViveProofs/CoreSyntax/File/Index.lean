@@ -53,6 +53,6 @@ theorem indented_eq (doc : Document text rows stop) (split : rows = pre ++ r :: 
   have mem : r ∈ rows := by simp [split]
   have src := (Stream.authored doc (Text.Suffix.start _) _ mem).source
   have seek := (doc.trace.after split).seekBy_eq Vive.Source.Rows.bodyStep 0
-  simp only [Vive.Source.Rows.indented,Vive.Source.Rows.bodyEnd,src,seek]
+  simp only [Vive.Source.Rows.indented,Vive.Source.Rows.BodyRange.read,Vive.Source.Rows.bodyEnd,src,seek]
 
 end ViveProofs.CoreSyntax.File

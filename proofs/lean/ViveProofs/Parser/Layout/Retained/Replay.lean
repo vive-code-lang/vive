@@ -50,6 +50,7 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collect
   unfold Context.logical
   rw [selected]
   simp only [beq_iff_eq,source.ordinary.1,source.ordinary.2,Bool.false_eq_true,if_false,pure_bind]
+  rw [show indented (row.through h.trailing) h.bodyRange? = indented (row.through h.trailing) from rfl]
   cases eq : indented (row.through h.trailing) with
   | mk text stop =>
     rw [eq,←sites] at parsed

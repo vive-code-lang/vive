@@ -28,7 +28,7 @@ private theorem empty_span (h : Span 0 [] body after pad) : body = [] ∧ pad = 
 private theorem captured (auth : File.Authored text r) (input : Capture text r code stop) :
     indented r = (code,stop) := by
   obtain ⟨src,body,tail,pad,begin_,included,rfl,rfl⟩ := input
-  unfold indented
+  unfold indented Vive.Source.Rows.BodyRange.read
   rw [auth.source]
   rcases begin_ with h | ⟨limit,rfl⟩
   · have seek := included.seeks h

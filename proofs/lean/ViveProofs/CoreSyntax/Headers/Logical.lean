@@ -18,7 +18,10 @@ def Read (ctx : Context) (s : Scope) (r : Row) (h : LogicalHeader) :=
     let core := Vive.Source.Headers.coreBody? ts
     let inputs := if assembly then #[ts[0]!.toSite.token "fn"] ++ ts.extract 2 ts.size else core.elim ts (·.header ts)
     ∃ raw, Vive.Surface.Frame.Logical.parseTokens ctx.path ctx.file inputs s.signatures s.defaults s.qualifier #[] ctx.typeName? = .ok raw ∧
-      let continued := {raw with trailing := ts.back!.line - r.number}
+      let trailing := ts.back!.line - r.number
+      let bodyRange? := if ctx.exportedOnly || assembly || core.isSome || !raw.expression.isEmpty then none else
+        some (Vive.Source.Rows.BodyRange.capture (r.through trailing))
+      let continued := {raw with trailing,bodyRange?}
       (if assembly then Vive.Source.Headers.assemblyHeader inputs continued else core.elim (pure continued) (·.bind continued)) = .ok h
 
 theorem header_iff : (ctx : Context).header s r = .ok h ↔ Read ctx s r h := by

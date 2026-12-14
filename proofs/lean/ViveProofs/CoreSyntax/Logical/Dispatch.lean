@@ -46,6 +46,7 @@ def UsesBody (ctx : Context) (r : Row) :=
 private theorem apply_body (ctx : Context) (s : State) (r : Row)
     (ordinary : UsesBody ctx r) (h : indented (last ctx r) = (code,stop)) :
     ctx.logical r s (headerAt ctx r) = .ok (t,skip) ↔ ∃ group, Body ctx r code group ∧ s.appendFrame group = t ∧ r.after.extent stop = skip := by
+  change indented (last ctx r) (headerAt ctx r).bodyRange? = (code,stop) at h
   simp only [Body,UsesBody,last,headerAt] at *
   simp only [Context.logical,beq_iff_eq,ordinary.1,ordinary.2,Bool.false_eq_true,if_false,pure_bind,h,bind_iff,Layout.lower_iff,pure,Except.pure,
     Except.ok.injEq,Prod.mk.injEq]

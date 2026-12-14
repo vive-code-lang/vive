@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Rows.Indented
 import Vive.Source.Signature
 import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.Logical.Schema
@@ -17,6 +18,7 @@ structure Header where
   callbackTokens : Array Token := #[]
   /-- Additional physical rows consumed before the indented body. -/
   trailing : Nat := 0
+  bodyRange? : Option Source.Rows.BodyRange := none
   binders : List (String × Site) := []
   instructions : Bool := false
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
