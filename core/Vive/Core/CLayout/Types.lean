@@ -291,7 +291,10 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
     return "if (&(" ++ left ++ ") != &(" ++ right ++ ")) { " ++ l.ctype t ++ " old; " ++
       l.transfer t "old" left ++ " " ++ l.transfer t left right ++ " " ++ l.transfer t right "old" ++ " }"
   let scalar := fun ty x y =>
-    "{ " ++ ty ++ " old = " ++ x ++ "; " ++ x ++ " = " ++ y ++ "; " ++ y ++ " = old; }"
+    -- Expose the pointer to help Clang keep the owner snapshot in registers.
+    -- The whole assignment also carries the optional observation fields.
+    let address := if t matches .owner then "old.data = (" ++ x ++ ").data; " else ""
+    "{ " ++ ty ++ " old = " ++ x ++ "; " ++ address ++ x ++ " = " ++ y ++ "; " ++ y ++ " = old; }"
   let fields := fun (members : List (String × String)) =>
     String.intercalate " " <| members.map fun (name, ty) =>
       scalar ty ("(" ++ left ++ ")." ++ name) ("(" ++ right ++ ")." ++ name)

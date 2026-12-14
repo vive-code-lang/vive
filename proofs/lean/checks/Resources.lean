@@ -112,6 +112,16 @@ run_cmd
         if (ViveProofs.Renderer.BufferEnd.packet short (l.emitter f) {} pc).isSome then
           throwError "accepted a partial product insertion"
 
+run_cmd
+  let source ← Compiler.load "../../core/tests/integration/linked_calls/exchange-owner.vive"
+  let (src,_) ← IO.ofExcept (source.prepareRoots "main")
+  let l ← IO.ofExcept (Native.Lowering.prepare src "main" "vv_" true)
+  let .ok v := Compiler.Optimization.Exchange.verify l "main" | throwError "missing owner exchange"
+  let unit := v.product.unit
+  let wrong := unit.definitions.map (·.replace "[UINT64_C(0)]).data;" "[UINT64_C(1)]).data;")
+  if (Compiler.Optimization.Exchange.validate l {unit with definitions := wrong}).isOk then
+    throwError "accepted the payload pointer of a different resident"
+
 open Compiler.Rendered.Compaction in
 run_cmd
   for (path,root) in [("bench/vector-cursor-slice/workload","cursor_owner"),

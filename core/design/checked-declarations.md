@@ -1555,6 +1555,10 @@ its complete formal signature, locates the label and parses the whole
 statement. It checks the test, both continuations and each temporary
 and assignment against the Core operands and both type layouts.
 
+An owner exchange saves the entire descriptor, including any observation
+fields. A separate read of its payload pointer helps keep the snapshot in
+registers. The reader checks that this pointer comes from the same resident.
+
 A [loop of carried exchanges](loop-optimizer.md#which-schedules-share-an-implementation)
 can enter a bulk move before reaching that label. The source history
 theorem describes the full shift. The C certificate here covers the

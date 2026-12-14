@@ -43,8 +43,13 @@ private def temp (ts : Tokens) : Option (String × Bool × Tokens) := do
   let (ptr,ts) := match ts with | .symbol "*" :: ts => (true,ts) | _ => (false,ts)
   return (t,ptr,← consume "old =" ts)
 
-private def saved (ts : Tokens) : Option (Home × Tokens) := do
+private def saved (owner : Bool) (ts : Tokens) : Option (Home × Tokens) := do
   let (old,ts) ← home ts
+  let ts ← if owner then do
+    let (data,rest) ← home (← consume "; old.data =" ts)
+    guard (data == old.extend ["data"])
+    pure rest
+  else pure ts
   let (dst,ts) ← home (← consume ";" ts)
   guard (old = dst)
   return (old,← consume "=" ts)
@@ -57,7 +62,7 @@ private def placed (ts : Tokens) : Option (Home × Tokens) := do
 
 def part (ts : Tokens) : Option (Assignment × Tokens) := do
   let (ty,ptr,ts) ← temp ts
-  let (left,ts) ← saved ts
+  let (left,ts) ← saved (ty == "vv_owner" && !ptr) ts
   let (right,ts) ← placed ts
   return (⟨ty,ptr,left,right⟩,ts)
 
