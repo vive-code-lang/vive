@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership.Decide
 import Vive.Core.ByteRanges.View
 import Vive.Memory.Check
 
@@ -19,7 +20,7 @@ structure Addresses where
 inductive Region where
   | view (position : Nat) (edit : Bool)
   | result (position : Nat)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Hashable, Repr
 
 def Region.writable : Region → Bool
   | .view _ w => w
@@ -42,7 +43,7 @@ structure Admitted (a : Addresses) (regions : List Region) : Prop where
 inductive Check where
   | valid (v : Region)
   | apart (v w : Region)
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Hashable, Repr
 
 structure Test where
   check : Check
@@ -69,7 +70,7 @@ def Check.required (regions : List Region) : Check → Prop
   | .valid v => v ∈ regions
   | .apart v w => v ∈ regions ∧ w ∈ regions ∧ v ≠ w ∧ (v.writable ∨ w.writable)
 
-instance : Decidable (Check.required rs t) := by cases t <;> unfold Check.required <;> infer_instance
+instance [DecidablePred (· ∈ rs)] : Decidable (Check.required rs t) := by cases t <;> unfold Check.required <;> infer_instance
 
 /-- Check the operand of each validity test and both operands of every
     alias test. Test order and orientation can vary across wrappers. -/
@@ -79,6 +80,15 @@ def Covers (regions : List Region) (tests : List Test) : Prop :=
   (∀ v ∈ regions, ∀ w ∈ regions, v ≠ w → v.writable →
     .apart v w ∈ tests.map Test.check ∨ .apart w v ∈ tests.map Test.check)
 
-instance : Decidable (Covers regions tests) := by unfold Covers; infer_instance
+instance : Decidable (Covers regions tests) := by
+  -- Each region has one validity check and up to n−1 separation checks.
+  -- Each parsed test names at most two regions.
+  let n := regions.length
+  let checks := Analysis.indexedMembers (n*n) (tests.map Test.check)
+  letI := Analysis.decideMembers checks
+  let slots := Analysis.indexedMembers (2*tests.length) regions
+  letI := Analysis.decideMembers slots
+  unfold Covers
+  infer_instance
 
 end Vive.C.Views
