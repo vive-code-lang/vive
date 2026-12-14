@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Surface.Driver.AuthoredFrames
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.SignatureJson
@@ -23,7 +24,7 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
   let groups := env.inputTemplates
   let forms := visibleTemplates imports only ++ visibleTemplates groups (only.map Logical.publicKey)
   let authored := AuthoredFrames.ofFiles files scope
-  let types := Thunk.mk fun _ => fileTypeNames files scope
+  let types := Core.deferredIndex fun _ => fileTypeNames files scope
   let labels : SignatureNames :=
     {owner? := some (FrameRequest.moduleName files path), visible := scope.nominals.bindings,
      qualified := Thunk.mk fun _ => files.hiddenTypeNames path
