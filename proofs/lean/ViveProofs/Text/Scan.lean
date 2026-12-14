@@ -9,32 +9,22 @@ theorem Suffix.scalarAt (h : Suffix s i (c :: cs)) : Vive.Text.scalarAt s i = c 
   unfold Vive.Text.scalarAt
   split <;> exact h.char
 
-private theorem Suffix.scan_cons (h : Suffix s i (c :: cs)) :
-    Vive.Text.scan s p i = if p c then Vive.Text.scan s p (i + c.utf8Size) else i := by
-  have live : ¬ s.atEnd ⟨i⟩ := fun past => Nat.not_le.mpr h.inside (of_decide_eq_true past)
-  rw [Vive.Text.scan,dif_neg live]
-  change (if p (s.get ⟨i⟩) then Vive.Text.scan s p (i + (s.get ⟨i⟩).utf8Size) else i) = _
-  rw [h.char]
+theorem Suffix.scan (h : Suffix s i cs) :
+    Vive.Text.scan s p i = i + width (cs.takeWhile p) := by
+  have full : Suffix s i (cs ++ []) := by simpa
+  simp only [Vive.Text.scan,String.endPos,h.size,full.takeWhile_pos]
 
 theorem Suffix.scan_all (h : Suffix s i cs) :
     Vive.Text.scan s p i = s.utf8ByteSize ↔ ∀ c ∈ cs, p c = true := by
-  induction cs generalizing i with
-  | nil => rw [Vive.Text.scan,dif_pos (by simp [String.atEnd,h.empty]),h.empty]; simp
+  rw [h.scan,h.size,Nat.add_left_cancel_iff]
+  clear h
+  induction cs with
+  | nil => simp
   | cons c cs ih =>
-    rw [h.scan_cons]
-    by_cases ok : p c
-    · simp [ok,ih h.tail]
-    · simp [ok,Nat.ne_of_lt h.inside]
-
-theorem Suffix.scan (h : Suffix s i cs) :
-    Vive.Text.scan s p i = i + width (cs.takeWhile p) := by
-  induction cs generalizing i with
-  | nil => rw [Vive.Text.scan,dif_pos (by simp [String.atEnd,h.empty])]; simp
-  | cons c cs ih =>
-    rw [h.scan_cons]
-    by_cases ok : p c
-    · simp [ok,ih h.tail,Nat.add_assoc]
-    · simp [ok]
+    by_cases hit : p c
+    · simp [hit,ih]
+    · have := c.utf8Size_pos
+      simp [hit]; omega
 
 theorem scan_contains (s : String) (c : Char) :
     (Vive.Text.scan s (· != c) != s.utf8ByteSize) = s.contains c := by

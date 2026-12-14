@@ -167,7 +167,7 @@ theorem TypeExpr.builtinAtom_name (h : TypeExpr.builtinAtom n = some t) :
   unfold TypeExpr.builtinAtom at h
   split at h <;> (try unfold IntRep.byName? at h) <;> split at h
   all_goals cases h <;> simp +decide [TypeExpr.read,TypeExpr.parse,typeApplication,SourceSlots.symbolEnd?,
-    Identifier.prefixEnd?,Text.scan,bind,Except.bind,Ty.ofIntDomain,Ty.spelling,Ty.spell] <;> constructor <;> rfl
+    Identifier.prefixEnd?,Text.scan,Substring.takeWhileAux,bind,Except.bind,Ty.ofIntDomain,Ty.spelling,Ty.spell] <;> constructor <;> rfl
 
 @[csimp] private theorem resolveBuiltin_eq : TypeScope.resolve = resolveBuiltin := by
   funext scope params n
