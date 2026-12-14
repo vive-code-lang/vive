@@ -24,6 +24,16 @@ def Column.Holds (c : Column) (dst n : Nat) (s : Slots) :=
     ∃ parent, s[c.slot]! = some (.byteView parent) ∧ ByteOrigin.Within (parent.extent c.size) (v.extent n) ∧
       c.coordinate.valid parent.start (v.extent n)
 
+@[inline] def Column.childKey (c : Column) : WindowSlot := ⟨c.child,c.width⟩
+@[inline] def Column.range (c : Column) : InputRange := ⟨c.slot,c.size,none,c.coordinate⟩
+
+private def Column.forChild (c : Column) (dst : WindowSlot) :=
+  {c with child := dst.slot, width := dst.size}
+
+private theorem Column.same {c : Column} {t s : Slots} (eq : t[c.slot]? = s[c.slot]?) :
+    c.range.hit t r pos ↔ c.range.hit s r pos := by
+  simp only [range,InputRange.hit,Portion,Slots.read_congr eq]
+
 structure WindowPair where
   left : WindowSlot
   right : WindowSlot
@@ -38,7 +48,7 @@ def WindowPair.ordered (a b : WindowSlot) : WindowPair :=
 inductive WindowFact where
   | column (c : Column)
   | split (left right : WindowSlot)
-  | inside (child parent : WindowSlot)
+  | inside (c : Column)
   | linked (children parents : WindowPair)
   deriving DecidableEq
 
@@ -61,7 +71,7 @@ def WindowFact.holds : WindowFact → Slots → Prop
   | .column c, s => c.Holds c.child c.width s
   | .split a b, s => ∀ r pos, touches a s r pos → ¬ touches b s r pos
   | .linked x y, s => x.within y s s
-  | .inside a b, s => ∀ r pos, touches a s r pos → touches b s r pos
+  | .inside c, s => ∀ r pos, touches c.childKey s r pos → c.range.hit s r pos
 
 def Known (row : List WindowFact) (s : Slots) := ∀ f ∈ row, f.holds s
 
@@ -70,8 +80,9 @@ def Known (row : List WindowFact) (s : Slots) := ∀ f ∈ row, f.holds s
   | .split a b => if a == src then some b else if b == src then some a else none
   | _ => none
 
-@[inline] def WindowFact.pairs (a b : WindowSlot) (f : WindowFact) :=
-  (f.peer? a).any (· == b)
+def WindowFact.paired (a b : WindowSlot) : List WindowFact → Bool
+  | [] => false
+  | f :: rest => (f.peer? a).any (· == b) || paired a b rest
 
 private theorem WindowFact.peer (held : f.holds s) (found : peer? a f = some b) : (split a b).holds s := by
   cases f <;> simp only [peer?] at found <;> try contradiction
@@ -84,17 +95,20 @@ private theorem WindowFact.peer (held : f.holds s) (found : peer? a f = some b) 
   cases beq_iff_eq.mp ‹_›
   exact fun r pos u v => held r pos v u
 
-theorem Known.pair (known : Known row s) (hit : row.any (WindowFact.pairs a b)) :
+theorem Known.pair (known : Known row s) (hit : WindowFact.paired a b row) :
     (WindowFact.split a b).holds s := by
-  obtain ⟨fact,mem,yes⟩ := List.any_eq_true.mp hit
-  apply WindowFact.peer (known _ mem)
-  unfold WindowFact.pairs at yes
-  cases e : fact.peer? a <;> simp_all
+  induction row with
+  | nil => contradiction
+  | cons f rest ih =>
+    rcases Bool.or_eq_true_iff.mp hit with here | later
+    · apply WindowFact.peer (known _ (.head _))
+      cases e : f.peer? a <;> simp_all
+    · exact ih (fun _ mem => known _ (.tail _ mem)) later
 
 @[inline] def WindowFact.available (roots : Roots) (a b : WindowSlot) : WindowFact → Bool
   | .linked roles ⟨l,r⟩ =>
     roles == WindowPair.ordered a b && l.slot != r.slot && (roots l.range r.range || roots r.range l.range)
-  | f => f.pairs a b
+  | f => (f.peer? a).any (· == b)
 
 theorem Known.available (known : Known row s) (roots : Roots.sound rule s)
     (hit : row.any (WindowFact.available rule a b)) : (WindowFact.split a b).holds s := by
@@ -108,7 +122,8 @@ theorem Known.available (known : Known row s) (roots : Roots.sound rule s)
     rcases yes.2 with forward | backward
     · exact roots _ _ yes.1.2 forward _ _ left right region pos u z
     · exact roots _ _ yes.1.2.symm backward _ _ right left region pos z u
-  exact known.pair (List.any_eq_true.mpr ⟨f,mem,yes⟩)
+  apply WindowFact.peer (known _ mem)
+  cases e : f.peer? a <;> simp_all
 
 namespace Column
 
@@ -130,22 +145,17 @@ private theorem selected {fits : Column → Bool} (h : Known row s) (seen : sele
       exact next seen
     all_goals exact next seen
 
-def pick (row : List WindowFact) (dst n : Nat) : Option Column :=
-  select (fun c => c.child == dst && c.width == n) row
-
-theorem picked (h : Known row s) (chosen : pick row d n = some c) : c.Holds d n s := by
-  obtain ⟨fits,held⟩ := selected h chosen
-  simp only [Bool.and_eq_true,beq_iff_eq] at fits
-  exact fits.1 ▸ fits.2 ▸ held
-
-private def basis (row : List WindowFact) (a n : Nat) : Column :=
-  (pick row a n).getD ⟨a,n,a,n,.start⟩
+private def basis (row : List WindowFact) (a n : Nat) :=
+  (select (fun c => c.child == a && c.width == n) row).getD ⟨a,n,a,n,.start⟩
 
 private theorem parent_ok (h : Known row s) : (basis row a n).Holds a n s := by
   unfold basis
-  cases hit : pick row a n
-  · exact fun v seen => ⟨v,seen,.refl _,rfl⟩
-  · exact picked h hit
+  cases hit : select .. with
+  | none => exact fun v seen => ⟨v,seen,.refl _,rfl⟩
+  | some c =>
+    obtain ⟨fits,held⟩ := selected h hit
+    simp only [Bool.and_eq_true,beq_iff_eq] at fits
+    exact fits.1 ▸ fits.2 ▸ held
 
 private def inherit (src : Column) (d n : Nat) (pos : Coordinate) :=
   if src.slot ≠ d then some {src with child := d, width := n, coordinate := src.coordinate.after pos} else none
@@ -214,35 +224,39 @@ end Column
 
 namespace WindowFact
 
-/-- The closest surviving origin of the occupied bytes. -/
-def source (key : WindowSlot) : List WindowFact → WindowSlot
-  | [] => key
-  | .inside child parent :: tail => if key == child then parent else source key tail
-  | _ :: tail => source key tail
+/-- A returned cut inherits the field its lender occupied. Only
+    containment of the touched byte is needed after the lender expires. -/
+private def outer (row : List WindowFact) (c : Column) : Column :=
+  match row with
+  | [] => c
+  | .inside d :: rest => if d.childKey == c.range.key then d else outer rest c
+  | _ :: rest => outer rest c
 
-theorem covered (h : Known row s) (hit : touches key s r pos) : touches (source key row) s r pos := by
+private theorem outer_hit (h : Known row s) (hit : c.range.hit s r pos) :
+    (outer row c).range.hit s r pos := by
   induction row with
   | nil => exact hit
-  | cons f fs ih =>
-    have next := ih (fun a seen => h a (.tail f seen))
-    cases f <;> simp only [source] <;> try exact next
+  | cons f rest ih =>
+    have next := ih (fun _ mem => h _ (.tail _ mem))
+    cases f <;> try exact next
+    simp only [outer]
     split
-    · exact h _ (.head _) _ _ ((beq_iff_eq.mp ‹_›) ▸ hit)
-    exact next
+    · exact h _ (.head _) r pos ((beq_iff_eq.mp ‹_›).symm ▸ hit.touch rfl)
+    · exact next
 
-private def base (row : List WindowFact) (key : WindowSlot) :=
-  let c := Column.basis row key.slot key.size
-  WindowSlot.mk c.slot c.size
-
-private theorem located (h : Known row s) (hit : touches key s r pos) : touches (base row key) s r pos := by
+private theorem field_hit (h : Known row s) (hit : touches key s r pos) :
+    (Column.basis row key.slot key.size).range.hit s r pos := by
   obtain ⟨v,seen,part⟩ := hit
-  obtain ⟨p,live,sub,_⟩ := Column.parent_ok (n := key.size) h v seen
-  exact ⟨p,live,part.inside sub⟩
+  obtain ⟨p,live,sub,loc⟩ := Column.parent_ok (n := key.size) h v seen
+  exact ⟨p,p,live,rfl,part.inside sub,_,loc,part⟩
 
-private def origin (row : List WindowFact) (key : WindowSlot) := source (base row key) row
+private def parent (row : List WindowFact) (key : WindowSlot) :=
+  outer row (Column.basis row key.slot key.size)
+
+private def origin (row : List WindowFact) (key : WindowSlot) := (parent row key).range.key
 
 private theorem original (h : Known row s) (hit : touches key s r pos) : touches (origin row key) s r pos :=
-  covered h (located h hit)
+  (outer_hit h (field_hit h hit)).touch rfl
 
 private def parents? (row : List WindowFact) (xy : WindowPair) :=
   row.findSome? fun
@@ -265,10 +279,10 @@ private theorem earlier_hit (h : Known row s) (both : xy.hit s r pos) : (earlier
 
 /-- Follow a repeated exchange through its live field projections. -/
 private def lenders (row : List WindowFact) (xy : WindowPair) :=
-  earlier row (WindowPair.ordered (base row xy.1) (base row xy.2))
+  earlier row (WindowPair.ordered (origin row xy.1) (origin row xy.2))
 
 private theorem lenders_hit (h : Known row s) (hit : xy.hit s r pos) : (lenders row xy).hit s r pos :=
-  earlier_hit h (WindowPair.ordered_hit.mpr ⟨located h hit.1,located h hit.2⟩)
+  earlier_hit h (WindowPair.ordered_hit.mpr ⟨original h hit.1,original h hit.2⟩)
 
 /-- A result carries containment, separation, or both. -/
 private inductive Loan where
@@ -314,13 +328,18 @@ private structure Publication.Valid (call : Publication) (s t : Slots) : Prop wh
   same : ∀ i, untouched call.writes i → t[i]? = s[i]?
   held : ∀ c ∈ call.loans, c.holds s t
 
+private def hasColumn : List WindowFact → Bool
+  | [] => false
+  | .column _ :: _ => true
+  | _ :: remaining => hasColumn remaining
+
 /-- Children inherit separation from a peer of their lender. The
     same call may publish children of both lenders at once. -/
 private def inherit (old : List WindowFact) (call : Publication) (origins : Bool)
     (src : WindowSlot) (children : List WindowSlot) : List WindowFact :=
-  (if origins then
-    let parent := origin old src
-    if untouched call.writes parent.slot then children.map (.inside · parent) else []
+  (if origins || hasColumn old then
+    let parent := parent old src
+    if untouched call.writes parent.slot then children.map (fun dst => .inside (parent.forChild dst)) else []
    else []) ++ old.flatMap fun f =>
     match f.peer? src with
     | some peer =>
@@ -340,8 +359,7 @@ private theorem inherited (known : Known row s) (valid : Publication.Valid call 
     rename_i kept
     obtain ⟨_,mem,rfl⟩ := List.mem_map.mp result
     intro r pos child
-    rw [touches_same (valid.same _ kept)]
-    exact original known (law _ mem r pos child)
+    exact (Column.same (valid.same _ kept)).mpr (outer_hit known (field_hit known (law _ mem r pos child)))
   obtain ⟨pair,mem,both⟩ := List.mem_flatMap.mp peer
   split at both <;> try contradiction
   rename_i sibling found
@@ -367,11 +385,47 @@ private theorem hit_same (same : ∀ i, untouched changed i → t[i]? = s[i]?)
   and_congr (touches_same (same _ (Bool.and_eq_true_iff.mp intact).1))
     (touches_same (same _ (Bool.and_eq_true_iff.mp intact).2))
 
+@[inline] private def issuedRoots (roots : Roots) (facts : List WindowFact) : Roots :=
+  fun a b => roots a b || facts.any (available roots a.key b.key)
+
+private theorem issuedRoots_ok (known : Known facts s) (base : Roots.sound roots s) :
+    (issuedRoots roots facts).sound s := by
+  intro a b ne rule x y l r
+  rcases Bool.or_eq_true_iff.mp rule with inputs | loans
+  · exact base _ _ ne inputs _ _ l r
+  exact fun region pos u v => known.available base loans region pos ⟨x,l,u⟩ ⟨y,r,v⟩
+
+/-- For each pair, keep a direct split even if one child also belongs to
+    a field. A different pair may need the field occupied by a lender. -/
+def separated (row : List WindowFact) (x y : WindowSlot) (roots : Roots := fun _ _ => false) :=
+  paired x y row ||
+    let rules := issuedRoots roots row
+    let a := Column.basis row x.slot x.size
+    let b := Column.basis row y.slot y.size
+    decide ((outer row a).range.apart (outer row b).range rules) ||
+      decide (a.range.apart b.range rules)
+
+theorem separate (known : Known facts s) (base : Roots.sound roots s)
+    (pass : separated facts x y roots) : (split x y).holds s := by
+  rcases Bool.or_eq_true_iff.mp pass with cut | fields
+  · exact known.pair cut
+  intro region pos x y
+  have l := field_hit known x
+  have r := field_hit known y
+  have rules := issuedRoots_ok known base
+  rcases Bool.or_eq_true_iff.mp fields with parents | direct
+  · exact (of_decide_eq_true parents).excludes rules (outer_hit known l) (outer_hit known r)
+  exact (of_decide_eq_true direct).excludes rules l r
+
+private theorem returnedPair (known : Known facts s) (pass : separated facts x y) :
+    (split x y).holds s :=
+  separate known (by simp [Roots.sound]) pass
+
 private def Loan.apply (c : Loan) (old : List WindowFact) (call : Publication) (origins : Bool) :=
   match c with
   | .relay x own =>
     let y := lenders old own
-    if old.any (pairs y.1 y.2) then [split x.1 x.2]
+    if separated old own.1 own.2 then [split x.1 x.2]
     else if unchangedPair call.writes y then [linked x y] else []
   | .child dst src => inherit old call origins src [dst]
   | .pair l r parent? => split l r :: parent?.elim [] (fun src => inherit old call origins src [l,r])
@@ -385,8 +439,8 @@ private theorem Loan.applied (known : Known row s) (valid : Publication.Valid ca
     split at hit
     · cases List.mem_singleton.mp hit
       intro r pos u v
-      obtain ⟨a,b⟩ := lenders_hit known (law r pos ⟨u,v⟩)
-      exact known.pair ‹_› r pos a b
+      obtain ⟨a,b⟩ := law r pos ⟨u,v⟩
+      exact returnedPair known ‹_› r pos a b
     split at hit <;> try contradiction
     cases List.mem_singleton.mp hit
     exact fun r pos uv => (hit_same valid.same ‹_›).mpr (lenders_hit known (law r pos uv))
@@ -512,7 +566,7 @@ private theorem unchanged {find : Search p} {pc : Nat} (here : Scoped p q)
 @[inline] private def survivor (row : List WindowFact) (changed : List Nat) (key : WindowSlot) :=
   if untouched changed key.slot then some key else
     (Column.select (fun c => WindowSlot.mk c.slot c.size == key && untouched changed c.child) row).map
-      (fun c => ⟨c.child,c.width⟩)
+      Column.childKey
 
 private theorem survives (h : Known row s) (same : ∀ i, untouched changed i → t[i]? = s[i]?)
     (pick : survivor row changed src = some dst) (hit : touches dst t r pos) : touches src s r pos := by
@@ -525,7 +579,7 @@ private theorem survives (h : Known row s) (same : ∀ i, untouched changed i �
   simp only [Bool.and_eq_true,beq_iff_eq] at fits
   rw [←fits.1]
   obtain ⟨v,read,touch⟩ := hit
-  rw [Slots.read_congr (same _ fits.2)] at read
+  simp only [Column.childKey,Slots.read_congr (same _ fits.2)] at read
   obtain ⟨parent,live,inside,_⟩ := held v read
   exact ⟨parent,live,touch.inside inside⟩
 
@@ -545,8 +599,10 @@ private theorem children_hit (h : Known row s) (same : ∀ i, untouched changed 
       if unchangedPair changed x then some f else (children row changed x.1 x.2).map (.linked · y)
     else none
   | .column c => if untouched changed c.child && untouched changed c.slot then some f else none
-  | .inside a b =>
-    if untouched changed b.slot then (survivor row changed a).map (.inside · b) else none
+  | .inside c => if untouched changed c.slot then
+      if untouched changed c.child then some f
+      else (survivor row changed c.childKey).map (fun dst => .inside (c.forChild dst))
+    else none
   | .split a b =>
     if untouched changed a.slot && untouched changed b.slot then some f
     else if row.isEmpty then none else (children row changed a b).map fun k => .split k.1 k.2
@@ -555,10 +611,13 @@ private theorem retained_ok (h : Known row s) (same : ∀ i, untouched changed i
     (initial : f.holds s) (hit : retained row changed f = some c) : c.holds t := by
   cases f <;> simp only [retained] at hit <;> split at hit <;> try contradiction
   case inside.isTrue live =>
+    split at hit
+    · rename_i child
+      cases hit
+      exact fun r pos x => (Column.same (same _ live)).mpr (initial r pos ((touches_same (same _ child)).mp x))
     obtain ⟨dst,chosen,rfl⟩ := Option.map_eq_some.mp hit
     intro r pos x
-    rw [touches_same (same _ live)]
-    exact initial r pos (survives h same chosen x)
+    exact (Column.same (same _ live)).mpr (initial r pos (survives h same chosen x))
   case linked.isTrue live =>
     split at hit
     · rename_i intact
@@ -581,7 +640,7 @@ private def linkedRoles (row live : List WindowFact) (x : WindowSlot) : List Win
   let a := origin row x
   live.filterMap fun
     | .column d =>
-      let y := WindowSlot.mk d.child d.width
+      let y := d.childKey
       some (linked (WindowPair.ordered x y) (earlier row (WindowPair.ordered a (origin row y))))
     | _ => none
 
@@ -590,7 +649,7 @@ private def linkedRoles (row live : List WindowFact) (x : WindowSlot) : List Win
   | [.column c] =>
     let row := WindowFact.column c :: live
     if origins && (q.decl.args[c.child]?).any (fun (a : Slot) => a.origins matches some (.alternatives ..))
-    then linkedRoles row live ⟨c.child,c.width⟩ ++ row else row
+    then linkedRoles row live c.childKey ++ row else row
   | _ => fresh ++ live
 
 private theorem assigned_valid (known : Known (fresh ++ live) s) : Known (assigned q origins fresh live) s := by
@@ -607,11 +666,6 @@ private theorem assigned_valid (known : Known (fresh ++ live) s) : Known (assign
     obtain ⟨x,y⟩ := WindowPair.ordered_hit.mp both
     exact earlier_hit known (WindowPair.ordered_hit.mpr ⟨original known x,original known y⟩)
   exact known f held
-
-private def hasColumn : List WindowFact → Bool
-  | [] => false
-  | .column _ :: _ => true
-  | _ :: remaining => hasColumn remaining
 
 @[inline] private def step (p : Checked) (q : CheckedProc) (call : Publication) (origins : Bool)
     (old : List WindowFact) (op : Op) (ok : Bool) :=
@@ -701,10 +755,30 @@ private theorem visit (find : Search p) (scope : Scoped p q) (h : Path p policy 
     obtain ⟨claim,_,rfl⟩ := List.mem_map.mp from_
     exact claim.sound (here.calls site found) prep run exit
 
-/-- Partitions may reach a join with the two roles exchanged. -/
-private def merge (a b : List WindowFact) := a.filter fun f => match f with
-  | .split l r => b.any (pairs l r)
-  | _ => b.contains f
+private def lender : WindowFact → WindowFact
+  | .inside c => .inside {c with coordinate := .unknown}
+  | f => f
+
+private theorem lender_ok (h : holds f s) : holds (lender f) s := by
+  cases f <;> try exact h
+  intro r pos hit
+  obtain ⟨parent,x,read,part,touch,_⟩ := h r pos hit
+  exact ⟨parent,x,read,part,touch,_,True.intro,touch⟩
+
+@[inline] private def present (row : List WindowFact) (f : WindowFact) :=
+  match f with
+  | .split l r => paired l r row
+  | _ => row.contains f
+
+private def sameLender (row : List WindowFact) (f : WindowFact) :=
+  (f matches .inside _) && row.any (fun g => lender g == lender f)
+
+/-- Across a branch, roles can be exchanged and a loan can come from
+    different fields of the same lender. -/
+private def merge (a b : List WindowFact) := a.filterMap fun f =>
+  if present b f then some f
+  else if sameLender b f then some (lender f)
+  else none
 
 private def solve (find : Search p) (q : CheckedProc) (origins : Bool) :=
   let calls := q.code.map (returnedAt find)
@@ -734,10 +808,17 @@ private theorem checked (trace : Analysis.Visit (Edge find q origins) start pc s
   have joined {a b t} (same : merge a b == a) (h : Known b t) : Known a t := by
     rw [←eq_of_beq same]
     intro fact member
-    have found := (List.mem_filter.mp member).2
-    cases fact with
-    | split => exact h.pair found
-    | column | inside | linked => exact h _ (List.contains_iff_mem.mp found)
+    obtain ⟨f,_,found⟩ := List.mem_filterMap.mp member
+    split at found
+    · cases found
+      cases fact with
+      | split => exact h.pair ‹_›
+      | column | inside | linked => exact h _ (List.contains_iff_mem.mp ‹_›)
+    split at found <;> try contradiction
+    rename_i agrees
+    cases found
+    obtain ⟨g,mem,eq⟩ := List.any_eq_true.mp (Bool.and_eq_true_iff.mp agrees).2
+    exact beq_iff_eq.mp eq ▸ lender_ok (h _ mem)
   unfold row
   cases ok : solve find q origins with
   | none => simp [Known]
@@ -903,30 +984,10 @@ private def Output.apart (l r : Output p q xs ws) (ready : Windows xs ws) : Opti
       cases eq
       rcases child with u | v
       · exact (x.supplies ready prep run exit u).touch yes.1
-      · have common := yes.2.2
-        split at common <;> try contradiction
-        simp only [InputRange.key,‹x.input.slot = y.input.slot›,common.1]
+      · rcases yes.2.2 with ⟨same,width,_⟩ | ⟨_,never⟩ <;> try contradiction
+        simp only [InputRange.key,same,width]
         exact (y.supplies ready prep run exit v).touch yes.2.1⟩
   none
-
-/-- Returned fields retain their relative positions in a live record.
-    Their element widths and the two selected rows may differ. -/
-private def separated (row : List WindowFact) (x y : WindowSlot) :=
-  row.any (pairs x y) ||
-    let a := Column.basis row x.slot x.size
-    let b := Column.basis row y.slot y.size
-    a.slot == b.slot && a.coordinate.separate b.coordinate
-
-private theorem separate (known : Known facts s) (pass : separated facts x y) : (split x y).holds s := by
-  rcases Bool.or_eq_true_iff.mp pass with cut | fields
-  · exact known.pair cut
-  obtain ⟨same,apart⟩ := Bool.and_eq_true_iff.mp fields
-  intro region pos ⟨a,u,v⟩ ⟨b,w,t⟩
-  obtain ⟨_,l,_,left⟩ := Column.parent_ok (n := x.size) known a u
-  obtain ⟨_,r,_,right⟩ := Column.parent_ok (n := y.size) known b w
-  rw [beq_iff_eq.mp same,r] at l
-  cases l
-  exact Coordinate.apart apart left right v t
 
 /-- Use the call preflight or require a pair at every successful return. -/
 private def grants (find : Search p) (origins : Bool) (outputs : List (Slot × Nat)) : Search p := fun q xs ws => Id.run do
@@ -939,7 +1000,7 @@ private def grants (find : Search p) (origins : Bool) (outputs : List (Slot × N
       if let some issued := l.apart r (of_decide_eq_true ok) then return issued
     if pass : table.get.all (fun facts => separated facts l.formal r.formal) then
       return ⟨.pair l.actual r.actual none,fun scope prep body exit =>
-        ⟨fun region pos x y => separate (checked (visit find scope body)) (atReturn pass exit) region pos
+        ⟨fun region pos x y => returnedPair (checked (visit find scope body)) (atReturn pass exit) region pos
           (l.delivered prep x) (r.delivered prep y),by simp⟩⟩
     if origins then
       if ok : valid then l.relay r (of_decide_eq_true ok) table.get (find := find) (origins := origins) rfl else none

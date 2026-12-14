@@ -16,13 +16,7 @@ def Incompatible (f : CheckedProc) (i : Nat) (g : CheckedProc) (j : Nat) :=
   Incompatible q x.slot q y.slot && x.size == width rs q.decl x.slot && y.size == width rs q.decl y.slot
 
 @[inline] def Roots.available (rs : List Record) (q : CheckedProc) (facts : List WindowFact) : Roots :=
-  fun a b => Roots.inputs rs q a b ||
-    let x := a.key
-    let y := b.key
-    facts.any (WindowFact.pairs x y) ||
-      let l := WindowFact.source x facts
-      let r := WindowFact.source y facts
-      (l.slot != r.slot && Roots.inputs rs q l.range r.range) || facts.any (WindowFact.available (Roots.inputs rs q) l r)
+  fun a b => WindowFact.separated facts a.key b.key (Roots.inputs rs q)
 
 abbrev InputRanges (n : Nat) := Fin n → Option InputRange
 
@@ -39,29 +33,17 @@ instance (roots f g cross) (xs : InputRanges n) (ys : InputRanges m) :
 def callRanges (rs : List Record) (f : CheckedProc) (xs : List Nat) (ws : List CallWindow) : InputRanges xs.length :=
   fun i => some ⟨xs[i],width rs f.decl i,Entry.window ws i,.unknown⟩
 
-def field? (row : List WindowFact) : Carrier := fun slot size =>
-  (Column.pick row slot size).map fun c => ⟨c.slot,c.size,none,c.coordinate⟩
-
-def fieldRanges (rs : List Record) (row : List WindowFact) (child : CheckedProc)
-    (xs : List Nat) (ws : List CallWindow) : InputRanges xs.length := fun i =>
-  let n := width rs child.decl i
-  if (Entry.window ws i).all (·.stride == n) then
-    field? row xs[i] n <|> callRanges rs child xs ws i
-  else callRanges rs child xs ws i
-
 abbrev Selections (p : Checked) (q : CheckedProc) (pc : Nat) (child : CheckedProc)
     (xs : List Nat) (ws : List CallWindow) (facts := WindowFact.rows p q) :=
   let inputs := callRanges p.records child xs ws
   Division (Roots.inputs p.records q) child inputs child inputs false ∨
-    let row := facts.atPC pc
-    let fields := fieldRanges p.records row child xs ws
-    Division (Roots.available p.records q row) child fields child fields false
+    Division (Roots.available p.records q (facts.atPC pc)) child inputs child inputs false
 
 def incoming (p : Checked) (parent : CheckedProc) : Carrier := fun slot size =>
   (incomingSlot? p parent slot).map fun src => ⟨src,size,none,.unknown⟩
 
-def projected (p : Checked) (q : CheckedProc) (row : List WindowFact) : Carrier :=
-  fun slot size => incoming p q slot size <|> field? row slot size <|> some ⟨slot,size,none,.unknown⟩
+def descriptors (p : Checked) (q : CheckedProc) : Carrier :=
+  fun slot size => incoming p q slot size <|> some ⟨slot,size,none,.unknown⟩
 
 def Carrier.worker (source : Carrier) (rs : List Record) (f : CheckedProc) (arm : Parallel.Arm) :
     InputRanges arm.slots.length := fun i => source arm.slots[i] (width rs f.decl i)
@@ -75,7 +57,7 @@ def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site
     (facts := WindowFact.rows p q) :=
   decide (Gates (incoming p q) p.records (Roots.inputs p.records q) gate l r) ||
     decide (let row := facts.atPC pc
-            Gates (projected p q row) p.records (Roots.available p.records q row) gate l r)
+            Gates (descriptors p q) p.records (Roots.available p.records q row) gate l r)
 
 @[inline] def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc)
     (facts : WindowFact.Rows) (pc : Nat) : Instr → Bool

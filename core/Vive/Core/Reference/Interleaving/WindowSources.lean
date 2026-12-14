@@ -89,8 +89,8 @@ abbrev Roots := InputRange → InputRange → Bool
     actual, compare preflight windows or the fields of a common parent. -/
 def InputRange.apart (x y : InputRange) (roots : Roots) :=
   x.aligned = true ∧ y.aligned = true ∧
-  if x.slot = y.slot then x.size = y.size ∧ (windowsApart x.window? y.window? ∨ x.coordinate.separate y.coordinate)
-  else roots x y = true
+  (x.slot = y.slot ∧ x.size = y.size ∧ (windowsApart x.window? y.window? ∨ x.coordinate.separate y.coordinate) ∨
+   x.slot ≠ y.slot ∧ roots x y = true)
 
 instance (x y roots) : Decidable (InputRange.apart x y roots) := by unfold InputRange.apart; infer_instance
 
@@ -118,23 +118,20 @@ def Roots.sound (rule : Roots) (s : Slots) :=
 
 theorem InputRange.apart.excludes (rule : InputRange.apart a b roots)
     (before : Roots.sound roots s) (left : a.hit s region pos) (right : b.hit s region pos) : False := by
-  obtain ⟨aUnit,bUnit,rule⟩ := rule
-  split at rule
-  next same =>
-    obtain ⟨_,_,xAt,xView,u,_,here,first⟩ := left
+  rcases rule with ⟨aUnit,bUnit,⟨same,width,pair⟩ | ⟨different,parents⟩⟩
+  · obtain ⟨_,_,xAt,xView,u,_,here,first⟩ := left
     obtain ⟨_,_,yAt,yView,v,_,there,last⟩ := right
     have aw w (h : a.window? = some w) : w.stride = a.size := by simpa [aligned,h] using aUnit
     have bw w (h : b.window? = some w) : w.stride = b.size := by simpa [aligned,h] using bUnit
     rw [same,yAt] at xAt
     cases xAt
-    rw [rule.1] at u aw
-    rcases rule.2 with windows | fields
+    rw [width] at u aw
+    rcases pair with windows | fields
     · exact xView.apart yView aw bw windows u v
     · exact Coordinate.apart fields here there first last
-  next different =>
-    obtain ⟨_,xAt,x⟩ := left.touch aUnit
+  · obtain ⟨_,xAt,x⟩ := left.touch aUnit
     obtain ⟨_,yAt,y⟩ := right.touch bUnit
-    exact before a b different rule _ _ xAt yAt region pos x y
+    exact before a b different parents _ _ xAt yAt region pos x y
 
 def Carrier.supplies (source : Carrier) (s t : Slots) :=
   ∀ slot n src, source slot n = some src → ∀ v r pos, t[slot]! = some (.byteView v) →

@@ -1178,6 +1178,16 @@ from an untouched sibling. A helper may also return two fields of a
 record. The checker compares their byte ranges even when their widths
 differ or the caller selects different rows.
 
+When a split divides a field, the checker remembers which field
+contains both halves even after the original loan ends. In
+[`test_workers_on_a_split_field_and_its_sibling`](../tests/integration/source_forms/logical_calls/windows.py),
+`choose` returns a read prefix and editable suffix of `pages[j].left`
+and the whole of `pages[j].right`. The split separates the two halves.
+The field offsets separate each half from `right`. A helper can
+exchange distinct fields and preserve their separation. When branches
+return different fields of the same lender, the reader can still
+prove that the result stays within that lender.
+
 If pairs alone cannot justify the calls in a body, the reader follows
 each returned window back to its named lender. It checks containment
 at every successful return, including through wrappers, with the input

@@ -913,6 +913,40 @@ pub fn caller(edit rows:mutview<Event>, index:word):word !{spawn}
         assert [(s.tick, s.code) for r in rows for s in r.stamps] == [(2, 1), (10, 2), (22, 3), (11, 4)]
         self.check_framed("dispatchEntry", "interleaving")
 
+    def test_workers_on_a_split_field_and_its_sibling(self):
+        class Page(c.Structure):
+            _fields_ = [("left", c.c_uint16 * 4), ("right", c.c_uint32 * 4)]
+
+        class Book(c.Structure):
+            _fields_ = [("pages", Page * 2)]
+
+        fn = self.export("""record Page repr C left:u16[4] right:u32[4] derive copy forget
+record Book repr C pages:Page[2] derive copy forget
+fn choose(edit books:mutview<Book>, i j cut:word) -> lo:view<u16> hi:mutview<u16> other:mutview<u32>
+  pages := edit books[i].pages[..]
+  part := edit pages[j].left[..]
+  return part[..cut], edit part[cut..], edit pages[j].right[..]
+fn copy(lo:view<u16>):word
+  return word(lo[0])
+fn mark(edit other:mutview<u32>, edit tail:mutview<u16>)
+  other[0] = 17
+  tail[0] = 28
+pub fn caller(edit books:mutview<Book>, i j cut:word):word !{spawn}
+  lo hi other := choose(edit books, i, j, cut)?
+  invoke parallel copy(lo, n) | mark(edit other, edit hi)?
+  return n
+""", [c.POINTER(Book), c.c_size_t, WORD, WORD, WORD])
+        books = (Book * 2)()
+        page = books[1].pages[0]
+        page.left[0] = 43
+        assert observe(fn, books, 2, 1, 0, 2)[0] == 43
+        assert list(page.left) == [43, 0, 28, 0]
+        assert list(page.right) == [17, 0, 0, 0]
+        result = WORD(91)
+        assert not fn(books, 2, 0, 1, 4, c.byref(result), None, None)
+        assert result.value == 91 and books[0].pages[1].right[0] == 17
+        self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
+
     def test_workers_with_returned_record_fields(self):
         class Row(c.Structure):
             _fields_ = [("counts", c.c_uint16 * 3), ("flags", c.c_uint32 * 2)]
