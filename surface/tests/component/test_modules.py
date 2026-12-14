@@ -998,6 +998,58 @@ pub family Build name
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_forwarded_rows_reach_composed_private_input_types(self):
+        files = {}
+        call = dict(path='app.vive', files=files, entry='run', source="""import palette (Build)
+pub fn run():word
+  out := 0
+  expand Build(out, Blue)
+  return out
+""")
+        def review(text):
+            files['palette.vive'] = text
+            return request('api', path='app.vive', files=files,
+                           source='pub import palette (Build)')['fingerprint']
+
+        closure = """type Box<T> = T
+fragment Load(place dst, syntax tag, syntax `size`=Box<Size_{tag}>)
+  f := fn(n:{size}):word => word(n +% 1)
+  dst = f(255)?
+"""
+        capture = """fragment Load(place dst, syntax tag, n:Size_{tag}=255)
+  dst = word(n +% 1)
+"""
+        wrapper = """pub fragment Build(place dst, syntax color=Red)
+  static for row in [color]
+    expand Load dst row
+"""
+        for load in (closure, capture):
+            provider = "type Size_Red = u16\ntype Size_Blue = u8\n" + load + wrapper
+            before = review(provider)
+            self.assertEqual(request('run', **call)['observation']['result'], 0)
+            self.assertNotEqual(before, review(provider.replace('= u8', '= u16')))
+            self.assertEqual(request('run', **call)['observation']['result'], 256)
+            fixed = provider.replace('[color]', '[Red]')
+            self.assertEqual(review(fixed), review(fixed.replace('= u8', '= u16')))
+
+    def test_generated_type_name_does_not_hide_a_literal_with_the_same_placeholder(self):
+        source = """type Size_tag = u8
+type Size_Red = u8
+pub family Build(name, tag=Red)
+  type Size_{tag} = u16
+  fn {name}(n:Size_tag):word => word(n)
+"""
+        def review(text):
+            return request('api', path='palette.vive', source=text)['fingerprint']
+
+        self.assertNotEqual(review(source), review(source.replace('Size_tag = u8', 'Size_tag = u16')))
+        sibling = source.replace('n:Size_tag', 'n:Size_{tag}')
+        self.assertEqual(review(sibling), review(sibling.replace('= u8', '= u16')))
+        prefix = source.split("  type Size_{tag}")[0]
+        for decl in ["type {name} = Size_{tag}", "record {name} value:Size_{tag} derive copy forget"]:
+            text = prefix + "  " + decl + "\n"
+            self.assertNotEqual(review(text), review(text.replace('Size_Red = u8', 'Size_Red = u16')))
+
     def test_selected_code_dimensions_keep_the_book_and_label_in_one_row(self):
         source = """codes Left = First=1 Second=9 label=7
 codes Right = First=3 Second=2

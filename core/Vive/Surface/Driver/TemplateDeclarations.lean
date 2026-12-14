@@ -551,8 +551,8 @@ def deferredHead (row : Substring) :=
   ["table","map","bind","method","extern","ambient"].any (Frame.FamilyDirective.starts bare) ||
     Source.RowHead.begins bare ["asm","proc"] || Frame.Interface.starts bare
 
-def dataTypes (d : Source.Declaration) : String × List String :=
-  match (Source.recordModifiers d.header.words).2.2 with
+private def memberTypes (words : List String) : String × List String :=
+  match (Source.recordModifiers words).2.2 with
   | ["type",name,"=",ty] => (name,[ty])
   | ["static","table",name] => (name,[])
   | _ :: name :: rest =>
@@ -561,6 +561,8 @@ def dataTypes (d : Source.Declaration) : String × List String :=
       if w.contains ':' then some ((w.dropWhile (· != ':')).drop 1) else none
     (name,members.anchor.toList ++ types)
   | _ => ("",[])
+
+def dataTypes (d : Source.Declaration) := memberTypes d.header.words
 
 /-- A bare cell in an annotated column can substitute a parameter.
     Keep its interpolation when qualification supplies the catalog.
@@ -694,6 +696,9 @@ def memberPattern? (src : Array String) (site : Nat) (nominal : Bool)
     part of the heading needs caller syntax. -/
 def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : String × List String := Id.run do
   let text := Frame.Substitution.text text bindings
+  if dataHead text.toSubstring then
+    let (name,types) := memberTypes (Source.nominalHeader (Source.nominalTokens text.toSubstring)).2
+    return (name,types.map Frame.TypeNames.expandNotation)
   if text.startsWith "bind " || text.startsWith "impl" then
     let args := fun spec =>
       ((Core.TypeExpr.applicationArgs spec (Source.Targets.name spec)).toOption.getD []).map Frame.TypeNames.expandNotation

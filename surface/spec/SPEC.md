@@ -598,9 +598,18 @@ the numeric choices in the known catalog, even when the parameter
 has a default. Literal prefixes and suffixes narrow these choices.
 The report can include combinations that a particular caller never selects.
 A referenced private signature contributes its shape and types
-without adding a public spelling. Explicit type annotations in generated
-headers can also reach a private type, directly or through a syntax
-parameter’s default.
+without adding a public spelling. Capture types, generated worker and
+closure headings, alias targets and record fields can reach private
+types, including through a selector forwarded to a helper. For
+`Size_{tag}`, a fixed row selects one name. An overridable syntax
+default reaches all matching names in the scope of `Size_`. If
+the family declares `type Size_{tag}`, that sibling supplies the
+type. The literal `Size_tag` can still reach a separate private
+definition. A leading syntax input uses the scope of its argument
+or default. A bare syntax input leaves a quoted root lexical.
+For a fragment input declared as `` syntax `size` ``, the explicit
+slot `{size}` selects its argument. A runtime place or value called
+`Lane` leaves the type in `n:Lane` lexical.
 
 A host-bound procedure has a `provider` object. It records the target
 (`leaf`), calling convention (`mode`), explicit C argument and result

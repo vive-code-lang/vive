@@ -515,6 +515,12 @@ as `f := move fn ..Inputs -> result:word => n` lists its input group too.
 Check `patterns` for the exact spelling of a generated input or field.
 For example, `{tag}_size:word` becomes `row_size:word` when the caller
 passes `row`. Literal `tag_size:word` keeps its name.
+A change to a private type can change the fingerprint. For
+`n:Size_{tag}` with an overridable `tag=Red`, a caller can also use
+`Size_Blue`. If a loop or a helper fixes `tag` to `Red`, only
+`Size_Red` contributes. The same rule applies to a default like
+`syntax size=Box<Size_{tag}>` used as `n:{size}`. These types stay
+private.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other
