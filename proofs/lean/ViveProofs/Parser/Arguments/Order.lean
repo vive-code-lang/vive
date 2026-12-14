@@ -88,7 +88,7 @@ def scope (s : State) : Vive.Source.InputGroups := s.logical.inputGroups
 def grouped (s : State) (target : Option Vive.Source.LogicalCall) (args : List Expr) (fields : List β)
     (key : β → String) (mode : β → Expr → String) : Except String (List Expr) :=
   groupArguments (scope s) target args fields id (fun _ e => e)
-    (fun e m => if m.isEmpty then e else .unary (e.site.token m) e) key mode
+    (fun e m => if m.isEmpty then e else .unary (e.site.token m) e) key mode (available := s.calls.placeVisible)
 
 private theorem resolve {go : List Expr → Compile (List Expr)}
     (ok : Reads (if (scope s).widths.isEmpty then pure given >>= go else

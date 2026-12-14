@@ -129,9 +129,9 @@ private def Result (path : String) (ts : Array Token) : Except String (Array Tok
   | .ok result => Traced ts.toList result.toList ∧ result.back? = ts.back?
   | .error msg => Invalid path ts msg
 
-private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroups) (ts out : Array Token)
+private theorem emitted (path : String) (available : Token → Bool) (inputs : Nat → Vive.Source.InputGroups) (ts out : Array Token)
     (i : Nat) (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
-    Result path ts (write path inputs ts i out depth) := by
+    Result path ts (write path available inputs ts i out depth) := by
   rw [write]
   split
   · rename_i h
@@ -139,7 +139,7 @@ private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroup
     have push (t) (loc : Located ts[i] t) : Traced ts.toList (out.push t).toList := by
       rw [Array.push_toList]
       exact prior.append (Traced.cons ⟨_,mem,loc⟩ (by simp [Traced]))
-    have next := emitted (depth:=Frame.Logical.Rows.depthAfter ts[i].text depth) path inputs ts _ (i+1) nonempty (push _ .refl)
+    have next := emitted (depth:=Frame.Logical.Rows.depthAfter ts[i].text depth) path available inputs ts _ (i+1) nonempty (push _ .refl)
     dsimp only
     simp only [pure_bind,bind_pure]
     generalize (if i == 0 then "" else ts[i-1]!.text) = prev
@@ -149,33 +149,33 @@ private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroup
         · rename_i name key stop _
           split
           · split
-            · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩)
-            · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩)
+            · exact emitted path available inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩)
+            · exact emitted path available inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩)
           · exact ⟨_,mem,_,rfl⟩
         · split
+          · exact emitted path available inputs ts _ (i+1) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩)
           · exact next
-          · exact ⟨_,mem,_,rfl⟩
       · exact next
     · exact next
   · exact Traced.finish nonempty prior
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-private theorem applied (path : String) (inputs : Header) (ts : Array Token) (normalized := false) :
-    Result path ts (Frame.Logical.InputGroup.bind path inputs ts normalized) := by
+private theorem applied (path : String) (inputs : Header) (ts : Array Token) (normalized : Bool) (available : Token → Bool) :
+    Result path ts (Frame.Logical.InputGroup.bind path inputs ts normalized available) := by
   unfold Frame.Logical.InputGroup.bind
   split
   · exact ⟨.refl,rfl⟩
   · rename_i live
     simp only [Array.isEmpty,Bool.or_eq_true,decide_eq_true_eq,not_or] at live
     have run (contexts : Nat → Vive.Source.InputGroups) : Result path ts
-        (write path contexts ts 0 (Array.mkEmpty ts.size)) :=
-      emitted path contexts ts _ 0 (by omega) (by change Traced ts.toList []; simp [Traced])
+        (write path available contexts ts 0 (Array.mkEmpty ts.size)) :=
+      emitted path available contexts ts _ 0 (by omega) (by change Traced ts.toList []; simp [Traced])
     split <;> exact run _
 
-theorem sites (ok : Frame.Logical.InputGroup.bind path inputs ts normalized = .ok out) :
+theorem sites {available : Token → Bool} (ok : Frame.Logical.InputGroup.bind path inputs ts normalized available = .ok out) :
     Traced ts.toList out.toList ∧ out.back? = ts.back? := by
-  have h := applied path inputs ts normalized
+  have h := applied path inputs ts normalized available
   rw [ok] at h
   exact h
 
@@ -187,10 +187,10 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     (∃ msg, Frame.Logical.CodeScope.prepare path raw = .error msg ∧ Total.Diagnostic path msg) ∨
     (∃ bound, Frame.Logical.CodeScope.prepare path raw = .ok bound ∧
       ((∃ out, Static.Expansion codes path (placeCalls bound) out ∧
-         ((∃ selected, Frame.Logical.InputGroup.bind path header (Frame.selectPaths out) = .ok selected ∧
+         ((∃ selected, Frame.Logical.InputGroup.bind path header (Frame.selectPaths out) false (Frame.Logical.InputGroup.available codes.sites) = .ok selected ∧
             ((∃ ts, Frame.Logical.CodeScope.resolve path codes.codes selected = .ok ts) ∨
              (∃ msg, Frame.Logical.CodeScope.resolve path codes.codes selected = .error msg ∧ Total.Diagnostic path msg))) ∨
-          (∃ msg, Frame.Logical.InputGroup.bind path header (Frame.selectPaths out) = .error msg ∧
+          (∃ msg, Frame.Logical.InputGroup.bind path header (Frame.selectPaths out) false (Frame.Logical.InputGroup.available codes.sites) = .error msg ∧
             InputGroup.Invalid path (Frame.selectPaths out) msg))) ∨
        (∃ msg, expandStatic codes path (placeCalls bound) = .error msg ∧ Total.Diagnostic path msg))) := by
   cases e : Frame.Logical.CodeScope.prepare path raw with
@@ -203,9 +203,9 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     refine .inr ⟨bound,rfl,?_⟩
     rcases Static.results (codes := codes) (path := path) marker with ⟨ts,exp⟩ | err
     · refine .inl ⟨ts,exp,?_⟩
-      cases g : Frame.Logical.InputGroup.bind path header (Frame.selectPaths ts) with
+      cases g : Frame.Logical.InputGroup.bind path header (Frame.selectPaths ts) false (Frame.Logical.InputGroup.available codes.sites) with
       | error msg =>
-        have bad := InputGroup.applied path header (Frame.selectPaths ts)
+        have bad := InputGroup.applied path header (Frame.selectPaths ts) false (Frame.Logical.InputGroup.available codes.sites)
         rw [g] at bad
         exact .inr ⟨msg,rfl,bad⟩
       | ok selected =>
@@ -226,7 +226,7 @@ def Prepared (path : String) (codes : Frame.Family.Scope) (raw result : Array To
   ∃ bound placed expanded grouped resolved, Frame.Logical.CodeScope.prepare path raw = .ok bound ∧
     Calls.Expansion bound 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
-    Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths expanded) = .ok grouped ∧
+    Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths expanded) false (Frame.Logical.InputGroup.available codes.sites) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path codes.codes grouped = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes result
 

@@ -18,10 +18,12 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let h := capturedLoans h fields
   let sig := h.declaration.procedure.get!.frame
   let logical := h.exits s.logical.arithmetic s.logical.qualifier
-  let projections := projections.insertMany h.inputGroups.members
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures
   let calls := workerCalls s.calls at_ h s.shapes shadow
+  let tokens ← if !h.expression.isEmpty then liftM (h.expressionBody s.cursor.path {} calls.placeVisible)
+    else if h.inputGroups.widths.isEmpty then pure tokens
+    else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h tokens true calls.placeVisible)
   let child : State := {
     calls
     observed := s.observed.map fun _ => {}
@@ -108,11 +110,7 @@ def read (run : Compile Unit) : Compile Token := do
   let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
   let (h,aliases) ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical ty? env worker)
-  let tokens ← if h.expression.isEmpty then do
-      let ts ← syntaxP <| readBlock t.text
-      if h.inputGroups.widths.isEmpty then pure ts
-      else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind parent.cursor.path h ts true)
-    else liftM <| h.expressionBody parent.cursor.path
+  let tokens ← if h.expression.isEmpty then syntaxP (readBlock t.text) else pure #[]
   discard <| accept ";"
   let storage ← match b.selection? with
     | none => pure []

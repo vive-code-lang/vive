@@ -3589,6 +3589,17 @@ The function keeps the role name `x`, so `f(..)` takes the `x`
 visible where you call it. In `fn(x:&Job) -> current:&word@x`,
 the lender is the function's input. If the function has no input
 named `x`, it can borrow from a captured `x`.
+Inside a fragment, `suffix:bytes@edit := tail(edit)?` borrows
+from the same `edit` that you pass to `tail`. If you bind a private
+record `read`, both `read.len` and `scale(..read)?` select its fields
+even when the caller has a `..read:Meta` input group. If `length` takes
+`..read:Bounds`, `length(..)?` forwards those fields. Within a local
+`fn(..read:Data)`, `read.src` and the lender in `bytes@read.src`
+use the function’s inputs.
+To use the caller’s group, declare `syntax source` and pass the
+qualifier to `expand`. In `value(..source.inner)?`, `source` selects
+the caller’s group and `inner` selects a group within it.
+Passing the qualifier to another fragment keeps the same binding.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
 Literal type names in a local declaration, function or indexed edit

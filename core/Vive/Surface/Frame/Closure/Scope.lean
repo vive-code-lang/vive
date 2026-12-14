@@ -108,7 +108,7 @@ def binding : Parse Binding := do
     use the same spelling as an unrelated, caller-supplied role. -/
 private def workerRoles (b : Binding) (calls : Callables) : List (String × String) := Id.run do
   if calls.bodySites.isEmpty then return []
-  let first := b.params.find? fun t => t.text == "=>" || privateName t.text
+  let first := b.params.find? fun t => t.text == "=>" || privateName t.placeKey.text
   unless first.any (·.text != "=>") do return []
   let tokens := b.params.push (b.fn.toSite.token "<eof>")
   let mut roles := []
@@ -120,16 +120,22 @@ private def workerRoles (b : Binding) (calls : Callables) : List (String × Stri
     if t.text == ":" then
       if let .ok _ end_ := Logical.annotation (")" :: "!" :: Logical.headerEnd) {path := "",tokens,pos := i} then
         annotationEnd := end_.pos
-    else if let some role := t.privateSpelling? t.text then
-      roles := (t.text,role) :: roles
+    else
+      let key := t.placeKey
+      if let some role := key.privateSpelling? key.text then
+        roles := (key.text,Source.memberName role) :: roles
   return roles
 
 /-- References inside the worker still have the private spelling.
     Only a formal can shadow the enclosing place. -/
 private def shadows (h : Logical.Header) (roles : List (String × String)) : List (String × NamedPlace) :=
-  roles.filterMap fun (key,role) => do
-    let f ← h.declaration.procedure.get!.frame.formals.find? (·.name == role)
-    return (key,⟨f.type.getD "word",role,[],[]⟩)
+  roles.flatMap fun (key,role) =>
+    if let some f := h.declaration.procedure.get!.frame.formals.find? (·.name == role) then
+      [(key,⟨f.type.getD "word",role,[],[]⟩)]
+    else h.inputs.filterMap fun p => do
+      let root :: path := p.inputPath | none
+      guard (root == role)
+      return (".".intercalate (key :: path),⟨p.ty,p.name,[],[]⟩)
 
 /-- The editor yields a named role into the enclosing lexical place. -/
 def editorPlace (aliases : List (String × NamedPlace)) (f : Source.Formal) : String :=
@@ -194,6 +200,8 @@ def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes :
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
   let formals := h.declaration.procedure.get!.frame.formals
   let mut names := formals.foldl (fun m f => m.insert f.name owners) calls.workerFormals
+  for p in h.inputs do
+    if let some root := p.inputPath.head? then names := names.insert root owners
   let openings := h.bindings
   if openings.isEmpty then return {calls with workerFormals := names}
   let types := Std.HashMap.ofList (formals.map fun f => (f.name,f.type.getD "word"))

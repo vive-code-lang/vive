@@ -674,6 +674,54 @@ pub fn caller() -> a b c:word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "list 'first' after local")
 
+    def test_fragment_lenders_and_fields_ignore_caller_groups(self):
+        (self.work / "provider.vive").write_text("""record Row len:word derive copy forget
+signature Bounds len:word
+signature Data src:bytes
+fn length ..read:Bounds -> n:word => read.len
+fn scale(len:word):word => len *% 10
+fn tail(src:bytes) -> view:bytes@src => src[1..]
+pub fragment Measure(place dst)
+  edit := "abc"
+  read := Row(edit.len)
+  pick := fn(..read:Data) -> view:bytes@read.src
+    guard read.src.len > 0
+    return tail(..read)?
+  suffix:bytes@edit := pick(edit)?
+  dst = scale(..read)? +% read.len +% length(..)? +% suffix.len
+""")
+        fn = self.export("""import provider (Measure)
+signature Meta len:word
+pub fn caller ..read:Meta -> size other:word
+  expand Measure(size)
+  other = read.len
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[:2], (38, 91))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_fragment_qualifiers_follow_their_source(self):
+        provider = self.work / "provider.vive"
+        source = """type Small = u8
+fn value(value:word):word => value
+pub fragment Count(place dst, syntax source)
+  dst = word(Small.max) +% value(..source.inner)?
+"""
+        provider.write_text(source)
+        fn = self.export("""import provider (Count)
+type Small = u16
+signature Entry value:word
+signature Meta max:word ..inner:Entry
+pub fn caller ..Small:Meta -> result other:word
+  own:Small := Small(Small.max)
+  expand Count(result,Small)
+  other = word(own)
+""", [WORD, WORD])
+        self.assertEqual(observe(fn, 91, 7)[:2], (262, 91))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+        provider.write_text(source.replace("dst = word(Small.max) +% value(..source.inner)?",
+                                            "invoke value(..Small.inner, dst)?"))
+        self.assert_rejected([VIVE, "check", self.source], "pass the input group 'Small'")
+
     def test_fragment_private_places_preserve_literal_callees(self):
         (self.work / "provider.vive").write_text("""type Lane<T> = T
 type Next = u16
@@ -718,6 +766,29 @@ pub fn caller() -> a b c:word
 """, [])
         self.assertEqual(observe(fn), (17, 11, 11))
         self.check_framed("sourceProgram")
+
+    def test_fragment_workers_forward_their_bound_input_groups(self):
+        fn = self.export("""record Row value:word derive copy forget
+signature S value:word
+fn fetch ..item:S ..other:S -> total:word => item.value +% other.value
+fragment Grab(place dst, syntax item, syntax other)
+  guard true
+  dst = fetch(..)? +% item.value
+fragment Plain(place dst, syntax item)
+  dst = item.value
+fragment Work(place dst)
+  item := Row(19)
+  f := fn(..item:S, ..read:S) -> value:word
+    expand Grab(value, item, read)
+  both := f(7,5)?
+  expand Plain(dst, ..)
+  dst +%= both
+pub fn caller ..item:S -> result original:word
+  expand Work(result)
+  original = item.value
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[:2], (38, 91))
+        self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_fragment_worker_forwards_its_authored_names(self):
         source = """fragment Bind(place x, syntax f)

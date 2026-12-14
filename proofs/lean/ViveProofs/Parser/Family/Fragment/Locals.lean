@@ -272,7 +272,7 @@ theorem private_label (t : Vive.Surface.Token) (name : String) :
 theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
     (plain : label.role = .ordinary) (worker : calls.workerInput inputs label.text = false)
     (key : inputs.find? (DeclarationFamily.placeKey label.text) =
-      some (raw,[(0,{width := raw.length,spelling? := some name})])) :
+      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],none⟩) :
     (calls.inputRole? inputs label).map (·.text) = some (privateSymbol raw) := by
   have place := (private_label {label with text := raw, role := .forwarded} name).1
   simp [Callables.inputRole?,worker,key,plain,place]

@@ -203,52 +203,67 @@ private def outerScope (normalized : Bool) (ts : Array Token) : Array Bool := Id
     visible := visible.push true
   return visible
 
+/-- A local worker's own group can hide a fragment place with the
+    same spelling. A caller group requires a supplied qualifier. -/
+def qualifier? (groups : Source.InputGroups) (available : Token → Bool) (t : Token) : Option String :=
+  let label := t.placeKey.operandName.unquoted
+  if groups.widths.contains label.text && available label then some label.text else none
+
+/-- Keep keywords executable and protect recovered labels such as `true`. -/
+def named (t : Token) (root : String) : Token :=
+  let text := if t.text == root then root else "`" ++ root ++ "`"
+  {t with text, role := .groupInput root}
+
 /-- The last body token is the parser's end marker. -/
-def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Token) (i : Nat)
+def write (path : String) (available : Token → Bool) (scopes : Nat → Source.InputGroups) (ts : Array Token) (i : Nat)
     (out : Array Token) (depth := 0) : Except String (Array Token) := do
   if h : i+1 < ts.size then
     let groups := scopes i
     let t := ts[i]
     let prev := if i == 0 then "" else ts[i-1]!.text
     if ![".","::"].contains prev && !operandLabelAt ts i then
-      let root := t.unquoted.text
-      if groups.widths.contains root then
+      if let some root := qualifier? groups available t then
         if let some (name,key,stop) := member? groups ts (i+1) root then
           -- A dotted selection contains no parentheses of its own.
           let last := ts[stop-1]!
           unless depth != 0 || t.line == last.line do
             failAt path t.toSite "S_SIGNATURE" "enclose a continued input selection in parentheses"
-          let role := if ts[stop]?.any (·.text == ".") then t.role else .groupInput key
+          let role := if ts[stop]?.any (·.text == ".") && !Identifier.privateName t.placeKey.text then t.role else .groupInput key
           let value := ({t with text := name, role} : Token).through last
-          return ← write path scopes ts (max stop (i+1)) (out.push value) depth
-        -- A bare keyword keeps its meaning. A qualifier can also name an import.
-        unless prev == ".." || ["::","."].contains ts[i+1].text || reserved t.text do
-          failAt path t.toSite "S_SIGNATURE" s!"select or forward an input of '{t.text}'"
-    return ← write path scopes ts (i+1) (out.push t) (Rows.depthAfter t.text depth)
+          return ← write path available scopes ts (max stop (i+1)) (out.push value) depth
+        if Identifier.privateName t.placeKey.text then
+          return ← write path available scopes ts (i+1) (out.push (named t root)) depth
+    return ← write path available scopes ts (i+1) (out.push t) (Rows.depthAfter t.text depth)
   else return out.push ts.back!
 termination_by ts.size - i
 decreasing_by all_goals omega
 
-def bind (path : String) (h : Header) (ts : Array Token) (normalized := false) :=
+def bind (path : String) (h : Header) (ts : Array Token) (normalized := false)
+    (available : Token → Bool := fun _ => true) :=
   if ts.isEmpty || h.inputGroups.widths.isEmpty then .ok ts
   else if ts.any (·.text == "fn") then
     let visible := outerScope normalized ts
-    write path (fun i => if visible[i]! then h.inputGroups else {}) ts 0 (Array.mkEmpty ts.size)
-  else write path (fun _ => h.inputGroups) ts 0 (Array.mkEmpty ts.size)
+    write path available (fun i => if visible[i]! then h.inputGroups else {}) ts 0 (Array.mkEmpty ts.size)
+  else write path available (fun _ => h.inputGroups) ts 0 (Array.mkEmpty ts.size)
+
+/-- A bare qualifier in a statement fragment cannot select a caller group. -/
+def available (sites : Array RowOrigin) : Token → Bool :=
+  if sites.isEmpty then fun _ => true else ({bodySites := sites} : Callables).placeVisible
 
 end InputGroup
 
-def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default) :
-    Except String (Array Token) := do
+def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default)
+    (available := InputGroup.available tables.sites) : Except String (Array Token) := do
   let ts ← CodeScope.prepare path tokens
   let expanded ← expandStatic tables path (placeCalls ts)
-  let qualified ← CodeScope.resolve path tables.codes (← InputGroup.bind path h (selectPaths expanded))
+  let qualified ← CodeScope.resolve path tables.codes (← InputGroup.bind path h (selectPaths expanded) false available)
   normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
 
-def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String (Array Token) := do
+def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {})
+    (available := InputGroup.available tables.sites) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite
   let body := #[s.token "return"] ++ h.expression
-  prepareBody path (body.push (s.token "<eof>")) tables h
+  prepareBody path (body.push (s.token "<eof>")) tables h available
 
 private def statementWords : Std.HashSet String :=
   .ofList (["then","or","try","invoke","isolated","permit","fn","move","as"] ++ Calls.reserved)

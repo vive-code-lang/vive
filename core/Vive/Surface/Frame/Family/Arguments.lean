@@ -17,8 +17,6 @@ def tokenOrigin (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat
   let marks := row.privateMarks token.column token.text
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
   if let some site := row.owner? token.column then
-    -- An explicitly forwarded private place keeps its provider and mark.
-    let site := if marks.isEmpty then site else {site with inputs? := none}
     return {key with modules := (offset,site) :: key.modules}
   return key
 
@@ -265,14 +263,15 @@ def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :
   let spelling := if quoted then spellName formal else formal
   let text := env.getD key spelling
   let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
-  let authored := if env.contains key then [] else
-    ((origin.bind (·.literal?)).map (0,·)).toList
-  let role := entry.getD {modules:=authored}
+  let role := entry.getD {}
+  let modules := if role.declared || !env.contains key then
+      ((origin.bind (·.literal?)).map (0,·)).toList
+    else role.modules
   -- A forwarded place is an operand even if its name can start an expression.
   let marks := if quoted && role.declared then
       role.marks.map fun (i,m) => (i,m.atKey spelling)
     else role.marks
-  (text,{role with marks})
+  (text,{role with marks,modules})
 
 def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
 

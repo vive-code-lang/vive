@@ -21,10 +21,13 @@ def State.available (s : State) (name place : String) : Bool :=
       (s.cursor.hasPlace root || s.types.contains root ||
        (s.calls.parameters.contains root && (place == root ++ ".min" || place == root ++ ".max"))))
 
-def unknownPlace (t : Token) : Compile α :=
+def unknownPlace (t : Token) : Compile α := do
+  let group := (← get).logical.inputGroups.widths.contains t.text
   let hint := if t.text == "_" then "Name a discarded value to read it."
     else "Bind a new local with ':=' or declare it with 'let'."
-  syntaxP <| Surface.parseError t "S_NAME" s!"unknown place '{t.operandName.text}'. {hint}"
+  let why := if group then s!"select or forward an input of '{t.text}'"
+    else s!"unknown place '{t.operandName.text}'. {hint}"
+  syntaxP <| Surface.parseError t (if group then "S_SIGNATURE" else "S_NAME") why
 
 private def State.lastOperand (s : State) (name : String) (fallback : Token) : Token :=
   let root := name.takeWhile (· != '.')

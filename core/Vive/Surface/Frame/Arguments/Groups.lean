@@ -13,21 +13,22 @@ def inputLabel (names : Std.HashMap String String) (slot : String) := names.getD
 def inputDefaults (target : Option Source.LogicalCall) :=
   Std.HashMap.ofList ((target.bind (·.defaults?)).getD [])
 
-def operandPath? (src : Expr) : Option String :=
-  if let some t := src.bareName? then some t.text
-  else match src with
-    | .field base field => (operandPath? base).map (· ++ "." ++ field.text)
-    | _ => none
+/-- Select a signature group by its place path. A private place or a
+    bound projection can have the same authored name as a group. -/
+def operandPath? : Expr → Option Token
+  | .name t => some t
+  | .field base field => (operandPath? base).map fun t => {t with text := t.text ++ "." ++ field.text}
+  | _ => none
 
 /-- A range can lend a place or create a fresh value. Transferring an
     existing place requires an explicit move. -/
 def operandMode (range : OperandRange) (marker : String) :=
   if marker == "move" || (range matches .fill _) then "" else marker
 
-private def groupSource? (scope : Source.InputGroups) (range : Option OperandRange) : Option String := do
+private def groupSource? (scope : Source.InputGroups) (range : Option OperandRange) : Option Token := do
   let some (.fields x) := range | none
   let root ← operandPath? x
-  guard (scope.widths.contains root)
+  guard (scope.widths.contains root.text)
   return root
 
 /-- Source qualifiers can differ at the two ends of a call. A relative
@@ -82,7 +83,7 @@ def constructorOperands (site : Site) (defaults : List (String × Int))
 def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalCall) (args : List α) (fields : List β)
     (term : α → Expr) (setTerm : α → Expr → α) (place : Expr → String → α)
     (key : β → String) (mode : β → Expr → String)
-    (completeFrame := false) : Except String (List α) := do
+    (completeFrame := false) (available : Token → Bool := fun _ => true) : Except String (List α) := do
   if scope.widths.isEmpty then return args
   let range := fun a => operandRange? (term a)
   let group := fun a => groupSource? scope (range a)
@@ -91,7 +92,7 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
   let defaults := inputDefaults target
   let named := fun a => namedArgument? (term a)
   let fixedGroups := completeFrame || (args.filter fun a => (range a).isSome).length > 1
-  let width := fun a => if fixedGroups then (group a).bind (fun r => scope.widths[r]?) else none
+  let width := fun a => if fixedGroups then (group a).bind (fun r => scope.widths[r.text]?) else none
   let mut fixed := 0
   let mut holes := 0
   for a in args do
@@ -109,7 +110,10 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
     if (named a).isSome then throw "a named operand must immediately follow an argument range"
     let (labels,rest) := if (range a).isSome then tail.span fun arg => (named arg).isSome else ([],tail)
     let n := if (range a).isSome then (width a).getD gap else 1
-    if let some root := group a then
+    if let some source := group a then
+      let root := source.text
+      unless available source do
+        throw s!"pass the input group '{root.takeWhile (· != '.')}' to expand as a syntax argument"
       let overrides := labels.filterMap (labeledOperand? term setTerm)
       let qualified := Std.HashSet.ofList (overrides.filterMap fun (label,_) =>
         if label.text.contains '.' then some label.text else none)
@@ -120,12 +124,12 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
           if qualified.contains full then return full
         return groupKey scope root path
       let supply := fun f k => do
-        let site := (term a).site
-        if let some r := scope.members[root ++ "." ++ k]? then
-          let e := Expr.name (site.token r)
+        let path := root ++ "." ++ k
+        if let some r := scope.members[path]? then
+          let e := Expr.name {source with text := r, role := .groupInput path}
           return place e (operandMode .scope (mode f e))
         let some n := defaults[key f]? | throw s!"input group '{root}' has no member '{k}'"
-        return place (defaultLiteral site n) ""
+        return place (defaultLiteral source.toSite n) ""
       let selected := slots.take n
       let finalGroup := holes == 0 && !(rest.any fun arg => (range arg).isSome)
       -- Immediately following labels first override this group. Once its

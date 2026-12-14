@@ -50,8 +50,18 @@ private def selectedRole (cells : List (String × String × Option CellSite)) (t
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
   if calls.workerInput inputs label.text then return label
-  let (text,marks) ← inputs.find? (DeclarationFamily.placeKey label.text)
-  let t := (Logical.markedName {label with text,role:=.forwarded} marks).placeKey
+  let ⟨text,marks,supplier⟩ ← inputs.find? (DeclarationFamily.placeKey label.text)
+  let text := if marks.isEmpty && text.front == '`' then
+      let key := Source.memberName text
+      if key.contains '`' then text else key
+    else text
+  let mut t := (Logical.markedName {label with text,role:=.forwarded} marks).placeKey
+  -- A worker can bind the same name as a private place of its enclosing fragment.
+  if let some owner := supplier then
+    let name := t.operandName.unquoted.text
+    if calls.workerFormals[name]?.any (·.contains owner) then
+      t := {t with text := name,role := .forwarded}
+    else guard (!marks.isEmpty)
   let .copiedRange steps := label.role | return t
   let scope : Family.Scope := {sites := calls.bodySites}
   return steps.foldr (fun step (t : Token) =>

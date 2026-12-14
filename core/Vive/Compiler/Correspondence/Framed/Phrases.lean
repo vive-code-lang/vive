@@ -110,6 +110,13 @@ structure SyntaxContext where
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
+  let groups := ctx.exits.inputGroups
+  let calls := ctx.views.calls
+  let tokens := if groups.widths.isEmpty || calls.workerFormals.isEmpty then tokens else
+    tokens.map fun t =>
+      if Identifier.privateName t.placeKey.text then
+        (Frame.Logical.InputGroup.qualifier? groups calls.placeVisible t).elim t (Frame.Logical.InputGroup.named t)
+      else t
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places,
    placeVisible := ctx.views.calls.placeVisible, encoding? := ctx.views.shapes.encoding? ctx.views.calls,

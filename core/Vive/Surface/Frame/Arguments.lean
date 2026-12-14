@@ -54,7 +54,8 @@ def operandSources (gap : Expr) (fields : Expr → Option RecordShape)
   | .scope => ⟨fun key => match defaults[key]? with
     | some n => .fill (defaultLiteral gap.site n)
     | none => match paths[key]? with
-      | some (root :: rest) => lexical root rest
+      | some (root :: rest) =>
+        (place (rangeLabel gap root)).elim .scope fun src => lexical src rest
       | _ => .scope⟩
   | .fill value => ⟨fun _ => .fill value⟩
   | .fields src =>
@@ -71,14 +72,18 @@ where
       let base := selected.elim src fun parent => .field src (src.site.token parent)
       let value := Expr.field base (gap.site.token name)
       return if rest.isEmpty then .fields value else project value (fields value) default? rest
-  lexical (root : String) (rest : List String) : OperandRange := Id.run do
+  lexical (src : Expr) (rest : List String) : OperandRange := Id.run do
     if let name :: tail := rest then
-      if groups.widths.contains root then return lexical (root ++ "." ++ name) tail
-    let some src := place (rangeLabel gap (groups.members.getD root root)) | return .scope
-    return if rest.isEmpty then .fields src else project src (fields src) none rest
+      if let .name t := src then
+        if groups.widths.contains t.text then
+          let path := t.text ++ "." ++ name
+          return lexical (.name {t with text := groups.members.getD path path}) tail
+      return project src (fields src) none rest
+    return .fields src
 
 private def State.roleExpr? (s : State) (label : Token) : Option Expr := do
   let t ← s.role? label
+  if s.logical.inputGroups.widths.contains t.text then return .name t
   guard (s.cursor.hasPlace t.text)
   return s.cursor.placeExpr t
 
@@ -209,8 +214,9 @@ def suppliedFrame (site : Token) (args : List FrameActual) (c : Callable)
       let place : Expr → String → FrameActual := fun e _ => match e with
         | .name t => .atName t
         | _ => .input e
-      match groupArguments (← get).logical.inputGroups c.frame.logical args fields (FrameActual.groupTerm site.toSite)
-          (fun arg _ => {arg with label? := none}) place frameKey (fun _ _ => "") (completeFrame := true) with
+      let s ← get
+      match groupArguments s.logical.inputGroups c.frame.logical args fields (FrameActual.groupTerm site.toSite)
+          (fun arg _ => {arg with label? := none}) place frameKey (fun _ _ => "") (completeFrame := true) (available := s.calls.placeVisible) with
       | .ok expanded => pure expanded
       | .error why => problem site why
     else pure args
@@ -255,7 +261,7 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
   let scope := s.logical.inputGroups
   let args ← if scope.widths.isEmpty then pure args else do
     let mk := fun (e : Expr) (m : String) => if m.isEmpty then e else .unary (e.site.token m) e
-    match groupArguments scope target args fields id (fun _ e => e) mk key mode with
+    match groupArguments scope target args fields id (fun _ e => e) mk key mode (available := s.calls.placeVisible) with
     | .error reason => problem site reason
     | .ok xs => pure xs
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do

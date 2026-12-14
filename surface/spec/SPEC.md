@@ -740,6 +740,9 @@ a signature and requires the input-only form below. Its declared modes, types
 and order are preserved. `left` names a group of places, so it
 cannot be used as a single value or reused as an input or result
 name. A qualified input like `left.x` can itself have fields.
+A group qualifier can also name a type or callee. In
+`Small(Small.max)`, the conversion uses type `Small` and its operand
+selects the field `max` of input group `Small`.
 Nested signature groups retain their full paths. Use those paths as
 labels in a named suffix or after a range. Given `signature Point x y`
 and `fn score ..left:Point ..right:Point => left.x +% right.y`,
@@ -3498,6 +3501,15 @@ declaration, `key:word` types the private place.
 To substitute a member, write `row.{key}` or `Code::{key}`. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its
 ordinary meaning.
+The lender in `bytes@key`, the root of `key.field` and the source
+of `..key` resolve to the same private place. A caller's input group
+named `key` does not supply its members for these selections.
+A fragment MUST receive a caller's input group as an argument to
+select or forward its members. Pass its qualifier as a syntax input.
+A literal qualifier in the fragment can still name its own type,
+as in `Small.max`, or an input group of its local function.
+When a fragment passes a qualifier to another fragment, explicit
+selections and `..` forwarding MUST retain the supplier’s binding.
 A private key at the start of a name can take a literal or interpolated
 suffix. For example, `{key}_{i}` with `i = 0` and `{key}_0` designate
 the same private place in that invocation. The registered key ends

@@ -18,9 +18,14 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
   else if offset < edit.start + edit.inserted then edit.start
   else offset - edit.inserted + edit.removed
 
+structure StatementInput where
+  text : String
+  marks : LocalMarks
+  supplier? : Option (String × Nat)
+
 structure StatementInputs where
   definition : String × Nat
-  find? : String → Option (String × LocalMarks)
+  find? : String → Option StatementInput
 
 /-- An instantiation can introduce declarations under an existing
     provider name. Only operands from that instantiation see them. -/
@@ -200,11 +205,11 @@ def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) :
     let key := (scope.source.drop first).take width
     ((scope.keys.find? key).bind (·.marks.lookup offset)).map (·.atKey key)
 
-def RowOrigin.input? (o : RowOrigin) (key : String) : Option (String × LocalMarks) := do
+def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
   let role := (o.fragment.bind (·.keys[key]?)).getD {}
-  guard (!(role.modules.lookup 0).any (·.inputs?.isSome))
-  return (text,role.marks.reverse)
+  let supplier := ((role.modules.lookup 0).bind (·.inputs?)).map (·.definition)
+  return ⟨text,role.marks.reverse,supplier⟩
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file => {file,instance? := o.instance?,inputs? := o.statement?.map (⟨·,o.input?⟩) : ModuleSite}

@@ -217,7 +217,8 @@ def State.checkDestination (s : State) (t : Token) : Parse Unit := do
 
 /-- Only an explicit input may introduce a name into the caller's scope. -/
 def State.checkLocal (s : State) (t : Token) : Compile Unit := do
-  if s.scope.contains t.text then problem t s!"duplicate local '{t.operandName.text}'"
+  if s.scope.contains t.text || s.logical.inputGroups.widths.contains t.text then
+    problem t s!"duplicate local '{t.operandName.text}'"
   unless s.calls.bodySites.isEmpty || t.role matches .forwarded do
     syntaxP (s.checkDestination t)
 
