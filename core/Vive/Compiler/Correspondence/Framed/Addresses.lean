@@ -61,12 +61,12 @@ theorem Stored.follows {state : Slots} (h : Stored p source owner slot) :
   | none => simp [Option.join,Bind.bind,Except.bind,throw,throwThe]
   | some x => cases x <;> simp [Option.join,readFields,Bind.bind,Except.bind,throw,throwThe,pure,Except.pure]
 
-abbrev At (inv : Invocation) (program : Frame.Order.Program) (sig : Source.Signature) (width : Nat)
+abbrev At (inv : Invocation) (program : Frame.Order.Program) (sig : ChildForward.Signature) (width : Nat)
     (source : String × List String) (formal : String) (pos slot : Nat) :=
   inv.Argument sig formal pos slot ∧ (∃ owner, Stored program source owner slot) ∧ slot < width ∧
     ∀ w ∈ inv.windows, w.position ≠ pos
 
-def denotes (inv : Invocation) (program : Frame.Order.Program) (sig : Source.Signature) (width : Nat)
+def denotes (inv : Invocation) (program : Frame.Order.Program) (sig : ChildForward.Signature) (width : Nat)
     (source : String × List String) (formal : String) : Bool :=
   match inv.argument sig formal,ownerSlot program.script source.1 with
   | .ok (j,k),.ok (.reg owner) =>
@@ -90,7 +90,7 @@ theorem denotes_place {program : Frame.Order.Program} (h : denotes inv program s
 
 /-- A reference formal borrows the named owner at dispatch. Passing
     an existing reference still exchanges the descriptor itself. -/
-def borrows (p : Frame.Order.Program) (sig : Source.Signature) (term : Surface.Expr) (x : NamedInput) : Bool :=
+def borrows (p : Frame.Order.Program) (sig : ChildForward.Signature) (term : Surface.Expr) (x : NamedInput) : Bool :=
   match term, Capture.operand p.script x.actual with
   | .unary { text := "edit", .. } _, .ok (.reg owner) =>
     !((Check.slotAt (ValueInputs.bodyScope p.script.frame) owner).ty matches .ref _) &&
@@ -101,12 +101,12 @@ def Direct (p : Frame.Order.Program) (plan : InvocationPlan) (i : Nat) (term : S
   direct p.script plan.arguments.scope term = some path ∧
     plan.arguments.inputs[i]?.all (fun x => x.grant?.isNone && !borrows p plan.signature term x) = true
 
-abbrev Borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig : Source.Signature)
+abbrev Borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig : ChildForward.Signature)
     (place : String × List String) (formal : String) :=
   ∃ pos slot, inv.Argument sig formal pos slot ∧ (∀ w ∈ inv.windows, w.position ≠ pos) ∧
     Custody.Owned p q slot place.1 (some (.loan,place.2))
 
-def borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig : Source.Signature)
+def borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig : ChildForward.Signature)
     (place : String × List String) (formal : String) : Result (PLift (Borrowed inv p q sig place formal)) := do
   let ⟨(pos,slot),hit⟩ ← Result.attach (inv.argument sig formal)
   if plain : ∀ w ∈ inv.windows, w.position ≠ pos then
@@ -128,7 +128,7 @@ theorem origin (h : named p path) : ∃ owner leaf, Stored p path owner leaf := 
   exact ⟨_,_,by assumption,by assumption⟩
 
 /-- Check the uncut literal at the argument position of the prepared call. -/
-def literalAt (inv : Invocation) (q : CheckedProc) (sig : Source.Signature) (x : NamedInput) (text : String) : Bool :=
+def literalAt (inv : Invocation) (q : CheckedProc) (sig : ChildForward.Signature) (x : NamedInput) (text : String) : Bool :=
   match inv.argument sig x.formal, ByteLiterals.decode text with
   | .ok (pos,slot), .ok data =>
     x.actual == text && inv.windows.all (·.position != pos) &&

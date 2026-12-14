@@ -84,8 +84,14 @@ def childWindow? (plan : InvocationPlan) (s : Frame.Script) :=
   plan.arguments.inputs.head?.bind fun x => s.childBounds? s.frame x.actual
 
 abbrev Transfers (plan : InvocationPlan) (src : Frame.Source) (s : Frame.Script) (i : Invocation) :=
-  (ChildForward.selected? src plan.symbol).isSome = true →
-    (plan.childWindow? s).map (fun w => [0,w.first,w.count]) = some (i.args.take 3)
+  let dest := ChildForward.selected? src plan.symbol
+  (dest.isSome = true → (plan.childWindow? s).map (fun w => [0,w.first,w.count]) = some (i.args.take 3)) ∧
+  if dest.any (·.childWindows.length == 2) then
+    let second := plan.arguments.inputs[1]?
+    let window := second.bind fun x => s.childBounds? s.frame x.actual
+    plan.signature.sibling? = second.map (·.formal) ∧
+      window.map (fun w => [w.first,w.count]) = some ((i.args.drop 3).take 2)
+  else plan.signature.sibling? = none
 
 abbrev Targets (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) :=
   (plan.resolved src p i).toOption = some (Invocation.operation i) ∧ plan.Transfers src p.script i
@@ -94,10 +100,27 @@ theorem Targets.child {plan : InvocationPlan} (has : plan.Targets src p inv)
     (forwarded : ChildForward.selected? src plan.symbol = some d) :
     ∃ x w, plan.arguments.inputs.head? = some x ∧ p.script.childBounds? p.script.frame x.actual = some w ∧
       inv.args.take 3 = [0,w.first,w.count] := by
-  have check := has.2 (by simp [forwarded])
+  have check := has.2.1 (by simp [forwarded])
   obtain ⟨w,window,equal⟩ := Option.map_eq_some'.mp check
   obtain ⟨x,head,found⟩ := Option.bind_eq_some.mp window
   exact ⟨x,w,head,found,equal.symm⟩
+
+/-- The second formal shares slot zero. Its own start and count follow
+    the first child's coordinates even when the caller reverses the children. -/
+theorem Targets.children {plan : InvocationPlan} (has : plan.Targets src p inv)
+    (forwarded : ChildForward.selected? src plan.symbol = some d) (two : d.childWindows.length = 2) :
+    ∃ l r u v, plan.arguments.inputs.head? = some l ∧ plan.arguments.inputs[1]? = some r ∧
+      p.script.childBounds? p.script.frame l.actual = some u ∧ p.script.childBounds? p.script.frame r.actual = some v ∧
+      plan.signature.sibling? = some r.formal ∧ inv.args.take 5 = [0,u.first,u.count,v.first,v.count] := by
+  obtain ⟨l,u,first,found,head⟩ := has.child forwarded
+  have check := has.2.2
+  simp only [forwarded,Option.any_some,two,beq_self_eq_true,if_true] at check
+  obtain ⟨v,window,tail⟩ := Option.map_eq_some'.mp check.2
+  obtain ⟨r,second,bounds⟩ := Option.bind_eq_some.mp window
+  refine ⟨l,r,u,v,first,second,found,bounds,by rw [check.1,second]; rfl,?_⟩
+  change inv.args.take (3+2) = _
+  rw [List.take_add,head,←tail]
+  rfl
 
 theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) :
     ∃ name spelled target callee types, src.invocation plan.symbol = .ok (name,spelled) ∧

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Names
+import Vive.Compiler.Correspondence.Framed.ChildForward
 import Vive.Compiler.Correspondence.Script
 import Vive.Surface.Frame.ResidentRows
 
@@ -232,7 +233,7 @@ def CallOutputs.results (s : CallOutputs) := s.places.map CallResult.destination
 structure InvocationPlan where
   target : Token
   symbol : String
-  signature : Source.Signature
+  signature : ChildForward.Signature
   arguments : Arguments
   success : CallOutputs
   failure? : Option CallOutputs

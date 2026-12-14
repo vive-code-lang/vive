@@ -757,8 +757,10 @@ fn reset(edit first:word, count:word):word
   return count
 
 fn inside(edit part:Part, a b c d:word, edit step:word)
+  visit := fn(edit l r:Part)
+    turn(edit l, edit r, edit step)?
   first := a
-  if try turn(edit part[first..b], edit part[c,reset(edit first, d)?], edit step)
+  if try visit(edit part[first..b], edit part[c,reset(edit first, d)?])
     step = 2
 
 pub fn caller(a b c d:word) -> entered middle last:word
@@ -803,6 +805,9 @@ fn pick<T>(left right:mutslice<T>, index:word) -> item:T
   using data := right[..]
   item = data[index]
 
+fn backwards<T>(left right:mutslice<T>, index:word) -> item:T
+  return pick(right, left, index)?
+
 pub fn caller(index:word) -> first second size:word
   using rows:buffer<Row> := ..0
   buffer.reserve rows 2 ?
@@ -811,7 +816,7 @@ pub fn caller(index:word) -> first second size:word
   buffer.put rows a ?
   buffer.put rows b ?
   split.call pick rows 1 .. x ?
-  ranges.call(pick, rows, 1, 2, 0, 1, ..) ?
+  ranges.call(backwards, rows, 0, 1, 1, 2, ..) ?
   return x.amount, item.amount, rows.len
 """, [WORD])
         assert observe(fn, 0) == (19, 3, 2)

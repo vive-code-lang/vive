@@ -30,15 +30,15 @@ theorem input.selected (sample : input p place (some (kind,fields)) = .ok (arg,m
     cases eq
     exact ⟨i,base,path,hit,part,rfl,rfl⟩
 
-def Argument (i : Invocation) (sig : Source.Signature) (name : String) (j slot : Nat) : Prop :=
-  ∃ f, sig.formals[j]? = some f ∧ f.name = name ∧ f.live = true ∧ i.args[j]? = some slot
+def Argument (i : Invocation) (sig : ChildForward.Signature) (name : String) (j slot : Nat) : Prop :=
+  ∃ f, sig.formals[j]? = some f ∧ f.name = sig.operand name ∧ f.live = true ∧ i.args[j]? = some slot
 
-def argument (i : Invocation) (sig : Source.Signature) (name : String) : Result (Nat × Nat) := do
-  let some pos := sig.formals.findIdx? (fun f => f.name == name && f.live) | throw s!"missing live input '{name}'"
+def argument (i : Invocation) (sig : ChildForward.Signature) (name : String) : Result (Nat × Nat) := do
+  let some pos := sig.formals.findIdx? (fun f => f.name == sig.operand name && f.live) | throw s!"missing live input '{name}'"
   let some slot := i.args[pos]? | throw s!"missing input position {pos} for '{name}'"
   return (pos,slot)
 
-theorem position {name : String} {i : Invocation} {sig : Source.Signature} (found : i.argument sig name = .ok (j,k)) :
+theorem position {name : String} {i : Invocation} {sig : ChildForward.Signature} (found : i.argument sig name = .ok (j,k)) :
     i.Argument sig name j k := by
   unfold argument at found
   split at found
@@ -47,7 +47,7 @@ theorem position {name : String} {i : Invocation} {sig : Source.Signature} (foun
     · rename_i slot actual
       cases found
       obtain ⟨bound,h,_⟩ := List.findIdx?_eq_some_iff_getElem.mp hit
-      have marks : sig.formals[j].name = name ∧ sig.formals[j].live := by simpa using h
+      have marks : sig.formals[j].name = sig.operand name ∧ sig.formals[j].live := by simpa using h
       exact ⟨sig.formals[j],List.getElem?_eq_getElem bound,marks.1,marks.2,actual⟩
     · contradiction
   · contradiction
@@ -88,14 +88,14 @@ theorem resolve_source (h : resolve s i arg r actual = .ok (c,mode)) :
   cases eq
   exact ⟨src,at_,rfl⟩
 
-def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
+def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : ChildForward.Signature)
     (arg : NamedInput) :=
   ∃ pos slot, inv.Argument sig arg.formal pos slot ∧ ∀ r, arg.read? = some r →
     ∃ c mode, resolve s inv arg r c.destination = .ok (c,mode) ∧ c.Valid s q inv.pc mode ∧
       Prepared s q inv.pc slot c.destination (byReference s.script slot r.place r.access) ∧ Custody.Owned s q slot r.place r.access ∧
       ∀ w ∈ inv.windows, w.position ≠ pos
 
-private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
+private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : ChildForward.Signature)
     (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
   match h : inv.argument sig arg.formal with
   | .error e => throw e
@@ -119,7 +119,7 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
             exact ⟨c,mode,by rwa [(resolve_source hc).2.2],valid.1,valid.2.1,own.down,valid.2.2⟩⟩
         else throw s!"operand '{arg.formal}' may change before invocation"
 
-def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature) :
+def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : ChildForward.Signature) :
     (xs : List NamedInput) → Result (PLift (∀ arg ∈ xs, Holds s q inv sig arg)) :=
   Certification.all (checked s q inv sig)
 

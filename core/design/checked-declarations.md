@@ -672,8 +672,12 @@ An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. When `flip(edit right, 1)?`
 passes that child to another worker, `Framed.InvocationPlan.Targets.child`
 checks that the first three arguments are the owner and both coordinates
-of `right`. The [worker signature](../Vive/Compiler/Correspondence/Framed/ChildForward.lean)
-keeps the remaining inputs and results in their physical positions.
+of `right`. For `flipBoth(edit right, edit left)?`,
+`Framed.InvocationPlan.Targets.children` checks the shared backing slot
+and both start/count pairs in call order. The
+[worker signature](../Vive/Compiler/Correspondence/Framed/ChildForward.lean)
+maps both child names to that slot and places the remaining inputs and
+results after the four coordinates.
 
 For `flip(edit right[lo..hi], 1)?`, `sourceFramed` checks the adapter's
 receiver, relative offset, count and remaining operands. The same check
