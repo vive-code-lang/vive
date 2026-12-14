@@ -71,7 +71,7 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
     let args ← liftM (Input.grouped ctx.source.body.logical.inputGroups target args fields (·.1) (fun _ _ => ""))
     let args ← liftM (Input.constructorOperands site defaults fields args)
     if let some gap := args.find? (fun x => x.spelling == "..") then
-      let field := Input.inferred (← syntaxContext) args gap.term.site target
+      let field := Input.inferred (← syntaxContext) args gap target
       liftM (forwarded (Input.positional args) (fields.map fun f => field.get f.1 (fun _ => "") true) Input.spelling)
     else pure args
   record.prepare ty (operandHints ctx s) expand

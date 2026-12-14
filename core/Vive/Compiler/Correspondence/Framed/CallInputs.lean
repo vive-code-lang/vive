@@ -97,18 +97,17 @@ def numeral (t : Token) (n : Nat) : Term :=
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
 def Input.inferred (caller : SyntaxContext) (given : List Input)
-    (site : Surface.Site) (target : Option Source.LogicalCall := none) :
+    (gap : Input) (target : Option Source.LogicalCall) :
     Analysis.NameIndex ((Expr → String) → Bool → Input) :=
   let views := caller.views
   let groups := caller.exits.inputGroups
   let cursor := Phrase.cursor caller []
-  let gap? := given.find? (fun arg => arg.spelling == "..")
-  let read? := (gap?.bind (·.readPath?)).map (· views.calls)
+  let read? := gap.readPath?.map (· views.calls)
   let lookup := fun (t : Token) =>
     let actual := (views.calls.fragment? t.toSite).bind fun i => views.calls.inputRole? i t
     let role := actual.getD ⟨t,none⟩
     (views.calls.roleOperand? cursor caller.codes groups t.role role).getD (cursor.placeExpr role.place)
-  let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term views.fields target groups (some ∘ lookup))
+  let source := Surface.Frame.operandSources gap.term views.fields target groups (some ∘ lookup)
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
@@ -118,16 +117,14 @@ def Input.inferred (caller : SyntaxContext) (given : List Input)
     let label := Surface.Frame.inputLabel labels key
     if let some value := named[label]? then return value
     let place := fun e => Input.selectedPlace read? e (Surface.Frame.operandMode .scope (mode e))
-    if let some (gap,source) := select then
-      match source.get key with
-      | .fields e => return place e
-      | .fill value =>
-        unless Surface.Frame.operandRange? gap.term matches some (.fill _) do return Input.fromPlace value ""
-        let value := Surface.Frame.filledValue value byValue (mode value)
-        if let .literal t n := value then return (numeral t n).toInput
-        return {gap with term := value}
-      | .scope => return place (lookup (Surface.Frame.rangeLabel gap.term label))
-    return place (cursor.placeExpr (site.token key))⟩
+    match source.get key with
+    | .fields e => return place e
+    | .fill value =>
+      unless Surface.Frame.operandRange? gap.term matches some (.fill _) do return Input.fromPlace value ""
+      let value := Surface.Frame.filledValue value byValue (mode value)
+      if let .literal t n := value then return (numeral t n).toInput
+      return {gap with term := value}
+    | .scope => return place (lookup (Surface.Frame.rangeLabel gap.term label))⟩
 
 def Input.constructorOperands (site : Surface.Site) (defaults : List (String × Int))
     (fields : List (String × String)) (args : List Input) :=
@@ -152,9 +149,10 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
       (fun a term => {a with term}) (fun e => Input.fromPlace e "")
   return given
 
-private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
-  let field := Input.inferred c.caller grouped c.target.toSite c.signature.frame.logical
-  c.signature.inputs.map (fun f => field.get f.name (c.caller.views.forwardedMode c.signature f) f.byValue)
+private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input := Id.run do
+  let some gap := grouped.find? (fun a => a.spelling == "..") | return []
+  let field := Input.inferred c.caller grouped gap c.signature.frame.logical
+  return c.signature.inputs.map (fun f => field.get f.name (c.caller.views.forwardedMode c.signature f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
