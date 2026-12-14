@@ -142,6 +142,13 @@ private def callWindow : Bool := Id.run do
   return (body[0]! matches .step (.set 1 (.reg 2)) ..) &&
     (body[1]! matches .step (.set 0 (.reg 1)) ..) && (body[2]! matches .jump 5)
 
+-- Both exits enter the same jump cycle after the dead copy disappears.
+#guard Id.run do
+  let decl : Proc := {(default : Proc) with args := [slot "x",slot "unused"]}
+  let code := #[.step (.cmp .eq (.reg 0) (.lit 0)) 1 2,step 1 (.set 1 (.reg 0)),.jump 1]
+  let some body := SSA.coalesce decl code | return false
+  return body[0]! matches .jump 1
+
 -- Each call rejoins at the next instruction. The intervening calls
 -- leave the other slots alone even if this call took its refusal edge.
 private def rejoinedCalls : Bool := Id.run do

@@ -10,7 +10,6 @@ namespace Vive.Core.SSA
     execution from any of its nodes. No source PC is renumbered. -/
 private def jumpTargets (code : Array Core.Instr) : Array Nat := Id.run do
   let mut targets := Array.replicate code.size code.size
-  let mut visited := Array.replicate code.size code.size
   for start in [:code.size] do
     if targets[start]! != code.size then continue
     let mut pc := start
@@ -19,10 +18,10 @@ private def jumpTargets (code : Array Core.Instr) : Array Nat := Id.run do
       if targets[pc]! != code.size then
         pc := targets[pc]!
         break
-      if visited[pc]! == start then break
-      visited := visited.set! pc start
-      path := pc :: path
+      -- Revisiting the current chain resolves to its first repeated PC.
+      targets := targets.set! pc pc
       let .jump next := code[pc]! | break
+      path := pc :: path
       pc := next
     for src in path do targets := targets.set! src pc
   return targets
