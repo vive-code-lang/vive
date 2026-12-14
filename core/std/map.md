@@ -764,6 +764,30 @@ counts `slots.find` as one instruction regardless of how many holes
 it scans. `swapped` returns the two loans in reverse order and omits
 this claim.
 
+## Check mutable map visits
+
+Select `edit_pairs` or `edit_values` to check the start of a
+[mutable iterator](#edit-or-extract-a-pair). Both start at bucket zero
+with the full resident count. `pairs_left` reads the remaining count.
+`visit_pair` and `visit_value` transfer the first unread value and a
+visit holding its key, cached hash and vacant bucket. Only the pair
+visit allows `pair_key`. A miss returns the same iterator.
+`changed_value` alters the result and omits the transfer claim.
+
+The [mutable visit proof](../Vive/Core/Reference/Library/MapScan/Mutable.lean)
+connects the step to `put_pair`. Putting back the original value
+restores the entire table. A replacement changes only the visited
+value. The remaining pairs form the same unread suffix in either
+case, even if the position wraps to zero after the last bucket.
+`end_edit` returns the table at any point between visits. As in a
+shared scan, the Reference bound counts `slots.find` as one instruction.
+
+`filter_pairs`, `filter_key`, `keep_pair` and `end_filter` check
+the [filter endpoints](../Vive/Core/Reference/Library/MapEntry.lean).
+Restoration into an occupied or out-of-range bucket refuses with
+both the original visit and the offered value. These checks take
+the selected filter position as input.
+
 ## Check consuming map iteration
 
 Run this command from the repository root.

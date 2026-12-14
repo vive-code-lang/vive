@@ -31,10 +31,6 @@ theorem Request.fill (x : Request) (h : x.start.toNat≤g) :
   intro i lt
   rw [bit x lt,IndexedBuffer.occupiedMask_bit _ _ ⟨i,lt⟩,Table.at,Option.isSome_map']
   simp [show x.start.toNat≤g+i by omega]
-theorem Request.found (x : Request) (h : x.hit.isSome) : x.start.toNat≤x.pos ∧ x.pos<x.t.width := by
-  rcases x.first.1 with e | ⟨lo,hi,_⟩
-  · rw [x.miss e] at h; contradiction
-  · exact ⟨lo,hi⟩
 theorem Request.early (x : Request) (lim : i<64) (before : g-64+i<x.pos) :
     (x.bits g).toBitVec.getLsbD i = false := by
   apply Bool.eq_false_iff.mpr
@@ -55,9 +51,6 @@ structure Window (x : Request) (g : Nat) : Prop where
   inside : x.pos<g
   near : g≤x.pos+64
 def Request.lane (x : Request) (g : Nat) := x.pos-(g-64)
-theorem Request.next_start (x : Request) (live : x.hit.isSome) : x.advance.start.toNat=x.pos+1 := by
-  change x.stop.toUInt64.toNat=_
-  rw [UInt64.toNat_ofNat_of_lt' x.fit]; simp [stop,live]
 namespace Window
 variable {x : Request} {g : Nat}
 theorem base (h : Window x g) : 64≤g := by obtain ⟨_,_,_,_⟩ := h; omega

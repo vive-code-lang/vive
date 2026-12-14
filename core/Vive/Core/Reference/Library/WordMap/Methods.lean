@@ -12,7 +12,7 @@ import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Init.Read
 import Vive.Core.Reference.Library.WordMap.Write.Read
 import Vive.Core.Reference.Library.WordMap.Remove.Read
-import Vive.Core.Reference.Library.MapEntry
+import Vive.Core.Reference.Library.MapScan.Visit
 import Vive.Core.Reference.Library.WordMap.Entry
 
 /-! Hash maps with word or owner keys and typed values.
@@ -47,15 +47,37 @@ private def size (K : Type) [KeyForm K] [DecidableEq K] [Home.Select K] (q : Siz
     (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
 
 private def entryRule (a : MapEntry.Action) : Contract :=
+  let map := "An indexed map with an exact count, a word-sized width and the corresponding mask"
+  let input := match a with
+    | .begin_ _ => map
+    | .finish _ | .len => map++". The cursor records the position and unread count"
+    | .key (.scan _) | .restore (.scan _) => map++". The visit holds the cursor, hash and original key"
+    | _ => "A ticket holding an indexed map with an exact count and width below 2^64, a position, a hash and a key"
+  let intact := "Retains all pairs, their buckets and memory"
   let (success,refusal,frame) := match a with
-    | .key => ("Lends the key held by the ticket",always,"Retains the shared ticket and memory")
+    | .begin_ iter =>
+      (if iter then "Starts at bucket zero with the full resident count" else
+        "Opens the filter before it chooses a starting vacancy, with the full resident count",always,intact)
+    | .finish _ => ("Closes the cursor and returns the map",always,intact)
+    | .len => ("Reads the remaining count and retains the shared cursor",always,intact)
+    | .key _ => ("Lends the key held by the ticket",always,"Retains the shared ticket and memory")
     | .cancel => ("Returns the map and original candidate key",always,"Consumes the ticket and preserves memory")
-    | .restore => ("Installs the retained key, cached hash and offered value in the vacant bucket",
-      "An occupied or out-of-range position retains the ticket and offered value",
-      "All other buckets, the mask and memory are unchanged")
-  rule "Vive.Core.Reference.Library.MapEntry.spec"
-    "A ticket holding an indexed map with an exact count and width below 2^64, a position, a hash and a key"
-    success refusal frame "constant" (MapEntry.spec a) (MapEntry.certify? a)
+    | .restore form =>
+      let more := match form with
+        | .entry => ""
+        | .scan _ => ". The cursor advances cyclically and keeps its remaining count"
+      ("Installs the retained key, cached hash and offered value in the vacant bucket"++more,
+        "An occupied or out-of-range position retains the ticket and offered value",
+        "All other buckets, the mask and memory are unchanged")
+  rule "Vive.Core.Reference.Library.MapEntry.spec" input success refusal frame "constant" (MapEntry.spec a) (MapEntry.certify? a)
+
+private def mutableNext : Contract :=
+  rule "Vive.Core.Reference.Library.MapScan.Mutable.spec"
+    "A mutable cursor with the matching mask and unread count. Width is zero or a word-sized power of two of at least eight"
+    "Transfers the first unread value. The visit holds the original key and hash and the vacancy at their bucket"
+    "On exhaustion returns the same iterator"
+    "Putting a value restores the bucket, preserving the unread suffix. Other buckets and memory are unchanged"
+    "constant" MapScan.Mutable.spec MapScan.Mutable.certify?
 
 private def seek : Contract :=
   rule "Vive.Core.Reference.Library.MapScan.spec" "A shared hash map and any word cursor"
@@ -164,9 +186,19 @@ private def keyed (owners : Bool) : String → Ty → Option Contract
 end
 
 def get : Registry
-  | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule .key)
+  | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule (.key .entry))
   | "map_vacant_close",[_,_] => some (entryRule .cancel)
-  | "map_close",[_,_] => some (entryRule .restore)
+  | "map_close",[_,_] => some (entryRule (.restore .entry))
+  | "map_filter",[_,_] => some (entryRule (.begin_ false))
+  | "map_filter_close",[_,_] => some (entryRule (.finish false))
+  | "map_filter_key",[_,_] => some (entryRule (.key (.scan false)))
+  | "map_filter_keep",[_,_] => some (entryRule (.restore (.scan false)))
+  | "map_iter_mut",[_,_] | "map_values_mut",[_,_] => some (entryRule (.begin_ true))
+  | "map_iter_mut_close",[_,_,_] => some (entryRule (.finish true))
+  | "map_iter_mut_len",[_,_,_] => some (entryRule .len)
+  | "map_iter_mut_key",[_,_] => some (entryRule (.key (.scan true)))
+  | "map_iter_mut_put",[_,_,_] => some (entryRule (.restore (.scan true)))
+  | "map_iter_mut_next",[_,_,_] => some mutableNext
   | "map_scan_next",[_,_] => some seek
   | "map_iter",[_,_] | "map_keys",[_,_] | "map_values",[_,_] => some (iterate .new)
   | "map_iter_len",[_,_] | "map_projection_len",[_,_,_] => some (iterate .len)

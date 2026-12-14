@@ -58,6 +58,13 @@ theorem Request.present (x : Request) : x.hit.isSome = decide (x.remaining≠0) 
 theorem Request.step (x : Request) (h : x.hit.isSome) : x.remaining=x.advance.remaining+1 := by
   unfold remaining;rw [x.suffix]
   cases found:x.hit <;> simp_all
+theorem Request.found (x : Request) (h : x.hit.isSome) : x.start.toNat≤x.pos ∧ x.pos<x.t.width := by
+  rcases x.first.1 with e | ⟨lo,hi,_⟩
+  · rw [x.miss e] at h; contradiction
+  · exact ⟨lo,hi⟩
+theorem Request.next_start (x : Request) (live : x.hit.isSome) : x.advance.start.toNat=x.pos+1 := by
+  change x.stop.toUInt64.toNat=_
+  rw [UInt64.toNat_ofNat_of_lt' x.fit]; simp [stop,live]
 theorem Request.whole (x : Request) (bound : x.start.toNat ≤ x.t.width)
     (holes : ∀ i, i < x.start.toNat → x.t.item i = none) : x.t.len = x.remaining := by
   have h := skip x.t x.start.toNat 0 (by omega) (fun i _ hi => holes i (by omega))
