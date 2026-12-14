@@ -1809,6 +1809,11 @@ triggers the enclosing handler. If the put refuses after the take, the
 item has left the stack and the caller drops it.
 Quote `take` to invoke a procedure with either reserved spelling.
 
+`cell.new(box, item)?` can introduce `box:cell<T>` from `item:T`. Success
+moves `item` into the cell. Allocation refusal leaves `item` live and
+`box` vacant. `cell.take(box, restored)` moves out the resident and frees
+the cell. The [box library](../../core/std/box.vive) uses both operations.
+
 `compact.open(cur, rows)` transfers a buffer into a compaction cursor.
 `compact.next(cur)?` takes the first unread item and opens a hole for
 a keep. `compact.next_back(cur)?` takes the last unread item without

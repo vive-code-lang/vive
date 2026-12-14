@@ -2,16 +2,11 @@
 pub opaque mobile record Box<T> storage:cell<T>
 
 pub fn box_new<T>(take item:T) -> box:Box<T> ! item
-  let storage:cell<T>
-  cell.new storage item ?
+  cell.new(storage, item)?
   return Box(move storage)
 
-pub fn box_ref<T>(box:&Box<T>) -> value:&T
-  let storage:&cell<T>
-  ref.field storage box storage
-  cell.borrow value storage ?
+pub fn box_ref<T>(box:&Box<T>) -> value:&T => &box.storage[0]
 
 pub fn box_take<T>(take box:Box<T>) -> item:T ! box
-  let storage:cell<T>
-  unpack box storage
-  cell.take storage item
+  unpack(box, storage)
+  cell.take(storage, item)

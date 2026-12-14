@@ -625,7 +625,7 @@ pub fn check_quote(src expected:bytes): word
 | `owner` | Owned words. Read `a[i]`, `row.data[i]` or `rows[r].data[i]`. |
 | `buffer<T>` | Owned growable storage with a live prefix. `len` and `capacity` differ. |
 | `slots<T>` | Sparse storage. In-range slots can be vacant. |
-| `cell<T>` | One owned heap item at index zero. |
+| `cell<T>` | Owns one item at a stable address (index zero). |
 
 Readers share spans and views. Logical calls also share references. Pass disjoint array, buffer or view windows in calls and joins or bind `lo mid hi := data[..a], edit data[a..b], data[b..]`. Tuples can mix parents. Signed indices must be nonnegative **after** evaluation at declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
 
@@ -896,7 +896,7 @@ pub fn probe(cell index:word) -> seen value:word
 | `slots.put(store, i, item)?`, `item := slots.take(store, i)?` | Fill a vacancy or take its item. |
 | `slots.borrow ref store i ?` | Lend an item. Test with `if try slots.has(store, i)`. |
 | `slots.find i store start limit` | First occupied index in `[start,limit)` or limit. Allows shared reads. |
-| `cell.new box item ?`, `cell.take box item` | Store at a stable address or recover the item and free the cell. |
+| `cell.new(box, item)?`, `cell.take(box, item)` | Infer `box` from `item`. Taking frees the cell. |
 
 `dst:buffer<T>` supplies `T` to `buffer.init(src.len)?`. A refused put keeps named offers and drops temporaries. `buffer.put(dst, dst.len)?` appends the old length. Edits keep residents in place.
 

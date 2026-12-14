@@ -8,15 +8,14 @@ namespace resident
 
   pub fn get<T>(slot:&Resident<T>) -> value:&T
     case(slot, Held, item)?
-    cell.borrow value item ?
+    return &item[0]
 
   # Publishing requires a vacant slot. Failure consumes the new value.
   pub fn install<T>(edit slot:Resident<T>, take value:T)
     using on fail value
     case(slot, Vacant)?
     on fail slot = Vacant()
-    let item:cell<T>
-    cell.new item value ?
+    cell.new(item, value)?
     slot = Held(move item)
 
   pub fn clear<T>(edit slot:Resident<T>)
@@ -26,7 +25,7 @@ namespace resident
   pub fn remove<T>(edit slot:Resident<T>) -> value:T
     case(slot, Held, item)?
     slot = Vacant()
-    cell.take item value
+    cell.take(item, value)
 
 # Restore ownership even if the body raises a refusal after editing the item.
 pub fragment EditResident syntax slot syntax row local held index

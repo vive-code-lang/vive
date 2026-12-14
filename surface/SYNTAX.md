@@ -4552,8 +4552,9 @@ With input 3, `bump` increments the field to 4. Its guard `pair.a < 4` fails, so
 ### Edit an optional boxed child
 
 Use `cell<T>` when moving the owner must leave its item at the same address.
-Index zero names the item. For example, a recursive tree can store a child
-only on branches that have one.
+`cell.new(box, item)?` infers a fresh `box` from `item`. `&box[0]` lends
+the item. After the loan ends, `cell.take(box, item)` returns it and frees
+the cell. A recursive tree can store a child only on branches that have one.
 
 <!-- vive:check -->
 ```vive

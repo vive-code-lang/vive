@@ -152,7 +152,6 @@ pub fn caller(n:word):word
         source = """pub fn caller n:word -> out:word
   using rows := buffer.init<word>(n)?
   for i in ..n
-    let box:cell<word>
     cell.new(box, i)?
     cell.take(box, digit)
     buffer.put(rows, digit +% 1)?

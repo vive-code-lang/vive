@@ -256,7 +256,7 @@ def wordResults : String → Nat
     The checked operation still establishes permission and loan origin. -/
 inductive ResultShape where
   | range | slice | copy | item | loan | cell | buffer | payload (tag : String)
-  | ticket (view : String) | slots | compact
+  | ticket (view : String) | slots | compact | newCell
 
 def ResultShape.operands? (op : String) (args : List α) (text : α → String) : Option (ResultShape × List α × α) :=
   match op, args with
@@ -265,6 +265,7 @@ def ResultShape.operands? (op : String) (args : List α) (text : α → String) 
   | "dup", [dst,src] => some (.copy,[dst],src)
   | "slots.claim", [dst,src,_] => some (.ticket (text src),[dst],src)
   | "slots.finish", [dst,src] => some (.slots,[dst],src)
+  | "cell.new", [dst,src] => some (.newCell,[dst],src)
   | "cell.from_buffer", [dst,src] => some (.cell,[dst],src)
   | "compact.open", [dst,src] | "compact.open", [dst,src,_] => some (.compact,[dst],src)
   | "compact.close", [dst,src] | "buffer.from_cell", [dst,src] => some (.buffer,[dst],src)
@@ -292,6 +293,7 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
   | .slots =>
     let .destinations elem := ty | none
     return [calls.spelling (.slots elem)]
+  | .newCell => return [calls.spelling (.cell ty)]
   | .cell =>
     let .buf elem := ty | none
     return [calls.spelling (.cell elem)]
