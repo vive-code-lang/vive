@@ -11,7 +11,7 @@ open Grammar.Rule (literal token ref many alt)
 local infixr:60 " ⋅ " => Rule.seq
 
 abbrev nl := token "NL"
-abbrev entry := alt (token "WORD-LITERAL") (alt (token "BE-QUOTED-BYTES") (token "QUOTED-BYTES"))
+abbrev entry := alt (token "TABLE-WORD") (alt (token "BE-QUOTED-BYTES") (token "QUOTED-BYTES"))
 abbrev word_ := ref "table-entry"
 abbrev row := word_ ⋅ many word_ ⋅ nl
 abbrev body := nl ⋅ many (ref "table-row")

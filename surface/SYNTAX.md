@@ -2576,6 +2576,10 @@ instantiate Samples Rates gain f32 0.5
 pub fn gain_bits():word => word(Rates.gain[0].bits)
 ```
 
+Flat integer tables and untagged unsigned columns accept decimal,
+`0x` and `0b` integers. You can put an underscore between digits.
+For example, `0b0001_1000` gives 24.
+
 In an integer table or an unsigned column without a family annotation,
 `be"..."` packs bytes into one cell, most significant
 byte first. The bytes must fill the declared width exactly. For example,

@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Text.Fields
 import ViveProofs.CoreSyntax.Physical.Tables.Procedure
 
 /-! Rendering one decimal endpoint per row preserves the ordered
@@ -11,13 +10,9 @@ open Vive.Core.WordTable (scalar)
 private theorem small {n : Nat} (h : n < 2^64) : (n.toUInt64).toNat = n := by
   simp [Nat.mod_eq_of_lt h]
 
-private theorem numeral (n : Nat) (fit : n < 2^64) : Numeral (toString n) n.toUInt64.toNat := by
-  rw [small fit]
-  exact .inl ((Text.toNat_iff _).mp (((Text.Fields.digits_iff n).mpr rfl).parse))
-
 private theorem value (n : Nat) (fit : n < 2^64) :
     Entry w (toString n) ns ↔ n < 2^w.bits ∧ ns = [n.toUInt64] := by
-  have expected : Scalar w (toString n) n.toUInt64 := .inl (numeral n fit)
+  have expected : Scalar w (toString n) n.toUInt64 := .rendered fit
   constructor
   · intro h
     cases h with

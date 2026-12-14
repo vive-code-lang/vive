@@ -5079,6 +5079,10 @@ A `0x` or `0b` prefix needs a digit in its base. An underscore also needs a foll
 
 `BYTE-STRING` accepts text (`STRING`) or a byte literal written `b"..."`. A raw scalar contributes its UTF-8 bytes in both forms. The short escapes are `\\`, `\"`, `\n`, `\r`, `\t` and `\0`. Only text accepts `\u{hex}`. Only byte literals accept `\xHH`, which consumes two hexadecimal digits and emits one octet. For example, `"\u{ff}"` equals `b"\xc3\xbf"`, and `b"\xff"` has length one. Both forms end on the same line and add no terminator. Family constants, membership sets, match arms and byte operands use these rules. [Core operands](../../core/spec/SPEC.md#quoted-byte-arguments) · [Decoder proof](../../proofs/lean/ViveProofs/Grammar/ByteLiterals.lean)
 
+`TABLE-WORD` in a flat integer table uses `INT`. It also accepts the
+Core spelling `0X` followed by consecutive hexadecimal digits. A table
+word must fit in 64 unsigned bits and in the declared element width.
+
 `BE-QUOTED-BYTES` is the single token `be"..."`. It uses the escapes of
 `b"..."` and fills one integer cell, most significant byte first. The
 bytes must fill the declared width exactly. Use it in an

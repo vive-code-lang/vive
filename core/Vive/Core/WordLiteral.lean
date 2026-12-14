@@ -14,17 +14,19 @@ where
   step (acc : Option Nat) (digit : Char) := do
     return 16 * (← acc) + (← ByteLiterals.hex digit)
 
-/-- A nonliteral may name a word register in an instruction. Hexadecimal
-    spellings, including malformed ones, never name a register. -/
-def wordLiteral? (token : String) : Result (Option UInt64) := do
+/-- Keep the 64-bit bound and hexadecimal errors common to both integer readers. -/
+@[inline] def readWord? (token : String) (digits : String → Option Nat) : Result (Option UInt64) := do
   unless token.front.isDigit do return none
-  let n ← if hexPrefix token then do
-    let some n := hexPayload? token | throw s!"malformed hexadecimal word literal '{token}'"
-    pure (some n)
-  else pure token.toNat?
-  let some n := n | return none
+  let some n := digits token | do
+    if hexPrefix token then throw s!"malformed hexadecimal word literal '{token}'"
+    return none
   unless n < 2^64 do throw s!"word literal '{token}' is out of range"
   return some n.toUInt64
+
+/-- A nonliteral may name a word register in an instruction. Hexadecimal
+    spellings, including malformed ones, never name a register. -/
+def wordLiteral? (token : String) : Result (Option UInt64) :=
+  readWord? token fun s => if hexPrefix s then hexPayload? s else s.toNat?
 
 /-- Decode a full-width packed integer for a table or column. -/
 def WordTable.byteEntry (width : IR.WordWidth) (token : String) : Result UInt64 := do

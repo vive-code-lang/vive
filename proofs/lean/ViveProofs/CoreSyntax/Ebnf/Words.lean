@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Syntax.Assembly
-import Vive.Core.WordLiteral
+import Vive.Source.Word
 import Vive.Core.TypeSyntax
 import Vive.Frontend.Header
 import Vive.Core.IR.CCall
@@ -41,6 +41,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "BYTE-EXTENT" => decide (StorageOp.Extent text)
     | "NEGATIVE-DECIMAL" => decide (StorageOp.Negative text)
     | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
+    | "TABLE-WORD" => if let .ok (some _) := Vive.Source.tableWord? text then true else false
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false
     | "PATH" => text.endsWith ".vive" || text.contains '/'
     | "MODULE" => (text.splitOn ".").all (Vive.Identifier.valid · true)
@@ -71,6 +72,15 @@ theorem literal_iff : Accepts g (.literal s) ws ↔ ws = [s] := by
     cases h with
     | literal e => rw [eq_of_beq e]
   · rintro rfl; exact .literal (beq_self_eq_true s)
+
+theorem numeral_token (read : String → Vive.Core.Result (Option UInt64)) (num : String → Nat → Prop)
+    (tok : ∀ s, vocabulary.token k s = (if let .ok (some _) := read s then true else false))
+    (ok : ∀ s w, read s = .ok (some w) ↔ num s w.toNat) :
+    Accepts g (.token k) ws ↔ ∃ s w, ws = [s] ∧ num s (UInt64.toNat w) := by
+  have lex (s : String) : vocabulary.token k s ↔ ∃ w, num s (UInt64.toNat w) := by
+    simp only [tok,←ok]
+    rcases read s with _ | (_ | _) <;> simp
+  simp only [token_iff,lex,exists_and_left]
 
 theorem number_iff : Accepts g (.token "NAT") ws ↔ ∃ text n, ws = [text] ∧ Natural text n := by
   constructor

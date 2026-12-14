@@ -157,8 +157,8 @@ fn pick(take choice:Choice,n:word) -> out:word
                 self.grammar.check_example(path.read_text(), path)
 
     def test_table_words_keep_their_own_quoted_and_hexadecimal_spellings(self):
-        self.grammar.accepts('table magic u16 offsets cut u8\n  be"\\xffA" 0X00FF\n')
-        for cell in ('be "AB"', 'be"\\u{41}"', '0b10', '1_0', '18446744073709551616'):
+        self.grammar.accepts('table magic u16 offsets cut u8\n  be"\\xffA" 0X00FF 0b10_01 1_0 0x1_F\n')
+        for cell in ('be "AB"', 'be"\\u{41}"', '0b_10', '1__0', '0X1_F', '18446744073709551616'):
             with self.subTest(cell=cell), self.assertRaises(ValueError):
                 self.grammar.accepts('table magic u16\n  ' + cell + '\n')
         for value in ('be"AB"', '0XFF'):

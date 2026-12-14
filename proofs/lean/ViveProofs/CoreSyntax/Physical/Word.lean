@@ -24,8 +24,8 @@ private theorem number (h : Numeral s n) :
   rcases h with dec | ⟨pre,hex⟩
   · have no : Vive.Core.hexPrefix s = false :=
       Bool.eq_false_iff.mpr (fun m => decimal_plain dec (prefix_iff.mp m))
-    simp [wordLiteral?,decimal_first dec,no,toNat_iff s |>.mpr dec,bind,Except.bind,pure,Except.pure,exceeded]
-  · simp [wordLiteral?,pre.number,prefix_iff.mpr pre,(tail_iff pre).mpr hex,bind,Except.bind,pure,Except.pure,exceeded]
+    simp [wordLiteral?,Vive.Core.readWord?,decimal_first dec,no,toNat_iff s |>.mpr dec,bind,Except.bind,pure,Except.pure,exceeded]
+  · simp [wordLiteral?,Vive.Core.readWord?,pre.number,prefix_iff.mpr pre,(tail_iff pre).mpr hex,bind,Except.bind,pure,Except.pure,exceeded]
 
 theorem Outcome.read (h : Outcome s out) : wordLiteral? s = out := by
   cases h with
@@ -36,7 +36,7 @@ theorem Outcome.read (h : Outcome s out) : wordLiteral? s = out := by
       cases eq : hexPayload? s with
       | none => rfl
       | some n => exact (empty ⟨n,pre,(tail_iff pre).mp eq⟩).elim
-    simp [wordLiteral?,pre.number,prefix_iff.mpr pre,no,malformed]; rfl
+    simp [wordLiteral?,Vive.Core.readWord?,pre.number,prefix_iff.mpr pre,no,malformed]; rfl
   | operand noHex noDigit =>
     have no : s.toNat? = none := by
       cases eq : s.toNat? with
@@ -44,7 +44,7 @@ theorem Outcome.read (h : Outcome s out) : wordLiteral? s = out := by
       | some n => exact (noDigit ⟨n,(toNat_iff s).mp eq⟩).elim
     have plain : Vive.Core.hexPrefix s = false :=
       Bool.eq_false_iff.mpr (fun m => noHex (prefix_iff.mp m))
-    simp [wordLiteral?,plain,no,bind,Except.bind,pure,Except.pure]
+    simp [wordLiteral?,Vive.Core.readWord?,plain,no,bind,Except.bind,pure,Except.pure]
 
 theorem classify (s : String) : ∃ out, Outcome s out := by
   by_cases typed : ∃ n, Numeral s n

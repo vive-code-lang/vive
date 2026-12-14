@@ -1,14 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Word
 import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.CoreSyntax.Physical.Word
 import ViveProofs.Text.Prefix
 
 /-! The quoted-byte and big-endian spellings preserve the original
     quoted suffix. Their leading character distinguishes them from
-    decimal and hexadecimal word numerals. -/
+    unquoted integers. -/
 namespace ViveProofs.CoreSyntax.Physical.Tables
 open Grammar.ByteLiterals (Literal decode_iff)
-open Vive.Core (wordLiteral?)
+open Vive.Source (tableWord?)
 open Vive.Core.ByteLiterals (decode packed decodePacked)
 
 def Big (token : String) (bytes : List UInt8) :=
@@ -31,11 +32,11 @@ theorem packed_iff : decodePacked token = .ok bytes ↔ Big token bytes.toList :
   · simp only [if_neg pre,reduceCtorEq,false_iff]
     exact fun ⟨tail,eq,_⟩ => pre ((prefix_iff token).mpr ⟨tail,eq⟩)
 
-private theorem other (h : s.toList = c::cs) (notDigit : c.isDigit = false) : wordLiteral? s = .ok none := by
+private theorem other (h : s.toList = c::cs) (notDigit : c.isDigit = false) : tableWord? s = .ok none := by
   have first : s.front = c := by cases s; cases h; rfl
-  simp [wordLiteral?,first,notDigit,pure,Except.pure]
+  simp [tableWord?,Vive.Core.readWord?,first,notDigit,pure,Except.pure]
 
-theorem Big.external (h : Big token bytes) : wordLiteral? token = .ok none ∧ Vive.Core.ByteLiterals.quoted token = false := by
+theorem Big.external (h : Big token bytes) : tableWord? token = .ok none ∧ Vive.Core.ByteLiterals.quoted token = false := by
   obtain ⟨_,eq,_⟩ := h
   refine ⟨other eq (by decide),Bool.eq_false_iff.mpr ?_⟩
   intro start
@@ -43,7 +44,7 @@ theorem Big.external (h : Big token bytes) : wordLiteral? token = .ok none ∧ V
     Grammar.ByteLiterals.binary_iff,eq] at start
   simp at start
 
-theorem unquoted (read : wordLiteral? s = .ok (some n)) : Vive.Core.ByteLiterals.quoted s = false := by
+theorem unquoted (read : tableWord? s = .ok (some n)) : Vive.Core.ByteLiterals.quoted s = false := by
   apply Bool.eq_false_iff.mpr
   intro start
   simp only [Vive.Core.ByteLiterals.quoted,Bool.or_eq_true,beq_iff_eq,Grammar.ByteLiterals.text_iff,

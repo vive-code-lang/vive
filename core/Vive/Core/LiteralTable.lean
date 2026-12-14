@@ -17,7 +17,7 @@ namespace WordTable
 def maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
 
 def scalar (width : WordWidth) (token : String) : Result UInt64 := do
-  match ← wordLiteral? token with
+  match ← Source.tableWord? token with
   | some n => pure n
   | none => byteEntry width token
 

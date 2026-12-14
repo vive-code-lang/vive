@@ -1,5 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Word
+import Vive.Core.WordLiteral
+import Vive.Surface.Lexer.ASCII
+
+/-- Flat tables use the same integers as numeric columns. The physical
+    uppercase hexadecimal prefix keeps its consecutive digit spelling. -/
+@[inline] def Vive.Source.tableWord? (token : String) : Core.Result (Option UInt64) :=
+  Core.readWord? token fun s =>
+    if s.front == '0' && s.get ⟨1⟩ == 'X' then Core.hexPayload? s else Surface.number.value? s
 
 namespace Vive.Core.IR
 

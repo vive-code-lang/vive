@@ -31,19 +31,9 @@ instance : Decidable (ByteRules g) :=
     g.lookup "storage-bytefields" = some byteFields)
     ⟨fun ⟨a,b,c⟩ => ⟨a,b,c⟩,fun h => ⟨h.layout,h.field,h.decl⟩⟩
 
-theorem word_literal_iff : Accepts g (token "WORD-LITERAL") ws ↔ ∃ text w, ws = [text] ∧ Numeral text (UInt64.toNat w) := by
-  constructor
-  · intro h
-    cases h with
-    | token ok =>
-      change (if let .ok (some _) := wordLiteral? _ then true else false) = true at ok
-      split at ok
-      · rename_i _ eq
-        exact ⟨_,_,rfl,Physical.word_iff.mp eq⟩
-      · contradiction
-  · rintro ⟨s,w,rfl,value⟩
-    apply Grammar.Derives.token
-    simp [vocabulary,Physical.word_iff.mpr value]
+theorem word_literal_iff : Accepts g (token "WORD-LITERAL") ws ↔
+    ∃ text w, ws = [text] ∧ Numeral text (UInt64.toNat w) :=
+  numeral_token wordLiteral? Numeral (fun _ => rfl) fun _ _ => Physical.word_iff
 
 theorem newline_iff : Accepts g (token "NL") ws ↔ ws = ["\n"] := by
   constructor

@@ -5,7 +5,7 @@ import ast
 import re
 from typing import NamedTuple
 
-EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'WORD-LITERAL', 'BE-QUOTED-BYTES',
+EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'TABLE-WORD', 'BE-QUOTED-BYTES',
             'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT',
             'KEYWORD-PART', 'KEYWORD-END'}  # Supplied by the paired reader inside a template.
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
@@ -147,14 +147,15 @@ def terminals(words, position):
         matches['literal', '>>'] = end + 1
     if kind == 'quoted':
         matches['STRING'] = matches['BYTE-STRING'] = end
-    if kind == 'hexword' or (kind == 'INT' and '_' not in value and not value.startswith('0b')):
-        if value.startswith(('0x', '0X')):
-            fits = len(value[2:].lstrip('0')) <= 16
+    if kind in ('INT', 'hexword'):
+        number = value.replace('_', '')
+        if number.startswith(('0x', '0X', '0b')):
+            fits = len(number[2:].lstrip('0')) <= (64 if number.startswith('0b') else 16)
         else:
-            digits = value.lstrip('0')
+            digits = number.lstrip('0')
             fits = (len(digits), digits) <= (20, '18446744073709551615')
         if fits:
-            matches['WORD-LITERAL'] = end
+            matches['TABLE-WORD'] = end
     if kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}'):
         matches['FRAGMENT-TOKEN'] = end
     name = value[1:-1] if value.startswith('`') else value

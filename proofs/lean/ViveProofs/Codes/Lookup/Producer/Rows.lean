@@ -2,7 +2,6 @@
 import ViveProofs.Codes.Lookup.Producer.Text
 import ViveProofs.Codes.Lookup.Producer.Fields
 import ViveProofs.CoreSyntax.Physical.Tables.Series
-import ViveProofs.Codes.Canonical
 
 /-! Every generated numeral is read as one scalar of the
     chosen table width. Group and suffix form one Core name. -/
@@ -26,8 +25,7 @@ theorem enough (fits : n < 2^64) : n < 2^(width n).bits := by
 
 theorem decimal (fit : n < 2^64) (bound : n < 2^w.bits) :
     Tables.Entry w (toString n) [n.toUInt64] :=
-  .one (.inl (.inl (by simpa [Nat.mod_eq_of_lt fit] using Codes.natural_rendered n)))
-    (by simpa [Tables.Fits,Nat.mod_eq_of_lt fit])
+  .one (.rendered fit) (by simpa [Tables.Fits,Nat.mod_eq_of_lt fit])
 
 theorem series (ns : List Nat) (fits : limit < 2^64) (bound : ∀ n ∈ ns, n ≤ limit) :
     Tables.Series (Tables.Entry (width limit)) (ns.map toString) (ns.map Nat.toUInt64) := by

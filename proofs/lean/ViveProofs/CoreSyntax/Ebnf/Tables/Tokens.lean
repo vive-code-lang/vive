@@ -26,7 +26,11 @@ theorem quoted : Accepts g (token "QUOTED-BYTES") ws ↔ ∃ s bytes, ws = [s] �
 theorem endian : Accepts g (token "BE-QUOTED-BYTES") ws ↔ ∃ s bytes, ws = [s] ∧ Big s bytes :=
   literal_token decodePacked Big (fun _ => rfl) fun _ _ => Physical.Tables.packed_iff
 
-def Value (s : String) := (∃ w : UInt64, Physical.Numeral s w.toNat) ∨ (∃ bs, Big s bs) ∨ ∃ bs, Literal s bs
+private theorem table_word_iff : Accepts g (token "TABLE-WORD") ws ↔
+    ∃ text w, ws = [text] ∧ Physical.TableNumeral text (UInt64.toNat w) :=
+  numeral_token Vive.Source.tableWord? Physical.TableNumeral (fun _ => rfl) fun _ _ => Physical.tableWord_iff
+
+def Value (s : String) := (∃ w : UInt64, Physical.TableNumeral s w.toNat) ∨ (∃ bs, Big s bs) ∨ ∃ bs, Literal s bs
 
 private theorem singleton : Accepts [] (token k) [s] ↔ vocabulary.token k s := by
   constructor
@@ -34,9 +38,9 @@ private theorem singleton : Accepts [] (token k) [s] ↔ vocabulary.token k s :=
   · intro h; exact .token h
 
 instance : Decidable (Value s) :=
-  decidable_of_iff (vocabulary.token "WORD-LITERAL" s ∨ vocabulary.token "BE-QUOTED-BYTES" s ∨ vocabulary.token "QUOTED-BYTES" s) (by
+  decidable_of_iff (vocabulary.token "TABLE-WORD" s ∨ vocabulary.token "BE-QUOTED-BYTES" s ∨ vocabulary.token "QUOTED-BYTES" s) (by
     rw [← singleton,← singleton,← singleton]
-    simp [word_literal_iff,endian,quoted,Value])
+    simp [table_word_iff,endian,quoted,Value])
 
 theorem value (h : Entry wd s vals) : Value s := by
   cases h with
@@ -47,7 +51,7 @@ theorem value (h : Entry wd s vals) : Value s := by
   | bytes lit => exact .inr (.inr ⟨_,lit⟩)
 
 theorem Rules.entry_iff (r : Rules g) (ws) : Accepts g word_ ws ↔ ∃ s, Value s ∧ ws = [s] := by
-  rw [reference (r.forms "table-entry" entry (by simp [shapes])),choice,choice,word_literal_iff,endian,quoted]
+  rw [reference (r.forms "table-entry" entry (by simp [shapes])),choice,choice,table_word_iff,endian,quoted]
   constructor
   · rintro (⟨_,_,e,lit⟩ | ⟨_,_,e,be⟩ | ⟨_,_,e,s⟩)
     · exact ⟨_,.inl ⟨_,lit⟩,e⟩

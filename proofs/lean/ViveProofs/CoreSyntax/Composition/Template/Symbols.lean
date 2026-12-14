@@ -25,7 +25,7 @@ instance : Decidable (Name sg names text generic) := found _ _ (fun _ => inferIn
 def Slot (sg : Rules) (names : Array String) (kind text : String) :=
   (kind ∈ ["NAME","SYMBOL","GENERIC-NAME","MODULE"] ∧ text.contains '{' ∧
       Name sg names text (kind == "GENERIC-NAME")) ∨
-    (kind ∈ ["WORD-LITERAL","QUOTED-BYTES","BE-QUOTED-BYTES"] ∧ text ∈ names)
+    (kind ∈ ["WORD-LITERAL","TABLE-WORD","QUOTED-BYTES","BE-QUOTED-BYTES"] ∧ text ∈ names)
 
 instance : Decidable (Slot sg names kind text) := by unfold Slot; infer_instance
 

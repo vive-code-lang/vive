@@ -64,7 +64,7 @@ theorem float_bare (h : Lexical.Floating text) : BareWord text := by
 
 /-- Fragments carry punctuation. Core integer tables have their own
     word and big-endian byte spellings. Neither adds a frame operand class. -/
-def OperandClass (kind : String) := kind ∉ ["FRAGMENT-TOKEN","WORD-LITERAL","BE-QUOTED-BYTES"]
+def OperandClass (kind : String) := kind ∉ ["FRAGMENT-TOKEN","TABLE-WORD","BE-QUOTED-BYTES"]
 
 private theorem physical_form (h : Lexical.PhysicalName text) : BareWord text ∨ Quoted text := by
   rcases h with name | ⟨_,eq,body⟩
