@@ -173,18 +173,14 @@ def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Boo
 
 /-- A guard falls through on success. A branch names both continuations. -/
 def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Expr)
-    (edge : List String) (negated := false) : Compile Bool := do
+    (edge : List String) : Compile Bool := do
   let (hit,miss) := match edge with
     | ["->",yes,no] => (some yes,["else",no])
     | refusal => (none,refusal)
   if t.text == "in []" then
-    let reject := if negated then miss[1]? else none
-    if negated && (args.size == 1 || reject.isNone) then return false
     let (signed,x,members) ← eval.memberInputs args
-    if let some label := reject then compareMembers t.toSite signed x members label
-    else testSet t.toSite signed x members hit edge
+    testSet t.toSite signed x members hit edge
     return true
-  if negated then return false
   if t.text == "in bytes" then
     let #[subject,.name literal] := args | problem t "expected a byte literal"
     byteSet t.toSite (← eval.memberWord subject) literal hit miss edge
@@ -209,8 +205,9 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
       return ← eval.value arg (some (← freshSlot peer))
     eval.numberInput arg
   let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
-  memberTest t.toSite peer?.isSome lo x miss "le"
-  memberTest t.toSite peer?.isSome x hi edge (if inclusive then "le" else "lt")
+  let test ← memberTest t.toSite peer?.isSome
+  test "le" lo x miss
+  test (if inclusive then "le" else "lt") x hi edge
   return true
 
 def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)

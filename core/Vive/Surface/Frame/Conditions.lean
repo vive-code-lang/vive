@@ -46,8 +46,9 @@ def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr)
   shapes.isInteger ty && !(e matches .boolean ..) && !contextualInteger e &&
   !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
 
-/-- A short-circuit guard branches directly to success or refusal. -/
+/-- Short circuits and negated comparison chains use both continuations. -/
 def compoundGuard : Expr → Bool
+  | .unary {text := "!", ..} (.call op _) => membership op.text && op.text != "in bytes"
   | .unary op e => op.text == "!" && compoundGuard e
   | .binary op .. => op.text == "&&" || op.text == "||"
   | _ => false

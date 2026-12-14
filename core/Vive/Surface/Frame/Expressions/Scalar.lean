@@ -25,43 +25,39 @@ private def byteMasks (data : Array UInt8) : Array Nat := Id.run do
   return masks
 
 private def byteSetBit (site : Site) (x : String) (masks : Array Nat) : Compile String := do
+  let bit ← freshWord
   let mask ← if masks.size == 1 then pure (toString masks[0]!) else do
-    let dst ← freshWord
     let ready ← freshLabel
     for i in [:masks.size-1] do
       let next ← freshLabel
       emit site ["lt",x,toString (64*(i+1)),"else",next]
-      emit site ["set",dst,toString masks[i]!]
+      emit site ["set",bit,toString masks[i]!]
       jump site ready
       mark site next
-    emit site ["set",dst,toString masks.back!]
+    emit site ["set",bit,toString masks.back!]
     mark site ready
-    pure dst
-  let bit ← freshWord
+    pure bit
   emit site ["shr",bit,mask,x]
   emit site ["and",bit,bit,"1"]
   return bit
 
-def integerPredicate (site : Site) (op x y : String) : Compile String := do
+private def integerPredicate (site : Site) : Compile (String → String → String → Compile String) := do
   let pred ← freshSlot "bool"
-  emit site ["int." ++ op,pred,x,y]
-  boolWord site pred
+  let flag ← freshWord
+  return fun op x y => do
+    emit site ["int." ++ op,pred,x,y]
+    emit site ["bool-word",flag,pred]
+    return flag
 
-def memberTest (site : Site) (typed : Bool) (x y : String)
-    (action : List String) (op := "eq") : Compile Unit := do
-  if typed then
-    -- Only the interval can have two stored operands.
+/-- Each comparison consumes the flag immediately, so the next one can
+    write the same predicate without changing either operand. -/
+def memberTest (site : Site) (typed : Bool) : Compile (String → String → String → List String → Compile Unit) := do
+  unless typed do return fun op x y edge => emit site ([op,x,y] ++ edge)
+  let test ← integerPredicate site
+  return fun op x y edge => do
     let (x,y) ← if op == "eq" then pure (x,y)
       else (← get).shapes.integerOperands x y (← placeType x) (← placeType y) (promoteInteger site)
-    let pred ← integerPredicate site op x y
-    emit site (["eq",pred,"1"] ++ action)
-  else emit site ([op,x,y] ++ action)
-
-def compareMembers (site : Site) (signed : Bool) (x : String) (members : Array String) (hit : String) : Compile Unit := do
-  for member in members do
-    let next ← freshLabel
-    memberTest site signed x member ["->",hit,next]
-    mark site next
+    emit site (["eq",← test op x y,"1"] ++ edge)
 
 /-- Read the subject even when only the miss edge is reachable. -/
 def emptySet (site : Site) (x : String) (edge : List String) : Compile Unit :=
@@ -71,8 +67,12 @@ def testSet (site : Site) (signed : Bool) (x : String) (members : Array String)
     (hit : Option String) (edge : List String) : Compile Unit := do
   let some last := members.back? | emptySet site x edge
   let yes ← hit.elim freshLabel pure
-  compareMembers site signed x members.pop yes
-  memberTest site signed x last edge
+  let test ← memberTest site signed
+  for member in members.pop do
+    let next ← freshLabel
+    test "eq" x member ["->",yes,next]
+    mark site next
+  test "eq" x last edge
   if hit.isNone then mark site yes
 
 def byteSet (site : Site) (x : String) (literal : Token) (yes : Option String) (refusal edge : List String) : Compile Unit := do
@@ -162,7 +162,8 @@ private def leafOperands (site : Site) (cmp : Comparison) (x y : String) (direct
     if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
     return ← numberTest site ty op l r
   if !direct && ((← integerType? x).isSome || (← integerType? y).isSome) then
-    return ("eq",← integerPredicate site op l r,"1")
+    let test ← integerPredicate site
+    return ("eq",← test op l r,"1")
   return (op,l,r)
 
 /-- All comparison contexts share the same typed predicate, including guards

@@ -80,27 +80,22 @@ namespace Bitmap
 
 abbrev Valid (m : Bitmap Nat) (keys : List Nat) (key : Arg) :=
   0 < m.count ∧ 64*m.count < UInt64.size ∧ (∀ k ∈ keys, k < 64*m.count) ∧
-    (m.payload? = none → m.count = 1) ∧ ∀ dst ∈ m.payload?.toList, key ≠ .reg dst
+    (m.count ≠ 1 → key ≠ .reg m.bit)
 
 def selected (m : Bitmap Nat) (keys : List Nat) (key : Arg) (yes no : Nat) :=
-  match m.payload? with
-  | none => extract (.lit <| UInt64.ofNat (mask 0 keys)) key m.bit yes no
-  | some dst => groups keys key dst (extract (.reg dst) key m.bit yes no) 0 (m.count-1)
+  if m.count = 1 then extract (.lit <| UInt64.ofNat (mask 0 keys)) key m.bit yes no
+  else groups keys key m.bit (extract (.reg m.bit) key m.bit yes no) 0 (m.count-1)
 
 private theorem Valid.inside {m : Bitmap Nat} (valid : m.Valid keys key) (arg : readArg s key = .ok x)
     (in_ : x.toNat < 64*m.count) :
     (m.selected keys key yes no).eval s = .ok (if x.toNat ∈ keys then yes else no) := by
-  obtain ⟨pos,width,_,single,apart⟩ := valid
+  obtain ⟨pos,width,_,apart⟩ := valid
   have lit : ∀ n, readArg s (.lit n) = .ok n := fun _ => rfl
   unfold selected Code.eval
-  cases h : m.payload? with
-  | none =>
-    have ct := single h
-    have idx : x.toNat/64 = 0 := by omega
+  split
+  · have idx : x.toNat/64 = 0 := by omega
     exact extract_eval lit arg (by rw [idx]; rfl)
-  | some dst =>
-    dsimp only
-    have ne := apart dst (by simp [h])
+  · have ne := apart (by assumption)
     rw [select_mask lit arg (by omega) (by omega) (by omega)]
     apply extract_eval (x := x)
     · intro k; simp [Inputs.store,lit]

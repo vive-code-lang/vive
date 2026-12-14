@@ -11,7 +11,6 @@ open Surface.Frame.StaticWord (Scope)
 
 structure Bitmap (β : Type) where
   count : Nat
-  payload? : Option β
   bit : β
 
 inductive Style (α β : Type) where

@@ -616,11 +616,12 @@ def packedPair (index e : Expr) (fmt : Option IEEE.Precision) : Read (String × 
 
 def branch (e : Expr) := (term e).branch
 
-def memberGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := do
+def memberGuard? (arg : Expr) (fail : String) : Read Bool := do
   let .call token args := arg | return false
   let inputs := args.toList.map fun e => (term e).toInput
   let some (subject, members) := members? token.text inputs | return false
-  members.guard? arg token.toSite subject fail negated
+  members.test arg token.toSite subject none fail
+  return true
 
 private theorem extendPath_inputs (append : Term → Term) :
     (extendPath t b append).term = t.term ∧ (extendPath t b append).coordinates = t.coordinates ∧

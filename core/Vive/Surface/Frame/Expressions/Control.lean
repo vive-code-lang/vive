@@ -49,8 +49,8 @@ private def guardPredicate (e : Expr) (target : Option String) : Compile Unit :=
   let (predicate,negated) := match e with
     | .unary {text := "!", ..} inner => (inner,true)
     | _ => (e,false)
-  if let .call t args := predicate then
-    if ← evaluator.directMembership? t args refusal negated then return
+  if let .call t args := e then
+    if ← evaluator.directMembership? t args refusal then return
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
       let (a,b) ← evaluator.pair lhs rhs none true

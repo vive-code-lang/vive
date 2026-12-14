@@ -73,8 +73,7 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
         | "le", true => effect t.toSite "lt" [y, x] (.branch yes fail)
         | _, _ => effect t.toSite op [x, y] (.branch yes fail)
   let fail ← route
-  if !negated || target.isSome then
-    if ← memberGuard? arg fail negated then return
+  if ← memberGuard? e fail then return
   let x ← (term e).toInput.conditionInput
   predicate ">" x "0" (.branch none (some fail))
   effect e.site "lt" ["0", x] (.otherwise fail)

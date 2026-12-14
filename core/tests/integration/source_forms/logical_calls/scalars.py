@@ -827,6 +827,23 @@ pub fn caller(seed active) -> accepted last n
                 assert observe(fn, seed, active) == (active, seed == 2**64-1, (seed+active+4) % 2**64)
         self.check_framed()
 
+    def test_negated_membership_keeps_edits_and_cleanup(self):
+        fn = self.export("""fn tick(edit n:i8):i8
+  n +%= 1
+  return n
+pub fn caller(val n:i8):word
+  on fail return 999
+  using token := owner.from(121)?
+  guard !(n in [-128 -2 0 127]) else skip
+  guard !((&n) in 0..=tick(edit n)?)
+  return n.bits
+  skip:
+  return token[0]
+""", [c.c_int8])
+        seeds = (-128, -3, -2, -1, 0, 1, 127)
+        assert [observe(fn, n)[0] for n in seeds] == [121, 2**64 - 2, 121, 0, 121, 999, 121]
+        self.check_framed("sourceOwnership", "sourceEvaluation")
+
     def test_signed_intervals(self):
         fn = self.export("""places: word
 pub fn caller(x:i32, lower:i8, upper:i64) -> a b within

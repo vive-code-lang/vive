@@ -650,7 +650,11 @@ that the subject and lower bound keep their values across the edit.
 For `if x in 0..8` with `x:word`, the single test is
 `x <= 7`. An empty set still reads the subject once and takes the
 miss edge. The [membership proof](../Vive/Compiler/Correspondence/Framed/Membership/Patterns.lean)
-covers that case, equality chains and byte masks.
+covers that case, word equality chains and byte masks. A multiword
+byte set selects one mask and extracts the bit in the same slot.
+For a signed set, each branch reads the checked integer comparison
+before the next test reuses its slots. With
+`guard !(x in [-1 0 1])`, a match takes the refusal edge.
 
 In [`utf8_string_remove`](../std/utf8_view.vive), `held` borrows the text.
 When the reader sees `chars:Utf8Chars@held`, it resolves `held` to its

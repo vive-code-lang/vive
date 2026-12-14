@@ -64,30 +64,29 @@ def members? (kind : String) (args : List Input) : Option (Input × Members) := 
     return (x, .bytes (data.toList.map UInt8.toNat))
   | _, _ => none
 
-private def memberTest (site : Site) (fixed : Bool) (x y : String)
-    (edge : Core.Check.Continuation) (op := "eq") : Read Unit := do
-  if fixed then
+private def memberTest (site : Site) (fixed : Bool) :
+    Read (String → String → String → Core.Check.Continuation → Read Unit) := do
+  unless fixed do return fun op x y edge => effect site op [x,y] edge
+  let pred ← temporary "bool"
+  let word ← temporary
+  return fun op x y edge => do
     let (x,y) ← if op == "eq" then pure (x,y) else integerOperands site x y
-    let pred ← temporary "bool"
     effect site ("int." ++ op) [pred,x,y]
-    effect site "eq" [← boolWord site pred,"1"] edge
-  else effect site op [x,y] edge
-
-private def equalAny (site : Site) (signed : Bool) (x : String) (words : List String) (hit : String) : Read Unit := do
-  for w in words do
-    let next ← label
-    memberTest site signed x w (.branch hit next)
-    mark site next
+    effect site "bool-word" [word,pred]
+    effect site "eq" [word,"1"] edge
 
 private def testSet (site : Site) (signed : Bool) (x : String) (members : List String)
     (yes : String) (edge : Core.Check.Continuation) : Read Unit := do
   let some last := members.getLast? | effect site "lt" [x,"0"] edge
-  equalAny site signed x members.dropLast yes
-  memberTest site signed x last edge
+  let test ← memberTest site signed
+  for w in members.dropLast do
+    let next ← label
+    test "eq" x w (.branch yes next)
+    mark site next
+  test "eq" x last edge
 
-private def groupMask (site : Site) (x : String) (data : List Nat) (last : Nat) : Read String := do
+private def groupMask (site : Site) (x dst : String) (data : List Nat) (last : Nat) : Read String := do
   if last == 0 then return toString (mask 0 data)
-  let dst ← temporary
   let join ← label
   for i in [:last] do
     let continue_ ← label
@@ -125,13 +124,12 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
     pure none
   else do
     effect site "lt" [x, toString (64*count)] (.otherwise miss)
-    let bitmap ← groupMask site x data (count-1)
     let bit ← temporary
+    let bitmap ← groupMask site x bit data (count-1)
     effect site "shr" [bit, bitmap, x]
     effect site "and" [bit, bit, "1"]
     effect site "lt" ["0",bit] edge
-    let payload? := if count = 1 then none else some bitmap
-    pure (some (Collection.Bitmap.mk count payload? bit))
+    pure (some (Collection.Bitmap.mk count bit))
   if hit.isNone then mark site yes
   record ⟨token,x,.bytes layout,first,yes,miss,{}⟩
 
@@ -151,18 +149,15 @@ private def inputs (subject : Input) (terms : List Expr) : Read (Bool × String 
   if !signed && list.any (· < 0) then throw "expected a signed set subject"
   return (signed,x,list.map toString)
 
-private def Members.test (token : Expr) (site : Site) (subject : Input) (members : Members)
-    (hit : Option String) (no : String) (negated := false) : Read Bool := do
-  if negated && !(members matches .words (_ :: _)) then return false
+def Members.test (token : Expr) (site : Site) (subject : Input) (members : Members)
+    (hit : Option String) (no : String) : Read Unit := do
   match members with
   | .words ws =>
     let (signed,x,ws) ← inputs subject ws
-    let (next,edge) ← targets hit no ws.isEmpty
-    let (yes,fail) := if negated then (no,next) else (next,no)
-    unless signed do query token x .words yes fail
-    if negated then equalAny site signed x ws yes
-    else testSet site signed x ws yes edge
-    if hit.isNone then mark site next
+    let (yes,edge) ← targets hit no ws.isEmpty
+    unless signed do query token x .words yes no
+    testSet site signed x ws yes edge
+    if hit.isNone then mark site yes
   | .bytes data =>
     Framed.bytes token site (← memberWord subject) data hit no
   | .bounds low high inclusive =>
@@ -179,7 +174,7 @@ private def Members.test (token : Expr) (site : Site) (subject : Input) (members
         effect site "lt" [toString a,x] (.otherwise no)
         effect site "le" [x,toString b] edge
       if hit.isNone then mark site yes
-      return true
+      return
     let (yes,edge) ← targets hit no false
     let types ← #[subject,low,high].mapM Input.numberType
     let peer? := shapes.intervalPeer? #[subject.term,low.term,high.term] types
@@ -191,16 +186,13 @@ private def Members.test (token : Expr) (site : Site) (subject : Input) (members
       arg.numberInput
     let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
     if peer?.isNone then query token x (.bounds lo hi) yes no
-    memberTest site peer?.isSome lo x (.otherwise no) "le"
-    memberTest site peer?.isSome x hi edge (if inclusive then "le" else "lt")
+    let test ← memberTest site peer?.isSome
+    test "le" lo x (.otherwise no)
+    test (if inclusive then "le" else "lt") x hi edge
     if hit.isNone then mark site yes
-  return true
 
 def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
   let (yes,no) := successors ctx
-  discard <| members.test token site subject (some yes) no
-
-def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :=
-  members.test token site subject none fail negated
+  members.test token site subject (some yes) no
 
 end Vive.Compiler.Correspondence.Framed
