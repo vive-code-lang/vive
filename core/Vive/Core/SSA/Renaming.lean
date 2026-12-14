@@ -438,7 +438,7 @@ private def Chain.earlier? (chain : Chain cfg pc) (i : Nat) :
 
 /-- Consecutive exits can carry the same untouched operand to a common
     continuation. Only one predecessor needs a recursive lookup. -/
-private def reuses? (cfg : CFG) (slot : Nat) (later prior : Edge) :
+@[inline] private def reuses? (cfg : CFG) (slot : Nat) (later prior : Edge) :
     Option (PLift (∀ v, Incoming cfg prior slot v → Incoming cfg later slot v)) :=
   match later,prior with
   | .from pc out,.from prev back =>
@@ -451,42 +451,46 @@ private def reuses? (cfg : CFG) (slot : Nat) (later prior : Edge) :
           obtain ⟨rfl,last,block,first,old⟩ := h
           intro v prior
           simp only [Option.isNone_iff_eq_none] at last block first old
-          cases prior with
-          | write h => rw [old] at h; contradiction
-          | copied h _ => rw [old] at h; contradiction
-          | kept _ name => exact .kept last (.head block (.sole path (.kept first name)))⟩
+          exact .kept last (.head block (.sole path (.kept first (kept old prior))))⟩
       else none
     | _ => none
   | _, _ => none
+
+private abbrev Sources (cfg : CFG) (i : Nat) (rows : List (Edge × Value)) :=
+  ∀ e v, (e,v) ∈ rows → Incoming cfg e i v
+
+-- State the required order as a predicate so recursive reads do not
+-- construct a second reversed edge list solely to pass as an index.
+private abbrev Rows (cfg : CFG) (i : Nat) (order : List Edge → Prop) :=
+  {rows : List (Edge × Value) // order (rows.map Prod.fst) ∧ Sources cfg i rows}
 
 private abbrev Held (cfg : CFG) (i : Nat) (es : List Edge) (e : Edge) :=
   ∀ v, Incoming cfg e i v → ∀ k ∈ es, Incoming cfg k i v
 
 private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
-    (seen : List (Edge × Value)) (done : Parameter.Describes (fun k => Incoming cfg k slot) seen)
+    (seen : List (Edge × Value)) (done : Sources cfg slot seen)
     (held : Held cfg slot es e) :
-    Parameter.Rows (fun k => Incoming cfg k slot) ((e::es) ++ seen.map Prod.fst) :=
-  ⟨((e::es).map (fun k => (k,value.val))) ++ seen, by
+    Rows cfg slot (· = (e::es) ++ seen.map Prod.fst) :=
+  ⟨(e,value.val) :: (es.map (fun k => (k,value.val)) ++ seen), by
     refine ⟨by simp [Function.comp_def],?_⟩
     intro k v h
-    rcases List.mem_append.mp h with before|after
+    rcases List.mem_cons.mp h with eq|tail
+    · cases eq; exact value.property
+    rcases List.mem_append.mp tail with before|after
     · obtain ⟨j,mem,eq⟩ := List.mem_map.mp before
       cases eq
-      rcases List.mem_cons.mp mem with rfl|prior
-      · exact value.property
-      · exact held value.val value.property _ prior
+      exact held value.val value.property _ mem
     exact done _ _ after⟩
 
 @[specialize] private def grouped {cfg : CFG} {slot : Nat} {s : Type}
     (read : (e : Edge) → ST s (InputName cfg e slot)) (todo : List Edge) (head : Edge)
     (es : List Edge) (held : Held cfg slot es head)
-    (seen : List (Edge × Value)) (done : Parameter.Describes (fun k => Incoming cfg k slot) seen)
-    {order : List Edge → Prop} (order_ : order (todo.reverse ++ (head::es) ++ seen.map Prod.fst)) :
-    ST s {rs : List (Edge × Value) // order (rs.map Prod.fst) ∧ Parameter.Describes (fun k => Incoming cfg k slot) rs} :=
+    (seen : List (Edge × Value)) (done : Sources cfg slot seen)
+    {order : List Edge → Prop} (keys : order (todo.reverse ++ (head::es) ++ seen.map Prod.fst)) : ST s (Rows cfg slot order) :=
   match todo with
   | [] => do
     let row := close head es (← read head) seen done held
-    return ⟨row.val,by simpa [row.property.1] using order_,row.property.2⟩
+    return ⟨row.val,by simpa [row.property.1] using keys,row.property.2⟩
   | next :: rest => do
     if let some step := reuses? cfg slot head next then
       have prior : Held cfg slot (head::es) next := by
@@ -494,29 +498,30 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
         rcases List.mem_cons.mp present with rfl|tail
         · exact step.down v value
         exact held v (step.down v value) _ tail
-      grouped read rest next (head::es) prior seen done (by simpa [List.reverse_cons,List.append_assoc] using order_)
+      grouped read rest next (head::es) prior seen done (by simpa [List.reverse_cons,List.append_assoc] using keys)
     else
       let row := close head es (← read head) seen done held
       grouped read rest next [] (by simp [Held]) row.val row.property.2 (by
-        simpa [row.property.1,List.reverse_cons,List.append_assoc] using order_)
+        simpa [row.property.1,List.reverse_cons,List.append_assoc] using keys)
 
 @[inline] private def rows {cfg : CFG} {slot : Nat}
-    (read : (e : Edge) → ST s (InputName cfg e slot)) (edges : List Edge) :
-    ST s (Parameter.Rows (fun e => Incoming cfg e slot) edges.reverse) :=
-  match edges with
-  | head :: a :: b :: rest =>
-    grouped (order := (· = (head::a::b::rest).reverse)) read (a::b::rest) head [] (by simp [Held]) []
-      (by simp [Parameter.Describes]) (by simp)
-  -- Fallible acquisitions can share a cleanup tail. Read the earlier
-  -- refusal first so later cleanups can reuse the recent name.
-  -- Keep the rows in their original order.
-  | [later, .from k .refusal] => do
-    let prior := Edge.from k .refusal
-    let a ← read prior
+    (read : (e : Edge) → ST s (InputName cfg e slot)) (later prior : Edge) (rest : List Edge) :
+    ST s (Rows cfg slot (· = (later::prior::rest).reverse)) :=
+  match rest with
+  | next :: tail =>
+    grouped (order := (· = (later::prior::next::tail).reverse)) read (prior::next::tail) later [] (by simp [Held]) []
+      (by simp [Sources]) (by simp)
+  | [] => do
+    let pair (a : InputName cfg prior slot) (b : InputName cfg later slot) :
+        Rows cfg slot (· = [prior,later]) :=
+      ⟨[(prior,a.val),(later,b.val)],rfl,by
+        simpa [Sources,or_imp,forall_and] using And.intro a.property b.property⟩
+    -- Read an earlier refusal first so the cleanup can reuse its name.
+    if prior matches .from _ .refusal then
+      let a ← read prior
+      return pair a (← read later)
     let b ← read later
-    return ⟨[(prior,a.val),(later,b.val)],by simp [prior],by
-      simpa [Parameter.Describes, or_imp, forall_and] using And.intro a.property b.property⟩
-  | es => Parameter.rows read es
+    return pair (← read prior) b
 
 @[inline] private def Renaming.find (r : Renaming s) (pc slot : Nat) :
     ST s (Option (Name r.cfg pc slot)) := do
@@ -538,7 +543,7 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
   let key := Value.param pc slot
   let provisional ← r.record pc slot ⟨key,.parameter⟩
   let before := (← r.parameterReads.get)[pc]!
-  let incoming ← rows fromEdge (a::b::rest)
+  let incoming ← rows fromEdge a b rest
   have next : incoming.val.map Prod.fst = r.cfg.predecessors[pc]!.reverse := by rw [order]; exact incoming.property.1
   let result := key.commonBy? Prod.snd incoming.val
   -- A recursive lookup can use the provisional name before this
