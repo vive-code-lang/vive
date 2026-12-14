@@ -187,7 +187,8 @@ pub fn caller():word => score(x:5)? or return 0"
   out = total"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "alias" alias .logical)
   let framed := "module keys\npub proc choose(x:word, r?:word) ok(=,r) err(=)\n  r = x"
-  discard <| IO.ofExcept (Grammar.recognize grammar "program" "named file" framed .logical)
+  for source in ["module scope","import scope as `my-scope`",framed,"codes Tags\n  module fake\n" ++ framed] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "program" "named file" source .logical)
   for source in ["p.stamp += 1","xs[i].counter +%= 1"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "update" source .logical)
   for invalid in ["out === 1","xs[i] &&= true"] do

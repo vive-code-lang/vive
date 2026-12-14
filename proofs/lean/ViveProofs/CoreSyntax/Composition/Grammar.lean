@@ -62,30 +62,31 @@ private theorem plain_iff : Plain c r (ctx := ctx) (path := path) ps ↔
 
 def Derivation (ps : List Part) :=
   Plain c r (ctx := ctx) (path := path) ps ∨
-    match afterTrivia path ps with
-    | [] => False
-    | hd::rest => ∃ ts chunks, Lexed sg path hd.text ts "module-header" ∧
-        Each (Emits sg r.rules ctx path) rest chunks ∧
-        Derives (syntaxOf sg) (vocabulary c r ctx path) (ref "logical-program") chunks.flatten ∧
-        Derives (syntaxOf sg) (vocabulary c r ctx path) (ref "program") (ts.map Sum.inl ++ chunks.flatten)
+    match moduleParts ps with
+    | (_,[]) => False
+    | (pre,hd::rest) => ∃ left ts right, Each (Emits sg r.rules ctx path) pre left ∧
+        Lexed sg path hd.text ts "module-header" ∧ Each (Emits sg r.rules ctx path) rest right ∧
+        Derives (syntaxOf sg) (vocabulary c r ctx path) (ref "program")
+          (left.flatten ++ (ts.map Sum.inl ++ right.flatten))
 
 include env in
 theorem derivation_iff : Derivation c r (ctx := ctx) (path := path) ps ↔ Cover sg r.rules ctx path ps := by
   unfold Derivation Cover
   apply or_congr (plain_iff c env r)
-  cases afterTrivia path ps with
-  | nil => rfl
-  | cons hd rest =>
-    constructor
-    · rintro ⟨ts,chunks,start,orig,body,_⟩
-      exact ⟨lexed_iff.mp ⟨ts,start⟩, (plain_iff c env r).mp ⟨chunks,orig,env.root _ body⟩⟩
-    · rintro ⟨heading,ok,first⟩
-      obtain ⟨ts,lex⟩ := lexed_iff.mpr heading
-      obtain ⟨chunks,orig,_,full⟩ := build c env r ok
-      have body := Derives.ref env.outer (full first)
-      refine ⟨ts,chunks,lex,orig,body,?_⟩
-      obtain ⟨_,_,_,_,_,_,_,_,d,_⟩ := lex
-      exact env.named _ (.seq (embed d _) body)
+  rcases moduleParts ps with ⟨pre,_|⟨hd,rest⟩⟩
+  · rfl
+  constructor
+  · rintro ⟨left,ts,right,before,lex,after,_⟩
+    refine ⟨?_,lexed_iff.mp ⟨ts,lex⟩,?_⟩
+    · exact fun p m => let ⟨_,_,h⟩ := before.left m; h.origin
+    · exact fun p m => let ⟨_,_,h⟩ := after.left m; h.origin
+  · rintro ⟨prefix_,heading,suffix_⟩
+    obtain ⟨left,before,first,_⟩ := build c env r prefix_
+    obtain ⟨ts,lex⟩ := lexed_iff.mpr heading
+    obtain ⟨right,after,last,_⟩ := build c env r suffix_
+    refine ⟨left,ts,right,before,lex,after,?_⟩
+    obtain ⟨_,_,_,_,_,_,_,_,d,_⟩ := lex
+    exact env.named _ (.seq first (.seq (embed d _) last))
 
 def Document (path text : String) (ctx : Context := {}) :=
   ∃ view, Vive.Source.Comments.read path text = .ok view ∧

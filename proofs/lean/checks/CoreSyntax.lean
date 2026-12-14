@@ -294,6 +294,7 @@ family Bind prefix
 instantiate Bind lookup"
   discard <| IO.ofExcept (pair.read "method family" binding)
   discard <| IO.ofExcept (pair.prepare "method family" binding)
+  discard <| IO.ofExcept (pair.readModule "named after catalog" ("codes Tags\n  module fake\n" ++ binding))
   if (pair.read "two modules" ("module extra\n" ++ binding)).isOk then
     throw <| IO.userError "a second module header cannot open another declaration interval"
   if (pair.read "unbound method" (binding.replace "{prefix}<word>" "{other}<word>")).isOk then

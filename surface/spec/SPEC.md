@@ -6952,8 +6952,12 @@ A caller must be able to check a call using the declaration that the defining mo
 **S-MODULE-001 through S-MODULE-005 - Qualified modules and forwarding.**
 An ordinary import binds names throughout its file. In a standalone
 program, named modules resolve under the entry directory. A quoted
-path resolves relative to the file containing that import. An explicit
-module header must agree with a named import. Packages use their
+path resolves relative to the file containing that import. A file can
+declare its module once on any top-level line. A file containing just
+the header is also valid. An indented catalog entry named `module` remains
+data. A named import must agree with the header if one is present.
+Module names and import qualifiers accept keywords and backtick-quoted
+names, as in `` import scope as `my-scope` ``. Packages use their
 [manifest bindings](../../core/spec/SPEC.md#package-contracts).
 
 | Declaration | Where the loader looks | Names available in this file |

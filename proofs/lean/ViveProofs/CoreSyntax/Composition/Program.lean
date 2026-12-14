@@ -3,9 +3,9 @@ import ViveProofs.CoreSyntax.Composition.Forms
 import ViveProofs.CoreSyntax.Composition.Partition
 import ViveProofs.CoreSyntax.Comments.Text
 
-/-! A composition has at least one declaration. Every interval
-    contains a Surface logical program, a physical form, or only
-    Surface trivia. A pure Surface program retains its own profile. -/
+/-! A composition has a module header or at least one declaration.
+    Other intervals contain a Surface logical program, a physical form
+    or Surface trivia. A pure Surface program retains its own profile. -/
 namespace ViveProofs.CoreSyntax.Composition
 open Grammar (Rules Closed Sentence)
 open Ebnf (Reference)
@@ -71,24 +71,33 @@ def Declaration (sg cg : Rules) (ctx : Context) (path : String) :=
 def declaration (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :
     DecidablePred (Declaration sg r.rules ctx path) := memberOf c path (physical c r ctx path)
 
-/-- A module header may follow trivia. Subsequent intervals must
-    contain at least one declaration and cannot introduce another header. -/
-def afterTrivia (path : String) (ps : List Part) :=
-  ps.dropWhile (fun p => decide (Trivia path p.text))
+/-- Partition only at a top-level module directive. An indented
+    catalog entry belongs to its enclosing declaration. -/
+def moduleParts (ps : List Part) :=
+  match ps.findIdx? (fun p => (words false p.head).head? == some "module") with
+  | none => (ps,[])
+  | some i => (ps.take i,ps.drop i)
+
+theorem moduleParts_covers (ps : List Part) : (moduleParts ps).1 ++ (moduleParts ps).2 = ps := by
+  unfold moduleParts
+  split <;> simp
 
 def Cover (sg cg : Rules) (ctx : Context) (path : String) (ps : List Part) :=
-  Contains path (Declaration sg cg ctx path) ps ∨
-    match afterTrivia path ps with
-    | [] => False
-    | hd::rest => Sentence sg "module-header" path hd.text ∧ Contains path (Declaration sg cg ctx path) rest
+  let decl := Declaration sg cg ctx path
+  Contains path decl ps ∨
+    match moduleParts ps with
+    | (_,[]) => False
+    | (pre,hd::rest) => Intervals path decl pre ∧ Sentence sg "module-header" path hd.text ∧
+        Intervals path decl rest
 
 def cover (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) (ps : List Part) :
     Decidable (Cover sg r.rules ctx path ps) := by
   letI := declaration c r ctx path
   unfold Cover
+  dsimp only
   split
   · infer_instance
-  · rename_i hd rest _
+  · rename_i pre hd rest _
     letI := sentence c "module-header" path hd.text .logical
     infer_instance
 

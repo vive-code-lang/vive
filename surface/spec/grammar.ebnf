@@ -1,6 +1,6 @@
 (* Surface 1.0. The shared rules specify typing, ownership and execution. *)
-program = [ module-header ], logical-program ;
-module-header = "module", path, NEWLINE ;
+program = logical-program | { logical-declaration }, module-header, { logical-declaration } ;
+module-header = "module", place-path, NEWLINE ;
 reserved-word = "module" | "import" | "pub" | "domain" | "resource" | "type"
               | "record" | "interface" | "impl" | "const" | "view" | "edit" | "take"
               | "using" | "return" | "if" | "else" | "while" | "for" | "parallel" | "in"
@@ -23,7 +23,7 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 (* Imported aliases and namespace names can be contextual words such as take and view. *)
 import-member = CORE-NAME, [ "as", CORE-NAME ] ;
-import-source = ( path | STRING ), [ "as", IDENT ] ;
+import-source = ( place-path | STRING ), [ "as", CORE-NAME ] ;
 (* A selection can continue across lines inside its parentheses. *)
 import-members = "(", import-member, { ",", import-member }, ")" ;
 import-item = import-source, [ import-members ] ;
@@ -213,7 +213,6 @@ prefix-op = "!" | "-" | "~" | "await" | "move" | "edit" | "&" ;
 atom = INT | FLOAT | "true" | "false" ;
 infix-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">=" | numeric-op ;
 numeric-op = "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" ;
-path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT, STRING and BYTE-STRING are lexical classes defined by S-LEX-001. *)
 
 (* S-FRAME-001. CORE-NAME is a physical symbol. Backticks quote one symbol.
