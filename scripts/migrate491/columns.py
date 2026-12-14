@@ -110,23 +110,27 @@ class Catalogs:
         return role
 
     def emit(self):
-        for (src, _), (form, groups) in self.loops.items():
+        books = {}
+        for src, pos in sorted(self.loops, key=lambda site: site[1]):
+            form, groups = self.loops[src, pos]
             for (match, labels), roles in groups.items():
-                _dispatch(src, form, match, labels, roles, self.taken, len(groups) == 1)
+                _dispatch(src, form, match, labels, roles, self.taken, books, len(groups) == 1)
 
 
-def _dispatch(src, form, match, labels, roles, taken, single):
+def _dispatch(src, form, match, labels, roles, taken, books, single):
     header = src.tokens[form["selector"]]
     body = src.tokens[form["first"]:form["stop"]]
     first = next((t for t in body if t.line > header.line), None)
     if first is None:
         src.review(header.start, "Pass a catalog alongside each selected row")
         return
-    enum = fresh(taken, "CatalogNames")
-    start_line = src.template_lines.get(header.line) or next(
-        t.line for t in reversed(src.tokens[:form["selector"]]) if t.column == 1)
-    at = src.offset(start_line)
-    src.replace(at, at, f"codes {enum} = {' '.join(labels)}\n", order=-4)
+    enum = books.get((src, labels))
+    if enum is None:
+        enum = books[src, labels] = fresh(taken, "CatalogNames")
+        start_line = src.template_lines.get(header.line) or next(
+            t.line for t in reversed(src.tokens[:form["selector"]]) if t.column == 1)
+        at = src.offset(start_line)
+        src.replace(at, at, f"codes {enum} = {' '.join(labels)}\n", order=-4)
     pad = " " * (first.column - 1)
     start, end = src.offset(first.line), body[-1].end
     # Raw assembly after a static binding has no tokens. Keep its uses

@@ -414,7 +414,7 @@ def _member_sites(src, sites, families, capture, catalogs):
                 continue
         yield site, pos, caller, name, selected, uses
 
-    for (loop, pattern), reads in patterns.items():
+    for (loop, pattern), reads in sorted(patterns.items()):
         inherited, overrides = set(), defaultdict(set)
         cells = []
         for _, _, _, name, selected, uses in reads:

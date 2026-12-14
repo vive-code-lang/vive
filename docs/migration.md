@@ -168,15 +168,17 @@ uses the [east caller’s](../tests/migration/east.vive491) `PortA` and the
 provider’s private `PortB`. The [west caller](../tests/migration/west.vive491)
 supplies `PortB`. Migration passes each replacement as a separate input
 that defaults to the provider’s name. For a fixed list, an extra column
-selects the input for each row. When callers choose the rows, a private
-catalog identifies each choice. Here `Port{lane}` and `Link{lane}` share
-one key, so a single `static if` and `static else` select the one-line
-worker for `A` or `B`. Longer bodies and larger catalogs use a loop over
-the matching inputs. The [client](../tests/migration/selected_catalogs.vive491)
-keeps each caller’s row order and offsets. The rows remain the second input,
-so a new caller can write `instantiate Status(extra, [B 3, A 4])` and
-use the provider’s catalogs. To support another key, add it to the
-generated catalog and extend the branches or the matching list.
+selects the input for each row. When callers choose the rows, migration
+declares a private catalog of keys before its first use. Selections with
+the same keys in one file share that catalog. Here `Port{lane}` and
+`Link{lane}` share one key, so a single `static if` and `static else`
+select the one-line worker for `A` or `B`. Longer bodies and larger
+catalogs use a loop over the matching inputs. The
+[client](../tests/migration/selected_catalogs.vive491) keeps each
+caller’s row order and offsets. The rows remain the second input, so a
+new caller can write `instantiate Status(extra, [B 3, A 4])` and use
+the provider’s catalogs. To add a key, extend the generated catalog
+and the branches or matching lists that use it.
 
 Both callers import [fee codes](../tests/migration/fees.vive491).
 East opens `Billing` with `types Billing: *`. The variant
