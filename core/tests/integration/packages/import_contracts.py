@@ -710,6 +710,7 @@ pub family Make name
         "  static for tag i in `Keys`\n    pub fn {tag}():word => i\n",
         "  static for book in [`Keys`]\n    static for tag i in book\n      pub fn {tag}():word => i\n",
         "  pub record {name} data:u8[`Keys`::Key] derive copy forget\n",
+        "  pub codes {name} columns n:u8<`Keys`.mask>\n    One Key\n",
     ):
         recipe = shadowed + decl
         old = capture(recipe)["templates"]

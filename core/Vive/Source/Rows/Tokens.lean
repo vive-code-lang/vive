@@ -5,6 +5,27 @@ import Vive.Surface.Frame.Logical.Rows
 namespace Vive.Source.Rows
 open Surface
 
+private def advance (s : Substring) (pos : Nat × Nat) :=
+  s.foldl (fun (line,col) c => if c == '\n' then (line+1,1) else (line,col+1)) pos
+
+/-- The raw reader keeps nested type arguments and their whitespace in
+    one word. Recover each site before binding its constituents. -/
+@[specialize] def foldWords [Monad m] (row : Row) (words : List String) (grouped : Bool)
+    (initial : α) (step : α → Nat → Nat → Nat → String → m α) : m α := do
+  let mut rest := row.slice
+  let mut pos := (row.number,1)
+  let mut out := initial
+  let mut i := 0
+  for word in words do
+    let next := rest.trimLeft
+    pos := if grouped then advance {rest with stopPos := next.startPos} pos
+      else (pos.1,pos.2 + (next.startPos.byteIdx - rest.startPos.byteIdx))
+    out ← step out i pos.1 pos.2 word
+    pos := if grouped then advance word.toSubstring pos else (pos.1,pos.2+word.length)
+    rest := next.drop word.length
+    i := i+1
+  return out
+
 /-- Stop at the first exposed line break outside parentheses. The lexer
     consumes complete comments and quoted paths, including embedded punctuation. -/
 def rowTokens (path source : String) (pos line column depth : Nat) (out : Array Token) :

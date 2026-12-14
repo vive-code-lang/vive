@@ -4191,8 +4191,9 @@ the selected labels under `fieldGroups`. Reordering those labels
 changes which field a positional argument initializes.
 In a declaration family with `Keys=Alt`, the size in
 `` data:u8[`Keys`::Count] `` still comes from the private `Keys`.
-The report preserves that choice when other parts of the heading
-use interpolation.
+The same rule holds for `` u8<`Keys`> ``, `` ..`Keys`:u8 `` and
+`` (..`Keys`.text) ``. The report preserves each literal selection
+when other parts of the declaration use interpolation.
 The family or contributing fragment reports selected byte literals
 under `byteSplices`. Changing a private cell used in `(Ink::Start.text)`
 can duplicate another generated lookup key even if its length stays

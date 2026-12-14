@@ -10,7 +10,7 @@ import Vive.Core.Syntax.Alternatives
     Staged projection and body admission use the same reader. -/
 namespace Vive.Source.Headers
 open Surface hiding Cursor
-open Rows (Cursor Row)
+open Rows (Cursor Row foldWords)
 
 /-- Attach an initializer to its field group, whether adjacent or spaced. -/
 private def initializedFields (words : List String) (ty? : Option String) : List String :=
@@ -117,9 +117,10 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
   let mut first := true
   for word in words do
     if spread word then
-      let name := spreadName word
-      let suffix := word.drop (2 + name.length)
-      unless Frame.Codes.familyName name && suffix.length > 1 do line.problem "expected ..Collection:Type"
+      let raw := spreadName word
+      let name := labelPath raw
+      let suffix := word.drop (2 + raw.length)
+      unless Frame.Codes.familyName name true && suffix.length > 1 do line.problem "expected ..Collection:Type"
       let pending ← get
       let codes := pending.head?.join.getD codes
       set pending.tail
@@ -154,27 +155,6 @@ private def variantBody (line : Line) (words : List String) (defaultType : Optio
     return tag :: (← fieldGroup line payload defaultType codes)
   return "=" :: List.intercalate ["|"] arms
 
-private def advance (s : Substring) (pos : Nat × Nat) :=
-  s.foldl (fun (line,col) c => if c == '\n' then (line+1,1) else (line,col+1)) pos
-
-/-- The raw reader keeps nested type arguments and their whitespace in
-    one word. Recover each site before binding its constituents. -/
-@[specialize] private def foldWords [Monad m] (row : Row) (words : List String) (grouped : Bool)
-    (initial : α) (step : α → Nat → Nat → Nat → String → m α) : m α := do
-  let mut rest := row.slice
-  let mut pos := (row.number,1)
-  let mut out := initial
-  let mut i := 0
-  for word in words do
-    let next := rest.trimLeft
-    pos := if grouped then advance {rest with stopPos := next.startPos} pos
-      else (pos.1,pos.2 + (next.startPos.byteIdx - rest.startPos.byteIdx))
-    out ← step out i pos.1 pos.2 word
-    pos := if grouped then advance word.toSubstring pos else (pos.1,pos.2+word.length)
-    rest := next.drop word.length
-    i := i+1
-  return out
-
 def wordTokens (row : Row) (words : List String) (grouped := false) : Array Token := Id.run do
   foldWords row words grouped #[] fun out _ line col word =>
     pure (out.push ((Site.atPosition line col).token word))
@@ -208,7 +188,7 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
   let some route := route? | return (words,[])
   let (_,result,sources) ← foldWords row words grouped ("",[],[]) fun (previous,out,sources) i line col w => do
     let sources := if spread w then
-        spread? (Site.atPosition line (col+2)) (spreadName w) :: sources
+        spread? (Site.atPosition line (col+2)) (labelPath (spreadName w)) :: sources
       else sources
     let rhs := (kind == "type" && previous == "=") ||
       (kind != "proc" && previous == "anchored" && !w.contains ':')

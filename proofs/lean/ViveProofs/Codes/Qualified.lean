@@ -75,8 +75,14 @@ theorem FamilyName.simple (h : Name s) : FamilyName s := by
   have plain : '.' ∉ s.toList := h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
   exact ⟨[s],.last plain,by simpa⟩
 
-private theorem excludes (xs : Text.Delimited '.' cs parts) (valid : ∀ x ∈ parts, Name x)
-    (no : ¬Grammar.Lexical.Subsequent c false) (dot : c ≠ '.') : c ∉ cs := by
+theorem FamilyName.hyphen (h : FamilyName s allow) : FamilyName s true := by
+  cases allow
+  · obtain ⟨xs,path,names⟩ := h
+    exact ⟨xs,path,fun x hx => Grammar.Lexer.name_hyphen (names x hx)⟩
+  · exact h
+
+private theorem excludes (xs : Text.Delimited '.' cs parts) (valid : ∀ x ∈ parts, Name x allow)
+    (no : ¬Grammar.Lexical.Subsequent c allow) (dot : c ≠ '.') : c ∉ cs := by
   induction xs with
   | last _ => exact (valid _ (List.mem_cons_self ..)).excludes no
   | more _ _ ih =>
@@ -84,19 +90,25 @@ private theorem excludes (xs : Text.Delimited '.' cs parts) (valid : ∀ x ∈ p
     have rest := ih (fun n m => valid n (List.mem_cons_of_mem _ m))
     simpa [dot] using And.intro first rest
 
-theorem FamilyName.excludes (h : FamilyName s)
-    (no : ¬Grammar.Lexical.Subsequent c false) (dot : c ≠ '.') : c ∉ s.toList := by
+theorem FamilyName.excludes (h : FamilyName s allow)
+    (no : ¬Grammar.Lexical.Subsequent c allow) (dot : c ≠ '.') : c ∉ s.toList := by
   obtain ⟨_,xs,valid⟩ := h
   exact ViveProofs.Codes.excludes xs valid no dot
 
-theorem FamilyName.plain (h : FamilyName s) : ':' ∉ s.toList :=
-  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+theorem FamilyName.plain (h : FamilyName s allow) : ':' ∉ s.toList :=
+  h.hyphen.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+
+theorem FamilyName.labelPath (h : FamilyName s allow) : Vive.Source.labelPath s = s := by
+  have bare : ¬s.contains '`' := by
+    rw [Text.contains_iff]
+    exact h.hyphen.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+  simp [Vive.Source.labelPath,bare]
 
 theorem FamilyName.unquoted (h : FamilyName s) : '"' ∉ s.toList :=
   h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
 
-theorem FamilyName.line (h : FamilyName s) : '\n' ∉ s.toList :=
-  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+theorem FamilyName.line (h : FamilyName s allow) : '\n' ∉ s.toList :=
+  h.hyphen.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
 
 theorem FamilyName.first (h : FamilyName s) :
     ∃ c cs, s.toList = c::cs ∧ Grammar.Lexical.Initial c := by
@@ -164,18 +176,12 @@ theorem split (a b : String) (left : ':' ∉ a.toList) (right : ':' ∉ b.toList
   rw [end_ last right]
   rfl
 
-theorem parts {family member : String} (a : FamilyName family) (b : ':' ∉ member.toList) :
+theorem parts {family member : String} (a : FamilyName family allow) (b : ':' ∉ member.toList) :
     Codes.parts? (family ++ "::" ++ member) = some (family,member) := by
   have colon : (family ++ "::" ++ member).contains ':' := (Text.contains_iff ..).mpr (by simp)
-  have bare : ¬family.contains '`' := by
-    rw [Text.contains_iff]
-    exact a.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
-  have valid : Codes.familyName family true := (familyName_iff _ true).mpr (by
-    obtain ⟨xs,path,names⟩ := a
-    exact ⟨xs,path,fun x hx => Grammar.Lexer.name_hyphen (names x hx)⟩)
-  simp [Codes.parts?,Vive.Source.labelPath,colon,split _ _ a.plain b,bare,valid,guard]
+  simp [Codes.parts?,a.labelPath,colon,split _ _ a.plain b,(familyName_iff _ true).mpr a.hyphen,guard]
 
-theorem joined {family member : String} (a : FamilyName family) (b : Name member) :
+theorem joined {family member : String} (a : FamilyName family allow) (b : Name member) :
     CodeLabel.joined? (family ++ "::" ++ member) codes = some ⟨family,member,0,.ordinal⟩ := by
   have bare : '.' ∉ member.toList := b.excludes (by
     unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial

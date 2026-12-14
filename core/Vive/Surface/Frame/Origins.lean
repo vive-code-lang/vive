@@ -99,7 +99,7 @@ inductive RowRole where
   | operand (qualifier : Substitution.Qualifier) (label? : Option Nat)
   | joined (args : ArgumentRows)
   /-- Catalog operands keep their suppliers when projection rewrites a row. -/
-  | columns (owners : Thunk (Except String ColumnOrigins))
+  | columns (owners : Thunk ColumnOrigins)
   deriving Inhabited
 
 def RowRole.isHead (role : RowRole) := role matches .head _

@@ -222,7 +222,7 @@ private theorem pieces {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known :
 private theorem rewritten {scope : Vive.Surface.Frame.FamilyColumns.Scope} (known : Books scope.codes)
     (h : Parser.Family.Projection.Rewritten scope a b)
     (src : Single a.text) : Single b.text := by
-  rcases h with rfl | ⟨_,⟨_,_,joined⟩,rfl⟩
+  rcases h with rfl | ⟨_,joined,rfl⟩
   · exact src
   · exact Single.append (by decide) ((pieces known (words src) joined).join (by decide))
 

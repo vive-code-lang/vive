@@ -345,7 +345,7 @@ def spliceRow (scope : FamilyColumns.Scope) (path : String) (row : ExpandedRow) 
   unless row.text.contains '.' && row.text.contains '(' do return row
   let words := Source.tokens row.text
   let role := FamilyColumns.single row
-  let sites ← FamilyColumns.pieces row role
+  let sites := FamilyColumns.pieces row role
   match splicePieces scope sites false words with
   | .ok pieces =>
     if pieces == words then return row

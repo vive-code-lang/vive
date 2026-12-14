@@ -3155,6 +3155,13 @@ supply a quoted piece such as `reason` in `("transfer " reason " failed")`.
 Each piece has the ordinary byte-literal escaping rules, so a `\x` escape
 takes both digits from its own quoted literal.
 
+Catalog paths in column types, field groups and byte cells accept protected
+components, as in `` u8<`my-data`.Flags.mask> `` and `` ..`my-data`.Keys:u8 ``.
+In a template, quoting the first component keeps it literal when a bare
+input has the same name. A byte cell such as
+`` (`Keys`::Start.text ..Keys.text) `` can therefore join bytes from
+the defining file and the caller in the order written.
+
 In a `static codes` row, write `..Family.field` inside the parentheses
 to insert all the byte values in that column. The source family must
 be visible to a static loop at this declaration, and `field` must have

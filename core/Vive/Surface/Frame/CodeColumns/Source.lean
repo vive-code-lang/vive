@@ -44,6 +44,14 @@ def splitCell (source : String) : List String :=
   if value.isEmpty || value.startsWith ":" then [source]
   else [name ++ ":", value]
 
+/-- A column default or labeled override can precede a selector in
+    the same word. Locate the catalog without splitting its name. -/
+def operand? (word : String) : Option (Nat × String × String) := do
+  guard (word.contains ':')
+  let [head,key] := word.splitOn "::" | none
+  let family := (head.toSubstring.takeRightWhile fun c => c != '=' && c != ':').toString
+  return (head.length - family.length,family,key)
+
 /-- A required column consumes its positional cell. A defaulted column
     consumes a labeled override at that position or supplies its default. -/
 structure CellInput where

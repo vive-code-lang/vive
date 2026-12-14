@@ -60,7 +60,7 @@ theorem rendered {label token name : String}
 
 def Joined (codes : Codes) (label token : String) :=
   ∃ family field group attrs d, (label = family ++ "." ++ field ∧ '.' ∉ field.toList) ∧
-    codes.group? family = some group ∧ group.attributes = some attrs ∧
+    codes.group? (Vive.Source.labelPath family) = some group ∧ group.attributes = some attrs ∧
     Vive.Surface.Frame.CodeColumns.readAttributes attrs = .ok d ∧
     Rendered attrs d (d.header.words[1]! ++ "." ++ field) token
 
@@ -177,20 +177,18 @@ theorem pieces {inside : Bool} (h : splicePieces codes sites inside xs = .ok ys)
 
 def Rewritten (scope : FamilyColumns.Scope) (before after_ : ExpandedRow) :=
   after_ = before ∨ ∃ words,
-    (∃ sites, FamilyColumns.pieces before (FamilyColumns.single before) = .ok sites ∧
-      Pieces scope sites false (Vive.Source.tokens before.text) words) ∧
+    Pieces scope (FamilyColumns.pieces before (FamilyColumns.single before)) false (Vive.Source.tokens before.text) words ∧
     after_ = ⟨"  " ++ String.intercalate " " words,{number:=before.origin.number,role:=Vive.Surface.Frame.FamilyColumns.single before}⟩
 
 theorem rewritten (h : spliceRow scope path row = .ok result) : Rewritten scope row result := by
   unfold spliceRow at h
   split at h
   · simp only [pure_bind] at h
-    obtain ⟨sites,read,h⟩ := bind_ok h
     split at h <;> try contradiction
     rename_i words made
     split at h
     · cases h; exact .inl rfl
-    · cases h; exact .inr ⟨_,⟨sites,read,pieces made⟩,rfl⟩
+    · cases h; exact .inr ⟨_,pieces made,rfl⟩
   · cases h; exact .inl rfl
 
 def ByteCell (j : Nat) (row : Vive.Source.Line) (data : List UInt8) :=

@@ -2348,6 +2348,10 @@ static codes Output columns path:bytes
 The paths are `"results/summary.csv"` and `"backup.csv"`. Include any separators
 in the pieces you collect. You can read the column from a visible catalog
 in an imported file or compiled package.
+If the import is named `file-parts`, write
+`` ..`file-parts`.Part.text `` or `` `file-parts`.Part::extension.text ``.
+Use the same catalog path in a column type such as `` u8<`file-parts`.Part> ``
+or a group of fields such as `` ..`file-parts`.Part:u8 ``.
 
 Use a plain list of codes if you only need the member spellings.
 `nameof(Task i)` reads the name at index `i`.

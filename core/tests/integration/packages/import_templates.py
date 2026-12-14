@@ -580,12 +580,13 @@ fragment Pair(syntax Source, syntax Letter)
   static for book in [Ink]
     static for {book} in [Source]
       (Red Blue) (.. ..Glyph.text Letter::Mark.text) book::Red {book}::Blue
-      Solo (Letter::Mark.text ..Glyph.text) book::Red {book}::Blue
+      Solo (Letter::Mark.text `Glyph`::Mark.text ..`Glyph`.text) book::Red {book}::Blue
 pub family Swatch Name Book Letter
   variant Kind = Low | High derive copy forget
-  pub codes Name columns left:u8<Ink>=.. right:u8<Book> first:u8=Ink::Red next:u8=Book::Red kind:u8<Kind>
+  pub record Legend ..`Glyph`:u8 derive copy forget
+  pub codes Name columns left:u8<`Ink`>=.. right:u8<Book> first:u8=Ink::Red next:u8=Book::Red kind:u8<`Kind`>
     (Red Blue) Blue High
-  pub static codes Pairs columns text:bytes source:u8 arg:u8
+  pub static codes Pairs columns text:bytes source:u8 arg:u8 empty:u8=`Ink`::[]
     expand Pair(Book, Letter)
 """
     lib = package(work, "palette", source)
@@ -599,6 +600,8 @@ static for (name,l,r,a,b,k) in Shade
 pub fn selected() -> size runtime staticValue pair spelling:word
   colors := Pairs::Red.source * 100 + Pairs::Blue.arg
   guard Pairs::Solo.source * 100 + Pairs::Solo.arg == colors
+  guard sizeof<Legend>() == 2 && Pairs::Solo.text[2] == 97
+  guard Pairs::Solo.text[3] == Pairs::Blue.text[4] && Pairs::Solo.empty == 0
   letters := Pairs::Red.text.len * 100 + Pairs::Blue.text[4]
   return sizeof<u8[Shade::Blue.left]>(), Shade::Red.next, cost_Blue()?, colors, letters
 """, lib.name)

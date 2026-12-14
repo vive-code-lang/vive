@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Logical.Header
+import Vive.Source.Rows.Tokens
 import Vive.Surface.Frame.Family.Lookup
 import Vive.Surface.Frame.CodeColumns.Cells
 
@@ -21,36 +21,33 @@ def Scope.reader (s : Scope) (site : Option ModuleSite) : String → Option Code
 
 /-- Projection consumes byte pieces first. Leave the scalar ranges in
     order for the catalog reader, including grouped cells and defaults. -/
-private def names (row : ExpandedRow) : Except String (Array (Nat × Nat) × Array (String × String × Nat)) := do
+private def names (row : ExpandedRow) : Array (Nat × Nat) × Array (String × String × Nat) := Id.run do
   unless row.text.contains ':' || row.text.contains '.' do return (#[],#[])
-  let ts ← lex (row.origin.file.getD "") row.text row.origin.number
-  let mut out := #[]
-  let mut bytes := #[]
-  for i in [:ts.size] do
-    if i > 0 && [".","::"].contains ts[i-1]!.text then continue
-    let (name,n) := Logical.signatureAt ts i
-    if i > 0 && ts[i-1]!.text == ".." && ts[i-1]!.endColumn == name.column then
-      if let some (family,_) := Identifier.qualified name.text then
-        bytes := bytes.push (".." ++ name.text,family,name.column)
-      continue
-    let annotation := i >= 3 && ts[i-1]!.text == "<" && ts[i-3]!.text == ":"
-    let j := i+n+1
-    unless annotation || ts[j]?.any (·.text == "::") do continue
-    if !annotation && ts[j+2]?.any (·.text == ".") && ts[j+3]?.any (·.text != "mask") then
-      let word := name.text ++ "::" ++ ts[j+1]!.text ++ "." ++ ts[j+3]!.text
-      bytes := bytes.push (word,name.text,name.column)
-      continue
-    out := out.push (ts[i]!.column,ts[j-1]!.endColumn)
-  return (out,bytes)
+  let src : Source.Rows.Row := ⟨row.origin.number,row.text.toSubstring⟩
+  Source.Rows.foldWords src (Source.tokens row.text) false (#[],#[]) fun (ranges,bytes) _ _ col word => do
+    if word.contains '"' then return (ranges,bytes)
+    if word.startsWith ".." then
+      let some (family,_) := Identifier.qualified (word.drop 2) | return (ranges,bytes)
+      return (ranges,bytes.push (word,Source.labelPath family,col+2))
+    let mut ranges := ranges
+    if word.contains '<' then
+      let start := (word.takeWhile (· != '<')).length + 1
+      let role := (word.drop start).takeWhile (· != '>')
+      ranges := ranges.push (col+start,col+start+role.length)
+    let some (offset,family,key) := CodeColumns.operand? word | return (ranges,bytes)
+    let start := col + offset
+    if (Identifier.qualified key).any (·.2 != "mask") then
+      return (ranges,bytes.push (word,Source.labelPath family,start))
+    return (ranges.push (start,start+family.length),bytes)
 
 /-- Grouping, sorting and header publication preserve operand
     order but can change all the columns and the diagnostic site. -/
 def sources (rows : List ExpandedRow) (owner? : ExpandedRow → Nat → Option ModuleSite) : RowRole :=
-  if !rows.any (fun r => r.text.contains ':' || r.text.contains '.') then .source else .columns (Thunk.mk fun _ => do
+  if !rows.any (fun r => r.text.contains ':' || r.text.contains '.') then .source else .columns (Thunk.mk fun _ => Id.run do
     let mut numbers := #[]
     let mut pieces := #[]
     for row in rows do
-      let (ranges,bytes) ← names row
+      let (ranges,bytes) := names row
       for (col,_) in ranges do numbers := numbers.push (owner? row col)
       for (word,book,col) in bytes do pieces := pieces.push (ByteOperand.mk word book (owner? row col))
     return {numbers,pieces})
@@ -59,10 +56,10 @@ def single (r : ExpandedRow) :=
   if r.origin.role matches .columns _ then r.origin.role
   else sources [r] fun row col => row.origin.owner? col
 
-def pieces (r : ExpandedRow) (role : RowRole) : Except String (List ByteOperand) := do
+def pieces (r : ExpandedRow) (role : RowRole) : List ByteOperand := Id.run do
   if r.origin.file.isNone && !(r.origin.role matches .columns _) then return []
   let .columns sites := role | return []
-  return (← sites.get).pieces.toList
+  return sites.get.pieces.toList
 
 private def issuer (scope : Option ModuleSite) := scope.map fun o => (o.file,o.instance?)
 
@@ -71,19 +68,17 @@ private def issuer (scope : Option ModuleSite) := scope.map fun o => (o.file,o.i
     identifier. The ordinary reader distributes these origins through
     grouped fields, member lists and omitted defaults. -/
 private def origins (root : Option ModuleSite) (rows : Array ExpandedRow) :
-    Except String (Array (Option ModuleSite) × Array Source.Line) := do
+    Array (Option ModuleSite) × Array Source.Line := Id.run do
   let mut scopes := #[]
   let mut lines := #[]
   for row in rows do
     let mut text := ""
     let mut stop := 0
-    let recorded ← match row.origin.role with
-      | .columns sites => sites.get.map (·.numbers)
-      | _ => pure #[]
+    let recorded := match row.origin.role with | .columns sites => sites.get.numbers | _ => #[]
     let supplied := row.origin.changes.any fun e =>
       e.inserted > 0 && (e.start != 0 || e.inserted > FamilyBody.padding row.text)
     if !recorded.isEmpty || supplied || issuer row.origin.literal? != issuer root then
-      for ((col,last),i) in (← names row).1.zipIdx do
+      for ((col,last),i) in (names row).1.zipIdx do
         let owner := (recorded[i]?).getD (row.origin.owner? col)
         if issuer owner == issuer root then continue
         text := text ++ (row.text.drop stop).take (col-1-stop) ++ toString scopes.size
@@ -113,7 +108,7 @@ def resolve (d : Source.Declaration) (owner? : Nat → Nat → String → Option
 def bind (s : Scope) (d : Source.Declaration) (rows : Array ExpandedRow) :
     Except String Source.Declaration := do
   let root := rows[0]!.origin.literal?
-  let (scopes,cells) ← origins root rows
+  let (scopes,cells) := origins root rows
   let d ← CodeColumns.qualify d id
   let fields ← CodeColumns.columns d id
   let columns := ((cells[0]?.map Source.Line.words).getD []).tail.toArray.map fun field => do
@@ -124,7 +119,7 @@ def bind (s : Scope) (d : Source.Declaration) (rows : Array ExpandedRow) :
   resolve d fun i j raw => do
     let .unsigned _ := (← fields[j]?).encoding | none
     guard (raw.contains ':')
-    let name := raw.takeWhile (· != ':')
+    let name := Source.labelPath (raw.takeWhile (· != ':'))
     let index? := columns[j]?.join <|> do
       let token ← (← cells[i]?).words[j+1]?
       let [family,_] := token.splitOn "::" | none

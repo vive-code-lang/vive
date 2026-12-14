@@ -35,19 +35,19 @@ def MemberValue (codes : Codes) (f : String) (mask : Bool) (raw : String) (n : N
     else ∃ i, Codes.lookup codes f raw = some i ∧ i < 64 ∧ n = 1 <<< i
   else Codes.lookup codes f raw = some n
 
-theorem storage_name (present : (storage ty).2 = some role) : Codes.FamilyName role.1 := by
+theorem storage_name (present : (storage ty).2 = some role) : Codes.FamilyName role.1 true := by
   simp only [storage] at present
   split at present
   · rename_i width tail parts
     split at present
     · rename_i ok
-      have eq : familyRole (tail.dropRight 1) = role := Option.some.inj present
-      rw [← eq, ← Codes.familyName_iff]
+      have eq := Option.some.inj present
+      rw [← eq, ← Codes.familyName_iff _ true]
       exact (Bool.and_eq_true_iff.mp ok).2
     · contradiction
   · contradiction
 
-theorem Assign.name (x : Assign raw col) (family : col.2 = some role) : Codes.FamilyName role.1 := by
+theorem Assign.name (x : Assign raw col) (family : col.2 = some role) : Codes.FamilyName role.1 true := by
   obtain ⟨_,_,_,rfl⟩ := x
   exact storage_name family
 
@@ -55,7 +55,7 @@ theorem noDot (h : Name k) : '.' ∉ k.toList := h.excludes (by
   unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
   decide)
 
-private theorem maskLabel (family : Codes.FamilyName f) (member : Name m) :
+private theorem maskLabel (family : Codes.FamilyName f allow) (member : Name m) :
     CodeLabel.joined? (f ++ "::" ++ m ++ ".mask") = some ⟨f,m,0,.mask⟩ := by
   have suffix_ : Vive.Identifier.qualified (m ++ ".mask") = some (m,"mask") := by
     simpa [String.append_assoc] using Text.qualified_join (q:=m) (label:="mask") (by decide)
@@ -64,14 +64,14 @@ private theorem maskLabel (family : Codes.FamilyName f) (member : Name m) :
   simp [CodeLabel.joined?,parts,suffix_,CodeRead.suffix?,Codes.literalLabel member,
     (name_iff _ true).mpr (Grammar.Lexer.name_hyphen member),guard]
 
-private theorem emptyLabel (family : Codes.FamilyName f) : CodeLabel.joined? (f ++ "::[]") = none := by
+private theorem emptyLabel (family : Codes.FamilyName f allow) : CodeLabel.joined? (f ++ "::[]") = none := by
   have parts : Codes.parts? (f ++ "::[]") = some (f,"[]") := by
     simpa [String.append_assoc] using Codes.parts family (member:="[]") (by decide)
   simp [CodeLabel.joined?,parts,Text.unqualified (s:="[]") (by decide),
     show Vive.Source.labelName "[]" = "[]" by decide,
     show Vive.Identifier.valid "[]" true = false by decide,guard]
 
-theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f) :
+theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f allow) :
     Value codes tagged n ↔ MemberValue codes f mask raw n := by
   cases mask
   · obtain ⟨member,rfl⟩ := x
@@ -83,13 +83,13 @@ theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Codes.F
       have eq : (f ++ "::[]").toList = f.toList ++ [':',':','[',']'] := by simp
       have cut := Text.dropRight_of_append eq
       change (f ++ "::[]").dropRight 4 = f at cut
-      simp [Value,emptyLabel family,post,cut,MemberValue,zero]
+      simp [Value,emptyLabel family,post,cut,family.labelPath,MemberValue,zero]
     · simp only [Select,Bool.true_and,beq_iff_eq,zero,↓reduceIte] at x
       obtain ⟨member,rfl⟩ := x
       simp [Value,maskLabel family member,MemberValue,zero]
 
 /-- A family cell encodes its selected member at the declared width. -/
-theorem Select.value (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f) :
+theorem Select.value (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f allow) :
     cell codes site ⟨name,label,.unsigned w⟩ tagged = .ok out ↔
       ∃ n, MemberValue codes f mask raw n ∧ n < 2^w.bits ∧ out = toString n := by
   rw [number_iff]

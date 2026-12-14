@@ -137,7 +137,6 @@ private theorem resolved (input : Raw d.body)
 theorem bound_rows (input : Raw d.body)
     (h : Vive.Surface.Frame.FamilyColumns.bind scope d src = .ok out) : Raw out.body := by
   unfold Vive.Surface.Frame.FamilyColumns.bind at h
-  obtain ⟨⟨_,_⟩,_,h⟩ := bind_ok h
   obtain ⟨_,qual,h⟩ := bind_ok h
   obtain ⟨_,_,read⟩ := bind_ok h
   exact resolved (qualify_rows input qual) read

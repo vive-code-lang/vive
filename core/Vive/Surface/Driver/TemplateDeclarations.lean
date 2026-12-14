@@ -216,10 +216,10 @@ private def projectedFields? (source : Array String) (site : Nat) (s : Substring
       deferred := true
       let storage := (resolve width).getD "word"
       field := field.dropRight ty.length ++ storage ++ ty.drop width.length
-    if key.contains '{' then
+    if key.contains '{' || key.contains '`' then
       let role := key.dropWhile (· != '<')
       let name := (Frame.CodeColumns.familyRole ((role.drop 1).dropRight 1)).1
-      if name.contains '{' && (keys.contains name || !Identifier.valid (Frame.Family.unbraced name)) then
+      if name.contains '`' || (name.contains '{' && (keys.contains name || !Identifier.valid (Frame.Family.unbraced name))) then
         deferred := true
         field := field.takeWhile (· != '<') ++ role
     let raw := value?.elim field fun v => field ++ "=" ++ if keys.contains v then "{" ++ v ++ "}" else v
@@ -386,7 +386,7 @@ def projectedCells (fields : List String) (keys : Frame.Substitution.Bindings) (
   let rows := Frame.CodeColumns.complete (Frame.CodeColumns.annotate #[schema,row])
   let groups := rows[0]!.words.tail.map fun field =>
     let ty := (field.dropWhile (· != ':')).drop 1
-    if ty.contains '{' then some (Frame.CodeColumns.familyRole (((ty.dropWhile (· != '<')).drop 1).dropRight 1)) else
+    if ty.contains '{' || ty.contains '`' then some (Frame.CodeColumns.familyRole (((ty.dropWhile (· != '<')).drop 1).dropRight 1)) else
     (Frame.CodeColumns.storage ty).2
   let mut terms := []
   for data in rows.extract 1 rows.size do

@@ -28,7 +28,7 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
     let some group := codes.group? key.family | throw s!"unknown code '{raw}'"
     return ← group.value key.family key.member (key.read == .mask)
   if raw.endsWith "::[]" then
-    let family := raw.dropRight 4
+    let family := Source.labelPath (raw.dropRight 4)
     unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
     return 0
   match integerConstant? raw with
@@ -104,7 +104,7 @@ def columnToken (group : CodeGroup) (attrs : CodeGroup.Attributes) (d : Declarat
 
 def joinedColumn (codes : Codes) (label : String) : Except String String := do
   let some (family,field) := Identifier.qualified label | throw "expected ..Family.column in a byte cell"
-  let some group := codes.group? family | throw s!"unknown code family '{family}'"
+  let some group := codes.group? (Source.labelPath family) | throw s!"unknown code family '{family}'"
   let some attrs := group.attributes | throw s!"expected a bytes column '{label}'"
   let d ← readAttributes attrs
   columnToken group attrs d (d.header.words[1]! ++ "." ++ field) label
