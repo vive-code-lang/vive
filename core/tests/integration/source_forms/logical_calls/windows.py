@@ -19,6 +19,23 @@ pub fn caller(xs:{view}, mark:bytes) -> a b count:word
             assert observe(fn, data, 3, mark, 2) == (15, 14, 3)
             self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
 
+    def test_typed_octet_input_with_raw_load_and_store(self):
+        fn = self.export("""fn peek(src:bytes):word => src[0]
+fn mark(edit dst:mutbytes)
+  dst[0] = 7
+pub fn caller(edit src:mutview<u8>) -> old count next:word
+  before := peek(src)?
+  invoke mark(edit src)?
+  return before, src.len, peek(src[..1])?
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 2)(145, 32)
+        assert observe(fn, data, len(data)) == (145, 2, 7)
+        assert list(data) == [7, 32]
+        a, b, d = WORD(51), WORD(52), WORD(53)
+        assert not fn(c.cast(c.byref(b), BYTE), 1, c.byref(a), c.byref(b), c.byref(d))
+        assert (a.value, b.value, d.value) == (51, 52, 53)
+        self.check_framed("renderedViews")
+
     def test_literal_windows_keep_their_payload_and_bounds(self):
         fn = self.export(r"""fn pick(xs ys zs:bytes) -> x y z:word
   return xs[0],ys[0],zs[0]

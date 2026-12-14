@@ -256,10 +256,10 @@ def Shape (g : Env) : Op → Prop
   | .caseOf s tag ids borrowed => (s :: ids).Nodup ∧ g.payload (g.ty s) tag true borrowed = some (ids.map g.ty)
   | .alloc d _ | .fromWords d _ | .store d .. => g.ty d = .owner
   | .load d a _ => g.ty d = .word ∧ g.ty a ∈ [.owner, .span, .ref .owner]
-  | .byteLoad d a .. => g.ty d = .word ∧ (g.ty a).isByteView
+  | .byteLoad d a .. => g.ty d = .word ∧ (g.ty a).octetCarrier.isByteView
   | .octetLoad d a .. => g.ty d = .word ∧ g.ty a = .slice .octet
   | .octetFind d a n _ => g.ty d = .word ∧ g.ty a = .slice .octet ∧ g.ty n = .octet
-  | .byteStore a .. => (g.ty a).byteCarrier = .mutbytes
+  | .byteStore a .. => (g.ty a).octetCarrier = .mutbytes
   | .openWindow w => w.dst ≠ w.source ∧ (g.ty w.dst).isByteView ∧ (g.ty w.dst).acceptsByteWindow (g.ty w.source)
   | .openSpan d a .. => g.caller.args.length ≤ d ∧ g.ty d = .span ∧ g.ty a ∈ [.owner, .span, .ref .owner]
   | .openSlice d a .. => ((g.ty a).referent matches .array .. | .buf _ | .compact _ | .slice _) ∧

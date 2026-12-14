@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Typing.Frame
 import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import ViveProofs.Renderer.Views.ABI.Caller
 import ViveProofs.Renderer.Views.ABI.Signature
@@ -57,8 +58,14 @@ theorem Accepts.typed (ok : Accepts m k x) (ty : kind? t = some k) :
     Shaped rs (layout rs t) (logical x) ∧ (t.isByteView → ∃ d, logical x = .byteView d) := by
   unfold kind? at ty
   split at ty <;> cases ty <;> cases x <;> try contradiction
-  · exact ⟨.word,fun h => by contradiction⟩
-  all_goals exact ⟨.bytes,fun _ => ⟨_,rfl⟩⟩
+  all_goals rename_i carrier value
+  · unfold Ty.octetCarrier Ty.byteCarrier Ty.bytesOf at carrier
+    repeat' first | contradiction | split at carrier
+    cases carrier
+    exact ⟨.word,fun h => by contradiction⟩
+  all_goals
+    rw [Typed.octet_layout (t := t) (by rw [carrier]; rfl)]
+    exact ⟨.bytes,fun _ => ⟨_,rfl⟩⟩
 
 theorem input (hit : h.inputs[i]? = some x) :
     (h.logical n)[i]? = some (some (logical x)) ∧ (h.actuals n)[i]? = some (some x) := by

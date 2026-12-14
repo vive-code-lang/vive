@@ -546,6 +546,12 @@ The report names the export in `symbol` and the disabled passes in
 this request. Omit `--without loop-lowering` to check the default
 export and read the source and graph claims.
 
+For `view<u8>` and `mutview<u8>`, the public wrapper checks a byte
+range. In the [typed octet example](../tests/integration/source_forms/logical_calls/windows.py),
+`renderedViews` covers whole and bounded calls to raw workers and
+the inlined byte load and store. For typed operations, consult
+`renderedExport`.
+
 For a standard module, use its import name. From the checkout root,
 `./dev coverage std.search lower_bound` checks the lower bound search.
 If a standalone client uses `import proc adjust`, pass `--core-library

@@ -13,8 +13,12 @@ private theorem widthOfBytes {g : Typing.Env} (dest : g.ty i = .word) (bytes : (
   refine ⟨dest,?_⟩
   cases eq : g.ty j <;> rw [eq] at bytes <;> first | rfl | contradiction
 
+private theorem readable (h : Ty.isByteView t) : t.octetCarrier.isByteView := by
+  unfold Ty.octetCarrier
+  split <;> first | contradiction | simpa
+
 private theorem writable {ty : Ty} (h : ty = Ty.bytesOf true ty.packedFormat?) :
-    ty.byteCarrier = .mutbytes := by
+    ty.octetCarrier = .mutbytes := by
   rw [h]
   cases ty.packedFormat? <;> rfl
 
@@ -46,6 +50,6 @@ theorem Matched.bytes (m : Matched d g) :
     apply widthOfBytes <;> assumption
   all_goals operandsOf m
   all_goals directOperands
-  all_goals apply writable; assumption
+  all_goals first | apply writable; assumption | apply readable; assumption
 
 end Vive.Core.Check.OperandScope

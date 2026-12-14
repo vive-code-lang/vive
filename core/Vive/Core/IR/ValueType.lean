@@ -235,6 +235,11 @@ def Ty.byteCarrier : Ty → Ty
   | .packedBytes w _ => Ty.bytesOf w none
   | t => t
 
+/-- Each range counts octets, including typed u8 at alignment one. -/
+def Ty.octetCarrier : Ty → Ty
+  | .view w .octet => Ty.bytesOf w none
+  | t => t.byteCarrier
+
 /-- Byte views borrow external storage for the duration of their call. -/
 def Ty.isByteView : Ty → Bool
   | .packedBytes .. => true

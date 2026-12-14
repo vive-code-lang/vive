@@ -14,10 +14,15 @@ variable {resources : Resources}
 
 theorem byte_layout (bytes : Ty.isByteView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
-theorem mutable_byte_layout (bytes : Ty.byteCarrier t = .mutbytes) : layout rs t = .bytes := by
-  apply byte_layout
-  rw [←Ty.carrier_isByteView,bytes]
-  rfl
+theorem octet_layout (bytes : (Ty.octetCarrier t).isByteView) : layout rs t = .bytes := by
+  unfold Ty.octetCarrier at bytes
+  split at bytes
+  · rfl
+  · exact byte_layout (by simpa using bytes)
+
+theorem mutable_byte_layout (bytes : Ty.octetCarrier t = .mutbytes) : layout rs t = .bytes := by
+  apply octet_layout
+  rw [bytes]; rfl
 
 def partitionState (state : SlotState) := state matches .partitioned ..
 

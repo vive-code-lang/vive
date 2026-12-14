@@ -116,7 +116,7 @@ private def inputRegions (layout : Layout) (owned : Std.HashSet Ty) (minimum : O
   if let some (elem, writable) := address then
     let carrier := if owned.contains elem then Snapshot.carrier elem true else layout.ctype elem
     return input [unaligned x carrier] [.object writable x]
-  match s.ty with
+  match s.ty.octetCarrier with
   | .view _ elem | .slice elem =>
     return input [] [.elements s.ty.isExclusiveView p n (layout.ctype elem)]
   | .host (.record name) =>
@@ -131,7 +131,7 @@ private def inputRegions (layout : Layout) (owned : Std.HashSet Ty) (minimum : O
       | some m => ("vv_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
       | none => ("vv_word_span_size", "")
     return ⟨[s!"!{helper}({p}, {n}{bound}, &b{i})"], [.range false s!"{p}, b{i}"], [s!"  size_t b{i};"]⟩
-  | _ => return input [] [.range (s.ty.byteCarrier == .mutbytes) s!"{p}, {n}"]
+  | _ => return input [] [.range s.ty.isExclusiveView s!"{p}, {n}"]
 
 /-- The caller owns the supplied storage. Each result occupies a writable place,
     so it must be disjoint from every other result and every nonempty view. -/

@@ -10,11 +10,11 @@ namespace Vive.Core.Native.ViewC
 open C.Views
 open C.Views.Public (Wrapper)
 
-def kind? : Ty → Option C.Views.Kind
+def kind? (ty : Ty) : Option C.Views.Kind :=
+  match ty.octetCarrier with
   | .word => some .word
   | .bytes => some (.bytes false)
   | .mutbytes => some (.bytes true)
-  | .packedBytes writable _ => some (.bytes writable)
   | _ => none
 
 def shape (q : CheckedProc) : Option (List C.Views.Kind × Nat) := do

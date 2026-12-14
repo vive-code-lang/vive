@@ -35,7 +35,7 @@ theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode exclud
   split at eq <;> try contradiction
   all_goals cases Option.some.inj eq
   all_goals rcases resolved with h | impossible <;> try contradiction
-  · have ty : ((env p q.decl {}).ty j).byteCarrier = .mutbytes := h.1
+  · have ty : ((env p q.decl {}).ty j).octetCarrier = .mutbytes := h.1
     rw [formal slot] at ty
     cases t : s.ty <;> first | rfl | rw [t] at ty; contradiction
   · rw [←formal (p := p) (plan := {}) slot, h.1.1]

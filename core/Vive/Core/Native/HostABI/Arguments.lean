@@ -194,7 +194,7 @@ def Arguments.snapshotStates (a : Arguments) (layout : Layout) :=
 /-- Bound inputs keep a descriptor in the frame. A reborrowed input
     gets its descriptor from the current invocation instead. -/
 def descriptor (layout : Layout) (ty : Ty) (i : Nat) : String :=
-  let cast := match ty with
+  let cast := match ty.octetCarrier with
     | .view true _ => "(uint8_t *)"
     | .view false _ => "(const uint8_t *)"
     | .owner => "(uint64_t *)"
