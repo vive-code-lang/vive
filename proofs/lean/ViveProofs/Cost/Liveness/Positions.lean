@@ -29,6 +29,7 @@ theorem select_iff (slots : Array Slot) (mask i : Nat) :
     (select slots mask).testBit i ↔
       ∃ s, (s,i) ∈ slots.toList.zipIdx ∧ mask.testBit i ∧ ¬s.ty.isLoan ∧ s.origins.isSome := by
   have eq := picked (fun s i => s.origins.isSome && !s.ty.isLoan && mask.testBit i) slots.toList.zipIdx 0 i
+  rw [List.foldl_eq_foldlM] at eq
   change (select slots mask).testBit i ↔ _ at eq
   simpa [and_assoc,and_left_comm,and_comm] using eq
 
