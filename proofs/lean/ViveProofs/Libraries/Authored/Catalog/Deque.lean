@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Catalog.Projection
 import ViveProofs.Libraries.Authored.DequeTransfer.Append
 import ViveProofs.Libraries.Authored.DequeTransfer.Split
+import ViveProofs.Libraries.Authored.DequeTransfer.Drop
 import ViveProofs.Libraries.Authored.DequeTransfer.Shrink
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.WordDeque.Init.Reader
@@ -64,6 +65,9 @@ def splitOff := rule "ViveProofs.Libraries.Authored.DequeTransfer.Split.spec" re
 def metric (capacity : Bool) := rule "ViveProofs.Libraries.Authored.DequeTransfer.Metric.spec"
   residents (if capacity then "Returns the backing capacity" else "Returns the live length")
   always readOnly "constant" (DequeTransfer.Metric.spec capacity) (DequeTransfer.Metric.read? capacity)
+def drop := rule "ViveProofs.Libraries.Authored.DequeTransfer.Drop.spec" residents
+  "Disposes of every resident in descending physical slot order" always dispose "constant"
+  DequeTransfer.Drop.spec DequeTransfer.Drop.read?
 def releaseEmpty := rule "ViveProofs.Libraries.Authored.DequeTransfer.Empty.spec" residents
   "Releases an empty backing" "A nonempty ring retains its residents, head and memory"
   dispose "constant" DequeTransfer.Empty.spec DequeTransfer.Empty.read?
@@ -169,7 +173,6 @@ def base : String → Option Rule
   | "deque_len" => some (read .len "Returns the length" (scalar 1 true))
   | "deque_capacity" => some (read .capacity "Returns the capacity" (scalar 1 true))
   | "deque_get" => some (read .get "Returns a shared reference to the indexed word" (borrow 2))
-  | "deque_is_empty" => some isEmpty
   | "deque_runs" => some runs
   | "deque_drop" => some (read .release "Disposes the ring" (scalar 1))
   | _ => none
@@ -202,6 +205,7 @@ def get : Registry
   | "deque_shrink_to",[_] => some (shrink false)
   | "deque_shrink_to_fit",[_] => some (shrink true)
   | "deque_release_empty",[_] => some releaseEmpty
+  | "deque_is_empty",[_] => some isEmpty
   | "deque_truncate",[_] => some (resize .cut "Keeps at most the requested prefix")
   | "deque_clear",[_] => some clear
   | "deque_resize_copy",[ty] =>
@@ -225,6 +229,7 @@ def get : Registry
   | name,[.word] => base name
   | "deque_len",[_] => some (metric false)
   | "deque_capacity",[_] => some (metric true)
+  | "deque_drop",[_] => some drop
   | _,_ => none
 
 end Deque

@@ -98,6 +98,12 @@ follow the selected allocation, append and
 The [model](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/ShrinkPlan.lean)
 preserves the sequence for arbitrary residents. A refused allocation
 preserves the original ring and held memory and counts one attempt.
+For disposable elements, the [whole-ring drop](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/Drop.lean)
+releases the first run in reverse, then the second in reverse.
+`visits_all` proves that this order is a permutation of the logical
+sequence. Clear releases elements in forward logical order and retains
+the backing. A single Reference drop instruction can dispose of many
+residents, so its instruction count does not measure that work.
 The [insertion](../Vive/Core/Reference/Library/WordDeque/Insert/Model.lean),
 [indexed removal](../Vive/Core/Reference/Library/WordDeque/Remove/Model.lean)
 and [pop](../Vive/Core/Reference/Library/WordDeque/Pop/Model.lean) models
