@@ -80,7 +80,7 @@ A **place** is typed storage, live or vacant. Logical results follow `->` in ord
 | `-> out:T` | Bind result | Fresh on success. Add `! out` to publish on both exits. |
 | `! reason:T` | Supply frame destination | Fresh on refusal. Success-only outputs stay vacant. |
 
-`take item:T ! item` returns the item on refusal. Bare `take item:T` consumes it on both exits. Ordinary and edited inputs stay live implicitly. `->` and `!` may list different places and types.
+Add `! item` to return a taken item on refusal. An exit consumes any take it omits. Ordinary and edited inputs stay live. Each exit can name different places and types.
 
 `meter.vive`
 
@@ -100,7 +100,7 @@ pub fn settle(val balance, amount) -> left short
     return balance deficit
 ```
 
-`settle(4,6)` handles refusal, returning `4,2`. The branch rules out underflow. Checked `-` would add a refusal path with `deficit` vacant. Use `edit balance` to edit the caller’s place.
+`settle(4,6)` returns `4,2`. The branch prevents underflow. Checked `-` would add a refusal with `deficit` vacant.
 
 ### Spell the types and modes once
 
@@ -242,7 +242,7 @@ To use the host thread’s environment for supported operators, grant the file a
 | `invoke parse src y ?` | Pass places in declaration order. Replacing `?` with `else bad` branches on refusal. |
 | `invoke parse src y -> good, bad` | Choose both exits. `either` joins compatible states. |
 
-Logical calls pass live inputs. `invoke` adds vacant slots then fresh `->` and `!` places. `()` passes none. `..` matches names or groups as in `if try invoke read(..g, value:n, code:why)`. Defaults fill omissions. In statements and tests, quote procedures matching instructions, like `` `set`(x,y)? ``. In expressions, quote procedures matching `lane.avg`, `T.from_bits`, `owner.new` or `owner.from`.
+Logical calls pass live inputs. `invoke` adds vacancies, then fresh `->` and `!` places. `()` passes none. Quote names that match instructions in statements and tests, e.g. `` `set`(x,y)? ``. In expressions quote procedures named `lane.avg`, `T.from_bits`, `owner.new` or `owner.from`.
 
 `bounds.vive`
 
@@ -268,7 +268,7 @@ pub fn following(src:bytes, n index):word
 
 `span_length` maps overflow and empty intervals to zero. `endpoints` distinguishes them.
 
-In `following`, overflow or an invalid prefix propagates before entry. Only a failed read by `peek` yields 256. Check `n <= src.len` first to handle a short input locally.
+Only a failed `peek` read yields 256. Overflow and invalid prefixes propagate before entry. Check `n <= src.len` first to handle short input locally.
 
 ### Evaluate once, publish deliberately
 
@@ -1100,11 +1100,11 @@ pub fn compare(start count stride) -> a b high
   return history[0].reads history[0].writes history[0].peak
 ```
 
-`Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..0` zeroes even peak. Constructors forward like calls.
+`Stats(reads: 4)` overrides one default. `..0` zeroes even peak. Constructors forward like calls.
 
-Groups flatten in order. `source.origin` selects one place, `..source` three. `reads writes = blocks(..)?` forwards inputs, defaults width to 8 and writes both results. `x .= f(y)?` evaluates x once as the first input and writes on success. In `edit store[i] as row(field) -> x:word?`, `yield field` binds x and continues. `yield fail` refuses the edit. A vacancy refuses before entry. Edits survive refusal. `return` and `fail` leave the enclosing function or closure. `return move job` transfers a captured owner only on the selected path.
+Groups flatten in order. `source.origin` selects one place, `..source` three. `blocks(..)?` uses width 8. `x .= f(y)?` passes x first, evaluates it once and writes on success. In `edit store[i] as row(field) -> x:word?`, `yield field` binds x and continues. `yield fail` refuses the edit. A vacant slot refuses the edit before entry. Edits survive refusal. `return` and `fail` leave the function or closure. `return move job` transfers a capture only on that path.
 
-`affine_slot_count(origin,count,stride,width)?` counts distinct aligned width-byte blocks visited. Stride carries signed bits. Empty runs give zero. Otherwise require positive width and representable addresses. `compare(7,9,2)` yields `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row's offset and enclosing size including gaps and final row.
+`affine_slot_count` counts distinct aligned blocks of the given byte width. Stride encodes a signed offset. Empty runs give zero. Otherwise require positive width and representable addresses. `compare(7,9,2)` returns `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row offset and total extent including gaps.
 
 | Context | Meaning of the range |
 | --- | --- |
@@ -1117,7 +1117,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
 
-Read or `val` integers allow defaults, including `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(x: n)?` defaults a and b. `f(.., b: 9)?` defaults a and forwards x. Keep labels in order. In `-> kind:word, width:word=8, flags:word=0` omit flags or both defaulted outputs. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
+Read and `val` integers allow defaults like `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(.., b: 9)?` defaults a and forwards x. Keep labels in order. Trailing defaulted outputs are optional. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
 Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?` or `rows[..n][i].size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
@@ -1177,9 +1177,9 @@ pub fn visit(i:word) -> mask hits:word
   return m, rows[0].hits
 ```
 
-Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Expect `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Supply a T for `&T`, arrays for `T[]`, objects for `host`, text for `str`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Re-export signatures with `pub import`.
+Pack with `./vive package pack data -o data.vpkg`. Run `./vive run cache --entry visit --inputs 1`. Only row 1 changes. Expect `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Supply a T for `&T`, arrays for `T[]`, objects for `host`, text for `str`. Inspect with `./vive package signature data.vpkg --entry ReadMask`. Re-export with `pub import`.
 
-`derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. Physical procedures can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 matched, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
+`derive zero` accepts integers or constants in field order. Omitted fields use `..0`. Aliases inherit this value. Constructors keep ordinary defaults. In a physical body use `call ..0<Index<word>> out ?`. `using bins:buffer<word>[4] := ..0` creates independent owners.
 
 ### Specialize an algorithm by type
 
@@ -1268,7 +1268,7 @@ pub fn count(start delta:word) -> value:word
   return add(first)?
 ```
 
-The closure edits its captured `n`. Inputs 2 and 3 give 5 then 10. Moving a capture vacates it across calls. Keep its backing live. Local functions keep their names inside generated namespaces.
+`add` edits n, giving 5 then 10 for inputs 2 and 3. A moved capture stays vacant. Keep its backing live. Generated namespaces preserve local function names.
 
 ## 11. Generate repeated code from one source
 
