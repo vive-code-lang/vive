@@ -66,18 +66,14 @@ def scheme (K : Keys α) : Flow.Scheme (Input K) Mark Part where
   potential k x := if k=Phase.enter then 1+x.val.work else x.val.work
   target := dst
 
-private theorem policy (x : Cursor K) : (scheme K).invariant.policy (node x)=x.r.policy := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem result (x : Cursor K) : (scheme K).invariant.result (node x)=answer x := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem cost (x : Cursor K) : (scheme K).invariant.potential (node x)=x.work := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem state (x : Cursor K) : (scheme K).invariant.state (node x)=(mid .ptr).eval (values x).structured := by
-  unfold node; split <;> first | rfl | split <;> rfl
+private theorem atNode (x : Cursor K) :
+    (scheme K).invariant.At (node x) x.r.policy (answer x) ((mid .ptr).eval (values x).structured) x.work := by
+  unfold node; split <;> (try split) <;> exact ⟨rfl,rfl,rfl,rfl⟩
+
 private theorem render (x y : Cursor K) (p : Mark) (s) (eq : y.r=x.r) (save : y.saved=s)
     (ptr : y.at_=(values x).scalar p) :
     (scheme K).invariant.state (node y) = (mid p).eval ((values x).structured.withSaved s) := by
-  rw [state]
+  rw [(atNode y).state]
   simp only [Flow.Site.eval,mid,Env.slots,List.map_toArray,List.map_cons,List.map_nil,Env.value,reg,Env.number,
     values,Env.structured,Env.withSaved,ref,Payload.value,ptr,save,eq]
 
@@ -91,16 +87,18 @@ theorem sound : (scheme K).soundFor true := by
   | enter =>
     let y := newSave x.val s
     have eq : x.val.ptr=x.val.r.root := h
-    refine ⟨node y,policy y,result y,render x.val y .home s rfl rfl ?_,?_⟩
+    have seen := atNode y
+    refine ⟨node y,seen.policy,seen.result,render x.val y .home s rfl rfl ?_,?_⟩
     · change (x.val.ptr.offset x.val.r.cap).toUInt64=_;rw [eq];rfl
-    · rw [cost];exact Nat.le_refl _
+    · rw [seen.cost];exact Nat.le_refl _
   | empty => exact ⟨done h.2,enough x.val⟩
   | stop => exact ⟨done h.2,enough x.val⟩
   | visit eq =>
     cases eq
     · let y := x.val.next h.1 s
-      refine ⟨node y,policy y,(result y).trans (next_ h.1 h.2 s),render x.val y .next s rfl rfl rfl,?_⟩
-      rw [cost]
+      have seen := atNode y
+      refine ⟨node y,seen.policy,seen.result.trans (next_ h.1 h.2 s),render x.val y .next s rfl rfl rfl,?_⟩
+      rw [seen.cost]
       change K.work x.val.r.key+1+y.work ≤ x.val.work
       have less : x.val.target.before.length=y.target.before.length+1 := by rw [Cursor.shift h.1 h.2 s];rfl
       unfold Cursor.work

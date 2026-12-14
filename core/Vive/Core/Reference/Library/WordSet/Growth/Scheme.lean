@@ -64,10 +64,9 @@ def scheme : Flow.Scheme Group Mark Unit where
   potential k x := (64-x.val.round)+(if k=.enter then 1 else 0)
   target := dst
 
-private theorem policy (c : Cursor) : scheme.invariant.policy (node c) = c.x.policy := by unfold node; split <;> rfl
-private theorem result (c : Cursor) : scheme.invariant.result (node c) = out c.x := by unfold node; split <;> rfl
-private theorem state (c : Cursor) : scheme.invariant.state (node c) = (mid .cap).eval (values c) := by unfold node; split <;> rfl
-private theorem cost (c : Cursor) : scheme.invariant.potential (node c) = 64-c.round := by unfold node; split <;> rfl
+private theorem atNode (c : Cursor) :
+    scheme.invariant.At (node c) c.x.policy (out c.x) ((mid .cap).eval (values c)) (64-c.round) := by
+  unfold node; split <;> exact ⟨rfl,rfl,rfl,rfl⟩
 
 theorem entered_ (k : Phase) (x : Group k) : 1 ≤ scheme.invariant.potential ⟨k,x⟩ := by
   change 1 ≤ 64-x.val.round+_; have := small x.val; omega
@@ -76,8 +75,9 @@ theorem good : scheme.sound := by
   let c := x.val
   cases k with
   | enter =>
-    refine ⟨node c,policy c,result c,state c,?_⟩
-    rw [cost]; change 1+(64-c.round) ≤ 64-c.round+1; omega
+    have seen := atNode c
+    refine ⟨node c,seen.policy,seen.result,seen.state,?_⟩
+    rw [seen.cost]; change 1+(64-c.round) ≤ 64-c.round+1; omega
   | done =>
     refine ⟨?_,entered_ _ x⟩
     change out c.x = _
@@ -92,8 +92,9 @@ theorem good : scheme.sound := by
       rw [out,Input.width,choose,if_neg n,if_neg (of_decide_eq_false d)]; rfl
     · let j := c.next (of_decide_eq_true d)
       have eq : c.x.width=j.x.width := by rw [Input.width,choose,if_neg n,if_pos (of_decide_eq_true d)]; rfl
-      refine ⟨node j,policy j,?_,state j,?_⟩
-      · rw [result]; change out j.x=out c.x; unfold out; rw [eq]; rfl
-      · rw [cost]; change 1+(64-(c.round+1)) ≤ 64-c.round; have := small c; omega
+      have seen := atNode j
+      refine ⟨node j,seen.policy,?_,seen.state,?_⟩
+      · rw [seen.result]; change out j.x=out c.x; unfold out; rw [eq]; rfl
+      · rw [seen.cost]; change 1+(64-(c.round+1)) ≤ 64-c.round; have := small c; omega
 
 end Vive.Core.Reference.Library.WordSet.Growth

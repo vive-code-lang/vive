@@ -74,16 +74,15 @@ def scheme : Flow.Scheme Input Mark Part where
   result _ x := answer x.val
   potential k x := x.val.groups x.val.g + steps k
   target := dst
-private theorem policy (h : Active x) : scheme.invariant.policy (node x h)=x.policy := by unfold node; split <;> rfl
-private theorem result (h : Active x) : scheme.invariant.result (node x h)=answer x := by unfold node; split <;> rfl
-private theorem cost (h : Active x) : scheme.invariant.potential (node x h)=x.groups x.g+1 := by unfold node; split <;> rfl
-private theorem state (h : Active x) :
-    scheme.invariant.state (node x h)=(mid .group .ready).eval (env x).structured := by unfold node;split <;> rfl
+private theorem atNode (h : Active x) :
+    scheme.invariant.At (node x h) x.policy (answer x)
+      ((mid .group .ready).eval (env x).structured) (x.groups x.g+1) := by
+  unfold node; split <;> exact ⟨rfl,rfl,rfl,rfl⟩
 
 private theorem render (x : Cursor) (s : Slots) (g : Nat) (u v : Mark)
     (h : Active {x with g:=g,saved:=s}) (grp : g.toUInt64=(env x).scalar u) (bits : x.bits g=(env x).scalar v) :
     scheme.invariant.state (node _ h) = (mid u v).eval ((env x).structured.withSaved s) := by
-  rw [state]
+  rw [(atNode h).state]
   simp only [Flow.Site.eval,mid,Env.slots,List.map_toArray,List.map_cons,List.map_nil,Env.value,reg,Env.number,
     env,values,Env.structured,Env.withSaved,table,view,num,Payload.value,grp,bits]
   rfl
@@ -106,12 +105,14 @@ theorem sound : scheme.soundFor true := by
       simp only [answer,Request.read,miss,Request.token,←h.1];rfl
     · let y := {x with saved:=s}
       have ok : Active y := first_ h.1 h.2
-      refine ⟨node y ok,policy ok,result ok,render x s x.g .group .ready ok rfl rfl,?_⟩
-      rw [cost];change 1+(x.groups x.g+1) ≤ x.groups x.g+2;omega
+      have seen := atNode ok
+      refine ⟨node y ok,seen.policy,seen.result,render x s x.g .group .ready ok rfl rfl,?_⟩
+      rw [seen.cost];change 1+(x.groups x.g+1) ≤ x.groups x.g+2;omega
   | refill =>
     have ok := h.1.later h.2 s
-    refine ⟨node _ ok,policy ok,result ok,render x s (x.g+64) .refill .loaded ok rfl rfl,?_⟩
-    rw [cost]; change 1+(x.groups (x.g+64)+1) ≤ x.groups x.g+1
+    have seen := atNode ok
+    refine ⟨node _ ok,seen.policy,seen.result,render x s (x.g+64) .refill .loaded ok rfl rfl,?_⟩
+    rw [seen.cost]; change 1+(x.groups (x.g+64)+1) ≤ x.groups x.g+1
     rw [spend h];omega
   | found =>
     have hit : x.hit=some x.pair := by

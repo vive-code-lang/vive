@@ -39,6 +39,14 @@ structure Invariant (I : Type) where
   result : I → End Slots Memory
   potential : I → Nat
 
+/-- Facts about a loop state regardless of the next phase selected. -/
+structure Invariant.At (g : Invariant I) (x : I) (cfg : RunPolicy) (out : End Slots Memory)
+    (here : Site Slots Memory) (work : Nat) : Prop where
+  policy : g.policy x = cfg
+  result : g.result x = out
+  state : g.state x = here
+  cost : g.potential x = work
+
 def Invariant.run (g : Invariant I) (p : Checked) (q : CheckedProc) (n : Nat) (x : I) :=
   let s := g.state x
   let r := g.result x

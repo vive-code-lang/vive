@@ -82,20 +82,16 @@ def scheme : Flow.Scheme (Input K) Mark Part where
   result _ x := answer x.val
   potential k x := x.val.budget+(if k=.enter then 2 else 1)
   target := dst
-private theorem policy (x : Cursor K) : (scheme K).invariant.policy (node x)=x.v.policy := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem result (x : Cursor K) : (scheme K).invariant.result (node x)=answer x := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem cost (x : Cursor K) : (scheme K).invariant.potential (node x)=x.budget+1 := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem state (x : Cursor K) :
-    (scheme K).invariant.state (node x)=(mid (reg .remaining) (reg .slot)).eval (values .done x).structured := by
-  unfold node; split <;> first | rfl | split <;> rfl
+private theorem atNode (x : Cursor K) :
+    (scheme K).invariant.At (node x) x.v.policy (answer x)
+      ((mid (reg .remaining) (reg .slot)).eval (values .done x).structured) (x.budget+1) := by
+  unfold node; split <;> (try split) <;> exact ⟨rfl,rfl,rfl,rfl⟩
+
 private theorem render (x y : Cursor K) (n : Mark) (i : Number Mark) (s) (eq : y.v=x.v) (save : y.saved=s)
     (len : y.remaining.toUInt64=(values k x).scalar n)
     (pos : y.at_.toUInt64=(values k x).number i) :
     (scheme K).invariant.state (node y) = (mid (reg n) (.word i)).eval ((values k x).structured.withSaved s) := by
-  rw [state]
+  rw [(atNode y).state]
   cases i <;> simp only [Flow.Site.eval,mid,Env.slots,List.map_toArray,List.map_cons,List.map_nil,Env.value,reg,Env.number,
     values,Env.structured,Env.withSaved,left,right,row,view,num,Payload.value,eq,save,len,pos] <;> rfl
 
@@ -126,10 +122,11 @@ theorem sound : (scheme K).soundFor true := by
   | enter =>
     let y := {x with saved:=s}
     have start : x.at_=0 := h
-    refine ⟨node y,policy y,result y,render x y .size (.lit 0) s rfl rfl ?_ ?_,?_⟩
+    have seen := atNode y
+    refine ⟨node y,seen.policy,seen.result,render x y .size (.lit 0) s rfl rfl ?_ ?_,?_⟩
     · simp only [y,Cursor.remaining,Cursor.keys,Cursor.rest,start,List.drop_zero]; rfl
     · change x.at_.toUInt64 = 0; rw [start]; rfl
-    · rw [cost]; change 1+(x.budget+1) ≤ x.budget+2; omega
+    · rw [seen.cost]; change 1+(x.budget+1) ≤ x.budget+2; omega
   | done =>
     have done : x.result=true := by
       have z : x.keys=[] := List.eq_nil_of_length_eq_zero h
@@ -141,9 +138,10 @@ theorem sound : (scheme K).soundFor true := by
     have stay : x.keys=y.keys := Cursor.hole h.1 h.2 s
     have ans : answer y=answer x := by
       unfold answer Cursor.result; rw [stay]; rfl
-    refine ⟨node y,policy y,(result y).trans ans,render x y .remaining (.ref .next) s rfl rfl ?_ rfl,?_⟩
+    have seen := atNode y
+    refine ⟨node y,seen.policy,seen.result.trans ans,render x y .remaining (.ref .next) s rfl rfl ?_ rfl,?_⟩
     · change y.keys.length.toUInt64=x.keys.length.toUInt64; rw [stay]
-    · rw [cost]; change 1+(y.budget+1) ≤ x.budget+1; rw [budgetHole h s]; dsimp only [y];omega
+    · rw [seen.cost]; change 1+(y.budget+1) ≤ x.budget+1; rw [budgetHole h s]; dsimp only [y];omega
   | key ok =>
     cases ok
     · refine ⟨?_,?_⟩
@@ -151,9 +149,10 @@ theorem sound : (scheme K).soundFor true := by
       · change Request.queryWork x.v.right x.item+1 ≤ x.budget+1; rw [budgetKey h s];omega
     · let y := x.next s
       have ans : answer y=answer x := by unfold answer; rw [keyResult h s];rfl
-      refine ⟨node y,policy y,(result y).trans ans,render x y .fewer (.ref .next) s rfl rfl ?_ rfl,?_⟩
+      have seen := atNode y
+      refine ⟨node y,seen.policy,seen.result.trans ans,render x y .fewer (.ref .next) s rfl rfl ?_ rfl,?_⟩
       · change y.keys.length.toUInt64=(x.keys.length-1).toUInt64
         rw [Cursor.found h.1 h.2.1 s];rfl
-      · rw [cost]; change Request.queryWork x.v.right x.item+1+(y.budget+1) ≤ x.budget+1
+      · rw [seen.cost]; change Request.queryWork x.v.right x.item+1+(y.budget+1) ≤ x.budget+1
         rw [budgetKey h s];dsimp only [y];omega
 end Vive.Core.Reference.Library.WordSet.Relation.Walk

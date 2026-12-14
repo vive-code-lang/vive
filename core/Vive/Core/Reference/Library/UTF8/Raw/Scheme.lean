@@ -10,11 +10,10 @@ namespace Vive.Core.Reference.Library.UTF8.Raw
 open Adapter
 private def state (v : Cursor) (s : Slots) : Flow.Site Slots Memory :=
   ⟨loopPC,#[Bytes.view v.r.view,word v.i.toUInt64,none,none,none,s[5]!,word v.r.len.toUInt64,s[7]!,s[8]!,s[9]!],v.r.mem⟩
-private theorem policy (v : Cursor) (s) : scheme.invariant.policy (node v s)=v.r.policy := by unfold node; split <;> rfl
-private theorem result (v : Cursor) (s) : scheme.invariant.result (node v s)=out v := by unfold node; split <;> rfl
-private theorem frame (v : Cursor) (s) : scheme.invariant.state (node v s)=state v s := by
-  unfold node; split <;> rfl
-private theorem cost (v : Cursor) (s) : scheme.invariant.potential (node v s)=v.room+1 := by unfold node; split <;> rfl
+private theorem atNode (v : Cursor) (s) :
+    scheme.invariant.At (node v s) v.r.policy (out v) (state v s) (v.room+1) := by
+  unfold node; split <;> exact ⟨rfl,rfl,rfl,rfl⟩
+
 private def phase (k : Phase) :=
   ∀ x : Input k, ∀ s, scheme.invariant.progress ⟨k,x⟩ (env x).units ((dst k).destination true (env x) s)
 
@@ -34,14 +33,15 @@ private theorem begins (x : Input (.enter a)) (s) (key : Slot) (i : Nat) (le : i
     (same : ((env x).withSaved s).value key=word i.toUInt64) :
     scheme.invariant.progress ⟨.enter a,x⟩ x.cur.r.len (.more ((mid key).eval ((env x).withSaved s))) := by
   let y : Cursor := ⟨x.cur.r,i,Nat.le_trans le (ASCII.limit _)⟩
-  refine ⟨node y s,policy y s,?_,?_,?_⟩
-  · rw [result]; change out y=out x.cur
+  have seen := atNode y s
+  refine ⟨node y s,seen.policy,?_,?_,?_⟩
+  · rw [seen.result]; change out y=out x.cur
     unfold out; rw [initial x,show y.expected=x.cur.r.answer from resume _ le _]
-  · rw [frame]; unfold state
+  · rw [seen.state]; unfold state
     change _ = (⟨loopPC,#[Bytes.view x.cur.r.view,((env x).withSaved s).value key,none,none,none,s[5]!,
       word x.cur.r.len.toUInt64,s[7]!,s[8]!,s[9]!],x.cur.r.mem⟩ : Flow.Site Slots Memory)
     rw [same]
-  · rw [cost]; change x.cur.r.len+1+(y.room+1) ≤ x.cur.room+(x.cur.r.len+2)
+  · rw [seen.cost]; change x.cur.r.len+1+(y.room+1) ≤ x.cur.room+(x.cur.r.len+2)
     simp only [Cursor.room,y,x.known.1]; omega
 
 private theorem enter : (a : Start) → phase (.enter a)
@@ -61,9 +61,10 @@ private theorem valid_ : phase (.visit true) := by
   let y := x.cur.resume x.known.1 x.ok
   have ⟨same,lt⟩ : y.expected=x.cur.expected ∧ y.room<x.cur.room := x.cur.advanced ..
   change y.room < x.cur.room at lt
-  refine ⟨node y s,policy y s,?_,frame y s,?_⟩
-  · rw [result,out,same]; rfl
-  · rw [cost]; change 1+(y.room+1) ≤ x.cur.room+1; omega
+  have seen := atNode y s
+  refine ⟨node y s,seen.policy,?_,seen.state,?_⟩
+  · rw [seen.result,out,same]; rfl
+  · rw [seen.cost]; change 1+(y.room+1) ≤ x.cur.room+1; omega
 
 private theorem invalid : phase (.visit false) := by
   intro x _

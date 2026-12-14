@@ -43,15 +43,15 @@ def scheme : Flow.Scheme Input Mark Part where
   potential k x := x.val.units-x.val.offset+steps k
   target := dst
 variable {x : Cursor}
-private theorem policy (h b) : scheme.invariant.policy (node x h b)=x.policy := by unfold node;split <;> rfl
-private theorem result (h b) : scheme.invariant.result (node x h b)=answer x := by unfold node;split <;> rfl
-private theorem cost (h b) : scheme.invariant.potential (node x h b)=x.units-x.offset+1 := by unfold node;split <;> rfl
-private theorem state (h b) :
-    scheme.invariant.state (node x h b)=(mid .index).eval (env x).structured := by unfold node;split <;> rfl
+private theorem atNode (h b) :
+    scheme.invariant.At (node x h b) x.policy (answer x)
+      ((mid .index).eval (env x).structured) (x.units-x.offset+1) := by
+  unfold node; split <;> exact ⟨rfl,rfl,rfl,rfl⟩
+
 private theorem render (x : Cursor) (s : Slots) (i) (m : Mark) (h b)
     (addr : (x.past+i).toUInt64=(env x).scalar m) :
     scheme.invariant.state (node {x with offset:=i,saved:=s} h b)=(mid m).eval ((env x).structured.withSaved s) := by
-  rw [state]
+  rw [(atNode h b).state]
   simp only [Flow.Site.eval,mid,Env.slots,List.map_toArray,List.map_cons,List.map_nil,Env.value,reg,Env.number,
     env,values,Env.structured,Env.withSaved,obj,Payload.value,addr]
 
@@ -69,15 +69,17 @@ theorem sound : scheme.soundFor true := by
     · let y := {x with offset:=0,saved:=s}
       have live : y.live := h.1
       have bound : y.offset≤y.gap := Nat.zero_le _
-      refine ⟨node y live bound,policy live bound,result live bound,render x s 0 .start live bound rfl,?_⟩
-      rw [cost];change 1+(x.units+1) ≤ x.units-x.offset+2
+      have seen := atNode live bound
+      refine ⟨node y live bound,seen.policy,seen.result,render x s 0 .start live bound rfl,?_⟩
+      rw [seen.cost];change 1+(x.units+1) ≤ x.units-x.offset+2
       have:=h.2;omega
   | hole =>
     let y := {x with offset:=x.offset+1,saved:=s}
     have live : y.live := h.1
     have bound : y.offset≤y.gap := h.2
-    refine ⟨node y live bound,policy live bound,result live bound,render x s (x.offset+1) .next live bound rfl,?_⟩
-    rw [cost];change 1+(x.units-(x.offset+1)+1) ≤ x.units-x.offset+1
+    have seen := atNode live bound
+    refine ⟨node y live bound,seen.policy,seen.result,render x s (x.offset+1) .next live bound rfl,?_⟩
+    rw [seen.cost];change 1+(x.units-(x.offset+1)+1) ≤ x.units-x.offset+1
     have := h.2
     simp only [Request.units,h.1,↓reduceIte,(x.pieces h.1).2];omega
   | found =>
