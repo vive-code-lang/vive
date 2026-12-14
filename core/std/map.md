@@ -543,6 +543,26 @@ its original slot and the removed slot becomes the first reusable
 hole. Both operations preserve the query, capacity and directory
 invariant.
 
+Select `grow_members` to check `members.reserve`. It preserves
+resident order and accounts for both allocation attempts when the
+directory and storage must move. An overflowing request refuses
+without moving any resident.
+
+The three set writes differ when a resident has the same contents.
+
+| Caller | Operation | Result on a hit |
+| --- | --- | --- |
+| `add_member` | `try_insert` | Refuses and returns the offered key |
+| `offer_member` | `insert_if_absent` | Releases the offer, keeps the resident and returns zero |
+| `replace_member` | `replace` | Transfers the old resident and stores the offer in the same slot |
+
+On a miss they reuse the first hole or extend the occupied prefix,
+growing only if necessary. Refusal preserves the set and offer.
+The [write proof](../Vive/Core/Reference/Library/OwnerSet/Write.lean)
+identifies the winner by allocation and preserves other lookups.
+The bound uses the larger of the query and rehash work.
+`omit_member` overwrites the insertion result and omits the claim.
+
 Select `trim_members` for `members.shrink_to` or `fit_members` for
 `members.shrink_to_fit`. The capacity must be zero or a power of two
 of at least four. A rejected allocation leaves the set intact. A

@@ -137,6 +137,22 @@ pub fn obtain_count(edit map:table.Map<owner,word>, take key:owner, val proposal
 pub fn install_owner(take ticket:table.VacantEntry<owner,owner>, take value:owner) -> map:table.Map<owner,owner> ! ticket value
   return table.vacant_insert(move ticket value)?
 
+pub fn grow_members(edit set:members.Set<owner>, n:word)
+  members.reserve(edit set,n)?
+
+pub fn add_member(edit set:members.Set<owner>, take key:owner) ! key
+  members.try_insert(edit set,move key)?
+
+pub fn offer_member(edit set:members.Set<owner>, take key:owner) -> added:word ! key
+  return members.insert_if_absent(edit set,move key)?
+
+pub fn replace_member(edit set:members.Set<owner>, take key:owner) -> previous:Option<owner> ! key
+  return members.replace(edit set,move key)?
+
+pub fn omit_member(edit set:members.Set<owner>, take key:owner) -> added:word ! key
+  added = members.insert_if_absent(edit set,move key)?
+  added = 0
+
 pub fn trim_members(edit set:members.Set<owner>, minimum:word)
   members.shrink_to(edit set,minimum)?
 

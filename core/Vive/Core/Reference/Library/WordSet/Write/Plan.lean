@@ -6,24 +6,28 @@ import Vive.Core.Reference.Library.WordSet.Rehash.Account
     additional amount. Insertion on exhausted backing uses
     the fourfold growth step. Both stage the resulting width. -/
 namespace Vive.Core.Reference.Library.WordSet.Write
+structure Request (K : Type := UInt64) [Key K] [QueryKey K] [DecidableEq K] extends WordSet.Request K where
+  additional : UInt64
 
-def need (r : Request) := r.t.len+r.key.toNat
-def within (r : Request) := need r<2^64
-instance (r : Request) : Decidable (within r) := inferInstanceAs (Decidable (_ < _))
-def start (r : Request) : Growth.Input := ⟨r.t.cap,r.valid.fits,(need r).toUInt64,r.policy,r.mem⟩
-def width (insert : Bool) (r : Request) := if insert then Growth.once true r.t.cap else (start r).width
-theorem limit_ (insert : Bool) (r : Request) : r.t.cap ≤ (width insert r).value ∧ (width insert r).value ≤ limit := by
+variable {K : Type} [Key K] [QueryKey K] [DecidableEq K] {r : Request K}
+
+def need (r : Request K) := r.t.len+r.additional.toNat
+def within (r : Request K) := need r<2^64
+instance (r : Request K) : Decidable (within r) := inferInstanceAs (Decidable (_ < _))
+def start (r : Request K) : Growth.Input := ⟨r.t.cap,r.valid.fits,(need r).toUInt64,r.policy,r.mem⟩
+def width (insert : Bool) (r : Request K) := if insert then Growth.once true r.t.cap else (start r).width
+theorem limit_ (insert : Bool) (r : Request K) : r.t.cap ≤ (width insert r).value ∧ (width insert r).value ≤ limit := by
   cases insert
   · have s := Growth.suits r.t.cap (need r).toUInt64.toNat r.valid.fits; exact ⟨s.1,s.2.1⟩
   · simp only [width,↓reduceIte,Growth.once]; split
     · rename_i h; exact ⟨Nat.le_of_lt (Growth.larger ..),Growth.bounded h⟩
     · exact ⟨Nat.le_refl _,r.valid.fits⟩
-def job (insert : Bool) (r : Request) : Rehash.Input :=
+def job (insert : Bool) (r : Request K) : Rehash.Input K :=
   ⟨r.t,r.valid,(width insert r).value,Nat.le_trans (Nat.le_trans r.t.length r.valid.extent) (limit_ insert r).1,
     (limit_ insert r).2,r.mem,r.policy⟩
-def proposal (insert : Bool) (r : Request) := (job insert r).result
-theorem valid (b r) : (proposal b r).t.Valid := (Rehash.represents _).1
-@[simp] theorem items (b r) : (proposal b r).t.items=r.t.items := (Rehash.represents _).2
+def proposal (insert : Bool) (r : Request K) := (job insert r).result
+theorem valid (b) (r : Request K) : (proposal b r).t.Valid := (Rehash.represents _).1
+@[simp] theorem items (b) (r : Request K) : (proposal b r).t.items=r.t.items := (Rehash.represents _).2
 theorem approved (h : (proposal b r).ok) : (proposal b r).t.cap=(width b r).value := Rehash.success _ h
 theorem denied (h : (proposal b r).ok=false) : (proposal b r).t=r.t := Rehash.refused _ h
 theorem capacity (h : (width false r).ok) (w : within r) : need r ≤ (width false r).value := by

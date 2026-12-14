@@ -4,9 +4,10 @@ import Vive.Core.Reference.Library.WordSet.Write.Model
 /-! Consequences of the selected path for membership, free
     slots, capacity planning and publication. -/
 namespace Vive.Core.Reference.Library.WordSet.Write
+variable {K : Type} [Key K] [QueryKey K] [DecidableEq K]
 
-variable {r : Request} {k : Path b}
-theorem base (k : Path b) (x : Request) : (source k x).Valid ∧ (source k x).items=x.t.items := by
+variable {r : Request K} {k : Path b}
+theorem base (k : Path b) (x : Request K) : (source k x).Valid ∧ (source k x).items=x.t.items := by
   unfold source initial; split
   · exact ⟨valid _ _,items _ _⟩
   · exact ⟨x.valid,rfl⟩
@@ -16,9 +17,9 @@ theorem answer (h : validPath r k) (yes : k.issued) : (proposal b r).ok=k.ok := 
   cases b <;> cases k <;> first | contradiction | exact h.2.2
 theorem changed (h : validPath r k) (no : k.ok=false) : (result k r).t=r.t := by
   cases b <;> cases k <;> first | contradiction | rfl | (rename_i c; cases c <;> first | contradiction | exact denied h.2.2)
-theorem sized (k : Path b) (r) : (result k r).t.cap=(source k r).cap := by
+theorem sized (k : Path b) (r : Request K) : (result k r).t.cap=(source k r).cap := by
   simp only [result]; split <;> simp
-theorem held (k : Path b) (r : Request) : (result k r).mem.held=r.mem.held+4*((result k r).t.cap-r.t.cap) := by
+theorem held (k : Path b) (r : Request K) : (result k r).mem.held=r.mem.held+4*((result k r).t.cap-r.t.cap) := by
   rw [sized]
   by_cases yes : k.issued=true
   · simp only [result,source,initial,yes,↓reduceIte]
@@ -41,7 +42,7 @@ theorem exhausted {k : Path true} (h : validPath r k) (no : k.dup=false) (n : k.
     (r.t.cap≤r.t.top) ↔ k.ready := by
   cases k <;> simp_all [validPath,Path.reuse,Path.dup,Path.ready,wanted]
 
-structure Ready (r : Request) (k : Path b) : Prop where
+structure Ready (r : Request K) (k : Path b) : Prop where
   avail : Supply.available (source k r)
   key : r.key∉(source k r).items
   holes : (source k r).holes≠[] ↔ k.reuse

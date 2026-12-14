@@ -3,6 +3,7 @@ import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.SetScan.Reader
 import Vive.Core.Reference.Library.OwnerSet.Erase
 import Vive.Core.Reference.Library.OwnerSet.Resize
+import Vive.Core.Reference.Library.OwnerSet.Write
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
@@ -27,33 +28,21 @@ def init := rule (raw++"Init.spec") "A word reserve"
 def clear := rule (raw++"Clear.spec") model "Removes all residents and resets the high water mark"
   "Always succeeds" "Preserves capacity, both allocations and memory" "slot capacity"
   WordSet.Clear.spec WordSet.Clear.certify?
-private def write (insert : Bool) (layout : Adapter.Layout) (success refusal frame : String) :=
-  project ⟨raw++"Write.spec",model,success,refusal,frame,"slots below high water mark"⟩
-    layout (WordSet.Write.spec insert) (fun p => WordSet.Write.paths p insert)
+private def profile (structural : Bool) := if structural then owners else model
+private def moveWork (structural : Bool) :=
+  if structural then "high water mark + total resident key length" else "slots below high water mark"
+private def writeWork (structural : Bool) :=
+  if structural then "maximum query or rehash work" else moveWork false
+private def noSpace := "Refuses unrepresentable growth or denied allocation, retaining all inputs"
 
-private def noSpace := "Refuses unrepresentable growth or denied allocation, retaining the set and scalar"
-private def offered := "Consumes the word on success. Reuses the first hole before growing. Records exact allocation effects"
-
-def reserve := write false (scalar 2)
-  "Reserves capacity for the live count plus the increment, retaining all residents in order"
-  noSpace "Retains the additional count and records exact allocation effects"
 private def shrink (K : Type) [Key K] [Hash.Select K] (structural fit : Bool) :=
-  rule (raw++"Shrink.spec") ((if structural then owners else model)++". Capacity is zero or a power of two of at least four")
+  rule (raw++"Shrink.spec") (profile structural++". Capacity is zero or a power of two of at least four")
   (if fit then "Chooses the least legal capacity for all residents" else
     "Keeps capacity if the floor is at least the current capacity. Otherwise chooses the least legal capacity for the residents and floor")
   "Refuses denied allocation, keeping the original set"
   "Preserves resident order and records exact allocation and release effects"
-  (if structural then "high water mark + total resident key length" else "slots below high water mark")
+  (moveWork structural)
   (Shrink.spec (K:=K) (fit:=fit)) (fun p => (Shrink.paths (K:=K) p fit).certify?)
-def insert := write true (scalar 2 true [1])
-  "Returns 1 on insertion and 0 on a duplicate" noSpace offered
-def tryInsert := write true {scalar 2 false [1] with status := .tag (.output 3) 1}
-  "Stores a fresh key" "Refuses duplicate keys or failed growth, retaining the set and key" offered
-
-def replace := rule (raw++"Write.Replace.spec") model
-  "Returns Some of the displaced resident on a hit, or None when inserting a fresh key"
-  noSpace "Consumes the offer on success. A hit preserves the directory, row, capacity and memory"
-  "slots below high water mark" WordSet.Write.Replace.spec WordSet.Write.Replace.certify?
 
 section
 variable (K : Type) [Key K] [QueryKey K] [DecidableEq K] [Hash.Select K] [Find.Compare K]
@@ -71,14 +60,38 @@ private def read (structural : Bool) (kind : Read.Query) :=
     | .take => ("Transfers the matching resident without changing memory",missing,edit)
     | .erase => ("Removes and releases the matching resident",missing,edit)
   let work := if structural then "query length + (1 + query length) × skipped residents" else "skipped residents"
-  rule (raw++"Read.spec") (if structural then owners else model) success refusal frame work
+  rule (raw++"Read.spec") (profile structural) success refusal frame work
     (Read.spec (K:=K) kind) (Read.certify? (K:=K) kind)
+
+private def reserve (structural : Bool) :=
+  project ⟨raw++"Write.spec",profile structural,
+      "Reserves capacity for the live count plus the increment, retaining all residents in order",
+      noSpace,"Retains the additional count and records exact allocation effects",moveWork structural⟩
+    (scalar 2) (Write.spec (K:=K) false false) (fun p => Write.paths (K:=K) p false false)
+
+private def insert (structural attempt : Bool) :=
+  let layout := if attempt then {scalar 2 false [1] with status := .tag (.output 3) 1} else scalar 2 true [1]
+  let success := if attempt then "Stores a fresh key" else "Returns 1 on insertion. A duplicate releases the offer and returns 0"
+  let refusal := if attempt then "Refuses duplicate keys or failed growth, retaining the set and key" else noSpace
+  project ⟨raw++"Write.spec",profile structural,success,refusal,
+      "Consumes the offer on success. Keeps an existing resident. Reuses the first hole before growing. Records exact allocation effects",
+      writeWork structural⟩ layout (Write.spec (K:=K) true (!attempt)) (fun p => Write.paths (K:=K) p true (!attempt))
+
+private def replace (structural : Bool) :=
+  rule (raw++"Write.Replace.spec") (profile structural)
+    "Returns Some of the displaced resident on a hit, or None when inserting a fresh key"
+    noSpace "A hit stores the offered key in the same slot, preserving the directory, other keys and memory"
+    (writeWork structural) (Write.Replace.spec (K:=K)) (Write.Replace.certify? (K:=K))
 
 private def keyed (structural : Bool) : String → Option Contract
   | "set_get" => some (read K structural .get)
   | "set_contains" => some (read K structural .contains)
   | "set_take" => some (read K structural .take)
   | "set_erase" => some (read K structural .erase)
+  | "set_try_insert" => some (insert K structural true)
+  | "set_insert_if_absent" => some (insert K structural false)
+  | "set_replace" => some (replace K structural)
+  | "set_reserve" => some (reserve K structural)
   | "set_shrink_to" => some (shrink K structural false)
   | "set_shrink_to_fit" => some (shrink K structural true)
   | _ => none
@@ -128,10 +141,6 @@ def get : Registry
   | "set_drain_discard",[_] => some (SetInto.Methods.discard true)
   | "set_init",[_] => some init
   | "set_clear",[.word] => some clear
-  | "set_try_insert",[.word] => some tryInsert
-  | "set_insert_if_absent",[.word] => some insert
-  | "set_replace",[.word] => some replace
-  | "set_reserve",[.word] => some reserve
   | "set_is_empty",[.word] => some (rule (raw++"Clear.isEmpty") model
       "Returns 1 exactly when there are no residents" "Always succeeds" "Retains the shared set and memory"
       "constant" Clear.isEmpty Clear.isEmpty?)
