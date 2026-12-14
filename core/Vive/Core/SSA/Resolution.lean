@@ -42,7 +42,7 @@ inductive Derives (initial : Substitution) (ps : Array Parameter) : Value → Va
   | uniform (member : p ∈ ps) (norm : Value → Value) (valid : ∀ k, Derives initial ps k (norm k))
       (selected : p.uniform? norm = some v) : Derives initial ps p.value v
   | merge (source : p ∈ ps) (target : q ∈ ps) (norm : Value → Value) (valid : ∀ k, Derives initial ps k (norm k))
-      (same : p.column norm = q.column norm) : Derives initial ps p.value q.value
+      (same : p.agrees q norm) : Derives initial ps p.value q.value
 
 def Explains (initial : Substitution) (ps : Array Parameter) (aliases : Substitution) :=
   ∀ k v, aliases[k]? = some v → Derives initial ps k v

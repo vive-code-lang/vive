@@ -4,13 +4,29 @@ import Std.Data.TreeSet.Basic
 
 namespace Vive.Core.SSA
 
+/-- Index a wide join by the sum of edge hashes times normalized value hashes.
+    All parameters at a block share their edges. Count the default everywhere,
+    then replace its contribution on the exceptional edges. -/
+@[inline] private def bucket (p : Parameter) (norm : Value → Value) (recent : Option (Nat × UInt64)) :
+    UInt64 × Option (Nat × UInt64) :=
+  let pc := p.block
+  if p.arity ≤ 2 then
+    (p.inputs.foldl (fun acc v => mixHash acc (hash (norm v))) (hash pc),recent)
+  else
+    let cache := (recent.filter (·.1 == pc)).getD (pc,p.edges.foldl (fun acc e => acc + hash e) 0)
+    let common := hash (norm p.common)
+    let code := p.overrides.fold (init:=common * cache.2) fun acc e v =>
+      acc + (hash (norm v) - common) * hash e
+    (mixHash (hash pc) code,some cache)
+
 /-- Wake the parameters using a merged value and keep a source-order leader
     for each equal, edge-labelled incoming column. -/
 def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked initial ps := Id.run do
   let seeded := !initial.isEmpty
   let mut aliases := Tracked.start initial ps
   let mut users : Std.HashMap Value (List (Fin ps.size)) := {}
-  let mut leaders : Std.HashMap Parameter.Column (Fin ps.size) := {}
+  let mut lastWeight : Option (Nat × UInt64) := none
+  let mut leaders : Std.HashMap UInt64 (List (Fin ps.size)) := {}
   let mut pending : Std.TreeSet (Fin ps.size) := {}
   -- Untouched parameters are already queued in ascending order. Revisit
   -- earlier parameters before advancing to the next one.
@@ -34,28 +50,32 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
     let change : Edit initial ps ← match hit : p.uniform? norm with
       | some v => pure (⟨(p.value,v),.uniform here norm prior hit⟩ : Edit initial ps)
       | none => do
-        -- Only a surviving, nonuniform column may need another visit,
-        -- and only its current parameter inputs can be substituted.
-        if first then
-          for v in p.inputs do
-            let current := norm v
-            if current matches .param .. then
-              users := users.alter current fun us => some (i :: us.getD [])
-        let key := p.column norm
-        let (priorLeader,updated) := leaders.getThenInsertIfNew? key i
+        let (key,cache) := bucket p norm lastWeight
+        lastWeight := cache
+        let (priorLeaders,updated) := leaders.getThenInsertIfNew? key [i]
         leaders := updated
-        let some j := priorLeader | continue
-        if i == j then continue
-        let other := ps[j.val]
-        if matched : !aliases.val.contains other.value && other.column norm == key then
-          have eq : other.column norm = p.column norm := eq_of_beq (Bool.and_eq_true_iff.mp matched).2
-          have prev : other ∈ ps := Array.getElem_mem j.isLt
-          if j < i then pure (⟨(p.value,other.value),.merge here prev norm prior eq.symm⟩ : Edit initial ps) else
-            leaders := leaders.insert key i
-            pure (⟨(other.value,p.value),.merge prev here norm prior eq⟩ : Edit initial ps)
-        else
-          leaders := leaders.insert key i
-          continue
+        let js := priorLeaders.getD []
+        -- A bucket can contain collisions and stale leaders after substitution.
+        let edit? : Option (Edit initial ps) := js.findSome? fun (j : Fin ps.size) =>
+          if i == j || aliases.val.contains ps[j.val].value then none else
+          let (loser,winner) := if i < j then (j,i) else (i,j)
+          let src : Parameter := ps[loser.val]
+          let dst : Parameter := ps[winner.val]
+          if same : src.agrees dst norm then
+            some ⟨(src.value,dst.value),
+              .merge (Array.getElem_mem loser.isLt) (Array.getElem_mem winner.isLt) norm prior same⟩
+          else none
+        if edit?.all (fun e => e.val.2 == p.value) then
+          if priorLeaders.isSome && !js.contains i then leaders := leaders.insert key (i :: js)
+          -- Only a surviving, nonuniform column may need another visit,
+          -- and only its current parameter inputs can be substituted.
+          if first then
+            for v in p.inputs do
+              let current := norm v
+              if current matches .param .. then
+                users := users.alter current fun us => some (i :: us.getD [])
+        let some edit := edit? | continue
+        pure edit
     let (loser,winner) := change.val
     aliases := aliases.apply change
     if let some waiting := users[loser]? then
