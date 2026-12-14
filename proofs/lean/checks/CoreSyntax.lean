@@ -94,6 +94,16 @@ pub fn caller():word
   discard <| IO.ofExcept (pair.readModule "family frame" frame)
   if (pair.readModule "family frame" (frame.replace "(State,word,set)" "(State,word,broken)")).isOk then
     throw <| IO.userError "accepted an invalid instruction in the selected role body"
+  let counts := "codes Flag = A B
+family Build Book
+  pub proc caller in n?:word ok = n err =
+    type.size n array<array<u8,Book.len>,(5 * 3 + Book.len)>
+    return ok
+  end
+instantiate Build(Flag)"
+  discard <| IO.ofExcept (pair.readModule "array counts" counts)
+  if (pair.read "array counts" (counts.replace "3 + Book.len" "3 +")).isOk then
+    throw <| IO.userError "accepted a missing operand in an array extent"
   let bounds := "family Bounds({Name}, high)\n  pub domain {Name} = 0..=high\n" ++
     "instantiate Bounds(Size, 17)\npub fn caller():word => word(Size.max)"
   discard <| IO.ofExcept (pair.readModule "selected domain" bounds)

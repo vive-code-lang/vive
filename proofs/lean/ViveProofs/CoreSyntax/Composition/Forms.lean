@@ -76,14 +76,14 @@ def Block (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String
   let p : Part := ⟨hd,rest⟩
   let n := p.continued
   hd.trimLeft = hd ∧ (FrameBlock cg (hd::rest) ∨ TableBlock cg hd rest ∨
-    p.WithGroups (CoreRows sg cg ctx path) ∨
+    p.WithDimensions sg path (CoreRows sg cg ctx path) ∨
     (Part.mk hd (rest.take n)).WithGroups fun q => Body sg cg path q.text (rest.drop n) ctx.stage)
 
 def block (c : Closed sg) (r : Reference md) (ctx : Context) (path hd rest) :
     Decidable (Block sg r.rules ctx path hd rest) :=
   let p : Part := ⟨hd,rest⟩
   let n := p.continued
-  letI := p.withGroups _ (coreRows c r ctx path)
+  letI := p.withDimensions c path _ (coreRows c r ctx path)
   letI := (Part.mk hd (rest.take n)).withGroups _ (fun q => body c r path q.text (rest.drop n) ctx.stage)
   inferInstanceAs (Decidable (_ ∧ (_ ∨ _ ∨ _ ∨ _)))
 
