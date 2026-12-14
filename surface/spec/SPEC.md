@@ -1389,7 +1389,7 @@ frame as `if try invoke read(x, 2, n, reason)`. On success `n` is
 live. On refusal `reason` is live.
 [Both exits](../../core/tests/integration/source_forms/frame_places.py)
 
-In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
+In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values. If the selected word turns a compact operation into a `let`, `using` or indexed `edit` declaration, its authored punctuation is retained.
 
 In a call statement or a `try` condition without parentheses, `edit` or `move` before a place name marks that operand alone. For example, `advance edit dst count ?` means `advance(edit dst, count)?`. Keep a label attached to the mode, as in `advance dst:edit total by:n ?`. Write `if try choose move first move second n` to transfer both owners. Keep a borrow attached to its place as `&src`. Bindings named `edit` or `move` cannot change the operand count. To pass either name as a separate place before another name, use a comma, as in `invoke pair(n, edit, saved)?`. Use `take` to declare a parameter and `move` to mark its operand. [Scoped modes and ownership on both exits](../../core/tests/integration/source_forms/frame_places.py)
 
@@ -3358,7 +3358,7 @@ declaration name before its type. With `key` bound to `score`,
 `key:word := read(key:n)?`, the destination is `score` and the input
 label is `key`. The same rule applies to typed `using` bindings and
 indexed edit results such as `-> key:word?`. It also applies when
-the statement keyword is supplied or composed. For example, with
+a family, fragment or static loop supplies the statement keyword. With
 `start` bound to `l`, `{start}et other key:u8` has the same two
 destinations as `let other key:u8`. To declare the literal
 name `key`, give the template input a different name or discard an

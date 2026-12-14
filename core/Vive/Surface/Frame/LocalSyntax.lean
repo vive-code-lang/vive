@@ -84,8 +84,7 @@ private def groupLabel (i : Nat) : Parse Bool := do
 /-- A colon can type an initializer or the final name of a declaration group.
     Read the groups before substituting names so an operand label in the
     same row keeps its literal spelling. -/
-def localLabel (ts : Array Token) (i : Nat)
-    (keyword : Nat → Nat × String := fun j => (j+1,ts[j]!.text)) : Bool := Id.run do
+def localLabel (ts : Array Token) (i : Nat) (keyword : Nat → Nat × String) : Bool := Id.run do
   -- An initializer can begin with an anonymous header such as fn:Sig.
   let before := if i != 0 && ts[i-1]!.text == "move" then i-1 else i
   if before != 0 && ts[before-1]!.text == ":=" then return true

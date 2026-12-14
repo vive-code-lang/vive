@@ -84,6 +84,8 @@ inductive TokenRole where
   | privateWord (name : String)
   /-- A quoted callee selects a lexical declaration. A template may bind it to a type. -/
   | declared (name : String) (nominal : Bool)
+  /-- Implicit punctuation for a whitespace-separated operand group. -/
+  | operandDelimiter
   deriving Inhabited, Repr, DecidableEq
 
 /-- Both `..` and the shorthand `place row.x` can select a role by name. -/
@@ -102,6 +104,8 @@ structure Token extends Site where
   continuation? : Option (Nat × Nat) := none
   deriving Inhabited, Repr
 
+@[inline] def Token.isDelimiter (t : Token) := t.role matches .operandDelimiter
+
 /-- A resolved column cannot denote a local place. -/
 @[inline] def Token.isColumn (t : Token) := t.role matches .column _
 
@@ -110,6 +114,8 @@ structure Token extends Site where
 @[inline] def Token.isConstructor (t : Token) := t.role matches .constructor | .integer _ | .fromBits _ | .declared _ true
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
+
+def Site.delimiter (s : Site) (text : String) : Token := {s with text,role := .operandDelimiter}
 
 def Site.forwarded (s : Site) (text : String) : Token := {s with text, role := .forwarded}
 

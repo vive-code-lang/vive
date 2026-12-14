@@ -156,6 +156,16 @@ def tableUpdate (line : Array Token) :=
     #[line[0]!] ++ line.extract 2 line.size
   else line
 
+/-- A static selector can turn a compact operation into a declaration.
+    Only delimiters inserted for the apparent operand group disappear. -/
+def selectedDeclaration (line : Array Token) :=
+  line[1]?.any (fun t => t.isDelimiter && t.text == "(") &&
+    (word line 0 "let" || word line 0 "using" || word line 0 "edit" && line.any (·.text == "as"))
+
+def statement (line : Array Token) :=
+  if selectedDeclaration line then line.filter fun t => !t.isDelimiter
+  else tableUpdate line
+
 def ending (line : Array Token) (opens : Bool) : Ending :=
   let first := line[0]!
   if opens then
@@ -165,7 +175,7 @@ def ending (line : Array Token) (opens : Bool) : Ending :=
 def spell (line : Array Token) : Form → Emission
   | .handler i => ⟨handler line i,.complete⟩
   | .transfer i => ⟨exit line i,.complete⟩
-  | .plain opens => ⟨tableUpdate line,ending line opens⟩
+  | .plain opens => ⟨statement line,ending line opens⟩
 
 def read (line : Array Token) (indented : Bool) :=
   spell line (classify line indented)

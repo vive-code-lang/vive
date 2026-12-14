@@ -64,6 +64,27 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 46)
         self.check_framed("sourceProgram")
 
+    def test_static_rows_select_declarations_and_keep_operand_spans(self):
+        fn = self.export("""record Row small:i16 derive copy forget
+fn plus(edit dst:i16, value:i16)
+  dst +%= value
+pub fn caller():word
+  row := Row(15)
+  `else`:i16 := 3
+  static expand op dst in [let amount]
+    op spare dst:i16
+    dst = 0
+    static for value in [row.small, -1, else]
+      plus edit dst value ?
+  slots:array<i16,1> := [amount]
+  static expand tail key in [dit picked]
+    e{tail} slots[0] as n -> key:word?
+      yield word(n)
+  return picked
+""", [])
+        self.assertEqual(observe(fn)[0], 17)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_typed_destinations_keep_call_labels(self):
         source = """fn read(item:u8):word => word(item) +% 1
 family Build(declare, item)

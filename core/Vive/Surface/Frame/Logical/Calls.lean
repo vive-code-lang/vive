@@ -142,7 +142,7 @@ def arguments (ts : Array Token) (limit i : Nat) (out : Array Token) (call := tr
     if call && suffix head.text then some (i,out)
     else if atom ts i then
       let j := through limit (attachedOperand ts call i) (i+1)
-      let out := if out.isEmpty then out else out.push (head.toSite.token ",")
+      let out := if out.isEmpty then out else out.push (head.toSite.delimiter ",")
       arguments ts limit j (out ++ ts.extract i j) call
     else none
   else some (i,out)
@@ -226,8 +226,8 @@ def inspect (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Option I
 def Insert.write (ins : Insert) (ts : Array Token) (copied : Nat) (out : Array Token) :=
   let out := out ++ ts.extract copied ins.first
   if ins.call then
-    let out := out.push (ts[ins.first]!.toSite.token "(") ++ ins.args
-    out.push (ts[ins.stop-1]!.toSite.token ")")
+    let out := out.push (ts[ins.first]!.toSite.delimiter "(") ++ ins.args
+    out.push (ts[ins.stop-1]!.toSite.delimiter ")")
   else out ++ ins.args
 
 /-- Copy unchanged intervals only when an insertion is needed. -/

@@ -13,7 +13,7 @@ namespace FamilyDirective
 
 def bindToken (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
   let text := bindName env t.text
-  if text == t.text || RowBinding.literal sources ts i t then t else {t with text}
+  if text == t.text || RowBinding.literal sources env ts i t then t else {t with text}
 
 /-- A condition or initializer occupies the rest of the physical row. -/
 def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=

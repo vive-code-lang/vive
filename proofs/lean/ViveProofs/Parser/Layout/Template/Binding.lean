@@ -101,18 +101,23 @@ def copy (env : Std.HashMap String String) (ts : Array Token) (i : Nat) (t : Tok
 
 def locatedCopy (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
     (ts : Array Token) (i : Nat) (t : Token) :=
-  if Frame.RowBinding.literal sources ts i t then t
+  if Frame.RowBinding.literal sources (envAt env ts i) ts i t then t
   else Frame.RowBinding.locate sites (envAt env ts i) (Frame.RowBinding.firstKey t) (copy env ts i t)
+
+/-- Row substitution preserves implicit operand punctuation and its site. -/
+theorem delimiter_fixed (delim : t.isDelimiter) :
+    locatedCopy sources sites env ts i t = t := by
+  simp [locatedCopy,Frame.RowBinding.literal,delim]
 
 /-- An authored bare selector keeps its literal name and lexical site. -/
 theorem member_literal (ts : Array Token) (i : Nat) (role : t.role = .ordinary)
-    (site : Frame.memberSite ts i) (bare : t.text.contains '{' = false)
+    (site : Frame.memberSite (envAt env ts i) ts i) (bare : t.text.contains '{' = false)
     (visible : Frame.privateName t.text = false) :
     locatedCopy #[] sites env ts i t = t := by
   simp [locatedCopy,Frame.RowBinding.literal,role,site,bare,visible]
 
 private theorem copied_name (role : t.role = .ordinary)
-    (bound : Frame.RowBinding.literal sources ts i t = false) :
+    (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false) :
     (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text := by
   have keeps (w : Token) : (Frame.RowBinding.locate sites (envAt env ts i) (Frame.RowBinding.firstKey t) w).text = w.text := by
     unfold Frame.RowBinding.locate
@@ -123,7 +128,7 @@ private theorem copied_name (role : t.role = .ordinary)
 /-- An interpolation asks for the cell explicitly in every position. -/
 theorem explicit_name (role : t.role = .ordinary) (hole : t.text.contains '{') :
     (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text :=
-  copied_name role (by simp [Frame.RowBinding.literal,hole])
+  copied_name role (by simp [Frame.RowBinding.literal,Token.isDelimiter,role,hole])
 
 /-- The name after a procedure keyword binds even before a shared signature. -/
 theorem procedure_name (ts : Array Token) (i : Nat) (first : i > 0) (role : t.role = .ordinary)
@@ -131,14 +136,14 @@ theorem procedure_name (ts : Array Token) (i : Nat) (first : i > 0) (role : t.ro
     (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text := by
   apply copied_name role
   rcases keyword with fn | proc <;>
-    simp_all [Frame.RowBinding.literal,Frame.memberSite,Frame.Substitution.procedureHead]
+    simp_all [Frame.RowBinding.literal,Token.isDelimiter,Frame.memberSite,Frame.Substitution.procedureHead]
 
 /-- An anonymous header's signature binds even before a result type. -/
 theorem closure_signature (ts : Array Token) (i : Nat) (first : i > 0) (role : t.role = .ordinary)
     (colon : ts[i-1]!.text = ":") :
     (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text := by
   apply copied_name role
-  simp_all [Frame.RowBinding.literal,Frame.memberSite]
+  simp_all [Frame.RowBinding.literal,Token.isDelimiter,Frame.memberSite]
 
 private theorem bare_front (s : String) (no : s.contains '{' = false) : s.front ≠ '{' := by
   rcases s with ⟨_ | ⟨c,cs⟩⟩

@@ -13,7 +13,7 @@ open Vive.Surface.Frame.Logical.Calls
 def marks := ["(",")",","]
 
 def Generated (ts : Array Token) (t : Token) :=
-  ∃ i : Nat, i < ts.size ∧ ∃ w ∈ marks, t = ts[i]!.toSite.token w
+  ∃ i : Nat, i < ts.size ∧ ∃ w ∈ marks, t = ts[i]!.toSite.delimiter w
 
 inductive Insertion (ts : Array Token) : List Token → List Token → Prop
   | same : Insertion ts xs xs
@@ -39,14 +39,15 @@ theorem Insertion.member (h : Insertion ts input output) (present : t ∈ output
       · exact .inl (List.mem_append_right _ a)
       · exact .inr b
 
-def unmarked (ts : List Token) := ts.filter fun t => !marks.contains t.text
+/-- Removing implicit delimiters retains even the authored punctuation. -/
+def unmarked (ts : List Token) := ts.filter fun t => !t.isDelimiter
 
 theorem Insertion.unmarked_eq (h : Insertion ts input output) : unmarked input = unmarked output := by
   induction h with
   | same => rfl
   | mark added =>
-    obtain ⟨_,_,w,ok,rfl⟩ := added
-    simp [unmarked,ok,Site.token]
+    obtain ⟨_,_,_,_,rfl⟩ := added
+    simp [unmarked,Site.delimiter,Token.isDelimiter]
   | join _ _ lhs rhs =>
     unfold unmarked at *
     rw [List.filter_append,List.filter_append,lhs,rhs]
@@ -54,7 +55,7 @@ theorem Insertion.unmarked_eq (h : Insertion ts input output) : unmarked input =
 private theorem add_comma (fit : i < ts.size) : Insertion ts (slice ts i j) (segment ts comma i j) := by
   cases comma
   · exact .same
-  · have add : Generated ts (ts[i]!.toSite.token ",") := ⟨i,fit,",",by simp [marks],rfl⟩
+  · have add : Generated ts (ts[i]!.toSite.delimiter ",") := ⟨i,fit,",",by simp [marks],rfl⟩
     exact (Insertion.mark add).join .same
 
 theorem Args.inserted {stop : Nat} (args : Args ts limit call comma i stop xs) (fit : limit ≤ ts.size) :
@@ -70,8 +71,8 @@ private theorem enclosed (h : Listed ts i j ins) (fit : j ≤ ts.size) :
     Insertion ts (slice ts ins.first ins.stop) (delimit ts ins) := by
   obtain ⟨first,nonempty,last⟩ := h.bounds
   have args := h.args.inserted (Nat.le_trans h.first.bounds.2.2 fit)
-  have intro_ : Generated ts (ts[ins.first]!.toSite.token "(") := ⟨_,by omega,"(",by simp [marks],rfl⟩
-  have close : Generated ts (ts[ins.stop-1]!.toSite.token ")") := ⟨_,by omega,")",by simp [marks],rfl⟩
+  have intro_ : Generated ts (ts[ins.first]!.toSite.delimiter "(") := ⟨_,by omega,"(",by simp [marks],rfl⟩
+  have close : Generated ts (ts[ins.stop-1]!.toSite.delimiter ")") := ⟨_,by omega,")",by simp [marks],rfl⟩
   by_cases kind : ins.call
   · simpa [delimit,kind] using (Insertion.mark intro_).join (args.join (.mark close))
   · simpa [delimit,kind] using args

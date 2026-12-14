@@ -34,18 +34,19 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   return ")"
 
 /-- Static bodies omit the sentinel expected by the declaration reader. -/
-private def localInBody (ts : Array Token) (i : Nat) :=
+private def localInBody (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
   let line := ts[i]!.line
   let first := i - Logical.Calls.through i (fun j => ts[i-1-j]!.line == line) 0
   let last := Logical.Calls.through ts.size (fun j => ts[j]!.line == line) (i+1)
-  localLabel ((ts.extract first last).push (ts[i]!.toSite.token "<eof>")) (i-first)
+  let row := (ts.extract first last).push (ts[i]!.toSite.token "<eof>")
+  localLabel row (i-first) fun j => (j+1,bindName env row[j]!.text)
 
 /-- Fields and qualified members follow their selector. A bare label
     precedes a single colon. In `fn:Sig:T`, Sig names a signature. -/
-def memberSite (ts : Array Token) (i : Nat) :=
+def memberSite (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
   let after := i > 0 && (ts[i-1]!.text matches "." | "::")
   after || (ts[i+1]?.any (·.text == ":") &&
-    !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody ts i)
+    !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody env ts i)
 
 def LocalMark.token (m : LocalMark) (t : Token) :=
   {t with text := privateSymbol t.text, role := m.spelling?.elim t.role .spelling}
@@ -163,8 +164,8 @@ def firstKey (t : Token) :=
 /-- Raw expansion can already have replaced an explicit hole by the
     name of a surrounding binder. Preserve that substitution across
     the later statement expansion, even when the two names agree. -/
-def literal (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (t : Token) :=
-  memberSite ts i && !hasBrace t.text && match t.role with
+def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
+  t.isDelimiter || !hasBrace t.text && memberSite env ts i && match t.role with
   | .spelling _ => !sources[t.sourceLine-1]?.any fun row =>
       Replacement.lookup row.changes (t.sourceColumn-1) false fun first _ _ =>
         row.fragment.any fun origin => (origin.source.drop first).front == '{'
@@ -208,7 +209,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
   if h : i < ts.size then
     let t := ts[i]
     let next := step ts outer stack i t
-    let emitted := if unbound next.1 t || literal sources ts i t then t
+    let emitted := if unbound next.1 t || literal sources next.1 ts i t then t
       else locate sites next.1 (firstKey t) (token next.1 t)
     walk ts outer (i+1) next.2 (out.push emitted) sites sources
   else out

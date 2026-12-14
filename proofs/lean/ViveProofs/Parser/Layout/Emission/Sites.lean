@@ -31,7 +31,12 @@ theorem Tokens.sites (h : Tokens ts form out) (fit : Bounded ts form) (src : Sit
   cases form with
   | handler i => rw [show out.toList = _ from h]; exact handler_sites src fit
   | transfer i => rw [show out.toList = _ from h]; exact transfer_sites src ne
-  | plain _ => rw [show out.toList = _ from h]; exact ordinary_sites src
+  | plain _ =>
+    rw [show out.toList = placed ts from h]
+    unfold placed
+    split
+    · exact fun t ht => src t (List.mem_filter.mp ht).1
+    · exact ordinary_sites src
 
 def Anchored (ts : Array Token) : Ending → Prop
   | .complete => True

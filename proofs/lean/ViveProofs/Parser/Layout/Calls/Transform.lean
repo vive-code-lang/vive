@@ -11,7 +11,7 @@ open Vive.Surface.Frame.Logical.Calls
 open Vive.Surface.Frame.Logical (placeCalls)
 
 def delimit (ts : Array Token) (ins : Insert) :=
-  if ins.call then ts[ins.first]!.toSite.token "(" :: (ins.args.toList ++ [ts[ins.stop-1]!.toSite.token ")"])
+  if ins.call then ts[ins.first]!.toSite.delimiter "(" :: (ins.args.toList ++ [ts[ins.stop-1]!.toSite.delimiter ")"])
   else ins.args.toList
 
 def printed (ts : Array Token) (i j : Nat) : Option Insert → List Token

@@ -16,7 +16,7 @@ theorem slice_join (ab : a≤b) (bc : b≤c) : slice ts a b ++ slice ts b c = sl
     congrArg Array.toList (Array.extract_append_extract (as:=ts) (i:=a) (j:=b) (k:=c))
 
 def segment (ts : Array Token) (comma : Bool) (i j : Nat) :=
-  (if comma then [ts[i]!.toSite.token ","] else []) ++ slice ts i j
+  (if comma then [ts[i]!.toSite.delimiter ","] else []) ++ slice ts i j
 
 def Atom (ts : Array Token) (i : Nat) :=
   Symbol ts i ∨ ts[i]!.text.front.isDigit ∨ ts[i]!.text = ".." ∨ ts[i]!.text = "::" ∨ Vive.Core.ByteLiterals.quoted ts[i]!.text ∨
@@ -44,7 +44,7 @@ theorem Args.stop (h : Args ts limit call comma i j out) : j = limit ∨ (call &
   | more _ _ _ _ _ ih => exact ih
 
 private def extend (ts : Array Token) (i j : Nat) (out : Array Token) :=
-  (if out.isEmpty then out else out.push (ts[i]!.toSite.token ",")) ++ ts.extract i j
+  (if out.isEmpty then out else out.push (ts[i]!.toSite.delimiter ",")) ++ ts.extract i j
 
 private theorem added : (extend ts i j out).toList = out.toList ++ segment ts (!out.isEmpty) i j := by
   unfold extend segment slice

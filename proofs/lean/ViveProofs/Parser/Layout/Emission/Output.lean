@@ -48,11 +48,21 @@ theorem updated (ts : Array Token) : (tableUpdate ts).toList = ordinary ts := by
     and_assoc,and_left_comm,and_comm]
   split <;> simp
 
+def placed (ts : Array Token) :=
+  if selectedDeclaration ts then ts.toList.filter fun t => !t.isDelimiter
+  else ordinary ts
+
+theorem statement_tokens (ts : Array Token) : (statement ts).toList = placed ts := by
+  unfold statement placed
+  split
+  · simp
+  · exact updated ts
+
 def Tokens (ts : Array Token) (form : Form) (out : Array Token) :=
   match form with
   | .handler i => out.toList = recoveryTokens ts i
   | .transfer i => out.toList = transferTokens ts i
-  | .plain _ => out.toList = ordinary ts
+  | .plain _ => out.toList = placed ts
 
 def endOf (ts : Array Token) : Form → Ending
   | .plain true => if ts[0]!.text = "using" ∧ ¬ StoredHeader ts then .binding ts[0]! else .block ts[0]!
@@ -71,7 +81,7 @@ theorem spell_iff : spell ts form = e ↔ Output ts form e := by
   | handler i => rw [spell,immediate]; simp [Output,Tokens,endOf,handler,recoveryTokens]
   | transfer i => rw [spell,immediate]; simp [Output,Tokens,endOf,exit,transferTokens]
   | plain open_ =>
-    rw [spell,immediate,updated]
+    rw [spell,immediate,statement_tokens]
     cases open_ <;> simp [Output,Tokens,endOf,ending,Bool.eq_false_iff,storedHeader_iff]
 
 def Simple (ts : Array Token) (deep : Bool) (e : Emission) :=

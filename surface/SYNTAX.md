@@ -3526,7 +3526,7 @@ A name introduced by `edit rows[i] as n -> score:word?`
 is private. To name that destination at the call, pass `syntax out`
 and write `-> out:word?`. In `let x out:u8` or `out:u8 := read(out:x)?`,
 the destination uses the supplied name. The call labels its input `out`.
-This also works if a family supplies the statement word, for example
+A family, fragment or static loop can supply the statement word, for example
 `{prefix}et x out:u8` with `prefix` bound to `l`.
 In a static loop, `cell_{i}:word := i` makes `cell_` private.
 Inside the fragment, `{cell_}0` refers to the place created at
