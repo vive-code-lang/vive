@@ -18,11 +18,13 @@ open Source.Targets (HandlerKind handlerVerbs)
     positions for Core's check that the handler cannot write them back. -/
 def handlerReads (kind : HandlerKind) (callee? : Option Callable) (i : Nat) : Bool :=
   let bounds := 1 + kind.extraBounds
-  i < bounds || callee?.any fun c =>
-    let fields := c.frame.entry.filter fun f => !(f matches .capability _)
-    match fields[kind.roles + (i - bounds)]? with
-    | some (Source.Field.slot f) => (c.mode f matches .read | .value)
-    | _ => false
+  i < bounds || callee?.any fun c => input c c.frame.entry (kind.roles + (i - bounds))
+where
+  input (c : Callable) : List Source.Field → Nat → Bool
+    | .capability _ :: fs, j => input c fs j
+    | .slot f :: _, 0 => (c.mode f matches .read | .value)
+    | .slot _ :: fs, j+1 => input c fs j
+    | _, _ => false
 
 def childReads (verb : String) (callee : Callable) :=
   handlerReads ((handlerVerbs.lookup verb).getD .window) (some callee)
@@ -43,6 +45,9 @@ def childReads (verb : String) (callee : Callable) :=
   let mut values := #[]
   let mut i := 0
   for src in args do
+    -- Core expands storage groups. After one on either side, the
+    -- lexical position no longer identifies a physical parameter.
+    if src.startsWith "%" then return values.toList ++ args.drop values.size
     let mut arg := src
     if let some n ← liftM (Core.wordLiteral? src) then
       if reads i then

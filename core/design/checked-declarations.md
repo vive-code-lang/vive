@@ -816,10 +816,11 @@ the index into `children` to a separate slot after `node(0)?` returns.
 The proof that this index is zero is independent of the host reply in `node`.
 Surface also supplies literal bounds and declared inputs just before
 `edit.call`, `split.call` and `ranges.call`. The reader checks each
-decimal or hexadecimal word at the call. An editable or unmarked
-`proc` parameter still needs Core’s read-only check for a literal.
-If a host previously received that word, `sourceFramed` can remain
-unsupported for this parameter.
+decimal or hexadecimal word at the call. Core checks read-only use
+of literals for editable and unmarked `proc` parameters. It also
+checks arguments after a frame group such as `%Pair`, which can
+occupy several slots. For these arguments `sourceFramed` can remain
+unsupported if a host previously received the same word.
 
 When selection fails, [`sourceResidentEdit`](../Vive/Compiler/Correspondence/ResidentEdit/Refusal.lean)
 checks every drop against the adapter's refusal exit. It proves that

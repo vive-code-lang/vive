@@ -36,6 +36,18 @@ pub proc caller(@txn:fresh) ok(=) err(=)
 """)
             self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
 
+    def test_storage_group_width_preserves_edit_permissions(self):
+        for fields, actuals in (("%Pair", "x, y"), ("view x y:word", "%Pair")):
+            self.source.write_text(f"""frame Pair x:word y:word
+proc write(edit cell:word, {fields}, edit count:word, view step:word) ok(=) err(=)
+  count = step
+pub proc caller(edit rows:buffer<word>) ok(=) err(=)
+  x := 3
+  y := 4
+  edit.call(write, rows, 0, {actuals}, 5, 7)?
+""")
+            self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
+
     def test_put_captures_index_before_evaluating_offer(self):
         fn = self.export("""fn make(edit i:word, n:word) -> item:owner
   i++
