@@ -41,7 +41,7 @@ private def assign (dst : Place) (ts : Tokens) : Option (Operation × Tokens) :=
     let (src,tail) ← place rest
     return (.measure dst src,← consume ")" tail)
   if let some rest := consume "VV_LITERAL(vv_slice){" ts then
-    let (src,.unread ty,tail) ← Objects.Parser.resident rest | none
+    let ((src,.unread ty),tail) ← Objects.Parser.resident rest | none
     return (.whole dst src ty,← consume "}" tail)
   match ← Scalar.Parser.expression {} ts with
   | (.binary op a b,ts) => return (.binary dst op a b,ts)

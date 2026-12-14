@@ -13,18 +13,19 @@ theorem past_end (i n : UInt64) : (i + 1 = 0 ∨ n < i + 1) ↔ n ≤ i := by
 
 namespace Parser
 open Scalar (Tokens)
-open Scalar.Parser (jump)
+open Read
 
 /-- The loop test and increment must refer to the identifier bound
     by the initializer. The bound is an unsuffixed decimal literal. -/
-def control : Reader (String × Nat)
-  | .name "for" :: .symbol "(" :: .name "size_t" :: .name id :: .symbol "=" :: .number 0 :: .symbol ";" ::
-    .name test :: .symbol "<" :: .number n :: .symbol ";" :: .symbol "++" :: .name inc :: .symbol ")" :: rest => do
-    guard (Scalar.Lexer.identifier id && id == test && id == inc && n < 2^63)
-    return ((id,n),rest)
-  | _ => none
+def control : Read (String × Nat) := do
+  let id ← after "for (size_t" named
+  guard (Scalar.Lexer.identifier id && id == (← after "= 0;" named))
+  let n ← after "<" number
+  guard (n < 2^63 && id == (← after "; ++" named))
+  skip ")"
+  return (id,n)
 
-private def many (parse : Reader α) : Fuel → Reader (Series α)
+private def many (parse : Read α) : Fuel → Read (Series α)
   | .done,_ => none
   | .more next,ts => do
     let loop := match ts with
@@ -39,56 +40,34 @@ private def many (parse : Reader α) : Fuel → Reader (Series α)
       return (.once x :: more,rest)
     return ([],ts)
 
-def series (parse : Reader α) (ts : Tokens) := many parse (.tokens 1 1 ts) ts
+def series (parse : Read α) (ts : Tokens) := many parse (.tokens 1 1 ts) ts
 
-private def comparisons : Fuel → Reader (List Predicate)
-  | .done,_ => none
-  | .more next,ts => do
-    if let some (c,rest) := predicate ts then
-      let (cs,rest) ← comparisons (next ()) rest
-      return (c :: cs,rest)
-    return ([],ts)
+def inspection : Read Inspection := do
+  let ty ← after "{" named
+  let m ← after "value;" move
+  let checks ← Read.many predicate
+  skip "}"
+  return ⟨ty,m,checks⟩
 
-def inspection : Reader Inspection
-  | .symbol "{" :: .name ty :: .name "value" :: .symbol ";" :: ts => do
-    let (m,ts) ← move ts
-    let (checks,.symbol "}" :: ts) ← comparisons (.tokens 1 1 ts) ts | none
-    return (⟨ty,m,checks⟩,ts)
-  | _ => none
+def validation (parse : Read α) : Read (Option (Validation α)) := do
+  unless ← accept "{ bool valid = true;" do return none
+  let checks ← series parse
+  let no ← target "if (!valid)"
+  skip "}"
+  return some ⟨checks,no⟩
 
-def validation (parse : Reader α) : Reader (Option (Validation α)) := fun ts => do
-  let some ts := ts.dropPrefix? [.symbol "{",.name "bool",.name "valid",.symbol "=",.name "true",.symbol ";"]
-    | return (none,ts)
-  let (checks,ts) ← series parse ts
-  let ts ← ts.dropPrefix? [.name "if",.symbol "(",.symbol "!",.name "valid",.symbol ")"]
-  let (no,.symbol "}" :: ts) ← jump ts | none
-  return (some ⟨checks,no⟩,ts)
+def indexed : Read Guard := do
+  let idx ← after "if (" operand
+  unless ← accept ">=" do
+    guard ((← after "+ UINT64_C(1) == 0 ||" operand) = idx)
+    skip "+ UINT64_C(1) >"
+  return ⟨⟨← field "len",idx⟩,← target ")"⟩
 
-private def plusOne : Tokens → Option Tokens
-  | .symbol "+" :: .name "UINT64_C" :: .symbol "(" :: .number 1 :: .symbol ")" :: ts => some ts
-  | _ => none
-
-private def outside (idx : Scalar.Expr) : Tokens → Option Tokens
-  | .symbol ">=" :: ts => some ts
-  | ts => do
-    let .symbol "==" :: .number 0 :: .symbol "||" :: ts ← plusOne ts | none
-    let (repeated,ts) ← operand ts
-    guard (repeated = idx)
-    let .symbol ">" :: ts ← plusOne ts | none
-    return ts
-
-def indexed : Reader Guard
-  | .name "if" :: .symbol "(" :: ts => do
-    let (idx,ts) ← operand ts
-    let ts ← outside idx ts
-    let (view,.symbol ")" :: ts) ← field "len" ts | none
-    let (no,ts) ← jump ts
-    return (⟨⟨view,idx⟩,no⟩,ts)
-  | _ => none
-
-def publication (ts : Tokens) : Option (Publication × Tokens) := do
-  let (dst,.symbol "=" :: .name "VV_LITERAL" :: .symbol "(" :: .name ty :: .symbol ")" :: .symbol "{" :: ts) ← exterior ts | none
-  return (⟨dst,ty⟩,ts)
+def publication : Read Publication := do
+  let dst ← exterior
+  let ty ← after "= VV_LITERAL(" named
+  skip ") {"
+  return ⟨dst,ty⟩
 
 end Parser
 

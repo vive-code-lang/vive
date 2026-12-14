@@ -26,9 +26,7 @@ inductive Action where
 namespace Parser
 open Objects.Parser (operand exterior)
 
-private def jump (ts : Tokens) : Option String := do
-  let (label,[]) ← Scalar.Parser.jump ts | none
-  return label
+open Read
 
 private def limit : Tokens → Option (Sum Nat Place × Tokens)
   | .number n :: tail => some (.inl n,tail)
@@ -47,16 +45,17 @@ private def elements (c : Code) (buffer : Place) (length : Sum Nat Place) (ty : 
     guard (decide (ptr = buffer) && base.ty == "vv_slice" && base.offset == 0 && !base.indirect)
     return ⟨base,none,width,ty⟩
 
-def window (c : Code) (ts : Tokens) : Option Action := do
-  let .name "if" :: .symbol "(" :: .name "vv_slice_open" :: .symbol "(" :: .symbol "&" :: ts := ts | none
-  let (dst,.symbol "," :: ts) ← exterior ts | none
-  let (base,.symbol "," :: ts) ← Objects.Parser.field "data" ts | none
-  let (cap,.symbol "," :: ts) ← limit ts | none
-  let (off,.symbol "," :: ts) ← operand ts | none
-  let (len,.symbol "," :: .name "sizeof" :: .symbol "(" :: .name ty :: .symbol ")" ::
-      .symbol ")" :: .symbol ")" :: ts) ← operand ts | none
-  let (yes,ts) ← Scalar.Parser.jump ts
-  return .window (← Locals.put c dst "vv_slice" false) (← elements c base cap ty) off len yes (← jump ts)
+def window (c : Code) : Tokens → Option Action := complete do
+  let dst ← after "if (vv_slice_open(&" exterior
+  let base ← after "," (Objects.Parser.field "data")
+  let cap ← after "," limit
+  let off ← after "," operand
+  let len ← after "," operand
+  let ty ← after ", sizeof(" named
+  let yes ← target ")))"
+  let some dst := Locals.put c dst "vv_slice" false | failure
+  let some seq := elements c base cap ty | failure
+  return .window dst seq off len yes (← Scalar.Parser.jump)
 
 private def whole (c : Code) (ts : Tokens) : Option Action := do
   let .whole dst base (.fixed n) yes ← Objects.Parser.whole ts | none
@@ -69,12 +68,9 @@ private structure IndexGuard where
   limit : Sum Nat Place
   no : String
 
-private def refusal (ts : Tokens) : Option (IndexGuard × Tokens) := do
-  let .name "if" :: .symbol "(" :: .symbol "!" :: .symbol "(" :: ts := ts | none
-  let (idx,.symbol "<" :: ts) ← operand ts | none
-  let (n,.symbol ")" :: .symbol ")" :: ts) ← limit ts | none
-  let (no,ts) ← Scalar.Parser.jump ts
-  return (⟨idx,n,no⟩,ts)
+private def refusal : Read IndexGuard := do
+  let idx ← after "if (!(" operand
+  return ⟨idx,← after "<" limit,← target "))"⟩
 
 private structure At where
   ty : String
@@ -82,42 +78,48 @@ private structure At where
   index : Expr
   deriving DecidableEq
 
-private def element (readOnly : Bool) (ts : Tokens) : Option (At × Tokens) := do
-  let .symbol "(" :: .symbol "(" :: ts := ts | none
-  let ts ← if readOnly then
-      match ts with | .name "const" :: rest => some rest | _ => none
-    else some ts
-  let .name ty :: .symbol "*" :: .symbol ")" :: ts := ts | none
-  let (source,.symbol ")" :: .symbol "[" :: ts) ← Objects.Parser.field "data" ts | none
-  let (idx,.symbol "]" :: ts) ← operand ts | none
-  return (⟨ty,source,idx⟩,ts)
+private def element (readOnly : Bool) : Read At := do
+  skip "(("
+  if readOnly then skip "const"
+  let ty ← named
+  let source ← after "*)" (Objects.Parser.field "data")
+  let idx ← after ")[" operand
+  skip "]"
+  return ⟨ty,source,idx⟩
 
 /-- Both sides of the exchange designate the same typed element.
     The old value travels through a fresh, block-local temporary. -/
-private def IndexGuard.exchange (g : IndexGuard) (c : Code) (ty tmp : String) (ts : Tokens) : Option Action := do
-  let (src,.symbol ";" :: ts) ← element false ts | none
-  let (dst,.symbol "=" :: ts) ← element false ts | none
-  let (value,.symbol ";" :: ts) ← exterior ts | none
-  let (target,.symbol "=" :: .name old :: .symbol ";" :: .symbol "}" :: ts) ← exterior ts | none
+private def IndexGuard.exchange (g : IndexGuard) (c : Code) (ty tmp : String) : Read Action := do
+  let src ← element false
+  let dst ← after ";" (element false)
+  let value ← after "=" exterior
+  let target ← after ";" exterior
+  let old ← after "=" named
+  skip "; }"
   guard (Scalar.Lexer.identifier tmp && !c.worker.vars.any (·.name == tmp) && old == tmp && tmp != ty)
   guard (decide (src = dst ∧ src.index = g.index ∧ value = target) && src.ty == ty)
-  let seq ← elements c src.source g.limit ty
-  let home ← c.worker.vars[seq.source.slot]?
+  let some seq := elements c src.source g.limit ty | failure
+  let some home := c.worker.vars[seq.source.slot]? | failure
   guard (!home.constant && !seq.source.indirect && seq.count.isSome && seq.source.offset == 0)
-  return .exchange seq g.index (← Locals.put c value ty false) (← jump ts) g.no
+  let some slot := Locals.put c value ty false | failure
+  return .exchange seq g.index slot (← Scalar.Parser.jump) g.no
 
-private def IndexGuard.item (g : IndexGuard) (c : Code) (ts : Tokens) : Option Action := do
-  let (dst,.symbol "=" :: .symbol "&" :: ts) ← exterior ts | none
-  let (src,.symbol ";" :: ts) ← element true ts | none
+private def IndexGuard.item (g : IndexGuard) (c : Code) : Read Action := do
+  let dst ← exterior
+  let src ← after "= &" (element true)
+  skip ";"
   guard (decide (src.index = g.index))
-  let seq ← elements c src.source g.limit src.ty
-  return .item (← Locals.put c dst src.ty true) seq g.index (← jump ts) g.no
+  let some seq := elements c src.source g.limit src.ty | failure
+  let some dst := Locals.put c dst src.ty true | failure
+  return .item dst seq g.index (← Scalar.Parser.jump) g.no
 
-def indexed (c : Code) (ts : Tokens) : Option Action := do
-  let (g,ts) ← refusal ts
-  match ts with
-  | .symbol "{" :: .name ty :: .name tmp :: .symbol "=" :: ts => g.exchange c ty tmp ts
-  | ts => g.item c ts
+def indexed (c : Code) : Tokens → Option Action := complete do
+  let g ← refusal
+  if ← accept "{" then
+    let ty ← named
+    let tmp ← named
+    after "=" (g.exchange c ty tmp)
+  else g.item c
 
 /-- A checked packed load through the octet pointer of a slice. Both
     preprocessor arms and the length test must name that descriptor. -/
@@ -132,7 +134,11 @@ private def octets (c : Code) (ts : Tokens) : Option Action := do
   let seq ← elements c t.view (.inr t.view) "uint8_t"
   return .octets dst seq t.index t.layout t.success no
 
-def action (c : Code) (ts : Tokens) := indexed c ts <|> window c ts <|> octets c ts <|> whole c ts
+def action (c : Code) (ts : Tokens) :=
+  match ts with
+  | .name "if" :: _ => indexed c ts <|> window c ts
+  | .symbol "{" :: _ => octets c ts
+  | _ => whole c ts
 end Parser
 
 end Vive.C.Objects.Arrays

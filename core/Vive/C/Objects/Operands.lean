@@ -1,42 +1,38 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Syntax
+import Vive.C.Reader
 
 namespace Vive.C.Objects
 namespace Parser
 open Scalar (Tokens Expr Place)
 
-abbrev Reader := Scalar.TokenReader
+open Read
 
-def operand (ts : Tokens) := Scalar.Parser.operand {} ts
+abbrev operand := Scalar.Parser.operand {}
+abbrev exterior := Read.load
 
-def exterior (ts : Tokens) : Option (Place × Tokens) := do
-  let (.load (.outer p),rest) ← operand ts | none
-  return (p,rest)
-
-def field (name : String) (ts : Tokens) : Option (Place × Tokens) := do
-  let (.field p key,rest) ← exterior ts | none
+def field (name : String) : Read Place := do
+  let .field p key ← exterior | failure
   guard (key == name)
-  return (p,rest)
+  return p
 
-private def suffix (x : Path) : Reader Path
+private def suffix (x : Path) : Read Path
   | .symbol "[" :: .name i :: .symbol "]" :: ts => do
     let .member p "data" := x | none
     suffix (.index p i) ts
   | .symbol "." :: .name id :: ts => suffix (.member x id) ts
   | ts => some (x,ts)
 
-def path (ts : Tokens) : Option (Path × Tokens) := do
-  let (p,rest) ← exterior ts
-  suffix (.ofPlace p) rest
+def path : Read Path := do suffix (.ofPlace (← exterior))
 
-private def addressOf : Reader Path
-  | .symbol "&" :: .symbol "(" :: ts => do
-    let (p,.symbol ")" :: ts) ← path ts | none
-    return (p,ts)
-  | .symbol "&" :: ts => path ts
-  | _ => none
+private def addressOf : Read Path := do
+  skip "&"
+  unless ← accept "(" do return ← path
+  let p ← path
+  skip ")"
+  return p
 
-private def delta : Reader (List Delta)
+private def delta : Read (List Delta)
   | .symbol "+" :: .number off :: ts => do
     guard (off < 2^63)
     let (rest,ts) ← delta ts
@@ -47,59 +43,50 @@ private def delta : Reader (List Delta)
     return (.stride i stride :: rest,ts)
   | ts => some ([],ts)
 
-def location (ts : Tokens) : Option (Location × Tokens) := do
-  let (p,.symbol "+" :: ts) ← field "data" ts | none
-  let (idx,.symbol "*" :: .name "sizeof" :: .symbol "(" :: .name ty :: .symbol ")" :: ts) ← operand ts | none
-  let (add,ts) ← delta ts
-  return (⟨⟨p,idx⟩,ty,add⟩,ts)
+def location : Read Location := do
+  let p ← field "data"
+  let idx ← after "+" operand
+  let ty ← after "* sizeof(" named
+  return ⟨⟨p,idx⟩,ty,← after ")" delta⟩
 
-def move : Reader Move
-  | .name "memcpy" :: .symbol "(" :: ts => do
-    let (load,member,loc,ts) ← match ts with
-      | .symbol "&" :: _ => do
-        let (member,.symbol "," :: ts) ← addressOf ts | none
-        let (loc,ts) ← location ts
-        some (true,member,loc,ts)
-      | _ => do
-        let (loc,.symbol "," :: ts) ← location ts | none
-        let (member,ts) ← addressOf ts
-        some (false,member,loc,ts)
-    let .symbol "," :: .name "sizeof" :: .symbol "(" :: ts := ts | none
-    let (width,.symbol ")" :: .symbol ")" :: .symbol ";" :: ts) ← path ts | none
-    return (⟨load,loc,member,width⟩,ts)
-  | _ => none
+def move : Read Move := do
+  skip "memcpy("
+  let loading := (← get) matches .symbol "&" :: _
+  let (member,loc) ← if loading then do
+      pure (← addressOf,← after "," location)
+    else do
+      let loc ← location
+      pure (← after "," addressOf,loc)
+  let width ← after ", sizeof(" path
+  skip "));"
+  return ⟨loading,loc,member,width⟩
 
 /-- Read an unsigned constant or the expression used for a negative
     bound. The latter is well-defined for the minimum signed word. -/
-def limit : Reader Int
-  | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest => do
+def limit : Read Int := do
+  if ← accept "UINT64_C(" then
+    let n ← number
     guard (n < 2^64)
-    return (Int.ofNat n,rest)
-  | .symbol "(" :: .symbol "-" :: .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" ::
-    .symbol "-" :: .number 1 :: .symbol ")" :: rest => do
-    guard (n < 2^63)
-    return (-(Int.ofNat n)-1,rest)
-  | _ => none
+    skip ")"
+    return Int.ofNat n
+  let n ← after "(-INT64_C(" number
+  guard (n < 2^63)
+  skip ") - 1)"
+  return -(Int.ofNat n)-1
 
-private def compare : Reader Predicate
-  | .symbol "*" :: .symbol "(" :: .name "const" :: .name "unsigned" ::
-    .name "char" :: .symbol "*" :: .symbol ")" :: ts => do
-    let (p,.symbol ">" :: .number 1 :: ts) ← addressOf ts | none
-    return (⟨p,.flag⟩,ts)
-  | .symbol "(" :: .name "__int128" :: .symbol ")" :: .symbol "(" :: ts => do
-    let (p,.symbol ")" :: .symbol op :: ts) ← path ts | none
-    let (n,ts) ← limit ts
-    match op with
-    | "<" => return (⟨p,.minimum n⟩,ts)
-    | ">" => return (⟨p,.maximum n⟩,ts)
-    | _ => none
-  | _ => none
+private def compare : Read Predicate := do
+  if ← accept "*(const unsigned char *)" then
+    let p ← addressOf
+    skip "> 1"
+    return ⟨p,.flag⟩
+  let p ← after "(__int128)(" path
+  if ← accept ") <" then return ⟨p,.minimum (← limit)⟩
+  return ⟨p,.maximum (← after ") >" limit)⟩
 
-def predicate : Reader Predicate
-  | .name "if" :: .symbol "(" :: ts => do
-    let (p,.symbol ")" :: .name "valid" :: .symbol "=" :: .name "false" :: .symbol ";" :: rest) ← compare ts | none
-    return (p,rest)
-  | _ => none
+def predicate : Read Predicate := do
+  let p ← after "if (" compare
+  skip ") valid = false;"
+  return p
 
 end Parser
 
