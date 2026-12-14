@@ -81,18 +81,15 @@ namespace deque
     slots.reserve cells next ?
     len := cells.len
     suffix := cap - head
-    guard len > suffix else done
-    prefix := len - suffix
-    extra := next - cap
-    if prefix >= suffix
-      guard prefix == suffix, exact == 0 else tail
-    guard prefix <= extra else tail
-    slots.move_within cells 0 prefix cap -> done, done
-    tail:
-    dest := head + extra
-    slots.move_within cells head cap dest either
-    head = dest
-    done:
+    if len > suffix
+      prefix := len - suffix
+      extra := next - cap
+      if (prefix < suffix || (prefix == suffix && exact == 0)) && prefix <= extra
+        slots.move_within cells 0 prefix cap either
+      else
+        dest := head + extra
+        slots.move_within cells head cap dest either
+        head = dest
     cap = next
 
   fn grow<T> edit cells head cap
@@ -117,24 +114,17 @@ namespace deque
 
   proc pop_end<T>(deq, item?, front) -> item
     let pos:word
-    unpack deq ..
-    len := cells.len
-    guard len == 0 -> empty, position
-    position:
-    cap := cells.capacity
-    if front != 0
-      slots.take cells head item else empty
-      expand RingAdvance head cap
-      goto done
-    len -= 1
-    expand RingPosition pos head len cap
-    slots.take cells pos item else empty
-    done:
-    pack deq ..
-    return
-    empty:
-    pack deq ..
-    fail
+    with edit deq as ..
+      len := cells.len
+      guard len != 0
+      cap := cells.capacity
+      if front != 0
+        slots.take cells head item ?
+        expand RingAdvance head cap
+      else
+        len--
+        expand RingPosition pos head len cap
+        slots.take cells pos item ?
 
   static for kind value _ in SequenceEnds
     pub fn push_{kind}<T> deq take item ! item
@@ -156,12 +146,10 @@ namespace deque
         guard required <= word.msb_mask
         if exact == 0
           next = cap
-          round:
-          guard required > next else allocate
-          invoke next_capacity next ?
-          goto round
-        next = required
-        allocate:
+          while required > next
+            next_capacity(edit next)?
+        else
+          next = required
         reallocate .. ?
 
   static for operation value in [reserve 0, reserve_exact 1]
@@ -174,27 +162,18 @@ namespace deque
   # slot is filled again. Dropping the ticket destroys the remaining items.
   pub fn open<T> take deq, index -> entry:DequeEntry<T>, item ! deq
     let bucket:word
-    unpack deq ..
-    guard index < cells.len else missing
-    cap := cells.capacity
-    expand RingPosition bucket head index cap
-    slots.take cells bucket item else missing
-    pack deq ..
+    with edit deq as ..
+      guard index < cells.len
+      cap := cells.capacity
+      expand RingPosition bucket head index cap
+      slots.take cells bucket item ?
     pack entry ..
-    return
-    missing:
-    pack deq ..
-    fail
 
   pub fn close<T> take entry:DequeEntry<T> take item -> deq ! entry item
     let cells head
     with move entry as ..
-      unpack deq ..
-      if try slots.put(cells, bucket, item)
-        pack deq ..
-        return
-      pack deq ..
-      fail
+      with edit deq as ..
+        slots.put cells bucket item ?
 
   # Drop the suffix in logical order without moving the retained prefix.
   pub fn truncate<T> deq, length
@@ -202,18 +181,16 @@ namespace deque
     let item
     with edit deq as ..
       len := cells.len
-      guard length < len else done
-      cap := cells.capacity
-      expand RingPosition pos head length cap
-      left := len - length
-      remove:
-      slots.take cells pos item ?
-      drop item
-      left--
-      guard left != 0 else done
-      expand RingAdvance pos cap
-      goto remove
-      done:
+      if length < len
+        cap := cells.capacity
+        expand RingPosition pos head length cap
+        left := len - length
+        while true
+          slots.take cells pos item ?
+          drop item
+          left--
+          if left == 0 break
+          expand RingAdvance pos cap
 
   pub fn drop<T> take deq
     drop deq

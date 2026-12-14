@@ -13,8 +13,11 @@ namespace Reallocate
 
 private theorem wrap (x : Ready α s) : IR.Cmp.lt.eval x.val.ring.high.toUInt64 x.val.ring.len.toUInt64 = s.mode.wrap :=
   (cmp_lt (fits x.val .high) (fits x.val .len)).trans (congrArg Tests.wrap x.mode)
-private theorem wide (x : Ready α s) : IR.Cmp.le.eval x.val.ring.high.toUInt64 x.val.ring.low.toUInt64 = s.mode.wide :=
-  (cmp_le (fits x.val .high) (fits x.val .low)).trans (congrArg Tests.wide x.mode)
+private theorem narrow (x : Ready α s) : IR.Cmp.lt.eval x.val.ring.low.toUInt64 x.val.ring.high.toUInt64 = !s.mode.wide := by
+  have h : decide (x.val.ring.high ≤ x.val.ring.low) = s.mode.wide := congrArg Tests.wide x.mode
+  refine (cmp_lt (fits x.val .low) (fits x.val .high)).trans ?_
+  change decide (x.val.ring.low < x.val.ring.high) = !s.mode.wide
+  simp only [←h,←decide_not,Nat.not_le]
 private theorem tie (x : Ready α s) : IR.Cmp.eq.eval x.val.ring.low.toUInt64 x.val.ring.high.toUInt64 = s.mode.tie :=
   (equals (fits x.val .low) (fits x.val .high)).trans (congrArg Tests.tie x.mode)
 private theorem room (x : Ready α s) : IR.Cmp.le.eval x.val.ring.low.toUInt64 x.val.extra.toUInt64 = s.mode.room :=
@@ -28,7 +31,7 @@ private def reader (p : Checked) (s : Case) : Reader (env (α:=α) (s:=s)) p whe
   primitive := primitive s
   compare op a b := match op,a,b with
     | .lt,.ref .high,.ref .len => some ⟨s.mode.wrap,wrap⟩
-    | .le,.ref .high,.ref .low => some ⟨s.mode.wide,wide⟩
+    | .lt,.ref .low,.ref .high => some ⟨!s.mode.wide,narrow⟩
     | .eq,.ref .low,.ref .high => some ⟨s.mode.tie,tie⟩
     | .le,.ref .low,.ref .extra => some ⟨s.mode.room,room⟩
     | _,_,_ => none

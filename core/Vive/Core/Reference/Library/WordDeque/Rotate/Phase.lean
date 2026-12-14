@@ -72,7 +72,7 @@ def saved (q : Operation) : (s : Phase) → Input α q s → Slots
 def budget (q : Operation) : (s : Phase) → Input α q s → Nat
   | .start _,x => q.work x.val+2 | .loop ..,x => x.val.k+1
 def Phase.dir : Phase → Operation | .start _ => .left | .loop d _ => d
-def phasePc : Operation → Nat | .left => 16 | .right => 24
+def phasePc : Operation → Nat | .left => 18 | .right => 27
 
 def params (q : Operation) (v : Ring α) (count : UInt64) := #[some v.owner,word count,word q.reverse]
 def goal (q : Operation) : (s : Phase) → Input α q s → Flow.End Slots Memory

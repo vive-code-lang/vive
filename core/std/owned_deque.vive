@@ -17,14 +17,13 @@ places iter:DequeIter<T>@deq run:DequeRun<T>@deq pending:DequeSearchProbe<T>@dat
 
 namespace deque
   arithmetic wrapping
-  pub fn front<T> ..Reader -> item:&T
-    invoke get deq 0 item ?
+  pub fn front<T> ..Reader -> item:&T => get(deq, 0)?
 
   pub fn back<T> ..Reader -> item:&T
-    invoke len deq index?
+    index := len(deq)?
     guard index != 0
     index--
-    invoke get .. ?
+    return get(deq, index)?
 
   # Convert either direction to left/right counts. A full ring only needs a new
   # head. Otherwise move the shorter side across the vacant interval.
@@ -33,36 +32,30 @@ namespace deque
     with edit deq as ..
       len := cells.len
       guard count <= len
-      guard count != 0 else done
+      if count == 0 return
       if reverse == 0
         left = count
         right = len - count
-        goto choose
-      right = count
-      left = len - count
-      choose:
+      else
+        right = count
+        left = len - count
       cap := cells.capacity
       if cap == len
         head += left
         invoke wrap head cap either
-        goto done
-      guard left <= right else shift_right
-      shift_left:
-      guard left != 0 else done
-      expand RingPosition dst head len cap
-      slots.move cells head cells dst ?
-      expand RingAdvance head cap
-      left -= 1
-      goto shift_left
-      shift_right:
-      guard right != 0 else done
-      expand RingPrevious dst head cap
-      expand RingPosition src dst len cap
-      slots.move cells src cells dst ?
-      head = dst
-      right -= 1
-      goto shift_right
-      done:
+      else if left <= right
+        while left != 0
+          expand RingPosition dst head len cap
+          slots.move cells head cells dst ?
+          expand RingAdvance head cap
+          left--
+      else
+        while right != 0
+          expand RingPrevious dst head cap
+          expand RingPosition src dst len cap
+          slots.move cells src cells dst ?
+          head = dst
+          right--
 
   static for kind value in [left 0, right 1]
     pub fn rotate_{kind}<T> deq, count
@@ -200,22 +193,21 @@ namespace deque
   # Fill the missing logical suffix directly, including a wrapped tail.
   pub fn resize_copy<T>(deq, target, value:T)
     let pos, cells:slots<T>, head
-    invoke len deq len ?
+    len := len(deq)?
     if len < target
       need := target - len
       reserve(edit deq, need)?
       with edit deq as cells head
         cap := cells.capacity
         expand RingPosition pos head len cap
-        write:
-        item := value
-        if !try slots.put(cells, pos, item)
-          drop item
-          fail
-        need--
-        if need == 0 return
-        expand RingAdvance pos cap
-        goto write
+        while true
+          item := value
+          if !try slots.put(cells, pos, item)
+            drop item
+            fail
+          need--
+          if need == 0 return
+          expand RingAdvance pos cap
     else if len != target then truncate(edit deq, target)?
 
   # Replace the requested resident with an endpoint and return the original item.
@@ -256,12 +248,12 @@ namespace deque
     expand RingPosition first head left cap
     expand RingPosition second head right cap
     slots.take cells first held ?
-    slots.move cells second cells first else restore
-    refill:
-    slots.put cells second held else refill
-    return
-    restore:
-    slots.put cells first held else restore
+    if try slots.move(cells, second, cells, first)
+      retry
+        slots.put cells second held or retry
+      return
+    retry
+      slots.put cells first held or retry
     fail
 
 # In logical ring order, kept originals precede a gap and the unvisited suffix.
@@ -383,10 +375,10 @@ namespace deque_drain
           dest = head + start
           count, step = suffix, 1
         while count != 0
-          move:
-          invoke deque_wrap source cap either
-          invoke deque_wrap dest cap either
-          slots.move cells source cells dest else move
+          retry
+            invoke deque_wrap source cap either
+            invoke deque_wrap dest cap either
+            slots.move cells source cells dest or retry
           source += step
           dest += step
           count--

@@ -38,17 +38,20 @@ private def entering (e : Bool) :=
 private def mid (e : Bool) (n : Mark) :=
   #[.vacant,reg .additional,lit (flag e),reg n,atom false,reg .head,reg .len,reg .need,reg .cap]
 
+private def roundPc := 9
+private def issuePc := 14
+
 def source : Phase → Flow.Site Frame Nat
   | .begin_ e _ => ⟨0,entering e,0⟩
-  | .more _ => ⟨9,mid false .trial,0⟩
-  | .issue e _ => ⟨13,mid e .trial,0⟩
+  | .more _ => ⟨roundPc,mid false .trial,0⟩
+  | .issue e _ => ⟨issuePc,mid e .trial,0⟩
 
 def target : Phase → Flow.Target Frame Nat
-  | .begin_ true .grow => .more ⟨13,mid true .need,0⟩
-  | .begin_ false .grow => .more ⟨9,mid false .cap,0⟩
+  | .begin_ true .grow => .more ⟨issuePc,mid true .need,0⟩
+  | .begin_ false .grow => .more ⟨roundPc,mid false .cap,0⟩
   | .begin_ e b => .done ⟨decide (b = .keep),public_ e false,0⟩
-  | .more true => .more ⟨9,mid false .bigger,0⟩
-  | .more false => .more ⟨13,mid false .trial,0⟩
+  | .more true => .more ⟨roundPc,mid false .bigger,0⟩
+  | .more false => .more ⟨issuePc,mid false .trial,0⟩
   | .issue e b => .done ⟨b,public_ e true,1⟩
 
 def outcome (r : Request α) (e : Bool) : Flow.End Slots Memory :=
@@ -94,11 +97,11 @@ private theorem init : phase (α:=α) (.begin_ e .grow) := by
   · intro x
     let p := Probe.start (Growing.ofBranch x.val x.property)
     exact ⟨⟨_,test p⟩,rfl,rfl,
-      paired 9 false (.more (advance p)) (.begin_ false .grow) (test p) x .trial .cap rfl rfl,Nat.le_refl _⟩
+      paired roundPc false (.more (advance p)) (.begin_ false .grow) (test p) x .trial .cap rfl rfl,Nat.le_refl _⟩
   · intro x
     let g := Growing.ofBranch x.val x.property
     exact ⟨⟨_,ready true g⟩,rfl,rfl,
-      paired 13 true (.issue true (grant true g)) (.begin_ true .grow) (ready true g) x .trial .need rfl rfl,
+      paired issuePc true (.issue true (grant true g)) (.begin_ true .grow) (ready true g) x .trial .need rfl rfl,
       by change 1+1 ≤ 67; decide⟩
 
 private theorem more : phase (α:=α) (.more b) := by
@@ -107,14 +110,14 @@ private theorem more : phase (α:=α) (.more b) := by
     let p := x.val
     have h : ¬ p.level.more := of_decide_eq_false x.property
     refine ⟨⟨_,ready false p.g⟩,rfl,rfl,?_,?_⟩
-    · exact paired 13 false (.issue false (grant false p.g)) (.more false) (ready false p.g) x .trial .trial rfl
+    · exact paired issuePc false (.issue false (grant false p.g)) (.more false) (ready false p.g) x .trial .trial rfl
         (congrArg Nat.toUInt64 (p.taken h))
     · change 1+1 ≤ p.level.count+2; omega
   · intro x
     let p := x.val
     have h : p.level.more := of_decide_eq_true x.property
     let n := p.next h
-    refine ⟨⟨_,test n⟩,rfl,rfl,paired 9 false (.more (advance n)) (.more true) (test n) x .trial .bigger rfl rfl,?_⟩
+    refine ⟨⟨_,test n⟩,rfl,rfl,paired roundPc false (.more (advance n)) (.more true) (test n) x .trial .bigger rfl rfl,?_⟩
     change 1+((p.level.next h).count+2) ≤ p.level.count+2
     have := p.level.next_count h; omega
 
