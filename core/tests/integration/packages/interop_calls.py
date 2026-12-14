@@ -104,6 +104,46 @@ int main(void) {
 ''')
 
 
+def signature_providers(tmp):
+    source = """pub record Cell repr C value:word derive copy forget
+extern c noescape fn count() -> n:word = vv_owners_api
+pub fn same(x:Cell) -> out:Cell
+  n := count()?
+  guard n > 0
+  return x
+"""
+    pkg = package(tmp, "readings", source)
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[exports]\nsame="vive_same"\n[native]\nsignatures="api"\ntrust=["readings@1/lib.vive"]\n')
+    emit = (pkg, pkg / "cache", "emit", "-o", pkg / "units")
+    invoke(*emit)
+    (pkg / "lib.vive").write_text(source.replace(" repr C", ""))
+    invoke(*emit, error="'vv_owners_api' conflicts with package data")
+    (pkg / "lib.vive").write_text(source.replace("vv_owners_api", "api"))
+    invoke(*emit, error="'api' conflicts with package data")
+    (pkg / "provider.h").write_text("static inline bool api(uint64_t *out) { *out = 1; return true; }\n")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('headers={"readings@1/lib.vive"="provider.h"}\n')
+    invoke(pkg, pkg / "cache", "build", "--kind", "shared", "-o", pkg / "lib.so")
+
+
+def provider_shapes(tmp):
+    source = """extern c noescape fn count() -> n:word = host
+extern c noescape fn add(x:word) -> n:word = host
+pub fn one():word => count()?
+pub fn two(x:word):word => add(x)?
+"""
+    pkg = package(tmp, "calls", source)
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[exports]\none="vive_one"\ntwo="vive_two"\n[native]\ntrust=["calls@1/lib.vive"]\n')
+    emit = (pkg, pkg / "cache", "emit", "-o", pkg / "units")
+    invoke(*emit, error="'host' has incompatible foreign parameter types")
+    (pkg / "lib.vive").write_text(source.replace("= host", "= vive_two", 1))
+    invoke(*emit, error="'vive_two' conflicts with a public package symbol")
+    (pkg / "lib.vive").write_text(source.replace("=> add(x)?", "=> count()? + x"))
+    invoke(*emit)
+
+
 def provider_aliases(tmp):
     """Each C header sees its own Item, even when both callbacks inline together."""
     for name, ty in [("meter", "u8"), ("scale", "word")]:
@@ -398,4 +438,4 @@ def signed_domain_calls(tmp):
 
 if __name__ == "__main__":
     run(renamed_edit, qualified_variant, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
-        signed_domain_calls, provider_aliases, callback_owner, template_delegates)
+        signed_domain_calls, signature_providers, provider_shapes, provider_aliases, callback_owner, template_delegates)

@@ -162,9 +162,9 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         for i, (symbol, (payload, spec)) in enumerate(sorted(objects.items())):
             path = f"objects/{i}.o"
             record = dict(path=path, calls=spec["calls"], runtime=spec["runtime"])
-            for key in ("threadedCleanup", "controlScope"):
+            for key in ("threadedCleanup", "controlScope", "foreignFunctions"):
                 if spec.get(key):
-                    record[key] = True
+                    record[key] = spec[key]
             info["objects"][symbol] = record
             archive.writestr(path, payload)
         if data.versions:

@@ -179,7 +179,11 @@ structure Emission where
   results : List (String × List (String × String))
   objects : List (String × List (String × String))
   typeExtents : List Native.TypeExtent
+  foreignFunctions? : Option ForeignFunctions
   deriving ToJson
+
+private def NativeFiles.foreignFunctions? (p : NativeFiles) :=
+  if p.foreignFunctions.isEmpty then none else some p.foreignFunctions
 
 def emit (input output : String) (headers : ProviderHeaders := {}) (signatures := false)
     (recent : Option Recipe := none) (policy : RenderPolicy := {}) : IO Emission := do
@@ -190,7 +194,7 @@ def emit (input output : String) (headers : ProviderHeaders := {}) (signatures :
   let api := if signatures then product.prototypes else []
   let types := api.map fun p => (p.symbol,p.types)
   let results := api.filterMap fun p => if p.resultFields.isEmpty then none else some (p.result,p.resultFields)
-  return ⟨offsets,types,results,api.flatMap (·.layouts),product.typeExtents⟩
+  return ⟨offsets,types,results,api.flatMap (·.layouts),product.typeExtents,product.foreignFunctions?⟩
 
 private def emitTogether (job : EmitJob) (headers : ProviderHeaders)
     (positions : List Nat) (recent : Array Recipe) : IO Emission := do
@@ -203,7 +207,7 @@ private def emitTogether (job : EmitJob) (headers : ProviderHeaders)
   let r := if cached.isSome then r.reopened else r
   let product ← IO.ofExcept (renderWorkers r others headers policy)
   writeNative job.output product
-  return ⟨[],[],[],[],[]⟩
+  return ⟨[],[],[],[],[],product.foreignFunctions?⟩
 
 structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool

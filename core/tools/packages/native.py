@@ -153,6 +153,7 @@ class NativeBuild:
         if self.exports.signatures:
             self.data.signatures(self.exports.signatures,
                                  {u.key: u.receipt for u in rendered if u.spec["host"]})
+        self.check_providers(objects, rendered, linked)
         if any(worker.spec["runtime"] for worker in chain(rendered, linked.values())):
             self.sources["runtime"] = []
         if args.action == "emit":
@@ -161,6 +162,19 @@ class NativeBuild:
         self.link(output_key, objects, rendered, linked, relink=relink)
         store.save_if_changed("selection", output_key, encode([base, reads.versions, *inputs]))
         return stats, output_key
+
+    def check_providers(self, plan, rendered, linked):
+        providers = {}
+        for unit in chain((u.receipt for u in rendered), (w.spec for w in linked.values())):
+            for name, shape in unit.get("foreignFunctions", ()):
+                if providers.setdefault(name, shape) != shape:
+                    raise ValueError(f"foreign C symbol '{name}' has incompatible foreign parameter types")
+        if providers:
+            for name in self.exports.public_symbols(plan.workers, plan.public_rows, self.data):
+                if name in providers:
+                    data = name in self.data.versions or name in self.data.owner_tables
+                    target = "package data" if data else "a public package symbol"
+                    raise ValueError(f"foreign C symbol '{name}' conflicts with {target}")
 
     def require_target(self, link, linked):
         target = self.tools.target
@@ -179,7 +193,10 @@ class NativeBuild:
         for unit in rendered:
             # Store lenders need the final link's disposer address. Re-emit their adapters.
             if not unit.spec["host"] and not unit.spec["states"]:
-                artifacts[unit.symbol] = (self.session.store.get("object", unit.key), unit.spec)
+                spec = unit.spec
+                if functions := unit.receipt.get("foreignFunctions"):
+                    spec = dict(spec, foreignFunctions=functions)
+                artifacts[unit.symbol] = (self.session.store.get("object", unit.key), spec)
         header = self.project.images.header(self.root)
         # A private worker ID can end in a source filename, even in a mixed package.
         private = self.project.call_index.private

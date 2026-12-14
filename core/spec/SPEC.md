@@ -4735,6 +4735,13 @@ members and owner layouts in the table. For a generic application the
 table uses the spelling with public argument names.
 [Signature format and scope](../design/packages.md#read-function-signatures-from-a-library)
 
+Across all workers selected for a package link, declarations of one
+external C function must agree on its parameter roles. An external
+function cannot claim a public package symbol, including exported data,
+the signature array and any owner table. A registered provider header
+can supply a local definition or redirect the name. The host is
+responsible for the linkage of names supplied through its headers.
+
 `vive package emit PACKAGE -o DIR` writes `package.h` and the planned C
 units without compiling or linking. Its JSON report lists input paths in
 `sources`, generated C filenames in `units` and required runtime C

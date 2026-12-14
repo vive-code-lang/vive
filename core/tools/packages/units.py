@@ -186,6 +186,8 @@ def render(session, tools, exports, jobs, plan_key, previous):
                 for name in ("results", "objects"):
                     if details[name]:
                         receipt[name] = dict(details[name])
+        if functions := details.get("foreignFunctions"):
+            receipt["foreignFunctions"] = functions
         if details["typeExtents"]:
             receipt["type_extents"] = details["typeExtents"]
         if details["inlineOffsets"]:

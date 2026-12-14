@@ -154,7 +154,17 @@ signatures = "packet_api"
 ```
 
 In the [Python reader example](../../python/README.md), `packet_api` is a
-constant byte array containing NUL-terminated JSON.
+constant byte array containing NUL-terminated JSON. If a worker needs
+an external C function named `packet_api`, choose another table name.
+The same rule applies to `[data]` and to `vv_owners_packet_api` when
+the library exports owner or snapshot layouts.
+
+When several workers call the same external C function, use the same
+parameter roles in each declaration. Give the function a name distinct
+from the package's public symbols. The check includes selected workers
+from packed dependencies. Check the linkage in registered provider
+headers yourself. A header can redirect a call or define a function
+local to one C file.
 
 ```json
 {"types":["bool","const uint8_t *","size_t","uint64_t","uint64_t *"],

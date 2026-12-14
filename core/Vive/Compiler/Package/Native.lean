@@ -10,6 +10,25 @@ open Core Lean
 /-- The final build names headers by the granted declaration's origin. -/
 abbrev ProviderHeaders := Std.HashMap String String
 
+abbrev ForeignFunctions := List (String × List String)
+
+/-- A provider header can define a local function or redirect a spelling.
+    Keep only the external function obligations of this translation unit. -/
+private def foreignFunctions (headers : ProviderHeaders) (l : Native.Lowering)
+    (providers : List (String × Native.Provider)) : ForeignFunctions := Id.run do
+  let rows := providers.filterMap fun (name, shape) =>
+    if shape matches .header | .cleanup _ then none else some (name,shape.words)
+  if rows.isEmpty || headers.isEmpty then return rows
+  let mut localNames : Std.HashSet String := {}
+  for q in l.graph.procs do
+    if let some (.external name) := q.decl.nativeLeaf then
+      if headers.contains q.decl.origin then localNames := localNames.insert name
+  for r in l.graph.records do
+    if headers.contains r.origin then
+      if let some a := r.allocator then localNames := (localNames.insert a.allocate).insert a.release
+      if let some name := r.disposer then localNames := localNames.insert (StorageProvider.symbol name)
+  return rows.filter (!localNames.contains ·.1)
+
 private def includes (headers : ProviderHeaders) (policy : RenderPolicy)
     (layout : Native.Layout) (bodies : List Body) : List String := Id.run do
   if headers.isEmpty then return []
@@ -48,6 +67,7 @@ structure InlineHost where
   unit : C.TranslationUnit
   typeExtents : List Native.TypeExtent
   imports? : Option Native.HeaderImports := none
+  foreignFunctions : ForeignFunctions
 
 /-- A separate worker can use numeric binders. Keep its checked slots and both
     exit masks, and supply the public labels only to the host wrapper. -/
@@ -82,6 +102,7 @@ structure NativeProduct where
   host? : Option Native.HostABI.Wrapper
   inline? : Option InlineHost
   remarks : Array AccessRemark
+  foreignFunctions : ForeignFunctions
 
 def NativeProduct.code (p : NativeProduct) := p.unit.render
 
@@ -98,13 +119,14 @@ structure NativeFiles where
   remarks : Array AccessRemark
   prototypes : List Native.HostABI.Prototype
   typeExtents : List Native.TypeExtent
+  foreignFunctions : ForeignFunctions
 
 def NativeProduct.prototype? (p : NativeProduct) := p.host?.bind (·.prototype?)
 
 def NativeProduct.files (p : NativeProduct) : NativeFiles :=
   let extents := p.host?.toList.flatMap fun entry =>
     entry.typeExtents ++ p.inline?.toList.flatMap (·.extentsAt entry.publicHeader.utf8ByteSize)
-  ⟨p.code,p.header,p.remarks,p.prototype?.toList,extents⟩
+  ⟨p.code,p.header,p.remarks,p.prototype?.toList,extents,p.foreignFunctions⟩
 
 def Recipe.tables (recipe : Recipe) (graph : Checked) : PreparedTables :=
   .forWorkers <| Thunk.mk fun _ =>
@@ -186,7 +208,8 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
   -- Redirect direct calls only. Taking the address still names the external ABI.
   let preamble := layout.exportHeader l.fpEnvironment wrapper.needsRanges ++ "\n" ++
     s!"#define {symbol}(...) VIVE_INLINE_FN({symbol})(__VA_ARGS__)\n"
-  return some ⟨symbol,preamble,wrapper,{unit with declarations},extents,layout.linkedImports?⟩
+  return some ⟨symbol,preamble,wrapper,{unit with declarations},extents,layout.linkedImports?,
+    foreignFunctions headers l providers⟩
 
 /-- Constructors and projections publish a package disposer. Their bound wrapper must
     run in the group that owns that address, even when the body is separate. -/
@@ -327,7 +350,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let bindings := (embedded.bind (·.imports?)).toList.map (importTable l.layout)
   let code : C.TranslationUnit := ⟨decls ++ [types] ++ seen.wordHelpers l ++ prototypes, bindings ++ definitions ++ defs⟩
-  return ⟨code, host, embedded, remarks⟩
+  let functions := foreignFunctions headers l providers
+  return ⟨code, host, embedded, remarks, embedded.elim functions (·.foreignFunctions ++ functions)⟩
 
 /-- Finish the unit's layout before building any wrapper. A temporary
     owned only by the inline body also needs a disposer in this unit. -/
@@ -399,7 +423,8 @@ def renderStateWithSplits (entries : List Recipe) (headers : ProviderHeaders := 
       extents := extents ++ (h.extentsAt (header.utf8ByteSize + 1)).toArray
       header := header ++ "\n" ++ h.definition
   let prototypes := products.filterMap (·.prototype?)
-  return (⟨String.join (products.map (·.code)), some header, #[], prototypes, extents.toList⟩,splits.reverse)
+  return (⟨String.join (products.map (·.code)), some header, #[], prototypes, extents.toList,
+    products.flatMap (·.foreignFunctions)⟩,splits.reverse)
 
 def renderState (entries : List Recipe) : Result NativeFiles :=
   (renderStateWithSplits entries).map Prod.fst
