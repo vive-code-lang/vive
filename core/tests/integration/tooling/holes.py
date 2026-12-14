@@ -162,6 +162,22 @@ fn ask(p:Policy, src:owner) -> out:owner => ??send
     assert text not in options(query(path)[-1])
     query(path, send=text, reject="copying")
 
+    pair = """record Pair<A,B> left:A right:B
+fn peek<A,B>(x:Pair<A,B>) -> n:word
+  item := &x.left
+  return 3
+method apply<T>(read value:T,n?:word) ok = n err =
+fn ask<U>(x:Pair<word,destinations<word>>) -> n:word => ??choice
+"""
+    path.write_text(pair)
+    offered = options(query(path)[0])
+    for text in ("peek(x)?", "apply(x)?"):
+        assert text in offered
+        assert not query(path, choice=text)
+    path.write_text(pair.replace("&x.left", "&x.right"))
+    assert "peek(x)?" not in options(query(path)[0])
+    query(path, choice="peek(x)?", reject="Declare 'edit x'")
+
     method = """fn selected(edit x:word) -> result:word
   result = x +% 1
 method pick<T>(x:T result?:word) ok = result err =

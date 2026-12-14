@@ -183,7 +183,7 @@ The server matches call arguments by name, origin or unambiguous type and report
 
 For a receiver binding such as `bind via<Policy,_> relay`, `call.procedure` can still name `via`. Read `call.implementation` for the fixed worker and its type arguments. An effect may stay unknown until the first concrete call is admitted. A physical frame can receive a copy of a read-only scalar.
 
-The server checks new generic requirements against existing callers and lists any requirements left open for future callers. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
+A generic call cannot lend a stored destination arena from a read-only owner. The server checks new generic requirements against existing callers and lists any requirements left open for future callers. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
 
 An interface member appears under its visible name, such as `View.get(p)?`. The receiver can determine associated types that do not occur in the inputs or results. A direct procedure alias keeps its spelling.
 

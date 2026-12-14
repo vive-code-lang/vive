@@ -1593,7 +1593,9 @@ argument.
   `destinations<T>` grants permission to reserve and fill its slots.
   Lending it requires write access to the owner. A phantom type
   argument stores no arena. Core checks forwarded positions in available
-  bodies. An opaque callee must declare a read or a private value copy.
+  bodies. At a concrete application of a generic helper, Core uses the
+  substituted loan type. An opaque callee must declare a read or a
+  private value copy.
   Borrowed inputs keep the access permissions of their view types.
 - `(edit state:State)` binds a live input for updates to the
   caller's place. Native exports pass an edited scalar or inline object by

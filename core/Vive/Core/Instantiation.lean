@@ -25,6 +25,16 @@ private def abstractInput (d : Proc) (s : Slot) :=
   s.live && (if s.ty matches .var _ then d.isMethod || !ScalarInputs.scalarType d s.ty
              else d.isMethod && s.ty.isScalar)
 
+/-- Substitution can turn a shared loan into a destination grant. -/
+private def dependentLoan (d : Proc) :=
+  let loan := fun (s : Slot) => match s.ty with
+    | .ref t | .slice t => !TypeGrowth.isGround t
+    | _ => false
+  !d.params.isEmpty && (d.locals.any loan || d.args.any loan) && d.args.any (fun s => s.live && s.ty.owns)
+
+def Checked.arenaReads? (p : Checked) : Option StorageInputs.Arenas :=
+  if p.procs.any (dependentLoan ·.decl) then some (.ofChecked p) else none
+
 /-- Distinct bare parameters only rename the worker's own parameters. -/
 private def narrows (types : List Ty) :=
   match types with
@@ -45,16 +55,19 @@ private def calledGenerics (p : Checked) : Std.HashSet String := Id.run do
         names := names.insert name
   return if hasRoot then names else {}
 
-/-- Collect the scalar checker's positions for literals, projections and
-    repeated arguments. Forwarding a declared read needs the same evidence. -/
-private def readDemands (q : CheckedProc) : List (ProcInstance × Nat) :=
+/-- Collect scalar reads, including literals, projections and shared actuals.
+    An arena can require a read check in the worker even if the caller can edit it. -/
+private def readDemands (q : CheckedProc) (arena : Option StorageInputs.Arenas := none) : List (ProcInstance × Nat) :=
   let slots := deferredIndex fun _ => (ValueInputs.bodyScope q.decl).slots.toArray
-  let first := q.decl.requiredReadOnly.foldl min q.decl.args.length
+  let first := if arena.isSome then 0 else q.decl.requiredReadOnly.foldl min q.decl.args.length
   (ScalarInputs.candidateCalls q q.decl.slotCount first).flatMap fun (_,site,args) =>
     let declared := args.zipIdx.filter fun x => q.decl.requiredReadOnly.contains x.1
     let actuals := ScalarInputs.candidateArguments slots.get q.decl.args.length args
-    (declared ++ actuals).filterMap fun (slot,i) =>
+    let reads := (declared ++ actuals).filterMap fun (slot,i) =>
       if slots.get[slot]!.ty.isScalar then some (site,i) else none
+    arena.elim reads fun stored => reads ++ args.zipIdx.filterMap fun (slot,i) =>
+      let ty := slots.get[slot]!.ty
+      if ty.owns && stored.contains ty then some (site,i) else none
 
 private def unresolvedRead (p : Checked) :=
   let reader : ScalarInputs.Reader p := {}
@@ -92,8 +105,13 @@ def ScalarInputs.Reader.fixedForReads {p : Checked} (reader : ScalarInputs.Reade
     (ProcInstance.atSites (openSites ++ (← q.callSites)) bindings).mapM select
   return closed.isOk
 
+/-- Substitution can change read permissions on scalars and arena owners. -/
+def ScalarInputs.instanceInput (p : Checked) : Ty → Bool :=
+  let stored := (StorageInputs.Arenas.ofChecked p).contains
+  fun ty => ty.isScalar || (ty.owns && stored ty)
+
 /-- Open helpers forward through the finite set of written calls. For
-    an instance, follow scalar positions across unreachable calls only
+    an instance, follow input positions across unreachable calls only
     when admission can check the corresponding finite typed bodies. -/
 def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.Reader p)
     (reads : List (ProcInstance × Nat)) (prior : List ProcInstance := [])
@@ -108,10 +126,11 @@ def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.R
   let demand := fun (u : ProcInstance × Nat) => (u.1,some u.2)
   let needed := fun (site : ProcInstance) (i : Nat) =>
     (uses.get[site.name]?).any fun (_,allowed) => !allowed i
+  let eligible := ScalarInputs.instanceInput p
   let required := fun (site : ProcInstance) => (reader.context.val.find? site.name).elim [] fun q =>
     let bindings := q.decl.params.zip site.types
     q.decl.requiredReadOnly.filterMap fun i =>
-      if (q.decl.args[i]!.ty.subst bindings).isScalar then some (site,some i) else none
+      if eligible (q.decl.args[i]!.ty.subst bindings) then some (site,some i) else none
   let entries := reads.map demand ++ if hasUnreachable then prior.flatMap required else []
   let called := Analysis.Reachable.reachableFromRoots entries fun (site,pos) => do
     -- With no input position, visit a newly selected worker's own
@@ -139,6 +158,11 @@ def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.R
     let some i := pos | continue
     if seen.contains site || site.types.isEmpty || !reader.fixedForReads site growing || !needed site i then continue
     if let .ok target := methods.selectMethod site then
+      -- An unused template or an unreachable call can still lack a binding.
+      -- Only add an optional arena instance when its callees are available.
+      let q := (reader.context.val.find? target.name).get!
+      let ty := q.decl.args[i]!.ty.subst (q.decl.params.zip target.types)
+      if ty.owns && !(p.instanceReader.instancesFrom [target]).isOk then continue
       seen := seen.insert site
       roots := target :: roots
   return roots.reverse
@@ -147,10 +171,10 @@ private def requestedInstances (p : Checked) (earlier : Result (List ProcInstanc
   let .ok prior := earlier | return []
   let known := deferredIndex fun _ => Std.HashSet.ofList prior
   let reader : ScalarInputs.Reader p := {}
-  -- For a body without calls or overrides, substitution can only
-  -- change a position's eligibility by making its type scalar.
+  -- In a leaf, substitution can reveal a scalar input or a loan
+  -- that grants access to a stored destination arena.
   let dependsOnTypes := fun name => (reader.context.val.find? name).any fun q =>
-    q.decl.args.any (abstractInput q.decl) || q.code.any (· matches .step (.call ..) ..) ||
+    q.decl.args.any (abstractInput q.decl) || dependentLoan q.decl || q.code.any (· matches .step (.call ..) ..) ||
       (reader.context.val.methods.get.read.lookup name).isSome
   let hasUnreachable := p.procs.any (!·.unreachableGenerics.isEmpty)
   -- Reuse ordinary instances when they cover the unreachable sites too.
@@ -162,7 +186,9 @@ private def requestedInstances (p : Checked) (earlier : Result (List ProcInstanc
     | .step (.call name ts ..) .. => !ts.isEmpty && reader.fixedForReads ⟨name,ts⟩ &&
         !known.get.contains ⟨name,ts⟩ && dependsOnTypes name
     | _ => false) do return []
-  let reads := p.procs.flatMap fun q => if !hasUnreachable && q.decl.params.isEmpty then [] else readDemands q
+  let arena := p.arenaReads?
+  let reads := p.procs.flatMap fun q =>
+    if !hasUnreachable && q.decl.params.isEmpty then [] else readDemands q arena
   return reader.instancesForReads reads prior known.get hasUnreachable
 
 def Checked.ordinaryRoots (p : Checked) := p.procs.filterMap fun q =>
@@ -207,8 +233,25 @@ def Checked.needsLogicalInstances (p : Checked) : Bool :=
   -- Defaults and nominal methods already request the full traversal.
   let calls := deferredIndex fun _ => if p.methods.preparesInstances then {} else calledGenerics p
   let unresolved := deferredIndex fun _ => unresolvedRead p
-  p.procs.any fun q => !q.decl.params.isEmpty && q.decl.args.any (abstractInput q.decl) &&
-    calls.get.contains q.decl.name && unresolved.get
+  -- A generic loan can change a retained read when the owner or
+  -- a type argument exposes the arena.
+  let arena := deferredIndex fun _ => Id.run do
+    let stored := (StorageInputs.Arenas.ofChecked p).contains
+    let applied := deferredIndex fun _ =>
+      p.procs.any fun q => (q.unreachableGenerics ++ q.callSites.toOption.getD []).any fun (_,ts) => ts.any stored
+    let mut seen : Std.HashSet Ty := {}
+    for q in p.procs do
+      if q.decl.requiredReadOnly.isEmpty then continue
+      let args := q.decl.args.toArray
+      for i in q.decl.requiredReadOnly do
+        let some s := args[i]? | continue
+        unless s.ty.owns && !seen.contains s.ty do continue
+        if stored s.ty || (!TypeGrowth.isGround s.ty && applied.get) then return true
+        seen := seen.insert s.ty
+    return false
+  p.procs.any fun q => !q.decl.params.isEmpty &&
+    ((q.decl.args.any (abstractInput q.decl) && calls.get.contains q.decl.name && unresolved.get) ||
+     (dependentLoan q.decl && arena.get && calls.get.contains q.decl.name))
 
 private abbrev allInstances (p : Checked) := visitRoots p p.methodRoots
 

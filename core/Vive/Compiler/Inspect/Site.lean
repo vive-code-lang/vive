@@ -25,13 +25,15 @@ structure Effects (p : Checked) extends CallPolicies where
   withoutErr : Std.HashSet String
   targets : Std.HashMap String CheckedProc
   scalars : ScalarInputs.Reader p
+  arenas : Thunk (Option StorageInputs.Arenas)
 
 def Effects.ofChecked (p : Checked) : Result (Effects p) := do
   let instances ← p.methodInstances
   let policies ← p.callPolicies instances
   let targets := p.proceduresByName
   let writes ← BankEffects.byteBankWrites p targets (fun _ => true)
-  return ⟨policies, writes, p.withoutErr, targets, {context := ⟨.indexed p (Thunk.pure targets),rfl⟩}⟩
+  let reader : ScalarInputs.Reader p := {context := ⟨.indexed p (Thunk.pure targets),rfl⟩}
+  return ⟨policies, writes, p.withoutErr, targets, reader, deferredIndex fun _ => p.arenaReads?⟩
 
 /-- The entry editor and site trials report the same permissions. An open
     type can acquire a thread-affine provider when instantiated. -/
@@ -144,8 +146,9 @@ private def selectedInputs (e : Effects p) (target : CheckedProc) (types : List 
     some ({p with procs := workers}, (dispatch.names.rename chosen).name)
   else do
     let bindings := target.decl.params.zip types
+    let eligible := ScalarInputs.instanceInput p
     let reads := target.decl.args.zipIdx.filterMap fun (arg,i) =>
-      if arg.live && (arg.ty.subst bindings).isScalar then some (site,i) else none
+      if arg.live && eligible (arg.ty.subst bindings) then some (site,i) else none
     let roots := p.methodRoots ++ if typed then [chosen] else []
     let extra := e.scalars.instancesForReads reads
     -- An unused selection can be missing for one input while another
@@ -159,18 +162,24 @@ private def selectedInputs (e : Effects p) (target : CheckedProc) (types : List 
   return use selected worker
 
 def Effects.preservesStorage (e : Effects p) (target : CheckedProc) (types : List Ty)
-    (places : List (Slot × Nat)) : Bool :=
+    (places : List (Slot × Nat)) : Bool := Id.run do
   let check := fun {g : Checked} (r : ScalarInputs.Reader g) (q : CheckedProc) =>
     let storage := r.context.val
     let writes := StorageInputs.candidates storage q
     places.all fun (slot,k) => (StorageInputs.check storage q slot k writes).isOk
-  if places.isEmpty || check e.scalars target then true
-  else if p.methods.isEmpty then false
-  else
-    -- Only dispatch to another body can avoid a write in this one.
-    let redirects := (e.scalars.context.val.methods.get.read.lookup target.decl.name).isSome ||
-      target.code.any (· matches .step (.call ..) ..)
-    redirects && (selectedInputs e target types check).getD false
+  -- A loan of T may grant access to destinations only after substitution.
+  -- Check the worker's own read promises as well as the borrowed actuals.
+  let arena := fun (ty : Ty) => ty.owns && e.arenas.get.any (·.contains ty)
+  if types.any arena || places.any (fun (slot,_) => arena slot.ty) then
+    let result := selectedInputs e target types fun {g} r q =>
+      check r q && (ScalarInputs.checkRequiredReadOnly g).isOk
+    if let some ok := result then return ok
+  if places.isEmpty || check e.scalars target then return true
+  if p.methods.isEmpty then return false
+  -- Only dispatch to another body can avoid a write in this one.
+  let redirects := (e.scalars.context.val.methods.get.read.lookup target.decl.name).isSome ||
+    target.code.any (· matches .step (.call ..) ..)
+  return redirects && (selectedInputs e target types check).getD false
 
 /-- A receiver binding is fixed when no exact override can take precedence. -/
 def Effects.implementation? (e : Effects p) (q : CheckedProc) (types : List Ty) : Option ProcInstance := do

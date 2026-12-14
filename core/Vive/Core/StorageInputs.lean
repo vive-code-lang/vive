@@ -10,20 +10,29 @@ import Vive.Analysis.Membership
 namespace Vive.Core.StorageInputs
 open ScalarInputs (Formal Forwarding forwardingPlan)
 
+structure Arenas where
+  fields : Thunk Bool
+  layouts : Thunk (Std.HashMap String Record)
+
+private def arena (t : Ty) := t matches .destinations _
+
+def Arenas.ofChecked (p : Checked) : Arenas :=
+  ⟨deferredIndex fun _ => p.records.any fun r => r.fields.any fun f => f.ty.anyTerm arena,
+   deferredIndex fun _ => Record.byName p.records⟩
+
 /-- A shared reference can reserve a destination, even through a
     stored field. Phantom type arguments grant no such access. -/
+def Arenas.contains (a : Arenas) (t : Ty) : Bool :=
+  let explicit := t.anyTerm arena
+  if t.anyTerm (· matches .named ..) then
+    (explicit || a.fields.get) && (Ty.storedTypes a.layouts.get [t]).toOption.any (·.any arena)
+  else explicit
+
 def loans (p : Checked) (d : Proc) : Thunk (Nat → Bool) := deferredIndex fun _ =>
   let slots := d.slots.toArray
-  let arena := fun t : Ty => t matches .destinations _
-  let fields := deferredIndex fun _ => p.records.any fun r => r.fields.any fun f => f.ty.anyTerm arena
-  let layouts := deferredIndex fun _ => Record.byName p.records
-  fun i =>
-    match slots[i]!.ty with
-    | .ref t | .slice t =>
-      let explicit := t.anyTerm arena
-      if t.anyTerm (· matches .named ..) then
-        (explicit || fields.get) && (Ty.storedTypes layouts.get [t]).toOption.any (·.any arena)
-      else explicit
+  let shared := Arenas.ofChecked p
+  fun i => match slots[i]!.ty with
+    | .ref t | .slice t => shared.contains t
     | t => t.isExclusiveView
 
 private def writableLoan (grants : Thunk (Nat → Bool)) : Op → Option Nat

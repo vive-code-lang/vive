@@ -612,7 +612,8 @@ A retained input can no longer silently modify owned storage. If
 parameter to `edit q:Deque<word>` and each statement call to `` `add`(edit q)? ``.
 The quotes select the procedure named `add`.
 Apply the same rule to helpers that forward the deque or lend a
-destination arena from a retained owner. When only a
+destination arena from a retained owner. A generic helper borrowing `&T`
+can expose an arena when you supply `T`. When only a
 private copy of a copyable record should change, use `val`.
 
 In [fixed-width rows](../tests/migration/fixed_rows.vive491), the patch

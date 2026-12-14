@@ -144,8 +144,21 @@ fn read(tag:Tag<destinations<word>>):word
   view := &tag
   return view.id
 """
-    check_source(path, batch)
-    check_source(path, batch.replace("edit batch", "batch"), "Declare 'edit batch'")
+    forwarded = batch.replace("  root := &batch", """  invoke lend<Batch<word>>(batch)?
+proc lend<T>(x:T) ok = err =
+  locals v:ref<T>
+  ref.local v x
+  call act<T> v ?
+  return ok
+end
+method act<T>(v:ref<T>) ok = err =
+bind act<Batch<word>> reserve
+fn reserve(root:&Batch<word>)""")
+    template = forwarded.replace("fn fill(", "fn fill<P>(")
+    for program in (batch, forwarded, template):
+        check_source(path, program)
+        check_source(path, program.replace("edit batch", "batch"), "Declare 'edit batch'")
+    check_source(path, template.replace("bind act<Batch<word>> reserve", ""))
     # No workers or nominal resources. A linear ticket alone requires settlement.
     take = "fn bad(a b:ref<destinations<word>>, take dst:destination<word>@a)\n"
     helper = "fn close(a:ref<destinations<word>>, take t:destination<word>@a)\n  slots.cancel a t\n"
