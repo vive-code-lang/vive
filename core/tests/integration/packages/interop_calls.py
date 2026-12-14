@@ -263,10 +263,11 @@ sources=["step.vive", "count.vive"]
 "count.countdown"="vive_count"
 """)
     (project / 'interface.vive').write_text(
-        'fn step(n:word):word\npub fn countdown(n:word):word\n')
-    (project / 'step.vive').write_text('implements step in n result?\n  call countdown n result ?\n  return ok\nend\n')
+        'fn `step-down`(n:word):word\npub fn countdown(n:word):word\n')
+    (project / 'step.vive').write_text('implements `step-down` in n result?\n  call countdown n result ?\n  return ok\nend\n')
     (project / 'count.vive').write_text(
-        'implements countdown(n)\n  if n == 0 return 0\n  return step(n - 1)? + 2\n')
+        'implements `countdown`(`steps-left`)\n  if `steps-left` == 0 return 0\n'
+        '  return `step-down`(`steps-left` - 1)? + 2\n')
     cache = tmp / 'count-cache'
     assert invoke(project, cache, 'run', '--entry', 'count.countdown', '--inputs', '13') == {
         'status': 'ok', 'result': 26}

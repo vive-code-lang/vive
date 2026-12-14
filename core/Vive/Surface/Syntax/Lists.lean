@@ -47,7 +47,7 @@ namespace Parser
   expect "("
   arguments item
 
-def namesInParens := parens declaredName
+def namesInParens := parens (memberName "an input")
 
 /-- Read consecutive items up to the first token outside the sequence. -/
 @[specialize] def manyWhile (more : Token → Bool) (item : Parse α) : Parse (Array α) := do

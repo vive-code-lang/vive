@@ -133,7 +133,10 @@ A package module can supply bodyless `fn` declarations in its `interface` file.
 Each has exactly one implementation among that module's `sources`.
 `implements f(x, y)` binds the live inputs in declaration order.
 `implements f in x y result?` binds the physical frame, including vacant
-outputs. Local renames preserve the declared labels, defaults, modes,
+outputs. Both forms use the declared procedure name, including a protected
+name. The parenthesized form also accepts protected input names, as in
+``implements `read-slot`(`source-buffer`)``. After `in`, use Core slot
+names. Local renames preserve the declared labels, defaults, modes,
 ordered results and loan roots for callers. Private declarations in the
 interface are visible within the module. A `pub` declaration is also
 available to importers. [Packet example](../../core/design/packages.md#mix-surface-and-core-procedures)

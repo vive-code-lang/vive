@@ -23,11 +23,11 @@ structure Claim where
 
 def Claim.read (file : String) (row : Source.Rows.Row) : Result Claim := do
   if let "implements" :: name :: "in" :: actuals := Source.lineTokens row.slice then
-    return {name,actuals,raw := true}
+    return {name := Source.labelName name,actuals,raw := true}
   let (tokens,after_) ← Source.Rows.tokens file row
   let parse : Parse Claim := do
     expect "implements"
-    let name ← reference
+    let name ← catalogReference
     let params ← Parser.namesInParens
     return {name := name.text,actuals := params.toList.map (·.text)
             trailing := after_.number-row.number,expression := ← Frame.Logical.expressionTail}

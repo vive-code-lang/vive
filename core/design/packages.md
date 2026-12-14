@@ -405,6 +405,9 @@ implements read in input index value?
 end
 ```
 
+Use the same procedure name in the declaration and either implementation
+form. For example, ``implements `read-slot`(`source-buffer`)`` uses a
+protected name for the function and its live input. After `in`, write Core slot names.
 Names such as `src` and `pos` belong to the implementation. Callers
 still use `input` and `index`. If a result borrows `input`, the
 implementation borrows `src` and the published result still names

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax.Lists
 import ViveProofs.Parser.Region
+import ViveProofs.Parser.Path.Catalog
 
 /-! Nonempty comma lists and possibly empty parenthesized lists.
 The comma commits the reader to another item. -/
@@ -142,8 +143,9 @@ theorem names_iff : Reads (commaList declaredName) s xs t ↔ Separated LocatedN
   rw [commaList_iff]
   exact ⟨fun h => h.map (fun _ _ _ => locatedName_iff.mp), fun h => h.map (fun _ _ _ => locatedName_iff.mpr)⟩
 
-theorem namesInParens_iff : Reads namesInParens s ns t ↔ Parens LocatedName s ns.toList t := by
+theorem namesInParens_iff : Reads namesInParens s ns t ↔
+    Parens (fun u n v => CatalogLabel u ∧ (token u).operandName.unquoted = n ∧ advance u = v) s ns.toList t := by
   rw [namesInParens,parens_iff]
-  exact ⟨fun h => h.map (fun _ _ _ => locatedName_iff.mp), fun h => h.map (fun _ _ _ => locatedName_iff.mpr)⟩
+  exact ⟨fun h => h.map (fun _ _ _ => memberName_iff.mp), fun h => h.map (fun _ _ _ => memberName_iff.mpr)⟩
 
 end ViveProofs.Parser
