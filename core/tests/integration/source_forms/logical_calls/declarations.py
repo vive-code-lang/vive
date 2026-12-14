@@ -157,6 +157,23 @@ pub fn caller(go:word) -> a b c:word
             assert [row["word"] for row in run["rows"]] == [73, 73]
             assert run["channel"]["sent"] == run["channel"]["received"] == messages
 
+    def test_grouped_keyword_field_round_trip(self):
+        self.source.write_text("""record Cell `else`:word derive copy forget
+signature Source value:&Cell
+fn sum(..src:Source):word
+  using x := &src.value.`else`
+  return src.value.`else` +% x
+pub fn caller(n:word):word
+  c := Cell(n)
+  return sum(&c)?
+""")
+        self.check_framed()
+        target = self.work / "saved.vive"
+        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "caller", "-o", target], check=True)
+        for source in (self.source, target):
+            run = subprocess.check_output([VIVE, "run", source, "caller", "21"])
+            assert json.loads(run) == {"status": "ok", "result": 42}
+
     def test_import_emitted_provider(self):
         self.source.write_text("pub extern c noescape fn magnitude(n:i8=-7):u8 = abs(_) value effect pure\n")
         target = self.work / "numbers.vive"

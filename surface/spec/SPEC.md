@@ -2655,6 +2655,8 @@ reserved.
 
 A typed or selected field can use a quoted name. For example,
 ``record Row `else`:word`` declares the field read by `` row.`else` ``.
+If `src.value` is a grouped input of type `&Row`, `` &src.value.`else` ``
+borrows the same field from that input.
 Quotes also work on typed variant payloads and packed fields.
 
 The labels after `paired` and the field after `anchored Type via` identify

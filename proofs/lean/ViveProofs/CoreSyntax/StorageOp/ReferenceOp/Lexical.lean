@@ -24,11 +24,31 @@ private theorem dotted (parsed : path? name false = some (root,rest)) : Path nam
       · exact parsed.2.1.2 n mem
   · contradiction
 
+private theorem Place.authored {n : String} (p : Place n) : ¬Vive.Identifier.privateName n := by
+  intro marked
+  have front : n.front == '#' := (Bool.and_eq_true_iff.mp marked).1
+  obtain ⟨xs,start⟩ := List.head?_eq_some_iff.mp ((Text.front_iff n '#' (by decide)).mp front)
+  have bad : ¬Grammar.Lexical.Subsequent '#' true := by
+    unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
+    decide
+  rcases p with name | path
+  · exact name.excludes bad (by decide) (by rw [start]; simp)
+  obtain ⟨parts,split,length,root,_⟩ := path_iff.mp path
+  cases parts with
+  | nil => simp at length
+  | cons k ks =>
+    have part : k = String.mk (n.toList.takeWhile (· != '.')) := split.initial
+    change OperandName k at root
+    exact root.excludes bad (by decide) (by rw [part,start]; simp)
+
 private theorem projected (name : Named s b)
     (src : SystemOp.Place s (s.projection b keys).1 i) :
     Place b ∧ keys ⊆ (s.projection b keys).2 := by
   revert src
   simp only [Vive.Core.Check.OperandScope.projection]
+  split
+  · rename_i quoted
+    exact fun src => (Place.authored (name.place src) (Bool.and_eq_true_iff.mp quoted).1).elim
   split
   · exact fun src => ⟨name.place src,by simp⟩
   split

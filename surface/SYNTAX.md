@@ -1805,7 +1805,8 @@ instructions. With named outputs, `= core` needs no local alias.
 For a signature group `..price:Rate`, `set out price.base` reads
 the same input that `price.base` selects in a Surface expression.
 Keep backticks on protected roles in the instructions, including the
-root of a group such as `` `else`.cost ``.
+root of a group such as `` `else`.cost ``. For a field named `else`
+inside a grouped record, write `read.place out src.value.else`.
 
 <!-- vive:check -->
 ```vive

@@ -32,11 +32,14 @@ def path? (s : String) (privateRoot := true) : Option (String × List String) :=
   guard ((first :: rest).all fun n => Identifier.valid n true)
   return (root, first :: rest)
 
-/-- Keep a name that spells a continuation inside its dotted place. -/
+/-- A continuation word must travel inside a dotted place or as a
+    quoted selector. Private slot names have no authored dotted spelling. -/
 def words (dst root : String) (fields : List String) (borrow := false) : List String :=
   let path := root :: fields
   (if borrow then "borrow.place" else "read.place") :: dst ::
-    (if path.contains "else" then [String.intercalate "." path] else path)
+    (if !path.contains "else" then path
+     else if Identifier.privateName root then root :: fields.map SourceSlots.operandName
+     else [String.intercalate "." path])
 
 /-- A partition may already have exposed several prefixes as frame slots. -/
 @[specialize] def home (contains : String → Bool) (root : String) : List String → String × List String

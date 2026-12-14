@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.FieldProjection
 import Vive.Source.Headers.Render
 import Vive.Source.HeaderKinds
 import Vive.Source.PathLiteral
@@ -119,8 +120,13 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
     else out := out.row (writeHeader name d)
     let labels := Source.inputNames (d.procedure.bind (·.frame.logical)) SourceSlots.operandName
     for ln in d.body do
-      let words := if labels.isEmpty then ln.words else ln.words.map fun w =>
-        if w.contains '@' then Frame.mapAnchors w (fun n => labels.getD n n) else labels.getD w w
+      let words := if labels.isEmpty then ln.words else Id.run do
+        let words := ln.words.map fun w =>
+          if w.contains '@' then Frame.mapAnchors w (fun n => labels.getD n n) else labels.getD w w
+        if let op :: dst :: root :: fields := words then
+          if (op == "read.place" || op == "borrow.place") && fields.contains "`else`" then
+            return Core.FieldProjection.words dst root (fields.map SourceSlots.operandLabel) (op == "borrow.place")
+        return words
       let (mark,op) := Source.statement words
       let site := if op.isEmpty || op.head? == some "locals" then none
         else some (Site.atPosition ln.number ln.column)

@@ -698,7 +698,9 @@ path. For example, `set out price.base` reads the member `base` of
 the input group `price` as one slot. Keep backticks on a role
 named `` `true` ``, `` `false` `` or `` `else` ``. Use them on the root
 of a group or record path too, as in `` `else`.cost ``. Use the plain field
-label after each dot. In ``call next `else` out else refused``,
+label after each dot. For example, `borrow.place x src.value.else` lends
+the field named `else` from the input `src.value`.
+In ``call next `else` out else refused``,
 the call reads the slot and branches to `refused` on failure.
 The [paired grammar reader](../../proofs/lean/ViveProofs/CoreSyntax/Composition/Forms.lean)
 checks the role header against Surface and the instruction block against Core.

@@ -35,6 +35,7 @@ def viewStride? (rs : List Record) : Ty → Option (Result Nat)
 /-- An unbound dotted place selects fields through its nearest exposed
     record home. Descriptor queries keep their own separate operands. -/
 def OperandScope.projection (d : OperandScope) (name : String) (keys : List String) : String × List String :=
+  if Identifier.privateName name && keys.contains "`else`" then (name,keys.map SourceSlots.operandLabel) else
   if !FieldProjection.candidate name || d.contains name then (name,keys) else
   match FieldProjection.path? name (privateRoot := false) with
   | some (root,path) =>
