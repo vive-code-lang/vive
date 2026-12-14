@@ -47,7 +47,7 @@ theorem renders (selected : checkedPlan? op = some plan) : Renders op plan := by
     directly for a literal zero divisor. For every representable pair of
     operands, the plan implements the resolved operation. -/
 theorem emitted_checked
-    (resolved : Check.resolveInteger scope fn dest args = .ok (.scalar dst (.integer op x y)))
+    (resolved : Check.typedInteger scope fn dest args = .ok (.scalar dst (.integer op x y)))
     (checked : fn.checked) :
     ∃ plan, checkedPlan? op = some plan ∧ Renders op plan ∧
       ∀ a b, Representable op.dst → InRange op.src a → InRange op.rightRep b →

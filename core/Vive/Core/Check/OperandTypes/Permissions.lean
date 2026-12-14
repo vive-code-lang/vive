@@ -16,7 +16,7 @@ local macro "sources" : tactic => `(tactic| (
 ))
 
 private theorem integer_ : Ensures (Immediate g) (typedInteger d fn dst inputs) := by
-  unfold typedInteger resolveInteger
+  unfold typedInteger
   sources
 
 private theorem lane_ : Ensures (Immediate g) (resolveLane d dst op inputs) := by

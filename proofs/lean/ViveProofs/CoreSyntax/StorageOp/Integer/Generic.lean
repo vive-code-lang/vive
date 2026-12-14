@@ -170,34 +170,63 @@ private theorem closedCount (h : Arguments fn s t src args build op) : openCount
 theorem typed_iff : typedInteger s fn out args = .ok op ↔ Accepted s fn out args op := by
   constructor
   · intro ok
-    by_cases empty : s.decl.params.isEmpty <;> simp only [typedInteger,empty,↓reduceIte,pure_bind,bind_pure] at ok
-    · exact .inl (resolve_iff.mp ok)
+    unfold typedInteger at ok
     obtain ⟨i,index,ok⟩ := Result.bind_ok ok
+    by_cases size_ : (args.length == (if fn.unary then 1 else 2)) = true <;>
+      simp only [size_,pure_bind,Bool.false_eq_true,↓reduceIte] at ok
+    case neg => contradiction
     obtain ⟨t,origin,ok⟩ := Result.bind_ok ok
-    by_cases opened : (openIntegerTypes (s.slot i).ty t || openCount s fn args) = true <;> simp only [opened,Bool.false_eq_true,↓reduceIte] at ok
-    case neg => exact .inl (resolve_iff.mp ok)
+    by_cases generic : (!s.decl.params.isEmpty && (openIntegerTypes (s.slot i).ty t || openCount s fn args)) = true <;>
+      simp only [generic,Bool.false_eq_true,↓reduceIte] at ok
+    case neg =>
+      left
+      obtain ⟨dst,target,ok⟩ := Result.bind_ok ok
+      cases found : fn.floatSource? t with
+      | some p =>
+        simp only [found] at ok
+        obtain ⟨j,read,eq⟩ := Result.bind_ok ok
+        have pair : fn = .cast ∧ t = .fp p := by
+          unfold IntFn.floatSource? at found
+          split at found <;> cases found
+          exact ⟨rfl,rfl⟩
+        obtain ⟨rfl,rfl⟩ := pair
+        obtain ⟨name,rfl⟩ := List.length_eq_one_iff.mp (eq_of_beq size_)
+        exact .inr ⟨i,dst,name,p,j,rfl,rfl,index,result_iff.mp target,source_iff.mp origin,
+          SystemOp.typed_iff.mp read,(Except.ok.inj eq).symm⟩
+      | none =>
+        left
+        simp only [found] at ok
+        obtain ⟨src,domain,ok⟩ := Result.bind_ok ok
+        by_cases yes : Enabled fn dst
+        case neg => rw [if_neg (mt enabled_iff.mp yes)] at ok; cases ok
+        rw [if_pos (enabled_iff.mpr yes)] at ok
+        obtain ⟨⟨x,y⟩,inputs,eq⟩ := Result.bind_ok ok
+        exact ⟨i,dst,t,src,index,result_iff.mp target,source_iff.mp origin,domain_iff.mp domain,yes,
+          arguments_iff.mp ⟨eq_of_beq size_,(x,y),inputs,Except.ok.inj eq⟩⟩
+    obtain ⟨params,opened⟩ := Bool.and_eq_true_iff.mp generic
     obtain ⟨⟨⟩,target,ok⟩ := Result.bind_ok ok
     by_cases source_ : fn.admitsSource t <;> simp only [source_,Bool.false_eq_true,↓reduceIte] at ok
     case neg => contradiction
-    by_cases size_ : (args.length == (if fn.unary then 1 else 2)) = true <;>
-      simp only [size_,Bool.false_eq_true,↓reduceIte] at ok
-    case neg => contradiction
     obtain ⟨inputs,reads,eq⟩ := Result.bind_ok ok
-    exact .inr ⟨by simpa using empty,i,t,inputs,index,source_iff.mp origin,by simpa only [Bool.or_eq_true,open_iff,open_distance] using opened,
+    exact .inr ⟨by simpa using params,i,t,inputs,index,source_iff.mp origin,by simpa only [Bool.or_eq_true,open_iff,open_distance] using opened,
       target_iff.mp target, source_,eq_of_beq size_,(args_iff (eq_of_beq size_)).mp reads,(Except.ok.inj eq).symm⟩
   · rintro (ground | ⟨params,i,t,inputs,index,origin,opened,target,source_,size_,reads,rfl⟩)
-    · have ok := resolve_iff.mpr ground
-      rcases ground with ⟨i,_,t,_,index,dst,origin,src,_,operands⟩ | cast
+    · rcases ground with ⟨i,_,t,_,index,dst,origin,src,yes,operands⟩ | cast
       case inr =>
-        obtain ⟨i,_,name,p,_,rfl,rfl,index,dst,origin,_⟩ := cast
+        obtain ⟨i,_,name,p,_,rfl,rfl,index,dst,origin,typed,rfl⟩ := cast
         change s.index out = .ok i at index
         have fixed : openIntegerTypes (s.slot i).ty (.fp p) = false := by
           have dom := dst.2
           generalize (s.slot i).ty = t at dom ⊢
           cases dom <;> rfl
-        simp [typedInteger,index,source_iff.mpr origin,fixed,openCount,IntFn.shifts,ok,bind,Except.bind,pure,Except.pure]
+        simp [typedInteger,index,IntFn.unary,source_iff.mpr origin,fixed,openCount,IntFn.shifts,
+          result_iff.mpr dst,IntFn.floatSource?,show [name].head! = name from rfl,
+          SystemOp.typed_iff.mpr typed,bind,Except.bind,pure,Except.pure]
+      obtain ⟨count,⟨x,y⟩,inputs,rfl⟩ := arguments_iff.mpr operands
+      have plain : fn.floatSource? t = none := by cases src <;> cases fn <;> rfl
       change s.index out = .ok i at index
-      simp [typedInteger,index,source_iff.mpr origin,closed dst src,closedCount operands,ok,bind,Except.bind,pure,Except.pure]
+      simp [typedInteger,index,count,source_iff.mpr origin,closed dst src,closedCount operands,
+        result_iff.mpr dst,plain,domain_iff.mpr src,enabled_iff.mpr yes,inputs,emit,bind,Except.bind,pure,Except.pure]
     change s.index out = .ok i at index
     have variable_ : (openIntegerTypes (s.slot i).ty t || openCount s fn args) = true := by
       simpa only [Bool.or_eq_true,open_iff,open_distance] using opened

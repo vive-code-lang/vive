@@ -55,27 +55,13 @@ def rightOperand (scope : OperandScope) (op : IntFn) (source : Ty) (src : IntDom
     integerOperand scope count (← integerDomain count) false y
   else integerOperand scope source src false y
 
+/-- Data slots agree exactly. A shift count has its own representation.
+    Only direct assignment must satisfy the destination refinement. -/
 def integerArguments (scope : OperandScope) (op : IntFn) (source : Ty) (src : IntDomain)
     (args : List String) : Result (Arg × Arg) := do
   let x ← integerOperand scope source src (op == .set) args.head!
   let y ← if op.unary then pure (.lit 0) else rightOperand scope op source src args[1]!
   return (x,y)
-
-/-- Data slots agree exactly. A shift count has its own representation.
-    Only direct assignment must satisfy the destination refinement. -/
-def resolveInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List String) : Result Op := do
-  let i ← scope.index out
-  let target := (scope.slot i).ty
-  let dst ← integerTarget scope op i
-  unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
-  let source ← integerSource scope op target args
-  if let some p := op.floatSource? source then
-    return .scalar i (.toInt p dst (← scope.typed args.head! (.fp p)))
-  let src ← integerDomain source
-  unless op.checked || op == .set || dst.unrestricted do
-    throw "bit operations require an unrestricted integer result"
-  let (x,y) ← integerArguments scope op source src args
-  return .scalar i (.integer ⟨op,src.rep,dst⟩ x y)
 
 /-- Exact literals constrain the eventual carrier. Only register operands
     have a storage location to read in the polymorphic frame. -/
@@ -115,14 +101,21 @@ def openCount (scope : OperandScope) (fn : IntFn) (args : List String) : Bool :=
 /-- Specialization rechecks this instruction after substituting every slot
     type. No width or signedness is chosen for an open parameter. -/
 def typedInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List String) : Result Op := do
-  if scope.decl.params.isEmpty then return ← resolveInteger scope op out args
   let i ← scope.index out
+  unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
   let target := (scope.slot i).ty
   let source ← integerSource scope op target args
-  unless openIntegerTypes target source || openCount scope op args do return ← resolveInteger scope op out args
-  openIntegerTarget op (scope.slot i)
-  unless op.admitsSource source do throw s!"expected an integer, found {source.spelling}"
-  unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
-  return .openScalar i (.integer op) (← openInputs scope op source args)
+  if !scope.decl.params.isEmpty && (openIntegerTypes target source || openCount scope op args) then
+    openIntegerTarget op (scope.slot i)
+    unless op.admitsSource source do throw s!"expected an integer, found {source.spelling}"
+    return .openScalar i (.integer op) (← openInputs scope op source args)
+  let dst ← integerTarget scope op i
+  if let some p := op.floatSource? source then
+    return .scalar i (.toInt p dst (← scope.typed args.head! (.fp p)))
+  let src ← integerDomain source
+  unless op.checked || op == .set || dst.unrestricted do
+    throw "bit operations require an unrestricted integer result"
+  let (x,y) ← integerArguments scope op source src args
+  return .scalar i (.integer ⟨op,src.rep,dst⟩ x y)
 
 end Vive.Core.Check

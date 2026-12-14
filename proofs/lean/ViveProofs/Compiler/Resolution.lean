@@ -1,41 +1,32 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Integer
+import ViveProofs.CoreSyntax.StorageOp.Integer.Generic
 
 namespace ViveProofs.Compiler
-open Vive.Core
+open Vive.Core CoreSyntax.StorageOp.Integer
 
 /-- In the checked family only a conversion can read another representation.
     The resolver obtains the remaining operations' operands from the same
     typed domain as the destination. -/
-theorem resolved_same (h : Check.resolveInteger scope fn out args = .ok (.scalar i (.integer op x y)))
+theorem resolved_same (h : Check.typedInteger scope fn out args = .ok (.scalar i (.integer op x y)))
     (checked : fn.checked) :
     op.fn = fn ∧ (op.fn ≠ .cast → op.src = op.dst.rep) := by
   have hc : fn.compares = false := by cases fn <;> first | rfl | contradiction
   have hd : (fn == .bits) = false := by cases fn <;> first | rfl | contradiction
-  unfold Check.resolveInteger at h
-  obtain ⟨dst, _, h⟩ := Result.bind_ok h
-  obtain ⟨d, domain, h⟩ := Result.bind_ok h
-  by_cases count : (args.length == (if fn.unary then 1 else 2)) = true
-  case neg => simp only [count, ↓reduceIte] at h; contradiction
-  simp only [count, checked, Bool.true_or, ↓reduceIte, pure_bind] at h
-  obtain ⟨src, origin, h⟩ := Result.bind_ok h
-  cases float_ : fn.floatSource? src with
-  | some =>
-    simp only [float_] at h
-    obtain ⟨_,_,h⟩ := Result.bind_ok h
-    cases h
-  | none =>
-    simp only [float_] at h
-    obtain ⟨rep, found, h⟩ := Result.bind_ok h
-    obtain ⟨_, _, h⟩ := Result.bind_ok h
-    cases h
+
+  rcases typed_iff.mp h with (⟨dst,d,t,rep,_,target,choice,src,_,inputs⟩ | cast) | general
+  · obtain ⟨_,_,_,eq⟩ := arguments_iff.mpr inputs
+    cases eq
     refine ⟨rfl, fun different => ?_⟩
     have cast : (fn == .cast) = false := by cases fn <;> first | rfl | contradiction
+    have origin := source_iff.mpr choice
     simp only [Check.integerSource, hc, hd, cast, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at origin
     cases origin
+    have domain := result_iff.mpr target
     simp only [Check.integerTarget, hc, Bool.false_eq_true, ↓reduceIte] at domain
     split at domain <;> try contradiction
-    cases Except.ok.inj (found.symm.trans domain)
+    cases Except.ok.inj ((domain_iff.mpr src).symm.trans domain)
     rfl
+  · simp [FromFloat] at cast
+  · simp [Open] at general
 
 end ViveProofs.Compiler

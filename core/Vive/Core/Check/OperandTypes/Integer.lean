@@ -165,45 +165,6 @@ private theorem valid {g : Typing.Env} (dst : i < g.slots.size) (shape : Typing.
     exact validArg rhs second
   exact validArg x first
 
-theorem Matched.integers (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveInteger d fn dst inputs) := by
-  unfold Ensures
-  intro op ok
-  unfold resolveInteger at ok
-  obtain ⟨i,hit,ok⟩ := bind_ok ok
-  obtain ⟨rep,refined,ok⟩ := bind_ok ok
-  by_cases size : (inputs.length == (if fn.unary then 1 else 2)) = true <;>
-    simp only [size,↓reduceIte,pure_bind,Bool.false_eq_true] at ok <;> try contradiction
-  obtain ⟨t,choice,ok⟩ := bind_ok ok
-  cases found : fn.floatSource? t with
-  | some p =>
-    simp only [found] at ok
-    obtain ⟨a,read,eq⟩ := bind_ok ok
-    have cast : fn = .cast := by
-      unfold IntFn.floatSource? at found
-      split at found <;> first | contradiction | rfl
-    rw [cast] at refined
-    cases Except.ok.inj eq
-    obtain ⟨bound,src⟩ := m.typed read
-    refine ⟨⟨target m refined,src⟩,?_⟩
-    rw [show Typing.operands (.scalar i (.toInt p rep a)) =
-      ([(IR.Role.read,a),(.write,i)],[]) from rfl]
-    simp [m.bound hit,bound]
-  | none =>
-    simp only [found] at ok
-    obtain ⟨src,read,ok⟩ := bind_ok ok
-    split at ok <;> try contradiction
-    rename_i enabled
-    obtain ⟨⟨_,_⟩,typed_,eq⟩ := bind_ok ok
-    cases Except.ok.inj eq
-    have count : inputs.length = (if fn.unary then 1 else 2) := eq_of_beq size
-    have allowed : fn.checked ∨ fn == .set ∨ rep.unrestricted := by simpa [or_assoc] using enabled
-    obtain ⟨a,b,origin⟩ := positions m choice count typed_
-    rw [m.ty] at origin
-    apply valid (m.bound hit)
-    refine ⟨target m refined,allowed,?_⟩
-    rw [detect origin a b]
-    exact ⟨src,domain read,rfl,a,b⟩
-
 private theorem openArgs {names_ : List String} (m : Matched d g) (ok : names_.mapM (openOperand d t) = .ok args) :
     args.length = names_.length ∧ (∀ i ∈ OpenArg.reads args, Typed g i t) ∧
     (OpenArg.reads args = [] → ∀ n ∈ names_, d.integerRegister? n = none) := by
@@ -301,16 +262,47 @@ private theorem openShift (m : Matched d g) (shift : fn.shifts)
   exact dst
 
 theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g) (typedInteger d fn dst names_) := by
-  have closed := m.integers (fn:=fn) (dst:=dst) (inputs:=names_)
-  unfold Ensures at closed ⊢
+  unfold Ensures
   intro op ok
-  by_cases empty : d.decl.params.isEmpty <;> simp only [typedInteger,empty,↓reduceIte,pure_bind,bind_pure] at ok
-  · exact closed op ok
+  unfold typedInteger at ok
   obtain ⟨i,index,ok⟩ := bind_ok ok
+  by_cases size_ : (names_.length == (if fn.unary then 1 else 2)) = true <;>
+    simp only [size_,pure_bind,Bool.false_eq_true,↓reduceIte] at ok
+  case neg => contradiction
   obtain ⟨t,origin,ok⟩ := bind_ok ok
-  by_cases opened : (openIntegerTypes (d.slot i).ty t || openCount d fn names_) = true <;>
-    simp only [opened,Bool.false_eq_true,↓reduceIte] at ok
-  case neg => exact closed op ok
+  by_cases generic : (!d.decl.params.isEmpty && (openIntegerTypes (d.slot i).ty t || openCount d fn names_)) = true <;>
+    simp only [generic,Bool.false_eq_true,↓reduceIte] at ok
+  case neg =>
+    obtain ⟨rep,refined,ok⟩ := bind_ok ok
+    cases found : fn.floatSource? t with
+    | some p =>
+      simp only [found] at ok
+      obtain ⟨a,read,eq⟩ := bind_ok ok
+      have cast : fn = .cast := by
+        unfold IntFn.floatSource? at found
+        split at found <;> first | contradiction | rfl
+      rw [cast] at refined
+      cases Except.ok.inj eq
+      obtain ⟨bound,src⟩ := m.typed read
+      refine ⟨⟨target m refined,src⟩,?_⟩
+      rw [show Typing.operands (.scalar i (.toInt p rep a)) =
+        ([(IR.Role.read,a),(.write,i)],[]) from rfl]
+      simp [m.bound index,bound]
+    | none =>
+      simp only [found] at ok
+      obtain ⟨src,read,ok⟩ := bind_ok ok
+      split at ok <;> try contradiction
+      rename_i enabled
+      obtain ⟨⟨_,_⟩,typed_,eq⟩ := bind_ok ok
+      cases Except.ok.inj eq
+      have allowed : fn.checked ∨ fn == .set ∨ rep.unrestricted := by simpa [or_assoc] using enabled
+      obtain ⟨a,b,origin⟩ := positions m origin (eq_of_beq size_) typed_
+      rw [m.ty] at origin
+      apply valid (m.bound index)
+      refine ⟨target m refined,allowed,?_⟩
+      rw [detect origin a b]
+      exact ⟨src,domain read,rfl,a,b⟩
+  have opened := (Bool.and_eq_true_iff.mp generic).2
   obtain ⟨_,allowed,ok⟩ := bind_ok ok
   have target_ : if fn.compares then g.ty i = .boolean else (g.ty i).admitsInteger := by
     unfold openIntegerTarget at allowed
@@ -318,9 +310,6 @@ theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g)
     · exact m.expected allowed
     split at allowed <;> first | assumption | contradiction
   by_cases source_ : fn.admitsSource t <;> simp only [source_,Bool.false_eq_true,↓reduceIte] at ok
-  case neg => contradiction
-  by_cases size_ : (names_.length == (if fn.unary then 1 else 2)) = true <;>
-    simp only [size_,Bool.false_eq_true,↓reduceIte] at ok
   case neg => contradiction
   obtain ⟨operands,args,eq⟩ := bind_ok ok
   cases Except.ok.inj eq
