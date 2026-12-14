@@ -657,6 +657,8 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
     """Follow a checked name outward through its enclosing row selections."""
     start = _WORKER_PREFIX.match(src.text, pos).end() if worker else pos
     key, value = _name_input(src, start, env)
+    if worker and (value, target) in src.receiver_targets.get(pos, ()):
+        target = value
     if not worker and value == target.partition(".")[0]:
         target = value
     if key in env and value == target:

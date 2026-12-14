@@ -558,7 +558,7 @@ def _table_input(src, selector, uses, end):
 def _selected_cells(src):
     if not src.selectors and not src.value_calls and not src.bound_workers:
         return {}
-    tables, workers = _caller_rows(src)
+    tables, workers = src.caller_rows
     requests = {}
     for span, calls in src.bound_workers.items():
         choices = defaultdict(set)
@@ -808,6 +808,8 @@ def _alias_bindings(src):
 
 def type_arguments(src):
     """Retain an erased parameter across all expansions of the same call."""
+    # Specializations can add columns to rows supplied by a caller.
+    src.caller_rows = _caller_rows(src)
     calls = defaultdict(list)
     for start, (site, (args, (pin, rows))) in src.trace("type_arguments"):
         calls[start].append((site, args, pin, rows))
@@ -833,15 +835,31 @@ def type_arguments(src):
         shared = len({len(args) for args in types}) == 1 and names.keys() <= {use for use, _, _ in samples}
         compound = any(len(set(group)) > 1 and any(not ty.isidentifier() for ty in group)
                        for group in zip(*types))
+        receiver = src.receiver_targets.get(start)
+        if receiver:
+            # A literal method can keep its name. A supplied method needs
+            # the caller's binding even when the workers have equal arity.
+            member = target[0].rsplit(".", 1)[-1]
+            head = end - len(member)
+            shared = shared and all(method == member.strip("{}") for method, _ in receiver)
         if not shared or compound:
             # A selected worker may take a different number of parameters.
             # Quoting the target also carries an entire array or applied type.
             pinned = {use: "<" + ",".join(args) + ">" for use, args, pin in samples if pin}
             variants = {}
             for use, (caller, name) in names.items():
-                caller.worker_imports.add(name.partition("<")[0])
+                base = name.partition("<")[0]
+                caller.worker_imports.add(base)
+                if receiver:
+                    caller.selected_methods.add(base)
                 variants[use] = {f"`{name}{pinned.get(use, '')}`"}
             if worker := instance_arguments(src, {start: (start, "worker", variants)}, unused="_").get(start):
+                if receiver:
+                    # The caller supplies the method. Keep the receiver so
+                    # each selected declaration controls its own input mode.
+                    src.supplied_methods.add(start)
+                    src.input_patterns.add(head)
+                    worker = worker[1:-1] if worker.startswith("`") else "{" + worker + "}"
                 src.bound_workers.pop((head, end), None)
                 src.replace(head, end, worker)
             continue

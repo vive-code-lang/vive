@@ -64,7 +64,7 @@ def _namespace(src):
 
 def rewrite(src):
     _namespace(src)
-    if not src.trace("methods"):
+    if not src.trace("methods") and not src.selected_methods:
         return
     for offset, values in src.trace("receiver_defaults"):
         if values:
@@ -76,6 +76,8 @@ def rewrite(src):
     by_name = defaultdict(set)
     direct = defaultdict(set)
     for offset, (method, target, origin, mode, receiver, protocol) in src.trace("methods"):
+        if offset in src.supplied_methods:
+            continue
         automatic = (offset, target) in bound
         method, target, receiver = (s.partition("<")[0] for s in (method, target, receiver))
         if name := src.worker_inputs.get(offset):
@@ -117,6 +119,7 @@ def rewrite(src):
             src.review(offset, "write explicit calls for the expanded receiver")
         else:
             _direct(src, indices[offset], *choices.pop(), offset in physical)
+    selected.extend(sorted(src.selected_methods.difference(selected)))
     if selected:
         line = "methods " + ", ".join(selected) + "\n"
         if src.braced:

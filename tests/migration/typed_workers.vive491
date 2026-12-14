@@ -7,3 +7,8 @@ fn Select_min(x y:word):word => 10
 fragment Provider
   static for worker in [max]
     score += worker(8,6) + Select_min(8,6)?
+
+family CheckMember name choices
+  fn name(edit item:Pair<Ignore<u8>,u16>)
+    static for op in choices
+      guard item.op(255 +% 1)? == 256

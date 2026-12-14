@@ -86,6 +86,9 @@ class Draft(Source):
         self.shared_markers = set()
         self.instance_inputs = {}
         self.worker_inputs = {}
+        self.receiver_targets = {}
+        self.selected_methods = set()
+        self.supplied_methods = set()
         self.value_calls = []
         self.bound_workers = {}
         self.worker_uses = {}
@@ -244,6 +247,10 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
+                    if name == "methods":
+                        pos, (method, target, *_) = payload
+                        pair = method.partition("<")[0], target.partition("<")[0]
+                        src.receiver_targets.setdefault(pos, set()).add(pair)
                     if body:
                         pos, (expanded, (worker, value)) = payload
                         rows = site.get("rows", ())
