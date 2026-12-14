@@ -65,7 +65,7 @@ def sequence (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent : 
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
         let limit := (boundary family pad first).val
         let part := copies (fun row =>
-          sequence u ((bindings.plan selection family.body).select row) (if block then i+1 else first) limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.zipIdx.toList
+          sequence u ((bindings.plan selection family.body).select row.1 row.2) (if block then i+1 else first) limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.zipIdx.toList
         before (if block then [p] else []) (cat part (sequence u bindings limit stop indent test keep))
   else return []
 termination_by u.family.body.size - i
@@ -118,7 +118,7 @@ theorem order (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent :
 theorem opened (keep : Margin) (line : String) (h : indent ≤ width)
     (open_ : request true u env i prev = .ok (.rows f test)) :
     f.rows.zipIdx.toList.map (fun row =>
-      let inner := (env.plan f u.family.body).select row
+      let inner := (env.plan f u.family.body).select row.1 row.2
       (inner.values,inner.keys)) = [(env.values,env.keys)] ∧
     width - (keep.enter line (width-indent)).width = indent - keep.width := by
   cases open_
