@@ -124,9 +124,11 @@ private def atOperator (candidate : String → Bool) (inputs : Array String)
   -- A nested static row can supply the keyword while a declared
   -- input supplies the arrow.
   let mut heads := []
+  let binding := ts[op]!.text
   for i in [op+2:ts.size-1] do
     let key := ts[i]!.text
-    if !input inputs.contains key then continue
+    -- One input cannot supply both `:=` and `=>`.
+    if key == binding || !input inputs.contains key then continue
     let alternate := ts.set! i {ts[i]! with text := "=>"}
     let workers := atKeyword candidate alternate nested op
     heads := workers.map (fun h => {h with conditions := ⟨key,"=>",true⟩ :: h.conditions}) ++ heads
