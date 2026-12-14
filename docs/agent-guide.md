@@ -475,13 +475,13 @@ pub fn lengths(src:bytes cut:word) -> left right:word
   return a.len, b.len
 ```
 
-`./vive signature halves.vive --entry split` shows two `bytes@src` results. With `edit src:mutbytes`, the same return can lend two `mutbytes`. Implicit refusal drops earlier success-only loans from that return. Explicit handlers clean up. After assignment use `on fail drop(front)`.
+`./vive signature halves.vive --entry split` shows two `bytes@src` results. `edit src:mutbytes` can lend two `mutbytes`. Implicit refusal drops earlier success-only loans from that return. Explicit handlers clean up. After assignment use `on fail drop(front)`.
 
 A `fn` infers a unique lender across field types. Choose `@src` or admit `@left|right`. Name lenders around unanchored edits of potentially owning records. Scoped positions require anchors.
 
 `fn prefix(row:&u8[4], n:word):bytes => row[..n]` and `fn first(rows:bytes[]):bytes => rows[0]` lend bytes. Inference prefers windows, then references or `u8[]`, then tables. Returned loans keep slice arguments live.
 
-Compute scalars before returning `src[start,size]`. `on fail fail src` lends the whole range. `&compact<T>` lends unread elements.
+Compute scalars before returning `src[start,size]`. `on fail fail src` lends it all. Lend fields like `row.flags`. `&compact<T>` lends unread elements.
 
 ### Know the unit of every index
 

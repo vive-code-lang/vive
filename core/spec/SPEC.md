@@ -1186,6 +1186,11 @@ or pass the place as a `slice<T>` call argument. The total projection
 retains the lender. Native C uses a null pointer for a newly formed
 empty slice. Reborrowing an existing slice preserves its pointer.
 
+A shared cut such as `slice.open child batch.pending i n ?` can use a
+visible field of a record reference. For a cursor field, `i` counts
+from the first unread element. To lend the whole field, use
+`borrow.place src batch pending` then `borrow.place child src`.
+
 For a shared `bytes` or `view<u8>` destination, `borrow.place` can also
 lend all initialized octets of a named `slice<u8>`, octet array or octet
 buffer, or the unread octets of a `compact<u8>` cursor. The array, buffer

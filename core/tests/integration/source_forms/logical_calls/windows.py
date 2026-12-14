@@ -60,13 +60,16 @@ fn first(src:bytes):word
   if src.len == 0 return 0
   return src[0]
 
+record Pending items:compact<u8>
+fn sample(src:&Pending, i:word):word => first(src.items[i..])?
 fn remaining<T>(xs:view<T>):word => xs.len
 
 pub fn caller(start i:word) -> direct selected width:word
-  using cur := prepare(start)?
-  if try invoke unread(&cur, i, tail, original)
-    return first(cur[i..])?, first(tail)?, tail.len
-  return 0, first(original)?, remaining<u8>(cur)?
+  cur := prepare(start)?
+  using pending := Pending(move cur)
+  if try invoke unread(&pending.items, i, tail, original)
+    return sample(&pending, i)?, first(tail)?, tail.len
+  return 0, first(original)?, remaining<u8>(pending.items)?
 """, [WORD, WORD])
         assert observe(fn, 1, 1) == (3, 3, 1)
         assert observe(fn, 1, 3) == (0, 2, 2)

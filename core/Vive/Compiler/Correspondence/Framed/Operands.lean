@@ -275,6 +275,8 @@ private def namedField (base : Expr) (f : Surface.Token) (target : Option String
   if fields.isEmpty then return ← put site target root
   let shapes := (← read).source.environment.shapes
   let ty := (← get).types[root]?.bind (fun parent => (shapes.project parent fields).toOption)
+  if (← read).calls.wholeField (← target.bindM typeOf) (fun _ => ty) then
+    return ← put site target (← borrow site e none)
   let dst ← result target (ty.getD "word")
   if fields.length > 1 && Surface.Frame.descriptorField f.text && ty.isNone then
     let view ← borrow site base none

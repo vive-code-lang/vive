@@ -15,8 +15,9 @@ fn insert edit heap:Heap, id
 fn observe heap:&Heap edit h
   count := heap_len(heap)
   guard count <= heap_capacity(heap)
-  using view := heap_as_slice(heap)?
-  guard view.len == count
+  using items := heap_as_slice(heap)?
+  guard items.len == count
+  using view := items[..count]
   first, sum := 0, 0
   for i in ..count
     using item := &view[i]

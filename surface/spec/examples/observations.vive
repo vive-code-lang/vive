@@ -79,3 +79,8 @@ pub fn tagged(tag:&u8[2], src:u8[]) -> packet:bytes@src ! expected:bytes@tag
 pub fn suffix(src:&u16[4], i:word) -> body:u16[] ! all:u16[]
   on fail fail src
   return src[i..]
+
+pub fn flags(expected actual:&Packet) -> found:bool[]@actual ! wanted:bool[]@expected
+  on fail fail expected.flags
+  guard actual.count == expected.count
+  return actual.flags[..]

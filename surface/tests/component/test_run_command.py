@@ -220,6 +220,9 @@ pub fn other():word
                 self.assertEqual(run("tagged", "[[5,7],[]]"), dict(status="err", result=None, error="hex:0507"))
                 self.assertEqual(run("suffix", "[[1,2,3,4],2]"), dict(status="ok", result=[3, 4]))
                 self.assertEqual(run("suffix", "[[1,2,3,4],5]"), dict(status="err", result=None, error=[1, 2, 3, 4]))
+                changed = dict(row, flags=[False, True])
+                self.assertEqual(run("flags", json.dumps([row, changed])), dict(status="ok", result=[False, True]))
+                self.assertEqual(run("flags", json.dumps([key, changed])), dict(status="err", result=None, error=[True, False]))
                 self.assertEqual(run("tail", json.dumps([[row, key, row], 1])),
                                  dict(status="ok", result=[key, [row]]))
                 # The second object's Boolean byte is invalid. Reading

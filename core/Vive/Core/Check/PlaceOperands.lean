@@ -103,13 +103,13 @@ private def readsSequence (site : Line) (token : String) (formal : Option Slot) 
   match formal with
   | some f => f.live && match ty with
     | .named .. => f.ty.isTypedView
-    | .array .. | .buf _ => (f.ty.byteCarrier matches .bytes | .view false _ | .slice _)
+    | .array .. | .buf _ | .compact _ => (f.ty.byteCarrier matches .bytes | .view false _ | .slice _)
     | _ => false
   | none => match site.words with
     | "slots.has" :: source :: _ => source == token && (ty matches .slots _)
     | op :: _ :: source :: _ => source == token && match ty with
       | .slots _ => ["slots.len","slots.capacity","slots.mask","slots.find","slots.borrow"].contains op
-      | .array .. | .buf _ => ["slice.open","view.open","array.get"].contains op
+      | .array .. | .buf _ | .compact _ => ["slice.open","view.open","array.get"].contains op
       | _ => false
     | _ => false
 

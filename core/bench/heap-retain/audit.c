@@ -1,17 +1,12 @@
-#include "../owned-vector/owner_trace.h"
-#include "vive_core.h"
+#include "../heap-storage/observer.h"
 
 static uint64_t n, before[trace_capacity], seen[trace_capacity];
 static unsigned initial_attempt[trace_capacity], released[trace_capacity];
 static unsigned snapshots, calls;
 static const vv_owner *backing;
 
-static bool inspect(vv_slice *out, const void *data, size_t len, uint64_t first,
-                    uint64_t amount, size_t stride) {
-    assert(first == 0 && len == amount && stride == sizeof(vv_owner));
-    assert(live[index_of((void *)data)].bytes == (n + 2) * stride);
-    assert(vv_slice_open(out, data, len, first, amount, stride));
-    const vv_owner *cells = data;
+static void observe_heap(const vv_owner *cells, size_t len, size_t capacity) {
+    assert(capacity == n + 2);
     if (snapshots == 0) {
         assert(len == n);
         backing = cells;
@@ -34,7 +29,6 @@ static bool inspect(vv_slice *out, const void *data, size_t len, uint64_t first,
         }
     }
     ++snapshots;
-    return true;
 }
 
 #ifndef PRISTINE
@@ -48,7 +42,6 @@ static void predicate_site(const vv_owner *v) {
 }
 #endif
 
-#define vv_slice_open inspect
 #include "unit.c"
 
 int main(void) {

@@ -1,23 +1,17 @@
-#include "../owned-vector/owner_trace.h"
-#include "vive_core.h"
+#include "../heap-storage/observer.h"
 
 static const void *backing;
 static uint64_t n, phase, retained, originals;
 
-static bool inspect(vv_slice *out, const void *data, size_t len, uint64_t start,
-                    uint64_t amount, size_t stride) {
-    assert(start == 0 && len == amount && stride == sizeof(vv_owner));
-    assert(vv_slice_open(out,data,len,start,amount,stride));
-    assert(out->len == len && out->data == (len ? data : NULL));
-    assert(live[index_of((void *)data)].bytes == (n+2)*stride);
+static void observe_heap(const vv_owner *cells, size_t len, size_t capacity) {
+    assert(capacity == n + 2);
     if (!phase) {
-        backing=data;
+        backing=cells;
         assert(len == n);
     } else {
-        assert(data == backing && len == phase-1);
+        assert(cells == backing && len == phase-1);
         ++retained;
     }
-    const vv_owner *cells=data;
     for (size_t i=0; i<len; ++i) {
         const vv_owner *v=&cells[i];
         assert(v->len==2 && v->data[1]==(v->data[0]^90));
@@ -25,10 +19,8 @@ static bool inspect(vv_slice *out, const void *data, size_t len, uint64_t start,
         ++originals;
     }
     ++phase;
-    return true;
 }
 
-#define vv_slice_open inspect
 #include "unit.c"
 
 int main(int argc, char **argv) {

@@ -8,7 +8,7 @@ pub fn vector_into_boxed_slice<T>(take vec:Vector<T>) -> boxed:BoxedSlice<T> ! v
   vector_shrink_to_fit(edit vec)?
   return BoxedSlice(move vec)
 
-pub fn boxed_slice_view<T>(boxed:&BoxedSlice<T>) -> view:T[] => boxed.data[..]
+pub fn boxed_slice_view<T>(boxed:&BoxedSlice<T>) -> view:T[] => boxed.data
 
 pub fn boxed_slice_into_vec<T>(take boxed:BoxedSlice<T>) -> vec:Vector<T> ! vec
   return move boxed.data

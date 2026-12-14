@@ -6,8 +6,8 @@ import std.owned_vector (vector_assign, vector_clear, vector_extend_to)
 pub mobile record SmallBuffer<T> single:T[1] backing:buffer<T> inline:u8
 
 pub fn small_items<T>(owner:&SmallBuffer<T>):T[]
-  if owner.inline != 0 return owner.single[..]
-  return owner.backing[..]
+  if owner.inline != 0 return owner.single
+  return owner.backing
 
 signature edit: owner(..):SmallBuffer<T>
 

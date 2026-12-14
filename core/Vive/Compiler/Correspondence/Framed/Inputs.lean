@@ -98,6 +98,7 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
       return ← childSlice site (← w.receiver).name elem.spelling dst
   let stride := ((← read).calls.storageType? ty).bind Core.Ty.packedFormat? |>.elim 1 (·.layout.bytes)
   if (← read).calls.wholeCut w.parent w.start w.count from_ (target.getD ty) op stride then
+    if w.parent matches .field .. then return ← projection w.parent (some (← result dst ty))
     let src := (← w.receiver).name
     return ← put site (some (← result dst ty)) src
   let (src,grant,saved) ← w.evaluate false {} stride

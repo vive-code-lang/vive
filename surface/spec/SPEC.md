@@ -5779,6 +5779,12 @@ A buffer or cursor passed as `T[]` saves its length when the argument
 is evaluated. If a later argument shortens the range, the saved cut
 can refuse before the callee runs.
 
+A visible field of a named record can lend any of these ranges.
+For example, `packet.flags` and `packet.flags[..]` lend the same array.
+The [flags reader](examples/observations.vive) borrows the original
+field from the declared input on each exit. Indexing a collection to
+find the record still checks the index.
+
 A `bytes` result can borrow a named `u8[]`, `&u8[N]`, `&buffer<u8>` or
 `&compact<u8>` on either exit. Use the name or `src[..]` to lend the
 whole range. A compaction cursor lends its unread octets. Bounds in

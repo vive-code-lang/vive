@@ -1,29 +1,21 @@
-#include "../owned-vector/owner_trace.h"
-#include "vive_core.h"
+#include "observer.h"
 
 static uint64_t n, cap, extra, mode, phase, original_reads, retained, empty_views;
 static const void *seen[64], *first_data;
 static size_t first_cap;
 
-static bool inspect(vv_slice *out, const void *data, size_t len, uint64_t start,
-                    uint64_t amount, size_t stride) {
-    unsigned calls = attempts, drops = n_events;
-    assert(start == 0 && amount == len && stride == sizeof(vv_owner));
-    bool ok = vv_slice_open(out, data, len, start, amount, stride);
-    assert(ok && out->len == len && out->data == (len ? data : NULL));
-    assert(calls == attempts && drops == n_events);
+static void observe_heap(const vv_owner *cells, size_t len, size_t capacity) {
     if (!phase) {
-        first_data = data;
-        first_cap = data ? live[index_of((void *)data)].bytes / stride : 0;
+        first_data = cells;
+        first_cap = capacity;
     } else if (phase == 1 && (extra == UINT64_MAX || extra <= first_cap - len)) {
-        assert(data == first_data);
-        retained += data != NULL;
+        assert(cells == first_data);
+        retained += cells != NULL;
     }
     ++phase;
     empty_views += len == 0;
-    const vv_owner *owners = data;
     for (size_t i = 0; i < len; ++i) {
-        vv_owner v = owners[i];
+        vv_owner v = cells[i];
         assert(v.len == 2 && live[index_of(v.data)].client);
         uint64_t id = v.data[0];
         assert(id < 64 && v.data[1] == (id ^ 90));
@@ -31,10 +23,8 @@ static bool inspect(vv_slice *out, const void *data, size_t len, uint64_t start,
         seen[id] = v.data;
         ++original_reads;
     }
-    return ok;
 }
 
-#define vv_slice_open inspect
 #include "unit.c"
 
 int main(int argc, char **argv) {

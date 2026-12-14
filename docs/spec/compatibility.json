@@ -3339,7 +3339,7 @@
       "kind": "positive",
       "check": "check",
       "run": false,
-      "note": "The readers and tag check lend windows, slices, borrowed arrays and unread cursor ranges on their declared exits.",
+      "note": "The readers lend windows, slices, arrays, record fields and unread cursor ranges from the declared input on each exit.",
       "contracts": [
         "VC-003",
         "VC-005"

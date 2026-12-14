@@ -43,20 +43,14 @@ theorem last_exact (k : dense s) (h : bounded s r) :
   · rw [predecessor h nz]
   · rw [missing k (by omega),missing k (by omega)]
 
-theorem initialized_exact (k : dense s) (src : Term) :
-    (initialized s src).spec r = observed r [src] 1 (some [descriptor s r 0 (s.len r)]) := by
-  unfold initialized
+theorem entire_exact (k : dense s) (src : Term) :
+    (entire s src).spec r = observed r [src] 1 (some [descriptor s r 0 (s.len r)]) := by
+  unfold entire
   rw [read, ← Laws.length r k]
   have eq : Store.slice (s.view r) = descriptor s r 0 (s.view r).size := by
     unfold descriptor Store.slice
     simp [Subarray.size, (s.view r).start_le_stop]
   rw [←eq]; rfl
-
-theorem entire_exact (k : dense s) (h : bounded s r) (src : Term) :
-    (entire s src).spec r = observed r [src] 1 (some [descriptor s r 0 (s.len r)]) := by
-  unfold entire
-  rw [read]
-  simp [openAt,Diagram.eval,Laws.length r k,atLength _ _ h,yes]
 
 theorem sub_exact (k : dense s) :
     (sub s).spec r = observed r [root s,bits low,bits high] 1

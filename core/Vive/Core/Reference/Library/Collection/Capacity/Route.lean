@@ -77,8 +77,7 @@ def stage (s : Style) (m : Mode) : Route Scalar → Tree Outcome
     let out := params s m (Issue.mark [] d) n true
     .branch (.admit [] d) (success out [.request d true]) (.leaf ⟨false,args s m,[.request d false]⟩)
 def resize (s : Style) (m : Mode) : Contract := ⟨args s m,(Choose.route s m).bind (stage s m)⟩
-def boxedView : Contract :=
-  readOnly [(tuple [store cells]).ref] 1 (Sequence.openAt cells 0 count (yes [part cells 0 count]))
+def boxedView := Sequence.entire cells (tuple [store cells]).ref
 end Capacity
 
 end Vive.Core.Reference.Library.Collection

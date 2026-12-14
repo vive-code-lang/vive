@@ -5,7 +5,8 @@ places: word
 arithmetic wrapping
 
 fn snapshot heap:&Heap edit h
-  using view := heap_as_slice(heap)?
+  using items := heap_as_slice(heap)?
+    using view := items[..items.len]
     h = h * 33 + view.len
   h = h * 33 + heap_capacity(heap)
 

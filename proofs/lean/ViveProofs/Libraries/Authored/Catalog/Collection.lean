@@ -94,8 +94,7 @@ def method : String → Option Rule
   | "slice_split_first" => some front
   | "slice_split_last" => some back
   | "vector_slice" => some (sub buffer)
-  | "vector_as_slice" => some (read buffer (Sequence.initialized buffer (Sequence.root buffer))
-      "initialized" "Borrows all initialized elements" "Always succeeds")
+  | "vector_as_slice" => some (whole (Sequence.root buffer))
   | "vector_get" => some (get buffer)
   | "vector_copy_at" => some (read buffer Sequence.copyAt "copyAt" "Copies the indexed item" bad)
   | "vector_exchange" => some (displaced false (.atom (.arg "item")))

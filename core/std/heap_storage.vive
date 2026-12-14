@@ -65,7 +65,7 @@ namespace heap
   pub fn capacity:Reader -> count => heap.cells.capacity
 
   # Iteration borrows the backing vector in heap order.
-  pub fn as_slice:Reader -> view:T[] => heap.cells[..]
+  pub fn as_slice:Reader -> view:T[] => heap.cells
 
   pub fn peek:Reader -> item:&T => &heap.cells[0]
 

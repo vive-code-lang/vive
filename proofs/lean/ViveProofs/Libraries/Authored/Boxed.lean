@@ -40,21 +40,21 @@ def return_ (r : Request .vector) : Adapter.Call :=
   ⟨#[some (shape (vector r)),none],r.mem,r.policy,0,true,#[none,some (vector r)],r.mem⟩
 
 variable (r : Request .vector)
+private theorem owner : value r.input (store Capacity.cells)=vector r := by
+  change Store.raw (r.input.store Capacity.cells)=_
+  rw [Capacity.load]; rfl
 private theorem reader : Catalog.Capacity.borrowed.spec r.input=view r := by
   open Capacity Laws in
   change boxedView.spec r.input=_
-  have owner : value r.input (store cells)=vector r := by change Store.raw (r.input.store cells)=_; rw [load]; rfl
+  rw [boxedView,Sequence.entire_exact (s:=cells) rfl]
   have data : cells.view r.input=r.source.items.toSubarray := by unfold Source.view; rw [load]; rfl
-  have yes_ : Question.test r.input (.range cells 0 count) := by
-    simp [data,Array.toSubarray,Subarray.size,State.len]
-  have loan : value r.input (part cells 0 count)=contents r := by
-    simp [descriptor,data,Array.toSubarray,contents]
-  have ref : value r.input (tuple [store cells]).ref = .reference (shape (vector r)) := by rw [←owner]; rfl
-  simp [boxedView,read,Sequence.openAt,Adapter.Diagram.eval,yes_,yes,loan,observed,fill,interpret,ref,view]
+  unfold view shape contents
+  rw [←owner]
+  simp [descriptor,data,Array.toSubarray]
+  rfl
 private theorem recover : Catalog.Capacity.recover.spec r.input=return_ r := by
   open Capacity in
   change (Handle.recover (Handle.bare cells)).spec r.input=_
-  have owner : value r.input (store cells)=vector r := by change Store.raw (r.input.store cells)=_; rw [load]; rfl
   unfold return_; rw [←owner]; rfl
 theorem Family.roundTrip (w : Family lib ty) (ok : (Capacity.result r .box).ok) :
     w.box.runs (make r) ∧ w.view.runs (Boxed.view (next r)) ∧ w.release.runs (return_ (next r)) := by

@@ -14,7 +14,8 @@ fn insert edit heap:Heap, id
 
 fn snapshot heap:&Heap edit h
   cap := heap_capacity(heap)
-  using view := heap_as_slice(heap)?
+  using items := heap_as_slice(heap)?
+  using view := items[..items.len]
   h = (h * 33 + cap) * 33 + view.len
 
 fn advance edit scan:Drain, step mode -> item:owner

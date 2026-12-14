@@ -412,10 +412,19 @@ def wholeRead? (s : Callables) (ty target : String) : Option String :=
     | .view .. => if (s.storageType? target).any Core.Ty.isTypedView then some "view.open" else none
     | _ => if src.sliceElement?.isSome && (s.storageType? target).any (·.acceptsWholeLoan src) then some "slice.open" else none
 
-/-- In these units the implicit count covers the whole named descriptor. -/
+/-- A field can lend through a reference to its resident storage. -/
+@[inline] def wholeField (s : Callables) (target : Option String) (source : Unit → Option String) : Bool :=
+  target.any fun t => t != "word" && (s.storageType? t).any fun dst =>
+    (dst matches .slice _ | .bytes | .view false .octet) &&
+    ((source ()).bind s.storageType?).any fun src =>
+      dst.acceptsWholeLoan (.ref src) || Core.Ty.sharesOctets (.ref src) dst
+
+/-- A full cut of a named sequence or a stable field needs no length evaluation. -/
 def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (stride : Nat) : Bool :=
-  (parent matches .name _) && entireWindow first count &&
-    stride == 1 && s.wholeRead? src dst == some op
+  entireWindow first count && stride == 1 &&
+    ((parent matches .name _) ||
+      ((fieldPath parent).1 matches .name _) && s.wholeField (some dst) (fun _ => some src)) &&
+    s.wholeRead? src dst == some op
 
 /-- A child lends from its own slice. Capture a buffer's initialized
     length or a cursor's unread length at the argument position. -/
@@ -467,7 +476,7 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
 
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=
-  (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _
+  (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _ | .compact _
 
 end Callables
 

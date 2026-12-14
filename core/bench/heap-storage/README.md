@@ -12,6 +12,8 @@ original position. In draft clients that pass `edit minimum`, remove
 `edit` from that argument. The floor is a read-only value.
 [Shrink histories](../sequence-shrink/README.md)
 
+The storage, drain and retain probes open a child of the slice returned by `heap_as_slice`. Their [shared observer](observer.h) checks its address and length. An empty slice has a null address, so the allocation log identifies any reserved backing.
+
 At Core `6110b259`, the earlier probes left the slice unused. The checker accepted the mutation, so the refusal test stopped before the allocation histories ran.
 
 In the recorded study, GCC 13 and Clang 18 each passed 224 stock histories, 3,376 native allocation histories, 93 Reference runs and four checker refusals. Each native run set observed 16,170 resident owner reads, 440 retained backings and 540 empty views. The checker rejects dropping a parent with an outstanding view, mutating a borrowed heap and clearing a resource with no disposer. [Storage.lean](Storage.lean) proves that the Reference interpreter’s full view and element borrow preserve the original resident, slots and memory under the stated bounds.

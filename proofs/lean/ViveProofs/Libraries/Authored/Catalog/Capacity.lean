@@ -30,7 +30,7 @@ def box := request .vector .box (by intro h; contradiction)
   "Moves the contents into a boxed slice with capacity equal to length"
 def recover := Windows.make (Handle.recover (Handle.bare Collection.Capacity.cells)) "Handle.recover" "An owned boxed slice"
   "Transfers the underlying buffer to a vector" "Always succeeds" "Consumes the boxed slice and retains its allocation and contents"
-def borrowed := Windows.make Collection.Capacity.boxedView "Capacity.boxedView" "A shared boxed slice with representable length"
+def borrowed := Windows.make Collection.Capacity.boxedView "Capacity.boxedView" "A shared boxed slice"
   "Borrows the entire initialized sequence" "Always succeeds on a valid slice" "Preserves the sliced allocation and memory"
 
 def method (s : Style) : String → Option Rule

@@ -179,7 +179,9 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
       return ← childView site src elem.spelling dest
   let stride := window.packedFormat?.elim 1 (·.layout.bytes)
   if calls.wholeCut parent first count from_ (target.getD ty) op stride then
-    return ← assignSlot site (some (← dest.elim (freshSlot ty) pure)) src
+    let dst ← dest.elim (freshSlot ty) pure
+    if parent matches .field .. then return ← eval.value parent (some dst)
+    return ← assignSlot site (some dst) src
   let width := windowCount parent src count
   let (a,n,_) ← Observe.group (windowBounds eval.coordinateInput first width false {} stride)
   let dst ← dest.elim (freshSlot ty) pure
@@ -235,8 +237,11 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
   let st ← get
   let property := descriptorField field.text
   let nested := property && place.fields.length > 1
-  let ty := if dest.isSome && !nested then none else
+  let source := fun (_ : Unit) =>
     st.types[place.root]?.bind (fun parent => (st.shapes.project parent place.fields).toOption)
+  if st.calls.wholeField (← dest.bindM placeType) source then
+    return ← assignSlot field.toSite dest (← place.borrow field none)
+  let ty := if dest.isSome && !nested then none else source ()
   let r ← match dest with
     | some name => pure name
     | none => freshSlot (ty.getD (if property then "word" else expected.getD "word"))
