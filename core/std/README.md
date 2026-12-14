@@ -906,6 +906,9 @@ keeps a byte count and pending block in the caller's context. The
 [SHA-256 example](../tests/integration/portable_sha/contexts.vive) places
 them at offsets 32 and 40. Call `sha256_update(context, input)?` for
 each chunk, then `sha256_pad(context)?` and `sha256_compress(context)?`.
+In this example the context needs 104 bytes. An update refuses before
+changing it if the context is too short or the total byte count reaches
+2⁶¹. This keeps the message length in bits within a 64-bit word.
 
 ## Coverage and gaps
 

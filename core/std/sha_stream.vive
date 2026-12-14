@@ -8,30 +8,27 @@ arithmetic wrapping
 pub family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
   pub fn {prefix}_update(context:mutbytes, input:bytes)
     guard blockAt + blockSize <= context.len
-    size := input.len
     count := context.u64be[@countAt]
+    total := count + input.len
     static if limited
-      guard count <= 0x1fffffffffffffff
-      guard size <= 0x1fffffffffffffff - count
-    pos := (count & (blockSize - 1)) + blockAt
-    end_at := blockAt + blockSize
-    context.u64be[@countAt] = count + size
+      guard count <= total, total <= 0x1fffffffffffffff
+    used := count & (blockSize - 1)
+    context.u64be[@countAt] = total
     at := 0
-    while at < size
-      available := size - at
+    while at < input.len
+      available := input.len - at
       static if bulk
         body := available & (0 - blockSize)
-        if pos == blockAt && body != 0
+        if used == 0 && body != 0
           if try invoke {prefix}_try_blocks context input[at,body]
             at += body
             continue
-      n := min(available, end_at - pos)
-      byte_copy(input[at,n], context[pos,n])?
+      room := blockSize - used
+      n := byte_copy(input[at,min(available, room)], context[blockAt + used,room])?
+      if n < room return
       at += n
-      pos += n
-      if pos != end_at return
       invoke {prefix}_compress context ?
-      pos = blockAt
+      used = 0
 
   # Pad the last block, leaving its compression to the caller.
   pub fn {prefix}_pad(context:mutbytes)

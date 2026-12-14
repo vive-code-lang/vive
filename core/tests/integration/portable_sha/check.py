@@ -40,7 +40,8 @@ def blocks(family):
 def updates():
     for size, count, length in [
         (103, 0, 128), (104, 0, 63), (104, 0, 64), (104, 0, 128),
-        (105, 0, 193), (137, 13, 193), (104, 63, 129), (104, 0x1fffffffffffffff, 1),
+        (105, 0, 193), (137, 13, 193), (104, 63, 129),
+        (104, (1 << 61) - 2, 1), (104, (1 << 61) - 1, 1), (104, (1 << 64) - 1, 1),
     ]:
         context = bytearray((17 * i + 23) % 256 for i in range(size))
         context[32:40] = count.to_bytes(8, "big")
@@ -122,12 +123,12 @@ def main():
             assert accelerated == expected
 
         template = stream.read_text()
-        reset = "      pos = blockAt\n"
+        reset = "      used = 0\n"
         frames = list(updates())
         traces = []
         for variant, body in (
             ("stream", template),
-            ("shifted-reset", template.replace(reset, "      pos = blockAt + 1\n", 1)),
+            ("shifted-reset", template.replace(reset, "      used = 1\n", 1)),
             ("observable-write", template.replace(reset, reset + "      context.u32be[@countAt] = 235\n", 1)),
         ):
             stream.write_text(body)
@@ -136,6 +137,12 @@ def main():
             traces.append(schedule(file, "sha256_update", frames))
         for job in jobs:
             job.result()
+        for (context, chunk), (status, updated) in zip(frames, traces[0], strict=True):
+            total = int.from_bytes(context[32:40], "big") + len(chunk)
+            if len(context) < 104 or total >= 1 << 61:
+                assert (status, updated) == ("err", context)
+            else:
+                assert status == "ok" and int.from_bytes(updated[32:40], "big") == total
         if len(set(traces)) != 3:
             raise ValueError("the stream controls must produce distinct observed frame states")
     print("SHA-1, SHA-256 and SHA-512 matched hashlib and all reference frames at -O2 and -Os.")
