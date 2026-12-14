@@ -108,6 +108,7 @@ OUTCOMES = {
     "varying_offset": 782,
     "value_operations": 203,
     "selected_calls": 679,
+    "selected_catalogs": 8644314,
     "selected_aliases": 484,
     "default_places": 26018,
     "instruction_names": 84,
@@ -985,6 +986,7 @@ def check(draft, vive):
                         "instruction_workers": ("typed_workers",),
                         "slice_types": ("slice_schema",),
                         "selected_calls": ("worker_rows",),
+                        "selected_catalogs": ("catalog_rows", "east", "west"),
                         "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):

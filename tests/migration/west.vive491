@@ -1,0 +1,7 @@
+import catalog_rows.vive
+codes PortB = Ready=5 Idle
+codes LinkA = Idle Ready=6
+instantiate Status(west, [B 3, A 4])
+pub fn west():word
+  guard localA()? == 11, localB()? == 3
+  return westA()? + 100 * westB()?

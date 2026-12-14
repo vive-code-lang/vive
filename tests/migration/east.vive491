@@ -1,0 +1,8 @@
+import catalog_rows.vive
+codes PortA = Ready=3 Idle
+codes LinkB = Idle Ready=4
+instantiate Status(east)
+instantiate Check(check)
+pub fn east():word
+  guard checkA()? == 3, checkB()? == 1
+  return eastA()? + 100 * eastB()?

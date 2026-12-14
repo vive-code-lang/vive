@@ -134,6 +134,18 @@ migration imports both names for the caller even when only the
 templates read them. Pass a catalog as an argument to select it in
 the caller’s file. Literals and defaults resolve where written.
 
+A single prefix can select names from different files. In the
+[port example](../tests/migration/catalog_rows.vive491), `Port{lane}::Ready`
+uses the [east caller’s](../tests/migration/east.vive491) `PortA` and the
+provider’s private `PortB`. The [west caller](../tests/migration/west.vive491)
+supplies `PortB`. Migration passes each replacement as a separate input
+that defaults to the provider’s name. For a fixed list, an extra column
+selects the input for each row. When callers choose the rows, a private
+catalog and a `static if` match the expanded name inside the loop.
+The [client](../tests/migration/selected_catalogs.vive491) keeps each caller’s
+row order and offsets. To support another name, add it to the generated
+catalog and its matching list.
+
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `Tags.val`. A local byte view

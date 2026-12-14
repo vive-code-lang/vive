@@ -1,0 +1,3 @@
+import east.vive
+import west.vive
+pub fn main():word => east()? + 10000 * west()?

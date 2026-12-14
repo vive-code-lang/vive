@@ -120,7 +120,14 @@ def _orders(row, first, header, mixed, actuals, fallback):
         for i, name in enumerate(header):
             if name in owners:
                 start = max(start, i + 1)
-        yield list(header)[:start] + added + list(header)[start:], None
+        # Keep inputs selected by the same callers beside each other so
+        # private owners can stay inside a single omitted range.
+        together = {}
+        for key in added:
+            uses = tuple(key in supplied for supplied, _ in actuals.values())
+            together.setdefault(uses, []).append(key)
+        grouped = list(chain.from_iterable(together.values()))
+        yield list(header)[:start] + grouped + list(header)[start:], None
     yield order, None
     yield list(header) + added, None
 
@@ -199,6 +206,9 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
         yield src, row, first, formals
         for site, fields in plans.items():
             caller, actual = rows[site]
+            # An explicit trailing default can name an imported table.
+            caller.bindings["used"].extend(k for k in fields
+                                           if isinstance(k, str) and k in caller.bindings["syntax"])
             yield caller, actual, argument_start(actual), required + fields
         return
     for site, (_, defaults) in actuals.items():

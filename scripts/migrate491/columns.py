@@ -2,6 +2,9 @@
 from bisect import bisect_left
 from collections import defaultdict
 from itertools import groupby
+from textwrap import indent
+
+from .edits import fresh
 
 DIGITS = {"true": "1", "false": "0"}
 
@@ -62,6 +65,40 @@ def _add(src, form, name, values):
             src.replace(tokens[last].end, tokens[last].end,
                         lambda _, i=i, p=prefix, c=comma: "".join(p + col[i] for col in extra.values()) + c)
     return name
+
+
+def catalog(src, form, pattern, names, reads, taken):
+    """Carry the catalog itself when one row's name has a different scope."""
+    role = fresh(taken, "catalog")
+    if form["cells"]:
+        for i, field in enumerate(form["fields"]):
+            cells = _values(src, form, i)
+            selected = defaultdict(set)
+            for name, env in reads:
+                selected[env.get(field)].add(names[name])
+            if all(len(selected[c]) == 1 for c in cells):
+                return _add(src, form, role, [next(iter(selected[c])) for c in cells])
+
+    # A caller can change the prefix or the collection. Match the expanded
+    # name inside the loop, preserving the original order and repetitions.
+    header = src.tokens[form["selector"]]
+    body = src.tokens[form["first"]:form["stop"]]
+    first = next((t for t in body if t.line > header.line), None)
+    if first is None:
+        src.review(header.start, "Pass a catalog alongside each selected row")
+        return role
+    enum, key = fresh(taken, "CatalogNames"), fresh(taken, "choice")
+    at = src.offset(src.template_lines[header.line])
+    labels = sorted(names)
+    src.replace(at, at, f"codes {enum} = {' '.join(labels)}\n", order=-4)
+    items = ", ".join(f"{n} {names[n]}" for n in labels)
+    match = pattern if "{" in pattern else "{" + pattern + "}"
+    pad = " " * (first.column - 1)
+    block = (f"{pad}static for {key} {role} in [{items}]\n"
+             f"{pad}  static if {enum}::{{{key}}} == {enum}::{match}\n")
+    start, end = src.offset(first.line), body[-1].end
+    src.replace(start, end, lambda render: block + indent(render(start, end), "    "))
+    return role
 
 
 def _field(src, index, name):
