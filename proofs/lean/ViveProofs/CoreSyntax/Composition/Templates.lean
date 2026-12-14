@@ -13,12 +13,14 @@ open Grammar (Closed Rules Sentence)
 open Ebnf (Accepts)
 open Vive.Surface.Frame.Collection (bodyMarker)
 
+def depth (s : String) := Vive.Source.AssemblyText.width s.toSubstring
+
 def FrameBlock (cg : Rules) : List String → Prop
   | [] => False
   | hd::xs => match words false hd with
     | "frame"::n::fs =>
       let clauses := active false xs
-      (∀ line ∈ clauses, Vive.Source.AssemblyText.width hd.toSubstring < Vive.Source.AssemblyText.width line.toSubstring) ∧
+      (∀ line ∈ clauses, depth hd < depth line) ∧
         Accepts cg (.ref "frame") (Ebnf.FrameRules.text n fs (clauses.map (words false)))
     | _ => False
 

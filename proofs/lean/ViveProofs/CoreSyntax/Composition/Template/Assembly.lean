@@ -96,8 +96,6 @@ private def selector? (path heading : String) (outer : Bool) : Option (String ×
 def resolved (names : Array String) (hd : String) : Bool :=
   !hd.contains '{' || !(words false (Frame.Substitution.text hd (formals names))).any (·.contains '{')
 
-private def depth (s : String) := Vive.Source.AssemblyText.width s.toSubstring
-
 private def boundary (hd : String) (xs : List String) :=
   let asm := Vive.Source.AssemblyText.nativeHead hd.toSubstring.trimLeft
   Frame.FamilyBody.locate (layoutRows xs) (fun s => Frame.FamilyBody.content s && depth s ≤ depth hd) 0 (.start asm)
