@@ -9,11 +9,11 @@ def build(source, count, ordinary):
         caller = (' n:word first:word left:word right:word cap:word result?:word ok = result err =\n'
                   '  add result n first\n  return ok\nend\n')
     else:
-        worker, caller = source.split('proc run in', 1)
+        worker, caller = source.split('pub proc run in', 1)
         procs = [worker]
     for i in range(count):
-        procs.append(f'private proc relay{i} in' + caller)
-    procs.append('proc run in n:word first:word left:word right:word cap:word out?:word ok = out err =')
+        procs.append(f'proc relay{i} in' + caller)
+    procs.append('pub proc run in n:word first:word left:word right:word cap:word out?:word ok = out err =')
     for i in range(count):
         if i:
             procs.append('  drop out')

@@ -8,7 +8,7 @@ from check import MAX, check_programs
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 
-ROOT = """proc run in n:word first:word left_width:word right_width:word bias:word result?:word ok = result err =
+ROOT = """pub proc run in n:word first:word left_width:word right_width:word bias:word result?:word ok = result err =
   locals backing:owner VIEW offset:word size:word i:word word:word
   and offset bias 3
   SIZE
@@ -38,7 +38,7 @@ broken:
 end
 """
 
-REPLACE = """private proc replace in dst:owner ok = err =
+REPLACE = """proc replace in dst:owner ok = err =
   locals fresh:owner
   owner.from fresh 0 else refused
   drop dst
@@ -53,10 +53,10 @@ end
 
 def program(storage, replace, seed=17):
     base = (HERE / 'weave.vive').read_text()
-    worker, caller = base.split('proc run in', 1)
+    worker, caller = base.split('pub proc run in', 1)
     body = caller[caller.index('start:\n'):]
     body = body.replace('  drop src\n', '').replace('first_only:\n', '')
-    measured = f"""private proc measured in src:{storage} first:word left_width:word right_width:word result?:word ok = result err =
+    measured = f"""proc measured in src:{storage} first:word left_width:word right_width:word result?:word ok = result err =
   locals dst:owner n:word capacity:word i:word word:word middle:word stop:word room:word poison:word
   {storage}.len n src
   owner.new dst n else refused
