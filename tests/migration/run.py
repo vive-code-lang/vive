@@ -26,6 +26,7 @@ OUTCOMES = {
     "scalar_places": 10724,
     "case_calls": 2353,
     "checked_slots": 3,
+    "group_captures": 194,
     "captures": 1561,
     "rebound_places": 1031,
     "workers": 63202,

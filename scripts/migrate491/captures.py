@@ -92,8 +92,8 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         inputs = [fragment.supplied_names.get(n, n) for n in names]
         arguments = names
     else:
-        arguments = [n if n in fragment.syntax else quote_place(n) for n in names]
-        inputs = ["syntax " + n if n in fragment.syntax else "place " + arg
+        arguments = [quote_place(n) for n in names]
+        inputs = [("syntax " if n in fragment.syntax else "place ") + arg
                   for n, arg in zip(names, arguments)]
     private, mixed = _private_owners(fragment, src, rows, scopes)
     if mixed:
@@ -965,9 +965,9 @@ def rewrite(files, sdk=()):
             site = f"{src.path}:{src.position(pos)[0]}"
             for name, override in fields:
                 if kind in ("scope", "frame") and override != "":
-                    forwarded[site].add(name)
+                    forwarded[site].add(name.partition(".")[0])
                 elif kind == "mixed" and override and override.split()[-1].lstrip("&") == name:
-                    forwarded[site].add(name)
+                    forwarded[site].add(name.partition(".")[0])
 
     for declaration in headers:
         _capture_parameters(*declaration, braces)
@@ -979,6 +979,7 @@ def rewrite(files, sdk=()):
     scopes = owner | families
     for src in files.values():
         generic = {s["name"]: s["type_params"] for s in src.signatures if s["scope"] == "local"}
+        groups = {slot: path[0] for paths in src.trace("group_paths") for slot, path in paths}
         # Package calls can still name the source worker after its
         # declaration acquired a private, file-qualified procedure name.
         workers = {(p["origin"], name): binding for p in src.procedures
@@ -1017,6 +1018,7 @@ def rewrite(files, sdk=()):
                 if fragment:
                     if fragment is home:
                         outer.difference_update(formals)
+                    called.update(groups[n] for n in outer & groups.keys())
                     # A selected index reads a caller slot on an expanded body row.
                     fragment.observe(outer, called, words[site] | (fragment.indices & outer), forwarded[site])
 

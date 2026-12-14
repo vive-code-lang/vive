@@ -1,0 +1,17 @@
+type Small = u8
+signature Meta max:word
+fn pick ..Small:Meta -> value:word => Small.max
+fragment Implicit(dst)
+  dst = pick(..)?
+fragment Count(dst)
+  Implicit(dst)
+  dst +%= word(Small.max)
+fn chosen ..Small:Meta -> result:word
+  Count(result)
+fragment Use(dst)
+  dst = true.max +% match.max
+fn nested():word
+  get := fn(..true:Meta, ..match:Meta) -> result:word
+    Use(result)
+  return get(7,5)?
+fn main():word => chosen(91)? +% nested()?
