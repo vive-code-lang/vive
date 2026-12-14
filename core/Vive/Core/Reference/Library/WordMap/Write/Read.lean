@@ -10,9 +10,9 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Write
 
 open Adapter
-variable {s : Case} {q : Operation}
+variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K] {s : Case} {q : Operation}
 
-private theorem full (x : Sample s) (absent : s ≠ .hit) :
+private theorem full (x : Sample s K) (absent : s ≠ .hit) :
     IR.Cmp.le.eval x.r.table.capacity.toUInt64 x.r.table.len.toUInt64 = !(s == .free) := by
   have size := x.r.valid.layout.fits
   have cap : x.r.table.capacity < 2^64 := by unfold Table.capacity room; omega
@@ -20,7 +20,7 @@ private theorem full (x : Sample s) (absent : s ≠ .hit) :
   simp only [Request.spare,←decide_not,Nat.not_lt]
 
 private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env q (s := s)) f a b) := match f,a,b with
+    Option (Calculation (env (K:=K) q (s := s)) f a b) := match f,a,b with
   | .add,.ref .mask,.lit v =>
     if h : v = 1 then some ⟨.ref .width,fun _ => by subst v; exact UInt64.sub_add_cancel ..⟩ else none
   | .shr,.ref .width,.lit v =>
@@ -32,7 +32,7 @@ private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
       exact (UInt64.ofNat_add x.r.table.len 1).symm⟩ else none
   | _,_,_ => none
 
-private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Reader (env q (s := s)) p where
+private def reader [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Reader (env (K:=K) q (s := s)) p where
   worker := worker? p q s
   compare f a b := match f,a,b with
     | .le,.ref .capacity,.ref .count =>
@@ -48,11 +48,11 @@ private def payload (s : Case) : Operation → Slot
   | .upsert => .word (.lit 0)
   | .copyOrInsert => if s.ok && s != .hit then reg .value else reg .old
 
-private def input (q : Operation) : Frame := #[owner .original .mask,reg .key,(offered q).symbol,.vacant,.vacant]
+private def input (q : Operation) : Frame := #[owner .original .mask,store .query,(offered q).symbol,.vacant,.vacant]
 private def out (s : Case) (q : Operation) : Frame :=
-  #[owner (content s q) (mark s),reg .key,(offered q).symbol,.word (.lit (if s.ok then 0 else 1)),payload s q]
+  #[owner (content s q) (mark s),store .query,(offered q).symbol,.word (.lit (if s.ok then 0 else 1)),payload s q]
 
-private theorem physical (x : Sample s) (q : Operation) :
+private theorem physical (x : Sample s K) (q : Operation) :
     (env q x).value (owner (content s q) (mark s)) = some ((x.r.final q).owner (x.r.contents q)) := by
   have st : (env q x).object (.atom (content s q)) = (x.r.final q).storage (x.r.contents q) := by
     rw [content,Request.final,x.writes]
@@ -70,7 +70,7 @@ private theorem physical (x : Sample s) (q : Operation) :
   rw [st,meta]
   rfl
 
-private theorem output (x : Sample s) (q : Operation) : (env q x).slots (out s q) = x.r.output q := by
+private theorem output (x : Sample s K) (q : Operation) : (env q x).slots (out s q) = x.r.output q := by
   have val : (env q x).value (payload s q) = word (x.r.payload q) := by
     cases q <;> simp only [payload,Request.payload,Request.inserted,x.ok,x.found]
     · rfl
@@ -82,25 +82,25 @@ private theorem output (x : Sample s) (q : Operation) : (env q x).slots (out s q
   rw [Request.output,x.ok,←val,←physical x]
   cases q <;> rfl
 
-private theorem memory (x : Sample s) : (env q x).memory (mem s) = x.r.allocation.mem := by
+private theorem memory (x : Sample s K) : (env q x).memory (mem s) = x.r.allocation.mem := by
   unfold mem
   cases h : s.moves
   · rw [(x.stayed h).2]; rfl
   · rfl
 
-private theorem settled (x : Sample s) (q : Operation) : (env q x).memory (after s q) = x.r.after q := by
+private theorem settled (x : Sample s K) (q : Operation) : (env q x).memory (after s q) = x.r.after q := by
   unfold after Request.after
   rw [x.found]
   by_cases h : s=.hit
   · subst s;cases q <;> rfl
   · simp only [beq_iff_eq,if_neg h];exact memory x
 
-def spec (q : Operation) (r : Request) : Call := ⟨r.args q,r.mem,r.policy,r.units,true,r.output q,r.after q⟩
+def spec (q : Operation) (r : Request K) : Call := ⟨r.args q,r.mem,r.policy,r.units,true,r.output q,r.after q⟩
 
-def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Family (spec q) Case Mark Part p where
+def paths [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : Operation) : Family (spec (K:=K) q) Case Mark Part p where
   all := Case.all
   covers := Case.all_cases
-  input := Sample
+  input := fun s => Sample s K
   request _ x := x.r
   complete := Sample.covers
   world _ := env q

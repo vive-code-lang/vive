@@ -9,22 +9,22 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Write
 
 open Adapter
-variable {s : Case} {q : Operation} {f : Frame}
+variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K] {s : Case} {q : Operation} {f : Frame}
 
-theorem current (x : Sample s) : (env q x).object (.atom (ready s)) = x.r.next.storage (x.r.contents q) := by
+theorem current (x : Sample s K) : (env q x).object (.atom (ready s)) = x.r.next.storage (x.r.contents q) := by
   unfold ready
   cases e : s.moves
   · rw [(x.stayed e).1]; rfl
   · rfl
 
-private theorem cursor (x : Sample s) :
+private theorem cursor (x : Sample s K) :
     (env q x).scalar (position s) = (x.r.next.cursor x.r.key).toUInt64 := by
   unfold position
   cases e : s.moves
   · rw [(x.stayed e).1]; rfl
   · rfl
 
-private theorem add (x : Sample s) (can : s.ok) (fresh : s ≠ .hit)
+private theorem add (x : Sample s K) (can : s.ok) (fresh : s ≠ .hit)
     (cells : f.object? a = some (.atom (ready s))) (item : f.object? slot = some (bucket q))
     (pos : f.number? arg = some (.ref (position s))) :
     runOp policy ((env q x).slots f) m (.sput a arg slot) =
@@ -35,7 +35,13 @@ private theorem add (x : Sample s) (can : s.ok) (fresh : s ≠ .hit)
   have v : t.Valid := x.r.prepared.1
   have held : liveAt frame a = .ok (t.storage (x.r.contents q)) := by rw [←current x]; exact (env q x).held cells
   have value : liveAt frame slot = .ok (x.r.item.record (x.r.contents q)) := by
-    cases q <;> exact (env _ x).held item
+    have keep : x.r.key=x.r.query := QueryKey.fresh x.r.invariant _ (x.miss fresh)
+    have same : (env q x).object (bucket q) = x.r.item.record (x.r.contents q) := by
+      change Value.record [.word _, KeyForm.stored x.r.query,_] =
+        Value.record [.word _, KeyForm.stored x.r.key,_]
+      rw [keep]
+      cases q <;> rfl
+    rw [←same];exact (env q x).held item
   have index : readArg frame arg = .ok (t.cursor k).toUInt64 := by rw [←cursor x]; exact (env q x).arg pos
   have nz : t.width ≠ 0 := (x.r.accepts (x.ok.trans can)).nz
   have absent : t.get k = none := (x.r.prepared.2.2 k).trans (x.miss fresh)
@@ -43,12 +49,12 @@ private theorem add (x : Sample s) (can : s.ok) (fresh : s ≠ .hit)
   rw [Table.give held index (v.cursor_fit _) (v.cursor_lt nz _) hole value,Env.put,Env.put]
   rfl
 
-private theorem existing (x : Sample .hit) :
+private theorem existing (x : Sample .hit K) :
     x.r.table.at? (x.r.table.cursor x.r.key) = some ⟨x.r.key,x.r.old⟩ := by
   rw [x.r.valid.terminal,x.resident]
   rfl
 
-private theorem exchange (x : Sample .hit) (cells : f.object? a = some (.atom .original))
+private theorem exchange (x : Sample .hit K) (cells : f.object? a = some (.atom .original))
     (pos : f.number? arg = some (.ref .pos)) (item : f[slot]? = some (store .proposal)) :
     runOp policy ((env q x).slots f) m (.exchangeField a arg 2 slot) =
       .ok ⟨true,(env q x).slots ((f.set! a (store .written)).set! slot (store .resident)),m⟩ := by
@@ -63,7 +69,7 @@ private theorem exchange (x : Sample .hit) (cells : f.object? a = some (.atom .o
   rfl
 
 def primitive (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env q (s := s)) op f m) := match op with
+    Option (Adapter.Effect (env (K:=K) q (s := s)) op f m) := match op with
   | .slen dst i =>
     if h : f.object? i = some (.atom .original) then
       some ⟨true,f.set! dst (reg .count),m,fun x => by
@@ -91,6 +97,10 @@ def primitive (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
     else if h : f.object? i = some (.atom .resident) ∧ m=0 then
       some ⟨true,f.set! i .vacant,3,fun x => by
         simp only [runOp,(env q x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
+    else if h : f.object? i = some (.atom .query) ∧ (m=0 ∨ m=2 ∨ m=3) then
+      some ⟨true,f.set! i .vacant,if m=0 then 4 else m+3,fun x => by
+        simp only [runOp,(env q x).held h.1,Env.put,bind,Except.bind,pure,Except.pure]
+        rcases h.2 with rfl | rfl | rfl <;> rfl⟩
     else structured? (values q) (.drop i) f m
   | op => structured? (values q) op f m
 

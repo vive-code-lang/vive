@@ -5,6 +5,7 @@ import Vive.Core.Reference.Library.MapInto.Methods
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordMap.Borrow
 import Vive.Core.Reference.Library.OwnerMap.Erase
+import Vive.Core.Reference.Library.OwnerMap.Write
 import Vive.Core.Reference.Library.OwnerMap.Resize
 import Vive.Core.Reference.Library.WordMap.Physical
 import Vive.Core.Reference.Library.WordMap.Size.Read
@@ -14,7 +15,7 @@ import Vive.Core.Reference.Library.WordMap.Remove.Read
 import Vive.Core.Reference.Library.MapEntry
 import Vive.Core.Reference.Library.WordMap.Entry
 
-/-! Raw word map lifecycle, hash lookup, mutation and iteration.
+/-! Hash maps with word or owner keys and typed values.
     Shared queries and returned keys retain their physical loans. -/
 namespace Vive.Core.Reference.Library.WordMap.Methods
 open Adapter Adapter.Raw
@@ -44,19 +45,6 @@ private def size (K : Type) [KeyForm K] [DecidableEq K] [Home.Select K] (q : Siz
     | .fit => ("Attempts to shrink to the smallest layout holding all pairs","Refuses denied shrink")
   project (model "Size.spec" result refusal resize "rehash scan and probe work" input)
     (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
-
-def write (q : Write.Operation) (result : String) (refusal := noSpace)
-    (layout := scalar 3 (q != .upsert) (if q == .copyOrInsert then [1] else [1,2])) :=
-  let frame := if q == .copyOrInsert then
-      "Retains the proposal word on both exits. Takes the key on success and retains it on refusal"
-    else "Takes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
-  fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work"
-    (if q == .copyOrInsert then valid else keyedTable))
-    layout (Write.spec q) (fun p => Write.paths p q)
-private def install : Contract :=
-  ⟨model "Entry.Insert.spec" "Inserts the candidate key with the offered value" noSpace
-    "On refusal retains the ticket and value. Records exact allocation effects" "maximum probe or rehash work"
-    ("A ticket selected on a miss. " ++ keyedTable),_,Entry.Insert.spec,Entry.Insert.certify?⟩
 
 private def entryRule (a : MapEntry.Action) : Contract :=
   let (success,refusal,frame) := match a with
@@ -133,6 +121,27 @@ private def withdraw (owners : Bool) : Contract :=
     "Preserves capacity, every other binding and memory" (repairWork owners) ("A ticket selected on a hit. " ++ profile owners false),
     _,Entry.remove (K:=K),Entry.remove? (K:=K)⟩
 
+private def install (owners : Bool) : Contract :=
+  ⟨model "Entry.Insert.spec" "Inserts the candidate key with the offered value" noSpace
+    "On refusal retains the ticket and value. Records exact allocation effects" "maximum probe or rehash work"
+    ("A ticket selected on a miss. " ++ profile owners false),_,Entry.Insert.spec (K:=K),Entry.Insert.certify? (K:=K)⟩
+
+private def write (owners : Bool) (q : Write.Operation) : Contract :=
+  let result := match q with
+    | .tryInsert => "Stores a fresh pair"
+    | .insert => "Inserts a missing key and returns 1. On a hit, releases the proposal and returns 0"
+    | .upsert => "Stores the proposal and releases any previous value"
+    | .copyOrInsert => "Returns the resident value, inserting the proposal only when the key is absent"
+  let refusal := if q == .tryInsert then "Refuses a duplicate key, unrepresentable growth or denied allocation" else noSpace
+  let layout := if q == .tryInsert then {scalar 3 false [1,2] with status := .tag (.output 4) 1}
+    else scalar 3 (q != .upsert) (if q == .copyOrInsert then [1] else [1,2])
+  let frame := if q == .copyOrInsert then
+      "Retains the proposal word on both exits. Takes the key on success and retains it on refusal"
+    else "Takes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
+  let frame := if owners && q != .tryInsert then frame++". A hit keeps the stored key and releases the offered key" else frame
+  fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work" (profile owners (q == .copyOrInsert)))
+    layout (Write.spec (K:=K) q) (fun p => Write.paths (K:=K) p q)
+
 private def keyed (owners : Bool) : String → Ty → Option Contract
   | "map_contains",_ => some (borrow K owners .has)
   | "map_get",_ => some (borrow K owners .get)
@@ -143,6 +152,11 @@ private def keyed (owners : Bool) : String → Ty → Option Contract
   | "map_open",v => some (select K owners (v==.word) .existing)
   | "map_entry",v => some (select K owners (v==.word) .offer)
   | "map_occupied_remove",_ => some (withdraw K owners)
+  | "map_vacant_insert",_ => some (install K owners)
+  | "map_try_insert",_ => some (write K owners .tryInsert)
+  | "map_insert_if_absent",_ => some (write K owners .insert)
+  | "map_put",_ => some (write K owners .upsert)
+  | "map_copy_or_insert",.word => some (write K owners .copyOrInsert)
   | "map_reserve",_ => some (size K .reserve (profile owners false))
   | "map_shrink_to",_ => some (size K .shrink (profile owners false))
   | "map_shrink_to_fit",_ => some (size K .fit (profile owners false))
@@ -160,13 +174,6 @@ def get : Registry
   | "map_iter_next",[_,_] => some (iterate .pair)
   | "map_keys_next",[_,_] => some (iterate .key)
   | "map_values_next",[_,_] => some (iterate .value)
-  | "map_try_insert",[.word,_] => some (write .tryInsert "Stores a fresh pair"
-      "Refuses a duplicate key, unrepresentable growth or denied allocation"
-      {scalar 3 false [1,2] with status := .tag (.output 4) 1})
-  | "map_insert_if_absent",[.word,_] => some (write .insert "Inserts a missing key and returns 1. On a hit, releases the proposal and returns 0")
-  | "map_put",[.word,_] => some (write .upsert "Stores the proposal and releases any previous value")
-  | "map_vacant_insert",[.word,_] => some install
-  | "map_copy_or_insert",[.word,.word] => some (write .copyOrInsert "Returns the resident value, inserting the proposal only when the key is absent")
   | "map_init",[_,_] => some init
   | name,types =>
     let selected := match types with

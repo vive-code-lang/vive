@@ -119,6 +119,24 @@ pub fn trim_keys(edit map:table.Map<owner,word>, minimum:word)
 pub fn fit_keys(edit map:table.Map<owner,owner>)
   table.shrink_to_fit(edit map)?
 
+pub fn insert_key(edit map:table.Map<owner,owner>, take key item:owner) ! key item
+  table.try_insert(edit map,move key item)?
+
+pub fn offer_pair(edit map:table.Map<owner,owner>, take key item:owner) -> inserted:word ! key item
+  return table.insert_if_absent(edit map,move key item)?
+
+pub fn put_key(edit map:table.Map<owner,owner>, take key item:owner) ! key item
+  table.put(edit map,move key item)?
+
+pub fn swap_offer(edit map:table.Map<owner,owner>, take key item:owner) ! key item
+  table.put(edit map,move item key)?
+
+pub fn obtain_count(edit map:table.Map<owner,word>, take key:owner, val proposal:word) -> count:word ! key
+  return table.copy_or_insert(edit map,move key,proposal)?
+
+pub fn install_owner(take ticket:table.VacantEntry<owner,owner>, take value:owner) -> map:table.Map<owner,owner> ! ticket value
+  return table.vacant_insert(move ticket value)?
+
 pub fn member(set:&members.Set<owner> query:&owner) -> item:&owner@set
   return members.get(set,query)?
 

@@ -71,11 +71,12 @@ end Vive.Core.Reference.Library.WordMap.Entry
 namespace Vive.Core.Reference.Library.WordMap.Entry.Insert
 open Adapter
 open Write (Case Mark Part Sample)
+variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
 
-abbrev Absent := {r : Write.Request // r.table.get r.key=none}
-def spec (x : Absent) : Call :=
+abbrev Absent (K : Type := UInt64) [KeyForm K] [DecidableEq K] [QueryKey K] := {r : Write.Request K // r.table.get r.key=none}
+def spec (x : Absent K) : Call :=
   let r := x.val
-  let a := #[some (ticket r.table r.key false r.read),some (r.proposal .insert),none]
+  let a := #[some (ticket r.table r.query false r.read),some (r.proposal .insert),none]
   let b := if r.allocation.ok then #[none,none,some ((r.final .insert).owner r.read)] else a
   ⟨a,r.mem,r.policy,r.units,r.allocation.ok,b,r.allocation.mem⟩
 
@@ -84,8 +85,8 @@ private def all : List Path := [⟨.free,by decide⟩,⟨.exhausted,by decide⟩
 private theorem covers (s : Path) : s∈all := by
   rcases s with ⟨k,h⟩;cases k <;> simp [all]
   exact h rfl
-private def absent (k : Path) (x : Sample k.val) : Absent := ⟨x.r,x.miss k.property⟩
-private theorem complete (r : Absent) : ∃ k x, absent k x=r := by
+private def absent (k : Path) (x : Sample k.val K) : Absent K := ⟨x.r,x.miss k.property⟩
+private theorem complete (r : Absent K) : ∃ k x, absent k x=r := by
   obtain ⟨s,x,e⟩ := Write.Sample.covers r.val
   have h : s≠.hit := by
     intro hit
@@ -95,14 +96,14 @@ private theorem complete (r : Absent) : ∃ k x, absent k x=r := by
 
 private def bank (store : Write.State) (mask_ : Mark) : Part := .tuple [.atom store,.word (.ref mask_)]
 private def held (store : Write.State) (mask_ : Mark) : Write.Slot :=
-  .object (.tuple [bank store mask_,.word (.ref .pos),.word (.ref .hash),.word (.ref .key)])
+  .object (.tuple [bank store mask_,.word (.ref .pos),.word (.ref .hash),.atom .query])
 private def input := #[held .original .mask,Write.store .proposal,.vacant]
 private def out (s : Case) : Write.Frame :=
   if s.ok then #[.vacant,.vacant,.object (bank .written (Write.mark s))]
   else #[held (Write.ready s) (Write.mark s),Write.store .proposal,.vacant]
 private def pattern (k : Path) : Pattern Mark Part := ⟨input,k.val.ok,out k.val,Write.mem k.val⟩
 
-private theorem metadata (x : Sample s) :
+private theorem metadata (x : Sample s K) :
     (Write.env .insert x).scalar (Write.mark s)=mask x.r.next.width ∧
     (Write.env .insert x).memory (Write.mem s)=x.r.allocation.mem := by
   unfold Write.mark Write.mem
@@ -111,16 +112,16 @@ private theorem metadata (x : Sample s) :
     rw [a,m];exact ⟨rfl,rfl⟩
   · exact ⟨rfl,rfl⟩
 
-private theorem output (k : Path) (x : Sample k.val) :
+private theorem output (k : Path) (x : Sample k.val K) :
     (Write.env .insert x).slots (out k.val)=(spec (absent k x)).out := by
   have meta := (metadata x).1
   simp only [out,spec,absent,x.ok]
   cases h : k.val.ok
   · have same : x.r.next=x.r.table := Rehash.unchanged (x.ok.trans h)
     have eq : (Write.env .insert x).value (held (Write.ready k.val) (Write.mark k.val))=
-        some (ticket x.r.table x.r.key false x.r.read) := by
+        some (ticket x.r.table x.r.query false x.r.read) := by
       change some (Value.record [.record [(Write.env .insert x).object (.atom (Write.ready k.val)),.word ((Write.env .insert x).scalar (Write.mark k.val))],
-        .word (x.r.table.cursor x.r.key).toUInt64,.word (digest x.r.key),.word x.r.key]) = _
+        .word (x.r.table.cursor x.r.key).toUInt64,.word (KeyForm.hash x.r.key),KeyForm.stored x.r.query]) = _
       rw [Write.current x,meta,same];rfl
     rw [←eq];rfl
   · have wrote : x.r.writes .insert := by
@@ -131,10 +132,10 @@ private theorem output (k : Path) (x : Sample k.val) :
       rw [Table.owner,x.r.final_width,meta,final];rfl
     rw [←eq];rfl
 
-def paths [DecidableEq Instr] (p : Checked) : Family spec Path Mark Part p where
+def paths [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (p : Checked) : Family (spec (K:=K)) Path Mark Part p where
   all := all
   covers := covers
-  input s := Sample s.val
+  input s := Sample s.val K
   request := absent
   complete := complete
   world _ := Write.env .insert
@@ -142,6 +143,6 @@ def paths [DecidableEq Instr] (p : Checked) : Family spec Path Mark Part p where
   meaning k x := by
     simp only [pattern,Pattern.eval,output,(metadata x).2,←x.ok]
     rfl
-  reader s := (Write.paths p .insert).reader s.val
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) := (paths p).certify? q
+  reader s := (Write.paths (K:=K) p .insert).reader s.val
+def certify? [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) := (paths (K:=K) p).certify? q
 end Vive.Core.Reference.Library.WordMap.Entry.Insert

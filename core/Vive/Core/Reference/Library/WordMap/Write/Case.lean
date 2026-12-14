@@ -21,21 +21,23 @@ def Case.moves : Case → Bool | .denied | .grown => true | _ => false
 def Case.ok : Case → Bool | .denied | .exhausted => false | _ => true
 def Case.writes (s : Case) (q : Operation) := s.ok && (s != .hit || q == .upsert)
 
-def Request.target (r : Request) := r.chosen.getD Capacity.largest
-def Request.next (r : Request) := r.allocation.table
-def Request.units (r : Request) :=
-  let work := if r.found || r.spare then 0 else Rehash.work r.table.width r.table.len r.target
-  max (r.table.depth r.key) (max work (r.next.depth r.key))
+variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
 
-structure Sample (s : Case) where
-  r : Request
+def Request.target (r : Request K) := r.chosen.getD Capacity.largest
+def Request.next (r : Request K) := r.allocation.table
+def Request.units (r : Request K) :=
+  let work := if r.found || r.spare then 0 else Rehash.work r.table.width r.table.len r.target
+  max r.work (max work (r.next.depth r.key))
+
+structure Sample (s : Case) (K : Type := UInt64) [KeyForm K] [DecidableEq K] [QueryKey K] where
+  r : Request K
   found : r.found = (s == .hit)
   space : s ≠ .hit → r.spare = (s == .free)
   choice : s.grows → r.chosen.isSome = s.moves
   ok : r.allocation.ok = s.ok
   stayed : s.moves = false → r.next = r.table ∧ r.allocation.mem = r.mem
 
-theorem Sample.covers (r : Request) : ∃ (s : Case) (x : Sample s), x.r = r := by
+theorem Sample.covers (r : Request K) : ∃ (s : Case) (x : Sample s K), x.r = r := by
   cases h : r.found with
   | true =>
     have a := r.local_ (.inl h)
@@ -57,11 +59,11 @@ theorem Sample.covers (r : Request) : ∃ (s : Case) (x : Sample s), x.r = r := 
         · exact ⟨.denied,⟨r,h,fun _ => spare,fun _ => c,b,by simp [Case.moves]⟩,rfl⟩
         · exact ⟨.grown,⟨r,h,fun _ => spare,fun _ => c,b,by simp [Case.moves]⟩,rfl⟩
 
-theorem Sample.resident (x : Sample .hit) : x.r.table.get x.r.key = some x.r.old := by
+theorem Sample.resident (x : Sample .hit K) : x.r.table.get x.r.key = some x.r.old := by
   obtain ⟨v,h⟩ := Option.isSome_iff_exists.mp (show (x.r.table.get x.r.key).isSome from x.found)
   rw [Request.old,h]; rfl
 
-theorem Sample.miss (x : Sample s) (no : s ≠ .hit) : x.r.table.get x.r.key = none := by
+theorem Sample.miss (x : Sample s K) (no : s ≠ .hit) : x.r.table.get x.r.key = none := by
   have e := x.found
   unfold Request.found at e
   cases g : x.r.table.get x.r.key
@@ -69,7 +71,7 @@ theorem Sample.miss (x : Sample s) (no : s ≠ .hit) : x.r.table.get x.r.key = n
   · simp [g] at e
     exact (no e).elim
 
-theorem Sample.resizing (x : Sample s) (chosen : s.moves) :
+theorem Sample.resizing (x : Sample s K) (chosen : s.moves) :
     Layout x.r.target ∧ x.r.table.len ≤ room x.r.target ∧
     x.r.allocation = Rehash.resize x.r.table x.r.target x.r.policy x.r.mem ∧
     Rehash.work x.r.table.width x.r.table.len x.r.target ≤ x.r.units := by
@@ -85,13 +87,13 @@ theorem Sample.resizing (x : Sample s) (chosen : s.moves) :
   obtain ⟨layout,len⟩ := x.r.legal _ pick
   exact ⟨layout,len,by rw [Request.allocation,pick]; rfl,by simp [Request.units,f,free]; omega⟩
 
-theorem Sample.writes (x : Sample s) (q : Operation) : x.r.writes q = s.writes q := by
+theorem Sample.writes (x : Sample s K) (q : Operation) : x.r.writes q = s.writes q := by
   simp only [Request.writes,Case.writes,x.ok,x.found]; rfl
 
-inductive State where | original | resized | written | proposal | resident
+inductive State where | original | resized | written | proposal | resident | query | key
   deriving DecidableEq
 inductive Mark where
-  | key | value | old | hash | count | width | quarter | capacity | mask | pos | needed | target | newMask | dest
+  | value | old | hash | count | width | quarter | capacity | mask | pos | needed | target | newMask | dest
   deriving DecidableEq
 
 abbrev Frame := Structured Mark State
@@ -106,17 +108,18 @@ def position (s : Case) := if s.moves then Mark.dest else .pos
 def mem (s : Case) := if s.moves then 1 else 0
 def offered (q : Operation) : Part := if q=.copyOrInsert then .word (.ref .value) else .atom .proposal
 def stored (q : Operation) : Part := if q=.copyOrInsert then .word (.ref .old) else .atom .resident
-def bucket (q : Operation) : Part := .tuple [.word (.ref .hash),.word (.ref .key),offered q]
+def bucket (q : Operation) : Part := .tuple [.word (.ref .hash),.atom .query,offered q]
 def after (s : Case) (q : Operation) :=
   if s=.hit then match q with
-    | .insert => 2
-    | .upsert => 3
-    | _ => 0
+    | .insert => 5
+    | .upsert => 6
+    | .copyOrInsert => 4
+    | .tryInsert => 0
   else mem s
 
-def values (q : Operation) (x : Sample s) : Env Mark State where
+def values (q : Operation) (x : Sample s K) : Env Mark State where
   scalar
-    | .key => x.r.key | .value => x.r.value | .old => x.r.old | .hash => digest x.r.key
+    | .value => x.r.value | .old => x.r.old | .hash => KeyForm.hash x.r.key
     | .count => x.r.table.len.toUInt64 | .width => x.r.table.width.toUInt64
     | .quarter => x.r.table.width.toUInt64 >>> 2
     | .capacity => x.r.table.capacity.toUInt64 | .mask => mask x.r.table.width
@@ -124,6 +127,7 @@ def values (q : Operation) (x : Sample s) : Env Mark State where
     | .needed => x.r.needed.toUInt64 | .target => x.r.target.toUInt64
     | .newMask => mask x.r.next.width | .dest => (x.r.next.cursor x.r.key).toUInt64
   object
+    | .query => KeyForm.stored x.r.query | .key => KeyForm.stored x.r.key
     | .original => x.r.table.storage (x.r.contents q)
     | .resized => x.r.next.storage (x.r.contents q)
     | .written => x.r.written.storage (x.r.contents q)
@@ -134,10 +138,13 @@ def values (q : Operation) (x : Sample s) : Env Mark State where
     | 0 => x.r.mem
     | 2 => release (x.r.proposal q) x.r.mem
     | 3 => release (x.r.resident q) x.r.mem
+    | 4 => release (KeyForm.stored x.r.query) x.r.mem
+    | 5 => release (KeyForm.stored x.r.query) (release (x.r.proposal q) x.r.mem)
+    | 6 => release (KeyForm.stored x.r.query) (release (x.r.resident q) x.r.mem)
     | _ => x.r.allocation.mem
   units := x.r.units
 
-abbrev env (q : Operation) (x : Sample s) := (values q x).structured
+abbrev env (q : Operation) (x : Sample s K) := (values q x).structured
 
 end Write
 

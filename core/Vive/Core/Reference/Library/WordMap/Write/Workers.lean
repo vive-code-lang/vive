@@ -12,14 +12,14 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Write
 
 open Adapter
-variable {s : Case} {q : Operation}
+variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K] {s : Case} {q : Operation}
 
-private def probe (q : Operation) : Lookup Mark State := ⟨.original,.mask,.word (.ref .key),.word (.ref .key),.hash,.pos,stored q⟩
+private def probe (q : Operation) : Lookup Mark State := ⟨.original,.mask,.atom .query,.atom .key,.hash,.pos,stored q⟩
 
-private theorem resident (x : Sample s) : (probe q).Describes (env q x) (s == .hit) := by
-  refine ⟨x.r.table,x.r.key,(x.r.contents q),x.r.valid,Nat.le_max_left ..,rfl,x.found,?_⟩
-  change _=Candidate.result (x.r.contents q) x.r.table x.r.key
-  unfold Candidate.result
+private theorem resident (x : Sample s K) : (probe q).Describes (env q x) (s == .hit) K := by
+  refine ⟨x.r.table,x.r.query,(x.r.contents q),x.r.invariant,Nat.le_max_left ..,rfl,x.found,?_⟩
+  unfold QueryKey.result
+  change _ = #[_,_,_,_,_,(x.r.table.get x.r.key).map _]
   by_cases hit : s = .hit
   · subst s; rw [x.resident];cases q <;> rfl
   · rw [show (s == .hit) = false by simp [hit],x.miss hit]; rfl
@@ -28,7 +28,7 @@ private def bucketIn : Frame := #[reg .width,reg .needed]
 private def bucketOut : Frame := #[reg .target,reg .needed]
 
 private def buckets (h : s.grows) (c : Buckets.Certificate p proc) :
-    Summary (env q (s := s)) p (entry (env q) proc bucketIn) 0 :=
+    Summary (env (K:=K) q (s := s)) p (entry (env q) proc bucketIn) 0 :=
   ⟨s.moves,bucketOut,0,⟨Buckets.cost,0⟩,false,fun x => by
     have found := c.selects (policy := x.r.policy) (m := x.r.mem) x.r.valid.layout x.r.need_fit
     rw [←x.choice h]
@@ -38,8 +38,8 @@ private def buckets (h : s.grows) (c : Buckets.Certificate p proc) :
 private def before : Frame := #[store .original,reg .mask,reg .target]
 private def resized : Frame := #[store .resized,reg .newMask,reg .target]
 
-private def rehash (move : s.moves) (c : Rehash.Certificate p proc) :
-    Summary (env q (s := s)) p (entry (env q) proc before) 0 :=
+private def rehash (move : s.moves) (c : Rehash.Certificate p proc K) :
+    Summary (env (K:=K) q (s := s)) p (entry (env q) proc before) 0 :=
   ⟨s.ok,resized,1,⟨10,1⟩,false,fun x => by
     obtain ⟨layout,fit,eq,work⟩ := x.resizing move
     have done := c.rehashes (read := (x.r.contents q)) (policy := x.r.policy) (m := x.r.mem) x.r.valid layout fit
@@ -51,8 +51,8 @@ private def rehash (move : s.moves) (c : Rehash.Certificate p proc) :
 private def gapIn : Frame := #[store .resized,reg .newMask,reg .hash,.vacant]
 private def gapOut : Frame := #[store .resized,reg .newMask,reg .hash,reg .dest]
 
-private def gap (move : s = .grown) (c : Gap.Certificate p proc) :
-    Summary (env q (s := s)) p (entry (env q) proc gapIn) 1 :=
+private def gap (move : s = .grown) (c : Gap.Certificate p proc K) :
+    Summary (env (K:=K) q (s := s)) p (entry (env q) proc gapIn) 1 :=
   ⟨true,gapOut,1,⟨6,4⟩,false,fun x => by
     have absent : x.r.next.get x.r.key = none := by
       rw [Request.next,x.r.prepared.2.2]
@@ -61,7 +61,7 @@ private def gap (move : s = .grown) (c : Gap.Certificate p proc) :
     exact call.extend (show 6+4*x.r.next.depth x.r.key ≤ 6+4*x.r.units by dsimp only [Request.units]; omega),
     by intro h; contradiction⟩
 
-def worker? [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Summarize (env q (s := s)) p := fun proc f m => do
+def worker? [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Summarize (env (K:=K) q (s := s)) p := fun proc f m => do
   if fresh : m = 0 then
     if grows : s.grows then
       if same : f = bucketIn then return fresh ▸ same ▸ buckets grows (← Buckets.certify? p proc)

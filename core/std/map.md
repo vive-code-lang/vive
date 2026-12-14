@@ -497,6 +497,28 @@ records the cached hash and position. `withdraw_owner` checks
 `occupied_remove`, which returns the stored key and repairs the
 map without searching again.
 
+Select `install_owner` to check `vacant_insert`. On refusal it returns
+the same ticket and proposed value, so the caller can retry or call
+`vacant_close` to retrieve the candidate.
+
+For an owning write, select one of these callers.
+
+| Caller | Operation | If the key is present |
+| --- | --- | --- |
+| `insert_key` | `try_insert` | Refuses and returns both proposals |
+| `offer_pair` | `insert_if_absent` | Releases the proposed value, then the proposed key, and returns zero |
+| `put_key` | `put` | Replaces the value, then releases its predecessor and the proposed key |
+| `obtain_count` | `copy_or_insert` | Releases the proposed key and returns the stored word |
+
+All four keep the stored key allocation on a hit. A new key takes
+the first reachable vacancy, growing the table only when needed.
+Allocation refusal preserves the input owners and map. The
+[write proof](../Vive/Core/Reference/Library/OwnerMap/Write.lean)
+shows that every other query still finds the same pair. The bound
+uses the largest of the structural probe work, rehash work and
+final probe depth. `swap_offer` reverses the proposals and omits
+the claim.
+
 For a set of owners, select `member`. The
 [set lookup](../Vive/Core/Reference/Library/OwnerSet/Borrow.lean)
 proves `get` and `contains` for distinct contents, word-sized key

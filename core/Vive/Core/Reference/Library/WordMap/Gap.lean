@@ -8,26 +8,26 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Gap
 open Machine
-variable {read : Pair → Value} {t : Table} {k : UInt64}
+variable [KeyForm K] {read : Pair K → Value} {t : Table K} {k : K}
 
 private def code (name : String) : List Instr :=
   [.step (.call name [] [1,2,3] []) 1 6,
    .step (.shas 0 (.reg 3)) 2 5,.step (.bin .add 4 (.reg 3) (.lit 1)) 3 3,
    .step (.bin .band 3 (.reg 4) (.reg 1)) 4 4,.jump 1,.ret true,.ret false]
 
-structure Certificate (p : Checked) (q : CheckedProc) where
-  home : Worker p Home.Certificate
+structure Certificate (p : Checked) (q : CheckedProc) (K : Type := UInt64) [KeyForm K] where
+  home : Worker p (Home.Locates K p)
   body : Body q (code home.name) 1
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
-  let w ← Worker.find? p q 0 Home.certify?
+def certify? [Home.Select K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q K) := do
+  let w ← Worker.find? p q 0 (Home.Select.read? (K:=K) p)
   let b ← body? q (code w.name) 1
   return ⟨w,b.down⟩
 
-def args (read : Pair → Value) (t : Table) (k : UInt64) := #[some (t.storage read),word (mask t.width),word (digest k),none]
-def output (read : Pair → Value) (t : Table) (k : UInt64) := (args read t k).set! 3 (word (t.cursor k).toUInt64)
-private def slots (read : Pair → Value) (t : Table) (k : UInt64) (i : Nat) (tmp : Option Value) :=
-  #[some (t.storage read),word (mask t.width),word (digest k),word i.toUInt64,tmp]
+def args (read : Pair K → Value) (t : Table K) (k : K) := #[some (t.storage read),word (mask t.width),word (KeyForm.hash k),none]
+def output [DecidableEq K] (read : Pair K → Value) (t : Table K) (k : K) := (args read t k).set! 3 (word (t.cursor k).toUInt64)
+private def slots (read : Pair K → Value) (t : Table K) (k : K) (i : Nat) (tmp : Option Value) :=
+  #[some (t.storage read),word (mask t.width),word (KeyForm.hash k),word i.toUInt64,tmp]
 
 private theorem test (fit : i < 2^64) : runOp policy (slots read t k i tmp) m (.shas 0 (.reg 3)) =
     .ok ⟨(t.at? i).isSome,slots read t k i tmp,m⟩ := by
@@ -38,7 +38,7 @@ private theorem test (fit : i < 2^64) : runOp policy (slots read t k i tmp) m (.
   simp only [runOp,table,pos,UInt64.toNat_ofNat_of_lt' fit,Table.buckets_at,Option.isSome_map',
     bind,Except.bind,pure,Except.pure]; rfl
 
-private theorem skip (c : Certificate p q) (v : Layout t.width) (hit : t.at? i = some x) :
+private theorem skip (c : Certificate p q K) (v : Layout t.width) (hit : t.at? i = some x) :
     ∃ tmp', run p policy q m (fuel+4) 1 (slots read t k i tmp) = run p policy q m fuel 1 (slots read t k (next t.width i) tmp') := by
   let s := slots read t k i tmp
   let inc := word (i.toUInt64+1)
@@ -56,8 +56,8 @@ private theorem skip (c : Certificate p q) (v : Layout t.width) (hit : t.at? i =
     _ = run p policy q m (fuel+1) 4 next_ := step (c.body.site 3) go
     _ = _ := jump (c.body.site 4)
 
-private theorem find (c : Certificate p q) (v : t.Valid) (miss : t.get k = none) :
-    Returns p policy (2+4*t.depth k) ⟨q,1,slots read t k (home t.width k) none⟩ m true (output read t k) m := by
+private theorem find [DecidableEq K] (c : Certificate p q K) (v : t.Valid) (miss : t.get k = none) :
+    Returns p policy (2+4*t.depth k) ⟨q,1,slots read t k (KeyForm.home t.width k) none⟩ m true (output read t k) m := by
   obtain ⟨tmp,walk⟩ := v.approach (m := m) (policy := policy) (k := k) (tmp := none) (fuel := 2)
     4 (slots read t k) (fun _ _ _ _ hit _ => skip c v.layout hit)
   let s := slots read t k (t.cursor k) tmp
@@ -68,10 +68,10 @@ private theorem find (c : Certificate p q) (v : t.Valid) (miss : t.get k = none)
 private theorem resume (a b c d : Option Value) :
     restoreArgs #[a,b,c,none,none] [1,2,3] #[b,c,d] = #[a,b,c,d,none] := rfl
 
-theorem Certificate.locates (c : Certificate p q) (v : t.Valid) (miss : t.get k = none) :
+theorem Certificate.locates [DecidableEq K] (c : Certificate p q K) (v : t.Valid) (miss : t.get k = none) :
     Returns p policy (6+4*t.depth k) (frame q (args read t k)) m true (output read t k) m := by
-  let s := #[some (t.storage read),word (mask t.width),word (digest k),none,none]
-  have loc := Home.Certificate.locates (p := p) (policy := policy) (m := m) c.home.cert v.layout.fits k
+  let s := #[some (t.storage read),word (mask t.width),word (KeyForm.hash k),none,none]
+  have loc := c.home.cert.runs (policy:=policy) (m:=m) v.layout.fits k
   have call : Returns p policy (3+1+(2+4*t.depth k)) ⟨q,0,s⟩ m true (output read t k) m :=
     c.home.call (c.body.site 0) rfl loc (Nat.le_refl 3) (resume _ _ _ _) (find c v miss)
   rw [frame,entry_vacant_locals c.body.vacant,show 6+4*t.depth k = 3+1+(2+4*t.depth k) by omega]

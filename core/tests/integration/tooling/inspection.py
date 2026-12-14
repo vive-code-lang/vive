@@ -502,6 +502,9 @@ def owned_collections():
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),
                            ("copy_word", "map_copy"), ("take_words", "map_into_next"),
                            ("find", "map_get"), ("held", "map_get"), ("pop", "map_remove"),
+                           ("insert_key", "map_try_insert"), ("offer_pair", "map_insert_if_absent"),
+                           ("install_owner", "map_vacant_insert"),
+                           ("put_key", "map_put"), ("obtain_count", "map_copy_or_insert"),
                            ("grow_keys", "map_reserve"), ("trim_keys", "map_shrink_to"),
                            ("fit_keys", "map_shrink_to_fit"),
                            ("remove_pair", "map_remove_entry"), ("remove_count", "map_remove"),
@@ -522,7 +525,7 @@ def owned_collections():
                            ("recover_map", "map_drain_finish_empty"), ("clear_drain", "map_drain_close"),
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
-    for name in ("absent", "rewind", "skip", "swapped", "swapped_pair", "reversed_resident", "exchange_pair", "echo_query"):
+    for name in ("absent", "rewind", "skip", "swapped", "swapped_pair", "reversed_resident", "exchange_pair", "swap_offer", "echo_query"):
         assert proofs[name] is None, name
     # update starts with map_init but has a larger argument frame.
     update, = query("coverage", "tests/integration/objects/storage.vive", "update")["exports"]
