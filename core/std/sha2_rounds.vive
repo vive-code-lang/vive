@@ -21,7 +21,7 @@ pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, 
       return a ^ b ^ c
 
     fn schedule w a b c -> value
-      return (w + sigma(a, 2)? + b + sigma(c, 3)?) & mask
+      return (w + b + sigma(a, 2)? + sigma(c, 3)?) & mask
 
     fn round kw a b c d e f g h -> next_a next_e
       s1 := sigma(e, 1)?
@@ -31,11 +31,11 @@ pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, 
       majority := (a ^ b) & c ^ (a & b)
       return (t1 + s0 + majority) & mask, (d + t1) & mask
 
-    # Keep the schedule in registers across sixteen rounds. Save the last
-    # sixteen words in the block and add the result to the chaining state.
+    # Extend and consume eight words at a time. Save the last sixteen
+    # words in the block and add the result to the chaining state.
     pub fn compress_words(state ring:mutbytes)
       static size := if wide then 64 else 32
-      let a b c d e f g h next_a next_e
+      let a b c d e f g h
       let w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15
       static for index, field in [a b c d e f g h]
         field = state.u{size}be[@index << shift]
@@ -43,14 +43,16 @@ pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, 
         w{index} = ring.u{size}be[@index << shift]
       i := 0
       while i < rounds
-        if i >= 16
-          # Recurrence uses lags 16, 15, 7 and 2.
-          static for j in ..16
-            w{j} = schedule(w{j}, w{(j + 1) % 16}, w{(j + 9) % 16}, w{(j + 14) % 16})?
-        static for index in ..16
-          next_a next_e = round(w{index} + constants[i], ..)?
-          a b c d e f g h = next_a, a, b, c, next_e, e, f, g
-          i++
+        static for first in [0 8]
+          if i >= 16
+            # Recurrence uses lags 16, 15, 7 and 2.
+            static for j in first..(first + 8)
+              w{j} = schedule(w{j}, w{(j + 1) % 16}, w{(j + 9) % 16}, w{(j + 14) % 16})?
+          static for index in first..(first + 8)
+            # The rotation moves the two results from h and d to a and e.
+            h d = round(w{index} + constants[i], ..)?
+            a b c d e f g h = h, a, b, c, d, e, f, g
+            i++
       static for index in ..16
         ring.u{size}be[@index << shift] = w{index}
       static for index, field in [a b c d e f g h]
