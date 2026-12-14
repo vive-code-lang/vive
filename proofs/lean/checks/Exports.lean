@@ -1,6 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Load
+import Vive.Compiler.Rendered.Views
+import Vive.Compiler.Rendered.ObjectExports
+import Vive.Compiler.Rendered.ObjectArguments
+import Vive.Compiler.RenderedFloating.Export
+import Vive.Compiler.ValueABI.Rendered
 import Vive.C.RuntimeHeader
 import ViveProofs.Exports
 import ViveProofs.Renderer.Hosted
@@ -8,6 +13,36 @@ import ViveProofs.Renderer.Ordered.Runtime
 
 /-! Replay a public result from a retained source, including refusal
     at input validation and refusal inside the worker. -/
+open Vive.Compiler.Rendered in
+run_cmd
+  let r : Request := {symbol := "vive_entry"}
+  for body in ["n:word):word\n  guard i < n\n  i += 1\n  return n",
+      "n:word):word\n  i += 1\n  return i +% (n *% 0)",
+      "src:bytes)\n  guard i < src.len\n  i += 1",
+      "edit dst:mutview<i16>, src:i16[])\n  dst[i] = src[i]\n  i += 1"] do
+    let program (mode : String) := "pub fn step(" ++ mode ++ " i:word, " ++ body
+    let input ← IO.ofExcept (Vive.Compiler.fromSource (program "edit"))
+    let g ← IO.ofExcept (Objects.specialize r input "step")
+    let worker ← IO.ofExcept (r.prepare g "step")
+    let raw ← IO.ofExcept (r.emit input "step")
+    let copy ← IO.ofExcept (r.emit (← IO.ofExcept (Vive.Compiler.fromSource (program "val"))) "step")
+    -- Give the real edit worker the address of a private copy.
+    let definition := copy.unit.definitions.getLast!.replace "(x0," "(&x0,"
+    let definitions := raw.unit.definitions.dropLast ++ [definition]
+    let changed : Vive.Core.Result Vive.C.Export := .ok {raw with unit := {raw.unit with definitions}}
+    -- Simulate a candidate that drops the edit binding during optimization.
+    let model := worker.lowering.graph
+    let target := {model with procs := model.procs.map fun proc =>
+      {proc with decl := {proc.decl with args := proc.decl.args.map fun slot => {slot with binding := none}}}}
+    let graph := Thunk.pure (.ok target : Vive.Core.Result _)
+    if (readArtifact g "step" changed graph).isOk ||
+        (Vive.Compiler.RenderedFloating.Export.read g "step" changed graph).isOk ||
+        (Vive.Compiler.ValueABI.Rendered.verify (.framed 2 1) g worker.lowering.graph "step" false changed).isOk ||
+        (Views.emission r g "step" changed).isOk ||
+        (ObjectExports.readArtifact g worker.lowering "step" r.symbol changed).isOk ||
+        (ObjectArguments.readArtifact g worker.lowering "step" r.symbol changed).isOk then
+      throwError "accepted a private copy of an edited cursor"
+
 open ViveProofs
 run_cmd
   let files ← Vive.Source.load "../../core/tests/integration/integers/kernels.vive"

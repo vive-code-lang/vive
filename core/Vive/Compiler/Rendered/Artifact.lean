@@ -29,6 +29,7 @@ structure Artifact (source : Checked) (root : String) (output : Result C.Export)
   emitted : output = .ok product
   original : CheckedProc
   found : source.findProc? root = some original
+  scalars : ¬original.decl.args.any Slot.hostEdit
   target : Checked
   path : Path source root target mode
   call : PublicImage target root product family
@@ -56,11 +57,12 @@ def readArtifactWith (source : Checked) (root : String) (output : Result C.Expor
       if let .ok direct := inspect source t.val then
         let img := direct t.property
         let call ← w.attachWith img (layout img.certificate)
-        return ⟨product,rfl,call.image.proc,call.image.selected,source,.direct,call,t.val,t.property⟩
+        return ⟨product,rfl,call.image.proc,call.image.selected,call.shape.scalars,source,.direct,call,t.val,t.property⟩
     let chain ← composeWith source (← optimized.get) root w.adapter.target product.unit inspect choices.get mode
     let img := chain.image chain.target.checked.typed
     let call ← w.attachWith img (layout img.certificate)
-    return ⟨product,rfl,chain.original,chain.selected,chain.target.graph,.optimized chain.optimization,
+    let scalars ← valueInputs chain.original.decl
+    return ⟨product,rfl,chain.original,chain.selected,scalars.down,chain.target.graph,.optimized chain.optimization,
       call,_,chain.target.checked.typed⟩
 
 def readArtifact (source : Checked) (root : String) (output : Result C.Export)

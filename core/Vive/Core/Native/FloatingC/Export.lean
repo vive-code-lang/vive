@@ -59,6 +59,7 @@ structure Signature (q : Proc) (arity : Nat) (result : Slot) : Prop where
   modes : q.args.map Slot.live = List.replicate arity true ++ [false]
   last : q.args[arity]? = some result
   published : q.liveOnExit true result
+  scalars : ¬q.args.any Slot.hostEdit
 
 structure Public (p : Checked) (root : String) (u : C.Export) (links : Group.Links p u.unit := Group.Connects) extends Wrapper u where
   image : Instance toWrapper p root links
@@ -74,7 +75,7 @@ def Wrapper.attach (w : Wrapper u) (image : Instance w p root links) : Result (P
   if h : w.adapter.call.Calls image.worker ∧ Preflight (parameters image.proc.decl w.arity) w.adapter.call.checks ∧
       (w.adapter.strict ∨ image.primitives.isEmpty) ∧ Flow.storage res.ty = some w.adapter.call.result then
     if modes : image.proc.decl.args.map Slot.live = List.replicate w.arity true ++ [false] ∧ image.proc.decl.liveOnExit true res then
-      return ⟨w, image, h.1, h.2.1, h.2.2.1, res, h.2.2.2, ⟨modes.1, here, modes.2⟩⟩
+      return ⟨w, image, h.1, h.2.1, h.2.2.1, res, h.2.2.2, ⟨modes.1, here, modes.2, (← ScalarC.valueInputs image.proc.decl).down⟩⟩
     else throw "expected live inputs and one published result"
   else throw "public numeric wrapper has a different call signature or preflight"
 

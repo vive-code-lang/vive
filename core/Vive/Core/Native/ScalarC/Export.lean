@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Export
 import Vive.C.Scalar.Adapter.Parser
+import Vive.Core.HostEntry.Carrier
 import Vive.Core.Native.ScalarC.Unit
 import Vive.Core.Typing
 
@@ -23,6 +24,7 @@ def preflight (domains : List IntDomain) : List Expr :=
     The first local in the wrapper stages this logical result. -/
 structure Signature (proc : CheckedProc) (a : Adapter) (inputs : List IntDomain) (result : Slot) : Prop where
   declared : proc.decl.args.map (·.ty.intDomain?) = inputs.map some ++ [result.ty.intDomain?]
+  scalars : ¬proc.decl.args.any Slot.hostEdit
   occupancy : ∀ pair ∈ proc.decl.slots.zipIdx, pair.1.live = decide (pair.2 < inputs.length)
   vacant : proc.decl.locals.all (·.byteSource.isNone)
   types : a.inputs.map Variable.ty = inputs.map (fun d => CType.fixed d.rep)
@@ -33,10 +35,14 @@ structure Signature (proc : CheckedProc) (a : Adapter) (inputs : List IntDomain)
 private def expect (reason : String) {claim : Prop} [Decidable claim] : Result (PLift claim) :=
   if h : claim then .ok ⟨h⟩ else .error reason
 
+def valueInputs (q : Proc) : Result (PLift (¬q.args.any Slot.hostEdit)) :=
+  expect "edited input cannot be passed as a scalar value"
+
 private def checkSignature (proc : CheckedProc) (a : Adapter) (inputs : List IntDomain) (result : Slot) :
     Result (PLift (Signature proc a inputs result)) := do
   return ⟨{
     declared := (← expect "expected integer inputs followed by a result").down
+    scalars := (← valueInputs proc.decl).down
     occupancy := (← expect "expected each input live and the result and locals vacant").down
     vacant := (← expect "expected locals without byte initializers").down
     types := (← expect "wrapper input carriers differ from the declared types").down

@@ -34,6 +34,7 @@ structure Artifact (source : Checked) (root : String) (output : Result C.Export)
   emitted : output = .ok product
   original : CheckedProc
   found : source.findProc? root = some original
+  scalars : ¬original.decl.args.any Slot.hostEdit
   target : Checked
   path : Path source root target
   call : Public target root product
@@ -64,10 +65,11 @@ def read (source : Checked) (root : String) (output : Result C.Export) (optimize
       let image ← Native.FloatingC.Export.instanceOf wrapper graph root
       wrapper.attach image
     if let .ok actual := check source then
-      return ⟨u, rfl, actual.image.proc, actual.image.selected, source, .direct, actual, rfl⟩
+      return ⟨u, rfl, actual.image.proc, actual.image.selected, actual.signature.scalars, source, .direct, actual, rfl⟩
     let chain ← Rendered.composeWith source (← optimized.get) root wrapper.adapter.call.target u.unit (fun g _ => check g)
     if params : SameParameters chain.original.decl chain.image.image.proc.decl then
-      return ⟨u, rfl, chain.original, chain.selected, chain.target.graph, .optimized chain.optimization, chain.image, params⟩
+      let scalars ← Native.ScalarC.valueInputs chain.original.decl
+      return ⟨u, rfl, chain.original, chain.selected, scalars.down, chain.target.graph, .optimized chain.optimization, chain.image, params⟩
     throw "optimized public floating signature differs from selected inputs"
 
 abbrev Call (input source : Checked) (root : String) (request : Request) := Artifact source root (request.emit input root)

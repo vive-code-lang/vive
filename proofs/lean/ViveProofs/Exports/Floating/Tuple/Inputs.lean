@@ -26,7 +26,7 @@ abbrev arguments (n k : Nat) := entryArgs n (n+k)
 
 theorem mode {i : Nat} (f : WordFrame d n k false) (h : d.args[i]? = some v) :
     v.ty = .word ∧ v.live = decide (i < n) ∧ (n ≤ i → d.liveOnExit true v) := by
-  obtain ⟨ty,on,ok⟩ := f.2 (v,i) (List.mem_zipIdx_iff_getElem?.mpr h)
+  obtain ⟨ty,on,_,ok⟩ := f.2 (v,i) (List.mem_zipIdx_iff_getElem?.mpr h)
   refine ⟨?_,on,fun bound => (ok bound).1⟩
   cases kind : v.ty <;> simp_all
 

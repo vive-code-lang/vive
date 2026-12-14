@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.HostEntry.Carrier
 import Vive.C.Views.Public.Parser
 import Vive.C.Export
 import Vive.Core.IR.Program
@@ -32,6 +33,7 @@ structure Public (q : CheckedProc) (symbol : String) (value : Bool) (product : C
   last : C.Views.Public.lastDefinition product.unit.definitions = some text
   wrapper : Wrapper
   parsed : C.Views.Public.Parser.parse text = some wrapper
+  scalars : ¬q.decl.args.any Slot.hostEdit
   named : wrapper.name = symbol
   result : wrapper.byValue = value
   layout : shape q = some (wrapper.inputs.map C.Views.Mode.kind,wrapper.outputs.length)
@@ -40,7 +42,9 @@ structure Public (q : CheckedProc) (symbol : String) (value : Bool) (product : C
 
 def inspect (q : CheckedProc) (symbol : String) (value : Bool) (product : C.Export) :
     Result (Public q symbol value product) := do
-  match last : C.Views.Public.lastDefinition product.unit.definitions with
+  if edited : q.decl.args.any Slot.hostEdit then
+    throw "the public byte-view reader cannot check an edited word pointer"
+  else match last : C.Views.Public.lastDefinition product.unit.definitions with
   | none => throw "missing C definition"
   | some text =>
     match parsed : C.Views.Public.Parser.parse text with
@@ -49,7 +53,7 @@ def inspect (q : CheckedProc) (symbol : String) (value : Bool) (product : C.Expo
       if form : w.name = symbol ∧ w.byValue = value ∧ shape q = some (w.inputs.map C.Views.Mode.kind,w.outputs.length) ∧
           w.errors = q.decl.errorSlots value then
         if guards : Coverage w.regions w.grouped w.tests then
-          return ⟨text,last,w,parsed,form.1,form.2.1,form.2.2.1,form.2.2.2,guards⟩
+          return ⟨text,last,w,parsed,edited,form.1,form.2.1,form.2.2.1,form.2.2.2,guards⟩
         else throw "incomplete or excessive byte-range tests"
       else throw "different public input or result layout"
 

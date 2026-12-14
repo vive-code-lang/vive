@@ -18,7 +18,7 @@ private def element (ty : Ty) : Option (Bool × Ty) := match ty.byteCarrier with
 /-- The public C element type denotes the declared Core shape at the
     certified stride and alignment. Results use their host carrier. -/
 inductive Declared (reg : Registry) (rs : List Record) (s : Slot) : Shape → Prop where
-  | input (occupied : s.live) (decl : stage (.scalar s.ty) = some t) : Declared reg rs s (.number t)
+  | input (value : s.live && !s.hostEdit) (decl : stage (.scalar s.ty) = some t) : Declared reg rs s (.number t)
   | output (empty : s.live = false) (decl : stage (.scalar s.ty.hostResultCarrier) = some t) : Declared reg rs s (.result t)
   | span (occupied : s.live) (view : element s.ty = some (edit,t))
       (logical : ObjectShape.ofType rs t = .ok shape) (actual : ABI.Physical reg ty shape) :
@@ -26,7 +26,7 @@ inductive Declared (reg : Registry) (rs : List Record) (s : Slot) : Shape → Pr
 
 private def declare (reg : Registry) (rs : List Record) (s : Slot) : (p : Shape) → Option (PLift (Declared reg rs s p))
   | .number t =>
-    if h : s.live ∧ stage (.scalar s.ty) = some t then some ⟨.input h.1 h.2⟩ else none
+    if h : (s.live && !s.hostEdit) ∧ stage (.scalar s.ty) = some t then some ⟨.input h.1 h.2⟩ else none
   | .result t =>
     if h : s.live = false ∧ stage (.scalar s.ty.hostResultCarrier) = some t then some ⟨.output h.1 h.2⟩ else none
   | .span edit name width alignment =>

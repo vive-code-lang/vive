@@ -57,7 +57,7 @@ theorem results_as (pub_ : Image text symbol byValue n k tests) (body : Body pub
     let formal := body.image.proc.decl.args[n+i]
     have declared : body.image.proc.decl.args[n+i]? = some formal := getElem?_pos ..
     have role := body.frame.2 (formal,n+i) (List.mem_zipIdx_iff_getElem?.mpr declared)
-    obtain ⟨u,held⟩ := out _ _ declared (role.2.2 (by omega)).1
+    obtain ⟨u,held⟩ := out _ _ declared (role.2.2.2 (by omega)).1
     have same := (equal _ upper).trans held
     obtain ⟨x,cell,fit,payload⟩ := live.readParam (indexed body.image) found same
     rw [ty] at cell fit payload

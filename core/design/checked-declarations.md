@@ -1498,6 +1498,15 @@ The fields depend on the selected entry. An absent field has no verdict.
 | `renderedHandshake`, `renderedTaskPair`, `renderedMutexEdit` | Do the [cancellation handshake](../std/tests/sync/stop.vive), [task pair](../std/tests/sync/tasks.vive) or [mutex edit](../std/tests/sync/lock.vive) have the same observable outcomes in the source and C models? Read the scheduler and allocation assumptions for each claim. |
 | `nativeCancellation` | Does the C entry disable pthread cancellation through acquisition, the worker call, cleanup and publication? The [restoration proof](../../proofs/lean/ViveProofs/Protocols/Native.lean) assumes the runtime implements these operations and that workers, callbacks and cleanup preserve the mask. |
 
+For `edit i:word`, the caller supplies a `uint64_t *`. A change to
+`i` before a refusal can remain visible. The public readers for scalar
+results, tuples of words, views and slices currently support scalar
+inputs passed by value. They leave the standalone
+[bit writer](../std/bit_writer.vive) with its edited cursor unsupported.
+The [export check](../../proofs/lean/checks/Exports.lean) rejects a
+wrapper that passes the address of a private copy, even when the
+optimizer candidate omits the original edit binding.
+
 For a [mixed integer and IEEE export](../tests/integration/integers/precisions.vive),
 try `./vive coverage core/tests/integration/integers/precisions.vive temperature32`.
 When `renderedExport` is proved for a single scalar result, the
