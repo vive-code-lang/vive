@@ -418,18 +418,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some ty ← hints.producedType? (← get).scope.names.place callee.signature operands | return ← typeFor e
   return ty
 
-private def lenderType : Expr → Read String
-  | .propagate _ e | .binary {text := ":", ..} _ e => lenderType e
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
-    (operandContext (← read) (← get)).choiceType a b (← lenderType a) (← lenderType b)
-  | e@(.call t args) =>
-    let inputs := args.map fun arg =>
-      {term := arg,eval := projection arg,hint? := some (fun _ => lenderType arg) : Input}
-    callHint e t inputs.toList true
-  | e => typeFor e
-termination_by e => sizeOf e
-
-private def selectValue (e : Expr) (site : Site) (test : Term)
+private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : Site) (test : Term)
     (yes no : Input) (out : String) (kind : Option String) : Read String := do
   let calls := (← read).calls
   let some ty := kind.filter calls.reborrows | conditional site test yes no out
@@ -449,7 +438,8 @@ private def selectValue (e : Expr) (site : Site) (test : Term)
   modify fun st => {st with choiceLenders? := prior}
   return out
 
-private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := false) : Term :=
+private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token)
+    (args : List Term) (checked := false) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
     decision e (members.decision e t.toSite subject)
@@ -473,7 +463,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
         else if expected.any shapes.isScalar then temporary (← numberHint hint)
         else temporary (← initialType (← hint) e)
       let kind ← if dst.isSome then pure context else typeOf out
-      selectValue e t.toSite test yes.toInput no.toInput out kind
+      selectValue lenderType e t.toSite test yes.toInput no.toInput out kind
     let path := ResultPath.mk (fun _ => some <$> receive none none)
       (fun slot => named (e.site.token slot)) hint
     {contextualScalar e receive with hint? := some (fun _ => hint), path? := some path}
@@ -549,17 +539,19 @@ private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Inp
 
 namespace Forwarded
 
-variable (paths? : Option (Token → Surface.Frame.Callables → Expr → Input)) in
+private abbrev Paths := Option (Token → Surface.Frame.Callables → Expr → Input)
+
+variable (paths? : Paths) (lenderType : Expr → Read String) in
 /-- Fold the expression syntax to its value and conditional readings.
     Each binary decision selects which continuation can inspect the next
     term. Arithmetic and calls capture inputs in their written order. -/
-def term (e : Expr) : Term :=
+private def fold (e : Expr) : Term :=
   match e with
   | .propagate _ arg@(.call t args) =>
-    let x := invokeTerm arg t (args.map term).toList true
+    let x := invokeTerm lenderType arg t (args.map fold).toList true
     {scalarInput {term := e, eval := x.eval, produce? := x.produce?} with hint? := x.hint?, path? := x.path?}
   | .propagate _ arg =>
-    let x := term arg
+    let x := fold arg
     {scalarInput {term := e, eval := x.eval, produce? := x.produce?} with hint? := x.hint?, path? := x.path?}
   | .awaitTask op arg =>
     scalar e fun dst => do
@@ -574,38 +566,44 @@ def term (e : Expr) : Term :=
   | .literal t n => numeral t n
   | .boolean site b => scalar e fun dst => assignBool site dst b
   | .field arg key =>
-    let parent := term arg
+    let parent := fold arg
     extendPath (selection e parent none) parent fun value =>
       selection (.field value.term key) value none
   | .index arg@(.call t args) site i =>
-    let terms := (args.map term).toList
-    let pos := (term i).toInput
+    let terms := (args.map fold).toList
+    let pos := (fold i).toInput
     let ordinary := scalar e (readOrdered site arg terms pos)
-    extendPath ordinary (invokeTerm arg t terms) fun value =>
+    extendPath ordinary (invokeTerm lenderType arg t terms) fun value =>
       selection (.index value.term site i) value (some pos)
   | .index arg site i =>
-    let parent := term arg
-    let pos := (term i).toInput
+    let parent := fold arg
+    let pos := (fold i).toInput
     extendPath (selection e parent (some pos)) parent fun value =>
       selection (.index value.term site i) value (some pos)
   | .window base site i n =>
-    let parent := term base
-    let first := (term i).toInput
-    let count := (term n).toInput
+    let parent := fold base
+    let first := (fold i).toInput
+    let count := (fold n).toInput
     extendPath (windowTerm e base parent site i n first count) parent fun value =>
       windowTerm (.window value.term site i n) value.term value site i n first count
-  | .unary t arg => markedTerm t arg (term arg)
+  | .unary t arg => markedTerm t arg (fold arg)
   | .binary t lhs rhs =>
-    if t.text == ":" then {term rhs with term := e}
+    if t.text == ":" then {fold rhs with term := e}
     else
-      let a := term lhs
-      let b := term rhs
+      let a := fold lhs
+      let b := fold rhs
       let hint := fun p =>
         let producing := p || Surface.Frame.arithmeticOperator t.text
         binaryType t lhs rhs (a.toInput.typeHint producing) (b.toInput.typeHint producing)
       {binary e t a b with hint? := some hint}
-  | .call t args => invokeTerm e t (args.map term).toList
+  | .call t args => invokeTerm lenderType e t (args.map fold).toList
 termination_by sizeOf e
+
+/-- Inspect a lender through the same fold and supplied paths as any
+    operand. A type hint never enters the choice's value continuation. -/
+private def lenderType (paths? : Paths) (e : Expr) := (fold paths? typeFor e).toInput.typeHint true
+
+def term (paths? : Paths) := fold paths? (lenderType paths?)
 
 open Surface.Frame (RoleScope StatementInput)
 
@@ -654,9 +652,11 @@ def path (gap : Token) (calls : Surface.Frame.Callables) (e : Expr) : Input :=
   | none => (term none e).toInput
 end Forwarded
 
-def term := Forwarded.term (some Forwarded.path)
+private abbrev paths := some Forwarded.path
 
-private theorem authored : Forwarded.term (some Forwarded.path) = term := rfl
+def term := Forwarded.term paths
+
+private theorem authored : Forwarded.fold paths (Forwarded.lenderType paths) = term := rfl
 
 def valueType (e : Expr) := (term e).toInput.typeHint
 
@@ -738,8 +738,8 @@ private theorem unary_written : (unaryTerm e t arg input).term = e := by
   unfold unaryTerm
   repeat' first | rfl | split
 
-private theorem written (e : Expr) : (Forwarded.term reader e).term = e := by
-  rw [Forwarded.term.eq_def]
+private theorem written (e : Expr) : (Forwarded.fold reader hint e).term = e := by
+  rw [Forwarded.fold.eq_def]
   split <;> try rfl
   all_goals try unfold markedTerm
   all_goals try rw [(extendPath_inputs _).1]
@@ -766,28 +766,28 @@ private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordi
 theorem field_term (hit : PlacePath.parse (.field e tag) = some path) :
     term (.field e tag) = selection (.field e tag) (term e) none := by
   obtain ⟨p,seen,_⟩ := Option.map_eq_some'.mp hit
-  rw [term,Forwarded.term.eq_def]
+  rw [←authored,Forwarded.fold.eq_def]
   simp only [authored]
   simp [extendPath,term_written,seen]
 
 theorem index_term (hit : PlacePath.parse e = some path) :
     term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput) := by
-  rw [term,Forwarded.term.eq_def]
+  rw [←authored,Forwarded.fold.eq_def]
   simp only [authored]
   cases e <;> first | contradiction | simp [extendPath,term_written,hit]
 
 theorem index_coordinates (hit : PlacePath.parse e opened = some path) :
     (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
-  rw [term,Forwarded.term.eq_def]
+  rw [←authored,Forwarded.fold.eq_def]
   cases e <;> first | contradiction | rw [(extendPath_inputs _).2.1]; rfl
 
 private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
     (term e).coordinates.toList = path.coordinates.map (fun x => (term x).toInput) := by
   induction e using PlacePath.parse.induct generalizing path with
-  | case1 n => cases hit; rw [term,Forwarded.term.eq_def]; rfl
+  | case1 n => cases hit; rw [←authored,Forwarded.fold.eq_def]; rfl
   | case2 e k ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
-    rw [PlacePath.project_indices,term,Forwarded.term.eq_def,(extendPath_inputs _).2.1]
+    rw [PlacePath.project_indices,←authored,Forwarded.fold.eq_def,(extendPath_inputs _).2.1]
     exact ih seen
   | case3 e s i ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
@@ -795,7 +795,7 @@ private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
     simp [PlacePath.coordinates,ih seen]
   | case4 =>
     obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp hit
-    rw [term,Forwarded.term.eq_def,(extendPath_inputs _).2.1]
+    rw [←authored,Forwarded.fold.eq_def,(extendPath_inputs _).2.1]
     rfl
   | case5 => simp [PlacePath.parse] at hit
 
@@ -810,7 +810,7 @@ theorem path_coordinates (hit : PlacePath.parse e opened = some path) :
     order and with the original expression sites. -/
 theorem edit_coordinates {t : Token} (hit : PlacePath.parse e opened = some path) (mark : t.text = "edit") :
     (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.coordinateInput) := by
-  rw [term,Forwarded.term.eq_def]
+  rw [←authored,Forwarded.fold.eq_def]
   simp only [authored]
   dsimp only [markedTerm]
   rw [(extendPath_inputs _).2.2]

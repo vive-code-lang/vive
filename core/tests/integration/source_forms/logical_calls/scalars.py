@@ -471,6 +471,19 @@ pub fn caller(n:i8):word
         assert not fn(-128, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
         self.check_framed("selectedExecution")
 
+    def test_selected_loan_keeps_width_of_computed_field(self):
+        fn = self.export("""record Box<T> value:T derive copy forget
+fn id<T>(x:T):T => x
+fn field<T>(row:&Box<T>):&T@row => &row.value
+pub fn caller(p:bool,n:u8):word
+  old := Box(n)
+  r := if p then field(Box(value:id(old)?.value +% 1))? else field(old)?
+  return word(r)
+""", [c.c_bool, c.c_uint8])
+        assert observe(fn, True, 255)[0] == 0
+        assert observe(fn, False, 255)[0] == 255
+        self.check_framed("sourceOwnership", "selectedExecution")
+
     def test_selected_loan_infers_the_named_constructor_field(self):
         fn = self.export("""record Item<T> mark:T data:owner
 fn field<T>(row:&Item<T>):&owner@row => &row.data

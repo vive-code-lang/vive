@@ -826,6 +826,9 @@ When a choice returns a loan, `sourceFramed` [infers the lender’s type](../Viv
 from the supplied values. In the [record example](../tests/integration/source_forms/logical_calls/scalars.py),
 `Item(mark:true,data:owner.from(7)?)` and `Item(false,owner.from(n)?)`
 both have type `Item<bool>`. Each arm lends the `data` field.
+An initializer can select a field or element of a call result. For
+a copyable `old:Box<u8>`, `sourceFramed` reads the addition in
+`Box(value:id(old)?.value +% 1)` as `u8` arithmetic. It wraps 255 to zero.
 
 For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
