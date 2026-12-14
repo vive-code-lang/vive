@@ -1,4 +1,5 @@
 """Preserve places and qualified calls that hid reserved spellings."""
+from bisect import bisect_left
 from collections import defaultdict
 from pathlib import Path
 
@@ -45,7 +46,7 @@ QUOTED = {"true", "false", "if", "match", "spawn", "await"}
 
 
 def quote_place(name):
-    return f"`{name}`" if name in QUOTED else name
+    return f"`{name}`" if name in QUOTED or "-" in name else name
 
 
 def _quote_actual(src, token, uses, name):
@@ -93,9 +94,42 @@ def _selected_index(src, offset):
     return False
 
 
+def storage_parts(src):
+    """Recover bound names that the draft joined across a primitive operand."""
+    tokens = src.tokens
+    for offset, key in sorted(set(src.trace("storage_places"))):
+        i = bisect_left(tokens, offset, key=lambda t: t.start)
+        if tokens[i].text == f"`{key}`":
+            yield key, tokens[i:i + 1]
+            continue
+        for name in key.split("."):
+            first = i
+            word = ""
+            while i < len(tokens) and len(word) < len(name):
+                word += tokens[i].text.strip("`")
+                i += 1
+            if word != name:
+                src.review(offset, f"quote the generated storage place {key} with backticks")
+                break
+            if "-" in name or name in QUOTED:
+                yield name, tokens[first:i]
+            i += 1  # member separator
+
+
 def rewrite(src):
     _numeric(src)
     sites = set(map(tuple, src.trace("names")))
+    for name, tokens in storage_parts(src):
+        if tokens[0].text == f"`{name}`":
+            if "." in name and tokens[0].line in src.template_lines:
+                # Leave the receiver visible to fragment substitution.
+                path = ".".join(map(quote_place, name.split(".")))
+                src.replace(tokens[0].start, tokens[0].end, path)
+            continue
+        if name in QUOTED:
+            sites.add((tokens[0].start, True))
+        else:
+            src.replace(tokens[0].start, tokens[-1].end, quote_place(name))
     sites.update((src.offset(*at), bound) for at, bound in src.trace("names_raw"))
     if not sites and not src.exposed_inputs:
         return

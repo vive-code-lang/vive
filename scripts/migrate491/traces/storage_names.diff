@@ -1,0 +1,18 @@
+--- a/core/Vive/Surface/Frame/Operations.lean
++++ b/core/Vive/Surface/Frame/Operations.lean
+@@ -275,3 +275,14 @@
+         dbg_trace ("VIVE491 " ++ event.compress)
+-  let raw ← primitiveOperands start op (← arguments)
++  let s ← get
++  let argument : Parse String := do
++    let here ← Surface.peek
++    let key ← s.operand [",",")"]
++    let root := key.takeWhile (· != '.')
++    if (key.contains '-' || root == "true" || root == "false") && Source.StorageOp.isVerb op &&
++        (op != "bool-set" || (← Surface.peek).text == ",") &&
++        (s.cursor.hasPlace key || s.cursor.hasPlace root) then
++      let site := Lean.Json.mkObj [("argument", Lean.toJson (cursor.path,here.line,here.column))]
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "storage_places",site,.str key]).compress)
++    return key
++  let raw ← primitiveOperands start op (← syntaxP (parseOperands id argument))
+   let hasScope := !(← get).calls.localTargets.isEmpty || (← get).logical.any (!·.qualifier.isEmpty)

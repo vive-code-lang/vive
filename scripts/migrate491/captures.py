@@ -9,7 +9,7 @@ import re
 from . import columns, products, substitutions, templates
 from .edits import fresh
 from .fields import bind_fields
-from .names import quote_place
+from .names import quote_place, storage_parts
 from .templates import NAME, expand_name, parameter_tokens
 from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
@@ -1211,6 +1211,9 @@ def rewrite(files, sdk=()):
     forwarded = defaultdict(set)
     braces, headers = {}, []
     for src in files.values():
+        # A joined operand captures one place, even when its parts also name locals.
+        storage = {t.start: name.partition(".")[0] if not i else ""
+                   for name, part in storage_parts(src) for i, t in enumerate(part)}
         active = None
         for line, ts in groupby(src.tokens, key=lambda t: t.line):
             row = list(ts)
@@ -1219,8 +1222,8 @@ def rewrite(files, sdk=()):
             if active and row[0].column > margin:
                 src.template_lines[line] = header
                 labels = [t.text for t in row]
-                words[site] = {t.text for i, t in enumerate(row) if t.start not in src.member_labels
-                               and (not i or labels[i-1] != ".")}
+                words[site] = {storage.get(t.start, t.text) for i, t in enumerate(row)
+                               if t.start not in src.member_labels and (not i or labels[i-1] != ".")}
                 if labels[:2] == ["codes", ":"]:
                     active.code_selectors.update(n for _, n in _name_tokens(src, row) if "{" in n)
                 if family:

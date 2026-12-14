@@ -267,7 +267,7 @@ class Draft(Source):
                     payload = Operand(ty, reason, (filename, line, column), last, rows)
                 quoted_slot = name == "slot_join" and payload.startswith("`")
                 single = member or quoted_slot or name in (
-                    "names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer")
+                    "names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer", "storage_places")
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 if name == "range_columns":

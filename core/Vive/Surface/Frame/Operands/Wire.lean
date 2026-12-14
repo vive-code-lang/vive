@@ -53,6 +53,9 @@ def primitiveArguments (s : Callables) (op : String) (operand : Parse String) :
   let start ← Surface.peek
   let args ← parseOperands (fun text => {start with text}) do
     let t ← Surface.peek
+    -- The final truth literal cannot capture a place of the same name.
+    if op == "bool-set" && booleanWord t.text && (← Surface.peekAt 1).text == ")" then
+      return ← Surface.take
     return {t with text := ← bare}
   if !wire then return (args.map Token.text,args)
   match s.fieldArgs op args with
