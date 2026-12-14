@@ -93,18 +93,14 @@ theorem field {layout : ByteLayout} (v : ByteView) (_fit : valid m v) (room : j 
 
 theorem store_external (raw : runOp policy s m (.byteStore dst cursor value layout) = .ok out)
     (success : out.ok) : ∃ v, readByteView s dst = .ok v ∧ v.external := by
-  obtain ⟨v,view,next⟩ := Result.bind_ok raw
-  obtain ⟨_,index,next⟩ := Result.bind_ok next
-  obtain ⟨_,read,_⟩ := Result.bind_ok next
+  obtain ⟨v,_,_,view,index,read,_⟩ := RepeatedStores.store_frame raw
   rw [RepeatedStores.checked_store view index read] at raw
   cases raw
   exact ⟨v,view,(of_decide_eq_true success).2.2⟩
 
 theorem observed_store (raw : runOp policy s m (.byteStore dst cursor value layout) = .ok out) :
     ∃ v, readByteView s dst = .ok v ∧ Confined (covers v) m out.mem := by
-  obtain ⟨v,view,next⟩ := Result.bind_ok raw
-  obtain ⟨_,index,next⟩ := Result.bind_ok next
-  obtain ⟨_,read,_⟩ := Result.bind_ok next
+  obtain ⟨v,_,_,view,index,read,_⟩ := RepeatedStores.store_frame raw
   rw [RepeatedStores.checked_store view index read] at raw
   cases raw
   refine ⟨v,view,?_⟩
@@ -114,14 +110,13 @@ theorem observed_store (raw : runOp policy s m (.byteStore dst cursor value layo
     exact fits _ (of_decide_eq_true ok).1
   · exact .refl
 
-/-- The interpreter either commits a complete, in-bounds field or refuses
-    with the entire input memory intact. -/
-theorem store (view : readByteView s dst = .ok v) (fit : valid m v)
+/-- Either outcome preserves the memory outside the target view. -/
+theorem store (view : readByteView s dst = .ok v)
     (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word) :
     ∃ ok n, runOp policy s m (.byteStore dst cursor value layout) = .ok ⟨ok,s,n⟩ ∧
       Confined (covers v) m n := by
   by_cases good : addr.toNat + layout.bytes ≤ v.length ∧ word ≤ layout.maxValue ∧ v.external
-  · exact ⟨true,_,RepeatedStores.run_store_field view index read good.1 good.2.1 good.2.2,field _ fit good.1⟩
+  · exact ⟨true,_,RepeatedStores.run_store_field view index read good.1 good.2.1 good.2.2,fits _ good.1⟩
   · exact ⟨false,m,RepeatedStores.refused_field view index read good,.refl⟩
 
 end Vive.Core.Reference.Interleaving

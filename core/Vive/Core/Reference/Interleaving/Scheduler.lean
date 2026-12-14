@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Interleaving.Progress
 
 namespace Vive.Core.Reference.Interleaving
+open scoped Vive.Core.Result
 open Scheduler (Activation World Task)
 
 structure Arm (p : Checked) (arm : Parallel.Arm) where
@@ -133,15 +134,15 @@ theorem one {a : Activation} {c : Certificate p a.frame.proc a.frame.pc}
   let pair := Task.joining (suspend a c.site) c.site plainCut
   let advance := Scheduler.step p cfg policy (tick/2) w
   have goLeft : Progress policy a c w (do let (t,n) ← advance l; pure (pair t r,n)) := by
-    obtain ⟨t,n,stepped,after,keep,access⟩ := left.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.leftFit ready.leftApart
+    obtain ⟨t,n,stepped,after,keep,access⟩ := left.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.leftApart
     have other : Preserves c.right.widths (gather a.frame.slots c.site.right) w.memory n.memory :=
       fun i j hit => keep.outside i j (fun mine => ready.leftOnly i j mine hit)
-    exact ⟨pair t r,n,by simp [advance,stepped,bind,Except.bind,pure,Except.pure],.running allowed after right,.left keep other⟩
+    exact ⟨pair t r,n,by simp [advance,stepped],.running allowed after right,.left keep other⟩
   have goRight : Progress policy a c w (do let (t,n) ← advance r; pure (pair l t,n)) := by
-    obtain ⟨t,n,stepped,after,keep,access⟩ := right.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.rightFit ready.rightApart
+    obtain ⟨t,n,stepped,after,keep,access⟩ := right.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.rightApart
     have other : Preserves c.left.widths (gather a.frame.slots c.site.left) w.memory n.memory :=
       fun i j hit => keep.outside i j (fun mine => ready.rightOnly i j mine hit)
-    exact ⟨pair l t,n,by simp [advance,stepped,bind,Except.bind,pure,Except.pure],.running allowed left after,.right keep other⟩
+    exact ⟨pair l t,n,by simp [advance,stepped],.running allowed left after,.right keep other⟩
   have choice := choose (p := p) (cfg := cfg) (policy := policy) (tick := tick) (w := w)
     (fork := c.site) authority left.ordinary right.ordinary
   generalize Scheduler.step p cfg policy tick w _ = result at choice ⊢

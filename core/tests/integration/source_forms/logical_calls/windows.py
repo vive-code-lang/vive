@@ -757,6 +757,36 @@ pub fn caller(edit p q:mutview<Packet>, flip cut:word):word !{spawn}
             assert outputs[0].value == 91 and (bytes(p), bytes(q)) == before
         self.check_framed("workerSeparation", "dispatchEntry")
 
+    def test_worker_writes_through_a_packed_record_field(self):
+        class Packet(c.Structure):
+            _fields_ = [("data", c.c_uint8 * 7), ("tags", c.c_uint32 * 2)]
+
+        fn = self.export("""record Packet repr C data:u8[7] tags:u32[2] derive copy forget
+
+fn paint(edit rows:mutview<Packet>, i start ink:word)
+  whole := edit rows[..]
+  lane:mutbytes<u24be> := edit whole[i].data[..]
+  rest := edit lane[start..]
+  rest[0] = ink
+
+pub fn caller(edit p:mutview<Packet>, cut i start ink:word):word !{spawn}
+  invoke parallel paint(edit p[..cut], i, start, ink) | paint(edit p[cut..], 0, 0, 0x112233)?
+  return 7
+""", [c.POINTER(Packet), c.c_size_t] + [WORD] * 4)
+        p = (Packet * 3)()
+        p[1].data[6] = 91
+        assert observe(fn, p, 3, 2, 1, 1, 0xAABBCC)[0] == 7
+        assert list(p[1].data) == [0, 0, 0, 0xAA, 0xBB, 0xCC, 91]
+        assert list(p[2].data) == [0x11, 0x22, 0x33, 0, 0, 0, 0]
+
+        out = [WORD(89) for _ in range(3)]
+        for cut, ink, sibling in ((2, 1 << 24, 0x11), (4, 42, 0)):
+            p = (Packet * 3)()
+            assert not fn(p, 3, cut, 1, 1, ink, *(c.byref(v) for v in out))
+            assert out[0].value == 89 and p[1].data[3] == 0
+            assert p[2].data[0] == sibling
+        self.check_framed("dispatchEntry", "interleaving", "workerSeparation")
+
     def test_workers_with_returned_record_fields(self):
         class Row(c.Structure):
             _fields_ = [("counts", c.c_uint16 * 3), ("flags", c.c_uint32 * 2)]

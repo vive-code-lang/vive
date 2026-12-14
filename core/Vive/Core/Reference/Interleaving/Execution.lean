@@ -53,7 +53,7 @@ theorem initial {c : Certificate p name} (ready : Prepared c args m) :
 theorem Invariant.step {c : Certificate p name} (live : Invariant c policy args m t w.memory) :
     ∃ u n, Scheduler.step p cfg policy tick w t = .ok (u,n) ∧
       Invariant c policy args m u n.memory ∧ Access c.widths args w.memory t u n.memory := by
-  obtain ⟨u,n,ran,kept,limited,change⟩ := live.active.step (tick := tick) (cfg := cfg) live.prepared.backed live.prepared.apart
+  obtain ⟨u,n,ran,kept,limited,change⟩ := live.active.step (tick := tick) (cfg := cfg) live.prepared.apart
   exact ⟨u,n,ran,⟨kept,{live.prepared with backed := live.prepared.backed.kept limited},live.memory.trans limited⟩,change⟩
 
 theorem Invariant.inventory {c : Certificate p name} (live : Invariant c policy args m t now) :

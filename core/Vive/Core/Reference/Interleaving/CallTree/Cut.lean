@@ -1,12 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.CallTree.Exact
 import Vive.Core.Reference.Interleaving.CallTree.Selection
+import Vive.Core.Reference.Interleaving.CallTree.Serial
 import Vive.Core.Reference.Library.Execution
 
 /-! Replay a serial caller up to its selected call boundaries.
     An opaque boundary denotes the actual invocation tree and
     chronological state changes of the selected callee. -/
 namespace Vive.Core.Reference.Interleaving.CallTree
+open scoped Vive.Core.Result
 
 open Machine (Frame Continuation)
 open Scheduler (Activation Task World)
@@ -15,10 +17,6 @@ variable {d : Hosted.Driver σ} {o : Observe α}
 
 open Provider (Oracle Execution Invocation)
 variable {load : σ → τ} {oracle : Oracle τ}
-
-def serial : Op → Bool
-  | .alloc .. | .fromWords .. | .reserve .. | .joinStart | .choice | .bank .. | .protocol .. => false
-  | _ => true
 
 theorem Change.serial (act : Change policy decl s m op out) (data : serial op) :
     runOp policy s m op = .ok out := by
@@ -57,7 +55,7 @@ theorem Eval.redirect (jump_ : Redirect d load p policy names target oracle) (in
     obtain ⟨accept,next⟩ := inside.edge site
     exact .next (.ordinary (Library.advance_step site (act.serial (act.accepted accept)))) (ih (next _ _) flow)
   | refused site test _ ih =>
-    exact .next (.ordinary (by simp [Machine.advance,site,test,bind,Except.bind,pure,Except.pure]))
+    exact .next (.ordinary (by simp [Machine.advance,site,test]))
       (ih ((inside.edge site).2 false _) serial_)
   | call site prepared found plain ran tail child rest =>
     rename_i name ts args ws y no actual parents callee log tag res more ok slots f

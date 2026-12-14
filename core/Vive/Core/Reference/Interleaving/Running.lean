@@ -7,19 +7,6 @@ import Vive.Core.ReferenceHistory
 namespace Vive.Core.Reference.Interleaving
 open Scheduler (Activation World Task)
 
-theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
-    (atPC : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
-    (ran : runOp policy a.frame.slots w.memory op = .ok out) :
-    ∃ banks, Scheduler.active p cfg policy a w = .ok
-      (.active {a with frame := {a.frame with pc := if out.ok then y else n, slots := out.slots}, banks},
-       {w with memory := out.mem}) := by
-  have selected := hit atPC
-  cases rule
-  case' data action => cases action
-  case' objects => cases ‹Projection _ _ _ _ _ _›
-  all_goals
-    simp [Scheduler.active,Scheduler.advanceFrame,selected,Machine.advance,atPC,ran,bind,Except.bind,pure,Except.pure]
-
 structure Arrived (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slots : Slots) (ok : Bool) : Prop where
   finished : Finished p q args slots ok
   path : ∃ pc, History p policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok)

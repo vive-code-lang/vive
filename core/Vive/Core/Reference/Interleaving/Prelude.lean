@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Bind
 import Vive.Core.Span
 import Vive.Core.Reference.Interleaving.Transfers
 import Vive.Core.Reference.Interleaving.Objects
 
 /-! Derive the dispatch preconditions from the caller's actual setup. -/
 namespace Vive.Core.Reference.Interleaving.Entry
+open scoped Vive.Core.Result
 
 /-- Every enclosing input bounds the live descriptor. A field can
     retain its byte position relative to several such inputs. -/
@@ -268,7 +270,7 @@ theorem Fit.view (h : Fit o a s) (view : a[i]!.origin?.isSome) :
   rw [eq] at cell
   obtain ⟨v,hv,bounds⟩ := cell
   have held := liveAt_iff.mpr hv
-  exact ⟨v,held,by simp [readByteView,held,bind,Except.bind,pure,Except.pure],
+  exact ⟨v,held,by simp [readByteView,held],
     fun child part => ⟨child,rfl,bounds.narrow (extent_within _ part)⟩⟩
 
 theorem Fit.valid (h : Fit o a s) (safe : Frames.valid o m) (allowed : Permitted d a xs) :
@@ -339,6 +341,9 @@ def Shape.slots : DataSlots Shape where
   fields? | .reference t => some t.readable | _ => none
   sequence? | .span | .owner => some .words | .bytes _ _ n => some (.bytes n) | .slice .. => some .slice | _ => none
   item? obj ty := (Cell.item obj ty).data?.map .value
+  field c op n := match c with
+    | .bytes roots edit _ => .bytes (roots.advance (Coordinate.ofOp op)) edit n
+    | _ => .empty
   present s := s != .empty
 
 theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
@@ -356,6 +361,12 @@ theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
     case owner => exact .inr seen
     case bytes => obtain ⟨_,held,_⟩ := seen; exact ⟨_,held⟩
     case slice => obtain ⟨_,_,_,held,_⟩ := seen; exact ⟨_,_,_,held⟩
+  field := by
+    intro c parent child width n op live kind inside place
+    cases c <;> cases kind
+    obtain ⟨_,eq,bounded⟩ := live
+    cases Value.byteView.inj (Option.some.inj eq)
+    exact ⟨child,rfl,bounded.advance inside place⟩
   item := by
     intro rs obj ty data off v c typed read hit
     obtain ⟨_,kind,rfl⟩ := Option.map_eq_some.mp hit
@@ -376,103 +387,56 @@ theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v
   ((Shape.models o).scalars h).word (of_decide_eq_true valid)
 
 /-- An instruction before dispatch. Refusal preserves the incoming slots. -/
-inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
-  | data (h : Shape.slots.Rule a op e) : Setup a op e.1 e.2
-  | span (kind : Shape.slots.sequence? a[i]! = some .words) (start : word a x) (count : word a y) :
-      Setup a (.openSpan d i x y) (a.set! d .span) true
-  | slice (kind : a[i]! = .slice t) (start : word a x) (count : word a y) :
-      Setup a (.openSlice d i x y) (a.set! d (.slice t)) true
-  | window (kind : a[i]!.origin?.isSome) (start : word a x) (count : word a y) :
-      Setup a (.openWindow ⟨d,i,x,y,none⟩) (a.set! d a[i]!.narrow) true
-  | whole (kind : (Shape.slots.sequence? a[i]!).isSome) : Setup a (.object (.reborrow d i)) (a.set! d a[i]!) false
-  | objects (proj : Projection (fun x => word a x) op d i parent child) (kind : a[i]! = .bytes roots edit width)
-      (src : max 1 width = parent) (dst : 1 ≤ child) :
-      Setup a op (a.set! d (.bytes (roots.advance (Coordinate.ofOp op)) edit child)) true
-  | release (kind : a[i]!.origin?.isSome) : Setup a (.drop i) (a.set! i .empty) false
+structure Setup (row : Shapes) (op : Op) (next : Shapes) (refuses : Bool) : Prop where
+  serial : CallTree.serial op
+  sound : ∀ {o s policy m}, Fit o row s →
+    (∃ out, runOp policy s m op = .ok ⟨true,out,m⟩ ∧ Fit o next out) ∨
+    (refuses = true ∧ runOp policy s m op = .ok ⟨false,s,m⟩)
 
-private def project? (proj : Projection (fun x => word a x) op d i parent child) :
-    Option {next : Shapes × Bool // Setup a op next.1 next.2} :=
-  match kind : a[i]! with
-  | .bytes roots edit width =>
-    if fits : max 1 width = parent ∧ 1 ≤ child then
-      some ⟨(a.set! d (.bytes (roots.advance (Coordinate.ofOp op)) edit child),true),.objects proj kind fits.1 fits.2⟩ else none
-  | _ => none
+private theorem Setup.data (rule : Shape.slots.Rule a op e) : Setup a op e.1 e.2 :=
+  ⟨rule.serial,fun h => rule.sound (Shape.models _) h⟩
 
 def setup? (p : Checked) (q : CheckedProc) (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
-  | .openSpan d i x y => if h : Shape.slots.sequence? a[i]! = some .words ∧ word a x ∧ word a y then
-      some ⟨(a.set! d .span,true),.span h.1 h.2.1 h.2.2⟩ else none
-  | .openSlice d i x y =>
-    match kind : a[i]! with
-    | .slice t => if h : word a x ∧ word a y then
-        some ⟨(a.set! d (.slice t),true),.slice kind h.1 h.2⟩ else none
+  | .openSpan d i x y =>
+    if args : Shape.slots.sequence? a[i]! = some .words ∧ word a x ∧ word a y then
+      some ⟨(a.set! d .span,true),⟨rfl,fun h => by
+        obtain ⟨xs,seen⟩ := (Shape.models _).words h args.1
+        obtain ⟨offset,first⟩ := h.word args.2.1
+        obtain ⟨n,size⟩ := h.word args.2.2
+        cases cut : Span.project xs offset.toNat n.toNat
+        · exact .inr ⟨rfl,by simp [runOp,seen,first,size,cut]⟩
+        · exact .inl ⟨_,by simp [runOp,seen,first,size,cut] <;> rfl,h.put d ⟨_,rfl⟩⟩⟩⟩
+    else none
+  | .openSlice d i x y => match kind : a[i]! with
+    | .slice t =>
+      if args : word a x ∧ word a y then
+        some ⟨(a.set! d (.slice t),true),⟨rfl,fun h => by
+          have source := h.slot i
+          rw [kind] at source
+          obtain ⟨xs,lo,hi,hv,valid⟩ := source
+          obtain ⟨offset,first⟩ := h.word args.1
+          obtain ⟨n,size⟩ := h.word args.2
+          cases cut : Span.project (xs.toSubarray lo hi) offset.toNat n.toNat
+          · exact .inr ⟨rfl,by simp [runOp,liveAt_iff.mpr hv,first,size,cut]⟩
+          · refine .inl ⟨_,by simp [runOp,liveAt_iff.mpr hv,first,size,cut] <;> rfl,
+              h.put d ⟨_,_,_,rfl,?_⟩⟩
+            intro pos v seen
+            rw [Span.restore_endpoints,Span.read_project cut] at seen
+            split at seen <;> first | exact valid _ _ seen | contradiction⟩⟩
+      else none
     | _ => none
-  | .openWindow ⟨d,i,x,y,none⟩ => if h : a[i]!.origin?.isSome ∧ word a x ∧ word a y then
-      some ⟨(a.set! d a[i]!.narrow,true),.window h.1 h.2.1 h.2.2⟩ else none
   | .object (.reborrow d i) =>
-    if h : (Shape.slots.sequence? a[i]!).isSome then some ⟨(a.set! d a[i]!,false),.whole h⟩ else none
-  | .object (.view _ _ x y _) =>
-    if ok : word a x ∧ word a y then project? (.window ok.1 ok.2) else none
-  | .object (.project _ _ index field) =>
-    if ok : word a index ∧ field.offset + field.count * field.layout.size ≤ field.parent.layout.size then
-      project? (.field ok.1 ok.2) else none
-  | .drop i => if h : a[i]!.origin?.isSome then some ⟨(a.set! i .empty,false),.release h⟩
-      else (Shape.slots.rule? p q a (.drop i)).map fun r => ⟨r.val,.data r.property⟩
-  | op => (Shape.slots.rule? p q a op).map fun r => ⟨r.val,.data r.property⟩
-
-theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
-    (∃ out, runOp policy s m op = .ok ⟨true,out,m⟩ ∧ Fit o next out) ∨
-    (refuses = true ∧ runOp policy s m op = .ok ⟨false,s,m⟩) := by
-  cases step with
-  | data rule => exact rule.sound (Shape.models o) h
-  | release kind =>
-    obtain ⟨v,held,_,_⟩ := h.view kind
-    exact .inl ⟨_,by simp [runOp,held,Reference.release,bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ rfl⟩
-  | window kind start count =>
-    obtain ⟨v,_,seen,narrow⟩ := h.view kind
-    obtain ⟨i,hi⟩ := h.word start
-    obtain ⟨n,hn⟩ := h.word count
-    cases cut : v.window i.toNat n.toNat
-    · exact .inr ⟨rfl,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure]⟩
-    · exact .inl ⟨_,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure] <;> rfl,
-        h.put _ (narrow _ (ByteView.window_within cut))⟩
-  | @whole i d kind =>
-    obtain ⟨_,len⟩ := (Shape.models o).length h kind
-    obtain ⟨v,live,_⟩ := Result.bind_ok len
-    have held : Shape.holds o row[i]! (some v) := liveAt_iff.mp live ▸ h.slot i
-    have same : v.whole = v := by
-      cases eq : row[i]! <;> simp [eq,Shape.slots] at kind
-      all_goals simp only [eq,Shape.holds,Option.some.injEq] at held
-      · obtain ⟨_,_,_,rfl,_⟩ := held; rfl
-      · obtain ⟨_,rfl,_⟩ := held; rfl
-      · obtain ⟨_,rfl⟩ := held; rfl
-      · obtain ⟨_,_,rfl⟩ := held; rfl
-    exact .inl ⟨_,by simp [runOp,objectOp,live,same,bind,Except.bind,pure,Except.pure] <;> rfl,h.put d held⟩
-  | @objects op d i parent child roots edit width proj kind src dst =>
-    have cell := h.slot i
-    rw [kind] at cell
-    obtain ⟨v,hv,bounds⟩ := cell
-    rcases proj.run (policy := policy) (m := m) h.word src dst (readByteView_iff.mpr hv) with refusal | ⟨v',done,part,position⟩
-    · exact .inr ⟨rfl,refusal⟩
-    exact .inl ⟨_,done,h.put _ ⟨v',rfl,bounds.advance part position⟩⟩
-  | @slice j _ _ _ _ kind start count =>
-    have source := h.slot j
-    rw [kind] at source
-    obtain ⟨xs,lo,hi,hv,valid⟩ := source
-    obtain ⟨i,first⟩ := h.word start
-    obtain ⟨n,size⟩ := h.word count
-    cases cut : Span.project (xs.toSubarray lo hi) i.toNat n.toNat
-    · exact .inr ⟨rfl,by simp [runOp,liveAt_iff.mpr hv,first,size,cut,bind,Except.bind,pure,Except.pure]⟩
-    · refine .inl ⟨_,by simp [runOp,liveAt_iff.mpr hv,first,size,cut,bind,Except.bind,pure,Except.pure] <;> rfl,
-        h.put _ ⟨_,_,_,rfl,?_⟩⟩
-      intro pos v seen
-      rw [Span.restore_endpoints,Span.read_project cut] at seen
-      split at seen <;> first | exact valid _ _ seen | contradiction
-  | span kind start count =>
-    obtain ⟨xs,_,seen,_⟩ := (Shape.models o).words h kind
-    obtain ⟨i,hi⟩ := h.word start
-    obtain ⟨n,hn⟩ := h.word count
-    cases cut : Span.project xs i.toNat n.toNat
-    · exact .inr ⟨rfl,by simp [runOp,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure]⟩
-    · exact .inl ⟨_,by simp [runOp,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨_,rfl⟩⟩
+    if kind : (Shape.slots.sequence? a[i]!).isSome then
+      some ⟨(a.set! d a[i]!,false),⟨rfl,fun h => by
+        obtain ⟨v,live,same,_⟩ := (Shape.models _).descriptor h kind
+        exact .inl ⟨_,by simp [runOp,objectOp,liveAt_iff.mpr live,same] <;> rfl,h.put d (live ▸ h.slot i)⟩⟩⟩
+    else none
+  | .drop i =>
+    if kind : a[i]!.origin?.isSome then
+      some ⟨(a.set! i .empty,false),⟨rfl,fun h => by
+        obtain ⟨v,held,_,_⟩ := h.view kind
+        exact .inl ⟨_,by simp [runOp,held,Reference.release] <;> rfl,h.put i rfl⟩⟩⟩
+    else (Shape.slots.rule? p q a (.drop i)).map fun r => ⟨r.val,Setup.data r.property⟩
+  | op => (Shape.slots.rule? p q a op).map fun r => ⟨r.val,Setup.data r.property⟩
 
 end Vive.Core.Reference.Interleaving.Entry

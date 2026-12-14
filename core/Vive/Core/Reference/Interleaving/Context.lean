@@ -4,6 +4,7 @@ import Vive.Core.Reference.Interleaving.Progress
 /-! The actual scheduler underneath a waiting caller. The children of a
     join keep their own stacks. Only the caller of the join is extended. -/
 namespace Vive.Core.Reference.Interleaving
+open scoped Vive.Core.Result
 open Scheduler (Activation Task)
 
 structure Context where
@@ -30,17 +31,12 @@ private theorem Context.primitive (k : Context) {a : Activation} (rule : Rule en
     (opstep : runOp policy a.frame.slots w.memory op = .ok out)
     (step : Scheduler.active p cfg policy a w = .ok (t,v)) :
     Scheduler.active p cfg policy (k.extend a) w = .ok (k.enclose merged t,v) := by
-  have selected := hit atPC
-  cases rule
-  case' data action => cases action
-  case' objects => cases ‹Projection _ _ _ _ _ _›
-  all_goals simp [Scheduler.active,Scheduler.advanceFrame,Context.extend,selected,Machine.advance,atPC,
-    opstep,bind,Except.bind,pure,Except.pure] at step ⊢
-  case release | data.drop => split at step <;> rename_i edit <;> simp [edit,Context.enclose,Context.extend] at step ⊢ <;> obtain ⟨rfl,rfl⟩ := step <;> exact ⟨rfl,rfl⟩
-  all_goals obtain ⟨rfl,rfl⟩ := step; exact ⟨rfl,rfl⟩
+  obtain ⟨banks,go⟩ := CallTree.serial_run (p := p) (cfg := cfg) rule.serial atPC opstep
+  cases (go a.stack a.saved).symm.trans step
+  exact go _ _
 
 private theorem Cursor.enclose {c : Worker p q} (k : Context) (here : Cursor c policy args base f input i a)
-    (fit : Backed sizes args w.memory) (step : Scheduler.active p cfg policy a w = .ok (t,v)) :
+    (step : Scheduler.active p cfg policy a w = .ok (t,v)) :
     ∃ merged, Scheduler.active p cfg policy (k.extend a) w = .ok (k.enclose merged t,v) := by
   cases here with
   | @here scope pc row current start stack saved slots banks seen frames live path =>
@@ -49,16 +45,15 @@ private theorem Cursor.enclose {c : Worker p q} (k : Context) (here : Cursor c p
     dsimp only at atPC
     cases action with
     | step rule =>
-      obtain ⟨_,_,op,_⟩ := rule.sound (policy := policy) live fit
+      obtain ⟨_,_,op,_⟩ := rule.sound (policy := policy) (m := w.memory) live
       exact ⟨#[],k.primitive rule atPC op step⟩
     | jump =>
-      simp [Scheduler.active,Scheduler.advanceFrame,Context.extend,hit atPC,Machine.advance,atPC,
-        bind,Except.bind,pure,Except.pure] at step ⊢
+      simp [Scheduler.active,Scheduler.advanceFrame,Context.extend,hit atPC,Machine.advance,atPC] at step ⊢
       obtain ⟨rfl,rfl⟩ := step
       exact ⟨⟨#[],rfl⟩,rfl⟩
     | call callee cut _ =>
       simp [Scheduler.active,Scheduler.advanceFrame,Context.extend,hit atPC,Machine.advance,atPC,
-        prepare_empty,callee.found,callee.plain,Machine.frame,cut,split,bind,Except.bind,pure,Except.pure] at step ⊢
+        prepare_empty,callee.found,callee.plain,Machine.frame,cut,split] at step ⊢
       obtain ⟨rfl,rfl⟩ := step
       exact ⟨⟨#[],rfl⟩,rfl⟩
     | finish _ =>
@@ -66,11 +61,11 @@ private theorem Cursor.enclose {c : Worker p q} (k : Context) (here : Cursor c p
       | root =>
         cases k with | mk caller keep trailing =>
           cases trailing <;> simp [Scheduler.active,Scheduler.advanceFrame,Context.extend,hit atPC,Machine.advance,
-            atPC,rejoin,bind,Except.bind,pure,Except.pure] at step ⊢
+            atPC,rejoin] at step ⊢
           all_goals obtain ⟨rfl,rfl⟩ := step; exact ⟨⟨_,rfl⟩,rfl⟩
       | call =>
         simp [Scheduler.active,Scheduler.advanceFrame,Context.extend,hit atPC,Machine.advance,
-          atPC,rejoin,bind,Except.bind,pure,Except.pure] at step ⊢
+          atPC,rejoin] at step ⊢
         obtain ⟨rfl,rfl⟩ := step
         exact ⟨⟨#[],rfl⟩,rfl⟩
     | fork gate =>
@@ -87,24 +82,24 @@ private theorem Context.join (k : Context) (left : Ordinary l) (right : Ordinary
   cases left <;> cases right
   case done.done =>
     rw [Scheduler.step,Scheduler.visit] at step ⊢
-    simp [rejoin,bind,Except.bind,pure,Except.pure] at step ⊢
+    simp [rejoin] at step ⊢
     obtain ⟨rfl,rfl⟩ := step
     exact ⟨rfl,rfl⟩
   all_goals
     rw [Scheduler.step,Scheduler.visit] at step ⊢ <;> try {intros; contradiction}
     split at step <;> rename_i choose <;> simp only [choose, ↓reduceIte] <;>
       try contradiction
-    all_goals obtain ⟨⟨_,_⟩,go,done⟩ := Result.bind_ok step; cases done; simp [go,bind,Except.bind,pure,Except.pure,Context.enclose]
+    all_goals obtain ⟨⟨_,_⟩,go,done⟩ := Result.bind_ok step; cases done; simp [go,Context.enclose]
 
 /-- A root step and the same step under an extra call continuation
     have the same memory effect. An exit restores the waiting caller. -/
 theorem Tree.enclose {c : Worker p q} (k : Context) (held : Tree c policy args base f input t)
-    (fit : Backed sizes args w.memory) (still : ongoing t)
+    (still : ongoing t)
     (step : Scheduler.step p cfg policy tick w t = .ok (u,v)) :
     ∃ merged, Scheduler.step p cfg policy tick w (k.enclose bs t) = .ok (k.enclose merged u,v) := by
   cases held with
   | done => contradiction
-  | running here => exact here.enclose k fit step
+  | running here => exact here.enclose k step
   | nested _ _ _ _ l r => exact ⟨#[], k.join l.ordinary r.ordinary step⟩
 
 end Vive.Core.Reference.Interleaving

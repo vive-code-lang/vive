@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.DataSlots
-import Vive.Core.Reference.Interleaving.ObjectCells
 
 namespace Vive.Core.Reference.Interleaving
+open scoped Vive.Core.Result
 
 abbrev Edges := List (Bool × Row)
 
@@ -19,6 +19,10 @@ def Cell.slots : DataSlots Cell where
     | .slice .. => some .slice
     | _ => none
   item? obj ty := some (Cell.item obj ty)
+  field c _ n := match c with
+    | .bytes i w width => .alias ⟨i,w,width,n⟩
+    | .alias j => .alias {j with width := n}
+    | _ => .empty
   present := Cell.present
 
 theorem Cell.models (args : Slots) : Cell.slots.Models (fun cell value => cell.holds args value) where
@@ -43,6 +47,16 @@ theorem Cell.models (args : Slots) : Cell.slots.Models (fun cell value => cell.h
     case alias => obtain ⟨_,_,_,loc,_⟩ := seen; exact ⟨_,loc⟩
     case slice => obtain ⟨_,_,_,root,loc,_⟩ := seen; exact ⟨_,_,_,loc.trans root⟩
   item := fun typed read hit => Option.some.inj hit ▸ readItem typed read
+  field := by
+    intro c parent child width n op live kind inside _
+    cases c <;> cases kind
+    case bytes =>
+      obtain ⟨_,_,eq⟩ := live
+      exact ⟨parent,child,eq.symm,rfl,inside⟩
+    case alias =>
+      obtain ⟨_,_,root,eq,bound⟩ := live
+      cases Value.byteView.inj (Option.some.inj eq)
+      exact ⟨_,child,root,rfl,bound.then inside⟩
   target := by
     intro c v t seen hit
     cases c <;> cases hit
@@ -52,9 +66,6 @@ theorem Cell.models (args : Slots) : Cell.slots.Models (fun cell value => cell.h
   occupied := Cell.occupation
 
 abbrev WordArg := Cell.slots.word
-
-private theorem read (held : s[i]! = some x) : liveAt s i = .ok x := by
-  simp only [liveAt,← CallInventory.value_eq_join,held]
 
 private theorem Realizes.view (h : Realizes args a s) (kind : a[i]!.view? = some j) :
     ∃ parent v, args[j.root]! = some (.byteView parent) ∧ readByteView s i = .ok v ∧
@@ -76,82 +87,16 @@ private theorem Realizes.disposable (h : Realizes args a s) (disposable : a[i]!.
   cases eq : a[i]! <;> simp [eq,Cell.localValue] at disposable <;> rw [eq] at cell
   case alias =>
     obtain ⟨_,_,_,here,_⟩ := cell
-    exact ⟨_,read here,by simp [Reference.release]⟩
+    exact ⟨_,liveAt_iff.mpr here,by simp [Reference.release]⟩
   case decoded =>
     obtain ⟨_,here,_,_,loaded⟩ := cell
-    exact ⟨_,read here,decodedPassive loaded _⟩
+    exact ⟨_,liveAt_iff.mpr here,decodedPassive loaded _⟩
   case localRef =>
     obtain ⟨_,hv,_⟩ := cell
-    exact ⟨_,read hv,by simp [Reference.release]⟩
+    exact ⟨_,liveAt_iff.mpr hv,by simp [Reference.release]⟩
   case derived =>
     obtain ⟨_,_,_,_,_,_,hv,_⟩ := cell
-    exact ⟨_,read hv,by simp [Reference.release]⟩
-
-/-- A rule predicts all possible successor rows. The whole-body check
-    verifies token conservation and the declared return at every visited row. -/
-inductive Rule (entry a : Row) : Op → Edges → Prop where
-  | data (action : Cell.slots.Rule a op e) :
-      Rule entry a op ((true,e.1) :: if e.2 then [(false,a)] else [])
-  | cell (h : a[i]! = .slice j fields) (idx : WordArg a x) :
-      Rule entry a (.borrowCell d i x) [(true,a.set! d (.derived j fields)),(false,a)]
-  | release (h : a[i]!.localValue) : Rule entry a (.drop i) [(true,a.set! i .empty)]
-  | unpack (h : a[i]! = .boxed j) :
-      Rule entry a (.unpack i [d]) [(true,(a.set! i .empty).set! d (.payload j))]
-  | pack (h : a[i]! = .payload j) :
-      Rule entry a (.pack d [i]) [(true,(a.set! i .empty).set! d (.boxed j))]
-  | objects (proj : Projection (WordArg a) op d i parent child) (h : a[i]!.view? = some j)
-      (src : max 1 j.width = parent) (dst : 1 ≤ child) :
-      Rule entry a op [(true,a.set! d (.alias {j with width := child})),(false,a)]
-  | objectWrite (h : a[i]!.view? = some j) (width : j.width = shape.layout.size)
-      (edit : j.write) (right : entry[j.root]! = .bytes j.root true j.rootWidth)
-      (idx : WordArg a x) (source : a[src]! = Cell.item shape (FrameOccupancy.Composition.layout rs ty))
-      (typed : ObjectShape.describes rs shape ty) (fit : Objects.fits rs shape (FrameOccupancy.Composition.layout rs ty)) :
-      Rule entry a (.object (.write i x src shape)) [(true,a),(false,a)]
-  | store (h : a[i]! = .bytes j true 1) (right : entry[j]! = .bytes j true 1)
-      (idx : WordArg a x) (value : WordArg a y) :
-      Rule entry a (.byteStore i x y l) [(true,a),(false,a)]
-
-private def focus? (proj : Projection (WordArg a) op d i parent child) :
-    Option {edges // Rule entry a op edges} :=
-  match kind : a[i]!.view? with
-  | some j => if ok : max 1 j.width = parent ∧ 1 ≤ child then some ⟨_,.objects proj kind ok.1 ok.2⟩ else none
-  | none => none
-
-private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a op e}
-  | .borrowCell _ i x =>
-    match h : a[i]! with
-    | .slice .. => if idx : WordArg a x then some ⟨_,.cell h idx⟩ else none
-    | _ => none
-  | .drop i => if h : a[i]!.localValue then some ⟨_,.release h⟩ else none
-  | .unpack i [_] => match h : a[i]! with | .boxed _ => some ⟨_,.unpack h⟩ | _ => none
-  | .pack _ [i] => match h : a[i]! with | .payload _ => some ⟨_,.pack h⟩ | _ => none
-  | .object (.view _ _ x y _) =>
-    if ok : WordArg a x ∧ WordArg a y then focus? (.window ok.1 ok.2) else none
-  | .object (.project _ _ x field) =>
-    if ok : WordArg a x ∧ field.offset + field.count * field.layout.size ≤ field.parent.layout.size then
-      focus? (.field ok.1 ok.2) else none
-  | .object (.write i x src shape) =>
-    match h : a[i]!.view? with
-    | some j =>
-      let ty := q.decl.slots[src]!.ty
-      let kind := FrameOccupancy.Composition.layout p.records ty
-      if ok : j.width = shape.layout.size ∧ j.write ∧ entry[j.root]! = .bytes j.root true j.rootWidth ∧ WordArg a x ∧
-          a[src]! = Cell.item shape kind ∧ ObjectShape.describes p.records shape ty ∧ Objects.fits p.records shape kind then
-        let ⟨width,edit,right,idx,source,typed,fit⟩ := ok
-        some ⟨_,.objectWrite h width edit right idx source typed fit⟩
-      else none
-    | _ => none
-  | .byteStore i x y _ =>
-    match h : a[i]! with
-    | .bytes j true 1 => if ok : entry[j]! = .bytes j true 1 ∧ WordArg a x ∧ WordArg a y then
-        some ⟨_,.store h ok.1 ok.2.1 ok.2.2⟩ else none
-    | _ => none
-  | _ => none
-
-def classify (p : Checked) (q : CheckedProc) (entry a : Row) (op : Op) : Option {e : Edges // Rule entry a op e} :=
-  match Cell.slots.rule? p q a op with
-  | some action => some ⟨_,.data action.property⟩
-  | none => workerRule? p q entry a op
+    exact ⟨_,liveAt_iff.mpr hv,by simp [Reference.release]⟩
 
 /-- The store instruction determines both the target slot and the
     multiplier converting its element count to an occupied byte range. -/
@@ -171,64 +116,101 @@ theorem Mutation.confined (change : Mutation grants args slots m op n) : Confine
   | refl => exact .refl
   | write _ grant root _ inside only => exact only.weaken fun _ _ hit => ⟨_,_,_,grant,root,hit.inside inside⟩
 
-theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held : Backed sizes args m) :
+/-- A rule predicts the successor rows and bounds the worker's writes.
+    The body checker also accounts for the tokens on every edge. -/
+structure Rule (entry a : Row) (op : Op) (edges : Edges) : Prop where
+  serial : CallTree.serial op
+  sound : ∀ {args s m policy}, Realizes args a s →
     ∃ out row, runOp policy s m op = .ok out ∧ (out.ok,row) ∈ edges ∧
-      Realizes args row out.slots ∧ Mutation entry args s m op out.mem := by
-  have unchanged (b : Bool) : (b,a) ∈ [(true,a),(false,a)] := by cases b <;> simp
-  have nums := (Cell.models args).scalars h
-  cases rule with
-  | data action =>
-    rcases action.sound (policy := policy) (mem := m) (Cell.models args) h with ⟨_,run,next⟩ | ⟨may,run⟩
-    · exact ⟨_,_,run,List.mem_cons_self,next,.refl⟩
-    · exact ⟨_,a,run,by simp [may],h,.refl⟩
-  | @cell i _ _ _ _ kind idx =>
-    have cell := h.slot i
-    rw [kind] at cell
-    obtain ⟨xs,lo,hi,root,same,elements⟩ := cell
-    obtain ⟨n,hn⟩ := nums.word idx
-    have atSlot := read (same.trans root)
-    cases found : (xs.toSubarray lo hi)[n.toNat]? with
-    | none =>
-      exact ⟨⟨false,s,m⟩,a,by simp [runOp,hn,atSlot,found,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
-    | some v =>
-      exact ⟨⟨true,_,m⟩,_,by simp [runOp,hn,atSlot,found,bind,Except.bind,pure,Except.pure] <;> rfl,
-        List.mem_cons_self,h.put _ ⟨_,_,_,_,v,root,rfl,found,elements _ v found⟩,.refl⟩
-  | @release i kind =>
-    obtain ⟨_,loc,released⟩ := h.disposable (m := m) kind
-    exact ⟨⟨true,_,m⟩,_,by simp [runOp,loc,released,bind,Except.bind,pure,Except.pure] <;> rfl,
-      List.mem_cons_self,h.put i rfl,.refl⟩
-  | @unpack i d j kind =>
-    have cell := h.slot i
-    rw [kind] at cell
-    obtain ⟨v,root,loc⟩ := cell
-    exact ⟨⟨true,_,m⟩,_,by simp [runOp,read (loc.trans root),bind,Except.bind,pure,Except.pure] <;> rfl,
-      List.mem_cons_self,(h.put i (cell := .empty) rfl).put d ⟨v,root,rfl⟩,.refl⟩
-  | @pack i d j kind =>
-    have cell := h.slot i
-    rw [kind] at cell
-    obtain ⟨v,root,loc⟩ := cell
-    exact ⟨⟨true,_,m⟩,_,by simp [runOp,read loc,List.mapM_cons,bind,Except.bind,pure,Except.pure] <;> rfl,
-      List.mem_cons_self,(h.put i (cell := .empty) rfl).put d ⟨v,root,root.symm⟩,.refl⟩
-  | @objects op d i parent child j proj kind src dst =>
-    obtain ⟨_,_,root,hv,inside⟩ := h.view kind
-    rcases proj.run (policy := policy) (m := m) nums.word src dst hv with refusal | ⟨w,done,part,_⟩
-    · exact ⟨_,a,refusal,by simp,h,.refl⟩
-    exact ⟨_,_,done,List.mem_cons_self,h.put _ ⟨_,w,root,rfl,inside.then part⟩,.refl⟩
-  | @objectWrite i j x src shape rs ty kind width edit right idx source typed fit =>
-    obtain ⟨_,_,root,hv,inside⟩ := h.view kind
-    rw [width] at inside
-    obtain ⟨_,hx⟩ := nums.word idx
-    obtain ⟨_,_,ran,only⟩ := writeItem (policy := policy) (mem := m) hv hx typed fit (source ▸ h.slot src)
-    exact ⟨_,a,ran,unchanged _,h,.write .object right root (readByteView_iff.mp hv) inside only⟩
-  | @store i j x y l kind right idx val =>
-    have actual := h.slot i
-    rw [kind] at actual
-    obtain ⟨v,desc,same⟩ := actual
-    have hv := readByteView_iff.mpr (same.trans desc)
-    obtain ⟨_,hx⟩ := nums.word idx
-    obtain ⟨_,hy⟩ := nums.word val
-    have backed := (extent_contains _ _).backed (held j v desc)
-    obtain ⟨ok,n,ran,allowed⟩ := Interleaving.store (policy := policy) (layout := l) hv backed hx hy
-    exact ⟨_,a,ran,unchanged _,h,.write .byte right desc (same.trans desc) (.refl _) (by simpa using allowed)⟩
+      Realizes args row out.slots ∧ Mutation entry args s m op out.mem
+
+/-- A store uses the width of its target and the write permission
+    of the input containing it, including across field projections. -/
+private def store? (entry a : Row) (kind : StoresTo op i size)
+    (write : ∀ {args s m policy v}, Realizes args a s → readByteView s i = .ok v →
+      ∃ ok n, runOp policy s m op = .ok ⟨ok,s,n⟩ ∧ Confined (covers (extent size v)) m n) :
+    Option {e // Rule entry a op e} :=
+  match view : a[i]!.view? with
+  | some j =>
+    if right : j.width = size ∧ j.write ∧ entry[j.root]! = .bytes j.root true j.rootWidth then
+      some ⟨[(true,a),(false,a)],⟨by cases kind <;> rfl,fun {_ _ m policy} h => by
+        obtain ⟨_,_,root,hv,inside⟩ := h.view view
+        rw [right.1] at inside
+        obtain ⟨b,n,ran,only⟩ := write (policy := policy) (m := m) h hv
+        exact ⟨_,a,ran,by cases b <;> simp,h,.write kind right.2.2 root (readByteView_iff.mp hv) inside only⟩⟩⟩
+    else none
+  | none => none
+
+private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a op e}
+  | .borrowCell d i x =>
+    match kind : a[i]! with
+    | .slice j fields =>
+      if idx : WordArg a x then
+        some ⟨[(true,a.set! d (.derived j fields)),(false,a)],⟨rfl,fun {_ s m _} h => by
+          have cell := h.slot i
+          rw [kind] at cell
+          obtain ⟨xs,lo,hi,root,same,elements⟩ := cell
+          obtain ⟨n,hn⟩ := ((Cell.models _).scalars h).word idx
+          have atSlot := liveAt_iff.mpr (same.trans root)
+          cases found : (xs.toSubarray lo hi)[n.toNat]? with
+          | none =>
+            exact ⟨⟨false,s,m⟩,a,by simp [runOp,hn,atSlot,found],by simp,h,.refl⟩
+          | some v =>
+            exact ⟨⟨true,_,m⟩,_,by simp [runOp,hn,atSlot,found] <;> rfl,
+              List.mem_cons_self,h.put _ ⟨_,_,_,_,v,root,rfl,found,elements _ v found⟩,.refl⟩⟩⟩
+      else none
+    | _ => none
+  | .drop i =>
+    if kind : a[i]!.localValue then
+      some ⟨[(true,a.set! i .empty)],⟨rfl,fun {_ s m _} h => by
+        obtain ⟨_,loc,released⟩ := h.disposable (m := m) kind
+        exact ⟨⟨true,_,m⟩,_,by simp [runOp,loc,released] <;> rfl,
+          List.mem_cons_self,h.put i rfl,.refl⟩⟩⟩
+    else none
+  | .unpack i [d] => match kind : a[i]! with
+    | .boxed j =>
+      some ⟨[(true,(a.set! i .empty).set! d (.payload j))],⟨rfl,fun {_ s m _} h => by
+        have cell := h.slot i
+        rw [kind] at cell
+        obtain ⟨v,root,loc⟩ := cell
+        exact ⟨⟨true,_,m⟩,_,by simp [runOp,liveAt_iff.mpr (loc.trans root)] <;> rfl,
+          List.mem_cons_self,(h.put i (cell := .empty) rfl).put d ⟨v,root,rfl⟩,.refl⟩⟩⟩
+    | _ => none
+  | .pack d [i] => match kind : a[i]! with
+    | .payload j =>
+      some ⟨[(true,(a.set! i .empty).set! d (.boxed j))],⟨rfl,fun {_ s m _} h => by
+        have cell := h.slot i
+        rw [kind] at cell
+        obtain ⟨v,root,loc⟩ := cell
+        exact ⟨⟨true,_,m⟩,_,by simp [runOp,liveAt_iff.mpr loc,List.mapM_cons] <;> rfl,
+          List.mem_cons_self,(h.put i (cell := .empty) rfl).put d ⟨v,root,root.symm⟩,.refl⟩⟩⟩
+    | _ => none
+  | .object (.write i x src shape) =>
+    let ty := q.decl.slots[src]!.ty
+    let kind := FrameOccupancy.Composition.layout p.records ty
+    if ok : WordArg a x ∧ a[src]! = Cell.item shape kind ∧ ObjectShape.describes p.records shape ty ∧
+        Objects.fits p.records shape kind then
+      store? entry a .object (fun h v => by
+        obtain ⟨_,hx⟩ := ((Cell.models _).scalars h).word ok.1
+        exact writeItem v hx ok.2.2.1 ok.2.2.2 (ok.2.1 ▸ h.slot src))
+    else none
+  | .byteStore i x y layout =>
+    if ok : WordArg a x ∧ WordArg a y then
+      store? entry a .byte (fun h v => by
+        have nums := (Cell.models _).scalars h
+        obtain ⟨_,hx⟩ := nums.word ok.1
+        obtain ⟨_,hy⟩ := nums.word ok.2
+        exact store v hx hy)
+    else none
+  | _ => none
+
+def classify (p : Checked) (q : CheckedProc) (entry a : Row) (op : Op) : Option {e : Edges // Rule entry a op e} :=
+  match Cell.slots.rule? p q a op with
+  | some ⟨e,action⟩ =>
+    some ⟨(true,e.1) :: if e.2 then [(false,a)] else [],⟨action.serial,fun {args _ m policy} h => by
+      rcases action.sound (policy := policy) (mem := m) (Cell.models args) h with ⟨_,run,next⟩ | ⟨may,run⟩
+      · exact ⟨_,_,run,List.mem_cons_self,next,.refl⟩
+      · exact ⟨_,a,run,by simp [may],h,.refl⟩⟩⟩
+  | none => workerRule? p q entry a op
 
 end Vive.Core.Reference.Interleaving

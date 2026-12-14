@@ -5,6 +5,7 @@ import Vive.Core.Reference.Interleaving.Execution
 /-! A caller may hand out two exclusive pieces of one backing. Its
     complete descriptor stays suspended until the delegated graph exits. -/
 namespace Vive.Core.Reference.Interleaving.Projected
+open scoped Vive.Core.Result
 open Entry
 open Scheduler (Activation Task World)
 
@@ -122,10 +123,10 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid (Origin.en
     cases path with
     | jump site next =>
       refine ⟨_,w,?_,.refl,.setup (banks := banks) (.jump prior site) known next⟩
-      simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
+      simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site]
     | step site rule onward =>
       rcases rule.sound (policy := policy) (m := w.memory) known with ⟨_,done,fit⟩ | ⟨bad,_⟩
-      · obtain ⟨_,ran⟩ := rule.runs (a := ⟨⟨_,_,slots⟩,[],noGrants,banks,[]⟩) (p := p) (cfg := cfg) (w := w) site done
+      · obtain ⟨_,ran⟩ := CallTree.runs rule.serial (a := ⟨⟨_,_,slots⟩,[],noGrants,banks,[]⟩) (p := p) (cfg := cfg) (w := w) site done
         exact ⟨_,w,ran,.refl,.setup (.op prior site done) fit onward⟩
       · contradiction
     | @delegate _ name ts xs first ws y n _ l r site child cut allowed windows input yes no =>
@@ -154,8 +155,8 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid (Origin.en
       · exact ⟨_,_,_,rfl,done,yes⟩
   | @child name t given _ bs child k work live within receipt =>
     subst current
-    obtain ⟨next,v,ran,held,limited,_⟩ := live.active.step (cfg := cfg) (tick := tick) live.prepared.backed live.prepared.apart
-    obtain ⟨merged,saved⟩ := live.active.enclose (bs := bs) k live.prepared.backed work ran
+    obtain ⟨next,v,ran,held,limited,_⟩ := live.active.step (cfg := cfg) (tick := tick) live.prepared.apart
+    obtain ⟨merged,saved⟩ := live.active.enclose (bs := bs) k work ran
     have valid : Execution.Invariant child policy given m next v.memory :=
       ⟨held,{live.prepared with backed := live.prepared.backed.kept limited},live.memory.trans limited⟩
     refine ⟨_,v,saved,limited.weaken within,?_⟩
@@ -169,7 +170,7 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid (Origin.en
   | @resume pc slots tag banks _ prior site =>
     subst current
     refine ⟨.returned (.returned tag slots) noGrants banks,w,?_,.refl,.done ⟨_,prior,site⟩⟩
-    simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
+    simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site]
   | done path => subst current; exact ⟨_,w,rfl,.refl,.done path⟩
 
 private theorem Position.run {q : CheckedProc} (ready : Origin.valid (Origin.entry p q.decl args) m)

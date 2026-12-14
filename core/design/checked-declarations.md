@@ -1389,7 +1389,14 @@ Some queries establish stronger or more specific results.
   preserves worker ownership and backing. `dispatchEntry` checks
   setup through the first launch. `interleaving` records all five
   outcomes at each site. Both checks use [the same rules](../Vive/Core/Reference/Interleaving/DataSlots.lean)
-  for scalar data, whole slots, lengths, sequence reads and scalar fields.
+  for scalar data, whole slots, lengths, sequence reads and field projections.
+  A worker can narrow an editable record window to a field, then use
+  that field as packed bytes. Each projection stays within the original
+  write grant. In [the packed field example](../tests/integration/source_forms/logical_calls/windows.py),
+  a worker writes a 24-bit big-endian value into a seven-byte field
+  and leaves the trailing byte alone. If the value exceeds 24 bits,
+  the store refuses and its sibling can still write. If the initial
+  split fails, neither worker starts.
   In [`indexed_pair`](../std/tests/sync/results.vive), the caller reads
   a 16-bit little-endian index at byte offset `pos` and selects a
   record from `rows`. Either lookup can refuse before launch. Each

@@ -3,6 +3,7 @@ import Vive.Core.Reference.Interleaving.Tree
 import Vive.Core.Reference.Refusal
 
 namespace Vive.Core.Reference.Interleaving
+open scoped Vive.Core.Result
 open Scheduler (Activation Task World)
 
 /-- Byte permissions belong to the captured tokens. A dormant frame
@@ -70,7 +71,7 @@ def Responds (sizes : Widths) (policy : RunPolicy) (c : Worker p q) (base : Scop
     Confined (writes base.grants args) world.memory v.memory ∧ Access sizes args world.memory t next v.memory
 
 private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args base f input i a)
-    (fit : Backed sizes args w.memory) (apart : Separated sizes base.grants args) :
+    (apart : Separated sizes base.grants args) :
     Responds sizes policy c base f args input (.active a) w (Scheduler.step p cfg policy tick w (.active a)) := by
   cases here with
   | @here k pc row current start stack saved slots banks seen frames live path =>
@@ -82,10 +83,10 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
     | @jump dst =>
       refine ⟨.active {a with frame := ⟨current,dst,slots⟩},w,?_,
         .running (.here (closed _ List.mem_cons_self) frames live (.jump path atPC)),.refl,.same⟩
-      simp [a,Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC,bind,Except.bind,pure,Except.pure]
+      simp [a,Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC]
     | step rule =>
-      obtain ⟨out,next,ran,edge,actual,effect⟩ := rule.sound (policy := policy) live fit
-      obtain ⟨_,did⟩ := rule.runs (p := p) (cfg := cfg) (a := a) atPC ran
+      obtain ⟨out,next,ran,edge,actual,effect⟩ := rule.sound (policy := policy) (m := w.memory) live
+      obtain ⟨_,did⟩ := CallTree.runs rule.serial (p := p) (cfg := cfg) (a := a) atPC ran
       have possible := Bool.or_eq_true_iff.mpr (runOp_outcome ran)
       have entered := closed _ (List.mem_filterMap.mpr ⟨_,edge,if_pos possible⟩)
       exact ⟨_,_,did,.running (.here entered frames actual (.op path atPC ran)),
@@ -106,7 +107,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
       | root =>
         refine ⟨.returned (.returned tag slots) noGrants banks,w,?_,
           .done ⟨⟨_,replied,live,kept,exits⟩,_,path,atPC⟩,.refl,.same⟩
-        simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC,bind,Except.bind,pure,Except.pure]
+        simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC]
       | @call _ caller _ ks ss old prior before _ _ actuals y n callee previous tail rest history state site found part ret =>
         obtain ⟨bs,did⟩ := ordinaryReturn (p := p) (cfg := cfg) (policy := policy) (w := w) (slots := slots)
           (parent := caller) (parked := moveArgs prior actuals) (i := old) (xs := actuals) (y := y) (n := n)
@@ -138,11 +139,11 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
 /-- One actual step suffices for this proof. Recursion changes the stack
     height and a launch changes the tree depth. Neither needs a bound. -/
 theorem Tree.step {c : Worker p q} (now : Tree c policy args base f input t)
-    (fit : Backed sizes args w.memory) (apart : Separated sizes base.grants args) :
+    (apart : Separated sizes base.grants args) :
     Responds sizes policy c base f args input t w (Scheduler.step p cfg policy tick w t) := by
   induction now generalizing tick with
   | done ready => exact ⟨_,w,rfl,.done ready,.refl,.same⟩
-  | running state => exact state.progress fit apart
+  | running state => exact state.progress apart
   | @nested base f input i a l r cursor gate launch both left right il ir =>
     have noGrant : a.held = noGrants := by cases cursor; rfl
     have choice := choose (p := p) (cfg := cfg) (policy := policy) (tick := tick) (w := w)
@@ -169,7 +170,7 @@ theorem Tree.step {c : Worker p q} (now : Tree c policy args base f input t)
         have parent := change.weaken (fun _ _ hit => Inherits.child.writes hit)
         have other := safe.others change separate
         have saved := safe.others change (fun i mem => caller i (List.mem_append.mpr (.inl mem)))
-        exact ⟨_,n,by simp [step,bind,Except.bind,pure,Except.pure] <;> rfl,
+        exact ⟨_,n,by simp [step] <;> rfl,
           .nested (.here seen frames live path) gate launch both tree right,
           parent.weaken (fun _ _ hit => frames.rights.writes hit),
           .left locality (right.inventory.retained other) ⟨_,live.vacate _,saved⟩ (frames.dormant apart parent)⟩
@@ -178,7 +179,7 @@ theorem Tree.step {c : Worker p q} (now : Tree c policy args base f input t)
         have parent := change.weaken (fun _ _ hit => Inherits.child.writes hit)
         have other := safe.others change (fun i mem j there => Ne.symm (separate j there i mem))
         have saved := safe.others change (fun i mem => caller i (List.mem_append.mpr (.inr mem)))
-        exact ⟨_,n,by simp [step,bind,Except.bind,pure,Except.pure] <;> rfl,
+        exact ⟨_,n,by simp [step] <;> rfl,
           .nested (.here seen frames live path) gate launch both left tree,
           parent.weaken (fun _ _ hit => frames.rights.writes hit),
           .right locality (left.inventory.retained other) ⟨_,live.vacate _,saved⟩ (frames.dormant apart parent)⟩

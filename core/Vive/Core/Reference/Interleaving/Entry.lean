@@ -3,6 +3,7 @@ import Vive.Core.Reference.Interleaving.Windows
 import Vive.Core.Check.Flow.Targets
 
 namespace Vive.Core.Reference.Interleaving.Entry
+open scoped Vive.Core.Result
 open Scheduler (Activation World Task)
 
 /-- Follow setup, helper returns and refusals up to the first fork.
@@ -24,16 +25,6 @@ inductive Route (p : Checked) : (Nat → Bool → Shapes → Prop) → CheckedPr
       (child : Route p returned callee (nextFrame frame ws) 0 (locals callee (callShapes frame a callee.decl xs ws)))
       (resume : ∀ fresh ok b, returned fresh ok b → Route p done q fresh (if ok then y else n) (resumed a xs ws b)) :
       Route p done q frame pc a
-
-theorem Setup.runs {a : Activation} (rule : Setup row op next refuses)
-    (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
-    (run : runOp policy a.frame.slots w.memory op = .ok ⟨ok,s,w.memory⟩) :
-    ∃ banks, Scheduler.active p cfg policy a w =
-      .ok (.active {a with frame := {a.frame with pc := if ok then y else n, slots := s},banks},w) := by
-  cases rule
-  case' data action => cases action
-  case' objects => cases ‹Projection _ _ _ _ _ _›
-  all_goals simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,run,bind,Except.bind,pure,Except.pure]
 
 /-- Before the first fork, worker selection has no effect. Every step
     below is an active scheduler step and preserves the original memory. -/
@@ -71,11 +62,11 @@ private theorem Route.reaches (r : Route p done q frame pc a) (size : frame = o.
   | finish site ok => exact base List.prefix_rfl site (size ▸ ok) fit safe
   | jump site _ ih =>
     apply Before.go (v := w) _ rfl (ih (banks := banks) (saved := saved) size fit safe base)
-    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
+    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site]
   | op site rule _ _ no ih =>
     rcases rule.sound (policy := policy) (m := w.memory) fit with ⟨s,ok,typed⟩ | ⟨can,bad⟩
-    · exact Before.advance (rule.runs site ok) fun _ => ih size typed safe base
-    · exact Before.advance (rule.runs site bad) fun _ => no can size fit safe base
+    · exact Before.advance (CallTree.runs rule.serial site ok) fun _ => ih size typed safe base
+    · exact Before.advance (CallTree.runs rule.serial site bad) fun _ => no can size fit safe base
   | call site found plain cut projected _ known _ _ no enter resume =>
     cases size
     rcases callSetup fit safe projected with refused|⟨args,parents,take,shape,rights⟩
@@ -215,6 +206,6 @@ theorem reaches (c : Certificate p name) (args : Arguments p c.proc.decl slots w
   intro pc ok row out bs v fresh more site refused _ _
   cases refused
   refine .declined (slots := out) (banks := bs) ?_
-  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
+  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site]
 
 end Vive.Core.Reference.Interleaving.Entry
