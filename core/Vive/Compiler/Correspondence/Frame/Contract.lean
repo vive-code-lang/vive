@@ -30,6 +30,7 @@ structure Source where
       instructions. Elaboration keeps protected names until then. -/
   declaredTypes : Option (Thunk (Result TypeScope)) := environment.calls.aliasScope.map (·.resolved)
   defaults : Surface.Frame.PlaceTypes := {}
+  inheritedProgress : Bool := false
   layouts : List Vive.Source.Module := []
   literals : Std.HashMap String Vive.Source.Declaration := {}
   byteFields : List ByteFields := []
@@ -65,8 +66,8 @@ def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) :
     return {loop with tables := some tables}
 
 def Source.deadlockFree (s : Source) :=
-  (s.slice?.map (·.worker.deadlockFree)).getD <|
-    ((s.declaration.words.drop 2).dropWhile (· == "cold")).head? == some "deadlock_free"
+  s.inheritedProgress || (s.slice?.map (·.worker.deadlockFree)).getD
+    (((s.declaration.words.drop 2).dropWhile (· == "cold")).head? == some "deadlock_free")
 
 def Source.windows (s : Source) :=
   (s.slice?.map (·.worker.childWindows)).getD []

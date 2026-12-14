@@ -13,13 +13,30 @@ def FileSource.tables (src : FileSource) (p : Checked) : Tables.Pool :=
 
 abbrev fileTables (files : Source.Files) (p : Checked) := (FileSource.of files).tables p
 
+/-- File admission adds a method's progress promise to each bound
+    implementation. Recover the same paths from pre-admission declarations. -/
+private def inherited (names : Definitions) (program : Program) : Result (Std.HashSet String) := do
+  if program.bindings.isEmpty then return {}
+  let roots := program.procs.filterMap fun d =>
+    if d.deadlockFree then names.locals[(d.origin,d.name)]? else none
+  if roots.isEmpty then return {}
+  let mut links : Std.HashMap String (List String) := {}
+  for b in program.bindings do
+    let some method := names.binding? b.origin b.method b.methodIssuer? | continue
+    let some worker := names.binding? b.origin b.target b.targetIssuer? | continue
+    links := links.insert method (worker :: links.getD method [])
+  let targets := (links.getD · [])
+  Analysis.Reachable.extendFromRoots (roots.flatMap targets) (pure ∘ targets) {}
+
 /-- Restore captured lexical source once per queried module. -/
 def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
   let files := src.toFiles
   let tables := src.tables p
   let names := tables.names
   let modules := tables.modules
-  let layouts := Thunk.mk fun _ => modules.get.bind (frameLayouts p tables)
+  let layouts := Thunk.mk fun _ => do
+    let ls ← frameLayouts p tables (← modules.get)
+    return {ls with inherited := ← inherited names (← src.declarations.get).program}
   let children := deferredIndex fun _ => do
     let program := (← src.declarations.get).program
     if program.procs.any (ExclusiveSlices.needsWorker false) then Slices.index program else return {}

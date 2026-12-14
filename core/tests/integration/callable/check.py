@@ -38,6 +38,10 @@ def implementations(work):
     for worker, promised in [("current", True), ("locked", True), ("helper", False)]:
         report = subprocess.check_output([BIN / "vive", "inspect", promises, worker, "0"])
         assert json.loads(report)["effects"]["deadlockFree"] is promised, worker
+    entry, = json.loads(subprocess.check_output([BIN / "vive", "coverage", promises, "locked"]))["exports"]
+    for claim in ("sourceContract", "sourceFramed"):
+        proof = entry["proofs"][claim]
+        assert proof["status"] == "proved", proof
     reject(work, promises.read_text().replace("  invoke release(id) either\n", ""),
            "deadlock_free 'locked': worker returns while holding a lock")
     generic = HERE / "generic.vive"

@@ -27,7 +27,7 @@ structure Bound (a b : Frame.Source) : Prop where
   slice : b.slice? = a.slice?
   signature : Flat a.signature → b.signature = a.signature
 
-theorem bound (h : bindLayouts schemas file source = .ok parent) : Bound source parent := by
+theorem bound (h : bindLayouts schemas file worker source = .ok parent) : Bound source parent := by
   unfold bindLayouts at h
   obtain ⟨ls,_,h⟩ := bind_ok h
   dsimp only at h

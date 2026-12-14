@@ -15,15 +15,17 @@ structure Layouts where
   schemas : List Source.Module
   literals : Std.HashMap String Source.Declaration
   bindings : Std.HashMap (String × String) Source.Signature
+  inherited : Std.HashSet String := {}
   fields : List ByteFields
   types : Option (Thunk (Result TypeScope))
   providers : Thunk (Result (Std.HashMap String Proc))
 
-def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
+def bindLayouts (schemas : Thunk (Result Layouts)) (file worker : String)
     (s : Frame.Source) : Result Frame.Source := do
   let layouts ← schemas.get
   let fields := if layouts.fields.isEmpty then [] else ByteFields.visible layouts.fields s.types.bindings.toList
   let s := {s with layouts := layouts.schemas,literals := layouts.literals,byteFields := fields,
+                   inheritedProgress := layouts.inherited.contains worker,
                    declaredTypes := layouts.types <|> s.declaredTypes}
   unless Frontend.Layouts.grouped s.signature do return s
   let decl ← s.expand file #[]
@@ -152,7 +154,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
     expansion := doc.snapshot.expansion
     declaration := h.declaration,environment
     defaults := h.headers.defaults.forBody,imports := scope.imports}
-  let source ← bindLayouts doc.schemas doc.file source
+  let source ← bindLayouts doc.schemas doc.file target.name source
   if own then return some source
   lifted doc.file target source
 

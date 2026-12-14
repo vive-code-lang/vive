@@ -25,9 +25,12 @@ def Definitions.providers (names : Definitions) (modules : List Source.Module) :
       table := table.insert key {d with name := key}
   return table
 
+def Definitions.binding? (names : Definitions) (file n : String) (issuer? : Option String) :=
+  issuer?.elim (names.resolve file n) fun origin => names.locals[(origin,n)]?
+
 def Definitions.callback (names : Definitions) (p : Checked) (d : Proc) : Result (Option (String × List Ty)) := do
   let some (n,ts) := d.callback | return none
-  let key := d.callbackIssuer?.elim (names.resolve d.origin n) fun file => names.locals[(file,n)]?
+  let key := names.binding? d.origin n d.callbackIssuer?
   let some key := key | throw s!"unknown lexical callback '{n}'"
   let target := (← p.procedure key).decl
   let ts ← if !ts.isEmpty || target.params.isEmpty then pure ts else do
