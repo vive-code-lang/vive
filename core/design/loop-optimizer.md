@@ -227,10 +227,12 @@ A full traversal supplies the bound for its byte offset. For example,
 the following loop rejects the first encoding of an infinity or NaN
 in a sequence of little-endian binary16 values.
 
+<!-- vive:check -->
 ```vive
-fn check_samples samples:bytes<u16le>
+pub fn check_samples(samples:bytes<u16le>)
   for raw in samples
-    if raw.bits[..15] >= 0x7c00 fail
+    if raw.bits[..15] >= 0x7c00
+      fail
 ```
 
 The counter stays below the byte length divided by two, so doubling
@@ -865,14 +867,14 @@ relate the low bits of the [source recurrences](../tests/integration/typed_lanes
 to the output of the shuffle network. The C reader also follows a terminal,
 in-place byte scan such as these [running differences](../../proofs/lean/checks/ViewC.lean).
 
+<!-- vive:check -->
 ```vive
-places: word
-fn differences edit bytes_:mutbytes first stop seed =>
-  carry = seed
+pub fn differences(edit data:mutbytes, first stop seed:word) -> out:word
+  carry := seed
   for i in first..stop
-    value = bytes_[i]
-    carry = if i then (carry -% value) & 255 else value
-    bytes_[i] = carry
+    value := data[i]
+    carry = if i != 0 then (carry -% value) & 255 else value
+    data[i] = carry
   return carry
 ```
 
@@ -1988,17 +1990,17 @@ The C toolchain and host memory still have to satisfy the reported assumptions.
 In a wrapping loop, consecutive fields can contribute directly to their
 positions in a 64-bit word.
 
+<!-- vive:check -->
 ```vive
-places: word
 arithmetic wrapping
 
-fn load src:bytes =>
-  bits = 0
+pub fn load(src:bytes) -> result:word
+  bits := 0
   for i in ..src.len
     bits |= src[i] << (8 * i)
-  bits
+  return bits
 
-fn store edit dst:mutbytes value
+pub fn store(edit dst:mutbytes, value:word)
   for i in ..dst.len
     dst[i] = value.bits[8 * i,8]
 ```

@@ -83,13 +83,12 @@ run_cmd
 run_cmd do
   -- The scalar arm at ordinal zero copies the byte. Nonzero
   -- starts subtract from the incoming word before masking.
-  let scan := "places: word
-pub fn differences edit bytes_:mutbytes, first stop seed -> out
+  let scan := "pub fn differences(edit data:mutbytes, first stop seed:word) -> out:word
   carry := seed
   for i in first..stop
-    value := bytes_[i]
+    value := data[i]
     carry = if i != 0 then (carry -% value) & 255 else value
-    bytes_[i] = carry
+    data[i] = carry
   return carry"
   let src ← IO.ofExcept (Vive.Compiler.fromSource scan)
   let (graph,_) ← IO.ofExcept (src.prepareRoots "differences")
