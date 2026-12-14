@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Machine.Rules
 import Vive.Core.Native.ObjectC.Group.Division
 import Vive.Core.Native.ObjectC.Group.Singles
 import Vive.Core.Native.ObjectC.Group.Routing
-import Vive.Core.Native.ObjectC.Group.Packed
 import Vive.Core.Native.ObjectC.Arrays.Rule
 import Vive.Core.Native.ObjectC.Partition.Rule
 import Vive.Core.IR.RecordForms.Check
@@ -34,8 +32,6 @@ abbrev memberStep (ctx : Machine.Scope) (all : List (Member p u)) (f : Member p 
   (Partition.source ctx row slot d x domain ∧ retains all f pc (.step op y n))
 
 inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
-  | simple (form : extra (f.scope (alignments all)) y n t op) (next : retains all f pc (.step op y n)) :
-      Rule root all f pc (.step op y n) (.atom t)
   | divides {words : ScalarC.Workers.Bounds f.proc} (form : Divides words pc (f.scope (alignments all)) q r a b y n frag)
       (next : retains all f pc (.step (.divmod q r a b) y n)) (quot : freeAt f pc (some q)) (rem : freeAt f pc (some r)) :
       Rule root all f pc (.step (.divmod q r a b) y n) (.atom (.fragment frag))
@@ -56,8 +52,8 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
       Rule root all f pc (.step (.cmp fn a b) y n) (.local_ (.integer x frag))
   | field (part : Partition.Rule (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) op y stmt)
       (keep : guards f.anchors pc ⊆ guards f.anchors y) : Rule root all f pc (.step op y n) stmt
-  | packed (plan : ViewC.Group.AccessPlan p root f.proc) (ok : permitted plan (f.scope (alignments all)) pc t y n op)
-      (next : retains all f pc (.step op y n)) : Rule root all f pc (.step op y n) (.atom (.packed t))
+  | single (plan : ViewC.Group.AccessPlan p root f.proc) (ok : permitted plan (f.scope (alignments all)) pc t y n op)
+      (next : retains all f pc (.step op y n)) : Rule root all f pc (.step op y n) (.atom t)
   | fault (status : f.worker.signed) : Rule root all f pc .fault .fault
   | array (next : retains all f pc (.step op y n)) (another : sibling f pc op)
       (ok : Arrays.Rule f.worker.registry (f.scope (alignments all)) op (C.label y) (C.label n) t) :
@@ -147,15 +143,16 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
       | some ok => .ok ⟨.access (frame.exact ▸ ok.down) next⟩
       | none => .error "C aggregate access differs from the source"
     else .error "missing local pointer provenance"
-  | .atom (.packed t),.step op y n =>
-    if ok : permitted frame.plan frame.scope pc t y n op ∧ retains all f pc (.step op y n) then
-      .ok ⟨.packed frame.plan (frame.exact ▸ ok.1) ok.2⟩
-    else .error "different packed access or missing extent proof"
   | .atom b,i =>
     if next : retains all f pc i then
       match Machine.rule frame.analysis pc frame.scope i b with
       | some ok => .ok ⟨.atom next (frame.exact ▸ ok.down)⟩
-      | none => .error "C instruction differs from the source"
+      | none => match i,next with
+        | .step op y n,keep =>
+          if form : permitted frame.plan frame.scope pc b y n op then
+            .ok ⟨.single frame.plan (frame.exact ▸ form) keep⟩
+          else .error "C step differs from the source or lacks a range proof"
+        | _,_ => .error "C instruction differs from the source"
     else .error "missing local pointer provenance"
   | .call site mode,.step (.call name [] args ws) y n =>
     match frame.callees.lookup (name,site.symbol) with
@@ -171,14 +168,6 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
         else throw "missing or mismatched signed status handler"
       else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
-
-private def simpleRule (frame : Frame root all f) (pc : Nat) (op : Core.Op) (y n : Nat) :
-    (body : Statement) → Option (PLift (Rule root all f pc (.step op y n) body))
-  | .atom t =>
-    letI := frame.retention
-    if form : extra frame.scope y n t op ∧ retains all f pc (.step op y n) then
-      some ⟨.simple (frame.exact ▸ form.1) form.2⟩ else none
-  | _ => none
 
 private def fieldCell (frame : Frame root all f) (pc y n : Nat) :
     (op : Core.Op) → (body : Statement) → Option (PLift (Rule root all f pc (.step op y n) body))
@@ -200,7 +189,6 @@ private def certify (frame : Frame root all f) (pc : Nat) (ins : Instr) (body : 
     Result (PLift (Rule root all f pc ins body)) :=
   match ins with
   | .step op y n => do
-    if let some r := simpleRule frame pc op y n body then return r
     if let some r := fieldCell frame pc y n op body then return r
     if let some r := Partition.check frame.scope f.aliases pc (guards f.anchors pc) y op body then
       if h : guards f.anchors pc ⊆ guards f.anchors y then return ⟨.field (frame.exact ▸ r.down) h⟩

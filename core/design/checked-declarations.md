@@ -1762,6 +1762,15 @@ gives that destination on every visit. The [object worker proof](../../proofs/le
 rules out all incoming edges to the omitted refusal label. The packed
 write still checks that the sum fits in the field.
 
+Run the same command with `byte_windows` to check two writes through
+byte views. A nonempty subview receives 19 in its last byte. After
+releasing it, the worker writes 5 to the first byte of the whole view
+if one exists. The [C reader](../Vive/Core/Native/ObjectC/Group/Singles.lean)
+checks the index and the stored value separately. For each omitted test,
+the [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Access.lean)
+uses the incoming views or facts at the store to establish the required
+bound. A byte read also fits a 32-bit or 64-bit C word slot.
+
 `advance_stamp` edits a `word` field in an indexed record. The C worker
 adds the delta and compares the sum with the original field. Overflow
 refuses before the store. The [member proof](../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)

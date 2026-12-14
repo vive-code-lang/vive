@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Group.States
-import ViveProofs.Renderer.Objects.Group.Packed
+import ViveProofs.Renderer.Objects.Group.Singles
 import ViveProofs.Renderer.Views.Group.Access
 
 namespace ViveProofs.Renderer.Objects.Group
@@ -29,15 +29,15 @@ private theorem shape : init.size = f.proc.decl.slots.length := by
   simp [Image.context,Member.scope,ObjectC.Machine.scope]
 
 include cur stack in
-/-- A packed operation inherits both range proofs from the complete
+/-- A byte operation inherits both range proofs from the complete
     call path, including sliced descriptors of object fields. -/
 theorem access (plan : AccessPlan p root f.proc) (pass : permitted plan (im.context f) pc t y n op)
     (ran : runOp policy s m op = .ok out) :
     Follows (im.context f) base m c (writesSlot op) out (C.label y) (C.label n)
-      ((C.Objects.Machine.Block.packed t).eval (im.context f).vars c m.regions base) := by
+      (t.eval (im.context f).vars c m.regions base) := by
   obtain ⟨bounds,size,h,inside,fits⟩ := pass
   obtain ⟨_,ready⟩ := arrival (grant := Staged p) stack
-  exact transferField cur.store h
+  exact single cur.store h
     (fun skip => Renderer.Views.Group.positionOnPath plan im.named ready (.lift cur.history) (shape cur) (inside skip))
     (fun skip => Renderer.Views.Group.narrowOnPath plan (.lift cur.history) (fits skip)) ran
 

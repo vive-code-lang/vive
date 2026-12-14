@@ -88,9 +88,8 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
   obtain ⟨stmt,found,rule⟩ := located cur st pos
   simp only [step,found,C.Objects.Group.perform,id_eq]
   cases rule with
-  | simple form next => exact primitive typed cur st next (permittedOne form) pos (fun _ ran => single cur.store form ran)
   | divides form next first second => exact divided typed cur st form pos next first second
-  | packed plan pass free =>
+  | single plan pass free =>
     exact primitive typed cur st free (supported pass) pos (fun _ ran => access cur st plan pass ran)
   | fault signed => exact fault st signed pos
   | call child known edge safe =>

@@ -26,14 +26,6 @@ instance : Decidable (field b s ctx t n op) := by unfold field; split <;> infer_
 abbrev fullField (bounds size : Bool) (ctx : Scope) (t : C.Views.Packed) (y n : Nat) (op : Core.Op) :=
   t.success = C.label y ∧ t.displacement = 0 ∧ t.shift = 0 ∧ field bounds size ctx t n op
 
-/-- Resolve the actual pointer, layout, operand and status test.
-    Omitting a test requires a bound derived from the selected
-    root's incoming windows or an intraprocedural analysis. -/
-abbrev permitted (plan : AccessPlan p root q) (ctx : Scope) (pc : Nat) (t : C.Views.Packed)
-    (y n : Nat) (op : Core.Op) :=
-  ∃ bounds size, fullField bounds size ctx t y n op ∧
-    (bounds = false → plan.position pc op) ∧ (size = false → plan.fits pc op)
-
 abbrev ensured (plan : AccessPlan p root q) (pc : Nat) (op : Core.Op) :=
   (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
 

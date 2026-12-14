@@ -27,13 +27,13 @@ def Narrow (s : Slots) : Op → Prop
 
 variable {get : C.Scalar.Lookup} {b size : Bool}
 
-private theorem testedRead {ok : Prop} [Decidable ok] (test : Renderer.Test get e (decide ok)) (omit_ : b = false → ok) :
+theorem testedRead {ok : Prop} [Decidable ok] (test : Renderer.Test get e (decide ok)) (omit_ : b = false → ok) :
     C.Views.enabled get (ViewC.readTest b e) = some (decide ok) := by
   cases b
   · simp [C.Views.enabled,ViewC.readTest,omit_ rfl]
   · exact condition test
 
-private theorem testedWrite {ok : Prop} [Decidable ok] {y : UInt64}
+theorem testedWrite {ok : Prop} [Decidable ok] {y : UInt64}
     (room_ : Renderer.Test get e (decide ok)) (value_ : Workers.WordVal get val y)
     (omitRoom : b = false → ok) (omitSize : size = false → y ≤ 255) :
     C.Views.enabled get (ViewC.writeTest b size e val) = some (decide (ok ∧ y ≤ 255)) := by

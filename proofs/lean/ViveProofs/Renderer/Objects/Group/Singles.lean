@@ -9,14 +9,16 @@ open Vive Vive.Core Reference Native ObjectC.Group
 open ObjectC.Machine (Scope Match Keeps Follows Live)
 open C.Objects.Machine (ptr possible)
 open Renderer.Views (integer)
-open Library.Bytes.Access (Probe)
 variable {ctx : Scope} {s : Slots} {m : Memory} {t : C.Views.Transfer}
 
-theorem permittedOne (h : ObjectC.Group.extra ctx y n body op) : Views.atom op := by
+theorem supported (pass : permitted a ctx pc body y n op) : Views.atom op := by
+  obtain ⟨_,_,h,_⟩ := pass
   unfold ObjectC.Group.extra at h
   split at h
-  · obtain ⟨_,_,form⟩ := h
-    unfold plainByte at form
+  · rfl
+  · rfl
+  · have form := h.2.2.2
+    unfold field at form
     split at form <;> first | rfl | contradiction
   · rfl
   · contradiction
@@ -27,10 +29,6 @@ private theorem direct (t : C.Views.Transfer) (view : C.Objects.Machine.descript
   simpa only [C.Views.Transfer.Operands.room,UInt64.lt_iff_toNat_lt] using
     (Views.asWord idx).lt (Views.asWord (byteLength view))
 
-private theorem enabled {cond : C.Scalar.Expr} {v : Bool} (h : Renderer.Test (C.Objects.Machine.lookup vs s_) cond v) :
-    possible vs s_ (some cond) = some v := by
-  exact Views.condition h
-
 private theorem width (h : ObjectC.Machine.Normal k raw) :
     C.Scalar.CType.u64.convert ((C.Objects.Machine.ctype k).convert raw.toNat) = raw.toNat := by
   have t := congrArg UInt64.toNat h
@@ -40,73 +38,53 @@ private theorem width (h : ObjectC.Machine.Normal k raw) :
   simp at t
   omega
 
-theorem single (st : Match ctx base m s c) (h : ObjectC.Group.extra ctx y n body op)
+theorem single (st : Match ctx base m s c) (h : ObjectC.Group.extra bounds size ctx y n body op)
+    (pos : bounds = false → Views.Positioned s op) (range_ : size = false → Views.Narrow s op)
     (ran : runOp policy s m op = .ok out) :
     Follows ctx base m c (ObjectC.Machine.writesSlot op) out (C.label y) (C.label n)
       (body.eval ctx.vars c m.regions base) := by
   unfold ObjectC.Group.extra at h
   split at h
-  · rename_i cond t
-    obtain ⟨yes,no,form⟩ := h
-    unfold plainByte at form
-    split at form
-    · rename_i dst src idx
-      obtain ⟨eq,kind,name,index,target⟩ := form
-      obtain ⟨dest,addr,action⟩ := Option.map_eq_some'.mp target
-      obtain ⟨v,old,more⟩ := Result.bind_ok ran
-      obtain ⟨i,read,_⟩ := Result.bind_ok more
-      obtain ⟨d,same,live,view⟩ := st.view old kind name
-      have len : d.length.toNat = v.length := congrArg ByteView.length same
-      have test_ : possible ctx.vars c cond = some (decide (i.toNat < v.length)) := by
-        rw [eq,←len]
-        exact enabled (direct _ view (st.arg read index))
-      let x := Probe.mk policy m v i 0
-      have got := Probe.load (dst := dst) x old read
-      by_cases hit : i.toNat < v.length
-      · have valid : x.readable := decide_eq_true hit
-        rw [valid] at got
-        cases Except.ok.inj (got.symm.trans ran)
-        have byte_ := getByte live.resident (same.symm ▸ hit)
-        rw [same] at byte_
-        have idx_ := ObjectC.Machine.Eval.word (base := base) (st.arg read index)
-        have write_ := st.put addr x.prior
-        simp only [Probe.prior,UInt8.toNat_toUInt64,x] at write_
-        refine ⟨_,?_,st.assigned addr x.prior,id,.set trivial⟩
-        simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,view,idx_,←action,yes,byte_,write_,x,Probe.prior]
-      · have valid : x.readable = false := decide_eq_false hit
-        rw [valid] at got
-        cases Except.ok.inj (got.symm.trans ran)
-        exact ⟨_,by simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,no]; rfl,st,id,.same⟩
-    · rename_i dst idx rhs
-      obtain ⟨kind,name,editable,index,rest⟩ := form
-      split at rest <;> try contradiction
-      rename_i val action
-      obtain ⟨source,eqn⟩ := rest
-      obtain ⟨v,x,w,get,read,read_,_⟩ := RepeatedStores.store_frame ran
-      obtain ⟨d,same,live,view⟩ := st.view get kind name
-      obtain ⟨enc,valid⟩ := byteResident d live same
-      have idx_ := ObjectC.Machine.Eval.word (base := base) (st.arg read index)
-      have rhs_ := ObjectC.Machine.Eval.word (base := base) (st.arg read_ source)
-      have len : d.length.toNat = v.length := enc.length
-      have test_ : possible ctx.vars c cond = some (decide (x.toNat < v.length ∧ w ≤ 255)) := by
-        rw [eqn,←len]
-        have fits := (Views.asWord (st.arg read_ source)).bound
-        simpa [ViewC.writeTest,ByteAccess.Parsing.small] using enabled (eval_and (direct _ view (st.arg read index)) fits)
-      by_cases hit : x.toNat < v.length ∧ w ≤ 255
-      · have room : x.toNat+ByteLayout.u8.bytes ≤ v.length := hit.1
-        have small : w ≤ ByteLayout.u8.maxValue := hit.2
-        rw [RepeatedStores.run_store_field get read read_ room small enc.external] at ran
-        cases ran
-        have written := Renderer.Views.Packed.store (i := x) (skip := 0) (l := .u8) enc (.inr valid) room C.Views.Packed.portable w
-        have stable : Keeps ctx.alignments m (RepeatedStores.writeField v m x.toNat w .u8) := by
-          exact fun {_ _ _ _ eq} => keepsWrite live same room (_same := eq)
-        exact ⟨_,by simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,idx_,action,rhs_,view,editable,written,yes,guard],stable (_same:=rfl) st,@stable,.same⟩
-      · have bad : ¬(x.toNat + ByteLayout.u8.bytes ≤ v.length ∧ w ≤ ByteLayout.u8.maxValue ∧ v.external) :=
-          fun fit => hit ⟨fit.1,fit.2.1⟩
-        rw [RepeatedStores.refused_field get read read_ bad] at ran
-        cases ran
-        exact ⟨_,by simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,no],st,id,.same⟩
-    · contradiction
+  · obtain ⟨no,body_,eq⟩ := h
+    apply byteLoad st body_ ran no
+    obtain ⟨_,kind,name,index,_⟩ := body_
+    intro v i old read
+    obtain ⟨d,same,_,view⟩ := st.view old kind name
+    have len : d.length.toNat = v.length := congrArg ByteView.length same
+    rw [eq,←len]
+    exact Views.testedRead (direct _ view (st.arg read index))
+      (fun skip => len.symm ▸ pos skip (width := 1) rfl old read)
+  · rename_i cond t dst idx rhs
+    obtain ⟨yes,no,kind,name,editable,index,rest⟩ := h
+    split at rest <;> try contradiction
+    rename_i val action
+    obtain ⟨source,eqn⟩ := rest
+    obtain ⟨v,x,w,get,read,read_,_⟩ := RepeatedStores.store_frame ran
+    obtain ⟨d,same,live,view⟩ := st.view get kind name
+    obtain ⟨enc,valid⟩ := byteResident d live same
+    have idx_ := ObjectC.Machine.Eval.word (base := base) (st.arg read index)
+    have rhs_ := ObjectC.Machine.Eval.word (base := base) (st.wordArg read_ source)
+    have len : d.length.toNat = v.length := enc.length
+    have test_ : possible ctx.vars c cond = some (decide (x.toNat < v.length ∧ w ≤ 255)) := by
+      rw [eqn,←len]
+      exact Views.testedWrite (direct _ view (st.arg read index)) (st.wordArg read_ source)
+        (fun skip => len.symm ▸ pos skip (width := 1) rfl get read) (fun skip => range_ skip read_)
+    by_cases hit : x.toNat < v.length ∧ w ≤ 255
+    · have room : x.toNat+ByteLayout.u8.bytes ≤ v.length := hit.1
+      have small : w ≤ ByteLayout.u8.maxValue := hit.2
+      rw [RepeatedStores.run_store_field get read read_ room small enc.external] at ran
+      cases ran
+      have written := Renderer.Views.Packed.store (i := x) (skip := 0) (l := .u8) enc (.inr valid) room C.Views.Packed.portable w
+      have stable : Keeps ctx.alignments m (RepeatedStores.writeField v m x.toNat w .u8) := by
+        exact fun {_ _ _ _ eq} => keepsWrite live same room (_same := eq)
+      exact ⟨_,by simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,idx_,action,rhs_,view,editable,written,yes,guard],stable (_same:=rfl) st,@stable,.same⟩
+    · have bad : ¬(x.toNat + ByteLayout.u8.bytes ≤ v.length ∧ w ≤ ByteLayout.u8.maxValue ∧ v.external) :=
+        fun fit => hit ⟨fit.1,fit.2.1⟩
+      rw [RepeatedStores.refused_field get read read_ bad] at ran
+      cases ran
+      have fail := byteReject no (test_.trans (by simp [hit]))
+      exact ⟨_,by simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,fail],st,id,.same⟩
+  · exact transferField st h pos range_ ran
   · rename_i p ty src label_ dst i
     obtain ⟨rfl,target,kind,home,rfl⟩ := h
     simp only [runOp,scalarResult] at ran

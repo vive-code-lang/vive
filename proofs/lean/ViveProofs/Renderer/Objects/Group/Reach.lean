@@ -11,19 +11,12 @@ variable {p : Checked} {unit : C.TranslationUnit} {pc : Nat}
 theorem source (f : Member p texts) : p.procs.find? (·.decl.name == f.key.1) = some f.proc := by
   simpa using f.found
 
-theorem supported (pass : permitted a ctx pc t y n op) : Views.atom op := by
-  obtain ⟨_,_,h,_⟩ := pass
-  have form := h.2.2.2
-  unfold field at form
-  split at form <;> first | rfl | contradiction
-
 theorem callee (im : Image p root sym unit) (caller : f ∈ im.all) (vis : ProcFlow.Visited f.proc.code pc)
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.site caller vis hit (by intro h; cases h)
   cases rule with
-  | simple form _ => have := permittedOne form; contradiction
-  | packed _ h _ => have := supported h; contradiction
+  | single _ h _ => have := supported h; contradiction
   | field h _ => cases h
   | numeric _ _ _ _ step_ => have := step_.writes; contradiction
   | array _ _ h => cases h

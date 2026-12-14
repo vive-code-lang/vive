@@ -47,7 +47,7 @@ def plain (s : Scope) (i : Instr) (b : Block) : Prop := (plainTest s i b).holds
 instance : Decidable (plain s i b) := (plainTest s i b).decision
 
 def byte (s : Scope) (dst src : Nat) (idx : Arg) (y : Nat) (t : C.Views.Transfer) :=
-  (s.address dst).map C.Views.Transfer.Action.load = some t.action ∧
+  (s.destination dst .u8).map C.Views.Transfer.Action.load = some t.action ∧
     s.kind src = .view 1 ∧ s.home src = some t.view ∧ s.words.arg idx = some t.index ∧ t.success = C.label y
 
 instance : Decidable (byte s d a i y t) := by unfold byte; infer_instance

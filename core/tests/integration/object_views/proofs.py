@@ -69,9 +69,14 @@ pub fn edit_cell(edit pages:mutview<Page>, i j:word):word
   data := edit pages[..][i].cells[1..][j].values[..]
   data[0] = u16(301)
   return word(data[0])
+fn first(edit tags:mutbytes, i:word)
+  tags[0] = tags[i]
+pub fn copy_tag(edit rows:mutview<u8[2]>, row i:word)
+  first(edit rows[row][..], i)?
 """)
     prove(probe, 'read_cell', 'sourceOwnership')
     prove(probe, 'edit_cell', 'sourceOwnership')
+    prove(probe, 'copy_tag', 'renderedWorker', 'renderedExport')
 
 
 if __name__ == '__main__':
@@ -86,7 +91,8 @@ if __name__ == '__main__':
     prove(SOURCE, 'field_choice', 'sourceOwnership')
     prove(SOURCE, 'field_suffix', 'sourceOwnership')
     prove(SOURCE, 'cut_update', 'sourceOwnership')
-    prove(SOURCE, 'cut_store', 'sourceOwnership', 'renderedWorker', 'renderedExport')
+    for name in ('cut_store', 'byte_windows'):
+        prove(SOURCE, name, 'sourceOwnership', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'window_method', 'sourceOwnership', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'window_fields', 'sourceOwnership')
     prove(SOURCE, 'edit_fields', 'sourceOwnership', 'selectedLink', 'renderedObjects')
