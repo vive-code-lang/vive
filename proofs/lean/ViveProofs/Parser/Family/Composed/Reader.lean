@@ -29,17 +29,10 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
       exact ⟨_,.copy head tail,pre.append post⟩
   | group body env =>
     rw [which,group_eq] at h
-    cases site : r.writer.groupSite? body with
-    | none =>
-      rw [site] at h
-      obtain ⟨_,step,flow⟩ := explain _ h
-      exact ⟨_,.unmarked site step,flow⟩
-    | some n =>
-      rw [site] at h
-      obtain ⟨_,one,eq⟩ := bind_ok h
-      obtain ⟨_,step,flow⟩ := explain _ one
-      cases eq
-      exact ⟨_,.marked site step,marked_flow flow⟩
+    obtain ⟨_,one,eq⟩ := bind_ok h
+    obtain ⟨_,step,flow⟩ := explain _ one
+    cases eq
+    exact ⟨_,.marked step,marked_flow flow⟩
   | rows body env i prev =>
     rw [which] at h
     by_cases live : i < body.rows.size

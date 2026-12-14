@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Pass.Step
 import ViveProofs.Text.Prefix
 import Vive.Source.Headers
 
-/-! Every selected declaration block has lexical boundaries. Reading
+/-! Every emitted declaration block has lexical boundaries. Reading
     the closing boundary restores the caller's settings. -/
 namespace ViveProofs.Parser.Family.Pass
 open Vive.Source
@@ -33,8 +33,7 @@ private theorem flat (h : Output.Copies file b values rows) : Groups rows := by
     obtain ⟨_,_,rfl⟩ := first
     exact .append (.one blockHeader) ih
 
-private theorem composed (body : Body lines start b.body)
-    (h : Composed.Trace rules (.copies b env values) rows) : Groups rows := by
+private theorem composed (h : Composed.Trace rules (.copies b env values) rows) : Groups rows := by
   induction values generalizing rows with
   | nil => cases h; exact .empty
   | cons _ _ ih =>
@@ -42,12 +41,11 @@ private theorem composed (body : Body lines start b.body)
     | copy item rest =>
       refine .append ?_ (ih rest)
       cases item with
-      | marked => exact .one blockHeader
-      | unmarked no =>
-        have bounds := body.bounds
-        have size := body.size
-        have full : b.body.rows.isEmpty = false := by simp [Array.isEmpty, size]; omega
-        simp [Vive.Surface.Frame.FamilyOutput.Writer.groupSite?,full] at no
+      | marked =>
+        unfold Composed.enclosed
+        split
+        · exact .empty
+        · exact .one blockHeader
 
 theorem Step.groups (h : Step path lines mask fs s e t)
     (selected : match e.cause with
@@ -58,15 +56,13 @@ theorem Step.groups (h : Step path lines mask fs s e t)
     obtain ⟨_,_,rfl⟩ := made
     exact .one blockHeader
   | selection _ _ _ made _ => exact flat made
-  | instances _ block _ _ made =>
-    obtain ⟨_,_,_,body⟩ := block
-    exact composed body made
-  | iteration _ _ _ body made =>
+  | instances _ _ _ _ made => exact composed made
+  | iteration _ _ _ _ made =>
     dsimp only
     rw [enclose_rows]
     split
     · exact .one (by assumption)
-    · exact composed body made
+    · exact composed made
   | _ => contradiction
 
 theorem opened (ctx : Headers.Context) (s : Headers.Scope) (r : Rows.Row)

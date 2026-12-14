@@ -80,10 +80,10 @@ def BodyView.nested (v : BodyView) (first : Nat) (f : Family) : Except String St
 /-- A namespace renders its body once without introducing a template binding. -/
 def once : Family := {names := #[],rows := #[#[]]}
 
-/-- A selected declaration block owns its settings even when a column
-    supplies the directive keyword. -/
-def Writer.groupSite? (w : Writer) (body : FamilyBody) :=
-  if body.rows.isEmpty then none else some (w.site.getD (body.first+1))
+/-- Enclose every emitted block, even when a cell supplies its settings.
+    Remove the opener if the visit emitted nothing. -/
+@[inline] def closeCopy (n start : Nat) (out : Buffer) :=
+  if out.size == start then out.pop else out.push (dedent n)
 
 /-- Only examine directives at this declaration margin. Use the original
     physical rows for header columns and multiline tables. -/
@@ -122,20 +122,20 @@ def Writer.assembly (w : Writer) (body : FamilyBody) (env : InstanceScope) (i st
 
 mutual
   def copyRows (w : Writer) (body : FamilyBody) (view : BodyView)
-      (env : InstanceScope) (site? : Option Nat) (out : Buffer) : Except String Buffer := do
-    let some n := site? | selectionRows w body view env 0 out none
+      (env : InstanceScope) (n : Nat) (out : Buffer) : Except String Buffer := do
+    let start := out.size + 1
     let rows ← selectionRows w body view env 0 (out.push (enter n)) none
-    return rows.push (dedent n)
+    return closeCopy n start rows
   partial_fixpoint
 
   def selections (w : Writer)
       (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
     let view := bodyView w b.body (b.family.rows.size > 1)
-    let site? := w.groupSite? b.body
+    let n := w.site.getD (b.body.first+1)
     let selection := parent.selection b
     b.family.rows.zipIdx.foldlM (init := out) fun s row =>
       let env := selection.select row
-      copyRows w b.body view env site? s
+      copyRows w b.body view env n s
   partial_fixpoint
 
   def selectionRows (w : Writer)

@@ -81,16 +81,16 @@ def all (b : StaticBlock) (env : InstanceScope) := Task.copies b env b.family.ro
 
 def afterBlock (body : FamilyBody) (sub : StaticBlock) := sub.body.stop-body.first
 
+def enclosed (n : Nat) (xs : List ExpandedRow) :=
+  if xs.isEmpty then [] else ([enter n] ++ xs) ++ [dedent n]
+
 inductive Trace (r : Rules) : Task → List ExpandedRow → Prop
   | empty : Trace r (.copies b env []) []
   | copy (item : Trace r (.group b.body (extend b env v)) xs)
       (rest : Trace r (.copies b env vs) ys) :
       Trace r (.copies b env (v::vs)) (xs++ys)
-  | unmarked (no : r.writer.groupSite? body = none)
-      (item : Trace r (.rows body env 0 none) xs) : Trace r (.group body env) xs
-  | marked (yes : r.writer.groupSite? body = some n)
-      (item : Trace r (.rows body env 0 none) xs) :
-      Trace r (.group body env) (([enter n] ++ xs) ++ [dedent n])
+  | marked (item : Trace r (.rows body env 0 none) xs) :
+      Trace r (.group body env) (enclosed (r.writer.site.getD (body.first+1)) xs)
   | end_ (outside : i ≥ body.rows.size) : Trace r (.rows body env i prev) []
   | assembly (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
       (site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = some stop)

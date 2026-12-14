@@ -74,9 +74,10 @@ private theorem trace (h : Composed.Trace r task rows) (books : Projection.Books
       Single body.rows[i]! → Environment env.values → OutputRows xs) : OutputRows rows := by
   induction h with
   | empty | end_ => simp [OutputRows]
-  | unmarked _ _ ih => exact ih input
-  | @marked _ n _ _ _ _ ih =>
-    exact ((enter n).append (ih input)).append (dedent n)
+  | @marked _ _ xs _ ih =>
+    cases xs with
+    | nil => exact ih input
+    | cons _ _ => exact ((enter _).append (ih input)).append (dedent _)
   | copy _ _ first ih =>
     obtain ⟨rows,env,vs⟩ := input
     obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs

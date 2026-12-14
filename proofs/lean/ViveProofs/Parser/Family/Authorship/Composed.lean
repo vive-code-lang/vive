@@ -70,17 +70,13 @@ private theorem trace (h : Composed.Trace r task rows) (home : (r.writer.path,te
   induction h with
   | empty | end_ => simp [All]
   | copy _ _ left right => exact (left source).append (right source)
-  | unmarked _ _ ih => exact ih source
-  | @marked body n _ _ yes _ ih =>
-    unfold Vive.Surface.Frame.FamilyOutput.Writer.groupSite? at yes
-    split at yes
-    · cases yes
-    · rename_i found
-      cases Option.some.inj yes
+  | @marked body _ xs item ih =>
+    cases xs with
+    | nil => simp [Composed.enclosed,All]
+    | cons row rest =>
       have live : 0 < body.rows.size := by
-        apply Nat.pos_of_ne_zero
-        intro no
-        simp [Array.size_eq_zero_iff.mp no] at found
+        generalize outcome : row::rest = ys at item
+        cases item <;> first | assumption | contradiction
       obtain ⟨src,member,site⟩ := restore (source.site live)
       exact ((enter member site).append (ih source)).append (dedent member site)
   | @assembly i body _ _ _ _ _ _ _ _ emits _ rest =>

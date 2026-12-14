@@ -8,7 +8,7 @@ open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies Expand
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.FamilyOutput (InstanceScope catalogEnd)
 namespace Composed
-open Vive.Surface.Frame.FamilyOutput (selectionRows selections copyRows directive relativeRows Writer BodyView bodyView enter dedent)
+open Vive.Surface.Frame.FamilyOutput (selectionRows selections copyRows closeCopy directive relativeRows Writer BodyView bodyView enter dedent)
 open Output (Flow)
 
 def beginBlock (r : Rules) (body : FamilyBody) (env : InstanceScope) (i : Nat) (s : Buffer) :=
@@ -47,8 +47,8 @@ theorem view_child (w : Writer) (body first f) : (bodyView w body).nested first 
 def perform (r : Rules) (task : Task) (s : Buffer) :=
   match task with
   | .copies b env vs => vs.foldlM (fun out v => copyRows r.writer b.body (bodyView r.writer b.body)
-      (extend b env v) (r.writer.groupSite? b.body) out) s
-  | .group body env => copyRows r.writer body (bodyView r.writer body) env (r.writer.groupSite? body) s
+      (extend b env v) (r.writer.site.getD (b.body.first+1)) out) s
+  | .group body env => copyRows r.writer body (bodyView r.writer body) env (r.writer.site.getD (body.first+1)) s
   | .rows body env i prev => selectionRows r.writer body (bodyView r.writer body) env i s prev
 
 theorem all_eq {r : Rules} : selections r.writer b env s = perform r (all b env) s := by
@@ -59,18 +59,23 @@ theorem cons_eq : perform r (.copies b env (v::vs)) s =
     (perform r (.group b.body (extend b env v)) s >>= perform r (.copies b env vs)) := by
   rw [perform,List.foldlM_cons]; rfl
 
-theorem group_eq : perform r (.group body env) s =
-    match r.writer.groupSite? body with
-    | none => perform r (.rows body env 0 none) s
-    | some n => do
-      let rows ← perform r (.rows body env 0 none) (s.push (enter n))
-      return rows.push (dedent n) := by
-  rw [perform]
-  cases r.writer.groupSite? body <;> rw [copyRows] <;> first | rfl | simp
+theorem group_eq : perform r (.group body env) s = do
+    let n := r.writer.site.getD (body.first+1)
+    let rows ← perform r (.rows body env 0 none) (s.push (enter n))
+    return closeCopy n (s.size+1) rows := by
+  rw [perform,copyRows]; rfl
 
 theorem marked_flow (body : Flow (s.push (enter n)) xs mid) :
-    Flow s (([enter n] ++ xs) ++ [dedent n]) (mid.push (dedent n)) :=
-  ((Output.push_flow s (enter n)).append body).append (Output.push_flow mid (dedent n))
+    Flow s (enclosed n xs) (closeCopy n (s.size+1) mid) := by
+  have size := congrArg List.length body
+  cases xs with
+  | nil =>
+    have eq := Output.flow_iff.mpr body
+    simp [closeCopy,enclosed,Flow,←eq]
+  | cons row rest =>
+    have extra : mid.size ≠ s.size+1 := by simp at size; omega
+    simp only [closeCopy,beq_iff_eq,extra,if_false]
+    exact ((Output.push_flow s (enter n)).append body).append (Output.push_flow mid (dedent n))
 
 theorem end_eq (out : body.rows.size ≤ i) : perform r (.rows body env i prev) s = .ok s := by
   rw [perform,selectionRows,if_pos out]
@@ -111,13 +116,10 @@ theorem Trace.executes (h : Trace r task rows) (s : Buffer) :
   induction h generalizing s with
   | empty => exact ⟨s,rfl,Output.flow_iff.mp rfl⟩
   | end_ outside => exact ⟨s,end_eq outside,Output.flow_iff.mp rfl⟩
-  | unmarked no _ ih =>
-    rw [group_eq,no]
-    exact ih s
-  | @marked body n env xs yes _ ih =>
-    obtain ⟨p,ok,flow⟩ := ih (s.push (enter n))
+  | @marked body env xs _ ih =>
+    obtain ⟨p,ok,flow⟩ := ih (s.push (enter (r.writer.site.getD (body.first+1))))
     refine ⟨_,?_,marked_flow flow⟩
-    simp only [group_eq,yes,ok,bind,Except.bind,pure,Except.pure]
+    simp only [group_eq,ok,bind,Except.bind,pure,Except.pure]
   | copy item rest first ih =>
     obtain ⟨p,a,left⟩ := first s
     obtain ⟨q,b,right⟩ := ih p
