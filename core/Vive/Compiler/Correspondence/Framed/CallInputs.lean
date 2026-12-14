@@ -102,7 +102,7 @@ def numeral (t : Token) (n : Nat) : Term :=
 def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
     (views : Surface.Frame.Callables.InputViews) (given : List Input)
     (site : Surface.Site) (target : Option Source.LogicalCall := none) :
-    String → (Expr → String) → Bool → Input :=
+    Analysis.NameIndex ((Expr → String) → Bool → Input) :=
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
   let lookup := fun (t : Token) =>
@@ -115,8 +115,9 @@ def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
     return (label.text,{arg with term := value})
   let labels := Surface.Frame.inputLabels target
   let named := Std.HashMap.ofList named
-  fun key mode byValue => Id.run do
-    if let some value := named[Surface.Frame.inputLabel labels key]? then return value
+  ⟨fun key mode byValue => Id.run do
+    let label := Surface.Frame.inputLabel labels key
+    if let some value := named[label]? then return value
     let place := fun e => Input.fromPlace e (Surface.Frame.operandMode .scope (mode e))
     if let some (gap,source) := select then
       match source.get key with
@@ -126,8 +127,8 @@ def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
         let value := Surface.Frame.filledValue value byValue (mode value)
         if let .literal t n := value then return (numeral t n).toInput
         return {gap with term := value}
-      | .scope => return place (lookup (Surface.Frame.rangeLabel gap.term (Surface.Frame.inputLabel labels key)))
-    return place (cursor.placeExpr (site.token key))
+      | .scope => return place (lookup (Surface.Frame.rangeLabel gap.term label))
+    return place (cursor.placeExpr (site.token key))⟩
 
 def Input.constructorOperands (site : Surface.Site) (defaults : List (String × Int))
     (fields : List (String × String)) (args : List Input) :=
@@ -154,7 +155,7 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
   let field := Input.inferred c.fieldNames c.inputGroups c.views grouped c.target.toSite c.signature.frame.logical
-  c.signature.inputs.map (fun f => field f.name (c.views.forwardedMode c.signature f) f.byValue)
+  c.signature.inputs.map (fun f => field.get f.name (c.views.forwardedMode c.signature f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
