@@ -276,7 +276,8 @@ private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) 
           Frontend.Layouts.groups frames file ⟨w.declaration,sig.bindFrames names,false⟩
         let (callee,_) ← liftM (expand r.callee.frame)
         let (worker,file?) ← liftM (expand r.signature)
-        let arguments ← liftM (Frontend.Layouts.bindArguments {layouts := frames,names} file? r.layout.arguments)
+        let roles := worker.frame.protectedSlots.map Prod.fst
+        let arguments ← liftM (Frontend.Layouts.bindArguments {layouts := frames,names,roles} file? r.layout.arguments)
         let expanded := {r with callee := {r.callee with frame := callee.frame},
                                 layout := {r.layout with slots := worker.frame.formals,arguments}}
         pure (expanded,← nested expanded)

@@ -145,7 +145,12 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
   let worker ← internWorker .exchange suffix (identity := identity) (moduleKey? := moduleKey?) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
-    return Source.Declaration.worker site name.declaration (frame.signature callee) body
+    let sig := frame.signature callee
+    let d := Source.Declaration.worker site name.declaration sig body
+    if parent.slotLabels.isEmpty || !sig.entry.any (· matches .group _) then return d
+    -- The worker inherits the operands of the groups it forwards.
+    let labels := (SourceSlots.protectedNames.map Prod.swap).filter parent.slotLabels.contains
+    return {d with sourceSlots := labels}
   return worker.target
 
 private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)

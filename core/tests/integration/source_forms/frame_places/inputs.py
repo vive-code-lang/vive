@@ -420,6 +420,18 @@ end
     error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
     assert error.returncode == 1 and b'duplicate argument name' in error.stderr, error.stderr
 
+    path.write_text("""frame Bias else:word
+proc add(edit cell:word, %Bias)
+  cell +%= `else`
+pub fn shifted(`else`:word):word
+  cells:word[1] := ..0
+  invoke add(edit cells[0], %Bias)?
+  invoke add(edit cells[0], %Bias)?
+  return cells[0]
+""")
+    run_cases(path, shifted=[(42, 84)])
+    check_framed(path, 'shifted')
+
 
 if __name__ == '__main__':
     run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, repeated_outputs, worker_cut, scoped_modes, grouped_roles, boolean_names)
