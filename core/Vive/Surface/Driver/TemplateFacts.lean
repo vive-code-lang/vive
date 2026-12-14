@@ -137,7 +137,10 @@ private def fixedPath (site : Origin) (args : Captured) (root name : String) :=
 /-- In `Cell<Item>`, the constructor and its argument can come from
     different files. Keep each type's scope when forwarding the expression. -/
 private def fixedName (site : Origin) (args : Captured) (text : String) : Option Fixed :=
-  let lookup := fun (name : String) => fixedPath site args (leadingName name) name
+  let lookup := fun (name : String) =>
+    match args[name]? with
+    | some value => value
+    | none => fixedPath site args (leadingName name) name
   if !text.contains '[' && !text.contains '<' then lookup text else
   let known := args.toList.filterMap fun (key,value) => value.map fun a => (key,a.text)
   let quoted := text.contains '`'
@@ -762,7 +765,8 @@ private abbrev ColumnScope := Keys × List Frame.Family × Keys
 /-- Assign each column its own slot. An inner selector is read using
     the preceding columns, before its new names enter scope. -/
 private def indexColumns (loops : List Frame.Family) (marks prior : Keys) (column : String → String)
-    (aliases : Keys → Keys) (display : String → String) : ColumnScope := Id.run do
+    (aliases : Keys → Keys) (display : String → String)
+    (same : List (String × String) := []) : ColumnScope := Id.run do
   let mut marks := marks
   let mut prior := prior
   let mut names : Keys := {}
@@ -781,6 +785,10 @@ private def indexColumns (loops : List Frame.Family) (marks prior : Keys) (colum
       let key := column k
       marks := marks.insert key slot
       prior := prior.insert key slot
+      for (binder,operand) in same do
+        if binder == key then
+          marks := marks.insert operand slot
+          prior := prior.insert operand slot
       cols := cols.push slot
     indexed := {l with rows,names := cols} :: indexed
   return (aliases marks,indexed,names)
@@ -792,13 +800,13 @@ private def inputKeys (f : Frame.DeclarationFamily) (known : Captured) :=
 /-- Resolve aliases before an inner column can hide their spelling.
     Procedure families interpolate inputs first. Statement fragments
     prepare their private local keys at that same point. -/
-private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loops : List Frame.Family) :
-    Option ColumnScope := do
+private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loops : List Frame.Family)
+    (same : List (String × String) := []) : Option ColumnScope := do
   let names := known.keys ++ loops.flatMap (·.names.toList)
-  guard (names.any fun n => n.front == '{' || n.front == '`')
+  guard (!same.isEmpty || names.any fun n => n.front == '{' || n.front == '`')
   let keys := Std.HashSet.ofList names
   let role := Frame.Family.roleKey
-  guard (!Vive.allDistinct (keys.toList.map role))
+  guard (!same.isEmpty || !Vive.allDistinct (keys.toList.map role))
   let raw := inputKeys f known
   let aliases := fun (visible : Keys) =>
     raw.fold (init := visible) fun words key _ =>
@@ -816,7 +824,7 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loop
     if key.front == '{' then ((input? raw key).map marker).getD key else key
   let marks := known.map fun k _ =>
     if keys.contains (marker k) || keys.contains (marker (role k)) then k else marker k
-  return indexColumns loops marks marks column aliases id
+  return indexColumns loops marks marks column aliases id same
 
 /-- Calls in one scope share the same columns even when they consume
     different operands. Keep the lazy traversal outside the call loop. -/
@@ -846,6 +854,100 @@ private def operandRows (known : Captured) (loops : List Frame.Family) (call : N
   let selected := call.row?.map (·.2)
   (supplied,rows.filterMap fun (name,words) =>
     if name == selected then some (args.zipWith place words) else none)
+
+/-- In an expression a selector can name a root or an explicit
+    member. Unmarked member names are literal. -/
+private def operandNames (text : String) : Array String := Id.run do
+  if Identifier.valid (Frame.Family.roleKey text) true then return #[text]
+  let .ok ts := lex "" text 1 | return #[]
+  let ts := Frame.rowTemplate ts
+  let mut keys := #[]
+  for i in [:ts.size] do
+    let key := ts[i]!.text
+    if (i == 0 || key.front == '{' || !["::","."].contains ts[i-1]!.text) &&
+        Identifier.valid (Frame.Family.roleKey key) true then keys := keys.push key
+  return keys
+
+/-- If a syntax operand names a column, the caller can give it
+    the same spelling as another operand or a lexical catalog. -/
+private def matchingRows (f : Frame.DeclarationFamily) (known : Captured) (links : Thunk Links)
+    (inputs : Thunk Keys) (indexed : Bool) (loops : List Frame.Family)
+    (requirements : NestedUse → List (Array String) → List (List String))
+    (call : NestedUse) (rows : Array (List Operand)) : Array (List Operand) := Id.run do
+  let only? := match loops with
+    | [l] => if l.names.size == 1 then l.names[0]? else none
+    | _ => none
+  let composed := fun (k : String) => k.contains '{' && !Frame.Family.bracedName k
+  unless loops.any (fun l => l.names.any fun n => (input? known n).isSome || composed n) do return rows
+  let uses := Thunk.mk fun _ => usedInputs call.operands
+  let relevant := fun p =>
+    if omitted p then false else
+    let text := operandText p
+    !only?.any (· == text) && (!p.input.captured ||
+      (!f.parameters.any (fun a => a.input.captured && a.key == text) && uses.get.contains p.key))
+  unless call.operands.any relevant do return rows
+  let lexical := Thunk.mk fun _ => inputKeys f known
+  let syntax_ := if call.enclosing?.isSome then lexical.get else inputs.get
+  let words := call.operands.map fun p => if relevant p then operandNames (operandText p) else #[]
+  let joint := Thunk.mk fun _ => requirements call words
+  let mut used := words.foldl (· ++ ·) #[]
+  let initial := used.size
+  let varies := fun k => (links.get[k]?).any (·.argument)
+  let value := fun k => (argument? known k).elim k (·.text)
+  let mut fixed := []
+  let mut varying : Array ((String × String) × List (String × String)) := #[]
+  let mut remaining := loops.length
+  for l in loops do
+    remaining := remaining - 1
+    let mut active := false
+    for column in l.names do
+      let key? := input? syntax_ column
+      if key?.isNone && (!composed column || f.locals.keys.contains (column.takeWhile (· != '{'))) then continue
+      let key := key?.getD column
+      let pattern := if key?.isSome then value key else bindLiterals known column
+      let braced := column.front == '{' && key.front != '{'
+      for n in used do
+        let name := (input? (if braced then lexical.get else syntax_) n).getD n
+        if name == key then continue
+        let supplied := syntax_.contains name
+        if !supplied && (f.locals.keys.contains name || known.contains name ||
+            loops.any (·.names.contains name)) then continue
+        if braced && (n.front != '{' || supplied && name.front == '{') then continue
+        let pair := if braced then (marker key,n) else (key,name)
+        let open_ := varies key || varies name
+        let term := if supplied then value name else Frame.Family.unbraced name
+        if open_ || key?.isNone && pattern.contains '{' &&
+            (choices pattern fun _ => #[term]).contains term then
+          active := true
+          let signature := (pair.1,if varies name then marker name else term)
+          if let some i := varying.findIdx? (·.1 == signature) then
+            unless varying[i]!.2.contains pair do varying := varying.modify i fun g => (g.1,pair :: g.2)
+          else varying := varying.push (signature,[pair])
+        else if pattern == term then
+          active := true
+          fixed := pair :: fixed
+    -- A later column can also read a matching name in its selector.
+    if remaining > 0 && (active || used.any (rowReads [l])) then
+      for row in l.rows do
+        for cell in row do used := used ++ operandNames cell
+  let read := fun pairs =>
+    let slots? := if indexed then statementRows f known loops pairs else
+      some (indexColumns loops {} {} id id id pairs)
+    (operandRows known loops call slots?).2
+  -- Fixed pairs always share a column. Overrides can make other pairs coincide.
+  let out := if fixed.isEmpty then rows else read fixed
+  if varying.isEmpty then return out
+  if varying.size == 1 then return out ++ read (varying[0]!.2 ++ fixed)
+  let selectors := Thunk.mk fun _ => (used.extract initial used.size).map Frame.Family.roleKey
+  let connected := fun (path : List (String × String)) =>
+    let keys := path.map fun p => Frame.Family.roleKey p.2
+    joint.get.any fun names => keys.all fun name => names.contains name || selectors.get.contains name
+  let mut changes : Array (List (String × String)) := #[]
+  for (signature,pairs) in varying do
+    let together := changes.filter fun path =>
+      path.all (fun p => p.1 != signature.1 && pairs.all (·.2 != p.2)) && connected (pairs ++ path)
+    changes := changes.push pairs ++ together.map (pairs ++ ·)
+  return changes.foldl (fun args path => args ++ read (path ++ fixed)) out
 
 private def memberBody (f : Frame.DeclarationFamily) (b : Review) (known : Captured) (project? : Option Projection) : Reads :=
   let scopes := scopedSelectors {f with statements := false} b known (Thunk.mk fun _ => placeholders f) project?
@@ -1226,6 +1328,75 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let varying := Std.HashSet.ofList ((uses.filter (·.varies)).map fun u => (u.file,u.name))
   return (caller?,uses.map fun u => {u with varies := varying.contains (u.file,u.name)})
 
+private theorem fewerFamilies {available : Std.HashSet Origin} {g : Origin} (h : g ∈ available) :
+    (available.erase g).size < available.size := by
+  rw [Std.HashSet.size_erase,if_pos h]
+  have size := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨_,h⟩
+  simp only [Std.HashSet.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at size
+  omega
+
+private abbrev Dependencies := Std.HashMap String (List String)
+
+private def readsFrom (inputs : Dependencies) :=
+  let names := inputs.map fun k _ => k
+  fun text => (mentions names {} text).toList.flatMap (inputs.getD · [])
+
+private def throughRow (inputs : Dependencies) (l : Frame.Family) :=
+  let read := readsFrom inputs
+  l.names.toList.zipIdx.foldl (init := inputs) fun values (key,i) =>
+    let cells := l.argument?.toList ++ l.rows.toList.filterMap (·[i]?)
+    values.insert key (cells.flatMap read).eraseDups
+
+/-- Independent requirements can use separate rows. Combine names
+    that one annotation, default or downstream call can read together. -/
+private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
+    (available : Std.HashSet Origin) (call : NestedUse) (words : List (Array String)) :
+    List (List String) := Id.run do
+  let f := call.family
+  let mut inputs : Dependencies := {}
+  for (p,row) in call.operands.zip words do
+    let names := if omitted p then readsFrom inputs p.text else row.toList.map Frame.Family.roleKey
+    inputs := inputs.insert p.key (inputs.getD p.key [] ++ names)
+  let read := readsFrom inputs
+  let mut groups := inputs.values
+  for p in call.operands do
+    if let .capture (.value (some ty)) := p.input then groups := read ty.val :: groups
+  let scope := Thunk.mk fun _ =>
+    let given := call.operands.foldl (init := ({} : Captured)) fun m p =>
+      if omitted p then m else m.insert p.key none
+    fixedInputs f b given true
+  let selectors := Thunk.mk fun _ => (scopedSelectors f b scope.get (Thunk.mk fun _ => placeholders f) none).get
+  let mut endRow := 0
+  for j in [:f.body.size] do
+    if j < endRow then continue
+    let (next,source) := Frame.FamilyBody.group f.body j
+    endRow := next
+    unless Frame.FamilyDirective.invokes source.toSubstring do
+      -- A selector or closure heading can constrain several inputs.
+      -- Ordinary value expressions leave their requirements independent.
+      let inlineBody := source.contains '>' && (lex f.file source 1).toOption.any Frame.Logical.hasBodyMarker
+      if !f.statements || inlineBody || Frame.FamilyDirective.starts source.toSubstring.trimLeft "static" ||
+          f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!) then
+        groups := read source :: groups
+      continue
+    let loops := (selectors.get.at? j).elim [] (·.loops)
+    let together := if loops.isEmpty then read else readsFrom (loops.reverse.foldl throughRow inputs)
+    -- A forwarding call can pass many independent inputs. Project
+    -- each requirement back to its operands before combining choices.
+    let ts := ((lex f.file source f.definitionId.2).toOption.map Frame.rowTemplate).getD #[]
+    let parse := nestedUses templates.get f b scope.get (.pure {}) none [] [] fun _ => []
+    if let .ok ((none,[child]),_) := Pass.finish parse {path := f.file,tokens := ts} then
+      if _found : child.family.definitionId ∈ available then
+        let supplied := child.operands.map fun p => if omitted p then #[] else (together (operandText p)).toArray
+        groups := jointInputs b templates (available.erase child.family.definitionId) child supplied ++ groups
+        continue
+    -- A helper selected by the caller can request several roles with `..`.
+    let roles := if ts.any (·.text == "..") then inputs.values.flatten else together source
+    groups := roles :: groups
+  return groups
+termination_by available.size
+decreasing_by exact fewerFamilies _found
+
 private structure Region where
   env : Source.Headers.Scope := {}
   inputs : Captured := {}
@@ -1313,6 +1484,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let branches := symbolic && (passed?.isSome ||
     f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static"))
   let selectors := scopedSelectors rowsOf b local_ identity outer? defs
+  let inputs : Thunk Keys := Thunk.mk fun _ => f.parameters.foldl (init := {}) fun env p =>
+    if p.input.captured then env else env.insert p.key p.key
   let columns := statementScopes f local_ selectors
   let selected : Scopes := if symbolic then {} else selectors.get
   let headerRows := Thunk.mk fun _ =>
@@ -1342,6 +1515,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let mut iterations := false
   let mut unread := []
   let mut stop := 0
+  let mut previous := ""
   for j in [:f.body.size] do
     let k := selected.sites[j]?.getD 0
     if k == regions.size then
@@ -1390,6 +1564,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       unread := j :: settings ++ unread
       unless groups || typed do continue
     let (last,written) := Frame.FamilyBody.group f.body j
+    -- Adjacent identical statement calls impose the same requirements.
+    if j == stop && previous == written then
+      stop := last
+      continue
+    previous := ""
     let interpolated := written.contains '{'
     let text := if !interpolated then written else
       "\n".intercalate ((f.body.extract j last).mapIdx fun i => line (j+i)).toList
@@ -1433,6 +1612,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       -- A procedure binds its statement columns after choosing helpers.
       let procedural := outer?.isNone && fields?.isNone && !f.assembly &&
         !site.any (·.assembly) && (f.statements || site.any (·.body?.isSome))
+      if procedural && f.statements then previous := written
       let dispatch := if !procedural || loops.isEmpty then loops else if f.statements then [] else
         ((site.bind (·.body?)).bind selectors.get.at?).elim [] (·.loops)
       let keys := if procedural && f.statements && interpolated then lexicalTargets.get else early?.elim local_ (·.1)
@@ -1468,7 +1648,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let slots? := if exact || g.assembly || target.row?.isSome then none else
           if enclosing?.isSome then statementRows f local_ loops else
           (columns.get[selectors.get.sites[j]!]?).bind Thunk.get
-        let (local_,rows) := operandRows local_ loops target slots?
+        let (scope,rows) := operandRows local_ loops target slots?
+        let rows := if procedural && !g.assembly && !loops.isEmpty then
+          matchingRows f local_ links inputs slots?.isSome loops
+            (fun call => jointInputs b templates available.get call) target rows else rows
+        let local_ := scope
         let siblings := if g.assembly then selected.catalogs f.body.size true
           else if fields?.isNone || outer?.isSome then [] else selected.catalogs j
         let supply := if g.assembly || outer?.isSome || fields?.isSome then rowArgument b f.definitionId local_ siblings
@@ -1625,12 +1809,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Review)
     headerReads g b roles (needed || g.file != f.file) templates
       (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size
-decreasing_by
-  change (available.get.erase g.definitionId).size < available.get.size
-  rw [Std.HashSet.size_erase,if_pos _found]
-  have h := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨_,_found⟩
-  simp only [Std.HashSet.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at h
-  omega
+decreasing_by exact fewerFamilies _found
 
 /-- The two sources of nominal bindings in `Files.headerScopes`. -/
 private def declaredTypes (files : Source.Files) : Thunk Bool :=

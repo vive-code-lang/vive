@@ -879,16 +879,49 @@ fragment Read(place dst,x:word[key::Width],syntax key)
   static expand slot_{part} in [Right]
     expand Read(dst,x,slot_{part})
 """
+    same_names = """pub fragment Choose(place dst,x,syntax a=Left,syntax b=Left)
+  static for a in [Right]
+    expand Read(dst,x,b)
+"""
+    # Overriding a lets b keep its own catalog. A private call with
+    # both names fixed always supplies the selected row.
+    fixed_names = same_names.replace("pub fragment Choose", "fragment Pick") + """pub fragment Choose(place dst,x)
+  expand Pick(dst,x)
+"""
+    left, right = {"Left"}, {"Right"}
     for body, active in (
-        (widths, "Left"), (widths.replace("[{book}]", "[book]"), "Right"),
-        (forwarded, "Left"), (explicit, "Right"), (explicit.replace("key", "true"), "Right"),
-        (composed, "Right"),
+        (widths, left), (widths.replace("[{book}]", "[book]"), right),
+        (forwarded, left), (explicit, right), (explicit.replace("key", "true"), right),
+        (composed, right), (same_names, left | right), (fixed_names, right),
     ):
         current = read_width + body
         old = capture(current)["templates"]
         for name in ("Left", "Right"):
             changed = current.replace(f"{name} = Width=1", f"{name} = Width=2")
-            assert (capture(changed)["templates"] != old) == (name == active)
+            assert (capture(changed)["templates"] != old) == (name in active)
+    # Each column can independently supply a part of the same u8 input.
+    prices = """codes Left = Width=1 Fee=3 Spare=5
+codes Right = Width=2 Fee=4 Spare=6
+fragment Bill(place dst,n:u8)
+  dst = word(n)
+fragment Relay(place dst,syntax k,syntax m,syntax n=m)
+  static for U in [k]
+    expand Bill(dst,
+      U::{n})
+fragment Forward(place dst,syntax k,syntax m,syntax op=Relay)
+  expand op(..)
+fragment Pick(place dst,syntax a,syntax b,syntax c,syntax d)
+  static for (a,{b}) in [(Right,Fee)]
+    expand Bill(dst,c::{d})
+pub fragment Choose(place dst,syntax book=Left,syntax tag=Width)
+  expand Pick(dst,book,tag,Left,Width)
+"""
+    for current in (prices, prices.replace("Bill(dst,c::{d})", "Forward(dst,c,{d})")):
+        old = capture(current)["templates"]
+        for item in ("Width=1", "Width=2", "Fee=3", "Fee=4", "Spare=5", "Spare=6"):
+            label = item.partition("=")[0]
+            changed = current.replace(item, f"{label}=256")
+            assert (capture(changed)["templates"] != old) == (label != "Spare")
     # The same spelling can read different catalogs on either side of an input.
     scoped_defaults = """codes Book = Fee=7
 codes Price = Fee=4

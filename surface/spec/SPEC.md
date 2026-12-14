@@ -539,6 +539,9 @@ iteration columns. A declaration row around a generated worker can
 supply a fragment name. A row inside that worker can then supply a
 different value for an input type or an applied default. The review
 follows both uses through intervening fragment calls.
+When caller syntax can give a column and an operand the same name,
+the review includes the requirements of the matching row. If one
+input type or default reads several columns, it follows them together.
 Two plain arms with identical requirements can share one entry in
 the enclosing scope. Within each scope the reader keeps identical
 expansion entries once, in order of first use.

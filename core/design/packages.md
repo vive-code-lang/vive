@@ -4365,6 +4365,14 @@ Writing `[book]` selects `Right`. If a helper uses `item` to
 size an array, its expansion shows that catalog’s width.
 A binder such as `slot_{part}` supplies its cell when the operand
 uses the same composed name.
+Different parameters can supply the same column name. With
+`syntax a=Left,syntax b=Left`, a row `static for a in [Right]`
+makes an operand `b` read `Right` by default. A caller that supplies
+`Spare` for `a` leaves `b` bound to `Left`. The review includes both
+widths. If a private call fixes both names to `Left`, only the width
+from `Right` applies. Another column can supply the member in
+`b::{tag}`. Check which catalog and member each expansion passes
+together, especially if the result must fit an input such as `u8`.
 A required input in `..` uses its public role. With
 `` syntax `key`=Left `` and `static for {key} in [Right]`, forwarding
 a required `syntax key` selects `Left`. Passing `{key}` selects `Right`.
