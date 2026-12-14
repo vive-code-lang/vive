@@ -27,6 +27,16 @@ Expect `"status":"ok"` and `"result":3082`. The draft used bytes for a built-in 
 3. Review the unified diff and diagnostics. If the current compiler rejects the proposed package, the reported paths name your source files and the line numbers refer to the proposed text. Unicode separators inside quoted values and comments stay on the same source line. If the command exits successfully, repeat it with `--write` to update the same sources. An unresolved rewrite or a failed check prevents the write. For changes that need human judgment, use the proposed patch as a starting point on a copy of the program.
 4. Run `./vive check FILE` or `./vive test PROJECT`. Exercise both ordinary exits, any trap path and any host calls. Rebuild native bindings and repack compiled dependencies from migrated source.
 
+When a draft file imports a module that only declares types, migrate the caller.
+For example, if `source.vive` uses `import shapes as sh;`, run
+`./vive migrate source.vive`. The patch includes `shapes.vive` even if
+the draft compiler couldn't run that file on its own.
+
+If a script calls `./vive run`, read the JSON `status` as well as the
+process exit code. A failed read through a borrowed view can change from
+`trap` to `err` (exit 0). An out-of-domain record input can now be
+rejected with `S_INPUT` (exit 2) before the call.
+
 A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. Migration recognizes quoted TOML names such as `["package"]` and `'templates'`. Dotted or inline package declarations become a `[package]` section. Inline module arrays become `[[module]]` sections. Example declarations inside multiline metadata strings stay intact. The command preserves Unicode file names and the old loading order when combining file lists. If a base package or named module implicitly loaded a sibling, migration lists it under `[package]` to preserve any exported procedures, nominal types, input groups, named frames or byte layouts. For example, if only the module `reader` imported that file, the sibling’s `sample_flag` keeps its unqualified name beside `reader.main`. If only selected features load the sibling, each gains an entry in its own `sources`. Selecting two of those features together loads the sibling once. Its exports remain optional.
 
 If a public file import would also export `reader.sample_flag`, migration writes a sibling such as `lib_exports.vive`. The manifest selects that file to keep the original package names. The file import still works for other callers.

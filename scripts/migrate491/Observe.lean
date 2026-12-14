@@ -212,6 +212,21 @@ def report (root : String) (libraries : List String) : IO Json := do
     if lexical then
       let view ← IO.ofExcept (fileReport files checked child text child scope)
       reports := (child,view) :: reports
+  -- Brace imports that only declare types may have no stand-alone entry.
+  -- Reuse the names and representations that the importing graph checked.
+  if let some front := frontend? then
+    for u in front.graph.modules[1:] do
+      unless u.parsed.declarations.all (fun d => Surface.Resolve.isType d.value) do continue
+      if front.graph.frames.contains u.parsed.name.text || sdk.any (fun dir => u.path.startsWith (dir ++ "/")) then continue
+      let scope := (bindings files u.path checked u.source u.label exports).1
+      let view ← IO.ofExcept (fileReport files checked u.path u.source u.label scope)
+      let types := front.checked.types
+      let iface : Surface.Driver.Interface := {
+        moduleName := u.parsed.name.text, root := u.parsed, checked := {types,functions := #[]},
+        publicNames := {}, publicTypes := {}}
+      let tree := Json.mkObj [("tree",Surface.SyntaxJson.tree u.parsed), ("frames",.arr #[]),
+        ("checked",← IO.ofExcept iface.inspect), ("terminals",toJson types.resources.toList)]
+      reports := (u.path,view.setObjVal! "migration" tree) :: reports
   return (shared files checked exports).mergeObj <|
     Json.mkObj [("inherited",Json.mkObj inherited),("files",Json.mkObj reports)]
 

@@ -973,6 +973,14 @@ def aliased_values(work, draft, vive):
     denied = subprocess.run([vive, "check", entry], capture_output=True)
     assert denied.returncode and b"Small" in denied.stderr, denied
 
+    native = work / "record_types"
+    archived("surface/tests/records/native", native, ("source.vive", "shapes.vive"))
+    caller = native / "source.vive"
+    assert main(["--write", str(caller)], draft=draft, vive=vive) == 0
+    pair = {"left": 2, "ready": False}
+    actual = run(vive, "run", caller, "--entry", "expand", "--inputs", json.dumps(pair), "17", "255")
+    assert actual["result"] == {"left": pair, "right": {"left": 17, "ready": True}, "stamp": 255}, actual
+
 
 def mixed_packet(work, draft, vive):
     for body in ("policy.vive", "policy-core.vive"):
