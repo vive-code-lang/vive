@@ -2,7 +2,7 @@
 import std.splitmix64 (SplitMix64)
 
 static for collection in [Map, Set]
-  pub frame collection data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word fresh
+  pub frame collection data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
     expose key value
     state capacity key
 
@@ -12,7 +12,6 @@ static for collection in [Map, Set]
 # Stored payload keys are the reversible SplitMix64 finalizer, including zero.
 
 places: word
-arithmetic wrapping
 
 namespace map
   pub proc init(%Map.empty) -> %Map
@@ -30,13 +29,14 @@ namespace map
     static max_groups := 1 << 56
     while key > tmp
       guard group < max_groups
-      group *= 2
-      tmp *= 2
-    tmp = group * 18
+      group *%= 2
+      tmp *%= 2
+    tmp = group *% 18
     alloc data tmp ?
-    mask = group - 1
+    mask = group -% 1
     saved_value = saved_hash = lanes = scan = count = ctrl = tmp = bits = tag = shift = pos = group = hash = value = key = 0
 
+arithmetic wrapping
 places data:owner
 signature Probe edit data, key value mask edit hash group pos shift tag bits tmp ctrl
 namespace map
@@ -92,17 +92,17 @@ namespace map
     data[pos + 1] = value
 
   proc grow cold(%Map)
-    # Rebuild into a second owner. Keep the original map and arguments on refusal.
+    # The vacant old slot holds the rehashed copy until it can replace data.
     static max_mask := (1 << 56) - 1
     guard mask < max_mask
     tmp = (mask + 1) * 36
-    alloc fresh tmp ?
+    alloc old tmp ?
     saved_hash, saved_value = hash, value
     mask = mask * 2 + 1
     on fail
       mask >>= 1
       hash, value = saved_hash, saved_value
-      release(fresh)
+      release(old)
     scan = 0
     while scan <= mask >> 1
       lanes = data[scan * 2]? & 0x8080808080808080
@@ -113,11 +113,11 @@ namespace map
         pos = mask + 1 + scan * 16 + (shift >> 2)
         hash = data[pos]?
         value = data[pos + 1]?
-        invoke place(.., data: fresh)?
+        invoke place(.., data: old)?
         lanes &= lanes - 1
       scan++
     release(data)
-    move fresh data
+    move old data
     hash, value = saved_hash, saved_value
 
   pub proc put(%Map)
