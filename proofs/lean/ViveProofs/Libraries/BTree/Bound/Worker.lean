@@ -17,24 +17,24 @@ include g cut
 include down in
 private theorem header : Route p pol q m x k a l h := by
   intro lower upper c known s
-  obtain ⟨_,b,i,j,ran,decision⟩ := Closest.worker (m:=m) (pol:=pol) (t:=t) g.pick cut lower upper
+  obtain ⟨_,i,next,ran,decision⟩ := Closest.worker (m:=m) (pol:=pol) (t:=t) g.pick cut lower upper
   refine testZero (g.body.site 4) (Nat.lt_trans t.base v.words) rfl
     (fun bad => (Nat.ne_of_gt t.addr_ bad).elim) (fun _ => ?_)
-  refine v.load (g.body.site 5) t.base t.header rfl rfl ?_
-  refine At.clear (g.body.site 6) 13 rfl ?_
-  refine At.clear (g.body.site 7) 14 rfl ?_
-  refine At.clear (g.body.site 8) 15 rfl ?_
-  refine At.call g.closest (g.body.site 9) (fun u => ((u.set 13 (reg i)).set 14 (reg j)).put 15 (Locate.bit b))
-    ran rfl (restore_three rfl) ?_
-  refine At.set (g.body.site 10) i.toUInt64 rfl ?_
-  refine At.set (g.body.site 11) j.toUInt64 rfl ?_
-  refine Resident.Stable.move (g.body.site 12) (val:=.word (Locate.bit b)) rfl ?_
+  refine At.clear (g.body.site 5) 9 rfl ?_
+  refine At.clear (g.body.site 6) 10 rfl ?_
+  refine At.clear (g.body.site 7) 11 rfl ?_
+  refine At.clear (g.body.site 8) 12 rfl ?_
+  refine At.call g.closest (g.body.site 9)
+    (fun s => (((s.set 9 (reg t.count)).set 10 (reg (t.child 0))).set 11 (reg i)).set 12 (reg next))
+    ran rfl (Traversal.restore_four rfl) ?_
+  refine Locate.select (g.body.site 10) x.reverse rfl ?_
+  refine At.bin (g.body.site 11) (Locate.edge x.reverse i) rfl ?_
   exact At.rebase (choose g down decision known) rfl
 
 private theorem route {depth : Nat} (tree : Tree v a l h depth) : Route p pol q m x k a l h := by
   induction tree with
   | leaf t marker empty => exact header g cut (endNode g t marker empty)
-  | branch t _ _ kids ih => exact header g cut (follow g t (fun i lt => (kids i lt).nonzero) ih)
+  | branch t _ _ kids ih => exact header g cut (follow t (fun i lt => (kids i lt).nonzero) ih)
 
 private theorem entry (valid : Valid v) (s : Bank) : PC p pol q m x k 4 (start x v.root 0 s) := by
   rcases valid with empty|⟨_,tree⟩
@@ -42,19 +42,19 @@ private theorem entry (valid : Valid v) (s : Bank) : PC p pol q m x k 4 (start x
     have last := empty.2.2
     have here : x.points k k 0 := by
       simp [Query.points,Query.neighbor,last,show k=0 by omega]
-    refine testZero (g.body.site 4) (i:=v.root) (by rw [empty.1];decide) rfl (fun _ => ?_) (fun ne => (ne empty.1).elim)
-    exact At.rebase (useSaved g here) rfl
+    rw [empty.1]
+    exact finish g here s
   · exact route g cut tree (Nat.zero_le _) cut.1 _ x.initial s
 
 theorem worker (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args x none)) m (x.answer k).isSome (args x (out x k)) m := by
   apply Produces.returns
   let s := slots x none Bank.empty
-  have init : args x none ++ Array.replicate 17 none = packed 22 s := by
-    apply Traversal.initialSlots (n:=5) (args x none) s rfl _ 17
+  have init : args x none ++ Array.replicate 12 none = packed 17 s := by
+    apply Traversal.initialSlots (n:=5) (args x none) s rfl _ 12
     intro i le
     simp [s,slots,Bank.set,Bank.put,Bank.empty,show 0≠i by omega,show 1≠i by omega,show 2≠i by omega,show 3≠i by omega]
-  refine Produces.start g.body (n:=22) (s:=s) ?_ init
+  refine Produces.start g.body (n:=17) (s:=s) ?_ init
   refine At.borrow (g.body.site 0) v.table rfl ?_
   refine At.borrow (g.body.site 1) v.entries rfl ?_
   refine At.write (g.body.site 2) 7 v.root.toUInt64 rfl ?_

@@ -410,13 +410,14 @@ pub opaque record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word read key:K
 
 namespace tree
   arithmetic wrapping
+  # Only the root can be empty. Reserve two words for each level.
   fn path edit nodes:&owner root -> path
-    node, words := root, 0
-    while node != 0
-      count := nodes[node]?
-      if count == 0 break
-      words += 2
-      node = nodes[node + 10]?
+    words := 0
+    if root != 0 && nodes[root] != 0
+      node := root
+      while node != 0
+        words += 2
+        node = nodes[node + 10]?
     owner.new path words ?
 
   # Internal frames hold the node and a relative position from 0 through 8.
@@ -466,35 +467,31 @@ namespace tree
   arithmetic wrapping
   # Return the child edge, the nearest separator and whether it is final.
   # A missing separator has an index outside [0, count).
-  fn closest<K,V> ..Search node count exclusive reverse -> edge candidate, stop:bool
+  # A cut lies between separators. Forward takes the key at the cut and
+  # reverse the one before it. Either missing candidate is outside count.
+  # An inclusive hit and a leaf both end the descent with next = 0.
+  fn bound_step<K,V> ..Search node exclusive reverse -> count child cut next
+    width := nodes[node]?
+    at := node + 10
+    first := nodes[at]?
     pos, hit := 0, 0
-    equal := locate(..)?
-    if equal
-      if exclusive == 0 return pos, pos, true
-      pos += word(reverse == 0)
-    return pos, pos - word(reverse != 0), false
+    if locate(.., count: width)?
+      if exclusive == 0 return width, first, pos + word(reverse != 0), 0
+      if reverse == 0 then pos++
+    below := if first == 0 then 0 else nodes[at + pos]?
+    return width, first, pos, below
 
   # Save the nearest candidate in each ancestor. An inclusive hit can
   # end the descent without opening either child of its separator.
   fn bound_path<K,V> ..Search root exclusive reverse -> path used
-    invoke path .. ?
-    using on fail path
-    depth, node, pos, hit := 0, root, 0, 0
+    using on fail path = path(..)?
+    depth, node := 0, root
     while node != 0
-      count := nodes[node]?
-      at := node + 10
-      child := nodes[at]?
-      if locate(..)?
-        if exclusive == 0
-          push_path .. ?
-          break
-        if reverse == 0
-          pos++
-      candidate := pos - word(reverse != 0)
-      if candidate < count
-        push_path .. candidate ?
-      if child == 0 break
-      node = nodes[at + pos]?
+      invoke bound_step .. ?
+      pos := if reverse == 0 then cut else cut - 1
+      if pos < count
+        push_path .. ?
+      node = next
     used = depth
 
 # Seek to the first key at or past the query in traversal order.
@@ -635,14 +632,11 @@ pub fn btree_bound<K,V> ..Reader edit query, exclusive reverse -> pair
   entries := &tree.entries
   node, candidate := tree.root, 0
   while node != 0
-    count := nodes[node]?
-    edge, pos, stop := tree_closest(nodes, entries, query, node, count, exclusive, reverse)?
+    invoke tree_bound_step(.., needle: query)?
+    pos := cut -% word(reverse != 0)
     if pos < count
       candidate = node +% 1 +% pos
-    if stop break
-    children := node +% 10
-    if nodes[children] == 0 break
-    node = nodes[children +% edge]?
+    node = next
   guard candidate != 0
   slot := nodes[candidate]?
   slots.borrow pair entries slot ?

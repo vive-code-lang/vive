@@ -38,41 +38,36 @@ theorem unchanged (low : i ≤ t.count) (done : rest x.reverse l h = rest x.reve
   unfold Region.space at room ⊢
   omega
 
-private abbrev pushFields (u : Nat) (b : Bank) :=
-  ([6,8,9,12,14,5,u].map fun i => (packed 20 b)[i]!).toArray
-
 include w in
-theorem push (site : q.code[pc]? = some (.step (.call w.push.name [] [6,8,9,12,14,5,u] []) next_ no))
-    (j : Nat) (room : s.used+2 ≤ s.path.size) (fit : s.path.size < UInt64.size)
-    (input : pushFields u b = Push.args s t x.reverse j)
-    (output : pushFields u (save (s.push t x.reverse j) b) = Push.args (s.push t x.reverse j) t x.reverse j)
-    (more : PC p pol q next_ m (save (s.push t x.reverse j) b) P) : PC p pol q pc m b P := by
+theorem push (j : Nat) (room : s.used+2 ≤ s.path.size) (fit : s.path.size < UInt64.size)
+    (input : gatherArgs (packed 15 b) [6,8,9,10,11,5,14] = Push.args s t x.reverse j)
+    (output : gatherArgs (packed 15 (save (s.push t x.reverse j) b)) [6,8,9,10,11,5,14] =
+      Push.args (s.push t x.reverse j) t x.reverse j)
+    (more : PC p pol q 15 m (save (s.push t x.reverse j) b) P) : PC p pol q 14 m b P := by
   obtain ⟨_,ran⟩ := Push.worker (p:=p) (pol:=pol) (m:=m) w.add s t x.reverse j fit room
-  exact At.call w.push site (save (s.push t x.reverse j)) ran input (restore_pair output) more
+  exact At.call w.push (w.body.site 14) (save (s.push t x.reverse j)) ran input (restore_pair output) more
+
+include w end_ in
+theorem finish (pos : PreparedAt x orig s k) (u : Bank) : PC p pol q 3 m (state x 0 s u) P := by
+  refine At.zero (w.body.site 3) 0 rfl (fun _ => ?_) (by simp)
+  exact At.rebase (end_ s pos) rfl
 
 include w end_ in
 theorem leaf (marker : t.child 0 = 0) (stop : ∀ i, i ≤ t.count → t.left i = t.right i) :
     Descend p pol q m x orig k t 1 P := by
-  intro i low match_ s pos slot u
+  intro i low match_ s pos u
   have eq := stop i low
   obtain ⟨left,right⟩ := match_
   have cursor : rest x.reverse (t.left i) (t.right i) = k := by unfold rest; split <;> omega
-  refine testZero (w.body.site 22) (i:=t.child 0) (v.nodes.sized _) rfl (fun _ => ?_) (fun no => (no marker).elim)
-  refine At.jump (w.body.site 23) ?_
-  exact At.rebase (end_ s (cursor ▸ pos.toPreparedAt)) rfl
+  rw [Bound.Closest.below,if_pos marker]
+  exact finish w x end_ (cursor ▸ pos.toPreparedAt) u
 
-include w in
 theorem follow (active : ∀ i, i ≤ t.count → t.child i ≠ 0)
     (more : ∀ i, i ≤ t.count → Route p pol q m x orig k (t.child i) (t.left i) (t.right i) z P) :
     Descend p pol q m x orig k t (z+1) P := by
-  intro i low match_ s ready slot u
-  have first := Nat.zero_le t.count
-  have fit (j : Nat) : t.child j < UInt64.size := v.nodes.sized _
-  refine testZero (w.body.site 22) (fit 0) rfl (fun h => (active 0 first h).elim) (fun _ => ?_)
-  refine At.bin (w.body.site 24) (add (a+10) i) rfl ?_
-  refine v.load (w.body.site 25) (t.links low) (show v.cell _ = t.child i from rfl) rfl rfl ?_
-  refine At.jump (w.body.site 26) ?_
-  exact At.rebase (more _ low match_.1 match_.2 s ready i slot) rfl
+  intro i low match_ s ready u
+  rw [Bound.Closest.below,if_neg (active 0 (Nat.zero_le _))]
+  exact more _ low match_.1 match_.2 s ready u
 
 end Seek
 

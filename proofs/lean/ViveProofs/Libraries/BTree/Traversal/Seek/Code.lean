@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Traversal.Start.Code
-import ViveProofs.Libraries.BTree.Bound.Position
+import ViveProofs.Libraries.BTree.Bound.Closest
 
 namespace ViveProofs.Libraries.BTree
 
@@ -12,54 +12,44 @@ open Resident.Stable (Indices)
 
 namespace Seek
 
-def walkCode (path locate push : String) : List Instr :=
-  [.step (.call path [] [0, 3, 6] []) 1 30,
+def walkCode (path closest push : String) : List Instr :=
+  [.step (.call path [] [0, 3, 6] []) 1 20,
    .step (.set 8 (.lit 0)) 2 2,
    .step (.set 9 (.reg 3)) 3 3,
-   .step (.set 10 (.lit 0)) 4 4,
-   .step (.set 11 (.lit 0)) 5 5,
-   .step (.cmp .eq (.reg 9) (.lit 0)) 27 6,
-   .step (.load 12 0 (.reg 9)) 7 29,
-   .step (.bin .add 13 (.reg 9) (.lit 10)) 8 8,
-   .step (.load 14 0 (.reg 13)) 9 29,
-   .step (.clear 15) 10 10,
-   .step (.call locate [] [0, 1, 2, 9, 12, 10, 11, 15] []) 11 29,
-   .step (.scalar 16 (.wordOfBool 15)) 12 12,
-   .step (.cmp .lt (.lit 0) (.reg 16)) 13 18,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 14 16,
-   .step (.call push [] [6, 8, 9, 12, 14, 5, 10] []) 15 29,
-   .jump 27,
-   .step (.cmp .eq (.reg 5) (.lit 0)) 17 18,
-   .step (.bin .add 10 (.reg 10) (.lit 1)) 18 18,
-   .step (.select .eq 18 (.reg 5) (.lit 0) (.lit 0) (.lit 1)) 19 19,
-   .step (.bin .sub 17 (.reg 10) (.reg 18)) 20 20,
-   .step (.cmp .lt (.reg 17) (.reg 12)) 21 22,
-   .step (.call push [] [6, 8, 9, 12, 14, 5, 17] []) 22 29,
-   .step (.cmp .eq (.reg 14) (.lit 0)) 23 24,
-   .jump 27,
-   .step (.bin .add 19 (.reg 13) (.reg 10)) 25 25,
-   .step (.load 9 0 (.reg 19)) 26 29,
-   .jump 5,
-   .step (.set 7 (.reg 8)) 28 28,
+   .step (.cmp .eq (.reg 9) (.lit 0)) 17 4,
+   .step (.clear 10) 5 5,
+   .step (.clear 11) 6 6,
+   .step (.clear 12) 7 7,
+   .step (.clear 13) 8 8,
+   .step (.call closest [] [0, 1, 2, 9, 4, 5, 10, 11, 12, 13] []) 9 19,
+   .step (.cmp .eq (.reg 5) (.lit 0)) 10 12,
+   .step (.set 14 (.reg 12)) 11 11,
+   .jump 13,
+   .step (.bin .sub 14 (.reg 12) (.lit 1)) 13 13,
+   .step (.cmp .lt (.reg 14) (.reg 10)) 14 15,
+   .step (.call push [] [6, 8, 9, 10, 11, 5, 14] []) 15 19,
+   .step (.set 9 (.reg 13)) 16 16,
+   .jump 3,
+   .step (.set 7 (.reg 8)) 18 18,
    .ret true,
-   .step (.drop 6) 30 30,
+   .step (.drop 6) 20 20,
    .ret false]
 
 structure Walk (p : Checked) (q : CheckedProc) (k : StructuralKeys.Plan) where
   path : Target p
-  locate : Target p
+  closest : Target p
   push : Target p
-  body : Body q (walkCode path.name locate.name push.name) 12
+  body : Body q (walkCode path.name closest.name push.name) 7
   allocate : Body path.proc Path.code 4
-  read : Locate.Layout p locate.proc k
+  read : Bound.Closest.Layout p closest.proc k
   add : Body push.proc Push.code 4
 
 def walk? (p : Checked) (q : CheckedProc) (k : StructuralKeys.Plan) : Option (Walk p q k) := do
   let path ← target p q 0
-  let locate ← target p q 10
+  let closest ← target p q 8
   let push ← target p q 14
-  return ⟨path,locate,push,(← body? q (walkCode path.name locate.name push.name) 12).down,
-    (← body? path.proc Path.code 4).down,← Locate.inspect p locate.proc k,(← body? push.proc Push.code 4).down⟩
+  return ⟨path,closest,push,(← body? q (walkCode path.name closest.name push.name) 7).down,
+    (← body? path.proc Path.code 4).down,← Bound.Closest.inspect p closest.proc k,(← body? push.proc Push.code 4).down⟩
 
 def code (walk side : String) : List Instr :=
   [.step (.borrow 6 0 ⟨true,[0]⟩) 1 1,
@@ -104,12 +94,12 @@ def input {v : Arena} (x : Query v) (u : Bank) :=
   (((pre.put 4 x.exclusive).put 5 x.reverse).set 6 none).set 7 none
 def save (s : Tape) (u : Bank) := (u.set 6 s.path.slot).set 8 (reg s.used)
 def stash (x : Query v) (s : Tape) (u : Bank) := save s (input x u)
-def state {v : Arena} (x : Query v) (a : Nat) (s : Tape) (i : Nat) (slot : UInt64) (u : Bank) :=
-  (((stash x s u).set 9 (reg a)).set 10 (reg i)).put 11 slot
-def midway (x : Query v) (t : Node v a l h) (i : Nat) (s : Tape) (slot : UInt64) (u : Bank) :=
-  (((state x a s i slot u).set 12 (reg t.count)).set 13 (reg (a+10))).set 14 (reg (t.child 0))
+def state (x : Query v) (a : Nat) (s : Tape) (u : Bank) := (stash x s u).set 9 (reg a)
+def midway (x : Query v) (t : Node v a l h) (i next : Nat) (s : Tape) (u : Bank) :=
+  let b := ((state x a s u).set 10 (reg t.count)).set 11 (reg (t.child 0))
+  (b.set 13 (reg next)).set 14 (reg (Locate.candidate x.reverse i))
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 20
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 15
 
 abbrev area {v : Arena} (x : Query v) (orig : Indices) := region v x.reverse orig.size
 
@@ -124,15 +114,15 @@ structure Position (x : Query v) (orig : Indices) (s : Tape) (l h z : Nat) : Pro
   room : Room x orig s l h z
 
 def End (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (x : Query v) (orig : Indices) (k : Nat) (P : Post) :=
-  ∀ s, PreparedAt x orig s k → ∀ u, PC p pol q 27 m (stash x s u) P
+  ∀ s, PreparedAt x orig s k → ∀ u, PC p pol q 17 m (stash x s u) P
 
 def Route (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (x : Query v) (orig : Indices) (k a l h z : Nat) (P : Post) :=
-  l ≤ k → k ≤ h → ∀ s, Position x orig s l h z → ∀ i slot u, PC p pol q 5 m (state x a s i slot u) P
+  l ≤ k → k ≤ h → ∀ s, Position x orig s l h z → ∀ u, PC p pol q 3 m (state x a s u) P
 
 def Descend (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (x : Query v) (orig : Indices) (k : Nat)
     (t : Node v a l h) (z : Nat) (P : Post) :=
-  ∀ i, i ≤ t.count → t.inside_ i k → ∀ s, Position x orig s (t.left i) (t.right i) (z-1) → ∀ slot u,
-    PC p pol q 22 m (midway x t i s slot u) P
+  ∀ i, i ≤ t.count → t.inside_ i k → ∀ s, Position x orig s (t.left i) (t.right i) (z-1) → ∀ u,
+    PC p pol q 3 m (state x (Bound.Closest.below t i) s u) P
 
 end Seek
 

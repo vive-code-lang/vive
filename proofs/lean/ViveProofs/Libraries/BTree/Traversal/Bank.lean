@@ -9,6 +9,15 @@ namespace Traversal
 
 open Resident.Stable (Indices)
 
+theorem restore_four {out : Slots} {args : List Nat} {i j k l n : Nat} {s : Bank} {v w x y : Option Value}
+    (received : gatherArgs (packed n ((((Bank.set s i v).set j w).set k x).set l y)) args = out)
+    (a : i ∈ args := by simp) (b : j ∈ args := by simp) (c : k ∈ args := by simp)
+    (d : l ∈ args := by simp) :
+    Restoration (packed n s) args out (packed n ((((Bank.set s i v).set j w).set k x).set l y)) :=
+  restore_bank received fun p miss => by
+    simp only [Bank.set_away a miss,Bank.set_away b miss,Bank.set_away c miss,
+      Bank.set_away d miss]
+
 theorem initialSlots (xs : Slots) (s : Bank) (pre : xs = packed n s)
     (vacant : ∀ i, n ≤ i → s i = none) (count : Nat) : xs ++ Array.replicate count none = packed (n+count) s := by
   subst xs
