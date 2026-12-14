@@ -439,6 +439,12 @@ reports `collections` in its selection. Each key names a code family,
 static table or record and its value lists the rows in binding order. Each
 collection starts its own index. A leading syntax input supplies the
 scope of the composed name.
+In a declaration family, the report keeps a quoted root literal.
+With `Keys=Alt`,
+`` static for key n in `Keys` `` reports the defining file’s
+`Keys` rows. A column typed `u8<{Keys}>` follows the argument.
+If an outer row supplies the name of an inner loop’s collection,
+the inner selection lists the supplied `collections`.
 A public fragment can supply rows to a catalog declared by its caller.
 When a fragment with syntax or static inputs contains recognizable
 member rows, its entry includes `patterns`, selections and lexical

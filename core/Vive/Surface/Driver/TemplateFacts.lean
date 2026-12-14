@@ -155,11 +155,13 @@ private def choices (key : String) (names : Unit → Array String) : Array Strin
 /-- A leading syntax slot supplies the name's scope as well as its
     text. A literal prefix such as `Tint_` keeps the lexical scope. -/
 private def catalogName (site : Origin) (inputs : Captured) (name : String) : Option Fixed := do
-  if name.front != '{' then return ← fixedName site inputs name
+  if name.front != '{' then
+    let arg ← fixedName site inputs name
+    return {arg with text := Source.labelPath arg.text}
   let root := (name.takeWhile (· != '}')).push '}'
   let key := if inputs.contains root then root else Frame.Family.unbraced root
   let arg ← inputs[key]?.join
-  return {arg with text := name.replace root arg.text}
+  return {arg with text := Source.labelPath (name.replace root arg.text)}
 
 private def catalogNames (b : Review) (fixed : Frame.Substitution.Bindings) (ref : Fixed) (collections := false) :=
   let key := if fixed.isEmpty || !ref.text.contains '{' then ref.text else Frame.Substitution.text ref.text fixed
@@ -191,7 +193,8 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
     let ref? := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2
-    let some family := ref?.map (·.family) <|> (selectedLength? ts i).map (·.1) | continue
+    let root := ts[i]!.text
+    let some family := ref?.map (writtenRoot root ·.family) <|> (selectedLength? ts i).map (·.1) | continue
     let end_ := i+1+ref?.elim 0 (·.extra)
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
     unless family.contains '{' || ref?.any (·.member.contains '{') || field.contains '{' do continue
@@ -199,7 +202,7 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
     let codes := b.books target.site.1
     for catalog in catalogNames b fixed target do
       let some group := codes.group? catalog | continue
-      let name := if target.site.1 == origin.1 || target.text.contains '{' then catalog else family
+      let name := if target.site.1 == origin.1 || target.text.contains '{' then writtenRoot root catalog else family
       let some ref := ref? | do
         out := (#[ts[i]!.toSite.token (name ++ ".len")],Int.ofNat group.members.size) :: out
         continue
@@ -294,7 +297,7 @@ private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
   let scope := fun file =>
     ({codes := b.books file,record? := fun n => ((b.names file).nominals[n]?).bind b.shapes.lookup?} : Frame.Family.Scope)
   let catalog := fun key => do
-    let arg ← fixedName f.definitionId local_ key
+    let arg ← catalogName f.definitionId local_ key
     return (scope arg.site.1,arg.text)
   let catalogs : Catalogs := fun loops input => Id.run do
     let fixed := Std.HashMap.ofList (project?.elim [] (·.fixed))

@@ -93,11 +93,15 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let selector := "static for " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input
   let rows := fun (scope : Frame.Family.Scope) name =>
     (scope.rows name (b.tuple || arity > 1) arity).toOption
+  let forwarded := !g.loops.isEmpty &&
+    let root := input.takeWhile (· != '.')
+    g.loops.any fun loop => loop.names.contains root || loop.names.contains (Frame.Family.unbraced root)
   let rows? := do
+    guard (!forwarded)
     let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption
-    let (scope,name) ← catalog key.text
+    let (scope,name) ← catalog (if input.contains '`' then input else key.text)
     rows scope name
-  let collections := if literal?.isSome || rows?.isSome || !input.contains '{' then [] else
+  let collections := if literal?.isSome || rows?.isSome || (!forwarded && !input.contains '{') then [] else
     (catalogs g.loops input).filterMap fun (scope,name) => (rows scope name).map fun r => (name,r)
   let loop := b.family ((rows? <|> literal?).getD #[])
   -- Each collection starts its own index and keeps its row tuples together.
@@ -215,7 +219,7 @@ private def projectedFields? (source : Array String) (site : Nat) (s : Substring
     if key.contains '{' then
       let role := key.dropWhile (· != '<')
       let name := (Frame.CodeColumns.familyRole ((role.drop 1).dropRight 1)).1
-      if name.contains '{' && !Identifier.valid (Frame.Family.unbraced name) then
+      if name.contains '{' && (keys.contains name || !Identifier.valid (Frame.Family.unbraced name)) then
         deferred := true
         field := field.takeWhile (· != '<') ++ role
     let raw := value?.elim field fun v => field ++ "=" ++ if keys.contains v then "{" ++ v ++ "}" else v
@@ -269,11 +273,15 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
   if groups.size == 1 && groups[0]!.definitions.isEmpty then return {}
   return {groups,sites}
 
+/-- A decoded literal root can coincide with the name of a syntax input. -/
+def writtenRoot (root key : String) :=
+  if root.front == '`' then root ++ key.drop (Source.labelName root).length else key
+
 def selectedLength? (ts : Array Token) (i : Nat) : Option (String × Nat) := do
   guard (ts[i+1]?.any (·.text == "."))
   let (key,n) := Frame.Logical.signatureAt ts i
   guard (key.text.endsWith ".len" && key.text.contains '{')
-  return (key.text.dropRight 4,n)
+  return (writtenRoot ts[i]!.text (key.text.dropRight 4),n)
 
 /-- Keep selectors symbolic through stored roles and signatures.
     `Book::key` is literal. `Book::{key}` substitutes the selected key. -/
@@ -293,7 +301,7 @@ private def symbolicRow (text : String) (bindings : Frame.Substitution.Bindings)
       continue
     let j := i + ref.extra
     let field := if ts[j+1]?.any (·.text == ".") then ts[j+2]? else none
-    let name := namePattern bindings.contains ref.family
+    let name := namePattern bindings.contains (writtenRoot ts[i]!.text ref.family)
     out := out ++ bind ((text.drop end_).take (start-end_)) ++ name ++ "::" ++ ref.member ++
       field.elim "" (fun t => "." ++ t.text)
     end_ := (field.getD ts[j]!).endColumn-1

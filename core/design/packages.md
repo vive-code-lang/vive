@@ -4186,6 +4186,10 @@ available code families, static tables or records and their rows
 under `collections`. A declaration with `..Tint_{shade}:u8` lists
 the selected labels under `fieldGroups`. Reordering those labels
 changes which field a positional argument initializes.
+In a declaration family with `Keys=Alt`, the size in
+`` data:u8[`Keys`::Count] `` still comes from the private `Keys`.
+The report preserves that choice when other parts of the heading
+use interpolation.
 The family or contributing fragment reports selected byte literals
 under `byteSplices`. Changing a private cell used in `(Ink::Start.text)`
 can duplicate another generated lookup key even if its length stays

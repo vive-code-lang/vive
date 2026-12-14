@@ -704,6 +704,19 @@ pub family Make name
     old = capture(record)["templates"]
     assert capture(record.replace("x y:u8", "y x:u8"))["templates"] != old
     assert capture(record.replace("x y:u8", "x y:word"))["templates"] == old
+    # A quoted collection keeps its literal root through interpolation.
+    shadowed = "codes Keys = Key=3\ncodes Alt = Key=4\npub family Make name Keys=Alt\n"
+    for decl in (
+        "  static for tag i in `Keys`\n    pub fn {tag}():word => i\n",
+        "  static for book in [`Keys`]\n    static for tag i in book\n      pub fn {tag}():word => i\n",
+        "  pub record {name} data:u8[`Keys`::Key] derive copy forget\n",
+    ):
+        recipe = shadowed + decl
+        old = capture(recipe)["templates"]
+        assert capture(recipe.replace("Key=3", "Key=5"))["templates"] != old
+        assert capture(recipe.replace("Key=4", "Key=5"))["templates"] == old
+    marked = shadowed.replace("Keys=Alt", "{Keys}=Alt") + "  pub codes name columns n:u8<{Keys}>\n    One Key\n"
+    assert capture(marked.replace("Key=4", "Key=5"))["templates"] != capture(marked)["templates"]
     selected = """codes Keys = A B
 pub family Make name enabled=1
   static if enabled == 1
