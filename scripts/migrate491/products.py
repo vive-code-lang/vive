@@ -36,7 +36,10 @@ def declarations(src, kinds=PRODUCTS):
     skipped = {}
     skipped_ends = set()
     for line, (word, (column, hidden)) in src.trace("inactive_data"):
-        if word == "end":
+        if word == "ambiguous":
+            if line not in headers:
+                raise ValueError(f"{src.path}:{line}: migrate a caller that selects this data declaration")
+        elif word == "end":
             skipped_ends.add(line)
         elif word == "boundary":
             skipped[line] = None

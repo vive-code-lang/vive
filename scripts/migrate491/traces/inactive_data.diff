@@ -1,25 +1,86 @@
+--- a/core/Vive/Surface/Frame/Family/Header.lean
++++ b/core/Vive/Surface/Frame/Family/Header.lean
+@@ -165,8 +165,9 @@
+-def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
++def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) (firstOnly := false) : Parse (Array (Array String)) := do
+   let first ← peek
+   let width := rangeWidth scope (← get)
+   unless first.text == ".." || explicitRange first (← peekAt width) do return ← table scope tuple arity
+   let lo ← if first.text == ".." then pure 0 else rangeBound scope "start"
+   let dots ← take
+   unless arity == 1 do syntaxError dots "a static range binds one name"
+-  return rangeRows lo (← rangeBound scope "limit")
++  let hi ← rangeBound scope "limit"
++  return rangeRows lo (if firstOnly then min hi (lo+1) else hi)
 --- a/core/Vive/Surface/Frame/Family/Instances.lean
 +++ b/core/Vive/Surface/Frame/Family/Instances.lean
-@@ -72,3 +72,81 @@
+@@ -72,3 +72,127 @@
 +private structure StoredRows where
 +  sample : Substitution.Bindings
-+  find? : (Substitution.Bindings → Option Substitution.Bindings) → Option Substitution.Bindings
++  root : Substitution.Bindings
++  steps : List (Substitution.Bindings → Array Substitution.Bindings) := []
++  unresolved : Bool := false
 +
-+/-- Visit combinations only until an enclosing arm has a representative.
-+    Keep the ambient arguments when no stored row enters that arm. -/
-+private def StoredRows.select (outer : StoredRows) (inner : Substitution.Bindings → Array Substitution.Bindings) :
-+    StoredRows :=
-+  let find := fun visit => outer.find? fun row => (inner row).findSome? visit
-+  match find some with
-+  | some row => ⟨row,find⟩
-+  | none => outer
++/-- Each inner selector sees the bindings chosen at its outer selectors. -/
++private def StoredRows.find? (s : StoredRows) (visit : Substitution.Bindings → Option α) :=
++  (s.steps.foldl (fun test step row => (step row).findSome? test) visit) s.root
++
++private def StoredRows.select (outer : StoredRows) (inner : Substitution.Bindings → Array Substitution.Bindings)
++    (missing : Substitution.Bindings → Substitution.Bindings := id) : StoredRows :=
++  let rows := {outer with steps := inner :: outer.steps}
++  match rows.find? some with
++  | some row => {rows with sample := row}
++  | none =>
++    {outer with sample := missing outer.sample, steps := (fun e => #[missing e]) :: outer.steps, unresolved := true}
++
++private abbrev DataEdge := Nat × String × Nat × Bool
++
++private def inactiveEdge? (row : ExpandedRow) : Option DataEdge := do
++  let text := row.text.toSubstring.trimLeft
++  let key := (Source.RowHead.after? text "private").getD text
++  let kind := if Source.RowHead.begins key ["table"] then "table"
++              else if Source.RowHead.begins key ["frame"] then "frame"
++              else if Source.codeEnd text then "end"
++              else if Source.procedureRow false text || Source.codeGroup text then "boundary" else ""
++  guard (!kind.isEmpty)
++  return (row.origin.number,kind,row.origin.column ((row.text.extract 0 key.startPos).length+1),key.startPos != text.startPos)
++
++/-- A skipped range can change which stored row participates. Look for the
++    header, body and closing row of one declaration under one set of bindings. -/
++private def Writer.dataPair? (w : Writer) (body : FamilyBody) (j depth : Nat)
++    (env : Substitution.Bindings) : Option (Nat × DataEdge × DataEdge) := do
++  let start ← (body.expandRow w.path j env).toOption.bind inactiveEdge?
++  guard (start.2.1 == "table" || start.2.1 == "frame")
++  let mut result := none
++  for k in [j+1:body.rows.size] do
++    let raw := body.rows[k]!
++    if w.mask (body.first+k+1) || !FamilyBody.content raw then continue
++    if FamilyBody.padding raw < depth || (FamilyDirective.control? raw.toSubstring.trimLeft).isSome then break
++    let row ← (body.expandRow w.path k env).toOption
++    if result.isSome then
++      let word :: _ :: _ := Source.lineTokens row.text.toSubstring | none
++      guard (Source.Headers.declarationWord word || Source.Bodies.logicalHead row.text.toSubstring.trimLeft)
++      break
++    if let some edge := inactiveEdge? row then
++      if edge.2.1 != "end" then break
++      result := some (k,start,edge)
++    else
++      let clause := match Source.lineTokens row.text.toSubstring with
++        | "state" :: _ :: _ | "expose" :: _ => true
++        | _ => false
++      guard (clause == (start.2.1 == "frame"))
++  result
++
++private def Writer.mark (w : Writer) (edge : DataEdge) : Except String Unit := do
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "inactive_data",.str w.path,Lean.toJson edge]).compress)
++  pure ()
 +
 +/-- Locate delimiters in a skipped predicate arm. Nested predicates choose
 +    representative stored rows for each arm. Never unroll an inactive range. -/
 +def Writer.observeInactive (w : Writer) (body : FamilyBody) (env : Substitution.Bindings) :
 +    Except String Unit := do
 +  let reader := {w with invocations := []}
-+  let ambient : StoredRows := ⟨env,fun visit => visit env⟩
++  let ambient : StoredRows := {sample := env, root := env}
 +  let mut scopes : List (Nat × StoredRows × Option (Thunk StoredRows)) := []
 +  let mut resume := 0
 +  for j in [:body.rows.size] do
@@ -38,14 +99,14 @@
 +      let .ok (ts,stop) := StaticBlock.header w.path body.rows j | continue
 +      resume := stop
 +      let .ok (b,c) := Pass.finish (Family.loopHead true false) {path:=w.path,tokens:=rowTemplate ts} | continue
-+      let bound := choices.select fun parent => Id.run do
++      let mask := fun (e : Substitution.Bindings) => b.names.foldl (fun vs key => vs.insert key "_") e
++      let bound := choices.select (missing := mask) fun parent => Id.run do
 +        let cursor := {c with tokens:=FamilyDirective.selectionTokens parent c.tokens c.pos}
 +        let view := {Family.Scope.inRows w.codes parent with migrationOrigin? := some body.first}
-+        if let .ok (rows,_) := Pass.finish (Family.table (some view) b.tuple b.fields.size) cursor then
-+          if !rows.isEmpty then
-+            let f := b.family rows
-+            return f.rows.map fun row => parent.insertMany (Substitution.columns f.names row)
-+        return #[b.names.foldl (fun vs key => vs.insert key "_") parent]
++        if let .ok (rows,_) := Pass.finish (Family.selection (some view) b.tuple b.fields.size true) cursor then
++          let f := b.family rows
++          return f.rows.map fun row => parent.insertMany (Substitution.columns f.names row)
++        return #[mask parent]
 +      scopes := (depth,bound,none)::scopes
 +      continue
 +    | some "let" =>
@@ -66,23 +127,22 @@
 +      if let some (_,_,some other) := previous then scopes := (depth,other.get,none)::scopes
 +      continue
 +    | _ => pure ()
-+    let .ok row := body.expandRow w.path j choices.sample | continue
-+    let text := row.text.toSubstring.trimLeft
-+    let key := (Source.RowHead.after? text "private").getD text
-+    let kind := if Source.RowHead.begins key ["table"] then "table"
-+                else if Source.RowHead.begins key ["frame"] then "frame"
-+                else if Source.codeEnd text then "end"
-+                else if Source.procedureRow false text || Source.codeGroup text then "boundary" else ""
-+    if !kind.isEmpty then
-+      let col := row.origin.column ((row.text.extract 0 key.startPos).length+1)
-+      let data := Lean.toJson (row.origin.number,kind,col,key.startPos != text.startPos)
-+      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "inactive_data",.str w.path,data]).compress)
-+      pure ()
++    if choices.unresolved then
++      let pair := w.dataPair? body j depth
++      if let some (k,start,stop) := choices.find? pair then
++        let other := choices.find? fun e => (pair e).filter (· != (k,start,stop))
++        if other.isSome then w.mark (start.1,"ambiguous",start.2.2)
++        else
++          w.mark start
++          w.mark stop
++        resume := k+1
++        continue
++    if let some edge := (body.expandRow w.path j choices.sample).toOption.bind inactiveEdge? then w.mark edge
 +
  mutual
    def selections (w : Writer)
        (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
-@@ -97,6 +175,7 @@
+@@ -97,6 +221,7 @@
      | some (first, .rows f test) =>
        let sub ← nested w.path body lines first f
        w.check sub.body

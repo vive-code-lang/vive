@@ -17,8 +17,8 @@ static for enabled verb schema done in [1 table columns end]
     {done}
   static else
     static for flag open close in Markers
-      static for proc in [2]
-        static if flag
+      static for proc in 0 .. 3
+        static if flag * proc == 2
           {open} limits
             columns count:u8 aux:u8
           proc 11

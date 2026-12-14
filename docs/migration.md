@@ -362,10 +362,13 @@ to keep their positions without assigning a type. When a family supplies
 a frame or [literal table](../tests/migration/numeric_tables.vive491)
 delimiter, migrate a caller that instantiates it. Migration follows the expanded
 delimiters, so a parameter named `proc` or `end` can supply a table cell.
-In a skipped branch, the tool uses the enclosing arguments and searches
-stored rows for one that satisfies the nested predicates. It leaves
-inactive ranges unexpanded. If a known header's closing row is ambiguous,
-the tool asks for a caller and leaves the files untouched.
+In a skipped branch, migration tests the enclosing arguments, stored rows
+and the first element of each nonempty range against the nested predicates.
+If the predicates leave the choice of row unresolved, migration looks for
+both delimiters under one set of bindings. If the declaration kind or
+closing line is ambiguous, the tool leaves the files untouched. Supply a
+caller that selects the branch.
+
 Keep `end` on a raw procedure or assembly block. In this
 [generated layout](../tests/migration/inherited_frame.vive491),
 the [worker](../tests/migration/inherited_worker.vive491) now imports

@@ -1337,6 +1337,18 @@ def check(draft, vive):
                 other = path.with_name("other.vive")
                 other.write_text(path.read_text().replace("[1 table columns end]", "[0 table columns end]"))
                 assert run(vive, "run", other, "--entry", "main")["result"] == 404
+                # Hidden's u8 is a vacant frame field in one call and a table width in another.
+                source = ("family Data mode\n  static if mode\n"
+                          "    static for (i, kind, value) in [(1, frame, expose), (2, table, 7)]\n"
+                          "      static if mode == i\n        {kind} Hidden u8\n          value\n        end\n"
+                          "instantiate Data 0\nfn main():word => 42\n")
+                other.write_text(source)
+                assert run(old, "run", other, "--entry", "main")["value"] == 42
+                assert main(["--write", str(other)], draft=draft, vive=vive)
+                assert other.read_text() == source
+                other.write_text(source.replace("Data 0", "Data 2").replace("=> 42", "=> word(Hidden[0])"))
+                assert not main(["--write", str(other)], draft=draft, vive=vive)
+                assert run(vive, "run", other, "--entry", "main")["result"] == 7
             if name == "selected_cells":
                 fresh = path.with_name("extra.vive")
                 fresh.write_text('import "fee_columns.vive" (Quotes)\n'
