@@ -63,7 +63,7 @@ def support (ds : List String) : Support :=
 
 /-- Declarations and cleanup helpers start at depth zero. References use every line. -/
 private def readHeaders (ds : List String) : Support :=
-  let blocks := ds.map (·.splitOn "\n")
+  let blocks := ds.map (Source.splitFields · '\n')
   let starts := blocks.flatMap fun lines => Declarations.topLevel lines
   let reg := starts.filterMap Declarations.declaration?
   ⟨reg, blocks.flatMap referencesIn, starts.filterMap (Cleanup.definition? reg)⟩

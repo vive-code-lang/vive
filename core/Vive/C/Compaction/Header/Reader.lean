@@ -85,7 +85,7 @@ def Library.expected : Library := ⟨⟨.len,.read⟩,⟨.count,.start,.stride,.
 structure Checked (header : String) where
   parsed : read header = some .expected
   storage : Resources.Header.Checked header
-  view : C.Slice.fields <:+: (header.splitOn "\n").map String.trim
+  view : C.Slice.fields <:+: C.Resources.Header.trimmed header
 
 def inspect? (header : String) : Option (Checked header) := do
   let storage ← Resources.Header.inspect? header

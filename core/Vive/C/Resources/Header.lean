@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Storage
 import Vive.C.Reader
+import Vive.Source.Delimited
 
 /-! The native storage descriptor layouts and the parsed free helpers.
 A release hook receives the original allocation pointer. The
@@ -14,9 +15,11 @@ def signature : Kind → List String
   | .slots => ["typedef struct vv_slots {","void *data;","unsigned char *used;","size_t len, cap;","} vv_slots;"]
   | .compact => ["typedef struct {","vv_buffer storage;","size_t kept;","size_t read;","} vv_compact;"]
 
+abbrev trimmed (header : String) := (Source.splitFields header '\n').map String.trim
+
 /-- Compare the target layout fields in declaration order, ignoring indentation. -/
 def defined (header : String) (kind : Kind) :=
-  List.IsInfix (signature kind) ((header.splitOn "\n").map String.trim)
+  signature kind <:+: trimmed header
 
 private def search (part : List String) : List String → Bool
   | [] => false
@@ -32,8 +35,8 @@ private theorem present (part : List String) (xs : List String) (h : search part
       exact ⟨x :: a,b,rfl⟩
 
 def layout? (header : String) (fields : List String) :
-    Option (PLift (fields <:+: (header.splitOn "\n").map String.trim)) :=
-  let lines := (header.splitOn "\n").map String.trim
+    Option (PLift (fields <:+: trimmed header)) :=
+  let lines := trimmed header
   if h : search fields lines then some ⟨present fields lines h⟩ else none
 
 inductive Op where
@@ -90,7 +93,7 @@ structure Checked (header : String) : Type where
   layout : ∀ k, defined header k
 
 def inspect? (header : String) : Option (Checked header) :=
-  let lines := (header.splitOn "\n").map String.trim
+  let lines := trimmed header
   let found k := search (signature k) lines
   if h : read header = some .expected ∧ found .buffer ∧ found .slots ∧ found .compact then
     some ⟨h.1,fun k => present _ _ (by

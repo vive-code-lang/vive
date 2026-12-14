@@ -53,7 +53,7 @@ private def entries (read : List String → Option α) : List String → List α
   | s::ss => (read (s::ss)).toList ++ entries read ss
 
 def layout (ds : List String) : Layout :=
-  let blocks := ds.map (·.splitOn "\n")
+  let blocks := ds.map (Source.splitFields · '\n')
   let leading := (blocks.flatMap Objects.Declarations.readHeader).filterMap fun d =>
     match d.form with
     | .record _ (f::_) => if f.type_ == "uint64_t" then some (d.name,f.name) else none

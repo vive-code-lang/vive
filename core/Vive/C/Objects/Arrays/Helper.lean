@@ -30,7 +30,7 @@ def expected : Body :=
   ⟨.orElse (.binary .gt start len) (.binary .gt count (.binary .sub len start)),
     count,.binary .mul start (var "stride"),count⟩
 
-abbrev declared (header : String) := C.Slice.fields <:+: (header.splitOn "\n").map String.trim
+abbrev declared (header : String) := C.Slice.fields <:+: C.Resources.Header.trimmed header
 
 def checked (header : String) := (C.Slice.layout? header).isSome && parse header == some expected
 
