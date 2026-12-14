@@ -955,7 +955,7 @@ pub family Build name
             request('run', **call)
 
     def test_an_explicit_label_and_field_can_replace_private_catalog_defaults(self):
-        source = """codes Shape columns cells spare:u8
+        source = """codes Shape columns cells mask:u8
   First 2 1
   Second 3 2
 pub family Build name label=Second col=cells
@@ -963,7 +963,7 @@ pub family Build name label=Second col=cells
 """
         args = dict(path='root.vive', files={'data.vive': source})
         query = dict(args, source='pub import data (Build)')
-        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc First spare\n'
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc First `mask`\n'
                     'pub fn answer():word => calc([300])?\n')
         before = request('api', **query)['fingerprint']
         source = source.replace('pub fn {name}(v:word[Shape::{label}.{col}])',

@@ -97,7 +97,7 @@ theorem column_owner {cs : Codes} {owner field : String} {col : ColumnName}
     (hit : CodeRead.suffix? cs owner field = some (.column col)) (c : Cursor) (s : Site) :
     let base := c.placeExpr (col.token s)
     ∃ g, cs.group? owner = some g ∧
-      (tableBase? base).map (fun (root,f) => (root.text,f)) = some (g.family,some field) ∧
+      (tableBase? base).map (fun (root,f) => (root.text,f)) = some (g.family,some (labelName field)) ∧
       Expressions.placePath base = none := by
   unfold CodeRead.suffix? at hit
   split at hit

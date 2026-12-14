@@ -754,10 +754,10 @@ pub fn caller(input) -> ordinal selected both
   bits := Signal::mask.mask | Attr::Red.mask
   static for item in [Read]
     bits |= Signal::{item}.mask
-  return Signal::mask, bits, Attr.mask[Attr::Red] ^ row.mask
+  return Signal::mask, bits, (Attr.mask[Attr::Red] +% Attr::Red.`mask`) ^ row.mask
 """
         fn = self.export(source, [WORD])
-        assert observe(fn, 14) == (63, 2**63 + 5, 19 ^ 14)
+        assert observe(fn, 14) == (63, 2**63 + 5, 38 ^ 14)
         self.check_framed()
         file = self.source
         self.assert_rejected([NATIVE, "export", file, "Attr.mask", "vive_mask"], "private procedure")

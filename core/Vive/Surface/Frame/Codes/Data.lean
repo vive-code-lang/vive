@@ -69,7 +69,6 @@ instance : Inhabited CodeGroup := ⟨{family := "", byName := {}, members := #[]
 /-- Match a declared field on its owning family. Numeric and byte
     columns both have canonical table names, also in imported headers. -/
 def CodeGroup.column? (group : CodeGroup) (field : String) : Option ColumnName := do
-  guard (field != "mask")
   let fields ← group.columns.get.val.toOption
   guard (fields.any (·.1.field == field))
   return ⟨group.family,field⟩

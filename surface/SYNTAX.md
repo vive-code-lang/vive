@@ -2185,6 +2185,17 @@ To test a single bit, write `flags & Event::Stop.mask != 0`. Here `Stop`
 has code 7, so its mask is 128. Within a selection of `Event`,
 `::Stop.mask` means the same thing. Codes 0 through 63 have masks.
 
+Quote a column name to select the declared field, even when its name
+is `mask`. Here `Ready` has code 0, so its bit contributes 1 and its
+column contributes 41. The result is 42.
+
+<!-- vive:check -->
+```vive
+codes Mode columns mask:word
+  Ready 41
+pub fn read():word => Mode::Ready.mask +% Mode::Ready.`mask`
+```
+
 `maskof(Event, Resume, Stop: finished)` always sets the Resume bit.
 It also sets the Stop bit if `finished` is true. Conditions run once,
 from left to right, even when a member repeats. In `Stop: Stop`,

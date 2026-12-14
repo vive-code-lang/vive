@@ -494,7 +494,7 @@ range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-t
 dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 (* A name in a fixed dimension must resolve to a static value. *)
-dimension-atom = INT | name-part | code-value, [ ".", code-name ] | catalog-name, ".", "len" | "(", dimension, ")" ;
+dimension-atom = INT | name-part | code-value, [ ".", name-part ] | catalog-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
 place-type-base = integer-type | range-type | object-view | "array", "<", place-type, ",", dimension, ">"

@@ -111,7 +111,7 @@ inductive CodeRead where
 
 def CodeRead.suffix? (codes : Codes) (family field : String) : Option CodeRead :=
   if field == "mask" then some .mask
-  else (codes.group? family).bind fun g => (g.column? field).map .column
+  else (codes.group? family).bind fun g => (g.column? (Source.labelName field)).map .column
 
 structure CodeLabel where
   family : String

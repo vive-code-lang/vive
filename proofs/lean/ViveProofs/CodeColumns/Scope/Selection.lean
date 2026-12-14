@@ -152,7 +152,6 @@ theorem readRow_index (g : CodeGroup) (found : g.attributes = some attrs)
 theorem member_field (g : CodeGroup) (field : String) (found : g.attributes = some attrs)
     (read : readAttributes attrs = .ok d) :
     g.column? field = some target ↔
-      field ≠ "mask" ∧
       (∃ fields, columns d id = .ok fields ∧ ∃ j, ∃ h : j < fields.size, fields[j].field = field) ∧
       ⟨g.family,field⟩ = target := by
   unfold CodeGroup.column?

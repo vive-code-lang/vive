@@ -240,7 +240,9 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
       let members := choices (Source.labelName (bound fixed ref.member)) fun _ => group.members.map (·.1)
       let fields := choices (bound fixed field) fun _ =>
         let columns := group.columns.get.val.toOption.getD #[]
-        #["mask"] ++ columns.filterMap fun (c,_) => if c.encoding matches .unsigned _ then some c.field else none
+        #["mask"] ++ columns.filterMap fun (c,_) =>
+          if c.encoding matches .unsigned _ then some (if c.field == "mask" then "`mask`" else c.field)
+          else none
       for col in fields do
         let read? := if col.isEmpty then some Frame.CodeRead.ordinal else Frame.CodeRead.suffix? codes catalog col
         let some read := read? | continue

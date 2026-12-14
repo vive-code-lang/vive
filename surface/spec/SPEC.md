@@ -403,7 +403,9 @@ A typed input and a syntax default supplying its type refer to the
 definition’s scope. A `signature` displays the caller’s visible
 spelling. Syntax parameters keep their own names. A template’s
 optional `constants` object maps scalar code reads to their values,
-including masks, column cells and family lengths. The reader follows
+including masks, column cells and family lengths. If a template can
+select either a mask bit or a column of that name, the column key
+quotes the suffix. The reader follows
 parameter defaults, input types, readable worker headings, static
 declaration selectors, initializers and generated code columns.
 These values and the types reached through the declarations contribute
@@ -3118,9 +3120,10 @@ A named member supplies its index to a declared column of its own family.
 `Action::Begin.cost` reads `Action.cost[Action::Begin]` and yields 40.
 The same rule applies to floating-point and byte columns. A member's
 family identifies the column even if a local place shares that family's
-name. The
-`Family::Member.mask` form denotes the member's bit mask. Use `Family.mask[index]`
-for a column called `mask`.
+name. A quoted suffix selects a declared column.
+`Family::Member.mask` denotes the member's bit mask.
+`` Family::Member.`mask` `` reads the column named `mask` at that member.
+Use `Family.mask[index]` when the index is a value.
 
 An attributed row can start with a nonempty parenthesized group of names.
 Both the name list and a parenthesized byte cell can span lines.
