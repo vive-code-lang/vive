@@ -143,19 +143,9 @@ private theorem retained_known (h : Closed g.parents old) :
 
 private theorem included : Subset bits (close ps bits) := fun _ h => BitClosure.close_iff.mpr (.root h)
 
-/-- Paths from retained bits stay in the known set. Other paths can
-    start in the remainder, including paths that reach a known bit. -/
 private theorem Known.reuse (h : Known ps seed bits) :
-    bits ||| close ps (without seed bits) = close ps seed := by
-  apply Subset.eq
-  · have rest : Subset (without seed bits) seed := fun _ hit => ((without_iff ..).mp hit).1
-    simpa using (h.1.trans (included (ps := ps))).union (BitClosure.monotone (ps := ps) rest)
-  apply BitClosure.least _ (h.2.union closed_close)
-  intro i hit
-  simp only [Nat.testBit_or,Bool.or_eq_true]
-  by_cases k : bits.testBit i
-  · exact .inl k
-  exact .inr (included _ ((without_iff ..).mpr ⟨hit,k⟩))
+    Vive.Analysis.BitClosure.walk ps ⟨seed,seed ^^^ bits⟩ = close ps seed :=
+  (BitClosure.resume h.1 h.2).choose_spec.choose_spec.1.result
 
 private theorem agrees (live_ : ∀ j : Nat, Closed g.parents a[j]!) :
     g.advance pc a = g.step pc a := by
@@ -317,8 +307,7 @@ private theorem inner (ok : Ready g slots) (pc_ : v.input < g.code.size)
   have t : BitClosure.tests g.parents ys = tests g slots v := c.cost valid _
   exact ⟨ys,run,c,p,t,p ▸ width,t ▸ links⟩
 
-/-- Starting the parent walk on a subset of the demand can revisit a
-    retained bit, but it never charges a child twice or reaches new bits. -/
+/-- Closing a subset from scratch cannot exceed the full traversal cost. -/
 theorem Inner.remainder (h : Inner g slots v ys) (sub : Subset seed (g.demand v.input v.state)) :
     ∃ zs, BitClosure.Run g.parents ⟨seed,seed⟩ zs (close g.parents seed) ∧
       zs.length ≤ pops g slots v ∧ BitClosure.tests g.parents zs ≤ tests g slots v := by
@@ -332,6 +321,25 @@ theorem Inner.remainder (h : Inner g slots v ys) (sub : Subset seed (g.demand v.
   rw [← h.cost]
   exact bound _
 
+/-- The counts of reused and newly visited slots and links add up
+    to the counts of a full traversal. -/
+theorem Inner.resume (h : Inner g slots v ys) (sub : Subset known (g.demand v.input v.state))
+    (closed : ∀ i, known.testBit i → ∀ j ∈ g.parents.neighbors i, known.testBit j) :
+    let seed := g.demand v.input v.state
+    ∃ zs done, BitClosure.Run g.parents ⟨seed,seed ^^^ known⟩ zs (g.step v.input v.state) ∧
+      BitClosure.Census g.parents known done known ∧
+      zs.length + done.length = pops g slots v ∧
+      BitClosure.tests g.parents zs + BitClosure.tests g.parents done = tests g slots v := by
+  obtain ⟨zs,done,run,c,k⟩ := BitClosure.resume sub closed
+  have both (i) : i ∈ zs.reverse ++ done ↔ i ∈ ys := (c.visited i).trans (h.exact_.visited i).symm
+  have same (price : Nat → Nat) : Worklist.weight price (zs.reverse ++ done) = Worklist.weight price ys :=
+    Nat.le_antisymm (Worklist.within c.once (fun i e _ => (both i).mp e))
+      (Worklist.within h.exact_.once (fun i e _ => (both i).mpr e))
+  refine ⟨zs,done,run,k,?_,?_⟩
+  · simpa [h.length] using same (fun _ => 1)
+  rw [← h.cost]
+  simpa [BitClosure.tests,Worklist.weight_append] using same (fun i => (g.parents.neighbors i).length)
+
 structure Work (g : Problem) (slots : Nat) (xs : List Visit) : Prop where
   traversal : Backward.Certificate g.code.size slots g.reads g.step xs
   closure : ∀ v ∈ xs, ∃ ys, Inner g slots v ys
@@ -341,7 +349,7 @@ structure Work (g : Problem) (slots : Nat) (xs : List Visit) : Prop where
 
 /-- The accelerated solver makes the same visits. The inner counts are
     exact for full closure and bound expansions and parent tests when
-    propagation skips the walk or closes a subset of the demand. -/
+    propagation skips the walk or reuses a closed subset of the demand. -/
 theorem measured (ok : Ready g slots) : ∃ xs, Work g slots xs := by
   obtain ⟨xs,c⟩ := Backward.solved ok.rules
   have time := c.bound.1

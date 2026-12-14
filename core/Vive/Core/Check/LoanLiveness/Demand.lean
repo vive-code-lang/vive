@@ -113,7 +113,9 @@ def transfer (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
       | .step op yes no => retained children seed live[yes]! |||
           (if yes != no && canRefuse op then retained children seed live[no]! else 0)
       | _ => 0
-    known ||| close parents (without seed known)
+    -- Known slots form a closed subset of the seed. Mark the whole
+    -- seed seen so reaching a known parent cannot schedule it again.
+    Analysis.BitClosure.walk parents ⟨seed,seed ^^^ known⟩
 
 /-- If no parent link survives, local demand is already closed.
     Choose the transfer once before visiting the worklist. -/

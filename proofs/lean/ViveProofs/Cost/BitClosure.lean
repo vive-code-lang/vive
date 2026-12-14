@@ -167,6 +167,34 @@ theorem least (roots : Subset seed x) (closed : ∀ i, x.testBit i → ∀ j ∈
   | root hi => exact roots _ hi
   | step _ edge ih => exact closed _ ih _ edge
 
+/-- Resume with a closed subset of the seed already seen. The full
+    census includes those earlier visits exactly once. -/
+theorem resume (sub : Subset known seed)
+    (closed : ∀ i, known.testBit i → ∀ j ∈ neighbors ps i, known.testBit j) :
+    ∃ xs done, Run ps ⟨seed,seed ^^^ known⟩ xs (close ps seed) ∧
+      Census ps seed (xs.reverse ++ done) (close ps seed) ∧ Census ps known done known := by
+  have self : close ps known = known :=
+    (least (Subset.refl _) closed).eq (fun _ hit => close_iff.mpr (.root hit))
+  obtain ⟨done,_,h⟩ := traversal ps known
+  rw [self] at h
+  have start : Frontier ps seed done ⟨seed,seed ^^^ known⟩ := by
+    refine ⟨h.once,?_,?_,Subset.refl _,fun _ => Reaches.root,?_⟩
+    · intro i
+      rw [h.visited]
+      by_cases e : known.testBit i
+      · simp [e,sub i e]
+      · simp [Nat.testBit_xor,e]
+    · intro i e mem
+      have prior := (h.visited i).mp mem
+      simp [Nat.testBit_xor,prior,sub i prior] at e
+    · exact fun i hit j link => sub j (closed i ((h.visited i).mp hit) j link)
+  obtain ⟨n,bound⟩ := finite ps seed
+  obtain ⟨xs,out,run,c⟩ := stop bound start
+  have eq : out = close ps seed := Subset.eq
+    (fun _ e => close_iff.mpr ((c.reaches _).mp e)) (fun _ e => (c.reaches _).mpr (close_iff.mp e))
+  subst out
+  exact ⟨xs,done,run,c,h⟩
+
 /-- Each occurrence of a link incurs one membership test, including
     duplicates and back edges. -/
 def tests (ps : Links) := weight (fun i => (neighbors ps i).length)
