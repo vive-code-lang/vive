@@ -2333,12 +2333,14 @@ storage-projection = OPERAND-NAME, ".", NAME, { ".", NAME } ;
 storage-operand = storage-projection | storage-index | storage-window | frame-ref | CUT-CAPABILITY
                 | QUOTED-BYTES, [ "[", storage-index, ",", storage-index, "]" ] ;
 storage-argument = storage-operand | storage-index, "=>", OPERAND-NAME ;
-storage-cut = "-" | storage-argument, { storage-argument } ;
+storage-empty = { CUT-CAPABILITY }, "-", { CUT-CAPABILITY } ;
+storage-cut = storage-empty | storage-argument, { storage-argument } ;
 storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
                  storage-target, [ [ "with" ], storage-cut ] ;
 storage-child = ( "split.call" | "edit.call" ), storage-target, OPERAND-NAME, storage-index, { storage-operand }
               | "ranges.call", storage-target, OPERAND-NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
-storage-workers = "parallel", storage-target, { storage-operand }, "|", storage-target, { storage-operand },
+storage-workers = "parallel", storage-target, ( { storage-operand } | storage-empty ),
+                  "|", storage-target, ( { storage-operand } | storage-empty ),
                   "->", LABEL, LABEL, LABEL, LABEL, LABEL ;
 storage-branch = NAME, { OPERAND-NAME }, "->", LABEL ;
 storage-branches = storage-branch, { "|", storage-branch } ;
@@ -2355,7 +2357,7 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 
 A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. In the physical frame, protected roots keep their backticks, as in `` @`else` `` or `` @`true`.data ``. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
-A `CORE-NAME` permits backticks around a declared case, selected child or match operand. An `OPERAND-NAME` is a Core name or one of the [protected role names](../../proofs/lean/ViveProofs/Grammar/Operands.lean) `` `else` ``, `` `true` `` and `` `false` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
+A `CORE-NAME` permits backticks around a declared case, selected child or match operand. An `OPERAND-NAME` is a Core name or one of the [protected role names](../../proofs/lean/ViveProofs/Grammar/Operands.lean) `` `else` ``, `` `true` `` and `` `false` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type and a field, as in `model.Box.value`. The first component is a `SYMBOL`. Each later component is a name. A `BYTE-EXTENT` ends in `.extent`, as in `model.Header.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
 A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 
@@ -2700,7 +2702,7 @@ In the [two-worker example](examples/storage-parallel.vive), each worker adds on
 
 A storage procedure can write `parallel left args | right args -> both left_only right_only neither unstarted`. Each arm names a procedure. A worker may be defined in Vive or supplied by a foreign declaration with the concurrent-call contract in VC-013. The checker applies each procedure’s existing argument types, ownership rules and two exit summaries.
 
-An explicit `parallel` arm names its slots directly. In `parallel inc with result | idle -> ...`, `with` and `result` are slot names. An omitted operand list uses the worker’s leading formals. A grant-only arm supplies zero slots. A `fork` has one `with` after its two targets and assigns its written slots to the two partitions, including names such as `with` and `else`. [Binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Parallel/Binding.lean)
+An explicit `parallel` arm names its slots directly. In `parallel inc with result | idle -> ...`, `with` and `result` are slot names. An omitted operand list uses the worker’s leading formals. An explicit `-` supplies zero slots. Grants may accompany it on either side. A grant-only arm also supplies zero slots. A `fork` has one `with` after its two targets and assigns its written slots to the two partitions, including names such as `with` and `else`. [Binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Parallel/Binding.lean)
 
 A grant written in either arm of `parallel` asserts part of the cut derived from the worker signatures. Write `@tx` or `@rx` on the arm that receives that endpoint. For publication or transaction, write one selector such as `@txn:left` on either arm to assert the allocation for the whole gate. The corresponding library must be imported. The checker rejects unknown grants, duplicates and assertions that disagree with the actual cut. Every class omitted from both arms keeps its inferred allocation. `fork` uses its complete authored cut. [Admission theorem](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Parallel/Admission.lean)
 

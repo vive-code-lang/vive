@@ -21,7 +21,7 @@ theorem nodot (h : Name n) : '.' ∉ n.toList :=
 
 theorem project (h : Place n) (field : Name k) : Path (n ++ "." ++ k) := by
   have end_ : (n ++ "." ++ k).splitOn "." = n.splitOn "." ++ [k] := Text.split_last _ '.' (nodot field)
-  unfold Path
+  unfold Path Parts
   rw [end_]
   rcases h with name | ⟨len,root,parts⟩
   · have clean : '.' ∉ n.toList := name.excludes

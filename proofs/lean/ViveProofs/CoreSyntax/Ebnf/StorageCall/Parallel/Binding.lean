@@ -23,10 +23,12 @@ theorem binding_iff (written : partitioned = true ∨ args ≠ []) :
   rw [explicit written,Call.bind_iff]
   simp [eq_comm]
 
-theorem grants_only (written : partitioned = true ∨ args ≠ []) (only : Call.places args = []) :
+theorem empty_cut (written : partitioned = true ∨ args ≠ []) (empty_ : Call.places args = [] ∨ Call.places args = ["-"]) :
     (parallelCut partitioned args).bind name locals arity = .ok xs ↔ xs = [] ∧ arity = 0 := by
   rw [binding_iff written]
-  simp [Dispatch.operands,Call.explicitSlots,only]
+  have none_ : Dispatch.operands args = [] := by
+    rcases empty_ with h|h <;> simp [Dispatch.operands,Call.explicitSlots,h]
+  rw [none_]
   constructor <;> rintro ⟨rfl,rfl⟩ <;> exact ⟨rfl,rfl⟩
 
 theorem omitted : (parallelCut false []).bind name locals arity = .ok xs ↔

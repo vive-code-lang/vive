@@ -137,6 +137,34 @@ end"
   discard <| IO.ofExcept (pair.readModule "zero constructor" zeroCall)
   if (pair.read "zero constructor" (zeroCall.replace "..0<Count <word>>" "..0<Alias,Alias>")).isOk then
     throw <| IO.userError "an empty constructor needs one type"
+  let workers := "import std.channel
+import std.transaction
+proc send in @tx @txn:fresh ok @tx @txn:fresh err @tx @txn:fresh
+  return ok
+end
+proc receive in @rx ok @rx err @rx
+  return ok
+end
+pub proc probe in @tx @rx @txn:fresh ok @tx @rx @txn:fresh err @tx @rx @txn:fresh !{spawn}
+  call send @tx - @txn:left ?
+  parallel send @tx - @txn:left | receive - @rx -> done bad bad bad bad
+done: return ok
+bad: return err
+end"
+  discard <| IO.ofExcept (pair.readModule "empty worker slots" workers)
+  if (pair.read "empty worker with slot" (workers.replace "receive - @rx" "receive - n @rx")).isOk then
+    throw <| IO.userError "an empty worker cut cannot also name a slot"
+  let fields := "import model as m
+proc read_fields(read x:m.Box read src:bytes) ok = err =
+  locals n:word
+  field n x m.Box.value
+  bytes.read n src m.Header.first ?
+  sext n n m.Header.extent
+  return ok
+end"
+  discard <| IO.ofExcept (pair.read "imported fields" fields)
+  if (pair.read "empty qualifier" (fields.replace "m.Box.value" "m..Box.value")).isOk then
+    throw <| IO.userError "a field reference needs a complete qualifier"
   let part := "pub mobile record Chunk payload:buffer<u8>
 pub mobile record Packet chunk:Chunk
 proc check_part(read src:bytes) ok = err =

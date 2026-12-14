@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Grants
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Forms
+import ViveProofs.CoreSyntax.Ebnf.Capability
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Branch
 
 /-! Worker target names are known from the actual resolution
@@ -34,8 +35,20 @@ theorem Produced.targets (linked : Linked g) (ok : Produced resolve ln (plan p l
       cases rs with
       | cons r _ => exact ⟨Resolved.target linked l,Resolved.target linked r⟩
 
+def Cut (g : Grammar.Rules) (ws : List String) :=
+  Inputs g ws ∨ ∃ xs ys, ws = xs ++ "-" :: ys ∧
+    (∀ w ∈ xs, Protocol.CutWord w) ∧ (∀ w ∈ ys, Protocol.CutWord w)
+
+theorem Cut.written (ok : Cut g ws) (linked : Linked g) : Written g Forms.workerCut ws := by
+  rcases ok with args | ⟨xs,ys,rfl,l,r⟩
+  · exact args.written.left
+  have sides {words} (h : ∀ w ∈ words, Protocol.CutWord w) : Written g (.many (.token "CUT-CAPABILITY")) words :=
+    Written.many fun w m => .one (side_iff.mpr ⟨w,rfl,h w m⟩)
+  have empty_ : Written g Forms.emptyCut (xs ++ "-" :: ys) := (sides l).seq ((Written.lit "-").seq (sides r))
+  exact (empty_.grant (linked.rules _ _ (by simp [Forms.requirements]))).right
+
 def Arguments (g : Grammar.Rules) (w : Pair) :=
-  Inputs g w.left.args ∧ Inputs g w.right.args ∧ ∀ label ∈ w.exits, Header.Name label
+  Cut g w.left.args ∧ Cut g w.right.args ∧ ∀ label ∈ w.exits, Header.Name label
 
 private theorem exits (labels : ∀ label ∈ (w : Pair).exits, Header.Name label) : Written g Forms.exits w.exits := by
   have h : ∀ s ∈ w.exits, Written g Forms.label [s] :=
@@ -49,8 +62,8 @@ theorem Produced.written (linked : Linked g) (lex : Arguments g w) (ok : Produce
   obtain ⟨l,r⟩ := ok.targets linked
   obtain ⟨xs,ys,labels⟩ := lex
   have finish := (Written.lit "->").seq (exits (g:=g) labels)
-  have tail_ := (Written.lit "|").seq (r.seq (ys.written.seq finish))
-  have spell_ : Written g Forms.pair ("parallel"::w.words) := (Written.lit "parallel").seq (l.seq (xs.written.seq tail_))
+  have tail_ := (Written.lit "|").seq (r.seq ((ys.written linked).seq finish))
+  have spell_ : Written g Forms.pair ("parallel"::w.words) := (Written.lit "parallel").seq (l.seq ((xs.written linked).seq tail_))
   have workers := spell_.grant (linked.rules "storage-workers" Forms.pair (by simp [Forms.requirements]))
   exact workers.grant (linked.rules _ _ (by simp [Forms.requirements]))
 

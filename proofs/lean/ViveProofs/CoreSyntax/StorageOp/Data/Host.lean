@@ -48,7 +48,7 @@ theorem host_iff : Vive.HostView.field p s dst src path = .ok op ↔ HostField p
 theorem HostField.lexical_on (names : NamesOn s ["field",dst,src,path]) (env : NominalNames rs) (read : HostField rs s dst src path op) :
     Place dst ∧ Place src ∧ Member path := by
   obtain ⟨name,field,r,i,keys,hit,yes,tag,_,_,d,v,_⟩ := read
-  refine ⟨(names.get _).typed d,(names.get _).typed v,member_iff.mpr ⟨name,field,keys,?_,?_⟩⟩
+  refine ⟨(names.get _).typed d,(names.get _).typed v,Member.pair keys ?_ ?_⟩
   · rw [←hit.1]; exact env.name _ hit.member
   · exact label (env.fields r hit.member (env.host r hit.member yes)) tag
 

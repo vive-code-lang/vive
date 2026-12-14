@@ -32,7 +32,7 @@ private theorem owner_excludes (h : CoreSyntax.StorageOp.Place word) : '[' ∉ w
   · exact name word owner
   apply ((Text.splitOn_iff word '.').mp rfl).excludes (by decide)
   change ∀ n ∈ word.splitOn ".", '[' ∉ n.toList
-  unfold CoreSyntax.StorageOp.Path at path
+  unfold CoreSyntax.StorageOp.Path CoreSyntax.StorageOp.Parts at path
   cases e : word.splitOn "." with
   | nil => simp
   | cons base fields =>

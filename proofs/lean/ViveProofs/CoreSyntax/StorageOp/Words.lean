@@ -22,13 +22,12 @@ theorem OperandName.excludes (h : OperandName s) (invalid : ¬ Grammar.Lexical.S
     (tick : c ≠ '`') : c ∉ s.toList :=
   h.elim (·.excludes invalid) (·.excludes invalid tick)
 
-def Path (s : String) :=
-  let parts := s.splitOn "."
-  2 ≤ parts.length ∧ OperandName (parts.headD "") ∧ ∀ n ∈ parts.tail, Name n
+def Parts (root : String → Prop) (xs : List String) :=
+  2 ≤ xs.length ∧ root (xs.headD "") ∧ ∀ n ∈ xs.tail, Name n
 
-def Member (s : String) := match s.splitOn "." with
-  | [base,field] => Header.Symbol base ∧ Name field
-  | _ => False
+def Path (s : String) := Parts OperandName (s.splitOn ".")
+
+def Member (s : String) := Parts Header.Symbol (s.splitOn ".")
 
 def Extent (s : String) := Member s ∧ (s.splitOn ".").getLast? = some "extent"
 
@@ -40,10 +39,10 @@ def Place (s : String) := OperandName s ∨ Path s
 
 def Word (s : String) := Place s ∨ Unsigned s
 
-instance : Decidable (Path s) := by unfold Path; infer_instance
+instance : Decidable (Path s) := by unfold Path Parts; infer_instance
 instance : Decidable (Member s) := by
   haveI (n : String) : Decidable (Header.Symbol n) := decidable_of_iff (Vive.SourceSlots.symbol n) Header.symbol_iff
-  unfold Member; split <;> infer_instance
+  unfold Member Parts; infer_instance
 instance : Decidable (Extent s) := by unfold Extent; infer_instance
 
 instance : Decidable (Negative s) := by
@@ -65,26 +64,16 @@ theorem path_iff : Path s ↔ ∃ parts, Text.Delimited '.' s.toList parts ∧ 2
   simp only [←Text.splitOn_iff,exists_eq_left',Path]
   rfl
 
-theorem member_iff : Member s ↔ ∃ base field, s.splitOn "." = [base,field] ∧ Header.Symbol base ∧ Name field := by
-  unfold Member
-  generalize s.splitOn "." = xs
-  cases xs with
-  | nil => simp
-  | cons a xs => cases xs with
-    | nil => simp
-    | cons b ys => cases ys <;> simp [and_assoc]
+theorem member_iff : Member s ↔ ∃ parts, Text.Delimited '.' s.toList parts ∧ Parts Header.Symbol parts := by
+  simp only [←Text.splitOn_iff,exists_eq_left',Member]
+  rfl
 
-private theorem lower : Name "extent" := by
-  unfold Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
-  dsimp; decide
+theorem Member.pair (split : s.splitOn "." = [base,field]) (sym : Header.Symbol base) (key : Name field) : Member s := by
+  simp [Member,Parts,split,sym,key]
 
-theorem extent_iff : Extent s ↔ ∃ base, s.splitOn "." = [base,"extent"] ∧ Header.Symbol base := by
-  rw [Extent,member_iff]
-  constructor
-  · rintro ⟨⟨a,b,e,name,_⟩,last⟩
-    have h : b = "extent" := by simpa [e] using last
-    exact ⟨_,h ▸ e,name⟩
-  · rintro ⟨a,e,name⟩
-    exact ⟨⟨_,_,e,name,lower⟩,by simp [e]⟩
+theorem extent_iff : Extent s ↔ ∃ parts, Text.Delimited '.' s.toList parts ∧
+    Parts Header.Symbol parts ∧ parts.getLast? = some "extent" := by
+  simp only [←Text.splitOn_iff,exists_eq_left',Extent,Member]
+  rfl
 
 end ViveProofs.CoreSyntax.StorageOp
