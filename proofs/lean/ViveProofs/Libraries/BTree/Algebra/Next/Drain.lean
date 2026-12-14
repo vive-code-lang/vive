@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Algebra.Next.Code
-import ViveProofs.Libraries.BTree.Algebra.Side.End
 
 namespace ViveProofs.Libraries.BTree
 
@@ -44,13 +43,12 @@ private theorem drain (ca : Prepared t.a 0 a i) (cb : b.Valid t.b) (s : Bank) : 
   · refine take t g .drain lt ca (fun u hu => drainOK hu cb) ⟨lt,firstKey lt,?_⟩
     constructor <;> simp [Mode.contents,count_,count] <;> omega
   have ge : t.a.n ≤ i := by omega
-  obtain ⟨_,u,run_,ready,same⟩ := Side.Take.spent (pol:=pol) (m:=m) g.takeJob ca ge
-  let d := one t .drain i u b
-  have lack : Effect t (c.report t) (d.report t) none :=
+  obtain ⟨_,run_⟩ := Side.Take.spent (pol:=pol) (m:=m) g.takeJob ca ge
+  have lack : Effect t (c.report t) (c.report t) none :=
     ⟨emptySuffix ge,show count_ t.a i = 0 by unfold count_;omega⟩
-  refine At.call g.take (g.body.site 33) (·.set 4 (Side.own t.a i u)) run_ rfl
+  refine At.call g.take (g.body.site 33) (·.set 4 (Side.own t.a i a)) run_ rfl
     (restore_set rfl) ?_
-  exact At.rebase (finish (c:=c) g d none (drainOK ready cb) ⟨same,.refl _⟩ lack) rfl
+  exact At.rebase (finish (c:=c) g c none (drainOK ca cb) ⟨.refl _,.refl _⟩ lack) rfl
 
 theorem all (h : Good t (one t .drain i a b)) : PC p q pol m t (one t .drain i a b) 33 s :=
   drain t g h.ca.1 h.cb s

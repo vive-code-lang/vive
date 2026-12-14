@@ -241,10 +241,8 @@ namespace set
     inner := if active != 0 then btree_read_start(map, 0)? else btree_read_empty(map)?
     pack side inner
 
-  fn side_key<K> ..Reader edit side, advance -> key
-    map := &set.map
-    pair := if advance == 0 then btree_read_peek(map, edit side.inner)? else btree_read_next(map, edit side.inner)?
-    key = &pair.key
+  fn peek<K> ..Reader edit side -> key
+    return &btree_read_peek(&set.map, edit side.inner)?.key
 
   fn side_try_clone<K> ..Reader edit side, mode -> copy:SetAlgebraSide<K>@set
     if mode == 7 return side_open(set, 0)?
@@ -309,16 +307,16 @@ namespace set
   # Compare the pending residents without consuming either.
   # A live side precedes an exhausted one. Two exhausted sides refuse.
   fn head_order<K> ..Heads -> order
-    if try invoke side_key(a, left, 0, x)
-      if try invoke side_key(b, right, 0, y)
+    if try invoke peek(a, left, x)
+      if try invoke peek(b, right, y)
         ref.cmp order x y
         return
       return 0
-    invoke side_key b right 0 y?
+    peek(b, edit right)?
     return 2
 
   fn take<K> ..Reader edit side remaining -> key
-    key = side_key(.., 1)?
+    key = read_key(&set.map, edit side.inner)?
     remaining -%= 1
 
   fn skip<K> ..Reader edit side remaining
