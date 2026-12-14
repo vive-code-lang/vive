@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.ResidentRows
 import Vive.Frontend.Layouts.Groups
+import ViveProofs.Effects.Package.Labels
 import ViveProofs.Parser.Pass
 
 /-! Which storage arguments can become temporary word slots?
@@ -141,5 +143,49 @@ theorem handler (kind : Targets.HandlerKind) (c : Callable)
     (run : handlerCall site verb target owner args (handlerReads kind (some c)) s = .ok out done) :
     ∃ xs, out = verb :: target :: owner :: xs ∧ Staged (InputRole kind {c with frame:=q.frame}) 0 args xs :=
   staged (fun _ => handlerReads_layout c kind called layout) run
+
+/-- The editor borrows detached values as read-only slots. A trailing
+    grant contributes no storage and does not affect the slot number. -/
+private theorem borrowed {i : Nat} (sig : Signature) (slots : List Formal) (tail : List Field)
+    (read : slots[i]?.any (fun f => f.mode matches .read | .value) = true) :
+    i ∈ ({sig with entry := slots.map relaySlot ++ tail}).requiredReadOnly := by
+  have at_ : ∃ f, ({sig with entry := slots.map relaySlot ++ tail}).formals[i]? = some f ∧ f.mode = .read := by
+    induction slots generalizing i with
+    | nil => contradiction
+    | cons f fs ih =>
+      cases i with
+      | succ j => exact ih (i:=j) read
+      | zero =>
+        refine ⟨_,rfl,?_⟩
+        cases e : f.mode <;> simp_all [Formal.byValue]
+  obtain ⟨f,found,mode⟩ := at_
+  have listed : ({sig with entry := slots.map relaySlot ++ tail}).formals.zipIdx[i]? = some (f,i) := by
+    rw [List.getElem?_zipIdx,found,Nat.zero_add]
+    rfl
+  exact List.mem_filterMap.mpr ⟨_,List.mem_of_getElem? listed,by simp [mode]⟩
+
+private theorem relabel_readonly (s : Signature) (rename : String → String) :
+    (s.relabel rename).requiredReadOnly = s.requiredReadOnly := by
+  unfold Signature.requiredReadOnly
+  rw [Effects.Package.relabel_formals,List.zipIdx_map,List.filterMap_map]
+  rfl
+
+/-- An indexed editor may substitute a literal only for the index or
+    a slot the generated worker requires to be read-only. -/
+theorem editor (frame : ResidentFrame) (c : Callable)
+    (run : handlerCall site "edit.call" target owner args frame.reads s = .ok out done) :
+    ∃ xs, out = "edit.call" :: target :: owner :: xs ∧
+      Staged (fun i => i = 0 ∨ i ∈ (frame.signature c).requiredReadOnly) 0 args xs := by
+  apply staged _ run
+  intro i permit
+  cases Bool.or_eq_true_iff.mp permit with
+  | inl bound => exact .inl (of_decide_eq_true bound)
+  | inr read =>
+    refine .inr ?_
+    dsimp only [ResidentFrame.signature]
+    split
+    · exact borrowed c.frame _ _ read
+    · rw [relabel_readonly]
+      exact borrowed c.frame _ _ read
 
 end ViveProofs.Surface.StorageInputs

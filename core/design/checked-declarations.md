@@ -877,6 +877,9 @@ For storage calls that use a declared handler’s parameter modes, the
 proves that Surface can replace a word with a slot only for a bound
 or a read-only or by-value input in the expanded signature. Protocol grants
 stay in the written row and occupy no storage position.
+For an indexed editor, `StorageInputs.editor` proves that each replaced
+literal supplies the index or a slot the generated worker requires
+to be read-only.
 
 When selection fails, [`sourceResidentEdit`](../Vive/Compiler/Correspondence/ResidentEdit/Refusal.lean)
 checks every drop against the adapter's refusal exit. It proves that
