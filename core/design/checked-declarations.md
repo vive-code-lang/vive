@@ -697,8 +697,14 @@ For `flip(edit right[lo..hi], 1)?`, `sourceFramed` checks the adapter's
 receiver, relative offset, count and remaining operands. The same check
 applies to a window of an owning buffer. For two leading children,
 `visit(edit right[a..b], edit right[c..d])?` checks the common parent
-and four relative endpoints in argument order. The
-[grant proof](../Vive/Compiler/Correspondence/SlicePair/Caller.lean)
+and four relative endpoints in argument order. If a worker also edits
+a word used as a bound, the call passes the captured cut separately.
+An adjacent prefix `[..cut]` and suffix `[cut..]` can use one split
+when no later operand may edit the parent. If a later operand appends
+a row, the suffix still ends at the length it observed earlier.
+`Request.adjacent` proves that at a given parent length the split and
+the equivalent four endpoints grant the same windows or refuse together.
+The [grant proof](../Vive/Compiler/Correspondence/SlicePair/Caller.lean)
 behind `sourceSlicePair` checks bounds, the exact absolute window,
 callback selection and both replies in the Reference machine.
 

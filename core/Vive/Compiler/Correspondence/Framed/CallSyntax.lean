@@ -66,6 +66,7 @@ structure Grant where
   indices : List Windows.Coordinate
   bounds? : Option (Windows.Coordinate × Windows.Coordinate) := none
   bytes? : Option (Windows.Coordinate × Windows.Coordinate) := none
+  endpoints? : Option ((Windows.Coordinate × Windows.Coordinate) × Surface.Frame.ChildLimit) := none
   opened? : Option String := none
   /-- The result of an earlier window in this operand's indexed path. -/
   windowRoot? : Option String := none
@@ -175,7 +176,7 @@ structure Arguments where
   onRefusal : Option (List Surface.Frame.Close)
   residents : Array Surface.Frame.ResidentRow := #[]
   owners : List (Surface.Frame.TemporaryOwner × Surface.Frame.Close) := []
-  childStops? : Option (String × String) := none
+  child? : Option Surface.Frame.ChildCall := none
 
 def Arguments.untilEntry (a : Arguments) := a.owners.map Prod.snd
 

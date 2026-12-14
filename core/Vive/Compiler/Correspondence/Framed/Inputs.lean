@@ -37,14 +37,17 @@ def Windows.limit (parent : Expr) (resident : String) (count : Expr) (readCount 
   else readCount
 
 def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) (stride? : Option Nat := none)
-    (extent? : Option (Read String) := none) : Read (String × Grant × Windows.Saved) := do
+    (extent? : Option (Read String) := none) (endpoint := false) : Read (String × Grant × Windows.Saved) := do
   let root ← x.receiver
   let stride ← stride?.elim (do
     let ty := (← typeOf root.name).bind (← read).calls.storageType?
     pure ((ty.bind Core.Ty.packedFormat?).elim 1 (·.layout.bytes))) pure
   let width := extent?.getD (Windows.limit x.parent root.name x.count x.readCount)
-  let (cut,saved) ← Windows.readCut ⟨x.start,later || mayWrite x.count⟩ ⟨x.count,later⟩ x.readStart width stride saved
-  return (root.name,cut.val.grant root.indices,saved)
+  let (cut,saved) ← Windows.readCut ⟨x.start,later || mayWrite x.count⟩ ⟨x.count,later⟩ x.readStart width stride saved endpoint
+  let grant := if endpoint then
+      {indices := root.indices,endpoints? := some (cut.val.extent,Surface.Frame.ChildLimit.select x.count endpoint later)}
+    else cut.val.grant root.indices
+  return (root.name,grant,saved)
 
 def projectMember (site : Surface.Site) (dst root index : String) (fields : List String) : Read Unit :=
   effect site "view.project" ([dst,root,index] ++ fields) .propagate

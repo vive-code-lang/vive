@@ -21,21 +21,21 @@ private def cutPlace? (s : PlaceScope) (e : Expr) : Option String := do
   return key
 
 /-- Endpoint windows stay ordered and representable even in wrapping scopes. -/
-private def length (e : Expr) (first stop : String) : Read String := do
+private def intervalLimit (e : Expr) (first stop : String) (endpoint : Bool) : Read String := do
   let inclusive := e.inclusiveEnd
   if let (some a,some z) := (first.toNat?,stop.toNat?) then
     let end_ := z + inclusive.toNat
-    if a ≤ z && end_ < UInt64.size then return toString (end_ - a)
+    if a ≤ z && end_ < UInt64.size then return toString (if endpoint then end_ else end_ - a)
   let site := e.site
   if first != "0" then effect site "le" [first,stop] .propagate
   let end_ ← if inclusive then do
       effect site "lt" [stop,toString (UInt64.size - 1)] .propagate
       arithmetic (site.token "+%") stop "1" none
     else pure stop
-  if first == "0" then return end_
+  if endpoint || first == "0" then return end_
   arithmetic (site.token "-%") end_ first none
 
-def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) (startAt := "0") : Read ({c : Coordinate // c.expr = b.value} × Saved) := do
+def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) (startAt := "0") (endpoint := false) : Read ({c : Coordinate // c.expr = b.value} × Saved) := do
   let site := b.value.site
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
@@ -43,7 +43,8 @@ def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) (startAt 
   let key := cutPlace? scope b.value
   let prior := key.bind fun x => saved.slots[(x,1)]?
   let value ← prior.elim reading fun (v,_) => pure v
-  let src ← if b.value.windowEnd?.isSome then length b.value startAt value else pure value
+  let src ← if b.value.windowEnd?.isSome then intervalLimit b.value startAt value endpoint
+    else pure value
   let ready ← checkpoint site
   let cache := if mayWrite b.value then {} else
     key.elim saved.slots fun x => saved.slots.insert (x,1) (value,ready)
@@ -77,11 +78,11 @@ def Coordinate.scale (c : Coordinate) (stride : Nat) (known : Option (String × 
 
 /-- Expressions and explicit invocations share the original cut and both
     checked conversions. Capture the first product before a possible edit. -/
-def readCut (first count : Bound) (begin_ limit : Read String) (stride : Nat) (saved : Saved) :
+def readCut (first count : Bound) (begin_ limit : Read String) (stride : Nat) (saved : Saved) (endpoint := false) :
     Read ({cut : Cut // cut.start.expr = first.value ∧ cut.count.expr = count.value} × Saved) := do
   let (a,saved) ← first.evaluate begin_ saved
   let start := if stride == 1 then none else saved.slots[(a.val.saved,stride)]?
-  let (b,saved) ← count.evaluate limit saved a.val.saved
+  let (b,saved) ← count.evaluate limit saved a.val.saved endpoint
   let cut := fun bytes => Subtype.mk (Cut.mk a.val b.val bytes) ⟨a.property,b.property⟩
   if stride == 1 then return (cut none,saved)
   let count := saved.slots[(b.val.saved,stride)]?

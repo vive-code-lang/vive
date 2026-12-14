@@ -83,10 +83,6 @@ private def Destination.expectedType : Destination → Compile (Option String)
   | .bind t true => do return (← get).placeTypes.named? t.text
   | .bind t false => nameType t.text
 
-private inductive ChildCall where
-  | window (first count : String)
-  | ranges (first stop other end_ : String)
-
 private structure Residents where
   rows : Array ResidentRow := #[]
   windows : ResidentWindows := {}
@@ -161,9 +157,15 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
       problem t "child windows cannot be combined with a resident edit or fresh outputs on refusal"
     let supplied : Source.Call := ⟨some actuals,[]⟩
     let (target,bound) := (← lexicalCall t.text supplied).getD (t.text,supplied)
-    return match child with
-      | .window first count => ["#window",target,actuals.head!,first,count] ++ bound.operands.get!.tail
-      | .ranges a b c d => ["ranges.call",target,actuals.head!,a,b,c,d] ++ bound.operands.get!.drop 2
+    let (op,arity,cuts) := child.layout
+    let state := bound.operands.get!.drop arity
+    -- A cut denotes an input value even when the worker edits the same place.
+    let cuts ← cuts.mapM fun src => do
+      unless state.contains src && src.toNat?.isNone do return src
+      let dst ← freshWord
+      emit t.toSite ["set",dst,src]
+      return dst
+    return [op,target,actuals.head!] ++ cuts ++ state
   if !callee.preflightRefusal || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure with no fresh outputs on refusal"
   let some plan := ResidentCall.layout? inputs.rows inputs.windows callee actuals
@@ -284,19 +286,23 @@ private def lendArguments (t : Token) (slots : List (Source.Formal × String))
 
 /-- Check before transferring inputs when refusal has its own continuation.
     Otherwise the adapter performs the checks. A wrapped end is below its start. -/
-private def ChildCall.prepare (site : Site) (parent : String) (cuts : Array (String × String))
+private def ChildCall.prepare (site : Site) (parent : String) (cuts : Array ChildCut)
     (separate : Bool) : Compile ChildCall := do
+  if let some cut := cuts[1]?.bind (cuts[0]!.split? ·) then return .split cut
   if separate then
     let size ← freshWord
     emit site (Core.FieldProjection.words size parent ["len"])
-    for (lo,n) in cuts do
-      emit site ["le",lo,size,"?"]
-      let room ← arithmetic (site.token "-%") size lo
-      emit site ["le",n,room,"?"]
-  let (a,n) := cuts[0]!
-  let some (c,m) := cuts[1]? | return .window a n
-  let b ← arithmetic (site.token "+%") a n
-  let d ← arithmetic (site.token "+%") c m
+    for ⟨lo,limit,kind⟩ in cuts do
+      if kind != .count then
+        emit site ["le",limit,size,"?"]
+      else
+        emit site ["le",lo,size,"?"]
+        let room ← arithmetic (site.token "-%") size lo
+        emit site ["le",limit,room,"?"]
+  let ⟨a,n,left⟩ := cuts[0]!
+  let some (ChildCut.mk c m right) := cuts[1]? | return .window a n
+  let b ← if left == .count then arithmetic (site.token "+%") a n else pure n
+  let d ← if right == .count then arithmetic (site.token "+%") c m else pure m
   if separate then
     let pass ← freshLabel
     let other ← freshLabel
@@ -319,7 +325,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     (captures? : Option WindowCaptures := none) : Compile SuppliedInputs := Observe.group do
   let mut owners : Array TemporaryOwner := #[]
   let mut residents : Residents := {}
-  let mut children : Array (String × String) := #[]
+  let mut children : Array ChildCut := #[]
   let mut names : Std.HashMap String String := {}
   let mut windows : Extents := {}
   let mut reads : Callables.InputReads := {}
@@ -384,16 +390,18 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       if mayEdit root then saved := {}
       let receiver := if projected then .name (root.site.token name) else root
       let width := windowCount receiver name count
-      let (lo,n,next) ← windowCoordinates eval.coordinateInput name first width (i < lastCut) saved
+      let child := (← get).inputViews.child
+      let isChild := f.type.any child
+      let endpoint := isChild && width.windowEnd?.isSome && callee.inputs[1]?.any (fun x => x.type.any child)
+      let (lo,n,next) ← windowCoordinates eval.coordinateInput name first width (i < lastCut) saved endpoint
       saved := next
       names := names.insert f.name name
-      let child := (← get).inputViews.child
-      if f.type.any child then
+      if isChild then
         unless i == children.size && i < 2 do
           problem t "supply one or two leading child windows together"
         if i == 1 && name != names.get! callee.inputs.head!.name then
           problem t "both mutable windows must come from the same buffer or child"
-        children := children.push (lo,n)
+        children := children.push ⟨lo,n,ChildLimit.select count endpoint (i < lastCut)⟩
       else windows := windows.insert f.name (lo,n)
       continue
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved

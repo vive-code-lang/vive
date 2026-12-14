@@ -323,7 +323,9 @@ private def parameter (scope : PlaceScope)
     else if (w.parent matches .window ..) || (← byteProjection? w.parent).isSome then
       w.prepared (if edit then some arg.term.site else none)
     else pure w
-    let (root,grant,next) ← w.evaluate later saved
+    let child := (scope.inputViews ctx).child
+    let endpoint := f.type.any child && w.count.windowEnd?.isSome && c.inputs[1]?.any (fun x => x.type.any child)
+    let (root,grant,next) ← w.evaluate later saved (endpoint := endpoint)
     return ← issued root grant next
   let slots ← InputEdits.survivingCuts scope.names.place (editedOperands none) arg.term saved.slots
   let next := {saved with slots}
@@ -604,21 +606,32 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           effect site op [dst,parent,a,n] .propagate
           effect site "drop" [dst]
         effect site "drop" [loan]
-    let children := (fields.takeWhile (fun f => f.type.any buffers.child)).filterMap fun f => extent? f.name
-    if separate && !children.isEmpty then
+    let leading := fields.takeWhile (fun f => f.type.any buffers.child)
+    let children : List Surface.Frame.ChildCut := leading.zipIdx.filterMap fun (_,i) => do
+      let g ← (← actual[i]?).grant?
+      let ((a,n),kind) ← g.endpoints? <|> g.extent?.map (·,.count)
+      return ⟨a.saved,n.saved,kind⟩
+    if !children.isEmpty && children.length != leading.length then throw "incomplete child windows"
+    if children.length == 2 && actual[0]!.actual != actual[1]!.actual then throw "different mutable window parents"
+    let split? := children[1]?.bind (children[0]!.split? ·)
+    if separate && !children.isEmpty && split?.isNone then
       let size ← temporary
       effect site "read.place" [size,actual[0]!.actual,"len"]
-      for (a,n) in children do
-        effect site "le" [a,size] .propagate
-        let room ← temporary
-        effect site "sub" [room,size,a]
-        effect site "le" [n,room] .propagate
-    let mut childStops? := none
-    if let [(a,n),(c,m)] := children then
-      let b ← temporary
-      let d ← temporary
-      effect site "add" [b,a,n]
-      effect site "add" [d,c,m]
+      for ⟨a,n,kind⟩ in children do
+        if kind != .count then
+          effect site "le" [n,size] .propagate
+        else
+          effect site "le" [a,size] .propagate
+          let room ← temporary
+          effect site "sub" [room,size,a]
+          effect site "le" [n,room] .propagate
+    let mut child? : Option Surface.Frame.ChildCall := none
+    if let [⟨a,n,_⟩] := children then child? := some (.window a n)
+    if let some cut := split? then child? := some (.split cut)
+    else if let [⟨a,n,left⟩,⟨c,m,right⟩] := children then
+      let b ← if left == .count then arithmetic (site.token "+%") a n none else pure n
+      let d ← if right == .count then arithmetic (site.token "+%") c m none else pure m
+      child? := some (.ranges a b c d)
       if separate then
         let pass ← label
         let other ← label
@@ -626,7 +639,6 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         mark site other
         effect site "le" [d,a] .propagate
         mark site pass
-      childStops? := some (b,d)
     if separate then actual ← lend site fields actual residents
     consumes held.reads.toList
     let mut onRefusal := none
@@ -648,7 +660,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
       let args : Arguments := ⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,
-        inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,owners.reverse.toList,childStops?⟩
+        inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,owners.reverse.toList,child?⟩
       return (⟨args,⟨suppliedEq,read,rfl⟩,rfl⟩,{slots := held.slots})
     else throw s!"input arity of '{c.target.text}'"
 

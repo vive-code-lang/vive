@@ -6,6 +6,39 @@ import Vive.Surface.Frame.CallScope.Views
     evaluating expressions, selecting workers or emitting instructions. -/
 namespace Vive.Surface.Frame
 
+/-- Paired endpoints are ordered at capture. Counts stay relative and
+    a trailing omitted end denotes the parent's length until the next edit. -/
+inductive ChildLimit where
+  | count | stop | tail
+  deriving Inhabited, BEq
+
+def ChildLimit.select (width : Expr) (endpoint later : Bool) : ChildLimit :=
+  if !endpoint then .count
+  else if !later && !width.inclusiveEnd && width.windowEnd? matches some (.name {text := "..", ..}) then .tail
+  else .stop
+
+structure ChildCut where
+  first : String
+  limit : String
+  kind : ChildLimit
+  deriving Inhabited
+
+/-- The suffix captured the current length and no later operand can edit it.
+    Its ordering check already bounds the cut before any input transfer. -/
+def ChildCut.split? (left right : ChildCut) : Option String :=
+  if right.kind == .tail && left.first == "0" && left.limit == right.first then some right.first else none
+
+inductive ChildCall where
+  | split (cut : String)
+  | window (first count : String)
+  | ranges (first stop other end_ : String)
+
+/-- Operation, leading children and relative coordinates in physical order. -/
+def ChildCall.layout : ChildCall → String × Nat × List String
+  | .split cut => ("split.call",2,[cut])
+  | .window first count => ("#window",1,[first,count])
+  | .ranges a b c d => ("ranges.call",2,[a,b,c,d])
+
 /-- Each store selects one resident. Capture its index on first use,
     before any later effects. -/
 structure ResidentRow where

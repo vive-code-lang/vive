@@ -289,29 +289,27 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let separate := edge.any (fun route => !(route matches .propagate)) || !callee.signature.retainsOnRefusal
   let args := (← callee.evaluate given true (resultHints dest expected) separate).val
   let ctx ← read
-  let children := callee.signature.inputs.takeWhile fun f => f.type.any (args.scope.inputViews ctx).child
-  if !children.isEmpty then
+  if let some child := args.child? then
+    let (verb,arity,coordinates) := child.layout
+    let children := callee.signature.inputs.take arity
     let first := args.inputs.head!
-    if let some (a,n) := first.grant?.bind Grant.extent? then
-      let site := callee.written.toSite
-      let hint := (← typeOf first.actual).bind ctx.calls.residentType?
-      let hints := hint.toList.flatMap fun elem => children.map fun f => (f.name,"mutslice<" ++ elem ++ ">")
-      let frame ← CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
-      let cuts := (args.inputs.drop children.length).filterMap fun x => x.bounds?.map (x.formal,·)
-      let state := (frame.signature.frame.formals.drop children.length).map fun f => (cuts.lookup f.name).getD (frame.slot f)
-      let (verb,more) ← if children.length == 2 then do
-          let next := args.inputs[1]!
-          unless next.actual == first.actual do throw "different mutable window parents"
-          let some (c,_) := next.grant?.bind Grant.extent? | throw "missing sibling window"
-          let some (b,d) := args.childStops? | throw "missing sibling endpoints"
-          pure ("ranges.call",[b,c.saved,d])
-        else pure ("#window",[n.saved])
-      let key ← checkpoint site
-      let captures := (ctx.localCalls[callee.target.text]?.map (·.actuals)).getD []
-      for (place,mode) in captures do request place mode
-      let suffix := more ++ state ++ captures.map Prod.fst
-      let plan ← liftM (relayPlan site (callee.symbol ctx) first.actual a.saved suffix key (verb := verb))
-      return (args,frame,plan)
+    let site := callee.written.toSite
+    let hint := (← typeOf first.actual).bind ctx.calls.residentType?
+    let hints := hint.toList.flatMap fun elem => children.map fun f => (f.name,"mutslice<" ++ elem ++ ">")
+    let frame ← CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
+    let windows := (args.inputs.drop arity).filterMap fun x => x.bounds?.map (x.formal,·)
+    let state := (frame.signature.frame.formals.drop arity).map fun f => (windows.lookup f.name).getD (frame.slot f)
+    let captures := (ctx.localCalls[callee.target.text]?.map (·.actuals)).getD []
+    for (place,mode) in captures do request place mode
+    let state := state ++ captures.map Prod.fst
+    let cuts ← coordinates.mapM fun src => do
+      unless state.contains src && src.toNat?.isNone do return src
+      let dst ← temporary
+      effect site "set" [dst,src]
+      return dst
+    let key ← checkpoint site
+    let plan ← liftM (relayPlan site (callee.symbol ctx) first.actual cuts.head! (cuts.tail ++ state) key (verb := verb))
+    return (args,frame,plan)
   let paths := EditCall.paths args
   let selections := EditCall.selections args
   match first : selections.head? with
@@ -354,6 +352,7 @@ def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuatio
 def EditCall.Plan.grant (plan : EditCall.Plan) (edge : Core.Check.Continuation) : Read Unit := do
   let mode? : Option Core.ExclusiveSlices.PairKind := match plan.op.target with
     | "#window" => some .window
+    | "split.call" => some .split
     | "ranges.call" => some .ranges
     | _ => none
   let some mode := mode? | return ← plan.dispatch edge

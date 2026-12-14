@@ -80,17 +80,17 @@ def windowCount (parent : Expr) (resident : String) (count : Expr) (captured := 
     if end_.isSome then .windowEnd (count.site.token "..") len else len
   else count
 
-/-- Preserve a shared cut or literal length for disjoint loans. -/
-private def intervalLength (site : Site) (first stop : String) (inclusive : Bool) : Compile String := do
+/-- Paired children use the ordered exclusive end. Other loans use the length. -/
+private def intervalLimit (site : Site) (first stop : String) (inclusive endpoint : Bool) : Compile String := do
   if let (some a,some b) := (first.toNat?,stop.toNat?) then
     let last := b + inclusive.toNat
-    if a ≤ b && last ≤ wordMax then return toString (last - a)
+    if a ≤ b && last ≤ wordMax then return toString (if endpoint then last else last - a)
   if first != "0" then emit site ["le",first,stop,"?"]
   let last ← if inclusive then do
       emit site ["lt",stop,toString wordMax,"?"]
       arithmetic (site.token "+%") stop "1"
     else pure stop
-  if first == "0" then return last
+  if endpoint || first == "0" then return last
   arithmetic (site.token "-%") last first
 
 abbrev WindowCaptures := Std.HashMap (String × Nat) String
@@ -110,14 +110,15 @@ private def coordinate (eval : Expr → Compile String) (e : Expr) (saved : Wind
 /-- Adjacent windows must share the captured cut, including its stride.
     Any editing operand between them ends that sharing. -/
 def windowBounds (eval : Expr → Compile String) (first count : Expr)
-    (later : Bool) (saved : WindowCaptures) (stride : Nat) : Compile (String × String × WindowCaptures) := do
+    (later : Bool) (saved : WindowCaptures) (stride : Nat) (endpoint := false) : Compile (String × String × WindowCaptures) := do
   let mut saved := saved
   let mut bounds := #[]
   let mut scales := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
     let (value,next) ← coordinate eval (e.windowEnd?.getD e) saved
     saved := next
-    let src ← if e.windowEnd?.isSome then intervalLength e.site bounds[0]! value e.inclusiveEnd else pure value
+    let src ← if e.windowEnd?.isSome then intervalLimit e.site bounds[0]! value e.inclusiveEnd endpoint
+      else pure value
     if mayEdit e then saved := {}
     let mut bound := src
     if keep && src.toNat?.isNone then
@@ -144,9 +145,9 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
   return (bounds[0]!,bounds[1]!,saved)
 
 def windowCoordinates (eval : Expr → Compile String) (root : String) (first count : Expr)
-    (later : Bool) (saved : WindowCaptures) : Compile (String × String × WindowCaptures) := do
+    (later : Bool) (saved : WindowCaptures) (endpoint := false) : Compile (String × String × WindowCaptures) := do
   let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
-  windowBounds eval first count later saved stride
+  windowBounds eval first count later saved stride endpoint
 
 end Expressions
 

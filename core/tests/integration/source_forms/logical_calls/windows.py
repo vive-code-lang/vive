@@ -783,6 +783,29 @@ pub fn caller(a b c d:word) -> entered middle last:word
         for bounds in ((1, 4, 0, 2), (2, 2, 0, 4), (2, 4, 3, 2**64-1)):
             assert observe(fn, *bounds) == (0, 2, 4)
 
+    def test_captured_child_length(self):
+        fn = self.export("""fn append(edit rows:buffer<word>):word
+  value := 1
+  buffer.put rows value ?
+  return rows.len
+
+fn measure(edit left right:mutslice<word>, total:word, edit cut:word)
+  cut = total
+  cut += left.len + right.len
+
+pub fn caller() -> first second last:word
+  using rows:buffer<word> := ..0
+  buffer.reserve rows 2 ?
+  cut := append(edit rows)?
+  cut -= 1
+  measure(edit rows[..cut], edit rows[cut..], 0, edit cut)?
+  before := cut
+  measure(edit rows[..cut], edit rows[cut..], append(edit rows)?, edit cut)?
+  return before, cut, rows.len
+""", [])
+        self.check_framed("sourceOwnership", "sourceSlicePair")
+        assert observe(fn) == (1, 3, 2)
+
     def test_child_window_grants(self):
         header = """type Child = mutslice<word>
 fn count(edit data:mutview<word>):word

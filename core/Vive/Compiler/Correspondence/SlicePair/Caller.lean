@@ -42,6 +42,10 @@ theorem Request.unique {r : Request} {s t : Pair} (l : r.intervals p s) (h : r.i
     have right : b = d := Window.eq_ (by omega) (by omega)
     rw [left,right]
 
+theorem Request.adjacent (p : Window) (cut : UInt64) :
+    (Request.ranges 0 cut cut p.count).grant p = (Request.split cut).grant p := by
+  simp [Request.grant,Request.allowed,Request.windows]
+
 theorem Request.grant_iff {p : Window} {r : Request} (room : p.room) :
     r.grant p = some pair ↔ pair.separated p ∧ r.intervals p pair := by
   constructor
