@@ -234,10 +234,10 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
 
 private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
     (arg : Input) (hint : Option String) (later worker complete : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
-    Read (NamedInput × Option Surface.Frame.ScalarRead) := do
-  let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
+    Read (NamedInput × Option Surface.Frame.ScalarRead × Bool) := do
+  let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) (saved := false) := do
     let ready ← checkpoint arg.term.site
-    return (NamedInput.mk f.name name read_ begin_ ready none,held)
+    return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
   if let .unary marker e := arg.term then
     if marker.text == "&" && PlacePath.parse e matches some (.index ..) then
       return ← finish (← arg.eval none) none none
@@ -278,13 +278,13 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let start := (← get).program.commands.size
     let dst ← temporary (if copy then "word" else actual.getD "")
     effect arg.term.site (if copy then "set" else "dup") [dst, value]
-    return ← finish dst trace (some {place := value, saved := dst, start})
+    return ← finish dst trace (some {place := value, saved := dst, start}) (capture || retained)
   let held ← hold arg.term value (later && (scope.types.contains value || !(← get).types.contains value))
   finish held.saved trace (some held)
 
 private def parameter (scope : PlaceScope)
     (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker complete : Bool)
-    (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
+    (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved × Bool) := do
   let first ← checkpoint arg.term.site
   let ctx ← read
   let selected := arg.window?.bind fun w =>
@@ -307,7 +307,7 @@ private def parameter (scope : PlaceScope)
       let origin := scope.path? ((arg.window?.map (·.parent)).getD e)
       call.resultPlace? ((origin.map Prod.fst).getD where_)
     let ready ← checkpoint arg.term.site
-    return (NamedInput.mk f.name where_ none first ready (some {request with producer?,windowRoot?}),state)
+    return (NamedInput.mk f.name where_ none first ready (some {request with producer?,windowRoot?}),state,false)
   if let some w := arg.window? then
     let edit := arg.term matches .unary {text := "edit", ..} _
     let saved := if mayWrite w.parent then {saved with slots := {}} else saved
@@ -336,7 +336,7 @@ private def parameter (scope : PlaceScope)
       let place ← arg.eval none
       let ready ← checkpoint arg.term.site
       let operand := NamedInput.mk f.name place (some ⟨place,ready,none,none⟩) first ready none
-      return (operand,next)
+      return (operand,next,false)
     return ← issued (← arg.eval none) {indices := []} next
   if let some read_ := arg.sequence? then
     -- A shared loan needs a known input type. An edit always keeps the place.
@@ -344,8 +344,8 @@ private def parameter (scope : PlaceScope)
     let ty := target.bind ctx.calls.storageType?
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
       if let some src ← read_ then return ← issued src.name {indices := src.indices} next
-  let (v,seen) ← argument first scope c f arg hint later worker complete changes i
-  return (v,{next with reads := seen.elim next.reads next.reads.push})
+  let (v,seen,captured) ← argument first scope c f arg hint later worker complete changes i
+  return (v,{next with reads := seen.elim next.reads next.reads.push},captured)
 
 abbrev Bindings := List (String × String)
 
@@ -571,8 +571,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
-      let (v, next) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes actual.size held
-      let saved := !ctx.calls.parameters.isEmpty && v.read?.any (fun r => r.access.isNone && r.place != v.actual)
+      let (v, next, saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes actual.size held
       let computed := Surface.Frame.computedInput arg.term
       let reader := computed && c.signature.mode f == .read
       let retained := saved || ((f.byValue || reader) && !hint.any scope.shapes.isScalar &&

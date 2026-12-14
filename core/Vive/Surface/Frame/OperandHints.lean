@@ -330,10 +330,25 @@ private def OperandContext.borrowedValue? (h : OperandContext m) (e : Expr) (ty 
     guard (s.layout matches .reference _ | .atom (.var _))
   (h.calls.storageType? ty).bind h.shapes.scalarReferent?
 
-private def OperandHints.valuePeers (h : OperandHints m α) : OperandHints m α :=
-  {h with declared := fun e => do
-    let ty ← h.declared e
-    return (h.toOperandContext.borrowedValue? e ty).getD ty}
+private def OperandHints.valuePeers {m : Type → Type} [Monad m] (h : OperandHints m α) : OperandHints m α :=
+  let value := fun e ty => (h.toOperandContext.borrowedValue? e ty).getD ty
+  {h with
+    declared := fun e => (h.declared e).map (value e)
+    ordinary := fun x => value (h.term x) <$> h.ordinary x}
+
+/-- Request the ordinary result type only for a producer that lends its result. -/
+private def OperandHints.borrowedInput? {m : Type → Type} [Monad m] (h : OperandHints m α) (x : α) :
+    m (Option String) := do
+  let e := h.term x
+  if let some ty := h.declared e then return h.toOperandContext.borrowedValue? e ty
+  match e with
+  | .call t _ | .propagate _ (.call t _) =>
+    unless resultCall e do return none
+    let .ok (some c) := h.calls.lookup (← h.target t) | return none
+    let [out] := c.successResults | return none
+    unless out.type.bind (h.calls.formalType? c) matches some (.ref _) do return none
+    return h.toOperandContext.borrowedValue? e (← h.ordinary x)
+  | _ => return none
 
 private def OperandHints.integerInputs? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (h : OperandHints m α) (c : Callable) (param : String) (peers : List (Source.Formal × α)) :
@@ -424,7 +439,8 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
     let known := bindings
     for (formal,value) in peers do
       if (Core.TypeGrowth.variables formal).any (fun (p,_) => (known.lookup p).isNone) then
-        bindings ← liftM <| bind bindings formal (← h.ordinary value)
+        let source := if formal matches .var _ then scalar else h
+        bindings ← liftM <| bind bindings formal (← source.ordinary value)
   liftM <| c.shape.parameters.mapM (m := Except String) fun p => do
     let some t := bindings.lookup p
       | throw s!"cannot infer '{p}' for '{c.spelling}'. Declare the result type or supply type arguments"
@@ -470,9 +486,7 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except S
   let mut known := #[]
   let mut hints := {}
   for (f,x) in inputs do
-    let e := h.term x
-    let some ty := h.declared e | continue
-    let some elem := h.toOperandContext.borrowedValue? e ty | continue
+    let some elem ← h.borrowedInput? x | continue
     unless (c.mode f matches .read | .value) && (f.type.bind (h.calls.formalType? c) matches some (.var _)) do continue
     hints := hints.insert f.name elem
   if (inputs matches [_]) && results.all Option.isNone then return hints

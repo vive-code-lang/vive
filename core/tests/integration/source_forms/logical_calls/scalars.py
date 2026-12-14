@@ -243,6 +243,17 @@ pub fn caller(bits:word, flag:bool) -> sum flipped before:word
         assert observe(fn, 0x80000000, False) == (0x3f000000, 1, 0x80000000)
         self.check_framed()
 
+    def test_returned_reference_supplies_its_scalar_precision(self):
+        fn = self.export("""fn hold<T>(x:&T):&T@x => &x
+fn step<I:integer>(x:I):I => x +% 1
+fn second<T>(a b:T):T => b
+fn read<F:float>(x:F):F => second(x, hold(&x)?)?
+pub fn caller(n:u8, x:f32) -> inferred wide raw:word
+  return step(hold(&n)?)?, step<word>(hold(&n)?)?, read(x)?.bits
+""", [c.c_uint8, c.c_uint32])
+        assert observe(fn, 255, 0x7fa12345) == (0, 256, 0x7fa12345)
+        self.check_framed("sourceProgram")
+
     def test_infer_shared_values_before_a_later_edit(self):
         fn = self.export("""fn pair<T>(val x:T, n:i16) -> value:T count:i16 => x, n
 fn plus<I:integer>(a b:I):I => a +% b

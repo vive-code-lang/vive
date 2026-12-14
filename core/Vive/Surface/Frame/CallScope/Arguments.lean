@@ -113,11 +113,11 @@ def singleFreshResult (c : Callable) : Bool := c.frame.logical.any fun exits =>
   let some target ← dst.elim (pure hint) typeOf | return none
   let some actual ← typeOf src | return none
   if actual == target then return none
-  unless shapes.isInteger target do return none
+  unless shapes.isScalar target do return none
   let r := shapes.integerRead resolve (some actual) (some target)
   if r.implicit then return some (target, .integer r)
   -- A hint may come from an enclosing checked conversion.
-  if dst.isSome && (r.fit matches .checked) && (r.referent?.isSome || shapes.isInteger actual || shapes.boolean actual) then
+  if dst.isSome && shapes.isInteger target && (r.fit matches .checked) && (r.referent?.isSome || shapes.isInteger actual || shapes.boolean actual) then
     return some (target, .requiresCast actual)
   return none
 
@@ -204,10 +204,10 @@ structure ResultPlace where
   ty : String
   direct : Bool
 
-/-- A loan needs its own slot when the caller receives the integer it
+/-- A loan needs its own slot when the caller receives the scalar it
     refers to. A reference destination receives the grant directly. -/
 def ResultPlace.directTo (p : ResultPlace) (c : Callable) (shapes : RecordShapes) (dst : Option String) :=
-  p.direct && !(dst.any (fun ty => ty != p.ty && shapes.isInteger ty) && c.singleFreshResult)
+  p.direct && !(dst.any (fun ty => ty != p.ty && shapes.isScalar ty) && c.singleFreshResult)
 
 /-- A loan is installed directly by a call edge. Its local has no formal
     origin. A scoped product instead keeps its anchors in the caller's names. -/

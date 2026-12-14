@@ -2298,6 +2298,12 @@ A bare generic read or `val` parameter infers the scalar type from
 `src:&T`. With `n:&u8` and `fn sum<I:integer>(a b:I):I => a +% b`,
 `sum(n, 1)?` uses `u8` and `sum(n, u16(1))?` uses `u16`.
 Writing `&n` passes a reference. [Read before a later edit](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+A call that returns a fresh shared scalar reference can supply
+its referent in these positions, including a scalar destination,
+generic field or array element. With `fn hold<T>(x:&T):&T@x => &x`
+and `v:u8`, `sum(hold(&v)?, 1)?` wraps in `u8` before widening
+to a `word` result. Use `sum<word>(hold(&v)?, 1)?` to add in `word`.
+A reference destination receives the loan.
 An explicit conversion such as `u8(src)?` checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical
 procedures. A place can still use such a name. In `u8(u8)?` the argument
