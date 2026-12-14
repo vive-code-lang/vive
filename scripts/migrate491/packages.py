@@ -37,7 +37,7 @@ def _field(section, key, value):
 
 
 def _value_end(section, start, value):
-    delimiter = "]" if isinstance(value, list) else section[start]
+    delimiter = {"[": "]", "{": "}"}.get(section[start], section[start])
     if isinstance(value, str) and section.startswith(delimiter * 3, start):
         delimiter *= 3
     first = start + len(delimiter)
@@ -275,23 +275,73 @@ def _export_roots(manifest, groups, files, pairs, prefix=""):
     return [[name for paths in group.values() for name in paths] for group in roots]
 
 
-def _sections(text):
-    """A table header cannot interrupt a TOML value or multiline string."""
+def _parts(text, separator, *, array=False):
+    """Only a complete TOML value can end at an inline comma or newline."""
     first = 0
-    for boundary in re.finditer(r"\n(?=[ \t]*\[)|\Z", text):
-        source = text[first:boundary.end()]
+    for sep in re.finditer(separator + r"|\Z", text):
+        part = text[first:sep.start()].removesuffix("\r")
         try:
-            tomllib.loads(source)
+            item = tomllib.loads("value = [" + part + "]") if array else tomllib.loads(part)
         except tomllib.TOMLDecodeError:
             continue
-        if source.lstrip().startswith("["):
+        yield part.strip(), item["value"] if array else item, first, sep.end()
+        first = sep.end()
+
+
+def _expand_root(src, body, nl, original):
+    """Promote root package and module assignments to regular table sections."""
+    package, modules = [], []
+    kept = []
+
+    def fields(raw):
+        return [field for field, data, _, _ in _parts(raw[1:-1], ",") if data]
+
+    for line, row, start, stop in _parts(body, "\n"):
+        key = next(iter(row), None)
+        if key not in ("package", "module") or not row[key]:
+            kept.append(body[start:stop])
+            continue
+        if "." in line.partition("=")[0]:
+            package.append(line.partition(".")[2].lstrip())
+            continue
+        _, (lo, hi) = _field(line, key, row[key])
+        value, comment = line[lo:hi], line[hi:].strip()
+        if key == "package":
+            package.extend(fields(value))
+            package.append(comment)
+            continue
+        for unit, data, _, _ in _parts(value[1:-1], ",", array=True):
+            if not data:
+                modules.append(unit)
+                continue
+            # Keep comments around each inline table, including after the last comma.
+            lo = re.search(r"(?m)^[ \t]*\{", unit).end() - 1
+            hi = _value_end(unit, lo, data[0])
+            modules.extend([unit[:lo].strip(), "[[module]]", *fields(unit[lo:hi]), unit[hi:].strip()])
+        modules.append(comment)
+    if package or modules:
+        tables = (["[package]", *package] if package else []) + modules
+        prefix = "".join(kept)
+        if prefix and not prefix.endswith("\n"):
+            prefix += nl
+        expanded = prefix + nl.join(filter(None, tables)) + nl + src.text[len(body):]
+        if tomllib.loads(expanded) == original:
+            return Source(src.path, expanded)
+
+
+def _sections(text):
+    """A table header cannot interrupt a TOML value or multiline string."""
+    for part, data, start, end in _parts(text, r"\n(?=[ \t]*\[)"):
+        source = text[start:end]
+        if part.startswith("["):
             header, _, body = source.partition("\n")
-            yield tomllib.loads(header.strip()), boundary.end() - len(body), body
-        first = boundary.end()
+            yield tomllib.loads(header.strip()), end - len(body), body
+        elif data.keys() & {"package", "module"}:
+            yield None, start, source
 
 
 def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, features=(), pairs=None):
-    """Rewrite only affected fields. Other manifest edits can use the same spans."""
+    """Migrate the package sources and selected dependencies in ordinary table sections."""
     data = tomllib.loads(src.text)
     nl = "\r\n" if "\r\n" in src.text else "\n"
     units = iter(data.get("module", []))
@@ -300,6 +350,11 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
     adapters = [s for s in (files or {}).values() if s.adapter and s.manifest == src.path]
     std = data.get("dependencies", {}).get("std")
     for name, base, section in _sections(src.text):
+        if name is None and (expanded := _expand_root(src, section, nl, data)):
+            manifest(expanded, additions, files, dependencies, relocated, features=features, pairs=pairs)
+            src.replace(0, len(src.text), expanded.apply())
+            src.issues.extend(expanded.issues)
+            return
         if name == {"package": {}}:
             declared = True
             table = data["package"]
