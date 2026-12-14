@@ -1,74 +1,110 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.WordVector.Transfer.Primitives
-import Vive.Core.Reference.Library.WordVector.Cursor.Move
-import Vive.Core.Reference.Library.WordVector.Capacity.Reader
+import Vive.Core.Reference.Library.Collection.Dense.Append.Worker
+import Vive.Core.Reference.Library.Collection.Dense.Split.Worker
 
-/-! Compose allocation, preflight and ordered transfer through selected
-    provider calls and the public adapter’s result constructors. -/
-namespace Vive.Core.Reference.Library.WordVector
+/-! The public word-vector adapters encode both outcomes as successful
+    returns. The underlying owners and allocation traces are those of
+    the generic dense transfer. -/
+namespace Vive.Core.Reference.Library.WordVector.Transfer
+open Adapter Collection.Dense
+inductive Operation where | append | splitOff
+  deriving DecidableEq
 
-namespace Transfer
-open Adapter
+def Operation.name : Operation → String | .append => "append" | .splitOff => "split_off"
+def Operation.all : List Operation := [.append,.splitOff]
 
-variable {q : Operation} {s : Label}
+def Operation.signature (proc : CheckedProc) (q : Operation) :=
+  match q,proc.decl.args.map (fun s => (s.ty,s.live)) with
+  | .append,[(.buf .word,true),(.buf .word,true),(.word,false),(.word,false)] => true
+  | .splitOff,[(.buf .word,true),(.word,true),(.named _ [],false)] => true
+  | _,_ => false
 
-private def ask (v : State) : Frame := #[obj v,reg .len]
-private def allocate (c : Capacity.Worker p proc .reserve) :
-    Summary (env (q := .append) (s := s)) p (entry env proc (ask .target)) 0 :=
-  ⟨s.acquired,ask .reserved,1,⟨c.cost.fixed,0⟩,false,fun x => by
-    rw [←x.ok]
-    have run := c.executes x.val.reserve
-    simp only [Cost.bound,Nat.zero_mul,Nat.add_zero]
-    exact run,by intro h; contradiction⟩
+abbrev Request : Operation → Type
+  | .append => Append.Request
+  | .splitOff => Split.Request
 
-private def before : Frame := #[obj .cursor,obj .reserved,.vacant]
-private def after : Frame := #[.vacant,obj .joined,obj .kept]
-private def move (c : Cursor.Move.Certificate proc) (h : s.acquired) :
-    Summary (env (q := q) (s := s)) p (entry env proc before) 1 :=
-  ⟨true,after,1,⟨3,2⟩,false,fun x => by
-    have spare := (x.val.available (x.ok.trans h)).2.2
-    have run := c.move (p := p) (policy := x.val.policy) (m := x.val.acquire.mem) (h := 0) (src := x.val.kept) spare
-    rw [Request.length,Nat.add_comm] at run
-    exact run,by intro t; contradiction⟩
+namespace Request
 
-private def worker [DecidableEq Instr] (p : Checked) (q : Operation) (s : Label) :
-    Summarize (env (q := q) (s := s)) p := fun proc f m => do
-  if h : q = .append ∧ f = ask .target ∧ m = 0 then
-    let c ← Capacity.worker? p proc .reserve
-    return h.1 ▸ h.2.1 ▸ h.2.2 ▸ allocate c
-  if h : f = before ∧ m = 1 ∧ s.acquired then
-    let c ← Cursor.Move.certify? proc
-    return h.1 ▸ h.2.1 ▸ move c.down h.2.2
-  none
+def spec : {q : Operation} → Request q → Call
+  | .append => Collection.Dense.Append.tagged
+  | .splitOff => Collection.Dense.Split.tagged
 
-private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Label) :
-    Reader (env (q := q) (s := s)) p where
-  worker := worker p q s
-  primitive := primitive q s
-  compare op a b := match op,a,b with
-    | .eq,.ref .len,.lit n =>
-      if h : q = .append ∧ n = 0 then some ⟨!s.ready,fun x => by obtain ⟨rfl,rfl⟩ := h; exact empty x⟩ else none
-    | .le,.ref .cut,.ref .len =>
-      if h : q = .splitOff then some ⟨s.ready,fun x => by subst q; exact within x⟩ else none
-    | _,_,_ => none
-  calculate op a b := match op,a,b with
-    | .sub,.ref .len,.ref .cut =>
-      if h : s.ready then some ⟨.ref .count,fun x => count x h⟩ else none
-    | _,_,_ => none
+def owner : {q : Operation} → Request q → Collection.Dense.Buffer
+  | .append,r => r.src | .splitOff,r => r.src
+def retained : {q : Operation} → Request q → Collection.Dense.Buffer
+  | .append,r => r.result.src
+  | .splitOff,r => if r.ok then r.front else r.src
 
-def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) :
-    Cases (Request.spec (q := q)) Label Mark (Payload Mark State) p where
-  all := [⟨false,false⟩,⟨false,true⟩,⟨true,false⟩,⟨true,true⟩]
-  covers := by rintro ⟨_ | _,_ | _⟩ <;> decide
-  classify := label
-  world _ := env
-  pattern := pattern q
-  meaning := meaning q
-  reader := reader p q
+def ok : {q : Operation} → Request q → Bool
+  | .append,r => r.result.ok | .splitOff,r => Split.Request.ok r
+
+theorem no_source (r : Request q) (no : ok r = false) : retained r = owner r := by
+  cases q with
+  | append => exact (Append.declined r no).2.1
+  | splitOff =>
+    change Split.Request.ok r = false at no
+    simp only [retained,owner,no,Bool.false_eq_true,↓reduceIte]
+
+theorem sourceValid (r : Request q) : Valid (retained r) ∧ (retained r).cap = (owner r).cap := by
+  cases q with
+  | append =>
+    refine ⟨(Append.valid r).2,?_⟩
+    cases h : r.result.ok
+    · exact congrArg _ (no_source r h)
+    · exact (Append.accepted r h).2.2
+  | splitOff =>
+    simp only [retained,owner]
+    split
+    · exact ⟨(Split.valid_parts r).1,rfl⟩
+    · exact ⟨r.valid,rfl⟩
+
+theorem append_empty (r : Append.Request) (empty : r.src.len = 0) :
+    r.result = ⟨true,r.dst,r.src,r.mem⟩ := by
+  rw [Append.Request.result,if_pos empty]
+
+theorem append (r : Append.Request) (yes : r.result.ok) :
+    Valid r.result.dst ∧ r.result.src.items=#[] ∧ r.result.src.cap=r.src.cap ∧
+      r.result.dst.items=r.dst.items++r.src.items :=
+  let h := Append.accepted r yes
+  ⟨(Append.valid r).1,h.2.1,h.2.2,h.1⟩
+
+theorem append_refused (r : Append.Request) (no : r.result.ok=false) :
+    r.result.dst=r.dst ∧ r.result.src=r.src ∧ r.result.mem.held=r.mem.held :=
+  Append.declined r no
+
+theorem splitOff (r : Split.Request) (yes : r.ok) :
+    r.inside ∧ Valid r.back ∧ r.front.items.toList=r.src.items.toList.take r.index.toNat ∧
+      r.back.items.toList=r.src.items.toList.drop r.index.toNat ∧ r.back.cap=r.units := by
+  have inside := (Bool.and_eq_true_iff.mp yes).1
+  exact ⟨of_decide_eq_true inside,(Split.valid_parts r).2,Split.before r,Split.after r,rfl⟩
+
+theorem split_invalid (r : Split.Request) (bad : ¬ r.inside) :
+    r.ok = false ∧ r.after = r.mem := by
+  simp [Split.Request.ok,Split.Request.after,bad]
+
+theorem split_end (r : Split.Request) (stop : r.index.toNat = r.src.len) :
+    r.ok ∧ r.front = r.src ∧ r.back = ⟨0,#[]⟩ ∧ r.after = r.mem := by
+  have z : r.units = 0 := by simp [Split.Request.units,stop]
+  have h : r.inside := Nat.le_of_eq stop
+  have grant : r.acquire = (true,r.mem) := by simp [Split.Request.acquire,z,Reference.request]
+  have nil_ := List.length_eq_zero_iff.mp ((Split.count r).trans z)
+  have all : (r.src.items.toList.take r.index.toNat).toArray = r.src.items := by
+    change r.index.toNat = r.src.items.toList.length at stop
+    simp [stop]
+  simp [Split.Request.ok,Split.Request.after,h,grant,Split.Request.front,prefix_,all,
+    Split.Request.back,Split.Request.fresh,z,nil_]
+
+end Request
+
+structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
+  shape : q.signature proc
+  worker : Implementation (Request.spec (q := q)) p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  if h : q.signature proc then ((cases_ p q).certify? proc).map (Certificate.mk h) else none
+  if h : q.signature proc then
+    match q with
+    | .append => (Collection.Dense.Append.tagged? p proc).map (Certificate.mk h)
+    | .splitOff => (Collection.Dense.Split.tagged? p proc).map (Certificate.mk h)
+  else none
 
-end Transfer
-
-end Vive.Core.Reference.Library.WordVector
+end Vive.Core.Reference.Library.WordVector.Transfer

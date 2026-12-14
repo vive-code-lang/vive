@@ -22,12 +22,12 @@ structure Certificate (p : Checked) (q : CheckedProc) where
 
 def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
   let drain ← Worker.find? p q 1 (fun k => body? k VectorDrain.finishCode 2)
-  let append ← Worker.find? p q 8 (Append.inspect? p)
+  let append ← Worker.find? p q 8 (Append.read? p)
   let rotate ← Worker.find? p q 10 (Rearrange.Rotate.Certificate.read? p)
   let body ← body? q (code drain.name append.name rotate.name) 7
   return ⟨drain,append,rotate,body.down⟩
 
-def Certificate.cost (h : Certificate p q) : Adapter.Cost := ⟨46+h.append.cert.cost.fixed,8⟩
+def Certificate.cost (h : Certificate p q) : Adapter.Cost := ⟨46+h.append.cert.cost.fixed,6+h.append.cert.cost.rate⟩
 
 private def opened (w : Window) (cap : Nat) : Slots :=
   #[none,none,none,some (VectorDrain.drain cap w.removed),owned w.other,word w.cut,word w.install,none,none]
@@ -60,7 +60,7 @@ private theorem installed (h : Certificate p q) (w : Window) (ready : Ready cap 
     (step (h.body.site 4) empty)).before (step (h.body.site 3) take)
 
 private theorem pending (h : Certificate p q) (w : Window) (ready : Ready cap w) (todo : w.install≠0) :
-    Returns p policy (38+h.append.cert.cost.fixed+8*w.size) ⟨q,6,arrived w cap⟩
+    Returns p policy (38+h.append.cert.cost.fixed+h.cost.rate*w.size) ⟨q,6,arrived w cap⟩
       m true (output cap w) (w.free cap m) := by
   obtain ⟨inside,room,bound⟩ := ready.pending todo
   let src : Buffer := ⟨cap,w.removed.kept⟩
@@ -94,12 +94,12 @@ private theorem pending (h : Certificate p q) (w : Window) (ready : Ready cap w)
   have reached := (join.before (step (h.body.site 7) middle)).before (step (h.body.site 6) start)
   simp only [Window.free,if_neg todo]
   apply reached.extend
-  simp only [r,xs,tail_,Array.length_toList,Window.size,Adapter.Cost.bound,Append.Kernel.cost,
-    Collection.Capacity.State.len]
+  simp only [r,xs,tail_,Array.length_toList,Window.size,Adapter.Cost.bound,Certificate.cost,
+    Collection.Capacity.State.len,Nat.add_mul,Nat.mul_add]
   omega
 
 private theorem route (h : Certificate p q) (w : Window) (ready : Ready cap w) :
-    Returns p policy (39+h.append.cert.cost.fixed+8*w.size) ⟨q,2,arrived w cap⟩
+    Returns p policy (39+h.append.cert.cost.fixed+h.cost.rate*w.size) ⟨q,2,arrived w cap⟩
       m true (output cap w) (w.free cap m) := by
   let f := arrived w cap
   have cmp : runOp policy f m (.cmp .eq (.reg 6) (.lit 0)) = .ok ⟨w.install==0,f,m⟩ := rfl

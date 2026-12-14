@@ -140,7 +140,8 @@ private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
     ["Returns a valid vector of the requested length on success. Keeps the prefix and fills any new slots with the supplied word",
      "Refusal is possible only on growth, and preserves the original owner and held capacity"] vectorAssumptions
   let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per word of requested length change"
-  return operation "VC-007" "vector.resize" (withField spec "referenceInstructionBound" (encode cost))
+  let operationName := if d.exactGrowth then "vector.resize_exact" else "vector.resize"
+  return operation "VC-007" operationName (withField spec "referenceInstructionBound" (encode cost))
 
 private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
   let d ← WordVector.Dedup.certify? p proc

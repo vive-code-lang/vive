@@ -4,7 +4,7 @@ Write `import std.vector as v` to use [vectors](vector.vive).
 A `v.Vector<T>` is a contiguous sequence of residents. `v.push`
 moves an element into the vector, `v.pop` transfers it back to the
 caller and `v.get` lends it in place. An element can own other
-allocations.
+allocations. Run `./vive api core/std/vector.vive` to list the exports.
 
 The [owned vector module](owned_vector.vive) exports the same
 storage, indexed and bulk workers under their `vector_` names.
@@ -130,6 +130,10 @@ A shorter request preserves the current length.
 and also truncates a longer vector. To grow geometrically, use
 `v.resize_copy(edit rows, stop, seed)?`. Both fill the added suffix with
 copies, retain spare capacity and leave the original seed available.
+The [`fit_tag` caller](../tests/integration/tooling/vector.vive)
+returns immediately if the length already matches. Otherwise it
+reports the outcome of exact resizing. Its checked operation is
+`vector.resize_exact`.
 
 Use `expand v.EnsureLength rows stop seed` before an indexed write. When the
 vector is shorter than `stop`, it reserves once and fills the new cells
@@ -300,6 +304,14 @@ an allocation that uses `aligned_alloc` must clear every byte immediately.
 Measure first use and page faults before enabling this option across a package.
 
 ## Split and rejoin a vector
+
+Append and split use the same ordered transfer model for words and
+owners. The [caller examples](../tests/integration/tooling/vector.vive)
+use two reply formats. `join_tag` returns `0,0` on success or `1,0`
+on refusal. `cut_reply` returns `Got` with the owned suffix or
+`Miss(0)`. Run `./dev coverage core/tests/integration/tooling/vector.vive cut_reply`
+to check the tag, payload, surviving owner and allocation state.
+`hide_tag` reports success when append refuses, so it has no transfer proof.
 
 `v.split_off` reads the cut position and returns an owned
 suffix. The position can be a literal or a shared input. An index

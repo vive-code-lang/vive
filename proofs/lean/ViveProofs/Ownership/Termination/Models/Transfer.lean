@@ -1,39 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Catalog.Vector
+import Vive.Core.Reference.Library.Collection.Dense.Methods
+import Vive.Compiler.Correspondence.Equality
 
-/-!
-# Raw vector transfer with preflight reservation
+/-! Lexical append requests use the same growth policy and ordered
+    transfer as the public vector worker for arbitrary residents. -/
+namespace ViveProofs.Ownership.Termination.Models.Append
+open Vive.Core Reference.Library
 
-The existing library model checks each ordinary invocation
-from reservation through ordered moves. Here the argument
-and return templates are those of the supplied worker used
-by a lexical request. The representation is a word vector
-whose length fits its word-representable capacity.
--/
-namespace ViveProofs.Ownership.Termination.Models
-open Vive.Core Reference
+abbrev Request := Collection.Dense.Append.Request
+abbrev spec := Collection.Dense.Append.spec
 
-open Library Library.Adapter Library.WordVector
+def check (g : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec g q) :=
+  Collection.Dense.Methods.append.read? g q
 
-namespace Append
-
-abbrev Request := Transfer.Request .append
-
-def spec (r : Request) : Adapter.Call :=
-  ⟨#[some r.dest.owner,some r.source.owner],r.mem,r.policy,r.units,r.ok,
-    #[some r.joined.owner,some r.remainder.owner],r.final⟩
-
-private theorem projected (r : Request) :
-    (ViveProofs.Libraries.Authored.Catalog.scalar 2).spec Transfer.Request.spec r = spec r := by
-  simp only [Layout.spec,Function.comp_apply,Transfer.Request.spec,Transfer.Request.output,spec]
-  cases r.ok <;> rfl
-
-def check (g : Checked) (q : CheckedProc) : Option (Implementation spec g q) := do
-  let method := ViveProofs.Libraries.Authored.Catalog.Vector.append
-  let proved ← method.read? g q
-  let model : Implementation ((ViveProofs.Libraries.Authored.Catalog.scalar 2).spec (Transfer.Request.spec (q := .append))) g q := proved
-  return ⟨model.cost,fun r => by simpa only [projected] using model.executes r⟩
-
-end Append
-
-end ViveProofs.Ownership.Termination.Models
+end ViveProofs.Ownership.Termination.Models.Append

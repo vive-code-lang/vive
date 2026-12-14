@@ -1,100 +1,98 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Dense.Split.Model
-import Vive.Core.Reference.Library.Call
+import Vive.Core.Reference.Library.Collection.Dense.Transfer
 
-/-! The selected split publishes an exact-sized suffix buffer and
-    a prefix in the original allocation. Bounds rejection precedes
-    allocation, and allocation refusal precedes transfer. -/
-namespace Vive.Core.Reference.Library.Collection
+/-! The same preflight, exact allocation and transfer justify either
+    two owners on success or an owner in the returned sum. -/
+namespace Vive.Core.Reference.Library.Collection.Dense.Split
+open Adapter Preflight Transfer
 
-namespace Dense
+def tagged (r : Request) : Call :=
+  let head := if r.ok then r.front else r.src
+  let answer := if r.ok then [.word 0,box r.back] else [.word 1,.word 0]
+  ⟨#[owned r.src,word r.index,none],r.mem,r.policy,r.units,true,
+    #[owned head,word r.index,some (.record answer)],r.after⟩
 
-namespace Split
-def code (worker : String) : List Instr :=
-  [.step (.len 4 0) 1 1,
-   .step (.cmp .le (.reg 1) (.reg 4)) 2 8,
-   .step (.bin .sub 5 (.reg 4) (.reg 1)) 3 3,
-   .step (.init 2 (.reg 5)) 4 8,
-   .step (.compactOpen 3 0 (.reg 1)) 5 7,
-   .step (.call worker [] [3,2,0] []) 6 6,
-   .ret true,.step (.releaseEmpty 2) 8 7,.ret false]
-structure Kernel (p : Checked) (q : CheckedProc) where
-  move : Worker p (fun k => PLift (Move.Body_ k))
-  body : Body q (code move.name) 3
-def inspect? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel p q) := do
-  let move ← Worker.find? p q 5 (fun k => body? k Move.code 1)
-  let body ← body? q (code move.name) 3
-  return ⟨move,body.down⟩
-private def frame_ (r : Request) (src dst cursor len n : Option Value) := #[src,word r.index,dst,cursor,len,n]
-private def len (r : Request) := word r.src.len.toUInt64
-private def amount (r : Request) := word r.units.toUInt64
-private def initial (r : Request) := frame_ r (owned r.src) none none none none
-private def loaded (r : Request) := frame_ r (owned r.src) none none (len r) none
-private def prepared (r : Request) (ok : Bool) :=
-  frame_ r (owned r.src) (if ok then owned r.fresh else none) none (len r) (amount r)
-private def opened (r : Request) := frame_ r none (owned r.fresh) (some (Move.cursor r.front 0 r.tail)) (len r) (amount r)
-private def finished (r : Request) := frame_ r (owned r.front) (owned r.back) none (len r) (amount r)
-variable (g : Kernel p q) (r : Request)
-private theorem begin_ (fit : r.inside) :
-    runOp pol (prepared r true) m (.compactOpen 3 0 (.reg 1))=.ok ⟨true,opened r,m⟩ := by
-  have h : readBuffer (prepared r true) 0=.ok (r.src.cap,r.src.items) := rfl
-  have i : readArg (prepared r true) (.reg 1)=.ok r.index := rfl
-  have ready : ¬r.src.items.size < r.index.toNat := Nat.not_lt.mpr fit
-  simp only [runOp,h,i,bind,Except.bind,pure,Except.pure,if_neg ready]; rfl
-include g in
-private theorem staged (fit : r.inside) :
-    Returns p r.policy (2*r.units+6) ⟨q,4,prepared r true⟩ m true (fields r true) m := by
-  have spare : r.fresh.len+r.tail.length ≤ r.fresh.cap := by simp [Request.fresh,Capacity.State.len]
-  have ran := Move.moved (p:=p) (pol:=r.policy) (m:=m) (h:=0) (src:=r.front) g.move.cert.down spare
-  rw [count] at ran
-  have last : Returns p r.policy 1 ⟨q,6,finished r⟩ m true (fields r true) m :=
-    ⟨finished r,ret (g.body.site 6),rfl⟩
-  have worker := g.move.call (s:=opened r) (g.body.site 5) rfl ran (Nat.le_refl 3) rfl last
-  exact worker.before (step (g.body.site 4) (begin_ r fit))
-private theorem issue : runOp r.policy (prepared r false) r.mem (.init 2 (.reg 5))=
-    .ok ⟨r.acquire.1,prepared r r.acquire.1,r.acquire.2⟩ := by
-  have i : readArg (prepared r false) (.reg 5)=.ok r.units.toUInt64 := rfl
-  simp only [runOp,i,bind,Except.bind,pure,Except.pure,UInt64.toNat_ofNat_of_lt' (bound r),Request.acquire]
-  cases Reference.request r.policy r.mem r.units with
-  | mk b m => cases b <;> rfl
-private theorem sub (fit : r.inside) :
-    runOp r.policy (loaded r) r.mem (.bin .sub 5 (.reg 4) (.reg 1))=.ok ⟨true,prepared r false,r.mem⟩ := by
-  have eq : r.units.toUInt64=r.src.len.toUInt64-r.index := by simpa [Request.units] using UInt64.ofNat_sub fit
-  unfold prepared amount; rw [eq]; rfl
-include g in
-private theorem allocate (fit : r.inside) :
-    Returns p r.policy (2*r.units+8) ⟨q,2,loaded r⟩ r.mem r.ok (fields r r.ok) r.after := by
-  let n := 2*r.units+6
-  have steps : run p r.policy q r.mem (n+2) 2 (loaded r)=
-      run p r.policy q r.acquire.2 n (if r.acquire.1 then 4 else 8) (prepared r r.acquire.1) :=
-    (step (g.body.site 2) (sub r fit)).trans (step (g.body.site 3) (issue r))
-  simp only [Request.ok,Request.after,fit,decide_true,Bool.true_and,↓reduceIte]
-  cases e : r.acquire.1
-  · rw [e] at steps
-    exact ⟨prepared r false,steps.trans (ret (g.body.site 8)),rfl⟩
-  · rw [e] at steps
-    exact (staged g r fit).before steps
-private theorem inside :
-    runOp r.policy (loaded r) r.mem (.cmp .le (.reg 1) (.reg 4))=.ok ⟨decide r.inside,loaded r,r.mem⟩ := by
-  have cmp : IR.Cmp.le.eval r.index r.src.len.toUInt64=decide r.inside := by simpa [Request.inside] using cmp_le r.index.toNat_lt (sized r.valid)
-  rw [←cmp]; rfl
-theorem Kernel.runs (g : Kernel p q) (r : Request) : (spec r).runs p q (10+2*r.units) := by
-  change Returns _ _ _ (Machine.frame q (fields r false)) r.mem r.ok (fields r r.ok) r.after
-  rw [Machine.frame,entry_vacant_locals g.body.vacant,Nat.add_comm 10]
-  have load : runOp r.policy (initial r) r.mem (.len 4 0)=.ok ⟨true,loaded r,r.mem⟩ := rfl
-  let n := 2*r.units+8
-  have next : run p r.policy q r.mem (n+2) 0 (initial r)=
-      run p r.policy q r.mem n (if decide r.inside then 2 else 8) (loaded r) :=
-    (step (g.body.site 0) load).trans (step (g.body.site 1) (inside r))
-  by_cases h : r.inside
-  · rw [decide_eq_true h] at next
-    exact (allocate g r h).before next
-  rw [decide_eq_false h] at next
-  simp only [Request.ok,Request.after,h,decide_false,Bool.false_and,↓reduceIte]
-  exact ⟨loaded r,next.trans (ret (g.body.site 8)),rfl⟩
-def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) :=
-  (inspect? p q).map (fun g => ⟨⟨10,2⟩,g.runs⟩)
-end Split
-end Dense
+private def plan (r : Request) : Plan := ⟨r.src,r.fresh,r.fresh,r.index,r.policy,r.mem,r.acquire.2⟩
+private def label (r : Request) := Label.mk (position r.index.toNat r.src.len) r.ok
+private def values (r : Sample label b) := plan r.val
+private def active (b : Label) := if b.order = .gt then false else b.ok
+private def memory (b : Label) := if b.order = .gt then 0 else 1
 
-end Vive.Core.Reference.Library.Collection
+private theorem valid (r : Request) : active (label r) = r.ok ∧
+    (plan r).env.memory (memory (label r)) = r.after := by
+  simp only [active,memory,label,plan,Plan.env,Plan.values,Env.structured]
+  by_cases bad : position r.index.toNat r.src.len = .gt
+  · have invalid : ¬r.inside := Nat.not_le.mpr (past.mp bad)
+    simp [bad,Request.ok,Request.after,invalid]
+  · have inside : r.inside := Nat.le_of_not_gt (mt past.mpr bad)
+    simp [bad,Request.after,inside]
+
+private theorem inside (x : Sample label b) (fit : b.order ≠ .gt) : x.val.inside :=
+  Nat.le_of_not_gt (fun h => fit ((congrArg Label.order x.property).symm.trans (past.mpr h)))
+
+private def allocate (b : Label) (f : Transfer.Frame) (arg : f.number? a = some (.ref .count)) (fit : b.order ≠ .gt) :
+    Adapter.Effect (Transfer.world (values (b:=b))) (.init i a) f 0 :=
+  ⟨b.ok,if b.ok then f.set! i (obj .ready) else f,1,fun x => by
+    have n : readArg ((values x).env.slots f) a = .ok x.val.units.toUInt64 := (values x).env.arg arg
+    have granted := congrArg Label.ok x.property
+    have ok : (Reference.request x.val.policy x.val.mem x.val.units).1 = b.ok := by
+      simpa [label,Request.ok,Request.acquire,inside x fit] using granted
+    change runOp x.val.policy ((values x).env.slots f) x.val.mem _ = _
+    simp only [runOp,n,bind,Except.bind,pure,Except.pure,UInt64.toNat_ofNat_of_lt' (bound x.val),ok]
+    cases b.ok <;> simp only [Bool.false_eq_true,↓reduceIte,Env.put] <;> rfl⟩
+
+private def issue (b : Label) : Adapter.Reader (Transfer.world (values (b:=b))) p where
+  primitive op f m := match op,m with
+    | .init i a,0 =>
+      if h : f.number? a = some (.ref .count) ∧ b.order ≠ .gt then some (allocate b f h.1 h.2) else none
+    | op,m => structured? (fun x => (values x).values) op f m
+  calculate op l r := match op,l,r with
+    | .sub,.ref .len,.ref .cut =>
+      if h : b.order ≠ .gt then some ⟨.ref .count,fun x => by
+        change x.val.src.len.toUInt64 - x.val.index = x.val.units.toUInt64
+        simpa [Request.units] using word_sub (inside x h)⟩ else none
+    | _,_,_ => none
+
+private def args := #[obj .src,reg .cut,.vacant]
+private def pattern (b : Label) : Pattern Mark (Payload Mark Role) :=
+  let ok := active b
+  ⟨args,ok,if ok then #[obj .head,reg .cut,obj .joined] else args,memory b⟩
+
+def paths [DecidableEq Instr] (p : Checked) : Cases spec Label Mark (Payload Mark Role) p where
+  all := all
+  covers := covers
+  classify := label
+  world _ := Transfer.world values
+  pattern := pattern
+  meaning b x := by
+    rcases x with ⟨r,rfl⟩
+    change (pattern (label r)).eval (plan r).env = spec r
+    simp only [pattern,Pattern.eval,spec,(valid r).1,(valid r).2]
+    cases r.ok <;> rfl
+  reader b := Transfer.reader values (issue b) (.ref .cut) b (fun _ => rfl)
+    (fun x => x.val.valid) (fun x => congrArg Label.order x.property)
+    (by
+      intro h x
+      have yes : x.val.ok := (congrArg Label.ok x.property).trans h
+      change x.val.inside ∧ x.val.fresh.len+x.val.tail.length ≤ x.val.fresh.cap
+      exact ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp yes).1,by simp [Request.fresh,Capacity.State.len]⟩)
+
+private def packed (b : Label) : Pattern Mark (Payload Mark Role) :=
+  let ok := active b
+  let reply := if ok then [.word (.lit 0),.atom .joined] else [.word (.lit 1),.word (.lit 0)]
+  ⟨args,true,#[if ok then obj .head else obj .src,reg .cut,.object (Payload.tuple reply)],memory b⟩
+
+def tagged? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation tagged p q) :=
+  let out : Cases tagged Label Mark (Payload Mark Role) p := {paths p with
+    pattern := packed
+    meaning b x := by
+      rcases x with ⟨r,rfl⟩
+      change (packed (label r)).eval (plan r).env = tagged r
+      simp only [packed,Pattern.eval,tagged,(valid r).1,(valid r).2]
+      cases r.ok <;> rfl }
+  out.certify? q
+
+def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) := (paths p).certify? q
+
+end Vive.Core.Reference.Library.Collection.Dense.Split

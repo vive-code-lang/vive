@@ -88,6 +88,23 @@ theorem valid (r : Request) : Valid r.result.dst ∧ Valid r.result.src := by
     refine ⟨⟨?_,bound.2⟩,⟨Nat.zero_le _,r.source.2⟩⟩
     simpa [Request.merged,extend,Capacity.State.len] using room
   · exact ⟨r.dest,r.source⟩
+theorem supplied (r : Request) (fits : r.dst.len+r.src.len≤r.dst.cap) : r.allocation=Capacity.retained r.reserve true := by
+  have n : r.reserve.n.toNat=r.src.len := UInt64.toNat_ofNat_of_lt' (sized r.source)
+  have next : Capacity.next r.reserve mode = r.dst.cap := by
+    unfold Capacity.next
+    change (if r.dst.len+r.reserve.n.toNat ≤ r.dst.cap then r.dst.cap else _) = _
+    rw [n,if_pos fits]
+  simp only [Request.allocation,Capacity.result,next,if_pos r.dest.2]
+  simp [Capacity.acquire,Capacity.charge,Capacity.released,Request.reserve,Reference.request,Capacity.retained]
+theorem prepaid (r : Request) (fits : r.dst.len+r.src.len≤r.dst.cap) :
+    r.result = ⟨true,extend r.dst r.src.items.toList,prefix_ r.src 0,r.mem⟩ := by
+  by_cases nil_ : r.src.len=0
+  · have z : r.src.items=#[] := Array.eq_empty_of_size_eq_zero nil_
+    have emp : prefix_ r.src 0=r.src := by
+      have same : (r.src.items.toList.take 0).toArray=r.src.items := by simp [z]
+      rw [prefix_,same]
+    simp [Request.result,nil_,emp,z]
+  simp [Request.result,nil_,Request.merged,Request.resized,Request.empty,supplied r fits,Capacity.retained,Request.reserve]
 end Append
 end Dense
 

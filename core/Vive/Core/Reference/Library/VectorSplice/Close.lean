@@ -17,7 +17,7 @@ def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certi
   let body ← body? q (VectorDrain.closeCode next.name finish.name) 1
   return ⟨next,finish,body.down⟩
 
-def Certificate.cost (h : Certificate p q) : Adapter.Cost := ⟨h.finish.cert.cost.fixed+11,11⟩
+def Certificate.cost (h : Certificate p q) : Adapter.Cost := ⟨h.finish.cert.cost.fixed+11,max 11 h.finish.cert.cost.rate⟩
 
 private def slots (cap : Nat) (w : Window) (item : Option Value := none) : Slots :=
   #[some (w.wrap cap),none,item]
@@ -64,14 +64,20 @@ private theorem walk (h : Certificate p q) (w : Window) (ready : Ready cap w)
     have done := empty (m:=m) (policy:=policy) h a r rfl
     have final := next (item:=none) h a a.removed rfl done
     exact final.extend (by
-      change 8+1+(h.finish.cert.cost.fixed+8*w.size+2) ≤ h.finish.cert.cost.fixed+11+11*(w.size+0)
+      have room := Nat.mul_le_mul_right w.size (Nat.le_max_right 11 h.finish.cert.cost.rate)
+      simp only [Adapter.Cost.bound,Certificate.cost,List.length_nil,Nat.add_zero]
+      change 8+1+(h.finish.cert.cost.fixed+h.finish.cert.cost.rate*w.size+2) ≤
+        h.finish.cert.cost.fixed+11+max 11 h.finish.cert.cost.rate*w.size
       omega)
   | cons v vs ih =>
     let a := remaining w holes (v::vs)
     let b := remaining w (holes+1) vs
     have go := (ih (m:=Reference.release v m) (holes+1)).before (retire h b v)
     have cont := next (item:=some v) h a b.removed rfl go
-    exact cont.extend (by simp only [Certificate.cost,Adapter.Cost.bound,List.length_cons];omega)
+    exact cont.extend (by
+      have enough := Nat.le_max_left 11 h.finish.cert.cost.rate
+      simp only [Certificate.cost,Adapter.Cost.bound,List.length_cons,Nat.mul_add,Nat.mul_one]
+      omega)
 
 /-- The removed residents still pending are dropped from the front in order.
     The checked finish then returns the same installed vector. -/

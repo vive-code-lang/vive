@@ -4,7 +4,7 @@ import Vive.Core.Reference.Library.Adapter.Forward
 import Vive.Core.Reference.Library.WordVector.Read.Reader
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Remove
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Endpoints
-import Vive.Core.Reference.Library.WordVector.Transfer.Reader
+import Vive.Core.Reference.Library.WordVector.Capacity.Init
 import Vive.Core.Reference.Library.BufferRepeat.Resize.Reader
 import Vive.Core.Reference.Library.BufferRepeat.Overwrite.Reader
 import Vive.Core.Reference.Library.VectorConstruction
@@ -68,16 +68,6 @@ def remove (ordered : Bool) :=
     Raw.Contract.forwardWidth (rule "Collection.Dense.Edit.Request.remove false" dense
       "transfers the indexed resident and fills its position with the last one" bad held "constant"
       (fun r : Collection.Dense.Edit.Request => r.remove false) Collection.Dense.Edit.swapRemove?) 3 (removeWidth false)
-def append :=
-  project (model "Transfer.Request.spec" "Appends the donor's items in order, leaving the donor empty"
-    "Refuses size overflow or denied growth, retaining both owners"
-    "Retains both backing owners and tracks the capacity change" "donor length")
-    (scalar 2) (WordVector.Transfer.Request.spec (q:=.append)) (fun p => WordVector.Transfer.cases_ p .append)
-def splitOff :=
-  project (model "Transfer.Request.spec" "Keeps the prefix and returns the suffix in a fresh vector"
-    "Refuses an invalid cut or denied allocation before changing the source"
-    "Retains the source capacity and cut, accounting for any new allocation" "suffix length")
-    (packed [some 0,some 1,none] 2) (WordVector.Transfer.Request.spec (q:=.splitOff)) (fun p => WordVector.Transfer.cases_ p .splitOff)
 def fill (wordCopy : Bool) :=
   Raw.Contract.forwardWidth (rule "BufferRepeat.Overwrite.Request.spec"
     "a vector with length ≤ capacity < 2^64, a word index and count, and a seed the checker allows copying and forgetting"
@@ -193,16 +183,10 @@ def grow (w : Bool) :=
     (fun _ => ⟨rfl,rfl⟩)
 def resize (w exactGrowth : Bool) :=
   let policy := if exactGrowth then "exact" else "geometric"
-  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.BufferRepeat.Resize.resize" seeded
+  rule "Vive.Core.Reference.Library.BufferRepeat.Resize.resize" seeded
     ("Releases the excess suffix in order, or requests " ++ policy ++ " growth before filling with copies")
     refusal retained "added or removed residents"
-    (BufferRepeat.Resize.resize (w:=w) exactGrowth) (BufferRepeat.Resize.resize? w exactGrowth)) 3
-    (by
-      intro r
-      change (BufferRepeat.Resize.resize exactGrowth r).args.size = 3 ∧
-        (BufferRepeat.Resize.resize exactGrowth r).out.size = 3
-      unfold BufferRepeat.Resize.resize
-      split <;> exact ⟨rfl,rfl⟩)
+    (BufferRepeat.Resize.resize (w:=w) exactGrowth) (BufferRepeat.Resize.resize? w exactGrowth)
 def dedup :=
   project (model "Dedup.spec" "Removes consecutive duplicates (List.eraseReps)" "Always succeeds"
     "Retains the vector capacity and memory" "input length") (scalar 1) WordVector.Dedup.spec WordVector.Dedup.cases_
@@ -228,7 +212,6 @@ def popRemove :=
 def get : Registry
   | "vector_filled",[t] => some (BufferRepeat.Filled.method (t == .word))
   | "vector_init",[.word] => some (initAt false)
-  | "vector_split_off",[.word] => some splitOff
   | "vector_len",[.word] => some (read .len "Returns the live item count")
   | "vector_capacity",[.word] => some (read .capacity "Returns the allocation capacity")
   | "vector_is_empty",[.word] => some (read .isEmpty "Returns 1 iff length is zero")
@@ -253,7 +236,6 @@ def get : Registry
   | "vector_pop_if_remove",[_] => some popRemove
   | "vector_swap_remove",[_] => some (remove false)
   | "vector_swap",[_] => some swap
-  | "vector_append",[.word] => some append
   | "vector_fill_reserved",[t] => some (fill (t == .word))
   | "vector_extend_to",[t] => some (extendTo (t == .word))
   | "vector_grow_to",[t] => some (grow (t == .word))

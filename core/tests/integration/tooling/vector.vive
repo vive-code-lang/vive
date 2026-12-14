@@ -50,3 +50,25 @@ pub fn put_bytes(edit dst, at:word, src)
   v.write_bytes_reserved(edit dst,at,src)?
 pub fn ignore_bytes(edit dst, at:word, src)
   invoke v.write_bytes_reserved(dst,at,src) either
+
+pub variant Reply = Got items:v.Vector<word> | Miss reason:word
+
+pub fn join_tag(edit left right:v.Vector<word>) -> rc reason:word
+  if right.len == 0 return 0,0
+  if try v.append(edit left,edit right) return 0,0
+  return 1,0
+
+pub fn hide_tag(edit left right:v.Vector<word>) -> rc reason:word
+  invoke v.append(left,right) either
+  return 0,0
+
+pub fn cut_reply(edit left:v.Vector<word>, at:word) -> answer:Reply
+  if at > left.len return Miss(0)
+  if try invoke v.split_off(edit left,at,right)
+    return Got(move right)
+  return Miss(0)
+
+pub fn fit_tag(edit left:v.Vector<word>, n seed:word) -> rc reason:word
+  if n == left.len return 0,0
+  if try v.resize_exact(edit left,n,seed) return 0,0
+  return 1,0

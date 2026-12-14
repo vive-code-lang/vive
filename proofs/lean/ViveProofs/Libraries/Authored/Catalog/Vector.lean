@@ -5,8 +5,6 @@ import Vive.Core.Reference.Library.WordVector.Methods
 namespace ViveProofs.Libraries.Authored.Catalog.Vector
 open Vive.Core.Reference.Library
 
-def append := Rule.ofCounted WordVector.Methods.append
-
 def get : Registry := Rule.countedRegistry WordVector.Methods.get
 
 end ViveProofs.Libraries.Authored.Catalog.Vector

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Dense.Append.Worker
+import Vive.Core.Reference.Library.Call
 import Vive.Core.Reference.Library.Rearrange.Rotate
 
 /-! The splice reserves before removing anything. The subsequent
@@ -9,33 +10,14 @@ open Machine
 open Collection
 open Collection.Dense
 
-abbrev Appender (p : Checked) := Worker p (Append.Kernel p)
+abbrev Appender (p : Checked) := Worker p (Adapter.Implementation Append.spec p)
 abbrev Rotator (p : Checked) := Worker p (Rearrange.Rotate.Certificate p)
-
-private theorem spare (r : Append.Request) (enough : r.dst.len+r.src.len ≤ r.dst.cap) :
-    r.allocation = ⟨true,r.dst.cap,r.mem⟩ := by
-  have eq_ : Capacity.next r.reserve Append.mode = r.dst.cap := by
-    unfold Capacity.next
-    change (if r.dst.len+r.src.len.toUInt64.toNat ≤ r.dst.cap then r.dst.cap else _) = _
-    rw [UInt64.toNat_ofNat_of_lt' (sized r.source),if_pos enough]
-  have cap := r.dest.2
-  unfold Append.Request.allocation Capacity.result
-  rw [eq_,if_pos cap]
-  exact Capacity.unchanged r.reserve
 
 theorem Appender.reserved (w : Appender p) (r : Append.Request) (enough : r.dst.len+r.src.len ≤ r.dst.cap) :
     Returns p r.policy (w.cert.cost.bound r.src.len) (frame w.proc (Append.fields r.dst r.src))
       r.mem true (Append.fields (extend r.dst r.src.items.toList) ⟨r.src.cap,#[]⟩) r.mem := by
-  have call_ := w.cert.runs r
-  have ok := spare r enough
-  dsimp only [Adapter.Call.runs,Append.spec] at call_
-  have same : r.resized = r.dst := by simp [Append.Request.resized,ok]
-  by_cases empty : r.src.len=0
-  · have nil_ : r.src.items=#[] := Array.eq_empty_of_size_eq_zero empty
-    have src : r.src = ⟨r.src.cap,#[]⟩ := by rw [←nil_]
-    simpa only [Append.Request.result,empty,↓reduceIte,nil_,Array.toList_empty,append_nil,←src] using call_
-  · simpa only [Append.Request.result,empty,ok,↓reduceIte,Append.Request.merged,same,
-      Append.Request.empty,prefix_,List.take_zero] using call_
+  have call_ := w.cert.executes r
+  simpa only [Adapter.Call.runs,Append.spec,Append.prepaid r enough,prefix_,List.take_zero] using call_
 
 /-- Insert a staged tail at the cut by rotating just the intervening suffix. -/
 theorem Rotator.install (w : Rotator p) (xs tail_ : List Value) (cap : Nat) (cut : UInt64)
