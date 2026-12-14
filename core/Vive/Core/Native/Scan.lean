@@ -35,10 +35,10 @@ private def accepts (e : Emitter) : BytePredicates.Predicate → String
   | .either t p => "(" ++ test e t ++ " || " ++ accepts e p ++ ")"
 
 private def needle (key : String) : String :=
-  s!"size_t n = count; const uint64_t needle = {key}; " ++
-  "if (needle <= 255) { if (*data == needle) n=0; else if (count > 1 && data[1] == needle) n=1; " ++
-  "else if (count > 2) { const uint8_t *hit = (const uint8_t *)(memchr)(data+2,(int)needle,count-2); " ++
-  "if (hit) n = (size_t)((uintptr_t)hit - (uintptr_t)data); } }"
+  s!"const uint64_t needle = {key}; const uint8_t *hit = NULL; " ++
+  "if (needle <= 255) { if (*data == needle) hit=data; else if (count > 1 && data[1] == needle) hit=data+1; " ++
+  "else if (count > 2) hit=(const uint8_t *)(memchr)(data,(int)needle,count); } " ++
+  "size_t n = hit ? (size_t)((uintptr_t)hit - (uintptr_t)data) : count;"
 
 /-- Preserve the last byte and both exhausted-range exits. A single
     word comparison can dispatch directly at the first rejected byte. -/
@@ -52,7 +52,7 @@ private def predicate (e : Emitter) (pc : Nat) (s : BytePredicates.Plan) (origin
   let span := s!"const uint8_t *data = {view}.data + {pos}; const size_t count = (size_t)(end-{pos});"
   if let some ((key,same),miss) := s.byteRun? (e.loops.info.atHeader? pc) then
     let search := if same then s!"uint64_t n; if (vv_byte_mismatch(data,count,{e.arg key},&n)) "
-      else needle (e.arg key) ++ "\nif (n < count) "
+      else needle (e.arg key) ++ "\nif (hit) "
     return Statement.join "\n" [start,
       Statement.text s!"if ({pos} >= end) " ++ go s.finish,
       Statement.text s!"if ({pos} >= {view}.len) " ++ go s.body,clip,span,

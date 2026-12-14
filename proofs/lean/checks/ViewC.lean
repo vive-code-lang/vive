@@ -187,7 +187,7 @@ run_cmd
       | _ => none) | throwError "missing direct exit in {name}"
     let unit := hot.product.unit
     let edits := [(s!"data[n]; goto {stop};", s!"data[n]; goto {done_};")] ++
-      if name == "byte_find" then [(",count-2); if (hit)", ",count-1); if (hit)")] else []
+      if name == "byte_find" then [("(data,(int)needle,count)", "(data,(int)needle,count+1)")] else []
     for (from_,to_) in edits do
       let wrong := unit.definitions.map (·.replace from_ to_)
       if (Native.ViewC.Group.readGroup hot.graph name hot.header.wrapper.target {unit with definitions := wrong}).isOk then

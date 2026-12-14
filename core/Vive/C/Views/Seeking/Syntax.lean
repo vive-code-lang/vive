@@ -46,10 +46,11 @@ private def pointer (view idx : Place) : Read Unit := do
   skip ");"
 
 private def library : Read (Limit × Query) := do
-  let some key := Limit.read (← arg "size_t n = count; const uint64_t needle =") | failure
-  skip "; if (needle <= 255) { if (*data == needle) n=0; else if (count > 1 && data[1] == needle) n=1;"
-  skip "else if (count > 2) { const uint8_t *hit = (const uint8_t *)(memchr)(data+2,(int)needle,count-2);"
-  skip "if (hit) n = (size_t)((uintptr_t)hit - (uintptr_t)data); } }"
+  let some key := Limit.read (← arg "const uint64_t needle =") | failure
+  skip "; const uint8_t *hit = NULL; if (needle <= 255) { if (*data == needle) hit=data;"
+  skip "else if (count > 1 && data[1] == needle) hit=data+1;"
+  skip "else if (count > 2) hit=(const uint8_t *)(memchr)(data,(int)needle,count); }"
+  skip "size_t n = hit ? (size_t)((uintptr_t)hit - (uintptr_t)data) : count;"
   return (key,.needle)
 
 private def scan : Read (Limit × Query) := do
@@ -91,7 +92,7 @@ private def repeated : Read (Limit × Query) := do
 
 private def found (pos : Place) : Read (Limit × Query × String × Place) := do
   let (key,query) ← repeated <|> library
-  if query == .needle then skip "if (n < count)"
+  if query == .needle then skip "if (hit)"
   expect "{" (word pos)
   let .load (.outer last) ← arg "+= n;" | failure
   let stop ← target "= data[n];"
