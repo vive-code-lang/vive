@@ -198,7 +198,12 @@ def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
 abbrev Compile := Pass State
 
 /-- Prefix shared by worker generation and lookup of its lexical parent. -/
-def workerPrefix (kind : WorkerKind) (base : String) := "_" ++ kind.label ++ "_" ++ Identifier.component base ++ "_"
+def workerPrefix (kind : WorkerKind) (base : String) :=
+  -- Re-escaping a worker's underscores doubles them at each nesting
+  -- level. A distinct tag keeps verbatim names apart from escaped ones.
+  let owner := if base.front == '_' && Identifier.valid base then "w" ++ toString base.length ++ "_" ++ base
+    else Identifier.component base
+  "_" ++ kind.label ++ "_" ++ owner ++ "_"
 
 /-- Lift a worker in its caller's type scope. The declaration retains the
     bounds on parameters and the call supplies just their names. -/
