@@ -65,7 +65,7 @@ run_cmd
   let badStore := [(" - index;"," + index;"),("->data = base","->data = up"),
                    ("\n  resume = 0;","\n  resume = 1;")]
   let badCell := [("data == NULL","data != NULL"),("_Alignof(void *) - (uintptr_t)1","_Alignof(void *) + (uintptr_t)1"),
-                  ("link[9 > _Alignof(void *)]","link[0]")]
+                  ("link[9 > _Alignof(void *)]","link[0]"),("case 1: phase","case 0: phase")]
   for (file,root,ty,edits) in [
       ("tests/integration/place_values/values.vive","release_chain",Ty.slots (.named "Chain" []),badStore),
       ("bench/owned-vector/recursive.vive","dispose_forest",Ty.slots (.named "Forest" []),badStore),

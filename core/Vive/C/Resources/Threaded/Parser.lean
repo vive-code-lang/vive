@@ -7,50 +7,46 @@ all loops, the original-base free and every numbered return dispatch. -/
 namespace Vive.C.Resources.Threaded
 
 open Scalar (Tokens)
-open Scalar.Header (consume)
+open Read
 
-private def entries : Nat → Nat → Tokens → Option (Nat × Tokens)
-  | _,i,.symbol "}" :: .name "return" :: .symbol ";" :: ts => some (i,ts)
-  | n+1,i,ts => do
-    let tail ← consume ("case " ++ toString i ++ ": goto " ++ label i "enter" ++ ";") ts
-    entries n (i+1) tail
-  | 0,_,_ => none
+/-- Entry and resume tables both number their cases from zero. -/
+private def table (branch : Nat → Read α) : Read (List α) := do
+  let entries ← many do
+    let i ← after "case" number
+    return (i,← after ":" (branch i))
+  skip "} return;"
+  entries.zipIdx.mapM fun ((i,value),expected) => do
+    guard (i == expected)
+    return value
 
-private def dispatch : Nat → Nat → Tokens → Option (List Nat × Tokens)
-  | _,_,.symbol "}" :: .name "return" :: .symbol ";" :: ts => some ([],ts)
-  | n+1,i,ts => do
-    let .name addr :: .symbol ";" :: ts ← consume ("case " ++ toString i ++ ": phase = 0; goto") ts | none
-    let pc ← resumeID addr
-    let (rest,tail) ← dispatch n (i+1) ts
-    return (pc :: rest,tail)
-  | 0,_,_ => none
+def block (m : Mode) (i : Nat) : Read Loop := do
+  skip (m.enter i ++ m.step i)
+  let parts ← many (clause m)
+  skip (m.leave i)
+  let dest ← table fun _ => do
+    let some pc := resumeID (← target "phase = 0;") | failure
+    return pc
+  return ⟨m,parts,dest⟩
 
-def block (m : Mode) (i : Nat) (ts : Tokens) : Option (Loop × Tokens) := do
-  let ts ← consume (m.enter i ++ m.step i) ts
-  let (parts,ts) := Scalar.TokenReader.many (clause m) ts
-  let ts ← consume (m.leave i) ts
-  let (dest,tail) ← dispatch ts.length 0 ts
-  return (⟨m,parts,dest⟩,tail)
-
-private def boxed (i : Nat) (ts : Tokens) : Option (Loop × Tokens) := do
-  let .name name :: tail ← consume (label i "enter" ++ ": base = ((") ts | none
+/-- The first cast identifies the frame. Check its complete loop below. -/
+private def loop (i : Nat) : Read Loop := fun ts => do
+  let (name,tail) ← (named *> after ": base = ((" named) ts
+  if name == Mode.sparse.cType then
+    if let some result := block .sparse i ts then return result
+  if name == Mode.dense.cType then
+    if let some result := block .dense i ts then return result
   let m := Mode.cell name 1
-  if let some (.number n :: _) := consume ("*)frame)->data; " ++ m.field "link[0]" ++ " = (uintptr_t)up | (") tail then
+  if let some (.number n :: _) := Scalar.Header.consume ("*)frame)->data; " ++ m.field "link[0]" ++ " = (uintptr_t)up | (") tail then
     return ← block (.cell name n) i ts
   block m i ts
 
-private def loops : Nat → Nat → Tokens → Option (List Loop)
-  | 0,_,[.symbol "}"] => some []
-  | 0,_,_ => none
-  | n+1,i,ts => do
-    let (body,ts) ← block .sparse i ts <|> block .dense i ts <|> boxed i ts
-    return body :: (← loops n (i+1) ts)
-
-def parse (ts : Tokens) : Option Program := do
-  let .name name :: ts ← consume "static void" ts | none
-  let ts ← consume head ts
-  let (size,ts) ← entries ts.length 0 ts
-  return ⟨name,← loops size 0 ts⟩
+def parse : Tokens → Option Program := complete do
+  let name ← after "static void" named
+  skip head
+  let starts ← table fun i => equal Scalar.Parser.jump (label i "enter")
+  let loops ← (List.range starts.length).mapM loop
+  skip "}"
+  return ⟨name,loops⟩
 
 def read (texts : List String) (name : String) : Option (Program × Location) :=
   ((locate texts).filterMap (fun (ts,at_) => (parse ts).map (·,at_))).find? (·.1.name == name)
