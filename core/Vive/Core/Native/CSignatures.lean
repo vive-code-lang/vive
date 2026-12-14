@@ -147,7 +147,9 @@ private def cppValueAlias? (ty : Ty) : Option String := do
 private def memberBindings (name : String) (methods : List (String × MethodSlots)) : List String :=
   let members := methods.map Prod.fst
   if members.isEmpty || !members.all cppMember then [] else
-    let available := members.map ("!defined(" ++ · ++ ")")
+    let available := members.map fun member =>
+      if member == "typeof" then "!defined(typeof) && (!defined(__GNUC__) || defined(__STRICT_ANSI__))"
+      else "!defined(" ++ member ++ ")"
     let pointers := members.map ("&H::" ++ ·)
     ["#if " ++ String.intercalate " && " available,
      "template<> struct vive::methods<" ++ name ++ "> {",

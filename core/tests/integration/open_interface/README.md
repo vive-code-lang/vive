@@ -77,6 +77,8 @@ a unique `operator()` wins over lookup by name. To bind other names,
 private members, or overloads, pass member pointers from a scope where
 each is visible. Supply them in table order. Use this explicit form if
 a method name is a keyword or a macro when the header is read.
+For example, GNU C++ callers bind a Vive method named `typeof`
+explicitly. Strict C++20 callers can also bind `typeof` by name.
 
 To keep the names private and let one interface bind them, declare
 `friend struct vive::methods<vv_obj_Catalog>;` in the host class.

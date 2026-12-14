@@ -116,12 +116,16 @@ def main(work):
         record.write_text(f"""record Cargo {fields}
 interface Sink
   fn send(self:&Self, take cargo:Cargo)
+  fn typeof(self:&Self) -> tag:word
 dynamic Port = Sink
 pub fn run(port:&Port, data:bytes) -> sent:bytes@data
   port.send(Cargo(data.len))?
   return data[..]
 """)
         subprocess.run([*emit, record, work / entry, "run", "vive_send", "--trust-foreign-module", record], check=True)
+    # GNU C++ must accept the table even though typeof cannot name a host method.
+    subprocess.run([os.getenv("CXX", "c++"), "-std=gnu++20", "-DVIVE_CPP_SPANS", "-I", CORE / "runtime",
+                    "-x", "c++", "-c", work / "raw/vive_send.abi.h", "-o", work / "sink.o"], check=True)
     reject([*cc, "-include", work / "raw/vive_send.abi.h", "-x", "c", "-c", work / "owned/vive_send.abi.h",
             "-o", work / "bad.o"], "vv_obj_Port_vtable")
 
