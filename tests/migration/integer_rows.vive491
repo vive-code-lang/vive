@@ -11,6 +11,8 @@ fn narrow(n:word):word
   return word(p.left +% p.right) + word(row[0] +% row[1]) + seen
 
 type Mark<K> = u8
+type Same<K> = K
+fn right<K>(a:Same<K>, b:K):K => b
 fn choose<K>(tag:Mark<K>, value:K):K => value
 fn keyed<I>(n:I):Mark<I> => u8(sizeof<I>())?
 fn marker_size<I>(edit tag:Mark<I>, n:I):word
@@ -47,6 +49,10 @@ record Tagged<T> tag:Mark<T> value:T derive copy forget
 record Raw tag:u8 value:u8 derive copy forget
 pub fn main():word
   tag:Mark<u8> := 255
+  half:Mark<u16> := 1
+  chosen := right(tag,half)?
+  number := choose(chosen,255)?
+  guard word(number +% 1) == 256
   pair := Pair(tag,1)?
   row := [tag,1]
   a := pair.left

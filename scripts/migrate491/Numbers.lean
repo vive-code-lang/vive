@@ -392,8 +392,15 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
     -- An inferred field may have supplied just the storage type,
     -- losing a parameter written in the original alias.
     let lost := (scope.resolve c.typeParams declared).toOption.any fun stored =>
-      c.typeParams.any fun n => (bs.lookup n).isNone &&
-        needsTypeArgument [n] declared && !needsTypeArgument [n] stored.spelling
+      c.typeParams.any fun n =>
+        -- A parameter alias could skip a written application in
+        -- favor of a later match with the same storage.
+        let skipped := stored == .var n && (chosen.lookup n).any fun value =>
+          (value matches .named _ (_ :: _)) && value.spelling != ty &&
+            (ty.back == '>' || (scope.alias? ty).isSome) &&
+            (c.inputs.dropWhile (·.name != f.name)).tail.any (fun g => needsTypeArgument [n] (declaredType g))
+        (bs.lookup n).isNone && needsTypeArgument [n] declared &&
+          (skipped || !needsTypeArgument [n] stored.spelling)
     lost || bs.any fun (n,a) => different n a
   specialization t args pin
   return retain
