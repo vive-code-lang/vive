@@ -15,6 +15,7 @@ inductive Layout where
   | cell (routes : Nat)
   | product (types : List String)
   | array (count : Nat) (elem : String)
+  | arrayPrefix (array : String)
   | nullable (fields : List String)
   | tagged (width : String) (cases : List (List String))
   deriving Repr,DecidableEq
@@ -54,6 +55,8 @@ private def structure_ : Tokens → Option (String × Layout)
     alias_ (.product []) ts
   | .name elem :: .name "data" :: .symbol "[" :: .number n :: .symbol "]" :: .symbol ";" :: .symbol "}" :: ts =>
     if 0 < n ∧ n < 2^63 then alias_ (.array n elem) ts else none
+  | .name arr :: .name "f0" :: .symbol ";" :: .name "size_t" :: .name "len" :: .symbol ";" :: .symbol "}" :: ts =>
+    alias_ (.arrayPrefix arr) ts
   | .name "union" :: .symbol "{" :: ts => do
     let ([fields],rest) ← arms ts.length 0 ts | none
     alias_ (.nullable fields) rest
@@ -109,6 +112,11 @@ def Types.fits (types : Types) : Shape → String → Bool
   | .owner,alias => alias == "vv_owner"
   | .array n elem,alias => match types.lookup alias with
     | some (.array m name) => m == n && types.fits elem name
+    | _ => false
+  | .arrayPrefix n elem,alias => match types.lookup alias with
+    | some (.arrayPrefix arr) => match types.lookup arr with
+      | some (.array m name) => m == n && types.fits elem name
+      | _ => false
     | _ => false
   | .product members,alias => match types.lookup alias with
     | some (.product fields) => types.members members fields

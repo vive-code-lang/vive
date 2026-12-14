@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Headers
+import Vive.C.Mapped.Declarations
 import Vive.C.Resources.Types
 import Vive.Core.Native.CSignatures
 
@@ -59,6 +60,10 @@ private def partition : Nat → List String → Option (List String)
     let before := if plain.isEmpty then [] else [joinLines plain]
     let next :: tail := rest | return before
     if next = header then return before ++ [next] ++ (← partition fuel tail)
+    if next.startsWith "#ifndef VIVE_DECL_" then
+      discard <| Mapped.Declarations.parse rest
+      let (decl,"#endif" :: tail) := rest.span (· != "#endif") | none
+      return before ++ [joinLines (decl ++ ["#endif"])] ++ (← partition fuel tail)
     if next.startsWith "#ifndef VV_DEFINED_" then
       let (decl,tail) ← privateRecord rest
       return before ++ decl ++ (← partition fuel tail)

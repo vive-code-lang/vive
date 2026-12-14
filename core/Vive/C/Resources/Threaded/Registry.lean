@@ -65,7 +65,7 @@ private def instructions (p : Program) (r : Registry) (base : String) : Nat → 
       if part.place = (base,path) then return ← leaf p r name part
     let down := instructions p r base fuel
     match ← r.types.lookup name with
-    | .cell _ => none
+    | .cell _ | .arrayPrefix _ => none
     | .product fields => lifted down (memberAt fields 0) path xs
     | .nullable fields =>
       let [.nullable elem key tag calls] := xs | none

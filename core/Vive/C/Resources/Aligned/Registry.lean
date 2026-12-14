@@ -30,7 +30,7 @@ def Profile.fits (p : Profile) : Shape → Bool
   | .link .. => false
   | .word | .owner | .atom .. => true
   | .product xs | .fixed xs | .nullable _ _ xs | .tagged xs => p.fields xs
-  | .array _ s => p.fits s
+  | .array _ s | .arrayPrefix _ s => p.fits s
   | .cell name _ s => p.container == .buffer && name == p.element && p.fits s
   | .store kind name _ s => p.container.kind == kind && name == p.element && p.fits s
 

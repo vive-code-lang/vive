@@ -2,6 +2,7 @@
 import Vive.Analysis.Indexed.Array
 import Vive.Core.Optimize.DeadEdge.Access
 import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.CursorVacancy
 
 /-! A refusal can be the only predecessor of a cleanup instruction.
@@ -22,6 +23,7 @@ def prepare (g : Checked) (q : CheckedProc) : Plan g q :=
 def Plan.certain (p : Plan g q) (pc : Nat) : Op → Bool
   | .store .. | .load .. => p.words.pcs.contains pc
   | .compactKeep cursor _ => p.cursor.admits pc cursor
+  | op@(.init ..) | op@(.sinit ..) => (ZeroConstruction.emptyStore? op).isSome
   | _ => false
 
 def Plan.avoids (p : Plan g q) (dst pc : Nat) : Instr → Bool
@@ -34,6 +36,11 @@ def Plan.excludes (p : Plan g q) (dst : Nat) :=
 
 variable {g : Checked} {q : CheckedProc} (p : Plan g q) {s start : Slots} {out : Effect}
 
+private theorem emptyStore (known : (ZeroConstruction.emptyStore? op).isSome)
+    (ran : runOp policy s m op = .ok out) : out.ok = true := by
+  unfold ZeroConstruction.emptyStore? at known
+  split at known <;> (first | contradiction | cases ran; rfl)
+
 theorem Plan.success (shape : q.decl.slots.length ≤ start.size) (path : Provider.History g policy supply q start pc s)
     (code : q.code[pc]? = some (.step op y n)) (known : p.certain pc op) (ran : runOp policy s m op = .ok out) :
     out.ok = true := by
@@ -41,6 +48,8 @@ theorem Plan.success (shape : q.decl.slots.length ≤ start.size) (path : Provid
   case load => exact load p.words path shape known code ran
   case store => exact store p.words path shape known code ran
   case compactKeep => exact p.cursor.on_supplied p.valid path known ran
+  case init => exact emptyStore known ran
+  case sinit => exact emptyStore known ran
 
 private theorem edge (ok : p.excludes dst) (code : q.code[pc]? = some ins) : p.avoids dst pc ins :=
   Analysis.Indexed.allArray_at (Bool.and_eq_true_iff.mp ok).2 code

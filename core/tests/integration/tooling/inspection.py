@@ -103,6 +103,13 @@ def provider_clients():
     for key in ("nativeTransfers", "selectedExecution"):
         assert saved["proofs"][key]["status"] == "proved", saved["proofs"][key]
 
+    for source, name, claim in (("bench/native/allocation-edges.vive", "probe", "renderedRelease"),
+                                ("bench/slice-edit/exception.vive", "fault_case", "renderedRelease"),
+                                ("tests/integration/objects/ordered_fields.vive", "ordered_fields", "renderedRelease"),
+                                ("tests/integration/host_text/results.vive", "lookup", "renderedDestruction")):
+        row, = query("coverage", source, name)["exports"]
+        assert row["proofs"][claim]["status"] == "proved", row["proofs"][claim]
+
     for name in ("update", "release_batch"):
         row, = query("coverage", "tests/integration/tooling/edits.vive", name)["exports"]
         for key in ("sourceOwnership", "nativeTransfers", "renderedRelease", "renderedDestruction"):

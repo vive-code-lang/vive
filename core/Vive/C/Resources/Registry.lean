@@ -80,6 +80,11 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
       match body with
       | none => return .store k none .done
       | some call => return .store k (some call.cast) (← r.resolve n call.cast call.callee)
+    let array := fun count elem => do
+      if f.body.isEmpty then return Plan.done
+      let [.reverse base len fn] := f.body | none
+      guard (base = f.parameter ∧ len = count)
+      return Plan.repeat len (← r.resolve n elem fn)
     match ← r.types.lookup ty with
     | .cell _ =>
       guard (f.parameter = "p")
@@ -102,11 +107,10 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
       let [.cases clauses] := f.body | none
       guard (f.parameter = "p")
       switchPlan (r.resolve n) arms clauses
-    | .array count elem =>
-      if f.body.isEmpty then return .done
-      let [.reverse base len fn] := f.body | none
-      guard (base = f.parameter ∧ len = count)
-      return .repeat len (← r.resolve n elem fn)
+    | .array count elem => array (some count) elem
+    | .arrayPrefix backing =>
+      let .array _ elem ← r.types.lookup backing | none
+      array none elem
   | _,_,_ => none
 
 def Registry.plan (r : Registry) := r.resolve r.functions.length

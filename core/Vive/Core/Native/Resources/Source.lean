@@ -41,6 +41,7 @@ def record (rs : List Record) (l : Layout) (name : String) (args : List Ty) (get
 
 private def component (rs : List Record) (l : Layout) (next : Ty → Option Shape) : Ty → Option Shape
   | .array n elem => (next elem).map (.array n)
+  | .arrayPrefix n elem => (next elem).map (.arrayPrefix n)
   | .cell elem => (next elem).map fun s => .cell (l.ctype elem) (visits s) s
   | .buf elem => (next elem).map (store .buffer (l.ctype elem))
   | .slots elem => (next elem).map (store .slots (l.ctype elem))

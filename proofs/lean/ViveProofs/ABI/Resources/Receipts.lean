@@ -79,6 +79,7 @@ theorem RepresentsIn.inventory (h : RepresentsIn family depth t x v) : Destructi
     simpa [Payload.trace,ViveProofs.ABI.Resources.inventory,Destruction.collect,
       Destruction.localInventory,Release.id,Release.capacity] using leaf
   | fixed xs _ ih | product xs _ ih | array xs _ _ ih => exact compound xs ih
+  | arrayPrefix _ _ _ ih => exact ih
   | tagged before after_ xs _ _ ih =>
     simpa [Payload.trace,Payloads.ofList_traces,collect] using tagged_ before.length.toUInt64 xs ih
   | absent _ tag _ _ null_ =>

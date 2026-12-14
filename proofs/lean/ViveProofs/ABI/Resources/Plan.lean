@@ -106,6 +106,11 @@ theorem RepresentsIn.performs (rep : RepresentsIn family depth shape x val) : Pe
   | @array elem level xs same _ ih =>
     have all : ∀ e ∈ xs, Performs elem e.item (handler family level) := fun e hit => (same e hit) ▸ ih e hit
     simpa [Performs,Shape.plan,cleared] using ViveProofs.ABI.Resources.array (elements xs all)
+  | arrayPrefix xs _ _ ih =>
+    simp only [Performs,Shape.plan] at ih ⊢
+    rw [← ih]
+    unfold Plan.repeat
+    split <;> simp [Plan.under,Plan.follow]
   | @tagged level before after_ xs _ _ ih =>
     let members := Payloads.ofList (xs.map Entry.item)
     let row := Shape.product (.ofList (xs.map Entry.ty))

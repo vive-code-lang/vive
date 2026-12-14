@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Sites.Parser
 import Vive.C.Resources.Types
+import Vive.C.Service.Body.Parser.Forwarding
 
 /-! The receiver must be an object of the callee’s C type in the
 active formal list or function prologue. A projected field follows
@@ -11,7 +12,9 @@ open Scalar (Tokens Place)
 open Objects (Variable)
 
 def parameters (signature : String) : Option (List Variable) := do
-  let (_,vs,[]) ← Objects.Parser.declarations.signature (← Scalar.Lexer.tokenize signature) | none
+  let result :: fn :: .symbol "(" :: args ← Scalar.Lexer.tokenize signature | none
+  let (_,args) ← Service.Body.Parser.banked args
+  let (_,vs,[]) ← Objects.Parser.declarations.signature (result :: fn :: .symbol "(" :: args) | none
   return vs
 
 def variables (signature : String) (fn : WorkerSource.Function) :=
@@ -27,6 +30,7 @@ def field (types : Types) (ty key : String) : Option String := do
   match ← types.lookup ty with
   | .product xs | .nullable xs => xs[i]?
   | .tagged _ cases => cases.flatten[i]?
+  | .arrayPrefix backing => if i == 0 then some backing else none
   | _ => none
 
 def type? (types : Types) (vs : List Variable) : Place → Option String

@@ -40,6 +40,9 @@ inductive RepresentsIn (family : Family) : Nat → Shape → Payload → Value �
         (.record (.word before.length.toUInt64 :: xs.map Entry.value))
   | array (xs : List Entry) (each : ∀ e ∈ xs,e.ty = elem) (all : ∀ e ∈ xs, RepresentsIn family depth e.ty e.item e.value) :
       RepresentsIn family depth (.array xs.length elem) (.pack (xs.map Entry.item)) (.record (xs.map Entry.value))
+  | arrayPrefix (xs : List Payload) (room : xs.length ≤ capacity)
+      (live : RepresentsIn family depth (.array xs.length elem) (.pack xs) v) :
+      RepresentsIn family depth (.arrayPrefix capacity elem) (.pack xs) v
   | cell (ptr : Nat) (held : RepresentsIn family depth elem item v) :
       RepresentsIn family depth (.cell elemName visit elem) (.cell ptr item) (.buffer 1 #[v])
   | store (d : Storage) (data : List Payload) (xs : List Entry) (v : Value)
@@ -62,6 +65,7 @@ theorem RepresentsIn.extend (h : RepresentsIn family depth t x val) (extra : Nat
   | fixed xs _ ih => exact .fixed xs ih
   | tagged before after_ xs fit _ ih => exact .tagged before after_ xs fit ih
   | array xs same _ ih => exact .array xs same ih
+  | arrayPrefix xs room _ ih => exact .arrayPrefix xs room ih
   | cell ptr _ ih => exact .cell ptr ih
   | store s data xs v view ready same _ ih => exact .store s data xs v view ready same ih
   | link matched _ ih => exact .link matched ih

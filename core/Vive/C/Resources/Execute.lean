@@ -67,7 +67,7 @@ def Plan.follow (free : Retire) (go : Handler) : Plan → Payload → Option (Pa
   | .branch ..,_ => none
   | .array n p,v => do
     let xs ← v.unpack
-    guard (xs.length = n)
+    guard (xs.length = n.getD xs.length)
     let (out,log) ← reverse (fun x => p.follow free go x) xs
     return (Payload.pack out,log)
   | .cell cast child,.cell ptr x => do

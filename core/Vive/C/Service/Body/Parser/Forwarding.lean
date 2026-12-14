@@ -19,7 +19,7 @@ structure Head where
   banked : Bool
   reserved : Bool
 
-private def banked : Tokens → Option (Bool × Tokens)
+def banked : Tokens → Option (Bool × Tokens)
   | .name "struct" :: .name "vive_row" :: .symbol "*" :: .name "const" :: .symbol "*" :: .name "banks" :: tail =>
     match tail with
     | .symbol "," :: rest => some (true,rest)

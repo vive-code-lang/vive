@@ -3,7 +3,7 @@ import Vive.C.Resources.Switch
 import Vive.C.Resources.Aligned.Endpoint
 
 /-! Destructors call a named helper on a member address or
-iterate over a fixed array in descending order. Retain the raw
+iterate over a fixed array or its live prefix in reverse. Retain the raw
 selectors and helper names for type-directed resolution. -/
 namespace Vive.C.Resources
 
@@ -19,7 +19,7 @@ inductive Action where
   | nullable (path : Path) (tag : Nat) (calls : List FieldCall)
   | cases (arms : List Arm)
   | store (kind : Kind) (visit : Option Call)
-  | reverse (base : String) (count : Nat) (callee : String)
+  | reverse (base : String) (count : Option Nat) (callee : String)
   deriving Repr,DecidableEq
 
 def action (ts : Tokens) : Option (Action × Tokens) := do
@@ -32,12 +32,17 @@ def action (ts : Tokens) : Option (Action × Tokens) := do
   if let some (call,tail) := runsLoop ts then return (.runs call,tail)
   if let some (op,tail) := Aligned.endpoint ts then return (.object op,tail)
   if let some rest := consume "for (size_t" ts then
-    let .name i :: .symbol "=" :: .number count :: ts := rest | none
+    let .name i :: .symbol "=" :: limit :: ts := rest | none
+    let ts ← if limit matches .name .. then consume "->len" ts else pure ts
     let ts ← consume (";" ++ i ++ "-- > 0;) {") ts
     let .name callee :: ts := ts | none
     let .name base :: ts ← consume "(&(" ts | none
     guard (i != base)
-    let rest ← consume ("->data[" ++ i ++ "])); }") ts
+    let (count,field) ← match limit with
+      | .number n => some (some n,"data")
+      | .name ptr => if ptr == base then some (none,"f0.data") else none
+      | _ => none
+    let rest ← consume ("->" ++ field ++ "[" ++ i ++ "])); }") ts
     return (.reverse base count callee,rest)
   let (invoke,ts) ← callField ts
   return (.field invoke,ts)

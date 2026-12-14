@@ -17,6 +17,7 @@ inductive Shape where
   | nullable (key : Path) (full : Nat) (fields : Shapes)
   | tagged (cases : Shapes)
   | array (count : Nat) (elem : Shape)
+  | arrayPrefix (capacity : Nat) (elem : Shape)
   | cell (elemType : String) (visited : Bool) (elem : Shape)
   | store (kind : Kind) (elemType : String) (visited : Bool) (elem : Shape)
   deriving Repr,DecidableEq,Inhabited
