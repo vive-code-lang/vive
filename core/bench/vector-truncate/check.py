@@ -45,21 +45,17 @@ def trace(case, deny):
 
 
 def refusals(tmp):
-    module = 'std.owned_vector (Vector, vector_clear, vector_truncate)'
+    module = 'std.vector_storage (vector_clear, vector_truncate)'
     cases = {
-        "truncate-pending": ("resource Pending data:owner", "Vector<Pending>",
-                             "call vector_truncate<Pending> vec at -> done done", "no implicit disposer"),
-        "clear-pending": ("resource Pending data:owner", "Vector<Pending>",
-                          "call vector_clear<Pending> vec -> done done", "no implicit disposer"),
-        "truncate-borrowed": ("", "Vector<word>", "locals view:ref<word>\n"
-                             "  buffer.borrow view vec 0 else done\n"
-                             "  call vector_truncate<word> vec at -> release release\n"
-                             "release:\n  drop view", "live read span or reference"),
+        "truncate-pending": ("Pending", "vector_truncate(edit vec, at)?", "no implicit disposer"),
+        "clear-pending": ("Pending", "vector_clear(edit vec)?", "no implicit disposer"),
+        "truncate-borrowed": ("word", "using view := &vec[0]\n  vector_truncate(edit vec, at)?",
+                              "live read span or reference"),
     }
-    for name, (decl, ty, body, reason) in cases.items():
+    for name, (ty, body, reason) in cases.items():
         source = tmp / (name + ".vive")
-        source.write_text(f"import {module}\n{decl}\npub proc bad(vec:{ty}, at:word) ok = err =\n"
-                          f"  {body}\ndone:\n  return ok\nend\n")
+        source.write_text(f"import {module}\nresource Pending data:owner\n"
+                          f"pub fn bad edit vec:buffer<{ty}>, at:word\n  {body}\n")
         check = sp.run([BIN / "vive", "check", source], text=True, capture_output=True)
         assert check.returncode == 1 and reason in check.stderr, (name, check.stderr)
     return len(cases)

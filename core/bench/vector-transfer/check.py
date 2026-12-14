@@ -103,18 +103,19 @@ def cases():
 
 
 def negatives(tmp):
-    path = 'std.vector_transfer (vector_append, vector_split_off)\nimport std.owned_vector (Vector)'
+    path = 'std.vector_transfer (vector_append, vector_split_off)'
     clients = {
-        "alias": ("pub proc bad(a:Vector<word>) ok = err =\n  call vector_append<word> a a -> done done\ndone:\n  return ok", "duplicate slot in call"),
-        "live-loan": ("pub proc bad(v:Vector<word>, x:word, s?:Vector<word>) ok = s err =\n"
-                      "  locals loan:ref<Vector<word>>\n  ref.local loan v\n"
-                      "  call vector_split_off<word> v x s -> yes no\nyes:\n  drop loan\n  return ok\n"
-                      "no:\n  drop loan\n  return err", "live read span or reference"),
-        "discard": ("pub proc bad(v:Vector<Duty>) ok - err -\n  drop v\n  return ok", "no implicit disposer"),
+        "alias": ("""pub fn bad edit a:buffer<word>
+  vector_append(edit a a)?""", "duplicate slot in call"),
+        "live-loan": ("""pub fn bad edit v:buffer<word>, x:word -> s:buffer<word>
+  using loan := &v
+  return vector_split_off(edit v, x)?""", "live read span or reference"),
+        "discard": ("""pub fn bad take v:buffer<Duty>
+  drop v""", "no implicit disposer"),
     }
     for label, (body, expected) in clients.items():
         p = tmp / (label + ".vive")
-        p.write_text(f"import {path}\nresource Duty box:owner\n{body}\nend\n")
+        p.write_text(f"import {path}\nresource Duty box:owner\n{body}\n")
         result = sp.run([BIN / "vive", "check", p], text=True, capture_output=True)
         assert result.returncode == 1 and expected in result.stderr, (label, result.stderr)
 

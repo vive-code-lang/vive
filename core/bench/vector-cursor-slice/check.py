@@ -103,34 +103,32 @@ def trace(name, case, deny):
 def negative(tmp):
     module = 'std.vector_into_iter (VectorDrain, vector_drain_next, vector_drain_slice)'
     examples = {
-        "drop-drain-parent": ("pub proc bad(d:VectorDrain<word>, x?:word) ok = x err =\n"
-            "  locals r:ref<VectorDrain<word>> s:slice<word>\n  ref.local r d\n"
-            "  call vector_drain_slice<word> r s else refused\n  drop r\n"
-            "  call vector_drain_next<word> d x -> yes no\nyes:\n  drop s\n  return ok\n"
-            "no:\n  drop s\n  return err\nrefused:\n  drop r\n  return err", "'r' has a live read span or reference"),
-        "drop-slice-parent": ("pub proc bad(c:compact<word>, x?:word) ok = x err =\n"
-            "  locals s:slice<word> r:ref<word>\n  slice.open s c 0 1 else refused\n"
-            "  slice.get r s 0 else miss\n  drop s\n  compact.next_back c x -> yes no\n"
-            "yes:\n  drop r\n  return ok\nno:\n  drop r\n  return err\n"
-            "miss:\n  drop s\nrefused:\n  return err", "'s' has a live read span or reference"),
-        "drain-advance": ("pub proc bad(d:VectorDrain<word>, x?:word) ok = x err =\n"
-            "  locals r:ref<VectorDrain<word>> s:slice<word>\n  ref.local r d\n"
-            "  call vector_drain_slice<word> r s else refused\n"
-            "  call vector_drain_next<word> d x -> yes no\nyes:\n  drop s\n  drop r\n  return ok\n"
-            "no:\n  drop s\nrefused:\n  drop r\n  return err", "'d' has a live read span or reference"),
-        "cursor-backed-element": ("pub proc bad(c:compact<word>, x?:word) ok = x err =\n"
-            "  locals s:slice<word> r:ref<word>\n  slice.open s c 0 1 else refused\n"
-            "  slice.get r s 0 else miss\n  compact.next_back c x -> yes no\n"
-            "yes:\n  drop r\n  drop s\n  return ok\nno:\n  drop r\n"
-            "miss:\n  drop s\nrefused:\n  return err", "'c' has a live read span or reference"),
-        "wrong-parent": ("pub proc bad in a:ref<compact<word>> b:ref<compact<word>> s?:slice<word>@b "
-            "ok = s err =\n  slice.open s a 0 0 else refused\n  return ok\nrefused:\n  return err", "must derive from"),
-        "wrong-element": ("pub proc bad(c:compact<word>) ok = err =\n  locals s:slice<owner>\n"
-            "  slice.open s c 0 1 else refused\n  drop s\n  return ok\nrefused:\n  return err", "expected"),
+        "drop-drain-parent": ("""pub fn bad edit d:VectorDrain<word> -> x:word
+  r := &d
+  using s := vector_drain_slice(r)?
+  drop r
+  return vector_drain_next(edit d)?""", "'r' has a live read span or reference"),
+        "drop-slice-parent": ("""pub fn bad edit c:compact<word> -> x:word
+  s := c[..1]
+  using r := &s[0]
+  drop s
+  compact.next_back c x ?""", "'s' has a live read span or reference"),
+        "drain-advance": ("""pub fn bad edit d:VectorDrain<word> -> x:word
+  using r := &d
+  using s := vector_drain_slice(r)?
+  return vector_drain_next(edit d)?""", "'d' has a live read span or reference"),
+        "cursor-backed-element": ("""pub fn bad edit c:compact<word> -> x:word
+  using s := c[..1]
+  using r := &s[0]
+  compact.next_back c x ?""", "'c' has a live read span or reference"),
+        "wrong-parent": ("""pub fn bad a b:&compact<word> -> s:word[]@b
+  s = a[..0]""", "must derive from"),
+        "wrong-element": ("""pub fn bad edit c:compact<word>
+  using s:owner[] := c[..1]""", "expected"),
     }
     for name,(body,reason) in examples.items():
         f = tmp/(name+".vive")
-        f.write_text("import "+module+"\n"+body+"\nend\n")
+        f.write_text("import "+module+"\n"+body+"\n")
         res = sp.run([BIN/"vive","check",f], text=True, capture_output=True)
         assert res.returncode == 1 and reason in res.stderr, (name,res.stderr)
     return len(examples)

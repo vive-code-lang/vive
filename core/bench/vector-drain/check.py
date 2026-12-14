@@ -89,24 +89,22 @@ def held_resource(tmp, rust, cc, flags):
 
 
 def negative(tmp):
-    module = 'std.vector_into_iter (VectorDrain, VectorIntoIter, vector_drain, vector_drain_close)\nimport std.owned_vector (Vector)'
+    module = 'std.vector_into_iter (VectorDrain, VectorIntoIter, vector_drain, vector_drain_close)'
     prefix = f"import {module}\nresource Duty box:owner\n"
     examples = [
-        ("discard", "pub proc bad(d:VectorDrain<word>) ok - err -\n  drop d\n  return ok",
-         "no implicit disposer"),
-        ("implicit-settlement", "pub proc bad(d:VectorDrain<Duty>, v?:Vector<Duty>) ok v err d\n"
-         "  call vector_drain_close<Duty> d v -> done fail\ndone:\n  return ok\nfail:\n  return err",
-         "no implicit disposer"),
-        ("forge", "pub proc bad(item:VectorIntoIter<word>, d?:VectorDrain<word>) ok d err item\n"
-         "  pack d item\n  return ok", "private"),
-        ("live-vector-loan", "pub proc bad(v:Vector<word>, a:word, b:word, d?:VectorDrain<word>) ok a b d err v a b\n"
-         "  locals view:ref<Vector<word>>\n  ref.local view v\n"
-         "  call vector_drain<word> v a b d -> done fail\ndone:\n  drop view\n  return ok\n"
-         "fail:\n  drop view\n  return err", "live read span or reference"),
+        ("discard", """pub fn bad take d:VectorDrain<word>
+  drop d""", "no implicit disposer"),
+        ("implicit-settlement", """pub fn bad take d:VectorDrain<Duty> -> v:buffer<Duty> ! d
+  return vector_drain_close(move d)?""", "no implicit disposer"),
+        ("forge", """pub fn bad take item:VectorIntoIter<word> -> d:VectorDrain<word> ! item
+  pack d item""", "private"),
+        ("live-vector-loan", """pub fn bad take v:buffer<word>, a b:word -> d:VectorDrain<word> ! v
+  using view := &v
+  return vector_drain(move v, a, b)?""", "live read span or reference"),
     ]
     for name, body, diagnostic in examples:
         source = tmp / (name + ".vive")
-        source.write_text(prefix + body + "\nend\n")
+        source.write_text(prefix + body + "\n")
         result = sp.run([BIN / "vive", "check", source], text=True, capture_output=True)
         assert result.returncode == 1 and diagnostic in result.stderr, (name, result.stderr)
     return len(examples)

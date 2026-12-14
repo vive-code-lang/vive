@@ -94,13 +94,16 @@ def cases(raw):
 def rejections(tmp):
     prefix = "import std.vector_into_iter (VectorIntoIter)\n"
     programs = [
-        ("loan", "pub proc bad(c:compact<word>) ok = err =\n  locals view:ref<word> item:word\n"
-         "  compact.last view c else absent\n  compact.next_back c item else absent\n"
-         "  drop view\n  return ok\nabsent:\n  return err\nend", "live read span or reference"),
-        ("occupied", "pub proc bad(c:compact<owner>, item:owner) ok = err =\n"
-         "  compact.next_back c item else absent\n  return ok\nabsent:\n  return err\nend", "vacant"),
-        ("pending", "resource Pending data:owner\npub proc bad(iter:VectorIntoIter<Pending>) ok - err -\n"
-         "  drop iter\n  return ok\nend", "no implicit disposer"),
+        ("loan", """pub fn bad edit c:compact<word> -> item:word
+  let view:&word
+  compact.last view c ?
+  using view
+  compact.next_back c item ?""", "live read span or reference"),
+        ("occupied", """pub fn bad edit c:compact<owner> edit item:owner
+  compact.next_back c item ?""", "vacant"),
+        ("pending", """resource Pending data:owner
+pub fn bad take iter:VectorIntoIter<Pending>
+  drop iter""", "no implicit disposer"),
     ]
     for name, source, reason in programs:
         path = tmp / (name + ".vive")

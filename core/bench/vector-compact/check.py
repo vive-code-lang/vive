@@ -115,24 +115,21 @@ def main(sanitize):
 
 
 def illegal(tmp):
-    def rejected(label,args,locals_,lines,reason):
-        f=tmp/(label+'.vive')
-        f.write_text('resource Pending data:owner\nproc bad in '+args+' ok = err =\n  locals '+locals_+'\n  '+'\n  '.join(lines)+'\nend\n')
-        proc=subprocess.run([BINS/'vive','check',f],text=True,capture_output=True)
-        assert proc.returncode==1 and reason in proc.stderr,(label,proc.stderr)
-    for name,op in [('advance','compact.next cur x'),('retain','compact.keep cur y'),('close','compact.close v cur')]:
-        args='cur:compact<owner> x?:owner y:owner v?:buffer<owner>'
-        rejected('borrow_'+name,args,'r:ref<owner>',
-                 ['compact.last r cur else fail',op+' else fail','drop r','fault','fail:','fault'],
+    def rejected(label, args, body, reason):
+        path = tmp / (label + '.vive')
+        path.write_text(f'resource Pending data:owner\nfn bad {args}\n  {body}\n')
+        checked = subprocess.run([BINS / 'vive', 'check', path], text=True, capture_output=True)
+        assert checked.returncode == 1 and reason in checked.stderr, (label, checked.stderr)
+    for name, op in [('advance', 'compact.next cur x'), ('retain', 'compact.keep cur y'), ('close', 'compact.close v cur')]:
+        rejected('borrow_' + name, 'edit cur:compact<owner> edit y:owner',
+                 f'let x:owner, v:buffer<owner>, r:&owner\n  compact.last r cur ?\n  using r\n  {op} ?\n  fault()',
                  'live read span or reference')
-    rejected('old','v:buffer<owner> x?:owner','cur:compact<owner>',
-             ['compact.open cur v','buffer.take v x else fail','fault','fail:','fault'],'not definitely live')
-    rejected('held','cur:compact<owner> x:owner','w:word',
-             ['compact.next cur x else fail','fault','fail:','fault'],'must be vacant')
-    rejected('wrong','cur:compact<owner> x:word','w:word',
-             ['compact.keep cur x else fail','fault','fail:','fault'],'expected owner')
-    rejected('resource_drop','cur:compact<Pending>','w:word',['drop cur','fault'],'dispos')
-    rejected('nested_ref','cur:compact<ref<owner>>','w:word',['fault'],'cannot be stored')
+    rejected('old', 'edit v:buffer<owner>', 'let cur:compact<owner>, x:owner\n  compact.open cur v\n  buffer.take v x ?\n  fault()',
+             'not definitely live')
+    rejected('held', 'edit cur:compact<owner> edit x:owner', 'compact.next cur x ?', 'must be vacant')
+    rejected('wrong', 'edit cur:compact<owner> take x:word ! x', 'compact.keep cur x ?', 'expected owner')
+    rejected('resource_drop', 'take cur:compact<Pending>', 'drop cur', 'dispos')
+    rejected('nested_ref', 'take cur:compact<&owner>', 'fault()', 'cannot be stored')
 
 
 if __name__=='__main__':
