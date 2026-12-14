@@ -127,7 +127,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
       choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
         (assignSlot t.toSite (some out) y) (assignSlot t.toSite (some out) x)
     if (s.shapes.floatName? ty).isSome then
-      let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
+      let inputs ← eval.operands args fun _ arg => eval.input arg (some ty) (some ty)
       if s.ambientArithmetic then return ← ambient t.toSite ty (t.text ++ "_first") inputs.toList ty dest
       return ← scalarResult t.toSite ty dest expected (pick inputs[0]! inputs[1]!)
     return ← scalarResult t.toSite ty dest expected fun out => do
@@ -205,7 +205,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
     let context := (← dest.mapM floatType?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType (bindingHint true) args) pure
-    let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
+    let inputs ← eval.operands args fun _ arg => eval.input arg (some ty) (some ty)
     return ← floatArithmetic t.toSite ty t.text inputs.toList dest
   if t.intrinsic "maskof" then return ← eval.value (← codeMask t args) dest expected
   if t.intrinsic "nameof" then

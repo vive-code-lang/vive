@@ -70,7 +70,7 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
       return
   let fail ← route
   if !negated || target.isSome then
-    if ← literalGuard? arg fail negated then return
+    if ← memberGuard? arg fail negated then return
   let x ← (term e).toInput.conditionInput
   predicate ">" x "0" (.branch none (some fail))
   effect e.site "lt" ["0", x] (.otherwise fail)

@@ -286,7 +286,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     unless args.length == op.arity do throw "incorrect floating operand count"
     let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType args) pure
-    let inputs ← inputValues args fun arg => arg.pass ty (some ty)
+    let inputs ← inputValues args fun _ arg => arg.pass ty (some ty)
     return ← floatArithmetic token.toSite ty target inputs dst
   if token.intrinsic "maskof" then return ← flagMask token terms dst
   if token.intrinsic "nameof" then
@@ -448,7 +448,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst : Option St
       let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
       alternatives s test (put s (some out) y) (put s (some out) x)
     if (ctx.source.environment.shapes.floatName? ty).isSome then
-      let inputs ← inputValues args fun arg => arg.pass ty (some ty)
+      let inputs ← inputValues args fun _ arg => arg.pass ty (some ty)
       if (← get).scope.ambient then return ← ambient s ty (target ++ "_first") inputs ty dst
       return ← receiveNumber s ty dst expected (pick inputs[0]! inputs[1]!)
     return ← receiveNumber s ty dst expected fun out => do
@@ -614,7 +614,7 @@ def packedPair (index e : Expr) (fmt : Option IEEE.Precision) : Read (String × 
 
 def branch (e : Expr) := (term e).branch
 
-def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := do
+def memberGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := do
   let .call token args := arg | return false
   let inputs := args.toList.map fun e => (term e).toInput
   let some (subject, members) := members? token.text inputs | return false

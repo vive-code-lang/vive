@@ -391,11 +391,6 @@ def RecordShapes.intervalPeer? (shapes : RecordShapes) (args : Array Expr) (type
     let expression := args.any fun e => !integerAtom e && contextualInteger e
     types.find? fun ty => shapes.fixedInteger ty && (expression || (shapes.widening? ty "word").isNone)
 
-def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
-  match peer? with
-  | none => "word"
-  | some peer => if ty == "bool" || untyped e then peer else ty
-
 /-- The receiver supplies precision to decimal literals. Integer
     selections keep the common operand width unless both arms are untyped. -/
 def RecordShapes.selectionType? (shapes : RecordShapes) (a b : Expr)

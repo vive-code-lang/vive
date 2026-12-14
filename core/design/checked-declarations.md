@@ -635,7 +635,9 @@ For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
 [reads both bounds](../Vive/Compiler/Correspondence/Framed/Membership/Syntax.lean)
 and checks the comparisons against the interval. An `if` uses the
-same rule. For `if x in 0..8` with `x:word`, the single test is
+same rule. For `(&n) in (&n)..=tick(edit n)?`, the reader checks
+that the subject and lower bound keep their values across the edit.
+For `if x in 0..8` with `x:word`, the single test is
 `x <= 7`. An empty set still reads the subject once and takes the
 miss edge. The [membership proof](../Vive/Compiler/Correspondence/Framed/Membership/Patterns.lean)
 covers that case, equality chains and byte masks.

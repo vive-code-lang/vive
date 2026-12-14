@@ -64,23 +64,26 @@ def members? (kind : String) (args : List Input) : Option (Input × Members) := 
     return (x, .bytes (data.toList.map UInt8.toNat))
   | _, _ => none
 
-private def equalMember (site : Site) (signed : Bool) (x y : String) (edge : Core.Check.Continuation) : Read Unit := do
-  if signed then
-    let (op,l,r) ← operands site ⟨.eq,false,false⟩ x y
-    effect site op [l,r] edge
-  else effect site "eq" [x,y] edge
+private def memberTest (site : Site) (fixed : Bool) (x y : String)
+    (edge : Core.Check.Continuation) (op := "eq") : Read Unit := do
+  if fixed then
+    let (x,y) ← if op == "eq" then pure (x,y) else integerOperands site x y
+    let pred ← temporary "bool"
+    effect site ("int." ++ op) [pred,x,y]
+    effect site "eq" [← boolWord site pred,"1"] edge
+  else effect site op [x,y] edge
 
 private def equalAny (site : Site) (signed : Bool) (x : String) (words : List String) (hit : String) : Read Unit := do
   for w in words do
     let next ← label
-    equalMember site signed x w (.branch hit next)
+    memberTest site signed x w (.branch hit next)
     mark site next
 
 private def testSet (site : Site) (signed : Bool) (x : String) (members : List String)
     (yes : String) (edge : Core.Check.Continuation) : Read Unit := do
   let some last := members.getLast? | effect site "lt" [x,"0"] edge
   equalAny site signed x members.dropLast yes
-  equalMember site signed x last edge
+  memberTest site signed x last edge
 
 private def groupMask (site : Site) (x : String) (data : List Nat) (last : Nat) : Read String := do
   if last == 0 then return toString (mask 0 data)
@@ -177,23 +180,20 @@ private def Members.test (token : Expr) (site : Site) (subject : Input) (members
         effect site "le" [x,toString b] edge
       if hit.isNone then mark site yes
       return true
-    let some yes := hit | return false
+    let (yes,edge) ← targets hit no false
     let types ← #[subject,low,high].mapM Input.numberType
     let peer? := shapes.intervalPeer? #[subject.term,low.term,high.term] types
-    let capture := fun (v : Input) => do
-      let dst ← temporary (Surface.Frame.intervalType peer? v.term (← v.numberType))
-      discard <| v.readAs (some dst)
-      return dst
-    let x ← if peer?.isNone && shapes.fixedInteger types[0]! then memberWord subject else capture subject
-    let bound := fun (v : Input) =>
-      if peer?.isSome && Surface.Frame.integerAtom v.term then v.number subject (some x) else capture v
-    let lo ← bound low
-    let hi ← if peer?.isSome then bound high else high.wordInput
+    let vs ← inputValues [subject,low,high] fun i arg => do
+      let some peer := peer? | memberWord arg
+      if i > 0 && Surface.Frame.integerAtom arg.term then return ← arg.number subject none
+      if Surface.Frame.contextualInteger arg.term || types[i]! == "bool" then
+        return ← arg.readAs (some (← temporary peer))
+      arg.numberInput
+    let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
     if peer?.isNone then query token x (.bounds lo hi) yes no
-    let (cmp,l,r) ← operands site ⟨.le,false,false⟩ lo x
-    effect site cmp [l,r] (.otherwise no)
-    let (cmp,l,r) ← operands site ⟨if inclusive then .le else .lt,false,false⟩ x hi
-    effect site cmp [l,r] (.branch yes no)
+    memberTest site peer?.isSome lo x (.otherwise no) "le"
+    memberTest site peer?.isSome x hi edge (if inclusive then "le" else "lt")
+    if hit.isNone then mark site yes
   return true
 
 def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do

@@ -101,13 +101,13 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
   consumes [held]
   return (held.saved, y)
 
-def inputValues (xs : List Input) (operand : Input → Read String := Input.wordInput) : Read (List String) := do
+def inputValues (xs : List Input) (operand : Nat → Input → Read String := fun _ => Input.wordInput) : Read (List String) := do
   let ctx ← read
   let mut remaining := xs.countP fun x => ctx.editsInput x.term
   let mut reads := #[]
   for x in xs do
     if ctx.editsInput x.term then remaining := remaining - 1
-    reads := reads.push (← hold x.term (← operand x) (remaining != 0))
+    reads := reads.push (← hold x.term (← operand reads.size x) (remaining != 0))
   consumes reads.toList
   return reads.toList.map (·.saved)
 

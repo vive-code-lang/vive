@@ -761,7 +761,9 @@ fn tick(edit n) -> old
   old = n
   n +%= 1
 pub fn caller(seed active) -> accepted last n
-  n = seed
+  value := seed
+  guard (&value) in (&value)..=tick(edit value)?
+  n = value
   accepted = active != 0 && n in n..=tick(edit n)?
   last = tick(edit n)? in tick(edit n)?..=tick(edit n)?
   guard seed in 18446744073709551615..=18446744073709551615 else done
@@ -770,13 +772,13 @@ pub fn caller(seed active) -> accepted last n
 """, [WORD, WORD])
         for seed in (0, 2**64-2, 2**64-1):
             for active in (0, 1):
-                assert observe(fn, seed, active) == (active, seed == 2**64-1, (seed+active+3) % 2**64)
+                assert observe(fn, seed, active) == (active, seed == 2**64-1, (seed+active+4) % 2**64)
         self.check_framed()
 
     def test_signed_intervals(self):
         fn = self.export("""places: word
 pub fn caller(x:i32, lower:i8, upper:i64) -> a b within
-  a = x in lower..upper
+  a = (&x) in (&lower)..(&upper)
   b = x in lower..=upper
   within = 0
   guard x in -2..=1 else done
@@ -787,6 +789,8 @@ pub fn caller(x:i32, lower:i8, upper:i64) -> a b within
             for lo, hi in ((-2, 1), (0, 0), (1, -2), (-128, 2**63-1)):
                 assert observe(fn, x, lo, hi) == (lo <= x < hi, lo <= x <= hi, -2 <= x <= 1)
         self.check_framed()
+        self.source.write_text("pub fn caller(x:f32)\n  guard x in -1..=x\n")
+        self.assert_rejected([VIVE, "check", self.source], "expected an integer")
 
     def test_word_conditions(self):
         fn = self.export("""places: word

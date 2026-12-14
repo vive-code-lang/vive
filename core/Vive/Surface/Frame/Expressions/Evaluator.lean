@@ -146,11 +146,11 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
   return (l,← input rhs lhs (some l))
 
 def Evaluator.operands (eval : Evaluator) (args : Array Expr)
-    (operand : Expr → Compile String := eval.wordInput) : Compile (Array String) := Observe.group do
+    (operand : Nat → Expr → Compile String := fun _ => eval.wordInput) : Compile (Array String) := Observe.group do
   let last ← lastInputEdit args id
   let mut values := #[]
   for arg in args do
-    values := values.push (← hold arg (← operand arg) (values.size < last))
+    values := values.push (← hold arg (← operand values.size arg) (values.size < last))
   return values
 
 /-- Interpret a set subject's canonical encoding after evaluating it in
@@ -193,14 +193,27 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     byteSet t.toSite (← eval.memberWord subject) literal hit miss edge
     return true
   let (some inclusive, #[subject,low,high]) := (inclusiveRange? t.text,args) | return false
-  let some (lo,hi) ← (← get).shapes.constantBounds? low high (numberType subject) | return false
-  let x ← eval.memberWord subject
-  if lo > wordMax then problem (low.site.token "") "integer does not fit in a word"
-  if hi > wordMax then problem (high.site.token "") "integer does not fit in a word"
-  if hi < lo || (hi == lo && !inclusive) then emptySet t.toSite x edge
-  else
-    if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ miss)
-    emit t.toSite (["le",x,toString (if inclusive then hi else hi-1)] ++ edge)
+  let shapes := (← get).shapes
+  if let some (lo,hi) ← shapes.constantBounds? low high (numberType subject) then
+    let x ← eval.memberWord subject
+    if lo > wordMax then problem (low.site.token "") "integer does not fit in a word"
+    if hi > wordMax then problem (high.site.token "") "integer does not fit in a word"
+    if hi < lo || (hi == lo && !inclusive) then emptySet t.toSite x edge
+    else
+      if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ miss)
+      emit t.toSite (["le",x,toString (if inclusive then hi else hi-1)] ++ edge)
+    return true
+  let types ← args.mapM numberType
+  let peer? := shapes.intervalPeer? args types
+  let vs ← eval.operands args fun i arg => do
+    let some peer := peer? | eval.memberWord arg
+    if i > 0 && integerAtom arg then return ← eval.intOperand arg subject
+    if contextualInteger arg || types[i]! == "bool" then
+      return ← eval.word arg (some (← freshSlot peer))
+    eval.numberInput arg
+  let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
+  memberTest t.toSite peer?.isSome lo x miss "le"
+  memberTest t.toSite peer?.isSome x hi edge (if inclusive then "le" else "lt")
   return true
 
 def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
@@ -209,23 +222,6 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
   match e with
   | .call t args =>
     if ← eval.directMembership? t args ["->",yes,no] then return
-    if let some inclusive := inclusiveRange? t.text then
-      let types ← args.mapM numberType
-      let shapes := (← get).shapes
-      let peer? := shapes.intervalPeer? args types
-      let capture := fun (i : Nat) => do
-        let dst ← freshSlot (intervalType peer? args[i]! types[i]!)
-        discard <| eval.word args[i]! (some dst)
-        return dst
-      let x ← if peer?.isNone && shapes.fixedInteger types[0]! then eval.memberWord args[0]! else capture 0
-      let bound := fun (i : Nat) =>
-        if peer?.isSome && integerAtom args[i]! then eval.intOperand args[i]! args[0]! (some x) else capture i
-      let lo ← bound 1
-      let hi ← if peer?.isSome then bound 2 else eval.wordInput args[2]!
-      let (cmp,l,r) ← predicateOperands t.toSite ⟨.le,false,false⟩ lo x
-      emit t.toSite [cmp,l,r,"else",no]
-      let (cmp,l,r) ← predicateOperands t.toSite ⟨if inclusive then .le else .lt,false,false⟩ x hi
-      return ← emit t.toSite [cmp,l,r,"->",yes,no]
   | .unary t arg =>
     if t.text == "!" then return ← eval.branch arg no yes (route.map .negate)
   | .binary t lhs rhs =>

@@ -47,11 +47,15 @@ def integerPredicate (site : Site) (op x y : String) : Compile String := do
   emit site ["int." ++ op,pred,x,y]
   boolWord site pred
 
-def memberTest (site : Site) (signed : Bool) (x member : String) (action : List String) : Compile Unit := do
-  if signed then
-    let pred ← integerPredicate site "eq" x member
+def memberTest (site : Site) (typed : Bool) (x y : String)
+    (action : List String) (op := "eq") : Compile Unit := do
+  if typed then
+    -- Only the interval can have two stored operands.
+    let (x,y) ← if op == "eq" then pure (x,y)
+      else (← get).shapes.integerOperands x y (← placeType x) (← placeType y) (promoteInteger site)
+    let pred ← integerPredicate site op x y
     emit site (["eq",pred,"1"] ++ action)
-  else emit site (["eq",x,member] ++ action)
+  else emit site ([op,x,y] ++ action)
 
 def compareMembers (site : Site) (signed : Bool) (x : String) (members : Array String) (hit : String) : Compile Unit := do
   for member in members do

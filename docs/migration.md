@@ -391,6 +391,10 @@ derive `copy` or `forget`.
   an uninitialized place or a float here. Initialize the place, or
   use `x.bits` if you intend to test the float’s encoding. Write
   `false` if you intend to skip the read and its effects.
+- Use `low <= x && x <= high` to compare floating values. Older
+  compilers sometimes accepted `x in -1..=x` for a float. If any
+  operand has effects, bind the subject, lower bound and upper bound
+  in that order before comparing them.
 - [Quoted import paths](../core/spec/SPEC.md#importing-files-modules-and-procedures)
   use Vive text escapes. Write `\\` for a literal backslash.
 - In an expression, attach type arguments to the name, as in
