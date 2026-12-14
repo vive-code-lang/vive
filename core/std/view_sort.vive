@@ -36,7 +36,7 @@ namespace view
     view_equal_heap(child, 0, child.len)?
 
   # Read and validate both complete records before writing either.
-  pub fn swap_at<T>(child, val a b)
+  pub fn swap_at<T>(child, a b)
     let left right:T
     view.read left child a ?
     view.read right child b ?
@@ -74,7 +74,7 @@ namespace view
     return 1
 
   # Select the middle of three keys. Ties follow the given position order.
-  pub fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
+  pub fn median_index<T:ord>(child:view<T>, first mid last) -> pivot
     expand IndexedPivot view_compare_at ..
 
   fn partition<T:ord> child, base end -> low high
@@ -93,7 +93,7 @@ namespace view
   pub fn sort_unstable<T:ord> child
     n := child.len
     zero := 0
-    if try invoke order_small_partition(n)
+    if try order_small_partition(n)
       invoke insertion .. zero n 0 complete ?
       return
     invoke direction .. n way ?

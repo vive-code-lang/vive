@@ -28,18 +28,10 @@ namespace Pivot
 
 open IndexedSort.Pivot (Pair Median)
 
-def firstSlot : Receiver → Nat
-  | .view => 8
-  | .slice .. => 4
-
-def start : Receiver → Nat
-  | .view => 3
-  | .slice .. => 0
-
 structure Layout (p : Checked) (row : Receiver) where
   pivot : Target p
   cmp : Target p
-  site (i : Nat) : pivot.proc.code[start row+i]? = (pivotTail row.inputs (firstSlot row) (start row) cmp.name)[i]?
+  site (i : Nat) : pivot.proc.code[i]? = (medianBody row.inputs cmp.name)[i]?
 
 variable {α σ : Type} {row : Receiver}
 
@@ -53,10 +45,8 @@ def result (row : Receiver) (v : Range α σ) (xs : σ) (x y z : Nat) : Post := 
     | some k => Median v.order (v.read xs) x y z k
 
 def entry (row : Receiver) (v : Range α σ) (xs : σ) (x y z : Nat) (s : Bank) :=
-  let setPositions (s : Bank) (startSlot : Nat) :=
-    ((s.set startSlot (reg (v.pos x))).set (startSlot+1) (reg (v.pos y))).set (startSlot+2) (reg (v.pos z))
-  let s := setPositions (row.bank (v.root xs) s) row.size
-  let s := setPositions s (firstSlot row)
+  let s := (row.bank (v.root xs) s).set row.size (reg (v.pos x))
+  let s := (s.set (row.size+1) (reg (v.pos y))).set (row.size+2) (reg (v.pos z))
   (s.set (row.size+3) none).set (row.size+4) none
 
 private def choose (row : Receiver) (v : Range α σ) (xs : σ) (x y z i j : Nat) (r : UInt64) (s : Bank) :=
@@ -64,7 +54,7 @@ private def choose (row : Receiver) (v : Range α σ) (xs : σ) (x y z i j : Nat
   (s.set (row.size+5) (reg (v.pos i))).set (row.size+6) (reg (v.pos j))
 
 private abbrev PC (g : Layout p row) (pol : RunPolicy) (pc : Nat) :=
-  At p pol g.pivot.proc 11 (start row+pc)
+  At p pol g.pivot.proc (row.size+7) pc
 
 variable {v : Range α σ} {m : σ} (g : Layout p row) (a : Access v row g.cmp swapAt pol)
   (ready : v.ready m) (high : z < v.n)
@@ -127,28 +117,18 @@ def args (v : View α) (x y z : Nat) (choice : Option Nat) : Slots :=
 def result (v : View α) (x y z : Nat) (m : Memory) : Post :=
   Mutable.Pivot.result .view v.mutable m x y z
 
-private def entry (v : View α) (x y z : Nat) (s : Bank) :=
-  ((((s.set 0 v.slot).set 1 (reg (v.pos x))).set 2 (reg (v.pos y))).set 3 (reg (v.pos z))).set 4 none
-
 private def layout (g : Kernel p q) : Mutable.Pivot.Layout p .view where
   pivot := g.h.pivot
   cmp := g.h.cmp
-  site i := by
-    rw [g.pivot.site]
-    change (pivotCode g.h)[3+i]? = _
-    rw [Nat.add_comm 3 i]
-    rfl
+  site := g.pivot.site
 
 variable {v : View α} (g : Kernel p q) (a : Access p pol g.h v) (ready : v.ready m) (high : z < v.n)
 
 include a ready high in
 theorem run (left : x < v.n) (right : y < v.n) :
     Produces p pol (Machine.frame g.h.pivot.proc (args v x y z none)) m (result v x y z m) := by
-  refine Produces.start g.pivot (s := entry v x y z Bank.empty) (n := 11) ?_ rfl
-  refine At.set (g.pivot.site 0) (v.pos x).toUInt64 rfl ?_
-  refine At.set (g.pivot.site 1) (v.pos y).toUInt64 rfl ?_
-  refine At.set (g.pivot.site 2) (v.pos z).toUInt64 rfl ?_
-  exact At.rebase (Mutable.Pivot.run (layout g) a.mutable ready high left right) rfl
+  have run_ := Mutable.Pivot.run (layout g) a.mutable ready high left right
+  exact Produces.start g.pivot (run_ Bank.empty) rfl
 
 end Pivot
 end ViveProofs.Libraries.IndexedSort

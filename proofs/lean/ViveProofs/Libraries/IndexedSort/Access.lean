@@ -12,14 +12,14 @@ structure Workers (g : Kernel p q) (sh : ObjectShape) : Type where
   layout : ViveProofs.Objects.Law sh
   same : g.h.shape = sh
   cmp : Body g.h.cmp.proc (cmpCode g.h.shape g.h.reference.name) 4
-  swapAt : Body g.h.swapAt.proc (swapCode g.h.shape) 4
+  swapAt : Body g.h.swapAt.proc (swapCode g.h.shape) 2
 
 abbrev Workers.reference {g : Kernel p q} (_h : Workers g sh) := g.h.reference
 
 def workers? [DecidableEq Instr] (g : Kernel p q) (sh : ObjectShape) : Option (Workers g sh) := do
   let layout ← Objects.inspect sh
   let cmp ← body? g.h.cmp.proc (cmpCode g.h.shape g.h.reference.name) 4
-  let swapAt ← body? g.h.swapAt.proc (swapCode g.h.shape) 4
+  let swapAt ← body? g.h.swapAt.proc (swapCode g.h.shape) 2
   if same : g.h.shape = sh then return ⟨layout.down,same,cmp.down,swapAt.down⟩
   else none
 

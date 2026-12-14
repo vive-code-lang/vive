@@ -6,7 +6,7 @@ namespace ViveProofs.Libraries.Resident
 
 open Vive.Core Reference Library IndexedSort
 
-abbrev pivotBody := IndexedSort.pivotTail [0,1,2,3] 4 0
+abbrev pivotBody := IndexedSort.medianBody [0,1,2,3]
 
 abbrev partitionAtBody := IndexedSort.partitionTail [0,1,2,3] [0,1,2] (pivot := 6) (low := 7) (pc := 0)
 

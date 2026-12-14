@@ -146,32 +146,31 @@ def quickBody (args : List Nat) (leaf partition quick insertion heap : String) :
    .ret true,
    .ret false]
 
-/-- Select the middle of three positions. The view starts after copying
-    its public value parameters. The resident worker reads them in place. -/
-def pivotTail (args : List Nat) (first pc : Nat) (cmp : String) : List Instr :=
+/-- Three positions follow the receiver inputs in both sorts. -/
+def medianBody (args : List Nat) (cmp : String) : List Instr :=
+  let first := args.length
   let middle := first+1
   let last := first+2
-  let result := args.length+3
-  let rank := args.length+4
-  let low := args.length+5
-  let high := args.length+6
-  let step (op : Op) (yes no : Nat) : Instr := .step op (pc+yes) (pc+no)
+  let result := first+3
+  let rank := first+4
+  let low := first+5
+  let high := first+6
   let compareAt (x y : Nat) := Op.call cmp [] (args ++ [x,y,rank]) []
-  [step (compareAt first middle) 1 16,
-   step (.cmp .eq (.reg rank) (.lit 2)) 5 2,
-   step (.set low (.reg first)) 3 3,
-   step (.set high (.reg middle)) 4 4,
-   .jump (pc+7),
-   step (.set low (.reg middle)) 6 6,
-   step (.set high (.reg first)) 7 7,
-   step (.drop rank) 8 8,
-   step (compareAt high last) 9 16,
-   step (.cmp .eq (.reg rank) (.lit 2)) 12 10,
-   step (.set result (.reg high)) 11 11,
+  [.step (compareAt first middle) 1 16,
+   .step (.cmp .eq (.reg rank) (.lit 2)) 5 2,
+   .step (.set low (.reg first)) 3 3,
+   .step (.set high (.reg middle)) 4 4,
+   .jump 7,
+   .step (.set low (.reg middle)) 6 6,
+   .step (.set high (.reg first)) 7 7,
+   .step (.drop rank) 8 8,
+   .step (compareAt high last) 9 16,
+   .step (.cmp .eq (.reg rank) (.lit 2)) 12 10,
+   .step (.set result (.reg high)) 11 11,
    .ret true,
-   step (.drop rank) 13 13,
-   step (compareAt low last) 14 16,
-   step (.select .eq result (.reg rank) (.lit 2) (.reg low) (.reg last)) 15 15,
+   .step (.drop rank) 13 13,
+   .step (compareAt low last) 14 16,
+   .step (.select .eq result (.reg rank) (.lit 2) (.reg low) (.reg last)) 15 15,
    .ret true,
    .ret false]
 

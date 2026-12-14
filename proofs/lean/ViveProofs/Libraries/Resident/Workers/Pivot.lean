@@ -17,10 +17,7 @@ def result (v : Window) (data : Storage) (x y z : Nat) (m : Memory) : Post :=
 private def layout (g : Engine p) (w : Window) : Mutable.Pivot.Layout p w.receiver where
   pivot := g.pivot
   cmp := g.compareAt
-  site i := by
-    change g.pivot.proc.code[0+i]? = _
-    rw [Nat.zero_add,g.pivot_.site]
-    rfl
+  site := g.pivot_.site
 
 variable {v : Window} (g : Engine p) (a : g.Accepts v) (ready : v.Valid data) (high : z < v.n)
 

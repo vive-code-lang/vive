@@ -108,14 +108,11 @@ def cmpCode (sh : ObjectShape) (callee : String) : List Instr :=
    .step (.endLoans [6, 7]) 6 6]
 
 def swapCode (sh : ObjectShape) : List Instr :=
-  [.step (.set 5 (.reg 1)) 1 1,
-   .step (.set 6 (.reg 2)) 2 2,
-   .step (.object (.read 3 0 (.reg 1) sh)) 3 7,
-   .step (.object (.read 4 0 (.reg 2) sh)) 4 7,
-   .step (.object (.write 0 (.reg 1) 4 sh)) 5 7,
-   .step (.object (.write 0 (.reg 2) 3 sh)) 6 7,
-   .ret true,
-   .ret false]
+  [.step (.object (.read 3 0 (.reg 1) sh)) 1 5,
+   .step (.object (.read 4 0 (.reg 2) sh)) 2 5,
+   .step (.object (.write 0 (.reg 1) 4 sh)) 3 5,
+   .step (.object (.write 0 (.reg 2) 3 sh)) 4 5,
+   .ret true, .ret false]
 
 def insertionCode (h : Helpers p) : List Instr :=
   [.step (.set 5 (.lit 0)) 1 1,
@@ -170,12 +167,6 @@ def partitionCode (h : Helpers p) : List Instr :=
    .step (.call h.pivot.name [] [0, 1, 7, 6, 5] []) 5 38] ++
   partitionTail [0] [0] (pivot := 5) (low := 3) (pc := 5) h.swapAt.name h.cmp.name
 
-def pivotCode (h : Helpers p) : List Instr :=
-  [.step (.set 8 (.reg 1)) 1 1,
-   .step (.set 9 (.reg 2)) 2 2,
-   .step (.set 10 (.reg 3)) 3 3] ++
-  pivotTail [0] 8 3 h.cmp.name
-
 def heapCode (h : Helpers p) :=
   heapBody [0] [0] h.sift.name h.swapAt.name
 
@@ -191,14 +182,14 @@ structure Kernel (p : Checked) (q : CheckedProc) where
   direction : Body h.direction.proc (directionCode h) 3
   quick : Body h.quick.proc (quickCode h) 10
   partition : Body h.partition.proc (partitionCode h) 10
-  pivot : Body h.pivot.proc (pivotCode h) 6
+  pivot : Body h.pivot.proc (medianBody [0] h.cmp.name) 3
   heap : Body h.heap.proc (heapCode h) 5
   sift : Body h.sift.proc (siftCode h) 8
 
 private def quickBodies? [DecidableEq Instr] (h : Helpers p) := do
   let quick ← body? h.quick.proc (quickCode h) 10
   let partition ← body? h.partition.proc (partitionCode h) 10
-  let pivot ← body? h.pivot.proc (pivotCode h) 6
+  let pivot ← body? h.pivot.proc (medianBody [0] h.cmp.name) 3
   let heap ← body? h.heap.proc (heapCode h) 5
   let sift ← body? h.sift.proc (siftCode h) 8
   return (quick,partition,pivot,heap,sift)
