@@ -1,7 +1,8 @@
 # Both outputs are published on refusal. The caller binds them to other names.
 places: word
 
-pub proc pair(low?, val x, high?) -> low high ! low high
+pub proc pair(low?,
+  val x, high?) -> low high ! low high
   low = x
   high = x +% 1
   guard x < 8

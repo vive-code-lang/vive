@@ -19,7 +19,9 @@ pub proc swapped(val n:word, out?:word) ok(=, out) err(=)
   unpack(b, out)
   out = x -% out
 
-pub proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low)
+pub proc split(val x:word,
+  low? high?:word) ok(=, low,
+  high) err(=, low)
   if x == 0
     low = 7
     fail

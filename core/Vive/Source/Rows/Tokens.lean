@@ -40,16 +40,20 @@ def render (first : Nat) (ts : Array Token) : String := Id.run do
   let mut column := 1
   for t in ts do
     if t.line != line then
-      text := text ++ String.mk (List.replicate (t.line-line) '\n')
+      text := text.pushn '\n' (t.line-line)
       line := t.line
       column := 1
-    text := text ++ String.mk (List.replicate (t.column-column) ' ') ++ t.text
+    text := text.pushn ' ' (t.column-column) ++ t.text
     column := t.column + t.text.length
   return text
 
+/-- The last token marks the end of the lexical interval. -/
+def Row.withTokens (r : Row) (ts : Array Token) : Row :=
+  ⟨r.number,(render r.number ts.pop).toSubstring⟩
+
 def openRow (path : String) (r : Row) : Except String (Row × Cursor) := do
   let (ts,stop) ← tokens path r
-  return (⟨r.number,(render r.number ts.pop).toSubstring⟩,stop)
+  return (r.withTokens ts,stop)
 
 def grouped (path : String) (r : Row) :=
   if nesting r.slice 0 == 0 then .ok (r,r.after) else openRow path r

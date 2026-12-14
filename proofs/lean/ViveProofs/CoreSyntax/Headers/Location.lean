@@ -117,8 +117,8 @@ private theorem retained {flag : Bool} {core : Option CoreBody}
 theorem Read.point (h : Read ctx s r raw) (one : '\n' ∉ r.slice.toString.toList) :
     Point ctx.path ctx.file r.number r.slice.toString (renamed ctx s raw).declaration.header := by
   obtain ⟨ts,read,_,h,reader,wrap⟩ := h
-  obtain ⟨head,lex,next_⟩ := bind_ok read
-  obtain ⟨tokens,more,next_⟩ := bind_ok next_
+  obtain ⟨tokens,scanned,next_⟩ := bind_ok read
+  obtain ⟨head,lex,more⟩ := bind_ok scanned
   cases next_
   have parsed := Parser.Headers.parseTokens_iff.mp reader
   have scan := Grammar.Lexer.lex_ok_iff.mp lex

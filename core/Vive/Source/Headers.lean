@@ -171,10 +171,15 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     shapes ← importShape shapes d
   return ({s with calls,shapes},ds)
 
-def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
+def Context.spelling (ctx : Context) (r : Row) : Except String (Array Token) := do
   let first ← lex ctx.path r.slice.toString r.number
-  let ts ← Rows.continued ctx.path r first
-  return if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
+  Rows.continued ctx.path r first
+
+@[inline] def Context.dimensions (ctx : Context) (ts : Array Token) :=
+  if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
+
+def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
+  return ctx.dimensions (← ctx.spelling r)
 
 def checkAssemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String Unit := do
   let d := h.declaration
@@ -226,8 +231,7 @@ def CoreBody.bind (b : CoreBody) (h : Frame.Logical.Header) : Except String Fram
   let d := d.withFrame (frame.relabel fun n => labels.getD n n)
   return {h with declaration := {d with sourceSlots := labels.toList.map Prod.swap}}
 
-def Context.header (ctx : Context) (s : Scope) (r : Row) := do
-  let tokens ← ctx.tokens r
+def Context.tokenHeader (ctx : Context) (s : Scope) (r : Row) (tokens : Array Token) := do
   checkLineHeader ctx.path tokens
   let assembly := assemblyPrefix tokens
   let core := coreBody? tokens
@@ -236,6 +240,9 @@ def Context.header (ctx : Context) (s : Scope) (r : Row) := do
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures s.defaults s.qualifier #[] ctx.typeName?
   let h := {h with trailing := tokens.back!.line - r.number}
   if assembly then assemblyHeader input h else core.elim (pure h) (·.bind h)
+
+def Context.header (ctx : Context) (s : Scope) (r : Row) := do
+  ctx.tokenHeader s r (← ctx.tokens r)
 
 def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option (String × Nat)) := do
   unless ctx.exportedOnly && Bodies.privateHead r.slice do return none
@@ -247,16 +254,20 @@ private def Scope.publish (s : Scope) (name : String) (callable : Frame.Callable
     (exportedOnly : Bool) (h : Frame.Logical.Header) : Scope :=
   {s with calls := s.calls.declare name {callable with binders := h.binders} exportedOnly h.declaration.peer?,physicalBody := h.instructions}
 
-def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
+@[inline] def Context.worker (ctx : Context) (s : Scope) (r : Row)
+    (read : Unit → Except String Frame.Logical.Header) : Except String (Scope × Entry) := do
   if let some (name,trailing) ← ctx.hiddenName? r then
     return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.hidden trailing)
-  let h ← ctx.header s r
+  let h ← read ()
   let h := {h with
     declaration := ctx.types.declaration h.declaration h.resolved
     arithmetic := s.arithmetic, qualifier := s.qualifier}
   let labels := h.declaration.publicLabels
   let (name,callable) ← Frame.Callable.ofProcedure labels.header labels.procedure.get!
   return (s.publish name callable ctx.exportedOnly h,if ctx.exportedOnly then .hidden h.trailing else .logical h)
+
+def Context.logical (ctx : Context) (s : Scope) (r : Row) :=
+  ctx.worker s r fun _ => ctx.header s r
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,ty] => tables.insert n (NumericTables.kind ty)
@@ -371,6 +382,22 @@ def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String)
   let c := if ctx.typeName?.isNone then c else {c with binders := rawBinders r c.typeParams}
   return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := body}
 
+/-- In a grouped entry the raw `ok` clause follows `)`.
+    Parenthesized exit masks still belong to the logical procedure. -/
+def rawExit (ts : Array Token) := find (ts.size-2)
+where
+  find : Nat → Bool
+    | 0 => false
+    | i+1 => (ts[i+1]?.any (·.text == "ok") && ts[i]?.any (·.text == ")") &&
+        ts[i+2]?.any (·.text != "(")) || find i
+
+/-- Read Core words only when a physical frame is possible. -/
+def physicalSlots? (r : Row) (roles : Bool) (ts : Array Token) : Option (Row × List String) :=
+  if roles && !rawExit ts then none else
+  let view := r.withTokens ts
+  let words := lineTokens view.slice
+  if roles && structuredSlots words then none else some (view,words)
+
 /-- A continued entry group cannot select a raw body until the exit clauses
     arrive. Role headers still start their logical reader at the first row. -/
 def Context.slots (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
@@ -381,10 +408,10 @@ def Context.slots (ctx : Context) (s : Scope) (r : Row) : Except String (Scope �
     if roles then ctx.logical s r
     else return (← ctx.physical s r first proc,.skip)
   else
-    let (view,stop) ← Rows.openRow ctx.path r
-    let complete := lineTokens view.slice
-    if roles && structuredSlots complete then ctx.logical s r
-    else return (← ctx.physical s view complete proc,.continued (stop.number-r.number))
+    let ts ← ctx.spelling r
+    match physicalSlots? r roles ts with
+    | none => ctx.worker s r fun _ => ctx.tokenHeader s r (ctx.dimensions ts)
+    | some (view,words) => return (← ctx.physical s view words proc,.continued (ts.back!.line-r.number))
 
 @[inline] def Context.declaration (ctx : Context) (s : Scope) (r : Row) (bare : Substring) : Except String (Scope × Entry) :=
   let slice := r.slice

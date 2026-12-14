@@ -22,7 +22,7 @@ def Read (ctx : Context) (s : Scope) (r : Row) (h : LogicalHeader) :=
       (if assembly then Vive.Source.Headers.assemblyHeader inputs continued else core.elim (pure continued) (·.bind continued)) = .ok h
 
 theorem header_iff : (ctx : Context).header s r = .ok h ↔ Read ctx s r h := by
-  simp [Context.header,Read,bind_iff,show ∀ u : Unit, u = () from fun _ => rfl]
+  simp [Context.header,Context.tokenHeader,Read,bind_iff,show ∀ u : Unit, u = () from fun _ => rfl]
 
 def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
   {h with
@@ -41,7 +41,7 @@ def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
       entry = if ctx.exportedOnly then .hidden h.trailing else .logical h
 
 theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .ok (t,e) ↔ Logical ctx r s t e := by
-  unfold Context.logical Logical
+  unfold Context.logical Context.worker Logical
   cases ctx.hiddenName? r with
   | error msg => simp [bind,Except.bind]
   | ok hidden =>

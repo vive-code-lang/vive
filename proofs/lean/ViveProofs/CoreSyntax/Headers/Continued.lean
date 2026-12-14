@@ -34,19 +34,26 @@ theorem continuation_iff (row : File.Authored text r) :
     rw [(Import.rowTokens_iff begin_).mpr scan]
     rfl
 
+def Spelling (text : String) (ctx : Context) (r : Row) (full : Array Vive.Surface.Token) :=
+  ∃ head, Grammar.Lexer.Scan ctx.path (.atPosition r.number 1) r.slice.toString.toList (.ok head.toList) ∧
+    Continuation text r head full
+
+theorem spelling_iff (row : File.Authored text r) :
+    (ctx : Context).spelling r = .ok ts ↔ Spelling text ctx r ts := by
+  simp only [Context.spelling,Spelling,Header.bind_iff,Grammar.Lexer.lex_ok_iff,continuation_iff row]
+
 theorem tokens_iff (row : File.Authored text r) :
     (ctx : Context).tokens r = .ok ts ↔
       ∃ head full, Grammar.Lexer.Scan ctx.path (.atPosition r.number 1) r.slice.toString.toList (.ok head.toList) ∧
         Continuation text r head full ∧ ts = if ctx.types.isEmpty then full else dimensionTokens ctx.types full := by
   constructor
   · intro run
-    obtain ⟨head,first,run⟩ := bind_ok run
-    obtain ⟨full,rest,run⟩ := bind_ok run
-    exact ⟨head,full,Grammar.Lexer.lex_ok_iff.mp first,(continuation_iff row).mp rest,(Except.ok.inj run).symm⟩
-  · rintro ⟨head,full,first,rest,rfl⟩
+    obtain ⟨full,read,done⟩ := bind_ok run
+    obtain ⟨head,first,more⟩ := (spelling_iff row).mp read
+    exact ⟨head,full,first,more,(Except.ok.inj done).symm⟩
+  · rintro ⟨head,full,first,more,rfl⟩
     unfold Context.tokens
-    rw [Grammar.Lexer.lex_ok_iff.mpr first]
-    simp only [bind,Except.bind,(continuation_iff (path := ctx.path) row).mpr rest]
+    rw [(spelling_iff row).mpr ⟨head,first,more⟩]
     rfl
 
 end ViveProofs.CoreSyntax.Headers

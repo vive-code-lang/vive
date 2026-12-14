@@ -129,7 +129,10 @@ maximal lexical spans through the last continued row.
 `Comments.scalar` relates each original character to the lexical input
 of the import and declaration readers. Literal assembly rows keep their marker text.
 `Headers.tokens_iff` derives header tokens from the declaration row
-and any parenthesized continuation. `Headers.header_site` retains the
+and any parenthesized continuation. `Headers.rawExit_iff` locates the
+three tokens that can start an unparenthesized exit clause after an entry
+group. `Headers.slots_iff` relates the choice of a raw or logical frame
+to the same lexical spans. `Headers.header_site` retains the
 keyword on the first row. From the last header row, `Logical.indexed_iff`
 recovers the exact body text and cursor, including rows at the margin
 inside parentheses. `Logical.nesting_eq` derives the depth after a
