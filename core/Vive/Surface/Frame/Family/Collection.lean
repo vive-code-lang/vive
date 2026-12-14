@@ -116,10 +116,12 @@ def infer (reserved : Std.HashMap String Bool) : List String → List String
 
 /-- A formal can supply a name to the caller. Other literal
     roots of declarations in a statement fragment belong to this invocation. -/
-def resolve (runtime : Bool) (params : Array TemplateFormal) (rows : Array String)
+def resolve (statements assembly : Bool) (params : Array TemplateFormal) (rows : Array String)
     (written : Option (Array String)) : FragmentLocals :=
   let keys := written.getD #[]
-  if !runtime then
+  -- Assembly rows cannot declare local Surface workers.
+  if assembly then {keys}
+  else if !statements then
     let inputs := params.map (fun f => Source.memberName f.key)
     {keys,workers := WorkerSites.declarations rows inputs}
   else
@@ -178,7 +180,7 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   validate path body asm
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
-  let locals := FragmentLocals.resolve (statements && !asm) args body.rows locals
+  let locals := FragmentLocals.resolve statements asm args body.rows locals
   let family : DeclarationFamily :=
     { parameters := args, body := body.rows, file := path, firstLine := body.first+1,
       sourceSite? := if body.first == first then none else some (path,first,1),

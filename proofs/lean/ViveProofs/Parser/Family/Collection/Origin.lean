@@ -39,7 +39,7 @@ def declarationText (lines : Array String) (d : DeclarationFamily) :=
 theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
     ∃ lines ts name written, Input source lines ∧ ¬Protected source d.declarationSite.2.1 ∧ name.text = key ∧
       Scanned path (declarationText lines d) d.declarationSite.2.1 ts ∧ Whole (Declared.Definition d.statements d.assembly d.exported) path ts (name,d.parameters,written) ∧
-      d.locals = Vive.Surface.Frame.FragmentLocals.resolve (d.statements && !d.assembly) d.parameters d.body written ∧
+      d.locals = Vive.Surface.Frame.FragmentLocals.resolve d.statements d.assembly d.parameters d.body written ∧
       Derives g vocabulary (.ref (Form.definitionName d.statements)) ts.toList.dropLast := by
   have marker := h.assembly
   obtain ⟨lines,e,_,_,input,_,see,pub,word,rfl⟩ := h.publication

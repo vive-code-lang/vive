@@ -102,7 +102,7 @@ theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g
     ∃ source lines ts name written, (d.file,source) ∈ files.texts ∧ CoreSyntax.Comments.Input source lines ∧
       Origin d.file source name.text d ∧ Scanned d.file (Collection.declarationText lines d) d.declarationSite.2.1 ts ∧
       Whole (Declared.Definition true d.assembly d.exported) d.file ts (name,d.parameters,written) ∧
-      d.locals = Vive.Surface.Frame.FragmentLocals.resolve (d.statements && !d.assembly) d.parameters d.body written ∧
+      d.locals = Vive.Surface.Frame.FragmentLocals.resolve d.statements d.assembly d.parameters d.body written ∧
       Derives g vocabulary (.ref "fragment-header") ts.toList.dropLast := by
   obtain ⟨_,tag,source,stored,⟨key,origin⟩,_⟩ := h
   obtain ⟨lines,ts,name,written,input,_,same,scan,sig,resolved,syntax_⟩ := origin.header schema

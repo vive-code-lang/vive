@@ -41,7 +41,7 @@ theorem inferred_distinct (seen : Std.HashMap String Bool) (names : List String)
 
 theorem private_iff :
     let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
-    k ∈ (resolve true ps rows written).keys ↔
+    k ∈ (resolve true false ps rows written).keys ↔
       k ∈ written.getD #[] ∨
       (∃ row ∈ logicalRows rows, k ∈ targets (declared ps (written.getD #[])) row) ∧ privateKey k ∧ k ≠ "_" ∧
         k ∉ names := by
@@ -63,7 +63,7 @@ def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
   { parameters := e.params, body := e.body.rows, file := path, firstLine := e.body.first+1,
     sourceSite? := if e.body.first == e.index+1 then none else some (path,e.index+1,1),
     indent := e.body.indent, statements := e.statements, arithmetic := e.arithmetic, literal := e.body.literal.forMode e.assembly,
-    locals := resolve (e.statements && !e.assembly) e.params e.body.rows e.locals?,
+    locals := resolve e.statements e.assembly e.params e.body.rows e.locals?,
     assembly := e.assembly, exported := e.exported, roles := if e.statements then #[] else e.roles }
 
 theorem Entry.site (e : Entry) (path : String) : (e.family path).declarationSite = (path,e.index+1,1) := by
