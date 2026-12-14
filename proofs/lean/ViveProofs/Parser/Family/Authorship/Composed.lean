@@ -58,7 +58,7 @@ theorem assemblyLeaf (home : (file,text) ∈ texts)
   have live : i+j < lines.size := by rw [Array.size_extract] at inside; omega
   obtain ⟨raw,pos,len⟩ := authored _ live
   obtain ⟨ps,map⟩ := output.mapping
-  let site := Collection.site (Vive.Surface.Frame.FamilyAssembly.leafUse file lines i stop codes first indent env).family j p.env.keys
+  let site := Staged.emittedSite p
   have result : Output.Located text (lines.extract i stop)[j]! site r := by
     refine ⟨raw,ps,pos.2,?_,output.origin.2,output.origin.1,map⟩
     rwa [getElem!_pos (lines.extract i stop) j inside,Array.getElem_extract]

@@ -73,13 +73,15 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
   simp only [body,depth] at eq ok
   exact ⟨row,idx,eq,ok⟩
 
-def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := {}) : RowOrigin :=
+def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := {})
+    (env? : Option Vive.Surface.Frame.Substitution.Bindings := none) : RowOrigin :=
+  let workerInputs := env?.elim [] fun env => d.locals.workerInputs j env
   {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?, role:=Vive.Surface.Frame.templateRole d.literal j,
-   fragment := if keys.isEmpty then none else some {source:=d.body[j]!,keys}}
+   fragment := if keys.isEmpty && workerInputs.isEmpty then none else some {source:=d.body[j]!,keys,workerInputs}}
 
 def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys)
     (env : Vive.Surface.Frame.Substitution.Bindings) (privateRoots : Vive.Surface.Frame.PrivateRoots := .pure {}) (instance? : Option Vive.Surface.Frame.FamilyInstance := none) :=
-  {site d j keys with caller := env, privateRoots,instance?}
+  {site d j keys (some env) with caller := env, privateRoots,instance?}
 
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
     d.expandRow j env pad keys frames which = .ok out ↔ Assembly.Rendered path (callSite d j keys env frames which) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by

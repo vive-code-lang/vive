@@ -129,14 +129,66 @@ def infer (reserved : Std.HashMap String Bool) : List String → List String
       k :: infer (reserved.insert k false) ks
     else infer reserved ks
 
+/-- An arm starts with an arrow before any initializer. -/
+private def nestedWorker (ts next : Array Token) :=
+  next[0]!.column > ts[0]!.column &&
+    !(next.find? (fun t => t.text matches "=>" | ":=")).any (·.text == "=>")
+
+/-- A cleanup initializer with no written result can also be a
+    constructor. Let its supplied keyword decide. -/
+private def workerKeyword? (ts : Array Token) (head : Nat) : Option String :=
+  if ts[0]!.text != "using" || ts[head]!.text == "fn" then none else
+    let result := Logical.Layout.Line.firstIndex? ts (fun i t =>
+      t.text == "=>" || t.text == "->" || t.text == ":" && ts[i-1]!.text == ")") (head+1)
+    if result.isSome then none else some ts[head]!.text
+
+private def workerHead? (keys : Array String) (ts : Array Token) (next : Option (Array Token)) :
+    Option (Nat × List String × List Nat) := do
+  let op ← ts.findIdx? (·.text == ":=")
+  let head := op + if ts[op+1]?.any (·.text == "move") then 2 else 1
+  guard (ts[head]?.any fun t => placeWord t.text || t.text.contains '{')
+  let (names,types) ← Logical.workerHeader? ts head (next.any (nestedWorker ts))
+  return (head,(names.map (Source.memberName ∘ Token.text)).filter keys.contains,types)
+
+private def workerSites (params : Array TemplateFormal) (body : Array String)
+    (rows : Array (Array Token)) : Array (List (Nat × Option String)) := Id.run do
+  let keys := params.filterMap fun f =>
+    if (f.input matches .text | .capture .constant) && f.key.front != '{' then some (Source.memberName f.key) else none
+  if keys.isEmpty then return #[]
+  let mut sites := #[]
+  let mut stack : List (Nat × Option String × List String) := []
+  let rows := rows.filter (·.size > 1)
+  for j in [:rows.size] do
+    let row := rows[j]!
+    let first := row[0]!
+    stack := stack.dropWhile (·.1 >= first.column)
+    if stack.isEmpty && !row.any (·.text == ":=") then continue
+    let ts := rowTemplate row
+    let worker := workerHead? keys ts rows[j+1]?
+    if stack.isEmpty && !worker.any (fun (_,roles,_) => !roles.isEmpty) then continue
+    for i in [:ts.size] do
+      if let some (head,roles,types) := worker then
+        if i == head+1 && !roles.isEmpty then stack := (first.column,workerKeyword? ts head,roles) :: stack
+        if types.contains i then continue
+      let t := ts[i]!
+      let name := Source.memberName t.text
+      for (_,head,roles) in stack do
+        if roles.contains name then
+          let remaining := (body[t.line-1]!.toSubstring.drop (t.column-1)).bsize
+          while sites.size < t.line do sites := sites.push []
+          sites := sites.modify (t.line-1) fun xs => (remaining,head) :: xs
+  return sites
+
 /-- A formal can supply a name to the caller. Other literal
     roots of declarations in a statement fragment belong to this invocation. -/
 def resolve (runtime : Bool) (params : Array TemplateFormal) (rows : Array String)
-    (written : Option (Array String)) : Array String :=
+    (written : Option (Array String)) : FragmentLocals :=
   let keys := written.getD #[]
-  if !runtime then keys else
+  if !runtime then {keys} else
     let reserved := declared params keys
-    keys ++ (infer reserved ((logicalRows rows).flatMap (targets reserved)).toList).toArray
+    let lines := logicalRows rows
+    { keys := keys ++ (infer reserved (lines.flatMap (targets reserved)).toList).toArray,
+      workers := workerSites params rows lines }
 
 end FragmentLocals
 

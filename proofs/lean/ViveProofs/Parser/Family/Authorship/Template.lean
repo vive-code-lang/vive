@@ -16,9 +16,9 @@ open Diagnostics.Substitution (Segment sourceOffset)
 open Vive.Surface.Frame.FamilyPass (original)
 
 theorem provider (input : Origin d.file src key d) (member : (d.file,src) ∈ texts) (at_ : j < d.body.size)
-    (made : Located src d.body[j] (site d j keys) out) : Original texts path out := by
+    (made : Located src d.body[j] (site d j keys env?) out) : Original texts path out := by
   have pos := input.parameters.2.1
-  have hi : 0 < (site d j keys).number := by simp [site]; omega
+  have hi : 0 < (site d j keys env?).number := by simp [site]; omega
   exact located made hi rfl member
 
 theorem namedRow {u : Vive.Surface.Frame.DeclarationFamily.Use} (defs : Scope texts fs) (found : Declared.Present fs u.name u.family) (row : NamedRow u pad which i r)

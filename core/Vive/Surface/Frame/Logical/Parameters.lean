@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FrameMarkers
 import Vive.Surface.Frame.Logical.Normalize
+import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Syntax.Lists
 
 /-! Place names, parameter groups and named frame states of logical
@@ -148,6 +149,49 @@ def selection (target : Token) (rename : Option Token)
   let last := (items.back?.map Prod.snd).getD fields
   let names ← placeNames target rename last.back?
   return ⟨target,fields.toList,names,items.toList.map fun (i,fs) => (i,fs.toList)⟩
+
+/-- Locate worker roles before specialization. A projection binds its
+    root and opened names. Types, signature names and defaults may still
+    be template arguments. A lender refers to a role. -/
+def workerNames (ts : Array Token) (first : Nat := 0) : List Token × List Nat := Id.run do
+  let mut names := []
+  let mut annotations := []
+  let mut stop := first
+  let mut inputs := true
+  for i in [first:ts.size] do
+    if i < stop then continue
+    let t := ts[i]!
+    if ["=>","!"].contains t.text then break
+    let prev := if i == first then "" else ts[i-1]!.text
+    if prev == "." then continue
+    if t.text == "->" then inputs := false
+    if inputs && (i == first || prev == "(" || prev == ",") then
+      if let .ok mode _ := parameterMode .inputs {path := "",tokens:=ts,pos:=i} then
+        unless mode.isEmpty do continue
+    if (prev == ".." && !ts[i+1]?.any (·.text == ":")) || prev == "=" then
+      annotations := i :: annotations
+    else if t.text == ":" then
+      if let .ok _ end_ := annotation (")" :: "!" :: headerEnd) {path := "",tokens:=ts,pos:=i} then
+        stop := end_.pos
+        for j in [i+1:stop] do
+          if ts[j]!.text == "@" then break
+          annotations := j :: annotations
+    else
+      names := t :: names
+      if ts[i+1]?.any startsSelector then
+        if let .ok binding end_ := selection t none placeIndex {path := "",tokens:=ts,pos:=i+1} then
+          stop := end_.pos
+          match binding.names with
+          | .alias alias => names := alias :: names
+          | .fields fields _ => names := fields.map Prod.snd ++ names
+          | .remaining _ => pure ()
+  return (names,annotations)
+
+/-- An initializer can call a procedure literally named `fn`. Use the
+    same body test when a template supplies the keyword. -/
+def workerHeader? (row : Array Token) (head : Nat) (nested : Bool) : Option (List Token × List Nat) := do
+  guard (Layout.Line.headerBody row (head+1) (nested && !row[row.size-2]?.any (·.text == "?")))
+  return workerNames row (head+1)
 
 def placeBinding (index : Parse Expr) (leaf : Token → Token := id) : Parse PlaceBinding := do
   let first ← parseName

@@ -41,7 +41,7 @@ theorem inferred_distinct (seen : Std.HashMap String Bool) (names : List String)
 
 theorem private_iff :
     let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
-    k ∈ resolve true ps rows written ↔
+    k ∈ (resolve true ps rows written).keys ↔
       k ∈ written.getD #[] ∨
       (∃ row ∈ logicalRows rows, k ∈ targets (declared ps (written.getD #[])) row) ∧ privateKey k ∧ k ≠ "_" ∧
         k ∉ names := by

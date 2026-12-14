@@ -14,10 +14,16 @@ open Grammar.Lexer (identifier)
 /-- A header separator introduces a name even when a colon follows it. -/
 theorem header_input (q : Qualifier) (c : Char) (env : Bindings) (name : String)
     (head : q = .name ∨ q = .gap) (sep : c = '<' ∨ c = ',' ∨ c = ':') :
-    (q.after c word).binding? env name label locals remaining source = env[name]? := by
+    (q.after c word).binding? env name label locals remaining source =
+      if locals.any (·.workerInputs.contains remaining) then none else env[name]? := by
   unfold Qualifier.after
   rcases head with rfl | rfl <;> rcases sep with rfl | rfl | rfl <;>
-    cases e : env[name]? <;> simp +decide [Qualifier.headerName,Qualifier.binding?,e]
+    cases e : env[name]? <;> cases bound : locals.any (·.workerInputs.contains remaining) <;>
+      simp_all +decide [Qualifier.headerName,Qualifier.binding?]
+
+theorem worker_input (q : Qualifier) (row : Vive.Surface.Frame.LocalRow) (site : remaining ∈ row.workerInputs) :
+    q.binding? env name label (some row) remaining source = none := by
+  cases e : env[name]? <;> simp [Qualifier.binding?,site,e]
 
 abbrev Chars := List Char
 

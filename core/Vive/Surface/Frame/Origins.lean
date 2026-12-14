@@ -74,6 +74,8 @@ structure LocalRow where
   keys : LocalKeys
   /-- Substitutions already made before projecting a fragment's rows. -/
   inputs : List Replacement := []
+  /-- Worker-bound occurrences in the fragment’s own spelling. -/
+  workerInputs : List Nat := []
 
 /-- The start of a physical row in the appended invocation text. -/
 structure ArgumentSite where

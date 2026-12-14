@@ -458,6 +458,66 @@ pub fn caller(inp:word) -> dst:word
         self.assertEqual(observe(fn, 91)[0], 106)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_worker_roles_shadow_bare_template_inputs(self):
+        fn = self.export("""signature Data src:bytes
+fn fn(k:word):word => k
+fn pick(key n:word):word => key +% n
+fragment Work(place dst, syntax key, static n, syntax Head)
+  static for Maker in [Head]
+    f := Maker(key n:word):word => pick(..)? +% key +% n +% {key} +% {n}
+    tail := Head(key)?
+    dst = f(7,5)? +% tail
+fragment Count(place dst,syntax key,syntax max=1)
+  f := fn(..key:key, ceiling:u8=u8.max) -> view:bytes@key.src
+    return key.src[max..]
+  data := "abc"
+  suffix:bytes@data := f(data)?
+  dst = suffix.len
+pub fn caller(input:word) -> value size:word
+  subtotal := 0
+  expand Work(subtotal,input,3,fn)
+  expand Count(size,Data)
+  value = subtotal
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[:2], (209, 2))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_worker_role_shadows_its_enclosing_static_column(self):
+        fn = self.export("""fn next(item:word):word => item +% 1
+fragment Compute(place dst,place item,place `else`)
+  selected := 3
+  static for item in [selected]
+    twice := fn(item `else`:word) -> result:word
+      return next(next(..)?)? +% {item} +% `else`
+    dst = twice(7,12)? +% item
+pub fn caller(n:word) -> value original:word
+  expand Compute(value,n,n)
+  original = n
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[:2], (27, 91))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_worker_roles_leave_value_matches_and_cleanup_operands_visible(self):
+        fn = self.export("""record Box k:word derive copy forget
+interface Check
+  fn test(self:ref<Self>,first:word)
+fragment Probe(place dst,syntax item,syntax Head,syntax rows=[2])
+  values:word[1] := [static for x in rows => x]
+  using p:Check := Head(item:word)
+    guard item == 7
+  p.test(7)?
+  using row:Box := Box(item)
+    x := match item
+      0 => values[0]
+      _ => row.k
+    dst = x
+pub fn caller(n:word) -> dst:word
+  expand Probe(dst,n,fn)
+""", [WORD])
+        self.assertEqual(observe(fn, 0)[0], 2)
+        self.assertEqual(observe(fn, 91)[0], 91)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_quoted_fragment_places(self):
         source = """record Box Tag:word derive copy forget
 fragment Add(place dst, a:word, b:word)

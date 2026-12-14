@@ -3788,7 +3788,7 @@ can use only the fragment’s inputs and locals.
 For `fn bump(edit item:word):word`, a function or fragment can write
 `static for item in [row.value data[Slot::Last]]` and call `bump(..)?`.
 Each call edits the selected place, just like `bump(edit item)?`.
-A column shadows any local or worker input named `item` until the row
+A column shadows an enclosing local or worker input named `item` until the row
 ends. For example, in `fn(item alt:word) => next(static for item in [alt] => next(..)?)?`,
 the inner call forwards `alt` to `next`’s `item` input.
 If `bump` declares `-> output:word`, create `let output:word` in the
@@ -3924,6 +3924,14 @@ For `syntax {out}`, write `{out} := 7` to declare the supplied name
 and `out := 9` to declare a private place.
 With `` syntax `true` ``, `` `true`.value `` reads the supplied
 input. `guard true` tests the Boolean literal.
+In `fn(name count:word)`, `name` denotes the function input in the
+body, including when `..` forwards it. Write `{name}` to select an
+enclosing syntax input or static column. In `fn(..key:key)`, the first
+`key` names the group and the second selects its signature. Use a literal `fn`
+for an indented `using` worker with no result signature when a static
+column supplies its keyword. Only a role written in the header
+shadows a syntax input. For an implicitly opened
+field, write `row.value` or open `value` explicitly.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
 A static row can also supply a private place. In the

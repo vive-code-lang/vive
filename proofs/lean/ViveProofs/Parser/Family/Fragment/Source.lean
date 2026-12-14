@@ -18,45 +18,44 @@ open Grammar (Derives)
 open Grammar.Lexical (vocabulary)
 open Collection (Origin site)
 
-/-- Assembly rows inherit the lexical keys of the selected iteration.
-    A plain statement row uses the keys of the fragment invocation. -/
-def rowKeys (u : Use) (j : Nat) :=
-  if u.family.assembly then
-    ((Staged.selection u).toOption.bind (·[j]?)).elim u.keys (·.env.keys)
-  else u.keys
+/-- Select the lexical keys and worker roles of the issuing row. -/
+def rowSite (u : Use) (j slot : Nat) :=
+  let selected := if u.family.assembly then (Staged.selection u).toOption.bind (·[j]?) else none
+  let scope := selected.elim (u.keys,some u.bindings) Staged.emittedScope
+  site u.family slot scope.1 scope.2
 
 theorem Assigned.fragment (h : Assigned u pad j slot r) :
-    r.origin.fragment = (site u.family slot (rowKeys u j)).fragment := by
+    r.origin.fragment = (rowSite u j slot).fragment := by
   cases h with
   | direct plain row =>
-    rw [rowKeys,if_neg plain]
+    rw [rowSite,if_neg plain]
     have eq := Assembly.Outcome.fragment row
     exact eq
   | chosen asm_ schedule hit row =>
-    simp only [rowKeys,if_pos asm_,schedule,Except.toOption,Option.bind,hit,Option.elim]
+    simp only [rowSite,if_pos asm_,schedule,Except.toOption,Option.bind,hit,Option.elim]
     obtain ⟨_,mapped⟩ := row.mapping
     exact mapped.fragment
 
 private theorem selected {p : Vive.Surface.Frame.FamilyAssembly.Pick u}
     (h : Staged.Emits p pad (.ok r)) (source : Origin path text key u.family) :
-    Output.Located text u.family.body[p.slot.val] (site u.family p.slot.val p.env.keys) r := by
+    Output.Located text u.family.body[p.slot.val] (Staged.emittedSite p) r := by
   obtain ⟨raw,hit,width,_⟩ := source.member p.slot.isLt
   obtain ⟨ps,mapped⟩ := h.mapping
   rw [getElem!_pos u.family.body p.slot.val p.slot.isLt] at mapped
   exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped⟩
 
 theorem Assigned.located (h : Assigned u pad j slot r) (source : Origin path text key u.family) (live : slot < u.family.body.size) :
-    Output.Located text u.family.body[slot] (site u.family slot (rowKeys u j)) r := by
+    Output.Located text u.family.body[slot] (rowSite u j slot) r := by
   cases h with
-  | direct plain row => rw [rowKeys,if_neg plain]; exact row.located source live
+  | direct plain row => rw [rowSite,if_neg plain]; exact row.located source live
   | chosen asm_ schedule hit row =>
-    simp only [rowKeys,if_pos asm_,schedule,Except.toOption,Option.bind,hit,Option.elim]
+    simp only [rowSite,if_pos asm_,schedule,Except.toOption,Option.bind,hit,Option.elim]
     exact selected row source
 
 def Hop.issuing (x : Hop) : Vive.Surface.Frame.RowOrigin :=
   match (initializers x.use x.caller)[x.index]? with
   | some r => r.origin
-  | none => site x.use.family x.slot (rowKeys x.use x.ordinal)
+  | none => rowSite x.use x.ordinal x.slot
 
 theorem Edge.origin (h : Edge path fs a x) :
     x.child.origin.file = x.issuing.file ∧ x.child.origin.number = x.issuing.number := by
@@ -85,7 +84,7 @@ def Authored (files : Files) (path text : String) (x : Hop) :=
   Scope.Invoked files path text x.use.name d ∧ d.statements ∧ ∃ src, (d.file,src) ∈ files.texts ∧
     (∃ key, Origin d.file src key d) ∧ ((initializers x.use x.caller)[x.index]? = some x.child ∨
       ∃ (live : x.slot < d.body.size), ∃ raw edits,
-        Output.Located src d.body[x.slot] (site d x.slot (rowKeys x.use x.ordinal)) raw ∧ Adapted raw x.child edits)
+        Output.Located src d.body[x.slot] (rowSite x.use x.ordinal x.slot) raw ∧ Adapted raw x.child edits)
 
 theorem Edge.authored {files : Files} (loaded : Scope.Imports files path deps) (stored : (path,src) ∈ files.texts)
     (h : Pass.Document path src deps p lines es last codes) (edge : Edge path p a x) :

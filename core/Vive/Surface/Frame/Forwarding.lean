@@ -77,8 +77,9 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
     | if worker || selectsRole label label.text then return calls.copyRole label label else none
   let mut t := (Logical.markedName {label with text,role:=.forwarded} marks).placeKey
   if worker then
-    -- A row can bind the private spelling or the worker's public key.
-    return calls.copyRole label (if selectsRole label t.text then t else label)
+    -- Replay a private selection only if the worker bound this slot.
+    let alias := calls.workerInput inputs t.text && selectsRole label t.text
+    return calls.copyRole label (if alias then t else label)
   -- A worker can bind the same name as a private place of its enclosing fragment.
   if let some owner := supplier then
     let name := t.operandName.unquoted.text

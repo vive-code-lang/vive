@@ -234,7 +234,7 @@ def fragmentContent (f : Frame.DeclarationFamily) : FragmentContent := Id.run do
     f.parameters.all (fun p => p.input matches .text | .capture .constant) do return .statements
   let declared := Thunk.mk fun _ => Frame.FragmentLocals.declared f.parameters #[]
   let keys := Thunk.mk fun _ => (placeholders f).insertMany
-    (f.locals.map fun n => (n,Frame.Family.unbraced n))
+    (f.locals.keys.map fun n => (n,Frame.Family.unbraced n))
   let mut stop := 0
   let mut seen : Std.HashSet String := {}
   let mut cells : Std.HashSet String := {}
@@ -250,9 +250,9 @@ def fragmentContent (f : Frame.DeclarationFamily) : FragmentContent := Id.run do
     if projectedDirective row || row.toString.trimRight == "..body" then
       previous? := none
       continue
-    if !f.locals.isEmpty then
+    if !f.locals.keys.isEmpty then
       if let .ok ts := lex f.file text (i+1) then
-        if (Frame.FragmentLocals.targets declared.get ts).any f.locals.contains then return .statements
+        if (Frame.FragmentLocals.targets declared.get ts).any f.locals.keys.contains then return .statements
     previous? := some margin
     let text := if text.contains '{' then Frame.Substitution.text text keys.get else text
     let line := Source.Headers.memberRow ⟨i+1,Source.tokens text,none,1⟩

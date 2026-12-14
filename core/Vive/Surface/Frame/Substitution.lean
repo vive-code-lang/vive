@@ -52,6 +52,7 @@ private def localAt (env : Bindings) (locals : Option LocalRow) (source : String
 @[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool)
     (locals : Option LocalRow) (remaining : Nat) (source : String) :=
   env[name]?.filter fun _ =>
+    if locals.any (·.workerInputs.contains remaining) then false else
     -- Fragment calls expand before the statement reader sees a token.
     let invocation := name == "expand" && (q matches .bare) && (locals.bind (·.keys[name]?)).any (·.declared) &&
       let start := source.toSubstring.trimLeft

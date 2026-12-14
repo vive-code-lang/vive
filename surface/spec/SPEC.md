@@ -684,7 +684,7 @@ also applies to `invoke`. A vacant destination requires a place even
 when the callee declares a default value for that result.
 With bare `..`, required inputs take the caller’s visible places by
 public path. This includes the live inputs of `invoke`.
-A static column shadows a local or worker input of the same name
+A static column shadows an enclosing local or worker input of the same name
 until the row ends. For a qualified input such as `price.base`, the caller
 can supply that path through an input group or a record named `price`.
 Generated slot names do not participate in lookup. An argument label
@@ -3946,8 +3946,17 @@ names in `local`. If a primitive operation or physical call
 introduces a destination, list it in `local` or pass its name as a
 `syntax` input. This also applies to the places produced by `unpack`
 and `edit.call`.
-The formal names of a local function can shadow identically named
-fragment inputs or private places inside that function. Lender names
+Names written as local function inputs or results shadow identically
+named fragment inputs, private places and static columns in the body.
+A template or static row can supply `fn`. An indented `using`
+initializer with no written result can also open a cleanup scope.
+Its keyword must resolve to `fn` during fragment expansion for these
+roles to bind then. Write `fn` directly if the keyword would otherwise
+come from a later statement-level static selection.
+For a `syntax` or `static` input, `{name}` still selects the surrounding
+binding. Header type annotations and defaults can use that binding
+directly. An implicit field or role from `row(..)` or `..Signature`
+does not change how bare syntax parameters expand. Lender names
 in its result types refer to the same formals or captured places as
 in its body. A generated role `fn({name}:word)` binds `{name}`
 without capturing unrelated private names. If a static row supplies a

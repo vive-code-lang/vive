@@ -20,7 +20,7 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let logical := h.exits s.logical.arithmetic s.logical.qualifier
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures
-  let calls := workerCalls s.calls at_ h s.shapes shadow
+  let calls := workerCalls s.calls at_ h s.shapes shadow aliases
   let tokens ← if !h.expression.isEmpty then liftM (h.expressionBody s.cursor.path {} calls.placeVisible)
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h tokens true calls.placeVisible)

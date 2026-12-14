@@ -60,10 +60,18 @@ theorem Emits.origin {p : Pick u} (h : Emits p pad (.ok r)) :
   · exact h.origin
   · exact Assembly.origin (Assembly.expandLine_iff.mpr h)
 
+/-- An instruction keeps its literal scope. Other rows bind worker
+    roles under the actual argument environment. -/
+def emittedScope (p : Pick u) :=
+  (p.env.keys, if Vive.Surface.Frame.FamilyAssembly.instruction u.family p.slot.val then none else some p.env.values)
+
+def emittedSite (p : Pick u) :=
+  Collection.site u.family p.slot.val (emittedScope p).1 (emittedScope p).2
+
 theorem Emits.mapping {p : Pick u} (h : Emits p pad (.ok r)) :
-    ∃ ps, Assembly.Mapping u.family.body[p.slot.val]! (Collection.site u.family p.slot.val p.env.keys) r ps := by
-  simp only [Emits] at h
-  split at h
+    ∃ ps, Assembly.Mapping u.family.body[p.slot.val]! (emittedSite p) r ps := by
+  by_cases literal : Vive.Surface.Frame.FamilyAssembly.instruction u.family p.slot.val <;>
+    simp only [Emits,emittedSite,emittedScope,literal,↓reduceIte] at h ⊢
   · obtain ⟨_,_,mapped⟩ := h.mapping
     exact ⟨_,mapped⟩
   · obtain ⟨_,_,mapped⟩ := (Assembly.rendered_iff.mp (Assembly.expandLine_iff.mpr h)).mapping

@@ -111,31 +111,21 @@ private def workerRoles (b : Binding) (calls : Callables) : List (String × Stri
   let first := b.params.find? fun t => t.text == "=>" || privateName t.placeKey.text
   unless first.any (·.text != "=>") do return []
   let tokens := b.params.push (b.fn.toSite.token "<eof>")
-  let mut roles := []
-  let mut annotationEnd := 0
-  for i in [:b.params.size] do
-    if i < annotationEnd then continue
-    let t := b.params[i]!
-    if t.text == "=>" then break
-    if t.text == ":" then
-      if let .ok _ end_ := Logical.annotation (")" :: "!" :: Logical.headerEnd) {path := "",tokens,pos := i} then
-        annotationEnd := end_.pos
-    else
-      let key := t.placeKey
-      if let some role := key.privateSpelling? key.text then
-        roles := (key.text,Source.memberName role) :: roles
-  return roles
+  return (Logical.workerNames tokens).1.filterMap fun t => do
+    let key := t.placeKey
+    let role ← key.privateSpelling? key.text
+    return (key.text,Source.memberName role)
 
 /-- References inside the worker still have the private spelling.
     Only a formal can shadow the enclosing place. -/
 private def shadows (h : Logical.Header) (roles : List (String × String)) : List (String × NamedPlace) :=
   roles.flatMap fun (key,role) =>
     if let some f := h.declaration.procedure.get!.frame.formals.find? (·.name == role) then
-      [(key,⟨f.type.getD "word",role,[],[]⟩)]
+      [(key,⟨f.type.getD "word",SourceSlots.operandName role,[],[]⟩)]
     else h.inputs.filterMap fun p => do
       let root :: path := p.inputPath | none
       guard (root == role)
-      return (".".intercalate (key :: path),⟨p.ty,p.name,[],[]⟩)
+      return (".".intercalate (key :: path),⟨p.ty,SourceSlots.operandName p.name,[],[]⟩)
 
 /-- The editor yields a named role into the enclosing lexical place. -/
 def editorPlace (aliases : List (String × NamedPlace)) (f : Source.Formal) : String :=
@@ -194,7 +184,7 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
 /-- Formals and fields opened by the signature are worker names.
     Captures and caller aliases stay in their own lexical scopes. -/
 def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes : RecordShapes)
-    (shadow : String → Bool) : Callables := Id.run do
+    (shadow : String → Bool) (aliases : List (String × NamedPlace)) : Callables := Id.run do
   let owners := calls.workerOwners site
   if owners.isEmpty then
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
@@ -202,6 +192,7 @@ def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes :
   let mut names := formals.foldl (fun m f => m.insert f.name owners) calls.workerFormals
   for p in h.inputs do
     if let some root := p.inputPath.head? then names := names.insert root owners
+  for (key,_) in aliases do names := names.insert key owners
   let openings := h.bindings
   if openings.isEmpty then return {calls with workerFormals := names}
   let types := Std.HashMap.ofList (formals.map fun f => (f.name,f.type.getD "word"))

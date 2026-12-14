@@ -59,6 +59,12 @@ inductive CapturedSignature where
   | inputs (group : PublishedInputs)
   | whole (signature : Logical.SignatureTemplate)
 
+structure FragmentLocals where
+  keys : Array String := #[]
+  /-- Byte distances from the end of each row. An ambiguous cleanup
+      initializer must also resolve its supplied keyword to `fn`. -/
+  workers : Array (List (Nat × Option String)) := #[]
+
 structure DeclarationFamily where
   parameters : Array TemplateFormal
   body : Array String
@@ -67,7 +73,7 @@ structure DeclarationFamily where
   indent : Nat
   statements : Bool
   arithmetic : Source.ArithmeticMode
-  locals : Array String := #[]
+  locals : FragmentLocals := {}
   assembly : Bool := false
   literal : Source.AssemblyText.Literals body assembly := ⟨_,rfl⟩
   /-- Private signatures and published inputs keep their declaring scope. -/
@@ -170,7 +176,7 @@ structure Use where
   privateRoots : PrivateRoots := .pure {}
 
 def Use.privateKeys (u : Use) :=
-  u.family.locals ++ u.values.map (·.formal)
+  u.family.locals.keys ++ u.values.map (·.formal)
 
 end DeclarationFamily
 end Vive.Surface.Frame

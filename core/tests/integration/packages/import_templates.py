@@ -113,7 +113,7 @@ type Lane = u8
 type Id<P> = P
 pub fragment PairSum(place dst, syntax {T}, left:Lane[], right:Id<{T}>[])
   dst = word(left[0]) + word(right[0])
-pub fragment Bind(place Lane, syntax {T}, syntax f)
+pub fragment Bind(place Lane, syntax {T}, syntax f, syntax y=0)
   f := fn(Lane:Id<Lane>, y:Id<{T}>) -> score:word
     score = word(Lane +% 1) +% word(y)
 pub fragment UpdateRow(place rows, place dst)

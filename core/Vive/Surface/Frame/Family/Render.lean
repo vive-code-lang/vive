@@ -108,14 +108,22 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
   Substitution.instantiate {number := family.firstLine+j, file := some family.file, role := templateRole family.literal j}
     family.body[j]! (min family.indent (FamilyBody.padding family.body[j]!)) bindings indentation
 
-private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) : RowOrigin :=
+def FragmentLocals.workerInputs (scope : FragmentLocals) (j : Nat) (env : Bindings) :=
+  (scope.workers[j]?.getD []).filterMap fun (remaining,head?) => do
+    let some head := head? | return remaining
+    let keyword := if head.contains '{' then Substitution.text head env else env.getD head head
+    if keyword == "fn" then some remaining else none
+
+private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys)
+    (workerInputs : List Nat := []) : RowOrigin :=
   {number := family.firstLine+j, file := some family.file, statement? := family.statement?, role := templateRole family.literal j,
-   fragment := if keys.isEmpty then none else some {source:=family.body[j]!,keys}}
+   fragment := if keys.isEmpty && workerInputs.isEmpty then none else some {source:=family.body[j]!,keys,workerInputs}}
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (privateRoots : PrivateRoots := .pure {})
     (instance? : Option FamilyInstance := none) (indent := family.indent) :=
-  expandLine family.file {family.origin j keys with caller := bindings,privateRoots,instance?} family.body[j]! indent
+  let origin := family.origin j keys (family.locals.workerInputs j bindings)
+  expandLine family.file {origin with caller := bindings,privateRoots,instance?} family.body[j]! indent
     (Assembly.bindings family.literal indent j bindings) indentation
 
 def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)

@@ -64,7 +64,7 @@ theorem Document.provider {files : Vive.Source.Files}
     ∃ src, (u.family.file,src) ∈ files.texts ∧ (∃ key, Origin u.family.file src key u.family) ∧
       Output.Named u {line := e.first+1} e.rows ∧
       ∀ j, (live : j < u.family.body.size) → ∃ r, e.rows[j+1]? = some r ∧
-        NamedRow u "" (some {line := e.first+1}) j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
+        NamedRow u "" (some {line := e.first+1}) j r ∧ Located src u.family.body[j] (site u.family j u.keys (some u.bindings)) r := by
   obtain ⟨_,chosen,rows⟩ := h.named loaded at_ pick
   obtain ⟨src,mem,origin,all⟩ := rows.provider chosen stored
   exact ⟨src,mem,origin,rows,all⟩

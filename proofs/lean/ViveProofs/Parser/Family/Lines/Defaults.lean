@@ -54,7 +54,7 @@ private theorem after_keys (ps : Array TemplateFormal) (name : String) :
     the suffix that starts at its own formal position. -/
 theorem preceding_scope (f : DeclarationFamily) (env : Substitution.Bindings) (name : String) :
     DeclarationFamily.preceding f env name =
-      (f.locals.toList ++ f.names.toList.dropWhile (· != name)).foldl (·.erase ·) env := by
+      (f.locals.keys.toList ++ f.names.toList.dropWhile (· != name)).foldl (·.erase ·) env := by
   unfold DeclarationFamily.preceding
   dsimp only
   rw [Array.foldl, Array.foldlM_start_stop, ←Array.foldlM_toList, ←List.foldl_eq_foldlM, ←Array.foldl_toList]

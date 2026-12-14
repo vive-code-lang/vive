@@ -46,12 +46,9 @@ def word (line : Array Token) (i : Nat) (text : String) := line[i]?.any (·.text
 def functionHead (line : Array Token) (i : Nat) :=
   word line i "fn" || (word line i "move" && word line (i+1) "fn")
 
-/-- A place or call named `fn` ends at the next declaration. A lexical
-    function may group bare parameters or results. When reading a template
-    row, its body may start on the next row. -/
-def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool := Id.run do
-  unless functionHead ts start do return false
-  let first := if word ts start "move" then start+2 else start+1
+/-- The body distinguishes a worker from a call even when a template
+    supplies its keyword. Scan past grouped inputs and results. -/
+def headerBody (ts : Array Token) (first : Nat) (bodyFollows : Bool) : Bool := Id.run do
   let mut grouped := ts[first]?.any fun t => Identifier.valid t.text || ["..","&","?"].contains t.text
   let mut depth := 0
   for i in [first:ts.size] do
@@ -63,6 +60,12 @@ def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool 
     if key == "(" || key == "[" then depth := depth + 1
     if key == ")" || key == "]" then depth := depth - 1
   return bodyFollows
+
+/-- A place or call named `fn` ends at the next declaration. A lexical
+    function may group bare parameters or results. When reading a template
+    row, its body may start on the next row. -/
+def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool :=
+  functionHead ts start && headerBody ts (if word ts start "move" then start+2 else start+1) bodyFollows
 
 def functionBinding (line : Array Token) (eq : Nat) :=
   word line eq "=" && functionBody line (eq+1)
