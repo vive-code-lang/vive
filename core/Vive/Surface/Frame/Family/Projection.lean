@@ -112,14 +112,18 @@ def keyword? (lines : Array String) (i : Nat) : Option String :=
   FamilyDirective.control? lines[i]!.toSubstring.trimLeft
 
 inductive Header where
-  | loop (input : Thunk (Except String (Array Token × Nat)))
+  | loop (input : Thunk (Except String (FamilyDirective.LoopInput × Nat)))
   | staged (input : Thunk (Nat × Except String (Array Token)))
   | plain
 
 def readHeader (path : String) (lines : Array String) (i : Nat) : Header :=
   let key := keyword? lines i
-  if key == some "for" then .loop (Thunk.mk fun _ => StaticBlock.header path lines i)
-  else if FamilyDirective.staged key then .staged (Thunk.mk fun _ => selectorInput path 1 lines i)
+  if key == some "for" then .loop (Thunk.mk fun _ => do
+    let (ts,stop) ← StaticBlock.header path lines i
+    return (← FamilyDirective.loopInput path (rowTemplate ts),stop))
+  else if FamilyDirective.staged key then .staged (Thunk.mk fun _ =>
+    let (stop,ts) := selectorInput path 1 lines i
+    (stop,rowTemplate <$> ts))
   else .plain
 
 structure RowIndex (α : Type) where
@@ -141,8 +145,8 @@ def RowIndex.deferred (h : Thunk (RowIndex α)) (i : Nat) := h.get.read i
 
 def RowIndex.value (h : Thunk (RowIndex (Thunk α))) (i : Nat) := (h.get.read i).get
 
-/-- Classify each row once. Read a selector's full header on its first
-    visit and evaluate it in the current scope on every visit. -/
+/-- Classify each row once. On first use, normalize the header and read
+    its loop binders. Each visit resolves the selector in its own scope. -/
 def headers (path : String) (lines : Array String) (first stop : Nat) :=
   RowIndex.of (readHeader path lines) first stop
 
@@ -152,12 +156,12 @@ def action (codes : Codes) (path : String) (lines : Array String) (i : Nat)
   match read i with
   | .plain => return none
   | .loop input =>
-    let (ts,stop) ← input.get
-    let f ← selectTokens codes path ts env
+    let (head,stop) ← input.get
+    let f ← FamilyDirective.selectLoop (Thunk.pure (.ok codes)) head env codes.fragmentSites
     return some (stop, .rows f none)
   | .staged input =>
     let header := input.get
-    let d ← FamilyDirective.read path header.2 env (Thunk.pure (.ok codes)) previous codes.fragmentSites
+    let d ← FamilyDirective.readTokens path (← header.2) env (Thunk.pure (.ok codes)) previous codes.fragmentSites
     return some (header.1,d)
 
 /-- All copies of a projection share the physical operand sites.

@@ -55,16 +55,26 @@ def selectionInput (env : Substitution.Bindings) (s : Cursor) : Except String (C
     return ({path := key,tokens},some key)
   return (s,none)
 
-/-- Bind the selector in the enclosing scope. The selected row then
-    shadows that scope in its body, including braced-only names. -/
-def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
-    (env : Substitution.Bindings) (sources : Array RowOrigin := #[]) : Except String Family := do
-  let (b,c) ← Pass.finish (Family.loopHead true false) {path,tokens}
-  let s := selector sources env tokens c.pos
+abbrev LoopInput := Family.Binders × Cursor
+
+/-- Binders belong to the authored header. Each copy supplies its own selector. -/
+def loopInput (path : String) (tokens : Array Token) : Except String LoopInput :=
+  Pass.finish (Family.loopHead true false) {path,tokens}
+
+def selectLoop (books : DeclarationFamily.BookSource) (head : LoopInput)
+    (env : Substitution.Bindings) (sources : Array RowOrigin) : Except String Family := do
+  let (b,c) := head
+  let s := selector sources env c.tokens c.pos
   let scope ← selectionScope books s.env s.tokens[c.pos]!.text (Family.Range.computed s.tokens c.pos)
   let (input,argument?) ← selectionInput s.env {c with tokens := s.tokens}
   let (f,_) ← Pass.finish (b.select (some scope) <* expect "<eof>") input
   return {f with argument?}
+
+/-- Bind the selector in the enclosing scope. The selected row then
+    shadows that scope in its body, including braced-only names. -/
+def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
+    (env : Substitution.Bindings) (sources : Array RowOrigin := #[]) : Except String Family := do
+  selectLoop books (← loopInput path tokens) env sources
 
 inductive Action
   | binding (name value : String)
@@ -72,9 +82,8 @@ inductive Action
 
 def whenEnabled (enabled : Bool) : Family := {names := #[], rows := if enabled then #[#[]] else #[]}
 
-def read (path : String) (input : Except String (Array Token)) (env : Substitution.Bindings)
-    (books : DeclarationFamily.BookSource) (previous : Option Bool) (sources : Array RowOrigin := #[]) : Except String Action := do
-  let tokens := rowTemplate (← input)
+def readTokens (path : String) (tokens : Array Token) (env : Substitution.Bindings)
+    (books : DeclarationFamily.BookSource) (previous : Option Bool) (sources : Array RowOrigin) : Except String Action := do
   match operation tokens 0 with
   | "let" =>
     let (key,c) ← StaticWord.binder path tokens 0
@@ -90,6 +99,10 @@ def read (path : String) (input : Except String (Array Token)) (env : Substituti
     return .rows (whenEnabled enabled) none
   | "for" => return .rows (← loop books path tokens env sources) none
   | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
+
+def read (path : String) (input : Except String (Array Token)) (env : Substitution.Bindings)
+    (books : DeclarationFamily.BookSource) (previous : Option Bool) (sources : Array RowOrigin := #[]) : Except String Action := do
+  readTokens path (rowTemplate (← input)) env books previous sources
 
 end FamilyDirective
 end Vive.Surface.Frame

@@ -81,6 +81,10 @@ def LoopHead (joined splice : Bool) (s : Cursor) (b : Binders) (t : Cursor) :=
   (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
     ∃ u, Head joined (advance (advance s)) b u ∧ (token u).text = "in" ∧ advance u = t
 
+theorem LoopHead.span (h : LoopHead joined splice s b t) : Span s t := by
+  obtain ⟨_,_,_,head,_,rfl⟩ := h
+  exact Span.advance.trans (Span.advance.trans (head.span.1.trans Span.advance))
+
 theorem loopHead_iff : Reads (Frame.Family.loopHead joined splice) s b t ↔ LoopHead joined splice s b t := by
   simp [Frame.Family.loopHead,head_iff,LoopHead,and_assoc,exists_and_left]
   intro _ _

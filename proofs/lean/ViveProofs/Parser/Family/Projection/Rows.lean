@@ -47,24 +47,42 @@ inductive Choice (codes : Codes) (path : String) (lines : Array String) (i : Nat
         (1+i) env (Thunk.pure (.ok codes)) previous d codes.fragmentSites) :
       Choice codes path lines i env previous (some ((FamilyBody.group lines i).1,d))
 
+/-- Reusing a parsed loop prefix preserves the complete result in every
+    iteration, including errors in the header and the selected rows. -/
+theorem loop_action (key : keyword? lines i == some "for") :
+    action codes path lines i env prev = (do
+      let (ts,stop) ← StaticBlock.header path lines i
+      let f ← selectTokens codes path ts env
+      return some (stop, .rows f none)) := by
+  simp only [action,readHeader,Thunk.get,key,↓reduceIte,selectTokens,FamilyDirective.loop,
+    bind_assoc,pure_bind]
+
+theorem staged_action (outside : ¬ (keyword? lines i == some "for"))
+    (key : FamilyDirective.staged (keyword? lines i)) :
+    action codes path lines i env prev = (do
+      let (stop,ts) := selectorInput path 1 lines i
+      let d ← FamilyDirective.read path ts env (Thunk.pure (.ok codes)) prev codes.fragmentSites
+      return some (stop,d)) := by
+  simp only [action,readHeader,Thunk.get,if_neg outside,if_pos key,FamilyDirective.read]
+  cases selectorInput path 1 lines i with
+  | mk stop input => cases input <;> rfl
+
 private theorem choice (h : action codes path lines i env prev = .ok d) (live : i < lines.size) :
     Choice codes path lines i env prev d := by
-  unfold action readHeader FamilyDirective.staged at h
-  dsimp only at h
   by_cases sel : keyword? lines i == some "for"
-  · simp only [if_pos sel] at h
+  · rw [loop_action sel] at h
     obtain ⟨⟨ts,stop⟩,header_,h⟩ := bind_ok h
     have capture := (Block.capture_iff live).mp header_
     obtain ⟨f,parsed,h⟩ := bind_ok h
     cases h
     exact .loop sel capture
       (selected_iff.mp (by simpa only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] using parsed))
-  · by_cases key : (keyword? lines i).any (["let", "if", "else"].contains ·)
-    · simp only [if_neg sel,if_pos key] at h
+  · by_cases key : FamilyDirective.staged (keyword? lines i)
+    · rw [staged_action sel key] at h
       obtain ⟨d,use_,h⟩ := bind_ok h
       cases h
       exact .staged key (Staged.read_iff.mp use_)
-    · simp only [if_neg sel,if_neg key] at h
+    · simp only [action,readHeader,if_neg sel,if_neg key] at h
       cases h
       exact .plain sel key
 
@@ -78,14 +96,14 @@ theorem choice_iff (live : i < lines.size) :
   | loop key capture header_ =>
     have ok := selected_iff.mpr header_
     simp only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] at ok
-    simp only [action,readHeader,Thunk.get,key,↓reduceIte,(Block.capture_iff live).mpr capture,bind,Except.bind,ok]
+    simp only [loop_action key,(Block.capture_iff live).mpr capture,bind,Except.bind,ok]
     rfl
   | staged key use_ =>
     have outside : ¬ (keyword? lines i == some "for") := by
       intro h
       rw [beq_iff_eq.mp h] at key
       contradiction
-    simp only [action,readHeader,Thunk.get,FamilyDirective.staged,if_neg outside,if_pos key,selectorInput,Staged.read_iff.mpr use_,
+    simp only [staged_action outside key,selectorInput,Staged.read_iff.mpr use_,
       bind,Except.bind,pure,Except.pure]
 
 attribute [local irreducible] Substitution.instantiate

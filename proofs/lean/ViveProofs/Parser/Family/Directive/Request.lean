@@ -70,14 +70,20 @@ def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings
       Delivered scope b start last rows selected ∧ {selected with argument? := arg} = f
 
 theorem loop_iff : Frame.FamilyDirective.loop books path ts env sources = .ok f ↔ Loop books path ts env f sources := by
-  unfold Frame.FamilyDirective.loop Loop
+  unfold Frame.FamilyDirective.loop loopInput selectLoop Loop
   simp only [Layout.bind_result,Prod.exists,selectionScope_iff,selectionInput_iff,end_check,delivered_iff]
   simp only [finish_iff,loopHead_iff,pure,Except.pure,Except.ok.injEq,exists_and_left]
   constructor
-  · rintro ⟨b,t,head,_,⟨codes,ok,rfl⟩,start,arg,src,sel,_,⟨u,⟨rows,tail,delivery⟩,eof,_⟩,eq⟩
+  · rintro ⟨b,t,head,rest⟩
+    have same : t.tokens = ts := head.span.tokens
+    rw [same] at rest
+    obtain ⟨_,⟨codes,ok,rfl⟩,start,arg,src,sel,_,⟨u,⟨rows,tail,delivery⟩,eof,_⟩,eq⟩ := rest
     exact ⟨b,t,head,codes,ok,start,arg,src,rows,u,tail,eof,sel,delivery,eq⟩
   · rintro ⟨b,t,head,codes,ok,start,arg,src,rows,u,tail,eof,sel,delivery,eq⟩
-    exact ⟨b,t,head,_,⟨codes,ok,rfl⟩,start,arg,src,sel,_,⟨u,⟨rows,tail,delivery⟩,eof,rfl⟩,eq⟩
+    refine ⟨b,t,head,?_⟩
+    have same : t.tokens = ts := head.span.tokens
+    rw [same]
+    exact ⟨_,⟨codes,ok,rfl⟩,start,arg,src,sel,_,⟨u,⟨rows,tail,delivery⟩,eof,rfl⟩,eq⟩
 
 def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action)
     (sources : Array Frame.RowOrigin := #[]) : Prop :=
@@ -108,7 +114,7 @@ theorem read_iff {d : Action} :
   intro ts
   apply and_congr_right
   intro _
-  unfold Starts
+  unfold Starts readTokens
   split
   all_goals simp only [Layout.bind_result,Prod.exists,Layout.Static.binder_iff,loop_iff,
     Layout.Static.initializer_iff,Layout.Static.named_iff,Layout.Static.condition_iff,
