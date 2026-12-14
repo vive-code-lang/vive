@@ -18,7 +18,7 @@ private def imports (m : Source.Module) : List Vive.Std.Library := Id.run do
 /-- Resolve the header with the same frame schemas and inferred slot types
     as the other workers in the captured files. -/
 def frame (catalog : Catalog) (worker : String) (m : Source.Module) (d : Source.Declaration)
-    (p : Source.Procedure) (params : List String) : Result Frame.Source := do
+    (p : Source.Procedure) (params : List String) (slice? : Option Slices.Projection := none) : Result Frame.Source := do
   let file := m.file.getD ""
   let (environment,layouts) ← catalog.scope file worker
   let s : Frame.Source :=
@@ -28,7 +28,7 @@ def frame (catalog : Catalog) (worker : String) (m : Source.Module) (d : Source.
   let expanded := if Frontend.Layouts.grouped p.frame || Frontend.Layouts.needsType p then
       layouts.signature file s else pure p.frame
   let types := params.foldl Surface.Frame.TypeNames.erase environment.calls.nominals
-  return {s with signature := types.signature (← expanded)}
+  return {s with signature := types.signature (← expanded),slice?}
 
 /-- A shared header names the worker and its modifiers, with no frame operands. -/
 def shared : List String → Bool
@@ -95,10 +95,21 @@ theorem header_name (made : header d implementation = .ok p) : d.words[1]? = som
   if d.words.head? == some "table" then return ⟨← Syntax.RawProc.tableName d.isColumn name,[],[]⟩
   declaredProc name
 
+/-- A worker with an exclusive child window can have a new linked name.
+    Only the lexical expansion can supply its original declaration. -/
+def projection? (catalog : Catalog) (q : Proc) : Option Slices.Projection := do
+  guard (!q.childWindows.isEmpty)
+  let (_,layouts) ← (catalog.scope q.origin q.name).toOption
+  (← layouts.children.get.toOption)[q.name]?
+
+def identifies (catalog : Catalog) (q : Proc) (name : String) : Option Slices.Projection → Bool
+  | none => catalog.tables.names.locals[(q.origin,name)]? == some q.name
+  | some b => b.original?.any fun d => d.origin == q.origin && d.name == name
+
 /-- Both declarations use the same worker identity and type parameters.
     Any logical take in a shared interface uses the implementation's slot name. -/
 abbrev Linked (catalog : Catalog) (q : Proc) (p : Source.Procedure) (key : ProcedureName) :=
-  catalog.tables.names.locals[(q.origin,key.name)]? = some q.name ∧ key.params = q.params ∧
+  identifies catalog q key.name (projection? catalog q) ∧ key.params = q.params ∧
     p.frame.logical.map (·.consumed.names) = q.takenInputs?
 
 /-- The captured header belongs to the linked worker's file and site. -/
@@ -106,27 +117,34 @@ def Retained (catalog : Catalog) (q : CheckedProc) (s : Frame.Source) : Prop :=
   ∃ ms m d p, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧ d ∈ m.declarations ∧
     d.header.location = q.decl.location ∧ header d (catalog.implementation q.decl) = .ok p ∧
     ∃ key, workerName d p.name = .ok key ∧ Linked catalog q.decl p key ∧
-      frame catalog q.decl.name m d p key.params = .ok s
+      frame catalog q.decl.name m d p key.params (projection? catalog q.decl) = .ok s
+
+/-- The expanded frame alone cannot detect a stale source header. -/
+def originalPortsAgree (s : Frame.Source) :=
+  (s.slice?.bind (·.original?)).all fun d =>
+    decide (({s with slice? := none} : Frame.Source).ports.toOption = some (d.args.map (Frame.Port.ofSlot d)))
 
 structure Certificate (catalog : Catalog) (q : CheckedProc) where
   source : Frame.Source
   retained : Retained catalog q source
   contract : Frame.Contract source q
+  original : originalPortsAgree source
 
-/-- Reading the identified header produces the checked entry and both exit masks. -/
+/-- Expanding the identified header gives the checked entry and both exit masks. -/
 theorem Certificate.ports (cert : Certificate catalog q) :
     ∃ s, Retained catalog q s ∧ s.ports = .ok (q.decl.args.map (Frame.Port.ofSlot q.decl)) :=
   ⟨cert.source,cert.retained,by rw [cert.contract.parsed,cert.contract.same]⟩
 
-private theorem frame_inputs (ready : frame catalog worker m d p params = .ok s) :
+private theorem frame_inputs (ready : frame catalog worker m d p params slice? = .ok s) :
     ∃ layouts, catalog.scope (m.file.getD "") worker = .ok (s.environment,layouts) ∧
-      s.inheritedProgress = layouts.inherited.contains worker ∧ s.declaration = {d with procedure := some p} := by
+      s.inheritedProgress = layouts.inherited.contains worker ∧
+      s.slice? = slice? ∧ s.declaration = {d with procedure := some p} := by
   unfold frame at ready
   obtain ⟨⟨env,layout⟩,lookup,made⟩ := Result.bind_ok ready
   dsimp only at made
   obtain ⟨sig,_,made⟩ := Result.bind_ok made
   rw [← Except.ok.inj made]
-  exact ⟨layout,lookup,rfl,rfl⟩
+  exact ⟨layout,lookup,rfl,rfl,rfl⟩
 
 /-- No names or inherited promises are taken from checked instructions. -/
 theorem Certificate.scope (cert : Certificate catalog q) :
@@ -143,8 +161,29 @@ theorem Certificate.site (cert : Certificate catalog q) :
       d ∈ m.declarations ∧ d.header.location = q.decl.location ∧
       cert.source.declaration = {d with procedure := some p} := by
   obtain ⟨ms,m,d,p,read,mem,file,decl,site,_,_,_,_,ready⟩ := cert.retained
-  obtain ⟨_,_,_,attached⟩ := frame_inputs ready
+  obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
   exact ⟨ms,m,d,p,read,mem,file,decl,site,attached⟩
+
+/-- A retained child window identifies the authored procedure before
+    expansion. A synthetic adapter cannot supply this evidence. -/
+theorem Certificate.projected (cert : Certificate catalog q) (projected : cert.source.slice? = some b) :
+    projection? catalog q.decl = some b ∧ ∃ d p key original,
+      cert.source.declaration = {d with procedure := some p} ∧
+      header d (catalog.implementation q.decl) = .ok p ∧ workerName d p.name = .ok key ∧
+      b.original? = some original ∧ original.origin = q.decl.origin ∧ original.name = key.name ∧
+      ({cert.source with slice? := none} : Frame.Source).ports.toOption =
+        some (original.args.map (Frame.Port.ofSlot original)) := by
+  obtain ⟨_,_,d,p,_,_,_,_,_,parsed,key,named,linked,ready⟩ := cert.retained
+  obtain ⟨_,_,_,slice,attached⟩ := frame_inputs ready
+  have picked := slice.symm.trans projected
+  have hit := linked.1
+  rw [picked] at hit
+  cases found : b.original? with
+  | none => simp [identifies,found] at hit
+  | some original =>
+    simp [identifies,found] at hit
+    refine ⟨picked,d,p,key,original,attached,parsed,named,rfl,hit.1,hit.2,?_⟩
+    simpa [originalPortsAgree,projected,found] using cert.original
 
 /-- A labelled body without its own signature must bind a shared declaration.
     Its logical takes name the same input slots as the checked implementation. -/
@@ -153,7 +192,7 @@ theorem Certificate.implementation (cert : Certificate catalog q)
     ∃ sig, catalog.implementation q.decl cert.source.declaration.words = some sig ∧
       sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
   obtain ⟨_,_,d,p,_,_,_,_,_,parsed,_,_,roles,ready⟩ := cert.retained
-  obtain ⟨_,_,_,attached⟩ := frame_inputs ready
+  obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
   rw [attached] at h ⊢
   change shared d.words at h
   refine ⟨p.frame,?_,roles.2.2⟩
@@ -168,20 +207,23 @@ theorem Certificate.implementation (cert : Certificate catalog q)
 
 def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate catalog q)) := do
   let ⟨ms,read⟩ ← (Result.attach catalog.tables.modules.get).toOption
+  let child := projection? catalog q.decl
   ms.attach.findSome? fun ⟨m,mem⟩ => do
     if file : m.file = some q.decl.origin then
       m.declarations.attach.findSome? fun ⟨d,decl⟩ => do
         if site : d.header.location = q.decl.location then
           let ⟨name,spelled⟩ ← d.words[1]?.attach
           let ⟨key,named⟩ ← (Result.attach (workerName d name)).toOption
-          if target : catalog.tables.names.locals[(q.decl.origin,key.name)]? = some q.decl.name then
+          if target : identifies catalog q.decl key.name child then
             let ⟨p,parsed⟩ ← (Result.attach (header d (catalog.implementation q.decl))).toOption
             if roles : key.params = q.decl.params ∧ p.frame.logical.map (·.consumed.names) = q.decl.takenInputs? then
               return do
-                let ⟨s,ready⟩ ← Result.attach (frame catalog q.decl.name m d p key.params)
+                let ⟨s,ready⟩ ← Result.attach (frame catalog q.decl.name m d p key.params child)
                 let c ← Frame.contract s q
                 have same : p.name = name := Option.some.inj ((header_name parsed).symm.trans spelled)
-                return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,roles⟩,ready⟩,c⟩
+                if orig : originalPortsAgree s then
+                  return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,roles⟩,ready⟩,c,orig⟩
+                throw "source and exclusive worker slots differ before expansion"
             else none
           else none
         else none

@@ -395,10 +395,21 @@ private def testMappedWindows : IO Unit := do
   let root ← IO.ofExcept (graph.procedure "byte_copy_range")
   proved ((report files p).claims graph named root {}) "sourceFramed"
 
-/-- Keep the caller and the wrapper fixed while switching which child
-    of the split is reversed by a generic worker in another package. -/
+/-- Keep the window fixed while changing the raw header. In a package,
+    switch the child reversed by a generic worker in another module. -/
 private def testSlices : IO Unit := do
   let dir ← IO.currentDir
+  let path := dir / "spec/examples/storage-nested-split.vive"
+  let (files,projected) ← admit (← Source.load path)
+  let reader := report files projected
+  let workers := projected.procs.filter (·.decl.sourceName == "inspect_grandchildren")
+  allClaims projected reader (workers.map (·.decl.name))
+  let src ← IO.FS.readFile path
+  let edited ← Source.load path [(path.toString,src.replace "incoming" "item_in")]
+  let stale := {reader.catalog with tables := (fileCatalog edited projected).tables}
+  for q in workers do
+    if let some (.ok _) := Physical.certify? stale q then
+      throw (IO.userError "accepted a different authored slot with the same cached window")
   let admit := fun (src : String) =>
     let request : Compiler.Package.SourceRequest :=
       {identity := "cuts@1", directory := dir.toString,sources := [],

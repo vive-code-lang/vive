@@ -100,17 +100,20 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
   else none
 
-private def signatureReport (checks : ProofReport.EntryChecks graph root) (physical : Option (List String)) : Value :=
+private def signatureReport (checks : ProofReport.EntryChecks graph root) (physical : Option Frame.Source) : Value :=
   match checks.types with
   | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
   | .ok _ =>
     let (headers,source) := match physical with
       | none => ([],"Resolved Surface signature and annotated Core control flow")
-      | some words =>
-        if Physical.shared words then
+      | some s =>
+        if Physical.shared s.declaration.words then
           (["Physical.Certificate.implementation","Physical.Certificate.ports"],
             "The retained module interface, slot names at the implements site, lexical type scope and annotated Core control flow")
         else (["Physical.Certificate.ports"],"Retained physical header, lexical type scope and annotated Core control flow after expansion and linking")
+    let child := physical.any (·.slice?.isSome)
+    let headers := if child then "Physical.Certificate.projected" :: headers else headers
+    let source := if child then source ++ ". Exclusive slice expansion supplies the child windows" else source
     proved (headers ++ ["Frame.Contract.checkedExit"])
       ["After frame expansion the slot types, entry modes, exit occupancy, loan origins and child windows agree with the checked signature",
        "Every reachable abstract return satisfies that signature and the local disposal obligations"]
@@ -137,6 +140,7 @@ private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Se
       else "The labelled procedure rows belong to the retained declaration at the defining site"
     let scope := if mapped then "Layout decoding, lexical selection of the mapper, the canonical scalar loop and primitive operand resolution"
       else "Linked names and types, primitive operand resolution, dispatch, matched calls and storage grant expansion"
+    let scope := if cert.source.slice?.isSome then scope ++ ", including exclusive slice expansion" else scope
     return proved [origin,"Frame.Order.Valid.prefix","Physical.Body.run"]
       [meaning,
        "Their interpretation and the selected graph admit the same completed serial Reference observations",
@@ -164,7 +168,7 @@ private def sourceClaims (transitive : Bool) (r : Reader) (graph : Checked)
     let some result := header | return bad Catalog.missingBody
     let sig := match result with
       | .ok (.inl _) => signatureReport checks none
-      | .ok (.inr c) => signatureReport checks (some c.source.declaration.words)
+      | .ok (.inr c) => signatureReport checks (some c.source)
       | .error e => fail e
     if symbolic then return [("sourceContract",sig)]
     let rows := fun e o => ("sourceContract",sig) :: pair e o

@@ -675,6 +675,14 @@ under `sourceProgram.workers.core` and use their checked bodies.
 A packed worker without retained source has neither a header nor a
 body certificate.
 
+Run `./dev coverage core/spec/examples/storage-nested-split.vive --entries`
+to see the workers for `inspect_grandchildren`. The callee and its adapter
+share that source name. Select the callee by its `procedure` to see how
+the raw header supplies two exclusive child windows. The reader matches
+the original file, worker name and slots before expansion. It checks
+the expanded frame and replays the labelled instructions through the
+same slice expansion. The adapter has its own generated frame.
+
 For a generic local procedure, `sourceContract` checks the signature
 and returns in the typed graph with symbolic type parameters. To
 check ownership and execution, select a concrete caller.
