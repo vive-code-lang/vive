@@ -21,16 +21,15 @@ pub proc set_init<K>(set?:HashSet<K>, reserve) -> set
   return
 
 places left right set:HashSet<K>
-signature Reader set:&HashSet<K>
 places iter:HashSetAlgebra<K> cursor:HashSetCursor<K>
 places drain:HashSetDrain<K> scan:HashSetFilter<K> probe:HashSetProbe<K>
 places item key stored:K meta:owner query:&K cells:slots<K>
 
-pub fn set_len<K>(&set) -> n => set.cells.len
+pub fn set_len<K> &set -> n => set.cells.len
 
-pub fn set_is_empty<K>(&set) -> empty => set.cells.len == 0
+pub fn set_is_empty<K> &set -> empty => set.cells.len == 0
 
-pub fn set_capacity<K>(&set) -> count => set.cells.capacity
+pub fn set_capacity<K> &set -> count => set.cells.capacity
 
 # Each mismatch follows the current slot to its successor. A miss leaves
 # the probe at the terminal link so insertion can reuse it.
@@ -69,16 +68,13 @@ namespace
   # no allocated directory, the failed head read is the same ordinary miss.
   # An invalid address in an allocated directory is an internal fault.
   fn set_chain_key<K> &cells, &meta, at -> slot, key:&K@cells
-    let link
-    ref.load link meta at else outside
-    guard link != 0
+    on fail
+      if meta.len == 0 fail
+      fault()
+    link := meta[at]?
+    if link == 0 fail
     slot = link - 1
-    slots.borrow key cells slot else broken
-    return
-    outside:
-    if meta.len == 0 fail
-    broken:
-    fault()
+    if !try slots.borrow(key cells slot) then fault()
 
   fn set_find<K> &cells, &meta, mask query hash -> pred idx, resident:&K@cells ! pred
     expand ProbeChain matches ..
@@ -213,14 +209,11 @@ namespace set
   # A bucket or preceding slot points to this resident. Replace that link with
   # its successor, then put the vacant slot on the free list.
   fn unlink_at<K> edit cells meta free, pred slot link_cell -> key
-    on fail goto broken
+    on fail fault()
     meta[pred] = meta[link_cell]?
     meta[link_cell] = free
     free = slot + 1
     slots.take cells slot key ?
-    return
-    broken:
-    fault()
 
   fn take_at<K> edit set, pred slot -> stored
     with edit set as ..
@@ -372,12 +365,12 @@ namespace set
     if a > b return relation(right, left, b, 0)
     return relation(left, right, a, 0)
 
-  fn parts<K>(..Reader) -> cells:&slots<K>, meta:&owner, mask
+  fn parts<K> &set -> cells:&slots<K>, meta:&owner, mask
     cells = &set.cells
     meta = &set.meta
     mask = set.mask
 
-fn set_lookup<K> ..Reader query -> pred idx, key:&K@set
+fn set_lookup<K> &set query -> pred idx, key:&K@set
   invoke set_parts(set cells meta mask)?
   let hash
   ref.hash hash query
@@ -395,11 +388,11 @@ fn set_lookup_bytes set:&HashSet<PackedBytes>, query:bytes -> pred idx, key:&Pac
     matches = packed_eq_bytes(key query)?
   pred = at
 
-pub fn set_contains<K> ..Reader query -> found
+pub fn set_contains<K> &set query -> found
   if try invoke set_get(set, query, key) return 1
   return 0
 
-pub fn set_get<K> ..Reader query -> key:&K@set
+pub fn set_get<K> &set query -> key:&K@set
   invoke set_lookup .. ?
 
 pub fn set_take<K> edit set, query -> stored
@@ -425,30 +418,29 @@ namespace set
   # The caller can keep several shared keys live. Each result borrows the
   # original set, and the cursor word advances over vacancies.
 
-  pub fn scan_next<K> ..Reader edit next -> key:&K
+  pub fn scan_next<K> &set edit next -> key:&K
     let top
     cells := &set.cells
     top = set.top
-    scan:
-    if next < top
+    retry
+      guard next < top
       at := next
       next +%= 1
-      slots.borrow key cells at else scan
-      return
-    fail
+      slots.borrow key cells at or retry
 
 # Retain the physical scan position and the exact number of live items.
 pub opaque record HashSetIter<K> anchored HashSet<K> next left:word
 
 namespace set
-  pub fn iter<K>(..Reader) -> iter:HashSetIter<K>@set
+  signature: iter:HashSetIter<K>@set
+  pub fn iter<K> &set -> iter
     left := set.cells.len
     next := 0
     pack iter ..
 
-  pub fn iter_len<K> &set iter:HashSetIter<K>@set -> n => iter.left
+  pub fn iter_len<K> &set iter -> n => iter.left
 
-  pub fn iter_next<K> ..Reader edit iter:HashSetIter<K>@set -> key:&K
+  pub fn iter_next<K> &set edit iter -> key:&K
     with edit iter as ..
       guard left != 0
       invoke scan_next .. ?
@@ -459,27 +451,28 @@ pub opaque record HashSetIntoIter<K> cells:slots<K> next:word
 namespace set_into
   # Only the key backing is needed once lookup and mutation are finished.
 
-  pub fn iter<K> take set -> iter:HashSetIntoIter<K> ! set
+  signature: iter:HashSetIntoIter<K>
+  pub fn iter<K> take set -> iter ! set
     unpack set ..
     drop(meta)
     next := 0
     pack iter ..
 
-  pub fn next<K>(edit iter:HashSetIntoIter<K>) -> key
+  pub fn next<K> edit iter -> key
     with edit iter as ..
       guard cells.len != 0
-      scan:
-      at := next
-      next +%= 1
-      slots.take cells at key else scan
+      retry
+        at := next
+        next +%= 1
+        slots.take cells at key or retry
 
-  pub fn len<K>(iter:&HashSetIntoIter<K>) -> count => iter.cells.len
+  pub fn len<K> &iter -> count => iter.cells.len
 
-  pub fn release_empty<K>(take iter:HashSetIntoIter<K>) ! iter
+  pub fn release_empty<K> take iter ! iter
     with move iter as ..
       slots.release_empty cells ?
 
-  pub fn discard<K> take iter:HashSetIntoIter<K>
+  pub fn discard<K> take iter
     while try invoke next(..)
       drop(key)
     drop(iter)
@@ -495,7 +488,7 @@ namespace set
     return HashSetDrain(HashSetIntoIter(move cells, 0), move meta, mask, count)
 
 namespace set_drain
-  pub fn len<K>(drain:&HashSetDrain<K>) -> count => drain.entries.cells.len
+  pub fn len<K> &drain -> count => drain.entries.cells.len
 
   pub fn next<K> edit drain -> key
     with edit drain as ..
