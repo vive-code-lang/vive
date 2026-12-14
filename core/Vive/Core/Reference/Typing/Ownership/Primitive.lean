@@ -1,13 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Typing.Aggregate
-import Vive.Core.Reference.Typing.Collections
-import Vive.Core.Reference.Typing.Cursor
-import Vive.Core.Reference.Typing.Dense
 import Vive.Core.Reference.Typing.Ownership.Host
 import Vive.Core.Reference.Typing.Ownership.Objects
 import Vive.Core.Reference.Typing.Ownership.Scalar
 import Vive.Core.Reference.Typing.Ownership.Uses
-import Vive.Core.Reference.Typing.Views
+import Vive.Core.Reference.Typing.Transfer
 
 /-! Every ordinary primitive balances the active frame and the allocator.
     Destination instructions transfer assets between slots and the separate
@@ -33,18 +29,11 @@ theorem Realizes.cost (forms : RecordForms g.records) (tags : WordTags g.records
   case scalar => exact st.scalar_cost dups types reads ran
   case object | lend | restore => exact st.object_cost perm dups types reads enough ran rfl
   case host => exact st.host_cost forms nominals types reads enough ran
-  case pack | unpack | inject | caseOf =>
-    exact (st.product_step forms tags types reads ran rfl).balance st perm types reads rfl enough
-  case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve =>
-    exact (st.collection_step types.1 reads ran rfl).balance st perm types reads rfl enough
-  case cellNew | cellTake | cellStorage | shrinkTo | swap | reverseRange | exchange =>
-    exact (st.dense_step types.1 reads ran rfl).balance st perm types reads rfl enough
   case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copy_cost dups types.1 reads ran rfl
-  case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast =>
-    exact (st.cursor_step types reads ran rfl).balance st perm types reads rfl enough
-  case borrow | borrowCell | openSlice | openSpan =>
-    exact (st.view_step types reads ran rfl).balance st perm types reads rfl enough
-  all_goals first | exact st.simple_cost (d := g.caller) perm types reads rfl enough ran | cases ran
+  all_goals first
+    | exact st.simple_cost (d := g.caller) perm types reads rfl enough ran
+    | exact (st.transfer forms tags types reads ran rfl).balance st perm types reads rfl enough
+    | cases ran
 
 theorem Active.cost {op : Op} (h : Active p root n policy q input pc s) (typed : WellTyped p root n)
     (forms : RecordForms p.records) (tags : WordTags p.records) (site : q.code[pc]? = some (.step op y z))

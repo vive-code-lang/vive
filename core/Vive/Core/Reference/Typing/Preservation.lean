@@ -1,13 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Active
-import Vive.Core.Reference.Typing.Aggregate
-import Vive.Core.Reference.Typing.Collections
-import Vive.Core.Reference.Typing.Cursor
-import Vive.Core.Reference.Typing.Dense
 import Vive.Core.Reference.Typing.Destinations
 import Vive.Core.Reference.Typing.Host
 import Vive.Core.Reference.Typing.Scalar
-import Vive.Core.Reference.Typing.Views
+import Vive.Core.Reference.Typing.Transfer
 
 /-! Type preservation for actual Core expressions and reference
     activations. A typed frame realizes its declaration's physical
@@ -42,18 +38,11 @@ theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records
   case scalar => simpa only [pass] using st.scalar types reads ran
   case object | lend | restore => exact st.objects types.1 ran pass reads fresh rfl
   case host => exact st.hostSlots forms types.1 ran pass
-  case pack | unpack | inject | caseOf =>
-    exact (st.product_step forms tags types reads ran rfl).success pass
-  case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve =>
-    exact (st.collection_step types.1 reads ran rfl).success pass
-  case cellNew | cellTake | cellStorage | shrinkTo | swap | reverseRange | exchange =>
-    exact (st.dense_step types.1 reads ran rfl).success pass
   case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copies types.1 reads ran rfl
-  case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast =>
-    exact (st.cursor_step types reads ran rfl).success pass
-  case borrow | borrowCell | openSlice | openSpan =>
-    exact (st.view_step types reads ran rfl).success pass
-  all_goals first | exact st.simple types.1 reads ran pass rfl | cases ran
+  all_goals first
+    | exact st.simple types.1 reads ran pass rfl
+    | exact (st.transfer forms tags types reads ran rfl).success pass
+    | cases ran
 
 end
 

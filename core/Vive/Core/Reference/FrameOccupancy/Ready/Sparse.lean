@@ -15,9 +15,6 @@ def SparseOperands (rs : List Record) (a : Facts) : Op → Prop
       StorageOperand rs a i .indexed ∧ StorageOperand rs a j .indexed ∧ WordOperand a x ∧ WordOperand a y
   | _ => False
 
-instance (rs a op) : Decidable (SparseOperands rs a op) := by
-  cases op <;> unfold SparseOperands <;> infer_instance
-
 theorem Matches.runsSparse (seen : Matches rs args a s) (ok : SparseOperands rs a op) :
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction

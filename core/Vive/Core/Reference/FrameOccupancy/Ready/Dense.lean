@@ -22,9 +22,6 @@ def DenseOperands (rs : List Record) (a : Facts) : Op → Prop
   | .releaseEmpty i => StorageOperand rs a i .release
   | _ => False
 
-instance (rs a op) : Decidable (DenseOperands rs a op) := by
-  cases op <;> unfold DenseOperands <;> infer_instance
-
 private theorem reserve (held : liveAt slots i = .ok value) (growth : value.growth = some (old, grow))
     (count : readArg slots n = .ok size) :
     ∃ out, runOp policy slots m (.reserve i n) = .ok out := by

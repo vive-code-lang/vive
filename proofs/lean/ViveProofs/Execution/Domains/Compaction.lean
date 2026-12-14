@@ -23,7 +23,7 @@ private theorem State.readCursor (h : State g s) (kind : g.ty i = .compact t) (r
   | cursor items => cases done; exact items
 
 theorem State.compact (h : State g s) (shape : Shape g op) (raw : runOp policy s m op = .ok out)
-    (kind : Typed.cursorOp op) : Values g.records g.slots out.slots := by
+    (kind : FrameOccupancy.Composition.family op = .cursor) : Values g.records g.slots out.slots := by
   cases op <;> try contradiction
   all_goals
     simp only [Shape] at shape

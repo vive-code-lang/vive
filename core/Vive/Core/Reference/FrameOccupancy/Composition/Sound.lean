@@ -64,7 +64,7 @@ theorem denied_edge (eligible : Provider.canRefuse op)
   cases op <;> try contradiction
   case alloc | fromWords | joinStart => cases computed; rfl
   case reserve =>
-    dsimp only [primitive,growth] at computed
+    dsimp only [primitive,family,collections,storage,sparse,growth] at computed
     split at computed <;> cases computed <;> rfl
 
 theorem scheduled_edge (seen : Matches rs args a s) (observed : Provider.Observed d op s ok next)

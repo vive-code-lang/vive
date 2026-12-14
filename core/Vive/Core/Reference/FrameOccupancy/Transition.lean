@@ -30,11 +30,46 @@ def simple (d : Proc) (a : Facts) : Op → Option Edges
   | .endLoans xs => some { yes := clear a xs }
   | _ => none
 
-def transfers (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) : Option Edges :=
-  dense rs a typed op <|> slices rs a typed op <|> copies rs a op <|> variants rs a op <|> compact rs a op <|> host rs a op <|> objects rs a typed op
+/-- The physical frame check and typed transfer proofs route these
+    operations to the same rules. -/
+inductive Family where
+  | simple | product | collection | dense | cursor | view | scalar | object | host | copy
+
+@[inline] def family : Op → Family
+  | .pack .. | .unpack .. | .inject .. | .caseOf .. => .product
+  | .init .. | .sinit .. | .sput .. | .stake .. | .put .. | .take .. | .smove .. | .exchangeField ..
+  | .smoveWithin .. | .srotate .. | .reserve .. => .collection
+  | .cellNew .. | .cellTake .. | .cellStorage .. | .shrinkTo .. | .swap .. | .reverseRange .. | .exchange .. => .dense
+  | .compactOpen .. | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. => .cursor
+  | .borrow .. | .borrowCell .. | .openSlice .. | .openSpan .. => .view
+  | .scalar .. => .scalar
+  | .object .. | .lend .. | .restore .. => .object
+  | .host .. => .host
+  | .copyWithin .. | .extendWithin .. | .appendSlice .. | .copyFromSlice .. => .copy
+  | _ => .simple
+
+def products (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) :=
+  aggregate rs a typed op <|> variants rs a op
+
+def collections (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) :=
+  storage rs a typed op <|> sparse rs a op <|> growth a op
+
+def views (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) :=
+  projection rs a typed op <|> slices rs a typed op
+
+private def slotType (rs : List Record) (d : Proc) (i : Nat) := layout rs (Check.slotAt d i).ty
 
 def primitive (rs : List Record) (d : Proc) (a : Facts) (op : Op) : Option Edges :=
-  let typed := fun i => layout rs (Check.slotAt d i).ty
-  simple d a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> growth a op <|> transfers rs a typed op
+  match family op with
+  | .simple => simple d a op
+  | .product => products rs a (slotType rs d) op
+  | .collection => collections rs a (slotType rs d) op
+  | .dense => dense rs a (slotType rs d) op
+  | .cursor => compact rs a op
+  | .view => views rs a (slotType rs d) op
+  | .scalar => projection rs a (slotType rs d) op
+  | .object => objects rs a (slotType rs d) op
+  | .host => host rs a op
+  | .copy => copies rs a op
 
 end Vive.Core.Reference.FrameOccupancy.Composition

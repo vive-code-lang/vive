@@ -6,7 +6,7 @@ import Vive.Core.Reference.Typing.VariantLayout
     physical type of each constructor field. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (layout Fact Facts CanPack aggregate aggregate_sound variants variants_sound unpack borrowFields)
+open FrameOccupancy.Composition (family products layout Fact Facts CanPack aggregate aggregate_sound variants variants_sound unpack borrowFields)
 
 variable {resources : Resources}
 
@@ -27,14 +27,9 @@ private theorem borrow_as_fields (src : Fact) (a : Facts) (ids : List Nat) (ts :
     | nil => rfl
     | cons t rest => exact ih (a.set! i (src.borrow (.reference t))) rest
 
-def aggregateOp (op : Op) := op matches .pack .. | .unpack .. | .inject .. | .caseOf ..
-
-def productRule (g : Env) (f : Frame) (op : Op) :=
-  aggregate g.records (row g f) (fun i => layout g.records (g.ty i)) op <|> variants g.records (row g f) op
-
 theorem Realizes.derive_product (forms : RecordForms g.records) (tagsFit : WordTags g.records)
-    (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op) (kind : aggregateOp op) :
-    Derived g (result g f op true) (productRule g f op) := by
+    (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op) (kind : family op = .product) :
+    Derived g (result g f op true) (products g.records (row g f) (fun i => layout g.records (g.ty i)) op) := by
   have refs := sources reads
   have shape := types.1
   cases op <;> try contradiction
@@ -42,7 +37,7 @@ theorem Realizes.derive_product (forms : RecordForms g.records) (tagsFit : WordT
     operand_facts at refs
     have ok := can_pack refs
     have dst : layout g.records (g.ty d) = .product (ids.map g.ty) := product_layout shape.2
-    simp [productRule, aggregate, variants, dst, ok]
+    simp [products, aggregate, variants, dst, ok]
     rw [pack_writes (.inl rfl)]
     exact (st.describes.clearMany ids).write (by rw [related_kind]; exact congrArg some dst.symm)
   case inject d tag ids =>
@@ -52,13 +47,13 @@ theorem Realizes.derive_product (forms : RecordForms g.records) (tagsFit : WordT
     change fs = ids.map g.ty at eq
     change layout g.records (g.ty d) = .choice tags at dst
     rw [eq] at idx
-    simp [productRule, aggregate, variants, dst, fit tagsFit, idx, ok]
+    simp [products, aggregate, variants, dst, fit tagsFit, idx, ok]
     rw [pack_writes (.inr ⟨tag,rfl⟩)]
     exact (st.describes.clearMany ids).write (by rw [related_kind]; exact congrArg some dst.symm)
   case unpack src ids =>
     operand_facts at refs
     have product := product_layout shape.2
-    simp [productRule, aggregate, variants, refs, product, Fact.kind]
+    simp [products, aggregate, variants, refs, product, Fact.kind]
     rw [unpack_writes (.inl rfl) (List.nodup_cons.mp shape.1).1]
     exact ((st.describes.takeRecord src ids).fields ids)
   case caseOf src tag ids borrowed =>
@@ -69,7 +64,7 @@ theorem Realizes.derive_product (forms : RecordForms g.records) (tagsFit : WordT
       change fs = ids.map g.ty at eq
       change layout g.records (g.ty src) = .choice tags at kind_
       rw [eq] at idx
-      simp [productRule, aggregate, variants, refs, kind_, idx, Fact.kind]
+      simp [products, aggregate, variants, refs, kind_, idx, Fact.kind]
       rw [unpack_writes (.inr ⟨tag,rfl⟩) apart]
       exact ((st.describes.clear src).fields ids)
     · operand_facts at refs
@@ -86,14 +81,14 @@ theorem Realizes.derive_product (forms : RecordForms g.records) (tagsFit : WordT
         obtain ⟨_, _, ref⟩ := List.mem_map.mp decl
         exact row_disposable (by rw [st.width]; exact bounds.1 i mem) (by rw [← ref]; rfl)
       have srcType : layout g.records (g.ty src) = .reference t := by rw [ty_]; rfl
-      simp [productRule, aggregate, variants, refs, srcType, layout_, idx, Fact.kind, size, unique, clean]
+      simp [products, aggregate, variants, refs, srcType, layout_, idx, Fact.kind, size, unique, clean]
       rw [borrowed_writes]
       rw [borrow_as_fields (rs := g.records), eq]
       exact (st.describes.fields ids)
 
 theorem Realizes.product_step (forms : RecordForms g.records) (tagsFit : WordTags g.records)
     (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (kind : aggregateOp op) : Transfer g f s m op out := by
+    (ran : runOp policy s m op = .ok out) (kind : family op = .product) : Transfer g f s m op out := by
   obtain ⟨_,known,described⟩ := st.derive_product forms tagsFit types reads kind
   refine ⟨_,described,?_⟩
   rcases FrameOccupancy.Composition.chose known with h | h

@@ -15,9 +15,6 @@ def WordOperands (row : Facts) : Op → Prop
   | .fromWords _ xs => ∀ x ∈ xs, WordOperand row x
   | _ => False
 
-instance (row op) : Decidable (WordOperands row op) := by
-  cases op <;> unfold WordOperands <;> infer_instance
-
 theorem readList {f : α → Result β} {xs : List α}
     (each : ∀ x ∈ xs, ∃ v, f x = .ok v) : ∃ vs, xs.mapM f = .ok vs := by
   induction xs with

@@ -5,12 +5,9 @@ import Vive.Core.Reference.Typing.Simple
     representation of its retained and pending elements. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (layout Fact compact compact_sound compact_open compact_close)
+open FrameOccupancy.Composition (family layout Fact compact compact_sound compact_open compact_close)
 
 variable {resources : Resources}
-
-def cursorOp (op : Op) := op matches .compactOpen .. | .compactClose .. | .compactNext .. |
-  .compactNextBack .. | .compactKeep .. | .compactLast ..
 
 theorem cursor_distinct {g : Env} (type_ : g.ty i = .compact (g.ty d)) : i ≠ d := by
   rintro rfl
@@ -20,7 +17,7 @@ theorem cursor_distinct {g : Env} (type_ : g.ty i = .compact (g.ty d)) : i ≠ d
 def cursorMove (op : Op) := op matches .compactOpen .. | .compactClose ..
 
 theorem Realizes.derive_walk (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (kind : cursorOp op) (walk : ¬cursorMove op) :
+    (kind : family op = .cursor) (walk : ¬cursorMove op) :
     Derived g (result g f op true) (compact g.records (row g f) op) := by
   have shape := types.1
   have refs := sources reads
@@ -53,7 +50,7 @@ theorem Realizes.derive_walk (st : Realizes g f s) (types : HasOperands g op) (r
     exact st.describes.write (by rw [want]; rfl)
 
 theorem Realizes.cursor_step (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (kind : cursorOp op) : Transfer g f s m op out := by
+    (ran : runOp policy s m op = .ok out) (kind : family op = .cursor) : Transfer g f s m op out := by
   have seen := st.facts (args := #[])
   by_cases move : cursorMove op
   case neg =>

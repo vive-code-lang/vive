@@ -31,9 +31,6 @@ def ByteOperands (row : Facts) : Op → Prop
   | .octetFind _ src needle _ => row[src]!.fits (.slice .octet) ∧ row[needle]!.fits .octet
   | _ => False
 
-instance (row op) : Decidable (ByteOperands row op) := by
-  cases op <;> unfold ByteOperands <;> infer_instance
-
 private theorem Matches.windowStart (seen : Matches rs args row s)
     (start : WordOperand row first) (valid : SeriesOperands row series) :
     ∃ offset, readWindowStart s first len width series = .ok offset := by

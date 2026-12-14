@@ -22,8 +22,12 @@ def Ready (rs : List Record) (a : Facts) : Op → Prop
       DenseOperands rs a op ∨ SparseOperands rs a op ∨ SequenceOperands rs a op
 
 instance (rs a op) : Decidable (Ready rs a op) := by
-  unfold Ready
-  split <;> infer_instance
+  -- Specialize the constant operand cases while compiling each operation.
+  letI : Decidable False := .isFalse id
+  letI : Decidable True := .isTrue True.intro
+  cases op <;>
+    dsimp only [Ready, WordOperands, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands] <;>
+    infer_instance
 
 /-- The primitive produces an ordinary result from any slots that realize
 the operand facts. This concerns the Lean model of the instruction. Valid

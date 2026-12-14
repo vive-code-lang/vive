@@ -14,9 +14,6 @@ def SequenceOperands (rs : List Record) (a : Facts) : Op → Prop
   | .compactClose _ i | .compactNext i _ | .compactNextBack i _ | .compactLast _ i => StorageOperand rs a i .cursor
   | _ => False
 
-instance (rs a op) : Decidable (SequenceOperands rs a op) := by
-  cases op <;> unfold SequenceOperands <;> infer_instance
-
 theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperands rs row op) :
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction

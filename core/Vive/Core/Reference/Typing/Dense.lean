@@ -5,11 +5,9 @@ import Vive.Core.Typing.Permissions
 /-! Dense storage and singleton cells preserve their resident type. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (layout Fact Shaped dense dense_sound storage_transferred cell_created cell_consumed)
+open FrameOccupancy.Composition (family layout Fact Shaped dense dense_sound storage_transferred cell_created cell_consumed)
 
 variable {resources : Resources}
-
-def denseOp (op : Op) := op matches .cellNew .. | .cellTake .. | .cellStorage .. | .shrinkTo .. | .swap .. | .reverseRange .. | .exchange ..
 
 theorem cell_distinct {g : Env} (shape : g.ty container = .cell (g.ty item)) : container ≠ item := by
   rintro rfl
@@ -34,7 +32,7 @@ theorem exchange_types (shape : Shape g (.exchange a x i)) :
 def singletonOp (op : Op) := op matches .cellNew .. | .cellTake .. | .cellStorage ..
 
 theorem Realizes.derive_dense (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
-    (kind : denseOp op) (many : ¬singletonOp op) :
+    (kind : family op = .dense) (many : ¬singletonOp op) :
     Derived g (result g f op true) (dense g.records (row g f) (fun i => layout g.records (g.ty i)) op) := by
   have refs := sources reads
   cases op <;> try contradiction
@@ -57,7 +55,7 @@ theorem Realizes.derive_dense (st : Realizes g f s) (shape : Shape g op) (reads 
       exact model
 
 theorem Realizes.dense_step (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (kind : denseOp op) : Transfer g f s m op out := by
+    (ran : runOp policy s m op = .ok out) (kind : family op = .dense) : Transfer g f s m op out := by
   have seen := st.facts (args := #[])
   by_cases cell : singletonOp op
   case neg =>

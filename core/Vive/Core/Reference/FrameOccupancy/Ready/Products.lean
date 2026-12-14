@@ -15,9 +15,6 @@ def ProductOperands (rs : List Record) (a : Facts) : Op → Prop
   | .borrowCell _ i x => StorageOperand rs a i .cell ∧ WordOperand a x
   | _ => False
 
-instance (rs a op) : Decidable (ProductOperands rs a op) := by
-  cases op <;> unfold ProductOperands <;> infer_instance
-
 theorem Matches.runsProduct (seen : Matches rs args a s) (ok : ProductOperands rs a op) :
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction

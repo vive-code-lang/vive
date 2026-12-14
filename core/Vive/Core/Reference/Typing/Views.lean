@@ -6,7 +6,7 @@ import Vive.Core.Reference.Typing.Projection
     resident type. A slice retains that type throughout its range. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (layout Fact residentOf elements slices slices_sound projection projection_sound)
+open FrameOccupancy.Composition (family views layout Fact residentOf elements slices slices_sound projection projection_sound)
 
 variable {resources : Resources}
 
@@ -34,14 +34,8 @@ theorem slice_type (valid : Shape g (.openSlice dst src i n)) :
     refine ⟨t, (Option.some.inj item).symm, ?_⟩
     simp [residentOf, elements, layout, Fact.kind]
 
-def viewOp (op : Op) := op matches .borrow .. | .borrowCell .. | .openSlice .. | .openSpan ..
-
-def viewRule (g : Env) (f : Frame) (op : Op) :=
-  let ty := fun i => layout g.records (g.ty i)
-  projection g.records (row g f) ty op <|> slices g.records (row g f) ty op
-
 theorem Realizes.derive_view (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (kind : viewOp op) : Derived g (result g f op true) (viewRule g f op) := by
+    (kind : family op = .view) : Derived g (result g f op true) (views g.records (row g f) (fun i => layout g.records (g.ty i)) op) := by
   let ty := fun i => layout g.records (g.ty i)
   change Derived _ _ (projection _ _ ty op <|> slices _ _ ty op)
   have shape := types.1
@@ -81,7 +75,7 @@ theorem Realizes.derive_view (st : Realizes g f s) (types : HasOperands g op) (r
     exact st.describes.write (by rw [shape.2.1]; rfl)
 
 theorem Realizes.view_step (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (kind : viewOp op) : Transfer g f s m op out := by
+    (ran : runOp policy s m op = .ok out) (kind : family op = .view) : Transfer g f s m op out := by
   obtain ⟨_,known,model⟩ := st.derive_view types reads kind
   refine ⟨_,model,?_⟩
   rcases FrameOccupancy.Composition.chose known with hit | hit

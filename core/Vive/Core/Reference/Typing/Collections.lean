@@ -7,25 +7,16 @@ import Vive.Core.Reference.Typing.Projection
     resident element, including the occupancy count of a sparse table. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (layout Fact Edges chose storage storage_sound sparse sparse_sound growth growth_sound)
+open FrameOccupancy.Composition (family collections layout Fact Edges chose storage storage_sound sparse sparse_sound growth growth_sound)
 
 variable {resources : Resources}
-
-def collectionOp : Op → Bool
-  | .init .. | .sinit .. | .sput .. | .stake .. | .put .. | .take .. | .smove .. | .exchangeField ..
-  | .smoveWithin .. | .srotate .. | .reserve .. => true
-  | _ => false
 
 theorem container_distinct {g : Env} (kind : g.ty a = .buf (g.ty e) ∨ g.ty a = .slots (g.ty e)) : e ≠ a := by
   rintro rfl
   rcases kind with h | h <;> have size := congrArg sizeOf h <;> simp at size
 
-def collection (g : Env) (f : Frame) (op : Op) :=
-  let a := row g f
-  storage g.records a (fun i => layout g.records (g.ty i)) op <|> sparse g.records a op <|> growth a op
-
 theorem Realizes.derive_collection (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
-    (kind : collectionOp op) : Derived g (result g f op true) (collection g f op) := by
+    (kind : family op = .collection) : Derived g (result g f op true) (collections g.records (row g f) (fun i => layout g.records (g.ty i)) op) := by
   let a := row g f
   let ty := fun i => layout g.records (g.ty i)
   have base := st.describes
@@ -34,7 +25,7 @@ theorem Realizes.derive_collection (st : Realizes g f s) (shape : Shape g op) (r
   all_goals
     simp only [Shape] at shape
     operand_facts at refs
-    simp only [collection,storage,sparse,growth]
+    simp only [collections,storage,sparse,growth]
     reduce_writes
   case init | sinit =>
     split at shape <;> try contradiction
@@ -82,7 +73,7 @@ theorem Realizes.derive_collection (st : Realizes g f s) (shape : Shape g op) (r
     exact base.update (reads.2.1 (.update,item) List.mem_cons_self).1.1 (stored_kind _)
 
 theorem Realizes.collection_step (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (kind : collectionOp op) : Transfer g f s m op out := by
+    (ran : runOp policy s m op = .ok out) (kind : family op = .collection) : Transfer g f s m op out := by
   obtain ⟨_,known,described⟩ := st.derive_collection shape reads kind
   refine ⟨_,described,?_⟩
   have guard (free : ∀ i, (.write,i) ∈ (operands op).1 → Ownership.Room s i) :
