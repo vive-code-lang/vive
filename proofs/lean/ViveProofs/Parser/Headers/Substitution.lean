@@ -8,7 +8,8 @@ import ViveProofs.Except
     source sites. Qualification changes only the declared name. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
-open Vive.Surface.Frame.Logical (Signatures SignatureTemplate signatureFor? signatureAt namedPrefix namedBody expandNamed qualify substitute nameIndex argumentStart)
+open Vive.Surface.Frame
+open Vive.Surface.Frame.Logical (Signatures SignatureTemplate signatureFor? signatureAt namedPrefix namedBody expandNamed substitute nameIndex argumentStart)
 open Direct (word word_test)
 
 theorem namedBody_at : (namedBody ts)[j]? = ts[j]?.map
@@ -73,23 +74,23 @@ def qualifyAt (tokens : Array Token) (index : Nat) (qualifier : String) (j : Nat
     tokens[j]?.map (fun n => {n with text := qualifier ++ namespaceStem n})
   else tokens[j]?
 
-theorem qualify_at : (qualify tokens i q)[j]? = qualifyAt tokens i q j := by
-  unfold qualify qualifyAt
+theorem qualify_at : (Logical.qualify tokens i q)[j]? = qualifyAt tokens i q j := by
+  unfold Logical.qualify qualifyAt
   by_cases eq : i = j
   · subst j
     by_cases yes : (!q.isEmpty && i+1 < tokens.size) = true <;> simp [yes,Array.getElem?_modify]
   · by_cases yes : (!q.isEmpty && i+1 < tokens.size) = true <;> simp [yes,eq,Array.getElem?_modify]
 
-theorem qualify_size : (qualify tokens i q).size = tokens.size := by unfold qualify; split <;> simp
+theorem qualify_size : (Logical.qualify tokens i q).size = tokens.size := by unfold Logical.qualify; split <;> simp
 
-theorem qualify_site {j : Nat} : ((qualify tokens i q)[j]?).map (·.toSite) = (tokens[j]?).map (·.toSite) := by
+theorem qualify_site {j : Nat} : ((Logical.qualify tokens i q)[j]?).map (·.toSite) = (tokens[j]?).map (·.toSite) := by
   rw [qualify_at]
   unfold qualifyAt
   split
   · cases tokens[j]? <;> rfl
   · rfl
 
-theorem qualify_last : (qualify tokens i q).back? = tokens.back? := by
+theorem qualify_last : (Logical.qualify tokens i q).back? = tokens.back? := by
   simp only [Array.back?_eq_getElem?,qualify_size,qualify_at]
   unfold qualifyAt
   split
@@ -101,7 +102,7 @@ theorem qualify_last : (qualify tokens i q).back? = tokens.back? := by
 def Qualified (ts : Array Token) (i : Nat) (q : String) (out : Array Token) :=
   ∀ j : Nat, out[j]? = qualifyAt ts i q j
 
-theorem qualified_iff : qualify ts i q = out ↔ Qualified ts i q out := by
+theorem qualified_iff : Logical.qualify ts i q = out ↔ Qualified ts i q out := by
   constructor
   · rintro rfl j; exact qualify_at
   · intro h
