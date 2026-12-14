@@ -71,7 +71,7 @@ private def namedConstructor? (shapes : RecordShapes) (typeName : String → Opt
 
 inductive ConstructorFields where
   | named (record : NamedConstructor)
-  | elements (count : Nat) (ty : String)
+  | elements (count : Option Nat) (ty : Core.Ty)
   | byteTable
 
 def NamedConstructor.needsInference (c : NamedConstructor) :=
@@ -95,7 +95,8 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : Recor
 
 def contextualConstructor (name : String) := name == "." || name == "[]"
 
-/-- A concrete array supplies the element type even through a local alias. -/
+/-- An array fixes the element count. A shared input borrows an array
+    whose count comes from the written list. -/
 def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     (expected : Option String) : Option (String × ConstructorFields) := do
   guard !(token.role matches .fromBits _)
@@ -110,9 +111,13 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
       return (ty, .named record)
     guard (name == ".")
   let ty ← expected
-  match ← calls.storageType? ty with
-  | .array n elem => return (ty, .elements n (calls.spelling elem))
-  | .slice .bytes => if name == "[]" then some (ty, .byteTable) else none
+  let storage ← calls.storageType? ty
+  if let .array n elem := storage then return (ty, .elements (some n) elem)
+  guard (name == "[]")
+  match storage with
+  | .slice .bytes => return (ty, .byteTable)
+  | .slice elem | .view false elem | .ref (.array _ elem) => return (ty, .elements none elem)
+  | .bytes => return (ty, .elements none .octet)
   | _ => none
 
 /-- A move stays in its source until publication if it names a slot.

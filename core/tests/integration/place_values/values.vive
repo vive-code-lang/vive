@@ -271,10 +271,8 @@ fn choose(src:&u8[4], other:u8[], n:word):bytes@src|other
   return part[..]
 
 pub fn prefixes(n:word, i:word) -> result:word
-  src:u8[4] := .(2,3,5,7)
-  backup:u8[2] := .(11,13)
-  input:u8[] := backup[..]
-  parts := [first_two(input)? choose(&src,input,n)?]
+  input:u8[] := [11 13]
+  parts := [first_two(input)? choose([2 3 5 7],input,n)?]
   part := parts[i]
   if part.len == 0 return 42
   return part[part.len - 1]
@@ -300,8 +298,7 @@ fn pick_row(src:&Sample, bank:u16[], n:word):word
 
 pub fn read_row(n:word):word
   src := Sample(LocalRow(.(7)))
-  using bank:u16[2] := .(1,2)
-  return pick_row(&src, bank[..], n)?
+  return pick_row(&src, [1 2], n)?
 
 pub mobile record Bin entries:slots<word>
 

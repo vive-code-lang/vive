@@ -2605,6 +2605,18 @@ In brackets, a comma may follow each expression.
 An operator continues the preceding expression, so write
 `[x, -y]` for two elements. Shared byte rows form a local `bytes[]`
 descriptor table, with or without a declared type.
+
+For other elements, a `T[]` destination supplies the type for a nonempty
+list of values. The list constructs a local array of the written length
+and lends it to the slice. For example, `xs:u16[] := [3 5]` and
+`pick([3 5])?` with a `u16[]` parameter both lend a `u16[2]`.
+For `bytes`, the elements are octets. Shared call inputs of type
+`view<T>` or `&T[n]` apply the same conversions and length rules as
+for a named array. No loan of the array may outlive the call frame
+that constructs it. If the temporary needs disposal, the binding's
+scope releases it on either exit. In that case, put conditional
+expressions inside the list or first select one fixed array.
+
 Each array operand uses the ordinary field conversion, copy or explicit
 move. `[v0, v1, ...]?` and `.(...)?` check integer conversions. The constructor packs its result
 after all operands succeed. Refusal skips later operands and preserves

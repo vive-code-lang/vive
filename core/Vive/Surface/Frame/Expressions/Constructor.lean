@@ -16,10 +16,10 @@ def stageOperands (build : Compile α) : Compile α := do
   modify fun s => {s with closing := enclosing}
   return operands
 
-private def retainField (s : Site) (ty value : String) : Compile String := do
+private def retainField (s : Site) (ty value : String) (onSuccess := false) : Compile String := do
   let ctx ← get
   unless ctx.calls.canForget ctx.shapes ty do
-    closeOnExit s ["drop",value] false
+    closeOnExit s ["drop",value] onSuccess
   return value
 
 partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := none) : Compile String := do
@@ -89,15 +89,19 @@ def construct? (evalField : Expr → String → Bool → Compile String) (row hi
   let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
   let some (ty,layout) := constructorType? ctx.shapes ctx.calls t expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
-    if t.text == "[]" then problem t "[...] needs a fixed array type or bytes[]"
+    if t.text == "[]" then problem t "[...] needs a fixed array or a shared sequence type"
     return none
   let (ty,tag,items) ← match layout with
     | .named record =>
       let (ty,items) ← recordItems hint t args ty record
       pure (ty,record.tag,items)
-    | .elements n elem =>
+    | .elements count elem =>
+      let n := count.getD args.size
+      if n == 0 then problem t "a fixed array needs at least one element"
+      let ty := if count.isSome then ty else ctx.calls.spelling (.array n elem)
       unless args.size == n && !args.any rangeArgument do problem t s!"{ty} requires {n} positional elements"
-      pure (ty,none, args.toList.map (·, elem))
+      let field := ctx.calls.spelling elem
+      pure (ty,none, args.toList.map (·, field))
     | .byteTable =>
       let rows ← args.toList.mapM row
       let home ← freshWord
@@ -118,6 +122,8 @@ def construct? (evalField : Expr → String → Bool → Compile String) (row hi
     | some name => ["inject",result,SourceSlots.operandName name]
   emit t.toSite (head ++ operands)
   let some dst := dest | return some result
+  if layout matches .elements none _ then
+    return some (← assignSlot t.toSite dest (← retainField t.toSite ty result true))
   if result != dst then emit t.toSite ["move",result,dst]
   return some dst
 

@@ -658,7 +658,7 @@ pub fn shifted(dx:i16): word
 
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `rows.Point` (§11).
 
-- Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
+- Pass an array, vector or bracket list to `Row[]`. A nonempty list constructs and lends a local array of the expected element type. Use `items[first,count]` for a range. Vector length is read before the next argument.
 - `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. A window such as `xs[first,count]` or a selected `table.rows[key]` starts at index zero.
 - `for i, place row in rows` accesses native fields without copying. `place row(..)` opens all direct fields. Write `in edit rows[first,count]` for a writable window. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
@@ -672,10 +672,8 @@ fn blend(a b:view<u8>, edit dst:mutview<u8>)
     z = u8((word(x) + word(y)) / 2)
 
 pub fn sample(): word
-  a:u8[2] := [128 255]
-  b:u8[2] := [0 255]
   dst:u8[2] := ..0
-  blend(a, b, edit dst)?
+  blend([128 255], [0 255], edit dst)?
   return word(dst[0]) + dst[1]
 ```
 
@@ -706,8 +704,7 @@ pub fn nonempty_blocks(src:bytes width:word): word
   return hits
 
 pub fn locate(key:word) -> pos found:word
-  values := [2 5 5 9]
-  return slice_binary_search(values[..], &key)?
+  return slice_binary_search([2 5 5 9], &key)?
 ```
 
 `first_mark` returns `i,1` on a nonzero byte, else `count,0`. Each reached visit checks `base + i * stride` and the read. `expand Offsets i at count stride` omits base. `expand Grid r c height width` rereads width per row. `break` exits the inner loop.
@@ -926,8 +923,7 @@ fn distinct(input:word[]) -> values:Vector<word>
   return move out
 
 pub fn last(): word
-  input := [6 6 2 4 2]
-  using xs := distinct(input)?
+  using xs := distinct([6 6 2 4 2])?
   guard xs.len == 3
   return vector_pop(edit xs)?
 ```

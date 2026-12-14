@@ -18,6 +18,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         copy_only = """record Ticket id:word derive copy
+fn read_ticket(id i:word):word
+  tickets:Ticket[] := [.(id)]
+  return tickets[i].id
 proc grow<T> in rows:buffer<T> ok = err =
   buffer.extend_within rows 0 1 ?
   return ok
@@ -97,8 +100,7 @@ fn invalid(src:&u32[4]):bytes@src
 ''', 'must derive from')
         rejected(root, 'temporary_owner', base + '''
 fn invalid(src:&u8[4]):bytes@src
-  local:u8[4] := .(2,3,5,7)
-  return suffix(&local,2)?
+  return suffix([2 3 5 7],2)?
 ''', 'must derive from')
         rejected(root, 'partial', base + '''
 proc invalid in pair:Pair left?:owner ok left err pair

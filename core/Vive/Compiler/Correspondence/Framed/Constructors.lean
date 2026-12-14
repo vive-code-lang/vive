@@ -15,10 +15,10 @@ def stageOperands (build : Read α) : Read α := do
                           scope.retry := enclosing.retry}
   return operands
 
-private def retainField (s : Site) (ty out : String) : Read String := do
+private def retainField (s : Site) (ty out : String) (onSuccess := false) : Read String := do
   let ctx ← read
   unless ctx.calls.canForget ctx.source.environment.shapes ty do
-    register s ["drop",out] false
+    register s ["drop",out] onSuccess
   return out
 
 def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := none) : Read String := do
@@ -98,10 +98,14 @@ def construct? (token : Surface.Token) (terms : List Term)
     | .named record =>
       let (ty,items) ← recordItems site args ty record
       pure (ty,record.tag,items)
-    | .elements n elem =>
-      unless args.length = n ∧ args.all (fun x => !Surface.Frame.rangeArgument x.term) do
+    | .elements count elem =>
+      let n := count.getD args.length
+      unless n > 0 ∧ args.length = n ∧ args.all (fun x => !Surface.Frame.rangeArgument x.term) do
         throw "expected one positional expression for each array element"
-      pure (ty,none, args.map (·, elem))
+      let calls := (← read).calls
+      let ty := if count.isSome then ty else calls.spelling (.array n elem)
+      let field := calls.spelling elem
+      pure (ty,none, args.map (·, field))
     | .byteTable =>
       let rows ← terms.mapM byteTableRow
       let home ← temporary
@@ -118,6 +122,8 @@ def construct? (token : Surface.Token) (terms : List Term)
   | none => effect site "pack" (x :: places)
   | some label => effect site "inject" (x :: SourceSlots.operandName label :: places)
   let some out := dst | return some x
+  if layout matches .elements none _ then
+    return some (← put site dst (← retainField site ty x true))
   if x != out then effect site "move" [x, out]
   return some out
 
