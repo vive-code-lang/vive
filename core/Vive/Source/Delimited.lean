@@ -47,21 +47,23 @@ theorem splitOn_singleton (s : String) (c : Char) :
   rw [String.splitOn,if_neg (by intro e; cases congrArg String.toList (eq_of_beq e))]
   exact splitFields_aux s c 0 0 []
 
-private theorem splitPrefix (s : String) (c : Char) (i : Nat) :
-    s.splitAux (· == c) 0 ⟨i⟩ [] = s.splitAux (· == c) 0 ⟨Text.scan s (· != c) i⟩ [] := by
-  induction i using Text.scan.induct s (· != c) <;> rw [Text.scan.eq_1]
-  · simp_all
-  · rename_i live _ _
-    rw [String.splitAux.eq_1,dif_neg live]
+private theorem splitPrefix (s : String) (c : Char) (i : String.Pos) :
+    s.splitAux (· == c) 0 i [] = s.splitAux (· == c) 0 ⟨Text.scan s (· != c) i.byteIdx⟩ [] := by
+  change _ = s.splitAux (· == c) 0 (Substring.takeWhileAux s s.endPos (· != c) i) []
+  induction i using Substring.takeWhileAux.induct s s.endPos (· != c) <;> rw [Substring.takeWhileAux.eq_1]
+  · rename_i live _ _ _
+    rw [String.splitAux.eq_1, dif_neg (show ¬s.atEnd _ from by simp_all [String.atEnd,String.endPos])]
     simp_all
   · simp_all
+  · rename_i done
+    rw [dif_neg done]
 
 @[csimp] private theorem splitFields_eq : splitFields = splitChar := by
   funext s c
   change s.splitOn (String.singleton c) = _
   rw [splitOn_singleton]
   change s.splitAux (· == c) 0 ⟨0⟩ [] = _
-  rw [splitPrefix s c 0]
+  rw [splitPrefix s c ⟨0⟩]
   dsimp only [splitChar]
   split
   · rename_i full
