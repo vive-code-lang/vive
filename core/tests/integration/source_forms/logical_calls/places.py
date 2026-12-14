@@ -1411,6 +1411,23 @@ pub fn caller(left right:word, ..cost:Cost):word !{spawn}
         self.source.write_text(source.replace("k:4", "b:4"))
         self.assert_rejected([VIVE, "check", self.source], "outside the forwarded range")
 
+    def test_frame_positions_include_vacant_members_of_a_declared_group(self):
+        fn = self.export("""frame Pair cost:word receipt:word
+  state Pending cost
+proc bill(%Pair.Pending, view fee:word, out?:word) ok(%Pair,fee,out) err(=)
+  cost += 1
+  guard fee > 0
+  out = cost + fee
+  receipt = fee
+pub fn caller(fee:word):word
+  price := 4
+  if try invoke bill(price, issued, .., out:total)
+    return total + issued
+  return price
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (7, 0)] == [19, 5]
+        self.check_framed("sourceProgram")
+
     def test_frame_positions_select_the_types_in_the_stored_receiver(self):
         fn = self.export("""frame Pair left:u8 right:u8
 fn sum<T:integer>(a b:T, k:word=6) -> out:T

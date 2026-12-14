@@ -1871,8 +1871,13 @@ For example, [`invoke mark(edit rows[..pos], edit rows[pos..], %G)?`](../../core
 lends both parts and the group to `mark`. Changes to `pos` in the
 worker leave the selected resident or boundary in place on both exits.
 The same positions apply to joined workers.
-Count each ordinary member of a storage frame when aligning either
-end of a range, labeled inputs and declared defaults.
+Count every member of a storage frame when aligning either end
+of a range, labeled inputs and declared defaults. This works in
+both directions. Given `proc bill(%Pair.Pending, view fee:word, out?:word)`
+with a live cost and a vacant receipt in `Pair.Pending`,
+`invoke bill(price, issued, .., out:total)?` binds both members
+and forwards `fee`. A member keeps its declared identity and
+occupancy even when the caller supplies individual places.
 Given `fn sum<T:integer>(a b:T, k:word=6) -> out:T` and a two-field
 frame `Pair`, `invoke sum(%Pair, out:x)?` supplies `a` and `b`,
 uses 6 for `k` and infers the type of `x` from their types.

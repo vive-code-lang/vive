@@ -415,6 +415,8 @@ physical places, including destinations. `invoke step()?` supplies no
 places. The same rule applies to each arm of `invoke parallel`.
 If `step` declares a storage group `%State`, pass it with
 `invoke step(%State)?` or forward it with `invoke step(..)?`.
+You can also supply its individual places on either side of a gap.
+Count every member, including any vacant destination.
 To pass the group through a fragment, declare `syntax members`, pass
 `%State` to `expand` and write `invoke step(members)?` in the fragment.
 [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
