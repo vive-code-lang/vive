@@ -60,6 +60,20 @@ pub fn caller(n:word) -> packed bits generic:word
         assert observe(fn, 17)[0] == 10
         self.check_framed("sourceEvaluation")
 
+    def test_static_fragment_roots_keep_their_operation(self):
+        (self.work / "lane.vive").write_text("pub fn add(a b w:word):word => 101\n")
+        fn = self.export("""import lane
+fragment Sum(place dst, a, syntax roots)
+  static for pick in roots
+    dst +%= pick.add(a, 3, 8)
+pub fn caller(n:word):word
+  total := 0
+  expand Sum(total, n, [lane, `lane`])
+  return total
+""", [WORD])
+        assert observe(fn, 7)[0] == 111
+        self.check_framed("sourceEvaluation")
+
     def test_fragment_types_and_supplied_receiver_share_spellings(self):
         (self.work / "recipe.vive").write_text("""type Unit = f32
 variant Choice = Empty | Some n:word derive copy forget

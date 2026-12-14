@@ -24,7 +24,8 @@ def qualifiedIntrinsic (name : String) := (allocationType? name).isSome || (Core
 /-- Resolve reserved spellings after reading the full call target. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
   let t := callName root members
-  if first.operandName.text.front == '`' then return t
+  let rootName := first.operandName.text
+  if rootName.front == '`' then return t
   if members.isEmpty then
     let name := t.operandName.text
     let builtin := if name.back == '>' then
@@ -34,7 +35,6 @@ def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array T
     return t
   let selector := members.back!
   if selector.role matches .declared .. then return t
-  let rootName := match t.role with | .qualified _ (some n) => n | _ => first.text
   let builtinRoot := rootName == "lane" || rootName == "owner" || rootName == "buffer" || rootName == "slots"
   if builtinRoot then
     let name := t.operandName.text
