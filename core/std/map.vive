@@ -4,7 +4,10 @@ pub import std.owned_map_storage (
   HashMap as Map, map_init as init, map_len as len, map_capacity as capacity,
   map_reserve as reserve, map_shrink_to as shrink_to, map_shrink_to_fit as shrink_to_fit,
   map_clear as clear, map_get as get, map_get_key_value as get_key_value, map_copy as copy,
+  map_get_key_value_by as get_key_value_by, map_remove_entry_by as remove_entry_by,
   map_try_insert as try_insert, map_insert_if_absent as insert_if_absent, map_put as put,
+  map_merge as merge, map_merge_values as merge_values, map_edit as edit, map_edit_value as edit_value,
+  map_intern as intern, map_intern_row as intern_row, map_intern_empty_row as intern_empty_row,
   map_copy_or_insert as copy_or_insert, map_remove as remove, map_remove_entry as remove_entry,
   MapEntry as OccupiedEntry, map_open as occupied_open,
   map_occupied_remove as occupied_remove, map_close as occupied_close
@@ -38,6 +41,7 @@ pub import std.owned_map_core (
   map_drain_close as drain_close, map_drain_finish_empty as drain_finish_empty, map_drain_discard as drain_discard,
   map_get_disjoint_mut as disjoint, map_disjoint_close as restore
 )
+pub import std.hash_buckets (ByteQuery)
 pub import std.owned_hash_map (
   map_put_bytes as put_bytes, map_get_bytes as get_bytes, map_copy_bytes as copy_bytes,
   map_get_key_value_bytes as get_key_value_bytes, map_remove_bytes as remove_bytes,

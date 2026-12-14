@@ -283,9 +283,9 @@ disposes of any temporary key. Use `map_copy_bytes` with a shared map view to
 copy a duplicable value without allocating a key. Use `map_get_bytes` to
 borrow the value.
 
-Use `map_intern` to number distinct keys in the order you see them.
+Import `std.map as table` and use `table.intern` to number distinct keys in the order you see them.
 For example, the keys `9, 3, 9` get IDs `0, 1, 0` in an empty map.
-Keep that map append-only and use `map_intern` for every insertion.
+Keep that map append-only and use `table.intern` for every insertion.
 Deleting keys or inserting arbitrary values can give two keys the same ID.
 
 Run `./vive coverage core/tests/integration/tooling/ordinals.vive number`
@@ -298,14 +298,14 @@ Only a successful insertion extends that sequence. The
 
 <!-- vive:check -->
 ```vive
-import std.owned_hash_map (HashMap, map_intern)
+import std.map as table
 
-pub fn number(edit ids:HashMap<word,word>, keys:view<word>, edit out:mutview<word>)
+pub fn number(edit ids:table.Map<word,word>, keys:view<word>, edit out:mutview<word>)
   for i in 0..keys.len
-    out[i] = map_intern(edit ids, keys[i])?
+    out[i] = table.intern(edit ids, keys[i])?
 ```
 
-Use `ids.intern_row(move key, edit rows, move initial)?` when
+Use `table.intern_row(edit ids, move key, edit rows, move initial)?` when
 each ID indexes a row in `buffer<T>`. Start with an empty map, keep it
 append-only and use either row operation for every insertion. The vector can
 hold prefilled rows beyond the current key count. A new key takes the
@@ -321,8 +321,8 @@ accounts for both reservations and any discarded offers. Given the
 encounter order and at least one row per ID, the result of every
 successful write indexes a live row.
 
-Write `instantiate EmptyValue Count` in the module that defines
-`Count`. Then `ids.intern_empty_row(move key, edit rows)?` constructs
+Import `std.empty_value (EmptyValue)` and write `instantiate EmptyValue Count` in the module that defines
+`Count`. Then `table.intern_empty_row(edit ids, move key, edit rows)?` constructs
 a row only on an append, after reserving space in both collections.
 The initializer uses `..0` and honors any nonzero defaults. For a custom
 initializer, bind `EmptyValue<Count>` to a function that takes no

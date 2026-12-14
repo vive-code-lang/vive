@@ -91,6 +91,8 @@ The table lists logical inputs. For example, `table.init<K,V>(reserve)?`
 returns the map. The explicit frame is `invoke table.init map reserve ?`.
 On an ordinary refusal, an edited map stays with the caller. A signature such
 as `! key,value` names the additional owned inputs returned on that exit.
+Keep the map append-only when [numbering keys](owned-collections.md#use-a-hash-map).
+The [policy examples](../../docs/agent-guide.md#maps) show how to bind the merge and edit handlers.
 [Full signatures](map.vive) · [General map operations](owned_map_core.vive) · [Packed byte queries](owned_hash_map.vive)
 
 | Operation and inputs | On success | On refusal |
@@ -100,10 +102,17 @@ as `! key,value` names the additional owned inputs returned on that exit.
 | `try_insert(map,key,value)` | Store a new pair. | On a duplicate or failed growth, keep both inputs and the original entries. |
 | `insert_if_absent(map,key,value)` | For a new key, store the pair and return `1`. For an equal key, drop the offered pair, keep the resident pair and return `0`. | Keep both offered inputs. |
 | `put(map,key,value)` | Store the pair. On replacement, retain the resident key and drop the offered key and old value. | Keep both offered inputs. |
+| `merge<P>(map,key,value)` | Insert on a miss. On a hit, use `merge_values<P,V>` to edit the proposal before replacing the resident value. | Keep the resident and return the key and current proposal. |
+| `edit(map,query,state,args)` | Return `0` for a miss. On a hit, run `edit_value<Args,State,V>` on the resident and return `1`. | The handler’s edits survive. |
+| `intern(map,key)` | Return the existing ID or assign the prior key count. | Return the key. |
+| `intern_row(map,key,rows,initial)` | Intern the key. Use the existing or prefilled row, dropping `initial`, or append it. | Return the key and initial row. |
+| `intern_empty_row(map,key,rows)` | Intern the key. Construct a row with `EmptyValue<T>` only for an append. | Return the key. |
 | `put_bytes(map,key,value)`, `put_text(map,key,value)` | Copy the key bytes and move the value into the map. `put_text` validates UTF-8 first. | Keep the value, including when validation fails. |
 | `copy(view,query)`, `copy_bytes(view,query)` | Copy the resident value. Its type must allow duplication. | Key absent. |
 | `get(view,query)` | Lend the resident value for a shared query of type `&K`. | Key absent. |
 | `get_bytes(view,query)`, `get_text(view,query)` | Lend the resident value for a byte descriptor or a shared `Utf8String`, respectively. | Key absent. |
+| [`get_key_value_by(view,policy,query)`](#query-a-record-key-with-bytes) | Lend the resident key and value. | Key absent or policy refused. |
+| `remove_entry_by(map,policy,query)` | Remove and transfer the resident key and value. | Key absent or policy refused. |
 | `remove(map,query)`, `remove_bytes(map,query)` | Remove the entry, dispose of its stored key, and transfer the value to the caller. | Key absent. |
 
 Byte and text operations address the same `Map<PackedBytes,V>`. Equality
@@ -113,6 +122,42 @@ keys or `put_text` when a write must validate the proposed text. A
 the query without allocating a temporary key. Use `copy_bytes` when you need
 a copy that outlives the map. The [binary key example](../tests/integration/typed_modules/std_map.vive)
 uses it to distinguish a key ending in a zero byte from its shorter prefix.
+
+## Query a record key with bytes
+
+Use `table.ByteQuery<K>` when a byte query describes a key of type `K`.
+For every key it accepts, the policy must produce that key’s placement
+digest. The map compares candidate keys with `matches`. Here a region ID
+and a single input byte identify a product. The digest uses the same
+structural hash as the stored record.
+
+<!-- vive:check -->
+```vive
+import std.map as table
+
+pub record Code region item:word
+pub record Region id:word
+
+fn digest policy:&Region query:bytes -> hash:word
+  guard query.len == 1
+  using code := Code(policy.id, query[0])
+  value.hash hash code
+
+fn matches policy:&Region query:bytes held:&Code -> same:word
+  return held.region == policy.id && held.item == query[0]
+
+impl table.ByteQuery<Code> for Region
+  digest = digest
+  matches = matches
+
+pub fn price products:&table.Map<Code,word> region:&Region query:bytes -> value:&word@products
+  key cost := table.get_key_value_by(products, region, query)?
+  return &cost
+```
+
+Only the map must outlive the returned price. To take both fields of an
+entry, use `code amount := table.remove_entry_by(edit products, region, query)?`.
+If either policy method refuses, the entry stays in the map.
 
 ## Insert or update at the same key
 
@@ -1113,8 +1158,7 @@ Pair an empty `ByteIndex<P>` with a policy `P` that owns the catalog rows.
 Implement `ByteQuery` with `Key = word`. Its `digest` hashes the input bytes
 and `matches` compares them to the entire spelling at a resident ordinal.
 Both methods borrow the policy and query. `matches` also borrows the key.
-The index mixes the digest for placement. For `map_get_key_value_by` or
-`map_remove_entry_by` on an ordinary map, the policy supplies the placement
+The index mixes the digest for placement. For [byte queries on an ordinary map](#query-a-record-key-with-bytes), the policy supplies the placement
 digest used by the resident key.
 
 For the standard byte pool, run

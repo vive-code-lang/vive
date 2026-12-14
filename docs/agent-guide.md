@@ -954,69 +954,70 @@ For FIFO, `import std.deque as d`. Use `d.init(n)?`, `d.len(&q)?`, `d.push_back(
 `names.vive`
 
 ```vive
-import std.owned_hash_map (HashMap, map_copy_bytes, map_init, map_put_bytes)
+import std.map as table
 import std.packed_bytes (PackedBytes)
 
 pub fn remember(label:bytes n:word): word
-  using dict:HashMap<PackedBytes,word> := map_init(0)?
-  map_put_bytes(edit dict, label, word(n))?
-  return map_copy_bytes(&dict, label)?
+  using dict:table.Map<PackedBytes,word> := table.init(0)?
+  table.put_bytes(edit dict, label, word(n))?
+  return table.copy_bytes(&dict, label)?
 ```
 
-For byte keys, `map_put_bytes(edit m, label, move value)?` preserves embedded zeroes. Refusal returns the value. `map_remove_bytes(edit m, edit label)?` takes V.
+For byte keys, `table.put_bytes(edit m, label, move value)?` preserves embedded zeroes. Refusal returns the value. `table.remove_bytes(edit m, label)?` takes V.
 
-With `m:&HashMap<PackedBytes,V>`, `invoke map_get_bytes m key resident ?` lends `&V`. For its buffer field, `return resident.data[..]` lends `u8[]@m`. A window of an input byte view uses `bytes@src`.
+With `m:&table.Map<PackedBytes,V>`, `invoke table.get_bytes m key resident ?` lends `&V`. For its buffer field, `return resident.data[..]` lends `u8[]@m`. A window of an input byte view uses `bytes@src`.
 
-`map_len(&m)?` gives size. Pass `(edit m, move k, move v)` to the first three writes. Refusal returns both offers.
+`table.len(&m)?` gives size. Pass `(edit m, move k, move v)` to the first three writes. Refusal returns both offers.
 
 | Call | Behavior |
 | --- | --- |
-| `map_try_insert` | Refuse duplicates. Accepts linear values. |
-| `map_insert_if_absent` | 1 if inserted. Drop duplicate offers and return 0. |
-| `map_put` | Insert or replace the value, keeping the resident key. |
-| `map_get(&m, &k)?` | Borrow `&V` from m. Missing key refuses. |
-| `map_copy(&m, &k)?` | Copy V. Missing key refuses. |
-| `map_remove(edit m, &k)?` | Take V. `map_remove_entry` also returns the stored key. |
-| `map_copy_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
-| `map_intern(edit ids, move k)?` | Dense zero-based IDs if only interning from empty. |
-| `map_intern_row(edit ids, move k, edit rows, move initial)?` | Dense append-only IDs. Keep existing or prefilled rows, else append initial. Consume both offers or return both. |
+| `table.try_insert` | Refuse duplicates. Accepts linear values. |
+| `table.insert_if_absent` | 1 if inserted. Drop duplicate offers and return 0. |
+| `table.put` | Insert or replace the value, keeping the resident key. |
+| `table.get(&m, &k)?` | Borrow `&V` from m. Missing key refuses. |
+| `table.copy(&m, &k)?` | Copy V. Missing key refuses. |
+| `table.remove(edit m, &k)?` | Take V. `table.remove_entry` also returns the stored key. |
+| `table.copy_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
+| `table.intern(edit ids, move k)?` | Dense zero-based IDs if only interning from empty. |
+| `table.intern_row(edit ids, move k, edit rows, move initial)?` | Dense append-only IDs. Keep existing or prefilled rows, else append initial. Consume both offers or return both. |
+| `table.intern_empty_row(edit ids, move k, edit rows)?` | Only an append calls `EmptyValue<T>` from `std.empty_value`. |
 
 Use a local or `val k` for `&k`. End loans before editing.
 
 `prices.vive`
 
 ```vive
-import std.owned_hash_map (HashMap, map_copy, map_init, map_merge, map_merge_values)
+import std.map as table
 
 opaque record LowerOnly
 
 fn lower(old:&word, edit offer:word)
   guard offer <= old
 
-bind map_merge_values<LowerOnly,word> lower
+bind table.merge_values<LowerOnly,word> lower
 
-fn quote(edit market:HashMap<word,word>, id price:word)
-  map_merge<LowerOnly>(edit market, word(id), word(price))?
+fn quote(edit market:table.Map<word,word>, id price:word)
+  table.merge<LowerOnly>(edit market, word(id), word(price))?
 
 pub fn best(next:word): word
-  using market:HashMap<word,word> := map_init(0)?
+  using market:table.Map<word,word> := table.init(0)?
   id := 7
   quote(edit market, id, 100)?
   if !try quote(edit market, id, next)
     guard next > 100
-  return map_copy(&market, &id)?
+  return table.copy(&market, &id)?
 ```
 
-Supply leading type arguments in order. `map_merge<P>` takes the key and value types from the map. It inserts on a miss. Bind `map_merge_values<P,V>` for hits. Only values reach the handler. For a counter, use `offer += old`. Success replaces the resident. Refusal preserves it and returns the key and **current** proposal. `best(80)` gives 80, `best(120)` 100.
+Supply leading type arguments in order. `table.merge<P>` takes the key and value types from the map. It inserts on a miss. Bind `table.merge_values<P,V>` for hits. Only values reach the handler. For a counter, use `offer += old`. Success replaces the resident. Refusal preserves it and returns the key and **current** proposal. `best(80)` gives 80, `best(120)` 100.
 
-`map_edit` returns 0 on miss, 1 on completed hit. Edits survive refusal. `map_open` yields the extracted value and a ticket owning the map. `map_close` consumes both. Dropping the ticket destroys remaining entries.
+`table.edit` returns 0 on miss, 1 on completed hit. Edits survive refusal. `table.occupied_open` yields the extracted value and a ticket owning the map. `table.occupied_close` consumes both. Dropping the ticket destroys remaining entries.
 
 ### Bind a policy in the module that owns its type
 
 `replace.vive`
 
 ```vive
-import std.owned_hash_map (HashMap, map_copy, map_edit, map_edit_value, map_init, map_put)
+import std.map as table
 
 opaque record Change target:word derive copy forget
 
@@ -1024,23 +1025,23 @@ fn replace(edit resident:word, edit previous:word, edit request:Change)
   previous = resident
   resident = request.target
 
-bind map_edit_value<Change,word,word> replace
+bind table.edit_value<Change,word,word> replace
 
-fn replace_existing(edit m:HashMap<word,word>, key target:word) -> hit old:word
+fn replace_existing(edit m:table.Map<word,word>, key target:word) -> hit old:word
   request := Change(target)
   previous := 0
-  found := map_edit(edit m, &key, edit previous, edit request)?
+  found := table.edit(edit m, &key, edit previous, edit request)?
   return found previous
 
 pub fn lookup(id:word) -> present previous current:word
-  using m:HashMap<word,word> := map_init(0)?
-  map_put(edit m, 9, 20)?
+  using m:table.Map<word,word> := table.init(0)?
+  table.put(edit m, 9, 20)?
   h p := replace_existing(edit m, id, 11)?
   k := 9
-  return h, p, map_copy(&m, &k)?
+  return h, p, table.copy(&m, &k)?
 ```
 
-Bind `map_edit_value<Args,State,Value>` to a nominal Args **defined here**. An importer cannot bind to `word`. Edit **resident, state, arguments** in order. `lookup(9)` returns `1,20,11`, a miss `0,0,20`. Guard before editing to preserve the resident on refusal.
+Bind `table.edit_value<Args,State,Value>` to a nominal Args **defined here**. An importer cannot bind to `word`. Edit **resident, state, arguments** in order. `lookup(9)` returns `1,20,11`, a miss `0,0,20`. Guard before editing to preserve the resident on refusal.
 
 ### Query an ordered index
 
