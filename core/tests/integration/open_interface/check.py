@@ -97,12 +97,17 @@ def main(work):
     reject([NATIVE, "export-local", source, "pair", "vive_pair", "other", "vive_other",
             "--trust-foreign-module", source], "conflicts with a host carrier or helper")
 
-    # A call through the runtime header uses the disposer already declared there.
-    source.write_text("extern c noescape fn reset(p:word) = vv_word_workspace_dispose(vv_word_workspace*) void\n"
-                      "pub fn release(p:word) -> n:word\n  reset(p)?\n  return 1\n")
-    subprocess.run([NATIVE, "export-many", source, work, "release", "vive_release",
-                    "--trust-foreign-module", source], check=True)
-    subprocess.run([*cc, "-c", work / "vive_release.c", "-o", work / "release.o"], check=True)
+    # The public header already declares these functions.
+    helpers = ["extern c noescape fn reset(p:word) = vv_word_workspace_dispose(vv_word_workspace*) void\n"
+               "pub fn probe(p:word) -> n:word\n  reset(p)?\n  return 1\n"]
+    for store in ("slot", "buffer"):
+        helpers.append(f"extern c noescape fn link(p:word, q:word) = vv_{store}_loan_bind(vv_{store}_loan*,vv_{store}_state*) void\n"
+                       "pub fn probe(p:word, q:word) -> n:word\n  link(p, q)?\n  return 1\n")
+    for helper in helpers:
+        source.write_text(helper)
+        subprocess.run([NATIVE, "export-many", source, work, "probe", "vive_probe",
+                        "--trust-foreign-module", source], check=True)
+        subprocess.run([*cc, "-c", work / "vive_probe.c", "-o", work / "probe.o"], check=True)
 
     plugin = work / "scale.so"
     client = work / "runner"
