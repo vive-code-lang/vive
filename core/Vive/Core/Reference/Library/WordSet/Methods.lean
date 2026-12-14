@@ -8,7 +8,7 @@ import Vive.Core.Reference.Library.OwnerSet.Write
 import Vive.Core.Reference.Library.OwnerSet.Relation
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
-import Vive.Core.Reference.Library.WordSet.Algebra.Edges
+import Vive.Core.Reference.Library.WordSet.Algebra.Reader
 import Vive.Core.Reference.Library.WordSet.Filter.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
 import Vive.Core.Reference.Library.WordSet.Clear.Reader
@@ -97,7 +97,17 @@ private def relation [Relation.Laws K] (structural : Bool) (q : Relation.Query) 
     "Retains both sets and memory" "maximum high water mark + total query work for the smaller set"
     (Relation.spec (K:=K) q) (Relation.certify? (K:=K) q)
 
+private def nextAlgebra (structural : Bool) :=
+  rule (raw++"Algebra.Walk.spec") ("Both sets satisfy the key profile. "++profile structural++
+    ". The active position is at most the high water mark")
+    "Visits the first remaining key of the requested operation. Only the left input supplies a shared key"
+    "On exhaustion returns the iterator past the last slot of its final pass"
+    "Keeps both inputs except for the resident held by the visit. Closing restores it. Preserves memory"
+    "cursor steps + scanned slots + membership work"
+    (Algebra.Walk.spec (K:=K)) (Algebra.Walk.certify? (K:=K))
+
 private def keyed [Relation.Laws K] (structural : Bool) : String → Option Contract
+  | "set_algebra_next" => some (nextAlgebra K structural)
   | "set_get" => some (read K structural .get)
   | "set_contains" => some (read K structural .contains)
   | "set_take" => some (read K structural .take)

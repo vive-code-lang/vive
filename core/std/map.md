@@ -669,8 +669,22 @@ records the operation and starts at slot zero of the left set.
 `end_visit` restores the original key in the active set and keeps
 the same pass. `end_algebra` recovers the inputs in argument order,
 including during the right-only pass. `reverse_inputs` swaps those
-outputs and omits the claim. These proofs cover opening and closing.
-They take the current pass and the selected visit as inputs.
+outputs and omits the claim. These endpoints work for arbitrary residents.
+
+Select `visit_number` for word keys or `visit_member` for owner keys.
+For two valid sets, the [selection proof](../Vive/Core/Reference/Library/WordSet/Algebra/Selection.lean)
+shows that each step visits the first remaining key of the requested
+operation. Closing the visit leaves exactly the unread suffix.
+Owner keys match by contents. Union and intersection visit the original
+left resident for a shared key. The [result proof](../Vive/Core/Reference/Library/WordSet/Algebra/Result.lean)
+rules out duplicate keys and places an exhausted iterator at the end
+of its final pass. `skip_member` advances twice and omits the claim.
+
+The instruction bound counts each cursor step, the slots it scans
+and any membership query it makes in the opposite set. Union skips
+membership checks on the left pass. For a key of length `n` and
+`s` skipped bucket residents, query work is `n + (1+n) × s`.
+Use `n = 0` for a word key.
 
 ## Check set filtering
 

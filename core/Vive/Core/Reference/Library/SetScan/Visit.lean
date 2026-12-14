@@ -7,9 +7,11 @@ import Vive.Core.Reference.Library.Adapter.Visit
 namespace Vive.Core.Reference.Library.SetScan
 def Table.cursor (t : Table) (at_ : UInt64) := Value.record [t.owner,.word at_]
 def Table.taken (t : Table) (i : Nat) := Value.indexed (t.count-1) (t.backing.set! i none)
-def Table.visit (t : Table) (i : Nat) (key : Value) :=
+def Table.vacated (t : Table) (i : Nat) : Value :=
   let s := Value.record [t.taken i,t.dir,.word t.mask,.word t.top.toUInt64,.word t.free]
-  Value.record [.record [s,.word (i+1).toUInt64],.word i.toUInt64,key]
+  .record [s,.word (i+1).toUInt64]
+def Table.visit (t : Table) (i : Nat) (key : Value) :=
+  Value.record [t.vacated i,.word i.toUInt64,key]
 
 def Request.visit (x : Request) : Adapter.Visit :=
   let v := match x.hit.2 with
@@ -17,7 +19,7 @@ def Request.visit (x : Request) : Adapter.Visit :=
     | none => x.t.cursor x.stop.toUInt64
   ⟨x.t.cursor x.start,x.hit.2.isSome,v,x.mem,x.policy,x.hit.1⟩
 
-private theorem found (xs : List (Option Value)) (h : (first xs).2=some v) :
+theorem found (xs : List (Option α)) (h : (first xs).2=some v) :
     0<(first xs).1 ∧ xs[(first xs).1-1]?=some (some v) := by
   induction xs with
   | nil => contradiction

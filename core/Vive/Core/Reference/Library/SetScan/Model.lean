@@ -5,19 +5,19 @@ import Vive.Core.Reference.Library.Adapter.Cases
     Starting at or beyond the high-water mark leaves the cursor unchanged. -/
 namespace Vive.Core.Reference.Library.SetScan
 open Adapter
-def first : List (Option Value) → Nat × Option Value
+def first : List (Option α) → Nat × Option α
   | [] => (0,none)
   | some k :: _ => (1,some k)
   | none :: xs => let hit := first xs; (hit.1+1,hit.2)
-theorem resident (xs) : (first xs).2 = (xs.filterMap id).head? := by
+theorem resident (xs : List (Option α)) : (first xs).2 = (xs.filterMap id).head? := by
   induction xs with
   | nil => rfl
   | cons x xs ih => cases x <;> first | rfl | exact ih
-theorem bounded (xs) : (first xs).1 ≤ xs.length := by
+theorem bounded (xs : List (Option α)) : (first xs).1 ≤ xs.length := by
   induction xs with
   | nil => exact Nat.le_refl _
   | cons x xs ih => cases x <;> simp [first,ih]
-theorem exhausted (xs) (e : (first xs).2 = none) : (first xs).1 = xs.length := by
+theorem exhausted (xs : List (Option α)) (e : (first xs).2 = none) : (first xs).1 = xs.length := by
   induction xs with
   | nil => rfl
   | cons x xs ih =>
@@ -25,11 +25,17 @@ theorem exhausted (xs) (e : (first xs).2 = none) : (first xs).1 = xs.length := b
     | none => simp [first,ih e]
     | some k => cases e
 
-theorem emitted (xs) : xs.filterMap id = (first xs).2.toList ++
+theorem emitted (xs : List (Option α)) : xs.filterMap id = (first xs).2.toList ++
     (xs.drop (first xs).1).filterMap id := by
   induction xs with
   | nil => rfl
   | cons x xs ih => cases x <;> first | rfl | exact ih
+
+theorem mapped (f : α → β) (xs : List (Option α)) :
+    first (xs.map (Option.map f))=((first xs).1,(first xs).2.map f) := by
+  induction xs with
+  | nil => rfl
+  | cons k xs ih => cases k <;> simp [first,ih]
 
 structure Table where
   slots : List (Option Value)

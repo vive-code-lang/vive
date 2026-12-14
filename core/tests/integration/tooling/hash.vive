@@ -149,6 +149,17 @@ static for op in [union, intersection, difference, symmetric_difference]
   pub fn {op}_members(take left right:members.Set<owner>) -> it:members.Algebra<owner> ! left right
     return members.{op}(move left, move right)?
 
+pub fn visit_member(take it:members.Algebra<owner>) -> visit:members.AlgebraVisit<owner> ! it
+  return members.algebra_next(move it)?
+
+pub fn visit_number(take it:members.Algebra<word>) -> visit:members.AlgebraVisit<word> ! it
+  return members.algebra_next(move it)?
+
+pub fn skip_member(take it:members.Algebra<owner>) -> visit:members.AlgebraVisit<owner> ! it
+  first := members.algebra_next(move it)?
+  if !try invoke members.algebra_visit_close(first, it) then fault()
+  return members.algebra_next(move it)?
+
 pub fn end_visit(take visit:members.AlgebraVisit<owner>) -> it:members.Algebra<owner> ! visit
   return members.algebra_visit_close(move visit)?
 
