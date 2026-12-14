@@ -106,7 +106,8 @@ private abbrev Producer (m : Type → Type) := Token → Array Expr → m (Optio
 /-- Follow the actual operands selected by each producer, including
     those supplied by named arguments and forwarded groups. -/
 private partial def producers [Monad m] (calls : Callables) (place : String → String)
-    (resolve : Producer m) (t : Token) (args : Array Expr) (acc : WindowSources) : OptionT m WindowSources := do
+    (captured? : String → String → Option String) (resolve : Producer m)
+    (t : Token) (args : Array Expr) (acc : WindowSources) : OptionT m WindowSources := do
   let some (target,inputs) ← liftM (resolve t args) | failure
   -- Type arguments can add compatible parents. Use the unspecialized contract.
   let some callee := calls.find? (Source.Targets.name target) | failure
@@ -114,18 +115,21 @@ private partial def producers [Monad m] (calls : Callables) (place : String → 
   let some anchors := lenders? calls callee out | failure
   let actuals := Std.HashMap.ofList ((callee.inputs.map (·.name)).zip inputs)
   anchors.foldlM (fun found root => do
-    let some arg := actuals[root]? | failure
-    windowSources? place (producers calls place resolve) arg found) acc
+    if let some arg := actuals[root]? then
+      windowSources? place (producers calls place captured? resolve) arg found
+    else
+      let some actual := captured? target root | failure
+      pure (found.add actual)) acc
 
 /-- A private expression can name its lenders even when several inputs
     have the same type. Core checks the backing on each return. -/
 def expressionResult [Monad m] (calls : Callables) (place : String → String) (hint : String) (expr : Expr)
-    (resolve : Producer m) : m String := do
+    (captured? : String → String → Option String) (resolve : Producer m) : m String := do
   let bare := unanchored hint
   let ty := TypeNames.storageName calls.parameters (calls.nominals.resolve bare)
   unless (calls.storageType? ty).any Core.Ty.isLoanResult do
     return if bare == hint then ty else ty ++ hint.drop bare.length
-  let some sources ← (windowSources? place (producers calls place resolve) expr {}).run | return ty
+  let some sources ← (windowSources? place (producers calls place captured? resolve) expr {}).run | return ty
   return ty ++ "@" ++ String.intercalate "|" sources.names.toList
 
 def entireWindow (first count : Expr) :=

@@ -27,7 +27,7 @@ def expressionType (s : State) : Except String String := do
     let expr ← syntaxP valueExpression
     let hint ← initialHint expr true
     let env ← get
-    env.calls.expressionResult env.path hint expr fun t args => do
+    env.calls.expressionResult env.path hint expr (LocalCall.lender? env.localCalls) fun t args => do
       let some call ← resolveCall? t args | return none
       return some (call.target.text,(← call.operands).toList)
   return (← Pass.finish read s).1

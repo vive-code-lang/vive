@@ -963,6 +963,21 @@ pub fn caller(..left:Base) -> observed original other:word
         self.source.write_text(source.replace("  return first", "  other = 0\n  return first"))
         self.assert_rejected([VIVE, "check", self.source], "'other' has a live read span or reference")
 
+    def test_forwarded_loan_keeps_its_original_lender_under_shadowing(self):
+        fn = self.export("""pub fn caller(n:word):word
+  `else` := n
+  read := fn => &`else`
+  relay := fn => read()?
+  if true
+    `else` := 7
+    final := fn => relay()?
+    using value := final()?
+    return value +% `else`
+  fail
+""", [WORD])
+        assert observe(fn, 42)[0] == 49
+        self.check_framed()
+
     def test_nested_stored_functions_read_the_enclosing_place(self):
         fn = self.export("""record Row amount:word derive copy forget
 interface Read

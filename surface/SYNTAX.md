@@ -4850,6 +4850,7 @@ or from another local function. To handle refusal, use `if try invoke read(resul
 The caller's own `read` stays in scope in the caller's block.
 `isolated` and `permit` check the same local function and its captured inputs.
 Use `read := fn => &row.key` to lend a field when you call `read()?`.
+`relay := fn => read()?` lends the same field even if a local shadows `row`.
 With `read := move fn => &row.key`, the loan comes from the moved record.
 Finish using the result before changing its backing place.
 A stored closure can capture a private local even if the caller has a

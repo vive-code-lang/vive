@@ -295,4 +295,15 @@ def State.path (s : State) (name : String) : String := Id.run do
     let path := place ++ "." ++ field
     s.projections.getD path path) root
 
+/-- Lifted capture parameters follow the written frame. Their operands already
+    refer to the declaration's places, even across lexical shadowing. -/
+def LocalCall.lender? (calls : Std.HashMap String LocalCall) (target name : String) : Option String := do
+  let local_ ← calls[target]?
+  let entry := local_.frame.entry
+  let captured := entry.drop (entry.length - local_.actuals.length)
+  (captured.zip local_.actuals).findSome? fun (f,(actual,_)) => do
+    let .slot slot := f | none
+    guard (SourceSlots.operandLabel slot.name == SourceSlots.operandLabel name)
+    return actual
+
 end Vive.Surface.Frame

@@ -3211,7 +3211,8 @@ A local function binds free places at its lexical declaration. Read and edit cap
 When a returned reference or slice names a captured value as its lender,
 the lexical worker receives a reference to that value. Each declared
 alternative is a read capture. An existing reference or slice can serve
-as the lender directly.
+as the lender directly. Surface traces a loan returned by an earlier
+local function to its written inputs and captured places.
 
 A closure annotated with a single-method interface constructs a private nominal environment. Associated types and captured fields can use the enclosing type parameters. A concrete specialization supplies their actual types. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver. Consuming one requires a taking receiver. The environment and its uses undergo ordinary ownership and mobility checks. [Lexical and stored closures](../tests/integration/callable/closure.vive)
 

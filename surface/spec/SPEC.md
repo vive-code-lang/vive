@@ -7885,6 +7885,8 @@ A local `f := fn(x:word):word => x +% count` captures `count` at the function's 
 
 Given `read := fn => &n`, `read()?` lends the original place `n`. With
 `read := move fn => &n`, the loan comes from the transferred value.
+For `relay := fn => read()?`, inference follows the places bound by
+`read`, even under shadowing. Each further call retains those lenders.
 An explicit result such as `&word@a|b` reads both captured lenders
 even if the body returns only `&a`. The caller keeps both available
 until it finishes using the result.
