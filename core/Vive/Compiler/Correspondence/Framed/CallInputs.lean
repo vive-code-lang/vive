@@ -590,8 +590,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     for (pos,_,ty,op) in reads.pending do
       let some v := actual[pos]? | throw "missing repeated input"
       let dst ← temporary ty
+      let read? ← v.read?.mapM fun r => do
+        return {r with middle? := some (v.actual,← checkpoint c.target.toSite)}
       effect c.target.toSite op [dst,v.actual]
-      actual := actual.set! pos {v with actual := dst}
+      actual := actual.set! pos {v with actual := dst, read?}
     let extent? : String → Option (String × String) := fun name => do
       let x ← actual.find? (·.formal == name)
       let (a,n) ← x.grant?.bind Grant.extent?

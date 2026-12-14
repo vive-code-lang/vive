@@ -36,6 +36,7 @@ if __name__ == '__main__':
     cover('run_adjust', 'sourceFramed', client)
     reads = CORE.parent / 'surface/tests/inference/private-numeric-generics/repeated-read.vive'
     cover('times_three', 'sourceProgram', reads)
+    cover('times_three', 'sourceFramed', reads)
     cover('difference', 'sourceProgram', reads)
     predicate = CORE.parent / 'surface/tests/inference/numeric-predicates/controls/lexical-width.vive'
     cover('run', 'sourceFramed', predicate)

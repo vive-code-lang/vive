@@ -710,6 +710,10 @@ A scalar `view` or `val` input keeps the value it read earlier. Replay
 uses the literal value for an immediate word, including an `edit` role
 that Core verifies is read-only. The [`bumps` example](../tests/integration/source_forms/frame_places/inputs.py)
 covers a write on refusal and a pair of joined workers.
+In [`times_three`](../../surface/tests/inference/private-numeric-generics/repeated-read.vive),
+the generic call `sum(x, x, x)` passes `x` and two copies of it.
+`sourceFramed` checks each copy at the instruction that creates it
+and proves that all three arguments keep the values read earlier.
 In `invoke`, [`frame_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 places each labeled override in the declared range and preserves
 the surrounding operands. When each group occupies one argument,
