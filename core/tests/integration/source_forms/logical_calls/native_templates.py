@@ -804,6 +804,17 @@ pub fn caller(n:word):word => first(n)? +% second()? +% third()?
         self.assertEqual(observe(fn, 91)[0], 125)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_bare_family_input_can_supply_the_worker_arrow(self):
+        fn = self.export("""family Make(item,arrow)
+  fn target():word
+    f := fn(item:word):word arrow item
+    return f(7)? +% item
+instantiate Make(3,=>)
+pub fn caller():word => target()?
+""", [])
+        self.assertEqual(observe(fn)[0], 10)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_static_move_and_compact_opening_keep_distinct_roles(self):
         fn = self.export("""record Cell repr C value:word derive copy forget
 fragment Work(place out,syntax head)

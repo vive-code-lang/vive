@@ -178,18 +178,24 @@ def collect (candidate : String → Bool) (inputs body : Array String)
 @[inline] private def initial (c : UInt8) : UInt64 :=
   1 <<< (c.toUInt64 &&& 63)
 
-/-- A final word can be a role only before an indented body.
-    Leave holes and continued signatures to the lexical reader. -/
-private def mentions (code : Substring) (keys : Array String) (starts : UInt64) (i last : Nat)
-    (paren := false) : Bool :=
-  if h : i < last then
-    let b := Lexer.byteAt code.str i
-    let key := initial b &&& starts != 0 && keys.any (fun k =>
-      i + k.utf8ByteSize < last && code.str.substrEq ⟨i⟩ k 0 k.utf8ByteSize)
-    if key || b == Lexer.ascii '{' then true
-    else mentions code keys starts (i+1) last (paren || b == Lexer.ascii '(')
-  else paren && Source.Rows.plainDepth code 0 != some 0
-termination_by last - i
+/-- A role in a flat worker header precedes an arrow. An input can
+    itself supply that arrow. Holes and continuations need the lexer. -/
+private def mentions (row : String) (keys : Array String) (starts : UInt64) (i : Nat)
+    (seen paren := false) : Bool :=
+  if h : i < row.utf8ByteSize then
+    let b := row.getUtf8Byte i h
+    let nameByte := fun c => Lexer.letter c || Lexer.digit c
+    let key := initial b &&& starts != 0 && keys.any fun k =>
+      let j := i + k.utf8ByteSize
+      if h : j < row.utf8ByteSize then
+        !nameByte (row.getUtf8Byte j h) && row.substrEq ⟨i⟩ k 0 k.utf8ByteSize &&
+          (i == 0 || !nameByte (Lexer.byteAt row (i-1)))
+      else false
+    let arrow := b == Lexer.ascii '=' && Lexer.byteAt row (i+1) == Lexer.ascii '>'
+    if b == Lexer.ascii '{' || seen && (key || arrow) then true
+    else mentions row keys starts (i+1) (seen || key) (paren || b == Lexer.ascii '(')
+  else paren && Source.Rows.plainDepth row.toSubstring 0 != some 0
+termination_by row.utf8ByteSize - i
 
 private def marker (row : String) (a b : Char) (i : Nat) : Bool :=
   if h : i+1 < row.utf8ByteSize then
@@ -215,7 +221,7 @@ private def bodyCandidate (rows inputs : Array String) : Bool := Id.run do
       if (Source.RowHead.after? code "static").isSome then return true
       if margin.isNone then margin := some indent
       if margin.any (indent ≤ ·) then continue
-      if mentions code inputs starts indent code.stopPos.byteIdx then return true
+      if mentions row inputs starts indent then return true
       prior := some indent
       continue
     if !marker row ':' '=' indent then continue
