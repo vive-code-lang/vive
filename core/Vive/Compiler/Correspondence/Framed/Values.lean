@@ -451,7 +451,8 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
       if t.text == "^" then
         let boolean := fun (x : Term) => do
           return (← read).source.environment.shapes.boolean (← numberHint (x.toInput.typeHint true))
-        if ← dst.elim (pure false) boolPlace <||> (boolean rhs <&&> boolean lhs) then
+        let (first,second) := if lhs.term matches .name .. | .literal .. then (lhs,rhs) else (rhs,lhs)
+        if ← dst.elim (pure false) boolPlace <||> (boolean first <&&> boolean second) then
           return ← receiveNumber t.toSite "bool" dst expected fun out => do
             let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" (some "bool")) rhs.term
             let b ← rhs.toInput.pass "bool" (some "bool")

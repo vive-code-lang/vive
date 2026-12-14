@@ -146,10 +146,11 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
 private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
   if extremum op.text then return ← eval.selectNumber op lhs rhs dest expected
-  -- A numeric right operand rules out Boolean XOR without revisiting the left subtree.
+  -- A numeric name or literal can rule out Boolean XOR on either side.
   if op.text == "^" then
     let boolean := fun x => do return (← get).shapes.boolean (← numberType x)
-    if ← isBoolean dest <||> (boolean rhs <&&> boolean lhs) then
+    let (first,second) := if lhs matches .name .. | .literal .. then (lhs,rhs) else (rhs,lhs)
+    if ← isBoolean dest <||> (boolean first <&&> boolean second) then
       return ← scalarResult op.toSite "bool" dest expected fun out => do
         let (x,y) ← Observe.group do
           let x ← holdBefore lhs (← eval.input lhs (some "bool") (some "bool")) rhs
