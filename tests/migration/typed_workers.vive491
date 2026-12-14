@@ -12,3 +12,8 @@ family CheckMember name choices
   fn name(edit item:Pair<Ignore<u8>,u16>)
     static for op in choices
       guard item.op(255 +% 1)? == 256
+
+family NextLabel name
+  fn name(n:u8):word
+    packet := Packet(Label(n)?)?
+    return word(packet.tag.value +% 1)

@@ -64,7 +64,11 @@ private fn typed():word
   guard p.left == 0
   return total
 
+record Label<T> value:T derive copy forget
+record Packet tag:Label<u8> derive copy forget
+instantiate NextLabel next_label
 pub fn main():word
+  guard next_label(255)? == 0
   score := 0
   expand Score
   expand Provider

@@ -330,6 +330,7 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
     (result : String × List (Expr × String)) : Compile Unit := do
   let ctx ← get
   applicationTarget t t.text
+  dbg_trace (syntaxRead ctx.cursor.path t)
   unless inferred do return
   let mut pin := false
   for (e,field) in result.2 do
