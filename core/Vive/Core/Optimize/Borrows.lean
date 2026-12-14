@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.DeferredIndex
 import Vive.Core.SSA.Build
 import Vive.Analysis.Flow.Solver
@@ -20,62 +21,32 @@ private def writes? (kept : InputPlan) : Op → Option (List Nat)
     | .write | .update | .take | .clear => i :: xs
     | _ => xs) (fun xs _ => xs)
 
-private inductive Transfer where
-  | forget (writes : List Nat)
-  | borrow (dst : Nat) (loc : Location)
-  | clear
-  deriving Inhabited
-
-private def Transfer.ofWrites (tracked : Array Bool) : Option (List Nat) → Transfer
-  | none => .clear
-  | some ids => .forget (ids.filter (tracked[·]!))
-
-private def transfer (kept : InputPlan) (tracked : Array Bool) : Instr → Transfer
-  | .step (.borrow dst src path) .. => .borrow dst ⟨src,path⟩
-  | .step op .. => Transfer.ofWrites tracked (writes? kept op)
-  | _ => .forget []
-
 private def retained (writes : List Nat) (facts : Facts) :=
   facts.filter fun (i,loc) => !writes.contains i && !writes.contains loc.base
 
-/-- A single write compares homes directly. Index wide calls and releases. -/
+/-- A single write compares both homes directly. Repeated membership
+    queries for wider writes share an index. -/
 private def indexed (writes : List Nat) (facts : Facts) : Facts := match writes with
   | [] => facts
   | [slot] => facts.filter fun (i,loc) => i != slot && loc.base != slot
-  | _ =>
-    if (writes.drop 3).isEmpty || (facts.drop 3).isEmpty then retained writes facts else
-      let slots := Std.HashSet.ofList writes
-      facts.filter fun (i,loc) => !slots.contains i && !slots.contains loc.base
+  | _ => Vive.Analysis.withMembers (2*facts.length) writes fun changed =>
+    facts.filter fun (i,loc) => !changed i && !changed loc.base
 
 @[csimp] private theorem retained_eq : retained = indexed := by
   funext writes facts
-  unfold indexed
+  unfold indexed retained
   split
-  · simp [retained]
-  · unfold retained
-    congr 1
+  · simp
+  · congr 1
     funext ⟨i,loc⟩
     apply Bool.eq_iff_iff.mpr
     simp
-  · split
-    · rfl
-    · simp only [retained, Std.HashSet.contains_ofList]
+  · rfl
 
-private def Transfer.apply (t : Transfer) (facts : Facts) : Facts :=
-  match t with
-  | .clear => []
-  | .forget writes => retained writes facts
-  | .borrow dst loc =>
-    let parent := if loc.path.indirect then facts.lookup loc.base else none
-    let loc := parent.elim loc (·.extend loc.path.fieldsRev)
-    (dst,loc) :: retained [dst] facts
-
-/-- An ordinary call can replace actuals on either exit. A failed
-    window preflight made no call. -/
-private def Transfer.send (t : Transfer) (before : Facts) (call : Bool)
-    (edges : List (Nat × SSA.Exit)) : List (Nat × Facts) :=
-  let after := t.apply before
-  edges.map fun (dst,exit) => (dst, if exit == .success || (call && exit == .refusal) then after else before)
+/-- Calls can replace actuals on either exit. Failed preflight made no call. -/
+private def send (before after : Facts) (call : Bool) (edges : List (Nat × SSA.Exit)) : List (Nat × Facts) :=
+  edges.map fun (dst,exit) =>
+    (dst,if exit == .success || (call && exit == .refusal) then after else before)
 
 private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option Facts)) := do
   guard <| p.code.any fun i => i matches .step (.borrow ..) ..
@@ -85,76 +56,91 @@ private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option
     match ins with
     | .step (.borrow dst src _) .. => (slots.set! dst true).set! src true
     | _ => slots
-  let transfers := p.code.map (transfer kept tracked)
+  let changes : Array (Option (List Nat)) := p.code.map fun ins =>
+    match ins with
+    | .step op .. =>
+      if op matches .borrow .. then some [] else (writes? kept op).map (·.filter (tracked[·]!))
+    | _ => some []
   Vive.Analysis.forward p.code.size [] meet fun pc before =>
     let ins := p.code[pc]!
-    transfers[pc]!.send before (ins matches .step (.call ..) ..) (SSA.successors ins)
+    let after := match ins with
+      | .step (.borrow dst src path) .. =>
+        let parent := if path.indirect then before.lookup src else none
+        let place := parent.elim ⟨src,path⟩ (·.extend path.fieldsRev)
+        (dst,place) :: retained [dst] before
+      | _ => changes[pc]!.elim [] (retained · before)
+    send before after (ins matches .step (.call ..) ..) (SSA.successors ins)
 
 private def whole (facts : Facts) (loan : Nat) : Option Nat := do
   let loc ← facts.lookup loan
   guard (!loc.path.indirect && loc.path.fieldsRev.isEmpty)
   return loc.base
 
-private def observation (slots : Array Slot) (facts : Facts) : Op → Option Op
-  | .borrow dst loan ⟨true,fields⟩ => do
-    let origin ← facts.lookup loan
-    return .borrow dst origin.base (origin.path.extend fields)
+/-- Keep the checked read at its original site. Redirecting all its loans
+    lets native dead-store elimination remove a redundant snapshot. -/
+private def observation (slots : Array Slot) (snapshots : Std.HashMap Nat Location)
+    (facts : Facts) : Op → Option Op
+  | .borrow dst src path => do
+    let origin ← snapshots[src]? <|> if path.indirect then facts.lookup src else none
+    return .borrow dst origin.base (origin.path.extend path.fieldsRev)
   | .scalar dst (.project loan ⟨true,fields⟩) => do
     let origin ← facts.lookup loan
     return Op.readPlace dst origin.base slots[dst]!.ty (origin.path.extend fields)
   | op => observeStorage (whole facts) op
 
-private abbrev Uses := Std.HashSet SSA.Value
-
 private structure Demand where
-  values : Uses := {}
+  values : List SSA.Value := []
   homes : Std.HashSet Nat := {}
-
-/-- Most uses already have a name in the checked graph. A projected read can
-    introduce a base that the old instruction did not read. In that case
-    retain definitions of that reference home until the graph is rebuilt. -/
-private def Demand.read (d : Demand) (p : CheckedProc) (pc i : Nat) (required := true) : Demand :=
-  match p.graph.valueAt? pc i with
-  | some v => {d with values := d.values.insert v}
-  | none => if required then {d with homes := d.homes.insert i} else d
 
 /-- Reference definitions keep their PCs under projection. Compute liveness
     on the rewritten uses before rebuilding SSA. A fallible cell lookup
     retains its original access and refusal even when its result is unused. -/
-private def liveAddresses (p : CheckedProc) (body : Array Instr) (refs : Array Bool) : Uses := Id.run do
+private def liveAddresses (p : CheckedProc) (body : Array Instr) (refs : Array Bool) : Array Bool := Id.run do
   let mut demand : Demand := {}
-  let mut parents : Std.HashMap SSA.Value (List SSA.Value) := {}
-  for param in p.graph.parameters do
-    if param.value.home?.any (fun i => refs[i]!) then
-      parents := parents.insert param.value param.inputs
   for h : pc in [:body.size] do
     match body[pc] with
-    | .step (.borrow dst src _) .. =>
-      if refs[src]! then
-        if let some v := p.graph.valueAt? pc src then parents := parents.insert (.result pc dst true) [v]
-        else demand := {demand with homes := demand.homes.insert src}
+    | .step (.borrow _ src _) .. =>
+      if refs[src]! && (p.graph.valueAt? pc src).isNone then
+        demand := {demand with homes := demand.homes.insert src}
     | .step (.drop _) .. => pure ()
     | .step op .. =>
       demand := op.foldOperands demand (fun d role i =>
-        if refs[i]! && role != .write && role != .clear then d.read p pc i (role != .actual) else d)
-        (fun d _ => d)
+        if role == .write || role == .clear || !refs[i]! then d else
+        match p.graph.valueAt? pc i with
+        | some v => {d with values := v :: d.values}
+        | none => if role == .actual then d else {d with homes := d.homes.insert i}) (fun d _ => d)
     | .ret _ =>
       for use in p.graph.sites[pc]!.returns do
-        if refs[use.home]! then demand := {demand with values := demand.values.insert use.value}
+        if refs[use.home]! then demand := {demand with values := use.value :: demand.values}
     | _ => pure ()
-  let mut live := demand.values
+  let mut todo := demand.values
+  -- Projection can introduce an unnamed base. Keep every borrow of that
+  -- home until the rewritten graph can assign names to its reads.
   unless demand.homes.isEmpty do
     for h : pc in [:body.size] do
       if let .step (.borrow dst ..) .. := body[pc] then
-        if demand.homes.contains dst then live := live.insert (.result pc dst true)
-  let mut todo := live.toList
+        if demand.homes.contains dst then todo := .result pc dst true :: todo
+  -- A borrow defines one address at its PC. Expand a join only once.
+  let mut live := Array.replicate body.size false
+  let mut joins : Std.HashMap SSA.Value (List SSA.Value) := {}
+  for param in p.graph.parameters do
+    if param.value.home?.any (fun i => refs[i]!) then
+      joins := joins.insert param.value param.inputs
   while !todo.isEmpty do
     let v :: rest := todo | break
     todo := rest
-    for parent in parents.getD v [] do
-      unless live.contains parent do
-        live := live.insert parent
-        todo := parent :: todo
+    match v with
+    | .param .. =>
+      if let some parents := joins[v]? then
+        joins := joins.erase v
+        todo := parents ++ todo
+    | .result pc _ true =>
+      let .step (.borrow _ src _) .. := body[pc]! | continue
+      if live[pc]! then continue
+      live := live.set! pc true
+      if refs[src]! then
+        if let some parent := p.graph.valueAt? pc src then todo := parent :: todo
+    | _ => pure ()
   return live
 
 /-- Restrict the call to scalars and shared reference inputs so that
@@ -288,37 +274,30 @@ def lower (p : CheckedProc) (kept : InputPlan) (summary : String → CallSummary
     let .step (.scalar dst _) yes no := code[pc]! | continue
     code := code.set! pc (.step (.set dst (.reg home)) yes no)
   let mut changed := !fields.isEmpty
-  let some states := origins p kept
-    | return if changed then p.withCode code (kept.getD · []) else p
-  let slots := p.decl.indexedSlots.get
-  let snapshots := borrowedSnapshots p slots summary
-  for h : pc in [:p.code.size] do
-    let .step op yes no := p.code[pc] | continue
-    -- Retain the checked read at its original site. Once no address
-    -- escapes, native dead-store elimination can remove the copy.
-    if let .borrow dst src path := op then
-      if let some loc := snapshots[src]? then
-        code := code.set! pc (.step (.borrow dst loc.base (loc.path.extend path.fieldsRev)) yes no)
-        changed := true
-        continue
-    let some replacement := states[pc]!.bind (observation slots · op) | continue
-    code := code.set! pc (.step replacement yes no)
-    changed := true
-  let refs := slots.map (fun s => s.ty matches .ref _)
-  let live := liveAddresses p code refs
-  for pc in [:code.size] do
-    let .step op yes _ := code[pc]! | continue
-    match op with
-    | .borrow dst .. =>
-      unless live.contains (.result pc dst true) do
-        code := code.set! pc (.jump yes)
-        changed := true
-    | .drop i =>
-      -- Eliding a local borrow can leave one incoming edge vacant.
-      -- An explicit loan end handles both edges without disposing the target.
-      if refs[i]! && i ≥ p.decl.args.length then
-        code := code.set! pc (.step (.endLoans [i]) yes yes)
-    | _ => pure ()
+  if let some states := origins p kept then
+    let slots := p.decl.indexedSlots.get
+    let snapshots := borrowedSnapshots p slots summary
+    for h : pc in [:p.code.size] do
+      let .step op yes no := p.code[pc] | continue
+      let some replacement := observation slots snapshots (states[pc]!.getD []) op | continue
+      code := code.set! pc (.step replacement yes no)
+      changed := true
+    let args := p.decl.args.length
+    let refs := slots.map (fun s => s.ty matches .ref _)
+    let live := liveAddresses p code refs
+    for pc in [:code.size] do
+      let .step op yes _ := code[pc]! | continue
+      match op with
+      | .borrow .. =>
+        unless live[pc]! do
+          code := code.set! pc (.jump yes)
+          changed := true
+      | .drop i =>
+        -- Eliding a local borrow can leave one incoming edge vacant.
+        -- An explicit loan end handles both edges without disposing the target.
+        if refs[i]! && i ≥ args then
+          code := code.set! pc (.step (.endLoans [i]) yes yes)
+      | _ => pure ()
   return if changed then p.withCode code (kept.getD · []) else p
 
 end Vive.Core.Borrows
