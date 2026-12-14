@@ -2,6 +2,7 @@ import Vive.Core.TypeLabel
 import Vive.C.Objects.Labels
 import Vive.Core.Foreign.Parameters
 import Vive.Analysis.Postorder
+import Vive.Analysis.Indexed.Tables
 import Vive.Core.Requirements.Structural
 import Vive.HostView.ABI
 import Vive.Core.IR.Program
@@ -71,8 +72,17 @@ structure HeaderImports where
 def workerParams (arity : Nat) :=
   String.intercalate ", " ("struct vive_row *const *" :: List.replicate arity "void *")
 
+private def typeNumbers (xs : List Ty) : {get // get = fun t => xs.idxOf t} :=
+  let slots := Analysis.Indexed.firstPositions xs id
+  let n := xs.length
+  ⟨fun t => slots[t]?.getD n, by
+    funext t
+    simp [slots,n,Analysis.Indexed.firstPositions_eq,List.idxOf,List.findIdx_eq_getD_findIdx?]⟩
+
 structure Layout where
   types : List Ty
+  /-- Private type and disposer names use the first position in this unit. -/
+  numbers := Thunk.mk fun _ => typeNumbers types
   hosts : List (Ty × HostOwnedBinding) := []
   hostViews : List Record := []
   /-- Explicit C products and elements whose storage needs aligned allocation. -/
@@ -183,7 +193,7 @@ def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
 
 def Layout.typeId (l : Layout) (t : Ty) :=
-  if l.separate then Vive.Identifier.component (Naming.typeLabel t) else toString (l.types.idxOf t)
+  if l.separate then Vive.Identifier.component (Naming.typeLabel t) else toString (l.numbers.get.val t)
 
 /-- C object names stay identical in worker layouts, exported headers
     and foreign provider declarations. -/
@@ -336,7 +346,7 @@ def Layout.importedDrop? (l : Layout) (t : Ty) : Option String := do
 def Layout.dropName (l : Layout) (t : Ty) : String :=
   match l.importedDrop? t with
   | some field => field
-  | none => l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
+  | none => l.namePrefix ++ "drop_" ++ toString (l.numbers.get.val t)
 
 /-- A vacant source is never subsequently read, so moving only transfers the
     descriptor. Only a checked explicit drop calls one of these functions. -/

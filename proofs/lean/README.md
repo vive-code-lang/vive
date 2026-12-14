@@ -142,6 +142,9 @@ input carrier exactly when it transfers an owner of the declared type.
 [`ObjectShape.plainQuery`](../../core/Vive/Core/IR/ObjectQueries.lean)
 proves that sharing nested field checks exposes the same buffer elements
 to hosts as checking each element type separately.
+[`Names.local_id`](ViveProofs/Renderer/Objects/Names.lean) shows that distinct
+types in one C layout have distinct identifiers. Local type and disposer
+numbers use the first position in the type list, even with repeated entries.
 
 ### Worker schedules and waits
 

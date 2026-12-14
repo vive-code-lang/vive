@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import Vive.C.Objects.Headers
 import Vive.Core.Native
 import ViveProofs.Packages.Symbol.Label
@@ -63,23 +64,17 @@ theorem exposed (eq : Naming.exposed x = Naming.exposed y) : x = y := by
   have same : Naming.publicSpelling x = Naming.publicSpelling y := plain eq
   simpa only [publicSpelling_twice] using congrArg Naming.publicSpelling same
 
-private theorem numbered {xs : List Ty} (m : x ∈ xs) : xs[xs.idxOf x]? = some x := by
-  have found : xs.findIdx? (· == x) = some (xs.idxOf x) :=
-    List.findIdx?_eq_some_iff_findIdx_eq.mpr ⟨List.idxOf_lt_length m,rfl⟩
-  obtain ⟨live,same,_⟩ := List.findIdx?_eq_some_iff_getElem.mp found
-  rw [List.getElem?_eq_getElem live,beq_iff_eq.mp same]
-
 theorem separate {l u : Layout} (a : l.separate) (b : u.separate) (same : l.typeId t = u.typeId s) : t = s := by
   simp only [Layout.typeId,a,b,↓reduceIte,Wire.Component.injective] at same
   exact Packages.Symbol.Encoding.typeLabel_inj same
 
+open Vive.Analysis.ListCounts in
 theorem local_id {l : Layout} (x : t ∈ l.types) (y : s ∈ l.types) (h : l.typeId t = l.typeId s) : t = s := by
   by_cases a : l.separate
   · exact separate a a h
-  simp only [Layout.typeId,if_neg a] at h
-  have left := numbered x
-  rw [nat_inj h,numbered y] at left
-  exact Option.some.inj left.symm
+  simp only [Layout.typeId,if_neg a,l.numbers.get.property] at h
+  apply Option.some.inj
+  rw [←at_index x,←at_index y,nat_inj h]
 
 inductive Declared : Ty → Prop where
   | product : Declared (.named n ts)
