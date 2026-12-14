@@ -235,6 +235,8 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
   if imported.isEmpty && grants.isEmpty && i.root.frameNames.isEmpty then return ds
   let names := i.files.names.getD file {}
   let types := i.outputTypes out false
+  let qualified := Thunk.mk fun _ => Source.preferredNames (names.nominals.filter fun n _ => n.contains '.')
+  let spellings : SignatureNames := {visible := names.nominals,qualified}
   let procedures := Source.preferredNames (names.tables.insertMany names.procedures)
   let factories := Std.HashMap.ofList (grants.toList.map Prod.swap)
   let target := fun (app : String) =>
@@ -257,6 +259,11 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
       next := next + 1
       result := result.push {d with header := {d.header with content := .text words}}
     else
+      let name := match d.procedure with
+        | some p => p.name
+        | none => (Source.recordModifiers d.words).2.2[1]?.getD ""
+      let types := if !name.contains '<' then types else
+        spellings.distinct types "" (((Core.declaredProc name).toOption.map (·.params)).getD [])
       let d := types.coreBody (types.declaration d)
       let d := Id.run (d.mapCallback (pure ∘ target))
       let header := match d.header.words with

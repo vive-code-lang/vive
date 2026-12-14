@@ -871,6 +871,10 @@ For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `m
 
 Select external procedure providers with `"providerFiles":["first.vive","second.vive"]`. As with `--core-library`, relative provider paths start in the compiler’s working directory. [Two-provider example](tests/component/test_provider_export_groups.py)
 
+If the source imports `Item as T` from `hue`, look for `hue.Item`
+inside an emitted declaration with a type parameter named `T`.
+The bare `T` there refers to the parameter.
+
 Set `outputDir` to the directory where you will write the generated Core. Imports are relative to that directory. If you omit `outputDir`, they are relative to the compiler’s working directory. The same rule applies when `emit-core-export` prints Core to stdout. To write it elsewhere, use `-o path/to/entry.vive`.
 
 A `run` request invokes the checked procedure and returns the observation.

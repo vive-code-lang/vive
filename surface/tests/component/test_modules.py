@@ -1848,6 +1848,18 @@ pub fn run(x:word):word
             got = request('run', path=entry, entry='diamond', inputs=[0])
             self.assertEqual(got['observation']['result'], {'tag': 'Ok', 'payload': [2]})
 
+    def test_emitted_generics_keep_shadowed_imports(self):
+        files = {"hue.vive": "pub type Item = u8"}
+        source = """pub import hue (Item as T)
+type Small<T> = hue.Item
+pub fn add<T>(x:Small<T>, y:hue.Item):word => word(x +% 1) +% word(y +% 1)
+pub fn run():word => add<u16>(255,255)?
+"""
+        view = dict(path="app.vive", source=source, files=files, entry="run")
+        core = request("emit-core-export", **view)
+        got = request("run", path="printed.vive", files=files, source=core["core"], entry=core["core_entry"])
+        self.assertEqual(got["observation"]["result"], 0)
+
     def test_emitted_import_keeps_the_dependency_location(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
