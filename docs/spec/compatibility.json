@@ -585,7 +585,7 @@
       "profile": "storage",
       "kind": "negative",
       "check": "check",
-      "diagnostic": "expected slice<word>, found slice<f32>",
+      "diagnostic": "slice.equal requires slices of the same integer type",
       "contracts": [
         "VC-005"
       ]

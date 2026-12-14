@@ -125,11 +125,11 @@ private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.recor
   case pack | unpack => unfold resolveProduct; sources
   case inject | «case» => unfold resolveVariant; sources
   case view_open | view_int_bytes => unfold openView; sources
-  case bytes_equal | slice_equal | slice_eq_words =>
+  case bytes_equal | slice_equal =>
     readSteps (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)
     all_goals try simp only [m.ty] at *
     all_goals dsimp only [Immediate]
-    all_goals simp_all [show (Ty.slice .word).isIntegerSlice = true from rfl]
+    all_goals simp_all
   case dup | borrow_place | read_place | ref_u8 | ref_word | array_fill =>
     readSteps
       (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)

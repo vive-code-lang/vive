@@ -20,11 +20,11 @@ def Meaning (s : OperandScope) (ws : List String) (op : Op) :=
   let mutableView := Editable s
   let w := SystemOp.Word s
   match ws with
-  | ["alloc",a,b] | ["owner.new",a,b] => two Operation.alloc (owner a) (w b) op
-  | ["grow",a,b] | ["owner.grow",a,b] => two Operation.reserve (owner a) (w b) op
+  | ["owner.new",a,b] => two Operation.alloc (owner a) (w b) op
+  | ["owner.grow",a,b] => two Operation.reserve (owner a) (w b) op
   | "owner.from"::a::vs => two Operation.fromWords (owner a) (Types.Each w vs) op
-  | ["store",a,b,c] | ["owner.store",a,b,c] => three Operation.store (owner a) (w b) (w c) op
-  | ["load",a,b,c] | ["owner.load",a,b,c] => three Operation.load (dst a) (owner b) (w c) op
+  | ["owner.store",a,b,c] => three Operation.store (owner a) (w b) (w c) op
+  | ["owner.load",a,b,c] => three Operation.load (dst a) (owner b) (w c) op
   | ["owner.len",a,b] => two Operation.len (dst a) (owner b) op
   | "bytes.window"::a::b::start::count::args => Window s a b start count args op
   | ["span.open",a,b,start,count] => Span s a b start count op

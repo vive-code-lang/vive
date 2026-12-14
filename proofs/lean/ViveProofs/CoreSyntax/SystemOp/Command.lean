@@ -88,12 +88,12 @@ inductive Role where
 def Command.opcode : Command → String
   | .set _ _ => "set"
   | .ctz _ _ => "ctz"
-  | .alloc _ _ => "alloc"
-  | .grow _ _ => "grow"
+  | .alloc _ _ => "owner.new"
+  | .grow _ _ => "owner.grow"
   | .binary op _ _ _ => op.name
   | .cmp op _ _ => op.name
-  | .load _ _ _ => "load"
-  | .store _ _ _ => "store"
+  | .load _ _ _ => "owner.load"
+  | .store _ _ _ => "owner.store"
   | .copy _ _ _ _ _ => "copy"
   | .move _ _ => "move"
   | .release _ => "release"

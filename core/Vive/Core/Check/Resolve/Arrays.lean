@@ -107,8 +107,6 @@ def resolveArrayOp (p : Program) (d : OperandScope) (words : List String) : Resu
     let src ← i b
     unless ((d.slot src).ty matches .slice _) do throw "slice.len requires a slice"
     return .len (← dst a) src
-  | ["slice.eq_words", out, a, b] =>
-    return .equalViews (← dst out) (← d.typed a (.slice .word)) (← d.typed b (.slice .word))
   | ["slice.equal", out, a, b] =>
     let left ← i a
     let ty := (d.slot left).ty

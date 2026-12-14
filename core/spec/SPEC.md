@@ -51,9 +51,9 @@ The [split-view program](../examples/split-view.vive) allocates two words. Each 
 
 ```vive
 proc main in buffer value ok value:word err -
-  alloc buffer 2 else failed
+  owner.new buffer 2 else failed
   views buffer fork (write 0 1 store 0 7) (write 1 1 store 0 11) else drop
-  load value buffer 1 else drop
+  owner.load value buffer 1 else drop
   release buffer
   return ok
 drop:
@@ -67,11 +67,11 @@ Read the header first. `in buffer value` gives `main` two vacant slots. `ok valu
 
 | Operation | On success | On refusal |
 | --- | --- | --- |
-| `alloc buffer 2` | `buffer` owns the two words. | Jump to `failed` with both slots vacant. |
+| `owner.new buffer 2` | `buffer` owns the two words. | Jump to `failed` with both slots vacant. |
 | `views buffer fork …` | The children store `7` and `11` at local index zero of their respective ranges. The parent regains the complete buffer. | Jump to `drop` with `buffer` still live. |
-| `load value buffer 1` | `value` receives `11`. Release `buffer` and return `ok`. | Jump to `drop` with `buffer` still live and `value` vacant. |
+| `owner.load value buffer 1` | `value` receives `11`. Release `buffer` and return `ok`. | Jump to `drop` with `buffer` still live and `value` vacant. |
 
-At `drop` the checker can merge the two incoming paths because both carry the same live owner. `release buffer` consumes it and falls through to `failed`. At `failed` the path from `alloc` and the path from `drop` now agree on the empty refusal context.
+At `drop` the checker can merge the two incoming paths because both carry the same live owner. `release buffer` consumes it and falls through to `failed`. At `failed` the path from `owner.new` and the path from `drop` now agree on the empty refusal context.
 
 From `core/`, run `lake exe vive run examples/split-view.vive`. The JSON observation has `status` set to `ok`, a release receipt in bank 0 and `word` set to `11` in bank 1. To see exactly which edges meet at `drop`, run `lake exe vive ssa examples/split-view.vive main` and find the `phi` that selects the owner arriving from either refusal edge.
 
@@ -128,11 +128,11 @@ cut = empty-cut | ( NAME | frame-ref | CUT-CAPABILITY ), { NAME | frame-ref | CU
 operand = NAME | WORD-LITERAL ;
 bank-operand = NAME | DECIMAL-WORD ;
 primitive = system-op | library-op | "views", NAME, view-program ;
-system-op = ( "set" | "ctz" | "alloc" | "grow" ), NAME, operand
+system-op = ( "set" | "ctz" | "owner.new" | "owner.grow" ), NAME, operand
           | ( "add" | "sub" | "mul" | "and" | "or" | "xor" | "shl" | "shr" ), NAME, operand, operand
           | ( "eq" | "lt" | "le" ), operand, operand
-          | "load", NAME, NAME, operand
-          | "store", NAME, operand, operand
+          | "owner.load", NAME, NAME, operand
+          | "owner.store", NAME, operand, operand
           | "copy", NAME, bank-operand, NAME, bank-operand, bank-operand
           | ( "move" | "restore" ), NAME, NAME
           | ( "release" | "clear" ), NAME
@@ -896,10 +896,10 @@ live inputs, loans and owners. If the caller declares a slot named
 | `add/sub/mul/and/or/xor/shl/shr dst a b` | Read word operands and write the corresponding wrapping/bitwise result |
 | `ctz dst value` | Write the trailing-zero count, including 64 for zero |
 | `eq/lt/le a b` | Select success when the comparison is true, failure otherwise |
-| `alloc dst length` | Acquire an owner on success; refusal keeps the destination vacant |
-| `grow owner length` | Extend with zero words under the admitted size/allocation policy; refusal keeps the original owner |
-| `load dst owner index` | Read an in-bounds word; failure does not replace the old destination |
-| `store owner index value` | Write an in-bounds word; bounds failure keeps the allocation owned |
+| `owner.new dst length` | Acquire an owner. Refusal leaves the destination vacant. |
+| `owner.grow owner length` | Extend the owner with zero words under the size and allocation policy. Refusal preserves the original owner. |
+| `owner.load dst owner index` | Read a word. An out-of-bounds index leaves the destination unchanged. |
+| `owner.store owner index value` | Write a word. An out-of-bounds index preserves the owner and its contents. |
 | `copy dst d src s count` | Copy checked ranges with overlap permitted; invalid ranges take failure without changing the owners |
 | `move src dst` | Transfer a nonvacant value to a vacant destination |
 | `release owner` | Consume the owner and record release; duplicate release is rejected |
@@ -2366,13 +2366,13 @@ storage-reference-op = "borrow.place", place, storage-view, { NAME }
                      | "ref.load", place, place, storage-word
                      | ( "cell.new" | "cell.take" | "cell.from_buffer" | "cell.borrow" ), place, place
                      | "cell.borrow", place, place, storage-word ;
-storage-byte-op = ( "alloc" | "grow" | "owner.new" | "owner.grow" ), place, storage-word
+storage-byte-op = ( "owner.new" | "owner.grow" ), place, storage-word
                 | "owner.from", place, { storage-word }
                 | ( "owner.len" | "span.len" ), place, place
                 | "bytes.len", place, storage-view
-                | ( "load" | "owner.load" | "span.load" ), place, place, storage-word
+                | ( "owner.load" | "span.load" ), place, place, storage-word
                 | "bytes.load", place, storage-view, storage-word
-                | ( "store" | "owner.store" | "bytes.store" ), place, storage-word, storage-word
+                | ( "owner.store" | "bytes.store" ), place, storage-word, storage-word
                 | "span.open", place, place, storage-word, storage-word
                 | "bytes.window", place, storage-view, storage-word, storage-word
                 | "bytes.window",
@@ -2392,7 +2392,7 @@ storage-array-op = ( "view.open" | "view.int_bytes" | "slice.open" ), place, pla
                  | "slice.table", place, place, { place }
                  | ( "view.read" | "array.get" | "slice.get" ), place, place, storage-word
                  | ( "view.write" | "array.exchange" | "prefix.exchange" | "slice.exchange" ), place, storage-word, place
-                 | ( "slice.find_byte" | "slice.rfind_byte" | "slice.equal" | "slice.eq_words" ), place, place, place
+                 | ( "slice.find_byte" | "slice.rfind_byte" | "slice.equal" ), place, place, place
                  | "slice.swap", place, storage-word, storage-word
                  | "slice.reverse", place ;
 storage-buffer-op = ( "buffer.init" | "buffer.reserve" | "buffer.shrink_to" ), place, storage-word
@@ -2529,7 +2529,7 @@ follows the selected descriptor through its whole loan before the outer cut.
 <a id="shared-word-slice-equality"></a>
 #### Comparing two shared word slices
 
-`slice.equal out left right` accepts two `slice<T>` operands of the same integer type, including signed and bounded integers. For a generic element, the procedure infers `integer(T)` and passes that requirement to its callers. The operation writes 1 to the word destination if the lengths and all corresponding elements agree, otherwise 0. Empty slices compare equal. The inputs may overlap. The operation preserves both loans, their storage and allocator state. Editing the lender still requires ending its loans. `slice.eq_words` requires `T = word` and uses the same operation.
+`slice.equal out left right` accepts two `slice<T>` operands of the same integer type, including signed and bounded integers. For a generic element, the procedure infers `integer(T)` and passes that requirement to its callers. The operation writes 1 to the word destination if the lengths and all corresponding elements agree, otherwise 0. Empty slices compare equal. The inputs may overlap. The operation preserves both loans, their storage and allocator state. Editing the lender still requires ending its loans.
 
 Each admitted integer has a unique representation. Native equality compares exactly the initialized elements and skips the memory read for empty or unequal lengths. This rule excludes floating-point values, pointers and record padding. [Overlapping slices](../bench/utf8-mutate/word_equal.vive) · [Typed fields](../tests/integration/packages/record-client.vive)
 

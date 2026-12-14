@@ -2003,6 +2003,11 @@ Core checks which results are live on success and refusal. For example, after `i
 
 In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. After evaluating the operands, the caller checks the requested windows. An expression or window failure takes the caller's current failure continuation. It preserves explicit edits and offered places, and releases fresh disposable owners. A call test or named refusal branch handles only an entered callee. This rule applies to result calls, `invoke` and `match try`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
+Use `owner.grow(data, n)?` to extend an owner with zero words.
+Write a word with `owner.store(data, i, value)?` and read it with
+`owner.load(value, data, i)?`. A refused load preserves the destination.
+A refused store or growth preserves the owner and its contents.
+
 In value position, `owner.new(n)?` allocates `n` zero words.
 `owner.from(a, b)?` allocates one word per argument. Arguments evaluate
 left to right before allocation. Each word keeps the value read at its
@@ -7011,6 +7016,8 @@ an integer requirement checked at each specialization. A fixed array or a shared
 lends its full extent. An existing slice keeps its current interval.
 The comparison ends only the loans it opened. A fresh destination of
 `slice.open` infers the element type from its parent.
+The statement `slice.equal(out, left, right)` writes a word result of
+1 for equal slices and 0 otherwise, including when the elements are words.
 [Core slice equality](../../core/spec/SPEC.md#vc-007)
 
 Byte ranges compare by length and by the value of every byte. Each

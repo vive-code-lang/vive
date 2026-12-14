@@ -118,14 +118,14 @@ def referenceOps : Section where
 
 def byteOps : Section where
   group := .byte
-  first := family "alloc" ["grow","owner.new","owner.grow"] [.place,.word]
+  first := family "owner.new" ["owner.grow"] [.place,.word]
   more := [
     family "owner.from" [] [.place] (some .word),
     family "owner.len" ["span.len"] [.place,.place],
     family "bytes.len" [] [.place,.view],
-    family "load" ["owner.load","span.load"] [.place,.place,.word],
+    family "owner.load" ["span.load"] [.place,.place,.word],
     family "bytes.load" [] [.place,.view,.word],
-    family "store" ["owner.store","bytes.store"] [.place,.word,.word],
+    family "owner.store" ["bytes.store"] [.place,.word,.word],
     family "span.open" [] [.place,.place,.word,.word],
     family "bytes.window" [] [.place,.view,.word,.word],
     family "bytes.window" [] [.place,.view,.word,.word,.word,.word,.word],
@@ -147,7 +147,7 @@ def arrayOps : Section where
     family "slice.table" [] [.place,.place] (some .place),
     family "view.read" ["array.get","slice.get"] [.place,.place,.word],
     family "view.write" ["array.exchange","prefix.exchange","slice.exchange"] [.place,.word,.place],
-    family "slice.find_byte" ["slice.rfind_byte","slice.equal","slice.eq_words"] [.place,.place,.place],
+    family "slice.find_byte" ["slice.rfind_byte","slice.equal"] [.place,.place,.place],
     family "slice.swap" [] [.place,.word,.word],
     family "slice.reverse" [] [.place]]
 

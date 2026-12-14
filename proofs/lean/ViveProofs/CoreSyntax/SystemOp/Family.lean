@@ -15,11 +15,11 @@ structure Family where
 
 def Family.verbs (f : Family) := f.first :: f.tail
 
-def updates : Family := ⟨"set",["ctz","alloc","grow"],[.name,.value]⟩
+def updates : Family := ⟨"set",["ctz","owner.new","owner.grow"],[.name,.value]⟩
 def arithmetic : Family := ⟨"add",binaries.tail,[.name,.value,.value]⟩
 def tests : Family := ⟨"eq",comparisons.tail,[.value,.value]⟩
-def loads : Family := ⟨"load",[],[.name,.name,.value]⟩
-def stores : Family := ⟨"store",[],[.name,.value,.value]⟩
+def loads : Family := ⟨"owner.load",[],[.name,.name,.value]⟩
+def stores : Family := ⟨"owner.store",[],[.name,.value,.value]⟩
 def copies : Family := ⟨"copy",[],[.name,.decimal,.name,.decimal,.decimal]⟩
 def pairs : Family := ⟨"move",["restore"],[.name,.name]⟩
 def singles : Family := ⟨"release",["clear"],[.name]⟩

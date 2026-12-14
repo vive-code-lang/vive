@@ -19,11 +19,11 @@ def resolveByteOp (d : OperandScope) (words : List String) : Result Op := do
     unless slot.ty.octetCarrier == .mutbytes do throw (typeMismatch slot (.bytesOf true slot.ty.packedFormat?))
     pure j
   match words with
-  | ["alloc", a, b] | ["owner.new", a, b] => return .alloc (← d.typed a .owner) (← w b)
-  | ["grow", a, b] | ["owner.grow", a, b] => return .reserve (← d.typed a .owner) (← w b)
+  | ["owner.new", a, b] => return .alloc (← d.typed a .owner) (← w b)
+  | ["owner.grow", a, b] => return .reserve (← d.typed a .owner) (← w b)
   | "owner.from" :: target :: values => return .fromWords (← d.typed target .owner) (← values.mapM w)
-  | ["store", a, b, c] | ["owner.store", a, b, c] => return .store (← d.typed a .owner) (← w b) (← w c)
-  | ["load", a, b, c] | ["owner.load", a, b, c] => return .load (← dst a) (← d.typed b .owner) (← w c)
+  | ["owner.store", a, b, c] => return .store (← d.typed a .owner) (← w b) (← w c)
+  | ["owner.load", a, b, c] => return .load (← dst a) (← d.typed b .owner) (← w c)
   | ["owner.len", a, b] => return .len (← dst a) (← d.typed b .owner)
   | "bytes.window" :: name :: parent :: start :: count :: args =>
     let result ← byteView name

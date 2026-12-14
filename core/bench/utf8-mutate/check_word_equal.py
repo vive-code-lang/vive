@@ -52,7 +52,7 @@ def qualify(issuer, out):
     assert ref == f'{ref_rows} checked word comparisons', ref
     bad = {}
     for name, entry, diagnostic in [
-        ('word-equal-float','float_words','expected slice<word>, found slice<f32>'),
+        ('word-equal-float','float_words','slice.equal requires slices of the same integer type'),
         ('word-equal-loan','mutate_after_comparison',"'data' has a live read span or reference"),
     ]:
         path = HERE/(name+'.vive')

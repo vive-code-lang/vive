@@ -6,7 +6,7 @@ places: word
 # Compare all initialized words in two shared views, including nested or
 # overlapping views of one buffer. Different lengths compare unequal.
 pub fn slice_equal_words(data other:word[]) -> same
-  slice.eq_words same data other
+  slice.equal same data other
 
 # Specialize the two answers without copying a key or traversing the window twice.
 fragment FirstKey place data place needle place found static search

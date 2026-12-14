@@ -36,9 +36,8 @@ def Catalog.hostTypes (c : Catalog) : List String → List (String × String)
 def owners (args : List String) : List String :=
   match args with
   | op :: slot :: _ => match op with
-    | "alloc" | "grow" | "release" | "store" | "views" | "owner.new" | "owner.grow"
-    | "owner.from" | "owner.store" => [slot]
-    | "load" | "owner.load" | "owner.len" => (args[2]?).toList
+    | "release" | "views" | "owner.new" | "owner.grow" | "owner.from" | "owner.store" => [slot]
+    | "owner.load" | "owner.len" => (args[2]?).toList
     | "copy" => slot :: (args[3]?).toList
     | _ => []
   | _ => []

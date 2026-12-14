@@ -32,7 +32,7 @@ namespace map
       group *%= 2
       tmp *%= 2
     tmp = group *% 18
-    alloc data tmp ?
+    owner.new data tmp ?
     mask = group -% 1
     saved_value = saved_hash = lanes = scan = count = ctrl = tmp = bits = tag = shift = pos = group = hash = value = key = 0
 
@@ -96,7 +96,7 @@ namespace map
     static max_mask := (1 << 56) - 1
     guard mask < max_mask
     tmp = (mask + 1) * 36
-    alloc old tmp ?
+    owner.new old tmp ?
     saved_hash, saved_value = hash, value
     mask = mask * 2 + 1
     on fail

@@ -288,7 +288,7 @@ def referenceQuery (op : String) := op == "ref.cmp" || op == "ref.eq" || op == "
 def octetSearch (op : String) := op == "slice.find_byte" || op == "slice.rfind_byte"
 
 def sliceQuery (op : String) :=
-  octetSearch op || op == "slice.read" || op == "slice.len" || op == "slice.equal" || op == "slice.eq_words"
+  octetSearch op || op == "slice.read" || op == "slice.len" || op == "slice.equal"
 
 /-- Number of implicit word destinations in the logical operation spelling. -/
 def wordResults : String → Nat

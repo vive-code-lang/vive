@@ -31,9 +31,8 @@ theorem ground_iff : (name,ty) ∈ (catalog ms).hostTypes args ↔ Ground ms nam
 def Owner (args : List String) (name : String) :=
   match args with
   | op :: slot :: _ => match op with
-    | "alloc" | "grow" | "release" | "store" | "views" | "owner.new" | "owner.grow"
-    | "owner.from" | "owner.store" => slot = name
-    | "load" | "owner.load" | "owner.len" => args[2]? = some name
+    | "release" | "views" | "owner.new" | "owner.grow" | "owner.from" | "owner.store" => slot = name
+    | "owner.load" | "owner.len" => args[2]? = some name
     | "copy" => slot = name ∨ args[3]? = some name
     | _ => False
   | _ => False
