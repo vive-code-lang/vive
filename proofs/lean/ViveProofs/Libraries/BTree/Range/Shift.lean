@@ -12,17 +12,18 @@ open Traversal
 namespace Shift
 
 def code (advance : String) : List Instr :=
-  [.step (.cmp .eq (.reg 3) (.reg 4)) 6 1,
-   .step (.borrow 6 0 ⟨true,[0]⟩) 2 2,
-   .step (.cmp .eq (.reg 5) (.lit 0)) 3 4,
-   .step (.call advance [] [6, 1, 5, 3] []) 9 9,
-   .step (.call advance [] [6, 2, 5, 4] []) 10 10,
+  [.step (.cmp .eq (.reg 3) (.reg 4)) 1 4,
+   .step (.set 3 (.lit 0)) 2 2,
+   .step (.set 4 (.lit 0)) 3 3,
    .ret true,
-   .step (.set 3 (.lit 0)) 7 7,
-   .step (.set 4 (.lit 0)) 8 8,
+   .step (.borrow 6 0 ⟨true,[0]⟩) 5 5,
+   .step (.cmp .eq (.reg 5) (.lit 0)) 6 8,
+   .step (.call advance [] [6, 1, 5, 3] []) 10 10,
+   .jump 9,
+   .step (.call advance [] [6, 2, 5, 4] []) 11 11,
    .ret true,
-   .step (.endLoans [6]) 5 5,
-   .step (.endLoans [6]) 5 5]
+   .step (.endLoans [6]) 7 7,
+   .step (.endLoans [6]) 9 9]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   advance : Target p
@@ -30,7 +31,7 @@ structure Layout (p : Checked) (q : CheckedProc) where
   callee : Side.Layout p advance.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let a ← target p q 3
+  let a ← target p q 6
   return ⟨a,(← body? q (code a.name) 1).down,← Side.inspect p a.proc⟩
 
 def args (v : Arena) (x : Interval) (s : Paths) (b : Bool) :=
@@ -68,7 +69,7 @@ variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m : Memory} {v : Are
 include g ok live_
 
 private theorem proceed (lt : x.lo+1 < x.hi) :
-    At p pol q 7 1 m (bank v x s b) (result v x s b m) := by
+    At p pol q 7 4 m (bank v x s b) (result v x s b m) := by
   let y := x.next b
   have avail := (more x live_ b).2 lt
   have ready := (ok.side live_ b).ready
@@ -86,23 +87,23 @@ private theorem proceed (lt : x.lo+1 < x.hi) :
     · intro h; unfold Interval.length at h; omega
   have finished : result v x s b m true (args v y next b) m := ⟨next,rfl,rfl,rfl,worked,effect⟩
   have keep := untouched (v:=v) live_ lt b
-  refine At.borrow (g.body.site 1) v.table rfl ?_
+  refine At.borrow (g.body.site 4) v.table rfl ?_
   cases b
   · change ticket v (x.next false) true = _ at keep
-    refine At.zero (g.body.site 2) 0 rfl (fun _ => ?_) (fun no => (no rfl).elim)
-    refine At.call g.advance (g.body.site 3) (fun u => (u.set 1 (some t.value)).set 3 (reg (ticket v y false))) run_ rfl
+    refine At.zero (g.body.site 5) 0 rfl (fun _ => ?_) (fun no => (no rfl).elim)
+    refine At.call g.advance (g.body.site 6) (fun u => (u.set 1 (some t.value)).set 3 (reg (ticket v y false))) run_ rfl
       (restore_pair rfl) ?_
-    refine At.clear (g.body.site 9) 6 rfl ?_
-    refine At.finish (g.body.site 5) (args v y next false) ?_ finished
+    refine At.clear (g.body.site 10) 6 rfl (At.jump (g.body.site 7) ?_)
+    refine At.finish (g.body.site 9) (args v y next false) ?_ finished
     unfold args y
     rw [keep]
     rfl
   · change ticket v (x.next true) false = _ at keep
-    refine At.zero (g.body.site 2) 1 rfl (fun no => (by contradiction)) (fun _ => ?_)
-    refine At.call g.advance (g.body.site 4) (fun u => (u.set 2 (some t.value)).set 4 (reg (ticket v y true))) run_ rfl
+    refine At.zero (g.body.site 5) 1 rfl (fun no => (by contradiction)) (fun _ => ?_)
+    refine At.call g.advance (g.body.site 8) (fun u => (u.set 2 (some t.value)).set 4 (reg (ticket v y true))) run_ rfl
       (restore_pair rfl) ?_
-    refine At.clear (g.body.site 10) 6 rfl ?_
-    refine At.finish (g.body.site 5) (args v y next true) ?_ finished
+    refine At.clear (g.body.site 11) 6 rfl ?_
+    refine At.finish (g.body.site 9) (args v y next true) ?_ finished
     unfold args y
     rw [keep]
     rfl
@@ -118,8 +119,8 @@ theorem worker : ∃ cost out, Returns p pol cost (Machine.frame q (args v x s b
       have eq := meet.1 same
       have end_ : ¬(x.next b).live := by rw [more x live_ b]; omega
       have z : ∀ d, ticket v (x.next b) d = 0 := fun d => by simp [ticket,Interval.pick,end_]
-      refine At.set (g.body.site 6) 0 rfl (At.set (g.body.site 7) 0 rfl ?_)
-      refine At.finish (g.body.site 8) (args v (x.next b) s b) ?_ ⟨s,rfl,rfl,rfl,ok.done_ end_ s,.unchanged s⟩
+      refine At.set (g.body.site 1) 0 rfl (At.set (g.body.site 2) 0 rfl ?_)
+      refine At.finish (g.body.site 3) (args v (x.next b) s b) ?_ ⟨s,rfl,rfl,rfl,ok.done_ end_ s,.unchanged s⟩
       unfold args
       rw [z,z]
       rfl

@@ -24,15 +24,14 @@ abbrev useful (x : Interval) := decide x.live
 namespace Step
 
 def code (get step : String) : List Instr :=
-  [.step (.unpack 1 [4, 5, 6, 7]) 1 1,
-   .step (.cmp .eq (.reg 6) (.lit 0)) 8 2,
-   .step (.select .eq 8 (.reg 2) (.lit 0) (.reg 6) (.reg 7)) 3 3,
-   .step (.call get [] [0, 8, 3] []) 4 8,
-   .step (.call step [] [0, 4, 5, 6, 7, 2] []) 5 7,
-   .step (.pack 1 [4, 5, 6, 7]) 6 6,
+  [.step (.unpack 1 [5, 6, 7, 8]) 1 1,
+   .step (.select .eq 4 (.reg 2) (.lit 0) (.reg 7) (.reg 8)) 2 2,
+   .step (.call get [] [0, 4, 3] []) 3 7,
+   .step (.call step [] [0, 5, 6, 7, 8, 2] []) 4 6,
+   .step (.pack 1 [5, 6, 7, 8]) 5 5,
    .ret true,
-   .step (.drop 3) 8 8,
-   .step (.pack 1 [4, 5, 6, 7]) 9 9,
+   .step (.drop 3) 7 7,
+   .step (.pack 1 [5, 6, 7, 8]) 8 8,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
@@ -43,8 +42,8 @@ structure Layout (p : Checked) (q : CheckedProc) where
   shift : Shift.Layout p step.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let a ← target p q 3
-  let b ← target p q 4
+  let a ← target p q 2
+  let b ← target p q 3
   return ⟨a,b,(← body? q (code a.name b.name) 5).down,(← body? a.proc Handle.code 2).down,← Shift.inspect p b.proc⟩
 
 def args (v : Arena) (x : Interval) (s : Paths) (back : Bool) (val : Option Value) :=
@@ -52,50 +51,44 @@ def args (v : Arena) (x : Interval) (s : Paths) (back : Bool) (val : Option Valu
 
 def bank (v : Arena) (d : Bool) := (Bank.empty.set 0 (ref v.object)).put 2 (dir d)
 def slots (v : Arena) (x : Interval) (s : Paths) (u : Bank) :=
-  (((u.set 4 (some s.front.value)).set 5 (some s.back.value)).set 6 (reg (ticket v x false))).set 7 (reg (ticket v x true))
+  (((u.set 5 (some s.front.value)).set 6 (some s.back.value)).set 7 (reg (ticket v x false))).set 8 (reg (ticket v x true))
 
 theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     ∃ cost out, Returns p pol cost (Machine.frame q (args v x s b none)) m (useful x)
       (args v (x.next b) out b (pair v x b)) m ∧ Ready v (x.next b) out ∧ Shift.Update s out x b := by
   let init := bank v b
   let start := init.set 1 (some (image v x s))
-  let open_ := slots v x s init
-  by_cases h : x.live
-  · let i := x.rank b
-    let t := ticket v x b
-    let y := x.next b
-    let val := ref (v.pair i)
-    have nz : ticket v x false ≠ 0 := by rw [ticket_eq h]; simp [handle]
-    obtain ⟨_,got⟩ := Handle.worker (p:=p) (m:=m) (pol:=pol) g.reader (inside (back:=b) ok.upper h)
-    unfold Handle.args at got
-    rw [←ticket_eq h] at got
-    obtain ⟨_,out,step,held,changed⟩ := Shift.worker (m:=m) (pol:=pol) g.shift ok h b
-    have ran : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m true (args v y out b val) m := by
-      apply Produces.returns
-      refine Produces.start g.body (n:=9) (s:=start) ?_ rfl
-      refine At.advance (g.body.site 0) (ok:=true) (t:=open_) (after:=m) rfl ?_
-      refine testZero (g.body.site 1) (ticket_fits ok.upper false) rfl (fun z => (nz z).elim) (fun _ => ?_)
-      refine At.write (g.body.site 2) 8 t.toUInt64 (by cases b <;> rfl) ?_
-      refine At.call g.get (g.body.site 3) (·.set 3 val) got rfl (restore_set rfl) ?_
-      refine At.call g.step (g.body.site 4) (slots v y out) step rfl
-        (restore_four rfl) ?_
-      let final_ := ((init.set 1 (some (image v y out))).set 3 val).set 8 (reg t)
-      refine At.advance (g.body.site 5) (ok:=true) (t:=final_) (after:=m) rfl ?_
-      exact At.finish (g.body.site 6) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
-    obtain ⟨cost,run_⟩ := ran
-    refine ⟨cost,out,?_,held,changed⟩
-    simpa [useful,h,pair,Interval.pick,binding,val,ref] using run_
-  · have zero_ : (ticket v x false).toUInt64 = 0 := by simp [ticket,Interval.pick,h]
-    have ran : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m false (args v x s b none) m := by
-      apply Produces.returns
-      refine Produces.start g.body (n:=9) (s:=start) ?_ rfl
-      refine At.advance (g.body.site 0) (ok:=true) (t:=open_) (after:=m) rfl ?_
-      refine At.zero (g.body.site 1) _ rfl (fun _ => ?_) (fun no => (no zero_).elim)
-      refine At.advance (g.body.site 8) (ok:=true) (t:=start) (after:=m) rfl ?_
-      exact At.finish (g.body.site 9) (args v x s b none) rfl ⟨rfl,rfl,rfl⟩
-    obtain ⟨cost,run_⟩ := ran
-    rw [show x.next b = x by simp [Interval.next,h]]
-    exact ⟨cost,s,by simpa [useful,h,pair,Interval.pick,binding] using run_,ok,.unchanged s⟩
+  let t := ticket v x b
+  let y := x.next b
+  let post : Post := fun hit vals mem => ∃ out, hit = useful x ∧ vals = args v y out b (pair v x b) ∧
+    mem = m ∧ Ready v y out ∧ Shift.Update s out x b
+  have ran : Produces p pol (Machine.frame q (args v x s b none)) m post := by
+    refine Produces.start g.body (n:=9) (s:=start) ?_ rfl
+    refine At.advance (g.body.site 0) (ok:=true) (t:=slots v x s init) (after:=m) rfl ?_
+    refine At.write (g.body.site 1) 4 t.toUInt64 (by cases b <;> rfl) ?_
+    by_cases h : x.live
+    · let val := ref (v.pair (x.rank b))
+      obtain ⟨_,got⟩ := Handle.worker (p:=p) (m:=m) (pol:=pol) g.reader (inside (back:=b) ok.upper h)
+      unfold Handle.args at got
+      rw [←ticket_eq h] at got
+      obtain ⟨_,out,step,held,changed⟩ := Shift.worker (m:=m) (pol:=pol) g.shift ok h b
+      refine At.call g.get (g.body.site 2) (·.set 3 val) got rfl (restore_set rfl) ?_
+      refine At.call g.step (g.body.site 3) (slots v y out) step rfl (restore_four rfl) ?_
+      let final_ := ((init.set 1 (some (image v y out))).set 3 val).set 4 (reg t)
+      refine At.advance (g.body.site 4) (ok:=true) (t:=final_) (after:=m) rfl ?_
+      refine At.finish (g.body.site 5) (args v y out b val) rfl ⟨out,by simp [useful,h],?_,rfl,held,changed⟩
+      simp [pair,Interval.pick,h,binding,val,ref]
+    · have zero_ : t = 0 := by simp [t,ticket,Interval.pick,h]
+      have same : y = x := by simp [y,Interval.next,h]
+      obtain ⟨_,miss⟩ := Handle.empty (p:=p) (pol:=pol) (m:=m) v g.reader
+      rw [zero_]
+      refine At.call g.get (g.body.site 2) id miss rfl (restore_keep rfl) ?_
+      refine At.advance (g.body.site 7) (ok:=true) (t:=start.put 4 0) (after:=m) rfl ?_
+      refine At.finish (g.body.site 8) (args v x s b none) rfl ?_
+      refine ⟨s,by simp [useful,h],?_,rfl,same.symm ▸ ok,.unchanged s⟩
+      simp [same,pair,Interval.pick,h,binding]
+  obtain ⟨cost,_,_,_,run_,out,rfl,rfl,rfl,rest⟩ := ran
+  exact ⟨cost,out,run_,rest⟩
 
 end Step
 

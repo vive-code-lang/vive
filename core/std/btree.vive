@@ -720,12 +720,10 @@ namespace tree
   fn side_next edit nodes:&owner edit side, reverse edit handle
     with edit side as ..
       slot := 0
-      invoke advance .. else empty
-      handle = slot +% 1
-      goto ready
-      empty:
-      handle = 0
-      ready:
+      if try invoke advance(..)
+        handle = slot +% 1
+      else
+        handle = 0
 
   fn nodes<K,V> ..Reader -> nodes:&owner, root
     nodes = &tree.nodes
@@ -911,31 +909,20 @@ static for (kind, value) in [(first, 0), (last, 1)]
 
 namespace tree
   fn range_shift<K,V> ..Reader edit front back:TreeSide edit first last, reverse
-    let nodes:&owner
-    if first != last
-      nodes = &tree.nodes
-      if reverse == 0
-        invoke side_next nodes front reverse first -> ready, bad_side
-      invoke side_next nodes back reverse last -> ready, bad_side
-      ready:
+    if first == last
+      last = first = 0
       return
-    last = first = 0
-    return
-    bad_side:
-    fail
+    nodes := &tree.nodes
+    if reverse == 0
+      invoke side_next nodes front reverse first ?
+    else
+      invoke side_next nodes back reverse last ?
 
-  fn range_step<K,V> ..Reader edit range, reverse -> pair
-    with edit range as ..
-      guard first != 0 else absent
-      select:
-      select.nz handle reverse last first
-      invoke handle .. else absent
-      invoke range_shift .. else bad_pair
-      return
-      bad_pair:
-      drop(pair)
-      absent:
-      fail
+  fn range_step<K,V> ..Reader edit range(..), reverse -> pair
+    select.nz next reverse last first
+    # Lookup rejects a zero handle before either path moves.
+    using on fail pair = handle(tree, next)?
+    range_shift .. ?
 
 static for step reverse in IterSteps
   pub fn btree_range_{step}<K,V> ..Reader edit range -> pair
