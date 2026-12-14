@@ -109,6 +109,12 @@ For entries with explicit settlement duties, consume the iterator and settle or 
 
 ## Storage and costs
 
+A traversal uses two words per active level. At a leaf they track the next
+and last positions in its run of entry indices. A scan can then advance
+without rereading the node count or checking for children at each step.
+The [traversal proof](../../proofs/lean/ViveProofs/Libraries/BTree/Traversal/Advance/Worker.lean)
+relates each step to its rank in the ordered tree.
+
 A node holds up to nine entry indices and ten child indices. Each non-root node has at least four entries, and all leaves have the same depth. Insertion splits full nodes before descent. Removal borrows from a sibling or merges children before descent, then contracts an empty root. Balancing moves indices. Arena growth can relocate typed key and value slots while preserving their contents. Separate free lists recycle nodes and vacant slots.
 
 A lookup or single-entry edit visits O(log n) nodes. Growing an arena costs O(n) on that insertion, with geometric growth over successive insertions. Seeking and scanning k entries costs O(log n + k) node visits and O(log n) scratch words. Structural comparison also depends on key size.

@@ -13,8 +13,8 @@ structure Tape where
   path : Indices
   used : Nat
 
-def Tape.push (s : Tape) (addr pos : Nat) :=
-  Tape.mk ((s.path.write s.used addr).write (s.used+1) pos) (s.used+2)
+def Tape.push (s : Tape) (t : Node v a l h) (r : UInt64) (i : Nat) :=
+  Tape.mk ((s.path.write s.used (frameHead t r)).write (s.used+1) (frameKey t i)) (s.used+2)
 
 structure Region where
   v : Arena
@@ -46,23 +46,24 @@ theorem Ready.height (x : g.Ready s k) : s.used < UInt64.size :=
 
 theorem Ready.push (t : Node g.v a l h) (links : Links t z) (x : g.Ready s (g.rest l h))
     (room : g.space s z) (pos : i < t.count) :
-    g.Ready (s.push a i) (g.at_ (t.rank i)) ∧ g.Changed s (s.push a i) := by
+    g.Ready (s.push t g.r i) (g.at_ (t.rank i)) ∧ g.Changed s (s.push t g.r i) := by
   let d := s.used
   let before := s.path
-  let first := before.write d a
-  let next := first.write (d+1) i
+  let first := before.write d (frameHead t g.r)
+  let next := first.write (d+1) (frameKey t i)
+  obtain ⟨head,key⟩ := frameFits t g.r pos
   have ht := links.positive t
   have low := x.stack.index.1
   have top : d+1 < g.cap := by unfold space at room; omega
   have here := Nat.lt_of_lt_of_le top x.length
   have older : Stack g.v g.r g.floor g.cap next.map s.used (g.rest l h) := x.stack.agree fun j _ low =>
     (first.kept (by omega)).trans (before.kept (by omega))
-  have addr : next.map d = a := (first.kept (by omega)).trans (before.at_write (by exact Nat.lt_trans (by omega) here)
-    (Nat.lt_trans t.base g.v.words))
-  have spot : next.map (d+1) = i := first.at_write (by simp only [first,Indices.size_write]; exact here)
-    (Nat.lt_trans pos (Nat.lt_of_le_of_lt t.width (by decide)))
-  have changed : g.Changed s (s.push a i) := by
-    apply Indices.Changed.trans (Indices.Changed.write (lo:=g.floor) (hi:=g.cap) (i:=d) (v:=a) ⟨low,by omega⟩)
+  have addr : next.map d = frameHead t g.r :=
+    (first.kept (by omega)).trans (before.at_write (by exact Nat.lt_trans (by omega) here) head)
+  have spot : next.map (d+1) = frameKey t i :=
+    first.at_write (by simp only [first,Indices.size_write]; exact here) key
+  have changed : g.Changed s (s.push t g.r i) := by
+    apply Indices.Changed.trans (Indices.Changed.write (lo:=g.floor) (hi:=g.cap) (i:=d) (v:=frameHead t g.r) ⟨low,by omega⟩)
     exact Indices.Changed.write ⟨by omega,top⟩
   refine ⟨⟨?_,?_,.frame t links older room addr spot pos⟩,changed⟩
   · rw [changed.size]; exact x.fits

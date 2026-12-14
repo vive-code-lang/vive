@@ -16,13 +16,29 @@ inductive Links (t : Node v a l h) : Nat → Prop where
 
 theorem Links.positive (t : Node v a l h) (x : Links t height) : 0 < height := by cases x <;> omega
 
+/-- The internal positions 0 through 8 are disjoint from the offsets
+    of a leaf's last and next indices, both increased by nine. -/
+def frameHead (t : Node v a l h) (r : UInt64) :=
+  if t.child 0 = 0 then if r = 0 then a+9+t.count else a+10 else a
+
+def frameKey (t : Node v a l h) (i : Nat) :=
+  if t.child 0 = 0 then a+10+i else i
+
+theorem frameFits (t : Node v a l h) (r : UInt64) (active : i < t.count) :
+    frameHead t r < UInt64.size ∧ frameKey t i < UInt64.size := by
+  have := t.width
+  have := t.size
+  have := v.words
+  unfold frameHead frameKey
+  split <;> (try split) <;> omega
+
 /-- Each frame covers the rest of one node starting at its next
     separator. The older frames continue exactly at that node's
     outer boundary. Spare space covers all its descendants. -/
 inductive Stack (v : Arena) (r : UInt64) (floor cap : Nat) (path : Nat → Nat) : Nat → Nat → Prop where
   | empty (room : floor ≤ cap) : Stack v r floor cap path floor (limit v r)
   | frame (t : Node v a l h) (links : Links t height) (older : Stack v r floor cap path d (rest r l h))
-      (space : d+2*height ≤ cap) (node : path d = a) (pos : path (d+1) = i) (active : i < t.count) :
+      (space : d+2*height ≤ cap) (node : path d = frameHead t r) (pos : path (d+1) = frameKey t i) (active : i < t.count) :
       Stack v r floor cap path (d+2) (at_ r (t.rank i))
 
 namespace Stack

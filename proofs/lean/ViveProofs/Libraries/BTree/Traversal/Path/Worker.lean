@@ -17,21 +17,21 @@ variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m : Memory} {n a l h
 include b fit
 
 private theorem node (t : Node v a l h) (empty : t.count = 0 → l = h)
-    (go : ∀ w, w + z*2 = n → t.count ≠ 0 → ∀ s, PC p pol q m v n 8 (state v (t.child 0) (w+2) s)) :
+    (go : ∀ w, w + z*2 = n → t.count ≠ 0 → ∀ s, PC p pol q m v n 2 (state v (t.child 0) (w+2) s)) :
     Scan p pol q m v n a l h z := by
   intro w width s
   refine v.load (b.site 3) t.base t.header rfl rfl ?_
   refine testZero (b.site 4) (Nat.lt_of_le_of_lt t.width (by decide)) rfl ?_ ?_
   · intro z
     have eq : w = n := by simpa [depthWords,empty z] using width
-    exact At.rebase (acquire b v fit eq) rfl
+    exact At.jump (b.site 5) (At.rebase (acquire b v fit eq) rfl)
   · intro nz
     have pos := t.inside 0 (Nat.pos_of_ne_zero nz)
     have exact_ : w+z*2=n := by simpa [depthWords,show l < h by omega] using width
-    refine At.bin (b.site 5) (add w 2) rfl ?_
-    refine At.bin (b.site 6) (add a 10) rfl ?_
-    refine v.load (b.site 7) (t.links (Nat.zero_le _)) (show v.cell _ = t.child 0 from rfl) rfl rfl ?_
-    exact At.rebase (go w exact_ nz) rfl
+    refine At.bin (b.site 6) (add w 2) rfl ?_
+    refine At.bin (b.site 7) (add a 10) rfl ?_
+    refine v.load (b.site 8) (t.links (Nat.zero_le _)) (show v.cell _ = t.child 0 from rfl) rfl rfl ?_
+    exact At.jump (b.site 9) (At.rebase (go w exact_ nz) rfl)
 
 private theorem scan (tree : Tree v a l h z) : Scan p pol q m v n a l h z := by
   induction tree with
@@ -40,7 +40,7 @@ private theorem scan (tree : Tree v a l h z) : Scan p pol q m v n a l h z := by
     · intro z; simpa [Node.left,Node.right,z] using empty 0 (Nat.zero_le _)
     intro w width _ s
     rw [marker]
-    refine At.zero (b.site 8) 0 rfl (fun _ => ?_) (by simp)
+    refine At.zero (b.site 2) 0 rfl (fun _ => ?_) (by simp)
     exact At.rebase (acquire b v fit width) rfl
   | branch t live full kids ih =>
     have low := Nat.zero_le t.count
@@ -48,7 +48,7 @@ private theorem scan (tree : Tree v a l h z) : Scan p pol q m v n a l h z := by
     have bound := curr.filled (Nat.lt_of_lt_of_le (by decide) (full 0 low))
     apply node b v fit t (by omega)
     intro w width _ s
-    refine testZero (b.site 8) (show t.child 0 < UInt64.size from v.nodes.sized _) rfl (fun eq => (curr.nonzero eq).elim) (fun _ => ?_)
+    refine testZero (b.site 2) (show t.child 0 < UInt64.size from v.nodes.sized _) rfl (fun eq => (curr.nonzero eq).elim) (fun _ => ?_)
     exact ih 0 low (w+2) (by simp only [depthWords,if_pos bound]; omega) s
 
 omit fit in

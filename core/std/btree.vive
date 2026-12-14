@@ -520,45 +520,44 @@ pub opaque record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth reverse:w
 pub opaque record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word read key:K
 
 namespace tree
+  arithmetic wrapping
   fn path edit nodes:&owner root -> path
-    let count
-    let node words:word
-    node, words = root, 0
-    guard root != 0 else allocate
-    repeat
-      ref.load count nodes node ?
-      guard count != 0 else allocate
-      words +%= 2
-      at := node +% 10
-      ref.load node nodes at ?
-    until node == 0
-    allocate:
+    node, words := root, 0
+    while node != 0
+      count := nodes[node]?
+      if count == 0 break
+      words += 2
+      node = nodes[node + 10]?
     owner.new path words ?
 
-  fn push_path edit path depth, node pos
-    static for field in [node, pos]
+  # Internal frames hold the node and a relative position from 0 through 8.
+  # Leaf frames hold the last and next offsets in their run of entry indices.
+  # Adding nine to both offsets keeps them distinct from relative positions.
+  fn push_path edit path depth, node count child reverse pos
+    last, here := node, pos
+    if child == 0
+      first := node + 10
+      last = node + 9 + count
+      select.nz last reverse first last
+      here += first
+    static for field in [last, here]
       path[depth] = field
-      depth +%= 1
+      depth++
 
-  # Push the spine at the requested end. Each frame is the next entry to visit.
   fn spine edit nodes:&owner edit path depth, start reverse
-    let count
     node := start
-    level:
-    guard node != 0 else done
-    ref.load count nodes node ?
-    guard count != 0 else done
-    pos := count -% 1
-    select.nz pos reverse pos 0
-    push_path .. ?
-    at := node +% 10
-    ref.load node nodes at ?
-    guard node != 0 else done
-    guard reverse != 0 else level
-    at +%= count
-    ref.load node nodes at ?
-    goto level
-    done:
+    while node != 0
+      count := nodes[node]?
+      if count == 0 return
+      at := node + 10
+      child := nodes[at]?
+      pos := count - 1
+      select.nz pos reverse pos 0
+      push_path .. ?
+      if child == 0 return
+      node = child
+      if reverse != 0
+        node = nodes[at + count]?
 
   fn cursor_end<K,V> take tree, reverse -> cur ! tree
     let nodes links path, entries, root top_node free_node top free
@@ -595,8 +594,11 @@ namespace tree
     depth, node, pos, slot = 0, root, 0, 0
     guard node != 0 else ready
     scan:
-    invoke scan .. slot else candidate
     on fail goto clear
+    count = nodes[node]?
+    at := node + 10
+    child = nodes[at]?
+    invoke scan .. slot else candidate
     if exclusive == 0
       push_path .. ?
       goto ready
@@ -609,15 +611,11 @@ namespace tree
       candidate_pos = pos - 1
       push_path .. candidate_pos ?
       goto descend
-    owner.load count nodes node ?
     guard pos < count else descend
     push_path .. ?
     descend:
-    at := node + 10
-    owner.load child nodes at ?
     guard child != 0 else ready
-    at += pos
-    owner.load node nodes at ?
+    node = nodes[at + pos]?
     goto scan
     ready:
     drop(needle)
@@ -650,36 +648,35 @@ namespace btree_cursor
 namespace tree
   arithmetic wrapping
   fn advance edit nodes:&owner edit path depth, reverse edit slot
-    let at node pos edge count child
-    on fail goto empty
     guard depth != 0
-    depth -= 2
-    node = path[depth]?
-    at = depth + 1
-    pos = path[at]?
-    at = node + 1
-    at += pos
-    ref.load slot nodes at ?
+    frame := depth - 2
+    next := depth - 1
+    node := path[frame]?
+    pos := path[next]?
+    # A leaf frame ends when its two encoded offsets meet.
+    if pos >= 9
+      slot = nodes[pos - 9]?
+      if pos == node
+        depth = frame
+      else if reverse == 0
+        path[next] = pos + 1
+      else
+        path[next] = pos - 1
+      return
+    slot = nodes[node + 1 + pos]?
     if reverse == 0
       pos++
-      edge = pos
-      ref.load count nodes node ?
-      guard pos < count -> keep, descend
-    edge = pos
-    guard pos != 0 else descend
-    pos--
-    keep:
-    push_path .. ?
-    descend:
-    at = node + 10
-    ref.load child nodes at ?
-    if child != 0
-      at += edge
-      ref.load child nodes at ?
-      spine .. child reverse ?
-    return
-    empty:
-    fail
+      count := nodes[node]?
+      if pos < count
+        path[next] = pos
+      else
+        depth = frame
+    else if pos != 0
+      path[next] = pos - 1
+    else
+      depth = frame
+    child := nodes[node + 10 + pos]?
+    spine .. child reverse ?
 
 namespace btree
   arithmetic wrapping
@@ -970,7 +967,7 @@ namespace tree
     fail
 
   fn side_bound<K,V> ..Reader edit query, strict reverse -> side, handle
-    let nodes:&owner, entries:&slots<KeyValue<K,V>>, pair:&KeyValue<K,V>, node count, path
+    let nodes:&owner, entries:&slots<KeyValue<K,V>>, pair:&KeyValue<K,V>, node count child, path
     invoke nodes .. node ?
     invoke path nodes node path else bad_nodes
     entries = &tree.entries
@@ -980,7 +977,9 @@ namespace tree
     let base pos at previous:word
     repeat
       on fail goto bad_path
-      ref.load count nodes node ?
+      count = nodes[node]?
+      children := node +% 10
+      child = nodes[children]?
       base = node +% 1
       pos = 0
       scan:
@@ -1006,11 +1005,8 @@ namespace tree
       previous = pos -% 1
       push_path .. previous ?
       descend:
-      at = node +% 10
-      ref.load node nodes at ?
-      guard node != 0 else ready
-      at +%= pos
-      ref.load node nodes at ?
+      guard child != 0 else ready
+      node = nodes[children +% pos]?
     until node == 0
     ready:
     pack side ..

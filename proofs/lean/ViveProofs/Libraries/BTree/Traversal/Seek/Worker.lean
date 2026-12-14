@@ -28,7 +28,7 @@ private theorem publish : End p pol q mem x orig k (answer x k pol (needed v z) 
     rw [pos.same.size]
     exact pos.ready
   obtain ⟨_,out,done,advanced,eq⟩ := Side.worker (pol:=pol) (m:=mem) w.run_.step v s x.reverse k 0 ready
-  let mid := (((base x u).set 11 none).set 12 none).set 4 (some s.value)
+  let mid := (((base x u).set 12 none).set 13 none).set 4 (some s.value)
   refine At.advance (w.body.site 35) (ok:=true) (t:=mid) (after:=mem) rfl ?_
   refine At.set (w.body.site 36) 0 rfl ?_
   refine At.call w.run_.side (w.body.site 37) (fun b => (b.set 4 (some out.value)).set 5 (reg (handleAt v x.reverse k)))
@@ -63,14 +63,14 @@ theorem worker : ∃ fuel out mem, Returns p pol fuel (Machine.frame q (args x k
     obtain ⟨_,read⟩ := Nodes.worker (p:=p) (pol:=pol) (m:=m) w.alloc.fields v
     obtain ⟨_,path,mem,get,claim⟩ := Path.worker (p:=p) (pol:=pol) (m:=m) w.alloc.allocate v tree
     let s := public_ x Bank.empty
-    have header : args x k none ++ Array.replicate 12 none = packed 18 s := by
-      apply initialSlots (n:=6) (args x k none) s rfl _ 12
+    have header : args x k none ++ Array.replicate 15 none = packed 21 s := by
+      apply initialSlots (n:=6) (args x k none) s rfl _ 15
       intro i le
       simp [s,public_,Bank.set,Bank.put,Bank.empty,show 0≠i by omega,show 1≠i by omega,show 2≠i by omega,show 3≠i by omega]
-    refine Produces.start w.body (n:=18) (s:=s) ?_ header
+    refine Produces.start w.body (n:=21) (s:=s) ?_ header
     refine At.call w.alloc.nodes (w.body.site 0) (fun u => (u.set 6 (ref v.table)).set 9 (reg v.root)) read rfl
       (restore_pair rfl) ?_
-    refine At.call w.alloc.path (w.body.site 1) (·.set 11 (path.bind Indices.slot)) get rfl
+    refine At.call w.alloc.path (w.body.site 1) (·.set 12 (path.bind Indices.slot)) get rfl
       (restore_set rfl) ?_
     cases path with
     | none =>

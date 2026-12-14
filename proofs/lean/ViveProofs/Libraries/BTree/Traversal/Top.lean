@@ -11,6 +11,8 @@ open Resident.Stable (Indices)
 
 def Tape.pop (s : Tape) := Tape.mk s.path (s.used-2)
 
+def Tape.move (s : Tape) (i : Nat) : Tape := ⟨s.path.write (s.used-1) i,s.used⟩
+
 structure Top (g : Region) (s : Tape) where
   addr : Nat
   lo : Nat
@@ -20,8 +22,8 @@ structure Top (g : Region) (s : Tape) where
   node : Node g.v addr lo hi
   links : Links node height
   used : 2 ≤ s.used
-  head : s.path.map s.pop.used = addr
-  key : s.path.map (s.pop.used+1) = pos
+  head : s.path.map s.pop.used = frameHead node g.r
+  key : s.path.map (s.pop.used+1) = frameKey node pos
   live : pos < node.count
   ready : g.Ready s.pop (g.rest lo hi)
   space : g.space s.pop height
@@ -72,7 +74,31 @@ structure Pending (out : Tape) : Prop where
   space : g.space out (x.height-1)
   edit : g.Changed s out
 
-theorem push (more : x.cont) : x.Pending (s.pop.push x.addr x.following) := by
+private theorem writeBack (p : Indices) (j : Nat) (inside : j < p.size) :
+    p.write j (p.map j) = p := by
+  have same : Resident.Stable.put p.table j (p.map j) = p.table := by
+    have low : j < p.table.size := inside
+    apply Array.ext_getElem?
+    intro i
+    by_cases at_ : j = i
+    · subst i
+      simp [Resident.Stable.put,Indices.map,Resident.Stable.index,low]
+    · exact Resident.Stable.outside_put at_
+  simp [Indices.write,same]
+
+/-- Keeping the top frame only writes its new second word. -/
+private theorem replace :
+    s.pop.push x.node g.r x.following = s.move (frameKey x.node x.following) := by
+  have room := x.enough
+  have used := x.used
+  unfold Tape.push Tape.move
+  change Tape.mk ((s.path.write s.pop.used _).write _ _) _ = _
+  rw [←x.head,writeBack s.path s.pop.used (by omega)]
+  simp only [Tape.pop]
+  rw [show s.used-2+1 = s.used-1 by omega,show s.used-2+2 = s.used by omega]
+
+theorem keep (more : x.cont) : x.Pending (s.move (frameKey x.node x.following)) := by
+  rw [←x.replace]
   obtain ⟨ok,changed⟩ := x.ready.push x.node x.links x.space (next_low x.node g.r x.live more)
   have size := x.space
   have z := x.links.positive x.node

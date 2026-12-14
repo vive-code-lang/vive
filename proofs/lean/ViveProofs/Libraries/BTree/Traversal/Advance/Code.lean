@@ -12,94 +12,95 @@ open Resident.Stable (Indices)
 
 namespace Advance
 
-def code (push descend : String) : List Instr :=
-  [.step (.cmp .eq (.reg 2) (.lit 0)) 24 1,
-   .step (.bin .sub 2 (.reg 2) (.lit 2)) 2 2,
-   .step (.load 6 1 (.reg 2)) 3 24,
-   .step (.bin .add 5 (.reg 2) (.lit 1)) 4 4,
-   .step (.load 7 1 (.reg 5)) 5 24,
-   .step (.bin .add 5 (.reg 6) (.lit 1)) 6 6,
-   .step (.bin .add 5 (.reg 5) (.reg 7)) 7 7,
-   .step (.load 4 0 (.reg 5)) 8 24,
-   .step (.cmp .eq (.reg 3) (.lit 0)) 9 13,
-   .step (.bin .add 7 (.reg 7) (.lit 1)) 10 10,
-   .step (.set 8 (.reg 7)) 11 11,
-   .step (.load 9 0 (.reg 6)) 12 24,
-   .step (.cmp .lt (.reg 7) (.reg 9)) 16 17,
-   .step (.set 8 (.reg 7)) 14 14,
-   .step (.cmp .eq (.reg 7) (.lit 0)) 17 15,
-   .step (.bin .sub 7 (.reg 7) (.lit 1)) 16 16,
-   .step (.call push [] [1, 2, 6, 7] []) 17 24,
-   .step (.bin .add 5 (.reg 6) (.lit 10)) 18 18,
-   .step (.load 10 0 (.reg 5)) 19 24,
-   .step (.cmp .eq (.reg 10) (.lit 0)) 23 20,
-   .step (.bin .add 5 (.reg 5) (.reg 8)) 21 21,
-   .step (.load 10 0 (.reg 5)) 22 24,
-   .step (.call descend [] [0, 1, 2, 10, 3] []) 23 24,
+def code (descend : String) : List Instr :=
+  [.step (.cmp .eq (.reg 2) (.lit 0)) 1 2,
+   .ret false,
+   .step (.bin .sub 5 (.reg 2) (.lit 2)) 3 3,
+   .step (.bin .sub 6 (.reg 2) (.lit 1)) 4 4,
+   .step (.load 7 1 (.reg 5)) 5 1,
+   .step (.load 8 1 (.reg 6)) 6 1,
+   .step (.cmp .le (.lit 9) (.reg 8)) 7 19,
+   .step (.bin .sub 9 (.reg 8) (.lit 9)) 8 8,
+   .step (.load 4 0 (.reg 9)) 9 1,
+   .step (.cmp .eq (.reg 8) (.reg 7)) 10 12,
+   .step (.set 2 (.reg 5)) 11 11,
+   .jump 18,
+   .step (.cmp .eq (.reg 3) (.lit 0)) 13 16,
+   .step (.bin .add 10 (.reg 8) (.lit 1)) 14 14,
+   .step (.store 1 (.reg 6) (.reg 10)) 15 1,
+   .jump 18,
+   .step (.bin .sub 11 (.reg 8) (.lit 1)) 17 17,
+   .step (.store 1 (.reg 6) (.reg 11)) 18 1,
    .ret true,
-   .ret false]
+   .step (.bin .add 12 (.reg 7) (.lit 1)) 20 20,
+   .step (.bin .add 13 (.reg 12) (.reg 8)) 21 21,
+   .step (.load 4 0 (.reg 13)) 22 1,
+   .step (.cmp .eq (.reg 3) (.lit 0)) 23 30,
+   .step (.bin .add 8 (.reg 8) (.lit 1)) 24 24,
+   .step (.load 14 0 (.reg 7)) 25 1,
+   .step (.cmp .lt (.reg 8) (.reg 14)) 26 28,
+   .step (.store 1 (.reg 6) (.reg 8)) 27 1,
+   .jump 29,
+   .step (.set 2 (.reg 5)) 29 29,
+   .jump 35,
+   .step (.cmp .eq (.reg 8) (.lit 0)) 34 31,
+   .step (.bin .sub 15 (.reg 8) (.lit 1)) 32 32,
+   .step (.store 1 (.reg 6) (.reg 15)) 33 1,
+   .jump 35,
+   .step (.set 2 (.reg 5)) 35 35,
+   .step (.bin .add 17 (.reg 7) (.lit 10)) 36 36,
+   .step (.bin .add 18 (.reg 17) (.reg 8)) 37 37,
+   .step (.load 16 0 (.reg 18)) 38 1,
+   .step (.call descend [] [0, 1, 2, 16, 3] []) 39 1,
+   .ret true]
 
 structure Layout (p : Checked) (q : CheckedProc) where
-  push : Target p
   descend : Target p
-  body : Body q (code push.name descend.name) 6
-  place : Body push.proc Push.code 0
+  body : Body q (code descend.name) 14
   next_ : Spine.Layout p descend.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let a ← target p q 16
-  let b ← target p q 22
-  return ⟨a,b,(← body? q (code a.name b.name) 6).down,(← body? a.proc Push.code 0).down,← Spine.inspect p b.proc⟩
+  let t ← target p q 38
+  return ⟨t,(← body? q (code t.name) 14).down,← Spine.inspect p t.proc⟩
 
 def args (g : Region) (s : Tape) (k : Option Value) := #[ref g.v.table,s.path.slot,reg s.used,word g.r,k]
 def base (g : Region) (s : Tape) (k : Option Value) (u : Bank) :=
   ((((u.set 0 (ref g.v.table)).set 1 s.path.slot).set 2 (reg s.used)).put 3 g.r).set 4 k
 
+def state (x : Top g s) (a i : Nat) (u : Bank) :=
+  let b := ((base g s (reg x.slot) u).set 5 (reg s.pop.used)).set 6 (reg (s.used-1))
+  (b.set 7 (reg a)).set 8 (reg i)
+
 def going (x : Top g s) (t : Tape) (u : Bank) :=
-  ((base g t (reg x.slot) u).set 6 (reg x.addr)).set 8 (reg x.child)
-def pending (x : Top g s) (u : Bank) := (going x s.pop u).set 7 (reg x.following)
-def state (x : Top g s) (u : Bank) :=
-  ((base g s.pop (reg x.slot) u).set 6 (reg x.addr)).set 7 (reg x.pos)
+  ((base g t (reg x.slot) u).set 7 (reg x.addr)).set 8 (reg x.child)
 
 def result (g : Region) (s : Tape) (i : Nat) (m : Memory) : Post := fun ok fields after =>
   ∃ out, ok = true ∧ fields = args g out (reg (g.v.slot i)) ∧ after = m ∧ g.Ready out (g.past i) ∧ g.Changed s out
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (x : Top g s) (m : Memory) (pc : Nat) (u : Bank) :=
-  At p pol q 11 pc m u (result g s x.rank m)
+  At p pol q 19 pc m u (result g s x.rank m)
 
 variable {p : Checked} {pol : RunPolicy} {q : CheckedProc} {m : Memory}
   (w : Layout p q) {g : Region} {s : Tape} (x : Top g s)
 
 include w
 
-private theorem done (t : Tape) (ok : g.Ready t x.post) (edit : g.Changed s t) (u : Bank) :
-    PC p pol q x m 23 (base g t (reg x.slot) u) :=
-  At.finish (w.body.site 23) (args g t (reg x.slot)) rfl ⟨t,rfl,rfl,rfl,ok,edit⟩
+theorem finish (leaf : x.node.child 0 = 0) (t : Tape) (post : x.Pending t) (u : Bank) :
+    PC p pol q x m 18 (base g t (reg x.slot) u) :=
+  At.finish (w.body.site 18) (args g t (reg x.slot)) rfl
+    ⟨t,rfl,rfl,rfl,show g.Ready t x.post from x.finish leaf ▸ post.ready,post.edit⟩
 
-theorem descend (t : Tape) (post : x.Pending t) (u : Bank) : PC p pol q x m 17 (going x t u) := by
-  let ptr := x.addr+10
-  have one : ptr < g.v.nodes.size := x.node.links (Nat.zero_le _)
-  have first : g.v.cell ptr = x.node.child 0 := rfl
-  refine At.bin (w.body.site 17) (add x.addr 10) rfl ?_
-  refine g.v.load (w.body.site 18) one first rfl rfl ?_
-  refine testZero (w.body.site 19) (show x.node.child 0 < UInt64.size from g.v.nodes.sized _) rfl ?_ ?_
-  · intro end_
-    exact At.rebase (done w x t (x.finish end_ ▸ post.ready) post.edit) rfl
-  · intro active
-    let child := x.node.child x.child
-    obtain ⟨_,out,ran,ready,edit⟩ := Spine.worker (m:=m) (pol:=pol) w.next_ g t (.inl (x.descend active)) post.ready (fun _ => post.space)
-    refine At.bin (w.body.site 20) (add ptr x.child) rfl ?_
-    refine g.v.load (w.body.site 21) (x.node.links x.limit_) (show g.v.cell _ = child from rfl) rfl rfl ?_
-    refine At.call w.descend (w.body.site 22) (fun u => (u.set 1 out.path.slot).set 2 (reg out.used)) ran rfl
-      (restore_pair rfl) ?_
-    exact At.rebase (done w x out (x.nextRank ▸ ready) (post.edit.trans edit)) rfl
-
-theorem push (keep : x.cont) (u : Bank) : PC p pol q x m 16 (pending x u) := by
-  let t := s.pop.push x.addr x.following
-  obtain ⟨_,ran⟩ := Push.worker (m:=m) (pol:=pol) (p:=p) w.place s.pop x.addr x.following x.ready.fits x.enough
-  refine At.call w.push (w.body.site 16) (fun u => (u.set 1 t.path.slot).set 2 (reg t.used)) ran rfl
+theorem descend (branch : x.node.child 0 ≠ 0) (t : Tape) (post : x.Pending t) (u : Bank) :
+    PC p pol q x m 35 (going x t u) := by
+  obtain ⟨_,out,ran,ready,edit⟩ := Spine.worker (m:=m) (pol:=pol) w.next_ g t (.inl (x.descend branch))
+    post.ready (fun _ => post.space)
+  refine At.bin (w.body.site 35) (add x.addr 10) rfl ?_
+  refine At.bin (w.body.site 36) (add (x.addr+10) x.child) rfl ?_
+  refine g.v.load (w.body.site 37) (x.node.links x.limit_) (show g.v.cell _ = x.node.child x.child from rfl) rfl rfl ?_
+  refine At.call w.descend (w.body.site 38) (fun u => (u.set 1 out.path.slot).set 2 (reg out.used)) ran rfl
     (restore_pair rfl) ?_
-  exact At.rebase (descend w x t (x.push keep)) rfl
+  exact At.finish (w.body.site 39) (args g out (reg x.slot)) rfl
+    ⟨out,rfl,rfl,rfl,show g.Ready out x.post from x.nextRank ▸ ready,post.edit.trans edit⟩
 
 end Advance
 
