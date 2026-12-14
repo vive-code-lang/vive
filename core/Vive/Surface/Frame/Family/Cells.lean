@@ -272,11 +272,12 @@ def cellSite (s : Cursor) (stop : Nat) (value : String) : CellSite :=
   let place? := match first.role with
     | .privateWord key => if first.text == value then some key else none
     | _ => none
+  let receiver? := if let .catalog place cell _ := first.role then some (place,cell) else none
   let inherited := match first.role with
-    | .indexed keys => keys
+    | .indexed keys | .catalog _ _ keys => keys
     | _ => []
   let indices := if stop ≤ s.pos+1 then inherited else inherited ++ indexSites s stop
-  {toSite := first.toSite, place?, indices? := if indices.isEmpty then none else some indices}
+  {toSite := first.toSite, place?, receiver?, indices? := if indices.isEmpty then none else some indices}
 
 def locatedValue : Parse (String × CellSite) := do
   let start ← get

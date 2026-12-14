@@ -107,7 +107,7 @@ def copy (env : Std.HashMap String String) (ts : Array Token) (i : Nat) (t : Tok
 def locatedCopy (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
     (ts : Array Token) (i : Nat) (t : Token) :=
   if Frame.RowBinding.literal sources (envAt env ts i) ts i t then t
-  else Frame.RowBinding.locate sites (envAt env ts i) t (copy env ts i t)
+  else Frame.RowBinding.selected sites (envAt env ts i) ts i t (copy env ts i t)
 
 /-- Row substitution preserves implicit operand punctuation and its site. -/
 theorem delimiter_fixed (delim : t.isDelimiter) :
@@ -126,10 +126,33 @@ private theorem keeps (w : Token) : (Frame.RowBinding.locate sites env key w).te
   dsimp only
   repeat' first | split | rfl
 
+/-- A bare private key adopts the selected catalog name. -/
+theorem bare_catalog (role : t.role = .spelling name) (bare : name.front ≠ '`')
+    (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false)
+    (supply : substitution (envAt env ts i) t.text = value) (changed : t.text ≠ value) :
+    (locatedCopy sources sites env ts i t).tagName = value := by
+  simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,bare,changed,Id.run]
+  unfold Frame.RowBinding.locate
+  dsimp only
+  simp only [Option.elim]
+  repeat' first | split | rfl
+
+/-- The catalog uses the author's site and the place uses the selected cell. -/
+theorem protected_catalog (role : t.role = .spelling name) (quoted : name.front = '`')
+    (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false)
+    (supply : substitution (envAt env ts i) t.text = value) (changed : t.text ≠ value)
+    (catalog : Frame.RowBinding.catalogOperand ts i value) :
+    let got := locatedCopy sources sites env ts i t
+    let chosen := Frame.RowBinding.locate sites (envAt env ts i) t {t with text := value, role := .ordinary}
+    got.operandName.text = name ∧ got.toSite = t.toSite ∧ got.receiverKey.text = chosen.placeKey.text ∧
+      got.receiverKey.role = .rowPlace name chosen.toSite := by
+  simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,quoted,changed,catalog,
+    Token.receiverKey,Token.operandName,Token.privateSpelling?,Id.run]
+
 /-- A binding for the whole generated name replaces its remaining private parts. -/
 theorem completed_name (role : t.role = .composed holes) (key : (envAt env ts i)[t.text]? = some value) :
     (locatedCopy sources sites env ts i t).text = value := by
-  simp [locatedCopy,Frame.RowBinding.literal,Token.isDelimiter,role,copy,key,keeps]
+  simp [locatedCopy,Frame.RowBinding.literal,Token.isDelimiter,Id.run,Frame.RowBinding.selected,role,copy,key,keeps]
 
 /-- The complete inner key also supplies the source site of its selected cell. -/
 theorem completed_site (sites : Frame.RowSites) (role : t.role = .composed holes)
@@ -144,7 +167,7 @@ theorem completed_site (sites : Frame.RowSites) (role : t.role = .composed holes
     unfold Frame.RowBinding.firstKey
     rw [role]
     split <;> simp_all
-  simp [locatedCopy,Frame.RowBinding.literal,Token.isDelimiter,role,copy,key,Frame.RowBinding.locate,
+  simp [locatedCopy,Frame.RowBinding.literal,Token.isDelimiter,Frame.RowBinding.selected,role,copy,key,Frame.RowBinding.locate,
     whole,filled,name,bare,at_,Id.run]
 
 /-- Only a binding for the invocation's private key can replace an operand. -/
@@ -152,7 +175,7 @@ theorem private_operand (role : t.role = .privateWord key)
     (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false) :
     (locatedCopy sources sites env ts i t).text = (envAt env ts i).getD key t.text := by
   simp only [locatedCopy,role,bound,Bool.false_eq_true,↓reduceIte,keeps,copy,Std.HashMap.getD_eq_getD_getElem?]
-  cases (envAt env ts i)[key]? <;> rfl
+  cases (envAt env ts i)[key]? <;> simp [Id.run,Frame.RowBinding.selected,role,keeps]
 
 /-- A selected operand also resolves to the selected physical place. -/
 theorem private_place (role : t.role = .privateWord key) :
@@ -170,14 +193,14 @@ theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key)
       got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn := by
   have filled := Std.HashMap.isEmpty_eq_false_iff_exists_contains_eq_true.mpr
     ⟨key,show sites.contains key by simp [Std.HashMap.contains_eq_isSome_getElem?,at_]⟩
-  cases private_ : cell.place? <;> cases keys : cell.indices? <;>
-    simp [locatedCopy,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.firstKey,filled,
-      bare,operand,at_,private_,keys,Token.placeKey,Id.run]
+  cases private_ : cell.place? <;> cases keys : cell.indices? <;> cases selected : cell.receiver? <;>
+    simp [locatedCopy,Frame.RowBinding.selected,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.firstKey,filled,
+      bare,operand,at_,private_,keys,selected,Token.placeKey,Id.run]
 
 private theorem copied_name (role : t.role = .ordinary)
     (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false) :
     (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text := by
-  simp [locatedCopy,role,bound,keeps,copy]
+  simp [locatedCopy,Id.run,Frame.RowBinding.selected,role,bound,keeps,copy]
 
 /-- An interpolation asks for the cell explicitly in every position. -/
 theorem explicit_name (role : t.role = .ordinary) (hole : t.text.contains '{') :
@@ -243,7 +266,10 @@ private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSite
     by_cases skip : Frame.RowBinding.unbound (envAt env ts i) ts[i]
     · have same := unbound_copy sites skip
       rw [here] at same
-      simp [locatedCopy,skip,same]
+      have role := skip
+      simp only [Frame.RowBinding.unbound,Bool.and_eq_true,beq_iff_eq] at role
+      have plain : (copy env ts i ts[i]).role = .ordinary := by simp [copy,role.1.1.1]
+      simp [locatedCopy,skip,Id.run,Frame.RowBinding.selected,plain,same]
     · simp [locatedCopy,skip]
   · rename_i end_
     rw [List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt end_),List.append_nil]

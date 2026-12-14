@@ -210,7 +210,14 @@ private theorem initializerResult (books path site) (h : Plain ts) :
   · split <;> first | trivial | exact Result.syntaxError _ _
   unfold Frame.StaticWord.computed
   split
-  · apply (namedResult _ _ _ (h.part _ _)).bind
+  · rename_i family operand found
+    have plain : Plain operand := by
+      have raw : Plain (Frame.selectOperands ts) := Clean.plain (Template.Selector.operands h.clean)
+      obtain ⟨_,_,_,c,_,slice⟩ := nameOf_iff.mp found
+      split at slice
+      · rw [slice]; exact raw.part _ _
+      · rw [slice.2]; exact raw.part _ _
+    apply (namedResult _ _ _ plain).bind
     intro n _
     apply (located _).bind
     intro g _

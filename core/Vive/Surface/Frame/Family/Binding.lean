@@ -219,8 +219,42 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) :
   let role := if braced && name != t.text then t.role else
     match origin.place? with
     | some key => .privateWord key
-    | none => origin.indices?.elim t.role TokenRole.indexed
+    | none => match origin.receiver? with
+      | some (place,cell) => .catalog place cell (origin.indices?.getD [])
+      | none => origin.indices?.elim t.role TokenRole.indexed
   return {t with role,sourceLine := origin.sourceLine,sourceColumn := origin.sourceColumn}
+
+/-- A qualifier may be grouped with any of its fields. -/
+private def catalogSuffix (ts : Array Token) (i groups : Nat) (property field : Bool) : Bool :=
+  if h : i < ts.size then
+    match ts[i].text with
+    | "::" => true
+    | "." => property && ts[i+1]?.any (·.text == "len") || catalogSuffix ts (i+2) groups property true
+    | ")" => groups > 0 && catalogSuffix ts (i+1) (groups-1) property field
+    | "[" => property && field
+    | _ => false
+  else false
+termination_by ts.size-i
+
+/-- Byte literals and indexed places retain their own properties. -/
+def catalogOperand (ts : Array Token) (i : Nat) (value : String) :=
+  let groups := Logical.Calls.through i (fun n => ts[i-1-n]!.text == "(") 0
+  let first := i-groups
+  let query := first > 0 && (ts[first-1]!.text == "as" ||
+    (groups > 0 && (ts[first-1]!.operandName.text matches "nameof" | "maskof")))
+  query || catalogSuffix ts (i+1) groups (!Core.ByteLiterals.quoted value && !value.contains '[') false
+
+/-- A replaced private key no longer names the catalog. Backticks let
+    a declaration reader keep the literal and a place reader take the cell. -/
+@[inline] def selected (sites : RowSites) (env : Substitution.Bindings) (ts : Array Token)
+    (i : Nat) (source value : Token) : Token := Id.run do
+  if let .spelling key := value.role then
+    if source.text != value.text then
+      let chosen := locate sites env source {value with role := .ordinary}
+      if key.front == '`' && catalogOperand ts i value.text then
+        return {source with text := key, role := .catalog chosen.placeKey.text chosen.toSite []}
+      return chosen
+  return locate sites env source value
 
 /-- An ordinary token with no binding cannot acquire a cell site.
     Ranges and interpolated names can still refer to other keys. -/
@@ -234,7 +268,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let t := ts[i]
     let next := step ts outer stack i t
     let emitted := if unbound next.1 t || literal sources next.1 ts i t then t
-      else locate sites next.1 t (token next.1 t)
+      else selected sites next.1 ts i t (token next.1 t)
     walk ts outer (i+1) next.2 (out.push emitted) sites sources
   else out
 termination_by ts.size-i

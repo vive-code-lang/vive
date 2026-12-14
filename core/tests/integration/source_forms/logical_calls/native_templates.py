@@ -1433,11 +1433,26 @@ pub fn caller() -> size total width:word
   Blue 9
 pub static table Sizes
   small 3, large 5
+pub codes Shade = Pale Dark Extra Warm
+pub fragment Inspect(syntax source, syntax expected)
+  static for Color in [source]
+    static tag := nameof(Color, 1)
+    static count := Color.len
+    static literal := (`Color`).len
+    guard count == expected && literal == 2
+    guard maskof(Color {tag}) == 2
+    static for width in [`Color`.width[1]]
+      guard Color::{tag} == 1 && width == 9
+pub fragment Extent(syntax sequence)
+  static for Color in [sequence]
+    static for size in [`Color`.len]
+      guard size == 1 && `Color`::Blue.width == 9
 """)
         fn = self.export("""import palette as p
 codes Order columns tag:u8<p.Color> bits:u8<p.Color.mask>
   First Blue Red
   Second Red Blue
+codes Color = First Last Extra
 codes root = Total=8
 static for name n in `root`
   fn name():word => n
@@ -1449,6 +1464,12 @@ family Mirror(root, field)
       key=n
 instantiate Mirror(`p`, `Sizes`)
 fragment Verify()
+  static for p in [Color]
+    guard (`p`.Color).len == 2
+  static cap := u8(5)
+  rows:Pair[1] := [.(3, 5)]
+  static for entry in [rows[0]]
+    guard word(`entry`.large) == `cap`.bits
   totals:word[1] := [Counts::Total]
   static for root in [totals]
     static for _ n in `root`
@@ -1462,6 +1483,10 @@ pub fn caller(i:word) -> widths lengths flags:word
   static for key n in p.Sizes
     total += n
   expand Verify()
+  expand p.Inspect(Color, 3)
+  expand p.Inspect(p.Shade, 4)
+  items:word[1] := [8]
+  expand p.Extent(items)
   guard total == Total()?
   guard total == Counts::small + Counts::large
   static w := p.Color::Blue.width

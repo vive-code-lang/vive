@@ -58,6 +58,17 @@ private theorem located (sites env key t) : Located t (Frame.RowBinding.locate s
     | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
     | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
+private theorem selected (sites env ts i) (src : Located a key) (val : Located a t) :
+    Located a (Frame.RowBinding.selected sites env ts i key t) := by
+  have clear : Located t {t with role := .ordinary} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  unfold Frame.RowBinding.selected
+  dsimp only
+  repeat' first
+    | split
+    | exact val.trans (located ..)
+    | exact (val.trans clear).trans (located ..)
+    | exact src.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+
 private theorem composed (env t parts) : (Frame.RowBinding.composed env t parts).constructorName = none := by
   have fresh (pending : Frame.LocalMarks) (text : String) :
       ({t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse}).constructorName = none := by
@@ -75,7 +86,7 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
   unfold Template.locatedCopy
   split
   · exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
-  refine Located.trans ?_ (located ..)
+  refine selected _ _ _ _ ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ ?_
   unfold Template.copy
   dsimp only
   repeat' first | split | exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.sub_le _ _,.inr rfl⟩

@@ -47,6 +47,7 @@ def storagePlace? (src : Expr) : Option Token := do
 
 def catalogName? (src : Expr) : Option Token := do
   let (root,fields) ← src.namedSelector?
+  let root := root.unquoted
   guard (Identifier.valid root.text true)
   return {root with text := ".".intercalate (root.text :: fields)}
 

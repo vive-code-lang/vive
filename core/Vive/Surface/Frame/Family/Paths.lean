@@ -69,6 +69,10 @@ def Selector.plain (t : Token) : List Token :=
 def selectorParts (t : Token) : List Token :=
   match t.role with
   | .indexed keys => Selector.origins (Selector.parts {t with role := .ordinary} t.text .ordinary 0 []) keys
+  | .catalog _ _ keys =>
+    match Selector.parts {t with role := .ordinary} t.text .ordinary 0 [] with
+    | [] => []
+    | root :: tail => {root with role := t.role} :: Selector.origins tail keys
   | _ => Selector.plain t
 
 private def selected (ts : Array Token) :=

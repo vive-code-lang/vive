@@ -182,7 +182,8 @@ def workerInput (s : Callables) (inputs : StatementInputs) (name : String) :=
 /-- A literal in a statement fragment cannot name an unrelated caller place. -/
 def freeInput? (s : Callables) (t : Token) : Option String := do
   guard (!privateName t.text && !(t.role matches .forwarded))
-  let inputs ← s.fragment? t.toSite
+  let site := if let .rowPlace _ cell := t.role then cell else t.toSite
+  let inputs ← s.fragment? site
   let root := t.text.takeWhile (· != '.')
   guard (!s.workerInput inputs root)
   return root

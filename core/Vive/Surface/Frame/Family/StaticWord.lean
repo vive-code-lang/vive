@@ -559,17 +559,18 @@ def atLine (scope : Scope) (path : String) (tokens : Array Token) (site : Site) 
   return (← named scope path (tokens.extract start stop) site,stop)
 
 /-- A whole `nameof` initializer supplies a code member's spelling. -/
-def nameOf? (ts : Array Token) : Option (Token × Nat) := do
+def nameOf? (ts : Array Token) : Option (Token × Array Token) := do
   guard (ts[0]?.any (·.operandName.text == "nameof") && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
+  let ts := selectOperands ts
   let (family,c) ← (Pass.finish reference {path := "",tokens := ts,pos := 2}).toOption
   let comma := ts[c.pos]?.any (·.text == ",")
   guard (comma || !Template.adjacent ts (c.pos-1))
-  return (family,if comma then c.pos+1 else c.pos)
+  return (family,ts.extract (if comma then c.pos+1 else c.pos) (ts.size-1))
 
 def computed (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
     Except String String := do
-  let some (family,start) := nameOf? ts | return (← named scope path ts site).spelling scope
-  let n := (← named scope path (ts.extract start (ts.size-1)) site).number
+  let some (family,operand) := nameOf? ts | return (← named scope path ts site).spelling scope
+  let n := (← named scope path operand site).number
   let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError fun msg => (site,msg))
   let some g := codes.groupAt? family | failAt path family.toSite "S_SYNTAX" (Codes.unknownFamily family.text)
   let some spelling := g.spelling? (toString n)

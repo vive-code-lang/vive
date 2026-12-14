@@ -68,7 +68,7 @@ def Parser.assignmentOp : Parse (Option Token) := do
 def Parser.rangeSource : Parse Expr := do
   let root ← take
   let c ← get
-  let mut source := c.placeExpr root.placeKey.unquoted
+  let mut source := c.placeExpr root.receiverKey.unquoted
   while ← accept "." do source := selectedField c.values? source (← identifier).unquoted
   return source
 

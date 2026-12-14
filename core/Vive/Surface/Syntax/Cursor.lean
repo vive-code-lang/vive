@@ -57,6 +57,13 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
   | .privateWord name => {t with text := name, role := .spelling t.text}
   | _ => t
 
+/-- A list preserves a catalog spelling. An expression also sees the
+    selected place, with the scope of the cell that supplied it. -/
+@[inline] def Token.receiverKey (t : Token) : Token :=
+  match t.role with
+  | .catalog place cell _ => {t with text := place, role := .rowPlace t.text cell}
+  | _ => t.placeKey
+
 /-- Resolve a backtick spelling only after recognizing the token's role.
     A quoted keyword can then denote a place without shadowing the keyword. -/
 @[inline] def Token.unquoted (t : Token) : Token :=
@@ -302,7 +309,7 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except To
 
 /-- Keep the quote through type application and dotted selection. -/
 @[inline] def Token.callKey (root : Token) : Token :=
-  let t := root.placeKey.unquoted.callee
+  let t := root.receiverKey.unquoted.callee
   if root.operandName.text.front == '`' then
     {t with role := .declared t.operandName.unquoted.text t.isConstructor}
   else t
@@ -314,7 +321,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   let next ← peek
   let some pos := Parser.applicationEnd c.tokens c.pos root next
-    | return if next.text == "(" then root.callKey else root.placeKey.unquoted
+    | return if next.text == "(" then root.callKey else root.receiverKey.unquoted
   let args := (c.tokens.extract c.pos pos).toList
   Parser.checkTypeWords c.tokens c.pos pos
   let suffix ← typeSpelling (typeArguments c.typeName? args)

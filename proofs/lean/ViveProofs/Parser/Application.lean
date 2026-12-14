@@ -203,7 +203,7 @@ def nameAt (root : Token) (suffix : String) :=
   {root.callKey with text := root.callKey.text ++ suffix}
 
 def plainName (root : Token) (s : Cursor) :=
-  if (token s).text == "(" then root.callKey else root.placeKey.unquoted
+  if (token s).text == "(" then root.callKey else root.receiverKey.unquoted
 
 /-- A call uses its authored name and explicit type arguments. A place
     keeps its slot identity and leaves any following infix operator unread. -/

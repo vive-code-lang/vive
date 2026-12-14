@@ -9,22 +9,25 @@ open Vive.Surface
 open Frame.StaticWord (computed initializer nameOf?)
 open Vive.Core.Result (bind_ok)
 
-def NameOf (ts : Array Token) (family : Token) (start : Nat) :=
+def NameOf (ts : Array Token) (family : Token) (operand : Array Token) :=
   ts[0]?.any (·.operandName.text == "nameof") ∧ ts[1]?.any (·.text == "(") ∧ ts.back?.any (·.text == ")") ∧
-  ∃ c : Cursor, Path {path := "",tokens := ts,pos := 2} family c ∧
-    if ts[c.pos]?.any (·.text == ",") then start = c.pos + 1 else ¬Frame.Template.adjacent ts (c.pos-1) ∧ start = c.pos
+  let tokens := Frame.selectOperands ts
+  ∃ c : Cursor, Path {path := "",tokens,pos := 2} family c ∧
+    if tokens[c.pos]?.any (·.text == ",") then operand = tokens.extract (c.pos+1) (tokens.size-1)
+    else ¬Frame.Template.adjacent tokens (c.pos-1) ∧ operand = tokens.extract c.pos (tokens.size-1)
 
-theorem nameOf_iff : nameOf? ts = some (family,start) ↔ NameOf ts family start := by
+theorem nameOf_iff : nameOf? ts = some (family,operand) ↔ NameOf ts family operand := by
   unfold nameOf? NameOf
   simp [guard,bind,Option.bind_eq_some,and_assoc,←reference_iff,←finish_iff]
   intro _ _ _
-  cases Pass.finish reference {path := "",tokens := ts,pos := 2} with
+  generalize Frame.selectOperands ts = tokens
+  cases Pass.finish reference {path := "",tokens,pos := 2} with
   | error => simp [Except.toOption]
   | ok p =>
     obtain ⟨n,c⟩ := p
     simp only [Except.toOption,Option.some.injEq,Except.ok.injEq,Prod.mk.injEq,and_assoc,exists_and_left,exists_eq_left']
-    cases comma : ts[c.pos]?.any (·.text == ",") <;> simp [comma]
-    · rw [and_left_comm,eq_comm (a:=c.pos)]
+    cases comma : tokens[c.pos]?.any (·.text == ",") <;> simp [comma]
+    · rw [and_left_comm,eq_comm (b:=operand)]
     · intro _; exact eq_comm
 
 private theorem first (xs : List (String × Nat)) (n : Nat) :
@@ -113,7 +116,7 @@ inductive BindingValue (books : Frame.StaticWord.Scope) (path : String)
     (ts : Array Token) (site : Site) : Int → String → Prop
   | word (plain : nameOf? ts = none) (read : NamedValue books path ts site n) :
       BindingValue books path ts site n.number (n.spelling books)
-  | name (form : NameOf ts family start) (tag : NamedValue books path (ts.extract start (ts.size-1)) site n)
+  | name (form : NameOf ts family operand) (tag : NamedValue books path operand site n)
       (loaded : books.codes.get = .ok codes) (scope : codes.groupAt? family = some g)
       (lookup : g.spelling? (toString n.number) = some text) :
       BindingValue books path ts site n.number text
@@ -128,7 +131,7 @@ theorem computed_iff :
   · intro hit
     unfold computed at hit
     split at hit
-    · rename_i family start form
+    · rename_i family operand form
       obtain ⟨n,value,hit⟩ := bind_ok hit
       obtain ⟨codes,loaded,hit⟩ := bind_ok hit
       have ready : books.codes.get = .ok codes := by

@@ -117,23 +117,38 @@ private theorem provenance (mem : u ∈ origins ts keys) :
     rw [origins] at mem <;> try exact stop
     exact ⟨_,mem,.inl rfl⟩
 
-/-- An index may select its authored key site. Other components
-    keep the generated row and source of the packed root. -/
+private theorem restored {t : Token} (clean : ∀ v ∈ ts, Selected {t with role := .ordinary} v)
+    (mem : u ∈ origins ts keys) : ∃ site ∈ t.toSite :: keys,
+      Selected {t with role := .ordinary, sourceLine := site.sourceLine, sourceColumn := site.sourceColumn} u := by
+  obtain ⟨v,hv,at_⟩ := provenance mem
+  have h := clean v hv
+  rcases at_ with rfl | ⟨site,at_,rfl⟩
+  · exact ⟨t.toSite,by simp,h⟩
+  · refine ⟨site,by simp [at_],?_,h.role,h.marker⟩
+    change {v.toSite with sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} = _
+    rw [h.site]
+
+/-- An index takes its site from the packed path. A quoted root keeps
+    its alternate place through selection while its fields stay ordinary. -/
 theorem part (mem : u ∈ Frame.selectorParts t) :
-    Selected t u ∨ ∃ keys, t.role = .indexed keys ∧ ∃ site ∈ t.toSite :: keys,
-      Selected {t with role := .ordinary,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} u := by
+    Selected t u ∨ ∃ keys, (t.role = .indexed keys ∨ ∃ place cell, t.role = .catalog place cell keys) ∧
+      ∃ site ∈ t.toSite :: keys,
+        Selected {t with role := .ordinary,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} u := by
+  have clean := selected {t with role := .ordinary} t.text .ordinary 0 [] (.inl rfl) (by simp)
   unfold Frame.selectorParts at mem
   split at mem
   · rename_i keys eq
-    obtain ⟨v,hv,at_⟩ := provenance mem
-    have h := selected {t with role := .ordinary} t.text .ordinary 0 [] (.inl rfl) (by simp) v hv
-    right
-    refine ⟨keys,eq,?_⟩
-    rcases at_ with rfl | ⟨site,at_,rfl⟩
-    · exact ⟨t.toSite,by simp,h⟩
-    · refine ⟨site,by simp [at_],?_,h.role,h.marker⟩
-      change {v.toSite with sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} = _
-      rw [h.site]
+    exact .inr ⟨keys,.inl eq,restored clean mem⟩
+  · rename_i place cell keys eq
+    split at mem
+    · contradiction
+    · rename_i first tail split_
+      rw [split_] at clean
+      rcases List.mem_cons.mp mem with rfl | hit
+      · have head := clean first (by simp)
+        exact .inl ⟨head.site,.inl rfl,head.marker⟩
+      · refine .inr ⟨keys,.inr ⟨place,cell,eq⟩,restored ?_ hit⟩
+        exact fun v hv => clean v (List.mem_cons_of_mem _ hv)
   · exact .inl (plain mem)
 
 private theorem push_all (xs : List Token) (out : Array Token) :
