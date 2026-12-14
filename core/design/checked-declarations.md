@@ -2015,8 +2015,13 @@ runs first. Open the named result for any additional `providerFacts`.
 plan would replace with fixed branches. For each such comparison reached
 from the selected root in the optimized graph, a successful Reference step
 has the same target as the emitted jump. The proof follows caller inputs
-and loop backedges. A conditional result lists the provider inputs that
-must retain their values. Try `./dev coverage core/std/adler32.vive adler32_update`.
+and loop backedges. In [`edit_child`](../tests/integration/objects/storage.vive),
+the caller selects `store[index]` only when `index == 0`. The generated
+helper can use zero for the cell index because every call passes that value.
+A specialized C body can still keep the check. The report omits
+`nativeWordDecisions` if no ordinary worker plan fixes a comparison.
+A conditional result lists the provider inputs that must retain their
+values. Try `./vive coverage core/std/adler32.vive adler32_update`.
 [Reader](../Vive/Compiler/Optimization/WordDecisions.lean) · [Step proof](../../proofs/lean/ViveProofs/Renderer/Words/Decisions.lean)
 
 `nativeOwnerDefaults` counts allocations for which the worker skips

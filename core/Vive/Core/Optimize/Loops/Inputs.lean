@@ -43,45 +43,59 @@ private theorem mergeWords_some {a b : Words} {i : Nat} {n : UInt64}
       exact agreeWord_some.mp known
 
 private structure Call where
+  pc : Nat
   target : String
   actuals : Array SSA.Binding
   windows : List (CallRange SSA.Word)
   reached : Extents
 
+@[inline] private def literalTest? : SSA.Instr → Option (Cmp × SSA.Value)
+  | .step (.cmp cmp (.use v) (.literal _)) ..
+  | .step (.cmp cmp (.literal _) (.use v)) .. => some (cmp,v)
+  | _ => none
+
+private def compares (q : CheckedProc) (i : Nat) : Bool :=
+  q.graph.sites.any fun site => (literalTest? site.instruction).any (·.2 == .input i)
+
 private structure Names where
   localOnly : Bool := false
   aliases : Thunk SSA.Substitution
   parameters : Thunk SSA.Parameter.Index
-  joinWord : Nat → Nat → Option UInt64 := fun _ _ => none
+  atSite : Nat → Nat → Option UInt64 := fun _ _ => none
   wordCalls : WordCalls
 
 private structure Body extends Names where
   calls : Array Call
+  tested : Std.HashSet SSA.Value
 
 private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : WordCalls) : Option Body := do
-  let live ← p.graph.flow.get.toOption.map (·.live)
+  let flow ← p.graph.flow.get.toOption
   let prefixes := deferredIndex fun _ => Incoming.observed p (retained.getD p.decl.name [])
   let mut calls := #[]
-  for h : pc in [:p.graph.sites.size] do
-    unless live[pc]! do continue
-    let .step (.call name types args windows) .. := p.graph.sites[pc].instruction | continue
-    guard types.isEmpty
-    calls := calls.push ⟨name,args.toArray,windows,(prefixes.get[pc]?).join.getD []⟩
+  let mut tested : Std.HashSet SSA.Value := {}
+  unless flow.calls.isEmpty do
+    for h : pc in [:p.graph.sites.size] do
+      unless flow.live[pc]! do continue
+      let ins := p.graph.sites[pc].instruction
+      if let some (.eq,v) := literalTest? ins then tested := tested.insert v
+      let .step (.call name types args windows) .. := ins | continue
+      guard types.isEmpty
+      calls := calls.push ⟨pc,name,args.toArray,windows,(prefixes.get[pc]?).join.getD []⟩
   let hasAliases := !calls.isEmpty && !retained.isEmpty
   let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
-  return { aliases, parameters := p.graph.joins, wordCalls, calls }
+  return { aliases, parameters := p.graph.joins, wordCalls, calls, tested }
 
-/-- Different incoming constants may meet on a branch whose direction is
-    fixed by the caller. Share the ordinary executable-edge analysis across
-    all such joins in this procedure and defer it until a query needs it. -/
+/-- Share one executable-edge analysis across joins and guarded call
+    operands. A literal comparison in the callee and an equality test
+    in the caller trigger a lookup. The solution at the call site
+    determines whether the argument is constant. -/
 private def Body.specialize (body : Body) (p : CheckedProc) (retained : InputPlan) (words : Words) : Body :=
   let analysis := deferredIndex fun _ => do
-    guard (!words.isEmpty)
     let mut entry : SSA.Environment := {}
     for h : i in [:words.size] do
       if let some n := words[i] then entry := entry.insert (.input i) n
     Optimizer.WordPropagation.analyze p retained entry
-  {body with joinWord := fun pc home => do
+  {body with atSite := fun pc home => do
     let plan ← analysis.get
     let .lit n := plan.valueAt pc (.reg home) | none
     return n}
@@ -115,7 +129,8 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
       for x in rest do
         if n.isNone then break
         let incoming ← Names.value b p inputs x
-        if incoming.isSome && n != incoming then return b.joinWord pc home
+        if incoming.isSome && n != incoming then
+          return if inputs.isEmpty then none else b.atSite pc home
         n := agreeWord n incoming
       pure n
     | .result pc home true => do
@@ -211,7 +226,13 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
       let old := extents.getD call.target []
       if prior.any (·.isEmpty) && old.isEmpty then continue
       let value := body.toNames.value proc words
-      let eval := call.actuals.mapM fun actual => (actual.input?).elim (pure none) value
+      let eval := call.actuals.mapIdxM fun i actual => do
+        let some v := actual.input? | return none
+        let known ← value v
+        if known.isSome || !body.tested.contains v then return known
+        let some target := procs[call.target]? | return none
+        unless compares target i do return none
+        return body.atSite call.pc actual.home
       let (incoming, next) := eval.run cache
       cache := next
       let joined := prior.elim incoming (mergeWords · incoming)
@@ -245,7 +266,8 @@ def Inputs.arguments (inputs : Inputs) (name : String) : Array (Option UInt64) :
 def Inputs.atHeader (inputs : Inputs) (p : CheckedProc) (region : Region)
     (localOnly := false) : List (Nat × UInt64) := Id.run do
   let some (words,names) := inputs.workers[p.decl.name]? | return []
-  if names.localOnly != localOnly then return []
+  -- A single-instruction retry has no separate loop body to specialize.
+  if names.localOnly != localOnly || region.first + 1 == region.stop then return []
   if localOnly && !(region.members.any fun pc => p.code[pc]! matches .step (.call ..) ..) then return []
   -- Unwritten formals have no known value without caller inputs.
   let homes := if words.isEmpty then p.graph.values[region.header]! else p.graph.bindingsAt region.header

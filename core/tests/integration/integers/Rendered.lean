@@ -218,9 +218,9 @@ private def pairedCase : IO Unit := do
     throw (IO.userError "validated an altered product field")
 
 private def specializedCase : IO Unit := do
-  let compile := fun (flag : Nat) => do
+  let compile := fun (actual : String) => do
     let text := "places: word\nfn spend(mode, edit n)\n  guard mode == 0\n  while 0 < n\n    n -%= 1\n" ++
-      "pub fn outer(edit n)\n  spend(" ++ toString flag ++ ", edit n)?\n"
+      "pub fn outer(edit n, mode)\n  guard mode == 1\n  spend(" ++ actual ++ ", edit n)?\n"
     let raw ← Vive.Compiler.fromSource text
     let (g,_) ← raw.prepareRoots "outer"
     -- Keep the branch in the worker so the interval checker must justify it.
@@ -228,9 +228,9 @@ private def specializedCase : IO Unit := do
     let verified ← Vive.Compiler.Rendered.Groups.verify g l "outer"
     return (g,l,verified.unit,verified.chain.image.root.worker)
   let run := fun (l : Lowering) (u : Vive.C.TranslationUnit) (w : Worker) =>
-    Program.invoke u.definitions (l.toModule.symbol "outer") 30 (w.storage [4])
-  let (_,l₀,u₀,w₀) ← IO.ofExcept (compile 0)
-  let (g,l,u,w) ← IO.ofExcept (compile 1)
+    Program.invoke u.definitions (l.toModule.symbol "outer") 30 (w.storage [4,1])
+  let (_,l₀,u₀,w₀) ← IO.ofExcept (compile "0")
+  let (g,l,u,w) ← IO.ofExcept (compile "mode")
   let .returned true a := run l₀ u₀ w₀ | throw (IO.userError "expected zero mode to run the loop")
   let .returned false b := run l u w | throw (IO.userError "expected mode one to refuse")
   unless (a 0).bind Cell.contents == some 0 && (b 0).bind Cell.contents == some 4 do
@@ -241,7 +241,8 @@ private def specializedCase : IO Unit := do
     match l₀.workerFrames.find? (·.proc.decl.name == f.proc.decl.name) with
     | none => f
     | some old => {f with wordDecisions := old.wordDecisions}
-  if n == 0 || (audit {l with workerFrames := stale} "outer").isOk then
+  if n == 0 then throw (IO.userError "missing fixed comparison in the guarded helper")
+  if (audit {l with workerFrames := stale} "outer").isOk then
     throw (IO.userError "accepted word decisions from a different caller")
   let sym := l.toModule.symbol "spend"
   let selected := fun d => (Parser.parseWorker d).any (·.name == sym)
