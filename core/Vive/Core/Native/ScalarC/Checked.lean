@@ -62,10 +62,8 @@ def boundTests (d : IntDomain) (value : Expr) : List Expr :=
   let test := fun cmp n => Expr.binary cmp value (.cast (.fixed d.rep) (constant n))
   ((Integer.lowerTest? d).map (test .lt)).toList ++ ((Integer.upperTest? d).map (test .gt)).toList
 
-def refinements (d : IntDomain) (no : String) (value : Expr := .load temp) : List Action :=
-  match boundTests d value with
-  | [] => []
-  | first::rest => [.branch (rest.foldl Expr.orElse first) no]
+def refinements (d : IntDomain) (no : String) (value : Expr := .load temp) (beforeCast := false) : List Action :=
+  (Integer.boundChecks beforeCast Expr.orElse (boundTests d value)).map (Action.branch · no)
 
 structure Operands where
   left : Expr
@@ -77,7 +75,7 @@ def staged (plan : CheckedPlan) (args : Operands) (yes no : String) : Fragment :
   let a := Expr.cast (.fixed plan.src) args.left
   let b := Expr.cast (.fixed plan.rightRep) args.right
   let checked := if plan.checksSource then
-      refinements plan.sourceDomain no a ++ [.assign temp (.cast (.fixed plan.dst.rep) a)]
+      refinements plan.sourceDomain no a true ++ [.assign temp (.cast (.fixed plan.dst.rep) a)]
     else checks plan.precheck a b no ++ [compute plan.compute a b no] ++ refinements plan.dst no
   ⟨[.fixed plan.dst.rep],checked ++ [.assign (.outer args.dst) (.load temp)],yes⟩
 

@@ -144,17 +144,23 @@ def Precheck.render (g : Precheck) (a b : String) (refused compute : C.Statement
       | some n => reject refused s!"{a} == {constant n} && {b} == -1" ++ compute
     reject refused (b ++ " == 0") ++ check
 
-def refinements (d : IntDomain) (x : String) (refused : C.Statement) : C.Statement :=
-  match invalid d x with
-  | [] => ""
-  | tests => reject refused (String.intercalate " || " tests)
+/-- Combine both bounds before a cast. After arithmetic, separate guards
+    let the C compiler discharge each bound from the preceding operation. -/
+def boundChecks (beforeCast : Bool) (either : α → α → α) (tests : List α) : List α :=
+  match beforeCast, tests with
+  | true, [lo,hi] => [either lo hi]
+  | _, _ => tests
+
+def refinements (d : IntDomain) (x : String) (refused : C.Statement) (beforeCast := false) : C.Statement :=
+  let tests := boundChecks beforeCast (· ++ " || " ++ ·) (invalid d x)
+  C.Statement.join "" (tests.map (reject refused))
 
 /-- Commit to the destination only after all guards on the staged value.
     Refusal preserves it even when it aliases an operand. -/
 def CheckedPlan.render (p : CheckedPlan) (x y dst : String) (refused : C.Statement) : C.Statement :=
   let a := cast p.src x
   let checked := if p.checksSource then
-      refinements p.sourceDomain a refused ++ C.Statement.text ("value = " ++ cast p.dst.rep a ++ "; ")
+      refinements p.sourceDomain a refused true ++ C.Statement.text ("value = " ++ cast p.dst.rep a ++ "; ")
     else
       let b := cast p.rightRep y
       p.precheck.render a b refused (p.compute.render a b refused) ++ refinements p.dst "value" refused

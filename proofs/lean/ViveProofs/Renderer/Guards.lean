@@ -47,24 +47,24 @@ theorem result_outcome (ret : Option Int) :
 
 private theorem bounds_exec (lo : d.rep.lower ≤ d.lo) (hi : d.hi ≤ d.rep.upper)
     (hx : Eval (s.lookup addr) x (.fixed d.rep) a) (ha : InRange d.rep a) :
-    execute addr (Native.ScalarC.refinements d no x) k s =
+    execute addr (Native.ScalarC.refinements d no x beforeCast) k s =
       if d.lo ≤ a ∧ a ≤ d.hi then k s else some ⟨no,s.store⟩ := by
   unfold Native.ScalarC.refinements Native.ScalarC.boundTests
   by_cases empty : d.hi < d.lo
   · have bad : ¬ (d.lo ≤ a ∧ a ≤ d.hi) := by omega
     rw [if_pos empty,if_neg bad]
-    rfl
+    cases beforeCast <;> rfl
   have low := eval_lower hx ha (show InRange d.rep d.lo from ⟨lo, by omega⟩)
   have high := eval_upper hx ha (show InRange d.rep d.hi from ⟨by omega, hi⟩)
   have both := eval_or low high
   unfold InRange at ha
   simp only [if_neg empty, Native.Integer.lowerTest?, Native.Integer.upperTest?, beq_iff_eq]
   by_cases lower : d.lo = d.rep.lower <;> by_cases upper : d.hi = d.rep.upper <;>
-    simp only [lower, upper, ↓reduceIte, Option.map, Option.toList, List.nil_append, List.cons_append,
-      List.foldl,
+    cases beforeCast <;> simp only [lower, upper, ↓reduceIte, Option.map, Option.toList, List.nil_append, List.cons_append,
+      Native.Integer.boundChecks, List.map_nil, List.map_cons,
       execute_cons, execute_nil, branch_exec low, branch_exec high, branch_exec both,
       Bool.or_eq_true, decide_eq_true_eq]
-  all_goals split <;> first | rfl | omega | (split <;> first | rfl | omega)
+  all_goals repeat first | rfl | omega | split
 
 theorem refinements_exec (hd : Representable d) (fit : InRange d.rep n)
     (dstReady : Writable store addr dst d.rep) :
@@ -83,7 +83,7 @@ theorem refinements_exec (hd : Representable d) (fit : InRange d.rep n)
 /-- Intersecting with the representation preserves which source values the destination admits. -/
 theorem source_tests (p : Native.Integer.CheckedPlan)
     (hx : Eval (s.lookup addr) x (.fixed p.src) a) (ha : InRange p.src a) :
-    execute addr (Native.ScalarC.refinements p.sourceDomain no x) k s =
+    execute addr (Native.ScalarC.refinements p.sourceDomain no x true) k s =
       if p.dst.lo ≤ a ∧ a ≤ p.dst.hi then k s else some ⟨no,s.store⟩ := by
   have cover : p.sourceDomain.lo ≤ a ∧ a ≤ p.sourceDomain.hi ↔ p.dst.lo ≤ a ∧ a ≤ p.dst.hi := by
     simp only [Native.Integer.CheckedPlan.sourceDomain]
