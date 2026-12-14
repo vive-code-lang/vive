@@ -26,22 +26,6 @@ theorem indexed_iff {edges : List (String × Call)} :
     edge ∈ (indexCalls edges)[name]?.getD [] ↔ (name,edge) ∈ edges := by
   simp [indexCalls,Analysis.groupRows_mem]
 
-private theorem sequences {f : α → Result (List β)} {xs : List α} (allowed : List β) :
-    (∃ ys, xs.mapM f = .ok ys ∧ ys.flatten ⊆ allowed) ↔
-    ∀ x ∈ xs, ∃ more, f x = .ok more ∧ more ⊆ allowed := by
-  constructor
-  · rintro ⟨ys,got,ok⟩ x hx
-    obtain ⟨y,m,hit⟩ := Result.mapM_keeps got hx
-    exact ⟨y,hit,fun _ h => ok (List.mem_flatten.mpr ⟨_,m,h⟩)⟩
-  intro all
-  induction xs with
-  | nil => exact ⟨[],rfl,by simp⟩
-  | cons x xs ih =>
-    obtain ⟨⟨y,one,valid⟩,others⟩ := List.forall_mem_cons.mp all
-    obtain ⟨more,ran,rest⟩ := ih others
-    refine ⟨y::more,?_,fun _ h => (List.mem_append.mp h).elim (@valid _) (@rest _)⟩
-    simp [List.mapM_cons,one,ran,bind,Except.bind,pure,Except.pure]
-
 structure Closed (p : Context) (bodies : List Body) (facts : List Fact) : Prop where
   root : ∀ b ∈ bodies, ∀ f ∈ b.roots, f ∈ facts
   call : ∀ b ∈ bodies, ∀ f ∈ facts, ∀ c, (f.procedure,c) ∈ b.calls →
@@ -52,10 +36,7 @@ def Generated (g : Graph) (p : Context) (fs : List Fact) :=
 
 theorem Generated.atCall (h : Generated g p fs) (known : f ∈ fs)
     (uses : c ∈ g.callers[f.procedure]?.getD []) : ∃ next, c.forward p f = .ok next ∧ next ⊆ fs := by
-  obtain ⟨_,hit,more⟩ := h.2 f known
-  obtain ⟨ys,forwarded,eq⟩ := Result.bind_ok hit
-  cases Except.ok.inj eq
-  exact (sequences fs).mp ⟨ys,forwarded,more⟩ _ uses
+  exact Result.flatMapM_ok_iff.mp (h.2 f known) _ uses
 
 theorem generated_iff {bodies : List Body} :
     Generated (Graph.seeded bodies seeds) p fs ↔ seeds ⊆ fs ∧ Closed p bodies fs := by
@@ -74,14 +55,10 @@ theorem generated_iff {bodies : List Body} :
     obtain ⟨b,hb,found⟩ := List.mem_flatMap.mp b
     exact h.root b hb x found
   intro f used
-  let g := Graph.seeded bodies seeds
-  let sources := g.callers[f.procedure]?.getD []
-  have each : ∀ c ∈ sources, ∃ next, c.forward p f = .ok next ∧ next ⊆ fs := by
-    intro c mem
-    obtain ⟨b,hb,attached⟩ := List.mem_flatMap.mp (indexed_iff.mp mem)
-    exact h.call b hb f used c attached
-  obtain ⟨ys,ran,all⟩ := (sequences fs).mpr each
-  exact ⟨ys.flatten,by change (sources.mapM _ >>= _) = _; rw [ran]; rfl,all⟩
+  apply Result.flatMapM_ok_iff.mpr
+  intro c mem
+  obtain ⟨b,hb,attached⟩ := List.mem_flatMap.mp (indexed_iff.mp mem)
+  exact h.call b hb f used c attached
 
 theorem Graph.solution {g : Graph} (read_ : g.facts p = .ok fs) :
     Generated g p fs ∧ (∀ allowed, Generated g p allowed → fs ⊆ allowed) := by
@@ -217,8 +194,7 @@ theorem prepared_inputs (ok : prepare p choose q = .ok b)
   obtain rfl := Except.ok.inj returned
   refine ⟨extra,workersOk,?_,rfl⟩
   intro use used
-  obtain ⟨fs,part,checked⟩ := Result.mapM_keeps normalized (List.mem_append_left objects used)
-  exact ⟨fs,checked,fun f hf => List.mem_flatten.mpr ⟨fs,part,hf⟩⟩
+  exact Result.flatMapM_keeps normalized (List.mem_append_left objects used)
 
 theorem prepared_uses (ok : prepare p choose q = .ok b)
     (scanned : q.filterMapReachable choose = .ok sites) :
@@ -253,13 +229,11 @@ theorem concrete_shared_element
 theorem forwarded_property {c : Call} {f : Fact} (required : f.use.goal = .property k (.var n))
     (bound : (n,t) ∈ c.bindings) (ok : c.forward p f = .ok next) (included : ∀ x ∈ next, x ∈ facts) :
     ∃ deps, k.parameters p.program.records t = some deps ∧ ∀ d ∈ deps, Has facts c.caller (.property k (.var d)) := by
-  obtain ⟨rows,normalized,returned⟩ := Result.bind_ok ok
-  obtain rfl := Except.ok.inj returned
   have actual : Predicate.property k t ∈ c.actuals f.use.goal := by
     rw [required]
     exact List.mem_filterMap.mpr ⟨(n,t),bound,by simp⟩
-  obtain ⟨fs,part,reduced⟩ := Result.mapM_keeps normalized actual
-  exact property_reduced rfl reduced (fun x hx => included x (List.mem_flatten.mpr ⟨fs,part,hx⟩))
+  obtain ⟨_,reduced,kept⟩ := Result.flatMapM_keeps ok actual
+  exact property_reduced rfl reduced (fun x hx => included x (kept hx))
 
 /-- Substitution can turn an open condition into a definite caller unwind. -/
 theorem forwarded_guard {c : Call} {f : Fact} {p : Context} (required : f.use.goal = .disposeOnFault app ty)
@@ -267,11 +241,9 @@ theorem forwarded_guard {c : Call} {f : Fact} {p : Context} (required : f.use.go
     (ok : c.forward p f = .ok next) (included : ∀ x ∈ next, x ∈ facts) :
     ∃ deps, Property.dispose.parameters p.program.records (ty.subst c.bindings) = some deps ∧
       ∀ n ∈ deps, Has facts c.caller (.property .dispose (.var n)) := by
-  obtain ⟨rows,normalized,returned⟩ := Result.bind_ok ok
-  obtain rfl := Except.ok.inj returned
   have actual : Predicate.disposeOnFault (app.subst c.bindings) (ty.subst c.bindings) ∈ c.actuals f.use.goal := by
     simp [required, Call.actuals, Predicate.subst, Predicate.map]
-  obtain ⟨fs,part,reduced⟩ := Result.mapM_keeps normalized actual
-  exact guarded_property rfl (Or.inl faults) reduced (fun x hx => included x (List.mem_flatten.mpr ⟨fs,part,hx⟩))
+  obtain ⟨_,reduced,kept⟩ := Result.flatMapM_keeps ok actual
+  exact guarded_property rfl (Or.inl faults) reduced (fun x hx => included x (kept hx))
 
 end Vive.Core.Requirements

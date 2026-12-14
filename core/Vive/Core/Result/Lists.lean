@@ -42,6 +42,31 @@ theorem mapM_keeps {xs : List α} {f : α → Result β} {ys : List β}
   obtain ⟨y,dst,read⟩ := mapM_target done key
   exact ⟨y,List.mem_of_getElem? dst,read⟩
 
+/-- Flattening succeeds with the given postcondition precisely when each
+    call succeeds and its entire result satisfies the postcondition. -/
+theorem flatMapM_ok_iff {xs : List α} {f : α → Result (List β)} {p : β → Prop} :
+    (∃ out, xs.flatMapM f = .ok out ∧ ∀ y ∈ out, p y) ↔
+      ∀ x ∈ xs, ∃ ys, f x = .ok ys ∧ ∀ y ∈ ys, p y := by
+  induction xs with
+  | nil => simp [pure, Except.pure]
+  | cons x xs ih =>
+    rw [List.forall_mem_cons, ←ih, List.flatMapM_cons]
+    cases f x <;> cases xs.flatMapM f <;>
+      simp [bind, Except.bind, pure, Except.pure, -List.mem_append, List.forall_mem_append]
+
+theorem flatMapM_keeps {xs : List α} {f : α → Result (List β)}
+    (done : xs.flatMapM f = .ok out) (hit : x ∈ xs) : ∃ ys, f x = .ok ys ∧ ys ⊆ out :=
+  flatMapM_ok_iff.mp ⟨out, done, fun _ h => h⟩ x hit
+
+theorem flatMapM_produced {xs : List α} {f : α → Result (List β)}
+    (done : xs.flatMapM f = .ok out) (hit : y ∈ out) : ∃ x ∈ xs, ∃ ys, f x = .ok ys ∧ y ∈ ys := by
+  let origin := fun z => ∃ x ∈ xs, ∃ ys, f x = .ok ys ∧ z ∈ ys
+  obtain ⟨_, ok, all⟩ := (flatMapM_ok_iff (p := origin)).mpr fun x used => by
+    obtain ⟨ys, one, _⟩ := flatMapM_keeps done used
+    exact ⟨ys, one, fun _ h => ⟨x, used, ys, one, h⟩⟩
+  cases Except.ok.inj (done.symm.trans ok)
+  exact all _ hit
+
 theorem mapM_list {xs : Array α} {f : α → Result β} {ys : Array β} (ok : xs.mapM f = .ok ys) :
     xs.toList.mapM f = .ok ys.toList := by
   rw [←Array.toList_mapM,ok]

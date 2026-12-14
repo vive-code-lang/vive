@@ -114,8 +114,8 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
   let objects ← objectUses ctx q sites
   let direct := sites.flatMap fun site => site.uses q ctx.program ctx.method?
   let uses := initialUses ctx q ++ parallel ++ direct ++ objects
-  let facts ← uses.mapM (reduce ctx q.decl.name)
-  return ⟨facts.flatten,callbackCalls ctx q ++ sites.filterMap (Site.call q)⟩
+  let facts ← uses.flatMapM (reduce ctx q.decl.name)
+  return ⟨facts,callbackCalls ctx q ++ sites.filterMap (Site.call q)⟩
 
 def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport || q.decl.deadlockFree ||
   q.decl.body.any (fun line => line.isolatedCall || line.effectLimit.isSome)

@@ -9,67 +9,21 @@ namespace Vive.Frontend
 
 open Vive.Core
 
-private def Parsed (raw : RecordSource) := ∃ path line, RecordSource.header path line = .ok raw
-
 def RecordSource.Issued (r : Record) :=
   ∃ path line raw resolve, RecordSource.header path line = .ok raw ∧ RecordSource.declaration resolve raw = .ok r
-
-private theorem recordHeaders {lines : List RecordHeader}
-    (run : lines.mapM (fun ln => problemAt ln.location (RecordSource.header path ln)) = .ok rs) :
-    ∀ r ∈ rs, Parsed r := by
-  induction lines generalizing rs with
-  | nil => cases run; simp
-  | cons line lines ih =>
-    rw [List.mapM_cons] at run
-    obtain ⟨first, one, run⟩ := Vive.Core.Result.bind_ok run
-    obtain ⟨_, more, done⟩ := Vive.Core.Result.bind_ok run
-    cases done
-    exact List.forall_mem_cons.mpr ⟨⟨path, line, Result.of_mapError one⟩, ih more⟩
-
-private theorem fileHeaders {f : α → Vive.Core.Result (List RecordSource)} {xs : List α}
-    (each : ∀ x ys, f x = .ok ys → ∀ r ∈ ys, Parsed r)
-    (run : xs.flatMapM f = .ok rs) : ∀ r ∈ rs, Parsed r := by
-  induction xs generalizing rs with
-  | nil => cases run; simp
-  | cons x xs ih =>
-    rw [List.flatMapM_cons] at run
-    obtain ⟨first, one, run⟩ := Vive.Core.Result.bind_ok run
-    obtain ⟨_, more, done⟩ := Vive.Core.Result.bind_ok run
-    cases done
-    exact List.forall_mem_append.mpr ⟨each _ _ one, ih more⟩
-
-private abbrev HeaderState := MProd (Std.HashSet String) (Array Record)
-
-private theorem collected {xs : List RecordSource} {step : RecordSource → HeaderState → Vive.Core.Result (ForInStep HeaderState)}
-    {begin_ final : HeaderState} (typed : ∀ r ∈ xs, Parsed r) (made : forIn xs begin_ step = .ok final)
-    (initial : ∀ r ∈ begin_.snd.toList, RecordSource.Issued r)
-    (keep : ∀ r state action, Parsed r → step r state = .ok action →
-      ∃ name item, RecordSource.Issued item ∧ action = .yield ⟨name, state.snd.push item⟩) :
-    ∀ r ∈ final.snd.toList, RecordSource.Issued r := by
-  induction xs generalizing begin_ with
-  | nil => cases made; exact initial
-  | cons x xs ih =>
-    rw [List.forIn_cons] at made
-    obtain ⟨_, work, more⟩ := Vive.Core.Result.bind_ok made
-    obtain ⟨_, _, good, rfl⟩ := keep _ _ _ (typed _ (.head _)) work
-    apply ih (fun y h => typed y (.tail _ h)) more
-    have all : ∀ r ∈ begin_.snd.toList ++ [_], RecordSource.Issued r :=
-      List.forall_mem_append.mpr ⟨initial, List.forall_mem_cons.mpr ⟨good, by simp⟩⟩
-    simpa using all
 
 theorem vocabulary_issued (ran : vocabulary files = .ok scope) :
     ∀ r ∈ scope.records, RecordSource.Issued r := by
   unfold vocabulary at ran
   obtain ⟨aliases, _, ran⟩ := Vive.Core.Result.bind_ok ran
   obtain ⟨raw, source, ran⟩ := Vive.Core.Result.bind_ok ran
-  have good := fileHeaders (fun _ _ one => recordHeaders one) source
   obtain ⟨types, _, ran⟩ := Vive.Core.Result.bind_ok ran
   obtain ⟨⟨_, _⟩, made, ran⟩ := Vive.Core.Result.bind_ok ran
   repeat' obtain ⟨_, _, ran⟩ := Vive.Core.Result.bind_ok ran
   cases ran
 
-  apply collected good made (by simp)
-  intro r state action header built
+  apply Result.forIn_inv made (fun s => ∀ item ∈ s.snd.toList, RecordSource.Issued item) (by simp)
+  intro r used state action previous built
   dsimp only at built
   generalize state.fst.containsThenInsert r.name = step at built
   obtain ⟨present, next⟩ := step
@@ -77,8 +31,11 @@ theorem vocabulary_issued (ran : vocabulary files = .ok scope) :
   · simp only [Bool.false_eq_true, ↓reduceIte, pure_bind] at built
     obtain ⟨item, produced, eq⟩ := Vive.Core.Result.bind_ok built
     cases eq
-    obtain ⟨path, line, source⟩ := header
-    exact ⟨next, item, ⟨path, line, r, _, source, Result.of_mapError produced⟩, rfl⟩
+    obtain ⟨file, _, _, parsed, hit⟩ := Result.flatMapM_produced source used
+    obtain ⟨line, _, header⟩ := Result.mapM_produced parsed hit
+    have issued : RecordSource.Issued item :=
+      ⟨file.path, line, r, _, Result.of_mapError header, Result.of_mapError produced⟩
+    simpa [List.forall_mem_append, -List.mem_append] using And.intro previous issued
   · cases built
 
 theorem linked_issued (ran : parseLinked modules = .ok decls) :

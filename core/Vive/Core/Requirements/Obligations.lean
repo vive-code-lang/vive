@@ -70,13 +70,11 @@ theorem prepared_all (ok : prep ctx q = .ok row) (used : u ∈ localUses ctx q) 
   cases Except.ok.inj report
   change ctx.workers.elim (.ok []) (fun _ => Parallel.requirements ctx.program q) = .ok parallel at had
   simp only [localUses,read_,had,got,Except.toOption,Option.getD_some] at used
-  obtain ⟨fs,h,yes⟩ := Result.mapM_keeps reduced used
-  exact ⟨fs,yes,fun _ m => List.mem_flatten.mpr ⟨_,h,m⟩⟩
+  exact Result.flatMapM_keeps reduced used
 
 theorem propagated_duty (ran : Call.forward c ctx f = .ok fs) (member : pred ∈ c.actuals f.use.goal)
     (checked_ : immediate ctx c.caller pred = some v) : Valid ctx.program.records v.1 v.2 := by
-  obtain ⟨_,ok,_⟩ := Result.bind_ok ran
-  obtain ⟨_,_,reduced⟩ := Result.mapM_keeps ok member
+  obtain ⟨_,reduced,_⟩ := Result.flatMapM_keeps ran member
   exact checked_duty reduced checked_
 
 namespace Inference

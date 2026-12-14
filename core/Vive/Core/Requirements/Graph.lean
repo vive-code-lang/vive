@@ -174,13 +174,13 @@ private def selection (ctx : Context) (c : Call) (f : Fact) : List ProcInstance 
       head :: inherited.erase head
   else inherited
 
-def Call.forward (c : Call) (p : Context) (fact : Fact) : Result (List Fact) := do
+def Call.forward (c : Call) (p : Context) (fact : Fact) : Result (List Fact) :=
   let body := selection p c fact
-  return (← (c.actuals fact.use.goal).mapM fun goal =>
-    reduce p c.caller ⟨goal, c.location, .call fact.procedure, body⟩).flatten
+  (c.actuals fact.use.goal).flatMapM fun goal =>
+    reduce p c.caller ⟨goal, c.location, .call fact.procedure, body⟩
 
-def Graph.consequences (g : Graph) (p : Context) (fact : Fact) : Result (List Fact) := do
-  return (← (g.callers[fact.procedure]?.getD []).mapM (·.forward p fact)).flatten
+def Graph.consequences (g : Graph) (p : Context) (fact : Fact) : Result (List Fact) :=
+  (g.callers[fact.procedure]?.getD []).flatMapM (·.forward p fact)
 
 private theorem sameConsequences (g : Graph) (p : Context) {a b : Fact}
     (same : a.semantic = b.semantic) : g.consequences p a = g.consequences p b := by
