@@ -236,6 +236,8 @@ scope, including in a `static if` guard. In `Size`, the outer `T`
 selects the table before the inner loop binds `T` to a type. In
 `Layout`, both the alias `Un{tail}` and the record field `second:Unit`
 resolve to the caller’s `u8`. The generated pair occupies two bytes.
+The generated interface is public. Its `measure` member inherits that
+visibility, and the following standalone function gets its own `pub`.
 In `Wrap`, the caller supplies `Unit` for the resource field and
 `ByteKey` for a physical input slot. Both are `u8`, so adding four to
 the unpacked value of 253 with `+%=` yields 1.

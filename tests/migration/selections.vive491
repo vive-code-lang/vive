@@ -45,6 +45,8 @@ family Wrap(name)
 family Layout(name, tail=it)
   type {name}Byte = Un{tail}
   struct {name}Pair first:{name}Byte second:Unit
+  interface {name}Reader
+    fn measure(self:ref<Self>) -> value:word
   fn name():word => sizeof<{name}Pair>()
 family Size(name, T=Widths)
   static for group in [T]

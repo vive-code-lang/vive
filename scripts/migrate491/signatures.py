@@ -108,7 +108,7 @@ def headers(src):
         return []
     choices = _selections(src)
     result = []
-    in_interface = False
+    interface_column = 0
     for _, group in groupby(src.tokens, key=lambda t: t.line):
         row = list(group)
         first = row[0].text
@@ -116,8 +116,10 @@ def headers(src):
         if intro >= len(row):
             continue
         kind = row[intro].text
-        if row[0].column == 1:
-            in_interface = kind in ("interface", "dynamic")
+        in_interface = 0 < interface_column < row[0].column
+        if not in_interface:
+            protocol = kind in ("interface", "dynamic") and intro + 1 < len(row) and row[intro + 1].text != ":"
+            interface_column = row[0].column if protocol else 0
         seen = next((i for i, t in enumerate(row) if t.start in choices), None)
         if kind == "method" and not in_interface:
             i, kind = intro + 1, "raw_method"
