@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_append, deque_capacity, deque_init, deque_len, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_reserve, deque_reserve_exact, deque_split_off)
+import std.deque_storage (Deque, deque_append, deque_capacity, deque_init, deque_len, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_reserve, deque_reserve_exact, deque_split_off)
 
 pub resource Held tag:word box:owner
 type Ring = Deque<Held>

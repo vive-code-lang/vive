@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_clear, deque_init, deque_len, deque_truncate)
+import std.deque_storage (Deque, deque_clear, deque_init, deque_len, deque_truncate)
 import "../deque-transfer/data.vive" (RingData)
 
 instantiate RingData false

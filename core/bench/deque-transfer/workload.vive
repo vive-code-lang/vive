@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_append, deque_init, deque_len, deque_reserve, deque_split_off)
+import std.deque_storage (Deque, deque_append, deque_init, deque_len, deque_reserve, deque_split_off)
 import data (RingData)
 
 instantiate RingData true

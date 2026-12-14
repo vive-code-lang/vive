@@ -64,8 +64,9 @@ run_cmd
       discard <| IO.ofExcept (model.certify req)
 
   let pair := Vive.Core.Ty.array 2 .octet
+  let storage ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/deque_storage.vive"))
+  discard <| IO.ofExcept (DequeTransfer.certify storage .owner)
   let deque ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/owned_deque.vive"))
-  discard <| IO.ofExcept (DequeTransfer.certify deque .owner)
   let req ← IO.ofExcept (deque.query "deque_resize_copy" [pair])
   let some model := chooseRule deque.rules req | throwError "missing deque_resize_copy model"
   discard <| IO.ofExcept (model.certify req)

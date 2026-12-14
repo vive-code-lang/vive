@@ -20,7 +20,7 @@ FAMILIES={
                         "vector_shrink_to, vector_shrink_to_fit)"),
     "heap": ("BinaryHeap", "import std.heap_storage (BinaryHeap, heap_init, heap_capacity, heap_push, heap_pop, "
                           "heap_shrink_to, heap_shrink_to_fit)"),
-    "deque": ("Deque", "import std.owned_deque (Deque, deque_init, deque_capacity, deque_push_front, deque_push_back, "
+    "deque": ("Deque", "import std.deque_storage (Deque, deque_init, deque_capacity, deque_push_front, deque_push_back, "
                        "deque_pop_front)\nimport std.deque_shrink (deque_shrink_to, deque_shrink_to_fit)"),
 }
 

@@ -28,7 +28,7 @@ Follow the `else` labels in `queue_edit` for the refusal paths. If the push fail
 
 ## Use a deque
 
-For construction, length, capacity, reserve, push, pop, get, open, close, insert, remove and truncate, import [`deque_storage.vive`](deque_storage.vive). [`owned_deque.vive`](owned_deque.vive) exports those same operations and adds iteration, search and bulk edits. Both files use the same `Deque<T>` and entry tickets.
+For construction, length, capacity, reserve, push, pop, get, open, close, insert, remove, append, split, truncate and clear, import [`deque_storage.vive`](deque_storage.vive). [`owned_deque.vive`](owned_deque.vive) exports those same operations and adds iteration, search and bulk edits. Both files use the same `Deque<T>` and entry tickets.
 
 A `Deque<T>` is mobile when `T` is mobile. It can move between workers
 or live in a [host owner](../design/packages.md#own-a-private-record-in-the-caller)

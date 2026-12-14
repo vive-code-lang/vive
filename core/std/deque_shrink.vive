@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_append, deque_capacity, deque_init, deque_len, deque_release_empty)
+import std.deque_storage (Deque, deque_append, deque_capacity, deque_init, deque_len, deque_release_empty)
 
 namespace deque
   # Shrinking rebuilds into the ordinary rounded capacity. Requests in the

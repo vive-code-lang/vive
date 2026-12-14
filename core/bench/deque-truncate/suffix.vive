@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_clear, deque_init, deque_len, deque_pop_back, deque_push_back, deque_push_front, deque_release_empty, deque_truncate)
+import std.deque_storage (Deque, deque_clear, deque_init, deque_len, deque_pop_back, deque_push_back, deque_push_front, deque_release_empty, deque_truncate)
 import "../deque-exact/seed.vive" (seed_owners)
 
 places: word

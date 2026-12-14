@@ -1,4 +1,10 @@
-pub import std.deque_storage (Deque, DequeEntry, DequeScope, RingAdvance, RingPosition, RingPrevious, deque_capacity, deque_close, deque_drop, deque_get, deque_init, deque_insert, deque_is_empty, deque_len, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_remove, deque_reserve, deque_reserve_exact, deque_truncate)
+pub import std.deque_storage (
+  Deque, DequeEntry, DequeScope, RingAdvance, RingPosition, RingPrevious,
+  deque_init, deque_capacity, deque_len, deque_is_empty, deque_reserve, deque_reserve_exact,
+  deque_push_front, deque_push_back, deque_pop_front, deque_pop_back,
+  deque_get, deque_open, deque_close, deque_insert, deque_remove, deque_append, deque_split_off,
+  deque_truncate, deque_clear, deque_drop, deque_release_empty
+)
 import std.iter_steps (IterSteps, SequenceEnds)
 import std.ordered_bound (OrderedScan)
 
@@ -11,38 +17,6 @@ places iter:DequeIter<T>@deq run:DequeRun<T>@deq pending:DequeSearchProbe<T>@dat
 
 namespace deque
   arithmetic wrapping
-  # Move count consecutive occupied slots into a reserved vacant run. The two
-  # rings have independent capacities, so either run can straddle its physical end.
-  fn transfer_run<T> edit src:slots<T> pos edit dst:slots<T> dest count
-    scap := src.capacity
-    dcap := dst.capacity
-    from := pos
-    to := dest
-    invoke wrap from scap either
-    invoke wrap to dcap either
-    repeat count
-      slots.move src from dst to either
-      expand RingAdvance from scap
-      expand RingAdvance to dcap
-
-  pub fn append<T> edit deq donor:Deque<T>
-    with edit donor as src sh
-      count := src.len
-      reserve(edit deq, count)?
-      with edit deq as dst dh
-        dest := dh + dst.len
-        invoke transfer_run src sh .. either
-
-  pub fn split_off<T> deq, at -> suffix:Deque<T>
-    with edit deq as src sh
-      n := src.len
-      guard at <= n
-      count := n - at
-      invoke init suffix count ?
-      with edit suffix as dst dh
-        pos := sh + at
-        invoke transfer_run .. dh count either
-
   pub fn front<T> ..Reader -> item:&T
     invoke get deq 0 item ?
 
@@ -243,10 +217,6 @@ namespace deque
         expand RingAdvance pos cap
         goto write
     else if len != target then truncate(edit deq, target)?
-
-  pub fn clear<T> deq
-    invoke truncate deq 0 ?
-    deq.head = 0
 
   # Replace the requested resident with an endpoint and return the original item.
   fn swap_remove_end<T> deq(..), index front -> item

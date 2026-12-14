@@ -299,3 +299,39 @@ namespace deque
       hole, count, step = head, index, 1
     invoke shift_hole .. either
     slots.put cells hole item ?
+
+  # Move count consecutive occupied slots into a reserved vacant run. The two
+  # rings have independent capacities, so either run can straddle its physical end.
+  fn transfer_run<T> edit src:slots<T> pos edit dst:slots<T> dest count
+    scap := src.capacity
+    dcap := dst.capacity
+    from := pos
+    to := dest
+    invoke wrap from scap either
+    invoke wrap to dcap either
+    repeat count
+      slots.move src from dst to either
+      expand RingAdvance from scap
+      expand RingAdvance to dcap
+
+  pub fn append<T> edit deq donor:Deque<T>
+    with edit donor as src sh
+      count := src.len
+      reserve(edit deq, count)?
+      with edit deq as dst dh
+        dest := dh + dst.len
+        invoke transfer_run src sh .. either
+
+  pub fn split_off<T> deq, at -> suffix:Deque<T>
+    with edit deq as src sh
+      n := src.len
+      guard at <= n
+      count := n - at
+      invoke init suffix count ?
+      with edit suffix as dst dh
+        pos := sh + at
+        invoke transfer_run .. dh count either
+
+  pub fn clear<T> deq
+    invoke truncate deq 0 ?
+    deq.head = 0
