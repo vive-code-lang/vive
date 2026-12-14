@@ -1,6 +1,7 @@
 """Incremental Core package admission, native compilation and linking."""
 import argparse
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 import os
@@ -439,6 +440,31 @@ def parse_args(args):
     return ns, program_args
 
 
+def compiler_binary(compiler_path=None, *, core=CORE):
+    binary = Path(compiler_path or os.environ.get("VIVE_PACKAGE_CORE", core / ".lake/build/bin/packageCore")).resolve()
+    if not binary.is_file():
+        raise ValueError(f"build the Core package compiler with 'cd {core} && lake build packageCore'")
+    return binary
+
+
+@contextmanager
+def package_reader(cache, *, core=CORE):
+    """Reuse a compiler session to check projects and read selected signatures."""
+    binary = compiler_binary(core=core)
+    with package_compiler(binary) as compiler:
+        def read(action, path, features, *, entry=None):
+            args, _ = parse_args([action, str(path)])
+            args.cache, args.feature, args.entry = cache, features, entry
+            args.started = time.perf_counter()
+            try:
+                packages = resolve(args.manifest, features)
+                return compile_project(args, packages, binary, compiler, {})
+            except (ValueError, KeyError, OSError, sqlite3.Error) as e:
+                raise ValueError(f"vive package: {e}") from e
+
+        yield read
+
+
 def print_report(report):
     print(json.dumps(report, indent=2))
 
@@ -461,9 +487,7 @@ def main(args=None, *, compiler_path=None, report=print_report):
         if ns.action == "deps":
             print(json.dumps(lock(packages), indent=2))
             return 0
-        binary = Path(compiler_path or os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
-        if not binary.is_file():
-            raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
+        binary = compiler_binary(compiler_path)
         jobs = targets(ns, root)
         with package_compiler(binary) as compiler:
             results = [compile_project(job, packages, binary, compiler, outputs) for job, outputs in jobs]

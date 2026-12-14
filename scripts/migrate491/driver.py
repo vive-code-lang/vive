@@ -207,8 +207,11 @@ def compare_signatures(src, signatures, prefix="", private=None):
 
 
 def check_project(vive, path, files, result, features):
+    from core.tools.packages.build import package_reader
+
     # Relative imports and sibling package paths keep their directory structure.
-    with tempfile.TemporaryDirectory(prefix="vive-migrate-") as tmp:
+    core = Path(vive).resolve().parent / "core"
+    with tempfile.TemporaryDirectory(prefix="vive-migrate-") as tmp, package_reader(Path(tmp), core=core) as read:
         def stage(file):
             return Path(tmp) / file.relative_to(file.anchor)
 
@@ -221,20 +224,18 @@ def check_project(vive, path, files, result, features):
                 dest = stage(old)
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 dest.write_bytes(old.read_bytes())
-        options = [arg for name in features for arg in ("--feature", name)]
-        current(vive, ["check", str(stage(path)), *options])
+        read("check", stage(path), features)
         checked = {}
         for file, src in files.items():
             if not isinstance(src, Draft):
                 continue
-            options = [arg for name in src.features for arg in ("--feature", name)]
-            query = ["signature", str(stage(src.manifest)), *options]
+            query = ("signature", stage(src.manifest), src.features)
             if src.manifest not in checked:
-                checked[src.manifest] = current(vive, query)["signatures"]
+                checked[src.manifest] = read(*query)["signatures"]
 
             def private(name):
                 entry = f"{file.relative_to(src.manifest.parent).as_posix()}#{name}"
-                row, = current(vive, [*query, "--entry", entry])["signatures"]
+                row, = read(*query, entry=entry)["signatures"]
                 return row
 
             compare_signatures(src, checked[src.manifest], src.module_prefix, private)
