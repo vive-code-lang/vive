@@ -34,7 +34,7 @@ private def rangeScope? (calls : Frame.Callables) (op : String) (tokens : List T
   guard (record || inputs?.isSome)
   return fun key =>
     let label := {site with text := key}
-    let role := (inputs?.bind (calls.inputRole? · label)).getD label
+    let role := (inputs?.bind (calls.inputRole? · label)).elim label (·.place)
     if record then (calls.recordKey role).text else role.text
 
 def rangeFields (scope? : Option RangeScope) (fields : List String) :=
@@ -43,7 +43,7 @@ def rangeFields (scope? : Option RangeScope) (fields : List String) :=
 /-- An omitted field can name only a role in the marker's lexical scope. -/
 def fieldName? (calls : Frame.Callables) (site : Token) (key : String) : Option String :=
   if let some inputs := (calls.owner? site.toSite).bind (·.inputs?) then
-    (calls.inputRole? inputs {site with text := key}).map (·.text)
+    (calls.inputRole? inputs {site with text := key}).map (·.place.text)
   else some key
 
 def fieldNames (calls : Frame.Callables) (labels : List Token) (fields : List String) :

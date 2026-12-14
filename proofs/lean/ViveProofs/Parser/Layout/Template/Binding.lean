@@ -162,7 +162,7 @@ theorem completed_site (sites : Frame.RowSites) (role : t.role = .composed holes
     rw [role]
     split <;> simp_all
   simp [locatedCopy,Frame.RowBinding.literal,Token.isDelimiter,Frame.RowBinding.selected,role,copy,key,Frame.RowBinding.locate,
-    whole,filled,name,bare,at_,Id.run]
+    whole,filled,name,bare,at_,Frame.RowBinding.atCell,Id.run]
 
 /-- Only a binding for the invocation's private key can replace an operand. -/
 theorem private_operand (role : t.role = .privateWord key)
@@ -188,7 +188,7 @@ theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key)
   have filled : sites.isNone = false := by cases sites <;> simp_all [Frame.RowSites.get?]
   cases selected : cell.role <;> cases keys : cell.indices? <;>
     simp [locatedCopy,Frame.RowBinding.selected,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.firstKey,filled,
-      bare,operand,at_,Frame.CellSite.place,keys,selected,Token.placeKey,Id.run]
+      bare,operand,at_,Frame.CellSite.place,keys,selected,Token.placeKey,Frame.RowBinding.atCell,Id.run]
 
 private theorem copied_name (role : t.role = .ordinary)
     (bound : Frame.RowBinding.literal sources (envAt sources env ts i) ts i t = false) :

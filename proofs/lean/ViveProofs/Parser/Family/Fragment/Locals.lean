@@ -288,15 +288,25 @@ theorem private_label (t : Vive.Surface.Token) (name : String) :
     simp [Logical.markedName,LocalMark.word?,LocalMark.token,Id.run,word,Vive.Surface.Token.placeKey,
       Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden,last]
 
+/-- An inferred index keeps the module, instance and captured inputs
+    associated with that token in the supplied path. -/
+theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : StatementInput)
+    (has : argumentOwner? start p = some owner) (roles : owner.roles? = some scope)
+    (selected : scope.find? input.key = some input) (i : Nat) :
+    argumentOwner? start (input.part p i) = input.owner? i := by
+  cases at_ : input.owner? i <;>
+    simp [SuppliedInput.part,at_,argumentOwner?,has,roles,selected]
+
 /-- A whole private input forwarded without a surrounding copy
     uses its physical place even when the formal spells a keyword. -/
 theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
-    (plain : label.role = .ordinary) (worker : calls.workerInput inputs label.text = false)
+    (plain : label.role = .ordinary) (worker : calls.workerInput inputs.definition label.text = false)
     (key : inputs.find? (DeclarationFamily.placeKey label.text) =
-      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],none⟩) :
-    (calls.inputRole? inputs label).map (·.text) = some (privateSymbol raw) := by
+      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers⟩)
+    (owner : ((suppliers 0).bind (·.inputs?)).map (·.definition) = none) :
+    (calls.inputRole? inputs label).map (·.place.text) = some (privateSymbol raw) := by
   have place := (private_label {label with text := raw, role := .forwarded} name).1
-  simp [Callables.inputRole?,Callables.copyRole,Id.run,DeclarationFamily.supplied?,worker,key,plain,place]
+  simp [Callables.inputRole?,SuppliedInput.supplier?,Callables.copyRole,Id.run,DeclarationFamily.supplied?,worker,key,owner,plain,place]
 
 /-- A statement word assembled from a private prefix retains both
     its grammatical spelling and the physical identity of the place. -/
@@ -312,7 +322,7 @@ theorem composed_keyword (t : Vive.Surface.Token) (width : Nat) (name : String)
     that wrote its row and supplied its header. -/
 theorem worker_role (calls : Callables) (site : Vive.Surface.Site) (inputs : StatementInputs) (name : String) :
     let roles := calls.workerFormals.insert name (calls.workerOwners site)
-    ({calls with workerFormals := roles} : Callables).workerInput inputs name ↔
+    ({calls with workerFormals := roles} : Callables).workerInput inputs.definition name ↔
       (calls.bodySites[site.sourceLine-1]?.bind (·.statement?)) = some inputs.definition ∨
       ((calls.fragment? site).map (·.definition)) = some inputs.definition := by
   simp only [Callables.workerInput,Std.HashMap.getElem?_insert_self,Callables.workerOwners]

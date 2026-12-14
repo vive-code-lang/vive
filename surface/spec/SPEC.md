@@ -3952,6 +3952,9 @@ A required input supplied by `..` looks up the
 role name, including the current selection, regardless of the formal’s
 backticks or braces. With no nearer selection, a braced or quoted
 syntax input can supply the same role in a procedure or template.
+In a forwarded path, each index token retains its supplier’s scope.
+A default can combine earlier arguments with code members, catalog
+lengths and column reads from its own definition.
 Supply the argument explicitly to retain a hidden key such as `{item}`
 or a protected procedure such as `` `min` ``.
 A declaration through a protected syntax parameter introduces the

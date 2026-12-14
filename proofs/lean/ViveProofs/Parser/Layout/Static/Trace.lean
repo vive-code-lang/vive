@@ -55,8 +55,9 @@ private theorem located (sites env key t) : Located t (Frame.RowBinding.locate s
   repeat' first
     | split
     | exact .refl
-    | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
-    | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    | refine ⟨rfl,?_,Nat.le_refl _,?_⟩
+      · first | rfl | cases h : t.part <;> simp [Frame.RowBinding.atCell,Site.ordinal,h,Id.run]
+      · first | exact .inl rfl | exact .inr rfl
 
 private theorem selected (sites env ts i) (src : Located a key) (val : Located a t) :
     Located a (Frame.RowBinding.selected sites env ts i key t) := by

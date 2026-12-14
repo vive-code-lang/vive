@@ -140,6 +140,8 @@ structure Input where
   hint? : Option (Bool → Read String) := none
   resultPath? : Option (ResultPath Input) := none
   borrowed? : Option Input := none
+  /-- A forwarded range reads each index in the scope that supplied it. -/
+  readPath? : Option (Surface.Frame.Callables → Expr → Input) := none
 
 def Input.typeHint (x : Input) (producer := false) : Read String :=
   x.hint?.elim (typeFor x.term) (· producer)

@@ -173,24 +173,64 @@ where
       return project src (fields src) none rest
     return .fields src
 
+/-- A hidden path goes through the range's static selections and
+    private copies in the same order as a written argument. -/
+private def Callables.copiedTokens (calls : Callables) (range : TokenRole) (ts : Array Token) : Array Token := Id.run do
+  let .copiedRange steps := range | return ts
+  let bound := steps.foldr (fun step tokens => match step with
+    | .select cells =>
+      let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
+      let sites := some fun key => (cells.lookup key).bind Prod.snd
+      RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites calls.bodySites
+    | .copy line stamp =>
+      let scope : Family.Scope := {sites := calls.bodySites}
+      tokens.map (Logical.Static.copyToken (scope.privateRoots line) line stamp)) ts
+  return selectOperands bound
+
+/-- Each token keeps its supplier even when hidden in an indexed role.
+    Parse whitespace operands before restoring the range's printed site. -/
+private def Callables.roleTokens? (calls : Callables) (path : String) (codes : Codes)
+    (groups : Source.InputGroups) (range : TokenRole) (place : Token) (source? : Option StatementInput) : Option (Array Token) := do
+  let qualify := Logical.qualifyOperands path codes groups calls.placeVisible
+  let some arg := source?.filter (fun a => a.text.contains '[' || !groups.widths.isEmpty) |
+    let ts := (selectorParts place).toArray
+    if groups.widths.isEmpty then return ts
+    return (← (qualify (ts.push (place.toSite.token "<eof>"))).toOption).pop
+  let raw ← (lex path arg.text 1).toOption
+  let tokens := raw.map fun t =>
+    let offset := t.column-1
+    let marks := ({marks := arg.marks} : LocalKey).slice offset t.width
+    let t := {t with
+      line := place.line, sourceLine := place.sourceLine, sourceColumn := place.sourceColumn
+      part := arg.part place.part offset}
+    Logical.markedName t marks.marks
+  let tokens ← (Logical.CodeScope.prepare path tokens).toOption
+  let tokens := (← (qualify (calls.copiedTokens range tokens)).toOption).pop
+  let last := (← tokens.back?).column
+  return tokens.map fun t =>
+    {t with
+      column := place.column
+      width := if t.column == last then place.width else 0
+      continuation? := place.continuation?}
+
 /-- A forwarded role denotes a group, a named place or a selected
     path. Resolve code members in the scope of their indices. -/
 def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
-    (groups : Source.InputGroups) (label : Token) : Option Expr := do
-  let t := calls.rowRole label
+    (groups : Source.InputGroups) (range : TokenRole) (role : ForwardedRole) : Option Expr := do
+  let t := calls.rowRole role.place
   if groups.widths.contains t.text then return .name t
   if cursor.hasPlace t.text then return cursor.placeExpr t
   guard (t.text.front == '`' || Family.pathCell t.text)
-  let parts := selectorParts t
-  guard (cursor.hasPlaceAt (← parts.head?).placeKey.unquoted)
-  let parts ← (codes.resolve cursor.path parts.toArray).toOption
+  let parts ← calls.roleTokens? cursor.path codes groups range t role.source?
+  guard (cursor.hasPlaceAt (← parts[0]?).placeKey.unquoted)
+  let parts ← if parts.any (·.text.contains ':') then (codes.resolve cursor.path parts).toOption else some parts
   let tokens := parts.push (t.toSite.token "<eof>")
   let reader := (Parser.rangeSource >>= Parser.postfix) <* Surface.expect "<eof>"
   let .ok e _ := reader {cursor with tokens,pos := 0} | none
   return e
 
 private def State.roleExpr? (s : State) (label : Token) :=
-  (s.role? label).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups)
+  (s.selectedRole? label).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label.role)
 
 def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) :=

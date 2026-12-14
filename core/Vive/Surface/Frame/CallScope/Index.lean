@@ -183,7 +183,7 @@ def scopeOf? (s : Callables) (owner : ModuleSite) : Option Source.FileExports :=
   owner.instance?.bind (s.instances.get[·]?) <|> s.definitions[owner.file]?
 
 def owner? (s : Callables) (t : Site) :=
-  s.bodySites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)
+  ownerAt? s.bodySites t
 
 def fragment? (s : Callables) (site : Site) := (s.owner? site).bind (·.inputs?)
 
@@ -194,8 +194,8 @@ def workerOwners (s : Callables) (site : Site) :=
   let given := (s.fragment? site).map (·.definition)
   if written == given then written.toList else written.toList ++ given.toList
 
-def workerInput (s : Callables) (inputs : StatementInputs) (name : String) :=
-  s.workerFormals[name]?.any (·.contains inputs.definition)
+def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
+  s.workerFormals[name]?.any (·.contains owner)
 
 /-- A literal in a statement fragment cannot name an unrelated caller place. -/
 def freeInput? (s : Callables) (t : Token) : Option String := do
@@ -203,7 +203,7 @@ def freeInput? (s : Callables) (t : Token) : Option String := do
   let site := if let .rowPlace _ cell := t.role then cell else t.toSite
   let inputs ← s.fragment? site
   let root := t.text.takeWhile (· != '.')
-  guard (!s.workerInput inputs root)
+  guard (!s.workerInput inputs.definition root)
   return root
 
 def placeVisible (s : Callables) (t : Token) := (s.freeInput? t).isNone

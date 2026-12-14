@@ -18,15 +18,6 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
   else if offset < edit.start + edit.inserted then edit.start
   else offset - edit.inserted + edit.removed
 
-structure StatementInput where
-  text : String
-  marks : LocalMarks
-  supplier? : Option (String × Nat)
-
-structure StatementInputs where
-  definition : String × Nat
-  find? : String → Option StatementInput
-
 /-- A module loop can invoke the same written line several times.
     Its output position distinguishes the copies at that line. -/
 structure FamilyInstance where
@@ -34,14 +25,42 @@ structure FamilyInstance where
   start : Nat := 0
   deriving DecidableEq, Hashable, Repr
 
-/-- An instantiation can introduce declarations under an existing
-    provider name. Only operands from that instantiation see them. -/
-structure ModuleSite where
+/-- Tokens of one argument can come from different invocations.
+    Retain each supplier's declarations and captured roles. -/
+structure ModuleOrigin (roles : Type) where
   file : String
   instance? : Option FamilyInstance := none
-  /-- Authored statement tokens can only forward names in their own
-      invocation. This lookup travels with a deferred operand. -/
-  inputs? : Option StatementInputs := none
+  roles? : Option roles := none
+
+structure SuppliedInput (roles : Type) where
+  text : String
+  marks : LocalMarks
+  key : String
+  owner? : Nat → Option (ModuleOrigin roles)
+
+structure InputBindings (roles : Type) where
+  definition : String × Nat
+  find? : String → Option (SuppliedInput roles)
+
+inductive RoleScope where
+  | statement (inputs : InputBindings RoleScope)
+
+abbrev ModuleSite := ModuleOrigin RoleScope
+abbrev StatementInputs := InputBindings RoleScope
+abbrev StatementInput := SuppliedInput RoleScope
+
+@[inline] def ModuleOrigin.inputs? (s : ModuleSite) : Option StatementInputs :=
+  if let some (.statement inputs) := s.roles? then some inputs else none
+
+def RoleScope.find? : RoleScope → String → Option StatementInput
+  | .statement inputs => inputs.find?
+
+/-- An unlisted start belongs to the instantiating module. -/
+def SuppliedInput.part (arg : StatementInput) (parent : SourcePart) (offset : Nat) : SourcePart :=
+  if (arg.owner? offset).isSome then .argument parent arg.key offset else .caller
+
+def SuppliedInput.supplier? (arg : StatementInput) :=
+  ((arg.owner? 0).bind (·.inputs?)).map (·.definition)
 
 /-- A forwarded expression carries its marks and lexical origins.
     A fresh local can also appear in a typed declaration. -/
@@ -219,11 +238,12 @@ def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) :
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
   let role := (o.fragment.bind (·.keys[key]?)).getD {}
-  let supplier := ((role.modules.lookup 0).bind (·.inputs?)).map (·.definition)
-  return ⟨text,role.marks.reverse,supplier⟩
+  return ⟨text,role.marks.reverse,key,role.modules.lookup⟩
 
 def RowOrigin.literal? (o : RowOrigin) :=
-  o.file.map fun file => {file,instance? := o.instance?,inputs? := o.statement?.map (⟨·,o.input?⟩) : ModuleSite}
+  o.file.map fun file =>
+    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.input?⟩
+    {file,instance? := o.instance?,roles? : ModuleSite}
 
 /-- The lexical module of a token at its first column. A literal or
     private declaration uses its provider. An argument retains the module that supplied
@@ -238,10 +258,25 @@ def RowOrigin.ownerAt? (o : RowOrigin) (column : Nat) (literal : Option ModuleSi
 @[inline] def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
   o.ownerAt? column o.literal?
 
+/-- Look up the supplying token, including its own captured roles. -/
+def argumentOwner? (initial : ModuleSite) : SourcePart → Option ModuleSite
+  | .argument parent key i => do
+    let origin ← argumentOwner? initial parent
+    let input ← (← origin.roles?).find? key
+    input.owner? i
+  | .caller => none
+  | _ => some initial
+
+@[inline] def ownerAt? (sites : Array RowOrigin) (site : Site) : Option ModuleSite := do
+  let row ← sites[site.sourceLine-1]?
+  match site.part with
+  | .caller => none
+  | .argument .. => argumentOwner? (← row.owner? site.sourceColumn) site.part
+  | _ => row.owner? site.sourceColumn
+
 def sameScope (sites : Array RowOrigin) (a b : Site) : Bool :=
   let key := fun (site : Site) =>
-    (sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn)).map
-      fun o => (o.file,o.instance?,o.inputs?.map (·.definition))
+    (ownerAt? sites site).map fun o => (o.file,o.instance?,o.inputs?.map (·.definition))
   key a == key b
 
 def RowOrigin.module? (o : RowOrigin) (column : Nat) := (o.owner? column).map (·.file)

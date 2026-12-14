@@ -162,7 +162,7 @@ private theorem emitted (path : String) (available : Token → Bool) (inputs : N
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-private theorem applied (path : String) (inputs : Header) (ts : Array Token) (normalized : Bool) (available : Token → Bool) :
+private theorem applied (path : String) (inputs : Vive.Source.InputGroups) (ts : Array Token) (normalized : Bool) (available : Token → Bool) :
     Result path ts (Frame.Logical.InputGroup.bind path inputs ts normalized available) := by
   unfold Frame.Logical.InputGroup.bind
   split
@@ -188,10 +188,10 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     (∃ msg, Frame.Logical.CodeScope.prepare path raw = .error msg ∧ Total.Diagnostic path msg) ∨
     (∃ bound, Frame.Logical.CodeScope.prepare path raw = .ok bound ∧
       ((∃ out, Static.Expansion codes path (placeCalls bound) out ∧
-         ((∃ selected, Frame.Logical.InputGroup.bind path header (Frame.selectPaths out) false (Frame.Logical.InputGroup.available codes.sites) = .ok selected ∧
+         ((∃ selected, Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths out) false (Frame.Logical.InputGroup.available codes.sites) = .ok selected ∧
             ((∃ ts, Frame.Logical.CodeScope.resolve path codes.codes selected = .ok ts) ∨
              (∃ msg, Frame.Logical.CodeScope.resolve path codes.codes selected = .error msg ∧ Total.Diagnostic path msg))) ∨
-          (∃ msg, Frame.Logical.InputGroup.bind path header (Frame.selectPaths out) false (Frame.Logical.InputGroup.available codes.sites) = .error msg ∧
+          (∃ msg, Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths out) false (Frame.Logical.InputGroup.available codes.sites) = .error msg ∧
             InputGroup.Invalid path (Frame.selectPaths out) msg))) ∨
        (∃ msg, expandStatic codes path (placeCalls bound) = .error msg ∧ Total.Diagnostic path msg))) := by
   cases e : Frame.Logical.CodeScope.prepare path raw with
@@ -204,9 +204,9 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     refine .inr ⟨bound,rfl,?_⟩
     rcases Static.results (codes := codes) (path := path) marker with ⟨ts,exp⟩ | err
     · refine .inl ⟨ts,exp,?_⟩
-      cases g : Frame.Logical.InputGroup.bind path header (Frame.selectPaths ts) false (Frame.Logical.InputGroup.available codes.sites) with
+      cases g : Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths ts) false (Frame.Logical.InputGroup.available codes.sites) with
       | error msg =>
-        have bad := InputGroup.applied path header (Frame.selectPaths ts) false (Frame.Logical.InputGroup.available codes.sites)
+        have bad := InputGroup.applied path header.inputGroups (Frame.selectPaths ts) false (Frame.Logical.InputGroup.available codes.sites)
         rw [g] at bad
         exact .inr ⟨msg,rfl,bad⟩
       | ok selected =>
@@ -227,12 +227,12 @@ def Prepared (path : String) (codes : Frame.Family.Scope) (raw result : Array To
   ∃ bound placed expanded grouped resolved, Frame.Logical.CodeScope.prepare path raw = .ok bound ∧
     Calls.Expansion bound 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
-    Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths expanded) false (Frame.Logical.InputGroup.available codes.sites) = .ok grouped ∧
+    Frame.Logical.InputGroup.bind path inputs.inputGroups (Frame.selectPaths expanded) false (Frame.Logical.InputGroup.available codes.sites) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path codes.codes grouped = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes result
 
 theorem prepare_iff : prepareBody path raw codes inputs = .ok result ↔ Prepared path codes raw result inputs := by
-  simp only [prepareBody,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
+  simp only [prepareBody,Frame.Logical.qualifyOperands,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
   simp [and_assoc,exists_and_left]
 
 namespace Arguments

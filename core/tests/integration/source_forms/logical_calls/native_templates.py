@@ -18,6 +18,50 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_forwarded_code_indices_keep_their_sources(self):
+        (self.work / "provider.vive").write_text("""codes Slot columns rank:word
+  Skip 1
+  Pick 1
+fn bump(edit item:word)
+  item +%= 10
+fragment Run(syntax operation)
+  operation
+pub fragment Update(syntax data, syntax index=(Slot.len - 1), syntax item=data[index][Slot::Pick])
+  expand Run(bump(..)?)
+fn chosen(i:word):word => i
+pub fragment Select(syntax data)
+  bits:word[2] := [0,1]
+  static for i in [bits[Slot::Pick]]
+    expand Update(data, 0, data[i][chosen(..)? -% i])
+""")
+        fn = self.export("""import provider (Update, Select)
+codes Slot columns rank:word
+  Pick 0
+fn position(i:word, offset:bytes):word => i +% (offset.len -% 1)
+fn nth(key:word):word => key
+fragment Wrap(place first, place second, place third, syntax i)
+  data:word[2][2] := [[3,17],[41,83]]
+  expand Update(data, Slot::Pick)
+  expand Update(data, 0, data[ Slot.rank[position(.. offset: b"[")?] ][Slot.len -% 1])
+  expand Update(data)
+  expand Select(data)
+  first = data[0][1]
+  second = data[0][0]
+  third = data[1][1] *% 100 +% data[1][0]
+signature Index(values:word[2], key:word)
+fn exercise(..ids:Index) -> a b c:word
+  Slot:word[1] := [91]
+  let bulk local fallback:word
+  key := ids.key
+  expand Wrap(bulk, local, fallback, ids.values[nth(..)?])
+  return bulk, local, fallback
+pub fn caller() -> a b c:word
+  values:word[2] := [1,0]
+  return exercise(values,1)?
+""", [])
+        self.assertEqual(observe(fn), (27, 13, 9351))
+        self.check_framed("sourceProgram")
+
     def test_generated_local_function(self):
         (self.work / "firm.vive").write_text("""fn inner(x:word):word => x +% 10
 fragment Apply(place dst, value:word)

@@ -840,7 +840,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     return .single site words (some enclosing)
 
 private def callLayout (site : Site) (name : Token) (target : String) : Compile (Token × Option CallLayout) := do
-  let t := {targetToken name target with line := site.line, column := site.column, ordinal := site.ordinal}
+  let t := {targetToken name target with line := site.line, column := site.column, part := site.part}
   return (t,(← lookupCall t).map Callable.layout)
 
 private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :

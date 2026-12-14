@@ -20,7 +20,7 @@ def main : IO Unit := do
   requireCheck (unicodeDoc.starts == #[0,3]) "Unicode line starts"
   requireCheck (unicodeDoc.characterOffset? {line := 2,column := 4} == some 6) "Unicode position"
   requireCheck (unicodeDoc.characterOffset? {line := 2,column := 5} |>.isNone) "Unicode EOF"
-  requireCheck (unicodeDoc.characterOffset? {line := 1,column := 2,ordinal := 99} == some 1) "ordinal independence"
+  requireCheck (unicodeDoc.characterOffset? {line := 1,column := 2,part := .grouped 99} == some 1) "ordinal independence"
   requireCheck (unicodeDoc.extractCharacters 0 2 == "α𠀀") "four-byte span"
   requireCheck (unicodeDoc.extractCharacters 0 7 == unicodeText) "complete raw bytes"
   IO.println "indexed document scratch checks: passed"

@@ -92,7 +92,7 @@ theorem boundToken {t : Token} (h : Environment env) (clean : SingleToken t) :
 theorem expressionOrigin (mem : t ∈ expressionParts source) :
     t = source ∨ ∃ (ts : Array Token) (v : Token), Vive.Surface.lex "" source.text source.line = .ok ts ∧
       v ∈ ts.pop ∧ t.text = v.text ∧ t.role = source.role ∧
-        t.toSite = {source.toSite with ordinal := v.column-1} := by
+        t.toSite = {source.toSite with part := .grouped (v.column-1)} := by
   unfold expressionParts at mem
   split at mem
   · exact .inl (by simpa using mem)

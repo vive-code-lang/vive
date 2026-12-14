@@ -510,6 +510,9 @@ private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Inp
   let stride := if index.term.bytePosition?.isSome then 1 else p.layout.bytes
   readPackedField ((← read).indexEffects (← get)) site src base p.layout stride index (some order.toInput) dst
 
+namespace Forwarded
+
+variable (paths? : Option (Token → Surface.Frame.Callables → Expr → Input)) in
 /-- Fold the expression syntax to its value and conditional readings.
     Each binary decision selects which continuation can inspect the next
     term. Arithmetic and calls capture inputs in their written order. -/
@@ -530,7 +533,7 @@ def term (e : Expr) : Term :=
       if (← typeOf src).any (← read).isScalar then return ← put op.toSite dst src
       publishValue op.toSite src out
       return out
-  | .name n => named n
+  | .name n => {named n with readPath? := if n.text == ".." then paths?.map (· n) else none}
   | .literal t n => numeral t n
   | .boolean site b => scalar e fun dst => assignBool site dst b
   | .field arg key =>
@@ -566,6 +569,57 @@ def term (e : Expr) : Term :=
       {binary e t a b with hint? := some hint}
   | .call t args => invokeTerm e t (args.map term).toList
 termination_by sizeOf e
+
+open Surface.Frame (RoleScope StatementInput)
+
+private def child? (o : RoleScope) (k : String) (i : Nat) :=
+  ((o.find? k).bind (·.owner? i)).bind (·.roles?)
+
+private def supplies (s o : RoleScope) := ∃ k i, child? o k i = some s
+
+/-- Each token in a supplied path refers to an earlier invocation.
+    Following these captured scopes is well founded. -/
+private theorem earlier (o : RoleScope) : Acc supplies o := by
+  let valid := fun r : Option RoleScope => ∀ s ∈ r, Acc supplies s
+  let check := fun lookup : String → Option StatementInput =>
+    ∀ k i, valid (((lookup k).bind (·.owner? i)).bind (·.roles?))
+  apply @RoleScope.rec
+    (Acc supplies)
+    (fun i => check i.find?)
+    (fun q => ∀ i, valid ((q.bind (·.owner? i)).bind (·.roles?)))
+    (fun q => ∀ i, valid ((q.owner? i).bind (·.roles?)))
+    (fun q => valid (q.bind (·.roles?))) (fun q => valid q.roles?) valid
+  all_goals first
+    | intro _ ok
+      exact .intro _ fun s ⟨k,i,hit⟩ => ok k i s hit
+    | (intros; assumption)
+    | simp [valid]
+
+local instance : WellFoundedRelation RoleScope := ⟨supplies,⟨earlier⟩⟩
+
+private def supplied (scope : RoleScope) (e : Expr) : Input :=
+  let nested := fun (gap : Token) (_ : Surface.Frame.Callables) (i : Expr) =>
+    match gap.part with
+    | .argument _ key off =>
+      match _h : child? scope key off with
+      | some child => supplied child i
+      | none => (term none i).toInput
+    | _ => (term none i).toInput
+  (term (some nested) e).toInput
+termination_by scope
+decreasing_by exact ⟨key,off,_h⟩
+
+/-- Use the same expression and edit-effect reading as a written
+    path. Each nested range selects its argument's captured roles. -/
+def path (gap : Token) (calls : Surface.Frame.Callables) (e : Expr) : Input :=
+  match (calls.owner? gap.toSite).bind (·.roles?) with
+  | some scope => supplied scope e
+  | none => (term none e).toInput
+end Forwarded
+
+def term := Forwarded.term (some Forwarded.path)
+
+private theorem authored : Forwarded.term (some Forwarded.path) = term := rfl
 
 def valueType (e : Expr) := (term e).toInput.typeHint
 
@@ -647,8 +701,8 @@ private theorem unary_written : (unaryTerm e t arg input).term = e := by
   unfold unaryTerm
   repeat' first | rfl | split
 
-theorem term_written (e : Expr) : (term e).term = e := by
-  rw [term.eq_def]
+private theorem written (e : Expr) : (Forwarded.term reader e).term = e := by
+  rw [Forwarded.term.eq_def]
   split <;> try rfl
   all_goals try unfold markedTerm
   all_goals try rw [(extendPath_inputs _).1]
@@ -659,32 +713,44 @@ theorem term_written (e : Expr) : (term e).term = e := by
     dsimp only
     repeat' first | rfl | rw [(extendPath_inputs _).1] | split
 
+theorem term_written (e : Expr) : (term e).term = e := written e
+
+/-- Reading an inferred path preserves its selected expression. -/
+theorem forwarded_written (e : Expr) : (Forwarded.path gap calls e).term = e := by
+  unfold Forwarded.path
+  split
+  · rw [Forwarded.supplied]
+    exact written e
+  · exact written e
+
 private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
   cases p <;> rfl
 
 theorem field_term (hit : PlacePath.parse (.field e tag) = some path) :
     term (.field e tag) = selection (.field e tag) (term e) none := by
   obtain ⟨p,seen,_⟩ := Option.map_eq_some'.mp hit
-  rw [term.eq_def]
+  rw [term,Forwarded.term.eq_def]
+  simp only [authored]
   simp [extendPath,term_written,seen]
 
 theorem index_term (hit : PlacePath.parse e = some path) :
     term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput) := by
-  rw [term.eq_def]
+  rw [term,Forwarded.term.eq_def]
+  simp only [authored]
   cases e <;> first | contradiction | simp [extendPath,term_written,hit]
 
 theorem index_coordinates (hit : PlacePath.parse e opened = some path) :
     (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
-  rw [term.eq_def]
+  rw [term,Forwarded.term.eq_def]
   cases e <;> first | contradiction | rw [(extendPath_inputs _).2.1]; rfl
 
 private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
     (term e).coordinates.toList = path.coordinates.map (fun x => (term x).toInput) := by
   induction e using PlacePath.parse.induct generalizing path with
-  | case1 n => cases hit; rw [term.eq_def]; rfl
+  | case1 n => cases hit; rw [term,Forwarded.term.eq_def]; rfl
   | case2 e k ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
-    rw [PlacePath.project_indices,term.eq_def,(extendPath_inputs _).2.1]
+    rw [PlacePath.project_indices,term,Forwarded.term.eq_def,(extendPath_inputs _).2.1]
     exact ih seen
   | case3 e s i ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
@@ -692,7 +758,7 @@ private theorem path_inputs (hit : PlacePath.parse e opened = some path) :
     simp [PlacePath.coordinates,ih seen]
   | case4 =>
     obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp hit
-    rw [term.eq_def,(extendPath_inputs _).2.1]
+    rw [term,Forwarded.term.eq_def,(extendPath_inputs _).2.1]
     rfl
   | case5 => simp [PlacePath.parse] at hit
 
@@ -707,7 +773,8 @@ theorem path_coordinates (hit : PlacePath.parse e opened = some path) :
     order and with the original expression sites. -/
 theorem edit_coordinates {t : Token} (hit : PlacePath.parse e opened = some path) (mark : t.text = "edit") :
     (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.coordinateInput) := by
-  rw [term.eq_def]
+  rw [term,Forwarded.term.eq_def]
+  simp only [authored]
   dsimp only [markedTerm]
   rw [(extendPath_inputs _).2.2]
   simp [unaryTerm,mark,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]

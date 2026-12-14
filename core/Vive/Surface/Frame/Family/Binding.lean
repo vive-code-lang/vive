@@ -247,6 +247,12 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     Replacement.supplied row.changes (t.sourceColumn-1)
 
+/-- A static cell supplies a new lexical site. Preserve the printed
+    sibling number without following the old argument's scope. -/
+@[inline] def atCell (t : Token) (site : Site) : Token :=
+  let part := if t.part matches .grouped _ then t.part else .whole
+  {t with part,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn}
+
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
 def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) : Token := Id.run do
@@ -271,7 +277,7 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) :
     | .spelling name => .composed [(0,⟨t.text.length,some name⟩)]
     | .catalog place cell => .catalog place cell (origin.indices?.getD [])
     | .ordinary => origin.indices?.elim t.role TokenRole.indexed
-  return {t with role,sourceLine := origin.sourceLine,sourceColumn := origin.sourceColumn}
+  return {atCell t origin.toSite with role}
 
 /-- A qualifier may be grouped with any of its fields. -/
 private def catalogSuffix (ts : Array Token) (i groups : Nat) (property field : Bool) : Bool :=

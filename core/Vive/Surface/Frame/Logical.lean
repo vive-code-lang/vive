@@ -224,13 +224,13 @@ def write (path : String) (available : Token → Bool) (scopes : Nat → Source.
 termination_by ts.size - i
 decreasing_by all_goals omega
 
-def bind (path : String) (h : Header) (ts : Array Token) (normalized := false)
+def bind (path : String) (groups : Source.InputGroups) (ts : Array Token) (normalized := false)
     (available : Token → Bool := fun _ => true) :=
-  if ts.isEmpty || h.inputGroups.widths.isEmpty then .ok ts
+  if ts.isEmpty || groups.widths.isEmpty then .ok ts
   else if ts.any (·.text == "fn") then
     let visible := outerScope normalized ts
-    write path available (fun i => if visible[i]! then h.inputGroups else {}) ts 0 (Array.mkEmpty ts.size)
-  else write path available (fun _ => h.inputGroups) ts 0 (Array.mkEmpty ts.size)
+    write path available (fun i => if visible[i]! then groups else {}) ts 0 (Array.mkEmpty ts.size)
+  else write path available (fun _ => groups) ts 0 (Array.mkEmpty ts.size)
 
 /-- A bare qualifier in a statement fragment cannot select a caller group. -/
 def available (sites : Array RowOrigin) : Token → Bool :=
@@ -238,12 +238,18 @@ def available (sites : Array RowOrigin) : Token → Bool :=
 
 end InputGroup
 
+/-- Resolve grouped fields and computed names before reading call operands. -/
+@[inline] def qualifyOperands (path : String) (codes : Codes) (groups : Source.InputGroups)
+    (available : Token → Bool) (ts : Array Token) : Except String (Array Token) := do
+  let ts ← InputGroup.bind path groups ts false available
+  return markedInputs (← CodeScope.resolve path codes ts)
+
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default)
     (available := InputGroup.available tables.sites) : Except String (Array Token) := do
   let ts ← CodeScope.prepare path tokens
   let expanded ← expandStatic tables path (placeCalls ts)
-  let qualified ← CodeScope.resolve path tables.codes (← InputGroup.bind path h (selectPaths expanded) false available)
-  normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
+  let qualified ← qualifyOperands path tables.codes h.inputGroups available (selectPaths expanded)
+  normalizeBody path (← Layout.read path qualified tables.codes)
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {})
     (available := InputGroup.available tables.sites) : Except String (Array Token) := do

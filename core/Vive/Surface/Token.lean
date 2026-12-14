@@ -14,16 +14,26 @@ structure Frame.LocalMark where
 
 abbrev Frame.LocalMarks := List (Nat × Frame.LocalMark)
 
+/-- An inferred index has the range's printed position. Its path
+    through earlier template arguments selects the original token. -/
+inductive SourcePart where
+  | whole
+  | grouped (offset : Nat)
+  | caller
+  | argument (parent : SourcePart) (key : String) (offset : Nat)
+  deriving Inhabited, Repr, DecidableEq
+
 structure Site where
   line : Nat
   column : Nat
-  /-- Distinguishes generated siblings that share the same authored location. -/
-  ordinal : Nat := 0
+  part : SourcePart := .whole
   /-- Column before static blocks are dedented. Template origins use this position. -/
   sourceColumn : Nat := column
   /-- A complete name supplied by a static row keeps the row cell's lexical site. -/
   sourceLine : Nat := line
   deriving Inhabited, Repr, DecidableEq
+
+@[inline] def Site.ordinal (s : Site) := if let .grouped i := s.part then i else 0
 
 def Site.atPosition (line column : Nat) : Site := {line,column}
 

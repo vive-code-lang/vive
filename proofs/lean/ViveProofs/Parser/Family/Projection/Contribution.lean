@@ -30,7 +30,7 @@ theorem physical_member (h : row ∈ bodyRows lines 1 sources) :
 theorem fragment_selector (codes : Codes) (src : Vive.Surface.Frame.Expansion) (lines : Array String) (t : Vive.Surface.Site) :
     let s : FamilyOutput.InstanceScope := {source? := some (.fragment src.sites,lines)}
     (s.codes {codes with fragmentSites := src.sites}).definition? t = (fragmentScope codes src).definition? t := by
-  let owners := src.sites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)
+  let owners := Vive.Surface.Frame.ownerAt? src.sites t
   change ((owners.map (fun d => {modules:=[(t.ordinal,d)] : LocalKey})).bind (·.modules.lookup t.ordinal)).bind
     (fun owner => codes.declaration? owner.file) =
     (owners.bind fun owner => (owner.instance?.bind (({} : Std.HashMap FamilyInstance Vive.Source.FileExports)[·]?)) <|>

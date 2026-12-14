@@ -35,9 +35,8 @@ def forwardPlaces (args fields : List α) (spelling : α → String) : Except St
 private def selectedRole (cells : List (String × String × Option CellSite)) (t : Token) : Token := Id.run do
   if let some (name,site) := cells.lookup t.text then
     let some origin := site | return {t with text := name}
-    return {t with
-      text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed
-      sourceLine := origin.sourceLine, sourceColumn := origin.sourceColumn}
+    return {RowBinding.atCell t origin.toSite with
+      text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed}
   unless t.text.contains '{' || t.role matches .composed _ do return t
   let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
   let sites := some fun key => (cells.lookup key).bind Prod.snd
@@ -68,38 +67,46 @@ private def selectsRole (label : Token) (key : String) : Bool :=
     | .copy .. => false
   | _ => false
 
+structure ForwardedRole where
+  place : Token
+  source? : Option StatementInput
+
 /-- A private input selected by name follows the same sequence of
     static copies as a written operand. -/
-def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
-  let worker := calls.workerInput inputs label.text
-  if worker && !(label.role matches .copiedRange _) then return label
-  let some ⟨text,marks,supplier⟩ := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
-    | if worker || selectsRole label label.text then return calls.copyRole label label else none
-  let mut t := (Logical.markedName {label with text,role:=.forwarded} marks).placeKey
+def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option ForwardedRole := do
+  let worker := calls.workerInput inputs.definition label.text
+  if worker && !(label.role matches .copiedRange _) then return ⟨label,none⟩
+  let some input := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
+    | if worker || selectsRole label label.text then return ⟨calls.copyRole label label,none⟩ else none
+  let marks := input.marks
+  let mut t := (Logical.markedName {label with text := input.text,role := .forwarded} marks).placeKey
   if worker then
     -- Replay a private selection only if the worker bound this slot.
-    let alias := calls.workerInput inputs t.text && selectsRole label t.text
-    return calls.copyRole label (if alias then t else label)
+    let alias := calls.workerInput inputs.definition t.text && selectsRole label t.text
+    return ⟨calls.copyRole label (if alias then t else label),none⟩
   -- A worker can bind the same name as a private place of its enclosing fragment.
-  if let some owner := supplier then
+  if let some owner := input.supplier? then
     let name := t.operandName.unquoted.text
-    if calls.workerFormals[name]?.any (·.contains owner) then
+    if calls.workerInput owner name then
       t := {t with text := name,role := .forwarded}
     else guard (!marks.isEmpty)
   -- Preserve an explicitly protected argument through the static selections.
   t := calls.copyRole label t
   if marks.isEmpty && t.text.front == '`' then
     let key := Source.memberName t.text
-    if !key.contains '`' then return {t with text := key}
-  return t
+    if !key.contains '`' then t := {t with text := key}
+  return ⟨t,some input⟩
 
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/
-def State.role? (s : State) (label : Token) : Option Token := do
-  let some inputs := s.calls.fragment? label.toSite | return label
+def State.selectedRole? (s : State) (label : Token) : Option ForwardedRole := do
+  let some inputs := s.calls.fragment? label.toSite | return ⟨label,none⟩
   let t ← s.calls.inputRole? inputs label
-  guard (s.missingInput? t true).isNone
+  guard (s.missingInput? t.place true).isNone
   return t
+
+def State.role? (s : State) (label : Token) :=
+  (s.selectedRole? label).map (·.place)
 
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/
 def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : Token → α) : Compile α := do

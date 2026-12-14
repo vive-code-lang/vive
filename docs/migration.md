@@ -563,7 +563,12 @@ derive `copy` or `forget`.
   in one token. The converter joins [split literal names](../tests/migration/type_words.vive491)
   where the draft read a declaration, annotation or application. Keep the colons together in `Color::Red`.
   A grouped call inside a fragment uses that fragment’s places. Pass
-  any caller places it needs as arguments.
+  any caller places it needs as arguments. Check qualified indices when
+  forwarding a path across modules. If you pass `rows[Slot::Pick]`,
+  `..` selects your `Slot::Pick`. To use the fragment’s own code,
+  pass `rows` and write the index in the fragment or its default.
+  If a default `item=rows[i]` used a caller place `i`, add `syntax i`
+  before `syntax item` and supply that place to `expand`.
 - Check inferred widths when a nested call forwards input groups or replaces
   a forwarded value. Given `fn keep<T>(value:T):T => value`,
   `[keep(.., value: 2)?, -1]` has type `i64[2]`. Write

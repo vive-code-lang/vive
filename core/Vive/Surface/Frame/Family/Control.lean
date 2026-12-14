@@ -26,7 +26,7 @@ def expressionParts (t : Token) : Array Token :=
   match lex "" t.text t.line with
   | .error _ => #[t]
   | .ok ts => ts.pop.map fun part =>
-    {t with text := part.text, ordinal := part.column-1, width := if part.column == t.text.length then t.width else 0}
+    {t with text := part.text, part := .grouped (part.column-1), width := if part.column == t.text.length then t.width else 0}
 
 /-- A condition or initializer occupies the rest of the physical row. -/
 def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=

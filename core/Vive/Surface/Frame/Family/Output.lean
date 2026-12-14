@@ -19,7 +19,7 @@ inductive RowAuthor where
 @[inline] def RowAuthor.at? (author : RowAuthor) (site : Site) : Option ModuleSite :=
   match author with
   | .declaration owner _ => some owner
-  | .fragment sites => sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn)
+  | .fragment sites => ownerAt? sites site
 
 /-- The next selector reads the enclosing bindings in these physical
     rows. A literal name belongs to its provider. A substituted name

@@ -3948,6 +3948,13 @@ That name stays protected when the fragment forwards it to another call.
 In a fragment with `syntax {item}`, `next(..)?` can supply the braced
 input to `next(item:word)`. Write `next({item})?` inside a selection
 over `item` to keep using that input.
+If you supply `rows[Slot::Pick]`, forwarding reads your `Slot::Pick`.
+The same rule holds for `Slot.len` and indexed columns like `Slot.rank[i]`.
+In `rows[position(..)?]`, the inner call forwards the roles visible
+where you wrote it.
+Literal code names in a default belong to the template.
+Within `static for i in [keys[Slot::Pick]]`, a forwarded `rows[i]`
+uses the `Slot::Pick` from the loop's selector.
 Likewise, pass `` `min` `` explicitly for a user procedure named `min`.
 For example, in `` fragment Put(syntax `out`) ``, the declaration
 `` `out` := 7 `` binds the supplied name. After `expand Put(answer)`

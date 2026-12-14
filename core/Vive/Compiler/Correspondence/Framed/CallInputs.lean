@@ -69,7 +69,7 @@ def Term.borrow (input : Term) (marker : Surface.Site) (dst : Option String) : R
     return ← borrowPath marker input.term.site p input.coordinates dst
   Framed.borrow marker input.term dst
 
-private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
+private def Input.selectedPlace (read? : Option (Expr → Input)) (ref : Expr) (mode : String) : Input :=
   let term := if mode.isEmpty then ref else .unary (ref.site.token mode) ref
   match components ref with
   | some fields =>
@@ -78,9 +78,14 @@ private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
        if let .name n := ref then return ← put ref.site out (← name n.text)
        projection ref out}
   | none =>
-    let input := placeTerm ref
-    let eval := if mode == "&" then input.borrow ref.site else input.eval
-    {input.toInput with term,eval,indexReads := input.coordinates.map Input.coordinateInput}
+    match read? with
+    | some read => read term
+    | none =>
+      let input := placeTerm ref
+      let eval := if mode == "&" then input.borrow ref.site else input.eval
+      {input.toInput with term,eval,indexReads := input.coordinates.map Input.coordinateInput}
+
+private abbrev Input.fromPlace := Input.selectedPlace none
 
 def numeral (t : Token) (n : Nat) : Term :=
   let e := Expr.literal t n
@@ -98,11 +103,11 @@ def Input.inferred (caller : SyntaxContext) (given : List Input)
   let groups := caller.exits.inputGroups
   let cursor := Phrase.cursor caller []
   let gap? := given.find? (fun arg => arg.spelling == "..")
+  let read? := (gap?.bind (·.readPath?)).map (· views.calls)
   let lookup := fun (t : Token) =>
-    let scope := (views.calls.owner? t.toSite).bind (·.inputs?)
-    let actual := scope.bind fun i => views.calls.inputRole? i t
-    let role := actual.getD t
-    (views.calls.roleOperand? cursor caller.codes groups role).getD (cursor.placeExpr role)
+    let actual := (views.calls.fragment? t.toSite).bind fun i => views.calls.inputRole? i t
+    let role := actual.getD ⟨t,none⟩
+    (views.calls.roleOperand? cursor caller.codes groups t.role role).getD (cursor.placeExpr role.place)
   let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term views.fields target groups (some ∘ lookup))
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
@@ -112,7 +117,7 @@ def Input.inferred (caller : SyntaxContext) (given : List Input)
   ⟨fun key mode byValue => Id.run do
     let label := Surface.Frame.inputLabel labels key
     if let some value := named[label]? then return value
-    let place := fun e => Input.fromPlace e (Surface.Frame.operandMode .scope (mode e))
+    let place := fun e => Input.selectedPlace read? e (Surface.Frame.operandMode .scope (mode e))
     if let some (gap,source) := select then
       match source.get key with
       | .fields e => return place e
