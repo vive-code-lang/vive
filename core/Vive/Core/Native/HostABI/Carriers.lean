@@ -49,12 +49,13 @@ def isState (ty : Ty) := Foreign.isStore ty.referent
 
 namespace Snapshot
 
+-- Inline the spellings so declarations can share the same nominal label.
 def label (t : Ty) := Naming.exposed (Naming.typeLabel t)
-def carrier (t : Ty) (owned : Bool) :=
+@[inline] def carrier (t : Ty) (owned : Bool) :=
   (if owned then "vv_owned_" else "vv_snapshot_") ++ label t
 
-def reader (t : Ty) := "vv_read_" ++ label t
-def cppReader (t : Ty) := s!"::vive::value_ref<{carrier t true}, {reader t}>"
+@[inline] def reader (t : Ty) := "vv_read_" ++ label t
+@[inline] def cppReader (t : Ty) := s!"::vive::value_ref<{carrier t true}, {reader t}>"
 def reads (owned : Std.HashSet Ty) (s : Slot) :=
   (s.ty matches .ref _) && owned.contains s.ty.referent
 
@@ -73,7 +74,7 @@ def wrongDomain (l : Layout) (t : Ty) (x : String) :=
 def refusedReader (l : Layout) (t : Ty) (x : String) :=
   s!"!{x}.value || !{x}.domain || {wrongDomain l t x}"
 
-def cppType (t : Ty) (owned : Bool) :=
+@[inline] def cppType (t : Ty) (owned : Bool) :=
   let kind := if owned then "value_owner" else "snapshot"
   s!"::vive::{kind}<{carrier t owned}>"
 
@@ -81,9 +82,9 @@ def aliasDecl (t : Ty) (owned : Bool) :=
   s!"using vv_val_{label t} = {cppType t owned};" ++
   if owned then s!"\nusing vv_ref_{label t} = {cppReader t};" else ""
 
-def loan (t : Ty) := "vv_value_" ++ label t ++ "_loan"
+@[inline] def loan (t : Ty) := "vv_value_" ++ label t ++ "_loan"
 
-private def borrow (t : Ty) := "vv_borrow_" ++ label t
+@[inline] private def borrow (t : Ty) := "vv_borrow_" ++ label t
 private def operations := ["bind", "open", "close"]
 
 private def symbols (l : Layout) (t : Ty) (mobile : Bool) :=
