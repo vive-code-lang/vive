@@ -848,7 +848,8 @@ def rewrite(files, sdk=()):
             if active and row[0].column > margin:
                 src.template_lines[line] = header
                 labels = [t.text for t in row]
-                words[site] = {t.text for t in row if t.start not in src.member_labels}
+                words[site] = {t.text for i, t in enumerate(row) if t.start not in src.member_labels
+                               and (not i or labels[i-1] != ".")}
                 if labels[:2] == ["codes", ":"]:
                     active.code_selectors.update(n for _, n in _name_tokens(src, row) if "{" in n)
                 if family:

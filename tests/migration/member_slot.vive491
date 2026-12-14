@@ -1,0 +1,15 @@
+record Box choose:word derive copy forget
+fragment Read(dst, rows, idx)
+  box := Box(5)
+  static for item in [rows[idx]]
+    dst = item +% box.choose
+fn other() -> result:word
+  data:word[2] := [3,17]
+  k := 0
+  expand Read(result, data, k)
+fn main() -> result:word
+  data:word[2] := [3,17]
+  offset := other()?
+  choose := 1
+  expand Read(result, data, choose)
+  result +%= offset

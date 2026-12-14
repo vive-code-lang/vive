@@ -48,6 +48,7 @@ OUTCOMES = {
     "fragment_choice": 5,
     "field_capture": 12,
     "selected_index": 17,
+    "member_slot": 30,
     "lanes": 5,
     "lengths": 1212,
     "loans": 10,
