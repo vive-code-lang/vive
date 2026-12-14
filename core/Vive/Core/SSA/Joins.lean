@@ -8,24 +8,34 @@ import Std.Data.HashMap.AdditionalOperations
     input rows stored when it creates each parameter. -/
 namespace Vive.Core.SSA.Parameter
 
-def pack (value : Value) (edges : List Edge) (arity : Nat) (incoming : List (Edge × Value)) : Parameter := Id.run do
-  -- Two-way joins carry their two words directly. They need no dictionary
-  -- or incidence index, including when both edges carry the same definition.
-  if arity ≤ 2 then return ⟨value,edges,arity,.vacant,{},incoming.map Prod.snd⟩
+/-- Accumulate distinct inputs in reverse order of first occurrence. -/
+structure IncomingValues where
+  values : List Value := []
+  overrides : Std.HashMap Edge Value := {}
+  seen : Std.HashSet Value := {}
+
+@[inline] def IncomingValues.add (common : Value) : IncomingValues → Edge × Value → IncomingValues
+  | ⟨values,overrides,seen⟩, (e,v) =>
+    let overrides := if v == common then overrides else overrides.insert e v
+    let (present,seen) := seen.containsThenInsert v
+    ⟨if present then values else v :: values, overrides, seen⟩
+
+@[inline] def packed (value : Value) (edges : List Edge) (arity : Nat) (common : Value) (rows : List (Edge × Value)) : Parameter :=
+  let t := rows.foldl (IncomingValues.add common) {}
+  ⟨value,edges,arity,common,t.overrides,t.values.reverse⟩
+
+@[inline] private def majorityCandidate (incoming : List (Edge × Value)) : Value := Id.run do
   let mut common := Value.vacant
   let mut votes := 0
   for (_,v) in incoming do
     if votes == 0 then common := v
     votes := if v == common then votes+1 else votes-1
-  let mut overrides := {}
-  let mut seen : Std.HashSet Value := {}
-  let mut inputs := []
-  for (edge,v) in incoming do
-    if v != common then overrides := overrides.insert edge v
-    unless seen.contains v do
-      seen := seen.insert v
-      inputs := v :: inputs
-  return ⟨value,edges,arity,common,overrides,inputs.reverse⟩
+  return common
+
+def pack (value : Value) (edges : List Edge) (arity : Nat) (incoming : List (Edge × Value)) : Parameter :=
+  -- Two-way joins store both inputs, including when their values coincide.
+  if arity ≤ 2 then ⟨value,edges,arity,.vacant,{},incoming.map Prod.snd⟩
+  else packed value edges arity (majorityCandidate incoming) incoming
 
 def rename (p : Parameter) (norm : Value → Value) : Parameter :=
   let common := norm p.common

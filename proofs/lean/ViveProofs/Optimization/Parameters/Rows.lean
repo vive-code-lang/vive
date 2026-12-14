@@ -1,41 +1,49 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Optimization.Parameters.Compression
+import Vive.Core.SSA.Joins
+import ViveProofs.Optimization.Parameters.Edges
 
 namespace ViveProofs.Optimization.Parameters
 open Vive.Core SSA
+open Parameter (IncomingValues packed)
+open Parameter.IncomingValues (add)
 
-structure Stored (base : SSA.Value) (rows : List Row) (t : Table) : Prop where
-  distinct : t.1.Nodup
-  indexed : ∀ x, t.2.2.contains x ↔ x ∈ t.1
-  inputs : ∀ x, x ∈ t.1 ↔ x ∈ rows.map Prod.snd
-  source : ∀ (e : Edge) v, t.2.1[e]? = some v → (e,v) ∈ rows
-  common : ∀ e v, (e,v) ∈ rows → t.2.1[e]? = none → v = base
+theorem small (two : arity ≤ 2) : Parameter.pack v es arity xs = ⟨v,es,arity,.vacant,{},xs.map Prod.snd⟩ := by
+  simp [Parameter.pack,two]
 
-private theorem Stored.empty : Stored c [] blank := by
-  constructor <;> simp [blank]
+theorem compressed (many : ¬arity ≤ 2) : ∃ common, Parameter.pack v es arity xs = packed v es arity common xs := by
+  rw [Parameter.pack,if_neg many]
+  exact ⟨_,rfl⟩
 
-private theorem Stored.step (h : Stored c rows t) (r : Row) : Stored c (rows ++ [r]) (update c t r) := by
+structure Stored (base : SSA.Value) (rows : List Row) (t : IncomingValues) : Prop where
+  distinct : t.values.Nodup
+  indexed : ∀ x, t.seen.contains x ↔ x ∈ t.values
+  inputs : ∀ x, x ∈ t.values ↔ x ∈ rows.map Prod.snd
+  source : ∀ (e : Edge) v, t.overrides[e]? = some v → (e,v) ∈ rows
+  common : ∀ e v, (e,v) ∈ rows → t.overrides[e]? = none → v = base
+
+private theorem Stored.empty : Stored c [] {} := by
+  constructor <;> simp
+
+private theorem Stored.step (h : Stored c rows t) (r : Row) : Stored c (rows ++ [r]) (add c t r) := by
   classical
   obtain ⟨e,v⟩ := r
   have seen := h.indexed v
-  have left (x : SSA.Value) : x ∈ (update c t (e,v)).1 ↔ x = v ∨ x ∈ t.1 := by
-    simp only [update]
+  have left (x : SSA.Value) : x ∈ (add c t (e,v)).values ↔ x = v ∨ x ∈ t.values := by
+    simp only [add,Std.HashSet.containsThenInsert_fst]
     split
     · exact ⟨Or.inr,fun m => m.elim (fun eq => eq ▸ seen.mp (by assumption)) id⟩
     · simp
-  have put (edge : Edge) : (update c t (e,v)).2.1[edge]? = if v ≠ c ∧ e = edge then some v else t.2.1[edge]? := by
-    by_cases eq : v = c <;> simp [update,eq,Std.HashMap.getElem?_insert]
+  have put (edge : Edge) : (add c t (e,v)).overrides[edge]? = if v ≠ c ∧ e = edge then some v else t.overrides[edge]? := by
+    by_cases eq : v = c <;> simp [add,eq,Std.HashMap.getElem?_insert]
   constructor
-  · simp only [update]
+  · simp only [add,Std.HashSet.containsThenInsert_fst]
     split
     · exact h.distinct
     · exact List.nodup_cons.mpr ⟨fun m => absurd (seen.mpr m) (by assumption),h.distinct⟩
   · intro x
-    simp only [update]
-    split
-    · exact h.indexed x
-    · rw [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,h.indexed,List.mem_cons]
-      exact or_congr eq_comm Iff.rfl
+    rw [left]
+    simp only [add,Std.HashSet.containsThenInsert_snd,Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,h.indexed]
+    exact or_congr eq_comm Iff.rfl
   · intro x
     rw [left,h.inputs]
     simp [or_comm]
@@ -56,17 +64,17 @@ private theorem Stored.step (h : Stored c rows t) (r : Row) : Stored c (rows ++ 
         simpa using no
 
 private theorem Stored.read (before : Stored c prev t) (rows : List Row) :
-    Stored c (prev ++ rows) (rows.foldl (update c) t) := by
+    Stored c (prev ++ rows) (rows.foldl (add c) t) := by
   induction rows generalizing prev t with
   | nil => simpa using before
   | cons x xs ih => simpa [List.append_assoc] using ih (before.step x)
 
-theorem store (rows : List Row) (common : SSA.Value) : Stored common rows (rows.foldl (update common) blank) :=
+theorem store (rows : List Row) (common : SSA.Value) : Stored common rows (rows.foldl (add common) {}) :=
   Stored.empty.read rows
 
-theorem Stored.lookup (h : Stored c rows t) (reached : (e,v) ∈ rows) : (e,t.2.1.getD e c) ∈ rows := by
+theorem Stored.lookup (h : Stored c rows t) (reached : (e,v) ∈ rows) : (e,t.overrides.getD e c) ∈ rows := by
   rw [Std.HashMap.getD_eq_getD_getElem?]
-  cases found : t.2.1[e]? with
+  cases found : t.overrides[e]? with
   | none => exact h.common _ _ reached found ▸ reached
   | some val => exact h.source _ _ found
 

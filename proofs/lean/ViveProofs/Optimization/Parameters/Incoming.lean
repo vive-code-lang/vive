@@ -3,6 +3,7 @@ import ViveProofs.Optimization.Parameters.Rows
 
 namespace ViveProofs.Optimization.Parameters
 open Vive.Core SSA
+open Parameter (packed)
 
 abbrev join (key : SSA.Value) (rows : List Row) := Parameter.pack key (rows.map Prod.fst) rows.length rows
 
