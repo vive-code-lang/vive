@@ -237,7 +237,37 @@ def member_inputs(src):
     return choices, captures
 
 
+def _supplied_binders(src):
+    """A complete draft hole could supply the bare name bound by a static row."""
+    ts = src.tokens
+    heads = {i for form in src.selectors
+             for i in range(form["head"] + 2, form["selector"])
+             if i == form["head"] + 2 or ts[i - 1].text in ("(", ",")}
+    heads.update(i + 1 for i in range(len(ts) - 4)
+                 if ts[i].text == "static" and ts[i + 4].text == ":=")
+    by_line = defaultdict(list)
+    for i in heads:
+        t = ts[i]
+        if t.text != "{" or t.start in src.input_patterns:
+            continue
+        name = NAME.match(src.text, t.start)
+        if name and name[0].endswith("}") and name[0][1:-1].isidentifier():
+            by_line[t.line].append(t._replace(text=name[0], end=name.end()))
+    if not by_line:
+        return
+    choices = defaultdict(set)
+    for _, line, changes, _, bindings in _origins(src):
+        for t in by_line.get(line, ()):
+            if t.text[1:-1] in bindings:
+                choices[t].add(t.text not in bindings and _replaced(t, changes))
+    for t, uses in choices.items():
+        if uses == {True}:
+            src.replace(t.start, t.start + 1, "")
+            src.replace(t.end - 1, t.end, "")
+
+
 def rewrite(src):
+    _supplied_binders(src)
     choices, captures = src.member_inputs
     worker_cells = set(src.trace("worker_cell"))
     for t in src.tokens:

@@ -1,0 +1,14 @@
+fragment Compute(dst,source,item)
+  static for {item} in [word]
+    slot:item := 42
+    dst +%= slot
+  static for {item} in [source]
+    static for n in [item]
+      dst +%= n
+  static {item} := 5
+  dst +%= item
+fn main() -> out:word
+  name := 11
+  value := 19
+  out = 0
+  Compute(out,value,name)
