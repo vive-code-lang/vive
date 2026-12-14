@@ -144,34 +144,22 @@ namespace tree
 
   # Split a full child of a non-full parent, promoting its middle entry.
   fn split edit nodes top_node free_node, parent pos child
-    let count median
     right := 0
     invoke new_node .. right ?
-    src := child + 6
-    dst := right + 1
-    n := 4
-    invoke word_copy_within nodes .. n ?
-    src = child + 10
-    if nodes[src] != 0
-      src = child + 15
-      dst = right + 10
-      n = 5
-      invoke word_copy_within nodes .. n ?
-    count = nodes[parent]?
-    n = count - pos
-    src = parent + 1 + pos
-    dst = src + 1
-    invoke word_copy_within nodes .. n ?
-    median = nodes[child + 5]?
-    nodes[src] = median
-    src = parent + 11 + pos
-    dst = src + 1
-    invoke word_copy_within nodes .. n ?
-    nodes[src] = right
+    word_copy_within(edit nodes, child + 6, right + 1, 4)?
+    if nodes[child + 10] != 0
+      word_copy_within(edit nodes, child + 15, right + 10, 5)?
+    count := nodes[parent]?
+    n := count - pos
+    key := parent + 1 + pos
+    word_copy_within(edit nodes, key, key + 1, n)?
+    nodes[key] = nodes[child + 5]
+    edge := parent + 11 + pos
+    word_copy_within(edit nodes, edge, edge + 1, n)?
+    nodes[edge] = right
     nodes[child] = 4
     nodes[right] = 4
-    count++
-    nodes[parent] = count
+    nodes[parent] = count + 1
 
 pub opaque variant TreeInsertionSite = Leaf node:word pos:word | Resident slot:word derive copy forget
 
@@ -231,24 +219,19 @@ namespace tree
 
   # Insert into an already located nonfull leaf, taking the next free slot.
   fn leaf_put<K,V> edit nodes links entries, node pos edit top free take key value ! key value
-    let count, pair:KeyValue<K,V>
-    let slot:word
+    let pair:KeyValue<K,V>, slot:word
+    on fail goto refused
     if free == 0
       slot = top
       top++
-      goto shift
-    slot = free - 1
-    on fail goto refused
-    owner.load free links slot ?
-    shift:
-    owner.load count nodes node ?
-    src := node + 1 + pos
-    dst := src + 1
-    length := count - pos
-    invoke word_copy_within nodes .. length ?
-    owner.store nodes src slot ?
-    count++
-    owner.store nodes node count ?
+    else
+      slot = free - 1
+      free = links[slot]?
+    count := nodes[node]?
+    at := node + 1 + pos
+    word_copy_within(edit nodes, at, at + 1, count - pos)?
+    nodes[at] = slot
+    nodes[node] = count + 1
     pack pair ..
     slots.put entries slot pair else refuse_pair
     return
@@ -294,37 +277,27 @@ namespace tree
   # Remove the first/last/internal slot in a leaf without moving any payload.
 
   fn leaf_erase edit nodes, node pos edit removed
-    let count
-    count = nodes[node]?
-    a := node + 1 + pos
-    removed = nodes[a]?
-    b := a + 1
+    count := nodes[node]?
+    at := node + 1 + pos
+    removed = nodes[at]?
     count--
-    length := count - pos
-    invoke word_copy_within nodes b a length ?
+    word_copy_within(edit nodes, at + 1, at, count - pos)?
     nodes[node] = count
 
   # Append the separator and all of right to left, remove one parent key/edge,
   # and recycle the empty right node. The two children have four entries each.
   fn merge edit nodes, parent pos left right edit free_node
-    let count value:word
-    value = nodes[parent + 1 + pos]?
-    nodes[left + 5] = value
-    a := right + 1
-    b := left + 6
-    invoke word_copy_within nodes a b 4 ?
-    a = right + 10
-    if nodes[a] != 0
-      b = left + 15
-      invoke word_copy_within nodes a b 5 ?
+    nodes[left + 5] = nodes[parent + 1 + pos]
+    word_copy_within(edit nodes, right + 1, left + 6, 4)?
+    if nodes[right + 10] != 0
+      word_copy_within(edit nodes, right + 10, left + 15, 5)?
     nodes[left] = 9
-    count = nodes[parent]?
+    count := nodes[parent]?
     count--
     length := count - pos
     static for index in [1, 11]
-      b = parent + index + pos
-      a = b + 1
-      invoke word_copy_within nodes a b length ?
+      at := parent + index + pos
+      word_copy_within(edit nodes, at + 1, at, length)?
     nodes[parent] = count
     nodes[right] = free_node
     free_node = right
@@ -334,45 +307,33 @@ signature lend_signature(edit nodes, parent pos child sibling)
 namespace tree
   arithmetic wrapping
   fn lend_left: lend_signature
-    let n key child0:word
-    a := child + 1
-    b := a + 1
-    invoke word_copy_within nodes a b 4 ?
+    first := child + 1
+    word_copy_within(edit nodes, first, first + 1, 4)?
     at := parent + pos
-    key = nodes[at]?
-    nodes[a] = key
-    n = nodes[sibling]?
-    key = nodes[sibling + n]?
-    nodes[at] = key
-    a = child + 10
-    if nodes[a] != 0
-      b = a + 1
-      invoke word_copy_within nodes a b 5 ?
-      child0 = nodes[sibling + 10 + n]?
-      nodes[a] = child0
-    n--
-    nodes[sibling] = n
+    nodes[first] = nodes[at]
+    n := nodes[sibling]?
+    nodes[at] = nodes[sibling + n]
+    edge := child + 10
+    if nodes[edge] != 0
+      word_copy_within(edit nodes, edge, edge + 1, 5)?
+      nodes[edge] = nodes[sibling + 10 + n]
+    nodes[sibling] = n - 1
     nodes[child] = 5
 
   # Symmetric rotation from the right sibling.
   fn lend_right: lend_signature
-    let n key child0:word
     at := parent + 1 + pos
-    key = nodes[at]?
-    nodes[child + 5] = key
-    b := sibling + 1
-    key = nodes[b]?
-    nodes[at] = key
-    n = nodes[sibling]?
+    nodes[child + 5] = nodes[at]
+    first := sibling + 1
+    nodes[at] = nodes[first]
+    n := nodes[sibling]?
     length := n - 1
-    a := b + 1
-    invoke word_copy_within nodes a b length ?
-    b = sibling + 10
-    child0 = nodes[b]?
+    word_copy_within(edit nodes, first + 1, first, length)?
+    edge := sibling + 10
+    child0 := nodes[edge]?
     if child0 != 0
       nodes[child + 15] = child0
-      a = b + 1
-      invoke word_copy_within nodes a b n ?
+      word_copy_within(edit nodes, edge + 1, edge, n)?
     nodes[sibling] = length
     nodes[child] = 5
 
