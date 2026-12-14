@@ -45,19 +45,12 @@ pub fn list_release_empty<T> take list ! list
 namespace list
   fn storage<T> edit entries links, capacity
     cap := entries.capacity
-    guard capacity > cap else done
-    grow:
-    guard capacity <= i64.max.bits
-    let next:word
-    if cap <= 4611686018427387903
-      next = max(cap + cap, 4, capacity)
-      goto allocate
-    next = capacity
-    allocate:
-    words := next + next
-    owner.grow links words ?
-    slots.reserve entries next ?
-    done:
+    if capacity > cap
+      guard capacity <= i64.max.bits
+      next := if cap <= i64.max.bits >> 1 then max(cap + cap, 4, capacity) else capacity
+      words := next + next
+      owner.grow links words ?
+      slots.reserve entries next ?
 
   pub fn reserve<T>(edit list, capacity)
     with edit list as ..
@@ -70,22 +63,19 @@ namespace list
     if right != 0 then links[right - 1 << 1] = left
     else last = left
 
-  fn neighbor edit links, node direction edit other
-    other = links[(node - 1 << 1) + direction]?
+  fn neighbor links, node direction -> other => links[(node - 1 << 1) + direction]?
 
   fn insert_between<T> edit entries links first last top free, left right take item ! item
+    let node
     next_free := 0
-    let next node:word
     if free == 0
       if top >= entries.capacity
-        next = top + 1
+        next := top + 1
         storage .. next ?
       node = top + 1
-      goto attach
-    let direction:word
-    node, direction = free, 1
-    invoke neighbor .. next_free ?
-    attach:
+    else
+      node = free
+      next_free = neighbor(.., 1)?
     connect .. node ?
     connect .. node right ?
     index := node - 1
@@ -103,8 +93,7 @@ namespace
   arithmetic checked
   static for kind value _ in SequenceEnds
     pub fn list_push_{kind}<T> edit list take item ! item
-      front := value
-      invoke list_push_end .. ?
+      invoke list_push_end .. value ?
 
 namespace list
   arithmetic checked
@@ -136,8 +125,7 @@ namespace
   arithmetic checked
   static for kind value _ in SequenceEnds
     pub fn list_pop_{kind}<T> edit list -> item
-      front := value
-      invoke list_pop_end list front item?
+      invoke list_pop_end list value item ?
 
 pub opaque record ListCursor<T> list:LinkedList<T> node:word
 pub opaque record ListVisit<T> list:LinkedList<T> node:word
@@ -145,9 +133,7 @@ pub opaque record ListVisit<T> list:LinkedList<T> node:word
 namespace list
   arithmetic checked
   pub fn cursor<T> take list, reverse -> cur ! list
-    unpack list ..
-    select.nz node reverse last first
-    pack list ..
+    node := if reverse != 0 then list.last else list.first
     pack cur ..
 
   pub fn cursor_close<T> take cur -> list ! cur
@@ -155,85 +141,51 @@ namespace list
 
   # Zero marks an exhausted cursor. Stepping again leaves it exhausted.
   pub fn cursor_step<T>(edit cur, reverse)
-    let entries, links, first last top free
     with edit cur as ..
-      unpack list ..
-      guard node != 0 else outside
-      direction := word(reverse == 0)
-      next := 0
-      invoke neighbor .. next else outside
-      node = next
-      guard node != 0 else outside
-      pack list ..
-      return
-      outside:
-      pack list ..
-      fail
+      guard node != 0
+      with edit list as ..
+        node = neighbor(.., word(reverse == 0))?
+      guard node != 0
 
   # At an exhausted cursor, inserting before appends and inserting after
   # prepends. At a live node the cursor stays on its original element.
   pub fn cursor_insert<T> edit cur take item, before ! item
-    let entries, links, first last top free
-    let left right direction:word
     with edit cur as ..
-      unpack list ..
-      if node == 0
-        select.nz left before last 0
-        select.nz right before 0 first
-        goto attach
-      if before == 0
-        left, right, direction = node, 0, 1
-        invoke neighbor .. right else refused
-        goto attach
-      right, left, direction = node, 0, 0
-      invoke neighbor .. left else refused
-      attach:
-      invoke insert_between .. else refused
-      pack list ..
-      return
-      refused:
-      pack list ..
-      fail
+      with edit list as ..
+        let left right
+        if node == 0
+          left = if before != 0 then last else 0
+          right = if before != 0 then 0 else first
+        else if before != 0
+          left = neighbor(.., 0)?
+          right = node
+        else
+          left = node
+          right = neighbor(.., 1)?
+        invoke insert_between .. ?
 
   pub fn cursor_remove<T> edit cur -> item
-    unpack cur ..
-    unpack list ..
-    right := 0
-    if try invoke extract(..)
-      pack list ..
-      pack cur list right
-      return
-    pack list ..
-    pack cur ..
-    fail
+    with edit cur as ..
+      with edit list as ..
+        right := 0
+        invoke extract .. ?
+        node = right
 
   # A visit owns the list while the element is in the caller's hands.
   pub fn cursor_open<T> take cur -> visit, item ! cur
-    let entries, links, first last top free
+    guard cur.node != 0
     with move cur as ..
-      unpack list ..
-      guard node != 0 else absent
-      take:
-      index := node -% 1
-      slots.take entries index item else absent
-      pack list ..
+      with edit list as ..
+        index := node -% 1
+        slots.take entries index item ?
       pack visit ..
-      return
-      absent:
-      pack list ..
-      fail
 
   pub fn visit_close<T> take visit item -> cur ! visit item
-    let entries, links, first last top free
     with move visit as ..
-      unpack list ..
-      index := node -% 1
-      if try slots.put(entries, index, item)
-        pack list ..
-        pack cur ..
-        return
-      pack list ..
-      fail
+      with edit list as ..
+        index := node -% 1
+        slots.put entries index item ?
+      pack cur ..
 
 # The extract walk suspends at one live element while the caller evaluates
 # its predicate. Keeping advances right; extraction returns the original
@@ -252,33 +204,24 @@ namespace list
       invoke cursor_open .. ?
 
   pub fn extract_keep<T> take visit item -> scan ! visit item
-    let entries, links, first last top free, cur
+    let cur right
     with move visit as ..
-      unpack list ..
-      right := 0
-      invoke neighbor .. 1 right else retained
-      index := node -% 1
-      slots.put entries index item else retained
-      pack list ..
+      with edit list as ..
+        right = neighbor(.., 1)?
+        index := node -% 1
+        slots.put entries index item ?
       pack cur list right
       pack scan cur
-      return
-      retained:
-      pack list ..
-      fail
 
   pub fn extract_take<T> take visit -> scan ! visit
-    let entries, links, first last top free, cur
+    let cur
     with move visit as ..
-      unpack list ..
       right := 0
-      if try invoke unlink(..)
-        pack list .. node
-        pack cur list right
-        pack scan cur
-        return
-      pack list ..
-      fail
+      with edit list as ..
+        invoke unlink .. ?
+        free = node
+      pack cur list right
+      pack scan cur
 
   pub fn extract_close<T> take scan -> list ! scan
     unpack scan cur
@@ -395,22 +338,17 @@ namespace list
 
 namespace list
   fn iter_step<T> list:&LinkedList<T> edit iter:ListIter<T>@list reverse -> item:&T
-    let neighbor, links:&owner
     with edit iter as ..
-      guard left != 0 else empty
-      select.nz node reverse back front
-      at := node - 1 << 1
-      direction := word(reverse == 0)
-      at += direction
-      links = &list.links
-      if try ref.load(neighbor, links, at)
-        invoke read_node .. else empty
-        left--
-        select.nz front reverse front neighbor
-        select.nz back reverse neighbor back
-        return
-      empty:
-      fail
+      guard left != 0
+      node := if reverse != 0 then back else front
+      links := &list.links
+      next := links[(node - 1 << 1) + word(reverse == 0)]?
+      invoke read_node .. ?
+      if reverse != 0
+        back = next
+      else
+        front = next
+      left--
 
 static for step reverse in IterSteps
   pub fn list_iter_{step}<T> list:&LinkedList<T> edit iter:ListIter<T>@list -> item:&T
@@ -432,26 +370,21 @@ pub fn list_iter_mut<T> take list -> iter ! list
 pub fn list_iter_mut_len<T>(iter:&ListIterMut<T>) -> n => iter.left
 
 fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter
-  let visit, entries, links, first last top free
+  let visit next
   with move iter as ..
-    if left != 0
-      unpack list ..
-      select.nz node reverse back front
-      direction := word(reverse == 0)
-      neighbor := 0
-      invoke list_neighbor .. neighbor else missing
+    guard left != 0
+    node := if reverse != 0 then back else front
+    with edit list as ..
+      next = list_neighbor(.., word(reverse == 0))?
       index := node - 1
-      slots.take entries index item else missing
-      pack list ..
-      pack visit ..
-      select.nz front reverse front neighbor
-      select.nz back reverse neighbor back
-      left--
-      pack held ..
-      return
-      missing:
-      pack list ..
-    fail
+      slots.take entries index item ?
+    pack visit ..
+    if reverse != 0
+      back = next
+    else
+      front = next
+    left--
+    pack held ..
 
 static for step reverse in IterSteps
   pub fn list_iter_mut_{step}<T> take iter -> held, item ! iter
