@@ -56,15 +56,11 @@ namespace
       i++
 
   pub fn set_clear<K>(edit set)
-    unpack set ..
-    if cells.len != 0
-      invoke sparse_clear cells either
-      invoke set_zero_heads .. else broken
-    free = top = 0
-    pack set ..
-    return
-    broken:
-    fault()
+    with edit set as ..
+      if cells.len != 0
+        invoke sparse_clear cells either
+        if !try invoke set_zero_heads(..) then fault()
+      free = top = 0
 
   pub fn set_drop<K>(take set)
     drop(set)
@@ -217,11 +213,9 @@ namespace set
   # A bucket or preceding slot points to this resident. Replace that link with
   # its successor, then put the vacant slot on the free list.
   fn unlink_at<K> edit cells meta free, pred slot link_cell -> key
-    let follow
     on fail goto broken
-    owner.load follow meta link_cell ?
-    owner.store meta pred follow ?
-    owner.store meta link_cell free ?
+    meta[pred] = meta[link_cell]?
+    meta[link_cell] = free
     free = slot + 1
     slots.take cells slot key ?
     return
@@ -229,12 +223,9 @@ namespace set
     fault()
 
   fn take_at<K> edit set, pred slot -> stored
-    unpack set ..
-    at := mask + 1 + slot
-    if try invoke unlink_at(.., at, stored)
-      pack set ..
-      return
-    fault()
+    with edit set as ..
+      at := mask + 1 + slot
+      if !try invoke unlink_at(.., at, stored) then fault()
 
 # The cursor owns the collection. A live visit owns the resident temporarily,
 # so no client can mutate the arena before restoring the same slot.
@@ -499,40 +490,28 @@ pub resource HashSetDrain<K> entries:HashSetIntoIter<K> meta:owner mask initial:
 
 namespace set
   pub fn drain<K> take set -> drain ! set
-    let cells, meta, mask free, entries:HashSetIntoIter<K>
     unpack set ..
     count := cells.len
-    top = 0
-    pack entries cells top
-    pack drain .. count
+    return HashSetDrain(HashSetIntoIter(move cells, 0), move meta, mask, count)
 
 namespace set_drain
-  pub fn len<K>(drain:&HashSetDrain<K>) -> count
-    entries := &drain.entries
-    cells := &entries.cells
-    count = cells.len
+  pub fn len<K>(drain:&HashSetDrain<K>) -> count => drain.entries.cells.len
 
   pub fn next<K> edit drain -> key
     with edit drain as ..
       invoke set_into_next entries key?
 
   pub fn finish_empty<K> take drain -> set ! drain
-    let next cells
-    let free top:word
     with move drain as ..
-      unpack entries ..
-      guard cells.len == 0 else pending
-      if initial != 0
-        invoke set_zero_heads .. else pending
-      free = top = 0
-      pack set ..
-      return
-      pending:
-      pack entries ..
-      fail
+      with move entries as ..
+        guard cells.len == 0
+        if initial != 0
+          invoke set_zero_heads .. ?
+        let free top
+        free = top = 0
+        pack set ..
 
   pub fn close<K> take drain -> set ! drain
-    let key
     while try invoke next(..)
       drop(key)
     invoke finish_empty .. ?
