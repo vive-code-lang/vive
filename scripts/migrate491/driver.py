@@ -10,7 +10,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 
 from . import (assignments, braced, builtins, byte_index, call_order, calls, captures, conditions, embedded, forwarding, imports,
                interfaces, literals, loops, methods, mixed, names, namespaces, native, numbers, packages, parallel, policies,
@@ -18,7 +17,7 @@ from . import (assignments, braced, builtins, byte_index, call_order, calls, cap
 from .build import ROOT, observer
 from .draft import Draft, observe_files
 from .edits import Source, source_lines
-from .project import import_dependencies, observe_project, same_roles
+from .project import import_dependencies, locate_sources, observe_project, same_roles
 
 FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, names, literals, methods, imports,
                numbers, parallel, returns)
@@ -37,8 +36,12 @@ def rewrite(src, module):
     return ()
 
 
+def is_project(paths):
+    return len(paths) == 1 and (paths[0].is_dir() or paths[0].suffix in (".toml", ".vpkg"))
+
+
 def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
-    if len(paths) == 1 and (paths[0].is_dir() or paths[0].suffix in (".toml", ".vpkg")):
+    if is_project(paths):
         if libraries:
             raise ValueError("project sources select providers in the manifest")
         manifests, files = observe_project(paths[0], draft, features)
@@ -208,31 +211,39 @@ def compare_signatures(src, signatures, prefix="", private=None):
 
 def check_project(vive, path, files, result, features):
     from core.tools.packages.build import package_reader
+    from core.tools.packages.manifest import manifest_path, resolve
 
     # Relative imports and sibling package paths keep their directory structure.
     core = Path(vive).resolve().parent / "core"
     with tempfile.TemporaryDirectory(prefix="vive-migrate-") as tmp, package_reader(Path(tmp), core=core) as reader:
         staging = Path(tmp).resolve()
 
-        def stage(file):
-            return staging / file.relative_to(file.anchor)
+        copies = {file: staging / file.relative_to(file.anchor) for file in result}
 
-        def read(action, file, features, *, entry=None):
+        @cache
+        def proposed(manifest, features):
+            # Check dependency paths and Git pins in their original locations.
+            graph = resolve(manifest, features, manifests=copies)
+            for package in graph:
+                if dest := copies.get(package.path):
+                    locate_sources(package)
+                    if package.contract:
+                        package.contract = str(package.path.parent / package.contract)
+                    package.path = dest
+            return graph
+
+        def read(action, manifest, features, *, entry=None):
             try:
-                return reader(action, stage(file), features, entry=entry)
+                graph = proposed(manifest, tuple(features))
+                return reader(action, graph, entry=entry)
             except ValueError as error:
                 raise ValueError(str(error).replace(str(staging) + os.sep, os.sep)) from error
 
         for file, text in result.items():
-            dest = stage(file)
+            dest = copies[file]
             dest.parent.mkdir(exist_ok=True, parents=True)
             dest.write_bytes(text.encode())
-            if file.suffix == ".toml" and (contract := tomllib.loads(text)["package"].get("contract")):
-                old = (file.parent / contract).resolve()
-                dest = stage(old)
-                dest.parent.mkdir(exist_ok=True, parents=True)
-                dest.write_bytes(old.read_bytes())
-        read("check", path, features)
+        read("check", manifest_path(path).resolve(), features)
         checked = {}
         for file, src in files.items():
             if not isinstance(src, Draft):
@@ -267,7 +278,8 @@ def main(argv, *, draft=None, vive=ROOT / "vive"):
     parser.add_argument("--write", action="store_true",
                         help="update files and their local dependencies after all checks succeed")
     args = parser.parse_args(argv)
-    paths = [path.resolve() for path in args.paths]
+    project = is_project(args.paths)
+    paths = args.paths if project else [path.resolve() for path in args.paths]
     try:
         files, result = propose(paths, draft or observer(), args.feature, args.core_library, vive=vive)
         before = {path: "" if src.adapter else src.text for path, src in files.items()}
@@ -276,7 +288,7 @@ def main(argv, *, draft=None, vive=ROOT / "vive"):
             for path in changed:
                 show_diff(path, before[path], result[path])
         if not any(src.issues for src in files.values()):
-            if any(path.suffix == ".toml" for path in result):
+            if project:
                 check_project(vive, paths[0], files, result, args.feature)
             else:
                 check_files(vive, paths, files, result)

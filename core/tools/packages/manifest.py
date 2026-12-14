@@ -291,7 +291,8 @@ def standard_module(name):
     return dict(name=name, sources=[source])
 
 
-def resolve(root, requested):
+def resolve(root, requested, *, manifests=None):
+    """Read proposed manifests, if supplied, using the original dependency locations."""
     ordered, by_path, identities = [], {}, {}
     active = set()
     standard = set()
@@ -318,7 +319,8 @@ def resolve(root, requested):
             previous.manifest_inputs.add(manifest)
             return previous, None
         if not binary:
-            data = tomllib.loads(path.read_text())
+            source = manifests.get(path, path) if manifests else path
+            data = tomllib.loads(source.read_text())
             check_language(path, data["package"])
         decl = data["package"]
         modules = [dict(m, sources=source_files(m["sources"])) for m in data.get("module", [])]

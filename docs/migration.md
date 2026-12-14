@@ -552,7 +552,11 @@ derive `copy` or `forget`.
 - Review each [package promise](../core/design/packages.md#pin-a-public-promise)
   against the original library before replacing a pin. Its `when`
   conditions now form an array and can name nested defaults. Check
-  which methods each caller selects.
+  which methods each caller selects. A pinned frame now records each
+  source label and its mode in `frame.logical.formals`. If a promise
+  fails, apply the proposed patch to a copy and inspect that member with
+  `./vive package contract PROJECT --entry MEMBER`. Migration leaves
+  promise files unchanged.
 - Recheck [proof coverage](../core/design/checked-declarations.md#check-proof-coverage)
   for the migrated entry with its actual imports. The same declaration
   reader handles standalone functions and library workers. Inspect the
@@ -743,7 +747,7 @@ Check field names and return types in the regenerated bindings.
 
 ## What the check establishes
 
-The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. For source files, one 1.0 compiler session checks each selected entry file and reads every module’s signatures from the proposed source in memory. For a project, one package compiler session checks a temporary copy of the package graph and reads each package’s signatures with its selected features. The temporary package cache and sources are removed together.
+The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. For source files, one 1.0 compiler session checks each selected entry file and reads every module’s signatures from the proposed source in memory. For a project, migration resolves relative paths, absolute paths and symbolic links at the original locations. It checks Git revision pins and reads public promises there. One package compiler session checks temporary copies of the proposed sources and reads each package’s signatures with its selected features. The temporary package cache and sources are removed together.
 
 The command compares the public inputs and both result rows, including declarations in a separate module interface. For a physical procedure, it compares the ordered slots on entry and on both exits. A sibling type may now carry its owner’s name, as in `reader.ByteKey`. Changing an unnamed result to a named output counts as a role change even if the types match. Migration does not run your test suite or establish behavioral equivalence on every input.
 

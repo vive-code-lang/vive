@@ -449,15 +449,14 @@ def compiler_binary(compiler_path=None, *, core=CORE):
 
 @contextmanager
 def package_reader(cache, *, core=CORE):
-    """Reuse a compiler session to check projects and read selected signatures."""
+    """Check resolved package graphs and read signatures with one compiler session."""
     binary = compiler_binary(core=core)
     with package_compiler(binary) as compiler:
-        def read(action, path, features, *, entry=None):
-            args, _ = parse_args([action, str(path)])
-            args.cache, args.feature, args.entry = cache, features, entry
+        def read(action, packages, *, entry=None):
+            args, _ = parse_args([action, str(packages[-1].path)])
+            args.cache, args.entry = cache, entry
             args.started = time.perf_counter()
             try:
-                packages = resolve(args.manifest, features)
                 return compile_project(args, packages, binary, compiler, {})
             except (ValueError, KeyError, OSError, sqlite3.Error) as e:
                 raise ValueError(f"vive package: {e}") from e

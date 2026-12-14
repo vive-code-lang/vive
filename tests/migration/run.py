@@ -209,6 +209,7 @@ def package_conflict(work, draft, vive):
     """A rejected preview locates the public worker after expansion and its sibling type."""
     work.mkdir()
     manifest = work / "vive.toml"
+    manifest.symlink_to("manifest")
     manifest.write_text('[package]\nname="queue"\nversion="1"\nsources=["types.vive","workers.vive"]\n')
     types, workers = work / "types.vive", work / "workers.vive"
     types.write_text("type Editor = u8\n")
@@ -234,7 +235,7 @@ def versioned_dependencies(work, draft, vive):
     bridge.mkdir()
     app.mkdir()
     (bridge / "vive.toml").write_text('[package]\nname="bridge"\nversion="1"\n'
-                                      '[dependencies]\ncodec={path="../2"}\n')
+                                      f'[dependencies]\ncodec={json.dumps(str(work / "2"))}\n')
     (bridge / "lib.vive").write_text('pub fn relay():word => word(wide()?)\n')
     (app / "vive.toml").write_text('dependencies={bridge={path="../bridge"},codec={path="../1"}}\n'
                                    '[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
@@ -781,13 +782,16 @@ def mixed_packet(work, draft, vive):
         app = work / Path(body).stem
         archived("core/tests/integration/packages/mixed", app,
                  ("interface.vive", "reader.vive", "client.vive", "vive.toml", body))
+        manifest = app / "vive.toml"
         if body == "policy-core.vive":
-            manifest = app / "vive.toml"
+            manifest.rename(app / "package")
+            manifest.symlink_to("package")
             manifest.write_text(manifest.read_text().replace('core = [', 'core = ["policy-core.vive", ')
-                                .replace('surface = ["policy.vive"]', ''))
+                                .replace('surface = ["policy.vive"]', '')
+                                .replace('"interface.vive"', json.dumps(str(app / "interface.vive"))))
         reader = app / "reader.vive"
         reader.write_text(reader.read_text().replace("value", "slot"))
-        assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+        assert main(["--write", str(manifest)], draft=draft, vive=vive) == 0
         for index, expected in (("0", True), ("1", False)):
             args = ["--inputs", "hex:01000000", index]
             typed = run(vive, "run", app, "--entry", "packet.valid", *args)

@@ -17,6 +17,22 @@ def plan(draft, root, features):
     return json.loads(p.stdout)
 
 
+def locate_sources(package, fields=("sources",)):
+    """Use the same package-relative names as the reader's physical file origins."""
+    directory = package.path.parent
+
+    def relative(name):
+        return os.path.relpath((directory / name).resolve(), directory)
+
+    package.sources = list(map(relative, package.sources))
+    for unit in package.modules:
+        for key in fields:
+            if key in unit:
+                unit[key] = list(map(relative, unit[key]))
+        if unit.get("interface"):
+            unit["interface"] = relative(unit["interface"])
+
+
 def requests(draft, root, features):
     sys.path.insert(0, str(draft / "core"))
     from tools.packages.manifest import closure, resolve
@@ -24,6 +40,8 @@ def requests(draft, root, features):
     for package in resolve(root, features):
         if package.binary:
             raise ValueError(f"migrate {package.path} from source and repack it")
+        if not package.sdk:
+            locate_sources(package, ("core", "surface"))
         deps = [p.identity for p in closure(package)]
         yield dict(package.source_request(), imports=deps, manifest=str(package.path),
                    name=package.name, version=package.version, direct=[p.identity for p in package.dependencies],
