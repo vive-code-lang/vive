@@ -1523,7 +1523,9 @@ counts split across lines. A typed integer literal can supply the whole
 count, with or without parentheses. If a family sets `width` to `u8(3)`,
 `array<u8,width>` has three elements. The count
 must be positive and fit the declared integer type.
-Backticks can protect a name in a type argument or its trailing count.
+Backticks can protect a type name or a name in its count. For example,
+if a family supplies a number named `array`, use
+``sizeof<`array`<u8,array>>()`` to protect the constructor.
 With a two-member code family `Width`, `sizeof<u8[(Width.len+1)*2]>()`
 returns 6. Spaces around operators and parentheses are optional.
 Keep each identifier or integer in one token. `sizeof<u 8>()` cannot

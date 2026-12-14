@@ -511,7 +511,7 @@ dimension-atom = INT | name-part | code-value, [ ".", name-part ]
                | catalog-name, ".", ( "len" | "`len`" | family-name ) | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
-array-type = "array", "<", place-type, ",", dimension, ">" ;
+array-type = ( "array" | "`array`" ), "<", place-type, ",", dimension, ">" ;
 place-type-base = integer-type | range-type | object-view | array-type
                 | role-path, [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;

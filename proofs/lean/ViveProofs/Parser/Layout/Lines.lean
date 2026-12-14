@@ -6,7 +6,7 @@ import Vive.Surface.Frame.Logical.Rows
     explicit array types, colon pairs and compound colon spellings. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Rows (continued scan depthAfter stop)
+open Vive.Surface.Frame.Logical.Rows (arrayHead continued scan depthAfter stop)
 
 /-- A preceding token can contain the parentheses that reached this line. -/
 def Continued (ts : Array Token) (i : Nat) :=
@@ -78,7 +78,7 @@ theorem Span.follows (x : Span ts within row d i j) (lo : i ≤ k) (hi : k < j)
 
 def qualifier (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
-  word == "array" && ts[i+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":=")
+  arrayHead word && ts[i+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":=")
 
 def Qualified (ts : Array Token) (lo hi : Nat) := ∃ i, lo ≤ i ∧ i < hi ∧ qualifier ts i
 

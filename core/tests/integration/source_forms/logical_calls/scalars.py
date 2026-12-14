@@ -1225,6 +1225,14 @@ pub fn caller n other, data:bytes -> ordinal priority payload
         assert observe(self.export(indented, [WORD]), 1) == (2, 12, 11)
         assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
 
+    def test_array_count_can_share_the_constructor_name(self):
+        fn = self.export("""family Build(array=u8(3))
+  pub fn caller():word => sizeof<`array`<u8,array>>()
+instantiate Build()
+""", [])
+        assert observe(fn)[0] == 3
+        self.check_framed()
+
     def test_inline_array_counts_preserve_continuation(self):
         fn = self.export("""pub fn caller() -> a b c:word => sizeof<array<u8,(2 +
   1)>>(), sizeof<u8[(1 +

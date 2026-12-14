@@ -13,6 +13,7 @@ open Vive.Surface.Frame.RowBinding (typedCounts typeShape inType)
 open Vive.Source.Headers (dimensionTokens)
 namespace Dimensions
 open Vive.Surface.Frame.Dimension
+open Vive.Surface.Frame.Logical.Rows (arrayHead)
 
 private def state : ForInStep α → α
   | .yield s | .done s => s
@@ -29,9 +30,9 @@ private theorem loop {xs : List α} {f : α → σ → Id (ForInStep σ)} (P : �
     · exact ih current (fun x m => each x (.tail _ m))
 
 private abbrev Collect := MProd (List (Option Nat)) (Array Count)
-private def Heads (ts : Array Token) (os : List (Option Nat)) := ∀ p, some p ∈ os → ts[p]!.text = "array"
+private def Heads (ts : Array Token) (os : List (Option Nat)) := ∀ p, some p ∈ os → arrayHead ts[p]!.text
 
-private theorem opened (h : Heads ts os) (j : Nat) : Heads ts ((if ts[j]!.text == "array" then some j else none)::os) := by
+private theorem opened (h : Heads ts os) (j : Nat) : Heads ts ((if arrayHead ts[j]!.text then some j else none)::os) := by
   intro p mem
   simp only [List.mem_cons] at mem
   rcases mem with hd | old
@@ -42,7 +43,7 @@ private theorem dropped (h : Heads ts os) (k : Nat) : Heads ts (os.drop k) := fu
 
 def Candidate (ts : Array Token) (c : Count) : Prop :=
   ∃ i, c.first = i+1 ∧ stop? ts (i+1) (ts[i]!.text == "[") = some c.stop ∧
-    (ts[i]!.text = "[" ∧ c.owner = i+1 ∨ ts[i]!.text = "," ∧ ts[c.owner]!.text = "array")
+    (ts[i]!.text = "[" ∧ c.owner = i+1 ∨ ts[i]!.text = "," ∧ arrayHead ts[c.owner]!.text)
 
 private def Recorded (ts : Array Token) (s : Collect) :=
   Heads ts s.1 ∧ ∀ x ∈ s.2, Candidate ts x

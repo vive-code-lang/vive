@@ -42,7 +42,7 @@ def Ending.opens : Ending → Bool
 
 /-- Evaluate a count before column references become value indexes. -/
 def typeCounts (codes : Codes) (ts : Array Token) (indented : Bool) : Array Token :=
-  if !ts.any (fun t => t.text == "[" || t.text == "array") then ts else
+  if !ts.any (fun t => t.text == "[" || Rows.arrayHead t.text) then ts else
   Id.run (Dimension.substitute ts (RowBinding.typedCounts ts indented) fun count =>
     (Dimension.readCount codes count).map Prod.snd)
 

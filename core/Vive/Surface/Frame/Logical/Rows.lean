@@ -23,6 +23,9 @@ namespace Vive.Surface.Frame.Logical.Rows
 @[inline] def breakBefore (ts : Array Token) (i : Nat) :=
   ts[i]!.line != ts[i-1]!.line && !continued ts i
 
+/-- Backticks protect the array constructor from template substitution. -/
+@[inline] def arrayHead (word : String) := word == "array" || word == "`array`"
+
 /-- End of a logical row. The flag selects rows that may need
     code or explicit array count resolution. Sites stay on their authored
     physical lines for binding and diagnostics. -/
@@ -33,7 +36,7 @@ namespace Vive.Surface.Frame.Logical.Rows
     if tok.line == row || depth != 0 || continued tokens pos then
       let word := tok.text
       let found := qualified || codes &&
-        (word == "array" && tokens[pos+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":="))
+        (arrayHead word && tokens[pos+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":="))
       scan tokens tok.line codes (pos+1) found inside (depthAfter tok.text depth)
     else (pos,qualified)
   else (pos,qualified)

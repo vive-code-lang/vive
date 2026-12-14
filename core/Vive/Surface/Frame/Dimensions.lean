@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax
 import Vive.Surface.Frame.CodeColumns.Cells
+import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.IntegerConstant
@@ -36,7 +37,7 @@ def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
   let mut uses := #[]
   for i in [:ts.size] do
     match ts[i]!.text with
-    | "<" => arrays := (if ts[i-1]!.text == "array" then some (i-1) else none) :: arrays
+    | "<" => arrays := (if Logical.Rows.arrayHead ts[i-1]!.text then some (i-1) else none) :: arrays
     | ">" => arrays := arrays.drop 1
     | ">>" => arrays := arrays.drop 2
     | "," | "[" =>
@@ -112,7 +113,7 @@ def bound? (env : TypeNames) (ts : Array Token) :=
 
 private def withCounts (name? : Site → String → Option String) (read : Array Token → Except Token (Option String)) : TypeLookup :=
   {name?, counts := fun ts => do
-    unless ts.any (fun t => t.text == "[" || t.text == "array") do return ts
+    unless ts.any (fun t => t.text == "[" || Logical.Rows.arrayHead t.text) do return ts
     let ts := ts.toArray
     return (← substitute ts (uses ts) fun count => read (count.map Token.operandName)).toList}
 
