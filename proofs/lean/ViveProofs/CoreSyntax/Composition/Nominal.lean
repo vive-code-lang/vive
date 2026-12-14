@@ -2,8 +2,8 @@
 import ViveProofs.CoreSyntax.Composition.Decision
 import ViveProofs.CoreSyntax.Ebnf.Nominal.Reference
 
-/-! A single nominal header supplies its original words, typed
-    members and a derivation of the storage production. -/
+/-! Derive an immediate storage header or a type declaration with
+    the physical spelling of its names. -/
 namespace ViveProofs.CoreSyntax.Composition
 open Ebnf (Reference Written)
 open Ebnf.Nominal (Approved Allocator nominal)
@@ -40,5 +40,53 @@ def nominalHeader (r : Reference md) (scope : TypeScope) (path : String) (ln : R
   · rintro ⟨_,_,src,h,guards,_⟩
     obtain ⟨prefix_,read⟩ := Physical.Nominal.header_iff.mpr src
     exact ⟨Physical.Nominal.start_iff.mpr prefix_,_,read,_,h.parse,guards⟩
+
+/-- Storage type names can contain a literal hyphen. Keep the first token's
+    column and join only adjacent pieces of a legal physical name. -/
+def physicalNames (ts : List Vive.Surface.Token) := (ts.foldl add []).reverse
+where
+  add (rev : List Vive.Surface.Token) (t : Vive.Surface.Token) :=
+    match rev with
+    | u :: rest =>
+      if u.line == t.line && u.column + u.text.length == t.column &&
+          (u.text.endsWith "-" || t.text.startsWith "-") && Vive.Identifier.valid (u.text ++ t.text) true then
+        {u with text := u.text ++ t.text} :: rest
+      else t :: rev
+    | [] => [t]
+
+def locatedScalars (t : Vive.Surface.Token) : List (Nat × Nat × Char) :=
+  (t.text.toList.zipIdx t.column).map fun (c,i) => (t.line,i,c)
+
+/-- Every scalar retains its source row and column. -/
+theorem physicalNames_spelling (ts : List Vive.Surface.Token) :
+    (physicalNames ts).flatMap locatedScalars = ts.flatMap locatedScalars := by
+  have go (rev xs : List Vive.Surface.Token) :
+      (xs.foldl physicalNames.add rev).reverse.flatMap locatedScalars =
+      rev.reverse.flatMap locatedScalars ++ xs.flatMap locatedScalars := by
+    induction xs generalizing rev with
+    | nil => simp
+    | cons a more ih =>
+      rw [List.foldl_cons,ih]
+      cases rev with
+      | nil => simp [physicalNames.add]
+      | cons b bs =>
+        simp only [physicalNames.add]
+        split
+        · rename_i h
+          simp only [Bool.and_eq_true,beq_iff_eq] at h
+          obtain ⟨⟨⟨line,col⟩,_⟩,_⟩ := h
+          change b.column + b.text.data.length = a.column at col
+          simp [locatedScalars,List.zipIdx_append,List.flatMap_append,List.append_assoc,line,col]
+        · simp [List.flatMap_append,List.append_assoc]
+  exact go [] ts
+
+def TypeDeclaration (sg : Grammar.Rules) (path text : String) :=
+  ∃ ts, Vive.Surface.lex path text 1 = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
+    Grammar.Profile.logical.Derivation sg (.ref "logical-type-decl") (physicalNames ts.toList.dropLast)
+
+def typeDeclaration (closed : Grammar.Closed sg) (path text : String) : Decidable (TypeDeclaration sg path text) :=
+  found _ _ fun ts =>
+    letI := Grammar.Profile.logical.derivation closed "logical-type-decl" (physicalNames ts.toList.dropLast)
+    inferInstanceAs (Decidable (_ ∧ _))
 
 end ViveProofs.CoreSyntax.Composition

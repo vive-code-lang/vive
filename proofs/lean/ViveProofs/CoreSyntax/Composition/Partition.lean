@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Frontend.Inputs
 import Vive.Source.Headers
 import Vive.Source.Headers.CoreBody
 import Vive.Surface.Frame.Family.Block
@@ -13,7 +14,7 @@ namespace ViveProofs.CoreSyntax.Composition
 open Vive.Surface.Frame (FamilyBody)
 
 inductive Kind where
-  | logical | immediate | assembly | table | procedure | frame | indented | namespace_ | function | instantiate
+  | logical | immediate | nominal | assembly | table | procedure | frame | indented | namespace_ | function | instantiate
   deriving Repr, DecidableEq
 
 /-- Choose the interval by its declaration kind. Grammar derivations
@@ -32,18 +33,18 @@ def classify (s : String) : Kind :=
     | "asm"::"proc"::_ | "asm"::"fn"::_ => .assembly
     | "proc"::_ | "policy"::"proc"::_ =>
       if Vive.Source.structuredSlots (kindWords s) then bodyKind s else .procedure
+    | "type"::_ | "packed"::_ => .nominal
     | "table"::_ => .table
     | "module"::_ | "map"::_ => .immediate
     | "frame"::_ => .frame
-    | "codes"::_ | "fragment"::_ | "asm"::"fragment"::_ | "family"::_ | "static"::"for"::_
-    | "opaque"::"record"::_ | "opaque"::"mobile"::"record"::_ => .indented
+    | "codes"::_ | "fragment"::_ | "asm"::"fragment"::_ | "family"::_ | "static"::"for"::_ => .indented
     | "namespace"::_ => .namespace_
     | "instantiate"::_ => .instantiate
     | "fn"::_ | "policy"::"fn"::_ => bodyKind s
     | "extern"::_ =>
       if Vive.Source.Headers.providerFrame s.toSubstring then .immediate else .logical
-    | "method"::_ | "bind"::_ | "bytefields"::_ | "opaque"::_ | "host"::_ => .immediate
-    | _ => .logical
+    | "method"::_ | "bind"::_ | "bytefields"::_ => .immediate
+    | ws => if Vive.Frontend.Inputs.nominalHead ws then .nominal else .logical
 
 def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]
 
@@ -100,6 +101,11 @@ def width (hd : String) (rest : List String) :=
   | .immediate =>
     if Vive.Source.Rows.nesting hd.toSubstring 0 == 0 then 0
     else FamilyBody.groupEnd (layoutRows (hd::rest)) 0 - 1
+  | .nominal =>
+    -- Keep indented fields with their header. A trailing blank row belongs
+    -- outside a one-line physical declaration.
+    let n := indented hd rest
+    ((rest.take n).reverse.dropWhile fun s => (words false s).isEmpty).length
   | .assembly =>
     afterHeader hd rest (fun s => words false s == ["end"]) (fun s => Vive.Source.AssemblyText.selectorDepth s.toSubstring)
   | .procedure => afterHeader hd rest (fun s => words false s == ["end"]) FamilyBody.after

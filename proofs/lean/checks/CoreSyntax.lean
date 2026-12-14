@@ -103,6 +103,17 @@ pub fn caller():word => Small::Red.width"
   discard <| IO.ofExcept (pair.readModule "projected column margins" projected)
   if (pair.read "missing catalog indent" "codes Tags\n    columns width:u8\nRed 17").isOk then
     throw <| IO.userError "an unindented row cannot supply a catalog entry"
+  let stored := "type Amount = word
+packed wire-tag value:u24be
+pub record slot-box<T>
+  value:T
+  derive copy forget
+
+variant Reply = Row item:slot-box<Amount> | Empty
+"
+  discard <| IO.ofExcept (pair.readModule "physical type names" stored)
+  if (pair.read "spaced hyphen" (stored.replace "slot-box" "slot - box")).isOk then
+    throw <| IO.userError "a physical name cannot cross a space"
   let zeroCall := "pub opaque record Count<T> read n:word derive copy forget zero(n: 17)
 type Alias = Count<word>
 pub fn caller():word = core(result)

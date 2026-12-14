@@ -81,6 +81,17 @@ private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
       obtain ⟨_, found⟩ := Option.isSome_iff_exists.mp (angles_complete closed tree)
       simp [derive, placed, found, Except.toOption]
 
+/-- Decide a named production over an already tokenized stream. -/
+def Profile.derivation (profile : Profile) (closed : Closed g) (name : String) (xs : List Token) :
+    Decidable (profile.Derivation g (.ref name) xs) :=
+  match h : profile.derive g (.ref name) xs with
+  | some d => .isTrue d.down
+  | none => .isFalse (by
+    intro d
+    have found := profile.derive_complete closed d
+    rw [h] at found
+    cases found)
+
 /-- Decide whether the source has a grammar derivation, including angle
     and layout constraints when relevant. -/
 def recognize (g : Rules) (rule path text : String) (profile := Profile.logical) (firstLine : Nat := 1) :

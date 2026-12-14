@@ -67,13 +67,15 @@ def roleBlock (c : Closed sg) (cg path hd rest) : Decidable (RoleBlock sg cg pat
   inferInstanceAs (Decidable (_ ∧ _))
 
 def CoreRows (sg cg : Rules) (ctx : Context) (path : String) (q : Part) :=
-  (q.tail = [] ∧ OneLine cg ctx.types path q.head) ∨ ProcedureBlock cg q.head q.tail ∨ RoleBlock sg cg path q.head q.tail
+  (q.tail = [] ∧ OneLine cg ctx.types path q.head) ∨ ProcedureBlock cg q.head q.tail ∨
+    RoleBlock sg cg path q.head q.tail ∨ (classify q.head = .nominal ∧ TypeDeclaration sg path q.text)
 
 def coreRows (c : Closed sg) (r : Reference md) (ctx : Context) (path q) :
     Decidable (CoreRows sg r.rules ctx path q) :=
   letI := oneLine r ctx.types path q.head
   letI := roleBlock c r.rules path q.head q.tail
-  inferInstanceAs (Decidable ((_ ∧ _) ∨ _ ∨ _))
+  letI := typeDeclaration c path q.text
+  inferInstanceAs (Decidable ((_ ∧ _) ∨ _ ∨ _ ∨ (_ ∧ _)))
 
 /-- In an ordinary code family a member row must be indented past
     the header. Its distance from the margin is independent of the
