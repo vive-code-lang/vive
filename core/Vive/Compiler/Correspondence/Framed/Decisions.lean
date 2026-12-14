@@ -77,25 +77,6 @@ def Input.number (x other : Input) (dst : Option String) (saved : Option String 
   integerInto x.term.site (some domain) out src
   return out
 
-def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
-    (shifted := false) : Read (String × String) := do
-  if shifted then
-    let held ← holdBefore a.term (← a.number a dst) b.term
-    let count ← b.numberInput
-    consumes [held]
-    return (held.saved, count)
-  if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term then
-    let first ← a.eval (some (← temporary "i64"))
-    return (first, ← b.number a (some first))
-  let input := fun (x other : Input) saved => do
-    if compared then
-      if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput
-    x.number other dst saved
-  let held ← holdBefore a.term (← input a b none) b.term
-  let y ← input b a (some held.saved)
-  consumes [held]
-  return (held.saved, y)
-
 def inputValues (xs : List Input) (operand : Nat → Input → Read String := fun _ => Input.wordInput) : Read (List String) := do
   let ctx ← read
   let mut remaining := xs.countP fun x => ctx.editsInput x.term
@@ -273,9 +254,9 @@ private def planned (e : Expr) (inspect : Inspect) : Term :=
 def decision (e : Expr) (branch : Decision) : Term :=
   planned e (inspectOperand e fun ctx => do branch ctx; return none)
 
-def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : Term :=
+def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (operands : Read (String × String)) : Term :=
   let test : Read Test := do
-    let (x, y) ← a.pair b none true
+    let (x, y) ← operands
     return ⟨e, token.text, cmp, x, y⟩
   predicateTerm e (inspectTest e test) (Test.select test)
 

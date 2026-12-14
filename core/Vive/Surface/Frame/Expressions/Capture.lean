@@ -48,8 +48,8 @@ private def editsInput (e : Expr) : Compile Bool := do
 def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
   unless ← editsInput index do return false
   let s ← get
-  let backing : InputEdits.Backing := ⟨s.calls, s.shapes.placeType? s.types⟩
-  InputEdits.affects s.path backing s.isScalar resident (editedOperands (some backing)) src index
+  let backing : InputEdits.Backing := ⟨s.calls, s.shapes.placeType? s.types, none⟩
+  InputEdits.affects s.path backing s.isScalar resident editedOperands src index
 
 /-- An operand before the last possible edit must be read early.
     Index zero has no predecessor, so it also represents no later edits. -/
@@ -68,7 +68,7 @@ def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String := do
     if op.text == "move" then
       let (_,moved,_) ← transfer op item
       return ← hold e src ((src.splitOn ".").head? == (moved.splitOn ".").head?)
-  hold e src (← editsInput next)
+  hold e src (← editsStorage false e next)
 
 /-- A named parent retains its lexical aliases. An indexed parent already
     has a resident loan, so its indices must not be evaluated again. -/

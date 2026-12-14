@@ -109,7 +109,7 @@ def wordLiteral (site : Site) (n : Nat) : Input :=
 
 /-- Use the word shift and mask rules. Save the payload before evaluating
     an index that can edit it, including when the mask is zero. -/
-private def selectBits (source : Input) (start : Option Input) (count : Input) : Input :=
+private def selectBits (affects : Expr → Expr → Bool) (source : Input) (start : Option Input) (count : Input) : Input :=
   let field := source.term.site
   let selected := start.elim source (operation (field.token ">>") source)
   if count.term matches .literal _ 64 then selected else
@@ -122,19 +122,19 @@ private def selectBits (source : Input) (start : Option Input) (count : Input) :
 where
   operation (op : Surface.Token) (a b : Input) : Input :=
     {term := .binary op a.term b.term, eval := fun dst => do
-      let x ← holdBefore a.term (← a.word) b.term
+      let x ← holdBeforeWith affects a.term (← a.word) b.term
       let y ← b.numberInput
       consumes [x]
       calculate op x.saved y dst}
 
-def bitSlice? (source start count : Input) : Read (Option Input) := do
+def bitSlice? (affects : Expr → Expr → Bool) (source start count : Input) : Read (Option Input) := do
   let .field base {text := "bits", ..} := source.term | return none
   if (← encodingPart? source.term).isNone || (← indexedTable? source.term).isSome then return none
   let owner ← source.resultPath?.elim (typeFor base) ResultPath.parentType
   unless (← encodingType? owner).isSome do return none
   let width ← liftM (Surface.Frame.bitCount count.term)
   let index := if start.term matches .literal _ 0 then none else some start
-  return some (selectBits source index {count with term := width})
+  return some (selectBits affects source index {count with term := width})
 
 private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : Option String) : Read String := do
   if kind == .word && !value.isNat then return ← put site dst value
@@ -206,7 +206,7 @@ def readPackedField (affects : Bool → Expr → Expr → Bool) (site : Site) (s
     (dst : Option String) : Read String :=
   packedRead site fmt.precision dst fun bits => do
     let access := fun root op => do
-      let held ← order.mapM fun ord => do holdBefore ord.term (← ord.wordInput) pos.term
+      let held ← order.mapM fun ord => do holdBeforeWith (affects false) ord.term (← ord.wordInput) pos.term
       let offset ← byteOffset site (← pos.coordinateInput) width
       let load_ := fun layout => effect site op [bits,root,offset,layout] .propagate
       if let some endian := held then
@@ -298,7 +298,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         let bits : Input := {term := e, eval := rawEncoding e.site value ty}
         let start := if offset == 0 then none else some (wordLiteral e.site offset)
         let count := if offset + width == 64 then 64 else width
-        return ← (selectBits bits start (wordLiteral e.site count)).eval dst
+        return ← (selectBits (affects false) bits start (wordLiteral e.site count)).eval dst
     if Surface.Frame.descriptorField key.text then
       if let some parent ← selected? base.term then
         let view ← borrowPath e.site base.term.site parent coordinates none
@@ -307,7 +307,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         effect e.site "drop" [view]
         return out
   let some pos := index | projection e dst
-  if let some bits ← bitSlice? base.toInput pos (wordLiteral e.site 1) then return ← bits.eval dst
+  if let some bits ← bitSlice? (affects false) base.toInput pos (wordLiteral e.site 1) then return ← bits.eval dst
   let p ← selected? base.term
   let calls := (← read).calls
   if (← ownerField base.term) || p.any (fun row => calls.storageType? row.ty matches some .owner) then
@@ -471,7 +471,7 @@ structure Indexed.Inputs extends ResidentSource where
 
 private abbrev Pairing := Surface.Frame.ScalarRead × Windows.Coordinate
 
-private def positions (rhs? : Option Expr) (remaining : Nat) : (xs : List Input) →
+private def positions (affects : IndexEffects) (rhs? : Option Expr) (remaining : Nat) : (xs : List Input) →
     Read {ps : List Pairing // (ps.map Prod.snd).map Windows.Coordinate.expr = xs.map Input.term}
   | [] => pure ⟨[],rfl⟩
   | x :: xs => do
@@ -482,9 +482,10 @@ private def positions (rhs? : Option Expr) (remaining : Nat) : (xs : List Input)
     let first ← checkpoint x.term.site
     let index ← x.coordinateInput
     let ready ← checkpoint x.term.site
-    let r ← if count > 0 then hold x.term index true else rhs?.elim (hold x.term index true) (holdBefore x.term index)
+    let later := if count > 0 then none else rhs?
+    let r ← later.elim (hold x.term index true) (holdBeforeWith (affects ctx (← get) false) x.term index)
     let c := Windows.Coordinate.mk x.term scope index r.saved first ready ready
-    let rest ← positions rhs? count xs
+    let rest ← positions affects rhs? count xs
     return ⟨(r,c)::rest.val,by simp only [List.map_cons,c,rest.property]⟩
 
 /-- Replace a nested value by rebuilding its enclosing elements from
@@ -602,13 +603,14 @@ def savedIndex (e : Expr) (slot : String) : Read Expr := do
   unless names.place key == slot do throw "shadowed update index"
   return .name (e.site.forwarded key)
 
-private def replacement (eval : Expr → Option String → Read String) (site : Site) (p : Selected) (target : Indexed.Inputs)
-    (block? : Option (String → Read Unit)) : Read {r : Indexed.Store // r.toResidentSource = target.toResidentSource} := do
+private def replacement (affects : IndexEffects) (eval : Expr → Option String → Read String)
+    (site : Site) (p : Selected) (target : Indexed.Inputs) (block? : Option (String → Read Unit)) : Read {r : Indexed.Store // r.toResidentSource = target.toResidentSource} := do
   request p.root .edit
   let rhs := target.rhs
   let names := (← get).scope.names
   let ctx ← read
-  let saved ← positions (if block?.isSome then none else some rhs.term) (target.terms.countP (ctx.editsInput ·.term)) target.terms
+  let saved ← positions affects (if block?.isSome then none else some rhs.term)
+    (target.terms.countP (ctx.editsInput ·.term)) target.terms
   let coords := saved.val.map Prod.fst
   let start ← checkpoint rhs.term.site
   let item ← temporary p.ty
@@ -633,12 +635,12 @@ private def replacement (eval : Expr → Option String → Read String) (site : 
     (saved.property.trans target.positions) first.kind item start ready committed refused
   return ⟨store,rfl⟩
 
-def replaceCell (eval : Expr → Option String → Read String) (site : Site) (place : Selected) (target : Indexed.Inputs)
-    (block? : Option (String → Read Unit)) : Read Unit := do
-  let r ← replacement eval site place target block?
+def replaceCell (affects : IndexEffects) (eval : Expr → Option String → Read String)
+    (site : Site) (place : Selected) (target : Indexed.Inputs) (block? : Option (String → Read Unit)) : Read Unit := do
+  let r ← replacement affects eval site place target block?
   modify fun s => {s with program := {s.program with stores := s.program.stores.push r.val}}
 
-theorem replaceCell_recorded (h : ((replaceCell eval site p lhs block?).run ctx).run s = .ok ((),done)) :
+theorem replaceCell_recorded (h : ((replaceCell affects eval site p lhs block?).run ctx).run s = .ok ((),done)) :
     ∃ store ∈ done.program.stores.toList, store.toResidentSource = lhs.toResidentSource := by
   obtain ⟨⟨r,state⟩,_,eq⟩ := Core.Result.bind_ok h
   cases eq

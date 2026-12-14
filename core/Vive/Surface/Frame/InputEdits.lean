@@ -77,6 +77,7 @@ private def place? (path : String → String) (e : Expr) : Option String :=
 structure Backing where
   calls : Callables
   placeType? : String → Option String
+  held? : Option String := none
 
 private def Backing.writable (b : Backing) (params : List String) (decl? : Option String) : Bool :=
   match decl?.bind b.calls.storageType? with
@@ -86,6 +87,12 @@ private def Backing.writable (b : Backing) (params : List String) (decl? : Optio
 
 def targets (backing? : Option Backing) (path : String → String) (c : Callable) (args : List Expr)
     (captures : List (String × CallMode)) : List (Option String) := Id.run do
+  -- A physical call lends storage. An ordinary argument or local capture
+  -- can also pass the held place, even through an identity conversion.
+  if let some held := backing?.bind (·.held?) then
+    let exposed (n : String) := n == held || n.startsWith (held ++ ".")
+    if !c.logical || captures.any (exposed ·.1) || args.any (fun arg =>
+        (arg matches .call .. | .propagate ..) || (place? path arg).any exposed) then return [none]
   let mut out := []
   for (f,arg) in c.inputs.zip args do
     if (c.mode f matches .edit | .take | .frame) || backing?.any (·.writable c.typeParams f.type) then
@@ -181,10 +188,12 @@ theorem disjoint {b : Backing} {scalar : String → Bool} {src : String} {edits 
 /-- A potentially mutable descriptor always needs a snapshot. A scalar
     edit in a disjoint subtree cannot replace the selected storage. -/
 def affects {m} [Monad m] (path : String → String) (backing : Backing) (scalar : String → Bool) (resident : Bool)
-    (call : Token → Array Expr → m (List (Option String))) (source index : Expr) : m Bool := do
+    (call : Option Backing → Token → Array Expr → m (List (Option String))) (source index : Expr) : m Bool := do
   let some src := storage? path source | return true
-  let edits ← visit path call 0 {} index
-  return touches (backing.frameScalar scalar resident src) (src.splitOn ".") edits
+  let parts := src.splitOn "."
+  let held? := if resident then none else parts.head?.filter fun n => (backing.placeType? n).any scalar
+  let edits ← visit path (call (some {backing with held?})) 0 {} index
+  return touches (backing.frameScalar scalar resident src) parts edits
 
 /-- Resolve hidden and forwarded operands in a nested call. The outer
     call's own edits and transfers happen at dispatch. -/

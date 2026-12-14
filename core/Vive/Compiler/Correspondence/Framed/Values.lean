@@ -376,7 +376,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (unaryTerm (.unary mark value.term) mark value.term value).eval none
   let window : WindowRead := ⟨base,parent,i,first.coordinateInput,n,count.coordinateInput,acquire,
     root.coordinates.map Input.coordinateInput⟩
-  let resolve := bitSlice? root.toInput first count
+  let resolve : Read _ := do bitSlice? ((← read).indexEffects (← get) false) root.toInput first count
   let selected := fun dst => do
     if let some bits ← resolve then return ← bits.eval dst
     if window.entire && !root.coordinates.isEmpty then
@@ -471,7 +471,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst : Option St
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
   else if let some cmp := Surface.comparison? t.text then
-    compareTerms e t cmp (comparisonInput lhs) (comparisonInput rhs)
+    compareTerms e t cmp ((comparisonInput lhs).pair (comparisonInput rhs) none true)
   else if Surface.Frame.extremum t.text then contextualScalar e (selectNumber t lhs.toInput rhs.toInput)
   else
     contextualScalar e fun expected dst => do
@@ -715,7 +715,7 @@ def replaceCell? (site : Surface.Site) (origin : WrittenStore) (block? : Option 
     let source := ResidentSource.mk origin path (by simp [path,PlacePath.coordinates]) ⟨opened,parsed⟩
     let store := Indexed.Inputs.mk source (term origin.value).toInput (term_written origin.value)
       (term target).coordinates.toList (path_coordinates parsed)
-    replaceCell @value site p store block?
+    replaceCell Context.indexEffects @value site p store block?
     return true
   | _ => return false
 

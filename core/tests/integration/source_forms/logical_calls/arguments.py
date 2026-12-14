@@ -716,6 +716,18 @@ pub fn caller(n:word) -> size second both:word
         assert observe(fn, 9) == (12, 2, 0)
         self.check_framed()
 
+    def test_earlier_operand_survives_local_edits_and_forwarding(self):
+        fn = self.export("""fn same(n:word):word => n
+pub fn caller(seed:word) -> first second final:word
+  n := seed
+  increase := fn():word
+    n += 1
+    return n
+  return n + increase()?, seed + increase()?, n.bits + same(word(n))?
+""", [WORD])
+        assert observe(fn, 2) == (5, 6, 8)
+        self.check_framed()
+
     def test_generic_order(self):
         fn = self.export("""fn first<A,T>(owner:A, n y:T) -> value:T => n
 fn keep<A,T>(owner:A, edit n:T, next:T) -> saved:T

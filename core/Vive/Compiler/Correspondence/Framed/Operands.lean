@@ -552,12 +552,12 @@ def Context.editsInput (ctx : Context) (e : Expr) : Bool :=
   let bound := fun name => ctx.localCalls.contains name || ctx.calls.contains name
   Id.run (ctx.source.environment.shapes.editsInput ctx.calls.nominals e (pure ∘ resolveTarget ctx) (pure ∘ bound))
 
-def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
+def holdBeforeWith (affects : Expr → Expr → Bool) (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
   if let .unary t moved := rhs then
     if t.text == "move" then
       let (root, _) ← address moved
       return ← hold e src ((src.splitOn ".").head? == some root)
-  hold e src ((← read).editsInput rhs)
+  hold e src (affects e rhs)
 
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
   let stop := (← get).program.commands.size

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Chunks
-import Vive.Compiler.Correspondence.Framed.Decisions
+import Vive.Compiler.Correspondence.Framed.CallInputs
 import Vive.Surface.Frame.CallScope.Methods
 
 /-! S-FRAME-001. A byte write starts at a valid offset. The ordinary

@@ -203,11 +203,33 @@ private def editedOperands (backing? : Option InputEdits.Backing)
     advancing the reader past the point where the parent is selected. -/
 def Context.indexEffects (ctx : Context) (s : Environment) (resident : Bool) (src index : Expr) : Bool :=
   if !ctx.editsInput index then false else
-  let backing : InputEdits.Backing := ⟨ctx.calls, ctx.source.environment.shapes.placeType? s.types⟩
-  let edits := InputEdits.affects s.scope.names.place backing ctx.isScalar resident (editedOperands (some backing)) src index
+  let backing : InputEdits.Backing := ⟨ctx.calls, ctx.source.environment.shapes.placeType? s.types, none⟩
+  let edits := InputEdits.affects s.scope.names.place backing ctx.isScalar resident editedOperands src index
   ((edits.run ctx).run' s).toOption.getD true
 
 abbrev Context.editsStorage (ctx : Context) (s : Environment) := ctx.indexEffects s true
+
+def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
+  holdBeforeWith ((← read).indexEffects (← get) false) e src rhs
+
+def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
+    (shifted := false) : Read (String × String) := do
+  if shifted then
+    let held ← holdBefore a.term (← a.number a dst) b.term
+    let count ← b.numberInput
+    consumes [held]
+    return (held.saved, count)
+  if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term then
+    let first ← a.eval (some (← temporary "i64"))
+    return (first, ← b.number a (some first))
+  let input := fun (x other : Input) saved => do
+    if compared then
+      if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput
+    x.number other dst saved
+  let held ← holdBefore a.term (← input a b none) b.term
+  let y ← input b a (some held.saved)
+  consumes [held]
+  return (held.saved, y)
 
 abbrev selection := selectionWith Context.indexEffects
 
