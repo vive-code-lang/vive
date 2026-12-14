@@ -41,24 +41,36 @@ private theorem Named.forward {cfg : CFG} (order : Follows cfg pc prev)
 
 private abbrev Writes := Std.HashMap Nat Nat
 
-private def mark (pc : Nat) (ws : List (Nat × Definition)) (seen : Writes) :=
-  ws.foldl (fun m w => m.insert w.1 pc) seen
+/-- Track an unchanged slot by a mask for cleanups or by its last write
+    for forward reads. Updating one slot preserves all other origins. -/
+private structure Changes (α β : Type) where
+  kept : α → Nat → β → Prop
+  write : (seen : α) → (k : Nat) → {out : α // ∀ i tag, kept out i tag → kept seen i tag ∧ i ≠ k}
 
-private theorem skipped {ws : List (Nat × Definition)} {seen : Writes}
-    (miss : (mark pc ws seen)[i]? ≠ some pc) :
-    (mark pc ws seen)[i]? = seen[i]? ∧ ws.lookup i = none := by
-  induction ws generalizing seen with
-  | nil => exact ⟨rfl,rfl⟩
-  | cons w tail ih =>
-    obtain ⟨k,v⟩ := w
-    have ⟨same,none_⟩ := ih (seen:=seen.insert k pc) miss
-    change (mark pc tail (seen.insert k pc))[i]? = seen[i]? ∧ _
-    rw [same,Std.HashMap.getElem?_insert]
-    split
-    · exfalso; apply miss; change (mark pc tail (seen.insert k pc))[i]? = _; simp_all
-    · rename_i ne
-      have diff : (i == k) = false := by simp; rintro rfl; simp at ne
-      simp [List.lookup,diff,none_]
+@[inline] private def masked : Changes Occupancy Unit where
+  kept s i _ := s.contains i = false
+  write s k := ⟨s.set k true,fun i _ h => by
+    have ne : k ≠ i := by rintro rfl; simp at h
+    exact ⟨by simpa [ne] using h,ne.symm⟩⟩
+
+@[inline] private def indexed (pc : Nat) : Changes Writes (Option Nat) where
+  kept s i tag := s[i]? = tag ∧ tag ≠ some pc
+  write s k := ⟨s.insert k pc,fun i tag h => by
+    have ne : k ≠ i := by rintro rfl; simp at h; exact h.2 h.1.symm
+    exact ⟨by simpa [Std.HashMap.getElem?_insert,ne] using h,ne.symm⟩⟩
+
+@[inline] private def Changes.add (rule : Changes α β) (seen : α) (ws : List (Nat × Definition)) :
+    {out : α // ∀ i tag, rule.kept out i tag → rule.kept seen i tag ∧ ws.lookup i = none} :=
+  ⟨ws.foldl (fun s w => (rule.write s w.1).val) seen,by
+    intro i tag miss
+    induction ws generalizing seen with
+    | nil => exact ⟨miss,rfl⟩
+    | cons w tail ih =>
+      obtain ⟨k,_⟩ := w
+      obtain ⟨h,rest⟩ := ih (rule.write seen k).val miss
+      obtain ⟨h,ne⟩ := (rule.write seen k).property i tag h
+      have diff : (i == k) = false := by simp [ne]
+      exact ⟨h,by simp [List.lookup,diff,rest]⟩⟩
 
 private structure Chain (cfg : CFG) (pc : Nat) where
   start : Nat
@@ -70,15 +82,17 @@ private def beginChain (cfg : CFG) (pc : Nat) : Chain cfg pc :=
 
 private def Chain.extend (prior : Chain cfg prev) (pc : Nat)
     (order : Follows cfg pc prev) : Chain cfg pc :=
-  let effect := cfg.effects[prev]!
-  let ws := mark pc effect.refusal (mark pc effect.success prior.writes)
-  ⟨prior.start,ws,by
+  let rule := indexed pc
+  let yes := rule.add prior.writes cfg.effects[prev]!.success
+  let no := rule.add yes.val cfg.effects[prev]!.refusal
+  ⟨prior.start,no.val,by
     intro i v src
-    by_cases hit : ws[i]? = some pc
+    by_cases hit : no.val[i]? = some pc
     · simpa only [hit,Option.getD_some] using src
-    obtain ⟨tail,no⟩ := skipped hit
-    obtain ⟨earlier,yes⟩ := skipped (tail ▸ hit)
-    exact Named.forward order yes no (prior.back i v (by simpa only [ws,tail,earlier] using src))⟩
+    obtain ⟨h,onNo⟩ := no.property i _ ⟨rfl,hit⟩
+    obtain ⟨same,onYes⟩ := yes.property i _ h
+    rw [← same.1] at src
+    exact Named.forward order onYes onNo (prior.back i v src)⟩
 
 private abbrev Chains (cfg : CFG) := Std.DHashMap Nat (Chain cfg)
 
@@ -126,18 +140,6 @@ private structure Path (cfg : CFG) (reaches : Nat → Value → Prop) where
 private abbrev Cleanup (cfg : CFG) (pc : Nat) := Path cfg (Named cfg pc)
 private abbrev Cleanups (cfg : CFG) := Std.DHashMap Nat (Cleanup cfg)
 
-private def affected (s : Occupancy) (ws : List (Nat × Definition)) :
-    {mask : Occupancy // ∀ i, mask.contains i = false → s.contains i = false ∧ ws.lookup i = none} :=
-  match ws with
-  | [] => ⟨s,by simp⟩
-  | (k,_) :: rest =>
-    let r := affected (s.set k true) rest
-    ⟨r.val,fun i miss => by
-      obtain ⟨miss,tail⟩ := r.property i miss
-      have ne : k ≠ i := by rintro rfl; simp at miss
-      have diff : (i == k) = false := by simp [Ne.symm ne]
-      exact ⟨by simpa [ne] using miss,by simp [List.lookup,diff,tail]⟩⟩
-
 private def successRank : Edge → Nat
   | .from pc .success => pc+1
   | _ => 0
@@ -148,8 +150,8 @@ private def Cleanup.incoming? (cfg : CFG) (seen : Cleanups cfg) (root : Nat) :
     (e : Edge) → Option (Path cfg (Incoming cfg e))
   | .from src .refusal =>
     let mask : Occupancy := if cfg.entry.size ≤ 64 then .narrow 0 else .wide {}
-    let writes := affected mask cfg.effects[src]!.refusal
-    some ⟨src,writes.val,fun i h _ v => .kept (writes.property i h).2 v⟩
+    let writes := masked.add mask cfg.effects[src]!.refusal
+    some ⟨src,writes.val,fun i h _ v => .kept (writes.property i () h).2 v⟩
   | .from pc .success => do
     guard (root < pc)
     let c : Cleanup cfg pc ← seen.get? pc <|> do
@@ -160,9 +162,9 @@ private def Cleanup.incoming? (cfg : CFG) (seen : Cleanups cfg) (root : Nat) :
           return ⟨p.start,p.writes,fun i h _ v => .sole order (p.kept i h _ v)⟩
         else none
       | _ => none
-    let writes := affected c.writes cfg.effects[pc]!.success
+    let writes := masked.add c.writes cfg.effects[pc]!.success
     return ⟨c.start,writes.val,fun i h _ v =>
-      .kept (writes.property i h).2 (c.kept i (writes.property i h).1 _ v)⟩
+      .kept (writes.property i () h).2 (c.kept i (writes.property i () h).1 _ v)⟩
   | _ => none
 termination_by e => successRank e
 
@@ -210,25 +212,25 @@ private theorem Prefix.through (prior : Prefix cfg start pc i v)
     · apply prior.2; simp [within] at inside ⊢; omega
     · apply next.2; simp [within] at inside ⊢; omega
 
-private structure Region (cfg : CFG) (start stop : Nat) (seen : Occupancy) where
-  writes : Occupancy
+private structure Region (rule : Changes α β) (cfg : CFG) (start stop : Nat) (seen : Nat → β → Prop) where
+  writes : α
   ordered : start ≤ stop
-  kept : ∀ i, writes.contains i = false → seen.contains i = false ∧
+  kept : ∀ i tag, rule.kept writes i tag → seen i tag ∧
     ∀ v, Named cfg start i v → Carries cfg start stop i v
 
-private def beginRegion (cfg : CFG) (start : Nat) (ws : Occupancy) : Region cfg start start ws :=
-  ⟨ws,Nat.le_refl _,fun _ h => ⟨h,fun _ src => Carries.atSite src⟩⟩
+private def beginRegion (rule : Changes α β) (cfg : CFG) (start : Nat) (ws : α) : Region rule cfg start start (rule.kept ws) :=
+  ⟨ws,Nat.le_refl _,fun _ _ h => ⟨h,fun _ src => Carries.atSite src⟩⟩
 
 /-- Include both exits of the last site before stepping into its successor. -/
-private def Region.leave (r : Region cfg start k initial) :
-    {ws : Occupancy // ∀ i, ws.contains i = false → initial.contains i = false ∧
+private def Region.leave {rule : Changes α β} (r : Region rule cfg start k initial) :
+    {ws : α // ∀ i tag, rule.kept ws i tag → initial i tag ∧
       ∀ v, Named cfg start i v → Prefix cfg start (k+1) i v} :=
-  let yes := affected r.writes cfg.effects[k]!.success
-  let no := affected yes.val cfg.effects[k]!.refusal
-  ⟨no.val,fun i h => by
-    obtain ⟨h,onNo⟩ := no.property i h
-    obtain ⟨h,onYes⟩ := yes.property i h
-    obtain ⟨miss,walk⟩ := r.kept i h
+  let yes := rule.add r.writes cfg.effects[k]!.success
+  let no := rule.add yes.val cfg.effects[k]!.refusal
+  ⟨no.val,fun i tag h => by
+    obtain ⟨h,onNo⟩ := no.property i tag h
+    obtain ⟨h,onYes⟩ := yes.property i tag h
+    obtain ⟨miss,walk⟩ := r.kept i tag h
     refine ⟨miss,fun v src => ?_⟩
     obtain ⟨names,edges⟩ := walk v src
     refine ⟨fun j lo hi => names j lo (by omega),?_⟩
@@ -242,22 +244,22 @@ private def Region.leave (r : Region cfg start k initial) :
 
 /-- Traversing the body with the header parameter proves the backedge.
     Traversing it with the entering name then covers every interior refusal. -/
-private def Region.loop (r : Region cfg pc back seen)
+private def Region.loop {rule : Changes α β} (r : Region rule cfg pc back seen)
     (order : cfg.predecessors[pc]! = [.from back .success,first]) :
-    {ws : Occupancy // ∀ i, ws.contains i = false → seen.contains i = false ∧
+    {ws : α // ∀ i tag, rule.kept ws i tag → seen i tag ∧
       ∀ v, Incoming cfg first i v → Carries cfg pc back i v} :=
-  let writes := affected r.writes cfg.effects[back]!.success
-  ⟨writes.val,fun i h => by
-    obtain ⟨h,onBack⟩ := writes.property i h
-    obtain ⟨miss,body⟩ := r.kept i h
+  let writes := rule.add r.writes cfg.effects[back]!.success
+  ⟨writes.val,fun i tag h => by
+    obtain ⟨h,onBack⟩ := writes.property i tag h
+    obtain ⟨miss,body⟩ := r.kept i tag h
     refine ⟨miss,fun v src => ?_⟩
     have param := (body _ .parameter).1 back r.ordered (by omega)
     exact body v (Named.backedge order src (.kept onBack param))⟩
 
 /-- Extend through forward branches and loops with one entering
     predecessor and one backedge. Other edges need ordinary joins. -/
-private def coverRegion? (cfg : CFG) (start stop k : Nat) (initial : Occupancy)
-    (prior : Region cfg start k initial) : Option (Region cfg start stop initial) := do
+private def coverRegion? (whole : Bool) (rule : Changes α β) (cfg : CFG) (start stop k : Nat) {initial : Nat → β → Prop}
+    (prior : Region rule cfg start k initial) : Option (Region rule cfg start stop initial) := do
   have lo := prior.ordered
   if done : k = stop then return done ▸ prior
   let pc := k+1
@@ -268,30 +270,33 @@ private def coverRegion? (cfg : CFG) (start stop k : Nat) (initial : Occupancy)
     | a :: tail =>
       have via := (getElem!_pos cfg.predecessors pc bounds).trans hit
       if earlier : (a :: tail).all (within start pc) then
-        let next : Region cfg start pc initial := ⟨before.val,by omega,fun i h => by
-          obtain ⟨miss,walk⟩ := before.property i h
+        let next : Region rule cfg start pc initial := ⟨before.val,by omega,fun i tag h => by
+          obtain ⟨miss,walk⟩ := before.property i tag h
           refine ⟨miss,fun v src => ?_⟩
           have path := walk v src
           have ok := List.all_eq_true.mp earlier
           have name := Named.uniform via (path.2 _ (ok _ (by simp))) (fun _ mem =>
             path.2 _ (ok _ (List.mem_cons_of_mem _ mem)))
           exact path.through (Carries.atSite name) (by omega)⟩
-        coverRegion? cfg start stop pc initial next
+        coverRegion? whole rule cfg start stop pc next
       else match step : a, rest : tail with
         | .from back .success,[first] =>
           if enter : within start pc first ∧ pc ≤ back then
-            let body ← coverRegion? cfg pc back pc before.val (beginRegion cfg pc before.val)
+            -- Partial loop coverage serves refusal cleanups. Forward reads
+            -- inside the loop must still resolve its block parameters.
+            guard (!whole || back ≤ stop)
+            let body ← coverRegion? whole rule cfg pc back pc (beginRegion rule cfg pc before.val)
             have order : cfg.predecessors[pc]! = [Edge.from back .success,first] := by
               simpa only [step,rest] using via
             let loop := body.loop order
             let last := min stop back
-            let next : Region cfg start last initial := ⟨loop.val,by omega,fun i h => by
-              obtain ⟨h,fromEdge⟩ := loop.property i h
-              obtain ⟨miss,walk⟩ := before.property i h
+            let next : Region rule cfg start last initial := ⟨loop.val,by omega,fun i tag h => by
+              obtain ⟨h,fromEdge⟩ := loop.property i tag h
+              obtain ⟨miss,walk⟩ := before.property i tag h
               refine ⟨miss,fun v src => ?_⟩
               have path := walk v src
               exact path.through (fromEdge v (path.2 first enter.1)) (by omega)⟩
-            coverRegion? cfg start stop last initial next
+            coverRegion? whole rule cfg start stop last next
           else none
         | _,_ => none
     | [] => none
@@ -304,9 +309,9 @@ decreasing_by all_goals omega
 private def Path.cover (p : Path cfg (Incoming cfg edge)) (start : Nat)
     (order : cfg.predecessors[pc]! = edge :: rest) (prior : rest.all (within start p.start)) :
     Option (Cleanup cfg pc) := do
-  let path ← coverRegion? cfg start p.start start p.writes (beginRegion cfg start p.writes)
+  let path ← coverRegion? (whole:=false) masked cfg start p.start start (beginRegion masked cfg start p.writes)
   return ⟨start,path.writes,fun i miss v src => by
-    obtain ⟨h,walk⟩ := path.kept i miss
+    obtain ⟨h,walk⟩ := path.kept i () miss
     obtain ⟨names,edges⟩ := walk v src
     exact Named.uniform order (p.kept i h _ (names _ path.ordered (by omega)))
       (fun e mem => edges e (List.all_eq_true.mp prior e mem))⟩
@@ -381,23 +386,59 @@ private def Chain.through (c : Chain cfg pc) (last : Nat) : Chain cfg last :=
   | _ => beginChain cfg last
 termination_by last - pc
 
-/-- Move the index along a straight path. Keep the terminal index for
-    later reads when it can skip an intervening block. -/
+/-- Keep the reaching name through branches and loops until the next
+    write. Resume the ordinary search there for any slot changed en route. -/
+private def Chain.across {start : Nat} (prior : Chain cfg start) (saved : Chains cfg) (pc : Nat) : Current cfg := Id.run do
+  let rule := indexed pc
+  let some region := coverRegion? (whole:=true) rule cfg start pc start (beginRegion rule cfg start prior.writes)
+    | return ⟨pc,beginChain cfg pc,saved⟩
+  let next : Chain cfg pc := ⟨prior.start,region.writes,by
+    intro i v src
+    by_cases hit : region.writes[i]? = some pc
+    · simpa only [hit,Option.getD_some] using src
+    obtain ⟨same,walk⟩ := region.kept i _ ⟨rfl,hit⟩
+    rw [← same.1] at src
+    exact (walk v (prior.back i v src)).1 pc region.ordered (by omega)⟩
+  return ⟨pc,next,saved⟩
+
+private def Chain.next (prior : Chain cfg head) (saved : Chains cfg)
+    (pc : Nat) (p : {prev // Follows cfg pc prev}) : Current cfg :=
+  ⟨pc,(prior.through p.val).extend pc p.property,saved⟩
+
+/-- Resume after a forward join, a completed loop or intervening
+    guards. Active loop headers still need their incoming names. -/
+private def regionExit (cfg : CFG) (start pc : Nat) : Bool :=
+  match cfg.predecessors[pc]! with
+  | edges@(.from _ .success :: _ :: _) => edges.all (within start pc)
+  | [.from test side] =>
+    let header := cfg.heads[test]!
+    if _h : header < pc ∧ test+1 = pc then
+      (start != 0 && header == start) || (start < header && regionExit cfg start header)
+    else match cfg.predecessors[header]! with
+      | .from back .success :: _ :: _ => (side matches .refusal) && start ≤ header && header ≤ back && back < pc
+      | _ => false
+  | _ => false
+termination_by pc
+
 private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : ST s (Current r.cfg) := do
   let some p := parent? r.cfg pc | return c
   let head := r.cfg.heads[p.val]!
-  unless (parent? r.cfg head).isSome do return c
   let single := r.cfg.predecessors[pc]! matches [_]
+  if single then
+    -- Keep the index at the last writing instruction while traversing
+    -- control edges. A subsequent join can carry it across both arms.
+    let effect := r.cfg.effects[p.val]!
+    if effect.success.isEmpty && effect.refusal.isEmpty then return c
+    if h : c.pc = head ∧ head ≠ 0 then return (h.1 ▸ c.chain).next c.saved pc p
+    if regionExit r.cfg c.pc head then return c.chain.across c.saved pc
+  unless (parent? r.cfg head).isSome do return c
   if (r.cfg.predecessors[head]! matches [_]) != single then return c
   if single then
-    if h : c.pc = head then
-      return ⟨pc,((h ▸ c.chain).through p.val).extend pc p.property,c.saved⟩
     let saved := match r.cfg.predecessors[c.pc]! with
       | [.from prev _] =>
         if r.cfg.heads[prev]! == c.chain.start then c.saved else c.saved.insert c.pc c.chain
       | _ => c.saved
-    let prior := beginChain r.cfg head
-    return ⟨pc,(prior.through p.val).extend pc p.property,saved⟩
+    return (beginChain r.cfg head).next saved pc p
   let prior ← r.chains.modifyGet fun seen =>
     (seen.getD head (beginChain r.cfg head),seen.erase head)
   r.chains.modify (·.insert pc ((prior.through p.val).extend pc p.property))

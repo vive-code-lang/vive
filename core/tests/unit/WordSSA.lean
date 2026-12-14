@@ -12,21 +12,42 @@ private def slot (name : String) (live := true) : Slot := {name, ty := .word, li
 private def step (pc : Nat) (op : Op) : Instr := .step op (pc+1) (pc+1)
 private def source (mask i : Nat) := 4 + (mask >>> i) % 2
 
--- Compare all four joined values against their independent incoming sources.
--- The two original words are overwritten before the join on both paths.
-private def joined (left right : Nat) : Bool := Id.run do
-  let args := (List.range 7).map fun i => slot (toString i) (4 ≤ i)
+-- Compare the four joined values with the two source masks.
+-- The optional third arm swaps both sources of the first arm.
+-- The first quotient survives a second division after the join.
+private def joined (third : Bool) (left right : Nat) : Bool := Id.run do
+  let args := (List.range 8).map fun i => slot (toString i) (4 ≤ i && i ≤ 6)
   let decl : Proc := {(default : Proc) with args, yes := args.map (·.name)}
+  let join := if third then 25 else 18
+  let fail := join + 2
   let arm := fun start mask =>
     ((List.range 4).map fun i => step (start+i) (.set i (.reg (source mask i)))).toArray ++
-    #[step (start+4) (.set 4 (.lit 37)),step (start+5) (.set 5 (.lit 42)),.jump 15]
-  let code := #[Instr.jump 0] ++ arm 1 left ++ arm 8 right ++ #[.ret true]
-  let g := SSA.build decl (code.set! 0 (.step (.cmp .eq (.reg 6) (.lit 0)) 1 8))
+    #[step (start+4) (.set 4 (.lit 37)),step (start+5) (.set 5 (.lit 42)),.jump join]
+  let code := #[.step (.cmp .lt (.reg 6) (.lit 100)) 1 fail, .step (.divmod 7 6 (.reg 4) (.reg 5)) 2 fail,
+      .step (.cmp .lt (.reg 6) (.lit 50)) 3 (if third then 18 else fail),
+      .step (.cmp .eq (.reg 6) (.lit 0)) 4 11] ++ arm 4 left ++ arm 11 right ++
+    (if third then arm 18 (15-left) else #[]) ++
+    #[.step (.divmod 4 5 (.reg 4) (.reg 5)) (join+1) fail, .ret true, .ret false]
+  let g := SSA.build decl code
+  if g.valueAt? (join+1) 7 != some (.result 1 7 true) then return false
   return (List.range 4).all fun i => (List.range 4).all fun j =>
-    (g.valueAt? 15 i == g.valueAt? 15 j) ==
+    (g.valueAt? (join+1) i == g.valueAt? (join+1) j) ==
       (source left i == source left j && source right i == source right j)
 
-#guard (List.range 16).all fun left => (List.range 16).all (joined left)
+#guard [false,true].all fun third =>
+  (List.range 16).all fun left => (List.range 16).all (joined third left)
+
+-- An early continue and a fallible nested branch return to the same
+-- loop header. Both paths carry the quotient produced before the loop.
+#guard Id.run do
+  let d : Proc := {(default : Proc) with args := [slot "x",slot "y",slot "z",slot "n"], yes := ["z"]}
+  let gate := fun (pc other : Nat) => (.step (.cmp .lt (.reg 2) (.reg 3)) (pc+1) other : Instr)
+  let code := #[gate 0 14, .step (.divmod 0 1 (.reg 0) (.reg 3)) 2 14, step 2 (.set 2 (.lit 0)),
+    gate 3 12, .step (.cmp .eq (.reg 2) (.lit 5)) 5 6, .jump 10,
+    .step (.cmp .eq (.reg 3) (.lit 1)) 7 8, step 7 (.set 2 (.lit 3)),
+    .step (.divmod 1 2 (.reg 2) (.reg 3)) 9 14, step 9 (.set 1 (.lit 1)),
+    step 10 (.bin .add 2 (.reg 2) (.lit 1)), .jump 3, step 12 (.set 2 (.reg 0)), .ret true, .ret false]
+  return (SSA.build d code).valueAt? 12 0 == some (.result 1 0 true)
 
 private abbrev Env := Std.HashMap SSA.Value UInt64
 
