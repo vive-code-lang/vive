@@ -147,7 +147,8 @@ def typeFor : Expr → Read String
     if let some (_,elem) ← arrayField? x then
       return (← read).calls.spelling (.view (e matches .unary ..) elem)
     if let .field base {text := "bits", ..} := x then
-      if (e matches .window ..) && (← encodingType? (← typeFor base)).isSome then return "word"
+      if e matches .window .. then
+        if (← encodingType? (← typeFor base)).isSome then return "word"
     let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)
       | throw "expected a contiguous sequence"
     return ty
@@ -174,10 +175,12 @@ def typeFor : Expr → Read String
     if let some (_, ty) ← byteProjection? e then return ty.spelling
     if (f.text == "len" || f.text == "stride") && (components base).isNone then
       if ((← read).calls.storageType? (← typeFor base)).any Core.Ty.isByteView then return "word"
-    if (Surface.EncodingPart.ofName? f.text).isSome && (← encodingType? (← typeFor base)).isSome then return "word"
+    if (Surface.EncodingPart.ofName? f.text).isSome then
+      if (← encodingType? (← typeFor base)).isSome then return "word"
     if let some ty ← hostStorage? e then return ty
     if let some p ← selected? e then return p.ty
-    if Surface.Frame.descriptorField f.text && (← selected? base).isSome then return "word"
+    if Surface.Frame.descriptorField f.text then
+      if (← selected? base).isSome then return "word"
     let (root, fields) ← address e
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
   | e@(.index base ..) => do

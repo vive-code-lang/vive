@@ -310,7 +310,8 @@ def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Exp
   -- Numeric selectors consume an expression directly. A record field
   -- with the same spelling needs the record's addressable result.
   if let .field _ key := first then
-    if (EncodingPart.ofName? key.text).isSome && (← encodingType? key (← bindingHint true producer)).isSome then return e
+    if (EncodingPart.ofName? key.text).isSome then
+      if (← encodingType? key (← bindingHint true producer)).isSome then return e
   let slot ← match ← expressionCall? producer with
     | some call => do
       let #[result] ← eval.callResults call (some #[.temporary]) | problem call.target "expected one result in this position"

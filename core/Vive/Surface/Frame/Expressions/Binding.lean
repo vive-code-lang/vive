@@ -180,7 +180,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       let owner ← bindingType base
       if let some (_,f) ← packedMember? base field (some owner) then
         if f.offset.isSome then return (PackedLayout.ofFormat f.format).valueType
-      if (EncodingPart.ofName? field.text).isSome && (← encodingType? field owner).isSome then return "word"
+      if (EncodingPart.ofName? field.text).isSome then
+        if (← encodingType? field owner).isSome then return "word"
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
