@@ -133,8 +133,8 @@ def _segments(src, row):
             continue
         end = row[i + 2].end
         left, right = src.text[t.start - 1:t.start], src.text[end:end + 1]
-        if left.isalnum() or left in ("_", "}") or right.isalnum() or right in ("_", "{"):
-            yield t._replace(text=src.text[t.start:end], end=end)
+        compound = left.isalnum() or left in ("_", "}") or right.isalnum() or right in ("_", "{")
+        yield t._replace(text=src.text[t.start:end], end=end), compound
 
 
 def _save_inputs(src, head, last, roles):
@@ -163,17 +163,17 @@ def eager_names(files, owner, rows):
     loops, deferred, reads = defaultdict(dict), defaultdict(list), []
     for src in files.values():
         for (_, line, changes, _, env), calls in _expansions(src):
-            if not env:
-                continue
             site = f"{src.path}:{line}"
             if site in headers:
                 loops[src][site] = headers[site]
                 if any(v.startswith("{") for v in env.values()):
                     deferred[site].append((env, calls))
-            for t in parts.get(site, ()):
+            if not env:
+                continue
+            for t, compound in parts.get(site, ()):
                 role, value = expand_name(t.text, env)
                 if role in env and value.isidentifier() and _replaced(t, changes):
-                    reads.append((site, t, role, env, calls))
+                    reads.append((site, t, role, env, calls, compound))
     if not loops or not reads:
         return
     names = {t.text for src in files.values() for t in src.tokens}
@@ -181,67 +181,124 @@ def eager_names(files, owner, rows):
                for line, args in src.trace("template_actuals")}
 
     @cache
-    def initial(scope, role):
-        name = fresh(names, "initial_" + role.strip("{}`"))
+    def name_for(scope, role, kind):
+        stem = role.strip("{}`").removeprefix("initial_")
+        name = fresh(names, kind + "_" + stem)
         names.add(name)
         return name
 
-    saved, uses = defaultdict(dict), {}
-    for site, t, role, env, calls in reads:
+    def path(site, role, env, calls):
+        yield (site, role), env, False
+        for i, ((file, line), _) in enumerate(calls):
+            if site not in owner:
+                break
+            helper = owner[site]
+            site = f"{file}:{line}"
+            src = rows[site][0]
+            args = actuals[site]
+            # A declaration-family column has no fragment actual.
+            if role not in args:
+                break
+            omitted = {k for k, (col, _) in args.items() if col is None}
+            source, _ = helper.default_origin(role, omitted)
+            col, term = args[source or role]
+            if col and (m := NAME.match(src.text, src.offset(line, col))):
+                term = m[0]
+            env = dict(calls[i + 1][1]) if i + 1 < len(calls) else {}
+            role, value = expand_name(term or role, env)
+            if role not in env:
+                if value.isidentifier():
+                    yield (site, value), env, True
+                break
+            yield (site, role), env, False
+
+    saved, callers = defaultdict(dict), defaultdict(dict)
+    supplied, uses = {}, {}
+    for site, t, role, env, calls, compound in reads:
         root = rows[site][0], t
-        trail = []
-        while True:
+        route = list(path(site, role, env, calls))
+        # Save the name before the first loop that could change it.
+        # A caller can already be selecting it when the helper starts.
+        for j in reversed(range(len(route))):
+            node, env, literal = route[j]
+            site, role = node
             src, row = rows[site]
             enclosing = [at for at, (head, last, _) in loops[src].items()
                          if head.line < row[0].line <= last.line]
-            if any(expand_name(field, env)[1].strip("{}") == env[role]
-                   for at in enclosing for field in headers[at][2]):
-                # Save the input before the outermost statement loop.
-                at = min(enclosing, key=lambda at: headers[at][0].line)
-                name = saved[at][role] = initial(at, role)
-                for child, key, caller in reversed(trail):
-                    name = child.member(initial(child, key), key, {caller: name})
-                uses[root] = name
-                break
-            if len(calls) < 2 or site not in owner:
-                break
-            (path, line), _ = calls[0]
-            caller = f"{path}:{line}"
-            trail.append((owner[site], role, caller))
-            col, term = actuals[caller][role]
-            provider = rows[caller][0]
-            if col and (m := NAME.match(provider.text, provider.offset(line, col))):
-                term = m[0]
-            site, env, calls = caller, dict(calls[1][1]), calls[1:]
-            role, value = expand_name(term or role, env)
-            if role not in env:
-                if not value.isidentifier():
-                    break
-                # A written literal belongs to this caller.
-                role = value
-                env[role] = value
-                calls = ()
+            bare = role if literal else env[role]
+            fields = (field for at in enclosing for field in headers[at][2])
+            if compound:
+                before = any(expand_name(field, env)[1].strip("{}") == bare for field in fields)
+            else:
+                # A plain input had already lost its braces by the
+                # time a separate literal {B} selected a column.
+                wrapped = "{" + bare + "}"
+                before = (not literal and not role.startswith("{") and
+                          wrapped not in env and bare not in env and wrapped in fields)
+            if not before:
+                continue
+            at = min(enclosing, key=lambda at: headers[at][0].line)
+            key = owner[site].column_name(src, role) if literal and site in owner else role
+            node = (*node, compound)
+            supplied[node] = saved[at][key] = name_for(at, role, "initial")
+            for child, _, _ in reversed(route[:j]):
+                child = (*child, compound)
+                callers[child][node[0]] = node
+                node = child
+            uses[root] = node
+            break
 
-    for (src, t), name in uses.items():
-        src.replace(t.start, t.end, "{" + name + "}")
+    forwarded = {}
     for at, roles in saved.items():
         src = rows[at][0]
         head, last, _ = headers[at]
-        _save_inputs(src, head, last, roles)
+        sources = {}
         # A deferred input to the same loop still follows the selected column.
         for env, calls in deferred[at]:
             for role, name in roles.items():
                 value = env.get(role, "")
                 if not value.startswith("{"):
                     continue
-                site = at
-                for j, ((path, line), _) in enumerate(calls):
-                    caller = f"{path}:{line}"
-                    via = j + 1 < len(calls) and value in dict(calls[j + 1][1]).values()
-                    owner[site].member(name, name, {caller: name if via else value})
+                owner[at].member(name, name, {})
+                forwarded[name] = name_for(owner[at], name, "saved")
+                route = list(path(at, role, env, calls))
+                for j, ((file, line), _) in enumerate(calls):
+                    (site, original), _, _ = route[j]
+                    caller = f"{file}:{line}"
+                    child = owner[site]
+                    via = j + 1 < len(route) and not route[j + 1][2]
+                    arg = name_for(owner[caller], name, "saved") if via else value
+                    child.member(name_for(child, name, "saved"), name, {caller: arg})
+                    # A deferred hole may have no binding before this
+                    # loop. Its unused column takes a plain symbol.
+                    early = name_for(child, name, "input")
+                    arg = name_for(owner[caller], name, "input") if via else "_"
+                    child.member(early, original, {caller: arg})
+                    if not j:
+                        sources[role] = early
                     if not via:
                         break
-                    site = caller
+        _save_inputs(src, head, last, {sources.get(k, k): v for k, v in roles.items()})
+
+    @cache
+    def input_for(node, inherited=None):
+        saved_input = supplied.get(node)
+        if not callers[node]:
+            return forwarded.get(saved_input, saved_input)
+        site, role, mode = node
+        child = owner[site]
+        fallback = saved_input or inherited
+        # Some calls need the local selection and others supply an
+        # earlier one. The latter override only the read of this name.
+        if saved_input:
+            child.member(saved_input, saved_input, {})
+        given = {site: input_for(source, fallback) for site, source in callers[node].items()}
+        key = fallback or role
+        kind = "saved" if mode or fallback else "selected"
+        return child.member(name_for(child, key, kind), key, given)
+
+    for (src, t), node in uses.items():
+        src.replace(t.start, t.end, "{" + input_for(node) + "}")
 
 
 def unpacked(src):

@@ -1,0 +1,12 @@
+codes K = Len_5=2 Len_7=3 Len_n=4
+fragment Pass(dst,key=n,last=key)
+  static for n in [5]
+    dst = dst *% 10 +% word(K::Len_{last})
+fragment Choose(dst)
+  static for n in [7]
+    expand Pass(dst,n)
+fn main() -> out:word
+  out = 0
+  expand Pass(out)
+  expand Choose(out)
+  expand Pass(out,{n})

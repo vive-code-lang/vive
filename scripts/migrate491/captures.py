@@ -1675,6 +1675,11 @@ def rewrite(files, sdk=()):
             gaps[site] = col
             if site in owner:
                 words[site].update(required + optional)
+        for (line, _), (_, (_, (member, (_, value)))) in src.trace("inner_operand"):
+            # A draft row in an enclosing expansion can name a
+            # caller's place without spelling it inside the helper.
+            if not member:
+                forwarded[f"{src.path}:{line}"].add(value)
         for pos, names in src.trace("fragment_roles"):
             forwarded[f"{src.path}:{src.position(pos)[0]}"].update(names)
         for pos, (kind, fields) in src.trace("forwarding"):
@@ -1750,7 +1755,11 @@ def rewrite(files, sdk=()):
             site = f"{src.path}:{token.line}"
             fragment = owner.get(site)
             if fragment:
-                names = set(chain.from_iterable(selector["rows"])) if selector["rows"] else words[site]
+                # The labels before 'in' bind names. Only the selector
+                # can read a caller's worker or place.
+                members = src.tokens[selector["selector"]:selector["first"]]
+                names = (set(chain.from_iterable(selector["rows"])) if selector["rows"] else
+                         words[site].intersection(t.text for t in members))
                 fragment.worker_rows.append((names, src, token.start, selector["rows"]))
         _member_defaults(src, fragments, scopes)
     # A projected selector forwarded by several fragments can originate in
@@ -1831,9 +1840,11 @@ def rewrite(files, sdk=()):
     while pending:
         inner = pending.pop()
         inner.syntax.update(inner.inputs & worker_formals[inner])
+        # A saved column reads the spelling of a place before its loop.
+        inner.syntax.update(inner.slots & inner.column_names.keys())
         # A static cell can supply a caller's worker several expansions later.
         for names, src, pos, table in inner.worker_rows:
-            if exposed := (inner.syntax | (inner.shared & inner.slots)) & names:
+            if exposed := (inner.syntax | inner.slots) & names:
                 inner.share(exposed)
                 if table:
                     src.static_lists[pos] = table

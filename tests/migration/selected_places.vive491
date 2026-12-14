@@ -1,0 +1,19 @@
+fragment Read(dst,key)
+  dst = key
+fragment Work(dst,role)
+  static for B in [A]
+    expand Read(dst,role)
+fragment Saved(dst,role)
+  static for {B} in [A]
+    dst = {role}
+fn main() -> out:word
+  A := 3
+  B := 7
+  C := 5
+  second := 0
+  expand Work(second,C)
+  first := 0
+  expand Saved(first,B)
+  static for selected in [B]
+    expand Work(out,{selected})
+  out +%= first *% 100 +% second *% 10

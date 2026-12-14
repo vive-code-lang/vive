@@ -185,6 +185,12 @@ becomes `get_A`. Migration saves the original input before the loop
 and passes it separately to helpers that assemble names. In
 [this example](../tests/migration/initial_column.vive491) the default
 still calls `get_B`, and a caller passing `{outer}` still calls `get_A`.
+The [first selection](../tests/migration/crossed_column.vive491)
+can occur in a caller. An omitted default, a literal and a deferred
+hole can reach the same helper at different stages. The patch keeps
+each call’s original choice. If an inner loop
+[selects a caller’s slot](../tests/migration/selected_places.vive491),
+migration passes that slot to the helper that reads it.
 
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.

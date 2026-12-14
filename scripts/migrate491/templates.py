@@ -127,7 +127,8 @@ def _orders(src, row, first, header, mixed, actuals, fallback):
     if fallback:
         # Place related members together, after any family supplying them.
         start = next((i for i, key in enumerate(order) if key in mixed), len(header))
-        owners = {k for v in fallback.values() for k in re.findall(r"\w+", v.partition("::")[0])}
+        owners = {k for v in fallback.values() for m in _PART.finditer(v.partition("::")[0])
+                  for k in (m[0], m[1]) if k}
         for i, name in enumerate(header):
             if name in owners:
                 start = max(start, i + 1)

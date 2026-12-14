@@ -479,11 +479,14 @@ def _inner_cells(src):
         if not key.isidentifier():
             continue
         origins = src.origins.get(src.locate(owner[0]))
-        supplied = origins[owner[1] - 1][4].get(key) if origins else None
-        outer = {k for _, (_, env) in rows[1:] for k, _ in env}
-        if supplied in outer and supplied == take:
-            # The draft could bind the caller's spelling twice, even
-            # when one of the authored columns had a separate brace.
+        env = origins[owner[1] - 1][4] if origins else {}
+        supplied = env.get(name[0], env.get(key))
+        outer = {k: v for _, (_, row) in reversed(rows[1:]) for k, v in row}
+        if supplied and supplied not in outer:
+            supplied = supplied.strip("{}")
+        if supplied in outer and take in (supplied, outer[supplied]):
+            # The inner loop can bind either the caller's column or
+            # the name it just selected. Preserve the resulting value.
             hidden.add(name.span())
         if supplied and supplied == take and "{" + supplied + "}" in outer:
             # A written hole read the inner bare column. Keep the
@@ -505,6 +508,12 @@ def _inner_cells(src):
         hidden.add(name.span())
         sites[name.span(), True][path(owner, rows)] = None, label, rows
 
+    expansions = defaultdict(dict)
+    if hidden:
+        for file, origins in src.origins.items():
+            for i, (path, line, _, _, env) in enumerate(origins, 1):
+                if env and (path or file) == str(src.path):
+                    expansions[line][file, i] = env
     for (span, member), reads in sites.items():
         written = src.text[span[0]:span[1]]
         if span not in hidden and not any(target and target != written for target, _, _ in reads.values()):
@@ -524,6 +533,15 @@ def _inner_cells(src):
                 inner[route] = inner.get(parent, (None, written))
             leaves.pop(parent, None)
             leaves[route] = inner[route], value, rows
+        if not member and span in hidden:
+            # Include instances that read the same input without a
+            # second selection. Their original argument remains valid.
+            supplied = expansions[src.position(span[0])[0]]
+            selected = {(src.locate(file), i) for (file, i), *_ in reads}
+            for use in sorted(supplied.keys() - selected):
+                env = supplied[use]
+                if value := env.get(written, env.get(written.strip("{}"))):
+                    leaves[(use,)] = (None, value), value, []
         yield span, member, leaves
 
 
