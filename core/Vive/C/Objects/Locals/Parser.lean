@@ -41,20 +41,16 @@ def Block.gives (ok : Bool) : Block → Option Nat
 namespace Parser
 open Objects.Parser (exterior operand)
 
-private def jump (ts : Tokens) : Option String := do
-  let (label,[]) ← Scalar.Parser.jump ts | none
-  return label
-
-private def assign (c : Code) (ts : Tokens) : Option Block := do
-  let (dst,.symbol "=" :: tail) ← exterior ts | none
-  let (loan,tail) := match tail with | .symbol "&" :: t => (true,t) | _ => (false,tail)
-  let (src,.symbol ";" :: ts) ← exterior tail | none
+private def assign (c : Code) (dst : Scalar.Place) : Read Block := do
+  let loan ← Read.accept "&"
+  let src ← exterior
+  Read.skip ";"
   let loc ← source c src
   let numeric := Storage.named loc.ty
   guard (loan || loc.indirect || numeric.isNone || (src matches .field ..))
   let width ← measure c loc.ty
   let dst ← put c dst loc.ty loan
-  let yes ← jump ts
+  let yes ← Scalar.Parser.jump
   if loan then return .borrow dst loc width yes
   return .copy dst loc width numeric yes
 
@@ -70,29 +66,29 @@ private def contributor (c : Code) (dst : Nat) (p : Scalar.Place) (t : String) (
 
 /-- Consume a packed product in declaration order. Array elements
     use the declared stride. Record members use their layout offsets. -/
-private def product (c : Code) (ts : Tokens) : Option Block := do
-  let (.field p _,_) ← exterior ts | none
+private def product (c : Code) (p : Scalar.Place) : Read Block := do
   let (dst,v) ← home c p
   guard (!v.constant)
   let shape ← Declarations.lookup c.registry v.ty
-  let entry (key ty : String) (suffix : Tokens) (off : Nat) (acc : List Piece × Tokens) := do
-    let (.field parent name,rest) ← exterior acc.2 | none
+  let entry (key ty : String) (suffix : Tokens) (off : Nat) : Read Piece := do
+    let .field parent name ← exterior | failure
     guard (decide (parent = p) && name == key)
-    let .symbol "=" :: rhs ← rest.dropPrefix? suffix | none
-    let (src,.symbol ";" :: tail) ← exterior rhs | none
-    let piece ← contributor c dst src ty off
-    return (piece :: acc.1,tail)
-  let mut acc := ([],ts)
+    let .symbol "=" :: rest ← (← get).dropPrefix? suffix | failure
+    set rest
+    let src ← exterior
+    Read.skip ";"
+    return ← contributor c dst src ty off
+  let mut parts := []
   match shape.form with
   | .record _ fs =>
     guard (fs.length == shape.geometry.offsets.length)
     for f in fs, offset in shape.geometry.offsets do
-      acc ← entry f.name f.type_ [] offset acc
+      parts := (← entry f.name f.type_ [] offset) :: parts
   | .array ty n =>
     let width ← measure c ty
     for i in [:n] do
-      acc ← entry "data" ty [.symbol "[",.number i,.symbol "]"] (i*width) acc
-  return .build dst shape.geometry.size acc.1.reverse (← jump acc.2)
+      parts := (← entry "data" ty [.symbol "[",.number i,.symbol "]"] (i*width)) :: parts
+  return .build dst shape.geometry.size parts.reverse (← Scalar.Parser.jump)
 
 private def fill (c : Code) (ts : Tokens) : Option Block := do
   let .name "for" :: _ := ts | none
@@ -104,17 +100,18 @@ private def fill (c : Code) (ts : Tokens) : Option Block := do
   let part ← contributor c i src ty 0
   return .build i decl.geometry.size ((List.range n).map fun k => {part with offset := k * part.width}) label
 
-private def flag (c : Code) (ts : Tokens) : Option Block := do
-  let (dst,.symbol "=" :: .name b :: .symbol ";" :: rest) ← exterior ts | none
+private def flag (c : Code) (dst : Scalar.Place) : Read Block := do
+  let b ← Read.named
   guard (b == "true" || b == "false")
+  let next ← Read.target ";"
   if let .field .. := dst then
     let x ← source c dst
     let parent ← c.worker.vars[x.slot]?
     guard (!x.indirect && !parent.constant && x.ty == "bool")
-    return .flagField x.slot x.offset (b == "true") (← jump rest)
+    return .flagField x.slot x.offset (b == "true") next
   let (i,v) ← home c dst
   guard (!v.constant && v.ty == "bool")
-  return .flag i (b == "true") (← jump rest)
+  return .flag i (b == "true") next
 
 private def fieldRead? : Expr → Option Scalar.Place
   | .load (.outer p@(.field ..)) => some p
@@ -151,8 +148,15 @@ def integer? (c : Code) : Machine.Block → Option Block
     return .integer (← numeric c (some dst) rhs f.body) f
   | _ => none
 
+private def store? (c : Code) (ts : Tokens) : Option Block := do
+  let (dst,rest) ← exterior ts
+  if let .symbol "=" :: rhs := rest then
+    if let some b := Read.complete (assign c dst <|> flag c dst) rhs then return b
+  let .field p _ := dst | none
+  Read.complete (product c p) ts
+
 def parse (c : Code) (ts : Tokens) :=
-  indexed c ts <|> assign c ts <|> flag c ts <|> product c ts <|> fill c ts
+  indexed c ts <|> store? c ts <|> fill c ts
 
 end Parser
 
