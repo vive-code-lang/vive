@@ -321,9 +321,9 @@ def contextualFloat : Expr → Bool
       args.attach.all (fun arg => (decimalAtom? arg.val).isSome || contextualFloat arg.val)
   | .unary _ e => contextualFloat e
   | .binary op a b =>
-    if (extremum op.text && (decimalAtom? a).isSome) || contextualFloat a then
-      (decimalAtom? b).isSome || contextualFloat b
-    else (decimalAtom? a).isSome && contextualFloat b
+    if (extremum op.text && (decimalAtom? b).isSome) || contextualFloat b then
+      (decimalAtom? a).isSome || contextualFloat a
+    else (decimalAtom? b).isSome && contextualFloat a
   | _ => false
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega

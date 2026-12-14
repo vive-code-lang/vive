@@ -182,13 +182,17 @@ private def Evidence.atWidth (k : Evidence) (ty : String) : Evidence :=
   if resultCall e then return false
   h.contextualCall e
 
-/-- A place at the start of a long chain fixes the first operation's
-    type. No enclosing receiver can retype that operand. -/
+/-- A receiver cannot retype arithmetic with a typed data operand.
+    Check the last name before traversing the chain. A shift count supplies no width. -/
 private def takesPrecision : Expr → Bool
-  | .unary _ x | .binary _ x _ | .propagate _ x => takesPrecision x
-  | .name t => t.isBase10
-  | .literal .. | .call .. => true
-  | _ => false
+  | .binary op x (.name t) => (t.isBase10 || (IntegerOp.shift? op.text).isSome) && first x
+  | e => first e
+where
+  first : Expr → Bool
+    | .unary _ x | .binary _ x _ | .propagate _ x => first x
+    | .name t => t.isBase10
+    | .literal .. | .call .. => true
+    | _ => false
 
 private def defaultInteger (ty : String) := ty == "word" || ty == "i64"
 
