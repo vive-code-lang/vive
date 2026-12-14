@@ -1,8 +1,15 @@
 # Adjacent vector deduplication
 
-Import `std/vector_dedup_by.vive`. `vector_dedup_by` takes ownership of a vector and its first element. An empty vector comes back on the refusal exit. Each successful `vector_dedup_pair` yields a mandatory decision, the later element, and the last kept element, in the order Rust supplies to `Vec::dedup_by`. The caller can mutate or replace either value. For `dedup_by_key`, project the later element first, then project the earlier one and compare the two keys.
+Import the named workers from `std.vector_dedup_by`. `scan := vector_dedup_by(move vec)?` takes ownership of the vector and holds its first element. An empty vector comes back on the refusal exit. Each successful `vector_dedup_pair` yields a mandatory decision, the later element, and the last kept element, in the order Rust supplies to `Vec::dedup_by`. The caller can mutate or replace either value. For `dedup_by_key`, project the later element first, then project the earlier one and compare the two keys.
 
 An equal decision transfers the updated earlier element back to the scan. The caller still owns the later duplicate and chooses when to settle it. A distinct decision refills the original backing with the updated earlier element and carries the later one forward. Finish restores the last kept element and compacts the untouched suffix in its original order. A client interrupted during comparison can take the distinct exit and immediately finish. The scan and pair are origin-private mandatory resources. The checked language requires every path to settle or transfer them.
+
+In the [typed trace](trace.vive), `cursor_dedup` takes the distinct
+exit after an interrupted comparison. The [held duplicate](held.vive)
+stays live while the caller finishes and releases the vector. The
+[shared comparison](shared-owners.vive) logs both identities in call
+order. The [projection policy](projected-owners.vive) owns and settles
+each temporary key independently of the corresponding resident.
 
 The Rust 1.88 replay invokes both standard methods, mutates payloads, interrupts on either argument, and catches real predicate unwind. The Vive client explicitly settles its decision on interruption. Across 2,016 Rust cases and 2,332 native allocation histories, the replay matched 14,968 visits to original owners, 864 interruptions, survivor order, capacity, backing address, drop order and retained mutations. Both pristine and observed Clang programs agreed. Another 144 cases keep a non-disposable duplicate across a second pair and vector finish. All 144 matched the Reference interpreter, as did 57 sampled general histories. Five malformed clients fail checking. Three compaction theorems cover taking the later element, finishing an equal pair, and restoring both elements on a distinct or interrupted decision. [Rust implementation](https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/vec/mod.rs#L2205-L2251) · [Owner replay](check.py) · [Mandatory duplicate](held_check.py) · [Refill proofs](Adjacent.lean)
 
@@ -32,7 +39,7 @@ lake env python3 bench/vector-dedup-by/check.py "$(mktemp -d)/dedup" "$PWD"
 
 The runner compares the direct operations and the public cursor on the same Rust cases, recording every mutable visit and allocation release. `check_settlement.py --out OUTPUT` runs the mandatory resident and projected-key histories, then checks invalid policy and disposal combinations through Core admission, Reference and C export. Use a new output directory and point `RUSTC` at Rust 1.88.0 for both suites. The five-column `stock.inputs` file drives the Rust binary. The six-column `cases.tsv` and `cursor.inputs` files drive the native binary. Pipe a single saved row into `OUTPUT/observed/native` to replay it.
 
-Import `std/slice.vive` to borrow the whole initialized vector with `vector_as_slice`. An empty result has the same borrow lifetime and a null native address, even if the vector holds reserved storage. The [replay](trace.vive) opens a child slice so the [observer](host.c) can check the returned descriptor against the original allocation. `vector_is_empty` reads the vector length through a shared reference.
+Call `vector_as_slice(&vec)?` from `std.slice` to borrow the whole initialized vector. An empty result has the same borrow lifetime and a null native address, even if the vector holds reserved storage. The [replay](trace.vive) opens a child slice so the [observer](host.c) can check the returned descriptor against the original allocation. `vector_is_empty` reads the vector length through a shared reference.
 
 On Apple M5 Max, the direct operations and the explicit cursor produced identical results on all 2,412 native allocation schedules. Both matched 2,096 Rust cases, including 920 interruptions and 15,384 visits to the original mutable residents. Reference replayed 59 selected schedules per route. The 2,016 Rust rows and 2,332 native rows retained from the keyed-vector checkpoint also matched.
 

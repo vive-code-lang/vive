@@ -1,78 +1,55 @@
-import std.vector_dedup_by (VectorDedupBy, VectorDedupPair, vector_dedup_by, vector_dedup_distinct, vector_dedup_finish, vector_dedup_pair, vector_dedup_same)
-import std.owned_vector (Vector, vector_release_empty)
+import std.vector_dedup_by (vector_dedup_by, vector_dedup_distinct, vector_dedup_finish, vector_dedup_pair, vector_dedup_same)
+import std.vector_storage (vector_release_empty)
 
 resource Duty payload:owner
+places: word
+places vec:buffer<Duty> item:Duty
+arithmetic wrapping
 
-proc make in tag:word duty?:Duty ok = duty err =
-  locals tail:word box:owner
-  xor tail tag 90
-  owner.from box tag tail ?
-  pack duty box
-  return ok
-end
+fn settle take item edit h
+  unpack item box
+  using box
+  h = h * 33 + box[0]
 
-proc settle in duty:Duty h:word ok h err h
-  locals box:owner tag:word
-  unpack duty box
-  owner.load tag box 0 else refused
-  drop box
-  mul h h 33
-  add h h tag
-  return ok
-refused:
-  drop box
-  return err
-end
+fn drain take vec edit h
+  let item
+  retry
+    while try buffer.take(vec, item)
+      invoke settle item h either
+    invoke vector_release_empty(move vec) or retry
 
-# Keep the first duplicate's explicit obligation live across another pair and vector finish.
-pub proc held_trace in a:word b:word c:word mode:word result?:word ok = result err =
-  locals vec:Vector<Duty> scan:VectorDedupBy<Duty> pair:VectorDedupPair<Duty> held:Duty later:Duty earlier:Duty h:word size:word
-  set h 7
-  buffer.init vec 3 ?
-  call make a later else clean
-  buffer.put vec later else lost
-  call make b later else clean
-  buffer.put vec later else lost
-  call make c later else clean
-  buffer.put vec later else lost
-  call vector_dedup_by<Duty> vec scan else clean
-  call vector_dedup_pair<Duty> scan pair held earlier else no_first
-  call vector_dedup_same<Duty> pair earlier scan -> following following
-following:
-  eq mode 2 -> finish inspect
-inspect:
-  call vector_dedup_pair<Duty> scan pair later earlier else finish
-  eq mode 1 -> omit distinct
-omit:
-  call vector_dedup_same<Duty> pair earlier scan -> settle_later settle_later
-settle_later:
-  call settle later h -> finish finish
-distinct:
-  call vector_dedup_distinct<Duty> pair later earlier scan -> finish finish
-finish:
-  call vector_dedup_finish<Duty> scan vec -> drain drain
-drain:
-  buffer.len size vec
-  mul h h 33
-  add h h size
-settle_kept:
-  buffer.take vec later else settled_vec
-  call settle later h -> settle_kept settle_kept
-settled_vec:
-  call vector_release_empty<Duty> vec -> last settle_kept
-last:
-  call settle held h else refused
-  set result h
-  return ok
-no_first:
-  call vector_dedup_finish<Duty> scan vec -> clean clean
-lost:
-  call settle later h -> clean clean
-clean:
-  buffer.take vec later else empty
-  call settle later h -> clean clean
-empty:
-  call vector_release_empty<Duty> vec -> refused clean
-refused:
-  return err
-end
+fn fill a b c edit h -> vec
+  vec = buffer.init(3)?
+  on fail drain(move vec, edit h)
+  static for tag in [a, b, c]
+    item := Duty(owner.from(tag, tag ^ 90)?)
+    on fail
+      invoke settle item h either
+    buffer.put(vec, item)?
+
+# Keep the first duplicate across a second decision and recovery of the vector.
+fn first edit vec, mode edit h -> held:Duty
+  scan := vector_dedup_by(move vec)?
+  if !try invoke vector_dedup_pair(move scan, pair, held, earlier)
+    invoke vector_dedup_finish scan vec either
+    fail
+  invoke vector_dedup_same pair earlier scan either
+  if mode != 2
+    if try invoke vector_dedup_pair(move scan, pair, later, earlier)
+      if mode == 1
+        invoke vector_dedup_same pair earlier scan either
+        invoke settle later h either
+      else
+        invoke vector_dedup_distinct pair later earlier scan either
+  invoke vector_dedup_finish scan vec either
+
+pub fn held_trace a b c mode -> result
+  h := 7
+  vec := fill(a, b, c, edit h)?
+  if !try invoke first(edit vec, mode, edit h, held)
+    drain(move vec, edit h)
+    fail
+  h = h * 33 + vec.len
+  drain(move vec, edit h)
+  settle(move held, edit h)?
+  return h

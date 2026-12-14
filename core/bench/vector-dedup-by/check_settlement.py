@@ -135,8 +135,8 @@ def check_refusals(issuer, work):
     edits = {
         "missing-adjacent-predicate": ("bind same_vector_dedup_items<KeyProjection,KeyedResident> next_rank", "",
                                        "no implementation"),
-        "implicit-adjacent-resident-drop": ("vector_dedup_by_with_settlement<KeyProjection,KeyCleanup,KeyedResident> vec projection cleanup",
-                                           "vector_dedup_by.vector_dedup_by_with<KeyProjection,KeyedResident> vec projection",
+        "implicit-adjacent-resident-drop": ("vector_dedup_by_with_settlement(edit vec projection cleanup)",
+                                           "vector_dedup_by.vector_dedup_by_with(edit vec projection)",
                                            "no implicit disposer"),
         "missing-equality": ("bind equal_vector_dedup_keys<KeyCleanup,TemporaryKey> equal_temporary", "",
                              "no implementation"),
@@ -144,8 +144,8 @@ def check_refusals(issuer, work):
                                    "no implementation"),
         "missing-resident-settlement": ("bind settle_vector_dedup_value<KeyCleanup,KeyedResident> release_duplicate", "",
                                         "no implementation"),
-        "nonstructural-key": ("vector_dedup_by_key_with_policy<KeyProjection,KeyCleanup,KeyedResident,TemporaryKey> vec projection cleanup",
-                              "vector_dedup_by.vector_dedup_by_key<KeyProjection,KeyedResident,TemporaryKey> vec projection",
+        "nonstructural-key": ("vector_dedup_by_key_with_policy<KeyProjection,KeyCleanup,KeyedResident,TemporaryKey>(edit vec projection cleanup)",
+                              "vector_dedup_by.vector_dedup_by_key<KeyProjection,KeyedResident,TemporaryKey>(edit vec projection)",
                               "does not satisfy the key bound"),
     }
     observed = {}

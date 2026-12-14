@@ -1,226 +1,107 @@
 import std.vector_dedup_by (equal_vector_dedup_keys, project_vector_dedup_key, same_vector_dedup_items, settle_vector_dedup_value, vector_dedup_by_key_with_policy, vector_dedup_by_with_settlement)
-import std.owned_vector (Vector)
 
 resource KeyedResident id:word payload:owner
-resource TemporaryKey rank:word serial:word payload:owner
-record KeyProjection steps:word fail:word
-record KeyCleanup comparisons:word settled:word fail_equal:word fail_settle:word
+resource TemporaryKey rank serial:word payload:owner
+record KeyProjection steps stop:word
+record KeyCleanup comparisons settled fail_equal fail_settle:word
 
-proc touch_resident in state:KeyProjection item:KeyedResident rank?:word ok = rank err =
-  locals steps:word stop:word id:word payload:owner value:word check:word
-  unpack state steps stop
-  unpack item id payload
-  add steps steps 1
-  owner.load value payload 0 else refused
-  shr rank value 8
-  and rank rank 3
-  add value value 65536
-  xor check value 90
-  owner.store payload 0 value else damaged
-  owner.store payload 1 check else damaged
-  eq steps stop -> damaged done
-done:
-  pack item id payload
-  pack state steps stop
-  return ok
-damaged:
-  drop rank
-refused:
-  pack item id payload
-  pack state steps stop
-  return err
-end
+places: word
+places projection:KeyProjection cleanup:KeyCleanup
+places item later earlier:KeyedResident key:TemporaryKey vec:buffer<KeyedResident>
+arithmetic wrapping
 
-proc make_temporary in state:KeyProjection item:KeyedResident key?:TemporaryKey ok = key err =
-  locals steps:word stop:word id:word payload:owner check:word rank:word serial:word tag:word ticket:owner
-  call touch_resident state item rank ?
-  unpack state steps stop
-  unpack item id payload
-  shl tag steps 8
-  add tag tag id
-  add tag tag 2147483648
-  xor check tag 90
-  owner.from ticket tag check else refused
-  set serial steps
-  pack key rank serial ticket
-  pack item id payload
-  pack state steps stop
-  return ok
-refused:
-  pack item id payload
-  pack state steps stop
-  return err
-end
+# Leave the edited resident in place even on refusal.
+fn touch_resident edit projection item -> rank
+  projection.steps += 1
+  with edit item as ..
+    value := payload[0]
+    payload[0] = value + 65536
+    payload[1] = (value + 65536) ^ 90
+    guard projection.steps != projection.stop
+    rank = (value >> 8) & 3
+
+fn make_temporary edit projection item -> key
+  rank := touch_resident(edit projection item)?
+  tag := 2147483648 + (projection.steps << 8) + item.id
+  return TemporaryKey(rank, projection.steps, owner.from(tag, tag ^ 90)?)
 bind project_vector_dedup_key<KeyProjection,KeyedResident,TemporaryKey> make_temporary
 
-proc equal_temporary in state:KeyCleanup left:ref<TemporaryKey> right:ref<TemporaryKey> same?:word ok = same err =
-  locals n:word settled:word fail:word veto:word field:ref<word> a:word b:word
-  unpack state n settled fail veto
-  add n n 1
-  eq n fail -> refused compare
-compare:
-  ref.field field left rank
-  ref.word a field
-  drop field
-  ref.field field right rank
-  ref.word b field
-  drop field
-  select.eq same a b 1 0
-  pack state n settled fail veto
-  return ok
-refused:
-  pack state n settled fail veto
-  return err
-end
+fn equal_temporary edit cleanup, left right:&TemporaryKey -> same
+  cleanup.comparisons += 1
+  guard cleanup.comparisons != cleanup.fail_equal
+  return left.rank == right.rank
 bind equal_vector_dedup_keys<KeyCleanup,TemporaryKey> equal_temporary
 
-proc counted_settlement in state:KeyCleanup ok = err =
-  locals n:word settled:word fail:word veto:word
-  unpack state n settled fail veto
-  add settled settled 1
-  eq settled veto -> refused done
-done:
-  pack state n settled fail veto
-  return ok
-refused:
-  pack state n settled fail veto
-  return err
-end
+fn counted_settlement edit cleanup
+  cleanup.settled += 1
+  guard cleanup.settled != cleanup.fail_settle
 
-proc release_temporary in state:KeyCleanup key:TemporaryKey ok state err state
-  locals rank:word serial:word payload:owner
+fn release_temporary edit cleanup take key
   unpack key rank serial payload
   drop payload
-  call counted_settlement state ?
-  return ok
-end
+  counted_settlement(edit cleanup)?
 bind settle_vector_dedup_value<KeyCleanup,TemporaryKey> release_temporary
 
-proc release_duplicate in state:KeyCleanup item:KeyedResident ok state err state
-  locals id:word payload:owner
+fn dispose take item
   unpack item id payload
   drop payload
-  call counted_settlement state ?
-  return ok
-end
+
+fn release_duplicate edit cleanup take item
+  dispose(move item)
+  counted_settlement(edit cleanup)?
 bind settle_vector_dedup_value<KeyCleanup,KeyedResident> release_duplicate
 
-proc next_rank in state:KeyProjection later:KeyedResident earlier:KeyedResident same?:word ok = same err =
-  locals a:word b:word
-  call touch_resident state later a ?
-  call touch_resident state earlier b ?
-  add b b 1
-  and b b 3
-  select.eq same a b 1 0
-  return ok
-end
+fn next_rank edit projection later earlier -> same
+  a := touch_resident(edit projection later)?
+  b := touch_resident(edit projection earlier)?
+  return a == ((b + 1) & 3)
 bind same_vector_dedup_items<KeyProjection,KeyedResident> next_rank
 
-proc resident_history in n:word shape:word fail_project:word fail_equal:word fail_settle:word val adjacent:word result?:word ok = result err =
-  locals vec:Vector<KeyedResident> projection:KeyProjection cleanup:KeyCleanup item:KeyedResident id:word payload:owner first:word second:word i:word rank:word other:word steps:word comparisons:word settled:word a:word b:word c:word h:word size:word
-  buffer.init vec n else empty
-  set i 0
-fill:
-  lt i n else prepare
-  add id i 1
-  shr rank i 1
-  and rank rank 3
-  and other i 1
-  select.eq rank shape 1 0 rank
-  select.eq rank shape 2 other rank
-  shl first rank 8
-  add first first id
-  xor second first 90
-  owner.from payload first second else drain_failure
-  pack item id payload
-  buffer.put vec item else loose
-  add i i 1
-  jump fill
-prepare:
-  set steps 0
-  set comparisons 0
-  set settled 0
-  set a fail_project
-  set b fail_equal
-  set c fail_settle
-  pack projection steps a
-  pack cleanup comparisons settled b c
-  eq adjacent 0 -> keys predicate
-predicate:
-  call vector_dedup_by_with_settlement<KeyProjection,KeyCleanup,KeyedResident> vec projection cleanup -> pass interrupted
-keys:
-  call vector_dedup_by_key_with_policy<KeyProjection,KeyCleanup,KeyedResident,TemporaryKey> vec projection cleanup -> pass interrupted
-pass:
-  set h 1
-  jump observe
-interrupted:
-  set h 2
-observe:
-  unpack projection steps a
-  unpack cleanup comparisons settled b c
-  buffer.len size vec
-  mul h h 33
-  add h h steps
-  mul h h 33
-  add h h comparisons
-  mul h h 33
-  add h h settled
-  mul h h 33
-  add h h size
-drain:
-  buffer.take vec item else done
-  unpack item id payload
-  owner.load first payload 0 else damaged
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h first
-  drop payload
-  drop id
-  jump drain
-done:
-  buffer.release_empty vec else drain
-  set result h
-  return ok
-damaged:
-  drop payload
-  jump drain_failure
-loose:
-  unpack item id payload
-  drop payload
-drain_failure:
-  buffer.take vec item else failed_empty
-  unpack item id payload
-  drop payload
-  jump drain_failure
-failed_empty:
-  buffer.release_empty vec else drain_failure
-empty:
-  return err
-end
+fn discard take vec
+  let item
+  retry
+    while try buffer.take(vec, item)
+      dispose(move item)
+    buffer.release_empty(vec) or retry
 
-pub proc projected_owners in n:word shape:word fail_project:word fail_equal:word fail_settle:word result?:word ok = result err =
-  locals adjacent:word
-  set adjacent 0
-  call resident_history n shape fail_project fail_equal fail_settle adjacent result ?
-  return ok
-end
+fn fill n shape -> vec
+  vec = buffer.init(n)?
+  on fail discard(move vec)
+  for i in ..n
+    id := i + 1
+    rank := (i >> 1) & 3
+    if shape == 1 then rank = 0
+    if shape == 2 then rank = i & 1
+    tag := (rank << 8) + id
+    item := KeyedResident(id, owner.from(tag, tag ^ 90)?)
+    on fail dispose(move item)
+    buffer.put(vec, item)?
 
-pub proc adjacent_owners in n:word shape:word fail_touch:word fail_settle:word result?:word ok = result err =
-  locals adjacent:word unused:word
-  set adjacent 1
-  set unused 0
-  call resident_history n shape fail_touch unused fail_settle adjacent result ?
-  return ok
-end
+fn resident_history n shape fail_project fail_equal fail_settle adjacent -> result
+  vec := fill(n, shape)?
+  on fail discard(move vec)
+  using projection := KeyProjection(0, fail_project)
+  using cleanup := KeyCleanup(0, 0, fail_equal, fail_settle)
+  h := 1
+  if adjacent != 0
+    if !try vector_dedup_by_with_settlement(edit vec projection cleanup) then h = 2
+  else if !try vector_dedup_by_key_with_policy<KeyProjection,KeyCleanup,KeyedResident,TemporaryKey>(edit vec projection cleanup)
+    h = 2
+  static for value in [projection.steps, cleanup.comparisons, cleanup.settled, vec.len]
+    h = h * 33 + value
+  let item
+  retry
+    while try buffer.take(vec, item)
+      unpack item id payload
+      using payload
+      h = (h * 33 + id) * 33 + payload[0]
+    buffer.release_empty(vec) or retry
+  return h
 
-pub proc main in result?:word ok result err -
-  locals n:word shape:word stop_project:word stop_equal:word stop_settle:word
-  set n 4
-  set shape 2
-  set stop_project 0
-  set stop_equal 0
-  set stop_settle 0
-  call projected_owners n shape stop_project stop_equal stop_settle result ?
-  return ok
-end
+pub fn projected_owners n shape fail_project fail_equal fail_settle -> result
+  return resident_history(n, shape, fail_project, fail_equal, fail_settle, 0)?
+
+pub fn adjacent_owners n shape fail_touch fail_settle -> result
+  return resident_history(n, shape, fail_touch, 0, fail_settle, 1)?
+
+pub fn main():word => projected_owners(4, 2, 0, 0, 0)?

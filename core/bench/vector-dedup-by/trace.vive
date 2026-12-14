@@ -1,241 +1,100 @@
-import std.vector_dedup_by (VectorDedupBy, VectorDedupPair, project_vector_dedup_key, same_vector_dedup_items, vector_dedup_by, vector_dedup_by_key, vector_dedup_by_with, vector_dedup_distinct, vector_dedup_finish, vector_dedup_pair, vector_dedup_same)
+import std.vector_dedup_by (project_vector_dedup_key, same_vector_dedup_items, vector_dedup_by, vector_dedup_by_key, vector_dedup_by_with, vector_dedup_distinct, vector_dedup_finish, vector_dedup_pair, vector_dedup_same)
 import std.slice (vector_as_slice)
-import std.owned_vector (Vector, vector_is_empty)
+import std.vector_storage (vector_is_empty)
 
-proc touch in item:owner step:word rule:word key?:word ok = key err =
-  locals tag:word second:word changing:word
-  owner.load tag item 0 else refused
-  xor changing tag step
-  and changing changing 3
-  and key tag 3
-  select.eq key rule 3 changing key
-  select.eq key rule 0 step key
-  select.eq key rule 1 0 key
-  add tag tag 256
-  xor second tag 90
-  owner.store item 0 tag else damaged
-  owner.store item 1 second else damaged
-  return ok
-damaged:
-  drop key
-refused:
-  return err
-end
+record Visits rule stop steps calls:word
+places: word
+places state:Visits item later earlier:owner vec:buffer<owner>
+arithmetic wrapping
 
-record KeyVisits rule:word stop:word steps:word
+fn touch edit item, step rule -> key
+  tag := item[0]
+  item[0] = tag + 256
+  item[1] = (tag + 256) ^ 90
+  if rule == 0 return step
+  if rule == 1 return 0
+  if rule == 3 return (tag ^ step) & 3
+  return tag & 3
 
-proc project_owner in state:KeyVisits item:owner key?:word ok = key err =
-  locals rule:word stop:word steps:word
-  unpack state rule stop steps
-  add steps steps 1
-  call touch item steps rule key else refused
-  eq steps stop -> interrupt ready
-ready:
-  pack state rule stop steps
-  return ok
-interrupt:
-  drop key
-refused:
-  pack state rule stop steps
-  return err
-end
-bind project_vector_dedup_key<KeyVisits,owner,word> project_owner
+fn project_owner edit state item -> key
+  state.steps += 1
+  k := touch(edit item, state.steps, state.rule)?
+  guard state.steps != state.stop
+  return k
+bind project_vector_dedup_key<Visits,owner,word> project_owner
 
-record PairVisits rule:word stop:word steps:word calls:word
+# Interrupt only after editing the selected resident. Count either one
+# predicate call or two key projections for a complete comparison.
+fn compare edit state later earlier, extra -> same
+  state.calls += 1
+  a := project_owner(edit state later)?
+  state.calls += extra
+  b := project_owner(edit state earlier)?
+  if state.rule == 4 then b = (b + 1) & 3
+  return a == b
 
-proc same_owners in state:PairVisits later:owner earlier:owner equal?:word ok = equal err =
-  locals rule:word stop:word steps:word calls:word a:word b:word
-  unpack state rule stop steps calls
-  add calls calls 1
-  add steps steps 1
-  call touch later steps rule a else refused
-  eq steps stop -> refused compare_earlier
-compare_earlier:
-  add steps steps 1
-  call touch earlier steps rule b else refused
-  eq steps stop -> refused ready
-ready:
-  eq rule 4 -> successor decide
-successor:
-  add b b 1
-  and b b 3
-decide:
-  select.eq equal a b 1 0
-  pack state rule stop steps calls
-  return ok
-refused:
-  pack state rule stop steps calls
-  return err
-end
-bind same_vector_dedup_items<PairVisits,owner> same_owners
+fn same_owners edit state later earlier -> same => compare(edit state later earlier, 0)?
+bind same_vector_dedup_items<Visits,owner> same_owners
 
-# Exercise the caller-owned cursor on the same inputs, including an interrupted
-# comparison after the later resident has already been edited.
-proc cursor_dedup in vec:Vector<owner> val method:word val rule:word val stop:word calls:word steps:word ok = err =
-  locals scan:VectorDedupBy<owner> pair:VectorDedupPair<owner> later:owner earlier:owner a:word b:word same:word
-  call vector_dedup_by vec scan else done
-next:
-  call vector_dedup_pair scan pair later earlier else finish
-  add calls calls 1
-  add steps steps 1
-  call touch later steps rule a else interrupted
-  eq steps stop -> interrupted compare_earlier
-compare_earlier:
-  add calls calls method
-  add steps steps 1
-  call touch earlier steps rule b else interrupted
-  eq steps stop -> interrupted ready
-ready:
-  eq rule 4 -> successor decide
-successor:
-  add b b 1
-  and b b 3
-decide:
-  select.eq same a b 1 0
-  drop a
-  drop b
-  eq same 0 -> distinct duplicate
-duplicate:
-  call vector_dedup_same pair earlier scan -> release release
-release:
-  drop later
-  jump next
-distinct:
-  call vector_dedup_distinct pair later earlier scan -> next next
-interrupted:
-  call vector_dedup_distinct pair later earlier scan -> restore restore
-restore:
-  call vector_dedup_finish scan vec -> refused refused
-finish:
-  call vector_dedup_finish scan vec ?
-done:
-  return ok
-refused:
-  return err
-end
+# On interruption, put both updated residents back before closing the cursor.
+fn cursor_dedup edit vec state, extra
+  if !try invoke vector_dedup_by(move vec, scan) return
+  while try invoke vector_dedup_pair(move scan, pair, later, earlier)
+    if !try invoke compare(edit state later earlier, extra, same)
+      invoke vector_dedup_distinct pair later earlier scan either
+      invoke vector_dedup_finish scan vec either
+      fail
+    if same != 0
+      invoke vector_dedup_same pair earlier scan either
+      drop later
+    else
+      invoke vector_dedup_distinct pair later earlier scan either
+  invoke vector_dedup_finish scan vec ?
 
-pub proc dedup_trace in n:word shape:word method:word rule:word stop:word result?:word ok = result err =
-  locals vec:Vector<owner> later:owner pair_state:PairVisits r:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word alt:word second:word calls:word steps:word phase:word size:word h:word state:KeyVisits saved_rule:word saved_stop:word empty:word expected:word cursor_method:word child:slice<owner>
-  add cap n 2
-  buffer.init vec cap else refused
-  set i 0
-fill:
-  lt i n else open
-  and alt i 1
-  shr tag i 1
-  and tag tag 3
-  select.eq tag shape 3 alt tag
-  select.eq tag shape 1 0 tag
-  select.eq tag shape 0 i tag
-  xor second tag 90
-  owner.from later tag second else clean
-  buffer.put vec later else failed_item
-  add i i 1
-  jump fill
-open:
-  ref.local r vec
-  call vector_is_empty<owner> r empty else initial_snapshot_failed
-  select.eq expected n 0 1 0
-  eq empty expected -> snapshot initial_snapshot_failed
-snapshot:
-  call vector_as_slice<owner> r view else initial_snapshot_failed
-  slice.open child view 0 n else initial_snapshot_failed
-  drop child
-  drop view
-  drop r
-  set calls 0
-  set steps 0
-  set phase 1
-  lt method 2 -> direct cursor
-cursor:
-  sub cursor_method method 2
-  call cursor_dedup vec cursor_method rule stop calls steps -> digest cursor_refused
-cursor_refused:
-  set phase 2
-  jump digest
-direct:
-  eq method 0 -> compare_pairs projected
-projected:
-  set saved_rule rule
-  set saved_stop stop
-  pack state saved_rule saved_stop steps
-  call vector_dedup_by_key<KeyVisits,owner,word> vec state -> read_state projected_refused
-projected_refused:
-  set phase 2
-read_state:
-  unpack state saved_rule saved_stop steps
-  set calls steps
-  jump digest
-compare_pairs:
-  set saved_rule rule
-  set saved_stop stop
-  pack pair_state saved_rule saved_stop steps calls
-  call vector_dedup_by_with<PairVisits,owner> vec pair_state -> read_pair predicate_refused
-predicate_refused:
-  set phase 2
-read_pair:
-  unpack pair_state saved_rule saved_stop steps calls
-digest:
-  buffer.len size vec
-  ref.local r vec
-  slice.open view r 0 size else final_snapshot_failed
-  drop view
-  drop r
-  set h 7
-  mul h h 33
-  add h h phase
-  mul h h 33
-  add h h calls
-  mul h h 33
-  add h h steps
-  mul h h 33
-  add h h size
-  buffer.capacity cap vec
-  mul h h 33
-  add h h cap
-drain:
-  buffer.take vec later else done
-  owner.load tag later 0 else failed_item
-  mul h h 33
-  add h h tag
-  drop later
-  jump drain
-done:
-  buffer.release_empty vec else invalid
-  set result h
-  return ok
-failed_item:
-  drop later
-clean:
-  buffer.take vec later else empty
-  drop later
-  jump clean
-empty:
-  buffer.release_empty vec else invalid
-refused:
-  return err
-invalid:
-  fault
-initial_snapshot_failed:
-  fault
-final_snapshot_failed:
-  fault
-end
+fn rank i shape -> tag
+  if shape == 0 return i
+  if shape == 1 return 0
+  if shape == 3 return i & 1
+  return (i >> 1) & 3
 
-# Exercise a directional predicate to completion and after it edits the third resident.
-pub proc main in result?:word ok result err -
-  locals n:word shape:word method:word rule:word stop:word full:word interrupted:word
-  set n 5
-  set shape 2
-  set method 0
-  set rule 4
-  set stop 0
-  call dedup_trace n shape method rule stop full else failed
-  set stop 3
-  call dedup_trace n shape method rule stop interrupted else failed
-  mul result full 33
-  add result result interrupted
-  return ok
-failed:
-  fault
-end
+fn snapshot data:&buffer<owner>, n
+  guard vector_is_empty(data)? == (n == 0)
+  using view := vector_as_slice(data)?
+  using child := view[0,n]
+
+pub fn dedup_trace n shape method rule stop -> result
+  using on fail vec := buffer.init<owner>(n + 2)?
+  for i in ..n
+    tag := rank(i, shape)
+    using on fail item := owner.from(tag, tag ^ 90)?
+    buffer.put(vec, item)?
+  if !try snapshot(&vec, n) then fault()
+  using state := Visits(rule, stop, 0, 0)
+  phase := 1
+  if method == 0
+    if !try vector_dedup_by_with(edit vec state) then phase = 2
+  else if method == 1
+    if !try vector_dedup_by_key<Visits,owner,word>(edit vec state) then phase = 2
+    state.calls = state.steps
+  else if !try cursor_dedup(edit vec state, method - 2)
+    phase = 2
+
+  # Observe the surviving slots in their original backing, even when empty.
+  size := vec.len
+  using parent := &vec
+    on fail fault()
+    using kept := parent[0,size]
+  h := 7
+  static for v in [phase, state.calls, state.steps, size, vec.capacity]
+    h = h * 33 + v
+  let item
+  while try buffer.take(vec, item)
+    using item
+    h = h * 33 + item[0]
+  if !try buffer.release_empty(vec) then fault()
+  return h
+
+pub fn main():word
+  full := dedup_trace(5, 2, 0, 4, 0)?
+  partial := dedup_trace(5, 2, 0, 4, 3)?
+  return full * 33 + partial
