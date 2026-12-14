@@ -1,7 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Occupancy
 import Vive.Core.SSA.Saved
 
 namespace Vive.Core.SSA.Builder
+
+private theorem Named.uniform (order : cfg.predecessors[pc]! = e :: es)
+    (first : Incoming cfg e i v) (rest : ∀ k ∈ es, Incoming cfg k i v) : Named cfg pc i v := by
+  by_cases self : v = .param pc i
+  · rw [self]; exact .parameter
+  let rows := (e :: es).reverse.map (fun k => (k,v))
+  refine .common rows (by simp [rows,order,Function.comp_def]) ?_ ?_
+  · intro k _ h
+    obtain ⟨j,mem,eq⟩ := List.mem_map.mp h
+    cases eq
+    rcases List.mem_cons.mp (List.mem_reverse.mp mem) with rfl | tail
+    · exact first
+    · exact rest _ tail
+  · cases h : (e :: es).reverse with
+    | nil => simp at h
+    | cons k ks =>
+      simp only [rows,h,List.map_cons]
+      simp [Value.commonBy?,self,List.all_eq_true]
 
 private def Follows (cfg : CFG) (pc prev : Nat) :=
   (∃ via, cfg.predecessors[pc]! = [.from prev via]) ∨
@@ -18,12 +37,7 @@ private theorem Named.forward {cfg : CFG} (order : Follows cfg pc prev)
     cases e <;> first | exact yes | exact no | rfl
   rcases order with ⟨via,one⟩ | ⟨x,y,order⟩
   · exact .sole one (reached via)
-  by_cases self : v = .param pc i
-  · rw [self]; exact .parameter
-  refine .common [(.from prev y,v),(.from prev x,v)] (by simp [order]) ?_ ?_
-  · simp only [List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq]
-    rintro _ _ (⟨rfl,rfl⟩|⟨rfl,rfl⟩) <;> apply reached
-  · simp [Value.commonBy?,self]
+  exact Named.uniform order (reached x) (by simpa using reached y)
 
 private abbrev Writes := Std.HashMap Nat Nat
 
@@ -102,6 +116,123 @@ private def Recent.refused? {cfg : CFG} (slot : Nat) : (e : Edge) → InputName 
     else none
   | _, _ => none
 
+/-- Shared failure cleanups receive earlier live operands through many
+    paths. A single origin suffices for every slot these paths preserve. -/
+private structure Path (cfg : CFG) (reaches : Nat → Value → Prop) where
+  start : Nat
+  writes : Occupancy
+  kept : ∀ i, writes.contains i = false → ∀ v, Named cfg start i v → reaches i v
+
+private abbrev Cleanup (cfg : CFG) (pc : Nat) := Path cfg (Named cfg pc)
+private abbrev Cleanups (cfg : CFG) := Std.DHashMap Nat (Cleanup cfg)
+
+private def affected (s : Occupancy) (ws : List (Nat × Definition)) :
+    {mask : Occupancy // ∀ i, mask.contains i = false → s.contains i = false ∧ ws.lookup i = none} :=
+  match ws with
+  | [] => ⟨s,by simp⟩
+  | (k,_) :: rest =>
+    let r := affected (s.set k true) rest
+    ⟨r.val,fun i miss => by
+      obtain ⟨miss,tail⟩ := r.property i miss
+      have ne : k ≠ i := by rintro rfl; simp at miss
+      have diff : (i == k) = false := by simp [Ne.symm ne]
+      exact ⟨by simpa [ne] using miss,by simp [List.lookup,diff,tail]⟩⟩
+
+private def successRank : Edge → Nat
+  | .from pc .success => pc+1
+  | _ => 0
+
+/-- Follow jumps in the failure tail back to a refusal or a
+    previously summarized cleanup. -/
+private def Cleanup.incoming? (cfg : CFG) (seen : Cleanups cfg) (root : Nat) :
+    (e : Edge) → Option (Path cfg (Incoming cfg e))
+  | .from src .refusal =>
+    let mask : Occupancy := if cfg.entry.size ≤ 64 then .narrow 0 else .wide {}
+    let writes := affected mask cfg.effects[src]!.refusal
+    some ⟨src,writes.val,fun i h _ v => .kept (writes.property i h).2 v⟩
+  | .from pc .success => do
+    guard (root < pc)
+    let c : Cleanup cfg pc ← seen.get? pc <|> do
+      match order : cfg.predecessors[pc]! with
+      | [prev] =>
+        if _h : successRank prev < pc+1 then
+          let p ← Cleanup.incoming? cfg seen root prev
+          return ⟨p.start,p.writes,fun i h _ v => .sole order (p.kept i h _ v)⟩
+        else none
+      | _ => none
+    let writes := affected c.writes cfg.effects[pc]!.success
+    return ⟨c.start,writes.val,fun i h _ v =>
+      .kept (writes.property i h).2 (c.kept i (writes.property i h).1 _ v)⟩
+  | _ => none
+termination_by e => successRank e
+
+private def within (start stop : Nat) : Edge → Bool
+  | .from k _ => start ≤ k && k < stop
+  | .entry => false
+
+/-- A straight-line or branching prefix preserves a name when it enters
+    only at the first refusal and no intervening exit writes the slot. -/
+private def Path.cover (p : Path cfg (Incoming cfg edge)) (start : Nat)
+    (order : cfg.predecessors[pc]! = edge :: rest) (prior : rest.all (within start p.start)) :
+    Option (Cleanup cfg pc) :=
+  go start p.writes (by
+    intro i h v src
+    refine ⟨h,src,?_⟩
+    rintro (_|⟨k,out⟩) yes <;> simp [within] at yes <;> omega)
+where
+  go (k : Nat) (ws : Occupancy)
+      (held : ∀ i, ws.contains i = false → ∀ v, Named cfg start i v →
+        p.writes.contains i = false ∧ Named cfg k i v ∧ ∀ e, within start k e → Incoming cfg e i v) :
+      Option (Cleanup cfg pc) :=
+    if done : k = p.start then
+      some ⟨start,ws,fun i miss v src => by
+        obtain ⟨h,n,kept⟩ := held i miss v src
+        subst k
+        exact Named.uniform order (p.kept i h _ n) (fun e mem => kept e (List.all_eq_true.mp prior e mem))⟩
+    else if _lt : k < p.start then
+      match via : cfg.predecessors[k+1]! with
+      | a :: tail =>
+        if earlier : (a :: tail).all (within start (k+1)) then
+          let yes := affected ws cfg.effects[k]!.success
+          let no := affected yes.val cfg.effects[k]!.refusal
+          go (k+1) no.val (by
+            intro i h v src
+            obtain ⟨h,onNo⟩ := no.property i h
+            obtain ⟨h,onYes⟩ := yes.property i h
+            obtain ⟨miss,n,kept⟩ := held i h v src
+            have next : ∀ e, within start (k+1) e → Incoming cfg e i v := by
+              rintro (_|⟨j,out⟩) inside
+              · contradiction
+              by_cases last : j = k
+              · subst j
+                refine .kept ?_ n
+                cases out <;> first | exact onYes | exact onNo | rfl
+              · apply kept; simp [within] at inside ⊢; omega
+            have ok := List.all_eq_true.mp earlier
+            exact ⟨miss,Named.uniform via (next _ (ok _ (by simp))) (fun _ mem =>
+              next _ (ok _ (List.mem_cons_of_mem _ mem))),next⟩)
+        else none
+      | _ => none
+    else none
+  termination_by p.start-k
+
+private def Cleanup.extend? (cfg : CFG) (seen : Cleanups cfg) (pc : Nat) : Option (Cleanup cfg pc) := do
+  match order : cfg.predecessors[pc]! with
+  | e :: rest =>
+    let some (.from start .refusal) := rest.getLast? | none
+    guard (start < pc)
+    let p ← Cleanup.incoming? cfg seen pc e
+    if prior : rest.all (within start p.start) then p.cover start order prior else none
+  | _ => none
+
+private def Cleanup.index (cfg : CFG) : Cleanups cfg := Id.run do
+  let mut seen := {}
+  for k in [:cfg.predecessors.size] do
+    let pc := cfg.predecessors.size - 1 - k
+    if let some summary := Cleanup.extend? cfg seen pc then
+      seen := seen.insert pc summary
+  return seen
+
 private structure Renaming (s : Type) where
   cfg : CFG
   chains : ST.Ref s (Chains cfg)
@@ -110,6 +241,7 @@ private structure Renaming (s : Type) where
   recent : ST.Ref s (Array (Option (Recent cfg)))
   parameterReads : ST.Ref s (Array Nat)
   edges : ST.Ref s (Std.DHashMap Nat (EdgeOrder cfg))
+  cleanups : Thunk (Cleanups cfg)
 
 private def Renaming.edgeOrder (r : Renaming s) (pc : Nat) : ST s (EdgeOrder r.cfg pc) := do
   if let some plan := (← r.edges.get).get? pc then return plan
@@ -157,6 +289,21 @@ private def Chain.earlier? (chain : Chain cfg pc) (i : Nat) :
   let start := chain.writes[i]?.getD chain.start
   guard (start != pc)
   return ⟨start,chain.back i⟩
+
+/-- Pairs from one instruction use the forward index. A backward jump
+    to a refusal handler can use the shared cleanup paths instead. -/
+@[inline] private def Renaming.earlier? (r : Renaming s) (pc i : Nat) (a b : Edge) :
+    ST s (Option {prev // ∀ v, Named r.cfg prev i v → Named r.cfg pc i v}) := do
+  let .from later out := a | return none
+  let .from prev via := b | return none
+  if later == prev then
+    return ((← r.chains.get).get? pc).bind (·.earlier? i)
+  unless pc < later && (out matches .success) && (via matches .refusal) do return none
+  let paths := r.cleanups.get
+  if paths.isEmpty then return none
+  let some p := paths.get? pc | return none
+  if h : p.writes.contains i = false then return some ⟨p.start,p.kept i h⟩
+  return none
 
 /-- Use the incoming edge at the last change without storing an extra
     binding at an intermediate block where the operand is never read. -/
@@ -301,12 +448,6 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
   if hold : r.cfg.fixedInputs[slot]! then return ⟨.input slot,.fixed hold⟩
   if let some v := ← r.find pc slot then return v
   let head := r.cfg.heads[pc]!
-  let fromEdge : (e : Edge) → ST s (InputName r.cfg e slot) := fun first => do
-    let last := (← r.recent.get)[slot]!
-    let value ← follow first last first (fun proof => proof)
-    if let some hit := Recent.refused? slot first value then
-      r.recent.modify (·.set! slot (some hit))
-    return value
   match hit : r.cfg.previous pc slot with
   | some (_, .value v) => r.record pc slot ⟨v,.write hit⟩
   | some (atPC, .copy src) =>
@@ -320,13 +461,18 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
     | [] => r.record pc slot ⟨.vacant,.orphan order⟩
     | [_] =>
       let origin := chain.origin pc slot order
-      let v ← fromEdge origin.val
+      let v ← follow origin.val none origin.val (fun h => h)
       r.record pc slot ⟨v.val,origin.property _ v.property⟩
-    | _::_::_ =>
-      if let some prior := ((← r.chains.get).get? pc).bind (·.earlier? slot) then
+    | a::b::_ =>
+      if let some prior ← r.earlier? pc slot a b then
         let v ← Renaming.read r chain prior.val slot
         return ← r.record pc slot ⟨v.val,prior.property _ v.property⟩
-      r.join pc slot order fromEdge
+      r.join pc slot order fun first => do
+        let last := (← r.recent.get)[slot]!
+        let value ← follow first last first (fun proof => proof)
+        if let some hit := Recent.refused? slot first value then
+          r.recent.modify (·.set! slot (some hit))
+        return value
 where
   -- Walk unchanged single edges in tail position. The proof takes a name
   -- at the current edge back to the one the caller requested.
@@ -365,7 +511,8 @@ where
 def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runST fun s => do
   let effects := cfg.effects
   let names : Renaming s := ⟨cfg, ← ST.mkRef {}, ← ST.mkRef (Stored.empty size), ← ST.mkRef Parameters.empty,
-    ← ST.mkRef (Array.replicate cfg.entry.size none), ← ST.mkRef (Array.replicate size 0), ← ST.mkRef {}⟩
+    ← ST.mkRef (Array.replicate cfg.entry.size none), ← ST.mkRef (Array.replicate size 0), ← ST.mkRef {},
+    Thunk.mk fun _ => Cleanup.index cfg⟩
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]

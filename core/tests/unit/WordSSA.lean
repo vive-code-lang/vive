@@ -195,16 +195,21 @@ private def refusedCalls : Bool := Id.run do
 
 #guard refusedCalls
 
--- Two refusals share a cleanup tail. Only the later path crosses the write to x.
+-- Two guards share a refusal tail. One branch changes y and a later
+-- cleanup changes x. Every path inherits the same z.
 #guard Id.run do
-  let d : Proc := {(default : Proc) with args := [slot "x",slot "y"], no := ["x"]}
-  let code := #[.step (.cmp .lt (.reg 1) (.lit 2)) 1 4, step 1 (.set 0 (.lit 29)),
-    .step (.cmp .eq (.reg 1) (.lit 0)) 3 5, .ret true, .ret false, .jump 4]
+  let d : Proc := {(default : Proc) with args := [slot "x",slot "y",slot "z",slot "n"], no := ["x","y","z"]}
+  let guardAt := fun (pc : Nat) dest => (.step (.cmp .lt (.lit pc.toUInt64) (.reg 3)) (pc+1) dest : Instr)
+  let code := #[step 0 (.set 2 (.lit 37)), guardAt 1 7, guardAt 2 4, step 3 (.set 1 (.lit 23)),
+    guardAt 4 7, guardAt 5 8, .ret true, .ret false, step 8 (.set 0 (.lit 29)), .jump 7]
   let g := SSA.build d code {}
-  let some x := g.sites[4]!.returns.find? (·.home == 0) | return false
-  let env := ({} : SSA.Environment).insert (.input 0) 17
-  return (g.enter (.from 0 .refusal) env).read x.value == some 17 &&
-    (g.enter (.from 5 .success) env).read x.value == some 29
+  let env := ({} : SSA.Environment).insert (.input 0) 17 |>.insert (.input 1) 19
+  let changed := g.enter (.from 3 .success) env
+  let read := fun e values => g.sites[7]!.returns.map (fun arg => (g.enter e values).read arg.value)
+  return read (.from 1 .refusal) env == [some 17,some 19,some 37] &&
+    read (.from 4 .refusal) (g.enter (.from 2 .refusal) env) == [some 17,some 19,some 37] &&
+    read (.from 4 .refusal) changed == [some 17,some 23,some 37] &&
+    read (.from 9 .success) changed == [some 29,some 23,some 37]
 
 -- An allocated frame has branch targets but no SSA block headers.
 #guard Id.run do
