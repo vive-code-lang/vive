@@ -11,33 +11,37 @@ PRODUCTS = frozenset(("type", "record", "resource", "variant", "struct", "opaque
                       "packed", "bytefields", "codes", "table", "frame", "layouts"))
 
 
-def _table_header(row, at, hidden):
-    """Group the authored words that expanded to the visibility and table keyword."""
-    j = next(i for i, t in enumerate(row) if t.start == at)
+def _data_header(row, kind, at, hidden):
+    """Group the authored words that expanded to the visibility and declaration keyword."""
+    j = 0 if at is None else next(i for i, t in enumerate(row) if t.start == at)
     prefix = [row[0]._replace(text="private", end=row[j - 1].end)] if hidden else []
     end = name_end(row[j:])
-    keyword = row[j]._replace(text="table", end=end)
+    keyword = row[j]._replace(text=kind, end=end)
     return [*prefix, keyword, *(t for t in row[j + 1:] if t.start >= end)]
 
 
 def declarations(src, kinds=PRODUCTS):
     """Visit declaration scopes, skipping bodies such as interface members."""
-    tables = {src.position(at)[0]: (at, hidden) for at, hidden in src.trace("literal_tables")}
+    headers = {src.position(at)[0]: ("table", at, hidden) for at, hidden in src.trace("literal_tables")}
     ends = {src.position(at)[0] for at, _ in src.trace("table_ends")}
-    rows = [list(row) for _, row in groupby(src.tokens, key=lambda t: t.line)]
     # A family can supply either delimiter, including a composed name.
-    edges = {src.position(at)[0]: word for at, word in src.trace("frame_edge")}
-    for row in rows:
-        if word := edges.get(row[0].line):
-            end = name_end(row)
-            row[:] = [row[0]._replace(text=word, end=end), *(t for t in row if t.start >= end)]
+    for at, word in src.trace("frame_edge"):
+        line = src.position(at)[0]
+        if word == "frame":
+            headers[line] = (word, None, False)
+        else:
+            ends.add(line)
+    scope = None
+    rows = [list(row) for _, row in groupby(src.tokens, key=lambda t: t.line)]
     i = 0
     while i < len(rows):
         row = rows[i]
         i += 1
-        selected = tables.get(row[0].line)
+        if row[0].column == 1:
+            scope = row[0].line
+        selected = headers.get(row[0].line)
         if selected:
-            row = _table_header(row, *selected)
+            row = _data_header(row, *selected)
         k = 0
         while k < len(row) and row[k].text in {"private", "mobile", "sealed"}:
             k += 1
@@ -54,10 +58,11 @@ def declarations(src, kinds=PRODUCTS):
             continue
         first = i
         explicit, _ = src.code_blocks.get(row[0].line, (False, False))
-        if literal_table(row, k) or kind == "frame" or explicit:
+        data = literal_table(row, k) or kind == "frame"
+        if data or explicit:
             # Unindented data may contain names such as table or import.
-            unobserved = kind == "frame" and row[0].line not in edges
-            while i < len(rows) and (not unobserved or frame_row(rows[i], row[0].column)):
+            inputs = _data_inputs(src, scope, row[0].line) if data and not selected else None
+            while i < len(rows) and (inputs is None or _data_row(rows[i], row[0].column, kind, inputs)):
                 cells = rows[i]
                 i += 1
                 if selected:
@@ -69,8 +74,8 @@ def declarations(src, kinds=PRODUCTS):
                         and (not explicit or cells[0].column == row[0].column)):
                     break
             else:
-                if unobserved:
-                    raise ValueError(f"{src.path}:{row[0].line}: migrate a caller that supplies this frame's closing marker")
+                if inputs is not None:
+                    raise ValueError(f"{src.path}:{row[0].line}: migrate a caller that supplies this {kind}'s closing marker")
         else:
             while i < len(rows) and rows[i][0].column > row[0].column:
                 i += 1
@@ -90,11 +95,26 @@ def name_end(tokens):
     return end
 
 
-def frame_row(cells, column):
-    # A single substituted word may close an unused family's frame.
-    # Do not take an unrelated raw procedure's later end in its place.
-    return (cells[0].column >= column and
-            (cells[0].text in {"end", "expose", "]"} or name_end(cells) < cells[-1].end))
+def _data_inputs(src, scope, line):
+    names = {name for header, (name, _) in src.trace("template_formal") if header == scope}
+    for loop in src.selectors:
+        if src.tokens[loop["head"]].line < line <= src.tokens[loop["stop"] - 1].line:
+            # The loop prefix also includes its optional position binder.
+            names.update(t.text for t in src.tokens[loop["head"] + 2:loop["selector"] - 1])
+    return names
+
+
+def _data_row(cells, column, kind, inputs):
+    # Without an expansion, a single substituted word could be a marker.
+    # Do not discard it or take the closing row of a later raw worker.
+    head = cells[0]
+    if head.column < column:
+        return False
+    if name_end(cells) < cells[-1].end:
+        return True
+    if head.text in inputs or any(t.text == "{" for t in cells):
+        return False
+    return kind == "table" or head.text in {"end", "expose", "]"}
 
 
 def indent_rows(src, head, body, *, flat=False):

@@ -1,9 +1,10 @@
-family Slots kind spare finish
+family Slots kind spare end finish
   {kind} Pair first:word {spare} last:word
+    end # The caller supplies expose here.
     expose first last
     state live first last
   {finish}
-instantiate Slots frame gap end
+instantiate Slots frame gap expose end
 
 fn add(%Pair.live)
   first +%= last

@@ -1239,10 +1239,13 @@ def check(draft, vive):
                 shutil.copyfile(HERE / f"{name}-provider.vive491", Path(tmp) / "storage.vive")
                 options = ["--core-library", str(library)]
             old = draft / "core/.lake/build/bin/surfaceCompiler"
-            if name == "spare_frame":
-                # Without a caller, a later raw end must stay with its worker.
+            if name in {"spare_frame", "numeric_tables"}:
+                # An ambiguous marker must stay intact, as must the following raw end.
                 unused = path.with_name("unused.vive")
-                family = path.read_text().split("instantiate")[0].replace("{kind}", "frame")
+                if name == "spare_frame":
+                    family = path.read_text().split("instantiate")[0].replace("{kind}", "frame")
+                else:
+                    family = "family Pack finish\n  static for end in [2]\n    table limits u8\n      end\n    {finish}\n"
                 source = family + "  proc keep in n:word ok = err =\n    return ok\n  end\nfn main():word => 42\n"
                 unused.write_text(source)
                 assert run(old, "run", unused, "--entry", "main")["value"] == 42
