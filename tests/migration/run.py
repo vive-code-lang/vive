@@ -69,7 +69,7 @@ OUTCOMES = {
     "residents": 10212020,
     "row_order": 21302,
     "schemas": 5,
-    "selected_inputs": 811113,
+    "selected_inputs": 1075725,
     "scoped_codes": 139,
     "member_defaults": 5681,
     "scopes": 19,

@@ -1,11 +1,14 @@
 private variant Order = B | A
 private fn sample(n:word):word => n + 7
+private fn clz(n:word):word => n + 8
 static table Kinds
   Order
 static table Workers
   sample
 static table Widths
   Unit
+static table Mixed
+  Order clz u8.max
 
 family Tag(name, rows=Kinds)
   static for E in rows
@@ -22,10 +25,18 @@ family Read(name, {rows}=Workers, Workers=[sample])
 family Digit(name, rows=[u.digit])
   static for worker in rows
     fn name():word => word(worker(3)?)
-family Size(name, rows=Widths)
-  static for T in rows
-    fn name():word => sizeof<T>()
+family Size(name, T=Widths)
+  static for group in [T]
+    static for T in group
+      fn name():word => sizeof<T>()
+family Combine(name)
+  static for (E, worker, n) in Mixed
+    fn name():word => E::B + worker(1)? + n
+family Offset(name, rows=[Order u8.max])
+  static for (E, n) in rows
+    fn name():word => E::B + n
 
 instantiate Tag(local_tag)
 instantiate Check(local_check)
 instantiate Read(local_read)
+instantiate Combine(local_mix)

@@ -64,11 +64,13 @@ class Draft(Source):
         self.catalogs = dict(report["catalogs"])
         self.code_blocks = {i: layout for i, layout in self.catalogs.items() if layout is not None}
         self.selectors = report["columnInputs"]
+        self.selector_scopes = {}
         self.column_inputs = [s for s in self.selectors if s["rows"] or s["cells"]]
         self.column_types = {}
         self.input_patterns = set()
         self.static_lists = {}
         self.added_inputs = {}
+        self.added_defaults = set()
         self.template_lines = {}
         self.fragment_inputs = set()
         self.shared_templates = {}

@@ -91,6 +91,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
                   for n, arg in zip(names, arguments)]
     private, mixed = _private_owners(fragment, src, rows, scopes)
     if mixed:
+        src.added_defaults.add(row[0].line)
         roles = dict(zip(names, inputs))
         for plan in templates.lexical_defaults(src, row[:end], first, roles, rows, private, mixed, fragment.fallbacks):
             _insert_around(*plan)
@@ -348,6 +349,9 @@ def _syntax_sites(src, owner, files):
             continue
         active.add(line)
         env = dict(bindings)
+        use = f"{caller.path}:{at}", line
+        if src.selector_scopes.setdefault(use, env) != env:
+            src.selector_scopes[use] = None
         for pos, name in reads[line]:
             key, value = _name_input(src, pos, env)
             if key == name and value.isidentifier():
@@ -513,12 +517,12 @@ def _name_input(src, pos, env):
     name = NAME.match(src.text, pos)
     if not name:
         return None, None
-    spelling = src.selector_inputs.get(pos, name[0])
+    _, spelling = src.selector_inputs.get(pos, (name.end(), name[0]))
     key, value = expand_name(spelling, env)
     return key or (value if "{" not in spelling else None), value
 
 
-def _selector_input(src, pos, env, target, used, worker=True):
+def _selector_input(src, pos, env, target, used, worker=True, call=None):
     """Follow a checked name outward through its enclosing row selections."""
     start = re.compile(r"(?:invoke[ \t]+)?(?:\w+\.)*").match(src.text, pos).end() if worker else pos
     key, value = _name_input(src, start, env)
@@ -535,6 +539,11 @@ def _selector_input(src, pos, env, target, used, worker=True):
         if key not in s["fields"] or not s["first"] <= index < s["stop"]:
             continue
         index = s["selector"]
+        # A binder can shadow the input that supplied its own collection.
+        # Recover the enclosing bindings when they agree across iterations.
+        before = src.selector_scopes.get((call, tokens[index].line))
+        if before is not None:
+            env = before
         if s["cells"]:
             field = s["fields"].index(key)
             choices = defaultdict(list)
@@ -583,7 +592,7 @@ def _family_calls(foreign, selections, families, rows, marks):
             fragment = families[site]
             for at, env in uses:
                 use = f"{path}:{at}"
-                key, sites = _selector_input(provider, pos, env, target, used, worker)
+                key, sites = _selector_input(provider, pos, env, target, used, worker, use)
                 given = dict(actuals[at])
                 # A default supplied by an earlier input already follows that
                 # input's scope. A list can carry a different scope per cell.

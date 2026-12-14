@@ -2,14 +2,17 @@ import selections.vive
 import units as u
 codes Order = A B
 fn sample(n:word):word => n
+fn clz(n:word):word => n + 99
 type Unit = u8
 instantiate Tag(tag)
 instantiate Check(check)
 instantiate Read(value)
 instantiate Size(width)
 instantiate Digit(digit)
+instantiate Combine(mix)
+instantiate Offset(offset)
 
 fn main():word
   saved := 100 * local_tag()? + 10 * local_check()? + local_read()?
   score := 10000 * saved + 1000 * tag()? + 100 * check()? + 10 * value()? + width()?
-  return 10 * score + digit()?
+  return 10 * score + digit()? + 1000 * local_mix()? + mix()? + offset()?

@@ -62,8 +62,7 @@ def selectors(src):
         if len(bindings) != 1 or not src.text.startswith(hole, start):
             src.review(start, "pass the final collection to this selector at each invocation")
         else:
-            selected[start] = bindings.pop()
-            src.replace(start, start + len(hole), selected[start])
+            selected[start] = start + len(hole), bindings.pop()
     return selected
 
 
@@ -192,6 +191,9 @@ def rewrite(src):
     for t in src.tokens:
         if t.start in src.input_patterns:
             continue  # The caller now supplies this complete input pattern.
+        if t.start in src.selector_inputs:
+            end, key = src.selector_inputs[t.start]
+            src.replace(t.start, end, key)
         options = choices.get(t.start)
         if options and True in options and t.text.isidentifier():
             if False in options:

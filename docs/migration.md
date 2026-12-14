@@ -173,10 +173,22 @@ has ordinal 0 and `sample(1)` returns 8. In the
 result are both 1. The caller also defines `Unit` and imports
 [`u.digit`](../tests/migration/units.vive491). Migration passes a
 table or list explicitly where a selected name needs the caller’s
-scope, including in a `static if` guard. The provider’s instances
-keep their defaults, and `main` still returns 811113. In a mixed
-package, signature review uses the public value roles of `units.digit`
-at its declaration site.
+scope, including in a `static if` guard. In `Size`, the outer `T`
+selects the table before the inner loop binds `T` to a type. The
+provider’s `Tag`, `Check` and `Read` calls keep their defaults.
+
+In `Combine`, migration quotes the declared worker as `` `clz` ``
+and writes `255` for `u8.max`. Each call supplies the resulting row
+so `Order` and the worker resolve together in that caller’s file.
+`local_mix` returns 264 and `mix` returns 356. The list in `Offset`
+needs the same conversion so adding the caller’s ordinal to 255
+returns 256. The complete example returns 1075725. In a mixed
+package, signature review uses the public value roles of
+`units.digit` at its declaration site.
+
+If one invocation needs several different lists at the same selector,
+split it into one call per list. If the outer loop position contributes
+to a generated name or value, pass that position to each call as well.
 Migration requests review when a literal prefix such as `Or` in
 `Or{tail}::B` would select the wrong declaration. Pass the whole
 code family name as an input.
