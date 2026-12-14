@@ -28,26 +28,11 @@ theorem divide (sorted : Prefix p n) (lo hi : Nat) (range_ : lo ≤ hi) (bound :
 termination_by hi - lo
 decreasing_by all_goals simp_wf; omega
 
-theorem cut (sorted : Prefix p n) : boundary p 0 n ≤ n ∧ ∀ j < n, p j ↔ j < boundary p 0 n :=
-  divide sorted _ _ (by omega) (by omega) (by omega) (by omega)
-
-private theorem reverse_some {p : α → Bool} (xs : List α) (i : Nat) (hi : i < xs.length) (here : p xs[i])
-    (later : ∀ j, i < j → (h : j < xs.length) → ¬p xs[j]) : xs.reverse.find? p = some xs[i] := by
-  induction xs generalizing i with
-  | nil => simp at hi
-  | cons x xs ih =>
-    cases i with
-    | zero =>
-      have no : xs.reverse.find? p = none := List.find?_eq_none.mpr (by
-        intro v mem
-        obtain ⟨j,h,rfl⟩ := List.mem_iff_getElem.mp (List.mem_reverse.mp mem)
-        exact later (j+1) (by omega) (by simp [h]))
-      change p x = true at here
-      simp [List.find?_append,no,here]
-    | succ i =>
-      have bound : i < xs.length := by simpa using hi
-      have tail := ih i bound here (fun j lt h => later (j+1) (by omega) (by simp [h]))
-      simp [List.find?_append,tail]
+private theorem reversed [Inhabited α] (xs : Array α) (j : Nat) (h : j < xs.toList.reverse.length) :
+    xs.toList.reverse[j] = xs[xs.size-1-j]! := by
+  rw [List.getElem_reverse]
+  have hi : j < xs.size := by simpa using h
+  simp [getElem!_pos xs (xs.size-1-j) (Nat.sub_one_sub_lt_of_lt hi)]
 
 def Ordered [Inhabited α] (writes : Array (Nat × α)) : Prop :=
   ∀ (i j : Nat), i ≤ j → j < writes.size → writes[i]!.1 ≤ writes[j]!.1
@@ -66,19 +51,27 @@ private theorem reverse_none [Inhabited α] (xs : Array (Nat × α)) (none_ : �
 theorem latest [Inhabited α] (writes : Array (Nat × α)) (sorted : Ordered writes) :
     latest? writes head pc = writes.toList.reverse.find? (within head pc) := by
   let p := fun (i : Nat) => decide (writes[i]!.1 < pc)
-  let stop := boundary p 0 writes.size
   have pre : Prefix p writes.size := fun i j le hi yes => decide_eq_true (Nat.lt_of_le_of_lt (sorted i j le hi) (of_decide_eq_true yes))
-  obtain ⟨bound,eq⟩ := cut pre
-  change stop ≤ writes.size at bound
-  have spec (j : Nat) (hi : j < writes.size) : writes[j]!.1 < pc ↔ j < stop := by simpa [p,stop] using eq j hi
-  change (if stop == 0 then none else if head ≤ writes[stop-1]!.1 then some writes[stop-1]! else none) = _
-  by_cases empty : stop = 0
-  · simp only [empty,beq_self_eq_true,if_true]
+  unfold latest?
+  split
+  case isFalse empty =>
+    symm; exact reverse_none writes (by intros; omega)
+  rename_i first
+  split
+  case isFalse empty =>
     symm; apply reverse_none
     intro j hi mem
-    have lt := (spec j hi).mp (of_decide_eq_true (Bool.and_eq_true_iff.mp mem).2)
-    omega
-  rw [if_neg (mt eq_of_beq empty)]
+    have := pre 0 j (by omega) hi (Bool.and_eq_true_iff.mp mem).2
+    simp [p,getElem!_pos writes 0 first,empty] at this
+  rename_i hit
+  let stop := boundary p 1 writes.size
+  have low (i : Nat) (hi : i < 1) : p i := by
+    simpa [p,show i = 0 by omega,getElem!_pos writes 0 first] using hit
+  obtain ⟨bound,eq⟩ := divide pre 1 writes.size first (Nat.le_refl _) low (by omega)
+  change stop ≤ writes.size at bound
+  have spec (j : Nat) (hi : j < writes.size) : writes[j]!.1 < pc ↔ j < stop := by simpa [p,stop] using eq j hi
+  have nonempty : 0 < stop := (eq 0 first).mp (low 0 (by omega))
+  change (if head ≤ writes[stop-1]!.1 then some writes[stop-1]! else none) = _
   let k := stop-1
   have hi : k < writes.size := by omega
   split
@@ -86,15 +79,15 @@ theorem latest [Inhabited α] (writes : Array (Nat × α)) (sorted : Ordered wri
     have here : within head pc writes[k]! := by
       change head ≤ writes[k]!.1 at is_
       simp [within,is_,(spec k hi).mpr (by omega)]
-    have later : ∀ j, k < j → (h : j < writes.toList.length) → ¬ within head pc writes.toList[j] := by
-      intro j lt upper match_
-      have bound_ : j < writes.size := upper
-      have yes : within head pc writes[j]! := by simpa [getElem!_pos writes j bound_] using match_
-      have := (spec j upper).mp (of_decide_eq_true (Bool.and_eq_true_iff.mp yes).2)
-      omega
-    have found := reverse_some (p:=within head pc) writes.toList k hi (by simpa [getElem!_pos writes k hi] using here) later
     change some writes[k]! = _
-    simpa [getElem!_pos writes k hi] using found.symm
+    symm; apply List.find?_eq_some_iff_getElem.mpr
+    let r := writes.size-1-k
+    refine ⟨here,r,by simp; omega,?_,?_⟩
+    · rw [reversed,show writes.size-1-r = k by omega]
+    intro j hj
+    rw [reversed]
+    have beyond : ¬writes[writes.size-1-j]!.1 < pc := mt (spec _ (by omega)).mp (by omega)
+    simp [within,beyond]
   rename_i miss
   symm; apply reverse_none
   intro j h yes
