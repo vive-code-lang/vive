@@ -204,9 +204,12 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let mut vacant := 0
   -- Labels and their values can span lines inside a call.
   let tokens := (doc.rows.extract (start.line-1) stop.line).flatten.push (stop.token "<eof>")
+  -- Recognize type arguments across count expressions. Keep the original tokens for links.
+  let shape := if tokens.any (fun t => Surface.Frame.Logical.Rows.arrayHead t.text) then
+    Surface.Frame.RowBinding.typeShape tokens (Surface.Frame.RowBinding.typedCounts tokens false) else tokens
   for j in [body:tokens.size-1] do
     let t := tokens[j]!
-    if t.line == vacant then continue
+    if t.line ≤ vacant then continue
     if t.line == stop.line && t.column ≥ stop.column then break
     if j < typeStop then
       if startsName t.text then types := types.push t
@@ -220,18 +223,18 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
         finish := doc.start t
         break
     if t.text == "let" || (t.text == "locals" && indent.isNone) then
-      let row := doc.row t.line
+      let (row,last) := Surface.Authoring.continuedRow doc.rows (t.line-1)
       let op := Surface.Frame.Logical.Calls.inlineStart row 0 row.size
       if row[op]?.any (·.column == t.column) && row[op+1]?.any (fun n => startsName n.text) then
         let (places,refs) := declarations row (op+1) row.size names types
         names := places
         types := refs
-        vacant := t.line
+        vacant := last
         continue
     if t.text == "then" then lineLabels := (0,none)
     let typed := tokens[j+1]?.any (·.text == ":")
     if t.text == "<" && j > 0 then
-      typeStop := (Surface.Parser.applicationEnd tokens j tokens[j-1]! t).getD 0
+      typeStop := (Surface.Parser.applicationEnd shape j tokens[j-1]! t).getD 0
     else if t.text == "(" then parens := (Thunk.mk fun _ => labelsAt t) :: parens
     else if t.text == ")" then parens := parens.drop 1
     else if t.text == "." && j > 0 && j + 1 < tokens.size then

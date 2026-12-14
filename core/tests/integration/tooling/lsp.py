@@ -241,6 +241,12 @@ def session(work):
     ask(67, "hover", "tasks", 7, 16)
     change("mixed", 2, "", range={"start": at(7, target), "end": at(7, utf16(quoted))})
     ask(105, "completion", "mixed", 7, target)
+    row = "  return sizeof<array<Cell,1+2>>() +% Cell"
+    open_file("counted", "type Cell = u16\nrecord Pair<A,B> repr C a:A b:B derive copy forget\n"
+              "pub fn size(Cell:word):word\n  let cells:Pair<array<Cell,(1+\n    2)>,Cell>\n" + row + "\n")
+    ask(111, "definition", "counted", 5, row.index("Cell,"))
+    ask(112, "definition", "counted", 5, row.rindex("Cell"))
+    ask(113, "definition", "counted", 4, len("    2)>,"))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -248,6 +254,9 @@ def session(work):
     errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
+    assert values[111] == values[113]
+    assert values[111]["range"]["start"] == at(0, 5)
+    assert values[112]["range"]["start"] == at(2, 12)
     assert values[66]["range"]["start"] == at(4, 4), values[66]
     assert "await first" in values[67]["contents"]["value"], values[67]
     assert values[37]["signatures"][0]["label"] == "h.keep(x: bool) -> bool !{spawn}", values[37]
