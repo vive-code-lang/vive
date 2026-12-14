@@ -64,16 +64,15 @@ def exitSlot (token : String) : Result (String × Option String) :=
   | [name, type] => pure (name, some type)
   | _ => throw s!"invalid exit slot '{token}'"
 
-def liveOnExit (resolve : Resolve) (params : List String) (exit : Source.Exit)
-    (token name : String) (kind : Option String) (arg : Slot) : Result Bool := do
-  if kind == some "vacant" then return false
-  if let some type := kind then
-    let (spelling, origins) ← annotation name type
-    let ty ← resolve params spelling
-    if ty.isHostBorrow && exit.fields.contains token then throw "borrowed host values cannot escape as results"
-    unless ty == arg.ty do throw s!"exit slot '{name}' has the wrong type"
-    if let some source := origins then
-      unless arg.origins = some source do throw s!"exit slot '{name}' has the wrong loan origin"
+def liveOnExit (resolve : Resolve) (params : List String) (kind : Option String) (arg : Slot) : Result Bool := do
+  let some type := kind | return true
+  if type == "vacant" then return false
+  let (spelling, origins) ← annotation arg.name type
+  let ty ← resolve params spelling
+  if ty.isHostBorrow then throw "borrowed host values cannot escape as results"
+  unless ty == arg.ty do throw s!"exit slot '{arg.name}' has the wrong type"
+  if let some source := origins then
+    unless arg.origins = some source do throw s!"exit slot '{arg.name}' has the wrong loan origin"
   return true
 
 abbrev Lookup := String → Option Slot
@@ -82,11 +81,12 @@ abbrev Lookup := String → Option Slot
 def byName (args : List Slot) : Result Lookup := do
   return (← Analysis.NameIndex.checked "argument name" (·.name) args).get
 
-/-- Live names on this exit, in authored order. A vacant name is
-    mentioned too and cannot appear twice. Grants are handled separately. -/
+/-- Resolve only written result slots. The checked inputs themselves
+    determine the inherited prefix and which names are already taken. -/
 def exitNames (resolve : Resolve) (params : List String) (find : Lookup)
-    (entry : List Source.Field) (exit : Source.Exit) : Result (List String) :=
-  collect (exit.tokens entry) {} []
+    (args : List Slot) (exit : Source.Exit) : Result (List String) := do
+  let names ← collect exit.fields {} []
+  return if exit.inheritEntry then args.foldr (fun s ns => if s.live then s.name :: ns else ns) names else names
 where
   collect : List String → Std.HashSet String → List String → Result (List String)
     | [], _, names => pure names.reverse
@@ -95,8 +95,8 @@ where
         let (name, kind) ← exitSlot token
         let some arg := find name | throw s!"unknown exit slot '{name}'"
         let (present, mentioned) := mentioned.containsThenInsert name
-        if present then throw s!"duplicate exit slot '{name}'"
-        let live ← liveOnExit resolve params exit token name kind arg
+        if present || (exit.inheritEntry && arg.live) then throw s!"duplicate exit slot '{name}'"
+        let live ← liveOnExit resolve params kind arg
         collect more mentioned (if live then name :: names else names)
 
 /-- Resolve declared input names before testing literal ranges. A lifted
@@ -141,9 +141,9 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
   let args ← arguments resolve params loc signature
   let find ← byName args
   checkDefaults signature find
-  let yes ← exitNames resolve params find signature.entry signature.ok
+  let yes ← exitNames resolve params find args signature.ok
   let refusal := if signature.err = signature.ok then Except.ok yes
-    else exitNames resolve params find signature.entry signature.err
+    else exitNames resolve params find args signature.err
   let no ← refusal
   let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)
   let capabilities ← Frontend.parseCapabilities imports signature

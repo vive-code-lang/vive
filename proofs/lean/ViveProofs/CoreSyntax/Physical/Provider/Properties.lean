@@ -44,10 +44,10 @@ theorem parameters : p.args.map (·.name) = b.procedure.frame.formals.map Formal
     receiver origin is supplied to the indirect worker. -/
 theorem exits (ok : Bool) :
     let s := Vive.Frontend.providerFrame v.types.resolve (some b.target) b.procedure.frame
-    Resolved.Outputs v.types.resolve p.params p.args s.entry
+    Resolved.Outputs v.types.resolve p.params p.args
       (if ok then s.ok else s.err) (if ok then p.yes else p.no) := by
   obtain ⟨n,base,c,_,_,_,_,_,_,rfl⟩ := typed
-  change Resolved.Outputs _ base.params (entryArgs _ base.args) _ _ (if ok then base.yes else base.no)
+  change Resolved.Outputs _ base.params (entryArgs _ base.args) _ (if ok then base.yes else base.no)
   have params : base.params = n.params := by rw [c.result]
   rw [params]
   unfold entryArgs

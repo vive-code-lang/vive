@@ -6,24 +6,9 @@ import ViveProofs.CoreSyntax.Resolved.Outputs
 namespace ViveProofs.CoreSyntax.Resolved
 open Vive.Core
 
-theorem Mentions.occurs (mentions : Mentions resolve params args exit tokens slots)
-    (member : token ∈ tokens) (plain : token.startsWith "@" = false) :
-    ∃ name live, (name,live) ∈ slots ∧ Mention resolve params args exit token name live := by
-  induction mentions with
-  | nil => cases member
-  | grant cap _ ih =>
-    rcases List.mem_cons.mp member with rfl | h
-    · simp [plain] at cap
-    · exact ih h
-  | slot _ item _ _ ih =>
-    rcases List.mem_cons.mp member with rfl | h
-    · exact ⟨_,_,.head _,item⟩
-    · obtain ⟨n,b,found,meaning⟩ := ih h
-      exact ⟨n,b,.tail _ found,meaning⟩
-
-theorem Mentions.fromSource (mentions : Mentions resolve params args exit tokens slots)
+theorem Mentions.fromSource (mentions : Mentions resolve params args tokens slots)
     (member : (name,live) ∈ slots) :
-    ∃ token ∈ tokens, Mention resolve params args exit token name live := by
+    ∃ token ∈ tokens, Mention resolve params args token name live := by
   induction mentions with
   | nil => cases member
   | grant _ _ ih =>
@@ -46,7 +31,7 @@ theorem published_iff : name ∈ published slots ↔ (name,true) ∈ slots := by
   · intro found
     exact ⟨_,found,rfl⟩
 
-private theorem Mentions.distinct (h : Mentions resolve params args exit words refs) : (published refs).Nodup := by
+private theorem Mentions.distinct (h : Mentions resolve params args words refs) : (published refs).Nodup := by
   induction h with
   | nil => exact .nil
   | grant _ _ ih => exact ih
@@ -58,17 +43,27 @@ private theorem Mentions.distinct (h : Mentions resolve params args exit words r
       intro seen
       exact once (List.mem_map.mpr ⟨_,published_iff.mp seen,rfl⟩)
 
-theorem Outputs.distinct (out : Outputs resolve params args entry exit live) : live.Nodup := by
-  obtain ⟨_,h,rfl⟩ := out
-  exact h.distinct
+theorem Outputs.distinct (out : Outputs resolve params args exit live) : live.Nodup := by
+  obtain ⟨slots,h,unique,fresh,rfl⟩ := out
+  refine List.pairwise_append.mpr ⟨unique,h.distinct,?_⟩
+  rintro n input _ emitted rfl
+  exact fresh n (List.mem_map_of_mem (published_iff.mp emitted)) input
 
-theorem Outputs.known (out : Outputs resolve params args entry exit live) (member : name ∈ live) :
+theorem Outputs.known (out : Outputs resolve params args exit live) (member : name ∈ live) :
     ∃ a ∈ args, a.name = name := by
-  obtain ⟨_,h,rfl⟩ := out
-  obtain ⟨_,_,_,a,_,found,_⟩ := h.fromSource (published_iff.mp member)
-  exact ⟨a,List.mem_of_find?_eq_some found,by simpa using List.find?_some found⟩
+  obtain ⟨_,h,_,_,rfl⟩ := out
+  rcases List.mem_append.mp member with input | emitted
+  · obtain ⟨_,a,mem,_,eq⟩ := inherited_iff.mp input
+    exact ⟨a,mem,eq⟩
+  · obtain ⟨_,_,_,a,_,found,_⟩ := h.fromSource (published_iff.mp emitted)
+    exact ⟨a,List.mem_of_find?_eq_some found,by simpa using List.find?_some found⟩
 
-theorem Declared.loan (d : Declared resolve params exit token kind arg)
+theorem Outputs.retains (out : Outputs resolve params args exit live)
+    (keep : exit.inheritEntry) (mem : a ∈ args) (active : a.live) : a.name ∈ live := by
+  obtain ⟨_,_,_,_,rfl⟩ := out
+  exact List.mem_append_left _ (inherited_iff.mpr ⟨keep,a,mem,active,rfl⟩)
+
+theorem Declared.loan (d : Declared resolve params kind arg)
     (named : Annotation kind spelling (some origin)) :
     arg.origins = some origin ∧ resolve params spelling = .ok arg.ty := by
   obtain ⟨_,raw,source,parsed,ty,same⟩ := d
@@ -78,20 +73,19 @@ theorem Declared.loan (d : Declared resolve params exit token kind arg)
   exact ⟨same.resolve_left (by simp),ty⟩
 
 /-- Every explicit loan in the token list names the source retained
-    by the formal. This applies to either result edge, including tokens
-    produced by entry inheritance. -/
-theorem Outputs.origin {origin : LoanOrigin String} (out : Outputs resolve params args entry exit live)
-    (written : token ∈ exit.tokens entry) (formal : token.startsWith "@" = false)
+    by the formal on that edge. -/
+theorem Outputs.origin {origin : LoanOrigin String} (out : Outputs resolve params args exit live)
+    (written : token ∈ exit.fields) (formal : token.startsWith "@" = false)
     (typed : ResultToken token name (some kind)) (value : kind ≠ "vacant")
     (loan : Annotation kind spelling (some origin)) :
     name ∈ live ∧ ∃ a ∈ args, a.name = name ∧ a.origins = some origin ∧ resolve params spelling = .ok a.ty := by
-  obtain ⟨_,h,rfl⟩ := out
+  obtain ⟨_,h,_,_,rfl⟩ := out
   obtain ⟨_,_,member,_,a,annotation,found,occupied⟩ := h.occurs written formal
   have same := (exitSlot_iff.mpr typed).symm.trans (exitSlot_iff.mpr annotation)
   cases same
   simp only [Occupied, if_neg value] at occupied
   obtain ⟨rfl,decl⟩ := occupied
-  exact ⟨published_iff.mpr member, a, List.mem_of_find?_eq_some found,
+  exact ⟨List.mem_append_right _ (published_iff.mpr member), a, List.mem_of_find?_eq_some found,
     by simpa using List.find?_some found, decl.loan loan⟩
 
 end ViveProofs.CoreSyntax.Resolved

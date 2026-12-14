@@ -51,8 +51,8 @@ structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc fi
   inputs : Arguments resolve n.params loc s s.formals p.args
   defaults : Defaults s p.args
   unique : (p.args.map (·.name)).Nodup
-  success : Outputs resolve n.params p.args s.entry s.ok p.yes
-  refusal : Outputs resolve n.params p.args s.entry s.err p.no
+  success : Outputs resolve n.params p.args s.ok p.yes
+  refusal : Outputs resolve n.params p.args s.err p.no
   grants : Vive.Frontend.parseCapabilities imports s = .ok p.capabilities
   result : p = {
     name := n.name, params := n.params, bounds := n.bounds,
@@ -78,10 +78,10 @@ theorem read_iff : Vive.Frontend.Header.read resolve imports loc file name priva
   · rintro ⟨n,decl,⟨⟩,allowed,args,inputs,lookup,index,⟨⟩,fits,yes,ok,no,err,caps,grants,rfl⟩
     obtain ⟨uniq,rfl⟩ := byName_iff.mp index
     rw [shared ok] at err
-    exact ⟨n,decl,eligible.mp allowed,arguments_iff.mp inputs,defaults_iff.mp fits,uniq,exitNames_iff.mp ok,exitNames_iff.mp err,grants,rfl⟩
+    exact ⟨n,decl,eligible.mp allowed,arguments_iff.mp inputs,defaults_iff.mp fits,uniq,(exitNames_iff uniq).mp ok,(exitNames_iff uniq).mp err,grants,rfl⟩
   · rintro ⟨n,c⟩
-    have ok := exitNames_iff.mpr c.success
-    have err := exitNames_iff.mpr c.refusal
+    have ok := (exitNames_iff c.unique).mpr c.success
+    have err := (exitNames_iff c.unique).mpr c.refusal
     rw [←shared ok] at err
     exact ⟨n,c.declaration,(),eligible.mpr c.callable,p.args,arguments_iff.mpr c.inputs,_,byName_iff.mpr ⟨c.unique,rfl⟩,(),defaults_iff.mpr c.defaults,
       p.yes,ok,p.no,err,p.capabilities,c.grants,c.result.symm⟩
@@ -108,15 +108,24 @@ theorem argument {i : Nat} (at_ : s.formals[i]? = some f) :
   exact ⟨a,at_,name,live,brand,mode,arg.origins⟩
 
 theorem exits (ok : Bool) :
-    Outputs resolve n.params p.args s.entry (if ok then s.ok else s.err) (if ok then p.yes else p.no) := by
+    Outputs resolve n.params p.args (if ok then s.ok else s.err) (if ok then p.yes else p.no) := by
   cases ok
   · exact h.refusal
   · exact h.success
 
+/-- Inheritance preserves the entire checked slot at the source input
+    position, including its type, loan origins, mode and frame brand. -/
+theorem retained {i : Nat} (ok : Bool) (keep : (if ok then s.ok else s.err).inheritEntry)
+    (at_ : s.formals[i]? = some f) (live : f.live) :
+    ∃ a, p.args[i]? = some a ∧ Argument resolve n.params loc s f a ∧ p.liveOnExit ok a := by
+  obtain ⟨a,slot,item⟩ := h.inputs.atIndex at_
+  have on := (h.exits ok).retains keep (List.mem_of_getElem? slot) (item.roles.2.1.trans live)
+  exact ⟨a,slot,item,by simpa [Proc.liveOnExit] using on⟩
+
 /-- An explicit result annotation pins the loan to the declared root
     or roots. The corresponding formal is live on this specific exit. -/
 theorem origin {spelling result : String} (ok : Bool) (source : LoanOrigin String)
-    (written : token ∈ (if ok then s.ok else s.err).tokens s.entry)
+    (written : token ∈ (if ok then s.ok else s.err).fields)
     (formal : token.startsWith "@" = false) (typed : ResultToken token result (some kind))
     (value : kind ≠ "vacant") (loan : Annotation kind spelling (some source)) :
     ∃ a ∈ p.args, a.name = result ∧ a.origins = some source ∧

@@ -36,7 +36,7 @@ theorem allowed (w : AuthoredWorker modules v m d p) : ∀ f ∈ w.original.fram
 
 def Visible (w : String) := ∀ f n, Schemas.fieldName w ≠ Vive.Frontend.Layouts.hiddenName f n
 
-private theorem occupied (scope : TypeScope) (h : Resolved.Occupied scope.resolve params e w (some ty) arg alive) : TypeWord ty := by
+private theorem occupied (scope : TypeScope) (h : Resolved.Occupied scope.resolve params (some ty) arg alive) : TypeWord ty := by
   unfold Resolved.Occupied at h
   dsimp only at h
   split at h
@@ -46,7 +46,7 @@ private theorem occupied (scope : TypeScope) (h : Resolved.Occupied scope.resolv
     exact ⟨source,roots,_,ann,form⟩
 
 private theorem placeWord {args : List Vive.Core.Slot} (free : Visible text) (assigned : ∀ a ∈ args, Generated a.name)
-    (read : Resolved.Mention (scope : TypeScope).resolve ps args e text n alive) : PlaceWord false text := by
+    (read : Resolved.Mention (scope : TypeScope).resolve ps args text n alive) : PlaceWord false text := by
   obtain ⟨kind,arg,spelling,hit,typed⟩ := read
   have eq : arg.name = n := eq_of_beq (List.find?_some (p := fun a : Vive.Core.Slot => a.name == n) hit)
   have key : n = Schemas.fieldName text := Text.Delimited.initial spelling
@@ -67,7 +67,7 @@ private theorem emitted {a b : Exit} {slots_ : List Vive.Core.Slot} (scope : Typ
     (auth : Protocol.Written libs (Protocol.outgoing s a) caps)
     (group : ∀ t ∈ a.fields, Schemas.marked '%' t → RefWords t)
     (keep : Individual a b) (orig : ∀ x ∈ slots_, Generated x.name)
-    (out : Resolved.Outputs scope.resolve ps slots_ inputs b returned)
+    (out : Resolved.Outputs scope.resolve ps slots_ b returned)
     (before : t ∈ a.fields) (word : Visible t) : ResultWord t := by
   have including (edge : Exit) (fs : List Field) (mem : t ∈ edge.fields) : t ∈ edge.tokens fs := List.mem_append_right _ mem
   by_cases cap : t.startsWith "@"
@@ -75,7 +75,7 @@ private theorem emitted {a b : Exit} {slots_ : List Vive.Core.Slot} (scope : Typ
   by_cases marked : Schemas.marked '%' t
   · exact .inr (.inl (group _ before marked))
   obtain ⟨_,read,_⟩ := out
-  obtain ⟨_,_,exists_⟩ := read.member (including _ _ (keep _ before marked)) cap
+  obtain ⟨_,_,_,exists_⟩ := read.occurs (keep _ before marked) (by simpa using cap)
   exact .inl (placeWord word orig exists_)
 
 def Spellable (s : Signature) := ∀ t ∈ s.ok.fields ++ s.err.fields, Visible t

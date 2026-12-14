@@ -42,8 +42,8 @@ def Signature (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) 
   Types.Declaration src.name ⟨p.name,p.params,p.bounds⟩ ∧
   Resolved.Formals resolve p.params loc src.frame p.args ∧
   (p.args.map (·.name)).Nodup ∧
-  Resolved.Outputs resolve p.params p.args src.frame.entry src.frame.ok p.yes ∧
-  Resolved.Outputs resolve p.params p.args src.frame.entry src.frame.err p.no ∧
+  Resolved.Outputs resolve p.params p.args src.frame.ok p.yes ∧
+  Resolved.Outputs resolve p.params p.args src.frame.err p.no ∧
   Vive.Frontend.parseCapabilities f.imports src.frame = .ok p.capabilities
 
 theorem Typed.signature (typed : Typed v f d src p) : Signature v f d src p := by

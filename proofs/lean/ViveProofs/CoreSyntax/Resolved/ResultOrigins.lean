@@ -70,8 +70,8 @@ theorem Formals.names (h : Formals r ps loc s args) :
   obtain ⟨raw,read,rfl⟩ := h
   rw [origin_names,read.names]
 
-private theorem Occupied.complete (h : Occupied r ps e t k a live) (add : Completes f) :
-    Occupied r ps e t k {a with origins := f a} live := by
+private theorem Occupied.complete (h : Occupied r ps k a live) (add : Completes f) :
+    Occupied r ps k {a with origins := f a} live := by
   by_cases eq : f a = a.origins
   · simpa only [eq] using h
   obtain ⟨_,absent,_⟩ := add a eq
@@ -85,8 +85,8 @@ private theorem Occupied.complete (h : Occupied r ps e t k a live) (add : Comple
     · exact ⟨yes,allow,text,origins,ann,resolved,Or.inl no⟩
     · exact ⟨yes,allow,text,origins,ann,resolved,Or.inl (same.symm.trans absent)⟩
 
-private theorem Mentions.complete (h : Mentions r ps args e ts slots) (add : Completes f) :
-    Mentions r ps (args.map fun x => {x with origins := f x}) e ts slots := by
+private theorem Mentions.complete (h : Mentions r ps args ts slots) (add : Completes f) :
+    Mentions r ps (args.map fun x => {x with origins := f x}) ts slots := by
   induction h with
   | nil => exact .nil
   | grant marker _ ih => exact .grant marker ih
@@ -96,11 +96,12 @@ private theorem Mentions.complete (h : Mentions r ps args e ts slots) (add : Com
     simp only [List.find?_map,Function.comp_def,found]
     rfl
 
-theorem Outputs.resolved (h : Outputs r ps args fields e result) :
-    Outputs r ps (resultOrigins sig args) fields e result := by
+theorem Outputs.resolved (h : Outputs r ps args e result) :
+    Outputs r ps (resultOrigins sig args) e result := by
   obtain ⟨_,eq,add⟩ := origin_map sig args
   obtain ⟨slots,rows,pub⟩ := h
   rw [eq]
-  exact ⟨slots,rows.complete add,pub⟩
+  refine ⟨slots,rows.complete add,?_⟩
+  simpa only [inherited,List.filter_map,List.map_map,Function.comp_def] using pub
 
 end ViveProofs.CoreSyntax.Resolved

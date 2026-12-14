@@ -662,7 +662,11 @@ of nested arguments. `Types.read_iff` characterizes arrays, numeric
 ranges and generic applications without a fuel premise. `Types.resolve_iff`
 interprets the resulting tree in its constructor scope.
 `Resolved.Contract.parameters` describes declaration bounds and
-`Resolved.Contract.typedAt` derives each argument type in that scope. `Header.foreignBinding_iff` describes the provider modifiers.
+`Resolved.Contract.typedAt` derives each argument type in that scope.
+On either exit, `Resolved.Contract.retained` shows that `=` keeps each
+live input at its declared index with its type, origins and brand.
+`Resolved.Contract.origin` identifies the lender of a written result.
+`Header.foreignBinding_iff` describes the provider modifiers.
 `Body.read_positions` maps authored labels to instruction positions after
 physical statement expansion. `Body.finished` gives the source label order,
 uniqueness, bounds and preservation of the resolved header. `Call.call_iff`
