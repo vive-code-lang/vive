@@ -98,6 +98,7 @@ OUTCOMES = {
     "slice_separators": 7915,
     "static_binders": 31,
     "static_operands": 67319,
+    "varying_offset": 782,
     "value_operations": 203,
     "selected_calls": 679,
     "selected_aliases": 484,
@@ -873,22 +874,6 @@ def fragment_range(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 1561
 
 
-def varying_offset(path, draft, vive):
-    source = """type Scale = range<200,1000,u32>
-family Amount name carrier
-  fn name(v:Scale):word
-    static offset := carrier.max.bits
-    return word(v + {offset})
-static for (target, width) in [(low, i8), (high, u8)]
-  instantiate Amount target width
-pub fn main():word => low(200)? + high(200)?
-"""
-    path.write_text(source)
-    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == 782
-    assert main(["--write", str(path)], draft=draft, vive=vive) == 1
-    assert path.read_text() == source
-
-
 def sdk_capture(path, draft, vive):
     src = (HERE / "sdk_fragments.vive491").read_text()
     rebound = src.replace("fragment Align\n", "fragment Align fraction\n").replace("expand Align\n", "expand Align 3\n")
@@ -946,7 +931,6 @@ def check(draft, vive):
         captured_type(path, draft, vive)
         implicit_result(path, draft, vive)
         fragment_range(path, draft, vive)
-        varying_offset(path, draft, vive)
         sdk_capture(path, draft, vive)
         imported_worker(Path(tmp), draft, vive)
         word_constructor(path, draft, vive)

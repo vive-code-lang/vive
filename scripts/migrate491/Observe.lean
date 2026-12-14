@@ -60,6 +60,7 @@ private def signatures (files : Source.Files) (path : String) (frontend? : Optio
   return .arr ((physical ++ values).map SignatureInfo.report)
 
 private structure ColumnInputs where
+  head : Nat
   selector : Nat
   fields : Array String
   first : Nat
@@ -87,7 +88,7 @@ private def columnInputs (files : Source.Files) (path : String) (tokens : Array 
       let (first,stop) := match elementClose? tokens i with
         | some close => (after+1,(elementEnd? tokens t.line (after+1) [close]).getD (after+1))
         | none => (after,Logical.Static.limit tokens t.column after)
-      {selector := c.pos, fields := b.fields,first,stop}
+      {head := i, selector := c.pos, fields := b.fields,first,stop}
     let width := b.fields.size
     if tokens[c.pos]!.text != "[" then
       let rows := (scope.rows tokens[c.pos]!.text (b.tuple || width > 1) width).toOption.getD #[]

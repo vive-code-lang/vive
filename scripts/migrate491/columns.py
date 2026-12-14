@@ -38,9 +38,10 @@ def _values(src, form, field):
 def _add(src, form, name, values):
     """Append a column once, including the delimiters between ungrouped rows."""
     extra = form.setdefault("extra", {})
+    for field, column in extra.items():
+        if column == values:
+            return field
     while name in extra:
-        if extra[name] == values:
-            return name
         name += "_"
     tokens = src.tokens
     prev = tokens[form["selector"]-2]
@@ -122,14 +123,57 @@ def _projections(samples, name=None):
         yield key, project
 
 
-def argument_type(src, instances, pos=None):
+def _operand_rows(src, form, instances):
+    """Use the exact statement row, or match the declaration fields preserved in each expansion."""
+    head = src.tokens[form["head"]]
+    site = src.path, head.line, head.column
+
+    def group(keys, sample):
+        rows = defaultdict(dict)
+        for use, types in instances.items():
+            rows[sample(use)][use] = types
+        if rows.keys() == set(keys):
+            return [rows[k] for k in keys]
+
+    def index(use):
+        return next((i for at, i in use.rows if at == site), None)
+
+    if rows := group(range(len(form["rows"] or form["cells"])), index):
+        return rows
+    envs = {u: dict(u.local or u.bindings) for u in instances}
+    columns = {}
+    for i, name in enumerate(form["fields"]):
+        key = name.strip("{}")
+        values = _values(src, form, i)
+        if set(values) == {env.get(key) for env in envs.values()}:
+            columns[key] = values
+    if columns:
+        return group(list(zip(*columns.values())), lambda u: tuple(envs[u][k] for k in columns))
+
+
+def operand_column(src, pos, instances, choose, kind):
+    """Resolve each operand in the scope immediately outside its row."""
+    index = bisect_left(src.tokens, pos, key=lambda t: t.start)
+    for form in reversed(src.column_inputs):
+        if not form["first"] <= index < form["stop"]:
+            continue
+        if rows := _operand_rows(src, form, instances):
+            values = [choose(src.tokens[form["selector"]].start, row) for row in rows]
+            if None in values:
+                return
+            if len(set(values)) == 1:
+                return values[0]
+            for i, name in enumerate(form["fields"]):
+                if values == _values(src, form, i):
+                    return name
+            name = _alias(src, form["fields"][0].strip("{}"), kind)
+            return _add(src, form, name, values)
+
+
+def argument_type(src, instances):
     """Choose a width at one call repeated by an enclosing static loop."""
-    index = bisect_left(src.tokens, pos, key=lambda t: t.start) if pos is not None else None
-    samples = [(u, dict(u.bindings if index is None else u.local or u.bindings), v)
-               for u, values in instances.items() for v in values]
+    samples = [(u, dict(u.bindings), v) for u, values in instances.items() for v in values]
     for key, project in _projections(samples):
-        if index is not None and (value := _outer_column(src, index, key, "type", project)):
-            return value
         if args := outer_arguments(src, key, "type", instances, project):
             value, = set.union(*args.values())
             return value
@@ -386,82 +430,13 @@ def quoted_workers(src, owners, select):
 
 
 def _after(tokens, i):
-    return i + (2 if tokens[i - 1].text == "{" else 1)
+    left, right = (i - 1, i + 2) if tokens[i-1].text == "{" else (i, i + 1)
+    while right < len(tokens) and tokens[right].text == ")" and tokens[left-1].text == "(":
+        left, right = left - 1, right + 1
+    return right
 
 
-def _shift_types(src, atom, select, instance):
-    """Keep the old result domain. An immediate can lie outside the count's domain."""
-    events = src.trace("numbers")
-    counts = {r.last: atom(pos) for pos, r in events if r.reason == "shiftCount"}
-    widths = defaultdict(lambda: defaultdict(set))
-    operands, places = {}, defaultdict(lambda: defaultdict(set))
-    for pos, read in events:
-        if read.reason not in ("shift", "shiftPeer"):
-            continue
-        i = atom(pos)
-        _, use = instance(src, *read.first[:2], pos)
-        widths[i][use].add(read.ty)
-        if read.reason == "shift" and read.last in counts:
-            operands[i] = counts[read.last]
-    for pos, (name, ty) in src.trace("shift_input"):
-        places[atom(pos)][name].add(ty)
-
-    def carrier(i, column, slots, values, raw):
-        form, field = column
-        original = _values(src, form, field)
-        results, key = None, None
-        if (count := operands.get(i)) is not None:
-            key = src.tokens[count].text
-            stored = places[count]
-            # An expanded T(4) can also come from one grouped input.
-            # Only a written call head supplies its type independently.
-            after = _after(src.tokens, count)
-            direct = (after < len(src.tokens) and src.tokens[after].text == "("
-                      and stored and all(types == {name} for name, types in stored.items()))
-
-            def project(_src, _form, terms, _uses):
-                if direct:
-                    return terms
-                if all(len(stored.get(t, ())) == 1 or t.isdigit() for t in terms):
-                    return [next(iter(stored[t])) if t in stored else "word" for t in terms]
-
-            if key in form["fields"]:
-                results = project(src, form, _values(src, form, form["fields"].index(key)), None)
-            elif direct:
-                results = [key] * len(original)
-            elif ty := _outer_column(src, form["selector"], key, "type", project):
-                results = [ty] * len(original)
-        if results is None:
-            types = set.union(*widths[i].values())
-            if len(types) == 1:
-                ty, = types
-            else:
-                request = src.tokens[i].start, "operand_type", widths[i]
-                if not (ty := select(src, {i: request}).get(i)):
-                    return
-            results = [ty] * len(original)
-        if slots:
-            selected = _integer_targets(src, form, original, values, select, raw)
-            for j, (before, after) in enumerate(zip(original, selected)):
-                if raw:
-                    if after.endswith(".bits") or after.startswith("word("):
-                        results[j] = "word"
-                elif before == after and not (before[0].isdigit() or before in DIGITS or before in form.get("scalars", ())):
-                    domains = places[i].get(before, slots)
-                    if len(domains) != 1:
-                        src.review(src.tokens[i].start, "Pass each stored shift operand's type explicitly.")
-                        return
-                    results[j], = domains
-        if len(set(results)) == 1:
-            return results[0]
-        if key in form["fields"] and results == _values(src, form, form["fields"].index(key)):
-            return key
-        return _add(src, form, _alias(src, src.tokens[i].text, "type"), results)
-
-    return carrier
-
-
-def integer_operands(src, resolved, select, instance):
+def integer_operands(src, resolved, select):
     tokens = src.tokens
     indices = {t.start: i for i, t in enumerate(tokens)}
 
@@ -474,12 +449,11 @@ def integer_operands(src, resolved, select, instance):
 
     roles = defaultdict(set)
     for pos, read in src.trace("numbers"):
-        if read.reason in ("value", "literal", "storedBits", "shift", "shiftSlot", "offset", "amount", "bitInput", "digit", "subtract"):
+        if read.reason in ("value", "literal", "storedBits", "offset", "amount", "bitInput", "digit", "subtract"):
             roles[atom(pos)].add((pos, read.ty, read.reason))
     members = defaultdict(dict)
     for (pos, key), n in resolved.items():
         members[atom(pos)][key] = n
-    shift_type = _shift_types(src, atom, select, instance)
     bits = {}
     signed, literals, subtractions, operands = {}, {}, {}, {}
     for i in sorted((roles.keys() | members.keys()) - {None}):
@@ -488,20 +462,12 @@ def integer_operands(src, resolved, select, instance):
             continue
         form, _ = column
         j = _after(tokens, i)
-        while j < len(tokens) and tokens[j].text == ")":
-            j += 1
         values = members[i]
         casts = {r for r in roles[i] if r[2] in ("value", "literal")}
         reasons = {reason for _, _, reason in roles[i]}
         negative = any(n.startswith("-") for n in values.values())
         project = "offset" in reasons or ("storedBits" in reasons and casts)
         raw = project and [t.text for t in tokens[j:j+2]] == [".", "bits"]
-        if "shift" in reasons:
-            slots = {ty for _, ty, reason in roles[i] if reason == "shiftSlot"}
-            if carrier := shift_type(i, column, slots, values, raw):
-                for role in roles[i]:
-                    if role[2] in ("shift", "shiftSlot"):
-                        operands[role] = carrier if role[2] == "shift" else None
         if raw:
             # An encoded literal stayed immediate. A place supplied a word.
             bits[i] = values

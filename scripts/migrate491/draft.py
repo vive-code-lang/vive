@@ -24,6 +24,7 @@ class Operand(NamedTuple):
     reason: str
     first: tuple[str, int, int]
     last: tuple[str, int, int] | None
+    rows: list
 
 
 def _run(draft, tool, *args, cwd=None, request=None):
@@ -209,9 +210,9 @@ class Draft(Source):
                                       "scalar_place"):
                     payload = (filename, line), payload
                 if name == "numbers":
-                    ty, (reason, end) = payload
+                    ty, (reason, (end, rows)) = payload
                     last = (self.locate(end[0]), *end[1]) if end else None
-                    payload = Operand(ty, reason, (filename, line, column), last)
+                    payload = Operand(ty, reason, (filename, line, column), last, rows)
                 single = member or name in ("alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer")
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)

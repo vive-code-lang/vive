@@ -163,18 +163,22 @@ class _Instance:
     bindings: tuple[tuple[str, str], ...]
     parent: "_Instance | None" = None
     local: tuple[tuple[str, str], ...] = ()
+    rows: tuple[tuple[tuple[Path, int, int], int], ...] = ()
 
 
-def _invocation(src, calls, scopes=None):
+def _invocation(src, calls, scopes=None, indices=None):
     scopes = scopes or {}
     root = scopes.get(0)
-    instance = _Instance(None, tuple(sorted(root.items()))) if root else None
+    indices = indices or {}
+    rows = indices.get(0, ())
+    instance = _Instance(None, tuple(sorted(root.items())), rows=rows) if root else None
     for depth, ((caller, row), args) in enumerate(reversed(calls), 1):
         site = Path(src.locate(caller)), row
         args = dict(args)
         env = args | scopes.get(depth, {})
         local = tuple(sorted(env.items())) if env != args else ()
-        instance = _Instance(site, tuple(sorted(args.items())), instance, local)
+        rows = indices.get(depth, ()) + rows
+        instance = _Instance(site, tuple(sorted(args.items())), instance, local, rows)
     return instance
 
 
@@ -191,11 +195,14 @@ def observed_instance(src, file, line, pos=None, rows=None):
     callers = {tuple(at): dict(env) for at, env in src.static_callers.get(site, ())}
     scopes = {depth: callers[tuple(at)] for depth, (at, _) in enumerate(reversed(calls)) if tuple(at) in callers}
     scopes[len(calls)] = bindings.copy()
-    for (selector, _), (_, env) in reversed(rows):
+    indices = {}
+    for (selector, column), (index, env) in reversed(rows):
         depth = len(src.invocations.get((file, selector), ()))
         scopes.setdefault(depth, {}).update(env)
         bindings.update(env)
-    instance = _invocation(src, enclosing, scopes)
+        at = src.authored(file, selector, column, dedented=False)
+        indices[depth] = ((at, index),) + indices.get(depth, ())
+    instance = _invocation(src, enclosing, scopes, indices)
     return bindings, instance or _Instance(None, ())
 
 
@@ -291,14 +298,25 @@ def instance_arguments(src, requests, *, caller_scope=False):
                 for use, values in instances.items():
                     parents[use.parent].update(values)
                 return select(provider, pos, base, parents)
-        common = set.intersection(*({key + suffix for key, arg in (use.local or use.bindings) for suffix in ("", ".from_bits")
+        # A static number became a literal in the draft. Reusing its
+        # name can supply a stored word where an immediate offset is needed.
+        def inputs(use):
+            if base in ("integer_offset", "integer_operand"):
+                return use.bindings if use.site else ()
+            return use.local or use.bindings
+
+        common = set.intersection(*({key + suffix for key, arg in inputs(use) for suffix in ("", ".from_bits")
                                      if values == {arg + suffix}}
                                     for use, values in instances.items()))
         if len(common) == 1:
             return common.pop()
-        if base in ("operand_type", "choice_type") and any(u.local or u.site is None for u in instances):
-            if ty := columns.argument_type(provider, instances, pos):
-                return ty
+        if base in ("operand_type", "choice_type", "integer_operand", "integer_offset") and provider.column_inputs:
+            def choose(at, uses):
+                value = shared_value(provider, uses)
+                return value if isinstance(value, str) else select(provider, at, base, uses, branch)
+            kind = base.rsplit("_", 1)[-1]
+            if value := columns.operand_column(provider, pos, instances, choose, kind):
+                return value
         head = provider.path, provider.template_lines.get(row, row)
         observed = {(u.site, u.bindings) for u in instances}
         shared = provider.shared_templates.get(head[1])
@@ -403,7 +421,7 @@ def _bound_carriers(instances, wrapping):
 def _fixed_value(src, raw, span, instances):
     expr = raw.get(span[1]) or src.text[span[0]:span[1]]
     values = set().union(*instances.values())
-    if len(values) == 1 and all(_fixed_encoding(expr, dict(use.bindings)) for use in instances):
+    if len(values) == 1 and all(not use.site or _fixed_encoding(expr, dict(use.bindings)) for use in instances):
         return values.pop()
     return None
 
@@ -513,7 +531,7 @@ def _selected_cells(src):
         aliases = {key + member[len(v):] for key, v in caller.items() if member.startswith(v + ".")}
         for name in aliases | {member}:
             selected[pos, (instance, name)] = n
-    operands = columns.integer_operands(src, selected, instance_arguments, observed_instance)
+    operands = columns.integer_operands(src, selected, instance_arguments)
     for selector, uses in tables.items():
         edited = src.static_lists.pop(selector.start, None)
         if edited is None and selector.start not in src.varying_selectors:
@@ -587,10 +605,10 @@ def _observations(src, events, raw, cells):
     peers = {start for start, read in events if read.reason == "peerSlot"}
     tests = {read.first for start, read in events if read.reason == "testSubject" and start in peers}
     for start, read in events:
-        ty, reason, _, last = read
+        ty, reason, _, last, rows = read
         # A word test against a fitting literal also works in the place's
         # own domain. Promoting every row can erase a signed comparison.
-        if reason in ("testSubject", "shiftCount", "shiftPeer"):
+        if reason == "testSubject":
             continue
         if reason == "value" and ty == "word" and read.first in tests:
             continue
@@ -609,7 +627,7 @@ def _observations(src, events, raw, cells):
             continue
         filename, line, col = last
         source = src.files.get(Path(filename), src)
-        caller, key = observed_instance(source, source.locate(filename), line)
+        caller, key = observed_instance(source, source.locate(filename), line, rows=rows)
         file, line, col = source.authored(filename, line, col)
         if folded and (file != src.path or src.offset(line, col) not in raw):
             continue
@@ -624,9 +642,7 @@ def _observations(src, events, raw, cells):
         span = start, src.offset(line, col)
         if (start, ty, reason) in cells:
             operand = cells[start, ty, reason]
-            if reason == "shift" and operand is not None:
-                ty = operand
-            elif operand is None or re.sub(r"[(){}\s]", "", src.text[start:span[1]]) == operand:
+            if operand is None or re.sub(r"[(){}\s]", "", src.text[start:span[1]]) == operand:
                 continue
         yield span, ty, reason, caller, key
     # Both ends of an expanded choice can point to a single formal.
@@ -634,7 +650,7 @@ def _observations(src, events, raw, cells):
     choices = src.trace("choice_inputs")
     arms = {(r.first, r.last): r.ty for _, r, _, _ in choices if r.reason == "arm"}
     for span, read, provider, pos in choices:
-        _, key = observed_instance(provider, *read.first[:2], pos)
+        _, key = observed_instance(provider, *read.first[:2], pos, read.rows)
         ty, reason = read.ty, read.reason
         if reason == "naturalBound" and arms[read.first, read.last] != "word":
             ty, reason = arms[read.first, read.last], "bound"
@@ -707,7 +723,7 @@ def rewrite(src):
         if reason == "naturalBound":
             naturals[span].setdefault(key, set()).add(ty)
             ty, reason = "word", "bound"
-        if reason == "peerSlot" and key.site is None:
+        if reason == "peerSlot" and key.site is None and not key.bindings:
             continue
         if reason in ("bound", "materialized", "peerSlot"):
             if reason == "bound":
@@ -808,7 +824,7 @@ def rewrite(src):
                 subtractions.add(span)
     for span, instances in arms.items():
         types = set().union(*instances.values())
-        if (span, "value") in casts and "word" in types and len(types) > 1:
+        if (span, "value") in casts and len(types) > 1:
             instances = instances | {u: vs for u, vs in overrides[span, "value"].items()
                                      if any(v.endswith(".from_bits") for v in vs)}
             requests[span, "value"] = span[0], "choice_type", _bound_carriers(instances, wrapping.get(span))

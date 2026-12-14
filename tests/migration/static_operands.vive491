@@ -1,4 +1,6 @@
 type Scale = range<4,70,u8>
+type Digit = range<1,100,i8>
+type Debt = range<-40,-3,i8>
 static table Terms =
   u8.max
   narrow
@@ -10,19 +12,32 @@ family Upper(name, T, count=(Scale(4)))
       n = word(x +% 1)
     static for x in [1]
       guard word(x.bits << count) == 16
+    cells := [static for U in [Digit i32] => word(T(4) < U(5))]
+    guard cells[0] == 1 && cells[1] == 1
     return n
 instantiate Upper(short, u8, (word(4)))
 static for name T in [medium u8, wide u16]
   instantiate Upper(name, T)
+
+fragment VerifyPair T U
+  guard word(T(4) + U(5)) == 9 && T(4) < U(5)
 
 fn main():word
   guard short()? == 256 && medium()? == 256 && wide()? == 65536
   static for T in [u8 u16]
     static for edge width in [(T.max, T.bit_width)]
       guard word(edge +% 1) == 1 << width
+  static for A B in [Scale Digit, Scale u8, i32 Digit, i32 u8]
+    expand VerifyPair A B
+  static for T want in [Scale 71, i32 128]
+    guard word((if want == 71 then T(70) else i8(127)) + 1) == want
   narrow:u8 := 255
   subtotal := 0
   static for T in [u8 i8]
+    static step := T.max >> 6
+    guard word(Scale(4) + step) == 4 + word(step)
+    static for value in [step 1]
+      guard (Debt(-13) + value).bits == (i8(-13) + value).bits
     static last := T.max - 1
     static for x in [last narrow]
       subtotal += word(narrow +% x) + word(x.bits <<% u8(8))
