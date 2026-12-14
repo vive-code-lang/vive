@@ -62,8 +62,8 @@ theorem Bound.vars (ps : List String) : Bound (ps.map fun x => (x,Ty.var x)) := 
   obtain ⟨_,_,rfl⟩ := List.mem_map.mp h
   exact .var
 
-theorem Ranged.instantiate (h : Ranged t) (bound : Bound xs) : Ranged (TypeScope.instantiate xs t) := by
-  induction h <;> simp only [TypeScope.instantiate]
+theorem Ranged.instantiate (h : Ranged t) (bound : Bound xs) : Ranged (t.subst xs (expand := true)) := by
+  induction h <;> simp only [Ty.subst]
   case var name =>
     cases got : xs.lookup name
     · exact .var
@@ -74,7 +74,7 @@ theorem Ranged.instantiate (h : Ranged t) (bound : Bound xs) : Ranged (TypeScope
     obtain ⟨_,mem,rfl⟩ := List.mem_map.mp hit
     exact ih _ mem
   case slice t _ ih =>
-    generalize eq : TypeScope.instantiate xs t = elem at ih ⊢
+    generalize eq : t.subst xs (expand := true) = elem at ih ⊢
     cases elem <;> try exact .slice ih
     rename_i kind
     cases kind <;> first | exact .host | exact .slice ih

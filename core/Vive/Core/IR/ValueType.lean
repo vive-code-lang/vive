@@ -131,37 +131,46 @@ def ofIntDomain (d : IntDomain) : Ty :=
 
 end Ty
 
-/-- Substitute parameter names simultaneously; a caller's arguments are already
-    in its own scope. Do not substitute into an inserted argument again. -/
-def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
+/-- A slice of host text or records has its own checked representation.
+    Apply the same rule when substituting for a symbolic element. -/
+def Ty.sharedSlice : Ty → Ty
+  | .host (.record n) => .host (.slice (.record n))
+  | .host .text => .host (.slice .text)
+  | other => .slice other
+
+/-- Substitute parameters simultaneously. Inserted arguments stay in the
+    caller's scope. Only alias expansion reclassifies the slice carrier. -/
+def Ty.subst (t : Ty) (bindings : List (String × Ty)) (expand := false) : Ty := match t with
   | .var n => (bindings.lookup n).getD t
-  | .named n args => .named n (args.map (fun a => a.subst bindings))
-  | .view w e => .view w (e.subst bindings)
-  | .array n e => .array n (e.subst bindings)
-  | .arrayPrefix n e => .arrayPrefix n (e.subst bindings)
-  | .destinations e => .destinations (e.subst bindings)
-  | .destination e => .destination (e.subst bindings)
-  | .cell e => .cell (e.subst bindings)
-  | .buf e => .buf (e.subst bindings)
-  | .slots e => .slots (e.subst bindings)
-  | .compact e => .compact (e.subst bindings)
-  | .ref e => .ref (e.subst bindings)
-  | .slice e => .slice (e.subst bindings)
+  | .named n args => .named n (args.map (fun a => a.subst bindings expand))
+  | .view w e => .view w (e.subst bindings expand)
+  | .array n e => .array n (e.subst bindings expand)
+  | .arrayPrefix n e => .arrayPrefix n (e.subst bindings expand)
+  | .destinations e => .destinations (e.subst bindings expand)
+  | .destination e => .destination (e.subst bindings expand)
+  | .cell e => .cell (e.subst bindings expand)
+  | .buf e => .buf (e.subst bindings expand)
+  | .slots e => .slots (e.subst bindings expand)
+  | .compact e => .compact (e.subst bindings expand)
+  | .ref e => .ref (e.subst bindings expand)
+  | .slice e =>
+    let elem := e.subst bindings expand
+    match expand with | false => .slice elem | true => .sharedSlice elem
   | s => s
 
 theorem Ty.subst_empty (t : Ty) : t.subst [] = t := by
   induction t using Ty.rec (motive_2 := fun xs => xs.map (·.subst []) = xs)
   all_goals simp_all [Ty.subst]
 
-/-- Avoid walking a type when there are no parameters to replace. -/
-@[inline] private def Ty.substIfBound (t : Ty) (bindings : List (String × Ty)) : Ty :=
-  match bindings with
-  | [] => t
-  | _ => t.subst bindings
+/-- Ordinary substitution with no bindings can return the original type. -/
+@[inline] private def Ty.substIfBound (t : Ty) (bindings : List (String × Ty)) (expand : Bool) : Ty :=
+  match bindings, expand with
+  | [], false => t
+  | _, _ => t.subst bindings expand
 
-@[csimp] private theorem Ty.subst_eq_ifBound : Ty.subst = Ty.substIfBound := by
-  funext t bindings
-  cases bindings <;> simp [Ty.substIfBound, Ty.subst_empty]
+@[csimp] private theorem Ty.subst_eq_ifBound : @Ty.subst = Ty.substIfBound := by
+  funext t bindings expand
+  cases bindings <;> cases expand <;> simp [Ty.substIfBound, Ty.subst_empty]
 
 /-- Atomic spellings can encode internal identities when the type is
     embedded in a native symbol. Diagnostics use the source vocabulary. -/

@@ -84,8 +84,7 @@ private theorem cons_types (h : All sol t) (rest : Many sol ts) : Many sol (t ::
   · change (collect seed t (t.subst sol)).bind _ = _
     rw [head]
     exact tail
-  change t.subst v :: substTuple ts v = t.subst sol :: substTuple ts sol
-  rw [fix_ v (more.trans extra),last v extra]
+  simpa only using congr (congrArg List.cons (fix_ v (more.trans extra))) (last v extra)
 
 private theorem all_types (t : Ty) : All sol t := by
   induction t using Ty.rec (motive_2 := Many sol)

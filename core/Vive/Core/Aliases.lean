@@ -98,22 +98,6 @@ abbrev TypeScope.alias? (scope : TypeScope) (n : String) : Option (List String �
 @[inline] def TypeScope.foldAliases (scope : TypeScope) (f : α → String → List String × Ty → α) (init : α) : α :=
   scope.aliases.fold f init
 
-def TypeScope.instantiate (bindings : List (String × Ty)) : Ty → Ty
-  | .var n => (bindings.lookup n).getD (.var n)
-  | .named n args => .named n (args.map (instantiate bindings))
-  | .view w e => .view w (instantiate bindings e)
-  | .array n e => .array n (instantiate bindings e)
-  | .arrayPrefix n e => .arrayPrefix n (instantiate bindings e)
-  | .destinations e => .destinations (instantiate bindings e)
-  | .destination e => .destination (instantiate bindings e)
-  | .cell e => .cell (instantiate bindings e)
-  | .buf e => .buf (instantiate bindings e)
-  | .slots e => .slots (instantiate bindings e)
-  | .compact e => .compact (instantiate bindings e)
-  | .ref e => .ref (instantiate bindings e)
-  | .slice e => Ty.sharedSlice (instantiate bindings e)
-  | other => other
-
 /-- Resolve a declared layout alias under either byte-view constructor. -/
 def TypeScope.packetInput? (scope : TypeScope) (name : String) (ts : List Ty) : Option PackedName := do
   guard (name == "bytes" || name == "mutbytes")
@@ -151,7 +135,7 @@ def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : 
     return make t
   if let some (params,template) := scope.aliases[n]? then
     arity n params.length ts.length
-    return if params.isEmpty then template else instantiate (params.zip ts) template
+    return if params.isEmpty then template else template.subst (params.zip ts) (expand := true)
   if let some records := scope.records then
     let some count := records[n]? |
       if let some p := n.dropPrefix? TypeExpr.parameterPrefix then

@@ -11,13 +11,6 @@ def TypeExpr.builtinAtom : String → Option Ty
   | "bytes" => some .bytes | "mutbytes" => some .mutbytes
   | n => IntRep.byName? (fun r => .integer (.structural (.full r))) n
 
-/-- A slice of host text or records has its own checked representation.
-    Apply the same rule when substituting for a symbolic element. -/
-def Ty.sharedSlice : Ty → Ty
-  | .host (.record n) => .host (.slice (.record n))
-  | .host .text => .host (.slice .text)
-  | other => .slice other
-
 def TypeExpr.builtinUnary : String → Option (Ty → Ty)
   | "view" => some (.view false) | "mutview" => some (.view true)
   | "destinations" => some .destinations | "destination" => some .destination
