@@ -86,6 +86,30 @@ theorem appended (data : Array UInt8) (acc : String) :
     data.foldl appendHexByte acc = acc ++ encode data.toList := by
   rw [append_byte,←Array.foldl_toList,folded]
 
+theorem appended_window (bs : ByteArray) (acc : String) (ordered : lo ≤ hi) (bound : hi ≤ bs.size) :
+    bs.foldl appendHexByte acc lo hi = acc ++ encode (bs.extract lo hi).data.toList := by
+  have loop (n i : Nat) (a : String) (range : i + n = hi) :
+      ByteArray.foldlM.loop (m := Id) appendHexByte bs hi bound n i a =
+        a ++ encode ((bs.data.toList.drop i).take n) := by
+    induction n generalizing i a with
+    | zero => simp [ByteArray.foldlM.loop,encode]
+    | succ n ih =>
+      have inside : i < hi := by omega
+      have inBytes : i < bs.data.toList.length := Nat.lt_of_lt_of_le inside bound
+      rw [ByteArray.foldlM.loop,dif_pos inside,List.drop_eq_getElem_cons inBytes,List.take_succ_cons]
+      change ByteArray.foldlM.loop (m := Id) appendHexByte bs hi bound n (i + 1) (appendHexByte a bs[i]) = _
+      rw [ih (i + 1) _ (by omega)]
+      simp only [append_byte,two_digits,String.append_assoc]
+      rfl
+  simp only [ByteArray.foldl,ByteArray.foldlM,dif_pos bound]
+  rw [loop _ _ _ (Nat.add_sub_of_le ordered)]
+  simp [ByteArray.extract,ByteArray.copySlice,ByteArray.empty,ByteArray.emptyWithCapacity,Nat.add_sub_of_le ordered,Id.run]
+
+theorem appended_bytes (bs : ByteArray) (acc : String) :
+    bs.foldl appendHexByte acc = acc ++ encode bs.data.toList := by
+  rw [appended_window _ _ (Nat.zero_le _) (Nat.le_refl _)]
+  simp [ByteArray.extract, ByteArray.copySlice, ByteArray.empty, ByteArray.emptyWithCapacity, ByteArray.size]
+
 theorem encoded (data : Array UInt8) :
     data.foldl (fun out b => out ++ b.toBitVec.toHex) "" = encode data.toList := by
   rw [← Array.foldl_toList,folded,String.empty_append]

@@ -15,28 +15,13 @@ def component (s : String) := s.toUTF8.data.toList.flatMap Text.Hex.digits
 
 def segments (parts : List String) : List Char := parts.flatMap (fun p => '_' :: component p)
 
-private theorem fold_bytes (bs : ByteArray) (f : String → UInt8 → String) (s : String) :
-    bs.foldl f s = bs.data.foldl f s := by
-  have loop (n i : Nat) (a : String) :
-      ByteArray.foldlM.loop (m := Id) f bs bs.size (Nat.le_refl _) n i a =
-      Array.foldlM.loop (m := Id) f bs.data bs.size (Nat.le_refl _) n i a := by
-    induction n generalizing i a with
-    | zero => simp [ByteArray.foldlM.loop,Array.foldlM.loop]
-    | succ n ih =>
-      rw [ByteArray.foldlM.loop,Array.foldlM.loop]
-      split
-      · exact ih _ _
-      · rfl
-  simp only [ByteArray.foldl,Array.foldl,ByteArray.foldlM,Array.foldlM,Nat.le_refl,↓reduceDIte,Nat.sub_zero]
-  exact loop _ _ s
-
 private theorem materialized (parts : List String) (seed : String) :
     (parts.foldl (fun out part => part.toUTF8.foldl Vive.Core.ByteLiterals.appendHexByte (out.push '_')) seed).toList =
       seed.toList ++ segments parts := by
   induction parts generalizing seed with
   | nil => simp [segments]
   | cons x xs ih =>
-    rw [List.foldl_cons,ih,fold_bytes,Text.Hex.appended]
+    rw [List.foldl_cons,ih,Text.Hex.appended_bytes]
     simp [segments,component,Text.Hex.encode,String.push]
 
 theorem physical_parts (parts : List String) : (physicalName parts).toList = "#`mixed".toList ++ segments parts :=
