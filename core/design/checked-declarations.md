@@ -836,7 +836,12 @@ When paths share a parent, as in `exchange_image`, the caller saves the
 parent index once. The compiler and reader use the same
 [editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
 `sourceFramed` independently follows the index evaluations and checks
-each selected editor’s arguments and both exits. In
+each selected editor’s arguments and both exits.
+Private resident and bound slots stay live on both exits.
+[`Retains.exits`](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Workers/Origin.lean)
+proves that every uniquely named input or output forwarded to the worker
+has the live state required by the original mask on each exit.
+A transferred input can still return in the same physical slot. In
 [`note_pin`](../tests/integration/allocators/pins.vive), the editor takes
 a pin and releases it even if `note_page` refuses. The selected row
 stays live on both exits. Neither exit returns the pin.

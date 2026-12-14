@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Views
+import Vive.Source.Signature.Labels
 
 /-! Lexical layouts for nested resident editors. Each row records a store
     and its captured index. The layout orders fields and operands without
@@ -83,9 +84,17 @@ structure ResidentFrame where
   arguments : List String
   whole : Bool
 
+private def markers (c : Callable) := c.frame.entry.filter fun | .slot _ => false | _ => true
+
 def ResidentFrame.signature (frame : ResidentFrame) (callee : Callable) : Source.Signature :=
-  {entry := frame.slots.map relaySlot,
-   ok := callee.editorExit frame.slots, err := callee.editorExit frame.slots false}
+  let (ok,err) := callee.editorExits frame.slots
+  let sig : Source.Signature := {entry := frame.slots.map relaySlot ++ markers callee,ok,err}
+  if sig.protectedSlots.isEmpty then sig else sig.relabel SourceSlots.operandName
+
+/-- The selected index replaces the first slot. Other literals follow
+    the worker's order, including forwarded editable inputs. -/
+def ResidentFrame.reads (frame : ResidentFrame) (i : Nat) :=
+  i == 0 || frame.slots[i]?.any fun f => f.mode matches .read | .value
 
 def ResidentFrame.identity (frame : ResidentFrame) (action : List String) :=
   "\n".intercalate (action ++ frame.slots.map (fun f => f.type.getD "word"))
@@ -101,12 +110,10 @@ structure ResidentCall where
     receives both a parent and part of that parent. -/
 def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
     (callee : Callable) (actuals : List String) : Option ResidentCall := Id.run do
-  let formals := callee.frame.formals
   let mut rows := []
-  let mut row := "resident"
+  let mut row := Identifier.privatePrefix ++ "row"
   let mut children := Array.replicate rs.size ([] : List (String × String))
   for r in rs, i in [:rs.size] do
-    while formals.any (fun f => f.name == row || f.name == row ++ "_index") do row := row ++ "_"
     rows := (i,row,r) :: rows
     if let some parent := r.parent? then
       children := children.modify parent ((row,r.store) :: ·)
@@ -114,12 +121,28 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
   let leaves := rows.filter fun (i,_,_) => children[i]!.isEmpty
   let projection := fun (f : Source.Formal) => leaves.findSome? fun (_,n,r) =>
     (r.paths.lookup f.name).map fun path => cuts.address f.name (String.intercalate "." (n :: path))
-  let kept := (formals.zip actuals).filter fun (f,_) => (projection f).isNone
+  -- Only the outer call chooses which capabilities to lend. Each
+  -- generated worker passes those grants on by the callee's signature.
+  let typeOf := callee.frame.withTypes id
+  let quoteNames := !callee.frame.protectedSlots.isEmpty
+  let mut args := []
+  let mut kept := []
+  let mut groups := []
+  let mut carried := []
+  for (field,arg) in (callee.storageRoles.zip actuals).reverse do
+    match field with
+    | .slot f =>
+      let address := projection f
+      args := address.getD f.name :: args
+      if address.isNone then kept := ({f with type := typeOf f},arg) :: kept
+    | marker =>
+      let token := marker.entryToken
+      args := token :: args
+      groups := token :: groups
+      carried := arg :: carried
   let live := fun name ty => ({name,type := some ty,live := true} : Source.Formal)
-  let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,n)) ++
-    (kept.map fun (f,a) => ({f with type := f.type <|> callee.frame.resultType f.name},a)) ++
+  let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,n)) ++ kept ++
     cuts.operands.map fun (name,v) => (live name "word",v)
-  let mut args := formals.map fun f => (projection f).getD f.name
   let mut inner := #[]
   for (i,n,r) in rows do
     let mut rest := inputs.tail
@@ -132,11 +155,12 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
         | some path => cuts.address name (n ++ "." ++ path)
     let slots := live n r.elem :: rest.map Prod.fst
     let whole := leaves.length == 1 && inner.isEmpty && cuts.bounds.isEmpty
-    let frame : ResidentFrame := ⟨r.elem,slots,args,whole⟩
-    if i == 0 then return some ⟨inner,frame,r,rest.map Prod.snd⟩
+    let operands := if quoteNames then args.map SourceSlots.operandName else args
+    let frame : ResidentFrame := ⟨r.elem,slots,operands,whole⟩
+    if i == 0 then return some ⟨inner,frame,r,rest.map Prod.snd ++ carried⟩
     inner := inner.push frame
     let index := n ++ "_index"
-    args := [n,index] ++ rest.map (·.1.name)
+    args := [n,index] ++ rest.map (·.1.name) ++ groups
     inputs := rest ++ [(live n r.ty,r.store),(live index "word",r.index)]
   return none
 

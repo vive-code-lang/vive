@@ -2488,6 +2488,21 @@ selected value, a snapshot requires copy permission.
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
+An indexed edit can call a function or a masked procedure. The callee
+must keep the selected resident on both exits. Its refusal can return or
+consume offered inputs but cannot supply a fresh result. For
+`proc write(edit cell:u8, view flag:word, token:owner, out) ok(=,out:u8) err(cell,flag)`,
+`if try invoke write(edit rows[i], flag, token, out)` binds `out` on success.
+An ordinary refusal keeps any edit to the byte and consumes `token`.
+Selection can fail before calling `write`, leaving its named offers with the caller.
+An indexed call or a mutable child window can pass a named frame along
+with the selected place. A grant can precede the selected place.
+A result call infers its grants. An `invoke` can select each grant
+explicitly. When all grants are supplied, their selectors take no storage
+positions. For `proc put(@tx, edit part:mutslice<word>, view n:word) ok(=) err(=)`,
+`invoke put(edit values[..], .., @tx)?` passes the child and forwards `n`.
+[Both exits and a failed selection](../../core/tests/integration/source_forms/logical_calls/places.py)
+
 A `place` can select a resident from an exclusive child. In
 `place row = right[0]` with `right:mutslice<Row>`, the index is relative
 to the child. A call such as `append(edit row.values, &row.count)?`
@@ -2537,7 +2552,7 @@ receiving formal. `take` also denotes a move in this position.
 For example, `if try invoke stamp(edit rows[1,count])` selects a mutable
 window. If the window does not fit, the caller's failure handler runs.
 The caller supplies all frame positions, including any names supplied
-by `..`. This form needs a visible logical signature. In `if try`,
+by `..`. The callee’s signature must be visible. In `if try`,
 `match try` and `invoke`, an invalid index, a vacant resident or a
 window outside the selected item takes the caller's current failure
 edge. The caller keeps named offers and all completed argument edits.

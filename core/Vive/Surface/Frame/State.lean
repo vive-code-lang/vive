@@ -70,8 +70,9 @@ def callEditorKey? (calls : Callables) (target row : String) (args : List String
   guard whole
   let proc ← calls.find? target
   guard proc.typeParams.isEmpty
-  let selected := (proc.frame.formals.zip args).filterMap fun (f,actual) =>
-    if f.name == actual then none else some [f.name,actual]
+  let selected := (proc.storageRoles.zip args).filterMap fun
+    | (.slot f,actual) => if f.name == actual then none else some [f.name,actual]
+    | _ => none
   return "call_" ++ editorKey target ([row] :: selected) none
 
 structure WorkerName where

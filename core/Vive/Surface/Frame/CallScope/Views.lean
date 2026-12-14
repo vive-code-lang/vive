@@ -516,18 +516,15 @@ structure ResidentWindows where
   bounds : List (String × (String × String)) := []
   operands : List (String × String) := []
 
-private def ResidentWindows.bound (w : ResidentWindows) (c : Callable) (v : String) : String × ResidentWindows := Id.run do
+private def ResidentWindows.bound (w : ResidentWindows) (v : String) : String × ResidentWindows := Id.run do
   if v.toNat?.isSome then return (v,w)
   if let some (key,_) := w.operands.find? (·.2 == v) then return (key,w)
-  let mut key := "bound" ++ toString w.operands.length
-  for _ in c.frame.formals do
-    unless c.frame.formals.any (·.name == key) do break
-    key := key ++ "_"
+  let key := Identifier.privatePrefix ++ "bound" ++ toString w.operands.length
   return (key,{w with operands := w.operands ++ [(key,v)]})
 
-def ResidentWindows.add (w : ResidentWindows) (c : Callable) (field first count : String) : ResidentWindows :=
-  let (a,w) := w.bound c first
-  let (n,w) := w.bound c count
+def ResidentWindows.add (w : ResidentWindows) (field first count : String) : ResidentWindows :=
+  let (a,w) := w.bound first
+  let (n,w) := w.bound count
   {w with bounds := (field,(a,n)) :: w.bounds}
 
 /-- The handler names a formal where the caller holds a captured word. -/

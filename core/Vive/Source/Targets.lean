@@ -42,7 +42,10 @@ def handlerVerbs : List (String × HandlerKind) :=
   [("edit.call",.edit),("split.call",.split),("ranges.call",.ranges)]
 
 /-- Include the private single-child request emitted for a call window. -/
-def storageHandler (op : String) := op == "#window" || (handlerVerbs.lookup op).isSome
+@[inline] def storageHandler? (op : String) : Option HandlerKind :=
+  if op == "#window" then some .window else handlerVerbs.lookup op
+
+def storageHandler (op : String) := (storageHandler? op).isSome
 
 /-- Positions in an instruction after its optional source label is removed. -/
 def indices : List String → List Nat

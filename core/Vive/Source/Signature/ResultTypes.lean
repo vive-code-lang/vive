@@ -108,3 +108,16 @@ def masks (s : Signature) (typeOf : Formal → Option String) :=
   (ok,if s.err = s.ok then ok else s.exitFields s.err (lookup (!s.ok.fields.isEmpty)))
 
 end Vive.Source.Signature
+
+namespace Vive.Source.Exit
+
+/-- The mask retains detached inputs, inherited live inputs and the same
+    named live slots used to bind results. Share the names across the frame. -/
+@[inline] def withLive (e : Exit) (read : (Formal → Bool) → α) :=
+  let names := e.fields.filterMap fun t => (Signature.liveSlot? t).map Prod.fst
+  Analysis.withMembers names.length names fun contains =>
+    read fun f => f.byValue || (e.inheritEntry && f.live) || contains f.name
+
+abbrev occupied (e : Exit) := e.withLive id
+
+end Vive.Source.Exit

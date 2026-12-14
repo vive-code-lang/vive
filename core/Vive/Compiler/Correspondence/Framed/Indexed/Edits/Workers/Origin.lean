@@ -32,15 +32,32 @@ def editor (s : EditorSource) (p : Checked) (q : CheckedProc) : Result (PLift (V
     return ⟨_,_,_,args,path.property,ran.down⟩
   else throw "different resident editor arguments"
 
-/-- The selected row survives either exit. A taken place is live
-    again on the exits that name it as a result. -/
+def WorkerExits (masks : Analysis.NameIndex (Option (Bool × Bool))) (q : CheckedProc) :=
+  ∀ x ∈ q.decl.args, (q.decl.liveOnExit true x,q.decl.liveOnExit false x) =
+    (masks.get (SourceSlots.operandLabel x.name)).getD (x.live,x.live)
+
+instance (masks : Analysis.NameIndex (Option (Bool × Bool))) (q : CheckedProc) : Decidable (WorkerExits masks q) := by
+  unfold WorkerExits
+  infer_instance
+
 abbrev Retains (r : EditCall.Relay) (q : CheckedProc) :=
-  let logical := r.callee.frame.logical.get!
   q.decl.args.map (fun x => (x.name,x.live)) = r.signature.formals.map (fun x => (x.name,x.live)) ∧
-  ∀ x ∈ q.decl.args,
-    let kept := x.live && !logical.consumed.names.contains x.name
-    q.decl.liveOnExit true x = (kept || logical.success.contains x.name) ∧
-    q.decl.liveOnExit false x = (kept || logical.failure.contains x.name)
+  WorkerExits r.callee.forwarded q
+
+/-- Each forwarded, uniquely named place has the occupancy prescribed
+    by the original masks, even when only one exit returns it. -/
+theorem Retains.exits (h : Retains r q) (inside : f ∈ r.callee.frame.formals)
+    (unique : ∀ g ∈ r.callee.frame.formals, g.name = f.name → g = f)
+    (arg : x ∈ q.decl.args) (key : SourceSlots.operandLabel x.name = f.name) :
+    (q.decl.liveOnExit true x,q.decl.liveOnExit false x) =
+      (r.callee.frame.ok.occupied f,r.callee.frame.err.occupied f) := by
+  rw [h.2 x arg,key]
+  change ((r.callee.frame.formals.find? fun g => g.name == f.name).map _).getD _ = _
+  cases found : r.callee.frame.formals.find? (fun g => g.name == f.name) with
+  | none => simpa using List.find?_eq_none.mp found f inside
+  | some g =>
+    cases unique g (List.mem_of_find?_eq_some found) (eq_of_beq (List.find?_some (p := fun g : Source.Formal => g.name == f.name) found))
+    rfl
 
 /-- The byte writer is checked against its independently read opening, write,
     and close (or the next editor). Every operand is retained on either exit. -/

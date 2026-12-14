@@ -256,7 +256,7 @@ private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
 
 /-- Open source groups, align a forwarding range, then bind labels and
     input defaults against the same ordered formals. -/
-def suppliedFrame (site : Token) (args : List FrameActual) (c : Callable)
+private def bindFrame (site : Token) (args : List FrameActual) (c : Callable)
     (views : Callables.InputViews) : Compile (List FrameActual) := do
   let fields := c.frame.entry
   let args ← if args.any FrameActual.sourceRange then do
@@ -277,6 +277,26 @@ def suppliedFrame (site : Token) (args : List FrameActual) (c : Callable)
       args FrameActual.named? FrameActual.input (inputLabel (inputLabels roles)) with
   | .ok bound => return bound
   | .error why => problem site why
+
+/-- A complete grant cut has no storage positions. Bind the remaining
+    operands by the usual name and range rules, preserving both orders. -/
+def suppliedFrame (site : Token) (args : List FrameActual) (layout : CallLayout)
+    (views : Callables.InputViews) : Compile (List FrameActual) := do
+  let c := layout.callee
+  if layout.slots?.isNone then
+    let (cut,places) := args.partition fun a =>
+      match a.value with | .place n => Source.hasMarker n '@' | _ => false
+    if !cut.isEmpty then
+      let entry := c.storageRoles
+      if cut.length + entry.length == c.frame.entry.length then
+        let bound ← bindFrame site places {c with frame := {c.frame with entry}} views
+        return order c.frame.entry cut bound
+  bindFrame site args c views
+where
+  order : List Source.Field → List FrameActual → List FrameActual → List FrameActual
+    | .capability _ :: fs, x::xs, ys => x :: order fs xs ys
+    | _ :: fs, xs, y::ys => y :: order fs xs ys
+    | _, xs, ys => ys ++ xs
 
 /-- Permissions follow ordered source paths. An unnamed computation
     can only be selected by its frame position. -/

@@ -341,7 +341,7 @@ def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Un
       let some key := p.places.lookup f.name | throw "expected a result place"
       if ← needsPlace key then return Destination.binding key true
       return Destination.place (← name key)
-    discard <| p.callee.resident p.inputs (some dest) none (some edge)
+    discard <| p.callee.resident p.inputs (some dest) none (some edge) (some p.outputs)
   else issueFrame p.callee site p.inputs edge (some p.outputs) (← liftM (op.policy.opcode op.operands))
 
 end Vive.Compiler.Correspondence.Framed

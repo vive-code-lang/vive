@@ -112,6 +112,9 @@ def captureMode (c : Callable) (f : Source.Formal) :=
   | .frame => CallMode.edit
   | other => other
 
+/-- A grant has no storage position. A named frame has one until expansion. -/
+def storageRoles (c : Callable) := c.frame.entry.filter fun f => !(f matches .capability _)
+
 def inputs (c : Callable) := c.frame.entry.filterMap fun
   | .slot f => if f.live then some f else none
   | _ => none
@@ -154,24 +157,36 @@ def failureResults (c : Callable) := c.results false
 /-- A projected window and the call can share a refusal edge when
     the callee keeps the caller's entry mask. -/
 def retainsOnRefusal (c : Callable) : Bool :=
-  c.frame.logical.elim (c.frame.err.inheritEntry && c.frame.err.fields.isEmpty) fun m =>
-    if m.consumed.names.isEmpty then m.failure.isEmpty else
-      let restored := Std.HashSet.ofList m.failure
-      m.consumed.names.length == restored.size && m.consumed.names.all restored.contains
+  let e := c.frame.err
+  if e.inheritEntry then e.fields.isEmpty else
+    e.withLive fun returned => c.frame.entry.all fun
+      | .slot f => returned f == f.live
+      | other => e.fields.contains other.entryToken
 
-/-- An invalid selection cannot supply a fresh value. It can dispose
-    taken inputs or return them at the same positions. -/
+/-- A worker keeps its private resident and bound slots. A forwarded
+    argument follows the callee’s two masks, including detached inputs. -/
+def forwarded (c : Callable) : Analysis.NameIndex (Option (Bool × Bool)) :=
+  let fields := Analysis.NameIndex.first Source.Formal.name c.frame.formals
+  c.frame.ok.withLive fun yes => c.frame.err.withLive fun no =>
+    ⟨fun name => (fields.get name).map fun f => (yes f,no f)⟩
+
+/-- An invalid selection cannot supply a fresh value. -/
 def preflightRefusal (c : Callable) : Bool :=
-  c.frame.logical.any fun m =>
-    m.failure.all m.consumed.contains
+  c.frame.err.fields.isEmpty || c.frame.err.withLive fun no =>
+    c.frame.formals.all fun f => f.live || !no f
 
-def editorExit (c : Callable) (inputs : List Source.Formal) (ok := true) : Source.Exit :=
-  let logical := c.frame.logical.get!
-  let results := if ok then logical.success else logical.failure
-  if !ok && c.retainsOnRefusal then ⟨true,[]⟩
-  else if logical.consumed.names.isEmpty then ⟨true,results⟩ else
-    let kept := inputs.filterMap fun f => if f.live && !logical.consumed.contains f.name then some f.name else none
-    ⟨false,kept ++ results⟩
+def editorExits (c : Callable) (inputs : List Source.Formal) : Source.Exit × Source.Exit :=
+  let ok := c.frame.ok
+  let err := c.frame.err
+  if ok.inheritEntry && err.inheritEntry then (ok,err) else
+  let mask := c.forwarded
+  let exit_ := fun (e : Source.Exit) (outcome : Bool × Bool → Bool) =>
+    if e.inheritEntry then e else
+      let places := inputs.filterMap fun f =>
+        if (mask.get f.name).elim f.live outcome then some f.name else none
+      let markers := e.fields.filter fun t => Source.hasMarker t '%' || Source.hasMarker t '@'
+      { e with fields := places ++ markers }
+  (exit_ ok Prod.fst,exit_ err Prod.snd)
 
 @[specialize] def mapTypesM {m : Type → Type} [Monad m] (c : Callable) (typeOf : String → m String) : m Callable := do
   let entry ← c.frame.entry.mapM fun

@@ -27,14 +27,15 @@ pub fn caller(n:word):word
     def test_edit_after_protocol_cut_needs_a_writable_place(self):
         inputs = "edit count:word, view step:word"
         for row in ("@txn:fresh, " + inputs, inputs + ", @txn:fresh"):
-            self.source.write_text(f"""import std.transaction
+            for call in ("edit.call(write, rows, 0, @txn:left, 1, 2)", "invoke write(edit rows[0], @txn:left, 1, 2)"):
+                self.source.write_text(f"""import std.transaction
 proc write(edit cell:word, {row}) ok(=) err(=)
   count = step
 pub proc caller(@txn:fresh) ok(=) err(=)
   rows:word[1] := ..0
-  edit.call(write, rows, 0, @txn:left, 1, 2)?
+  {call}?
 """)
-            self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
+                self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
 
     def test_storage_group_width_preserves_edit_permissions(self):
         for fields, actuals in (("%Pair", "x, y"), ("view x y:word", "%Pair")):
@@ -317,10 +318,80 @@ pub proc caller(@txn:fresh) ok(@txn:fresh) err(@txn:fresh)
   rows:word[1] := ..0
   edit.call(write, rows, 0, @txn:left)?
 '''
-        self.source.write_text(source)
-        self.check_framed("sourceProgram")
-        self.source.write_text(source.replace("@txn:left", "@txn:right"))
-        self.assert_rejected([VIVE, "check", self.source], "does not supply the declared protocol state")
+        indexed = source.replace("edit.call(write, rows, 0,", "invoke write(edit rows[0],")
+        for program in (source, indexed):
+            self.source.write_text(program)
+            self.check_framed("sourceProgram")
+            self.source.write_text(program.replace("@txn:left", "@txn:right"))
+            self.assert_rejected([VIVE, "check", self.source], "does not supply the declared protocol state")
+
+    def test_indexed_refusal_consumes_an_offer(self):
+        for header, offer in [
+            ("fn write(edit cell:u8, view flag:word, take token:owner) -> token, out:u8", "move token"),
+            ("proc write(edit cell:u8, view flag:word, token:owner, out) ok(=,out:u8) err(cell,flag)", "token"),
+            ("frame Offer token:owner\n"
+             "proc write(edit cell:u8, view flag:word, %Offer, out) ok(=,out:u8) err(cell,flag,%Offer.empty)", "%Offer"),
+        ]:
+            fn = self.export(f"""{header}
+  cell = 3
+  if flag != 0
+    drop token
+    fail
+  out = 42
+
+pub fn caller(i n:word):word
+  rows:u8[1] := ..0
+  let token:owner
+  owner.from token 6 ?
+  using on fail token
+    on fail
+      drop token
+      return 99
+    if try invoke write(edit rows[i], n, {offer}, out)
+      drop token
+      return word(out)
+  return word(rows[0])
+""", [WORD, WORD])
+            assert [observe(fn, i, n)[0] for i, n in [(0, 0), (0, 1), (1, 0)]] == [42, 3, 99]
+            self.check_framed("sourceResidentEdit", "sourceOwnership")
+
+    def test_leading_grant_keeps_storage_positions(self):
+        self.source.write_text("""import std.channel
+proc write(@tx, edit cell:word, out?:word) ok(=,out) err(=)
+  cell = 42
+  out = cell
+proc put(@tx, edit part:mutslice<word>, view n:word) ok(=) err(=)
+  part[0] = n
+pub proc caller(@tx, edit values:buffer<word>) ok(=) err(=)
+  rows:word[1] := ..0
+  n := write(edit rows[0])?
+  invoke put(edit values[..], .., @tx)?
+""")
+        self.check_framed("sourceResidentEdit", "sourceSlicePair", "sourceProgram")
+
+    def test_imported_group_crosses_indexed_edits_and_a_child_window(self):
+        (self.work / "ops.vive").write_text('''pub frame G hidden:owner resident:word
+  expose resident
+pub proc put(%G, edit target:u8)
+  target = u8(resident)?
+  resident +%= 1
+pub proc mark(edit part:mutslice<word>, %G)
+  part[0] = resident
+''')
+        self.source.write_text('''import "ops.vive" (G as Inputs, put, mark)
+record Pair a:u8 b:u8 derive copy forget
+pub proc caller(%Inputs, total?:word) ok(=,total) err(=)
+  rows:Pair[1] := ..0
+  invoke put(%Inputs, edit rows[0].a)?
+  invoke put(%Inputs, edit rows[0].b)?
+  using counts:buffer<word> := ..0
+  buffer.reserve counts 1 ?
+  seed := 0
+  buffer.put counts seed ?
+  invoke mark(edit counts[..], %Inputs)?
+  total = word(rows[0].a) +% word(rows[0].b) +% counts[0]
+''')
+        self.check_framed("sourceResidentEdit", "sourceOwnership", "sourceProgram")
 
     def test_missing_resident_settles_consumed_owners(self):
         fn = self.export("""pub fn caller(k:word):word
@@ -645,9 +716,9 @@ pub fn caller(edit `out-bytes`:mutbytes, k:word) -> value:word
 
     def test_quoted_index_and_field_in_place_groups(self):
         fn = self.export("""record Cell view:word derive copy forget
-fn bump(edit left right:word)
+fn bump(edit left `else`:word)
   left +%= 2
-  right +%= 3
+  `else` +%= 3
 fn digits(a b:word):word => a *% 10 +% b
 pub fn caller(n:word) -> first second total:word
   cells:Cell[2] := ..0

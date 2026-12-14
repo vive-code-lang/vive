@@ -887,7 +887,7 @@ pub fn probe(cell index:word) -> seen value:word
     err => return table[0].hits, 0
 ```
 
-`probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` because hits changed before refusal. A vacant slot takes `on fail` and gives `0,0`. Failed selection keeps named offers with the caller.
+Indexed edits admit masked procedures without fresh refusal outputs. `probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` after editing hits. Failed selection keeps named offers and takes `on fail` (`0,0`).
 
 | Primitive | Effect on success |
 | --- | --- |

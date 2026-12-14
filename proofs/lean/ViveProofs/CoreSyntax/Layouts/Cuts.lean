@@ -45,7 +45,7 @@ def Joined (fs : Scope) (ns : Option String) (op : String) (args out : List Stri
         left :: (xs ++ "|" :: right :: ys) = out
     | _ => args = out
   | _,_ =>
-    match Vive.Source.Targets.handlerVerbs.lookup op with
+    match Vive.Source.Targets.storageHandler? op with
     | none => args = out
     | some handler =>
       let n := 3 + handler.extraBounds

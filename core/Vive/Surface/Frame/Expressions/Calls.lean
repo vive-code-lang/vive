@@ -163,13 +163,13 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
       if state.contains src && src.toNat?.isNone then captureWord t.toSite src else pure src
     return ← handlerCall t.toSite op target actuals.head! (cuts ++ state) (childReads op callee)
   if !callee.preflightRefusal || (← get).localCalls.contains t.text then
-    problem t "indexed edits require a logical procedure with no fresh outputs on refusal"
+    problem t "indexed edits require a module-level procedure with no fresh outputs on refusal"
   let some plan := ResidentCall.layout? inputs.rows inputs.windows callee actuals
     | problem t "expected a selected resident"
   let mut target? := none
   for frame in plan.inner do target? := some (← ResidentFrame.worker frame t callee target?)
   let target ← ResidentFrame.worker plan.outer t callee target?
-  handlerCall t.toSite "edit.call" target plan.receiver.store (plan.receiver.index :: plan.state)
+  handlerCall t.toSite "edit.call" target plan.receiver.store (plan.receiver.index :: plan.state) plan.outer.reads
 
 private def inferResultStorage (residents : Residents) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) (complete := false) : Compile Callable := do
@@ -206,7 +206,7 @@ private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
   let width := windowCount parent "" count true
   let stride := (← cellFormat? (← fieldType? root)).elim 1 (·.layout.bytes)
   let (from_,n,next) ← windowBounds eval first width later saved stride
-  return ({inputs with rows,windows := inputs.windows.add c f.name from_ n},next)
+  return ({inputs with rows,windows := inputs.windows.add f.name from_ n},next)
 
 private def inputOperand (a : Expr) : Expr × String :=
   match a with
@@ -740,7 +740,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
       problem target "call modes, named and computed operands require a visible signature"
     return (written,none)
   let views := (← get).inputViews
-  let supplied ← suppliedFrame target written layout.callee views
+  let supplied ← suppliedFrame target written layout views
   let st ← get
   unless st.calls.bodySites.isEmpty do
     let (fields,places) := layout.individuals 0 supplied
@@ -766,14 +766,14 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
   let fields := c.frame.entry
   let projections ← args.filterMapM fun a => operandProjection? target a.value
   let separate := cuts?.isNone && ((← peek).text != "?" || !c.retainsOnRefusal)
-  let single := (args.head?.any fun a => a.value matches .window ..) &&
-    (fields.head?.bind fun | .slot f => f.type | _ => none).any (← get).inputViews.child
-  let snapshot := cuts?.isSome && fields.any (fun | .slot f => f.byValue | _ => false)
-  let capture := single || snapshot || !projections.isEmpty || args.any fun a => match a.value with
-    | .place _ => false
-    | .window .. => cuts?.isSome || separate || a.value.edits != 0
-    | .resident .. => true
+  let child := (← get).inputViews.child
+  let mut capture := !projections.isEmpty
   for a in args, field in fields do
+    if let .slot f := field then
+      capture := capture || match a.value with
+        | .place _ => cuts?.isSome && f.byValue
+        | .window .. => cuts?.isSome || separate || a.value.edits != 0 || f.type.any child
+        | .resident .. => true
     if let some mark := a.mode? then
       let .slot f := field | problem mark "write a mode on an individual place"
       unless mark.text == (c.mode f).argument do
@@ -823,7 +823,8 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
       -- supplies the place. It has no slot in the caller.
       let places ← (c.frame.entry.zip actuals).mapM fun (f, x) =>
         if p.residents.rows.any (fun row => (row.paths.lookup (frameKey f)).isSome) then pure x else resolveArgument x
-      p.residents.operation target layout places
+      let cut := Source.Call.parse ("with" :: places)
+      pure ((← p.residents.operation target layout cut.operands.get!) ++ cut.grants)
     if p.owners.isEmpty then return .single site words
     let enclosing := (← get).closing.drop p.owners.size
     entered enclosing p.owners (Std.HashSet.ofList (c.failureResults.map (·.name)))

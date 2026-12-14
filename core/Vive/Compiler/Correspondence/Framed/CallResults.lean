@@ -255,14 +255,31 @@ def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) (child : Opti
     (site,.finish true),(site,.label refused),(site,.finish false)]}
 
 private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) : Read String := do
-  let child ← inner?.mapM fun target => do
+  let nested (r : EditCall.Relay) : Read (Option EditCall.Plan) := inner?.mapM fun target => do
     let owner :: index :: state := r.layout.arguments | throw "missing nested edit operands"
     liftM (relayPlan r.written.toSite target owner index state "(child edit)")
+  let child ← nested r
   let words := (r.command child .propagate).instruction.words
   let suffix := "call_" ++ toString (← get).helperCount
   let moduleKey? := Surface.Frame.callEditorKey? (← read).calls r.target r.layout.element r.layout.arguments r.layout.whole
   let (w,created) ← internAs .exchange suffix (r.layout.identity words) moduleKey?
   if created then
+    -- Key the worker by its written markers, then read the members
+    -- in the lexical scope of the generated worker.
+    let (r,child) ← if Frontend.Layouts.grouped r.callee.frame then do
+        let ctx ← read
+        let frames ← liftM (Frontend.Layouts.frames ctx.source.layouts)
+        let file := ctx.source.declaration.header.file.getD ""
+        let names := Std.HashMap.ofList (Frame.frameNamesAt ctx.source.layouts file)
+        let expand := fun (sig : Vive.Source.Signature) =>
+          Frontend.Layouts.groups frames file ⟨w.declaration,sig.bindFrames names,false⟩
+        let (callee,_) ← liftM (expand r.callee.frame)
+        let (worker,file?) ← liftM (expand r.signature)
+        let arguments ← liftM (Frontend.Layouts.bindArguments {layouts := frames,names} file? r.layout.arguments)
+        let expanded := {r with callee := {r.callee with frame := callee.frame},
+                                layout := {r.layout with slots := worker.frame.formals,arguments}}
+        pure (expanded,← nested expanded)
+      else pure (r,child)
     modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath child)}
   return w.target
 
@@ -296,13 +313,18 @@ def captureWord (site : Site) (src : String) (reuse? : Option Nat := none) : Rea
   return dst
 
 def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String) (edge : Option Core.Check.Continuation) :
+    (expected : Option String) (edge : Option Core.Check.Continuation) (outputs? : Option Bindings := none) :
     Read (Arguments × CallFrame × EditCall.Plan) := do
   let declared := (← get).newlyDeclared
   let separate := edge.any (fun route => !(route matches .propagate)) || !callee.signature.retainsOnRefusal
-  let args := (← callee.evaluate given true (resultHints dest expected) separate).val
+  let args := (← callee.evaluate given true (resultHints dest expected) separate (complete := outputs?.isSome)).val
   let ctx ← read
   let site := callee.written.toSite
+  let grants := (outputs?.getD []).filterMap fun (_,arg) => if arg.startsWith "@" then some arg else none
+  let operands := fun (frame : CallFrame) (windows : Bindings) (skip : Nat) =>
+    (frame.signature.storageRoles.drop skip).map fun
+      | .slot f => (windows.lookup f.name).getD (frame.slot f)
+      | other => (outputs?.bind (·.lookup other.entryToken)).getD other.entryToken
   if let some child := args.child? then
     let (verb,arity,coordinates) := child.layout
     let children := callee.signature.inputs.take arity
@@ -311,14 +333,14 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let hints := hint.toList.flatMap fun elem => children.map fun f => (f.name,"mutslice<" ++ elem ++ ">")
     let frame ← CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
     let windows := (args.inputs.drop arity).filterMap fun x => x.bounds?.map (x.formal,·)
-    let state := (frame.signature.frame.formals.drop arity).map fun f => (windows.lookup f.name).getD (frame.slot f)
+    let state := operands frame windows arity
     let captures := (ctx.localCalls[callee.target.text]?.map (·.actuals)).getD []
     for (place,mode) in captures do request place mode
     let state := state ++ captures.map Prod.fst
     let cuts ← coordinates.mapM fun src =>
       if state.contains src && src.toNat?.isNone then captureWord site src else pure src
     let key ← checkpoint site
-    let plan ← liftM (relayPlan site (frame.signature.applied (callee.symbol ctx)) first.actual cuts.head! (cuts.tail ++ state) key (verb := verb))
+    let plan ← liftM (relayPlan site (frame.signature.applied (callee.symbol ctx)) first.actual cuts.head! (cuts.tail ++ state ++ grants) key (verb := verb))
     return (args,frame,plan)
   let paths := EditCall.paths args
   let selections := EditCall.selections args
@@ -327,7 +349,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   | some (field,path) =>
     let ctx ← read
     let owner := args.scope.names.place path.parent.receiver
-    let cuts := EditCall.windows args callee.signature
+    let cuts := EditCall.windows args
     let hints ← selections.mapM fun (key,_) => do
       let some (element,fields) := args.residents.findSome? (fun r => (r.paths.lookup key).map (r.elem,·))
         | throw "missing resident field"
@@ -339,7 +361,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
         c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) &&
         !ctx.localCalls.contains callee.target.text do throw "unsupported resident call frame"
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
-    let actuals := c.frame.formals.map fun f => (ranges.lookup f.name).getD (frame.slot f)
+    let actuals := operands frame ranges 0
     let some layout := Surface.Frame.ResidentCall.layout? args.residents cuts c actuals
       | throw "missing resident call layout"
     let relay := fun columns => EditCall.Relay.mk callee.written (c.applied callee.target.text) c args columns
@@ -350,7 +372,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let slot := (args.row.lookup field).get!
     let at_ ← checkpoint site
     let plan ← if edit : EditCall.EditedRow args owner slot then
-        liftM (relayPlan site target owner slot layout.state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
+        liftM (relayPlan site target owner slot (layout.state ++ grants) at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
       else throw "no edit of the first resident"
     return (args,frame,plan)
 
@@ -372,11 +394,12 @@ def EditCall.Plan.grant (plan : EditCall.Plan) (callee : Callable) (edge : Core.
   | "#window" => pair .window
   | "split.call" => pair .split
   | "ranges.call" => pair .ranges
-  | _ => plan.dispatch edge none
+  | _ => plan.dispatch edge none (fun i => plan.relay?.any fun r => r.val.layout.reads i)
 
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
-  let (args,frame,plan) ← callee.prepareResident given dest expected edge
+    (expected : Option String) (edge : Option Core.Check.Continuation := none)
+    (outputs? : Option Bindings := none) : Read (List String) := do
+  let (args,frame,plan) ← callee.prepareResident given dest expected edge outputs?
   if let some direct := edge then
     args.dispatch plan.site direct (plan.grant frame.signature)
     return []

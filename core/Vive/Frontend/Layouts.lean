@@ -59,7 +59,7 @@ def bindInputs (frames : Scope) (file? : Option String) (op : String)
     let "|" :: right :: args := suffix | return words
     return left :: ((← bindArguments frames file? inputs) ++ "|" :: right :: (← untilArrow args))
   | _, _ =>
-    match Source.Targets.handlerVerbs.lookup op with
+    match Source.Targets.storageHandler? op with
     | none => return words
     | some handler =>
       let n := 3 + handler.extraBounds

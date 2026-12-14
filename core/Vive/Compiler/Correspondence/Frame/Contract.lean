@@ -134,20 +134,24 @@ def Source.ports (s : Source) : Result (List Port) := do
   if let some projection := s.slice? then
     let d := projection.specialize s.inst
     return d.args.map (Port.ofSlot d)
-  let sig := if !s.signature.protectedSlots.isEmpty then s.signature.relabel Vive.SourceSlots.operandName else s.signature
+  -- A lifted editor inherits lexical layouts and retains its written frame.
+  let sig ← if s.signature.entry.any (· matches .group _) then do
+      if s.layouts.isEmpty then throw "missing frame layout"
+      let decl ← s.expand (s.declaration.header.file.getD "") #[]
+      let some p := decl.procedure | throw "missing frame layout"
+      pure p.frame
+    else pure s.signature
+  let sig := if sig.protectedSlots.isEmpty then sig else sig.relabel Vive.SourceSlots.operandName
   let formals := sig.formals
-  if sig.entry.any (· matches .group _) then throw "missing frame layout"
   let names := formals.map (·.name)
-  let retains := fun (f : Vive.Source.Formal) (e : Vive.Source.Exit) =>
-    f.byValue || (e.inheritEntry && f.live) || e.fields.any fun field =>
-      (field.splitOn ":").head? == some f.name && !(field.endsWith ":vacant")
   let decl := {s with inst := []}
   let args ← sig.withTypes fun typeOf => formals.mapM fun f => decl.slot f.name ((typeOf f).getD "word") f.live
   let args := Frontend.Header.resultOrigins sig args
   let sub := s.params.zip s.inst
-  return formals.zipWith (fun f a =>
-    ⟨f.name,a.ty.subst sub,f.live,retains f sig.ok,retains f sig.err,f.byValue,a.origins,
-      a.exactRoot?.bind (fun n => names.idxOf? n),f.brand⟩) args
+  return sig.ok.withLive fun yes => sig.err.withLive fun no =>
+    formals.zipWith (fun f a =>
+      ⟨f.name,a.ty.subst sub,f.live,yes f,no f,f.byValue,a.origins,
+        a.exactRoot?.bind (fun n => names.idxOf? n),f.brand⟩) args
 
 structure Contract (s : Source) (q : CheckedProc) where
   authored : List Port

@@ -91,12 +91,12 @@ def Relay.at (r : Relay) (root pos : String) : Prop :=
   ∃ entry, (selections r.inputs).head? = some entry ∧
     SelectedRow r.inputs root pos entry ∧ EditedRow r.inputs root pos
 
-def windows (args : Arguments) (c : Surface.Frame.Callable) : Surface.Frame.ResidentWindows :=
+def windows (args : Arguments) : Surface.Frame.ResidentWindows :=
   let chosen := selections args
   args.inputs.foldl (fun w x =>
     if (chosen.lookup x.formal).isNone then w
     else match x.grant?.bind Grant.extent? with
-      | some (a,n) => w.add c x.formal a.saved n.saved
+      | some (a,n) => w.add x.formal a.saved n.saved
       | none => w) {}
 
 def Relay.signature (r : Relay) := r.layout.signature r.callee
