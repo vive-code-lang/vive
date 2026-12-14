@@ -32,8 +32,8 @@ def Captured (src : String) (body : FamilyBody) :=
 
 def Projected (src : String) (r : ExpandedRow) :=
   ∃ w : Vive.Surface.Frame.FamilyOutput.Writer, ∃ body env i out, Captured src body ∧ i < body.rows.size ∧
-    Vive.Source.projectedCollection (Vive.Surface.Frame.FamilyOutput.directive body w.mask i) ∧
-    w.project body env i (Vive.Surface.Frame.FamilyOutput.catalogEnd body i) = .ok out ∧ r ∈ out.toList
+    Vive.Surface.Frame.FamilyOutput.catalogDirective (Vive.Surface.Frame.FamilyOutput.directive body w.mask i) ∧
+    w.catalog body env i (Vive.Surface.Frame.FamilyOutput.catalogEnd body i) = .ok out ∧ r ∈ out.toList
 
 def Generated (path src : String) (r : ExpandedRow) :=
   Control r ∨

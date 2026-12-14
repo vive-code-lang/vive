@@ -112,7 +112,7 @@ inductive Walk (r : Rules) : Task → State → State → List ExpandedRow → P
       (plain : Action (r.writer.atBooks p) body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
       (yes : projected body r.writer.mask i)
-      (made : (r.writer.atBooks p).project body env i (catalogEnd body i) = .ok xs)
+      (made : (r.writer.atBooks p).catalog body env i (catalogEnd body i) = .ok xs)
       (rest : Walk r (.rows body env (catalogEnd body i) none) ⟨s.rows ++ xs,p.publish r.writer.root xs⟩ t ys) :
       Walk r (.rows body env i prev) s t (xs.toList ++ ys)
   | emit (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)

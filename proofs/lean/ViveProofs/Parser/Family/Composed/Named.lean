@@ -17,6 +17,43 @@ theorem copy_iff {body : FamilyBody} : body.expandRow path i env.values = .ok r 
 theorem Copy.origin (h : Copy path body env i r) : r.origin.file = none ∧ r.origin.number = line body i :=
   Assembly.origin (copy_iff.mpr h)
 
+def Stamped (path : String) (body : FamilyBody) (env : InstanceScope) (i : Nat) (row : ExpandedRow) :=
+  ∃ raw, Copy path body env i raw ∧ row = env.record path body.rows[i]! raw
+
+private theorem stamp_iff {body : FamilyBody} {env : InstanceScope} (i : Nat) (row : ExpandedRow) :
+    (body.expandRow path i env.values >>= fun r => pure (env.record path body.rows[i]! r)) = .ok row ↔
+      Stamped path body env i row := by
+  constructor
+  · intro read
+    obtain ⟨raw,got,done⟩ := Vive.Core.Result.bind_ok read
+    exact ⟨raw,copy_iff.mp got,(Except.ok.inj done).symm⟩
+  · rintro ⟨raw,got,rfl⟩
+    rw [copy_iff.mpr got]
+    rfl
+
+/-- Ordinary members come from the template's literal rows. The same
+    lookup reader supplies the labels at the bound declaration. -/
+theorem catalog {w : Vive.Surface.Frame.FamilyOutput.Writer} (ok : w.catalog body env i stop = .ok out) :
+    w.project body env i stop = .ok out ∨
+    ∃ header, ∃ members : Buffer, ∃ labels : Array String, Stamped w.path body env i header ∧
+      (∀ r ∈ members.toList, ∃ j, i < j ∧ j < stop ∧ Stamped w.path body env j r) ∧
+      Vive.Surface.Frame.CodeLookup.expand w.root ((#[header] ++ members).map (·.text)) 0 = .ok labels ∧
+      out.toList = (labels.toList.map fun text => w.projected body env i header ⟨text,{number := 1}⟩) ++ members.toList := by
+  unfold Vive.Surface.Frame.FamilyOutput.Writer.catalog at ok
+  split at ok <;> simp only [pure_bind,bind_pure] at ok
+  · obtain ⟨header,title,ok⟩ := Vive.Core.Result.bind_ok ok
+    obtain ⟨members,rows,ok⟩ := Vive.Core.Result.bind_ok ok
+    obtain ⟨labels,lookup,ok⟩ := Vive.Core.Result.bind_ok ok
+    cases ok
+    refine .inr ⟨header,members,labels,(stamp_iff i header).mp title,?_,Vive.Core.Result.of_mapError lookup,by simp⟩
+    obtain ⟨_,each,flow⟩ := (Output.copy_iff stamp_iff).mp rows
+    intro r hit
+    rw [flow] at hit
+    obtain ⟨k,at_⟩ := List.mem_iff_getElem?.mp hit
+    obtain ⟨bound,read⟩ := each.member at_
+    exact ⟨i+1+k,by omega,by omega,read⟩
+  · exact .inl ok
+
 def definition (f : DeclarationFamily) : FamilyBody :=
   ⟨f.firstLine-1,f.firstLine-1+f.body.size,f.indent,f.body,f.literal.forMode false,.pure f.locals.workers⟩
 

@@ -51,9 +51,23 @@ private theorem child (h : Child b first f sub) (input : Written b.rows.toList)
     exact indexedRows valid
 
 private theorem catalog {w : Vive.Surface.Frame.FamilyOutput.Writer} {body : Vive.Surface.Frame.FamilyBody}
-    (ok : w.project body env i stop = .ok out) (clean : Written body.rows.toList)
+    (ok : w.catalog body env i stop = .ok out) (clean : Written body.rows.toList)
     (scope : Environment env.values) (books : Projection.Books w.codes) : OutputRows out.toList := by
-  obtain ⟨title,read,_,_,_,plan,eq⟩ := Parser.Family.Projection.nested ok
+  rcases Composed.catalog ok with generated | ⟨title,members,labels,header,read,issued,output⟩
+  rotate_left
+  · have stamp (j : Nat) (r : ExpandedRow) (got : Composed.Stamped w.path body env j r) : Single r.text := by
+      obtain ⟨raw,row,rfl⟩ := got
+      change Single raw.text
+      exact substituted row (clean.at_ j) (by decide : Single "") scope.scoped_
+    have written := lookup (Lookup.expand_iff.mp issued) (Projection.lookupHeader (stamp i title header))
+    rw [output]
+    intro x hit
+    rcases List.mem_append.mp hit with label | row
+    · obtain ⟨s,member,rfl⟩ := List.mem_map.mp label
+      exact written s member
+    · obtain ⟨j,_,_,copied⟩ := read x row
+      exact stamp j x copied
+  obtain ⟨title,read,_,_,_,plan,eq⟩ := Parser.Family.Projection.nested generated
   have text := substituted (Composed.copy_iff.mp read) (clean.at_ i) (by decide : Single "") scope.scoped_
   have rows : Written (Parser.Family.Projection.sourceRows body i stop title.text).toList := by
     intro s hit

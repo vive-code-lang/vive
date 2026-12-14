@@ -4,8 +4,16 @@ import Vive.Surface.Frame.Family.Invocation
 import Vive.Surface.Frame.Family.Projection
 import Vive.Analysis.ResultOrder
 
-namespace Vive.Surface.Frame.FamilyOutput
+namespace Vive.Surface.Frame
+
+def hasCodeLookup (line : Substring) : Bool :=
+  Source.codesHead line &&
+    ((Source.codeParts (Source.catalogWords line)).1.drop 2).contains "lookup"
+
+namespace FamilyOutput
 open scoped Vive.Analysis.ResultOrder
+
+def catalogDirective (row : Substring) := Source.projectedCollection row || hasCodeLookup row
 
 def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
   if mask (body.first+i+1) || body.literal.val.operands.contains i then "".toSubstring else (body.rows[i]!).toSubstring.drop body.indent
@@ -16,7 +24,7 @@ def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
 @[inline] def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) : Bool := Id.run do
   for i in [:body.rows.size] do
     let row := directive body mask i
-    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row || Source.projectedCollection row ||
+    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row || catalogDirective row ||
         (FamilyAssembly.leafEnd? body.rows i row).isSome then return true
   return false
 
@@ -122,6 +130,20 @@ def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i sto
   let group ← CodeProjection.expand w.root lines 0 #[] {groups := w.codes} w.templates scope shift
   return group.rows.map (w.projected body env i header)
 
+/-- Render an ordinary lookup's literal vocabulary in its enclosing
+    bindings. Only the heading emits the lookup program. -/
+def Writer.catalog (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) : Except String Buffer := do
+  unless hasCodeLookup (directive body w.mask i) do return ← w.project body env i stop
+  let render := fun j => do
+    let row ← body.expandRow w.path j env.values
+    return env.record w.path body.rows[j]! row
+  let header ← render i
+  let members ← copy render (i+1) (stop-(i+1)) #[]
+  let source := #[header] ++ members
+  let siteOf := fun n => source[n-1]?.map (·.origin)
+  let labels ← (CodeLookup.expand w.root (source.map (·.text)) 0).mapError (LocatedMessage.locate siteOf (some w.root))
+  return (labels.map fun text => w.projected body env i header ⟨text,{number := 1}⟩) ++ members
+
 def Writer.assembly (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) :=
   FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env
 
@@ -148,7 +170,7 @@ def State.start (codes : Codes) : State :=
 @[inline] def State.push (s : State) (r : ExpandedRow) := s.boundary (·.push r)
 
 def State.read (s : State) (path : String) (head : Substring) (view : BodyView) (i : Nat) :=
-  if s.books.stop < s.rows.size && (FamilyDirective.control head && (view.header i).readsBooks || Source.projectedCollection head ||
+  if s.books.stop < s.rows.size && (FamilyDirective.control head && (view.header i).readsBooks || catalogDirective head ||
       FamilyDirective.applies head || Source.RowHead.begins head ["asm"]) then
     s.books.advance path s.rows
   else .ok s.books
@@ -185,9 +207,9 @@ mutual
         let rows ← FamilyAssembly.render (scope.assembly body env i stop) ""
         selectionRows w body view env stop {out with rows := rows.foldl Array.push out.rows} none
       | none =>
-        if Source.projectedCollection head then
+        if catalogDirective head then
           let stop := catalogEnd body i
-          let rows ← scope.project body env i stop
+          let rows ← scope.catalog body env i stop
           selectionRows w body view env stop ⟨out.rows ++ rows,books.publish w.root rows⟩ none
         else
           let next ← w.put scope.codes head body env i out.rows
@@ -249,4 +271,5 @@ def instances (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat �
   let final ← selections writer b parent (.start codes)
   return out ++ final.rows
 
-end Vive.Surface.Frame.FamilyOutput
+end FamilyOutput
+end Vive.Surface.Frame

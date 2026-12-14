@@ -54,7 +54,7 @@ private theorem binds (books : Books codes) : Binds Environment codes path := by
     | binding key value => exact many (xs:= [(key,value)]) ok (List.forall_mem_cons.mpr ⟨valid,by simp⟩)
     | rows _ _ => exact fun vs hit => selectedColumns _ (valid vs hit) ok
 
-private theorem lookupHeader {first : ExpandedRow} {body : Array ExpandedRow} (clean : Single first.text) :
+theorem lookupHeader {first : ExpandedRow} {body : Array ExpandedRow} (clean : Single first.text) :
     Written (Lookup.block path ((#[first] ++ body).map (·.text)) 0).header.words := by
   have front (x : String) (xs : Array String) : (#[x] ++ xs)[0]! = x := by
     rw [getElem!_pos _ _ (by simp; omega),Array.getElem_append_left (by simp)]; rfl

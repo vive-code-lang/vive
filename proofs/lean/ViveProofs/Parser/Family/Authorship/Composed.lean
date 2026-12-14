@@ -33,14 +33,6 @@ theorem Captured.nested (h : Captured text body) (child : Child body first f b) 
   have loc : body.first + (b.body.first-body.first+j) + 1 = b.body.first+j+1 := by omega
   exact ⟨raw,loc ▸ pos,by rw [eq,Body.visible_length,len]⟩
 
-theorem Captured.copy (h : Captured text body) (live : i < body.rows.size) (copy : Composed.Copy path body env i r) :
-    Output.Located text body.rows[i] (body.slot i env.values) r := by
-  have eq := Assembly.expandLine_iff.mpr copy
-  rw [getElem!_pos body.rows i live] at eq
-  obtain ⟨segs,_,map⟩ := (Assembly.rendered_iff.mp eq).mapping
-  obtain ⟨raw,pos,width⟩ := h _ live
-  exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map⟩
-
 def template : Task → FamilyBody
   | .copies b .. => b.body
   | .rows body .. | .group body .. => body
@@ -115,12 +107,7 @@ theorem repeated (h : Composed.Expanded codes path fs u n rows) (defs : Scope te
     refine trace walk at_ (templateSource origin) ?_ (fun _ => ⟨_,home,site⟩)
     rintro _ body env i _ xs capture live ⟨r,copy,rfl⟩ x hit
     rw [List.mem_singleton.mp hit]
-    obtain ⟨raw,ps,pos,len,no,_,map⟩ := capture.copy live copy
-    let out := env.record u.family.file body.rows[i]! r
-    have stamped : Output.Located src body.rows[i]
-        {number:=line body i, file:=some u.family.file, fragment:=out.origin.fragment} out :=
-      ⟨raw,ps,pos,len,no,rfl,⟨rfl,map.source,map.output,map.column⟩⟩
-    exact located stamped (Nat.zero_lt_succ _) rfl at_
+    exact capture.stamped live ⟨r,copy,rfl⟩ at_
   exact ((beginFamily home site _).append center).append (dedent home site)
 
 theorem composed (h : Composed.Plan codes path fs mask b rows) (parent : Body lines i b.body)

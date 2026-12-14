@@ -152,6 +152,22 @@ pub fn report():word => rankA_data()? * 10 + rankB_tail()?
 """
         self.assertEqual(report(source, []), 1)
 
+    def test_generated_lookups_keep_their_declaring_catalog(self):
+        provider = """codes Prices = Entry=7
+pub family Make(k)
+  pub codes Tag{k} lookup read{k} by label columns label:bytes fee:u8<Prices>=Entry
+    One "one"
+    Two "two"
+"""
+        source = """import firm (Make)
+codes Prices = Entry=31
+static for k in [A B]
+  instantiate Make(k)
+  codes Flag{k} lookup flag{k} = Cold Hot=7
+pub fn report():word => readA("two")? + 10 * flagB("Hot")? + 100 * TagB::Two.fee
+"""
+        self.assertEqual(report(source, [], files={"firm.vive": provider}), 771)
+
     def test_later_aliases_keep_field_order_through_erased_parameters(self):
         source = """static for key x y in [A left right, B right left]
   record Row{key}<T> {x}:T {y}:word derive copy forget

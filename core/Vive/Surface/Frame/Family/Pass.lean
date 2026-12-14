@@ -7,10 +7,6 @@ import Vive.Surface.Frame.Family.Instances
     in the resulting rows once all definitions are in scope. -/
 namespace Vive.Surface.Frame
 
-def hasCodeLookup (line : Substring) : Bool :=
-  Source.codesHead line &&
-    ((Source.codeParts (Source.catalogWords line)).1.drop 2).contains "lookup"
-
 namespace FamilyPass
 open scoped Vive.Analysis.ResultOrder
 open FamilyOutput (Buffer)

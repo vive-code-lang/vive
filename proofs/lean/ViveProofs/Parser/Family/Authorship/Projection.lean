@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Authorship.Template
+import ViveProofs.Parser.Family.Composed.Named
 
 /-! Projection locates synthesized headers and terminators at
     their source requests. Entries retain their complete maps. -/
@@ -76,10 +77,38 @@ theorem projected (plan : Projection.Expansion path lines pos prev fs books inde
   · exact .inr (.inr (.inr ⟨clear,.inl ⟨lines,pos,prev,fs,books,index,stop,ys,read,plan,mem⟩⟩))
   · exact .inl (remap mapped len rfl rfl)
 
-theorem catalog {w : Writer} {body : FamilyBody} (live : i < body.rows.size) (yes : Vive.Source.projectedCollection (directive body w.mask i))
-    (ok : w.project body env i (catalogEnd body i) = .ok out)
+theorem Captured.copy {body : FamilyBody} (h : Captured text body) (live : i < body.rows.size) (copy : Composed.Copy path body env i r) :
+    Output.Located text body.rows[i] (body.slot i env.values) r := by
+  have eq := Assembly.expandLine_iff.mpr copy
+  rw [getElem!_pos body.rows i live] at eq
+  obtain ⟨segs,_,map⟩ := (Assembly.rendered_iff.mp eq).mapping
+  obtain ⟨raw,pos,width⟩ := h _ live
+  exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map⟩
+
+theorem Captured.stamped {body : FamilyBody} (src : Captured text body) (live : i < body.rows.size)
+    (copy : Composed.Stamped file body env i x) (home : (file,text) ∈ texts) : Original texts path x := by
+  obtain ⟨r,read,rfl⟩ := copy
+  obtain ⟨raw,ps,pos,len,no,_,map⟩ := src.copy live read
+  let out := env.record file body.rows[i]! r
+  have stamped : Output.Located text body.rows[i]
+      {number:=Composed.line body i, file:=some file, fragment:=out.origin.fragment} out :=
+    ⟨raw,ps,pos,len,no,rfl,⟨rfl,map.source,map.output,map.column⟩⟩
+  exact located stamped (Nat.zero_lt_succ _) rfl home
+
+theorem catalog {w : Writer} {body : FamilyBody} (live : i < body.rows.size) (yes : Vive.Surface.Frame.FamilyOutput.catalogDirective (directive body w.mask i))
+    (ok : w.catalog body env i (catalogEnd body i) = .ok out)
     (source : Captured text body) (home : (w.path,text) ∈ texts) : All texts path out.toList := by
-  obtain ⟨title,_,_,_,_,plan,eq⟩ := Projection.nested ok
+  rcases Composed.catalog ok with generated | ⟨title,members,labels,_,read,_,output⟩
+  rotate_left
+  · intro x hit
+    rcases List.mem_append.mp (output ▸ hit) with label | row
+    · obtain ⟨s,_,rfl⟩ := List.mem_map.mp label
+      obtain ⟨raw,site,_⟩ := source i live
+      exact ⟨text,raw,home,site,.inr (.inr (.inr ⟨rfl,.inr ⟨w,body,env,i,out,source,live,yes,ok,hit⟩⟩))⟩
+    · obtain ⟨j,_,hi,stamp⟩ := read x row
+      have bound : catalogEnd body i ≤ body.rows.size := (FamilyBody.seek_bounds ..).2 live
+      exact source.stamped (Nat.lt_of_lt_of_le hi bound) stamp home
+  obtain ⟨title,_,_,_,_,plan,eq⟩ := Projection.nested generated
   have inside : 0 < (Projection.sourceRows body i (catalogEnd body i) title.text).size := by
     have after_ : i+1 ≤ catalogEnd body i := (FamilyBody.seek_bounds ..).1
     simp only [Projection.sourceRows,Array.set!_eq_setIfInBounds,Array.size_setIfInBounds,Array.size_extract]

@@ -90,7 +90,7 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
         | none =>
           if projected body r.writer.mask i then
             let stop := catalogEnd body i
-            let rows ← scope.project body env i stop
+            let rows ← scope.catalog body env i stop
             walk r (.rows body env stop none) ⟨s.rows ++ rows,books.publish r.writer.root rows⟩
           else
             let next ← r.writer.put books.codes (directive body r.writer.mask i) body env i s.rows

@@ -25,7 +25,7 @@ def grouped (body : FamilyBody) (mask : Nat → Bool) (i : Nat) :=
   Vive.Source.Bodies.isNamespace (directive body mask i)
 
 def projected (body : FamilyBody) (mask : Nat → Bool) (i : Nat) :=
-  Vive.Source.projectedCollection (directive body mask i)
+  Vive.Surface.Frame.FamilyOutput.catalogDirective (directive body mask i)
 
 private theorem offset (s : String) (n : Nat) :
     let i := width (s.toList.take n)
