@@ -276,16 +276,22 @@ fragment Inc(place rec)
     pack temp ..
     temp.slot +%= 1
     unpack temp ..
-pub fn caller():word
-  slot := 64
-  rec := Input(5)
-  static for slot in [rec.`if`]
-    let temp:Item
-    pack temp ..
-    temp.slot +%= 2
-    unpack temp ..
-  expand Inc(rec)
-  return slot +% rec.`if` *% 10
+family Start({slot})
+  pub fn caller():word
+    rec := Input(4)
+    let first:Item
+    pack first ..
+    first.slot +%= 1
+    unpack first ..
+    slot := 64
+    static for slot in [rec.`if`]
+      let temp:Item
+      pack temp ..
+      temp.slot +%= 2
+      unpack temp ..
+    expand Inc(rec)
+    return slot +% rec.`if` *% 10
+instantiate Start(rec.`if`)
 """
         self.assertEqual(observe(self.export(source, []))[0], 144)
         self.check_framed("sourceProgram", "sourceEvaluation")

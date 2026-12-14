@@ -2,6 +2,7 @@
 from bisect import bisect_left
 from collections import defaultdict
 
+from .substitutions import unpacked
 from .edits import fresh
 
 
@@ -54,6 +55,10 @@ def _plan(tokens, index, projected, offset, kind, roles):
         return ()
     i = index[offset]
     parens = True
+    if kind == "unpack":
+        i, parens = _frame_gap(tokens, i, projected)
+        names = (", " if parens else " ").join(value for _, value in roles)
+        return ((tokens[i].start, tokens[i].end, names),)
     if kind == "frame":
         i, parens = _frame_gap(tokens, i, projected)
     if tokens[i].text != "..":
@@ -213,6 +218,12 @@ def rewrite(src):
     _shadowed(src, sites, index, projected)
     _modes(src, index)
     _scalar_places(src, index)
+    for offset, choices, root in unpacked(src):
+        if root is None:
+            sites[offset].update(("unpack", roles) for roles in choices)
+        else:
+            _, column = src.position(offset)
+            src.replace(offset, offset, f"let ..{root}\n" + " " * (column - 1))
     for offset, alternatives in sites.items():
         try:
             plans = {_plan(src.tokens, index, projected, offset, kind, roles) for kind, roles in alternatives}

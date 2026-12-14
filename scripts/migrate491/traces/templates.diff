@@ -135,3 +135,18 @@
      omitted.mapM fun field =>
        forwardRole site (key field) (physical || live field) id (fun _ => none)
  
+--- a/core/Vive/Surface/Frame/Operations.lean
++++ b/core/Vive/Surface/Frame/Operations.lean
+@@ -179,6 +179,12 @@
+   let some fields := fields? | return args
+   let names ← forwardActuals start parts fields Prod.fst (fun _ => !unpack)
+   if declareFields then
++    if let .gap before _ omitted _ := alignArguments parts fields (· == "..") then
++      let roles := (names.drop before.length).take omitted.length
++      let fresh ← roles.filterM needsPlace
++      let address := Lean.toJson ((← get).cursor.path,start.line,start.column)
++      let event := Lean.Json.arr #[.str "unpacked",address,Lean.toJson (roles,fresh)]
++      dbg_trace ("VIVE491 " ++ event.compress)
+     for (n,(_,ty)) in names.zip fields do
+       if ← needsPlace n then discard <| bindOutput (start.toSite.token n) ty
+   return record :: names

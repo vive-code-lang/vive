@@ -146,10 +146,8 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
   let names ← expandRangeM start parts fields (· == "..") fun _ omitted => do
     let s ← get
     omitted.mapM fun (key,_) => do
-      let t := s.calls.recordKey (← s.forwardRole start key false id)
-      if !unpack && !s.cursor.hasPlace t.text &&
-          !(selectorParts t).head?.any (fun root => s.cursor.hasPlaceAt root.placeKey.unquoted) then
-        problem start (missingPlace key)
+      let t := s.calls.recordKey s.cursor (← s.forwardRole start key false id)
+      if !unpack && !recordPlace s.cursor t then problem start (missingPlace key)
       return t.text
   unless unpack && names.length == fields.length do return record :: names
   let places ← (names.zip fields).mapM fun (n,(_,ty)) => do

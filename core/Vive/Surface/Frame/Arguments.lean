@@ -253,11 +253,6 @@ private def rolePath? (calls : Callables) (cursor : Cursor) (codes : Codes) (gro
   let .ok e _ := reader {cursor with tokens,pos := 0} | none
   return e
 
-/-- A hidden operand can belong to an enclosing declaration. -/
-def Callables.rangeScope? (calls : Callables) (gap : Token) : Option RoleScope := do
-  let row ← calls.bodySites[gap.sourceLine-1]?
-  (← argumentOwner? (← row.rangeOwner? "" gap.sourceColumn) gap.part).roles?
-
 /-- A forwarded role denotes a group, a named place or a selected
     path. Resolve code members in the scope of their indices. -/
 def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
@@ -267,9 +262,8 @@ def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
   let read := rolePath? calls cursor codes groups range
   if let some value := read t role.source? then return value
   -- A declaration's own roles shadow the template that generated it.
-  let some (.declaration find?) := calls.rangeScope? label | none
-  let arg ← DeclarationFamily.supplied? find? (DeclarationFamily.placeKey t.text)
-  read (calls.copyInput label (arg.operand t) arg) (some arg)
+  let supplied ← calls.declarationRole? label t
+  read supplied.place supplied.source?
 
 private def State.roleExpr? (s : State) (label : Token) :=
   (s.selectedRole? label).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label.role)

@@ -1597,7 +1597,10 @@ reads no value and can precede construction of the record. Use
 `pack result ..` once the fields are live.
 A range in `pack` or `unpack` uses the visible place for each omitted
 field. A static column shadows the same local name for the transfer.
-The selected place may be a record field.
+The selected place may be a record field. In a generated declaration,
+an enclosing argument can name an existing place when the procedure has
+no matching local. If neither supplies a place, `unpack` introduces
+the field under its own name.
 
 `place` gives a lexical name to a typed place. `place lane = lane0`
 binds the entire `lane0` under the name `lane`. `place cursor.pos`

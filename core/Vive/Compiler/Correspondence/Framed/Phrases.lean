@@ -27,7 +27,7 @@ inductive Suffix where
 /-- The marker can have a different owner from the primitive name. -/
 abbrev RangeScope := String → String
 
-private def rangeScope? (calls : Frame.Callables) (op : String) (tokens : List Token) : Option RangeScope := do
+private def rangeScope? (cursor : Cursor) (calls : Frame.Callables) (op : String) (tokens : List Token) : Option RangeScope := do
   let site ← tokens.find? (·.text == "..")
   let record := op == "pack" || op == "unpack"
   let inputs? := calls.fragment? site.toSite
@@ -35,7 +35,7 @@ private def rangeScope? (calls : Frame.Callables) (op : String) (tokens : List T
   return fun key =>
     let label := {site with text := key}
     let role := (inputs?.bind (calls.inputRole? · label)).elim label (·.place)
-    if record then (calls.recordKey role).text else role.text
+    if record then (calls.recordKey cursor role).text else role.text
 
 def rangeFields (scope? : Option RangeScope) (fields : List String) :=
   scope?.elim fields fields.map
@@ -242,7 +242,7 @@ private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation 
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
     match ← Frame.readPrimitive ctx.views target.text operand with
     | .inr inputs => return ⟨policy,target,[],some (.inr inputs),none,inputs.tokens[0]?⟩
-    | .inl (args,tokens) => return ⟨policy,target,args,none,rangeScope? ctx.views.calls target.text tokens,tokens.head?⟩
+    | .inl (args,tokens) => return ⟨policy,target,args,none,rangeScope? (← get) ctx.views.calls target.text tokens,tokens.head?⟩
   let (args, selections?) ← callArguments ctx site (ctx.callable? target)
   return ⟨policy,target,args,selections?.map Sum.inl,none,none⟩
 

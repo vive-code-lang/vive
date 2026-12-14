@@ -2,8 +2,9 @@
 from collections import defaultdict
 from itertools import groupby
 
+from .names import quote_place
 from .edits import fresh
-from .templates import NAME
+from .templates import NAME, expand_name
 
 
 def _members(tokens, roles=()):
@@ -113,6 +114,40 @@ def _origins(src):
     # may already contain member names selected by a static loop.
     for _, _, _, row in src.trace("fragment_read"):
         yield row
+
+
+def unpacked(src):
+    """Keep fresh unpack destinations that shadow a generated binding."""
+    ranges = defaultdict(list)
+    for pos, row in src.trace("unpacked"):
+        ranges[pos].append(row)
+    if not ranges:
+        return
+    scopes = defaultdict(list)
+    for _, line, _, _, bindings in _origins(src):
+        scopes[line].append(bindings)
+    for pos, variants in ranges.items():
+        line, _ = src.position(pos)
+        envs = scopes[line]
+        keys = {k for env in envs for k, v in env.items() if k.strip("{}") != v}
+        bound = {k.strip("{}") for k in keys}
+        if not any(bound.intersection(new) for _, new in variants):
+            continue
+        choices = {tuple((k, f"`{k}`" if k in keys else quote_place(k)) for k in names)
+                   for names, _ in variants}
+        root = None
+        if len(choices) > 1 and all(names == new for names, new in variants):
+            words, end = [], pos
+            for t in src.tokens:
+                if t.line == line and t.start >= end:
+                    name = NAME.match(src.text, t.start)
+                    words.append(name[0] if name else t.text)
+                    end = name.end() if name else t.end
+            match words:
+                case [op, name, ".."] | [op, "(", name, ",", "..", ")"]:
+                    if all(expand_name(op, env)[1] == "unpack" for env in envs):
+                        root = name
+        yield pos, choices, root
 
 
 def _rename_formals(src, header, fragment):

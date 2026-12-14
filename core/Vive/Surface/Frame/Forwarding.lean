@@ -127,11 +127,32 @@ def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (p
   if live && !s.cursor.hasPlace t.text then problem site (missingPlace key)
   return place t
 
-/-- Record transfers spell each selected field as a single storage path. -/
-def Callables.recordKey (calls : Callables) (role : Token) :=
-  let t := calls.rowRole role
+/-- A hidden operand can belong to an enclosing declaration. -/
+def Callables.rangeScope? (calls : Callables) (gap : Token) : Option RoleScope := do
+  let row ← calls.bodySites[gap.sourceLine-1]?
+  (← argumentOwner? (← row.rangeOwner? "" gap.sourceColumn) gap.part).roles?
+
+def Callables.declarationRole? (calls : Callables) (label t : Token) : Option ForwardedRole := do
+  let some (.declaration find?) := calls.rangeScope? label | none
+  let arg ← DeclarationFamily.supplied? find? (DeclarationFamily.placeKey t.text)
+  return ⟨calls.copyInput label (arg.operand t) arg,some arg⟩
+
+private def storageName (t : Token) :=
   if !t.text.contains '`' then t
   else {t with text := String.join ((selectorParts t).map (·.unquoted.text))}
+
+def recordPlace (c : Cursor) (t : Token) :=
+  c.hasPlace t.text || (selectorParts t).head?.any (fun root => c.hasPlaceAt root.placeKey.unquoted)
+
+/-- Pack and unpack select the same existing place. An unpack with
+    no visible target can still introduce the field under its own name. -/
+def Callables.recordKey (calls : Callables) (c : Cursor) (role : Token) : Token := Id.run do
+  let t := calls.rowRole role
+  let direct := storageName t
+  if recordPlace c direct then return direct
+  let some arg := calls.declarationRole? role t | return direct
+  let bound := storageName arg.place
+  return if recordPlace c bound then bound else direct
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)

@@ -3165,7 +3165,9 @@ to transfer them in declaration order. Changing a field type updates
 the corresponding local, including when the type depends on `T`.
 Inside `static for left in [row.value]`, `pack pair ..` reads
 `row.value` for the field `left`. `unpack pair ..` writes it back to
-the same place. Both commands use the field names for any other places.
+the same place. If a family binds `{left}` to `row.value`, both
+commands use that field when no local `left` exists. To unpack into
+fresh locals named after all the fields, write `let ..pair` first.
 
 <!-- vive:check -->
 ```vive

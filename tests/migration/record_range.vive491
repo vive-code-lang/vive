@@ -1,6 +1,18 @@
 record Item slot:word derive copy forget
+record Other label:word derive copy forget
+family Initial(Row, Name, {slot}, Op, {Target})
+  fn Name():word
+    kept := 32
+    {Target} := Row(3)
+    {Op} {Target} ..
+    extra := Item(4)
+    {Op} extra ..
+    return kept
+instantiate Initial(Item, one, kept, unpack, row)
+instantiate Initial(Other, two, kept, unpack, row)
+
 fn main():word
-  slot := 64
+  slot := one()? +% two()?
   other := 3
   value := 0
   static for slot in [other]
