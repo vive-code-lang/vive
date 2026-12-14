@@ -659,17 +659,32 @@ private def loopName (t : Token) (loops : List Frame.Family) :=
     | .spelling root => root ++ t.text.drop (Source.labelName root).length
     | _ => t.text
 
+private def headerForms := #["fn","proc","signature"]
+
+/-- A syntax input can supply all or part of a header keyword. Read
+    the groups it can use without presenting one possible worker as fixed. -/
+private def headerForm? (f : Frame.DeclarationFamily) (args : Captured) (key : String)
+    (forms : Array String) (loops : List Frame.Family := []) : Option String := do
+  if forms.contains key then return key
+  if key.contains '{' then
+    let names := choices (bindLiterals args key) fun _ => forms
+    return ← names.find? forms.contains
+  guard (f.parameters.any (fun p => p.key == key && p.input matches .text) ||
+    loops.any (fun l => (l.rows.isEmpty || l.argument?.isSome) && l.names.contains key))
+  if let some arg := args[key]?.join then
+    if arg.literal then return ← forms.find? (· == arg.text)
+  forms[0]?
+
 private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTemplates)
-    (args : Captured) (loops : Thunk (List Frame.Family)) (written : String) (line i : Nat)
-    (pre ts : Array Token) : Option (Array Selection) := Id.run do
+    (args : Captured) (loops : Thunk (List Frame.Family)) (written : String) (i : Nat)
+    (original : Thunk (Array Token)) (pre ts : Array Token) : Option (Array Selection) := Id.run do
   let issuer : Frame.IssuedSignatures := ⟨fun _ _ => some f.definitionId,
     fun _ n => some {tokens := Frame.Logical.captured n}⟩
   let mut header := ts
   -- A signature follows a colon or a splice. Ignore interpolation in the worker name alone.
   if written.contains '{' && (written.toSubstring.dropWhile fun c => c != ':' && c != '.').contains '{' then
-    if let .ok raw := lex f.file written line then
-      let raw := Frame.rowTemplate raw
-      header := pre ++ raw.extract (i+1) raw.size
+    let raw := original.get
+    header := pre ++ raw.extract (i+1) raw.size
   let mut found := #[]
   let uses := headerGroups f.file header issuer
   if uses.isEmpty then return none
@@ -743,7 +758,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let row := row.trimLeft
     let starts := Frame.FamilyDirective.starts row
     starts "expand" || (!f.statements && (Source.Bodies.isPlaceDeclaration row ||
-      Source.Bodies.isSignatureDeclaration row || ["pub","fn","proc","asm","arithmetic"].any starts || deferredHead row))
+      Source.Bodies.isSignatureDeclaration row || ["pub","fn","proc","asm","arithmetic","static"].any starts || deferredHead row ||
+      (headerForm? f {} (row.takeWhile (!·.isWhitespace)).toString (headerForms ++ #["pub","asm"])).isSome))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   unless groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return ()
   -- A caller can override a public default. A nested invocation fixes omitted arguments.
@@ -809,13 +825,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         modify fun r => {r with data := r.data ++ ds,types := types ++ r.types}
         continue
     let raw := f.body[j]!.toSubstring.drop ((selected.at? j).elim f.indent (·.indent))
-    unless groups || typed || candidate raw do continue
+    unless groups || typed || candidate raw || (!f.statements && Source.Rows.topLevel raw &&
+        (selected.at? j).any (fun g => !g.loops.isEmpty)) do continue
     if !f.statements && Source.Rows.topLevel raw && deferredHead raw then
       let settings := if Frame.Interface.starts raw || Source.Bodies.logicalHead raw then region.settings else []
       unread := j :: settings ++ unread
       unless groups || typed do continue
     let (last,written) := Frame.FamilyBody.group f.body j
-    let text := if !written.contains '{' then written else
+    let interpolated := written.contains '{'
+    let text := if !interpolated then written else
       "\n".intercalate ((f.body.extract j last).mapIdx fun i => line (j+i)).toList
     let .ok ts := lex f.file text (j+1) | continue
     stop := last
@@ -832,7 +850,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         continue
     if ts[0]?.any (·.text == "expand") then
       -- Keep the selected target and the author’s spelling of protected operands.
-      let (ts,target?) := if written.contains '{' then Id.run do
+      let (ts,target?) := if interpolated then Id.run do
         let .ok raw := lex f.file written (j+1) | return (ts,none)
         let raw := Frame.rowTemplate raw
         let (target,extra) := Frame.Logical.signatureAt raw 1
@@ -890,22 +908,57 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       for target in targets do
         if h : target.family.definitionId ∈ available.get then review target h
       continue
+    let top := !f.statements && Source.Rows.topLevel raw
+    let keyword := if !top then 0 else if ts[0]?.any (·.text == "asm") then 1 else Frame.Logical.nameIndex ts - 1
+    let original := if !interpolated then .pure ts else Thunk.mk fun _ =>
+      ((lex f.file written (j+1)).toOption.map Frame.rowTemplate).getD ts
+    let choose := fun (i : Nat) forms => do
+      let token ← original.get[i]?
+      let loops := signatureLoops j
+      let read := fun (known : Thunk Captured) name => (headerForm? f known.get name forms loops).toList
+      (fromLoops read (.pure local_) loops (loopName token loops)).head?
+    let openHead := top && !ts[keyword]?.any (fun t => Frame.Substitution.procedureHead t.text)
     for i in [:ts.size] do
       let head := ts[i]!
-      unless ["fn","proc","signature"].contains head.text do continue
-      let tail := ts.extract (i+1) ts.size
-      let closure := head.text == "fn" && tail[0]?.any (fun n => ["(",":"].contains n.text)
+      let modifier := openHead && i != keyword &&
+        ((i == 1 && (choose 0 #["pub","asm"]).isSome) ||
+          (i == 2 && (choose 0 #["pub"]).isSome && (choose 1 #["policy"]).isSome)) &&
+        original.get[i+1]?.any (fun t => Identifier.valid t.text true || t.text.front == '`' || t.text.contains '{')
+      let literal := Frame.Substitution.procedureHead head.text
+      let generated := modifier || (top && i == keyword)
+      let assigned := !literal && i > 0 && (ts[i-1]!.text == ":=" || ts[i-1]!.text == "=")
+      unless literal || generated || assigned do continue
+      let moved := assigned && ts[i+1]?.any (fun n => Identifier.valid n.text true) &&
+        (choose i #["move"]).isSome && (choose (i+1) #["fn"]).isSome
+      -- A literal fn is visited on its own. Advance past a generated capture only once.
+      if moved && ts[i+1]!.text == "fn" then continue
+      let i := if moved then i+1 else i
+      let head := ts[i]!
+      let symbolic := modifier || !literal
+      let heading := if symbolic then original.get else ts
+      let closure := (head.text == "fn" || assigned) &&
+        heading[i+1]?.any (fun n => (n.text matches "(" | ":" | "..") ||
+          (!generated && i > 0 && Identifier.valid n.text true))
+      unless literal || generated || closure do continue
+      let tail := heading.extract (i+1) heading.size
+      -- With no body, a caller-supplied name and `..args` can be a record-forwarding call.
+      if closure && !Frame.Logical.hasBodyMarker tail then
+        let next := Frame.FamilyBody.next f.body Frame.FamilyBody.content last
+        unless f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!) do continue
+      let some head := if literal then some head else
+          (choose i (if closure then #["fn"] else headerForms)).map fun form => {head with text := form}
+        | continue
       let pre := if closure then #[head,head.toSite.token "_"] else #[head]
       let policy := i == 2 && ts[0]!.text == "pub" && ts[1]!.text == "policy"
       let public_ := policy || (i == 1 && ts[0]!.text == "pub")
       let assembly := i == 1 && head.text == "fn" && Source.Headers.assemblyPrefix ts
       let signature := head.text == "signature"
-      let emitted := !f.statements && !closure && (i == 0 || public_ || assembly) && Source.Rows.topLevel raw
-      let ts := if emitted && !assembly && !signature then (Source.Headers.coreBody? ts).elim ts (·.header ts)
+      let emitted := top && !closure && (i == 0 || public_ || assembly || modifier)
+      let ts := if emitted && !symbolic && !assembly && !signature then (Source.Headers.coreBody? ts).elim ts (·.header ts)
         else pre ++ tail
       let mut shape := none
       let mut inputs := false
-      if emitted && signature then
+      if !symbolic && emitted && signature then
         let current : Frame.HeaderScope := ⟨env.signatures,env.defaults⟩
         if Frame.Logical.isDefaults ts then
           let next := (Frame.Logical.signatureScope current f.file ts).toOption.getD current
@@ -920,7 +973,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         regions := regions.set! k {region with
           inputs := local_.insert tail[0]!.text none,
           env := {env with signatures := next.signatures,defaults := next.defaults}}
-      else if typed || emitted then
+      else if (typed || emitted) && !(emitted && symbolic) then
         let header := Frame.Logical.parseTokens f.file none ts env.signatures env.defaults
         shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
       if let some h := shape then
@@ -936,7 +989,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       else if emitted then unread := j :: region.settings ++ unread
       unless groups do continue
       let loops := Thunk.mk fun _ => signatureLoops j
-      if let some found := readSignatures f scope local_ loops written (j+1) i pre ts then
+      if let some found := readSignatures f scope local_ loops written i original pre ts then
         modify fun r => {r with signatures := r.signatures ++ found,signatureCalls := r.signatureCalls || passed?.isSome}
   unless unread.isEmpty do
     modify fun r => {r with patterns := unread.eraseDups.toArray.filterMap (pattern f.body)}

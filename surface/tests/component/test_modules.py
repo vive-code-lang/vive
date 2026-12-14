@@ -1146,6 +1146,33 @@ pub family Build(name, items=Keys, shifts=[Day])
         self.assertNotEqual(fingerprint(bare), fingerprint(bare.replace('=4', '=6')))
         self.assertEqual(fingerprint(bare), fingerprint(bare.replace('=5', '=6')))
 
+    def test_variable_header_keywords_retain_contracts_and_omit_bodies(self):
+        sources = ["""signature Inputs(n:word=4)
+pub family Build(name, middle=u, tail=n)
+  p{middle}b f{tail} {name}(..Inputs):word => n
+""", """pub family Build(name)
+  static for Head in [fn]
+    Head {name}(n:word=4):word => n
+""", """signature Inputs(n:word=4)
+pub fragment Read(place out, syntax Head=fn, syntax capture=move)
+  f := capture Head ..Inputs -> result:word => n
+  out = f()?
+"""]
+        def fingerprint(text):
+            return request('api', path='palette.vive', source=text)['fingerprint']
+
+        for source in sources:
+            with self.subTest(source=source):
+                original = fingerprint(source)
+                self.assertNotEqual(original, fingerprint(source.replace('=4', '=5')))
+                self.assertEqual(original, fingerprint(source.replace('=> n', '=> 1')))
+
+        call = """signature args(n:word=4)
+pub fragment Read(place out, place args, syntax Target)
+  out = Target(..args)?
+"""
+        self.assertEqual(fingerprint(call), fingerprint(call.replace('=4', '=5')))
+
     def test_composed_signatures_include_nondefault_selections(self):
         provider = """static for (tone,digit) in [(R,3),(Y,4)]
   signature Hue_{tone}(n:word={digit})

@@ -524,7 +524,11 @@ caller's result labels. A name given to an anonymous result inside
 that body stays local.
 If the reader cannot resolve a heading or data declaration, `patterns`
 retains its written syntax in declaration order. For example, a caller
-can supply an input splice or the number in `n:word=initial`. Patterns
+can supply an input splice, the number in `n:word=initial` or the
+keyword in `f{tail} name(..Inputs)`. When a syntax input or loop row
+supplies a keyword such as `pub`, `policy` or `fn`, the written
+heading, reachable types and signature choices still contribute to
+the contract. Patterns
 retain relevant local settings and omit inline worker bodies and
 private Core result bindings. They also show numeric tables and their
 rows, maps, interfaces, implementations, method bindings and provider

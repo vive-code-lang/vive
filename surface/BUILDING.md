@@ -502,6 +502,10 @@ The same view shows the typed inputs and exits of a generated
 `asm fn` or a worker with an `= core` body.
 The report gives each grouped field its type, so `x y:word`
 appears as `x:word y:word`.
+When a syntax input builds a keyword such as `pub` or `fn`, look
+for the written heading in `patterns`. For `f{tail} name(..Inputs)` with
+`tail=n`, the `signatures` list also describes `Inputs`. A closure such
+as `f := move fn ..Inputs -> result:word => n` lists its input group too.
 Check `patterns` for the exact spelling of a generated input or field.
 For example, `{tag}_size:word` becomes `row_size:word` when the caller
 passes `row`. Literal `tag_size:word` keeps its name.
