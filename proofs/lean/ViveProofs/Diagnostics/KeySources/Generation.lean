@@ -30,7 +30,7 @@ def Built (lib : Program) (rs : List Record) (req : List Request) (name : Naming
   ∃ made : List Proc, ∃ notes : List (Template lib), Ordered lib rs name symbols req made ∧
     out = made ++ notes.map fun d => helper symbols d.val
 
-theorem derived (read : Keys.derive lib records k t name h = .ok (d,needed)) : Derived lib records name h (k,t) d := by
+theorem derived (read : Keys.derive lib records k t name h = .ok (d,needed)) : Derived (supplied lib) records name h (k,t) d := by
   unfold Keys.derive at read
   dsimp only at read
   split at read
@@ -47,9 +47,9 @@ theorem derived (read : Keys.derive lib records k t name h = .ok (d,needed)) : D
     | split at read
     | contradiction
 
-private theorem ordered (xs : List Request) (rev : List Proc) (seen : List (Template lib))
+private theorem ordered (xs : List Request) (rev : List Proc) (seen : List (Template (supplied lib)))
     (run : generateWorkers lib rs name sym xs rev seen = .ok out) :
-    ∃ made, ∃ notes : List (Template lib), Ordered lib rs name sym xs made ∧
+    ∃ made, ∃ notes : List (Template (supplied lib)), Ordered (supplied lib) rs name sym xs made ∧
       out = rev.reverse ++ made ++ notes.map (fun d => helper sym d.val) := by
   induction xs generalizing rev seen with
   | nil =>
@@ -63,16 +63,7 @@ private theorem ordered (xs : List Request) (rev : List Proc) (seen : List (Temp
     exact ⟨d::made,notes,.cons (derived recipe) order,by simpa using last⟩
 
 theorem fromLibrary (run : generateFrom input records req name symbols = .ok out) :
-    (req = [] ∧ out = []) ∨ ∃ lib, input.get = .ok lib ∧ Built lib records req name symbols out := by
-  unfold generateFrom at run
-  split at run
-  · rename_i empty_
-    cases Except.ok.inj run
-    exact .inl ⟨by simpa using empty_,rfl⟩
-  right
-  simp only [pure_bind] at run
-  obtain ⟨lib,read,run⟩ := Result.bind_ok run
-  obtain ⟨made,notes,order,last⟩ := ordered req [] [] run
-  exact ⟨lib,read,made,notes,order,last⟩
+    Built (supplied input) records req name symbols out :=
+  ordered req [] [] run
 
 end ViveProofs.Diagnostics.KeySources

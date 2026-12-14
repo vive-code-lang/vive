@@ -43,9 +43,8 @@ theorem names_agree (a : ConcreteImage.build p root all keys = .ok full)
   simp only [(shape a).2,(shape b).2,keySymbol,same]
 
 def Emitted (p : Checked) (entry : String) (img : ConcreteImage) (pc : Nat) (k : Key) :=
-  ∃ library, Vive.Frontend.fromFiles KeySources.files = .ok library ∧
-    ∃ worker, img.program.procs[pc]? = some worker ∧ worker.name = img.keyName k.1 k.2 ∧
-      KeySources.Derived (Keys.recipes library.program) p.records img.keyName (helperSymbol entry) k worker
+  ∃ worker, img.program.procs[pc]? = some worker ∧ worker.name = img.keyName k.1 k.2 ∧
+    KeySources.Derived KeySources.captured p.records img.keyName (helperSymbol entry) k worker
 
 /-- Every structurally demanded worker has its exact position after
     the selected instances. A dependency therefore occurs at a smaller
@@ -55,10 +54,9 @@ theorem image (requests_ : requests p all = .ok keys) (built : ConcreteImage.bui
   have mem := ((receipt requests_).exact_ k).mpr use_
   obtain ⟨copies,generated,rows,ids,lib⟩ := Diagnostics.Clone.image built
   have size_ := ids.1.trans (shape built).1
-  rcases KeySources.generated lib with ⟨rfl,_⟩|⟨library,found,workers,_,ord,rfl⟩
-  · cases mem
+  obtain ⟨workers,_,ord,rfl⟩ := KeySources.generated lib
   obtain ⟨d,pick,role⟩ := declaration ord (position mem)
-  refine ⟨_,found,d,?_,role.name,role⟩
+  refine ⟨d,?_,role.name,role⟩
   rw [rows,←size_,List.getElem?_append_right (by omega),Nat.add_sub_cancel_left]
   rw [List.getElem?_append_left (by rw [ord.size]; exact List.idxOf_lt_length mem)]
   exact pick

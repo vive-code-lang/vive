@@ -60,9 +60,7 @@ private theorem initial (built : ConcreteImage.build p root all requestList = .o
     obtain ⟨_,_,rest⟩ := Result.bind_ok built
     obtain ⟨_,_,done⟩ := Result.bind_ok rest
     cases done; rfl
-  rcases KeySources.generated run with ⟨_,rfl⟩|⟨_,_,gen⟩
-  · cases other
-  rcases gen.member other with ⟨_,_,item⟩|⟨d,_,rfl⟩
+  rcases (KeySources.generated run).member other with ⟨_,_,item⟩|⟨d,_,rfl⟩
   · rw [item.name,keys,keySymbol] at has
     simp only [String.append_assoc] at has
     exact (internal_ root _ has).elim

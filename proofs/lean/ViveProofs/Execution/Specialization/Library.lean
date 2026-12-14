@@ -80,11 +80,14 @@ theorem generated (h : Keys.generate records req name helpers = .ok workers) (me
   rcases sources with rfl|sources
   · change Except.ok [] = .ok workers at h
     cases h; contradiction
-  rcases Diagnostics.KeySources.generated h with ⟨_,rfl⟩|⟨lib,parsed,built⟩
-  · contradiction
-  rw [Templates.recipes_eq (fun d mem => (sources lib parsed d mem).2)] at built
-  rcases built.member member with ⟨_,_,recipe⟩|⟨d,src,rfl⟩
-  · exact derived (fun d m => (sources lib parsed d m).1) recipe
-  exact helper_ (sources lib parsed d src).1
+  have valid : ∀ d ∈ Diagnostics.KeySources.captured.procs, Template d := by
+    intro _ mem
+    obtain ⟨lib,parsed,d,hit,rfl⟩ := Diagnostics.KeySources.recipeOrigin mem
+    obtain ⟨ok,headers⟩ := sources lib parsed d hit
+    rw [Templates.recipe_eq headers]
+    exact ok
+  rcases (Diagnostics.KeySources.generated h).member member with ⟨_,_,recipe⟩|⟨d,src,rfl⟩
+  · exact derived valid recipe
+  exact helper_ (valid d src)
 
 end ViveProofs.Execution.Specialization

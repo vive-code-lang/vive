@@ -18,24 +18,19 @@ theorem Derived.source {name : Naming} {h : String → String} (r : Derived lib 
   | template kind ty found =>
     exact .inr ⟨_,List.mem_of_find?_eq_some found,renamedWorker ..⟩
 
-/-- Recover the actual parsed library for every generated worker.
-    Direct workers have a fixed concrete vocabulary. Template and
-    helper workers retain the concrete recipe and full body
-    after renaming each call target. -/
+/-- A direct worker has the generator's concrete vocabulary. Every
+    template and helper retains the parsed declaration and renamed body. -/
 theorem source (run : Keys.generate records requests name helpers = .ok out) (mem : q ∈ out) :
+    (∃ request ∈ requests, Direct (name request.1 request.2) q) ∨
     ∃ lib, Vive.Frontend.fromFiles files = .ok lib ∧
-      ((∃ request ∈ requests, Direct (name request.1 request.2) q) ∨
-       ∃ d ∈ lib.program.procs, ∃ targets, Renamed (Keys.recipe d) q targets) := by
-  rcases generated run with ⟨_,rfl⟩|⟨lib,read,all_⟩
-  · simp at mem
-  refine ⟨lib,read,?_⟩
-  rcases all_.member mem with ⟨req,member,role⟩|⟨d,index,rfl⟩
+      ∃ d ∈ lib.program.procs, ∃ targets, Renamed (Keys.recipe d) q targets := by
+  rcases (generated run).member mem with ⟨req,member,role⟩|⟨d,index,rfl⟩
   · rcases role.source with direct|⟨d,idx,mapping⟩
     · exact .inl ⟨req,member,direct⟩
-    · obtain ⟨original,hit,rfl⟩ := List.mem_map.mp idx
-      exact .inr ⟨original,hit,_,mapping⟩
-  · obtain ⟨original,hit,rfl⟩ := List.mem_map.mp index
-    exact .inr ⟨original,hit,_,renamedHelper ..⟩
+    obtain ⟨lib,read,original,hit,rfl⟩ := recipeOrigin idx
+    exact .inr ⟨lib,read,original,hit,_,mapping⟩
+  obtain ⟨lib,read,original,hit,rfl⟩ := recipeOrigin index
+  exact .inr ⟨lib,read,original,hit,_,renamedHelper ..⟩
 
 /-- Every explicit fault in the generated closure occurs at the
     identical template PC in the compiler's structural-key library. -/
@@ -43,8 +38,7 @@ theorem fault {i : Nat} (run : Keys.generate records requests name helpers = .ok
     (mem : q ∈ out) (site : q.body[i]? = some line) (words : line.words = ["fault"]) :
     ∃ lib, Vive.Frontend.fromFiles files = .ok lib ∧ ∃ d ∈ lib.program.procs, ∃ names,
       Renamed (Keys.recipe d) q names ∧ d.body[i]? = some line := by
-  obtain ⟨lib,read,kind⟩ := source run mem
-  rcases kind with ⟨_,_,direct⟩ | ⟨d,index,names,h⟩
+  rcases source run mem with ⟨_,_,direct⟩ | ⟨lib,read,d,index,names,h⟩
   · exact (direct.noFault site words).elim
   · exact ⟨lib,read,d,index,names,h,h.fault site words⟩
 

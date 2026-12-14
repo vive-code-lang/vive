@@ -344,9 +344,9 @@ rows starting at its assigned label, including a key snapshot when
 needed. `Clone.Output.fault` identifies the single row for each reachable
 fault. Native leaves and byte maps retain their existing body rows.
 
-`KeySources.generated` identifies the actual structural-key library
-snapshot. Its requested workers are generated in input order, followed
-by helpers from the parsed library. `KeySources.source` distinguishes
+`KeySources.generated` places the requested workers in input order,
+followed by their helpers. `KeySources.recipeOrigin` traces each
+captured declaration to the parsed library. `KeySources.source` distinguishes
 direct traversals with a fixed primitive vocabulary and concrete
 calls, and library workers whose exact source body is retargeted.
 `KeySources.fault` recovers the identical fault row from the library

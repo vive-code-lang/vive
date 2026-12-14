@@ -51,14 +51,14 @@ private def Emitted (lib : Program) (read : Result (Proc × List String)) :=
 
 private theorem leaf (d : Proc) : Emitted lib (.ok (d,[])) := ⟨_,rfl,by simp⟩
 
-private theorem fetch (r : Ready lib) (has : Has lib n) (f : Template lib → Proc) (keep : String → Bool) :
-    Emitted lib (template lib n >>= fun proc => pure (f proc,(callees proc.val).filter keep)) := by
+private theorem fetch (r : Ready (supplied lib)) (has : Has (supplied lib) n) (f : Template (supplied lib) → Proc) (keep : String → Bool) :
+    Emitted (supplied lib) (template lib n >>= fun proc => pure (f proc,(callees proc.val).filter keep)) := by
   obtain ⟨t,got⟩ := has.read
   rw [got]
   exact ⟨_,rfl,fun _ h=>r.closed _ t.property _ (List.mem_filter.mp h).1⟩
 
-private theorem prepare (r : Ready lib) (body_ : Recipe rs (k,t) children) :
-    Emitted lib (Keys.derive lib rs k t name helper) := by
+private theorem prepare (r : Ready (supplied lib)) (body_ : Recipe rs (k,t) children) :
+    Emitted (supplied lib) (Keys.derive lib rs k t name helper) := by
   cases body_ with
   | borrowed h => simp only [Keys.derive,h]; exact leaf _
   | fold => exact fetch r (r.primary _ List.mem_cons_self) _ _
@@ -77,8 +77,8 @@ private theorem prepare (r : Ready lib) (body_ : Recipe rs (k,t) children) :
     all_goals apply r.base op indirect
     all_goals simp [scalars]
 
-private theorem collected (ready : Ready lib) (req : List (Kind × Ty)) (rev : List Proc)
-    (seen : List (Template lib)) (values : ∀ key ∈ req, Concrete rs key.2) :
+private theorem collected (ready : Ready (supplied lib)) (req : List (Kind × Ty)) (rev : List Proc)
+    (seen : List (Template (supplied lib))) (values : ∀ key ∈ req, Concrete rs key.2) :
     ∃ out, generateWorkers lib rs name helpers req rev seen = .ok out := by
   induction req generalizing rev seen with
   | nil => exact ⟨_,rfl⟩
@@ -92,11 +92,8 @@ private theorem collected (ready : Ready lib) (req : List (Kind × Ty)) (rev : L
 
 theorem generates {input : Thunk (Result Program)} (loaded : input.get = .ok lib) (ready : Ready lib)
     (values : ∀ key ∈ req, Concrete rs key.2) : ∃ out, generateFrom input rs req name helpers = .ok out := by
-  unfold generateFrom
-  split
-  · exact ⟨_,rfl⟩
-  simp only [pure_bind,loaded]
-  exact collected ready req [] [] values
+  have usable : Ready (Keys.supplied input) := by rw [Keys.supplied,loaded]; exact ready
+  exact collected usable req [] [] values
 
 theorem supplied (library_ : Available) (values : ∀ key ∈ req, Concrete rs key.2) :
     ∃ out, generate rs req name helpers = .ok out := by

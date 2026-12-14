@@ -4,14 +4,14 @@ import Vive.Core.Keys.Generation
 import Vive.Frontend
 import Vive.Source.Embedded
 
-/-! Load the embedded key library on the first request for a worker. -/
+/-! Load the embedded key library on the first template request. -/
 namespace Vive.Core.Keys
 
 /-- The embedded key library has the same lexical imports as its file form. -/
 def keyFiles (source : String) : Result Vive.Source.Files :=
   Vive.Source.Files.embedded [("std/structural_keys.vive",source),("std/hash_words.vive",hashWordsSource)]
 
-/-- Capturing the source keeps parsing inside the first request for key procedures. -/
+/-- Capturing the source keeps parsing inside the first template lookup. -/
 private def library (source : String) : Thunk (Result Program) := Thunk.mk fun _ =>
   (fun d => recipes d.program) <$> (keyFiles source >>= Vive.Frontend.fromFiles)
 

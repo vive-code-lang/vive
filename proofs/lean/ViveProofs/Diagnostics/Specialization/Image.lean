@@ -60,8 +60,7 @@ theorem producer {o : Admission.Origin} (accepted : o.Produces p concrete exclud
   rw [eq] at mem
   rcases List.mem_append.mp mem with own|helper
   · exact .copy (assigned accepted ins _ own)
-  obtain ⟨lib,read,kind⟩ := KeySources.source keys helper
-  rcases kind with ⟨req,need,direct⟩|⟨d,parent,_,t⟩
+  rcases KeySources.source keys helper with ⟨req,need,direct⟩|⟨lib,read,d,parent,_,t⟩
   · exact .direct need direct
   · exact .template (requested keys helper) read parent (fromTemplate t)
 

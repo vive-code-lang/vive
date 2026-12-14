@@ -28,12 +28,12 @@ private theorem inspected (read : includeHelpers lib seen pending = .ok out) :
 
 abbrev Row := Proc × List String
 
-def emit (lib : Program) (rs : List Record) (name : Naming) (h : String → String) (req : Request) :=
+def emit (lib : LibrarySource) (rs : List Record) (name : Naming) (h : String → String) (req : Request) :=
   Keys.derive lib rs req.1 req.2 name h
 
-private theorem accumulated (xs : List Request) (rev : List Proc) (seen : List (Template lib))
+private theorem accumulated (xs : List Request) (rev : List Proc) (seen : List (Template (Keys.supplied lib)))
     (run : generateWorkers lib rs name sym xs rev seen = .ok out) :
-    ∃ emitted, ∃ notes : List (Template lib), xs.mapM (emit lib rs name sym) = .ok emitted ∧
+    ∃ emitted, ∃ notes : List (Template (Keys.supplied lib)), xs.mapM (emit lib rs name sym) = .ok emitted ∧
       Scan (calls lib) (emitted.flatMap Prod.snd) (names seen) (names notes).reverse ∧
       out = rev.reverse ++ emitted.map Prod.fst ++ notes.map (fun d => helper sym d.val) := by
   induction xs generalizing rev seen with
@@ -50,25 +50,16 @@ private theorem accumulated (xs : List Request) (rev : List Proc) (seen : List (
       simp [List.mapM_cons,one,more,bind,Except.bind,pure,Except.pure]
     · exact append (inspected inc) (by simpa using rest)
 
-structure Emission (lib : Program) (rs : List Record) (req : List Request) (name : Naming) (sym : String → String)
+structure Emission (lib : LibrarySource) (rs : List Record) (req : List Request) (name : Naming) (sym : String → String)
     (out : List Proc) where
   primary : List Row
-  helpers : List (Template lib)
+  helpers : List (Template (Keys.supplied lib))
   workers : req.mapM (emit lib rs name sym) = .ok primary
   closure : reachableFromRoots (primary.flatMap Prod.snd) (calls lib) = .ok (names helpers).reverse
   produced : out = primary.map Prod.fst ++ helpers.map fun d => helper sym d.val
 
-theorem emits (read : input.get = .ok lib) (result : generateFrom input records req name sym = .ok out) :
-    Nonempty (Emission lib records req name sym out) := by
-  unfold generateFrom at result
-  split at result
-  · rename_i nil
-    cases List.isEmpty_iff.mp nil
-    cases result
-    exact ⟨⟨[],[],rfl,result_of_scan .finish,rfl⟩⟩
-  simp only [pure_bind,read] at result
-  obtain ⟨_,hit,result⟩ := Result.bind_ok result
-  cases Except.ok.inj hit
+theorem emits (result : generateFrom input records req name sym = .ok out) :
+    Nonempty (Emission input records req name sym out) := by
   obtain ⟨ys,notes,ok,seen,last⟩ := accumulated req [] [] result
   exact ⟨⟨ys,notes,ok,result_of_scan seen,last⟩⟩
 

@@ -15,7 +15,7 @@ namespace Helpers
 
 def names (seen : List (Template lib)) := seen.map (·.val.name)
 
-def calls (lib : Program) (n : String) := (template lib n).map (callees ·.val)
+def calls (lib : LibrarySource) (n : String) := (template lib n).map (callees ·.val)
 
 def reserve (ps : List Proc) (seen : List String) :=
   (ps.map fun d => if d.name ∈ seen then 0 else (callees d).length).sum
@@ -42,15 +42,15 @@ private theorem debit (m : d ∈ ps) (unused : d.name ∉ seen) :
         if x.name ∈ seen then 0 else (callees x).length := by split <;> simp_all
     omega
 
-def budget (lib : Program) (pending : List String) (seen : List (Template lib)) :=
-  pending.length + reserve lib.procs (names seen)
+def budget (lib : LibrarySource) (pending : List String) (seen : List (Template (supplied lib))) :=
+  pending.length + reserve (supplied lib).procs (names seen)
 
 private theorem not_seen (seen : List (Template lib)) (n : String) :
     seen.any (fun d => d.val.name == n) = (names seen).contains n := by
   apply Bool.eq_iff_iff.mpr
   simp [names]
 
-private theorem expands {seen : List (Template lib)} {pending : List String} (read : template lib n = .ok d)
+private theorem expands {seen : List (Template (supplied lib))} {pending : List String} (read : template lib n = .ok d)
     (new_ : ¬seen.any (·.val.name == n)) :
     budget lib (callees d.val ++ pending) (d::seen) ≤ budget lib pending seen := by
   have found := List.find?_some (chosen read)
@@ -60,17 +60,17 @@ private theorem expands {seen : List (Template lib)} {pending : List String} (re
   simp only [budget,List.length_append,show names (d::seen) = d.val.name :: names seen from rfl]
   omega
 
-def remaining (lib : Program) (out : Result (List (Template lib))) :=
-  match out with | .ok xs => reserve lib.procs (names xs) | .error _ => 0
+def remaining (lib : LibrarySource) (out : Result (List (Template (supplied lib)))) :=
+  match out with | .ok xs => reserve (supplied lib).procs (names xs) | .error _ => 0
 
-def Inspects (lib : Program) (seen : List (Template lib)) (pending : List String)
-    (result : Result (List (Template lib))) :=
+def Inspects (lib : LibrarySource) (seen : List (Template (supplied lib))) (pending : List String)
+    (result : Result (List (Template (supplied lib)))) :=
   ∃ inspected w, Attempt (calls lib) pending (names seen) inspected (result.map (fun xs => (names xs).reverse)) w ∧
     w.probes + remaining lib result ≤ budget lib pending seen
 
 /-- Source calls pay for their first inspection. Each new helper introduces
     at most its own direct calls. The reserve survives between requests. -/
-theorem trace (lib : Program) (seen : List (Template lib)) (pending : List String) :
+theorem trace (lib : LibrarySource) (seen : List (Template (supplied lib))) (pending : List String) :
     Inspects lib seen pending (includeHelpers lib seen pending) := by
   rw [includeHelpers.eq_def]
   cases pending with
@@ -106,17 +106,22 @@ def Has (lib : Program) (n : String) := n ∈ lib.procs.map (·.name)
 
 def Closed (lib : Program) := ∀ d ∈ lib.procs, ∀ n ∈ callees d, Has lib n
 
-theorem Has.read (h : Has lib n) : ∃ d, template lib n = .ok d := by
+theorem Has.read (h : Has (supplied lib) n) : ∃ d, template lib n = .ok d := by
   obtain ⟨d,m,e⟩ := List.mem_map.mp h
-  have ok : (lib.procs.find? (·.name == n)).isSome := List.find?_isSome.mpr ⟨d,m,beq_iff_eq.mpr e⟩
+  have ok : ((supplied lib).procs.find? (·.name == n)).isSome := List.find?_isSome.mpr ⟨d,m,beq_iff_eq.mpr e⟩
   unfold template
+  split
+  · rename_i e err
+    simp [supplied,err,Except.toOption] at ok
+  rename_i library loaded
+  simp only [supplied,loaded,Except.toOption,Option.getD_some] at ok
   split
   · rename_i h
     rw [h] at ok
     contradiction
   exact ⟨_,rfl⟩
 
-private theorem valid (h : Closed lib) (ready : ∀ n ∈ pending, Has lib n)
+private theorem valid (h : Closed (supplied lib)) (ready : ∀ n ∈ pending, Has (supplied lib) n)
     (attempt : Attempt (calls lib) pending seen xs out w) : out.isOk := by
   induction attempt with
   | finish => rfl
@@ -132,7 +137,7 @@ private theorem valid (h : Closed lib) (ready : ∀ n ∈ pending, Has lib n)
     rw [←read]
     exact List.forall_mem_append.mpr ⟨h _ d.property,rest⟩
 
-theorem included (h : Closed lib) (ready : ∀ n ∈ pending, Has lib n) (seen : List (Template lib)) :
+theorem included (h : Closed (supplied lib)) (ready : ∀ n ∈ pending, Has (supplied lib) n) (seen : List (Template (supplied lib))) :
     ∃ out, includeHelpers lib seen pending = .ok out := by
   obtain ⟨_,_,walk,_⟩ := trace lib seen pending
   have ok := valid h ready walk

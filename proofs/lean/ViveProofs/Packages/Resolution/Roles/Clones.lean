@@ -6,7 +6,7 @@ namespace ViveProofs.Packages.Resolution.Roles
 open Vive.Core
 
 open Result KeyLower
-open Diagnostics.KeySources (Derived generated worker)
+open Diagnostics.KeySources (Derived generated worker captured recipeOrigin)
 
 def CheckedForms (p : Checked) := ∀ q ∈ p.procs, Separate q.decl
 
@@ -47,13 +47,11 @@ private theorem template (lib : ∀ d ∈ source.procs, Separate d)
     split <;> exact flag
 
 private theorem separate_helpers (h : Keys.generate rs wanted name helpers = .ok out) : ∀ d ∈ out, Separate d := by
-  rcases generated h with ⟨_,rfl⟩|⟨lib,parsed,run⟩
-  · simp
-  have inputs : ∀ d ∈ (Keys.recipes lib.program).procs, Separate d := by
+  have run := generated h
+  have inputs : ∀ d ∈ captured.procs, Separate d := by
     intro d m
-    obtain ⟨original,hit,rfl⟩ := List.mem_map.mp m
-    have was := lexical parsed hit
-    exact was
+    obtain ⟨_,parsed,original,hit,rfl⟩ := recipeOrigin m
+    exact lexical (d:=original) parsed hit
   intro d mem
   rcases run.member mem with ⟨_,_,item⟩|⟨d,src,rfl⟩
   · exact template inputs item

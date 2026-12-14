@@ -41,10 +41,19 @@ def recipes (p : Program) := {p with procs := p.procs.map recipe}
 /-- The recursive helper closure carries its original library membership. -/
 abbrev Template (lib : Program) := {d : Proc // d ∈ lib.procs}
 
-def template (lib : Program) (which : String) : Result (Template lib) :=
-  match h : lib.procs.find? (·.name == which) with
-  | none => .error s!"missing structural key template '{which}'"
-  | some d => .ok ⟨d,List.mem_of_find?_eq_some h⟩
+abbrev LibrarySource := Thunk (Result Program)
+
+/-- The library for a membership proof. Loading happens only when
+    a worker or its helpers need a template. -/
+def supplied (input : LibrarySource) : Program := input.get.toOption.getD {}
+
+def template (input : LibrarySource) (which : String) : Result (Template (supplied input)) :=
+  match read : input.get with
+  | .error msg => .error msg
+  | .ok lib =>
+    match hit : lib.procs.find? (·.name == which) with
+    | none => .error s!"missing structural key template '{which}'"
+    | some d => .ok ⟨d,by rw [supplied,read]; exact List.mem_of_find?_eq_some hit⟩
 
 def callees (p : Proc) := p.body.toList.filterMap fun line => match line.words with
   | "call" :: name :: _ => some name
@@ -59,8 +68,8 @@ def renameCall (target : String → String) (line : Line) :=
 open scoped Vive.Analysis.ResultOrder in
 /-- Include each template's helpers on first use, visiting its callees
     before the siblings of the call that discovered it. -/
-def includeHelpers (lib : Program) (seen : List (Template lib)) (pending : List String) :
-    Result (List (Template lib)) := do
+def includeHelpers (lib : LibrarySource) (seen : List (Template (supplied lib))) (pending : List String) :
+    Result (List (Template (supplied lib))) := do
   let name :: rest := pending | return seen
   if seen.any (·.val.name == name) then includeHelpers lib seen rest
   else
@@ -121,7 +130,7 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     [("entry",lines),("done",[["return","ok"]])]
 
 /-- Construct the requested worker and identify its direct library callees. -/
-@[inline] def derive (library : Program) (records : List Record) (kind : Kind) (ty : Ty)
+@[inline] def derive (library : LibrarySource) (records : List Record) (kind : Kind) (ty : Ty)
     (name : Kind → Ty → String) (helperName : String → String) : Result (Proc × List String) := do
   if let some read := kind.borrowed? ty then return (owned kind read ty name, [])
   if kind != .hashRef then
@@ -139,9 +148,9 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
 
 /-- Produce workers in request order, then append each helper once.
     Discover a worker's dependencies before considering the next request. -/
-def generateWorkers (lib : Program) (records : List Record) (name : Kind → Ty → String)
+def generateWorkers (lib : LibrarySource) (records : List Record) (name : Kind → Ty → String)
     (helperName : String → String) :
-    List (Kind × Ty) → List Proc → List (Template lib) → Result (List Proc)
+    List (Kind × Ty) → List Proc → List (Template (supplied lib)) → Result (List Proc)
   | [], rev, helpers =>
     let linked := helpers.map fun recipe =>
       let p := recipe.val
@@ -152,10 +161,9 @@ def generateWorkers (lib : Program) (records : List Record) (name : Kind → Ty 
     let helpers ← includeHelpers lib helpers demands
     generateWorkers lib records name helperName rest (proc :: rev) helpers
 
-def generateFrom (library : Thunk (Result Program)) (records : List Record)
+def generateFrom (library : LibrarySource) (records : List Record)
     (requests : List (Kind × Ty)) (name : Kind → Ty → String)
-    (helperName : String → String) : Result (List Proc) := do
-  if requests.isEmpty then return []
-  generateWorkers (← library.get) records name helperName requests [] []
+    (helperName : String → String) : Result (List Proc) :=
+  generateWorkers library records name helperName requests [] []
 
 end Vive.Core.Keys

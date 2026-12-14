@@ -27,10 +27,13 @@ def worker (name : Naming) (helpers : String → String) (k : Kind) (ty : Ty) (s
 def helper (names : String → String) (src : Proc) :=
   {src with name := names src.name, isPrivate := false, body := src.body.map (renameCall names)}
 
-theorem chosen (run : template lib which = .ok t) : lib.procs.find? (·.name == which) = some t.val := by
+theorem chosen (run : template input which = .ok t) : (supplied input).procs.find? (·.name == which) = some t.val := by
   unfold template at run
   split at run <;> try contradiction
+  rename_i lib read
+  split at run <;> try contradiction
   cases Except.ok.inj run
+  simp only [supplied,read,Except.toOption,Option.getD_some]
   assumption
 
 theorem renamed {line : Line} (call : line.words = "call" :: callee :: operands) :

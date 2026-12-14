@@ -96,11 +96,13 @@ theorem headers (h : Keys.generate rs requests name helpers = .ok out)
   rcases cert with rfl|cert
   · change Except.ok [] = .ok out at h
     cases h; simp
-  rcases generated h with ⟨_,rfl⟩|⟨lib,parsed,run⟩
-  · simp
+  have valid : ∀ d ∈ captured.procs, Header d := by
+    intro _ src
+    obtain ⟨lib,parsed,_,hit,rfl⟩ := recipeOrigin src
+    exact cert lib parsed _ (List.mem_map_of_mem hit)
   intro d mem
-  rcases run.member mem with ⟨_,_,item⟩|⟨d,src,rfl⟩
-  · exact derived (cert lib parsed) item
-  · exact cert lib parsed d src
+  rcases (generated h).member mem with ⟨_,_,item⟩|⟨d,src,rfl⟩
+  · exact derived valid item
+  exact valid d src
 
 end ViveProofs.Typing.Producer.Templates

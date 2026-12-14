@@ -10,27 +10,24 @@ def files : Vive.Source.Files := (Keys.keyFiles Keys.structuralKeySource).toOpti
 
 def bundled := Keys.keyFiles Keys.structuralKeySource >>= Vive.Frontend.fromFiles
 
-/-- Exact separation of the empty request, which can skip loading
-    the library, from generation using the captured source files. -/
+def captured : Program := (bundled.map (fun d => Keys.recipes d.program)).toOption.getD {}
+
+/-- Every emitted template comes from the original parsed source.
+    Direct traversals do not need a library declaration. -/
+theorem recipeOrigin (hit : d ∈ captured.procs) :
+    ∃ lib, Vive.Frontend.fromFiles files = .ok lib ∧ ∃ src ∈ lib.program.procs, Keys.recipe src = d := by
+  unfold captured bundled at hit
+  cases bound : Keys.keyFiles Keys.structuralKeySource with
+  | error _ => simp [bound,bind,Except.bind,Except.map,Except.toOption] at hit
+  | ok fs =>
+    have same : files = fs := by unfold files; rw [bound]; rfl
+    rw [same]
+    cases read : Vive.Frontend.fromFiles fs <;> simp [bound,bind,Except.bind,read,Except.map,Except.toOption] at hit
+    exact ⟨_,rfl,List.mem_map.mp hit⟩
+
 theorem generated (run : Keys.generate records requests name helpers = .ok out) :
-    (requests = [] ∧ out = []) ∨ ∃ d, Vive.Frontend.fromFiles files = .ok d ∧
-      Built (Keys.recipes d.program) records requests name helpers out := by
-  rcases fromLibrary run with no|⟨lib,read,made⟩
-  · exact .inl no
-  change ((Keys.keyFiles Keys.structuralKeySource >>= Vive.Frontend.fromFiles).map
-    (fun d => Keys.recipes d.program)) = .ok lib at read
-  have bound : Keys.keyFiles Keys.structuralKeySource = .ok files := by
-    cases loaded : Keys.keyFiles Keys.structuralKeySource with
-    | error e =>
-      rw [loaded] at read
-      change Except.error e = Except.ok lib at read
-      cases read
-    | ok _ => unfold files; rw [loaded]; rfl
-  rw [bound] at read
-  change ((Vive.Frontend.fromFiles files).map (fun d => Keys.recipes d.program)) = .ok lib at read
-  cases parsed : Vive.Frontend.fromFiles files <;> simp [parsed,Except.map] at read
-  subst lib
-  exact .inr ⟨_,rfl,made⟩
+    Built captured records requests name helpers out :=
+  fromLibrary run
 
 theorem Built.member (built : Built lib records requests name helpers out) (mem : q ∈ out) :
     (∃ request ∈ requests, Derived lib records name helpers request q) ∨
