@@ -431,9 +431,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let computed := mode.isEmpty && (computedInput arg || bits)
     -- A reader can borrow a fresh owner. Its caller keeps it on both exits.
     let reader := callee.mode f == .read
-    let before := if (f.byValue || reader) && !hint.any prior.isScalar then some prior.types else none
     let temporary := computed && callee.mode f == .take
     let grant := prior.choiceLenders?.bind (·.slots.lookup (.input a.site f.name))
+    let before := if (f.byValue || (reader && mode.isEmpty && grant.isNone)) && !hint.any prior.isScalar
+      then some prior.types else none
     let operand := do
       unless temporary do return ← eval.callInput t callee f a arg mode hint grant
       if let some v ← eval.application? arg hint none then return v
@@ -467,9 +468,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       (before.any (!·.contains value) && (← get).types.contains value)
     if temporary || retained then
       let s ← get
-      let ty ← placeType value
-      let loan := reader && (ty.bind s.calls.storageType?).any Core.Ty.isBorrowed
-      unless loan || ty.any (s.calls.canForget s.shapes) do
+      unless (← placeType value).any (s.calls.canSkipDrop s.shapes reader) do
         closeOnExit a.site ["drop",value] retained
   for ⟨_,formal,ty,op,target⟩ in reads.pending do
     let dst ← target.elim (freshSlot ty) pure

@@ -148,7 +148,7 @@ def emptyWorker? (calls : Callables) (ty : String) (explicit : Bool) : Option St
     has no permission to project its fields. -/
 private def useParams? (calls : Callables) (shapes : RecordShapes)
     (permitted : RecordShape → Bool) (ty : Core.Ty) : Option (List String) :=
-  if ty.isScalar then some [] else ty.useFields fun name args => do
+  ty.useFields fun name args => do
     let shape ← shapes.declared? name <|> (calls.typeOrigins.getD name []).findSome? fun header =>
       (({} : RecordShapes).add header.words).lookup? name
     guard (permitted shape)
@@ -164,8 +164,11 @@ def zeroLayout (calls : Callables) (shapes : RecordShapes) (ty : String) : Excep
   shapes.zeroShape ty (fun ty => pure (calls.emptyWorker? ty false)) fun element =>
     (calls.storageType? element).bind (calls.snapshotParams? shapes) == some []
 
-def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=
-  (calls.storageType? ty).bind (calls.useParams? shapes RecordShape.forget) == some []
+@[inline] def canSkipDrop (calls : Callables) (shapes : RecordShapes) (reader : Bool) (ty : String) :=
+  (calls.storageType? ty).any fun t =>
+    (reader && t.isBorrowed) || calls.useParams? shapes RecordShape.forget t == some []
+
+def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) := calls.canSkipDrop shapes false ty
 
 /-- A backedge can revisit a fresh scalar place or an unbound, forgettable
     value. Core checks that all loans have ended before the clear. -/

@@ -637,9 +637,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let retained := saved || ((f.byValue || reader) && !hint.any scope.shapes.isScalar &&
         !scope.types.contains v.actual && (← get).types.contains v.actual)
       if retained || (computed && c.signature.mode f == .take) then
-        let ty ← typeOf v.actual
-        let loan := reader && (ty.bind ctx.calls.storageType?).any Core.Ty.isBorrowed
-        unless loan || ty.any (ctx.calls.canForget scope.shapes) do
+        unless (← typeOf v.actual).any (ctx.calls.canSkipDrop scope.shapes reader) do
           discard <| keepInput arg.term.site ["drop",v.actual] retained
       if v.grant?.isNone then
         let s ← get
