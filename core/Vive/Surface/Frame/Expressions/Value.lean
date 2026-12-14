@@ -177,6 +177,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       if let some ty ← (operandContext (← get)).selection? yes no (numberType yes) (numberType no) context then
         return ← scalarResult t.toSite ty dest expected select
     let result ← if let some slot := dest then pure slot
+      else if expected.any shapes.boolean then freshSlot (← numberType e)
       else freshSlot ((← get).initialType (← bindingType e) e)
     if let (.literal _ a, .literal _ b) := (yes, no) then
       if a <= wordMax && b <= wordMax && (← placeType result).any shapes.isWord then

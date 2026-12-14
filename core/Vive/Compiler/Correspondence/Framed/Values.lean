@@ -419,7 +419,9 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
         if let some ty ← (operandContext (← read) (← get)).selection? yes.term no.term yes.toInput.numberType no.toInput.numberType context then
           return ← receiveNumber t.toSite ty dst expected fun out =>
             discard (conditional t.toSite test yes.toInput no.toInput out)
-      let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
+      let out ← if let some slot := dst then pure slot
+        else if expected.any shapes.boolean then temporary (← numberHint hint)
+        else temporary (← initialType (← hint) e)
       conditional t.toSite test yes.toInput no.toInput out
     let path := ResultPath.mk (fun _ => some <$> receive none none)
       (fun slot => named (e.site.token slot)) hint

@@ -123,6 +123,24 @@ pub fn caller(initial allow:bool, n:i8) -> xor chosen after:word
         assert observe(fn, True, False, 7) == (71, 72, 0)
         self.check_framed("sourceProgram")
 
+    def test_selected_boolean_loan_in_a_condition(self):
+        fn = self.export("""fn check(edit hits:word, ready:&bool) -> v:&bool@ready
+  hits += 1
+  guard ready
+  return &ready
+pub fn caller(a b pick:bool) -> refused calls after:word
+  bit := a
+  hits := 0
+  on fail return 1, hits, bit
+  if (if pick then &bit else check(edit hits, &b)?)
+    bit = !bit
+  return 0, hits, bit
+""", [c.c_bool] * 3)
+        assert observe(fn, True, False, True) == (0, 0, 0)
+        assert observe(fn, False, True, False) == (0, 1, 1)
+        assert observe(fn, True, False, False) == (1, 1, 1)
+        self.check_framed("sourceProgram")
+
     def test_grouped_comparisons(self):
         source = """pub fn caller(x:word, selected:bool) -> left right both:word
   left = if (x < 3) == selected then 7 else 8

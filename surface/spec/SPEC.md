@@ -5470,7 +5470,10 @@ for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) Â
 
 `if test then a else b` evaluates the `bool` test once. Both arms
 must type-check and satisfy their ownership and effect contracts.
-Only the selected arm runs. An enclosing type or a typed arm can
+Only the selected arm runs. When the choice supplies a condition, an arm
+can read a shared Boolean loan or use
+[a call that returns one](../../core/tests/integration/source_forms/logical_calls/native_values.py).
+An enclosing type or a typed arm can
 determine the result type. In `n + (if flag then 1 else 2)` the
 literals take the type of `n`.
 

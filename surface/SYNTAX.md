@@ -3168,6 +3168,9 @@ to test for zero. A Boolean result can return the comparison directly,
 as in `fn nonzero<T:integer>(n:T):bool => n != 0`.
 [Integer conditions](../core/tests/integration/integers/kernels.vive)
 
+If `a` and `b` are shared Boolean loans, `guard (if pick then a else b)`
+reads only the selected loan.
+
 ### Choose arithmetic defaults
 
 By default a failed integer operation or conversion refuses. To end the
