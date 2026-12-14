@@ -3744,6 +3744,13 @@ position and cannot be declared together.
 In `` syntax `true` ``, the quoted name refers to the supplied
 syntax. Bare `true` remains a Boolean literal. Member and argument
 labels keep their spelling unless explicitly interpolated.
+A bare static row binder in a fragment also leaves quoted signature
+and type names lexical in local declarations, function headings and
+explicit type arguments.
+With `static for Args in [Blue]`, `` fn(..`Args`) `` reads the
+fragment's `Args` signature. `fn(..Args)` reads `Blue`. A numeric
+count in `` u8[`size`] ``, a named argument value and a
+forwarded record still read the selected cell.
 The lender in `bytes@key`, the root of `key.field` and the source
 of `..key` resolve to the same private place. A caller's input group
 named `key` does not supply its members for these selections.

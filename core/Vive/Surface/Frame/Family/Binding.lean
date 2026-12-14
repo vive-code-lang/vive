@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.StaticWord
 import Vive.Surface.Frame.Substitution
@@ -244,14 +245,43 @@ def catalogOperand (ts : Array Token) (i : Nat) (value : String) :=
     (groups > 0 && (ts[first-1]!.operandName.text matches "nameof" | "maskof")))
   query || catalogSuffix ts (i+1) groups (!Core.ByteLiterals.quoted value && !value.contains '[') false
 
-/-- A replaced private key no longer names the catalog. Backticks let
-    a declaration reader keep the literal and a place reader take the cell. -/
+/-- Distinguish types and signatures from arguments in a call.
+    A numeric array count still reads the selected value. -/
+private def annotationOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) : Bool := Id.run do
+  unless i ≥ 2 && (ts[i-1]!.text matches ":" | ".." | "<" | "," | "&") do return false
+  let first := i - Logical.Calls.through i (fun j =>
+    !(ts[i-1-j]!.text matches ":" | ".." | ":=" | "=" | "=>" | ";")) 0
+  if ts[i-1]!.text matches "," | "&" then
+    let row := ts.extract first (Logical.Rows.stop ts i ts.size)
+    let ty := (row.map (token env)).set! (i-first) ts[i]!
+    if (Dimension.uses ty).any (fun (start,stop) => start ≤ i-first && i-first < stop) then return false
+  if first ≥ 2 && ts[first-1]!.text == ":" && localInBody env ts (first-2) then return true
+  if ts[i-1]!.text matches "<" | "," | "&" then
+    for j in [max 1 first:i] do
+      if (Parser.applicationEnd ts j ts[j-1]! ts[j]!).any (i < ·) then return true
+  let distance := Logical.Calls.through i (fun j =>
+    !((token env ts[i-1-j]!).text matches "fn" | "=>" | ";" | "<indent>" | "<dedent>")) 0
+  if distance == i then return false
+  let head := i-distance-1
+  let keyword := token env ts[head]!
+  unless keyword.text == "fn" do return false
+  let stop := Logical.Rows.stop ts head ts.size
+  if i >= stop then return false
+  let start := head - Logical.Calls.through head (fun j => ts[head-1-j]!.line == keyword.line) 0
+  let body := ts[stop]?.any (fun t => t.column > ts[start]!.column)
+  return Logical.Layout.Line.functionBody ((ts.extract head stop).set! 0 keyword) 0 body
+
+def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) :=
+  catalogOperand ts i value || annotationOperand env ts i
+
+/-- Backticks let a declaration reader keep the literal and a place
+    reader take the selected cell. -/
 @[inline] def selected (sites : RowSites) (env : Substitution.Bindings) (ts : Array Token)
     (i : Nat) (source value : Token) : Token := Id.run do
   if let .spelling key := value.role then
     if source.text != value.text then
       let chosen := locate sites env source {value with role := .ordinary}
-      if key.front == '`' && catalogOperand ts i value.text then
+      if key.front == '`' && lexicalOperand env ts i value.text then
         return {source with text := key, role := .catalog chosen.placeKey.text chosen.toSite []}
       return chosen
   return locate sites env source value

@@ -396,6 +396,32 @@ pub fn caller(n:word) -> result:word
         self.assertEqual(observe(fn, 2)[0], 327)
         self.check_framed("sourceProgram")
 
+    def test_static_fragment_headers_keep_protected_declarations(self):
+        (self.work / "provider.vive").write_text("""signature Params(n:word=3)
+signature Blue(n:word=5)
+type Lane = u16
+type Narrow = u8
+type Second<A,T> = T
+fn asword<T:integer>(v:T):word => word(v)
+pub fragment Read(place literal, place cell)
+  static for (Params,Lane,size) in [(Blue,Narrow,4)]
+    f := fn(..`Params`):word => n
+    g := fn(..Params):word => n
+    v:Second<u8[(2+3)],`Lane`> := 257
+    h := fn(x:`Lane`):word => asword<Second<u8[(2+3)],`Lane`>>(x)?
+    xs:array<u8,`size`> := [1,2,3,4]
+    literal = f()? +% h(v)?
+    cell = g()? +% xs.len
+""")
+        fn = self.export("""import provider (Read)
+signature Params(n:word=9)
+type Lane = u8
+pub fn caller() -> a b:word
+  expand Read(a,b)
+""", [])
+        self.assertEqual(observe(fn)[:2], (260, 9))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_quoted_fragment_places(self):
         source = """record Box Tag:word derive copy forget
 fragment Add(place dst, a:word, b:word)

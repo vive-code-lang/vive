@@ -3833,6 +3833,12 @@ With `` syntax `true` ``, `` `true`.value `` reads the supplied
 input. `guard true` tests the Boolean literal.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
+In a fragment with `static for Args in [Blue]`, `fn(..Args)`
+uses signature `Blue`.
+`` fn(..`Args`) `` uses the signature named `Args` in the fragment's
+module. The same rule holds in a local annotation, a function heading
+or a type argument such as `` read<`Lane`>(x)? ``. To select a
+declaration from the row, write the bare name or `{Args}`.
 Literal type names in a local declaration, function or indexed edit
 belong to the fragment's module. In `Lane:Lane<u8> := Lane<u8>(255)`,
 the first `Lane` names a private place. The annotation and constructor

@@ -137,16 +137,16 @@ theorem bare_catalog (role : t.role = .spelling name) (bare : name.front ≠ '`'
   simp only [Option.elim]
   repeat' first | split | rfl
 
-/-- The catalog uses the author's site and the place uses the selected cell. -/
-theorem protected_catalog (role : t.role = .spelling name) (quoted : name.front = '`')
+/-- The declaration uses the author's site and the place uses the selected cell. -/
+theorem protected_declaration (role : t.role = .spelling name) (quoted : name.front = '`')
     (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false)
     (supply : substitution (envAt env ts i) t.text = value) (changed : t.text ≠ value)
-    (catalog : Frame.RowBinding.catalogOperand ts i value) :
+    (lexical : Frame.RowBinding.lexicalOperand (envAt env ts i) ts i value) :
     let got := locatedCopy sources sites env ts i t
     let chosen := Frame.RowBinding.locate sites (envAt env ts i) t {t with text := value, role := .ordinary}
     got.operandName.text = name ∧ got.toSite = t.toSite ∧ got.receiverKey.text = chosen.placeKey.text ∧
       got.receiverKey.role = .rowPlace name chosen.toSite := by
-  simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,quoted,changed,catalog,
+  simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,quoted,changed,lexical,
     Token.receiverKey,Token.operandName,Token.privateSpelling?,Id.run]
 
 /-- A binding for the whole generated name replaces its remaining private parts. -/
