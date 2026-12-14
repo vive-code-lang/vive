@@ -58,13 +58,26 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
     let src ← role.modules.lookup 0
     codes.declaration? src.file}
 
+@[inline] def bindKey (keys : LocalKeys) (k : String) : Option LocalKey → LocalKeys
+  | some role => keys.insert k role
+  -- An explicit inner key must not inherit the bare outer key’s owner.
+  | none => if k.front == '{' then keys.insert k {} else keys.erase k
+
 def InstanceScope.rowKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
     (arg? : Option String) (sites : RowSites) (terms : List (String × String)) : LocalKeys :=
   terms.foldl (fun keys (k,v) =>
-    match sites[k]?.bind (fun cell => s.input? file lines arg? v cell.toSite) with
-    | some role => keys.insert k role
-    -- An explicit inner key must not inherit the bare outer key’s owner.
-    | none => if k.front == '{' then keys.insert k {} else keys.erase k) s.keys
+    bindKey keys k (sites[k]?.bind (fun cell => s.input? file lines arg? v cell.toSite))) s.keys
+
+/-- Resolve the shared selector once. An ordinal has no site. -/
+def InstanceScope.catalogKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
+    (sites : RowSites) (names : Array String) : LocalKeys :=
+  let read := fun cell : CellSite => s.authored? file lines cell.toSite
+  let shared := names.findSome? fun k => if k == "_" then none else sites[k]?
+  let role := shared.bind read
+  names.foldl (init := s.keys) fun keys k =>
+    if k == "_" then keys else
+    let site := sites[k]?
+    bindKey keys k (if site = shared then role else site.bind read)
 
 structure RowSelection where
   scope : InstanceScope
@@ -76,7 +89,7 @@ structure RowSelection where
 @[inline] def InstanceScope.plan (s : InstanceScope) (family : Family) (rows : Array String) : RowSelection :=
   let keys := match s.source?, family.sites with
     | some (file,lines), .common sites =>
-      s.rowKeys file lines none sites (Substitution.columns family.names family.names)
+      s.catalogKeys file lines sites family.names
     | _, _ => s.keys
   ⟨{s with keys},family,s.source?.map fun (file,_) => (file,rows)⟩
 
