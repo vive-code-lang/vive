@@ -41,7 +41,7 @@ private theorem marked_tail (h : Vive.SourceSlots.marked s) :
   ⟨['#','`'],(marked s).mp h,rfl⟩
 
 private theorem symbol_spelling : Vive.SourceSlots.symbol s ↔ Name (Vive.SourceSlots.spelling s) := by
-  unfold Vive.SourceSlots.symbol Vive.SourceSlots.symbolEnd? Vive.SourceSlots.spelling
+  unfold Vive.SourceSlots.symbol Vive.SourceSlots.spelling
   split
   · next h => exact Grammar.Lexical.name_at (marked_tail h)
   · exact Grammar.Lexical.name_at (Text.Suffix.start s)

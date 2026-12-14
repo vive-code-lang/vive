@@ -204,7 +204,9 @@ theorem typeApplication_eq_read (source : String) : typeApplication source = typ
     simp only []
     split
     · next full =>
-      have valid : Vive.SourceSlots.symbol source := by simp [Vive.SourceSlots.symbol,found,full]
+      have valid : Vive.SourceSlots.symbol source := by
+        change (Vive.SourceSlots.symbolEnd? source).any (· == source.utf8ByteSize) = true
+        simp [found,full]
       rw [parsed_iff.mpr (symbol_atom (Header.symbol_iff.mp valid))]
     · next more =>
       split
