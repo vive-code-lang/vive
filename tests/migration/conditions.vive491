@@ -22,4 +22,13 @@ fn probe(n:word):word
 
 fn identity(true:word) -> word => true
 
-fn main():word => probe(0)? + probe(identity(2)?)? + probe(4)?
+family Mask key flag=(1 && !false)
+  fn key():word
+    static value := (~flag & 127) + true
+    return word(u8(255) +% value)
+instantiate Mask one
+instantiate Mask two 2
+
+fn main():word
+  guard one()? == 126 && two()? == 125
+  return probe(0)? + probe(identity(2)?)? + probe(4)?

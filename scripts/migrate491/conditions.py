@@ -1,5 +1,8 @@
 """Make draft integer tests explicit and preserve comparison grouping."""
 from bisect import bisect_right
+from collections import defaultdict
+
+from .numbers import static_digits
 
 
 def _groups(tokens):
@@ -79,14 +82,14 @@ def _rewrite(src, tokens, pairs, first, last, kind):
 def _locations(src):
     # Assembly and declaration selectors run before row expansion.
     for kind, _, sites, _ in src.trace("conditions_raw"):
-        yield kind, [src.offset(row, col) for row, col in sites]
+        yield kind, [src.offset(row, col) for row, col in sites], None
     for offset, (kind, file, sites, parent) in src.trace("conditions"):
         argument = parent and src.authored(file, *parent) != src.authored(file, *parent, argument=True)
         places = [src.authored(file, row, col, argument=argument) for row, col in sites]
         if any(path != src.path for path, _, _ in places):
             src.review(offset, "The operands of this predicate come from different source files")
             continue
-        yield kind, [src.offset(row, col) for _, row, col in places]
+        yield kind, [src.offset(row, col) for _, row, col in places], (src.locate(file), sites[0][0])
 
 
 def rewrite(src):
@@ -96,7 +99,8 @@ def rewrite(src):
     starts = [t.start for t in tokens]
     pairs, columns = _groups(tokens)
     edits = set()
-    for kind, sites in _locations(src):
+    atoms, owners = {}, defaultdict(set)
+    for kind, sites, owner in _locations(src):
         positions = [bisect_right(starts, offset) - 1 for offset in sites]
         first, last = min(positions), max(positions)
         if first in columns and kind == "test":
@@ -104,6 +108,17 @@ def rewrite(src):
             last = max(last, pairs[first + 1])
             kind = "column"
         first, last = _extent(tokens, pairs, first, last)
+        if kind == "staticDigit":
+            names = [i for i in range(first, last+1) if tokens[i].text not in ("(", ")", "{", "}")]
+            if len(names) == 1:
+                i, = names
+                atoms[first, last] = i
+                owners[i].add(owner)
         edits.add((first, last, kind))
+    supplied = static_digits(src, owners) if owners else set()
     for first, last, kind in sorted(edits):
+        if kind == "staticDigit":
+            if atoms.get((first, last)) in supplied:
+                continue
+            kind = "indicator"
         _rewrite(src, tokens, pairs, first, last, kind)

@@ -115,6 +115,7 @@ class _Encoding:
     actual: str
     selector: str
     carrier: str | None = "word"
+    indicator: bool = False
 
     def argument(self, src, row, first, provider, header):
         # Use the authored operand, even when its caller omitted a
@@ -136,6 +137,8 @@ class _Encoding:
             src.review(row[0].start, "pass the encoded value as a separate template input")
             return self.actual
         span, = spans
+        if self.indicator:
+            return lambda: f"(if {src.apply(span)} then 1 else 0)"
         if self.selector:
             return lambda: f"word(({src.apply(span)}){self.selector})"
         if self.carrier is None:
@@ -301,6 +304,45 @@ def instance_arguments(src, requests, *, caller_scope=False):
 
     return {role: value for role, request in requests.items()
             if (value := select(src, *request)) is not None}
+
+
+def static_digits(src, sites):
+    """A static integer expression may receive either a predicate or a number."""
+    calls = _template_calls(src)
+
+    def project(_src, _form, terms, _uses):
+        digits = [columns.DIGITS.get(t, t) for t in terms]
+        return digits if digits != terms else None
+
+    def argument(pos, key, owners=None):
+        predicates = set()
+        for owner in owners or ():
+            if owner:
+                _, use = observed_instance(src, *owner, pos)
+                predicates.add((use.site, use.bindings))
+        header = src.template_lines.get(src.position(pos)[0])
+        inputs, converted = {}, 0
+        for site, args in calls[src.path, header]:
+            if (v := dict(args).get(key)) is None:
+                return
+            digit = columns.DIGITS.get(v.strip("() "))
+            predicate = (site, args) in predicates
+            converted += bool(digit or predicate)
+            if digit:
+                term = digit
+            elif predicate or v.startswith("("):
+                term = _Encoding(key, v, "", None, indicator=predicate)
+            else:
+                term = v
+            inputs[_Instance(site, args)] = {term}
+        outer = columns.outer_arguments(src, key, "digit", inputs, project)
+        # One predicate at every call can be converted in the template.
+        if not outer and (not converted or (owners is not None and converted == len(inputs))):
+            return
+        inputs.update(outer)
+        return instance_arguments(src, {pos: (pos, "integer_operand", inputs)}).get(pos)
+
+    return columns.digit_rows(src, sites, argument)
 
 
 def _static_bounds(src):

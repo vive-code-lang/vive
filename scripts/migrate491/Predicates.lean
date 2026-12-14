@@ -54,9 +54,13 @@ partial def constant (c : Cursor) (raw : Option Nat) (role : String) (e : Expr)
   let e := if role == "group" then grouped c e raw
     else if role == "test" && !bit then report c role e parent raw
     -- Draft constants substituted digits, including inside generated identifiers.
-    else if role == "" && parent.isNone && bit then report c "indicator" e parent raw
+    else if role == "" && bit then
+      match e with
+      | .binary {text := "^", ..} .. | .call {text := "if word", ..} _ => e
+      | _ => report c "staticDigit" e parent raw
     else e
-  let child := fun kind x => constant c raw kind x (some e.site)
+  let child := fun kind x =>
+    constant c raw (if kind == "" && role != "" && bit then "group" else kind) x (some e.site)
   match e with
   | .unary op x => .unary op (child (if op.text == "!" then "test" else "") x)
   | .binary op x y =>

@@ -2,6 +2,8 @@
 from bisect import bisect_left
 from collections import defaultdict
 
+DIGITS = {"true": "1", "false": "0"}
+
 
 def _alias(src, name, kind):
     alias = name + "_" + kind
@@ -17,8 +19,8 @@ def _target(value, names, use, width):
         value = names[use, value + ".bits"]
     elif (use, value) in names:
         value = names[use, value]
-    elif value in ("true", "false"):
-        value = "1" if value == "true" else "0"
+    elif value in DIGITS:
+        value = DIGITS[value]
     elif not value[0].isdigit():
         return value + ".bits"
     if value.startswith("-"):
@@ -79,7 +81,7 @@ def _outer_column(src, index, root, name, project, uses=None):
             return _add(src, form, _alias(src, root, name.strip("{}").replace(".", "_")), values)
 
 
-def _outer_arguments(src, root, name, instances, project):
+def outer_arguments(src, root, name, instances, project):
     # The same instantiate/expand line can run for several outer rows.
     sites = defaultdict(set)
     for use in instances:
@@ -126,7 +128,7 @@ def _scalar(src, form, name, samples, select):
 
         if column := _outer_column(src, form["selector"], key, name, project):
             return column
-        if args := _outer_arguments(src, key, name, choices, project):
+        if args := outer_arguments(src, key, name, choices, project):
             choices.update(args)
             break
     request = src.tokens[form["selector"]].start, "integer_cell", choices
@@ -174,7 +176,7 @@ def _integer_targets(src, form, original, names, select, width, *, local=False):
                 targets[value] = column
                 continue
             if not local:
-                arguments = _outer_arguments(src, root, member, (u for u, _ in names), project)
+                arguments = outer_arguments(src, root, member, (u for u, _ in names), project)
         choices = {u: {_target(value, names, u, width)} for u in owners or arguments or [None]}
         choices.update(arguments)
         values = set().union(*choices.values())
@@ -259,6 +261,25 @@ def _bind(src, choices, kind, renamed, project=None):
         t = tokens[i]
         if (target := names.get(t.text, t.text)) != t.text:
             src.replace(t.start, t.end, target)
+
+
+def digit_rows(src, sites, argument):
+    """Keep a static input's spelling for other uses, including names and tests."""
+    def project(form, terms, digits):
+        pos = src.tokens[form["selector"]].start
+        return [digits.get(t) or argument(pos, t) or t for t in terms]
+
+    choices = {i: DIGITS for i in sites}
+    _bind(src, choices, "digit", set(), project)
+    handled = sites.keys() - choices.keys()
+    for i in sorted(choices):
+        t = src.tokens[i]
+        if t.text in DIGITS:
+            handled.add(i)
+        elif value := argument(t.start, t.text, sites[i]):
+            src.replace(t.start, t.end, value)
+            handled.add(i)
+    return handled
 
 
 def quoted_workers(src, owners):
