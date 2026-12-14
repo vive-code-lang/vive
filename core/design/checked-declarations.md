@@ -1582,10 +1582,12 @@ Some queries establish stronger or more specific results.
   The same [rules](../Vive/Core/Reference/Interleaving/DataSlots.lean)
   follow read-only ranges before launch and inside a worker. In
   [`test_workers_narrow_read_only_ranges`](../tests/integration/source_forms/logical_calls/windows.py)
-  one worker slices a slice again and calls a reader. Its element
-  still belongs to the original input. The other worker reads from
-  a word span and a local fixed array. An out-of-range cut or
-  index can refuse without modifying the inputs.
+  one worker slices an input again and calls a reader. For an
+  element borrowed from that subrange, the proof identifies the
+  [resident and the unique holder of the input](../Vive/Core/Reference/Interleaving/Transfers.lean).
+  The other worker reads a word span and a local fixed array. The
+  proof shows that each element of that array is a word. An out-of-range
+  cut or index can refuse without changing the inputs.
   The entry check uses each helper or worker’s access to its arguments.
   [Two workers](../tests/integration/source_forms/logical_calls/windows.py)
   can read a mutable input and its suffix even when one of them writes

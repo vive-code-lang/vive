@@ -288,7 +288,7 @@ private def interleavings (graph : Checked) (root : String) (checks : EntryCheck
      "Vive.Core.Reference.Interleaving.Status.returns",
      "Vive.Core.Reference.Interleaving.resume"]
     ["Each captured storage owner or loan has one holder across active and saved frames at every worker step",
-     "Each reference derived from a slice points to a resident of its still-held input",
+     "An element borrowed through an input slice or its subrange belongs to the original slice, which still has exactly one holder",
      "At any finite schedule prefix, byte backing stays valid and each step leaves sibling-readable bytes unchanged",
      "Each joined outcome restores declared occupancy and borrowed values. Launch refusal retains the caller and memory",
      "A conditional dispatch resumes the ordinary Reference frame history"]
