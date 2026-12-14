@@ -555,12 +555,17 @@ arguments change it, the input’s `default` shows the new expression.
 For a change to a type or a default, also check each input’s
 `argument` when present. Two public inputs with the same default
 can give different sizes when callers supply their own values.
-For a typed input, `argument` can also show which public operand must
-fit the type. Check `references` for the declarations behind names
-like `Item` shared by two providers. If a static condition or loop
+For a typed input, `argument` shows which explicit operand must fit
+the type, including a literal or a place in a generated worker.
+Check `references` for the declarations behind names like `Item`
+shared by two providers. If a static condition or loop
 controls the requirement, look inside that arm’s `expansions` under
-the fragment or generated worker’s `selections`. Check the same
-place for an applied default.
+the fragment or generated worker’s `selections`. For a loop over
+catalogs, each expansion pairs the input types and applied defaults
+from one row. A call such as `expand Read(out,x,menu,menu.Price::Fee)`
+can take the size of `x` from `menu` and pass the fee from the same
+menu. Check `constants` on the fee if the helper uses it in a
+default or requires it to fit a type.
 For a family that declares `fn name(x:T)` with `T=Width`, look up
 the defining file’s `Width` in the module’s type declarations.
 

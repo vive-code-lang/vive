@@ -811,6 +811,31 @@ pub fragment Price(place out, v, syntax color=R)
     prices = capture(fixed)["templates"]
     assert prices != capture(fixed.replace("B=7", "B=8"))["templates"]
     assert prices == capture(fixed.replace("R=3", "R=4"))["templates"]
+    # One iteration supplies both a type bound and a captured default.
+    rates = work / "rates.vive"
+    prices = "pub codes Price = Size=1 Fee=4 Other=9\n"
+    menu = """import rates as R
+fragment Read(place out, x:word[book.Price::Size], syntax book, fee:word, due:word=fee)
+  out = due
+pub fragment Take(place out, x, syntax choice=R)
+  static for menu in [choice]
+    expand Read(out,x,menu,menu.Price::Fee)
+"""
+    rates.write_text(prices)
+    old = capture(menu)["templates"]
+    for edit in (("Size=1", "Size=2"), ("Fee=4", "Fee=7")):
+        rates.write_text(prices.replace(*edit))
+        assert capture(menu)["templates"] != old
+    rates.write_text(prices.replace("Other=9", "Other=5"))
+    assert capture(menu)["templates"] == old
+    # A fixed fee must still fit the private helper's typed input.
+    fixed = menu.replace("[choice]", "[R]").replace("fee:word, due:word=fee", "fee:u8")
+    fixed = fixed.replace("out = due", "out = word(fee)")
+    old = capture(fixed)["templates"]
+    rates.write_text(rates.read_text().replace("Fee=4", "Fee=256"))
+    assert capture(fixed)["templates"] != old
+    literal = fixed.replace("menu.Price::Fee", "255")
+    assert capture(literal)["templates"] != capture(literal.replace("255", "256"))["templates"]
     # Both providers write Pair<X,Y>. Their typed operands require different widths.
     (work / "widths.vive").write_text("pub type A = word[5]\npub type B = word[7]\npub type Pair<L,R> = L\n")
     for name, x, y in (("narrow", "A", "B"), ("wide", "B", "A")):

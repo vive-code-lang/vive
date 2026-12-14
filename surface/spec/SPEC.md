@@ -449,9 +449,10 @@ fixed syntax arguments, implicit inputs and enclosing catalog columns.
 A forwarded name keeps the scope of the file that supplied it.
 If a composed fragment name can vary, the reader sorts the matching
 names in that scope and binds the arguments against each fragment’s
-own parameter list. Each match includes its `name`. If a declaration
-loop supplies the target, the reader pairs it with the arguments from
-the same row.
+own parameter list. Each match includes its `name`. A static loop
+can supply the target, a type, a bound or a value in a default.
+Each invocation uses arguments from the same row, including through
+a nested fragment or a generated worker.
 Each `expansions` entry lists `inputs`
 in declaration order with their `mode` and optional `type`. Fixed
 syntax arguments substitute into the annotation. A required input
@@ -461,8 +462,9 @@ Only earlier syntax arguments substitute into a default. When
 substitution changes the spelling, the input includes the original
 `annotation` alongside its `type`, or the substituted `default`
 alongside the expression in `defaults`.
-For a public input passed to a typed parameter, or an operand used in
-a type or an applied default, `argument` shows the caller’s expression.
+For an explicit operand passed to a typed value parameter,
+`argument` shows the expression that must fit the type. It also
+identifies operands used in a type or an applied default.
 The reader omits fixed syntax already displayed by substitution or
 an input already identified by `name`. It retains public input
 names through nested calls, even when their defaults are identical.

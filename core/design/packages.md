@@ -4319,11 +4319,15 @@ on the helper’s input to see the expression passed through the call.
 For a captured value such as `Fee::{tag}`, its `constants` show
 the selected code values. If two providers write `Item` with different
 widths, follow the input’s `references` to the corresponding type
-declarations. Check `argument` to see which public operand must fit.
+declarations. Check `argument` to see which explicit operand must fit,
+including a literal or a place in the generated worker.
 A static branch or loop that selects a typed input or a default can
 have its own `expansions` under `selections`, including inside a
 generated worker. A call in another arm can impose a different
-width on the same operand. Within a scope, identical expansion
+width on the same operand. If an iteration supplies the catalog for
+`word[book.Price::Size]` and the value for `fee:u8`, check the size
+and fee from each row together. Even a fixed code value must fit
+the helper’s input type. Within a scope, identical expansion
 entries appear once, in order of first use.
 Only inputs forwarded by name with `..` carry a `name`.
 The optional `defaults` pairs give zero-based positions and expressions
