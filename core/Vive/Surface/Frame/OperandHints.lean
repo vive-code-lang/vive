@@ -716,7 +716,7 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
     pure (hints.calls.spelling (.named c.family args),args.map hints.calls.spelling)
     else pure (ty,c.args)
   let bindings ← liftM <| bindTypeArguments c.spelling c.shape.parameters args
-  let fields ← liftM <| hints.shapes.fieldTypes c.shape ty c.tag bindings fields
+  let fields ← liftM <| hints.shapes.fieldTypes c.shape ty bindings fields
   return (ty,values.zip (fields.map Prod.snd))
 
 /-- Integer inputs fix their specialization before destinations.

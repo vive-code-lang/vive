@@ -53,8 +53,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
     | none => pure (fields.map fun _ => none)
     | some pattern => do pure ((← fieldLabels site pattern fields).map some)
   let mut parts := #[]
-  for ((field,fieldTy),binding) in fields.zip bindings do
-    let t := if p.tag.isSome then shapes.caseType ty false fieldTy else fieldTy
+  for ((field,t),binding) in fields.zip bindings do
     let n ← match binding with
       | some label => do
         let some dst ← visiblePlace? label.text | declare label t

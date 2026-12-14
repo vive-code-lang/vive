@@ -47,10 +47,9 @@ private def RecordShapes.nestedPosition (shapes : RecordShapes) (root child : St
 
 /-- Constructors and projections use the same field types and view origins.
     A position reached via a field still needs that field's own reference. -/
-def RecordShapes.fieldTypes (shapes : RecordShapes) (shape : RecordShape) (ty : String) (tag : Option String)
+def RecordShapes.fieldTypes (shapes : RecordShapes) (shape : RecordShape) (ty : String)
     (bindings fields : List (String × String)) : Except String (List (String × String)) := do
   let fields ← specializeFields bindings fields (shapes.fieldNames shape)
-  if tag.isSome then return fields
   match shape.anchor with
   | .single none =>
     let [_,root] := ty.splitOn "@" | return fields
@@ -65,7 +64,7 @@ def RecordShapes.fieldTypes (shapes : RecordShapes) (shape : RecordShape) (ty : 
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   let (name,shape,bindings) ← shapes.applied ty
-  shapes.fieldTypes shape ty tag bindings (← shape.fields name tag)
+  shapes.fieldTypes shape ty bindings (← shape.fields name tag)
 
 /-- Repetition can share a temporary only if it can be copied and forgotten. -/
 inductive ZeroShape where

@@ -33,6 +33,27 @@ pub fn caller i:word -> index x y:word
         bad.write_text(source.replace("b[..]", "a[..]"))
         self.assert_rejected([VIVE, "check", bad], "record payload must derive from 'b'")
 
+    def test_case_payload_inherits_its_view(self):
+        source = """opaque record Cursor anchored bytes offset:word
+sealed variant Step anchored bytes = Ready pos:Cursor | End
+
+fn begin view:bytes, i:word -> step:Step@view
+  if i >= view.len return End()
+  return Ready(Cursor(i))
+
+pub fn caller i:word -> at size value:word
+  view := "pq"
+  using step := begin(view, i)?
+  with edit step as Ready(held)?
+    return held.offset, view.len, view[held.offset]
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 1) == (1, 2, ord("q"))
+        self.check_framed()
+        fields = [WORD(999) for _ in range(3)]
+        assert not fn(2, *(c.byref(field) for field in fields))
+        assert all(field.value == 999 for field in fields)
+
     def test_constructor_ranges(self):
         source = """record Sample<T>
   tag:word

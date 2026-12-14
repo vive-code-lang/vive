@@ -27,7 +27,7 @@ private def openFields (place : String) (pick : Opening) : Read Unit := do
   let fields ← liftM (shapes.fields ty pick.tag)
   let labels ← liftM (pattern (← read).calls pick.labels (fields.map Prod.fst))
   let parts ← (fields.zip labels).mapM fun ((field, fieldTy), label) => do
-    let slot ← binding label (if pick.tag.isSome then shapes.caseType ty false fieldTy else fieldTy)
+    let slot ← binding label fieldTy
     modify fun s =>
       let projections := s.scope.names.projections.insert (place ++ "." ++ field) slot
       {s with scope := {s.scope with names := {s.scope.names with projections}}}
