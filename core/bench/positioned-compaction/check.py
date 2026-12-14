@@ -1,15 +1,17 @@
 """Check positioned cursor custody against an independent owned-element model."""
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 BINS = CORE / ".lake/build/bin"
 MASK = 2**64 - 1
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls
 
 
 def expected(n, start, operation, deny):
@@ -64,34 +66,28 @@ def main(sanitize):
         source = HERE / "probe.vive"
         flags = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitize else []
         executable = tmp / "probe"
-        inputs = "".join(" ".join(map(str, row)) + "\n" for row in rows)
         references = 0
         for entry in ("probe", "drop_probe"):
             (tmp / "unit.c").write_bytes(subprocess.check_output([BINS / "nativeC", "export", source, entry, "vive_probe"]))
             subprocess.run([os.getenv("CC", "cc"), "-O2", "-std=c11", *flags, "-I", CORE / "runtime", "-I", tmp,
                             HERE / "audit.c", "-o", executable], check=True)
-            outputs = subprocess.check_output([executable], input=inputs, text=True).splitlines()
-            assert len(outputs) == len(rows)
-            for index, (arguments, output) in enumerate(zip(rows, outputs, strict=True)):
-                ok, digest, calls, events = expected(*arguments)
+
+            def oracle(args, deny):
+                ok, digest, calls, events = expected(*args, deny)
                 if entry == "drop_probe":
-                    digest = (1 if arguments[1] <= arguments[0] else 3) if ok else 0
-                fields = output.split()
-                assert list(map(int, fields[:3])) == [ok, digest, calls], (entry, arguments, output, (ok, digest, calls))
-                assert [tuple(map(int, field.split(","))) for field in fields[3:]] == events, (entry, arguments, output, events)
-                if arguments[3] == -1 or index % 37 == 0:
-                    denied = ["--deny-allocation", str(arguments[3])] if arguments[3] >= 0 else []
-                    ref = json.loads(subprocess.check_output([BINS / "nativeC", "reference", source, entry, *map(str, arguments[:3]), *denied]))
-                    assert ref == {"status": "ok" if ok else "err", "result": digest if ok else None}, (entry, arguments, ref)
-                    references += 1
-        rejection(tmp, "borrow", "proc bad in vec:buffer<word> at:word ok = err =\n"
-                  "  locals view:ref<word> cur:compact<word>\n  buffer.borrow view vec 0 else fail\n"
-                  "  compact.open cur vec at else fail\n  ref.word at view\n  fault\nfail:\n  fault\nend\n", "live read span or reference")
-        rejection(tmp, "outcome", "proc bad in vec:buffer<word> at:word ok = err =\n"
-                  "  locals cur:compact<word>\n  compact.open cur vec at\n  fault\nend\n", "requires")
-        rejection(tmp, "pending", "resource Pending data:owner\nproc bad in vec:buffer<Pending> at:word ok - err -\n"
-                  "  locals cur:compact<Pending>\n  compact.open cur vec at else fail\n  drop cur\n  drop at\n"
-                  "  return ok\nfail:\n  fault\nend\n", "no implicit disposer")
+                    digest = (1 if args[1] <= args[0] else 3) if ok else 0
+                return ok, digest, calls, events
+
+            references += check_owner_calls(CORE, source, entry, executable, rows, oracle)
+        rejection(tmp, "borrow", "fn bad take vec:buffer<word>, at:word -> out:word ! vec\n"
+                  "  using borrowed := &vec[0]\n  compact.open(cur, vec, at)?\n  out = borrowed\n  drop cur\n",
+                  "live read span or reference")
+        rejection(tmp, "outcome", "fn bad take vec:buffer<word>, at:word ! vec\n"
+                  "  compact.open(cur, vec, at)\n  drop cur\n",
+                  "requires")
+        rejection(tmp, "pending", "resource Pending data:owner\n"
+                  "fn bad take vec:buffer<Pending>, at:word ! vec\n  compact.open(cur, vec, at)?\n  drop cur\n",
+                  "no implicit disposer")
     print(f"{2*len(rows)} positioned owner/backing histories, {references} Reference cases and 3 rejections passed")
 
 
