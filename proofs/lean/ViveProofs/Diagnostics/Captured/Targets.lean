@@ -11,29 +11,6 @@ open Vive.Source (statement Instruction)
 open Vive.Source.Targets
 open CoreSyntax.Call (Direct)
 
-private theorem indices_pos (words : List String) : 0 ∉ indices words := by
-  unfold indices
-  split <;> simp [List.mem_range'] <;> omega
-
-private def update (f : String → Id String) (i : Nat) (xs : Array String) : Id (ForInStep (Array String)) := do
-  let some v := xs[i]? | return .yield xs
-  return .yield (xs.set! i (← f v))
-
-private theorem zero (xs : Array String) (is : List Nat) (h : 0 ∉ is) :
-    (forIn is xs (update f)).run[0]? = xs[0]? := by
-  induction is generalizing xs with
-  | nil => rfl
-  | cons i is ih =>
-    simp only [List.mem_cons,not_or] at h
-    rw [List.forIn_cons]
-    unfold update
-    cases xs[i]? with
-    | none => exact ih xs h.2
-    | some v =>
-      change (forIn is (xs.set! i (f v)) (update f)).run[0]? = _
-      rw [ih _ h.2,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
-      simp [h.1,Ne.symm h.1]
-
 private def pack (label : Option String) (body : List String) := (label.map (· ++ ":")).toList ++ body
 
 private theorem assembled (src : CoreSyntax.Body.Statement words label body) (head : after_.head? = body.head?) :
@@ -70,19 +47,6 @@ theorem Retargeted.trans (r : Retargeted a b) (s : Retargeted b c) : Retargeted 
   | same => exact s
   | call => cases s <;> exact .call
 
-private theorem single (f : String → Id String) (xs : List String) :
-    Retargeted (op :: xs) (forIn [1] (op :: xs).toArray (update f)).run.toList := by
-  cases xs with
-  | nil => exact .same
-  | cons y ys =>
-    have head_ : (op::y::ys).toArray[1]? = some y := by simp
-    rw [List.forIn_cons]
-    unfold update
-    rw [head_]
-    change Retargeted _ ((op::y::ys).toArray.set! 1 (f y).run).toList
-    simp only [Array.set!_eq_setIfInBounds,Array.toList_setIfInBounds,List.toList_toArray]
-    exact .call
-
 theorem indexing (mode : Direct op) (head_ : (words : List String).head? = some op) : indices words = [1] := by
   have off {w : String} (e : some w = some op) (n : w ∉ ["call","tail","call.isolated"])
       (bad : w.toList.take 12 ≠ "call.permit[".toList) : False :=
@@ -94,13 +58,6 @@ theorem indexing (mode : Direct op) (head_ : (words : List String).head? = some 
     cases Option.some.inj head_
     simp [CoreSyntax.Call.direct_iff,mode]
   case h_8 => cases head_
-
-private theorem arguments (mode : Direct op) (head_ : (ws : List String).head? = some op) :
-    Retargeted ws (forIn (indices ws) ws.toArray (update f)).run.toList := by
-  rw [indexing mode head_]
-  cases ws with
-  | nil => cases head_
-  | cons _ _ => exact single ..
 
 /-- Rewriting application targets preserves the label and opcode.
     Lines with a fault opcode are carried verbatim. -/
@@ -138,19 +95,23 @@ theorem application (words : List String) (f : String → Id String) :
     split
     · exact .refl _
     rename_i targets
-    let after_ := (forIn (indices body) body.toArray (update f)).run.toList
-    change Same words (pack label after_)
-    have head : after_.head? = body.head? := by
-      simpa [after_,List.head?_eq_getElem?] using zero (f := f) body.toArray _ (indices_pos body)
-    have parsed := assembled (CoreSyntax.Body.statement_iff.mp src) head
-    refine ⟨by rw [parsed,src],by simp [opcode,command,parsed,src,head],?_,?_⟩
-    · intro bad
-      simp only [opcode,command,src] at bad
-      simp [noTarget body bad] at targets
-    · intro k d found
-      simp only [opcode,command,src] at found
-      simp only [command,src,parsed]
-      exact arguments d found
+    cases body with
+    | nil => exact .refl _
+    | cons op args =>
+      let out := (mapApplications.operands f 1 (indices (op :: args)) [] args).run
+      change Same words (pack label (op :: out))
+      have parsed := assembled (CoreSyntax.Body.statement_iff.mp src) (after_ := op :: out) rfl
+      refine ⟨by rw [parsed,src],by simp [opcode,command,parsed,src],?_,?_⟩
+      · intro bad
+        simp only [opcode,command,src] at bad
+        simp [noTarget _ bad] at targets
+      · intro k d found
+        simp only [opcode,command,src] at found
+        simp only [command,src,parsed]
+        simp only [out,indexing d found]
+        cases args with
+        | nil => exact .same
+        | cons x xs => cases xs <;> exact .call
 
 theorem instruction (ins : Instruction) (f : String → Id String) :
     Same ins.words ((mapInstruction ins f).run.words) := by

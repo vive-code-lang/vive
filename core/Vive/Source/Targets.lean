@@ -59,8 +59,9 @@ def indices : List String → List Nat
 
 /-- Consume the next target while reading operands in order. -/
 @[inline] def consume (positions : List Nat) (i : Nat) : Bool × List Nat :=
-  let hit := positions.head? == some i
-  (hit,if hit then positions.tail else positions)
+  match positions with
+  | j :: rest => if j == i then (true,rest) else (false,positions)
+  | [] => (false,[])
 
 def names (words : List String) : List String :=
   let body := (statement words).2
@@ -77,11 +78,20 @@ def mapApplications [Monad m] (words : List String) (resolve : String → m Stri
   let (label,body) := statement words
   let targets := indices body
   if targets.isEmpty then return words
-  let mut output := body.toArray
-  for i in targets do
-    let some arg := output[i]? | continue
-    output := output.set! i (← resolve arg)
-  return (label.map (· ++ ":")).toList ++ output.toList
+  let op :: args := body | return words
+  let rest ← operands 1 targets [] args
+  return (label.map (· ++ ":")).toList ++ op :: rest
+where
+  /-- Target positions increase strictly. Keep the untouched suffix of the row. -/
+  @[specialize] operands (i : Nat) (targets : List Nat) (out args : List String) : m (List String) :=
+    match targets,args with
+    | [], _ | _, [] => pure (out.reverseAux args)
+    | _ :: _, arg :: rest => do
+      let (hit,later) := consume targets i
+      if hit then
+        let value ← resolve arg
+        operands (i+1) later (value :: out) rest
+      else operands (i+1) later (arg :: out) rest
 
 def mapM [Monad m] (words : List String) (resolve : String → m String) : m (List String) :=
   mapApplications words fun arg => do

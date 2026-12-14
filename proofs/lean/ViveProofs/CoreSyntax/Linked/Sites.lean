@@ -192,4 +192,40 @@ theorem selected (ws) :
   rename_i i h
   cases e : (statement ws).2[i]? <;> simp [List.filterMap_cons,e]
 
+private theorem one (f : String → Id String) :
+    (Targets.mapApplications.operands f i is acc (x :: xs)).run =
+      let (hit,rest) := Targets.consume is i
+      (Targets.mapApplications.operands f (i+1) rest ((if hit then (f x).run else x) :: acc) xs).run := by
+  cases is with
+  | nil => cases xs <;> rfl
+  | cons j js =>
+    rw [Targets.mapApplications.operands]
+    cases Targets.consume (j :: js) i with | mk hit _ => cases hit <;> rfl
+
+private theorem edits (f : String → Id String) (args : List String) (acc : List String)
+    (order : List.Pairwise (· < ·) (k :: is))
+    (known : ∀ j, k < j → (j ∈ is ↔ j ∈ (all : List Nat))) :
+    (Targets.mapApplications.operands f (k+1) is acc args).run =
+      acc.reverse ++ (args.zipIdx (k+1)).map fun (x,i) => if i ∈ all then (f x).run else x := by
+  induction args generalizing k is acc with
+  | nil => cases is <;> simp [Targets.mapApplications.operands,Id.run,List.reverseAux_eq]
+  | cons x xs ih =>
+    rw [one]
+    have route := advance order
+    generalize Targets.consume is (k+1) = pair at route ⊢
+    obtain ⟨hit,rest⟩ := pair
+    dsimp only at route ⊢
+    rw [ih _ route.2.1 (fun j h => (route.2.2 _ h).trans (known j (by omega)))]
+    simp [route.1,known _ (Nat.lt_succ_self k)]
+
+/-- For each row with worker operands, the lexical mapper rewrites exactly
+    those argument positions and retains every intervening word. -/
+theorem written (f : String → Id String) (src : statement ws = (label,op::args))
+    (targets : Targets.indices (op::args) ≠ []) :
+    (Targets.mapApplications ws f).run =
+      (label.map (· ++ ":")).toList ++ op ::
+        (args.zipIdx 1).map fun (x,i) => if i ∈ Targets.indices (op::args) then (f x).run else x := by
+  have mapped := edits f args [] (ordered (op::args)) (fun _ _ => Iff.rfl)
+  simpa [Targets.mapApplications,src,targets,Id.run] using mapped
+
 end ViveProofs.CoreSyntax.Linked.TargetPositions
