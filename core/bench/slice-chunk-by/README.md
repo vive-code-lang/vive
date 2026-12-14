@@ -2,7 +2,7 @@
 
 `slice_chunk_by` compares adjacent residents through shared references. Call `slice_chunk_by(data)?` to open the cursor. The steps, probe and finish also read `data`. Both directions pass the left element first. A false answer closes the current group. The caller can keep the returned slice and earlier references while advancing the same cursor. `slice_chunk_by_size_hint(data, groups)?` reads both inputs.
 
-`check.py` compares the ordinal of each predicate call, the group bounds, the size hint and the sorted result with Rust 1.88. Its stateful predicate makes repeated or reordered calls observable. The sorted client reads only the first forward group. `held_check.py` keeps the first probe and group live, asks for the next group from the back, and finishes each original move-only resident. Its allocator records which original allocation was released on every refusal.
+`check.py` compares the ordinal of each predicate call, the group bounds, the size hint and the sorted result with Rust 1.88. Its stateful predicate makes repeated or reordered calls observable. The sorted client reads only the first forward group. The [held client](held.vive) keeps the first probe and group live, asks for the next group from the back, and finishes each original move-only resident. `held_check.py` tests that client and records which original allocation was released on every refusal. The split and grouping clients share the code to [allocate and settle three residents](../slice-split/held_input.vive).
 
 From `core/`, run these against the normal compiler build.
 

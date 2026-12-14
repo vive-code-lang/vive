@@ -1,14 +1,8 @@
-import "../slice-iter/duties.vive" (DutyBuffer)
+pub import "held_input.vive" (Duty)
+import "held_input.vive" (HeldInput, observe)
 import std.slice_split_predicate (SplitBothEnds, SplitScan, SplitProbe, slice_split, slice_split_next, slice_split_probe, slice_split_answer, slice_split_finish)
 
-pub resource Duty payload:owner
-
 places: word
-arithmetic wrapping
-
-instantiate DutyBuffer Duty
-
-fn observe(item:&Duty, h) -> sum => h * 33 + item.payload[0]
 
 # Keep the first probe and output view until the second split is complete.
 fn retained(data:Duty[]) -> h
@@ -45,12 +39,4 @@ fn retained(data:Duty[]) -> h
   drop a
   return observe(held, sum)?
 
-pub fn held_split x y z -> result
-  vec := buffer.init<Duty>(3)?
-  scope
-    on fail drain(move vec)?
-    push(edit vec, x)?
-    push(edit vec, y)?
-    push(edit vec, z)?
-    result = retained(vec[..])?
-  drain(move vec)?
+instantiate HeldInput retained

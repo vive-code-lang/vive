@@ -1,0 +1,17 @@
+import "../slice-iter/duties.vive" (DutyBuffer)
+
+pub resource Duty payload:owner
+instantiate DutyBuffer Duty
+
+pub fn observe(item:&Duty, h:word) -> sum:word => h *% 33 +% item.payload[0]
+
+pub family HeldInput visit
+  pub fn held_split x y z:word -> result:word
+    vec := buffer.init<Duty>(3)?
+    scope
+      on fail drain(move vec)?
+      push(edit vec, x)?
+      push(edit vec, y)?
+      push(edit vec, z)?
+      result = visit(vec[..])?
+    drain(move vec)?
