@@ -507,6 +507,9 @@ the same replies and refuses a full vector without allocating. In `offer_pair`,
 `(0, 0)` on success and `(1, 0)` on refusal.
 
 A lookup, removal, initialization or split can return [`Option<T>`](option.vive).
+The [construction proof](../Vive/Core/Reference/Library/WordVector/Capacity/Init.lean)
+checks the same allocation request for a fresh owner slot and a typed
+reply. A zero capacity succeeds without an allocation attempt.
 In `choose_owner` a successful removal moves the owner into `Some`.
 In `choose_pair` the result holds a copy from a shared slice. The
 caller proof checks that tag 1 carries the item. An invalid index

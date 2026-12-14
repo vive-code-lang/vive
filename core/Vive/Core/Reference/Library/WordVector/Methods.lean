@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.Adapter.Forward
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Remove
 import Vive.Core.Reference.Library.WordVector.Edit.Reader
@@ -24,11 +23,11 @@ open Adapter Adapter.Raw
 variable [DecidableEq Instr]
 
 def initAt (capacityFirst : Bool) : Raw.Contract :=
-  project ⟨"Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.spec",
-    "Any requested capacity","Creates an empty vector with the requested capacity",
-    "Refuses denied allocation, with no owner published","Preserves the capacity argument and tracks the allocation request","constant"⟩
-    (packed (if capacityFirst then [some 0,none] else [none,some 0]) 1)
-    (WordVector.Capacity.Init.Request.spec .result) (WordVector.Capacity.Init.cases_ .result)
+  let c := WordVector.Capacity.Init.plan capacityFirst
+  rule "Vive.Core.Reference.Library.WordVector.Capacity.Init.plan"
+    "Any requested capacity" "Creates an empty vector with the requested capacity"
+    "Refuses denied allocation, with no owner published" "Preserves the capacity argument and tracks the allocation request"
+    "constant" c.spec c.certify?
 private def dense (words : Bool) :=
   if words then "a word vector with length ≤ capacity < 2^64"
   else "arbitrary vector residents with length ≤ capacity < 2^64"

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordVector.Model
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
+import Vive.Core.Reference.Library.Collection.Construction
+import Vive.Core.Reference.Library.Collection.Reader
 
 /-! Construct the public owner result from one allocation decision. A
     zero-capacity request succeeds without an allocation attempt. -/
@@ -39,52 +41,29 @@ structure Certificate (p : Checked) (proc : CheckedProc) where
   shape : signature proc
   worker : Implementation (Request.spec format) p proc
 
-private abbrev Input := Sample Request.ok
-private abbrev Frame := Structured Unit Unit
+open Collection.Construction in
+def plan (capacityFirst : Bool) : Collection.Contract :=
+  if capacityFirst then Collection.Bundle.contract input.reverse
+    (output (mark .buffer width)).reverse [⟨.buffer,width⟩]
+  else vector false
 
-private def values (x : Input s) : Env Unit Unit where
-  scalar _ := x.val.cap
-  object _ := x.val.fresh.owner
-  policy := x.val.policy
-  memory i := if i = 0 then x.val.mem else x.val.acquired.2
-private abbrev env (x : Input s) := (values x).structured
+def Request.input (r : Request) : Collection.Input :=
+  { scalar := fun _ => r.cap, policy := r.policy, mem := r.mem }
 
-private theorem allocate (x : Input s) (f : Frame) (h : f.number? cap = some (.ref ())) :
-    runOp x.val.policy ((env x).slots f) x.val.mem (.init dst cap) =
-      .ok ⟨s,(env x).slots (if s then f.set! dst (.object (.atom ())) else f),x.val.acquired.2⟩ := by
-  have a : readArg ((env x).slots f) cap = .ok x.val.cap := (env x).arg h
-  have b : x.val.acquired.1 = s := x.property
-  unfold Request.acquired at b
-  simp only [runOp,a,bind,Except.bind,pure,Except.pure,b]
-  cases s <;> simp only [Bool.false_eq_true,↓reduceIte,Env.put] <;> rfl
-
-private def reader (p : Checked) (s : Bool) : Reader (env (s := s)) p where
-  primitive op f m := match op,m with
-    | .init dst cap,0 =>
-      if h : f.number? cap = some (.ref ()) then
-        some ⟨s,if s then f.set! dst (.object (.atom ())) else f,1,fun x => allocate x f h⟩ else none
-    | raw,m => structured? values raw f m
-
-def cases_ (format : Format) (p : Checked) : Cases (Request.spec format) Bool Unit (Payload Unit Unit) p where
-  all := [false,true]
-  covers := by intro s; cases s <;> decide
-  classify := Request.ok
-  world _ := env
-  pattern s :=
-    let args : Frame := #[.word (.ref ())]
-    ⟨replyArgs format args .vacant,true,response format args s (.atom ()),1⟩
-  meaning s x := by
-    simp only [Pattern.eval,env,argsEval,replyEval,Request.spec,x.property]
-    rfl
-  reader := reader p
+theorem Request.matches (r : Request) (f : Format) :
+    f.returned ((plan true).spec r.input) = Request.spec f r := by
+  have grant : Collection.Question.test r.input (.admit [] (.fresh .buffer Collection.Construction.width)) = r.acquired.1 := rfl
+  simp only [plan,↓reduceIte,Collection.Bundle.contract,Collection.Bundle.open_,Collection.Bundle.stages,
+    Collection.Bundle.Want.demand,Collection.Contract.spec,Collection.Contract.answer,Diagram.eval,grant]
+  cases h : r.acquired.1 <;> cases f <;> simp only [Request.spec,Request.ok,h,Bool.false_eq_true,↓reduceIte] <;> rfl
 
 def certify? (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) :=
   if h : signature proc then
-    Format.sums.findSome? fun format =>
-      ((cases_ format p).certify? proc).map (Certificate.mk format h)
+    Format.sums.findSome? fun f => do
+      let impl ← f.read? ((plan true).paths p) (fun _ _ => ⟨_,rfl⟩) proc
+      return ⟨f,h,impl.cost,fun r => by simpa only [Function.comp_apply,r.matches] using impl.executes r.input⟩
   else none
+
 end Init
-
 end Capacity
-
 end Vive.Core.Reference.Library.WordVector
