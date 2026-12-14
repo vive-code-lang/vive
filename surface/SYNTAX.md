@@ -737,6 +737,8 @@ live until scope exit. Otherwise the caller releases it after the call.
 You can lend a value or list to get a scoped position. To pass that
 position on with its view, bind `view := &item` or `view:word[] := [n]`
 and use `view` in both calls. An `&u16` input gives `7` the type `u16`.
+With `&f32`, a decimal such as `0.1` rounds to binary32. Pass `true`
+or a predicate such as `!flag` to an `&bool` input.
 A list for `bytes<u16be>` supplies octets,
 so `[1 7]` stores one big-endian value, 263.
 

@@ -3293,7 +3293,11 @@ If only one arm of a choice returns a loan on a new owner, bind the
 owner before the choice or use a statement block to scope the loan.
 
 A scoped result can name the shared view created for a value or list.
-A shared integer input gives a literal its width. For example,
+A shared scalar input supplies the type for a literal or predicate.
+A typed peer or result can supply the precision for a generic input.
+For example, with `fn sample<T:float>(pick:&bool, x:&T, y:T):T`,
+`value:f32 := sample(!flag,16777217.0,0.0)?` lends a Boolean and
+the binary32 value 16777216. For integers,
 `read(511)?` supplies a `u16` to `fn read(x:&u16)`. The caller
 stores the value before taking the reference. If you pass a bare scalar
 and a later input edits it, the implicit reference lends its earlier value.

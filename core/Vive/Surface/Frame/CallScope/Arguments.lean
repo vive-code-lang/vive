@@ -241,6 +241,8 @@ private def arithmeticInput : Expr → Bool
 @[inline] def Callable.consumesValue (c : Callable) (f : Source.Formal) :=
   f.byValue && c.frame.logical.any (·.consumed.contains f.name)
 
+private def contextualNumber (e : Expr) := contextualInteger e || contextualFloat e
+
 /-- Only a concrete formal supplies storage in the caller. An abstract
     parameter can have the same spelling as an unrelated local type.
     A sibling or result can still give a contextual expression its precision. -/
@@ -248,7 +250,8 @@ def Callable.inputType? (c : Callable) (s : Callables) (shapes : RecordShapes) (
     (hint : Option String) : Option String := do
   let declared := if f.type.isNone && !c.consumesValue f then some "word" else c.inputHint f
   let target ← hint <|> if booleanSyntax e then some "bool" else declared
-  if declared.isSome && target != "word" && contextualInteger e then return shapes.numberType s.storageType? target
+  if declared.isSome && target != "word" && (booleanSyntax e || contextualNumber e) then
+    return shapes.numberType s.storageType? target
   if some target == declared || shapes.boolean target || (shapes.floatName? target).isSome then some target
   else if shapes.fixedInteger target &&
       (arithmeticInput e || (e matches .call {text := "if word", ..} _) || contextualInteger e) then some target
@@ -259,7 +262,7 @@ def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.For
   | .propagate _ e => c.needsContext shapes f e
   | e =>
     let numeric := arithmeticInput e || (decimalAtom? e).isSome
-    contextualInteger e || (computedInput e && c.mode f == .take) ||
+    contextualNumber e || (computedInput e && c.mode f == .take) ||
       (numeric && (c.inputHint f).all fun ty => shapes.fixedInteger ty || (shapes.floatName? ty).isSome)
 
 namespace Callables

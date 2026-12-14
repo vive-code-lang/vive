@@ -541,6 +541,16 @@ pub fn caller(n:u8, delta:i8) -> checked wide wrapped:word
         assert observe(fn, 255, -1) == (1003, 0, 0)
         self.check_framed("sourceEvaluation", "selectedLink")
 
+    def test_shared_inputs_receive_a_predicate_and_a_rounded_decimal(self):
+        fn = self.export("""fn sample<T:float>(pick:&bool, x:&T, y:T):T => if pick then x else y
+pub fn caller(flag:bool):word
+  value:f32 := sample(!flag,16777217.0,0.0)?
+  return value.bits
+""", [c.c_bool])
+        assert observe(fn, True)[0] == 0
+        assert observe(fn, False)[0] == 0x4B800000
+        self.check_framed("sourceEvaluation", "selectedExecution")
+
     def test_shared_literal_takes_the_width_of_a_typed_peer(self):
         fn = self.export("""fn shared<T:integer>(a:&T, b:T):word => word(a +% b)
 pub fn caller(x:u8):word => shared(2, x)?
