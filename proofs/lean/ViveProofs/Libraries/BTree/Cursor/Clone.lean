@@ -54,7 +54,7 @@ theorem worker (g : Layout p q) (v : Arena) (r : UInt64) (k : Nat) (s : Tape) (r
     ∃ cost out mem, Returns p pol cost (Machine.frame q (args v r k s none)) m out.isSome
       (args v r k s (result v r k out)) mem ∧ Spec v r k s pol m out mem := by
   let a := state v r k s
-  let b := Next.open_ v r k s
+  let b := (((Bank.empty.set 0 (ref v.object)).set 4 (some s.value)).set 5 (reg (handleAt v r k))).put 6 r
   have ran : Produces p pol (Machine.frame q (args v r k s none)) m (answer v r k s pol m) := by
     refine Produces.start g.body (n:=9) (s:=a) ?_ rfl
     refine At.advance (g.body.site 0) (ok:=true) (t:=b) (after:=m) rfl ?_

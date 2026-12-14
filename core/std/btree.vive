@@ -873,15 +873,10 @@ namespace btree
     fail
 
 namespace tree
-  # Handles address original resident pairs without transferring either field.
-
+  # Entry handles count from one. Subtracting one from the exhausted
+  # handle (zero) wraps to the largest word, outside every slot array.
   fn handle<K,V> ..Reader, handle -> pair
-    slot := handle -% 1
-    entries := &tree.entries
-    slots.borrow pair entries slot else absent
-    return
-    absent:
-    fail
+    return &tree.entries[handle -% 1]
 
   # Descend a single spine. A shared extremum needs neither a path stack nor a key comparison.
   fn edge_ref<K,V> ..Reader, last -> pair
@@ -1153,9 +1148,7 @@ namespace btree_read
       ready:
 
   pub fn peek<K,V> ..Reader edit cursor -> pair
-    with edit cursor as ..
-      guard handle != 0
-      invoke tree_handle .. ?
+    return tree_handle(tree, cursor.handle)?
 
   pub fn start<K,V> ..Reader, reverse -> cursor
     let side
@@ -1170,17 +1163,10 @@ namespace btree_read
     pack cursor .. direction
 
   pub fn next<K,V> ..Reader edit cursor -> pair
-    let nodes:&owner
+    pair = tree_handle(tree, cursor.handle)?
+    nodes := &tree.nodes
     with edit cursor as ..
-      guard handle != 0 else absent
-      invoke tree_handle .. else absent
-      nodes = &tree.nodes
-      invoke tree_side_next .. else bad
-      return
-      bad:
-      drop pair
-      absent:
-      fail
+      invoke tree_side_next .. ?
 
 # The consumed tree's free-slot links become two disjoint traversal stacks.
 # Each side walks the original nodes; only slots.take changes occupancy.

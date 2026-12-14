@@ -418,63 +418,45 @@ namespace btree_set_algebra
       _ => n -% 1, n -% 1
 
 namespace set
-  # Compare the pending residents without consuming either. 0/1/2 are the
-  # ordinary order results; 3 and 4 mean only left or only right remains.
+  signature Heads a b edit left:SetAlgebraSide<K>@a edit right:SetAlgebraSide<K>@b
 
-  fn head_order<K> edit a b edit left:SetAlgebraSide<K>@a edit right:SetAlgebraSide<K>@b edit order
-    let x y:&K
-    peek := 0
-    if try invoke side_key(a, left, peek, x)
-      if try invoke side_key(b, right, peek, y)
+  # Compare the pending residents without consuming either.
+  # A live side precedes an exhausted one. Two exhausted sides refuse.
+  fn head_order<K> ..Heads -> order
+    if try invoke side_key(a, left, 0, x)
+      if try invoke side_key(b, right, 0, y)
         ref.cmp order x y
         return
-      order = 3
-      return
-    invoke side_key b right peek y?
-    order = 4
+      return 0
+    invoke side_key b right 0 y?
+    return 2
 
   fn take<K> ..Reader edit side remaining -> key
-    next := 1
-    invoke side_key .. next key ?
+    key = side_key(.., 1)?
     remaining -%= 1
 
   fn skip<K> ..Reader edit side remaining
-    let discarded:&K
-    invoke take .. discarded ?
+    take(..)?
 
-  fn merge_next<K> edit a b edit left:SetAlgebraSide<K>@a edit right:SetAlgebraSide<K>@b mode edit n m -> item:&K@a|b
-    order := 0
-    compare:
-    head_order .. ?
-    if order != 0
-      if order != 1
-        guard order != 2 else right_first
-        guard order == 3 -> left_tail, right_tail
-      invoke skip b right m ?
-      guard mode <= 1 -> emit_left, skip_left
-    guard mode == 1 -> skip_left, emit_left
-    right_first:
-    guard mode != 0 else emit_right
-    guard mode == 3 -> emit_right, skip_right
-    left_tail:
-    guard mode == 1 -> done, emit_left
-    right_tail:
-    guard mode != 0 else emit_right
-    guard mode == 3 -> emit_right, done
-    skip_left:
-    invoke skip a left n ?
-    goto compare
-    skip_right:
-    invoke skip b right m ?
-    goto compare
-    emit_left:
-    invoke take a left n item?
-    return
-    emit_right:
-    invoke take b right m item?
-    return
-    done:
-    fail
+  fn merge_next<K> ..Heads, mode edit n m -> item:&K@a|b
+    while true
+      invoke head_order .. ?
+      if order == 0
+        if mode == 1
+          guard m != 0
+          invoke skip a left n ?
+          continue
+      else if order == 1
+        invoke skip b right m ?
+        if mode > 1
+          invoke skip a left n ?
+          continue
+      else
+        if mode in [0, 3] return take(b, edit right, edit m)?
+        guard n != 0
+        invoke skip b right m ?
+        continue
+      return take(a, edit left, edit n)?
 
   # Scan one ordered stream and look its residents up in the larger set. A hit
   # returns the small stream's original key, including a right-side intersection.
