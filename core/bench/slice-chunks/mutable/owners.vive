@@ -2,264 +2,113 @@ import std.slice_chunk_rows (ChunkRowShape, chunk_row_count, slice_as_chunks_mut
 import std.slice_chunks_mut (SliceChunksExactMut, SliceChunksMut, slice_chunks_exact_mut, slice_chunks_exact_mut_close, slice_chunks_exact_mut_next, slice_chunks_exact_mut_next_back, slice_chunks_exact_mut_remainder, slice_chunks_mut, slice_chunks_mut_close, slice_chunks_mut_next, slice_chunks_mut_next_back, slice_first_chunk_mut, slice_last_chunk_mut, slice_rchunks_exact_mut, slice_rchunks_mut, slice_split_first_chunk_mut, slice_split_last_chunk_mut, visit_mut_chunk, visit_mut_chunk_pair)
 
 pub resource Ticket box:owner
-pub resource ChunkSwap spare:Ticket entries:word halt:word
+pub resource ChunkSwap spare:Ticket entries halt:word
+pub resource RowProbe state:ChunkSwap choice:word
+places: word
+signature edit: child:mutslice<Ticket> state:ChunkSwap data:buffer<Ticket> code:word
+arithmetic wrapping
 
-proc exchange_first(child:mutslice<Ticket>, state:ChunkSwap) ok = err =
-  locals spare:Ticket entries:word halt:word n:word
-  unpack state spare entries halt
-  add entries entries 1
-  slice.reverse child else refused
-  slice.len n child
-  eq n 0 -> outcome exchange
-exchange:
-  slice.exchange child 0 spare else refused
-outcome:
-  eq entries halt -> refused success
-success:
-  pack state spare entries halt
-  return ok
-refused:
-  pack state spare entries halt
-  return err
-end
+fn exchange_first child state
+  with edit state as ..
+    entries++
+    slice.reverse child ?
+    if child.len != 0 then slice.exchange child 0 spare ?
+    guard entries != halt
 bind visit_mut_chunk<ChunkSwap,Ticket> exchange_first
 
-proc exchange_pair(first:mutslice<Ticket>, second:mutslice<Ticket>, state:ChunkSwap) ok = err =
-  call exchange_first first state ?
-  call exchange_first second state ?
-  return ok
-end
+fn exchange_pair edit first second:mutslice<Ticket>, state
+  invoke exchange_first first state ?
+  invoke exchange_first second state ?
 bind visit_mut_chunk_pair<ChunkSwap,Ticket> exchange_pair
 
-pub resource RowProbe state:ChunkSwap choice:word
-
-proc visit_owned_rows(rows:mutslice<Ticket>, rest:mutslice<Ticket>, shape:ChunkRowShape, probe:RowProbe) ok = err =
-  locals state:ChunkSwap choice:word meta:ref<ChunkRowShape> count:word index:word
-  unpack probe state choice
-  ref.local meta shape
-  call chunk_row_count meta count else declined
-  eq choice 4 -> remainder select
-select:
-  eq choice 1 -> last check_middle
-last:
-  sub index count 1
-  jump edit
-check_middle:
-  eq choice 2 -> middle check_invalid
-middle:
-  shr index count 1
-  jump edit
-check_invalid:
-  eq choice 3 -> missing first
-missing:
-  set index count
-  jump edit
-first:
-  set index 0
-edit:
-  call slice_mut_chunk_row<ChunkSwap,Ticket> rows meta index state else declined
-  eq choice 5 -> again remainder
-again:
-  call slice_mut_chunk_row<ChunkSwap,Ticket> rows meta index state else declined
-remainder:
-  drop meta
-  call exchange_first rest state else closed
-  pack probe state choice
-  return ok
-declined:
-  drop meta
-closed:
-  pack probe state choice
-  return err
-end
+fn visit_owned_rows edit rows rest:mutslice<Ticket> edit shape:ChunkRowShape edit probe:RowProbe
+  with edit probe as ..
+    using meta := &shape
+      count := chunk_row_count(meta)?
+      if choice != 4
+        index := 0
+        if choice == 1 then index = count - 1
+        else if choice == 2 then index = count >> 1
+        else if choice == 3 then index = count
+        invoke slice_mut_chunk_row .. ?
+        if choice == 5 then invoke slice_mut_chunk_row .. ?
+    invoke exchange_first rest state ?
 bind visit_mut_chunk_rows<RowProbe,Ticket> visit_owned_rows
 
-proc owner_rows(child:mutslice<Ticket>, state:ChunkSwap, kind:word, width:word, code:word) ok = err =
-  locals mode:word choice:word reverse:word probe:RowProbe
-  sub mode kind 8
-  shr choice mode 1
-  and reverse mode 1
-  pack probe state choice
-  eq reverse 0 -> forward backward
-forward:
-  call slice_as_chunks_mut child width probe -> admitted refused
-backward:
-  call slice_as_rchunks_mut child width probe -> admitted refused
-admitted:
-  set code 1
-  jump finish
-refused:
-  set code 2
-finish:
+fn owner_rows child state kind width code
+  probe := RowProbe(move state, (kind - 8) >> 1)
+  code = 2
+  if kind & 1 == 0
+    if try invoke slice_as_chunks_mut child width probe then code = 1
+  else if try invoke slice_as_rchunks_mut child width probe then code = 1
   unpack probe state choice
-  return ok
-end
 
-proc owner_edges(child:mutslice<Ticket>, suffix:mutslice<Ticket>, state:ChunkSwap, width:word, kind:word, code:word) ok = err =
-  lt kind 8 -> endpoint rows
-rows:
-  call owner_rows child state kind width code ?
-  return ok
-endpoint:
-  eq kind 4 -> first check_last
-first:
-  call slice_first_chunk_mut child width state -> admitted refused
-check_last:
-  eq kind 5 -> last check_pair
-last:
-  call slice_last_chunk_mut child width state -> admitted refused
-check_pair:
-  eq kind 6 -> first_pair last_pair
-first_pair:
-  call slice_split_first_chunk_mut child width state -> admitted refused
-last_pair:
-  call slice_split_last_chunk_mut child width state -> admitted refused
-admitted:
-  set code 1
-  return ok
-refused:
-  set code 2
-  return ok
-end
+fn owner_edges child edit suffix:mutslice<Ticket>, state width kind code
+  if kind >= 8
+    invoke owner_rows .. ?
+    return
+  code = 2
+  on fail return
+  if kind == 4 then invoke slice_first_chunk_mut .. ?
+  else if kind == 5 then invoke slice_last_chunk_mut .. ?
+  else if kind == 6 then invoke slice_split_first_chunk_mut .. ?
+  else invoke slice_split_last_chunk_mut .. ?
+  code = 1
 
-proc owner_edge_tail(prefix:mutslice<Ticket>, tail:mutslice<Ticket>, state:ChunkSwap, width:word, kind:word, trim:word, code:word) ok = err =
-  locals size:word
-  slice.len size tail
-  eq trim 0 -> visit check_size
-check_size:
-  eq size 0 -> visit shorten
-shorten:
-  sub size size 1
-visit:
+fn owner_edge_tail edit prefix tail:mutslice<Ticket>, state width kind trim code
+  size := tail.len
+  if trim != 0 && size != 0 then size--
   split.call owner_edges tail size state width kind code ?
-  return ok
-end
 
-proc settle(data:buffer<Ticket>) ok - err -
-  locals item:Ticket box:owner
-next:
-  buffer.take data item else done
+fn release take item:Ticket
   unpack item box
   drop box
-  jump next
-done:
-  buffer.release_empty data -> released done
-released:
-  return ok
-end
 
-proc owner_short(data:buffer<Ticket>, state:ChunkSwap, width:word, reverse:word, back:word, rest:word, code:word) ok = err =
-  locals iter:SliceChunksMut<Ticket>
-  eq reverse 0 -> forward reversed
-forward:
-  call slice_chunks_mut<Ticket> data width iter -> ready zero
-reversed:
-  call slice_rchunks_mut<Ticket> data width iter -> ready zero
-ready:
-  eq back 0 -> next prev
-next:
-  call slice_chunks_mut_next<ChunkSwap,Ticket> iter state -> admitted declined
-prev:
-  call slice_chunks_mut_next_back<ChunkSwap,Ticket> iter state -> admitted declined
-admitted:
-  set code 1
-  jump finish
-declined:
-  set code 2
-finish:
-  call slice_chunks_mut_close<Ticket> iter data -> done finish
-done:
-  return ok
-zero:
-  set code 3
-  return err
-end
+fn settle take data
+  while try buffer.take(data, item)
+    invoke release item either
+  retry
+    buffer.release_empty data or retry
 
-proc owner_fixed(data:buffer<Ticket>, state:ChunkSwap, width:word, reverse:word, back:word, rest:word, code:word) ok = err =
-  locals iter:SliceChunksExactMut<Ticket>
-  eq reverse 0 -> forward reversed
-forward:
-  call slice_chunks_exact_mut<Ticket> data width iter -> ready zero
-reversed:
-  call slice_rchunks_exact_mut<Ticket> data width iter -> ready zero
-ready:
-  eq back 0 -> next prev
-next:
-  call slice_chunks_exact_mut_next<ChunkSwap,Ticket> iter state -> admitted declined
-prev:
-  call slice_chunks_exact_mut_next_back<ChunkSwap,Ticket> iter state -> admitted declined
-admitted:
-  set code 1
-  jump finish
-declined:
-  set code 2
-finish:
-  eq rest 0 -> close remainder
-remainder:
-  call slice_chunks_exact_mut_remainder<ChunkSwap,Ticket> iter state data -> accepted_rest refused_rest
-accepted_rest:
-  add code code 4
-  return ok
-refused_rest:
-  add code code 8
-  return ok
-close:
-  call slice_chunks_exact_mut_close<Ticket> iter data -> done finish
-done:
-  return ok
-zero:
-  set code 3
-  return err
-end
+# Codes 1, 2 and 3 distinguish success, refusal and invalid width.
+# An exact remainder adds 4 on success or 8 on refusal.
+family Owned name Cursor front rear exact
+  fn name data state width reverse back rest code
+    let iter:Cursor<Ticket>
+    code = 3
+    if reverse == 0 then invoke front data width iter ?
+    else invoke rear data width iter ?
+    code = 2
+    if back == 0
+      if try invoke {front}_next iter state then code = 1
+    else if try invoke {front}_next_back iter state then code = 1
+    static if exact
+      if rest != 0
+        if try invoke slice_chunks_exact_mut_remainder iter state data then code += 4
+        else code += 8
+        return
+    retry
+      invoke {front}_close iter data or retry
 
-pub proc owner_chunks(n:word, width:word, kind:word, back:word, rest:word, halt:word, result?:word) ok = result err =
-  locals data:buffer<Ticket> box:owner item:Ticket state:ChunkSwap i:word tag:word entries:word trigger:word code:word reverse:word
-  buffer.init data n ?
-  set i 0
-fill:
-  lt i n else spare
-  and tag i 1
-  owner.from box tag else failed
-  pack item box
-  buffer.put data item else failed_item
-  add i i 1
-  jump fill
-spare:
-  set tag 1
-  owner.from box tag else failed
-  pack item box
-  set entries 0
-  set trigger halt
-  pack state item entries trigger
-  and reverse kind 1
-  set code 0
-  lt kind 4 -> chunks edges
-edges:
-  le back n -> interior whole
-whole:
-  split.call owner_edge_tail data 0 state width kind rest code -> finish finish
-interior:
-  split.call owner_edge_tail data back state width kind rest code -> finish finish
-chunks:
-  lt kind 2 -> short exact
-short:
-  call owner_short data state width reverse back rest code -> finish finish
-exact:
-  call owner_fixed data state width reverse back rest code -> finish finish
-finish:
+instantiate Owned owner_short SliceChunksMut slice_chunks_mut slice_rchunks_mut false
+instantiate Owned owner_fixed SliceChunksExactMut slice_chunks_exact_mut slice_rchunks_exact_mut true
+
+pub fn owner_chunks n width kind back rest halt -> result
+  data := buffer.init<Ticket>(n)?
+  on fail invoke settle(data) either
+  for i in ..n
+    item := Ticket(owner.from(i & 1)?)
+    on fail invoke release(item) either
+    buffer.put(data, item)?
+  state := ChunkSwap(Ticket(owner.from(1)?), 0, halt)
+  reverse := kind & 1
+  code := 0
+  if kind < 2 then invoke owner_short .. either
+  else if kind < 4 then invoke owner_fixed .. either
+  else
+    first := if back <= n then back else 0
+    split.call owner_edge_tail data first state width kind rest code either
   unpack state item entries trigger
-  unpack item box
-  drop box
-  call settle data else settled
-settled:
-  mul result entries 16
-  add result result code
-  return ok
-failed_item:
-  unpack item box
-  drop box
-failed:
-  call settle data else failed_empty
-failed_empty:
-  return err
-end
+  invoke release item either
+  invoke settle data either
+  return entries * 16 + code
