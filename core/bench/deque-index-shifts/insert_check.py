@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess as sp
 import tempfile
 
-from check import BIN, CORE, HERE, MASK, fold, shift_rows
+from check import BIN, CORE, HERE, MASK, fold, long_shifts, shift_rows
 from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace, trace_events
 
 
@@ -89,10 +89,12 @@ def check(tmp, sanitize):
     source = HERE / "trace.vive"
     (tmp/"unit.c").write_bytes(sp.check_output([BIN/"nativeC","export",source,"insert_trace","vive_insert_trace"]))
     flags = ["-fsanitize=address,undefined","-fno-sanitize-recover=all"] if sanitize else []
-    sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,"-I",CORE/"runtime","-I",tmp,
-            HERE/"insert_audit.c","-o",tmp/"insert"],check=True)
+    sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,"-DVIVE_INSERT_TRACE","-I",CORE/"runtime","-I",tmp,
+            HERE.parent/"deque-swap/audit.c","-o",tmp/"insert"],check=True)
     sp.run([os.getenv("RUSTC","rustc"),"--edition=2021","-O",HERE/"insert.rs","-o",tmp/"stock"],check=True)
-    cases=set()
+    cases=set(long_shifts(insert=True))
+    # Lift either wrapped run during growth, then shift on both sides.
+    cases.update((64,64,front,2,31,40) for front in (17,40))
     for n in (0,1,2,3,4,5,8,13):
         ends={0,1,n//2,max(0,n-1),n,n+1,MASK}
         for cap,front in product({n,n+3},{0,1,n//2,n}):

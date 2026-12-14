@@ -26,6 +26,18 @@ def fold(h, word):
     return (33*h + word) & MASK
 
 
+def long_shifts(insert):
+    # Place the seam at the first, middle or last move, or just beyond
+    # the path. Cover both directions around the scalar/run crossover.
+    n = 61
+    for d in (23, 24, 25):
+        for span in (0, d//2, d-1, d):
+            front = span if insert else d-span
+            yield 64, n, front, 1, d, 0
+            front = n-span if insert else n-d+span
+            yield 64, n, front, 1, n-d if insert else n-d-1, 0
+
+
 def expected(case, denied):
     cap, n, front, count, first, second = case
     backing = int(cap > 0)
@@ -82,7 +94,7 @@ def check(tmp, sanitize):
     sp.run([os.getenv("CC","cc"), "-O2", "-std=c11", *flags, "-I", CORE / "runtime", "-I", tmp,
             HERE.parent / "deque-swap/audit.c", "-o", native], check=True)
     sp.run([os.getenv("RUSTC","rustc"), "--edition=2021","-O",HERE/"stock.rs","-o",stock],check=True)
-    cases = set()
+    cases = set(long_shifts(insert=False))
     for n in (0, 1, 2, 3, 5, 8, 13):
         indices = {0, 1, n//2, max(0,n-1), n, MASK}
         for cap, front in product({n,n+3}, {0,1,n//2,n}):

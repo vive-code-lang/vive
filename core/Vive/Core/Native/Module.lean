@@ -89,8 +89,9 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
   if (graph.findProc? root).isNone then return []
   let mut stores := []
   for p in graph.procs do
-    -- Relocation only after successful growth is an amortized cold use.
-    -- It cannot pay for a different membership representation on every put/take.
+    -- A cold transfer or growth-only relocation needn't change the
+    -- membership representation on every put and take.
+    if p.decl.cold then continue
     let relocation := deferredIndex fun _ => CallPlacement.relocation p
     let slots := p.decl.indexedSlots
     for ins in p.code do

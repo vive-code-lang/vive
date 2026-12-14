@@ -41,12 +41,17 @@ without exposing its ring. End all element loans before moving it.
 | Queue an item | `deque_push_front`, `deque_push_back` | Success transfers the item to the ring. Refused growth returns the deque and the item. |
 | Take an item | `deque_pop_front`, `deque_pop_back`, `deque_remove` | Success transfers the resident. An empty end or invalid index refuses with the deque intact. |
 | Inspect a resident | `deque_front`, `deque_back`, `deque_get` | The result borrows the deque. You can read its length through the same view. End the loan before editing the deque. [Read histories](../bench/deque-gap/check_reads.py) |
-| Change a resident | `deque_open`, `deque_close` | Open yields the actual element and a ticket. Close returns the deque after restoring the same slot. [Indexed edits](../bench/deque-index-shifts/README.md) |
+| Insert an item | `deque_insert` | Any index through the length is valid. An invalid index or refused growth returns the deque and item intact. |
+| Change a resident | `deque_open`, `deque_close` | Open yields the actual element and a ticket. Close returns the deque after restoring the same slot. |
 | Walk a range | `deque_iter`, `deque_range` | Use `deque_iter_len(view, walk)?` to read the remaining length and `deque_iter_next(view, edit walk)?` to advance. Both ends share one interval. [Example](../../examples/stdlib/deque.vive) For edits, import [`deque_iter_mut.vive`](deque_iter_mut.vive) and use `deque_iter_mut` or `deque_range_mut` and restore each item before advancing. [Shared ranges](../bench/deque-range/README.md) · [Mutable visits](../bench/deque-mut/README.md) |
 | Rotate | `deque_rotate_left`, `deque_rotate_right` | A count through the length is valid. A larger count refuses before moving any item. A full ring changes just its head. With spare capacity the shorter side moves. [Rotation checks](../bench/deque-rotate/README.md) |
 | Inspect the physical layout | `deque_runs`, `deque_run_get`, `deque_make_contiguous` | The two shared runs compose the logical sequence. Index each run from zero. Making the deque contiguous puts all residents in the first run and preserves capacity. [Conversion](../bench/deque-contiguous/README.md) |
 | Test membership | `deque_contains` | The [structural key example](tests/collections/deque_keys.vive) borrows a resident as the query. Both views survive the search. The result is 1 for a match and 0 otherwise. |
 | Search a sorted ring | `deque_lower_bound`, `deque_upper_bound`, `deque_binary_search` | Import the bounds from [`std.owned_deque`](owned_deque.vive) and binary search from [`std.deque_search`](deque_search.vive). Bounds are logical partition indices. Binary search reports the first equal index and a found flag, or the insertion index on a miss. [Search and comparator examples](../bench/deque-search/README.md) |
+
+[Indexed insertion and removal](../bench/deque-index-shifts/README.md)
+preserve order by shifting the shorter side. A long shift moves contiguous
+runs inside the same backing, with one adjacent move if the path wraps.
 
 The [range model](../Vive/Core/Reference/Library/WordDeque/Acquire/Model.lean)
 accepts exactly `start <= stop <= len`. A successful
