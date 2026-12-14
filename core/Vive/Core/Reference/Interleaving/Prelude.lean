@@ -150,8 +150,7 @@ theorem Fit.gather (h : Fit o a s) (xs : List Nat) :
 
 def Fits (i : Nat) : Shape → Cell → Prop
   | .empty, .empty => True
-  | .value (.scalar k), .scalar t => k = t
-  | .value (.product ks), .product ts => ks = ts
+  | .value d, .value t => d.exposes t
   | .value (.product [_]), .boxed j => i = j
   | .value _, .owned j => i = j
   | .bytes _ _ n, .bytes j _ m => i = j ∧ n = m
@@ -167,16 +166,13 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
   unfold Fits at h
   split at h
   · exact ok
-  · cases h; exact ok
+  · obtain ⟨v,loc,data⟩ := ok
+    exact ⟨v,loc,Data.adapt h data⟩
   · cases h
     obtain ⟨v,hv,terms⟩ := ok
-    cases v <;> try contradiction
-    exact ⟨_,hv,terms⟩
-  · cases h
-    obtain ⟨v,hv,terms⟩ := ok
-    cases v <;> try contradiction
-    cases terms with
-    | cons _ rest => cases rest; exact ⟨_,hv,rfl⟩
+    obtain ⟨_,rfl,fields⟩ := (Data.accepts_parts (d := .product [_]) rfl).mp terms
+    obtain ⟨_,rfl⟩ := List.length_eq_one_iff.mp fields.1
+    exact ⟨_,hv,rfl⟩
   · cases h; obtain ⟨v,hv,_⟩ := ok; exact ⟨rfl,by rw [hv]; rfl⟩
   · obtain ⟨rfl,_⟩ := h; obtain ⟨v,hv,_⟩ := ok; exact ⟨v,hv,rfl⟩
   · cases h; exact ⟨rfl,ok⟩
@@ -247,8 +243,7 @@ theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
   | value d =>
     obtain ⟨x,eq,value⟩ := used
     cases eq
-    cases d <;> try contradiction
-    cases ‹Scalar› <;> contradiction
+    cases Data.shape value
   | reference => obtain ⟨_,eq,_⟩ := used; cases eq
   | slice => obtain ⟨_,_,_,eq,_⟩ := used; cases eq
   | bytes =>
@@ -310,22 +305,19 @@ theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Frames.valid
   obtain ⟨fit,apart⟩ := h.valid safe allowed
   exact Inputs.ofCaller fit left.widths right.widths apart (h.captures left) (h.captures right)
 
-private def layout (p : Checked) (t : Ty) : Option Data :=
-  (Scalar.ofType t).map .scalar <|> (scalarFields? p.records t).map .product
-
 def signature (p : Checked) (d : Proc) : Option Shapes := do
   let shapes ← d.args.zipIdx.mapM fun (slot,i) =>
     if !slot.live then some Shape.empty else
     match slot.ty with
-    | .ref t => (layout p t).map .reference
-    | .slice t => (layout p t).map .slice
+    | .ref t => (Data.ofType p.records t).map .reference
+    | .slice t => (Data.ofType p.records t).map .slice
     | .bytes => some (.bytes [⟨0,i,.start⟩] false 1)
     | .mutbytes => some (.bytes [⟨0,i,.start⟩] true 1)
     | .packedBytes w _ => some (.bytes [⟨0,i,.start⟩] w 1)
     | .view w t => some (.bytes [⟨0,i,.start⟩] w (objectWidth p.records t))
     | .span => some .span
     | .owner => some .owner
-    | t => (layout p t).map .value
+    | t => (Data.ofType p.records t).map .value
   return shapes.toArray
 
 def Origin.entry (p : Checked) (d : Proc) (s : Slots) : Origin := ⟨d,s,Hosted.width p.records d⟩
@@ -338,9 +330,8 @@ def Shape.slots : DataSlots Shape where
   value := .value
   ref := .reference
   data? | .value d => some d | _ => none
-  fields? | .reference t => some t.readable | _ => none
+  select | .reference d, path => d.field path | _, _ => none
   sequence? | .span | .owner => some .words | .bytes _ _ n => some (.bytes n) | .slice .. => some .slice | _ => none
-  item? obj ty := (Cell.item obj ty).data?.map .value
   field c op n := match c with
     | .bytes roots edit _ => .bytes (roots.advance (Coordinate.ofOp op)) edit n
     | _ => .empty
@@ -367,15 +358,11 @@ theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
     obtain ⟨_,eq,bounded⟩ := live
     cases Value.byteView.inj (Option.some.inj eq)
     exact ⟨child,rfl,bounded.advance inside place⟩
-  item := by
-    intro rs obj ty data off v c typed read hit
-    obtain ⟨_,kind,rfl⟩ := Option.map_eq_some.mp hit
-    exact (Cell.models #[]).read (readItem typed read) kind
   target := by
-    intro c v t seen hit
-    cases c <;> cases hit
+    intro c v path t seen hit
+    cases c <;> try contradiction
     obtain ⟨_,held,ok⟩ := seen
-    exact ⟨_,held,Entry.Data.canRead ok⟩
+    exact ⟨_,held,Data.project ok hit⟩
   occupied := by
     intro c v seen
     cases c <;> simp [Shape.holds] at seen <;> simp [Shape.slots]

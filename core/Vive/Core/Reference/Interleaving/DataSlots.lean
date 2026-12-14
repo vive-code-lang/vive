@@ -7,7 +7,6 @@ import Vive.Core.Reference.Interleaving.ObjectCells
 
 namespace Vive.Core.Reference.Interleaving
 open scoped Vive.Core.Result
-open FrameOccupancy.Composition (Layout layout)
 
 /-- Length applies to all three kinds. Each load needs its own kind. -/
 inductive Sequence where
@@ -27,24 +26,22 @@ structure DataSlots (α : Type) where
   ref : Entry.Data → α
   data? : α → Option Entry.Data
   present : α → Bool
-  fields? : α → Option Fields
+  select : α → List Nat → Option Scalar
   sequence? : α → Option Sequence
-  item? : ObjectShape → Layout → Option α
   field : α → Op → Nat → α
 
 namespace DataSlots
 variable {α : Type} [Inhabited α] (k : DataSlots α)
 
-def projected (c : α) (via : Bool) : Option Fields :=
-  if via then k.fields? c else (k.data? c).map Entry.Data.readable
+def projected (c : α) (via : Bool) (path : List Nat) : Option Scalar :=
+  if via then k.select c path else (k.data? c).bind (·.field path)
 
-def scalar? (c : α) : Option Scalar :=
-  match k.data? c with | some (.scalar t) => some t | _ => none
+def scalar? (c : α) : Option Scalar := k.projected c false []
 def word (a : Array α) (x : Arg) := Scalar.operand (fun i => k.scalar? a[i]!) x = some .word
 instance (a x) : Decidable (k.word a x) := by unfold word; infer_instance
 def clear (a : Array α) (ids : List Nat) := ids.foldl (fun row i => row.set! i k.empty) a
-def unpack (a : Array α) (dst : List Nat) (ks : List Scalar) :=
-  (dst.zip ks).foldl (fun row (i,t) => row.set! i (k.value (.scalar t))) a
+def unpack (a : Array α) (dst : List Nat) (ds : List Entry.Data) :=
+  (dst.zip ds).foldl (fun row (i,d) => row.set! i (k.value d)) a
 
 structure Models (rel : α → Option Value → Prop) : Prop where
   vacant : rel k.empty none
@@ -52,12 +49,11 @@ structure Models (rel : α → Option Value → Prop) : Prop where
   borrow : ∀ {d x}, d.accepts x → rel (k.ref d) (some (.reference x))
   read : ∀ {c v d}, rel c v → k.data? c = some d → ∃ x, v = some x ∧ d.accepts x
   sequence : ∀ {c v t}, rel c v → k.sequence? c = some t → t.holds v
-  item : ∀ {rs obj ty data offset v c}, ObjectShape.describes rs obj ty → readObject obj data offset = some v →
-    k.item? obj (layout rs ty) = some c → rel c (some v)
   field : ∀ {c parent child width n op}, rel c (some (.byteView parent)) → k.sequence? c = some (.bytes width) →
     ByteOrigin.Within (extent width parent) (extent n child) → (Coordinate.ofOp op).valid parent.start (extent n child) →
     rel (k.field c op n) (some (.byteView child))
-  target : ∀ {c v f}, rel c v → k.fields? c = some f → ∃ x, v = some (.reference x) ∧ Fields.accepts f x
+  target : ∀ {c v path t}, rel c v → k.select c path = some t →
+    ∃ x, v = some (.reference x) ∧ t.shaped path.reverse x
   occupied : ∀ {c v}, rel c v → v.isSome = k.present c
 
 /-- Success transforms the row. A possible refusal retains it. -/
@@ -87,23 +83,21 @@ theorem Models.descriptor {i : Nat} (m : k.Models rel) (h : SlotRelation rel a s
 theorem Models.scalars (m : k.Models rel) (h : SlotRelation rel a s) :
     Scalar.Readable (fun i => k.scalar? a[i]!) s := by
   intro i t found
-  change k.scalar? a[i]! = some t at found
-  unfold scalar? at found
-  split at found <;> cases found
-  obtain ⟨v,hv,typed⟩ := m.read (h.slot i) ‹_›
-  exact ⟨v,liveAt_iff.mpr hv,typed⟩
+  obtain ⟨d,kind,hit⟩ := Option.bind_eq_some.mp found
+  obtain ⟨v,hv,typed⟩ := m.read (h.slot i) kind
+  exact ⟨v,liveAt_iff.mpr hv,Entry.Data.project typed hit⟩
 
 private theorem Models.projection (m : k.Models rel) (h : SlotRelation rel a s)
-    (kind : k.projected a[i]! via = some fields) :
-    ∃ v, readPlace s i ⟨via,[]⟩ = .ok v ∧ Fields.accepts fields v := by
+    (kind : k.projected a[i]! via path = some t) :
+    ∃ v, readPlace s i ⟨via,[]⟩ = .ok v ∧ t.shaped path.reverse v := by
   cases via with
   | true =>
     obtain ⟨_,loc,shape⟩ := m.target (h.slot i) kind
     exact ⟨_,Entry.target true (liveAt_iff.mpr loc),shape⟩
   | false =>
-    obtain ⟨_,data,rfl⟩ := Option.map_eq_some.mp kind
-    obtain ⟨_,loc,shape⟩ := m.read (h.slot i) data
-    exact ⟨_,Entry.target false (liveAt_iff.mpr loc),Entry.Data.canRead shape⟩
+    obtain ⟨_,data,hit⟩ := Option.bind_eq_some.mp kind
+    obtain ⟨_,loc,valid⟩ := m.read (h.slot i) data
+    exact ⟨_,Entry.target false (liveAt_iff.mpr loc),Entry.Data.project valid hit⟩
 
 private theorem descend (start : readPlace s i root = .ok v) (accept : Scalar.shaped t path v) :
     ∃ x, readPlace s i (root.extend path.reverse) = .ok x ∧ t.accepts x := by
@@ -119,26 +113,22 @@ private theorem descend (start : readPlace s i root = .ok v) (accept : Scalar.sh
       simp [atField,pure,Except.pure]
     simpa [PlacePath.extend,List.append_assoc] using ih next sub
 
-private theorem Models.unpack (m : k.Models rel) (h : SlotRelation rel a s) (values : Entry.Values ks vs) (dst : List Nat) :
-    SlotRelation rel (k.unpack a dst ks) ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some x)) s) := by
-  induction values generalizing dst s a with
-  | nil => cases dst <;> exact h
-  | cons head rest ih =>
-    cases dst with
-    | nil => exact h
-    | cons i dst => exact ih (h.put i (m.write (d := .scalar _) head)) dst
-
-private theorem release (good : Entry.Data.accepts t x) : Reference.release x mem = mem := by
-  cases t with
-  | scalar k => cases k <;> cases x <;> first | contradiction | simp [Reference.release]
-  | product ts => cases x <;> first | contradiction | exact Entry.Values.release good
+private theorem Models.unpack (m : k.Models rel) (h : SlotRelation rel a s)
+    (values : Entry.Members ds vs) (dst : List Nat) :
+    SlotRelation rel (k.unpack a dst ds) ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some x)) s) := by
+  induction dst generalizing s a ds vs with
+  | nil => exact h
+  | cons i dst ih =>
+    cases ds <;> cases vs <;> first | exact h | cases values.1 | skip
+    obtain ⟨head,tail⟩ := Entry.Members.cons.mp values
+    exact ih (h.put i (m.write head)) tail
 
 @[inline] private def putWord (k : DataSlots α) (a : Array α) (i : Nat) :=
   a.set! i (k.value (.scalar .word))
 
 private theorem Models.putWord (m : k.Models rel) (h : SlotRelation rel a s) (i : Nat) (v : UInt64) :
     SlotRelation rel (k.putWord a i) (s.set! i (some (.word v))) :=
-  h.put i (m.write (d := .scalar .word) (x := .word v) True.intro)
+  h.put i (m.write (d := .scalar .word) (x := .word v) (.scalar True.intro))
 
 private def project? (k : DataSlots α) (a : Array α)
     (proj : Projection (k.word a) op d i parent child) : Option {e // k.Rule a op e} :=
@@ -216,19 +206,17 @@ private def window? (k : DataSlots α) (a : Array α) :
   | .object (.read d i x shape) =>
     let ty := q.decl.slots[d]!.ty
     if args : k.sequence? a[i]! = some (.bytes shape.layout.size) ∧ k.word a x ∧ ObjectShape.describes p.records shape ty then
-      match known : k.item? shape (layout p.records ty) with
-      | some result =>
-        some ⟨(a.set! d result,true),⟨rfl,fun {_ _ _ mem} m h => by
-          obtain ⟨v,live⟩ := m.sequence (h.slot i) args.1
-          have hv := readByteView_iff.mpr live
-          obtain ⟨n,hn⟩ := (m.scalars h).word args.2.1
-          by_cases bad : n.toNat ≥ v.length
-          · exact .inr ⟨rfl,by simp [runOp,objectOp,hv,hn,bad]⟩
-          cases item : readObject shape mem.regions[v.region]! (v.start+n.toNat*shape.layout.size)
-          · exact .inr ⟨rfl,by simp [runOp,objectOp,hv,hn,bad,item]⟩
-          · exact .inl ⟨_,by simp [runOp,objectOp,hv,hn,bad,item] <;> rfl,
-              h.put d (m.item args.2.2 item known)⟩⟩⟩
-      | none => none
+      let result := k.value (Entry.Data.item shape)
+      some ⟨(a.set! d result,true),⟨rfl,fun {_ _ _ mem} m h => by
+        obtain ⟨v,live⟩ := m.sequence (h.slot i) args.1
+        have hv := readByteView_iff.mpr live
+        obtain ⟨n,hn⟩ := (m.scalars h).word args.2.1
+        by_cases bad : n.toNat ≥ v.length
+        · exact .inr ⟨rfl,by simp [runOp,objectOp,hv,hn,bad]⟩
+        cases item : readObject shape mem.regions[v.region]! (v.start+n.toNat*shape.layout.size)
+        · exact .inr ⟨rfl,by simp [runOp,objectOp,hv,hn,bad,item]⟩
+        · exact .inl ⟨_,by simp [runOp,objectOp,hv,hn,bad,item] <;> rfl,
+            h.put d (m.write (Entry.Data.decoded (ObjectCodec.read_form item)))⟩⟩⟩
     else none
   | .set d x =>
     if arg : k.word a x then
@@ -275,17 +263,14 @@ private def window? (k : DataSlots α) (a : Array α) :
         · exact .inl ⟨_,by simp [runOp,hu,hv,yes],h⟩⟩⟩
     else none
   | .scalar d (.project i ⟨via,path⟩) =>
-    match kind : k.projected a[i]! via with
-    | some fields =>
-      match readable : fields.lookup path with
-      | some t =>
-        some ⟨(a.set! d (k.value (.scalar t)),false),⟨rfl,fun m h => by
-          obtain ⟨_,loc,shape⟩ := m.projection h kind
-          obtain ⟨_,loaded,ok⟩ := descend loc (shape _ _ readable)
-          simp only [PlacePath.extend,List.reverse_reverse,List.append_nil] at loaded
-          exact .inl ⟨_,by simp [runOp,scalarResult,loaded] <;> rfl,
-            h.put _ (m.write (d := .scalar _) ok)⟩⟩⟩
-      | none => none
+    match kind : k.projected a[i]! via path with
+    | some t =>
+      some ⟨(a.set! d (k.value (.scalar t)),false),⟨rfl,fun m h => by
+        obtain ⟨_,loc,shape⟩ := m.projection h kind
+        obtain ⟨_,loaded,ok⟩ := descend loc shape
+        simp only [PlacePath.extend,List.reverse_reverse,List.append_nil] at loaded
+        exact .inl ⟨_,by simp [runOp,scalarResult,loaded] <;> rfl,
+          h.put _ (m.write (d := .scalar _) (.scalar ok))⟩⟩⟩
     | none => none
   | .scalar d (.copy i) =>
     if live : k.present a[i]! then
@@ -299,7 +284,7 @@ private def window? (k : DataSlots α) (a : Array α) :
     | some t =>
       some ⟨(a.set! d (k.value (.scalar t)),ScalarInstr.canTakeFailure f),⟨rfl,fun {_ policy _ mem} m h => by
         rcases (m.scalars h).execute (d := d) (m := mem) (policy := policy) kind with ⟨v,run,ok⟩ | refused
-        · exact .inl ⟨_,run,h.put d (m.write (d := .scalar t) ok)⟩
+        · exact .inl ⟨_,run,h.put d (m.write (d := .scalar t) (.scalar ok))⟩
         · exact .inr ⟨(runOp_outcome refused).resolve_left (by simp),refused⟩⟩⟩
     | none => none
   | .move i d =>
@@ -321,26 +306,29 @@ private def window? (k : DataSlots α) (a : Array α) :
         exact .inl ⟨_,by simp [runOp,Entry.target false (liveAt_iff.mpr loc)] <;> rfl,
           h.put _ (m.borrow valid)⟩⟩⟩
     | none => none
-  | .pack d xs => match shape : xs.mapM (fun i => k.scalar? a[i]!) with
-    | some ts =>
-      some ⟨((k.clear a xs).set! d (k.value (.product ts)),false),⟨rfl,fun m h => by
-        obtain ⟨vs,loc,typed⟩ := Entry.Values.collect shape (m.scalars h)
-        exact .inl ⟨_,by simp [runOp,loc] <;> rfl,
-          (h.clear _ _ _ m.vacant).put _ (m.write (d := .product _) (x := .record vs) typed)⟩⟩⟩
+  | .pack d xs => match fields : xs.mapM (fun i => k.data? a[i]!) with
+    | some ds => some
+      ⟨((k.clear a xs).set! d (k.value (.product ds)),false),⟨rfl,fun m h => by
+        obtain ⟨vs,loc,typed⟩ := Entry.Data.collect fields (fun i _ found => by
+          obtain ⟨v,hit,valid⟩ := m.read (h.slot i) found
+          exact ⟨v,liveAt_iff.mpr hit,valid⟩)
+        have data := (Entry.Data.accepts_parts (d := .product ds) rfl).mpr ⟨vs,rfl,typed⟩
+        exact .inl ⟨_,by simp [runOp,loc] <;> rfl,(h.clear _ _ _ m.vacant).put _ (m.write data)⟩⟩⟩
     | none => none
-  | .unpack i xs => match shape : k.data? a[i]! with
-    | some (.product ts) =>
-      some ⟨(k.unpack (a.set! i k.empty) xs ts,false),⟨rfl,fun m h => by
-        obtain ⟨v,loc,typed⟩ := m.read (h.slot _) shape
-        cases v <;> try contradiction
+  | .unpack i xs => match shape : (k.data? a[i]!).bind Entry.Data.parts with
+    | some ds =>
+      some ⟨(k.unpack (a.set! i k.empty) xs ds,false),⟨rfl,fun m h => by
+        obtain ⟨_,hit,fields⟩ := Option.bind_eq_some.mp shape
+        obtain ⟨v,loc,typed⟩ := m.read (h.slot _) hit
+        obtain ⟨_,rfl,parts⟩ := (Entry.Data.accepts_parts fields).mp typed
         exact .inl ⟨_,by simp [runOp,liveAt_iff.mpr loc] <;> rfl,
-          m.unpack (h.put i m.vacant) typed _⟩⟩⟩
-    | _ => none
+          m.unpack (h.put i m.vacant) parts _⟩⟩⟩
+    | none => none
   | .drop i => match kind : k.data? a[i]! with
     | some _ =>
       some ⟨(a.set! i k.empty,false),⟨rfl,fun m h => by
         obtain ⟨v,loc,valid⟩ := m.read (h.slot _) kind
-        exact .inl ⟨_,by simp [runOp,liveAt_iff.mpr loc,release valid] <;> rfl,h.put _ m.vacant⟩⟩⟩
+        exact .inl ⟨_,by simp [runOp,liveAt_iff.mpr loc,Entry.Data.release valid] <;> rfl,h.put _ m.vacant⟩⟩⟩
     | none => none
   | op => k.window? a op
 

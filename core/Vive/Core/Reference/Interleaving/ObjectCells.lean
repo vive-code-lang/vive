@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Interleaving.Frame
 import Vive.Core.Reference.Interleaving.Objects
 import Vive.Core.Reference.FrameOccupancy.Objects
-import Vive.Core.Reference.ObjectCodec.Decode
+import Vive.Core.Reference.ObjectCodec.LayoutPath
 
 namespace Vive.Core.Reference.Interleaving
 open FrameOccupancy.Composition
@@ -44,81 +44,112 @@ private theorem Scalar.typed {k : Scalar} : k.accepts v ↔ Shaped rs k.asLayout
   · intro model
     cases k <;> cases model <;> exact True.intro
 
-private theorem Values.typed {ts : List Ty} (types : ts.mapM Scalar.ofType = some ks) :
-    Entry.Values ks vs ↔ Shaped rs (.product ts) (.record vs) := by
-  induction ts generalizing ks vs with
+namespace Entry
+
+private theorem members (many : ObjectCodec.composite obj) :
+    (Data.item obj).accepts v ↔ ∃ xs, v = .record xs ∧ xs.length = (ObjectCodec.parts obj).length ∧
+      ∀ p ∈ (ObjectCodec.parts obj).zip xs, (Data.item p.1.1).accepts p.2 := by
+  have children : (Data.item obj).parts = some ((ObjectCodec.parts obj).map (Data.item ·.1)) := by
+    cases obj with
+    | scalar => contradiction
+    | array => simp [Data.item,Data.parts,ObjectCodec.parts,List.map_map,Function.comp_def,List.map_const']
+    | product a fs =>
+      have kinds : (ObjectCodec.parts (.product a fs)).map Prod.fst = fs :=
+        List.map_fst_zip (Nat.le_of_eq (ObjectShape.product_offsets a fs).symm)
+      change _ = some ((ObjectCodec.parts _).map (Data.item ∘ Prod.fst))
+      simp [Data.item,Data.parts,←List.map_map,kinds]
+  rw [Data.accepts_parts children]
+  simp only [Members,List.length_map,List.zip_map_left,List.forall_mem_map,Prod.map,id_eq]
+
+theorem Data.decoded (image : ObjectCodec.Form src obj off v) : (Data.item obj).accepts v := by
+  induction image with
+  | scalar atom _ =>
+    simp only [item]
+    cases known : Scalar.ofType _ with
+    | none => exact .atom atom
+    | some k =>
+      refine .scalar ((Scalar.typed (rs := [])).mpr ?_)
+      rw [Scalar.layoutOf (rs := []) known]
+      exact atom_shaped atom
+  | fields many size _ ih =>
+    exact (members many).mpr ⟨_,rfl,size,fun _ hit => ih _ _ _ hit⟩
+
+theorem Data.stored (ok : (Data.item obj).accepts v) (fit : representation rs obj k) : Shaped rs k v := by
+  by_cases many : ObjectCodec.composite obj
+  · obtain ⟨xs,rfl,size,items⟩ := (members many).mp ok
+    refine parts_shaped many size ?_ fit
+    intro f shift x pair t typ
+    exact stored (items ((f,shift),x) pair) typ
+  · cases obj <;> try contradiction
+    rename_i t
+    rw [representation] at fit
+    rw [←beq_iff_eq.mp fit]
+    cases known : Scalar.ofType t <;> simp only [item,known,Option.map,Option.getD] at ok
+    · cases ok with
+      | atom atom => exact atom_shaped atom
+      | fields shape => contradiction
+    · cases ok with
+      | scalar cell => rw [←Scalar.layoutOf known]; exact Scalar.typed.mp cell
+      | fields shape => contradiction
+termination_by sizeOf obj
+decreasing_by exact ObjectCodec.smaller (List.of_mem_zip pair).1
+
+private def Data.child : Data → Nat → Option Data
+  | .product fs, i => fs[i]?
+  | .array n e, i => if i < n then some e else none
+  | _, _ => none
+
+private def Data.leaf : Data → List Nat → Option Scalar
+  | .scalar k, [] => some k
+  | _, [] => none
+  | d, i :: rest => (d.child i).bind (Data.leaf · rest)
+
+private theorem Data.leaf_shaped (ok : Data.accepts d v) (pick : d.leaf path = some k) : k.shaped path v := by
+  induction path generalizing d v with
   | nil =>
-    cases types
-    constructor
-    · intro data; cases data; exact .product rfl (by simp)
-    · rintro ⟨length,_⟩
-      cases vs <;> first | contradiction | exact .nil
-  | cons t ts ih =>
-    rw [List.mapM_cons] at types
-    obtain ⟨k,head,more⟩ := Option.bind_eq_some.mp types
-    obtain ⟨rest,tail,done⟩ := Option.bind_eq_some.mp more
-    cases done
-    have item (x : Value) : k.accepts x ↔ Shaped rs (layout rs t) x := by rw [←Scalar.layoutOf head, Scalar.typed]
-    constructor
-    · intro data
-      cases data with
-      | cons first rest =>
-        cases (ih tail).mp rest with
-        | product length items =>
-          refine .product (by simp [length]) ?_
-          intro _ _ hit
-          rcases List.mem_cons.mp hit with eq | hit
-          · cases eq; exact (item _).mp first
-          · exact items _ _ hit
-    · intro model
-      cases model with
-      | product length items =>
-        cases vs with
-        | nil => contradiction
-        | cons v vs =>
-          refine .cons ((item v).mpr (items _ _ (.head _))) ((ih tail).mpr ?_)
-          exact .product (by simpa using length) (fun _ _ hit => items _ _ (.tail _ hit))
+    cases d <;> cases pick
+    cases ok with
+    | scalar hit => exact hit
+    | fields shape => contradiction
+  | cons i path ih =>
+    rw [leaf] at pick
+    obtain ⟨e,hit,more⟩ := Option.bind_eq_some.mp pick
+    have kids : ∃ ks, d.parts = some ks ∧ ks[i]? = some e := by
+      cases d <;> try contradiction
+      · simp only [child] at hit
+        split at hit <;> try contradiction
+        exact ⟨_,rfl,by simp_all⟩
+      · exact ⟨_,rfl,hit⟩
+    obtain ⟨_,shape,slot⟩ := kids
+    obtain ⟨xs,rfl,size,each⟩ := (Data.accepts_parts shape).mp ok
+    have bound : i < xs.length := size ▸ (List.getElem?_eq_some_iff.mp slot).1
+    have present := getElem?_pos xs i bound
+    exact ⟨_,present,ih (each _ (ObjectCodec.paired.mpr ⟨i,slot,present⟩)) more⟩
 
-private def dataCell? : Layout → Option Cell
-  | .word => some (.scalar .word)
-  | .octet => some (.scalar .octet)
-  | .product ts => (ts.mapM Scalar.ofType).map .product
-  | _ => none
+@[inline] def Data.field (d : Data) (path : List Nat) := d.leaf path.reverse
 
-private theorem recognized {l : Layout} (found : dataCell? l = some c) :
-    c.holds args value ↔ ∃ v, value = some v ∧ Shaped rs l v := by
-  cases l <;> simp [dataCell?] at found
-  case word | octet =>
-    cases found
-    simp only [Cell.holds,Scalar.typed (rs := rs),Scalar.asLayout]
-  case product ts =>
-    obtain ⟨ks,shapes,rfl⟩ := found
-    constructor
-    · rintro ⟨vs,loc,proof⟩
-      exact ⟨.record vs,loc,(Values.typed shapes).mp proof⟩
-    · rintro ⟨v,loc,proof⟩
-      cases v <;> try contradiction
-      exact ⟨_,loc,(Values.typed shapes).mpr proof⟩
+theorem Data.project (valid : d.accepts x) (hit : Data.field d path = some k) : k.shaped path.reverse x :=
+  Data.leaf_shaped valid hit
 
-/-- A worker can compute on scalars and unpack or edit a flat record.
-    Other objects keep a decode witness until they are stored or dropped. -/
-def Cell.item (shape : ObjectShape) (kind : Layout) :=
-  (dataCell? kind).getD (.decoded shape)
+/-- Packing an array produces a record with one entry per element. -/
+def Data.exposes : Data → Data → Bool
+  | actual@(.product _), expected@(.array ..) => actual.parts == expected.parts
+  | actual, expected => actual == expected
 
-theorem readItem (typed : ObjectShape.describes rs obj ty) (read : readObject obj data off = some v) :
-    (Cell.item obj (layout rs ty)).holds args (some v) := by
-  unfold Cell.item
-  cases found : dataCell? (layout rs ty)
-  · exact ⟨_,rfl,_,_,read⟩
-  · exact (recognized found).mpr ⟨_,rfl,readObject_typed typed read⟩
+theorem Data.adapt {actual expected : Data} (ok : actual.exposes expected) (held : actual.accepts v) : expected.accepts v := by
+  unfold exposes at ok
+  split at ok
+  · rw [Data.accepts_parts (d := .array ..) rfl]
+    exact (Data.accepts_parts (beq_iff_eq.mp ok)).mp held
+  · exact (beq_iff_eq.mp ok) ▸ held
 
-private theorem stored (typed : ObjectShape.describes rs obj ty) (item : (Cell.item obj (layout rs ty)).holds args value) :
-    ∃ v, value = some v ∧ Shaped rs (layout rs ty) v := by
-  unfold Cell.item at item
-  cases found : dataCell? (layout rs ty) <;> rw [found] at item
-  · obtain ⟨_,here,_,_,read⟩ := item
-    exact ⟨_,here,readObject_typed typed read⟩
-  · exact (recognized found).mp item
+theorem Data.fields {fs : Fields} {d : Data} (valid : d.accepts x)
+    (paths : ∀ f ∈ fs, d.field f.1 = some f.2) : Fields.accepts fs x := by
+  intro path k read
+  obtain ⟨_,_,rfl,_⟩ := List.lookup_eq_some_iff.mp read
+  exact Data.project valid (paths (path,k) (by simp))
+
+end Entry
 
 private theorem writeRan (read : readByteView s dst = .ok parent) (at_ : readArg s idx = .ok position)
     (load : liveAt s src = .ok value) :
@@ -128,26 +159,14 @@ private theorem writeRan (read : readByteView s dst = .ok parent) (at_ : readArg
 
 theorem writeItem (read : readByteView s dst = .ok parent) (at_ : readArg s idx = .ok position)
     (good : ObjectShape.describes rs shape ty) (fit : Objects.fits rs shape (layout rs ty))
-    (item : (Cell.item shape (layout rs ty)).holds args s[src]!) :
+    (held : s[src]! = some v) (valid : (Entry.Data.item shape).accepts v) :
     ∃ ok n, runOp policy s mem (.object (.write dst idx src shape)) = .ok ⟨ok,s,n⟩ ∧
       Confined (covers (extent shape.layout.size parent)) mem n := by
-  obtain ⟨v,held,typed⟩ := stored good item
+  have typed := Entry.Data.stored valid (represents good)
   obtain ⟨ok,n,ran⟩ := writeRan (policy := policy) (mem := mem) (shape := shape) read at_ (liveAt_iff.mpr held)
   obtain ⟨_,same,only⟩ := Objects.written ran fit (fun _ got => Option.some.inj (held.symm.trans got) ▸ typed)
   cases Except.ok.inj (same.symm.trans read)
   have room := parent.extent_mono (Nat.le_max_right 1 shape.layout.size)
   exact ⟨ok,n,ran,only.weaken fun _ _ hit => hit.inside room⟩
-
-theorem decodedPassive (read : readObject shape data off = some v) (m : Memory) : Reference.release v m = m := by
-  refine (ObjectCodec.read_form read).raw.values (P := fun x => ∀ m, Reference.release x m = m) ?_ ?_ m
-  · intro x bits scalar mem
-    cases scalar <;> simp [Reference.release]
-  · intro xs held mem
-    rw [Reference.release.eq_def]
-    induction xs with
-    | nil => rfl
-    | cons x xs ih =>
-      simp only [List.foldr_cons,held x (.head _)]
-      exact ih (fun y hit => held y (.tail _ hit))
 
 end Vive.Core.Reference.Interleaving

@@ -1425,7 +1425,20 @@ Some queries establish stronger or more specific results.
   launch or inside a worker. A refused addition leaves its frame
   unchanged. In `paint_jobs` and `snapshot_point`, the
   worker proof follows scalar records through moves, copies, field reads
-  and unpacking. In [`settle`](../std/tests/sync/closures.vive), a closure
+  and unpacking. In the [nested record examples](../tests/integration/source_forms/logical_calls/windows.py),
+  the first caller reads one record and lends the copy to both workers.
+  Each `step` adds the copied `stamp.tick` to its own row’s `stamp.tick`.
+  Updating the original row leaves the shared copy unchanged.
+  An invalid snapshot index prevents launch. The second caller unpacks
+  and repacks a record. Each `swap` exchanges `event.left` and
+  `event.right`, increments a wrapping 16-bit field, and writes the
+  saved left member through an editable typed view.
+  A plain input record needs its declared member count and the
+  interpreter’s value types at every leaf. An array needs its declared
+  length. Reading a typed view establishes these facts for the copy.
+  The dispatch proof tracks them across edits, calls and repacking.
+  It does not require a C layout for ordinary records passed by value.
+  In [`settle`](../std/tests/sync/closures.vive), a closure
   consumes a mobile `Job` with one word field. The source checker enforces
   its move-only use. Both closure exits carry only scalars. When a worker
   transfers the payload into another resource, as in `outcomes`, the proof

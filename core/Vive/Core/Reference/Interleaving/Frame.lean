@@ -22,8 +22,6 @@ theorem WordHome.readable (h : WordHome.holds home v) :
   unfold holds at h
   split at h <;> first | exact .inl h | exact .inr h
 
-deriving instance Hashable for ObjectShape
-
 /-- A local field or window can have a different stride from its input. -/
 structure Descriptor where
   root : Nat
@@ -36,10 +34,8 @@ structure Descriptor where
     product opening. A derived loan records the input it borrows. -/
 inductive Cell where
   | empty
-  | scalar (kind : Scalar)
-  | decoded (shape : ObjectShape)
-  | product (fields : List Scalar)
-  | localRef (fields : Fields)
+  | value (d : Entry.Data)
+  | localRef (d : Entry.Data)
   | reference (i : Nat) (fields : Fields)
   | slice (i : Nat) (fields : Fields)
   | derived (i : Nat) (fields : Fields)
@@ -58,10 +54,6 @@ def Cell.token : Cell → Option Nat
 
 def Cell.present (c : Cell) := c != .empty
 
-def Cell.fields? : Cell → Option Fields
-  | .reference _ fields | .derived _ fields | .localRef fields => some fields
-  | _ => none
-
 def Cell.view? : Cell → Option Descriptor
   | .bytes i w n => some ⟨i,w,n,n⟩
   | .alias v => some v
@@ -71,11 +63,6 @@ def Cell.capture? : Cell → Option Cell
   | .bytes i false w => some (.alias ⟨i,false,w,w⟩)
   | .alias v => some (.alias {v with write := false})
   | .words i .span | .words i .capture => some (.words i .capture)
-  | _ => none
-
-def Cell.data? : Cell → Option Entry.Data
-  | .scalar k => some (.scalar k)
-  | .product fields => some (.product fields)
   | _ => none
 
 abbrev Row := Array Cell
@@ -111,14 +98,6 @@ theorem tokens_toList (a : Row) : tokens a = a.toList.filterMap Cell.token := by
   congr 1
   funext c rest; cases c.token <;> rfl
 
-def Scalar.integer (d : IntDomain) : Scalar := if d == .octet then .octet else .word
-
-def Scalar.ofType : Ty → Option Scalar
-  | .integer d => some (.integer d.storage)
-  | .word | .boolean => some .word
-  | .octet => some .octet
-  | _ => none
-
 private def fieldKind (records : List Record) : Ty → List Nat → Option Scalar
   | t, [] => Scalar.ofType t
   | .named n args, i :: rest => do
@@ -138,18 +117,22 @@ private def singleField (records : List Record) : Ty → Bool
     !r.isHostOwned && !r.isHostView && r.cases.isEmpty && (r.fields matches [_])
   | _ => false
 
-/-- A worker that can return a move-only record must preserve its exact
-    payload. If both exits carry only scalars, it can consume the record. -/
-@[inline] def scalarFields? (records : List Record) (ty : Ty) (worker? : Option Proc := none) : Option (List Scalar) := do
-  let .named n params := ty | none
-  let r ← records.find? (·.name == n)
-  guard (r.cases.isEmpty && !r.isHostOwned && !r.isHostView)
-  guard (worker?.all fun d => r.derives.contains .duplicate || d.args.all fun s =>
-    (Scalar.ofType s.ty).isSome || (!d.liveOnExit true s && !d.liveOnExit false s))
-  (r.fieldsAt params).mapM (fun field => Scalar.ofType field.ty)
+/-- A live move-only input crossing a worker return needs its exact payload.
+    Otherwise, describe plain records by their members, without a C layout. -/
+def Entry.Data.ofType (records : List Record) (ty : Ty) (worker? : Option Proc := none) : Option Entry.Data := do
+  match ty with
+  | .named n params =>
+    let r ← records.find? (·.name == n)
+    guard (r.cases.isEmpty && !r.isHostOwned && !r.isHostView)
+    guard (worker?.all fun d => r.derives.contains .duplicate || d.args.all fun s =>
+      (Scalar.ofType s.ty).isSome || (!d.liveOnExit true s && !d.liveOnExit false s))
+    return .product (← (r.fieldsAt params).mapM fun f => Entry.Data.ofType records f.ty none)
+  | .array n t => return .array n (← Entry.Data.ofType records t worker?)
+  | .fp _ => return .atom ty
+  | t => return .scalar (← Scalar.ofType t)
+partial_fixpoint
 
 def kind (records : List Record) (worker : Proc) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
-  if let some t := Scalar.ofType ty then .scalar t else
   let fields t := paths.get.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
   match ty with
   | .bytes => .bytes i false 1
@@ -160,7 +143,7 @@ def kind (records : List Record) (worker : Proc) (paths : Thunk (List (List Nat)
   | .owner => .words i .owner
   | .ref t => .reference i (fields t)
   | .slice t => .slice i (fields t)
-  | _ => if let some ks := scalarFields? records ty (some worker) then .product ks
+  | _ => if let some d := Entry.Data.ofType records ty (some worker) then .value d
          else if singleField records ty then .boxed i else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
@@ -177,7 +160,7 @@ theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].
   split
   · right
     generalize q.decl.args[i].ty = ty at borrowed ⊢
-    cases ty <;> first | contradiction | rfl
+    cases ty <;> first | contradiction | rfl | simp [kind,Entry.Data.ofType,Scalar.ofType,singleField,Cell.token]
   · exact .inl rfl
 
 theorem grantWidth {row : Row} {i : Nat} (h : row[i]! = .bytes j true n) : widths row i = n := by
@@ -197,16 +180,14 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true n) : 
   split at grant <;> try contradiction
   have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records q.decl paths ty i = .bytes i true n) :
       ty.isExclusiveView := by
-    cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> repeat' (first | contradiction | split at w)
+    cases ty <;> simp [kind] at w ⊢ <;> repeat' (first | contradiction | split at w)
     all_goals simp_all [Ty.isExclusiveView]
   exact fromKind grant
 
 def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
   | .empty => value = none
-  | .scalar k => ∃ x, value = some x ∧ k.accepts x
-  | .decoded obj => ∃ v, value = some v ∧ ∃ data off, readObject obj data off = some v
-  | .product ks => ∃ xs, value = some (.record xs) ∧ Entry.Values ks xs
-  | .localRef fields => ∃ x, value = some (.reference x) ∧ fields.accepts x
+  | .value d => ∃ x, value = some x ∧ d.accepts x
+  | .localRef d => ∃ x, value = some (.reference x) ∧ d.accepts x
   | .reference i fields => ∃ x, args[i]! = some (.reference x) ∧ value = args[i]! ∧ fields.accepts x
   | .slice i fields => ∃ xs lo hi, args[i]! = some (.slice xs lo hi) ∧ value = args[i]! ∧
       ∀ (index : Nat) v, (xs.toSubarray lo hi)[index]? = some v → fields.accepts v
@@ -223,7 +204,7 @@ def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
 theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.present := by
   cases cell <;> simp only [holds] at h <;> simp [present]
   case empty => simp [h]
-  case scalar | product | decoded | localRef => obtain ⟨_,rfl,_⟩ := h; rfl
+  case value | localRef => obtain ⟨_,rfl,_⟩ := h; rfl
   case reference => obtain ⟨_,hv,rfl,_⟩ := h; simp [hv]
   case slice => obtain ⟨_,_,_,hv,rfl,_⟩ := h; simp [hv]
   case derived => obtain ⟨_,_,_,_,_,_,rfl,_⟩ := h; rfl
@@ -240,20 +221,15 @@ abbrev Realizes (args : Slots) (row : Row) (s : Slots) :=
 private theorem kind_token (seen : (kind records worker paths ty i).holds args (some x))
     (linear : ∀ t : Entry.Data, ¬t.accepts x) : (kind records worker paths ty i).token = some i := by
   unfold kind at seen ⊢
-  split <;> rename_i found
-  · rw [found] at seen
+  split <;> try rfl
+  split <;> rename_i fields
+  · simp only [fields] at seen
     obtain ⟨_,same,shape⟩ := seen
     cases same
-    exact (linear (.scalar _) shape).elim
-  · split <;> try rfl
-    split <;> rename_i fields
-    · simp only [found,fields] at seen
-      obtain ⟨_,same,shape⟩ := seen
-      cases same
-      exact (linear (.product _) shape).elim
-    · split <;> rfl
+    exact (linear _ shape).elim
+  · split <;> rfl
 
-/-- An input containing anything beyond scalar data carries its own index. -/
+/-- An input whose value cannot be described as ordinary data carries its own index. -/
 theorem Realizes.incoming (ready : Realizes args (inputs p q) args)
     (live : args[i]! = some x) (linear : ∀ t : Entry.Data, ¬t.accepts x) : i ∈ tokens (inputs p q) := by
   have valid : i < (inputs p q).size := by

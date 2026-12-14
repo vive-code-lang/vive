@@ -787,6 +787,72 @@ pub fn caller(edit p:mutview<Packet>, cut i start ink:word):word !{spawn}
             assert p[2].data[0] == sibling
         self.check_framed("dispatchEntry", "interleaving", "workerSeparation")
 
+    def test_workers_share_a_snapshot_of_a_nested_record(self):
+        class Stamp(c.Structure):
+            _fields_ = [("tick", WORD), ("code", c.c_uint16)]
+
+        class Event(c.Structure):
+            _fields_ = [("outer", WORD), ("stamp", Stamp)]
+
+        fn = self.export("""pub record Stamp repr C tick:word code:u16 derive copy forget
+pub record Event repr C outer:word stamp:Stamp derive copy forget
+
+fn step(edit events:mutview<Event>, sample:ref<Event>, pos:word)
+  event := events[pos]
+  events[pos].stamp.tick = sample.stamp.tick +% event.stamp.tick
+
+pub fn caller(edit events:mutview<Event>, pick cut pos:word):word !{spawn}
+  sample := events[pick]
+  invoke parallel step(edit events[..cut], &sample, pos) | step(edit events[cut..], &sample, 0)?
+  return events.len
+""", [c.POINTER(Event), c.c_size_t, WORD, WORD, WORD])
+        events = (Event * 2)(Event(41, Stamp(2, 7)), Event(42, Stamp(5, 8)))
+        assert observe(fn, events, 2, 0, 1, 0)[0] == 2
+        assert [(e.outer, e.stamp.tick, e.stamp.code) for e in events] == [(41, 4, 7), (42, 7, 8)]
+        before = bytes(events)
+        outputs = [WORD(91) for _ in range(3)]
+        assert not fn(events, 2, 2, 1, 0, *(c.byref(v) for v in outputs))
+        assert outputs[0].value == 91 and bytes(events) == before
+        assert not fn(events, 2, 0, 1, 1, *(c.byref(v) for v in outputs))
+        assert outputs[0].value == 91 and [e.stamp.tick for e in events] == [4, 11]
+        self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
+
+    def test_workers_exchange_nested_record_members(self):
+        class Stamp(c.Structure):
+            _fields_ = [("tick", WORD), ("code", c.c_uint16)]
+
+        class Envelope(c.Structure):
+            _fields_ = [("left", Stamp), ("tag", c.c_uint16), ("right", Stamp)]
+
+        fn = self.export("""pub record Stamp repr C tick:word code:u16 derive copy forget
+pub record Envelope repr C align 8 left:Stamp tag:u16 right:Stamp derive copy forget
+
+fn swap(edit event:Envelope, sample:Stamp, edit dst:mutview<Stamp>):word
+  result := sample.tick +% word(event.tag)
+  before := event.left
+  event.tag +%= 1
+  event.left = event.right
+  event.right = before
+  dst[0] = before
+  return result
+
+pub fn caller(edit a b:Envelope, edit dst:mutview<Stamp>):word !{spawn}
+  unpack a lo key hi
+  first := lo
+  last := hi
+  pack a hi key lo
+  invoke parallel swap(edit a, first, edit dst[..1], x) | swap(edit b, last, edit dst[1..], y)?
+  return x +% y
+""", [c.POINTER(Envelope)] * 2 + [c.POINTER(Stamp), c.c_size_t])
+        a = Envelope(Stamp(3, 4), 65535, Stamp(5, 6))
+        b = Envelope(Stamp(11, 12), 19, Stamp(13, 14))
+        dst = (Stamp * 2)()
+        assert observe(fn, c.byref(a), c.byref(b), dst, 2)[0] == 65562
+        assert [(s.tick, s.code) for s in dst] == [(5, 6), (11, 12)]
+        assert (a.left.tick, a.left.code, a.tag, a.right.tick, a.right.code) == (3, 4, 0, 5, 6)
+        assert (b.left.tick, b.left.code, b.tag, b.right.tick, b.right.code) == (13, 14, 20, 11, 12)
+        self.check_framed("dispatchEntry", "interleaving")
+
     def test_workers_with_returned_record_fields(self):
         class Row(c.Structure):
             _fields_ = [("counts", c.c_uint16 * 3), ("flags", c.c_uint32 * 2)]

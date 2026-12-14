@@ -109,7 +109,7 @@ theorem Conserves.position (kept : Conserves entry row) (incoming : k ∈ tokens
   have : i = j := by omega
   subst i; rfl
 
-private theorem Cell.same {cell : Cell} (h : cell.holds args value)
+private theorem Cell.same {cell : Cell} {value : Option Value} (h : cell.holds args value)
     (token : cell.token = some k) (whole : cell.isPayload = false) : value = args[k]! := by
   cases cell <;> simp [Cell.token] at token <;> try contradiction
   case words => rw [← token.2]; exact h.1
@@ -131,7 +131,7 @@ theorem Realizes.resident {j : Nat} (entry : Realizes args (inputs p q) args) (h
   have atLoan := held.slot j
   rw [loan] at atLoan
   obtain ⟨xs,lo,hi,index,x,root,target,found,_⟩ := atLoan
-  have incoming := entry.incoming root (by intro t; cases t <;> simp [Entry.Data.accepts, Scalar.accepts])
+  have incoming := entry.incoming root (fun _ ok => by cases Entry.Data.shape ok)
   obtain ⟨i,token,only⟩ := kept.position incoming
   have holder := held.slot i.val
   have whole : row[i.val]!.isPayload = false := by

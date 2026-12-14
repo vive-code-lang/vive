@@ -34,7 +34,7 @@ private def returned (d : Proc) (row : Row) (xs : List Nat) (ok : Bool) : Row :=
   Array.ofFn fun j : Fin d.args.length =>
     let a := d.args[j]
     if d.liveOnExit ok a then
-      if a.live then row[xs[j.val]!]! else (Scalar.ofType a.ty).elim .empty .scalar
+      if a.live then row[xs[j.val]!]! else (Scalar.ofType a.ty).elim .empty (fun k => .value (.scalar k))
     else .empty
 
 def after (d : Proc) (row : Row) (xs : List Nat) (ok : Bool) : Row :=
@@ -87,7 +87,7 @@ private theorem installed (accepted : Allowed d entry row xs ws)
   rw [getElem!_pos (returned d row xs out.ok) j (by omega)]
   simp only [returned,Array.getElem_ofFn]
   change Cell.holds args _ (if d.liveOnExit out.ok s then
-    if s.live then row[k]! else (Scalar.ofType s.ty).elim .empty .scalar else .empty)
+    if s.live then row[k]! else (Scalar.ofType s.ty).elim .empty _ else .empty)
   cases keep : d.liveOnExit out.ok s
   · rw [plain (by simp [keep]),staging,commit_at atSlot,keep]
     rfl
@@ -96,7 +96,7 @@ private theorem installed (accepted : Allowed d entry row xs ws)
     change Scalar.ofType s.ty = some kind at typed
     obtain ⟨v,installed,value⟩ := written.output (inputs := actual) atSlot incoming keep
     rw [plain (by simp [incoming]),staging,installed,typed]
-    exact ⟨v,rfl,value kind typed⟩
+    exact ⟨v,rfl,.scalar (value kind typed)⟩
   · have same : out.slots[j]! = actual[j]! := by simp [staging,commit_at atSlot,keep,incoming]
     rw [restore_retained prepared arg (by omega) (fun _ => same)]
     exact held.slot k

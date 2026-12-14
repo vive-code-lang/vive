@@ -14,7 +14,7 @@ open Ownership
 section
 variable {resources : Resources}
 
-private theorem represents (ok : ObjectShape.describes rs obj t) : representation rs obj (layout rs t) := by
+theorem represents (ok : ObjectShape.describes rs obj t) : representation rs obj (layout rs t) := by
   rw [ObjectShape.describes.eq_def] at ok
   split at ok <;> try contradiction
   · obtain ⟨eq, _⟩ := Bool.and_eq_true_iff.mp ok
@@ -68,24 +68,32 @@ private theorem part_types (fit : representation rs obj k) (many : ObjectCodec.c
     have hit := paired.mpr ⟨i,getElem?_pos fs.attach i bound,ty⟩
     simpa [eq.1] using List.all_eq_true.mp fit.2 _ hit
 
+theorem atom_shaped (atom : ObjectCodec.Scalar t v raw) : Shaped rs (layout rs t) v := by
+  cases atom with
+  | fp => exact .fp
+  | boolean => exact .word
+  | int domain _ _ _ => rw [layout_integer domain]; exact Shaped.integer _ _
+
+theorem parts_shaped (many : ObjectCodec.composite obj) (len : xs.length = (parts obj).length)
+    (ih : ∀ f p x, ((f,p),x) ∈ (parts obj).zip xs → ∀ {t}, representation rs f t → Shaped rs t x)
+    (fit : representation rs obj k) : Shaped rs k (.record xs) := by
+  obtain ⟨ts,rfl,width,aligned⟩ := part_types fit many
+  refine .product (len.trans width).symm ?_
+  intro t x hit
+  obtain ⟨i,ty,value⟩ := paired.mp hit
+  have room : i < (parts obj).length := by rw [width]; exact (List.getElem?_eq_some_iff.mp ty).1
+  have loc := getElem?_pos (parts obj) i room
+  exact ih _ _ _ (paired.mpr ⟨i,loc,value⟩) (aligned i _ _ t loc ty)
+
 private theorem shaped_image (image : ObjectCodec.Form src obj off v) (fit : representation rs obj k) :
     Shaped rs k v := by
   induction image generalizing k with
   | scalar atom _ =>
     rw [representation] at fit
     rw [← beq_iff_eq.mp fit]
-    cases atom with
-    | fp => exact .fp
-    | boolean => exact .word
-    | int domain _ _ _ => rw [layout_integer domain]; exact Shaped.integer _ _
+    exact atom_shaped atom
   | @fields obj xs off many len _ ih =>
-    obtain ⟨ts,rfl,width,aligned⟩ := part_types fit many
-    refine .product (len.trans width).symm ?_
-    intro t x hit
-    obtain ⟨i,ty,value⟩ := paired.mp hit
-    have room : i < (parts obj).length := by rw [width]; exact (List.getElem?_eq_some_iff.mp ty).1
-    have loc := getElem?_pos (parts obj) i room
-    exact ih _ _ _ (paired.mpr ⟨i,loc,value⟩) (aligned i _ _ t loc ty)
+    exact parts_shaped many len ih fit
 
 private theorem read_shape (fit : representation rs obj k)
     (read : readObject obj bytes offset = some v) : Shaped rs k v :=
