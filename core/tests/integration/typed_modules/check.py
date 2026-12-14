@@ -74,6 +74,9 @@ pub fn plus(x:word):word => enabled()? +% x
     app = HERE / 'consumer.vive'
     observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
     assert json.loads(observed) == {'status':'ok','result':126}
+    report = subprocess.check_output([BIN / 'vive', 'coverage', app, 'exercise'])
+    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+    assert proof['status'] == 'proved', proof
     table = HERE / 'std_map.vive'
     run_native_and_reference(work, table, 'copy', [(83, 83)])
     output = work / "relocated.vive"

@@ -642,7 +642,9 @@ covers that case, equality chains and byte masks.
 In [`utf8_string_remove`](../std/utf8_view.vive), `held` borrows the text.
 When the reader sees `chars:Utf8Chars@held`, it resolves `held` to its
 current slot before binding `chars`. The origin recorded by `sourceFramed`
-thus follows the local borrow.
+thus follows the local borrow. In the [typed module example](../tests/integration/typed_modules/consumer.vive),
+`Found(hit)` opens a `Search<owner>@view` result. The nested `Hit<owner>`
+keeps the same lender slot when the reader binds `hit`.
 
 For a [task scope](../../surface/spec/examples/tasks.vive),
 `sourceFramed` [reads](../Vive/Compiler/Correspondence/Framed/Tasks.lean)
