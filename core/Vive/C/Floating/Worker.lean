@@ -54,12 +54,12 @@ private def Parser.block : Tokens → Option (Block × Tokens)
     return (.control test next, tail)
 
 def Parser.parseWorker (text : String) : Option Worker :=
-  Scalar.Parser.parseWorkerWith block text expandLimits <|> (Scalar.Parser.parseWorkerExpanded text expandLimits).map adopted
+  Scalar.Parser.parseWorkerWith block text <|> (Scalar.Parser.parseWorker text).map adopted
 
 theorem Parser.unique {text : String} {w : Worker} (h : Parser.parseWorker text = some w) :
     (w.vars.map Scalar.Variable.name).Nodup := by
   unfold Parser.parseWorker at h
-  cases known : Scalar.Parser.parseWorkerWith Parser.block text Parser.expandLimits with
+  cases known : Scalar.Parser.parseWorkerWith Parser.block text with
   | some v =>
     simp [known] at h
     subst w
@@ -69,7 +69,7 @@ theorem Parser.unique {text : String} {w : Worker} (h : Parser.parseWorker text 
   | none =>
     simp only [known] at h
     obtain ⟨v,hit,rfl⟩ := Option.map_eq_some'.mp h
-    exact Scalar.Parser.uniqueExpanded hit
+    exact Scalar.Parser.unique hit
 
 def Worker.step (w : Worker) (host : Platform) (addr : Address) (state : Exit) : Status :=
   match w.fetch state.label with

@@ -60,7 +60,7 @@ def beginning (pre : Prologue V P) (decls : Declarations V) (ts : Tokens) : Opti
   enter name args vars head rest
 
 /-- Each grammar supplies the body and any additional locals.
-    Keep the unexpanded definition for helper linkage. -/
+    Keep the original tokens for helper linkage. -/
 def readBody (name : V → String) (entries : Entries V B) (source : Tokens)
     (start : Beginning V P) : Option (Worker B V × P) :=
   let rows := (entries (start.args ++ start.locals) start.rest).map fun (scope,body) =>
@@ -68,81 +68,72 @@ def readBody (name : V → String) (entries : Entries V B) (source : Tokens)
   rows.filter fun (w,_) => allDistinct (w.vars.map name) && allDistinct (w.blocks.map Prod.fst)
 
 def readTokensWith (pre : Prologue V P) (decls : Declarations V) (entries : Entries V B)
-    (ts : Tokens) (expand : Tokens → Tokens := id) : Option (Worker B V × P) :=
-  (beginning pre decls (expand ts)).bind (readBody decls.name entries ts)
+    (ts : Tokens) : Option (Worker B V × P) :=
+  (beginning pre decls ts).bind (readBody decls.name entries ts)
 
 def readTokens (decls : Declarations V) (entries : Entries V B) (ts : Tokens) : Option (Worker B V) :=
   (readTokensWith (fun _ ts => some ((),ts)) decls entries ts).map Prod.fst
 
 def readWith (pre : Prologue V P) (decls : Declarations V) (entries : Entries V B)
-    (text : String) (expand : Tokens → Tokens) (lex : String → Option Tokens) : Option (Worker B V × P) :=
-  (lex text).bind fun ts => readTokensWith pre decls entries ts expand
+    (text : String) (lex : String → Option Tokens) : Option (Worker B V × P) :=
+  (lex text).bind (readTokensWith pre decls entries)
 
-theorem uniqueWith (h : readWith pre decls entries text expand lex = some row) :
+theorem uniqueWith (h : readWith pre decls entries text lex = some row) :
     (row.1.vars.map decls.name).Nodup ∧ (row.1.blocks.map Prod.fst).Nodup := by
   obtain ⟨_,_,input⟩ := Option.bind_eq_some.mp h
   obtain ⟨_,_,parsed⟩ := Option.bind_eq_some.mp input
   simpa [allDistinct_iff] using (Option.filter_eq_some.mp parsed).2
 
 def readFunction (decls : Declarations V) (entries : Entries V B)
-    (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
-  (readWith (fun _ ts => some ((),ts)) decls entries text expand lex).map Prod.fst
+    (text : String) (lex := Lexer.functionTokens) : Option (Worker B V) :=
+  (readWith (fun _ ts => some ((),ts)) decls entries text lex).map Prod.fst
 
 def parseWorkerAs (decls : Declarations V) (readBlock : TokenReader B)
-    (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
-  readFunction decls (labelled (fun _ => readBlock)) text expand lex
+    (text : String) (lex := Lexer.functionTokens) : Option (Worker B V) :=
+  readFunction decls (labelled (fun _ => readBlock)) text lex
 
 /-- Parse the complete definition, including its signature, prologue
     and unique labels. Every block ends in a transfer. Read any
     unreachable unlabelled block, such as a trailing refusal, in full. -/
-def parseWorkerWith (readBlock : TokenReader B) (text : String) (expand : Tokens → Tokens := id) :
+def parseWorkerWith (readBlock : TokenReader B) (text : String) :
     Option (Worker B) :=
-  readFunction scalarDecls (labelled (fun _ => readBlock) true) text expand
-
-private def physical (text : String) (expand : Tokens → Tokens) :=
-  readFunction scalarDecls physicalBody text expand
-
-def parseWorkerExpanded (text : String) (expand : Tokens → Tokens) :=
-  (physical text expand).map Control.normalized
+  readFunction scalarDecls (labelled (fun _ => readBlock) true) text
 
 /-- Read the physical C labels and transfers, including infinite loops. -/
 def parsePhysical (text : String) : Option Worker :=
-  physical text id
+  readFunction scalarDecls physicalBody text
 
 /-- Project the physical graph to labels used by the source certificate.
     If projection fails, `Control.choose` selects the original graph. -/
 def parseWorker (text : String) := (parsePhysical text).map Control.normalized
 
-theorem uniqueExpanded (h : parseWorkerExpanded text expand = some w) : (w.vars.map Variable.name).Nodup := by
+theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodup := by
   obtain ⟨p,hit,rfl⟩ := Option.map_eq_some'.mp h
   rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
   obtain ⟨_,read,rfl⟩ := Option.map_eq_some'.mp hit
   exact (uniqueWith read).1
 
-theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodup :=
-  uniqueExpanded (expand := id) h
-
-theorem bodyWith (read : readWith pre decls entries text expand lex = some row) :
-    ∃ tokens start locals, lex text = some tokens ∧ beginning pre decls (expand tokens) = some start ∧
+theorem bodyWith (read : readWith pre decls entries text lex = some row) :
+    ∃ tokens start locals, lex text = some tokens ∧ beginning pre decls tokens = some start ∧
       entries (start.args ++ start.locals) start.rest = some (locals,row.1.blocks) := by
   obtain ⟨tokens,input,get⟩ := Option.bind_eq_some.mp read
   obtain ⟨start,head,labels⟩ := Option.bind_eq_some.mp get
   obtain ⟨⟨scope,body⟩,contents,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp labels).1
   exact ⟨tokens,start,scope,input,head,contents⟩
 
-theorem referencesWith (read : readWith pre decls entries text expand lex = some row) :
+theorem referencesWith (read : readWith pre decls entries text lex = some row) :
     ∃ ts, lex text = some ts ∧ row.1.helpers = WordHelper.references ts := by
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,labels⟩ := Option.bind_eq_some.mp got
   obtain ⟨⟨_,_⟩,_,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp labels).1
   exact ⟨ts,hit,rfl⟩
 
-theorem readFunction_references (read : readFunction decls entries text expand lex = some w) :
+theorem readFunction_references (read : readFunction decls entries text lex = some w) :
     ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨_,hit,rfl⟩ := Option.map_eq_some'.mp read
   exact referencesWith hit
 
-theorem helper_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
+theorem helper_referencesWith (read : parseWorkerWith readBlock text = some w) :
     ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=
   readFunction_references read
 

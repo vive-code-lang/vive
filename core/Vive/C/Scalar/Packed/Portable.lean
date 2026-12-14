@@ -53,13 +53,8 @@ def lines (vector : Bool) (name text : String) : Option (List String) := do
   guard (fn == name)
   return match rest with | "(void)b;" :: tail => tail | _ => rest
 
-def constants : Token → Tokens
-  | .name "UINT8_MAX" => [.number 255]
-  | .name "UINT32_MAX" => [.symbol "(",.name "uint32_t",.symbol ")",.number 4294967295]
-  | t => [t]
-
 def operand (ts : Tokens) : Option Expr := do
-  let (v,[.symbol ";"]) ← Parser.expression {} (ts.flatMap constants) | none
+  let (v,[.symbol ";"]) ← Parser.expression {} ts | none
   return v
 
 private def body (count : Nat) (vars : List Bind) : List String → Option Loop

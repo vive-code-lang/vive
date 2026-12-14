@@ -58,6 +58,8 @@ private def macroLiteral (ty : CType) : Tokens → Option (Expr × Tokens)
   | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
   | .name "UINT8_MAX" :: rest => some (.literal .int 255,rest)
   | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
+  -- UINT32_MAX keeps its unsigned type under integer promotion.
+  | .name "UINT32_MAX" :: rest => some (.cast .u32 (.literal .i64 4294967295),rest)
   | .name "true" :: rest => some (.literal .int 1,rest)
   | .name "false" :: rest => some (.literal .int 0,rest)
   | .name id :: rest => do

@@ -40,7 +40,7 @@ def prologue (vars : Vars) (ts : Tokens) := do
 private def valid (w : Worker) (flags : List String) := uniqueLabels w && decide (declared w flags)
 
 def callable (text : String) :=
-  ((Scalar.Parser.readWith prologue declarations contents text Floating.Parser.expandLimits Packed.tokens).filter (fun (w,_,flags) => valid w flags)).map fun (w,tail,_) => Callable.mk (proposals w) tail
+  ((Scalar.Parser.readWith prologue declarations contents text Packed.tokens).filter (fun (w,_,flags) => valid w flags)).map fun (w,tail,_) => Callable.mk (proposals w) tail
 
 theorem references (read : callable text = some f) :
     ∃ ts, Packed.tokens text = some ts ∧ f.worker.helpers = Scalar.WordHelper.references ts := by

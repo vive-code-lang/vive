@@ -13,8 +13,7 @@ precisions. Integer expressions and lvalues use the shared C parser.
 
 The preprocessor provides the standard exact-width integer macros
 and the bitcast and square-root helpers from the included runtime
-header. The fragment reader assigns UINT32_MAX its unsigned 32-bit
-type and value.
+header.
 -/
 
 namespace Vive.C.Floating
@@ -22,12 +21,6 @@ namespace Vive.C.Floating
 open IEEE (Precision)
 open Scalar (Tokens Expr)
 namespace Parser
-
-/-- The target's uint32_t has the rank of unsigned int. -/
-def expandLimits (tokens : Tokens) : Tokens :=
-  tokens.flatMap fun
-    | .name "UINT32_MAX" => [.symbol "(", .symbol "(", .name "uint32_t", .symbol ")", .number 4294967295, .symbol ")"]
-    | t => [t]
 
 def loadType : String → Option Precision
   | "vv_ieee_f32" => some .binary32
@@ -135,7 +128,7 @@ def fragment (ts : Tokens) : Option (Fragment × Tokens) := do
   return (⟨condition, dst, rhs, label⟩, rest)
 
 def parseFragment (text : String) : Option Fragment := do
-  let (block, []) ← fragment (expandLimits (← Scalar.Lexer.tokenize text)) | none
+  let (block, []) ← fragment (← Scalar.Lexer.tokenize text) | none
   return block
 
 end Parser

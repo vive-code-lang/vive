@@ -395,6 +395,7 @@ private def loopCase : IO Unit := do
   if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an early loop exit")
 
 def main : IO Unit := do
+  exercise "*a0 = UINT32_MAX + 1; goto L1;" .u64 9 0 0 0
   loopCase
   signExtendCase
   packedCase

@@ -214,7 +214,7 @@ end Forever
 def contents (vars : Vars) (ts : Tokens) : Option (Scalar.Parser.Contents Block Variable) :=
   (Forever.rows vars ts.length [] ts).map ([],·)
 
-def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text Floating.Parser.expandLimits Packed.tokens
+def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text Packed.tokens
 end Parser
 
 abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker
