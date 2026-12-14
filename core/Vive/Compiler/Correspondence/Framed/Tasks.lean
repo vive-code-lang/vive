@@ -120,15 +120,18 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
       unless keys.length == arm.results.length do throw "foreground result arity"
       for (key,(_,src)) in keys.zip arm.results do nameLocal key.text src false
     body
-  if ← fallsThrough then goto site done_
+  let mut joins ← fallsThrough
+  if joins then goto site done_
   mark site failed
   if let some rejected := denial then
     let worker ← label
     effect site "eq" [flag,"1"] (.otherwise worker)
     scopedBody rejected
-    if ← fallsThrough then goto site done_
+    if ← fallsThrough then
+      joins := true
+      goto site done_
     mark site worker
   decline site
-  mark site done_
+  if joins then mark site done_
 
 end Vive.Compiler.Correspondence.Framed.Tasks

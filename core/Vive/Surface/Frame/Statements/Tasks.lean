@@ -252,15 +252,18 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
         problem job.call.target s!"bind {initial.results.length} foreground results"
       for n in job.names, (_,result) in initial.results do nameLocal n result false
     while !(← accept "<dedent>") do statement
-  if ← fallsThrough then jump site done_
+  let mut joins ← fallsThrough
+  if joins then jump site done_
   mark site failed
   if ← accept "else" then
     let refused ← freshLabel
     emit site ["eq",denied,"1","else",refused]
     block
-    if ← fallsThrough then jump site done_
+    if ← fallsThrough then
+      joins := true
+      jump site done_
     mark site refused
   emitFailure site
-  mark site done_
+  if joins then mark site done_
 
 end Vive.Surface.Frame.Tasks
