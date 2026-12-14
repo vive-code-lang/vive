@@ -38,8 +38,7 @@ private theorem plain_part (plain : s.bytePlain) (hit : (t,k) ∈ parts s) : t.b
   cases s with
   | scalar => cases hit
   | array n e =>
-    obtain ⟨_,_,eq⟩ := List.mem_map.mp hit
-    cases (Prod.mk.inj eq).1
+    cases array_part hit
     simpa [ObjectShape.bytePlain] using plain
   | product =>
     simp only [ObjectShape.bytePlain, Bool.and_eq_true, List.all_eq_true] at plain

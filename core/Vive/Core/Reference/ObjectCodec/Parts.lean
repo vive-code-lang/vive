@@ -79,26 +79,12 @@ theorem encode_parts (many : composite s) (len : xs.length = (parts s).length) :
 
 private theorem listed (f : α → Option β) (xs : List α) (ys : List β) :
     xs.mapM f = some ys ↔ ys.length = xs.length ∧ ∀ x y, (x,y) ∈ xs.zip ys → f x = some y := by
+  rw [←map_eq_iff_paired]
   induction xs generalizing ys with
   | nil => cases ys <;> simp
   | cons x xs ih =>
-    constructor
-    · simp only [List.mapM_cons, bind, Option.bind_eq_some]
-      rintro ⟨y, head, ys, tail, eq⟩
-      cases eq
-      obtain ⟨len, rows⟩ := (ih ys).mp tail
-      refine ⟨by simp [len], ?_⟩
-      intro a b hit
-      rcases List.mem_cons.mp hit with eq | next
-      · cases eq; exact head
-      · exact rows a b next
-    · rintro ⟨len, rows⟩
-      cases ys with
-      | nil => cases len
-      | cons y ys =>
-        have head := rows x y (.head _)
-        have tail := (ih ys).mpr ⟨by simpa using len, fun a b has => rows a b (.tail _ has)⟩
-        simp [List.mapM_cons, head, tail]
+    cases ys <;> simp only [List.mapM_cons,List.map_cons,List.map_nil,List.cons.injEq,←ih]
+    all_goals cases f x <;> cases xs.mapM f <;> simp
 
 theorem unpacked {ps : List (ObjectShape × Nat)} : decodeParts data off ps = some xs ↔ xs.length = ps.length ∧
     ∀ s k x, ((s,k),x) ∈ ps.zip xs → readObject s data (off+k) = some x := by

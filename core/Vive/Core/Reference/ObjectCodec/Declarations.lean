@@ -2,34 +2,14 @@
 import Vive.Core.Reference.ObjectCodec.LayoutPath
 import Vive.Core.Reference.ObjectCodec.Schema
 import Vive.Core.IR.Object.Proof
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.Reference.ObjectCodec
 open ObjectShape (ofType describes)
 
 private theorem collected (f : α → Result β) (xs : List α) (ys : List β) :
-    xs.mapM f = .ok ys ↔ ys.length = xs.length ∧ ∀ x y, (x,y) ∈ xs.zip ys → f x = .ok y := by
-  induction xs generalizing ys with
-  | nil => cases ys <;> simp [pure, Except.pure]
-  | cons x xs ih =>
-    constructor
-    · intro ran
-      rw [List.mapM_cons] at ran
-      obtain ⟨y, head, run⟩ := Result.bind_ok ran
-      obtain ⟨ys, tail, done⟩ := Result.bind_ok run
-      cases done
-      obtain ⟨len, rows⟩ := (ih ys).mp tail
-      refine ⟨by simp [len], ?_⟩
-      intro a b hit
-      rcases List.mem_cons.mp hit with eq | next
-      · cases eq; exact head
-      · exact rows a b next
-    · rintro ⟨len, rows⟩
-      cases ys with
-      | nil => cases len
-      | cons y ys =>
-        have head := rows x y (.head _)
-        have tail := (ih ys).mpr ⟨by simpa using len, fun a b has => rows a b (.tail _ has)⟩
-        simp [List.mapM_cons, head, tail, pure, Except.pure, bind, Except.bind]
+    xs.mapM f = .ok ys ↔ ys.length = xs.length ∧ ∀ x y, (x,y) ∈ xs.zip ys → f x = .ok y :=
+  Result.mapM_ok_iff.trans (map_eq_iff_paired f Except.ok)
 
 theorem array_of (made : ofType rs t = .ok item) : ofType rs (.array n t) = .ok (.array n item) := by
   rw [ofType.eq_def]

@@ -43,8 +43,7 @@ private theorem values [Resources] {kind : Kind} {test : Ty → Bool} {shape : O
       refine .fields rfl (by simpa [parts] using len.symm) ?_
       intro c k v has
       obtain ⟨field, item⟩ := List.of_mem_zip has
-      obtain ⟨_, _, eq⟩ := List.mem_map.mp field
-      cases (Prod.mk.inj eq).1
+      cases array_part field
       exact values logical covered desc (fields _ _ (replicated item (by simpa using len.symm))) _
   · rename_i a fs name args
     cases found : rs.find? (·.name == name) <;> simp only [found, Option.any_none, Option.any_some] at spec
