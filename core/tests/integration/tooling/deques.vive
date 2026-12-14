@@ -44,6 +44,7 @@ pub fn pop(edit q:ring.Deque<word>) -> tag item:word
     item = 0
 
 pub fn front_or_none(edit q:Queue) -> item:Option<owner>
+  if ring.len(&q)? == 0 return None()
   if try invoke ring.pop_front(q,x) return Some(move x)
   return None()
 
@@ -52,7 +53,13 @@ pub fn last_or_error(edit it:ring.IntoIter<owner>) -> item:Result<owner,word>
   return Err(0)
 
 pub fn drain_end(edit it:ring.Drain<owner>) -> item:Option<owner>
+  if ring.drain_len(&it)? == 0 return None()
   if try invoke ring.drain_next_back(it,x) return Some(move x)
+  return None()
+
+pub fn early_stop(edit q:ring.Deque<word>) -> item:Option<word>
+  if ring.len(&q)? == 1 return None()
+  if try invoke ring.pop_back(q,x) return Some(x)
   return None()
 
 pub fn wrong_end(edit q:ring.Deque<word>) -> item:Option<word>

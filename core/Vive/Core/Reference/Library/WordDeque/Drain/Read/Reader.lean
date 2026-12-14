@@ -14,10 +14,8 @@ namespace Read
 private theorem end_ (x : Input α b) :
     IR.Cmp.eq.eval x.val.d.unread.first.toUInt64 x.val.d.unread.stop.toUInt64 = !b := by
   rw [equals x.val.valid.front_fit x.val.valid.back_fit]
-  simp only [x.val.valid.empty]
-  cases b
-  · simp [done x]
-  · simp [live x]
+  simp only [x.val.valid.empty,decide_not]
+  exact congrArg Bool.not x.property
 
 private theorem pred_ (x : Input α true) : x.val.d.unread.stop.toUInt64 - 1 = (x.val.d.unread.stop-1).toUInt64 := by
   have ok : x.val.d.unread.first < x.val.d.unread.stop := live x
@@ -62,6 +60,13 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Side) (b : Bool) : Rea
   primitive op f m := transfer s b op f m <|> (metrics s b).effect? op f m <|> structured? (values s) op f m
   compare op a c := match op,a,c with
     | .eq,.ref .front,.ref .back => some ⟨!b,end_⟩
+    | .eq,.ref .size,.lit n => if h : n = 0 then some ⟨!b,fun x => by
+      subst n
+      change IR.Cmp.eq.eval x.val.d.left.toUInt64 0 = !b
+      have fits : x.val.d.left < 2^64 := Nat.lt_of_le_of_lt (Nat.sub_le ..) x.val.valid.back_fit
+      rw [isZero fits]
+      simp only [Cursor.left,Window.left,Nat.sub_eq_zero_iff_le,←Nat.not_lt,decide_not]
+      exact congrArg Bool.not x.property⟩ else none
     | _,_,_ => none
   calculate := calculate s b
   worker := worker p s b

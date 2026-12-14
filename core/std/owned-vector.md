@@ -36,9 +36,9 @@ where $k$ counts shifted residents. It includes the caller's
 argument setup and return. Native execution and elapsed time are
 outside that proof.
 
-The reader follows the first call to a concrete worker. It then checks
-the caller's inputs, exit, result and memory against the worker's
-model. Compare `first_only`, which always inserts at zero even when
+Each call to a concrete worker can propose a model. The reader reports
+the first one that proves the caller's inputs, exit, result and memory
+on every branch. Compare `first_only`, which always inserts at zero even when
 its caller supplies another index. It has no `librarySemantics`
 result. The same field is absent if a caller ignores a possible
 refusal, swaps the splice bounds or has an extra unmodeled input.

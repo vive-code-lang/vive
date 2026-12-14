@@ -453,7 +453,7 @@ def deque_trials():
         proof = proofs[caller]
         assert proof["status"] == "proved" and proof["operation"] == "deque." + method, proof
     assert proofs["turn"]["counts"]["maxReferenceInstructions"] > 0
-    for caller in ("wrong_count", "wrong_order", "lost_failure", "wrong_key", "wrong_end"):
+    for caller in ("wrong_count", "wrong_order", "lost_failure", "wrong_key", "wrong_end", "early_stop"):
         assert proofs[caller] is None, caller
 
     reads = "bench/sequence-reads/deque_reads.vive"

@@ -113,8 +113,8 @@ use imported deques of words and owned word arrays, run
 ./vive coverage core/tests/integration/tooling/deques.vive has_word
 ```
 
-Read `exports[0].proofs.librarySemantics`. The first selected call
-identifies a candidate [deque operation](../Vive/Core/Reference/Library/WordDeque/Methods.lean)
+Read `exports[0].proofs.librarySemantics`. Each selected call can
+identify a candidate [deque operation](../Vive/Core/Reference/Library/WordDeque/Methods.lean)
 or [view, entry or mutable cursor operation](../Vive/Core/Reference/Library/Collection/Ring/Methods.lean).
 The reader checks the whole caller, including its arguments, both
 outcomes and final Reference memory. `pick` borrows the indexed owner
@@ -126,7 +126,10 @@ empty ring. `last_or_error` takes the final resident from an owning
 iterator, returning `Ok(move x)` or `Err(0)`. The [endpoint proof](../Vive/Core/Reference/Library/WordDeque/Pop/Model.lean)
 checks both ends in all three forms. For a [drain](../Vive/Core/Reference/Library/WordDeque/Drain/Model.lean),
 `drain_end` returns the last unread resident. A successful take shortens
-the unread interval by one. Substituting a constant
+the unread interval by one. `front_or_none` and `drain_end` first
+check for length zero. Both checks agree with the worker’s empty
+branch. In `early_stop` a guard skips the last
+item, so its pop proof is absent. Substituting a constant
 count, swapping the append operands or hiding a refusal loses the
 corresponding proof. If `librarySemantics` is absent, the reader found
 no matching contract.

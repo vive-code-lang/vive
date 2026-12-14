@@ -20,16 +20,19 @@ def linearBound (rule name : String) (claim : Value) (cost : Reference.Library.A
   let bound := s!"{cost.fixed} + {cost.rate} per {unit}"
   operation rule name (withField claim "referenceInstructionBound" (encode bound))
 
-/-- The first callee selects a candidate. Its contract must certify
-    the selected caller, including its own exits and fuel. -/
+/-- Each concrete call proposes a model. Return the first one that
+    certifies the whole caller, including its own exits and fuel. -/
 def firstCall? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows)
     (select : String → List Ty → Option Value) : Option Value := do
-  let symbol ← proc.code.findSome? fun
-    | .step (.call name ..) .. => some name
-    | _ => none
-  let worker ← (p.procedure symbol).toOption
-  let instance_ ← InstanceNames.instanceOf named symbol
-  select worker.decl.sourceName instance_.types
+  let mut tried := #[]
+  for instr in proc.code do
+    let .step (.call symbol ..) .. := instr | continue
+    if tried.contains symbol then continue
+    let some worker := p.findProc? symbol | continue
+    let some instance_ := InstanceNames.instanceOf named symbol | continue
+    if let some proof := select worker.decl.sourceName instance_.types then return proof
+    tried := tried.push symbol
+  none
 
 /-- Report only a proof of the selected procedure's whole contract. -/
 def method? (p : Checked) (proc : CheckedProc) (method : Reference.Library.Adapter.Raw.Contract) : Option Value := do
