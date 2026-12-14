@@ -75,6 +75,17 @@ private def publicView (files : Source.Files) (root : Source.Module) (deps : Lis
         declarations := declarations.push (d.renameProcedure (n ++ p.name.drop key.length))
   return {root with declarations}
 
+/-- A re-export can publish a row table without its companion offsets.
+    Iteration can call that worker even when no import names it. -/
+private def hiddenOffsets (files : Source.Files) (file : String) : Std.HashSet String := Id.run do
+  let mut hidden := {}
+  for (_,kind) in (files.frameImports.getD file {}).tables do
+    if let .rows key := kind then
+      hidden := hidden.insert ((Source.Targets.bound? key).getD key)
+  if hidden.isEmpty then return hidden
+  for (_,key) in (files.names.getD file {}).tables do hidden := hidden.erase key
+  return hidden
+
 /-- Imported expansions keep their lexical scope. Inferred places
     can also carry a private nominal the caller has no name for. -/
 private def needsScope (files : Source.Files) (root : Source.Module) :=
@@ -84,8 +95,10 @@ private def needsScope (files : Source.Files) (root : Source.Module) :=
   let names : Thunk Frame.TypeNames := Thunk.mk fun _ =>
     Source.preferredNames (files.names.getD file {}).nominals
   let hidden := fun (ty : String) => ty.contains '#' && (names.get.resolve ty).contains '#'
+  let offsets := hiddenOffsets files file
   captured || root.declarations.any fun d =>
     !d.callSites.isEmpty ||
+    (!offsets.isEmpty && d.body.any fun l => (Source.Targets.names l.words).any offsets.contains) ||
     d.procedure.any (fun p =>
       -- Raw headers cannot publish protected labels or rename fields owned by a frame.
       (p.frame.logical.isNone && !(Frontend.Layouts.protectedRoles d.sourceSlots).isEmpty) ||

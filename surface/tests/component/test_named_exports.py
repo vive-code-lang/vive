@@ -43,6 +43,13 @@ pub fn run(i:word):word
         with self.assertRaisesRegex(Diagnostic, 'primitive numeric conversion'):
             request('run', path=path, entry='run', inputs=[7])
 
+    def test_renamed_row_table_keeps_its_offsets(self):
+        path = ROOT / 'core/tests/integration/compatibility/1.0/status.vive'
+        unit = request('emit-core-export', path=path, entry='checksum',
+                       exportName='sum_bytes', outputDir=self.base)
+        self.assertEqual(self.replay(unit, 'hex:0002', entry='sum_bytes')['result'], 255)
+        self.assertEqual(self.replay(unit, 'hex:0001', entry='sum_bytes')['result'], 0)
+
     def test_export_keeps_the_checked_progress_promise(self):
         path = self.base / 'step.vive'
         path.write_text('pub fn step cold [deadlock_free](n:word):word => n +% 1\n')
