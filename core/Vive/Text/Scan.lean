@@ -6,6 +6,22 @@ namespace Vive.Text
 @[inline] def scalarAt (s : String) (i : Nat) : Char :=
   if h : s.atEnd ⟨i⟩ then s.get ⟨i⟩ else s.get' ⟨i⟩ h
 
+/-- Reuse the in-bounds scalar reader even when the source asks for a first character. -/
+@[inline] private def readChar (s : String) (p : String.Pos) := scalarAt s p.byteIdx
+@[inline] private def firstChar (s : String) := scalarAt s 0
+@[inline] private def headChar (s : Substring) := scalarAt s.str s.startPos.byteIdx
+
+@[csimp] private theorem read_eq : String.get = readChar := by
+  funext s p
+  unfold readChar scalarAt
+  split <;> rfl
+
+@[csimp] private theorem first_eq : String.front = firstChar := by
+  funext s; exact congrFun (congrFun read_eq s) 0
+
+@[csimp] private theorem head_eq : Substring.front = headChar := by
+  funext s; exact congrFun (congrFun read_eq s.str) s.startPos
+
 /-- Byte offset at the end of the maximal prefix accepted by `p`. -/
 @[specialize] def scan (s : String) (p : Char → Bool) (i : Nat := 0) : Nat :=
   if h : s.atEnd ⟨i⟩ then i
@@ -65,9 +81,53 @@ where
   funext s p i
   symm; exact (byteScan ..).property
 
+/-- On a complete suffix, the shared scalar scan gives the same byte cursor. -/
+private theorem endScan (s : String) (p : Char → Bool) (i : Nat) :
+    Substring.takeWhileAux s s.endPos p ⟨i⟩ = ⟨scan s p i⟩ := by
+  rw [Substring.takeWhileAux,scan]
+  by_cases h : (⟨i⟩ : String.Pos) < s.endPos
+  · have live : ¬ s.atEnd ⟨i⟩ := fun past => Nat.not_le.mpr h (of_decide_eq_true past)
+    rw [dif_pos h,dif_neg live,show s.get' ⟨i⟩ live = s.get ⟨i⟩ from rfl]
+    split
+    · exact endScan s p (s.next ⟨i⟩).byteIdx
+    · rfl
+  · rw [dif_neg h,dif_pos (show s.atEnd ⟨i⟩ from decide_eq_true (Nat.le_of_not_gt h))]
+termination_by s.utf8ByteSize-i
+decreasing_by exact Nat.sub_lt_sub_left h (String.lt_next s ⟨i⟩)
+
+/-- Keep the original window if there are no spaces. A shortened window
+    must stop at its own end. -/
+@[inline] private def trimFront (s : Substring) :=
+  if !(scalarAt s.str s.startPos.byteIdx).isWhitespace then s else
+  if s.stopPos == s.str.endPos then
+    {s with startPos := ⟨scan s.str Char.isWhitespace s.startPos.byteIdx⟩}
+  else s.trimLeft
+
+@[csimp] private theorem trimLeft_eq : Substring.trimLeft = trimFront := by
+  funext ⟨s,start,stop⟩
+  have eq : scalarAt s start.byteIdx = s.get start := (congrFun (congrFun read_eq s) start).symm
+  by_cases white : (s.get start).isWhitespace
+  · by_cases h : stop = s.endPos
+    · simp [trimFront,eq,white,h,Substring.trimLeft,Substring.dropWhile,← endScan]
+    · simp [trimFront,eq,white,h]
+  · simp [trimFront,eq,white,Substring.trimLeft,Substring.dropWhile]
+    rw [Substring.takeWhileAux];split <;> simp [white]
+
+@[inline] private def takePrefix (s : String) (p : Char → Bool) :=
+  s.extract 0 ⟨scan s p⟩
+
+@[inline] private def dropPrefix (s : String) (p : Char → Bool) :=
+  s.extract ⟨scan s p⟩ s.endPos
+
+@[csimp] private theorem takeWhile_eq : String.takeWhile = takePrefix := by
+  funext s p; unfold takePrefix; rw [← endScan]; rfl
+
+@[csimp] private theorem dropWhile_eq : String.dropWhile = dropPrefix := by
+  funext s p; unfold dropPrefix; rw [← endScan]; rfl
+
 /-- The prefix preceding the first delimiter, or the entire spelling. -/
 @[inline] def before (s : String) (delimiter : Char) : String :=
-  s.extract 0 ⟨scan s (· != delimiter)⟩
+  s.takeWhile (· != delimiter)
 
 private theorem any_from (s : String) (p : Char → Bool) (i : Nat) :
     String.anyAux s s.endPos p ⟨i⟩ = decide (scan s (fun c => !p c) i < s.utf8ByteSize) := by

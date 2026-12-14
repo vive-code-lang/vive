@@ -28,23 +28,24 @@ def qualifiedIntrinsic (name : String) :=
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
   let t := callName root members
   let rootName := first.operandName.text
-  if rootName.front != '`' then
-    if members.isEmpty then
+  let lookup := fun (_ : Unit) => (c.values?.bind (·.operation? t)).getD t
+  if rootName.front == '`' then return lookup ()
+  if members.isEmpty then
+    let name := t.operandName.text
+    let builtin := if name.back == '>' then
+      (c.tokenAt c.pos).text == ")" && (Source.LayoutQuery.fromCall? (name.takeWhile (· != '<'))).isSome
+      else valueIntrinsic name
+    if builtin then return {t with text := name, role := .intrinsic}
+  else if !(members.back!.role matches .declared ..) then
+    let builtinRoot := rootName == "lane" || rootName == "owner" || rootName == "buffer" || rootName == "slots"
+    if builtinRoot then
       let name := t.operandName.text
-      let builtin := if name.back == '>' then
-        (c.tokenAt c.pos).text == ")" && (Source.LayoutQuery.fromCall? (name.takeWhile (· != '<'))).isSome
-        else valueIntrinsic name
-      if builtin then return {t with text := name, role := .intrinsic}
-    else if !(members.back!.role matches .declared ..) then
-      let builtinRoot := rootName == "lane" || rootName == "owner" || rootName == "buffer" || rootName == "slots"
-      if builtinRoot then
-        let name := t.operandName.text
-        if qualifiedIntrinsic name then return {t with text := name, role := .intrinsic}
-      if members.back!.text == "from_bits" then
-        let owner := t.text.dropRight ".from_bits".length
-        if let some name := c.encoding? t owner (c.hasPlace owner) then
-          return {t with role := .fromBits name}
-  return (c.values?.bind (·.operation? t)).getD t
+      if qualifiedIntrinsic name then return {t with text := name, role := .intrinsic}
+    if members.back!.text == "from_bits" then
+      let owner := t.text.dropRight ".from_bits".length
+      if let some name := c.encoding? t owner (c.hasPlace owner) then
+        return {t with role := .fromBits name}
+  return lookup ()
 
 /-- A plain replacement or a numeric update of a binding or single field. -/
 def Parser.assignmentOp : Parse (Option Token) := do

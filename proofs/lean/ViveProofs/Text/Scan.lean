@@ -54,13 +54,7 @@ theorem scan_either (s : String) (a b : Char) :
   exact iff_of_false (fun h => h ⟨fun _ mem eq => hit (eq ▸ mem),
     fun _ mem eq => other (eq ▸ mem)⟩) (fun either => either.elim hit other)
 
-theorem before_eq (s : String) (delimiter : Char) : Vive.Text.before s delimiter = s.takeWhile (· != delimiter) := by
-  rw [Vive.Text.before,(Suffix.start s).scan,takeWhile]
-  let p := fun c => c != delimiter
-  have cut : Suffix s 0 (s.toList.takeWhile p ++ s.toList.dropWhile p) := by
-    rw [List.takeWhile_append_dropWhile]
-    exact Suffix.start s
-  exact cut.extract
+theorem before_eq (s : String) (delimiter : Char) : Vive.Text.before s delimiter = s.takeWhile (· != delimiter) := rfl
 
 private theorem split_first (hit : sep ∈ src) :
     ∃ xs ys : List Char, src = xs ++ sep :: ys ∧ sep ∉ xs := by
