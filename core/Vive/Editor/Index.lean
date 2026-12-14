@@ -163,22 +163,37 @@ structure Callee where
 def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
   (i.authoredCall? p name).map (·.symbol)
 
-/-- A reserved value operation uses its bare spelling in an expression.
-    Quoting, qualifying or explicitly invoking the procedure selects it. -/
+private def Symbol.declaredAt (s : Symbol) (d : Document) (p : Position) :=
+  s.location.any fun loc => loc.uri == d.uri && contains loc.range p
+
+open Surface in
+/-- Use the expression reader's selection rules, including type arguments
+    and quotes on either component. Signature help needs only the opening. -/
+private def intrinsicCall : Parse Bool := do
+  let first ← peek
+  let root ← Parser.applicationName (← identifier)
+  let mut members := #[]
+  if ← accept "." then members := #[← Parser.applicationName (← identifier)]
+  unless ← accept "(" do return false
+  return ((← get).expressionTarget first root members).isIntrinsic
+
 def Index.valueOperation (i : Index) (t : Token) (name : String) : Bool := Id.run do
-  unless t.text == name && Surface.valueIntrinsic name do return false
   let row := i.doc.row t.line
   let j := Analysis.partitionPoint row (fun next => next.column < t.column)
-  unless row[j+1]?.any (·.text == "(") do return false
-  if j > 0 && row[j-1]!.text == "invoke" then return false
+  unless row[j+1]?.any (fun next => next.text matches "(" | "<" | ".") do return false
+  let pos := pathStart row j
+  if pos > 0 && row[pos-1]!.text == "invoke" then return false
+  let tokens := if (Source.LayoutQuery.fromCall? name).isSome then
+      (Surface.Authoring.continuedRow i.doc.rows (t.line-1)).1 else row
+  unless (intrinsicCall.finish {tokens,pos,path := i.doc.path}).toOption.any Prod.fst do return false
   let p := i.doc.start t
-  return !((i.callee? p name).bind (·.location)).any fun loc => loc.uri == i.doc.uri && contains loc.range p
+  return !(i.callee? p name).any (·.declaredAt i.doc p)
 
 /-- A numeric type keeps its primitive meaning under a namespace.
     The declaration and explicit type applications still name the worker. -/
 def Index.numericType (i : Index) (p : Position) (t : Token) (key : String) :=
   !i.families.isEmpty && Core.primitiveConversion key && (i.familyAt p)[key]?.any fun s =>
-    !s.location.any (fun loc => loc.uri == i.doc.uri && contains loc.range p) &&
+    !s.declaredAt i.doc p &&
     !(i.doc.row t.line).any (fun next => next.column == t.endColumn && next.text == "<")
 
 def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
@@ -189,7 +204,7 @@ def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
   -- At a declaration, its authored site wins over a file-wide qualifier.
   if s.kind == .module then
     if let some decl := i.globals[key]? then
-      if decl.location.any (fun loc => loc.uri == i.doc.uri && contains loc.range p) then return decl
+      if decl.declaredAt i.doc p then return decl
   if (s.kind == .variable || s.kind == .module) && i.doc.isCallee t then
     if let some decl := i.callee? p key <|> i.localKind? .typeParameter p key <|> i.globals[key]? then return decl
     guard (!Core.reservedTypeName key)
@@ -380,8 +395,12 @@ private def Document.completionSpan (doc : Document) (p : Position) : String × 
     let worker := s.kind == .function
     let text := if worker && Core.primitiveConversion name then s.target else name
     let suffix := text.drop skip
-    let escape := quoted || (worker && Surface.valueIntrinsic name)
-    head ++ (if escape then "`" ++ suffix ++ "`" else Surface.spellTarget suffix)
+    let reserved := worker && (Surface.valueIntrinsic name || (Source.LayoutQuery.fromCall? name).isSome ||
+      (name.contains '.' && Surface.qualifiedIntrinsic name))
+    if quoted || reserved then
+      let member := if reserved then Identifier.short suffix else suffix
+      head ++ suffix.dropRight member.length ++ "`" ++ member ++ "`"
+    else head ++ Surface.spellTarget suffix
   return (key,⟨start,if recover then p else doc.stop t⟩,render)
 
 def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json := Id.run do
