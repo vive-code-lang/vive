@@ -125,77 +125,29 @@ namespace btree
 pub opaque record BTreeSetRange<K> anchored BTreeSet<K> via map inner:BTreeRange<K,word>
 
 namespace btree
-  pub fn set_range_all<K> ..Reader -> range
-    let inner:BTreeRange<K,word>@map
-    map := &set.map
-    invoke range_all map inner?
-    pack range inner
+  pub fn set_range_all<K> ..Reader -> range => .(btree_range_all(&set.map)?)
 
 static for (kind, variant) in [(from, lower), (to, upper)]
   pub fn btree_set_range_{kind}<K> ..Reader edit {variant}:&K strict -> range
-    let map:&BTreeMap<K,word>, inner:BTreeRange<K,word>@map
-    ref.field map set map
-    invoke btree_range_{kind}(map, variant, strict, inner)?
-    pack range inner
+    return .(btree_range_{kind}(&set.map, ..)?)
 
 pub fn btree_set_range<K> ..Reader edit lower:&K lower_strict edit upper:&K upper_strict -> range
-  let inner:BTreeRange<K,word>@map
-  map := &set.map
-  invoke btree_range map .. inner ?
-  pack range inner
-
-static for step _ in IterSteps
-  pub fn btree_set_range_{step}<K> ..Reader edit range -> key
-    let inner:BTreeRange<K,word>@map, pair:&KeyValue<K,word>
-    map := &set.map
-    with edit range as ..
-      invoke btree_range_{step} map inner pair ?
-      key = &pair.key
-
-namespace btree
-  pub fn set_range_try_clone<K> ..Reader edit range -> copy:BTreeSetRange<K>@set
-    let inner other:BTreeRange<K,word>@map
-    map := &set.map
-    with edit range as ..
-      invoke range_try_clone map inner other?
-      pack copy other
+  return .(btree_range(&set.map, ..)?)
 
 pub opaque record BTreeSetIter<K> anchored BTreeSet<K> via map inner:BTreeIter<K,word>
 
 namespace btree
-  pub fn set_iter<K> ..Reader -> iter
-    let inner:BTreeIter<K,word>@map
-    map := &set.map
-    invoke iter map inner?
-    pack iter inner
+  pub fn set_iter<K> ..Reader -> iter => .(btree_iter(&set.map)?)
 
   pub fn set_iter_len<K> ..Reader iter -> n => iter.inner.left
 
-  pub fn set_iter_try_clone<K> ..Reader edit iter -> copy:BTreeSetIter<K>@set
-    let inner other:BTreeIter<K,word>@map
-    map := &set.map
-    with edit iter as ..
-      invoke iter_try_clone map inner other?
-      pack copy other
+static for kind wrapper in [(iter, BTreeSetIter), (range, BTreeSetRange)]
+  pub fn btree_set_{kind}_try_clone<K> ..Reader edit {kind} -> copy:{wrapper}<K>@set
+    return .(btree_{kind}_try_clone(&set.map, edit {kind}.inner)?)
 
-fn set_iter_step<K> ..Reader edit iter, reverse -> key
-  let inner:BTreeIter<K,word>@map, pair:&KeyValue<K,word>
-  map := &set.map
-  unpack iter inner
-  if reverse == 0
-    invoke btree_iter_next map inner pair -> found, empty
-  invoke btree_iter_next_back map inner pair -> found, empty
-  found:
-  key = &pair.key
-  pack iter inner
-  return
-  empty:
-  pack iter inner
-  fail
-
-static for step reverse in IterSteps
-  pub fn btree_set_iter_{step}<K> ..Reader edit iter -> key
-    invoke set_iter_step .. reverse key ?
+  static for step _ in IterSteps
+    pub fn btree_set_{kind}_{step}<K> ..Reader edit {kind} -> key
+      return &btree_{kind}_{step}(&set.map, edit {kind}.inner)?.key
 
 namespace set
   arithmetic wrapping

@@ -12,16 +12,16 @@ open Traversal Range
 namespace SetCopy
 
 def code (copy : String) : List Instr :=
-  [.step (.borrow 5 0 ⟨true,[0]⟩) 1 1,
-   .step (.unpack 1 [3]) 2 2,
-   .step (.call copy [] [5, 3, 4] []) 3 6,
-   .step (.pack 2 [4]) 4 4,
-   .step (.pack 1 [3]) 8 8,
+  [.step (.borrow 3 0 ⟨true,[0]⟩) 1 1,
+   .step (.unpack 1 [5]) 2 2,
+   .step (.call copy [] [3, 5, 4] []) 3 6,
+   .step (.pack 1 [5]) 4 4,
+   .step (.pack 2 [4]) 8 8,
    .ret true,
-   .step (.pack 1 [3]) 9 9,
+   .step (.pack 1 [5]) 9 9,
    .ret false,
-   .step (.endLoans [5]) 5 5,
-   .step (.endLoans [5]) 7 7]
+   .step (.endLoans [3]) 5 5,
+   .step (.endLoans [3]) 7 7]
 
 def args (v : Arena) (cur : Value) (out : Option Value) := #[loan v,some (wrap cur),out.map wrap]
 
@@ -37,12 +37,12 @@ theorem lift {out : Option Value} (v : Arena) (get : Target p) (w : Body q (code
   cases out with
   | none =>
     refine Records.pack (w.site 6) [s] rfl ?_
-    refine At.clear (w.site 9) 5 rfl ?_
+    refine At.clear (w.site 9) 3 rfl ?_
     exact At.finish (w.site 7) (args v s none) rfl ⟨rfl,rfl,rfl⟩
   | some t =>
-    refine Records.pack (w.site 3) [t] rfl ?_
-    refine Records.pack (w.site 4) [s] rfl ?_
-    refine At.clear (w.site 8) 5 rfl ?_
+    refine Records.pack (w.site 3) [s] rfl ?_
+    refine Records.pack (w.site 4) [t] rfl ?_
+    refine At.clear (w.site 8) 3 rfl ?_
     exact At.finish (w.site 5) (args v s (some t)) rfl ⟨rfl,rfl,rfl⟩
 
 end SetCopy
