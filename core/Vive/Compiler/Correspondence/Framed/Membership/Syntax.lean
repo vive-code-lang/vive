@@ -62,55 +62,31 @@ private theorem keys_mem (xs : List Expr) (got : xs.mapM (constantMember? scope)
   | cons x xs ih =>
     cases head : constantMember? scope x <;> cases tail_ : xs.mapM (constantMember? scope) <;> simp [List.mapM_cons,head,tail_] at got
     subst keys
-    simp only [List.mem_cons,ih tail_]
-    constructor
-    · rintro (rfl | ⟨w,mem,h⟩)
-      · exact ⟨x,.inl rfl,head⟩
-      · exact ⟨w,.inr mem,h⟩
-    · rintro ⟨w,rfl|mem,eq⟩
-      · exact .inl (Option.some.inj (eq.symm.trans head))
-      · exact .inr ⟨w,mem,eq⟩
+    simp [ih tail_,or_and_right,exists_or,head,eq_comm]
 
 theorem written_keys {e : Expr} {style : Style α β} (got : written scope e style = some (.words keys)) :
     ∃ op args subject xs, e = .call op args ∧ op.text = "in []" ∧ args.toList = subject :: xs ∧
       ∀ k, k ∈ keys ↔ ∃ item ∈ xs, constantMember? scope item = some k := by
   unfold written at got
-  split at got
-  · rename_i op args
-    split at got
-    · rename_i subject xs row
-      split at got
-      · rename_i tag
-        obtain ⟨_,h,eq⟩ := Option.bind_eq_some.mp got
-        cases eq
-        exact ⟨_,_,_,_,rfl,tag,row,fun _ => keys_mem _ h⟩
-      · simp [Option.bind_eq_some] at got
-      · simp [Option.bind_eq_some] at got
-      · simp [Option.bind_eq_some] at got
-      · contradiction
-    · contradiction
-  · contradiction
+  split at got <;> try contradiction
+  rename_i op args
+  split at got <;> try contradiction
+  rename_i subject xs row
+  split at got <;> simp [Option.bind_eq_some] at got
+  rename_i tag
+  exact ⟨_,_,_,_,rfl,tag,row,fun _ => keys_mem _ got⟩
 
 theorem written_bytes {e : Expr} {style : Style α β} (got : written scope e style = some (.bytes keys plan)) :
     ∃ op args subject t bytes, e = .call op args ∧ op.text = "in bytes" ∧ args.toList = [subject,.name t] ∧
       Core.ByteLiterals.decode t.text = .ok bytes ∧ keys = bytes.toList.map UInt8.toNat := by
   unfold written at got
-  split at got
-  · rename_i op args
-    split at got
-    · rename_i subject xs row
-      split at got
-      · simp [Option.bind_eq_some] at got
-      · simp [Option.bind_eq_some] at got
-      · simp [Option.bind_eq_some] at got
-      · rename_i t layout tag
-        cases h : Core.ByteLiterals.decode t.text with
-        | error _ => simp [h,Except.toOption] at got
-        | ok data =>
-          simp [h,Except.toOption] at got
-          exact ⟨_,_,_,_,_,rfl,tag,row,h,got.1.symm⟩
-      · contradiction
-    · contradiction
-  · contradiction
+  split at got <;> try contradiction
+  rename_i op args
+  split at got <;> try contradiction
+  rename_i subject xs row
+  split at got <;> simp [Option.bind_eq_some] at got
+  rename_i t layout tag
+  cases h : Core.ByteLiterals.decode t.text <;> simp [h,Except.toOption] at got
+  exact ⟨_,_,_,_,_,rfl,tag,row,h,got.1.symm⟩
 
 end Vive.Compiler.Correspondence.Framed.Collection
