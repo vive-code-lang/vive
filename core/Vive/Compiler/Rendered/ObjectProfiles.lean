@@ -5,6 +5,7 @@ import Vive.C.Objects.Motion.Unit
 
 namespace Vive.Compiler.Rendered.ObjectProfiles
 open Core
+open C.Objects.Machine (Index)
 open C.Preprocessor (Settings Defines)
 open C.Preprocessor.Projection (specialize)
 
@@ -13,9 +14,11 @@ abbrev Relation := ∀ {p l root}, (unit : Bool → C.TranslationUnit) →
 
 abbrev motion : Relation := fun unit _ => ∀ fast, C.Objects.Motion.Linked (unit fast) (unit false)
 
+set_option genInjectivity false in
 /-- Both conditional parses and the ordinary worker they are compared with. -/
 structure Prepared (p : Checked) (l : Native.Lowering) (root : String) (product : C.TranslationUnit) where
   unit : Bool → C.TranslationUnit
+  hot : Index (unit true)
   selected : ∀ fast, specialize fast product = some (unit fast)
   baseline : ObjectWorkers.Certificate p l root (unit false)
 
@@ -23,8 +26,8 @@ structure Workers (p : Checked) (l : Native.Lowering) (root : String) (product :
     (rel : Relation := motion) extends Prepared p l root product where
   linked : rel unit baseline
 
-abbrev Reader (rel : Relation) := ∀ {p l root} (unit : Bool → C.TranslationUnit)
-  (c : ObjectWorkers.Certificate p l root (unit false)), Result (PLift (rel unit c))
+abbrev Reader (rel : Relation) := ∀ {p l root raw} (t : Prepared p l root raw),
+  Result (PLift (rel t.unit t.baseline))
 
 def prepare (p : Checked) (l : Native.Lowering) (root : String) (product : C.TranslationUnit) :
     Result (Prepared p l root product) := do
@@ -32,27 +35,29 @@ def prepare (p : Checked) (l : Native.Lowering) (root : String) (product : C.Tra
   | some cold,some hot =>
     let normal ← ObjectWorkers.inspect p l root cold
     let unit := fun (fast : Bool) => if fast then hot else cold
-    return ⟨unit,by intro f; cases f <;> assumption,normal⟩
+    return ⟨unit,Index.prepare hot,by intro f; cases f <;> assumption,normal⟩
   | _,_ => throw "unrecognized conditional worker definition"
 
 def Prepared.inspect {rel : Relation} (t : Prepared p l root product) (read : Reader rel) :
     Result (Workers p l root product rel) := do
-  let linked ← read t.unit t.baseline
+  let linked ← read t
   return ⟨t,linked.down⟩
 
 def inspectWith {rel : Relation} (read : Reader rel) (p : Checked) (l : Native.Lowering) (root : String)
     (product : C.TranslationUnit) : Result (Workers p l root product rel) := do
   (← prepare p l root product).inspect read
 
-def readMotion : Reader motion := fun unit _ => do
-  let t := C.Objects.Machine.Index.prepare (unit false)
-  let low ← C.Objects.Motion.validate t t
-  let high ← C.Objects.Motion.validate (C.Objects.Machine.Index.prepare (unit true)) t
+def readMotion : Reader motion := fun t => do
+  let cold := Index.prepare (t.unit false)
+  let low ← C.Objects.Motion.validate cold cold
+  let high ← C.Objects.Motion.validate t.hot cold
   return ⟨by
     intro f
     cases f with
     | false => exact low.down
-    | true => exact high.down⟩
+    | true =>
+      intro name
+      simpa only [C.Objects.Motion.table,Index.exact] using high.down name⟩
 
 abbrev inspect := inspectWith readMotion
 
@@ -82,8 +87,8 @@ def Prepared.entry {rel : Relation} (raw : C.Export) (t : Prepared p l root raw.
     (read : Reader rel) : Result (Export p l root symbol (.ok raw) rel) := do
   let w ← t.inspect read
   let hdr ← ObjectExports.readEntry w.baseline symbol
-  if both : ∀ fast, C.Objects.Public.wrapper (w.unit fast) symbol = some hdr.header then
-    return ⟨raw,rfl,w,hdr,both⟩
+  if hot : C.Objects.Public.wrapper (w.unit true) symbol = some hdr.header then
+    return ⟨raw,rfl,w,hdr,fun f => Bool.casesOn f hdr.parsed hot⟩
   throw "a conditional wrapper has a different public ABI"
 
 def readWith {rel : Relation} (read : Reader rel) (p : Checked) (l : Native.Lowering) (root symbol : String)

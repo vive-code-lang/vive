@@ -14,16 +14,11 @@ inductive ObjectProfile where
   | plain | motion | copy
   deriving BEq
 
-/-- Try both relations against the same parsed baseline. If neither
-    applies, report the first mismatch from the ordinary motion check. -/
+/-- Transfers can be checked from the two workers alone. Otherwise
+    compare the complete catalog, reusing the parsed speed profile. -/
 def ObjectProfile.compare (check : ∀ {rel}, Rendered.ObjectProfiles.Reader rel → ObjectProfile → Result Value) :
     Result Value :=
-  match check Rendered.ObjectProfiles.readMotion .motion with
-  | .ok report => .ok report
-  | .error why =>
-    match check Rendered.ObjectCopies.read .copy with
-    | .ok report => .ok report
-    | .error _ => .error why
+  check Rendered.ObjectCopies.read .copy <|> check Rendered.ObjectProfiles.readMotion .motion
 
 def copyMethods (names : List String) :=
   (names ++ ["header","linked_gate","linked_prefix","paintShortcut"]).map ("ViveProofs.Renderer.Objects.Bulk." ++ ·)

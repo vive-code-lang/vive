@@ -31,8 +31,9 @@ def copies : ObjectProfiles.Relation := fun {_ l root} unit c =>
   ∃ hot, Machine.parse (unit true) (l.toModule.symbol root) = some hot ∧
     ∃ pair : Bulk.Transfer hot c.link.image.worker, Layout c pair.cycle
 
-def read : ObjectProfiles.Reader copies := fun {_ l root} unit c => do
-  match parsed : Machine.parse (unit true) (l.toModule.symbol root) with
+def read : ObjectProfiles.Reader copies := fun {_ l root _} t => do
+  let c := t.baseline
+  match parsed : t.hot.resolve (l.toModule.symbol root) with
   | none => throw "missing conditional range worker"
   | some hot =>
     let pair ← Bulk.inspect hot c.link.image.worker fun i =>
@@ -40,7 +41,7 @@ def read : ObjectProfiles.Reader copies := fun {_ l root} unit c => do
       | .object t => some t
       | _ => none
     if ok : Layout c pair.cycle then
-      return ⟨hot,parsed,pair,ok⟩
+      return ⟨hot,by rw [←t.hot.exact]; exact parsed,pair,ok⟩
     throw "the range header requires live operands of the parsed types"
 
 abbrev inspect := ObjectProfiles.inspectWith read
