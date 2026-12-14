@@ -111,11 +111,11 @@ theorem named_source (word : ts[i]!.text = "static")
   cases first with
   | names names =>
     have ordinary := names.ordinary
-    simp [word,Frame.Logical.Calls.reserved] at ordinary
+    simp [word,Frame.Logical.Calls.reserved,Std.HashSet.mem_iff_contains] at ordinary
   | call _ candidate =>
     obtain ⟨h,target,valid,_⟩ := candidate.lead
     have same : h = i := by simpa [Callee,permission,word] using target
-    simp [Target,same,word,Frame.Logical.Calls.reserved] at valid
+    simp [Target,same,word,Frame.Logical.Calls.reserved,Std.HashSet.mem_iff_contains] at valid
 
 theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
     (mark : ts[i+3]!.text = "in") (name : ts[i+4]?.map Token.text ≠ some "[") (row : Line ts i j) :

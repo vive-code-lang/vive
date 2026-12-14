@@ -9,6 +9,8 @@ namespace ViveProofs.Parser.Layout.Calls
 open Vive.Surface hiding take
 open Vive.Surface.Frame.Logical.Calls
 
+attribute [local simp] Std.HashSet.mem_iff_contains
+
 structure Run (limit : Nat) (accept : Nat → Bool) (i j : Nat) : Prop where
   start : i ≤ j
   bound : j ≤ limit

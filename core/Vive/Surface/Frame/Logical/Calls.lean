@@ -57,7 +57,7 @@ def literal (ts : Array Token) (i : Nat) :=
 def beforeClose (ts : Array Token) (i : Nat) := ts[i]!.text != "]"
 def sameLine (ts : Array Token) (i j : Nat) := ts[j]!.line == ts[i]!.line
 
-def reserved := ["let","using","place","if","else","while","for","with","guard","on","return","fail",
+def reserved : Std.HashSet String := .ofList ["let","using","place","if","else","while","for","with","guard","on","return","fail",
   "goto","static","expand","read","write","drop","clear","match","case","retry","repeat","until",
   "break","continue","yield","unpack!","parallel","scope","await","foreground"]
 
@@ -98,8 +98,8 @@ def suffix (word : String) := ["?","else","->","either","or"].contains word
 
 /-- Preserve the written argument list after a `set` receiver. Outside
     subscripts, a separate operand starts the ordinary Core instruction. -/
-def recordUpdate (ts : Array Token) (start limit : Nat) : Bool := Id.run do
-  unless ts[start]!.text == "set" && start+1 < limit && symbol ts (start+1) do return false
+private def hasFields (ts : Array Token) (start limit : Nat) : Bool := Id.run do
+  unless start+1 < limit && symbol ts (start+1) do return false
   let mut depth := 0
   for j in [start+2:limit] do
     let t := ts[j]!.text
@@ -109,6 +109,9 @@ def recordUpdate (ts : Array Token) (start limit : Nat) : Bool := Id.run do
     if t == "[" then depth := depth+1
     else if t == "]" then depth := depth-1
   return false
+
+@[inline] def recordUpdate (ts : Array Token) (start limit : Nat) :=
+  ts[start]!.text == "set" && hasFields ts start limit
 
 def nameHead (ts : Array Token) (i : Nat) :=
   symbol ts i && !reserved.contains ts[i]!.text && !(viewInitializer? ts i).isSome

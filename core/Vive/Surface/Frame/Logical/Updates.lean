@@ -143,22 +143,20 @@ private def callAssignment (marker : Nat) : Parse (Span × List Span × Nat) := 
   let singleNames := indices.all fun i => i.stop == i.start+1
   return (target,if singleNames then [] else indices,args)
 
-private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
-  ts[i+1]?.any (Parser.unitStep ts[i]!) && ts[i+2]?.any (·.text == ";")
-
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
-  if i < ts.size then
-    if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
+  if h : i < ts.size then
+    let t := ts[i]
+    if t.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i
       match callAssignment i {path,tokens:=ts,pos:=start} with
       | .error e _ => .error e
       | .ok (target,indices,args) c =>
         let (dest,initial) := capture ts target #[] (out ++ ts.extract copied start) indices
         let acc := initial ++ dest ++ ts.extract (i+1) args ++ dest
-        let acc := if ts[args]!.text == ")" then acc else acc.push (ts[i]!.toSite.token ",")
+        let acc := if ts[args]!.text == ")" then acc else acc.push (t.toSite.token ",")
         scan path ts (max (i+1) c.pos) c.pos (acc ++ ts.extract args c.pos)
-    else if unitUpdate ts i then
-      let token := ts[i]!.toSite.token
+    else if ts[i+2]?.any (·.text == ";") && ts[i+1]?.any (Parser.unitStep t) then
+      let token := t.toSite.token
       let acc := ((out ++ ts.extract copied (i+1)).push (token "=")).push (token "1")
       scan path ts (i+2) (i+2) acc
     else if Calls.recordUpdate ts i ts.size && atHead ts i then

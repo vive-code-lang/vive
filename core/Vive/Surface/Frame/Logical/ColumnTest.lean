@@ -29,7 +29,7 @@ structure Selection where
   every : Bool
   column : Column
 
-def start? (ts : Array Token) (i : Nat) : Option Selection := do
+@[inline] def start? (ts : Array Token) (i : Nat) : Option Selection := do
   let t ← ts[i]?
   let neg := t.text == "!"
   let j := if neg then i+1 else i

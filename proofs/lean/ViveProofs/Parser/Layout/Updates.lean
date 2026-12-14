@@ -46,11 +46,10 @@ private theorem scanned (made : scan path ts i copied out = .ok result)
   rw [scan] at made
   split at made
   · rename_i live
-    have here : p ts[i]!.toSite := by
-      simpa only [getElem!_pos ts i live] using h.item live
+    have here : p ts[i].toSite := by simpa only [getElem!_pos ts i live] using h.item live
+    dsimp only at made
     split at made
-    · dsimp only at made
-      split at made
+    · split at made
       · contradiction
       · rename_i target indices args c _
         have both := fun stop => captured h (by omega) (dest:=#[]) Sites.nil
@@ -68,7 +67,6 @@ private theorem scanned (made : scan path ts i copied out = .ok result)
             have ne : 0 < ts.size := by omega
             have both := captured h ne (dest:=#[]) Sites.nil (out:=out ++ ts.extract copied i)
               (by simp [prior,-Array.toList_extract,h.extract]) fields.target fields.indices
-            dsimp only at made
             rw [bind_result] at made
             obtain ⟨_,fields,tail⟩ := made
             exact scanned tail h (assigned fields h ne both.1 both.2)

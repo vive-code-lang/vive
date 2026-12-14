@@ -266,7 +266,7 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
   prepareBody path (body.push (s.token "<eof>")) tables h available
 
 private def statementWords : Std.HashSet String :=
-  .ofList (["then","or","try","invoke","isolated","permit","fn","move","as"] ++ Calls.reserved)
+  Calls.reserved.insertMany ["then","or","try","invoke","isolated","permit","fn","move","as"]
 
 def contextual (key : String) := Surface.reserved key || statementWords.contains key
 
