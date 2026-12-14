@@ -1,0 +1,47 @@
+# Use the same history for the stock digest and the observed final capacity.
+pub family Shrink kind T owns ring pop
+  places: word
+  arithmetic wrapping
+
+  pub fn shrink_trace initial n front minimum fit report -> result
+    using q := {kind}_init<T>(initial)?
+    for i in ..n
+      static if owns
+        using on fail item := owner.from(i, i ^ 90)?
+      static else
+        item := i
+      static if ring
+        if i < front
+          {kind}_push_front(edit q, move item)?
+        else
+          {kind}_push_back(edit q, move item)?
+      static else
+        {kind}_push(edit q, move item)?
+
+    before := {kind}_capacity(&q)?
+    accepted := 0
+    if fit == 1
+      if try {kind}_shrink_to_fit(edit q) then accepted = 1
+    else
+      if try {kind}_shrink_to(edit q, minimum) then accepted = 1
+    after := {kind}_capacity(&q)?
+    valid := before == after
+    if accepted != 0
+      if fit == 1
+        valid = after >= n
+      else if minimum <= before
+        valid = after >= max(n, minimum)
+    h := (7 * 33 + accepted) * 33 + valid
+    while try invoke pop(edit q, item)
+      static if owns
+        using item
+        h = h * 33 + item[0]
+      static else
+        h = h * 33 + item
+    return if report == 0 then h else after
+
+  pub fn seq_{kind}_{T} n mode -> result
+    length := if mode == 4 then 0 else if mode == 2 then n >> 4 else n >> 1
+    minimum := if mode == 0 then n else if mode == 3 then n - (n >> 2) else 0
+    fit := mode != 0 && mode != 3
+    return shrink_trace(n, length, length >> 1, minimum, fit, 0)?

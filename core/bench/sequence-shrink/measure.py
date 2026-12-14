@@ -9,6 +9,7 @@ import shutil
 import sys
 
 from check import CORE, FAMILIES, HERE, fixture
+from core.tests.integration.reference_cases import Call, check_calls
 sys.path.insert(0, str(HERE.parent / "owned-vector"))
 from paired_lifecycle import ARMS, LAYOUTS, SIZES, build, measure, run, write_ratios
 
@@ -34,8 +35,6 @@ def prepare(directory, kind):
     family, payload = KINDS[kind]
     directory.mkdir()
     fixture(directory, family, payload)
-    source = (HERE / "lifecycle.vive.in").read_text().replace("@FAMILY@", family).replace("@KIND@", kind)
-    (directory / "workload.vive").write_text(source)
     shutil.copyfile(HERE / "clock.rs", directory / "clock.rs")
 
 
@@ -56,13 +55,11 @@ def controls(directory):
             for arm, layout in product(ARMS, LAYOUTS):
                 name = f"{kind}-{arm}-{layout}"
                 shutil.copy2(files / name, directory / name)
+            calls = []
             for n, mode in product((0, 1, 4, 17, *SIZES), MODES):
                 digest, length = expected(kind, n, mode)
                 if n <= 17:
-                    actual = run(CORE / ".lake/build/bin/nativeC", "reference", src / "workload.vive",
-                                 kind, str(n), str(mode), "--fuel", "2000000")
-                    assert json.loads(actual.stdout) == dict(status="ok", result=digest)
-                    refs += 1
+                    calls.append(Call(kind, (n, mode), digest, fuel=2_000_000))
                 for arm in ARMS:
                     for layout in LAYOUTS:
                         row = run(directory / f"{kind}-{arm}-{layout}", str(n), str(mode), "1")
@@ -76,6 +73,8 @@ def controls(directory):
                         assert sum(counts[:3]) == counts[3] and counts[5] == owners
                         table.writerow((kind, n, mode, arm, *counts, owners, digest))
                         allocations += 1
+            check_calls(src / "workload.vive", calls, CORE)
+            refs += len(calls)
     (directory / "environment.json").write_text(json.dumps(env, indent=2) + "\n")
     print(f"{native} native/stock lifetimes, {refs} Reference, {allocations} allocation histories")
 
