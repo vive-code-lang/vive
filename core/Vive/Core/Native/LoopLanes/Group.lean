@@ -60,11 +60,16 @@ private def completeIteration (count : String) (body : Array String) (tableWidth
     #["#else", "      const uint64_t complete = 0;", "#endif"] else groups
   groups ++ #[s!"      for (uint64_t lane = complete; lane < {count}; ++lane)" ++ " {"] ++ body
 
+structure Group where
+  lines : Array String
+  /-- A loop over a rounded count with no setup or publication outside its iterations. -/
+  periodicLoop : Bool := false
+
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
-def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × FlagFold) := none)
+def renderGroup? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × FlagFold) := none)
     (paired : Bool := false) (move : Option FieldMove := none)
-    (wholeRows := false) (captureOver? : Option Nat := none) (share := false) : Option (Array String) := do
+    (wholeRows := false) (captureOver? : Option Nat := none) (share := false) : Option Group := do
   let plan := frame.plan
   -- Keep the original branches unless the target preserves explicit
   -- selection of neutral operands before performing arithmetic.
@@ -94,7 +99,7 @@ def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × Fl
   if let some word := stream then
     let span := word.span
     let ptr := span.cAddress source exprs.word
-    return lines ++ packedWord word ptr (frame.place span.cursor) count frame.arg ++ regs.finish
+    return { lines := lines ++ packedWord word ptr (frame.place span.cursor) count frame.arg ++ regs.finish }
   let used := if saved.isEmpty then plan.termsFor tests else
     plan.body.liveTerms (b.fields.toList.map Prod.snd ++ regular.toList.map Prod.snd)
   if let .checked proof := batch then
@@ -114,19 +119,24 @@ def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × Fl
   let mapped := if completeGroups then
       completeIteration count payload (if schedule.tableTail then some plan.groupWidth else none)
     else iteration plan count schedule move wholeRows ++ payload
-  if let some direct := Output.comparisonFlags? b mask then
-    let finish ← b.lastLane? regular
-    lines := lines ++ #["#ifdef VV_FLAG_VECTORS", "      {"] ++ direct ++ #["      }"] ++ finish ++
-      #["#else"] ++ mapped ++ #["#endif"]
-  else lines := lines ++ mapped
-  lines := lines ++ observed.finish
-  if casts then lines := lines.push "      if (!lane_ok) { vv_ieee_status_restore(status); break; }"
-  else if validating then lines := lines.push "      if (!lane_ok) break;"
-  lines := lines ++ fields.finish
+  let mut finish := observed.finish
+  if casts then finish := finish.push "      if (!lane_ok) { vv_ieee_status_restore(status); break; }"
+  else if validating then finish := finish.push "      if (!lane_ok) break;"
+  finish := finish ++ fields.finish
   if let some view := effects.observeView then
-    lines := lines.push s!"      VV_IEEE_OBSERVE_BYTES({source view});"
-  if (batch matches .guarded) && !regs.finish.isEmpty then
-    return lines ++ #["      if (lane_count) {"] ++ regs.finish ++ #["      }"]
-  return lines ++ regs.finish
+    finish := finish.push s!"      VV_IEEE_OBSERVE_BYTES({source view});"
+  finish := if (batch matches .guarded) && !regs.finish.isEmpty then
+    finish ++ #["      if (lane_count) {"] ++ regs.finish ++ #["      }"]
+    else finish ++ regs.finish
+  if let some direct := Output.comparisonFlags? b mask then
+    let last ← b.lastLane? regular
+    lines := lines ++ #["#ifdef VV_FLAG_VECTORS", "      {"] ++ direct ++ #["      }"] ++ last ++ #["#else"]
+    return { lines := lines ++ mapped ++ #["#endif"] ++ finish }
+  let periodicLoop := schedule.period.isSome && lines.isEmpty && finish.isEmpty
+  return ⟨lines ++ mapped ++ finish,periodicLoop⟩
+
+def group? (frame : LaneFrame p) (schedule : Grouping) (paired := false)
+    (wholeRows := false) (share := false) : Option (Array String) :=
+  (renderGroup? frame schedule (paired:=paired) (wholeRows:=wholeRows) (share:=share)).map Group.lines
 
 end Vive.Core.Native.LoopLanes

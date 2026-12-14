@@ -148,6 +148,19 @@ def unreachableScan (e : Emitter) (p : Plan e.proc) (minimum : Nat) : Bool :=
   minimum > 1 && automaticScan e p && !p.body.reads.isEmpty && p.body.reads.all (·.unitByte) &&
     (e.loops.upperOnEntry? p.header p.limit).any (· < minimum)
 
+private def Group.direct (code : Group) (frame : LaneFrame p)
+    (mask : Option (Nat × FlagFold)) (peel : Bool) (checks : List String) : Array String :=
+  -- An empty rounded prefix skips every iteration and advances the cursors by zero.
+  -- Keeping the count visible on both paths simplifies the scalar tail.
+  let start := if code.periodicLoop && mask.isNone && !peel && checks.isEmpty then #["  {"] else
+    let active := match mask with
+      | some (bits,_) => s!"lane_count == {bits}"
+      | none => if peel then "lane_count > 1" else "lane_count"
+    let guards := String.intercalate " && " (active :: checks)
+    #[s!"  if ({guards})" ++ " {"]
+  let start := if peel then start.push "    --lane_count;" else start
+  (frame.advance (start ++ code.lines) "lane_count").push "  }"
+
 private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Grouping)
     (window : Window) (share branch : Bool) : Option String := do
   let plan := frame.plan
@@ -188,7 +201,7 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
       schedule := { schedule with batch := .guarded }
     else if let some proof := plan.conversionPreflight? (plan.termsFor schedule.tests) frame.writes then
       schedule := { schedule with batch := .checked proof }
-  let body? := group? frame schedule mask (paired := paired)
+  let body? := renderGroup? frame schedule mask (paired := paired)
     (move := move) (wholeRows := plan.independentPlanes frame.admittedByteLoans ||
       (branch && plan.independentLaps frame.admittedByteLoans))
     (captureOver? := if peel then none else wide?) (share := share)
@@ -210,19 +223,14 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
         return block ((#["#if " ++ target] ++ lines ++ packed).push "#endif")
       fallback := !fitted
       lines := (lines.push ("#if " ++ target) ++ packed).push (if fallback then "#else" else "#endif")
-  let body ← body?
+  let group ← body?
+  let body := group.lines
   if let some period := schedule.period then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
   let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"] else []
-  let direct := fun (body : Array String) =>
+  let direct := fun (code : Group) =>
     let separate := if plan.stridedMapCandidate && !window.pairedMap then frame.separationTests else []
-    let active := match mask with
-      | some (bits,_) => s!"lane_count == {bits}"
-      | none => if peel then "lane_count > 1" else "lane_count"
-    let guards := String.intercalate " && " ([active] ++ controls ++ separate)
-    let start := #[s!"  if ({guards})" ++ " {"]
-    let start := if peel then start.push "    --lane_count;" else start
-    (frame.advance (start ++ body) "lane_count").push "  }"
+    code.direct frame mask peel (controls ++ separate)
   let bounded := fun (cap : String) =>
     s!"      const uint64_t lane_batch = lane_count < {cap} ? lane_count : {cap};"
   if let some cap := limit then
@@ -230,7 +238,7 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
     lines := frame.advance (lines ++ body) "lane_batch" ++ #["      lane_count -= lane_batch;","  }"]
   else if fitted then
     let ordinary := Thunk.mk fun _ => Id.run do
-      let output := lines ++ direct body
+      let output := lines ++ direct group
       if let .clipped (some bad) := plan.mapExtent then
         if !peel && schedule.period.isNone && mask.isNone && controls.isEmpty && frame.separationTests.isEmpty then
           return block (output.push s!"  if ({e.place plan.counter} < {e.arg plan.limit}) goto {Vive.C.label bad};")
@@ -271,7 +279,7 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
   if !effects.observe.isEmpty && !effects.mayRefuse && plan.fittedMap &&
       plan.reductions.isEmpty && plan.compactionWidth?.isNone then
     let tail := {schedule with batch := .fitted "lane_count"}
-    if let some rest := group? frame tail mask
+    if let some rest := renderGroup? frame tail mask
         (paired := paired) (move := move) (share := share) then
       lines := lines ++ direct rest
   return block lines

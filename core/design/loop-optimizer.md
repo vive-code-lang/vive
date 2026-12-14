@@ -1190,6 +1190,12 @@ a group, as can inputs that repeat across several iterations. The
 native compiler chooses the instructions and vector width. A tail
 runs through the original checked loop.
 
+A short row may contain zero complete groups. When only the counted
+loop accesses the data, the C emitter lets the loop condition handle
+zero and advances the cursors by the rounded count. A group that
+captures inputs, publishes results after the loop or needs an
+additional execution guard keeps the outer test.
+
 For example, [`lookup_cells`](../tests/integration/typed_lanes/maps.vive)
 writes `dst[i] = table[key]` using a `bytes<u32le>` table. The layout
 sets the width and byte order. The table's shared access permission and
