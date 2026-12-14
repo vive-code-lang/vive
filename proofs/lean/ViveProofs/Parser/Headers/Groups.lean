@@ -52,12 +52,13 @@ private def append (read : Read) (stop : List String) (fields : Array Parameter)
   let names ← match inputNames fields roots root? ps with
     | .error why => Vive.Surface.syntaxError (← peek) why
     | .ok names => pure names
-  separator read stop (fields ++ ps.toArray) names
+  separator read stop (fields ++ ps) names
 
 private theorem append_iff {read : Read} : Reads (append read stop fields roots root? ps) s xs t ↔
     ∃ names, inputNames fields roots root? ps = .ok names ∧
       Reads (separator read stop (fields ++ ps.toArray) names) s xs t := by
   unfold append
+  rw [show fields ++ ps = fields ++ ps.toArray from Array.ext' (by simp)]
   cases h : inputNames fields roots root? ps <;> simp [h]
 
 private def start (part : HeaderPart) (defaults : PlaceTypes) (read : PlaceTypes → Read) : Read := fun stop fields roots => do

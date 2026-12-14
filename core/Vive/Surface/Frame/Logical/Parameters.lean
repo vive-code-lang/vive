@@ -343,7 +343,7 @@ def parameterSequence (part : HeaderPart) (defaults : PlaceTypes) (stop : List S
     let names ← match inputNames fields occupied entry.1 entry.2 with
       | .error why => Surface.syntaxError (← Surface.peek) why
       | .ok names => pure names
-    let fields := fields ++ entry.2.toArray
+    let fields := fields ++ entry.2
     if ← Surface.accept "," then parameterSequence part (afterReceiver defaults) stop fields names
     else return fields.toList
 partial_fixpoint
