@@ -1360,7 +1360,7 @@ decreasing_by
 /-- Both file and package views use the defining header reader. The package
     contract keeps canonical identities. File queries display lexical names. -/
 def templateFacts (files : Source.Files) (selected : Source.Symbols)
-    (display? : Option Frame.TypeNames := none) : Except String (Json × List String) := do
+    (display? : Option Frame.TypeNames := none) (qualified : Frame.TypeBindings := {}) : Except String (Json × List String) := do
   if selected.isEmpty then return (Json.mkObj [],[])
   let spell := display?.elim id (·.resolve)
   let wanted := Std.HashSet.ofList selected.values
@@ -1372,7 +1372,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
   for (file,names) in files.names do
     if names.own.templates.isEmpty then continue
     let owner? := files.preambles[file]?.bind (·.owner?) <|> (_root_.System.FilePath.mk file).fileStem
-    let labels : SignatureNames := {owner?,visible := names.nominals}
+    let labels : SignatureNames := {owner?,visible := names.nominals,qualified := .pure qualified}
     let templates := Thunk.mk fun _ => (scopes.get file).definitions
     let defs := files.families.getD file {}
     let groups := (files.frameImports.getD file {}).ownInputs

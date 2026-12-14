@@ -413,6 +413,10 @@ The `templates` object describes each published family, fragment and
 signature. Signature keys start with `..`. An input signature uses
 its splice name, such as `..Row`. A whole signature supplies a
 `header` of `fn` or `proc`, both exits and `result_defaults`.
+If a type parameter shadows a visible name for a declared type
+used in that signature, the role and the type inventory give the
+qualified name. The parameter keeps its bare name. Each procedure
+and signature chooses the spelling in its own parameter scope.
 Each entry gives its `kind`, ordered `parameters`,
 `requires_body` and declared `arithmetic` mode. The optional `roles`
 object gives the captured default place type and named input roles,

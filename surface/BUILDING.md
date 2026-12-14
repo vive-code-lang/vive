@@ -674,7 +674,11 @@ readable cases and `fieldDefaults` for public constructors. Look in
 `aliases` for the resolved target of a `type` declaration and in
 `packets` for named projections of a packed byte view. These details
 affect the fingerprint. Omit `--entry` to see the whole file, including
-its exported types and public `bytefields` in `byteLayouts`.
+its exported types and public `bytefields` in `byteLayouts`. If you
+reexport `Item as T` from `firm` and a whole signature binds `<T>`,
+look for `firm.Item` in roles that use the declared type and in
+the type inventory. A role with type `T` uses the type parameter.
+Vive chooses these labels for each procedure and signature separately.
 
 For `%Deque.capacity`, look in `frames.Deque`. The `slots` array
 gives the storage kind at each position. `exposed` maps visible names

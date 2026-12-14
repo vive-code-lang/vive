@@ -38,7 +38,7 @@ private def codeFamily (g : Frame.CodeGroup) : Json :=
   let columns := g.attributes.bind fun a => Frame.CodeColumns.schema? a.declaration
   columns.elim info (fun fields => info.setObjVal! "columns" (toJson fields))
 
-def exportedData (i : Input) (types : Frame.TypeNames) : Except String (List (String × Json) × List String) := do
+def exportedData (i : Input) (types : Frame.TypeNames) (qualified : Frame.TypeBindings) : Except String (List (String × Json) × List String) := do
   let file := i.root.file.get!
   let names := i.files.exports.getD file {}
   let mut result := []
@@ -55,7 +55,7 @@ def exportedData (i : Input) (types : Frame.TypeNames) : Except String (List (St
       return (label,codeFamily group)
     unless codes.isEmpty do result := ("codes",json codes) :: result
   if names.templates.isEmpty then return (result,[])
-  let (forms,roots) ← templateFacts i.files names.templates (some types)
+  let (forms,roots) ← templateFacts i.files names.templates (some types) qualified
   return (("templates",forms) :: result,roots)
 
 end Vive.Surface.Driver.FrameRequest

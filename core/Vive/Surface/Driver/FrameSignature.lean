@@ -286,6 +286,26 @@ where
       | "range",_ => []
       | name,ts => name :: ts.flatMap (names fuel)
 
+/-- Qualify only the literal nominals that would be displayed as
+    parameters. Keep their defining identities in the reached type set. -/
+def capturedNames (types : TypeNames) (owner : String) (qualified : Thunk TypeBindings)
+    (p : Source.Procedure) : TypeNames × List String := Id.run do
+  unless p.name.contains '<' do return (types,[])
+  let params := ((Core.declaredProc p.name).toOption.map (·.params)).getD []
+  let marked := p.frame.formals.filterMap fun f => f.type.filter (·.contains '#')
+  let mut names := types
+  let mut fixed := []
+  for key in typeRoots marked do
+    if let some root := Core.TypeExpr.nominalName? key then
+      names := names.insert key (owner ++ "." ++ root)
+      fixed := key :: fixed
+    else
+      let label := names.getD key key
+      if params.contains label then
+        names := names.insert key (qualified.get.getD key (owner ++ "." ++ label))
+        fixed := (Core.TypeExpr.nominalPrefix ++ key) :: fixed
+  return (names,fixed)
+
 /-- Literal annotations belong to the definition. All syntax parameters
     are visible in an annotation. Only earlier ones are visible in a default. -/
 def templateCaptures (f : DeclarationFamily) (defining : TypeBindings) : TypeBindings := Id.run do
@@ -334,11 +354,12 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let ts := #[token "signature", token "Worker"] ++ sig.tokens ++ #[token "<eof>"]
   let h ← Logical.readSignature file ts (sig.bind {nominals := labels.visible}) (some {name? := fun _ name => some name})
   let p := h.declaration.procedure.get!
+  let (types,fixed) := capturedNames types (labels.owner?.getD "_source") labels.qualified p
   let (_,fields) ← headerFields h types labels
   let header := if p.frame.logical.isNone || sig.tokens.any (·.text == "?") then "proc" else "fn"
   let data := Json.mkObj <| [("kind",Json.str "signature"),("header",toJson header),
     ("public",toJson f.exported),("requires_body",.bool false)] ++ fields
-  return {data, types := p.frame.formals.filterMap (·.type), header? := some header}
+  return {data, types := fixed ++ p.frame.formals.filterMap (·.type), header? := some header}
 
 def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id)
     (captures : TypeBindings := {}) (labels : SignatureNames := {}) : Except String TemplateSchema := do

@@ -80,18 +80,19 @@ private def apiDeclaration (types : Frame.TypeNames) (name : String) (d : Source
 
 /-- Project the checked requirements into the same vocabulary as the frame.
     Include types that appear only in a forwarded method or property. -/
-private def apiFunction (i : Input) (types : Frame.TypeNames) (metadata : FrameMetadata)
+private def apiFunction (i : Input) (types : Frame.TypeNames) (qualified : Thunk Frame.TypeBindings) (metadata : FrameMetadata)
     (body : String → List (String × Json)) :
-    Option (String × String) → Source.Declaration → Json × List Core.Ty :=
+    Option (String × String) → Source.Declaration → Json × List String :=
   let (symbols,view) := i.requirements.get
   fun method? d => Id.run do
     let proc := d.procedure.get!
     let name := Source.Targets.name proc.name
+    let (types,fixed) := capturedNames types i.name qualified proc
     let row := apiDeclaration types (method?.elim name Prod.snd) d.publicLabels
     let some p := view.procedures[symbols.getD name name]? | return (row,[])
     let row := (body p.name).foldl (fun row (key,value) => row.setObjVal! key value) row
     let row := (Compiler.providerFacts? p).elim row (row.setObjVal! "provider")
-    let used := p.args.map (·.ty) ++ metadata.aliases p.params proc.frame
+    let used := fixed ++ Core.Declarations.typeReferences (p.args.map (·.ty)) ++ metadata.aliases p.params proc.frame
     if p.params.isEmpty then return (row,used)
     let selected := method?.elim name fun (receiver,member) => receiver ++ "." ++ member
     let view := match view.caller with
@@ -100,12 +101,12 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) (metadata : FrameM
       | none => view
     let (requires,more) := apiRequirements types view p
     let row := (row.setObjVal! "type_params" (toJson p.params)).setObjVal! "requires" requires
-    return (row,used ++ more)
+    return (row,used ++ Core.Declarations.typeReferences more)
 
 /-- An exported receiver can carry methods without publishing their workers as free functions. -/
 private def inherentMethods (i : Input) (names : Source.FileExports)
-    (describe : Option (String × String) → Source.Declaration → Json × List Core.Ty) :
-    List (String × Json) × List Core.Ty := Id.run do
+    (describe : Option (String × String) → Source.Declaration → Json × List String) :
+    List (String × Json) × List String := Id.run do
   if names.inherent.isEmpty then return ([],[])
   let mut workers : Std.HashMap String Source.Declaration := {}
   for m in i.root :: i.dependencies do
@@ -130,20 +131,6 @@ private def inherentMethods (i : Input) (names : Source.FileExports)
     if !rows.isEmpty then receivers := (receiver,Json.arr rows) :: receivers
   return (if receivers.isEmpty then [] else [("methods",json receivers)],used)
 
-/-- A declared nominal and a generic parameter can have the same source
-    name in a reused contract. Qualify the nominal in the file view. -/
-private def capturedNames (types : Frame.TypeNames) (owner : String) (qualified : Source.Symbols)
-    (p : Source.Procedure) :=
-  let frame := p.frame
-  let params := ((Core.declaredProc p.name).toOption.map (·.params)).getD []
-  let marked := frame.formals.filterMap fun f => f.type.filter (·.contains '#')
-  (typeRoots marked).foldl (init := types) fun names key =>
-    match Core.TypeExpr.nominalName? key with
-    | some root => names.insert key (owner ++ "." ++ root)
-    | none =>
-      let label := names.getD key key
-      if params.contains label then names.insert key (qualified.getD key (owner ++ "." ++ label)) else names
-
 private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.Declaration → Json) := do
   let file := i.root.file.get!
   let names := i.files.exports.getD file {}
@@ -152,23 +139,19 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
   let types : Frame.TypeNames := if i.dependencies.isEmpty then {} else
     let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
     (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
-  let types := i.entries.get.declarations.foldl (init := types) fun names d =>
-    match d.procedure with
-    | some p => if p.name.contains '<' then capturedNames names i.name hidden.bindings p else names
-    | none => names
   let frames ← Compiler.namedFrames i.files (i.root :: i.dependencies) names.nominals (types.bindings.insertMany i.typeNames.bindings)
-  let (data,roots) ← if whole then exportedData i types else pure ([],[])
-  let metadata := frameMetadata i types whole roots
+  let (data,roots) ← if whole then exportedData i types hidden.bindings else pure ([],[])
+  let metadata := frameMetadata i types whole roots hidden.bindings
   let selections := i.requirements.get.2.checkedSelections i.checked i.workerNames
   let body ← i.bodyFields selections
-  let describe := apiFunction i types metadata body
+  let describe := apiFunction i types (.pure hidden.bindings) metadata body
   let (methods,used) := if whole then inherentMethods i names describe else ([],[])
   return fun ds =>
     let shown := ds.map frames.display
     let entries := shown.map (describe none)
     let (layouts,slots) := frames.section shown.toList whole
     let bindings := apiBindings i types whole ds selections body
-    let stored := (typeRoots slots).map fun n => Core.Ty.named (Core.TypeExpr.nominalKey n) []
+    let stored := (typeRoots slots).map Core.TypeExpr.nominalKey
     let extra := metadata.fields (some bindings) (stored ++ used ++ entries.toList.flatMap Prod.snd)
     let contract := json <| layouts ++ data ++ methods ++ extra ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (entries.map Prod.fst))]

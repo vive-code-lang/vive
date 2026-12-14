@@ -596,6 +596,10 @@ pub fn Item_pair<T>(self:&Item, x y:&T) -> out:word !{spawn}
         self.assertEqual((ref['name'], ref['entry']), ('pair', worker['name']))
         self.assertEqual(worker['name'], 'both')
 
+        shadow = request('api', path='facade.vive', files={'model.vive': model},
+                         source='pub import model (Item as T)')
+        self.assertIn('self:ref<model.Item>', shadow['methods']['T'][0]['frame'])
+
     def test_private_import_names_do_not_rename_public_frame_types(self):
         files = {'data.vive': 'pub record Item n:word derive copy forget\n'
                               'pub fn make(n:word):Item => Item(n)'}
@@ -1664,6 +1668,23 @@ pub fn test():word => score<word>(65535, 3)?
         opened = source.replace("type T = u16", "record T data:u16 derive copy forget")
         opened = opened.replace("Args(data:T)", "Args(row(..):T)").replace("65535, 3", ".(65535), 3")
         self.assertEqual(score(opened), 3)
+
+    def test_reexported_roles_use_their_own_type_parameters(self):
+        fixed = """pub type Item = u8
+pub fn second<U>(x:Item):Item => x
+pub signature Sig<T>(x:Item):Item
+"""
+        view = dict(path="app.vive", source="pub import firm (Item as T, second, Sig)", files={"firm.vive": fixed})
+        literal = request("api", **view)
+        self.assertEqual(literal["templates"]["..Sig"]["parameters"][0]["type"], "firm.Item")
+        self.assertEqual(literal["aliases"]["firm.Item"], literal["aliases"]["T"])
+        selected = request("api", entry="second", **view)
+        view["files"]["firm.vive"] = fixed.replace("Sig<T>(x:Item):Item", "Sig<T>(x:T):T")
+        self.assertNotEqual(literal["fingerprint"], request("api", **view)["fingerprint"])
+
+        view["files"]["firm.vive"] = fixed + "pub fn first:Sig\n  return x\n"
+        view["source"] = "pub import firm (Item as T, second, Sig, first)"
+        self.assertEqual(selected, request("api", entry="second", **view))
 
     def test_generated_worker_keeps_the_callers_selected_roles(self):
         source = """import factory (Pick)
