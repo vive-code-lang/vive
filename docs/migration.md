@@ -101,7 +101,9 @@ If a loop chose an imported code family or table with the same name
 as a local type, migration imports the collection under a fresh name.
 A draft family could emit a table named `Weight` and still read an
 imported `Weight` in the same call. Migration makes that earlier choice
-explicit by passing the imported table under a fresh name.
+explicit by passing the imported table under a fresh name. Selectors
+inside an assembly instruction block or an imported assembly fragment
+keep the same choice, even when a list forwards the table name.
 
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.

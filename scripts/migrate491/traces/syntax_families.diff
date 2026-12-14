@@ -146,7 +146,8 @@
  termination_by e => sizeOf e
 @@ -150,5 +160,5 @@
    let (e,c) ← Pass.finish (expression <* expect "<eof>")
-     {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
+-    {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
++    {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true, rawNames? := raw}
 -  eval books path (Predicates.constant c raw (if test then "test" else "") e)
 +  eval books path raw (Predicates.constant c raw (if test then "test" else "") e)
  

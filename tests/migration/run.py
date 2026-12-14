@@ -487,6 +487,8 @@ def record_fields(work, draft, vive):
     provider = """codes Color = silver=7 gold=11
 static table Weight
   grain 7
+static table Cost
+  grain 25
 family Make(Name, Stock=Weight, Items=Stock)
   struct Name a b c:word
   static table Weight
@@ -495,6 +497,19 @@ family Make(Name, Stock=Weight, Items=Stock)
     static for key in [group]
       static for (label,n) in key
         fn sample():word => n
+  private asm fn weight -> value:word
+    target x86_64
+    instructions
+      static for group in [Weight Cost]
+        static for (label,n) in group
+          static if n < 19
+            movq ${n}, %[value]
+  end
+asm fragment ToneRow
+  static if true
+    static for book in [Tone]
+      static n := book::bronze
+      movq ${n}, %[value]
 fragment Add dst Source
   static for group in [Source Grade]
     static for (label,n) in group
@@ -503,6 +518,11 @@ fragment Add dst Source
     client = """instantiate Make(Color)
 struct Grade low high:word
 codes Tone = bronze=13
+private asm fn tone -> value:word
+  target x86_64
+  instructions
+    expand ToneRow
+end
 static table Shades =
   static for group in [Color Tone]
     static for (label, n) in group

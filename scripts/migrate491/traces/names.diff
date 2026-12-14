@@ -1,12 +1,13 @@
 --- a/core/Vive/Surface/Syntax/Cursor.lean
 +++ b/core/Vive/Surface/Syntax/Cursor.lean
-@@ -19,4 +19,5 @@
+@@ -19,4 +19,6 @@
    procedureNames : Std.HashMap String String := {}
    collectedCalls : Option (List String) := none
 +  probingOpening : Bool := false
++  rawNames? : Option Nat := none
    logicalFrame : Bool := false
    fieldNames : NamedPlaces := {}
-@@ -81,4 +82,12 @@
+@@ -81,4 +83,17 @@
    unless Identifier.valid label.text do syntaxError label "expected a field name"
    return label
 +
@@ -15,8 +16,13 @@
 +    let site := Lean.toJson ((← get).path,t.line,t.column)
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "member_shadows",site,.str t.text]).compress)
 +  if ["true","false"].contains t.text || (expression && ["if","match","spawn","await"].contains t.text) then
-+    let site := Lean.Json.mkObj [("argument", Lean.toJson ((← get).path,t.line,t.column))]
-+    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "names",site,.bool bound]).compress)
++    let c ← get
++    if let some offset := c.rawNames? then
++      let read := Lean.toJson ((t.line + offset,t.column),bound)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "names_raw",.str c.path,read]).compress)
++    else
++      let site := Lean.Json.mkObj [("argument", Lean.toJson (c.path,t.line,t.column))]
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "names",site,.bool bound]).compress)
  
  def identifier : Parse Token := do
 --- a/core/Vive/Surface/Frame/Operands/Words.lean

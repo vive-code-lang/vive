@@ -1,0 +1,19 @@
+--- a/core/Vive/Surface/Frame/Family/Assembly.lean
++++ b/core/Vive/Surface/Frame/Family/Assembly.lean
+@@ -58,3 +58,7 @@
+   if block then .ok (.rows (FamilyDirective.whenEnabled true) none)
+-  else FamilyDirective.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous
++  else do
++    if let some ((file,at_),_) := u.invocations.head? then
++      let input := Lean.toJson (file,u.family.firstLine+i,at_,env.toList)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "selector_use",.str u.family.file,input]).compress)
++    FamilyDirective.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous
+ 
+--- a/core/Vive/Surface/Frame/Family/Instances.lean
++++ b/core/Vive/Surface/Frame/Family/Instances.lean
+@@ -68,3 +68,4 @@
+ def Writer.assembly (w : Writer) (body : FamilyBody) (env : Substitution.Bindings) (i stop : Nat) :=
+-  FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env
++  let leaf := FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env
++  {leaf with invocations := w.invocations}
+ 

@@ -503,7 +503,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture):
         for site, pos, caller, value, selected, uses in _member_sites(src, sites(src), families, capture):
             fragment = owner[site]
             pasted = selected and (term := NAME.match(src.text, pos)) and "{" in term[0]
-            if selected and (site in families or pasted):
+            if selected:
                 for route, env in uses:
                     key, target = _name_input(src, pos, env)
                     root = (target or "").partition(".")[0]

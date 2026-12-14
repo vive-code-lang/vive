@@ -96,6 +96,7 @@ def _selected_index(src, offset):
 def rewrite(src):
     _numeric(src)
     sites = set(map(tuple, src.trace("names")))
+    sites.update((src.offset(*at), bound) for at, bound in src.trace("names_raw"))
     if not sites and not src.exposed_inputs:
         return
     names = {t.start: t for t in src.tokens if t.text in QUOTED}
