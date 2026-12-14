@@ -5,7 +5,7 @@ namespace ViveProofs.Optimization.BitDemand.Calls
 open Vive.Core
 open Vive.Core.BitDemand.Calls
 
-open Vive.Core.BitDemand (Inputs Exits Formals Plans Observation hasWide)
+open Vive.Core.BitDemand (Inputs Exits Formals Plans Observation hasWide inputBits outputBits proposal)
 open SSA.WordFacts (contextOf)
 
 structure Policy where
@@ -43,10 +43,10 @@ structure Governed (g : Checked) (root : String) (fs : Formals) (plans : Plans) 
   exposed : ∀ q, Worker g q → external (selected g root) q.decl.name →
     ∀ ok i, i < q.decl.args.length → policy.exits q.decl.name ok i = all
   arguments : ∀ q, Worker g q → ∀ i a, q.decl.args[i]? = some a →
-    Within (Worklist.inputBits q (policy.result fs q).1 i a) (policy.entry q.decl.name i)
+    Within (inputBits q (policy.result fs q).1 i a) (policy.entry q.decl.name i)
   requests : ∀ p q, Worker g p → Worker g q → ∀ args, Calling p q.decl.name args →
     ∀ ok i b, i < q.decl.args.length → args[i]? = some b →
-    Within (Worklist.outputBits (policy.result fs p).1 ok b) (policy.exits q.decl.name ok i)
+    Within (outputBits (policy.result fs p).1 ok b) (policy.exits q.decl.name ok i)
 
 theorem Independent.full (h : Independent g fs plans) : Governed g root fs plans .full := by
   constructor
@@ -60,23 +60,23 @@ theorem Independent.full (h : Independent g fs plans) : Governed g root fs plans
   · intros; exact Within.total
 
 theorem Policy.required (policy : Policy) (fs : Formals) (q : CheckedProc) (formal : q.decl.args[i]? = some a) :
-    (policy.output fs q).arguments[i]! = Worklist.inputBits q (policy.result fs q).1 i a := by
+    (policy.output fs q).arguments[i]! = inputBits q (policy.result fs q).1 i a := by
   rw [Policy.output,Worklist.observe_eq]
   obtain ⟨valid,eq⟩ := List.getElem?_eq_some_iff.mp formal
   simp [Worklist.report,contextOf,Policy.result,getElem!_def,valid,eq]
 
 theorem Policy.reported (policy : Policy) (fs : Formals) (source_ : Calling p name args) (seen : policy.inputs.contains name) :
-    Worklist.output (policy.result fs p).1 name args ∈ (policy.output fs p).calls := by
+    Vive.Core.BitDemand.output (policy.result fs p).1 name args ∈ (policy.output fs p).calls := by
   obtain ⟨site,mem,i,j,call⟩ := source_
   rw [Policy.output,Worklist.observe_eq]
   apply Array.mem_toList.mp
   simp only [Worklist.report,List.toList_toArray]
   apply List.mem_filterMap.mpr
   refine ⟨site,Array.mem_toList.mpr mem,?_⟩
-  simp [Worklist.proposal,Policy.result,call,seen]
+  simp [proposal,Policy.result,call,seen]
 
 theorem sent {i : Nat} (hit : args[i]? = some b) :
-    (requested (Worklist.output d name args) ok)[i]! = Worklist.outputBits d ok b := by
-  cases ok <;> simp [requested,Worklist.output,getElem!_def,hit]
+    (requested (Vive.Core.BitDemand.output d name args) ok)[i]! = outputBits d ok b := by
+  cases ok <;> simp [requested,Vive.Core.BitDemand.output,getElem!_def,hit]
 
 end ViveProofs.Optimization.BitDemand.Calls

@@ -7,7 +7,8 @@ open Vive.Core
 open Vive.Core.BitDemand.Calls
 
 open SSA.WordFacts (contextOf)
-open Worklist (inputBits outputBits received taken mask)
+open Worklist (received taken mask)
+open Vive.Core.BitDemand (inputBits outputBits)
 variable {p q : CheckedProc} {policy : Policy} {fs : Vive.Core.BitDemand.Formals} {plans : Vive.Core.BitDemand.Plans}
 
 abbrev Policy.demand (pol : Policy) (fs : Vive.Core.BitDemand.Formals) (q : CheckedProc) := (pol.result fs q).1

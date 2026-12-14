@@ -107,7 +107,7 @@ theorem Solution.call (h : Solution c inputs exits d s) (siteIn : site ∈ c.p.g
     (hit : site.instruction = .step (.call name [] args []) y n) (fromCaller : inputs[name]? = some ms)
     (passed : (b,i) ∈ args.zipIdx) : Within ms[i]! (received d b) := by
   have serve := h.atSite siteIn
-  simp only [initial,hit,Worklist.roots,fromCaller] at serve
+  simp only [initial,hit,Worklist.roots,Vive.Core.BitDemand.roots,fromCaller] at serve
   apply serves_binding.mp
   exact fun r mem => serve r (List.mem_flatMap.mpr ⟨(b,i),passed,mem⟩)
 
@@ -115,7 +115,7 @@ theorem Solution.index (h : Solution c inputs exits d s) (siteIn : site ∈ c.p.
     (hit : site.instruction = .step (.byteLoad (.value a b u v) src idx layout) y n ∨
       site.instruction = .step (.octetLoad (.value a b u v) src idx layout) y n) : Within all (used d idx) := by
   have serve := h.atSite siteIn
-  rcases hit with hit | hit <;> simpa [initial,hit,Worklist.roots] using serve
+  rcases hit with hit | hit <;> simpa [initial,hit,Worklist.roots,Vive.Core.BitDemand.roots] using serve
 
 def choice (c : Context) (s : Cache) (cmp : Cmp) (a b : Word) :=
   compare? cmp (wordFacts c a s).1 (wordFacts c b (wordFacts c a s).2).1

@@ -93,7 +93,7 @@ theorem Joint.shared (names : Unique g) (h : Joint g root fs plans r) : Governed
     by_cases has : r.inputs.contains q.decl.name
     · have there := (f.input _).mp has
       have here := caller_active p src.1 src.2 site.client there
-      let msg := Worklist.output ((Policy.shared r).result fs p).1 q.decl.name args
+      let msg := Vive.Core.BitDemand.output ((Policy.shared r).result fs p).1 q.decl.name args
       have sent_ : msg ∈ (report (selected g root) r p.decl.name).calls := by
         rw [consistent names ((f.input _).mpr here) src]
         exact Policy.reported _ _ site has

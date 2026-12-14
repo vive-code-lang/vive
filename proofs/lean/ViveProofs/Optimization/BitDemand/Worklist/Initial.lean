@@ -19,16 +19,8 @@ def argument (needs : Array Mask) (item : Binding × Nat) := binding item.1 need
 
 def arguments (needs : Array Mask) (args : List Binding) := args.zipIdx.flatMap (argument needs)
 
-def roots (p : CheckedProc) (inputs : Inputs) (op : Operation Binding Word) : List Request := match op with
-  | .scalar (.value ..) (.project _ ⟨true,[]⟩) => []
-  | .borrow _ src ⟨false,[]⟩ => if p.decl.slots.toArray[src.home]!.ty == .word then [] else observed op
-  | .drop b => if p.decl.slots.toArray[b.home]!.ty == .ref .word then [] else observed op
-  | .set (.value ..) _ | .bin _ (.value ..) .. | .select _ (.value ..) .. => []
-  | .byteLoad (.value ..) _ idx _ | .octetLoad (.value ..) _ idx _ => value idx all
-  | .call name [] args [] => match inputs[name]? with
-    | some needs => arguments needs args
-    | none => observed op
-  | _ => observed op
+def roots (p : CheckedProc) (inputs : Inputs) (op : Operation Binding Word) : List Request :=
+  Vive.Core.BitDemand.roots p.decl.indexedSlots inputs op [] observed (fun w => value w all) arguments
 
 def initial (p : CheckedProc) (inputs : Inputs) (exits : Exits) (site : SSA.Site) : List Request := match site.instruction with
   | .ret ok => site.returns.map (fun r => (r.value,exits ok r.home))
@@ -44,33 +36,17 @@ private theorem observed_eq (d : Demand) (op : Operation Binding Word) :
   · rfl
   · rintro role b _ ys rfl
     rw [perform_append]
-    cases role <;> cases b <;> first | rfl | (rename_i i v y n; cases v <;> rfl)
+    cases role <;> simp [slot,perform_binding]
   · rintro w _ ys rfl
     rw [perform_append]
-    cases w <;> rfl
+    exact (perform_value w).symm
 
-private theorem gather {items : List α} {rs : α → List Request} {f : α → Demand → Id (ForInStep Demand)}
-    (law : ∀ x d, f x d = .yield (perform d (rs x))) :
-    forIn items d f = perform d (items.flatMap rs) := by
+private theorem gather {items : List α} {rs : α → List Request} {f : Demand → α → Demand}
+    (law : ∀ d x, f d x = perform d (rs x)) :
+    items.foldl f d = perform d (items.flatMap rs) := by
   induction items generalizing d with
   | nil => rfl
-  | cons x xs ih =>
-    rw [List.forIn_cons,law,List.flatMap_cons,perform_append]
-    exact ih
-
-private theorem caller {needs : Array Mask} {args : List Binding} {f : Binding × Nat → Demand → Id (ForInStep Demand)}
-    (h : ∀ b i d, f (b,i) d = .yield (perform d (binding b needs[i]!))) :
-    forIn args.zipIdx d f = perform d (arguments needs args) :=
-  gather (fun (b,i) d => h b i d)
-
-private theorem results {items : List α} {rs : α → Request} {f : α → Demand → Id (ForInStep Demand)}
-    (law : ∀ x d, f x d = .yield (d.add (rs x).1 (rs x).2)) :
-    forIn items d f = perform d (items.map rs) := by
-  induction items generalizing d with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.forIn_cons,law,List.map_cons,perform_cons]
-    exact ih
+  | cons x xs ih => rw [List.foldl_cons,law,ih,List.flatMap_cons,perform_append]
 
 /-- Every observation is attributed to a particular return slot,
 opaque use, byte index, or formal of a direct call. -/
@@ -78,26 +54,20 @@ theorem seed_eq (p : CheckedProc) (inputs : Inputs) (exits : Exits) :
     seed p inputs exits = perform {} (seeds p inputs exits) := by
   unfold seed seeds
   dsimp only
-  rw [←Array.forIn_toList]
+  rw [←Array.foldl_toList]
   apply gather
-  intro site d
+  intro d site
   cases hit : site.instruction with
-  | ret ok =>
-    simp only [initial,hit]
-    rw [results (rs := fun r => (r.value,exits ok r.home))]
-    · rfl
-    · intros; rfl
+  | ret ok => simp only [initial,hit,perform,List.foldl_map]
   | step op i j =>
-    simp only [initial,hit]
-    fun_cases roots p inputs op <;> simp_all only [roots,observed_eq,pure_bind,bne_iff_ne,beq_iff_eq]
-    all_goals try solve | rfl | rw [perform_value]; rfl | simp_all
-    rename_i name args needs _
-    rw [caller (needs := needs)]
-    · rfl
-    · intro b k state
-      cases b with
-      | value _ x => cases x <;> rfl
-      | place => rfl
+    simp only [initial,hit,roots]
+    unfold Vive.Core.BitDemand.roots
+    split <;> first | rfl | exact observed_eq _ _ | exact (perform_value _).symm | skip
+    all_goals split <;> first | rfl | exact observed_eq _ _ | skip
+    unfold arguments Vive.Analysis.Indexed.foldl
+    apply gather
+    rintro s ⟨b,k⟩
+    exact (perform_binding b).symm
   | _ => simp [initial,hit]
 
 end ViveProofs.Optimization.BitDemand.Worklist

@@ -30,34 +30,14 @@ theorem projection (c : Context) (d : BitDemand.Demand) :
     rw [Array.getElem?_eq_getElem]
     exact congrArg some eq
 
-theorem analyze (p : CheckedProc) (formals : Array (Option UInt64)) :
-    Valid (contextOf p formals) (BitDemand.analyze p formals) := by
-  unfold BitDemand.analyze
-  dsimp only
-  split
-  · exact (projection _ _ _ (solve _ _ _ _ .empty)).2
-  · exact vacant
-
-
-private theorem record (h : Ensures (Accurate c) (fun v : BitDemand.Observation => Valid c v.plan) run) :
-    Valid c (run.run' {}).plan := (h _ .empty).2
-
 theorem observe (p : CheckedProc) (formals : Array (Option UInt64)) (ins : BitDemand.Inputs)
     (exits : BitDemand.Exits) (wide : Bool) : Valid (contextOf p formals) (BitDemand.observe p formals ins exits wide).plan := by
-  unfold BitDemand.observe
-  dsimp only
-  apply record
-  apply (solve _ _ _).andThen
-  intro d
-  apply (array ?_).andThen
-  · intro calls
-    cases wide
-    · exact Ensures.pure_ vacant
-    · apply (projection _ _).then_
-      intro plan holds
-      exact Ensures.pure_ holds
-  · intro site xs
-    dsimp only
-    repeat' first | exact (fun _ h => h) | split
+  cases wide
+  · exact vacant
+  · exact (projection _ _ _ (solve _ _ _ _ .empty)).2
+
+theorem analyze (p : CheckedProc) (formals : Array (Option UInt64)) :
+    Valid (contextOf p formals) (BitDemand.analyze p formals) :=
+  observe p formals {} (fun _ _ => all) (BitDemand.hasWide p)
 
 end ViveProofs.Optimization.WordFacts.Feedback

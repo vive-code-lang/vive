@@ -7,7 +7,7 @@ namespace ViveProofs.Optimization.BitDemand.Calls
 open Vive.Core
 open Vive.Core.BitDemand.Calls
 
-open Vive.Core.BitDemand (Inputs Demand Exits observe)
+open Vive.Core.BitDemand (Inputs Demand Exits observe proposal)
 open SSA.WordFacts (contextOf)
 
 def SameInputs (p : CheckedProc) (a b : Inputs) := ∀ name, Client p name → a[name]? = b[name]?
@@ -15,19 +15,20 @@ def SameInputs (p : CheckedProc) (a b : Inputs) := ∀ name, Client p name → a
 private theorem sources (a b : Inputs) (op : Operation SSA.Binding SSA.Word)
     (same : ∀ name args, op = .call name [] args [] → a[name]? = b[name]?) :
     Worklist.roots p a op = Worklist.roots p b op := by
-  fun_cases Worklist.roots p a op <;> simp_all [Worklist.roots]
+  unfold Worklist.roots Vive.Core.BitDemand.roots
+  split <;> simp_all
 
 private theorem lookup {a b : Inputs} (same : a[name]? = b[name]?) : a.contains name = b.contains name := by
   simp [Std.HashMap.contains_eq_isSome_getElem?,same]
 
 private theorem contents (same : SameInputs p a b) (site : SSA.Site) (mem : site ∈ p.graph.sites) :
-    Worklist.initial p a exits site = Worklist.initial p b exits site ∧ Worklist.proposal a d site = Worklist.proposal b d site := by
+    Worklist.initial p a exits site = Worklist.initial p b exits site ∧ proposal a d site = proposal b d site := by
   constructor
   · unfold Worklist.initial
     cases at_ : site.instruction with
     | step op i j => exact sources _ _ _ (fun name args eq => same _ ⟨site,mem,args,i,j,eq ▸ at_⟩)
     | _ => rfl
-  · unfold Worklist.proposal
+  · unfold proposal
     split
     · rename_i name args i j call
       rw [lookup (same _ ⟨site,mem,args,i,j,call⟩)]
@@ -35,7 +36,7 @@ private theorem contents (same : SameInputs p a b) (site : SSA.Site) (mem : site
 
 private theorem collect (xs : List SSA.Site) (same : SameInputs p a b) (mem : xs ⊆ p.graph.sites.toList) :
     xs.flatMap (Worklist.initial p a exits) = xs.flatMap (Worklist.initial p b exits) ∧
-      xs.filterMap (Worklist.proposal a d) = xs.filterMap (Worklist.proposal b d) := by
+      xs.filterMap (proposal a d) = xs.filterMap (proposal b d) := by
   induction xs with
   | nil => exact ⟨rfl,rfl⟩
   | cons x xs ih =>
@@ -72,7 +73,7 @@ theorem destination (at_ : msg ∈ (report net state name).calls) : state.inputs
   have mem := Array.mem_toList.mpr at_
   simp only [report,Worklist.observe_eq,Worklist.report,List.toList_toArray] at mem
   obtain ⟨site,_,eq⟩ := List.mem_filterMap.mp mem
-  unfold Worklist.proposal at eq
+  unfold proposal at eq
   split at eq <;> try contradiction
   split at eq <;> try contradiction
   cases Option.some.inj eq

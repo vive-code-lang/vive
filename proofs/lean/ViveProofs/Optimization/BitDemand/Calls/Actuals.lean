@@ -36,7 +36,7 @@ theorem Policy.accepts (p : Policy) (h : Solution c p.inputs cap d cache)
   | some m => exact h.call in_ ins given (listed arg)
   | none =>
     have see := h.atSite in_
-    simp only [Worklist.initial,ins,Worklist.roots,given,observed_call] at see
+    simp only [Worklist.initial,ins,Worklist.roots,Vive.Core.BitDemand.roots,given,observed_call] at see
     exact Worklist.serves_binding.mp (fun _ m => see _ (List.mem_flatMap.mpr ⟨b,List.mem_of_getElem? arg,m⟩))
 
 end ViveProofs.Optimization.BitDemand.Calls

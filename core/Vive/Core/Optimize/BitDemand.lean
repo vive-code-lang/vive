@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Optimize.BitDemand.Masks
 import Vive.Core.SSA.WordFacts
 
@@ -25,35 +26,38 @@ def Demand.input (d : Demand) (b : SSA.Binding) (need : Mask) : Demand :=
   match b with | .value _ (some v) .. => d.add v need | _ => d
 
 def Demand.observe (d : Demand) (op : Operation SSA.Binding SSA.Word) : Demand :=
-  op.foldOperands d (fun s role b => match role,b with
-    | .write,_ | .clear,_ => s
-    | _,.value _ (some v) .. => s.add v all
-    | _,_ => s) (fun s w => s.word w all)
+  op.foldOperands d (fun s role b => match role with
+    | .write | .clear => s
+    | _ => s.input b all) (fun s w => s.word w all)
 
 abbrev Inputs := Std.HashMap String (Array Mask)
 abbrev Exits := Bool → Nat → Mask
 
-def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.run do
-  let mut d := {}
-  let slots := p.decl.slots.toArray
-  for site in p.graph.sites do
-    if let .ret ok := site.instruction then
-      for result in site.returns do d := d.add result.value (exitMask ok result.home)
-    let .step op .. := site.instruction | continue
-    match op with
-    | .scalar (.value ..) (.project _ ⟨true,[]⟩) => pure ()
-    | .borrow _ src ⟨false,[]⟩ =>
-      if slots[src.home]!.ty != .word then d := d.observe op
-    | .drop b => if slots[b.home]!.ty != .ref .word then d := d.observe op
-    | .set (.value ..) _ | .bin _ (.value ..) .. | .select _ (.value ..) .. => pure ()
-    | .byteLoad (.value ..) _ idx _ | .octetLoad (.value ..) _ idx _ => d := d.word idx all
-    | .call name [] args [] =>
-      if let some needs := inputs[name]? then
-        for (b,i) in args.zipIdx do
-          if let .value _ (some v) .. := b then d := d.add v needs[i]!
-      else d := d.observe op
-    | _ => d := d.observe op
-  return d
+/-- Pure definitions defer to their users. Loads demand their index.
+    Direct calls can supply narrower masks for the actual arguments. -/
+@[inline] def roots (slots : Thunk (Array Slot)) (inputs : Inputs) (op : Operation SSA.Binding SSA.Word)
+    (skip : α) (opaqueUse : Operation SSA.Binding SSA.Word → α) (index : SSA.Word → α)
+    (call : Array Mask → List SSA.Binding → α) : α :=
+  match op with
+  | .scalar (.value ..) (.project _ ⟨true,[]⟩) => skip
+  | .borrow _ src ⟨false,[]⟩ => if slots.get[src.home]!.ty == .word then skip else opaqueUse op
+  | .drop b => if slots.get[b.home]!.ty == .ref .word then skip else opaqueUse op
+  | .set (.value ..) _ | .bin _ (.value ..) .. | .select _ (.value ..) .. => skip
+  | .byteLoad (.value ..) _ idx _ | .octetLoad (.value ..) _ idx _ => index idx
+  | .call name [] args [] => match inputs[name]? with
+    | some needs => call needs args
+    | none => opaqueUse op
+  | _ => opaqueUse op
+
+def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand :=
+  let slots := p.decl.indexedSlots
+  p.graph.sites.foldl (init := {}) fun d site =>
+    match site.instruction with
+    | .ret ok => site.returns.foldl (fun s r => s.add r.value (exitMask ok r.home)) d
+    | .step op .. =>
+      roots slots inputs op d d.observe (fun i => d.word i all) fun needs args =>
+        Analysis.Indexed.foldl args d fun s j b => inline (s.input b needs[j]!)
+    | _ => d
 
 /-- Only SSA uses receive masks. When a join can lie on a cycle, keep
     the query order because the first visit seeds the cycle's cached bounds. -/
@@ -124,32 +128,36 @@ def projection (c : Context) (demands : Demand) : StateM Cache Plan := do
     | _ => pure ()
   return out
 
-def analyze (p : CheckedProc) (formals : Array (Option UInt64)) : Plan := Id.run do
-  unless hasWide p do return {}
-  let c := contextOf p formals
-  let run := do projection c (← solve c {} (fun _ _ => all))
-  return run.run' {}
+def analyze (p : CheckedProc) (formals : Array (Option UInt64)) : Plan :=
+  if hasWide p then
+    let c := contextOf p formals
+    let (d,s) := solve c {} (fun _ _ => all) {}
+    (projection c d s).1
+  else {}
+
+def inputBits (p : CheckedProc) (d : Demand) (i : Nat) (a : Slot) :=
+  if a.ty != .word && a.ty != .ref .word then all else if !a.live then 0 else
+  if p.graph.valueAt? 0 i == some (.input i) then d.masks.getD (.input i) 0 else all
+
+@[inline] def outputBits (d : Demand) (ok : Bool) : SSA.Binding → Mask
+  | .value _ _ y n => (if ok then y else n).elim 0 (fun v => d.masks.getD v 0)
+  | .place _ => all
+
+def output (d : Demand) (callee : String) (args : List SSA.Binding) : OutputUse :=
+  let actuals := args.toArray
+  ⟨callee,actuals.map (outputBits d true),actuals.map (outputBits d false)⟩
+
+def proposal (ins : Inputs) (d : Demand) (site : SSA.Site) : Option OutputUse := match site.instruction with
+  | .step (.call name [] args []) .. => if ins.contains name then some (output d name args) else none
+  | _ => none
 
 /-- On a shared word reference the mask describes the pointee's observed bits.
     Opaque uses observe every bit. Calls publish separate masks on each exit. -/
 def observe (p : CheckedProc) (formals : Array (Option UInt64)) (inputs : Inputs) (exits : Exits) (wide : Bool) : Observation :=
   let c := contextOf p formals
-  let run : StateM Cache Observation := do
-    let d ← solve c inputs exits
-    let arguments := p.decl.args.toArray.mapIdx fun i s =>
-      if s.ty != .word && s.ty != .ref .word then all else if !s.live then 0 else
-      if p.graph.valueAt? 0 i == some (.input i) then d.masks.getD (.input i) 0 else all
-    let mut calls := #[]
-    for site in p.graph.sites do
-      let .step (.call name [] actuals []) .. := site.instruction | continue
-      unless inputs.contains name do continue
-      let need := fun (v : Option SSA.Value) => v.elim 0 fun x => d.masks.getD x 0
-      let demand := fun (ok : Bool) => actuals.toArray.map fun
-        | .value _ _ yes no => need (if ok then yes else no)
-        | .place _ => all
-      calls := calls.push ⟨name,demand true,demand false⟩
-    let out ← if wide then projection c d else pure {}
-    return ⟨out,arguments,calls⟩
-  run.run' {}
+  let (d,s) := solve c inputs exits {}
+  let arguments := p.decl.args.toArray.mapIdx (inputBits p d)
+  let calls := p.graph.sites.filterMap (proposal inputs d)
+  ⟨if wide then (projection c d s).1 else {},arguments,calls⟩
 
 end Vive.Core.BitDemand
