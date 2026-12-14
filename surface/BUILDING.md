@@ -547,6 +547,9 @@ types and names supplied by `..`. For `expand Worker_{key} out`,
 call passes. If two inputs default to the same name, switching from
 one to the other can change the choice when the caller overrides it.
 Check `name` on each known match for that helper’s inputs and defaults.
+If the caller supplies the helper, even a private constant passed
+through a syntax input can affect whether the client builds. Check
+`constants` on the selected call and forwarded inputs.
 If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.
 If the caller can choose `Ink_{shade}.len`, check `constants` in

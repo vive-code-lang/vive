@@ -4316,10 +4316,15 @@ For a numeric table, check its offset name, column types and rows.
 For a nested fragment call, look under `expansions`. If a caller can
 choose the helper, `target` shows the expression that names it and
 `operands` shows what it receives. For `expand op(..)`, the selected
-helper can require any enclosing input by name, even if only the
-caller knows that helper. Each known helper has its own entry with
-ordered `inputs`. An input includes its mode and any
-type annotation after substituting known syntax arguments. For example,
+helper can require an input, a local static word or an iteration
+name from the current scope. For example, `expand op(out,Price::Fee)`
+can stop building if the caller supplies a helper that requires `u8`
+and the private fee grows to 256. Look for `Price::Fee` in `constants`
+on the call or the input that forwarded the value.
+
+Each known helper has its own entry with ordered `inputs`. An input
+includes its mode and any type annotation after substituting known
+syntax arguments. For example,
 passing `word` and `2` for `T` and `N` gives `word[2]` for `data:T[N]`.
 When the spelling changes, the input also shows the helper’s `annotation`.
 If public inputs `a` and `b` both default to `1`, the size alone

@@ -661,7 +661,7 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
     let link := alias?.getD <|
       let keys := if omitted p then linkBindings next else supplied.get
       let raw := substitute text keys
-      let reads := if p.input.captured && !omitted p && (text.contains ':' || text.contains '.') then
+      let reads := if !omitted p && (text.contains ':' || text.contains '.') then
         constants (read text) else []
       let argument := !omitted p && !Identifier.valid text &&
         !(mentions parameters.get {} text).isEmpty
@@ -900,9 +900,10 @@ private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTe
   return some found
 
 /-- Review the caller's choice and read each known helper's own parameters. -/
-private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFamily)
+private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (b : Review)
     (args : Captured) (links : Thunk Links) (target? : Option Token)
-    (loops : List Frame.Family) : Parse (Option (Json × List String) × List NestedUse) := do
+    (loops : List Frame.Family) (allNames : Unit → List String) :
+    Parse (Option (Json × List String) × List NestedUse) := do
   expect "expand"
   let root ← peek
   let token ← reference
@@ -921,11 +922,14 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let env := linkBindings links.get
     let source := Frame.DeclarationFamily.tokenText cursor (cursor.tokens.size-1)
     let row := Json.mkObj [("target",.str (substitute key env)),("operands",.str (substitute source env))]
-    -- A caller's own helper can require any enclosing input by name.
+    let reads := if source.contains ':' || source.contains '.' then
+      fromLoops (operandReads b f.definitionId) known loops source else []
+    let row := ({direct := reads} : CatalogReads).report row
+    -- A caller's helper can name local static words as well as inputs.
     let paren := cursor.tokens[cursor.pos]?.any (·.text == "(")
     let operands := if paren then {cursor with pos := cursor.pos+1} else cursor
     let range := (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
-    return (row,key :: source :: (if range then f.names.toList else []))
+    return (row,if range then allNames () else [key,source])
   let read := fun text (row? : Option (String × String)) =>
     (templateChoices f names lookup scope text).filterMap fun item => do
       let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters) cursor).toOption
@@ -1130,9 +1134,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       -- or a value in a default, even through an intervening call.
       let site := if iterations then selectors.get.at? j else group
       let loops := site.elim [] (·.loops)
-      let parser := nestedUses templates.get f local_ links target? loops
-      let .ok ((caller?,targets),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
       let branch := branches || group.any (·.body?.isSome)
+      let parser := nestedUses templates.get f b local_ links target? loops fun _ =>
+        if branch then (selectors.get.at? j).elim [] (·.bindings.keys) else []
+      let .ok ((caller?,targets),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
       let record (row : Json) (reads? : Option (List String)) (pos : Nat) (calls : List GuardCall) :
           StateM Reads (List GuardCall) := do
         let nested := reads?.isSome && (passed?.isSome || selectors.get.sites[j]?.getD 0 != 0)

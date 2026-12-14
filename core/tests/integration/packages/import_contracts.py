@@ -855,6 +855,18 @@ pub fragment Choose(place dst,x,y,syntax key)
   expand Via(dst,x,y,key)
 """
     assert capture(external)["templates"] != capture(external.replace("dst,x,y,key", "dst,y,x,key"))["templates"]
+    # A caller-supplied helper may require x:u8, even through .. or a syntax input.
+    price_header = """codes Price = Fee=7 Other=4
+fragment Via(place dst,syntax x,syntax key)
+  expand key(..)
+pub fragment Choose(place dst,syntax op)
+"""
+    for call in ("expand op(dst,Price::Fee)", "expand Via(dst,Price::Fee,op)",
+                 "static x := Price::Fee\n  expand op(..)"):
+        priced = price_header + "  " + call + "\n"
+        old = capture(priced)["templates"]
+        assert capture(priced.replace("Fee=7", "Fee=256"))["templates"] != old
+        assert capture(priced.replace("Other=4", "Other=2"))["templates"] == old
     # Both providers write Pair<X,Y>. Their typed operands require different widths.
     (work / "widths.vive").write_text("pub type A = word[5]\npub type B = word[7]\npub type Pair<L,R> = L\n")
     for name, x, y in (("narrow", "A", "B"), ("wide", "B", "A")):
@@ -1003,6 +1015,8 @@ pub family Make flag=0
 """
     reviewed = capture(gate)["templates"]
     assert capture(gate.replace("Red=7", "Red=4"))["templates"] != reviewed
+    direct = gate.replace("expand Emit enabled", "expand Emit Ink::Red").replace("${n}", "$7")
+    assert capture(direct.replace("Red=7", "Red=4"))["templates"] != capture(direct)["templates"]
     removed = gate.replace("static else\n        expand Emit enabled", "static else")
     assert capture(removed)["templates"] != reviewed
     counted = gate.replace("static if n == 7", "static for i in ..n")

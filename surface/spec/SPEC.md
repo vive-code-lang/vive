@@ -457,7 +457,8 @@ a nested fragment or a generated worker.
 When the caller supplies the target or part of its name, `expansions`
 includes the symbolic `target` and the supplied `operands` in their
 own entry. This also covers declarations visible only to the caller.
-A forwarding range can then use any of the enclosing input names.
+Its `constants` field gives code values read by the operands. A forwarding
+range can use any input, local static word or iteration name in scope.
 Each known target’s entry lists `inputs` in declaration order with
 their `mode` and optional `type`. Fixed syntax arguments substitute
 into the annotation. A required input
@@ -473,10 +474,11 @@ identifies operands used in a type or an applied default.
 The reader omits fixed syntax already displayed by substitution or
 an input already identified by `name`. It retains public input
 names through nested calls, even when their defaults are identical.
-A captured operand can also carry `constants` for its lexical code
-reads. An input’s optional `references` names the declarations in
-its type in expression order. For an open name, matching spellings
-are sorted within that position.
+An operand can also carry `constants` for its lexical code reads.
+A syntax input keeps those reads when it forwards a value.
+An input’s optional `references` names the declarations in its type
+in expression order. For an open name, matching spellings are sorted
+within that position.
 In a fragment or a generated worker, a static selection can control
 the target, a typed input or a default. Its `expansions` show that arm’s
 requirements. The review includes the code reads and lexical bindings
