@@ -37,9 +37,11 @@ theorem paths [Measure] (selected : routed p q out.ok i op = some ids) (ran : ru
   unfold routed at selected
   split at selected
   · split at selected <;> cases selected
-    exact .opened ran (by assumption)
+    rename_i fit
+    exact .narrowed fit.1 fit.2 (Interleaving.Objects.openedRange ran)
   · split at selected <;> cases selected
-    exact .projected ran (by assumption)
+    rename_i fit
+    exact .narrowed fit.1 fit.2.1 (Interleaving.Objects.projectedRange ran fit.2.2)
   · obtain ⟨route, fits⟩ := Option.filter_eq_some.mp selected
     exact (pathsRaw route ran).scales fits
 

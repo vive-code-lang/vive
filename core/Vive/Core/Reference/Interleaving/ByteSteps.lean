@@ -73,16 +73,16 @@ private theorem Watch.window {p : Checked} {k : Watch p.records} (was : k.keeps 
     (rights : (!editable q.decl dst ||
       (editable q.decl src && width p.records q.decl src == parentStride && width p.records q.decl dst == stride)) = true)
     (accept : (dst != j || !(retires q).contains j) = true)
-    (parent : s[src]! = some (.byteView old))
-    (within : ByteOrigin.Within (old.extent parentStride) (child.extent stride))
-    (live : (s.set! dst (some (.byteView child)))[j]! = some (.byteView v)) :
+    (part : ByteOrigin.Narrowed s t src dst parentStride stride) (live : t[j]! = some (.byteView v)) :
     (editable q.decl j → k.permits (v.extent (width p.records q.decl j))) ∧
       (j ∈ retires q → v.region ≠ k.view.region) := by
+  rcases part with rfl | ⟨old,child,parent,rfl,within⟩
+  · exact was j v live
   by_cases same : dst = j
   · have privateView : dst ∉ retires q := by simpa [same,List.contains_iff_mem] using accept
     have permitted (grant : editable q.decl dst) : k.permits (child.extent (width p.records q.decl dst)) := by
       simp only [grant,Bool.not_true,Bool.false_or,Bool.and_eq_true,beq_iff_eq] at rights
-      have source := (was _ old parent).1 rights.1.1
+      have source := (was _ old (viewAt parent)).1 rights.1.1
       rw [rights.1.2] at source
       rw [rights.2]; exact fun i h => source i (h.inside within)
     exact Watch.update was _ permitted (fun h => (privateView h).elim) j v live
@@ -128,8 +128,7 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
     cases ins
     rcases window_effect raw with ⟨_,same⟩ | ⟨parent,child,_,seen,write,within⟩
     · exact was j v (same ▸ live)
-    rw [write] at live
-    exact Watch.window was rights accept seen within live
+    exact Watch.window was rights accept (.inr ⟨parent,child,readByteView_iff.mpr seen,write,within⟩) live
   · rename_i dst src _ _ ins
     cases ins
     by_cases same : dst = j
@@ -145,17 +144,11 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
       exact was j v ((Ownership.set_other _ _ same).symm.trans live)
   · rename_i dst src _ _ repr _ _ ins
     cases ins
-    rcases Objects.openedRange raw with same | ⟨parent,child,seen,write,within⟩
-    · exact was j v (same ▸ live)
-    rw [write] at live
-    exact Watch.window was rights accept (viewAt seen) within live
+    exact Watch.window was rights accept (Objects.openedRange raw) live
   · rename_i dst src _ pr _ _ ins
     cases ins
     obtain ⟨room,permission⟩ := Bool.and_eq_true_iff.mp rights
-    rcases Objects.projectedRange raw (of_decide_eq_true room) with same | ⟨parent,child,seen,write,within⟩
-    · exact was j v (same ▸ live)
-    rw [write] at live
-    exact Watch.window was permission accept (viewAt seen) within live
+    exact Watch.window was permission accept (Objects.projectedRange raw (of_decide_eq_true room)) live
   · rename_i eq; cases eq; cases raw
   · have same := Schedule.primitive_kept accept raw
     simp only [CallInventory.value_eq_join,same] at live

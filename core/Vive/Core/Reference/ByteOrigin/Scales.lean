@@ -19,9 +19,10 @@ private theorem original (has : Present s[i]! v) (dst src : Nat) :
     ∃ j ∈ sources dst src i, Derived s[j]! (span p q i v) (stride p q j) :=
   ⟨i, by unfold sources; split <;> simp, .sized has _⟩
 
-private theorem narrowed (ha : a ≤ stride p q src) (hb : stride p q dst ≤ b)
-    (whole : readByteView s src = .ok u) (within : Within (u.extent a) (v.extent b)) :
-    ScaledRoute p q s (s.set! dst (some (.byteView v))) i (sources dst src i) := by
+theorem ScaledRoute.narrowed (ha : a ≤ stride p q src) (hb : stride p q dst ≤ b)
+    (part : Narrowed s t src dst a b) : ScaledRoute p q s t i (sources dst src i) := by
+  rcases part with rfl | ⟨u,v,whole,rfl,within⟩
+  · exact fun _ h => original h dst src
   intro w seen
   rcases seen.set with ⟨eq, child⟩ | ⟨_, prior⟩
   · cases child.view
@@ -29,21 +30,5 @@ private theorem narrowed (ha : a ≤ stride p q src) (hb : stride p q dst ≤ b)
     refine ⟨src, by simp [sources], u, .here (readByteView_iff.mp whole), ?_⟩
     exact (u.extent_mono ha).then (within.then (v.extent_mono hb))
   · exact original prior dst src
-
-theorem ScaledRoute.opened (raw : runOp policy s m (.object (.view dst src first count repr_)) = .ok out)
-    (fit : repr_.parentStride ≤ stride p q src ∧ stride p q dst ≤ repr_.childStride) : ScaledRoute p q s out.slots i (sources dst src i) := by
-  rcases Interleaving.Objects.openedRange raw with eq | ⟨parent, child, read, put, within⟩
-  · rw [eq]; exact fun _ h => original h dst src
-  · rw [put]
-    exact narrowed fit.1 fit.2 read within
-
-theorem ScaledRoute.projected (raw : runOp policy s m (.object (.project dst src index pr)) = .ok out)
-    (good : pr.parent.layout.size ≤ stride p q src ∧ stride p q dst ≤ pr.layout.size ∧
-      pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
-    ScaledRoute p q s out.slots i (sources dst src i) := by
-  rcases Interleaving.Objects.projectedRange raw good.2.2 with eq | ⟨parent, child, read, put, within⟩
-  · rw [eq]; exact fun _ h => original h dst src
-  · rw [put]
-    exact narrowed good.1 good.2.1 read within
 
 end Vive.Core.Reference.ByteOrigin
