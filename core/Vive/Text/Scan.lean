@@ -29,9 +29,10 @@ namespace Vive.Text
 termination_by s.utf8ByteSize - i
 decreasing_by exact Nat.sub_lt_sub_left (Nat.gt_of_not_le (mt decide_eq_true h)) (String.lt_next s ⟨i⟩)
 
-/-- A byte may finish the read or leave the same result at the next offset. -/
+/-- An early result, a single byte or a forward step across a multibyte scalar. -/
 inductive ByteStep (read : Nat → σ → α) (i : Nat) (state : σ) where
   | next (s : σ) (h : read (i+1) s = read i state)
+  | jump (j : UInt32) (lt : i < j.toNat) (s : σ) (h : read j.toNat s = read i state)
   | stop (a : α) (h : a = read i state)
 
 private theorem nextByte {i stop : UInt32} (live : i < stop) : (i+1).toNat = i.toNat+1 := by
@@ -57,49 +58,75 @@ where
       | .next u next =>
         let j := loop stop extent (i+1) u
         ⟨j.val,j.property.trans (by rwa [nextByte h])⟩
+      | .jump pos later u eq =>
+        let j := loop stop extent pos u
+        ⟨j.val,j.property.trans eq⟩
       | .stop a eq => ⟨a,eq⟩
     else past _ (by simpa [UInt32.lt_iff_toNat_lt,extent] using h) s
   termination_by stop.toNat - i.toNat
-  decreasing_by rw [nextByte h]; exact Nat.sub_lt_sub_left (UInt32.lt_iff_toNat_lt.mp h) (Nat.lt_succ_self _)
+  decreasing_by
+    · rw [nextByte h]; exact Nat.sub_lt_sub_left (UInt32.lt_iff_toNat_lt.mp h) (Nat.lt_succ_self _)
+    · exact Nat.sub_lt_sub_left (UInt32.lt_iff_toNat_lt.mp h) later
 
-@[inline] private def scalarStep (s : String) (p : Char → Bool) (i : Nat) (h : i < s.utf8ByteSize) (u : Unit) :
-    ByteStep (fun n _ => scan s p n) i u :=
-  have live : ¬ s.atEnd ⟨i⟩ := fun past => Nat.not_le.mpr h (of_decide_eq_true past)
-  let c := s.get' ⟨i⟩ live
-  have step : scan s p i = if p c then scan s p (i + c.utf8Size) else i := by
-    rw [scan,dif_neg live]; rfl
-  if keep : p c then
-    if ascii : c.val ≤ 127 then .next u (by rw [step,if_pos keep,Char.utf8Size,if_pos];exact ascii)
-    else .stop (scan s p i) rfl
-  else .stop i (by rw [step,if_neg keep])
+/-- A scalar may straddle the end of a substring. Keep the original
+    read if its successor no longer fits in the cursor. -/
+@[inline] private def ByteStep.nextChar {read : Nat → σ → α} {i : Nat} {a : σ}
+    (c : Char) (b : σ) (eq : read (i+c.utf8Size) b = read i a) : ByteStep read i a :=
+  if ascii : c.val ≤ 127 then
+    .next b (by rwa [Char.utf8Size,if_pos] at eq; exact ascii)
+  else
+    let n := i + c.utf8Size
+    let pos := UInt32.ofNat n
+    if fits : pos.toNat = n then
+      .jump pos (by rw [fits]; exact Nat.lt_add_of_pos_right c.utf8Size_pos)
+        b (by rw [fits]; exact eq)
+    else .stop (read n b) eq
 
-@[specialize] private def scanBytes (s : String) (p : Char → Bool) (i : Nat) :=
-  (byteScan s.utf8ByteSize _ (scalarStep s p) (fun j h _ =>
-    ⟨j,by rw [scan,dif_pos (by simpa [String.atEnd] using h)]⟩) i ()).val
-
-@[csimp] private theorem scan_eq : @scan = scanBytes := by
-  funext s p i
-  symm; exact (byteScan ..).property
-
-/-- The byte loop handles an ASCII prefix. Every remaining scalar and
-    out-of-range substring uses the original fold at the current cursor. -/
-@[inline] private def foldRange (f : α → Char → α) (s : String) (last start : Nat) (a : α) :
-    {v // v = s.foldlAux f ⟨last⟩ ⟨start⟩ a} :=
-  let read (i : Nat) := s.foldlAux f ⟨last⟩ ⟨i⟩
+/-- Pass the in-bounds character and its next offset to a checked step. -/
+@[inline] private def readScalars (s : String) (last : Nat) (read : Nat → σ → α)
+    (step : ∀ i, i < last → (c : Char) → s.get ⟨i⟩ = c → s.next ⟨i⟩ = ⟨i+c.utf8Size⟩ →
+      ∀ a, ByteStep read i a)
+    (past : ∀ i, ¬ i < last → ∀ a, {v // v = read i a}) (start : Nat) (init : σ) :
+    {v // v = read start init} :=
   if valid : last ≤ s.utf8ByteSize then
     byteScan last read (fun i h a =>
-      have live : ¬ s.atEnd ⟨i⟩ := fun past => Nat.not_le.mpr (Nat.lt_of_lt_of_le h valid) (of_decide_eq_true past)
-      let c := s.get' ⟨i⟩ live
-      if ascii : c.val ≤ 127 then .next (f a c) (by
-        symm; dsimp only [read]
-        rw [String.foldlAux,dif_pos (show (⟨i⟩ : String.Pos) < ⟨last⟩ from h)]
-        change read (i+c.utf8Size) (f a c) = _
-        rw [Char.utf8Size,if_pos]; exact ascii)
-      else .stop (read i a) rfl)
-      (fun i h a => ⟨a,by
-        dsimp only [read]
-        rw [String.foldlAux,dif_neg (show ¬(⟨i⟩ : String.Pos) < ⟨last⟩ from h)]⟩) start a
-  else ⟨read start a,rfl⟩
+      have live : ¬s.atEnd ⟨i⟩ := fun end_ => Nat.not_le.mpr (Nat.lt_of_lt_of_le h valid) (of_decide_eq_true end_)
+      step i h (s.get' ⟨i⟩ live) rfl rfl a) past start init
+  else ⟨read start init,rfl⟩
+
+@[inline] private def foldRange (f : α → Char → α) (s : String) (last start : Nat) (a : α) :=
+  readScalars s last (fun i => s.foldlAux f ⟨last⟩ ⟨i⟩) (fun i h c get next a =>
+    ByteStep.nextChar c (f a c) (by
+      symm
+      rw [String.foldlAux,dif_pos (show (⟨i⟩ : String.Pos) < ⟨last⟩ from h)]
+      dsimp only; rw [get,next]))
+    (fun i h a => ⟨a,by
+      dsimp only
+      rw [String.foldlAux,dif_neg (show ¬(⟨i⟩ : String.Pos) < ⟨last⟩ from h)]⟩) start a
+
+@[inline] private def anyRange (s : String) (last start : Nat) (p : Char → Bool) :=
+  readScalars s last (fun i (_ : Unit) => s.anyAux ⟨last⟩ p ⟨i⟩) (fun i h c get next u => by
+    have eq := String.anyAux.eq_1 s ⟨last⟩ p ⟨i⟩
+    rw [dif_pos (show (⟨i⟩ : String.Pos) < ⟨last⟩ from h)] at eq
+    dsimp only at eq; rw [get,next] at eq
+    split at eq
+    · exact .stop true eq.symm
+    · exact ByteStep.nextChar c u eq.symm)
+    (fun i h _ => ⟨false,by
+      dsimp only
+      rw [String.anyAux,dif_neg (show ¬(⟨i⟩ : String.Pos) < ⟨last⟩ from h)]⟩) start ()
+
+@[specialize] private def scanBytes (s : String) (p : Char → Bool) (i : Nat) :=
+  (readScalars s s.utf8ByteSize (fun n (_ : Unit) => scan s p n) (fun i h c get next u => by
+    have eq := scan.eq_1 s p i
+    rw [dif_neg (by simpa [String.atEnd] using h),String.get'_eq,String.next'_eq,get,next] at eq
+    split at eq
+    · exact ByteStep.nextChar c u eq.symm
+    · exact .stop i eq.symm)
+    (fun j h _ => ⟨j,by dsimp only; rw [scan,dif_pos (by simpa [String.atEnd] using h)]⟩) i ()).val
+
+@[csimp] private theorem scan_eq : @scan = scanBytes := by
+  funext s p i; symm; exact (readScalars ..).property
 
 @[inline] private def foldString (f : α → Char → α) (init : α) (s : String) :=
   (foldRange f s s.utf8ByteSize 0 init).val
@@ -112,6 +139,31 @@ where
 
 @[csimp] private theorem foldSubstring_eq : @Substring.foldl = @foldSubstring := by
   funext α f init s; exact (foldRange ..).property.symm
+
+@[inline] private def anyString (s : String) (p : Char → Bool) := (anyRange s s.utf8ByteSize 0 p).val
+@[inline] private def anySubstring (s : Substring) (p : Char → Bool) :=
+  (anyRange s.str s.stopPos.byteIdx s.startPos.byteIdx p).val
+
+@[csimp] private theorem anyString_eq : @String.any = @anyString := by
+  funext s p; exact (anyRange ..).property.symm
+
+@[csimp] private theorem anySubstring_eq : @Substring.any = @anySubstring := by
+  funext s p; exact (anyRange ..).property.symm
+
+@[inline] private def allString (s : String) (p : Char → Bool) := !s.any (fun c => !p c)
+@[inline] private def allSubstring (s : Substring) (p : Char → Bool) := !s.any (fun c => !p c)
+
+@[csimp] private theorem allString_eq : @String.all = @allString := rfl
+
+@[csimp] private theorem allSubstring_eq : @Substring.all = @allSubstring := rfl
+
+/-- Share the delimiter loop across clients that search a complete string. -/
+private def containsString (s : String) (c : Char) := s.any (· == c)
+@[inline] private def containsSubstring (s : Substring) (c : Char) := s.any (· == c)
+
+@[csimp] private theorem containsString_eq : @String.contains = @containsString := rfl
+
+@[csimp] private theorem containsSubstring_eq : @Substring.contains = @containsSubstring := rfl
 
 /-- On a complete suffix, the shared scalar scan gives the same byte cursor. -/
 private theorem endScan (s : String) (p : Char → Bool) (i : Nat) :
@@ -160,30 +212,6 @@ decreasing_by exact Nat.sub_lt_sub_left h (String.lt_next s ⟨i⟩)
 /-- The prefix preceding the first delimiter, or the entire spelling. -/
 @[inline] def before (s : String) (delimiter : Char) : String :=
   s.takeWhile (· != delimiter)
-
-private theorem any_from (s : String) (p : Char → Bool) (i : Nat) :
-    String.anyAux s s.endPos p ⟨i⟩ = decide (scan s (fun c => !p c) i < s.utf8ByteSize) := by
-  rw [String.anyAux,scan]
-  by_cases h : i < s.utf8ByteSize
-  · have live : (⟨i⟩ : String.Pos) < s.endPos := h
-    have notEnd : ¬s.atEnd ⟨i⟩ := by simpa [String.atEnd] using h
-    simp only [dif_pos live,dif_neg notEnd,String.get'_eq,String.next'_eq]
-    by_cases found : p (s.get ⟨i⟩)
-    · simp [found,h]
-    · simpa [found] using any_from s p (s.next ⟨i⟩).byteIdx
-  · have dead : ¬ (⟨i⟩ : String.Pos) < s.endPos := h
-    have done : s.atEnd ⟨i⟩ := by simpa [String.atEnd] using h
-    rw [dif_neg dead,dif_pos done]; simp [h]
-termination_by s.utf8ByteSize-i
-decreasing_by exact Nat.sub_lt_sub_left h (String.lt_next s ⟨i⟩)
-
-/-- Share the byte traversal across delimiter checks. -/
-private def containsScalar (s : String) (c : Char) : Bool :=
-  scan s (· != c) < s.utf8ByteSize
-
-@[csimp] private theorem contains_eq : @String.contains = containsScalar := by
-  funext s c
-  exact any_from s (· == c) 0
 
 /-- When byte and scalar counts agree, every scalar occupies one byte. -/
 private theorem scalarWidths (cs : List Char) (a i : String.Pos) :
