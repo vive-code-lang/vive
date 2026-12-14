@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Frontend
 import ViveProofs.Surface.ArgumentTypes
+import ViveProofs.Surface.StorageInputs
 import ViveProofs.Surface.Traces
 
 namespace ViveProofs.Surface

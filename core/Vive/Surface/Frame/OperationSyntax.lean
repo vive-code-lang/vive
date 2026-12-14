@@ -39,25 +39,27 @@ def childReads (verb : String) (callee : Callable) :=
   keep dst
   return dst
 
+/-- Protocol grants have no storage position. Leave an unresolved
+    frame group and its suffix to Core, which knows the group's width. -/
 @[specialize] def handlerWords [Monad m] [MonadLiftT (Except String) m]
-    (capture : String → Option Nat → m String) (reads : Nat → Bool) (args : List String) : m (List String) := do
-  let mut saved := []
-  let mut values := #[]
-  let mut i := 0
-  for src in args do
-    -- Core expands storage groups. After one on either side, the
-    -- lexical position no longer identifies a physical parameter.
-    if src.startsWith "%" then return values.toList ++ args.drop values.size
-    let mut arg := src
-    if let some n ← liftM (Core.wordLiteral? src) then
-      if reads i then
-        if let some name := saved.lookup n then arg := name
-        else
-          arg ← capture src (some saved.length)
-          saved := (n,arg) :: saved
-    values := values.push arg
-    unless src.startsWith "@" do i := i+1
-  return values.toList
+    (capture : String → Option Nat → m String) (reads : Nat → Bool) (args : List String) : m (List String) :=
+  go 0 [] [] args
+where
+  @[specialize] go (i : Nat) (saved : List (UInt64 × String)) (rev : List String) : List String → m (List String)
+    | [] => pure rev.reverse
+    | src :: xs =>
+      if Source.hasMarker src '%' then pure (rev.reverseAux (src :: xs))
+      else if Source.hasMarker src '@' then go i saved (src::rev) xs
+      else do
+        let word? ← liftM (Core.wordLiteral? src)
+        match word?.filter (fun _ => reads i) with
+        | none => go (i+1) saved (src::rev) xs
+        | some n =>
+          match saved.lookup n with
+          | some arg => go (i+1) saved (arg::rev) xs
+          | none =>
+            let arg ← capture src (some saved.length)
+            go (i+1) ((n,arg)::saved) (arg::rev) xs
 
 /-- A field passed as a whole input has its own formal position. Strip
     that actual's prefix before checking any deeper projection. -/

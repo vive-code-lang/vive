@@ -840,6 +840,11 @@ of literals for editable and unmarked `proc` parameters. It also
 checks arguments after a frame group such as `%Pair`, which can
 occupy several slots. For these arguments `sourceFramed` can remain
 unsupported if a host previously received the same word.
+For storage calls that use a declared handler’s parameter modes, the
+[handler theorem](../../proofs/lean/ViveProofs/Surface/StorageInputs.lean)
+proves that Surface can replace a word with a slot only for a bound
+or a read-only or by-value input in the expanded signature. Protocol grants
+stay in the written row and occupy no storage position.
 
 When selection fails, [`sourceResidentEdit`](../Vive/Compiler/Correspondence/ResidentEdit/Refusal.lean)
 checks every drop against the adapter's refusal exit. It proves that
