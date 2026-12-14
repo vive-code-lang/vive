@@ -3,7 +3,7 @@ import Init.System.Uri
 import Vive.Editor.FileMap
 import Vive.Source.LineLexer
 import Vive.Source.Targets
-import Vive.Surface.Frame.Operands.Words
+import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Lexer
 
 namespace Vive.Editor
@@ -172,13 +172,19 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
 /-- Calls with parentheses use the signature-help reader. On a physical
     instruction, the compiler selects the target by its operand position. -/
 def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
-  if let some paren := (d.row t.line).find? (fun k => k.column > t.column && k.text == "(") then
+  let row := d.row t.line
+  if let some paren := row.find? (fun k => k.column > t.column && k.text == "(") then
     if (d.openCall (d.stop paren)).any (fun c => c.callee.line == t.line && c.callee.column == t.column) then return true
   let stop : String.Pos := ⟨(d.map.atScalar t.line (t.column+t.text.length)).byte⟩
   -- The qualifier in 'call m.f' is only the start of a target operand.
   if d.map.source.get stop == '.' then return false
   let words := Source.lineTokens ⟨d.map.source,⟨(d.map.origin (t.line-1)).byte⟩,stop⟩
   let (_,body) := Source.statement words
+  if body.contains "invoke" then
+    let ts := row.push (t.toSite.token "<eof>")
+    let op := Surface.Frame.Logical.Calls.statement ts 0 row.size
+    let k := Surface.Frame.Logical.Calls.callee ts op row.size
+    if op < k && k < row.size then return d.start row[k]! == (d.nameAt t).2
   return (Source.Targets.indices body).contains (body.length-1) &&
     body.getLast? == some (d.nameAt t).1
 

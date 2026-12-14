@@ -359,6 +359,9 @@ fn observe(x:word) -> y:word => x.read()?
 namespace alpha
   fn again(x:word):word => value(x)?
 places value:word
+namespace alpha
+  fn direct(value:word) -> y:word
+    invoke value value y ?
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -384,7 +387,8 @@ places value:word
         assert values[2] == {**doc("names"), "range": declared}, values[2]
         assert [r["range"]["start"] for r in values[3]] == [
             at(3, col), at(5, names.splitlines()[5].index("alpha_value")),
-            at(20, names.splitlines()[20].index("value("))], values[3]
+            at(20, names.splitlines()[20].index("value(")),
+            at(24, names.splitlines()[24].index("value"))], values[3]
         assert "alpha_value" in values[4]["signatures"][0]["label"], values[4]
         outline = {s["name"]: s for s in values[5]}
         assert outline["alpha_value"]["selectionRange"] == declared
