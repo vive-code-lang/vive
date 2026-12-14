@@ -5,7 +5,7 @@ import std.byte_buffer (byte_buffer_zeroed)
 import std.format (format_decimal)
 import std.os (
   Stream, os_accept_timeout, os_arg, os_argc, os_close, os_dup, os_listen, os_port,
-  os_read, os_stderr, os_stdout, os_timed_out, os_wait_readable, os_write_all
+  os_read_at, os_stderr, os_stdout, os_timed_out, os_wait_readable, os_write_all
 )
 import std.sync (
   Cancellation, Shared, cancel_check, cancel_clone, cancel_new, cancel_release,
@@ -21,7 +21,7 @@ fn receive(edit client:Stream, edit stop:Cancellation, edit packet:mutbytes, sta
   while left != 0
     cancel_check(edit stop)?
     if os_wait_readable(edit client, 100)? == 0 continue
-    n := os_read(edit client, packet[at,left])?
+    n := os_read_at(edit client, packet, at, left)?
     guard n != 0
     left -%= n
     at +%= n
