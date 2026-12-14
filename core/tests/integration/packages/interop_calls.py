@@ -97,7 +97,7 @@ static bool submit(const void *self, vv_take_Ticket arg) {
     return false;
 }
 int main(void) {
-    const vv_obj_Printer_vtable methods = {submit};
+    const vv_table_vv_obj_Printer methods = {submit};
     const vv_obj_Printer printer = {0, &methods};
     return vive_print(&printer, 11) || released != 11;
 }

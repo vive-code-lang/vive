@@ -228,7 +228,7 @@ def aliases (l : Layout) (types : List Ty) (declare : String → String → α) 
       let target := objectName (.named label args)
       names := declare target source :: names
       if !r.vtable.isEmpty then
-        names := declare (target ++ "_vtable") (source ++ "_vtable") :: names
+        names := declare (tableName target) (tableName source) :: names
   return names.reverse
 
 /-- Declarations are separated by one newline. Only the bytes written

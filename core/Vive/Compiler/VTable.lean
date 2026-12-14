@@ -64,17 +64,19 @@ private structure TableNames where
   tableType : String := symbol ++ "_type"
   bind : String := symbol ++ "_bind"
 
-private def header (checked : Checked) (view receiver : Ty) (table : TableNames) : Result String := do
+private def header (checked : Checked) (view receiver : Ty) (table : TableNames) : Result (String × List String) := do
   let layout ← Native.Layout.qualified checked [view,receiver]
   let args := [view,receiver].map (fun t => ({name := "",ty := .ref t,live := true} : Slot))
   let (objects,_) ← Native.Object.declarations checked layout args.zipIdx
   let v := Native.objectName view
+  let callbacks := Native.tableName v
   let r := Native.objectName receiver
-  return String.intercalate "\n" <| ["#ifndef " ++ table.headerGuard, "#define " ++ table.headerGuard,Native.HostABI.resultIncludes] ++
+  let text := String.intercalate "\n" <| ["#ifndef " ++ table.headerGuard, "#define " ++ table.headerGuard,Native.HostABI.resultIncludes] ++
     objects.map (·.text) ++ [s!"typedef {v} {table.view};", s!"typedef {r} {table.state};",
-    s!"typedef {v}_vtable {table.tableType};", Native.HostABI.cLinkage s!"extern const {table.tableType} {table.symbol};",
+    s!"typedef {callbacks} {table.tableType};", Native.HostABI.cLinkage s!"extern const {table.tableType} {table.symbol};",
     s!"static inline {table.view} {table.bind}(const {table.state} *state) " ++ "{",
     "  " ++ table.view ++ " view = { state, &" ++ table.symbol ++ " };", "  return view;", "}", "#endif", ""]
+  return (text,callbacks :: objects.filterMap (·.name))
 
 private def render (files : Source.Files) (viewSpec receiverSpec symbol : String)
     (options : ExportOptions) (policy : Loops.PolicyFile) : Result (String × String) := do
@@ -102,8 +104,8 @@ private def render (files : Source.Files) (viewSpec receiverSpec symbol : String
     declarations := (declarations.push u.code).push (bridge proc.name name slots)
     methods := methods.push ("  .call_" ++ member ++ " = " ++ name ++ ",")
     names := names.push (ExportNames.ofExport u)
-  let head ← header checked view receiver table
-  let code := String.intercalate "\n" <| [← localHeader names.toList false reserved,head] ++ declarations.toList ++
+  let (head,types) ← header checked view receiver table
+  let code := String.intercalate "\n" <| [← localHeader names.toList false (types ++ reserved),head] ++ declarations.toList ++
     ["const " ++ table.tableType ++ " " ++ symbol ++ " = {"] ++ methods.toList ++ ["};",""]
   return (head,code)
 

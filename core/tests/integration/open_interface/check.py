@@ -76,7 +76,9 @@ def main(work):
     # A provider called by one method shares the table aliases and all bridges.
     (work / "decoder.vive").write_bytes(VIEW.read_bytes())
     source = work / "provider.vive"
-    for name in ("vive_scale_type", "vive_scale_impl0_bridge", "VV_PLUGIN_vive_scale", "VV_HOST_TYPES"):
+    tables = (work / "vive_scale.abi.h").read_text().splitlines()
+    table_type = next(line.split()[1] for line in tables if line.endswith(" vive_scale_type;"))
+    for name in (table_type, "vive_scale_type", "vive_scale_impl0_bridge", "VV_PLUGIN_vive_scale", "VV_HOST_TYPES"):
         raw = f"extern c proc raw = {name} in x:word y?:word ok x y err x"
         source.write_text(PLUGIN.read_text().replace("fn multiply", raw + "\nfn multiply")
                           .replace("=> s.factor * n", "=> raw(n)?"))
@@ -97,6 +99,10 @@ def main(work):
     subprocess.run([*cc, HERE / "rows.c", work / "vive_summary.c", "-o", client], check=True)
     subprocess.run([client], check=True)
 
+    source.write_text(rows.read_text().replace("= label_octets", "= vv_table_vv_obj_Catalog"))
+    reject([*emit, source, work / "bad", "summary", "vive_summary", "--trust-foreign-module", source],
+           "conflicts with a C type name")
+
     # A stale interface can have the same nominal name but a different
     # slot order. Including both headers must diagnose that mismatch.
     contract = VIEW.read_text().splitlines(keepends=True)
@@ -114,20 +120,21 @@ def main(work):
     record = work / "cargo.vive"
     for entry, fields in [("raw", "repr C id:word derive copy forget"), ("owned", "id:word")]:
         record.write_text(f"""record Cargo {fields}
+record Port_vtable repr C n:word derive copy forget
 interface Sink
   fn send(self:&Self, take cargo:Cargo)
-  fn typeof(self:&Self) -> tag:word
+  fn typeof(self:&Self) -> tag:Port_vtable
 dynamic Port = Sink
 pub fn run(port:&Port, data:bytes) -> sent:bytes@data
   port.send(Cargo(data.len))?
   return data[..]
 """)
         subprocess.run([*emit, record, work / entry, "run", "vive_send", "--trust-foreign-module", record], check=True)
-    # GNU C++ must accept the table even though typeof cannot name a host method.
+    # Port_vtable is a result record. GNU C++ can bind typeof explicitly.
     subprocess.run([os.getenv("CXX", "c++"), "-std=gnu++20", "-DVIVE_CPP_SPANS", "-I", CORE / "runtime",
                     "-x", "c++", "-c", work / "raw/vive_send.abi.h", "-o", work / "sink.o"], check=True)
     reject([*cc, "-include", work / "raw/vive_send.abi.h", "-x", "c", "-c", work / "owned/vive_send.abi.h",
-            "-o", work / "bad.o"], "vv_obj_Port_vtable")
+            "-o", work / "bad.o"], "vv_table_vv_obj_Port")
 
     bad = work / "bad.vive"
     src = VIEW.read_text().split("pub fn measure")[0]

@@ -44,6 +44,13 @@ private def runtimeTypes : List String :=
 
 def Layout.typeNames (l : Layout) : List String := runtimeTypes ++ l.types.map l.ctype
 
+/-- Only a provider in the `vv_` namespace can shadow a public alias or a method table. -/
+private def Layout.publicTypes (l : Layout) : Std.HashSet String :=
+  let aliases := Object.aliases l l.types fun name _ => name
+  l.types.foldl (fun names t =>
+    if Foreign.isInterface (l.products[·]?) t then names.insert (tableName (l.ctype t))
+    else names) (Std.HashSet.ofList aliases)
+
 /-- Every unit shares the runtime types. Extend that set with its own layout. -/
 def Layout.typeIndex (l : Layout) : Std.HashSet String :=
   runtime.insertMany (l.types.map l.ctype)
@@ -59,12 +66,14 @@ structure ProviderRule where
   lowering : Lowering
   entries : EntryIndex
   types : Thunk (Std.HashSet String)
+  publicTypes : Thunk (Std.HashSet String)
   ieee : Thunk Bool
 
 def Lowering.providerRule (l : Lowering) (exported : String) : ProviderRule where
   lowering := l
   entries := l.graph.entryIndex exported
   types := Thunk.mk fun _ => l.layout.typeIndex
+  publicTypes := Thunk.mk fun _ => l.layout.publicTypes
   ieee := Thunk.mk fun _ => l.usesIeeeRuntime
 
 /-- Prototypes must be usable alongside the selected C declarations. -/
@@ -81,7 +90,7 @@ def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider
     throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
   if runtimeFunctions.contains symbol then
     throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
-  if rule.types.get.contains symbol then
+  if rule.types.get.contains symbol || ("vv_".isPrefixOf symbol && rule.publicTypes.get.contains symbol) then
     throw s!"foreign C symbol '{symbol}' conflicts with a C type name"
 
 /-- Keep one declaration per provider in discovery order. A repeated

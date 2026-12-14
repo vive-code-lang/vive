@@ -4607,7 +4607,8 @@ Both modes use the same size, alignment and field offsets.
 
 For each public nominal name that identifies one C product or open
 interface in the exporting package, the header exposes its `vv_obj_`
-typedef. Open interfaces also expose the corresponding `_vtable`.
+typedef. For an open interface `X`, the callback table is
+`vv_table_vv_obj_X`. Its name is distinct from every product typedef.
 A re-exported alias names the defining module's C type. If two public
 module members share the same short name but designate different types,
 neither receives that short typedef.

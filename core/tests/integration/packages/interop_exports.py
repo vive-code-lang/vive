@@ -101,7 +101,7 @@ static bool advance(const void *state, vv_obj_Item *current, vv_obj_Item *others
 }
 
 int main(void) {
-    static const vv_obj_Observer_vtable table = {advance};
+    static const vv_table_vv_obj_Observer table = {advance};
     bool accept = true;
     const vv_obj_Observer observer = {&accept, &table};
     vv_obj_Item items[3] = {0};
@@ -186,7 +186,7 @@ static bool get(const void *p, const vv_buffer_state **offsets, const vv_bytes *
 }
 int main(void) {
     vv_buffer_state offsets = {0};
-    const vv_obj_Reader_vtable table = {get};
+    const vv_table_vv_obj_Reader table = {get};
     const vv_obj_Reader reader = {&offsets, &table};
     uint64_t value = 0;
     assert(vive_select(&offsets) && vive_read(&reader, &value) && value == 42);

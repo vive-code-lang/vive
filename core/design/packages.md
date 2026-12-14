@@ -1068,7 +1068,9 @@ as both C and C++.
 The C header gives each public C product or open interface with an
 unambiguous name a typedef. For example, `pub import sensor (Row as SensorRow)`
 lets callers use `vv_obj_SensorRow`. For an interface `Reader`, use
-`vv_obj_Reader_vtable` for its callbacks. If two modules publish different
+`vv_table_vv_obj_Reader` for its callbacks. A product named `Reader_vtable`
+keeps the name `vv_obj_Reader_vtable`. External C functions must leave
+these typedefs available. If two modules publish different
 records called `Row`, re-export them under distinct names.
 
 A public type alias such as `pub type Reading = sensor.Row` also

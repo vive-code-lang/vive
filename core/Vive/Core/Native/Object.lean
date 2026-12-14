@@ -16,7 +16,7 @@ def rustType : Ty → String
 
 private def rustInterface (find : String → Option Record) (t : Ty) (methods : List (String × MethodSlots)) : String :=
   let name := objectName t
-  let table := name ++ "_vtable"
+  let table := tableName name
   let transfer := "vv_transfer_" ++ name
   let reader := "vv_reader_" ++ name
   let element := fun (ty : Ty) => if ty == .bytes || Foreign.isStore ty then "core::ffi::c_void" else rustType ty

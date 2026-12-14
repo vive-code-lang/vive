@@ -25,7 +25,7 @@ bool label_octets(const vv_bytes *rows, size_t len, uint64_t *n) {
 int main(void) {
     const uint8_t text[] = {'X', 'Y'};
     const vv_bytes rows[] = {{text, 2}, {NULL, 0}, {text + 1, 1}};
-    const vv_obj_Catalog_vtable methods = {labels, count};
+    const vv_table_vv_obj_Catalog methods = {labels, count};
     const vv_obj_Catalog view = {rows, &methods};
     struct vive_summary_result r = vive_summary(&view, 3);
     assert(r.ok && r.out_used == 1 && r.out_size == 3);

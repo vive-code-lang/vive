@@ -201,6 +201,9 @@ private def hostMethods (find : String → Option Record) (name : String) (metho
     (slots : MethodSlots) (emit : Ty × MethodMode → Option α) : List α :=
   Analysis.unique ((Analysis.unique slots).filterMap emit)
 
+/-- A callback table has its own namespace even when a product's name ends in `_vtable`. -/
+def tableName (object : String) := "vv_table_" ++ object
+
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
   let find := (RecordIndex.forMethods records methods).val
@@ -209,7 +212,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
       let sig := inputSignature find slots
       if sig == "void" then [] else ["#ifdef __cplusplus", "  using vv_inputs = " ++ sig ++ ";", "#endif"]
     | _ => []
-  let table := name ++ "_vtable"
+  let table := tableName name
   let fields := methods.map fun (member,slots) =>
     "  " ++ functionPointer (slots.map (Foreign.tableParam find)) ("call_" ++ member) "const void *" find ++ ";"
   -- If two generated headers disagree on slot order or type, C should

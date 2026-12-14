@@ -15,7 +15,7 @@ static bool note(const void *self, uint64_t step) {
 }
 
 int main(void) {
-    const vv_obj_Observer_vtable table = {note};
+    const vv_table_vv_obj_Observer table = {note};
     const vv_obj_Observer io = {0, &table};
     const uint64_t one = UINT64_C(0x3ff0000000000000);
     const uint64_t half_ulp = UINT64_C(0x3ca0000000000000);

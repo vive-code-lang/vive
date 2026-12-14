@@ -179,7 +179,8 @@ private theorem vacant (rule : ProviderRule) (h : rule.check name shape = .ok ()
   obtain ⟨role,h⟩ := passed h
   obtain ⟨_,h⟩ := passed h
   obtain ⟨_,h⟩ := passed h
-  refine ⟨entry,(passed h).1,?_⟩
+  have free := (passed h).1
+  refine ⟨entry,fun used => free (by simp [used]),?_⟩
   intro runtime
   cases shape <;> simp [runtime] at role ⊢
 
