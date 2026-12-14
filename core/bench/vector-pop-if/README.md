@@ -4,6 +4,12 @@ The [tail client](trace.vive) selects `vector_pop_if` and its two continuations 
 
 Rust 1.88 calls an `FnOnce(&mut T)` on the resident tail. Vive transfers exclusive ownership of `T` for the decision. The Rust receiver exercises mutation, false and true answers, genuine predicate unwind, and holding a popped payload across a refill. The Vive client explicitly restores an interrupted tail. [Rust 1.88 source](https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/vec/mod.rs#L2467-L2485)
 
+In [the typed client](trace.vive), `decide` restores a changed tail
+when the caller interrupts the predicate. The [mandatory client](held.vive)
+keeps its settlement handler active until refill finishes. The [word and
+owner workloads](cost.vive) expose `pop_words` and `pop_owners` for
+one decision and a reverse fold, matching the [Rust workload](cost.rs).
+
 Run from `core` with the compiler built, Rust 1.88 selected in `RUSTC` and sanitizer-capable Clang in `CC`.
 
 ```sh

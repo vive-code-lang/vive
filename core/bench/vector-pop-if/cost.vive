@@ -1,0 +1,49 @@
+import std.vector_pop_if (vector_pop_if, vector_pop_if_keep, vector_pop_if_remove)
+
+family Pop kind T owns
+  arithmetic wrapping
+
+  fn apply_{kind}(edit vec:buffer<T>, mode:word) -> item:T
+    invoke vector_pop_if(move vec, decision, item)?
+    let tag:word
+    scope
+      on fail
+        invoke vector_pop_if_keep decision item vec either
+      static if owns
+        tag = item[0] ^ 256
+        item[0] = tag
+        item[1] = tag ^ 90
+      static else
+        item = item ^ 256
+        tag = item
+    if mode == 0 || (mode != 1 && (tag & 1) != 0)
+      invoke vector_pop_if_keep decision item vec either
+      fail
+    invoke vector_pop_if_remove decision vec either
+
+  pub fn pop_{kind}(n mode seed spare:word) -> result:word
+    using vec := buffer.init<T>(n + spare)?
+    for i in ..n
+      tag := seed + i
+      static if owns
+        using on fail item := owner.from(tag, tag ^ 90)?
+        buffer.put(vec, item)?
+      static else
+        buffer.put(vec, tag)?
+    h := 7
+    if try invoke apply_{kind}(edit vec, mode, item)
+      using item
+      static if owns
+        h = 8 * 33 + item[0]
+      static else
+        h = 8 * 33 + item
+    while try buffer.take(vec, item)
+      using item
+      static if owns
+        h = h * 33 + item[0]
+      static else
+        h = h * 33 + item
+    return h
+
+instantiate Pop words word false
+instantiate Pop owners owner true

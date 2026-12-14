@@ -65,40 +65,24 @@ def pairs(s):
 
 
 def negatives(bins, out):
-    module = 'std.vector_pop_if (VectorPopIf, vector_pop_if, vector_pop_if_remove)\nimport std.owned_vector (Vector)'
+    module = 'std.vector_pop_if (VectorPopIf, vector_pop_if, vector_pop_if_remove)'
     fixtures = {
-        'held-vector': ('live read span or reference', '''pub proc bad(vec:Vector<word>) ok = err =
-  locals r:ref<word> d:VectorPopIf<word> item:word
-  buffer.borrow r vec 0 else empty
-  call vector_pop_if<word> vec d item -> bad bad
-bad:
-  drop r
-  fault
-empty:
-  return ok
-end'''),
-        'abandoned-decision': ('no implicit disposer', '''pub proc bad(d:VectorPopIf<word>) ok - err -
-  drop d
-  return ok
-end'''),
-        'forge-decision': ('private to its module', '''pub proc bad(vec:Vector<word>, d?:VectorPopIf<word>) ok d err vec
-  pack d vec
-  return ok
-end'''),
-        'open-decision': ('private to its module', '''pub proc bad(d:VectorPopIf<word>, vec?:Vector<word>) ok vec err d
-  unpack d vec
-  return ok
-end'''),
-        'unsettled-item': ('no implicit disposer', '''resource Duty x:owner
-pub proc bad(vec:Vector<Duty>) ok = err =
-  locals d:VectorPopIf<Duty> held:Duty
-  call vector_pop_if<Duty> vec d held else empty
-  call vector_pop_if_remove<Duty> d vec -> settle settle
-settle:
-  drop held
-empty:
-  return ok
-end''')}
+        'held-vector': ('live read span or reference', '''pub fn bad edit vec:buffer<word>
+  let r:&word
+  buffer.borrow r vec 0 ?
+  if try invoke vector_pop_if(move vec, decision, item) then fault()
+  drop r'''),
+        'abandoned-decision': ('no implicit disposer', '''pub fn bad take decision:VectorPopIf<word>
+  drop decision'''),
+        'forge-decision': ('private to its module', '''pub fn bad take vec:buffer<word> -> decision:VectorPopIf<word> ! vec
+  pack decision vec'''),
+        'open-decision': ('private to its module', '''pub fn bad take decision:VectorPopIf<word> -> vec:buffer<word> ! decision
+  unpack decision vec'''),
+        'unsettled-item': ('no implicit disposer', '''resource Duty payload:owner
+pub fn bad edit vec:buffer<Duty>
+  invoke vector_pop_if(move vec, decision, held)?
+  invoke vector_pop_if_remove decision vec either
+  drop held''')}
     for name,(reason,source) in fixtures.items():
         p=out/(name+'.vive');p.write_text('import '+module+'\n'+source+'\n')
         r=sp.run([bins/'vive','check',p],text=True,capture_output=True)
