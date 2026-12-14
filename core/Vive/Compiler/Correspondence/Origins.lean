@@ -127,7 +127,9 @@ def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := d
           letI := decideExpansion (code := q.code) built physical_code
           if valid : Faithful c i raw q then
             return ⟨q,.inl ⟨i,raw,selected,found,recipe,callback,valid,acts,built,rfl,physical_code⟩⟩
-          else throw s!"{i.name}: invalid selected instance, literal, or typed instruction"
+          else match q.decl.locals.findSome? (fun s => s.byteLiteral.bind (·.linked)) with
+            | some (symbol,_) => throw s!"{raw.decl.sourceName}: the literal pool cannot verify linked data '{symbol}'"
+            | none => throw s!"{i.name}: invalid selected instance, literal, or typed instruction"
   | none,some q =>
     have equal : q.decl.name = name := by
       rw [Checked.findProc?_eq] at recipe

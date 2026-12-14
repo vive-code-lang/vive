@@ -602,6 +602,10 @@ def package_entries():
     for claim in ("sourceFramed", "sourceTaskObservations"):
         assert tasks["proofs"][claim]["status"] == "proved", tasks["proofs"][claim]
 
+    data, = query("coverage", "tests/integration/packages/data", "fill")["exports"]
+    link = data["proofs"]["selectedLink"]
+    assert link["status"] == "unsupported" and "stride" in link["firstUnsupported"]["reason"], link
+
     workers = package_proofs("durable-kv/service", "workers")
     assert workers["typing"]["status"] == workers["sourceContract"]["status"] == "proved"
     assert workers["sourceOwnership"]["status"] == workers["providerABI"]["status"] == "conditional"

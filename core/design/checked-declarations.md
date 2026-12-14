@@ -621,6 +621,13 @@ In the [tasks package](../tests/integration/packages/scopes/tasks.vive),
 Coverage resolves the child’s call in the module that owns `tasks.vive`,
 even though another file implements `right`.
 
+`selectedLink` checks each inline byte literal against the destination
+pool. That pool cannot verify the bytes a package initializer assigns
+to a linked data symbol.
+In the [ramp package](../tests/integration/packages/data/lib.vive),
+`fill` calls `sample`, which reads `stride`. Both `selectedLink` and
+`sourceProgram` report `unsupported` and identify that symbol.
+
 A mixed program has one meaning for each selected worker. The report
 counts retained Surface bodies, Core procedures, generated bodies and
 provider declarations.
