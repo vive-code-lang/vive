@@ -46,17 +46,12 @@ structure InputGroups where
   widths : Std.HashMap String Nat := {}
   deriving Repr, Inhabited
 
-def InputGroups.ofPaths (paths : List (String × List String)) : InputGroups := Id.run do
-  let mut g : InputGroups := {}
-  for (name,path) in paths do
-    let mut parent := ""
-    for label in path.dropLast do
-      parent := if parent.isEmpty then label else parent ++ "." ++ label
-      g := {g with widths := g.widths.insert parent (g.widths.getD parent 0 + 1)}
-    g := {g with
-      paths := g.paths.insert name path
-      members := g.members.insert (".".intercalate path) name}
-  return g
+def InputGroups.ofPaths (paths : List (String × List String)) : InputGroups :=
+  -- Unpack the maps to keep updates in place.
+  paths.foldl (init := {}) fun ⟨members,byName,widths⟩ (name,path) =>
+    let (widths,key) := path.tail.foldl (init := (widths,path.headD "")) fun (widths,key) label =>
+      (widths.insert key (widths.getD key 0 + 1),key ++ "." ++ label)
+    {widths, paths := byName.insert name path, members := members.insert key name}
 
 /-- Ordered transfers and their shared membership test. -/
 structure Transfers where
