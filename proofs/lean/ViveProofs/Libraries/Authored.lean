@@ -14,6 +14,7 @@ import ViveProofs.Libraries.Authored.Within
 import ViveProofs.Libraries.Authored.Joining
 import ViveProofs.Libraries.Authored.Decision
 import ViveProofs.Libraries.Authored.DequeProtocol.Family
+import ViveProofs.Libraries.Authored.DequeProtocol.Projected.Execution
 import ViveProofs.Libraries.Authored.DequeFilter.Family
 import ViveProofs.Libraries.Authored.DequeTransfer.Family
 import ViveProofs.Libraries.Authored.Separator
@@ -398,6 +399,13 @@ constructors with their exact representability checks.
     resident at the wrap wins immediately. Otherwise the search returns
     the last equal index or the insertion point. `Family.partition`
     identifies the length of a prefix of nonzero predicate replies.
+    `DequeProtocol.Projected.inspect` recognizes both projected searches
+    on the client's installed graph, including the declared key comparison.
+    `Projected.executes` establishes the exact return and memory effects
+    under `Projected.Premises`. The client supplies execution proofs for
+    its policy transitions and any settlement callback. `Projected.selected`
+    gives the same sorted-search result for stable keys. `Projected.refused`
+    locates a failed projection or settlement on a live resident.
 
     `Splitting.Family.session` proves that every returned part is a loan
     of its exact interval between delimiters. The uncapped sequence is

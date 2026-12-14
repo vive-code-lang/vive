@@ -49,6 +49,34 @@ without exposing its ring. End all element loans before moving it.
 | Test membership | `deque_contains` | The [structural key example](tests/collections/deque_keys.vive) borrows a resident as the query. Both views survive the search. The result is 1 for a match and 0 otherwise. |
 | Search a sorted ring | `deque_lower_bound`, `deque_upper_bound`, `deque_binary_search` | Import the bounds from [`std.owned_deque`](owned_deque.vive) and binary search from [`std.deque_search`](deque_search.vive). Bounds are logical partition indices. Binary search reports the first equal index and a found flag, or the insertion index on a miss. [Search and comparator examples](../bench/deque-search/README.md) |
 
+For a projected key, import `deque_binary_search_by_key` from
+[`std.deque_search`](deque_search.vive) and bind `project_deque_key`.
+The search drops each key after comparison. For a key that requires
+settlement, bind `settle_deque_key` and call
+`deque_binary_search_by_key_with_settlement`. Settlement consumes the key
+on either exit. Both calls preserve the ring and the needle. Policy updates
+survive a refusal. With sorted keys and stable comparisons, an equal key at
+the start of the second run wins immediately. Otherwise the result is the
+last equal index or the insertion index.
+
+Run the [settlement example](tests/collections/deque_projection.vive) to
+observe a hit at the wrap followed by a refusal after consuming a key.
+
+<!-- vive:run -->
+```sh
+./vive run core/std/tests/collections/deque_projection.vive
+```
+
+```json
+{"status":"ok","rows":[]}
+```
+
+The [execution theorem](../../proofs/lean/ViveProofs/Libraries/Authored/DequeProtocol/Projected/Execution.lean)
+follows the selected search and structural comparator. It requires
+[finite returns with the specified effects](../../proofs/lean/ViveProofs/Libraries/Authored/DequeProtocol/Projected/Binding.lean)
+for the client callbacks. The [search laws](../../proofs/lean/ViveProofs/Libraries/Authored/DequeProtocol/Projected/Model.lean)
+then identify the result or the callback that refused at a live index.
+
 [Indexed insertion and removal](../bench/deque-index-shifts/README.md)
 preserve order by shifting the shorter side. A long shift moves contiguous
 runs inside the same backing, with one adjacent move if the path wraps.

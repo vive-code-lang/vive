@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.deque_storage (deque_init, deque_push_front, deque_push_back)
+import std.deque_search (deque_binary_search_by_key_with_settlement, project_deque_key, settle_deque_key)
+
+resource Key order rank:word ticket:owner
+record Policy calls stop:word
+
+fn project edit policy:Policy, item:&word -> key:Key
+  policy.calls += 1
+  rank := word(item)
+  return Key(rank, owner.from(rank)?)
+
+fn consume take key:Key
+  unpack key ..
+  drop ticket
+
+fn settle edit policy:Policy take key:Key
+  consume(move key)
+  guard policy.calls != policy.stop
+
+bind project_deque_key<Policy,word,Key> project
+bind settle_deque_key<Policy,Key> settle
+
+pub fn main()
+  using q := deque_init<word>(2)?
+  deque_push_front(edit q, 1)?
+  deque_push_back(edit q, 2)?
+  using policy := Policy(0, 2)
+  target := Key(2, owner.from(2)?)
+  on fail consume(move target)
+
+  # The first comparison at the wrap is equal.
+  pos found := deque_binary_search_by_key_with_settlement(&q, edit policy, &target)?
+  guard pos == 1, found == 1, policy.calls == 1
+  # Refusal after consuming the second key preserves the updated policy.
+  if try invoke deque_binary_search_by_key_with_settlement(&q, edit policy, &target, index, hit)
+    guard false
+  guard policy.calls == 2
+  consume(move target)

@@ -63,6 +63,9 @@ For the historical timing comparison, use the [recorded compiler and source revi
 
 ## Borrowed membership and projected keys
 
+See [owned collections](../../std/owned-collections.md) for a runnable
+settlement example and the callback premises of the Reference proof.
+
 `deque_contains` searches the two physical runs by structural equality. `deque_binary_search_by_key` compares projected keys in the existing cursor’s probe order. A projection that produces a key with an explicit disposal duty uses `deque_binary_search_by_key_with_settlement`. Both ordinary exits preserve the caller’s policy, including its updates before a refusal.
 
 On the M5 Max, the checked implementation at `68f429959` matched Rust 1.88 on 3,753 projected histories, 1,354 allocation-denial schedules, 1,083 membership inputs and 534 ordinary word-key searches. The instrumented C runner accounted for 237,501 boxed releases. The 199 Reference cases checked complete outputs and owner accounting. Native runs used optimized and sanitized builds. These are correctness results. The [source and replay files](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/stdlib-deque-projected-replay-20261106.tar.gz) restore with `python3 scripts/artifacts.py restore stdlib-deque-projected-replay --from release`.

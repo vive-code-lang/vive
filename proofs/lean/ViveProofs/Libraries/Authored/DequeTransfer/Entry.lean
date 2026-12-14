@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.DequeTransfer.Body
+import ViveProofs.Libraries.Authored.DequeTransfer.Restore
 
 namespace ViveProofs.Libraries.Authored.DequeTransfer.Loop
 open Vive.Core Reference Library WordDeque
@@ -7,13 +8,6 @@ variable (g : Kernel p q) (r : Run)
 def open_ (scap dcap src dst : Option Value) := r.args ++ #[scap,dcap,src,dst,none]
 def cursor (src dst : UInt64) := open_ r (word r.src.cap.toUInt64) (word r.dst.cap.toUInt64) (word src) (word dst)
 def fuel (n : Nat) := 15+7*n
-
--- Reduce each fixed return mapping once as list updates.
-scoped macro "restoreDeque" : tactic => `(tactic|
-  (apply Array.toList_inj.mp
-   simp only [moveArgs,restoreArgs,List.zipIdx_cons,List.zipIdx_nil,List.foldl_cons,List.foldl_nil,
-     Array.set!_eq_setIfInBounds,Array.toList_setIfInBounds]
-   rfl))
 
 private theorem sendSrc (a b) : ([7,5].map fun i => (cursor r a b)[i]!).toArray =
     #[word a,word r.src.cap.toUInt64] := rfl

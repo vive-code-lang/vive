@@ -78,6 +78,21 @@ run_cmd
   let pair := Vive.Core.Ty.array 2 .octet
   let storage ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/deque_storage.vive"))
   discard <| IO.ofExcept (DequeTransfer.certify storage .owner)
+  let projected : List (String × String × String × Vive.Core.Ty × Vive.Core.Ty × Vive.Core.Ty) :=
+    [("bench/deque-search/by.vive","simple_queries","deque_binary_search_by_key",
+      .named "CountedQuery" [],.named "SearchItem" [],.word),
+     ("std/tests/collections/deque_projection.vive","main","deque_binary_search_by_key_with_settlement",
+      .named "Policy" [],.word,.named "Key" [])]
+  for (file,entry,name,policy,item,key) in projected do
+    let source ← Vive.Source.load ("../../core/"++file)
+    let client ← IO.ofExcept (discover source)
+    let some (origin,_) := source.texts.find? (fun t => t.1.endsWith "/deque_search.vive")
+      | throwError "missing deque search source"
+    let root ← IO.ofExcept (Client.Root.capture client.checked entry)
+    let req ← IO.ofExcept ((client.inModule origin).query name [policy,item,key])
+    let some installed := root.lookup? req | throwError "missing {name}"
+    let some _ := DequeProtocol.Projected.inspect client.checked.records root.graph installed.val.proc key
+      | throwError "unrecognized projected search {name}"
   let deque ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/owned_deque.vive"))
   let req ← IO.ofExcept (deque.query "deque_resize_copy" [pair])
   let some model := chooseRule deque.rules req | throwError "missing deque_resize_copy model"
