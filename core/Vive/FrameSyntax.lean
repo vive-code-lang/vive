@@ -1,51 +1,11 @@
 import Vive.Analysis.NameIndex
-import Vive.Frontend.Frames
-import Vive.Identifier.Distinct
+import Vive.FrameSyntax.States
 
 /-! Library storage descriptions exist only while elaborating source. The
     machine sees typed slots and checked cuts. -/
 namespace Vive.FrameSyntax
 
 open SourceSlots (Field)
-
-private def ordered (fields names : List String) :=
-  Analysis.withMembers names.length names fields.filter
-
-/-- Physical slots always occur in their declared order, irrespective of how a
-    state spells its live fields. -/
-def Frame.layout (f : Frame) := ordered (f.fields.map Field.name)
-
-theorem Frame.layout_eq_iff (f : Frame) (a b : List String) :
-    f.layout a = f.layout b ↔ ∀ n ∈ f.fields.map Field.name, n ∈ a ↔ n ∈ b := by
-  constructor
-  · intro same n field
-    simpa [Frame.layout,ordered,field] using congrArg (n ∈ ·) same
-  · intro agree
-    apply List.filter_congr
-    intro n field
-    exact Bool.eq_iff_iff.mpr (by simpa using agree n field)
-
-/-- Frame state names abbreviate physical layouts. Distinct protocol phases
-    with the same live fields require nominal resource types. -/
-def Frame.checkLayouts (f : Frame) : Result Unit :=
-  match f.states with
-  | [] | [_] => .ok ()
-  | states =>
-    let fields := f.fields.map Field.name
-    let layouts := states.map fun s => ordered fields s.2
-    match duplicate? layouts with
-    | none => .ok ()
-    | some live =>
-      let names := (states.zip layouts).filterMap fun (s,slots) => if slots == live then some s.1 else none
-      let pair := "' and '".intercalate (names.take 2).reverse
-      .error s!"frame {f.name} states '{pair}' have the same live fields. Use a resource type for distinct protocol phases."
-
-theorem Frame.checkLayouts_ok_iff (f : Frame) : f.checkLayouts = .ok () ↔
-    (f.states.map fun s => f.layout s.2).Nodup := by
-  unfold Frame.checkLayouts
-  split <;> simp_all
-  rw [←duplicate?_none]
-  split <;> simp_all [Frame.layout]
 
 structure Use where
   frame : Frame

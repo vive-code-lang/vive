@@ -221,6 +221,13 @@ def check_layouts(root, binaries):
     source.write_text(distinct.replace("second value secret", "second secret data"))
     rejected(binaries / "vive", source, "reordered equal frame layouts", "same live fields", "second")
 
+    fields = " ".join(f"x{i}:word" for i in range(65))
+    wide = f"frame Wide {fields}\n  state first x0\n  state last x64\n  state pair x63 x64\n"
+    source.write_text(wide + CRATE)
+    run(binaries / "vive", "check", source)
+    source.write_text(wide + "  state repeated x64 x63\n" + CRATE)
+    rejected(binaries / "vive", source, "wide duplicate", "same live fields", "'pair' and 'repeated'")
+
 
 def check_rejections(root, binaries):
     private = r"private|hidden|not exposed|not visible|unknown (slot|procedure)"
