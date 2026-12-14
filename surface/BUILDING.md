@@ -522,8 +522,11 @@ types and names supplied by `..`. For `expand Worker_{key} out`, see
 defaults, even if your caller overrides the default for `key`.
 If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.
-For defaults used by the call, the entry also shows the argument
-position, expression and any fixed code values.
+If the caller can choose `Ink_{shade}.len`, check `constants` in
+the expansion for each matching length. When substitution changes
+an input type, compare `annotation` with `type`. For a default,
+find the original expression by position in `defaults`. If earlier
+arguments change it, the input’s `default` shows the new expression.
 For a family that declares `fn name(x:T)` with `T=Width`, look up
 the defining file’s `Width` in the module’s type declarations.
 

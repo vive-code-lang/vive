@@ -4265,11 +4265,18 @@ For a call to a known fragment, look under `expansions`. Each entry
 lists the helper’s ordered `inputs`. An input includes its mode and any
 type annotation after substituting known syntax arguments. For example,
 passing `word` and `2` for `T` and `N` gives `word[2]` for `data:T[N]`.
+When the spelling changes, the input also shows the helper’s `annotation`.
 Only inputs forwarded by name with `..` carry a `name`.
 The optional `defaults` pairs give zero-based positions and expressions
-used by the call. Check `constants` for code reads in these expressions.
+written by the helper. An input also shows `default` when earlier
+arguments change that expression. Check `constants` for code reads in
+input types and defaults.
 The input type shows known code values. If the caller supplies `Sizes.len`
 for `N`, the count comes from the caller’s file.
+If that caller can choose `Ink_{shade}.len`, check each matching length.
+With a helper from another file, `N=Ink_B.len` distinguishes the caller’s
+count from the helper’s own `Ink_B.len`. Read the original expression to
+see which count is doubled in `2*N+Ink_{shade}.len`.
 For a fragment that contributes catalog rows, read its `patterns`
 and any `selections`. An explicit `Price::Low` appears in the
 fragment’s `constants`. For a bare `Low` in a `u8<Price>` column,

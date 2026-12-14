@@ -216,7 +216,7 @@ private def catalogKey (origin : Origin) (written : String) (ref : Fixed) (catal
 /-- A caller can replace a syntax default with another member or field
     of a private family. The fixed rows have already been substituted. -/
 private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substitution.Bindings) (cell : Bool) (args : Thunk Captured)
-    (text : String) : Observed := Id.run do
+    (text : String) (operand? : Option (String → Observed) := none) : Observed := Id.run do
   if text.endsWith "::[]" then
     let some ref := catalogName origin args.get (text.dropRight 4) | return []
     return (catalogNames b fixed ref).toList.filterMap fun name => do
@@ -224,7 +224,7 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
       let key := catalogKey origin (text.dropRight 4) ref name ++ "::[]"
       return (#[(Site.atPosition origin.2 1).token key],0)
   let mut out := codeReads b origin text args cell
-  unless text.contains '{' || (cell && out.isEmpty) do return out
+  unless operand?.isSome || text.contains '{' || (cell && out.isEmpty) do return out
   let .ok tokens := lex origin.1 text origin.2 | return out
   let ts := Frame.rowTemplate tokens
   for i in [:ts.size] do
@@ -235,7 +235,9 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
       let (family,property,_) ← selectedProperty? ts i
       guard ((choices (bound fixed property) fun _ => #["len"]).contains "len")
       return family
-    let some family := ref?.map (writtenRoot root ·.family) <|> length? | continue
+    let some family := ref?.map (writtenRoot root ·.family) <|> length? | do
+      if let some read := operand? then out := read root ++ out
+      continue
     let end_ := i+1+ref?.elim 0 (·.extra)
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
     let some target := catalogName origin args.get family | continue
@@ -276,7 +278,7 @@ private def rowArgument (b : Review) (site : Origin) (args : Captured) (word : S
 private def suppliedCode (b : Review) (origin : Origin) (known : Thunk Captured) (word : String) : Observed := Id.run do
   let word := if word.contains ':' then (word.toSubstring.takeRightWhile (· != ':')).toString else word
   let some a := argument? known.get word | return []
-  unless a.text.contains ':' do return []
+  unless a.text.contains ':' || a.text.contains '.' do return []
   let reads := selectableCodes b a.site {} true (.pure {}) a.text
   return reads.map fun (ts,n) =>
     (#[ts[0]!.toSite.token (catalogKey origin word a ts[0]!.text)],n)
@@ -488,21 +490,29 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
 private def constants (values : Observed) : Constants :=
   values.map fun (ts,n) => (String.join (ts.toList.map (·.text)),integerJson n)
 
-private def templateConstants (f : Frame.DeclarationFamily) (b : Review)
+/-- A caller can supply a catalog name or a whole expression. Match
+    operands only at a selector root, leaving member names literal. -/
+private def operandReads (b : Review) (site : Origin) (args : Thunk Captured) : String → Observed :=
+  let fixed := Thunk.mk fun _ => literals args.get
+  let indirect := Thunk.mk fun _ => args.get.values.any fun a => a.any (·.text.contains '{')
+  fun term =>
+    if indirect.get then selectableCodes b site fixed.get false args term (some (suppliedCode b site args))
+    else selectedCodes b site args [] term (if term.contains '{' then fixed.get else {})
+
+private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (omitted? : Option (List String) := none)
     (decls? : Option Reads := none) (outer? : Option Projection := none) : CatalogReads := Id.run do
-  let scope := Thunk.mk fun _ => fixedInputs f b passed f.parameters.size omitted?.isSome
   let catalog := decls?.elim {} (declarationCodes f b scope outer?)
+  let types := operandReads b f.definitionId scope
   let mut reads := catalog.direct
   for i in [:f.parameters.size] do
     let p := f.parameters[i]!
-    if omitted?.isNone then
-      if let .capture (.value (some ty)) := p.input then
-        reads := selectedCodes b f.definitionId scope [] ty.val ++ reads
+    if let .capture (.value (some ty)) := p.input then
+      reads := types ty.val ++ reads
     if let some text := p.default? then
       if omitted?.all (·.contains p.key) then
-        let earlier := Thunk.mk fun _ => fixedInputs f b passed i
-        reads := selectedCodes b f.definitionId earlier [] text ++ reads
+        let earlier := Thunk.mk fun _ => fixedInputs f b passed i omitted?.isSome
+        reads := operandReads b f.definitionId earlier text ++ reads
   return {catalog with direct := reads}
 
 private def CatalogReads.report (r : CatalogReads) (row : Json) (inherited : Constants := []) :=
@@ -538,31 +548,47 @@ private def memberBody (f : Frame.DeclarationFamily) (b : Review) (known : Captu
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
-    (args : List Operand) (supplied : Captured) (outer? : Option Projection) : Json × Constants :=
-  let bindings := Thunk.mk fun _ => args.foldl (init := ({} : Frame.Substitution.Bindings)) fun env p =>
-    if p.input.captured then env else
-    if omitted p then env.insert p.key (Frame.Substitution.text p.text env) else
-    ((supplied[p.key]?.join).map fun a => env.insert p.key a.text).getD env
+    (args : List Operand) (supplied : Captured) (outer? : Option Projection) : Json × Constants := Id.run do
+  let scope := b.inputs?.getD {}
+  -- A type sees the whole invocation. A default sees only earlier arguments.
+  let applied := Thunk.mk fun _ => Id.run do
+    let mut env : Frame.Substitution.Bindings := {}
+    let mut defaults := #[]
+    for (p,i) in args.zipIdx do
+      if omitted p then
+        let text := if env.isEmpty then p.text else Frame.Substitution.text p.text env
+        -- A signature's shape already follows the generated header.
+        if p.input.captured || (scope.before f.definitionId p.text).isNone then
+          defaults := defaults.push (i,p.text,text)
+        unless p.input.captured do env := env.insert p.key text
+      else if !p.input.captured then
+        if let some a := supplied[p.key]?.join then env := env.insert p.key a.text
+    return (env,defaults)
   let known := Thunk.mk fun _ => fixedInputs f b supplied f.parameters.size true
   let spell := fun ty =>
     let ty := codeValues b f.definitionId known ty
-    if bindings.get.isEmpty then ty else Frame.Substitution.text ty bindings.get
-  let inputs := args.map fun p =>
+    if applied.get.1.isEmpty then ty else Frame.Substitution.text ty applied.get.1
+  let mut inputs := args.toArray.map fun p =>
     let forwarded := if p.supplied?.isSome && !omitted p then some p.key else none
-    Json.mkObj <| templateInput p.input spell ++ Json.opt "name" forwarded
-  let scope := b.inputs?.getD {}
-  let defaults := args.zipIdx.filterMap fun (p,i) => do
-    guard (omitted p)
-    -- A signature's shape already follows the generated header.
-    guard (p.input.captured || (scope.before f.definitionId p.text).isNone)
-    return (i,p.text)
+    let fields := match p.input with
+      | .capture (.value (some ty)) =>
+        let value := spell ty.val
+        let annotation? := if value == ty.val then none else some ty.val
+        templateInput p.input id (some value) ++ Json.opt "annotation" annotation?
+      | _ => templateInput p.input id
+    Json.mkObj <| fields ++ Json.opt "name" forwarded
+  let mut defaults := #[]
+  if args.any omitted then
+    for (i,source,text) in applied.get.2 do
+      defaults := defaults.push (i,source)
+      if text != source then inputs := inputs.modify i (·.setObjVal! "default" (.str text))
   let row := Json.mkObj [("inputs",toJson inputs)]
-  if defaults.isEmpty && outer?.isNone then (row,[]) else
+  if defaults.isEmpty && outer?.isNone && !args.any (·.input matches .capture (.value (some _))) then return (row,[])
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
   let body? := outer?.map fun _ => memberBody f b known.get outer?
   let row := body?.elim row fun r => r.toGenerated.report row f {}
-  let catalog := templateConstants f b supplied (some ((args.filter omitted).map (·.key))) body? outer?
-  (catalog.report row,constants catalog.cells)
+  let catalog := templateConstants f b known supplied (some ((args.filter omitted).map (·.key))) body? outer?
+  return (catalog.report row,constants catalog.cells)
 
 /-- A generated worker can name an earlier private type directly or use
     a syntax default as its annotation. Its own type parameters shadow both. -/
@@ -810,7 +836,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let .ok raw := lex f.file written (j+1) | return (ts,none)
         let raw := Frame.rowTemplate raw
         let (target,extra) := Frame.Logical.signatureAt raw 1
-        let args := (raw.extract (2+extra) raw.size).map fun t =>
+        let args := raw.extract (2+extra) raw.size
+        let args := args.mapIdx fun i t =>
+          if i > 0 && ["::","."].contains args[i-1]!.text then t else
           let bare := Frame.Family.unbraced t.text
           if !local_.contains t.text && local_.contains bare then {t with text := bare} else t
         let boundary := 2 + (Frame.Logical.signatureAt ts 1).2
@@ -971,9 +999,10 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
       let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}
+      let known := Thunk.mk fun _ => fixedInputs f bindings {} f.parameters.size
       let visit := fun (project? : Option Projection) (projectInputs : Bool) =>
         let initial := project?.elim {} fun _ =>
-          memberBody f bindings (fixedInputs f bindings {} f.parameters.size) project?
+          memberBody f bindings known.get project?
         ((headerReads f {bindings with projectInputs} roles (f.file != file || !pending.isEmpty)
           templates available none project?).run {initial with reports}).2
       let content := fragmentContent f
@@ -1007,7 +1036,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
       row := reads.toGenerated.report row f (display?.getD {})
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
-      let catalog := templateConstants f bindings (decls? := some reads) (outer? := project?)
+      let catalog := templateConstants f bindings known (decls? := some reads) (outer? := project?)
       row := catalog.report row (constants catalog.cells ++ reads.cells)
       unless f.roles.isEmpty do
         row := row.setObjVal! "roles" (roleFacts roles spell)

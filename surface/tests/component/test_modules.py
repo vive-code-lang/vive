@@ -794,6 +794,35 @@ pub fragment Fixed(place dst)
                 self.assertEqual(updated['templates'][key] == old['templates'][key], value == 5)
             self.assertEqual(updated['templates']['Fixed'], old['templates']['Fixed'])
 
+    def test_delegated_count_keeps_the_two_catalog_scopes(self):
+        price = """import ink (Read)
+codes Ink_B = Tag
+pub fragment Price(place out, v, syntax shade)
+  expand Read(out, v, shade, Ink_{shade}.len)
+"""
+        a, b = "2*size+Ink_{shade}.len", "2*Ink_{shade}.len+size"
+        helper = """codes Ink_B = Black White Gold
+pub fragment Read(place out, v:word[%s], syntax shade, syntax size, n:word=%s)
+  out = n
+"""
+        files = {"price.vive": price, "ink.vive": helper % (a, a)}
+        query = dict(path="main.vive", files=files, source="pub import price (Price)")
+        call = dict(path="main.vive", files=files, entry="answer", source="""import price (Price)
+pub fn answer():word
+  n := 0
+  expand Price(n, [0, 0, 0, 0, 0], B)
+  return n
+""")
+        old = request("api", **query)["fingerprint"]
+        self.assertEqual(request("run", **call)["observation"]["result"], 5)
+        files["ink.vive"] = helper % (a, b)
+        self.assertNotEqual(request("api", **query)["fingerprint"], old)
+        self.assertEqual(request("run", **call)["observation"]["result"], 7)
+        files["ink.vive"] = helper % (b, a)
+        self.assertNotEqual(request("api", **query)["fingerprint"], old)
+        with self.assertRaises(Diagnostic):
+            request("run", **call)
+
     def test_nested_captures_check_the_forwarded_array(self):
         source = """type Item = word
 codes Count = Single

@@ -726,6 +726,21 @@ pub family Make name shade=R
         assert capture(size.replace("Color=4", "Color=5"))["templates"] == old
     default = tint.split("pub family", 1)[0] + "pub fragment Price(syntax shade, n:word=Tint_{shade}::Color)\n  return n\n"
     assert capture(default)["templates"] != capture(default.replace("Color=4", "Color=5"))["templates"]
+    delegated = """codes Tone_R = Tag
+codes Tone_B = Tag
+codes Fee = R=3 B=7
+fragment Read(v:u8[Tone_{shade}.len], place out, syntax shade, syntax fee, n:word=2+fee)
+  out = n
+pub fragment Price(place out, v, syntax color=R)
+  expand Read(v, out, color, Fee::{color})
+"""
+    prices = capture(delegated)["templates"]
+    assert prices != capture(delegated.replace("Tone_B = Tag", "Tone_B = Tag Pad"))["templates"]
+    assert prices != capture(delegated.replace("B=7", "B=8"))["templates"]
+    fixed = delegated.replace("Fee::{color}", "(Fee::B+1)")
+    prices = capture(fixed)["templates"]
+    assert prices != capture(fixed.replace("B=7", "B=8"))["templates"]
+    assert prices == capture(fixed.replace("R=3", "R=4"))["templates"]
     # Even an empty mask requires a catalog. Both slots use the same shade.
     mask = tint.replace("Tint_R", "Tint_R_R").replace("Tint_B", "Tint_B_B").replace("Other", "Tint_B_R")
     mask += "  pub codes name columns cost:u8<Tint_{shade}_{shade}.mask>\n    One 0\n"

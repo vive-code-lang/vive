@@ -445,7 +445,14 @@ in declaration order with their `mode` and optional `type`. Fixed
 syntax arguments substitute into the annotation. A required input
 supplied by `..` also gives its `name`. Omitted inputs appear as
 `defaults` pairs of zero-based argument position and expression.
-An entry’s `constants` reports code reads in the selected defaults.
+Only earlier syntax arguments substitute into a default. When
+substitution changes the spelling, the input includes the original
+`annotation` alongside its `type`, or the substituted `default`
+alongside the expression in `defaults`.
+An entry’s `constants` reports code reads in input types and selected
+defaults, including choices passed as a complete operand such as
+`Fee::{color}` or `Ink_{shade}.len`. The supplying file binds the
+catalog in that operand.
 When a fragment supplies rows to a projected catalog, the entry also
 describes those rows under `patterns`, with their `selections` and
 scalar `constants`. A shorthand member selects from the enclosing

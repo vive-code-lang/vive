@@ -290,7 +290,6 @@ def writtenRoot (root key : String) :=
 def selectedProperty? (ts : Array Token) (i : Nat) : Option (String × String × Nat) := do
   guard (ts[i+1]?.any (·.text == "."))
   let (key,n) := Frame.Logical.signatureAt ts i
-  guard (key.text.contains '{')
   let suffix := Source.labelName ts[i+n]!.operandName.text
   guard (suffix == "len" || suffix.contains '{')
   return (writtenRoot ts[i]!.text (key.text.dropRight (suffix.length + 1)),suffix,n)
