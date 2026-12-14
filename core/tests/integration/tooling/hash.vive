@@ -15,6 +15,15 @@ pub fn offer_key(take map:table.Map<word,word>, take candidate:word) -> result:t
 pub fn install_value(take entry:table.VacantEntry<word,word>, take value:word) -> map:table.Map<word,word> ! entry value
   map = table.vacant_insert(move entry value)?
 
+pub fn offer_owner(take map:table.Map<owner,owner>, take candidate:owner) -> result:table.Lookup<owner,owner> ! map candidate
+  return table.entry(move map candidate)?
+
+pub fn open_owner(take map:table.Map<owner,owner>, query:&owner) -> ticket:table.OccupiedEntry<owner,owner>, value:owner ! map
+  ticket,value = table.occupied_open(move map,query)?
+
+pub fn withdraw_owner(take ticket:table.OccupiedEntry<owner,owner>) -> map:table.Map<owner,owner>, key:owner ! ticket
+  map,key = table.occupied_remove(move ticket)?
+
 pub fn resident_key(view:&table.OccupiedEntry<owner,owner>) -> key:&owner@view
   return table.occupied_key(view)?
 

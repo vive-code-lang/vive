@@ -132,5 +132,21 @@ theorem Valid.terminal (v : s.Valid) : s.at? s.cursor = s.get := by
       obtain ⟨i,w⟩ := (s.member y).1 (List.mem_of_find?_eq_some h)
       rw [v.unique i _ y x w e (List.find?_some h) yes] at w
       exact e.symm.trans w
+/-- Identical placement and agreement on the occupied buckets give
+    the same probe cursor, even when the key predicates differ. -/
+theorem cursor_eq {u : Search α} (cells : s.cells=u.cells) (origin : s.origin=u.origin)
+    (accept : ∀ x∈s.entries, s.accepts x=u.accepts x) : s.cursor=u.cursor := by
+  have size : s.width=u.width := congrArg Array.size cells
+  have positions : s.pos=u.pos := by funext d;rw [pos,pos,size,origin]
+  have tests : s.stop=u.stop := by
+    funext d
+    have equal : s.at? (s.pos d)=u.at? (u.pos d) := by rw [at?,at?,cells,positions]
+    unfold stop
+    rw [←equal]
+    cases h : s.at? (s.pos d) with
+    | none => rfl
+    | some x => exact accept x ((s.member x).mpr ⟨_,h⟩)
+  rw [cursor,cursor,depth,depth,size,tests,positions]
+
 end Search
 end Vive.Core.Reference.Library.MapProbe

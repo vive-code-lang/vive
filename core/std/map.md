@@ -449,7 +449,7 @@ Run this command from the repository root.
 core/.lake/build/bin/vive coverage core/tests/integration/tooling/hash.vive find_resident
 ```
 
-In `proofs.librarySemantics`, the [lookup model](../Vive/Core/Reference/Library/OwnerMap/Borrow.lean)
+In `proofs.librarySemantics`, the [lookup model](../Vive/Core/Reference/Library/OwnerMap/Lookup.lean)
 compares the words in the query with the contents of each key.
 `get_key_value` lends the stored key and value even if the query
 is a separate allocation. `get` lends just the value. `contains`
@@ -485,6 +485,17 @@ digest and the new mask on relocation. The [resize proof](../Vive/Core/Reference
 preserves every resident allocation and lookup by contents through
 growth, shrinkage and refusal. The same capacity choice and Reference
 allocation effects as for word keys apply.
+
+Select `open_owner` for `occupied_open`. A hit transfers the
+stored value and an occupied ticket holding the resident key. A miss
+refuses and returns the map. Both retain the borrowed query.
+Select `offer_owner` for `entry` with a transferred candidate.
+On a hit it releases the candidate and returns the occupied ticket
+and value. On a miss the vacant ticket keeps the candidate.
+The [ticket model](../Vive/Core/Reference/Library/WordMap/Entry.lean)
+records the cached hash and position. `withdraw_owner` checks
+`occupied_remove`, which returns the stored key and repairs the
+map without searching again.
 
 For a set of owners, select `member`. The
 [set lookup](../Vive/Core/Reference/Library/OwnerSet/Borrow.lean)

@@ -81,4 +81,15 @@ theorem Valid.terminal (v : t.Valid) (k : K) :
 
 end Table
 
+/-- Resolve a public query to the identity used in a physical bucket.
+    A miss supplies the original key for insertion. -/
+class QueryKey (K : Type) [KeyForm K] [DecidableEq K] where
+  valid : Table K → Prop
+  full : ∀ {t}, valid t → t.Valid
+  selected : Table K → K → K
+  fresh : ∀ {t}, valid t → ∀ k, t.get (selected t k)=none → selected t k=k
+  work : Table K → K → Nat
+
+instance : QueryKey UInt64 := ⟨Table.Valid,id,fun _ key => key,fun _ _ _ => rfl,Table.depth⟩
+
 end Vive.Core.Reference.Library.WordMap

@@ -6,32 +6,35 @@ import Vive.Core.Reference.Library.WordMap.Write.Read
     ticket resumes the same probe-chain repair as direct removal. -/
 namespace Vive.Core.Reference.Library.WordMap.Entry
 open Adapter
-open Remove (Mark Part Frame field reg keyRef)
+open Remove (Mark Part Frame field keyRef)
+variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
 
-def ticket (t : Table) (key : UInt64) (hit : Bool) (read : Pair → Value := wordValue) : Value :=
+def ticket (t : Table K) (query : K) (hit : Bool) (read : Pair K → Value := wordValue) : Value :=
+  let key := QueryKey.selected t query
   let i := t.cursor key
   let row := if hit then (t.put i none).storage read else t.storage read
-  .record [.record [row,.word (mask t.width)],.word i.toUInt64,.word (digest key),.word key]
+  .record [.record [row,.word (mask t.width)],.word i.toUInt64,.word (KeyForm.hash key),KeyForm.stored (if hit then key else query)]
 
 inductive Mode where | existing | offer
-def spec (k : Mode) (words : Bool) (x : Borrow.Request) : Call :=
-  let give (args out : Slots) (ok : Bool) : Call := ⟨args,x.mem,x.policy,x.table.width,ok,out,x.mem⟩
-  let held (hit : Bool) := ticket x.table x.key hit (x.contents words)
+def spec (k : Mode) (words : Bool) (x : Borrow.Request K) : Call :=
+  let give (args out : Slots) (ok : Bool) (m : Memory) : Call := ⟨args,x.mem,x.policy,x.bound,ok,out,m⟩
+  let held (hit : Bool) := ticket x.table x.query hit (x.contents words)
   match k with
   | .existing =>
-    let query := some (Value.reference (.word x.key))
+    let query := some (Value.reference (KeyForm.stored x.query))
     let args := #[some (x.table.owner (x.contents words)),query,none,none]
     match x.table.get x.key with
-    | some v => give args #[none,query,some (held true),some ((x.contents words) ⟨x.key,v⟩)] true
-    | none => give args args false
+    | some v => give args #[none,query,some (held true),some ((x.contents words) ⟨x.key,v⟩)] true x.mem
+    | none => give args args false x.mem
   | .offer =>
     let result := match x.table.get x.key with
       | some v => Value.record [.word 0,held true,(x.contents words) ⟨x.key,v⟩]
       | none => Value.record [.word 1,held false]
-    give #[some (x.table.owner (x.contents words)),word x.key,none] #[none,none,some result] true
+    give #[some (x.table.owner (x.contents words)),some (KeyForm.stored x.query),none] #[none,none,some result] true
+      (if (x.table.get x.key).isSome then release (KeyForm.stored x.query) x.mem else x.mem)
 
 private def mark (hit : Bool) : Part :=
-  .tuple [Remove.owner (if hit then .taken else .before),field .pos,field .hash,field .key]
+  .tuple [Remove.owner (if hit then .taken else .before),field .pos,field .hash,.atom (if hit then .key else .query)]
 private def pat (k : Mode) (words b : Bool) : Pattern Mark Part :=
   match k with
   | .existing =>
@@ -39,25 +42,25 @@ private def pat (k : Mode) (words b : Bool) : Pattern Mark Part :=
     ⟨args,b,if b then #[.vacant,keyRef,.object (mark true),(Remove.payload words).symbol] else args,0⟩
   | .offer =>
     let result : Part := if b then .tuple [.word (.lit 0),mark true,Remove.payload words] else .tuple [.word (.lit 1),mark false]
-    ⟨#[Remove.map false,reg .key,.vacant],true,#[.vacant,.vacant,.object result],0⟩
-def paths [DecidableEq Instr] (k : Mode) (words : Bool) (p : Checked) : Family (spec k words) Bool Mark Part p where
+    ⟨#[Remove.map false,.object (.atom .query),.vacant],true,#[.vacant,.vacant,.object result],if b then 2 else 0⟩
+def paths [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (k : Mode) (words : Bool) (p : Checked) : Family (spec (K:=K) k words) Bool Mark Part p where
   all := [false,true]
   covers := by decide
-  input := Remove.Sample
+  input := fun b => Remove.Sample b K
   request _ x := x.toRequest
   complete x := ⟨_,Remove.Sample.of x,rfl⟩
   world _ := Remove.env words
   pattern := pat k words
   meaning b x := by simp only [spec,x.lookup];cases words <;> cases k <;> cases b <;> rfl
   reader := Remove.reader p words
-def certify? [DecidableEq Instr] (k : Mode) (words : Bool) (p : Checked) (q : CheckedProc) := (paths k words p).certify? q
+def certify? [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (k : Mode) (words : Bool) (p : Checked) (q : CheckedProc) := (paths (K:=K) k words p).certify? q
 
-def remove (x : Remove.Sample true) : Call :=
-  ⟨#[some (ticket x.table x.key true x.read),none,none],x.mem,x.policy,x.table.width,true,
-    #[none,some ((Remove.result x.table x.key).owner x.read),word x.key],x.mem⟩
-def remove? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation remove p q) := do
-  let c ← (Remove.reader p false true).check q #[.object (mark true),.vacant,.vacant]
-    #[.vacant,Remove.map true,reg .key] true
+def remove (x : Remove.Sample true K) : Call :=
+  ⟨#[some (ticket x.table x.query true x.read),none,none],x.mem,x.policy,x.bound,true,
+    #[none,some ((Remove.result x.table x.key).owner x.read),some (KeyForm.stored x.key)],x.mem⟩
+def remove? [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation (remove (K:=K)) p q) := do
+  let c ← (Remove.reader (K:=K) p false true).check q #[.object (mark true),.vacant,.vacant]
+    #[.vacant,Remove.map true,.object (.atom .key)] true
   return ⟨c.cost,fun x => by
     unfold remove
     have same : (Remove.env false x).value (Remove.map true) = some ((Remove.result x.table x.key).owner x.read) := Remove.physical x

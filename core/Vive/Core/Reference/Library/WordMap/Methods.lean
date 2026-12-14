@@ -4,7 +4,7 @@ import Vive.Core.Reference.Library.MapScan.Shared
 import Vive.Core.Reference.Library.MapInto.Methods
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordMap.Borrow
-import Vive.Core.Reference.Library.OwnerMap.Borrow
+import Vive.Core.Reference.Library.OwnerMap.Erase
 import Vive.Core.Reference.Library.OwnerMap.Resize
 import Vive.Core.Reference.Library.WordMap.Physical
 import Vive.Core.Reference.Library.WordMap.Size.Read
@@ -45,11 +45,6 @@ private def size (K : Type) [KeyForm K] [DecidableEq K] [Home.Select K] (q : Siz
   project (model "Size.spec" result refusal resize "rehash scan and probe work" input)
     (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
 
-private def size? (q : Size.Operation) : Ty → Option Contract
-  | .word => some (size UInt64 q keyedTable)
-  | .owner => some (size OwnerKey.Key q (ownerTable false))
-  | _ => none
-
 def write (q : Write.Operation) (result : String) (refusal := noSpace)
     (layout := scalar 3 (q != .upsert) (if q == .copyOrInsert then [1] else [1,2])) :=
   let frame := if q == .copyOrInsert then
@@ -58,27 +53,6 @@ def write (q : Write.Operation) (result : String) (refusal := noSpace)
   fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work"
     (if q == .copyOrInsert then valid else keyedTable))
     layout (Write.spec q) (fun p => Write.paths p q)
-def remove (pair words : Bool) :=
-  let slots := if pair then [0,1,2,3] else [0,1,3]
-  let out := slots.map Layout.Place.output
-  let layout := Layout.mk (slots.map .input) .original out out
-  fromFamily (model "Remove.spec" (if pair then "Removes and returns the stored key and value" else "Removes and returns the value")
-    miss "Retains the query, other pairs, capacity and memory. Repairs the probe chain" "table width"
-    (if words then valid else keyedTable)) layout (Remove.spec words) (Remove.paths words)
-
-private def select (kind : Entry.Mode) (words : Bool) : Contract :=
-  let (result,refusal,frame) := match kind with
-    | .existing => ("Returns the occupied ticket and stored value",miss,
-        "Retains the borrowed query and memory. A miss retains the original table")
-    | .offer => ("Returns an occupied ticket and value on a hit or a vacant ticket on a miss",always,
-        "The ticket keeps the table, position, hash and key. Only a hit clears a bucket. Memory is unchanged")
-  ⟨model "Entry.spec" result refusal frame "table width" (if words then valid else keyedTable),
-    _,Entry.spec kind words,Entry.certify? kind words⟩
-
-private def withdraw : Contract :=
-  ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
-    "Preserves capacity, every other binding and memory" "table width" ("A ticket selected on a hit. " ++ keyedTable),
-    _,Entry.remove,Entry.remove?⟩
 private def install : Contract :=
   ⟨model "Entry.Insert.spec" "Inserts the candidate key with the offered value" noSpace
     "On refusal retains the ticket and value. Records exact allocation effects" "maximum probe or rehash work"
@@ -116,30 +90,64 @@ private def iterate (kind : MapScan.Query) : Contract :=
     "Retains the map, every pair and memory" "new 64-bucket groups through the next pair"
     (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
 
-private def ownerMap (kind : OwnerMap.Borrow.Mode) (success refusal frame : String) : Contract :=
-  let cost := "query length + skipped buckets + (1 + query length) × earlier equal digests"
-  let work := match kind with | .query _ => cost | .remove _ => "max("++cost++", table width)"
-  rule "Vive.Core.Reference.Library.OwnerMap.Borrow.spec" (ownerTable kind.copies)
-    success refusal frame work (OwnerMap.Borrow.spec kind) (OwnerMap.Borrow.certify? kind)
+private def profile (owners words : Bool) :=
+  if owners then ownerTable words else if words then valid else keyedTable
+private def probeWork (owners : Bool) :=
+  if owners then "query length + skipped buckets + (1 + query length) × earlier equal digests" else "skipped buckets"
+private def repairWork (owners : Bool) :=
+  if owners then "max("++probeWork true++", table width)" else "table width"
 
-private def ownerRemove (pair : Bool) :=
-  ownerMap (.remove pair)
-    (if pair then "Transfers the stored key and value without changing memory"
-      else "Releases the stored key and transfers its value")
-    miss "Retains the query, other pairs and capacity. Repairs the probe chain. A miss keeps the original map"
+section
+variable (K : Type) [KeyForm K] [DecidableEq K] [QueryKey K] [QueryKey.Reader K] [Home.Select K]
 
-private def borrow (kind : Borrow.Query) (owners := false) : Contract :=
+private def borrow (owners : Bool) (kind : Borrow.Query) : Contract :=
   let (success,refusal) := match kind with
     | .has => ("Returns one exactly when the key is present",always)
     | .copy => ("Returns a copy of the resident word",miss)
     | .get => ("Lends the resident value matching the query",miss)
     | .pair => ("Lends the stored key and its matching value",miss)
-  let frame := "Retains both inputs, all residents and memory"
-  if owners then ownerMap (.query kind) success refusal frame
-  else
-    rule "Vive.Core.Reference.Library.WordMap.Borrow.spec"
-      ((if kind=.copy then valid else keyedTable) ++ ". A shared word query")
-      success refusal frame "skipped buckets" (Borrow.spec kind) (Borrow.certify? kind)
+  let input := profile owners (kind==.copy) ++ (if owners then "" else ". A shared word query")
+  ⟨model "Borrow.spec" success refusal "Retains both inputs, all residents and memory" (probeWork owners) input,
+    _,Borrow.spec (K:=K) kind,Borrow.certify? (K:=K) kind⟩
+
+private def remove (owners pair words : Bool) : Contract :=
+  let success := if pair then "Removes and returns the stored key and value"
+    else if owners then "Releases the stored key and transfers its value" else "Removes and returns the value"
+  let frame := if owners && !pair then "Retains the query, other pairs and capacity. Repairs the probe chain. A miss keeps the original map"
+    else "Retains the query, other pairs, capacity and memory. Repairs the probe chain"
+  ⟨model "Remove.spec" success miss frame (repairWork owners) (profile owners words),
+    _,Remove.spec (K:=K) pair words,Remove.certify? (K:=K) pair words⟩
+
+private def select (owners words : Bool) (kind : Entry.Mode) : Contract :=
+  let (result,refusal,frame) := match kind with
+    | .existing => ("Returns the occupied ticket and stored value",miss,
+        "Retains the borrowed query and memory. A miss retains the original table")
+    | .offer => ("Returns an occupied ticket and value on a hit or a vacant ticket on a miss",always,
+        "The ticket keeps the table, position, hash and key. Only a hit clears a bucket. " ++
+          (if owners then "A hit releases the candidate and keeps the resident" else "Memory is unchanged"))
+  ⟨model "Entry.spec" result refusal frame (repairWork owners) (profile owners words),
+    _,Entry.spec (K:=K) kind words,Entry.certify? (K:=K) kind words⟩
+
+private def withdraw (owners : Bool) : Contract :=
+  ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
+    "Preserves capacity, every other binding and memory" (repairWork owners) ("A ticket selected on a hit. " ++ profile owners false),
+    _,Entry.remove (K:=K),Entry.remove? (K:=K)⟩
+
+private def keyed (owners : Bool) : String → Ty → Option Contract
+  | "map_contains",_ => some (borrow K owners .has)
+  | "map_get",_ => some (borrow K owners .get)
+  | "map_get_key_value",_ => some (borrow K owners .pair)
+  | "map_copy",.word => some (borrow K owners .copy)
+  | "map_remove_entry",v => some (remove K owners true (v==.word))
+  | "map_remove",v => some (remove K owners false (v==.word))
+  | "map_open",v => some (select K owners (v==.word) .existing)
+  | "map_entry",v => some (select K owners (v==.word) .offer)
+  | "map_occupied_remove",_ => some (withdraw K owners)
+  | "map_reserve",_ => some (size K .reserve (profile owners false))
+  | "map_shrink_to",_ => some (size K .shrink (profile owners false))
+  | "map_shrink_to_fit",_ => some (size K .fit (profile owners false))
+  | _,_ => none
+end
 
 def get : Registry
   | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule .key)
@@ -152,14 +160,6 @@ def get : Registry
   | "map_iter_next",[_,_] => some (iterate .pair)
   | "map_keys_next",[_,_] => some (iterate .key)
   | "map_values_next",[_,_] => some (iterate .value)
-  | "map_open",[.word,v] => some (select .existing (v==.word))
-  | "map_entry",[.word,v] => some (select .offer (v==.word))
-  | "map_occupied_remove",[.word,_] => some withdraw
-  | "map_remove_entry",[.word,v] => some (remove true (v==.word))
-  | "map_remove",[.word,v] => some (remove false (v==.word))
-  | "map_reserve",[k,_] => size? .reserve k
-  | "map_shrink_to",[k,_] => size? .shrink k
-  | "map_shrink_to_fit",[k,_] => size? .fit k
   | "map_try_insert",[.word,_] => some (write .tryInsert "Stores a fresh pair"
       "Refuses a duplicate key, unrepresentable growth or denied allocation"
       {scalar 3 false [1,2] with status := .tag (.output 4) 1})
@@ -167,17 +167,12 @@ def get : Registry
   | "map_put",[.word,_] => some (write .upsert "Stores the proposal and releases any previous value")
   | "map_vacant_insert",[.word,_] => some install
   | "map_copy_or_insert",[.word,.word] => some (write .copyOrInsert "Returns the resident value, inserting the proposal only when the key is absent")
-  | "map_copy",[.word,.word] => some (borrow .copy)
-  | "map_get",[.word,_] => some (borrow .get)
-  | "map_get_key_value",[.word,_] => some (borrow .pair)
-  | "map_contains",[.word,_] => some (borrow .has)
-  | "map_remove_entry",[.owner,_] => some (ownerRemove true)
-  | "map_remove",[.owner,_] => some (ownerRemove false)
-  | "map_copy",[.owner,.word] => some (borrow .copy true)
-  | "map_get",[.owner,_] => some (borrow .get true)
-  | "map_get_key_value",[.owner,_] => some (borrow .pair true)
-  | "map_contains",[.owner,_] => some (borrow .has true)
   | "map_init",[_,_] => some init
-  | name,types => MapInto.Methods.get name types
+  | name,types =>
+    let selected := match types with
+      | [.word,v] => keyed UInt64 false name v
+      | [.owner,v] => keyed OwnerKey.Key true name v
+      | _ => none
+    selected <|> MapInto.Methods.get name types
 
 end Vive.Core.Reference.Library.WordMap.Methods
