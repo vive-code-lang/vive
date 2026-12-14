@@ -585,6 +585,10 @@ Check `name` on each known match for that helper’s inputs and defaults.
 If the caller supplies the helper, even a private constant passed
 through a syntax input can affect whether the client builds. Check
 `constants` on the selected call and forwarded inputs.
+With `syntax {book}=Left` and `static for book in [Right]`,
+`expand Read(dst,x,{book})` passes the public input.
+`expand Read(dst,x,book)` passes `Right`. For a width read
+through that operand, inspect the corresponding catalog in `constants`.
 If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.
 If the caller can choose `Ink_{shade}.len`, check `constants` in

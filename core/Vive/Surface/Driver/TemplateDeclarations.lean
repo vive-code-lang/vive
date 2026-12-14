@@ -145,10 +145,22 @@ def choices (key : String) (names : Unit → Array String) : Array String :=
         rest := rest.drop (first.length + part.length)
       return true
 
+/-- Both statement iterations select rows for the same input review. -/
+def control? (row : Substring) :=
+  Frame.FamilyDirective.control? row <|>
+    if Frame.FamilyDirective.keyword? row == some "expand" then some "for" else none
+
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     (catalog : String → Option Collection) (catalogs : Catalogs)
     (possible : String → List Collection) : Option Scope := do
-  let (b,c) ← (Pass.finish (Frame.Family.loopHead true false) {path,tokens}).toOption
+  let splice := tokens[1]?.any (·.text == "expand")
+  let head := fun tokens => (Pass.finish (Frame.Family.loopHead true splice) {path,tokens}).toOption
+  let (b,c) ← head tokens <|> do
+    -- A composed name is checked after substitution. Read its position
+    -- with a private key so the original spelling survives in the review.
+    let (b,c) ← head (tokens.map fun t => if t.text.contains '{' then
+      {t with text := "_",role := .privateWord t.text} else t)
+    return (b,{c with tokens})
   let arity := b.fields.size
   let cell : Parse String := do
     if (← peek).text.contains '{' then Frame.DeclarationFamily.textual else Frame.Family.rowValue
@@ -161,7 +173,8 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
       "[" ++ (if arity == 1 then " " else ", ").intercalate cells ++ "]"
   let names := " ".intercalate b.fields.toList
   let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
-  let selector := "static for " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input
+  let selector := (if splice then "static expand " else "static for ") ++
+    b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
     if name.startsWith "[" then do
       let raw ← (lex path name 1).toOption
@@ -478,10 +491,10 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       earlier := earlier.map (sibling f g (parent == 0) defs i fields?.isSome)
     let some op := if privateBody then
         if g.assembly && Source.AssemblyText.header s then some "instructions"
-        else Frame.FamilyDirective.control? s
+        else control? s
       else if Source.RowHead.begins (Source.RowHead.bare s) ["asm","fn"] then some "asm" else
       if worker s then some "worker" else if fields?.isSome then some "project" else
-      if Source.Bodies.isNamespace s then some "namespace" else Frame.FamilyDirective.control? s | continue
+      if Source.Bodies.isNamespace s then some "namespace" else control? s | continue
     let (next,.ok raw) := f.selector i | continue
     let tokens := Frame.rowTemplate raw
     let selector := match op with
@@ -505,7 +518,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     unless indent > g.indent do continue
     let stop := Frame.FamilyBody.nextStart f.body
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
-    if op == "worker" && !f.body.any (fun row => (Frame.FamilyDirective.control? row.toSubstring.trimLeft).isSome) first stop then continue
+    if op == "worker" && !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
     let scope : Scope :=
       {parent,indent,selector,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,

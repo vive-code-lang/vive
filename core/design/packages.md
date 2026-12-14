@@ -4357,6 +4357,22 @@ width on the same operand. If an iteration supplies the catalog for
 and fee from each row together. Even a fixed code value must fit
 the helper’s input type. Within a scope, identical expansion
 entries appear once, in order of first use.
+Both `static for` and `static expand` show rows that constrain a call.
+A nested row reads its selector before it binds its columns.
+With a public `syntax {book}=Left` and `static for book in [Right]`,
+an inner `static for item in [{book}]` selects the public input.
+Writing `[book]` selects `Right`. If a helper uses `item` to
+size an array, its expansion shows that catalog’s width.
+A binder such as `slot_{part}` supplies its cell when the operand
+uses the same composed name.
+A required input in `..` uses its public role. With
+`` syntax `key`=Left `` and `static for {key} in [Right]`, forwarding
+a required `syntax key` selects `Left`. Passing `{key}` selects `Right`.
+A statement fragment selects nested helpers before its own loop runs.
+With `syntax book=First`, `expand Read_{book}(dst,x,book)` selects
+`Read_First` by default. Inside `static for book in [Second]`, the
+helper’s `word[book::Width]` reads `Second::Width`. Both the helper
+and the selected width matter to the caller.
 Only inputs forwarded by name with `..` carry a `name`.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier

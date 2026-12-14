@@ -534,6 +534,11 @@ In a fragment or a generated worker, a static selection can control
 the target, a typed input or a default. Its `expansions` show that arm’s
 requirements. The review includes the code reads and lexical bindings
 that control the selection.
+An ordinary statement expands its fragment calls before binding its
+iteration columns. A declaration row around a generated worker can
+supply a fragment name. A row inside that worker can then supply a
+different value for an input type or an applied default. The review
+follows both uses through intervening fragment calls.
 Two plain arms with identical requirements can share one entry in
 the enclosing scope. Within each scope the reader keeps identical
 expansion entries once, in order of first use.

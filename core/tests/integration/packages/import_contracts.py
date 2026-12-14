@@ -856,6 +856,39 @@ pub fragment Choose(place out,syntax a,syntax b)
         assert capture(required.replace("[a]", "[b]"))["templates"] != old
         granted = required.replace("syntax a,syntax b", f"{mode} a,{mode} b")
         assert capture(granted.replace("[a]", "[b]"))["templates"] == capture(granted)["templates"]
+    # A private column and an explicit input with the same letters can
+    # impose different widths through an intervening row.
+    read_width = """codes Left = Width=1
+codes Right = Width=1
+fragment Read(place dst,x:word[key::Width],syntax key)
+  dst = x[0]
+"""
+    widths = """pub fragment Choose(place dst,x,syntax {book}=Left)
+  static for book in [Right]
+    static for item in [{book}]
+      expand Read(dst,x,item)
+"""
+    # A required role can come from a protected parameter even when
+    # explicit interpolation reads a replaceable collection.
+    forwarded = """pub fragment Choose(place dst,x,syntax `key`=Left,syntax rows=[Right])
+  static for {key} in rows
+    expand Read(dst,x,..)
+"""
+    explicit = forwarded.replace("Read(dst,x,..)", "Read dst x {`key`}")
+    composed = """pub fragment Choose(place dst,x,syntax part=Book)
+  static expand slot_{part} in [Right]
+    expand Read(dst,x,slot_{part})
+"""
+    for body, active in (
+        (widths, "Left"), (widths.replace("[{book}]", "[book]"), "Right"),
+        (forwarded, "Left"), (explicit, "Right"), (explicit.replace("key", "true"), "Right"),
+        (composed, "Right"),
+    ):
+        current = read_width + body
+        old = capture(current)["templates"]
+        for name in ("Left", "Right"):
+            changed = current.replace(f"{name} = Width=1", f"{name} = Width=2")
+            assert (capture(changed)["templates"] != old) == (name == active)
     # The same spelling can read different catalogs on either side of an input.
     scoped_defaults = """codes Book = Fee=7
 codes Price = Fee=4
@@ -867,6 +900,26 @@ pub fragment Choose(place dst)
     old = capture(scoped_defaults)["templates"]
     for price in ("Fee=7", "Fee=4"):
         assert capture(scoped_defaults.replace(price, "Fee=8"))["templates"] != old
+    # The helper name is chosen before the statement binds its columns.
+    # That same column supplies an input width after both expansions.
+    route = """codes First = Width=1
+codes Second = Width=1
+fragment Read_First(place dst,x:word[set::Width],syntax set)
+  dst = x[0]
+fragment Via(place dst,x,syntax key)
+  expand Read_{key}(dst,x,key)
+pub family Choose name
+  static for book in [First]
+    fn name(x:word[1]):word
+      dst := 0
+      static for book in [Second]
+        expand Via(dst,x,book)
+      return dst
+"""
+    old = capture(route)["templates"]
+    assert capture(route.replace("Read_First", "Other"))["templates"] != old
+    assert capture(route.replace("Second = Width=1", "Second = Width=2"))["templates"] != old
+    assert capture(route.replace("First = Width=1", "First = Width=2"))["templates"] == old
     # Equal defaults can select different helpers when a caller overrides them.
     selected = """fragment Read_A(place dst,left:word[2])
   dst = left[0]
