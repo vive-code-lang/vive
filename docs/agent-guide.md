@@ -1960,7 +1960,7 @@ Run from the checkout root.
 ```sh
 D=$(mktemp -d)/examples
 python3 scripts/check_agent_guide.py --extract "$D"
-./vive signature "$D/distinct.vive" --entry 'vector_push<word>'
+./vive signature "$D/distinct.vive" --entry 'v.push<word>'
 ./vive signature "$D/data/lib.vive" --entry ReadMask
 ./vive signature std.search --entry lower_bound
 ./vive inspect "$D/meter.vive" settle line:10 --shorten --try 'if try invoke charge(..)'
