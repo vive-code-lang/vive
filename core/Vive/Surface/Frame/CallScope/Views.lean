@@ -94,12 +94,17 @@ private def lenders? (calls : Callables) (callee : Callable) (out : Source.Forma
   return [← parent (← calls.storageType? spelling)]
 
 /-- These inputs can back a published loan or a scoped product. -/
-def resultLenders (calls : Callables) (callee : Callable) (positionsOnly := false) : List String :=
+def resultLenders (calls : Callables) (callee : Callable) (positionsOnly := false)
+    (results := callee.successResults) : List String :=
   let lends := fun (ty : String) =>
     if ty.contains '@' then !positionsOnly || !(calls.storageType? ty).any Core.Ty.isLoan
     else !positionsOnly && (calls.storageType? ty).any Core.Ty.isLoanResult
-  callee.successResults.flatMap fun out =>
+  results.flatMap fun out =>
     if out.type.any lends then (lenders? calls callee out).getD [] else []
+
+/-- Explicit result places can carry loans from either exit. -/
+def frameLenders (calls : Callables) (callee : Callable) : List String :=
+  calls.resultLenders callee (results := callee.successResults ++ callee.failureResults)
 
 private abbrev Producer (m : Type → Type) := Token → Array Expr → m (Option (String × List Expr))
 

@@ -271,7 +271,7 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       | throw "missing exit arm"
     pure target
   let selector ← liftM (subject.read ctx Surface.Frame.valueExpression)
-  let (frames,captures) ← if parallel then do
+  let frames ← if parallel then do
       let .binary op lhs rhs := selector | throw "expected two workers"
       unless op.text == "|" do throw "expected worker separator"
       let (a,first,l,cuts) ← matchFrame lhs
@@ -280,19 +280,23 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       let right ← workerSlots b.target.toSite b.target.text r.signature r.row
       let jobs ← parallelWorkers a.target.toSite ⟨left,some (first,l)⟩ ⟨right,some (second,r)⟩
       effect site "parallel" (jobs ++ ["->"] ++ targets)
-      pure ([l,r],second.untilEntry ++ first.untilEntry)
+      pure [(l,first),(r,second)]
     else do
       let (_,inputs,frame,_) ← matchFrame selector (some (.branch targets[0]! targets[1]!))
-      pure ([frame],inputs.untilEntry)
+      pure [(frame,inputs)]
   let done_ ← label
   let mut joins := false
   for (arm,(tags,target)) in arms.zip bindings do
     mark site target
-    nested do
+    scopedBody do
       let unstarted := tags matches [("unstarted",[])]
-      releaseInputs captures unstarted
-      unless unstarted do
-        for (frame,(tag,names)) in frames.zip tags do bindExit site frame tag names
+      if unstarted then
+        for (_,inputs) in frames.reverse do releaseInputs inputs.untilEntry true
+      else
+        let exits := frames.zip tags
+        let pending ← exits.mapM fun ((frame,inputs),(tag,_)) => frame.remaining inputs (tag == "ok")
+        for steps in pending.reverse do releaseInputs steps
+        for ((frame,_),(tag,names)) in exits do bindExit site frame tag names
       scopedBody arm.body
     let more ← joinArm site done_
     joins := joins || more

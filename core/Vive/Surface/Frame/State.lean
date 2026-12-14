@@ -4,6 +4,7 @@ import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Closure.Edit
 import Vive.Surface.Syntax.Cursor
 import Vive.Surface.Frame.Observations
+import Vive.Surface.Frame.Owners
 import Vive.Surface.Frame.Tables
 
 /-! Lexical bindings and context for a framed body. Reading a token
@@ -15,14 +16,6 @@ inductive BlockValue where
   | resident
   | exit (ok : Bool)
   | slots (names : Array Token) (places : Array (Option String)) (join : String) (keep : Nat)
-
-/-- Actions for places whose lifetime ends at a structured scope boundary.
-    A moved record is restored on refusal alone. -/
-structure Close where
-  id : Nat
-  words : List String
-  onSuccess : Bool
-  site : Site
 
 structure Recovery where
   label : String

@@ -269,7 +269,7 @@ private def emitJoin (site : Site) (jobs : List String) (left right : WorkerRele
   emit site ("parallel" :: jobs ++ "->" :: labels)
   for ((target,slots),label) in tails do
     mark site label
-    for slot in slots do emit site ["drop",slot]
+    for words in slots do emit site words
     jump site target
 
 def Operation.branch (op : Operation) (yes no : String) : Compile Unit :=

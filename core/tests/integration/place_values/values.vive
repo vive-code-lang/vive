@@ -320,6 +320,29 @@ pub fn count_lent(n i:word):word
     j += 1
   return j
 
+fn smaller(a b:&owner, i:word) -> chosen:&owner@a ! limit:&owner@b
+  limit = &b
+  guard a[i] < b[0]
+  drop(limit)
+  return &a
+
+pub fn checked_limit(n i:word):word
+  using data := owner.from(n)?
+  p := if i == 0 then &data else smaller(&data,lend_data(owner.from(20)?)?,i-1)?
+  return p[0]
+
+pub fn limited(n i:word):word
+  value := 0
+  match try smaller(lend_data(owner.from(n)?)?,owner.from(20)?,i)
+    ok(found) => value = found[0]
+    err(bound) => value = bound[0]
+  return value
+
+pub fn limited_frame(n i:word):word
+  let found bound:&owner
+  if !try invoke smaller(owner.from(n)?,owner.from(20)?,i,found,bound) return bound[0]
+  return found[0]
+
 fn original_code(stamp:&Stamp, data:&owner, i:word) -> value:&word@stamp
   guard data[i] == stamp.code
   return &stamp.code

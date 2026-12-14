@@ -78,7 +78,7 @@ def parallelWorkers (site : Site) (left right : WorkerOperands) : Read (List Str
   return left.granted (loans.extract 0 size) ++ "|" :: right.granted (loans.extract size loans.size)
 
 private def WorkerOperands.release (w : WorkerOperands) : Surface.Frame.WorkerRelease :=
-  w.bindings?.elim {} fun (args,frame) => .prepare frame.signature (args.owners.map Prod.fst)
+  w.bindings?.elim {} fun (args,frame) => .prepare frame.signature args.owners
 
 private def worker (site : Site) (op : Operation) (cuts : Windows.Saved) :
     Read (WorkerOperands × Windows.Saved) := do
@@ -100,7 +100,7 @@ def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := 
     effect site "parallel" (args ++ "->" :: labels)
     for ((target,slots),at_) in tails do
       mark site at_
-      for slot in slots do effect site "drop" [slot]
+      for words in slots do effect site words.head! words.tail
       goto site target
   match exit with
   | .distinct labels => call labels

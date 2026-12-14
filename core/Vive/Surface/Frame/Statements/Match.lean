@@ -175,11 +175,14 @@ private def closedArms (site : Site) (block : Compile Unit) (head : Compile Toke
     discard <| accept "case"
     let tag ← head
     let (arm,more) ← withScope do
+      let keep ← State.mark <$> get
       let arm ← bind tag
       expect "=>"
       block
       let more ← fallsThrough
-      if more then jump site done_
+      if more then
+        if (← get).mark != keep then closeTo keep
+        jump site done_
       pure (arm,more)
     joins := joins || more
     arms := arms.push arm
@@ -272,8 +275,13 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
         key := key ++ ", " ++ second.text
         bindings := bindings ++ (← exitPattern right second)
     mark first.toSite targets[order.idxOf key]!
-    right?.forM (·.release (key == "unstarted"))
-    left.release (key == "unstarted")
+    if key == "unstarted" then
+      right?.forM (·.release true)
+      left.release true
+    else
+      let pending ← left.retain (first.text == "ok")
+      if let some right := right? then (← right.retain (key.endsWith "ok")).release
+      pending.release
     for (label,slot) in bindings do
       if label.text == "_" then emit label.toSite ["drop",slot]
       else nameLocal label slot

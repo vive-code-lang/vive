@@ -199,10 +199,10 @@ structure Arguments where
   observations : Observes scope expanded inputs
   onRefusal : Option (List Surface.Frame.Close)
   residents : Array Surface.Frame.ResidentRow := #[]
-  owners : List (Surface.Frame.TemporaryOwner × Surface.Frame.Close) := []
+  owners : List Surface.Frame.TemporaryOwner := []
   child? : Option Surface.Frame.ChildCall := none
 
-def Arguments.untilEntry (a : Arguments) := a.owners.map Prod.snd
+def Arguments.untilEntry (a : Arguments) := a.owners.map (·.toClose)
 
 theorem Arguments.observed {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
     (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,fields)) :

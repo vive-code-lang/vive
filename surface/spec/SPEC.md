@@ -3237,24 +3237,27 @@ to a local and pass `move item`.
 ### Lend a fresh owner
 
 A shared `&T` input can borrow a freshly constructed owner of type `T`.
-If a later operand or the call refuses, the caller drops fresh owners
-in reverse order before running its failure handler. On success,
-the caller drops the owner after publishing the results unless one
-can borrow it.
+If a later operand refuses, the caller drops fresh owners in reverse
+order before running its failure handler. An entered call can return
+a loan on success or refusal.
 
 ```vive
 fn first(data:&owner):word => data[0]
 pub fn inspect(n:word):word => first(owner.from(n)?)?
 ```
 
-When a result can borrow a fresh owner, the caller keeps that owner
-for the loan. A loan bound in the caller keeps its lender until scope
-exit. The [`saved_code` example](../../core/tests/integration/place_values/values.vive)
-lends both a field snapshot and a fresh owner.
-If a result call cannot return a loan, it releases the temporary lenders
-created by its inputs once it publishes its results. In the same file,
-`count_lent` acquires and releases an owner on each loop test that reads it.
-The loan cannot escape the procedure that created its lender.
+Each result keeps the temporary owners of its declared lenders, even
+through nested calls. Other borrowed temporaries are released once the
+call publishes its results. In [`saved_code`](../../core/tests/integration/place_values/values.vive),
+the returned word reference keeps the field snapshot alive and the
+caller releases the fresh owner. `count_lent` releases an owner on each
+loop test that reads it.
+
+A bound loan keeps its lenders until scope exit. In `match try`, each
+arm keeps the lenders of its own payload. In the same file, `limited`
+reads the first input on success and the second on refusal. Its
+`invoke` counterpart supplies both result places, so both lenders stay
+in the caller’s scope. A loan cannot escape its lender’s scope.
 If only one arm of a choice returns a loan on a new owner, bind the
 owner before the choice or use a statement block to scope the loan.
 

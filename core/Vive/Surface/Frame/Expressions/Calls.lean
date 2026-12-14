@@ -242,7 +242,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
   eval.input a (callee.inputType? s.calls s.shapes a f hint) hint
 
 private def protect (owner : TemporaryOwner) : Compile Unit :=
-  closeOnExit owner.site ["drop",owner.place] owner.retained
+  closeOnExit owner.site owner.words owner.onSuccess
 
 /-- Issue siblings together. Core can prove that two call windows are
     disjoint even when separate opens would both need exclusive access
@@ -321,10 +321,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     (args : Array Expr) (hints : Std.HashMap String String)
     (separate : Bool) (complete := false)
     (captures? : Option WindowCaptures := none) : Compile SuppliedInputs := Observe.group do
-  let mut owners : Array TemporaryOwner := #[]
   let enclosing := (← get).closing
-  let mut since := (← get).lastClose
-  let mut nested := []
+  let mut inputs : InputOwners := {since := (← get).lastClose}
   let mut residents : Residents := {}
   let mut children : Array ChildCut := #[]
   let mut names : Std.HashMap String String := {}
@@ -336,6 +334,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let lastCut := if captures?.isSome then args.size else last
   let mut changes : Option InputEdits := none
   for h : i in [:args.size], f in callee.inputs do
+    inputs := inputs.advance (← get).closing f.name
     let mut a := args[i]
     if let .window root site first count := a then
       if let some selected := Callables.selectedWindow? root then
@@ -466,11 +465,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let ty ← placeType value
       let loan := reader && (ty.bind s.calls.storageType?).any Core.Ty.isBorrowed
       unless loan || ty.any (s.calls.canForget s.shapes) do
-        let owner : TemporaryOwner := ⟨f.name,a.site,value,retained⟩
-        nested := operandLenders s since ++ nested
-        protect owner
-        since := (← get).lastClose
-        owners := owners.push owner
+        closeOnExit a.site ["drop",value] retained
   for ⟨_,formal,ty,op,target⟩ in reads.pending do
     let dst ← target.elim (freshSlot ty) pure
     emit t.toSite [op,dst,names.get! formal]
@@ -508,13 +503,14 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         names := names.insert f.name dst
         if !separate then windows := windows.erase f.name
     if separate then windows := {}
-  -- The enclosing scope owns lenders published by nested expressions.
-  -- Keep provisional inputs together above that scope until entry.
-  unless owners.isEmpty do
-    let held := operandLenders (← get) since ++ nested
+  let mut owners := (inputs.advance (← get).closing).owners
+  -- A physical call writes straight to the caller's result places.
+  if complete && captures?.isNone && !owners.isEmpty then
+    let (held,rest) := owners.partition (TemporaryOwner.lent ((← get).calls.frameLenders callee))
     unless held.isEmpty do
-      retainLenders enclosing held
-      for owner in owners do protect owner
+      retainLenders enclosing (held.reverse.toList.map (·.toClose))
+      for owner in rest do protect owner
+      owners := rest
   return {names,windows,residents,owners,cuts := saved}
 
 /-- Give the occupancy checker the authored call and role when there is
@@ -596,7 +592,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let success := callee.results true (some typeOf)
   if test?.isSome then
     for owner in owners do
-      if !owner.retained && success.any (·.name == owner.formal) then
+      if !owner.onSuccess && success.any (·.name == owner.formal) then
         problem (owner.site.token owner.formal) s!"bind '{owner.formal}' before this test and pass it with 'move' to recover it on success"
   let mut destinations := #[]
   let mut bound : Std.HashMap String String := {}
@@ -701,19 +697,15 @@ def PreparedCall.fields (p : PreparedCall) (ok : Bool) : List (String × String)
 
 def PreparedCall.release (p : PreparedCall) (unstarted := false) : Compile Unit := do
   for owner in p.owners.reverse do
-    if unstarted || owner.retained then emit owner.site ["drop", owner.place]
+    if unstarted || owner.onSuccess then emit owner.site owner.words
 
-private def PreparedCall.complete (p : PreparedCall) (outer : List Close) : Compile Unit := do
-  let keep := (outer.head?.map (·.id)).getD 0
-  let nested := keep != (← get).mark
-  if p.owners.isEmpty && !nested then return
-  let lenders := (← get).calls.resultLenders p.callee
-  let (held,done) := p.owners.partition fun o => o.retained && lenders.contains o.formal
+/-- Carry lenders of the selected exit into the caller or match arm. -/
+def PreparedCall.retain (p : PreparedCall) (ok : Bool) : Compile PreparedCall := do
+  if p.owners.isEmpty then return p
+  let lenders := (← get).calls.resultLenders p.callee (results := p.callee.results ok)
+  let (held,done) := p.owners.partition (TemporaryOwner.lent lenders)
   for o in held do protect o
-  ({p with owners := done} : PreparedCall).release
-  if nested && lenders.isEmpty then
-    closeTo keep
-    modify fun s => {s with closing := outer}
+  return {p with owners := done}
 
 private def entered (enclosing : List Close) (owners : Array TemporaryOwner)
     (failure : Std.HashSet String) : Compile Unit := do
@@ -727,7 +719,6 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     (expected : Option String := none)
     (test? : Option TestedCall := none) : Compile (Array String) := do
   let separate := test?.isSome || !call.callee.retainsOnRefusal
-  let outer := (← get).closing
   let prepared ← eval.prepareCall call dests expected test? (separate := separate)
   let ⟨⟨names,_,_,owners,_⟩,callee,success,fresh,bound,destinations⟩ := prepared
   let enclosing := (← get).closing.drop owners.size
@@ -754,7 +745,8 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   let opened := (← get).mark != keep
   if opened then closeTo keep
   if opened || !owners.isEmpty then modify fun s => {s with closing := enclosing}
-  publishSuccess t callee success names destinations expected (prepared.complete outer)
+  publishSuccess t callee success names destinations expected do
+    (← prepared.retain true).release
 
 def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
     (values : List Expr) : Compile (Option (Array String)) := do

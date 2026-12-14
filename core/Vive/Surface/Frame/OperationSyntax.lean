@@ -3,6 +3,7 @@ import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Lexer.Decimal
 import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.Operands.Words
+import Vive.Surface.Frame.Owners
 import Vive.Source.Targets
 import Vive.Source.LayoutQuery
 import Vive.Source.StorageOps
@@ -200,20 +201,20 @@ def workerCut (target : String) (places : List String) :=
 /-- A caller disposes of its private inputs in reverse evaluation order.
     If launch fails, every offered transfer stays with the caller. -/
 structure WorkerRelease where
-  ok : List String := []
-  err : List String := []
-  unstarted : List String := []
+  ok : List (List String) := []
+  err : List (List String) := []
+  unstarted : List (List String) := []
 
 def WorkerRelease.prepare (c : Callable) (owners : List TemporaryOwner) : WorkerRelease :=
   if owners.isEmpty then {} else
   let exit := fun (fields : List Source.Formal) =>
     let returned := TemporaryOwner.returned (Std.HashSet.ofList (fields.map (·.name)))
-    (owners.filter returned).map (·.place)
-  ⟨exit c.successResults,exit c.failureResults,owners.map (·.place)⟩
+    (owners.filter returned).map (·.words)
+  ⟨exit c.successResults,exit c.failureResults,owners.map (·.words)⟩
 
 /-- Grouped exits may share a destination after settling different slots. -/
 def WorkerRelease.routes {m : Type → Type} [Monad m] (left right : WorkerRelease)
-    (labels : List String) (fresh : m String) : m (List String × List ((String × List String) × String)) := do
+    (labels : List String) (fresh : m String) : m (List String × List ((String × List (List String)) × String)) := do
   if left.unstarted.isEmpty && right.unstarted.isEmpty then return (labels,[])
   let slots := [right.ok ++ left.ok, right.err ++ left.ok, right.ok ++ left.err,
                 right.err ++ left.err, right.unstarted ++ left.unstarted]

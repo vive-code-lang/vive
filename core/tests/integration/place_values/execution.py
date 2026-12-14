@@ -40,6 +40,9 @@ def rows():
     yield Probe('selected_code', [word, word], word, [(0, 0, 13), (1, 0, 17), (1, 1, None), (2, 0, None)])
     yield Probe('saved_code', [word, word], word, [(19, 0, 19), (limit, 0, limit), (11, 1, None)])
     yield Probe('count_lent', [word, word], word, [(0, limit, 0), (4, 0, 4), (2, 1, None)])
+    yield Probe('checked_limit', [word, word], word, [(limit, 0, limit), (7, 1, 7), (20, 1, None), (7, 2, None)])
+    for name in ('limited', 'limited_frame'):
+        yield Probe(name, [word, word], word, [(7, 0, 7), (limit, 0, 20), (7, 1, 20)])
     yield Probe('marked_code', [word, word], word, [(19, 6, 13), (limit, 0, limit), (1, 7, None)])
     yield Probe('read_grid', [word] * 3, word, [
         (0, 0, 1, 88), (0, 1, 1, 5), (1, 1, 1, 88), (2, 1, 2, 7),

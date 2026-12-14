@@ -419,9 +419,9 @@ def retainLenders (enclosing : Scope) (held : List Surface.Frame.Close) : Read U
                           scope.retry := enclosing.retry}
   for step in held.reverse do register step.site step.words
 
-private def keepInput (o : Surface.Frame.TemporaryOwner) : Read Surface.Frame.Close := do
+private def keepInput (site : Surface.Site) (words : List String) (retained : Bool) : Read Surface.Frame.Close := do
   let id := (← get).lastClose + 1
-  let step : Surface.Frame.Close := ⟨id,["drop",o.place],o.retained,o.site⟩
+  let step : Surface.Frame.Close := ⟨id,words,retained,site⟩
   modify fun s => {s with lastClose := id, scope.rescue := s.scope.rescue.enter step}
   return step
 
@@ -608,8 +608,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut actual := #[]
     let mut reads : Surface.Frame.Callables.InputReads := {}
     let mut residents := #[]
-    let mut owners := #[]
+    let mut owed : Surface.Frame.InputOwners := {since := st.lastClose}
     for (f, arg) in fields.zip args, e in original do
+      owed := owed.advance (← get).scope.rescue.closing f.name
       if edits arg then pending := pending - 1
       let arg := if (e matches .window ..) && !(arg.term matches .window ..) then
         if (addressWindow? e).isSome then {arg with term := e} else arg.lendBuffer e
@@ -642,8 +643,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         let ty ← typeOf v.actual
         let loan := reader && (ty.bind ctx.calls.storageType?).any Core.Ty.isBorrowed
         unless loan || ty.any (ctx.calls.canForget scope.shapes) do
-          let o : Surface.Frame.TemporaryOwner := ⟨f.name,arg.term.site,v.actual,retained⟩
-          owners := owners.push (o,← keepInput o)
+          discard <| keepInput arg.term.site ["drop",v.actual] retained
       if v.grant?.isNone then
         let s ← get
         let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))
@@ -714,21 +714,24 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     if separate || (cuts?.isNone && actual.size ≥ 3 && original.any Surface.Frame.Sibling.namedCut) then
       actual ← lend site fields actual residents original.toArray separate
     consumes held.reads.toList
+    let mut owners := (owed.advance (← get).scope.rescue.closing).owners
     let mut onRefusal := none
+    let mut outer := st.scope
+    if complete && cuts?.isNone && !owners.isEmpty then
+      let (lent,rest) := owners.partition (Surface.Frame.TemporaryOwner.lent (ctx.calls.frameLenders c.signature))
+      unless lent.isEmpty do
+        retainLenders outer (lent.reverse.toList.map (·.toClose))
+        outer := (← get).scope
+        owners ← rest.mapM fun o => do
+          return {o with toClose := ← keepInput o.site o.words o.onSuccess}
     if !owners.isEmpty then
-      let nested := operandLenders (← get) st.lastClose
-      let mut outer := st.scope.rescue.closing
-      unless nested.isEmpty do
-        retainLenders st.scope nested
-        outer := (← get).scope.rescue.closing
-        owners ← owners.mapM fun (o,_) => do return (o,← keepInput o)
       let restored := Std.HashSet.ofList (c.signature.failureResults.map (·.name))
-      unless owners.all (fun o => o.1.returned restored) do
-        closing outer
-        for (o,_) in owners do
-          if o.returned restored then discard <| keepInput o
+      unless owners.all (·.returned restored) do
+        closing outer.rescue.closing
+        for o in owners do
+          if o.returned restored then discard <| keepInput o.site o.words o.onSuccess
       onRefusal := some (← get).scope.rescue.closing
-      closing outer
+      retainLenders outer []
     let inputs := actual.toList
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
         Observes scope original inputs then

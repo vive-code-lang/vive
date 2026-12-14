@@ -992,6 +992,11 @@ If one arm needs more parents, another can reborrow through each trailing
 slot of the result type. All slots then reach the join with live loans.
 [Surface reference choices](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)
 
+For a [fresh owner](../../surface/spec/SPEC.md#lend-a-fresh-owner)
+passed through nested calls, Surface emits a checked drop once the
+consumer publishes results that cannot borrow that input. Each arm
+of an exit match retains the inputs that can back its own payload.
+
 A byte input may be a window into the caller's byte view. A returned
 `view<T>` or `mutview<T>` rooted there retains the caller's view and
 addresses only the region opened inside the input. The window bounds
