@@ -16,21 +16,16 @@ namespace vector
 
   # Reserve room for additional elements without changing the live prefix.
   pub fn reserve<T>(vec, additional)
-    len := vec.len
-    required := len +% additional
-    guard len <= required
+    required := vec.len + additional
     cap := vec.capacity
     if required > cap
-      invoke growth .. else exact
-      guard required > next else reserve
-      exact:
-      next = required
-      reserve:
-      buffer.reserve vec next ?
+      if try invoke growth ..
+        required = max(next, required)
+      buffer.reserve(vec, required)?
 
   pub fn reserve_exact<T>(vec, additional)
     required := vec.len + additional
-    buffer.reserve vec required ?
+    buffer.reserve(vec, required)?
 
   # A refused contraction preserves the original backing and every live owner.
   pub fn shrink_to<T> vec, minimum

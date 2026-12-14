@@ -578,7 +578,7 @@ The [interval example](tests/collections/intervals.vive) uses both.
 
 | Task | How to finish | Source and checks |
 | --- | --- | --- |
-| Reserve or shrink | `vector_reserve` and `vector_reserve_exact` take an **additional** element count. `vector_shrink_to` takes a capacity floor and `vector_shrink_to_fit` targets the current length. Refused allocation preserves every resident. | [Reserve and shrink](owned_vector.vive) · [Shrink checks](../bench/sequence-shrink/README.md) |
+| Reserve or shrink | `v.reserve` and `v.reserve_exact` take an **additional** element count. `v.shrink_to` takes a capacity floor and `v.shrink_to_fit` targets the current length. Refused allocation preserves every resident. | [Reserve and shrink](owned_vector.vive) · [Shrink checks](../bench/sequence-shrink/README.md) |
 | [Append or split](#split-and-rejoin-a-vector) | `vector_append` leaves the donor empty with its backing. `vector_split_off` retains the prefix in place and returns the suffix. Both reserve the destination before moving the first element. | [Transfer](vector_transfer.vive) · [Refusal checks](../bench/vector-transfer/README.md) |
 | Resize with a producer | `vector_resize_with` truncates a disposable suffix or reserves for the target length. `vector_resize_put` moves one item and reports how many remain. `vector_resize_finish` recovers the vector with every completed put if production stops early. | [Resize](vector_resize.vive) · [Producer checks](../bench/vector-resize/README.md) |
 | Consume both ends | `vector_into_iter` takes the vector. Each `vector_into_next` or `vector_into_next_back` transfers one owner. `vector_into_remaining` recovers unread elements in order. `vector_into_release_empty` frees exhausted storage. | [Consuming iterator](vector_into_iter.vive) · [Checks](../bench/vector-iteration/README.md) |
@@ -702,6 +702,13 @@ lake env lean --run tools/CoreLibrary.lean -- --client ../../core/bench/vector-d
 ## Storage, costs and evidence
 
 `Vector<T>` is an alias for `buffer<T>`. A signature that shows `buffer<T>` accepts a vector without conversion. The [storage workers](vector_storage.vive) choose growth from zero to four and double capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).
+
+`v.reserve(edit xs, extra)?` first computes the required total
+`xs.len + extra`. Overflow refuses before allocation. If the total
+fits the existing capacity, no request is made. Otherwise the worker
+asks for the larger of the total and the next geometric capacity.
+If doubling overflows, it still tries the required total.
+`v.reserve_exact` uses only that total when growth is needed.
 
 Ordered insertion validates the index before requesting growth. It carries the incoming item forward through the suffix with `buffer.exchange` and puts the last displaced item into spare space. Ordered removal opens a `compact<T>` at the index, transfers the requested item out and calls `compact_finish` to move unread owners forward into the gap. Both edits take O(n) worst-case time. A contiguous compaction cursor closes immediately. The current native emitter lowers these library loops. The [indexed edit study](../bench/vector-shifts/README.md) identifies the compiler used for its historical timings. [Compaction source](compaction.vive) · [Compaction checks](../bench/vector-compact/README.md)
 
