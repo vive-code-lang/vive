@@ -108,6 +108,29 @@ end
 """, [])
         self.assertEqual(observe(fn)[:2], (16, 4))
 
+    def test_proc_layout_accepts_spaced_array_counts(self):
+        fn = self.export("""pub proc caller in width?:word alignment?:word ok = width alignment err =
+  type.size width u16[(2 + 1) * 2]
+  type.align alignment array<u16,2 * 3>
+  return ok
+end
+""", [])
+        self.assertEqual(observe(fn)[:2], (12, 2))
+
+    def test_layout_count_binds_each_catalog_in_an_imported_fragment(self):
+        (self.work / "shapes.vive").write_text("""type `else` = u32
+codes K = A B C
+pub fragment Measure(place n, syntax Arg)
+  type.size(n, `else`[(K).len * 10 + (Arg).len])
+""")
+        fn = self.export("""import shapes (Measure)
+type `else` = word
+codes K = A B
+pub fn caller() -> n:word
+  expand Measure(n,K)
+""", [])
+        self.assertEqual(observe(fn)[0], 128)
+
     def test_type_token_boundaries(self):
         fragment = """fragment Read(place dst)
   x4:word := 9

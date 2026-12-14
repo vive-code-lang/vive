@@ -1962,7 +1962,11 @@ bytes to a word. `type.align dst T` assigns its alignment in bytes.
 The grammar's `LAYOUT-TYPE` accepts a `TYPE-ARG` or a protected type
 name. For example, ``type.size dst `else` `` queries the record or
 alias named `else` in the declaration's module. The protected name
-cannot introduce a refusal edge. The checker computes the constant
+cannot introduce a refusal edge. The paired grammar also reads a Surface
+`place-type` in that slot, including qualified names and fixed array
+counts. For example,
+`type.size dst u16[(2 + 1) * 2]` assigns 12. Spaces inside balanced
+square and angle brackets stay with the type. The checker computes the constant
 again for each concrete type argument. Only the result occupies a
 frame slot. A layout query grants no access to fields or bytes.
 

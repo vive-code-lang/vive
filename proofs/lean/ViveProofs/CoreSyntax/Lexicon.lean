@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Lines
 # C-LEX-001 · Core lexical grammar
 
 A word consists of a maximal contiguous sequence of bytes. Its mode
-tracks nesting in angle brackets and, after a colon, in dimensions.
+tracks nesting in angle and square brackets.
 Quoted arguments and their escapes protect the enclosed bytes. The
 mode is reset between words. A comment starts at an unquoted hash,
 including inside nested type arguments. Incomplete type arguments and
@@ -24,7 +24,6 @@ inductive Quote where
 structure Mode where
   depth : Nat := 0
   quote : Quote := .outside
-  dimensions : Bool := false
   deriving DecidableEq, Repr
 
 def Mode.ends (m : Mode) (b : UInt8) : Prop :=
@@ -42,9 +41,8 @@ def Mode.consume (m : Mode) (b : UInt8) : Mode :=
     else m
   | .outside =>
     if b = 34 then {m with quote := .quoted}
-    else if b = 58 then {m with dimensions := true}
-    else if b = 60 ∨ (m.dimensions ∧ b = 91) then {m with depth := m.depth + 1}
-    else if b = 62 ∨ (m.dimensions ∧ b = 93) then {m with depth := m.depth - 1}
+    else if b = 60 ∨ b = 91 then {m with depth := m.depth + 1}
+    else if b = 62 ∨ b = 93 then {m with depth := m.depth - 1}
     else m
 
 /-- The bytes in the half-open interval belong to a word starting in mode m. -/

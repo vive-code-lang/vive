@@ -57,7 +57,14 @@ def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String 
 /-- Read the places, selectors and literals of a bare primitive row. -/
 def primitiveArguments (s : Callables) (op : String) (operand : Parse String) :
     Parse (List String × List Token) := do
-  let bare := primitiveOperand op operand
+  let place := primitiveOperand op operand
+  let first := (← get).pos+1
+  let bare : Parse String := if (Source.LayoutQuery.fromOp? op).isSome then do
+    if (← get).pos == first then place else
+      let token ← Surface.peek
+      let ty ← typeWord [",",")"]
+      return if token.text.front == '`' then SourceSlots.operandName ty else ty
+    else place
   let wire := byteAccess op && !s.definitions.isEmpty
   if !wire && s.bodySites.isEmpty && op != "pack" && op != "unpack" then return (← parseOperands id bare,[])
   let start ← Surface.peek

@@ -272,6 +272,17 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
         types := refs
         vacant := last
         continue
+    -- A layout instruction takes a place and a type. A following
+    -- success branch can use the same name as an ordinary place.
+    if t.text == "type" && tokens[j+1]?.any (·.text == ".") &&
+        (Source.LayoutQuery.fromOp? ("type." ++ tokens[j+2]!.text)).isSome &&
+        index.syntaxSites.get.contains (doc.start t) then
+      let last := Surface.Frame.Logical.Calls.segmentEnd tokens j (some j)
+      let arg := if tokens[j+3]!.text == "(" then
+          (Surface.Frame.Logical.Calls.through last (fun k => tokens[k]!.text != ",") (j+4))+1
+        else Surface.Frame.Logical.Calls.through last (Surface.Frame.Logical.Calls.adjacent tokens) (j+4)
+      for k in [arg:last] do
+        if startsName tokens[k]!.text then types := types.push tokens[k]!
     if t.text == "then" then lineLabels := (0,none)
     let typed := tokens[j+1]?.any (·.text == ":")
     if t.text == "<" && j > 0 then

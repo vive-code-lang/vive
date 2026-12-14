@@ -26,7 +26,7 @@ def needsFrameImports (s : String) : Bool := Rows.any s fun row =>
   (Rows.topLevel row &&
     (codesHead row || Headers.numericTableHead row || Headers.mapHead row ||
      logicalHead row || annotatedHeader row || Headers.indentedHead row || Bodies.isHeaderDirective row)) ||
-    Headers.annotatedLocals row || familyHead row
+    Headers.annotatedOperands row || familyHead row
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=

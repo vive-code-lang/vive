@@ -422,8 +422,16 @@ structure Head where
     RowHead.begins h.source Bodies.ambientWords || RowHead.begins h.source ["asm","proc"] ||
     ((RowHead.after? h.bare "extern").isSome && providerTarget h.source)
 
-def annotatedLocals (row : Substring) :=
-  (RowHead.after? row.trimLeft "locals").any Frame.TypeNames.hasSlotNotation
+/-- A layout operand starts after the opcode. Slots begin after a colon. -/
+def annotatedOperands (row : Substring) :=
+  let head := row.trimLeft
+  if let some vars := RowHead.after? head "locals" then Frame.TypeNames.hasSlotNotation vars
+  else
+    let args := RowHead.dropPrefix? head "type." <|> do
+      let tail := head.dropWhile fun c => !c.isWhitespace && c != ':'
+      guard (tail.front == ':')
+      RowHead.dropPrefix? (tail.drop 1).trimLeft "type."
+    args.any (Frame.TypeNames.hasSlotNotation · false)
 
 /-- Carry slot notation into the body reader without changing the header words. -/
 def Scope.annotateSlots (s : Scope) (used : Bool) : Scope :=
@@ -510,7 +518,7 @@ def Context.group (ctx : Context) (s : Scope) (r : Row) : Except String (Scope �
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) :=
   let slice := r.slice
   if s.physicalBody then
-    let next := s.annotateSlots (annotatedLocals slice)
+    let next := s.annotateSlots (annotatedOperands slice)
     .ok ({next with physicalBody := procedureRow true slice},.skip)
   else if !Rows.topLevel slice then .ok (s,.skip)
   else

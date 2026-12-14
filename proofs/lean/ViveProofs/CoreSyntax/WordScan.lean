@@ -21,7 +21,7 @@ private def flags : Quote → Bool × Bool
   | .escaped => (true,true)
 
 def wordEnd (s : String) (stop : Nat) (valid : stop ≤ s.utf8ByteSize) (i : Nat) (m : Mode) :=
-  scan.tokenEnd s stop valid i m.depth (flags m.quote).1 (flags m.quote).2 m.dimensions
+  scan.tokenEnd s stop valid i m.depth (flags m.quote).1 (flags m.quote).2
 
 theorem wordEnd_step (s : String) (stop : Nat) (valid : stop ≤ s.utf8ByteSize) (i : Nat) (m : Mode) :
     wordEnd s stop valid i m =
@@ -34,19 +34,17 @@ theorem wordEnd_step (s : String) (stop : Nat) (valid : stop ≤ s.utf8ByteSize)
   · rw [dif_pos inside, if_pos inside, scanByte_eq]
     simp only [show ascii '"' = 34 from rfl, show ascii '\\' = 92 from rfl,
       show ascii '#' = 35 from rfl, show ascii '(' = 40 from rfl, show ascii ')' = 41 from rfl,
-      show ascii '<' = 60 from rfl, show ascii '>' = 62 from rfl, show ascii ':' = 58 from rfl,
+      show ascii '<' = 60 from rfl, show ascii '>' = 62 from rfl,
       show ascii '[' = 91 from rfl, show ascii ']' = 93 from rfl]
-    rcases m with ⟨depth,quote,dims⟩
+    rcases m with ⟨depth,quote⟩
     cases quote with
     | outside =>
       by_cases quoted : byte s i = 34
       · simp [quoted, flags, Mode.ends, Mode.consume, Space]
-      · by_cases colon : byte s i = 58
-        · simp [colon, flags, Mode.ends, Mode.consume, whitespace_iff, Space]
-        · simp [flags, Mode.ends, Mode.consume, quoted, colon, beq_eq_false_iff_ne.mpr colon, whitespace_iff, or_assoc]
-          split <;> try rfl
-          split <;> try rfl
-          split <;> rfl
+      · simp [flags, Mode.ends, Mode.consume, quoted, whitespace_iff, or_assoc]
+        split <;> try rfl
+        split <;> try rfl
+        split <;> rfl
     | quoted =>
       by_cases q : byte s i = 34
       · simp [q, flags, Mode.ends, Mode.consume]
@@ -103,23 +101,20 @@ theorem wordEnd_progress (valid : stop ≤ s.utf8ByteSize) (inside : i < stop)
 theorem wordEnd_first (valid : stop ≤ s.utf8ByteSize) (inside : i < stop)
     (take_ : ¬Mode.ends {} (byte s i)) :
     max (i+1) (scan.tokenEnd s stop valid (i+1)
-      (if byte s i == ascii '<' then 1 else 0) (byte s i == ascii '"') false (byte s i == ascii ':')) =
+      (if byte s i = ascii '<' ∨ byte s i = ascii '[' then 1 else 0) (byte s i == ascii '"') false) =
       wordEnd s stop valid i {} := by
   have next := wordEnd_step s stop valid i {}
   rw [if_pos inside, if_neg take_] at next
   have tail : scan.tokenEnd s stop valid (i+1)
-      (if byte s i == ascii '<' then 1 else 0) (byte s i == ascii '"') false (byte s i == ascii ':') =
+      (if byte s i = ascii '<' ∨ byte s i = ascii '[' then 1 else 0) (byte s i == ascii '"') false =
       wordEnd s stop valid i {} := by
     rw [next]
-    simp only [wordEnd, Mode.consume, show ascii '<' = 60 from rfl, show ascii '"' = 34 from rfl,show ascii ':' = 58 from rfl]
+    simp only [wordEnd, Mode.consume, show ascii '<' = 60 from rfl, show ascii '[' = 91 from rfl,
+      show ascii '"' = 34 from rfl]
     by_cases q : byte s i = 34
-    · simp [q, flags]
-    · by_cases a : byte s i = 60
-      · simp [a, flags]
-      · by_cases colon : byte s i = 58
-        · simp [colon, flags]
-        · by_cases z : byte s i = 62 <;>
-            simp [q, a, z, colon, beq_eq_false_iff_ne.mpr q, beq_eq_false_iff_ne.mpr colon, flags]
+    · simp [q,flags]
+    · simp [q,beq_eq_false_iff_ne.mpr q,flags]
+      split <;> rfl
   rw [tail, Nat.max_eq_right (wordEnd_progress valid inside take_)]
 
 end ViveProofs.CoreSyntax

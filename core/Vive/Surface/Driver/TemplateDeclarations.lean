@@ -624,7 +624,7 @@ def dataHead (row : Substring) :=
 
 def fieldSources (text : String) : List String :=
   if !text.contains '.' then [] else
-  (Source.nominalTokens text.toSubstring).filterMap fun word =>
+  (Source.tokens text).filterMap fun word =>
     if word.startsWith ".." && word.contains ':' then some ((word.drop 2).takeWhile (· != ':')) else none
 
 /-- Keep a spread symbolic when its name needs substitution or the
@@ -696,7 +696,7 @@ def projectedCells (fields : List String) (keys : Frame.Substitution.Bindings) (
   return terms
 
 private def declarationKey (row : String) :=
-  let raw := (Source.nominalHeader (Source.nominalTokens row.toSubstring)).2
+  let raw := (Source.nominalHeader (Source.tokens row)).2
   let words := (Source.recordModifiers raw).2.2
   words[if words.head?.any (["asm","policy","static"].contains ·) then 2 else 1]?.getD ""
 
@@ -754,7 +754,7 @@ def headingText (tokens : Array Token) :=
 
 private def nominalText (rows : Array String) :=
   let words := rows.toList.filter Frame.FamilyBody.content |>.map fun s =>
-    " ".intercalate (Source.nominalTokens s.toSubstring)
+    " ".intercalate (Source.tokens s)
   "\n  ".intercalate words
 
 def nominalSource (src : Array String) (site : Nat) : Written :=
@@ -818,15 +818,14 @@ def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : Stri
   let text := if bindings.isEmpty then text else Frame.Substitution.text text bindings
   if dataHead text.toSubstring then
     -- A header can declare traits before its indented fields.
-    let tokens := fun row : String => Source.nominalTokens row.toSubstring
-    let words := if !text.contains '\n' then tokens text else
-      (text.splitOn "\n").flatMap fun row => (tokens row).takeWhile (· != "derive")
+    let words := if !text.contains '\n' then Source.tokens text else
+      (text.splitOn "\n").flatMap fun row => (Source.tokens row).takeWhile (· != "derive")
     let (name,types) := memberTypes (Source.nominalHeader words).2
     return (name,types.map Frame.TypeNames.expandNotation)
   if text.startsWith "bind " || text.startsWith "impl" then
     let args := fun spec =>
       ((Core.TypeExpr.applicationArgs spec (Source.Targets.name spec)).toOption.getD []).map Frame.TypeNames.expandNotation
-    match Source.lineTokens (text.takeWhile (· != '\n')).toSubstring with
+    match Source.tokens (text.takeWhile (· != '\n')) with
     | ["bind",spec,target] => return (target,args spec)
     | [decl,spec,"for",receiver] => return (decl,Frame.TypeNames.expandNotation receiver :: args spec)
     | _ => pure ()

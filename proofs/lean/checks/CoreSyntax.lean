@@ -202,14 +202,18 @@ end"
 family Build(Book, width=u8(3))
   record Cell data:array<u8,width> derive copy forget
   pub fn sizes():word => sizeof<array<`array`<u8,(width)>,2>>()
+  pub fn alignment() -> n:word
+    type.align(n,array<Cell,((Book)).len>)
   pub proc caller in n?:word ok = n err =
     type.size n array<array<Cell,((Book)).len>,(5 * 3 + Book.len)>
+    bank: type.align n Cell[(Book).len + 2]
     return ok
   end
 instantiate Build(Flag)"
   discard <| IO.ofExcept (pair.readModule "array counts" counts)
-  if (pair.read "array counts" (counts.replace "3 + Book.len" "3 +")).isOk then
-    throw <| IO.userError "accepted a missing operand in an array extent"
+  for term in ["3 + Book.len", "(Book).len + 2"] do
+    if (pair.read "array counts" (counts.replace term "3 +")).isOk then
+      throw <| IO.userError "accepted a missing operand in an array extent"
   let privateWord := "fragment Read(place dst)
   `fn` := 17
   value := fn(x:word):word => x

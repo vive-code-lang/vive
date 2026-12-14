@@ -288,7 +288,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     let path := header.file.getD "<source>"
     let (input,stop) ← Rows.grouped path r
     let skip := r.after.extent stop
-    let (words,sources) ← memberTypes route? path kind input (nominalTokens input.slice) 0 (stop.number != r.number) spread?
+    let (words,sources) ← memberTypes route? path kind input (lineTokens input.slice) 0 (stop.number != r.number) spread?
     let word :: _ := words | return (state,skip)
     let line : Line := ⟨r.number,words,header.file,1⟩
     unless state.2.1.isEmpty do line.problem "derive must end the product"
@@ -328,7 +328,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     (codes : Frame.Codes := {}) (indexOnly := false) (route? : Option TypeLookup := none)
     (spread? : SpreadLookup := fun _ _ => none) : Except String Declaration := do
   let (start,after) ← Rows.grouped (file.getD "<source>") (({number := first - 1} : Cursor).row text)
-  let raw := nominalTokens start.slice
+  let raw := lineTokens start.slice
   let (exported,words) := nominalHeader raw
   if raw[if exported then 1 else 0]? == some "private" then
     failAt (file.getD "<source>") (Site.atPosition first 1) "S_SYNTAX"

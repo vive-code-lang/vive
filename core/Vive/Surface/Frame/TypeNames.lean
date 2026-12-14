@@ -35,7 +35,7 @@ open Lexer (ascii byteAt digit) in
 /-- Physical headers start before the first type. A colon opens the
     type again after a lender list, where `&` separates origins. -/
 private def usesNotation (ty : String) (row : Bool)
-    (start stop : Nat) (fits : stop ≤ ty.utf8ByteSize) := scan start false row
+    (start stop : Nat) (fits : stop ≤ ty.utf8ByteSize) (skip := row) := scan start false skip
 where
   scan (i : Nat) (count skip : Bool) : Bool :=
     if h : i < stop then
@@ -50,8 +50,8 @@ where
 
 def hasNotation (ty : String) := usesNotation ty false 0 _ (Nat.le_refl _)
 
-def hasSlotNotation (s : Substring) :=
-  usesNotation s.str true s.startPos.byteIdx _ (Nat.min_le_right s.stopPos.byteIdx _)
+def hasSlotNotation (s : Substring) (skip := true) :=
+  usesNotation s.str true s.startPos.byteIdx _ (Nat.min_le_right s.stopPos.byteIdx _) skip
 
 private def arrayType (item width : String) : String :=
   let count := (primitiveCell? width).elim (number.decimal width) toString
@@ -243,7 +243,9 @@ def procedureSlot (env : TypeNames) := mapSlot (fun ty => if ty == "vacant" then
 
 /-- Type operands are resolved before any local value names. -/
 def layoutOperands (env : TypeNames) : List String → List String
-  | out :: ty :: edge => out :: env.resolve ty :: edge
+  | out :: ty :: edge =>
+    let name := env.annotation ty
+    out :: (if ty.front == '`' then SourceSlots.operandName name else name) :: edge
   | args => args
 
 /-- Locals, field selectors, layout queries and call targets can name types. -/

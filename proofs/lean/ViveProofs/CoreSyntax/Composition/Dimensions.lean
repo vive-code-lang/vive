@@ -6,7 +6,8 @@ import ViveProofs.CoreSyntax.Composition.Decision
 /-! An explicit array extent can be a Surface expression inside a
     physical procedure. Read that expression as a dimension and derive
     the enclosing syntax with a decimal NAT at its position.
-    The representative literal carries no claim about the resolved width. -/
+    For a layout query, derive the whole type and use a word in its slot.
+    Neither representative claims a resolved width or type. -/
 namespace ViveProofs.CoreSyntax.Composition.ArrayCounts
 open Grammar (Closed Rules Sentence)
 
@@ -58,11 +59,44 @@ theorem row_covers (path s : String) : (row path s).print id = s := by
   · apply String.ext
     exact cut_covers ..
 
+/-- A layout instruction uses a complete Surface type, including
+    qualified names. Its position follows the label, opcode and destination. -/
+def layoutSite? (ws : List String) : Option (Nat × String) := do
+  let (label,op :: _ :: ty :: _) := Vive.Source.statement ws | none
+  let _ ← Vive.Source.LayoutQuery.fromOp? op
+  return (label.isSome.toNat+2,ty)
+
+theorem layoutSite_iff (ws : List String) :
+    layoutSite? ws = some (k,ty) ↔ ∃ label q dst edge,
+      Vive.Source.statement ws = (label,(q : Vive.Source.LayoutQuery).op :: dst :: ty :: edge) ∧
+      k = label.isSome.toNat+2 := by
+  unfold layoutSite?
+  generalize Vive.Source.statement ws = hd
+  rcases hd with ⟨label, _ | ⟨op, _ | ⟨dst, _ | ⟨t,edge⟩⟩⟩⟩ <;>
+    simp [Option.bind_eq_some,Vive.Source.LayoutQuery.fromOp?_iff,and_assoc]
+  intro _ _
+  rw [eq_comm (a := k),and_comm (a := t = ty)]
+
+theorem layoutSite_written (ok : layoutSite? ws = some (k,ty)) :
+    ws[k]? = some ty := by
+  obtain ⟨_,_,_,_,h,rfl⟩ := (layoutSite_iff ws).mp ok
+  cases ws with
+  | nil => simp [Vive.Source.statement] at h
+  | cons hd rest =>
+    simp only [Vive.Source.statement] at h
+    split at h <;> obtain ⟨rfl,body⟩ := Prod.mk.inj h <;> simp [body]
+
+def operandRow (path s : String) : List (String × String) × String := Id.run do
+  let ws := Vive.Source.tokens s
+  if let some (at_,ty) := layoutSite? ws then
+    return ([("place-type",ty)], String.intercalate " " (ws.set at_ "word"))
+  let pieces := row path s
+  return (pieces.counts.map ("dimension",·),pieces.print (fun _ => "1"))
+
 def project (path : String) (p : Part) :=
-  let head := row path p.head
-  let tail := p.tail.map (row path)
-  let render := Pieces.print (fun _ => "1")
-  ((head::tail).flatMap Pieces.counts, Part.mk (render head) (tail.map render))
+  let head := operandRow path p.head
+  let tail := p.tail.map (operandRow path)
+  ((head::tail).flatMap Prod.fst, Part.mk head.2 (tail.map Prod.snd))
 
 end ViveProofs.CoreSyntax.Composition.ArrayCounts
 
@@ -71,8 +105,8 @@ open Grammar (Closed Rules Sentence)
 
 def Part.WithDimensions (p : Part) (sg : Rules) (path : String) (read : Part → Prop) :=
   p.WithGroups fun q => read q ∨
-    let (counts,form) := ArrayCounts.project path q
-    counts ≠ [] ∧ (∀ n ∈ counts, Sentence sg "dimension" path n .mixed) ∧ read form
+    let (terms,form) := ArrayCounts.project path q
+    terms ≠ [] ∧ (∀ t ∈ terms, Sentence sg t.1 path t.2 .mixed) ∧ read form
 
 def Part.withDimensions (p : Part) (c : Closed sg) (path : String) (read : Part → Prop)
     (check : DecidablePred read) : Decidable (p.WithDimensions sg path read) := by
@@ -80,8 +114,8 @@ def Part.withDimensions (p : Part) (c : Closed sg) (path : String) (read : Part 
   apply p.withGroups
   intro q
   letI := check
-  letI : DecidablePred (fun s => Sentence sg "dimension" path s .mixed) :=
-    fun s => sentence c _ _ s _
+  letI : DecidablePred (fun n : String × String => Sentence sg n.1 path n.2 .mixed) :=
+    fun n => sentence c n.1 path n.2 _
   dsimp only
   infer_instance
 

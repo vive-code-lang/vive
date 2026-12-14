@@ -406,7 +406,11 @@ frame-primary = "[", static-elements, "]"
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
-logical-call = logical-operation, "(", [ frame-value-arguments ], ")" ;
+logical-call = logical-operation, "(", [ frame-value-arguments ], ")"
+             | "type", ".", layout-operation, "(", frame-place, ",", place-type, ")" ;
+layout-operation = "size" | "align" | "all_bits_valid"
+                 | "bit_width" | "bit_mask" | "msb_mask" | "is_signed"
+                 | "fraction_bits" | "exponent_bits" | "exponent_bias" ;
 logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call | logical-place-call | "invoke", parallel-call ) ;
 (* A typed group shares one initializer. *)
 logical-binding = destination-names, ":", role-type, ":=", logical-value
