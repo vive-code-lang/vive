@@ -104,41 +104,42 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
       ("typePermissions", object ([.duplicate, .forget, .dispose, .mobile, .sharedElement].map permission)),
       ("requiredLive", object [("ok", requiresLive ok),("err", requiresLive err)])]
 
-/-- A site can ask about an editable scalar even when the current caller
-    supplies a distinct place and has no read obligation. -/
-private def selectedInputs {p : Checked} (reader : ScalarInputs.Reader p) (target : CheckedProc)
-    (types : List Ty) : Option (Nat → Bool) := do
+/-- Follow input positions even when the caller supplies editable places
+    and the checked graph needs no preservation certificate. -/
+private def selectedInputs (e : Effects p) (target : CheckedProc) (types : List Ty)
+    (use : {g : Checked} → ScalarInputs.Reader g → CheckedProc → α) : Option α := do
   guard (!types.isEmpty || (target.code.any (· matches .step (.call ..) ..) &&
     p.procs.any (!·.decl.params.isEmpty)))
   let site := ProcInstance.mk target.decl.name types
-  let typed := reader.fixedForReads site
+  let typed := e.scalars.fixedForReads site
   let chosen ← if typed then (p.selectMethod site).toOption else
     some (AdmissionInstances.callTarget p.methods (.ofList []) site true)
-  let q ← if target.decl.name == chosen.name then some target else reader.context.val.find? chosen.name
-  -- Without forwarded inputs, substitution only affects which slots
-  -- are scalar. Reuse the checked instruction footprints.
+  let q ← if target.decl.name == chosen.name then some target else e.targets[chosen.name]?
+  -- A leaf keeps its instruction footprints. Local loan types determine
+  -- whether the worker can write through borrowed storage.
   if typed && !q.code.any (· matches .step (.call ..) ..) then
     let bindings := q.decl.params.zip chosen.types
-    let args := q.decl.args.map fun s => {s with ty := s.ty.subst bindings}
-    let leaf := {q with decl := {q.decl with args}}
+    let subst := fun (s : Slot) => {s with ty := s.ty.subst bindings}
+    let leaf := {q with decl := {q.decl with args := q.decl.args.map subst, locals := q.decl.locals.map subst}}
     let inputs : ScalarInputs.Reader {p with procs := [leaf], methods := []} := {}
-    return inputs.withInputs leaf id
-  let bodies := p.instanceReader
+    return use inputs leaf
+  let instances := fun roots : List ProcInstance =>
+    p.indexedInstances e.targets (p.methodReader roots.length) roots
   -- With fixed callees, even an open worker can head a concrete call
   -- graph. An empty substitution keeps its own declaration symbolic.
-  let fixed := typed || ((reader.context.val.specializations chosen.name).isEmpty &&
+  let fixed := typed || ((e.scalars.context.val.specializations chosen.name).isEmpty &&
     q.callSites.toOption.any (List.all · (fun (_,ts) => ts.all TypeGrowth.isGround)))
   let root := if typed then chosen else {chosen with types := []}
-  let direct := if fixed then (bodies.instancesFrom [root]).toOption.getD [] else []
-  -- The scalar checker inspects every instruction. A reachable closure
-  -- suffices only when it covers the workers' whole bodies.
-  let closed := !direct.isEmpty && direct.all fun i =>
-    (bodies.find? i.name).any fun q => q.allReachable.toOption.getD false
+  let direct := if fixed then (instances [root]).toOption.getD [] else []
+  -- Input checks inspect every instruction. Limit dispatch to reachable
+  -- instances only when they cover whole bodies. Reserve all source names.
+  let procs ← direct.mapM fun i => e.targets[i.name]?
+  let closed := !procs.isEmpty && procs.all fun q => q.allReachable.toOption.getD false
   let (graph,name) ← if closed then do
-    let dispatch := AdmissionInstances.dispatchFor p (AdmissionInstances.nameInstances p direct)
-    let workers ← direct.mapM fun inst => do
-      let q ← bodies.find? inst.name
-      return if inst.types.isEmpty then AdmissionInstances.bindCalls dispatch [] q
+    let aliases := AdmissionInstances.nameInstances p direct
+    let dispatch := AdmissionInstances.dispatchFor {p with procs} aliases
+    let workers := (direct.zip procs).map fun (inst,q) =>
+      if inst.types.isEmpty then AdmissionInstances.bindCalls dispatch [] q
         else AdmissionInstances.instantiate dispatch q inst (dispatch.names.rename inst).name
     some ({p with procs := workers}, (dispatch.names.rename chosen).name)
   else do
@@ -146,21 +147,42 @@ private def selectedInputs {p : Checked} (reader : ScalarInputs.Reader p) (targe
     let reads := target.decl.args.zipIdx.filterMap fun (arg,i) =>
       if arg.live && (arg.ty.subst bindings).isScalar then some (site,i) else none
     let roots := p.methodRoots ++ if typed then [chosen] else []
-    let extra := reader.instancesForReads reads
+    let extra := e.scalars.instancesForReads reads
     -- An unused selection can be missing for one input while another
     -- has a complete preservation path.
-    let all ← (bodies.instancesFrom (roots ++ extra)).toOption <|>
-      (bodies.instancesFrom (roots ++ extra.filter fun i => (bodies.instancesFrom [i]).isOk)).toOption
+    let all ← (instances (roots ++ extra)).toOption <|>
+      (instances (roots ++ extra.filter fun i => (instances [i]).isOk)).toOption
     let (graph,aliases,_) ← (AdmissionInstances.prepare p all (p.procs.map (·.decl))).toOption
     some (graph,(((all.zip aliases).lookup chosen).getD chosen).name)
   let selected : ScalarInputs.Reader graph := {}
   let worker ← selected.context.val.find? name
-  return selected.withInputs worker id
+  return use selected worker
+
+def Effects.preservesStorage (e : Effects p) (target : CheckedProc) (types : List Ty)
+    (places : List (Slot × Nat)) : Bool :=
+  let check := fun {g : Checked} (r : ScalarInputs.Reader g) (q : CheckedProc) =>
+    let storage := r.context.val
+    let writes := StorageInputs.candidates storage q
+    places.all fun (slot,k) => (StorageInputs.check storage q slot k writes).isOk
+  if places.isEmpty || check e.scalars target then true
+  else if p.methods.isEmpty then false
+  else
+    -- Only dispatch to another body can avoid a write in this one.
+    let redirects := (e.scalars.context.val.methods.get.read.lookup target.decl.name).isSome ||
+      target.code.any (· matches .step (.call ..) ..)
+    redirects && (selectedInputs e target types check).getD false
+
+/-- A receiver binding is fixed when no exact override can take precedence. -/
+def Effects.implementation? (e : Effects p) (q : CheckedProc) (types : List Ty) : Option ProcInstance := do
+  guard q.decl.isMethod
+  let choices ← e.scalars.context.val.methods.get.read.lookup q.decl.name
+  guard (types.all TypeGrowth.isGround || !choices.mayOverride types)
+  ((choices.choose types ProcedureBindings.receiverTarget?).resolve ⟨q.decl.name,types⟩).toOption
 
 /-- Traverse selected workers only when reporting a concrete scalar input. -/
 def callInfo (e : Effects p) (target : CheckedProc) (types : List Ty)
-    (actuals : List String) : List (String × Value) :=
-  let selected := deferredIndex fun _ => selectedInputs e.scalars target types
+    (actuals : List String) (impl := e.implementation? target types) : List (String × Value) :=
+  let selected := deferredIndex fun _ => selectedInputs e target types (fun r q => r.withInputs q id)
   let ordinary := e.scalars.withInputs target id
   let d := target.decl
   let pairs := d.args.zip actuals
@@ -176,8 +198,12 @@ def callInfo (e : Effects p) (target : CheckedProc) (types : List Ty)
         ("scalarReadOnly",encode scalar),
         ("entry",encode formal.live),("ok",encode (ok formal.name)),
         ("err",encode (err formal.name))]
-  [("procedure",encode d.name),("sourceName",encode d.sourceName),("types",encode (types.map Ty.spelling)),
-   ("bindings",encode mapping),("effects",e.report target types)]
+  let implementation := if !d.isMethod then [] else
+    [("implementation",impl.elim .null fun inst =>
+      object [("procedure",encode inst.name),("types",encode (inst.types.map Ty.spelling))])]
+  implementation ++
+    [("procedure",encode d.name),("sourceName",encode d.sourceName),("types",encode (types.map Ty.spelling)),
+     ("bindings",encode mapping),("effects",e.report target types)]
 
 def callAt (p : Checked) (e : Effects p) (q : CheckedProc) (pc : Nat) : Option Value := do
   let .step (.call name types args windows) yes no := q.code[pc]! | none

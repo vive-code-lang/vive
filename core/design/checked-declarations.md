@@ -319,9 +319,12 @@ state **before** that instruction.
   the operation. `unwindOnFault` excludes actuals transferred to the callee.
 - In `call`, `procedure` and `types` identify the checked target. If an
   exact binding selects another worker, its name and labels appear here,
-  including in a typed-hole suggestion. Each binding maps that worker's
-  public `formal` label to the caller's physical `actual` slot, with its
-  exit occupancy and origin.
+  including in a typed-hole suggestion. When `procedure` still names a
+  method, `implementation` gives the selected worker's `procedure` and
+  forwarded `types`. It is null if the binding is unresolved or an exact
+  override could still take precedence. Each binding maps the checked
+  target's public `formal` label to the caller's physical `actual` slot,
+  with its exit occupancy and origin.
   An anonymous result has an empty `formal` label. To look up the destination,
   match `actual` to a slot's `name`. If the caller returns it anonymously too,
   the slot's `sourceName` is empty. A failed window preflight keeps the input frame.

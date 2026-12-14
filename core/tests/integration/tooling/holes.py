@@ -148,6 +148,20 @@ bind make<owner> fresh
         assert offered[text]["call"] == offered["fresh(x)?"]["call"]
         assert not query(path, copy=text, use="duplicate(x)?")
 
+    path.write_text(path.read_text() + """record Policy
+fn relay<T>(p:Policy, src:T) -> out:T => duplicate(src)?
+method via<P,T>(p:P, src:T, out?:T) ok = out err =
+bind via<Policy,_> relay
+fn ask(p:Policy, src:owner) -> out:owner => ??send
+""")
+    text = "via(p, src)?"
+    call = options(query(path)[-1])[text]["call"]
+    assert call["procedure"] == "via" and call["implementation"] == dict(procedure="relay", types=["owner"])
+    assert not query(path, copy="make(x)?", use="duplicate(x)?", send=text)
+    path.write_text(path.read_text().replace("bind duplicate<owner> fresh", ""))
+    assert text not in options(query(path)[-1])
+    query(path, send=text, reject="copying")
+
     method = """fn selected(edit x:word) -> result:word
   result = x +% 1
 method pick<T>(x:T result?:word) ok = result err =

@@ -179,7 +179,11 @@ In a frame, `Some(move item, ..)` can consume `item` and fill the remaining scal
 
 At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. The matcher also restores fields opened by updates such as `box.count +%= 1` and calls such as `size(edit row.box.data)?`. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
 
-The server matches call arguments by name, origin or unambiguous type and reports their [bindings and effects](../../core/design/checked-declarations.md#inspect-a-call). With `bind duplicate<owner> fresh`, a suggestion can say `duplicate(x)?` while `call.procedure` names `fresh`. The suggestion uses the argument markers of `duplicate`. The server checks borrowed storage, exits and requirements against `fresh`. A physical frame can receive a copy of a read-only scalar. It checks new generic requirements against existing callers and lists any requirements left open for future callers. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
+The server matches call arguments by name, origin or unambiguous type and reports their [bindings and effects](../../core/design/checked-declarations.md#inspect-a-call). With `bind duplicate<owner> fresh`, a suggestion can say `duplicate(x)?` while `call.procedure` names `fresh`. Use the argument markers of `duplicate`. The server checks borrowed storage, exits and requirements against `fresh`.
+
+For a receiver binding such as `bind via<Policy,_> relay`, `call.procedure` can still name `via`. Read `call.implementation` for the fixed worker and its type arguments. An effect may stay unknown until the first concrete call is admitted. A physical frame can receive a copy of a read-only scalar.
+
+The server checks new generic requirements against existing callers and lists any requirements left open for future callers. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
 
 If your signature includes `..left:Row`, completions can use inputs such as `left.offset` and `left.data.len`. The `places` table links qualified names to checked slots. When the caller provides the callee’s grouped inputs under the same names, a suggestion such as `size(..)?` forwards them.
 

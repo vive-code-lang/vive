@@ -217,6 +217,7 @@ def scalar_inputs(path):
         assert yes["admitted"] and not no["admitted"], report
         for call in (original, yes["calls"][0]):
             assert [b["scalarReadOnly"] for b in call["bindings"]] == roles, call
+        return original
 
     path.write_text("""fn selected(edit a b c:word)
   let hold:word
@@ -234,8 +235,13 @@ bind route<Policy,_> forward
 pub fn observe<U>(edit x y z:word)
   invoke route<Policy,U>(x,y,z)?
 """)
-    check("observe", "invoke route<Policy,U>(x,y,z)?",
-          "invoke relay<word>(y,x,x)?", "invoke relay<word>(x,x,y)?", [False, True, True])
+    route = "invoke route<Policy,U>(x,y,z)?"
+    call = check("observe", route, "invoke relay<word>(y,x,x)?", "invoke relay<word>(x,x,y)?", [False, True, True])
+    assert call["implementation"] == dict(procedure="forward", types=["U"])
+    path.write_text(path.read_text() + "bind route<Policy,word> selected\n")
+    pending = inspect(path, "observe", route)
+    call, = [s["call"] for s in pending["sites"] if s["call"]]
+    assert call["implementation"] is None
 
     # Equal type arguments exclude the writer even across a helper.
     path.write_text("""fn keep<T,A,B>(edit a b:T)

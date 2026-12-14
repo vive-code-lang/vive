@@ -107,13 +107,23 @@ private def Frame.expectedTag (f : Frame) (name : String) :=
     | .named ty _ => f.src.records.any fun r => r.name == ty && r.cases.any (·.1 == name)
     | _ => false
 
-private def obligations? (ctx : Context) (f : Frame) (op : Op) : Option (List Requirements.Fact) := do
+private def obligations? (ctx : Context) (f : Frame) (op : Op) (impl : Option ProcInstance) :
+    Option (List Requirements.Fact) := do
   let site ← Requirements.select ctx.effects.targets ctx.effects.faults (.step op 0 0) f.pc
   let uses := site.uses f.worker ctx.program.checked ctx.requirements.method?
   let mut facts ← (uses.flatMapM (Requirements.reduce ctx.requirements f.body.name)).toOption
-  if let some (callee,caller) := site.call f.worker then
-    let uses := ctx.program.requirements.getD callee []
-    let more ← (uses.flatMapM fun use => caller.forward ctx.requirements ⟨callee,use⟩).toOption
+  if let some (callee,edge) := site.call f.worker then
+    let (name,caller) := impl.elim (callee,edge) fun inst =>
+      let worker := ctx.effects.targets[inst.name]!
+      (inst.name,{edge with bindings := worker.decl.params.zip inst.types})
+    let uses := ctx.program.requirements.getD name []
+    -- A guarded duty applies only while each enclosing default body is selected.
+    let skipped := fun (app : ProcInstance) =>
+      let i := app.subst caller.bindings
+      (ctx.requirements.methods.get.read.target? i.name i.types).isSome
+    let more ← (uses.flatMapM fun (use : Requirements.Use) =>
+      if use.selectedBodies.any skipped then pure []
+      else caller.forward ctx.requirements ⟨name,use⟩).toOption
     facts := facts ++ more
   let graph : Requirements.Graph := ⟨facts,ctx.callers⟩
   guard (facts.isEmpty || (graph.facts ctx.requirements).isOk)
@@ -126,12 +136,11 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   let slots := f.slots
   let ts ← (Check.inferredCallTypes q.decl.name q.decl.params types).toOption
   let actuals := indices.toList.map fun i => (i,none)
-  let op ← (Check.resolveCall ctx.src ctx.requirements.methods.get.read (.indexed f.body slots) q.decl ts actuals).toOption
+  let methods := ctx.requirements.methods.get.read
+  let op ← (Check.resolveCall ctx.src methods (.indexed f.body slots) q.decl ts actuals).toOption
   let .call worker ts .. := op | none
   let target ← ctx.effects.targets[worker]?
-  let storage := ctx.effects.scalars.context.val
-  let writes := StorageInputs.candidates storage target
-  guard (borrowed.all fun (slot,k) => (StorageInputs.check storage target slot k writes).isOk)
+  guard (ctx.effects.preservesStorage target ts borrowed)
   guard (!f.held.used || !ctx.effects.faults.names.contains worker)
   let (yes,no) ← (f.transfer op).toOption
   let mut yes := yes
@@ -143,13 +152,14 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
         yes := state
   guard (f.finish yes f.exits).isOk
   guard (ctx.effects.withoutErr.contains worker || (f.finish no (some false)).isOk)
-  let obligations ← obligations? ctx f op
+  let impl := ctx.effects.implementation? target ts
+  let obligations ← obligations? ctx f op impl
   let text := if peer.emptyValue then "..0" else
     let name := Surface.Driver.quotedWorker? peer.spelling args.isEmpty (f.expectedTag peer.spelling)
     name.getD (Surface.spellTarget peer.spelling) ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
-    let call := JsonOutput.object <| callInfo ctx.effects target ts bindings
+    let call := JsonOutput.object <| callInfo ctx.effects target ts bindings impl
     [("call",toJson call),("requirements",toJson (obligations.map fun r => Declarations.requirement false r.use))]
   return {text,details}
 
