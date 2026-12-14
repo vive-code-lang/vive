@@ -99,4 +99,21 @@ theorem scan_pair (s : String) (sep : Char) (hit : s.contains sep) :
     rintro ⟨rfl,rfl,right⟩
     exact ⟨shape,left,right⟩
 
+theorem hasPair_iff (s : String) (mark : Char) :
+    Vive.Text.hasPair s mark ↔ [mark,mark] <:+: s.data := by
+  let next := fun (n : UInt8) c => if n == 2 then n else if c == mark then n + 1 else 0
+  have aux (xs : List Char) :
+      (xs.foldl next 0 = 2 ↔ [mark,mark] <:+: xs) ∧
+      (xs.foldl next 1 = 2 ↔ [mark] <+: xs ∨ [mark,mark] <:+: xs) ∧
+      xs.foldl next 2 = 2 := by
+    induction xs with
+    | nil => simp
+    | cons c cs ih =>
+      rw [List.infix_cons_iff]
+      by_cases h : mark = c <;> simp [List.foldl_cons,next,h,eq_comm (a := c)] at ih ⊢
+      · exact ih.2
+      · exact ⟨ih.1,ih.2.2⟩
+  rw [Vive.Text.hasPair,beq_iff_eq,String.foldl,Suffix.foldl (i := 0) (Suffix.start s)]
+  exact (aux s.toList).1
+
 end ViveProofs.Text

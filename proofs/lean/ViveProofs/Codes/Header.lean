@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Text.Scan
 import ViveProofs.Codes.Rows
 
 namespace ViveProofs.Codes
@@ -7,7 +8,7 @@ open Vive.Core.Result (bind_ok)
 
 /-- A C macro has a nonempty suffix in the public namespace. -/
 def Macro (s : String) : Prop :=
-  s.startsWith "VIVE_CODES_" ∧ 11 < s.length ∧ Grammar.Lexical.Name s ∧ (s.splitOn "__").length = 1
+  s.startsWith "VIVE_CODES_" ∧ 11 < s.length ∧ Grammar.Lexical.Name s ∧ ¬['_','_'] <:+: s.toList
 
 def Options (xs : List String) : Prop := xs = [] ∨ ∃ symbol, xs = ["c", symbol] ∧ Macro symbol
 
@@ -20,7 +21,7 @@ theorem header_iff : Codes.checkHeader line name options = .ok () ↔ Header nam
   · simp only [Codes.checkHeader,valid,↓reduceIte,pure_bind,true_and]
     split
     · simp [Options,pure,Except.pure]
-    · simp [Options,Macro,← Grammar.Lexical.name_iff,Vive.Source.Line.problem,and_assoc, pure, Except.pure]
+    · simp [Options,Macro,← Text.hasPair_iff,← Grammar.Lexical.name_iff,Vive.Source.Line.problem,and_assoc, pure, Except.pure]
     · rename_i nonempty invalid
       simp only [Options, Vive.Source.Line.problem]
       constructor

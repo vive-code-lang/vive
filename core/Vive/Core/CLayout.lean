@@ -5,19 +5,6 @@ import Vive.Core.Native.CSignatures
 
 namespace Vive.Core.Native
 
-/-- Keep source names disjoint from the object's qualified and generated
-    names. The existing C component escape handles punctuation. A numeric
-    prefix also escapes double underscores reserved by C++. -/
-def memberLabel (s : String) (source : Bool) : String :=
-  let qualified := "field_" ++ Naming.exposed s
-  let numbered := s.startsWith "f" && s != "f" && (s.toSubstring.drop 1).all Char.isDigit
-  if (qualified.splitOn "__").length > 1 then
-    "field_0" ++ String.join (s.toList.map fun c => "x" ++ String.mk (Nat.toDigits 16 c.toNat))
-  else if source && cppMember s && C.Scalar.Lexer.identifier s && s.any Char.isLower && !s.startsWith "field_" &&
-      !s.startsWith "vv_" && !s.startsWith "VV_" && !s.startsWith "VIVE_" && !s.endsWith "_t" &&
-      !numbered && !["typeof", "typeof_unqual", "linux", "unix", "errno", "stdin", "stdout", "stderr"].contains s then s
-  else qualified
-
 /-- The declaring package owns its product names through source imports
     and archives. Build a path only for a product with a named member or
     for an enclosing inline aggregate. Layout types are in dependency order. -/
@@ -36,7 +23,8 @@ private def Layout.memberNames (l : Layout) (p : Checked) (sources : Std.HashSet
       let fields := (r.fieldsAt args).toArray
       let source := sources.contains r.origin
       let names ← if r.reprC then fields.mapM fun f => do
-          let some label := C.Objects.Label.read? (memberLabel f.name source)
+          let (qualified,preferred) := memberLabels f.name source
+          let some label := preferred <|> C.Objects.Label.read? qualified
             | throw s!"invalid C member for {f.name}"
           return label
         else pure #[]

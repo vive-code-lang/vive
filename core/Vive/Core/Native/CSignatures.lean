@@ -123,11 +123,24 @@ private def cppKeywords := C.keywordTable
 def cppMember (member : String) : Bool :=
   Foreign.isCSymbol member && !member.startsWith "__" && !cppKeywords.get.val member
 
+/-- Keep the qualified field name and, when requested, its checked C spelling.
+    Double underscores are reserved by C++. -/
+def memberLabels (s : String) (source : Bool) : String × Option C.Objects.Label :=
+  let qualified := "field_" ++ Naming.exposed s
+  if Text.hasPair qualified '_' then
+    (s.foldl (fun out c => out.push 'x' ++ String.mk (Nat.toDigits 16 c.toNat)) "field_0",none)
+  else
+    let numbered := s.startsWith "f" && s != "f" && (s.toSubstring.drop 1).all Char.isDigit
+    let bare := source && !cppKeywords.get.val s && s.any Char.isLower && !s.startsWith "field_" &&
+      !s.startsWith "vv_" && !s.startsWith "VV_" && !s.startsWith "VIVE_" && !s.endsWith "_t" &&
+      !numbered && !["typeof", "typeof_unqual", "linux", "unix", "errno", "stdin", "stdout", "stderr"].contains s
+    (qualified,if bare then C.Objects.Label.read? s else none)
+
 /-- The surrounding guard already requires the C++20 ownership interface. -/
 private def cppValueAlias? (ty : Ty) : Option String := do
   let .named name [] := ty | none
   guard (Naming.literalTag name && cppMember name && !name.startsWith "_" &&
-    (name.splitOn "__").length == 1 && !["typeof", "typeof_unqual"].contains name)
+    !Text.hasPair name '_' && !["typeof", "typeof_unqual"].contains name)
   return "\n#if defined(VIVE_CPP_NAMES) && !defined(" ++ name ++ ")\n" ++
     "namespace vive::types { using " ++ name ++ " = ::vv_val_" ++ name ++ "; }\n#endif"
 

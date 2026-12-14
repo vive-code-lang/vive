@@ -66,7 +66,7 @@ def Codes.checkHeader (line : Source.Line) (name : String) (options : List Strin
   | [] => pure ()
   | ["c",symbol] =>
     unless symbol.startsWith "VIVE_CODES_" && symbol.length > 11 &&
-        Identifier.valid symbol && (symbol.splitOn "__").length == 1 do
+        Identifier.valid symbol && !Vive.Text.hasPair symbol '_' do
       line.problem "expected a C macro name starting with VIVE_CODES_"
   | _ => line.problem "expected codes NAME [c VIVE_CODES_NAME]"
 

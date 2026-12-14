@@ -12,9 +12,8 @@ def labels (reg : Registry) (type_ : String) : List String → Option (List Nat)
   | [] => some []
   | s :: ss => do
     let .record _ fields := (← lookup reg type_).form | none
-    let qualified := memberLabel s false
-    let source := memberLabel s true
-    let i ← fields.findIdx? fun f => f.name == qualified || f.name == source
+    let (qualified,preferred) := memberLabels s true
+    let i ← fields.findIdx? fun f => f.name == qualified || preferred.any (fun name => f.name == name.val)
     return i :: (← labels reg (← fields[i]?).type_ ss)
 
 def ordinals (rs : List Record) (ty : Ty) : List String → Option (List Nat)

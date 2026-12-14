@@ -567,7 +567,7 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
   let indent := scope.elim f.indent (·.indent)
   let text := if s.contains '{' then
     let bindings := scope.elim identity.get (·.bindings)
-    if (s.splitOn "::").length > 1 || s.contains '.' then
+    if Vive.Text.hasPair s ':' || s.contains '.' then
       symbolicRow (s.drop indent) bindings
     else (f.row i bindings).text.drop (indent - f.indent)
     else s.drop indent
@@ -732,7 +732,7 @@ def memberPattern? (src : Array String) (site : Nat) (nominal : Bool)
   -- Only keep syntax when normalization loses a substitution boundary.
   guard ((text.splitOn "\n").any fun s =>
     let expanded := scan s
-    let normalized := if (s.splitOn "::").length > 1 then symbolicRow s env.get else expanded.text
+    let normalized := if Vive.Text.hasPair s ':' then symbolicRow s env.get else expanded.text
     normalized != s && spans expanded != spans (scan normalized))
   return written
 
