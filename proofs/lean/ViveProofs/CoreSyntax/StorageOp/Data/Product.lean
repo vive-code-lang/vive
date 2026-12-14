@@ -23,10 +23,9 @@ def Product (rs : List Record) (s : OperandScope) (i : Nat) (ws : List String) (
   ∃ ts, Schema rs s.decl.layoutSite (s.slot i).ty ts ∧ Assignment s ts ws ids ∧ (i::ids).Nodup
 
 theorem fields_iff : fieldsFor p s i ws = .ok ids ↔ Product p.records s i ws ids := by
-  unfold fieldsFor
+  simp only [fieldsFor,Vive.Analysis.Indexed.foldPairsM_unindexed]
   constructor
   · intro h
-    dsimp only at h
     split at h
     · rename_i n t ty
       simp only [pure_bind,refused_bind,require,beq_iff_eq] at h
@@ -48,9 +47,7 @@ theorem fields_iff : fieldsFor p s i ws = .ok ids ↔ Product p.records s i ws i
       · rw [ty]; exact .record (lookup.mp found) allowed plain
       exact (Assignment.separate _ s).mp ⟨by simpa [Record.fieldsAt] using cnt,read,check⟩
   · rintro ⟨ts,schema,assigned,distinct⟩
-    generalize eq : (s.slot i).ty = ty at schema
-    dsimp only
-    rw [eq]
+    generalize (s.slot i).ty = ty at schema
     cases schema with
     | @array n t =>
       obtain ⟨cnt,read⟩ := (Assignment.uniform n s).mpr assigned

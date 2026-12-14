@@ -16,10 +16,10 @@ private theorem opens (origin : String) (mode : Bool) (r : Record) :
   simp [open_iff]
 
 theorem variant_iff : resolveVariant p s mode name arm ws = .ok op ↔ Variant p.records s mode name arm ws op := by
+  simp only [resolveVariant,Vive.Analysis.Indexed.mapPairsM_unindexed]
   constructor
   · intro ok
     obtain ⟨i,slot,h⟩ := bind_iff.mp ok
-    dsimp only at h
     split at h <;> try contradiction
     rename_i key args ty
     obtain ⟨r,decl,h⟩ := bind_iff.mp h
