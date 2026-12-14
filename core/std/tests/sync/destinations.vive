@@ -42,6 +42,7 @@ fn launch(a b:&destinations<word>) -> one two
   invoke parallel race(a, 1, one) | race(b, 2, two) ?
 
 pub fn contest [deadlock_free]() -> valid !{spawn}
+  let item
   let pool, cells:slots<word>
   slots.prepare pool 1 ?
   a := &pool
@@ -50,7 +51,8 @@ pub fn contest [deadlock_free]() -> valid !{spawn}
     slots.finish cells pool
     valid = 0
     if try slots.take(cells, 0, item)
-      valid = one == 1 && two == 0 && item == 1 || one == 0 && two == 2 && item == 2
+      if one == 1 && two == 0 && item == 1 || one == 0 && two == 2 && item == 2
+        valid = 1
   else
     slots.finish cells pool
     valid = 2 -% cells.len
