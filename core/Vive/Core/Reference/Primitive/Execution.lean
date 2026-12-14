@@ -97,6 +97,17 @@ def destinationOp (policy : RunPolicy) (slots : Slots) (mem : Memory)
     let result := Value.indexed count cells
     return ⟨true,(slots.set! src none).set! dst result,{mem with arenas := mem.arenas.erase id}⟩
 
+/-- Updating an owned array can reuse its storage once the frame releases the old slot. -/
+@[simp] private abbrev replaceSlot (slots : Slots) (i : Nat) (build : Unit → Value) :=
+  slots.set! i (some (build ()))
+
+@[inline] private def replaceSlotInPlace (slots : Slots) (i : Nat) (build : Unit → Value) :=
+  (slots.set! i none).set! i (some (build ()))
+
+@[csimp] private theorem replaceSlot_eq_inPlace : replaceSlot = replaceSlotInPlace := by
+  funext slots i build
+  exact (Array.setIfInBounds_setIfInBounds none).symm
+
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .lend view root count elem => do
     let (v,updated) ← lendElements slots mem root count elem
@@ -178,7 +189,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let i := (← readArg slots index).toNat
     let v ← readArg slots val
     if i ≥ cells.size then return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! owner (.some (.owner id (cells.set! i v))), mem⟩
+    return ⟨true, replaceSlot slots owner (fun _ => .owner id (cells.set! i v)), mem⟩
   | .load dst source index => do
     let cells ← readWords slots source
     let i := (← readArg slots index).toNat
@@ -313,11 +324,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (cap, live) ← readBuffer slots buf
     if live.size ≥ cap then return ⟨false, slots, mem⟩
     let v ← liveAt slots elem
-    return ⟨true, (slots.set! elem none).set! buf (.some (.buffer cap (live.push v))), mem⟩
+    return ⟨true, replaceSlot (slots.set! elem none) buf (fun _ => .buffer cap (live.push v)), mem⟩
   | .take buf elem => do
     let (cap, live) ← readBuffer slots buf
     let some v := live.back? | return ⟨false, slots, mem⟩
-    return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
+    return ⟨true, (replaceSlot slots buf (fun _ => .buffer cap live.pop)).set! elem v, mem⟩
   | .exchange buf index elem => do
     if let .record fields ← liveAt slots buf then
       let i := (← readArg slots index).toNat
@@ -396,22 +407,22 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let i := (← readArg slots index).toNat
     let some none := cells[i]? | return ⟨false, slots, mem⟩
     let v ← liveAt slots elem
-    let table := Value.indexed (n+1) (cells.set! i v)
-    return ⟨true, (slots.set! elem none).set! arr table, mem⟩
+    let stored := replaceSlot (slots.set! elem none) arr (fun _ => .indexed (n+1) (cells.set! i v))
+    return ⟨true, stored, mem⟩
   | .exchangeField arr index field elem => do
     let (n, cells) ← readIndexed slots arr
     let i := (← readArg slots index).toNat
     let some (.record fields) := cells[i]?.join | return ⟨false, slots, mem⟩
     let old := fields[field]!
     let pair := Value.record (fields.set field (← liveAt slots elem))
-    let table := Value.indexed n (cells.set! i pair)
-    return ⟨true, (slots.set! arr table).set! elem old, mem⟩
+    let frame := replaceSlot slots arr (fun _ => .indexed n (cells.set! i pair))
+    return ⟨true, frame.set! elem old, mem⟩
   | .stake arr index elem => do
     let (n, cells) ← readIndexed slots arr
     let i := (← readArg slots index).toNat
     let some v := cells[i]?.join | return ⟨false, slots, mem⟩
-    let table := Value.indexed (n-1) (cells.set! i none)
-    return ⟨true, (slots.set! arr table).set! elem v, mem⟩
+    let taken := replaceSlot slots arr (fun _ => .indexed (n-1) (cells.set! i none))
+    return ⟨true, taken.set! elem v, mem⟩
   | .srotate table first cut stop => do
     let (count, cells) ← readIndexed slots table
     let first ← readArg slots first; let cut ← readArg slots cut; let stop ← readArg slots stop
@@ -432,11 +443,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some v := src[i]?.join | return ⟨false, slots, mem⟩
     let some none := dst[j]? | return ⟨false, slots, mem⟩
     if source == target then
-      let table := Value.indexed srcCount ((src.set! i none).set! j v)
-      return ⟨true, slots.set! source table, mem⟩
-    let oldTable := Value.indexed (srcCount-1) (src.set! i none)
-    let newTable := Value.indexed (dstCount+1) (dst.set! j v)
-    return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
+      let moved := replaceSlot slots source (fun _ => .indexed srcCount ((src.set! i none).set! j v))
+      return ⟨true, moved, mem⟩
+    let taken := replaceSlot slots source (fun _ => .indexed (srcCount-1) (src.set! i none))
+    let moved := replaceSlot taken target (fun _ => .indexed (dstCount+1) (dst.set! j v))
+    return ⟨true, moved, mem⟩
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .openScalar .. => throw "reference: numeric parameter was not specialized"
   | .call .. => throw "reference: call requires a continuation"
