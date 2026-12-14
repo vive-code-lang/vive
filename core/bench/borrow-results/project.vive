@@ -1,98 +1,45 @@
-import std.binary_heap (BinaryHeap, heap_from_vector, heap_peek, heap_pop)
-import std.owned_vector (Vector, vector_get)
+import std.binary_heap (heap_from_vector, heap_peek, heap_pop)
+import std.vector_storage (vector_get)
 
 resource PeekPending ticket:word
+arithmetic wrapping
 
-# Forward a projected result on the error exit.
-proc lookup_inverted<T> in view:ref<Vector<T>> index:word value?:ref<T>@view ok view index err view index value
-  call vector_get<T> view index value -> hit miss
-hit:
-  return err
-miss:
-  return ok
-end
+# Lend the same item even when the caller follows the refusal edge.
+fn lookup_inverted<T> view:&buffer<T>, index:word ! value:&T@view
+  if try invoke vector_get(view, index, value) then fail
 
-proc fold_pair in view:ref<owner> h:word ok = err =
-  locals rank:word check:word
-  ref.load rank view 0 else bad
-  ref.load check view 1 else bad
-  mul h h 33
-  add h h rank
-  mul h h 33
-  add h h check
-  return ok
-bad:
-  return err
-end
+fn fold_pair view:&owner edit h:word
+  rank := view[0]
+  check := view[1]
+  h = (h * 33 + rank) * 33 + check
 
-pub proc projections in n:word index:word mode:word result?:word ok n index mode result err n index mode
-  locals vec:Vector<owner> heap:BinaryHeap<owner> view:ref<Vector<owner>> heap_view:ref<BinaryHeap<owner>> first:ref<owner> second:ref<owner> item:owner pending:PeekPending i:word check:word token:word
-  buffer.init vec n else refused
-  set result 7
-  set i 0
-fill:
-  lt i n else inspect
-  xor check i 90
-  owner.from item i check else bad_vec
-  buffer.put vec item else bad_item
-  add i i 1
-  jump fill
-inspect:
-  set token 11
-  pack pending token
-  ref.local view vec
-  buffer.len i view
-  mul result result 33
-  add result result i
-  buffer.capacity i view
-  mul result result 33
-  add result result i
-  call vector_get<owner> view index first else empty_index
-  call lookup_inverted<owner> view index second -> bad_first both
-both:
-  call fold_pair first result -> second_word second_word
-second_word:
-  call fold_pair second result -> read read
-read:
-  drop second
-  drop first
-  jump heapify
-empty_index:
-  add result result 19
-heapify:
-  drop view
-  unpack pending token
-  call heap_from_vector<owner> vec heap else bad_vec
-  ref.local heap_view heap
-  call heap_peek<owner> heap_view first else empty_heap
-  call fold_pair first result -> observed observed
-observed:
-  eq mode 0 -> release abort
-abort:
-  fault
-release:
-  drop first
-  drop heap_view
-  call heap_pop<owner> heap item else corrupt
+fn inspect view:&buffer<owner>, index:word -> result:word
+  pending := PeekPending(11)
+  h := (7 * 33 + view.len) * 33 + view.capacity
+  if try invoke vector_get(view, index, first)
+    using first
+    if try invoke lookup_inverted(view, index, second)
+      unpack pending ticket
+      fail
+    using second
+    invoke fold_pair(first, h) either
+    invoke fold_pair(second, h) either
+  else h += 19
+  unpack pending ticket
+  return h
+
+pub fn projections n index mode:word -> result:word
+  using on fail vec := buffer.init<owner>(n)?
+  for i in ..n
+    buffer.put(vec, owner.from(i, i ^ 90)?)?
+  h := inspect(&vec, index)?
+  using heap := heap_from_vector(move vec)?
+  scope
+    using view := &heap
+    if !try invoke heap_peek(view, first) return h
+    using first
+    invoke fold_pair(first, h) either
+    if mode != 0 then fault()
+  if !try invoke heap_pop(heap, item) then fault()
   drop item
-  drop heap
-  return ok
-empty_heap:
-  drop heap_view
-  drop heap
-  return ok
-bad_first:
-  drop first
-  drop view
-  unpack pending token
-bad_vec:
-  drop vec
-  drop result
-refused:
-  return err
-bad_item:
-  drop item
-  jump bad_vec
-corrupt:
-  fault
-end
+  return h
