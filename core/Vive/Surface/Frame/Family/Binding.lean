@@ -202,7 +202,7 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
 def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) : Token := Id.run do
-  if sites.isEmpty then return t
+  if sites.isEmpty && source.text != ".." then return t
   let key := firstKey env source
   if roleMarker key && key == t.text then
     let cells := env.toList.map fun (name,value) => (name,value,sites[name]?)

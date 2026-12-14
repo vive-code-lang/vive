@@ -2,6 +2,8 @@
 from bisect import bisect_left
 from collections import defaultdict
 
+from .edits import fresh
+
 
 def _frame_gap(tokens, start, projected):
     # Physical operands omit their sites. Skip windows and nested calls.
@@ -144,6 +146,49 @@ def _scalar_places(src, index):
                 src.replace(end, end, ",")
 
 
+def _shadowed(src, sites):
+    """Give a static column its own name when a draft range read the outer slot."""
+    uses = defaultdict(set)
+    for pos, (header, (keys, term)) in src.trace("range_columns"):
+        for key in keys:
+            uses[tuple(header), key.strip("{}")].add((src.offset(*pos), term))
+    if not uses:
+        return
+    needed = defaultdict(set)
+    for at, rows in sites.items():
+        for kind, roles in rows:
+            for name, arg in roles:
+                if (kind == "scope" and arg != "") or (kind == "mixed" and arg):
+                    needed[at].add((arg or name).split()[-1].lstrip("&").partition(".")[0])
+    used = {t.text for t in src.tokens}
+    for ((line, col), key), positions in uses.items():
+        if not any(key in needed.get(at, ()) for at, term in positions if term == ".."):
+            continue
+        # The observer points to the precise `static for` or `static expand` head.
+        header = [t for t in src.tokens if t.line == line and t.column >= col][2:]
+        end = next((i for i, t in enumerate(header) if t.text == "in"), len(header))
+        binder = next((t for t in header[:end] if t.text == key), None)
+        if not binder:
+            src.review(min(positions)[0], f"rename the column that shadows the forwarded {key} input")
+            continue
+        name = fresh(used, key + "_row")
+        src.replace(binder.start, binder.end, name)
+        for at, term in sorted(positions):
+            if term == "..":
+                continue
+            if term == key and src.text.startswith("{" + key + "}", at):
+                at += 1
+            if not src.text.startswith(term, at):
+                src.review(at, f"use {name} for the selected {key} column")
+            elif term == key:
+                src.replace(at, at + len(key), name)
+            else:
+                needle = "{" + key + "}"
+                for i in range(len(term)):
+                    if term.startswith(needle, i):
+                        src.replace(at + i + 1, at + i + 1 + len(key), name)
+
+
 def rewrite(src):
     sites = defaultdict(set)
     projected = set()
@@ -152,6 +197,7 @@ def rewrite(src):
         sites[offset].add((kind, roles))
         if kind in ("mixed", "fields"):
             projected.add(offset)
+    _shadowed(src, sites)
     index = {t.start: i for i, t in enumerate(src.tokens)}
     _modes(src, index)
     _scalar_places(src, index)

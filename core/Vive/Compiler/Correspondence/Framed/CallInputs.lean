@@ -102,7 +102,7 @@ def Input.inferred (caller : SyntaxContext) (given : List Input)
     let scope := (views.calls.owner? t.toSite).bind (·.inputs?)
     let actual := scope.bind fun i => views.calls.inputRole? i t
     let role := actual.getD t
-    (Surface.Frame.roleOperand? cursor caller.codes groups role).getD (cursor.placeExpr role)
+    (views.calls.roleOperand? cursor caller.codes groups role).getD (cursor.placeExpr role)
   let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term views.fields target groups (some ∘ lookup))
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term

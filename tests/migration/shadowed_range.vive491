@@ -1,0 +1,23 @@
+record Partial first:word derive copy forget
+fn total(first item:word):word => first +% item
+fn bump(edit item:word):word
+  item +%= 1
+  return item
+fragment Read(dst)
+  value := 8
+  static for item in [value]
+    dst = bump(..)?
+    dst +%= item
+fn main():word
+  item := 64
+  alt := 6
+  score := 0
+  static for item in [alt]
+    score = bump(..)?
+    score +%= item
+  partial := Partial(3)
+  static for item in [alt]
+    score +%= total(..partial..)?
+  let extra:word
+  expand Read(extra)
+  return score +% extra

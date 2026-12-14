@@ -46,6 +46,20 @@ private def selectedRole (cells : List (String × String × Option CellSite)) (t
   if chosen.toSite != name.toSite && !(chosen.role matches .indexed _) then return {chosen with role := .ordinary}
   return chosen
 
+def Callables.copyRole (calls : Callables) (label t : Token) : Token := Id.run do
+  let .copiedRange steps := label.role | return t
+  let scope : Family.Scope := {sites := calls.bodySites}
+  return steps.foldr (fun step (t : Token) =>
+    match step with
+    | .select cells => selectedRole cells t
+    | .copy line stamp => Logical.Static.copyToken (scope.privateRoots line) line stamp t) t
+
+/-- A bare range in a procedure sees its own static selections.
+    A range supplied as syntax keeps the scope of its caller. -/
+def Callables.rowRole (calls : Callables) (t : Token) : Token :=
+  if (t.role matches .copiedRange _) && (calls.bodySites[t.sourceLine-1]?.bind (·.statement?)).isNone
+  then calls.copyRole t t else t
+
 /-- A private input selected by name follows the same sequence of
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
@@ -62,12 +76,7 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
     if calls.workerFormals[name]?.any (·.contains owner) then
       t := {t with text := name,role := .forwarded}
     else guard (!marks.isEmpty)
-  let .copiedRange steps := label.role | return t
-  let scope : Family.Scope := {sites := calls.bodySites}
-  return steps.foldr (fun step (t : Token) =>
-    match step with
-    | .select cells => selectedRole cells t
-    | .copy line stamp => Logical.Static.copyToken (scope.privateRoots line) line stamp t) t
+  return calls.copyRole label t
 
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/

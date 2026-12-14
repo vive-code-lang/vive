@@ -97,6 +97,27 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn)[0], 22)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_static_forwarding_keeps_caller_syntax_in_its_scope(self):
+        source = """fn bump(edit item:word):word
+  item +%= 1
+  return item
+fragment Later(place dst, syntax action)
+  temp := 8
+  static for item in [temp]
+    dst = action
+pub fn caller():word
+  item := 64
+  data:word[2] := [3,17]
+  score := 0
+  static for item in [data[0] data[1]]
+    score +%= bump(..)?
+  let extra:word
+  expand Later(extra, bump(..)?)
+  return score +% item +% extra
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 152)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_forwarded_edits_use_the_selected_field_or_element(self):
         source = """codes Slot = Last=1
 record Row value:word

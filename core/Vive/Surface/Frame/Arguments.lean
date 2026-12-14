@@ -83,7 +83,9 @@ where
 
 /-- A forwarded role denotes a group, a named place or a selected
     path. Resolve code members in the scope of their indices. -/
-def roleOperand? (cursor : Cursor) (codes : Codes) (groups : Source.InputGroups) (t : Token) : Option Expr := do
+def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
+    (groups : Source.InputGroups) (label : Token) : Option Expr := do
+  let t := calls.rowRole label
   if groups.widths.contains t.text then return .name t
   if cursor.hasPlace t.text then return cursor.placeExpr t
   guard (Family.pathCell t.text)
@@ -96,7 +98,7 @@ def roleOperand? (cursor : Cursor) (codes : Codes) (groups : Source.InputGroups)
   return e
 
 private def State.roleExpr? (s : State) (label : Token) :=
-  (s.role? label).bind (roleOperand? s.cursor s.codes s.logical.inputGroups)
+  (s.role? label).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups)
 
 def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) :=

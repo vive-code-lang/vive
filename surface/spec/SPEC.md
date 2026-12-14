@@ -608,7 +608,8 @@ or trailing input without an argument must have a default. This rule
 also applies to `invoke`. A vacant destination requires a place even
 when the callee declares a default value for that result.
 With bare `..`, required inputs take the caller’s visible places by
-public path. For a qualified input such as `price.base`, the caller
+public path. A static column shadows a local of the same name until
+the row ends. For a qualified input such as `price.base`, the caller
 can supply that path through an input group or a record named `price`.
 Generated slot names do not participate in lookup. An argument label
 names the callee's role regardless of the caller's slot names.
@@ -3524,7 +3525,7 @@ in the scope where it is written. A private receiver takes precedence
 over a type endpoint. Field labels and qualified code names keep their
 spelling. Each index, including an index by a qualified code, retains
 its own lexical scope when a nested row selects the path again.
-A call expression such as `bump(..)?` in the fragment forwards the
+A call expression such as `bump(..)?` inside a static row forwards the
 selected place using the callee’s input mode.
 In a fragment, `width(..bounds)?` selects the fields of the captured or
 private `bounds`. A caller's place with that name cannot change the selection.

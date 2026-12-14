@@ -51,6 +51,7 @@ OUTCOMES = {
     "field_capture": 12,
     "selected_index": 17,
     "member_slot": 30,
+    "shadowed_range": 213,
     "lanes": 5,
     "lengths": 1212,
     "loans": 10,
