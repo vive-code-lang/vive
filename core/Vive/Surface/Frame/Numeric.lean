@@ -295,12 +295,14 @@ def literalSign? : Expr → Option Bool
   | e@(.unary op x) =>
     if negativeAtom e then some true
     else if op.text == "~" || op.text == "-" then literalSign? x else none
-  | .binary op x y => do
-    let a ← literalSign? x
-    if (IntegerOp.shift? op.text).isSome then return a
-    guard (commonArithmetic op.text)
-    let b ← literalSign? y
-    return a || b
+  | .binary op x y =>
+    if (IntegerOp.shift? op.text).isSome then literalSign? x
+    else if y matches .name .. | .field .. | .index .. | .boolean .. then none
+    else do
+      let a ← literalSign? x
+      guard (commonArithmetic op.text)
+      let b ← literalSign? y
+      return a || b
   | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
     let a ← literalSign? x
     let b ← literalSign? y
@@ -332,7 +334,8 @@ private def untyped : Expr → Bool
 
 def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
     (left right : String) (widen := true) : String := Id.run do
-  if left == "word" && right == "word" then return "word"
+  if left == right then
+    return if left == "word" || shapes.fixedInteger left then left else (shapes.floatName? left).getD "word"
   let b := untyped rhs || right == "bool"
   -- A literal on the right needs no second traversal of a typed prefix.
   if b && shapes.fixedInteger left then return left
