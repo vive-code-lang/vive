@@ -35,7 +35,7 @@ def classify (s : String) : Kind :=
     | "table"::_ => .table
     | "module"::_ | "map"::_ => .immediate
     | "frame"::_ => .frame
-    | "fragment"::_ | "asm"::"fragment"::_ | "family"::_ | "static"::"for"::_
+    | "codes"::_ | "fragment"::_ | "asm"::"fragment"::_ | "family"::_ | "static"::"for"::_
     | "opaque"::"record"::_ | "opaque"::"mobile"::"record"::_ => .indented
     | "namespace"::_ => .namespace_
     | "instantiate"::_ => .instantiate

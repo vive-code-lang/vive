@@ -11,7 +11,7 @@ import ViveProofs.CoreSyntax.Composition.Procedure
 /-! Standalone Core headers and blocks, and Surface declaration
     templates carrying physical rows. -/
 namespace ViveProofs.CoreSyntax.Composition
-open Grammar (Closed Rules)
+open Grammar (Closed Rules Sentence)
 open Ebnf (Reference)
 open Vive.Core (TypeScope)
 
@@ -75,6 +75,37 @@ def coreRows (c : Closed sg) (r : Reference md) (ctx : Context) (path q) :
   letI := roleBlock c r.rules path q.head q.tail
   inferInstanceAs (Decidable ((_ ∧ _) ∨ _ ∨ _))
 
+/-- In an ordinary code family a member row must be indented past
+    the header. Its distance from the margin is independent of the
+    columns row and other members. -/
+def catalogIndent (text : String) : String :=
+  match text.data with
+  | [] => text
+  | c::xs => if c.isWhitespace then String.mk (c::xs.dropWhile Char.isWhitespace) else text
+
+theorem catalogIndent_text (s : String) :
+    (catalogIndent s).data.head? = s.data.head? ∧
+    (catalogIndent s).data.dropWhile Char.isWhitespace = s.data.dropWhile Char.isWhitespace := by
+  unfold catalogIndent
+  split
+  · exact ⟨rfl,rfl⟩
+  · rename_i c tail eq
+    by_cases h : c.isWhitespace
+    · simp [eq,h]
+      clear eq
+      induction tail with
+      | nil => rfl
+      | cons x xs ih => by_cases k : x.isWhitespace <;> simp [k,ih]
+    · simp [h]
+
+def Catalog (sg : Rules) (path hd : String) (rest : List String) :=
+  (kindWords hd).head? = some "codes" ∧
+  Sentence sg "code-declaration" path (printRows (hd :: rest.map catalogIndent))
+
+def catalog (c : Closed sg) (path hd rest) : Decidable (Catalog sg path hd rest) :=
+  letI := sentence c "code-declaration" path (printRows (hd :: rest.map catalogIndent)) .logical
+  inferInstanceAs (Decidable (_ ∧ _))
+
 /-- Ordinary Core instructions group like their header. A declaration
     template or assembly block keeps the original body rows, including
     literal assembly punctuation. -/
@@ -82,15 +113,16 @@ def Block (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String
   let p : Part := ⟨hd,rest⟩
   let n := p.continued
   hd.trimLeft = hd ∧ (FrameBlock cg (hd::rest) ∨ TableBlock cg hd rest ∨
-    p.WithDimensions sg path (CoreRows sg cg ctx path) ∨
+    Catalog sg path hd rest ∨ p.WithDimensions sg path (CoreRows sg cg ctx path) ∨
     (Part.mk hd (rest.take n)).WithGroups fun q => Body sg cg path q.text (rest.drop n) ctx.stage)
 
 def block (c : Closed sg) (r : Reference md) (ctx : Context) (path hd rest) :
     Decidable (Block sg r.rules ctx path hd rest) :=
   let p : Part := ⟨hd,rest⟩
   let n := p.continued
+  letI := catalog c path hd rest
   letI := p.withDimensions c path _ (coreRows c r ctx path)
   letI := (Part.mk hd (rest.take n)).withGroups _ (fun q => body c r path q.text (rest.drop n) ctx.stage)
-  inferInstanceAs (Decidable (_ ∧ (_ ∨ _ ∨ _ ∨ _)))
+  inferInstanceAs (Decidable (_ ∧ (_ ∨ _ ∨ _ ∨ _ ∨ _)))
 
 end ViveProofs.CoreSyntax.Composition

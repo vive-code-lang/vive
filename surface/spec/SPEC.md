@@ -3203,6 +3203,11 @@ order. Lookup, static iteration and the C macro use the expanded rows.
 Member names are distinct within their family. A selected lookup column
 requires a distinct key for each expanded row.
 
+In an ordinary `codes` declaration, indent every body row past the
+header. A one-line `columns` schema and the member rows can use
+different amounts of indentation. A declaration at the header's margin
+closes the catalog.
+
 In a `static codes` declaration, indent fields beneath a bare `columns` to
 group a wide schema across lines. The fields follow source order. Dedenting
 to the `columns` margin starts the entries or an `order by name` directive.

@@ -94,6 +94,15 @@ pub fn caller():word
   discard <| IO.ofExcept (pair.readModule "family frame" frame)
   if (pair.readModule "family frame" (frame.replace "(State,word,set)" "(State,word,broken)")).isOk then
     throw <| IO.userError "accepted an invalid instruction in the selected role body"
+  let projected := "family Paint Name
+  pub static codes Name
+    columns width:u8
+    Red 17
+instantiate Paint(Small)
+pub fn caller():word => Small::Red.width"
+  discard <| IO.ofExcept (pair.readModule "projected column margins" projected)
+  if (pair.read "missing catalog indent" "codes Tags\n    columns width:u8\nRed 17").isOk then
+    throw <| IO.userError "an unindented row cannot supply a catalog entry"
   let counts := "codes Flag = A B
 family Build Book
   pub proc caller in n?:word ok = n err =
