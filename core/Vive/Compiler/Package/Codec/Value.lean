@@ -7,12 +7,15 @@ import Vive.Memory.Syntax
 namespace Vive
 open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
-deriving instance ToJson, FromJson for Memory.Span
-deriving instance ToJson, FromJson for Memory.Mode
-deriving instance ToJson, FromJson for Memory.Loan
-deriving instance ToJson, FromJson for Memory.Action
-deriving instance ToJson, FromJson for Memory.Instr
-deriving instance ToJson for Memory.Program
+
+namespace Memory
+deriving instance ToJson, FromJson for Span
+deriving instance ToJson, FromJson for Mode
+deriving instance ToJson, FromJson for Loan
+deriving instance ToJson, FromJson for Action
+deriving instance ToJson, FromJson for Instr
+deriving instance ToJson for Program
+end Memory
 
 namespace Compiler.Package.TreeCodec
 
