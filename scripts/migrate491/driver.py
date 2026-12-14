@@ -79,8 +79,8 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     return files, {path: src.apply() for path, src in files.items()}
 
 
-def current(vive, args, request=None):
-    run = subprocess.run([vive, *args], input=request, text=True, capture_output=True)
+def current(vive, args):
+    run = subprocess.run([vive, *args], text=True, capture_output=True)
     if run.returncode:
         raise ValueError(run.stderr.strip() or run.stdout.strip() or
                          f"{vive} exited with status {run.returncode}")
@@ -89,14 +89,28 @@ def current(vive, args, request=None):
 
 def check_files(vive, paths, files, result):
     overlay = {str(path): text for path, text in result.items()}
-    for path, src in files.items():
-        if not isinstance(src, Draft):
-            continue
-        request = dict(path=str(path), source=result[path], files=overlay)
-        if path in paths:
-            current(vive, ["request"], json.dumps(dict(request, operation="check")))
-        response = current(vive, ["request"], json.dumps(dict(request, operation="signature")))
-        compare_signatures(src, response["result"]["signatures"])
+    with subprocess.Popen([vive, "serve"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as compiler:
+        def request(operation, path):
+            data = dict(operation=operation, path=str(path), source=result[path], files=overlay)
+            compiler.stdin.write(json.dumps(data) + "\n")
+            compiler.stdin.flush()
+            reply = compiler.stdout.readline()
+            if not reply:
+                raise ValueError(f"{vive} exited during {operation} with status {compiler.wait()}")
+            response = json.loads(reply)
+            if "error" in response:
+                raise ValueError(reply.strip())
+            return response["result"]
+
+        for path, src in files.items():
+            if not isinstance(src, Draft):
+                continue
+            if path in paths:
+                request("check", path)
+            compare_signatures(src, request("signature", path)["signatures"])
+    if compiler.returncode:
+        raise ValueError(f"{vive} exited with status {compiler.returncode}")
 
 
 def frame_roles(signature, roles):

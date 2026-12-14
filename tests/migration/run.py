@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.migrate491.build import REVISION
-from scripts.migrate491.driver import check_project, main, observer, propose
+from scripts.migrate491.driver import check_files, check_project, main, observer, propose
 import scopes
 
 
@@ -849,6 +849,14 @@ def imported_worker(work, draft, vive):
     assert run(vive, "run", scopes / "other.vive", "--entry", "other_probe", "--inputs", "9")["status"] == "err"
 
     lib, app = work / "bits.vive", work / "client.vive"
+    # A positional caller still checks when a dependency changes its input name.
+    app.write_text("import bits.vive\nfn main():word => step(1)?\n")
+    lib.write_text("fn step(x:word):word => x + 1\n")
+    files, candidate = propose([app], draft)
+    candidate[lib] = "pub fn step(y:word):word => y + 1\n"
+    check_files(vive, [app], files, candidate)
+    assert any("step changed parameters" in issue for issue in files[lib].issues)
+
     lib.write_text("places: word\ntype Byte = u8\nprivate type Limit = Byte\nprivate type Step = Byte\n"
                    "fragment Count dst\n  dst = clz(1)\n"
                    "family CountWorker(name, {clz})\n  static for worker in [clz]\n"
