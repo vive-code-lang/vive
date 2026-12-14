@@ -1084,6 +1084,62 @@ pub proc caller(%G) ok(=) err(=)
             self.source.write_text(invalid)
             self.assert_rejected([VIVE, "check", self.source], "frame mismatch")
 
+    def test_borrowing_an_imported_frame_in_a_local_editor(self):
+        lib = """pub frame Pair true:word right:word
+  state Input true
+pub proc mark(edit item:word,%Pair.Input) ok(=) err(=)
+  item = `true`
+"""
+        source = """import "lib.vive" (Pair as G,mark)
+pub proc caller(%G.Input,answer?:word) ok(=,answer) err(=)
+  rows:word[1] := ..0
+  scope
+    right := 1
+    visit := fn()
+      invoke mark(edit rows[0],%G)?
+      guard right == 1
+    visit()?
+  answer = rows[0]
+"""
+        module = self.work / "lib.vive"
+        module.write_text(lib)
+        self.source.write_text(source)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("guard right", "guard `true`"))
+        self.assert_rejected([VIVE, "check", self.source], "unknown place 'true'")
+
+        # Both names are public, but right is still a vacant position.
+        module.write_text(lib.replace("state Input true", "state Input true\n  expose true right"))
+        self.source.write_text(source)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("    right := 1\n", "")
+                               .replace("      guard right == 1\n", "")
+                               .replace("rows[0],%G", "rows[0],`true`,right"))
+        self.check_framed("sourceProgram")
+
+    def test_stored_function_passes_copied_members_by_group(self):
+        (self.work / "lib.vive").write_text("""pub frame Pair left:word right:word
+  expose left right
+pub proc add(view left:word, view right:word, sum?:word) ok(=,sum) err(=)
+  sum = left +% right
+""")
+        self.source.write_text("""import "lib.vive" (Pair as G, add)
+interface Read
+  fn get(self:&Self) -> n:word
+pub proc caller(%G,out?:word) ok(=,out) err(=)
+  task:Read := fn
+    let sum:word
+    invoke add(%G,sum)?
+    return sum +% left
+  left = 17
+  if try invoke Read.get(task,out)
+    drop(task)
+    return
+  drop(task)
+  fail
+""")
+        self.check_framed("sourceProgram")
+
     def test_imported_editor_types(self):
         for directory, value in (("left", 5), ("right", 9)):
             folder = self.work / directory

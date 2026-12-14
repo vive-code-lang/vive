@@ -19,38 +19,6 @@ def routed (site : Site) (suffix : Suffix) (act : Continuation → Read Unit) : 
     let some target := (← get).scope.retry | throw "retry outside a retry block"
     act (.otherwise (← target.route))
 
-private def needsPlace (key : String) : Read Bool := do
-  unless Surface.Frame.simpleDestination key do return false
-  unless (← get).hasPlace key do return true
-  return (← nameType key).isNone
-
-/-- A vacant position has the type selected for the formal. For a
-    returned record with a loan, its anchor names the actual root. -/
-def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (written : List String)
-    (store : Option (HandlerKind × String) := none) (literals := false) : Read (List String × List String) := do
-  let skip := store.elim 0 (·.1.roles)
-  let c ← read
-  let callee := layout.callee
-  let (formals,args) := layout.individuals skip written
-  -- The selected adapter must match the entire handler specialization.
-  let resolved ← c.calls.inferPlaces callee store (formals.zip args) nameType (c.source.defaults.hint? c.calls.nominals) (allTypes := store.isSome)
-  let callee := resolved.toOption.getD callee
-  let values ← if !literals then pure written else
-    callee.handlerNumerals store c.source.environment.shapes written fun ty op vs => do
-      let n ← temporary ty
-      effect site op (n :: vs)
-      return n
-  let named := (formals.map (·.name)).zip args
-  let typeOf := callee.frame.withTypes id
-  for (f, key) in (callee.frame.formals.drop skip).zip args do
-    if !f.live && key != "_" && (← needsPlace key) then
-      let spelling := (typeOf f).getD "word"
-      let names := (← get).scope.names
-      let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
-      let dst ← introduce key place.ty
-      beginResult site dst place.ty
-  return (callee.inferred,values)
-
 abbrev Written (op : Operation) := {r : Windows.Rows // op.windows? = some r.written}
 
 structure Actuals (op : Operation) where
@@ -125,13 +93,6 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
   if frame.repack.isEmpty then return ← enter edge
   let steps := frame.repack ++ (← get).scope.rescue.closing
   {bound.val with onRefusal := some steps}.dispatch site edge enter
-
-def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
-  let sig := sig.writtenFrame (outputs.map Prod.snd)
-  let frame : CallFrame := {signature := sig,inputs,vacant := outputs,destinations := none}
-  let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else Prod.fst <$> freshResults site sig.layout frame.row
-  let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
-  return {frame with vacant, signature.inferred := inferred}
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
     (outputs? : Option Bindings := none) (kind := "call") : Read Unit := do
@@ -218,7 +179,7 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
       request (names.argument store) .edit
       if let some sig := signature then
         let ctx ← read
-        for (x,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature kind.roles values) do
+        for (x,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature (← get).uses.outer kind.roles values) do
           request (names.argument x) mode
     return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
 

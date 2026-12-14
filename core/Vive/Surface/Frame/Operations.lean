@@ -185,9 +185,7 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
     return (f, ← workerArgument site (c.mode f) x f.type)
   let some closure := (← get).localCalls[target]? | return (c.applied target, actuals)
   let hidden ← closure.actuals.mapM fun (x,mode) => do
-    let f : Source.Formal := {
-      name := x, type := ← placeType x, live := true
-      mode := if mode == .read then .read else if mode == .edit then .edit else .place}
+    let f := mode.captured x (← placeType x)
     return (f, ← workerArgument site mode x f.type)
   return (closure.target, actuals ++ hidden)
 
@@ -224,7 +222,7 @@ def primitiveOperation (start : Token) (op : String) (prepare : Compile (List St
       unless st.outer.isEmpty do
         captureUse owner .edit
         if let some c := callee then
-          for (x,mode) in ← liftM (c.captureArguments st.calls st.file st.signature kind.roles (inputs.drop (1+n))) do
+          for (x,mode) in ← liftM (c.captureArguments st.calls st.file st.signature st.outer kind.roles (inputs.drop (1+n))) do
             captureUse x mode
       let (target,inputs) := match ← lexicalWorker? t.text with
         | none => (symbol,inputs)

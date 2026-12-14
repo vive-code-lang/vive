@@ -32,9 +32,7 @@ def workerFrame (site : Site) (target : String) (sig : Surface.Frame.Callable)
     return (f, ← snapshotInput site (sig.mode f) p f.type)
   let some closure := (← read).localCalls[target]? | return (sig.applied target,slots)
   let hidden ← closure.actuals.mapM fun (p,m) => do
-    let f : Source.Formal := {
-      name := p, type := ← typeOf p, live := true
-      mode := if m == .edit then .edit else if m == .read then .read else .place}
+    let f := m.captured p (← typeOf p)
     return (f, ← snapshotInput site m p f.type)
   return (closure.target,slots ++ hidden)
 

@@ -96,8 +96,7 @@ def captureAs (n : String) (mode : CallMode) (exiting : Bool) : Compile Unit := 
   unless st.outer.contains n do return
   let editor? := if mode == .take && !exiting then st.editor?.map (·.take n) else st.editor?
   let previous := st.captures[n]?
-  let mode := if mode == .take || previous == some .take then CallMode.take
-    else if mode == .edit || previous == some .edit then .edit else .read
+  let mode := CallMode.merged previous mode
   let captures := if previous != some mode then st.captures.insert n mode else st.captures
   set {st with captures,editor?}
 
@@ -115,7 +114,7 @@ def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (Str
   let args := binding.operands.getD []
   unless st.outer.isEmpty do
     if let some c := st.calls.find? (Source.Targets.name target) then
-      for (n,mode) in ← liftM (c.captureArguments st.calls st.file st.signature 0 args) do captureUse n mode
+      for (n,mode) in ← liftM (c.captureArguments st.calls st.file st.signature st.outer 0 args) do captureUse n mode
   return (← lexicalWorker? target).map fun fn =>
     (fn.target, {binding with operands := some (args ++ fn.actuals.map Prod.fst)})
 

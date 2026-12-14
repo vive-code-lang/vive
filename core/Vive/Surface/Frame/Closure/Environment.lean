@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Emit
     same lifted body as a lexical closure. -/
 namespace Vive.Surface.Frame.Closure
 
-private def captureName (i : Nat) (used : String → Bool) : String := Id.run do
+def captureName (i : Nat) (used : String → Bool) : String := Id.run do
   let mut n := "_capture" ++ toString i
   while used n do n := n ++ "_"
   return n
@@ -156,12 +156,19 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
 
 end Environment
 
+def Capture.grouped (x : Capture) := Source.hasMarker x.name '%'
+
+def Capture.formal (x : Capture) := x.mode.captured x.name (some x.ty)
+
+def Capture.field (x : Capture) : Source.Field := if x.grouped then .group x.ty else .slot x.formal
+
+def Capture.role (x : Capture) := if x.grouped then x.ty else x.name
+
 def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
-  let fields := captures.map fun x => Source.Field.slot {
-    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else if x.mode == .edit then .edit else .place }
+  let fields := captures.map Capture.field
   let exit := fun (e : Source.Exit) (ok : Bool) =>
     let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
-    let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
+    let retained := (captures.filter fun x => keep || x.mode != .take).map Capture.role
     if e.inheritEntry && retained.length == fields.length then e
     else ⟨false,e.tokens sig.entry ++ retained⟩
   let logical := sig.logical.map fun m => {m with

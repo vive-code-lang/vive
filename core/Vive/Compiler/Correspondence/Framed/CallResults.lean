@@ -8,6 +8,7 @@ import Vive.Surface.Frame.OperationSyntax
     published before the enclosing refusal handler resumes. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
+open Source.Targets (HandlerKind)
 open Surface.Frame (Callable)
 
 inductive Destination where
@@ -64,6 +65,45 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
     (found : (if f.live then cs.inputs else cs.vacant).lookup f.name = some place) :
     cs.row[i]? = some place := by
   simp [CallFrame.row, formal, CallFrame.slot, found]
+
+def needsPlace (key : String) : Read Bool := do
+  unless Surface.Frame.simpleDestination key do return false
+  unless (← get).hasPlace key do return true
+  return (← nameType key).isNone
+
+/-- A vacant position has the type selected for the formal. For a
+    returned record with a loan, its anchor names the actual root. -/
+def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (written : List String)
+    (store : Option (HandlerKind × String) := none) (literals := false) : Read (List String × List String) := do
+  let skip := store.elim 0 (·.1.roles)
+  let c ← read
+  let callee := layout.callee
+  let (formals,args) := layout.individuals skip written
+  -- The selected adapter must match the entire handler specialization.
+  let resolved ← c.calls.inferPlaces callee store (formals.zip args) nameType (c.source.defaults.hint? c.calls.nominals) (allTypes := store.isSome)
+  let callee := resolved.toOption.getD callee
+  let values ← if !literals then pure written else
+    callee.handlerNumerals store c.source.environment.shapes written fun ty op vs => do
+      let n ← temporary ty
+      effect site op (n :: vs)
+      return n
+  let named := (formals.map (·.name)).zip args
+  let typeOf := callee.frame.withTypes id
+  for (f, key) in (callee.frame.formals.drop skip).zip args do
+    if !f.live && key != "_" && (← needsPlace key) then
+      let spelling := (typeOf f).getD "word"
+      let names := (← get).scope.names
+      let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
+      let dst ← introduce key place.ty
+      beginResult site dst place.ty
+  return (callee.inferred,values)
+
+def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
+  let sig := sig.writtenFrame (outputs.map Prod.snd)
+  let frame : CallFrame := {signature := sig,inputs,vacant := outputs,destinations := none}
+  let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else Prod.fst <$> freshResults site sig.layout frame.row
+  let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
+  return {frame with vacant, signature.inferred := inferred}
 
 def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
     (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
@@ -369,6 +409,13 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let worker := lexical?.elim callee.target.text (·.target)
   let captures := (lexical?.map (·.actuals)).getD []
   for (place,mode) in captures do request place mode
+  let prepare := fun hints => do
+    let some outputs := outputs?
+      | CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
+    let sig ← instanceFor callee.signature args.row (dest.getD []) expected hints true
+    let frame ← CallFrame.physical site sig args.row outputs
+    -- The generated worker declares the whole protocol, even with inferred grants.
+    return {frame with signature := sig}
   let operands := fun (frame : CallFrame) (windows : Bindings) (skip : Nat) =>
     (frame.signature.storageRoles.drop skip).map fun
       | .slot f => (windows.lookup f.name).getD (frame.slot f)
@@ -379,7 +426,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let first := args.inputs.head!
     let hint := (← typeOf first.actual).bind ctx.calls.residentType?
     let hints := hint.toList.flatMap fun elem => children.map fun f => (f.name,"mutslice<" ++ elem ++ ">")
-    let frame ← CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
+    let frame ← prepare hints
     let windows := (args.inputs.drop arity).filterMap fun x => x.bounds?.map (x.formal,·)
     let state := operands frame windows arity ++ captures.map Prod.fst
     let cuts ← coordinates.mapM fun src =>
@@ -399,7 +446,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
         | throw "missing resident field"
       let ty ← liftM (args.scope.shapes.project element fields)
       return (key,cuts.input ctx.calls key ty ((paths.lookup key).isSome))
-    let frame ← CallFrame.prepare callee.target.toSite callee.signature args.row dest expected declared hints edge.isSome
+    let frame ← prepare hints
     let c := lexical?.elim frame.signature fun l => {frame.signature with frame := l.frame}
     unless c.preflightRefusal && c.inputs.all (fun f => (paths.lookup f.name).isNone || c.captureMode f == .edit) do
       throw "unsupported resident call frame"
@@ -409,7 +456,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
       | throw "missing resident call layout"
     if !(← get).uses.outer.isEmpty && layout.state.any (Source.hasMarker · '%') then
       let worker := {c with frame := layout.outer.signature c}
-      for (x,mode) in ← liftM (worker.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature 1 layout.state) do
+      for (x,mode) in ← liftM (worker.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature (← get).uses.outer 1 layout.state) do
         request x mode
     let relay := fun columns => EditCall.Relay.mk callee.written (c.applied worker) c args columns
     let mut target? := none

@@ -131,13 +131,16 @@ where
 /-- A lexical closure captures each place in the mode of the corresponding
     input. A forwarded group can hide several captures behind one marker. -/
 def Callable.captureArguments (c : Callable) (s : Callables) (file : Option String) (caller : Source.Signature)
-    (skip : Nat) (args : List String) : Except String (List (String × CallMode)) := do
+    (outer : Std.HashSet String) (skip : Nat) (args : List String) : Except String (List (String × CallMode)) := do
   let expand := CallLayout.atCut.expand s
   let fields := (c.argumentFields skip).flatMap fun f => (expand c.modulePath f).getD [f]
-  let names := (← Source.Call.resultArguments args).flatMap fun (n,dst) =>
-    if Source.hasMarker n '%' then
-      ((expand (if caller.hasGroups then file else none) (.group n)).getD []).filterMap fun | .slot f => some (f.name,dst) | _ => none
-    else [(n,dst)]
+  let names := (← Source.Call.resultArguments args).flatMap fun (n,dst) => Id.run do
+    unless Source.hasMarker n '%' do return [(n,dst)]
+    if let some (g,_) := s.frame? n then
+      let key := "%" ++ g.key
+      if outer.contains key then return List.replicate g.fields.length (key,dst)
+    let file := if caller.hasGroups then file else none
+    return ((expand file (.group n)).getD []).filterMap fun | .slot f => some (f.name,dst) | _ => none
   return (fields.zip names).flatMap fun
     | (.slot _,(n,some dst)) => [(n,.read),(dst,.edit)]
     | (.slot f,(n,none)) => [(n,c.captureMode f)]

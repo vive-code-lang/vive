@@ -1673,6 +1673,12 @@ two places in order. For example, [`invoke mark(edit rows[0], %G)?`](../../core/
 binds `left` to `edit lo` and `right` to `view hi` inside a closure.
 The same cut works in `edit.call`. Slots in a grouped signature retain their
 declared identity across imports.
+An enclosing `%G.Input` lets a local function borrow the group with that
+state. Borrowing an exposed member of an imported frame keeps the same
+group identity, including for a quoted word such as `` `true` ``.
+A local binding that shadows a member keeps its own
+storage. The worker must return the borrowed slots in the declared state.
+A stored function that reads an exposed word copies its value.
 The same positions apply to joined workers.
 A bare range forwards required places and uses declared defaults for optional inputs.
 A record or literal range supplies live inputs by the same rules as in

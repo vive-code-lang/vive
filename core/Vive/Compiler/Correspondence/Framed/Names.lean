@@ -61,14 +61,9 @@ structure Requests where
   outer : Std.HashSet String := {}
   modes : Std.HashMap String CallMode := {}
 
-def Requests.merged (old : Option CallMode) (request : CallMode) :=
-  if request == .take || old == some .take then CallMode.take
-  else if request == .edit || old == some .edit then .edit
-  else .read
-
 def Requests.add (r : Requests) (place : String) (request : CallMode) : Requests :=
   let old := r.modes[place]?
-  let mode := Requests.merged old request
+  let mode := CallMode.merged old request
   if r.outer.contains place ∧ old != some mode then
     {r with modes := r.modes.insert place mode}
   else r

@@ -18,6 +18,14 @@ inductive CallMode where
   | read | edit | take | value | output | frame
   deriving BEq, Inhabited
 
+/-- A capture needs the strongest access requested in the worker. -/
+@[inline] def CallMode.merged (previous : Option CallMode) (mode : CallMode) :=
+  if mode == .take || previous == some .take then CallMode.take
+  else if mode == .edit || previous == some .edit then .edit else .read
+
+def CallMode.captured (mode : CallMode) (name : String) (type : Option String) : Source.Formal :=
+  {name,type,live := true,mode := if mode == .read then .read else if mode == .edit then .edit else .place}
+
 def CallMode.argument : CallMode → String
   | .edit => "edit"
   | .take => "move"

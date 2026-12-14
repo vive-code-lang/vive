@@ -6,7 +6,7 @@ import Vive.Compiler.Correspondence.Framed.Programs
     the enclosing scope while preserving emitted code and captures. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface.Frame
-open Requests (merged)
+open CallMode (merged)
 
 def names (s : State) : Names := ⟨s.bindings, s.projections⟩
 

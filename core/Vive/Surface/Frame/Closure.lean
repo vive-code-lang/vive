@@ -7,20 +7,21 @@ import Vive.Surface.Frame.Statements.Bindings
     Ordinary Core checking then sees the actual storage on every call edge. -/
 namespace Vive.Surface.Frame.Closure
 
-private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens : Array Token) (storage : List String)
+private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens : Array Token) (storage : List String)
     (editor? : Option EditTarget) (aliases : List (String × NamedPlace)) : Compile (Logical.Header × State × List Capture) := do
   let s ← get
   let scope := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
-  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := enclosing.inputs shadow storage aliases
+  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := enclosing.inputs shadow storage aliases (b.groups? s.calls s.signature.entry)
   let h := capturedLoans h fields
   let sig := h.declaration.procedure.get!.frame
   let logical := h.exits s.logical.arithmetic s.logical.qualifier
-  let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
-  let types := captureTypes types captures
-  let calls := workerCalls s.calls at_ h s.shapes shadow aliases
+  let types := sig.formals.foldl (fun ts f => ts.insert f.name (f.type.getD "word"))
+    (Std.HashMap.emptyWithCapacity captures.all.size)
+  let types := captureTypes types captures.all
+  let calls := workerCalls s.calls b.fn.toSite h s.shapes shadow aliases
   let tokens ← if !h.expression.isEmpty then liftM (h.expressionBody s.cursor.path {} calls.placeVisible)
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h.inputGroups tokens true calls.placeVisible)
@@ -47,7 +48,8 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
       pure (h,child)
     else pure (h,child)
   let (_,compiled) ← liftM <| Pass.finish run child.physicalBindings
-  let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
+  let modes := captures.modes s.calls s.file compiled.captures
+  let used := captures.all.filterMap fun x => modes[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,used.toList)
 
 private def lexical (t : Token) (target : String) (c : Callable) (frame : Source.Signature) (captures : List Capture)
@@ -117,7 +119,7 @@ def read (run : Compile Unit) : Compile Token := do
     | none => pure []
     | some sel => do pure ((← resolveOperand sel.source).splitOn ".")
   let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
-  let (h,compiled,captures) ← body run b.fn.toSite h tokens storage editor? aliases
+  let (h,compiled,captures) ← body run b h tokens storage editor? aliases
   let decl := h.declaration
   let proc := decl.procedure.get!
   let (_,original) ← liftM <| Callable.ofProcedure decl.header proc

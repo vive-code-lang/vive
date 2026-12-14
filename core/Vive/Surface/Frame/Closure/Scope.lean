@@ -211,9 +211,13 @@ structure Enclosing where
   shapes : RecordShapes
   calls : Std.HashMap String LocalCall
 
+structure Candidates where
+  all : Array Capture := #[]
+  groups : Array Capture := #[]
+
 structure Inputs where
   visible : Std.HashSet String
-  captures : Array Capture
+  captures : Candidates
   outer : Std.HashSet String
   calls : Std.HashMap String LocalCall
   fields : List (String × NamedPlace)
@@ -222,28 +226,73 @@ structure Inputs where
 def captureTypes (types : Std.HashMap String String) (captures : Array Capture) :=
   captures.foldl (fun ts c => ts.insert c.name c.ty) types
 
+/-- A group has one identity across aliases. Its lifted frame keeps
+    the declared state. -/
+def Binding.groups? (b : Binding) (s : Callables) (entry : List Source.Field) : Option (List Capture) :=
+  if s.frames.isEmpty || b.spec.isSome || b.moveAll then none else some <| entry.filterMap fun f => do
+    let .group n := f | none
+    let (g,state) ← s.frame? n
+    let key := "%" ++ g.key
+    return ⟨key,key,key ++ state.elim "" ("." ++ ·),.read⟩
+
+/-- Imported members keep their declared brand even when used by name.
+    Stored and moving workers capture individual values. Within the
+    declaring file a worker can borrow a member on its own. -/
+def Candidates.modes (cs : Candidates) (s : Callables) (file : Option String)
+    (used : Std.HashMap String CallMode) : Std.HashMap String CallMode := Id.run do
+  if cs.groups.isEmpty || used.isEmpty then return used
+  let owners := cs.groups.filterMap fun c => do
+    let (g,_) ← s.frame? c.ty
+    let names := if file.any (· != g.origin) then g.exposed else
+      if used.contains c.name then g.fields.map (·.name) else []
+    guard (!names.isEmpty)
+    return (c.name,Analysis.withMembers used.size names id)
+  if owners.isEmpty then return used
+  let mut modes := used
+  for c in cs.all do
+    let some mode := used[c.name]? | continue
+    let place := SourceSlots.operandLabel c.actual
+    if let some (group,_) := owners.find? (·.2 place) then
+      modes := (modes.erase c.name).insert group (CallMode.merged modes[group]? mode)
+  return modes
+
 /-- Construct the places a child can name. A hidden place can satisfy
     a captured operand, while forwarding uses only visible names.
     Each reader subsequently determines which places the body uses. -/
 def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List String)
-    (aliases : List (String × NamedPlace) := []) : Inputs := Id.run do
+    (aliases : List (String × NamedPlace) := []) (declared? : Option (List Capture) := none) : Inputs := Id.run do
   let shadow := fun key => hide key || aliases.any (·.1 == key)
-  let size := s.visible.length
+  let size := s.visible.length + (declared?.getD []).length
   let mut captures : Array Capture := .mkEmpty size
   let mut names : Std.HashMap String String := .emptyWithCapacity size
   let mut visible : Std.HashSet String := .emptyWithCapacity size
+  let grouped := declared?.any fun gs => !gs.isEmpty || s.visible.any (Source.hasMarker · '%')
+  let mut groups := #[]
+  let mut renamed := #[]
   for name in s.visible do
     if shadow name || s.fields.contains name then continue
+    let marker := Source.hasMarker name '%'
+    if marker && !grouped then continue
     let actual := s.binding name
     let some ty := s.types[actual]? | continue
-    names := names.insert actual name
-    visible := visible.insert name
-    captures := captures.push ⟨name,actual,if ty.isEmpty then "word" else ty,.read⟩
+    -- A public group member and its lexical shadow need distinct slots.
+    let key := if grouped && actual != name && actual != SourceSlots.operandName name then
+      Identifier.privatePrefix ++ captureName renamed.size (fun k => s.types.contains (Identifier.privatePrefix ++ k))
+      else name
+    if key != name then renamed := renamed.push (name,NamedPlace.mk ty actual [] [])
+    names := names.insert actual key
+    visible := visible.insert key
+    let c := Capture.mk key actual (if ty.isEmpty then "word" else ty) .read
+    if marker then groups := groups.push c else captures := captures.push c
+  for g in declared?.getD [] do
+    names := names.insert g.actual g.name
+    visible := visible.insert g.name
+    groups := groups.push g
   let mut outer := visible
   let root := storage.headD ""
   let members := (s.types[root]?).elim [] (fun ty => siblings s.shapes root ty (storage.drop 1))
   let projected := s.projected.toList ++ members.map fun name => (name,name)
-  let fields := (s.fields.toList.filter (!shadow ·.1)).map fun (key,path) =>
+  let fields := renamed.toList ++ (s.fields.toList.filter (!shadow ·.1)).map fun (key,path) =>
     (key,captureOwner path s.path storage)
   let hidden := s.calls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
   for actual in hidden ++ fields.flatMap (·.2.inputs) ++ projected.map Prod.snd do
@@ -266,7 +315,8 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
     let some parent := names[root]? | continue
     outer := outer.erase parent
     projections := projections.insert (".".intercalate (parent::fields)) (names.get! actual)
-  return ⟨visible,captures,outer,calls,aliases ++ fields,projections⟩
+  -- Groups expand after all individual captures, keeping their read-only indices.
+  return ⟨visible,⟨captures ++ groups,groups⟩,outer,calls,aliases ++ fields,projections⟩
 
 /-- Convert the inferred enclosing operands into a region driver with the
     worker's original exits. The resident itself remains live on both. -/

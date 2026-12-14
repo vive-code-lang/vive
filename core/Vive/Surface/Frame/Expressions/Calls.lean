@@ -171,7 +171,7 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
   let st ← get
   if !st.outer.isEmpty && plan.state.any (Source.hasMarker · '%') then
     let worker := {callee with frame := plan.outer.signature callee}
-    for (x,mode) in ← liftM (worker.captureArguments st.calls st.file st.signature 1 plan.state) do captureUse x mode
+    for (x,mode) in ← liftM (worker.captureArguments st.calls st.file st.signature st.outer 1 plan.state) do captureUse x mode
   let mut target? := none
   for frame in plan.inner do target? := some (← ResidentFrame.worker frame t callee target?)
   let target ← ResidentFrame.worker plan.outer t callee target?

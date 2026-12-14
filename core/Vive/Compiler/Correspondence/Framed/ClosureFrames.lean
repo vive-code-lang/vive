@@ -41,25 +41,33 @@ theorem CapturePlan.ordered (p : CapturePlan) :
   | cons c cs ih =>
     cases h : uses.modes[c.name]? <;> simp [h, provenance, ih]
 
-def captureFormal (x : Capture) : Source.Formal :=
-  {name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else if x.mode == .edit then .edit else .place}
+abbrev captureFormal := Capture.formal
 
-def captureFields (xs : List Capture) : List Source.Field :=
-  xs.map fun x => .slot (captureFormal x)
+def captureFields (xs : List Capture) := xs.map Capture.field
+
+private def individuals (xs : List Capture) := xs.filter (!·.grouped)
+
+private theorem columns (xs : List Capture) :
+    ((captureFields xs).filterMap fun | .slot f => some f | _ => none) = (individuals xs).map captureFormal := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    cases h : x.grouped <;> simpa [captureFields,Capture.field,individuals,h] using ih
 
 def readonlyPositions (xs : List Capture) (start : Nat) :=
-  (xs.zipIdx start).filterMap fun (x, i) => if x.mode == .read then some i else none
+  ((individuals xs).zipIdx start).filterMap fun (x, i) => if x.mode == .read then some i else none
 
-/-- Production appends the live captured fields after the explicit
-    formals. Its readonly positions are precisely the shared captures. -/
+/-- A lifted worker appends the selected slots and storage groups.
+    Shared individual captures require read-only positions. -/
 theorem signature_fields (sig : Source.Signature) (xs : List Capture) (env : Option Surface.Frame.Closure.Environment) :
     let frame := Surface.Frame.Closure.signature sig xs env
     frame.entry = sig.entry ++ captureFields xs ∧
     frame.requiredReadOnly = sig.requiredReadOnly ++ readonlyPositions xs sig.formals.length := by
   have entry : (Surface.Frame.Closure.signature sig xs env).entry = sig.entry ++ captureFields xs := rfl
   refine ⟨entry,?_⟩
-  have slots : (Surface.Frame.Closure.signature sig xs env).formals = sig.formals ++ xs.map captureFormal := by
-    simp [Source.Signature.formals,entry,captureFields,List.filterMap_map,Function.comp_def]
+  have slots : (Surface.Frame.Closure.signature sig xs env).formals = sig.formals ++ (individuals xs).map captureFormal := by
+    rw [Source.Signature.formals,entry,List.filterMap_append]
+    exact congrArg (sig.formals ++ ·) (columns xs)
   unfold Source.Signature.requiredReadOnly
   simp only [slots,List.zipIdx_append,List.filterMap_append,Nat.zero_add]
   congr 1
@@ -68,7 +76,7 @@ theorem signature_fields (sig : Source.Signature) (xs : List Capture) (env : Opt
   congr 1
   funext pair
   obtain ⟨x,i⟩ := pair
-  cases h : x.mode == .read <;> cases e : x.mode == .edit <;> simp [Function.comp_def,captureFormal,h,e]
+  cases h : x.mode == .read <;> cases e : x.mode == .edit <;> simp [Function.comp_def,captureFormal,Capture.formal,Surface.Frame.CallMode.captured,h,e]
 
 def exitAt (sig : Source.Signature) (ok : Bool) := if ok then sig.ok else sig.err
 
@@ -81,7 +89,7 @@ theorem signature_exit (sig : Source.Signature) (xs : List Capture) (env : Optio
     let old := exitAt sig ok
     exitAt (Surface.Frame.Closure.signature sig xs env) ok =
       if old.inheritEntry ∧ ∀ c ∈ xs, retainedAt env ok c then old
-      else ⟨false, old.tokens sig.entry ++ (xs.filter (retainedAt env ok)).map (·.name)⟩ := by
+      else ⟨false, old.tokens sig.entry ++ (xs.filter (retainedAt env ok)).map Capture.role⟩ := by
   cases ok <;> simp [Surface.Frame.Closure.signature, exitAt, retainedAt, List.length_filter_eq_length_iff] <;> rfl
 
 theorem signature_modes (sig : Source.Signature) (xs : List Capture) (env : Option Receiver) :

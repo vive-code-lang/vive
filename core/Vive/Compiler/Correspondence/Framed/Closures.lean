@@ -73,7 +73,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     ctx.source.defaults ctx.source.body.logical ty? recv worker)
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
-  let (h,r) := inherited (← get) ctx b.fn.toSite h storage aliases
+  let (h,r) := inherited (← get) ctx b h storage aliases
   let h ← if h.needsResultType then do
       let (inner,start) := child ctx h r
       let (ty,_) ← liftM ((expressionType.run inner).run start)
@@ -86,7 +86,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     Surface.Frame.EditTarget.nested stem parent.editor? ctx.source.signature ctx.source.body.logical
   let start := {start with program := {scopePath := path},editor?,blockValue? := editor?.map fun _ => .resident}
   let (_,done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)
-  let capture := r.plan done_.uses
+  let capture := r.plan ctx done_.uses
   let captures := capture.selected
   let proc := h.declaration.procedure.get!
   let (_,original) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header proc)
