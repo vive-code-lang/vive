@@ -700,6 +700,14 @@ counts query words, skipped buckets and earlier equal digests. Removal
 uses the larger of that work and the table width. An extra refusal such
 as `remove_nonempty` omits the claim.
 
+For a set, select `borrow_member_view`, `take_member_view` or
+`erase_member_view`. The [chain lookup](../Vive/Core/Reference/Library/PackedKey/Set/Model.lean)
+checks each visited resident against the same encoded query. A successful
+[take or erase](../Vive/Core/Reference/Library/PackedKey/Set/Action.lean)
+recycles its slot, transfers or releases the original key and keeps all
+other residents. A miss leaves the set and memory unchanged. The bound
+counts query words and skipped chain members.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.

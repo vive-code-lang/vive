@@ -53,6 +53,9 @@ private def reader (compare? : Compare K p) (k : Phase) : Reader (world K k) p w
     | .add,.ref .dirs,.ref .idx => some ⟨.ref .next,fun _ => (UInt64.ofNat_add ..).symm⟩
     | _,_,_ => none
 
+def linkReader (p : Checked) (k : Phase) : Reader (world K k) p :=
+  reader (fun _ => none) k
+
 private def checker (compare? : Compare K p) : Flow.Flexible (scheme K) p :=
   ⟨phases,covers,reader compare?,sound⟩
 private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩

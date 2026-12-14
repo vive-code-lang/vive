@@ -133,6 +133,19 @@ pub fn remove_nonempty(edit t:table.Map<PackedBytes,owner>, query:bytes) -> v:ow
   guard query.len > 0
   return table.remove_bytes(edit t,query)?
 
+pub fn borrow_member_view(s:&members.Set<PackedBytes>, q:bytes) -> key:&PackedBytes@s
+  return members.get_bytes(s,q)?
+
+pub fn take_member_view(edit s:members.Set<PackedBytes>, q:bytes) -> key:PackedBytes
+  return members.take_bytes(edit s, q)?
+
+pub fn erase_member_view(edit s:members.Set<PackedBytes>, q:bytes)
+  members.erase_bytes(edit s, q)?
+
+pub fn take_member_nonempty(edit s:members.Set<PackedBytes>, q:bytes) -> key:PackedBytes
+  guard q.len > 0
+  return members.take_bytes(edit s,q)?
+
 pub fn make_key(src:bytes, offset count:word):PackedBytes
   return packed_from(src, offset, count)?
 
