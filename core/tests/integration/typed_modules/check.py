@@ -334,6 +334,27 @@ end
         app.write_text(row + "\n")
         result = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
         assert result.returncode == 1 and error in result.stderr, result
+    with (work / "low.vive").open("a") as provider:
+        provider.write("pub method build<T>(x:word out?:T) ok = out err =\nbind build<Cell> make\n")
+    with (work / "high.vive").open("a") as provider:
+        provider.write("bind h.build<Cell> make\n")
+    app.write_text("""import bridge (Item), low (build), high as h
+places supplied taken:Item second:h.Cell
+pub fn select_item(x:word):word
+  let cells:slots<Item>
+  slots.init cells 1 ?
+  using cells
+  invoke build x supplied ?
+  slots.put cells 0 supplied ?
+  slots.take cells 0 taken ?
+  second := build(taken.a)?
+  return second.b
+""")
+    run_native_and_reference(work, app, "select_item", [(33, 42)])
+    report = subprocess.check_output([BIN / "vive", "coverage", app, "select_item"])
+    proof = json.loads(report)["exports"][0]["proofs"]["sourceFramed"]
+    assert proof["status"] == "proved", proof
+
     (work / "schema.vive").write_text("pub host Row value:word\n")
     app.write_text("""import schema as s (Row as Item)
 pub proc first in rows:slice<Item> value?:word ok = value err =

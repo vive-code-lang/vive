@@ -33,7 +33,7 @@ def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (written : Li
   let callee := layout.callee
   let (formals,args) := layout.individuals skip written
   -- The selected adapter must match the entire handler specialization.
-  let resolved ← c.calls.inferPlaces callee store (formals.zip args) nameType c.source.defaults.named? (allTypes := store.isSome)
+  let resolved ← c.calls.inferPlaces callee store (formals.zip args) nameType (c.source.defaults.hint? c.calls.nominals) (allTypes := store.isSome)
   let callee := resolved.toOption.getD callee
   let values ← if !literals then pure written else
     callee.handlerNumerals store c.source.environment.shapes written fun ty op vs => do
@@ -163,7 +163,7 @@ private def parts (op : String) (args : List String) (range? : Option RangeScope
     if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) (← get).scope.names.place then
       for (dst,ty) in dsts.zip types do
         if (← needsPlace dst) then
-          discard <| introduce dst ((c.source.defaults.named? dst).getD ty)
+          discard <| introduce dst ((c.source.defaults.hint? c.calls.nominals dst).getD ty)
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args

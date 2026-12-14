@@ -80,7 +80,7 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .temporary => pure none
   | .place name => placeType name
-  | .bind t true => do return (← get).placeTypes.named? t.text
+  | .bind t true => do return (← get).resultHint? t.text
   | .bind t false => nameType t.text
 
 private structure Residents where

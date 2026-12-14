@@ -789,7 +789,11 @@ selectors. The original callee determines the inferred grants.
 compares the installed cut on ordinary calls and the written assertions
 on each joined arm.
 A logical caller can infer the type of a fresh destination on either
-side of the group. For read-only and value inputs,
+side of the group. A named role such as `places row:q.Item` selects the
+same imported type for a fresh call result or `slots.take` destination
+as for `let row`. The [module example](../tests/integration/typed_modules/check.py)
+uses the result types to select two implementations of `build`.
+For read-only and value inputs,
 [`widened_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 shows that each changed operand comes from the selected integer
 conversion at the same position. Replay retains the original

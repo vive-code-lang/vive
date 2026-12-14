@@ -31,6 +31,8 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" then return false
   needsPlace n
 
+def State.resultHint? (s : State) := s.placeTypes.hint? s.calls.nominals
+
 /-- Determine any type arguments hidden from Core and declare missing results. -/
 private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     (actuals : List String) (store : Option (HandlerKind × String)) : Compile (Callable × List Source.Formal) := do
@@ -42,7 +44,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     return needsTypeArgument c.typeParams (unanchored ty)
   let st ← get
   unless needed || c.erasedPrefix st.calls.aliasScope != 0 || (store.isSome && actuals.any numeral) do return (c,formals)
-  let c ← liftM (← st.calls.inferPlaces c store args nameType st.placeTypes.named?)
+  let c ← liftM (← st.calls.inferPlaces c store args nameType st.resultHint?)
   return (c,c.frame.formals.drop (store.elim 0 (·.1.roles)))
 
 private def originIndex (row : List (Source.Formal × String)) : Thunk (Std.HashMap String String) :=
@@ -57,7 +59,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
     if ← needsDeclaration f n then
       let ty := (typeOf f).getD "word"
       let ty ← if needsTypeArgument c.typeParams (unanchored ty) then
-        ((← get).placeTypes.named? n).elim
+        ((← get).resultHint? n).elim
           (problem start s!"declare '{n}' or supply the call's type arguments") pure
         else pure ty
       -- Only scoped records need substitution. Earlier destinations
@@ -121,7 +123,7 @@ private def declarePrimitiveOutputs (site : Site) (op : String) (args : List Str
       let st ← get
       if let some types := shape.types? st.calls st.shapes (← nameType src) st.path then
         for (dst,ty) in dsts.zip types do
-          if ← needsPlace dst then discard <| declare (site.forwarded dst) (((← get).placeTypes.named? dst).getD ty)
+          if ← needsPlace dst then discard <| declare (site.forwarded dst) ((st.resultHint? dst).getD ty)
   for dst in args.take (wordResults op) do
     if simpleDestination dst && !(← get).cursor.hasPlace dst then
       discard <| declare (site.forwarded dst) "word"

@@ -21,6 +21,11 @@ def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.bindType (p.toHeader
 
 def PlaceTypes.named? (p : PlaceTypes) (name : String) := p.bindType p.named[name]?
 
+/-- Fresh results use the same nominal names as explicit local declarations.
+    The file-wide default type leaves an inferred result unconstrained. -/
+def PlaceTypes.hint? (p : PlaceTypes) (types : TypeNames) (name : String) :=
+  (p.named? name).map types.annotation
+
 /-- Read a shared role before its consuming procedure declares type parameters. -/
 def deferred (lookup : TypeLookup) : TypeLookup :=
   {lookup with name? := fun site n => lookup site n <|> TypeNames.variable? n}
