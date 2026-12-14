@@ -8,7 +8,7 @@ namespace Vive.Core.Check
 /-- Each reader agrees with the direct check, including errors. -/
 structure SlotChecks (rs : List Record) where
   record : RecordIndex rs := .direct _
-  product : {check : Ty → Result Unit // check = ObjectShape.validate rs} := ⟨_,rfl⟩
+  product : {check : Ty → Result Bool // check = ObjectShape.allBitsValid rs} := ⟨_,rfl⟩
 
 theorem SlotChecks.eq_direct (types : SlotChecks rs) : types = {} := by
   obtain ⟨names,⟨_,rfl⟩⟩ := types
@@ -22,7 +22,7 @@ theorem SlotChecks.eq_direct (types : SlotChecks rs) : types = {} := by
   | .span | .bytes | .mutbytes | .packedBytes .. | .slice .bytes => pure ()
   | .view _ t => do
     validType types.record.val params false t
-    types.product.val t
+    discard (types.product.val t)
   | .ref t | .slice t => validType types.record.val params false t
   | t => validType types.record.val params true t
 

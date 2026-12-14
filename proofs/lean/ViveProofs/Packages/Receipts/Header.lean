@@ -19,7 +19,7 @@ structure Header (l r : Placement) (e : Export) (u : UnitReads) : Prop where
 private theorem types {a b : Checked} (rec : a.records = b.records) : headerType a yes = headerType b yes := by
   funext t
   unfold headerType plainValue Checked.findRecord?
-  simp only [rec]
+  rw [rec]
 
 private theorem linked (pre : Header l r e u) (hit : n ∈ u.bodies)
     (same : Inputs l r u) (binding : root l e = root r e) :

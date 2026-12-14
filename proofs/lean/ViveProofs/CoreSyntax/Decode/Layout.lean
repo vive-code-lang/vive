@@ -25,7 +25,7 @@ private theorem slot_iff : Check.checkSlotType p ps t = .ok () ↔ QueryType p.r
     split <;> simp [Typing.Found,Check.requireRecord,RecordIndex.direct,bind,Except.bind,pure,Except.pure]
     all_goals rename_i n; cases findDecl? p.records Record.name n <;> simp [throw]
   case view w elem =>
-    simp [QueryType,Typing.SlotType,Check.checkSlotType,ObjectShape.validate,←Check.validType_iff,RecordIndex.direct]
+    simp [QueryType,Typing.SlotType,Check.checkSlotType,ObjectShape.allBitsValid,←Check.validType_iff,RecordIndex.direct]
     cases Check.validType (findDecl? p.records Record.name) ps false elem <;> cases ObjectShape.ofType p.records elem <;>
       simp [bind,Except.bind,discard,Functor.mapConst,Functor.map,Except.map,Except.isOk,Except.toBool]
   case' slice elem => cases elem

@@ -114,7 +114,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
     if let some a := r.allocator then
       unless Foreign.isCSymbol a.allocate && Foreign.isCSymbol a.release && a.allocate != a.release do
         throw s!"'{r.name}': allocator needs distinct allocation and release symbols valid in C"
-    if !r.vtable.isEmpty then checkMethods scope.index.val records r
+    if !r.vtable.isEmpty then checkMethods (scope.methodChecks objects) r
     if r.reprC then
       if r.isPrivate || r.isScoped || r.isResource then
         throw s!"'{r.name}': repr C requires a public ordinary product"

@@ -292,10 +292,10 @@ theorem Admissions.require_eq (c : Admissions rs) (t : Ty) :
   dsimp only [validate, Fold.query]
   cases ofType rs t <;> rfl
 
-/-- Keep the table for batch slot checks when it contains product layouts. -/
-def Admissions.validator (c : Admissions rs) : {check : Ty → Result Unit // check = validate rs} :=
-  if c.seen.isEmpty then ⟨validate rs,rfl⟩
-  else ⟨fun t => discard (c.require t), funext c.require_eq⟩
+/-- Slot checks can also ask whether all bit patterns are valid. -/
+def Admissions.validator (c : Admissions rs) : {check // check = allBitsValid rs} :=
+  let answer := fun t => (visit validity rs c.names true t c.seen).1
+  ⟨fun t => (answer t).val, funext fun t => (answer t).property⟩
 
 /-- Hosts can access a resident directly only with a valid, unrestricted C shape. -/
 def plainElement (rs : List Record) (t : Ty) : Bool :=

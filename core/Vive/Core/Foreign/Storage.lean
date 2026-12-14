@@ -1,15 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Structural
+import Vive.Core.IR.RecordIndex
 
 /-! A host may carry a closed product while its stores keep their payload
     layouts private. Duplicable values and owners have different lifetimes. -/
 namespace Vive.Core.Foreign
 
-def headerStep (records : List Record) (stores : Bool) (snapshot := false) : Ty → Option ParamStep
+def headerStep (records : List Record) (stores : Bool) (snapshot := false)
+    (index := RecordIndex.direct records) : Ty → Option ParamStep
   | .buf _ | .slots _ => if stores then some (.done []) else none
   | .array _ elem => some (.element elem)
   | .named name args => do
-    let r ← findDecl? records Record.name name
+    let r ← index.val name
     guard ((!snapshot || (r.derives.contains .duplicate && r.derives.contains .forget)) &&
       !r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
       r.vtable.isEmpty && r.allocator.isNone)
@@ -26,8 +28,8 @@ def headerValue (records : List Record) (t : Ty) (stores := false) : Bool :=
 def snapshotRecords (records : List Record) (input : Bool) :=
   records.filter fun r => r.canOpenFrom none || (!input && r.openCases)
 
-def admitsSnapshot (records : List Record) (t : Ty) : Bool :=
-  (t.collectParams (headerStep records false (snapshot := true))).isSome
+def admitsSnapshot (records : List Record) (t : Ty) (index := RecordIndex.direct records) : Bool :=
+  (t.collectParams (headerStep records false true index)).isSome
 
 /-- Return the roots that need owners, in declaration order. Only a
     successful snapshot walk contributes to the shared set. -/
@@ -40,9 +42,10 @@ where
     | .ok more => (more, prior.2)
     | .error _ => (prior.1, t :: prior.2)
 
-def admitsOwner (records : List Record) (t : Ty) : Bool :=
-  headerValue records t true && t.collectParams (ThreadAccess.transfer.step records) == some [] &&
-    t.dropParams records == some []
+def admitsOwner (records : List Record) (t : Ty) (index := RecordIndex.direct records) : Bool :=
+  (t.collectParams (headerStep records true false index)).isSome &&
+    t.collectParams (ThreadAccess.transfer.stepWith index.val) == some [] &&
+    t.collectParams (Ty.dropStepWith index.val) == some []
 
 /-- Host ownership rules in diagnostic order. -/
 def ownerRules (rs : List Record) :=

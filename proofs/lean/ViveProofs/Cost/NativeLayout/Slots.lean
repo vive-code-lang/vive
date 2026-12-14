@@ -96,12 +96,13 @@ private theorem branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) 
       (b ∧ x = .ok u) ∨ y = .ok u := by split at h <;> simp_all
 
 /-- Disposal is checked in the declaring catalog. Only the layout transfers to other catalogs. -/
-theorem admitted (ok : Check.methodSlot find rs ty mode = .ok u) :
+theorem admitted {types : Check.SlotChecks rs} (ok : Check.methodSlot types ty mode = .ok u) :
     (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨
-      ByteRange ty ∨ Foreign.sharedInterface find ty ∨
-      OwnerCarrier ty mode (fun t => Foreign.privateCarrier? find (ty,mode) = some t ∧
+      ByteRange ty ∨ Foreign.sharedInterface types.record.val ty ∨
+      OwnerCarrier ty mode (fun t => Foreign.privateCarrier? types.record.val (ty,mode) = some t ∧
         Foreign.admitsOwner rs t ∧ ¬Foreign.admitsSnapshot rs t) ∨
       Object rs (referent ty) := by
+  rw [types.eq_direct] at ok ⊢
   simp only [Check.methodSlot,pure_bind] at ok
   rcases branch ok with ⟨store,ok⟩|ok
   · obtain ⟨_,_,ok⟩ := bind_ok ok
@@ -116,10 +117,10 @@ theorem admitted (ok : Check.methodSlot find rs ty mode = .ok u) :
   by_cases bytes : ty.isByteView
   · exact .inl (.inl bytes)
   apply Or.inr
-  by_cases handle : Foreign.sharedInterface find ty
+  by_cases handle : Foreign.sharedInterface (findDecl? rs Record.name) ty
   · exact .inl handle
   apply Or.inr
-  by_cases carrier : (Foreign.privateCarrier? find (ty,mode)).isSome
+  by_cases carrier : (Foreign.privateCarrier? (findDecl? rs Record.name) (ty,mode)).isSome
   · obtain ⟨e,how,exact_,rfl⟩ := private_carrier carrier
     refine .inl ⟨_,how,exact_,?_⟩
     have approved : Foreign.admitsOwner rs (referent ty) && !Foreign.admitsSnapshot rs (referent ty) := by
@@ -210,7 +211,7 @@ theorem taken_owner {index : RecordIndex rs} (ok : Foreign.checkProfile d rs = .
   have vacant : d.liveOnExit outcome s = false := by cases outcome <;> assumption
   exact ⟨live,vacant,by simp [Typing.capture,vacant]⟩
 
-private theorem unscoped (checked : Check.methodSlot (findDecl? source Record.name) rs ty mode = .ok ())
+private theorem unscoped (checked : Check.methodSlot ({} : Check.SlotChecks source) ty mode = .ok ())
     (plain : ty.isBorrowed = false) : ty.scopedRoots? source = none := by
   obtain ⟨direct,obj,bytes,rows⟩ : ty.referent = ty ∧ referent ty = ty ∧ ty.isByteView = false ∧ (ty == .slice .bytes) = false := by
     cases ty <;> first | contradiction | exact ⟨rfl,rfl,rfl,rfl⟩
@@ -230,7 +231,7 @@ private theorem unscoped (checked : Check.methodSlot (findDecl? source Record.na
 theorem given_owner {index : RecordIndex rs} (ok : Foreign.checkProfile d rs = .ok ())
     (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
     (arg : s ∈ d.args.drop 1) (given : Foreign.givesOwner index.val (s.ty,s.methodMode))
-    (checked : Check.methodSlot (findDecl? source Record.name) rs s.ty s.methodMode = .ok ())
+    (checked : Check.methodSlot ({} : Check.SlotChecks source) s.ty s.methodMode = .ok ())
     (formal : Typing.InputLaw source d s) (outcome : Bool) :
     s.origins = none ∧ s.live = false ∧ d.liveOnExit outcome s = outcome ∧
       Typing.capture g d args i s outcome = some (if outcome then .live else .vacant) := by
@@ -255,7 +256,6 @@ theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Inter
   have layouts := Inline.declarations decl
   have order := (Check.records_checked decl).order
   obtain ⟨⟨ordered,index,checked⟩,_,rest⟩ := bind_ok decl
-  have same := index.lookup_eq.trans checked.lookup
   obtain ⟨_,validated,_⟩ := bind_ok rest
   have eq_ : ordered = rs := Except.ok.inj (checked.order.symm.trans order)
   rw [←eq_] at layouts ⊢
@@ -278,9 +278,9 @@ theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Inter
       obtain ⟨_,read,step⟩ := bind_ok step
   all_goals
     rintro method hm slot hs
-    have checked := Check.method_checked read hm hs
-    rw [same] at checked
-    rcases admitted checked with store | bytes | shared | ⟨e,how,_,owner,_⟩ | object
+    have approved := admitted (Check.method_checked read hm hs)
+    rw [RecordIndex.lookup_eq] at approved
+    rcases approved with store | bytes | shared | ⟨e,how,_,owner,_⟩ | object
     · exact .inl store.1
     · exact .inr (.inl bytes)
     · exact .inr (.inr (.inl shared))

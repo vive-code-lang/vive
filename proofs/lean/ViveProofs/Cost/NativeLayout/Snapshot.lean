@@ -199,8 +199,8 @@ theorem checkOwners_eq (rs : List Record) (roots : List Ty) :
     apply Result.forM_ok_iff.mpr
     intro t mem
     have yes : admitsOwner rs t := by
-      simp [admitsOwner,headerValue,Ty.dropParams,empty_at _ mem layout,
-        empty_at _ mem transfer,empty_at _ mem drop]
+      simp [admitsOwner,empty_at _ mem layout]
+      exact ⟨empty_at _ mem transfer,empty_at _ mem drop⟩
     simp [yes];rfl
   · rfl
 

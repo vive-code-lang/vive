@@ -269,8 +269,10 @@ from a name to an optional record. [`validType_iff`](../Vive/Core/Typing/Type.le
 proves that it decides `Typing.Formed` for any such lookup. Both readers
 work without a procedure or C layout catalogue.
 The [open interface checker](../Vive/Core/Check/Interfaces.lean) names the
-interface, method and type when a slot fails. `Check.method_checked` proves
-that each slot passed the rules for its transfer, edit or loan.
+interface, method and type when a slot fails. `RecordScope.methodChecks`
+proves that methods can reuse both the record index and checked field
+layouts after ordering the declarations. `Check.method_checked`
+proves that each slot passed the rules for its transfer, edit or loan.
 During [package admission](../Vive/Compiler/Package/Load.lean), the same
 error identifies the declaring package and module. For example,
 `contract@1/decoder.Decoder.accumulate` names a method of `Decoder` in
