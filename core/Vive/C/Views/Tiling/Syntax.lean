@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Views.Affine.Column
 import Vive.C.Views.Tiling.Limits
 
 /-! Read a guarded, increasing column loop. Body transfers advance to
@@ -8,7 +8,6 @@ import Vive.C.Views.Tiling.Limits
     for comparison with the selected source graph. -/
 namespace Vive.C.Views.Tiling
 open Scalar (Expr Place Tokens)
-open Scalar.Header (consume)
 open Counted (Loop Statement operand constant)
 
 structure Strip where
@@ -17,11 +16,6 @@ structure Strip where
   guard_ : Expr
   labels : List String
   deriving DecidableEq, Repr
-
-private def assignment (ts : Tokens) : Option (Place × Expr × Tokens) := do
-  let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
-  let (expr,.symbol ";" :: rest) ← Scalar.Parser.expression {} ts | none
-  return (dst,expr,rest)
 
 private def success : Statement → Option String
   | .assign _ _ label => some label
@@ -33,15 +27,15 @@ private def point (ts : Tokens) : Option (Statement × Option String × Tokens) 
   if let some (op,.name label :: .symbol ":" :: .symbol ";" :: rest) := Statement.parse ts then
     guard (success op == some label)
     return (op,some label,rest)
-  let (dst,expr,rest) ← assignment ts
+  let ((dst,expr),rest) ← Affine.Column.assignment ts
   return (.assign dst expr "",none,rest)
 
-private def body : Nat → Tokens → Option (List Statement × List String × Tokens)
-  | _,.symbol "}" :: rest => some ([],[],rest)
-  | k+1,ts => do
+private def body : Fuel → Read (List Statement × List String)
+  | _,.symbol "}" :: rest => some (([],[]),rest)
+  | .more next,ts => do
     let (op,mark,rest) ← point ts
-    let (tail,labels,ts) ← body k rest
-    return (op::tail,mark.toList ++ labels,ts)
+    let ((tail,labels),ts) ← body (next ()) rest
+    return ((op::tail,mark.toList ++ labels),ts)
   | _,_ => none
 
 private def rows (other : String) (base : Nat) (ops : List Statement) : String × String × Counted.Rows :=
@@ -51,25 +45,17 @@ private def rows (other : String) (base : Nat) (ops : List Statement) : String �
   let middle := ops.zipIdx.map fun (op,j) => (label (j+1),op.labels (fun _ => label (j+2)))
   (label 0,next,head :: middle ++ [(label (ops.length+1),Statement.jump next)])
 
-def Strip.parse (ts : Tokens) : Option (Strip × Tokens) := do
-  let .symbol "{" :: .name "const" :: .name "uint64_t" :: .name "aff_rows" :: .symbol "=" :: ts := ts | none
-  let (one,.symbol "," :: .name "aff_columns" :: .symbol "=" :: ts) ← Ordered.constant ts | none
-  guard (one == 1)
-  let (.load (.outer until_),.symbol ";" :: .name "if" :: .symbol "(" :: ts) ← Scalar.Parser.expression {} ts | none
-  let (cond_,.symbol ")" :: .symbol "{" :: rest) ← Scalar.Parser.expression {} ts | none
+def Strip.parse : Read Strip := do
+  let (.load (.outer until_),cond_,idx) ← Affine.Column.start | failure
   let limits := limits? cond_
-  let ts ← consume "for (uint64_t aff_column = 0; aff_column < aff_columns; ++aff_column) {" rest
-  let (idx,.load (.outer (.name "aff_column")),ts) ← assignment ts | none
-  let (ops,labels,ts) ← body ts.length ts
-  let (same,.load (.outer (.name "aff_columns")),ts) ← assignment ts | none
-  guard (same == idx && cond_ == expected idx limits)
-  let (exit,.symbol "}" :: .symbol "}" :: tail) ← Scalar.Parser.jump ts | none
-  let .name other :: .symbol ":" :: _ := tail | none
-  let base ← (other.drop 1).toNat?
+  guard (cond_ == expected idx limits)
+  let (ops,labels) ← body (.length (← get))
+  let (exit,other) ← Affine.Column.finish idx
+  let some base := (other.drop 1).toNat? | failure
   let (first,next,body_) := rows other base ops
   let m := Expr.cond (.binary .gt (operand until_) (operand idx)) (.binary .sub (operand until_) (operand idx)) (.literal .int 0)
   let gate : Ordered := ⟨m,1,UInt64.size.pred.toUInt64,first,other⟩
   let loop := Loop.mk gate idx until_ none body_ next exit
-  return (⟨loop,limits,cond_,labels⟩,tail)
+  return ⟨loop,limits,cond_,labels⟩
 
 end Vive.C.Views.Tiling

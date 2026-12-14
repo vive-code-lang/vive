@@ -6,45 +6,42 @@ import Vive.C.Views.Mapping.Element
     guard can specialize the captured word at zero. An aligned
     shift can also select a single source lane. -/
 namespace Vive.C.Views.Mapping.Parser
-open Scalar (Tokens)
-open Scalar.Header (consume)
+open Read (skip after named)
 
-private def zeroCapture (ts : Tokens) : Option (String × Tokens) := do
-  let (v,rest) ← name (← consume "if (" ts)
-  return (v,← consume "== 0)" rest)
+private def zeroCapture : Read String := do
+  let v ← after "if (" named
+  skip "== 0)"
+  return v
 
-private def direct (g : Range) (ts : Tokens) : Option (Shortcut × Tokens) := do
-  guard (g.iw = g.ow)
-  if let some rest := consume s!"vv_copy_disjoint({g.target}.data, {g.source}.data, (size_t){g.size});" ts then
-    return (.memcpy,rest)
-  let (body,tail) ← scope g.iw (← start ts)
-  let (src,rest) ← element false g.source g.iw body
-  let (dst,[]) ← element true g.target g.ow rest | none
-  return (.direct src dst,tail)
+private def direct (g : Range) : Read Shortcut := do
+  guard (g.iw == g.ow)
+  if ← Read.accept s!"vv_copy_disjoint({g.target}.data, {g.source}.data, (size_t){g.size});" then
+    return .memcpy
+  start
+  scope g.iw do
+    return .direct (← element false g.source g.iw) (← element true g.target g.ow)
 
-private def lane (g : Range) (ts : Tokens) : Option (Faster × Tokens) := do
-  let (key,ts) ← name (← consume "if ((" ts)
-  let rest ← consume s!"& 7) == 0 && {key} < {g.iw*8})" ts
-  let rest ← consume "{ const size_t lane =" rest
-  let reversed := consume s!"{g.iw-1} -" rest
-  let rest ← consume s!"({key} >> 3);" (reversed.getD rest)
-  let rest ← consume s!"{g.target}.data[i] = {g.source}.data[i * {g.iw} + lane];" (← start rest)
-  let (exit,rest) ← output g rest
-  return (⟨some key,.lane g.iw reversed.isSome,exit⟩,rest)
+private def lane (g : Range) : Read Faster := do
+  let key ← after "if ((" named
+  skip s!"& 7) == 0 && {key} < {g.iw*8})"
+  skip "{ const size_t lane ="
+  let reversed ← Read.accept s!"{g.iw-1} -"
+  skip s!"({key} >> 3);"
+  start
+  skip s!"{g.target}.data[i] = {g.source}.data[i * {g.iw} + lane];"
+  return ⟨some key,.lane g.iw reversed,← output g⟩
 
-private def select (g : Range) (ts : Tokens) : Option (Faster × Tokens) := do
-  let when_ := zeroCapture ts
-  let (op,rest) ← direct g (← consume "{" ((when_.map Prod.snd).getD ts))
-  let (exit,rest) ← output g rest
-  return (⟨when_.map Prod.fst,op,exit⟩,rest)
+private def select (g : Range) : Read Faster := do
+  let when_ ← optional zeroCapture
+  let op ← after "{" (direct g)
+  return ⟨when_,op,← output g⟩
 
-def parse (ts : Tokens) : Option (Plan × Tokens) := do
-  let (g,rest) ← guard_ ts
-  let short := lane g rest <|> select g rest
-  let (src,dst,b,tail) ← loop g ((short.map Prod.snd).getD rest)
-  let (exit,tail) ← output g tail
-  let .name fallback :: .symbol ":" :: _ := tail | none
-  guard (short.all (fun x => x.1.exit == exit))
-  return (⟨g,src,dst,short.map Prod.fst,b,exit,fallback⟩,tail)
+def parse : Read Plan := do
+  let g ← guard_
+  let short ← optional (lane g <|> select g)
+  let (src,dst,b) ← loop g
+  let exit ← output g
+  guard (short.all (·.exit == exit))
+  return ⟨g,src,dst,short,b,exit,← Read.label⟩
 
 end Vive.C.Views.Mapping.Parser

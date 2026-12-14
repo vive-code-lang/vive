@@ -12,10 +12,11 @@ namespace Read
 
 -- Inlining lets the header reader tokenize a literal only once.
 @[inline] def skip (s : String) : Read Unit := fun ts => (Header.consume s ts).map ((),·)
-@[inline] def arg (s : String) : Read Expr := fun ts => (Header.consume s ts).bind (Parser.expression {})
+@[inline] def after (s : String) (read : Read α) : Read α := fun ts => (Header.consume s ts).bind read
+@[inline] def arg (s : String) : Read Expr := after s (Parser.expression {})
 @[inline] def expect (s : String) (e : Expr) : Read Unit := do guard ((← arg s) == e)
 
-@[inline] def target (s : String) : Read String := fun ts => (Header.consume s ts).bind Parser.jump
+@[inline] def target (s : String) : Read String := after s Parser.jump
 
 /-- Leave the scalar header label for the ordinary worker reader. -/
 def label : Read String := do
@@ -35,6 +36,10 @@ def object : Read Place := do
 def next : Read Token
   | t :: rest => some (t,rest)
   | _ => none
+
+def number : Read Nat := do
+  let .number n ← next | failure
+  return n
 
 def named : Read String := do
   let .name s ← next | failure
