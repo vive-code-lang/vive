@@ -3586,7 +3586,9 @@ can use only the fragment’s inputs and locals.
 For `fn bump(edit item:word):word`, a function or fragment can write
 `static for item in [row.value data[Slot::Last]]` and call `bump(..)?`.
 Each call edits the selected place, just like `bump(edit item)?`.
-The column shadows a local named `item` until the loop ends.
+A column shadows any local or worker input named `item` until the row
+ends. For example, in `fn(item alt:word) => next(static for item in [alt] => next(..)?)?`,
+the inner call forwards `alt` to `next`’s `item` input.
 If `bump` declares `-> output:word`, create `let output:word` in the
 row and write `invoke bump(..)?`. It edits the selected place and
 initializes `output`.

@@ -97,6 +97,20 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn)[0], 22)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_worker_range_follows_its_inner_static_column(self):
+        source = """fn next(item:word):word => item +% 1
+fragment Compute(place dst, place item)
+  twice := fn(item alt:word):word => next(static for item in [alt] => next(..)?)?
+  dst = twice(7, 12)? +% item
+pub fn caller():word
+  n := 10
+  let score:word
+  expand Compute(score, n)
+  return score
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 24)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_invoke_forwards_the_selected_live_input_and_named_vacancy(self):
         source = """codes Slot = Last=1
 fn bump(edit item:word) -> output:word

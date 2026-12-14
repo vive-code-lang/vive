@@ -48,11 +48,12 @@ private def selectedRole (cells : List (String × String × Option CellSite)) (t
 
 def Callables.copyRole (calls : Callables) (label t : Token) : Token := Id.run do
   let .copiedRange steps := label.role | return t
-  let scope : Family.Scope := {sites := calls.bodySites}
   return steps.foldr (fun step (t : Token) =>
     match step with
     | .select cells => selectedRole cells t
-    | .copy line stamp => Logical.Static.copyToken (scope.privateRoots line) line stamp t) t
+    | .copy line stamp =>
+      let scope : Family.Scope := {sites := calls.bodySites}
+      Logical.Static.copyToken (scope.privateRoots line) line stamp t) t
 
 /-- A bare range in a procedure sees its own static selections.
     A range supplied as syntax keeps the scope of its caller. -/
@@ -63,13 +64,22 @@ def Callables.rowRole (calls : Callables) (t : Token) : Token :=
 /-- A private input selected by name follows the same sequence of
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
-  if calls.workerInput inputs label.text then return label
-  let ⟨text,marks,supplier⟩ ← DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
+  let worker := calls.workerInput inputs label.text
+  if worker && !(label.role matches .copiedRange _) then return label
+  let some ⟨text,marks,supplier⟩ := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
+    | if worker then return calls.copyRole label label else none
   let text := if marks.isEmpty && text.front == '`' then
       let key := Source.memberName text
       if key.contains '`' then text else key
     else text
   let mut t := (Logical.markedName {label with text,role:=.forwarded} marks).placeKey
+  if worker then
+    -- A row can bind the private spelling or the worker's public key.
+    let .copiedRange steps := label.role | return label
+    let localColumn := steps.any fun step => match step with
+      | .select cells => cells.any (·.1 == t.text)
+      | .copy .. => false
+    return calls.copyRole label (if localColumn then t else label)
   -- A worker can bind the same name as a private place of its enclosing fragment.
   if let some owner := supplier then
     let name := t.operandName.unquoted.text
