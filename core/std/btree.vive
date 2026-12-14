@@ -108,33 +108,38 @@ namespace tree
   arithmetic wrapping
   # A deleted node uses its first word for the free list. Set the child-zero
   # link explicitly so a recycled leaf never inherits children from an old node.
-  fn new_node edit nodes top_node free_node node
-    if free_node == 0
-      size := nodes.len
-      guard top_node <= size, 20 <= (size - top_node)
-      node = top_node
-      top_node += 20
+  fn new_node [checked] edit nodes top_node free_node -> addr
+    node := free_node
+    if node == 0
+      next := top_node + 20
+      guard next <= nodes.len
+      node, top_node = top_node, next
     else
-      node = free_node
       free_node = nodes[node]?
     nodes[node] = 0
     nodes[node + 10] = 0
+    return node
+
+  # A separator's right edge is ten words beyond its handle.
+  fn shift edit nodes, src dst length
+    static for offset in [1, 11]
+      word_copy_within(edit nodes, src + offset, dst + offset, length)?
+
+  # An internal slice with n keys has n + 1 edges.
+  fn copy_slice edit nodes, src dst count first
+    word_copy_within(edit nodes, src + 1, dst + 1, count)?
+    if first != 0
+      word_copy_within(edit nodes, src + 10, dst + 10, count + 1)?
 
   # Split a full child of a non-full parent, promoting its middle entry.
   fn split edit nodes top_node free_node, parent pos child
-    right := 0
-    invoke new_node .. right ?
-    word_copy_within(edit nodes, child + 6, right + 1, 4)?
-    if nodes[child + 10] != 0
-      word_copy_within(edit nodes, child + 15, right + 10, 5)?
+    right := new_node(..)?
+    copy_slice(edit nodes, child + 5, right, 4, nodes[child + 10])?
     count := nodes[parent]?
-    n := count - pos
-    key := parent + 1 + pos
-    word_copy_within(edit nodes, key, key + 1, n)?
-    nodes[key] = nodes[child + 5]
-    edge := parent + 11 + pos
-    word_copy_within(edit nodes, edge, edge + 1, n)?
-    nodes[edge] = right
+    at := parent + pos
+    shift(edit nodes, at, at + 1, count - pos)?
+    nodes[at + 1] = nodes[child + 5]
+    nodes[at + 11] = right
     nodes[child] = 4
     nodes[right] = 4
     nodes[parent] = count + 1
@@ -145,20 +150,17 @@ namespace tree
   arithmetic wrapping
   # Locate a resident slot or make room in a leaf for a new binding. At
   # capacity, probe before growing so an equal key never needs allocation.
-  fn insertion_site<K,V> edit nodes links entries needle root top_node free_node, top free -> site:TreeInsertionSite
+  fn insertion_site<K,V> edit nodes links entries, needle edit root top_node free_node, top free -> site:TreeInsertionSite
     node, pos, hit := 0, 0, 0
-    if free == 0
-      cap := entries.capacity
-      if top >= cap
-        if root != 0
-          if try invoke find(..) return Resident(hit)
-        invoke grow .. ?
-        if root == 0 then root, top_node = 20, 40
+    cap := entries.capacity
+    if free == 0 && top >= cap
+      if try invoke find(..) return Resident(hit)
+      invoke grow .. ?
+      if root == 0 then root, top_node = 20, 40
 
     # Descend through non-full nodes, splitting a full child before entry.
     if nodes[root] == 9
-      parent := 0
-      invoke new_node .. parent ?
+      parent := new_node(..)?
       nodes[parent + 10] = root
       split(.., 0, root)?
       root = parent
@@ -178,8 +180,7 @@ namespace tree
 
   # Insert into an already located nonfull leaf, taking the next free slot.
   fn leaf_put<K,V> edit nodes links entries, node pos edit top free take key value ! key value
-    let pair:KeyValue<K,V>, slot:word
-    on fail goto refused
+    let item slot
     if free == 0
       slot = top
       top++
@@ -191,28 +192,22 @@ namespace tree
     word_copy_within(edit nodes, at, at + 1, count - pos)?
     nodes[at] = slot
     nodes[node] = count + 1
-    pack pair ..
-    slots.put entries slot pair else refuse_pair
-    return
-    refuse_pair:
-    unpack pair ..
-    refused:
-    fail
+    pack item ..
+    on fail
+      unpack item ..
+    slots.put entries slot item ?
 
 namespace btree
   arithmetic wrapping
   pub fn try_insert<K,V> edit tree take key value ! key value
     with edit tree as ..
-      site := tree_insertion_site(.., needle: &key)?
-      match site
-        Leaf(node, pos) =>
-          invoke tree_leaf_put .. ?
+      match tree_insertion_site(.., needle: &key)?
+        Leaf(node, pos) => invoke tree_leaf_put .. ?
         Resident(_) => fail
 
   pub fn insert_if_absent<K,V> edit tree take key value -> inserted ! key value
     with edit tree as ..
-      site := tree_insertion_site(.., needle: &key)?
-      match site
+      match tree_insertion_site(.., needle: &key)?
         Leaf(node, pos) =>
           invoke tree_leaf_put .. ?
           return 1
@@ -223,136 +218,106 @@ namespace btree
   # On an equal key retain the resident key and dispose of the old value.
   pub fn put<K,V> edit tree take key value ! key value
     with edit tree as ..
-      site := tree_insertion_site(.., needle: &key)?
-      match site
-        Leaf(node, pos) =>
-          invoke tree_leaf_put .. ?
+      match tree_insertion_site(.., needle: &key)?
+        Leaf(node, pos) => invoke tree_leaf_put .. ?
         Resident(slot) =>
           slots.exchange_field entries slot value value ?
           drop value, key
 
 namespace tree
   arithmetic wrapping
-  # Remove the first/last/internal slot in a leaf without moving any payload.
-
-  fn leaf_erase edit nodes, node pos edit removed
-    count := nodes[node]?
+  # Erase a leaf separator without moving its payload.
+  fn leaf_erase edit nodes, node pos -> removed:word
+    count := nodes[node] - 1
     at := node + 1 + pos
-    removed = nodes[at]?
-    count--
-    word_copy_within(edit nodes, at + 1, at, count - pos)?
+    slot := nodes[at]?
+    if pos != count
+      word_copy_within(edit nodes, at + 1, at, count - pos)?
     nodes[node] = count
+    return slot
 
   # Append the separator and all of right to left, remove one parent key/edge,
   # and recycle the empty right node. The two children have four entries each.
   fn merge edit nodes, parent pos left right edit free_node
-    nodes[left + 5] = nodes[parent + 1 + pos]
-    word_copy_within(edit nodes, right + 1, left + 6, 4)?
-    if nodes[right + 10] != 0
-      word_copy_within(edit nodes, right + 10, left + 15, 5)?
+    at := parent + pos
+    nodes[left + 5] = nodes[at + 1]
+    copy_slice(edit nodes, right, left + 5, 4, nodes[right + 10])?
     nodes[left] = 9
-    count := nodes[parent]?
-    count--
-    length := count - pos
-    static for index in [1, 11]
-      at := parent + index + pos
-      word_copy_within(edit nodes, at + 1, at, length)?
+    count := nodes[parent] - 1
+    shift(edit nodes, at + 1, at, count - pos)?
     nodes[parent] = count
     nodes[right] = free_node
     free_node = right
 
-# Move the parent's separating key down and the left sibling's last key up.
-signature lend_signature(edit nodes, parent pos child sibling)
-namespace tree
-  arithmetic wrapping
-  fn lend_left: lend_signature
-    first := child + 1
-    word_copy_within(edit nodes, first, first + 1, 4)?
-    at := parent + pos
-    nodes[first] = nodes[at]
-    n := nodes[sibling]?
-    nodes[at] = nodes[sibling + n]
-    edge := child + 10
-    if nodes[edge] != 0
-      word_copy_within(edit nodes, edge, edge + 1, 5)?
-      nodes[edge] = nodes[sibling + 10 + n]
-    nodes[sibling] = n - 1
-    nodes[child] = 5
-
-  # Symmetric rotation from the right sibling.
-  fn lend_right: lend_signature
-    at := parent + 1 + pos
-    nodes[child + 5] = nodes[at]
-    first := sibling + 1
-    nodes[at] = nodes[first]
-    n := nodes[sibling]?
-    length := n - 1
-    word_copy_within(edit nodes, first + 1, first, length)?
-    edge := sibling + 10
-    child0 := nodes[edge]?
-    if child0 != 0
-      nodes[child + 15] = child0
-      word_copy_within(edit nodes, edge + 1, edge, n)?
-    nodes[sibling] = length
-    nodes[child] = 5
+  # Rotate the separator down and the adjacent sibling key up.
+  static for (side, back) in [(left, true), (right, false)]
+    fn lend_{side} edit nodes, parent pos child sibling
+      n := nodes[sibling]?
+      at := parent + pos
+      static if back
+        first := nodes[child + 10]?
+        copy_slice(edit nodes, child, child + 1, 4, first)?
+        nodes[child + 1] = nodes[at]
+        nodes[at] = nodes[sibling + n]
+        if first != 0
+          nodes[child + 10] = nodes[sibling + 10 + n]
+      static else
+        nodes[child + 5] = nodes[at + 1]
+        nodes[at + 1] = nodes[sibling + 1]
+        first := nodes[sibling + 10]?
+        if first != 0 then nodes[child + 15] = first
+        copy_slice(edit nodes, sibling + 1, sibling, n - 1, first)?
+      nodes[sibling] = n - 1
+      nodes[child] = 5
 
   # Before descending, make sure the selected child has at least five keys.
   # This allows a leaf removal without propagating an underflow on the return.
-  fn prepare edit nodes, parent pos edit free_node child
+  fn prepare edit nodes, parent pos edit free_node -> addr
     base := parent + 10 + pos
-    child = nodes[base]?
-    if nodes[child] > 4 return
+    child := nodes[base]?
+    if nodes[child] > 4 return child
     if pos != 0
       left := nodes[base - 1]?
       if nodes[left] > 4
         lend_left .. left ?
-        return
-    if pos < nodes[parent]
-      right := nodes[base + 1]?
-      if nodes[right] > 4
-        lend_right .. right ?
-      else
-        invoke merge .. child right free_node ?
+        return child
+      if pos == nodes[parent]
+        merge(edit nodes, parent, pos - 1, left, child, edit free_node)?
+        return left
+    right := nodes[base + 1]?
+    if nodes[right] > 4
+      lend_right .. right ?
     else
-      left := nodes[base - 1]?
-      invoke merge(nodes, parent, pos - 1, left, child, free_node)?
-      child = left
+      merge(.., left: child)?
+    return child
 
   # Extract one extreme entry handle from a subtree with at least five keys.
-  fn extreme edit nodes, start last edit free_node removed
-    node, child := start, 0
-    while nodes[node + 10] != 0
+  fn extreme edit nodes, start last edit free_node -> removed:word
+    node := start
+    while true
       count := nodes[node]?
       select.nz pos last count 0
-      invoke prepare nodes node .. ?
-      node = child
-    tail := nodes[node] - 1
-    select.nz pos last tail 0
-    leaf_erase .. ?
+      # The first key and edge are both at zero. The last key is one
+      # position before the last edge.
+      if nodes[node + 10] == 0 return leaf_erase(.., pos: pos - last)?
+      node = prepare(.., parent: node)?
 
-  fn delete<K,V> edit nodes entries needle, root edit free_node removed
-    node, pos, child, replacement := root, 0, 0, 0
+  fn delete<K,V> edit nodes entries, needle root edit free_node -> slot:word
+    node, pos, hit := root, 0, 0
     while true
-      if !try invoke scan(.., removed)
+      if !try invoke scan(..)
         guard nodes[node + 10] != 0
-        invoke prepare nodes node .. ?
-        node = child
+        node = prepare(.., parent: node)?
         continue
-      if nodes[node + 10] == 0
-        leaf_erase .. ?
-        return
+      if nodes[node + 10] == 0 return leaf_erase(..)?
       at := node + 10 + pos
       left, right := nodes[at], nodes[at + 1]
-      if nodes[left] > 4
-        invoke extreme nodes left 1 free_node replacement ?
-      else if nodes[right] > 4
-        invoke extreme nodes right 0 free_node replacement ?
-      else
-        invoke merge nodes node .. ?
-        node = left
-        continue
-      nodes[node + 1 + pos] = replacement
-      return
+      static for (start, last) in [(left, 1), (right, 0)]
+        if nodes[start] > 4
+          nodes[node + 1 + pos] = extreme(edit nodes, start, last, edit free_node)?
+          return hit
+      invoke merge nodes node .. ?
+      node = left
 
   # A deletion can empty an internal root even when its search misses. Its
   # only child becomes the next root, and the old root rejoins the free list.
@@ -371,32 +336,27 @@ namespace tree
 
 namespace
   arithmetic wrapping
-  pub fn btree_remove_entry<K,V> edit tree, query -> item
-    with edit tree as ..
-      slot := 0
-      if !try invoke tree_delete(nodes, entries, query, .., slot)
-        tree_shrink_root .. ?
-        fail
-      invoke tree_take_slot .. ?
+  pub fn btree_remove_entry<K,V> edit tree(..), query -> item
+    if !try invoke tree_delete(nodes, entries, query, .., slot)
+      tree_shrink_root .. ?
+      fail
+    invoke tree_take_slot .. ?
 
   pub fn btree_remove<K,V> edit tree, query -> value
-    let pair:KeyValue<K,V>, key
-    invoke btree_remove_entry .. pair ?
-    unpack pair ..
+    item := btree_remove_entry(..)?
+    unpack item ..
     drop(key)
 
 namespace btree
   arithmetic wrapping
-  pub fn release_empty<K,V>(take tree) ! tree
-    with move tree as ..
-      slots.release_empty entries ?
-      drop links, nodes
+  pub fn release_empty<K,V>(take tree(..)) ! tree
+    slots.release_empty entries ?
+    drop links, nodes
 
   fn pop_end<K,V> edit tree, last -> item
     with edit tree as ..
       guard entries.len != 0
-      slot := 0
-      invoke tree_extreme nodes root last free_node slot ?
+      slot := tree_extreme(.., start: root)?
       invoke tree_take_slot .. ?
 
 static for (kind, direction) in [(first, 0), (last, 1)]
