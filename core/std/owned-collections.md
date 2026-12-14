@@ -404,8 +404,12 @@ Removal preserves the query and searches once. A miss leaves its outputs vacant.
 
 The default tables use structural keys. A `K:key` can be a word, an owned word array or a record of key fields. Equality examines word values, array lengths and contents, and record fields in declaration order. Independently allocated keys can compare equal. A structural key excludes buffers and indexed storage, including inside a record. The map value type has no key bound. Full-hash collisions require a content comparison. The default deterministic hash is intended for trusted inputs. [Structural key library](structural_keys.vive)
 
-The workers in `std.structural_keys` read their key operands. With two
-`owner` values, `equal_owner(left, right)?` refuses if they differ.
+The workers in [`std.structural_keys`](structural_keys.vive) read their key operands.
+A `u8` or shared `&u8` compares and folds by its unsigned value from 0 to 255.
+The [collection reader](../Vive/Core/Reference/Library/Collection/Octet.lean)
+proves that reading the octet’s bits gives the same word as `u8.to_word`.
+
+With two `owner` values, `equal_owner(left, right)?` refuses if they differ.
 With two `&owner` loans, `equal_ref_owner(a, b, edit same)?` writes
 1 for equal contents or 0 for different contents. Use
 `compare_ref_owner(a, b, edit order)?` for lexicographic order

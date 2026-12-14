@@ -25,46 +25,27 @@ pub fn equal_word(left right)
 pub fn compare_word left right edit order
   value.cmp order left right
 
-fragment WidePair syntax a syntax b place x place y
-  let a b
-  u8.to_word a x
-  u8.to_word b y
-
 pub fn fold_u8 key:u8 edit state
-  let value
-  u8.to_word value key
-  expand FoldWord state value
+  expand FoldWord state key.bits
 
 pub fn equal_u8(left right:u8)
-  expand WidePair a b left right
-  guard a == b
+  guard left.bits == right.bits
 
 pub fn compare_u8 left right:u8 edit order
-  expand WidePair a b left right
+  a:word := left
+  b:word := right
   value.cmp order a b
-
-fragment Read_word syntax value syntax key
-  let value
-  dup value key
-
-fragment Read_u8 syntax value syntax key local byte
-  let byte:u8, value
-  dup byte key
-  u8.to_word value byte
 
 static for T in [word u8]
   pub fn fold_ref_{T}(key:&T, edit state)
-    expand Read_{T} value key
-    expand FoldWord state value
+    expand FoldWord state key.bits
 
   pub fn equal_ref_{T}(left right:&T, edit order)
-    expand Read_{T} a left
-    expand Read_{T} b right
-    order = a == b
+    order = left.bits == right.bits
 
   pub fn compare_ref_{T}(left right:&T, edit order)
-    expand Read_{T} a left
-    expand Read_{T} b right
+    a:word := left
+    b:word := right
     value.cmp order a b
 
 # An owner's length precedes its elements, including for an empty owner.
@@ -109,17 +90,13 @@ pub fn compare_ref_owner(left right:&owner, edit order)
   order = i == right.len
 
 pub fn fold_owner key:owner edit state
-  view := &key
-  fold_ref_owner(view, ..)?
+  fold_ref_owner(&key, ..)?
 
 pub fn equal_owner(left right:owner)
-  a := &left
-  b := &right
+  a b := &left, &right
   same := 0
   equal_ref_owner(a, b, edit same)?
   guard same == 1
 
 pub fn compare_owner left right:owner edit order
-  a := &left
-  b := &right
-  compare_ref_owner(a, b, ..)?
+  compare_ref_owner(&left, &right, ..)?
