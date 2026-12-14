@@ -1885,11 +1885,11 @@ An ordinary call substitutes its actual types into the callee's requirements. Re
 A library can export a generic procedure signature with `pub method` or keep it local with `method`. Its first type parameter selects a nominal policy. In that nominal’s defining module, `bind` can associate a complete tuple of concrete type arguments with an ordinary concrete procedure. The procedure is resolved in that module’s lexical scope, so its author may keep it private. Different modules can use the same private procedure name for their own policies.
 
 ```vive
-pub method compare_by<P,T>(policy:ref<P> left right:ref<T> order?:Ordering) ok = order err =
+pub method compare_by<P,T>(policy:&P previous item:&T order?:Ordering) ok = order err =
 bind compare_by<Ascending,word> rank
 ```
 
-Here `left` and `right` share the type `ref<T>`. The `order` slot starts vacant and holds an `Ordering` on success.
+Here `previous` and `item` share the type `&T`. The `order` slot starts vacant and holds an `Ordering` on success.
 
 When inferring a method call, a type parameter cannot select the
 implementation of a nominal receiver with the same name. A known

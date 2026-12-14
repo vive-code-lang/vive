@@ -1,6 +1,6 @@
 import std.slice_visit_mut (slice_visit_mut_range)
 
-pub method split_mut_separator<P,T>(policy:P item:ref<T> yes?:word) ok = yes err =
+pub method split_mut_separator<P,T>(policy:P item:&T yes?:word) ok = yes err =
 
 pub opaque record MutableSplitEnds
 pub opaque record MutableSplitLimit

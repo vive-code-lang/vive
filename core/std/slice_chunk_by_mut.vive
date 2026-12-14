@@ -1,7 +1,7 @@
 import std.slice_visit_mut (slice_visit_mut_child_range, slice_visit_mut_range)
 import std.iter_steps (IterSteps)
 
-pub method chunk_mut_together<P,T>(policy:P left right:ref<T> together?:word) ok = together err =
+pub method chunk_mut_together<P,T>(policy:P left right:&T together?:word) ok = together err =
 
 pub opaque record MutableGroupBounds first end:word
 pub resource SliceChunkByMut<P,T> data:buffer<T> policy:P bounds:MutableGroupBounds

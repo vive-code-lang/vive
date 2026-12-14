@@ -198,8 +198,8 @@ pub opaque record CachedPlan direction:word permutation:owner
 
 # Compute each key at most once. Callers with a mandatory key can supply a
 # settlement method that consumes it on either ordinary exit.
-pub method cache_key<P,T,K:ord>(policy:ref<P> item:ref<T> key?:K) ok = key err =
-pub method settle_cached_key<P,K:ord>(policy:ref<P> key:K) ok policy err policy
+pub method cache_key<P,T,K:ord>(policy:&P item:&T key?:K) ok = key err =
+pub method settle_cached_key<P,K:ord>(policy:&P key:K) ok policy err policy
 
 namespace
   arithmetic wrapping

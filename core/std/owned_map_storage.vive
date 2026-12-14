@@ -98,7 +98,7 @@ namespace hm
 # On an occupied key the policy borrows the resident value and edits the
 # proposal. Refusal returns the key and current proposal without changing
 # the map. A missing key inserts the proposal directly.
-pub method map_merge_values<P,V>(resident:ref<V> proposal:V) ok = err =
+pub method map_merge_values<P,V>(resident:&V proposal:V) ok = err =
 
 pub fn map_merge<P,K,V> edit map take key value ! key value
   with edit map as ..

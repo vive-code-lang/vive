@@ -17,7 +17,7 @@ pub fn deque_binary_search<T> data, key:&T -> pos found
 
 # The projection owns its policy on each call, so the next probe sees any
 # updates. A mandatory projected key supplies its own settlement binding.
-pub method project_deque_key<P,T,K:ord>(policy:P item:ref<T> key?:K) ok = key err =
+pub method project_deque_key<P,T,K:ord>(policy:P item:&T key?:K) ok = key err =
 pub method settle_deque_key<P,K:ord>(policy:P key:K) ok policy err policy
 
 fn deque_project_order<P,T,K:ord> edit policy, item:&T needle -> key:K, order

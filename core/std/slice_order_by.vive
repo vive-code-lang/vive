@@ -1,6 +1,6 @@
 import std.ordering (Ordering, order_code)
 
-pub method compare_by<P,T>(policy:ref<P> previous item:ref<T> order?:Ordering) ok = order err =
+pub method compare_by<P,T>(policy:&P previous item:&T order?:Ordering) ok = order err =
 
 # Compare adjacent borrowed values. An ordinary refusal leaves sorted vacant.
 pub fn slice_is_sorted_by<P,T>(policy:&P, data:T[]) -> sorted:word
