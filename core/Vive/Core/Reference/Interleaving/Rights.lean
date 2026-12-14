@@ -6,8 +6,6 @@ import Vive.Core.Reference.Interleaving.Objects
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
 
-def editable (d : Proc) (i : Nat) := d.slots[i]?.any (·.ty.isExclusiveView)
-
 def retires (f : CheckedProc) := f.code.toList.filterMap fun
   | .step (.restore _ i ..) .. => some i
   | _ => none
@@ -76,7 +74,8 @@ def tracked (q : CheckedProc) (i : Nat) := editable q.decl i || (retires q).cont
 
 theorem listed (h : tracked q i) : i ∈ protectedSlots q := by
   rcases Bool.or_eq_true_iff.mp h with edit|later
-  · exact List.mem_append.mpr (.inl (Analysis.Indexed.mem_matching.mpr edit))
+  · rw [editable_eq] at edit
+    exact List.mem_append.mpr (.inl (Analysis.Indexed.mem_matching.mpr edit))
   · exact List.mem_append.mpr (.inr (List.contains_iff_mem.mp later))
 
 theorem allowed {pc : Nat} (ok : rights p q) (site : q.code[pc]? = some (.step op y n)) :

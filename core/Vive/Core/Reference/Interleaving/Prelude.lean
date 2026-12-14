@@ -46,7 +46,7 @@ theorem Origin.valid.first (h : Origin.valid o m) : Frames.valid [o] m :=
 def Bounded (o : Frames) (origins : Bounds) (write : Bool) (width : Nat) (v : ByteView) :=
   origins ≠ [] ∧ ∀ pos ∈ origins, ∃ f parent, o[pos.frame]? = some f ∧
     f.slots[pos.slot]! = some (.byteView parent) ∧ ByteOrigin.Within (extent (f.sizes pos.slot) parent) (extent width v) ∧
-    (write = true → editableAt f.decl pos.slot) ∧ pos.coordinate.valid parent.start (extent width v)
+    (write = true → Hosted.editable f.decl pos.slot) ∧ pos.coordinate.valid parent.start (extent width v)
 
 theorem Bounded.advance {step : Coordinate} (h : Bounded o roots w n v)
     (part : ByteOrigin.Within (extent n v) (extent k x)) (at_ : step.valid v.start (extent k x)) :
@@ -233,7 +233,7 @@ instance (x y) : Decidable (Shape.separate x y) := by unfold Shape.separate; spl
 /-- A writer needs permission at every enclosing range. Two captures
     may use separate inputs or disjoint fields of one input. -/
 def Permitted (q : Proc) (row : Shapes) (xs : List Nat) : Prop :=
-  ∀ i ∈ xs, editableAt q i → row[i]!.origin?.isSome = true →
+  ∀ i ∈ xs, Hosted.editable q i → row[i]!.origin?.isSome = true →
     row[i]!.writable = true ∧ ∀ j ∈ xs, i ≠ j → row[i]!.separate row[j]!
 
 instance (q row xs) : Decidable (Permitted q row xs) := by unfold Permitted; infer_instance

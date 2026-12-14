@@ -44,10 +44,10 @@ def fieldRanges (rs : List Record) (row : List WindowFact) (child : CheckedProc)
   else callRanges rs child xs ws i
 
 abbrev Selections (p : Checked) (q : CheckedProc) (pc : Nat) (child : CheckedProc)
-    (xs : List Nat) (ws : List CallWindow) :=
+    (xs : List Nat) (ws : List CallWindow) (facts := WindowFact.rows p q) :=
   let inputs := callRanges p.records child xs ws
   Division (Roots.inputs p.records q) child inputs child inputs false ∨
-    let row := WindowFact.atPC p q pc
+    let row := facts.atPC pc
     let fields := fieldRanges p.records row child xs ws
     Division (Roots.available p.records q row) child fields child fields false
 
@@ -81,23 +81,26 @@ def publishedBy (p : Checked) (at_ : Nat) (accept : CheckedProc → List Nat →
       | _ => false)
   | _ => true
 
-def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site) (l r : CheckedProc) :=
+def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site) (l r : CheckedProc)
+    (facts := WindowFact.rows p q) :=
   decide (Gates (incoming p q) p.records (Roots.inputs p.records q) gate l r) ||
     (pc != 0 && q.code.all (publishedBy p pc (windowGrants p q gate l r))) ||
-    decide (let row := WindowFact.atPC p q pc
+    decide (let row := facts.atPC pc
             Gates (projected p q row) p.records (Roots.available p.records q row) gate l r)
 
-@[inline] def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc) (pc : Nat) : Instr → Bool
+@[inline] def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc)
+    (facts : WindowFact.Rows) (pc : Nat) : Instr → Bool
   | .step (.call name _ xs ws) .. => (p.findProc? name).any fun child =>
       !reaches.contains child.decl.name || (reaches.contains q.decl.name && xs.length == child.decl.args.length && decide (Windows xs ws) &&
-        decide (Selections p q pc child xs ws))
+        decide (Selections p q pc child xs ws facts))
   | .step .joinStart .. => reaches.contains q.decl.name && (Parallel.site q pc).toOption.any fun gate =>
       (p.findProc? gate.left.name).any fun l => (p.findProc? gate.right.name).any fun r =>
-        grantedGate p q pc gate l r
+        grantedGate p q pc gate l r facts
   | _ => true
 
 private def dividedSites (p : Checked) (names : List String) (bodies : List CheckedProc) (reaches : List String) :=
-  bodies.length == names.length && bodies.all fun q => Analysis.Indexed.allArray q.code (partitionSite p reaches q)
+  bodies.length == names.length && bodies.all fun q =>
+    Analysis.Indexed.allArray q.code (partitionSite p reaches q (WindowFact.rows p q))
 
 /-- Only callers that can dispatch workers need to propagate exclusivity.
     The reader independently checks closure on every concrete call edge. -/
@@ -111,7 +114,8 @@ def divideFor (p : Checked) (name : String) (names : List String) : Except Failu
   let reaches ← (callerClosure bodies seeds).mapError fun why => ⟨name,none,why⟩
   if proof : dividedSites p names bodies reaches then return ⟨reaches,proof⟩
   for q in bodies do
-    if let some pc := (List.range q.code.size).find? (fun i => !partitionSite p reaches q i q.code[i]!) then
+    let checkAt := partitionSite p reaches q (WindowFact.rows p q)
+    if let some pc := (List.range q.code.size).find? (fun i => !checkAt i q.code[i]!) then
       let reason := match q.code[pc]! with
         | .step (.call child ..) .. => s!"cannot establish exclusive input windows for '{child}'"
         | _ => "sibling windows lack separate incoming sources"
@@ -121,7 +125,7 @@ def divideFor (p : Checked) (name : String) (names : List String) : Except Failu
 def divide (c : Certificate source p name) := divideFor p name c.frame.names
 
 theorem Partitions.site {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
-    (atPC : q.code[pc]? = some ins) : partitionSite p cert.reaches q pc ins := by
+    (atPC : q.code[pc]? = some ins) : partitionSite p cert.reaches q (WindowFact.rows p q) pc ins := by
   obtain ⟨name,whereAt,resolved⟩ := known
   have member := List.all_eq_true.mp (Bool.and_eq_true_iff.mp cert.closed).2 q
     (List.mem_filterMap.mpr ⟨name,whereAt,resolved⟩)

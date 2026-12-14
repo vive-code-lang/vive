@@ -7,15 +7,35 @@ namespace Vive.Core.Reference.Interleaving.Entry
 
 def window (ws : List CallWindow) (j : Nat) := ws.find? (fun w => w.position == j)
 
-/-- Repeated actuals use the same window separation test as Core. -/
+private structure Request where
+  slot : Nat
+  position : Nat
+  cut : Option CallWindow
+
+private def requests (xs : List Nat) (ws : List CallWindow) : List Request :=
+  xs.mapIdx fun i a => ⟨a,i,window ws i⟩
+
+private theorem requested (i : Fin xs.length) : Request.mk xs[i] i (window ws i) ∈ requests xs ws :=
+  List.mem_mapIdx.mpr ⟨i,i.isLt,rfl⟩
+
+private def Reborrow (caller : Proc) (row : Shapes) (callee : Proc) (args : List Request) : Prop :=
+  ∀ a ∈ args, Hosted.editable callee a.position → Hosted.editable caller a.slot ∧ 0 < strides row a.slot ∧
+    ∀ b ∈ args, a.position ≠ b.position → a.slot = b.slot → windowsApart a.cut b.cut = true
+
+private instance (d row f args) : Decidable (Reborrow d row f args) := by unfold Reborrow; infer_instance
+
+/-- Compare repeated actuals after resolving their preflight cuts once. -/
 def Windowed (caller : Proc) (row : Shapes) (callee : Proc) (xs : List Nat) (ws : List CallWindow) : Prop :=
   (ws.map (·.position)).Nodup ∧ xs.length = callee.args.length ∧
   (∀ w ∈ ws, w.position < xs.length ∧ row[xs[w.position]!]!.origin?.isSome = true ∧
     word row w.start = true ∧ word row w.count = true ∧ w.stride = strides row xs[w.position]!) ∧
-  ∀ i : Fin xs.length, editableAt callee i.val = true → editableAt caller xs[i] = true ∧ 0 < strides row xs[i] ∧
-    ∀ j : Fin xs.length, i.val ≠ j.val → xs[i] = xs[j] → windowsApart (window ws i.val) (window ws j.val) = true
+  Reborrow caller row callee (requests xs ws)
 
 instance (d row f xs ws) : Decidable (Windowed d row f xs ws) := by unfold Windowed; infer_instance
+
+theorem Windowed.editable (ok : Windowed d row f xs ws) (i : Fin xs.length) (write : Hosted.editable f i) :
+    Hosted.editable d xs[i] :=
+  (ok.2.2.2 _ (requested i) write).1
 
 theorem Windowed.units (ok : Windowed d row f xs ws) (j : Fin xs.length)
     (hit : w ∈ ws) (at_ : w.position = j.val) : w.stride = strides row xs[j] := by
@@ -90,7 +110,7 @@ private theorem cut_coordinate (cut : WindowSlice s w parent child) :
   · exact True.intro
 
 private def Shape.atWindow (frame : Nat) (d : Proc) (i : Nat) : Option CallWindow → Shape → Shape
-  | some win, .bytes roots w n => .bytes (⟨frame,i,.start⟩::roots.advance (coordinate win)) (w && editableAt d i) n
+  | some win, .bytes roots w n => .bytes (⟨frame,i,.start⟩::roots.advance (coordinate win)) (w && Hosted.editable d i) n
   | _, other => other
 
 def rebase (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : List CallWindow) : Shapes :=
@@ -214,7 +234,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     rw [show args[c.val]! = _ from vy] at right
     obtain ⟨l,hl,lx⟩ := left.parent
     obtain ⟨k,hk,ry⟩ := right.parent
-    obtain ⟨w,positive,checked⟩ := ok.2.2.2 a edit
+    obtain ⟨w,positive,checked⟩ := ok.2.2.2 _ (requested a) edit
     change covers (extent (strides (rebase o.length row f xs ws) a.val) x) r b at touchedX
     rw [rebase_width a] at touchedX
     change covers (extent (strides (rebase o.length row f xs ws) c.val) y) r b at touchedY
@@ -227,7 +247,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
       rw [same,hk] at hl
       cases hl
       rw [←same] at rightWidth
-      exact lx.apart ry leftWidth rightWidth (checked c ne same) touchedX touchedY
+      exact lx.apart ry leftWidth rightWidth (checked _ (requested c) ne same) touchedX touchedY
     · exact base.2 _ (List.getElem_mem a.isLt) _ (List.getElem_mem c.isLt) l k same w hl hk _ _
         (touchedX.inside (enclosed lx leftWidth))
         (touchedY.inside (enclosed ry rightWidth))

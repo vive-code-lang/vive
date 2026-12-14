@@ -183,10 +183,8 @@ theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].
 theorem grantWidth {row : Row} {i : Nat} (h : row[i]! = .bytes j true n) : widths row i = n := by
   simp [widths,h,Cell.width]
 
-def editableAt (d : Proc) (i : Nat) := d.slots[i]!.ty.isExclusiveView
-
-theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true n) : editableAt q.decl i := by
-  unfold editableAt
+theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true n) : Hosted.editable q.decl i := by
+  simp only [Hosted.editable,Check.slotAt_eq]
   have inside : i < (inputs p q).size := by
     by_cases h : i < (inputs p q).size
     · exact h

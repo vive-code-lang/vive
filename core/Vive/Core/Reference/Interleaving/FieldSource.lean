@@ -406,14 +406,20 @@ private def descend (p : Checked) (ancestors : List String) : Nat → CheckedPro
 
 private def search (p : Checked) (q : CheckedProc) := descend p [] p.procs.length q []
 
-def atPC (p : Checked) (q : CheckedProc) (pc : Nat) := row (solve (search p q) q) pc
+abbrev Rows := Thunk (Option (Array (Option (List WindowFact))))
 
-theorem observed (h : Provider.History p policy grant q start pc s) : Known (atPC p q pc) s :=
+/-- Only resolve local splits if direct incoming loans do not suffice.
+    All dispatches in one procedure can share the resulting table. -/
+def rows (p : Checked) (q : CheckedProc) : Rows := Thunk.mk fun _ => solve (search p q) q
+
+@[inline] def Rows.atPC (table : Rows) (pc : Nat) := row table.get pc
+
+theorem observed (h : Provider.History p policy grant q start pc s) : Known ((rows p q).atPC pc) s :=
   checked (visit (search p q) h)
 
 theorem arms (h : Provider.History p policy grant q start pc s)
     (fork : q.code[pc]? = some (.step .joinStart l no)) (left : q.code[l]? = some (.step op r n)) :
-    Known (atPC p q l) s ∧ Known (atPC p q r) s := by
+    Known ((rows p q).atPC l) s ∧ Known ((rows p q).atPC r) s := by
   refine ⟨observed (.scheduled h fork .gate),checked ((visit (search p q) h).next ?_)⟩
   intro row known
   exact ⟨row,List.mem_append_left _ (by simp [captures,fork,left]),known⟩

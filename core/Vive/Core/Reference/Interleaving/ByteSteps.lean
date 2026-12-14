@@ -183,8 +183,8 @@ theorem protectedCall (edits : Confined (Provider.writes q.decl args) m after) :
   have room := (List.getElem?_eq_some_iff.mp formal).1
   have kind : q.decl.slots[j]? = some slot := by
     simp only [Proc.slots,List.getElem?_append,if_pos room,formal]
-  have mutable : editable q.decl j := by simp [editable,kind,edit,Ty.isExclusiveView]
-  have byte : width rs q.decl j = 1 := by simp [width,kind,edit]
+  have mutable : editable q.decl j := by simp [editable_eq,kind,edit,Ty.isExclusiveView]
+  have byte : width rs q.decl j = 1 := by simp [width,Check.slotAt_eq,kind,edit]
   exact outside ⟨j,b,mutable,read,by rwa [byte,ByteView.extent_one]⟩
 
 theorem Watch.provider {p : Checked} {k : Watch p.records} {r : Request p a} (receipt : Receipt driver r m host out next)

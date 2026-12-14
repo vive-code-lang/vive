@@ -85,8 +85,8 @@ private theorem IncomingSlots.supplies (inputs : IncomingSlots p q t) (same : Sa
   rw [CallInventory.value_eq_join,same i held,←CallInventory.value_eq_join] at value
   exact ⟨v,v,value,rfl,touch,_,True.intro,touch⟩
 
-private theorem suppliesFields (facts : Known (WindowFact.atPC p q pc) s) :
-    (field? (WindowFact.atPC p q pc)).supplies s s := by
+private theorem suppliesFields (facts : Known row s) :
+    (field? row).supplies s s := by
   intro slot n src chosen v region pos seen touch
   obtain ⟨col,hit,rfl⟩ := Option.map_eq_some.mp chosen
   obtain ⟨parent,has,part,loc⟩ := Column.picked facts hit v seen
@@ -99,9 +99,9 @@ private theorem Carrier.supplies.orElse (a : Carrier.supplies lhs s t) (b : Carr
   · exact b slot n _ (by simpa [hit] using chosen)
   · exact a slot n _ (by simpa [hit] using chosen)
 
-private theorem receivedFields (facts : Known (WindowFact.atPC p q pc) s)
+private theorem receivedFields (facts : Known row s)
     (windowed : Windows xs ws) (prep : prepareCall s xs ws = .ok (some (args,parents))) :
-    Received (fieldRanges rs (WindowFact.atPC p q pc) f xs ws) rs f s args := by
+    Received (fieldRanges rs row f xs ws) rs f s args := by
   refine ⟨prepare_size prep,?_⟩
   intro i src chosen x region pos value touch
   have plain : callRanges rs f xs ws i = some src → src.hit s region pos :=
@@ -109,7 +109,7 @@ private theorem receivedFields (facts : Known (WindowFact.atPC p q pc) s)
   dsimp only [fieldRanges] at chosen
   split at chosen
   · rename_i stride
-    cases hit : field? (WindowFact.atPC p q pc) xs[i] (width rs f.decl i) with
+    cases hit : field? row xs[i] (width rs f.decl i) with
     | none => rw [hit] at chosen; exact plain chosen
     | some field =>
       simp only [hit] at chosen
@@ -162,7 +162,7 @@ private theorem Partitions.link {pc : Nat} (cert : Partitions p names) (known : 
     Bool.not_true,Bool.false_or,Bool.and_eq_true,List.contains_iff_mem,beq_iff_eq,decide_eq_true_eq,and_assoc] using h
 
 theorem Partitions.transfer {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
-    (facts : Known (WindowFact.atPC p q pc) s)
+    (facts : Known ((WindowFact.rows p q).atPC pc) s)
     (allowed : cert.requires q s) (atPC : q.code[pc]? = some (.step (.call name ts xs ws) yes no))
     (target : p.findProc? name = some child) (prepared : prepareCall s xs ws = .ok (some (actual,parents))) :
     cert.requires child actual := by
@@ -214,7 +214,7 @@ private theorem liveDescriptor (typed : Composition.Inputs rs q.decl args)
     (edit : editable q.decl i) (value : args[i]! = some (.byteView u)) : Schedule.descriptor q i := by
   have bound := typed.arity ▸ Ownership.inFrame value
   have type : q.decl.args[i].ty.isExclusiveView := by
-    simpa [editable,Proc.slots,List.getElem?_append,bound] using edit
+    simpa [editable_eq,Proc.slots,List.getElem?_append,bound] using edit
   have live := typed.present i _ (getElem?_pos q.decl.args i bound)
   rw [←CallInventory.value_eq_join,value] at live
   simp only [Schedule.descriptor,getElem?_pos q.decl.args i bound,Option.any_some,←live,Option.isSome_some,Bool.true_and]

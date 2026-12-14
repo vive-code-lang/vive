@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.Check.SlotNames
 import Vive.Core.Reference.FrameOccupancy.Layout
 import Vive.Core.ReferenceFacts
 
@@ -9,9 +9,15 @@ namespace Vive.Core.Reference.Interleaving
 def objectWidth (rs : List Record) (t : Ty) :=
   ((ObjectShape.ofType rs t).toOption.map (·.layout.size)).getD 0
 
+def Hosted.editable (d : Proc) (i : Nat) := (Check.slotAt d i).ty.isExclusiveView
+
+theorem Hosted.editable_eq (d : Proc) (i : Nat) : editable d i = d.slots[i]?.any (·.ty.isExclusiveView) := by
+  rw [editable,Check.slotAt_eq,getElem!_def]
+  cases d.slots[i]? <;> rfl
+
 /-- A typed view counts objects. All other descriptors count bytes. -/
 def Hosted.width (rs : List Record) (d : Proc) (i : Nat) : Nat :=
-  match d.slots[i]!.ty with
+  match (Check.slotAt d i).ty with
   | .view _ t => objectWidth rs t
   | _ => 1
 

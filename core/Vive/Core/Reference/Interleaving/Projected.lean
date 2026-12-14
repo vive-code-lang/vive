@@ -9,7 +9,7 @@ open Entry
 open Scheduler (Activation Task World)
 
 def authorized (o : Origin) : Addresses :=
-  fun r i => ∃ (pos : Nat) (v : ByteView), editableAt o.decl pos ∧
+  fun r i => ∃ (pos : Nat) (v : ByteView), Hosted.editable o.decl pos ∧
     o.slots[pos]! = some (.byteView v) ∧ covers (extent (o.sizes pos) v) r i
 
 theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,parents)))
@@ -23,7 +23,7 @@ theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,pare
   have sized : width = strides row xs[j] := by
     rw [←grantWidth right,input.widths]
     exact rebase_width ⟨j,bound⟩
-  obtain ⟨edit,_,_⟩ := windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)
+  have edit := windows.editable ⟨j,bound⟩ (inputs_mutable right)
   obtain ⟨parent,atSlot,part⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen (n := max 1 width)
     (fun _ hit pos => Nat.le_trans (Nat.le_of_eq ((windows.units ⟨j,bound⟩ hit pos).trans sized.symm))
       (Nat.le_max_right 1 width))

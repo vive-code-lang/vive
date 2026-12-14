@@ -14,7 +14,7 @@ structure Arm (p : Checked) (arm : Parallel.Arm) where
 def Arm.captures (c : Arm p arm) (caller : Proc) : Prop :=
   arm.slots.length = c.proc.decl.args.length ∧
   ∀ i : Fin arm.slots.length, arm.slots[i] < caller.slots.length ∧
-    (editableAt c.proc.decl i.val → editableAt caller arm.slots[i])
+    (Hosted.editable c.proc.decl i.val → Hosted.editable caller arm.slots[i])
 
 instance (c : Arm p arm) (d : Proc) : Decidable (c.captures d) := by unfold Arm.captures; infer_instance
 

@@ -21,7 +21,7 @@ private theorem gather_origin (seen : (gather s arm)[j]! = some x) :
 /-- Distinct live caller views cannot share a byte when one has exclusive
     access. Regions themselves can be shared. -/
 def ExclusivePair (sizes : Widths) (d : Proc) (s : Slots) (i j : Nat) : Prop :=
-  ∀ x y, i ≠ j → editableAt d i →
+  ∀ x y, i ≠ j → Hosted.editable d i →
     s[i]! = some (.byteView x) → s[j]! = some (.byteView y) →
     ∀ r pos, covers (extent (sizes i) x) r pos → ¬covers (extent (sizes j) y) r pos
 

@@ -29,7 +29,7 @@ theorem stride_one [Measure] (normal : ordinary q.decl.slots[i]!) : stride p q i
   unfold stride
   split
   · rename_i counted
-    unfold Hosted.width
+    simp only [Hosted.width,Check.slotAt_eq]
     split
     · rename_i _ _ ty
       simp only [ordinary, ty, Ty.isTypedView, counted] at normal
