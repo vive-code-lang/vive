@@ -2,6 +2,12 @@
 
 `vector_dedup<T:key>` preserves the first original element of each consecutive equal run. A later equal element separated by another key is retained. It alternates two shared loans while scanning the distinct prefix. If every adjacent pair differs, the original vector stays in place. At the first equal pair it starts compaction at that pair's left element, keeps the first original in each run and drops later equals. It retains the original allocation and uses constant extra storage.
 
+The [typed trace](trace.vive) builds a vector from input bytes, then
+calls `vector_dedup(edit vec)?`. The [workload](workload.vive) defines
+one `Runs` family for the word and owner clients. The owner client
+allocates a fresh payload for each input and reads both words of every
+survivor before releasing it.
+
 The native tests cover all ternary inputs through length seven, longer runs, nonadjacent duplicates, alternating words and mixed runs. Equal-content owners receive independent allocations. The oracle verifies the retained physical addresses in order, every discarded pointer exactly once, and zero extra allocations. Refused construction exercises every allocation boundary. Selected traces also run through the reference interpreter.
 
 ```sh

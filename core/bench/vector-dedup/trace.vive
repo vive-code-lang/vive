@@ -1,67 +1,23 @@
 import std.dedup (vector_dedup)
-import std.owned_vector (Vector)
+arithmetic wrapping
 
-pub proc dedup_owners(input:bytes, result?:word) ok input result err input
-  locals vec:Vector<owner> data:owner rank:word tail:word i:word n:word h:word
-  bytes.len n input
-  buffer.init vec n else refused
-  set i 0
-fill:
-  lt i n else compact
-  bytes.load rank input i else bad
-  xor tail rank 90
-  owner.from data rank tail else bad
-  buffer.put vec data else held
-  add i i 1
-  jump fill
-compact:
-  call vector_dedup<owner> vec else bad
-  buffer.len h vec
-drain:
-  buffer.take vec data else done
-  owner.load rank data 0 else held
-  mul h h 33
-  add h h rank
-  drop data
-  jump drain
-done:
-  set result h
-  drop vec
-  return ok
-held:
-  drop data
-bad:
-  drop vec
-refused:
-  return err
-end
-
-pub proc dedup_words(input:bytes, result?:word) ok input result err input
-  locals vec:Vector<word> rank:word i:word n:word h:word
-  bytes.len n input
-  buffer.init vec n else refused
-  set i 0
-fill:
-  lt i n else compact
-  bytes.load rank input i else bad
-  buffer.put vec rank else bad
-  add i i 1
-  jump fill
-compact:
-  call vector_dedup<word> vec else bad
-  buffer.len h vec
-drain:
-  buffer.take vec rank else done
-  mul h h 33
-  add h h rank
-  drop rank
-  jump drain
-done:
-  set result h
-  drop vec
-  return ok
-bad:
-  drop vec
-refused:
-  return err
-end
+# Equal ranks receive separate allocations in the owner case.
+static for kind T owns in [(words, word, false), (owners, owner, true)]
+  pub fn dedup_{kind}(input:bytes) -> result:word
+    using vec := buffer.init<T>(input.len)?
+    for rank in input
+      static if owns
+        using on fail item := owner.from(rank, rank ^ 90)?
+        buffer.put(vec, item)?
+      static else
+        buffer.put(vec, rank)?
+    vector_dedup(edit vec)?
+    h := vec.len
+    let item:T
+    while try buffer.take(vec, item)
+      using item
+      static if owns
+        h = h * 33 + item[0]
+      static else
+        h = h * 33 + item
+    return h

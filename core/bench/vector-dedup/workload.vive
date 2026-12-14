@@ -1,19 +1,29 @@
-pub proc dedup_rank(i:word, mode:word, rank?:word) ok = rank err =
-  eq mode 0 -> distinct runs
-distinct:
-  set rank i
-  return ok
-runs:
-  eq mode 1 -> groups other
-groups:
-  shr rank i 3
-  return ok
-other:
-  eq mode 2 -> equal alternating
-equal:
-  set rank 0
-  return ok
-alternating:
-  and rank i 1
-  return ok
-end
+import std.dedup (vector_dedup)
+
+pub fn dedup_rank(i mode:word) -> rank:word
+  if mode == 0 return i
+  if mode == 1 return i >> 3
+  if mode == 2 return 0
+  return i & 1
+
+pub family Runs kind T owns
+  arithmetic wrapping
+  pub fn dedup_{kind}_run(n mode:word) -> result:word
+    using vec := buffer.init<T>(n)?
+    for i in ..n
+      rank := dedup_rank(i, mode)
+      static if owns
+        using on fail item := owner.from(rank, rank ^ 90)?
+        buffer.put(vec, item)?
+      static else
+        buffer.put(vec, rank)?
+    vector_dedup(edit vec)?
+    h := vec.len
+    let item:T
+    while try buffer.take(vec, item)
+      using item
+      static if owns
+        h = (h * 33 + item[0]) * 33 + item[1]
+      static else
+        h = h * 33 + item
+    return h
