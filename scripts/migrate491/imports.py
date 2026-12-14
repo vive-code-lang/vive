@@ -230,15 +230,6 @@ def qualify(src, path, member, names):
     return src.qualifiers[key] + "." + member
 
 
-def _code_type(src, path, name):
-    """Find the nominal declaration behind a file or package selection."""
-    candidates = [path, *(p for p, (unit, _) in src.dependency_routes.get(name, {}).items() if unit == path)]
-    for origin in candidates:
-        if provider := src.files.get(Path(origin)):
-            if declaration := provider.bindings["codeTypes"].get(name):
-                return declaration
-
-
 def _local_types(src):
     """Select the type behind a local code name only if read or reexported."""
     info = src.bindings
@@ -342,22 +333,20 @@ def rewrite(src):
         path = provider(name, origin)
         selected[path].add(spelling(path, name, alias))
 
-    shared = info["codeTypes"]
+    tags = info["variantTags"]
     ordinals, types = defaultdict(dict), defaultdict(dict)
 
     def select(path, target, name):
         if name in src.type_aliases and name != target:
             src.selected_types[name] = target
-        declaration = shared.get(target)
-        if declaration and declaration[1] is not None and name not in own:
-            _, members, hidden = declaration
+        if target in tags and name not in own:
+            members, hidden = tags[target]
             split = any(p != path and target in group for p, group in exports.items())
             if split or hidden and _reads_catalog(src, name):
                 ordinals[path][name] = members
         else:
-            split = name in own or target in src.hidden_catalogs
-        if split and (issuer := declaration or _code_type(src, path, target)):
-            head = issuer[0]
+            split = name in own or src.hidden_catalogs.get(target, path) != path
+        if split and (head := info["typeHeads"].get(target)):
             types[path][name] = name + head.removeprefix(target), head
             if prefix := getattr(src, "private_prefix", ""):
                 src.dependency_names[name] = prefix + name
@@ -412,7 +401,7 @@ def rewrite(src):
             target = collections.renamed(src, path, name) + opening + args
             references.append((plan, role, target, path))
     # An opaque selection can hide the tags even on a public import.
-    for name in sorted(needed - (published - shared.keys()) - bindings.keys()):
+    for name in sorted(needed - (published - tags.keys()) - bindings.keys()):
         if src.collection_locals.get(name) in needed:
             continue  # The selected worker already has its own import.
         if path := provider(name):

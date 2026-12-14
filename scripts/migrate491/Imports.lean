@@ -197,15 +197,19 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let collection (owns : Surface.Frame.Codes → Bool) :=
     let found := fun file => owns (files.preparedFrames.getD file {}).scope.codes
     direct.find? found <|> (exports.names.find? fun (file,_) => paths.contains file && found file).map Prod.fst
-  -- A catalog and a nominal type may share a spelling. Only variants supply their own tags.
-  let codeTypes := (used.insertMany frame.scope.codes.direct.keys).toList.filterMap fun name => do
+  -- The type issuer need not own the identically spelled code family.
+  let symbols := (used.insertMany frame.scope.codes.direct.keys).toList
+  let typeHeads := symbols.filterMap fun name => do
+    let site ← (env.calls.typeOrigins.getD name []).head?
+    let (_,_, _ :: head :: _) := Source.recordModifiers site.words | none
+    return (name,toJson head)
+  let variantTags := symbols.filterMap fun name => do
     let group ← env.codes.group? name
     let file ← collection (·.direct.contains group.family)
     let scope := (files.preparedFrames.getD file {}).scope
     let site ← (scope.calls.typeOrigins.getD group.family []).head?
-    let (_,_, kind :: head :: _) := Source.recordModifiers site.words | none
-    let tags := if kind == "variant" then toJson (group.members.map Prod.fst) else Json.null
-    return (name,Json.arr #[toJson head,tags,toJson (site.words.head? == some "private")])
+    guard ((Source.recordModifiers site.words).2.2.head? == some "variant")
+    return (name,toJson (group.members.map Prod.fst,site.words.head? == some "private"))
   let catalog? := fun (target : String) => Id.run do
     if let some group := env.codes.group? target then
       let owner := collection (·.direct.contains group.family) <|>
@@ -248,7 +252,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
-    ("codeTypes",Json.mkObj codeTypes), ("localTypes",toJson localTypes),
+    ("variantTags",Json.mkObj variantTags), ("localTypes",toJson localTypes), ("typeHeads",Json.mkObj typeHeads),
     ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
     ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]
   return (report,linked.isEmpty)

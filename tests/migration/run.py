@@ -189,8 +189,10 @@ def packages(work, draft, vive):
                                   "fn size():word\n  report := Report(0, count<word>()?)\n  return report.last\n"
                                   "proc tag in src:bytes v?:word ok = v err =\n"
                                   "  bytes.read v src Header.tag ?\n  add v v Header.extent\n  return ok\nend\n"
+                                  "codes Option = None=7 Some\n"
                                   "fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
                                   "fn main():word\n"
+                                  "  guard Option::Some == 8\n"
                                   "  guard read_sample()? == 4\n"
                                   '  n := ascii_decimal("36", ceiling()?)?\n'
                                   "  invoke bump n y ?\n"

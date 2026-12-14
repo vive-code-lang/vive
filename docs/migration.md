@@ -201,6 +201,9 @@ The same rule applies to shortened type names. If `types Port: *`
 selects `PortA` as `A` and the caller declares `codes A = Ready=5 Idle`,
 migration writes `type A<T> = ports.PortA<T>`. The parameter
 `p:&A<word>` keeps the imported type, and `A::Ready` still means 5.
+For a standard import such as `std.option`, a local code family
+named `Option` keeps its assigned values alongside
+`type Option<T> = option.Option<T>`.
 
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a

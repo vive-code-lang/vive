@@ -166,8 +166,7 @@ def bind_catalogs(files, manifests):
         file = str(path)
         for name in dict(src.bindings["exports"]).get(file, ()):
             if src.bindings["syntax"].get(name) == [file, name]:
-                declaration = src.bindings["codeTypes"].get(name)
-                group = variants if declaration and declaration[1] is not None else codes
+                group = variants if name in src.bindings["variantTags"] else codes
                 group[src.manifest, name] = file
     pairs = {(p, n): codes[m, n] for (m, n), p in variants.items() if (m, n) in codes}
     for src in files.values():
@@ -238,7 +237,7 @@ def _export_roots(manifest, groups, files, pairs, prefix=""):
         src = files[Path(path)]
         if src.module_prefix == prefix:
             src.dependency_names[name] = src.private_prefix + name
-        aliases[path, name] = src.bindings["codeTypes"][name][0]
+        aliases[path, name] = src.bindings["typeHeads"][name]
 
     # Export common names once. Group the rest by the features that
     # publish them, preserving the original issuer of each name.
