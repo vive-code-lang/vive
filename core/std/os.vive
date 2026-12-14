@@ -195,13 +195,11 @@ namespace os
     return stop + 1
 
   fn argument_count args:bytes -> count
-    let last total:word
-    total, last = 0, 0
+    if args.len == 0 return 0
+    guard args[args.len - 1] == 0
+    total := 0
     for byte in args
-      last = byte
-      if byte == 0
-        total +%= 1
-    guard last == 0
+      total +%= (byte == 0)
     return total
 
   pub fn spawn path args:bytes -> child ! error
