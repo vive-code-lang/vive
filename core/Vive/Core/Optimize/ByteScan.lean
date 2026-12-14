@@ -12,6 +12,7 @@ structure Source where
   limit : Arg
   strict : Bool
   finish : Nat
+  body : Nat
   load : Nat
   view : Nat
   readOnly : Bool
@@ -24,12 +25,12 @@ def Source.read? (p : CheckedProc) (head : Nat) : Option Source := do
     | some (.step (.cmp .lt (.reg i) limit) yes no) => some (i,limit,true,yes,no)
     | some (.step (.cmp .eq (.reg i) limit) yes no) => some (i,limit,false,no,yes)
     | _ => none
-  let read ← p.followJumps? read
-  let .step (.byteLoad value view (.reg index) .u8) next short ← p.code[read]? | none
+  let load ← p.followJumps? read
+  let .step (.byteLoad value view (.reg index) .u8) next short ← p.code[load]? | none
   guard (index == cursor && value != cursor && limit != .reg cursor && limit != .reg value)
   let slot ← p.decl.slots[view]?
   guard slot.ty.isByteView
-  return ⟨head,cursor,limit,strict,finish,read,view,slot.ty.byteCarrier == .bytes,value,next,short⟩
+  return ⟨head,cursor,limit,strict,finish,read,load,view,slot.ty.byteCarrier == .bytes,value,next,short⟩
 
 def bump? (p : CheckedProc) (cursor pc : Nat) : Option Nat := do
   let .step (.bin .add dst (.reg src) (.lit 1)) next _ ← p.code[pc]? | none

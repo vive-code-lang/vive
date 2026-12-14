@@ -70,6 +70,6 @@ theorem find_eq (live : Lanes.Readable a heap) :
     Query.find q key a heap i (space i end_ a) = Query.scan q key a heap i (space i end_ a) := by
   cases q with
   | needle => exact library live guarded
-  | while_ _ => rfl
+  | while_ _ | repeated _ => rfl
 
 end ViveProofs.Renderer.Views.Seeking

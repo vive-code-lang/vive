@@ -266,14 +266,28 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
 #ifdef VV_LITTLE_WORD
 #define VV_FIRST_NONZERO_BYTE(bits) (vv_ctz64(VV_LITTLE_WORD(64, (bits))) / 8)
 
-/* Convert the first differing bit to its byte offset in memory order. */
+/* The fill pads short reads. Check both words in memory order. */
 static inline bool vv_byte_word_mismatch(const uint8_t *data, uint64_t pos, size_t width,
                                         uint64_t fill, uint64_t *at) {
-    uint64_t word = fill;
-    (memcpy)(&word, data + pos, width);
-    if (word == fill) return false;
-    *at = pos + VV_FIRST_NONZERO_BYTE(word ^ fill);
-    return true;
+    uint64_t words[2] = {fill, fill};
+    (memcpy)(words, data + pos, width);
+    for (unsigned i = 0; i < 2; ++i) {
+        uint64_t diff = words[i] ^ fill;
+        if (diff) {
+            *at = pos + 8 * i + VV_FIRST_NONZERO_BYTE(diff);
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The first byte already matches. The last chunk can overlap a matched prefix. */
+static inline bool vv_byte_run_mismatch(const uint8_t *data, uint64_t n, size_t width,
+                                       uint64_t fill, uint64_t *at) {
+    uint64_t last = n - width;
+    for (uint64_t pos = 1; pos < last; pos += width)
+        if (vv_byte_word_mismatch(data, pos, width, fill, at)) return true;
+    return vv_byte_word_mismatch(data, last, width, fill, at);
 }
 #endif
 
@@ -285,23 +299,10 @@ static inline bool vv_byte_mismatch(const uint8_t *data, uint64_t n, uint64_t va
     }
 #ifdef VV_LITTLE_WORD
     const uint64_t fill = value * UINT64_C(0x0101010101010101);
-    if (n < 8) {
-        if (n < 4) return n >= 2 && vv_byte_word_mismatch(data, n - 2, 2, fill, at);
-        if (n <= 5) return vv_byte_word_mismatch(data, n - 4, 4, fill, at);
-        return vv_byte_word_mismatch(data, 0, 4, fill, at) ||
-               vv_byte_word_mismatch(data, n - 4, 4, fill, at);
-    }
-    uint64_t pos = 1;
-    while (n - pos >= 16) {
-        if (vv_byte_word_mismatch(data, pos, 8, fill, at) ||
-            vv_byte_word_mismatch(data, pos + 8, 8, fill, at)) return true;
-        pos += 16;
-    }
-    /* Any leading bytes of the final overlapping word already match. */
-    if (n == pos) return false;
-    uint64_t last = n - 8;
-    if (pos < last && vv_byte_word_mismatch(data, pos, 8, fill, at)) return true;
-    return vv_byte_word_mismatch(data, last, 8, fill, at);
+    if (n >= 16) return vv_byte_run_mismatch(data, n, 16, fill, at);
+    if (n >= 8) return vv_byte_run_mismatch(data, n, 8, fill, at);
+    if (n >= 4) return vv_byte_run_mismatch(data, n, 4, fill, at);
+    return n >= 2 && vv_byte_run_mismatch(data, n, 2, fill, at);
 #else
     for (uint64_t pos = 1; pos < n; ++pos) {
         if (data[pos] != value) {

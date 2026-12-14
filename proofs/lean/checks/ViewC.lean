@@ -189,6 +189,19 @@ run_cmd
     throwError "accepted a search reaching past the view"
 
 run_cmd
+  let src ← Vive.Compiler.load "../../core/std/byte_search.vive"
+  let name := "byte_trim_start"
+  let (p,_) ← IO.ofExcept (src.prepareRoots name)
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p name src (some true))
+  let some (miss,done_) := hot.image.all.findSome? (fun f => f.worker.blocks.findSome? fun
+    | (_, .seeking scan) => scan.query.exit?.map (·,scan.no)
+    | _ => none) | throwError "missing first-difference exit in the repeated-byte search"
+  let unit := hot.product.unit
+  let wrong := unit.definitions.map (·.replace s!"data[n]; goto {miss};" s!"data[n]; goto {done_};")
+  if (Native.ViewC.Group.readGroup hot.graph name hot.header.wrapper.target {unit with definitions := wrong}).isOk then
+    throwError "accepted the exhausted-range exit at the first differing byte"
+
+run_cmd
   -- A destination ahead of its source can read bytes from prior
   -- writes, so changing the helper's direction changes the result.
   let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn copy(edit data:mutbytes, src n:word) -> last:word

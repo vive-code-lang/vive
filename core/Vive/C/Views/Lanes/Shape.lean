@@ -43,7 +43,7 @@ structure Layout (w : Worker) (p : Plan) where
 structure Shape (w : Worker) (p : Plan) extends Layout w p where
   budget : ∀ b ∈ p.batches, p.method.fits b
   defined : p.defined
-  steps : Path w p (chooses p) p.fallback .enter (cost w p)
+  steps : Path w p (chooses p) (p.fallback,.advanced) p.fallback .enter (cost w p)
 
 def shape (w : Worker) (p : Plan) : Option (Shape w p) := do
   let r := Fields.mk (← view? w.vars p.range.source) (← word? w.vars p.range.cursor) (← word? w.vars p.last)

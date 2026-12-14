@@ -26,10 +26,10 @@ private theorem advanced (action : C.Views.Lanes.Action p select state b next lb
 abbrev Tour (get : Program.Resolver) (w : Worker) (ks : List Program.Saved) (heap : Heap) (p : Plan) (n : Nat) (s t : Slots) :=
   Passage get Packed.portable n (.go w ⟨p.fallback,s,heap⟩ ks) (.go w ⟨p.fallback,t,heap⟩ ks)
 
-theorem path {k : Layout w p} (h : At k s a i end_) (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x)
-    (ok : Chosen k s i x select) (chain : C.Views.Lanes.Path w p select loc status n) :
+theorem path {k : Layout w p} {finish : String × Phase} (h : At k s a i end_) (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x)
+    (ok : Chosen k s i x select) (chain : C.Views.Lanes.Path w p select finish loc status n) :
     Passage get Packed.portable n (.go w ⟨loc,frame k s i x status,heap⟩ ks)
-      (.go w ⟨p.fallback,publish k s x x.toUInt64 (i+1),heap⟩ ks) := by
+      (.go w ⟨finish.1,frame k s i x finish.2,heap⟩ ks) := by
   induction chain with
   | done => exact .done
   | more hit op _ ih =>
@@ -37,7 +37,7 @@ theorem path {k : Layout w p} (h : At k s a i end_) (span : i < end_) (fit : i <
     rw [advanced op hit (move h span fit read ok op)]
     exact ih
 
-theorem opens (rows : C.Views.Lanes.Path w p select l .enter n) :
+theorem opens (rows : C.Views.Lanes.Path w p select (dst,.advanced) l .enter n) :
     advance get w ⟨l,s,heap⟩ ks = Program.ordinary get w ⟨l,s,heap⟩ ks := by
   cases rows with
   | more hit op _ => rw [advance,hit]; cases op <;> rfl

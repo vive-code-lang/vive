@@ -190,12 +190,29 @@ def charge (frame : Frame) (result : Next) (cost : Nat) : Nat → Next
   | 0 => result
   | n+1 => pause frame (charge frame result cost n) cost
 
+/-- The repeat helper takes its mismatch edge after the matching prefix.
+    On exhaustion the physical worker resumes its ordinary bounds test. -/
+def finishSeeking (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : Seeking.Plan) : Next :=
+  match p.query.exit? with
+  | none => ordinary find w f ks host
+  | some miss =>
+    let s := f.slots
+    let read := lookup w.vars s
+    match getView w.vars s p.view, value read (Lanes.word p.cursor), value read p.limit.expr with
+    | some d, some i, some bound =>
+      if i < bound ∧ i < d.len then
+        match (d.load? f.heap i).bind (fun x => putWord w.vars s p.last x.toUInt64) with
+        | some t => delay w {f with label := miss,slots := t} ks (Seeking.finalCost w p miss - 1)
+        | none => .undefined
+      else ordinary find w f ks host
+    | _,_,_ => .undefined
+
 def openSeeking (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : Seeking.Plan) :=
   match p.capture w.vars f.slots f.heap with
   | none => Next.undefined
   | some (n,s) =>
     let final := {f with label := p.direct,slots := s}
-    charge final (ordinary find w final ks host) (Seeking.cost w p) n
+    charge final (finishSeeking find w final ks host p) (Seeking.cost w p) n
 
 def openSpanCopy (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : SpanCopy.Plan) :=
   match p.capture w.vars f.slots with

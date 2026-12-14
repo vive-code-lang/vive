@@ -76,22 +76,22 @@ private def transition (p : Plan) (select : Choice) [∀ k e dir, Decidable (sel
     if ok : dst = p.range.cursor ∧ p.range.advances value then some ⟨(.advanced,l),ok.1.symm ▸ .step ok.2⟩ else none
   | _,_ => none
 
-inductive Path (w : Worker) (p : Plan) (select : Choice) : String → Phase → Nat → Prop where
-  | done : Path w p select p.fallback .advanced 0
-  | more (found : w.fetch l = some b) (step : Action p select k b k' next) (tail : Path w p select next k' n) : Path w p select l k (n+1)
+inductive Path (w : Worker) (p : Plan) (select : Choice) (finish : String × Phase) : String → Phase → Nat → Prop where
+  | done : Path w p select finish finish.1 finish.2 0
+  | more (found : w.fetch l = some b) (step : Action p select k b k' next) (tail : Path w p select finish next k' n) : Path w p select finish l k (n+1)
 
 def path (w : Worker) (p : Plan) (select : Choice) [∀ k e dir, Decidable (select k e dir)]
-    (label : String) (k : Phase) (fuel : Nat) : Option {n // Path w p select label k n} :=
-  if stop : label = p.fallback ∧ k = .advanced then some ⟨0,stop.1.symm ▸ stop.2.symm ▸ .done⟩ else
+    (finish : String × Phase) (label : String) (k : Phase) (fuel : Nat) : Option {n // Path w p select finish label k n} :=
+  if stop : label = finish.1 ∧ k = finish.2 then some ⟨0,stop.1.symm ▸ stop.2.symm ▸ .done⟩ else
   match fuel with
   | 0 => none
   | n+1 => do
     let ⟨b,found⟩ ← (w.fetch label).attach
     let step ← transition p select k b
-    let tail ← path w p select step.val.2 step.val.1 n
+    let tail ← path w p select finish step.val.2 step.val.1 n
     return ⟨tail.val+1,.more found step.property tail.property⟩
 
-def cycle (w : Worker) (p : Plan) := path w p (chooses p) p.fallback .enter w.blocks.length
+def cycle (w : Worker) (p : Plan) := path w p (chooses p) (p.fallback,.advanced) p.fallback .enter w.blocks.length
 
 def cost (w : Worker) (p : Plan) := ((cycle w p).map Subtype.val).getD 0
 

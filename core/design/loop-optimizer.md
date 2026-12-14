@@ -258,6 +258,18 @@ a packed mask tests each byte. The [byte search library](../std/byte_search.vive
 uses this for `byte_trim_start`. Sparse storage looks for a nonzero
 occupancy byte, starting at an absolute index. Both searches use
 the first differing bit in memory order to locate the byte.
+
+The [rendered search proof](../../proofs/lean/ViveProofs/Renderer/Views/Group/Seeking.lean)
+replays scalar labels for each skipped byte and for the direct mismatch
+exit. Run `./dev coverage std.byte_search byte_trim_start` from the
+checkout root to see both profiles. The
+[word proof](../../proofs/lean/ViveProofs/Renderer/Views/Seeking/Repeated.lean)
+shows that counting low zero bits in the normalized XOR locates the
+first differing byte, including on short loads padded with the key.
+The helper scans chunks of up to two words. Its final chunk can
+overlap bytes that already matched. The speed profile trusts this C
+traversal to stay within the fitted span and report its first mismatch.
+
 When a mismatch stays in the loop, another test can still accept it.
 For example, after a space test, a whitespace scan can accept a tab.
 In that case the compiler keeps the original predicate traversal.

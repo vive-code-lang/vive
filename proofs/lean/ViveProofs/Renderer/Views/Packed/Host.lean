@@ -79,7 +79,9 @@ theorem inside (w f c ks) : C.Views.Program.inside w f c ks host = C.Views.Progr
   simp only [C.Views.Program.inside,C.Views.Counted.Cursor.step,eval host]
 
 theorem advance (find w f ks) : C.Views.Program.advance find w f ks host = C.Views.Program.advance find w f ks := by
-  simp only [C.Views.Program.advance,C.Views.Program.openSeeking,C.Views.Program.openSpanCopy,C.Views.Program.openPrefix,C.Views.Program.openLanes,C.Views.Program.openBatch,C.Views.Program.decideBranch,C.Views.Program.mark,C.Views.Program.opening,C.Views.Program.openMove,C.Views.Program.openRelocation,C.Views.Program.openScan,C.Views.Program.scan,C.Views.Program.openMap,Mapping.independent host,C.Views.Program.openRectangle,C.Views.Program.openAffine,affine host,C.Views.Program.openPaint,C.Views.Program.startLoop,C.Views.Program.ordinary,step host,inside host]
+  simp only [C.Views.Program.advance,openSeeking,finishSeeking,openSpanCopy,openPrefix,openLanes,
+    openBatch,decideBranch,mark,opening,openMove,openRelocation,openScan,scan,openMap,Mapping.independent host,
+    openRectangle,openAffine,affine host,openPaint,startLoop,ordinary,step host,inside host]
 
 theorem runFrom (find n st) :
     C.Views.Program.runFrom find host n st = C.Views.Program.runFrom find C.Views.Packed.portable n st := by

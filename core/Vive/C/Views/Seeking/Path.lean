@@ -15,16 +15,30 @@ abbrev keyEqual (p : Plan) := Expr.binary .eq p.key.expr (word p.last)
 def possible (p : Plan) (x : UInt8) := match p.query,p.key with
   | .needle,.arg _ => true
   | .needle,.fixed n => x.toUInt64 != n
+  | .repeated _,_ => true
   | .while_ e,_ => (Query.permit (.while_ e) 0 x).getD false
 
+def Query.equality? : Query → Option Bool
+  | .needle => some false
+  | .repeated _ => some true
+  | .while_ _ => none
+
 abbrev takes (p : Plan) (e : Expr) (dir : Bool) :=
-  (p.query = .needle ∧ dir = false ∧ (e = equalKey p ∨ e = keyEqual p)) ∨
+  (p.query.equality? = some dir ∧ (e = equalKey p ∨ e = keyEqual p)) ∨
   Lanes.localTest p.last (fun x => possible p x) e dir
 
 abbrev chooses (p : Plan) : Lanes.Choice := fun k e dir => k = .loaded ∧ takes p e dir
 
-def cycle (w : Worker) (p : Plan) := Lanes.path w p.lap (chooses p) p.direct .enter w.blocks.length
+def cycle (w : Worker) (p : Plan) := Lanes.path w p.lap (chooses p) (p.head,.advanced) p.direct .enter w.blocks.length
 
 def cost (w : Worker) (p : Plan) := ((cycle w p).map Subtype.val).getD 0
+
+abbrev misses (p : Plan) : Lanes.Choice := fun k e dir =>
+  k = .loaded ∧ dir = false ∧ (e = equalKey p ∨ e = keyEqual p)
+
+def finalPath (w : Worker) (p : Plan) (l : String) :=
+  Lanes.path w p.lap (misses p) (l,.loaded) p.direct .enter w.blocks.length
+
+def finalCost (w : Worker) (p : Plan) (l : String) := ((finalPath w p l).map Subtype.val).getD 0
 
 end Vive.C.Views.Seeking

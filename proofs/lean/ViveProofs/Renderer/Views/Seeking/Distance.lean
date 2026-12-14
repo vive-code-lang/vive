@@ -13,6 +13,20 @@ open Lanes (Guarded Readable)
 
 theorem guarded : Guarded i end_ a.len (space i end_ a) := by unfold space Lanes.Guarded Lanes.Space; omega
 
+theorem advanced (n : Nat) : Query.advance q i end_ a (n+1) = i+(n+1).toUInt64 := by
+  unfold Query.advance
+  split
+  next eq =>
+    obtain ⟨_,width⟩ := eq
+    have fit := guarded (i:=i) (end_:=end_) (a:=a) (by omega)
+    rw [←width] at fit
+    have idx := Lanes.index fit
+    unfold space at width
+    unfold Lanes.cursor at idx
+    apply UInt64.toNat_inj.mp
+    split <;> rename_i order <;> rw [UInt64.le_iff_toNat_le] at order <;> omega
+  next => rfl
+
 theorem remaining (pos : 0 < space i end_ a) : space (i+1) end_ a + 1 = space i end_ a := by
   have h := end_.toNat_lt
   rw [space,UInt64.toNat_add,Nat.mod_eq_of_lt (by unfold space at pos; change i.toNat + 1 < _; omega)]
@@ -22,7 +36,7 @@ theorem remaining (pos : 0 < space i end_ a) : space (i+1) end_ a + 1 = space i 
 
 theorem works (ok : Query.defined q) (b : UInt8) : (Query.permit q key b).isSome := by
   cases q with
-  | needle => rfl
+  | needle | repeated _ => rfl
   | while_ e => exact ok.2 b (Lanes.item b)
 
 theorem complete (ok : Query.defined q) (ready : Readable a heap) (bound : Guarded i end_ a.len count) :

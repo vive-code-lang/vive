@@ -34,11 +34,25 @@ private def accepts (e : Emitter) : BytePredicates.Predicate → String
   | .both t p => "(" ++ test e t ++ " && " ++ accepts e p ++ ")"
   | .either t p => "(" ++ test e t ++ " || " ++ accepts e p ++ ")"
 
-/-- Commit the last load as well as its cursor. The original checked step
-    handles the first mismatch, the exhausted view and their distinct exits. -/
-private def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run do
+/-- Preserve the last byte and resume at the original bound or read.
+    In a repeated-byte run the first mismatch has a direct exit. -/
+private def predicate (e : Emitter) (pc : Nat) (s : BytePredicates.Plan) (original : Statement) : Statement := Id.run do
   let pos := e.place s.cursor
   let view := e.place s.view
+  let value := e.place s.value
+  let limit := e.arg s.limit
+  let start := "{\n" ++ s!"uint64_t end = {limit};"
+  let clip := s!"if (end > {view}.len) end = {view}.len;"
+  let span := s!"const uint8_t *data = {view}.data + {pos}; const size_t count = (size_t)(end-{pos});"
+  if let some (key,miss) := s.byteRun? (e.loops.info.atHeader? pc) then
+    return Statement.join "\n" [start,
+      Statement.text s!"if ({pos} >= end) " ++ go s.finish,
+      Statement.text s!"if ({pos} >= {view}.len) " ++ go s.body,clip,span,
+      Statement.text s!"uint64_t n; if (vv_byte_mismatch(data,count,{e.arg key},&n)) " ++ "{",
+      Statement.text s!"{pos} += n; {value} = data[n]; " ++ go miss, "}",
+      Statement.text s!"{value} = data[count-1];",
+      Statement.text s!"if ({limit} <= {view}.len) " ++ "{ " ++ Statement.text s!"{pos} = {limit}; " ++ go s.finish ++ " }",
+      Statement.text s!"{pos} = {view}.len;", "}",original]
   let skip := match s.predicate with
     | .atom ⟨.eq, bound, _, false⟩ =>
       let key := e.arg bound
@@ -50,29 +64,9 @@ private def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run
       s!"uint64_t n = 0; {Kernel.ascii.symbol e.toModule}({subview "data" "count"}, &n);" else
       "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (!(" ++
         accepts e s.predicate ++ ")) break; }"
-  return String.intercalate "\n" ["{",s!"uint64_t end = {e.arg s.limit};",
-    s!"if (end > {view}.len) end = {view}.len;",s!"if ({pos} < end) " ++ "{",
-    s!"const uint8_t *data = {view}.data + {pos}; const size_t count = (size_t)(end-{pos});",skip,
-    "if (n) { " ++ s!"{e.place s.value} = data[n-1]; {pos} += n;" ++ " }","}","}"]
-
-/-- The prefix worker locates the first differing byte within the
-    fitted view. A short read observes the last equal byte, while the
-    mismatch edge observes the selected byte and its cursor. -/
-private def repeated (e : Emitter) (s : BytePredicates.Plan) (key : Arg) (miss : Nat) : Statement :=
-  let pos := e.place s.cursor
-  let value := e.place s.value
-  let view := e.place s.view
-  let limit := e.arg s.limit
-  let expected := e.arg key
-  Statement.join "\n" [
-    Statement.text s!"if ({pos} >= {limit}) " ++ go s.finish,
-    Statement.text s!"if ({pos} >= {view}.len) " ++ go s.short, "{",
-    Statement.text s!"const uint8_t *data = {view}.data + {pos};",
-    Statement.text s!"uint64_t count = ({limit} < {view}.len ? {limit} : {view}.len) - {pos}, n;",
-    Statement.text s!"if (vv_byte_mismatch(data,count,{expected},&n)) " ++ "{",
-    Statement.text s!"{pos} += n;",Statement.text s!"{value} = data[n];",go miss,"}",
-    Statement.text s!"{pos} += count;",Statement.text s!"{value} = {expected};",
-    Statement.text s!"if ({pos} < {limit}) " ++ go s.short,go s.finish,"}"]
+  let prelude := String.intercalate "\n" [start,clip,s!"if ({pos} < end) " ++ "{",span,skip,
+    "if (n) { " ++ s!"{value} = data[n-1]; {pos} += n;" ++ " }","}","}"]
+  return Statement.text prelude ++ "\n" ++ original
 
 private def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : String := Id.run do
   let r := s.loop.reads
@@ -158,9 +152,7 @@ def render (e : Emitter) (pc : Nat) (scan : Optimizer.PrefixScan e.proc) (origin
   match scan with
   | .packed s => packedPredicate e s ++ original
   | .masked s => masked e s original
-  | .predicate s => match s.byteRun? (e.loops.info.atHeader? pc) with
-    | some (key,miss) => repeated e s key miss
-    | none => Statement.text (predicate e s) ++ "\n" ++ original
+  | .predicate s => predicate e pc s original
   | .literal s => literalComparison e s original
   | .equalFields s => Statement.text (equalPrefix e s) ++ "\n" ++ original
 

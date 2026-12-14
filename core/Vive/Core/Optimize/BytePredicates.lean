@@ -38,14 +38,8 @@ def Predicate.isAscii : Predicate → Bool
   | .atom t => t.isAscii
   | _ => false
 
-structure Plan where
-  view : Nat
-  cursor : Nat
-  value : Nat
-  limit : Arg
+structure Plan extends ByteScan.Source where
   predicate : Predicate
-  finish : Nat
-  short : Nat
   /-- Rejection at the final test. Only a single test can dispatch directly. -/
   lastReject : Nat
   unchanged : (limit :: predicate.bounds).all (fun a => a != .reg cursor && a != .reg value) = true
@@ -98,7 +92,7 @@ def plan? (p : CheckedProc) (s : ByteScan.Source) : Option Plan := do
   guard (s.strict && s.readOnly)
   let (predicate,lastReject) ← chain p s s.next p.code.size
   if fixed : (s.limit :: predicate.bounds).all (fun a => a != .reg s.cursor && a != .reg s.value) = true then
-    return ⟨s.view,s.cursor,s.value,s.limit,predicate,s.finish,s.short,lastReject,fixed⟩
+    return ⟨s,predicate,lastReject,fixed⟩
   none
 
 /-- When both failures return immediately and neither changed slot is visible,
