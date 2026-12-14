@@ -50,6 +50,30 @@ theorem binding_cache {start : Files} (physical : PhysicalKey start.texts key)
     rw [origin.expansion] at ready
     exact revised edit (.ofPhysical (physical i.source member) ready)
 
+open Parser.Family.Loader in
+/-- Without an import scope, reading a bound file gives the same module
+    or diagnostic as reading the original text. -/
+theorem binding_plain {start : Files} (source : (path,text) ∈ start.texts)
+    (run : start.bindFrameImports focus seed sym ty codes templates retain = .ok out)
+    (absent : out.frameImports[path]? = none) : parseAt out path text = parseCore text (some path) := by
+  apply parseAt_plain absent
+  cases need : needsFrameImports text
+  · rfl
+  obtain ⟨files,names,choice⟩ := Parser.Family.Loader.bound run
+  have called : path ∈ callers files focus seed :=
+    List.mem_filterMap.mpr ⟨(path,text),by rwa [(named names).1],by simp [need]⟩
+  rcases choice with ⟨empty,_⟩ | ⟨_,plan,built,_,p,base,calls,views⟩
+  · rw [empty] at called; contradiction
+  have keys : plan.scopes.map Prod.fst = callers files focus seed := by
+    unfold Files.planHeaders at built
+    obtain ⟨_,_,built⟩ := Result.bind_ok built
+    obtain ⟨_,_,built⟩ := Result.bind_ok built
+    cases Except.ok.inj built
+    simp [List.map_map,Function.comp_def]
+  have issued := published p base plan seed (start.symbolsFor sym) path
+  rw [←lexical _ calls path,←views,keys,if_pos called,absent] at issued
+  cases issued
+
 theorem binding_unexpanded {start : Files} (physical : PhysicalKey start.texts key)
     (cache : CoreSyntax.File.Original start.preparedFrames[key]?) (source : (key,text) ∈ start.texts)
     (rows : Books codes) (run : start.bindFrameImports focus calls sym ty codes templates retain = .ok out) :

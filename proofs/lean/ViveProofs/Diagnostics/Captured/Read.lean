@@ -7,12 +7,12 @@ import ViveProofs.CoreSyntax.Linked.Source
 namespace ViveProofs.Diagnostics.Captured
 open Vive.Core
 
-open Vive.Source (Files Module Declaration parseCore)
+open Vive.Source (Files Module Declaration parseCore coreBodies)
 open CoreSyntax.Linked (Physical)
 
 def parseAt (files : Files) (path text : String) :=
   match files.frameImports[path]? with
-  | none => parseCore text (some path)
+  | none => if files.names[path]?.isSome then coreBodies text (some path) {} {} else parseCore text (some path)
   | some imports => parseCore text (some path) imports files.preparedFrames[path]?
 
 def callsAt (files : Files) (path : String) :=
@@ -21,16 +21,15 @@ def callsAt (files : Files) (path : String) :=
 
 def Relinked (files : Files) (path : String) (raw unit : Module) :=
   ∃ linked, files.names[path]?.elim (.ok raw) (·.link raw (callsAt files path)) = .ok linked ∧
-    unit = {linked with dependencies := files.dependencies[path]?.getD [], frameNames := files.frameNames path}
+    unit = {linked with dependencies := files.dependencies[path]?.getD [], frameNames := (files.names[path]?.getD {}).frameNames files.frameImports[path]?}
 
 theorem moduleAt_linked {files : Files} (read : files.moduleAt path text = .ok unit) :
     ∃ raw, parseAt files path text = .ok raw ∧ Relinked files path raw unit := by
-  cases found : files.frameImports[path]? <;>
-    simp only [Files.moduleAt,found] at read
-  all_goals
-    obtain ⟨raw,parsed,run⟩ := Result.bind_ok read
-    obtain ⟨linked,ok,done⟩ := Result.bind_ok run
-    exact ⟨raw,by simpa only [parseAt,found] using parsed,linked,ok,(Except.ok.inj done).symm⟩
+  unfold Files.moduleAt at read
+  obtain ⟨raw,parsed,run⟩ := Result.bind_ok read
+  obtain ⟨linked,ok,done⟩ := Result.bind_ok run
+  refine ⟨raw,parsed,linked,?_,(Except.ok.inj done).symm⟩
+  simpa only [callsAt,Std.HashMap.getD_eq_getD_getElem?] using ok
 
 theorem Relinked.rows (h : Relinked files path raw unit) : Linked raw unit := by
   obtain ⟨linked,ok,rfl⟩ := h

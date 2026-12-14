@@ -57,9 +57,7 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
 def parse (source : String) (file : Option String := none) : Except String Module := do
   parseCore (← Comments.read (file.getD "<source>") source) file
 
-def Files.frameNames (files : Files) (path : String) : List (String × String) :=
-  let names := files.names.getD path {}
-  match files.frameImports[path]? with
+def FileNames.frameNames (names : FileNames) : Option FrameInterface → List (String × String)
   | none => names.own.nominals.toList
   | some inputs => if inputs.frames.isEmpty then [] else
     names.nominals.fold (init := []) fun out n key =>
@@ -67,13 +65,18 @@ def Files.frameNames (files : Files) (path : String) : List (String × String) :
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/
 def Files.moduleAt (files : Files) (path text : String) (origin : Option (String → String) := none) : Except String Module := do
-  let m ← if let some imports := files.frameImports[path]? then
-      parseCore text (some path) imports files.preparedFrames[path]?
-    else parseCore text (some path)
-  let env := (files.frameImports.getD path {}).calls
-  let calls := (files.preparedFrames[path]?).elim env fun p => env.withLocals p.scope.calls
-  let m ← (files.names[path]?).elim (pure m) (·.link m calls)
-  let m := {m with dependencies := files.dependencies[path]?.getD [], frameNames := files.frameNames path}
+  let names := files.names[path]?
+  let imports := files.frameImports[path]?
+  let prepared := files.preparedFrames[path]?
+  -- Binding leaves plain files without an imported scope. Only uncaptured
+  -- text still needs a scan to decide whether to collect declarations.
+  let m ← (match imports with
+    | none => if names.isSome then coreBodies text (some path) {} {} else parseCore text (some path)
+    | some scope => parseCore text (some path) scope prepared)
+  let env := (imports.getD {}).calls
+  let calls := prepared.elim env fun p => env.withLocals p.scope.calls
+  let m ← names.elim (pure m) (·.link m calls)
+  let m := {m with dependencies := files.dependencies[path]?.getD [], frameNames := (names.getD {}).frameNames imports}
   let some name := origin | return m
   let label := some (name path)
   -- An expanded instruction can belong to a template in another source file.

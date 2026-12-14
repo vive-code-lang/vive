@@ -68,7 +68,8 @@ theorem original_reader (fmt : originalFile files path text) (read : files.modul
   unfold originalImports at imports
   unfold Captured.parseAt at parsed
   cases h : files.frameImports[path]? <;> rw [h] at parsed imports
-  · exact ⟨{},none,_,physical,Original.none,rfl,parsed,rfl⟩
+  · rw [names] at parsed
+    exact ⟨{},none,_,physical,Original.none,rfl,parsed,rfl⟩
   · obtain ⟨raw,empty⟩ := Bool.and_eq_true_iff.mp imports
     exact ⟨_,_,_,physical,original_cache raw,empty,parsed,rfl⟩
 

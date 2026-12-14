@@ -58,10 +58,21 @@ structure Plain (files : Vive.Source.Files) (path text : String) : Prop where
   unprepared : files.frameImports[path]? = none
   format : File.direct text
 
+open Vive.Source in
+theorem parseAt_plain {files : Files} (absent : files.frameImports[path]? = none)
+    (plain : needsFrameImports text = false) :
+    parseAt files path text = parseCore text (some path) := by
+  simp only [parseAt,absent]
+  rw [File.parseCore_unexpanded plain File.Original.none]
+  split <;> rfl
+
 private theorem initial (c : Command files path text i line) (input : Plain files path text) :
     ∃ src : Literal path text line, src.source = c.declaration := by
   have read : Vive.Source.parseCore text (some path) = .ok c.unit := by
-    simpa [parseAt,input.unprepared] using c.parsed
+    have raw : Vive.Source.needsFrameImports text = false := by
+      simpa using (Bool.and_eq_true_iff.mp input.format).1
+    rw [←parseAt_plain input.unprepared raw]
+    exact c.parsed
   exact literalAt c.at_ c.location c.explicit_ (File.procedure_read input.format read c.member c.form.block)
 
 theorem Command.literal (c : Command files path text i line) (input : Plain files path text) :
@@ -90,10 +101,11 @@ theorem Textual.unexpanded (h : Textual files path text) : Unexpanded files path
 
 theorem Unexpanded.parse (input : Unexpanded files path text) (run : parseAt files path text = .ok m) :
     ∃ imports prep, File.Original prep ∧ Vive.Source.parseCore text (some path) imports prep = .ok m := by
-  unfold parseAt at run
-  cases hit : files.frameImports[path]? <;> simp only [hit] at run
-  · exact ⟨_,none,File.Original.none,run⟩
-  · exact ⟨_,_,input.cache.resolve_left (by simp [hit]),run⟩
+  cases hit : files.frameImports[path]?
+  · rw [parseAt_plain hit input.raw] at run
+    exact ⟨_,none,File.Original.none,run⟩
+  · simp only [parseAt,hit] at run
+    exact ⟨_,_,input.cache.resolve_left (by simp [hit]),run⟩
 
 theorem Command.linked (c : Command files path text i line) (input : Textual files path text) :
     ∃ src : Literal path text line, SameName src.source c.declaration := by
