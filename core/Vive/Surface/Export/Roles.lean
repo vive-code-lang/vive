@@ -67,8 +67,11 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
   let pre := (if d.isPrivate then d.words else "pub" :: d.header.words).takeWhile (· != "proc")
   let kind := if ordinary then "fn" else "proc"
   let head := " ".intercalate (pre ++ [kind,spellTarget proc.name])
-  let flags := (d.words.drop 2).takeWhile (["cold","deadlock_free"].contains ·)
-  let hint := if flags.isEmpty then "" else " " ++ " ".intercalate flags ++ " "
+  let hint := match d.words.drop 2 with
+    | "cold" :: "deadlock_free" :: _ => " cold [deadlock_free]"
+    | "cold" :: _ => " cold "
+    | "deadlock_free" :: _ => " [deadlock_free]"
+    | _ => ""
   let target ← if d.words.head? == some "extern" then foreignTarget? d
     else some ("core" ++ result?.elim "" (fun n => "(" ++ spellName (SourceSlots.operandLabel n) ++ ")"))
   return (groups,head ++ hint ++ ins ++ ok ++ err ++ spawn ++ " = " ++ target)

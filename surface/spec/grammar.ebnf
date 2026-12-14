@@ -231,7 +231,7 @@ numeric-op = "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<
 procedure-visibility = [ "pub", [ "policy" ] ] ;
 (* The mixed reader pairs this header with a Core instruction block through its end row. *)
 core-binding = ( function-header | frame-header ), "=", "core", [ "(", CORE-NAME, ")" ] ;
-frame-header = procedure-visibility, ( "proc" | template-keyword ), place-name, [ "cold" ], frame-contract ;
+frame-header = procedure-visibility, ( "proc" | template-keyword ), place-name, [ "cold" ], [ progress ], frame-contract ;
 frame-procedure = frame-header, logical-body ;
 frame-contract = ( frame-signature | ":", role-path, frame-exits ), [ authority ] ;
 frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")", frame-exits ;

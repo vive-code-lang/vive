@@ -43,6 +43,14 @@ pub fn run(i:word):word
         with self.assertRaisesRegex(Diagnostic, 'primitive numeric conversion'):
             request('run', path=path, entry='run', inputs=[7])
 
+    def test_export_keeps_the_checked_progress_promise(self):
+        path = self.base / 'step.vive'
+        path.write_text('pub fn step cold [deadlock_free](n:word):word => n +% 1\n')
+        unit = request('emit-core-export', path=path, entry='step', outputDir=self.base)
+        roles = request('api', path=self.output, source=unit['core'])['functions']
+        self.assertEqual(roles, request('api', path=path)['functions'])
+        self.assertEqual(self.replay(unit, 9)['result'], 10)
+
     def test_export_replays_quoted_names_and_nested_role_paths(self):
         source = """signature Rates `unit-cost`:word
 pub fn `quote-price`(..`base-prices`:Rates) -> `true`:word => `base-prices`.`unit-cost`

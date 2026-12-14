@@ -246,7 +246,7 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
   discard <| IO.ofExcept (pair.prepare "bound label" label)
   let receiver := "pub dynamic `Port`(self)\n  fn `read`():word\n"
   discard <| IO.ofExcept (pair.read "receiver" receiver)
-  let interleaved := "pub proc next(scratch? n:word):word => n +% 1\n" ++
+  let interleaved := "pub proc next cold [deadlock_free](scratch? n:word):word => n +% 1\n" ++
     "signature Input<T>(x:T)\nfn value:Input:T => x\nfn named:Input -> y:T => x\n" ++
     "signature Slots(n y?:word)\nproc pick:Slots ok(n,y) err(n)\n  y = n\n"
   discard <| IO.ofExcept (pair.read "interleaved" interleaved)
