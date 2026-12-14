@@ -1,143 +1,40 @@
-import std.fixed_rows (FixedArray, FixedWidth, RowVector, WidthEven, WidthOdd, WidthOne, WidthZero, fixed_array, row_vector_push, row_vector_width, row_vector_with_capacity, vector_into_flattened, width_even, width_odd, width_one, width_zero)
-import std.owned_vector (Vector)
+import std.fixed_rows as r (FixedArray, FixedWidth, RowVector)
 
+places: word
+arithmetic wrapping
 extern c proc meter = rotation_meter in active:word ok = err =
 
-proc append_words<W>(table:RowVector<W,word>, index:word, width:word) ok = err =
-  locals data:buffer<word> borrow:ref<RowVector<W,word>> shape:ref<FixedWidth<W>> row:FixedArray<W,word> i:word value:word base:word
-  buffer.init data width ?
-  set i 0
-  mul base index width
-fill:
-  lt i width else make
-  add value base i
-  mul value value 5
-  add value value 11
-  buffer.put data value else free
-  add i i 1
-  jump fill
-make:
-  ref.local borrow table
-  call row_vector_width<W,word> borrow shape else held
-  call fixed_array<W,word> shape data row else wrong
-  drop shape
-  drop borrow
-  call row_vector_push<W,word> table row else spare
-  return ok
-spare:
-  drop row
-  return err
-wrong:
-  drop shape
-held:
-  drop borrow
-free:
-  drop data
-  return err
-end
+fn build_row<W> table:&RowVector<W,word> index width -> row:FixedArray<W,word>
+  using on fail data := buffer.init<word>(width)?
+  base := index * width
+  for i in ..width
+    buffer.put(data, (base + i) * 5 + 11)?
+  shape := r.row_vector_width(table)?
+  return r.fixed_array(shape, move data)?
 
-proc flatten_bench<W>(width:FixedWidth<W>, n:word, actual:word, result?:word) ok n actual result err width n actual
-  locals table:RowVector<W,word> flat:Vector<word> i:word item:word len:word cap:word digest:word
-  call row_vector_with_capacity<W,word> width n table ?
-  set i 0
-fill:
-  lt i n else ready
-  call append_words<W> table i actual else unsupported
-  add i i 1
-  jump fill
-ready:
-  call meter 1 -> flatten flatten
-flatten:
-  call vector_into_flattened<W,word> table flat else aborted
-  buffer.len len flat
-  buffer.capacity cap flat
-  call meter 0 -> fold_start fold_start
-fold_start:
-  add digest len cap
-drain:
-  buffer.take flat item else done
-  mul digest digest 33
-  add digest digest item
-  drop item
-  jump drain
-done:
-  set result digest
-  drop flat
-  return ok
-unsupported:
-  drop table
-aborted:
-  fault
-end
+fn flatten_bench<W> take width:FixedWidth<W> n actual -> result ! width
+  table:RowVector<W,word> := r.row_vector_with_capacity(move width, n)?
+  on fail fault()
+  using on fail table
+    for i in ..n
+      r.row_vector_push(edit table, build_row(table, i, actual)?)?
+  invoke meter 1 either
+  using flat := r.vector_into_flattened(move table)?
+  len := flat.len
+  cap := flat.capacity
+  invoke meter 0 either
+  digest := len + cap
+  while try buffer.take(flat, item)
+    digest = digest * 33 + item
+    drop item
+  return digest
 
-proc width_eight(eight?:FixedWidth<WidthEven<WidthEven<WidthEven<WidthOne>>>>) ok eight err -
-  locals one:FixedWidth<WidthOne> two:FixedWidth<WidthEven<WidthOne>> four:FixedWidth<WidthEven<WidthEven<WidthOne>>> one_ref:ref<FixedWidth<WidthOne>> two_ref:ref<FixedWidth<WidthEven<WidthOne>>> four_ref:ref<FixedWidth<WidthEven<WidthEven<WidthOne>>>>
-  call width_one one ?
-  ref.local one_ref one
-  call width_even<WidthOne> one_ref two else one_failed
-  drop one_ref
-  drop one
-  ref.local two_ref two
-  call width_even<WidthEven<WidthOne>> two_ref four else two_failed
-  drop two_ref
-  drop two
-  ref.local four_ref four
-  call width_even<WidthEven<WidthEven<WidthOne>>> four_ref eight else four_failed
-  drop four_ref
-  drop four
-  return ok
-four_failed:
-  drop four_ref
-  drop four
-  return err
-two_failed:
-  drop two_ref
-  drop two
-  return err
-one_failed:
-  drop one_ref
-  drop one
-  return err
-end
-
-pub proc measure_flatten(size:word, n:word, result?:word) ok = result err =
-  locals zero:FixedWidth<WidthZero> one:FixedWidth<WidthOne> three:FixedWidth<WidthOdd<WidthOne>> eight:FixedWidth<WidthEven<WidthEven<WidthEven<WidthOne>>>> parent:ref<FixedWidth<WidthOne>>
-  eq size 0 -> z check_eight
-z:
-  call width_zero zero ?
-  call flatten_bench<WidthZero> zero n size result else zero_failed
-  return ok
-zero_failed:
-  drop zero
-  return err
-check_eight:
-  eq size 8 -> wide base
-wide:
-  call width_eight eight ?
-  call flatten_bench<WidthEven<WidthEven<WidthEven<WidthOne>>>> eight n size result else eight_failed
-  return ok
-eight_failed:
-  drop eight
-  return err
-base:
-  call width_one one ?
-  eq size 1 -> single odd
-single:
-  call flatten_bench<WidthOne> one n size result else one_failed
-  return ok
-odd:
-  ref.local parent one
-  call width_odd<WidthOne> parent three else held
-  drop parent
-  drop one
-  call flatten_bench<WidthOdd<WidthOne>> three n size result else three_failed
-  return ok
-held:
-  drop parent
-one_failed:
-  drop one
-  return err
-three_failed:
-  drop three
-  return err
-end
+pub fn measure_flatten size n -> result
+  if size == 0 return flatten_bench(r.width_zero()?, n, size)?
+  if size == 1 return flatten_bench(r.width_one()?, n, size)?
+  using one := r.width_one()?
+  if size == 8
+    using two := r.width_even(one)?
+    using four := r.width_even(two)?
+    return flatten_bench(r.width_even(four)?, n, size)?
+  return flatten_bench(r.width_odd(one)?, n, size)?

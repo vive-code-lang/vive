@@ -1,191 +1,77 @@
-import std.fixed_rows (FixedArray, FixedWidth, RowVector, WidthEven, WidthOdd, WidthOne, WidthZero, fixed_array, fixed_array_into_vector, fixed_width, row_vector_capacity, row_vector_len, row_vector_push, row_vector_row, row_vector_width, row_vector_with_capacity, vector_into_flattened, width_even, width_odd, width_one, width_zero)
-import std.owned_vector (Vector)
+import std.fixed_rows as r (FixedArray, FixedWidth, RowVector)
+places: word
+arithmetic wrapping
 
 pub resource Ticket box:owner
 proc checkpoint in val phase:word ok = err =
   return ok
 end
 
-proc settle(vec:Vector<Ticket>) ok - err -
-  locals item:Ticket box:owner
-next:
-  buffer.take vec item else empty
+fn close take item:Ticket
   unpack item box
   drop box
-  jump next
-empty:
-  buffer.release_empty vec -> done empty
-done:
-  return ok
-end
 
-proc make_row<W>(width:ref<FixedWidth<W>>, index:word, bad:word, row?:FixedArray<W,Ticket>, why:word) ok width index bad row why err width index bad why
-  locals size:word i:word item:Ticket box:owner vec:Vector<Ticket> value:word position:word
-  set why 3
-  call fixed_width<W> width size ?
-  add position index 1
-  eq bad position -> extra allocate
-extra:
-  add size size 1
-allocate:
-  buffer.init vec size ?
-  set i 0
-fill:
-  lt i size else pack_row
-  add value index i
-  and value value 1
-  owner.from box value else abort
-  pack item box
-  buffer.put vec item else held
-  add i i 1
-  jump fill
-pack_row:
-  call fixed_array<W,Ticket> width vec row -> done mismatch
-mismatch:
-  set why 2
-  jump abort
-held:
-  unpack item box
-  drop box
-abort:
-  call settle vec -> refused refused
-refused:
-  return err
-done:
-  return ok
-end
+fn settle take vec:buffer<Ticket>
+  while try buffer.take(vec, item)
+    invoke close item either
+  retry
+    buffer.release_empty vec or retry
 
-proc append_one<W>(table:RowVector<W,Ticket>, index:word, bad:word, why:word) ok = err =
-  locals borrow:ref<RowVector<W,Ticket>> width:ref<FixedWidth<W>> row:FixedArray<W,Ticket> vec:Vector<Ticket>
-  ref.local borrow table
-  call row_vector_width<W,Ticket> borrow width else held
-  call make_row<W> width index bad row why else declined
-  drop width
-  drop borrow
-  call row_vector_push<W,Ticket> table row else denied
-  return ok
-denied:
-  set why 4
-  call fixed_array_into_vector<W,Ticket> row vec else refused
-  call settle vec -> refused refused
-declined:
-  drop width
-held:
-  drop borrow
-refused:
-  return err
-end
+fn make_row<W> width:&FixedWidth<W> index bad edit why -> row:FixedArray<W,Ticket>
+  why = 3
+  size := r.fixed_width(width)?
+  if bad == index + 1 then size++
+  vec := buffer.init<Ticket>(size)?
+  on fail settle(move vec)?
+  for i in ..size
+    item := Ticket(owner.from((index + i) & 1)?)
+    on fail close(move item)?
+    buffer.put(vec, item)?
+  on fail why = 2
+  return r.fixed_array(width, move vec)?
 
-proc report_rows<W>(table:ref<RowVector<W,Ticket>>, out:mutbytes) ok = err =
-  locals n:word cap:word i:word span:word row:slice<Ticket> item:ref<Ticket> box:ref<owner> head:word
-  call row_vector_len<W,Ticket> table n ?
-  call row_vector_capacity<W,Ticket> table cap ?
-  bytes.write out 0 u64le n ?
-  bytes.write out 8 u64le cap ?
-  eq n 0 -> done inspect
-inspect:
-  sub i n 1
-  call row_vector_row<W,Ticket> table i row ?
-  slice.len span row
-  bytes.write out 16 u64le span else row_held
-  eq span 0 -> close load
-load:
-  slice.get item row 0 else row_held
-  ref.field box item box
-  ref.load head box 0 else box_held
-  drop box
-  drop item
-  bytes.write out 24 u64le head else row_held
-close:
-  drop row
-done:
-  return ok
-box_held:
-  drop box
-  drop item
-row_held:
-  drop row
-  return err
-end
+fn append_one<W> edit table:RowVector<W,Ticket> index bad edit why
+  shape := r.row_vector_width(table)?
+  row := make_row(shape, index, bad, edit why)?
+  drop shape
+  if try invoke r.row_vector_push(table, row) return
+  why = 4
+  settle(r.fixed_array_into_vector(move row)?)?
+  fail
 
-proc flatten_rows<W>(out:mutbytes, width:FixedWidth<W>, target:word, cap:word, bad:word, result?:word) ok out target cap bad result err out target cap bad width
-  locals table:RowVector<W,Ticket> borrow:ref<RowVector<W,Ticket>> flat:Vector<Ticket> i:word why:word n:word capacity:word
-  call row_vector_with_capacity<W,Ticket> width cap table ?
-  set i 0
-  set why 1
-fill:
-  lt i target else finished
-  call append_one<W> table i bad why else finish
-  add i i 1
-  jump fill
-finished:
-  set why 1
-finish:
-  ref.local borrow table
-  call report_rows<W> borrow out else inconsistent
-  drop borrow
-  call checkpoint 1 -> flatten flatten
-flatten:
-  call vector_into_flattened<W,Ticket> table flat else broken
-  call checkpoint 2 -> inspect inspect
-inspect:
-  buffer.len n flat
-  buffer.capacity capacity flat
-  bytes.write out 32 u64le n else bad_frame
-  bytes.write out 40 u64le capacity else bad_frame
-  call settle flat -> done done
-done:
-  set result why
-  return ok
-inconsistent:
-  drop borrow
-  call vector_into_flattened<W,Ticket> table flat else broken
-bad_frame:
-  call settle flat -> broken broken
-broken:
-  fault
-end
+fn report_rows<W> table:&RowVector<W,Ticket> edit out:mutbytes
+  n := r.row_vector_len(table)?
+  cap := r.row_vector_capacity(table)?
+  out.u64le[0] = n
+  out.u64le[1] = cap
+  if n == 0 return
+  using row := r.row_vector_row(table, n - 1)?
+  out.u64le[2] = row.len
+  if row.len != 0 then out.u64le[3] = row[0].box[0]
 
-pub proc flatten_case(out:mutbytes, size:word, target:word, cap:word, bad:word, result?:word) ok = result err =
-  locals zero:FixedWidth<WidthZero> one:FixedWidth<WidthOne> parent:ref<FixedWidth<WidthOne>> two:FixedWidth<WidthEven<WidthOne>> three:FixedWidth<WidthOdd<WidthOne>>
-  eq size 0 -> z nonzero
-z:
-  call width_zero zero ?
-  call flatten_rows<WidthZero> out zero target cap bad result else failed_zero
-  return ok
-failed_zero:
-  drop zero
-  return err
-nonzero:
-  call width_one one ?
-  eq size 1 -> single derived
-single:
-  call flatten_rows<WidthOne> out one target cap bad result else failed_one
-  return ok
-derived:
-  ref.local parent one
-  eq size 2 -> even odd
-even:
-  call width_even<WidthOne> parent two else failed_parent
-  drop parent
-  drop one
-  call flatten_rows<WidthEven<WidthOne>> out two target cap bad result else failed_two
-  return ok
-odd:
-  call width_odd<WidthOne> parent three else failed_parent
-  drop parent
-  drop one
-  call flatten_rows<WidthOdd<WidthOne>> out three target cap bad result else failed_three
-  return ok
-failed_parent:
-  drop parent
-failed_one:
-  drop one
-  return err
-failed_two:
-  drop two
-  return err
-failed_three:
-  drop three
-  return err
-end
+fn flatten_rows<W> edit out:mutbytes take width:FixedWidth<W> target cap bad -> result ! width
+  table:RowVector<W,Ticket> := r.row_vector_with_capacity(move width, cap)?
+  on fail fault()
+  why := 1
+  for i in ..target
+    if !try invoke append_one(table, i, bad, why) break
+    why = 1
+  scope
+    on fail settle(r.vector_into_flattened(move table)?)?
+    report_rows(table, edit out)?
+  invoke checkpoint 1 either
+  flat := r.vector_into_flattened(move table)?
+  invoke checkpoint 2 either
+  scope
+    on fail settle(move flat)?
+    out.u64le[4] = flat.len
+    out.u64le[5] = flat.capacity
+  settle(move flat)?
+  return why
+
+pub fn flatten_case edit out:mutbytes size target cap bad -> result
+  if size == 0 return flatten_rows(edit out, r.width_zero()?, target, cap, bad)?
+  if size == 1 return flatten_rows(edit out, r.width_one()?, target, cap, bad)?
+  using one := r.width_one()?
+  if size == 2 return flatten_rows(edit out, r.width_even(one)?, target, cap, bad)?
+  return flatten_rows(edit out, r.width_odd(one)?, target, cap, bad)?

@@ -2,6 +2,12 @@
 
 `RowVector<W,T>` stores rows contiguously in a single `Vector<T>`. Each row offered to the vector must have type `FixedArray<W,T>`. The library checks its length when constructing the row. Clients cannot construct either representation directly. Pushing a row moves its elements into the common backing. If the backing cannot grow, the caller gets both the original table and the offered row back. Looking up a row borrows its elements from the table. [Library](../../std/fixed_rows.vive)
 
+The [ticket client](owners.vive) borrows the table’s width while it builds a row.
+It releases that loan before offering the row. If growth fails, it opens the
+returned row and settles its tickets. The [word client](measure.vive) starts
+the meter after the last push and stops it after reading the flattened
+length and capacity.
+
 Use `width_even(width_one()?)?` to build a width of two.
 `width_even`, `width_odd`, `fixed_width` and `fixed_array` borrow
 their width. `row_vector_len`, `row_vector_capacity`,
