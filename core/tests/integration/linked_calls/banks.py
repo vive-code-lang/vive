@@ -15,6 +15,15 @@ def banks(work):
     runtime = RUNTIME / "runtime.c"
     service(programs, FIXTURES / "banks.vive", [([], "ok", [33, 31])])
     first = 1 << 63
+    # The two calls produce 42. Only forwarding the reported slot exposes
+    # the identity of the callee's temporary.
+    private = FIXTURES / "private-move.vive"
+    forwarded = work / "forwarded.vive"
+    forwarded.write_text(private.read_text().replace("stamp data", "stamp out").replace("  set out data\n", ""))
+    for source, bank in [(private, 0), (forwarded, first + 1)]:
+        seen, = service(programs, source, [([], "ok", [42])], observe=True)
+        assert seen["rows"][0]["bank"] == bank, seen
+
     # A scalar temporary takes the first private bank. Only denying
     # the next bank should refuse the following call's allocation.
     service(programs, FIXTURES / "private-denial.vive",

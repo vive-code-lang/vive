@@ -141,7 +141,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
         | _ => false) then
     widths := widths.push .u32
   let faulty ← graph.faultingProcs
-  let frames := Frames.lower optimized inputs faulty observe freshBanks reportBanks
+  let frames := Frames.lower optimized root inputs faulty observe freshBanks reportBanks
   let interacting ← if graph.procs.any (fun q => q.decl.body.any (·.totalFork)) then
       pure (Std.HashSet.ofList (← graph.excludedProcs .isolated))
     else pure {}

@@ -1,0 +1,14 @@
+proc stamp in dst?:word ok dst err dst
+  locals tmp:word
+  set tmp 42
+  move tmp dst
+  return ok
+end
+
+pub proc main in out?:word ok out err out
+  locals data:word
+  call stamp data -> done done
+done:
+  set out data
+  return ok
+end

@@ -34,18 +34,22 @@ def Frames.forkLocals (frames : Frames) (name : String) : Nat :=
 def Frames.reserves (frames : Frames) (name : String) : Bool :=
   frames.arms.contains name && frames.forkLocals name != 0
 
-def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true)
+def Frames.lower (optimized : Optimizer.Program) (root : String) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true)
     (reportBanks := false) : Frames := Id.run do
   let graph := optimized.graph
   let saves := !freshBanks || graph.procs.any fun p => p.code.any fun i => i matches .step (.bank (.save ..)) ..
   let procedures := graph.proceduresByName
   let mut frames : Frames := {reportBanks, saved := optimized.saved, silent := optimized.silent}
+  let mut movesOnly := reportBanks && !saves
   let mut callers : Std.HashMap String (List String) := {}
   for p in graph.procs do
     let arity := p.decl.args.length
     if let some (.linked w) := p.decl.nativeLeaf then
-      if w.banks then frames := {frames with banks := frames.banks.insert p.decl.name, runtime := true}
+      if w.banks then
+        movesOnly := false
+        frames := {frames with banks := frames.banks.insert p.decl.name, runtime := true}
     if let some (name,_) := p.decl.callback then
+      movesOnly := false
       callers := callers.alter name fun xs => some (p.decl.name :: xs.getD [])
     for ins in p.code do
       if let .step op _ _ := ins then
@@ -54,9 +58,19 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
         let needsBank := BankEffects.needsBank arity (observe || reportBanks) saves op
         if op matches .protocol (.recvWord ..) | .protocol (.sendWord ..) | .protocol (.channel _) then
           frames := {frames with channel := true}
-        if needsBank then frames := {frames with banks := frames.banks.insert p.decl.name}
+        if needsBank then
+          unless op matches .move .. do movesOnly := false
+          frames := {frames with banks := frames.banks.insert p.decl.name}
         let callsRuntime := op matches .bank (.copy ..) | .bank (.views ..) | .choice | .protocol _
         if needsBank || callsRuntime then frames := {frames with runtime := true}
+  -- In a fresh service whose only bank effects are exchanges, follow each
+  -- reported row. A successful walk rules out moves of all its aliases.
+  if movesOnly && !frames.banks.isEmpty then
+    if let some q := procedures[root]? then
+      let rows := (List.range q.decl.args.length).map fun i => (ProcInstance.mk root [], i)
+      let follow := BankEffects.forwarding graph.methods (BankEffects.index procedures)
+      if (Analysis.Reachable.reachableFromRoots rows follow).isOk then
+        frames := {frames with banks := {}}
   -- Each reached activation contributes its locals to the service's bank
   -- sequence. An earlier helper can affect a later allocation's identity
   -- even when the helper itself never allocates.
