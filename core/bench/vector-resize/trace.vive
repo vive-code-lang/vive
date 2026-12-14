@@ -1,5 +1,5 @@
 import std.vector_resize (vector_resize_finish, vector_resize_put, vector_resize_with)
-import std.owned_vector (vector_init, vector_pop, vector_push_reserved)
+import std.vector_storage (vector_init, vector_pop, vector_push_reserved)
 arithmetic wrapping
 
 fn payload(i:word):owner => owner.from(i, i ^ 90)?
