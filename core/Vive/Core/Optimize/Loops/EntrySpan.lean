@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Summary
+import Vive.Core.Optimize.ByteMoveRuns
 import Vive.Core.Optimize.EffectPlan
 import Vive.Core.Difference.Certificate
 import Vive.Core.SSA.WordFacts
@@ -219,6 +220,33 @@ private def obligation (p : CheckedProc) (r : Region) (t : Trip) (s : Span) : Op
   return .window s.view base count (.literal s.step.toNat.toUInt64)
 
 private def initial (p : CheckedProc) : Memo := {remaining := 8 * min 512 (p.code.size+1)}
+
+private def moveBase? (p : CheckedProc) (n pos : SSA.Value) : Option SSA.Value := do
+  let .result pc _ true := pos | none
+  let .step (.bin .add _ x y) .. := p.graph.sites[pc]!.instruction | none
+  if y.value? == some n then x.value? else if x.value? == some n then y.value? else none
+
+/-- A move with matching order already handles the entire fitted span.
+    For descending end cursors, compare the starts if both added the
+    length. A wrapped end is below the length and fails the native guard. -/
+def directedMove (c : Context p) (r : Region) (m : ByteMoveRuns.Scan) : Bool := Id.run do
+  let get := p.graph.valueAt? r.header
+  let some read := get m.src | return false
+  let some write := get m.dst | return false
+  let some count := get m.left | return false
+  let query : StateM Memo Bool := r.entries.allM fun e =>
+    let cursor := e.bind id
+    let x := cursor read
+    let y := cursor write
+    let goal := match m.direction with
+      | .forward => Goal.order y x
+      | .backward =>
+        let start := moveBase? p (cursor count)
+        match start x, start y with
+        | some src, some dst => Goal.order src dst
+        | _,_ => Goal.order x y
+    onEdge c r.header e.edge goal
+  return query.run' (initial p)
 
 /-- On every entry, all rows must fit and the counter must start at zero.
     Each input must coincide with the output or be disjoint from it. -/

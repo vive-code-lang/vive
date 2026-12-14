@@ -1561,6 +1561,14 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 | `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
+In [`byte_move`](../std/byte_ranges.vive), the direction of each loop
+matches the order of the two starting offsets. When every entry shows
+that order, the planner credits the `move` offer with the whole scalar
+lap. It can also compare starts when both end cursors add the count.
+The emitted guard still checks the direction and both ranges before
+`memmove`. An unknown direction leaves the cost of `move` unchanged.
+The `ordered` offer can also handle a loop that reads its earlier writes.
+
 The [cursor proof](../Vive/Core/Optimize/Loops/LapProof.lean) uses
 `Advance.atEdge` to describe every outcome leading to the next site
 on a copied lap. A refused byte load leaves its destination unchanged.

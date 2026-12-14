@@ -233,6 +233,11 @@ run_cmd
     throwError "accepted a partial byte sum that could lose the high bit"
 
 run_cmd
+  let source ← Vive.Compiler.load "../../core/std/byte_ranges.vive"
+  for name in ["byte_move","byte_repeat_prefix"] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source name (profile := some true))
+
+run_cmd
   -- The post-test permits one last two-byte read across the
   -- nominal stop. Its second span must cover the extra byte.
   let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"

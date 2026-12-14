@@ -140,7 +140,11 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let selectors := Thunk.mk fun _ => Lanes.selectorIndex effects slots.get
   let mut laneCount := 0
   let mut views := #[]
-  let mut offers := recipes.offers
+  let mut offers := recipes.offers.mapMono fun o => Id.run do
+    let .move row := o.implementation | return o
+    let some r := info.atHeader? o.entry | return o
+    unless EntrySpan.directedMove entry r row.toScan do return o
+    return {o with cost := {o.cost with scalar := (regionWork r).get}}
   let mut wordTests : Std.HashSet Nat := {}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do

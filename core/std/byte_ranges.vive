@@ -29,6 +29,9 @@ pub fn byte_move data val src dst count
   if src == dst || count == 0 return
   expand CopyScalarWindow data data src dst count
     return
+  if count == 1
+    data[dst] = data[src]
+    return
   if src < dst
     src += count
     dst += count
