@@ -360,7 +360,7 @@ def importTarget (moduleName name : String) :=
 def TemplateInfo.report (row : TemplateInfo) : Except String Json := do
   let f := row.family
   let (file,line,column) := f.declarationSite
-  let target := row.imported?.elim row.name fun m => importTarget m row.name
+  let target := spellPlace (row.imported?.elim row.name fun m => importTarget m row.name)
   let schema ← templateSchema f row.types logicalType row.captures row.labels
   let (form,call) := match schema.header?, f.inputs? with
     | some kind,_ => ("header",kind ++ " worker:" ++ target)
@@ -368,7 +368,7 @@ def TemplateInfo.report (row : TemplateInfo) : Except String Json := do
     | _,_ =>
       let form := if f.statements then "expand" else "instantiate"
       let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
-      (form,form ++ " " ++ spellPlace target ++ "(" ++ ", ".intercalate args ++ ")")
+      (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
   let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
   return schema.data.mergeObj <| Json.mkObj [
     ("name",row.name), ("scope",row.scope),

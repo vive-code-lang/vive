@@ -40,7 +40,7 @@ def provider? (file source : String) (bindings : HeaderBindings) (expansion : Op
     let column := site.column decl.column
     let line := site.instance?.getD site.number
     let sourceSite? := if path == file && column == 1 && line == site.number then none else some (path,site.number,column)
-    let name := ts[if public_ then 2 else 1]!.text
+    let name := ts[if public_ then 2 else 1]!.operandName.unquoted.text
     names := names.insert (publicKey name)
       {file,sourceSite?,exported := public_,firstLine := line+1,parameters := #[],body := #[],indent := 0,statements := false,arithmetic := .checked}
   let locate := fun issue => expansion.elim issue fun e => e.locateError (some file) issue
@@ -98,7 +98,7 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
       let public_ := ts[0]!.text == "pub"
       let raw := if public_ then ts.eraseIdx! 0 else ts
       let tokens ← Frame.Logical.signatureHeader ⟨signatures,defaults⟩ p.path raw
-      let n := raw[1]!
+      let n := raw[1]!.operandName.unquoted
       if signatures.contains n.text then failAt p.path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
       let sig := tokens.extract 2 (tokens.size-1)
       let group := Frame.Logical.InputGroup.eligible sig

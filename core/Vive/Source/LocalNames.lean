@@ -70,7 +70,8 @@ def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.r
   let words := if public_ then raw.tail else raw
   match words with
   | "signature" :: name :: rest =>
-    let n := name.takeWhile fun c => c.isAlphanum || c == '_'
+    let n := if name.front == '`' then (name.drop 1).takeWhile (· != '`')
+      else name.takeWhile fun c => c.isAlphanum || c == '_'
     if n.isEmpty || name.startsWith "edit:" || name == "edit" && rest.head?.any (·.startsWith ":") then return found
     return {found with inputs := found.inputs.push (n,public_,row.number)}
   | "codes" :: name :: _ | "static" :: "codes" :: name :: _ =>

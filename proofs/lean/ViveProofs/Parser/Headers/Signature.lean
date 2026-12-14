@@ -11,7 +11,10 @@ open Vive.Surface (Site Token validName)
 open Vive.Surface.Frame (PlaceTypes HeaderScope)
 open Vive.Surface.Frame.Logical (Header Signatures signatureHeader readSignature readNamed)
 
-def label (ts : Array Token) := ts[1]?.getD ts.back!
+def label (ts : Array Token) := (ts[1]?.getD ts.back!).operandName.unquoted
+def validLabel (ts : Array Token) :=
+  let raw := (ts[1]?.getD ts.back!).operandName
+  validName raw.text || (raw.text.front == '`' && Vive.Identifier.valid (label ts).text true)
 def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 
 def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header)
@@ -59,11 +62,11 @@ theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h types?) : h
 def Named (scope : HeaderScope) (path : String) (ts expanded : Array Token) (h : Header)
     (types? : Option Vive.Surface.TypeLookup := none) :=
   Grouped scope.signatures scope.defaults ts expanded ∧
-    validName (label expanded).text ∧ SignatureOnly path scope.defaults expanded h types?
+    validLabel expanded ∧ SignatureOnly path scope.defaults expanded h types?
 
 theorem signatureHeader_iff : signatureHeader scope path ts = .ok out ↔
-    Grouped scope.signatures scope.defaults ts out ∧ validName (label out).text := by
-  unfold signatureHeader label
+    Grouped scope.signatures scope.defaults ts out ∧ validLabel out := by
+  unfold signatureHeader validLabel label
   rw [except_bind_ok_iff]
   constructor
   · rintro ⟨expanded,seen,body⟩
@@ -128,7 +131,7 @@ theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts types? =
   · simp only [pure_bind,except_bind_ok_iff,Prod.exists,named_iff]
     refine exists_congr fun expanded => exists_congr fun h => and_congr_right fun _ => ?_
     unfold label parametersOf
-    cases used : s.signatures.contains (expanded[1]?.getD expanded.back!).text <;>
+    cases used : s.signatures.contains (expanded[1]?.getD expanded.back!).operandName.unquoted.text <;>
       simp [used,Vive.Surface.failAt,installed_iff,pure,Except.pure,bind,Except.bind]
 
 /-- A prepared file installs the same closed contract its importers see.
@@ -136,12 +139,14 @@ theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts types? =
 theorem published_scope (s : HeaderScope) (ts : Array Token)
     (pub : ts[0]?.any (·.text == "pub") = true) :
     Vive.Surface.Frame.Logical.scopedSignature s path ts types? = .ok out ↔
-    match s.defaults.issuer?.bind (·.lookup? none (ts[2]!.toSite.token (publicKey ts[2]!.text))) with
+    let n := ts[2]!.operandName.unquoted
+    match s.defaults.issuer?.bind (·.lookup? none (n.toSite.token (publicKey n.text))) with
     | none => ScopeUpdate s path (ts.eraseIdx! 0) out types?
-    | some sig => ¬s.signatures.contains ts[2]!.text ∧ {s with signatures := s.signatures.insert ts[2]!.text sig} = out := by
+    | some sig => ¬s.signatures.contains n.text ∧ {s with signatures := s.signatures.insert n.text sig} = out := by
   unfold Vive.Surface.Frame.Logical.scopedSignature
-  cases selected : s.defaults.issuer?.bind (·.lookup? none (ts[2]!.toSite.token (publicKey ts[2]!.text))) <;>
-    cases used : s.signatures.contains ts[2]!.text <;>
+  generalize ts[2]!.operandName.unquoted = n
+  cases selected : s.defaults.issuer?.bind (·.lookup? none (n.toSite.token (publicKey n.text))) <;>
+    cases used : s.signatures.contains n.text <;>
     simp [pub,selected,used,except_bind_ok_iff,scope_iff,Vive.Surface.failAt,pure,Except.pure]
 
 /-- The declaring scope resolves new inputs and preserves each input

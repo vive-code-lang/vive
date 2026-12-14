@@ -60,13 +60,16 @@ private structure Reads extends Generated where
 private def Fixed.refs (a : Fixed) :=
   a.refs?.getD ((typeRoots [Frame.TypeNames.expandNotation a.text]).map fun n => (a.site.1,n))
 
+private def fixedPath (site : Origin) (args : Captured) (root name : String) : Option Fixed :=
+  match args[root]? with
+  | none => some {site,text := name}
+  | some supplied => supplied.map fun a =>
+    if name == root then a else {site := a.site,text := a.text ++ name.drop root.length}
+
 /-- In `Cell<Item>`, the constructor and its argument can come from
     different files. Keep each type's scope when forwarding the expression. -/
 private def fixedName (site : Origin) (args : Captured) (text : String) : Option Fixed :=
-  let lookup := fun (name : String) =>
-    let root := name.takeWhile fun c => c != '.' && c != ':'
-    (args.getD root (some {site,text := root})).map fun a =>
-      if name == root then a else {site := a.site, text := a.text ++ name.drop root.length}
+  let lookup := fun (name : String) => fixedPath site args (name.takeWhile fun c => c != '.' && c != ':') name
   if !text.contains '[' && !text.contains '<' then lookup text else
   let known := args.toList.filterMap fun (key,value) => value.map fun a => (key,a.text)
   let refs := (typeRoots [Frame.TypeNames.expandNotation text]).flatMap fun n =>
@@ -421,16 +424,28 @@ private def annotationTypes (f : Frame.DeclarationFamily) (owner : Frame.TypeNam
     | none => resolve n
     | some choices => (typeRoots (choices.map Frame.TypeNames.expandNotation)).flatMap resolve
 
+/-- Captures and quoted roots select a literal name. Syntax arguments
+    forward the path and the scope in which it was supplied. -/
+private def fixedSelection (owner : Frame.DeclarationFamily) (args : Captured)
+    (root key : String) : Option Fixed := do
+  if root.front == '`' || owner.parameters.any (fun p => p.input.captured && p.key == root) then
+    return {site := owner.definitionId,text := key}
+  let name ← fixedPath owner.definitionId args root key
+  return {name with text := Source.labelPath name.text}
+
+private def fixedSignature (owner : Frame.DeclarationFamily) (args : Captured) (name : Token) :=
+  let root := match name.role with
+    | .spelling key => key
+    | _ => name.text.takeWhile (· != '.')
+  fixedSelection owner args root name.text
+
 private def nestedUse (templates : Source.FamilyMap) (owner : Frame.DeclarationFamily) (args : Captured) :
     Parse (Option (Frame.DeclarationFamily × List Operand)) := do
   expect "expand"
   let root ← peek
   let key ← reference
-  -- A quoted root or captured place names the provider's literal template.
-  -- Only a syntax parameter can forward a target from another scope.
-  let literal := root.text.front == '`' || owner.parameters.any fun p => p.input.captured && p.key == root.text
-  let some name := fixedName owner.definitionId (if literal then {} else args) key.text | return none
-  let some f := (templates.getD name.site.1 {})[Source.labelPath name.text]? | return none
+  let some name := fixedSelection owner args root.text key.text | return none
+  let some f := (templates.getD name.site.1 {})[name.text]? | return none
   unless f.statements do return none
   return some (f,← Frame.DeclarationFamily.operands f.parameters)
 
@@ -481,7 +496,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     {file := some f.file, exportedOnly := false, locate := id, imported := b.books f.file}
   let issuer : Frame.IssuedSignatures := ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId,
     fun _ name => do
-      let a ← fixedName f.definitionId local_ name.text
+      let a ← fixedSignature f local_ name
       scope.signature? (some a.site) {name with text := a.text}⟩
   let defaults := {roles.enter with groups := scope.reader,issuer? := some issuer}
   let mut regions : Array Region := #[{inputs := local_,env := {defaults,arithmetic := f.arithmetic}}]
@@ -622,7 +637,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let sig := tokens.extract 2 (tokens.size-1)
           inputs := Frame.Logical.InputGroup.eligible sig
           shape := some h
-          next := (Frame.Logical.HeaderScope.define current tokens[1]! sig h).toOption.getD current
+          next := (Frame.Logical.HeaderScope.define current tokens[1]!.operandName.unquoted sig h).toOption.getD current
         regions := regions.set! k {region with
           inputs := local_.insert tail[0]!.text none,
           env := {env with signatures := next.signatures,defaults := next.defaults}}
@@ -641,12 +656,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           modify fun r => {r with types := args ++ r.types}
       else if emitted then unread := j :: region.settings ++ unread
       unless groups do continue
-      let find? := fun n => (fixedName f.definitionId local_ n).bind fun a => scope.before a.site a.text
+      let find? := fun n => (fixedSignature f local_ n).bind fun a => scope.before a.site a.text
       let issuer : Frame.IssuedSignatures := ⟨fun _ _ => some f.definitionId, fun _ n => do
-        guard ((find? n.text).isSome || local_.contains (n.text.takeWhile (· != '.')))
+        guard ((find? n).isSome || local_.contains (n.text.takeWhile (· != '.')))
         return {tokens := Frame.Logical.captured n}⟩
       for t in headerGroups f.file ts issuer do
-        if let some d := find? t.text then modify fun r => {r with signatures := r.signatures.push d}
+        if let some d := find? t then modify fun r => {r with signatures := r.signatures.push d}
   unless unread.isEmpty do
     modify fun r => {r with patterns := unread.eraseDups.toArray.filterMap (pattern f.body)}
   if needed && !f.statements then

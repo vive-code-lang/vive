@@ -84,6 +84,14 @@ A source file or package can combine functions and physical procedures. Each has
 
 A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. An expression must follow `=>` on the same line. For an indented body, leave the marker off the header.
 
+If a signature name contains a hyphen or is a reserved word, put it
+in backticks. For example, declare ``pub signature `price-inputs`(n:word)``
+in `layout.vive`. After `import layout`, use
+``fn cost(..layout.`price-inputs`):word => n`` or give the inputs a
+prefix with `` ..item:layout.`price-inputs` ``. For a complete contract
+named `` `price-step` ``, write `` fn charge:layout.`price-step` ``.
+Inside a family, `..{group}` splices the signature supplied for `group`.
+
 A role header ending in `= core` binds [Core instructions](../../core/spec/SPEC.md#vc-002) through the following `end`. Grouped inputs keep their public paths. Each path such as `price.base` names one slot, distinct from any plain identifier. When the signature declares an anonymous success result, write `= core(name)`. Use backticks for a Boolean name, as in `` = core(`true`) ``. Only the instructions see this slot name. Keep the backticks on a role or group root named `` `true` ``, `` `false` `` or `` `else` ``. Also quote the variant tag `` `else` `` in `inject` or `case`. Bare `else` after the operands introduces a refusal target. Write `` match `call` `` to match a slot named `call`. In `match call`, quote an input named `with` before the case list.
 
 Use `pub` to publish a declaration. The function below reads a record and returns a reference into it.
@@ -4341,7 +4349,7 @@ frame-exits = "ok", frame-mask, "err", frame-mask | [ ":", role-type | "->", fra
 frame-mask = "(", [ ( "=" | frame-member ), { ",", frame-member } ], ")" ;
 frame-member = frame-state | "@", name-part | name-part, [ ":", role-type ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
-frame-formal = frame-state | "..", place-path | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
+frame-formal = frame-state | "..", role-path | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = CORE-NAME, [ "?" ] ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
@@ -4409,7 +4417,7 @@ logical-input = logical-group | "&", CORE-NAME | [ logical-mode ], opened-input 
 opened-input = place-selection, [ ":", role-type ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
-named-input = logical-input | "..", [ CORE-NAME, ":" ], place-path ;
+named-input = logical-input | "..", [ name-part, ":" ], role-path ;
 logical-error = place-path, { place-path }, [ ":", role-type ] ;
 logical-group = [ logical-mode ], CORE-NAME, { CORE-NAME }, [ ":", role-type ] ;
 logical-statements = ( logical-line | logical-control ), { logical-line | logical-control } ;

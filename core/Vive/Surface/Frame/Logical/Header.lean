@@ -65,28 +65,35 @@ def namedPrefix (tokens : Array Token) (i : Nat) (sig : Array Token) : Array Tok
 def namedBody (tail : Array Token) : Array Token :=
   tail.modify 0 fun t => if t.text == "=>" then { t with text := "<body>" } else t
 
+/-- Keep an explicit quote so a fixed default with the same name cannot
+    replace this literal when the API reader follows a signature. -/
+@[inline] private def signatureRoot (raw : Token) :=
+  let name := raw.operandName
+  if name.text.front == '`' then {name with text := Source.labelName name.text, role := .spelling name.text} else name
+
 private def appendMember (root field : Token) : Token :=
-  {root with text := root.text ++ "." ++ field.text}
+  {root with text := root.text ++ "." ++ Source.labelName field.operandName.text}
 
 /-- A qualified signature occupies one group. Keep the root's location
     and count the suffix tokens so the caller retains its own body. -/
-def signaturePath (root : Token) (tail : List Token) (used := 0) : Token × Nat :=
-  match tail with
-  | dot :: field :: rest =>
-    if dot.text == "." then
-      signaturePath (appendMember root field) rest (used+2)
-    else (root,used)
-  | _ => (root,used)
+def signaturePath (root : Token) (tail : List Token) : Token × Nat :=
+  fields (signatureRoot root) tail 0
+where
+  fields (name : Token) (ts : List Token) (used : Nat) : Token × Nat :=
+    match ts with
+    | dot :: field :: rest =>
+      if dot.text == "." then fields (appendMember name field) rest (used+2) else (name,used)
+    | _ => (name,used)
 
 /-- Closing a contract visits each token. Read only its dotted suffix. -/
-def signatureAt (tokens : Array Token) (i : Nat) : Token × Nat := Id.run do
-  let mut root := tokens[i]!
-  let mut used := 0
-  for j in [i+1:tokens.size-1:2] do
-    if tokens[j]!.text != "." then break
-    root := appendMember root tokens[j+1]!
-    used := used + 2
-  return (root,used)
+def signatureAt (tokens : Array Token) (i : Nat) : Token × Nat :=
+  suffix (i+1) (signatureRoot tokens[i]!)
+where
+  suffix (j : Nat) (root : Token) : Token × Nat :=
+    if h : j+1 < tokens.size ∧ tokens[j]!.text = "." then
+      suffix (j+2) (appendMember root tokens[j+1])
+    else (root,j-(i+1))
+  termination_by tokens.size - j
 
 def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) :
     Except String (Array Token × Option (SignatureTemplate × Nat)) := do
@@ -169,8 +176,8 @@ end InputGroup
     inputs and the publication plan. Keep the original source sites. -/
 def signatureHeader (s : HeaderScope) (path : String) (ts : Array Token) : Except String (Array Token) := do
   let tokens ← InputGroup.expand path s.signatures s.defaults ts
-  let name := tokens[1]?.getD tokens.back!
-  unless Surface.validName name.text do
+  let name := (tokens[1]?.getD tokens.back!).operandName
+  unless Surface.validName name.text || (name.text.front == '`' && Identifier.valid name.unquoted.text true) do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   return tokens
 
@@ -198,7 +205,7 @@ def signatureScope (s : HeaderScope) (path : String) (ts : Array Token)
     let (defaults,_) ← Pass.finish (signatureDefaults s.defaults) {path,tokens := ts,typeName?}
     return {s with defaults}
   let (tokens,h) ← readNamed s path ts typeName?
-  let name := tokens[1]?.getD tokens.back!
+  let name := (tokens[1]?.getD tokens.back!).operandName.unquoted
   if s.signatures.contains name.text then
     failAt path ts[0]!.toSite "S_SIGNATURE" s!"duplicate signature '{name.text}'"
   HeaderScope.define s name (tokens.extract 2 (tokens.size-1)) h
@@ -213,7 +220,7 @@ def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes)
 def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token)
     (typeName? : Option TypeLookup := none) : Except String HeaderScope := do
   unless ts[0]?.any (·.text == "pub") do return ← signatureScope s path ts typeName?
-  let n := ts[2]!
+  let n := ts[2]!.operandName.unquoted
   let key := n.toSite.token (publicKey n.text)
   let some sig := s.defaults.issuer?.bind (·.lookup? none key)
     | return ← signatureScope s path (ts.eraseIdx! 0) typeName?

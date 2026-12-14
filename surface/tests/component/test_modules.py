@@ -1020,15 +1020,16 @@ pub family Build name initial
 
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16
-signature Group(n:Width=3)
-signature Whole(..Group):word
-pub family Build name
-  pub fn {name}:Whole => word(n)
+signature `Group`(n:Width=3)
+signature Whole(..`Group`):word
+signature `edit`(n:word=11):word
+pub family Build(name, Whole=`edit`)
+  pub fn {name}:`Whole` => word(n)
 fragment With(place dst, syntax Inputs)
   f := fn(..Inputs):word => word(n)
   dst = f()?
 pub fragment Read(place dst)
-  expand With dst Group
+  expand With dst `Group`
 """
         shared = dict(path='root.vive', files={'data.vive': source})
         query = dict(shared, source='pub import data (Build, Read)')

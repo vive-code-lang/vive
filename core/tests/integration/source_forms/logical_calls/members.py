@@ -284,6 +284,27 @@ pub fn caller(n:word) -> tag paid length:word
 """, [WORD])
         assert observe(fn, 23) == (2, 25, 9)
 
+    def test_protected_signature_hints_keep_defaults(self):
+        (self.work / "layout.vive").write_text("""pub signature `input-pair`(n:word, bias:word=3)
+pub signature `sum-words`(..`input-pair`):word
+""")
+        imports = "import layout (`sum-words` as `local-sum`)\n"
+        self.source.write_text(imports)
+
+        def hint(name):
+            report = subprocess.check_output([SURFACE, "signature", self.source, "--entry", name])
+            return json.loads(report)["templates"][0]["calls"][0]["text"]
+
+        fn = self.export(imports + f"""{hint("local-sum")} => n +% bias
+fn grouped_sum({hint("layout.input-pair")}):word => n +% bias
+pub fn caller(i:word) -> automatic explicit grouped:word
+  a := worker(i)?
+  b := worker(i, 5)?
+  c := grouped_sum(i)?
+  return a, b, c
+""", [WORD])
+        assert observe(fn, 17) == (20, 22, 20)
+
     def test_template_names_and_private_place_arguments(self):
         (self.work / "layout.vive").write_text("""pub family `add-one`(next)
   fn {next}(i:word):word => i +% 1
