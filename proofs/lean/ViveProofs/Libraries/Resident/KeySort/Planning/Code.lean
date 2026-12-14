@@ -14,12 +14,12 @@ open Stable.Scratch
 
 structure Layout (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) where
   merge : Target p
-  body : Body q (Stable.IndexPlan.code false merge.name) 9
+  body : Body q (Stable.IndexPlan.code false merge.name) 13
   work : Merge.Layout p merge.proc plan
 
 def inspect (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) : Option (Layout p q plan) := do
   let t ← target p q 18
-  return ⟨t,(← body? q (Stable.IndexPlan.code false t.name) 9).down,← Merge.inspect p t.proc plan⟩
+  return ⟨t,(← body? q (Stable.IndexPlan.code false t.name) 13).down,← Merge.inspect p t.proc plan⟩
 
 def args (v : Rows) (out : Option Indices) := #[v.slot,out.bind Indices.slot]
 
@@ -41,8 +41,8 @@ theorem Answer.no {v : Rows} (ready : Reservation pol m v.n none after) : Answer
 def result (v : Rows) (pol : RunPolicy) (m : Memory) : Post := fun ok slots final_ =>
   ∃ idx, ok = idx.isSome ∧ slots = args v idx ∧ Answer v pol m idx final_
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 11
-theorem done {idx : Option Indices} (site : q.code[pc]? = some (.ret idx.isSome)) (pref : Prefix (args v idx) (packed 11 s))
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 15
+theorem done {idx : Option Indices} (site : q.code[pc]? = some (.ret idx.isSome)) (pref : Prefix (args v idx) (packed 15 s))
     (post : Answer v pol m idx after) : PC p pol q pc after s (result v pol m) :=
   At.finish site _ pref ⟨idx,rfl,rfl,post⟩
 

@@ -93,23 +93,16 @@ pub fragment IndexedPlan place p place q place n syntax first syntax middle synt
     p[i] = i
     i++
   width := 1
-  pass:
-  first := 0
-  let room
-  while first < n
-    room = n - first
-    middle := min(width, room)
-    middle = first + middle
-    room = n - middle
-    end := min(width, room)
-    end = middle + end
-    ..body
-    first = end
-  expand Swap p q temp
-  room = n - width
-  if room > width
+  while true
+    first := 0
+    while first < n
+      middle := first + min(width, n - first)
+      end := middle + min(width, n - middle)
+      ..body
+      first = end
+    expand Swap p q temp
+    if n - width <= width break
     width += width
-    goto pass
 
 # Return original indices in stable key order. No resident moves.
 pub fn vector_key_permutation<K,V> vec -> p:owner

@@ -58,11 +58,11 @@ theorem worker (g : Setup p q v a b) (nonempty : 0 < v.n) :
     reads := Merge.reads g.valid g.comparison
     done := by
       intro src dst pair order s
-      exact At.finish (g.body.site 24) (args v src dst) rfl
+      exact At.finish (g.body.site 25) (args v src dst) rfl
         ⟨src,dst,rfl,rfl,pair,fun _ => order,by simp⟩
     refused := by
       intro src dst pair no s
-      exact At.finish (g.body.site 25) (args v src dst) rfl
+      exact At.finish (g.body.site 26) (args v src dst) rfl
         ⟨src,dst,rfl,rfl,pair,by simp,fun _ => no⟩ }
   have out : Produces p pol (Machine.frame q (args v a b)) m (result v a b m) :=
     Produces.start g.body (plan engine nonempty Bank.empty) rfl

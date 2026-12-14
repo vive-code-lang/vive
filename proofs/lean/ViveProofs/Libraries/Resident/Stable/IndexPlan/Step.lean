@@ -12,7 +12,7 @@ variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m : Memory}
   (g : Planner w p pol q m a b P) (small : width ≤ w.n)
 
 def cut (w : IndexMerge.Reader policy) (src dst : Indices) (width k : Nat) (s : Bank) :=
-  ((state w src dst width k s).set (w.offset 9) (reg (edge k width w.n))).set (w.offset 10) (reg (edge k (width+width) w.n))
+  ((state w src dst width k s).set (w.offset 8) (reg (edge k width w.n))).set (w.offset 11) (reg (edge k (width+width) w.n))
 
 variable (active : k < w.n) (next : Sweep w p pol q m a b P width (edge k (width+width) w.n))
   {src dst : Indices} (buffers : Matches a b src dst) (runs : Runs (ordering w) src.map w.n width k)

@@ -26,12 +26,12 @@ private theorem double {src dst : Indices} (buffers : Matches a b src dst)
   have bound := w.sized
   cases policy <;> (
     refine At.bin (g.site 20) (word_sub small) rfl ?_
-    refine At.lt (g.site 21) (Nat.lt_of_le_of_lt small bound) (show w.n-width < UInt64.size by omega) rfl rfl ?_ ?_
-    · intro less
-      refine At.bin (g.site 22) (add width width) rfl (At.jump (g.site 23) ?_)
-      exact At.rebase (next (by omega) dst src buffers.flip runs) rfl
+    refine testLE (g.site 21) (show w.n-width < UInt64.size by omega) (Nat.lt_of_le_of_lt small bound) rfl rfl ?_ ?_
     · intro last
-      exact At.rebase (g.done buffers.flip (runs.complete (by omega))) rfl)
+      exact At.jump (g.site 22) (At.rebase (g.done buffers.flip (runs.complete (by omega))) rfl)
+    · intro less
+      refine At.bin (g.site 23) (add width width) rfl (At.jump (g.site 24) ?_)
+      exact At.rebase (next (by omega) dst src buffers.flip runs) rfl)
 
 include g small next in
 private theorem advance {src dst : Indices} (buffers : Matches a b src dst)
