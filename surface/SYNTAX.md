@@ -4011,6 +4011,9 @@ for an indented `using` worker with no result signature when a static
 column supplies its keyword. Only a role written in the header
 shadows a syntax input. For an implicitly opened
 field, write `row.value` or open `value` explicitly.
+The same rule holds in a `family` and a module-level `static for`.
+For example, with `item` bound to 3, a local function
+`fn(item:word):word => item +% {item}` returns 10 for argument 7.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
 A static row can also supply a private place. In the

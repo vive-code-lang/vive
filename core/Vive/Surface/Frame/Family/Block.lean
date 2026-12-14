@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Family.Group
 import Vive.Surface.Frame.Family.Header
 import Vive.Source.Comments
 import Vive.Source.AssemblyText
+import Vive.Surface.Frame.Family.Workers
 
 /-! The first content row sets the template margin. Within parentheses
     any indentation is legal. Keep physical ordinals for all rows. -/
@@ -14,6 +15,7 @@ structure FamilyBody where
   indent : Nat
   rows : Array String
   literal : Source.AssemblyText.Literals rows := ⟨_,rfl⟩
+  workers : Thunk WorkerSites := .mk fun _ => WorkerSites.declarations rows
 
 namespace FamilyBody
 

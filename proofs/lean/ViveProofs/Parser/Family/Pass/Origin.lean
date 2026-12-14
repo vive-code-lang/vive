@@ -78,7 +78,7 @@ theorem Document.copied (h : Document path text deps p lines es last codes) (at_
 theorem Document.ordinal (h : Document path text deps p lines es last codes) (at_ : e ∈ es)
     (pick : e.cause = .selection b) (hit : e.rows[k]? = some r) :
     Output.Boundary b r ∨ ∃ i j, ∃ (hi : i < b.family.rows.size) (hj : j < b.body.rows.size), k = i*Output.width b+1+j ∧
-      SelectedRow path b b.family.rows[i] j r ∧ Located text b.body.rows[j] {number:=b.body.first+j+1} r := by
+      SelectedRow path b b.family.rows[i] j r ∧ Located text b.body.rows[j] (Output.selectedSite b b.family.rows[i] j) r := by
   obtain ⟨region,rows⟩ := h.copied at_ pick
   exact rows.source region h.input hit
 

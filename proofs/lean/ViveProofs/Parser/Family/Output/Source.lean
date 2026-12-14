@@ -22,13 +22,16 @@ theorem NamedRow.located (h : NamedRow use pad which i out) (source : Origin pat
   obtain ⟨ps,_,mapped⟩ := (h.plan source live).mapping
   exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped.authored⟩
 
+def selectedSite (b : Vive.Surface.Frame.StaticBlock) (vs : Array String) (j : Nat) :=
+  b.body.slot j (Vive.Surface.Frame.Substitution.environment b.family.names vs)
+
 theorem SelectedRow.located (h : SelectedRow file b vs j out) (region : Block file lines start b)
     (input : Input text lines) (live : j < b.body.rows.size) :
-    Located text b.body.rows[j] {number:=b.body.first+j+1} out := by
+    Located text b.body.rows[j] (selectedSite b vs j) out := by
   obtain ⟨ps,_,mapped⟩ := (h.plan live).mapping
   obtain ⟨_,_,_,body⟩ := region
   obtain ⟨raw,hit,width⟩ := body.authored input live
-  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped.authored .source⟩
+  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped⟩
 
 theorem Named.provider (h : Named u line rows) (loaded : Scope.Resolved files caller text u.name u.family)
     (stored : (caller,text) ∈ files.texts) :
@@ -44,7 +47,7 @@ theorem Named.provider (h : Named u line rows) (loaded : Scope.Resolved files ca
 theorem Selection.source (h : Selection file b rows) (region : Block file lines start b) (input : Input text lines)
     (lookup : rows[k]? = some r) :
     Boundary b r ∨ ∃ i j, ∃ (vi : i < b.family.rows.size) (live : j < b.body.rows.size), k = i*width b+1+j ∧
-      SelectedRow file b b.family.rows[i] j r ∧ Located text b.body.rows[j] {number:=b.body.first+j+1} r := by
+      SelectedRow file b b.family.rows[i] j r ∧ Located text b.body.rows[j] (selectedSite b b.family.rows[i] j) r := by
   rcases h.origin lookup with control | ⟨i,j,_,value,live,index,read,_⟩
   · exact .inl control
   · obtain ⟨hi,rfl⟩ := Array.getElem?_eq_some_iff.mp value

@@ -10,7 +10,8 @@ open Vive.Surface.Frame.FamilyBody (limit content padding visible)
 def Body (lines : Array String) (first : Nat) (body : FamilyBody) (asm := false) :=
   let part := lines.extract first body.stop
   body.first = first ∧ Body.Extent lines first body.stop asm ∧ Body.Indent part body.indent asm ∧
-    body.rows = part.map (visible body.indent) ∧ (Body.state lines first asm body.stop).depth = 0
+    body.rows = part.map (visible body.indent) ∧ (Body.state lines first asm body.stop).depth = 0 ∧
+    body.workers = .mk fun _ => Vive.Surface.Frame.WorkerSites.declarations body.rows
 
 namespace Body
 
@@ -81,12 +82,14 @@ theorem Outcome.run (h : Outcome path lines first asm result) : FamilyBody.read 
     simp only [limit_iff.mpr extent,leading_iff.mpr head,aligned,bne_iff_ne,if_pos more]
     rfl
   | @ok b h =>
-    obtain ⟨start,extent,⟨⟨_,head,eq⟩,fits⟩,rows,closed⟩ := h
+    obtain ⟨start,extent,⟨⟨_,head,eq⟩,fits⟩,rows,closed,sites⟩ := h
     have aligned := fits_iff.mpr fits
     unfold short at aligned
     simp only [limit_iff.mpr extent,leading_iff.mpr head,←eq,aligned,←rows,closed]
     rw [←start]
-    rcases b with ⟨first,last,depth,words,⟨raw,rfl⟩⟩
+    rcases b with ⟨first,last,depth,words,⟨raw,rfl⟩,workers⟩
+    change workers = .mk (fun _ => Vive.Surface.Frame.WorkerSites.declarations words) at sites
+    subst workers
     rfl
 
 private theorem result (path lines first asm) : Outcome path lines first asm (FamilyBody.read path lines first asm) := by
@@ -106,7 +109,7 @@ private theorem result (path lines first asm) : Outcome path lines first asm (Fa
       split
       · exact .unfinished bound head (fits_iff.mp pos) ‹_›
       · have closed : (state lines first asm (limit lines first asm)).depth = 0 := by omega
-        exact .ok ⟨rfl,bound,⟨⟨line,head,rfl⟩,fits_iff.mp pos⟩,rfl,closed⟩
+        exact .ok ⟨rfl,bound,⟨⟨line,head,rfl⟩,fits_iff.mp pos⟩,rfl,closed,rfl⟩
 
 theorem result_iff : FamilyBody.read path lines first asm = out ↔ Outcome path lines first asm out :=
   ⟨fun eq => eq ▸ result .., Outcome.run⟩

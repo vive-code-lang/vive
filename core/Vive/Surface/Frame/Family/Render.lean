@@ -97,8 +97,16 @@ def templateRole (rows : Source.AssemblyText.Literals lines asm) (j : Nat) : Row
   | none => .head label?
   | some q => .operand q label?
 
+def WorkerSites.inputs (sites : WorkerSites) (j : Nat) (env : Bindings) :=
+  (sites[j]?.getD []).filterMap fun (remaining,head?) => do
+    let some head := head? | return remaining
+    let keyword := if head.contains '{' then Substitution.text head env else env.getD head head
+    if keyword == "fn" then some remaining else none
+
 def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :=
-  {number := body.first+j+1, caller := env, role := templateRole body.literal j}
+  let workerInputs := body.workers.get.inputs j env
+  {number := body.first+j+1, caller := env, role := templateRole body.literal j,
+   fragment := if workerInputs.isEmpty then none else some {source := body.rows[j]!,keys := {},workerInputs}}
 
 def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
   expandLine file (body.slot j env) body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
@@ -108,12 +116,6 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
   Substitution.instantiate {number := family.firstLine+j, file := some family.file, role := templateRole family.literal j}
     family.body[j]! (min family.indent (FamilyBody.padding family.body[j]!)) bindings indentation
 
-def FragmentLocals.workerInputs (scope : FragmentLocals) (j : Nat) (env : Bindings) :=
-  (scope.workers[j]?.getD []).filterMap fun (remaining,head?) => do
-    let some head := head? | return remaining
-    let keyword := if head.contains '{' then Substitution.text head env else env.getD head head
-    if keyword == "fn" then some remaining else none
-
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys)
     (workerInputs : List Nat := []) : RowOrigin :=
   {number := family.firstLine+j, file := some family.file, statement? := family.statement?, role := templateRole family.literal j,
@@ -122,7 +124,7 @@ private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (key
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (privateRoots : PrivateRoots := .pure {})
     (instance? : Option FamilyInstance := none) (indent := family.indent) :=
-  let origin := family.origin j keys (family.locals.workerInputs j bindings)
+  let origin := family.origin j keys (family.locals.workers.inputs j bindings)
   expandLine family.file {origin with caller := bindings,privateRoots,instance?} family.body[j]! indent
     (Assembly.bindings family.literal indent j bindings) indentation
 

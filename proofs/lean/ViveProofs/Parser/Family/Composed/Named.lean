@@ -18,7 +18,7 @@ theorem Copy.origin (h : Copy path body env i r) : r.origin.file = none ∧ r.or
   Assembly.origin (copy_iff.mpr h)
 
 def definition (f : DeclarationFamily) : FamilyBody :=
-  ⟨f.firstLine-1,f.firstLine-1+f.body.size,f.indent,f.body,f.literal.forMode false⟩
+  ⟨f.firstLine-1,f.firstLine-1+f.body.size,f.indent,f.body,f.literal.forMode false,.pure f.locals.workers⟩
 
 def provider (codes : Codes) (root : String) (fs : TemplateScope) (path : String) (n : Vive.Surface.Frame.FamilyInstance) : Rules where
   writer := {

@@ -34,12 +34,12 @@ theorem Captured.nested (h : Captured text body) (child : Child body first f b) 
   exact ⟨raw,loc ▸ pos,by rw [eq,Body.visible_length,len]⟩
 
 theorem Captured.copy (h : Captured text body) (live : i < body.rows.size) (copy : Composed.Copy path body env i r) :
-    Output.Located text body.rows[i] {number:=line body i} r := by
+    Output.Located text body.rows[i] (body.slot i env.values) r := by
   have eq := Assembly.expandLine_iff.mpr copy
   rw [getElem!_pos body.rows i live] at eq
   obtain ⟨segs,_,map⟩ := (Assembly.rendered_iff.mp eq).mapping
   obtain ⟨raw,pos,width⟩ := h _ live
-  exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map.authored .source⟩
+  exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map⟩
 
 def template : Task → FamilyBody
   | .copies b .. => b.body

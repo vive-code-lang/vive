@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.AssemblyText
+import Vive.Surface.Frame.Family.Workers
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Origins
@@ -61,9 +62,7 @@ inductive CapturedSignature where
 
 structure FragmentLocals where
   keys : Array String := #[]
-  /-- Byte distances from the end of each row. An ambiguous cleanup
-      initializer must also resolve its supplied keyword to `fn`. -/
-  workers : Array (List (Nat × Option String)) := #[]
+  workers : WorkerSites := #[]
 
 structure DeclarationFamily where
   parameters : Array TemplateFormal

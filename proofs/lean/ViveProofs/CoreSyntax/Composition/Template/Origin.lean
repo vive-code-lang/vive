@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Composition.Template.Placement
 namespace ViveProofs.CoreSyntax.Composition.Template
 open Parser.Family.Expansion (capturedRows)
 open Parser.Family.Fragment (Tree leaves packed)
-open Parser.Family.Output (Located)
+open Parser.Family.Output (Located selectedSite)
 
 def ordinal (trees : List Tree) (root : Nat) := (leaves (trees.take root)).length
 
@@ -24,7 +24,7 @@ theorem Retained.origin {k : Nat} (doc : Parser.Family.Pass.Document path text d
     (row : u < p.source.length) :
     ∃ r, (leaves trees)[ordinal trees root+u]? = some r ∧
       (packed (leaves trees)).site? (ordinal trees root+u+1) = some r.origin ∧
-      Located text b.body.rows[offset (parts b) i+u]! {number:=b.body.first+offset (parts b) i+u+1} r := by
+      Located text b.body.rows[offset (parts b) i+u]! (selectedSite b v (offset (parts b) i+u)) r := by
   obtain ⟨block,out⟩ := doc.copied (List.mem_of_getElem? event) select
   have span := member_span b part
   obtain ⟨r,get,made,_⟩ := picked_at out member_ span row
@@ -32,7 +32,7 @@ theorem Retained.origin {k : Nat} (doc : Parser.Family.Pass.Document path text d
   have lookup := kept.at_ get
   have live : offset (parts b) i+u < b.body.rows.size := by omega
   exact ⟨r,lookup,Parser.Family.Fragment.site_iff.mpr ⟨r,lookup,rfl⟩,by
-    simpa [getElem!_pos b.body.rows (offset (parts b) i+u) live,Nat.add_assoc] using made.located block doc.input live⟩
+    simpa only [getElem!_pos b.body.rows (offset (parts b) i+u) live] using made.located block doc.input live⟩
 
 open Vive.Surface.Frame.FamilyFragment.Body (align)
 
@@ -42,7 +42,7 @@ theorem Retained.placed_origin {k : Nat} (doc : Parser.Family.Pass.Document path
     (event : es[k]? = some e) (select : e.cause = .selection b) (part : (parts b)[i]? = some p)
     (member_ : b.family.rows[j]? = some v) (kept : Retained sg cg trees root name p b (interval e b j i p))
     (published : Emitted path deps prep trees out) (row : u < p.source.length) :
-    ∃ r, Located text b.body.rows[offset (parts b) i+u]! {number:=b.body.first+offset (parts b) i+u+1} r ∧
+    ∃ r, Located text b.body.rows[offset (parts b) i+u]! (selectedSite b v (offset (parts b) i+u)) r ∧
       ∃ (ys : List Vive.Surface.Frame.ExpandedRow) (n width : Nat), capturedRows (some path) deps ys = out ∧
         ys[n]? = some (align r width) ∧ out.site? (n+1) = some (align r width).origin := by
   obtain ⟨r,at_,_,site⟩ := kept.origin doc event select part member_ row

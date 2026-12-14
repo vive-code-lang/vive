@@ -4117,7 +4117,8 @@ introduces a destination, list it in `local` or pass its name as a
 `syntax` input. This also applies to the places produced by `unpack`
 and `edit.call`.
 Names written as local function inputs or results shadow identically
-named fragment inputs, private places and static columns in the body.
+named family and fragment inputs, private places and static columns in
+the body. This includes module-level declaration loops.
 A template or static row can supply `fn`. An indented `using`
 initializer with no written result can also open a cleanup scope.
 Its keyword must resolve to `fn` during fragment expansion for these

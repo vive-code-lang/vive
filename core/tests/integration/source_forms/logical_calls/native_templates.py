@@ -659,6 +659,21 @@ pub fn caller(n:word) -> x y:word
         self.assertEqual(observe(fn, 91)[:2], (12, 4))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_generated_declarations_keep_written_worker_roles(self):
+        fn = self.export("""family Make(name, `else`)
+  fn name(n:word):word
+    worker := fn(`else`:word):word => `else` +% {else}
+    return worker(7)?
+instantiate Make(first,n)
+static for item in [3]
+  fn second():word
+    worker := fn(item:word):word => item +% {item}
+    return worker(7)?
+pub fn caller(n:word):word => first(n)? +% second()?
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[0], 108)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_quoted_fragment_places(self):
         source = """record Box Tag:word derive copy forget
 fragment Add(place dst, a:word, b:word)
