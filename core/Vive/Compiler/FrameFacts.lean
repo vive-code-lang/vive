@@ -8,7 +8,10 @@ open Lean
 /-- A client can name the exposed fields and every declared state.
     Ordinals describe the storage without revealing private field names. -/
 def frameLayout (f : FrameSyntax.Frame) : Json :=
-  let positions := fun (names : List String) => f.fields.zipIdx.filter fun (field,_) => names.contains field.name
+  let fields := f.fields.zipIdx
+  let width := fields.length
+  let positions (names : List String) := Analysis.withMembers width names fun live =>
+    fields.filter fun (field,_) => live field.name
   let exposed := (positions f.exposed).map fun (field,n) => (field.name,toJson n)
   let states := f.states.map fun (name,live) => (name,toJson ((positions live).map Prod.snd))
   let slots := f.fields.map fun field => field.type.getD "vacant"
