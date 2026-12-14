@@ -598,6 +598,10 @@ def package_entries():
         entry, = query("coverage", CORE.parent / "examples" / package, name)["exports"]
         return entry["proofs"]
 
+    tasks, = query("coverage", "tests/integration/packages/scopes", "tasks.run")["exports"]
+    for claim in ("sourceFramed", "sourceTaskObservations"):
+        assert tasks["proofs"][claim]["status"] == "proved", tasks["proofs"][claim]
+
     workers = package_proofs("durable-kv/service", "workers")
     assert workers["typing"]["status"] == workers["sourceContract"]["status"] == "proved"
     assert workers["sourceOwnership"]["status"] == workers["providerABI"]["status"] == "conditional"

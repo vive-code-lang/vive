@@ -616,6 +616,11 @@ without importing the type name. Coverage keeps the defining module’s
 type for that local. Generated locals can also share a trailing type,
 as in [`flushed_products`](../tests/integration/packages/ambient/client.vive).
 
+In the [tasks package](../tests/integration/packages/scopes/tasks.vive),
+`tasks.run` spawns `right`, which the module interface declares privately.
+Coverage resolves the child’s call in the module that owns `tasks.vive`,
+even though another file implements `right`.
+
 A mixed program has one meaning for each selected worker. The report
 counts retained Surface bodies, Core procedures, generated bodies and
 provider declarations.

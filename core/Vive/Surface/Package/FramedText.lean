@@ -14,6 +14,8 @@ structure FramedText where
   sites : Array Frame.RowOrigin
   expansion : Option Frame.Expansion := none
   origin : String → String := id
+  /-- The module that can call its private interface across source files. -/
+  owner? : Option String := none
   bodyInputs? : Option (Source.FrameInterface × Source.FrameSource) := none
 
 def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
