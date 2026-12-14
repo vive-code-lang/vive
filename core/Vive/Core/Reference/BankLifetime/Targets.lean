@@ -17,10 +17,8 @@ private theorem ExceptAt.install (h : ExceptAt ids ss us) (here : j ∈ ids) :
   rw [Slots.set_other (show j ≠ i from fun e => absent (e ▸ here))]
   exact h i absent
 
-private theorem changed (h : nonOwner v) : ExceptAt ids ss (ss.set! i v) := by
-  intro j _
-  apply Retains.set (i := i) (ss := ss) (v := v)
-  rintro _ _ rfl; contradiction
+private theorem changed (h : nonOwner v) : ExceptAt ids ss (ss.set! i v) :=
+  fun j _ => Retains.write h j
 
 private theorem output_one : ExceptAt [i] ss (ss.set! i v) := ExceptAt.refl.install (by simp)
 
@@ -37,7 +35,6 @@ private theorem fields (base : ExceptAt ids ss us) (xs : List Value) (f : Value 
   rw [List.getElem_zip] at index
   exact prev.install (List.mem_of_getElem index)
 
-set_option maxHeartbeats 600000 in
 theorem results (places : destinations op = some ids) (raw : runOp policy ss m op = .ok out) :
     ExceptAt ids ss out.slots := by
   cases op <;> cases places
@@ -56,16 +53,11 @@ theorem results (places : destinations op = some ids) (raw : runOp policy ss m o
       · exact fields (changed rfl) _ id
       · exact fields .refl _ Value.reference
   all_goals
-    apply (show Result.Ensures (fun e : Effect => ExceptAt _ ss e.slots) _ → _ from by
-      intro h; unfold Result.Ensures at h; exact h _ raw)
-    simp only [runOp]
+    simp only [runOp] at raw
     repeat' first
-      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
-      | exact .refl
-      | exact output_one
-      | exact output_two rfl
-      | intro _
-      | split
+      | obtain ⟨_,_,raw⟩ := Result.bind_ok raw
+      | split at raw
+      | cases raw <;> (with_reducible first | apply ExceptAt.refl | apply output_one | apply output_two) <;> rfl
 
 theorem stored_nonOwning (shape : Stored p q ss) (kind : nonOwning p q i)
     (slot : ss[i]! = some (.owner token xs)) : False := by

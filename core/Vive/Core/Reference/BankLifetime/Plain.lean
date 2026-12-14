@@ -7,25 +7,25 @@ namespace Vive.Core.Reference.BankLifetime
 open FrameOccupancy.Composition (source_slot)
 
 private theorem scalar (raw : scalarResult ss op = .ok (some v)) (allowed : sameSlot (.scalar i op)) :
-    Grows old (some v) := by
+    nonOwner (some v) := by
   cases op <;> try contradiction
   case integer | toInt =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     try obtain ⟨_,_,done⟩ := Result.bind_ok done
     obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp (Except.ok.inj done)
-    rw [← eq]; unfold integerValue; split <;> simp [Grows]
+    rw [← eq]; unfold integerValue; split <;> rfl
   case wordOfOctet =>
     obtain ⟨x,_,done⟩ := Result.bind_ok raw
     cases x <;> cases done
-    simp [Grows]
+    rfl
   case octetOfWord | fromBits =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     split at done <;> cases done
-    simp [Grows]
+    rfl
   all_goals
     repeat' obtain ⟨_,_,raw⟩ := Result.bind_ok raw
     cases raw
-    simp [Grows]
+    rfl
 
 private theorem store (raw : runOp policy ss m (.store i pos val) = .ok out) : Retains ss out.slots := by
   obtain ⟨old,slot,next⟩ := Result.bind_ok raw
@@ -43,38 +43,21 @@ private theorem rawRetains (allowed : sameSlot op = true) (raw : runOp policy ss
     obtain ⟨v,got,done⟩ := Result.bind_ok raw
     cases v <;> cases done
     · exact .same _
-    · exact .set (scalar got allowed)
+    · exact .write (scalar got allowed)
   case endLoans loans =>
     cases raw
-    intro i
-    change Grows _ (moveArgs ss loans)[i]!
-    rw [moveArgs_value]; split <;> first | exact .same _ | simp [Grows]
+    exact .erased _
   case byteStore =>
     obtain ⟨_,_,_,_,_,_,eq⟩ := RepeatedStores.store_frame raw
     rw [eq]
     exact .same _
-  case lend | slen | scap =>
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
-    cases done
-    exact .set (by simp [Grows])
-  case shas =>
-    obtain ⟨⟨_,_⟩,_,next⟩ := Result.bind_ok raw
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    cases done; exact .same _
-  case' openSlice =>
-    obtain ⟨v,_,raw⟩ := Result.bind_ok raw
-    split at raw <;> try contradiction
   case' openWindow w => cases w
   all_goals
-    repeat' obtain ⟨_,_,raw⟩ := Result.bind_ok raw
-    try dsimp only at raw
-    first
-    | cases raw
-    | split at raw <;> cases raw
-    all_goals first
-      | exact .same _
-      | exact .set (by simp [Grows])
-      | exact (Retains.set (by simp [Grows])).trans (.set (by simp [Grows]))
+    simp only [runOp] at raw
+    repeat' first
+      | obtain ⟨_,_,raw⟩ := Result.bind_ok raw
+      | split at raw
+      | cases raw <;> (with_reducible first | apply Retains.same | apply Retains.write | apply Retains.write_two) <;> rfl
 
 theorem retains (allowed : ordinary op = true) (raw : runOp policy ss m op = .ok out) : Retains ss out.slots :=
   (Bool.or_eq_true_iff.mp allowed).elim (fun h => rawRetains h raw) (fun h => structure_retains h raw)

@@ -8,19 +8,19 @@ import Vive.Core.Reference.ElementLoan
 namespace Vive.Core.Reference.BankLifetime
 variable {ss : Slots}
 
-private theorem erased (xs : List Nat) : Retains ss (moveArgs ss xs) := by
+theorem Retains.erased (xs : List Nat) : Retains ss (moveArgs ss xs) := by
   intro i
   rw [moveArgs_value]
   split <;> first | exact .same _ | simp [Grows]
 
-private theorem one (h : nonOwner v) : Retains ss (ss.set! i v) := by
+theorem Retains.write (h : nonOwner v) : Retains ss (ss.set! i v) := by
   apply Retains.set
   intro id ys held
   cases held
   contradiction
 
-private theorem two (left : nonOwner v) (right : nonOwner u) : Retains ss ((ss.set! i v).set! j u) :=
-  (one left).trans (one right)
+theorem Retains.write_two (left : nonOwner v) (right : nonOwner u) : Retains ss ((ss.set! i v).set! j u) :=
+  (Retains.write left).trans (Retains.write right)
 
 private theorem decoded (read : readObject shape bytes offset = some x) : nonOwner (some x) := by
   apply (ObjectCodec.read_form read).raw.values (P := fun y => nonOwner (some y))
@@ -43,20 +43,20 @@ private theorem returned (raw : runOp policy ss m (.restore root i extent elem e
     | slice => contradiction
     | buffer _ => obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.buffer_restored read; rfl
     | fixed _ _ | place _ => exact decoded read
-  exact one ok
+  exact .write ok
 
 theorem structure_retains (known : structural op) (raw : runOp policy ss m op = .ok out) : Retains ss out.slots := by
   cases op <;> try contradiction
   case pack | inject =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     cases done
-    exact (erased _).trans (.set (by simp [Grows]))
+    exact (Retains.erased _).trans (.write rfl)
   case restore => exact returned raw
   all_goals
     simp only [runOp] at raw
     repeat' first
       | obtain ⟨_,_,raw⟩ := Result.bind_ok raw
       | split at raw
-      | cases raw <;> (with_reducible first | apply Retains.same | apply one | apply two) <;> rfl
+      | cases raw <;> (with_reducible first | apply Retains.same | apply Retains.write | apply Retains.write_two) <;> rfl
 
 end Vive.Core.Reference.BankLifetime
