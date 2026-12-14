@@ -519,6 +519,31 @@ pub fn caller(edit data:mutview<u32>, cut:word):word !{spawn}
         assert list(data) == [27, 2, 3, 27]
         self.check_framed("workerSeparation", "dispatchEntry")
 
+    def test_reuse_workers_after_a_conditional_split(self):
+        fn = self.export("""fn split<T>(edit rows:mutview<T>, hint:view<T>, step:word) -> l r:mutview<T>@rows
+  guard step <= hint.len
+  return rows[..step],rows[step..]
+
+fn bump(edit xs:mutview<u16>)
+  if xs.len > 0
+    xs[0] = xs[0] +% 1
+
+pub fn caller(edit data:mutview<u16>, pivot step:word):word !{spawn}
+  lo hi := edit data[..pivot], edit data[pivot..]
+  if try invoke split(edit lo, hi, step, a, b)
+    invoke parallel bump(edit a) | bump(edit hi)?
+    invoke parallel bump(edit hi) | bump(edit a)?
+    return b.len
+  invoke parallel bump(edit lo) | bump(edit hi)?
+  return 99
+""", [c.POINTER(c.c_uint16), c.c_size_t, WORD, WORD])
+        data = (c.c_uint16 * 4)(1, 2, 3, 4)
+        assert observe(fn, data, 4, 2, 1)[0] == 1
+        assert list(data) == [3, 2, 5, 4]
+        assert observe(fn, data, 4, 1, 2)[0] == 99
+        assert list(data) == [4, 3, 5, 4]
+        self.check_framed("workerSeparation", "dispatchEntry")
+
     def test_interleaved_window_parents(self):
         source = """record Frame rows:u16[2] derive copy forget
 fn score(cut:word):word

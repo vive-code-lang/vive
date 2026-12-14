@@ -74,6 +74,22 @@ theorem rebind {s out : Slots} {i : Nat}
   obtain ⟨inside,same⟩ := passed j pair
   exact restore_retained enter (List.mem_zipIdx_iff_getElem?.mp pair) inside (fun _ => same)
 
+/-- A local call restores the whole caller slot if every occurrence
+    returns its entry descriptor, including narrowed arguments. -/
+theorem rebindCall {s out : Slots} {i : Nat}
+    (prep : prepareCall s xs ws = .ok (some (actual,parents)))
+    (body : Path p policy f (entrySlots f actual) ret out)
+    (passed : ∀ j, (i,j) ∈ xs.zipIdx → out[j]? = (entrySlots f actual)[j]?) :
+    (restoreArgs (moveArgs s xs) xs (restoreParents parents out))[i]? = s[i]? := by
+  apply rebind prep
+  intro j pair
+  have bound := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1
+  have inside : j < actual.size := by rwa [prepare_size prep]
+  have seen := passed j pair
+  rw [entrySlots_arg inside] at seen
+  exact ⟨by rw [Provider.History.frame_size body]; simp [entrySlots]; omega,
+    by simp only [CallInventory.value_eq_join,seen]⟩
+
 theorem Path.keeps (path : Path p policy q start pc slots) (safe : Control p names mode)
     (known : views p names) (here : Registered p names q)
     (held : ∀ {pc : Nat} {ins}, q.code[pc]? = some ins → Schedule.preserves p q.decl i ins) :
@@ -101,15 +117,10 @@ theorem Path.keeps (path : Path p policy q start pc slots) (safe : Control p nam
     exact at_native known child leaf given kept
   | @call _ _ _ _ _ _ _ _ _ _ actual _ callee _ ret _ _ site prep resolved history _ prior inner =>
     apply Eq.trans _ (prior here held)
-    apply rebind prep
+    apply rebindCall prep history
     intro j pair
     obtain ⟨child,kept⟩ := pass here (held site) site pair resolved
-    have bound := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1
-    have inside : j < actual.size := by rwa [prepare_size prep]
-    have seen := inner child (site_kept known child kept)
-    rw [entrySlots_arg inside] at seen
-    exact ⟨by rw [Provider.History.frame_size history]; simp [entrySlots]; omega,
-      by simp only [CallInventory.value_eq_join,seen]⟩
+    exact inner child (site_kept known child kept)
 
 theorem Path.descriptor (path : Path p policy q start pc slots) (safe : Control p names mode)
     (known : views p names) (here : Registered p names q) (held : Schedule.descriptor q i) :

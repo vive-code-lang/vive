@@ -979,6 +979,14 @@ The reader recovers each grant's operands, both exits and the final
 result places from the lexical body. The [window tests](../tests/integration/source_forms/logical_calls/windows.py)
 also check the permissions and worker separation on the resulting views.
 
+In `test_reuse_workers_after_a_conditional_split`, the helper reads one
+window while splitting the other. On success two joins reuse the same
+pair. On refusal the workers edit the original halves. To keep the
+separation proof across a call, `workerSeparation` checks that every
+position receiving a retained window preserves its descriptor.
+This uses the [scheduler's input and publication checks](../Vive/Core/Reference/Interleaving/HostLoans.lean)
+on both exits. Workers can still change the bytes inside their writable windows.
+
 The schedule check follows each reachable pair of instructions through calls,
 forks and all four join outcomes. It compares the grant cuts, bank layout,
 retained slots and launch conditions. At the same ticks with the same inputs

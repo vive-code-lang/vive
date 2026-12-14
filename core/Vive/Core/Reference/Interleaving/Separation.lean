@@ -128,7 +128,7 @@ private theorem granted_split (here : Live source p names policy root args a)
   have inputs := here.incoming safe stable
   obtain ⟨initial,stack,hist⟩ := here.history
   rcases (Bool.or_eq_true_iff.mp ok).symm with field | old
-  · have facts := WindowFact.observed hist
+  · have facts := WindowFact.observed ⟨_,_,safe,stable,here.site.known⟩ hist
     apply (of_decide_eq_true field).split (facts.roots before)
     apply (inputs.supplies .refl).orElse
     apply (suppliesFields facts).orElse
@@ -185,7 +185,7 @@ theorem Partitions.split (cert : Partitions p names) (here : Live source p names
   simp only [partitionSite,dispatch,Bool.and_eq_true,List.contains_iff_mem,Except.toOption,Option.any_some,
     found left,found right,decide_eq_true_eq] at cut
   obtain ⟨_,_,past⟩ := here.history
-  obtain ⟨first,last⟩ := WindowFact.arms past site ls
+  obtain ⟨first,last⟩ := WindowFact.arms ⟨_,_,safe,stable,known⟩ past site ls
   exact ⟨granted_split here safe stable cut.2 (allowed cut.1),
     cert.transfer known first allowed ls (found left) (prepare_empty _ _),
     cert.transfer known last allowed rs (found right) (prepare_empty _ _)⟩
@@ -205,7 +205,7 @@ theorem Partitions.current (cert : Partitions p names) (input : Registered p nam
       have target : p.findProc? name = some callee := Checked.findProc?_eq _ _ ▸ found
       intro need
       have arity := (prepare_size prepared).trans (cert.link registered instr target need).2.1
-      have delegated := cert.transfer registered (WindowFact.observed prior) (path registered ih prior) instr target prepared
+      have delegated := cert.transfer registered (WindowFact.observed ⟨_,_,safe,kept,registered⟩ prior) (path registered ih prior) instr target prepared
       exact (delegated need).preserves (SameSlots.entry arity)
   obtain ⟨_,saved,hist⟩ := here.history
   exact path (stays safe input saved) (stack saved) hist

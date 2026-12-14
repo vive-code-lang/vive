@@ -18,7 +18,7 @@ private def Holds (s : LoanSplit) (r : Relation) (u v : Slots) : Phase → Prop
   | .lost => True
 
 private def Valid (s : LoanSplit) (p : Checked) (issues : Op → Bool) (r : Relation) :=
-  ∀ {policy grant op u v}, issues op → CallFrame.Success p policy grant op u v → Holds s r u v .issued
+  ∀ {policy grant op u v}, issues op → CallFrame.Action p policy grant op u true v → Holds s r u v .issued
 
 private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s p issues r) (test : s.checked issues q)
     (history : Provider.History p policy supply q start pc returned)
@@ -41,7 +41,8 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
       · rename_i accepted
         obtain ⟨yes,make⟩ := Bool.and_eq_true_iff.mp accepted
         simp only [Holds] at known
-        simpa [Holds,CallInventory.value_eq_join,width,known] using valid make (done yes)
+        subst ok
+        simpa [Holds,CallInventory.value_eq_join,width,known] using valid make done
       · split
         · exact (kept _ ‹_›).trans known
         · trivial
@@ -144,7 +145,7 @@ private theorem lens (input output : Nat) :
     Valid ⟨input,output,output⟩ p (opens input output) (fun _ x y _ => Descends x y) := by
   intro _ _ op u v made executed
   cases executed with
-  | native _ _ | call _ _ _ _ => contradiction
+  | native _ _ _ _ | call _ _ _ _ => contradiction
   | scheduled obs => cases obs <;> contradiction
   | primitive raw ok =>
     unfold opens at made
@@ -242,7 +243,7 @@ private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issue
   cases executed with
   | primitive raw _ => cases raw
   | scheduled obs => cases obs
-  | native found leaf => rw [found] at made; simp [windows,lent,checked,leaf] at made
+  | native _ found leaf _ => rw [found] at made; simp [windows,lent,checked,leaf] at made
   | call prep found run exit =>
     simp only [found,Option.any_some] at made
     exact splitCall pos made prep run exit

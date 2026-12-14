@@ -174,7 +174,7 @@ private def Cut.holds (c : Cut) (s t : Slots) :=
   (split c.left c.right).holds t ∧ ∀ src, c.parent? = some src → ∀ r pos,
     touches c.left t r pos ∨ touches c.right t r pos → touches src s r pos
 
-/-- Both children inherit separation from the parent's untouched siblings. -/
+/-- Both children inherit separation from siblings whose descriptors survive. -/
 @[inline] private def Cut.apply (c : Cut) (old : List WindowFact) (intact : Nat → Bool) :=
   split c.left c.right :: match c.parent? with
   | none => []
@@ -204,28 +204,95 @@ private theorem Cut.applied (cut : Cut) (known : Known row s) (same : ∀ i, int
     rw [touches,CallInventory.value_eq_join,same _ live,←CallInventory.value_eq_join] at peer
     exact apart r pos (law.2 _ found r pos (by first | exact .inl child | exact .inr child)) peer
 
+/-- Use the same checked descriptor discipline as the dispatch. -/
+def Scoped (p : Checked) (q : CheckedProc) :=
+  ∃ names mode, Control p names mode ∧ views p names ∧ Registered p names q
+
+private theorem Scoped.calls {pc : Nat} (here : Scoped p q)
+    (site : q.code[pc]? = some (.step (.call name ts xs ws) y n)) (found : p.findProc? name = some f) : Scoped p f := by
+  obtain ⟨names,mode,safe,held,known⟩ := here
+  exact ⟨names,mode,safe,held,name,((safe.body known).calls site found).1,found⟩
+
 private structure Grant (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) where
   cut : Cut
-  sound : ∀ {policy grant s args parents pc values},
+  sound : ∀ {policy s args parents pc values}, Scoped p q →
     prepareCall s xs ws = .ok (some (args,parents)) →
-    Provider.History p policy grant q (entrySlots q args) pc values → q.code[pc]? = some (.ret true) →
+    Path p policy q (entrySlots q args) pc values → q.code[pc]? = some (.ret true) →
     cut.holds s (restoreArgs (moveArgs s xs) xs (restoreParents parents values))
 
 private abbrev Search (p : Checked) :=
   (q : CheckedProc) → (xs : List Nat) → (ws : List CallWindow) → List (Grant p q xs ws)
 
-/-- Resolve a callee once per site, before dataflow iteration. -/
-private def returnedAt (find : Search p) : Instr → List Cut
+/-- A slot survives only if every formal receiving it keeps the descriptor. -/
+private def replaced : List Nat → List Slot → List Nat
+  | i :: xs, s :: fs =>
+    let rest := replaced xs fs
+    if Schedule.incoming s then rest else i :: rest
+  | xs, _ => xs
+
+private theorem preserved {j : Nat} (intact : i ∉ replaced xs fs) (pair : (i,j) ∈ xs.zipIdx) :
+    fs[j]?.any Schedule.incoming := by
+  rw [List.mem_zipIdx_iff_getElem?] at pair
+  induction xs generalizing fs j with
+  | nil => simp at pair
+  | cons x xs ih =>
+    cases fs with
+    | nil => exact False.elim (intact (List.mem_of_getElem? pair))
+    | cons f fs =>
+      by_cases h : Schedule.incoming f <;> cases j <;> simp_all [replaced]
+
+private structure Publication where
+  cuts : List Cut
+  writes : List Nat
+  deriving Inhabited
+
+/-- Resolve new cuts and surviving inputs before dataflow iteration. -/
+private def returnedAt (find : Search p) : Instr → Publication
   | .step (.call name _ xs ws) .. =>
     match p.findProc? name with
-    | some q => if q.decl.nativeLeaf.isSome then [] else (find q xs ws).map Grant.cut
-    | _ => []
-  | _ => []
+    | some q =>
+      let cuts := if q.decl.nativeLeaf.isSome then [] else (find q xs ws).map Grant.cut
+      ⟨cuts,replaced xs q.decl.args⟩
+    | _ => ⟨[],xs⟩
+  | _ => ⟨[],[]⟩
 
-@[inline] private def issued (p : Checked) (q : CheckedProc) (call : List Cut)
+/-- On success the new cuts carry the lender's relations to its children.
+    On refusal the caller still needs the original relations. -/
+@[inline] private def clobbers (call : Publication) (ok : Bool) : Op → Option (List Nat)
+  | .call _ _ xs _ => some (if ok && !call.cuts.isEmpty then xs else call.writes)
+  | op => ScalarInputs.clobbers ok op
+
+private theorem unchanged {find : Search p} {pc : Nat} (here : Scoped p q)
+    (site : q.code[pc]? = some (.step op y n))
+    (kept : ∀ i, CallFrame.keeps {} i ok op → t[i]? = s[i]?)
+    (done : CallFrame.Action p policy (Supply p) op s ok t)
+    (writes : clobbers (returnedAt find (.step op y n)) ok op = some changed)
+    (intact : i ∉ changed) : t[i]? = s[i]? := by
+  unfold clobbers at writes
+  split at writes
+  · split at writes
+    · cases Option.some.inj writes
+      exact kept _ (CallFrame.keeps_call_empty.mpr intact)
+    cases done with
+    | refused => rfl
+    | primitive raw => cases raw
+    | scheduled obs => cases obs
+    | native prep found leaf given =>
+      simp only [returnedAt,found,Option.some.injEq] at writes
+      subst changed
+      obtain ⟨_,_,_,held,known⟩ := here.calls site found
+      exact rebind prep fun _ pair => at_native held known leaf given (preserved intact pair)
+    | call prep found body exit =>
+      simp only [returnedAt,found,Option.some.injEq] at writes
+      subst changed
+      obtain ⟨_,_,safe,held,known⟩ := here.calls site found
+      exact rebindCall prep body fun _ pair => Path.descriptor body safe held known (preserved intact pair)
+  · exact kept _ (by simpa [CallFrame.keeps_empty,writes] using intact)
+
+@[inline] private def issued (p : Checked) (q : CheckedProc) (call : Publication)
     (old : List WindowFact) (op : Op) : List WindowFact :=
   match op with
-  | .call _ _ xs _ => call.flatMap fun cut => cut.apply old fun i => !xs.contains i
+  | .call .. => call.cuts.flatMap fun cut => cut.apply old fun i => !call.writes.contains i
   | _ => ((Column.issued p q old op).map .column).toList
 
 /-- If the parent ends, follow a surviving field whose entire extent lies within it. -/
@@ -269,10 +336,10 @@ private theorem retained_ok (h : Known row s) (same : ∀ i, intact i → t[i]? 
     obtain ⟨_,a,_,b,rfl⟩ := hit
     exact fun r pos x y => initial r pos (survives h same a x) (survives h same b y)
 
-@[inline] private def step (p : Checked) (q : CheckedProc) (call : List Cut)
+@[inline] private def step (p : Checked) (q : CheckedProc) (call : Publication)
     (old : List WindowFact) (op : Op) (ok : Bool) :=
   let live := if old.isEmpty then [] else
-    match ScalarInputs.clobbers ok op with
+    match clobbers call ok op with
     | none => []
     | some [] => old
     | some xs => old.filterMap (retained old fun i => !xs.contains i)
@@ -287,7 +354,7 @@ private theorem retained_ok (h : Known row s) (same : ∀ i, intact i → t[i]? 
     | _ => []
   | _ => []
 
-private def edges (p : Checked) (q : CheckedProc) (calls : Array (List Cut)) (pc : Nat) (row : List WindowFact) :=
+private def edges (p : Checked) (q : CheckedProc) (calls : Array Publication) (pc : Nat) (row : List WindowFact) :=
   let ins := q.code[pc]?
   captures q ins row ++ CallFrame.outcomes ins row (step p q calls[pc]! row)
 
@@ -299,34 +366,37 @@ private def Edge (find : Search p) (q : CheckedProc) (pc : Nat) (s : Slots) (nex
 
 private theorem edge {find : Search p} (site : q.code[pc]? = some (.step op yes no))
     (possible : ok = true ∨ CallFrame.canRefuse op)
-    (kept : ∀ i, CallFrame.keeps {} i ok op → t[i]? = s[i]?)
+    (kept : ∀ {i changed}, clobbers (returnedAt find (.step op yes no)) ok op = some changed → i ∉ changed → t[i]? = s[i]?)
     (write : ∀ row, Known row s → ok = true → ∀ c ∈ issued p q (returnedAt find (.step op yes no)) row op, c.holds t) :
     Edge find q pc s (if ok then yes else no) t := by
   intro before h
   refine ⟨_,List.mem_append_right _ (CallFrame.outcome site possible),?_⟩
   intro c seen
+  have at_ : (q.code.map (returnedAt find))[pc]! = returnedAt find (.step op yes no) := by
+    simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site]
+  change c ∈ step p q _ before op ok at seen
+  rw [at_] at seen
   rcases List.mem_append.mp seen with fresh | retained
   · split at fresh <;> try contradiction
-    apply write before h ‹_› c
-    simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site] using fresh
+    exact write before h ‹_› c fresh
   split at retained <;> try contradiction
   split at retained <;> try contradiction
   · rename_i untouched
-    have unchanged : t = s := Array.ext_getElem? fun i => kept i (by simp [CallFrame.keeps_empty,untouched])
+    have unchanged : t = s := Array.ext_getElem? fun i => kept untouched (by simp)
     exact unchanged.symm ▸ h c retained
   · rename_i writes changed
     obtain ⟨_,old,hit⟩ := List.mem_filterMap.mp retained
-    exact retained_ok h (fun i h => kept i (by simpa [CallFrame.keeps_empty,changed] using h)) (h _ old) hit
+    exact retained_ok h (fun i h => kept changed (by simpa using h)) (h _ old) hit
 
-private theorem visit (find : Search p) (h : Provider.History p policy grant q initial pc s) :
+private theorem visit (find : Search p) (scope : Scoped p q) (h : Path p policy q initial pc s) :
     Analysis.Visit (Edge find q) initial pc s := by
-  refine CallFrame.follow (fun q => Analysis.Visit (Edge find q)) (fun _ _ => .entry)
-    (fun site prior => ?_) (fun _ site _ prior possible kept done => ?_) h
-  · exact prior.next (fun row known => ⟨row,by simp [links,edges,site],known⟩)
-  apply prior.next
-  apply edge site possible kept
+  refine CallFrame.follow (fun q start i t => Scoped p q → Analysis.Visit (Edge find q) start i t)
+    (fun _ _ _ => .entry) (fun site prior here => ?_) (fun _ site _ prior possible kept done here => ?_) h scope
+  · exact (prior here).next (fun row known => ⟨row,by simp [links,edges,site],known⟩)
+  apply (prior here).next
+  apply edge site possible (fun writes intact => unchanged here site kept done writes intact)
   intro row known yes fact hit
-  cases done yes with
+  cases yes ▸ done with
   | primitive raw ok =>
     unfold issued at hit
     split at hit
@@ -334,13 +404,19 @@ private theorem visit (find : Search p) (h : Provider.History p policy grant q i
     · obtain ⟨_,seen,rfl⟩ := Option.map_eq_some.mp (Option.mem_toList.mp hit)
       exact Column.primitive known raw ok seen
   | scheduled obs => cases obs <;> simp [issued,Column.issued] at hit
-  | native found leaf => simp [issued,returnedAt,found,leaf,-Checked.findProc?_eq] at hit
+  | native _ found leaf _ => simp [issued,returnedAt,found,leaf,-Checked.findProc?_eq] at hit
   | call prep found run exit =>
     simp only [issued,returnedAt,found] at hit
     split at hit <;> try contradiction
     obtain ⟨_,mem,issued⟩ := List.mem_flatMap.mp hit
     obtain ⟨claim,_,rfl⟩ := List.mem_map.mp mem
-    exact claim.cut.applied known (by simpa [CallFrame.keeps_call_empty] using kept) (claim.sound prep run exit) issued
+    have scope := here.calls site found
+    refine claim.cut.applied known ?_ (claim.sound scope prep run exit) issued
+    obtain ⟨_,_,safe,held,registered⟩ := scope
+    intro i intact
+    apply rebindCall prep run
+    intro j pair
+    exact Path.descriptor run safe held registered (preserved (by simpa using intact) pair)
 
 private def merge (a b : List WindowFact) := a.filter b.contains
 
@@ -381,7 +457,7 @@ private theorem contained {s t : Slots} {a b n : Nat} (inside : LoanSplit.Descen
   | some a =>
     if ok : 0 < n ∧ pair.checked (pair.issues p.findProc? n) q then
       some ⟨⟨⟨a.left,n⟩,⟨a.right,n⟩,some ⟨a.parent,n⟩⟩,by
-        intro policy grant s args parents pc values prep body exit
+        intro policy s args parents pc values _ prep body exit
         have law := LoanSplit.actual_sound mapped prep (LoanSplit.children ok.1 ok.2 body exit)
         refine ⟨fun region pos ⟨_,x,u⟩ ⟨_,y,v⟩ => law.separate _ _ x y region pos u v,?_⟩
         intro key eq region pos hit
@@ -415,7 +491,7 @@ private def Output.apart (l r : Output p q xs ws) (ready : Windows xs ws) : Opti
   let y ← r.source
   if yes : x.val.apart y.val (fun _ _ => false) then
     return ⟨⟨⟨l.slot,l.size⟩,⟨r.slot,r.size⟩,some ⟨x.val.slot,x.val.size⟩⟩,by
-      intro policy grant s args parents pc values prep run exit
+      intro policy s args parents pc values _ prep run exit
       have origins := granted_supplies ready exit prep run
       refine ⟨?_,?_⟩
       · intro region pos ⟨v,seen,u⟩ ⟨w,read,t⟩
@@ -446,19 +522,22 @@ private def grants (find : Search p) (outputs : List (Slot × Nat)) : Search p :
     if pass : Analysis.Indexed.allArray q.code (fun pc ins => match ins with
         | .ret true => (row table.get pc).any (pairs ⟨l.index,l.size⟩ ⟨r.index,r.size⟩)
         | _ => true) then
-      return ⟨⟨⟨l.slot,l.size⟩,⟨r.slot,r.size⟩,none⟩,fun prep body exit =>
+      return ⟨⟨⟨l.slot,l.size⟩,⟨r.slot,r.size⟩,none⟩,fun scope prep body exit =>
         ⟨fun region pos ⟨v,x,u⟩ ⟨w,y,t⟩ =>
-          (checked (visit find body)).pair (Analysis.Indexed.allArray_at pass exit) region pos
+          (checked (visit find scope body)).pair (Analysis.Indexed.allArray_at pass exit) region pos
             ⟨v,LoanSplit.published l.published prep x,u⟩ ⟨w,LoanSplit.published r.published prep y,t⟩,by simp⟩⟩
     none
 
 /-- The producing call uses each actual once. Follow outputs used
     again by a call, a projection or the enclosing return. -/
 private def uses (p : Checked) (q : CheckedProc) (returned : List (Slot × Nat)) :=
-  slotCounts (returned.map Prod.snd ++ q.code.toList.flatMap fun
-    | .step (.call _ _ xs _) .. => xs
-    | .step op .. => ((Column.issued p q [] op).map Column.slot).toList
-    | _ => [])
+  let size := q.decl.args.length + q.decl.locals.length
+  let record (row : Array Nat) (slot : Nat) := row.modify slot (·+1)
+  let initial := returned.foldl (fun row (_,i) => record row i) (Array.replicate size 0)
+  q.code.foldl (fun row ins => match ins with
+    | .step (.call _ _ xs _) .. => xs.foldl record row
+    | .step op .. => ((Column.issued p q [] op).map Column.slot).elim row (record row)
+    | _ => row) initial
 
 /-- Follow acyclic wrappers. Two outputs have only one possible pair. -/
 private def descend (p : Checked) (ancestors : List String) : Nat → CheckedProc → List (Slot × Nat) → Search p
@@ -482,13 +561,13 @@ def rows (p : Checked) (q : CheckedProc) : Rows := Thunk.mk fun _ => solve (sear
 
 @[inline] def Rows.atPC (table : Rows) (pc : Nat) := row table.get pc
 
-theorem observed (h : Provider.History p policy grant q start pc s) : Known ((rows p q).atPC pc) s :=
-  checked (visit (search p q) h)
+theorem observed (scope : Scoped p q) (h : Path p policy q start pc s) : Known ((rows p q).atPC pc) s :=
+  checked (visit (search p q) scope h)
 
-theorem arms (h : Provider.History p policy grant q start pc s)
+theorem arms (scope : Scoped p q) (h : Path p policy q start pc s)
     (fork : q.code[pc]? = some (.step .joinStart l no)) (left : q.code[l]? = some (.step op r n)) :
     Known ((rows p q).atPC l) s ∧ Known ((rows p q).atPC r) s := by
-  refine ⟨observed (.scheduled h fork .gate),checked ((visit (search p q) h).next ?_)⟩
+  refine ⟨observed scope (.scheduled h fork .gate),checked ((visit (search p q) scope h).next ?_)⟩
   intro row known
   exact ⟨row,List.mem_append_left _ (by simp [captures,fork,left]),known⟩
 
