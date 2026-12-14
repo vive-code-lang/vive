@@ -458,7 +458,7 @@ def promoteInteger (site : Surface.Site) (src ty : String) (domain : Core.IntDom
   integerInto site (some domain) dst src
   return dst
 
-private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
+def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
   let .window base _ first count := e | return arg
   let arg := arg.borrowed?.getD arg
   let parent : Read SequencePlace := do

@@ -2299,8 +2299,9 @@ the table storage and must be free of outstanding loans at construction.
 The numeric value of `home` is immaterial. The result retains `home`
 and the input slots. `slice.get` reads the original descriptor at a
 valid index and takes its refusal edge past the end. Surface captures
-quoted rows in local byte descriptors before `slice.table`. A direct
-row selection such as `rows[i][j]` runs `slice.get` before evaluating
+quoted rows in local byte descriptors before `slice.table`. A bracketed
+argument to a `bytes[]` parameter uses a slice and home in the caller.
+A direct row selection such as `rows[i][j]` runs `slice.get` before evaluating
 `j` and loading the byte. The
 [construction and lookup theorems](../Vive/Core/Reference/HostTable.lean)
 give these outcomes in the reference machine.

@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.ByteTable
 import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Compiler.Correspondence.Framed.Returns
@@ -27,19 +26,8 @@ def handler (site : Site) (body : Read Unit) : Read Unit := do
 
 private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read String := do
   let key := token.text
-  let dst ← if let some items := Surface.Frame.ByteTable.initializer? (← read).calls ty e then do
-      let rows ← items.mapM fun e => do
-        let some row := Surface.Frame.ByteTable.rowValue? e (← declaredType? e) | word e
-        valueInto row (← temporary (← initialType "bytes" row))
-      let home ← temporary
-      effect token.toSite "set" [home,toString rows.length]
-      let dst ← localStorage key ty
-      effect token.toSite "slice.table" ([dst,home] ++ rows)
-      pure dst
-    else do
-      let dst ← localStorage key (← initialType ty e)
-      discard <| valueInto e dst
-      pure dst
+  let dst ← localStorage key (← initialType ty e)
+  discard <| valueInto e dst
   nameLocal key dst false
   return dst
 

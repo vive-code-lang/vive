@@ -249,9 +249,10 @@ pub type Columns = bytes[]
 
 pub fn selected(parts:Columns, i:word):bytes => parts[i]
 
+fn read_cell(src:&cell<u8[4]>, i:word):word => selected([src], i)?[0]
+
 pub fn read_selected(left right:bytes, i:word):word
-  parts:Columns := [left right]
-  row := selected(parts, i)?
+  row := selected([left right], i)?
   if row.len == 0 return 0
   return row[0]
 
@@ -259,8 +260,7 @@ fn read_first(parts:bytes[]):word
   return parts[0].u32le[@0]
 
 pub fn assembled(src:u8[], other:bytes, row:word):word
-  parts:Columns := [other src[..4]]
-  return read_first(parts[row..])?
+  return read_first([other src[..4]][row..])?
 
 fn first_two(src:u8[]):bytes => src[..2]
 

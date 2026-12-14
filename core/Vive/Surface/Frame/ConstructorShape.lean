@@ -72,6 +72,7 @@ private def namedConstructor? (shapes : RecordShapes) (typeName : String → Opt
 inductive ConstructorFields where
   | named (record : NamedConstructor)
   | elements (count : Nat) (ty : String)
+  | byteTable
 
 def NamedConstructor.needsInference (c : NamedConstructor) :=
   c.args.isEmpty && !c.shape.parameters.isEmpty
@@ -99,8 +100,8 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     (expected : Option String) : Option (String × ConstructorFields) := do
   guard !(token.role matches .fromBits _)
   let name := token.text
-  if let some (ty,record) := contextualCase? shapes token expected then return (ty,.named record)
   if name != "[]" then
+    if let some (ty,record) := contextualCase? shapes token expected then return (ty,.named record)
     if let some (ty, record) := namedConstructor? shapes (calls.appliedAt? token) name expected then
       if let some target := expected then
         if ty != target && (record.needsInference || record.tag.isSome || record.shape.anchored) then
@@ -109,8 +110,10 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
       return (ty, .named record)
     guard (name == ".")
   let ty ← expected
-  let .array n elem ← calls.storageType? ty | none
-  return (ty, .elements n (calls.spelling elem))
+  match ← calls.storageType? ty with
+  | .array n elem => return (ty, .elements n (calls.spelling elem))
+  | .slice .bytes => if name == "[]" then some (ty, .byteTable) else none
+  | _ => none
 
 /-- A move stays in its source until publication if it names a slot.
     An opened projection also has a slot. An unopened wrapper must

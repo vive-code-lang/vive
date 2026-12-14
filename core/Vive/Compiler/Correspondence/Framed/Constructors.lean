@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CallInputs
+import Vive.Surface.Frame.ByteTable
 
 /-! Constructor payloads follow declared field order. A moved place
     supplies its original slot until packing transfers custody. Other
@@ -71,8 +72,21 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
     else pure args
   record.prepare ty (operandHints ctx s) expand
 
-def construct? (token : Surface.Token) (args : List Input)
+private def byteTableRow (t : Term) : Read String := do
+  let ty ← declaredType? t.term
+  let some row := Surface.Frame.ByteTable.rowValue? t.term ty | t.toInput.word
+  let dst ← temporary (← initialType "bytes" row)
+  if let .window base .. := row then
+    if !(t.term matches .window ..) then
+      let source := if ty.map Core.Ty.referent matches some (.cell _) then
+          selection base t (some (wordLiteral base.site 0))
+        else t
+      if let some w := (source.toInput.lendBuffer row).window? then return ← w.open row.site false (some dst)
+  t.toInput.readAs (some dst)
+
+def construct? (token : Surface.Token) (terms : List Term)
     (expected dst : Option String) (checked := false) : Read (Option String) := do
+  let args := terms.map Term.toInput
   let site := token.toSite
   let key := token.text
   let expected := (← dst.mapM typeOf).join <|> expected
@@ -88,6 +102,13 @@ def construct? (token : Surface.Token) (args : List Input)
       unless args.length = n ∧ args.all (fun x => !Surface.Frame.rangeArgument x.term) do
         throw "expected one positional expression for each array element"
       pure (ty,none, args.map (·, elem))
+    | .byteTable =>
+      let rows ← terms.mapM byteTableRow
+      let home ← temporary
+      effect site "set" [home,toString rows.length]
+      let table ← dst.elim (temporary ty) pure
+      effect site "slice.table" ([table,home] ++ rows)
+      return some table
   let places ← stageOperands <| items.mapM fun (arg, element) => payload arg element checked
   let placesAt := (← get).scope.names.place
   let moves := items.any fun (arg,_) => (Surface.Frame.movedField? placesAt arg.term).isSome

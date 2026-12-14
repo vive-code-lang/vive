@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.Expressions.Capture
 import Vive.Surface.Frame.Family.StaticWord
 
@@ -334,10 +335,17 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
       return ← eval.value e (some (← freshSlot t))
   eval.value e none expected
 
-def Evaluator.inject? (eval : Evaluator) (t : Token) (args : Array Expr)
+/-- Borrow a named descriptor or capture a computed row in its own slot. -/
+private def Evaluator.byteTableRow (eval : Evaluator) (e : Expr) : Compile String := do
+  let some row := ByteTable.rowValue? e (← declaredByteType? e)
+    | eval.word e none (some "bytes")
+  let dst ← freshSlot ((← get).initialType "bytes" row)
+  eval.word row (some dst) (some "bytes")
+
+def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
     (context dest : Option String) (checked : Bool) : Compile (Option String) := do
-  let some (ty,record) := contextualCase? (← get).shapes t context | return none
-  return some (← construct eval.payload (bindingHint true) t args context dest checked ty (.named record))
+  unless contextualConstructor t.text || (contextualCase? (← get).shapes t context).isSome do return none
+  construct? eval.payload eval.byteTableRow (bindingHint true) t args context dest checked
 
 def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)
     (context dest : Option String) (checked : Bool) : Compile (Option String) := do
@@ -349,7 +357,7 @@ def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)
     | [] => return some ""
     | [result] => return some result
     | _ => problem t "bind the result places together"
-  construct? eval.payload (bindingHint true) t args context dest checked
+  construct? eval.payload eval.byteTableRow (bindingHint true) t args context dest checked
 
 /-- An assignment supplies a place. A consuming parameter receives a
     fresh result directly, using its declared type as context. -/
@@ -359,7 +367,7 @@ def Evaluator.application? (eval : Evaluator) (e : Expr) (hint dest : Option Str
   | .propagate _ arg => eval.application? arg hint dest true
   | .call t args =>
     let context := (← dest.mapM placeType).join <|> hint
-    if let some x ← eval.inject? t args context dest checked then return some x
+    if let some x ← eval.contextual? t args context dest checked then return some x
     eval.callResult? t args context dest checked
   | _ => return none
 

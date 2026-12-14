@@ -266,8 +266,9 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let context := (← dst.mapM typeOf).join <|> expected
-  if (Surface.Frame.contextualCase? ctx.source.environment.shapes token context).isSome then
-    if let some out ← construct? token args context dst checked then return out
+  if Surface.Frame.contextualConstructor token.text ||
+      (Surface.Frame.contextualCase? ctx.source.environment.shapes token context).isSome then
+    if let some out ← construct? token terms context dst checked then return out
   if token.intrinsic "static" then
     let [arg] := args | throw "static expects one decimal expression"
     return ← decimal token.toSite arg.term dst
@@ -318,7 +319,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     | [out] => return out
     | [] => return ""
     | _ => throw "expected one call result"
-  if let some out ← construct? resolved args expected dst checked then return out
+  if let some out ← construct? resolved terms expected dst checked then return out
   throw s!"unknown procedure '{target}'"
 
 /-- Resolve the selectors of each cut against the preceding

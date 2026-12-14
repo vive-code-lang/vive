@@ -5930,8 +5930,8 @@ receiver and index are evaluated once. Use `edit data[..]` for an
 exclusive window. These forms work as local bindings and call
 arguments, including explicit `invoke` operands.
 
-When a local declaration resolves to `bytes[]`, a list initializes its
-immutable row descriptors. For `parts:bytes[] := [head tail[..n]]`,
+A bracketed list of type `bytes[]` creates a table of immutable row
+descriptors. For `parts:bytes[] := [head tail[..n]]`,
 each element is evaluated once in source order as `bytes`. A failing
 window acquisition takes its refusal edge before later elements run.
 Empty lists and repeated sources are valid. The table has a private
@@ -5943,10 +5943,13 @@ the declared-origin check.
 
 A nonempty list whose inferred element is `bytes` or a shared octet
 slice or view creates a local `bytes[]` table. With `tail:bytes`,
-`parts := ["OK", tail]` borrows two rows. A stored octet array
+`parts := ["OK", tail]` borrows two rows. `["OK", tail][i].len`
+reads the selected length directly. `["OK", tail][i..]` lends
+the remaining rows. A stored octet array
 `data:u8[4]` supplies an array element by value in `copies := [data]`.
 To borrow it as a row, use `parts := [data[..]]` or declare the table
-type with `parts:bytes[] := [data]`. An empty table needs a declared type.
+type with `parts:bytes[] := [data]`. A parameter of type `bytes[]` supplies
+the same context. An empty table `[]` needs a receiving type.
 Transparent aliases of `bytes` and of the table keep the same borrowing
 rules. For `rows:bytes[]`, use `rows[i].len`, `rows[i].stride`,
 `rows[i][j]` or a packed read such as `rows[i].u32le[0]`. Each
@@ -5957,6 +5960,8 @@ preserves edits made while computing either index.
 
 An input table can lend a selected row as a result.
 `fn selected(rows:bytes[], i:word):bytes => rows[i]` infers `@rows`.
+`row := selected([left right], i)?` builds the table in the caller's frame
+and keeps both byte ranges borrowed through the last use of `row`.
 An out-of-range index refuses. A valid empty row returns an empty
 window. Keep the table and its backing storage live through the last
 use of the result. [Caller with two rows](../../core/tests/integration/place_values/values.vive)

@@ -165,7 +165,7 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) (checked : Bool) : Compile String := do
   let context := (← dest.mapM placeType).join <|> expected
-  if let some x ← eval.inject? t args context dest checked then return x
+  if let some x ← eval.contextual? t args context dest checked then return x
   if t.intrinsic "static" then
     let #[expr] := args | problem t "static expects one floating expression"
     return ← floatConstant t expr dest

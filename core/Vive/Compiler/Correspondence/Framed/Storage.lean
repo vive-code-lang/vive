@@ -104,7 +104,7 @@ private def selectedRead (edits : Expr → Bool) (site : Site) (p : Selected) (b
   else readPath site p coordinates out
   return out
 
-private def bitLiteral (site : Site) (n : Nat) : Input :=
+def wordLiteral (site : Site) (n : Nat) : Input :=
   {term := .literalAt site n, eval := fun dst => put site dst (toString n)}
 
 /-- Use the word shift and mask rules. Save the payload before evaluating
@@ -114,10 +114,10 @@ private def selectBits (source : Input) (start : Option Input) (count : Input) :
   let selected := start.elim source (operation (field.token ">>") source)
   if count.term matches .literal _ 64 then selected else
   let mask := match count.term with
-    | .literal _ n => bitLiteral field (2 ^ n - 1)
+    | .literal _ n => wordLiteral field (2 ^ n - 1)
     | _ =>
-      let offset := operation (field.token "-%") (bitLiteral field 64) count
-      operation (field.token ">>%") (bitLiteral field (UInt64.size - 1)) offset
+      let offset := operation (field.token "-%") (wordLiteral field 64) count
+      operation (field.token ">>%") (wordLiteral field (UInt64.size - 1)) offset
   operation (field.token "&") selected mask
 where
   operation (op : Surface.Token) (a b : Input) : Input :=
@@ -296,9 +296,9 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           effect e.site "and" [out,raw,mask]
           return out
         let bits : Input := {term := e, eval := rawEncoding e.site value ty}
-        let start := if offset == 0 then none else some (bitLiteral e.site offset)
+        let start := if offset == 0 then none else some (wordLiteral e.site offset)
         let count := if offset + width == 64 then 64 else width
-        return ← (selectBits bits start (bitLiteral e.site count)).eval dst
+        return ← (selectBits bits start (wordLiteral e.site count)).eval dst
     if Surface.Frame.descriptorField key.text then
       if let some parent ← selected? base.term then
         let view ← borrowPath e.site base.term.site parent coordinates none
@@ -307,7 +307,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         effect e.site "drop" [view]
         return out
   let some pos := index | projection e dst
-  if let some bits ← bitSlice? base.toInput pos (bitLiteral e.site 1) then return ← bits.eval dst
+  if let some bits ← bitSlice? base.toInput pos (wordLiteral e.site 1) then return ← bits.eval dst
   let p ← selected? base.term
   let calls := (← read).calls
   if (← ownerField base.term) || p.any (fun row => calls.storageType? row.ty matches some .owner) then

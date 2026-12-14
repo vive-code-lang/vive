@@ -75,7 +75,7 @@ def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Gra
     (sites : Indexed.Sites p q) (stop slot : Nat) (path : Core.PlacePath) :
     Result (PLift (CarrierOf scope e i p q stop slot path)) := do
   if direct : (lexicalPath? p scope e).isNone then
-    let literal := literalSource (parent e) grant
+    let literal := literalSource (parent e) grant || (listSize? (parent e)).isSome
     if !literal && (producer? (parent e)).isSome then
       let r ← received e i p q stop slot path
       return ⟨fun _ => .inl ⟨r⟩⟩

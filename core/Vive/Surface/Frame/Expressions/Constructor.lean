@@ -82,10 +82,15 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
 
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
-def construct (evalField : Expr → String → Bool → Compile String) (hint : Expr → Compile String)
+def construct? (evalField : Expr → String → Bool → Compile String) (row hint : Expr → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
-    (dest : Option String) (checked : Bool) (ty : String) (layout : ConstructorFields) : Compile String := do
+    (dest : Option String) (checked : Bool) : Compile (Option String) := do
   let ctx ← get
+  let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
+  let some (ty,layout) := constructorType? ctx.shapes ctx.calls t expected | do
+    if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
+    if t.text == "[]" then problem t "[...] needs a fixed array type or bytes[]"
+    return none
   let (ty,tag,items) ← match layout with
     | .named record =>
       let (ty,items) ← recordItems hint t args ty record
@@ -93,6 +98,13 @@ def construct (evalField : Expr → String → Bool → Compile String) (hint : 
     | .elements n elem =>
       unless args.size == n && !args.any rangeArgument do problem t s!"{ty} requires {n} positional elements"
       pure (ty,none, args.toList.map (·, elem))
+    | .byteTable =>
+      let rows ← args.toList.mapM row
+      let home ← freshWord
+      emit t.toSite ["set",home,toString rows.length]
+      let dst ← dest.elim (freshSlot ty) pure
+      emit t.toSite (["slice.table",dst,home] ++ rows)
+      return some dst
   let operands ← stageOperands <| items.mapM fun (arg,fieldType) => do
     if let some src := movedField? ctx.path arg then return ← resolveOperand src
     let field ← freshSlot fieldType
@@ -105,19 +117,8 @@ def construct (evalField : Expr → String → Bool → Compile String) (hint : 
     | none => ["pack",result]
     | some name => ["inject",result,SourceSlots.operandName name]
   emit t.toSite (head ++ operands)
-  let some dst := dest | return result
+  let some dst := dest | return some result
   if result != dst then emit t.toSite ["move",result,dst]
-  return dst
-
-def construct? (evalField : Expr → String → Bool → Compile String) (hint : Expr → Compile String)
-    (t : Token) (args : Array Expr) (expected : Option String)
-    (dest : Option String) (checked : Bool) : Compile (Option String) := do
-  let ctx ← get
-  let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
-  let some (ty,layout) := constructorType? ctx.shapes ctx.calls t expected | do
-    if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
-    if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
-    return none
-  return some (← construct evalField hint t args expected dest checked ty layout)
+  return some dst
 
 end Vive.Surface.Frame.Expressions

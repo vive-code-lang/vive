@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.PlaceBinding
 import Vive.Surface.Frame.Expressions.Calls
 import Vive.Surface.Frame.Expressions.Value
@@ -120,15 +119,6 @@ def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit
     modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
 
 def operand : Compile String := do evaluator.word (← syntaxP valueExpression)
-
-/-- A named descriptor is already in place. Capture a computed element
-    directly into its declared carrier. -/
-def byteTableRow (e : Expr) : Compile String := do
-  let ty := "bytes"
-  let some row := ByteTable.rowValue? e (← declaredByteType? e)
-    | evaluator.word e none (some ty)
-  let dst ← freshSlot ((← get).initialType ty row)
-  evaluator.word row (some dst) (some ty)
 
 def expressionInto (dest : String) : Compile Unit := do
   discard <| evaluator.word (← syntaxP valueExpression) (some dest)

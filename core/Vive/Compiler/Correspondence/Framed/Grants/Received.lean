@@ -92,10 +92,16 @@ def literalSource (e : Surface.Expr) (grant : Grant) : Bool :=
   | .call {text := "nameof",..} _ => grant.producer?.isNone
   | _ => false
 
+def listSize? : Surface.Expr → Option Nat
+  | .call {text := "[]",..} args => some args.size
+  | _ => none
+
 /-- A complete indexed member ends with a projection. A nested cut
     instead uses the opening just before its outer coordinates. -/
 def openingForm (e : Surface.Expr) (i : NamedInput) (op : Op) :=
   match fullMember? e i, op with
+  | none, .pack _ items | none, .host (.table _ _ items) =>
+    listSize? (parent e) == some items.length
   | some fields, .object (.project _ _ _ pr) => pr.path == fields
   | none, .object (.project _ _ _ pr) =>
     Surface.Frame.clipped (parent e) || memberFields? e == some pr.path

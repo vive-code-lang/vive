@@ -6,12 +6,6 @@ import Vive.Surface.Frame.CallScope.Views
 namespace Vive.Surface.Frame.ByteTable
 open Callables (fullWindow octetSequence)
 
-/-- A fresh local can name the table type or infer it from byte rows. -/
-def initializer? (calls : Callables) (ty : String) (e : Expr) : Option (List Expr) := do
-  let .call {text := "[]", ..} items := e | none
-  guard (calls.storageType? ty == some (.slice .bytes))
-  return items.toList
-
 /-- A table can borrow a named descriptor directly. Return the
     initializer when a row needs its own descriptor, including a literal. -/
 def rowValue? (e : Expr) (ty : Option Core.Ty) : Option Expr := Id.run do

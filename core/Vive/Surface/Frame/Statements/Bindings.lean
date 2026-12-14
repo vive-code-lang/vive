@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Membership
-import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.Expressions.Lower
 import Vive.Surface.Frame.LocalSyntax
@@ -45,17 +44,8 @@ def nameFields : Compile Unit := do
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile String := do
-  let dst ← if let some items := ByteTable.initializer? (← get).calls ty e then do
-      let rows ← items.mapM byteTableRow
-      let home ← freshWord
-      emit n.toSite ["set",home,toString rows.length]
-      let dst ← localStorage n ty
-      emit n.toSite (["slice.table",dst,home] ++ rows)
-      pure dst
-    else do
-      let dst ← localStorage n ((← get).initialType ty e)
-      expressionTo dst e
-      pure dst
+  let dst ← localStorage n ((← get).initialType ty e)
+  expressionTo dst e
   nameLocal n dst false
   return dst
 
