@@ -207,9 +207,9 @@ theorem primitive_sound (seen : Matches records args a s)
   rcases chose h with h | h
   · exact aggregate_sound seen ran h
   rcases chose h with h | h
-  · exact storage_sound seen ran h
+  · exact (storage_sound seen ran h).1
   rcases chose h with h | h
-  · exact sparse_sound seen ran h
+  · exact (sparse_sound seen ran h).1
   rcases chose h with h | h
   · exact growth_sound seen ran h
   · exact (transfers_sound seen ran h).next

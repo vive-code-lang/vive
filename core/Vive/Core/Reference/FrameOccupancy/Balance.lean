@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Transfers
 import Vive.Core.Reference.FrameOccupancy.Moving
-import Vive.Core.Reference.FrameOccupancy.StorageBalance
+import Vive.Core.Reference.FrameOccupancy.Operations
 
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
@@ -101,9 +101,9 @@ theorem primitive_balance (seen : Matches rs args row s) (guard : safeOp rs row 
   rcases chose h with h | h
   · exact products seen (product_ports seen guard) raw h
   rcases chose h with h | h
-  · exact storage_balance seen guard raw h
+  · exact (storage_sound seen raw h).2 guard
   rcases chose h with h | h
-  · exact sparse_balance seen guard raw h
+  · exact (sparse_sound seen raw h).2 guard
   rcases chose h with h | h
   · cases op <;> try contradiction
     exact reserve_balance raw

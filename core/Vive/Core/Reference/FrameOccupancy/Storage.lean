@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Transition.Storage
 import Vive.Core.Reference.FrameOccupancy.Products
+import Vive.Core.Reference.FrameOccupancy.Allocation
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Ownership
 
 variable {resources : Resources}
 
@@ -44,96 +46,133 @@ theorem Matches.table (seen : Matches rs args a s) (src : a[i]! = .data (.indexe
   cases more
   exact ⟨by assumption,by assumption,source_slot hv⟩
 
-theorem storage_sound (seen : Matches rs args a s)
-    (ran : runOp policy s mem op = .ok out) (known : storage rs a typed op = some edges) :
-    edges.observed rs args out := by
+private theorem empty_table (a : Asset) (n : Nat) :
+    a.frame (Array.replicate n (none : Option Value)) = 0 := by apply weight.zero; simp
+
+theorem Matches.bufferItems (seen : Matches rs args row s) (direct : row[i]! = .data (.buffer t))
+    (read : readBuffer s i = .ok (cap,xs)) :
+    (∀ v ∈ xs, Shaped rs (layout rs t) v) ∧ s[i]! = some (.buffer cap xs) := by
+  obtain ⟨_,held,data⟩ := Result.bind_ok read
+  cases seen.value (.inr (show row[i]!.kind = some (.buffer t) by rw [direct]; rfl)) held
+  cases data
+  exact ⟨by assumption,source_slot held⟩
+
+theorem Matches.declined (seen : Matches rs args row s) :
+    (Edges.mk next (some row)).observed rs args ⟨false,s,m⟩ ∧ (safeOp rs row op → Step s m ⟨false,s,m⟩) :=
+  ⟨⟨_,rfl,seen⟩,fun _ => unchanged _ _⟩
+
+/-- Shape follows the checked transfer. Conservation also requires the
+    guard on the destinations that the operation replaces. -/
+theorem storage_sound (seen : Matches rs args row s)
+    (raw : runOp policy s m op = .ok out) (known : storage rs row typed op = some edges) :
+    edges.observed rs args out ∧ (safeOp rs row op → Step s m out) := by
   cases op <;> try contradiction
-  case init dst _ | sinit dst _ =>
+  case init dst cap | sinit dst cap =>
     simp only [storage] at known
     split at known <;> cases known
-    obtain ⟨_,_,done⟩ := Result.bind_ok ran
-    dsimp only at done
-    split at done <;> cases done
-    · exact ⟨_,rfl,seen⟩
-    · apply seen.put dst
+    obtain ⟨n,_,done⟩ := Result.bind_ok raw
+    cases allowed : Reference.request policy m n.toNat with
+    | mk ok mem =>
+      cases ok <;> simp only [allowed,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at done
+      · cases done; exact ⟨⟨_,rfl,seen⟩,fun _ => refused allowed⟩
+      cases done
+      refine ⟨seen.put dst ?_,fun guard => charge seen guard allowed (by simp [empty_table])⟩
       first | exact Fact.stored (.buffer (by simp)) | exact Fact.stored (.indexed (by simp) (occupiedCells.init _))
-  case sput table idx item =>
+  case put store cell =>
     simp only [storage] at known
     split at known <;> try contradiction
-    rename_i t shape
+    rename_i t kind
     split at known <;> cases known
     rename_i fits
-    obtain ⟨⟨n,xs⟩,read,step⟩ := Result.bind_ok ran
-    obtain ⟨i,_,done⟩ := Result.bind_ok step
-    dsimp only at done
-    split at done
-    · rename_i hole
-      obtain ⟨v,hv,done⟩ := Result.bind_ok done
-      cases done
-      apply (seen.put item (f := .vacant) rfl).put table
-      rw [shape]
-      obtain ⟨items,count,_⟩ := seen.table shape read
-      exact Fact.stored (.indexed (cells items (by
-        intro v' eq; cases eq; exact seen.value fits hv)) (by rw [occupiedCells.vacant hole,count]))
-    · cases done; exact ⟨_,rfl,seen⟩
-  case stake table idx dst =>
-    simp only [storage] at known
-    split at known <;> cases known
-    rename_i t shape
-    obtain ⟨⟨n,xs⟩,read,step⟩ := Result.bind_ok ran
-    obtain ⟨i,_,done⟩ := Result.bind_ok step
-    dsimp only at done
-    split at done <;> cases done
-    · rename_i v atI
-      obtain ⟨typed,count,_⟩ := seen.table shape read
-      have resident : some v ∈ xs := by
-        cases get : xs[i.toNat]? <;> simp [get] at atI
-        exact atI ▸ Array.mem_of_getElem? get
-      exact (seen.update shape (.indexed (cells typed (by simp)) (by have := occupiedCells.removed atI; omega))).put dst (Fact.stored (typed v resident))
-    · exact ⟨_,rfl,seen⟩
-  case put buf item =>
-    simp only [storage] at known
-    split at known <;> try contradiction
-    rename_i t shape
-    split at known <;> cases known
-    rename_i fits
-    obtain ⟨⟨cap,xs⟩,read,step⟩ := Result.bind_ok ran
-    obtain ⟨_,source,values⟩ := Result.bind_ok read
-    cases seen.value (shape := .buffer t) (.inr (by rw [shape]; rfl)) source
-    rename_i items
-    cases values
-    dsimp only at step
-    split at step
-    · cases step; exact ⟨_,rfl,seen⟩
-    · obtain ⟨_,_,next⟩ := Result.bind_ok step
-      obtain ⟨v,hv,done⟩ := Result.bind_ok next
-      cases done
-      apply (seen.put item (f := .vacant) rfl).put buf
-      rw [shape]
+    obtain ⟨⟨cap,xs⟩,read,next⟩ := Result.bind_ok raw
+    obtain ⟨items,buf⟩ := seen.bufferItems kind read
+    dsimp only at next
+    split at next
+    · cases next; exact seen.declined
+    obtain ⟨_,_,more⟩ := Result.bind_ok next
+    obtain ⟨v,rv,done⟩ := Result.bind_ok more
+    cases done
+    constructor
+    · apply (seen.put cell (f := .vacant) rfl).put store
+      rw [kind]
       exact Fact.stored (.buffer (by
         intro x member
         rcases Array.mem_push.mp member with earlier | rfl
         · exact items _ earlier
-        · exact seen.value fits hv))
-  case take buf item =>
+        · exact seen.value fits rv))
+    intro guard
+    have item := source_slot rv
+    exact preserved fun a => a.pair (inFrame item) (inFrame buf) (bne_iff_ne.mp guard).symm (by
+      simp [buf,item]; omega)
+  case take store cell =>
     simp only [storage] at known
     split at known <;> cases known
-    rename_i t shape
-    obtain ⟨⟨cap,xs⟩,read,done⟩ := Result.bind_ok ran
-    obtain ⟨_,source,values⟩ := Result.bind_ok read
-    cases seen.value (shape := .buffer t) (.inr (by rw [shape]; rfl)) source with
-    | buffer items =>
-      cases values
-      dsimp only at done
-      split at done <;> cases done
-      · rename_i value atEnd
-        have member : value ∈ xs := Array.mem_of_getElem? atEnd
-        have left : ∀ v ∈ xs.pop, Shaped rs (layout rs t) v := by
-          intro v hit; apply items v
-          obtain ⟨i,inside,atI⟩ := Array.mem_iff_getElem.mp hit
-          rw [Array.getElem_pop] at atI
-          exact atI ▸ Array.getElem_mem _
-        exact (seen.update shape (.buffer left)).put item (Fact.stored (items _ member))
-      · exact ⟨_,rfl,seen⟩
+    rename_i t kind
+    obtain ⟨⟨cap,xs⟩,read,next⟩ := Result.bind_ok raw
+    obtain ⟨items,buf⟩ := seen.bufferItems kind read
+    dsimp only at next
+    split at next <;> cases next
+    · rename_i v last
+      have eq : xs.pop.push v = xs := by
+        obtain ⟨nonempty,atEnd⟩ := Array.getElem?_eq_some_iff.mp last
+        rw [← atEnd]
+        simpa [Array.back!,getElem!_pos xs (xs.size-1) nonempty] using
+          (Array.eq_push_pop_back!_of_size_ne_zero (xs := xs) (by omega)).symm
+      constructor
+      · rw [←eq] at items
+        exact (seen.update kind (.buffer (fun x hit => items x (Array.mem_push.mpr (.inl hit))))).put cell
+          (Fact.stored (items v (Array.mem_push.mpr (.inr rfl))))
+      intro guard
+      obtain ⟨ne,spare⟩ := Bool.and_eq_true_iff.mp guard
+      exact preserved fun a => a.pair (inFrame buf) (within seen spare) (bne_iff_ne.mp ne) (by
+        have size := congrArg (fun ys : Array Value => weight a.value ys.toList) eq
+        simp [buf,omitted a (seen.slot cell) spare] at size ⊢; omega)
+    · exact seen.declined
+  case sput store idx cell =>
+    simp only [storage] at known
+    split at known <;> try contradiction
+    rename_i t kind
+    split at known <;> cases known
+    rename_i fits
+    obtain ⟨⟨n,xs⟩,read,step⟩ := Result.bind_ok raw
+    obtain ⟨items,count,table⟩ := seen.table kind read
+    obtain ⟨i,_,done⟩ := Result.bind_ok step
+    dsimp only at done
+    split at done
+    · rename_i hole
+      obtain ⟨v,rv,done⟩ := Result.bind_ok done
+      cases done
+      constructor
+      · apply (seen.put cell (f := .vacant) rfl).put store
+        rw [kind]
+        exact Fact.stored (.indexed (cells items (by intro v' eq; cases eq; exact seen.value fits rv))
+          (by rw [occupiedCells.vacant hole,count]))
+      intro guard
+      have item := source_slot rv
+      exact preserved fun a => a.pair (inFrame item) (inFrame table) (bne_iff_ne.mp guard).symm (by
+        simp only [item,table,Asset.some,Asset.none,Asset.indexed,a.insert hole]
+        simp [Array.set!_eq_setIfInBounds]; omega)
+    · cases done; exact seen.declined
+  case stake store idx cell =>
+    simp only [storage] at known
+    split at known <;> cases known
+    rename_i t kind
+    obtain ⟨⟨n,xs⟩,read,step⟩ := Result.bind_ok raw
+    obtain ⟨items,count,table⟩ := seen.table kind read
+    obtain ⟨i,_,done⟩ := Result.bind_ok step
+    dsimp only at done
+    split at done <;> cases done
+    · rename_i v here
+      constructor
+      · have value := items v (Array.mem_of_getElem? (occupiedCells.full here))
+        exact (seen.update kind (.indexed (cells items (by simp))
+          (by have := occupiedCells.removed here; omega))).put cell (Fact.stored value)
+      intro guard
+      obtain ⟨ne,spare⟩ := Bool.and_eq_true_iff.mp guard
+      exact preserved fun a => a.pair (inFrame table) (within seen spare) (bne_iff_ne.mp ne) (by
+        have empty := a.remove here
+        simp [table,omitted a (seen.slot cell) spare,Array.set!_eq_setIfInBounds] at empty ⊢
+        omega)
+    · exact seen.declined
 
 end Vive.Core.Reference.FrameOccupancy.Composition

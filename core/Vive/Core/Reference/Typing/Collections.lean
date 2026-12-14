@@ -87,9 +87,9 @@ theorem Realizes.collections (st : Realizes g f s) (shape : Shape g op) (reads :
   obtain ⟨_,known,described⟩ := st.derive_collection shape reads kind
   apply described.realizes (args := #[])
   rcases chose known with h | h
-  · exact positive (storage_sound st.facts ran h) pass
+  · exact positive (storage_sound st.facts ran h).1 pass
   rcases chose h with h | h
-  · exact positive (sparse_sound st.facts ran h) pass
+  · exact positive (sparse_sound st.facts ran h).1 pass
   · exact positive (growth_sound st.facts ran h) pass
 
 end Vive.Core.Reference.Typed

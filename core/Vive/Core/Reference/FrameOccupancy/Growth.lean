@@ -58,3 +58,30 @@ theorem growth_sound (seen : Matches rs args a s)
             apply weight.zero; simp
 
 end Vive.Core.Reference.FrameOccupancy.Composition
+
+namespace Vive.Core.Reference.Ownership
+open FrameOccupancy.Composition
+
+private theorem growth_units (a : Asset) (growth : v.growth = some (old,g)) (more : old < n) :
+    a.value (g n) = a.value v + a.quota (n-old) := by
+  cases v <;> cases growth
+  case indexed =>
+    have extra (k : Nat) : weight a.slot (List.replicate k none) = 0 := by apply weight.zero; simp
+    simp [Asset.indexed,IndexedBuffer.extend,Asset.frame,extra,Asset.quota]
+    split <;> omega
+  all_goals simp [IndexedBuffer.extend,Asset.quota]; (repeat' split) <;> omega
+
+theorem reserve_balance (raw : runOp policy s m (.reserve i cap) = .ok out) : Step s m out := by
+  cases reserve_step raw with
+  | unchanged => exact unchanged _ _
+  | refused eq => exact refused eq
+  | @grown v _ g n _ held grow larger issued =>
+    apply funded issued
+    intro a
+    have old := source_slot held
+    have larger := growth_units a grow larger
+    have here := a.set s (inFrame old) (some (g n))
+    simp only [old,Asset.some,larger] at here
+    omega
+
+end Vive.Core.Reference.Ownership

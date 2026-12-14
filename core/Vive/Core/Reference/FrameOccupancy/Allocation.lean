@@ -27,7 +27,7 @@ theorem funded (allowed : Reference.request policy m n = (true,after))
   refine ⟨by simp [owners],fun a => ?_⟩
   cases a <;> simp [grown,Asset.held,Asset.released,Asset.quota,owners,held,ids,handles]; omega
 
-theorem charge (seen : Matches rs args row s) (ready : disposable rs row[d]!)
+theorem charge {resources : Resources} (seen : Matches rs args row s) (ready : disposable rs row[d]!)
     (allowed : Reference.request policy m n = (true,after)) (account : ∀ a : Asset, a.value v = a.quota n) :
     Step s m ⟨true,s.set! d (some v),after⟩ := by
   apply funded allowed

@@ -137,6 +137,14 @@ theorem set (a : Asset) (xs : Slots) (hit : i < xs.size) (v : Option Value) :
     a.frame (xs.set! i v) + a.slot xs[i]! = a.frame xs + a.slot v := by
   exact weight.set a.slot (by rw [getElem!_pos xs i hit,getElem?_pos xs i hit]) v
 
+theorem insert (a : Asset) {s : Slots} (vacant : s[i]? = .some .none) (v : Value) :
+    a.frame (s.set! i (.some v)) = a.frame s + a.value v := by
+  simpa [Asset.frame] using weight.set a.slot vacant (.some v)
+
+theorem remove (a : Asset) {s : Slots} (held : s[i]?.join = .some v) :
+    a.frame (s.set! i .none) + a.value v = a.frame s := by
+  simpa [Asset.frame] using weight.set a.slot (occupiedCells.full held) .none
+
 theorem bounded (a : Asset) {s : Slots} (h : i < s.size) : a.slot s[i]! ≤ a.frame s := by
   have removed := a.set s h .none
   simp only [none, Nat.add_zero] at removed

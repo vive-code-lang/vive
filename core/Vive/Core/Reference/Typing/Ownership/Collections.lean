@@ -7,7 +7,7 @@ import Vive.Core.Reference.Typing.Collections
 
 namespace Vive.Core.Reference.Typed
 open Typing Ownership
-open FrameOccupancy.Composition (layout Shaped chose source_slot)
+open FrameOccupancy.Composition (layout Shaped chose source_slot storage_sound sparse_sound)
 
 variable {r : Resources}
 
@@ -32,11 +32,10 @@ theorem Realizes.collection_cost (st : Realizes g f s) (perm : Discards g) (type
       rw [vacant_fact reads.2.2.2]
       rfl
     case exchangeField => exact bne_iff_ne.mpr shape.1
-  have seen := @Realizes.facts Resources.unrestricted _ _ _ #[] st.forget
   rcases chose known with h | h
-  · exact storage_balance seen guard ran h
+  · exact (storage_sound (st.facts (args := #[])) ran h).2 guard
   rcases chose h with h | h
-  · exact sparse_balance seen guard ran h
+  · exact (sparse_sound (st.facts (args := #[])) ran h).2 guard
   · cases op <;> try contradiction
     exact reserve_balance ran
 
