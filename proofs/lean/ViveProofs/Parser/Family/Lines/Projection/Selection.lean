@@ -33,7 +33,10 @@ theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, SingleToken x) : S
   rw [eq]
   cases hit : ts[t.pos+0]? with
   | some x => exact all_ x (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit))
-  | none => exact indexed all_ _
+  | none =>
+    change SingleToken { (ts.back?.getD default) with text := "<eof>" }
+    rw [←Array.back!_eq_back?]
+    exact (indexed all_ _).rename (by decide : Single "<eof>")
 
 theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, SingleToken x := by
   intro x mem

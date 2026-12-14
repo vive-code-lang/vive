@@ -37,7 +37,7 @@ theorem operandName_self (t : Token) (plain : ¬Vive.Identifier.privateName t.te
   simp [Token.operandName,Token.privateSpelling?,plain]
 
 def token (s : Cursor) (offset : Nat := 0) : Token :=
-  (s.tokens[s.pos + offset]?).getD s.tokens.back!
+  (s.tokens[s.pos + offset]?).getD (Cursor.terminal s.tokens)
 
 def advance (s : Cursor) : Cursor :=
   {s with pos := s.pos + 1}

@@ -84,8 +84,12 @@ open scoped Pass.Recursion
 
 abbrev Parse := Pass Cursor
 
+/-- A line or header slice need not contain the lexer's end token. -/
+def Cursor.terminal (ts : Array Token) : Token :=
+  { (ts.back?.getD default) with text := "<eof>" }
+
 @[inline] def Cursor.tokenAt (c : Cursor) (pos := c.pos) : Token :=
-  (c.tokens[pos]?).getD c.tokens.back!
+  (c.tokens[pos]?).getD (Cursor.terminal c.tokens)
 
 @[inline] def peekAt (n : Nat := 0) : Parse Token := fun c => .ok (c.tokenAt (c.pos+n)) c
 @[inline] def peek : Parse Token := fun c => .ok c.tokenAt c

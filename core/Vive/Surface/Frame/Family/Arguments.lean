@@ -42,7 +42,7 @@ def partner? : String → Option String
 
 def lastPart (t : String) := ["<eof>",";",")","]","}"].contains t
 
-def atToken (ts : Array Token) (i : Nat) := ts[i]?.getD ts.back!
+def atToken (ts : Array Token) (i : Nat) := ts[i]?.getD (Cursor.terminal ts)
 
 private def separated (a b : Token) := a.line < b.line || a.endColumn < b.column
 

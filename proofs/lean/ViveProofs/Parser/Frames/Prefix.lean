@@ -31,7 +31,7 @@ theorem TokenPrefix.segment (h : TokenPrefix keep s xs t) : Segment s.tokens s.p
   | stop => exact .nil
   | more _ _ ih => exact .next ih
 
-private theorem past (past : s.tokens.size ≤ s.pos) : token s i = s.tokens.back! := by
+private theorem past (past : s.tokens.size ≤ s.pos) : token s i = Cursor.terminal s.tokens := by
   simp [token,Array.getElem?_eq_none (show s.tokens.size ≤ s.pos + i by omega)]
 
 private theorem TokenPrefix.here (h : TokenPrefix keep s xs t) (yes : includes keep s) : s.pos < s.tokens.size := by

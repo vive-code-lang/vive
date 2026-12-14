@@ -7,6 +7,17 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_qualified_index_after_local_return_type(self):
+        fn = self.export("""codes Slot = Pick=1
+fn add(item:word):word => item +% 10
+pub fn caller() -> selected left right:word
+  n:word[2] := [3,17]
+  read := fn():word => add(n[Slot::Pick])?
+  return read()?, n[0], n[1]
+""", [])
+        self.assertEqual(observe(fn), (27, 3, 17))
+        self.check_framed("sourceProgram")
+
     def test_generated_local_function(self):
         (self.work / "firm.vive").write_text("""fn inner(x:word):word => x +% 10
 fragment Apply(place dst, value:word)

@@ -15,7 +15,7 @@ open Grammar.Lexical (vocabulary)
 /-- The consecutive tokens seen by the actual cursor. -/
 inductive Segment (ts : Array Token) : Nat → List Token → Nat → Prop
   | nil : Segment ts i [] i
-  | next : Segment ts (i+1) xs j → Segment ts i (ts[i]?.getD ts.back! :: xs) j
+  | next : Segment ts (i+1) xs j → Segment ts i (ts[i]?.getD (Cursor.terminal ts) :: xs) j
 
 theorem Segment.append (a : Segment ts i xs j) (b : Segment ts j ys k) :
     Segment ts i (xs ++ ys) k := by

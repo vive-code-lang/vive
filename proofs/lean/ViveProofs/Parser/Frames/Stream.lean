@@ -97,8 +97,6 @@ theorem Terminated.at (h : Terminated s.tokens) (word : (token s).text ≠ "<eof
   by_cases here : s.pos < s.tokens.size
   · exact here
   have past := Array.getElem?_eq_none (show s.tokens.size ≤ s.pos by omega)
-  have last := h.back
-  cases e : s.tokens.back? <;> simp [e] at last
-  simp [token,past,Array.back!_eq_back?,e,last] at word
+  simp [token, past, Vive.Surface.Cursor.terminal] at word
 
 end ViveProofs.Parser.Declarations

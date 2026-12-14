@@ -137,6 +137,23 @@ theorem at_boundary {next : Token} (split : input s = xs ++ next :: rest) (walk 
       (outcome stops s.path xs stack next).map (fun v => (v,forward s xs.length)) := by
   exact at_cursor (segment_of_input split) (after split) walk last
 
+/-- A line slice can end without an explicit delimiter or EOF. Scanning
+    that whole slice leaves the cursor at its end or reports the error there. -/
+theorem at_slice_end (bound : s.pos ≤ s.tokens.size) (walk : Walk stops [] (input s) stack) :
+    (Frame.parseWord stops).finish s =
+      (outcome stops s.path (input s) stack (Cursor.terminal s.tokens)).map
+        (fun v => (v, {s with pos := s.tokens.size})) := by
+  have n : (input s).length = s.tokens.size - s.pos := by simp [input]
+  have span := Segment.extract s.tokens s.pos s.tokens.size bound (Nat.le_refl _)
+  change Segment _ _ ((input s).take _) _ at span
+  rw [← n, List.take_length] at span
+  have end_ : forward s (input s).length = {s with pos := s.tokens.size} := by
+    simp [forward, n, Nat.add_sub_of_le bound]
+  have last : token (forward s (input s).length) = Cursor.terminal s.tokens := by
+    simp [end_, token]
+  rw [←end_]
+  exact at_cursor span last walk (.inl (.inr rfl))
+
 theorem result_iff (h : Ended (input s)) :
     (Frame.parseWord stops).finish s = r ↔
       ∃ xs stack next rest, input s = xs ++ next :: rest ∧ Walk stops [] xs stack ∧ Terminal stops stack next ∧

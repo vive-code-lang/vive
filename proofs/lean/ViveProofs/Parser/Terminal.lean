@@ -24,6 +24,10 @@ theorem EndMarker.back (last : EndMarker ts) : ts.back!.text = "<eof>" := by
   · simpa [Array.back!, getElem!_pos ts (ts.size - 1) at_, at_] using last
   · simp [Array.getElem?_eq_none (Nat.le_of_not_gt at_)] at last
 
+theorem EndMarker.fallback (h : EndMarker ts) : Cursor.terminal ts = ts.back! := by
+  obtain ⟨t,hit,eof⟩ := Option.map_eq_some.mp h
+  simp [Cursor.terminal, Array.back!_eq_back?, hit, ←eof]
+
 theorem Terminal.back (h : Terminal ts) : ts.back!.text = "<eof>" := EndMarker.back h.last
 
 theorem EndMarker.before (h : EndMarker ts) (valid : i < ts.size) (other : ts[i]!.text ≠ "<eof>") : i+1 < ts.size := by
@@ -43,7 +47,7 @@ theorem Terminal.marker (h : Terminal s.tokens) :
   · have eq := h.unique (i := s.pos) (t := s.tokens[s.pos]) (by simp [index])
     simp [index,eq]
     omega
-  · simp [Array.getElem?_eq_none (Nat.le_of_not_gt index),h.back]
+  · simp [Array.getElem?_eq_none (Nat.le_of_not_gt index),Cursor.terminal]
     omega
 
 theorem Terminal.member (h : Terminal s.tokens) : token s i ∈ s.tokens.toList := by
@@ -51,7 +55,7 @@ theorem Terminal.member (h : Terminal s.tokens) : token s i ∈ s.tokens.toList 
   cases hit : s.tokens[s.pos+i]? with
   | some t => exact Array.mem_toList.mpr (Array.mem_of_getElem? hit)
   | none =>
-    rw [Array.back!_eq_back?]
+    rw [EndMarker.fallback h.last, Array.back!_eq_back?]
     cases last : s.tokens.back? with
     | some t => exact Array.mem_toList.mpr (Array.mem_of_getElem? last)
     | none => have empty := h.last; simp [last] at empty
@@ -71,7 +75,7 @@ theorem EndMarker.smaller (h : EndMarker s.tokens) (live : (token s).text ≠ "<
   have valid : s.pos < s.tokens.size := by
     by_cases pos : s.pos < s.tokens.size
     · exact pos
-    · simp [token,Array.getElem?_eq_none (Nat.le_of_not_gt pos),h.back] at live
+    · simp [token,Array.getElem?_eq_none (Nat.le_of_not_gt pos),h.fallback,h.back] at live
   have same := (Span.advance.trans span).tokens
   have forward : s.pos+1 ≤ t.pos := span.forward
   unfold remaining

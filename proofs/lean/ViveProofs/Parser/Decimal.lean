@@ -103,11 +103,7 @@ theorem Decimals.at (numbers : Decimals s.tokens) : (token s).isDecimal → Deci
   unfold token
   cases hit : s.tokens[s.pos+0]? with
   | some t => exact numbers _ (Array.mem_toList.mpr (Array.mem_of_getElem? hit))
-  | none =>
-    rw [Array.back!_eq_back?]
-    cases last : s.tokens.back? with
-    | none => intro h; cases h
-    | some t => exact numbers _ (Array.mem_toList.mpr (Array.mem_of_getElem? last))
+  | none => intro h; cases h
 
 /-- At any cursor in a lexed array the marker and FLOAT spelling are
     equivalent, including the read of the buffer's final token. -/
