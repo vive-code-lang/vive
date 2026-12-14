@@ -19,54 +19,57 @@ private def path : Term → Option (List String)
   | .field x id => do return (← path x) ++ [id]
   | _ => none
 
-private def call : Parse (String × Term) := fun ts => do
-  let (.discard (.invoke name (.cons x .nil)),rest) ← Storage.Parser.action ts | none
-  return ((name,x),rest)
+private def call : Parse (String × Term) := do
+  let .discard (.invoke name (.cons x .nil)) ← Storage.Parser.action | failure
+  return (name,x)
 
-private def direct : Parse Storage.Cleanup := fun ts => do
-  let ((name,arg),rest) ← call ts
+private def direct : Parse Storage.Cleanup := do
+  let (name,arg) ← call
   let fields ← match arg with
-    | .name "p" => some []
-    | .address x => path x
-    | _ => none
-  return (⟨name,.field fields⟩,rest)
+    | .name "p" => pure []
+    | .address x => do
+      let some fields := path x | failure
+      pure fields
+    | _ => failure
+  return ⟨name,.field fields⟩
 
-private def visit (base index : Term) (how : Ty → Visit) : Parse Storage.Cleanup := fun ts => do
-  let ((name,.address (.index (.cast (.ptr ty false) src) idx)),rest) ← call ts | none
+private def visit (base index : Term) (how : Ty → Visit) : Parse Storage.Cleanup := do
+  let (name,.address (.index (.cast (.ptr ty false) src) idx)) ← call | failure
   guard (src == .field base "data" && idx == index)
-  return (⟨name,how ty⟩,← consume "}" rest)
+  Read.skip "}"
+  return ⟨name,how ty⟩
 
-private def loop : Parse Storage.Cleanup := fun ts => do
-  if let some (.number n :: rs) := consume "for (size_t i =" ts then
-    let ((name,.address (.index src idx)),tail) ← call (← consume "; i-- > 0;) {" rs) | none
-    guard (src == .field object "data" && idx == .name "i")
-    return (⟨name,.array n⟩,← consume "}" tail)
-  if let some ts := consume "while (p->len) {" ts then
-    return ← visit object (.bump (.field object "len") false false) .dense ts
+private def cleanup : Parse Storage.Cleanup := do
   let i := Term.name "i"
-  if let some ts := consume "if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) {" ts then
-    let (op,rest) ← visit object i .sparse ts
-    return (op,← consume "}" rest)
-  let storage := Term.field object "storage"
-  if let some ts := consume "for (size_t i = p->storage.len; i-- > p->read;) {" ts then
-    return ← visit storage i .unread ts
-  visit storage i .kept (← consume "for (size_t i = p->kept; i-- > 0;) {" ts)
+  match (← get).head? with
+  | some (.name "while") =>
+    Read.skip "while (p->len) {"
+    visit object (.bump (.field object "len") false false) .dense
+  | some (.name "if") =>
+    Read.skip "if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) {"
+    visit object i .sparse <* Read.skip "}"
+  | some (.name "for") =>
+    Read.skip "for (size_t i ="
+    if let some n ← optional Read.number then
+      let (name,.address (.index src idx)) ← Read.after "; i-- > 0;) {" call | failure
+      guard (src == .field object "data" && idx == i)
+      Read.skip "}"
+      return ⟨name,.array n⟩
+    let storage := Term.field object "storage"
+    if ← Read.accept "p->storage.len; i-- > p->read;) {" then
+      return ← visit storage i .unread
+    Read.after "p->kept; i-- > 0;) {" (visit storage i .kept)
+  | some (.symbol "}") => failure
+  | _ => direct
 
-private def body : Nat → Parse (List Storage.Cleanup)
-  | _,.symbol "}" :: rest => some ([],rest)
-  | n+1,ts => do
-    let (x,ts) ← direct ts <|> loop ts
-    let (xs,rest) ← body n ts
-    return (x::xs,rest)
-  | 0,_ => none
-
-def destructor : Parse Destructor := fun ts => do
-  let .name name :: .symbol "(" :: ts ← consume "static inline void" ts | none
+def destructor : Parse Destructor := do
+  let name ← Read.after "static inline void" Read.named
   guard (name.startsWith "vv_drop_" || name.startsWith "drop_")
-  let (.ptr ty false,ts) ← Storage.Parser.ctype ts | none
-  let rest ← consume "p) {" ts
-  let (actions,tail) ← body rest.length rest
-  return (⟨name,ty,actions⟩,tail)
+  let .ptr ty false ← Read.after "(" Storage.Parser.ctype | failure
+  Read.skip "p) {"
+  let actions ← Read.many cleanup
+  Read.skip "}"
+  return ⟨name,ty,actions⟩
 
 /-- Skip a complete top-level C declaration or function. -/
 def skip (level : Nat) : Tokens → Tokens

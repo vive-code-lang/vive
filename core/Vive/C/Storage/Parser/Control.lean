@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Storage.Control
 import Vive.C.Storage.Parser.Block
+import Vive.C.Reader
 
 /-!
 # Scoped statements of a C worker
@@ -14,26 +15,24 @@ namespace Vive.C.Storage.Parser
 open Scalar (Tokens)
 open Control (Statement)
 
+@[inline] private def punct (s : String) : Read Unit
+  | .symbol key :: rest => if key == s then some ((),rest) else none
+  | _ => none
+
 private def declarators (ty : Ty) (ro : Bool) : Fuel → Read (Statement α)
-  | .more next,.name id :: ts => do
+  | .done => failure
+  | .more next => do
+    let .name id :: ts ← get | failure
+    set ts
     guard (Scalar.Lexer.identifier id)
-    let (value,ts) ← match ts with
-      | .symbol "=" :: rest => do
-        let (v,rest) ← expression rest
-        some (some v,rest)
-      | ts => some (none,ts)
+    let value ← if (← optional (punct "=")).isSome then some <$> expression else pure none
     let decl := Statement.declare ⟨id,ty,value,ro,none⟩
-    match ts with
-    | .symbol ";" :: rest => return (decl,rest)
-    | .symbol "," :: rest =>
-      let rest ← match ty,rest with
-        | .named _,rs => some rs
-        | .ptr ..,.symbol "*" :: rs => some rs
-        | _,_ => none
-      let (tail,rest) ← declarators ty ro (next ()) rest
-      return (.seq decl tail,rest)
-    | _ => none
-  | _,_ => none
+    if (← optional (punct ";")).isSome then return decl
+    match ty with
+    | .named _ => punct ","
+    | .ptr .. => Read.skip ", *"
+    | _ => failure
+    return .seq decl (← declarators ty ro (next ()))
 
 private def declaration : Read (Statement α) := fun ts => do
   if let some (scope,rest) := Scalar.Parser.staticTable ts then
@@ -53,54 +52,54 @@ private def simple : Read (Statement α)
   | ts => do
     if let some (target,ts) := Scalar.Parser.jump ts then return (.finish (.label target),ts)
     if let some (code,ts) := returned ts then return (.finish (.result code),ts)
-    if let some row := declaration ts then return row
+    -- A type name precedes another name or a pointer declarator.
+    if ts matches .name _ :: .name _ :: _ | .name _ :: .symbol "*" :: _ then
+      if let some row := declaration ts then return row
     let (a,tail) ← action ts
     return (.act a,tail)
 
-private def advance : Read (Statement α)
-  | .symbol ")" :: tail => some (.nil,tail)
-  | ts => do
-    let (a,tail) ← expressionAction ")" ts
-    return (.act a,tail)
+private def advance : Read (Statement α) := do
+  if (← optional (punct ")")).isSome then return .nil
+  return .act (← expressionAction ")")
 
-private def condition : Read (Option Term)
-  | .symbol ";" :: tail => some (none,tail)
-  | ts => do
-    let (term,.symbol ";" :: rest) ← expression ts | none
-    return (some term,rest)
+@[inline] private def test : Read Term := expression <* punct ")"
 
 mutual
   private def statement (native : Read α) : Nat → Read (Statement α)
-    | 0,_ => none
-    | k+1,.symbol "{" :: rest => do
-      let (body,tail) ← statements native k rest
-      return (.scope body,tail)
-    | k+1,.name "if" :: .symbol "(" :: ts => do
-      let (c,.symbol ")" :: ts) ← expression ts | none
-      let (yes,ts) ← statement native k ts
-      if let .name "else" :: ts := ts then
-        let (no,tail) ← statement native k ts
-        return (.choose c yes no,tail)
-      return (.choose c yes .nil,ts)
-    | k+1,.name "switch" :: .symbol "(" :: ts => do
-      let (selector,.symbol ")" :: .symbol "{" :: .name "case" :: .number 0 :: .symbol ":" :: ts) ← expression ts | none
-      let (body,rest) ← statements native k ts
-      return (.choose (.binary .eq selector (.literal ⟨.int,0⟩)) body .nil,rest)
-    | k+1,.name "while" :: .symbol "(" :: ts => do
-      let (c,.symbol ")" :: ts) ← expression ts | none
-      let (body,rest) ← statement native k ts
-      return (.repeat_ (some c) true body .nil,rest)
-    | k+1,.name "do" :: ts => do
-      let (body,.name "while" :: .symbol "(" :: ts) ← statement native k ts | none
-      let (c,.symbol ")" :: .symbol ";" :: ts) ← expression ts | none
-      return (.repeat_ (some c) false body .nil,ts)
-    | k+1,.name "for" :: .symbol "(" :: ts => do
-      let (first,ts) ← simple ts
-      let (test,ts) ← condition ts
-      let (last,ts) ← advance ts
-      let (body,tail) ← statement native k ts
-      return (.scope (.seq first (.repeat_ test true body last)),tail)
-    | _,ts => simple ts
+    | 0 => failure
+    | k+1 => do
+      match ← get with
+      | .symbol "{" :: ts =>
+        set ts
+        return .scope (← statements native k)
+      | .name "if" :: .symbol "(" :: ts =>
+        set ts
+        let cond_ ← test
+        let yes ← statement native k
+        let no ← if ← Read.accept "else" then statement native k else pure .nil
+        return .choose cond_ yes no
+      | .name "switch" :: .symbol "(" :: ts =>
+        set ts
+        let selector ← test
+        let body ← Read.after "{ case 0 :" (statements native k)
+        return .choose (.binary .eq selector (.literal ⟨.int,0⟩)) body .nil
+      | .name "while" :: .symbol "(" :: ts =>
+        set ts
+        return .repeat_ (some (← test)) true (← statement native k) .nil
+      | .name "do" :: ts =>
+        set ts
+        let body ← statement native k
+        let cond_ ← Read.after "while (" test
+        punct ";"
+        return .repeat_ (some cond_) false body .nil
+      | .name "for" :: .symbol "(" :: ts =>
+        set ts
+        let first ← simple
+        let cond_ ← if (← get).head? == some (.symbol ";") then pure none else some <$> expression
+        punct ";"
+        let last ← advance
+        return .scope (.seq first (.repeat_ cond_ true (← statement native k) last))
+      | _ => simple
 
   private def statements (native : Read α) : Nat → Read (Statement α)
     | _,.symbol "}" :: rest => some (.nil,rest)
@@ -117,8 +116,7 @@ mutual
       return (.seq op tail,rest)
 end
 
-def control (native : Read α) (ts : Tokens) : Option (Statement α) := do
-  let (body,[]) ← statements native (2*ts.length+1) ts | none
-  return body
+def control (native : Read α) (ts : Tokens) : Option (Statement α) :=
+  Read.complete (statements native (2*ts.length+1)) ts
 
 end Vive.C.Storage.Parser

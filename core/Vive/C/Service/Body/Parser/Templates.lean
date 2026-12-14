@@ -11,9 +11,6 @@ namespace Vive.C.Service.Body.Parser
 open Scalar (Tokens)
 export Scalar.Header (consume)
 
-def optionalText (text : String) (ts : Tokens) : Bool × Tokens :=
-  match consume text ts with | some rest => (true,rest) | none => (false,ts)
-
 def linkage (ts : Tokens) : Option Tokens :=
   consume "static inline" ts <|> consume "static __attribute__((cold, noinline))" ts <|>
     consume "static __attribute__((noinline))" ts

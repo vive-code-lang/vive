@@ -10,10 +10,9 @@ test the same descriptor and index as the subsequent read.
 namespace Vive.C.Service.Body.Parser
 
 open Mapped.Body (Variable Vars)
-open Scalar (Tokens Token)
+open Read (after skip target number next)
 
 open Scalar (Expr)
-open Scalar.Parser (jump)
 
 def octets (quoted : String) : Option (Array UInt8) := do
   let '"' :: text := quoted.toList | none
@@ -25,42 +24,37 @@ theorem octets_written (data : Array UInt8) : octets (Octal.literal data) = some
   have decoded := Octal.readBody_iff.mpr (Octal.written (rest := []) data.toList)
   simp [octets,decoded]
 
-def byteInitializer : Parse (Array UInt8) := fun ts => do
-  let ts ← consume "= { (const uint8_t *)" ts
-  let .symbol quoted :: .symbol "," :: .number n :: ts := ts | none
-  let data ← octets quoted
+def byteInitializer : Parse (Array UInt8) := do
+  let .symbol quoted ← after "= { (const uint8_t *)" next | failure
+  let n ← after "," number
+  let some data := octets quoted | failure
   guard (n == data.size)
-  return (data,← consume "};" ts)
+  skip "};"
+  return data
 
 private def byteView (vs : Vars) (p : Scalar.Place) : Option Nat :=
   (vs.id? p).filter fun i => vs.type? i == some .text
 
-private def check (vs : Vars) : Parse (Nat × Expr × String) := fun ts => do
-  let (.binary .lt index (.load (.outer (.field view "len"))),ts) ← expression (← consume "if (!(" ts) | none
-  let src ← byteView vs view
-  let (no,tail) ← jump (← consume "))" ts)
-  return ((src,index,no),tail)
+private def check (vs : Vars) : Parse (Nat × Expr × String) := do
+  let .binary .lt index (.load (.outer (.field view "len"))) ← after "if (!(" expression | failure
+  let some src := byteView vs view | failure
+  return (src,index,← target "))")
 
-def byteAccess (vs : Vars) : Parse Last := fun ts => do
-  let (bound,ts) := match check vs ts with
-    | some (guard_,ts) => (some guard_,ts)
-    | none => (none,ts)
-  let (dst,ts) ← slot vs ts
+def byteAccess (vs : Vars) : Parse Last := do
+  let bound ← optional (check vs)
+  let dst ← slot vs
   guard (vs.type? dst == some .word)
-  let (.field view member,ts) ← Mapped.Body.Parser.place (← consume "=" ts) | none
-  let src ← byteView vs view
+  let .field view member ← after "=" Mapped.Body.Parser.place | failure
+  let some src := byteView vs view | failure
   if member == "len" then
     guard bound.isNone
-    let (next,tail) ← jump (← consume ";" ts)
-    return (.bytes (.length src dst next),tail)
+    return .bytes (.length src dst (← target ";"))
   guard (member == "data")
-  let (index,ts) ← expression (← consume "[" ts)
-  let (yes,tail) ← jump (← consume "];" ts)
-  let no ← match bound with
-    | some (view,i,n) => do
-      guard (view == src && i == index)
-      pure (some n)
-    | none => pure none
-  return (.bytes (.load src dst index yes no),tail)
+  let index ← after "[" expression
+  let yes ← target "];"
+  if let some (view,i,no) := bound then
+    guard (view == src && i == index)
+    return .bytes (.load src dst index yes (some no))
+  return .bytes (.load src dst index yes none)
 
 end Vive.C.Service.Body.Parser

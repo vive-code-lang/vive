@@ -14,6 +14,14 @@ open Vive.Core
 open Vive.Compiler.Service.Worker (fuel)
 open ViveProofs.Concurrency.Communication.Service
 
+run_cmd do
+  -- A bank pointer can be the sole parameter. An ordinary worker
+  -- still needs its complete parameter list before the closing parenthesis.
+  for (args,ok) in [("struct vive_row *const *banks",true),("void",true),(")void",false)] do
+    let text := "static inline bool vv_rt_p_0(" ++ args ++ ") { goto L0; L0: return true; }"
+    unless (Vive.C.Service.Body.Parser.family text).isSome == ok do
+      throwError "wrong worker header verdict for {args}"
+
 private def raceAfter (setup : String) := "import std.channel
 pub proc main in packet @tx @rx ok packet:word err packet:word !{spawn}
 " ++ setup ++ "

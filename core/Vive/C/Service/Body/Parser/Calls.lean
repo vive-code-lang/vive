@@ -7,17 +7,14 @@ including directly passed arrays and tails. A scoped call can save
 the caller's channel observation and test a negative fault status. -/
 namespace Vive.C.Service.Body.Parser
 open Mapped.Body (Vars)
-open Scalar (Tokens)
+open Read (skip after accept named)
 open Scalar.Parser (jump)
 
 def banks : Parse Banks
   | .name "banks" :: ts => some (.tail 0,ts)
   | .name "NULL" :: ts => some (.vector [],ts)
   | .symbol "(" :: .name "banks" :: .symbol "+" :: .number n :: .symbol ")" :: ts => some (.tail n,ts)
-  | .symbol "(" :: .name "struct" :: .name "vive_row" :: .symbol "*" :: .symbol "[" :: .symbol "]" :: .symbol ")" :: .symbol "{" :: ts => do
-    let (rows,ts) ← Scalar.TokenReader.commaList "}" bank ts
-    return (.vector rows,ts)
-  | _ => none
+  | ts => (Banks.vector <$> after "(struct vive_row *[]) {" (Scalar.TokenReader.commaList "}" bank)) ts
 
 def actual (vs : Vars) : Parse Actual := fun ts => do
   if let some (i,rest) := pointer vs ts then
@@ -33,53 +30,46 @@ def actual (vs : Vars) : Parse Actual := fun ts => do
   let (e,ts) ← expression ts
   return (.value e,ts)
 
+def callArgs (vs : Vars) (fn : String) : Parse Call := do
+  guard (fn.startsWith "vv_rt_p_" || fn.startsWith "p_")
+  let rows ← optional banks
+  if rows.isSome then
+    unless ← accept "," do guard ((← get).head? == some (.symbol ")"))
+  let args ← Scalar.TokenReader.arguments (actual vs)
+  return {symbol := fn,rows := rows.getD .none,args,yes := "",no := ""}
+
 def callHead (vs : Vars) : Parse Call
-  | .name fn :: .symbol "(" :: tokens => do
-    guard (fn.startsWith "vv_rt_p_" || fn.startsWith "p_")
-    let (rows,ts) ← match banks tokens with
-      | some (rows,.symbol "," :: ts) => some (rows,ts)
-      | some (rows,.symbol ")" :: ts) => some (rows,.symbol ")" :: ts)
-      | none => some (.none,tokens)
-      | _ => none
-    let (args,ts) ← Scalar.TokenReader.arguments (actual vs) ts
-    return ({symbol := fn,rows,args,yes := "",no := ""},ts)
+  | .name fn :: .symbol "(" :: ts => callArgs vs fn ts
   | _ => none
 
-private def sides (action : Call) (ts : Tokens) : Option (Call × Tokens) := do
-  let (yes,ts) ← jump ts
-  let (no,ts) ← jump ts
-  return ({action with yes,no},ts)
+private def sides (action : Call) : Parse Last := do
+  return .invoke {action with yes := ← jump, no := ← jump}
 
-private def savedCall (vs : Vars) (ts : Tokens) : Option (Last × Tokens) := do
-  let (restoreFIFO,ts) := match ts with
-    | .name "struct" :: .name "vive_channel_observation" :: .name "saved" :: .symbol "=" :: .name "vive_channel_local" :: .symbol ";" :: rest => (true,rest)
-    | _ => (false,ts)
-  let .name ty :: .name id :: .symbol "=" :: ts := ts | none
-  guard ((ty == "bool" && id == "ok") || (ty == "int" && id == "status"))
-  let (call,.symbol ";" :: ts) ← callHead vs ts | none
-  let ts ← match restoreFIFO,ts with
-    | true,.name "vive_channel_local" :: .symbol "=" :: .name "saved" :: .symbol ";" :: ts => some ts
-    | false,ts => some ts
-    | _,_ => none
-  if let some (yes,no,bad,.symbol "}" :: rest) := Scalar.Parser.signedJumps id ts then
-    guard (ty == "int")
-    return (.invoke {call with yes,no,fault := some bad,restoreFIFO},rest)
-  let .name "if" :: .symbol "(" :: .name name :: .symbol ")" :: ts := ts | none
-  guard (name == id)
-  let (site,.symbol "}" :: ts) ← sides {call with restoreFIFO} ts | none
-  return (.invoke site,ts)
+private def checkedCall (id : String) (call : Call) : Parse Last := do
+  if call.restoreFIFO then skip "vive_channel_local = saved;"
+  if let some (yes,no,bad,.symbol "}" :: rest) := Scalar.Parser.signedJumps id (← get) then
+    guard (id == "status")
+    set rest
+    return .invoke {call with yes,no,fault := some bad}
+  guard ((← after "if (" named) == id)
+  after ")" (sides call) <* skip "}"
+
+private def savedCall (vs : Vars) : Parse Last := do
+  let restoreFIFO ← accept "struct vive_channel_observation saved = vive_channel_local;"
+  let id ← (skip "bool ok =" *> pure "ok") <|> (skip "int status =" *> pure "status")
+  let call ← callHead vs <* skip ";"
+  checkedCall id {call with restoreFIFO}
+
+private def returned (vs : Vars) : Parse Last := do
+  let site ← callHead vs <* skip ";"
+  return .invoke {site with tail := true}
 
 def invocation (vs : Vars) : Parse Last
   | .name "if" :: .symbol "(" :: ts => do
     let (site,.symbol ")" :: ts) ← callHead vs ts | none
-    let (call,ts) ← sides site ts
-    return (.invoke call,ts)
-  | .name "return" :: ts => do
-    let (site,.symbol ";" :: ts) ← callHead vs ts | none
-    return (.invoke {site with tail := true},ts)
-  | .symbol "{" :: .name "return" :: ts => do
-    let (site,.symbol ";" :: .symbol "}" :: ts) ← callHead vs ts | none
-    return (.invoke {site with tail := true},ts)
+    sides site ts
+  | .name "return" :: ts => returned vs ts
+  | .symbol "{" :: .name "return" :: ts => (returned vs <* skip "}") ts
   | .symbol "{" :: ts => savedCall vs ts
   | ts => do
     let (site,.symbol ";" :: ts) ← callHead vs ts | none

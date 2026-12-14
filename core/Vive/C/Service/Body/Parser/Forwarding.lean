@@ -27,15 +27,17 @@ def banked : Tokens → Option (Bool × Tokens)
     | _ => none
   | ts => some (false,ts)
 
-def signature : Parse Head
-  | .name ret_ :: .name name :: .symbol "(" :: ts => do
-    guard (ret_ == "int" || ret_ == "bool")
-    let (reserved,ts) := optionalText "uint64_t first," ts
-    let (bank,ts) ← banked ts
-    let (_,params,ts) ← Scalar.Parser.functionHeadWith (Types.variable true) (.name name :: .symbol "(" :: ts)
-    let params := params.zipIdx.map fun (v,i) => {v with slot := i}
-    return (⟨name,params,ret_ == "int",bank,reserved⟩,ts)
-  | _ => none
+def signature : Parse Head := do
+  let ret_ ← Read.named
+  guard (ret_ == "int" || ret_ == "bool")
+  let name ← Read.named
+  guard (Scalar.Lexer.identifier name)
+  Read.skip "("
+  let reserved ← Read.accept "uint64_t first,"
+  let bank ← banked
+  let params ← Scalar.TokenReader.formals (Types.variable true)
+  let params := params.zipIdx.map fun (v,i) => {v with slot := i}
+  return ⟨name,params,ret_ == "int",bank,reserved⟩
 
 def header : Parse Head := fun ts => (linkage ts).bind signature
 
