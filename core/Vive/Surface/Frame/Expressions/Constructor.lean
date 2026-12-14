@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Arguments
+import Vive.Surface.Syntax.Equality
 import Vive.Surface.Frame.OperandHints
 import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.Expressions.FloatConstant
@@ -75,6 +76,11 @@ def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints C
 def operandLift (t : Token) : MonadLiftT (Except String) Compile :=
   ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩
 
+def producerType? (s : State) (t : Token) (args : Array Expr) : Option ProducerType := do
+  let prior ← s.producers[(t.line,t.column)]?
+  guard (prior.token == t && decide (prior.operands = args))
+  return prior
+
 def arrayType (hint : Expr → Compile String) (t : Token) (args : Array Expr) : Compile String := do
   letI := operandLift t
   (operandHints (← get) hint).arrayType args.toList
@@ -100,14 +106,19 @@ def construct? (evalField : Expr → Option String → Bool → Compile String) 
     (t : Token) (args : Array Expr) (expected : Option String)
     (dest : Option String) (checked : Bool) : Compile (Option String) := do
   let ctx ← get
-  let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
+  let cached := if expected.isNone then producerType? ctx t args else none
+  let expected ← if t.text == "[]" && expected.isNone then
+    some <$> (cached.map (·.spelling)).elim (arrayType hint t args) pure
+    else pure expected
   let some (ty,layout) := constructorType? ctx.shapes ctx.calls t expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
     if t.text == "[]" then problem t "[...] needs a fixed array or a shared sequence type"
     return none
   let (ty,tag,items) ← match layout with
     | .named record =>
-      let (ty,items) ← recordItems hint t args ty record
+      let (ty,items) ← match cached with
+        | some ⟨_,_,name,some fields⟩ => pure (name,fields)
+        | _ => recordItems hint t args ty record
       pure (ty,record.tag,items)
     | .elements count elem =>
       let n := count.getD args.size

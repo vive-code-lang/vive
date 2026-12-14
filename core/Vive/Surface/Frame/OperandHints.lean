@@ -706,7 +706,8 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α
 private def OperandHints.scalarInputs (c : Callable) (param : String) (peers : List (Source.Formal × α))
     (hints : Std.HashMap String String := {}) : m (PeerWidth (Source.Formal × α)) :=
   let floating := c.declaredBounds.contains (.floating,param)
-  if (!floating || h.calls.erasesArguments) &&
+  if (!floating || (h.calls.aliasScope.any (·.erasesFloat.get) &&
+      peers.countP (fun (_,x) => !contextualFloat (h.term x)) > 1)) &&
       peers.all (fun (f,_) => c.mode f matches .read | .value) then
     h.calls.scalarPeers h.shapes param peers (floating := floating) fun (f,x) =>
       if let some ty := hints[f.name]? then pure (some ty) else h.typedPeer? x
@@ -714,12 +715,12 @@ private def OperandHints.scalarInputs (c : Callable) (param : String) (peers : L
 
 /-- Inferred fields and array elements have no destination. An all-literal
     integer row defaults to i64 if a value is signed, or word otherwise. -/
-private def OperandHints.scalarRow (param : String) (peers : List β) (operand : β → α) :
-    m (PeerWidth β) := do
+private def OperandHints.scalarRow (param : String) (peers : List β) (operand : β → α)
+    (typeOf : β → m (Option String)) : m (PeerWidth β) := do
   let _ :: _ :: _ := peers | return {}
   let literals? := peers.foldlM (fun signed x => (literalSign? (h.term (operand x))).map (· || signed)) false
   if let some signed := literals? then return {promotion := some (if signed then "i64" else "word", [])}
-  h.calls.scalarPeers h.shapes param peers (h.typedPeer? ∘ operand)
+  h.calls.scalarPeers h.shapes param peers typeOf
 
 private def OperandHints.peerTypes (values : List α) : m (List String) := do
   let known := values.filterMap (h.declared ∘ h.term)
@@ -741,7 +742,7 @@ private def Callables.writtenValue? (s : Callables) (ty : String) (t : Core.Ty) 
 def OperandHints.arrayType (values : List α) : m String := do
   let h := h.valuePeers
   let entries := values.mapIdx fun i x => (i,x)
-  let width ← h.scalarRow "array element" entries Prod.snd
+  let width ← h.scalarRow "array element" entries Prod.snd (h.typedPeer? ∘ Prod.snd)
   let types ← match width.promotion with
     | some (t,_) => pure [t]
     | none =>
@@ -817,13 +818,11 @@ private def NamedConstructor.infer
     for (param,peers) in barePeers c.shape.parameters inputs (fun pair => some pair.1.2) (fun f => (resolve f).toOption) do
       unless peers matches _ :: _ :: _ do continue
       if lexical && peers.all (fun x => (literalSign? (h.term x.2)).isSome) then continue
-      let width ← if lexical then
-        calls.scalarPeers h.shapes param peers fun ((_,f),x) => do
-          let some raw ← scalar.typedPeer? x | return none
-          if f == param || !calls.hasArguments raw || !h.shapes.isScalar raw then return some raw
-          let matched ← liftM <| calls.writtenArguments c.shape.parameters f raw
-          return some ((matched.lookup param).elim raw calls.spelling)
-      else scalar.scalarRow param peers Prod.snd
+      let width ← scalar.scalarRow param peers Prod.snd fun ((_,f),x) => do
+        let some raw ← scalar.typedPeer? x | return none
+        if !lexical || f == param || !calls.hasArguments raw || !h.shapes.isScalar raw then return some raw
+        let matched ← liftM <| calls.writtenArguments c.shape.parameters f raw
+        return some ((matched.lookup param).elim raw calls.spelling)
       if let some (t,_) := width.promotion then
         scalars ← liftM <| bind scalars param (.var param) t
       else known := width.record (·.1.1) known

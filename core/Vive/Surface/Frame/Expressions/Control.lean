@@ -267,6 +267,7 @@ private def conditionalBody (site : Site) (block : Compile Unit) : Compile Strin
   return no
 
 def refreshSelections : Compile Unit := do
+  unless (← get).producers.isEmpty do modify fun s => {s with producers := {}}
   if (← get).cursor.values?.any (·.selected?.isSome) then
     modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames}}
 

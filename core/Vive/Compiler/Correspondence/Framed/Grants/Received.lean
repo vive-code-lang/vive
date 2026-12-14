@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Grants.Requests
-import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Agreement
+import Vive.Surface.Syntax.Equality
 import Vive.Compiler.Correspondence.PostedActions
 
 /-! A window can borrow a result from a call or an earlier cut.

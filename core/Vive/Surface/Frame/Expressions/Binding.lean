@@ -214,10 +214,16 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     let right ← numberHint (operand y)
     return ← (operandContext (← get)).binaryType op.text x y left right
   | .call t args =>
+    if projecting then
+      if let some ty := producerType? (← get) t args then return ty.spelling
+    let remember (ty : ProducerType) : Compile String := do
+      if projecting then modify fun s : State => {s with producers := s.producers.insert (t.line,t.column) ty}
+      return ty.spelling
+    let save (ty : String) := remember ⟨t,args,ty,none⟩
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return ← (operandContext (← get)).choiceType a b (← bindingHint true a) (← bindingHint true b)
+      return ← save (← (operandContext (← get)).choiceType a b (← bindingHint true a) (← bindingHint true b))
     if t.intrinsic "static" then return "f64"
     let target ← callAt t
     let resolved := {t with text := target}
@@ -235,7 +241,9 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
           letI := operandLift t
           hints.producedType? (← get).path call.callee (Array.toList <$> call.operands)
         if let some ty := result then
-          unless ty.isEmpty do return ty
+          unless ty.isEmpty do
+            if call.callee.typeParams.isEmpty then return ty
+            return ← save ty
         if call.callee.successResults.any (·.type == some "") then
           syntaxP <| Surface.parseError t "S_INFERENCE" s!"declare the result type of '{t.text}' to resolve this call"
     let calls := (← get).calls
@@ -243,11 +251,13 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty
-    if t.text == "[]" then return ← arrayType (bindingHint true) t args
+    if t.text == "[]" then return ← save (← arrayType (bindingHint true) t args)
     if let some (ty,.named record) := constructorType? (← get).shapes (← get).calls t none then
       if record.tag.isSome then
         if (← resolveAt? t args true (pure target)).isSome then return "word"
-      if record.needsInference then return (← recordItems (bindingHint true) t args ty record).1
+      if record.needsInference then
+        let (name,fields) ← recordItems (bindingHint true) t args ty record
+        return ← remember ⟨t,args,name,some fields⟩
       return ty
   | .unary op arg =>
     if op.text == "&" then

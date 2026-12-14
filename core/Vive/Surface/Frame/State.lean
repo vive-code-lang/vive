@@ -118,6 +118,12 @@ structure State.Control where
   blockValue? : Option BlockValue := none
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
 
+structure ProducerType where
+  token : Token
+  operands : Array Expr
+  spelling : String
+  fields? : Option (List (Expr × String)) := none
+
 /-- Restored together on leaving a lexical block. -/
 structure State.Scope where
   bindings : Std.HashMap String String := {}
@@ -128,6 +134,8 @@ structure State.Scope where
   recoveryLabel : Option Recovery := none
   calls : Callables := {}
   localCalls : Std.HashMap String LocalCall := {}
+  /-- Ordinary projected result types within this statement's lexical scope. -/
+  producers : Std.HashMap (Nat × Nat) ProducerType := {}
 
 /-- During capture discovery, nested workers postpone reading through
     their receivers. Only the final pass needs their projected bodies. -/
@@ -248,6 +256,7 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
   {s with
     reserved := s.reserved.insert name
     bindings := fixed.insert name target.spelling
+    producers := {}
     cursor := {s.cursor with
       placeNames := s.cursor.placeNames.insert name
       fieldNames := s.cursor.fieldNames.insert name target}}

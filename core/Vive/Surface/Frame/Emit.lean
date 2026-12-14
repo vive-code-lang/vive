@@ -243,6 +243,7 @@ def nameLocal (name : Token) (n : String) (physical := n) : Compile Unit := do
     reserved := s.reserved.insert name.text
     bindings := if name.text == n then s.bindings.erase n else s.bindings.insert name.text n
     scope := s.scope.insert name.text
+    producers := {}
     scopeNames := if name.text == n then s.scopeNames else s.scopedName name physical
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 

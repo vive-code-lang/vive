@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Primary
-import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Agreement
+import Vive.Surface.Syntax.Equality
 import Vive.Compiler.Correspondence.Framed.Programs
 
 /-! Compose the interpretations of materialized operands. Each
@@ -32,7 +32,7 @@ private def choose (dst : String) (expr : Expr) :
   | [] => .error s!"missing enclosing expression for '{dst}'"
   | item::xs => do
     if item.output == dst then
-      if let some same := agrees item.expr expr then return ⟨item,List.mem_cons_self ..,same.down⟩
+      if same : item.expr = expr then return ⟨item,List.mem_cons_self ..,same⟩
     let next ← choose dst expr xs
     return ⟨next.val,List.mem_cons_of_mem _ next.property.1,next.property.2⟩
 

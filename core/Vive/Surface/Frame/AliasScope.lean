@@ -72,6 +72,9 @@ structure AliasScope where
   erasing : Thunk (Std.HashSet String) := Thunk.mk fun _ => resolved.get.toOption.elim {} fun scope =>
     scope.foldAliases (fun ns name (ps,ty) =>
       if ps.any (fun p => !ty.anyTerm (· == .var p)) then ns.insert name else ns) {}
+  erasesFloat : Thunk Bool := Thunk.mk fun _ =>
+    resolved.get.toOption.any fun scope => erasing.get.any fun name =>
+      scope.alias? name matches some (_, .fp _) | some (_, .var _)
 
 abbrev AliasScope.get (s : AliasScope) := s.resolved.get
 
