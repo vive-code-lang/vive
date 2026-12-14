@@ -369,6 +369,27 @@ pub fn caller(n:u8) -> projected nested count:word
         assert observe(fn, 255) == (0x4B800000, 0x4B800000, 2)
         self.check_framed("sourceProgram")
 
+    def test_nested_aliases_leave_literal_widths_open(self):
+        digits = "255"
+        for _ in range(18):
+            digits = f"plus(1, {digits})?"
+        fn = self.export(f"""type Same<T> = T
+fn plus<T:integer>(a b:T):T => a +% b
+fn add<T:integer>(a b:Same<T>):Same<T> => a +% b
+pub fn caller(n:u8) -> first narrow last:word
+  a := add(1, {digits})?
+  b := add(n, add(1, {digits})?)?
+  c := plus(n, add<word>(1, 255)?)?
+  s := plus(i8(-120), (if n == 0 then add(-1, -128)? else add(-128, -1)?))?
+  d := if n == 0 then n else add(1, 255)?
+  if n == 0
+    return a, b, c
+  return d, b, s.bits
+""", [c.c_uint8])
+        assert observe(fn, 0) == (274, 18, 256)
+        assert observe(fn, 250) == (0, 12, 7)
+        self.check_framed("sourceProgram")
+
     def test_nested_result_uses_the_workers_spelling_after_promotion(self):
         fn = self.export("""type Mark<F> = bool
 type Key<T> = word

@@ -5507,6 +5507,13 @@ bits. Use `id<word>(1)?` to request word arithmetic. The same rule
 applies to comparisons, complements, selections and nested arithmetic.
 A shift count has its own type.
 
+A transparent parameter alias leaves this inference open. For
+`type Same<T> = T` and
+`fn add<T:integer>(a b:Same<T>):Same<T> => a +% b`,
+`add(x,add(1,255)?)?` returns `x` because the inner sum wraps
+at eight bits. An explicit `add<word>(1,255)?` instead gives the
+outer call a word operand. [Native and source cases](../../core/tests/integration/source_forms/logical_calls/constructors.py)
+
 Without a destination or a typed peer, a negative integer literal
 infers `i64`. Both `low := i64.min` and `step := -2` bind signed
 integers. Two integer literal expressions that include a negative

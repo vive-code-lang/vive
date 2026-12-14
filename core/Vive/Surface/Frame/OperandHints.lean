@@ -327,8 +327,8 @@ private def Evidence.width (k : Evidence) := if k matches .digits true _ then "i
 
 /-- An inferred integer that differs from the literal default is fixed
     by the producer, even when its input stores no such parameter. -/
-private def Evidence.atWidth (k : Evidence) (ty : String) : Evidence :=
-  if (k matches .digits _ true) && k.width != ty then .typed else k
+private def OperandContext.atWidth (k : Evidence) (ty : String) : Evidence :=
+  if (k matches .digits _ true) && !h.calls.inlineResult k.width ty then .typed else k
 
 @[inline] def OperandContext.contextualCall (e : Expr) : m Bool := do
   return (← h.callEvidence e).floatContext e
@@ -352,13 +352,16 @@ where
     | .literal .. | .call .. => true
     | _ => false
 
-private def defaultInteger (ty : String) := ty == "word" || ty == "i64"
+/-- A call may spell the literal default with an applied alias such as Same<word>. -/
+private def OperandContext.defaultInteger (ty : String) :=
+  ty == "word" || ty == "i64" || (ty.back == '>' &&
+    (h.shapes.scalar? ty).any fun t => t == .word || t == .integer (.structural (.full ⟨true,.u64⟩)))
 
 def OperandContext.untypedInteger (e : Expr) (ty : Option String := none) : m Bool := do
   unless takesPrecision e do return false
   if contextualInteger e then return true
   let k ← h.callEvidence e
-  return (ty.elim k k.atWidth).integer
+  return (ty.elim k (h.atWidth k)).integer
 
 /-- A checked conversion evaluates typed operands at their own width.
     Predicates and literal arithmetic can use the receiving slot. -/
@@ -374,8 +377,8 @@ def OperandContext.booleanType? (other : Expr) (peer : m String) (target : m (Op
   if booleanSyntax other then return ← target
   let ty ← peer
   if ty == "bool" then return ← target
-  if takesPrecision other && defaultInteger ty then
-    if ((← h.callEvidence other).atWidth ty).integer then return (← target) <|> some ty
+  if takesPrecision other && h.defaultInteger ty then
+    if (h.atWidth (← h.callEvidence other) ty).integer then return (← target) <|> some ty
   return some ty
 
 private def OperandContext.integerWidth? (k : Evidence)
@@ -383,8 +386,8 @@ private def OperandContext.integerWidth? (k : Evidence)
   if h.shapes.boolean peer then
     return target.filter h.shapes.isInteger <|> some k.width
   unless h.shapes.isInteger peer do return none
-  if !takesPrecision other || !defaultInteger peer then return some peer
-  let otherKind := (← h.evidence other).atWidth peer
+  if !takesPrecision other || !h.defaultInteger peer then return some peer
+  let otherKind := h.atWidth (← h.evidence other) peer
   if otherKind matches .typed then return some peer
   return target.filter h.shapes.isInteger <|> some (k.join otherKind).width
 
@@ -396,7 +399,7 @@ def OperandContext.peerType? (e other : Expr)
   let k ← h.callEvidence e
   if k matches .digits _ true then
     let ty ← own
-    if k.width != ty && h.shapes.isInteger ty then return none
+    if (h.atWidth k ty matches .typed) && h.shapes.isInteger ty then return none
   let explicit := contextualFloat e || k.floatContext e
   if explicit || k.integer || (decimalAtom? e).isSome then
     let dst ← target
@@ -408,7 +411,7 @@ def OperandContext.peerType? (e other : Expr)
     if k.integer then return ← h.integerWidth? k other y dst
   if !integerAtom e && contextualInteger e then
     let ty ← peer
-    if defaultInteger ty then
+    if h.defaultInteger ty then
       if let some dst ← target then
         if ← h.untypedInteger other (some ty) then return (some dst).filter h.shapes.fixedInteger
     return (some ty).filter h.shapes.fixedInteger
@@ -417,8 +420,8 @@ def OperandContext.peerType? (e other : Expr)
 private def OperandContext.integerContext?
     (a b : Expr) (x y : String) (target : Option String := none) : m (Option String) := do
   for (e, other, ty, peer) in [(a,b,x,y), (b,a,y,x)] do
-    if takesPrecision e && defaultInteger ty then
-      let k := (← h.callEvidence e).atWidth ty
+    if takesPrecision e && h.defaultInteger ty then
+      let k := h.atWidth (← h.callEvidence e) ty
       if k.integer then return ← h.integerWidth? k other peer target
   return none
 
@@ -558,17 +561,13 @@ private def OperandHints.withTypes (typeOf : β → Option String) :
       liftM (.error s!"'{param}' matches both '{name t}' and '{name ty}'. Convert the operands to one integer type." : Except String Unit)
   return ⟨some (t,hints), types⟩
 
-private def OperandHints.integerPeers (param : String) (bounded : Bool)
-    (peers : List β) (operand : β → α) : m (PeerWidth β) :=
+private def OperandHints.integerPeers (param : String) (peers : List β) (operand : β → α) : m (PeerWidth β) :=
   h.calls.integerPeers h.shapes param peers fun peer => do
     let x := operand peer
-    if let some t := h.declared (h.term x) then return some t
     let e := h.term x
-    -- Unconstrained integers default to word or i64.
-    let ty? ← if bounded && !contextualInteger e then some <$> h.ordinary x else pure none
-    if ty?.all defaultInteger then
-      unless (← h.toOperandContext.evidence e) matches .typed do return none
-    return some (← ty?.elim (h.ordinary x) pure)
+    if let some t := h.declared e then return some t
+    unless (← h.toOperandContext.evidence e) matches .typed do return none
+    return some (← h.ordinary x)
 
 /-- A handler's implicit roles constrain inference even when the
     caller supplies only the trailing places. -/
@@ -639,7 +638,7 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α
 private def OperandHints.integerInputs (c : Callable) (param : String) (peers : List (Source.Formal × α)) :
     m (PeerWidth (Source.Formal × α)) :=
   if !c.declaredBounds.contains (.floating,param) && peers.all (fun (f,_) => c.mode f matches .read | .value) then
-    h.integerPeers param (c.declaredBounds.contains (.integer,param)) peers Prod.snd
+    h.integerPeers param peers Prod.snd
   else pure {}
 
 /-- Inferred fields and array elements have no destination. An all-literal
@@ -649,7 +648,7 @@ private def OperandHints.integerRow (param : String) (peers : List β) (operand 
   let _ :: _ :: _ := peers | return {}
   let literals? := peers.foldlM (fun signed x => (literalSign? (h.term (operand x))).map (· || signed)) false
   if let some signed := literals? then return {promotion := some (if signed then "i64" else "word", [])}
-  h.integerPeers param false peers operand
+  h.integerPeers param peers operand
 
 private def OperandHints.peerTypes (values : List α) : m (List String) := do
   let known := values.filterMap (h.declared ∘ h.term)
