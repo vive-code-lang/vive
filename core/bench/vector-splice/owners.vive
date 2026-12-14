@@ -1,138 +1,84 @@
 import std.vector_splice (VectorSplice, vector_splice, vector_splice_finish_empty, vector_splice_len, vector_splice_next, vector_splice_next_back)
-import std.owned_vector (Vector)
+import std.vector_storage (vector_init, vector_pop, vector_push_reserved, vector_release_empty)
 
 pub resource Cell payload:owner
+places: word
+places item:Cell vec replacements:buffer<Cell> splice:VectorSplice<Cell> out:mutbytes
+arithmetic wrapping
 
-proc write_event in out:mutbytes pos:word val kind:word val value:word ok = err =
-  locals code:word at:word
-  shl code kind 16
-  or code code value
-  shl at pos 3
+fn write_event edit out pos, kind value
+  code := (kind << 16) | value
+  at := pos << 3
   bytes.write out at u64le code ?
-  add pos pos 1
-  return ok
-end
+  pos++
 
-proc settle(vec:Vector<Cell>) ok - err -
-  locals item:Cell box:owner
-next:
-  buffer.take vec item else empty
+fn dispose take item
   unpack item box
   drop box
-  jump next
-empty:
-  buffer.release_empty vec -> done next
-done:
-  return ok
-end
 
-proc fill in val n:word val base:word vec?:Vector<Cell> ok vec err -
-  locals i:word tag:word item:Cell box:owner
-  buffer.init vec n ?
-  set i 0
-next:
-  lt i n else ready
-  add tag base i
-  owner.from box tag else failed
-  pack item box
-  buffer.put vec item else unplaced
-  add i i 1
-  jump next
-ready:
-  return ok
-unplaced:
+fn settle take vec
+  retry
+    while try invoke vector_pop(edit vec, item)
+      dispose(move item)
+    invoke vector_release_empty(move vec) or retry
+
+fn fill n base -> vec
+  vec = vector_init(n)?
+  on fail settle(move vec)
+  for i in ..n
+    item := Cell(owner.from(base + i)?)
+    on fail dispose(move item)
+    vector_push_reserved(edit vec, move item)?
+
+fn report_cell take item edit out pos, kind
   unpack item box
-  drop box
-failed:
-  call settle vec -> refused refused
-refused:
-  return err
-end
+  using box
+  write_event(edit out pos, kind, box[0])?
 
-proc report_cell in item:Cell out:mutbytes pos:word val kind:word ok out pos err out pos
-  locals box:owner tag:word
-  unpack item box
-  owner.load tag box 0 else failed
-  drop box
-  call write_event out pos kind tag ?
-  return ok
-failed:
-  drop box
-  return err
-end
+fn report_vector take vec edit out pos, kind
+  on fail settle(move vec)
+  while try invoke vector_pop(edit vec, item)
+    report_cell(move item, edit out pos, kind)?
+  vector_release_empty(move vec)?
 
-proc report_vector in vec:Vector<Cell> out:mutbytes pos:word val kind:word ok out pos err out pos
-  locals item:Cell
-next:
-  buffer.take vec item else empty
-  call report_cell item out pos kind else failed
-  jump next
-empty:
-  buffer.release_empty vec -> done failed
-failed:
-  call settle vec -> refused refused
-refused:
-  return err
-done:
-  return ok
-end
+fn visit take splice edit out pos val tape -> vec
+  on fail
+    retry
+      while try invoke vector_splice_next(edit splice, item)
+        invoke report_cell item out pos 5 either
+      invoke vector_splice_finish_empty(move splice, vec) or retry
+    settle(move vec)
+  let item
+  while tape & 3 != 0
+    if tape & 3 == 1
+      if !try invoke vector_splice_next(edit splice, item) break
+    else
+      if !try invoke vector_splice_next_back(edit splice, item) break
+    tape >>= 2
+    report_cell(move item, edit out pos, 1)?
+  write_event(edit out pos, 2, vector_splice_len(&splice)?)?
+  if try invoke vector_splice_finish_empty(move splice, vec) return
+  while try invoke vector_splice_next(edit splice, item)
+    report_cell(move item, edit out pos, 5)?
+  return vector_splice_finish_empty(move splice)?
 
-# The first two input vectors have distinct heap owners. If growth refuses,
-# both vectors remain observable. A partial caller must settle the unread cells.
-pub proc splice_case(out:mutbytes, n:word, m:word, first:word, stop:word, tape:word, result?:word) ok = result err =
-  locals vec:Vector<Cell> replacements:Vector<Cell> splice:VectorSplice<Cell> loan:ref<VectorSplice<Cell>> left:word side:word pos:word item:Cell
-  set pos 0
-  call fill n 1 vec ?
-  call fill m 101 replacements else bad_vec
-  call vector_splice<Cell> vec first stop replacements splice else refused
-visit:
-  and side tape 3
-  eq side 0 -> finish next
-next:
-  shr tape tape 2
-  eq side 1 -> front back
-front:
-  call vector_splice_next<Cell> splice item -> yielded finish
-back:
-  call vector_splice_next_back<Cell> splice item else finish
-yielded:
-  call report_cell item out pos 1 else bad_splice
-  jump visit
-finish:
-  ref.local loan splice
-  call vector_splice_len<Cell> loan left else bad_loan
-  drop loan
-  call write_event out pos 2 left else bad_splice
-  call vector_splice_finish_empty<Cell> splice vec -> installed remaining
-remaining:
-  call vector_splice_next<Cell> splice item else emptied
-  call report_cell item out pos 5 else bad_splice
-  jump remaining
-emptied:
-  call vector_splice_finish_empty<Cell> splice vec -> installed bad_splice
-installed:
-  call report_vector vec out pos 4 ?
-  jump done
-refused:
-  call write_event out pos 3 0 else bad_both
-  call report_vector vec out pos 4 else bad_replacements
-  call report_vector replacements out pos 6 ?
-done:
-  set result pos
-  return ok
-bad_loan:
-  drop loan
-bad_splice:
-  call vector_splice_next<Cell> splice item else bad_empty
-  call report_cell item out pos 5 -> bad_splice bad_splice
-bad_empty:
-  call vector_splice_finish_empty<Cell> splice vec -> bad_vec bad_empty
-bad_both:
-  call settle replacements -> bad_vec bad_vec
-bad_vec:
-  call settle vec -> failed failed
-bad_replacements:
-  call settle replacements -> failed failed
-failed:
-  return err
-end
+# Growth refusal preserves both inputs. A partial caller settles unread cells.
+pub fn splice_case edit out, n m first stop tape -> result
+  pos := 0
+  vec := fill(n, 1)?
+  if !try invoke fill(m, 101, replacements)
+    settle(move vec)
+    fail
+  if try invoke vector_splice(move vec, first, stop, move replacements, splice)
+    vec = visit(move splice, edit out pos, tape)?
+    report_vector(move vec, edit out pos, 4)?
+  else
+    if !try write_event(edit out pos, 3, 0)
+      settle(move replacements)
+      settle(move vec)
+      fail
+    if !try report_vector(move vec, edit out pos, 4)
+      settle(move replacements)
+      fail
+    report_vector(move replacements, edit out pos, 6)?
+  return pos

@@ -1,52 +1,32 @@
 import std.vector_splice (VectorSplice, vector_splice, vector_splice_close, vector_splice_next)
-import std.owned_vector (Vector)
+import std.vector_storage (vector_init, vector_pop, vector_push_reserved)
 
-proc add_owner in vec:Vector<owner> val tag:word ok = err =
-  locals value:owner
-  owner.from value tag ?
-  buffer.put vec value else unplaced
-  return ok
-unplaced:
+places: word
+arithmetic wrapping
+
+fn fill n base -> vec:buffer<owner>
+  using on fail vec = vector_init(n)?
+  for i in ..n
+    vector_push_reserved(edit vec, owner.from(base + i)?)?
+
+fn first_and_close take handle:VectorSplice<owner> -> vec:buffer<owner>
+  on fail
+    retry
+      invoke vector_splice_close(move handle, vec) or retry
+    drop vec
+  value := vector_splice_next(edit handle)?
   drop value
-  return err
-end
+  return vector_splice_close(move handle)?
 
 # Yield the first removed owner, then automatically dispose of the unread one.
-pub proc auto_close(result?:word) ok result err -
-  locals vec:Vector<owner> replacements:Vector<owner> handle:VectorSplice<owner> value:owner tag:word h:word
-  buffer.init vec 4 ?
-  call add_owner vec 1 else bad_vec
-  call add_owner vec 2 else bad_vec
-  call add_owner vec 3 else bad_vec
-  call add_owner vec 4 else bad_vec
-  buffer.init replacements 3 else bad_vec
-  call add_owner replacements 101 else bad_both
-  call add_owner replacements 102 else bad_both
-  call add_owner replacements 103 else bad_both
-  call vector_splice<owner> vec 1 3 replacements handle else bad_both
-  call vector_splice_next<owner> handle value else bad_handle
-  drop value
-  call vector_splice_close<owner> handle vec else bad_handle
-  set h 7
-fold:
-  buffer.take vec value else empty
-  owner.load tag value 0 else bad_value
-  drop value
-  mul h h 33
-  add h h tag
-  jump fold
-empty:
-  drop vec
-  move h result
-  return ok
-bad_value:
-  drop value
-  jump bad_vec
-bad_handle:
-  call vector_splice_close<owner> handle vec -> bad_vec bad_handle
-bad_both:
-  drop replacements
-bad_vec:
-  drop vec
-  return err
-end
+pub fn auto_close():word
+  let handle:VectorSplice<owner>
+  using on fail xs := fill(4, 1)?
+    using on fail replacements := fill(3, 101)?
+    handle = vector_splice(move xs, 1, 3, move replacements)?
+  using vec := first_and_close(move handle)?
+  h := 7
+  while try invoke vector_pop(edit vec, item)
+    using item
+    h = h * 33 + item[0]
+  return h

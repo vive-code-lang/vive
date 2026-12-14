@@ -4,6 +4,12 @@
 
 The implementation maintains a single drain. At an interior cut, a donor large enough to hold all removed elements can exchange its prefix directly with the original vector. The iterator then walks the displaced elements in the donor. For a suffix, an insertion, or a smaller donor, the iterator drains the selected original interval and installs the replacements when it closes. Equal-length interior edits leave the surviving tail in place.
 
+In [the mandatory owner probe](owners.vive), `visit` takes the
+splice, reports each yielded cell, then settles the unread cells if the
+first finish refuses. The [early close probe](auto_close.vive) instead
+uses disposable owners. The [word client](measure.vive) marks only
+opening, traversal and finish for counting.
+
 The original native suite on `6cf62fbd` and public compiler `a2a2968b` matched Rust 1.88 in 1,715 histories, with 20,349 original heap owners and 735 invalid intervals. All 623 forced growth refusals preserved both input vectors and their original owner identities. The suite also exercised 28 setup refusals and 116 reference-interpreter cases. The release and fatal ASan/UBSan executables matched. On a partially consumed handle, Rust and Vive released original IDs in the order `2, 3, 4, 103, 102, 101, 1`. Both the checker and the C exporter reject implicit disposal of a mandatory element and abandonment of an open splice.
 
 The instruction counts below cover opening the splice, folding every removed word and finishing. Inputs contained 65,536 words. Setup and the final-vector fold were outside the region. All 18 output digests matched Rust across the 4,096- and 65,536-word runs. These are Callgrind guest instructions.
