@@ -611,20 +611,21 @@ pub fn caller(edit data:mutbytes, a b:word):word !{spawn}
         self.assert_rejected([VIVE, "check", self.source], "disjoint")
 
     def test_partition_keeps_bounds_before_an_edit(self):
-        fn = self.export("""fn skip(edit cut:word):word
+        for ty, scalar in [("word", WORD), ("i16", c.c_int16)]:
+            fn = self.export(f"""fn skip(edit cut:{ty}):{ty}
   cut = cut +% 1
   return cut
-fn mark(lo:bytes, tag:word, edit mid:mutbytes, hi:bytes):word
+fn mark(lo:bytes, tag:{ty}, edit mid:mutbytes, hi:bytes):word
   mid[0] = u8(tag)
   return lo.len +% mid.len +% hi.len
-pub fn caller(edit data:mutbytes, start limit:word):word
+pub fn caller(edit data:mutbytes, start limit:{ty}):word
   cut := start
   return mark(data[..cut], skip(edit cut)?, edit data[cut..limit], data[limit..])?
-""", [BYTE, c.c_size_t, WORD, WORD])
-        data = (c.c_uint8 * 4)(4, 5, 6, 7)
-        assert observe(fn, data, 4, 1, 3)[0] == 3
-        assert list(data) == [4, 5, 2, 7]
-        self.check_framed("sourceOwnership")
+""", [BYTE, c.c_size_t, scalar, scalar])
+            data = (c.c_uint8 * 4)(4, 5, 6, 7)
+            assert observe(fn, data, 4, 1, 3)[0] == 3
+            assert list(data) == [4, 5, 2, 7]
+            self.check_framed("sourceOwnership")
 
     def test_returned_partition_separates_workers(self):
         fn = self.export("""fn split<T>(edit xs:mutview<T>, cut:word) -> lo mid hi:mutview<T>

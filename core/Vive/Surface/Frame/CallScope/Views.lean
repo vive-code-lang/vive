@@ -16,6 +16,34 @@ where
     | .field root _ => go place root
     | _ => place
 
+/-- A named fixed-width cut converts to a fresh word. Reuse that
+    conversion up to the next write of the source place. -/
+@[inline] def Expressions.cutPlace? (e : Expr) (place : String → String) (fixed : String → Bool) : Option String := do
+  let .name n := e.windowEnd?.getD e | none
+  let key := place n.text
+  guard (fixed key)
+  return key
+
+/-- A computed length or conversion already has its own place. -/
+@[inline] def Expressions.copyCut (later : Bool) (key : Option String) (value src : String) :=
+  later && src == key.getD value && src.toNat?.isNone
+
+/-- An endpoint must be ordered and representable even in a wrapping scope.
+    Paired children use the exclusive end. Other loans use the length. -/
+@[specialize] def Expressions.intervalLimit {m : Type → Type} [Monad m]
+    (e : Expr) (first stop : String) (endpoint : Bool)
+    (check : String → String → String → m Unit) (arith : Token → String → String → m String) : m String := do
+  if let (some a,some b) := (first.toNat?,stop.toNat?) then
+    let last := b + e.inclusiveEnd.toNat
+    if a ≤ b && last < UInt64.size then return toString (if endpoint then last else last - a)
+  if first != "0" then check "le" first stop
+  let last ← if e.inclusiveEnd then do
+      check "lt" stop (toString (UInt64.size - 1))
+      arith (e.site.token "+%") stop "1"
+    else pure stop
+  if endpoint || first == "0" then return last
+  arith (e.site.token "-%") last first
+
 namespace Callables
 
 /-- Bare indices and single-item loops over these carriers both read words. -/

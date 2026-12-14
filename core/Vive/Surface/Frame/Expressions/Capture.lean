@@ -83,32 +83,7 @@ def windowCount (parent : Expr) (resident : String) (count : Expr) (captured := 
     if end_.isSome then .windowEnd (count.site.token "..") len else len
   else count
 
-/-- Paired children use the ordered exclusive end. Other loans use the length. -/
-private def intervalLimit (site : Site) (first stop : String) (inclusive endpoint : Bool) : Compile String := do
-  if let (some a,some b) := (first.toNat?,stop.toNat?) then
-    let last := b + inclusive.toNat
-    if a ≤ b && last ≤ wordMax then return toString (if endpoint then last else last - a)
-  if first != "0" then emit site ["le",first,stop,"?"]
-  let last ← if inclusive then do
-      emit site ["lt",stop,toString wordMax,"?"]
-      arithmetic (site.token "+%") stop "1"
-    else pure stop
-  if endpoint || first == "0" then return last
-  arithmetic (site.token "-%") last first
-
 abbrev WindowCaptures := Std.HashMap (String × Nat) String
-
-/-- Reading a fixed-width coordinate converts it to a fresh word. The
-    same named cut needs one shared conversion up to the next edit. -/
-private def coordinate (eval : Expr → Compile String) (e : Expr) (saved : WindowCaptures) :
-    Compile (String × WindowCaptures) := do
-  let .name n := e | return (← eval e, saved)
-  let st ← get
-  let place := st.path n.text
-  unless st.types[place]?.any st.shapes.fixedInteger do return (← eval e, saved)
-  if let some cast := saved[(place,1)]? then return (cast, saved)
-  let cast ← eval e
-  return (cast, saved.insert (place,1) cast)
 
 /-- Adjacent windows must share the captured cut, including its stride.
     Any editing operand between them ends that sharing. -/
@@ -118,13 +93,18 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
   let mut bounds := #[]
   let mut scales := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
-    let (value,next) ← coordinate eval (e.windowEnd?.getD e) saved
-    saved := next
-    let src ← if e.windowEnd?.isSome then intervalLimit e.site bounds[0]! value e.inclusiveEnd endpoint
+    let state ← get
+    let key := cutPlace? e state.path (fun x => state.types[x]?.any state.shapes.fixedInteger)
+    let prior := key.bind fun x => saved[(x,1)]?
+    let value ← prior.elim (eval (e.windowEnd?.getD e)) pure
+    let src ← if e.windowEnd?.isSome then
+        intervalLimit e bounds[0]! value endpoint
+          (fun op x y => emit e.site [op,x,y,"?"]) (fun t x y => arithmetic t x y)
       else pure value
     if mayEdit e then saved := {}
+    else if let some k := key then saved := saved.insert (k,1) value
     let mut bound := src
-    if keep && src.toNat?.isNone then
+    if copyCut keep key value src then
       if let some copy := saved[(src,1)]? then bound := copy
       else
         bound ← Observe.read src do
