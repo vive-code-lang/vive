@@ -364,6 +364,12 @@ A copied `frame State x:Cell<Tone>` uses type names from the generated
 file’s imports. With `import hue (Shade as Tone, Cell)`, the field
 still holds a `Cell` of the imported `Shade` type.
 
+With `import hue (Item as T)`, a copied `get<T>():hue.Item` that
+returns `..0` uses the initializer for `hue.Item`. If `Item` is an
+alias that hides the product granting `derive zero` or one of its
+type arguments, the generated unit imports the original procedure. Keep that
+procedure’s file available when building the unit.
+
 Supply values for the live word slots in order. The single vacant word can appear anywhere and can get its type from an exit. For `in left:word r right:word ok left r:word right err left right`, `--inputs 3 15` sets `left` to 3 and `right` to 15. [Example](tests/component/test_named_exports.py)
 
 The generated `main` carries the worker's protocol grants and preserves its result on each exit. For a [channel service](../core/tests/integration/linked_calls/service.vive), run `./vive run FILE` on the emitted file without an entry argument. Core supplies the initial grants and reports the channel activity and result rows. A callable host entry cannot supply these grants.

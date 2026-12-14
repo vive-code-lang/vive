@@ -176,6 +176,26 @@ pub fn run(n:word):word
                        outputDir=self.base)
         self.assertEqual(self.replay(unit, 41)['result'], 41)
 
+    def test_export_keeps_the_owner_of_a_typed_empty_value(self):
+        path = self.base / 'client.vive'
+        path.write_text("""import hue (Item as T)
+pub fn get<T>():hue.Item
+  return ..0
+pub fn run():word
+  item := get<u8>()?
+  return item.n
+""")
+        for provider, expected in [
+            ('pub opaque record Item read n:word derive copy forget zero(n: 7)', 7),
+            ('opaque record Box<X> read n:word derive copy forget zero(n: 13)\n'
+             'pub type Item = Box<word>', 13),
+            ('pub opaque record Box<X> read n:word derive copy forget zero(n: 11)\n'
+             'record Child x:word derive copy forget\npub type Item = Box<Child>', 11),
+        ]:
+            (self.base / 'hue.vive').write_text(provider)
+            unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
+            self.assertEqual(self.replay(unit)['result'], expected)
+
     def test_quoted_case_and_payload_keep_distinct_initializers(self):
         source = """variant Phase
   `derive` `else`:word=7

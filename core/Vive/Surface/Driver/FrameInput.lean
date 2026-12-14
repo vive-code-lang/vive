@@ -18,6 +18,7 @@ structure Physical where
   imported : Std.HashSet String
   /-- Plain procedure text cannot carry the root's lexical authority or binding metadata. -/
   retainSource : Bool
+  factories : Source.Symbols
 
 def Physical.occupied (m : Physical) (name : String) : Bool :=
   m.locals.contains name || m.imported.contains name
@@ -88,7 +89,7 @@ private def hiddenOffsets (files : Source.Files) (file : String) : Std.HashSet S
 
 /-- Imported expansions keep their lexical scope. Inferred places
     can also carry a private nominal the caller has no name for. -/
-private def needsScope (files : Source.Files) (root : Source.Module) :=
+private def needsScope (files : Source.Files) (root : Source.Module) (factories : Source.Symbols) :=
   let file := root.file.get!
   let captured := (files.preparedFrames[file]?.bind (·.expansion)).any fun e =>
     e.sites.any fun row => row.file.isSome && row.file != e.localFamilyFile
@@ -96,9 +97,15 @@ private def needsScope (files : Source.Files) (root : Source.Module) :=
     Source.preferredNames (files.names.getD file {}).nominals
   let hidden := fun (ty : String) => ty.contains '#' && (names.get.resolve ty).contains '#'
   let offsets := hiddenOffsets files file
+  -- An alias can conceal the product that grants `..0` or one of its type arguments.
+  let inaccessible := fun (l : Source.Line) =>
+    (Source.Targets.selected l.words id).any fun app =>
+      let name := Source.Targets.name app
+      offsets.contains name || factories[name]?.any fun ty =>
+        hidden (Source.Targets.withName app name ty)
   captured || root.declarations.any fun d =>
     !d.callSites.isEmpty ||
-    (!offsets.isEmpty && d.body.any fun l => (Source.Targets.names l.words).any offsets.contains) ||
+    ((!offsets.isEmpty || !factories.isEmpty) && d.body.any inaccessible) ||
     d.procedure.any (fun p =>
       -- Raw headers cannot publish protected labels or rename fields owned by a frame.
       (p.frame.logical.isNone && !(Frontend.Layouts.protectedRoles d.sourceSlots).isEmpty) ||
@@ -113,11 +120,14 @@ private def needsScope (files : Source.Files) (root : Source.Module) :=
 
 /-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
-private def physicalModule (root : Source.Module) (program : Core.Program) (bound : Bool) : Physical := Id.run do
+private def physicalModule (files : Source.Files) (root : Source.Module) (program : Core.Program) (bound : Bool) : Physical := Id.run do
   let origin := root.file.getD ""
   let mut locals : Std.HashMap String Core.Proc := {}
   let mut imported : Std.HashSet String := {}
-  let mut retainSource := bound || program.records.any (·.peer == some origin)
+  let grants := (files.frameImports.getD origin {}).calls.emptyOwners.insertMany
+    (files.preparedFrames.getD origin {}).scope.calls.emptyOwners
+  let factories := grants.fold (fun m ty worker => m.insert worker ty) ({} : Source.Symbols)
+  let mut retainSource := bound || program.records.any (·.peer == some origin) || needsScope files root factories
   let mut members := false
   for p in program.procs do
     if p.origin == origin then
@@ -142,7 +152,7 @@ private def physicalModule (root : Source.Module) (program : Core.Program) (boun
       | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
       | field => field
     return d.withFrame {p.frame with entry}
-  return ⟨{root with declarations},locals,imported,retainSource⟩
+  return ⟨{root with declarations},locals,imported,retainSource,factories⟩
 
 /-- File capture has already succeeded. Preserve token diagnostics from
     lowering and classify pure Core refusals before crossing into IO. -/
@@ -182,7 +192,7 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
       -- A lowered header omits import proc. Keep the declarations that
       -- supplied its worker, including bindings in a dependent file.
       let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.scope.calls.bindings.isEmpty
-      physicalModule root program (bound || needsScope files root)),requirements⟩
+      physicalModule files root program bound),requirements⟩
 
 end FrameRequest
 end Vive.Surface.Driver

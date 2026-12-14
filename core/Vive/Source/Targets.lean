@@ -73,14 +73,14 @@ def indices : List String → List Nat
   | j :: rest => if j == i then (true,rest) else (false,positions)
   | [] => (false,[])
 
-def names (words : List String) : List String :=
+@[inline] def selected (words : List String) (project : String → α) : List α :=
   let body := (statement words).2
   match indices body with
   | [] => []
-  | [i] => (body[i]?.map name).toList
+  | [i] => (body[i]?.map project).toList
   | positions =>
     let args := body.toArray
-    positions.filterMap fun i => args[i]?.map name
+    positions.filterMap fun i => args[i]?.map project
 
 /-- Resolve just the target operands. A slot, label, field or type argument can
     legitimately share its spelling with an unrelated function. -/
@@ -107,7 +107,7 @@ def mapM [Monad m] (words : List String) (resolve : String → m String) : m (Li
 def ofInstruction : Instruction → List String
   | .invoke call => [name call.target]
   | .supplied call => [name call.target]
-  | .text words => names words
+  | .text words => selected words name
 
 def mapInstruction [Monad m] (ins : Instruction) (resolve : String → m String) : m Instruction := do
   match ins with

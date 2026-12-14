@@ -238,27 +238,14 @@ private def importWords (dep : Source.FileImport) (label : String) : List String
 private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration) : Array Source.Declaration := Id.run do
   let (file,src) := i.files.texts.head!
   let imported := i.files.importsAt file src
-  let env := (i.files.frameImports.getD file {}).calls
-  let local_ := i.files.preparedFrames[file]?.map (·.scope.calls.emptyOwners)
-  let grants := env.emptyOwners.insertMany (local_.getD {}).toList
-  if imported.isEmpty && grants.isEmpty && i.root.frameNames.isEmpty then return ds
+  let factories := i.physical.get.factories
+  if imported.isEmpty && factories.isEmpty && i.root.frameNames.isEmpty then return ds
   let names := i.files.names.getD file {}
   let types := i.outputTypes out false
   let qualified := Thunk.mk fun _ => Source.preferredNames (names.nominals.filter fun n _ => n.contains '.')
   let spellings : SignatureNames := {visible := names.nominals,qualified}
   let procedures := Source.preferredNames (names.tables.insertMany names.procedures)
-  let factories := Std.HashMap.ofList (grants.toList.map Prod.swap)
-  let target := fun (app : String) =>
-    let key := Source.Targets.name app
-    let args := app.drop key.length
-    match factories[key]? with
-    | some ty => "..0<" ++ types.getD ty ty ++ args ++ ">"
-    | none => procedures.getD key key ++ args
   let labels := Source.preferredNames (.ofList i.root.frameNames)
-  let rewrite := fun (l : Source.Line) =>
-    let words := Id.run <| Source.Targets.mapApplications l.words (pure ∘ target)
-    let words := if labels.isEmpty then words else words.map (Source.frameMarker labels)
-    {l with content := .text words}
   let mut result := #[]
   let mut next := 0
   for d in ds do
@@ -273,6 +260,16 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
         | none => (Source.recordModifiers d.words).2.2[1]?.getD ""
       let types := if !name.contains '<' then types else
         spellings.distinct types "" (((Core.declaredProc name).toOption.map (·.params)).getD [])
+      let target := fun (app : String) =>
+        let key := Source.Targets.name app
+        let named := Source.Targets.withName app key
+        match factories[key]? with
+        | some ty => "..0<" ++ named (types.getD ty ty) ++ ">"
+        | none => named (procedures.getD key key)
+      let rewrite := fun (l : Source.Line) =>
+        let words := Id.run <| Source.Targets.mapApplications l.words (pure ∘ target)
+        let words := if labels.isEmpty then words else words.map (Source.frameMarker labels)
+        {l with content := .text words}
       let d := types.coreBody (types.declaration d)
       let d := Id.run (d.mapCallback (pure ∘ target))
       let header := match d.header.words with

@@ -210,11 +210,11 @@ theorem advance (ordered : List.Pairwise (· < ·) (k :: is)) :
       simp only [show (i == k+1) = false by simp [yes],Bool.false_eq_true,↓reduceIte]
       exact ⟨by simp [no],cursor,by simp⟩
 
-/-- Every collected name comes from the indexed position in the original row. -/
-theorem selected (ws) :
+/-- Project each target in order, including full applications or just names. -/
+theorem selected (ws) (project : String → α) :
     let body := (statement ws).2
-    Targets.names ws = (Targets.indices body).filterMap fun i => body[i]?.map Targets.name := by
-  unfold Targets.names
+    Targets.selected ws project = (Targets.indices body).filterMap fun i => body[i]?.map project := by
+  unfold Targets.selected
   dsimp only
   split <;> simp_all
   rename_i i h
