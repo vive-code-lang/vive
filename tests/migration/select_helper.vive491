@@ -7,10 +7,10 @@ fragment Read(dst,book=Left,root=L,pair={root}e,n={pair}ft::Width)
 fragment Relay(dst,Left=Other,name=H)
   Read(dst)
   Read(dst,Left,name)
-fragment Select(dst,root=L,name=Heft,{Heft}=Other)
-  static for ({root}eft,{name}) in [(Right,{Heft})]
+fragment Select(dst,tail=eft,name=Heft,{Heft}=Other,book=Left,{Left}=Right)
+  static for (L{tail},{name}) in [({Left},{Heft})]
     Relay(dst)
-  static for Heft in [Right]
+  static for ({book},Heft) in [(Left,Right)]
     Relay(dst)
 fragment Add(dst,n=width)
   dst +%= n

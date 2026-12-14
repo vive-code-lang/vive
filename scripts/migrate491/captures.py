@@ -20,6 +20,8 @@ class Fragment:
     callers: set = field(default_factory=set)
     bound: set = field(default_factory=set)
     rebound: set = field(default_factory=set)
+    binder_prefixes: set = field(default_factory=set)
+    column_names: dict = field(default_factory=dict)
     supplied_columns: set = field(default_factory=set)
     supplied_names: dict = field(default_factory=dict)
     default_sources: dict = field(default_factory=dict)
@@ -67,6 +69,12 @@ class Fragment:
         self.share({role})
         self.fallbacks.setdefault(role, (value, {}))[1].update(overrides)
         return role
+
+    def column_name(self, src, key):
+        if key not in self.column_names:
+            alias = fresh(self.inputs | {t.text for t in src.tokens}, "column_" + key)
+            self.column_names[key] = self.member(alias, key, {})
+        return self.column_names[key]
 
     def observe(self, slots, syntax, written, forwarded):
         self.conflicts.update(self.rebound & forwarded & slots)
@@ -686,28 +694,35 @@ def _caller_columns(files, owner, words, rows):
             calls = src.invocations[path, index]
             outer = src.invocations.get((path, head), ())
             route = [f"{src.path}:{line}"] + [f"{p}:{n}" for (p, n), _ in calls[:len(calls) - len(outer)]]
-            # An assembled binder already supplies its name. Expose a
-            # literal so private renaming cannot hide it from the helper.
             parent = owner.get(route[-1])
-            if parent and column not in parent.bound:
+            protected = parent and "{" + column + "}" in parent.bound
+            if parent and (protected or column not in parent.bound):
                 file, n, *_ = src.origins[path][head-1]
                 provider, row = rows[f"{file}:{n}"]
+                # A binder can supply the whole column or just its literal
+                # prefix. Use the same alias on every row that needs it.
                 for t, key in _name_tokens(provider, row):
                     if key == "in":
                         break
                     if key in parent.bound and key.startswith("{"):
                         parent.bound.add(key[1:-1])
                     if key == column:
-                        if "{" + key + "}" in parent.bound:
-                            if t.start not in provider.input_patterns:
-                                binder = fresh(parent.inputs | {t.text for t in provider.tokens}, "column_" + key)
-                                provider.replace(t.start, t.end, parent.member(binder, key, {}))
-                            parent.bound.add(key)
-                        else:
+                        if not protected:
                             parent.member(key, key, {})
+                        elif t.start not in provider.input_patterns:
+                            provider.replace(t.start, t.end, parent.column_name(provider, key))
+                    elif "{" in key and t.text in parent.binder_prefixes:
+                        if expand_name(key, dict(outer[0][1]))[1] == column:
+                            provider.replace(t.start, t.end, "{" + parent.column_name(provider, t.text) + "}")
+                if protected:
+                    parent.bound.add(column)
 
             for caller_chain, name, prefix in components(route, calls, column):
                 value = name
+                # A private binder prefix cannot supply the same literal
+                # to another helper, even from a different loop.
+                if parent and name in parent.binder_prefixes:
+                    value = parent.column_name(rows[route[-1]][0], name)
                 for body, use in reversed(list(pairwise(caller_chain))):
                     f, provider = owner[body], rows[body][0]
                     if name in f.declared:
@@ -785,6 +800,8 @@ def _selected_binders(src, fragment, row, labels, margin):
         if name.startswith("{"):
             src.template_binders.add(t)
             fragment.supplied_columns.add(name)
+        elif "{" in name and t.text not in fragment.bound:
+            fragment.binder_prefixes.add(t.text)
         if name in fragment.bound:
             fragment.supplied_columns.update(args[name] for _, _, args, _ in fragment.instances if name in args)
             continue
@@ -794,12 +811,8 @@ def _selected_binders(src, fragment, row, labels, margin):
             continue
         if bare or _bare_after(src, t, margin):
             # Preserve the bare cell and the distinct value in a composed name.
-            role = fresh(fragment.inputs | {t.text for t in src.tokens}, name + "_name")
-            fragment.inputs.add(role)
-            fragment.syntax.add(role)
             fragment.supplied_columns.add(name)
-            fragment.fallbacks[role] = name, {}
-            src.replace(t.start, t.end, role)
+            src.replace(t.start, t.end, fragment.column_name(src, name))
         else:
             src.replace(t.start, t.end, hole)
         src.input_patterns.add(t.start)
