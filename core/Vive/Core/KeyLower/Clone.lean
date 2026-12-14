@@ -1,4 +1,5 @@
 import Vive.Source.Call
+import Vive.Source.Delimited
 import Vive.Source.LayoutQuery
 import Vive.Identifier.Fresh
 import Vive.Core.Check.Continuation
@@ -73,7 +74,11 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
     | .call name types args windows =>
       let target ← plan.dispatch (ProcInstance.ofCall name types bindings)
       let some symbol := plan.symbols.lookup target | throw s!"missing procedure instance '{name}'"
-      let grants := (← line.content.call?).elim [] (·.binding.grants)
+      -- Stored calls can have a slot named else. Labels cannot start with @,
+      -- so read the assertions without reparsing the checked edge.
+      let grants := match line.words with
+        | "call" :: _ :: rest => rest.filter (Vive.Source.hasMarker · '@')
+        | _ => []
       pure ([.invoke (reifyCall slot symbol args windows grants (continuation op yes no))], none)
     -- Removing dead predecessors can change which word home is preferred
     -- at a join. Start from the comparison admitted in the checked frame.
