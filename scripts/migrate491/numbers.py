@@ -514,25 +514,28 @@ def _table_input(src, selector, uses, end):
         request = {selector: (selector.start, role, inputs)}
         return instance_arguments(src, request, caller_scope=True, unused="_").get(selector)
 
-    values = defaultdict(set)
+    def sites(use):
+        return (sites(use.parent) if use.parent else ()) + (use.site,)
+
+    values, written = defaultdict(set), defaultdict(set)
     for (use, _, _), rows in uses.items():
-        values[use].add("[" + ", ".join(" ".join(row) for row in rows) + "]")
-    if all(len(lists) == 1 for lists in values.values()):
+        value = "[" + ", ".join(" ".join(row) for row in rows) + "]"
+        values[use].add(value)
+        written[sites(use)].add(value)
+    if all(len(lists) == 1 for lists in written.values()):
         return argument("row_list", values)
 
     callers = defaultdict(dict)
     first = {}
     for (use, group, _), rows in uses.items():
-        while use.parent:
-            use = use.parent
-        path, line = use.site
+        path, line = sites(use)[0]
         owner = src.files[path]
         if not group or not group.isidentifier() or callers[owner].setdefault(group, rows) != rows:
             return argument("row_list", values)
         first[owner] = min(first.get(owner, line), line)
     pattern = selector_name(src, selector.start)
     stem = pattern.strip("{}")
-    prefix = stem + "_rows_" if stem.isidentifier() else "rows_"
+    prefix = stem + "_" if stem.isidentifier() else "rows_"
     while any(prefix in owner.text or any(prefix + group in owner.new_tables for group in groups)
               for owner, groups in callers.items()):
         prefix += "_"

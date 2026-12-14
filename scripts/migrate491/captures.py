@@ -609,20 +609,24 @@ def _family_calls(foreign, selections, families, rows, marks):
                 key, sites, env = _selector_input(provider, pos, env, target, used, worker, use)
                 if worker and pos in provider.row_workers:
                     continue  # The caller supplies the complete row.
-                if key is None and sites:
-                    for i in sites:
-                        prefixes[provider, fragment, i].add(use)
-                    continue
                 given = dict(actuals[at])
                 # A default supplied by an earlier input already follows that
                 # input's scope. A list can carry a different scope per cell.
                 while key in given and given[key][0] is None:
-                    earlier, _ = fragment.default_sources.get(key, (None, None))
+                    earlier, token = fragment.default_sources.get(key, (None, None))
                     if not earlier:
+                        # In rows=T{given}, T selects the scope of the composed default.
+                        if token and _name_input(provider, token.start, env) == (None, env[key]):
+                            i = bisect_left(provider.tokens, token.start, key=lambda t: t.start)
+                            key, sites = None, [i]
                         break
                     if env[key].startswith("[") and env[key] not in (env[earlier], f"[{env[earlier]}]"):
                         break
                     key = earlier
+                if key is None and sites:
+                    for i in sites:
+                        prefixes[provider, fragment, i].add(use)
+                    continue
                 if key is None or (key in env and key not in given):
                     provider.review(pos, f"Pass the caller's '{target}' as a family input")
                 elif key not in given or given[key][0] is None:

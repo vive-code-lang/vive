@@ -7,17 +7,21 @@ fragment Each tally
 
 private fn clz(n:word):word => n + 7
 private fn sample(n:word):word => n + 7
-static table First
+static table PairFirst
   clz u8.max sample
-static table Second
+static table PairSecond
   clz 4 sample
-family Samples(pre, groups=[First, Second])
+family Samples(pre, groups=[PairFirst, PairSecond])
   static for i, group in groups
     static for task n read_value in group
       fn {pre}{i}():word => task(1)? + n
 instantiate Samples(home)
 fragment SumCallbacks dst enabled
   static if enabled
-    static for callbacks in [First, Second]
+    static for callbacks in [PairFirst, PairSecond]
       static for task n read_value in callbacks
         dst += read_value(1)?
+family Pick(name, side, rows=Pair{side})
+  static for task n read_value in rows
+    fn name():word => read_value(n)?
+instantiate Pick(local_choice, Second)

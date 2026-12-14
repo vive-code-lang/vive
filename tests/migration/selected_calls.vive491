@@ -11,8 +11,11 @@ fragment Both tally
     tally += pick(7, 3)
 fn clz(n:word):word => n
 fn sample(n:word):word => n
-instantiate Samples(client, [Second, First, Second])
+instantiate Samples(client, [PairSecond, PairFirst, PairSecond])
+static for name side in [left First, right Second]
+  instantiate Pick(name, side)
 fn main():word
+  guard local_choice()? == 11 && left()? == 255 && right()? == 4
   guard home0()? == 263 && home1()? == 12
   guard client0()? == 5 && client1()? == 256 && client2()? == 5
   extra := 0
