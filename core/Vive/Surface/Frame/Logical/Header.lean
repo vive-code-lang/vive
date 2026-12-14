@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Frontend.Header
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Logical.Frames
 import Vive.Surface.Frame.Logical.Provider
@@ -7,14 +8,14 @@ namespace Vive.Surface.Frame.Logical
 
 def hasBodyMarker (ts : Array Token) := (bodyMarker? ts).isSome
 
-/-- A qualified type must resolve before any consumer supplies names. -/
-def Header.qualificationError? (h : Header) : Option String :=
+/-- Read type and loan syntax before any consumer supplies free parameters. -/
+def Header.annotationError? (h : Header) : Option String :=
   h.declaration.procedure.get!.frame.entry.findSome? fun field => do
     let .slot f := field | none
     let ty ← f.type
-    guard (ty.contains '.')
     let names : TypeNames := h.headers.defaults.nominals
-    let .error reason := Core.TypeExpr.read (names.resolve (ty.takeWhile (· != '@'))) | none
+    let read := (Frontend.Header.annotation f.name ty).bind fun (head,_) => Core.TypeExpr.read (names.resolve head)
+    let .error reason := read | none
     return reason
 
 /-- The header parser consumes the sentinel for a declaration and stops
@@ -24,7 +25,7 @@ def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
   let (h,c) ← Pass.finish (parseHeader none {defaults} id) {path,tokens,typeName? := typeName?.map deferred}
   unless c.pos == c.tokens.size do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "signature cannot have a body"
-  if let some why := h.qualificationError? then failAt path tokens[1]!.toSite "S_TYPE" why
+  if let some why := h.annotationError? then failAt path tokens[1]!.toSite "S_TYPE" why
   return h
 
 /-- Separate the group's namespace from callable declaration families. -/
@@ -98,7 +99,8 @@ def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (to
 namespace InputGroup
 
 def eligible (sig : Array Token) : Bool :=
-  sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" && !hasMasks sig 0 &&
+  sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" &&
+    afterInputs? sig 0 == some sig.size &&
     !(sig.any fun t => ["?", "%", "!", "->"].contains t.text)
 
 def contents (sig : Array Token) : Array Token :=

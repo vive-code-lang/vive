@@ -824,9 +824,11 @@ inside an imported family. The enclosing procedure can supply a
 type parameter left free in that signature.
 [Binding rules](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
 
-Only a nonempty input group can be spliced. Write `..q.Read` to splice its
-inputs or `..left:q.Read` to prefix their names with `left.`. The import
-qualifier names the provider. Lenders refer to the resulting input paths.
+Each slot type and loan root must be well formed at the declaration.
+Only a nonempty input group with no following clause can be spliced.
+Write `..q.Read` to splice its inputs or `..left:q.Read` to prefix their
+names with `left.`. The import qualifier names the provider. Lenders
+refer to the resulting input paths.
 Group dependencies must be acyclic. A signature and a declaration family
 with the same name can be selected or re-exported together. Each use picks
 the appropriate definition. Source and archive consumers reuse the same

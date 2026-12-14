@@ -505,6 +505,9 @@ pub fn run():word
 
     invalid = package(work, "invalid", "pub signature Bad<T:invalid>(x:T):T\n")
     invoke(invalid, "pack", "--no-summaries", "-o", work / "invalid.vpkg", error="unknown bound 'invalid'")
+    for result in ("word()", "bytes@(src)"):
+        (invalid / "lib.vive").write_text(f"pub signature Bad(src:bytes):{result}\n")
+        invoke(invalid, "pack", "--no-summaries", "-o", work / "invalid.vpkg", error="invalid name")
 
 
 def family_signatures(work):

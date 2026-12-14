@@ -23,9 +23,6 @@ def afterInputs? (ts : Array Token) (start : Nat) : Option Nat := Id.run do
       if depth == 0 then return some (i+1)
   return none
 
-def hasMasks (ts : Array Token) (start : Nat) :=
-  (afterInputs? ts start).any fun i => ts[i]?.any (·.text == "ok")
-
 def nameIndex (tokens : Array Token) :=
   let i := if tokens[0]?.any (·.text == "pub") then 1 else 0
   if tokens[i]?.any (·.text == "policy") then i+2 else i+1

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Except
 import ViveProofs.CoreSyntax.Types.Expression
+import ViveProofs.CoreSyntax.Resolved.Annotation
 import ViveProofs.Parser.Headers.Substitution
 import ViveProofs.Parser.Headers.Defaults
 
@@ -20,31 +21,40 @@ def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header)
     (typeName? : Option Vive.Surface.TypeLookup := none) :=
   ∃ t, Procedure false none {defaults} id
-    {path,tokens := ts,typeName? := typeName?.map Vive.Surface.Frame.deferred} h t ∧ t.pos = t.tokens.size ∧ h.qualificationError? = none
+    {path,tokens := ts,typeName? := typeName?.map Vive.Surface.Frame.deferred} h t ∧ t.pos = t.tokens.size ∧ h.annotationError? = none
 
 theorem readSignature_iff : readSignature path ts defaults types? = .ok h ↔ SignatureOnly path defaults ts h types? := by
   simp only [readSignature,SignatureOnly,except_bind_ok_iff,Prod.exists,finish_iff,parseHeader_iff]
   constructor
   · rintro ⟨a,t,read,result⟩
     by_cases last : t.pos = t.tokens.size
-    · cases names : a.qualificationError? <;> simp [last,names,Vive.Surface.failAt,pure,Except.pure,bind,Except.bind] at result
+    · cases names : a.annotationError? <;> simp [last,names,Vive.Surface.failAt,pure,Except.pure,bind,Except.bind] at result
       subst a
       exact ⟨t,read,last,names⟩
     · simp [last,Vive.Surface.failAt,bind,Except.bind] at result
   · rintro ⟨t,read,last,names⟩
     exact ⟨h,t,read,by simp [last,names,pure,Except.pure,bind,Except.bind]⟩
 
-theorem SignatureOnly.qualified (read : SignatureOnly path defaults ts h types?)
+theorem SignatureOnly.qualified (source : SignatureOnly path defaults ts h types?)
     (member : Vive.Source.Field.slot f ∈ h.declaration.procedure.get!.frame.entry)
-    (typed : f.type = some ty) (dotted : ty.contains '.') :
+    (typed : f.type = some ty) :
     let names : Vive.Surface.Frame.TypeNames := h.headers.defaults.nominals
-    ∃ t, CoreSyntax.Types.Form (names.resolve (ty.takeWhile (· != '@'))) t := by
-  obtain ⟨_,_,_,valid⟩ := read
+    let raw := ty.takeWhile (· != '@')
+    ∃ origins t, CoreSyntax.Resolved.Annotation ty raw origins ∧ CoreSyntax.Types.Form (names.resolve raw) t := by
+  obtain ⟨_,_,_,valid⟩ := source
   have ok := List.findSome?_eq_none_iff.mp valid _ member
   simp only [←CoreSyntax.Types.read_iff]
-  cases result : Vive.Core.TypeExpr.read _ with
-  | ok t => exact ⟨t,rfl⟩
-  | error reason => simp [typed,dotted,guard,result] at ok
+  rcases read : Vive.Frontend.Header.annotation f.name ty with reason | ⟨head,roots⟩
+  · simp [typed,read,Except.bind] at ok
+  have well := CoreSyntax.Resolved.annotation_iff.mp read
+  have raw : ty.takeWhile (· != '@') = head := by
+    rw [Text.takeWhile]
+    cases well with
+    | plain source | choices source _ _ _ | pair source _ _ _ => exact source.initial.symm
+  rw [raw]
+  cases parsed : Vive.Core.TypeExpr.read _ with
+  | ok t => exact ⟨roots,t,well,rfl⟩
+  | error reason => simp [typed,read,Except.bind,parsed] at ok
 
 theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h types?) : h.expression = #[] := by
   obtain ⟨_,⟨_,_,_,body⟩,last,_⟩ := read
