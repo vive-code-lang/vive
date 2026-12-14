@@ -170,51 +170,156 @@ private def within (start stop : Nat) : Edge → Bool
   | .from k _ => start ≤ k && k < stop
   | .entry => false
 
-/-- A straight-line or branching prefix preserves a name when it enters
-    only at the first refusal and no intervening exit writes the slot. -/
+private theorem Named.backedge (order : cfg.predecessors[pc]! = [back,first])
+    (initial : Incoming cfg first i v) (loop : Incoming cfg back i (.param pc i)) : Named cfg pc i v := by
+  by_cases self : v = .param pc i
+  · rw [self]; exact .parameter
+  refine .common [(first,v),(back,.param pc i)] (by simp [order]) ?_ ?_
+  · intro edge name mem
+    simp only [List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at mem
+    rcases mem with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+    · exact initial
+    · exact loop
+  · simp [Value.commonBy?,self]
+
+private abbrev Carries (cfg : CFG) (start stop i : Nat) (v : Value) :=
+  (∀ j, start ≤ j → j ≤ stop → Named cfg j i v) ∧
+  (∀ e, within start stop e → Incoming cfg e i v)
+
+private abbrev Prefix (cfg : CFG) (start pc i : Nat) (v : Value) :=
+  (∀ j, start ≤ j → j < pc → Named cfg j i v) ∧
+  (∀ e, within start pc e → Incoming cfg e i v)
+
+private theorem Carries.atSite (src : Named cfg pc i v) : Carries cfg pc pc i v := by
+  constructor
+  · intro j lo hi
+    have same : j = pc := by omega
+    exact same.symm ▸ src
+  · rintro (_|⟨k,out⟩) ok <;> simp [within] at ok <;> omega
+
+private theorem Prefix.through (prior : Prefix cfg start pc i v)
+    (next : Carries cfg pc stop i v) (hi : last ≤ stop) : Carries cfg start last i v := by
+  constructor
+  · intro j lower upper
+    by_cases front : j < pc
+    · exact prior.1 j lower front
+    · exact next.1 j (by omega) (by omega)
+  · rintro (_|⟨j,out⟩) inside
+    · contradiction
+    by_cases front : j < pc
+    · apply prior.2; simp [within] at inside ⊢; omega
+    · apply next.2; simp [within] at inside ⊢; omega
+
+private structure Region (cfg : CFG) (start stop : Nat) (seen : Occupancy) where
+  writes : Occupancy
+  ordered : start ≤ stop
+  kept : ∀ i, writes.contains i = false → seen.contains i = false ∧
+    ∀ v, Named cfg start i v → Carries cfg start stop i v
+
+private def beginRegion (cfg : CFG) (start : Nat) (ws : Occupancy) : Region cfg start start ws :=
+  ⟨ws,Nat.le_refl _,fun _ h => ⟨h,fun _ src => Carries.atSite src⟩⟩
+
+/-- Include both exits of the last site before stepping into its successor. -/
+private def Region.leave (r : Region cfg start k initial) :
+    {ws : Occupancy // ∀ i, ws.contains i = false → initial.contains i = false ∧
+      ∀ v, Named cfg start i v → Prefix cfg start (k+1) i v} :=
+  let yes := affected r.writes cfg.effects[k]!.success
+  let no := affected yes.val cfg.effects[k]!.refusal
+  ⟨no.val,fun i h => by
+    obtain ⟨h,onNo⟩ := no.property i h
+    obtain ⟨h,onYes⟩ := yes.property i h
+    obtain ⟨miss,walk⟩ := r.kept i h
+    refine ⟨miss,fun v src => ?_⟩
+    obtain ⟨names,edges⟩ := walk v src
+    refine ⟨fun j lo hi => names j lo (by omega),?_⟩
+    rintro (_|⟨j,out⟩) inside
+    · contradiction
+    by_cases last : j = k
+    · subst j
+      refine .kept ?_ (names k r.ordered (by omega))
+      cases out <;> first | exact onYes | exact onNo | rfl
+    · apply edges; simp [within] at inside ⊢; omega⟩
+
+/-- Traversing the body with the header parameter proves the backedge.
+    Traversing it with the entering name then covers every interior refusal. -/
+private def Region.loop (r : Region cfg pc back seen)
+    (order : cfg.predecessors[pc]! = [.from back .success,first]) :
+    {ws : Occupancy // ∀ i, ws.contains i = false → seen.contains i = false ∧
+      ∀ v, Incoming cfg first i v → Carries cfg pc back i v} :=
+  let writes := affected r.writes cfg.effects[back]!.success
+  ⟨writes.val,fun i h => by
+    obtain ⟨h,onBack⟩ := writes.property i h
+    obtain ⟨miss,body⟩ := r.kept i h
+    refine ⟨miss,fun v src => ?_⟩
+    have param := (body _ .parameter).1 back r.ordered (by omega)
+    exact body v (Named.backedge order src (.kept onBack param))⟩
+
+/-- Extend through forward branches and loops with one entering
+    predecessor and one backedge. Other edges need ordinary joins. -/
+private def coverRegion? (cfg : CFG) (start stop k : Nat) (initial : Occupancy)
+    (prior : Region cfg start k initial) : Option (Region cfg start stop initial) := do
+  have lo := prior.ordered
+  if done : k = stop then return done ▸ prior
+  let pc := k+1
+  if more : pc ≤ stop ∧ pc < cfg.predecessors.size then
+    have bounds := more.2
+    let before := prior.leave
+    match hit : cfg.predecessors[pc] with
+    | a :: tail =>
+      have via := (getElem!_pos cfg.predecessors pc bounds).trans hit
+      if earlier : (a :: tail).all (within start pc) then
+        let next : Region cfg start pc initial := ⟨before.val,by omega,fun i h => by
+          obtain ⟨miss,walk⟩ := before.property i h
+          refine ⟨miss,fun v src => ?_⟩
+          have path := walk v src
+          have ok := List.all_eq_true.mp earlier
+          have name := Named.uniform via (path.2 _ (ok _ (by simp))) (fun _ mem =>
+            path.2 _ (ok _ (List.mem_cons_of_mem _ mem)))
+          exact path.through (Carries.atSite name) (by omega)⟩
+        coverRegion? cfg start stop pc initial next
+      else match step : a, rest : tail with
+        | .from back .success,[first] =>
+          if enter : within start pc first ∧ pc ≤ back then
+            let body ← coverRegion? cfg pc back pc before.val (beginRegion cfg pc before.val)
+            have order : cfg.predecessors[pc]! = [Edge.from back .success,first] := by
+              simpa only [step,rest] using via
+            let loop := body.loop order
+            let last := min stop back
+            let next : Region cfg start last initial := ⟨loop.val,by omega,fun i h => by
+              obtain ⟨h,fromEdge⟩ := loop.property i h
+              obtain ⟨miss,walk⟩ := before.property i h
+              refine ⟨miss,fun v src => ?_⟩
+              have path := walk v src
+              exact path.through (fromEdge v (path.2 first enter.1)) (by omega)⟩
+            coverRegion? cfg start stop last initial next
+          else none
+        | _,_ => none
+    | [] => none
+  else none
+termination_by cfg.predecessors.size - k
+decreasing_by all_goals omega
+
+/-- If the entering region and the later cleanup preserve a slot,
+    every incoming edge gives it the same name. -/
 private def Path.cover (p : Path cfg (Incoming cfg edge)) (start : Nat)
     (order : cfg.predecessors[pc]! = edge :: rest) (prior : rest.all (within start p.start)) :
-    Option (Cleanup cfg pc) :=
-  go start p.writes (by
-    intro i h v src
-    refine ⟨h,src,?_⟩
-    rintro (_|⟨k,out⟩) yes <;> simp [within] at yes <;> omega)
-where
-  go (k : Nat) (ws : Occupancy)
-      (held : ∀ i, ws.contains i = false → ∀ v, Named cfg start i v →
-        p.writes.contains i = false ∧ Named cfg k i v ∧ ∀ e, within start k e → Incoming cfg e i v) :
-      Option (Cleanup cfg pc) :=
-    if done : k = p.start then
-      some ⟨start,ws,fun i miss v src => by
-        obtain ⟨h,n,kept⟩ := held i miss v src
-        subst k
-        exact Named.uniform order (p.kept i h _ n) (fun e mem => kept e (List.all_eq_true.mp prior e mem))⟩
-    else if _lt : k < p.start then
-      match via : cfg.predecessors[k+1]! with
-      | a :: tail =>
-        if earlier : (a :: tail).all (within start (k+1)) then
-          let yes := affected ws cfg.effects[k]!.success
-          let no := affected yes.val cfg.effects[k]!.refusal
-          go (k+1) no.val (by
-            intro i h v src
-            obtain ⟨h,onNo⟩ := no.property i h
-            obtain ⟨h,onYes⟩ := yes.property i h
-            obtain ⟨miss,n,kept⟩ := held i h v src
-            have next : ∀ e, within start (k+1) e → Incoming cfg e i v := by
-              rintro (_|⟨j,out⟩) inside
-              · contradiction
-              by_cases last : j = k
-              · subst j
-                refine .kept ?_ n
-                cases out <;> first | exact onYes | exact onNo | rfl
-              · apply kept; simp [within] at inside ⊢; omega
-            have ok := List.all_eq_true.mp earlier
-            exact ⟨miss,Named.uniform via (next _ (ok _ (by simp))) (fun _ mem =>
-              next _ (ok _ (List.mem_cons_of_mem _ mem))),next⟩)
-        else none
-      | _ => none
-    else none
-  termination_by p.start-k
+    Option (Cleanup cfg pc) := do
+  let path ← coverRegion? cfg start p.start start p.writes (beginRegion cfg start p.writes)
+  return ⟨start,path.writes,fun i miss v src => by
+    obtain ⟨h,walk⟩ := path.kept i miss
+    obtain ⟨names,edges⟩ := walk v src
+    exact Named.uniform order (p.kept i h _ (names _ path.ordered (by omega)))
+      (fun e mem => edges e (List.all_eq_true.mp prior e mem))⟩
+
+/-- Two refusals can enter the same cleanup on opposite sides of a
+    branch. Find the first predecessor needed by either path. -/
+private def Cleanup.first (cfg : CFG) (start stop : Nat) : Nat :=
+  if _h : start < stop then
+    let first := cfg.predecessors[stop]!.foldl (fun n e =>
+      match e with | .from pc _ => min n pc | .entry => n) start
+    Cleanup.first cfg first (stop - 1)
+  else start
+termination_by stop
 
 private def Cleanup.extend? (cfg : CFG) (seen : Cleanups cfg) (pc : Nat) : Option (Cleanup cfg pc) := do
   match order : cfg.predecessors[pc]! with
@@ -222,7 +327,12 @@ private def Cleanup.extend? (cfg : CFG) (seen : Cleanups cfg) (pc : Nat) : Optio
     let some (.from start .refusal) := rest.getLast? | none
     guard (start < pc)
     let p ← Cleanup.incoming? cfg seen pc e
-    if prior : rest.all (within start p.start) then p.cover start order prior else none
+    let cover := fun fromPC =>
+      if prior : rest.all (within fromPC p.start) then p.cover fromPC order prior else none
+    cover start <|> do
+      let first := Cleanup.first cfg start p.start
+      guard (first < start)
+      cover first
   | _ => none
 
 private def Cleanup.index (cfg : CFG) : Cleanups cfg := Id.run do
@@ -250,11 +360,14 @@ private def Renaming.edgeOrder (r : Renaming s) (pc : Nat) : ST s (EdgeOrder r.c
   r.edges.modify (·.insert pc plan)
   return plan
 
-private abbrev Current (cfg : CFG) := Option (Sigma (Chain cfg))
+private structure Current (cfg : CFG) where
+  pc : Nat
+  chain : Chain cfg pc
+  saved : Chains cfg
 
-@[inline] private def Current.at? (c : Current cfg) (pc : Nat) : Option (Chain cfg pc) := do
-  let ⟨k,chain⟩ ← c
-  if h : k = pc then some (h ▸ chain) else none
+@[inline] private def Current.at? (c : Current cfg) (pc : Nat) : Option (Chain cfg pc) :=
+  if h : c.pc = pc then some (h ▸ c.chain)
+  else if c.saved.isEmpty then none else c.saved.get? pc
 
 /-- Two forward edges may be separated by ordinary writes. Extend
     the same last-write index over the intervening block. -/
@@ -268,8 +381,8 @@ private def Chain.through (c : Chain cfg pc) (last : Nat) : Chain cfg last :=
   | _ => beginChain cfg last
 termination_by last - pc
 
-/-- Move a single-edge index along the current path. A join can be
-    revisited after a jump, so its terminal index stays in the memo. -/
+/-- Move the index along a straight path. Keep the terminal index for
+    later reads when it can skip an intervening block. -/
 private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : ST s (Current r.cfg) := do
   let some p := parent? r.cfg pc | return c
   let head := r.cfg.heads[p.val]!
@@ -277,8 +390,14 @@ private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : S
   let single := r.cfg.predecessors[pc]! matches [_]
   if (r.cfg.predecessors[head]! matches [_]) != single then return c
   if single then
-    let prior := (c.at? head).getD (beginChain r.cfg head)
-    return some ⟨pc,(prior.through p.val).extend pc p.property⟩
+    if h : c.pc = head then
+      return ⟨pc,((h ▸ c.chain).through p.val).extend pc p.property,c.saved⟩
+    let saved := match r.cfg.predecessors[c.pc]! with
+      | [.from prev _] =>
+        if r.cfg.heads[prev]! == c.chain.start then c.saved else c.saved.insert c.pc c.chain
+      | _ => c.saved
+    let prior := beginChain r.cfg head
+    return ⟨pc,(prior.through p.val).extend pc p.property,saved⟩
   let prior ← r.chains.modifyGet fun seen =>
     (seen.getD head (beginChain r.cfg head),seen.erase head)
   r.chains.modify (·.insert pc ((prior.through p.val).extend pc p.property))
@@ -516,7 +635,7 @@ def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runS
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]
-  let mut chain : Current cfg := none
+  let mut chain : Current cfg := ⟨0,beginChain cfg 0,{}⟩
   for h : pc in [:effects.size] do
     if cfg.heads[pc]! == pc then chain ← names.advance pc chain
     for i in effects[pc].reads do
