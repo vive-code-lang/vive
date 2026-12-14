@@ -279,7 +279,7 @@ run_cmd
   let cases_ : List (String × Option UInt64 × UInt64) := [("find",some 0,2),("rfind",none,5)]
   for (kind,start,want) in cases_ do
     let name := "vv_rt_scan_byte_" ++ kind ++ "_"
-    let some k := kernels.find? (·.alias.startsWith name) | throwError "missing byte search"
+    let some k := kernels.find? (·.entry.startsWith name) | throwError "missing byte search"
     unless k.invoke ⟨data,start,90,none⟩ == some ⟨true,some want⟩ do
       throwError "incorrect byte search index"
     unless k.invoke ⟨data,start,256,none⟩ == some ⟨true,some 13⟩ do
@@ -287,7 +287,7 @@ run_cmd
   -- The fast block declares a local end. With a needle of that name
   -- it searches for 13 instead of 90 and misses the match at byte 2.
   let shadowed := product.unit.definitions.map (·.replace "a2" "end")
-  let kernel := (Vive.C.Views.Search.Parser.kernels shadowed).find? (·.alias.startsWith "vv_rt_scan_byte_find_")
+  let kernel := (Vive.C.Views.Search.Parser.kernels shadowed).find? (·.entry.startsWith "vv_rt_scan_byte_find_")
   if (kernel.bind (·.invoke ⟨data,some 0,90,none⟩)).isSome then
     throwError "accepted a search whose local bound shadows the needle"
 

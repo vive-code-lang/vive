@@ -13,9 +13,10 @@ private def compileKernel (k : Kernel) (graph : Checked) : Result String := do
   let proc ← graph.entry root
   let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if s.live then some i else none
   let l ← Lowering.prepare graph root "vv_scan_body_" false (separate := true) (inputs := some (.ofList [(root,inputs)]))
-  let l : Lowering := {l with libraryScans := false}
+  let m := {l.toModule with localSymbols := l.localSymbols.set! (l.toModule.procedureId root) "vv_rt_scan_body_entry"}
+  let l : Lowering := {toModule := m, workerFrames := l.workerFrames, libraryScans := false}
   let defs ← WorkerBody.render (l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)) none (fun _ => pure [])
-  return String.intercalate "\n" (("#define vv_rt_scan_body_entry " ++ l.toModule.symbol root) :: defs)
+  return String.intercalate "\n" defs
 
 -- Render bundled scans at elaboration. Closed-term extraction would also
 -- run their library checks at executable startup.

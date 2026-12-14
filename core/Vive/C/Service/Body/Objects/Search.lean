@@ -40,18 +40,18 @@ def publishSearch (ts : Types) (w : World) (dst : Location) (answer : Reply) : O
   return (Value.bool answer.ok,mutated)
 
 def byteSearch (cat : Catalog) (w : World) (name : String) (args : List Value) : Outcome := do
-  let [kernel] := cat.searches.filter (·.alias == name) | none
+  let [kernel] := cat.searches.filter (·.entry == name) | none
   let (input,target) ← searchQuery cat.types w args
   let reply ← kernel.invoke input
   publishSearch cat.types w target reply
 
 theorem byteSearch_issued (ran : byteSearch cat w name args = some value) :
-    ∃ k ∈ cat.searches, ∃ q dst reply, k.alias = name ∧ searchQuery cat.types w args = some (q,dst) ∧
+    ∃ k ∈ cat.searches, ∃ q dst reply, k.entry = name ∧ searchQuery cat.types w args = some (q,dst) ∧
       (∀ fast, k.apply q fast (k.allowance q) = some reply) ∧ publishSearch cat.types w dst reply = some value := by
   unfold byteSearch at ran
   split at ran <;> try contradiction
   rename_i k listed
-  have mem := List.mem_filter.mp (show k ∈ cat.searches.filter (·.alias == name) by simp [listed])
+  have mem := List.mem_filter.mp (show k ∈ cat.searches.filter (·.entry == name) by simp [listed])
   obtain ⟨⟨input,dst⟩,args,tail⟩ := Option.bind_eq_some.mp ran
   obtain ⟨reply,both,edge⟩ := Option.bind_eq_some.mp tail
   exact ⟨k,mem.1,input,dst,reply,beq_iff_eq.mp mem.2,args,Kernel.profiles both,edge⟩

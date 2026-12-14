@@ -2,14 +2,12 @@
 import Vive.C.Views.Worker.Blocks
 
 /-!
-The emitted scan bundle contains a C macro alias and one or more
-workers. The forward worker may have an optimized prefix before its
+Each scan bundle has an entry and may call other workers. The forward worker may have an optimized prefix before its
 ordinary loop test.
 -/
 namespace Vive.C.Views.Search
 
 structure Kernel where
-  alias : String
   entry : String
   functions : List Views.Worker
   optimized : Option (List Views.Worker)

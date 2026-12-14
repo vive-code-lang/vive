@@ -31,15 +31,15 @@ open C.Service.Body.Objects (byteSearch byteSearch_issued publishSearch searchQu
 
 /-- Both search profiles and every host-order profile implement this
     call through a helper found in the emitted unit's definitions. -/
-theorem invoked (u : C.TranslationUnit) (ok : byteSearch (catalogOfUnit u) w alias args = some value) :
-    ∃ text ∈ u.definitions, ∃ piece ∈ (("\n" ++ text).splitOn "\n#define ").drop 1,
-      ∃ k : Kernel, ∃ q dst reply, C.Views.Search.Parser.bundle piece = some k ∧ k.alias = alias ∧
+theorem invoked (u : C.TranslationUnit) (ok : byteSearch (catalogOfUnit u) w entry args = some value) :
+    ∃ text ∈ u.definitions, ∃ k : Kernel, ∃ q dst reply,
+        C.Views.Search.Parser.bundle text = some k ∧ k.entry = entry ∧
         searchQuery (catalogOfUnit u).types w args = some (q,dst) ∧
         (∀ fast host, k.apply q fast (k.allowance q) host = some reply) ∧
         publishSearch (catalogOfUnit u).types w dst reply = some value := by
   obtain ⟨k,mem,q,dst,reply,name,request,both,done⟩ := byteSearch_issued ok
-  obtain ⟨text,in_,part,segment,parsed⟩ := C.Views.Search.Parser.issued mem
-  exact ⟨text,in_,part,segment,k,q,dst,reply,parsed,name,request,
+  obtain ⟨text,in_,parsed⟩ := List.mem_filterMap.mp mem
+  exact ⟨text,in_,k,q,dst,reply,parsed,name,request,
     fun fast host => (apply host k q fast _).trans (both fast),done⟩
 
 end ViveProofs.Renderer.Views.Search

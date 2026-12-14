@@ -283,13 +283,15 @@ private def Helpers.worker (reads : TableReads) (prior : Helpers) (w : WorkerPla
         | _ => pure ()
   return h
 
-private def Helpers.prelude (h : Helpers) (kernels declarations : List String) : String :=
+private def Helpers.prelude (h : Helpers) (kernels declarations : List String) : List String :=
   let headers := (if h.strict || h.inlineFP then ["#include \"ieee.h\""] else []) ++
     (if h.strict then ["VV_IEEE_STRICT_BEGIN"] else [])
   let packed := if h.transposes.isEmpty then [] else
     ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ h.transposes.toList ++ ["#endif"]
   let copy := h.copySymbol?.toList.map boundedCopyHelper
-  String.intercalate "\n" (headers ++ kernels ++ h.literals.toList ++ packed ++ declarations ++ copy)
+  let decls := h.literals.toList ++ packed ++ declarations ++ copy
+  if kernels.isEmpty then [String.intercalate "\n" (headers ++ decls)] else
+    headers ++ kernels ++ [String.intercalate "\n" decls]
 
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
@@ -328,6 +330,6 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
   let kernels ← scanDefinitions helpers.scans.eraseDups
   let prelude := helpers.prelude kernels (bound.declarations ++ declarations)
   let closing := if helpers.strict then ["VV_IEEE_STRICT_END"] else []
-  return prelude :: definitions ++ bound.wrappers ++ wrappers ++ closing
+  return prelude ++ definitions ++ bound.wrappers ++ wrappers ++ closing
 
 end Vive.Core.Native

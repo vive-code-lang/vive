@@ -983,7 +983,8 @@ precedence. For example, `(i & mask) < src.len` guards `src.data[i & mask]`.
 The [octet search example](../spec/examples/utf8-octet-search.vive) uses
 `slice.find_byte` and `slice.rfind_byte`. For each lookup the service
 reaches, the [embedded worker reader](../Vive/C/Views/Search/Parser.lean)
-uses the same C scope rules as an exported byte view. The
+matches the call directly to a worker in the emitted C translation
+unit. It applies the same scope rules as an exported byte view. The
 [search result](../../proofs/lean/ViveProofs/Renderer/Views/Search.lean)
 requires both optimization profiles to agree on the status and result
 slot and leave the input bytes unchanged.
