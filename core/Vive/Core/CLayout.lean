@@ -227,7 +227,7 @@ def aliasNames (p : Checked) (l : Layout) (types : List Ty) : List (String × St
   if l.productAliases.isEmpty then [] else types.flatMap fun t => Id.run do
     let exposed := l.aliasTypes t
     if exposed.isEmpty || !l.isPublicObject t then return []
-    let source := objectName t
+    let source := l.productNames.val t
     let dynamic := Foreign.isInterface p.findRecord? t
     return exposed.flatMap fun alias =>
       let target := objectName alias

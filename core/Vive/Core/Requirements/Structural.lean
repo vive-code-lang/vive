@@ -130,18 +130,21 @@ abbrev TypeQuery {α : Type} (inspect : Ty → α) := {get : Ty → α // get = 
 abbrev TypeQuery.nominals {α : Type} (_rs : List Record) (inspect : Ty → α) : TypeQuery inspect :=
   ⟨inspect,rfl⟩
 
-/-- Share inspections of a nominal in a fixed declaration table.
-    The query itself still handles type applications and misses. -/
-private def TypeQuery.indexed {α : Type} (rs : List Record) (inspect : Ty → α) : TypeQuery inspect :=
+/-- Evaluate a selected key once. Misses still use the defining query. -/
+@[inline] def TypeQuery.memo {α β : Type} (rows : List β) (key : β → Ty)
+    (select : Ty → Bool) (inspect : Ty → α) : TypeQuery inspect :=
   let cell := fun t => {x // x = inspect t}
-  let idx := deferredIndex fun _ => rs.foldl (init := ({} : Std.DHashMap Ty fun t => Thunk (cell t))) fun acc r =>
-    let t := Ty.named r.name []
-    acc.insert t (Thunk.mk fun _ => ⟨inspect t,rfl⟩)
+  let idx := deferredIndex fun _ => rows.foldl (init := ({} : Std.DHashMap Ty fun t => Thunk (cell t))) fun acc row =>
+    let t := key row
+    if select t then acc.insert t (Thunk.mk fun _ => ⟨inspect t,rfl⟩) else acc
   let get := fun (t : Ty) =>
-    match (if t matches .named _ [] then idx.get.get? t else none) with
+    match (if select t then idx.get.get? t else none) with
     | some e => e.get
     | none => (⟨inspect t,rfl⟩ : cell t)
   ⟨fun t => (get t).val,funext fun t => (get t).property⟩
+
+private def TypeQuery.indexed {α : Type} (rs : List Record) (inspect : Ty → α) : TypeQuery inspect :=
+  memo rs (fun r => .named r.name []) (· matches .named _ []) inspect
 
 @[csimp] private theorem TypeQuery.nominals_eq : @TypeQuery.nominals = @TypeQuery.indexed := by
   funext α rs query

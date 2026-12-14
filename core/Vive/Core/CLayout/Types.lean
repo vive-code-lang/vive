@@ -80,6 +80,16 @@ private def typeNumbers (xs : List Ty) : {get // get = fun t => xs.idxOf t} :=
     funext t
     simp [slots,n,Analysis.Indexed.firstPositions_eq,List.idxOf,List.findIdx_eq_getD_findIdx?]⟩
 
+/-- C object names stay identical in worker layouts, exported headers
+    and foreign provider declarations. -/
+def objectName : Ty → String
+  | .boolean => "bool"
+  | .integer d => d.storage.rep.ctype
+  | .octet => "uint8_t"
+  | .fp .binary32 => "uint32_t"
+  | .word | .fp .binary64 => "uint64_t"
+  | t => "vv_obj_" ++ Naming.exposed (Naming.typeLabel t)
+
 structure Layout where
   types : List Ty
   /-- Private type and disposer names use the first position in this unit. -/
@@ -102,6 +112,8 @@ structure Layout where
   productLabels : Std.HashMap Ty C.Objects.Labels := {}
   /-- Published names for canonical nominal types. -/
   productAliases : Std.HashMap String (List String) := {}
+  productNames := TypeQuery.memo types id (· matches .array .. | .named ..) objectName
+  privateIds := TypeQuery.memo types id (!·.isScalar) fun t => Vive.Identifier.component (Naming.typeLabel t)
 
 /-- Identical named fragments can be shared across host entries. -/
 structure Object.Declaration where
@@ -195,17 +207,7 @@ def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
 
 def Layout.typeId (l : Layout) (t : Ty) :=
-  if l.separate then Vive.Identifier.component (Naming.typeLabel t) else toString (l.numbers.get.val t)
-
-/-- C object names stay identical in worker layouts, exported headers
-    and foreign provider declarations. -/
-def objectName : Ty → String
-  | .boolean => "bool"
-  | .integer d => d.storage.rep.ctype
-  | .octet => "uint8_t"
-  | .fp .binary32 => "uint32_t"
-  | .word | .fp .binary64 => "uint64_t"
-  | t => "vv_obj_" ++ Naming.exposed (Naming.typeLabel t)
+  if l.separate then l.privateIds.val t else toString (l.numbers.get.val t)
 
 /-- An array of private worker values belongs to that worker's C namespace.
     Only arrays over public object types can share a declaration across roots. -/
@@ -237,7 +239,7 @@ def Layout.nestedProduct (l : Layout) (t : Ty) :=
   | .slots _ | .destinations _ => some "vv_slots"
   | .destination _ => some "size_t"
   | .host _ | .cell _ | .ref _ | .arrayPrefix .. => none
-  | t@(.array ..) | t@(.named ..) => if l.isPublicObject t then some (objectName t) else none
+  | t@(.array ..) | t@(.named ..) => if l.isPublicObject t then some (l.productNames.val t) else none
   | t => some (objectName t)
 
 def Layout.ctype (l : Layout) (t : Ty) : String :=

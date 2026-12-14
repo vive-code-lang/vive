@@ -65,7 +65,7 @@ theorem exposed (eq : Naming.exposed x = Naming.exposed y) : x = y := by
   simpa only [publicSpelling_twice] using congrArg Naming.publicSpelling same
 
 theorem separate {l u : Layout} (a : l.separate) (b : u.separate) (same : l.typeId t = u.typeId s) : t = s := by
-  simp only [Layout.typeId,a,b,↓reduceIte,Wire.Component.injective] at same
+  simp only [Layout.typeId,a,b,↓reduceIte,l.privateIds.property,u.privateIds.property,Wire.Component.injective] at same
   exact Packages.Symbol.Encoding.typeLabel_inj same
 
 open Vive.Analysis.ListCounts in
@@ -98,7 +98,7 @@ private def covered (l : Layout) (r : Option Role) (t : Ty) :=
 
 private theorem form {l : Layout} (d : Declared t) : l.ctype t = covered l (region l t) t := by
   by_cases h : l.isPublicObject t <;> cases d <;>
-    simp [Layout.ctype,Layout.sharedType?,region,covered,h,root,objectName,String.append_assoc]
+    simp [Layout.ctype,Layout.sharedType?,region,covered,h,root,l.productNames.property,objectName,String.append_assoc]
 
 def Namespace (n : String) := n = "vv_" ∨ ∃ suffix, n = "vv_local_" ++ suffix
 
