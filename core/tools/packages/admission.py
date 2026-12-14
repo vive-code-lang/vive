@@ -287,7 +287,7 @@ class PackageReader:
     def check(self, old, deps, queries):
         """Expand the imported declarations until Core's observations are covered."""
         pkg = self.package
-        frames = SavedFrames(self.store, pkg.key, old.get("compiler") == self.compiler_id)
+        frames = SavedFrames(self.store, pkg.key, old["versions"] if old.get("compiler") == self.compiler_id else {})
         previous = frames.restore(self.path("previous"))
         dest = self.path("admitted")
         full = False

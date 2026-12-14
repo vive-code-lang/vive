@@ -194,6 +194,11 @@ def static_bytes(work):
     shutil.copytree(HERE / "data", app)
     source = app / "lib.vive"
     body = source.read_text().removesuffix("  return x + 1\n")
+    reader = work / "reader"
+    reader.mkdir()
+    (reader / "vive.toml").write_text('[package]\nlanguage="1"\nname="reader"\nversion="1"\n'
+                                      '[dependencies]\nramp={artifact="../ramp.vpkg"}\n')
+    (reader / "lib.vive").write_text("pub import ramp (lookup)\n")
     client = app / "client.c"
     client.write_text("""#include "ramp.h"
 int main(void) {
@@ -213,7 +218,9 @@ int main(void) {
         subprocess.run([cc, f"-std={standard}", "-O2", "-I", ROOT / "core/runtime", f"-DBIAS={bias}",
                         client, report["output"], "-o", app / "client"], check=True)
         subprocess.run([app / "client"], check=True)
-        assert invoke(app, cache, "run", "--entry", "lookup", "--inputs", "7")["result"] == bias + 14
+        invoke(app, cache, "pack", "--body", "lookup", "-o", work / "ramp.vpkg")
+        for project in (app, reader):
+            assert invoke(project, cache, "run", "--entry", "lookup", "--inputs", "7")["result"] == bias + 14
     source.write_text(body + "  guard x < 32\n  return x\n")
     error = invoke(app, cache, "build", error="data.levels")
     assert "refused" in error, error

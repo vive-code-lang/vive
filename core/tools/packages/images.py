@@ -110,11 +110,11 @@ class CallIndex:
 
 
 class SavedFrames:
-    """Translate Core's ordered pairs of lines to independently replaceable rows."""
+    """Save each worker's pair of lines independently. Admission already records the worker set."""
 
-    def __init__(self, store, package, reuse):
+    def __init__(self, store, package, versions):
         self.store, self.package = store, package
-        self.names = store.json("memo_index", package) if reuse else None
+        self.names = versions.keys()
         self.records = store.json("memo_records", package) if self.names else None
 
     def key(self, name):
@@ -129,18 +129,13 @@ class SavedFrames:
 
     def save(self, output, members, records, cached_bodies):
         names = [m["signature"]["name"] for m in members]
-        if names != self.names:
-            self.store.save("memo_index", self.package, encode(names))
-            for name in set(self.names or ()).difference(names):
-                self.store.save("memo_row", self.key(name), b"")
+        for name in self.names - names:
+            self.store.save("memo_row", self.key(name), b"")
         # An omitted body retains both the input key and the frame, including locations.
         with output.with_name(output.name + ".memo").open("rb") as rows:
             for name, frame, inputs in zip(names, rows, rows, strict=True):
-                if name in cached_bodies:
-                    continue
-                key, value = self.key(name), frame + inputs
-                if not self.names or self.store.get("memo_row", key) != value:
-                    self.store.save("memo_row", key, value)
+                if name not in cached_bodies:
+                    self.store.save_if_changed("memo_row", self.key(name), frame + inputs)
         if records != self.records:
             self.store.save("memo_records", self.package, encode(records))
 
@@ -167,8 +162,8 @@ class Images:
             members.append(head)
         header = dict(image, members=members)
         logical = header.pop("logical", {})
-        self.store.save("header", pkg.key, encode(header))
-        self.store.save("logical", pkg.key, encode(logical))
+        self.store.save_if_changed("header", pkg.key, encode(header))
+        self.store.save_if_changed("logical", pkg.key, encode(logical))
         with self.lock:
             self.units[pkg.key] = dict(image, members=members)
             self.paths.pop(pkg.key, None)
