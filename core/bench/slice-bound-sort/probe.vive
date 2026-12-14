@@ -1,126 +1,57 @@
-import std.owned_vector (Vector, vector_init, vector_pop, vector_push)
 import std.ordering (Ordering, order_refs)
 import std.slice_order_by (compare_by)
 import std.slice_unstable_by (slice_sort_unstable_by)
 
+extern c proc begin = sort_clock_begin in point:word ok = err =
+extern c proc finish = sort_clock_end in point:word ok = err =
 record Ascending
 record Descending
+places: word
+arithmetic wrapping
 
-proc word_asc in policy:ref<Ascending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
-  call order_refs<word> left right order ?
-  return ok
-end
+fn word_asc policy:&Ascending left right:&word -> order:Ordering
+  return order_refs(left, right)?
 bind compare_by<Ascending,word> word_asc
 
-proc word_desc in policy:ref<Descending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
-  call order_refs<word> right left order ?
-  return ok
-end
+fn word_desc policy:&Descending left right:&word -> order:Ordering
+  return order_refs(right, left)?
 bind compare_by<Descending,word> word_desc
 
-proc sort_half<P> in left:mutslice<word> right:mutslice<word> policy:ref<P> which:word ok = err =
-  eq which 0 -> first second
-first:
-  call slice_sort_unstable_by<P,word> left policy ?
-  return ok
-second:
-  call slice_sort_unstable_by<P,word> right policy ?
-  return ok
-end
+fn sort_half<P> edit left right:mutslice<word> policy:&P which
+  if which == 0 return slice_sort_unstable_by(edit left, policy)?
+  slice_sort_unstable_by(edit right, policy)?
 
-proc words_case<P> in n:word cut:word which:word shape:word policy:ref<P> result?:word ok = result err =
-  locals vec:Vector<word> i:word value:word h:word rem:word raw:word t:word
-  call vector_init<word> vec n ?
-  set i 0
-fill:
-  lt i n else sort
-  eq shape 0 -> ascending want_desc
-ascending:
-  set value i
-  jump store
-want_desc:
-  eq shape 1 -> descending permute
-descending:
-  sub value n i
-  jump store
-permute:
-  eq shape 2 -> ties pattern
-pattern:
-  eq shape 3 -> scattered nearly
-scattered:
-  shr t i 30
-  xor raw i t
-  mul raw raw 13787848793156543929
-  shr t raw 27
-  xor raw raw t
-  mul raw raw 10723151780598845931
-  shr t raw 31
-  xor value raw t
-  jump store
-nearly:
-  and t i 31
-  eq t 0 -> neighbor second
-neighbor:
-  add value i 1
-  lt value n -> store same
-second:
-  eq t 1 -> previous same
-previous:
-  sub value i 1
-  jump store
-same:
-  set value i
-  jump store
-ties:
-  mul raw i 11939
-  add raw raw 17
-  divmod rem value raw 97 else failed
-store:
-  call vector_push<word> vec value else failed
-  add i i 1
-  jump fill
-sort:
-  split.call sort_half<P> vec cut policy which else failed
-  set h 7
-read:
-  call vector_pop<word> vec value else done
-  mul h h 33
-  add h h value
-  drop value
-  jump read
-done:
-  drop vec
-  set result h
-  return ok
-failed:
-  drop vec
-  return err
-end
+fn sample i n shape -> value
+  if shape == 0 return i
+  if shape == 1 return n - i
+  if shape == 2 return (i * 11939 + 17) % 97
+  if shape == 3
+    z := (i ^ (i >> 30)) * 13787848793156543929
+    z = (z ^ (z >> 27)) * 10723151780598845931
+    return z ^ (z >> 31)
+  if i % 32 == 0 && i + 1 < n return i + 1
+  if i % 32 == 1 return i - 1
+  return i
 
-pub proc words_ascending in n:word cut:word which:word shape:word result?:word ok = result err =
-  locals builder:Ascending policy:ref<Ascending>
-  pack builder
-  ref.local policy builder
-  call words_case<Ascending> n cut which shape policy result else failed
-  drop policy
-  drop builder
-  return ok
-failed:
-  drop policy
-  drop builder
-  return err
-end
+static for (name, timed) in [(words, false), (measured, true)]
+  fn {name}_case<P> n cut which shape:word policy:&P -> result
+    using vec := buffer.init<word>(n)?
+    for i in ..n
+      buffer.put(vec, sample(i, n, shape)?)?
+    static if timed
+      invoke begin cut either
+      if !try split.call(sort_half<P>, vec, cut, policy, which)
+        invoke finish cut either
+        fail
+      invoke finish cut either
+    static else
+      split.call sort_half<P> vec cut policy which ?
+    h := 7
+    while try buffer.take(vec, value)
+      h = h * 33 + value
+      drop value
+    return h
 
-pub proc words_descending in n:word cut:word which:word shape:word result?:word ok = result err =
-  locals builder:Descending policy:ref<Descending>
-  pack builder
-  ref.local policy builder
-  call words_case<Descending> n cut which shape policy result else failed
-  drop policy
-  drop builder
-  return ok
-failed:
-  drop policy
-  drop builder
-  return err
-end
+  static for (direction, P) in [(ascending, Ascending), (descending, Descending)]
+    pub fn {name}_{direction} n cut which shape -> result
+      return {name}_case(n, cut, which, shape, P())?

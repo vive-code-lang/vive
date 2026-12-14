@@ -6,19 +6,9 @@ from check_words import HERE,CORE,run
 
 def profile(issuer,out):
     out.mkdir();src=HERE/'probe.vive'
-    measured=src.read_text().replace('record Ascending', '''extern c proc begin = sort_clock_begin in point:word ok = err =
-extern c proc finish = sort_clock_end in point:word ok = err =
-
-record Ascending''').replace('  split.call sort_half<P> vec cut policy which else failed', '''  call begin cut -> window window
-window:
-  split.call sort_half<P> vec cut policy which else failed_window
-  call finish cut -> folded folded
-failed_window:
-  call finish cut -> failed failed
-folded:''')
-    probe=out/'timed.vive';probe.write_text(measured+'\n');cc=os.environ['CC'];rust=os.environ['RUSTC'];rows=[]
+    cc=os.environ['CC'];rust=os.environ['RUSTC'];rows=[]
     for direction in ('ascending','descending'):
-        key='words_'+direction;unit=out/(key+'.c');unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',probe,key,'vive_sort_case','--trust-foreign-module',probe]))
+        key='words_'+direction;unit=out/(key+'.c');unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',src,'measured_'+direction,'vive_sort_case','--trust-foreign-module',src]))
         lib=out/(key+'.a');args=['--cfg','descending'] if direction=='descending' else []
         run([rust,'--edition=2021','--crate-type=staticlib','-Copt-level=3','-Ctarget-cpu=x86-64-v3','-Cpanic=abort','--cfg','sort_window',*args,HERE/'stock.rs','-o',lib]);flags=['-O3','-march=x86-64-v3','-std=c11','-DPROFILE','-I',issuer/'runtime']
         vive=out/(key+'-vive');stock=out/(key+'-rust');run([cc,*flags,unit,HERE/'word_host.c','-o',vive]);run([cc,*flags,HERE/'word_host.c',lib,'-ldl','-lm','-pthread','-o',stock])

@@ -32,6 +32,11 @@ first three words. On `[1 3 2 7]` the result is `[3 2 1 7]`.
 
 ## Run the word comparison
 
+The [word probe](probe.vive) defines both the untimed and measured entries.
+[The profiler](profile.py) calls `measured_ascending` and
+`measured_descending`. Their inner clock covers the split and sort.
+The whole-call measurement includes constructing and draining the vector.
+
 From `core/`, run `lake build vive nativeC nativeOwn referenceCases loopPlans` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
 
 ```sh
