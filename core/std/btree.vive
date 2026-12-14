@@ -93,6 +93,7 @@ namespace tree
     fail
 
 namespace btree
+  arithmetic wrapping
   pub fn contains<K,V> ..Reader query -> found
     if try invoke get_key_value(..) return 1
     return 0
@@ -499,7 +500,7 @@ namespace tree
 # Seek to the first key at or past the query in traversal order.
 # An exclusive bound skips an equal key.
 static for (kind, direction) in [(seek, 0), (seek_back, 1)]
-  pub fn btree_cursor_{kind}<K,V> take tree(..) edit query:K exclusive -> cur ! tree
+  pub fn btree_cursor_{kind}<K,V> [wrapping] take tree(..) edit query:K exclusive -> cur ! tree
     needle := &query
     reverse := direction
     path, depth := tree_bound_path(..)?
@@ -580,6 +581,7 @@ pub opaque record BTreeOccupied<K,V> tree:BTreeMap<K,V> slot:word read key:K
 pub opaque record BTreeVacant<K,V> tree:BTreeMap<K,V> node pos:word read key:K
 
 namespace btree
+  arithmetic wrapping
   # A hit returns the incoming key alongside the resident. A vacant ticket
   # owns the incoming key and its insertion point.
   pub fn entry_recover_key<K,V> take tree(..) take candidate:K -> candidate, occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
@@ -1074,6 +1076,7 @@ pub opaque record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head removed:word
 pub opaque record BTreeRetainVisit<K,V> position:BTreeVisit<K,V> head removed:word
 
 namespace btree
+  arithmetic wrapping
   pub fn retain<K,V>(take tree) -> scan ! tree
     return .(cursor_start(move tree)?, 0, 0)
 
@@ -1129,20 +1132,21 @@ namespace btree_retain
       invoke tree_advance &tree.nodes .. ?
     pack visit ..
 
+namespace btree_retain
   pub fn read_key<K,V>(edit visit:&BTreeReadVisit<K,V>) -> key:&K => &visit.scan.cursor.tree.entries[visit.slot].key
 
   pub fn read_keep<K,V>(take visit:BTreeReadVisit<K,V>) -> scan ! visit
     with move visit as ..
       with edit scan as ..
         cursor.tree.links[slot] = head
-        head = slot + 1
+        head = slot +% 1
 
   pub fn read_take<K,V>(take visit:BTreeReadVisit<K,V>) -> item, scan ! visit
     with move visit as ..
       with edit scan.cursor.tree as ..
         links[slot] = free
         slots.take entries slot item ?
-        free = slot + 1
+        free = slot +% 1
         scan.removed = 1
 
 namespace tree
