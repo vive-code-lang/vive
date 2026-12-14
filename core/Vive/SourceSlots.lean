@@ -11,10 +11,8 @@ structure Field where
   deriving Repr
 
 def parse (token : String) : Result Field := do
-  let raw :: suffix := Source.splitFields token ':' | throw "missing frame field"
+  let some (raw,ty) := Source.annotation? token | return ⟨← identifier token,none⟩
   let name ← identifier raw
-  if suffix.isEmpty then return ⟨name,none⟩
-  let ty := ":".intercalate suffix
   let _ ← Core.TypeExpr.read ty
   return ⟨name,if ty == "vacant" then none else some ty⟩
 

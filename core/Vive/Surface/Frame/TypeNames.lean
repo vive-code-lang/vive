@@ -4,6 +4,7 @@ import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Lexer.ASCII
 import Vive.Core.Aliases
 import Vive.Identifier.Qualified
+import Vive.Source.Delimited
 import Vive.Source.Exports.Data
 import Vive.Source.Syntax
 import Vive.Source.Targets
@@ -212,11 +213,11 @@ def call (env : TypeNames) (target : String) : String :=
     unannotated places retain their spelling. -/
 def mapSlot (typeName : String → String) (token : String) : String :=
   if token.front == '@' then token else
-  let key := token.takeWhile (· != ':')
-  if key == token then token else
-  let ty := token.drop (key.length + 1)
-  let result := typeName ty
-  if result == ty then token else key ++ ":" ++ result
+  match Source.annotation? token with
+  | none => token
+  | some (key,ty) =>
+    let result := typeName ty
+    if result == ty then token else key ++ ":" ++ result
 
 open Lexer (ascii) in
 /-- An ampersand between lenders belongs to the origin. A colon starts

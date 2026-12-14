@@ -161,8 +161,8 @@ def productHead (row : Substring) : Bool :=
     original frame rows available to the physical file reader. -/
 def scopedFields (header : List String) :=
   (header.drop 2).any fun w =>
-    let ty := ((w.toSubstring.dropWhile (· != ':')).drop 1).toString
-    !ty.isEmpty && ty != "vacant" && (Core.TypeExpr.builtinAtom ty).isNone
+    (annotation? w).any fun (_,ty) =>
+      !ty.isEmpty && ty != "vacant" && (Core.TypeExpr.builtinAtom ty).isNone
 
 def layoutHeader? (bare : Substring) : Option (List String) :=
   if (RowHead.after? bare "frame").isSome then some (lineTokens bare) else none

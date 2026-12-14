@@ -14,19 +14,17 @@ open Schemas.Groups (Fields)
 
 theorem mapSlot (resolve : String → String) : Stable (TypeNames.mapSlot resolve) := by
   intro w
-  have key : (w.takeWhile (· != ':')).startsWith "@" = w.startsWith "@" := by
-    apply Bool.eq_iff_iff.mpr
-    simp only [marker,Text.takeWhile,String.toList]
-    cases w.data with
-    | nil => rfl
-    | cons c cs => by_cases colon : c = ':' <;> simp [colon]
   simp only [TypeNames.mapSlot,Text.front_iff _ '@' (by decide),←marker]
   split
   · simp
   · rename_i unmarked
-    split
-    · simp
-    · split <;> simp [leading,key,unmarked]
+    cases tag : Vive.Source.annotation? w with
+    | none => simp
+    | some pair =>
+      obtain ⟨key,ty⟩ := pair
+      have whole : w = key ++ ":" ++ ty := String.ext (by simpa [List.append_assoc] using (Header.spelling_some.mp tag).1)
+      simp only
+      split <;> simp_all [leading]
 
 theorem slot (types : TypeNames) : Stable types.slot := mapSlot _
 

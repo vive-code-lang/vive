@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.SourceSlots
+import ViveProofs.CoreSyntax.Header.Fields
 import ViveProofs.CoreSyntax.Types.Expression
 import ViveProofs.Text.Pattern
 import ViveProofs.Text.Join
@@ -7,7 +8,8 @@ import ViveProofs.Text.Join
 /-! Field names and type annotations use the ordinary lexical rules. -/
 namespace ViveProofs.CoreSyntax.Schemas
 open Vive.SourceSlots (Field parse)
-open Header (Name identifier_iff bind_iff)
+open Header (Name identifier_iff bind_iff spelling_none spelling_some)
+open Vive.Source (annotation?)
 
 abbrev Storage (ty : String) := ∃ tree, Types.Form ty tree
 
@@ -25,41 +27,32 @@ theorem split_typed (valid : Name n) (ty : String) :
   apply (Text.splitOn_iff _ ':').mpr
   simpa using Text.Delimited.more (no_colon valid) ((Text.splitOn_iff ty ':').mp rfl)
 
-private theorem parsed (raw : String) (rest : List String) (parts : token.splitOn ":" = raw :: rest) :
-    parse token = .ok f ↔ Name raw ∧ f.name = raw ∧
-      (if rest = [] then f.type = none else
-        Storage (":".intercalate rest) ∧ f.type = declared (":".intercalate rest)) := by
-  change Vive.Source.splitFields token ':' = _ at parts
-  simp only [parse,parts,bind_iff,identifier_iff]
-  cases f with
-  | mk name ty =>
-    cases rest with
-    | nil => simp [pure,Except.pure,eq_comm,and_assoc,exists_and_left]
-    | cons a l =>
-      simp only [List.isEmpty_cons,Bool.false_eq_true,if_false,List.cons_ne_nil,bind_iff,pure,
-        Except.pure,Except.ok.injEq,Field.mk.injEq,beq_iff_eq,declared,exists_const,true_and,Types.read_iff]
-      exact ⟨fun ⟨_,⟨ok,rfl⟩,t,valid,x,y⟩ => ⟨ok,x.symm,⟨t,valid⟩,y.symm⟩,
-        fun ⟨ok,x,⟨t,valid⟩,y⟩ => ⟨raw,⟨ok,rfl⟩,t,valid,x.symm,y.symm⟩⟩
+private theorem bare_field (hit : annotation? s = none) :
+    parse s = .ok f ↔ Name s ∧ f = ⟨s,none⟩ := by
+  simp [parse,hit,identifier_iff,bind_iff,pure,Except.pure,and_assoc]
+  exact fun _ => eq_comm
+
+private theorem typed_field (hit : annotation? s = some (raw,ty)) :
+    parse s = .ok f ↔ Name raw ∧ Storage ty ∧ f = ⟨raw,declared ty⟩ := by
+  simp [parse,hit,identifier_iff,bind_iff,Types.read_iff,Storage,declared,pure,Except.pure,and_assoc]
+  exact fun _ _ _ => eq_comm
 
 theorem parse_iff : parse token = .ok f ↔ Spells token f := by
   constructor
   · intro ok
-    cases h : token.splitOn ":" with
-    | nil => exact (((Text.splitOn_iff _ ':').mp h).nonempty rfl).elim
-    | cons n tail =>
-      obtain ⟨valid,rfl,decl⟩ := (parsed _ _ h).mp ok
-      refine ⟨valid,?_⟩
-      cases tail with
-      | nil => exact .inl ⟨((Text.splitOn_one token ':').mp h).1,decl⟩
-      | cons a rest =>
-        refine .inr ⟨":".intercalate (a :: rest),?_,decl⟩
-        have s := (Text.Pattern.joined token ":").symm
-        rwa [h,Text.intercalate_cons _ _ _ (List.cons_ne_nil a rest)] at s
-  · rintro ⟨valid,⟨rfl,v⟩ | ⟨ty,rfl,ok,v⟩⟩
-    · exact (parsed _ [] ((Text.splitOn_one _ ':').mpr ⟨rfl,no_colon valid⟩)).mpr ⟨valid,rfl,v⟩
-    · apply (parsed _ _ (split_typed valid ty)).mpr
-      have full : ty.splitOn ":" ≠ [] := ((Text.splitOn_iff ty ':').mp rfl).nonempty
-      rw [if_neg full,Text.Pattern.joined]
-      exact ⟨valid,rfl,ok,v⟩
+    cases hit : annotation? token with
+    | none =>
+      obtain ⟨valid,rfl⟩ := (bare_field hit).mp ok
+      exact ⟨valid,.inl ⟨rfl,rfl⟩⟩
+    | some pair =>
+      obtain ⟨raw,ty⟩ := pair
+      obtain ⟨valid,kind,rfl⟩ := (typed_field hit).mp ok
+      have whole : token = raw ++ ":" ++ ty := String.ext (by simpa [List.append_assoc] using (spelling_some.mp hit).1)
+      exact ⟨valid,.inr ⟨_,whole,kind,rfl⟩⟩
+  · rintro ⟨valid,⟨rfl,decl⟩ | ⟨ty,rfl,kind,decl⟩⟩
+    · exact (bare_field ((spelling_none _).mpr (no_colon valid))).mpr ⟨valid,by rw [←decl]⟩
+    · have hit : annotation? (f.name ++ ":" ++ ty) = some (f.name,ty) :=
+        spelling_some.mpr ⟨by simp [List.append_assoc],no_colon valid⟩
+      exact (typed_field hit).mpr ⟨valid,kind,by rw [←decl]⟩
 
 end ViveProofs.CoreSyntax.Schemas

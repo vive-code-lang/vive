@@ -1,8 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Text.Scan
 
 /-! Header separators and leading markers each occupy one Unicode scalar.
-    Specialize the two string operations while retaining their exact results. -/
+    The readers share scalar scans for delimited fields and annotations. -/
 namespace Vive.Source
+
+/-- Only the first colon separates a slot name from its type. A symbolic
+    width can use a qualified member such as `Axis::Last`. -/
+@[inline] def annotation? (token : String) : Option (String × String) :=
+  let pos := Vive.Text.scan token (· != ':')
+  if pos == token.utf8ByteSize then none else
+    some (token.extract 0 ⟨pos⟩,token.extract ⟨pos+1⟩ token.endPos)
 
 /-- Split on one scalar, preserving empty fields. -/
 abbrev splitFields (s : String) (c : Char) := s.splitOn (String.mk [c])

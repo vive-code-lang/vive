@@ -14,16 +14,9 @@ open Vive.Source (Exit Signature Procedure)
 private theorem replaces (n : Name key) (t : ResultToken raw key (some ty)) (r : String → String) :
     TypeNames.mapSlot r raw = key ++ ":" ++ r ty := by
   obtain ⟨shape,clean,_⟩ := Text.Delimited.two.mp t
-  have head : raw.takeWhile (· != ':') = key := by
-    rw [Text.takeWhile,←t.initial]; rfl
-  have distinct : key ≠ raw := by intro same; rw [same,shape] at clean; simp at clean
-  have tail : raw.drop (key.length + 1) = ty := by
-    apply String.ext
-    rw [Text.drop_eq]
-    change raw.toList.drop (key.toList.length + 1) = ty.toList
-    rw [shape,List.drop_append]; rfl
+  have tag : Vive.Source.annotation? raw = some (key,ty) := Header.spelling_some.mpr ⟨shape,clean⟩
   simp only [TypeNames.mapSlot,Text.front_iff _ '@' (by decide),←Protocol.marker,(n.unmarked shape).1,
-    head,beq_iff_eq,distinct,tail,Bool.false_eq_true,if_false]
+    tag,beq_iff_eq,Bool.false_eq_true,if_false]
   split
   · rename_i same
     rw [same,String.append_assoc]
