@@ -18,7 +18,7 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
       "Vive.Compiler.Rendered.ObjectExports.readArtifact" ::
       ["definition","declined","entered","execution","defined","produces","returns"].map public_
   let extra := if mode == .copy then
-    ["Both speed settings preserve all public results and byte effects through the range copy or fill, its scalar fallback and the reply"]
+    ["Both speed settings preserve all public results and byte effects through a range copy, a typed fill or the checked loop and its continuation"]
     else if mode == .motion then
     ["In both speed settings the actual macro definitions select the validated C workers. Motion inside a worker preserves the public call result and every output byte"]
     else []

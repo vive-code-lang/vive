@@ -33,13 +33,13 @@ theorem moveShortcut {q : Counter c g} (copy : g.fill = none)
     (job : g.job c.worker.vars s base = some j) (start : Progress q j s j.first)
     (geo : j.accepts base → j.Fits m)
     (body : j.Fits m → Transfer q j base temps s (j.prefix m)) : Shortcut c g base temps s m := by
-  intro fold label
+  intro label
   simp only [Gate.enter,copy,job,bind,Option.bind]
   by_cases accept : j.accepts base
   · have fit := geo accept
     obtain ⟨b,path,eq⟩ := (body fit).finish start (prefix_zero fit) (index_count fit)
-    exact .inr ⟨_,b,_,by simp [accept,start.assign],path,eq⟩
-  · exact .inl (by simp [accept])
+    exact .inr ⟨by simp,_,b,_,by simp [accept,start.assign],path,eq⟩
+  · exact .inl ⟨_,by simp [accept],0,rfl⟩
 
 theorem copyShortcut (ready : Ready p base f) : Shortcut c g base [p.temp] f.slots f.heap := by
   obtain ⟨j,width,pos,src,geo⟩ := ready

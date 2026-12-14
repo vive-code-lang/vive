@@ -103,13 +103,9 @@ private theorem ready {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : 
   obtain ⟨_,n⟩ := boundResident c cur stop
   obtain ⟨val,data,s,ks⟩ := resident c cur src
   obtain ⟨_,_,d,kd⟩ := resident c cur dst
-  have room : ∀ i ∈ b.temps, i < cells.size := by rw [cur.store.size]; exact layout.1
-  have tmp : b.counter.temp < cells.size := by
-    by_cases same : b.counter.temp = b.counter.src
-    · rw [same]; exact (Array.getElem?_eq_some_iff.mp s).1
-    apply room
-    cases b <;> simp [C.Objects.Bulk.Loop.counter] at same <;>
-      simp [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter,C.Objects.Bulk.Fill.temps,same]
+  have valid : ∀ i ∈ b.counter.temp :: b.temps, i < cells.size := by rw [cur.store.size]; exact layout.1
+  have room := fun i (hit : i ∈ b.temps) => valid i (List.mem_cons_of_mem _ hit)
+  have tmp := valid b.counter.temp (by simp)
   cases ki
   cases kd with | @view dstView _ target =>
     cases b with
@@ -148,7 +144,7 @@ private theorem shortcut {b : C.Objects.Bulk.Loop c.link.image.worker g} (h : Li
     Shortcut c.link.image.worker g base b.temps w.slots w.heap := by
   obtain ⟨j,m,width,progress,heap,src,dst,room⟩ := h
   cases b with
-  | fixed p => exact fixedShortcut p src width progress (fun yes => heap ▸ fixedFits yes dst.resident)
+  | fixed p => exact fixedShortcut p src width progress (fun yes => heap ▸ fillFits yes dst.resident)
   | copy p =>
     obtain ⟨slot,live⟩ := src
     exact copyShortcut (p := p) ⟨j,width,progress,slot,
@@ -159,18 +155,15 @@ private theorem shortcut {b : C.Objects.Bulk.Loop c.link.image.worker g} (h : Li
       fun yes => heap ▸ fits yes live.resident dst.resident⟩
   | fill p =>
     obtain ⟨same,_,_,input⟩ := src
-    exact fillShortcut p same width progress input (fun _ _ yes => heap ▸ fill_fits yes dst.resident)
+    exact fillShortcut p same width progress input (fun yes => heap ▸ fillFits yes dst.resident)
 
 theorem safe (pair : C.Objects.Bulk.Transfer hot c.link.image.worker) (layout : Layout c pair.cycle)
     (init : Initial c base args m) :
     Safe pair.toPair base pair.cycle.temps (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
   refine ⟨?_,?_,?_⟩
   · cases pair.cycle with
-    | fill p =>
-      rcases p.read with ⟨same,_⟩ | ⟨staged,_⟩
-      · simp [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Fill.temps,same]
-      · simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Fill.temps,staged.1] using staged.2.2
-    | copy p | fixed p => simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter] using p.staged.2.2
+    | fill _ | fixed _ => simp [C.Objects.Bulk.Loop.temps]
+    | copy p => simpa [C.Objects.Bulk.Loop.temps] using p.staged.2.2
     | slice p => simpa [C.Objects.Bulk.Loop.temps] using And.intro p.staged.2.2 p.privateRef
   · intro n
     rw [←cold c pair.plain n]

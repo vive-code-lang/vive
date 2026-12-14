@@ -80,25 +80,30 @@ private def source (p : Counter c g) : Option (Loop c g) := do
   let row ← seek c p.start c.blocks.length
   let staged := if h : p.Staged then some (PLift.up h) else none
   match fill : g.fill with
-  | some (.literal kind seed) =>
-    let ready ← staged
-    let .atom (.assign _ expr _) := row.val | none
-    let hit ← expect row (.atom (.assign p.tmp expr p.store))
-    let value ← initializer expr
-    if h : ObjectC.stage p.shape = some kind ∧ (ObjectC.block p.shape).moves = Copies.whole g.width ∧
-        initializer expr = some value ∧ (storedBytes kind value).data = (kind.assign seed).data ∧ (kind.assign seed).size = g.width then
-      return .fixed ⟨p,ready.down,kind,seed,value,expr,fill,hit.down,h.1,h.2.1,h.2.2.1,congrArg ByteArray.mk h.2.2.2.1,h.2.2.2.2⟩
-    none
-  | some (.slot ty) =>
-    if valid : Storage.named ty = ObjectC.stage p.shape ∧
-        (ObjectC.stage p.shape = none ∨ direct g.src ∧
-          Machine.numeric c.worker.vars g.src = (ObjectC.stage p.shape).map Machine.ctype) then
-      if same : p.temp = p.src ∧ p.start = p.store then
-        return .fill ⟨p,ty,fill,valid.1,valid.2,.inl same⟩
+  | some paint =>
+    match paint.seed with
+    | .literal kind seed =>
       let ready ← staged
-      let copy ← snapshot p ty row
-      return .fill ⟨p,ty,fill,valid.1,valid.2,.inr ⟨ready.down,copy.down⟩⟩
-    else none
+      let .atom (.assign _ expr _) := row.val | none
+      let hit ← expect row (.atom (.assign p.tmp expr p.store))
+      let value ← initializer expr
+      if h : g.fill = some (p.paint (.literal kind seed)) ∧
+          (Machine.ctype kind).convert value.val = (Machine.ctype kind).convert seed.val ∧ ObjectC.stage p.shape = some kind ∧
+          initializer expr = some value ∧ (storedBytes kind seed).size = g.width then
+        let ⟨fill,cell,shape,exprOk,size⟩ := h
+        return .fixed ⟨p,ready.down,kind,seed,value,expr,fill,hit.down,shape,exprOk,cell,size⟩
+      none
+    | .slot ty =>
+      if hit : g.fill = some (p.paint (.slot ty)) ∧ Storage.named ty = ObjectC.stage p.shape ∧
+          (ObjectC.stage p.shape = none ∨ direct g.src ∧
+            Machine.numeric c.worker.vars g.src = (ObjectC.stage p.shape).map Machine.ctype) then
+        let ⟨fill,valid⟩ := hit
+        if same : p.temp = p.src ∧ p.start = p.store then
+          return .fill ⟨p,ty,fill,valid.1,valid.2,.inl same⟩
+        let ready ← staged
+        let copy ← snapshot p ty row
+        return .fill ⟨p,ty,fill,valid.1,valid.2,.inr ⟨ready.down,copy.down⟩⟩
+      else none
   | none =>
     let ready ← staged
     if let .local_ (.sequence (.item ref e _ next no)) := row.val then
@@ -141,7 +146,7 @@ def readCycle (c : Code) (g : Gate) (given : Nat → Option Core.ObjectShape) : 
   source counter
 
 def inspect (h c : Code) (shape : Nat → Option Core.ObjectShape := fun _ => none) : Except String (Transfer h c) := do
-  match parsed : readGate h.worker with
+  match parsed : readGate h with
   | none => throw "expected a single transfer preheader"
   | some (label,gate) =>
     if frame : h.signed = c.signed ∧ h.worker.params = c.worker.params ∧ h.worker.locals = c.worker.locals ∧
@@ -150,7 +155,7 @@ def inspect (h c : Code) (shape : Nat → Option Core.ObjectShape := fun _ => no
       let some cycle := readCycle c gate shape | throw "unrecognized element transfer"
       let ⟨signed,params,locals,entry,cold,absent⟩ := frame
       let pair : Pair h c := ⟨label,gate,parsed,signed,params,locals,entry,cold,absent,points.down.1,points.down.2⟩
-      if done : pair.returns cycle.temps then
+      if done : pair.copyReply cycle.temps then
         return ⟨pair,cycle,done⟩
       else throw "unsupported continuation after element transfer"
     else throw "incompatible transfer frames"

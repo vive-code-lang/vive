@@ -268,7 +268,9 @@ def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
   match plan with
   | .shared region c => pure (preflight (operands e) c (GuardedAccess.spanFlag region.header) minimum)
   | .motion region scratch => emitMotion e cleanup mode region scratch
-  | .objects _ transfer _ => pure (transferObjects (operands e) transfer)
+  | .objects _ transfer _ =>
+    pure <| transferObjects (operands e) transfer fun dst =>
+      Object.transfer (e.layout.labels transfer.element) false transfer.shape dst "value"
   | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do
     let fold := ((Loops.StreamFold.select? e.effects e.proc region).map (StreamFold.render e)).toList

@@ -448,6 +448,12 @@ def copies(dll, probe, calls):
         assert window(dst, capacity) == (capacity >= 19)
         stop = min(capacity, 19)
         assert list(dst) == [0] + [0xa5c30719] * (stop - 1) + list(range(stop, 20))
+    pad = dll.vive_pad_and_terminate
+    pad.argtypes, pad.restype = [ptr, size_t, word, word, ptr], c.c_bool
+    for capacity, expected in ((4, b"x   xx"), (6, b"x    \0")):
+        dst, cursor = (c.c_uint8 * 6).from_buffer_copy(b"xxxxxx"), word()
+        assert pad(dst, capacity, 1, 5, c.byref(cursor))
+        assert cursor.value == min(capacity, 5) and bytes(dst) == expected
     fill = dll.vive_fill_pairs
     fill.argtypes, fill.restype = [ptr, size_t, word, word], c.c_bool
     for stop in (5, 6):

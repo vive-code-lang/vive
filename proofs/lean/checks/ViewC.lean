@@ -3,7 +3,6 @@ import Lean
 import Vive.Compiler.Load
 import Vive.Compiler.Entries
 import Vive.C.RuntimeHeader
-import Vive.C.Copying.Fill
 import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.Objects
 import Vive.Compiler.Rendered.ObjectCopies
@@ -633,34 +632,27 @@ run_cmd
         definitions := definitions.map (·.replace s!"{label}: goto {Vive.C.label yes};" s!"{label}: goto {label};")
       if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
         throwError "accepted a loop in place of a folded comparison"
-  for (name,width) in [("copy_span",4),("copy_pairs",8),("fill_pairs",8),("mark_run_end",8)] do
+  let doubled (n : Nat) :=
+    let arg := fun size => ", UINT64_C(" ++ toString size ++ "))) {"
+    (arg n, arg (2*n))
+  for (name,changes) in [
+      ("copy_span",[doubled 4]), ("copy_pairs",[doubled 8]),
+      ("fill_pairs",[("value.field_right","value.field_left")]),
+      ("pad_and_terminate",[(" = stop;"," = a2;")]),
+      ("mark_run_end",[("const uint64_t value = a2;","const uint64_t value = a1;")]),
+      ("fill_window",[("value = UINT64_C(2781021977)","value = UINT64_C(1)"),
+        ("j * sizeof(uint32_t)","j + sizeof(uint32_t)"),
+        (" <= (*a0).len ?"," >= (*a0).len ?"),
+        ("const uint32_t value","const uint16_t value")])] do
     let graph ← IO.ofExcept (Objects.specialize r input name)
     let worker ← IO.ofExcept (r.prepare graph name)
     let raw ← IO.ofExcept (r.emit input name)
     let read := ObjectCopies.readArtifact graph worker.lowering name r.symbol
     let _ ← IO.ofExcept (read (.ok raw))
-    let argument := fun (n : Nat) => ", UINT64_C(" ++ toString n ++ "))) {"
-    let definitions := raw.unit.definitions.map (·.replace (argument width) (argument (2*width)))
-    let wrong := {raw with unit := {raw.unit with definitions}}
-    if (read (.ok wrong)).isOk then throwError "accepted {name} at twice the element width"
-    if name == "mark_run_end" then
-      let definitions := raw.unit.definitions.map (·.replace "const uint64_t value = a2;" "const uint64_t value = a1;")
+    for (before,after) in changes do
+      let definitions := raw.unit.definitions.map (·.replace before after)
       if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
-        throwError "accepted a fill seeded by the start index"
-
-  let name := "fill_window"
-  let graph ← IO.ofExcept (Objects.specialize r input name)
-  let worker ← IO.ofExcept (r.prepare graph name)
-  let raw ← IO.ofExcept (r.emit input name)
-  let read := ObjectCopies.readArtifact graph worker.lowering name r.symbol
-  let _ ← IO.ofExcept (read (.ok raw))
-  for (before,after) in [
-      ("value = UINT64_C(2781021977)", "value = UINT64_C(1)"),
-      ("j * sizeof(value)", "j + sizeof(value)"),
-      ("SIZE_MAX / sizeof(uint32_t)", "SIZE_MAX / sizeof(uint16_t)")] do
-    let definitions := raw.unit.definitions.map (·.replace before after)
-    if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
-      throwError "accepted a modified literal fill at {before}"
+        throwError "accepted a modified {name} at {before}"
 
 run_cmd
   let r : Request := {symbol := "vive_test"}
@@ -710,9 +702,6 @@ run_cmd
     let some src := env.select header | throwError "unrecognized C++ header"
     let some entry := src.macros.lookup "VV_HEADER_ENTRY" | throwError "missing header entry"
     unless ((entry.splitOn "VIVE_INLINE_FN").length != 1) == localEntry do throwError "wrong entry for C++ {version}"
-  unless decide (Vive.C.Copying.FillChecked header) do throwError "unresolved uniform fill helper"
-  let ignoresTail := header.replace "(diff | (tail ^ pattern)) == 0" "diff == 0"
-  if decide (Vive.C.Copying.FillChecked ignoresTail) then throwError "accepted an unchecked fill tail"
   unless (Vive.C.Scalar.Ordered.Span.inspect? header).isSome do throwError "unresolved strided span helper"
   unless (Vive.C.Scalar.Ordered.Trips.inspect? header).isSome do throwError "unresolved trip count helper"
   let skips := header.replace "if (distance % step)" "if (distance / step)"

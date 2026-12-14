@@ -407,6 +407,14 @@ pub fn mark_run_end(dst:mutview<word>, first stop:word)
   for i in first..stop
     dst[i] = stop
 
+pub fn pad_and_terminate(dst:mutview<u8>, first stop:word) -> cursor:word
+  cursor = first
+  on fail return cursor
+  while cursor < stop
+    dst[cursor] = 32
+    cursor +%= 1
+  dst[cursor] = 0
+
 pub fn fill_pairs(dst:mutview<Pair>, first stop:word)
   let item:Pair
   item = Pair(0xabababab,0xabababab)

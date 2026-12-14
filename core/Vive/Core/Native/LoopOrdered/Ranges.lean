@@ -162,30 +162,28 @@ private def appendObjects (e : Operands) (c : ObjectTransfer) (buf : Nat)
   return Statement.join "\n" (intro ++ body ++ [.text "}"])
 
 /-- View writes use the original loop when the entire range does not fit. -/
-def transferObjects (e : Operands) (c : ObjectTransfer) : Statement := Id.run do
-  let (dst,i,exit,input) ← match c.destination with
-    | .append b src => return appendObjects e c b src
-    | .indexed v counter exit input => pure (e.place v,e.place counter,exit,input)
+def transferObjects (e : Operands) (c : ObjectTransfer) (store : String → String) : Statement := Id.run do
   let limit := e.arg c.limit
-  let args := s!"{i}, {limit}, {word c.shape.layout.size}"
-  let finish := [Statement.text s!"{i} = {limit};", go exit]
-  let target := s!"{dst}.data, {dst}.len"
-  match input with
-  | .copy source =>
+  match c.destination with
+  | .append b src => return appendObjects e c b src
+  | .copy view cursor exit source =>
+    let dst := e.place view
+    let i := e.place cursor
     let src := e.place source
-    let test := s!"vv_try_copy_range({target}, {src}.data, {src}.len, {args})"
-    return Statement.join "\n" (guarded test finish)
-  | .fill item =>
-    let init := s!"const {e.ctype c.element} value = {e.arg item};"
-    -- The original store uses memcpy so the caller need not align the view.
-    -- Prove the whole byte extent fits before forming any addresses.
-    if item matches .lit _ then
-      let test := s!"{i} < {limit} && {limit} <= {dst}.len && {limit} <= SIZE_MAX / sizeof({e.ctype c.element})"
-      let bytes := s!"uint8_t *bytes = {dst}.data;"
-      let fill := s!"for (size_t j = {i}; j < {limit}; ++j) memcpy(bytes + j * sizeof(value), &value, sizeof(value));"
-      return Statement.join "\n" (guarded test (Statement.text init :: Statement.text bytes :: Statement.text fill :: finish))
-    let test := s!"vv_try_fill_range({target}, &value, {args})"
-    return Statement.join "\n" ([Statement.text ("{ " ++ init)] ++ guarded test finish ++ [Statement.text "}"])
+    let test := s!"vv_try_copy_range({dst}.data, {dst}.len, {src}.data, {src}.len, {i}, {limit}, {word c.shape.layout.size})"
+    return Statement.join "\n" (guarded test [Statement.text s!"{i} = {limit};", go exit])
+  | .fill view cursor exit back item stage =>
+    let dst := e.place view
+    let i := e.place cursor
+    let stop := s!"const uint64_t stop = {limit} <= {dst}.len ? {limit} : {dst}.len;"
+    let ty := e.ctype c.element
+    let init := s!"const {ty} value = {e.arg item};"
+    let write := store s!"{dst}.data + j * sizeof({ty})"
+    let fill := s!"for (size_t j = {i}; j < stop; ++j) " ++ "{ " ++ write ++ " }"
+    let ready := stage.toList.map fun slot => s!"{e.place slot} = value;"
+    let body := ([stop,init,fill] ++ ready ++ [s!"{i} = stop;"]).map Statement.text
+    let skip := Statement.join " " [Statement.text s!"if ({i} >= {limit})", go exit]
+    return Statement.join "\n" (skip :: guarded s!"{i} < {dst}.len" (body ++ [go back]))
 
 private def windowGuard (e : Operands) (limit : Arg) (w : Ordered.Window) : String := Id.run do
   let len := e.place w.view ++ ".len"

@@ -37,19 +37,17 @@ private def orderedRecipe (p : CheckedProc) (slot : Nat → String) (admitted : 
     return recipe s!"ordered invariant motion at {sites}" []
   | .objects _ c _ =>
     let (start,target) := match c.destination with
-      | .indexed v counter _ _ => (slot counter,slot v)
+      | .copy v counter .. | .fill v counter .. => (slot counter,slot v)
       | .append b _ => (s!"len({slot b})",s!"capacity({slot b})")
     let range := s!"[{start}, {arg c.limit})"
     let fits := fun (extent : String) => match c.destination with
-      | .indexed .. => s!"{range} fits {extent}"
-      | .append .. => s!"prefix of {range} within {extent}"
+      | .copy .. => s!"{range} fits {extent}"
+      | _ => s!"prefix of {range} within {extent}"
     match c.destination with
-    | .indexed _ _ _ (.copy source) | .append _ (.copy source _) =>
+    | .copy _ _ _ source | .append _ (.copy source _) =>
       return recipe "typed range copy"
         [fits s!"{slot source} and {target}", s!"disjoint ranges of {c.shape.layout.size}-byte elements"]
-    | .indexed _ _ _ (.fill item) =>
-      return recipe "typed range fill" [fits target, s!"{arg item} has a known repeated-byte representation"]
-    | .append _ (.fill _) =>
+    | .fill .. | .append _ (.fill _) =>
       return recipe "typed range fill" [fits target]
     | .append _ (.singleton source) =>
       return recipe "typed range fill" [fits target, s!"len({slot source}) = 1", "at least two appends fit"]

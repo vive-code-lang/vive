@@ -9,22 +9,22 @@ open Compiler.Rendered.ObjectCopies (copies)
 open C.Preprocessor (Settings Defines)
 open C.Objects.Machine (Bases)
 
-def engine (fast fold : Bool) : C.Objects.Public.Engine :=
-  if fast then fun u sym => C.Objects.Bulk.run u sym fold else C.Objects.Group.run
+def engine (fast : Bool) : C.Objects.Public.Engine :=
+  if fast then C.Objects.Bulk.run else C.Objects.Group.run
 
-def execute (l : Native.Lowering) (root : String) (cfg : Settings) (defs : Defines) (fold : Bool)
+def execute (l : Native.Lowering) (root : String) (cfg : Settings) (defs : Defines)
     (u : C.TranslationUnit) (base : Bases) (args : Slots) (m : Memory) (fuel : Nat) :=
   match C.Preprocessor.Projection.source cfg defs u with
   | none => C.Objects.Machine.Status.undefined
-  | some unit => engine (C.Preprocessor.Speed.enabled defs) fold unit (l.toModule.symbol root) base fuel (arguments args) m.regions
+  | some unit => engine (C.Preprocessor.Speed.enabled defs) unit (l.toModule.symbol root) base fuel (arguments args) m.regions
 
 variable {p : Checked} {l : Native.Lowering} (w : Workers p l root u copies)
-variable (cfg : Settings) (defs : Defines) (fold : Bool)
+variable (cfg : Settings) (defs : Defines)
 
 /-- Each configured prefix has the heap and all cells except private
     temporaries of a reached scalar prefix. Every scalar return is realized. -/
 theorem prefixes (init : Initial w.baseline base args m) :
-    let a := execute l root cfg defs fold u base args m
+    let a := execute l root cfg defs u base args m
     let b := Objects.execute l root (w.unit false) base args m
     let arity := w.baseline.link.image.proc.decl.args.length
     ∃ temps, (∀ i ∈ temps, arity ≤ i) ∧ (∀ i, ∃ j, Matched temps (a i) (b j) ∧ Together arity (a i) (b j)) ∧
@@ -48,25 +48,25 @@ theorem prefixes (init : Initial w.baseline base args m) :
     exact ⟨fun i => ⟨i,same i,(same i).visible ready.1⟩,fun i => ⟨i,(same i).visible ready.1⟩⟩
   | true =>
     simp only [engine,↓reduceIte,C.Objects.Bulk.run,parsed,cold w.baseline pair.plain]
-    refine ⟨?_,backward pair.toPair fold pair.done ready⟩
+    refine ⟨?_,backward pair.toPair pair.done ready⟩
     intro i
     rw [initial_eq pair.toPair]
-    obtain ⟨j,h⟩ := simulate pair.toPair fold pair.done .same ready i
+    obtain ⟨j,h⟩ := simulate pair.toPair pair.done .same ready i
     exact ⟨j,h,h.visible ready.1⟩
 
 theorem defined (init : Initial w.baseline base args m) (fuel : Nat) :
-    execute l root cfg defs fold u base args m fuel ≠ .undefined := by
-  obtain ⟨_,_,fwd,_⟩ := prefixes w cfg defs fold init
+    execute l root cfg defs u base args m fuel ≠ .undefined := by
+  obtain ⟨_,_,fwd,_⟩ := prefixes w cfg defs init
   obtain ⟨_,_,pair⟩ := fwd fuel
   intro bad
   rw [bad] at pair
   cases pair
 
 theorem faults (init : Initial w.baseline base args m) (policy : RunPolicy) :
-    (∃ i vals, execute l root cfg defs fold u base args m i = .fault vals bytes) ↔
+    (∃ i vals, execute l root cfg defs u base args m i = .fault vals bytes) ↔
       ∃ final, Optimization.Completed p w.baseline.link.original policy args m none final ∧ bytes = final.regions := by
   rw [←Objects.faults w.baseline init policy]
-  obtain ⟨_,_,fwd,bwd⟩ := prefixes w cfg defs fold init
+  obtain ⟨_,_,fwd,bwd⟩ := prefixes w cfg defs init
   constructor
   · rintro ⟨i,_,done⟩
     obtain ⟨_,_,pair⟩ := fwd i
@@ -75,7 +75,7 @@ theorem faults (init : Initial w.baseline base args m) (policy : RunPolicy) :
   · rintro ⟨j,_,done⟩
     obtain ⟨i,pair⟩ := bwd j
     rw [done] at pair
-    generalize execute l root cfg defs fold u base args m i = v at pair
+    generalize execute l root cfg defs u base args m i = v at pair
     cases pair
 
 private theorem agrees {q : Proc} (h : Same q.args.length s t) : outputs q ok s = outputs q ok t := by
@@ -84,12 +84,12 @@ private theorem agrees {q : Proc} (h : Same q.args.length s t) : outputs q ok s 
   rw [h _ (List.mem_range.mp hi)]
 
 theorem returns (init : Initial w.baseline base args m) (policy : RunPolicy) :
-    (∃ fuel slots, execute l root cfg defs fold u base args m fuel = .returned ok slots bytes ∧
+    (∃ fuel slots, execute l root cfg defs u base args m fuel = .returned ok slots bytes ∧
       outputs w.baseline.link.image.proc.decl ok slots = values) ↔
     ∃ final slots, Optimization.Completed p w.baseline.link.original policy args m (some (ok,slots)) final ∧
       bytes = final.regions ∧ represent slots = values := by
   rw [←Objects.returns w.baseline init policy]
-  obtain ⟨_,_,fwd,bwd⟩ := prefixes w cfg defs fold init
+  obtain ⟨_,_,fwd,bwd⟩ := prefixes w cfg defs init
   constructor
   · rintro ⟨i,_,done,seen⟩
     obtain ⟨j,_,pair⟩ := fwd i
@@ -99,7 +99,7 @@ theorem returns (init : Initial w.baseline base args m) (policy : RunPolicy) :
   · rintro ⟨j,_,done,seen⟩
     obtain ⟨i,pair⟩ := bwd j
     rw [done] at pair
-    generalize h : execute l root cfg defs fold u base args m i = status at pair
+    generalize h : execute l root cfg defs u base args m i = status at pair
     cases pair with | returned same => exact ⟨i,_,h,(agrees same).trans seen⟩
 
 end ViveProofs.Renderer.Objects.Bulk

@@ -9,8 +9,16 @@ inductive Seed where
   | literal (storage : Storage) (value : Scalar.Number)
   deriving DecidableEq, Repr
 
-/-- The successful bulk branch jumps to the finish. Its fallback enters
-    the physically adjacent label in this configured definition. -/
+/-- Member copies, an optional scratch assignment and the next label
+    following a nonempty run of stores. -/
+structure Paint where
+  seed : Seed
+  temp : Option Place
+  next : String
+  moves : Copies
+  deriving DecidableEq, Repr
+
+/-- A declined gate enters the adjacent checked header. -/
 structure Gate where
   dst : Place
   src : Place
@@ -19,7 +27,7 @@ structure Gate where
   width : Nat
   finish : String
   header : String
-  fill : Option Seed := none
+  fill : Option Paint := none
   deriving DecidableEq, Repr
 
 open Read
@@ -30,80 +38,79 @@ private def descriptor : Read Place := do
   skip ","
   return p
 
-private def operands (vars : Machine.Vars) : Read (Place × Place × Option Seed) := do
-  if ← accept "if (vv_try_copy_range(" then return (← descriptor,← descriptor,none)
-  let ty ← after "{ const" named
-  let id ← named
-  let src ← after "=" Parser.exterior
-  let dst ← after "; if (vv_try_fill_range(" descriptor
-  let ref ← after "&" named
-  skip ","
-  guard (id == ref && Scalar.Lexer.identifier id && !vars.any (·.name == id))
-  guard (Machine.kind vars src == some ty)
-  return (dst,src,some (.slot ty))
+private def seed (vars : Machine.Vars) (dst : Place) (ty : String) : Read (Place × Seed) := do
+  match ← after "value =" Parser.operand with
+  | .literal .u64 bits =>
+    let some kind := Storage.named ty | failure
+    return (dst,.literal kind ⟨.u64,bits⟩)
+  | .load (.outer src) =>
+    guard (Machine.kind vars src == some ty)
+    return (src,.slot ty)
+  | _ => failure
 
-@[inline] private def unsigned (s : String) : Read Int := do
-  let n ← after s Parser.limit
-  guard (n ≥ 0)
-  return n
-
-private def fixedTest : Read (Place × Place × Int) := do
-  let idx ← after "if (" Parser.exterior
-  let stop ← unsigned "<"
-  equal (unsigned "&&") stop
-  let dst ← after "<=" (Parser.field "len")
-  equal (unsigned "&&") stop
-  return (idx,dst,stop)
-
-private def fixedValue : Read (Storage × Scalar.Number) := do
-  let ty ← after "<= SIZE_MAX / sizeof(" named
-  let some storage := Storage.named ty | failure
-  equal (after ")) { const" named) ty
-  return (storage,⟨.u64,← unsigned "value ="⟩)
-
-private def fixedStore (dst idx : Place) (stop : Int) : Read Unit := do
-  equal (after "; uint8_t *bytes =" (Parser.field "data")) dst
+private def fillStore (dst idx : Place) (l : Layout) (avoid : List String) : Read Copies := do
   equal (after "; for (size_t j =" Parser.exterior) idx
-  equal (unsigned "; j <") stop
-  skip "; ++j) memcpy(bytes + j * sizeof(value), &value, sizeof(value));"
-
-/-- Recover the typed store loop and the three terms of its preflight.
-    Its local declarations cannot hide any exterior worker operand. -/
-private def fixed (vars : Machine.Vars) (header : String) : Read Gate := do
-  let (idx,dst,stop) ← fixedTest
-  let (storage,seed) ← fixedValue
-  fixedStore dst idx stop
-  equal Parser.exterior idx
-  equal (unsigned "=") stop
-  let finish ← target ";"
+  let body ← after "; j < stop; ++j) {" (Parser.series Parser.move)
   skip "}"
-  guard (!vars.any (fun v => ["j","value","bytes"].contains v.name))
-  return ⟨dst,dst,idx,.literal .u64 stop,storage.width,finish,header,some (.literal storage seed)⟩
+  let g : Guard := ⟨⟨dst,.load (.outer (.name "j"))⟩,""⟩
+  let some moves := body.compile avoid (Move.compile l false l.name g value) | failure
+  return moves
 
-private def range (vars : Machine.Vars) (header : String) : Read Gate := do
-  let (dst,src,fill) ← operands vars
+private def clip : Read (Place × Expr × String × Place) := do
+  let idx ← after "if (" Parser.exterior
+  let stop ← after ">=" Parser.operand
+  let finish ← target ")"
+  equal (after "if (" Parser.exterior) idx
+  let dst ← after "<" (Parser.field "len")
+  equal (after ") { const uint64_t stop =" Parser.operand) stop
+  equal (after "<=" (Parser.field "len")) dst
+  equal (after "?" Parser.operand) stop
+  equal (after ":" (Parser.field "len")) dst
+  return (idx,stop,finish,dst)
+
+/-- Check the empty-range edge, the clipped limit and the typed stores.
+    The declaration supplies the element width and member offsets. -/
+private def fill (h : Machine.Code) (header : String) : Read Gate := do
+  let (idx,stop,finish,dst) ← clip
+  let ty ← after "; const" named
+  let some l := layout h.registry ty | failure
+  let (src,input) ← seed h.worker.vars dst ty
+  let names := h.worker.vars.map Variable.name
+  let locals := ["j","value","stop"]
+  guard (!names.any locals.contains)
+  let moves ← fillStore dst idx l (ty :: "memcpy" :: "size_t" :: locals ++ names)
+  let first ← Parser.exterior
+  let temp ← if first == idx then pure none else do
+    guard (Machine.kind h.worker.vars first == some ty)
+    equal (after "= value;" Parser.exterior) idx
+    pure (some first)
+  let next ← target "= stop;"
+  skip "}"
+  return ⟨dst,src,idx,stop,l.size,finish,header,some ⟨input,temp,next,moves⟩⟩
+
+private def copy (header : String) : Read Gate := do
+  let dst ← after "if (vv_try_copy_range(" descriptor
+  let src ← descriptor
   let index ← Parser.exterior
   let limit ← after "," Parser.operand
   let width ← after "," Parser.limit
-  let counter ← after ")) {" Parser.exterior
-  let stop ← after "=" Parser.operand
+  equal (after ")) {" Parser.exterior) index
+  equal (after "=" Parser.operand) limit
   let finish ← target ";"
   skip "}"
-  if fill.isSome then skip "}"
-  guard (width > 0 && counter == index && stop == limit)
-  return ⟨dst,src,index,limit,width.toNat,finish,header,fill⟩
+  guard (width > 0)
+  return ⟨dst,src,index,limit,width.toNat,finish,header,none⟩
 
-def parseGate (vars : Machine.Vars) (ts : Tokens) (header : String) :=
+def parseGate (h : Machine.Code) (ts : Tokens) (header : String) :=
   match ts with
-  | .name "if" :: .symbol "(" :: .name "vv_try_copy_range" :: _ | .symbol "{" :: _ =>
-    complete (range vars header) ts
-  | .name "if" :: _ => complete (fixed vars header) ts
+  | .name "if" :: .symbol "(" :: .name "vv_try_copy_range" :: _ => complete (copy header) ts
+  | .name "if" :: _ => complete (fill h header) ts
   | _ => none
 
-def readGate (w : Worker) : Option (String × Gate) := do
-  let vars := w.vars
+def readGate (h : Machine.Code) : Option (String × Gate) := do
+  let w := h.worker
   let gates := (w.blocks.zip w.blocks.tail).filterMap fun ((label,ts),(header,_)) =>
-    (parseGate vars ts header).map (label,·)
+    (parseGate h ts header).map (label,·)
   let [gate] := gates | none
   return gate
 

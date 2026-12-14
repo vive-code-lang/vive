@@ -25,11 +25,11 @@ def Path (c : Code) (base : Bases) (f w : Frame) :=
 
 def Outside (temps : List Nat) (s t : Slots) := ∀ n, n ∉ temps → s[n]? = t[n]?
 
-/-- Each compiler folding choice either leaves storage unchanged or
-    reaches the same heap and visible slots as a finite scalar traversal. -/
+/-- A shortcut can resume at any reached checked state. A finished
+    copy may also omit writes to private scratch. -/
 def Shortcut (c : Code) (g : Gate) (base : Bases) (temps : List Nat) (s : Slots) (m : Memory) :=
-  ∀ fold label, g.enter c.worker.vars fold base ⟨label,s,m⟩ = some ⟨g.header,s,m⟩ ∨
-    ∃ a b mem, g.enter c.worker.vars fold base ⟨label,s,m⟩ = some ⟨g.finish,a,mem⟩ ∧
+  ∀ label, (∃ f, g.enter c.worker.vars base ⟨label,s,m⟩ = some f ∧ Path c base ⟨g.header,s,m⟩ f) ∨
+    g.fill = none ∧ ∃ a b mem, g.enter c.worker.vars base ⟨label,s,m⟩ = some ⟨g.finish,a,mem⟩ ∧
       Path c base ⟨g.header,s,m⟩ ⟨g.finish,b,mem⟩ ∧ Outside temps a b
 
 def Safe (p : Pair h c) (base : Bases) (temps : List Nat) (f : Frame) :=

@@ -65,7 +65,7 @@ def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : 
     | .objects _ c _ =>
       let price := elementsCost c.shape.layout.size true
       match c.destination with
-      | .indexed _ _ _ (.copy _) | .append _ (.copy ..) => price true
+      | .copy .. | .append _ (.copy ..) => price true
       | .append _ (.singleton _) =>
         let fill := price false
         let entry := fill.entry + {arithmetic := 1, branches := 1, loads := 1}

@@ -85,8 +85,11 @@ generated C are verified. When the worker has two build configurations,
 `renderedWorker` and `renderedExport` for control flow and public entry.
 
 Try the same command with `mark_run_end` to check a fill whose seed is
-the end of the run. The reader checks that the guard and the original loop use
-the same integer. A short destination can retain earlier writes on refusal.
+the exclusive end of the run. The reader checks both loops against the
+same integer. For `fill_pairs` it checks each member and its offset. A
+short destination can retain earlier writes on refusal. `pad_and_terminate`
+writes spaces, then a zero byte if it fits. Its handler returns the
+reached cursor even when space runs out.
 
 For `has_marker`, `renderedWorker` checks each embedded byte, including
 the zero byte, and the worker's comparison and refusal on short input.

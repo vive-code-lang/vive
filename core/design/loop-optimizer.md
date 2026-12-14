@@ -1944,15 +1944,15 @@ writes one whole element, look for `typed range copy` or `typed range fill`.
 - A copy from a slice or another view can use one bulk transfer if both
   ranges fit and are disjoint. Open subranges first when the starting
   offsets differ.
-- A fill can use `memset` when the native compiler proves that every
-  byte of the invariant value is the same. A dynamic pattern needs no
-  runtime scan in optimized code. For a literal assignment with at least
-  16 known laps, the planner tests the whole range. On success it
-  reads the view's base address once. The native compiler then sees
-  consecutive stores of the typed value.
+- A fill repeats an invariant value through the requested range or
+  the end of the view, whichever comes first. The native compiler sees
+  consecutive typed stores. It can use vector stores or `memset` for a
+  repeated byte. For a literal fill with fewer than 16 known iterations,
+  it can unroll the original loop.
 
 Both require an element with no padding or invalid bit patterns. A short
-range takes the ordinary loop and preserves the writes before refusal.
+copy runs the ordinary loop. A short fill resumes that loop at the
+first unavailable element. Both preserve the writes before refusal.
 An explicit `view.open` checks the whole range before any loop writes.
 
 For a guarded byte fill, the [C model](../../proofs/lean/ViveProofs/Renderer/Views/Paint/Machine.lean)
@@ -2016,11 +2016,12 @@ or replace `copy_span` with `copy_pairs`, `fill_pairs` or `mark_run_end`. Check 
 `renderedExport` for the individual entry.
 
 The [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Profile.lean)
-compares both build configurations. The [fill proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/FillRuntime.lean)
-covers both compiler choices for constant folding. If the helper declines,
-the original loop runs. A bulk step can leave private temporaries
-untouched. It preserves the return status, public values and allocation
-bytes. For a [slice copy](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Slice.lean),
+compares both build configurations. The [fill proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Fill.lean)
+shows that a nonempty run reaches the same allocation bytes, cursor and
+private element slot as the checked loop. A short destination therefore
+reaches the original refusal edge with all earlier writes visible.
+A complete copy can skip private scratch writes. It preserves the
+return status, public values and allocation bytes. For a [slice copy](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Slice.lean),
 the checked loop borrows each element before copying it. Each incoming
 slice occupies a separate, immutable allocation in the model. The region
 index is its parameter position, and the first element is at offset zero.

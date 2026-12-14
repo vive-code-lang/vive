@@ -241,10 +241,9 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
   if let some map := elements? program p r.header then return {offer := some (.elements r map)}
   match accepted : objectTransfer? p r.header with
   | some transfer =>
-    -- Native compilers already unroll short fixed stores. A preflight
-    -- on an indexed literal fill pays off once the whole run is known.
-    let indexedFill := transfer.destination matches .indexed _ _ _ (.fill (.lit _))
-    if !indexedFill || trips.any (· ≥ 16) then return {offer := some (.objects r transfer accepted)}
+    -- Leave short constant runs to the native compiler's unroller.
+    let literal := transfer.destination matches .fill _ _ _ _ (.lit _) _
+    if !literal || !trips.any (· < 16) then return {offer := some (.objects r transfer accepted)}
   | none => pure ()
   unless scalarRegion p r do return {}
   let motion := fun (m : Motion.Plan) => if m.items.isEmpty then none else some (Plan.motion (p := p) r m)

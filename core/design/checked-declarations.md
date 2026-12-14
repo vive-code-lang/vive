@@ -1573,19 +1573,21 @@ The [export check](../../proofs/lean/checks/Exports.lean) rejects a
 wrapper that passes the address of a private copy, even when the
 optimizer candidate omits the original edit binding.
 
-When the speed profile accelerates an ordered element copy or fill,
-the [C reader](../Vive/C/Objects/Bulk/Reader.lean) checks the loop
-and the same return path in both profiles. A scalar reply can read
-the final index, an input or its length. Any temporary whose load
-the transfer skips must stay unused. The
+The [C reader](../Vive/C/Objects/Bulk/Reader.lean) checks both speed
+settings. An accelerated range copy can skip private loads. The reader
+checks that the reply leaves their destinations unused. The
 [copy example](../../proofs/lean/checks/ViewC.lean) returns the number
-of unread elements and rejects a modified worker that returns the skipped element.
+of unread elements and rejects a worker that returns the skipped element.
 
-For an input fill, both workers must take the same value from the same slot.
-The [fill proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Uniform.lean)
-covers an aggregate copy or a scalar load with casts to its own C type.
-If the helper declines the fill, the ordered loop runs. A short destination
-retains the elements written before refusal.
+A fill repeats the same literal or input through the available range.
+The [input proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Uniform.lean)
+covers a direct store, an aggregate copy and scalar casts to the input's
+own C type. The [loop proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Fill.lean)
+shows that all cells and bytes match when the workers resume, even on a
+short destination. For example,
+[`pad_and_terminate`](../tests/integration/object_views/access.vive)
+writes spaces and, if there is room, a final zero byte. On refusal its
+handler returns the reached cursor.
 
 For a [mixed integer and IEEE export](../tests/integration/integers/precisions.vive),
 try `./vive coverage core/tests/integration/integers/precisions.vive temperature32`.

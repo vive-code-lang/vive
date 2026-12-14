@@ -13,9 +13,8 @@ def Gate.job (g : Gate) (vars : Machine.Vars) (cells : Slots) (base : Bases) : O
 
 /-- Interpret the helper and its enclosing branch. A declined copy leaves
     storage intact and falls through to the next physical label. -/
-def Gate.enter (g : Gate) (vars : Machine.Vars) (fold : Bool) (base : Bases) (f : Frame) : Option Frame := do
-  if let some (.literal kind seed) := g.fill then return ← g.fixedEnter kind seed vars base f
-  if let some (.slot ty) := g.fill then return ← g.fillEnter ty fold vars base f
+def Gate.enter (g : Gate) (vars : Machine.Vars) (base : Bases) (f : Frame) : Option Frame := do
+  if let some paint := g.fill then return ← g.fillEnter paint vars base f
   let j ← g.job vars f.slots base
   if j.accepts base then
     return ⟨g.finish, ← Machine.put vars f.slots g.index j.stop.toNat, j.prefix f.heap j.count⟩
@@ -24,11 +23,11 @@ def Gate.enter (g : Gate) (vars : Machine.Vars) (fold : Bool) (base : Bases) (f 
 def coldStep (c : Code) (base : Bases) (f : Frame) : Status :=
   (Group.step (fun _ => none) base c f []).visible
 
-def step (h : Code) (fold : Bool) (base : Bases) (f : Frame) : Status :=
-  match readGate h.worker with
+def step (h : Code) (base : Bases) (f : Frame) : Status :=
+  match readGate h with
   | none => coldStep h base f
   | some (l,g) =>
-    if f.label = l then ((g.enter h.worker.vars fold base f).map Status.running).getD .undefined
+    if f.label = l then ((g.enter h.worker.vars base f).map Status.running).getD .undefined
     else coldStep h base f
 
 def iterate (next : Frame → Status) : Nat → Frame → Status
@@ -38,11 +37,11 @@ def iterate (next : Frame → Status) : Nat → Frame → Status
     | other => other
 
 abbrev cold (c : Code) (base : Bases) := iterate (coldStep c base)
-abbrev execute (h : Code) (fold : Bool) (base : Bases) := iterate (step h fold base)
+abbrev execute (h : Code) (base : Bases) := iterate (step h base)
 
-def run (u : TranslationUnit) (name : String) (fold : Bool) (base : Bases) (fuel : Nat) (s : Slots) (heap : Memory) : Status :=
+def run (u : TranslationUnit) (name : String) (base : Bases) (fuel : Nat) (s : Slots) (heap : Memory) : Status :=
   match Machine.parse u name with
   | none => .undefined
-  | some h => execute h fold base fuel (Machine.initial h s heap)
+  | some h => execute h base fuel (Machine.initial h s heap)
 
 end Vive.C.Objects.Bulk

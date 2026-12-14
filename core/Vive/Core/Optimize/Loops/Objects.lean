@@ -4,7 +4,7 @@ import Vive.Core.Optimize.Loops.WordPath
 
 namespace Vive.Core.Loops.Ordered
 
-inductive ObjectInput where
+private inductive ObjectInput where
   | copy (source : Nat)
   | fill (value : Arg)
 
@@ -14,7 +14,8 @@ inductive AppendInput where
   | singleton (source : Nat)
 
 inductive ObjectOutput where
-  | indexed (view counter finish : Nat) (input : ObjectInput)
+  | copy (view counter finish source : Nat)
+  | fill (view counter finish back : Nat) (item : Arg) (stage : Option Nat)
   | append (buffer : Nat) (input : AppendInput)
 
 /-- The counter advances explicitly or with the initialized prefix of a
@@ -64,7 +65,10 @@ private def indexedOutput? (p : CheckedProc) (head i finish : Nat) (src : Read) 
     pure advance
   let step ← WordUpdate.read? p (← p.followJumps? next)
   guard (step.slot == i && step.delta == 1 && (← p.followJumps? step.yes) == head)
-  return (.indexed view i finish src.input,elem,shape)
+  let dst := match src.input with
+    | .copy source => ObjectOutput.copy view i finish source
+    | .fill item => .fill view i finish step.yes item (if src.temporary then some src.value else none)
+  return (dst,elem,shape)
 
 private def appendElement? (p : CheckedProc) (head buf owner next : Nat) : Option Ty := do
   guard (buf == owner && (← p.followJumps? next) == head && p.occupiedAt head buf)
@@ -114,7 +118,7 @@ def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
     | some (_,buf,_) => appendOutput? p head buf (if index == i then none else some index) src
     | none => indexedOutput? p head i finish src
   let slots := p.decl.slots
-  -- The preheader evaluates the input even on a zero-trip entry.
+  -- The source must be available at the loop header.
   match src.input with
   | .copy source =>
     guard (p.occupiedAt head source)

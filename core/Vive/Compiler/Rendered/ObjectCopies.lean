@@ -22,7 +22,7 @@ def input : Bulk.Loop w g → Kind
 
 abbrev Layout (c : ObjectWorkers.Certificate p l root u) (loop : Bulk.Loop c.link.image.worker g) :=
   let b := loop.counter
-  (∀ i ∈ loop.temps, i < c.link.image.scope.vars.length) ∧
+  (∀ i ∈ b.temp :: loop.temps, i < c.link.image.scope.vars.length) ∧
   ∀ pc : Fin c.link.image.proc.code.size, C.label pc = g.header →
     Held c pc b.cursor (.number wide) ∧ HeldBound c pc b.bound ∧
     Held c pc b.src (input loop) ∧ Held c pc b.dst (.view g.width)

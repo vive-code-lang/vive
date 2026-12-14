@@ -10,49 +10,49 @@ def Gate.fillJob (g : Gate) (vars : Vars) (cells : Slots) (base : Bases) : Optio
   let dst ← Machine.descriptor vars cells g.dst
   return ⟨dst,dst,← env.word (.load (.outer g.index)),← env.word g.limit,g.width⟩
 
-abbrev Job.fitted (j : Job) :=
-  Copying.fits (2^64-1) j.dst.length.toNat j.dst.length.toNat j.first.toNat j.stop.toNat j.width
+def Job.clipped (j : Job) :=
+  {j with stop := if j.stop ≤ j.dst.length then j.stop else j.dst.length}
 
-def Job.fillByte (j : Job) (fold : Bool) (buf : ByteArray) : Option UInt8 := do
-  guard j.fitted
-  let b := buf[0]!
-  guard (fold && (List.range j.width).all (fun i => buf[i]! == b))
-  return b
-
-def Job.repeated (j : Job) (b : UInt8) : ByteArray := ⟨Array.replicate j.size b⟩
-
-def Job.fillOutput (j : Job) (m : Memory) (b : UInt8) (k : Nat) :=
-  memcpy (j.repeated b) m[j.dst.region]! 0 (j.pos j.dst) (k*j.width)
-
-def Job.fill (j : Job) (m : Memory) (b : UInt8) (k : Nat) :=
-  m.set! j.dst.region (j.fillOutput m b k)
+abbrev Job.active (j : Job) := j.first < j.stop ∧ j.first < j.dst.length
 
 structure Job.FillFits (j : Job) (m : Memory) : Prop where
   nonempty : j.first < j.stop
   target : j.Extent m j.dst
 
-/-- The compiler may decline to fold the uniformity comparison even
-    when the bytes are equal. Both choices enter the same worker. -/
-def Gate.fillEnter (g : Gate) (ty : String) (fold : Bool) (vars : Vars) (base : Bases) (f : Frame) : Option Frame := do
-  let buf ← (Machine.env vars f.slots base).bytes g.src (Storage.named ty)
-  let j ← g.fillJob vars f.slots base
-  if let some b := j.fillByte fold buf then
-    return ⟨g.finish, ← Machine.put vars f.slots g.index j.stop.toNat, j.fill f.heap b j.count⟩
-  return {f with label := g.header}
-
-/-- The C loop stores the private typed seed with memcpy once per
+/-- The C loop writes the same typed seed with member copies for each
     element in increasing order. Offsets are in bytes after the gate. -/
-def Job.repeatedStores (j : Job) (src dst : ByteArray) : Nat → ByteArray
+def Job.repeatedStores (j : Job) (moves : Copies) (src dst : ByteArray) : Nat → ByteArray
   | 0 => dst
-  | k+1 => memcpy src (j.repeatedStores src dst k) 0 (j.pos j.dst + k*j.width) j.width
+  | k+1 => moves.apply src (j.repeatedStores moves src dst k) 0 (j.pos j.dst + k*j.width)
 
-def Job.paint (j : Job) (m : Memory) (seed : ByteArray) (k : Nat) : Memory :=
-  m.set! j.dst.region (j.repeatedStores seed m[j.dst.region]! k)
+def Job.paint (j : Job) (moves : Copies) (m : Memory) (seed : ByteArray) (k : Nat) : Memory :=
+  m.set! j.dst.region (j.repeatedStores moves seed m[j.dst.region]! k)
 
-def Gate.fixedEnter (g : Gate) (kind : Storage) (seed : Scalar.Number) (vars : Vars) (base : Bases) (f : Frame) : Option Frame := do
+/-- Bytes of the declared scalar after assignment converts the literal. -/
+def storedBytes (kind : Storage) (n : Scalar.Number) : ByteArray :=
+  let ty := Machine.ctype kind
+  let bits := Core.intWord (ty.convert n.val)
+  kind.assign ⟨ty,ty.convert bits.toNat⟩
+
+def Seed.bytes (seed : Seed) (vars : Vars) (base : Bases) (cells : Slots) (src : Scalar.Place) : Option ByteArray :=
+  match seed with
+  | .literal kind value => some (storedBytes kind value)
+  | .slot ty => (Machine.env vars cells base).bytes src (Storage.named ty)
+
+def Paint.prepare (paint : Paint) (vars : Vars) (s : Slots) (src : Scalar.Place) : Option Slots := do
+  let some tmp := paint.temp | return s
+  let value ← match paint.seed with
+    | .literal kind n => some (Machine.converted (Machine.ctype kind) n.val)
+    | .slot _ => Machine.get vars s src
+  Machine.set vars s tmp value
+
+def Gate.fillEnter (g : Gate) (paint : Paint) (vars : Vars) (base : Bases) (f : Frame) : Option Frame := do
   let j ← g.fillJob vars f.slots base
-  if j.fitted then
-    return ⟨g.finish, ← Machine.put vars f.slots g.index j.stop.toNat, j.paint f.heap (kind.assign seed) j.count⟩
-  return {f with label := g.header}
+  if j.active then
+    let buf ← paint.seed.bytes vars base f.slots g.src
+    let s ← paint.prepare vars f.slots g.src
+    let q := j.clipped
+    return ⟨paint.next, ← Machine.put vars s g.index q.stop.toNat, q.paint paint.moves f.heap buf q.count⟩
+  return {f with label := if j.first < j.stop then g.header else g.finish}
 
 end Vive.C.Objects.Bulk

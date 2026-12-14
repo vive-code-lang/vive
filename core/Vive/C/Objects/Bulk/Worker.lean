@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Objects.Bulk.Syntax
+import Vive.C.Objects.Bulk.Fill
 import Vive.C.Objects.Group.Bindings
 import Vive.Core.Native.ObjectC.Command
 
@@ -84,15 +84,16 @@ def Counter.snapshot (p : Counter c g) (ty : String) : Prop :=
   | some k => ∃ e, scalarSource (Machine.ctype k) e = some g.src ∧
       Reaches c (.atom (.assign p.tmp e p.store)) p.start
 
+def Counter.paint (p : Counter c g) (seed : Seed) : Paint :=
+  ⟨seed,if p.temp = p.src then none else some p.tmp,p.back,(ObjectC.block p.shape).moves⟩
+
 structure Fill (c : Code) (g : Gate) extends Counter c g where
   ty : String
-  fill : g.fill = some (.slot ty)
+  fill : g.fill = some (toCounter.paint (.slot ty))
   storage : Storage.named ty = ObjectC.stage shape
   seed : ObjectC.stage shape = none ∨
     (¬ (g.src matches .field ..) ∧ Machine.numeric c.worker.vars g.src = (ObjectC.stage shape).map Machine.ctype)
   read : (temp = src ∧ start = store) ∨ (toCounter.Staged ∧ toCounter.snapshot ty)
-
-def Fill.temps (p : Fill c g) : List Nat := if p.temp = p.src then [] else [p.temp]
 
 /-- A closed initializer in the original label can contain narrowing
     casts. Evaluate those casts in their written order. -/
@@ -101,25 +102,17 @@ def initializer : Expr → Option Scalar.Number
   | .cast ty e => (initializer e).map (fun n => Scalar.converted ty n.val)
   | _ => none
 
-/-- The cold write stages the value stored in its private scalar,
-    which may have a different representation from the C literal. -/
-def storedBytes (kind : Storage) (n : Scalar.Number) : ByteArray :=
-  let ty := Machine.ctype kind
-  let bits := Core.intWord (ty.convert n.val)
-  kind.assign ⟨ty,ty.convert bits.toNat⟩
-
 structure Fixed (c : Code) (g : Gate) extends Counter c g where
   staged : toCounter.Staged
   kind : Storage
   (seed value : Scalar.Number)
   expr : Expr
-  fill : g.fill = some (.literal kind seed)
+  fill : g.fill = some (toCounter.paint (.literal kind seed))
   assign : Reaches c (.atom (.assign tmp expr store)) start
   output : ObjectC.stage shape = some kind
-  moves : (ObjectC.block shape).moves = Copies.whole g.width
   eval : initializer expr = some value
-  same : storedBytes kind value = kind.assign seed
-  size : (kind.assign seed).size = g.width
+  cell : (Machine.ctype kind).convert value.val = (Machine.ctype kind).convert seed.val
+  size : (storedBytes kind seed).size = g.width
 
 inductive Loop (c : Code) (g : Gate)
   | copy (p : Cycle c g)
@@ -135,8 +128,8 @@ def Loop.counter : Loop c g → Counter c g
 
 def Loop.temps : Loop c g → List Nat
   | .slice p => [p.temp,p.ref]
-  | .fill p => p.temps
-  | p => [p.counter.temp]
+  | .copy p => [p.temp]
+  | .fill _ | .fixed _ => []
 
 def Plain : Option Group.Statement → Prop
   | some (.call ..) | some .fault => False
@@ -175,7 +168,7 @@ def reply (h c : Code) (temps : List Nat) (l : String) : Nat → Bool
 structure Pair (h c : Code) where
   label : String
   gate : Gate
-  parsed : readGate h.worker = some (label,gate)
+  parsed : readGate h = some (label,gate)
   signed : h.signed = c.signed
   params : h.worker.params = c.worker.params
   locals : h.worker.locals = c.worker.locals
@@ -185,11 +178,12 @@ structure Pair (h c : Code) where
   site : ∀ l, l ≠ label → Site label gate.header (Group.lookup h l) (Group.lookup c l)
   plain : ∀ l, Plain (Group.lookup c l)
 
-def Pair.returns (p : Pair h c) (temps : List Nat) := reply h c temps p.gate.finish c.blocks.length
+abbrev Pair.copyReply (p : Pair h c) (temps : List Nat) :=
+  p.gate.fill = none → reply h c temps p.gate.finish c.blocks.length = true
 
 structure Transfer (h c : Code) extends Pair h c where
   cycle : Loop c gate
-  done : toPair.returns cycle.temps
+  done : toPair.copyReply cycle.temps
 
 theorem Pair.vars (p : Pair h c) : h.worker.vars = c.worker.vars := by
   rw [Scalar.Worker.vars,Scalar.Worker.vars,p.params,p.locals]

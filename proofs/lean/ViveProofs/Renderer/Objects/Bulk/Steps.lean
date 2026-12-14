@@ -43,9 +43,7 @@ private theorem ordinary (site : Site p.label p.gate.header a b) (plain : Plain 
       | none => exact .same
       | some _ => exact .entry
 
-variable (fold : Bool)
-
-theorem shared (safe : Safe p base temps f) : Next p (Bulk.step h fold base f) (coldStep c base f) := by
+theorem shared (safe : Safe p base temps f) : Next p (Bulk.step h base f) (coldStep c base f) := by
   have neq : f.label ≠ p.label := by
     intro eq
     exact safe.2.1 1 (by simp [Bulk.cold,iterate,coldStep,Group.step,Group.perform,Group.Next.visible,eq,p.cold])
@@ -56,16 +54,16 @@ theorem visible (private_ : ∀ i ∈ temps, arity ≤ i) (agree : Outside temps
   fun i hi => agree i (fun member => Nat.not_le.mpr hi (private_ i member))
 
 theorem enter (safe : Safe p base temps ⟨p.gate.header,s,m⟩) :
-    Bulk.step h fold base ⟨p.label,s,m⟩ = .running ⟨p.gate.header,s,m⟩ ∨
-    ∃ a b mem, Bulk.step h fold base ⟨p.label,s,m⟩ = .running ⟨p.gate.finish,a,mem⟩ ∧
+    (∃ f, Bulk.step h base ⟨p.label,s,m⟩ = .running f ∧ Path c base ⟨p.gate.header,s,m⟩ f) ∨
+    p.gate.fill = none ∧ ∃ a b mem, Bulk.step h base ⟨p.label,s,m⟩ = .running ⟨p.gate.finish,a,mem⟩ ∧
       Path c base ⟨p.gate.header,s,m⟩ ⟨p.gate.finish,b,mem⟩ ∧ Outside temps a b := by
-  rcases safe.2.2 0 _ rfl rfl fold p.label with skip | ⟨a,b,mem,hit,path,agree⟩
-  · exact .inl (by simp [Bulk.step,p.parsed,p.vars,skip])
-  · exact .inr ⟨a,b,mem,by simp [Bulk.step,p.parsed,p.vars,hit],path,agree⟩
+  rcases safe.2.2 0 _ rfl rfl p.label with ⟨f,hit,path⟩ | ⟨copy,a,b,mem,hit,path,agree⟩
+  · exact .inl ⟨f,by simp [Bulk.step,p.parsed,p.vars,hit],path⟩
+  · exact .inr ⟨copy,a,b,mem,by simp [Bulk.step,p.parsed,p.vars,hit],path,agree⟩
 
 include p in
 private theorem tailStep (hit : Group.lookup h label = some (.atom b)) :
-    Bulk.step h fold base ⟨label,s,m⟩ = (b.eval h.worker.vars s m base).getD .undefined := by
+    Bulk.step h base ⟨label,s,m⟩ = (b.eval h.worker.vars s m base).getD .undefined := by
   have neq : label ≠ p.label := by intro eq; rw [eq,p.absent] at hit; cases hit
   simp only [Bulk.step,p.parsed,if_neg neq]
   exact atom_step hit
@@ -120,7 +118,7 @@ private theorem put_same (outside : Outside temps s t)
 /-- Replies run in lockstep even when private loads were skipped. -/
 theorem tail (path : reply h c temps label depth) (safe : Safe p base temps ⟨label,t,m⟩)
     (agree : Outside temps s t) (n) :
-    Matched temps (Bulk.execute h fold base n ⟨label,s,m⟩) (Bulk.cold c base n ⟨label,t,m⟩) := by
+    Matched temps (Bulk.execute h base n ⟨label,s,m⟩) (Bulk.cold c base n ⟨label,t,m⟩) := by
   induction n generalizing label depth s t with
   | zero => exact .pending agree
   | succ n ih =>
@@ -131,7 +129,7 @@ theorem tail (path : reply h c temps label depth) (safe : Safe p base temps ⟨l
       split at path <;> try contradiction
       rename_i b hit
       obtain ⟨hot,ok⟩ := Bool.and_eq_true_iff.mp path
-      have hsite := tailStep p fold (base := base) (s := s) (m := m) (of_decide_eq_true hot)
+      have hsite := tailStep p (base := base) (s := s) (m := m) (of_decide_eq_true hot)
       have csite := atom_step (base := base) (f := ⟨label,t,m⟩) hit
       rw [p.vars] at hsite
       cases b <;> try contradiction
@@ -156,16 +154,16 @@ theorem tail (path : reply h c temps label depth) (safe : Safe p base temps ⟨l
         simpa [Bulk.execute,Bulk.cold,iterate,hsite,csite,Block.eval,value,write,same,stored] using ih ok.2 later equal
 
 theorem ordinaryStep (safe : Safe p base temps f) :
-    (∃ x y, Bulk.step h fold base f = .running x ∧ coldStep c base f = .running y ∧
+    (∃ x y, Bulk.step h base f = .running x ∧ coldStep c base f = .running y ∧
       Aligned p x y ∧ Safe p base temps y) ∨
-    ∃ ok s m, Bulk.step h fold base f = .returned ok s m ∧ coldStep c base f = .returned ok s m := by
-  have rel := shared p fold safe
+    ∃ ok s m, Bulk.step h base f = .returned ok s m ∧ coldStep c base f = .returned ok s m := by
+  have rel := shared p safe
   have go : ∀ y, coldStep c base f = .running y → Safe p base temps y := by
     intro y e
     exact safe.after (k := 1) (by simp [Bulk.cold,iterate,e])
   have defined : coldStep c base f ≠ .undefined := fun eq => safe.2.1 1 (by simp [Bulk.cold,iterate,eq])
   have normal : ∀ s m, coldStep c base f ≠ .fault s m := fun _ _ => step_noFault p
-  generalize Bulk.step h fold base f = x at *
+  generalize Bulk.step h base f = x at *
   generalize coldStep c base f = y at *
   cases rel with
   | entry => exact .inl ⟨_,_,rfl,rfl,.entry,go _ rfl⟩
