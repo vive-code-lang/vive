@@ -21,7 +21,9 @@ private theorem no_origin (decl : Signature.Claims (g.withProc d)) (app : Applic
   · rw [eq] at valid
     exact unnamed match_ (plain_subst valid)
   have not_ := (plain valid).1
-  rcases Ty.sharedView_cases shared with ⟨_ | _,bad,_⟩ | ⟨_,bad,_⟩ <;> rw [bad] at not_ <;> contradiction
+  have := Ty.window_loan (Ty.lends_windows shared).1
+  rw [not_] at this
+  contradiction
 
 private theorem formal (src : Source g) (decl : Signature.Claims (g.withProc d)) (hi : i < g.slots.size)
     (positions : ∀ i ∈ args, i < g.slots.size) (app : Application g d ts args ws)

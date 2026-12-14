@@ -64,9 +64,7 @@ theorem Application.repeated_type (ok : Application g q ts args windows) (repeat
   · rw [←here,same]
     exact role
   rw [here] at borrow
-  obtain ⟨fmt,mutable_,_⟩ | ⟨_,typed,_⟩ := Ty.sharedView_cases borrow
-  · rw [mutable_]; cases fmt <;> exact .inr rfl
-  rw [typed]; exact .inr rfl
+  exact .inr (Ty.window_view (Ty.lends_windows borrow).1)
 
 end Typing
 end Vive.Core

@@ -830,6 +830,20 @@
       "note": "reborrow passes one mutbytes actual to two read-only parameters, then stores through the caller"
     },
     {
+      "id": "octet-call-views",
+      "path": "core/spec/examples/octet-call-views.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 8,
+      "contracts": [
+        "VC-003",
+        "VC-005"
+      ],
+      "note": "A call lends disjoint octet ranges to raw and typed views. A write completed before refusal stays visible."
+    },
+    {
       "id": "byte-reborrow-mixed",
       "path": "core/spec/examples/byte-reborrow-mixed.vive",
       "profile": "storage",

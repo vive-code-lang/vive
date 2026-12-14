@@ -18,9 +18,10 @@ private theorem shared {t a : Ty} (perm : t.acceptsCallArg a) (copy : t.requires
   · simp only [Ty.requiresUniqueActual,Ty.isSharedView,Bool.not_eq_false',Bool.or_eq_true,
       Bool.and_eq_true,Bool.not_eq_true'] at copy
     exact copy.imp (fun h => ⟨h,h⟩) (fun h => ⟨h.1,h⟩)
-  rcases Ty.sharedView_cases borrowed with ⟨fmt,rfl,rfl⟩ | ⟨_,rfl,rfl⟩
-  · cases fmt <;> exact .inr ⟨rfl,rfl,rfl⟩
-  · exact .inr ⟨rfl,rfl,rfl⟩
+  obtain ⟨left,right⟩ := Ty.lends_windows borrowed
+  have nonscalar : t.isScalar = false := by cases t <;> first | rfl | contradiction
+  simp [Ty.requiresUniqueActual,Ty.isSharedView,nonscalar] at copy
+  exact .inr ⟨Ty.window_view left,copy⟩
 
 private theorem disjoint (a : Ty) (view : a.isView) (scalar : a.isScalar) : False := by
   cases a <;> contradiction

@@ -18,7 +18,10 @@ private theorem actual (app : Application g d [] xs ws) (arg : xs[j]? = some i)
   simp only [List.zip_nil_right, Ty.subst_empty] at rel
   rcases rel with eq | shared
   · exact eq
-  rcases Ty.sharedView_cases shared with ⟨_ | _,a,b⟩ | ⟨_,a,b⟩ <;> simp [Ty.bytesOf,a,b,relevant,refined,structured,FrameOccupancy.Composition.layout] at kind
+  obtain ⟨a,b⟩ := Ty.lends_windows shared
+  rcases kind with h | h
+  · rw [nonwindow h] at b; contradiction
+  · rw [nonwindow h] at a; contradiction
 
 private theorem inside {s : Slots} (width : s.size = g.slots.size) (read : s[i]! = some v) : i < g.slots.size := by
   rw [←width]

@@ -156,7 +156,9 @@ private theorem parameter (app : Application g d ts args ws) (arg : (i,s) ∈ ar
   rcases app.member arg with eq | other
   · rw [eq] at actual
     exact before actual
-  rcases Ty.sharedView_cases other with ⟨_ | _,eq,_⟩ | ⟨_,eq,_⟩ <;> rw [eq] at actual <;> contradiction
+  have view := (Ty.lends_windows other).1
+  generalize g.ty i = ty at view actual
+  cases ty <;> contradiction
 
 def Named (p : Checked) (k : CallFrame.Formal) :=
   ∃ q, p.findProc? k.1 = some q ∧ carrier ((env p q.decl {}).ty k.2)

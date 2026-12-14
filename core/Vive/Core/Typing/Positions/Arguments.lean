@@ -37,7 +37,9 @@ theorem Application.position (app : Application g d ts args ws) (sig : Signature
     constructor
     · simpa [formalRoots,origins] using spec
     cases ty : s.ty <;> rw [ty] at anchored <;> first | rfl | contradiction
-  rcases Ty.sharedView_cases shared with ⟨_ | _,bad,_⟩ | ⟨_,bad,_⟩ <;> rw [bad] at owns <;> contradiction
+  have := Ty.window_loan (Ty.lends_windows shared).1
+  rw [owns] at this
+  contradiction
 
 theorem capture_position (sig : Signature g) (nom : Nominals g) (header : Signature (g.withProc d))
     (app : Application g d ts args ws) (arg : (i,s) ∈ args.zip d.args) (owns : (g.ty i).isLoan = false)

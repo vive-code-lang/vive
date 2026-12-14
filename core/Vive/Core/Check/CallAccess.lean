@@ -5,19 +5,26 @@ import Vive.Core.TypeBindings
 /-! Call permissions for whole slots and projected byte windows. -/
 namespace Vive.Core
 
-/-- A shared call loan preserves the backing storage, element type and extent. -/
-def Ty.sharedView? : Ty → Option Ty
-  | .mutbytes => some .bytes
-  | .packedBytes true f => some (.packedBytes false f)
-  | .view true t => some (.view false t)
-  | _ => none
+/-- Raw bytes and typed u8 descriptors both index individual octets. -/
+def Ty.isOctetView : Ty → Bool
+  | .bytes | .mutbytes | .view _ .octet => true
+  | _ => false
 
-def Ty.reborrowsAs (actual formal : Ty) : Bool :=
-  actual.sharedView?.any (· == formal)
+/-- A call keeps the element type or packed format of the descriptor. -/
+def Ty.sameViewLayout : Ty → Ty → Bool
+  | .view _ a, .view _ b => a == b
+  | .packedBytes _ a, .packedBytes _ b => a == b
+  | a, b => a.isOctetView && b.isOctetView
 
-/-- A shared formal may borrow a matching exclusive view. -/
-def Ty.acceptsCallArg (formal actual : Ty) : Bool :=
-  actual == formal || actual.reborrowsAs formal
+def Ty.lendsView (actual formal : Ty) :=
+  actual.sameViewLayout formal && (!formal.isExclusiveView || actual.isExclusiveView)
+
+def Ty.acceptsCallArg (formal actual : Ty) :=
+  actual == formal || actual.lendsView formal
+
+/-- Only a downgrade needs a read-only native descriptor. -/
+def Ty.reborrowsAs (actual formal : Ty) :=
+  actual.isExclusiveView && !formal.isExclusiveView && actual.sameViewLayout formal
 
 /-- An explicit raw projection may acquire or discard a scalar layout.
     A call or ordinary typed window preserves it. -/

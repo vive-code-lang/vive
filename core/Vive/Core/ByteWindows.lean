@@ -135,14 +135,15 @@ theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActu
     (atA : a.window = some wa) (atB : b.window = some wb)
     (ra : readArg slots wa.start = .ok ai) (rn : readArg slots wa.count = .ok an)
     (rb : readArg slots wb.start = .ok bi) (rm : readArg slots wb.count = .ok bn)
-    (fa : a.formal = byteTy x) (fb : b.formal = byteTy y) {p : View} (valid : p.fits)
+    (fa : a.formal.isOctetView) (fb : b.formal.isOctetView) {p : View} (valid : p.fits)
     (ab : ai ≤ p.size ∧ an ≤ p.size - ai) (bb : bi ≤ p.size ∧ bn ≤ p.size - bi) :
-    (child p ai an x).loan.compatible (child p bi bn y).loan := by
+    (child p ai an (access a.formal)).loan.compatible (child p bi bn (access b.formal)).loan := by
+  let x := access a.formal
+  let y := access b.formal
   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
   have policy : (x = .read ∧ y = .read) ∨ windowsApart (some wa) (some wb) = true := by
-    cases x <;> cases y <;>
-      simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isView, Ty.isMemoryView, Ty.isByteView, Ty.isExclusiveView, Ty.isScalar,
-        atA, atB] at allowed ⊢ <;> assumption
+    obtain ⟨view,scalar⟩ := octet_access fa
+    simpa [WindowActual.compatible,same,view,scalar,(octet_access fb).1,atA,atB,x,y,access] using allowed
   rcases policy with read | apart
   · exact Or.inr read
   apply Or.inl

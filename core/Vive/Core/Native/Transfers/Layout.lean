@@ -19,8 +19,7 @@ theorem writes_plain (a : Argument) (direct : a.writes = true) : a.window = none
 theorem plainValue_iff (formal : Slot) :
     (wholeArgument views value repeated i formal formal.ty).passing = .value ↔ value = true := by
   have same (t : Ty) : t.reborrowsAs t = false := by
-    unfold Ty.reborrowsAs Ty.sharedView?
-    split <;> simp
+    simp [Ty.reborrowsAs]
   cases value <;> simp [wholeArgument,same]
   split
   · simp

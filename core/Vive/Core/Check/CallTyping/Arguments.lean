@@ -68,7 +68,8 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
   rcases (Ty.acceptsCallArg_iff _ _).mp matchesTy with eq | shared
   · exact ⟨eq, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
-  rcases Ty.sharedView_cases shared with ⟨_ | _,_,bad⟩ | ⟨_,_,bad⟩ <;> cases bad
+  have := (Ty.lends_windows shared).2
+  contradiction
 
 theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat} {root : Slot}
     (ok : checkPositionWindows d ws = .ok ()) (atRoot : d.args[j]? = some root)

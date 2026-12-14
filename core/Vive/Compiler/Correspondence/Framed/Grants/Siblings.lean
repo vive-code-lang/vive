@@ -190,9 +190,9 @@ def candidate? (g : Checked) (q : CheckedProc) (dst : Nat) : Instr → Option Ca
     guard (out ≥ count)
     let input := out - count
     let src ← ids[input]?
-    let layout ← match q.decl.slots[src]!.ty with
-      | .view _ elem => (ObjectShape.layoutOf g.records elem).toOption.map some
-      | _ => some none
+    let layout ← match q.decl.slots[src]!.ty, q.decl.slots[dst]!.ty with
+      | .view _ elem, .view .. => (ObjectShape.layoutOf g.records elem).toOption.map some
+      | _, _ => some none
     return ⟨src,dst,name,ts,ids,ws,input,layout,count-1,out⟩
   | _ => none
 

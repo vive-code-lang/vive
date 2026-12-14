@@ -34,7 +34,7 @@ private def opensRange (src dst : Ty) (w : Option CallWindow) : Bool :=
 /-- Reuse an existing window only at the same element type. A scalar
     array can lend either its elements or the whole inline array. -/
 inductive LoanForm where
-  | bytes | elements | place
+  | packed | elements | place
   deriving DecidableEq, Hashable
 
 abbrev LoanKey := Nat × LoanForm
@@ -57,7 +57,8 @@ structure CallArgs where
 private def elementForm? (src dst : Ty) (w : Option CallWindow) : Option LoanForm :=
   if PlaceOperands.lendsRange src dst then some .elements
   else if w.isNone && src.wholeView dst then some .place
-  else if dst.isByteView && (inline src.sliceElement?).any (· == .octet) then some .bytes
+  else if dst.isByteView && (inline src.sliceElement?).any (· == .octet) then
+    some (if dst.isOctetView then .elements else .packed)
   else none
 
 /-- How the call passes a supplied place. The source name, ordinal

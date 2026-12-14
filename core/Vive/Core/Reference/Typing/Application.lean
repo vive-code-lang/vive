@@ -23,7 +23,7 @@ private theorem zipped {xs : List α} {ys : List β} (hx : xs[j]? = some x) (hy 
 
 theorem actual_type (app : Application g d ts xs ws) (actual : xs[j]? = some i) (formal : d.args[j]? = some slot) :
     let ty := slot.ty.subst (d.params.zip ts)
-    (g.ty i = ty ∨ (g.ty i).sharedView? = some ty) ∧
+    (g.ty i = ty ∨ (g.ty i).lendsView ty) ∧
       (j ∈ ws.map (·.position) → ty.isWindow) := by
   obtain ⟨_, _, _, _, _, _, types, _⟩ := app
   have pair : ((i,slot),j) ∈ (xs.zip d.args).zipIdx :=
@@ -39,8 +39,10 @@ theorem actual_layout (app : Application g d [] xs ws) (actual : xs[j]? = some i
   simp only [List.zip_nil_right, Ty.subst_empty] at relation
   rcases relation with eq | shared
   · simp [eq]
-  rcases Ty.sharedView_cases shared with ⟨_ | _,left,right⟩ | ⟨_,left,right⟩ <;>
-    rw [left,right] <;> exact ⟨rfl,rfl⟩
+  obtain ⟨a,b⟩ := Ty.lends_windows shared
+  rw [FrameOccupancy.Composition.window_layout a,FrameOccupancy.Composition.window_layout b,
+    Ty.window_borrowed a,Ty.window_borrowed b]
+  exact ⟨rfl,rfl⟩
 
 theorem actual_live (target : g.callee name = some d)
     (reads : Reads g f (.call name ts xs ws)) (actual : xs[j]? = some i) (formal : d.args[j]? = some slot) :

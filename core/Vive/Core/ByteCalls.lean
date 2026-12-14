@@ -3,101 +3,101 @@ import Vive.Core.ByteRanges.View
 import Vive.Core.Parallel.Site
 import Vive.Memory.Spans
 
-/-! A synchronous call inherits a compatible set of byte loans from its caller.
-    Other argument types may occur anywhere in the complete argument list. -/
+/-! A synchronous call borrows compatible physical ranges from its caller. -/
 namespace Vive.Core.ByteRanges
 
 open Vive.Memory
 open scoped List
 
-/-- The typed-storage formal for a requested byte permission. -/
-def byteTy : Mode → Ty
-  | .read => .bytes
-  | .write => .mutbytes
+def access (t : Ty) : Mode := if t.isExclusiveView then .write else .read
 
-/-- A byte call keeps the original extent and selects the formal's access mode. -/
-def callLoan (frame : Nat → View) (i : Nat) (mode : Mode) : Loan :=
-  { (frame i).loan with mode }
+/-- A whole formal borrows the entire actual with its own access. -/
+def callLoan (frame : Nat → View) (a : Nat × Ty) : Loan :=
+  { (frame a.1).loan with mode := access a.2 }
 
-/-- The native emitter introduces a read-only descriptor exactly for a downgrade. -/
-theorem read_descriptor (actual formal : Mode) :
-    (byteTy actual).reborrowsAs (byteTy formal) = decide (actual = .write ∧ formal = .read) := by
-  cases actual <;> cases formal <;> rfl
+/-- The native downgrade flag is independent of the descriptor's spelling. -/
+theorem read_descriptor (ok : Ty.acceptsCallArg formal actual) :
+    actual.reborrowsAs formal = (actual.isExclusiveView && !formal.isExclusiveView) := by
+  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | loan
+  · simp [Ty.reborrowsAs]
+  simp [Ty.reborrowsAs,(Bool.and_eq_true_iff.mp loan).1]
 
-private theorem checked_mode {actual formal : Mode}
-    (ok : (byteTy formal).acceptsCallArg (byteTy actual) = true) :
-    actual = .write ∨ formal = .read := by
-  cases actual <;> cases formal <;> first | exact Or.inl rfl | exact Or.inr rfl | cases ok
+theorem octet_access (h : Ty.isOctetView t) : t.isView ∧ t.isScalar = false := by
+  unfold Ty.isOctetView at h
+  split at h <;> first | contradiction | exact ⟨rfl,rfl⟩
 
-private theorem repeated_reader {mode : Mode} {indices : List Nat} {i : Nat}
-    (ok : ((byteTy mode).requiresUniqueActual && indices.count i > 1) = false)
-    (twice : 2 ≤ indices.count i) : mode = .read := by
-  cases mode with
-  | read => rfl
-  | write =>
-    change (true && decide (indices.count i > 1)) = false at ok
-    simp [show indices.count i > 1 by omega] at ok
+private theorem actual_octets (ok : Ty.acceptsCallArg formal actual) (h : formal.isOctetView) :
+    actual.isOctetView := by
+  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | loan
+  · exact h
+  have same := (Bool.and_eq_true_iff.mp loan).1
+  unfold Ty.sameViewLayout at same
+  split at same
+  · cases eq_of_beq same
+    rename_i m t n
+    cases t <;> first | contradiction | rfl
+  · contradiction
+  · exact (Bool.and_eq_true_iff.mp same).1
 
-private theorem actual_isByte {ty : Ty} {mode : Mode}
-    (ok : (byteTy mode).acceptsCallArg ty = true) : ty.isByteView = true := by
-  exact Ty.byteView_actual (by cases mode <;> rfl) ok
+structure CallerLoans (d : Proc) (frame : Nat → View) : Prop where
+  writer : ∀ i, d.slots[i]!.ty.isOctetView → d.slots[i]!.ty.isExclusiveView → (frame i).mode = .write
+  apart : ∀ i j, i ≠ j → d.slots[i]!.ty.isOctetView → d.slots[j]!.ty.isOctetView →
+    (frame i).loan.compatible (frame j).loan
 
-/-- Every byte formal in a checked call reborrows its actual, and every two
-    positional byte formals are compatible. Other formals can occur anywhere.
-    The caller supplies the existing typed, compatible loans. `callArguments_slots`
-    supplies the positional equality for the list produced by the compiler. -/
-theorem checked_call_loans (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
-    (slots : args.map Prod.fst = indices) (checked : checkCallArgs (.ofProc d) indices args = .ok ())
-    (frame : Nat → View)
-    (typed : ∀ i, d.slots[i]!.ty.isByteView = true → d.slots[i]!.ty = byteTy (frame i).mode)
-    (parents : ∀ i j, i ≠ j → d.slots[i]!.ty.isByteView = true → d.slots[j]!.ty.isByteView = true →
-      (frame i).loan.compatible (frame j).loan) :
-    (∀ a ∈ args, ∀ m, a.2 = byteTy m → (callLoan frame a.1 m).reborrow (frame a.1).loan) ∧
-    args.Pairwise fun a b => ∀ x y, a.2 = byteTy x → b.2 = byteTy y →
-      (callLoan frame a.1 x).compatible (callLoan frame b.1 y) := by
-  have admit (a : Nat × Ty) (member : a ∈ args) (m : Mode) (formal : a.2 = byteTy m) :=
-    checkCallArg_admitted (formal ▸ checkCallArgs_member checked a member)
-  have inheritLoan (a) (member : a ∈ args) (m) (formal : a.2 = byteTy m) :
-      (callLoan frame a.1 m).reborrow (frame a.1).loan := by
-    have ok := (admit a member m formal).2
-    rw [typed a.1 (actual_isByte ok)] at ok
-    exact ⟨by simp [callLoan, View.loan, Span.within], checked_mode ok⟩
-  refine ⟨inheritLoan, List.pairwise_iff_forall_sublist.mpr ?_⟩
-  intro a b pair x y left right
-  have ha : a ∈ args := pair.subset (by simp)
-  have hb : b ∈ args := pair.subset (by simp)
-  have ca := admit a ha x left
-  have cb := admit b hb y right
+private theorem inherits (loans : CallerLoans d frame) (ok : checkCallArg (.ofProc d) ids a.1 a.2 = .ok ())
+    (h : a.2.isOctetView) : (callLoan frame a).reborrow (frame a.1).loan := by
+  refine ⟨by simp [callLoan,View.loan,Span.within],?_⟩
+  have t := (checkCallArg_admitted ok).2
+  by_cases write : a.2.isExclusiveView
+  · exact .inl (loans.writer _ (actual_octets t h) (Ty.window_writer t write))
+  · exact .inr (by simp [callLoan,access,write])
+
+private theorem distinct (loans : CallerLoans d frame) (ne : a.1 ≠ b.1)
+    (x : checkCallArg (.ofProc d) left a.1 a.2 = .ok ()) (y : checkCallArg (.ofProc d) right b.1 b.2 = .ok ())
+    (fa : a.2.isOctetView) (fb : b.2.isOctetView) : (callLoan frame a).compatible (callLoan frame b) :=
+  Loan.compatible_reborrow (loans.apart _ _ ne
+    (actual_octets (checkCallArg_admitted x).2 fa) (actual_octets (checkCallArg_admitted y).2 fb))
+    (inherits loans x fa) (inherits loans y fb)
+
+private theorem repeated (ok : checkCallArg (.ofProc d) ids i t = .ok ())
+    (h : t.isOctetView) (twice : ids.count i > 1) : access t = .read := by
+  obtain ⟨view,scalar⟩ := octet_access h
+  have use := (checkCallArg_admitted ok).1
+  simp [Ty.requiresUniqueActual,Ty.isSharedView,view,scalar,twice] at use
+  simp [access,use]
+
+/-- Every raw or typed octet formal inherits a compatible loan, including
+    repeated readers among arbitrary other arguments. -/
+theorem checked_call_loans (loans : CallerLoans d frame) (slots : args.map Prod.fst = indices)
+    (checked : checkCallArgs (.ofProc d) indices args = .ok ()) :
+    (∀ a ∈ args, a.2.isOctetView → (callLoan frame a).reborrow (frame a.1).loan) ∧
+    args.Pairwise fun a b => a.2.isOctetView → b.2.isOctetView →
+      (callLoan frame a).compatible (callLoan frame b) := by
+  refine ⟨fun a member => inherits loans (checkCallArgs_member checked a member),
+    List.pairwise_iff_forall_sublist.mpr ?_⟩
+  intro a b pair fa fb
+  have x := checkCallArgs_member checked a (pair.subset (by simp))
+  have y := checkCallArgs_member checked b (pair.subset (by simp))
   by_cases same : a.1 = b.1
-  · have repeated : List.replicate 2 a.1 <+ indices := by
-      simpa [same, List.replicate_succ, slots] using pair.map Prod.fst
-    have twice := List.le_count_iff_replicate_sublist.mpr repeated
-    exact Or.inr ⟨repeated_reader ca.1 twice, repeated_reader cb.1 (same ▸ twice)⟩
-  · exact Loan.compatible_reborrow (parents _ _ same (actual_isByte ca.2) (actual_isByte cb.2))
-      (inheritLoan a ha x left) (inheritLoan b hb y right)
+  · have count := (pair.map Prod.fst).count_le a.1
+    have twice : indices.count a.1 > 1 := by simp [← same,slots] at count; omega
+    exact Or.inr ⟨repeated x fa twice, repeated y fb (same ▸ twice)⟩
+  · exact distinct loans same x y fa fb
 
-/-- A pair of checked calls sharing a join borrows compatible byte ranges across
-    its two workers, including when an exclusive input is lent read-only. -/
-theorem checked_join_loans (s : Parallel.Site) (d : Proc) (frame : Nat → View)
-    (typed : ∀ i, d.slots[i]!.ty.isByteView = true → d.slots[i]!.ty = byteTy (frame i).mode)
-    (parents : ∀ i j, i ≠ j → d.slots[i]!.ty.isByteView = true → d.slots[j]!.ty.isByteView = true →
-      (frame i).loan.compatible (frame j).loan)
+/-- Separate worker inputs retain compatible loans across the join. -/
+theorem checked_join_loans (s : Parallel.Site) (loans : CallerLoans d frame)
     {left right : List (Nat × Ty)} (ls : left.map Prod.fst = s.left.slots) (rs : right.map Prod.fst = s.right.slots)
     (lc : checkCallArgs (.ofProc d) s.left.slots left = .ok ()) (rc : checkCallArgs (.ofProc d) s.right.slots right = .ok ())
-    (la : a ∈ left) (rb : b ∈ right) (lx : a.2 = byteTy x) (ry : b.2 = byteTy y) :
-    (callLoan frame a.1 x).compatible (callLoan frame b.1 y) := by
-  have l := (checked_call_loans d _ _ ls lc frame typed parents).1 a la x lx
-  have r := (checked_call_loans d _ _ rs rc frame typed parents).1 b rb y ry
-  have distinct := (List.pairwise_append.mp s.separate).2.2 a.1
+    (la : a ∈ left) (rb : b ∈ right) (fa : a.2.isOctetView) (fb : b.2.isOctetView) :
+    (callLoan frame a).compatible (callLoan frame b) := by
+  have ne := (List.pairwise_append.mp s.separate).2.2 a.1
     (ls ▸ List.mem_map_of_mem (f := Prod.fst) la) b.1 (rs ▸ List.mem_map_of_mem (f := Prod.fst) rb)
-  have lt := checkCallArg_admitted (lx ▸ checkCallArgs_member lc a la)
-  have rt := checkCallArg_admitted (ry ▸ checkCallArgs_member rc b rb)
-  exact Loan.compatible_reborrow (parents _ _ distinct (actual_isByte lt.2) (actual_isByte rt.2)) l r
+  exact distinct loans ne (checkCallArgs_member lc a la) (checkCallArgs_member rc b rb) fa fb
 
 /-- Admitted whole arguments, including reborrowed windows, have compatible loans.
     Every in-bounds pair of subranges selected for a transfer is therefore disjoint. -/
 theorem separateArgs_subspans (d : Proc) (frame : Nat → View) {s t : Span}
-    (typed : ∀ i a, d.args[i]? = some a → a.ty.isByteView = true → a.ty.byteCarrier = byteTy (frame i).mode)
+    (typed : ∀ i a, d.args[i]? = some a → a.ty.byteCarrier = .mutbytes → (frame i).mode = .write)
     (loans : ∀ i j a b, i ≠ j → d.args[i]? = some a → d.args[j]? = some b →
       a.ty.isByteView = true → b.ty.isByteView = true → (frame i).loan.compatible (frame j).loan)
     (apart : separateArgs d src dst = true)
@@ -111,9 +111,7 @@ theorem separateArgs_subspans (d : Proc) (frame : Nat → View) {s t : Span}
       simp [separateArgs, ha, hb] at apart
       obtain ⟨⟨ne, read⟩, write⟩ := apart
       have view : b.ty.isByteView = true := by rw [←Ty.carrier_isByteView,write]; rfl
-      have mode := typed dst b hb view
-      have exclusive : (frame dst).mode = .write := by
-        cases h : (frame dst).mode <;> simp_all [byteTy]
+      have exclusive := typed dst b hb write
       have pair := loans src dst a b ne ha hb read view
       exact Span.disjoint_subspans (pair.resolve_right (by simp [View.loan, exclusive])) hs ht
 

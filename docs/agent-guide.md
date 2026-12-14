@@ -421,7 +421,7 @@ Select `Option` and its helpers from `std.option`. `option_ref(&opt)?` lends the
 
 ## 6. Parse and write bytes
 
-Borrow `bytes` or write through `edit dst:mutbytes`. `"\u{ff}"` is UTF-8 (C3 BF) and `b"\xff"` is one byte (FF). `.len` counts bytes without a terminator. Compare whole views with `==` or `!=`. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
+Use `bytes` or `view<u8>` interchangeably as shared call inputs. `mutbytes` and `mutview<u8>` also allow `edit`. `"\u{ff}"` encodes UTF-8 C3 BF, `b"\xff"` FF. `.len` excludes terminators. Compare with `==` or `!=`. On `bytes`, `src[i]` reads a word and `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask to truncate.
 
 ### Separate validation from commitment
 
@@ -460,7 +460,7 @@ pub fn example(): word
   return checksum(buf[..used])?
 ```
 
-Reads and windows check bounds. `field` advances last, so refusal preserves `pos`. `checksum` rejects truncation or trailing bytes, yields 0 for `hex:0000` and 154 for encoded “OK”. `encode` checks width and extent before writing. Keep buffers disjoint.
+`field` advances `pos` last. `checksum` rejects truncation and trailing bytes. `hex:0000` yields 0, encoded “OK” 154. `encode` checks both lengths before writing. Keep buffers disjoint.
 
 ### Return a window, preserve its origin
 

@@ -24,7 +24,8 @@ theorem actual_read (app : Application g d [] xs ws) (atArg : xs[j]? = some i) (
   simp only [List.zip_nil_right,Ty.subst_empty] at kind
   obtain eq | view := kind
   · rw [eq]
-  obtain ⟨_ | _,a,b⟩ | ⟨_,a,b⟩ := Ty.sharedView_cases view <;> rw [a,b] <;> rfl
+  have bare (t : Ty) (ok : t.isWindow) : readType t = false := by cases t <;> first | rfl | contradiction
+  rw [bare _ (Ty.lends_windows view).1,bare _ (Ty.lends_windows view).2]
 
 theorem unwindowed (app : Application g d [] xs ws) (atArg : xs[j]? = some i)
     (formal : d.args[j]? = some dst) (kind : dst.ty.isWindow = false)

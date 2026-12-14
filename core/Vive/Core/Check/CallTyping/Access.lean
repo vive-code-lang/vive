@@ -1,37 +1,37 @@
 import Vive.Core.Check.CallAccess
 
-/-! A shared reborrow retains the carrier and layout of its exclusive view.
-    A byte projection needs a byte parent, and a region lender needs a window. -/
+/-! Compatible call views preserve descriptor units and cannot
+    strengthen the access granted by the caller. -/
 namespace Vive.Core
 
-theorem Ty.sharedView_cases (h : Ty.sharedView? actual = some formal) :
-    (∃ fmt, actual = Ty.bytesOf true fmt ∧ formal = Ty.bytesOf false fmt) ∨
-    ∃ t, actual = .view true t ∧ formal = .view false t := by
-  unfold Ty.sharedView? at h
-  split at h
-  · exact .inl ⟨none, rfl, (Option.some.inj h).symm⟩
-  · exact .inl ⟨some _, rfl, (Option.some.inj h).symm⟩
-  · exact .inr ⟨_, rfl, (Option.some.inj h).symm⟩
-  · cases h
-
 theorem Ty.acceptsCallArg_iff (formal actual : Ty) :
-    formal.acceptsCallArg actual = true ↔ actual = formal ∨ actual.sharedView? = some formal := by
-  unfold Ty.acceptsCallArg Ty.reborrowsAs
-  cases actual.sharedView? <;> simp
+    formal.acceptsCallArg actual = true ↔ actual = formal ∨ actual.lendsView formal := by
+  simp [Ty.acceptsCallArg]
 
-theorem Ty.byteView_actual (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg dst t) : t.isByteView := by
-  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | shared
-  · exact parent
-  rcases Ty.sharedView_cases shared with ⟨fmt,rfl,_⟩ | ⟨_,_,rfl⟩
-  · cases fmt <;> rfl
-  · contradiction
+theorem Ty.window_view (h : Ty.isWindow t) : t.isView := by cases t <;> first | rfl | contradiction
+theorem Ty.window_loan (h : Ty.isWindow t) : t.isLoan := by cases t <;> first | rfl | contradiction
+theorem Ty.window_borrowed (h : Ty.isWindow t) : t.isBorrowed := by cases t <;> first | rfl | contradiction
+
+private theorem Ty.octet_window (h : Ty.isOctetView t) : t.isWindow := by
+  unfold isOctetView at h
+  split at h <;> first | contradiction | rfl
+
+theorem Ty.lends_windows (h : Ty.lendsView actual formal) : actual.isWindow ∧ formal.isWindow := by
+  have same := (Bool.and_eq_true_iff.mp h).1
+  unfold sameViewLayout at same
+  split at same <;> try exact ⟨rfl,rfl⟩
+  obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp same
+  exact ⟨octet_window x,octet_window y⟩
 
 theorem Ty.window_actual (parent : Ty.isWindow dst) (ok : Ty.acceptsCallArg dst t) : t.isWindow := by
-  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | shared
+  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | lent
   · exact parent
-  rcases Ty.sharedView_cases shared with ⟨fmt,rfl,_⟩ | ⟨_,rfl,_⟩
-  · cases fmt <;> rfl
-  · rfl
+  exact (Ty.lends_windows lent).1
+
+theorem Ty.window_writer (ok : Ty.acceptsCallArg dst t) (write : dst.isExclusiveView) : t.isExclusiveView := by
+  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | lent
+  · exact write
+  simpa [write] using (Bool.and_eq_true_iff.mp lent).2
 
 theorem Ty.byteWindow_parent (ok : Ty.acceptsByteWindow dst t) : t.isByteView :=
   (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1

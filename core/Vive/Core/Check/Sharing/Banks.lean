@@ -49,9 +49,7 @@ theorem Typing.Application.formal_view (app : Application g q ts args ws)
   rcases (paired _ fit).1 with agree | borrow
   · change g.ty slot = t at agree
     exact agree ▸ ty
-  rcases Ty.sharedView_cases borrow with ⟨fmt,_,eq⟩ | ⟨elem,_,eq⟩
-  · rw [show t = Ty.bytesOf false fmt from eq]; cases fmt <;> rfl
-  rw [show t = .view false elem from eq]; rfl
+  exact Ty.window_view (Ty.lends_windows borrow).2
 
 namespace BankEffects
 open Typing

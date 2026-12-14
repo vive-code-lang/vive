@@ -219,7 +219,7 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
       ownedBrand q.origin actual ∧ ownedBrand q.origin formal)) ∧
     (!formal.live ∧ actual.ty.isWindow → actual.ty = formal.ty.subst (q.params.zip ts))) ∧
   (∀ w ∈ windows, Projectable q w) ∧
-  (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot).sharedView? = some a.formal) ∧
+  (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot).lendsView a.formal) ∧
     (a.window.isSome → a.formal.isWindow)) ∧
   (actuals q ts args windows).Pairwise (fun a b => a.compatible b)
 

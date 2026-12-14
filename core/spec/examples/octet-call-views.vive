@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn first<T>(src:view<T>):T
+  return src[0]?
+
+fn advance(src:bytes, edit dst:mutview<u8>)
+  x := first(src)?
+  dst[0] = u8(word(x) +% 1)
+
+fn fill_next(edit data:mutview<u8>)
+  advance(data[..1], edit data[1..])?
+
+fn copy_terminated(src:view<u8>, edit dst:mutbytes)
+  dst[0] = word(src[0])
+  dst[1] = 0
+
+pub fn main():word
+  data:u8[3] := [7 1 0]
+  fill_next(edit data)?
+  if try invoke copy_terminated(data[1,1], edit data[2,1])
+    fail
+  return word(data[2])
