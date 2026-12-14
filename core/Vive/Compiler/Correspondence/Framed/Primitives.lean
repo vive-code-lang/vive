@@ -37,9 +37,10 @@ def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (args : List 
       evidence := evidence.push (f, ty)
   let callee := (c.calls.inferStorage callee evidence).toOption.getD callee
   let named := (formals.map (·.name)).zip args
+  let typeOf := callee.frame.withTypes id
   for (f, key) in (callee.frame.formals.drop skip).zip args do
     if !f.live && key != "_" && (← needsPlace key) then
-      let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
+      let spelling := (typeOf f).getD "word"
       let names := (← get).scope.names
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
       let dst ← introduce key place.ty

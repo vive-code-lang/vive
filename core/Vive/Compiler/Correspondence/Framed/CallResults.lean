@@ -68,12 +68,12 @@ def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs :
     (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
   let callee ← instanceFor sig inputs (outs.getD []) expected hints
   let calls := (← read).calls
-  let storage := fun (f : Source.Formal) =>
-    calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word")
-      (fun n => (inputs.lookup n).getD n)
+  let typeOf := callee.frame.withTypes id
+  let storage := fun f => calls.resultPlace ((typeOf f).getD "word") fun n => (inputs.lookup n).getD n
   let destinations ← outs.mapM fun places => do
-    unless places.length = callee.successResults.length do throw "result binding arity"
-    (callee.successResults.zip places).mapM fun (f, d) => do
+    let success := callee.results true (some typeOf)
+    unless places.length = success.length do throw "result binding arity"
+    (success.zip places).mapM fun (f, d) => do
       let ty := (storage f).ty
       let dst ← d.allocate ty
       if physical && (d matches .binding _ true) && (← get).scope.inner then beginResult site dst ty

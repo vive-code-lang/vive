@@ -131,7 +131,8 @@ For the physical slot's type, the
 [signature reader](../Vive/Source/Signature/ResultTypes.lean) gives an
 explicit input type precedence. For a bare slot it looks for the first
 non-vacant type annotation on that name, searching `ok` before `err`.
-Layout inference, header checking and assignments use this rule. Physical
+Layout inference, header checking, assignments and call destinations use
+this rule. The independent frame reader uses it for declared ports too. Physical
 call results and signature display use it for bare live exit names. A
 written storage type keeps its spelling and inherits any required loan
 origin. For logical results the display also infers loan origins.

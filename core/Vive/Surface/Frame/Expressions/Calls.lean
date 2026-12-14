@@ -564,7 +564,8 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let mut names := places
   let callee ← inferResultStorage residents t callee names dests expected
   let formals := callee.frame.formals
-  let success := callee.successResults
+  let typeOf := callee.frame.withTypes id
+  let success := callee.results true (some typeOf)
   if test?.isSome then
     for owner in owners do
       if !owner.retained && success.any (·.name == owner.formal) then
@@ -573,7 +574,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let mut bound : Std.HashMap String String := {}
   let calls := (← get).calls
   let storage := fun (f : Source.Formal) =>
-    inline (calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word") fun n => names.getD n n)
+    inline (calls.resultPlace ((typeOf f).getD "word") fun n => names.getD n n)
   if let some ds := dests then
     unless ds.size == success.length do
       problem t s!"{t.tagName} returns {success.length} results but the caller binds {ds.size}"

@@ -137,7 +137,7 @@ def Source.ports (s : Source) : Result (List Port) := do
     f.byValue || (e.inheritEntry && f.live) || e.fields.any fun field =>
       (field.splitOn ":").head? == some f.name && !(field.endsWith ":vacant")
   let decl := {s with inst := []}
-  let args ← formals.mapM fun f => decl.slot f.name ((f.type <|> sig.resultType f.name).getD "word") f.live
+  let args ← sig.withTypes fun typeOf => formals.mapM fun f => decl.slot f.name ((typeOf f).getD "word") f.live
   let args := Frontend.Header.resultOrigins sig args
   let sub := s.params.zip s.inst
   return formals.zipWith (fun f a =>

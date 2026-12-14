@@ -232,9 +232,10 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
   -- An interface receiver fixes associated types in the resolved scope.
   let scope : Core.TypeScope ← if c.frame.member.isSome then aliases.elim (pure {}) (·.get) else pure {}
   let deferred := if c.frame.member.isNone then aliases else none
+  let typeOf := c.frame.withTypes id
   let mut bindings := []
   for (formal,actual) in evidence do
-    let some declared := formal.type <|> c.frame.resultType formal.name | continue
+    let some declared := typeOf formal | continue
     let .ok f := if c.typeParams.contains declared then .ok (.var declared)
       else scope.resolve c.typeParams (unanchored declared) | continue
     let .ok a := scope.resolve params (unanchored actual) | continue

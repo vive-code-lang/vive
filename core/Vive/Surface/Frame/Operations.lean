@@ -24,9 +24,9 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     (actuals : List String) (store : Option (HandlerKind × String)) : Compile (Callable × List Source.Formal) := do
   if c.typeParams.isEmpty then return (c,formals)
   let args := formals.zip actuals
-  let needed ← args.anyM fun (f,n) => do
+  let needed ← c.frame.withTypes fun typeOf => args.anyM fun (f,n) => do
     unless ← needsDeclaration f n do return false
-    let ty := (f.type <|> c.frame.resultType f.name).getD "word"
+    let ty := (typeOf f).getD "word"
     return needsTypeArgument c.typeParams (unanchored ty)
   unless needed do return (c,formals)
   let mut evidence ← (← get).calls.handlerEvidence c store nameType
@@ -41,13 +41,12 @@ private def originIndex (row : List (Source.Formal × String)) : Thunk (Std.Hash
 
 /-- Use the instantiated layout for a named result on either edge. -/
 def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.Formal)
-    (actuals : List String) (declared : Array Token := #[]) : Compile Unit := do
+    (actuals : List String) (declared : Array Token := #[]) : Compile Unit := c.frame.withTypes fun typeOf => do
   let row := formals.zip actuals
   let operands := originIndex row
   for (f,n) in row do
     if ← needsDeclaration f n then
-      let spelling := f.type <|> c.frame.resultType f.name
-      let ty := spelling.getD "word"
+      let ty := (typeOf f).getD "word"
       let ty ← if needsTypeArgument c.typeParams (unanchored ty) then
         ((← get).placeTypes.named? n).elim
           (problem start s!"declare '{n}' or supply the call's type arguments") pure
