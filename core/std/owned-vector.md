@@ -486,6 +486,15 @@ word, so its proof is absent. `swap_owners` checks both indices.
 It has no proof that the swap succeeded. Disposing of a vector releases
 both its backing and any resources owned by the live residents.
 
+The [offer proof](../Vive/Core/Reference/Library/Collection/Dense/Insert/Indexed.lean)
+also tracks what happens to the incoming item. In `put_owner`, success
+moves it into the vector and returns `Stored(0)`. If the index exceeds
+the length or the reservation refuses, the original owner moves into
+`Rejected`. The offer slot is vacant in both cases. `try_owner` uses
+the same replies and refuses a full vector without allocating. In `offer_pair`,
+`val x` keeps the original pair and supplies a copy. The caller returns
+`(0, 0)` on success and `(1, 0)` on refusal.
+
 For length at most capacity, both below $2^{64}$, the
 [reserved insertion model](../Vive/Core/Reference/Library/Collection/Dense/Insert/Model.lean)
 specifies the exact resulting sequence and tracks the offered item on both

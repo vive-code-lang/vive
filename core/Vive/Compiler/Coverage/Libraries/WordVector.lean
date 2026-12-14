@@ -103,18 +103,27 @@ private def vectorInit (p : Checked) (proc : CheckedProc) : Option Value := do
     ["One word capacity and a fresh result slot"]
   return operation "S-LIBRARY-023" "vector.init" (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
 
-private def vectorInsertClaim : WordVector.Insert.Operation → String × String
-  | .push => ("S-LIBRARY-023","Appends the item on success. Refused growth preserves the original owner")
-  | .insert => ("S-LIBRARY-028","Places the item at the index and shifts the suffix in order. An invalid index refuses before allocation, and refused growth preserves the original owner")
+private def vectorInsertClaim (q : WordVector.Insert.Operation) : String × String :=
+  let (rule,success) := if q.indexed then
+      ("S-LIBRARY-028","Places the item at the index and shifts the suffix in order. An invalid index refuses before allocation.")
+    else ("S-LIBRARY-023","Appends the item on success.")
+  let space := if q.grow then " Refused growth preserves the original owner"
+    else " Refuses a full vector. Capacity and memory stay unchanged"
+  (rule,success ++ space)
 
 private def vectorInsert (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Insert.Operation.all do
     if let some d := WordVector.Insert.certify? p proc q then
       let (rule,meaning) := vectorInsertClaim q
+      let reply := if d.form.transfer then
+          "Consumes the offer. Tag 0 carries zero on success. Tag 1 carries the original resident on refusal"
+        else "Retains the offered item and returns (0, 0) on success or (1, 0) on refusal"
       let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
-        "Vive.Core.Reference.Library.WordVector.Insert.Operation.added"]
-        [meaning,"Returns the exact final owner and allocator state, preserving all scalar arguments"] vectorAssumptions
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per shifted word"
+        "Vive.Core.Reference.Library.WordVector.Insert.Operation.added",
+        "Vive.Core.Reference.Library.WordVector.Insert.Operation.refused"]
+        [meaning,reply,"Preserves any index and returns the exact final owner and allocation state"]
+        (vectorInputs d.form.words)
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per shifted {elementName d.form.words}"
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
@@ -175,7 +184,7 @@ def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.buf e)) => vectorMetadata p proc <|> (if e == .word then vectorRead p proc else none)
   | some (Ty.buf .word) => vectorEdit true p proc <|> vectorCapacity true p proc <|> vectorInsert p proc <|> vectorErase true p proc <|> vectorTransfer true p proc <|> vectorResize p proc <|> vectorDedup p proc
-  | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc <|> vectorErase false p proc <|> vectorEdit false p proc
+  | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc <|> vectorErase false p proc <|> vectorEdit false p proc <|> vectorInsert p proc
   | some Ty.word => vectorInit p proc
   | _ => none
 

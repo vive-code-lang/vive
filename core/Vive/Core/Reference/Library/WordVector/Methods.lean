@@ -79,14 +79,6 @@ def trim :=
     "Retains the prefix and releases the excess in order from front to back" "Always succeeds"
     "Retains capacity and the length input" "removed residents"
     Library.Compaction.Truncate.Request.spec Library.Compaction.Truncate.certify?) {width:=2,total:=true} (fun _ => rfl)
-private def arguments (indexed : Bool) : Forward :=
-  if indexed then {width:=3,copies:=[1]} else {width:=2}
-
-omit [DecidableEq Instr] in
-private theorem reservedFit (b : Bool) (r : Collection.Dense.Insert.Request) :
-    (arguments b).fits (Collection.Dense.Insert.spec b r) := by
-  cases b <;> simp only [Collection.Dense.Insert.spec,↓reduceIte,Bool.false_eq_true] <;> split <;> rfl
-
 def offer (indexed reserved : Bool) :=
   let input := "A vector with length ≤ capacity < 2^64 and an offered item"
   let success := if indexed then "Inserts the offer at the given boundary and shifts the suffix right"
@@ -97,13 +89,14 @@ def offer (indexed reserved : Bool) :=
     rule "Vive.Core.Reference.Library.Collection.Dense.Insert.spec" input success
       (invalid ++ "Refuses a full vector") (frame ++ "Capacity and memory stay unchanged.") "shifted residents"
       (Library.Collection.Dense.Insert.spec indexed)
-      ((arguments indexed).inspect? (reservedFit indexed) (Library.Collection.Dense.Insert.reserved? indexed))
+      (fun p q => (Library.Collection.Dense.Insert.reserved? indexed p q).orElse
+        (fun _ => Library.Collection.Dense.Insert.offer? false indexed p q))
   else
     rule "Vive.Core.Reference.Library.Collection.Dense.Insert.ordinary" input success
       (invalid ++ "Refuses unrepresentable growth or denied allocation")
       (frame ++ "Tracks capacity and memory across geometric growth.") "shifted residents"
       (Library.Collection.Dense.Insert.ordinary indexed)
-      (Library.Collection.Dense.Insert.ordinary? indexed)
+      (Library.Collection.Dense.Insert.offer? true indexed)
 open Library.Collection.Dense.Batch in
 def extend :=
   Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.extend"

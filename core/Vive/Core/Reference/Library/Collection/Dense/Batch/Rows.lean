@@ -96,7 +96,7 @@ theorem Pushes.executes (h : Pushes p q) (r : Request) : r.pushSlice.runs p q h.
 def pushSlice? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation Request.pushSlice p q) := do
   let copy ← Worker.find? p q 1 (Cloning.Repeat.read? p)
-  let push ← Worker.find? p q 2 (Insert.ordinary? false p)
+  let push ← Worker.find? p q 2 (Insert.offer? true false p)
   let b ← body? q (code copy.name push.name) 2
   let h : Pushes p q := ⟨copy,push,b.down⟩
   return ⟨⟨h.fixed,0⟩,fun r => by simpa [Adapter.Cost.bound] using h.executes r⟩

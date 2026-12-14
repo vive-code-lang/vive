@@ -146,6 +146,22 @@ pub fn hide_word(edit rows:v.Vector<word>, at item:word) -> rc value:word
   if try invoke v.replace(rows,at,item,old) return 0,item
   return 1,0
 
+pub variant Offer = Stored code:word | Rejected item:owner
+pub fn put_owner(edit xs, at:word, take x:owner) -> result:Offer
+  if at > xs.len return Rejected(move x)
+  if try v.insert(edit xs,at,move x) return Stored(0)
+  return Rejected(move x)
+pub fn try_owner(edit xs, take x:owner) -> result:Offer
+  if xs.len == xs.capacity return Rejected(move x)
+  if try v.push_reserved(edit xs,move x) return Stored(0)
+  return Rejected(move x)
+pub fn wrong_status(edit xs, take x:owner) -> result:Offer
+  if try v.push(edit xs,move x) return Stored(1)
+  return Rejected(move x)
+pub fn offer_pair(edit rows:v.Vector<Pair>, val x:Pair) -> tag code:word
+  if try v.push(edit rows,move x) return 0,0
+  return 1,0
+
 pub fn inspect_owner(xs:&v.Vector<owner>, i:word) -> item:&owner
   if xs.len <= i fail
   return v.get(xs,i)?
