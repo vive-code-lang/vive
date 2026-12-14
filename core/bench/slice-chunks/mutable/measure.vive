@@ -4,231 +4,95 @@ import std.slice_chunks_mut (SliceChunksExactMut, SliceChunksMut, slice_chunks_e
 extern c proc meter = rotation_meter in active:word ok = err =
 pub opaque record Counter visits:word
 
-proc reverse_words(child:mutslice<word>, state:Counter) ok = err =
-  locals visits:word
+places: word
+signature edit: child:mutslice<word> state:Counter
+arithmetic wrapping
+
+fn reverse_words child state
   slice.reverse child ?
-  unpack state visits
-  add visits visits 1
-  pack state visits
-  return ok
-end
+  state.visits++
 bind visit_mut_chunk<Counter,word> reverse_words
 
-proc reverse_pair(first:mutslice<word>, second:mutslice<word>, state:Counter) ok = err =
-  call reverse_words first state ?
-  call reverse_words second state ?
-  return ok
-end
+fn reverse_pair edit first second:mutslice<word>, state
+  invoke reverse_words first state ?
+  invoke reverse_words second state ?
 bind visit_mut_chunk_pair<Counter,word> reverse_pair
 
-proc measure_edge(prefix:mutslice<word>, child:mutslice<word>, width:word, kind:word, state:Counter) ok = err =
-  eq kind 4 -> first check_last
-first:
-  call slice_first_chunk_mut child width state ?
-  return ok
-check_last:
-  eq kind 5 -> last check_pair
-last:
-  call slice_last_chunk_mut child width state ?
-  return ok
-check_pair:
-  eq kind 6 -> first_pair last_pair
-first_pair:
-  call slice_split_first_chunk_mut child width state ?
-  return ok
-last_pair:
-  call slice_split_last_chunk_mut child width state ?
-  return ok
-end
+fn measure_edge edit prefix:mutslice<word>, child width kind state
+  if kind == 4 then invoke slice_first_chunk_mut .. ?
+  else if kind == 5 then invoke slice_last_chunk_mut .. ?
+  else if kind == 6 then invoke slice_split_first_chunk_mut .. ?
+  else invoke slice_split_last_chunk_mut .. ?
 
-proc read_words(view:slice<word>, state:Counter) ok = err =
-  locals n:word i:word item:ref<word> value:word sum:word
-  slice.len n view
-  set i 0
-  unpack state sum
-loop:
-  lt i n else done
-  slice.get item view i else refused
-  ref.word value item
-  drop item
-  mul sum sum 33
-  add sum sum value
-  add i i 1
-  jump loop
-done:
-  pack state sum
-  return ok
-refused:
-  pack state sum
-  return err
-end
+fn read_words view:word[], state
+  with edit state as sum
+    for value in &view
+      sum = sum * 33 + word(value)
 
-proc indexed_shared(data:slice<word>, width:word, reverse:word, state:Counter) ok = err =
-  locals rows:SliceChunkRows<word>@data rest:slice<word> row:slice<word> count:word index:word
-  eq reverse 0 -> forward backward
-forward:
-  call slice_as_chunks data width rows rest -> select refused
-backward:
-  call slice_as_rchunks data width rest rows -> select refused
-select:
-  call slice_chunk_rows_len data rows count else held
-  shr index count 1
-  call slice_chunk_row data rows index row else remainder
-  call read_words row state else row_held
-  drop row
-remainder:
-  call read_words rest state else held
-  drop rest
-  drop rows
-  return ok
-row_held:
-  drop row
-held:
-  drop rest
-  drop rows
-refused:
-  return err
-end
+fn indexed_shared data:word[], width reverse state
+  let rows:SliceChunkRows<word>@data, rest:word[]
+  if reverse == 0 then rows, rest = slice_as_chunks(data, width)?
+  else rest, rows = slice_as_rchunks(data, width)?
+  using rows
+  using rest
+  index := slice_chunk_rows_len(data, rows)? >> 1
+  if try invoke slice_chunk_row(data, rows, index, row)
+    using row
+    invoke read_words row state ?
+  invoke read_words rest state ?
 
-proc indexed_mut(rows:mutslice<word>, rest:mutslice<word>, shape:ChunkRowShape, state:Counter) ok = err =
-  locals meta:ref<ChunkRowShape> count:word index:word
-  ref.local meta shape
-  call chunk_row_count meta count else held
-  eq count 0 -> remainder selected
-selected:
-  shr index count 1
-  call slice_mut_chunk_row<Counter,word> rows meta index state else held
-remainder:
-  drop meta
-  call reverse_words rest state ?
-  return ok
-held:
-  drop meta
-  return err
-end
+fn indexed_mut edit rows rest:mutslice<word> edit shape:ChunkRowShape, state
+  using meta := &shape
+    count := chunk_row_count(meta)?
+    if count != 0 then slice_mut_chunk_row(edit rows, meta, count >> 1, edit state)?
+  invoke reverse_words rest state ?
 bind visit_mut_chunk_rows<Counter,word> indexed_mut
 
-proc indexed_child(prefix:mutslice<word>, child:mutslice<word>, reverse:word, width:word, state:Counter) ok = err =
-  eq reverse 0 -> forward backward
-forward:
-  call slice_as_chunks_mut child width state ?
-  return ok
-backward:
-  call slice_as_rchunks_mut child width state ?
-  return ok
-end
+fn indexed_child child reverse width state
+  if reverse == 0 then invoke slice_as_chunks_mut .. ?
+  else invoke slice_as_rchunks_mut .. ?
 
-proc walk_variable(data:buffer<word>, width:word, reverse:word, alternate:word, state:Counter) ok = err =
-  locals iter:SliceChunksMut<word> back:word
-  eq reverse 0 -> forward reversed
-forward:
-  call slice_chunks_mut<word> data width iter -> started refused
-reversed:
-  call slice_rchunks_mut<word> data width iter -> started refused
-started:
-  set back 0
-loop:
-  eq back 0 -> next prev
-next:
-  call slice_chunks_mut_next<Counter,word> iter state -> advanced finish
-prev:
-  call slice_chunks_mut_next_back<Counter,word> iter state -> advanced finish
-advanced:
-  xor back back alternate
-  jump loop
-finish:
-  call slice_chunks_mut_close<word> iter data -> done finish
-done:
-  return ok
-refused:
-  return err
-end
+family Walk name Cursor front rear exact
+  fn name edit data:buffer<word>, width reverse alternate state
+    let iter:Cursor<word>
+    if reverse == 0 then invoke front data width iter ?
+    else invoke rear data width iter ?
+    back := 0
+    while true
+      if back == 0
+        if !try invoke {front}_next iter state break
+      else
+        if !try invoke {front}_next_back iter state break
+      back ^= alternate
+    static if exact
+      invoke slice_chunks_exact_mut_remainder iter state data ?
+    static else
+      retry
+        invoke {front}_close iter data or retry
 
-proc walk_fixed(data:buffer<word>, width:word, reverse:word, alternate:word, state:Counter) ok = err =
-  locals iter:SliceChunksExactMut<word> back:word
-  eq reverse 0 -> forward reversed
-forward:
-  call slice_chunks_exact_mut<word> data width iter -> started refused
-reversed:
-  call slice_rchunks_exact_mut<word> data width iter -> started refused
-started:
-  set back 0
-loop:
-  eq back 0 -> next prev
-next:
-  call slice_chunks_exact_mut_next<Counter,word> iter state -> advanced finish
-prev:
-  call slice_chunks_exact_mut_next_back<Counter,word> iter state -> advanced finish
-advanced:
-  xor back back alternate
-  jump loop
-finish:
-  call slice_chunks_exact_mut_remainder<Counter,word> iter state data -> done refused
-done:
-  return ok
-refused:
-  return err
-end
+instantiate Walk walk_variable SliceChunksMut slice_chunks_mut slice_rchunks_mut false
+instantiate Walk walk_fixed SliceChunksExactMut slice_chunks_exact_mut slice_rchunks_exact_mut true
 
-pub proc chunk_words(n:word, width:word, kind:word, alternate:word, result?:word) ok = result err =
-  locals data:buffer<word> i:word item:word visits:word reverse:word state:Counter digest:word view:slice<word>
-  buffer.init data n ?
-  set i 0
-fill:
-  lt i n else start
-  mul item i 5
-  add item item 11
-  buffer.put data item else failed
-  add i i 1
-  jump fill
-start:
-  set visits 0
-  pack state visits
-  and reverse kind 1
-  call meter 1 else held
-  lt kind 8 -> earlier row_kind
-row_kind:
-  lt kind 10 -> indexed_read indexed_write
-indexed_read:
-  slice.open view data 0 n else stopped
-  call indexed_shared view width reverse state else read_failed
-  drop view
-  jump complete
-read_failed:
-  drop view
-  jump stopped
-indexed_write:
-  split.call indexed_child data 0 reverse width state -> complete stopped
-earlier:
-  lt kind 4 -> chunks edge
-edge:
-  split.call measure_edge data 0 width kind state -> complete stopped
-chunks:
-  lt kind 2 -> short exact
-short:
-  call walk_variable data width reverse alternate state -> complete stopped
-exact:
-  call walk_fixed data width reverse alternate state -> complete stopped
-stopped:
-  call meter 0 -> held held
-complete:
-  call meter 0 else held
-  unpack state visits
-  set digest visits
-drain:
-  buffer.take data item -> fold done
-fold:
-  mul digest digest 33
-  add digest digest item
-  drop item
-  jump drain
-done:
-  set result digest
-  drop data
-  return ok
-held:
-  drop state
-failed:
-  drop data
-  return err
-end
+pub fn chunk_words n width kind alternate -> result
+  using data := buffer.init<word>(n)?
+  for i in ..n
+    buffer.put(data, i * 5 + 11)?
+  using state := Counter(0)
+  reverse := kind & 1
+  # Measure the walk, excluding buffer setup and the final digest.
+  invoke meter 1 ?
+  scope
+    on fail invoke meter(0) either
+    if kind >= 8
+      if kind < 10
+        using view:word[] := data[0,n]
+        invoke indexed_shared view width reverse state ?
+      else indexed_child(edit data[..], reverse, width, edit state)?
+    else if kind >= 4 then split.call measure_edge data 0 width kind state ?
+    else if kind < 2 then invoke walk_variable .. ?
+    else invoke walk_fixed .. ?
+  invoke meter 0 ?
+  digest := state.visits
+  repeat data.len
+    digest = digest * 33 + buffer.take(data)?
+  return digest
