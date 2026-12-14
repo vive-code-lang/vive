@@ -13,29 +13,6 @@ def erase (t : Table) (k : Key) : Table :=
   let s := t.search k
   if s.get.isSome then (WordMap.Remove.erased t s.cursor).table else t
 
-theorem Valid.full (v : t.Valid) : WordMap.Table.Valid t :=
-  ⟨v.layout,v.load,fun i j a _ _ h g => v.unique i j _ _ h g (show a.same a from decide_eq_true rfl),v.reachable⟩
-
-private theorem hits (v : t.Valid) : (t.search k).get=some x ↔ x∈t.entries ∧ x.key.same k := by
-  constructor
-  · intro h
-    exact ⟨List.mem_of_find?_eq_some h,List.find?_some (p:=(t.search k).accepts) h⟩
-  · rintro ⟨mem,yes⟩
-    cases got : (t.search k).get with
-    | none =>
-      have no := List.find?_eq_none.mp got x mem
-      exact (no yes).elim
-    | some y =>
-      have other : (t.search k).accepts y := List.find?_some got
-      obtain ⟨i,h⟩ := (t.member x).mp mem
-      have g := (v.search k).terminal.trans got
-      have e := v.unique _ _ _ _ h g (Key.same_of_match yes other)
-      rw [e] at h
-      exact g.symm.trans h
-
-theorem Valid.hit (v : t.Valid) (h : (t.search k).get=some x) :
-    t.at? (t.search k).cursor=some x := (v.search k).terminal.trans h
-
 theorem Valid.survivors (v : t.Valid) (h : (t.search k).get=some x) (y : Pair) :
     y∈(t.erase k).entries ↔ y∈t.entries ∧ y.key≠x.key := by
   have i := v.hit h
@@ -53,13 +30,7 @@ theorem Valid.erased (v : t.Valid) (k : Key) : (t.erase k).Valid := by
   | some x =>
     have w : WordMap.Table.Valid (t.erase k) := by
       simpa [erase,h] using (WordMap.Remove.corrected v.full (v.hit h)).valid
-    refine ⟨w.layout,w.load,?_,w.reachable⟩
-    intro i j a b f g same
-    obtain ⟨p,f'⟩ := (t.member a).mp ((v.survivors h a).mp (((t.erase k).member a).mpr ⟨i,f⟩)).1
-    obtain ⟨q,g'⟩ := (t.member b).mp ((v.survivors h b).mp (((t.erase k).member b).mpr ⟨j,g⟩)).1
-    rw [v.unique p q a b f' g' same] at f'
-    cases f'.symm.trans g'
-    exact w.unique i j _ _ _ f g
+    exact v.inherited w (fun y mem => ((v.survivors h y).mp mem).1)
 
 theorem Valid.size (v : t.Valid) (k : Key) :
     (t.erase k).width=t.width ∧ (t.erase k).len + (if (t.search k).get.isSome then 1 else 0)=t.len := by

@@ -8,9 +8,9 @@ import Vive.Core.Reference.Library.WordMap.Scan
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Table
-variable {t u : Table} {x : Pair}
+variable {t u : Table K} {x : Pair K}
 
-private theorem list_cons (l : List (Option Pair)) (i : Nat)
+private theorem list_cons (l : List (Option (Pair K))) (i : Nat)
     (hit : l[i]? = some (some x)) (before : ∀ j < i, l[j]?.join = none) :
     l.filterMap id = x :: (l.set i none).filterMap id := by
   induction l generalizing i with
@@ -32,19 +32,21 @@ theorem entries_head (e : t.EmptyBefore i) (atSlot : t.at? i = some x) :
     intro j h; rw [Array.getElem?_toList]; exact e j h
   simpa [entries,put,Array.set!_eq_setIfInBounds] using list_cons _ _ hit before
 
-def transfer (t u : Table) := t.entries.foldl Table.add u
+variable [KeyForm K] [DecidableEq K]
 
-theorem transfer_next (e : t.EmptyBefore i) (atSlot : t.at? i = some x) (u : Table) :
+def transfer (t u : Table K) := t.entries.foldl Table.add u
+
+theorem transfer_next (e : t.EmptyBefore i) (atSlot : t.at? i = some x) (u : Table K) :
     t.transfer u = (t.put i none).transfer (u.add x) := by
   rw [transfer,entries_head e atSlot,List.foldl_cons]; rfl
 
-theorem transfer_done (empty : t.len = 0) (u : Table) : t.transfer u = u := by
+theorem transfer_done (empty : t.len = 0) (u : Table K) : t.transfer u = u := by
   rw [transfer,show t.entries = [] from List.length_eq_zero_iff.mp empty]
   rfl
 
-def contents (t u : Table) (k : UInt64) := t.get k <|> u.get k
+def contents (t u : Table K) (k : K) := t.get k <|> u.get k
 
-structure Moving (t u : Table) : Prop where
+structure Moving (t u : Table K) : Prop where
   unique : t.Unique
   valid : u.Valid
   separate : ∀ k, t.get k ≠ none → u.get k = none
@@ -77,7 +79,7 @@ theorem Moving.resume (h : t.Moving u) (hit : t.at? i = some x) :
   · rw [add_capacity,h.count hit]
     exact h.fits
 
-theorem Moving.preserves (h : t.Moving u) (hit : t.at? i = some x) (k : UInt64) :
+theorem Moving.preserves (h : t.Moving u) (hit : t.at? i = some x) (k : K) :
     (t.put i none).contents (u.add x) k = t.contents u k := by
   simp only [contents,h.unique.removed hit,h.valid.updated (h.space hit)]
   by_cases same : k = x.key
@@ -86,7 +88,7 @@ theorem Moving.preserves (h : t.Moving u) (hit : t.at? i = some x) (k : UInt64) 
     simp
   · simp [same]
 
-structure Combined (t u v : Table) : Prop where
+structure Combined (t u v : Table K) : Prop where
   valid : v.Valid
   width : v.width = u.width
   size : v.len = t.len + u.len
@@ -109,9 +111,9 @@ theorem Moving.correct (h : t.Moving u) : Combined t u (t.transfer u) := by
     exact ⟨result.valid,result.width.trans (add_width ..),result.size.trans (h.count hit),
       fun k => (result.all k).trans (h.preserves hit k)⟩
 
-def rebuild (t : Table) (n : Nat) := t.transfer (blank n)
+def rebuild (t : Table K) (n : Nat) := t.transfer (blank n K)
 
-theorem prepare (q : t.Unique) (layout : Layout n) (enough : t.len ≤ room n) : t.Moving (blank n) :=
+theorem prepare (q : t.Unique) (layout : Layout n) (enough : t.len ≤ room n) : t.Moving (blank n K) :=
   ⟨q,blank_valid layout,by simp,by simpa [capacity]⟩
 
 theorem rebuilt (unique : t.Unique) (layout : Layout n) (enough : t.len ≤ room n) :

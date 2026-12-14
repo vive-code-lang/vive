@@ -500,6 +500,8 @@ def owned_collections():
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),
                            ("copy_word", "map_copy"), ("take_words", "map_into_next"),
                            ("find", "map_get"), ("held", "map_get"), ("pop", "map_remove"),
+                           ("grow_keys", "map_reserve"), ("trim_keys", "map_shrink_to"),
+                           ("fit_keys", "map_shrink_to_fit"),
                            ("remove_pair", "map_remove_entry"), ("remove_count", "map_remove"),
                            ("find_resident", "map_get_key_value"), ("read_count", "map_copy"),
                            ("pop_pair", "map_remove_entry"), ("reserve_values", "map_reserve"),

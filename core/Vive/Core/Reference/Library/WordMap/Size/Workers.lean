@@ -10,23 +10,23 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Size
 
 open Adapter
-variable {q : Operation} {s : Status}
+variable {K : Type} [KeyForm K] [DecidableEq K] {q : Operation} {s : Status}
 
 private def bucketArgs (q : Operation) (s : Status) : Frame := #[.word (base q),.word (need q s)]
 private def bucketOut (q : Operation) (s : Status) : Frame := #[.word (.ref .target),.word (need q s)]
 
-private theorem inputs (x : Sample q s) :
+private theorem inputs (x : Sample q s K) :
     (env x).slots (bucketArgs q s) = Buckets.args x.val.base x.val.need := by
   change #[word ((env x).number (base q)),word ((env x).number (need q s))] = _
   rw [based,needed]; rfl
 
-private theorem outputs (x : Sample q s) :
+private theorem outputs (x : Sample q s K) :
     (env x).slots (bucketOut q s) = Buckets.output x.val.chosen x.val.need := by
   change #[word x.val.target.toUInt64,word ((env x).number (need q s))] = _
   rw [needed]; rfl
 
 private def buckets (enabled : s.active) (w : Buckets.Certificate p proc) :
-    Summary (env (q := q) (s := s)) p (entry env proc (bucketArgs q s)) 0 :=
+    Summary (env (K:=K) (q := q) (s := s)) p (entry env proc (bucketArgs q s)) 0 :=
   ⟨s.moves,bucketOut q s,0,⟨Buckets.cost,0⟩,false,fun x => by
     have on_ := (active x).symm.trans enabled
     have pick : s.moves = x.val.chosen.isSome := by rw [moves x,Request.moves,on_]; rfl
@@ -39,8 +39,8 @@ def mark (updated : Bool) := if updated then Mark.resultMask else Mark.mask
 private def rehashArgs (updated : Bool) : Frame :=
   #[state updated,.word (.ref (mark updated)),.word (.ref .target)]
 
-private def resize (requested : s.moves) (w : Rehash.Certificate p proc) :
-    Summary (env (q := q) (s := s)) p (entry env proc (rehashArgs false)) 0 :=
+private def resize (requested : s.moves) (w : Rehash.Certificate p proc K) :
+    Summary (env (K:=K) (q := q) (s := s)) p (entry env proc (rehashArgs false)) 0 :=
   ⟨s.ok q,rehashArgs true,1,⟨10,1⟩,false,fun x => by
     have chosen := (moves x).symm.trans requested
     obtain ⟨_,layout,fit,eq⟩ := x.val.selected chosen
@@ -54,8 +54,8 @@ private def resize (requested : s.moves) (w : Rehash.Certificate p proc) :
     rw [cost_]
     exact exe,by intro h; contradiction⟩
 
-def worker? [DecidableEq Instr] (p : Checked) (q : Operation) (s : Status) :
-    Summarize (env (q := q) (s := s)) p := fun proc f m => do
+def worker? [Home.Select K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Status) :
+    Summarize (env (K:=K) (q := q) (s := s)) p := fun proc f m => do
   if fresh : m = 0 then
     if choice : s.active then
       if a : f = bucketArgs q s then

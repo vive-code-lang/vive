@@ -50,11 +50,11 @@ end Home
 
 /-- Any uniform step over a nonmatching bucket reaches the probe cursor
     after exactly depth iterations. The caller chooses live temporary slots. -/
-theorem Table.Valid.approach {t : Table} {k : UInt64} {T : Type} {tmp : T} (v : t.Valid) (sz : Nat) (mk : Nat → T → Slots)
+theorem Table.Valid.approach [KeyForm K] [DecidableEq K] {t : Table K} {k : K} {T : Type} {tmp : T} (v : t.Valid) (sz : Nat) (mk : Nat → T → Slots)
     (skip : ∀ fuel i tmp x, t.at? i = some x → x.key ≠ k →
       ∃ nextTmp, run p policy q m (fuel+sz) site (mk i tmp) =
         run p policy q m fuel site (mk (next t.width i) nextTmp)) :
-    ∃ last, run p policy q m (fuel+sz*t.depth k) site (mk (home t.width k) tmp) =
+    ∃ last, run p policy q m (fuel+sz*t.depth k) site (mk (KeyForm.home t.width k) tmp) =
       run p policy q m fuel site (mk (t.cursor k) last) := by
   have walk (j left : Nat) (reach : j+left = t.depth k) (tmp : T) :
       ∃ last, run p policy q m (fuel+sz*left) site (mk (t.pos k j) tmp) =

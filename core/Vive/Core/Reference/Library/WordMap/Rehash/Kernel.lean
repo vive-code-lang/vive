@@ -9,14 +9,14 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Rehash
 open Machine
-variable {read : Pair → Value} {t u : Table} {x : Pair} {k : UInt64}
+variable [KeyForm K] {read : Pair K → Value} {t u : Table K} {x : Pair K} {k : K}
 
 variable {n : Nat} {policy : RunPolicy} {m : Memory}
 
-private def tested (read : Pair → Value) (t : Table) (n : Nat) : Slots :=
+private def tested (read : Pair K → Value) (t : Table K) (n : Nat) : Slots :=
   #[some (t.storage read),word (mask t.width),word n.toUInt64,none,none,word t.width.toUInt64,none,none,none,none,none,none]
 
-private theorem prelude (c : Certificate p q) (fit : t.width < 2^64) (width : n < 2^64) :
+private theorem prelude (c : Certificate p q K) (fit : t.width < 2^64) (width : n < 2^64) :
     exec p policy (fuel+2) (frame q (args read t n)) [] m =
       run p policy q m fuel (if n = t.width then 20 else 2) (tested read t n) := by
   let start := (args read t n) ++ Array.replicate 9 none
@@ -33,15 +33,15 @@ private theorem prelude (c : Certificate p q) (fit : t.width < 2^64) (width : n 
     _ = run p policy q m (fuel+1) 1 b := step (c.body.site 0) getCap
     _ = _ := by simpa only [decide_eq_true_eq] using step (p := p) (n := fuel) (c.body.site 1) cmp
 
-private theorem start (c : Certificate p q) (fit : t.width < 2^64) (width : n < 2^64)
+private theorem start (c : Certificate p q K) (fit : t.width < 2^64) (width : n < 2^64)
     (diff : n ≠ t.width) (res : Reference.request policy m n = (true,m')) :
     exec p policy (fuel+5) (frame q (args read t n)) [] m =
-      run p policy q m' fuel 5 (slots read t (Table.blank n) 0 {}) := by
+      run p policy q m' fuel 5 (slots read t (Table.blank n K) 0 {}) := by
   let b := tested read t n
-  let v := b.set! 3 (some ((Table.blank n).storage read))
+  let v := b.set! 3 (some ((Table.blank n K).storage read))
   let mask_ := v.set! 6 (word (mask n))
   have init : runOp policy b m (.sinit 3 (.reg 2)) = .ok ⟨true,v,m'⟩ := Table.sinit (read := read) rfl width res
-  have move : runOp policy mask_ m' (.set 7 (.lit 0)) = .ok ⟨true,slots read t (Table.blank n) 0 {},m'⟩ := by
+  have move : runOp policy mask_ m' (.set 7 (.lit 0)) = .ok ⟨true,slots read t (Table.blank n K) 0 {},m'⟩ := by
     unfold slots; rw [Table.blank_width]; rfl
   rw [prelude c fit width,if_neg diff]
   calc
@@ -49,7 +49,7 @@ private theorem start (c : Certificate p q) (fit : t.width < 2^64) (width : n < 
     _ = run p policy q m' (fuel+1) 4 mask_ := step (ok := true) (c.body.site 3) rfl
     _ = _ := step (c.body.site 4) move
 
-private theorem refusal_ (c : Certificate p q) (fit : t.width < 2^64) (width : n < 2^64)
+private theorem refusal_ (c : Certificate p q K) (fit : t.width < 2^64) (width : n < 2^64)
     (diff : n ≠ t.width) (res : Reference.request policy m n = (false,m')) :
     Returns p policy 4 (frame q (args read t n)) m false (args read t n) m' := by
   have denied : runOp policy (tested read t n) m (.sinit 3 (.reg 2)) = .ok ⟨false,tested read t n,m'⟩ :=
@@ -58,15 +58,15 @@ private theorem refusal_ (c : Certificate p q) (fit : t.width < 2^64) (width : n
   rw [prelude c fit width,if_neg diff]
   exact (step (c.body.site 2) denied).trans (ret (c.body.site 21))
 
-private theorem noop (c : Certificate p q) (fit : t.width < 2^64) :
+private theorem noop (c : Certificate p q K) (fit : t.width < 2^64) :
     Returns p policy 3 (frame q (args read t t.width)) m true (args read t t.width) m := by
   refine ⟨tested read t t.width,?_,rfl⟩
   rw [prelude c fit fit,if_pos rfl]
   exact ret (c.body.site 20)
 
-def cost (t : Table) (n : Nat) := work t.width t.len n + 10
+def cost (t : Table K) (n : Nat) := work t.width t.len n + 10
 
-theorem Certificate.rehashes (c : Certificate p q) (v : t.Valid) (layout : Layout n) (enough : t.len ≤ room n) :
+theorem Certificate.rehashes [DecidableEq K] (c : Certificate p q K) (v : t.Valid) (layout : Layout n) (enough : t.len ≤ room n) :
     let result := resize t n policy m
     Returns p policy (cost t n) (frame q (args read t n)) m result.ok (args read result.table n) result.mem := by
   dsimp only

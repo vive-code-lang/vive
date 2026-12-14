@@ -8,23 +8,23 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Size
 
 open Adapter
-variable {q : Operation} {s : Status}
+variable {K : Type} [KeyForm K] [DecidableEq K] {q : Operation} {s : Status}
 
-private theorem activate (x : Sample .reserve s) :
+private theorem activate (x : Sample .reserve s K) :
     IR.Cmp.le.eval x.val.table.len.toUInt64 x.val.need.toUInt64 = s.active := by
   rw [active x]
   exact addition_fits x.val.len_fit x.val.count_fit
 
-private theorem shrinks (x : Sample q s) (mode : q ≠ .reserve) :
+private theorem shrinks (x : Sample q s K) (mode : q ≠ .reserve) :
     IR.Cmp.lt.eval ((env x).number (arg q)) x.val.table.capacity.toUInt64 = s.active := by
   rw [active x,counted,cmp_lt x.val.count_fit x.val.capacity_fit,Request.active,if_neg mode]
 
-private theorem bigger (x : Sample q s) :
+private theorem bigger (x : Sample q s K) :
     IR.Cmp.lt.eval x.val.table.len.toUInt64 ((env x).number (arg q)) = s.prefer := by
   rw [counted,cmp_lt x.val.len_fit x.val.count_fit,prefer]
 
 private def compare (q : Operation) (s : Status) (f : IR.Cmp) (a b : Number Mark) :
-    Option (Comparison (env (q := q) (s := s)) f a b) := match f,a,b with
+    Option (Comparison (env (K:=K) (q := q) (s := s)) f a b) := match f,a,b with
   | .le,.ref .count,.ref .need =>
     if h : q = .reserve then some ⟨s.active,fun x => by subst q; exact activate x⟩ else none
   | .lt,a,.ref .capacity =>
@@ -34,7 +34,7 @@ private def compare (q : Operation) (s : Status) (f : IR.Cmp) (a b : Number Mark
   | _,_,_ => none
 
 private def calculate (q : Operation) (s : Status) (f : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (q := q) (s := s)) f a b) := match f,a,b with
+    Option (Calculation (env (K:=K) (q := q) (s := s)) f a b) := match f,a,b with
   | .add,.ref .mask,.lit v =>
     if h : v = 1 then some ⟨.ref .width,fun x => by subst v; exact UInt64.sub_add_cancel ..⟩ else none
   | .shr,.ref .width,.lit v =>
@@ -48,7 +48,7 @@ private def calculate (q : Operation) (s : Status) (f : IR.Bin) (a b : Number Ma
   | _,_,_ => none
 
 private def primitive (q : Operation) (s : Status) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (q := q) (s := s)) op f m) := match op with
+    Option (Adapter.Effect (env (K:=K) (q := q) (s := s)) op f m) := match op with
   | .slen dst i =>
     if h : f.object? i = some (.atom false) then
       some ⟨true,f.set! dst (.word (.ref .count)),m,fun x => by
@@ -57,7 +57,7 @@ private def primitive (q : Operation) (s : Status) (op : Op) (f : Frame) (m : Na
     else none
   | op => structured? values op f m
 
-def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Status) : Reader (env (q := q) (s := s)) p where
+def reader [Home.Select K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Status) : Reader (env (K:=K) (q := q) (s := s)) p where
   worker := worker? p q s
   compare := compare q s
   calculate := calculate q s

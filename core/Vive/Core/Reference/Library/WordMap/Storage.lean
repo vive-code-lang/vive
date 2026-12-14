@@ -76,10 +76,10 @@ theorem exchange (hold : liveAt s a = .ok (t.storage read)) (index : readArg s a
     bind,Except.bind,pure,Except.pure]
   rfl
 
-theorem sinit {read : Pair → Value} (cap : readArg s arg = .ok j.toUInt64) (fit : j < 2^64)
+theorem sinit (cap : readArg s arg = .ok j.toUInt64) (fit : j < 2^64)
     (res : Reference.request policy m j = (ok,final)) :
     runOp policy s m (.sinit a arg) =
-      .ok ⟨ok,if ok then s.set! a ((blank j).storage read) else s,final⟩ := by
+      .ok ⟨ok,if ok then s.set! a ((blank j K).storage read) else s,final⟩ := by
   simp only [runOp,cap,UInt64.toNat_ofNat_of_lt' fit,res,blank_storage,bind,Except.bind,pure,Except.pure]
   cases ok <;> rfl
 

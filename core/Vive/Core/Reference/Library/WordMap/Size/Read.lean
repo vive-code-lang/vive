@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Size
 
 open Adapter
-variable {q : Operation} {s : Status}
+variable {K : Type} [KeyForm K] [DecidableEq K] {q : Operation} {s : Status}
 
 private def map (b : Bool) : Slot := (Payload.tuple [.atom b,.word (.ref (mark b))]).symbol
 private def frame (q : Operation) (m tag out : Slot) : Frame :=
@@ -20,10 +20,10 @@ private def out (q : Operation) (s : Status) :=
   frame q (map s.moves) (.word (.lit (if s.ok q then 0 else 1))) (.word (.lit 0))
 private def mem (s : Status) := if s.moves then 1 else 0
 
-private theorem args (x : Sample q s) : (env x).slots (input q) = x.val.args := by
+private theorem args (x : Sample q s K) : (env x).slots (input q) = x.val.args := by
   cases q <;> rfl
 
-private theorem physical (x : Sample q s) :
+private theorem physical (x : Sample q s K) :
     (env x).value (map s.moves) = some (x.val.outcome.table.owner x.val.read) ∧ (env x).memory (mem s) = x.val.outcome.mem := by
   cases h : s.moves
   · obtain ⟨t,m⟩ := x.val.stable ((moves x).symm.trans h)
@@ -31,15 +31,15 @@ private theorem physical (x : Sample q s) :
     exact ⟨rfl,rfl⟩
   · rw [mem,h]; exact ⟨rfl,rfl⟩
 
-private theorem result (x : Sample q s) : (env x).slots (out q s) = x.val.output := by
+private theorem result (x : Sample q s K) : (env x).slots (out q s) = x.val.output := by
   have same := (physical x).1
   unfold out frame Request.output
   rw [ok x]
   split <;> rw [←same] <;> rfl
 
-def spec (r : Request q) : Call := ⟨r.args,r.mem,r.policy,r.units,true,r.output,r.outcome.mem⟩
+def spec (r : Request q K) : Call := ⟨r.args,r.mem,r.policy,r.units,true,r.output,r.outcome.mem⟩
 
-def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (spec (q:=q)) Status Mark (Payload Mark Bool) p where
+def paths [Home.Select K] [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (spec (K:=K) (q:=q)) Status Mark (Payload Mark Bool) p where
   all := Status.all
   covers := Status.covers
   classify := Request.status

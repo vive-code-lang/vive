@@ -101,6 +101,15 @@ pub fn remove_count(edit map:table.Map<owner,word>, query:&owner) -> count:word
 pub fn exchange_pair(edit map:table.Map<owner,owner>, query:&owner) -> stored:owner, value:owner
   value,stored = table.remove_entry(edit map,query)?
 
+pub fn grow_keys(edit map:table.Map<owner,owner>, n:word)
+  table.reserve(edit map,n)?
+
+pub fn trim_keys(edit map:table.Map<owner,word>, minimum:word)
+  table.shrink_to(edit map,minimum)?
+
+pub fn fit_keys(edit map:table.Map<owner,owner>)
+  table.shrink_to_fit(edit map)?
+
 pub fn member(set:&members.Set<owner> query:&owner) -> item:&owner@set
   return members.get(set,query)?
 

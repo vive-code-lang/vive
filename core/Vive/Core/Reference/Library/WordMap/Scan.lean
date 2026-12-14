@@ -7,9 +7,9 @@ import Vive.Core.IndexedBuffer
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Table
-variable {t : Table}
+variable {t : Table K}
 
-def EmptyBefore (t : Table) (pos : Nat) := ∀ i < pos, t.at? i = none
+def EmptyBefore (t : Table K) (pos : Nat) := ∀ i < pos, t.at? i = none
 
 theorem empty_all (h : t.EmptyBefore t.width) : t.len = 0 := by
   have nil : t.entries = [] := by
@@ -20,7 +20,7 @@ theorem empty_all (h : t.EmptyBefore t.width) : t.len = 0 := by
     contradiction
   simp [len,nil]
 
-def first (t : Table) (start : Nat) := IndexedBuffer.findOccupied t.buckets start t.width
+def first [KeyForm K] (t : Table K) (start : Nat) := IndexedBuffer.findOccupied t.buckets start t.width
 
 theorem advance (h : t.EmptyBefore i) (here : i < t.width) : (t.put i none).EmptyBefore (i+1) := by
   intro j lt
@@ -30,7 +30,7 @@ theorem advance (h : t.EmptyBefore i) (here : i < t.width) : (t.put i none).Empt
   · rw [put_ne same]
     exact h j (by omega)
 
-theorem found (h : t.EmptyBefore start) (live : 0 < t.len) :
+theorem found [KeyForm K] {start : Nat} (h : t.EmptyBefore start) (live : 0 < t.len) :
     ∃ x, t.at? (t.first start) = some x ∧ start ≤ t.first start ∧ t.EmptyBefore (t.first start) := by
   have result := IndexedBuffer.findOccupied_spec t.buckets start t.width
   change (t.first start = t.width ∨ _) ∧ _ at result

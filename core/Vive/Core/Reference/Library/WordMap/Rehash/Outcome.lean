@@ -6,25 +6,27 @@ import Vive.Core.Reference.Library.WordMap.Rehash.Model
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Rehash
-variable {t : Table}
+variable {t : Table K}
 
-structure Result where
+variable {K : Type} [KeyForm K] [DecidableEq K] {t : Table K}
+
+structure Result (K : Type := UInt64) where
   ok : Bool
-  table : Table
+  table : Table K
   mem : Memory
 
-def resize (t : Table) (n : Nat) (policy : RunPolicy) (m : Memory) : Result :=
+def resize (t : Table K) (n : Nat) (policy : RunPolicy) (m : Memory) : Result K :=
   if n = t.width then ⟨true,t,m⟩
   else
     let (ok,m') := Reference.request policy m n
     if ok then ⟨true,t.rebuild n,t.disposed m'⟩ else ⟨false,t,m'⟩
 
-def attempt (t : Table) (n : Option Nat) (policy : RunPolicy) (m : Memory) : Result :=
+def attempt (t : Table K) (n : Option Nat) (policy : RunPolicy) (m : Memory) : Result K :=
   match n with
   | none => ⟨false,t,m⟩
   | some n => resize t n policy m
 
-theorem kept (t : Table) (policy : RunPolicy) (m : Memory) :
+theorem kept (t : Table K) (policy : RunPolicy) (m : Memory) :
     resize t t.width policy m = ⟨true,t,m⟩ := by simp [resize]
 
 theorem denied (diff : n ≠ t.width) (alloc : Reference.request policy m n = (false,m')) :
@@ -33,12 +35,12 @@ theorem denied (diff : n ≠ t.width) (alloc : Reference.request policy m n = (f
 theorem resized (diff : n ≠ t.width) (alloc : Reference.request policy m n = (true,m')) :
     resize t n policy m = ⟨true,t.rebuild n,t.disposed m'⟩ := by simp [resize,diff,alloc]
 
-def Legal (t : Table) (opt : Option Nat) := ∀ n, opt = some n → Layout n ∧ t.len ≤ room n
+def Legal (t : Table K) (opt : Option Nat) := ∀ n, opt = some n → Layout n ∧ t.len ≤ room n
 
-def refusal (t : Table) (opt : Option Nat) (policy : RunPolicy) (m : Memory) :=
+def refusal (t : Table K) (opt : Option Nat) (policy : RunPolicy) (m : Memory) :=
   opt = none ∨ ∃ n, opt = some n ∧ n ≠ t.width ∧ (Reference.request policy m n).1 = false
 
-theorem refuses (t : Table) (opt : Option Nat) (policy : RunPolicy) (m : Memory) :
+theorem refuses (t : Table K) (opt : Option Nat) (policy : RunPolicy) (m : Memory) :
     (attempt t opt policy m).ok = false ↔ refusal t opt policy m := by
   cases opt with
   | none => simp [attempt,refusal]

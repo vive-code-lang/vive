@@ -18,7 +18,7 @@ theorem home_lt (k : Key) (nz : 0<n) : home n k<n := by
   · exact Digest.bucket_lt _ fit nz
   · exact Nat.lt_of_lt_of_le (home_fit n k) (Nat.le_of_not_gt fit)
 
-instance : WordMap.KeyForm Key := ⟨Key.hash,Key.owner,home,home_lt⟩
+instance : WordMap.KeyForm Key := ⟨Key.hash,Key.owner,home,home_fit 0,home_lt⟩
 
 abbrev Pair := WordMap.Pair Key
 abbrev Table := WordMap.Table Key
@@ -49,6 +49,42 @@ theorem Valid.search (v : t.Valid) (k : Key) : (t.search k).Valid := by
     have eq : x.key.hash=k.hash := Key.same_hash yes
     apply v.reachable i x hit j inside
     simpa [MapProbe.Search.dist,Table.search,home,eq] using near
+
+variable {k : Key} {x : Pair}
+
+theorem Valid.full (v : t.Valid) : WordMap.Table.Valid t :=
+  ⟨v.layout,v.load,fun i j a _ _ h g => v.unique i j _ _ h g (show a.same a from decide_eq_true rfl),v.reachable⟩
+
+theorem hits (v : t.Valid) : (t.search k).get=some x ↔ x∈t.entries ∧ x.key.same k := by
+  constructor
+  · intro h
+    exact ⟨List.mem_of_find?_eq_some h,List.find?_some (p:=(t.search k).accepts) h⟩
+  · rintro ⟨mem,yes⟩
+    cases got : (t.search k).get with
+    | none =>
+      have no := List.find?_eq_none.mp got x mem
+      exact (no yes).elim
+    | some y =>
+      have other : (t.search k).accepts y := List.find?_some got
+      obtain ⟨i,h⟩ := (t.member x).mp mem
+      have g := (v.search k).terminal.trans got
+      have e := v.unique _ _ _ _ h g (Key.same_of_match yes other)
+      rw [e] at h
+      exact g.symm.trans h
+
+theorem Valid.hit (v : t.Valid) (h : (t.search k).get=some x) :
+    t.at? (t.search k).cursor=some x := (v.search k).terminal.trans h
+
+/-- Distinct contents remain distinct after moving complete residents. -/
+theorem Valid.inherited {u : Table} (v : t.Valid) (w : WordMap.Table.Valid u)
+    (old : ∀ x∈u.entries, x∈t.entries) : u.Valid := by
+  refine ⟨w.layout,w.load,?_,w.reachable⟩
+  intro i j a b f g same
+  obtain ⟨p,f'⟩ := (t.member a).mp (old a ((u.member a).mpr ⟨i,f⟩))
+  obtain ⟨q,g'⟩ := (t.member b).mp (old b ((u.member b).mpr ⟨j,g⟩))
+  rw [v.unique p q a b f' g' same] at f'
+  cases f'.symm.trans g'
+  exact w.unique i j _ _ _ f g
 
 /-- Count the earlier buckets requiring structural comparison. -/
 def collisions (t : Table) (k : Key) : Nat → Nat

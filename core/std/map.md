@@ -479,6 +479,13 @@ identities. The instruction bound charges the larger of the probe
 work above and the table width. `exchange_pair` swaps the two
 returned owners and omits the claim.
 
+Select `grow_keys`, `trim_keys` or `fit_keys` for `reserve`,
+`shrink_to` or `shrink_to_fit`. Owner keys use their cached structural
+digest and the new mask on relocation. The [resize proof](../Vive/Core/Reference/Library/OwnerMap/Resize.lean)
+preserves every resident allocation and lookup by contents through
+growth, shrinkage and refusal. The same capacity choice and Reference
+allocation effects as for word keys apply.
+
 For a set of owners, select `member`. The
 [set lookup](../Vive/Core/Reference/Library/OwnerSet/Borrow.lean)
 proves `get` and `contains` for distinct contents, word-sized key

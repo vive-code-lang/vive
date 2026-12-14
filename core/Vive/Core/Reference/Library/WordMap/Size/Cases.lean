@@ -10,7 +10,7 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Size
 
 open Adapter
-variable {q : Operation}
+variable {K : Type} [KeyForm K] [DecidableEq K] {q : Operation}
 
 inductive Phase where
   | skipped | exhausted | resizing (ok : Bool)
@@ -35,23 +35,23 @@ def Status.ok (s : Status) (q : Operation) := match s.phase with
   | .exhausted => false
   | .resizing b => b
 
-def Request.target (r : Request q) := r.chosen.getD Capacity.largest
-def Request.moves (r : Request q) := r.active && r.chosen.isSome
-def Request.units (r : Request q) := if r.moves then Rehash.work r.table.width r.table.len r.target else 0
+def Request.target (r : Request q K) := r.chosen.getD Capacity.largest
+def Request.moves (r : Request q K) := r.active && r.chosen.isSome
+def Request.units (r : Request q K) := if r.moves then Rehash.work r.table.width r.table.len r.target else 0
 
-def Request.status (r : Request q) : Status :=
+def Request.status (r : Request q K) : Status :=
   let phase := if r.active then (if r.chosen.isSome then .resizing r.outcome.ok else .exhausted) else .skipped
   ⟨phase,decide (r.table.len < r.count)⟩
 
-theorem Request.active_status (r : Request q) : r.status.active = r.active := by
+theorem Request.active_status (r : Request q K) : r.status.active = r.active := by
   unfold status Status.active
   cases r.active <;> cases r.chosen.isSome <;> simp
 
-theorem Request.moves_status (r : Request q) : r.status.moves = r.moves := by
+theorem Request.moves_status (r : Request q K) : r.status.moves = r.moves := by
   unfold status Status.moves moves
   cases r.active <;> cases r.chosen.isSome <;> rfl
 
-theorem Request.ok_status (r : Request q) : r.status.ok q = r.outcome.ok := by
+theorem Request.ok_status (r : Request q K) : r.status.ok q = r.outcome.ok := by
   unfold status Status.ok
   cases a : r.active
   · rw [r.disabled a]; rfl
@@ -59,7 +59,7 @@ theorem Request.ok_status (r : Request q) : r.status.ok q = r.outcome.ok := by
   · rw [r.unavailable a e]; rfl
   · rfl
 
-theorem Request.selected (r : Request q) (run_ : r.moves) :
+theorem Request.selected (r : Request q K) (run_ : r.moves) :
     r.chosen = some r.target ∧ Layout r.target ∧ r.table.len ≤ room r.target ∧
       r.outcome = Rehash.resize r.table r.target r.policy r.mem := by
   obtain ⟨a,c⟩ := Bool.and_eq_true_iff.mp run_
@@ -69,7 +69,7 @@ theorem Request.selected (r : Request q) (run_ : r.moves) :
   obtain ⟨lay,le⟩ := r.legal r.target (by rw [planned,if_pos a,pick])
   exact ⟨pick,lay,le,r.active_target a pick⟩
 
-theorem Request.stable (r : Request q) (e : r.moves = false) :
+theorem Request.stable (r : Request q K) (e : r.moves = false) :
     r.outcome.table = r.table ∧ r.outcome.mem = r.mem := by
   cases a : r.active
   · rw [r.disabled a]; simp
@@ -77,7 +77,7 @@ theorem Request.stable (r : Request q) (e : r.moves = false) :
   · rw [r.unavailable a p]; simp
   · simp [moves,a,p] at e
 
-abbrev Sample (q : Operation) (s : Status) := {r : Request q // r.status = s}
+abbrev Sample (q : Operation) (s : Status) (K : Type := UInt64) [KeyForm K] [DecidableEq K] := {r : Request q K // r.status = s}
 variable {s : Status}
 
 inductive Mark where
@@ -91,7 +91,7 @@ def base (q : Operation) : Number Mark := if q = .reserve then .ref .width else 
 def need (q : Operation) (s : Status) : Number Mark := if q = .reserve then .ref .need
   else if s.prefer then arg q else .ref .count
 
-def values (x : Sample q s) : Env Mark Bool where
+def values (x : Sample q s K) : Env Mark Bool where
   scalar
     | .arg => x.val.argument
     | .count => x.val.table.len.toUInt64
@@ -107,24 +107,24 @@ def values (x : Sample q s) : Env Mark Bool where
   memory m := if m = 0 then x.val.mem else x.val.outcome.mem
   units := x.val.units
 
-abbrev env (x : Sample q s) := (values x).structured
+abbrev env (x : Sample q s K) := (values x).structured
 
-theorem active (x : Sample q s) : s.active = x.val.active := by rw [← x.val.active_status,x.property]
-theorem moves (x : Sample q s) : s.moves = x.val.moves := by rw [← x.val.moves_status,x.property]
-theorem ok (x : Sample q s) : s.ok q = x.val.outcome.ok := by rw [← x.val.ok_status,x.property]
+theorem active (x : Sample q s K) : s.active = x.val.active := by rw [← x.val.active_status,x.property]
+theorem moves (x : Sample q s K) : s.moves = x.val.moves := by rw [← x.val.moves_status,x.property]
+theorem ok (x : Sample q s K) : s.ok q = x.val.outcome.ok := by rw [← x.val.ok_status,x.property]
 
-theorem counted (x : Sample q s) : (env x).number (arg q) = x.val.count.toUInt64 := by
+theorem counted (x : Sample q s K) : (env x).number (arg q) = x.val.count.toUInt64 := by
   unfold arg Request.count
   split
   · rfl
   · change x.val.argument = x.val.argument.toNat.toUInt64
     simp
-theorem based (x : Sample q s) : (env x).number (base q) = x.val.base.toUInt64 := by
+theorem based (x : Sample q s K) : (env x).number (base q) = x.val.base.toUInt64 := by
   unfold base Request.base; split <;> rfl
-theorem prefer (x : Sample q s) : decide (x.val.table.len < x.val.count) = s.prefer :=
+theorem prefer (x : Sample q s K) : decide (x.val.table.len < x.val.count) = s.prefer :=
   congrArg Status.prefer x.property
 
-theorem needed (x : Sample q s) : (env x).number (need q s) = x.val.need.toUInt64 := by
+theorem needed (x : Sample q s K) : (env x).number (need q s) = x.val.need.toUInt64 := by
   by_cases res : q = .reserve
   · rw [need,if_pos res]; rfl
   rw [need,if_neg res,Request.need,if_neg res,←prefer x]

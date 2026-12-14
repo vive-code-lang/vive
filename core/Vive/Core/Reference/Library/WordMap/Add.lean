@@ -8,16 +8,17 @@ import Vive.Core.Reference.Library.WordMap.Probe
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Table
-variable {t : Table} {x : Pair} {k : UInt64}
+variable [KeyForm K] [DecidableEq K] {t : Table K} {x : Pair K} {k : K}
 
-def add (t : Table) (x : Pair) := t.put (t.cursor x.key) x
+def add (t : Table K) (x : Pair K) := t.put (t.cursor x.key) x
 
 /-- An existing key fits in its own slot. A new key needs usable room. -/
-def Accepts (t : Table) (x : Pair) := (t.get x.key).isSome ∨ t.len < t.capacity
+def Accepts (t : Table K) (x : Pair K) := (t.get x.key).isSome ∨ t.len < t.capacity
 
-@[simp] theorem add_width (t : Table) (x : Pair) : (t.add x).width = t.width := put_width ..
-@[simp] theorem add_capacity (t : Table) (x : Pair) : (t.add x).capacity = t.capacity := by simp [capacity]
+@[simp] theorem add_width (t : Table K) (x : Pair K) : (t.add x).width = t.width := put_width ..
+@[simp] theorem add_capacity (t : Table K) (x : Pair K) : (t.add x).capacity = t.capacity := by simp [capacity]
 
+omit [KeyForm K] in
 theorem Accepts.nz (h : t.Accepts x) : t.width ≠ 0 := by
   rcases h with hit | free
   · obtain ⟨_,v⟩ := Option.isSome_iff_exists.mp hit
@@ -37,14 +38,14 @@ theorem Valid.path (v : t.Valid) (lt : j < t.width) (h : t.dist k j < t.dist k (
   rw [pos_dist lt] at e
   simp [e]
 
-theorem Valid.count (v : t.Valid) (nz : t.width ≠ 0) (x : Pair) :
+theorem Valid.count (v : t.Valid) (nz : t.width ≠ 0) (x : Pair K) :
     (t.add x).len = t.len + if (t.get x.key).isSome then 0 else 1 := by
   have hit := v.terminal x.key
   cases e : t.get x.key <;> rw [e] at hit
   · exact insert_len (v.cursor_lt nz _) hit
   · exact replace_len hit
 
-private theorem Valid.reaches (v : t.Valid) (nz : t.width ≠ 0) (x : Pair) : (t.add x).Reachable := by
+private theorem Valid.reaches (v : t.Valid) (nz : t.width ≠ 0) (x : Pair K) : (t.add x).Reachable := by
   let i := t.cursor x.key
   have ok := v.cursor_lt nz x.key
   intro j y hit a lt earlier
@@ -72,7 +73,7 @@ theorem Valid.add (v : t.Valid) (h : t.Accepts x) : (t.add x).Valid := by
     · split <;> omega
   · exact v.unique.write (v.cursor_lt h.nz x.key) (fun _ _ hit => v.same hit)
 
-theorem Valid.updated (v : t.Valid) (h : t.Accepts x) (k : UInt64) :
+theorem Valid.updated (v : t.Valid) (h : t.Accepts x) (k : K) :
     (t.add x).get k = if k = x.key then some x.value else t.get k := by
   have ok := v.add h
   have cursor := v.cursor_lt h.nz x.key

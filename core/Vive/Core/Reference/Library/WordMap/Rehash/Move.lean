@@ -8,14 +8,14 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Rehash
 open Machine
-variable {read : Pair → Value} {t u : Table} {x : Pair} {k : UInt64}
+variable [KeyForm K] {read : Pair K → Value} {t u : Table K} {x : Pair K} {k : K}
 
-private def temp (width : Nat) (k : UInt64) (j : Nat) (inc : Option Value) : Temp :=
-  ⟨word (digest k),word j.toUInt64,word (home width k).toUInt64,inc⟩
-private def seek (read : Pair → Value) (t u : Table) (i : Nat) (k : UInt64) (j : Nat) (inc : Option Value) :=
+private def temp (width : Nat) (k : K) (j : Nat) (inc : Option Value) : Temp :=
+  ⟨word (KeyForm.hash k),word j.toUInt64,word (KeyForm.home width k).toUInt64,inc⟩
+private def seek (read : Pair K → Value) (t u : Table K) (i : Nat) (k : K) (j : Nat) (inc : Option Value) :=
   slots read t u i (temp u.width k j inc)
 
-private theorem skip (c : Certificate p q) (layout : Layout u.width) (hit : u.at? j = some y) :
+private theorem skip (c : Certificate p q K) (layout : Layout u.width) (hit : u.at? j = some y) :
     ∃ tmp, run p policy q m (fuel+4) 11 (seek read t u i k j inc) =
       run p policy q m fuel 11 (seek read t u i k (next u.width j) tmp) := by
   let plus := word (j.toUInt64+1)
@@ -35,8 +35,8 @@ private theorem skip (c : Certificate p q) (layout : Layout u.width) (hit : u.at
     _ = run p policy q m (fuel+1) 14 advanced := step (c.body.site 13) band
     _ = _ := jump (c.body.site 14)
 
-private theorem place (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving u) (hit : t.at? i = some x) :
-    ∃ tmp, run p policy q m (fuel+3+4*u.depth x.key) 11 (seek read t u i x.key (home u.width x.key) inc) =
+private theorem place [DecidableEq K] (c : Certificate p q K) (fit : t.width < 2^64) (v : t.Moving u) (hit : t.at? i = some x) :
+    ∃ tmp, run p policy q m (fuel+3+4*u.depth x.key) 11 (seek read t u i x.key (KeyForm.home u.width x.key) inc) =
       run p policy q m fuel 5 (slots read (t.put i none) (u.add x) (i+1) tmp) := by
   let j := u.cursor x.key
   let dst := u.add x
@@ -55,18 +55,18 @@ private theorem place (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving
     simp only [Table.put_width,Table.add_width]; rfl
   exact ⟨tmp,path.trans ((step (c.body.site 11) mov).trans (advance c))⟩
 
-private theorem received (t u : Table) (i : Nat) (k : UInt64) (tmp : Temp) :
+private theorem received (t u : Table K) (i : Nat) (k : K) (tmp : Temp) :
     restoreArgs (prepare read t u i k tmp) [6,8,10] (Home.output u.width k) =
-      (prepare read t u i k tmp).set! 10 (word (home u.width k).toUInt64) := rfl
+      (prepare read t u i k tmp).set! 10 (word (KeyForm.home u.width k).toUInt64) := rfl
 
-theorem resident (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving u) (hit : t.at? i = some x)
+theorem resident [DecidableEq K] (c : Certificate p q K) (fit : t.width < 2^64) (v : t.Moving u) (hit : t.at? i = some x)
     (rest : ∀ tmp, Returns p policy fuel ⟨q,5,slots read (t.put i none) (u.add x) (i+1) tmp⟩ m true out final) :
     Returns p policy (fuel+14+4*u.depth x.key) ⟨q,5,slots read t u i tmp⟩ m true out final := by
   let ready := prepare read t u i x.key tmp
-  let returned := ready.set! 10 (word (home u.width x.key).toUInt64)
+  let returned := ready.set! 10 (word (KeyForm.home u.width x.key).toUInt64)
   let n := fuel+3+4*u.depth x.key
   obtain ⟨after_,walk⟩ := place (read := read) (fuel := fuel) (inc := tmp.inc) (policy := policy) (m := m) c fit v hit
-  have loc := Home.Certificate.locates (p := p) (policy := policy) (m := m) c.worker.cert v.valid.layout.fits x.key
+  have loc := c.worker.cert.runs (policy:=policy) (m:=m) v.valid.layout.fits x.key
   have continued := (rest after_).before walk
   have copy : Returns p policy (n+1) ⟨q,10,returned⟩ m true out final :=
     continued.before (step (ok := true) (c.body.site 10) rfl)

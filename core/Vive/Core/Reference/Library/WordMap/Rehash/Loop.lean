@@ -7,9 +7,9 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Rehash
 open Machine
-variable {read : Pair → Value} {t u : Table} {x : Pair} {k : UInt64}
+variable [KeyForm K] {read : Pair K → Value} {t u : Table K} {x : Pair K} {k : K}
 
-private theorem finish (c : Certificate p q) (fit : t.width < 2^64) (empty : t.len = 0) :
+private theorem finish (c : Certificate p q K) (fit : t.width < 2^64) (empty : t.len = 0) :
     Returns p policy 5 ⟨q,5,slots read t u t.width tmp⟩ m true (args read u u.width) (t.disposed m) := by
   let s := slots read t u t.width tmp
   let final := t.disposed m
@@ -29,7 +29,7 @@ private theorem finish (c : Certificate p q) (fit : t.width < 2^64) (empty : t.l
 
 def work (left count width : Nat) := 4*left + (10+4*width)*count
 
-private theorem room_ (hit : t.at? i = some x) :
+private theorem room_ [DecidableEq K] (hit : t.at? i = some x) :
     work n (t.put i none).len (u.add x).width + 5 + 14 + 4*u.depth x.key ≤ work (n+1) t.len u.width + 5 := by
   have decr := Table.erase_len hit
   have le := u.depth_le x.key
@@ -37,7 +37,7 @@ private theorem room_ (hit : t.at? i = some x) :
   simp only [work,Nat.mul_succ]
   omega
 
-theorem scan (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving u)
+theorem scan [DecidableEq K] (c : Certificate p q K) (fit : t.width < 2^64) (v : t.Moving u)
     (position : i+n = t.width) (past : t.EmptyBefore i) :
     Returns p policy (work n t.len u.width+5) ⟨q,5,slots read t u i tmp⟩ m
       true (args read (t.transfer u) u.width) (t.disposed m) := by

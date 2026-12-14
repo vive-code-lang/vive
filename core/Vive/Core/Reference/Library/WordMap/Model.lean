@@ -14,9 +14,10 @@ class KeyForm (K : Type) where
   hash : K → UInt64
   stored : K → Value
   home : Nat → K → Nat
+  empty_fit : ∀ key, home 0 key<2^64
   inside : ∀ {n} (key : K), 0<n → home n key<n
 
-instance : KeyForm UInt64 := ⟨digest,Value.word,home,fun key nz => home_lt key nz⟩
+instance : KeyForm UInt64 := ⟨digest,Value.word,home,by simp,home_lt⟩
 
 @[simp] theorem word_home (n : Nat) (k : UInt64) : KeyForm.home n k=home n k := rfl
 

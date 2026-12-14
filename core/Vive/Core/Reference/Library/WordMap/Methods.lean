@@ -5,6 +5,7 @@ import Vive.Core.Reference.Library.MapInto.Methods
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordMap.Borrow
 import Vive.Core.Reference.Library.OwnerMap.Borrow
+import Vive.Core.Reference.Library.OwnerMap.Resize
 import Vive.Core.Reference.Library.WordMap.Physical
 import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Init.Read
@@ -32,9 +33,23 @@ def init := project (model "Init.spec" "Creates an empty table at the least lega
   noSpace "Retains the reserve count and records any allocation request" "constant" "Any reserve word")
   (packed [none,some 0] 1) Init.spec Init.paths
 
-def size (q : Size.Operation) (result refusal : String) :=
-  project (model "Size.spec" result refusal resize "rehash scan and probe work" keyedTable)
-    (scalar (if q=.fit then 1 else 2)) (Size.spec (q:=q)) (fun p => Size.paths p q)
+private def ownerTable (words : Bool) :=
+  "Owner keys with distinct contents and "++(if words then "word values" else "arbitrary values")++
+    " in a table with legal width, bounded load and reachable entries. All key lengths fit in a word"
+
+private def size (K : Type) [KeyForm K] [DecidableEq K] [Home.Select K] (q : Size.Operation) (input : String) :=
+  let (result,refusal) := match q with
+    | .reserve => ("Ensures room for the length plus the additional count",noSpace)
+    | .shrink => ("Attempts to shrink to the minimum while retaining enough space for all pairs","Refuses denied shrink")
+    | .fit => ("Attempts to shrink to the smallest layout holding all pairs","Refuses denied shrink")
+  project (model "Size.spec" result refusal resize "rehash scan and probe work" input)
+    (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
+
+private def size? (q : Size.Operation) : Ty → Option Contract
+  | .word => some (size UInt64 q keyedTable)
+  | .owner => some (size OwnerKey.Key q (ownerTable false))
+  | _ => none
+
 def write (q : Write.Operation) (result : String) (refusal := noSpace)
     (layout := scalar 3 (q != .upsert) (if q == .copyOrInsert then [1] else [1,2])) :=
   let frame := if q == .copyOrInsert then
@@ -102,12 +117,9 @@ private def iterate (kind : MapScan.Query) : Contract :=
     (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
 
 private def ownerMap (kind : OwnerMap.Borrow.Mode) (success refusal frame : String) : Contract :=
-  let values := if kind.copies then "word values" else "arbitrary values"
   let cost := "query length + skipped buckets + (1 + query length) × earlier equal digests"
   let work := match kind with | .query _ => cost | .remove _ => "max("++cost++", table width)"
-  rule "Vive.Core.Reference.Library.OwnerMap.Borrow.spec"
-    ("Owner keys with distinct contents and "++values++
-      " in a table with legal width, bounded load and reachable entries. All key lengths fit in a word")
+  rule "Vive.Core.Reference.Library.OwnerMap.Borrow.spec" (ownerTable kind.copies)
     success refusal frame work (OwnerMap.Borrow.spec kind) (OwnerMap.Borrow.certify? kind)
 
 private def ownerRemove (pair : Bool) :=
@@ -145,9 +157,9 @@ def get : Registry
   | "map_occupied_remove",[.word,_] => some withdraw
   | "map_remove_entry",[.word,v] => some (remove true (v==.word))
   | "map_remove",[.word,v] => some (remove false (v==.word))
-  | "map_reserve",[.word,_] => some (size .reserve "Ensures room for the length plus the additional count" noSpace)
-  | "map_shrink_to",[.word,_] => some (size .shrink "Attempts to shrink to the minimum while retaining enough space for all pairs" "Refuses denied shrink")
-  | "map_shrink_to_fit",[.word,_] => some (size .fit "Attempts to shrink to the smallest layout holding all pairs" "Refuses denied shrink")
+  | "map_reserve",[k,_] => size? .reserve k
+  | "map_shrink_to",[k,_] => size? .shrink k
+  | "map_shrink_to_fit",[k,_] => size? .fit k
   | "map_try_insert",[.word,_] => some (write .tryInsert "Stores a fresh pair"
       "Refuses a duplicate key, unrepresentable growth or denied allocation"
       {scalar 3 false [1,2] with status := .tag (.output 4) 1})

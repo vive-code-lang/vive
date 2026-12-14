@@ -4,12 +4,12 @@ import Vive.Core.Reference.Library.WordMap.Rehash.Model
 import Vive.Core.Reference.Library.WordMap.Home
 
 /-! Layout and live frame of the selected rehash procedure. Its only
-    call uses the word-key home calculation, resolved from the graph. -/
+    call uses the key’s home calculation, resolved from the graph. -/
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Rehash
 open Machine
-variable {read : Pair → Value} {t u : Table} {x : Pair} {k : UInt64}
+variable [KeyForm K] {read : Pair K → Value} {t u : Table K} {x : Pair K} {k : K}
 
 private def code (call : String) : List Instr :=
   [.step (.scap 5 0) 1 1, .step (.cmp .eq (.reg 2) (.reg 5)) 20 2,
@@ -26,12 +26,12 @@ private def code (call : String) : List Instr :=
    .step (.releaseEmpty 0) 18 4,.step (.move 3 0) 19 19,
    .step (.set 1 (.reg 6)) 20 20,.ret true,.ret false,.step (.endLoans [4]) 8 8]
 
-structure Certificate (p : Checked) (q : CheckedProc) where
-  worker : Worker p Home.Certificate
+structure Certificate (p : Checked) (q : CheckedProc) (K : Type := UInt64) [KeyForm K] where
+  worker : Worker p (Home.Locates K p)
   body : Body q (code worker.name) 9
 
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
-  let home ← Worker.find? p q 9 Home.certify?
+def certify? [Home.Select K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q K) := do
+  let home ← Worker.find? p q 9 (Home.Select.read? (K:=K) p)
   let b ← body? q (code home.name) 9
   return ⟨home,b.down⟩
 
@@ -41,13 +41,13 @@ structure Temp where
   origin : Option Value := none
   inc : Option Value := none
 
-def slots (read : Pair → Value) (src dst : Table) (i : Nat) (tmp : Temp) : Slots :=
+def slots (read : Pair K → Value) (src dst : Table K) (i : Nat) (tmp : Temp) : Slots :=
   #[some (src.storage read),word (mask src.width),word dst.width.toUInt64,some (dst.storage read),none,
     word src.width.toUInt64,word (mask dst.width),word i.toUInt64,tmp.hash,tmp.pos,tmp.origin,tmp.inc]
 
-def args (read : Pair → Value) (t : Table) (n : Nat) := #[some (t.storage read),word (mask t.width),word n.toUInt64]
+def args (read : Pair K → Value) (t : Table K) (n : Nat) := #[some (t.storage read),word (mask t.width),word n.toUInt64]
 
-theorem test (c : Certificate p q) (fit : t.width < 2^64) (le : i ≤ t.width) :
+theorem test (c : Certificate p q K) (fit : t.width < 2^64) (le : i ≤ t.width) :
     run p policy q m (fuel+1) 5 (slots read t u i tmp) =
       run p policy q m fuel (if i < t.width then 6 else 17) (slots read t u i tmp) := by
   let s := slots read t u i tmp
@@ -55,7 +55,7 @@ theorem test (c : Certificate p q) (fit : t.width < 2^64) (le : i ≤ t.width) :
     rw [←cmp_lt (Nat.lt_of_le_of_lt le fit) fit]; rfl
   simpa only [decide_eq_true_eq] using step (p := p) (n := fuel) (c.body.site 5) cmp
 
-theorem advance (c : Certificate p q) :
+theorem advance (c : Certificate p q K) :
     run p policy q m (fuel+2) 15 (slots read t u i tmp) = run p policy q m fuel 5 (slots read t u (i+1) tmp) := by
   let s := slots read t u i tmp
   let next := slots read t u (i+1) tmp
@@ -64,7 +64,7 @@ theorem advance (c : Certificate p q) :
     rw [show (i+1).toUInt64 = i.toUInt64+1 by simp]; rfl
   exact (step (c.body.site 15) add).trans (jump (c.body.site 16))
 
-theorem vacant (c : Certificate p q) (fit : t.width < 2^64) (lt : i < t.width) (hole : t.at? i = none) :
+theorem vacant (c : Certificate p q K) (fit : t.width < 2^64) (lt : i < t.width) (hole : t.at? i = none) :
     run p policy q m (fuel+4) 5 (slots read t u i tmp) = run p policy q m fuel 5 (slots read t u (i+1) tmp) := by
   let s := slots read t u i tmp
   have borrow : runOp policy s m (.borrowCell 4 0 (.reg 7)) = .ok ⟨false,s,m⟩ := by
@@ -72,14 +72,14 @@ theorem vacant (c : Certificate p q) (fit : t.width < 2^64) (lt : i < t.width) (
   rw [test c fit (Nat.le_of_lt lt),if_pos lt]
   exact (step (c.body.site 6) borrow).trans (advance c)
 
-def prepare (read : Pair → Value) (t u : Table) (i : Nat) (k : UInt64) (tmp : Temp) :=
-  slots read t u i {tmp with hash := word (digest k),origin := none}
+def prepare (read : Pair K → Value) (t u : Table K) (i : Nat) (k : K) (tmp : Temp) :=
+  slots read t u i {tmp with hash := word (KeyForm.hash k),origin := none}
 
-theorem digest_read (c : Certificate p q) (fit : t.width < 2^64) (hit : t.at? i = some x) :
+theorem digest_read (c : Certificate p q K) (fit : t.width < 2^64) (hit : t.at? i = some x) :
     run p policy q m (fuel+5) 5 (slots read t u i tmp) = run p policy q m fuel 9 (prepare read t u i x.key tmp) := by
   let s := slots read t u i tmp
   let loan := s.set! 4 (some (.reference (x.record read)))
-  let hash := loan.set! 8 (word (digest x.key))
+  let hash := loan.set! 8 (word (KeyForm.hash x.key))
   let ready := hash.set! 4 none
   have lt := Table.inside hit
   have got : runOp policy s m (.borrowCell 4 0 (.reg 7)) = .ok ⟨true,loan,m⟩ := by
