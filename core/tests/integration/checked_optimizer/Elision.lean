@@ -336,8 +336,9 @@ private def narrowStores : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource
     "fn narrow(x:u16, edit dst:mutbytes)\n  dst.u16le[0] = word(x)\n\
      fn offset(x:word, table:bytes[], edit dst:mutbytes)\n  key := x & 65535\n  row := table[0]\n  dst.u16le[@row.len] = key\n\
-     fn block(x:word, edit dst:mutbytes)\n  base := x & 65532\n  for i in ..4\n    dst.u16le[@2*i] = base + (i & 3)")
-  for name in ["narrow", "offset", "block"] do
+     fn block(x:word, edit dst:mutbytes)\n  base := x & 65532\n  for i in ..4\n    dst.u16le[@2*i] = base + (i & 3)\n\
+     fn limited(n:word, edit dst:mutbytes)\n  i := 0\n  while i < n\n    guard i < 3\n    i += 1\n  dst[0] = i + 252")
+  for name in ["narrow", "offset", "block", "limited"] do
     let p ← IO.ofExcept (g.procedure name)
     let plan := StoredWord.analyze p
     let some (value,layout,pc) := p.code.toList.zipIdx.findSome? (fun (inst,pc) =>

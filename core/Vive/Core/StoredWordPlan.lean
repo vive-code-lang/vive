@@ -11,10 +11,30 @@ private def widen (code : Nat) : Option Nat :=
   let raised := encode (loopBound (code - 1))
   if raised == code then none else some raised
 
+/-- Move a growing unit cursor toward the next comparison threshold.
+    An inclusive test against n can feed n+1 to the header. A second
+    write or a register test keeps the ordinary widening. -/
+private def widenCursor (p : CheckedProc) (pc dst : Nat) (old incoming : Frame) : Frame := Id.run do
+  let some (.step (.cmp .lt (.reg i) limit) ..) := p.code[dst]? | return incoming
+  let latch := if p.code[pc]? matches some (.jump _) then pc-1 else pc
+  let some (.step (.bin .add j (.reg k) (.lit 1)) ..) := p.code[latch]? | return incoming
+  if i != j || i != k then return incoming
+  let next := incoming.upper (.reg i)
+  let mut cap := incoming.upper limit
+  if next ≤ old.upper (.reg i) || cap ≤ next then return incoming
+  for site in [dst+1:latch] do
+    match p.code[site]! with
+    | .step (.cmp _ (.reg slot) (.lit n)) .. | .step (.cmp _ (.lit n) (.reg slot)) .. =>
+      if slot == i && next ≤ n.toNat+1 then cap := min cap n.toNat
+    | .step (.cmp _ a b) .. => if a == .reg i || b == .reg i then return incoming
+    | .step op .. => if (Range.writtenSlots true op).any (·.contains i) then return incoming
+    | _ => pure ()
+  return if next < cap then incoming.put i (encode cap) else incoming
+
 /-- A state reached by a sole forward edge replaces the previous value of
     that edge. Alternative predecessors must join, and backedges can widen. -/
-def merge (inputs : Array Nat) (pc dst : Nat) (old incoming : Frame) :=
-  if dst ≤ pc then Frame.merge widen old incoming
+def merge (p : CheckedProc) (inputs : Array Nat) (pc dst : Nat) (old incoming : Frame) :=
+  if dst ≤ pc then Frame.merge widen old (widenCursor p pc dst old incoming)
   else if inputs[dst]? == some 1 then incoming else Frame.join old incoming
 
 private def inputs (code : Array Instr) : Array Nat := Id.run do
@@ -39,7 +59,7 @@ def solve (p : CheckedProc) (step : Flow) : Option (Certificate p step) := do
   -- A sole forward edge returns the incoming frame. Frame.merge checks
   -- equality itself. Compare the resulting frame only once.
   let counts := inputs p.code
-  let update := fun pc dst old incoming => Analysis.changed? old (merge counts pc dst old incoming)
+  let update := fun pc dst old incoming => Analysis.changed? old (merge p counts pc dst old incoming)
   let table ← (Analysis.iterateChanges p.code.size (entry p) update step).2
   if h : Analysis.closed (entry p) Frame.join step table then some ⟨table,h⟩ else none
 

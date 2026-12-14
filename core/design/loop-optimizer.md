@@ -1084,6 +1084,11 @@ On a backward edge the solver widens a known upper bound only if
 it grows. For example, `base = x & 65532` stays at most 65,532
 throughout a loop. Adding `i & 3` still fits in an unsigned 16-bit
 field. Widening the unchanged bound to 65,535 would lose this fact.
+For a growing cursor incremented by one, the solver can skip intermediate
+bounds up to the strict loop limit or an earlier literal comparison.
+For example, a body that requires `i < 3` before incrementing `i`
+can still prove that `i + 252` fits in a byte after the loop when
+`i` starts at zero.
 The [checker](../Vive/Core/StoredWordPlan.lean) checks the computed
 table against every feasible edge using ordinary joins.
 The [soundness proof](../Vive/Core/StoredWordBounds.lean) covers
