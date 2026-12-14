@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.Fold
+import Vive.Core.DeferredIndex
 import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Output
 import Vive.Surface.Frame.Family.Columns
@@ -64,9 +66,23 @@ def aliasLayout (scope : Thunk Source.Headers.Products) (name : String) :=
   let alias := (calls.layoutScope? shapes).bind (·.alias? key)
   alias.bind (calls.aliasShape? shapes key) <|> shapes.declared? name
 
-/-- Force a suspended index through its cell. Directly composing maps
-    can duplicate the whole inventory in the compiled selector. -/
-@[noinline] private def shared (value : Thunk α) := value.get
+private def referencedTypes : Core.TypeExpr → List String
+  | .integer _ => []
+  | .array _ t => referencedTypes t
+  | .app n args => Core.TypeExpr.nominalKey n :: args.flatMap referencedTypes
+
+private def aliasUses (row : Source.Line) : List String :=
+  match row.words with
+  | ["type",_,"=",ty] => (Core.TypeExpr.read ty).toOption.elim [] referencedTypes
+  | _ => []
+
+private def withAliasDependencies (prior current : Callables) : Callables :=
+  let roots := current.aliases.flatMap aliasUses
+  let find? := fun n => (prior.typeOrigins[n]?.bind List.head?).filter fun row =>
+    row.words.head? matches some "type" | some "domain"
+  let closure := Analysis.Reachable.foldFromRoots roots find? (fun row => .ok (row.elim [] aliasUses))
+    (fun (rows : List Source.Line) row => row.elim rows (· :: rows)) []
+  {current with aliases := current.aliases ++ (closure.toOption.map (·.value)).getD []}
 
 def ProductInputs.index (p : ProductInputs) (codes : Codes) : Source.Headers.ProductIndex :=
   let prior := codes.products.get
@@ -78,10 +94,15 @@ def ProductInputs.index (p : ProductInputs) (codes : Codes) : Source.Headers.Pro
   let headers := prior.headers.map fun source => p.inputs.reverse.foldl (read none) source
   let prepare := fun (h : Source.Headers.Products) => {h with calls := h.calls.bindAliases}
   let aliases := headers.map prepare
-  let single := fun src => prior.headers.map fun h => prepare (read none h src)
+  -- Follow aliases into the earlier headers. A type argument can choose
+  -- which record supplies the fields of the final alias.
+  let single := fun src => prior.headers.map fun h =>
+    if h.calls.aliases matches [] | [_] then prepare (read none h src) else
+    let own := read none {h with calls := {h.calls with aliases := []}} src
+    prepare {own with calls := withAliasDependencies h.calls own.calls}
   -- Adjacent selectors use the latest batch. Build an index of the earlier
   -- batches only when several aliases can share a read of their source.
-  let earlier := Thunk.mk fun _ => p.inputs.foldl
+  let earlier := Core.deferredIndex fun _ => p.inputs.foldl
     (fun (xs : Std.HashMap Nat _) src => xs.insert src.offset (single src)) {}
   let latest? := match p.inputs with
     | src :: _ :: _ => some (src.offset,single src)
@@ -94,7 +115,7 @@ def ProductInputs.index (p : ProductInputs) (codes : Codes) : Source.Headers.Pro
       let current := latest?.bind fun (offset,scope) =>
         let source := if input.offset == offset then scope
           else if input.rows.any (fun (other,_,row) => name != other && aliasRow row) then
-            (shared earlier).getD input.offset (single input)
+            earlier.get.getD input.offset (single input)
           else single input
         aliasLayout source key
       current.filter (·.product.isSome) <|> aliasLayout aliases key
@@ -171,8 +192,9 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offs
     let (updated,_) ← CodeColumns.declare next.groups book
     next := {next with groups := retain next.groups updated book.header.words[1]!}
   let groups := {next.groups with issued}
-  let products := if names then p.products.map (·.add path expanded data.get offset) else p.products
-  let layouts := if names then Thunk.mk fun _ => (shared products).index groups else p.layouts
+  let prior := p.products
+  let products := if names then Core.deferredIndex fun _ => prior.get.add path expanded data.get offset else prior
+  let layouts := if names then products.map (·.index groups) else p.layouts
   return {next with stop := rows.size,products,layouts,groups}
 
 /-- Each projected catalog is bound against its own preceding declarations.

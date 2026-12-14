@@ -152,6 +152,22 @@ pub fn report():word => rankA_data()? * 10 + rankB_tail()?
 """
         self.assertEqual(report(source, []), 1)
 
+    def test_later_aliases_keep_field_order_through_erased_parameters(self):
+        source = """static for key x y in [A left right, B right left]
+  record Row{key}<T> {x}:T {y}:word derive copy forget
+  type Base{key}<T> = Row{key}<T>
+  type Keep{key}<U,V> = V
+static for key in [A B]
+  type Pair{key} = Base{key}<word>
+  type Via{key} = Keep{key}<u8,Pair{key}>
+  static for field i in Pair{key}
+    fn rank{key}_{field}():word => i
+  static for field i in Via{key}
+    fn kept{key}_{field}():word => i
+pub fn report():word => rankA_right()? + 10 * keptB_left()?
+"""
+        self.assertEqual(report(source, []), 11)
+
     def test_alias_parameter_preserves_fixed_fields_and_their_loan(self):
         source = """record T n:word derive copy forget
 record Pair<L,R> fixed:L actual:R derive copy forget
