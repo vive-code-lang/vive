@@ -44,6 +44,31 @@ def Portion (s : Slots) (parent child : ByteView) : Option CallWindow → Prop
   | none => child = parent
   | some win => WindowSlice s win parent child
 
+/-- The same storage and starting address, with a possibly shorter length. -/
+def ByteView.PrefixOf (u v : ByteView) := u = {v with length := u.length} ∧ u.length ≤ v.length
+
+theorem WindowSlice.prefix (slice : WindowSlice s w v u) (zero : w.start = .lit 0) : u.PrefixOf v := by
+  obtain ⟨i,n,start,_,hit⟩ := slice
+  simp [zero,readArg,pure,Except.pure] at start
+  subst i
+  unfold ByteView.window at hit
+  split at hit
+  · contradiction
+  cases hit
+  refine ⟨by simp,?_⟩
+  simp_all
+
+theorem WindowSlice.enlarge (slice : WindowSlice s w u child) (pre : u.PrefixOf v) : WindowSlice s w v child := by
+  obtain ⟨i,n,a,b,hit⟩ := slice
+  refine ⟨i,n,a,b,?_⟩
+  obtain ⟨same,room⟩ := pre
+  unfold ByteView.window at hit ⊢
+  split at hit
+  · contradiction
+  rw [if_neg (by omega)]
+  rw [same] at hit
+  exact hit
+
 theorem Portion.within (r : Portion s parent child w) (width : ∀ x, w = some x → x.stride ≤ n) :
     ByteOrigin.Within (extent parent n) (extent child n) := by
   cases w with

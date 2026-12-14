@@ -74,7 +74,8 @@ def parallelWorkers (site : Site) (left right : WorkerOperands) : Read (List Str
   let inputs := left.inputs ++ right.inputs
   unless inputs.any (·.bounds?.isSome) do return left.words ++ "|" :: right.words
   let roles := left.roles ++ right.roles
-  let loans ← left.preparing (right.preparing (lend site roles inputs.toArray #[]))
+  let terms (w : WorkerOperands) := w.bindings?.elim [] (·.1.expanded)
+  let loans ← left.preparing (right.preparing (lend site roles inputs.toArray #[] (terms left ++ terms right).toArray))
   let size := left.inputs.length
   return left.granted (loans.extract 0 size) ++ "|" :: right.granted (loans.extract size loans.size)
 

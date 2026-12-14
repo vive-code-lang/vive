@@ -4297,12 +4297,19 @@ All three ranges are checked before any loan starts.
 
 To divide one parent into consecutive windows, write
 `lo mid hi := rows[..a], edit rows[a..b], rows[b..]`. Only `mid` can
-write. Repeat the same name or integer literal at each cut. The windows can
-also appear last to first. If `a > b` or `b > rows.len`, the tuple
-refuses without publishing a window. Equal cuts give an empty middle.
+write. Repeat the same name or integer literal at each cut. When the cut names
+identify adjacent windows, list them in any order. If `a > b` or
+`b > rows.len`, the tuple refuses without publishing a window. Equal
+cuts give an empty middle.
 If you split `mid` again, finish using its children before editing `mid`.
 An early edit is an error. The diagnostic names the lender, a child still
 borrowing it and the site where you bound that child.
+
+You can pass the same windows directly to a procedure, as in
+`stamp(rows[..a], edit rows[a..b], rows[b..])?`. In a parallel call,
+one worker can take the middle and the other can take the prefix and
+suffix. Each argument keeps the bounds it had when evaluated. All the
+ranges must fit before the callee or either worker starts.
 
 A helper can return the same partition. Its result types set the permissions.
 

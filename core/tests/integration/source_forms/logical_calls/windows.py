@@ -555,6 +555,59 @@ pub fn caller(a b:word):word => score(a,b)? or return 99
         self.source.write_text(source.replace("mid[0] =", "hi[0] ="))
         self.assert_rejected([VIVE, "check", self.source], "mutable typed view")
 
+    def test_partitioned_field_arguments(self):
+        source = """record Frame data:u16[4] derive copy forget
+fn stamp(hi:view<u16>, edit mid:mutview<u16>, bias:word, lo:view<u16>):word
+  guard mid.len > 0
+  mid[0] = hi[0] +% lo[0]
+  return mid.len +% bias
+fn score(a b:word):word
+  tab := Frame([1,2,3,4])
+  invoke stamp(tab.data[b..], edit tab.data[a..b], 7, tab.data[..a], n)?
+  return n +% word(tab.data[a])
+pub fn caller(a b:word):word
+  return score(a,b)? or return 99
+"""
+        fn = self.export(source, [WORD, WORD])
+        assert [observe(fn, a, b)[0] for a, b in
+                [(1, 3), (2, 2), (3, 2), (1, 5)]] == [14, 99, 99, 99]
+        self.check_framed("sourceOwnership")
+
+    def test_partition_spans_worker_arguments(self):
+        source = """fn mark(edit lo:mutbytes)
+  if lo.len > 0
+    lo[0] = 8
+fn copy(mid:bytes, edit hi:mutbytes)
+  if mid.len > 0 && hi.len > 0
+    hi[0] = mid[0]
+pub fn caller(edit data:mutbytes, a b:word):word !{spawn}
+  invoke parallel copy(data[a..b], edit data[b..]) | mark(edit data[..a])?
+  return data.len
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 4)(1, 2, 3, 4)
+        assert observe(fn, data, 4, 1, 2)[0] == 4
+        assert list(data) == [8, 2, 2, 4]
+        self.check_framed("workerSeparation", "dispatchEntry")
+        self.source.write_text(source.replace("edit data[b..]", "edit data[a..]"))
+        self.assert_rejected([VIVE, "check", self.source], "disjoint")
+
+    def test_partition_keeps_bounds_before_an_edit(self):
+        fn = self.export("""fn skip(edit cut:word):word
+  cut = cut +% 1
+  return cut
+fn mark(lo:bytes, tag:word, edit mid:mutbytes, hi:bytes):word
+  mid[0] = u8(tag)
+  return lo.len +% mid.len +% hi.len
+pub fn caller(edit data:mutbytes, start limit:word):word
+  cut := start
+  return mark(data[..cut], skip(edit cut)?, edit data[cut..limit], data[limit..])?
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 4)(4, 5, 6, 7)
+        assert observe(fn, data, 4, 1, 3)[0] == 3
+        assert list(data) == [4, 5, 2, 7]
+        self.check_framed("sourceOwnership")
+
     def test_returned_partition_separates_workers(self):
         fn = self.export("""fn split<T>(edit xs:mutview<T>, cut:word) -> lo mid hi:mutview<T>
   return xs[..1], xs[1..cut], xs[cut..]

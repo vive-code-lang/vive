@@ -489,36 +489,32 @@ def siblingCallee (site : Surface.Site) (loans : List String) : Read Callee := d
   return resolved (← syntaxContext) (site.token target) target decl
 
 def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array NamedInput)
-    (residents : Array Surface.Frame.ResidentRow) : Read (Array NamedInput) := do
+    (residents : Array Surface.Frame.ResidentRow) (terms : Array Expr) (required := true) : Read (Array NamedInput) := do
   let calls := (← read).calls
   let child := Surface.Frame.Callables.InputViews.child {calls}
-  let projected := actual.toList.zipIdx.filter fun (x,i) =>
-    x.bounds?.isSome && !fields[i]!.type.any child && !residents.any (fun r => (r.paths.lookup x.formal).isSome)
-  if projected.isEmpty then return actual
-  let mut groups := calls.siblings (projected.map (·.1.actual)) fields fun i _ => actual[i]!.actual
-  let mut issued := actual
-  for (x,i) in projected do
-    if let some group := groups[x.actual]? then
-      let loans := Surface.Frame.Sibling.loans calls group ((← typeOf x.actual).bind calls.storageType?)
-      let target ← siblingWorker site loans
-      let slots ← loans.mapM (temporary ·)
-      let views := group.toList.map fun v => actual[v.position]!.bounds?.getD x.actual
-      effect site "call" (target :: views ++ slots) .propagate
-      for v in group, dst in slots do
-        let src := actual[v.position]!
-        let grant := src.grant?.getD {indices := []}
-        issued := issued.set! v.position {src with grant? := some {grant with opened? := some dst}}
-      groups := groups.erase x.actual
-    if issued[i]!.slot != x.actual then continue
-    let f := fields[i]!
-    let some grant := x.grant? | throw "missing window grant"
-    let some (a,n) := grant.extent? | throw "missing window bounds"
-    let parent := (← typeOf x.actual).getD (f.type.getD "")
+  let window? (k : Nat) (f : Source.Formal) : Option Surface.Frame.Sibling.Window := do
+    let x := actual[k]!
+    let grant ← x.grant?
+    guard (grant.opened?.isNone && !f.type.any child && !residents.any (fun r => (r.paths.lookup x.formal).isSome))
+    let (a,n) ← grant.extent?
+    return ⟨a.saved,n.saved,terms[k]!⟩
+  let issue (loans args : List String) := do
+    let target ← siblingWorker site loans
+    let slots ← loans.mapM (temporary ·)
+    effect site "call" (target :: args ++ slots) .propagate
+    return slots
+  let single (f : Source.Formal) (src lo n : String) := do
+    let parent := (← typeOf src).getD (f.type.getD "")
     let some (op,ty) := calls.argumentWindow? parent f | throw "missing window carrier"
     let dst ← temporary ty
-    effect site op [dst,x.actual,a.saved,n.saved] .propagate
-    issued := issued.set! i {x with grant? := some {grant with opened? := some dst}}
-  return issued
+    effect site op [dst,src,lo,n] .propagate
+    return dst
+  let slots := fields.zip (actual.toList.map NamedInput.actual)
+  let issued ← calls.lend slots window? required typeOf issue single
+  return actual.zipWith (fun x dst =>
+    if x.actual == dst then x else
+    let grant := x.grant?.getD {indices := []}
+    {x with grant? := some {grant with opened? := some dst}}) issued
 
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
@@ -643,7 +639,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         mark site other
         effect site "le" [d,a] .propagate
         mark site pass
-    if separate then actual ← lend site fields actual residents
+    if separate || (cuts?.isNone && actual.size ≥ 3 && original.any Surface.Frame.Sibling.namedCut) then
+      actual ← lend site fields actual residents original.toArray separate
     consumes held.reads.toList
     let mut onRefusal := none
     if !owners.isEmpty then

@@ -243,42 +243,31 @@ private def siblingWorker (t : Token) (types : List String) : Compile String := 
     return Source.Declaration.worker site name.declaration (Sibling.frame types) (lines.map fun ws => {site with content := .text ws})
   return worker.target
 
-private abbrev Extents := Std.HashMap String (String × String)
-
-private def windowText (src : String) (bounds : String × String) :=
-  s!"{src}[{bounds.1},{bounds.2}]"
+private abbrev Extents := Std.HashMap String Sibling.Window
 
 private def frameArguments (fields : List α) (role : α → String)
     (names : Std.HashMap String String) (windows : Extents) := fields.map fun field =>
   let key := role field
   let src := names.get! key
-  (windows[key]?).elim src (windowText src)
+  (windows[key]?).elim src (·.actual src)
 
 /-- Index by role position so two workers may use the same formal names. -/
 private def lendArguments (t : Token) (slots : List (Source.Formal × String))
-    (extent? : Nat → Source.Formal → Option (String × String)) : Compile (Array String) := do
+    (window? : Nat → Source.Formal → Option Sibling.Window)
+    (required := true) : Compile (Array String) := do
   let calls := (← get).calls
-  let fields := slots.map Prod.fst
-  let mut places := (slots.map Prod.snd).toArray
-  let pending := slots.zipIdx.filterMap fun ((f,src),i) =>
-    (extent? i f).map fun (lo,n) => (i,f,src,lo,n)
-  let mut siblings := calls.siblings (pending.map fun (_,_,src,_,_) => src) fields fun i _ => places[i]!
-  for (i,f,src,lo,n) in pending do
-    if let some group := siblings[src]? then
-      let loans := Sibling.loans calls group ((← placeType src).bind calls.storageType?)
-      let target ← siblingWorker t loans
-      let children ← loans.mapM freshSlot
-      let actuals := group.toList.map fun v => (extent? v.position fields[v.position]!).elim src (windowText src)
-      emitCall t.toSite target (actuals ++ children) .propagate
-      for sibling in group, dst in children do places := places.set! sibling.position dst
-      siblings := siblings.erase src
-    unless places[i]! == src do continue
+  let issue (loans args : List String) := do
+    let target ← siblingWorker t loans
+    let slots ← loans.mapM freshSlot
+    emitCall t.toSite target (args ++ slots) .propagate
+    return slots
+  let single (f : Source.Formal) (src lo n : String) := do
     let parent := (← placeType src).getD (f.type.getD "")
     let some (op,ty) := calls.argumentWindow? parent f | problem t s!"cannot open '{src}' for {f.name}"
     let dst ← freshSlot ty
     emit t.toSite [op,dst,src,lo,n,"?"]
-    places := places.set! i dst
-  return places
+    return dst
+  calls.lend slots window? required placeType issue single
 
 /-- Check before transferring inputs when refusal has its own continuation.
     Otherwise the adapter performs the checks. A wrapped end is below its start. -/
@@ -399,7 +388,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         if i == 1 && name != names.get! callee.inputs.head!.name then
           problem t "both mutable windows must come from the same buffer or child"
         children := children.push ⟨lo,n,ChildLimit.select count endpoint (i < lastCut)⟩
-      else windows := windows.insert f.name (lo,n)
+      else windows := windows.insert f.name ⟨lo,n,a⟩
       continue
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let hint := callee.inputHint f <|> hints[f.name]?
@@ -477,11 +466,14 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let parent := names.get! callee.inputs.head!.name
     let grant ← ChildCall.prepare t.toSite parent children separate
     residents := {residents with child? := some grant}
-  if separate && !windows.isEmpty then
+  if (separate && !windows.isEmpty) || (captures?.isNone && windows.size ≥ 3 && args.any Sibling.namedCut) then
     let slots := callee.inputs.map fun f => (f,names.get! f.name)
-    let places ← lendArguments t slots (fun _ f => windows[f.name]?)
-    for f in callee.inputs, dst in places do names := names.insert f.name dst
-    windows := {}
+    let places ← lendArguments t slots (fun _ f => windows[f.name]?) separate
+    for (f,src) in slots, dst in places do
+      if dst != src then
+        names := names.insert f.name dst
+        if !separate then windows := windows.erase f.name
+    if separate then windows := {}
   return {names,windows,residents,owners,cuts := saved}
 
 /-- Give the occupancy checker the authored call and role when there is
@@ -772,7 +764,8 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     if let .slot f := field then
       capture := capture || match a.value with
         | .place _ => cuts?.isSome && f.byValue
-        | .window .. => cuts?.isSome || separate || a.value.edits != 0 || f.type.any child
+        | .window .. => cuts?.isSome || separate || a.value.edits != 0 || f.type.any child ||
+            Sibling.maySplit args (·.value) a.value
         | .resident .. => true
     if let some mark := a.mode? then
       let .slot f := field | problem mark "write a mode on an individual place"

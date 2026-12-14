@@ -317,7 +317,9 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   let calls := (← read).calls
   let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal
   let selected := slots.any fun (field,x,r) => r.isSome || (x matches .resident ..) ||
-    match field,x with | .slot f, .window .. => localWindow calls f | _,_ => false
+    match field,x with
+    | .slot f, .window .. => localWindow calls f || Surface.Frame.Sibling.maySplit xs id x
+    | _,_ => false
   unless separate || selected || Windows.mayEdit xs do return none
   let mut inputs := #[]
   let mut outputs := #[]

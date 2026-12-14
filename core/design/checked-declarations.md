@@ -1092,8 +1092,13 @@ on the caller's exclusive-input requirement.
 For a contiguous tuple such as `return rows[..a], rows[a..b], rows[b..]`,
 the compiler and framed reader share the [source partition](../Vive/Surface/Frame/CallScope/Siblings.lean).
 The reader recovers each grant's operands, both exits and the final
-result places from the lexical body. The [window tests](../tests/integration/source_forms/logical_calls/windows.py)
-also check the permissions and worker separation on the resulting views.
+result places from the lexical body. For windows passed directly to a
+callee, the [grant proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
+follows the successful grants of earlier prefixes. A prefix begins at the
+original address. The child's captured offset and length select the same
+descriptor on that prefix and the full parent, including an empty child.
+The [window tests](../tests/integration/source_forms/logical_calls/windows.py)
+also check permissions and separation when the windows span both workers.
 
 In `test_reuse_workers_after_a_conditional_split`, the helper reads one
 window while splitting the other. On success two joins use a child

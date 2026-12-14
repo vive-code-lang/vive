@@ -19,24 +19,25 @@ inductive Carrier (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : N
   | issued (r : Route) (held : r.slot = slot) (root : r.path = path) (borrowed : r.target = dst)
       (flow : r.Valid g q operand) (closed : Sealed r g q operand) : Carrier g q actuals slot path dst operand (some r.method)
 
-private def source? (dst : Nat) : Instr → Option (Nat × Method)
-  | .step (.lend i h n t) .. => if i = dst then some (h,.elements n t) else none
-  | .step (.host (.shareBytes i h)) .. => if i = dst then some (h,.shared) else none
+@[inline] private def source? : Instr → Option (Nat × Nat × Method)
+  | .step (.lend i h n t) .. => some (i,h,.elements n t)
+  | .step (.host (.shareBytes i h)) .. => some (i,h,.shared)
   | .step (.object (.view i h a n v)) .. =>
-    if ok : i = dst ∧ v.byElement then some (h,.view a n ⟨v,ok.2⟩) else none
-  | .step (.openSpan i h a n) .. => if i = dst then some (h,.span a n) else none
-  | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
-  | .step (.openWindow ⟨i,h,a,n,none⟩) .. => if i = dst then some (h,.bytes a n) else none
-  | .step (.object (.reborrow i h)) .. => if i = dst then some (h,.whole) else none
+    if ok : v.byElement then some (i,h,.view a n ⟨v,ok⟩) else none
+  | .step (.openSpan i h a n) .. => some (i,h,.span a n)
+  | .step (.openSlice i h a n) .. => some (i,h,.slice a n)
+  | .step (.openWindow ⟨i,h,a,n,none⟩) .. => some (i,h,.bytes a n)
+  | .step (.object (.reborrow i h)) .. => some (i,h,.whole)
   | _ => none
 
 private def candidate (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : Nat) (path : Core.PlacePath)
     (dst operand holder : Nat) (method : Option Method) (worker? : Option Siblings.Call := none) :
     Option (PLift (Carrier g q actuals slot path dst operand method)) := do
-  if let some b := worker? then
-    if ok : path = {} ∧ b.parent = slot ∧ b.dst = dst ∧ b.method? = method then
+  if let some worker := worker? then
+    let b := {worker with parent := slot}
+    if ok : path = {} ∧ b.dst = dst ∧ b.method? = method then
       let checked ← b.check g q actuals
-      return ⟨ok.2.2.2 ▸ .sibling b ok.1 ok.2.1 ok.2.2.1 checked.down⟩
+      return ⟨ok.2.2 ▸ .sibling b ok.1 rfl ok.2.1 checked.down⟩
     none
   let issue (m : Method) : Option (PLift (Carrier g q actuals slot path dst operand (some m))) := do
     let r : Route := ⟨⟨slot,path,holder⟩,dst,m⟩
@@ -90,16 +91,18 @@ private def supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : 
   if same : slot = dst ∧ path = {} then some (Supply.direct (.same same.1 same.2))
   else q.code.findSome? fun ins => do
     let worker? := Siblings.Call.candidate? g q dst ins
-    let (full,method) ← (source? dst ins).map (fun (s,m) => (s,some m)) <|> worker?.map (fun b => (b.parent,b.method?))
+    let opened := (source? ins).filter (·.1 == dst)
+    let (full,method) ← opened.map (fun (_,s,m) => (s,some m)) <|> worker?.map (fun b => (b.parent,b.method?))
     if let some proof := candidate g q actuals slot path dst dst full method worker? then
       return Supply.direct proof.down
     unless method matches some (.view ..) | some (.bytes ..) | none do none
-    let cut ← candidate g q actuals full {} dst dst full method worker?
     q.code.findSome? fun loan => do
-      let (holder,initial) ← source? full loan
-      if shape : typedProjection g q slot full path (some initial) method then
-        let owner ← candidate g q actuals slot path full dst holder (some initial)
-        return ⟨full,some initial,method,owner.down,cut.down,shape⟩
+      let (base,holder,initial) ← source? loan
+      unless base == full || worker?.isSome do none
+      if shape : typedProjection g q slot base path (some initial) method then
+        let owner ← candidate g q actuals slot path base dst holder (some initial)
+        let cut ← candidate g q actuals base {} dst dst full method worker?
+        return ⟨base,some initial,method,owner.down,cut.down,shape⟩
       none
 
 /-- A view opens the requested interval. A slice lends its whole

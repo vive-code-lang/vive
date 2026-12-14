@@ -6249,13 +6249,19 @@ this grant in order and check them all before lending any window.
 On each parent, a pair with an exclusive member must be provably disjoint.
 
 An exclusive partition can cover one parent with three or more consecutive
-windows, in forward or reverse order. Repeat the same name or integer literal
-at each cut. Surface can split the whole range and then each remaining prefix.
+windows. Repeat the same name or integer literal at each cut. When those
+endpoints identify consecutive ranges, the windows can appear in any
+order. Surface can split the whole range and then each remaining prefix.
 The prefix needs write access only if one of its windows does. Thus
 `lo mid hi := data[..a], edit data[a..b], data[b..]` requires
 `0 ≤ a ≤ b ≤ data.len` and lends only the middle window for writing.
 No result becomes visible until every cut succeeds. The same rule
-applies to a tuple return.
+applies to a tuple return and to window arguments in a logical call, an
+explicit frame call or both workers of a join. Other arguments may appear
+between windows. Each window keeps its offset and length from argument
+evaluation. When splitting at successive cuts, the grants start with the
+last range in address order. Each next range must fit the remaining
+prefix. All checks precede entry into the callee or either worker.
 
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
