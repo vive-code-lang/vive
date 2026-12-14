@@ -37,8 +37,8 @@ theorem Certificate.action (law : Certificate c) (act : Hosted.Action p policy m
       obtain ⟨l,r,_,_,seen,lc,rc⟩ := law.fork here site lf rf
       obtain ⟨_,frame_,_⟩ := here.now
       obtain ⟨left,right⟩ := frame_.workers site lf rf
-      have ls := (law.locals ⟨left.proc,by simpa using left.body⟩).entry left.valid
-      have rs := (law.locals ⟨right.proc,by simpa using right.body⟩).entry right.valid
+      have ls := (law.valid.locals left.registered).entry left.valid
+      have rs := (law.valid.locals right.registered).entry right.valid
       have lc_ := closedOver seen lc.1
       have rc_ := closedOver seen rc.1
       have both := launch l r lc_ rc_ ls rs
@@ -62,8 +62,8 @@ theorem Certificate.action (law : Certificate c) (act : Hosted.Action p policy m
     cases left with | done ls le _ =>
     cases right with | done rs re _ =>
       obtain ⟨l,r,_⟩ := law.fork here site lf rf
-      have lEmpty := (law.locals ⟨ls.proc,by simpa using ls.body⟩).exit le.2
-      have rEmpty := (law.locals ⟨rs.proc,by simpa using rs.body⟩).exit re.2
+      have lEmpty := (law.valid.locals ls.registered).exit le.2
+      have rEmpty := (law.valid.locals rs.registered).exit re.2
       refine ⟨tree.1,.keep ledger ⟨rfl,rfl⟩ ?_⟩
       simp only [holdings,target_eq lf,target_eq rf,worker,suspend,plus_assoc] at ledger
       have join := joined l r lEmpty rEmpty (here.now.typed here.start.valid).1.1 ledger

@@ -235,63 +235,67 @@ private theorem suppliedEntry (cert : Certificate source program name hosted)
     obtain ⟨_,callee⟩ := cert.body member (by simpa using found) (.inr (.inr (.inr ordinary)))
     exact ⟨_,_,callee,callee.enter typed⟩
 
+/-- The active frame keeps its entry size as it realizes the current flow row. -/
+private theorem Certificate.reached {root : CheckedProc} (cert : Certificate source program name hosted)
+    (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
+    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack) :
+    ∃ rows values, Body source program cert.names f.proc rows ∧
+      Matches program.records values (factsAt program.records f.proc.decl rows f.pc) f.slots ∧
+      (state rows f.pc).size = (state rows 0).size := by
+  obtain ⟨_,saved,path⟩ := current
+  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
+  have seen := walk cert path body entry
+  exact ⟨_,_,body,seen,seen.realizes.size_eq.trans ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm)⟩
+
 theorem suppliedCurrent (cert : Certificate source program name hosted)
     (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
     (active : Provider.Current program policy (Supply program.records) proc (entrySlots proc args) frame stack) :
     ∃ rows, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       Realizes (state rows frame.pc) frame.slots ∧
       ∃ values, Matches program.records values (factsAt program.records frame.proc.decl rows frame.pc) frame.slots := by
-  obtain ⟨_,saved,path⟩ := active
-  obtain ⟨_,_,body,start⟩ := suppliedEntry cert resolved inputs saved
-  have seen := walk cert path body start
+  obtain ⟨_,_,body,seen,_⟩ := cert.reached resolved inputs active
   exact ⟨_,body.flow,seen.realizes,_,seen⟩
 
-theorem Certificate.value {root : CheckedProc} (cert : Certificate source program name hosted)
+section
+variable {root : CheckedProc} (cert : Certificate source program name hosted)
     (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
     (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) frame stack)
+include cert resolved inputs current
+
+theorem Certificate.value
     (read : liveAt frame.slots i = .ok v) :
     Shaped program.records (layout program.records (slotAt frame.proc.decl i).ty) v := by
   obtain ⟨_,_,_,_,seen⟩ := suppliedCurrent cert resolved inputs current
   exact Matches.typedSlot seen (source_slot read)
 
-theorem Certificate.transfers {root : CheckedProc} (cert : Certificate source program name hosted)
-    (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
-    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) frame stack)
+theorem Certificate.transfers
     (site : frame.proc.code[frame.pc]? = some instr) :
     ∃ rows values, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       Matches program.records values (factsAt program.records frame.proc.decl rows frame.pc) frame.slots ∧
       Ownership.safeAt program.records frame.proc.decl (factsAt program.records frame.proc.decl rows frame.pc) instr := by
-  obtain ⟨_,saved,path⟩ := current
-  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
-  have seen := walk cert path body entry
-  exact ⟨_,_,body.flow,seen,(body.site _ _ site (seen.realizes.size_eq.trans
-    ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))).2.2⟩
+  obtain ⟨_,_,body,seen,size⟩ := cert.reached resolved inputs current
+  exact ⟨_,_,body.flow,seen,(body.site _ _ site size).2.2⟩
 
 /-- Recover the specific primitive transfer checked at the current PC. -/
-theorem Certificate.operation {root : CheckedProc} (cert : Certificate source program name hosted)
-    (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
-    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) frame stack)
+theorem Certificate.operation
     (site : frame.proc.code[frame.pc]? = some (.step op yes no))
     (localOp : ∀ name types slots windows, op ≠ .call name types slots windows) :
     ∃ rows values edges, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       (state rows frame.pc).size = (state rows 0).size ∧
       Matches program.records values (factsAt program.records frame.proc.decl rows frame.pc) frame.slots ∧
       primitive program.records frame.proc.decl (factsAt program.records frame.proc.decl rows frame.pc) op = some edges := by
-  obtain ⟨_,saved,path⟩ := current
-  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
-  have seen := walk cert path body entry
-  cases body.lookup entry path seen site with
+  obtain ⟨_,_,body,seen,size⟩ := cert.reached resolved inputs current
+  cases (body.site _ _ site size).1 with
   | call => exact (localOp _ _ _ _ rfl).elim
-  | op computed _ _ => exact ⟨_,_,_,body.flow,seen.realizes.size_eq.trans
-      ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm),seen,computed⟩
+  | op computed _ _ => exact ⟨_,_,_,body.flow,size,seen,computed⟩
 
-theorem Certificate.unpacks {root : CheckedProc} (cert : Certificate source program name hosted)
-    (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
-    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) frame stack)
+theorem Certificate.unpacks
     (site : frame.proc.code[frame.pc]? = some (.step (.unpack src ids) yes no))
     (held : liveAt frame.slots src = .ok (.record vs)) : ids.length ≤ vs.length := by
   obtain ⟨_,_,_,_,_,seen,computed⟩ := cert.operation resolved inputs current site (by simp)
   exact Nat.le_of_eq (unpack_size seen computed held)
+
+end
 
 end Vive.Core.Reference.FrameOccupancy.Composition
 
@@ -349,29 +353,6 @@ theorem Step.capture (step : Step p names d row y n (.call name types xs ws))
         rw [restored.2 i]
         exact done.free a (by rw [← typed.arity,arity]; exact past)),restored.1]
 
-theorem Certificate.called {root : CheckedProc} (cert : Certificate source program entryName hosted)
-    (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
-    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack)
-    (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
-    (found : Machine.findProc program name = .ok child)
-    (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
-    Ownership.Capture program.records child.decl f.slots xs actual parents := by
-  obtain ⟨_,saved,path⟩ := current
-  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
-  have seen := walk cert path body entry
-  have atSite := body.site _ _ site (seen.realizes.size_eq.trans
-    ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))
-  exact Step.capture atSite.1 seen atSite.2.2 found prepared
-
-theorem Certificate.prepare {root : CheckedProc} (cert : Certificate source program entryName hosted)
-    (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
-    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack)
-    (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
-    (found : Machine.findProc program name = .ok child)
-    (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
-    Inputs program.records child.decl actual :=
-  (cert.called resolved inputs current site found prepared).typed
-
 private def Certificate.restrictRoot (cert : Certificate source program name hosted)
     (member : target ∈ cert.names) (found : program.findProc? target = some child)
     (ordinary : child.decl.nativeLeaf.isSome = false) : Certificate source program target hosted := by
@@ -382,17 +363,38 @@ private def Certificate.restrictRoot (cert : Certificate source program name hos
     rintro rfl
     simp_all [Supplied]
 
-theorem Certificate.forChild {root : CheckedProc} (cert : Certificate source program entryName hosted)
+section
+variable {root : CheckedProc} (cert : Certificate source program entryName hosted)
     (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
     (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack)
+include cert resolved inputs current
+
+theorem Certificate.called
+    (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
+    (found : Machine.findProc program name = .ok child)
+    (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
+    Ownership.Capture program.records child.decl f.slots xs actual parents := by
+  obtain ⟨_,_,body,seen,size⟩ := cert.reached resolved inputs current
+  have atSite := body.site _ _ site size
+  exact Step.capture atSite.1 seen atSite.2.2 found prepared
+
+theorem Certificate.prepare
+    (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
+    (found : Machine.findProc program name = .ok child)
+    (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
+    Inputs program.records child.decl actual :=
+  (cert.called resolved inputs current site found prepared).typed
+
+theorem Certificate.forChild
     (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
     (found : program.findProc? name = some child) (ordinary : child.decl.nativeLeaf.isSome = false) :
     Nonempty (Certificate source program name hosted) := by
-  obtain ⟨_,saved,path⟩ := current
-  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
-  cases body.lookup entry path (walk cert path body entry) site with
+  obtain ⟨_,_,body,_,size⟩ := cert.reached resolved inputs current
+  cases (body.site _ _ site size).1 with
   | op computed => cases computed
   | call member => exact ⟨cert.restrictRoot member found ordinary⟩
+
+end
 
 private theorem Certificate.worker (cert : Certificate source program name hosted)
     (seen : Matches program.records args a slots) (arm : Parallel.Arm)
@@ -418,12 +420,9 @@ theorem Certificate.dispatch {root : CheckedProc} (cert : Certificate source pro
     Nonempty (Certificate source program gate.left.name hosted) ∧
     Nonempty (Certificate source program gate.right.name hosted) ∧
     left.decl.nativeLeaf.isSome = false ∧ right.decl.nativeLeaf.isSome = false := by
-  obtain ⟨_,saved,path⟩ := current
-  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
-  have seen := walk cert path body entry
+  obtain ⟨_,_,body,seen,size⟩ := cert.reached resolved inputs current
   have atGate := (ParallelReturn.site_calls _ _ _ active).2.1
-  have both := (body.site _ _ atGate (seen.realizes.size_eq.trans
-    ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))).2.1
+  have both := (body.site _ _ atGate size).2.1
   dsimp only [dispatchable] at both
   simp only [active,Bool.and_eq_true] at both
   obtain ⟨ls,lc,lo⟩ := cert.worker seen _ lf both.1

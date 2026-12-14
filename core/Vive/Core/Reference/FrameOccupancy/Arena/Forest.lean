@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.SelectStep
 import Vive.Core.Reference.FrameOccupancy.Arena.Worker
+import Vive.Core.Reference.FrameOccupancy.Arena.OperandRules
 
 namespace Vive.Core.Reference.Ownership.Arena
 open Interleaving
@@ -15,11 +16,77 @@ structure Active (c : Certificate src p entry) (policy : RunPolicy) (q : Checked
   now : Current c q s a.frame a.stack
   past : Provider.Current p policy supply q (entrySlots q s) a.frame a.stack
 
+def Registered (c : Certificate src p entry) (q : CheckedProc) :=
+  Hosted.Registered p c.names q ∧ q.decl.nativeLeaf.isNone
+
+theorem Certificate.registered (c : Certificate src p entry) : Registered c c.root :=
+  ⟨⟨_,c.included,c.resolved⟩,c.local_⟩
+
+theorem Began.registered (h : Began c q s) : Registered c q :=
+  ⟨h.proc,by simpa using h.body⟩
+
+theorem Began.reached (start : Began c root args) (safe : Hosted.Control p c.names)
+    (ks : Provider.SavedPath p policy supply root init q first stack) : Registered c q :=
+  ⟨Hosted.stays safe start.proc ks,by simpa using Hosted.plain start.body ks⟩
+
+theorem Active.registered (h : Active c policy q args a supply) (safe : Hosted.Control p c.names) :
+    Registered c a.frame.proc :=
+  let ⟨_,saved,_⟩ := h.past
+  h.start.reached safe saved
+
+theorem Active.root (h : Active c policy q args a supply) (empty_ : a.stack = []) : a.frame.proc = q := by
+  obtain ⟨_,history,_⟩ := h.past
+  rw [empty_] at history
+  generalize a.frame.proc = proc at history ⊢
+  cases history; rfl
+
+namespace OperandRules.Valid
+variable {rule : OperandRules p}
+
+theorem locals (all : rule.Valid c) (here : Registered c q) : Linear.Local p.records q.decl :=
+  let ⟨_,_,ok⟩ := (all _ here.1).1 here.2
+  ok.1
+
+theorem site (all : rule.Valid c) (here : Registered c q) (ins : q.code[i]? = some op) :
+    rule.connected q i op := by
+  obtain ⟨_,_,ok⟩ := (all _ here.1).1 here.2
+  obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp ins
+  exact (ok.2 ⟨_,inside⟩).1
+
+/-- Tie the validated operands to the row reached by the active machine. -/
+theorem safe (all : rule.Valid c) (control : Hosted.Control p c.names) (h : Active c policy q s a supply)
+    (site : a.frame.proc.code[a.frame.pc]? = some ins) :
+    ∃ args row, FrameOccupancy.Composition.Matches p.records args row a.frame.slots ∧
+      rule.safe a.frame.proc a.frame.pc row ins := by
+  obtain ⟨registered_,plain⟩ := h.registered control
+  obtain ⟨_,flow,ok⟩ := (all _ registered_).1 plain
+  obtain ⟨args,⟨rows,info,point⟩,_⟩ := h.now
+  cases Except.ok.inj (flow.symm.trans info.flow)
+  obtain ⟨bound,found⟩ := Array.getElem?_eq_some_iff.mp site
+  have known := (ok.2 ⟨_,bound⟩).2 (point.matched.realizes.size_eq.trans point.width)
+  exact ⟨_,_,point.matched,by simpa [found] using known⟩
+
+end OperandRules.Valid
+
 theorem Active.body (h : Active c policy q s a supply) (safe : Hosted.Control p c.names) :
     Hosted.Admitted p c.names a.frame.proc ∧ a.frame.pc < a.frame.proc.code.size := by
   obtain ⟨_,saved,path⟩ := h.past
   have body := safe.body (Hosted.stays safe h.start.proc saved)
   exact ⟨body,Hosted.currentPC body (Hosted.plain h.start.body saved) path⟩
+
+theorem Active.callerWidth (h : Active c policy q s a supply) (stack : a.stack = k::ks) :
+    k.caller.slots.size = k.caller.proc.decl.slots.length := by
+  obtain ⟨_,entered,room,_⟩ := (h.now.typed h.start.valid).2 k (by simp [stack])
+  exact room.trans entered.1
+
+theorem Active.noFault (h : Active c policy q s a supply) (safe : Hosted.Control p c.names)
+    (step : Provider.Step p policy oracle a.frame a.stack m host (.stop (.fault why) n) final) : False := by
+  have clean := (h.body safe).1.ordinary a.frame.pc
+  cases step with
+  | foreign call => cases call
+  | ordinary raw =>
+    cases ks : a.stack <;> rw [ks] at raw <;> cases InstructionStep.observed raw with
+    | fault site => exact clean site
 
 theorem Active.bounds (h : Active c policy q s a supply) (safe : Hosted.Control p c.names)
     (site : Parallel.site a.frame.proc a.frame.pc = .ok gate)

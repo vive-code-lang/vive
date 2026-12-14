@@ -24,7 +24,7 @@ structure Serial (law : Certificate c) (policy : RunPolicy) (args : Slots)
 private theorem Certificate.begin (law : Certificate c) (typed : Inputs p.records c.root.decl args) (empty_ : Closed m) :
     Serial law policy args (frame c.root args) [] m := by
   have start : Began c c.root args := ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
-  have free := (law.localSlots ⟨start.proc,c.local_⟩).entry typed
+  have free := (law.valid.locals c.registered).entry typed
   refine ⟨⟨start,start.enter,⟨_,.root,.entry⟩⟩,⟨none,empty_,?_⟩,?_⟩
   · intro k
     simp [worker,frame,pile,plus,free.zero law.root,nothing,expected]
@@ -53,13 +53,7 @@ private theorem Serial.step {law : Certificate c} (s : Serial law policy args f 
   | stop out n =>
     cases out with
     | returned ok slots => exact ⟨law.closedExit ready.2 holds,_,_,rfl,ready.2⟩
-    | fault =>
-      have clean := (here.body law.control).1.ordinary f.pc
-      cases ran with
-      | foreign call => cases call
-      | ordinary raw =>
-        cases ks <;> cases InstructionStep.observed raw with
-        | fault site => exact (clean site).elim
+    | fault => exact (here.noFault law.control ran).elim
 
 /-- A declared foreign worker may return any typed, accounted frame. It does
     not receive pool registers and must leave the pool store intact. -/

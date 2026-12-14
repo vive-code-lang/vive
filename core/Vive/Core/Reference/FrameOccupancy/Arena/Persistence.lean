@@ -22,6 +22,12 @@ theorem Kept.endState (path : Kept x driver p cfg policy admit t w ticks last af
   | here h => exact ⟨rfl,h⟩
   | more _ step _ ih => rw [Hosted.run,step]; exact ih
 
+theorem Kept.opened (path : Kept x driver p cfg policy admit t w ticks last after) :
+    after.1.memory.arenas[x.id]? ≠ none := by
+  obtain ⟨_,hit,_⟩ := path.endState.2
+  rw [hit]
+  exact Option.some_ne_none _
+
 /-- Identify a real recovery instruction in the given schedule and
     every state of its prefix since publication. -/
 def Collected (x : Payload) (driver : Hosted.Driver σ) (p : Checked) (cfg : Runtime.Service.RunOptions)
@@ -31,7 +37,7 @@ def Collected (x : Payload) (driver : Hosted.Driver σ) (p : Checked) (cfg : Run
     Hosted.step driver p cfg policy tick prior before (admit tick) = .ok (next,after) ∧
     x.collectedAt p policy before prior.1.memory next after.1.memory
 
-variable {c : Arena.Certificate src p entry} {x : Payload}
+variable {p : Checked} {c : Arena.Certificate src p entry} {x : Payload}
 
 theorem Forest.retains (h : Forest c policy q args task) (control : Hosted.Control p c.names)
     (world : Valid p.records tags w.memory) (answers : Hosted.Respondent p c.names driver)
@@ -55,7 +61,7 @@ theorem Forest.retains (h : Forest c policy q args task) (control : Hosted.Contr
       exact .inr ⟨tick::pre,i,rest,_,_,_,_,by simp [eq],.more stored step kept,arrive,receipt⟩
     · exact .inr ⟨[],tick,tail,_,_,_,_,rfl,.here stored,step,take⟩
 
-private theorem continueWith (past : Hosted.run driver p cfg policy task w ticks admit = .ok (u,mid)) (more : List Nat) :
+theorem Authorized.resume (past : Hosted.run driver p cfg policy task w ticks admit = .ok (u,mid)) (more : List Nat) :
     Hosted.run driver p cfg policy task w (ticks ++ more) admit = Hosted.run driver p cfg policy u mid more admit ∧
       (Authorized tags driver p cfg policy admit task w (ticks ++ more) → Authorized tags driver p cfg policy admit u mid more) := by
   induction ticks generalizing task w with
@@ -67,49 +73,46 @@ private theorem continueWith (past : Hosted.run driver p cfg policy task w ticks
 
 namespace Linear
 
-/-- With a scoped source certificate, arbitrary interleavings need
-    no separate reservation evidence to preserve pending values. -/
-theorem Certificate.retains (law : Certificate c) (typed : Inputs p.records c.root.decl args)
+variable {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {args : Slots}
+  {σ : Type} {driver : Hosted.Driver σ} {host state : σ} {bond : σ → Asset → Nat}
+  {admit : Nat → Activation → Bool} {w v : World} {t : Task}
+
+variable (law : Certificate c) (typed : Inputs p.records c.root.decl args)
     (empty_ : Closed w.memory) (answers : Hosted.Respondent p c.names driver)
     (accounted : Hosted.Accounted driver p bond) (funds : Asset.capacity.frame args + bond host .capacity ≤ w.memory.held)
     (past : Hosted.run driver p cfg policy (Execution.start c.root args banks) (w,host) pre admit = .ok (t,v,state))
-    (stored : x.stored v.memory)
+include law typed empty_ answers accounted funds past
+
+/-- With a scoped source certificate, arbitrary interleavings need
+    no separate reservation evidence to preserve pending values. -/
+theorem Certificate.retains (stored : x.stored v.memory)
     (rest : Hosted.run driver p cfg policy t (v,state) ticks admit = .ok (last,after,next)) :
     Kept x driver p cfg policy admit t (v,state) ticks last (after,next) ∨
     Collected x driver p cfg policy admit t (v,state) ticks := by
   obtain ⟨here,_,_,world,balance⟩ := law.parallel typed empty_ answers accounted funds past
   have held := balance.funded (by simpa [empty_.noPending] using funds)
-  obtain ⟨same,tail⟩ := continueWith (tags := fun _ => law.ty) past ticks
+  obtain ⟨same,tail⟩ := Authorized.resume (tags := fun _ => law.ty) past ticks
   have rights := (law.authorized typed empty_ answers accounted funds (same.trans rest)).1
   exact here.retains law.control world answers accounted held (tail rights) rest stored
 
-theorem Certificate.collected (law : Certificate c) (typed : Inputs p.records c.root.decl args)
-    (empty_ : Closed w.memory) (answers : Hosted.Respondent p c.names driver)
-    (accounted : Hosted.Accounted driver p bond) (funds : Asset.capacity.frame args + bond host .capacity ≤ w.memory.held)
-    (past : Hosted.run driver p cfg policy (Execution.start c.root args banks) (w,host) pre admit = .ok (t,v,state))
-    (stored : x.stored v.memory)
+theorem Certificate.collected (stored : x.stored v.memory)
     (rest : Hosted.run driver p cfg policy t (v,state) ticks admit = .ok (.returned stop held bs,after,next)) :
     Collected x driver p cfg policy admit t (v,state) ticks := by
   rcases law.retains typed empty_ answers accounted funds past stored rest with remains|recovered
-  · have all := (continueWith (tags := fun _ => law.ty) past ticks).1.trans rest
+  · have all := (Authorized.resume (tags := fun _ => law.ty) past ticks).1.trans rest
     have closed := (law.returned typed empty_ answers accounted funds all).1
-    obtain ⟨_,hit,_⟩ := remains.endState.2
-    rw [closed x.id] at hit
-    contradiction
+    exact (remains.opened (closed x.id)).elim
   · exact recovered
 
 /-- Every selected fill in a completed run reaches the matching
     recovery unchanged, even if the procedure returns refusal. -/
-theorem Certificate.delivers (law : Certificate c) (typed : Inputs p.records c.root.decl args)
-    (empty_ : Closed w.memory) (answers : Hosted.Respondent p c.names driver)
-    (accounted : Hosted.Accounted driver p bond) (funds : Asset.capacity.frame args + bond host .capacity ≤ w.memory.held)
-    (past : Hosted.run driver p cfg policy (Execution.start c.root args banks) (w,host) pre admit = .ok (t,v,state))
+theorem Certificate.delivers
     (step : Hosted.step driver p cfg policy tick (v,state) t (admit tick) = .ok (u,n,host'))
     (fill : x.filledAt p policy t v.memory u n.memory)
     (rest : Hosted.run driver p cfg policy u (n,host') ticks admit = .ok (.returned stop held bs,after,next)) :
     Collected x driver p cfg policy admit u (n,host') ticks := by
   have stored := law.published typed empty_ answers accounted funds past fill
-  have all := (continueWith (tags := fun _ => law.ty) past [tick]).1
+  have all := (Authorized.resume (tags := fun _ => law.ty) past [tick]).1
   rw [Hosted.run,step] at all
   exact law.collected typed empty_ answers accounted funds all stored rest
 

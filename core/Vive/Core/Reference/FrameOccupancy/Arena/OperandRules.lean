@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Arena.Operands
-import Vive.Core.Reference.FrameOccupancy.Composition.Sites
+import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
 import Vive.Core.Reference.Interleaving.HostProfile
 
 /-! Check arena operands under either reservation model. -/
@@ -66,8 +66,11 @@ private def checkProc (rule : OperandRules p) (src : Program) (plan : FlowPlan p
   else if empty : Linear.registers q.decl = [] then return ⟨fun bad => (body bad).elim,fun _ => empty⟩
   else throw s!"{q.decl.name}: provider takes an arena operand"
 
-def check (rule : OperandRules p) (src : Program) (names : List String) :
-    Result (PLift (∀ q, Hosted.Registered p names q → rule.Covered src q)) := do
+def Valid (rule : OperandRules p) (c : Arena.Certificate src p entry) :=
+  ∀ q, Hosted.Registered p c.names q → rule.Covered src q
+
+def check (rule : OperandRules p) (c : Arena.Certificate src p entry) :
+    Result (PLift (rule.Valid c)) := do
   let all ← Certification.all (rule.checkProc src (.infer p)) p.procs
   return ⟨by
     rintro q ⟨_,_,found⟩

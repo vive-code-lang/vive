@@ -54,25 +54,18 @@ private theorem restored (law : Certificate c) (now : Active c policy q args a s
     (valid : Ledger tags m (plus (worker a.frame a.stack) exterior)) :
     count k.caller.proc.decl (restoreArgs k.caller.slots k.args (restoreParents k.parents a.frame.slots)) =
       plus (count a.frame.proc.decl a.frame.slots) (count k.caller.proc.decl k.caller.slots) := by
-  have parked := (now.now.typed now.start.valid).2 k (by simp [stack])
-  obtain ⟨_,entered,room,_⟩ := parked
-  have width : k.caller.slots.size = k.caller.proc.decl.slots.length := room.trans entered.1
+  have width := now.callerWidth stack
   obtain ⟨_,here,_⟩ := now.now
-  have free := (law.locals (registered law now)).exit (here.exit site)
+  have free := (law.valid.locals (now.registered law.control)).exit (here.exit site)
   rw [worker,stack,pile,plus_swap,plus_assoc] at valid
   obtain ⟨_,past,_⟩ := now.past
   rw [stack] at past
   generalize eq : a.frame.proc = proc at past free ⊢
   cases past with
   | push outer _ call prep found _ =>
-    have route := law.route ⟨Hosted.stays law.control now.start.proc outer,by simpa using Hosted.plain now.start.body outer⟩
+    have route := law.route (now.start.reached law.control outer)
       call (Checked.findProc?_eq _ _ ▸ found)
     exact route.returned (valid.closedOver (cleared _ _)) (by simpa [moveArgs_size] using width) prep free
-
-private theorem rootAt {top : CheckedProc} (past : Provider.Current p policy supply top args f []) : f.proc = top := by
-  obtain ⟨_,history,_⟩ := past
-  generalize eq : f.proc = proc at history ⊢
-  cases history; rfl
 
 theorem Certificate.machine (law : Certificate c) (here : Active c policy q args a supply)
     (valid : Ledger tags m (plus (worker a.frame a.stack) exterior)) (world : Valid p.records tags m)
@@ -89,10 +82,10 @@ theorem Certificate.machine (law : Certificate c) (here : Active c policy q args
     exact ⟨chain,changed.extend⟩
   | @call n _ xs _ _ _ actual _ child site prepared lookup local_ =>
     have resolved : p.findProc? n = some child := Checked.findProc?_eq _ _ ▸ lookup
-    have route := law.route (registered law here) site resolved
+    have route := law.route (here.registered law.control) site resolved
     obtain ⟨_,frame_,_⟩ := here.now
     obtain ⟨member,cap,_⟩ := frame_.called (child := child) site (by simp only [findProc,resolved]) prepared
-    have free := (law.locals ⟨⟨n,member,resolved⟩,by simpa using local_⟩).entry cap.typed
+    have free := (law.valid.locals ⟨⟨n,member,resolved⟩,by simpa using local_⟩).entry cap.typed
     obtain ⟨_,_,seen,rule⟩ := law.operation here site
     have cost := route.entered (closedOver seen rule.1) prepared free
     refine ⟨⟨?_,chain⟩,.keep valid ⟨rfl,rfl⟩ ?_⟩
@@ -102,7 +95,7 @@ theorem Certificate.machine (law : Certificate c) (here : Active c policy q args
   | ret site =>
     cases stack : a.stack with
     | nil =>
-      have atRoot := rootAt (stack ▸ here.past)
+      have atRoot := here.root stack
       rw [stack] at valid
       exact ⟨by simpa [stack,Stack,Continues] using chain,
         .keep valid ⟨rfl,rfl⟩ (by simp [worker,pile,live,stack,atRoot])⟩
@@ -118,8 +111,8 @@ theorem Certificate.providerHoldings (law : Certificate c) (now : Active c polic
     worker (Provider.resume a.frame xs parents y n out) a.stack = worker a.frame a.stack := by
   have hit := Hosted.found found
   have member := ((now.body law.control).1.calls site hit).1
-  have absent := law.leaf _ ⟨_,member,hit⟩ (by simp [native])
-  have route := (law.route (registered law now) site hit).1.2.1
+  have absent := (law.valid _ ⟨_,member,hit⟩).2 (by simp [native])
+  have route := (law.route (now.registered law.control) site hit).1.2.1
   simp only [Linear.placed,Linear.arguments,absent,List.filter_nil,List.map_nil,List.append_nil] at route
   unfold worker
   apply congrArg (fun f => plus f (pile a.stack))

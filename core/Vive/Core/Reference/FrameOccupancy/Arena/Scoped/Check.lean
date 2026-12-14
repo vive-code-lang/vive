@@ -86,18 +86,14 @@ private abbrev operands (p : Checked) : OperandRules p where
     | .step (.call ..) .. | .step .joinStart .. => "a capture may leave a loan without its parent"
     | _ => "operation may replace a scoped arena operand"
 
-abbrev Accepted (p : Checked) := (operands p).Accepted
-
 structure Certificate (c : Arena.Certificate src p entry) : Type where
   control : Hosted.Control p c.names
-  body : ∀ q, Hosted.Registered p c.names q → q.decl.nativeLeaf.isNone →
-    ∃ rows, Check.flowStates src q.decl q.code p.withoutErr (CallFrame.infer p) = .ok rows ∧ Accepted p q rows
-  leaf : ∀ q, Hosted.Registered p c.names q → q.decl.nativeLeaf.isSome → registers q.decl = []
+  valid : (operands p).Valid c
 
 def certify (c : Arena.Certificate src p entry) : Result (Certificate c) := do
   if valid : Hosted.Control p c.names then
-    let all ← (operands p).check src c.names
-    return ⟨valid,fun q h => (all.down q h).1,fun q h => (all.down q h).2⟩
+    let all ← (operands p).check c
+    return ⟨valid,all.down⟩
   throw s!"{entry}: unsupported worker control flow or provider declaration"
 
 end Vive.Core.Reference.Ownership.Arena.Scoped

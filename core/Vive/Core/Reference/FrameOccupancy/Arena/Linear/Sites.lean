@@ -8,45 +8,18 @@ open Machine
 
 variable {c : Arena.Certificate src p entry} {i : Nat} {inputs : Slots} {root : CheckedProc}
 
-def Registered (c : Arena.Certificate src p entry) (q : CheckedProc) :=
-  Hosted.Registered p c.names q ∧ q.decl.nativeLeaf.isNone
-
-theorem registration (law : Certificate c) (start : Began c root args)
-    (ks : Provider.SavedPath p policy supplied root init proc first stack) : Registered c proc :=
-  ⟨Hosted.stays law.control start.proc ks,by simpa using Hosted.plain start.body ks⟩
-
-theorem registered (law : Certificate c) (h : Active c policy q args a supply) : Registered c a.frame.proc :=
-  let ⟨_,saved,_⟩ := h.past
-  registration law h.start saved
-
-theorem Certificate.localSlots (law : Certificate c) (here : Registered c q) : Local p.records q.decl :=
-  let ⟨_,_,accepted⟩ := law.body q here.1 here.2
-  accepted.1
-
-theorem Certificate.site (law : Certificate c) (here : Registered c q) (ins : q.code[i]? = some op) :
-    connected p law.issuers q i op := by
-  obtain ⟨_,_,accepted⟩ := law.body q here.1 here.2
-  obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp ins
-  exact (accepted.2 ⟨_,inside⟩).1
-
 theorem Certificate.route (law : Certificate c) (here : Registered c q)
     (site : q.code[i]? = some (.step (.call name ts xs ws) y z)) (found : p.findProc? name = some child) :
     Route law.issuers q.decl child.decl xs ws := by
-  have proof := law.site here site
+  have proof : connected p law.issuers q i _ := law.valid.site here site
   simpa only [connected,found,Option.any_some,decide_eq_true_eq] using proof
 
 theorem Certificate.operation (law : Certificate c) (h : Active c policy q inputs a supply)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) :
     ∃ args row, FrameOccupancy.Composition.Matches p.records args row a.frame.slots ∧
       SafeOp p law.issuers law.ty a.frame.proc.decl row op := by
-  obtain ⟨registered_,plain⟩ := registered law h
-  obtain ⟨_,flow,ok⟩ := law.body _ registered_ plain
-  obtain ⟨args,⟨rows,info,point⟩,_⟩ := h.now
-  cases Except.ok.inj (flow.symm.trans info.flow)
-  obtain ⟨bound,ins⟩ := Array.getElem?_eq_some_iff.mp site
-  have known := (ok.2 ⟨_,bound⟩).2 (point.matched.realizes.size_eq.trans point.width)
-  refine ⟨_,_,point.matched,?_⟩
-  simpa [ins,safe] using known
+  obtain ⟨_,_,seen,ok⟩ := law.valid.safe law.control h site
+  exact ⟨_,_,seen,of_decide_eq_true ok⟩
 
 theorem Certificate.fork (law : Certificate c) (here : Registered c q) (site : Parallel.site q i = .ok gate)
     (lf : findProc p gate.left.name = .ok l) (rf : findProc p gate.right.name = .ok r) :
@@ -54,7 +27,7 @@ theorem Certificate.fork (law : Certificate c) (here : Registered c q) (site : P
       l.decl.name ∉ law.issuers ∧ r.decl.name ∉ law.issuers := by
   obtain ⟨_,launch,⟨_,callL⟩,⟨_,callR,_⟩⟩ := ParallelReturn.site_calls _ _ _ site
   refine ⟨law.route here callL (Hosted.found lf),law.route here callR (Hosted.found rf),?_⟩
-  have gates := law.site here launch
+  have gates : connected p law.issuers q i _ := law.valid.site here launch
   have nameL : l.decl.name = gate.left.name := by simpa using List.find?_some (procedure lf)
   have nameR : r.decl.name = gate.right.name := by simpa using List.find?_some (procedure rf)
   simpa [connected,site,nameL,nameR] using gates
@@ -72,7 +45,7 @@ theorem Certificate.issuer (law : Certificate c) (start : Began c root args)
   induction ks with
   | root => exact ⟨issuer,rfl⟩
   | push outer _ site _ hit _ ih =>
-    have route := law.route (registration law start outer) site (Checked.findProc?_eq _ _ ▸ hit)
+    have route := law.route (start.reached law.control outer) site (Checked.findProc?_eq _ _ ▸ hit)
     obtain ⟨parent,empty_⟩ := route.1 issuer
     obtain ⟨root,clean⟩ := ih parent
     refine ⟨root,?_⟩

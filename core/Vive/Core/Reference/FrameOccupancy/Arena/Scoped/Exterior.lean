@@ -88,7 +88,7 @@ theorem Certificate.samePools (law : Certificate c) (typed : Inputs p.records c.
     (∃ xs, Opened tags pool.ty m pool.id xs) ↔ ∃ ys, Opened later pool.ty n pool.id ys := by
   obtain ⟨ok,slots,_,output,rights⟩ := done.result
   have entered := borrowed.count (argsOnly typed.arity) pool
-  have free := (law.locals ⟨⟨_,c.included,c.resolved⟩,c.local_⟩).exit output
+  have free := (law.valid.locals c.registered).exit output
   rw [← initial.1.owns, ← rights.owns, plus, plus, entered, borrowed.count free]
 
 theorem Certificate.noFresh (law : Certificate c) (typed : Inputs p.records c.root.decl args)
@@ -159,7 +159,7 @@ theorem Certificate.consumed {tag : Bool} (law : Certificate c) (initial : Initi
   obtain ⟨_,opened⟩ := (initial.1.owns pool).mp (by unfold plus; omega)
   obtain ⟨_,_,same,ret,rights⟩ := out.result
   cases same
-  have free := (law.locals ⟨⟨_,c.included,c.resolved⟩,c.local_⟩).exit ret
+  have free := (law.valid.locals c.registered).exit ret
   have absent := mask.count free ret pool
   cases read : n.arenas[pool.id]?
   · rfl

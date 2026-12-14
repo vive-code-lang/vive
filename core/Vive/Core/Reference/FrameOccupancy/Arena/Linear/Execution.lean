@@ -40,7 +40,7 @@ theorem Reserved.tickets {id : Nat} (state : Reserved p q task mem) (pool : mem.
 
 theorem Certificate.closedExit (law : Certificate c) (returned : Outputs p.records c.root.decl args ok slots)
     (precise : Ledger stage m (count c.root.decl slots)) : Closed m := by
-  have free := (law.localSlots ⟨⟨_,c.included,c.resolved⟩,c.local_⟩).exit returned
+  have free := (law.valid.locals c.registered).exit returned
   have all := precise.exact_ .owner
   simp only [free.zero law.root,nothing] at all
   cases stage
@@ -85,7 +85,7 @@ theorem Certificate.authorized (law : Certificate c) (typed : Inputs p.records c
   have first : Began c c.root args := ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
   have start : Forest c policy c.root args (Execution.start c.root args banks) :=
     .active ⟨first,first.enter,⟨_,.root,.entry⟩⟩
-  have free := (law.localSlots ⟨first.proc,c.local_⟩).entry typed
+  have free := (law.valid.locals c.registered).entry typed
   have claims : Reserved p c.root (Execution.start c.root args banks) w.memory :=
     ⟨none,empty_,fun k => by
       simp [holdings,Execution.start,worker,pile,Machine.frame,plus,free.zero law.root,nothing,expected]⟩

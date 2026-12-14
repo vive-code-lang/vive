@@ -79,16 +79,12 @@ private abbrev operands (p : Checked) (issuers : List String) (t : Ty) : Operand
         | _ => "ticket or view occupancy is unproved"
     | _ => "operation may replace a scoped arena operand"
 
-abbrev Accepted (p : Checked) (issuers : List String) (t : Ty) := (operands p issuers t).Accepted
-
 structure Certificate (c : Arena.Certificate src p entry) where
   issuers : List String
   ty : Ty
   control : Hosted.Control p c.names
   root : arguments c.root.decl = []
-  body : ∀ q, Hosted.Registered p c.names q → q.decl.nativeLeaf.isNone →
-    ∃ rows, Check.flowStates src q.decl q.code p.withoutErr (CallFrame.infer p) = .ok rows ∧ Accepted p issuers ty q rows
-  leaf : ∀ q, Hosted.Registered p c.names q → q.decl.nativeLeaf.isSome → registers q.decl = []
+  valid : (operands p issuers ty).Valid c
 
 private def creators (p : Checked) : Result (List String) :=
   let seeds := p.procs.filterMap fun q =>
@@ -102,8 +98,8 @@ def certify (c : Arena.Certificate src p entry) : Result (Certificate c) := do
     | _ => none).getD .word
   let issuers ← creators p
   if valid : Hosted.Control p c.names ∧ arguments c.root.decl = [] then
-    let all ← (operands p issuers t).check src c.names
-    return ⟨issuers,t,valid.1,valid.2,fun q h => (all.down q h).1,fun q h => (all.down q h).2⟩
+    let all ← (operands p issuers t).check c
+    return ⟨issuers,t,valid.1,valid.2,all.down⟩
   if let some i := (arguments c.root.decl).head? then
     throw s!"{entry}: parameter '{(Check.slotAt c.root.decl i).name}' crosses the scoped arena boundary"
   throw s!"{entry}: unsupported worker control flow or provider declaration"

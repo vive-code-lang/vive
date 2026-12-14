@@ -63,13 +63,7 @@ private theorem Serial.step (s : Serial c policy args outside tags f ks m) (law 
   | stop out n =>
     cases out with
     | returned ok slots => exact ⟨valid,_,_,rfl,ready.2,claims⟩
-    | fault =>
-      have clean := (s.active.body law.control).1.ordinary f.pc
-      cases ran with
-      | foreign call => cases call
-      | ordinary raw =>
-        cases ks <;> cases InstructionStep.observed raw with
-        | fault site => exact (clean site).elim
+    | fault => exact (s.active.noFault law.control ran).elim
 
 /-- Every finite prefix of the actual serial machine, with the provider's
     typed and accounted replies. The authorization applies to the current

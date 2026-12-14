@@ -32,23 +32,16 @@ private theorem restored (law : Certificate c) (now : Active c policy q args a s
     (stack : a.stack = k::ks) :
     count k.caller.proc.decl (restoreArgs k.caller.slots k.args (restoreParents k.parents a.frame.slots)) =
       plus (count k.caller.proc.decl k.caller.slots) (count a.frame.proc.decl a.frame.slots) := by
-  have parked := (now.now.typed now.start.valid).2 k (by simp [stack])
-  obtain ⟨_,entered,room,_⟩ := parked
-  have width : k.caller.slots.size = k.caller.proc.decl.slots.length := room.trans entered.1
+  have width := now.callerWidth stack
   obtain ⟨_,here,_⟩ := now.now
-  have free := (law.localSlots (registered law now)).exit (here.exit site)
+  have free := (law.valid.locals (now.registered law.control)).exit (here.exit site)
   obtain ⟨_,past,_⟩ := now.past
   rw [stack] at past
   generalize eq : a.frame.proc = proc at past free ⊢
   cases past with
   | push outer _ call prep found _ =>
-    have route := law.route (registration law now.start outer) call (Checked.findProc?_eq _ _ ▸ found)
+    have route := law.route (now.start.reached law.control outer) call (Checked.findProc?_eq _ _ ▸ found)
     exact route.returned (by simpa [moveArgs_size] using width) prep free
-
-private theorem rootAt {top : CheckedProc} (past : Provider.Current p policy supply top args f []) : f.proc = top := by
-  obtain ⟨_,history,_⟩ := past
-  generalize eq : f.proc = proc at history ⊢
-  cases history; rfl
 
 theorem Certificate.machine (law : Certificate c) (here : Active c policy q args a supply)
     (valid : Ledger stage m (plus (worker a.frame a.stack) other)) (alone : Alone law.issuers q.decl other)
@@ -56,8 +49,7 @@ theorem Certificate.machine (law : Certificate c) (here : Active c policy q args
     Change law.issuers q.decl stage (memory next) (plus (live q next) other) := by
   cases InstructionStep.observed ran with
   | fault site =>
-    have impossible := ((here.body law.control).1.instruction site).2.2
-    rcases impossible with h | h <;> contradiction
+    exact ((here.body law.control).1.ordinary _ site).elim
   | jump | refused => exact ⟨_,valid,fun _ => rfl⟩
   | op site raw =>
     obtain ⟨_,_,seen,rule⟩ := law.operation here site
@@ -68,10 +60,10 @@ theorem Certificate.machine (law : Certificate c) (here : Active c policy q args
     exact after
   | @call n _ xs _ _ _ actual _ child site prepared lookup local_ =>
     have resolved : p.findProc? n = some child := Checked.findProc?_eq _ _ ▸ lookup
-    have route := law.route (registered law here) site resolved
+    have route := law.route (here.registered law.control) site resolved
     obtain ⟨_,frame_,_⟩ := here.now
     obtain ⟨member,cap,_⟩ := frame_.called (child := child) site (by simp only [findProc,resolved]) prepared
-    have free := (law.localSlots ⟨⟨n,member,resolved⟩,by simpa using local_⟩).entry cap.typed
+    have free := (law.valid.locals ⟨⟨n,member,resolved⟩,by simpa using local_⟩).entry cap.typed
     have cost := route.entered prepared free
     refine ⟨_,valid.keep ⟨rfl,rfl⟩ (fun k => ?_),fun _ => rfl⟩
     simp only [live,plus,worker,pile,weight.cons,frame,cost]
@@ -79,7 +71,7 @@ theorem Certificate.machine (law : Certificate c) (here : Active c policy q args
   | ret site =>
     cases stack : a.stack with
     | nil =>
-      have atRoot := rootAt (stack ▸ here.past)
+      have atRoot := here.root stack
       refine ⟨_,valid.keep ⟨rfl,rfl⟩ (fun k => ?_),fun _ => rfl⟩
       simp only [live,plus,worker,pile,stack,weight.nil,atRoot,Nat.add_zero]
     | cons saved ks =>
@@ -97,8 +89,8 @@ theorem Certificate.provider_holdings (law : Certificate c) (now : Active c poli
     worker (Provider.resume a.frame xs parents y n out) a.stack = worker a.frame a.stack := by
   have hit := Hosted.found found
   have member := ((now.body law.control).1.calls site hit).1
-  have absent := law.leaf _ ⟨_,member,hit⟩ (by simp [native])
-  have route := law.route (registered law now) site hit
+  have absent := (law.valid _ ⟨_,member,hit⟩).2 (by simp [native])
+  have route := law.route (now.registered law.control) site hit
   have params : arguments callee.decl = [] := by simp [arguments,absent]
   have free : NoLocals callee.decl out.slots := by simp [NoLocals,absent]
   have placed_ := route.returned (now.now.typed now.start.valid).1.1 prepared free

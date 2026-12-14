@@ -42,7 +42,7 @@ theorem Certificate.needs (law : Certificate c) (forest : Forest c policy q args
   | done => trivial
   | active here => exact law.required here valid alone
   | joining here site lf rf _ _ left right =>
-    obtain ⟨_,_,l,r⟩ := law.fork (registered law here) site lf rf
+    obtain ⟨_,_,l,r⟩ := law.fork (here.registered law.control) site lf rf
     exact ⟨left (valid.left lf rf) (fun bad => (l bad).elim),right (valid.right lf rf) (fun bad => (r bad).elim)⟩
 
 private theorem stayed (valid : Ledger stage m holdings_) (kept : Unchanged m n)
@@ -68,11 +68,11 @@ theorem Certificate.action (law : Certificate c) (act : Hosted.Action p policy m
       exact stayed valid kept (fun _ => by simp only [holdings,worker,eq])
   | launch site lf rf =>
     cases forest with | active here =>
-      obtain ⟨l,r,_⟩ := law.fork (registered law here) site lf rf
+      obtain ⟨l,r,_⟩ := law.fork (here.registered law.control) site lf rf
       obtain ⟨_,frame_,_⟩ := here.now
       obtain ⟨left,right⟩ := frame_.workers site lf rf
-      have ls := (law.localSlots ⟨left.proc,by simpa using left.body⟩).entry left.valid
-      have rs := (law.localSlots ⟨right.proc,by simpa using right.body⟩).entry right.valid
+      have ls := (law.valid.locals left.registered).entry left.valid
+      have rs := (law.valid.locals right.registered).entry right.valid
       have cut := launch l r ls rs
       rw [joining lf rf]
       apply stayed valid ⟨rfl,rfl⟩
@@ -83,9 +83,9 @@ theorem Certificate.action (law : Certificate c) (act : Hosted.Action p policy m
     cases forest with | joining here site lf rf left right =>
     cases left with | done ls le _ =>
     cases right with | done rs re _ =>
-      obtain ⟨l,r,_⟩ := law.fork (registered law here) site lf rf
-      have lEmpty := (law.localSlots ⟨ls.proc,by simpa using ls.body⟩).exit le.2
-      have rEmpty := (law.localSlots ⟨rs.proc,by simpa using rs.body⟩).exit re.2
+      obtain ⟨l,r,_⟩ := law.fork (here.registered law.control) site lf rf
+      have lEmpty := (law.valid.locals ls.registered).exit le.2
+      have rEmpty := (law.valid.locals rs.registered).exit re.2
       have join := Linear.joined l r lEmpty rEmpty (here.now.typed here.start.valid).1.1
       rw [joining lf rf] at valid
       apply stayed valid ⟨rfl,rfl⟩
@@ -112,14 +112,14 @@ theorem Certificate.event (law : Certificate c) (step : Hosted.Event driver p cf
       exact stayed valid same (by intro k; simp only [holdings,back])
   | left _ ih =>
     cases forest with | joining here site lf rf l r =>
-      have child := (law.fork (registered law here) site lf rf).2.2.1
+      have child := (law.fork (here.registered law.control) site lf rf).2.2.1
       obtain ⟨next,after,stable⟩ := ih l (valid.left lf rf) (fun fail => (child fail).elim)
       refine ⟨next,?_,fun _ => stable child⟩
       rw [joining lf rf]
       exact after.keep ⟨rfl,rfl⟩ (fun _ => by unfold plus; omega)
   | right _ ih =>
     cases forest with | joining here site lf rf l r =>
-      have child := (law.fork (registered law here) site lf rf).2.2.2
+      have child := (law.fork (here.registered law.control) site lf rf).2.2.2
       obtain ⟨next,after,stable⟩ := ih r (valid.right lf rf) (fun fail => (child fail).elim)
       refine ⟨next,?_,fun _ => stable child⟩
       rw [joining lf rf]
