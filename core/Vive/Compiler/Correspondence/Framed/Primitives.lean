@@ -268,7 +268,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
     | .places ps =>
       return ← effect site target (arguments c (← get).scope.names target (op.operands ++ ps.map (·.text))) edge
     | .capture mode =>
-      let sig := Surface.Frame.putFrame target ((← typeOf store).bind c.calls.residentType?) mode
+      let sig := Surface.Frame.putFrame target (c.calls.itemType? .take (← typeOf store)) mode
       let s ← get
       let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,
                          caller:=(← syntaxContext)}

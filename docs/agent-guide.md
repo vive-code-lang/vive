@@ -774,13 +774,13 @@ pub fn inspect(serial value:word): word
 | One shared call | `f(owner.from(n)?)?` lends to `&owner`. Both exits free it. Bind it if a result borrows it. |
 | Shorter lifetime | Indent a block under `scope` or `using v`. |
 | Transferred on success | `using on fail v := make(...)?`, then `return move v` or move it into a consumer |
-| Result initialized early | `using on fail out = buffer.init(n)?` keeps the named result on success. |
-| Recover from subsequent refusal | `on fail return fallback`, `on fail drop(v)`, or `on fail` with an indented body |
+| Named success result | `using on fail out = buffer.init(n)?` |
+| Later refusal | `on fail return fallback`, `on fail drop(v)`, or an indented `on fail` body |
 | End here | `drop v` or `drop(a, b)` in order, with no scheduled drop. |
 
-**Plain `using item` needs item live at disposal.** Reverse-order cleanup covers `fail`, loop exits and early returns. Return operands evaluate first. For transfer on success, `using on fail` installs `on fail drop(item)` after acquisition.
+**Plain `using item` needs item live at disposal.** Reverse-order cleanup covers `fail`, loop exits and early returns. Return operands evaluate first. `using on fail` installs `on fail drop(item)` after acquisition.
 
-`?` and false `guard` propagate to the nearest handler. A handler that falls through propagates again. **Explicit `fail` skips refusal handlers**, including `using on fail`. Use `guard valid` to trigger them. `fault()` unwinds separately.
+`?` and a failed `guard valid` propagate to the nearest handler. Falling through propagates again. **`fail` skips refusal handlers**, including `using on fail`. `fault()` unwinds separately.
 
 ### Handle a refused transfer
 
@@ -804,7 +804,7 @@ pub fn exchange(first second:word): word
   return held[0] + b[0]
 ```
 
-The first offer takes `a`. End its handler immediately after transfer. The second offer refuses and returns `b` unchanged. `option_take` empties slot. Even overflowing the sum releases both owners.
+End the first handler when `a` transfers. Refusal returns `b` unchanged. `option_take` empties the slot. Overflow still releases both owners.
 
 **Named `take` operands require `move`**, even words. `word(i)` retains i. Pass a constructor or `make(k, x)?` directly to drop disposable temporaries on later argument failure or refused transfer. To retry, name the item and use `if try`.
 
@@ -885,20 +885,22 @@ pub fn probe(cell index:word) -> seen value:word
     err => return table[0].hits, 0
 ```
 
-`visit` captures `index`. On refusal, `probe(0,3)` returns `1,0` because `hits` changed. Failed selection keeps named offers and takes `on fail`. Indexed edits admit masked procedures without fresh refusal outputs.
+`visit` captures `index`. Refusal preserves the edit to `hits`, so `probe(0,3)` returns `1,0`. Failed selection keeps named offers for `on fail`. Indexed edits admit masked procedures without fresh refusal outputs.
 
 | Primitive | Effect on success |
 | --- | --- |
 | `dst := buffer.init<T>(cap)?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. |
-| `buffer.repeat dst count seed ?` | Initialize count copies of seed. |
+| `buffer.repeat dst count seed ?` | Store count copies. |
 | `buffer.put(dst, item)?`, `item := buffer.take(dst)?` | Append within capacity or pop. |
-| `store := slots.init<T>(cap)?` | Create vacant slots. `.len` counts occupied slots. Index below `.capacity`. |
-| `slots.put(store, i, item)?`, `item := slots.take(store, i)?` | Fill a vacancy or remove its occupant. |
-| `slots.borrow ref store i ?` | Lend an occupied item. Test presence with `if try slots.has(store, i)`. |
+| `store := slots.init<T>(cap)?` | Create vacancies. `.len` counts occupants. Index below `.capacity`. |
+| `slots.put(store, i, item)?`, `item := slots.take(store, i)?` | Fill a vacancy or take its item. |
+| `slots.borrow ref store i ?` | Lend an item. Test with `if try slots.has(store, i)`. |
 | `slots.find i store start limit` | First occupied index in `[start,limit)` or limit. Allows shared reads. |
-| `cell.new box item ?`, `cell.take box item` | Move into a stable heap cell, or consume the cell and recover its item. |
+| `cell.new box item ?`, `cell.take box item` | Store at a stable address or recover the item and free the cell. |
 
-`using dst:buffer<T> := buffer.init(src.len)?` infers the element type. A refused put keeps named offers and drops temporaries. `buffer.put(dst, dst.len)?` appends the old length. An edited resident stays in place.
+`dst:buffer<T>` supplies `T` to `buffer.init(src.len)?`. A refused put keeps named offers and drops temporaries. `buffer.put(dst, dst.len)?` appends the old length. Edits keep residents in place.
+
+`compact.open(c, dst)` transfers the buffer. `compact.next(c)?` takes the front and opens a hole for `compact.keep(c, x)?`. `compact.next_back(c)?` takes the tail. `compact.last(c)?` lends the last kept item. `compact.close(dst, c)?` needs contiguous items.
 
 ## 9. Use the standard collections
 

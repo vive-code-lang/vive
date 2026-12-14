@@ -26,7 +26,7 @@ private def putOperands? (arity : Nat) : Parse (Option (Token × Array Expr)) :=
 
 /-- Read expression operands without changing the meaning of a named offer. -/
 @[inline] def putInputs? (op : String) : Parse (Option (Token × Array Expr)) := fun cursor =>
-  if op == "buffer.put" then putOperands? 2 cursor
+  if op == "buffer.put" || op == "compact.keep" then putOperands? 2 cursor
   else if op == "slots.put" then putOperands? 3 cursor
   else .ok none cursor
 

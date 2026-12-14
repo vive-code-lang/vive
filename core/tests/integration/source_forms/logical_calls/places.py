@@ -101,6 +101,52 @@ pub fn caller(n:word):word
         self.check_framed("sourceOwnership")
         assert [observe(fn, n)[0] for n in range(4)] == [91, 73, 0, 90]
 
+    def test_cursor_offer_distinguishes_exhaustion_and_missing_hole(self):
+        source = """pub fn caller n:word -> out:word
+  rows := buffer.init<owner>(1)?
+  using on fail rows
+    if n != 0 then buffer.put(rows, owner.from(73)?)?
+  compact.open(cur, rows)
+  using cur
+  on fail return 99
+  if n == 1
+    if try compact.keep(cur, compact.next_back(cur)?) return 100
+    return 101
+  if try compact.keep(cur, compact.next(cur)?)
+    using last := compact.last(cur)?
+    return last[0]
+  return 102
+"""
+        fn = self.export(source, [WORD])
+        self.check_framed("sourceOwnership", "selectedExecution")
+        assert [observe(fn, n)[0] for n in range(3)] == [99, 101, 73]
+
+        self.source.write_text(source.replace("return last[0]", "using next := compact.next(cur)?\n    return last[0]"))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
+    def test_cursor_infers_fresh_destinations_on_each_transition(self):
+        fn = self.export("""pub fn caller n:word -> out:word
+  rows := buffer.init<word>(1)?
+  using on fail rows
+    buffer.put(rows, 73)?
+  if !try compact.open(cur, rows, n)
+    drop rows
+    return 99
+  compact.len(count, cur)
+  using on fail cur
+    if try compact.next(cur, item)
+      compact.keep(cur, item)?
+    compact.last(view, cur)?
+    drop view
+  if !try compact.close(done, cur)
+    drop cur
+    return 91
+  using done
+  return done[0] + count
+""", [WORD])
+        self.check_framed()
+        assert [observe(fn, n)[0] for n in range(3)] == [74, 73, 99]
+
     def test_repeated_take_widens_on_success_and_retains_the_prior_scalar(self):
         fn = self.export("""record Rack cells:slots<u8>
 fragment Extract n:word local rack

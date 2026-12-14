@@ -871,7 +871,7 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
       match ← putSource s.shapes nameType (args.toList.map .resident) with
       | .places xs => return .single start.toSite (name.text :: store :: (← xs.mapM resolveOperand))
       | .capture mode =>
-        let c := putFrame name.text ((← placeType store).bind s.calls.residentType?) mode
+        let c := putFrame name.text (s.calls.itemType? .take (← placeType store)) mode
         let offered := (c.inputs.zip args.toList).map fun (f,e) => c.frameInput start.toSite f (.input e)
         let supplied ← eval.captureInputs name c offered.toArray {} false
         let operands := c.inputs.map fun f => supplied.names.get! f.name

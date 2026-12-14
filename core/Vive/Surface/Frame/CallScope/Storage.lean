@@ -157,6 +157,16 @@ def childNames (calls : Callables) (locals : Callables := {}) : ChildNames :=
 def reborrows (calls : Callables) (ty : String) : Bool :=
   "ref<".isPrefixOf ty || (calls.aliasScope.isSome && (calls.storageType? ty matches some (.ref _)))
 
+def residentResult? (calls : Callables) (read : ResidentRead) (ty : Core.Ty) : Option String := do
+  let loan := read matches .loan
+  let elem ← match if loan then ty.referent else ty with
+    | .buf e | .slots e | .cell e | .compact e => some e
+    | _ => none
+  return calls.spelling (if loan then .ref elem else elem)
+
+def itemType? (calls : Callables) (read : ResidentRead) (store : Option String) : Option String :=
+  (store.bind calls.storageType?).bind (calls.residentResult? read)
+
 def residentType? (calls : Callables) (ty : String) : Option String := do
   match ← calls.storageType? ty with
   | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>

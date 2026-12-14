@@ -132,10 +132,10 @@ def arrayField? (parent : Expr) : Read (Option (Selected × Core.Ty)) := do
   let some (.array _ elem) := (← read).calls.storageType? p.ty | return none
   return some (p,elem)
 
-def takeSource (src : Option Expr) : Read (String × String) := do
+def residentSource (kind : Surface.ResidentRead) (src : Option Expr) : Read (String × String) := do
   let some root := src.bind Surface.Frame.storagePlace? | throw "expected named storage"
   let handle ← name root.text
-  let some item := (← typeOf handle).bind (← read).calls.residentType? | throw "missing resident type"
+  let some item := (← read).calls.itemType? kind (← typeOf handle) | throw "missing resident type"
   return (handle,item)
 
 /-- A projected place like a worker input named `bits` occupies its
@@ -213,7 +213,7 @@ def typeFor : Expr → Read String
     if t.floatIntrinsic?.isSome then return ← floatFor args
     if t.intrinsic "nameof" then return "bytes"
     if t.isIntrinsic then
-      if Surface.storageTake target then return (← takeSource args.head?).2
+      if let some kind := Surface.ResidentRead.ofName? target then return (← residentSource kind args.head?).2
       return (Surface.allocationType? target).getD "word"
     if let .fromBits ty := t.role then return ty
     if let some ty := ctx.numericConstructor? resolved then return ty

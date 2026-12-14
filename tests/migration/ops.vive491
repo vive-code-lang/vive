@@ -12,3 +12,4 @@ pub fn avg(a b bits:word):word => a +% b +% bits;
 pub fn from_bits(n:word):word => n +% 100;
 pub fn init<T>(n:T):T => n;
 pub fn take(n:word):word => n +% 12;
+pub fn next(n:word):word => n +% 1;

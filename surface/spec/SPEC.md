@@ -1698,10 +1698,10 @@ Both spellings keep their meaning if a module or receiver named `owner`
 adds a matching procedure. Write `` owner.`from`(x)? `` or
 `` owner.`new`(n)? `` to call that procedure.
 
-A parenthesized `buffer.put(dst, item)?` or `slots.put(dst, i, item)?`
-accepts a computed offer. The store is a place. The slot index is
-evaluated once before the offer, even if making the offer edits that
-index. The element type supplies context to the offer. Success transfers
+`buffer.put(dst, item)?`, `slots.put(dst, i, item)?` and
+`compact.keep(cur, item)?` accept computed offers. The store is a place.
+The slot index is evaluated once before the offer, even if making the
+offer edits that index. The element type supplies context to the offer. Success transfers
 it to the store. Refusal leaves a named offer live and disposes of a
 computed one. Name any offer that requires explicit disposal.
 A descriptor or numeric property computes a scalar. For example,
@@ -1724,6 +1724,19 @@ In `if try slots.put(table, i, buffer.take(stack)?)`, an empty stack
 triggers the enclosing handler. If the put refuses after the take, the
 item has left the stack and the caller drops it.
 Quote `take` to invoke a procedure with either reserved spelling.
+
+`compact.open(cur, rows)` transfers a buffer into a compaction cursor.
+`compact.next(cur)?` takes the first unread item and opens a hole for
+a keep. `compact.next_back(cur)?` takes the last unread item without
+opening a hole. Exhaustion refuses and preserves any prior scalar.
+`compact.last(cur)?` lends the last kept item, refusing if none was kept.
+End that loan before changing the cursor. The statement forms with
+explicit destinations infer fresh place types from the source, including
+on open and close. Quote the member to call a procedure with a reserved spelling.
+
+In `if try compact.keep(cur, compact.next_back(cur)?)`, exhaustion
+propagates. If there was an item but no hole, the keep takes the false
+branch. The caller drops the item and the cursor retains the shorter tail.
 
 `buffer.init<T>(cap)?` creates an empty `buffer<T>` and
 `slots.init<T>(cap)?` creates `cap` vacant slots. Both evaluate the

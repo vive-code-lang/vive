@@ -214,24 +214,25 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
-  if t.isIntrinsic && storageTake t.text then
-    let (src,ty) ← takeSource t args
+  if let some read := if t.isIntrinsic then ResidentRead.ofName? t.text else none then
+    let (src,ty) ← residentSource read t args
     let inputs ← eval.operands (args.extract 1 args.size)
-    let take := fun out => emit t.toSite (t.text :: src :: (inputs.toList ++ [out,"?"]))
+    let fetch := fun out => emit t.toSite <|
+      if read matches .loan then [t.text,out,src,"?"] else t.text :: src :: (inputs.toList ++ [out,"?"])
     let st ← get
     if !st.shapes.isScalar ty then
       let out ← dest.elim (freshSlot ty) pure
-      take out
+      fetch out
       return out
     -- Preserve an earlier scalar until the destructive read succeeds.
     let vacant := Callables.freshResults dest.toList [] st.newlyDeclared
     return ← scalarResult t.toSite ty dest expected fun out => do
       if dest != some out || (st.singleVisit && vacant.get out) then
         beginResult t.toSite out ty
-        take out
+        fetch out
       else
         let tmp ← resultSlot t.toSite ty
-        take tmp
+        fetch tmp
         discard <| assignSlot t.toSite (some out) tmp
   if let some ty := (← get).calls.allocationResult? t expected then
     let op := Source.Targets.name t.text

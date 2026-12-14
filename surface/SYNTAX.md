@@ -275,6 +275,14 @@ the previous length. A product field named `len` remains a named offer.
 The reserved expressions `buffer.take(dst)?` and `slots.take(dst, i)?`
 return the removed item. Use `using job := buffer.take(jobs)?` to keep
 a popped owner until scope exit.
+
+On a compaction cursor, `compact.next(cur)?` takes the unread front
+and `compact.next_back(cur)?` takes the unread back. Only the front
+opens a hole. `compact.keep(cur, item)?` fills the first hole and
+accepts a computed offer. End the loan from `compact.last(cur)?`
+before changing the cursor.
+[Examples](../core/tests/integration/source_forms/logical_calls/places.py)
+
 If an import and a mutable byte view share a name, `buf.write(at, src)?`
 uses the module. Rename the import with `as` to write through the view.
 [Examples](../core/tests/integration/source_forms/logical_calls/members.py)
@@ -1591,6 +1599,9 @@ For a fresh local, `slots.borrow row jobs i ?` infers the reference
 type. Likewise, `job := buffer.take(jobs)?` infers the element type,
 `dup item source` copies a copyable referent, and
 `if try case(item, Some, value)` infers the selected payload.
+`compact.open(cur, jobs)` infers the cursor type from the buffer.
+The cursor supplies item and loan types and determines the buffer type
+in `compact.close(dst, cur)?`.
 When [reserving a result slot](../core/std/sync.md#reserve-a-result-slot),
 `slots.claim ticket out i ?` ties a fresh ticket to `out` and
 `slots.finish results pool` infers the sparse result type.

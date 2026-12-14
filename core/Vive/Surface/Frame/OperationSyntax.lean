@@ -249,14 +249,14 @@ def wordResults : String → Nat
   | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi"
   | "bytes.load" | "bytes.read" | "span.load"
   | "view.len" | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
-  | "slots.capacity" | "buffer.capacity" | "slice.equal" => 1
+  | "compact.len" | "slots.capacity" | "buffer.capacity" | "slice.equal" => 1
   | op => if (Source.LayoutQuery.fromOp? op).isSome || op.startsWith "select." || (Core.IR.LaneOp.parse? op).isSome then 1 else 0
 
 /-- A fresh destination receives the shape selected by the operation.
     The checked operation still establishes permission and loan origin. -/
 inductive ResultShape where
   | range | slice | copy | item | loan | cell | buffer | payload (tag : String)
-  | ticket (view : String) | slots
+  | ticket (view : String) | slots | compact
 
 def ResultShape.operands? (op : String) (args : List α) (text : α → String) : Option (ResultShape × List α × α) :=
   match op, args with
@@ -266,8 +266,11 @@ def ResultShape.operands? (op : String) (args : List α) (text : α → String) 
   | "slots.claim", [dst,src,_] => some (.ticket (text src),[dst],src)
   | "slots.finish", [dst,src] => some (.slots,[dst],src)
   | "cell.from_buffer", [dst,src] => some (.cell,[dst],src)
-  | "buffer.from_cell", [dst,src] => some (.buffer,[dst],src)
+  | "compact.open", [dst,src] | "compact.open", [dst,src,_] => some (.compact,[dst],src)
+  | "compact.close", [dst,src] | "buffer.from_cell", [dst,src] => some (.buffer,[dst],src)
+  | "compact.next", [src,dst] | "compact.next_back", [src,dst]
   | "slots.take", [src,_,dst] | "buffer.take", [src,dst] | "cell.take", [src,dst] => some (.item,[dst],src)
+  | "compact.last", [dst,src]
   | "slots.borrow", [dst,src,_] | "buffer.borrow", [dst,src,_]
   | "cell.borrow", [dst,src,_] | "cell.borrow", [dst,src] => some (.loan,[dst],src)
   | "case", src :: tag :: dst :: rest => some (.payload (text tag),dst :: rest,src)
@@ -292,14 +295,15 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
   | .cell =>
     let .buf elem := ty | none
     return [calls.spelling (.cell elem)]
+  | .compact =>
+    let .buf elem := ty | none
+    return [calls.spelling (.compact elem)]
   | .buffer =>
-    let .cell elem := ty | none
-    return [calls.spelling (.buf elem)]
-  | .item | .loan =>
-    let elem ← match ty.referent with
-      | .buf e | .slots e | .cell e => some e
-      | _ => none
-    return [calls.spelling (if shape matches .loan then .ref elem else elem)]
+    match ty with
+    | .cell elem | .compact elem => return [calls.spelling (.buf elem)]
+    | _ => none
+  | .item => return [← calls.residentResult? .take ty]
+  | .loan => return [← calls.residentResult? .loan ty]
   | .payload tag =>
     let v ← records.variant? spelling
     let fields ← (v.fields tag).toOption

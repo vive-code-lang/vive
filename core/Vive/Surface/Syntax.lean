@@ -19,10 +19,18 @@ def allocationType? (name : String) : Option String :=
   if name == "owner.new" || name == "owner.from" then some "owner"
   else init? "buffer" <|> init? "slots"
 
-def storageTake (name : String) := name == "buffer.take" || name == "slots.take"
+/-- Resident transfers put their destination last. A loan names it first. -/
+inductive ResidentRead where
+  | take | indexed | loan
+
+def ResidentRead.ofName? : String → Option ResidentRead
+  | "buffer.take" | "compact.next" | "compact.next_back" => some .take
+  | "slots.take" => some .indexed
+  | "compact.last" => some .loan
+  | _ => none
 
 def qualifiedIntrinsic (name : String) :=
-  storageTake name || (allocationType? name).isSome || (Core.IR.LaneOp.parse? name).isSome
+  (ResidentRead.ofName? name).isSome || (allocationType? name).isSome || (Core.IR.LaneOp.parse? name).isSome
 
 /-- Resolve reserved spellings after reading the full call target. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
@@ -37,7 +45,7 @@ def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array T
       else valueIntrinsic name
     if builtin then return {t with text := name, role := .intrinsic}
   else if !(members.back!.role matches .declared ..) then
-    let builtinRoot := rootName == "lane" || rootName == "owner" || rootName == "buffer" || rootName == "slots"
+    let builtinRoot := rootName == "lane" || rootName == "owner" || rootName == "buffer" || rootName == "slots" || rootName == "compact"
     if builtinRoot then
       let name := t.operandName.text
       if qualifiedIntrinsic name then return {t with text := name, role := .intrinsic}

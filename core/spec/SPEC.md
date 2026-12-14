@@ -1083,18 +1083,20 @@ initializer such as `buffer.init<T>(n)?` determines the element type of
 the destination. Core receives only the destination and its count or
 initial words. Refusal leaves the destination vacant.
 
-Surface can prepare a computed offer in a fresh place before `buffer.put`
-or `slots.put`. A slot index used across preparation retains its earlier
-value. The primitive takes the offer place only on success. The caller
+Surface can prepare a computed offer in a fresh place before `buffer.put`,
+`slots.put` or `compact.keep`. A slot index used across preparation
+retains its earlier value. The primitive takes the offer place only on success. The caller
 drops a prepared temporary on the refusal path. A descriptor property
 such as `dst.capacity` supplies a fresh scalar. A [declared product
 field](../tests/integration/source_forms/logical_calls/places.py) transfers
 its place even when it has the same name.
 
 A [take expression](../tests/integration/source_forms/logical_calls/places.py)
-lowers to `buffer.take` or `slots.take` into a vacant place. To replace a
-live scalar, the caller stages the item and publishes it only on success.
-Integer widening happens after the take in the caller.
+lowers to `buffer.take`, `slots.take`, `compact.next` or `compact.next_back`
+into a vacant place. To replace a live scalar, the caller stages the item
+and publishes it only on success. Integer widening happens after the take
+in the caller. A `compact.last` expression issues `compact.last dst cur`
+with a `ref<T>` destination rooted in the `compact<T>` cursor.
 
 A Surface read of `row.data[i]` for an `owner` field borrows the field
 through the record and uses `ref.load` at word index `i`.
