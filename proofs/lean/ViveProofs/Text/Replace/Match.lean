@@ -5,7 +5,7 @@ import ViveProofs.Text.Cursor
     the scalar prefix at an aligned UTF-8 cursor. -/
 namespace ViveProofs.Text
 
-private theorem window (suf : Suffix s i xs) (pat : Suffix t j ys) (room : width ys ≤ width xs) :
+private theorem prefixWindow (suf : Suffix s i xs) (pat : Suffix t j ys) (room : width ys ≤ width xs) :
     String.substrEq.loop s t ⟨i⟩ ⟨j⟩ ⟨i + width ys⟩ ↔ ∃ rest, xs = ys ++ rest := by
   induction ys generalizing i j xs with
   | nil => rw [String.substrEq.loop.eq_1]; simp
@@ -31,7 +31,7 @@ theorem Suffix.substrEq (suf : Suffix s i xs) (pat : String) :
   rw [suf.size]
   simp only [Bool.and_eq_true,decide_eq_true_eq,Nat.zero_add]
   by_cases room : width pat.toList ≤ width xs
-  · rw [window suf (Suffix.start pat) room]
+  · rw [prefixWindow suf (Suffix.start pat) room]
     simp [room]
     exact fun _ _ => room
   · constructor
