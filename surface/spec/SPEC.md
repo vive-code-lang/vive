@@ -1435,6 +1435,9 @@ keep their meaning when a module or local receiver has the same name.
 For example, with `lane` imported, a fragment can use
 `` static for pick in [lane, `lane`] ``. Then `pick.add(a,b,8)`
 adds packed bytes in the first row and calls the imported `add` in the second.
+A whole target can also occupy one row. After `import "word-table.vive"`,
+write `` static for op in [`word-table`.`read-tag`] `` and call `op(value)`.
+A dot within a protected component stays inside that name during expansion.
 The operation name itself captures no place in a local function.
 A scalar's eligible `T.from_bits(n)` constructor also takes precedence
 over a module export, including in a static integer expression or

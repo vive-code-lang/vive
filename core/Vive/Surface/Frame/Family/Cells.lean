@@ -17,10 +17,15 @@ def cellLabel := readName (fun _ => placeWord)
 
 @[inline] def cellFields := dottedFields cellLabel
 
+/-- A complete protected name can itself contain a dot. -/
+def followsQuote (s : String) :=
+  (Lexer.quoteEnd s (Lexer.ascii '`') (Lexer.Offset.first 0) 1 false).any fun end_ =>
+    end_.1.val < s.utf8ByteSize
+
 /-- Forward a joined code as one cell. Only fields and indices need
     to be split back into tokens before the code reader runs. -/
 @[inline] def pathCell (s : String) (members := false) :=
-  (Lexer.letter (Lexer.byteAt s 0) || privateName s) &&
+  (Lexer.letter (Lexer.byteAt s 0) || privateName s || (s.front == '`' && followsQuote s)) &&
     Text.scan s (fun c => c != '[' && c != '.' && (!members || c != ':')) != s.utf8ByteSize && !Core.ByteLiterals.binary s
 
 def placeCell (s : String) := placeWord s || pathCell s true

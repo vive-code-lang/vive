@@ -74,6 +74,24 @@ pub fn caller(n:word):word
         assert observe(fn, 7)[0] == 111
         self.check_framed("sourceEvaluation")
 
+    def test_static_paths_keep_quoted_components(self):
+        (self.work / "word-table.vive").write_text("pub fn `read-tag`(x:word):word => x +% 1\n")
+        fn = self.export("""import "word-table.vive"
+record Key repr C id:word derive copy forget
+record Row repr C first:Key derive copy forget
+fragment Collect(place total, n)
+  row := Row(Key(n))
+  static for op in [`word-table`.`read-tag`]
+    static for field in [row.`first`.id, row.`first.id`]
+      total +%= op(field)
+pub fn caller(n:word):word
+  total := 0
+  expand Collect(total,n)
+  return total
+""", [WORD])
+        assert observe(fn, 17)[0] == 36
+        self.check_framed("sourceEvaluation")
+
     def test_fragment_types_and_supplied_receiver_share_spellings(self):
         (self.work / "recipe.vive").write_text("""type Unit = f32
 variant Choice = Empty | Some n:word derive copy forget

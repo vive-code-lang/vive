@@ -18,6 +18,29 @@ open Vive.Core.ByteLiterals (decode)
 
 namespace Form
 
+open ViveProofs.Text ViveProofs.Grammar.Lexer Vive.Surface.Lexer in
+private theorem whole_quote (tail : List Char) (atom : Lexeme ('`' :: tail)) :
+    ¬Frame.Family.followsQuote (String.mk ('`' :: tail)) := by
+  let s := String.mk ('`' :: tail)
+  have mark : Quote '`' := by decide
+  have body := (Lexeme.quote_tail mark).mp atom
+  have begin_ : Text.Suffix s 0 ('`' :: tail) := Text.Suffix.start s
+  have start := begin_.forward mark.ascii
+  have spec := quoteEnd_spec mark (Offset.first 0) start 1 1 false
+  change ¬Frame.Family.followsQuote s
+  unfold Frame.Family.followsQuote
+  cases hit : quoteEnd s (ascii '`') (Offset.first 0) 1 false with
+  | none => simp
+  | some out =>
+    rw [hit] at spec
+    obtain ⟨tokens,rest,maximal,offset⟩ := spec
+    obtain ⟨rfl,_⟩ := maximal.unique (by simpa using body.longest mark [])
+    have eq := congrArg Prod.fst offset
+    change out.1.val = 1 + width tokens at eq
+    simp [eq,s]
+    change width ('`' :: tokens) ≤ _
+    simp [mark.ascii.size]
+
 /-- The scanner leaves field, member and index delimiters separate from
     an authored identifier. Only a bound cell can already contain them. -/
 private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
@@ -25,7 +48,16 @@ private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.t
   intro hit
   simp only [Frame.Family.pathCell,Bool.not_true,Bool.false_or,Bool.and_eq_true,Bool.or_eq_true,bne_iff_ne] at hit
   obtain ⟨hit,unquoted⟩ := hit
-  have first := hit.1.resolve_right (private_inaccessible atom)
+  have single : ¬ ((word.front == '`') = true ∧ Frame.Family.followsQuote word) := by
+    rintro ⟨front,more⟩
+    rcases atom with rfl | atom
+    · contradiction
+    rcases word with ⟨_ | ⟨c,cs⟩⟩
+    · contradiction
+    have eq : c = '`' := beq_iff_eq.mp front
+    subst c
+    exact whole_quote cs atom more
+  have first := (hit.1.resolve_right single).resolve_right (private_inaccessible atom)
   rcases atom with rfl | atom
   · contradiction
   rcases word with ⟨_ | ⟨c,cs⟩⟩

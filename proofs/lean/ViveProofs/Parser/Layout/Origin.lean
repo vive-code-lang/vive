@@ -251,18 +251,11 @@ theorem marked (ts : Array Token) :
 end Arguments
 
 private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Located t u := by
-  unfold Frame.selectorParts at mem
-  dsimp only at mem
-  split at mem
-  · obtain ⟨i,inside,rfl⟩ := List.mem_mapIdx.mp mem
-    refine ⟨rfl,rfl,Nat.le_refl _,?_⟩
-    simp only [Token.constructorName]
-    by_cases first : i = 0
-    · rcases cell : Frame.integerCell? t.text with _ | ⟨_ | ty,n⟩ <;>
-        simp [Token.constructorName,first,cell]
-    simp [Token.constructorName,first]
-  · obtain rfl := List.mem_singleton.mp mem
-    exact .refl
+  obtain ⟨site,role,_⟩ := Template.Selector.part mem
+  refine ⟨by rw [site],by rw [site],by simp [site],?_⟩
+  rcases role with same | ⟨ty,typed⟩
+  · exact .inl (by simp [Token.constructorName,same])
+  · exact .inr (by simp [Token.constructorName,typed])
 
 private theorem selection_sites (ts : Array Token) :
     Static.Traced ts.toList (Frame.selectPaths ts).toList ∧ (Frame.selectPaths ts).back? = ts.back? := by

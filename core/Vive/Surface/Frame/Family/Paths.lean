@@ -13,14 +13,34 @@ namespace Selector
 def inName (c : Char) :=
   c.isAlphanum || c == '_' || c == '-' || c == '#' || c == '`' || c == '@'
 
-def joined (number : Bool) (x y : Char) :=
-  x == ':' && y == ':' || inName x && inName y && !(number && x == '-')
+open Lexer in
+/-- Read a protected component with the lexer. Inside a private name,
+    the backtick belongs to the name prefix. -/
+def endAt (s : String) (pos : Nat) (live : pos < s.utf8ByteSize) : Offset pos := Id.run do
+  let c := s.getUtf8Byte pos live
+  let next := Offset.first pos
+  if c == ascii ':' && byteAt s next == ascii ':' then return next.add 1
+  if c == ascii '-' then return next
+  let quote := ascii '`'
+  if c == quote || (c == ascii '@' && byteAt s next == quote) then
+    let start := if c == quote then next else next.add 1
+    if let some (last,_) := quoteEnd s quote start 0 false then return last
+  let stop := Text.scan s inName pos
+  if h : pos < stop then return ⟨stop,h⟩
+  return next
 
-/-- A positive integer is already a single token. Paths start with
-    an identifier and negative values need a separate sign. -/
-def words (s : String) :=
-  if s.front.isDigit then [s] else
-  (s.toList.splitBy (joined (s.front == '(' || s.front == '-'))).map String.mk
+def parts (origin : Token) (s : String) (role : TokenRole) (pos : Nat) (out : List Token) : List Token :=
+  if h : pos < s.utf8ByteSize then
+    let next := endAt s pos h
+    let text := s.extract ⟨pos⟩ ⟨next.val⟩
+    let token := {origin with
+      text
+      role := if pos == 0 then role else origin.role
+      width := if next.val == s.utf8ByteSize then origin.width else 0}
+    parts origin s role next.val (token :: out)
+  else out.reverse
+termination_by s.utf8ByteSize - pos
+decreasing_by exact Nat.sub_lt_sub_left h (endAt s pos h).property
 
 end Selector
 
@@ -35,10 +55,7 @@ def selectorParts (t : Token) : List Token :=
     let (text,role) := match cell with
       | some (some ty,n) => (if n < 0 then "(" ++ toString n ++ ")" else toString n, TokenRole.integer ty)
       | _ => (t.text,t.role)
-    let words := Selector.words text
-    let count := words.length
-    words.mapIdx fun i text =>
-      {t with text, role := if i == 0 then role else t.role, width := if i+1 == count then t.width else 0}
+    if text.front.isDigit then [{t with text,role}] else Selector.parts t text role 0 []
   else [t]
 
 private def selected (ts : Array Token) :=
