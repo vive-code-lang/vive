@@ -4,8 +4,8 @@ import ViveProofs.Parser.Layout.Conditional.Boundary
 import ViveProofs.Parser.Layout.Sites
 import ViveProofs.Grammar.Identifier
 
-/-! Candidate spans within one line. A recovery uses the first 'or'
-    followed by 'return'. Inline conditional exits respect the
+/-! Candidate spans within one line. A recovery starts at the first
+    `or return` or `or fail` outside the bound names. Inline conditional exits respect the
     nesting of conditional expressions. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
@@ -140,11 +140,14 @@ theorem pending_iff : pending ts deep ↔ Open ts deep := by
   simp only [Bool.eq_false_iff,ne_eq,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,word_iff,or_assoc,and_assoc]
 
 def Recovery (ts : Array Token) (opens : Bool) (i : Nat) :=
-  opens = false ∧ FirstAt (fun n => Has ts n "or" ∧ Has ts (n+1) "return") 0 i
+  opens = false ∧ FirstAt (fun n =>
+    Has ts n "or" ∧ (Has ts (n+1) "return" ∨ Has ts (n+1) "fail") ∧ inBindings ts n = false) 0 i
 
 theorem recovery_iff : recovery ts opens = some i ↔ Recovery ts opens i := by
   cases opens <;> simp only [recovery,Recovery, Bool.false_eq_true, Bool.true_eq_false, true_and, false_and, ↓reduceIte]
-  · exact firstIndex_iff ts (by intro n h; simp [word_iff,Has,Array.getElem?_eq_getElem h]) (fun h => h.1.index) 0 i
+  · refine firstIndex_iff ts ?_ (fun h => h.1.index) 0 i
+    intro n h
+    cases next : ts[n+1]? <;> simp [refusalExit,exitWord,Has,Array.getElem?_eq_getElem h,next,and_assoc]
   · simp
 
 def exits (deep : Bool) := "then" :: if deep then ["return","fail","yield"] else transfers

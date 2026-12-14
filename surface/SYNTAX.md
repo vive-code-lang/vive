@@ -3180,6 +3180,13 @@ that reaches this handler releases the pin. On success, move it into
 the result or consume it in the block. Use `using on fail pin` to
 mark a place that already holds the pin.
 
+For a function with `-> data:buffer<u8> ! error:word`, write
+`using on fail data = byte_buffer_zeroed(size)? or fail 12`.
+If allocation refuses, the function exits with error 12. On success,
+a later refusal can release `data`. An inline `or fail` takes the same
+exit as an explicit `fail` and bypasses enclosing refusal handlers.
+[OS argument reader](../core/std/os.vive)
+
 A successful call can return a nonzero diagnostic. For an editable
 word `issue`, write `issue = read_status(input)?` followed by
 `guard issue == 0`. The handlers run if the call refuses or returns a

@@ -253,6 +253,22 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in range(3)] == [80, 90, 2]
         self.check_framed()
 
+        fn = self.export(issue + """fn prepare(n:word) -> item:owner ! reason:word
+  let or fail:word
+  or, fail = n, 80
+  on fail fail 90
+  using on fail item = issue(or)? or fail fail
+  guard n != 1
+
+pub fn caller(n:word):word
+  or return:word := n
+  if !try invoke prepare(or, item, why) return why
+  using item
+  return item[0] +% return
+""", [WORD])
+        assert [observe(fn, n)[0] for n in range(4)] == [80, 90, 4, 6]
+        self.check_framed("sourceOwnership")
+
     def test_lexical_scope_without_a_worker(self):
         fn = self.export("""fn issue(n:word) -> item:owner
   owner.from item n ?

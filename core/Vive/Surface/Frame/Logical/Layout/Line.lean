@@ -118,8 +118,16 @@ def pending (line : Array Token) (indented : Bool) :=
     (indented && first == "using" && usingBlock line) ||
     (first == "on" && line.size == 2 && line.back!.text == "fail")
 
+@[inline] def refusalExit (line : Array Token) (i : Nat) (t : Token) :=
+  t.text == "or" && line[i+1]?.any (exitWord ·.text)
+
+/-- Vacant declarations and grouped destinations may name both `or` and an exit. -/
+def inBindings (line : Array Token) (i : Nat) :=
+  (word line 0 "let" && line[1]?.any (placeWord ·.text)) ||
+    (line.findIdx? fun t => !placeWord t.text).any fun j => i < j && destination line[j]!.text
+
 def recovery (line : Array Token) (opens : Bool) :=
-  if opens then none else firstIndex? line (fun i t => t.text == "or" && word line (i+1) "return") 0
+  if opens then none else firstIndex? line (fun i t => refusalExit line i t && !inBindings line i) 0
 
 /-- With an indented body a transfer name can occur as a place in
     the condition. -/

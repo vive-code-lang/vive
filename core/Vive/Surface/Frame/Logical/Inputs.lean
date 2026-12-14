@@ -3,6 +3,7 @@ import Vive.Surface.Syntax
 import Vive.Surface.Column
 import Vive.Surface.Frame.Family.Cells
 import Vive.Surface.Frame.Logical.Rows
+import Vive.Surface.Frame.Logical.Layout.Line
 
 /-! Positional groups in logical calls, constructors and results. Read cells after
     substitution so an instantiated mode or operator keeps its meaning. -/
@@ -60,7 +61,7 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
     match g with
     | .arguments => t.text == ")" && !ts[i+1]?.any (·.text == ":=")
     | .results => Rows.breakBefore ts i || [";","<dedent>","\n","<eof>","else"].contains t.text ||
-        (t.text == "or" && ts[i+1]?.any (·.text == "return"))
+        Layout.Line.refusalExit ts i t
 
 /-- Logical places use contextual names. The static row grammar supplies
     literal cells, code values and indices. -/
