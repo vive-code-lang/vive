@@ -110,6 +110,15 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := I
     out := out.push ⟨sym,idx.doc.span (start,stop)⟩
   return out
 
+/-- Structured bodies end on a dedent outside parentheses. A raw
+    procedure has an explicit end and can use unindented instructions. -/
+private def Document.frameIndent? (doc : Document) (line : Nat) : Option Nat := do
+  let row := doc.row line
+  if row[Surface.Frame.Logical.nameIndex row - 1]?.any (·.text == "proc") then
+    let text : Substring := ⟨doc.map.source,⟨(doc.map.origin (line-1)).byte⟩,⟨(doc.map.origin line).byte⟩⟩
+    guard (Source.structuredSlots (Source.lineTokens text))
+  return (← row[0]?).column
+
 /-- Index the source spellings visible in this procedure. -/
 def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     (labelsAt : Token → Option LabelLookup) : Index := Id.run do
@@ -118,6 +127,8 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let mut parens : List (Thunk (Option LabelLookup)) := []
   let start := doc.map.site (Document.offset doc.map bounds.start)
   let stop := doc.map.site (Document.offset doc.map bounds.end)
+  let indent := doc.frameIndent? start.line
+  let mut finish := bounds.end
   let (body,header,annotations) := doc.headerSites start.line start.column
   let mut names := header
   let mut types := annotations
@@ -131,6 +142,13 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       if startsName t.text then types := types.push t
       if t.text == "@" then typeStop := 0
       continue
+    if parens.isEmpty && t.line > start.line then
+      let closed := match indent with
+        | some col => t.column ≤ col && t.line != tokens[j-1]!.line
+        | none => t.text == "end" && (doc.row t.line).size == 1
+      if closed then
+        finish := doc.start t
+        break
     let typed := tokens[j+1]?.any (·.text == ":")
     if t.text == "<" && j > 0 then
       typeStop := (Surface.Parser.applicationEnd tokens j tokens[j-1]! t).getD 0
@@ -151,6 +169,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
           continue
       typeStop := (Surface.Frame.Logical.typedInitializer? tokens j).getD 0
     names := remember names t typed
+  let bounds : Range := ⟨bounds.start,finish⟩
   let first := fun key => names[key]?.map Prod.fst
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index
@@ -397,7 +416,7 @@ def Index.headers (idx : Index) (docs : Std.HashMap String Document) (declared :
 
 /-- Use the exact prefix bound to each header. Several generated workers
     can share a single authored declaration. -/
-def headerNamespaces (file : String) (headers : Source.Bodies.Headers)
+def Document.headerNamespaces (doc : Document) (file : String) (headers : Source.Bodies.Headers)
     (expansion : Option Surface.Frame.Expansion) : Array (Nat × String) := Id.run do
   let some e := expansion | return #[]
   let mut names := #[]
@@ -407,10 +426,25 @@ def headerNamespaces (file : String) (headers : Source.Bodies.Headers)
     names := names.push (site.number,h.qualifier)
   let mut changes := #[]
   let mut prior := ""
-  for (n,qualifier) in names.qsort (fun a b => a.1 < b.1) do
+  names := names.qsort (fun a b => a.1 < b.1)
+  let top := fun (row : Array Token) => row[0]?.any (·.column == 1)
+  for i in [:names.size] do
+    let (n,qualifier) := names[i]!
     if qualifier != prior then
       changes := changes.push (n,qualifier)
       prior := qualifier
+    -- A top-level declaration may separate two openings of the same
+    -- namespace. Column one can also continue a parenthesized row.
+    let stop := names[i+1]?.elim doc.rows.size (·.1 - 1)
+    if qualifier.isEmpty || !doc.rows.any top n stop then continue
+    let mut depth := 0
+    for j in [n-1:stop] do
+      let row := doc.rows[j]!
+      if j ≥ n && depth == 0 && top row then
+        changes := changes.push (j+1,"")
+        prior := ""
+        break
+      depth := row.foldl (fun d t => Surface.Frame.Logical.Rows.depthAfter t.text d) depth
   return changes
 
 /-- Index a family's possible short spellings. The caller's compiler
@@ -547,7 +581,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
     let idx := idx.frameTypes docs units decls.program.records doc.path
     let idx := {idx with locals := idx.importLabels edges}.methodUses units doc.path
     let raw := input.preparedFrames.getD doc.path {}
-    let prefixes := headerNamespaces doc.path raw.headers raw.expansion
+    let prefixes := doc.headerNamespaces doc.path raw.headers raw.expansion
     match Core.check decls.program with
     | .error e => return {idx.frames decls.program.procs prefixes with error := some e}
     | .ok checked => return idx.frames (checked.procs.map (·.decl)) prefixes

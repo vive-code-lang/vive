@@ -358,6 +358,7 @@ fn word_read(x:word) -> y:word => x
 fn observe(x:word) -> y:word => x.read()?
 namespace alpha
   fn again(x:word):word => value(x)?
+places value:word
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -427,13 +428,16 @@ namespace alpha
     # Annotations and checked conversions refer to the same numeric declaration.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
     convert = "fn read(Rank:word):Rank => Rank(Rank)"
-    (project / "rank.vive").write_text("pub domain Rank = 0..9\n" + convert + "\n")
+    entry = "record Entry value:Rank derive copy forget"
+    (project / "rank.vive").write_text(f"pub domain Rank = 0..9\n{convert}\n{entry}\n")
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("rank"),
         ask(2, "definition", "rank", 1, convert.index("Rank =>")),
         ask(3, "hover", "rank", 1, convert.index("Rank(")),
-        message("shutdown", id=4), message("exit"),
+        ask(4, "definition", "rank", 2, entry.index("Rank")),
+        message("shutdown", id=5), message("exit"),
     ]):
+        assert values[4] == values[2], values
         assert values[2]["range"]["start"] == at(0, 11), values[2]
         assert "domain Rank = 0 ..= 8" in values[3]["contents"]["value"], values[3]
 
