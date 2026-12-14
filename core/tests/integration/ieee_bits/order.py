@@ -24,7 +24,7 @@ def order(lib, width, infinity, quiet):
     lane = C.c_uint32 if width == 32 else C.c_uint64
     rank.argtypes, rank.restype = [lane, lane, C.POINTER(lane)], C.c_bool
     compare = getattr(lib, f'vive_f{width}_compare')
-    results = [C.c_bool() for _ in range(6)] + [lane(), lane()]
+    results = [C.c_uint64() for _ in range(6)] + [lane(), lane()]
     compare.argtypes = [lane, lane] + [C.POINTER(type(v)) for v in results]
     compare.restype = C.c_bool
     not_less = getattr(lib, f'vive_f{width}_not_less')
