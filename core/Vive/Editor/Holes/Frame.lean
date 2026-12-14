@@ -2,6 +2,7 @@
 import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.PlaceState
 import Vive.Core.IR.CaseFields
+import Vive.Core.ScalarInputs.Forwarding
 import Vive.Editor.Properties
 import Vive.Identifier.Qualified
 import Vive.Model.Encoding
@@ -48,6 +49,18 @@ private def Frame.withTemps (f : Frame) (slots : Array Slot) : Frame :=
 private def Frame.apply (f : Frame) (op : Op) : Result Frame := do
   let (live,_) ← f.transfer op
   return {f with live, loans := f.loans.after f.places f.slots f.live live op}
+
+/-- Read each operand into a private slot, preserving source order. -/
+def Frame.copyInputs? (f : Frame) (inputs : Array Nat) : Option Frame := do
+  if inputs.isEmpty then return f
+  let mut copies : Array Slot := #[]
+  let mut reads : Array Op := #[]
+  for i in inputs do
+    let k := f.slots.size + copies.size
+    let ty := f.slots[i]!.ty
+    copies := copies.push {name := s!"#copy{k}", ty := ty.referent}
+    reads := reads.push (.readPlace k i ty.referent {indirect := ty matches .ref _})
+  (reads.foldlM Frame.apply (f.withTemps copies)).toOption
 
 def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result Unit := do
   let some ok := exit? | return ()
@@ -141,12 +154,16 @@ private def Frame.accept (f : Frame) (dst : Nat)
       only := some (key,value)
   only
 
+/-- A copy can depend on parameters fixed to numeric types by the header. -/
+private def Frame.copyable (f : Frame) (ty : Ty) :=
+  (Ty.useParams f.src.records .duplicate ty).any fun ps =>
+    ps.all fun n => ScalarInputs.scalarType f.body (.var n)
+
 /-- Packing consumes every field. Stage reads in fresh slots so
     only explicit moves consume the original inputs. -/
 private def Frame.construct? (f : Frame) (dst : Nat)
     (tag : Option (String × Nat)) (fields : List Field) : Option String := do
-  let mut copies : Array Slot := #[]
-  let mut reads : Array Op := #[]
+  let mut copies : Array Nat := #[]
   let mut operands : Array Nat := #[]
   let mut written := #[]
   let mut forward := 0
@@ -155,27 +172,21 @@ private def Frame.construct? (f : Frame) (dst : Nat)
     let (name,i,copy) ← select label f.available fun i => do
       let slot := f.slots[i]!
       guard (slot.ty.referent == field.ty)
-      if field.ty.isScalar then return (i,true)
-      if f.worker.decl.requiredReadOnly.contains i then
-        guard (Ty.useParams f.src.records .duplicate field.ty == some [])
-        return (i,true)
-      guard (!slot.ty.isBorrowed && i != dst && !operands.contains i)
+      if ScalarInputs.scalarType f.body field.ty then return (i,true)
+      let readOnly := slot.ty.isBorrowed || f.worker.decl.requiredReadOnly.contains i
+      if (readOnly || (slot.binding matches some (.edit _))) && f.copyable field.ty then return (i,true)
+      guard (!readOnly && i != dst && !operands.contains i)
       return (i,false)
-    let slot := f.slots[i]!
     if copy then
-      let k := f.slots.size + copies.size
-      let copy : Slot := {name := s!"#copy{k}", ty := field.ty}
-      copies := copies.push copy
-      reads := reads.push (.readPlace k i field.ty {indirect := slot.ty matches .ref _})
-      operands := operands.push k
+      operands := operands.push (f.slots.size + copies.size)
+      copies := copies.push i
       written := written.push (Surface.spellPlace name)
       forward := if name == label then forward + 1 else 0
     else
       operands := operands.push i
       written := written.push ("move " ++ Surface.spellPlace name)
       forward := 0
-  let frame ← if copies.isEmpty then some f
-    else (reads.foldlM Frame.apply (f.withTemps copies)).toOption
+  let frame ← f.copyInputs? copies
   let op := match tag with
     | none => Op.pack dst operands.toList
     | some (_,i) => Op.inject dst i operands.toList
@@ -257,10 +268,12 @@ def Frame.simple (f : Frame) (family : String → String) : Array String := Id.r
   let mut options := #[]
   let mut members := #[]
   let mut propertiesOfFields := #[]
+  let scalar := ScalarInputs.scalarType f.body target.ty
+  let reads := scalar || (!target.ty.isBorrowed && f.copyable target.ty)
   let project (name : String) (i : Nat) (path : PlacePath) : String × Option Op :=
-    if target.ty.isScalar then (name,some (Op.readPlace dst i target.ty path))
+    if reads then (name,some (Op.readPlace dst i target.ty path))
     else ("&" ++ name,some (.borrow dst i path))
-  let projects := target.ty.isScalar || (target.ty matches .ref _)
+  let projects := reads || (target.ty matches .ref _)
   let operands := Thunk.mk fun _ => Check.OperandScope.ofProc f.body
   let properties : PropertyScope := ⟨f.src.records,f.body.origin⟩
   for (name,i) in f.available do
@@ -269,11 +282,14 @@ def Frame.simple (f : Frame) (family : String → String) : Array String := Id.r
     if i == dst && f.exits.isSome then options := options.push (n,none)
     else if projects && target.ty.referent == s.ty.referent then
       options := options.push (project n i {indirect := s.ty matches .ref _})
-    else if s.ty == target.ty && !s.ty.isBorrowed then
-      if Ty.useParams f.src.records .duplicate target.ty == some [] then
-        options := options.push (n,some (Op.readPlace dst i target.ty {}))
-      if i != dst && !f.worker.decl.requiredReadOnly.contains i then
-        options := options.push ("move " ++ n,some (.move i dst))
+    -- A root descriptor with no parent can only supply its own origin.
+    else if !projects && target.ty.isLoan && s.ty.isLoan &&
+        (target.origins.all (·.contains s.name) || s.placeHome.isSome || f.live[i]! != .live) then
+      if let .ok op := Check.resolveReferenceOp f.src operands.get ["borrow.place",target.name,s.name] then
+        options := options.push (n,some op)
+    if !scalar && i != dst && s.ty == target.ty && !s.ty.isBorrowed &&
+        !f.worker.decl.requiredReadOnly.contains i then
+      options := options.push ("move " ++ n,some (.move i dst))
     if target.ty == .word then
       for property in properties.names s.ty do
         if let .ok op := Check.resolveReferenceOp f.src operands.get ["read.place",target.name,s.name,property] then

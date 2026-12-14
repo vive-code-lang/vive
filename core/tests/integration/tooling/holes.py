@@ -655,6 +655,47 @@ fn delta(x:i16, flag:word): i16
 
 
 def scalar(path):
+    path.write_text("""proc spend<T>(x:T,n?:T) ok n err x
+  move x n
+  return ok
+end
+fn keep(x:word) -> n:word => ??keep
+fn use<T:float>(take x:T) -> n:T => ??use
+""")
+    keep, use = query(path)
+    call = "spend(x)?"
+    assert call in options(keep) and call in options(use)
+    assert "x" in options(use)
+    assert not query(path, keep=call, use=call)
+
+    path.write_text("""record Box<K> value:K
+fn pack<T:integer>(x:T) -> n:Box<T> => ??pack
+fn get<T:integer>(item:&Box<T>) -> n:T => ??get
+""")
+    pack, get = query(path)
+    assert ".(x)" in options(pack) and "item.value" in options(get)
+    assert not query(path, pack=".(x)", get="item.value")
+
+    path.write_text("""record Pair<K> x y:K derive copy forget
+record Box<K> value:K
+fn point<T:float>(row:&Box<Pair<T>>) -> p:Pair<T> => ??point
+fn keep(edit x:Pair<word>) -> out:Box<Pair<word>>
+  box:Box<Pair<word>> := ??pack
+  return move box
+fn lend(src:mutbytes, other:mutbytes) -> n:bytes@src => ??view
+fn restore(edit part:owner) -> n:word
+  tmp:Box<owner> := ??rotate
+  part = move tmp.value
+  return 0
+""")
+    point, pack, view, rotate = query(path)
+    assert "row.value" in options(point)
+    assert ".(x)" in options(pack) and ".(move x)" not in options(pack)
+    assert "src" in options(view) and "other" not in options(view)
+    assert ".(move part)" in options(rotate)
+    assert not query(path, point="row.value", pack=".(x)", view="src", rotate=".(move part)")
+    query(path, view="other", reject="must derive from 'src'")
+
     path.write_text("variant State = Done | Active\n"
                     "fn size(input:bytes, bag:&buffer<u8>, state:&State): word => ??value\n")
     value, = query(path)

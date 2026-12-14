@@ -54,6 +54,7 @@ private structure CallInputs where
   indices : Array Nat
   operands : Array String
   borrowed : List (Slot × Nat)
+  copies : Array Nat
 
 /-- Result types and lender origins constrain the inputs of a candidate. -/
 private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
@@ -77,6 +78,7 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
   let mut forward := !labels.isEmpty
   let inputs := c.inputs
   let mut borrowed := []
+  let mut copies := #[]
   for (formal,k) in q.decl.args.zipIdx do
     unless formal.live do
       indices := indices.push (← dst.lookup formal.name)
@@ -94,8 +96,12 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
     let slot := slots[i]!
     -- A physical worker can edit a private copy of a known scalar.
     -- A potentially owned input still lends its storage.
-    let value := readOnly && !c.logical && ScalarInputs.scalarType f.worker.decl slot.ty
-    let mode := if value then "" else (c.mode a).argument
+    let value := !c.logical && ScalarInputs.scalarType f.worker.decl slot.ty
+    let mode := if readOnly && value then "" else (c.mode a).argument
+    -- Retained, unborrowed scalars have identical live states in either place.
+    if value && mode.isEmpty && c.captureMode a == .edit &&
+        (!q.decl.liveOnExit true formal || !q.decl.liveOnExit false formal || SlotState.hasLoan f.live i) then
+      copies := copies.push k
     guard (!readOnly || mode.isEmpty)
     if readOnly && !value && c.mode a == .frame then
       borrowed := (slot,k) :: borrowed
@@ -105,7 +111,7 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
     args := args.push (if mode.isEmpty then text else mode ++ " " ++ text)
     indices := indices.push i
     types := bindings
-  return ⟨dst,types,indices,if forward then #[".."] else args,borrowed⟩
+  return ⟨dst,types,indices,if forward then #[".."] else args,borrowed,copies⟩
 
 private def Frame.expectedTag (f : Frame) (name : String) :=
   f.destinations.any fun i => match f.slots[i]!.ty with
@@ -193,7 +199,7 @@ private def loanSites (ctx : Context) (f : Frame) : List TypeBindings.Env := Id.
 /-- Validate the selected call, its residual obligations and both exits. -/
 private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.Env))
     (peer : Peer) : Option Suggestion := do
-  let ⟨dst,types,indices,args,borrowed⟩ ← bindCall f peer
+  let ⟨dst,types,indices,args,borrowed,copies⟩ ← bindCall f peer
   let q := peer.worker
   let slots := f.slots
   let actuals := indices.toList.map fun i => (i,none)
@@ -203,7 +209,7 @@ private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.
     Check.callTypes q.decl caller [] (actuals.map some) methods
     else Check.inferredCallTypes q.decl.name q.decl.params types).toOption
   let op ← (Check.resolveCall ctx.src methods caller q.decl ts actuals).toOption
-  let .call worker ts .. := op | none
+  let .call worker ts _ windows := op | none
   let target ← ctx.effects.targets[worker]?
   let impl := ctx.effects.implementation? target ts
   guard (!ctx.unfinished.contains (impl.elim worker (·.name)))
@@ -214,7 +220,12 @@ private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.
     let places := borrowed.map fun (s,i) => ({s with ty := s.ty.subst bindings},i)
     guard (ctx.effects.preservesStorage target (TypeBindings.substTuple ts bindings) places)
   guard (!f.held.used || !ctx.effects.faults.names.contains worker)
-  let (yes,no) ← (f.transfer op).toOption
+  let (yes,no) ← if copies.isEmpty then (f.transfer op).toOption else do
+    let frame ← f.copyInputs? (copies.map (indices[·]!))
+    let mut actuals := indices
+    for (k,j) in copies.toList.zipIdx do
+      actuals := actuals.set! k (slots.size + j)
+    (frame.transfer (.call worker ts actuals.toList windows)).toOption
   let mut yes := yes
   -- A callee may return a taken input in its original place.
   for (formal,i) in q.decl.args.zip indices.toList do
