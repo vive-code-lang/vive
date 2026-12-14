@@ -155,6 +155,20 @@ resolves once. Migration writes `in Units` to keep the factor 1000.
 If different instantiations need different bindings at that selector,
 pass the final table or list explicitly at each call.
 
+In the [provider](../tests/migration/selections.vive491), `Order::B`
+has ordinal 0 and `sample(1)` returns 8. In the
+[caller](../tests/migration/selected_inputs.vive491), the ordinal and
+result are both 1. The caller also defines `Unit` and imports
+[`u.digit`](../tests/migration/units.vive491). Migration passes a
+table or list explicitly where a selected name needs the caller’s
+scope, including in a `static if` guard. The provider’s instances
+keep their defaults, and `main` still returns 811113. In a mixed
+package, signature review uses the public value roles of `units.digit`
+at its declaration site.
+Migration requests review when a literal prefix such as `Or` in
+`Or{tail}::B` would select the wrong declaration. Pass the whole
+code family name as an input.
+
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 indents `expose` and `state` under the header and removes the closing
 `end`. Keep the `end` on a raw procedure or assembly instruction block.

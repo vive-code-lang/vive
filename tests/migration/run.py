@@ -67,6 +67,7 @@ OUTCOMES = {
     "residents": 10212020,
     "row_order": 21302,
     "schemas": 5,
+    "selected_inputs": 811113,
     "scoped_codes": 139,
     "member_defaults": 5681,
     "scopes": 19,
@@ -169,6 +170,22 @@ def packages(work, draft, vive):
     assert run(vive, "run", app, "--entry", "size")["result"] == 2
     assert run(vive, "run", app, "--entry", "incremented")["result"] == 256
     assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
+
+
+def selected_package(work, draft, vive):
+    provider, app = work / "selections", work / "selected"
+    provider.mkdir()
+    app.mkdir()
+    (provider / "vive.toml").write_text('[package]\nname = "selections"\nversion = "1"\ntemplates = ["lib.vive"]\n')
+    (app / "vive.toml").write_text('[package]\nname = "selected"\nversion = "1"\nsources = "lib"\n'
+                                  '[[module]]\nname = "units"\nsurface = ["units.vive"]\n'
+                                  '[dependencies]\nselections = { path = "../selections" }\n')
+    shutil.copyfile(HERE / "selections.vive491", provider / "lib.vive")
+    shutil.copyfile(HERE / "units.vive491", app / "units.vive")
+    client = (HERE / "selected_inputs.vive491").read_text().removeprefix("import selections.vive\n")
+    (app / "lib.vive").write_text(client)
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", app, "--entry", "main")["result"] == OUTCOMES["selected_inputs"]
 
 
 def archived(source, directory, files):
@@ -671,16 +688,18 @@ def imported_worker(work, draft, vive):
     for entry, value in outcomes.items():
         assert run(vive, "run", app, "--entry", entry)["result"] == value
 
-    # Both calls have the same draft target and line. Forwarding only the
-    # literal name would leave the pasted call using the private worker.
-    functions = ("private fn sample():word => 8\nfamily Pair(name, tail=ple)\n"
-                 "  fn name():word => sample()? + sam{tail}()?\n")
-    client = 'import "bits.vive"\nfn sample():word => 1\ninstantiate Pair(main)\n'
-    lib.write_text(functions)
-    app.write_text(client)
-    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", "main")["value"] == 2
-    assert main(["--write", str(app)], draft=draft, vive=vive) == 1
-    assert (app.read_text(), lib.read_text()) == (client, functions)
+    # Forwarding just the literal leaves the pasted name in the wrong scope.
+    for private, public, expr in (
+        ("fn sample():word => 8", "fn sample():word => 1", "sample()? + sam{tail}()?"),
+        ("variant Sample = B | A", "codes Sample = A B", "Sample::B + Sam{tail}::B"),
+    ):
+        declarations = f"private {private}\nfamily Pair(name, tail=ple)\n  fn name():word => {expr}\n"
+        client = f'import "bits.vive"\n{public}\ninstantiate Pair(main)\n'
+        lib.write_text(declarations)
+        app.write_text(client)
+        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", "main")["value"] == 2
+        assert main(["--write", str(app)], draft=draft, vive=vive) == 1
+        assert (app.read_text(), lib.read_text()) == (client, declarations)
 
 
 def word_constructor(path, draft, vive):
@@ -747,6 +766,7 @@ def sdk_capture(path, draft, vive):
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
+        selected_package(Path(tmp), draft, vive)
         projected_task(Path(tmp), draft, vive)
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
@@ -778,6 +798,7 @@ def check(draft, vive):
             shutil.copyfile(HERE / (name + ".vive491"), path)
             options = []
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
+                        "selected_inputs": ("selections", "units"),
                         "byte_writer": ("output",), "instruction_exports": ("ops",),
                         "slice_types": ("slice_schema",),
                         "selected_calls": ("worker_rows",),

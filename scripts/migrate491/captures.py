@@ -32,7 +32,7 @@ class Fragment:
     composed: dict = field(default_factory=dict)
     literal_reads: set = field(default_factory=set)
     default_names: set = field(default_factory=set)
-    worker_uses: dict = field(default_factory=dict)
+    selection_uses: dict = field(default_factory=dict)
     worker_rows: list = field(default_factory=list)
     inputs: set = field(default_factory=set)
     code_selectors: set = field(default_factory=set)
@@ -73,7 +73,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         prefix = " " if has_locals else " local "
         src.replace(row[-1].end, row[-1].end, prefix + " ".join(sorted(fragment.scratch)), order=2)
     names = sorted(fragment.inputs)
-    if not names and not fragment.worker_uses:
+    if not names and not fragment.selection_uses:
         return
     for name in names:
         token = fragment.labels.get(name) or fragment.declared.get(name)
@@ -113,7 +113,7 @@ def _private_owners(fragment, src, rows, scopes):
     provider = src.bindings["syntax"]
     lexical = fragment.inputs & fragment.syntax & provider.keys()
     members = fragment.fallbacks
-    if not members and not fragment.worker_uses and (not lexical or len(fragment.callers) < 2):
+    if not members and not fragment.selection_uses and (not lexical or len(fragment.callers) < 2):
         return {}, set()
     lexical -= members.keys()
     private = {}
@@ -122,15 +122,15 @@ def _private_owners(fragment, src, rows, scopes):
         same = {k for k in lexical if caller.bindings["syntax"].get(k) == provider[k]}
         if parent := scopes.get(site):
             same -= parent.bound | parent.inputs
-        # Even a shared table can resolve its worker names in a different scope.
-        for key, uses in fragment.worker_uses.items():
+        # Even a shared table can resolve its names in a different scope.
+        for key, uses in fragment.selection_uses.items():
             if site in uses:
                 same.discard(key)
             elif key not in lexical or key not in caller.bindings["syntax"]:
                 same.add(key)
         private[site] = same | {k for k, (_, given) in members.items() if site not in given}
     mixed = set.union(*private.values()) - set.intersection(*private.values())
-    return private, mixed | members.keys() | (fragment.worker_uses.keys() & fragment.bound)
+    return private, mixed | members.keys() | (fragment.selection_uses.keys() & fragment.bound)
 
 
 def _insert_around(src, row, first, fields):
@@ -307,13 +307,45 @@ def _locals(files, fragments, owner):
                     if not ((f := owner.get(_write_site(src, slot))) and slot["name"] in f.scratch)]
 
 
-def _selectors(src, owner):
-    # A declaration selector runs before the file has expanded rows.
-    # Its authored site sees the collections supplied by each instantiation.
+def _expanded_uses(caller, index, template):
+    path = str(caller.path)
+    for (source, at), _ in caller.invocations.get((path, index), ()):
+        if f"{source}:{at}" in template.callers:
+            yield at, caller.origins[path][index - 1][4]
+
+
+def _syntax_sites(src, owner, files):
+    for pos, ((path, index), value) in src.trace("syntax_read"):
+        # Type spelling uses the whole application. Names belong to their
+        # individual argument sites, including an interpolated loop field.
+        if value.startswith("<"):
+            continue
+        site = f"{src.path}:{src.position(pos)[0]}"
+        if site in owner and (caller := files.get(Path(src.locate(path)))):
+            yield site, pos, caller, value, _expanded_uses(caller, index, owner[site])
+    # Static controls have no output row. Keep the actual enclosing bindings
+    # even when a guard skips its entire body.
+    reads = defaultdict(dict)
     for (line, column), name in src.trace("selector_reads"):
-        if template := owner.get(f"{src.path}:{line}"):
-            for call in template.callers:
-                yield src.offset(line, column), (call.rsplit(":", 1)[0], name)
+        if f"{src.path}:{line}" in owner:
+            reads[line][src.offset(line, column), name] = None
+    active = set()
+    for path, (line, (at, bindings)) in src.trace("selector_use"):
+        site = f"{src.path}:{line}"
+        if site not in owner or not (caller := files.get(Path(src.locate(path)))):
+            continue
+        active.add(line)
+        env = dict(bindings)
+        for pos, name in reads[line]:
+            key, value = _name_input(src, pos, env)
+            if key == name and value.isidentifier():
+                name = value
+            yield site, pos, caller, name, [(at, env)]
+    for line in sorted(reads.keys() - active):
+        site = f"{src.path}:{line}"
+        for _, caller, _, _ in owner[site].instances:
+            for pos, name in reads[line]:
+                yield site, pos, caller, name, ()
 
 
 def syntax_scope(src):
@@ -325,6 +357,7 @@ def syntax_names(value):
 
 
 def _syntax_reads(files, owner, words, rows, families, marks):
+    selections = defaultdict(list)
     bindings = {src: syntax_scope(src) for src in files.values()}
     for src in files.values():
         _field_spreads(src, owner, bindings, marks)
@@ -335,21 +368,24 @@ def _syntax_reads(files, owner, words, rows, families, marks):
                 template.share({name})
         qualified = {pos for key in ("bare_members", "member_prefixes") for pos, _ in src.trace(key)}
         qualified.difference_update(src.member_defaults)
-        for pos, (path, value) in chain(src.trace("syntax_read"), _selectors(src, owner)):
-            site = f"{src.path}:{src.position(pos)[0]}"
-            fragment = owner.get(site)
-            caller = files.get(Path(src.locate(path)))
-            if not fragment or not caller:
-                continue
+        for site, pos, caller, value, uses in _syntax_sites(src, owner, files):
+            fragment = owner[site]
             names = syntax_names(value)
-            # The qualifier may have been inserted before a short code member.
-            # A substituted default can also read its caller's selected family.
-            if pos not in qualified:
-                names.intersection_update(words[site] | fragment.default_names)
             selected = {n for n in names if n in bindings[caller] and
                         bindings[caller][n] != bindings[src].get(n)}
             selected.update(n for n in fragment.parameters.get(caller, ())
                             if n in names and n in src.bindings["syntax"])
+            if selected and site in families:
+                for at, env in uses:
+                    key, target = _name_input(src, pos, env)
+                    root = (target or "").partition(".")[0]
+                    if root in selected and (key is None or key in env):
+                        selections[caller].append((site, pos, target, False, [(at, env)]))
+                        selected.remove(root)
+            # The qualifier may have been inserted before a short code member.
+            # A substituted default can also read its caller's selected family.
+            if pos not in qualified:
+                selected.intersection_update(words[site] | fragment.default_names)
             # A local annotation was collected with the places before :=.
             fragment.bound.difference_update(selected & fragment.declared.keys())
             # A braced formal and a literal of the same spelling may name
@@ -360,6 +396,7 @@ def _syntax_reads(files, owner, words, rows, families, marks):
                     if name.strip("`") in reserved:
                         _capture_name(src, fragment, t, marks)
             fragment.share(selected - reserved)
+    return selections
 
 
 def _name_tokens(src, row):
@@ -464,20 +501,23 @@ def _name_input(src, pos, env):
     name = NAME.match(src.text, pos)
     if not name:
         return None, None
-    key, value = expand_name(name[0], env)
-    return key or (value if "{" not in name[0] else None), value
+    spelling = src.selector_inputs.get(pos, name[0])
+    key, value = expand_name(spelling, env)
+    return key or (value if "{" not in spelling else None), value
 
 
-def _selector_input(src, pos, env, target, used):
-    """Follow the called token outward through its enclosing row selections."""
-    prefix = re.compile(r"(?:invoke[ \t]+)?(?:\w+\.)*").match(src.text, pos)
-    key, value = _name_input(src, prefix.end(), env)
+def _selector_input(src, pos, env, target, used, worker=True):
+    """Follow a checked name outward through its enclosing row selections."""
+    start = re.compile(r"(?:invoke[ \t]+)?(?:\w+\.)*").match(src.text, pos).end() if worker else pos
+    key, value = _name_input(src, start, env)
+    if not worker and value == target.partition(".")[0]:
+        target = value
     if key in env and value == target:
         target = env[key]
-    if key:
+    if key and worker:
         src.worker_inputs[pos] = key.strip("{}")
     tokens = src.tokens
-    index = bisect_left(tokens, prefix.end(), key=lambda t: t.start)
+    index = bisect_left(tokens, start, key=lambda t: t.start)
     sites = [index]
     for s in reversed(src.selectors):
         if key not in s["fields"] or not s["first"] <= index < s["stop"]:
@@ -489,7 +529,7 @@ def _selector_input(src, pos, env, target, used):
             for row in s["cells"]:
                 cell = row[field][0]
                 name, value = _name_input(src, tokens[cell].start, env)
-                if value == target:
+                if value in (target, target.partition(".")[0]):
                     choices[name].append(cell)
             key, sites = choices.popitem() if len(choices) == 1 else (None, ())
         else:
@@ -503,31 +543,35 @@ def _selector_input(src, pos, env, target, used):
     return (key, sites) if env.get(key, key) == target else (None, ())
 
 
-def _family_calls(foreign, families, rows, marks):
-    """Retain caller workers across lexical selection, including omitted inputs."""
-    for caller, calls in foreign.items():
+def _family_calls(foreign, selections, families, rows, marks):
+    """Keep selected names in each caller's scope, including omitted inputs."""
+    for caller in dict.fromkeys([*foreign, *selections]):
         path = str(caller.path)
         actuals = dict(caller.trace("template_actuals"))
+        calls = foreign[caller]
         used, missing = set(), calls.copy()
         names = {name for _, name in calls}
+        targets = selections[caller]
         for index, (col, target) in caller.trace("worker_target"):
-            target = target.partition("<")[0]
+            written = target.partition("<")[0]
+            target = caller.qualified_symbols.get(written, written)
             if target not in names:
                 continue
             file, line, column = caller.authored(path, index, col)
             site = f"{file}:{line}"
-            if (site, target) not in calls:
-                continue
+            if (site, target) in calls:
+                pos = rows[site][0].offset(line, column)
+                uses = list(_expanded_uses(caller, index, families[site]))
+                if uses:
+                    missing.discard((site, target))
+                    # Resolve an imported worker at the module qualifier.
+                    targets.append((site, pos, written, target == written, uses))
+        for site, pos, target, worker, uses in targets:
             provider = rows[site][0]
             fragment = families[site]
-            env = caller.origins[path][index-1][4]
-            pos = provider.offset(line, column)
-            key, sites = _selector_input(provider, pos, env, target, used)
-            for (source, at), _ in caller.invocations.get((path, index), ()):
-                use = f"{source}:{at}"
-                if use not in fragment.callers:
-                    continue
-                missing.discard((site, target))
+            for at, env in uses:
+                use = f"{path}:{at}"
+                key, sites = _selector_input(provider, pos, env, target, used, worker)
                 given = dict(actuals[at])
                 # A default supplied by an earlier input already follows that
                 # input's scope. A list can carry a different scope per cell.
@@ -542,7 +586,7 @@ def _family_calls(foreign, families, rows, marks):
                     provider.review(pos, f"Pass the caller's '{target}' as a family input")
                 elif key not in given or given[key][0] is None:
                     fragment.share({key})
-                    fragment.worker_uses.setdefault(key, set()).add(use)
+                    fragment.selection_uses.setdefault(key, set()).add(use)
                     if "{" + key + "}" in given:
                         for i in sites:
                             _capture_name(provider, fragment, provider.tokens[i], marks)
@@ -647,6 +691,7 @@ def _value_operations(files, scopes):
 def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
+        src.selector_inputs = substitutions.selectors(src)
         actuals = dict(src.trace("template_actuals"))
         uses = chain(src.trace("fragment_use"), src.trace("family_use"))
         for call, (provider, (line, bindings)) in uses:
@@ -784,7 +829,6 @@ def rewrite(files, sdk=()):
                         outer.difference_update(formals)
                     fragment.observe(outer, called, words[site], forwarded[site])
 
-    _family_calls(foreign, families, rows, braces)
     for src in files.values():
         for selector in src.column_inputs:
             token = src.tokens[selector["selector"]]
@@ -794,7 +838,8 @@ def rewrite(files, sdk=()):
                 names = set(chain.from_iterable(selector["rows"])) if selector["rows"] else words[site]
                 fragment.worker_rows.append((names, src, token.start, selector["rows"]))
         _member_defaults(src, fragments, scopes)
-    _syntax_reads(files, scopes, words, rows, families, braces)
+    selections = _syntax_reads(files, scopes, words, rows, families, braces)
+    _family_calls(foreign, selections, families, rows, braces)
     for src in files.values():
         for pos, (_, name) in src.trace("member_shadows"):
             header = fragments.get(f"{src.path}:{src.position(pos)[0]}")
@@ -853,5 +898,5 @@ def rewrite(files, sdk=()):
     _value_operations(files, scopes)
     shared_expansions(fragments, rows, gaps)
     for site, fragment in fragments.items():
-        if fragment.inputs or fragment.worker_uses or fragment.conflicts or fragment.scratch or fragment.literal_reads:
+        if fragment.inputs or fragment.selection_uses or fragment.conflicts or fragment.scratch or fragment.literal_reads:
             _expose(fragment, *rows[site], rows, gaps, scopes)

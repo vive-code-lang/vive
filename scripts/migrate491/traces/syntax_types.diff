@@ -6,7 +6,7 @@
 +
 +def syntaxRead (path : String) (t : Token) (name := t.text) : String :=
 +  let site := Lean.toJson (path,t.line,t.column)
-+  "VIVE491 " ++ (Lean.Json.arr #[.str "syntax_read",site,Lean.toJson (path,name)]).compress
++  "VIVE491 " ++ (Lean.Json.arr #[.str "syntax_read",site,.str name]).compress
  
  inductive EncodingPart where
 --- a/core/Vive/Surface/Syntax/Cursor.lean
@@ -52,13 +52,16 @@
            return (fields.extract n fields.size).foldl .field (v.expr root)
    return fields.foldl .field (c.placeExpr root)
  
-@@ -301,7 +317,9 @@
+@@ -301,7 +317,12 @@
    let words := args.map (·.callee.text)
    set {c with pos}
    let name := root.callee
 -  return {name with text := name.text ++ String.join words}
 +  let arguments := String.join words
 +  dbg_trace (c.migrationRead root arguments)
++  for prev in args, arg in args.drop 1 do
++    if prev.text != "." && Identifier.valid arg.text then
++      dbg_trace (c.migrationRead arg arg.callee.text)
 +  return {name with text := name.text ++ arguments}
  
  @[inline] def Parser.recordCall (name : Token) : Parse Unit := do

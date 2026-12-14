@@ -53,6 +53,8 @@ class Draft(Source):
         self.provider_plans = report.get("providerPlans", {})
         self._migration = report.get("migration")
         self.imports = report["imports"]
+        self.qualified_symbols = {r["alias"] + "." + name: symbol for r in self.imports if r["alias"]
+                                  for symbol, name in report["moduleSymbols"].get(r["path"], {}).items()}
         self.labels = dict(report["labels"])
         self.value_modules = {label.removesuffix(".vive").replace("/", "."): "std." + Path(file).stem
                               for label, file in self.labels.items() if Path(file).parent == draft / "surface/std"}
@@ -161,7 +163,8 @@ class Draft(Source):
                 member = name in ("member_shadows", "bare_members", "member_prefixes")
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
-                if member or name in ("shared_roles", "column_schemas", "signature_read", "all_fields", "cell_integer", "value_ops"):
+                if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
+                                      "all_fields", "cell_integer", "value_ops"):
                     payload = (filename, line), payload
                 if name == "numbers":
                     ty, (reason, end) = payload

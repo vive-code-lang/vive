@@ -6,7 +6,7 @@ diff --git a/core/Vive/Surface/Frame/Family/Control.lean b/core/Vive/Surface/Fra
 +  let raw := tokens[c.pos]!
 +  if raw.text.front == '{' && Family.joinedName raw.text && tokens[c.pos+1]?.any (·.text == "<eof>") then
 +    let name := ts[c.pos]!.text
-+    let rebound := if scope.collection name == name then none else some name
++    let rebound := (if env.contains name then some name else none,scope.collection name != name)
 +    let site := {raw with line := raw.line + offset}
 +    dbg_trace (scope.traceSite path site (Lean.toJson (raw.text,rebound)) "selector_binding")
    return b.family rows
@@ -45,14 +45,25 @@ diff --git a/core/Vive/Surface/Frame/Family/Header.lean b/core/Vive/Surface/Fram
 diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/Frame/Family/Instances.lean
 --- a/core/Vive/Surface/Frame/Family/Instances.lean
 +++ b/core/Vive/Surface/Frame/Family/Instances.lean
-@@ -52,5 +52,5 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Sub
+@@ -44,2 +44,3 @@ structure Writer where
+   check : FamilyBody → Except String Unit := fun _ => pure ()
++  caller : Option (String × Nat) := none
+   site : Option Nat := none
+@@ -51,6 +52,9 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Sub
+-  if FamilyDirective.starts head "static" then
++  if FamilyDirective.starts head "static" then do
++    if let some (file,at_) := w.caller then
++      let input := Lean.toJson (file,body.first+i+1,at_,env.toList)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "selector_use",.str w.path,input]).compress)
      let row : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
      let origin := fun n => some ({number:=body.first+n} : RowOrigin)
 -    (CodeProjection.action w.codes w.path body.rows row env previous).mapError
 +    (CodeProjection.action w.codes w.path body.rows row env previous body.first).mapError
        (LocatedMessage.locate origin (some w.path))
    else .ok none
-@@ -109,5 +109,5 @@ def namedSelection
+@@ -108,6 +112,7 @@ def namedSelection
+     codes, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
++    caller := u.invocations.head?.map Prod.fst
      put := fun _ body env i s => do
        let row ← body.expandRow f.file i env
 -      return s.add {row with origin := {row.origin with file := some f.file}}}

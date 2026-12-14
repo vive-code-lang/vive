@@ -259,7 +259,12 @@ def observe_project(path: Path, draft: Path, features=()):
             src.dependency_names = {}
             src.module_routes = units.copy()
             if tree := info.get("migration"):
-                src.signatures.extend(tree.pop("api"))
+                api = tree.pop("api")
+                # A value declaration can also appear as its generated slot
+                # bridge in the frame index. Use its authored public roles.
+                values = {s["name"]: s["declaration"] for s in api if s["kind"] == "function"}
+                src.signatures = [s for s in src.signatures if s["kind"] != "physical"
+                                  or s["declaration"] != values.get(s["name"])] + api
                 tree["exports"] = package["exports"]
                 qualify_imports(src, tree, packages, manifests[manifest])
             src.module_prefix = modules.get(file, "")
@@ -276,7 +281,7 @@ def observe_project(path: Path, draft: Path, features=()):
             payload[1][0] = locate(payload[1][0], home)
         if name == "fragment_read":
             payload[2] = locate(payload[2], home)
-        if name in ("syntax_read", "signature_read", "fragment_read") or name == "all_fields" and payload:
+        if name in ("selector_use", "signature_read", "fragment_read") or name == "all_fields" and payload:
             payload[0] = locate(payload[0], home)
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))

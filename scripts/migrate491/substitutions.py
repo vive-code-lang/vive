@@ -49,18 +49,22 @@ def _static_rows(tokens):
     return rows
 
 
-def _selectors(src):
-    """An interpolated table name could itself name a second input in 491."""
+def selectors(src):
+    """Replay the effective collection input before following selected cells."""
     choices = defaultdict(set)
-    for pos, (hole, rebound) in src.trace("selector_binding"):
-        choices[src.offset(*pos), hole].add(rebound)
-    for (start, hole), bindings in choices.items():
-        if bindings == {None}:
+    for pos, (hole, (key, changed)) in src.trace("selector_binding"):
+        choices[src.offset(*pos), hole].add((key, changed))
+    selected = {}
+    for (start, hole), reads in choices.items():
+        if not any(changed for _, changed in reads):
             continue
+        bindings = {key for key, _ in reads}
         if len(bindings) != 1 or not src.text.startswith(hole, start):
             src.review(start, "pass the final collection to this selector at each invocation")
         else:
-            src.replace(start, start + len(hole), bindings.pop())
+            selected[start] = bindings.pop()
+            src.replace(start, start + len(hole), selected[start])
+    return selected
 
 
 def _late_names(src, expansions, choices):
@@ -166,7 +170,6 @@ def separate_inputs(files, fragments, rows, gaps):
 
 
 def rewrite(src):
-    _selectors(src)
     members = _members(src.tokens)
     choices = defaultdict(set)
     captures = defaultdict(set)
