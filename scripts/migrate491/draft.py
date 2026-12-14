@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 from typing import NamedTuple
 
-from . import columns, scoped_codes, substitutions
+from . import columns, products, scoped_codes, substitutions
 from .assignments import relocate, result_slot
 from .edits import Source
 
@@ -58,6 +58,11 @@ class Draft(Source):
         choices, _ = self.member_inputs
         return ("{" in spelling or True in choices.get(head, ()) or
                 any(origin not in self.sources and Path(origin) in self.files for origin, _ in targets.values()))
+
+    @cached_property
+    def data_lines(self):
+        return {cells[0].line for _, _, body in products.declarations(self, {"table", "frame"})
+                for cells in body}
 
     @cached_property
     def physical_receivers(self):

@@ -109,7 +109,10 @@ def headers(src):
     choices = _selections(src)
     result = []
     interface_column = 0
-    for _, group in groupby(src.tokens, key=lambda t: t.line):
+    for line, group in groupby(src.tokens, key=lambda t: t.line):
+        # A table cell bound by a family may itself be named proc or fn.
+        if line in src.data_lines:
+            continue
         row = list(group)
         first = row[0].text
         intro = int(first in ("pub", "policy", "private"))

@@ -1277,6 +1277,10 @@ def check(draft, vive):
                         run(compiler, "build", client, "-o", binary, "--entry", entry, *options, "--inputs", bad)
                         denied = run(binary)
                         assert denied["status"] == "err" and denied["rows"][0]["word"] is None, denied
+            if name == "numeric_tables":
+                other = path.with_name("other.vive")
+                other.write_text(path.read_text().replace("[1 table columns end]", "[0 table columns end]"))
+                assert run(vive, "run", other, "--entry", "main")["result"] == 404
             if name == "selected_catalogs":
                 fresh = path.with_name("extra.vive")
                 fresh.write_text('import "catalog_rows.vive" (Status)\n'

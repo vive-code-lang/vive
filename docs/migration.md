@@ -332,10 +332,13 @@ and `state` under the header and removes the closing `end`. It marks
 [bare fields](../tests/migration/spare_frame.vive491) with `:vacant`
 to keep their positions without assigning a type. When a family supplies
 a frame or [literal table](../tests/migration/numeric_tables.vive491)
-delimiter, migrate a caller that instantiates it. The draft expansion
-distinguishes a data word named `end` from the closing marker. For a known
-header with an ambiguous closing row, the tool asks for a caller and leaves the
-files untouched. Keep `end` on a raw procedure or assembly block. In this
+delimiter, migrate a caller that instantiates it. Migration follows the expanded
+delimiters, so a parameter named `proc` or `end` can supply a table cell.
+In a skipped branch, the tool uses the enclosing arguments and searches
+stored rows for one that satisfies the nested predicates. It leaves
+inactive ranges unexpanded. If a known header's closing row is ambiguous,
+the tool asks for a caller and leaves the files untouched.
+Keep `end` on a raw procedure or assembly block. In this
 [generated layout](../tests/migration/inherited_frame.vive491),
 the [worker](../tests/migration/inherited_worker.vive491) now imports
 `Counter` from the file that declared it. The worker can still edit

@@ -31,6 +31,17 @@ def declarations(src, kinds=PRODUCTS):
             headers[line] = (word, None, False)
         else:
             ends.add(line)
+    # The draft also locates delimiters in skipped branches. An actual
+    # expansion of the same source row takes precedence.
+    skipped = {}
+    skipped_ends = set()
+    for line, (word, (column, hidden)) in src.trace("inactive_data"):
+        if word == "end":
+            skipped_ends.add(line)
+        elif word == "boundary":
+            skipped[line] = None
+        else:
+            skipped[line] = (word, src.offset(line, column), hidden)
     scope = None
     rows = [list(row) for _, row in groupby(src.tokens, key=lambda t: t.line)]
     i = 0
@@ -39,7 +50,8 @@ def declarations(src, kinds=PRODUCTS):
         i += 1
         if row[0].column == 1:
             scope = row[0].line
-        selected = headers.get(row[0].line)
+        expanded = headers.get(row[0].line)
+        selected = expanded or skipped.get(row[0].line)
         if selected:
             row = _data_header(row, *selected)
         k = 0
@@ -51,7 +63,7 @@ def declarations(src, kinds=PRODUCTS):
         if kind == "static":
             k += 1
             kind = row[k].text
-            if kind in {"for", "expand"}:
+            if kind in {"for", "expand", "if", "else"}:
                 continue
         # A closing bracket of a static-for header still introduces its body.
         if kind in {"family", "]"} or (k + 1 < len(row) and row[k + 1].text == ":"):
@@ -62,19 +74,21 @@ def declarations(src, kinds=PRODUCTS):
         if data or explicit:
             # Unindented data may contain names such as table or import.
             inputs = _data_inputs(src, scope, row[0].line) if data and not selected else None
-            while i < len(rows) and (inputs is None or _data_row(rows[i], row[0].column, kind, inputs)):
+            inferred = data and not expanded
+            markers = ends if expanded else skipped_ends
+            while i < len(rows) and (not inferred or _data_row(rows[i], row[0].column, kind, inputs, skipped)):
                 cells = rows[i]
                 i += 1
                 if selected:
                     # A data parameter can itself be named end.
-                    if cells[0].line in ends:
+                    if cells[0].line in markers:
                         rows[i - 1] = [cells[0]._replace(text="end", end=cells[-1].end)]
                         break
                 elif (len(cells) == 1 and cells[0].text == "end"
                         and (not explicit or cells[0].column == row[0].column)):
                     break
             else:
-                if inputs is not None:
+                if inferred:
                     raise ValueError(f"{src.path}:{row[0].line}: migrate a caller that supplies this {kind}'s closing marker")
         else:
             while i < len(rows) and rows[i][0].column > row[0].column:
@@ -104,13 +118,13 @@ def _data_inputs(src, scope, line):
     return names
 
 
-def _data_row(cells, column, kind, inputs):
+def _data_row(cells, column, kind, inputs, skipped):
     # Without an expansion, a single substituted word could be a marker.
     # Do not discard it or take the closing row of a later raw worker.
     head = cells[0]
-    if head.column < column:
+    if head.column < column or head.line in skipped:
         return False
-    if name_end(cells) < cells[-1].end:
+    if inputs is None or name_end(cells) < cells[-1].end:
         return True
     if head.text in inputs or any(t.text == "{" for t in cells):
         return False

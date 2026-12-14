@@ -1,13 +1,29 @@
-family Pack verb table b end stop schema
+family Pack verb table b end stop
   {verb} table u16
     b"\x01c"
     end
   {stop}
-  {verb} limits
-    {schema} count:u8
-    0X01
-  {stop}
-instantiate Pack table weights be 1 end columns
+instantiate Pack table weights be 1 end
+
+static table Markers
+  0 skip never
+  1 table end
+
+static for enabled verb schema done in [1 table columns end]
+  static if enabled
+    {verb} limits
+      {schema} count:u8
+      0X01
+    {done}
+  static else
+    static for flag open close in Markers
+      static for proc in [2]
+        static if flag
+          {open} limits
+            columns count:u8 aux:u8
+          proc 11
+          {close}
+
 private table samples u8 offsets starts u8
   "abc"
 5 4

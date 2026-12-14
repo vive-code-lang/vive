@@ -1,0 +1,92 @@
+--- a/core/Vive/Surface/Frame/Family/Instances.lean
++++ b/core/Vive/Surface/Frame/Family/Instances.lean
+@@ -72,3 +72,81 @@
++private structure StoredRows where
++  sample : Substitution.Bindings
++  find? : (Substitution.Bindings → Option Substitution.Bindings) → Option Substitution.Bindings
++
++/-- Visit combinations only until an enclosing arm has a representative.
++    Keep the ambient arguments when no stored row enters that arm. -/
++private def StoredRows.select (outer : StoredRows) (inner : Substitution.Bindings → Array Substitution.Bindings) :
++    StoredRows :=
++  let find := fun visit => outer.find? fun row => (inner row).findSome? visit
++  match find some with
++  | some row => ⟨row,find⟩
++  | none => outer
++
++/-- Locate delimiters in a skipped predicate arm. Nested predicates choose
++    representative stored rows for each arm. Never unroll an inactive range. -/
++def Writer.observeInactive (w : Writer) (body : FamilyBody) (env : Substitution.Bindings) :
++    Except String Unit := do
++  let reader := {w with invocations := []}
++  let ambient : StoredRows := ⟨env,fun visit => visit env⟩
++  let mut scopes : List (Nat × StoredRows × Option (Thunk StoredRows)) := []
++  let mut resume := 0
++  for j in [:body.rows.size] do
++    let raw := body.rows[j]!
++    if j < resume || w.mask (body.first+j+1) || !FamilyBody.content raw then continue
++    let depth := FamilyBody.padding raw
++    let previous := scopes.find? (fun item => item.1 == depth && item.2.2.isSome)
++    scopes := scopes.dropWhile (·.1 >= depth)
++    let choices := (scopes.head?.map (·.2.1)).getD ambient
++    let head := raw.toSubstring.trimLeft
++    if let some stop := FamilyAssembly.leafEnd? body.rows j head then
++      resume := stop
++      continue
++    match FamilyDirective.control? head with
++    | some "for" =>
++      let .ok (ts,stop) := StaticBlock.header w.path body.rows j | continue
++      resume := stop
++      let .ok (b,c) := Pass.finish (Family.loopHead true false) {path:=w.path,tokens:=rowTemplate ts} | continue
++      let bound := choices.select fun parent => Id.run do
++        let cursor := {c with tokens:=FamilyDirective.selectionTokens parent c.tokens c.pos}
++        let view := {Family.Scope.inRows w.codes parent with migrationOrigin? := some body.first}
++        if let .ok (rows,_) := Pass.finish (Family.table (some view) b.tuple b.fields.size) cursor then
++          if !rows.isEmpty then
++            let f := b.family rows
++            return f.rows.map fun row => parent.insertMany (Substitution.columns f.names row)
++        return #[b.names.foldl (fun vs key => vs.insert key "_") parent]
++      scopes := (depth,bound,none)::scopes
++      continue
++    | some "let" =>
++      let bound := choices.select fun entry =>
++        match reader.action head body entry j none with
++        | .ok (some (_,.binding key value)) => #[entry.insert key value]
++        | _ => #[entry]
++      scopes := (depth-1,bound,none)::scopes
++      continue
++    | some "if" =>
++      let arm := fun (enabled : Bool) => choices.select fun entry =>
++        match reader.action head body entry j none with
++        | .ok (some (_,.rows _ (some yes))) => if yes == enabled then #[entry] else #[]
++        | _ => #[]
++      scopes := (depth,arm true,some (Thunk.mk fun _ => arm false))::scopes
++      continue
++    | some "else" =>
++      if let some (_,_,some other) := previous then scopes := (depth,other.get,none)::scopes
++      continue
++    | _ => pure ()
++    let .ok row := body.expandRow w.path j choices.sample | continue
++    let text := row.text.toSubstring.trimLeft
++    let key := (Source.RowHead.after? text "private").getD text
++    let kind := if Source.RowHead.begins key ["table"] then "table"
++                else if Source.RowHead.begins key ["frame"] then "frame"
++                else if Source.codeEnd text then "end"
++                else if Source.procedureRow false text || Source.codeGroup text then "boundary" else ""
++    if !kind.isEmpty then
++      let col := row.origin.column ((row.text.extract 0 key.startPos).length+1)
++      let data := Lean.toJson (row.origin.number,kind,col,key.startPos != text.startPos)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "inactive_data",.str w.path,data]).compress)
++      pure ()
++
+ mutual
+   def selections (w : Writer)
+       (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
+@@ -97,6 +175,7 @@
+     | some (first, .rows f test) =>
+       let sub ← nested w.path body lines first f
+       w.check sub.body
++      if f.names.isEmpty && f.rows.isEmpty then w.observeInactive sub.body env
+       let result ← selections w sub env out
+       let number := w.site.getD (body.first+i+1)
+       selectionRows w body lines env (sub.body.stop-body.first) (result.selectMode number out.arithmetic) test
