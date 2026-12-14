@@ -166,10 +166,13 @@
      | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
 --- a/core/Vive/Surface/Frame/Family/Header.lean
 +++ b/core/Vive/Surface/Frame/Family/Header.lean
-@@ -145,4 +145,5 @@
+@@ -145,4 +145,8 @@
        match s.boundRows group.text (tuple || arity > 1) arity with
        | .ok rows =>
 +        dbg_trace (selectionRead (← get).path group s.migrationOrigin?)
++        if let some offset := s.migrationOrigin? then
++          let read := Lean.toJson ((group.line+offset,group.column),s.collection group.text)
++          dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "collection_reads",.str (← get).path,read]).compress)
          let bound := s.contextualRows group rows
          if rows != bound then
 --- a/core/Vive/Surface/Syntax/Cursor.lean

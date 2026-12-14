@@ -91,6 +91,8 @@ the family's own collection.
 A draft `static for field in T` could enumerate a record even inside
 `fn count<T>`. Migration gives the record a private alias outside
 the procedure. The loop still follows changes to the record.
+If a loop chose an imported code family or table with the same name
+as a local type, migration imports the collection under a fresh name.
 
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.

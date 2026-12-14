@@ -172,14 +172,20 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     if let some roles := group.inputs? then
       for p in roles.val do
         annotations := annotations.insertMany (p.ty.split fun c => !c.isAlphanum && c != '_')
+  -- Generated collections belong to the file that expanded them. An
+  -- authored row can point into an imported template.
+  let collection (owns : Surface.Frame.Codes → Bool) :=
+    if owns frame.scope.codes then some path else
+      (exports.names.find? fun (file,_) => owns (files.preparedFrames.getD file {}).scope.codes).map Prod.fst
   let syntaxNames := annotations.toList.filterMap fun name => do
     let target := (lexical[name]?).getD (names.resolve name)
     if let some group := env.codes.group? target then
-      let owner := if frame.scope.codes.direct.contains group.family then some path else
+      let owner := collection (·.direct.contains group.family) <|>
         (exports.names.find? fun (_,members) => members.contains group.family).map Prod.fst
       return (name,toJson (owner,group.family))
     if let some (.table table) := env.codes.namedRows? target then
-      return (name,toJson (table.site.file.getD path, table.site.number))
+      let owner := collection (·.staticTables.contains target) <|> table.site.file
+      return (name,toJson (owner.getD path, table.site.number))
     let origin ← (env.calls.typeOrigins.getD target []).head?
     return (name,toJson origin.location)
   return Json.mkObj [("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),

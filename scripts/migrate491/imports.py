@@ -251,10 +251,11 @@ def rewrite(src):
     aliases = {row["alias"]: row["path"] for row in imports if row["alias"]}
     extra = {}
 
-    def provider(name):
-        origin = originals.get(name)
-        if name in own or origin == str(src.path):
-            return None
+    def provider(name, origin=None):
+        if not origin:
+            origin = originals.get(name)
+            if name in own or origin == str(src.path):
+                return None
         direct = [p for p, members in available.items()
                   if name in members and (not origin or origin in members[name])]
         if direct:
@@ -271,6 +272,10 @@ def rewrite(src):
         member = collections.renamed(src, path, target)
         local = collections.local_name(src, local)
         return member if member == local else f"{member} as {local}"
+
+    for alias, name in src.catalog_aliases.items():
+        path = provider(name, info["syntax"][name][0])
+        selected[path].add(spelling(path, name, alias))
 
     local = {}
     words = {t.text for t in src.tokens}

@@ -1,11 +1,12 @@
-"""Preserve draft record selections shadowed by a procedure type parameter."""
+"""Preserve static selectors shadowed by a type or its parameters."""
 from collections import defaultdict
+from pathlib import Path
 
 from .edits import fresh
 from .templates import NAME, expand_name, parameter_tokens
 
 
-def _shadowed_fields(files, rows, scopes):
+def _shadowed_fields(files, rows, scopes, catalogs):
     binders, reads = defaultdict(set), defaultdict(set)
     arities = {}
     for src in files.values():
@@ -19,6 +20,10 @@ def _shadowed_fields(files, rows, scopes):
         for pos, (_, name) in src.trace("syntax_read"):
             if (src, pos) in arities:
                 reads[src, pos].add(name)
+        if catalogs:
+            for (line, col), name in src.trace("collection_reads"):
+                if (key := (src, src.offset(line, col))) in arities:
+                    reads[key].add(name)
     if not reads:
         return
     owner, margin, active = None, 0, set()
@@ -28,11 +33,11 @@ def _shadowed_fields(files, rows, scopes):
             margin, active = row[0].column, binders.get(site, set())
         template = scopes.get(site)
         params = active.union(*template.parameters.values()) if template else active
-        if params:
+        if params or catalogs:
             for t in row:
                 names = reads.get((src, t.start))
-                if names and not names.isdisjoint(params):
-                    yield src, t, names, params, template, arities[src, t.start] == 2
+                if names and not names.isdisjoint(params | catalogs):
+                    yield src, t, names, params, template, arities[src, t.start]
 
 
 def _symbol(raw):
@@ -55,17 +60,24 @@ def _layout_argument(src, row, template, raw):
 
 
 def bind_fields(files, rows, scopes):
-    """Name the draft's concrete record outside the procedure that shadows it."""
-    requests = list(_shadowed_fields(files, rows, scopes))
+    """Retain each collection in the scope that supplied its name."""
+    # An imported code family or table can share a name with a local
+    # record in the draft. Keep the original collection for these loops.
+    catalogs = {}
+    for src in files.values():
+        own = dict(src.bindings["exports"]).get(str(src.path), ())
+        catalogs[src] = {n for n in own if isinstance(site := src.bindings["syntax"].get(n), list)
+                         and site[0] and site[0] != str(src.path)}
+    requests = list(_shadowed_fields(files, rows, scopes, set().union(*catalogs.values())))
     if not requests:
         return
     used = {t.text.strip("`") for src in files.values() for t in src.tokens}
-    suffixes = "_fields", "_field_values"
+    suffixes = ("_fields", "_field_values", *(f"_field_values_{n}" for n in range(3, max(r[-1] for r in requests) + 1)))
     while any(n.endswith(suffixes) for n in used):
         suffixes = tuple(s + "_" for s in suffixes)
-    aliases, inputs = set(), {}
+    aliases, inputs = {}, {}
 
-    def layout(src, pattern, names, params, pair):
+    def layout(src, pattern, names, params, width, before, ending=None):
         records = {}
         for name in names:
             site = src.bindings["syntax"].get(name)
@@ -74,15 +86,22 @@ def bind_fields(files, rows, scopes):
                 owner, line, _ = src.authored(file, int(line), 1)
                 if entry := rows.get(f"{owner}:{line}"):
                     records[name] = entry[1]
-        if not records.keys() & params:
+        if not (ending or records.keys() & params or names & catalogs[src]):
             return
         # One record alias supports both forms. A projected table has a fixed width.
-        ending = suffixes[1] if pair and records.keys() != names else suffixes[0]
+        if ending is None:
+            ending = suffixes[0] if names <= records.keys() | catalogs[src] else suffixes[width - 1]
         for name in sorted(names):
             alias = name + ending
-            if (src, alias) in aliases:
+            if name in catalogs[src]:
+                src.catalog_aliases[alias] = name
                 continue
-            aliases.add((src, alias))
+            at = len(src.text)
+            if before and name not in records:
+                at = next(t.start for t in reversed(src.tokens) if t.line <= before and t.column == 1)
+            if earlier := aliases.get((src, alias)):
+                aliases[src, alias] = min(at, earlier[0]), earlier[1]
+                continue
             if name in records:
                 row = records[name]
                 args = [p if p.isidentifier() and p != name else fresh(used, "Item")
@@ -91,32 +110,70 @@ def bind_fields(files, rows, scopes):
                 definition = f"type {alias}{slots} = {name}{slots}"
             else:
                 # A repeated call can select a record in one row and code members in another.
-                field = "(member, value)" if pair else "member"
+                src.bindings["used"].append(name)
+                cells = ["member", "value", *(f"column{i}" for i in range(2, width))]
+                field = "member" if width == 1 else f"({', '.join(cells)})"
                 definition = f"static table {alias} =\n  static for {field} in {name}\n    {field}"
-            src.replace(len(src.text), len(src.text), "\n" + definition + "\n")
+            aliases[src, alias] = at, definition
         return (next(iter(names)) if len(names) == 1 else _symbol(pattern)) + ending
 
-    for src, t, names, params, template, pair in requests:
-        raw = NAME.match(src.text, t.start)[0]
+    def choose(src, raw, template, names, params, width, before):
         if not template or (raw not in template.inputs and
                             not any(expand_name(raw, bs)[0] for _, _, bs, _ in template.instances)):
-            target = layout(src, raw, names, params, pair)
-        else:
-            choices, given = defaultdict(set), {}
-            for call, _, bs, _ in template.instances:
-                _, value = expand_name(raw, bs)
-                choices[call].update({value} if value in names else names)
-            for call, values in choices.items():
-                caller, row = rows[call]
-                pattern = _layout_argument(caller, row, template, raw) if len(values) > 1 else raw
-                if chosen := layout(caller, pattern, values, params, pair):
-                    given[call] = chosen
-            if not given:
-                continue
-            key = src, src.template_lines[t.line], raw, frozenset(given.items())
+            return layout(src, raw, names, params, width, before)
+        choices, given = defaultdict(set), {}
+        for call, _, bs, _ in template.instances:
+            _, value = expand_name(raw, bs)
+            choices[call].update({value} if value in names else names)
+        for call, values in choices.items():
+            caller, row = rows[call]
+            parent = scopes.get(call)
+            pattern = _layout_argument(caller, row, template, raw) if parent or len(values) > 1 else raw
+            if parent and pattern.startswith("{") and pattern.endswith("}") and pattern[1:-1] in parent.bound:
+                pattern = pattern[1:-1]
+            if chosen := choose(caller, pattern, parent, values, params, width, row[0].line if before else None):
+                given[call] = chosen
+        if given:
+            key = id(template), raw, frozenset(given.items())
             if key not in inputs:
                 inputs[key] = fresh(used, "layout")
-            target = template.member(inputs[key], template.supplied_names.get(raw, raw), given)
+            return template.member(inputs[key], template.supplied_names.get(raw, raw), given)
+
+    def inner_loop(src, t, raw, template, width):
+        # A list in a template can mix a caller's catalog with a type.
+        # Make the selector follow each cell through a common alias suffix.
+        index = src.tokens.index(t)
+        outer = next((loop for loop in reversed(src.selectors)
+                      if loop["first"] <= index < loop["stop"] and raw in loop["fields"]), None)
+        if not outer:
+            return
+        uses, first = defaultdict(set), {}
+        for pos, ((path, _), name) in src.trace("syntax_read"):
+            if pos == t.start and (caller := files.get(Path(src.locate(path)))):
+                uses[caller].add(name)
+        for path, (line, (at, bindings)) in src.trace("selector_use"):
+            if line == t.line and (caller := files.get(Path(src.locate(path)))):
+                uses[caller].add(expand_name(raw, dict(bindings))[1])
+                first[caller] = min(at, first.get(caller, at))
+        if not any(names & catalogs[caller] for caller, names in uses.items()):
+            return
+        ending = suffixes[width - 1]
+        values = set()
+        for caller, names in uses.items():
+            layout(caller, raw, names, set(), width, first.get(caller), ending)
+            values.update(names)
+        column = outer["fields"].index(raw)
+        template.share({src.tokens[cells[column][0]].text for cells in outer["cells"]} & values)
+        return _symbol(raw) + ending
+
+    for src, t, names, params, template, width in requests:
+        raw = NAME.match(src.text, t.start)[0]
+        before = t.line if any(line == t.line for (line, _), _ in src.trace("collection_reads")) else None
+        target = choose(src, raw, template, names, params, width, before)
+        if not target and template:
+            target = inner_loop(src, t, raw, template, width)
         if target:
             # Replace the whole selector, including any edits to the old template input.
             src.replace(t.start, t.start + len(raw), lambda _, target=target: target, order=-1)
+    for (src, _), (at, definition) in aliases.items():
+        src.replace(at, at, "\n" + definition + "\n", order=-1)

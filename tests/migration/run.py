@@ -439,6 +439,34 @@ def record_fields(work, draft, vive):
         assert main(["--write", str(source)], draft=draft, vive=vive) == 0
         assert run(vive, "run", source, "--entry", "run", "--inputs", "7", "true")["result"] == 8
 
+    # The generated product and imported catalog have the same spelling.
+    (root / "metal.vive").write_text("""codes Color = silver=7 gold=11
+family Make Name
+  struct Name a b c:word
+fragment Add dst Source
+  static for group in [Source Grade]
+    static for (label,n) in group
+      dst = dst +% n
+""")
+    source = root / "shades.vive"
+    source.write_text("""imports metal
+instantiate Make Color
+struct Grade low high:word
+codes Tone = bronze=13
+static table Shades =
+  static for group in [Color Tone]
+    static for (label, n) in group
+      (label,n)
+fn total():word
+  sum:word := 0
+  static for (label,n) in Shades
+    sum = sum +% n
+  expand Add sum Color
+  return sum
+""")
+    assert main(["--write", str(source)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", source, "--entry", "total")["result"] == 50
+
 
 def code_columns(work, draft, vive):
     shutil.copyfile(HERE / "palette.vive491", work / "palette.vive")
