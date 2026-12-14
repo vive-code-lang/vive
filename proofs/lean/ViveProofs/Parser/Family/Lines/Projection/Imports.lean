@@ -88,10 +88,12 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
   · exact known _ _ (by assumption)
   · exact ⟨at_,⟨bound,idx,library,rfl⟩,rfl⟩
 
-private theorem generatedBooks (names : HashMap String FileNames)
+private theorem generatedBooks (bound : Files) (issued : HashMap String Vive.Source.Issued)
     (changes : Array (String × Vive.Surface.Frame.Expansion × Vive.Source.LocalNames.Inventory)) (known : Books codes) :
     Books (changes.foldl (init := codes) fun acc (file,e,declared) =>
-      let data := readCatalog file declared.catalog (names.getD file {}) e
+      let siblings := (issued.getD file {}).codes
+      let scope := bound.headerCatalog (.pure codes) file
+      let data := readCatalog file declared.catalog (bound.names.getD file {}) e ⟨scope,(siblings[·]?)⟩
       {acc with direct := acc.direct.insertMany data.direct, staticTables := acc.staticTables.insertMany data.staticTables}) := by
   rw [←Array.foldl_toList]
   apply List.foldlRecOn (motive := Books)
@@ -150,7 +152,7 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
       split at step <;> try split at step
       all_goals
         first | cases Except.ok.inj step | obtain ⟨bound,_,step⟩ := bind_ok step; cases Except.ok.inj step
-        exact ⟨generatedBooks _ changes books,kept⟩
+        exact ⟨generatedBooks _ _ changes books,kept⟩
   exact ⟨checked.1,finish checked.2 checked.1 _⟩
 
 end ViveProofs.Parser.Family.Lines.Projection
