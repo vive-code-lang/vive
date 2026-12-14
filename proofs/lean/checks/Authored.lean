@@ -47,6 +47,8 @@ private def checkClient (file proc family : String) (ty : Vive.Core.Ty) (names :
 
 open Vive.Core.Reference.Library.VectorDedup in
 private def checkDeduplication : IO Unit := do
+  withClient "vector-dedup/samples" "dedup_samples" "dedup" fun lib root => do
+    discard <| IO.ofExcept (Deduplication.structural (lib:=lib) root (.named "Sample" []))
   withClient "vector-dedup-by/shared-owners" "shared_history" "vector_dedup_by" fun lib root => do
     discard <| IO.ofExcept (Deduplication.borrowed (lib:=lib) root (.named "Trace" []) (.named "SharedTicket" []))
   withClient "vector-dedup-by/shared-cost" "dedup_cost" "vector_dedup_by" fun lib root => do

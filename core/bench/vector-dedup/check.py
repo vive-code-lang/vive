@@ -62,7 +62,7 @@ def main(sanitize):
                 assert int(result) == h
                 if owners:
                     identities = [attempt - 1 for attempt, _, _ in releases]
-                    assert sorted(identities) == list(range(n))
+                    assert identities[:n-keep] == [j for j in range(1, n) if ranks[j-1] == ranks[j]]
                     assert all(b == 16 and rank == ranks[attempt-1] for attempt, b, rank in releases)
                     assert identities[n-keep:] == [j for _, j in reversed(runs)]
                 else:
@@ -72,7 +72,7 @@ def main(sanitize):
         examples = tmp/'examples'
         examples.write_text('\n'.join(reference) + '\n')
         subprocess.run(['lake', 'env', 'lean', '--run', HERE/'Reference.lean', SOURCE, examples], cwd=CORE, check=True)
-    print(f'{2*len(histories)} word/owning run traces and {2*len(reference)} reference cases passed')
+    print(f'{2*len(histories)} word/owning run traces and {2*len(reference) + 1} reference cases passed')
 
 
 if __name__ == '__main__':

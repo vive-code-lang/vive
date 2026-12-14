@@ -19,3 +19,7 @@ def main (args : List String) : IO Unit := do
       unless r.ok && r.fault.isNone && r.outputs == [("result",(← natural result).toUInt64)] &&
           views.map ByteArray.data == #[bytes.data] do
         throw (IO.userError s!"{entry}: {line}: {repr r}")
+  let samples ← Vive.Compiler.load "bench/vector-dedup/samples.vive"
+  let (r,_) ← IO.ofExcept <| runHostObserved samples "dedup_samples" [.word 12] 1000000
+  unless r.ok && r.fault.isNone && r.outputs == [("result",8)] do
+    throw (IO.userError s!"dedup_samples returned {repr r}")

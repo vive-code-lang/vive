@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.WordVector.Equal
 import ViveProofs.Libraries.IndexedSort.Keys.Octet
 import ViveProofs.Libraries.StructuralKeys.Relation
 
@@ -7,12 +8,6 @@ namespace ViveProofs.Libraries.StructuralKeys
 open Vive.Core Reference Library IndexedSort
 
 namespace Scalar.Equal
-
-def wordCode : List Instr :=
-  [.step (.scalar 3 (.project 0 ⟨true,[]⟩)) 1 1,
-   .step (.scalar 4 (.project 1 ⟨true,[]⟩)) 2 2,
-   .step (.select .eq 2 (.reg 3) (.reg 4) (.lit 1) (.lit 0)) 3 3,
-   .ret true]
 
 def integerCode (r : IntRep) : List Instr :=
   [.step (.scalar 3 (.project 0 ⟨true,[]⟩)) 1 1,
@@ -41,16 +36,11 @@ private theorem select (site : q.code[pc]? = some (.step (.select .eq dst (.reg 
   by_cases eq : x = y <;> simp [runOp,left,right,read,IR.Cmp.eval,bit,eq,bind,pure,Except.bind,Except.pure,
     packed_set,-Array.set!_eq_setIfInBounds]
 
-theorem words (body : Body q wordCode 2) : Related .equality p q (.atom .word) := by
+theorem words (body : Body q WordVector.Equal.code 2) : Related .equality p q (.atom .word) := by
   rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
-  let x := Value.word a
-  let y := Value.word b
-  apply equal
-  refine Produces.start body (n := 5) (s := Words.bank x y 1) ?_ rfl
-  refine At.write (body.site 0) 3 a rfl ?_
-  refine At.write (body.site 1) 4 b rfl ?_
-  refine select (body.site 2) a b rfl rfl ?_
-  exact At.finish (body.site 3) (pair x y (bit (a == b))) rfl ⟨rfl,rfl,rfl⟩
+  refine ⟨4,_,WordVector.Equal.compares body a b,?_⟩
+  change bit (Atom.word.bits (.word a) == Atom.word.bits (.word b)) = bit ((Plan.atom .word).same (.word a) (.word b))
+  simp only [Plan.same,bit,beq_iff_eq,Atom.bits_eq]
 
 theorem integer (body : Body q (integerCode r) 3) : Related .equality p q (.atom (.integer r)) := by
   intro pol m x y left right
@@ -76,7 +66,7 @@ theorem octet (body : Body q octetCode 4) : Related .equality p q (.atom .octet)
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) :
     Option (PLift (Related .equality p q (.atom a))) :=
   match a with
-  | .word => (body? q wordCode 2).map fun b => ⟨words b.down⟩
+  | .word => (body? q WordVector.Equal.code 2).map fun b => ⟨words b.down⟩
   | .integer r => (body? q (integerCode r) 3).map fun b => ⟨integer b.down⟩
   | .octet => (body? q octetCode 4).map fun b => ⟨octet b.down⟩
 

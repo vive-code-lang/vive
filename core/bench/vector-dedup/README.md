@@ -1,19 +1,50 @@
 # Adjacent deduplication
 
-`vector_dedup<T:key>` preserves the first original element of each consecutive equal run. A later equal element separated by another key is retained. It alternates two shared loans while scanning the distinct prefix. If every adjacent pair differs, the original vector stays in place. At the first equal pair it starts compaction at that pair's left element, keeps the first original in each run and drops later equals. It retains the original allocation and uses constant extra storage.
+Use `dedup(edit vec)?` from `std.vector` to keep the first resident
+of each run of equal keys. Equal residents separated by a different
+key both survive. The scan compares adjacent residents in place.
+The first match opens compaction at the earlier resident and releases
+the later one without a second comparison. The vector retains its
+allocation and capacity. A unique vector stays in place.
 
-The [typed trace](trace.vive) builds a vector from input bytes, then
-calls `vector_dedup(edit vec)?`. The [workload](workload.vive) defines
+The [record client](samples.vive) compares both a lane and an owning
+payload. Equal owners can have different addresses. Twelve samples
+produce eight runs. Ignoring the lane would leave six.
+
+The [typed trace](trace.vive) builds a vector from input bytes and calls
+the exported worker, `vector_dedup(edit vec)?`. The [workload](workload.vive) defines
 one `Runs` family for the word and owner clients. The owner client
 allocates a fresh payload for each input and reads both words of every
 survivor before releasing it.
 
-The native tests cover all ternary inputs through length seven, longer runs, nonadjacent duplicates, alternating words and mixed runs. Equal-content owners receive independent allocations. The oracle verifies the retained physical addresses in order, every discarded pointer exactly once, and zero extra allocations. Refused construction exercises every allocation boundary. Selected traces also run through the reference interpreter.
+The native tests cover all ternary inputs through length seven, longer runs, nonadjacent duplicates, alternating words and mixed runs. Equal-content owners receive independent allocations. The oracle checks the survivor addresses, release of each duplicate in input order, and zero extra allocations. Refused construction exercises every allocation boundary. Selected traces also run through the reference interpreter.
 
 ```sh
 CC=clang python3 bench/vector-dedup/check.py
 CC=gcc python3 bench/vector-dedup/check.py --sanitize
 ```
+
+## Execution in Core
+
+The [installed reader](../../../proofs/lean/ViveProofs/Libraries/Authored/Deduplication.lean)
+links the worker and its equality procedure to the caller’s selected
+resident type. For `n < 2^64` residents in the structural plan’s
+domain, `Structural.executes` proves that the Reference machine
+returns the same capacity, survivor list and memory as the
+[run model](../../Vive/Core/Reference/Library/VectorDedup/Natural/Runs.lean).
+The model accounts for every resident and releases later duplicates
+in input order. For any key projection that agrees with comparison,
+the projected survivors match `List.eraseReps` on the input keys.
+
+The [worker proof](../../Vive/Core/Reference/Library/VectorDedup/Natural/Execution.lean)
+charges at most `12*n + 7` instructions plus the cost of comparing
+each resident after the first. For words, `16*n + 7` suffices.
+For owner keys, `19*(n + w) + 7` suffices, where `w` counts all
+payload words. The [model of owner release](../../Vive/Core/Reference/Library/VectorDedup/Owners/Model.lean)
+also proves the exact allocation IDs appended to the release history.
+The [executable checks](../../../proofs/lean/checks/Authored.lean) read
+the selected instructions. Native addresses and timings come from the
+separate execution controls.
 
 ## Native controls
 

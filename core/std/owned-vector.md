@@ -573,7 +573,9 @@ lake env lean --run tools/CoreLibrary.lean -- --client ../../core/bench/vector-p
 
 ## Compare adjacent residents
 
-For structural equality, use [`vector_dedup(edit vec)?`](dedup.vive).
+For structural equality, call [`dedup(edit vec)?`](dedup.vive) from
+`std.vector`. The [record example and execution proof](../bench/vector-dedup/README.md#execution-in-core)
+show how Vive selects equality for the resident type.
 An owner key is its sequence of words. Even if two adjacent keys occupy
 different allocations, the first resident of the run stays in the vector.
 The later duplicates are released in input order. Capacity stays the

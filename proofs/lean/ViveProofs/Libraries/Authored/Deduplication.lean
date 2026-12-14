@@ -3,6 +3,7 @@ import ViveProofs.Libraries.Authored.Client.Selection
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.VectorDedup.Adjacent.Keys
 import Vive.Core.Reference.Library.VectorDedup.Shared.Execution
+import Vive.Core.Reference.Library.VectorDedup.Natural.Execution
 import ViveProofs.Libraries.StructuralKeys.Reader.Relations
 
 /-! Match the policy methods selected for the caller's concrete type tuple
@@ -47,6 +48,38 @@ def captureWith {rule : CheckedProc → Type} (s : Client.Root lib.checked root)
 
 def capture (s : Client.Root lib.checked root) (name : String) (types : List Ty) :=
   captureWith s name types (Adjacent.public? s.graph)
+
+/-- Link structural equality for the element type selected by the original client. -/
+structure Structural (s : Client.Root lib.checked root) (T : Ty) where
+  entry : Filter s "vector_dedup" [T] (Natural.Certificate s.graph)
+  plan : StructuralKeys.Plan
+  declared : StructuralKeys.Declared lib.checked.records .structural T plan
+  related : StructuralKeys.Related .equality s.graph entry.body.cmp.proc plan
+
+def structural (s : Client.Root lib.checked root) (T : Ty) : Result (Structural s T) := do
+  let entry ← captureWith s _ [T] (Natural.read? s.graph)
+  let some k := StructuralKeys.infer lib.checked.records .structural s.graph.procs.length T
+    | throw "no structural key plan for this resident"
+  let some cmp := StructuralKeys.relate s.graph entry.body.cmp.proc .equality k.val
+    | throw "changed structural equality worker"
+  return ⟨entry,k.val,k.property,cmp.down⟩
+
+/-- Every ready key compares, even across records with separately allocated fields. -/
+theorem Structural.executes {s : Client.Root lib.checked root} (g : Structural s T) (cap : Nat)
+    (xs : List Reference.Value) (fit : xs.length < UInt64.size) (ready : ∀ x ∈ xs, g.plan.Ready x) :
+    let out := Natural.runs g.plan.same xs
+    ∃ ticks, Reference.Library.Returns s.graph pol (ticks+12*xs.length+7)
+      (Reference.Machine.frame g.entry.selected.val.proc (Natural.slots cap xs)) m true
+      (Natural.slots cap out.kept) (Natural.settle id m out.released) := by
+  have cmp : Natural.Reads g.entry.body.cmp pol id g.plan.same g.plan.Ready (fun _ _ => True) := by
+    intro mem x y hx hy
+    obtain ⟨n,_,done_,same⟩ := g.related pol mem x y hx hy
+    change _ = StructuralKeys.bit (g.plan.same x y) at same
+    rw [same] at done_
+    exact ⟨n,done_,True.intro⟩
+  obtain ⟨n,walk,_⟩ := cmp.walk m ready
+  simp only [List.map_id] at walk
+  exact ⟨n,g.entry.body.executes cap fit walk⟩
 
 structure Borrowed (s : Client.Root lib.checked root) (P T : Ty) where
   entry : Filter s "vector_dedup_by_ref" [P,T] (Shared.Certificate s.graph)

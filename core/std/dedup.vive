@@ -2,72 +2,44 @@ import std.compaction (compact_finish)
 
 places: word
 
-# Alternate the two shared positions. Each input is borrowed once until the
-# first equal pair, without transferring a loan from one local to another.
-fn first_duplicate<T>(edit data:&buffer<T>) -> start
-  let a b:&T, same
-  buffer.borrow a data 0 else unique
+# Compare adjacent residents in place. No match leaves the vector intact.
+fn first_duplicate<T>(data:&buffer<T>) -> start
+  let previous current:&T, same prior
   pos := 1
-  read_b:
-  buffer.borrow b data pos else end_a
-  ref.eq same a b
-  drop(a)
-  if same == 0
-    pos +%= 1
-    buffer.borrow a data pos else end_b
-    ref.eq same b a
-    drop(b)
-    if same == 0
+  while true
+    static for step in [0, 1]
+      scope
+        using current = &data[pos]
+        prior = pos -% 1
+        using previous = &data[prior]
+        ref.eq same previous current
+      if same != 0 return prior
       pos +%= 1
-      goto read_b
-    drop(a)
-    goto found
-  drop(b)
-  found:
-  return pos -% 1
-  end_a:
-  drop(a)
-  fail
-  end_b:
-  drop(b)
-  unique:
-  fail
 
-# Hold the first owner of the current run. It can be borrowed across advances
-# of the independent cursor, and is kept when a new run begins.
+fragment Keep syntax cur syntax first
+  retry
+    compact.keep cur first or retry
+
+# Start by discarding the duplicate already compared in the prefix.
 pub fn vector_dedup<T>(edit vec:buffer<T>)
-  let cur:compact<T>, first item:T, same start
-  whole := &vec
-  invoke first_duplicate whole start else unique
-  drop(whole)
-  compact.open cur vec start else refused
-  compact.next cur first else finish
-  run:
-  prior := &first
-  scan:
-  compact.next cur item else last
-  candidate := &item
-  ref.eq same prior candidate
-  drop(candidate)
-  if same != 0
-    drop(item)
-    goto scan
-  drop(prior)
-  compact.keep cur first else held_both
-  move item first
-  goto run
-  last:
-  drop(prior)
-  compact.keep cur first else held_first
-  finish:
-  invoke compact_finish .. either
-  return
-  held_both:
-  drop(item)
-  held_first:
-  drop(first)
-  invoke compact_finish .. -> refused, refused
-  refused:
-  fail
-  unique:
-  drop(whole)
+  let cur:compact<T>, first item:T, start same
+  if try invoke first_duplicate(&vec, start)
+    compact.open cur vec start ?
+    if try compact.next(cur, first)
+      if try compact.next(cur, item)
+        drop(item)
+        while true
+          while true
+            static for step in [0, 1]
+              compact.next cur item else last
+              scope
+                using prior := &first
+                using current := &item
+                ref.eq same prior current
+              if same == 0 break
+              drop(item)
+          expand Keep ..
+          move item first
+      last:
+      expand Keep ..
+    invoke compact_finish .. either
