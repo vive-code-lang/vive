@@ -72,7 +72,7 @@ def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
     Option (Effect e op s m) := do
   match op with
   | .set dst arg =>
-    let ⟨a,h⟩ ← number s arg
+    let some ⟨a,h⟩ := number s arg | r.primitive (.set dst arg) s m
     return ⟨true,s.set! dst (.word a),m,fun x => by
       simp only [runOp,Env.arg _ h,Env.put,Env.value,bind,Except.bind,pure,Except.pure]⟩
   | .cmp f lhs rhs =>

@@ -146,6 +146,19 @@ pub fn hide_word(edit rows:v.Vector<word>, at item:word) -> rc value:word
   if try invoke v.replace(rows,at,item,old) return 0,item
   return 1,0
 
+pub fn inspect_owner(xs:&v.Vector<owner>, i:word) -> item:&owner
+  if xs.len <= i fail
+  return v.get(xs,i)?
+pub fn copied_word(xs:&v.Vector<word>, i:word) -> value:word
+  guard i < xs.len
+  return v.copy_at(xs,i)?
+pub fn exchange_owner(edit xs, i:word, edit x:owner)
+  guard i < xs.len
+  v.exchange(edit xs,i,edit x)?
+pub fn wrong_index(xs:&v.Vector<owner>, i:word) -> item:&owner
+  guard i < xs.len
+  return v.get(xs,0)?
+
 pub fn checked_word(edit xs:v.Vector<word>, at:word) -> item:word
   guard at < xs.len
   return v.remove(edit xs,at)?

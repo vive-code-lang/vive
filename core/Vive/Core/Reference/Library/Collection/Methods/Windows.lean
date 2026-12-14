@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Library.Adapter.Contract
 import Vive.Core.Reference.Library.Collection.Delegate
 import Vive.Core.Reference.Library.Collection.Laws.Iterator
-import Vive.Core.Reference.Library.Collection.Replacement
+import Vive.Core.Reference.Library.Collection.Indexed
 
 /-! Each contract specifies the frame through named inputs, array
     contents, slice positions and an ordered list of release effects. -/
@@ -20,25 +20,33 @@ def mathematical (c : Reference.Library.Collection.Contract) (name input result 
   rule ("Vive.Core.Reference.Library.Collection."++name) input result failure frame "constant" spec
     (Delegate.lift (c:=c) spec encode agrees)
 def sequence (s : Reference.Library.Collection.Source) := if s.kind = .buffer then "A buffer of arbitrary values with representable length" else "A window of arbitrary values with representable length"
+private def unchanged := "Preserves the sequence, inputs and memory"
 def read (s : Source) (c : Reference.Library.Collection.Contract) (name result failure : String) :=
-  make c ("Sequence."++name) (sequence s) result failure "Preserves the sequence, inputs and memory"
+  make c ("Sequence."++name) (sequence s) result failure unchanged
 def bad := "Refuses an out-of-range index"
 def empty := "Refuses an empty sequence"
 def sub (s : Source) := read s (Sequence.sub s) "sub"
   "Returns the shared half-open interval with both endpoints relative to the source" "Refuses invalid endpoints"
-def get (s : Source) := read s (Sequence.atIndex s) "atIndex" "Borrows the indexed item" bad
+def indexed (s : Source) (words : Bool) (c : Collection.Contract) (name result frame : String)
+    (spec : Input → Call) (eq : ∀ r,c.spec r = spec r) (ok : Indexed.valid s spec) :=
+  let input := if words then "A word buffer with representable length" else sequence s
+  rule ("Vive.Core.Reference.Library.Collection.Sequence."++name) input result bad frame "constant"
+    (fun r : Indexed.Request s words => spec r.val)
+    (fun p q => (Indexed.paths c s words spec eq ok p).certify? q)
+def get (s : Source) (dense : Laws.dense s) :=
+  let c := Sequence.atIndex s
+  indexed s false c "atIndex" "Borrows the indexed item" unchanged c.spec
+    (fun _ => rfl) (Indexed.access s dense _)
+def copyAt (words : Bool) :=
+  indexed buffer words Sequence.copyAt "copyAt" "Copies the indexed item" unchanged Sequence.copyAt.spec
+    (fun _ => rfl) (Indexed.access buffer (by trivial) _)
 def displaced (fresh : Bool) (item : Term) :=
-  mathematical (if fresh then Sequence.replace item else Sequence.exchange item) "Sequence.displaced"
-    (sequence buffer)
+  indexed buffer false (Sequence.exchange item fresh) "displaced"
     (if fresh then "Copies in the item and returns the displaced resident in a fresh result"
      else "Swaps the indexed resident and the live input item")
-    bad "Preserves every other resident, length, capacity and memory"
-    (fun r : {r // Laws.bounded buffer r} => r.val)
-    (fun r => Sequence.displaced r.val item fresh)
-    (fun r => by
-      cases fresh
-      · exact Sequence.exchange_exact r.val item
-      · exact Sequence.replace_exact r.val item r.property)
+    "Preserves every other resident, length, capacity and memory"
+    (fun r => Sequence.displaced r item fresh) (fun r => Sequence.exchange_exact r item fresh)
+    (Indexed.displaced item fresh)
 def head := read view (Sequence.first view) "first" "Borrows the first item" empty
 def tail := read view (Sequence.last view) "last" "Borrows the last item" empty
 def whole (source : Term) := read buffer (Sequence.entire buffer source) "entire"
@@ -82,7 +90,7 @@ def iterator (k : Iterator.Kind) (name : String) : Option Adapter.Raw.Contract :
 
 def method : String → Option Adapter.Raw.Contract
   | "slice_sub" => some (sub view)
-  | "slice_get" => some (get view)
+  | "slice_get" => some (get view (by trivial))
   | "slice_first" => some head
   | "slice_last" => some tail
   | "slice_is_empty" => some zero
@@ -91,8 +99,7 @@ def method : String → Option Adapter.Raw.Contract
   | "slice_split_last" => some back
   | "vector_slice" => some (sub buffer)
   | "vector_as_slice" => some (whole (Sequence.root buffer))
-  | "vector_get" => some (get buffer)
-  | "vector_copy_at" => some (read buffer Sequence.copyAt "copyAt" "Copies the indexed item" bad)
+  | "vector_get" => some (get buffer (by trivial))
   | "vector_exchange" => some (displaced false (.atom (.arg "item")))
   | "heap_as_slice" => some (whole heapRoot.ref)
   | "heap_peek" => some (peek heapRoot)
@@ -104,6 +111,7 @@ def method : String → Option Adapter.Raw.Contract
     else if name.startsWith "heap_" then iterator Iterator.heap (name.drop 5)
     else none
 def registry : Registry
+  | "vector_copy_at",[t] => some (copyAt (t == .word))
   | "vector_replace",[t] => some (displaced true (if t == .word then bits (arg "item") else .atom (.arg "item")))
   | name,[_] => method name
   | _,_ => none

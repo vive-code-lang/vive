@@ -442,6 +442,14 @@ A vector holds an initialized prefix of length `len` in a buffer of at least tha
 | `v.truncate` / `v.clear` | Dispose of the suffix from front to back and retain capacity. Clear truncates to zero. A requested length at or above `len` retains all elements. | Always succeeds for disposable elements. |
 | `v.drop` / `v.release_empty` | Drop disposable residents from back to front and free storage, or release an already empty vector. | Empty-only release returns a populated vector to the caller. |
 
+The [indexed access proof](../Vive/Core/Reference/Library/Collection/Indexed.lean)
+covers callers that check `i < xs.len` or refuse when `xs.len <= i`.
+For lengths below $2^{64}$, both checks select the same live residents.
+See [`inspect_owner`, `copied_word` and `exchange_owner`](../tests/integration/tooling/vector.vive)
+for a loan, a copy and an exchange. Each proof follows the same index
+through the call and both exits. `wrong_index` checks `i` but reads
+position zero, so it has no proof of borrowing item `i`.
+
 The checked `vector_drop` worker delegates to recursive buffer disposal.
 The [Reference release model](../Vive/Core/Reference/ReleaseProof.lean)
 visits residents from last to first and releases each one’s children before

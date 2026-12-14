@@ -19,19 +19,11 @@ theorem copyAt_exact (r : Input) :
 
 private def put (item : Term) : Mutation.Request := ⟨.replace,.source buffer,pos,capture item⟩
 
-def exchange (item : Term) : Contract :=
-  let args := fill [store buffer,bits pos,item]
+def exchange (item : Term) (fresh : Bool) : Contract :=
   let req := put item
-  ⟨args,.branch (.edit req) (success (fill [req.revised,bits pos,req.removed])) (refuse args)⟩
-
-def replace (item : Term) : Contract :=
-  let args := fill [store buffer,bits pos,item] ++ [none]
-  let req := put item
-  let hit := success (fill [req.revised,bits pos,item,req.removed])
-  -- Both primitive edges reach the return. replace_exact proves that the
-  -- index check excludes this unchanged edge on representable lengths.
-  let carry := success (fill [store buffer,bits pos,item,item])
-  ⟨args,.branch (.cmp .lt pos (length buffer)) (.branch (.edit req) hit carry) (refuse args)⟩
+  let args := fill [store buffer,bits pos,item] ++ if fresh then [none] else []
+  let out := fill ([req.revised,bits pos] ++ if fresh then [item,req.removed] else [req.removed])
+  ⟨args,.branch (.edit req) (success out) (refuse args)⟩
 
 /-- Refusal preserves the input slots. Success changes exactly one element,
     retains capacity and memory, and returns the old value. -/
@@ -64,17 +56,10 @@ theorem revised (r : Input) (q : Mutation.Request) : value r q.revised = (q.resu
 theorem removed (r : Input) (q : Mutation.Request) : value r q.removed = (q.result r).item := rfl
 theorem decided (r : Input) (q : Mutation.Request) : Question.test r (.edit q) = (q.result r).ok := rfl
 
-theorem exchange_exact (r : Input) (item : Term) :
-    (exchange item).spec r = displaced r item false := by
-  by_cases h : index r pos < (r.store buffer).2.size <;>
+theorem exchange_exact (r : Input) (item : Term) (fresh : Bool) :
+    (exchange item fresh).spec r = displaced r item fresh := by
+  cases fresh <;> by_cases h : index r pos < (r.store buffer).2.size <;>
     simp [Contract.spec,Contract.answer,exchange,displaced,Diagram.eval,decided,revised,removed,put_exact,
       Mutation.return_,Mutation.keep,h,success,refuse,interpret,fill] <;> exact ⟨rfl,rfl⟩
-
-theorem replace_exact (r : Input) (item : Term) (fit : bounded buffer r) :
-    (replace item).spec r = displaced r item true := by
-  have n : index r (length buffer)=(r.store buffer).2.size := atLength r buffer fit
-  by_cases h : index r pos < (r.store buffer).2.size <;>
-    simp [Contract.spec,Contract.answer,replace,displaced,Diagram.eval,decided,revised,removed,put_exact,
-      Mutation.return_,Mutation.keep,n,h,success,refuse,interpret,fill] <;> exact ⟨rfl,rfl⟩
 
 end Vive.Core.Reference.Library.Collection.Sequence

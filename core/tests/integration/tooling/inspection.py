@@ -638,6 +638,7 @@ def vector_callers():
                          ("join_tag", "append"), ("cut_reply", "split_off"), ("fit_tag", "resize_exact"),
                          ("put_tag", "insert"), ("add_room", "reserve_exact"),
                          ("pop_owner", "pop"), ("swap_out", "swap_remove"), ("replace_tag", "replace"), ("swap_owners", "swap"),
+                         ("inspect_owner", "get"), ("copied_word", "copy_at"), ("exchange_owner", "exchange"),
                          ("checked_word", "remove"), ("previous_word", "replace"),
                          ("take_tag", "remove"), ("take_owner", "remove"), ("limit_owners", "truncate"),
                          ("tail", "split_off"), ("split", "drain"), ("restore", "drain_finish_empty"),
@@ -646,7 +647,7 @@ def vector_callers():
                          ("copies", "from_slice"), ("once", "from_slice"),
                          ("filled", "filled"), ("order", "compare_at")):
         assert proofs[name]["status"] == "proved" and proofs[name]["operation"] == "vector." + method, name
-    for name in ("misplaced_size", "ignore_bytes", "total_room", "wrong_donor", "skip_output", "hide_tag", "hide_word", "next_word",
+    for name in ("misplaced_size", "ignore_bytes", "total_room", "wrong_donor", "skip_output", "hide_tag", "hide_word", "next_word", "wrong_index",
                  "first_check", "first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
         assert proofs[name] is None, name
 
