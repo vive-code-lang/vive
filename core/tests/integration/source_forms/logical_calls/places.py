@@ -551,6 +551,68 @@ pub proc caller(@txn:fresh) ok(@txn:fresh) err(@txn:fresh)
             self.source.write_text(program.replace("@txn:left", "@txn:right"))
             self.assert_rejected([VIVE, "check", self.source], "does not supply the declared protocol state")
 
+    def test_permission_after_imported_frame_selects_the_visible_place(self):
+        lib = self.work / "lib.vive"
+        worker = """pub frame Pair left:word target:word
+  expose left
+extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+pub proc via(%Pair, view user:word) ok(=) err(=)
+  invoke flush(user)?
+"""
+        lib.write_text(worker)
+        self.source.write_text("""import "lib.vive" (Pair as G, via)
+pub proc caller(%G, view target:word) ok(=) err(=)
+  permit[sync@target] invoke via(%G, target)?
+""")
+        self.check_framed("sourceProgram")
+        lib.write_text(worker.replace("flush(user)", "flush(target)"))
+        self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
+
+    def test_permission_names_the_explicit_input_in_a_shadowing_scope(self):
+        source = """frame G left:word right:word
+extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+fn via(a b c:word)
+  invoke flush(c)?
+pub fn caller(left right:word)
+  scope
+    left := 19
+    permit[sync@left] invoke via(%G, left)?
+"""
+        self.source.write_text(source)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("flush(c)", "flush(a)"))
+        self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
+
+    def test_permission_prefers_the_most_specific_projected_input(self):
+        for roles, args in (("edit pair:Pair, raw:word", "box.pair, box.pair.right"),
+                            ("raw:word, edit pair:Pair", "box.pair.right, box.pair")):
+            source = f"""extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+pub record Pair left right:word derive copy forget
+pub record Box pair:Pair derive copy forget
+fn via({roles})
+  invoke flush(raw)?
+pub fn caller(edit box:Box)
+  permit[sync@box.pair.right] invoke via({args})?
+"""
+            self.source.write_text(source)
+            self.check_framed("sourceProgram")
+            self.source.write_text(source.replace("flush(raw)", "flush(pair.right)"))
+            self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
+
+    def test_permission_after_a_writeback_counts_one_input(self):
+        source = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+proc via(edit a:word, view b c d:word) ok(=) err(=)
+  invoke flush(b)?
+pub fn caller(left target x y:word):word
+  let saved:word
+  permit[sync@target] invoke via(left, =>, saved, target, x, y)?
+  return saved
+"""
+        self.source.write_text(source)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("flush(b)", "flush(d)"))
+        self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
+
     def test_joined_frames_assert_part_of_the_derived_grant(self):
         source = """import std.channel
 import std.transaction

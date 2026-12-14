@@ -73,14 +73,19 @@ where
             let arg ← capture src (some saved.length)
             go (i+1) ((n,arg)::saved) (arg::rev) xs
 
-/-- A field passed as a whole input has its own formal position. Strip
-    that actual's prefix before checking any deeper projection. -/
-def permitActual (args : List String) (item : String) : Except String Core.Effects.Permit := do
-  if let [label,path] := item.splitOn "@" then
-    for (actual,i) in args.zipIdx do
-      if actual.contains '.' && (path == actual || path.startsWith (actual ++ ".")) then
-        return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
-  Core.Effects.parsePermit args item
+/-- Use the most specific supplied input as the root of a resource path.
+    An explicit slot number always selects a physical input. -/
+def permitActual (args : List (String × Nat)) (item : String) : Except String Core.Effects.Permit := do
+  let [label,path] := item.splitOn "@" | return ← Core.Effects.parsePermit [] item
+  if path.front.isDigit then return ← Core.Effects.parsePermit [] item
+  let mut width := 0
+  let mut slot := 0
+  for (actual,i) in args do
+    if actual.length > width && (path == actual || path.startsWith (actual ++ ".")) then
+      width := actual.length
+      slot := i
+  if width == 0 then return ← Core.Effects.parsePermit [] item
+  Core.Effects.parsePermit [] (label ++ "@" ++ toString slot ++ path.drop width)
 
 /-- Omitted inputs and written numerals use the same specialized slots. -/
 def Callable.handlerDefaults (c : Callable) : Std.HashMap String String :=
@@ -245,9 +250,30 @@ def CallHead.read (worker := false) : Parse CallHead := do
     else target
   return ⟨start, policy, target⟩
 
-def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do
+/-- Index physical inputs before value staging. An explicit operand
+    takes precedence over an identically named member of a marker. -/
+private def permitInputs (calls : Callables) (file : Option String) (entry : List Source.Field)
+    (args : List String) : Except String (List (String × Nat)) := do
+  let mut places := args
+  if args.contains "=>" then places := (← Source.Call.resultArguments args).map Prod.fst
+  let mut listed := #[]
+  let mut members := #[]
+  for n in places do
+    if Source.hasMarker n '@' then continue
+    let index := listed.size + members.size
+    if Source.hasMarker n '%' then
+      let some (group,_) := calls.frame? n | throw s!"unknown frame '{n}'"
+      let fields := calls.groupMembers file entry group SourceSlots.operandName
+      members := members ++ (fields.zipIdx index).toArray
+    else listed := listed.push (n,index)
+  return (listed ++ members).toList
+
+@[inline] def CallPrefix.opcode (policy : CallPrefix) (calls : Callables) (file : Option String)
+    (entry : List Source.Field) (args : List String) : Except String String := do
   match policy with
-  | .permit items => return Core.Effects.callSpelling (← items.mapM (permitActual args))
+  | .permit items =>
+    let names ← permitInputs calls file entry args
+    return Core.Effects.callSpelling (← items.mapM (permitActual names))
   | .isolated => return "call.isolated"
   | .invoke | .primitive => return "call"
 

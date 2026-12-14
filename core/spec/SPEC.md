@@ -2828,6 +2828,14 @@ The callback of `shared_with` must also be isolated. Both ordinary exits release
 
 A restricted call sets an upper bound on interactions. Framed Surface uses `permit[write@store.file,sync@store.file] invoke log.execute(store,view,req,response,n)`. Core uses `call.permit[write@0.file,sync@0.file]` before the callee and actuals. Each entry names an effect, an input and optionally a field path. A path covers its descendants. The checker follows selected methods, callbacks and both exits. Unknown resources or effects do not meet a bound. The callee must also be worker-safe. See the [store guard](../../examples/durable-kv/service/server.vive).
 
+Permission positions count physical slots. If `%Pair` has two fields,
+`permit[sync@target] invoke flush(%Pair, target)?` selects input 2.
+A hidden member of an imported frame can share the name `target`
+with the caller's visible place. An explicit input named `target`
+takes precedence over a member supplied by `%Pair`.
+When input paths overlap, use the longest matching input path as the root.
+[Grouped permissions and scalar writebacks](../tests/integration/source_forms/logical_calls/places.py)
+
 A Surface field supplied as a whole input keeps its own position. For `permit[sync@ctx.fd] invoke sync(ctx.fd)?`, the Core limit is `call.permit[sync@0]`, even if a private slot holds the field’s value.
 
 A scalar actual with a forwarded result, `x => result`, occupies one input position. `result` names the output destination. In `call.permit[read@gate] adjust x => result gate spare bad ?`, `gate` is input 1 and `bad` is input 3. A callee reading `bad` requires `read@bad` or `read@3`. The named and numbered bounds select the same input. [Binding rule](../../proofs/lean/ViveProofs/CoreSyntax/Call/Forwarding.lean)

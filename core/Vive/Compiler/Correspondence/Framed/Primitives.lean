@@ -117,8 +117,9 @@ def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Fo
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
-  let kind ← liftM (op.policy.opcode (if op.operands.contains ".." then args.supplied else op.operands))
   let c ← read
+  let kind ← liftM (op.policy.opcode c.calls (some c.origin) c.writtenEntry
+    (if op.operands.contains ".." then args.supplied else op.operands))
   let places := Surface.Frame.Closure.receiverCut c.calls c.source.environment.shapes (← get).types args.places
   let command := effect site kind (args.symbol :: "with" :: places) edge
   let some rows := args.windows? | return ← command
@@ -337,6 +338,9 @@ def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Un
       if ← needsPlace key then return Destination.binding key true
       return Destination.place (← name key)
     discard <| p.callee.resident p.inputs (some dest) none (some edge) (some p.outputs)
-  else issueFrame p.callee site p.inputs edge (some p.outputs) (← liftM (op.policy.opcode op.operands))
+  else
+    let c ← read
+    let kind ← liftM (op.policy.opcode c.calls (some c.origin) c.writtenEntry op.operands)
+    issueFrame p.callee site p.inputs edge (some p.outputs) kind
 
 end Vive.Compiler.Correspondence.Framed

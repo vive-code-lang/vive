@@ -668,6 +668,16 @@ derive `copy` or `forget`.
   `[keep(.., value: 2)?, -1]` has type `i64[2]`. Write
   `keep<word>(.., value: 2)?` to keep the word row and its checked
   refusal at `-1`.
+- Review [restricted calls](../core/spec/SPEC.md#vc-008) with storage
+  groups or scalar writebacks. Draft 491 counted `%Pair` as one position
+  and `x, =>, saved` as three when matching a named permission.
+  In `permit[sync@target] invoke flush(%Pair, target)?`, a two-field
+  `%Pair` puts `target` at input 2. If migration refuses a worker that
+  accesses a different resource, correct the worker and use `sync@2`
+  for that input in the draft. For overlapping field paths, the longest
+  match now wins in either argument order. With `box.pair, box.pair.right`,
+  `sync@box.pair.right` selects input 1 and `sync@0.right` selects
+  the field of input 0. Review the resource before changing a grant.
 - Export a [byte map](../core/spec/SPEC.md#packed-byte-maps) with `pub map`.
   Select the mapper by its local or qualified name. If it needs spawn
   authority, end the public declaration with `!{spawn}`.

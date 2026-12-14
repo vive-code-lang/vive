@@ -7506,6 +7506,17 @@ permit[write@store.file,sync@store.file] invoke log.execute(store,view,req,respo
 
 Core spells the same bound `call.permit[write@0.file,sync@0.file]` before the callee and its arguments. Resolve the path after filling the frame and before capturing values. For `permit[sync@ctx.fd] invoke sync(ctx.fd, replace(edit ctx)?)?`, `ctx.fd` is the whole first input. The bound applies to the handle read before `replace` runs. The checker follows selected methods, callbacks and both exits. It rejects an unknown effect or resource and requires a worker-safe callee. For lock ordering, use the separate [deadlock check](#check-locks-joins-and-channels-for-deadlock).
 
+Count each field of a storage frame as one position. A grant takes no
+position. A scalar input and its writeback destination take one together.
+If `%Pair` has two fields, `permit[sync@target] invoke flush(%Pair, target)?`
+and `permit[sync@2] invoke flush(%Pair, target)?` select the same input.
+If the frame also contains a member called `target`, the explicit input
+takes precedence. Imported fields keep their declared visibility.
+
+When input paths overlap, the longest matching path selects the slot.
+For `invoke use(box.pair, box.pair.right)?`, `sync@box.pair.right`
+selects the second input. Use `sync@0.right` for the field of the first.
+
 #### Run jobs with cancellation
 
 `task_pair` consumes two jobs on launch. After the join each job has its own `TaskResult<Value,Error>`, and either payload may own resources. An error requests cooperative cancellation. The sibling may already have completed when the request arrives. If launch is refused, the caller retains both jobs. [Task library and example](../../core/std/sync.md#return-both-typed-results)
