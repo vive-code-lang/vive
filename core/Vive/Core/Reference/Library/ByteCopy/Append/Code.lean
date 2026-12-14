@@ -11,28 +11,18 @@ def cast : IntOp := ⟨.cast,IntDomain.word.rep,.octet⟩
 def convert (dst src : Nat) : Op := .scalar dst (.integer cast (.reg src) (.lit 0))
 
 private theorem narrow (n : UInt8) : cast.eval n.toUInt64 0 = some n.toUInt64 := by
-  have less : (n.toUInt64.toNat : Int) < 256 := by
-    have lt := n.toNat_lt
-    simp at *
-    omega
   let x : Int := n.toUInt64.toNat
-  have bounds : 0 ≤ x ∧ x ≤ 255 := by unfold x; omega
-  have word : intWord x = n.toUInt64 := by
-    apply UInt64.toNat_inj.mp
-    have := intWord_mod x
-    unfold x at *
+  have bounds : 0 ≤ x ∧ x ≤ 255 := by
+    have lt := n.toNat_lt
+    simp [x] at *
     omega
-  have wide : IntDomain.word.rep.decode n.toUInt64 = x := by
-    rw [←word,IntRep.decode_intWord]
-    change 0 ≤ x ∧ x ≤ 2^64-1
-    omega
+  have wide : IntDomain.word.rep.decode n.toUInt64 = x := IntDomain.decode_word _
   have byte : IntDomain.octet.rep.decode (intWord x) = x := IntRep.decode_intWord _ x bounds
   have contained : IntDomain.octet.contains x := by
-    change (decide (0 ≤ x) && decide (x ≤ 255))=true
+    change (decide (0 ≤ x) && decide (x ≤ 255)) = true
     simp [bounds.1,bounds.2]
-  unfold IntOp.eval cast
-  simp only [wide,contained,byte]
-  simp [word,show (IntFn.cast == .div)=false from rfl,show (IntFn.cast == .rem)=false from rfl]
+  have encoded : intWord x = n.toUInt64 := by rw [←wide]; exact IntRep.encode_decode64 false _
+  simpa +decide [IntOp.eval,cast,wide,contained,byte] using encoded
 
 theorem converted (b : UInt8) (h : liveAt s src = .ok (.word b.toUInt64)) :
     runOp policy s m (convert dst src) = .ok ⟨true,s.set! dst (some (.octet b)),m⟩ := by

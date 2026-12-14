@@ -14,17 +14,8 @@ def convert (r : IntRep) : IntOp := ⟨.bits,r,.word⟩
 def bits (r : IntRep) (x : Value) := intWord (r.decode (value x))
 def biased (r : IntRep) (x : Value) := if r.signed then SignedWord.bias (bits r x) else bits r x
 
-private theorem intWord_decode (x : UInt64) : intWord (IntDomain.word.rep.decode x) = x := by
-  apply UInt64.toNat_inj.mp
-  have bound := x.toNat_lt
-  rw [Arithmetic.encode_nat]
-  simp [IntDomain.word,IntDomain.full,IntRep.decode,IntRep.lower,IntRep.bits,IR.WordWidth.bits]
-  omega
-
-theorem eval (r : IntRep) (x : Value) : (convert r).eval (value x) 0 = some (bits r x) := by
-  unfold IntOp.eval convert
-  change some (intWord (IntDomain.word.rep.decode (bits r x))) = _
-  rw [intWord_decode]
+theorem eval (r : IntRep) (x : Value) : (convert r).eval (value x) 0 = some (bits r x) :=
+  congrArg some (IntRep.encode_decode64 false (bits r x))
 
 inductive Plain : Value → Prop
   | word (n) : Plain (.word n)

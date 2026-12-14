@@ -38,22 +38,21 @@ def wrapRep (d : IntRep) : IntRep :=
 def expression (op : IntOp) (x y : String) : String :=
   let a := cast op.src x
   let b := cast op.rightRep y
-  let unsigned := match op.fn with
-    | .wrapAdd | .wrapSub | .wrapMul => "(" ++ (wrapRep op.dst.rep).ctype ++ ")"
-    | _ => "(uint64_t)"
-  let u := unsigned ++ a
-  let v := unsigned ++ b
   let mask := op.src.bits - 1
+  let dst := cast op.dst.rep
+  let arithmetic := fun symbol =>
+    let ty := if op.fn.checked then "(uint64_t)" else "(" ++ (wrapRep op.dst.rep).ctype ++ ")"
+    dst ((ty ++ a) ++ symbol ++ (ty ++ b))
   match op.fn with
-  | .set | .cast | .bits => cast op.dst.rep a
-  | .add | .wrapAdd => cast op.dst.rep s!"{u} + {v}"
-  | .sub | .wrapSub => cast op.dst.rep s!"{u} - {v}"
-  | .mul | .wrapMul => cast op.dst.rep s!"{u} * {v}"
-  | .neg => cast op.dst.rep s!"UINT64_C(0) - {u}"
+  | .set | .cast | .bits => dst a
+  | .add | .wrapAdd => arithmetic " + "
+  | .sub | .wrapSub => arithmetic " - "
+  | .mul | .wrapMul => arithmetic " * "
+  | .neg => dst s!"UINT64_C(0) - (uint64_t){a}"
   | .div => quotient a b
   | .rem => remainder op.src.signed a b
   | .band => s!"({a} & {b})" | .bor => s!"({a} | {b})" | .xor => s!"({a} ^ {b})"
-  | .shiftL | .shl => cast op.dst.rep s!"{u} << {shiftCount mask b}"
+  | .shiftL | .shl => dst s!"(uint64_t){a} << {shiftCount mask b}"
   | .shiftR | .shr => shiftRight mask a b
   | .eq => s!"({a} == {b})" | .lt => s!"({a} < {b})" | .le => s!"({a} <= {b})"
 
@@ -147,11 +146,11 @@ def Precheck.render (g : Precheck) (a b : String) (refused compute : C.Statement
     Refusal preserves it even when it aliases an operand. -/
 def CheckedPlan.render (p : CheckedPlan) (x y dst : String) (refused : C.Statement) : C.Statement :=
   let a := cast p.src x
-  let b := cast p.rightRep y
   let tests := fun d value => C.Statement.join "" ((invalid d value).map (reject refused))
   let checked := if p.checksSource then
       tests p.sourceDomain a ++ C.Statement.text ("value = " ++ a ++ "; ")
     else
+      let b := cast p.rightRep y
       p.precheck.render a b refused (p.compute.render a b refused) ++ tests p.dst "value"
   "{ " ++ p.dst.rep.ctype ++ " value; " ++ checked ++ dst ++ " = value; }"
 

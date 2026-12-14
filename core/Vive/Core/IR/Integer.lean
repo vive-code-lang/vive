@@ -31,10 +31,24 @@ end IntegerBounds
 namespace IntRep
 
 def bits (r : IntRep) := r.width.bits
-def lower (r : IntRep) : Int := IntegerBounds.lower r.signed r.bits
-def upper (r : IntRep) : Int := IntegerBounds.upper r.signed r.bits
-def spelling (r : IntRep) := (if r.signed then "i" else "u") ++ toString r.bits
-def ctype (r : IntRep) := (if r.signed then "int" else "uint") ++ toString r.bits ++ "_t"
+
+/-- Reuse names and bounds by applying the function to closed representations. -/
+@[simp] private abbrev shared (make : IntRep → α) := make
+
+@[inline] private def closed (make : IntRep → α) (r : IntRep) : α :=
+  let choose := fun w => if r.signed then make ⟨true,w⟩ else make ⟨false,w⟩
+  match r.width with
+  | .u8 => choose .u8 | .u16 => choose .u16
+  | .u32 => choose .u32 | .u64 => choose .u64
+
+@[csimp] private theorem shared_eq_closed : @shared = @closed := by
+  funext α make ⟨sign,width⟩
+  cases sign <;> cases width <;> rfl
+
+def lower : IntRep → Int := shared fun r => IntegerBounds.lower r.signed r.bits
+def upper : IntRep → Int := shared fun r => IntegerBounds.upper r.signed r.bits
+def spelling : IntRep → String := shared fun r => (if r.signed then "i" else "u") ++ toString r.bits
+def ctype : IntRep → String := shared fun r => (if r.signed then "int" else "uint") ++ toString r.bits ++ "_t"
 
 /-- Apply the constructor to each closed representation so a lookup can
     reuse immutable values, including the full integer domains. -/
@@ -58,18 +72,23 @@ def decode (r : IntRep) (raw : UInt64) : Int :=
 
 /-- At each width the native integer type reads the same low bits
     and sign as the mathematical decoder. -/
-private def decodeCarrier (r : IntRep) (raw : UInt64) : Int :=
+@[inline] private def carrier (r : IntRep) (raw : UInt64) : UInt64 :=
   match r.width with
-  | .u8 => if r.signed then raw.toUInt8.toInt8.toInt else .ofNat raw.toUInt8.toNat
-  | .u16 => if r.signed then raw.toUInt16.toInt16.toInt else .ofNat raw.toUInt16.toNat
-  | .u32 => if r.signed then raw.toUInt32.toInt32.toInt else .ofNat raw.toUInt32.toNat
-  | .u64 => if r.signed then raw.toInt64.toInt else .ofNat raw.toNat
+  | .u8 => if r.signed then raw.toUInt8.toInt8.toInt64.toUInt64 else raw.toUInt8.toUInt64
+  | .u16 => if r.signed then raw.toUInt16.toInt16.toInt64.toUInt64 else raw.toUInt16.toUInt64
+  | .u32 => if r.signed then raw.toUInt32.toInt32.toInt64.toUInt64 else raw.toUInt32.toUInt64
+  | .u64 => raw
+
+private def decodeCarrier (r : IntRep) (raw : UInt64) : Int :=
+  let w := carrier r raw
+  if r.signed then w.toInt64.toInt else (w.toNat : Int)
 
 @[csimp] private theorem decode_eq_carrier : decode = decodeCarrier := by
   funext ⟨sign,width⟩ raw
   have bound := UInt64.toNat_lt raw
   cases sign <;> cases width <;>
-    simp [decode, decodeCarrier, lower, bits, IR.WordWidth.bits,
+    simp [decodeCarrier, carrier] <;>
+    simp [decode, lower, bits, IR.WordWidth.bits,
       Int8.toInt, Int16.toInt, Int32.toInt, Int64.toInt, BitVec.toInt] <;> omega
 
 end IntRep
@@ -82,30 +101,12 @@ structure IntDomain where
 
 namespace IntDomain
 
-def full (r : IntRep) : IntDomain := ⟨r,r.lower,r.upper⟩
+def full : IntRep → IntDomain := IntRep.shared fun r => ⟨r,r.lower,r.upper⟩
 def octet := full ⟨false,.u8⟩
 def word := full ⟨false,.u64⟩
 
-theorem decode_word (x : UInt64) : word.rep.decode x = (x.toNat : Int) := by
-  have lt := x.toNat_lt
-  change ((x.toNat : Int) - 0) % (2^64) + 0 = _
-  omega
-
-/-- Each representation has a single full domain. Reuse those bounds
-    across checks and evaluations. -/
-@[inline] private def atWidth (width : IR.WordWidth) (signed : Bool) : IntDomain :=
-  if signed then full ⟨true,width⟩ else full ⟨false,width⟩
-
-private def sharedFull (r : IntRep) : IntDomain :=
-  match r.width with
-  | .u8 => atWidth .u8 r.signed
-  | .u16 => atWidth .u16 r.signed
-  | .u32 => atWidth .u32 r.signed
-  | .u64 => atWidth .u64 r.signed
-
-@[csimp] private theorem full_eq_sharedFull : full = sharedFull := by
-  funext ⟨sign,width⟩
-  cases sign <;> cases width <;> rfl
+theorem decode_word (x : UInt64) : word.rep.decode x = (x.toNat : Int) :=
+  congrFun (congrFun IntRep.decode_eq_carrier word.rep) x
 
 def unrestricted (d : IntDomain) := d == full d.rep
 def contains (d : IntDomain) (n : Int) : Bool := d.lo ≤ n && n ≤ d.hi
@@ -185,37 +186,42 @@ private def encodeCarrier (x : Int) := x.toInt64.toUInt64
   simp [intWord]
   omega
 
+/-- Store the low bits of a result with the required sign or zero extension. -/
+@[simp] private abbrev canonical (r : IntRep) (w : UInt64) := intWord (r.decode w)
+
+@[csimp] private theorem canonical_eq_carrier : canonical = IntRep.carrier := by
+  funext r w
+  simp only [canonical, IntRep.decode_eq_carrier, IntRep.decodeCarrier, intWord_eq_carrier, encodeCarrier]
+  split
+  · simp
+  · rw [Int.toInt64, Int64.ofInt_eq_ofNat, ←UInt64.toInt64_ofNat']
+    simp
+
 def IntOp.eval (op : IntOp) (x y : UInt64) : Option UInt64 := do
   let a := op.src.decode x
   let b := op.src.decode y
   if (op.fn == .div || op.fn == .rem) && b == 0 then none
   if (op.fn matches .shiftL | .shiftR) && y.toNat ≥ op.src.bits then none
-  let shift := y.toNat % op.src.bits
+  let scale := fun () => IntegerBounds.pow2 (y.toNat % op.src.bits)
   let n : Int := match op.fn with
     | .set | .cast | .bits => a
     | .add | .wrapAdd => a + b
     | .sub | .wrapSub => a - b
     | .mul | .wrapMul => a * b
     | .div => a.tdiv b | .rem => a.tmod b | .neg => -a
-    | .shiftL | .shl => a * IntegerBounds.pow2 shift
-    | .shiftR | .shr => a / IntegerBounds.pow2 shift
+    | .shiftL | .shl => a * scale ()
+    | .shiftR | .shr => a / scale ()
     | .band => (x &&& y).toNat | .bor => (x ||| y).toNat | .xor => (x ^^^ y).toNat
     | .eq => if a == b then 1 else 0
     | .lt => if a < b then 1 else 0
     | .le => if a ≤ b then 1 else 0
   if op.fn.checked && !op.dst.contains n then none
-  return intWord (op.dst.rep.decode (intWord n))
+  return canonical op.dst.rep (intWord n)
 
-theorem IntRep.decode_i64 (w : UInt64) : (IntRep.mk true .u64).decode w = w.toBitVec.toInt := by
-  have lt := w.toNat_lt
-  rw [BitVec.toInt_eq_toNat_cond]
-  change ((w.toNat:Int) - -(2^63)) % (2^64) + -(2^63) =
-    if 2*w.toNat < 2^64 then (w.toNat:Int) else (w.toNat:Int)-2^64
-  split <;> omega
+theorem IntRep.decode_i64 (w : UInt64) : (IntRep.mk true .u64).decode w = w.toBitVec.toInt :=
+  congrFun (congrFun IntRep.decode_eq_carrier ⟨true,.u64⟩) w
 
-theorem IntRep.encode_decode64 (signed : Bool) (w : UInt64) : intWord ((IntRep.mk signed .u64).decode w) = w := by
-  apply UInt64.toNat_inj.mp
-  have lt := w.toNat_lt
-  cases signed <;> simp [intWord,IntRep.decode,IntRep.bits,IR.WordWidth.bits,IntRep.lower,IntegerBounds.lower] <;> omega
+theorem IntRep.encode_decode64 (signed : Bool) (w : UInt64) : intWord ((IntRep.mk signed .u64).decode w) = w :=
+  congrFun (congrFun canonical_eq_carrier ⟨signed,.u64⟩) w
 
 end Vive.Core
