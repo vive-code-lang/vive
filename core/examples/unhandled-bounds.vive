@@ -1,7 +1,7 @@
 # The failed store must select an error edge before releasing the buffer.
 proc main in buf ok - err -
-  alloc buf 0 else failed
-  store buf 9 11
+  owner.new buf 0 else failed
+  owner.store buf 9 11
   release buf
   return ok
 failed:

@@ -5,39 +5,39 @@ pub proc main in data side idx carrier observed result ok result:word err -
   set carrier 7
   set observed 0
   set result 0
-  alloc data 2 else failed
-  alloc side 2 else one
-  store data idx carrier else bad
-  store side idx 17 else bad
-  load observed data idx else bad
+  owner.new data 2 else failed
+  owner.new side 2 else one
+  owner.store data idx carrier else bad
+  owner.store side idx 17 else bad
+  owner.load observed data idx else bad
   add result result observed
   set observed 83
   set carrier 89
-  load observed data idx else bad
+  owner.load observed data idx else bad
   add result result observed
-  store data 1 23 else bad
+  owner.store data 1 23 else bad
   set idx 1
-  load observed data idx else bad
+  owner.load observed data idx else bad
   add result result observed
   call replace with data side -> replaced bad
 replaced:
-  load observed data idx else bad
+  owner.load observed data idx else bad
   add result result observed
   branch left right
 left:
-  store data 0 5 -> joined bad
+  owner.store data 0 5 -> joined bad
 right:
-  store data 0 13 -> joined bad
+  owner.store data 0 13 -> joined bad
 joined:
-  load observed data 0 else bad
+  owner.load observed data 0 else bad
   add result result observed
   copy data 0 side 0 1 else bad
-  load observed data 0 else bad
+  owner.load observed data 0 else bad
   add result result observed
   set idx 2
-  store data idx 99 -> bad rejected
+  owner.store data idx 99 -> bad rejected
 rejected:
-  load observed data idx -> bad kept
+  owner.load observed data idx -> bad kept
 kept:
   add result result observed
   release side

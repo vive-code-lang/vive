@@ -11,15 +11,15 @@ pub proc ordering_compact in data:owner result order_len index_len cursor index_
   set index_token 0
   set polarity 0
   set delta 0
-  load order_len data 0 else invalid
-  load index_len data 1 else invalid
+  owner.load order_len data 0 else invalid
+  owner.load index_len data 1 else invalid
   eq order_len 0 -> finish check_size
 check_size:
   le order_len index_len -> first finish
 first:
   add index_pos order_len 2
-  load order_token data cursor else invalid
-  load index_token data index_pos else invalid
+  owner.load order_token data cursor else invalid
+  owner.load index_token data index_pos else invalid
   xor polarity order_token index_token
   le polarity 1 -> next finish
 next:
@@ -28,8 +28,8 @@ next:
   sub order_len order_len 1
   eq order_len 0 -> success compare
 compare:
-  load order_token data cursor else invalid
-  load index_token data index_pos else invalid
+  owner.load order_token data cursor else invalid
+  owner.load index_token data index_pos else invalid
   xor delta order_token index_token
   eq delta polarity -> next finish
 success:

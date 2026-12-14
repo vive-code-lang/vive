@@ -15,7 +15,7 @@ deeper:
   sub n n 1
   parallel descend view n owner | idle -> done failed failed failed failed
 write:
-  load value owner 0 ?
+  owner.load value owner 0 ?
   bytes.write view 0 u16be value ?
 done: return ok
 failed: return err

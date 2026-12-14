@@ -1,36 +1,36 @@
 # Each stale index must take its checked error edge before the program can return 4.
 pub proc main in buf index value count ok count:word err -
-  alloc buf 2 else failed
+  owner.new buf 2 else failed
   set index 0
   set value 0
   set count 0
-  store buf index 2 else bad
-  load index buf index else bad
-  load value buf index else overwritten
+  owner.store buf index 2 else bad
+  owner.load index buf index else bad
+  owner.load value buf index else overwritten
   jump bad
 overwritten:
   add count count 1
   set index 0
-  store buf index 29 else bad
+  owner.store buf index 29 else bad
 advance:
-  load value buf index else end_of_buf
+  owner.load value buf index else end_of_buf
   add index index 1
   jump advance
 end_of_buf:
   add count count 1
   set index 1
-  store buf index 19 else bad
+  owner.store buf index 19 else bad
   release buf
-  alloc buf 1 else no_buf
-  load value buf index else replaced
+  owner.new buf 1 else no_buf
+  owner.load value buf index else replaced
   jump bad
 replaced:
   add count count 1
   set index 0
-  store buf index 31 else bad
+  owner.store buf index 31 else bad
   call replace with buf -> returned no_buf
 returned:
-  load value buf index else callee_replaced
+  owner.load value buf index else callee_replaced
   jump bad
 callee_replaced:
   add count count 1
@@ -49,7 +49,7 @@ end
 
 pub proc replace in buf:owner ok buf:owner err -
   release buf
-  alloc buf 0 else failed
+  owner.new buf 0 else failed
   return ok
 failed:
   return err

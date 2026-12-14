@@ -3,7 +3,7 @@ pub proc bump_saved in data:owner result scratch ok data:owner result:word err d
   save data 31
   save scratch 47
   set result 0
-  load result data 0 else failed
+  owner.load result data 0 else failed
   add result result 1
   return ok
 failed:

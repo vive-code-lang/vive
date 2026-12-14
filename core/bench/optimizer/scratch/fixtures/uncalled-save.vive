@@ -6,7 +6,7 @@ pub proc main in buf answer ok answer:word err -
 probe:
   eq answer 42 -> allocate failed
 allocate:
-  alloc buf 1 else failed
+  owner.new buf 1 else failed
   cleanup
   set answer 42
   return ok

@@ -1,6 +1,6 @@
 # The initial store establishes the dynamic index on every trip around the loop.
 pub proc main in buf index remaining total value ok total:word err -
-  alloc buf 4 else failed
+  owner.new buf 4 else failed
   branch first last
 first:
   set index 0
@@ -11,16 +11,16 @@ selected:
   set remaining 3
   set total 0
   set value 0
-  store buf index 11 else drop
+  owner.store buf index 11 else drop
 loop:
-  load value buf index else drop
+  owner.load value buf index else drop
   add total total value
   branch left right
 left:
-  store buf index 12 else drop
+  owner.store buf index 12 else drop
   jump next
 right:
-  store buf index 17 else drop
+  owner.store buf index 17 else drop
 next:
   sub remaining remaining 1
   eq remaining 0 -> done loop

@@ -18,14 +18,14 @@ from optimizer.scaling.run import ORDINARY, measure
 def generated(kind, n, work):
     lines = ["proc sweep in data:owner result i j tmp ok data:owner result:word err data:owner result:word",
              "  set result 0", "  set tmp 0", "  set i 0", "  set j 0",
-             "  load i data 0 else failed", "  load j data 1 else failed"]
+             "  owner.load i data 0 else failed", "  owner.load j data 1 else failed"]
     if kind == "unrelated":
         lines += ["  xor tmp tmp result"] * n
-        lines += ["  load result data i else failed", "  store data j tmp else failed"]
+        lines += ["  owner.load result data i else failed", "  owner.store data j tmp else failed"]
     else:
         for k in range(n):
-            lines += [f"  lt j i -> write{k} next{k}", f"write{k}:", "  load result data i else failed",
-                      "  store data j result else failed", f"next{k}:", "  add i i 1"]
+            lines += [f"  lt j i -> write{k} next{k}", f"write{k}:", "  owner.load result data i else failed",
+                      "  owner.store data j result else failed", f"next{k}:", "  add i i 1"]
     lines += ["  clear tmp", "  clear i", "  clear j", "  return ok", "failed:",
               "  clear tmp", "  clear i", "  clear j", "  return err", "end"]
     source = work / f"{kind}-{n}.vive"

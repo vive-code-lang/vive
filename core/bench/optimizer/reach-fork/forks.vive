@@ -21,7 +21,7 @@ end
 # The left failure fixes the join outcome. The right child must still release its scratch owner.
 pub proc active_right in data:owner result scratch ok data:owner result:word err data:owner result:word !{spawn}
   set result 11
-  alloc scratch 1 else denied
+  owner.new scratch 1 else denied
   fork wrapped_failed use_scratch with data -> peer done
 done:
   return ok
@@ -101,8 +101,8 @@ settle:
 end
 
 proc use_scratch in result:word scratch:owner ok result:word err result:word
-  store scratch 0 29 else drop
-  load result scratch 0 else drop
+  owner.store scratch 0 29 else drop
+  owner.load result scratch 0 else drop
   release scratch
   add result result 7
   return ok
@@ -112,8 +112,8 @@ drop:
 end
 
 proc write_data in data:owner result:word ok = err =
-  store data 0 41 else denied
-  load result data 0 else denied
+  owner.store data 0 41 else denied
+  owner.load result data 0 else denied
   return ok
 denied:
   return err

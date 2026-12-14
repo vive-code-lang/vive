@@ -1,6 +1,6 @@
 # A missing target leaves the buffer with its caller.
 pub proc main in buf tag sum ok sum:word err -
-  alloc buf 1 else unavailable
+  owner.new buf 1 else unavailable
   set tag 99
   dispatch tag in consume with buf -> done aborted invalid
 done:

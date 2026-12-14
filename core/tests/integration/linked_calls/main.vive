@@ -18,9 +18,9 @@ end
 
 pub proc bump in data:owner result ok data:owner result:word err data:owner result:word
   set result 0
-  load result data 0 else refused
+  owner.load result data 0 else refused
   call successor result else refused
-  store data 0 result else refused
+  owner.store data 0 result else refused
   return ok
 refused:
   return err

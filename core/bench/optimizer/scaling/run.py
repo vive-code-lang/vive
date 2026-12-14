@@ -150,10 +150,10 @@ def generate(kind, n, work):
     if exported:
         lines = ["proc sweep in slab:owner result ok slab:owner result:word err slab:owner result:word"]
     else:
-        lines = ["proc main in slab result ok result:word err -", f"  alloc slab {n + 1} else failed"]
+        lines = ["proc main in slab result ok result:word err -", f"  owner.new slab {n + 1} else failed"]
     lines.append("  set result 0")
     indices = [0] * n if kind == "same" else range(n)
-    lines.extend(f"  store slab {i} {i + 1} else discard" for i in indices)
+    lines.extend(f"  owner.store slab {i} {i + 1} else discard" for i in indices)
 
     if kind in ("join", "distinct-join"):
         for i in range(n - 1):
@@ -162,11 +162,11 @@ def generate(kind, n, work):
         for i in range(n):
             lines.append(f"arm{i}:")
             if kind == "distinct-join":
-                lines.append(f"  store slab {n + i} {i} else discard")
+                lines.append(f"  owner.store slab {n + i} {i} else discard")
             lines.extend([f"  add result result {i}", "  jump joined"])
         lines.append("joined:")
 
-    lines.append("  load result slab 0 else discard")
+    lines.append("  owner.load result slab 0 else discard")
     if not exported:
         lines.append("  release slab")
     lines.extend(["  return ok", "discard:"])

@@ -3,11 +3,11 @@ import std.channel
 pub proc main in packet buffer scratch @tx @rx ok packet:word scratch:word err packet:word scratch:word !{spawn}
   set packet 713
   set scratch 0
-  alloc buffer 1 else open_failed
+  owner.new buffer 1 else open_failed
   fork send receive with packet @tx -> collect joined_failed
 collect:
   set scratch 0
-  load scratch buffer 0 else joined_failed
+  owner.load scratch buffer 0 else joined_failed
   release buffer
   return ok
 joined_failed:
@@ -30,7 +30,7 @@ end
 
 proc receive in buffer:owner scratch:word @rx ok buffer:owner scratch:word err buffer:owner scratch:word
   channel.recv scratch else failed
-  store buffer 0 scratch else failed
+  owner.store buffer 0 scratch else failed
   channel.close-rx
   return ok
 failed:

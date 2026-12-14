@@ -6,7 +6,7 @@ pub proc probe in data:owner result ok data:owner result:word err data:owner res
 observed:
   tail poll
 read:
-  load result data 0 else done
+  owner.load result data 0 else done
 done:
   return ok
 end

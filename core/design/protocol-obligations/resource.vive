@@ -3,7 +3,7 @@ frame Resource handle:owner tag:word
   state ready handle tag
 
 pub proc acquire in %Resource.empty ok %Resource.pending err %Resource.empty
-  alloc handle 1 else refused
+  owner.new handle 1 else refused
   set tag 1
   return ok
 refused:

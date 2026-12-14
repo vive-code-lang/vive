@@ -9,19 +9,19 @@ pub proc transform_frame in data:owner result src dst request sl dl i value reas
   set value 0
   set reason 0
   set j 0
-  load request data 0 else failed
-  load sl data 1 else failed
-  load dl data 2 else failed
-  alloc src sl else failed
-  alloc dst dl else free_src
+  owner.load request data 0 else failed
+  owner.load sl data 1 else failed
+  owner.load dl data 2 else failed
+  owner.new src sl else failed
+  owner.new dst dl else free_src
   copy src 0 data 3 sl else drop
 loop:
   lt i request -> read finish
 read:
-  load value src i else src_short
+  owner.load value src i else src_short
   mul value value 3
   add value value 7
-  store dst i value else dst_short
+  owner.store dst i value else dst_short
   add i i 1
   jump loop
 src_short:
@@ -37,7 +37,7 @@ finish:
 fold:
   lt j i -> mix done
 mix:
-  load value dst j else drop
+  owner.load value dst j else drop
   mul result result 33
   xor result result value
   add j j 1

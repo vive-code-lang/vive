@@ -1,6 +1,6 @@
 pub proc main in a x b y ok - err - !{spawn}
-  alloc a 1 else failed
-  alloc b 1 else one
+  owner.new a 1 else failed
+  owner.new b 1 else one
   set x 0
   set y 1
   fork work work with a x -> good bad

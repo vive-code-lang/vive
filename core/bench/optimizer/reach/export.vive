@@ -6,7 +6,7 @@ pub proc constant in data:owner result ok data:owner result:word err data:owner 
   set result 7
   eq result 7 -> read peer
 read:
-  load result data 0 else empty
+  owner.load result data 0 else empty
   return ok
 empty:
   return err

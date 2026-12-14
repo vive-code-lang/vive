@@ -226,7 +226,7 @@ private def bodylessKeep (g : Checked) : Checked :=
 private def loopCall : IO Unit := do
   let source := "proc keep in table:owner other:owner ok = err =
   locals temp:owner
-  store table 0 1 else exchange
+  owner.store table 0 1 else exchange
   return ok
 exchange:
   move table temp
@@ -238,7 +238,7 @@ proc run in table:owner other:owner n:word out?:word ok = out err =
   locals i:word x:word
   set i 0
 head: call keep table other ?
-  load x table i ?
+  owner.load x table i ?
   add i i 1
   lt i n -> head done
 done: set out x

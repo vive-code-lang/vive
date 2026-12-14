@@ -11,7 +11,7 @@ next:
 observable:
   call poll with data result -> done failed
 read:
-  load result data 0 else done
+  owner.load result data 0 else done
 done:
   return ok
 failed:
@@ -24,7 +24,7 @@ pub proc seeded_cascade in data:owner result first second ok data:owner result:w
 end
 
 pub proc main in data result first second ok result:word err -
-  alloc data 1 else failed
+  owner.new data 1 else failed
   branch empty seeded
 empty:
   call cascade -> done discard

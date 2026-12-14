@@ -27,9 +27,9 @@ end
 proc receiver in received:word buffer @rx @txn:fresh ok received:word @txn:settled err received:word @txn:settled
   channel.recv received -> allocate close_failed
 allocate:
-  alloc buffer 1 -> store_command close_failed
+  owner.new buffer 1 -> store_command close_failed
 store_command:
-  store buffer 0 received -> release_used release_failed
+  owner.store buffer 0 received -> release_used release_failed
 release_used:
   release buffer -> close_received close_received
 release_failed:

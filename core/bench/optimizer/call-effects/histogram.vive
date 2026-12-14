@@ -2,12 +2,12 @@
 # owns only the histogram and its three argument slots. The link table and
 # cursor stay in the caller's frame on both returns.
 pub proc main in bins delta bucket old links cursor remaining digest before after ok digest:word err -
-  alloc bins 16 else denied
-  alloc links 256 else partial
+  owner.new bins 16 else denied
+  owner.new links 256 else partial
   set cursor 0
   set before 1
 fill:
-  store links cursor before else fill_failed
+  owner.store links cursor before else fill_failed
   add cursor cursor 1
   add before before 5
   and before before 255
@@ -53,12 +53,12 @@ end
 
 pub proc walk in bins:owner delta:word bucket:word old:word links:owner cursor:word remaining:word digest:word before:word after:word ok = err =
 loop:
-  load before links cursor else invalid
+  owner.load before links cursor else invalid
   and bucket before 15
   add delta before 1
   call bump with bins delta bucket old -> resumed invalid
 resumed:
-  load after links cursor else invalid
+  owner.load after links cursor else invalid
   mul digest digest 33
   xor digest digest delta
   add digest digest after
@@ -72,9 +72,9 @@ invalid:
 end
 
 pub proc bump in bins:owner delta:word bucket:word old:word ok = err =
-  load old bins bucket else invalid
+  owner.load old bins bucket else invalid
   add delta delta old
-  store bins bucket delta else invalid
+  owner.store bins bucket delta else invalid
   return ok
 invalid:
   return err

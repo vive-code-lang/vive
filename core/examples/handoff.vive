@@ -1,8 +1,8 @@
 # Each child owns one buffer. The join returns once both children have released it.
 pub proc main in packet scratch ok - err - !{spawn}
 entry:
-  alloc packet 4 else failed
-  alloc scratch 1 else drop_packet
+  owner.new packet 4 else failed
+  owner.new scratch 1 else drop_packet
   fork write_packet write_scratch with packet -> done failed
 done:
   return ok
@@ -13,7 +13,7 @@ failed:
 end
 
 proc write_packet in buffer:owner ok - err -
-  store buffer 2 41 else failed
+  owner.store buffer 2 41 else failed
   release buffer
   return ok
 failed:
@@ -22,7 +22,7 @@ failed:
 end
 
 proc write_scratch in buffer:owner ok - err -
-  store buffer 0 9 else failed
+  owner.store buffer 0 9 else failed
   release buffer
   return ok
 failed:

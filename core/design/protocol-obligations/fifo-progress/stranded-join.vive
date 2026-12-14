@@ -22,7 +22,7 @@ failed:
 end
 
 proc work in marker temporary ok marker:word err marker:word
-  alloc temporary 1 else denied
+  owner.new temporary 1 else denied
   release temporary
   set marker 23
   return ok

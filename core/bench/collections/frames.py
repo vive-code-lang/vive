@@ -20,7 +20,7 @@ pub frame Crate data:owner value:word secret:word
   state capacity value
 
 pub proc crate_init in %Crate.capacity ok %Crate err %Crate.capacity
-  alloc data value else refused
+  owner.new data value else refused
   set secret 42
   return ok
 refused:
@@ -45,15 +45,15 @@ end
 CLIENT = """\
 import crate (Crate, crate_init, crate_read, crate_drop)
 pub proc main in %Crate.empty spare answer ok answer:word err -
-  alloc spare 1 else spare_failed
-  store spare 0 73 else spare_only
+  owner.new spare 1 else spare_failed
+  owner.store spare 0 73 else spare_only
   set value 1
   call crate_init else refused
   call crate_read with %Crate else read_failed
   eq value 42 else read_failed
   call crate_drop -> dropped dropped
 dropped:
-  load answer spare 0 else spare_only
+  owner.load answer spare 0 else spare_only
   release spare
   return ok
 read_failed:
@@ -94,7 +94,7 @@ end
 
 pub proc wrapped in data:owner value %Scratch.empty ok data:owner value:word err data:owner value:word
   set value 0
-  load local data 0 else empty
+  owner.load local data 0 else empty
   add value local 1
   clear local
   return ok
@@ -260,7 +260,7 @@ def check_rejections(root, binaries):
         source.write_text(imports + IMPOSTOR +
                           "proc fake_read in %Crate ok = err =\n  return ok\nend\n"
                           "proc left in guard:word ok = err =\n  return ok\nend\n" +
-                          f"proc scribble in x:owner ok = err =\n{calls('store x 0 99')}\nend\n" +
+                          f"proc scribble in x:owner ok = err =\n{calls('owner.store x 0 99')}\nend\n" +
                           f"proc probe in {frame} ok {exports} err =\n{body}\nend\n")
         rejected(binaries / "vive", source, name, reason, subject)
     (root / "other.vive").write_text("pub frame Crate word:word\n")

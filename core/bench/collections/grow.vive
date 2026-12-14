@@ -1,19 +1,19 @@
 pub proc main in data value ok - err -
-  alloc data 0 else init_failed
+  owner.new data 0 else init_failed
   set value 0
-  grow data 4 else bad
-  load value data 3 else bad
+  owner.grow data 4 else bad
+  owner.load value data 3 else bad
   eq value 0 else bad
-  store data 3 81 else bad
-  grow data 2 else bad
-  grow data 10 else bad
-  load value data 3 else bad
+  owner.store data 3 81 else bad
+  owner.grow data 2 else bad
+  owner.grow data 10 else bad
+  owner.load value data 3 else bad
   eq value 81 else bad
-  load value data 9 else bad
+  owner.load value data 9 else bad
   eq value 0 else bad
-  grow data 18446744073709551615 -> bad intact
+  owner.grow data 18446744073709551615 -> bad intact
 intact:
-  load value data 3 else bad
+  owner.load value data 3 else bad
   eq value 81 else bad
   cleanup
   return ok

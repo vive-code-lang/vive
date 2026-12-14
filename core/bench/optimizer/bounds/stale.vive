@@ -9,7 +9,7 @@ large:
   set n 4
   set i 2
 init:
-  alloc buf n else no_buf
+  owner.new buf n else no_buf
   set score 0
   lt i n -> valid bad
 valid:
@@ -18,8 +18,8 @@ clobber:
   add i n 1
   add i i 18446744073709551615
 joined:
-  store buf i 5 else wrapped
-  load score buf i else bad
+  owner.store buf i 5 else wrapped
+  owner.load score buf i else bad
   jump widen
 wrapped:
   set score 7
@@ -28,7 +28,7 @@ widen:
   add n n 1
   lt i n -> reported bad
 reported:
-  load score buf i else actual_end
+  owner.load score buf i else actual_end
   jump bad
 actual_end:
   add score score 10

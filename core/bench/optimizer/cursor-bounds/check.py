@@ -87,7 +87,7 @@ def check_exports(backend, runtime, work):
 def check_guard(backend, runtime, work):
     # An unreachable library operation may be omitted from a word-buffer export.
     text = (HERE / "select-odd.vive").read_text()
-    store = "store work kept word else drop"
+    store = "owner.store work kept word else drop"
     guarded = work / "guarded.vive"
     guarded.write_text("import channel\n" + text.replace(store, store.replace("else drop", "else channel"))
                        .replace("drop:\n", "channel:\n  channel.peer-closed -> drop drop\ndrop:\n"))
@@ -98,8 +98,8 @@ def check_guard(backend, runtime, work):
     # A failing read still has an observable effect and cannot be elided.
     failing = work / "failing.vive"
     compact_text = (SUITE / "holdout/compact.vive").read_text()
-    failing.write_text("import channel\n" + compact_text.replace("load word data read else failed",
-                       "load word data read else channel").replace("failed:\n",
+    failing.write_text("import channel\n" + compact_text.replace("owner.load word data read else failed",
+                       "owner.load word data read else channel").replace("failed:\n",
                        "channel:\n  channel.peer-closed -> failed failed\nfailed:\n"))
     result = subprocess.run([backend, "export", failing, "compact", "vive_probe"], capture_output=True, text=True)
     assert result.returncode == 1 and "library operations (channel)" in result.stderr, result
@@ -134,7 +134,7 @@ def check_ranges(backend, runtime, work):
     # establish. The result exposes the first failing index and partial digest.
     variants = [
         ("changed_stop", "  jump loop", "  add stop stop 1\n  jump loop", [(1, 2, 9), (1, 3, 9, 11)]),
-        ("changed_cursor", "  add cursor cursor 1", "  load cursor data 2 else short", [(1, 2, 9), (1, 3, MASK, 7)]),
+        ("changed_cursor", "  add cursor cursor 1", "  owner.load cursor data 2 else short", [(1, 2, 9), (1, 3, MASK, 7)]),
         ("bypass", "loop:\n", "  eq cursor stop -> step loop\nloop:\n", [(2, 2, 9), (1, 1, 9)]),
     ]
     raw_count = len(directed)

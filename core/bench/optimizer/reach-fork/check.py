@@ -19,7 +19,7 @@ EXPORTED = {"both_ok": 11, "both_failed": 11, "active_left": 41, "active_right":
 DYNAMIC = ("unknown", "other_entry")
 MAIN = """import forks ({name})
 pub proc main in data result scratch ok result:word err result:word !{{spawn}}
-  alloc data 1 else early
+  owner.new data 1 else early
   call {name} -> completed failed
 completed:
   release data

@@ -70,9 +70,9 @@ end
 pub proc stored in val point:Point result?:word ok = result err =
   locals data:owner value:word
   field value point Point.value
-  alloc data 1 else refused
-  store data 0 value else release_failed
-  load result data 0 else release_failed
+  owner.new data 1 else refused
+  owner.store data 0 value else release_failed
+  owner.load result data 0 else release_failed
   release data
   return ok
 release_failed:

@@ -2,16 +2,16 @@
 # receipts so a backend that drops a close or reloads the old storage is visible.
 pub proc main in arena index first second ok index:word first:word second:word err -
 entry:
-  alloc arena 1 else failed
+  owner.new arena 1 else failed
   set index 0
   set first 0
   set second 0
-  store arena index 41 else drop_owner
-  load first arena index else drop_owner
+  owner.store arena index 41 else drop_owner
+  owner.load first arena index else drop_owner
   release arena
-  alloc arena 1 else drop_scalars
-  store arena index 99 else drop_owner
-  load second arena index else drop_owner
+  owner.new arena 1 else drop_scalars
+  owner.store arena index 99 else drop_owner
+  owner.load second arena index else drop_owner
   release arena
   return ok
 drop_owner:

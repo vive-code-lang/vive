@@ -6,18 +6,18 @@ pub proc mirror in data:owner result scratch limit i prev x ok data:owner result
   set i 1
   set prev 0
   set x 0
-  load limit data 0 else done_err
-  alloc scratch limit else done_err
+  owner.load limit data 0 else done_err
+  owner.new scratch limit else done_err
   lt i limit -> loop done
 loop:
-  load prev data i else drop
-  store scratch i result else drop
-  load x data i else drop
+  owner.load prev data i else drop
+  owner.store scratch i result else drop
+  owner.load x data i else drop
   add x x prev
   add x x result
-  store data i x else drop
-  store scratch i prev else drop
-  load x data i else drop
+  owner.store data i x else drop
+  owner.store scratch i prev else drop
+  owner.load x data i else drop
   mul result result 33
   xor result result x
   add i i 1

@@ -10,13 +10,13 @@ nonempty:
 empty:
   set length 0
 create:
-  alloc table 1 else refused
-  store table 0 23 else invalid
-  load answer table 0 else invalid
+  owner.new table 1 else refused
+  owner.store table 0 23 else invalid
+  owner.load answer table 0 else invalid
   save table length
   call replace with table length -> inspect refused
 inspect:
-  load answer table 0 -> found missing
+  owner.load answer table 0 -> found missing
 found:
   set tag 1
   jump done
@@ -36,7 +36,7 @@ pub proc replace in table:owner length:word ok = err length:word
   release table
   set length 4
   restore length table else refused
-  alloc table length else refused
+  owner.new table length else refused
   set length 19
   return ok
 refused:

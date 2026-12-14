@@ -4,7 +4,7 @@ pub proc masked(data:owner, result?:word) ok = result err = result
   set result 71
   call pause_raw result -> done done
 done:
-  load result data 0 else failed
+  owner.load result data 0 else failed
   return ok
 failed:
   return err

@@ -5,13 +5,13 @@ pub proc probe in data:owner result scratch ok data:owner result:word err data:o
   set result 0
   branch small large
 small:
-  alloc scratch 1 else failed
-  store scratch 0 77 -> read impossible
+  owner.new scratch 1 else failed
+  owner.store scratch 0 77 -> read impossible
 large:
-  alloc scratch 2 else failed
-  store scratch 0 77 -> read impossible
+  owner.new scratch 2 else failed
+  owner.store scratch 0 77 -> read impossible
 read:
-  load result scratch 0 else impossible
+  owner.load result scratch 0 else impossible
   release scratch
   return ok
 impossible:
@@ -29,7 +29,7 @@ done:
 end
 
 pub proc main in data result scratch ok result:word err -
-  alloc data 0 else denied
+  owner.new data 0 else denied
   call probe -> done bad
 done:
   release data

@@ -7,7 +7,7 @@ pub proc main in bank result other guard ok result:word guard:word err result:wo
 seed:
   save bank 73
 allocate:
-  alloc bank 1 else restore
+  owner.new bank 1 else restore
   release bank
 restore:
   restore result bank -> hit miss

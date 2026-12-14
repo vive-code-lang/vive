@@ -2,7 +2,7 @@
 # Each load in the walk supplies the address of the next load.
 pub proc main in table cursor digest index successor remaining ok cursor:word digest:word err -
 entry:
-  alloc table 4096 else failed
+  owner.new table 4096 else failed
   set index 0
   set successor 1
   set digest 0
@@ -15,7 +15,7 @@ seed_b:
   set cursor 197
   set remaining 4194303
 fill:
-  store table index successor else discard
+  owner.store table index successor else discard
   add index index 1
   add successor successor 5
   lt successor 4096 -> filled wrap
@@ -24,7 +24,7 @@ wrap:
 filled:
   lt index 4096 -> fill walk
 walk:
-  load cursor table cursor else discard
+  owner.load cursor table cursor else discard
   mul digest digest 33
   add digest digest cursor
   sub remaining remaining 1

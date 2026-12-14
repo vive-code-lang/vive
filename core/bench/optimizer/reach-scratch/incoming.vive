@@ -1,7 +1,7 @@
 pub import "probe.vive" (probe)
 
 pub proc main in data result scratch ok result:word err -
-  alloc data 0 else failed
+  owner.new data 0 else failed
   call maybe -> done discard
 done:
   release data

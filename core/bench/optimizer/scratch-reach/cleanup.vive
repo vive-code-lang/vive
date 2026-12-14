@@ -1,7 +1,7 @@
 import std.channel
 
 pub proc main in owner result ok result:word err -
-  alloc owner 1 else failed
+  owner.new owner 1 else failed
   save owner 57
   cleanup
   set result 19

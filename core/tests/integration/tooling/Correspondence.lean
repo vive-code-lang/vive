@@ -99,7 +99,7 @@ pub table decode u8
 pub map widen u8 u16be decode
 frame Scratch spare:vacant
 proc try_alloc in %Scratch.empty ok = err =
-  alloc spare 1 ?
+  owner.new spare 1 ?
   release spare
   return ok
 end

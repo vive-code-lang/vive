@@ -6,20 +6,20 @@ pub proc probe in data:owner result i after ok data:owner result:word err data:o
   set result 73
   set i 0
   set after 31
-  load i data 0 else failed
-  load result data i -> write write
+  owner.load i data 0 else failed
+  owner.load result data i -> write write
 write:
-  store data i 19 -> read read
+  owner.store data i 19 -> read read
 read:
-  load after data i -> combine combine
+  owner.load after data i -> combine combine
 combine:
   mul result result 101
   add result result after
-  load after data 0 else failed
+  owner.load after data 0 else failed
   add result result after
-  load after data 1 else failed
+  owner.load after data 1 else failed
   add result result after
-  store data 0 result else unreachable
+  owner.store data 0 result else unreachable
   call readback with data result -> done failed
 done:
   clear after
@@ -35,22 +35,22 @@ end
 
 # A distinct procedure observes whether the proven store actually executed.
 pub proc readback in data:owner result:word ok = err =
-  load result data 0 else failed
+  owner.load result data 0 else failed
   return ok
 failed:
   return err
 end
 
 pub proc main in data result i after ok result:word err -
-  alloc data 2 else denied
+  owner.new data 2 else denied
   branch first outside
 first:
-  store data 0 1 else drop
+  owner.store data 0 1 else drop
   jump ready
 outside:
-  store data 0 3 else drop
+  owner.store data 0 3 else drop
 ready:
-  store data 1 7 else drop
+  owner.store data 1 7 else drop
   call probe -> done error
 done:
   release data

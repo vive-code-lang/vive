@@ -14,7 +14,7 @@ other:
   eq command 2 -> crash read
 read:
   slots.take state 0 item ?
-  load saved item 0 else invalid_item
+  owner.load saved item 0 else invalid_item
   slots.put state 0 item else occupied_read
   set result saved
   return ok
@@ -28,9 +28,9 @@ end
 
 pub proc increment in data:owner result?:word ok = result err = result
   set result 0
-  load result data 0 else empty
+  owner.load result data 0 else empty
   add result result 1
-  store data 0 result else empty
+  owner.store data 0 result else empty
   return ok
 empty:
   return err

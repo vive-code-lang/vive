@@ -146,7 +146,7 @@ def exceptional(backend, runtime, root):
     # inside the guarded body. Its first store must survive the fault.
     source = (HERE / "transform.vive").read_text()
     residual = root / "residual.vive"
-    residual.write_text(source.replace("  add copied copied 1", "  load last src request else src_short\n  add copied copied 1"))
+    residual.write_text(source.replace("  add copied copied 1", "  owner.load last src request else src_short\n  add copied copied 1"))
     lib = build(root / "residual", "vive", backend, runtime, residual)
     def after_store(dst, src, n):
         last = 0
@@ -270,7 +270,7 @@ def owned_prefix(backend, runtime, root):
         "replace:\n  set phase 1\n{replace}\n  set i 0\n  jump loop\noutput:\n"))
     refresh_inputs = [(n, 2, 2, 5, 9) for n in (0, 1, 2)]
     variants = [
-        ("refresh", "  release dst\n  alloc dst 1 else free_src", refresh_inputs,
+        ("refresh", "  release dst\n  owner.new dst 1 else free_src", refresh_inputs,
          [frame_result((n, 2, 1, 5, 9)) for n in (0, 1, 2)]),
         # First pass maps 5 to 22. After swapping equal-sized owners the
         # second pass reads 22 and writes 73. Stale addresses give 1810.
@@ -291,7 +291,7 @@ def owned_prefix(backend, runtime, root):
     forked = root / "forked.vive"
     forked.write_text(source.read_text().replace("loop:\n", "  fork edit_words advance_request with data result src dst -> loop drop\nloop:\n", 1) + """
 proc edit_words in data:owner result:word src:owner dst:owner ok = err =
-  store src 0 17 else failed
+  owner.store src 0 17 else failed
   return ok
 failed:
   return err

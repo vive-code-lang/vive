@@ -1,7 +1,7 @@
 import std.channel
 
 pub proc main in data result scratch ok result:word err -
-  alloc data 1 else failed
+  owner.new data 1 else failed
   call before_save -> done discard
 done:
   release data

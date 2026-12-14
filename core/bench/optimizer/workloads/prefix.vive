@@ -6,20 +6,20 @@ pub proc prefix_digest in data:owner result count i x prefix ok data:owner resul
   set i 0
   set x 0
   set prefix 0
-  load count data 0 else invalid
+  owner.load count data 0 else invalid
   eq count 0 -> finish begin
 begin:
   set i 1
 forward:
-  load x data i else invalid
+  owner.load x data i else invalid
   add prefix prefix x
-  store data i prefix else invalid
+  owner.store data i prefix else invalid
   eq i count -> reverse next
 next:
   add i i 1
   jump forward
 reverse:
-  load x data i else invalid
+  owner.load x data i else invalid
   mul result result 33
   xor result result x
   sub i i 1

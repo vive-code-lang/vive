@@ -1,8 +1,8 @@
 # Transform two independent owners. A failure returns the prefix that was
 # written, the first failing instruction, and the last computed word.
 pub proc main in dst src request copied reason last ok copied:word reason:word last:word err -
-  alloc dst 2 else failed
-  alloc src 3 else no_src
+  owner.new dst 2 else failed
+  owner.new src 3 else no_src
   set request 3
   call transform with dst src request copied reason last -> finish finish
 finish:
@@ -23,10 +23,10 @@ pub proc transform in dst:owner src:owner request:word copied reason last ok dst
 loop:
   lt copied request -> read done
 read:
-  load last src copied else src_short
+  owner.load last src copied else src_short
   mul last last 3
   add last last 7
-  store dst copied last else dst_short
+  owner.store dst copied last else dst_short
   add copied copied 1
   jump loop
 src_short:

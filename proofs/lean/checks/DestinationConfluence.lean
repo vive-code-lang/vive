@@ -67,13 +67,13 @@ run_cmd
 private def retry (first : Nat) := s!"pub proc main in out ok out:word err out:word
   locals buf:owner
   set out 7
-  alloc buf {first} else done
+  owner.new buf {first} else done
   release buf
-  alloc buf 1 else retry
+  owner.new buf 1 else retry
   release buf
   jump done
 retry:
-  alloc buf 2 else spin
+  owner.new buf 2 else spin
   release buf
 done:
   return ok

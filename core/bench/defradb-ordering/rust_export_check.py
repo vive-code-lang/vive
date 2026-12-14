@@ -18,7 +18,7 @@ begin:
 inner:
   lt j count -> read next
 read:
-  load result data j else invalid
+  owner.load result data j else invalid
   add result result i
   add j j 1
   jump inner
@@ -77,8 +77,8 @@ fn main() {
                         str(root / "main.rs"), "-o", str(root / "run")], check=True)
         subprocess.run([str(root / "run")], check=True)
         # A valid Core owner mutation must fail the read-only target admission.
-        source.write_text(SOURCE.replace("  load result data j else invalid",
-                                         "  store data j result else invalid"))
+        source.write_text(SOURCE.replace("  owner.load result data j else invalid",
+                                         "  owner.store data j result else invalid"))
         mutation = render(source)
         assert mutation.returncode != 0
         assert "shared word slice" in mutation.stderr, mutation.stdout + mutation.stderr

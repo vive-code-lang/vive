@@ -4,10 +4,10 @@ pub proc saved_digest in data:owner result count index item ok data:owner result
   set count 0
   set index 1
   set item 0
-  load count data 0 else failed
+  owner.load count data 0 else failed
   eq count 0 -> done loop
 loop:
-  load item data index else failed
+  owner.load item data index else failed
   save data item
   restore item data -> fold failed
 fold:
