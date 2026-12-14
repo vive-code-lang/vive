@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.vector as v
+import std.vector_splice as s
+
+places xs:v.Vector<owner> drain:v.Drain<owner> splice:s.VectorSplice<owner>
+
+pub fn create(n:word) -> xs => v.init(n)?
+pub fn offer(edit xs, at:word, take item:owner) ! item
+  v.insert(edit xs,at,move item)?
+pub fn first_only(edit xs, at:word, take item:owner) ! item
+  v.insert(edit xs,0,move item)?
+pub fn collapse(edit xs)
+  v.dedup(edit xs)?
+pub fn extra(edit xs, other:word)
+  v.dedup(edit xs)?
+pub fn ignore(edit xs, n:word)
+  invoke v.reserve(xs,n) either
+pub fn tail(edit xs, at:word) -> ys:v.Vector<owner> => v.split_off(edit xs,at)?
+pub fn split(take xs, first stop:word) -> drain ! xs => v.drain(move xs,first,stop)?
+pub fn restore(take drain) -> xs ! drain => v.drain_finish_empty(move drain)?
+pub fn stage(take xs, first stop:word, take ys:v.Vector<owner>) -> splice ! xs, ys
+  return s.vector_splice(move xs,first,stop,move ys)?
+pub fn reversed(take xs, first stop:word, take ys:v.Vector<owner>) -> splice ! xs, ys
+  return s.vector_splice(move xs,stop,first,move ys)?
+
+static for typ kind in [(v.IntoIter, into), (v.Drain, drain)]
+  pub fn {kind}_view(src:&typ<owner>) -> items:owner[] => v.{kind}_slice(src)?
+  pub fn {kind}_last(edit src:typ<owner>) -> item:owner => v.{kind}_next_back(edit src)?

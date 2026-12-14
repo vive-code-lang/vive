@@ -475,7 +475,8 @@ An entry can have different verdicts for [source meaning](#what-does-the-source-
 [execution](#what-survives-execution), [emitted C](#which-parts-of-the-emitted-c-does-the-reader-check)
 and [native optimization](#what-does-the-native-plan-preserve).
 
-For a concrete [caller importing a deque](../std/owned-collections.md#check-a-deque-caller),
+For a caller importing a [deque](../std/owned-collections.md#check-a-deque-caller) or a
+[vector](../std/owned-vector.md#check-an-imported-vector-operation),
 query the caller's entry. Its `librarySemantics` proof checks the selected
 operation and the way the caller returns its result.
 

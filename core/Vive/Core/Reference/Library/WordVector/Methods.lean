@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Projection
+import Vive.Core.Reference.Library.Adapter.Forward
 import Vive.Core.Reference.Library.WordVector.Read.Reader
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Remove
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Endpoints
@@ -21,16 +22,18 @@ import Vive.Core.Reference.Library.WordVector.Capacity.Reader
     models, with exact preflight and storage outcomes. -/
 namespace Vive.Core.Reference.Library.WordVector.Methods
 open Adapter Adapter.Raw
+
 variable [DecidableEq Instr]
 
 private def model (spec success refusal frame unit : String) : Meaning :=
   ⟨"Vive.Core.Reference.Library.WordVector."++spec,"A word buffer with length ≤ capacity < 2^64",
     success,refusal,frame,unit⟩
-def init :=
+def initAt (capacityFirst : Bool) : Raw.Contract :=
   project ⟨"Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.spec",
     "Any requested capacity","Creates an empty vector with the requested capacity",
     "Refuses denied allocation, with no owner published","Preserves the capacity argument and tracks the allocation request","constant"⟩
-    (packed [none,some 0] 1) WordVector.Capacity.Init.Request.spec WordVector.Capacity.Init.cases_
+    (packed (if capacityFirst then [some 0,none] else [none,some 0]) 1)
+    WordVector.Capacity.Init.Request.spec WordVector.Capacity.Init.cases_
 def read (q : WordVector.Read.Query) (result : String) :=
   project (model "Read.Query.call" result "Always succeeds" "Preserves all inputs and memory" "constant") (scalar 1 true)
     q.call (fun p => WordVector.Read.cases_ p q)
@@ -49,16 +52,21 @@ def swap := rule "Collection.Dense.Edit.Request.swap" dense
   "exchanges the indexed residents, including a swap with itself"
   "an index outside the live sequence leaves every resident in place" held "constant"
   Collection.Dense.Edit.Request.swap Collection.Dense.Edit.swap?
+omit [DecidableEq Instr] in
+private theorem removeWidth (ordered : Bool) : Forward.Width (fun r : Collection.Dense.Edit.Request => r.remove ordered) 3 := by
+  intro r
+  by_cases h : r.i < r.n <;> simp only [Collection.Dense.Edit.Request.remove,h,↓reduceDIte] <;> exact ⟨rfl,rfl⟩
+
 def remove (ordered : Bool) :=
   let bad := "an invalid index leaves every resident in place and the result vacant"
   if ordered then
-    rule "Collection.Dense.Edit.Request.remove true" dense
+    Raw.Contract.forwardWidth (rule "Collection.Dense.Edit.Request.remove true" dense
       "transfers the indexed resident and keeps the order of every other resident" bad held "suffix length"
-      (fun r : Collection.Dense.Edit.Request => r.remove true) Collection.Dense.Edit.remove?
+      (fun r : Collection.Dense.Edit.Request => r.remove true) Collection.Dense.Edit.remove?) 3 (removeWidth true)
   else
-    rule "Collection.Dense.Edit.Request.remove false" dense
+    Raw.Contract.forwardWidth (rule "Collection.Dense.Edit.Request.remove false" dense
       "transfers the indexed resident and fills its position with the last one" bad held "constant"
-      (fun r : Collection.Dense.Edit.Request => r.remove false) Collection.Dense.Edit.swapRemove?
+      (fun r : Collection.Dense.Edit.Request => r.remove false) Collection.Dense.Edit.swapRemove?) 3 (removeWidth false)
 def append :=
   project (model "Transfer.Request.spec" "Appends the donor's items in order, leaving the donor empty"
     "Refuses size overflow or denied growth, retaining both owners"
@@ -70,24 +78,44 @@ def splitOff :=
     "Retains the source capacity and cut, accounting for any new allocation" "suffix length")
     (packed [some 0,some 1,none] 2) (WordVector.Transfer.Request.spec (q:=.splitOff)) (fun p => WordVector.Transfer.cases_ p .splitOff)
 def fill (wordCopy : Bool) :=
-  rule "BufferRepeat.Overwrite.Request.spec"
+  Raw.Contract.forwardWidth (rule "BufferRepeat.Overwrite.Request.spec"
     "a vector with length ≤ capacity < 2^64, a word index and count, and a seed the checker allows copying and forgetting"
     "repeats the seed over the range, retaining any surrounding residents"
     "a gap or mathematical end past capacity leaves the vector and memory intact"
     "retains capacity and seed, accounting for any suffix trimmed before growth" "residents filled"
-    (BufferRepeat.Overwrite.Request.spec (w:=wordCopy)) (BufferRepeat.Overwrite.read? wordCopy)
+    (BufferRepeat.Overwrite.Request.spec (w:=wordCopy)) (BufferRepeat.Overwrite.read? wordCopy)) 4
+    (fun _ => ⟨rfl,rfl⟩)
 def extendTo (wordCopy : Bool) :=
-  rule "Vive.Core.Reference.Library.BufferRepeat.Fill.Request.spec" "A vector with length ≤ capacity < 2^64, a target length and a copyable seed"
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.BufferRepeat.Fill.Request.spec" "A vector with length ≤ capacity < 2^64, a target length and a copyable seed"
     "Appends copies up to the target, retaining a longer prefix unchanged"
     "Refuses a target above capacity without changing the vector"
     "Preserves the original residents, capacity, seed and memory" "number of appended residents"
-    (BufferRepeat.Fill.Request.spec (wordCopy:=wordCopy)) (BufferRepeat.Fill.read? wordCopy)
+    (BufferRepeat.Fill.Request.spec (wordCopy:=wordCopy)) (BufferRepeat.Fill.read? wordCopy)) 3 (by
+      intro r
+      change (BufferRepeat.Fill.Request.spec r).args.size = 3 ∧ (BufferRepeat.Fill.Request.spec r).out.size = 3
+      unfold BufferRepeat.Fill.Request.spec
+      split <;> exact ⟨rfl,rfl⟩)
 def trim :=
-  rule "Vive.Core.Reference.Library.Compaction.Truncate.Request.spec"
+  Raw.Contract.forward (rule "Vive.Core.Reference.Library.Compaction.Truncate.Request.spec"
     "A buffer of disposable residents and a requested prefix length"
     "Retains the prefix and releases the excess in order from front to back" "Always succeeds"
     "Retains capacity and the length input" "removed residents"
-    Library.Compaction.Truncate.Request.spec Library.Compaction.Truncate.certify?
+    Library.Compaction.Truncate.Request.spec Library.Compaction.Truncate.certify?) {width:=2,total:=true} (fun _ => rfl)
+private def arguments (indexed : Bool) : Forward :=
+  if indexed then {width:=3,copies:=[1]} else {width:=2}
+
+omit [DecidableEq Instr] in
+private theorem reservedFit (b : Bool) (r : Collection.Dense.Insert.Request) :
+    (arguments b).fits (Collection.Dense.Insert.spec b r) := by
+  cases b <;> simp only [Collection.Dense.Insert.spec,↓reduceIte,Bool.false_eq_true] <;> split <;> rfl
+
+omit [DecidableEq Instr] in
+private theorem ordinaryFit (b : Bool) (r : Collection.Dense.Insert.Request) :
+    (arguments b).fits (Collection.Dense.Insert.ordinary b r) := by
+  cases b <;> simp only [Collection.Dense.Insert.ordinary,↓reduceIte,Bool.false_eq_true]
+  all_goals repeat' split
+  all_goals rfl
+
 def offer (indexed reserved : Bool) :=
   let input := "A vector with length ≤ capacity < 2^64 and an offered item"
   let success := if indexed then "Inserts the offer at the given boundary and shifts the suffix right"
@@ -97,69 +125,92 @@ def offer (indexed reserved : Bool) :=
   if reserved then
     rule "Vive.Core.Reference.Library.Collection.Dense.Insert.spec" input success
       (invalid ++ "Refuses a full vector") (frame ++ "Capacity and memory stay unchanged.") "shifted residents"
-      (Library.Collection.Dense.Insert.spec indexed) (Library.Collection.Dense.Insert.reserved? indexed)
+      (Library.Collection.Dense.Insert.spec indexed)
+      ((arguments indexed).inspect? (reservedFit indexed) (Library.Collection.Dense.Insert.reserved? indexed))
   else
     rule "Vive.Core.Reference.Library.Collection.Dense.Insert.ordinary" input success
       (invalid ++ "Refuses unrepresentable growth or denied allocation")
       (frame ++ "Tracks capacity and memory across geometric growth.") "shifted residents"
-      (Library.Collection.Dense.Insert.ordinary indexed) (Library.Collection.Dense.Insert.ordinary? indexed)
+      (Library.Collection.Dense.Insert.ordinary indexed)
+      ((arguments indexed).inspect? (ordinaryFit indexed) (Library.Collection.Dense.Insert.ordinary? indexed))
 open Library.Collection.Dense.Batch in
 def extend :=
-  rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.extend"
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.extend"
     "A valid vector and a slice of copyable elements with length below 2^64"
     "Appends the slice in order after the ordinary reserve for its length"
     "A length overflow or allocation denial keeps the vector"
-    "Preserves the source and accounts for the capacity request" "constant" Request.extend extend?
+    "Preserves the source and accounts for the capacity request" "constant" Request.extend extend?) 2
+    (fun _ => ⟨rfl,rfl⟩)
 open Library.Collection.Dense.Batch in
 def pushSlice :=
-  rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.pushSlice"
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.pushSlice"
     "A valid outer vector and a slice of copyable elements with length below 2^64"
     "Appends an independent row with capacity equal to the slice length"
     "Either refusal keeps the earlier rows. If outer growth refuses, releases the fresh row"
-    "Preserves the source and accounts for both requests and cleanup" "constant" Request.pushSlice pushSlice?
+    "Preserves the source and accounts for both requests and cleanup" "constant" Request.pushSlice pushSlice?) 2
+    (by
+      intro r
+      change (Request.pushSlice r).args.size = 2 ∧ (Request.pushSlice r).out.size = 2
+      unfold Request.pushSlice Request.insertRow
+      repeat' split
+      all_goals exact ⟨rfl,rfl⟩)
 open Library.Collection.Dense.Batch in
 def assign :=
-  rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.assign"
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.assign"
     "A valid vector and a slice of copyable, forgettable elements with length below 2^64"
     "Replaces all residents with the slice. Equal lengths select an in-place copy"
     "A denied exact capacity request retains the vector"
-    "Preserves the source and accounts for any capacity increase and clear" "cleared residents" Request.assign assign?
+    "Preserves the source and accounts for any capacity increase and clear" "cleared residents" Request.assign assign?) 2
+    (by
+      intro r
+      change (Request.assign r).args.size = 2 ∧ (Request.assign r).out.size = 2
+      unfold Request.assign
+      repeat' split
+      all_goals exact ⟨rfl,rfl⟩)
 open Library.Collection.Dense.Batch in
 def write :=
-  rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Window.spec"
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Window.spec"
     "A valid vector, an index and a slice of copyable, forgettable elements with length below 2^64"
     "Writes the slice at the index, preserving the prefix and any surviving suffix"
     "A gap, length overflow or insufficient capacity leaves the vector intact"
     "Preserves the source and capacity. Releases the replaced suffix on extension"
-    "discarded residents" Window.spec write?
+    "discarded residents" Window.spec write?) 3
+    (fun _ => ⟨rfl,rfl⟩)
 def clear :=
-  rule "Vive.Core.Reference.Library.Compaction.Truncate.clear"
+  Raw.Contract.forward (rule "Vive.Core.Reference.Library.Compaction.Truncate.clear"
     "A buffer of disposable residents"
     "Releases every item from front to back" "Always succeeds"
     "Returns the empty buffer at its original capacity" "removed residents"
-    Library.Compaction.Truncate.clear Library.Compaction.Truncate.clear?
+    Library.Compaction.Truncate.clear Library.Compaction.Truncate.clear?) {width:=1,total:=true} (fun _ => rfl)
 private def seeded := "A vector with length ≤ capacity < 2^64, a target length and a copyable seed"
 private def refusal := "Refuses a denied growth before changing any resident or the capacity"
 private def retained := "Preserves the prefix, spare capacity and seed. Accounts for allocations and releases."
 def grow (w : Bool) :=
-  rule "Vive.Core.Reference.Library.BufferRepeat.Resize.grow" seeded
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.BufferRepeat.Resize.grow" seeded
     "Requests exact growth and fills the missing suffix with copies. A longer vector stays unchanged."
-    refusal retained "added residents" (BufferRepeat.Resize.grow (w:=w) true) (BufferRepeat.Resize.grow? w)
+    refusal retained "added residents" (BufferRepeat.Resize.grow (w:=w) true) (BufferRepeat.Resize.grow? w)) 3
+    (fun _ => ⟨rfl,rfl⟩)
 def resize (w exactGrowth : Bool) :=
   let policy := if exactGrowth then "exact" else "geometric"
-  rule "Vive.Core.Reference.Library.BufferRepeat.Resize.resize" seeded
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.BufferRepeat.Resize.resize" seeded
     ("Releases the excess suffix in order, or requests " ++ policy ++ " growth before filling with copies")
     refusal retained "added or removed residents"
-    (BufferRepeat.Resize.resize (w:=w) exactGrowth) (BufferRepeat.Resize.resize? w exactGrowth)
+    (BufferRepeat.Resize.resize (w:=w) exactGrowth) (BufferRepeat.Resize.resize? w exactGrowth)) 3
+    (by
+      intro r
+      change (BufferRepeat.Resize.resize exactGrowth r).args.size = 3 ∧
+        (BufferRepeat.Resize.resize exactGrowth r).out.size = 3
+      unfold BufferRepeat.Resize.resize
+      split <;> exact ⟨rfl,rfl⟩)
 def dedup :=
   project (model "Dedup.spec" "Removes consecutive duplicates (List.eraseReps)" "Always succeeds"
     "Retains the vector capacity and memory" "input length") (scalar 1) WordVector.Dedup.spec WordVector.Dedup.cases_
 def dedupOwners :=
-  rule "Vive.Core.Reference.Library.VectorDedup.Owners.spec"
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.VectorDedup.Owners.spec"
     "An owner vector with representable vector and payload lengths"
     "Keeps the first allocation of each consecutive run of equal word sequences"
     "Always succeeds" "Retains vector capacity and releases later duplicates in input order"
-    "input residents plus payload words" VectorDedup.Owners.spec VectorDedup.Owners.read?
+    "input residents plus payload words" VectorDedup.Owners.spec VectorDedup.Owners.read?) 1 (fun _ => ⟨rfl,rfl⟩)
 private def unchanged := "Preserves capacity and memory, including the release history"
 def popIf :=
   rule "Vive.Core.Reference.Library.VectorPop.start" "A vector of arbitrary residents"
@@ -174,7 +225,7 @@ def popRemove :=
     "Returns the prefix. The caller retains the removed resident."
     "Always succeeds" unchanged "constant" VectorPop.remove VectorPop.remove?
 def get : Registry
-  | "vector_init",[.word] => some init
+  | "vector_init",[.word] => some (initAt false)
   | "vector_split_off",[.word] => some splitOff
   | "vector_len",[.word] => some (read .len "Returns the live item count")
   | "vector_capacity",[.word] => some (read .capacity "Returns the allocation capacity")

@@ -414,13 +414,13 @@ def check():
     assert view["status"] == "proved" and view["counts"]["workers"] == 2, view
 
     groups = (package_entries, stranded_join, transaction_service, scoped_frames, joined_workers,
-              isolation, library_protocols, owned_collections, provider_clients, foreign_trust,
+              isolation, library_protocols, owned_collections, vector_callers, provider_clients, foreign_trust,
               forward_inputs, deque_trials, reexported_coverage)
     with ThreadPoolExecutor() as pool:
         jobs = [pool.submit(group) for group in groups]
         for job in jobs:
             job.result()
-    print("Deque call trials, loan origins, transaction state, per-entry proofs and foreign trust passed")
+    print("Vector and deque callers, loan origins, transaction state, per-entry proofs and foreign trust passed")
 
 
 def deque_trials():
@@ -598,6 +598,18 @@ def package_entries():
     game = package_proofs("benchmarks-game", "n_body_main")
     assert game["sourceContract"]["status"] == "proved", game["sourceContract"]
     assert game["providerABI"]["status"] == "conditional", game["providerABI"]
+
+
+def vector_callers():
+    rows = query("coverage", "tests/integration/tooling/vector.vive")["exports"]
+    proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
+    for name, method in (("create", "init"), ("offer", "insert"), ("collapse", "dedup"),
+                         ("tail", "split_off"), ("split", "drain"), ("restore", "drain_finish_empty"),
+                         ("stage", "splice"), ("into_view", "into_slice"), ("drain_view", "drain_slice"),
+                         ("into_last", "into_next_back"), ("drain_last", "drain_next_back")):
+        assert proofs[name]["status"] == "proved" and proofs[name]["operation"] == "vector." + method, name
+    for name in ("first_only", "ignore", "extra", "reversed"):
+        assert proofs[name] is None, name
 
 
 def owned_collections():

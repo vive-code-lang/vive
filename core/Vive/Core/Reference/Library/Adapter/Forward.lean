@@ -1,65 +1,100 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Contract
 import Vive.Core.Reference.Library.Adapter.Visit
 
-/-! A worker with a fixed physical arity can be called from a differently
-    named procedure. Keep its input and output slots symbolic and require
-    the caller to propagate both exits and the complete final memory. -/
+/-! Forward an existing worker contract through the caller's actual
+    instructions. Stable scalar inputs may pass through fresh snapshots.
+    Other fields can be arbitrary residents, loans or vacant slots. -/
 namespace Vive.Core.Reference.Library.Adapter
+
+structure Forward where
+  width : Nat
+  copies : List Nat := []
+  total : Bool := false
+
 namespace Forward
-abbrev Width (f : I → Call) (n : Nat) :=
-  ∀ x, (f x).args.size = n ∧ (f x).out.size = n
+abbrev Width (f : I → Call) (n : Nat) := ∀ x, (f x).args.size = n ∧ (f x).out.size = n
 
-private def frame (offset n : Nat) : Template Unit Unit :=
-  Array.ofFn fun (i : Fin n) => .saved (offset+i.val)
+private def world (c : Call) : Env Nat Empty where
+  scalar i := match c.args[i]! with | some (.word w) => w | _ => 0
+  object v := nomatch v
+  policy := c.policy
+  memory state := if state = 0 then c.initial else c.final
+  units := c.units
+  saved := c.args ++ c.out
 
-private def world (c : Call) : Env Unit Unit :=
-  { scalar _ := 0, object _ := .word 0, saved := c.args ++ c.out,
-    policy := c.policy, memory m := if m=0 then c.initial else c.final, units := c.units }
+private def slots (l : Forward) (offset : Nat) : Template Nat Empty :=
+  Array.ofFn fun (i : Fin l.width) => if i.val ∈ l.copies then .word (.ref i.val) else .saved (offset+i.val)
 
-private theorem initial (c : Call) : (world c).slots (frame 0 c.args.size) = c.args := by
-  apply Array.ext (by simp [Env.slots,frame])
-  intro i _ h
-  simp only [Env.slots,frame,Array.getElem_map,Array.getElem_ofFn,Env.value,world,Nat.zero_add]
-  rw [getElem!_pos (c.args ++ c.out) i (by simp;omega),Array.getElem_append_left h]
+private def pattern (l : Forward) (hit : Bool) : Pattern Nat Empty :=
+  ⟨l.slots 0,l.total || hit,l.slots l.width,1⟩
 
-private theorem final (c : Call) : (world c).slots (frame c.args.size c.out.size) = c.out := by
-  apply Array.ext (by simp [Env.slots,frame])
-  intro i _ h
-  simp only [Env.slots,frame,Array.getElem_map,Array.getElem_ofFn,Env.value,world]
-  rw [getElem!_pos (c.args ++ c.out) (c.args.size+i) (by simp;omega),
-    Array.getElem_append_right (by omega : c.args.size ≤ c.args.size+i)]
-  congr 1;omega
+def fits (l : Forward) (c : Call) := (l.pattern c.ok).eval (world c) = c
 
 variable {I K : Type} {spec : I → Call}
-private def paths (p : Checked) (size : Width spec n) (all : List K) (covers : ∀ k, k ∈ all)
-    (pick : I → K) (exit : K → Bool) (agrees : ∀ x, exit (pick x) = (spec x).ok) :
-    Cases spec K Unit Unit p where
+
+private def paths (p : Checked) (l : Forward) (all : List K) (covers : ∀ k, k ∈ all)
+    (pick : I → K) (exit : K → Bool)
+    (agrees : ∀ x, (l.pattern (exit (pick x))).eval (world (spec x)) = spec x) :
+    Cases spec K Nat Empty p where
   all := all
   covers := covers
   classify := pick
   world _ x := world (spec x.val)
-  pattern k := ⟨frame 0 n,exit k,frame n n,1⟩
-  meaning b x := by
-    obtain ⟨args,out⟩ := size x.val
-    have a := initial (spec x.val)
-    have z := final (spec x.val)
-    rw [args] at a
-    rw [args,out] at z
-    simp only [Pattern.eval,a,z,←x.property,agrees]
-    rfl
+  pattern k := l.pattern (exit k)
+  meaning k x := by rcases x with ⟨r,h⟩;subst k;exact agrees r
   reader _ := {}
 
-def read? (n : Nat) (size : Width spec n)
+def inspect? (l : Forward) (fits_ : ∀ r, l.fits (spec r))
     (read : ∀ p q, Option (Implementation spec p q)) (p : Checked) (q : CheckedProc) :
     Option (Implementation spec p q) :=
-  (paths p size [false,true] (by intro b;cases b <;> decide)
-    (fun x => (spec x).ok) id (fun _ => rfl)).forward? (read p) q
+  if h : l.total then
+    (paths p l [()] (by intro k;cases k;decide) (fun _ => ()) (fun _ => true) (fun r => by
+      simpa [fits,pattern,h] using fits_ r)).forward? (read p) q
+  else
+    (paths p l [false,true] (by decide) (fun r => (spec r).ok) id fits_).forward? (read p) q
+
+private theorem initial (c : Call) : (world c).slots (slots {width:=c.args.size} 0) = c.args := by
+  apply Array.ext (by simp [Env.slots,slots])
+  intro i _ h
+  simp only [Env.slots,slots,Array.getElem_map,Array.getElem_ofFn,List.not_mem_nil,↓reduceIte,Env.value,world,Nat.zero_add]
+  rw [getElem!_pos (c.args ++ c.out) i (by simp;omega),Array.getElem_append_left h]
+
+private theorem final (c : Call) : (world c).slots (slots {width:=c.out.size} c.args.size) = c.out := by
+  apply Array.ext (by simp [Env.slots,slots])
+  intro i _ h
+  simp only [Env.slots,slots,Array.getElem_map,Array.getElem_ofFn,List.not_mem_nil,↓reduceIte,Env.value,world]
+  rw [getElem!_pos (c.args ++ c.out) (c.args.size+i) (by simp;omega),
+    Array.getElem_append_right (by omega : c.args.size ≤ c.args.size+i)]
+  congr 1;omega
+
+theorem ofWidth (size : Width spec n) (x) : fits {width:=n} (spec x) := by
+  obtain ⟨args,out⟩ := size x
+  have a := initial (spec x)
+  have z := final (spec x)
+  rw [args] at a
+  rw [args,out] at z
+  simp only [fits,pattern,Pattern.eval,a,z];rfl
+
+def read? (n : Nat) (size : Width spec n) (read : ∀ p q, Option (Implementation spec p q)) :
+    ∀ p q, Option (Implementation spec p q) :=
+  inspect? {width:=n} (ofWidth size) read
 
 def total? (n : Nat) (size : Width spec n) (ok : ∀ x, (spec x).ok = true)
-    (read : ∀ p q, Option (Implementation spec p q)) (p : Checked) (q : CheckedProc) :
-    Option (Implementation spec p q) :=
-  (paths p size [()] (by intro k;cases k;decide)
-    (fun _ => ()) (fun _ => true) (fun x => (ok x).symm)).forward? (read p) q
+    (read : ∀ p q, Option (Implementation spec p q)) : ∀ p q, Option (Implementation spec p q) :=
+  inspect? {width:=n,total:=true} (by
+    intro r
+    have h := ofWidth size r
+    unfold fits at h ⊢
+    rw [ok r] at h ⊢
+    exact h) read
 
 end Forward
+
+def Raw.Contract.forward (c : Raw.Contract) (l : Forward) (h : ∀ x, l.fits (c.spec x)) : Raw.Contract :=
+  {c with read? := l.inspect? h c.read?}
+
+def Raw.Contract.forwardWidth (c : Raw.Contract) (n : Nat) (h : Forward.Width c.spec n) :=
+  c.forward {width:=n} (Forward.ofWidth h)
+
 end Vive.Core.Reference.Library.Adapter

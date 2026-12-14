@@ -15,6 +15,32 @@ they need from the following files.
 - [Bulk operations](vector_bulk.vive) write, extend, fill, assign and
   resize the initialized prefix.
 
+## Check an imported vector operation
+
+The [example callers](../tests/integration/tooling/vector.vive) use
+`std.vector`. From the repository root, inspect the whole
+`offer` procedure.
+
+```sh
+./dev coverage core/tests/integration/tooling/vector.vive offer
+```
+
+Under `exports[0].proofs.librarySemantics`, `operation` names
+`vector.insert`. The result describes when insertion transfers the
+offered owner, what refusal returns and how the backing changes.
+For `offer`, the bound is $27+4k$ serial Core Reference instructions,
+where $k$ counts shifted residents. It includes the caller's
+argument setup and return. Native execution and elapsed time are
+outside that proof.
+
+The reader follows the first call to a concrete worker. It then checks
+the caller's inputs, exit, result and memory against the worker's
+model. Compare `first_only`, which always inserts at zero even when
+its caller supplies another index. It has no `librarySemantics`
+result. The same field is absent if a caller ignores a possible
+refusal, swaps the splice bounds or has an extra unmodeled input.
+Other coverage results remain independent.
+
 ## Build a short output
 
 [`SmallBuffer<T>`](small_buffer.vive) stores one plain row inline. A larger
