@@ -100,6 +100,9 @@ private def atKeyword (candidate : String → Bool)
     let conditions : List WorkerCondition := (workerKeyword? ts head).toList.map fun key => ⟨key,"fn",true⟩
     let conditions := choice?.elim conditions fun (key,token) => ⟨key,token,head != first⟩ :: conditions
     let conditions := if ts[op]!.text == ":=" then conditions else ⟨ts[op]!.text,":=",true⟩ :: conditions
+    -- A supplied command that expands a fragment binds no new roles.
+    let conditions := if op > 1 && keywordAt ts 1 && input candidate ts[0]!.text then
+      ⟨ts[0]!.text,"expand",false⟩ :: conditions else conditions
     -- A column can supply a keyword and a worker can then bind that
     -- same name. Its role starts after the last keyword.
     let binds (name : String) := candidate name || paired &&
@@ -137,6 +140,8 @@ private def atOperator (candidate : String → Bool) (inputs : Array String)
 private def workerHeads (candidate : String → Bool) (inputs : Array String)
     (ts : Array Token) (nested : Bool) :
     List Head := Id.run do
+  -- Fragment arguments may themselves supply both worker operators.
+  if ts[0]!.text == "expand" && keywordAt ts 1 && !candidate "expand" then return []
   if let some op := ts.findIdx? (·.text == ":=") then return atOperator candidate inputs ts nested op
   if inputs.isEmpty then return []
   let mut heads := []

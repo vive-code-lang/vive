@@ -1183,6 +1183,23 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
 
+    def test_compact_fragment_arguments_use_the_enclosing_roles(self):
+        fn = self.export("""type T = u8
+fragment Make(place dst, syntax bind, syntax head, syntax T, syntax arrow, syntax value) local f
+  f bind head(n:word):word arrow sizeof<T>() +% n
+  dst = f(value)?
+fragment Forward(place a, place b, place c, syntax cmd, syntax bind, syntax head, syntax T, syntax arrow, syntax value)
+  expand Make a bind head T arrow value
+  cmd Make b bind head T arrow 3
+  expand:= fn(value:word) -> x:word
+    expand Make x bind head T arrow value
+  c = expand(9)?
+pub fn caller() -> a b c:word
+  expand Forward(a,b,c,expand,:=,fn,word,=>,21)
+""", [])
+        self.assertEqual(observe(fn), (29, 11, 17))
+        self.check_framed("sourceProgram")
+
     def test_opened_worker_formal_shadows_a_catalog(self):
         fn = self.export("""codes Tag = A B
 record Row repr C Tag:word[3] derive copy forget

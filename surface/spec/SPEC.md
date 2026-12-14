@@ -4334,6 +4334,8 @@ and `edit.call`.
 Names written as local function inputs or results shadow identically
 named family and fragment inputs, private places and static columns in
 the body. This includes module-level declaration loops.
+Arguments to `expand` MUST retain the enclosing bindings, even when the
+command is supplied by an input and the arguments spell a worker header.
 A template can supply `:=`, `move`, `fn` and `=>` independently, including
 inside nested declaration loops. In an annotation such as `value:Ty`,
 `Ty` can name a template input even when an enclosing worker binds

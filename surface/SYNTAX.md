@@ -4096,6 +4096,8 @@ A statement loop `static for Prefix in [move]` can supply the first word.
 In a compact signature, write `Prefix {Head} item:word` to distinguish
 the keyword input from a role. In `Prefix Head(Prefix:word)`,
 the second `Prefix` names the worker input.
+In `expand Make dst bind head T arrow value`, every argument uses the
+enclosing scope, even when `bind head` supplies `:= fn` and `arrow` supplies `=>`.
 The worker binds `item` even if an input supplies the expression arrow. If a fragment input supplies
 `:=` as well, list the function name after `local` or pass it as a
 syntax input. Use a literal `fn`
