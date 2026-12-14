@@ -708,8 +708,10 @@ A direct call to a fixed local implementation with a nonempty body and no `retur
 
 For a bare generic integer input, Surface can widen a read or value
 argument to the common type selected by the typed operands. It evaluates
-a fixed-width expression at its own width before promotion. The Core
-call still binds each occurrence of a parameter to the same actual type.
+a fixed-width expression at its own width before promotion. If no typed
+input constrains a generic integer result, the other operand can supply
+the type of the call. The Core call binds each occurrence of a
+parameter to the same actual type.
 An edit, transfer, loan or interface receiver retains its declared type.
 Inferred integer arrays and bare generic fields select a common supplied
 type the same way. The Core `pack` or `inject` receives each field at

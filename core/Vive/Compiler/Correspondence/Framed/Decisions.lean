@@ -36,17 +36,16 @@ def Input.coordinateInput (x : Input) : Read String := do
   castInto x.term.site dst src
   return dst
 
-private def booleanPeer (other : Input) (dst : Option String) : Read (Option (String × Core.IntDomain)) := do
-  let sign := Surface.Frame.literalSign? other.term
-  let peer ← if sign.isSome || Surface.Frame.booleanSyntax other.term then pure "bool" else other.numberType
-  let target ← if peer == "bool" then pure (← dst.mapM typeOf).join else pure (some peer)
-  let some name := target <|> if sign == some true then some "i64" else none | return none
+private def booleanPeer (other : Input) (dst : Option String) (peer : Read String) :
+    Read (Option (String × Core.IntDomain)) := do
+  let hints := operandContext (← read) (← get)
+  let some name ← hints.booleanType? other.term peer (Option.join <$> dst.mapM typeOf) | return none
   let some t := (← read).source.environment.shapes.scalar? name | return none
   if t.intDomain?.isNone then return none
   let some domain := (Surface.Frame.scalarFit .boolean t false).promotion? | throw "incompatible Boolean peer"
   return some (name,domain)
 
-def Input.number (x other : Input) (dst : Option String) : Read String := do
+def Input.number (x other : Input) (dst : Option String) (saved : Option String := none) : Read String := do
   let ctx ← read
   let resolve := fun t : Token => do return ctx.numericConstructor? {t with text := ← liftM (ctx.targetAt t)}
   if let some n ← ctx.source.environment.shapes.immediate? resolve nameType x.term other.term then
@@ -59,28 +58,22 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
       let place ← name (".".intercalate fields)
       if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
         return place
+  let peer := do
+    if let some ty := (← saved.mapM typeOf).join then return ty
+    other.numberType
   if Surface.Frame.booleanSyntax x.term then
-    return ← boolWord x.term.site (← x.readAs none ((← booleanPeer other dst).map Prod.fst))
-  let explicit := Surface.Frame.contextualFloat x.term || (← (operandContext ctx (← get)).contextualCall x.term)
-  if explicit || (Surface.Frame.decimalAtom? x.term).isSome then
-    let target := (← dst.mapM floatPlace?).join
-    if explicit then
-      if let some ty := target then return ← x.eval (some (← temporary ty))
-    let peer ← other.numberType
-    if let some peer := (← read).source.environment.shapes.floatName? peer then return ← x.eval (some (← temporary (target.getD peer)))
+    return ← boolWord x.term.site (← x.readAs none ((← booleanPeer other dst peer).map Prod.fst))
+  if let some ty ← (operandContext ctx (← get)).peerType? x.term other.term peer (Option.join <$> dst.mapM typeOf) then
+    if Surface.Frame.resultCall x.term then return ← x.numberInput false (some ty)
+    return ← x.eval (some (← temporary ty))
   if let some n := Surface.Frame.negatedInteger? x.term then
     if (← fixedDestination? dst).isSome ||
-        (!Surface.Frame.integerAtom other.term && (← fixed (← other.numberType))) then
+        (!Surface.Frame.integerAtom other.term && (← fixed (← peer))) then
       return "-" ++ toString n
     return ← if dst.isSome then x.wordInput else x.word
-  if !Surface.Frame.integerAtom x.term && Surface.Frame.contextualInteger x.term then
-    let ty ← if dst.isSome && Surface.Frame.contextualInteger other.term then pure (← dst.mapM typeOf).join
-      else pure (some (← other.numberType))
-    if let some t := ty.filter (← read).source.environment.shapes.fixedInteger then
-      return ← x.eval (some (← temporary t))
   let src ← x.numberInput false
   unless ← boolPlace src do return src
-  let some (ty,domain) ← booleanPeer other dst | boolWord x.term.site src
+  let some (ty,domain) ← booleanPeer other dst peer | boolWord x.term.site src
   let out ← temporary ty
   integerInto x.term.site (some domain) out src
   return out
@@ -95,16 +88,16 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
   if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term then
     let first ← a.eval (some (← temporary "i64"))
     return (first, ← b.number a (some first))
-  let input := fun (x other : Input) => do
+  let input := fun (x other : Input) saved => do
     if compared then
       if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput
-    x.number other dst
-  let held ← holdBefore a.term (← input a b) b.term
+    x.number other dst saved
+  let held ← holdBefore a.term (← input a b none) b.term
   let y ← if mixed && (b.term matches .field .. | .index ..) then
       let ty ← typeOf held.saved
       if ty == some "word" then b.wordInput
       else boolWord b.term.site (← b.readAs none ty)
-    else input b a
+    else input b a (some held.saved)
   consumes [held]
   return (held.saved, y)
 

@@ -212,6 +212,24 @@ pub fn caller(x k:u8) -> mask stride wrapped:word
         assert observe(fn, 1, 8) == (254, 256, 1)
         self.check_framed()
 
+    def test_generic_operand_takes_the_width_of_its_peer(self):
+        fn = self.export("""fn next<T:integer>(edit cursor:u8, n:T):T
+  cursor = id(2)? + (cursor == 255)
+  return n
+fn id<T:integer>(x:T):T => x
+fn prior<I:integer>(x:I):I => x +% id(~id(0)?)?
+pub fn caller(n:u8, delta:i8) -> checked wide wrapped:word
+  cursor := n
+  on fail return 1000 + word(cursor), 0, 0
+  a := cursor + next(edit cursor, 1)?
+  b := n + id(u16(256))?
+  c := prior(delta)?
+  return a, b, c.bits
+""", [c.c_uint8, c.c_int8])
+        assert observe(fn, 254, -128) == (255, 510, 127)
+        assert observe(fn, 255, -1) == (1003, 0, 0)
+        self.check_framed("sourceEvaluation", "selectedLink")
+
     def test_integer_call_uses_typed_inputs_before_the_destination(self):
         source = """type Number<T> = T
 fn sum<T:integer>(a:Number<T>, b:T):T => a +% b

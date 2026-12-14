@@ -132,6 +132,10 @@ def computedInput : Expr → Bool
   | .field root _ | .propagate _ root => computedInput root
   | _ => false
 
+private def arithmeticInput : Expr → Bool
+  | .binary .. | .unary {text := "~", ..} _ | .unary {text := "-", ..} _ => true
+  | _ => false
+
 /-- Only a concrete formal supplies storage in the caller. An abstract
     parameter can have the same spelling as an unrelated local type.
     A sibling or result can still give a contextual expression its precision. -/
@@ -140,16 +144,17 @@ def Callable.inputType? (c : Callable) (shapes : RecordShapes) (e : Expr) (f : S
   let declared := if f.type.isNone then some "word" else c.inputHint f
   let target ← hint <|> if booleanSyntax e then some "bool" else declared
   if some target == declared || shapes.boolean target || (shapes.floatName? target).isSome then some target
-  else if (contextualInteger e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then some target
+  else if shapes.fixedInteger target &&
+      (arithmeticInput e || (e matches .call {text := "if word", ..} _) || contextualInteger e) then some target
   else declared
 
 def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.Formal) : Expr → Bool
   | .call .. | .unary {text := "..", ..} (.literal _ 0) => true
   | .propagate _ e => c.needsContext shapes f e
   | e =>
-    let numeric := (decimalAtom? e).isSome || (e matches .binary .. | .unary {text := "-", ..} _)
+    let numeric := arithmeticInput e || (decimalAtom? e).isSome
     contextualInteger e || (computedInput e && c.mode f == .take) ||
-      (numeric && (c.inputHint f).all fun ty => (shapes.floatName? ty).isSome)
+      (numeric && (c.inputHint f).all fun ty => shapes.fixedInteger ty || (shapes.floatName? ty).isSome)
 
 namespace Callables
 

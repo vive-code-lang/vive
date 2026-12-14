@@ -197,16 +197,12 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     let operand := bindingHint (projecting || commonArithmetic op.text || op.text == "^")
     let left ← numberHint (operand x)
     let right ← numberHint (operand y)
-    let shapes := (← get).shapes
-    if extremum op.text then return (shapes.selectionType? x y left right).getD "word"
-    if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
-    return shapes.operandType x y left right (commonArithmetic op.text)
+    return ← (operandContext (← get)).binaryType op.text x y left right
   | .call t args =>
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      let s ← get
-      return s.shapes.choiceType s.calls.storageType? a b (← bindingHint true a) (← bindingHint true b)
+      return ← (operandContext (← get)).choiceType a b (← bindingHint true a) (← bindingHint true b)
     if t.intrinsic "static" then return "f64"
     let target ← callAt t
     let resolved := {t with text := target}

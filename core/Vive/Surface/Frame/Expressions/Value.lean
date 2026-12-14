@@ -95,7 +95,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
         let dst ← if let some dst := dest then pure dst else freshSlot ty
         return ← assignSlot op.toSite (some dst) ("-" ++ toString n)
   if op.text == "~" then
-    let x ← if contextualInteger arg then eval.intOperand arg arg dest else eval.numberInput arg false
+    let x ← if ← (operandContext (← get)).untypedInteger arg then eval.intOperand arg arg dest else eval.numberInput arg false
     let context := (← dest.mapM placeType).join <|> expected
     let ty := ((← placeType x) <|> context).getD "word"
     let shapes := (← get).shapes
@@ -121,7 +121,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
   let args := #[a,b]
   let s ← get
   let target := (← dest.mapM placeType).join <|> expected
-  if let some ty := s.shapes.selectionType? a b (← numberType a) (← numberType b) target then
+  if let some ty ← (operandContext s).selection? a b (← numberType a) (← numberType b) target then
     let pick := fun x y out => do
       let (op,l,r) ← predicateOperands t.toSite ⟨.lt,t.text == "min",false⟩ x y
       choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
@@ -174,7 +174,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let shapes := (← get).shapes
     let select := fun result => choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
     if context.any shapes.isInteger && !contextualInteger e then
-      if let some ty := shapes.selectionType? yes no (← numberType yes) (← numberType no) then
+      if let some ty ← (operandContext (← get)).selection? yes no (← numberType yes) (← numberType no) context then
         return ← scalarResult t.toSite ty dest expected select
     let result ← if let some slot := dest then pure slot
       else freshSlot ((← get).initialType (← bindingType e) e)

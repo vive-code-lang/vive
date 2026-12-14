@@ -71,39 +71,171 @@ private def Callables.resultInputs? (s : Callables) (groups : Source.InputGroups
     if dependent f then mask := mask.set! (← i?) true
   return mask.toList
 
-private def OperandContext.evidence {m : Type → Type} [Monad m] (h : OperandContext m) : Expr → m Evidence
+private def Evidence.join : Evidence → Evidence → Evidence
+  | .typed, _ | _, .typed => .typed
+  | .floating, _ | _, .floating => .floating
+  | .signed, _ | _, .signed => .signed
+  | .literal, .literal => .literal
+
+section
+variable {m : Type → Type} [Monad m]
+
+private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
   | .binary {text := ":", ..} (.name _) x => h.evidence x
   | .unary {text := "..", ..} e | .propagate _ e => h.evidence e
-  | e => do
-    if let some signed := literalSign? e then return if signed then .signed else .literal
-    if contextualFloat e then return .floating
-    let .call t ⟨args⟩ := e | return .typed
+  | e@(.unary op x) => do
+    if negativeAtom e then return .signed
+    if op.text == "~" || op.text == "-" then return ← h.evidence x
+    return .typed
+  | .binary op x y => do
+    if (IntegerOp.shift? op.text).isSome then return ← h.evidence x
+    unless commonArithmetic op.text do return .typed
+    let left ← h.evidence x
+    if left matches .typed then return .typed
+    return left.join (← h.evidence y)
+  | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
+    let left ← h.evidence x
+    if left matches .typed then return .typed
+    return left.join (← h.evidence y)
+  | .literal .. => pure .literal
+  | .name t => pure (if t.isDecimal then .floating else .typed)
+  | .call t ⟨args⟩ => do
+    if t.intrinsic "static" then return .floating
     if t.text == "." then return .literal
     let mut peers := []
-    unless t.text == "[]" do
+    let floating := t.floatIntrinsic?.isSome
+    unless t.text == "[]" || floating do
       let .ok (some c) := h.calls.lookup (← h.target t) | return .typed
       let some selected := h.calls.resultInputs? h.groups c args | return .typed
       peers := selected
     if peers.isEmpty && args.any (fun x => (h.declared x).isSome) then return .typed
-    let mut k := Evidence.literal
-    for x in args do
+    let mut k := if floating then Evidence.floating else .literal
+    for x in args.attach do
       let use := peers.headD true
       peers := peers.tail
-      match ← if use then h.evidence x else pure Evidence.literal with
-      | .typed => return .typed
-      | .floating => k := .floating
-      | .signed => if k matches .literal then k := .signed
-      | .literal => pure ()
+      if use then
+        k := k.join (← h.evidence x.val)
+        if k matches .typed then return k
     return k
+  | _ => pure .typed
+decreasing_by
+  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
 
-/-- Only typed inputs that share the inferred result parameter fix
-    its type before a peer supplies a context. -/
-@[inline] def OperandContext.contextualCall {m : Type → Type} [Monad m] (h : OperandContext m) (e : Expr) : m Bool := do
-  match e with
+/-- An ordinary call accepts an expected result type directly. A
+    compound expression needs a receiving place to carry that width. -/
+def resultCall : Expr → Bool
   | .call t _ | .propagate _ (.call t _) =>
-    if t.isIntrinsic || t.isConstructor || t.isReceiver then return false
-    return !((← h.evidence e) matches .typed)
-  | _ => return false
+    t.text != "if word" && !t.isIntrinsic && !t.isConstructor && !t.isReceiver
+  | _ => false
+
+/-- Calls can still inherit a peer's type through arithmetic or a
+    choice. Pure integer expressions already have a literal rule. -/
+private def OperandContext.callEvidence (h : OperandContext m)
+    (e : Expr) : m Evidence := do
+  match e with
+  | .unary .. | .binary .. | .call {text := "if word", ..} _ =>
+    if contextualInteger e then return .typed
+    return ← h.evidence e
+  | .call t _ | .propagate _ (.call t _) =>
+    unless resultCall e || t.floatIntrinsic?.isSome do return .typed
+    return ← h.evidence e
+  | _ => return .typed
+
+private def Evidence.floatContext (k : Evidence) (e : Expr) : Bool :=
+  match k with
+  | .typed => false
+  | .floating => true
+  | _ => resultCall e
+
+private def Evidence.integer (k : Evidence) := k matches .literal | .signed
+
+@[inline] def OperandContext.contextualCall (h : OperandContext m) (e : Expr) : m Bool := do
+  return (← h.callEvidence e).floatContext e
+
+/-- A place at the start of a long chain fixes the first operation's
+    type. No enclosing receiver can retype that operand. -/
+private def takesPrecision : Expr → Bool
+  | .unary _ x | .binary _ x _ | .propagate _ x => takesPrecision x
+  | .name t => t.isBase10
+  | .literal .. | .call .. => true
+  | _ => false
+
+def OperandContext.untypedInteger (h : OperandContext m) (e : Expr) : m Bool := do
+  unless takesPrecision e do return false
+  if contextualInteger e then return true
+  return (← h.callEvidence e).integer
+
+def OperandContext.booleanType? (h : OperandContext m)
+    (other : Expr) (peer : m String) (target : m (Option String)) : m (Option String) := do
+  if let some sign := literalSign? other then
+    return (← target) <|> if sign then some "i64" else none
+  if booleanSyntax other then return ← target
+  let ty ← peer
+  if ty == "bool" then return ← target
+  if takesPrecision other && h.shapes.isInteger ty then
+    if (← h.callEvidence other).integer then return (← target) <|> some ty
+  return some ty
+
+private def OperandContext.integerWidth? (h : OperandContext m) (k : Evidence)
+    (other : Expr) (peer : String) (target : Option String) : m (Option String) := do
+  if h.shapes.boolean peer then
+    return target.filter h.shapes.isInteger <|> some (if k matches .signed then "i64" else "word")
+  unless h.shapes.isInteger peer do return none
+  if !takesPrecision other then return some peer
+  let otherKind ← h.evidence other
+  if otherKind matches .typed then return some peer
+  return target.filter h.shapes.isInteger <|> some (if k.join otherKind matches .signed then "i64" else "word")
+
+/-- A fixed integer operand wins over the receiver. A decimal can use
+    the receiver's precision while pure integer arithmetic keeps its domain. -/
+def OperandContext.peerType? (h : OperandContext m) (e other : Expr)
+    (peer : m String) (target : m (Option String)) : m (Option String) := do
+  unless takesPrecision e do return none
+  let k ← h.callEvidence e
+  let explicit := contextualFloat e || k.floatContext e
+  if explicit || k.integer || (decimalAtom? e).isSome then
+    let dst ← target
+    let fp := dst.bind h.shapes.floatName?
+    if explicit && fp.isSome then return fp
+    let y ← peer
+    if let some ty := h.shapes.floatName? y then
+      return if explicit || (decimalAtom? e).isSome then some (fp.getD ty) else none
+    if k.integer then return ← h.integerWidth? k other y dst
+  if !integerAtom e && contextualInteger e then
+    if let some dst ← target then
+      if ← h.untypedInteger other then return (some dst).filter h.shapes.fixedInteger
+    return (some (← peer)).filter h.shapes.fixedInteger
+  return none
+
+private def OperandContext.integerContext? (h : OperandContext m)
+    (a b : Expr) (x y : String) (target : Option String := none) : m (Option String) := do
+  for (e, other, ty, peer) in [(a,b,x,y), (b,a,y,x)] do
+    if takesPrecision e && h.shapes.isInteger ty then
+      let k ← h.callEvidence e
+      if k.integer then return ← h.integerWidth? k other peer target
+  return none
+
+def OperandContext.selection? (h : OperandContext m)
+    (a b : Expr) (x y : String) (target : Option String := none) : m (Option String) := do
+  if let some ty := target.bind h.shapes.floatName? then return some ty
+  if let some ty ← h.integerContext? a b x y target then return (some ty).filter h.shapes.fixedInteger
+  return h.shapes.selectionType? a b x y target
+
+@[inline] def OperandContext.binaryType (h : OperandContext m)
+    (op : String) (a b : Expr) (x y : String) : m String := do
+  if x != y && !(b matches .literal ..) && !(a matches .literal ..) then
+    if let some ty ← h.integerContext? a b x y then return ty
+  if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
+  if op == "^" && h.shapes.boolean x && h.shapes.boolean y then return "bool"
+  return h.shapes.operandType a b x y (commonArithmetic op)
+
+def OperandContext.choiceType (h : OperandContext m)
+    (a b : Expr) (x y : String) : m String := do
+  if x != y then
+    if let some ty ← h.integerContext? a b x y then return ty
+  return h.shapes.choiceType h.calls.storageType? a b x y
+
+end
 
 private structure Peers (α : Type) where
   typed : Array α := #[]

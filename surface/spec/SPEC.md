@@ -4911,6 +4911,14 @@ The full interval of a fixed integer denotes that integer type.
 
 [Nominal integer domains](#nominal-integer-domains) preserve a distinct type name.
 
+When no typed input fixes a generic integer result, Vive takes its type
+from the other integer operand, then the destination. Given
+`fn id<T>(n:T):T => n` and `x:u8`,
+`x +% id(1)?` wraps at eight bits. `x + id(u16(1))?` uses sixteen
+bits. Use `id<word>(1)?` to request word arithmetic. The same rule
+applies to comparisons, complements, selections and nested arithmetic.
+A shift count has its own type.
+
 Without a destination or a typed peer, a negative integer literal
 infers `i64`. Both `low := i64.min` and `step := -2` bind signed
 integers. Two integer literal expressions that include a negative

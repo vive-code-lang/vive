@@ -131,20 +131,35 @@ def promotion (site : Site) (source target : Option String) (branch := false) : 
   let changed := a.rep.signed != b.rep.signed || a.rep.bits > b.rep.bits || a == b
   if changed || branch then preserve site ty (if changed then "value" else "choice")
 
-private def contextual (s : State) : Expr → Bool
+private def contextualAt (s : State) (implicit : Bool) : Expr → Bool
   | .literal .. => true
-  | .unary op x => (op.text == "~" || op.text == "-") && contextual s x
+  | .unary op x => (op.text == "~" || op.text == "-") && contextualAt s implicit x
   | .binary op x y =>
-    contextual s x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextual s y))
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextual s a && contextual s b
-  | .call t args =>
-    extremum t.text && (match callTarget t.text s with
-      | .ok name _ => extremum name && !s.calls.contains name
-      | _ => false) && args.attach.all fun a => contextual s a.val
-  | .propagate _ e => contextual s e
+    contextualAt s implicit x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextualAt s implicit y))
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextualAt s implicit a && contextualAt s implicit b
+  | .call t args => Id.run do
+    if !implicit && !extremum t.text then return false
+    let .ok target _ := callTarget t.text s | return false
+    if extremum target && !s.calls.contains target then
+      return args.attach.all fun a => contextualAt s implicit a.val
+    unless implicit do return false
+    let .ok (some c) := s.calls.lookup target | return false
+    if c.typeParams.isEmpty then return false
+    let [result] := c.successResults | return false
+    let formal := fun (f : Source.Formal) => f.type.bind fun ty =>
+      (s.calls.typeScope.resolve c.typeParams (unanchored ty)).toOption
+    let some (.var p) := formal result | return false
+    let slots := c.inputs
+    if args.size != slots.length || args.any rangeArgument then return true
+    for a in args.attach, f in slots do
+      if formal f == some (.var p) && !contextualAt s implicit a.val then return false
+    return true
+  | .propagate _ e => contextualAt s implicit e
   | _ => false
 decreasing_by
   all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
+
+private def contextual (s : State) := contextualAt s false
 
 /-- Nested literal arithmetic ran at its own width before the cast. -/
 def intermediate (e : Expr) (value : String) (target : Option String) : Compile Unit := do
@@ -174,11 +189,25 @@ private def booleanPeer (e : Expr) (peer : Option String) (boolean : Compile Boo
   if fits && (!arithmetic || d.rep.signed) then return
   if ← boolean then preserve e.site "word"
 
+/-- A call lacking a fixed result width could default before being
+    combined with a typed operand. Keep its completed specialization. -/
+private def genericPeer (e : Expr) (ty? other? : Option String) : Compile Unit := do
+  let ctx ← get
+  let some source := ty?.bind ctx.shapes.scalar? | return
+  let ty := source.spelling
+  unless ty == "word" || ty == "i64" do return
+  let some peer := other?.bind ctx.shapes.integerDomain? | return
+  let .wider domain := ctx.shapes.integerFit other? (some ty) | return
+  if peer == domain then return
+  if contextualAt ctx true e && !contextual ctx e then preserve e.site ty
+
 def operands (boolean : Expr → Compile Bool) (a b : Expr) (x y : String)
     (arithmetic := false) : Compile Unit := do
   let contextual := contextual (← get)
   let u ← placeType x
   let v ← placeType y
+  genericPeer a u v
+  genericPeer b v u
   let shapes := (← get).shapes
   if u == some "word" && v.any shapes.fixedInteger then preserve a.site "word" "materialized"
   if v == some "word" && u.any shapes.fixedInteger then preserve b.site "word" "materialized"
@@ -235,6 +264,8 @@ def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y 
   -- instance of the same family evaluated the choice in a word.
   if (target.isNone || target.any s.isWord) && s.isInteger x && s.isInteger y then
     let ty := (s.selectionType? false a b x y).getD "word"
+    genericPeer a (some ty) (some y)
+    genericPeer b (some ty) (some x)
     for e in [a,b] do preserve e.site ty "arm"
   if signedLiterals a b then
     unless direct do signedPair a b

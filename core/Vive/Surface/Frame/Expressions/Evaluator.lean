@@ -80,18 +80,17 @@ private def booleanError (e : Expr) (dest : Option String) (ty : String) : Compi
   let arg := if let .boolean _ b := e then toString b else "predicate"
   conversionError (e.site.token arg) (dest.getD anonymousResult) ty "The value has type bool" arg
 
-private def booleanPeer (e other : Expr) (dest : Option String) : Compile (Option (String × Core.IntDomain)) := do
-  let sign := literalSign? other
-  let peer ← if sign.isSome || booleanSyntax other then pure "bool" else numberType other
-  let target ← if peer == "bool" then pure (← dest.mapM placeType).join else pure (some peer)
-  let some name := target <|> if sign == some true then some "i64" else none | return none
+private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile String) :
+    Compile (Option (String × Core.IntDomain)) := do
+  let hints := operandContext (← get)
+  let some name ← hints.booleanType? other peer (Option.join <$> dest.mapM placeType) | return none
   let some ty := (← get).shapes.scalar? name | return none
   if ty.intDomain?.isNone then return none
   let some domain := (scalarFit .boolean ty false).promotion? |
     booleanError e dest name
   return some (name,domain)
 
-def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option String := none) : Compile String := do
+def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Option String := none) : Compile String := do
   let resolve := fun t : Token => do numericConstructor? {t with text := ← callAt t}
   if let some n ← (← get).shapes.immediate? resolve nameType e other then return toString n
   if let some n := wordConstant? e then
@@ -104,27 +103,20 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
       let place ← resolveOperand {base with text := ".".intercalate (base.text :: fields)} (required := false)
       if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
         return place
-  if booleanSyntax e then return ← eval.word e none ((← booleanPeer e other dest).map Prod.fst)
-  let explicit := contextualFloat e || (← (operandContext (← get)).contextualCall e)
-  if explicit || (decimalAtom? e).isSome then
-    let ty := (← dest.mapM floatType?).join
-    if explicit then
-      if let some ty := ty then return ← eval.value e (some (← freshSlot ty))
-    let peer ← numberType other
-    if let some peer := (← get).shapes.floatName? peer then
-      return ← eval.value e (some (← freshSlot (ty.getD peer)))
+  let peer := do
+    if let some ty := (← saved.mapM placeType).join then return ty
+    numberType other
+  if booleanSyntax e then return ← eval.word e none ((← booleanPeer e other dest peer).map Prod.fst)
+  if let some ty ← (operandContext (← get)).peerType? e other peer (Option.join <$> dest.mapM placeType) then
+    if resultCall e then return ← eval.numberInput e false (some ty)
+    return ← eval.value e (some (← freshSlot ty))
   if let some n := negatedInteger? e then
     if (← dest.mapM integerType?).join.isSome ||
-        (!integerAtom other && (← isFixedInteger (← numberType other))) then
+        (!integerAtom other && (← isFixedInteger (← peer))) then
       return "-" ++ toString n
     return ← eval.word e none (dest.map fun _ => "word")
-  if !(integerAtom e) && contextualInteger e then
-    let ty ← if dest.isSome && contextualInteger other then pure (← dest.mapM placeType).join
-      else pure (some (← numberType other))
-    if let some t := ty.filter (← get).shapes.fixedInteger then
-      return ← eval.value e (some (← freshSlot t))
   readNumber eval e none fun src => do
-    let some (ty,domain) ← booleanPeer e other dest | boolWord e.site src
+    let some (ty,domain) ← booleanPeer e other dest peer | boolWord e.site src
     promoteInteger e.site src ty domain
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
@@ -137,20 +129,20 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
   if (compared || dest.isNone) && signedLiterals lhs rhs then
     let first ← eval.value lhs (some (← freshSlot "i64"))
     return (first, ← eval.intOperand rhs lhs (some first))
-  let input := fun (e other : Expr) => do
+  let input := fun (e other : Expr) saved => do
     if compared then
       if ← (← get).shapes.wordTest bindingType e other then return ← eval.wordInput e
       if e matches .name .. | .field .. | .index .. then
         let env ← get
         if (env.calls.comparableProduct? env.shapes (← bindingType e)).isSome then
           return ← eval.value (.unary (e.site.token "&") e)
-    eval.intOperand e other dest
-  let l ← holdBefore lhs (← input lhs rhs) rhs
+    eval.intOperand e other dest saved
+  let l ← holdBefore lhs (← input lhs rhs none) rhs
   if mixed && (rhs matches .field .. | .index ..) then
     let ty ← placeType l
     if ty == some "word" then return (l,← eval.wordInput rhs)
     return (l,← eval.word rhs none ty)
-  return (l,← input rhs lhs)
+  return (l,← input rhs lhs (some l))
 
 def Evaluator.operands (eval : Evaluator) (args : Array Expr)
     (operand : Expr → Compile String := eval.wordInput) : Compile (Array String) := Observe.group do

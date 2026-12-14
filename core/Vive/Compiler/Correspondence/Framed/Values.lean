@@ -90,7 +90,8 @@ def Term.callInput (arg : Term) : Read Input := do
 
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
-    let a ← if Surface.Frame.contextualInteger input.term then input.toInput.number input.toInput dst else input.toInput.numberInput false
+    let a ← if ← (operandContext (← read) (← get)).untypedInteger input.term
+      then input.toInput.number input.toInput dst else input.toInput.numberInput false
     let context := (← dst.mapM typeOf).join <|> expected
     let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
@@ -389,14 +390,13 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
     let hint := do
       if let some ty ← heldDescriptor? e then return ty.spelling
       let [_,a,b] := inputs | throw "expected a ternary conditional"
-      let shapes := (← read).source.environment.shapes
-      return shapes.choiceType (← read).calls.storageType? a.term b.term (← a.typeHint true) (← b.typeHint true)
+      (operandContext (← read) (← get)).choiceType a.term b.term (← a.typeHint true) (← b.typeHint true)
     let receive := fun (expected dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       let context := (← dst.mapM typeOf).join <|> expected
       let shapes := (← read).source.environment.shapes
       if context.any shapes.isInteger && !Surface.Frame.contextualInteger e then
-        if let some ty := shapes.selectionType? yes.term no.term (← yes.toInput.numberType) (← no.toInput.numberType) then
+        if let some ty ← (operandContext (← read) (← get)).selection? yes.term no.term (← yes.toInput.numberType) (← no.toInput.numberType) context then
           return ← receiveNumber t.toSite ty dst expected fun out =>
             discard (conditional t.toSite test yes.toInput no.toInput out)
       let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
@@ -424,7 +424,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst : Option St
   let target := token.text
   let args := [a,b]
   let receiver := (← dst.mapM typeOf).join <|> expected
-  if let some ty := ctx.source.environment.shapes.selectionType? a.term b.term (← a.numberType) (← b.numberType) receiver then
+  if let some ty ← (operandContext ctx (← get)).selection? a.term b.term (← a.numberType) (← b.numberType) receiver then
     let s := token.toSite
     let pick := fun x y out => do
       let (op,l,r) ← operands s ⟨.lt,target == "min",false⟩ x y

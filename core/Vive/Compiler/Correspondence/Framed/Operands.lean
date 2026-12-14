@@ -129,10 +129,7 @@ def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read 
   if (Surface.IntegerOp.shift? op.text).isSome then return Surface.Frame.arithmeticType (← numberHint lhs)
   let left ← numberHint lhs
   let right ← numberHint rhs
-  let shapes := (← read).source.environment.shapes
-  if Surface.Frame.extremum op.text then return (shapes.selectionType? a b left right).getD "word"
-  if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
-  return shapes.operandType a b left right (Surface.Frame.commonArithmetic op.text)
+  (operandContext (← read) (← get)).binaryType op.text a b left right
 
 def arrayField? (parent : Expr) : Read (Option (Selected × Core.Ty)) := do
   let some p ← selected? parent | return none
@@ -194,8 +191,7 @@ def typeFor : Expr → Read String
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let [_,a,b] := args | throw "expected a ternary conditional"
-      let shapes := (← read).source.environment.shapes
-      return shapes.choiceType (← read).calls.storageType? a b (← typeFor a) (← typeFor b)
+      return ← (operandContext (← read) (← get)).choiceType a b (← typeFor a) (← typeFor b)
     let ctx ← read
     if t.intrinsic "static" then return "f64"
     let target ← liftM (ctx.targetAt t)
@@ -219,7 +215,7 @@ where
   floatFor : List Expr → Read String
     | [] => pure "f64"
     | a :: args => do
-      unless Surface.Frame.contextualFloat a do
+      unless Surface.Frame.contextualFloat a || (← (operandContext (← read) (← get)).contextualCall a) do
         if let some ty ← floatName? (← numberHint (typeFor a)) then return ty
       floatFor args
 

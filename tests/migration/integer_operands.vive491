@@ -1,0 +1,7 @@
+fn id<T>(x:T):T => x
+fn prior(x:u8, y:i8):word
+  total := x + id(1)?
+  debit := (if x == 255 then y else id(-1)?) +% -1
+  guard debit == -129
+  return total
+pub fn main():word => prior(255, -128)?
