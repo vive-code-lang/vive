@@ -1,28 +1,20 @@
 import std.order_policy (order_repair_credit, order_small_partition)
 
-pub fragment IndexedInsertion syntax child syntax compare syntax swap place base place end place probing place complete syntax policy
+pub fragment IndexedInsertion syntax child syntax compare syntax swap place base place end place probing place complete syntax policy local order
   i, moved := base, 0
-  let j before order:word
-  next:
-  i += 1
-  guard i < end else done
-  j = i
-  insert:
-  guard base < j else next
-  before = j - 1
-  invoke compare child .. j before order ?
-  if order == 0
-    drop(order)
-    if probing != 0
-      guard order_repair_credit(i - base)? > moved else stopped
-      moved += 1
-    swap child j before ?
-    j = before
-    goto insert
-  drop(order)
-  goto next
-  done:
-  return 1
+  while true
+    i++
+    if i >= end return 1
+    j := i
+    while base < j
+      before := j - 1
+      invoke compare child .. j before order ?
+      if order != 0 break
+      if probing != 0
+        guard order_repair_credit(i - base)? > moved else stopped
+        moved++
+      swap child j before ?
+      j = before
   stopped:
   complete = 0
 
@@ -32,9 +24,8 @@ pub fragment IndexedPivot syntax compare syntax child place first place mid plac
   invoke compare child .. first mid order ?
   if order != 2
     smaller, larger = first, mid
-    goto check_larger
-  smaller, larger = mid, first
-  check_larger:
+  else
+    smaller, larger = mid, first
   drop(order)
   invoke compare child .. larger last order ?
   if order != 2 return larger

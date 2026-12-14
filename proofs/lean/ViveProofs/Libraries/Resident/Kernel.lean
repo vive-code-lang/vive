@@ -27,26 +27,26 @@ def insertionBody (cmp credit exchange : String) : List Instr :=
    .step (.set 8 (.reg 4)) 2 2,
    .step (.set 9 (.lit 0)) 3 3,
    .step (.bin .add 8 (.reg 8) (.lit 1)) 4 4,
-   .step (.cmp .lt (.reg 8) (.reg 5)) 5 22,
-   .step (.set 10 (.reg 8)) 6 6,
-   .step (.cmp .lt (.reg 4) (.reg 10)) 7 3,
-   .step (.bin .sub 11 (.reg 10) (.lit 1)) 8 8,
-   .step (.call cmp [] [0, 1, 2, 3, 10, 11, 12] []) 9 26,
-   .step (.cmp .eq (.reg 12) (.lit 0)) 10 20,
-   .step (.drop 12) 11 11,
-   .step (.cmp .eq (.reg 6) (.lit 0)) 17 12,
-   .step (.bin .sub 13 (.reg 8) (.reg 4)) 13 13,
-   .step (.clear 14) 14 14,
-   .step (.call credit [] [13, 14] []) 15 26,
-   .step (.cmp .lt (.reg 9) (.reg 14)) 16 24,
-   .step (.bin .add 9 (.reg 9) (.lit 1)) 17 17,
-   .step (.call exchange [] [0, 1, 2, 10, 11] []) 18 26,
-   .step (.set 10 (.reg 11)) 19 19,
-   .jump 6,
-   .step (.drop 12) 21 21,
-   .jump 3,
-   .step (.set 7 (.lit 1)) 23 23,
+   .step (.cmp .le (.reg 5) (.reg 8)) 5 7,
+   .step (.set 7 (.lit 1)) 6 6,
    .ret true,
+   .step (.set 10 (.reg 8)) 8 8,
+   .step (.cmp .lt (.reg 4) (.reg 10)) 9 23,
+   .step (.bin .sub 11 (.reg 10) (.lit 1)) 10 10,
+   .step (.clear 12) 11 11,
+   .step (.call cmp [] [0, 1, 2, 3, 10, 11, 12] []) 12 26,
+   .step (.cmp .eq (.reg 12) (.lit 0)) 14 13,
+   .jump 23,
+   .step (.cmp .eq (.reg 6) (.lit 0)) 20 15,
+   .step (.bin .sub 13 (.reg 8) (.reg 4)) 16 16,
+   .step (.clear 14) 17 17,
+   .step (.call credit [] [13, 14] []) 18 26,
+   .step (.cmp .lt (.reg 9) (.reg 14)) 19 24,
+   .step (.bin .add 9 (.reg 9) (.lit 1)) 20 20,
+   .step (.call exchange [] [0, 1, 2, 10, 11] []) 21 26,
+   .step (.set 10 (.reg 11)) 22 22,
+   .jump 8,
+   .jump 3,
    .step (.set 7 (.lit 0)) 25 25,
    .ret true,
    .ret false]
@@ -82,9 +82,9 @@ private def checkBodies [DecidableEq Instr] (tuning : Tuning p)
 def engine? [DecidableEq Instr] (p : Checked) (leaf insertion partition : Target p) : Option (Engine p) := do
   let pivot ← target p partition.proc 4
   let partitionAt ← target p partition.proc 5
-  let compareAt ← target p insertion.proc 8
-  let swapAt ← target p insertion.proc 17
-  let credit ← target p insertion.proc 14
+  let compareAt ← target p insertion.proc 11
+  let swapAt ← target p insertion.proc 20
+  let credit ← target p insertion.proc 17
   let tuning ← Tuning.read leaf credit
   checkBodies tuning compareAt swapAt pivot partitionAt partition insertion
 
