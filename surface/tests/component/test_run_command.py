@@ -220,6 +220,8 @@ pub fn other():word
                 self.assertEqual(run("tagged", "[[5,7],[]]"), dict(status="err", result=None, error="hex:0507"))
                 self.assertEqual(run("suffix", "[[1,2,3,4],2]"), dict(status="ok", result=[3, 4]))
                 self.assertEqual(run("suffix", "[[1,2,3,4],5]"), dict(status="err", result=None, error=[1, 2, 3, 4]))
+                self.assertEqual(run("enabled", json.dumps(key)), dict(status="ok", result=True))
+                self.assertEqual(run("enabled", json.dumps(row)), dict(status="err", result=None))
                 changed = dict(row, flags=[False, True])
                 self.assertEqual(run("flags", json.dumps([row, changed])), dict(status="ok", result=[False, True]))
                 self.assertEqual(run("flags", json.dumps([key, changed])), dict(status="err", result=None, error=[True, False]))

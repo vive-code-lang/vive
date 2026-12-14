@@ -3364,7 +3364,7 @@
       "kind": "positive",
       "check": "check",
       "run": false,
-      "note": "The readers lend windows, slices, arrays, record fields and unread cursor ranges from the declared input on each exit.",
+      "note": "The readers lend arrays, fields, unread cursor ranges and windows on either exit. A helper borrows the array field of a read-only record.",
       "contracts": [
         "VC-003",
         "VC-005"

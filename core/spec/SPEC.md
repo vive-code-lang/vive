@@ -1217,6 +1217,8 @@ A shared cut such as `slice.open child batch.pending i n ?` can use a
 visible field of a record reference. For a cursor field, `i` counts
 from the first unread element. To lend the whole field, use
 `borrow.place src batch pending` then `borrow.place child src`.
+A shared descriptor argument may name a visible array, buffer or cursor
+field of a read-only product input. The loan leaves the product intact.
 
 For a shared `bytes` or `view<u8>` destination, `borrow.place` can also
 lend all initialized octets of a named `slice<u8>`, octet array or octet

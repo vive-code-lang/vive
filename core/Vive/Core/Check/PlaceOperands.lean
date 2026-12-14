@@ -99,11 +99,13 @@ private def unboundPath? (declared : DeclaredSlots d) (token : String) : Option 
   return path
 
 /-- A read-only sequence operand keeps its original storage as the lender. -/
+private def sequenceInput (s : Slot) := s.live && (s.ty.byteCarrier matches .bytes | .view false _ | .slice _)
+
 private def readsSequence (site : Line) (token : String) (formal : Option Slot) (ty : Ty) : Bool :=
   match formal with
-  | some f => f.live && match ty with
-    | .named .. => f.ty.isTypedView
-    | .array .. | .buf _ | .compact _ => (f.ty.byteCarrier matches .bytes | .view false _ | .slice _)
+  | some f => match ty with
+    | .named .. => f.live && f.ty.isTypedView
+    | .array .. | .buf _ | .compact _ => sequenceInput f
     | _ => false
   | none => match site.words with
     | "slots.has" :: source :: _ => source == token && (ty matches .slots _)
@@ -147,7 +149,9 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   -- An opened product binds all its children. A later operand can
   -- reuse one of those slots without walking the layout again.
   if usePlace && (b.position? token).isSome then return (b,token)
-  if usePlace && canOpen records d.layoutSite ty fields then
+  -- Unpacking a read-only input would write its slot. Lend the resident field.
+  if usePlace && canOpen records d.layoutSite ty fields &&
+      !(formal.any sequenceInput && d.requiredReadOnly.contains root) then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields

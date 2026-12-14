@@ -481,7 +481,7 @@ A `fn` infers a unique lender across field types. Choose `@src` or admit `@left|
 
 `fn prefix(row:&u8[4], n:word):bytes => row[..n]` and `fn first(rows:bytes[]):bytes => rows[0]` lend bytes. Inference prefers windows, then references or `u8[]`, then tables. Returned loans keep slice arguments live.
 
-Compute scalars before returning `src[start,size]`. `on fail fail src` lends it all. Lend fields like `row.flags`. `&compact<T>` lends unread elements.
+Compute scalars before returning `src[start,size]`. `on fail fail src` lends the whole range. Call `read(row.flags)?` to lend an array field. To return that loan, declare `row:&Row`. `&compact<T>` lends unread elements.
 
 ### Know the unit of every index
 

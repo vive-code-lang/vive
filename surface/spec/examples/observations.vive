@@ -80,6 +80,10 @@ pub fn suffix(src:&u16[4], i:word) -> body:u16[] ! all:u16[]
   on fail fail src
   return src[i..]
 
+fn flag_at(xs:bool[], i:word):bool => xs[i]
+
+pub fn enabled(packet:Packet):bool => flag_at(packet.flags, packet.count)?
+
 pub fn flags(expected actual:&Packet) -> found:bool[]@actual ! wanted:bool[]@expected
   on fail fail expected.flags
   guard actual.count == expected.count

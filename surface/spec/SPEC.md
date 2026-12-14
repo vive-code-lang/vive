@@ -5921,8 +5921,10 @@ can refuse before the callee runs.
 
 A visible field of a named record can lend any of these ranges.
 For example, `packet.flags` and `packet.flags[..]` lend the same array.
-The [flags reader](examples/observations.vive) borrows the original
-field from the declared input on each exit. Indexing a collection to
+The [packet readers](examples/observations.vive) use `packet:Packet`
+to pass the flags to a helper and `&Packet` to return the field on
+either exit. An explicit `&packet.flags` borrows the array before
+later arguments run. They cannot change its storage. Indexing a collection to
 find the record still checks the index.
 
 A `bytes` result can borrow a named `u8[]`, `&u8[N]`, `&buffer<u8>` or
