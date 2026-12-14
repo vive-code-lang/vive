@@ -9,8 +9,9 @@ namespace Vive.Core
 abbrev RecordIndex (rs : List Record) :=
   {get : String → Option Record // ∀ n, get n = rs.find? (·.name == n)}
 
+/-- Apply the name argument so the scan specializes to the record field. -/
 abbrev RecordIndex.direct (rs : List Record) : RecordIndex rs :=
-  ⟨findDecl? rs Record.name, findDecl?_eq rs Record.name⟩
+  ⟨fun n => findDecl? rs Record.name n, findDecl?_eq rs Record.name⟩
 
 @[noinline] def RecordIndex.prepare (rs : List Record) : Thunk (RecordIndex rs) :=
   Thunk.mk fun _ => ⟨(Analysis.NameIndex.first Record.name rs).get, fun _ => rfl⟩
