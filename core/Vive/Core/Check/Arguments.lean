@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed.Monadic
 import Vive.Core.Instantiation.Selection
 import Vive.Core.TypeBindings
 import Vive.Source.Call
@@ -96,7 +97,7 @@ def Check.inferredCallTypes (name : String) (params : List String) (bindings : L
     inputs and result slots in formal order. Discards contribute no type. -/
 def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option (Nat × Option CallWindow)))
     (seed : TypeBindings.Env := []) : Result TypeBindings.Env :=
-  (callee.args.zip actuals).foldlM (init := seed) fun bs (formal, actual) =>
+  Analysis.Indexed.foldPairsM callee.args actuals seed fun bs _ formal actual =>
     match actual with
     | some (i,_) => inferCallBinding callee.sourceName bs formal.ty (d.slot i).ty
     | none => pure bs

@@ -79,7 +79,8 @@ theorem reader (worker caller : Proc) (spelled args methods) :
         result worker methods spelled (observations worker caller args) := by
   unfold result observations
   rw [←checked]
-  simp only [Check.callTypes,Check.argumentBindings,pure_bind]
+  simp only [Check.callTypes,Check.argumentBindings,Vive.Analysis.Indexed.foldPairsM_unindexed,
+    bind_pure_comp,List.forIn_yield_eq_foldlM,id_map',pure_bind]
   by_cases h : (worker.params.drop spelled.length).isEmpty
   · rw [if_pos h,if_pos h]; rfl
   rw [if_neg h,if_neg h]
