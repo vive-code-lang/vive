@@ -1,44 +1,23 @@
 import std.vector_extend_within (vector_extend_copy_within)
-import std.owned_vector (Vector)
 
-pub proc within(out:mutbytes, n:word, cap:word, first:word, stop:word, salt:word, result?:word) ok = result err =
-  locals vec:Vector<word> item:word i:word length:word at:word phase:word
-  buffer.init vec cap else failed
-  set i 0
-fill:
-  lt i n else extend
-  xor item i salt
-  buffer.put vec item else bad_item
-  add i i 1
-  jump fill
-extend:
-  call vector_extend_copy_within vec first stop -> full unchanged
-full:
-  set phase 1
-  jump observe
-unchanged:
-  set phase 3
-observe:
-  buffer.len length vec
-  set i length
-drain:
-  eq i 0 -> done take
-take:
-  buffer.take vec item else discard
-  sub i i 1
-  shl at i 3
-  bytes.write out at u64le item else bad_item
-  drop item
-  jump drain
-done:
+places: word
+arithmetic wrapping
+
+pub fn within out:mutbytes, n cap first stop salt -> result
+  using on fail vec := buffer.init<word>(cap)?
+  for i in ..n
+    item := i ^ salt
+    buffer.put(vec, item)?
+  phase := 3
+  if try vector_extend_copy_within(edit vec, first, stop) then phase = 1
+  size := vec.len
+  let item
+  left := size
+  while left != 0
+    buffer.take(vec, item)?
+    left -= 1
+    at := left << 3
+    bytes.write out at u64le item ?
+    drop item
   drop vec
-  shl result length 32
-  or result result phase
-  return ok
-bad_item:
-  drop item
-discard:
-  drop vec
-failed:
-  return err
-end
+  return (size << 32) | phase

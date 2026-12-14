@@ -15,7 +15,7 @@ CC=gcc python3 bench/scalar-extend/check.py "$PWD" "$work/append"
 
 The [runner](check.py) compares accepted and refused ranges against the original input for words, f32 and f64. The floating-point cases include signed zero and NaN payloads. It checks the resulting bits in release, sanitizer and selected reference runs. On success it writes `$work/append/qualification.json`, including the issuing revision and the [checked example](../../spec/examples/storage-scalar-extend.vive) returning 323. For the public vector operation see [extending from a range](../vector-extend-within/README.md).
 
-To compare the current word worker with the [hybrid worker](vector.vive.in) used in the elapsed study, follow the [collection setup](../collections/README.md#check-the-operation) and install Clang 18. The [driver](vector.py) imports the hybrid under the public copy name. The [replay](vector_replay.py) checks both workers against Rust, injected allocation failures and the typed Reference.
+To compare the current word worker with the [typed implementation](vector.vive.in) of the elapsed study’s hybrid algorithm, follow the [collection setup](../collections/README.md#check-the-operation) and install Clang 18. The [driver](vector.py) imports the hybrid under the public copy name. The [replay](vector_replay.py) checks both workers against Rust, injected allocation failures and the typed Reference.
 
 ```sh
 python3 bench/scalar-extend/vector.py build "$PWD" "$PWD" "$work/vector"

@@ -4,6 +4,13 @@
 
 `vector_extend_copy_within<T>` reserves capacity through the same checked range operation, then copies directly into the vacant tail. The element must permit copying. The clone-by-element path handles an observable clone callback.
 
+The [typed workload](workload.vive) defines `extend_work` for
+bulk words, individual words and two-word owners. The [driver](client.py)
+selects a provider and instantiates the family. Both clone paths end
+the source loan before appending. The owner path copies both payload
+words. After the timed call, `within_trace` takes the residents from the
+back and writes each tag at its original index.
+
 The Rust 1.88 owning replay covers 1,046 histories, 750 invalid ranges and 120 actual clone panics. Seventy panics followed a successful append. Rust checked all 714 clone sources against the original residents. The native clients matched contents and release order, including 774 denied allocations and 16,470 releases. For words, 532 cases include full-width salts, 396 invalid ranges and 552 separately replayed allocation denials. Release and fatal ASan/UBSan/LSan builds agree with both Rust and the typed Reference on their shared cases. The checker rejects overlapping mutation, a source attributed to a different edit and an edit forged outside the library. Two Lean lemmas cover borrowing an original resident after a prefix was appended and preserving a clone on a refused full-buffer put. [Owning replay](check.py) · [Word replay](words.py) · [Source proofs](Range.lean)
 
 ## Performance

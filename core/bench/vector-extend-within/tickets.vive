@@ -1,115 +1,58 @@
 import std.vector_extend_within (VectorExtendWithin, vector_extend_from_within, vector_extend_within_finish, vector_extend_within_into_partial, vector_extend_within_put, vector_extend_within_source)
-import std.owned_vector (Vector)
 
 pub resource Ticket payload:owner
+places: word
+places item:Ticket vec:buffer<Ticket>
+arithmetic wrapping
 
-proc ticket(tag:word, item?:Ticket) ok tag item err tag
-  locals raw:owner tail:word
-  xor tail tag 90
-  owner.from raw tag tail else refused
-  pack item raw
-  return ok
-refused:
-  return err
-end
+fn ticket tag -> item => Ticket(owner.from(tag, tag ^ 90)?)
 
-proc pay(item:Ticket, tag?:word) ok tag err tag
-  locals raw:owner
-  unpack item raw
-  owner.load tag raw 0 else malformed
-  drop raw
-  return ok
-malformed:
-  drop raw
-  set tag 0
-  return err
-end
+fn pay take item -> tag
+  using raw := move item.payload
+  on fail return 0
+  return raw[0]
 
-proc close(vec:Vector<Ticket>, code:word) ok code err code
-  locals item:Ticket tag:word
-next:
-  buffer.take vec item else release
-  call pay item tag -> fold fold
-fold:
-  mul code code 257
-  add code code tag
-  drop tag
-  jump next
-release:
-  buffer.release_empty vec -> done next
-done:
-  return ok
-end
+fn close take vec val code -> result
+  let item
+  retry
+    while try buffer.take(vec, item)
+      code = code * 257 + pay(move item)
+    buffer.release_empty(vec) or retry
+  return code
 
-pub proc ticket_within(mode:word, result?:word) ok = result err =
-  locals vec:Vector<Ticket> edit:VectorExtendWithin<Ticket> view:ref<VectorExtendWithin<Ticket>> src:ref<Ticket> raw:ref<owner> item:Ticket first:word stop:word id:word code:word
-  buffer.init vec 1 else failed
-  set id 11
-  call ticket id item else no_ticket
-  buffer.put vec item else bad_original
-  set stop 1
-  select.eq first mode 2 1 0
-  call vector_extend_from_within<Ticket> vec first stop edit else no_space
-  eq mode 1 -> stop_early borrow
-borrow:
-  ref.local view edit
-  call vector_extend_within_source<Ticket> view src else exhausted
-  ref.field raw src payload
-  ref.load id raw 0 else bad_src
-  drop raw
-  drop src
-  drop view
-  call vector_extend_within_finish<Ticket> edit vec -> premature clone
-clone:
-  add id id 100
-  call ticket id item else stop_early
-  call vector_extend_within_put<Ticket> edit item else bad_item
-  jump extra
-exhausted:
-  drop view
-extra:
-  set id 880
-  call ticket id item else stop_early
-  call vector_extend_within_put<Ticket> edit item -> bad_advance reclaimed
-reclaimed:
-  drop id
-  call pay item id -> finish finish
-finish:
-  call vector_extend_within_finish<Ticket> edit vec else stop_early
-  set code 1
-  jump drain
-bad_original:
-  drop id
-  call pay item id -> no_ticket no_ticket
-no_ticket:
-  set code 4
-  jump drain
-no_space:
-  set code 3
-  jump drain
-premature:
-  set code 9
-  jump drain
-bad_src:
-  drop raw
-  drop src
-  drop view
-  jump stop_early
-bad_item:
-  drop id
-  call pay item id -> bad_advance bad_advance
-bad_advance:
-  set code 9
-  jump partial
-stop_early:
-  set code 2
-partial:
-  call vector_extend_within_into_partial<Ticket> edit vec -> drain drain
-drain:
-  call close vec code -> done done
-done:
-  set result code
-  return ok
-failed:
-  return err
-end
+fn read view:&VectorExtendWithin<Ticket> -> id
+  using src := vector_extend_within_source(view)?
+  return src.payload[0]
+
+fn extend edit vec, mode -> code
+  if !try invoke ticket(11, item) return 4
+  if !try buffer.put(vec, item)
+    _ := pay(move item)
+    return 4
+  first := if mode == 2 then 1 else 0
+  if !try invoke vector_extend_from_within(move vec, first, 1, cursor) return 3
+  status := 2
+  if mode == 1 then goto partial
+  if try invoke read(&cursor, id)
+    # A source is pending, so premature finish must return the edit.
+    if try invoke vector_extend_within_finish(move cursor, vec) return 9
+    if !try invoke ticket(id + 100, item) then goto partial
+    if !try vector_extend_within_put(edit cursor, move item)
+      _ := pay(move item)
+      status = 9
+      goto partial
+  # A refused extra clone still belongs to the caller.
+  if !try invoke ticket(880, item) then goto partial
+  if try vector_extend_within_put(edit cursor, move item)
+    status = 9
+    goto partial
+  _ := pay(move item)
+  if try invoke vector_extend_within_finish(move cursor, vec) return 1
+  partial:
+  invoke vector_extend_within_into_partial cursor vec either
+  return status
+
+pub fn ticket_within mode -> result
+  vec := buffer.init<Ticket>(1)?
+  code := extend(edit vec, mode)
+  return close(move vec, code)

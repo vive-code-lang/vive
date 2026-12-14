@@ -1,75 +1,43 @@
 import std.vector_extend_within (VectorExtendWithin, vector_extend_from_within, vector_extend_within_finish, vector_extend_within_into_partial, vector_extend_within_put, vector_extend_within_source)
-import std.owned_vector (Vector, vector_push)
+import std.vector_storage (vector_push)
 
-pub proc within(out:mutbytes, n:word, cap:word, first:word, stop:word, interrupt:word, result?:word) ok = result err =
-  locals vec:Vector<owner> edit:VectorExtendWithin<owner> view:ref<VectorExtendWithin<owner>> src:ref<owner> item:owner i:word calls:word phase:word id:word tag:word tail:word len:word at:word
-  buffer.init vec cap else failed
-  set i 0
-fill:
-  lt i n else begin
-  xor tail i 90
-  owner.from item i tail else discard
-  call vector_push<owner> vec item else bad_item
-  add i i 1
-  jump fill
-begin:
-  set calls 0
-  call vector_extend_from_within<owner> vec first stop edit else refused
-clone:
-  ref.local view edit
-  call vector_extend_within_source<owner> view src else exhausted
-  ref.load id src 0 else bad_src
-  drop src
-  drop view
-  add calls calls 1
-  eq calls interrupt -> partial create
-create:
-  shl tag calls 7
-  add tag tag id
-  add tag tag 50000
-  xor tail tag 90
-  owner.from item tag tail else partial
-  call vector_extend_within_put<owner> edit item -> clone bad_clone
-bad_src:
-  drop src
-  drop view
-  jump partial
-bad_clone:
-  drop item
-partial:
-  set phase 2
-  call vector_extend_within_into_partial<owner> edit vec -> observe observe
-exhausted:
-  drop view
-  call vector_extend_within_finish<owner> edit vec else partial
-  set phase 1
-  jump observe
-refused:
-  set phase 3
-observe:
-  buffer.len len vec
-  set i len
-drain:
-  eq i 0 -> done pop
-pop:
-  buffer.take vec item else discard
-  sub i i 1
-  owner.load tag item 0 else bad_item
-  drop item
-  shl at i 3
-  bytes.write out at u64le tag else discard
-  jump drain
-done:
-  shl result len 32
-  shl at calls 3
-  or result result at
-  or result result phase
-  drop vec
-  return ok
-bad_item:
-  drop item
-discard:
-  drop vec
-failed:
-  return err
-end
+places: word
+arithmetic wrapping
+
+fn make tag -> item:owner => owner.from(tag, tag ^ 90)?
+
+fn read view:&VectorExtendWithin<owner> -> id
+  using src := vector_extend_within_source(view)?
+  return src[0]
+
+# A failed clone leaves its predecessors in the vector.
+fn extend edit vec:buffer<owner>, first stop interrupt -> status
+  if !try invoke vector_extend_from_within(move vec, first, stop, cursor) return 3
+  calls := 0
+  while try invoke read(&cursor, id)
+    calls += 1
+    if calls == interrupt then break
+    if !try invoke make((calls << 7) + id + 50000, item) then break
+    if !try vector_extend_within_put(edit cursor, move item)
+      drop item
+      break
+  if try invoke vector_extend_within_finish(move cursor, vec) return (calls << 3) | 1
+  invoke vector_extend_within_into_partial cursor vec either
+  return (calls << 3) | 2
+
+pub fn within out:mutbytes, n cap first stop interrupt -> result
+  using vec := buffer.init<owner>(cap)?
+  for i in ..n
+    vector_push(edit vec, make(i)?)?
+  status := extend(edit vec, first, stop, interrupt)?
+  size := vec.len
+  let item:owner
+  left := size
+  while left != 0
+    buffer.take(vec, item)?
+    using item
+    tag := item[0]
+    left -= 1
+    at := left << 3
+    bytes.write out at u64le tag ?
+  return (size << 32) | status

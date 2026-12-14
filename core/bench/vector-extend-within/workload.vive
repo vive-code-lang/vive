@@ -1,0 +1,52 @@
+pub family Within T owns direct extend
+  arithmetic wrapping
+
+  fn extend_work edit vec:buffer<T>, first stop:word
+    static if direct
+      {extend}_copy_within(edit vec, first, stop)?
+    static else
+      cursor := {extend}_from_within(move vec, first, stop)?
+      on fail
+        invoke {extend}_within_into_partial cursor vec either
+      while true
+        let tag tail:word
+        using view := &cursor
+          if !try invoke {extend}_within_source(view, source) then break
+          using source
+          static if owns
+            tag = source[0]
+            tail = source[1]
+          static else
+            ref.word tag source
+        static if owns
+          {extend}_within_put(edit cursor, owner.from(tag, tail)?)?
+        static else
+          {extend}_within_put(edit cursor, move tag)?
+      invoke {extend}_within_finish(move cursor, vec)?
+
+  pub fn within_trace(out:mutbytes, n cap first stop:word) -> result:word
+    using vec := buffer.init<T>(cap)?
+    for i in ..n
+      static if owns
+        using on fail item := owner.from(i, i * 257 + 19)?
+        buffer.put(vec, item)?
+      static else
+        item := i
+        buffer.put(vec, item)?
+    extend_work(edit vec, first, stop)?
+    size := vec.len
+    let item:T
+    left := size
+    while left != 0
+      buffer.take(vec, item)?
+      using item
+      let tag:word
+      static if owns
+        tag = item[0]
+        guard item[1] == tag * 257 + 19
+      static else
+        tag = item
+      left -= 1
+      at := left << 3
+      bytes.write out at u64le tag ?
+    return size
