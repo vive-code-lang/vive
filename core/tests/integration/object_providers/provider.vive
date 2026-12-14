@@ -6,33 +6,19 @@ extern c fn make(seed:i16) -> output:Window = make_window
 extern c noescape fn scan(p:&Window, data:i16[], index:u8) -> sample:i32 = scan_window
 
 # The C provider sees the same resident before and after the descriptor moves.
-pub proc twice in seed:i16 data:slice<i16> index:u8 sum?:i32 ok = sum err =
-  locals value:Window box:Box<Window> other:Box<Window> root:ref<Box<Window>> view:ref<Window> a:i32 b:i32
-  call make seed value ?
-  call box_new value box ?
-  ref.local root box
-  call box_ref root view else failed
-  call scan view data index a else failed
-  move box other
-  ref.local root other
-  call box_ref root view else close
-  call scan view data index b else close
-  int.add sum a b else close
-  drop other
-  return ok
-failed:
-  drop box
-  return err
-close:
-  drop other
-  return err
-end
+pub fn twice(seed:i16, data:i16[], index:u8) -> sum:i32
+  let first:i32
+  box := box_new(make(seed)?)?
+  using on fail box
+    first = scan(box_ref(&box)?, ..)?
+  using moved := move box
+  return first + scan(box_ref(&moved)?, ..)?
 
 extern c noescape fn adjust(edit p:Window, edit tick:word, accept:word) -> sample:word = adjust_window
 
 pub fn advance(edit p:Window, accept:word) -> out:word
   tick := 4
-  invoke adjust p tick accept sample ?
+  sample := adjust(edit p, edit tick, accept)?
   return tick + sample
 
 extern c noescape fn publish(edit rows:mutview<Window> accept:word step:i16=1) -> count:word = publish_windows
