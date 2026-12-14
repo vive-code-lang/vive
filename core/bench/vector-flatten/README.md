@@ -2,6 +2,12 @@
 
 `RowVector<W,T>` stores rows contiguously in a single `Vector<T>`. Each row offered to the vector must have type `FixedArray<W,T>`. The library checks its length when constructing the row. Clients cannot construct either representation directly. Pushing a row moves its elements into the common backing. If the backing cannot grow, the caller gets both the original table and the offered row back. Looking up a row borrows its elements from the table. [Library](../../std/fixed_rows.vive)
 
+Use `width_even(width_one()?)?` to build a width of two.
+`width_even`, `width_odd`, `fixed_width` and `fixed_array` borrow
+their width. `row_vector_len`, `row_vector_capacity`,
+`row_vector_width` and `row_vector_row` borrow their table.
+Close any returned loan before `row_vector_push(edit table, move row)?`.
+
 `vector_into_flattened` consumes the table and returns its element vector. Flattening transfers the allocation without visiting or disposing of any element. Width zero supports empty rows and yields an empty flat vector. The representation uses explicit width witnesses and stores elements with Vive's existing `Vector<T>` layout. Rust's native fixed-array ABI and its capacity rules for arbitrary zero-sized element types have separate semantics. [Rust 1.88 implementation](https://doc.rust-lang.org/1.88.0/src/alloc/vec/mod.rs.html) 
 
 ## Ownership and costs

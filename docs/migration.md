@@ -532,6 +532,11 @@ Apply the same rule to helpers that forward the deque or lend a
 destination arena from a retained owner. When only a
 private copy of a copyable record should change, use `val`.
 
+In [fixed-width rows](../tests/migration/fixed_rows.vive491), the patch
+removes `edit` when a call borrows a width or reads a table. For example,
+write `fixed_array(shape, move data)?` and `row_vector_row(table, i)?`.
+Keep `row_vector_push(edit table, move row)?` for insertion.
+
 A byte destination can stay shared while the operation writes to its
 backing storage. Check the destination and scalar modes when migrating
 Base64, JSON, binary framing, row copies and OS transfers. Keep `edit`

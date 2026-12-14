@@ -43,6 +43,7 @@ OUTCOMES = {
     "parameter_capture": 309,
     "field_binders": 35,
     "field_reads": 411,
+    "fixed_rows": 47,
     "fragment_bindings": 64,
     "fragment_choice": 5,
     "field_capture": 12,

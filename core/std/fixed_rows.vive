@@ -21,22 +21,20 @@ pub fn width_one() -> width:FixedWidth<WidthOne>
 
 places width:&FixedWidth<W> table:&RowVector<W,T>
 
-pub fn fixed_width<W>(edit shape:&FixedWidth<W>) -> n
-  let field:&word
-  n = shape.value
+pub fn fixed_width<W>(shape:&FixedWidth<W>) -> n => shape.value
 
-fn next_width<W> edit width val bit -> n
+fn next_width<W> width val bit -> n
   invoke fixed_width width old?
   guard old in 1..word.msb_mask
   n = (old <<% 1) +% bit
 
 static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
-  pub fn operation<W> edit width -> result:FixedWidth<Kind<W>>
+  pub fn operation<W> width -> result:FixedWidth<Kind<W>>
     let n
     invoke next_width width value n?
     pack result n
 
-pub fn fixed_array<W,T> edit width take data:buffer<T> -> array:FixedArray<W,T> ! data
+pub fn fixed_array<W,T> width take data:buffer<T> -> array:FixedArray<W,T> ! data
   invoke fixed_width width n?
   guard data.len == n
   pack array data
@@ -59,12 +57,12 @@ namespace row_vector
     refused:
     fail
 
-  pub fn len<W,T> edit table -> n
+  pub fn len<W,T> table -> n
     n = table.rows
 
-  pub fn width<W,T> edit table -> width:&FixedWidth<W> => &table.width
+  pub fn width<W,T> table -> width:&FixedWidth<W> => &table.width
 
-  pub fn row<W,T> edit table val index -> view:T[]
+  pub fn row<W,T> table val index -> view:T[]
     let count size, width, data:&buffer<T>
     invoke len table count?
     if index < count
@@ -78,7 +76,7 @@ namespace row_vector
       drop(width)
     fail
 
-  pub fn capacity<W,T> edit table -> n
+  pub fn capacity<W,T> table -> n
     let size, storage:&buffer<T>
     width := &table.width
     if try invoke fixed_width(width, size)
