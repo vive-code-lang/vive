@@ -40,12 +40,18 @@ theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, SingleToken x) : S
 
 theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemplate ts).toList, SingleToken x := by
   intro x mem
-  apply SingleToken.plain
-  · obtain ⟨i,_,_,entry⟩ := (Parser.Layout.Template.source ts).member mem
+  have same : x.placeKey = x := by
+    obtain ⟨i,_,_,entry⟩ := (Parser.Layout.Template.source ts).member mem
     have lt := Nat.lt_of_lt_of_le entry.bounds.1 entry.bounds.2
     have plain := lexical scan (Array.mem_toList_iff.mpr (Array.getElem_mem lt))
     rw [←getElem!_pos ts i lt] at plain
-    cases entry <;> exact plain
+    rw [entry.origin]
+    unfold Parser.Layout.Template.spanToken Vive.Surface.Frame.Template.joinedRole
+    dsimp only
+    split
+    · simp [Token.placeKey,plain]
+    · split <;> simp [Token.placeKey,plain]
+  simp only [SingleToken,same,and_self]
   intro lf
   have raw : '\n' ∈ letters (rowTemplate ts).toList := List.mem_flatMap.mpr ⟨x,mem,lf⟩
   rw [preserved] at raw
