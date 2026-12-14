@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
+import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Parser
 
 /-! Observe casts and operand widths before draft 491 erases the source types. -/
@@ -302,9 +303,9 @@ def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y 
 /-- Draft destinations could fix a generic input or convert a chosen field.
     An unchanged input still supplies a width if another expansion needs a cast. -/
 def typedOperand (e : Expr) (ty target : String) : Compile Unit := do
-  let contextual := contextual (← get)
-  let s := (← get).shapes
-  if !contextual e && s.isInteger ty && !(s.integerFit (some ty) (some target) matches .identity) then
+  let ctx ← get
+  let r := ctx.shapes.integerRead ctx.calls.storageType? (some ty) (some target)
+  if !contextual ctx e && (ctx.shapes.isInteger ty || r.referent?.isSome) && !(r.fit matches .identity) then
     preserve e.site target
   else preserve e.site target "peerSlot"
 
@@ -317,5 +318,33 @@ def inferredField (hint : Expr → Compile String) (e : Expr) (target : String) 
   if ctx.shapes.integerFit (some ty) (some target) matches .checked then
     typedOperand e ty target
   else promotion e.site (some ty) (some target)
+
+/-- On retry, the draft could erase a lexical match such as Ignore<u8>.
+    Recover all the chosen parameters from the specialized signature. -/
+def aliasArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String)) :
+    Compile Unit := do
+  let s := (← get).calls
+  unless s.aliasScope.isSome && resolved.typeParams.isEmpty do return
+  let nested := evidence.filter fun (f,_) => f.live && f.type.any fun ty =>
+    !c.typeParams.contains (unanchored ty) && needsTypeArgument c.typeParams (unanchored ty)
+  if nested.isEmpty then return
+  let raw : Core.TypeScope := {}
+  let bindings := fun (f : Source.Formal) (ty : String) => do
+    let declared ← raw.resolve c.typeParams (unanchored (f.type.getD "word"))
+    let supplied ← raw.resolve s.parameters (unanchored ty)
+    Core.Check.inferCallBinding "" [] declared supplied
+  let mut chosen := []
+  for f in c.inputs ++ c.successResults, g in resolved.inputs ++ resolved.successResults do
+    if let some ty := g.type then
+      if let .ok bs := bindings f ty then chosen := bs ++ chosen
+  let some args := c.typeParams.mapM fun n => (chosen.lookup n).map Core.Ty.spelling | return
+  let pin := nested.any fun (f,ty) =>
+    match bindings f ty with
+    | .error _ => false
+    | .ok bs => bs.any fun (n,a) =>
+      (chosen.lookup n).any fun b => s.storageType? a.spelling != s.storageType? b.spelling
+  let site := Lean.Json.mkObj [("argument", Lean.toJson ((← get).cursor.path,t.line,t.column))]
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin)]).compress)
+
 
 end Vive.Surface.Frame.Numbers

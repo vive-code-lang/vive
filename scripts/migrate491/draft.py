@@ -81,6 +81,7 @@ class Draft(Source):
         self.worker_inputs = {}
         self.value_calls = []
         self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
+        self.static_callers = {tuple(site): row for site, row in report["staticCallers"]}
         self.origins = report["origins"]
         self.indents = {}
         self.arguments = {(file, line, col): (single, (Path(dest), row, offset))
@@ -162,12 +163,12 @@ class Draft(Source):
                 retained.append((pos, read))
 
     def enclosing(self, source, pos=None):
-        """An operand supplied through several templates belongs to the outer call."""
+        """Find the call that supplied an operand, including header defaults."""
         calls = self.invocations.get(source, ())
         if pos is not None and calls:
             row, _ = self.position(pos)
             for i, ((file, line), _) in enumerate(calls):
-                if line == row and self.locate(file) == str(self.path):
+                if row in (line, self.template_lines.get(line)) and self.locate(file) == str(self.path):
                     return calls[i + 1:]
         return calls
 
@@ -203,7 +204,7 @@ class Draft(Source):
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
-                                      "all_fields", "cell_integer", "value_ops", "worker_alias"):
+                                      "all_fields", "cell_integer", "value_ops", "worker_alias", "type_arguments"):
                     payload = (filename, line), payload
                 if name == "numbers":
                     ty, (reason, end) = payload
@@ -260,10 +261,11 @@ def observe(path: Path, draft: Path) -> Draft:
 
 def collect(sources, events):
     """A template's authored arguments and body can belong to different files."""
-    origins, arguments, invocations = {}, {}, {}
+    origins, arguments, invocations, static_callers = {}, {}, {}, {}
     for src in sources.values():
         origins.update(src.origins)
         invocations.update(src.invocations)
+        static_callers.update(src.static_callers)
         arguments.update(src.arguments)
     indents = {}
     spawn = {site for src in sources.values() for site in src.spawn}
@@ -273,6 +275,7 @@ def collect(sources, events):
         src.refusals = refusals
         src.origins = origins
         src.invocations = invocations
+        src.static_callers = static_callers
         src.arguments = arguments
         src.files = sources
         src.indents = indents

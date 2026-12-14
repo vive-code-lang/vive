@@ -215,7 +215,14 @@
            readInteger e.site out (← eval.word e) r
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -279,4 +279,8 @@
+@@ -169,3 +169,5 @@
+   match (← get).calls.inferExpression c evidence expected with
+-  | .ok resolved => pure resolved
++  | .ok resolved =>
++    Numbers.aliasArguments t c resolved evidence
++    pure resolved
+   | .error why => problem t s!"{t.text}: {why}"
+@@ -279,4 +281,8 @@
      if mayEdit a then saved := {}
      let hint := callee.inputHint f <|> hints[f.name]?
 +    if !callee.typeParams.isEmpty && (callee.inputHint f).isNone && (callee.mode f matches .read | .value) then
@@ -224,7 +231,7 @@
 +        if (← get).shapes.isInteger target then Numbers.typedOperand arg ty target
      let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
        if let some v ← eval.application? arg hint none then pure (some v)
-@@ -335,5 +339,7 @@
+@@ -335,5 +341,7 @@
        let out ← dst.elim (freshSlot ty) pure
        match conversion with
 -      | .integer r => readInteger t.toSite out result r

@@ -164,8 +164,8 @@ class _Instance:
     parent: "_Instance | None" = None
 
 
-def _invocation(src, calls):
-    instance = None
+def _invocation(src, calls, outer=()):
+    instance = _Instance(None, tuple(sorted(dict(outer).items()))) if outer else None
     for (caller, row), args in reversed(calls):
         site = Path(src.locate(caller)), row
         instance = _Instance(site, tuple(sorted(dict(args).items())), instance)
@@ -176,7 +176,8 @@ def observed_instance(src, file, line, pos=None):
     """Recover the enclosing calls from the row that supplied a checked operand."""
     origins = src.origins.get(file)
     bindings = origins[line - 1][4] if origins else {}
-    instance = _invocation(src, src.enclosing((file, line), pos))
+    site = file, line
+    instance = _invocation(src, src.enclosing(site, pos), src.static_callers.get(site))
     return bindings, instance or _Instance(None, tuple(sorted(bindings.items())))
 
 
@@ -190,7 +191,7 @@ def shared_value(src, instances):
         return value
     # Two callers can write the same local alias for different types.
     for use in instances:
-        while use and use.parent:
+        while use and use.parent and use.parent.site:
             use = use.parent
         if use and use.site and use.site[0] != src.path:
             here, there = syntax_scope(src), syntax_scope(src.files[use.site[0]])
@@ -277,6 +278,9 @@ def instance_arguments(src, requests, *, caller_scope=False):
                                     for use, values in instances.items()))
         if len(common) == 1:
             return common.pop()
+        if base in ("operand_type", "choice_type") and all(u.site is None for u in instances):
+            if ty := columns.argument_type(provider, instances, pos):
+                return ty
         head = provider.path, provider.template_lines.get(row, row)
         observed = {(u.site, u.bindings) for u in instances}
         shared = provider.shared_templates.get(head[1])
@@ -636,7 +640,33 @@ def _observations(src, events, raw, cells):
         yield span, ty, "value" if reason == "choice" else reason, {}, key
 
 
+def _type_arguments(src):
+    """Retain an erased parameter across all expansions of the same call."""
+    calls = defaultdict(list)
+    for start, (site, (args, pin)) in src.trace("type_arguments"):
+        calls[start].append((site, args, pin))
+    for start, selections in calls.items():
+        if not any(pin for _, _, pin in selections):
+            continue
+        target = re.match(rf"{NAME.pattern}(?:\.{NAME.pattern})*(?=\s*\()", src.text[start:])
+        if not target or len({len(args) for _, args, _ in selections}) != 1:
+            src.review(start, "write the draft call's type arguments before expanding the alias")
+            continue
+        columns = defaultdict(lambda: defaultdict(set))
+        for (file, line), args, _ in selections:
+            _, key = observed_instance(src, src.locate(file), line, start)
+            for i, arg in enumerate(args):
+                columns[i][key].add(arg)
+        types = {i: shared_value(src, variants) for i, variants in columns.items()}
+        requests = {i: (start, "operand_type", columns[i]) for i, ty in types.items() if ty is None}
+        types.update(instance_arguments(src, requests))
+        if all(types.values()):
+            end = start + target.end()
+            src.replace(end, end, "<" + ",".join(types.values()) + ">")
+
+
 def rewrite(src):
+    _type_arguments(src)
     _shared_results(src)
     casts = {}
     offsets, amounts = set(), {}

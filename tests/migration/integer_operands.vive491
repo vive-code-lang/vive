@@ -4,13 +4,32 @@ fn prior(x:u8, y:i8):word
   debit := (if x == 255 then y else id(-1)?) +% -1
   guard debit == -129
   return total
+
 type Echo<T> = T
 fn echo<T>(x:T):Echo<T> => x
 family Adjust name I delta
   fn name(x:I, top:word):word => (x +% echo(delta)?).bits
 instantiate Adjust wide u8 top
 instantiate Adjust low i8 (-1)
+
+type Ignore<T> = u8
+record Pair<A,B> repr C left:A right:B derive copy forget
+fn pick<I,U>(p:Pair<Ignore<I>,Echo<U>>, n:I):I => n
+fragment Choose pair out
+  out = pick(pair,255 +% 1)?
+static for name Key in [small u16, large u32]
+  fn {name}(byte:u8) -> result:word
+    pair:Pair<Ignore<u8>,Key> := Pair(byte,300)?
+    expand Choose pair result
+
+fn loan<T>(x:&T):&T@x => &x
+fn last<T>(x y:T):T => y
+
 pub fn main():word
   guard wide(255, word.max)? == 254
   guard low(-128, 0)? == word.max - 128
+  byte:u8 := 255
+  guard small(byte)? == 256 && large(byte)? == 256
+  borrowed:word := last(loan(&byte)?,255 +% 1)?
+  guard borrowed == 256
   return prior(255, -128)?

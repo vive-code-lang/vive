@@ -122,10 +122,14 @@ def _projections(samples, name=None):
         yield key, project
 
 
-def argument_type(src, instances):
+def argument_type(src, instances, pos=None):
     """Choose a width at one call repeated by an enclosing static loop."""
     samples = [(u, dict(u.bindings), v) for u, values in instances.items() for v in values]
     for key, project in _projections(samples):
+        if pos is not None:
+            i = bisect_left(src.tokens, pos, key=lambda t: t.start)
+            if value := _outer_column(src, i, key, "type", project):
+                return value
         if args := outer_arguments(src, key, "type", instances, project):
             value, = set.union(*args.values())
             return value

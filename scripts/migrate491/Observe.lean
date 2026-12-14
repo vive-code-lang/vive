@@ -20,17 +20,20 @@ private def importInfo (dep : Source.FileImport × String) : Json :=
   Json.mkObj [("line",toJson d.line), ("name",toJson d.name), ("alias",toJson d.alias),
               ("kind",toJson kind), ("path",toJson path)]
 
-private def argumentOrigins (files : Source.Files) : Json × Json := Id.run do
+private def argumentOrigins (files : Source.Files) : Json × Json × Json := Id.run do
   let mut sites := #[]
   let mut invocations := #[]
+  let mut callers := #[]
   for (file,frame) in files.preparedFrames.toList do
     let some e := frame.expansion | continue
     for row in e.sites, line in [1:e.sites.size+1] do
       if !row.invocations.isEmpty then
         invocations := invocations.push (toJson ((file,line),row.invocations))
+      if !row.staticCaller.isEmpty then
+        callers := callers.push (toJson ((file,line),row.staticCaller.toList))
       for (offset,src) in row.argumentSites do
         sites := sites.push (toJson ((file,line,offset+1),src))
-  return (.arr sites,.arr invocations)
+  return (.arr sites,.arr invocations,.arr callers)
 
 private def slot (s : Core.Slot) : Json :=
   Json.mkObj [("name",toJson s.name), ("type",toJson s.ty.spelling), ("live",toJson s.live),
@@ -133,7 +136,7 @@ private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
     frame.expansion.map fun e => (file,Json.arr (e.sites.map (·.migrationSite)))
   let (parents,refusals) := callSites checked
-  let (arguments,invocations) := argumentOrigins files
+  let (arguments,invocations,callers) := argumentOrigins files
   let symbols := files.names.toList.filterMap fun (file,names) => do
     let unit ← files.declaredModule? file
     let (own,_) := Source.FileNames.ofModule unit ""
@@ -143,7 +146,7 @@ private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
     return (file,Json.mkObj entries)
   Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)), ("moduleSymbols",Json.mkObj symbols),
     ("columns",toJson (fileColumns files)), ("spawn",toJson parents), ("refusals",toJson refusals),
-    ("arguments",arguments), ("invocations",invocations), ("origins",Json.mkObj sites)]
+    ("arguments",arguments), ("invocations",invocations), ("staticCallers",callers), ("origins",Json.mkObj sites)]
 
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
     (exports : Members) (frontend? : Option Surface.Frontend := none) : Except String Json := do
