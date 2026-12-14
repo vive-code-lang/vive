@@ -836,18 +836,16 @@ def imported_worker(work, draft, vive):
     for entry, value in outcomes.items():
         assert run(vive, "run", app, "--entry", entry)["result"] == value
 
-    # Forwarding just the literal leaves the pasted name in the wrong scope.
+    # Both the complete name and its composed spelling belong to this caller.
     for private, public, expr in (
         ("fn sample():word => 8", "fn sample():word => 1", "sample()? + sam{tail}()?"),
         ("variant Sample = B | A", "codes Sample = A B", "Sample::B + Sam{tail}::B"),
     ):
-        declarations = f"private {private}\nfamily Pair(name, tail=ple)\n  fn name():word => {expr}\n"
-        client = f'import "bits.vive"\n{public}\ninstantiate Pair(main)\n'
-        lib.write_text(declarations)
-        app.write_text(client)
+        lib.write_text(f"private {private}\nfamily Pair(name, tail=ple)\n  fn name():word => {expr}\n")
+        app.write_text(f'import "bits.vive"\n{public}\ninstantiate Pair(main)\n')
         assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", "main")["value"] == 2
-        assert main(["--write", str(app)], draft=draft, vive=vive) == 1
-        assert (app.read_text(), lib.read_text()) == (client, declarations)
+        assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+        assert run(vive, "run", app, "--entry", "main")["result"] == 2
 
 
 def word_constructor(path, draft, vive):
