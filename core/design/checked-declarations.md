@@ -2007,6 +2007,9 @@ and assignment against the Core operands and both type layouts.
 For a `repr C` record, it follows each declared member name through
 nested products. Try `./dev coverage core/examples/collect_once.vive demo`
 to see whole jobs exchanged with their two-word keys.
+The [allocator example](../tests/integration/allocators/rows.vive) checks
+the exchange in `stamp` against an array typedef that precedes the
+allocator prototypes. The allocator implementation remains a host obligation.
 
 An owner exchange saves the entire descriptor, including any observation
 fields. A separate read of its payload pointer helps keep the snapshot in

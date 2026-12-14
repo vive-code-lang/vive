@@ -60,6 +60,11 @@ private def partition : Nat → List String → Option (List String)
     let before := if plain.isEmpty then [] else [joinLines plain]
     let next :: tail := rest | return before
     if next = header then return before ++ [next] ++ (← partition fuel tail)
+    -- Keep provider prototypes between the object declarations and destructors.
+    if let "#ifdef __cplusplus" :: "extern \"C\" {" :: "#endif" :: body := rest then
+      let (providers,"#ifdef __cplusplus" :: "}" :: "#endif" :: tail) :=
+        body.span (· != "#ifdef __cplusplus") | none
+      return before ++ [joinLines (rest.take (providers.length+6))] ++ (← partition fuel tail)
     if next.startsWith "#ifndef VIVE_DECL_" then
       discard <| Mapped.Declarations.parse rest
       let (decl,"#endif" :: tail) := rest.span (· != "#endif") | none

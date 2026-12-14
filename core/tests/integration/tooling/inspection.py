@@ -106,6 +106,7 @@ def provider_clients():
     for source, name, claim in (("bench/native/allocation-edges.vive", "probe", "renderedRelease"),
                                 ("bench/slice-edit/exception.vive", "fault_case", "renderedRelease"),
                                 ("tests/integration/objects/ordered_fields.vive", "ordered_fields", "renderedRelease"),
+                                ("tests/integration/allocators/rows.vive", "indexed_rows", "renderedExchanges"),
                                 ("tests/integration/host_text/results.vive", "lookup", "renderedDestruction")):
         row, = query("coverage", source, name)["exports"]
         assert row["proofs"][claim]["status"] == "proved", row["proofs"][claim]
