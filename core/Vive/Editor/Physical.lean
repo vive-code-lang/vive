@@ -14,11 +14,14 @@ open Surface (Token)
 
 private abbrev Spellings := Std.HashMap String (Token × Bool)
 
+@[inline] private def startsName (key : String) :=
+  let c := key.front
+  c.isAlpha || c == '_' || c == '`'
+
 /-- An explicitly typed place can be named after a type that already
     occurred, as in `fn size(n:word) -> word:word`. -/
 private def remember (names : Spellings) (t : Token) (typed : Bool) : Spellings :=
-  let first := t.text.front
-  if !first.isAlpha && first != '_' && first != '`' then names else
+  if !startsName t.text then names else
     let key := t.unquoted.text
     match names[key]? with
     | some (_,explicit) => if typed && !explicit then names.insert key (t,typed) else names
@@ -34,9 +37,9 @@ private def Index.labelScope? (i : Index) (bounds : Range) (paren : Token) : Opt
   let callee ← i.resolveCall? site.callee site.name
   let c ← i.calls.find? callee.key
   let labels := Surface.Frame.inputLabels c.frame.logical
-  let fields := c.frame.formals
+  let fields := Analysis.NameIndex.first (fun f => Surface.Frame.inputLabel labels f.name) c.frame.formals
   return fun key => do
-    let f ← fields.find? fun f => Surface.Frame.inputLabel labels f.name == key
+    let f ← fields.get key
     let location := callee.symbol.formalSites.get[key.takeWhile (· != '.')]?
     let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
     return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
@@ -124,17 +127,18 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     let name := Surface.Frame.inputLabel labels s.name
     -- A splice declares each of its places at the qualifier.
     let key := if name == s.name then name else name.takeWhile (· != '.')
-    let initial := first key
-    let named := s.location.bind fun loc => do
-      let (_,line) ← Core.sourceLine? loc
-      -- The first full spelling often sits on the declared line. Only
-      -- fragmented names or a different declaration site need a scan.
-      if let some (t,explicit) := names[key]? then
-        if explicit || t.line == line then return t
+    let initial := names[key]?
+    let named : Option Token := do
+      if let some (t,true) := initial then return t
+      -- Generated argument slots have no source spelling to find.
+      guard (startsName key)
+      let (_,line) ← s.location.bind Core.sourceLine?
+      if let some (t,_) := initial then
+        if t.line == line then return t
       let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
-    let some t := named <|> initial | continue
+    let some t := named <|> initial.map Prod.fst | continue
     let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do
