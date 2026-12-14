@@ -12,8 +12,8 @@ open Resident (dropRef)
 namespace Set
 
 def code (choose : String) (last : Bool) : List Instr :=
-  [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,
-   .step (.set 3 (.lit (flag last))) 2 2,
+  [.step (.set 3 (.lit (flag last))) 1 1,
+   .step (.borrow 2 0 ⟨true,[0]⟩) 2 2,
    .step (.call choose [] [2,3,1] []) 5 6,
    .ret true,.ret false,
    .step (.endLoans [2]) 3 3,
@@ -36,8 +36,8 @@ theorem worker (g : Layout p q last) (v : Arena) (valid : Valid v) :
   apply Produces.returns
   let s := Bank.empty.set 0 (ref v.set)
   refine Produces.start g.body (n:=4) (s:=s) ?_ rfl
-  refine At.borrow (g.body.site 0) v.object rfl ?_
-  refine At.set (g.body.site 1) (flag last) rfl ?_
+  refine At.set (g.body.site 0) (flag last) rfl ?_
+  refine At.borrow (g.body.site 1) v.object rfl ?_
   refine At.call g.target_ (g.body.site 2) (·.set 1 (key v last)) choose rfl
     (restore_set rfl) ?_
   let done := (s.put 3 (flag last)).set 1 (key v last)

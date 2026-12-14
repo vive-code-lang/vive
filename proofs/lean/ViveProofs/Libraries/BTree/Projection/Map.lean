@@ -8,11 +8,11 @@ open Vive.Core Reference Library IndexedSort
 namespace Get
 
 def code (read : String) : List Instr :=
-  [.step (.call read [] [0, 1, 3] []) 1 4,
-   .step (.borrow 2 3 ⟨true,[1]⟩) 2 2,
-   .step (.drop 3) 3 3,
+  [.step (.call read [] [0, 1, 3] []) 1 3,
+   .step (.borrow 2 3 ⟨true,[1]⟩) 4 4,
    .ret true,
-   .ret false]
+   .ret false,
+   .step (.endLoans [3]) 2 2]
 
 structure Layout (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) where
   target_ : Target p
@@ -35,11 +35,11 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Lookup v) (valid :
     (restore_set rfl) ?_
   unfold value
   cases x.rank with
-  | none => exact At.finish (g.body.site 4) (GetPair.args v x.needle none) rfl ⟨rfl,rfl,rfl⟩
+  | none => exact At.finish (g.body.site 3) (GetPair.args v x.needle none) rfl ⟨rfl,rfl,rfl⟩
   | some i =>
     refine At.borrow (g.body.site 1) (v.value i) rfl ?_
-    refine Resident.dropRef (g.body.site 2) (v.pair i) rfl ?_
-    exact At.finish (g.body.site 3) (GetPair.args v x.needle (ref (v.value i))) rfl ⟨rfl,rfl,rfl⟩
+    refine At.clear (g.body.site 4) 3 rfl ?_
+    exact At.finish (g.body.site 2) (GetPair.args v x.needle (ref (v.value i))) rfl ⟨rfl,rfl,rfl⟩
 
 end Get
 

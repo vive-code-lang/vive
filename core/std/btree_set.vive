@@ -94,32 +94,16 @@ namespace btree
   pub fn set_cursor_close<K> take cur -> set ! cur
     invoke cursor_close cur.inner set.map?
 
-  pub fn set_get<K> ..Reader query:&K -> key
-    let pair:&KeyValue<K,word>
-    map := &set.map
-    invoke get_key_value map .. ?
-    key = &pair.key
+  pub fn set_get<K> ..Reader query:&K -> key => &get_key_value(&set.map, ..)?.key
+
+  pub fn set_bound<K> ..Reader edit query:&K exclusive reverse -> key => &bound(&set.map, ..)?.key
 
 fn set_map_edge<K> map:&BTreeMap<K,word> last -> key:&K
-  let pair:&KeyValue<K,word>
-  if last == 0
-    invoke btree_first_key_value map pair?
-  else
-    invoke btree_last_key_value map pair?
-  key = &pair.key
+  pair := if last == 0 then btree_first_key_value(map)? else btree_last_key_value(map)?
+  return &pair.key
 
 static for kind value in [(first, 0), (last, 1)]
-  pub fn btree_set_{kind}<K> ..Reader -> key
-    map := &set.map
-    last := value
-    invoke set_map_edge .. ?
-
-namespace btree
-  pub fn set_bound<K> ..Reader edit query:&K exclusive reverse -> key
-    let pair:&KeyValue<K,word>
-    map := &set.map
-    invoke bound map .. ?
-    key = &pair.key
+  pub fn btree_set_{kind}<K> ..Reader -> key => set_map_edge(&set.map, value)?
 
 # The two traversal stacks stay scoped to the map field of this exact shared set.
 pub opaque record BTreeSetRange<K> anchored BTreeSet<K> via map inner:BTreeRange<K,word>

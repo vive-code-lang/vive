@@ -674,21 +674,14 @@ pub fn btree_bound<K,V> ..Reader edit query, exclusive reverse -> pair
   slot := nodes[candidate]?
   slots.borrow pair entries slot ?
 
-pub fn btree_get<K,V> ..Reader query -> value:&V@tree
-  let pair:&KeyValue<K,V>
-  invoke btree_get_key_value .. ?
-  value = &pair.value
-  drop(pair)
+pub fn btree_get<K,V> ..Reader query -> value:&V@tree => &btree_get_key_value(..)?.value
 
-pub fn btree_copy<K,V> ..Reader query -> value:V
-  pair := btree_get_key_value(..)?
-  value = pair.value
+pub fn btree_copy<K,V> ..Reader query -> value:V => btree_get_key_value(..)?.value
 
 pub fn btree_visit_key<K,V>(edit visit:&BTreeVisit<K,V>) -> key:&K => &visit.key
 
 static for (kind, typeName) in [(occupied, Occupied), (vacant, Vacant)]
-  pub fn btree_{kind}_key<K,V>(edit entry:&BTree{typeName}<K,V>) -> key:&K
-    ref.field key entry key
+  pub fn btree_{kind}_key<K,V>(edit entry:&BTree{typeName}<K,V>) -> key:&K => &entry.key
 
 # A range owns its two traversal stacks. Its root ties both positions to one
 # shared map without storing another tree pointer. Handles are slot+1, so zero

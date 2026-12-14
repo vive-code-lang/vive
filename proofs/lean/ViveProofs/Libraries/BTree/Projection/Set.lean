@@ -14,14 +14,14 @@ namespace Set
 abbrev Flags := Option (UInt64 × UInt64)
 
 def out (bound : Bool) : Nat := if bound then 4 else 2
-def actuals (bound : Bool) := if bound then [6,1,2,3,5] else [4,1,3]
+def actuals (bound : Bool) := if bound then [5,1,2,3,6] else [3,1,4]
 
 def code (bound : Bool) (get : String) : List Instr :=
   let i := out bound
-  [.step (.borrow (i+2) 0 ⟨true,[0]⟩) 1 1,
+  [.step (.borrow (i+1) 0 ⟨true,[0]⟩) 1 1,
    .step (.call get [] (actuals bound) []) 2 5,
-   .step (.borrow i (i+1) ⟨true,[0]⟩) 6 6,.ret true,.ret false,
-   .step (.endLoans [i+2]) 4 4,
+   .step (.borrow i (i+2) ⟨true,[0]⟩) 6 6,.ret true,.ret false,
+   .step (.endLoans [i+1]) 4 4,
    .step (.endLoans [i+1,i+2]) 3 3]
 
 def Impl (p : Checked) (q : CheckedProc) (proj : StructuralKeys.Plan) : Bool → Type
@@ -63,7 +63,7 @@ private theorem project {v : Arena} {flags : Flags} {rank : Option Nat} (g : Lay
   apply Produces.returns
   refine Produces.start g.body (n:=i+3) (s:=s) ?_ (by cases flags <;> rfl)
   refine At.borrow (g.body.site 0) v.object (by cases flags <;> rfl) ?_
-  refine At.call g.pair_ (g.body.site 1) (·.set (i+1) (binding v.toStore rank)) run_ (by cases flags <;> rfl)
+  refine At.call g.pair_ (g.body.site 1) (·.set (i+2) (binding v.toStore rank)) run_ (by cases flags <;> rfl)
     (restore_set (by cases flags <;> rfl) (by cases flags <;> simp [actuals,out,i])) ?_
   cases rank with
   | none =>
