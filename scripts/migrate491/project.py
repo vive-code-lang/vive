@@ -122,17 +122,18 @@ def providers(catalogs, packages, draft, modules, keys):
         exports = {path: set(names) for path, names in catalog["exports"]}
         for path, name in catalog["members"]:
             exports.setdefault(path, set()).add(name)
-        edges = dict(catalog["edges"])
-        for file in package["sources"] + package["templates"]:
-            path = str(root / file)
-            module = keys[key]
-            if root == draft / "core/std":
+        # A named unit owns its draft workers and catalogs even when an
+        # optional root happens to re-export them. Only std selects modules
+        # by file, so a standard re-export can choose the module to add.
+        if root == draft / "core/std":
+            edges = dict(catalog["edges"])
+            for file in package["sources"] + package["templates"]:
+                path = str(root / file)
                 module = _standard_module(Path(file))
-            for name, origins in _visible(path, exports, edges).items():
-                for origin in origins:
-                    # Prefer the definition to any re-export when both are selected.
-                    if origin == path or origin not in result[name]:
-                        result[name][origin] = module, package
+                for name, origins in _visible(path, exports, edges).items():
+                    for origin in origins:
+                        if origin == path or origin not in result[name]:
+                            result[name][origin] = module, package
         # An indirectly loaded file contributes public types and catalogs as well as workers.
         for path, names in exports.items():
             if root == draft / "core/std":
@@ -154,7 +155,7 @@ def import_dependencies(src, manifests):
     public = src.dependency_exports = defaultdict(set)
     explicit = {row["path"] for row in src.imports}
     local = {name for _, names in src.bindings["exports"] for name in names}
-    owners = dict(src.bindings["origins"])
+    owners = dict(src.bindings["origins"]) | {n: p for n, (p, _) in src.local_types.items()}
     # A native export can refer directly to a dependency. Its public type
     # names also determine the declarations in the caller's C header.
     exported = set()
@@ -199,7 +200,6 @@ def import_dependencies(src, manifests):
         if not origin:
             if name in local:
                 continue
-            # An opaque variant and its same-named codes can share one import.
             if len({(m, renamed(src, p, target)) for p, (m, _) in choices.items()}) != 1:
                 src.review(0, f"select the package providing {name}")
                 continue
@@ -295,6 +295,14 @@ def same_roles(roles, actual, src, binders):
     spellings = {term: names.get(symbol, symbol) for term, symbol in _file_roles(src, actual)
                  if term not in binders and symbol not in binders}
 
+    # Use the issuer chosen for a type even when an independent catalog
+    # has the same short name. Package-local aliases can have a file prefix.
+    selected = {n: names.get(t, t) for n, t in src.selected_types.items() if n not in binders and t not in binders}
+    spellings.update(selected)
+    names.update(selected)
+    prefix = getattr(src, "private_prefix", "")
+    private = {n: key for n, key in routes.items() if key == prefix + n} | selected
+
     def member(match):
         name = match.group()
         if name in binders:
@@ -304,6 +312,10 @@ def same_roles(roles, actual, src, binders):
 
     def qualify(role, render):
         ty = role["type"]
+        if private and prefix and prefix in ty:
+            # A private name includes the module when its file is still a root.
+            ty = re.sub(re.escape(prefix) + r"([\w.]+)",
+                        lambda m: private.get(m[1].removeprefix(src.module_prefix), m[0]), ty)
         value, marker, anchor = ty.partition("@")
         return dict(role, type=re.sub(r"[A-Za-z_][\w.]*", render, value) + marker + anchor)
 
@@ -379,7 +391,7 @@ def observe_project(path: Path, draft: Path, features=()):
                     op["location"] = locate(op["location"])
             for _, callee in info["bindings"]["callees"]:
                 callee[0] = locate(callee[0])
-            for origin in info["bindings"]["origins"]:
+            for origin in info["bindings"]["origins"] + info["bindings"]["localTypes"]:
                 origin[1] = locate(origin[1])
             for pair in info["bindings"]["aliasCatalogs"]:
                 pair[1] = catalog_owner(routes, *pair)

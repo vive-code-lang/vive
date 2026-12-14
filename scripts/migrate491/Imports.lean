@@ -142,7 +142,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let mut selected := #[]
   for name in words do
     if !Identifier.valid name then continue
-    if let some target := names.opened? name then
+    if let some target := types.opened? name <|> names.opened? name then
       selected := selected.push #["types",name,target]
       used := used.insert target
     if let .ok (target,_) := env.calls.prefixTarget env.shapes default name then
@@ -197,6 +197,15 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let collection (owns : Surface.Frame.Codes → Bool) :=
     let found := fun file => owns (files.preparedFrames.getD file {}).scope.codes
     direct.find? found <|> (exports.names.find? fun (file,_) => paths.contains file && found file).map Prod.fst
+  -- A catalog and a nominal type may share a spelling. Only variants supply their own tags.
+  let codeTypes := (used.insertMany frame.scope.codes.direct.keys).toList.filterMap fun name => do
+    let group ← env.codes.group? name
+    let file ← collection (·.direct.contains group.family)
+    let scope := (files.preparedFrames.getD file {}).scope
+    let site ← (scope.calls.typeOrigins.getD group.family []).head?
+    let (_,_, kind :: head :: _) := Source.recordModifiers site.words | none
+    let tags := if kind == "variant" then toJson (group.members.map Prod.fst) else Json.null
+    return (name,Json.arr #[toJson head,tags,toJson (site.words.head? == some "private")])
   let catalog? := fun (target : String) => Id.run do
     if let some group := env.codes.group? target then
       let owner := collection (·.direct.contains group.family) <|>
@@ -209,21 +218,25 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   -- A type selection and a catalog read can use the same short name.
   let mut aliasCatalogs := []
   let mut typeOwners := []
+  let mut localTypes := []
   let mut syntaxNames := []
   for name in annotations.toList.reverse do
     let target := (lexical[name]?).getD (names.resolve name)
     let nominal := (env.calls.typeOrigins.getD target []).head?
     let mut site := catalog? target
     if name != target then
-      if let some (owner,_) := catalog? name then
-        if owner != some path then aliasCatalogs := (name,owner) :: aliasCatalogs
+      if let some (owner,member) := catalog? name then
+        if owner == some path then site := some (owner,member)
+        else aliasCatalogs := (name,owner) :: aliasCatalogs
     else if let some (book,_) := site then
       -- Two imports may have supplied the type and the codes independently.
       if let some file := nominal.bind (·.file) then
-        if book != some path && file != path && book != some file then
-          aliasCatalogs := (name,book) :: aliasCatalogs
-          typeOwners := (name,file) :: typeOwners
-          site := none
+        if file != path && book != some file then
+          if book == some path then localTypes := (name,file) :: localTypes
+          else
+            aliasCatalogs := (name,book) :: aliasCatalogs
+            typeOwners := (name,file) :: typeOwners
+            site := none
     if let some entry := site then
       syntaxNames := ((name,toJson entry),true) :: syntaxNames
     else if let some origin := nominal <|>
@@ -235,6 +248,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
+    ("codeTypes",Json.mkObj codeTypes), ("localTypes",toJson localTypes),
     ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
     ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]
   return (report,linked.isEmpty)

@@ -53,6 +53,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     def standard(path):
         return current(vive, ["signature", ROOT / path])
 
+    pairs = packages.bind_catalogs(files, manifests) if manifests else {}
     captures.rewrite(files, sdk_fragments.bind(files, standard))
     for src in files.values():
         imports.prepare(src)
@@ -78,7 +79,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     for path, selection in manifests.items():
         src = Source(path, path.read_bytes().decode())
         packages.manifest(src, sorted(selection.modules), files, selection.dependencies,
-                          selection.relocated, features=selection.package["features"])
+                          selection.relocated, features=selection.package["features"], pairs=pairs)
         files[path] = src
     return files, {path: src.apply() for path, src in files.items()}
 

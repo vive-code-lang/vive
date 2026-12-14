@@ -29,6 +29,8 @@ Expect `"status":"ok"` and `"result":3082`. The draft used bytes for a built-in 
 
 A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. Migration recognizes quoted TOML names such as `["package"]` and `'templates'`. The command preserves Unicode file names and the old loading order when combining file lists. If a base package or named module implicitly loaded a sibling, migration lists it under `[package]` to preserve any exported procedures, nominal types, input groups, named frames or byte layouts. For example, if only the module `reader` imported that file, the sibling’s `sample_flag` keeps its unqualified name beside `reader.main`. If only selected features load the sibling, each gains an entry in its own `sources`. Selecting two of those features together loads the sibling once. Its exports remain optional.
 
+If a public file import would also export `reader.sample_flag`, migration writes a sibling such as `lib_exports.vive`. The manifest selects that file to keep the original package names. The file import still works for other callers.
+
 Migration selects previously implicit dependency calls and types by name, even when the dependency declares only types. A named dependency import includes both the package and module, such as `import helper.tools as t`. For the standard library, it uses a selected module that exports the name or adds the defining module to `std.modules`. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. Repack dependencies that export templates so their interfaces include local function roles and selected cell names. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
 
 A draft client could use `Small` from its own `codec` dependency and
@@ -173,13 +175,29 @@ the matching inputs. The [client](../tests/migration/selected_catalogs.vive491)
 keeps each caller’s row order and offsets. To support another key, add
 it to the generated catalog and extend the branches or the matching list.
 
-A package can expose the opaque type `PortA<T>` from one file and
-public codes named `PortA` from another. Migration lists a sibling
-such as `catalog_rows_exports.vive` in `sources`. This sibling
-exports a type alias with the original parameters and keeps the
-constructors private. A dependent package can receive a `PortA<word>`
-from one worker, borrow it in another and use `PortA::Ready` for the
-public code.
+A package can declare a variant `PortA<T>` in one file and
+assign public codes named `PortA` in another. Migration adds a
+sibling such as `lib_exports.vive` that exports the original
+codes and declares `pub type PortA<T> = types.PortA<T>`. A
+dependent imports both as `PortA`. If they come from different
+modules, that selection belongs to the package. Each declaration
+keeps its feature selection, and workers keep their module prefixes.
+If the code file also borrows a `PortA<word>`, migration gives that
+file a private type alias.
+
+A file import in draft 491 could read even a private variant’s
+zero-based tags. Migration preserves that order with
+`codes PortA = Ready Idle` in the importing file. There
+`PortA::Idle` means 1. In a dependent package, the public
+`codes PortA = Ready=3 Idle` assigns it 4. A worker can still
+receive and borrow `PortA<word>`. A private or sealed constructor
+stays private. If you reorder the variant’s cases, update the local
+codes too.
+
+The same rule applies to shortened type names. If `types Port: *`
+selects `PortA` as `A` and the caller declares `codes A = Ready=5 Idle`,
+migration writes `type A<T> = ports.PortA<T>`. The parameter
+`p:&A<word>` keeps the imported type, and `A::Ready` still means 5.
 
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a

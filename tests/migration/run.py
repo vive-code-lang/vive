@@ -286,7 +286,7 @@ def linked_package(app, draft, vive):
     worker.parent.mkdir(parents=True)
     (app / "vive.toml").write_text('[package]\nname="app"\nversion="1"\n'
                                    '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
-    (app / "lib.vive").write_text(f'import "{name}"\ntype Unit = u16\ntype ByteKey = u8\n'
+    (app / "lib.vive").write_text(f'pub import "{name}"\ntype Unit = u16\ntype ByteKey = u8\n'
                                   "type WideKey = u32\n"
                                   "instantiate Build(width)\npub fn main():word\n"
                                   "  value := u8(7)\n  invoke keep(value)?\n"
@@ -301,6 +301,8 @@ def linked_package(app, draft, vive):
     assert any("keep changed frame" in issue for issue in files[worker].issues)
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
     assert run(vive, "run", app, "--entry", "reader.main")["result"] == 13
+    names = {s["name"] for s in run(vive, "signature", app)["signatures"] if s["public"]}
+    assert "wide" in names and "reader.wide" not in names
 
 
 def selected_package(work, draft, vive, library="selections", client="selected_inputs"):
@@ -323,21 +325,53 @@ def selected_package(work, draft, vive, library="selections", client="selected_i
     assert run(vive, "run", app, "--entry", "main")["result"] == OUTCOMES[client]
 
 
-def catalog_package(work, draft, vive):
+def catalog_package(work, draft, vive, profile):
     ports, client = work / "ports", work / "client"
     ports.mkdir(parents=True)
     client.mkdir()
-    (ports / "vive.toml").write_text('[package]\nname = "ports"\nversion = "1"\n')
-    (ports / "lib.vive").write_text("import types.vive\nimport codes.vive\n")
-    (ports / "types.vive").write_text("private variant PortA<T> = Ready value:T | Idle\n"
-                                       "pub fn open():PortA<word>\n  let port:PortA<word> = Ready(4)\n  return move port\n")
-    (ports / "codes.vive").write_text("codes PortA = Ready=3 Idle\n")
-    (client / "vive.toml").write_text('[package]\nname = "client"\nversion = "1"\n'
-                                      '[dependencies]\nports = { path = "../ports" }\n')
-    (client / "lib.vive").write_text("pub fn read(p:&PortA<word>):word => PortA::Ready\n"
-                                    "pub fn main():word\n  using port := open()?\n  return read(&port)?\n")
+    roots = {
+        "flat": "",
+        "named": '[[module]]\nname="names"\ncore=["codes.vive"]\n[features.lookup]\nsources="lib"\n',
+        "optional": 'sources = "types"\n[features]\nlookup={sources="lib"}\nnames={sources="codes"}\n',
+    }[profile]
+    (ports / "vive.toml").write_text('[package]\nname = "ports"\nversion = "1"\n' + roots)
+    (ports / "lib.vive").write_text("pub import types.vive\npub import codes.vive\ntypes Port: *\n"
+                                     "pub fn local(p:&A<word>):word\n  codes: PortB::*\n"
+                                     "  return PortA::Ready + A::Idle + 10 * Idle\n")
+    kind = "sealed" if profile == "optional" else "private"
+    (ports / "types.vive").write_text(f"static for lane in [A, B]\n  {kind} variant Port{{lane}}<T> = Ready value:T | Idle\n"
+                                       "pub fn open():PortA<word>\n  let port:PortA<word> = Ready(4)\n  return move port\n"
+                                       "codes Fee columns cost:f32\n  Paid 2.0\n")
+    role = "p:&PortA<word>" if profile == "flat" else ""
+    (ports / "codes.vive").write_text("codes PortA = Ready=3 Idle\nprivate variant Fee = Due | Paid\n"
+                                      f"pub fn ready({role}):word => PortA::Ready\n")
+    features = {"flat": "", "named": ', features = ["lookup"]',
+                "optional": ', features = ["lookup", "names"]'}[profile]
+    manifest = client / "vive.toml"
+    manifest.write_text('[package]\nname = "client"\nversion = "1"\n'
+                        f'[dependencies]\nports = {{ path = "../ports"{features} }}\n')
+    catalog = "ready(&port)?" if role else "PortA::Ready"
+    (client / "lib.vive").write_text("types Port: *\ncodes A = Ready=5 Idle\n"
+                                    "pub fn read(p:&A<word>):word => A::Ready\n"
+                                    "pub fn main():word\n  using port := open()?\n"
+                                    f"  n := {catalog} + read(&port)? + 10 * local(&port)?\n"
+                                    "  static for k cost in Fee\n    n += cost\n  return n\n")
     assert main(["--write", str(client)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", client, "--entry", "main")["result"] == 3
+    # The static tuple carries the IEEE binary32 bits of 2.0.
+    assert run(vive, "run", client, "--entry", "main")["result"] == 0x40000000 + 118
+    if features:
+        manifest.write_text(manifest.read_text().replace(features, ""))
+    if profile == "named":
+        api = run(vive, "signature", ports, "--feature", "lookup")["signatures"]
+        names = {s["name"] for s in api if s["public"]}
+        assert "names.ready" in names and "ready" not in names
+        (client / "lib.vive").write_text("import ports (PortA)\npub fn main():word => PortA::Ready\n")
+        assert run(vive, "run", client, "--entry", "main")["result"] == 3
+    elif profile == "optional":
+        (client / "lib.vive").write_text("import ports (PortA, open)\n"
+                                         "pub fn read(p:&PortA<word>):word => 2\n"
+                                         "pub fn main():word\n  using p := open()?\n  return read(&p)?\n")
+        assert run(vive, "run", client, "--entry", "main")["result"] == 2
 
 
 def archived(source, directory, files):
@@ -1150,7 +1184,8 @@ def check(draft, vive):
         feature_exports(Path(tmp), draft, vive)
         package_conflict(Path(tmp) / "conflict", draft, vive)
         versioned_dependencies(Path(tmp) / "versions", draft, vive)
-        catalog_package(Path(tmp) / "mixed_ports", draft, vive)
+        for profile in ("flat", "named", "optional"):
+            catalog_package(Path(tmp) / (profile + "_ports"), draft, vive, profile)
         selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")
         projected_task(Path(tmp), draft, vive)
         value_results(Path(tmp), draft, vive)

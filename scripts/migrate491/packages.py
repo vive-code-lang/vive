@@ -1,11 +1,12 @@
 """Move draft package units and standard imports to a single source library."""
+from collections import defaultdict
+from itertools import groupby
 import json
 from pathlib import Path
 import re
 import tomllib
 
 from .edits import Source, fresh
-from .products import declarations, name_end
 
 
 def _files(value):
@@ -146,49 +147,129 @@ def public_siblings(manifest, roots, units, files, features):
     return exports(common - reachable(roots, True)), optional
 
 
-def _catalog_roots(manifest, paths, files):
-    """Export an opaque type without assigning its private members the package's code name."""
+def bind_catalogs(files, manifests):
+    """A variant and a public code family may share a name across modules."""
+    codes, variants = {}, {}
+    for path, src in files.items():
+        if src.adapter:
+            continue
+        file = str(path)
+        for name in dict(src.bindings["exports"]).get(file, ()):
+            if src.bindings["syntax"].get(name) == [file, name]:
+                declaration = src.bindings["codeTypes"].get(name)
+                group = variants if declaration and declaration[1] is not None else codes
+                group[src.manifest, name] = file
+    pairs = {(p, n): codes[m, n] for (m, n), p in variants.items() if (m, n) in codes}
+    for src in files.values():
+        for (path, name), owner in pairs.items():
+            choices = src.dependency_routes.get(name, {})
+            if path not in choices or owner not in choices:
+                continue
+            module, package = choices[path]
+            if module != choices[owner][0]:
+                key = manifests[src.manifest].keys[package["identity"]]
+                choices[path] = choices[owner] = key, package
+            site = src.bindings["syntax"].get(name)
+            if isinstance(site, str) and site.rpartition(":")[0] == path and src.hidden_catalogs.get(name) in (None, owner):
+                src.hidden_catalogs.pop(name, None)
+    return pairs
+
+
+def _export_file(files, root, entries, aliases):
+    """Publish selected members, using a type alias for a variant with separate codes."""
+    from .imports import _provider
+    occupied = {p.stem for p in root.parent.glob("*.vive")} | {p.stem for p in files}
+    target = root.with_name(fresh(occupied, root.stem + "_exports") + ".vive")
+    taken = {n for _, n in entries}
+    rows = []
+    for path, group in groupby(entries, key=lambda item: item[0]):
+        label, default = _provider(files[root], {"path": path})
+        alias = fresh(taken, default)
+        if alias != default:
+            label += " as " + alias
+        members = list(group)
+        names = ", ".join(n for p, n in members if (p, n) not in aliases)
+        rows.append(f"pub import {label} ({names})" if names else f"import {label}")
+        for key in members:
+            if head := aliases.get(key):
+                rows.append(f"pub type {head} = {alias}.{head}")
+    files[target] = source = Source(target, "")
+    source.replace(0, 0, "\n".join(rows) + "\n")
+    return target
+
+
+def _export_roots(manifest, groups, files, pairs, prefix=""):
+    """Keep each public name in its original module and feature groups."""
     from .imports import _visible
 
-    codes, variants = set(), {}
-    for i, file in enumerate(paths):
-        src = files[(manifest.parent / file).resolve()]
-        names = {}
-        for row, k, _ in declarations(src):
-            kind = row[k].text
-            if kind == "codes":
-                codes.add(row[k+1].text)
-            if kind == "variant" and row[0].text == "private":
-                head = row[k+1:]
-                names[head[0].text] = src.text[head[0].start:name_end(head)]
-        if names:
-            variants[i] = src, names
+    def members(file):
+        body = files[file].bindings
+        scope = _visible(str(file), dict(body["exports"]), dict(body["reexports"]))
+        return {(p, n) for n, origins in scope.items() for p in origins}
 
-    for i, (src, names) in variants.items():
-        shared = names.keys() & codes
-        if not shared:
+    roots = [{(manifest.parent / name).resolve(): [name] for name in group} for group in groups]
+    scopes = {p: members(p) for group in roots for p in group}
+    # Named units of a draft package contributed codes and types to its
+    # unqualified callers, but a worker kept the prefix of its own unit.
+    forwarded = set()
+    if not prefix:
+        for (path, name), owner in pairs.items():
+            src, provider = files[Path(path)], files[Path(owner)]
+            if src.manifest != manifest or src.module_prefix == provider.module_prefix:
+                continue
+            for issuer in (src, provider):
+                if issuer.module_prefix:
+                    forwarded.add((str(issuer.path), name))
+    exposed = forwarded.union(*scopes.values())
+    aliases = {}
+    for (path, name), owner in pairs.items():
+        if (path, name) not in exposed or (owner, name) not in exposed:
             continue
-        occupied = {p.stem for p in src.path.parent.glob("*.vive")} | {p.stem for p in files}
-        target = src.path.with_name(fresh(occupied, src.path.stem + "_exports") + ".vive")
-        body = src.bindings
-        exported = _visible(str(src.path), dict(body["exports"]), dict(body["reexports"])).keys()
-        alias = fresh(exported | codes, "origin")
-        filename = json.dumps(src.path.name, ensure_ascii=False)
-        line = f"import {filename} as {alias}"
-        if others := sorted(exported - shared):
-            line = f"pub {line} ({', '.join(others)})"
-        rows = [line, *(f"pub type {names[n]} = {alias}.{names[n]}" for n in sorted(shared))]
-        src.dependency_names.update((n, src.private_prefix + n) for n in shared)
-        files[target] = source = Source(target, "")
-        source.replace(0, 0, "\n".join(rows) + "\n")
-        paths[i] = target.relative_to(manifest.parent).as_posix()
-    return paths
+        src = files[Path(path)]
+        if src.module_prefix == prefix:
+            src.dependency_names[name] = src.private_prefix + name
+        aliases[path, name] = src.bindings["codeTypes"][name][0]
+
+    # Export common names once. Group the rest by the features that
+    # publish them, preserving the original issuer of each name.
+    owners = defaultdict(list)
+    anchors = {}
+    common = {(p, n) for p, n in exposed if (p, n) not in forwarded
+              and (src := files.get(Path(p))) and src.manifest == manifest and src.module_prefix != prefix}
+    if not aliases and not common:
+        return groups
+    for i, group in enumerate(roots):
+        scope = set().union(*(scopes[p] for p in group))
+        omitted = common | aliases.keys()
+        kept = set()
+        for p, paths in group.items():
+            if scopes[p] & omitted:
+                anchors.setdefault(i, p)
+                paths.clear()
+            else:
+                kept.update(scopes[p])
+        if i == 0 and forwarded:
+            scope.update(forwarded)
+            first = anchors.setdefault(i, Path(min(forwarded)[0]))
+            group.setdefault(first, [])
+        for member in scope - common - kept:
+            owners[member].append(i)
+        if i == 0:
+            common.update(scope)
+
+    for features, entries in groupby(sorted(owners, key=owners.get), key=owners.get):
+        root = anchors[features[0]]
+        target = _export_file(files, root, sorted(entries), aliases)
+        for i in features:
+            roots[i][anchors[i]].append(target.relative_to(manifest.parent).as_posix())
+    return [[name for paths in group.values() for name in paths] for group in roots]
 
 
-def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, features=()):
+def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, features=(), pairs=None):
     """Rewrite only affected fields. Other manifest edits can use the same spans."""
     data = tomllib.loads(src.text)
     units = iter(data.get("module", []))
+    scope_exports = files and (pairs or data.get("module"))
     adapters = [s for s in (files or {}).values() if s.adapter and s.manifest == src.path]
     std = data.get("dependencies", {}).get("std")
     header = r"""(?m)^[ \t]*(\[\[?)[ \t]*["']?([\w.-]+)["']?[ \t]*(\]\]?)[ \t]*(?:#.*)?\r?$"""
@@ -207,11 +288,11 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
             roots = _files(table.get("sources", default)) + templates
             selected = {key: _files(data["features"][key].get("sources", [])) for key in features}
             extra, optional = public_siblings(src.path, roots, data.get("module", []), files, selected)
-            for feature, sources in optional.items():
-                _selection(src, data, ("features", feature, "sources"), sources)
-            paths = list(dict.fromkeys(roots + extra))
-            if files:
-                paths = _catalog_roots(src.path, paths, files)
+            groups = [list(dict.fromkeys(roots + extra)), *(selected | optional).values()]
+            paths, *groups = _export_roots(src.path, groups, files, pairs) if scope_exports else groups
+            for feature, sources in zip(selected, groups):
+                if sources != selected[feature]:
+                    _selection(src, data, ("features", feature, "sources"), sources)
             if paths != roots and "sources" not in table and "templates" not in table:
                 src.replace(base + 1, base + 1, "sources = " + json.dumps(paths, ensure_ascii=False) + newline)
             changes = _combine(section, table, ["sources", "templates"], paths if paths != roots else None)
@@ -220,7 +301,10 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
             if table is None:
                 src.review(base, "cannot identify this module table")
                 return
-            changes = _combine(section, table, ["core", "surface"])
+            keys = ["core", "surface", "sources"]
+            roots = list(dict.fromkeys(f for k in keys for f in _files(table.get(k, []))))
+            paths = _export_roots(src.path, [roots], files, pairs, table["name"] + ".")[0] if scope_exports else roots
+            changes = _combine(section, table, keys, paths if paths != roots else None)
         else:
             continue
         try:

@@ -230,6 +230,31 @@ def qualify(src, path, member, names):
     return src.qualifiers[key] + "." + member
 
 
+def _code_type(src, path, name):
+    """Find the nominal declaration behind a file or package selection."""
+    candidates = [path, *(p for p, (unit, _) in src.dependency_routes.get(name, {}).items() if unit == path)]
+    for origin in candidates:
+        if provider := src.files.get(Path(origin)):
+            if declaration := provider.bindings["codeTypes"].get(name):
+                return declaration
+
+
+def _local_types(src):
+    """Select the type behind a local code name only if read or reexported."""
+    info = src.bindings
+    if not info["localTypes"]:
+        return {}
+    visible = _visible(str(src.path), dict(info["exports"]), dict(info["reexports"]))
+    types = set(src.trace("syntax_read")) - set(src.trace("catalog_read"))
+    terms = {n for _, (_, ty) in types for n in type_names(ty)}
+    result = {}
+    for name, path in info["localTypes"]:
+        published = path in visible.get(name, ())
+        if published or name in terms:
+            result[name] = path, published
+    return result
+
+
 def prepare(src):
     """Resolve abbreviations before choosing package and file imports."""
     lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
@@ -238,10 +263,20 @@ def prepare(src):
     # A written type selection owns the local name in dependency planning too.
     for name in src.type_aliases:
         src.catalog_aliases.pop(name, None)
+    src.local_types = _local_types(src)
     src.file_selection = lines, bindings, directives
 
 
+def _reads_catalog(src, name):
+    """A template may read the caller's argument inside another file."""
+    return (any(n == name for _, n in src.trace("selector_reads"))
+            or any(n == name for _, (_, (n, _)) in src.trace("bare_members"))
+            or any(n == name and home.locate(path) == str(src.path)
+                   for home in src.files.values() for _, ((path, _), n) in home.trace("catalog_read")))
+
+
 def rewrite(src):
+    src.selected_types = {}
     written = src.qualifiers = {}
     src.scalar_calls = {}
     lines, bindings, directives = src.file_selection
@@ -253,7 +288,7 @@ def rewrite(src):
     imports = [r for _, rows in groups for r in rows]
     dependencies = getattr(src, "dependency_imports", {})
     dependency_exports = getattr(src, "dependency_exports", {})
-    if not (imports or dependencies or src.libraries or src.provider_plans or src.catalog_aliases):
+    if not (imports or dependencies or src.libraries or src.provider_plans or src.catalog_aliases or src.local_types):
         _local(src, lines, directives, bindings)
         return
     info = src.bindings
@@ -307,6 +342,41 @@ def rewrite(src):
         path = provider(name, origin)
         selected[path].add(spelling(path, name, alias))
 
+    shared = info["codeTypes"]
+    ordinals, types = defaultdict(dict), defaultdict(dict)
+
+    def select(path, target, name):
+        if name in src.type_aliases and name != target:
+            src.selected_types[name] = target
+        declaration = shared.get(target)
+        if declaration and declaration[1] is not None and name not in own:
+            _, members, hidden = declaration
+            split = any(p != path and target in group for p, group in exports.items())
+            if split or hidden and _reads_catalog(src, name):
+                ordinals[path][name] = members
+        else:
+            split = name in own or target in src.hidden_catalogs
+        if split and (issuer := declaration or _code_type(src, path, target)):
+            head = issuer[0]
+            types[path][name] = name + head.removeprefix(target), head
+            if prefix := getattr(src, "private_prefix", ""):
+                src.dependency_names[name] = prefix + name
+        else:
+            selected[path].add(spelling(path, target, name))
+
+    for name, (file, publish) in src.local_types.items():
+        if file not in available and (route := src.dependency_routes.get(name, {}).get(file)):
+            path, _ = route
+            selected[path].discard(name)
+        else:
+            path = file
+            if path not in available:
+                extra[path] = {"path": path, "kind": "plain"}
+        # A package publishes the corresponding type in its manifest roots.
+        if publish and not getattr(src, "manifest", None):
+            public[path].add(name)
+        select(path, name, name)
+
     local = {}
     words = {t.text.strip("`") for t in src.tokens} | src.worker_imports
     # A composed call such as Route_{suffix} also needs the full import.
@@ -319,7 +389,7 @@ def rewrite(src):
             if unit in dependencies:
                 path, member = unit, declaration
         if path:
-            selected[path].add(spelling(path, member, name))
+            select(path, member, name)
             if target not in words and not src.trace("methods"):
                 needed.discard(target)
                 if kind == "types" and path in dependencies and name != member:
@@ -341,11 +411,12 @@ def rewrite(src):
         if path := provider(name):
             target = collections.renamed(src, path, name) + opening + args
             references.append((plan, role, target, path))
-    for name in sorted(needed - published - bindings.keys()):
+    # An opaque selection can hide the tags even on a public import.
+    for name in sorted(needed - (published - shared.keys()) - bindings.keys()):
         if src.collection_locals.get(name) in needed:
             continue  # The selected worker already has its own import.
         if path := provider(name):
-            selected[path].add(spelling(path, name, name))
+            select(path, name, name)
 
     # A new qualifier must leave the draft's byte writes on their original views.
     for start, name in src.trace("byte_writers"):
@@ -374,13 +445,16 @@ def rewrite(src):
         if path in written:
             return emit(())
         written[path] = alias
-        names = {spelling(path, n, n) for n in public[path]}
+        names = {spelling(path, n, n) for n in public[path] - types[path].keys()}
         names.update(dependency_exports.get(path, ()))
-        if not names:
-            return emit(selected[path])
-        result = emit(names, "pub ")
-        if private := selected[path] - names:
+        result = emit(names, "pub ") if names else emit(selected[path])
+        if names and (private := selected[path] - names):
             result += "\n" + emit(private)
+        for name, (local, type_) in types[path].items():
+            scope = "pub " if name in public[path] else ""
+            result += f"\n{scope}type {local} = {alias}.{type_}"
+        for name, members in ordinals[path].items():
+            result += f"\ncodes {name} = {' '.join(members)}"
         return result
 
     for tokens, rows in groups:
