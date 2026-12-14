@@ -74,14 +74,11 @@ private theorem slice (h : Aligned (uses y n (.octetLoad dst src i l)) s t) :
 
 private theorem store (h : Aligned (uses y n (.byteStore src i val l)) s t) :
     Matches policy m s t y n (.byteStore src i val l) := by
-  refine Together.shared (h.view src) (fun _ => Together.shared h.rests.arg (fun _ => Together.shared h.arg (fun _ => ?_)))
+  refine Together.shared (h.view src) (fun v => Together.shared h.rests.arg (fun ix => Together.shared h.arg (fun w => ?_)))
   dsimp only
-  split
+  cases decide (ix.toNat + l.bytes ≤ v.length ∧ w ≤ l.maxValue ∧ v.external)
   · exact .ok (no h.rests.rests.right)
-  · simp only [pure_bind]
-    apply Together.shared
-    · rfl
-    · intro v; exact .ok (yes h.rests.rests.left)
+  · exact .ok (yes h.rests.rests.left)
 
 private theorem projectedWord (h : Aligned (update (keep y dst) src (y dst)) s t) :
     Matches policy m s t y n (.scalar dst (.project src ⟨true,[]⟩)) := by
