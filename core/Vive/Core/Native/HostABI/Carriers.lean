@@ -148,15 +148,22 @@ def ownerResultName : Ty → String
   | .slots _ => "vv_slot_state"
   | t => Snapshot.carrier t true
 
+/-- Share nested field checks when deciding which elements a host may access. -/
+@[noinline] def bufferVisibility (records : List Record) (l : Layout) (types : List Ty) :=
+  Thunk.mk fun _ => ObjectShape.plainQuery records <| types.filterMap fun
+    | .buf t => if l.nestedProduct t then some t else none
+    | _ => none
+
 /-- Each incoming handle names its C++ owner. Among results, only a
     buffer needs a distinct handle to record its element type. -/
-def transferDeclaration? (records : List Record) (l : Layout) (ty : Ty) (result := false) : Option String := do
+def transferDeclaration? (plain : Thunk {get // get = ObjectShape.plainElement records})
+    (l : Layout) (ty : Ty) (result := false) : Option String := do
   guard (!result || (ty matches .buf _))
   let spell := if result then ownerResultName else transferName
   let name := spell ty
   let (base,decl,owner) : String × List String × String := match ty with
     | .buf e =>
-      let visible := ObjectShape.plainElement records e
+      let visible := plain.get.val e
       let aliases := if visible then [] else ["#ifdef __cplusplus",opaqueAlias l e,"#endif"]
       ("vv_buffer",aliases,bufferOwner e visible)
     | .slots _ => ("vv_slots",[],"::vive::slot_state")

@@ -54,14 +54,8 @@ def Layout.qualified (p : Checked) (roots : List Ty) : Result Layout := do
   let l ← Layout.make p roots
   return {l with productLabels := ← l.memberNames p {}}
 
-private def Layout.cProduct? (l : Layout) : Ty → Option Record
-  | .array _ e => l.cProduct? e
-  | .named n _ => (l.products[n]?).filter (·.reprC)
-  | _ => none
-
 def Layout.objectSizes (l : Layout) (p : Checked) (types : List Ty) :=
-  ObjectShape.layoutQuery p.records <| types.filter fun t =>
-    (l.cProduct? t).any fun r => (t matches .array ..) || r.fields.any (!·.ty.isScalar)
+  ObjectShape.layoutQuery p.records (types.filter l.nestedProduct)
 
 /-- C and Rust carry the same discriminant before the union of active fields. -/
 def variantTagTypes (count : Nat) : String × String :=

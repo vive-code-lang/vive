@@ -202,6 +202,15 @@ def Layout.isPublicObject (l : Layout) : Ty → Bool
   | .named name _ => l.products.contains name
   | t => t.isScalar
 
+def Layout.cProduct? (l : Layout) : Ty → Option Record
+  | .array _ e => l.cProduct? e
+  | .named n _ => (l.products[n]?).filter (·.reprC)
+  | _ => none
+
+/-- These products can share field traversals across roots. -/
+def Layout.nestedProduct (l : Layout) (t : Ty) :=
+  (l.cProduct? t).any fun r => (t matches .array ..) || r.fields.any (!·.ty.isScalar)
+
 /-- A public object or runtime carrier has the same C name in every unit
     that imports it. Private layouts get a name in the worker's namespace. -/
 @[inline] def Layout.sharedType? (l : Layout) : Ty → Option String

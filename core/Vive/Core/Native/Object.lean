@@ -123,12 +123,13 @@ def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat)
   | .ref e => check e s!"(*x{i})"
   | t => check t (inputValue s i)
 
-private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
+private def aggregates (p : Checked) (l : Layout) (roots : List Ty) : Result (List Ty) := do
   if roots.isEmpty then return []
+  let plain := HostABI.bufferVisibility p.records l l.types
   -- Disposer generation needs every resident layout. A public header
   -- describes only the elements a recipient may access through a span.
   let visible : Ty → Result (List Ty) := fun t => match t with
-    | .buf e => .ok (if ObjectShape.plainElement p.records e then [e] else [])
+    | .buf e => .ok (if plain.get.val e then [e] else [])
     | .slots _ => .ok []
     | .ref e => if Foreign.privateObject p.findRecord? e then .ok [] else typeDependencies p t
     | .named n _ => do
@@ -168,7 +169,7 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))
   -- Public products and arrays get their checked geometry in objectDeclaration.
   for t in roots do
     unless l.isPublicObject t do ObjectShape.validate p.records t
-  let direct ← aggregates p roots
+  let direct ← aggregates p l roots
   -- Both dependency lists already precede their users.
   let types := if direct.isEmpty then snapshots else if snapshots.isEmpty then direct else
     let exposed := Std.HashSet.ofList direct
@@ -179,7 +180,7 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))
 
 def providerObjects (p : Checked) (l : Layout) (providers : List (String × Provider)) : Result (List String) := do
   let roots := providers.flatMap fun (_,provider) => provider.params.flatMap Foreign.Param.objectTypes
-  let types ← aggregates p roots
+  let types ← aggregates p l roots
   return (← hostDeclarations p l types).map (·.text)
 
 end Vive.Core.Native.Object

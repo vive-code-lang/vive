@@ -139,6 +139,9 @@ indexes the record names used by the slots. `RecordIndex.lookup_eq`
 shows that every query still selects the first matching declaration.
 `NativeLayout.input_transfer` proves that a method slot uses an owner
 input carrier exactly when it transfers an owner of the declared type.
+[`ObjectShape.plainQuery`](../../core/Vive/Core/IR/ObjectQueries.lean)
+proves that sharing nested field checks exposes the same buffer elements
+to hosts as checking each element type separately.
 
 ### Worker schedules and waits
 

@@ -206,13 +206,14 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
   let guard_ := interfaceKey (String.intercalate "." (name :: carriers)) methods
   let owners := slotDeclarations slots fun slot =>
     if Foreign.takesOwner find slot || Foreign.givesOwner find slot then some slot.1 else none
+  let plain := HostABI.bufferVisibility records l owners
   let shared := if owners.isEmpty then [] else
     let objects := owners.filter (fun t => !Foreign.isStore t)
     [HostABI.hostInclude, HostABI.wrappedDeclarations []] ++
       (HostABI.Snapshot.carriers l objects fun _ => true).map (·.text)
   let forward := slotDeclarations slots fun slot =>
-    if Foreign.takesOwner find slot then HostABI.transferDeclaration? records l slot.1
-    else if Foreign.givesOwner find slot then HostABI.transferDeclaration? records l slot.1 true
+    if Foreign.takesOwner find slot then HostABI.transferDeclaration? plain l slot.1
+    else if Foreign.givesOwner find slot then HostABI.transferDeclaration? plain l slot.1 true
     else if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
     else if Foreign.sharedInterface find slot.1 then
