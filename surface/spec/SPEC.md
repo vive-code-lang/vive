@@ -1560,6 +1560,18 @@ Inside a fragment, `buffer.put(dst, Metric(page.start)?)?` looks up
 `Metric` in the fragment’s scope. If `page` selects `start` from a child
 record, the offer reads the same field as `value := page.start`.
 
+`buffer.take(stack)?` removes the last item. `slots.take(table, i)?`
+evaluates `i` once and removes the item at that index. The result has
+the element type of the editable store. A fragment can name its private
+storage, including a record field. If the buffer is empty or the slot
+is vacant or out of range, the take refuses. It leaves the store and
+any earlier scalar result intact. Edits made while computing the index
+remain visible. An owner needs a vacant destination.
+In `if try slots.put(table, i, buffer.take(stack)?)`, an empty stack
+triggers the enclosing handler. If the put refuses after the take, the
+item has left the stack and the caller drops it.
+Quote `take` to invoke a procedure with either reserved spelling.
+
 `buffer.init<T>(cap)?` creates an empty `buffer<T>` and
 `slots.init<T>(cap)?` creates `cap` vacant slots. Both evaluate the
 capacity once and require a vacant destination. Refusal leaves it vacant.

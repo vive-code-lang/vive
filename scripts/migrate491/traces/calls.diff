@@ -103,7 +103,7 @@
    return true
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -347,2 +347,21 @@
+@@ -347,2 +347,22 @@
      (test? : Option TestedCall := none) : Compile (Array String) := do
 +  let t := call.target
 +  let reserved (n : String) := n == "lane" || n == "owner" || n == "buffer" || n == "slots"
@@ -119,8 +119,9 @@
 +        let name := ts[i]!.text
 +        let key := name ++ "." ++ ts[i+2]!.text
 +        let init := key == "buffer.init" || key == "slots.init"
++        let pop := key == "buffer.take" || key == "slots.take"
 +        let applied := ts[i+3]?.any fun t => t.text == "(" || (init && t.text == "<")
-+        if applied && (init || key == "owner.from" || key == "owner.new" || (Core.IR.LaneOp.parse? key).isSome ||
++        if applied && (init || pop || key == "owner.from" || key == "owner.new" || (Core.IR.LaneOp.parse? key).isSome ||
 +            (written == key && (st.shapes.bitConstructor? st.calls key).isSome)) then
 +          let event := Lean.Json.arr #[Lean.toJson "instruction_calls",Lean.toJson (st.cursor.path,t.line,t.column),Lean.toJson (name,"`" ++ name ++ "`")]
 +          dbg_trace ("VIVE491 " ++ event.compress)

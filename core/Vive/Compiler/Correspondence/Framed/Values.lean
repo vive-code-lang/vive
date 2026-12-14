@@ -300,6 +300,24 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one bit payload"
     let bits ← if ← floating ty then arg.wordInput else arg.numberInput
     return ← fromRawBits token.toSite ty kind bits dst expected
+  if token.isIntrinsic && Surface.storageTake target then
+    let (src,ty) ← takeSource (args.head?.map (·.term))
+    let inputs ← inputValues args.tail
+    let take := fun out => effect token.toSite target (src :: inputs ++ [out]) .propagate
+    let st ← get
+    if !ctx.source.environment.shapes.isScalar ty then
+      let out ← result dst ty
+      take out
+      return out
+    let vacant := Surface.Frame.Callables.freshResults dst.toList [] st.newlyDeclared
+    return ← receiveNumber token.toSite ty dst expected fun out => do
+      if dst != some out || (st.singleVisit && vacant.get out) then
+        beginResult token.toSite out ty
+        take out
+      else
+        let tmp ← resultSlot token.toSite ty
+        take tmp
+        discard <| put token.toSite (some out) tmp
   if let some ty := ctx.calls.allocationResult? resolved expected then
     let values ← inputValues args
     let out ← result dst ty

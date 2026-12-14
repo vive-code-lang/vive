@@ -137,6 +137,12 @@ def arrayField? (parent : Expr) : Read (Option (Selected × Core.Ty)) := do
   let some (.array _ elem) := (← read).calls.storageType? p.ty | return none
   return some (p,elem)
 
+def takeSource (src : Option Expr) : Read (String × String) := do
+  let some root := src.bind Surface.Frame.storagePlace? | throw "expected named storage"
+  let handle ← name root.text
+  let some item := (← typeOf handle).bind (← read).calls.residentType? | throw "missing resident type"
+  return (handle,item)
+
 def typeFor : Expr → Read String
   | .boolean .. => pure "bool"
   | .propagate _ e => typeFor e
@@ -202,7 +208,9 @@ def typeFor : Expr → Read String
     let resolved := {t with text := target}
     if t.floatIntrinsic?.isSome then return ← floatFor args
     if t.intrinsic "nameof" then return "bytes"
-    if t.isIntrinsic then return (Surface.allocationType? target).getD "word"
+    if t.isIntrinsic then
+      if Surface.storageTake target then return (← takeSource args.head?).2
+      return (Surface.allocationType? target).getD "word"
     if let .fromBits ty := t.role then return ty
     if let some ty := ctx.numericConstructor? resolved then return ty
     if let .ok (some call) := if t.isConstructor || t.isReceiver then .ok none else ctx.calls.lookup target then

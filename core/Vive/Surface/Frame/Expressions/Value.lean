@@ -214,6 +214,25 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
+  if t.isIntrinsic && storageTake t.text then
+    let (src,ty) ← takeSource t args
+    let inputs ← eval.operands (args.extract 1 args.size)
+    let take := fun out => emit t.toSite (t.text :: src :: (inputs.toList ++ [out,"?"]))
+    let st ← get
+    if !st.shapes.isScalar ty then
+      let out ← dest.elim (freshSlot ty) pure
+      take out
+      return out
+    -- Preserve an earlier scalar until the destructive read succeeds.
+    let vacant := Callables.freshResults dest.toList [] st.newlyDeclared
+    return ← scalarResult t.toSite ty dest expected fun out => do
+      if dest != some out || (st.singleVisit && vacant.get out) then
+        beginResult t.toSite out ty
+        take out
+      else
+        let tmp ← resultSlot t.toSite ty
+        take tmp
+        discard <| assignSlot t.toSite (some out) tmp
   if let some ty := (← get).calls.allocationResult? t expected then
     let op := Source.Targets.name t.text
     if op != "owner.from" && args.size != 1 then problem t s!"{op} expects one word count"

@@ -1065,6 +1065,11 @@ or `slots.put`. A slot index used across preparation retains its earlier
 value. The primitive takes the offer place only on success. The caller
 drops a prepared temporary on the refusal path.
 
+A [take expression](../tests/integration/source_forms/logical_calls/places.py)
+lowers to `buffer.take` or `slots.take` into a vacant place. To replace a
+live scalar, the caller stages the item and publishes it only on success.
+Integer widening happens after the take in the caller.
+
 A Surface read of `row.data[i]` for an `owner` field borrows the field
 through the record and uses `ref.load` at word index `i`.
 `items[r][i]` and `rows[r].data[i]` first borrow the indexed resident.

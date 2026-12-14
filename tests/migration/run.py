@@ -102,7 +102,7 @@ OUTCOMES = {
     "selected_aliases": 484,
     "default_places": 26018,
     "instruction_names": 84,
-    "instruction_exports": 196,
+    "instruction_exports": 250,
     "byte_writer": 107,
     "packed_receiver": 9110,
     "structural_reads": 285,

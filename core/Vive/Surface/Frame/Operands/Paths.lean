@@ -40,6 +40,11 @@ where
     | .field base field, fields => collect base (field.text :: fields)
     | base, fields => (base,fields)
 
+/-- Storage operands retain the private binding of a fragment local. -/
+def storagePlace? (src : Expr) : Option Token := do
+  let (.name root,fields) := fieldPath src | none
+  return {root with text := ".".intercalate (root.text :: fields)}
+
 def catalogName? (src : Expr) : Option Token := do
   let (root,fields) ← src.namedSelector?
   guard (Identifier.valid root.text true)

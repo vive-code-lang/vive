@@ -896,9 +896,9 @@ pub fn probe(cell index:word) -> seen value:word
 | --- | --- |
 | `dst := buffer.init<T>(cap)?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. |
 | `buffer.repeat dst count seed ?` | Initialize count copies of seed. |
-| `buffer.put(dst, item)?`, `buffer.take dst item ?` | Append within capacity or pop the last item. Both transfer ownership. |
+| `buffer.put(dst, item)?`, `item := buffer.take(dst)?` | Append within capacity or pop. |
 | `store := slots.init<T>(cap)?` | Create vacant slots. `.len` counts occupied slots. Index below `.capacity`. |
-| `slots.put(store, i, item)?`, `slots.take store i item ?` | Fill a vacancy or remove its occupant. |
+| `slots.put(store, i, item)?`, `item := slots.take(store, i)?` | Fill a vacancy or remove its occupant. |
 | `slots.borrow ref store i ?` | Lend an occupied item. Test presence with `if try slots.has(store, i)`. |
 | `slots.find i store start limit` | First occupied index in `[start,limit)` or limit. Allows shared reads. |
 | `cell.new box item ?`, `cell.take box item` | Move into a stable heap cell, or consume the cell and recover its item. |

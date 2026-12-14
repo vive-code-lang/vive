@@ -19,7 +19,10 @@ def allocationType? (name : String) : Option String :=
   if name == "owner.new" || name == "owner.from" then some "owner"
   else init? "buffer" <|> init? "slots"
 
-def qualifiedIntrinsic (name : String) := (allocationType? name).isSome || (Core.IR.LaneOp.parse? name).isSome
+def storageTake (name : String) := name == "buffer.take" || name == "slots.take"
+
+def qualifiedIntrinsic (name : String) :=
+  storageTake name || (allocationType? name).isSome || (Core.IR.LaneOp.parse? name).isSome
 
 /-- Resolve reserved spellings after reading the full call target. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do

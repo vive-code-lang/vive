@@ -14,11 +14,10 @@ private def putOperands? (arity : Nat) : Parse (Option (Token × Array Expr)) :=
   if (cursor.tokenAt cursor.pos).text != "(" then return .ok none cursor
   let .ok args rest := (Surface.take *> Parser.arguments Parser.argument) cursor | return .ok none cursor
   if args.size != arity then return .ok none cursor
-  let (.name root,fields) := fieldPath args[0]! | return .ok none cursor
   let offer := args.back!
   let indexed := arity == 3 && !(args[1]! matches .name .. | .literal ..)
   unless computedInput offer || (indexed && offer.namedSelector?.isSome) do return .ok none cursor
-  let store := {root with text := ".".intercalate (root.text :: fields)}
+  let some store := storagePlace? args[0]! | return .ok none cursor
   return .ok (some (store,args.extract 1 arity)) rest
 
 /-- Read expression operands without changing the meaning of a named offer. -/

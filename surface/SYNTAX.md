@@ -271,6 +271,9 @@ for allocations. Omit `<T>` when the destination or parameter supplies it.
 Use `buffer.put(dst, owner.from(x)?)?` to append a computed offer, or
 `slots.put(dst, i, item)?` to fill a vacant slot. Refusal keeps a named
 offer and disposes of a temporary.
+The reserved expressions `buffer.take(dst)?` and `slots.take(dst, i)?`
+return the removed item. Use `using job := buffer.take(jobs)?` to keep
+a popped owner until scope exit.
 If an import and a mutable byte view share a name, `buf.write(at, src)?`
 uses the module. Rename the import with `as` to write through the view.
 [Examples](../core/tests/integration/source_forms/logical_calls/members.py)
@@ -1509,7 +1512,7 @@ For example, with `b:&Bin`, write `if try slots.has b.entries i return b.entries
 The field stays owned by the record. See [the complete example](../core/tests/integration/place_values/values.vive).
 
 For a fresh local, `slots.borrow row jobs i ?` infers the reference
-type. Likewise, `buffer.take jobs job ?` infers the element type,
+type. Likewise, `job := buffer.take(jobs)?` infers the element type,
 `dup item source` copies a copyable referent, and
 `if try case(item, Some, value)` infers the selected payload.
 For a single access, you can often skip the intermediate binding.

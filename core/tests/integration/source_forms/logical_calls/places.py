@@ -46,6 +46,36 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (0, 1, 2, 3, 2**64 - 1)] == [1, 11, 8, 91, 90]
         self.check_framed()
 
+    def test_take_as_offer_distinguishes_each_refusal(self):
+        fn = self.export("""pub fn caller(n:word):word
+  using table := slots.init<owner>(1)?
+  using stack := buffer.init<owner>(1)?
+  if n != 3 then buffer.put(stack, owner.from(73)?)?
+  on fail return 90 +% stack.len
+  if try slots.put(table, n - 1, buffer.take(stack)?)
+    using item := slots.take(table, 0)?
+    return item[0]
+  return stack.len
+""", [WORD])
+        self.check_framed("sourceOwnership")
+        assert [observe(fn, n)[0] for n in range(4)] == [91, 73, 0, 90]
+
+    def test_repeated_take_widens_on_success_and_retains_the_prior_scalar(self):
+        fn = self.export("""record Rack cells:slots<u8>
+fragment Extract n:word local rack
+  using rack := Rack(slots.init<u8>(2)?)
+  last := 91
+  on fail return last
+  for i in ..2
+    slots.put(rack.cells, i, u8(42 + i)?)?
+    last = slots.take(rack.cells, i * n)?
+  return last
+pub fn caller(n:word):word
+  expand Extract n
+""", [WORD])
+        self.check_framed()
+        assert [observe(fn, n)[0] for n in range(3)] == [42, 43, 42]
+
     def test_put_disposes_a_temporary_record_on_refusal(self):
         fn = self.export("""record Bucket hits:word data:buffer<word>
 pub fn caller(n:word):word

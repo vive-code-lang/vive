@@ -145,6 +145,16 @@ def invalidWindow (site : Site) (parent : String) : Compile α := do
   problem (site.token "[") <| if (ty.bind Core.ExclusiveSlices.element?).isSome then childEditHint
     else "expected a contiguous sequence and compatible window access"
 
+def takeSource (t : Token) (args : Array Expr) : Compile (String × String) := do
+  let indexed := t.text == "slots.take"
+  unless args.size == (if indexed then 2 else 1) do
+    problem t (if indexed then "use slots.take(store, index)?" else "use buffer.take(store)?")
+  let some root := storagePlace? args[0]! | problem t "name the storage to take from"
+  let handle ← resolveOperand root
+  let some item := (← placeType handle).bind (← get).calls.residentType?
+    | problem root "expected editable storage"
+  return (handle,item)
+
 partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   if booleanSyntax e then return "bool"
   let projecting := projecting || (producer? e).isSome
@@ -215,7 +225,9 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     let resolved := {t with text := target}
     if t.floatIntrinsic?.isSome then return ← floatInputType (bindingHint true) args
     if t.intrinsic "nameof" then return "bytes"
-    if t.isIntrinsic then return (allocationType? target).getD "word"
+    if t.isIntrinsic then
+      if storageTake target then return (← takeSource resolved args).2
+      return (allocationType? target).getD "word"
     if let .fromBits ty := t.role then return ty
     if let some ty ← numericConstructor? resolved then return ty
     if projecting then
