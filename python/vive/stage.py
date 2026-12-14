@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-import vive
+from . import _api
 
 from .tools.native_build_inputs import publish_if_changed, watched_inputs
 
@@ -72,7 +72,7 @@ def _source_list(report):
 def _emit_file(source, output, symbols):
     with tempfile.TemporaryDirectory() as tmp:
         generated = Path(tmp)
-        report = vive.export(source, symbols, generated)
+        report = _api.export(source, symbols, generated)
         for path in generated.iterdir():
             publish_if_changed(output / path.name, path.read_bytes())
     exports = {entry["symbol"] + ".c": [entry["symbol"]] for entry in report["exports"]}
@@ -83,10 +83,10 @@ def _emit_file(source, output, symbols):
 def _emit_isolated(project, output, *, cache_key, reuse_from, seed_from):
     from .tools.packages.build import main as package_main
 
-    options = vive._cache_options(None, cache_key, reuse_from, seed_from)
+    options = _api._cache_options(None, cache_key, reuse_from, seed_from)
     args = ["emit", str(project), "-o", str(output), *map(str, options)]
     report = {}
-    status = package_main(args, compiler_path=vive.compiler, report=report.update)
+    status = package_main(args, compiler_path=_api.compiler, report=report.update)
     if status:
         raise SystemExit(status)
     return report
@@ -95,12 +95,13 @@ def _emit_isolated(project, output, *, cache_key, reuse_from, seed_from):
 def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | None = None,
           *, timings: Path | None = None, cache_key: str | None = None,
           reuse_from: Path | None = None, seed_from: Path | None = None,
-          emit=vive.export_package) -> list[Path]:
+          emit=_api.export_package) -> list[Path]:
     if timings is not None:
         start, cpu = time.perf_counter(), sum(os.times()[:4])
-    licenses = vive._licenses()
-    tools = vive.runtime.parent / "tools"
-    inputs = [Path(__file__), Path(vive.__file__), vive.compiler, vive._ROOT / "version",
+    licenses = _api._licenses()
+    tools = _api.runtime.parent / "tools"
+    inputs = [Path(__file__), Path(_api.__file__), _api._ROOT / "__init__.py", _api.compiler,
+              _api._ROOT / "version",
               tools / "__init__.py", tools / "native_build_inputs.py"]
     if symbols:
         report = _emit_file(source, output, symbols)
@@ -109,7 +110,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         inputs.extend((tools / "packages").glob("*.py"))
     inputs.extend(_source_inputs(report["sources"]))
 
-    for path in [*vive.runtime.glob("*.h"), *(vive.runtime / name for name in report["runtime"])]:
+    for path in [*_api.runtime.glob("*.h"), *(_api.runtime / name for name in report["runtime"])]:
         inputs.append(path)
         publish_if_changed(output / "runtime" / path.name, path.read_bytes())
     for name in ("LICENSE", "NOTICE"):
@@ -168,7 +169,7 @@ def main() -> None:
     try:
         inputs = stage(args.source, args.output, symbols, args.depfile, timings=args.timings,
                        cache_key=args.cache_key, reuse_from=args.reuse_from, seed_from=args.seed_from,
-                       emit=_emit_isolated if sys.flags.isolated else vive.export_package)
+                       emit=_emit_isolated if sys.flags.isolated else _api.export_package)
     except subprocess.CalledProcessError as err:
         parser.exit(err.returncode, err.stderr)
     if args.print_inputs:

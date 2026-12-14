@@ -10,7 +10,7 @@ CORE = ROOT if INSTALLED else ROOT / 'core'
 
 def licenses():
     if INSTALLED:
-        from vive import _licenses
+        from vive._api import _licenses
         return _licenses()
     return ROOT
 
