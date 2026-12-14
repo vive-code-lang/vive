@@ -11,8 +11,7 @@ variable {α : Type u} [BEq α] [Hashable α] [LawfulBEq α]
 @[specialize] private def collect : List α → Std.HashSet α → List α → List α
   | [], _, out => out.reverse
   | x :: rest, seen, out =>
-    let next := seen.containsThenInsert x
-    collect rest next.2 (if next.1 then out else x :: out)
+    if seen.contains x then collect rest seen out else collect rest (seen.insert x) (x :: out)
 
 private theorem collect_eq (xs : List α) (seen : Std.HashSet α) (out : List α)
     (same : ∀ x, seen.contains x = out.elem x) :
@@ -20,17 +19,12 @@ private theorem collect_eq (xs : List α) (seen : Std.HashSet α) (out : List α
   induction xs generalizing seen out with
   | nil => rfl
   | cons x rest ih =>
-    simp only [collect, List.eraseDups.loop, Std.HashSet.containsThenInsert_fst,
-      Std.HashSet.containsThenInsert_snd, same]
-    cases hit : out.elem x <;> simp only [Bool.false_eq_true, ↓reduceIte]
+    simp only [collect,List.eraseDups.loop,same]
+    cases out.elem x <;> simp only [Bool.false_eq_true, ↓reduceIte]
     · apply ih
       intro y
-      simp [Std.HashSet.contains_insert, same, Bool.beq_comm]
-    · apply ih
-      intro y
-      by_cases eq : x = y
-      · subst y; simpa [Std.HashSet.contains_insert, same] using hit
-      · simp [Std.HashSet.contains_insert, beq_eq_false_iff_ne.mpr eq, same]
+      simp [Std.HashSet.contains_insert,same,Bool.beq_comm]
+    · exact ih _ _ same
 
 /-- A long list can contain just a few distinct keys. Prepare the index
     once there are enough distinct keys and enough entries left to use it. -/

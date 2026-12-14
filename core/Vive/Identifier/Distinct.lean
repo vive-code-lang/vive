@@ -17,8 +17,7 @@ private theorem scan_iff (s : Std.HashSet α) (xs : List α) :
   induction xs generalizing s with
   | nil => simp [duplicate?.scan]
   | cons x xs ih =>
-    simp only [duplicate?.scan,Std.HashSet.containsThenInsert_fst,Std.HashSet.containsThenInsert_snd,
-      List.nodup_cons,List.forall_mem_cons]
+    simp only [duplicate?.scan,List.nodup_cons,List.forall_mem_cons]
     cases s.contains x
     · simp only [Bool.false_eq_true,if_false,ih,Std.HashSet.contains_insert,Bool.or_eq_false_iff,
         beq_eq_false_iff_ne,true_and]
@@ -53,7 +52,7 @@ private theorem scan_hit {s : Std.HashSet α} {xs : List α} (hit : duplicate?.s
   induction xs generalizing s with
   | nil => contradiction
   | cons y ys ih =>
-    simp only [duplicate?.scan, Std.HashSet.containsThenInsert_fst,Std.HashSet.containsThenInsert_snd] at hit
+    rw [duplicate?.scan] at hit
     split at hit
     · rename_i seen
       cases Option.some.inj hit

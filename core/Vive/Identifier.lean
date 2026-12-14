@@ -2,8 +2,7 @@
 import Std.Data.HashSet
 import Vive.Text.Escape
 
-/-- Find a repeated name. Compare short lists directly. Larger scopes
-    need only one hash-table operation per name. -/
+/-- Compare short lists directly and index larger scopes by name. -/
 @[specialize] def Vive.duplicate? [BEq α] [Hashable α] (xs : List α) : Option α :=
   let n := xs.length
   if n ≤ 16 then direct xs else scan (.emptyWithCapacity n) xs
@@ -13,9 +12,7 @@ where
     | x :: xs => if xs.contains x then some x else direct xs
   @[specialize] scan (seen : Std.HashSet α) : List α → Option α
     | [] => none
-    | x :: xs =>
-      let next := seen.containsThenInsert x
-      if next.1 then some x else scan next.2 xs
+    | x :: xs => if seen.contains x then some x else scan (seen.insert x) xs
 
 @[inline] def Vive.allDistinct [BEq α] [Hashable α] (xs : List α) : Bool :=
   (duplicate? xs).isNone
