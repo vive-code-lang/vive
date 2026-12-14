@@ -8,6 +8,7 @@ import Vive.Surface.Frame.Body
 import Vive.Core.ByteFields
 import Vive.Core.Check.Operands
 import Vive.Core.IR.Program
+import Vive.Core.IR.ExitMasks
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Correspondence.Slices
 
@@ -60,8 +61,11 @@ def Source.operandNames (s : Source) : Source :=
 def Source.specialize (s : Source) (args : List Ty) : Source :=
   {s with inst := args}
 
+def Source.typeScope (s : Source) : Result TypeScope :=
+  s.declaredTypes.elim (pure {}) (·.get)
+
 def Source.typeArguments (s : Source) (ts : List String) : Result (List Ty) := do
-  let scope ← s.declaredTypes.elim (pure {}) (·.get)
+  let scope ← s.typeScope
   let types ← ts.mapM (scope.resolve s.params)
   return types.map (·.subst (s.params.zip s.inst))
 
@@ -122,21 +126,20 @@ structure Port where
 
 def Port.live (port : Port) (ok : Bool) := if ok then port.yes else port.no
 
-def Port.ofSlot (d : Proc) (s : Slot) : Port :=
+@[inline] private def fromSlot (d : Proc) (yes no : String → Bool) (s : Slot) : Port :=
   let name := (s.binding.map FormalBinding.name).getD s.name
-  ⟨name,s.ty,s.live,d.liveOnExit true s,d.liveOnExit false s,d.valueInputs.contains name,s.origins,
+  ⟨name,s.ty,s.live,yes s.name,no s.name,d.valueInputs.contains name,s.origins,
     s.exactRoot?.bind (fun n => (Check.slotIndex d n).toOption),s.brand⟩
 
-def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := do
-  let (spelling,origins) ← Frontend.Header.annotation name (s.types.resolve ty)
-  let scope ← s.declaredTypes.elim (pure {}) (·.get)
-  let t ← Core.TypeScope.resolve scope s.params spelling
-  return {name,ty := t.subst (s.params.zip s.inst),live,origins}
+def Port.ofSlot (d : Proc) := fromSlot d d.yes.contains d.no.contains
+
+private def declaredPorts (d : Proc) :=
+  d.withExitMasks d.args.length fun yes no => d.args.map (fromSlot d yes no)
 
 def Source.ports (s : Source) : Result (List Port) := do
   if let some projection := s.slice? then
     let d := projection.specialize s.inst
-    return d.args.map (Port.ofSlot d)
+    return declaredPorts d
   -- A lifted editor inherits lexical layouts and retains its written frame.
   let sig ← if s.signature.entry.any (· matches .group _) then do
       if s.layouts.modules.isEmpty then throw "missing frame layout"
@@ -146,15 +149,15 @@ def Source.ports (s : Source) : Result (List Port) := do
     else pure s.signature
   let sig := if sig.protectedSlots.isEmpty then sig else sig.relabel Vive.SourceSlots.operandName
   let formals := sig.formals
-  let names := formals.map (·.name)
-  let decl := {s with inst := []}
-  let args ← sig.withTypes fun typeOf => formals.mapM fun f => decl.slot f.name ((typeOf f).getD "word") f.live
+  let scope ← s.typeScope
+  let resolve := fun ps ty => scope.resolve ps (s.types.resolve ty)
+  let args ← sig.withTypes fun ty => formals.mapM (Frontend.Header.argument resolve s.params "" ty)
   let args := Frontend.Header.resultOrigins sig args
   let sub := s.params.zip s.inst
   return sig.ok.withLive fun yes => sig.err.withLive fun no =>
     formals.zipWith (fun f a =>
       ⟨f.name,a.ty.subst sub,f.live,yes f,no f,f.byValue,a.origins,
-        a.exactRoot?.bind (fun n => names.idxOf? n),f.brand⟩) args
+        a.exactRoot?.bind (fun n => formals.findIdx? (·.name == n)),f.brand⟩) args
 
 structure Contract (s : Source) (q : CheckedProc) where
   authored : List Port
@@ -169,7 +172,7 @@ def contract (s : Source) (q : CheckedProc) : Result (Contract s q) :=
   match parsed : s.ports with
   | .error e => .error e
   | .ok ps =>
-    if same : ps = q.decl.args.map (Port.ofSlot q.decl) ∧ s.readonly = q.decl.requiredReadOnly ∧
+    if same : ps = declaredPorts q.decl ∧ s.readonly = q.decl.requiredReadOnly ∧
         s.capabilities.toOption = some q.decl.capabilities ∧
         s.deadlockFree = q.decl.deadlockFree ∧ s.windows = q.decl.childWindows then
       .ok ⟨ps,parsed,same.1,same.2.1,same.2.2.1,same.2.2.2.1,same.2.2.2.2⟩

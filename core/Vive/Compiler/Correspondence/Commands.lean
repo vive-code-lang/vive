@@ -193,10 +193,12 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
   let args := ports.map fun a => ({name := a.name,ty := a.ty,live := a.entry,origins := a.roots,brand := a.brand} : Slot)
   -- The body readers already resolved local types, including private
   -- names returned by imports. Only type parameters still need substitution.
-  let storage := {s with types := {}}
+  let scope ← s.typeScope
+  let sub := s.params.zip s.inst
   let locals ← (Vive.Source.sharedTypes locals.toList).mapM fun x => do
-    let [n,t] := x.splitOn ":" | throw s!"untyped local '{x}'"
-    storage.slot (if n.endsWith "?" then n.dropRight 1 else n) t false
+    let [n,t] := Vive.Source.splitFields x ':' | throw s!"untyped local '{x}'"
+    let slot ← Frontend.Header.slotType scope.resolve s.params origin (if n.endsWith "?" then n.dropRight 1 else n) t false
+    return {slot with location := none,ty := slot.ty.subst sub}
   let names := fun (test : Port → Bool) => (ports.filter test).map (·.name)
   let d : Proc := {
     name,origin,location := origin,params := s.params.drop s.inst.length,args,locals,yes := names (·.yes),no := names (·.no)
