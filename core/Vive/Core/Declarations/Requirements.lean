@@ -13,6 +13,7 @@ import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 import Vive.Core.ScalarInputs.Rules
 import Vive.Core.TypeBindings
+import Vive.Core.TypeGrowth.Calls
 import Vive.Core.IR.TypeTraversal
 import Vive.Source.Reachable
 
@@ -340,7 +341,18 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     (Effects.body ctx.get inst).map fun (flow,inputs) => ((q.decl.args.length,flow.effects),inputs)
   let effects := fun (n : String) => (facts.get[n]?.bind (·.get)).map Prod.fst
   let banks := deferredIndex fun _ => BankEffects.index ctx.get.procs
-  let scalars := deferredIndex fun _ => ctx.get.procs.map fun _ q => (q.decl,Thunk.mk fun _ => ScalarInputs.bodyUses q)
+  let scalars := deferredIndex fun _ =>
+    let growing := deferredIndex fun _ => p.unreachableGrowth
+    ctx.get.procs.map fun name q => (q.decl,Thunk.mk fun _ =>
+      let uses := ScalarInputs.bodyUses q
+      if q.decl.params.isEmpty || q.allReachable.toOption.getD false || growing.get.isEmpty then uses else
+      -- A declaration-wide scalar proof can cover this edge without substitution.
+      -- Otherwise the forwarding path has no finite typed certificate.
+      let blocked := fun (child : ProcInstance × Nat) => growing.get.contains (name,child.1)
+      uses.mapIdx fun i row => row.bind fun children => do
+        unless children.any blocked do return children
+        guard (ScalarInputs.preserves p q i)
+        return children.filter (!blocked ·))
   let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ => inputUse v banks scalars source q
   let inputs := fun (n : String) =>
     if (v.procedures[n]?).any (fun d => !d.isMethod && (d.args.any (·.ty.isView) || uncoveredInput d [])) then

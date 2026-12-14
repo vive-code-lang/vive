@@ -137,10 +137,15 @@ private def selectedInputs {p : Checked} (reader : ScalarInputs.Reader p) (targe
         else AdmissionInstances.instantiate dispatch q inst (dispatch.names.rename inst).name
     some ({p with procs := workers}, (dispatch.names.rename chosen).name)
   else do
+    let bindings := target.decl.params.zip types
     let reads := target.decl.args.zipIdx.filterMap fun (arg,i) =>
-      if arg.live && arg.ty.isScalar then some (site,i) else none
-    let extra := if ground then [chosen] else reader.instancesForReads reads
-    let all ← (bodies.instancesFrom (p.methodRoots ++ extra)).toOption
+      if arg.live && (arg.ty.subst bindings).isScalar then some (site,i) else none
+    let roots := p.methodRoots ++ if ground then [chosen] else []
+    let extra := reader.instancesForReads reads
+    -- An unused selection can be missing for one input while another
+    -- has a complete preservation path.
+    let all ← (bodies.instancesFrom (roots ++ extra)).toOption <|>
+      (bodies.instancesFrom (roots ++ extra.filter fun i => (bodies.instancesFrom [i]).isOk)).toOption
     let (graph,aliases,_) ← (AdmissionInstances.prepare p all (p.procs.map (·.decl))).toOption
     some (graph,(((all.zip aliases).lookup chosen).getD chosen).name)
   let selected : ScalarInputs.Reader graph := {}

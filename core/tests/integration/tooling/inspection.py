@@ -234,6 +234,42 @@ pub fn observe<U>(edit x y z:word)
     for call in (original, shared["calls"][0]):
         assert [b["scalarReadOnly"] for b in call["bindings"]] == [False, True, True], call
 
+    # Unreachable calls still forward the first two protected scalars.
+    # A missing implementation for the third place is independent.
+    path.write_text("""method absent<T>(c:T) ok = err =
+proc other<T>(c:T) ok = err =
+  call absent<T> c ?
+  return ok
+end
+proc leaf<T>(c:T) ok = err =
+  return ok
+end
+proc pair<T>(a b:T, read c:T) ok = err =
+  return ok
+unused:
+  call leaf<T> c ?
+  return ok
+end
+proc route<T>(a b c:T) ok = err =
+  return ok
+unused:
+  call pair<T> a b c ?
+  call other<T> c ?
+  return ok
+end
+pub proc via(x y z:word) ok = err =
+  call route<word> x y z ?
+  return ok
+end
+""")
+    report = inspect(path, "via", "call route<word> x y z ?",
+                     "call route<word> x x z ?", "call route<word> x y y ?")
+    original, = [s["call"] for s in report["sites"] if s.get("call")]
+    shared, missing = report["trials"]
+    assert shared["admitted"] and not missing["admitted"], report
+    for call in (original, shared["calls"][0]):
+        assert [b["scalarReadOnly"] for b in call["bindings"]] == [True, True, False], call
+
 
 def qualified_inputs(root):
     path = root / "bounds.vive"

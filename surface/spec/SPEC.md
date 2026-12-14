@@ -304,6 +304,10 @@ Its `word` argument fixes the instance needed for the read even while
 declaration cannot establish that permission. A nominal receiver binding
 can supply it while other type arguments are open if no exact override
 can win.
+[Scalar checks](../../core/spec/SPEC.md#literal-and-repeated-scalar-arguments)
+include forwarded positions in unreachable Core instructions. A required
+read can select a finite instance there even if no reachable call selects it.
+
 A `readOnly` duty with `ifReadOnly` gives the
 caller input and the selected method's `position` in source slots.
 When the caller needs that input preserved, the method must preserve

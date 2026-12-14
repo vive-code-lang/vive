@@ -31,7 +31,9 @@ private def calledGenerics (p : Checked) : Std.HashSet String := Id.run do
   let mut hasRoot := false
   let mut names := {}
   for q in p.procs do
-    for (name,ts) in q.callSites.toOption.getD [] do
+    let .ok flow := q.bodyFlow | continue
+    let sites := if flow.allReachable then flow.calls else q.unreachableGenerics ++ flow.calls
+    for (name,ts) in sites do
       unless ts.isEmpty do
         hasRoot := hasRoot || q.decl.params.isEmpty || ts.all TypeGrowth.isGround
         names := names.insert name
@@ -56,24 +58,51 @@ private def unresolvedRead (p : Checked) :=
 
 private def groundCall (ts : List Ty) := !ts.isEmpty && ts.all TypeGrowth.isGround
 
-/-- Follow the written call sites of an open template until a concrete
-    tuple supplies the required scalar permission. These sites are finite
-    even through recursive helpers. Monomorphic calls are already roots. -/
+/-- Open helpers forward through the finite set of written calls. For
+    an instance, follow scalar positions across unreachable calls only
+    when admission can check the corresponding finite typed bodies. -/
 def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.Reader p)
-    (reads : List (ProcInstance × Nat)) (known : Std.HashSet ProcInstance := {}) : List ProcInstance := Id.run do
+    (reads : List (ProcInstance × Nat)) (prior : List ProcInstance := [])
+    (known := Std.HashSet.ofList prior) (hasUnreachable := p.procs.any (!·.unreachableGenerics.isEmpty)) :
+    List ProcInstance := Id.run do
   let methods := p.methodReader reads.length
   let uses := deferredIndex fun _ =>
     p.proceduresByName.map fun _ q => (Thunk.mk fun _ => ScalarInputs.bodyUses q, reader.withInputs q id)
-  let called := Analysis.Reachable.reachableFromRoots reads fun (site,i) =>
-    if site.types.isEmpty || groundCall site.types then .ok []
-    else match (methods.lookup site.name).map (·.choose site.types ProcedureBindings.fixedReceiver?) with
-    | some (MethodChoice.forward worker) => .ok [(worker,i)]
-    | _ => .ok ((uses.get[site.name]?.bind fun (body,_) => body.get[i]?.join).getD [])
+  let growing := deferredIndex fun _ => p.unreachableGrowth
+  let next := fun (name : String) (i : Nat) =>
+    ((uses.get[name]?.bind fun (body,_) => body.get[i]?.join).getD [])
+  let demand := fun (u : ProcInstance × Nat) => (u.1,some u.2)
+  let needed := fun (site : ProcInstance) (i : Nat) =>
+    (uses.get[site.name]?).any fun (_,allowed) => !allowed i
+  let required := fun (site : ProcInstance) => (reader.context.val.find? site.name).elim [] fun q =>
+    let bindings := q.decl.params.zip site.types
+    q.decl.requiredReadOnly.filterMap fun i =>
+      if (q.decl.args[i]!.ty.subst bindings).isScalar then some (site,some i) else none
+  let entries := reads.map demand ++ if hasUnreachable then prior.flatMap required else []
+  let called := Analysis.Reachable.reachableFromRoots entries fun (site,pos) => do
+    -- With no input position, visit a newly selected worker's own
+    -- read obligations and its reachable callees.
+    let some i := pos | do
+      if known.contains site then return []
+      let active := (p.methodCallees site reader.context.val.find? methods.select).toOption.getD []
+      return required site ++ active.map (·,none)
+    if !site.types.all TypeGrowth.isGround then
+      match (methods.lookup site.name).map (·.choose site.types ProcedureBindings.fixedReceiver?) with
+      | some (MethodChoice.forward worker) => return [(worker,pos)]
+      | _ => return (next site.name i).map demand
+    unless hasUnreachable do return []
+    let .ok selected := methods.selectMethod site | return []
+    let some q := reader.context.val.find? selected.name | return []
+    let bindings := q.decl.params.zip selected.types
+    let deps := (next selected.name i).filterMap fun (child,j) =>
+      if growing.get.contains (selected.name,child) then none
+      else some (child.subst bindings,some j)
+    return if !known.contains selected && needed site i then (selected,none) :: deps else deps
   let mut seen := known
   let mut roots := []
-  for (site,i) in called.toOption.getD [] do
-    if seen.contains site || !groundCall site.types then continue
-    unless (uses.get[site.name]?).any (fun (_,allowed) => !allowed i) do continue
+  for (site,pos) in called.toOption.getD [] do
+    let some i := pos | continue
+    if seen.contains site || !groundCall site.types || !needed site i then continue
     if let .ok target := methods.selectMethod site then
       seen := seen.insert site
       roots := target :: roots
@@ -88,12 +117,17 @@ private def requestedInstances (p : Checked) (earlier : Result (List ProcInstanc
   let dependsOnTypes := fun name => (reader.context.val.find? name).any fun q =>
     q.decl.args.any (abstractInput q.decl) || q.code.any (· matches .step (.call ..) ..) ||
       (reader.context.val.methods.get.read.lookup name).isSome
-  unless p.procs.any (fun q => !q.decl.params.isEmpty && q.code.any fun ins =>
+  let hasUnreachable := p.procs.any (!·.unreachableGenerics.isEmpty)
+  -- Reuse ordinary instances when they cover the unreachable sites too.
+  let missing := fun (site : ProcInstance) => (reader.context.val.find? site.name).any fun q =>
+    q.unreachableGenerics.any fun (name,ts) =>
+      !known.get.contains (.ofCall name ts (q.decl.params.zip site.types))
+  unless (hasUnreachable && prior.any missing) || p.procs.any (fun q => !q.decl.params.isEmpty && q.code.any fun ins =>
     match ins with
     | .step (.call name ts ..) .. => groundCall ts && !known.get.contains ⟨name,ts⟩ && dependsOnTypes name
     | _ => false) do return []
-  let reads := p.procs.flatMap fun q => if q.decl.params.isEmpty then [] else readDemands q
-  return reader.instancesForReads reads known.get
+  let reads := p.procs.flatMap fun q => if !hasUnreachable && q.decl.params.isEmpty then [] else readDemands q
+  return reader.instancesForReads reads prior known.get hasUnreachable
 
 def Checked.ordinaryRoots (p : Checked) := p.procs.filterMap fun q =>
   if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none

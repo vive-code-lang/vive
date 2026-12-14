@@ -53,4 +53,48 @@ namespace Vive.Core
       if more.isEmpty then return edges
       more.foldlM (init := edges) fun es c => TypeGrowth.addCall reader caller.decl.name es c
 
+/-- The scalar checker sees calls outside the executable instruction graph. -/
+def CheckedProc.unreachableGenerics (q : CheckedProc) : List TypeGrowth.Call := Id.run do
+  let .ok flow := q.bodyFlow | return []
+  if flow.allReachable then return []
+  let mut calls := []
+  for h : pc in [:flow.live.size] do
+    if flow.live[pc] then continue
+    if let .step (.call name ts ..) .. := q.code[pc]! then
+      if !ts.isEmpty then calls := (name,ts) :: calls
+  return calls
+
+/-- Unreachable calls within a growing parameter cycle. Every such
+    cycle crosses at least one unreachable edge, because the executable
+    calls already passed the specialization check. -/
+def Checked.unreachableGrowth (p : Checked) : Std.HashSet (String × ProcInstance) := Id.run do
+  let rows := TypeGrowth.routes p
+  -- A plain parameter or a closed type introduces no growing edge.
+  let nested := fun (ts : List Ty) => ts.any fun t => !(t matches .var _) && !TypeGrowth.isGround t
+  if rows.isEmpty && !p.procs.any (fun q => !q.decl.params.isEmpty &&
+      (q.decl.callback.any (nested ·.2) || q.code.any fun ins => match ins with
+        | .step (.call _ ts ..) .. => nested ts
+        | _ => false)) then return {}
+  let bodies := p.instanceReader
+  let mut tagged := []
+  for q in p.procs do
+    let caller := q.decl.name
+    for site in q.unreachableGenerics do
+      let origin := (caller,ProcInstance.mk site.1 site.2)
+      for call in site :: TypeGrowth.alternatives rows site do
+        if let some d := bodies.find? call.1 then
+          for e in TypeGrowth.add [] caller call.1 d.decl.params call.2 do
+            tagged := (e,origin) :: tagged
+  if tagged.isEmpty then return {}
+  let es := tagged.map Prod.fst ++ p.nativeEdges.toOption.getD []
+  unless es.any TypeGrowth.Edge.grows do return {}
+  let ids := TypeGrowth.index es
+  let trees := (Vive.ControlFlow.components? (TypeGrowth.graph ids es)).get!
+  let out := TypeGrowth.labels ids.size trees
+  let group := fun (v : TypeGrowth.Vertex) => out[ids[v]!]!
+  let cycles := Std.HashSet.ofList (es.filterMap fun e =>
+    if TypeGrowth.bad ids out e then some (group e.src) else none)
+  return tagged.foldl (fun seen (e,site) =>
+    if cycles.contains (group e.src) && group e.src == group e.dst then seen.insert site else seen) {}
+
 end Vive.Core

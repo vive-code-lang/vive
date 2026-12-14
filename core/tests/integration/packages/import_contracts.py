@@ -1003,6 +1003,24 @@ pub fn answer(edit x y:word)
     after = capture(pair + "  let t:T\n  move a t\n  move b a\n  move t b\n")["procedures"]["pair"]
     assert before.get("bodyScalarWrites", []) == [] and after["bodyScalarWrites"] == [0, 1]
 
+    # An unreachable call grows U forever if the scalar report
+    # specializes every written instruction.
+    loop = """pub proc loop<T,U>(a:T) ok = err =
+  return ok
+unused:
+  call loop<T,cell<U>> a ?
+  return ok
+end
+pub proc via(x:word) ok = err =
+  call loop<word,word> x ?
+  return ok
+end
+"""
+    cycle = capture(loop)["procedures"]["via"]
+    assert not cycle["readOnly"] and cycle["bodyScalarWrites"] == [0]
+    bounded = capture(loop.replace("loop<T,U>", "loop<T:integer,U>"))["procedures"]
+    assert bounded["via"]["readOnly"] == [0] and not bounded["loop"].get("bodyScalarWrites")
+
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)

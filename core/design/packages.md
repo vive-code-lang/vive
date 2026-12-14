@@ -4314,6 +4314,13 @@ instructions or ordinary calls may change. This includes type parameters
 that become scalars after substitution. The aggregate `readOnly` set
 can be smaller than the set for a concrete call.
 
+The scalar check includes unreachable instructions. For example, a
+call to `loop<T,cell<U>>` in an unreachable block of `loop<T,U>`
+adds a layer of `cell` on each pass. Executable specialization can
+still finish. A proof for the generic body can cover the input at every
+type. Without that proof, an unbounded chain of instances leaves the
+input in `bodyScalarWrites`.
+
 The `ensures` list accounts for all registered overrides. An unsafe override
 can keep `workerSafe` out of that list even if the default is safe to spawn.
 For a default or a caller that selects a method, `bodyExcludes` lists the
