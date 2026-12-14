@@ -357,11 +357,13 @@ def OperandContext.selection? (h : OperandContext m)
 
 @[inline] def OperandContext.binaryType (h : OperandContext m)
     (op : String) (a b : Expr) (x y : String) : m String := do
-  if x != y && !(b matches .literal ..) && !(a matches .literal ..) then
+  -- Matching hints or a plain literal need no widening, even for min and max.
+  let mixed := x != y && !(b matches .literal ..) && !(a matches .literal ..)
+  if mixed then
     if let some ty ← h.integerContext? a b x y then return ty
-  if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
+    if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
   if op == "^" && h.shapes.boolean x && h.shapes.boolean y then return "bool"
-  return h.shapes.operandType a b x y (commonArithmetic op)
+  return h.shapes.operandType a b x y (mixed && commonArithmetic op)
 
 /-- A bare name supplies its scalar value. For a reference result,
     Core checks the lenders at the call site. A callee's parameter
