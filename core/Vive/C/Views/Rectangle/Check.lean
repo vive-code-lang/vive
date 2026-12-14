@@ -39,17 +39,15 @@ structure Check (find : Program.Resolver) (w : Worker) (p : Plan) where
   clean : w.vars.all (fun v => !(v.name.startsWith "aff_"))
 
 def check? (find : Program.Resolver) (w : Worker) (p : Plan) : Option (Check find w p) := do
-  if picked : (route? find w p).isSome then
-    let r := (route? find w p).get picked
-    let i ← target p w.vars p.outer
-    let k ← target p w.vars p.inner
-    if a : r.shape ∧ target p w.vars p.outer = some i ∧ target p w.vars p.inner = some k ∧ i ≠ k then
-      let c ← span? p r.body (Context.start i k)
-      let out := c.val
-      if b : out.slots.lookup i = some row ∧ out.slots.lookup k = some next ∧ (out.edit.isSome → p.output.isSome) ∧
-          controlled p ∧ p.order.positive ∧ w.vars.all (fun v => !(v.name.startsWith "aff_")) then
-        return ⟨r,(Option.some_get picked).symm,a.1,i,k,a.2.1,a.2.2.1,a.2.2.2,out,c.property,
-          b.1,b.2.1,b.2.2.1,b.2.2.2.1,b.2.2.2.2.1,b.2.2.2.2.2⟩
+  let ⟨r,picked⟩ ← (route? find w p).attach
+  let ⟨i,outer⟩ ← (target p w.vars p.outer).attach
+  let ⟨k,inner⟩ ← (target p w.vars p.inner).attach
+  if shape : r.shape ∧ i ≠ k then
+    let ⟨out,code⟩ ← span? p r.body (Context.start i k)
+    if ok : out.slots.lookup i = some row ∧ out.slots.lookup k = some next ∧ (out.edit.isSome → p.output.isSome) ∧
+        controlled p ∧ p.order.positive ∧ w.vars.all (fun v => !(v.name.startsWith "aff_")) then
+      let ⟨row_,next_,writes,injective,order,clean⟩ := ok
+      return ⟨r,picked,shape.1,i,k,outer,inner,shape.2,out,code,row_,next_,writes,injective,order,clean⟩
   none
 
 end Vive.C.Views.Rectangle

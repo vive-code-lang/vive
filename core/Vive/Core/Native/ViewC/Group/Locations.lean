@@ -8,7 +8,7 @@ open C.Views (Block)
 variable {p : Checked} {texts : List String}
 
 def needed (f : Member p texts) (pc : Nat) (copies : List String) :=
-  labeled f pc || (copies.isEmpty && (f.proc.code[pc]? matches some (.step (.call ..) ..)))
+  (f.lookup (C.label pc)).val.isSome || (copies.isEmpty && (f.proc.code[pc]? matches some (.step (.call ..) ..)))
 
 def locations (f : Member p texts) :=
   let extra := C.Views.Control.copies f.worker
@@ -33,7 +33,7 @@ theorem attached (site : f.proc.code[pc]? = some ins) (live : C.Views.Control.At
     (pc,loc) ∈ locations f := by
   apply located site
   cases live.labels with
-  | inl e => subst loc; exact .inl ⟨by simp [needed,labeled,live.present],rfl⟩
+  | inl e => subst loc; exact .inl ⟨by simp [needed,← (f.lookup _).property,live.present],rfl⟩
   | inr h => exact .inr h
 
 end Vive.Core.Native.ViewC.Group

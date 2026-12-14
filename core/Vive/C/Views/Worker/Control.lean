@@ -31,29 +31,7 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
-  | .seeking p => .seeking p
-  | .spanCopy p => .spanCopy p
-  | .prefixScan p => .prefixScan p
-  | .lanes p => .lanes p
-  | .scan p => .scan p
-  | .mapping p => .mapping p
-  | .affine p => .affine p
-  | .rectangle p => .rectangle p
-  | .fill p => .fill p
-  | .mark t => .mark t
-  | .opening o => .opening o
-  | .increment i => .increment i
-  | .preheader p => .preheader p
-  | .capacity c => .capacity c
-  | .memmove p => .memmove p
-  | .relocate p => .relocate p
-  | .bounded b => .bounded b
-  | .tiled s => .tiled s
-  | .counted t => .counted t
-  | .calculation p => .calculation p
-  | .product p => .product p
-  | .call site => .call site
-  | .ret k => .ret k
+  | b => b
 
 structure Attached (w : Worker) (loc : String) (pc : Nat) : Prop where
   marked : name loc = C.label pc

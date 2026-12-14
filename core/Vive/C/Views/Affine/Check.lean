@@ -67,12 +67,10 @@ structure Check (find : Program.Resolver) (w : Worker) (p : Loop) where
   clean : w.vars.all (fun v => !(v.name.startsWith "aff_"))
 
 def check? (find : Program.Resolver) (w : Worker) (p : Loop) : Option (Check find w p) := do
-  if path : (route? find w p).isSome then
-    let r := (route? find w p).get path
-    if idx : (word? w.vars p.cursor).isSome then
-      let pos := (word? w.vars p.cursor).get idx
-      if ok : r.shape ∧ r.code.check p.toGuard pos (seed w.vars p.toGuard pos) ∧ w.vars.all (fun v => !(v.name.startsWith "aff_")) then
-        return ⟨r,(Option.some_get path).symm,ok.1,pos,(Option.some_get idx).symm,ok.2.1,ok.2.2⟩
+  let ⟨r,path⟩ ← (route? find w p).attach
+  let ⟨pos,idx⟩ ← (word? w.vars p.cursor).attach
+  if ok : r.shape ∧ r.code.check p.toGuard pos (seed w.vars p.toGuard pos) ∧ w.vars.all (fun v => !(v.name.startsWith "aff_")) then
+    return ⟨r,path,ok.1,pos,idx,ok.2.1,ok.2.2⟩
   none
 
 end Vive.C.Views.Affine

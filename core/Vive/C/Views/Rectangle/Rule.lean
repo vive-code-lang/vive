@@ -20,18 +20,16 @@ inductive Byte (p : Plan) (vars : Vars) (s : Context) (t : Transfer) : Context �
       (before : s.edit = none) (rhs : analyze vars s.slots x = some val) : Byte p vars s t {s with edit:=some val}
 
 def byte? (p : Plan) (vars : Vars) (s : Context) (t : Transfer) : Option {b // Byte p vars s t b} := do
-  match t.action with
+  match action : t.action with
   | .load key =>
-    let a ← p.input
-    let i ← writable p vars key .sample
-    if h : t.action = .load key ∧ p.input = some a ∧ matching t a vars s ∧ writable p vars key .sample = some i then
-      return ⟨_,.read h.1 h.2.1 h.2.2.1 h.2.2.2⟩
+    let ⟨a,input⟩ ← p.input.attach
+    let ⟨_,dst⟩ ← (writable p vars key .sample).attach
+    if fit : matching t a vars s then return ⟨_,.read action input fit dst⟩
     none
   | .store x =>
-    let a ← p.output
-    let v ← analyze vars s.slots x
-    if h : t.action = .store x ∧ p.output = some a ∧ matching t a vars s ∧ s.edit = none ∧ analyze vars s.slots x = some v then
-      return ⟨_,.store h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩
+    let ⟨a,output⟩ ← p.output.attach
+    let ⟨_,rhs⟩ ← (analyze vars s.slots x).attach
+    if fit : matching t a vars s ∧ s.edit = none then return ⟨_,.store action output fit.1 fit.2 rhs⟩
     none
 
 def normalize (t u : Transfer) (cond_ : Option Expr) :=
@@ -47,10 +45,10 @@ inductive Rule (p : Plan) (vars : Vars) (s : Context) (k : String) : Block → B
 def rule? (p : Plan) (vars : Vars) (s : Context) (k : String) (raw cold : Block) : Option {b // Rule p vars s k raw cold b} :=
   match raw,cold with
   | .assign x a l,.assign y b j => do
-    let v ← analyze vars s.slots a
-    let i ← writable p vars x v
-    if h : x=y ∧ l=k ∧ j=k ∧ writable p vars x v = some i ∧ analyze vars s.slots a = some v ∧ same vars x a b then
-      return ⟨s.set i v,by obtain ⟨rfl,rfl,rfl,key,val,cap⟩ := h; exact .word key val cap⟩
+    let ⟨v,rhs⟩ ← (analyze vars s.slots a).attach
+    let ⟨i,dst⟩ ← (writable p vars x v).attach
+    if h : x=y ∧ l=k ∧ j=k ∧ same vars x a b then
+      return ⟨s.set i v,by obtain ⟨rfl,rfl,rfl,cap⟩ := h; exact .word dst rhs cap⟩
     none
   | .byte none t,.byte check u => do
     let op ← byte? p vars s t

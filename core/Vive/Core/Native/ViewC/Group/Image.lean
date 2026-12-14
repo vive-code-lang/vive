@@ -74,8 +74,49 @@ private def cached (members : List (Member p texts)) (f : Member p texts) (plan 
 
 variable {all : List (Member p texts)}
 
-private def check (callees : WorkerIndex Member.version all) (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (ins : Instr) (b : Block) :
-    Result (PLift (Rule root all f pc loc ins b)) :=
+inductive Action (r : BitDemand.Flow.Reads) (root : String) (all : List (Member p texts)) (f : Member p texts)
+    (pc : Nat) (loc : String) : Instr → Block → Prop where
+  | regular (intact : BitDemand.Flow.original r f.proc.decl.name pc ins) (step : Rule root all f pc loc ins b) :
+      Action r root all f pc loc ins b
+  | selected (plan : AccessPlan p root f.proc) (h : permittedRead r f plan pc loc dst src index l y n t) :
+      Action r root all f pc loc (.step (.byteLoad dst src index l) y n) (.packed t)
+
+def RuleAt (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) :=
+  match cfg with
+  | .entire => Rule root all f pc loc
+  | .chosen r _ => Action r root all f pc loc
+
+theorem RuleAt.action {cfg : Fields p root} {f : Member p texts} (r : RuleAt cfg all f pc loc ins b) :
+    Action cfg.read root all f pc loc ins b := by
+  cases cfg
+  · exact .regular (fun _ _ => rfl) r
+  · exact r
+
+def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) :=
+  ∃ b, plain b ∧ f.worker.fetch loc = some b ∧ RuleAt cfg all f pc loc ins (C.Views.Control.target b)
+
+inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
+  | projected (cert : Projection.Body cfg f)
+  | prepared (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
+      (arity : f.proc.decl.slots.length ≤ f.worker.vars.length) (label : C.Views.Control.Attached f.worker x.target pc)
+      (step : At cfg all f pc ins x.target)
+  | direct (run : At cfg all f pc ins loc)
+  | marked (fetch : f.worker.fetch loc = some (.mark o)) (ready : Hoisted.Ready f pc o)
+      (here : C.Views.Control.Attached f.worker o.target pc) (actual : At cfg all f pc ins o.target)
+  | opening (fetch : f.worker.fetch loc = some (.opening o))
+      (ready : Iteration.Ready f pc o)
+      (yes : C.Views.Control.Attached f.worker o.gate.yes pc) (no : C.Views.Control.Attached f.worker o.gate.no pc)
+      (y : At cfg all f pc ins o.gate.yes) (n : At cfg all f pc ins o.gate.no)
+  | choose (t : C.Views.Edges) (fetch : f.worker.fetch loc = some b)
+      (count : Choice root f pc ins b t)
+      (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
+      (y : At cfg all f pc ins t.yes) (n : At cfg all f pc ins t.no)
+
+section
+variable (cfg : Fields p root) (callees : WorkerIndex Member.version all)
+    (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr)
+
+private def check (loc : String) (b : Block) : Result (PLift (Rule root all f pc loc ins b)) :=
   match ins,b with
   | .step (.call name [] xs ws) y n,.call site =>
     match callees.lookup ((name,site.symbol),[]) with
@@ -109,32 +150,12 @@ where
       | .step op y n,b => if h : loan f.proc f.worker.vars y n op b then .ok ⟨.loan h⟩ else .error "unrecognized block"
       | _,_ => .error "unrecognized block"
 
-inductive Action (r : BitDemand.Flow.Reads) (root : String) (all : List (Member p texts)) (f : Member p texts)
-    (pc : Nat) (loc : String) : Instr → Block → Prop where
-  | regular (intact : BitDemand.Flow.original r f.proc.decl.name pc ins) (step : Rule root all f pc loc ins b) :
-      Action r root all f pc loc ins b
-  | selected (plan : AccessPlan p root f.proc) (h : permittedRead r f plan pc loc dst src index l y n t) :
-      Action r root all f pc loc (.step (.byteLoad dst src index l) y n) (.packed t)
-
-def RuleAt (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) :=
+private def checkAt (loc : String) (b : Block) : Result (PLift (RuleAt cfg all f pc loc ins b)) :=
   match cfg with
-  | .entire => Rule root all f pc loc
-  | .chosen r _ => Action r root all f pc loc
-
-theorem RuleAt.action {cfg : Fields p root} {f : Member p texts} (r : RuleAt cfg all f pc loc ins b) :
-    Action cfg.read root all f pc loc ins b := by
-  cases cfg
-  · exact .regular (fun _ _ => rfl) r
-  · exact r
-
-private def checkAt (cfg : Fields p root) (callees : WorkerIndex Member.version all) (f : Member p texts)
-    (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (ins : Instr) (b : Block) :
-    Result (PLift (RuleAt cfg all f pc loc ins b)) :=
-  match cfg with
-  | .entire => check callees f plan pc loc ins b
+  | .entire => check callees f plan pc ins loc b
   | .chosen r _ => do
     if same : BitDemand.Flow.original r f.proc.decl.name pc ins then
-      let h ← check callees f plan pc loc ins b
+      let h ← check callees f plan pc ins loc b
       return ⟨.regular same h.down⟩
     match ins,b with
     | .step (.byteLoad dst src index l) y n,.packed t =>
@@ -142,39 +163,29 @@ private def checkAt (cfg : Fields p root) (callees : WorkerIndex Member.version 
       else throw "unproved shortened field access"
     | _,_ => throw "inconsistent selected field"
 
-def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) :=
-  ∃ b, plain b ∧ f.worker.fetch loc = some b ∧ RuleAt cfg all f pc loc ins (C.Views.Control.target b)
-
-inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
-  | projected (cert : Projection.Body cfg f)
-  | prepared (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
-      (arity : f.proc.decl.slots.length ≤ f.worker.vars.length) (label : C.Views.Control.Attached f.worker x.target pc)
-      (step : At cfg all f pc ins x.target)
-  | direct (run : At cfg all f pc ins loc)
-  | marked (fetch : f.worker.fetch loc = some (.mark o)) (ready : Hoisted.Ready f pc o)
-      (here : C.Views.Control.Attached f.worker o.target pc) (actual : At cfg all f pc ins o.target)
-  | opening (fetch : f.worker.fetch loc = some (.opening o))
-      (ready : Iteration.Ready f pc o)
-      (yes : C.Views.Control.Attached f.worker o.gate.yes pc) (no : C.Views.Control.Attached f.worker o.gate.no pc)
-      (y : At cfg all f pc ins o.gate.yes) (n : At cfg all f pc ins o.gate.no)
-  | choose (t : C.Views.Edges) (fetch : f.worker.fetch loc = some b)
-      (count : Choice root f pc ins b t)
-      (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
-      (y : At cfg all f pc ins t.yes) (n : At cfg all f pc ins t.no)
-
-private def ordinaryAt (cfg : Fields p root) (callees : WorkerIndex Member.version all) (f : Member p texts)
-    (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr) (loc : String) : Result (PLift (At cfg all f pc ins loc)) :=
-  match get : f.worker.fetch loc with
+private def ordinaryAt (loc : String) (site := f.lookup loc) :
+    Result (PLift (At cfg all f pc ins loc)) :=
+  let ⟨row,get⟩ := site
+  match row with
   | none => .error s!"{f.key.1}:{pc}: missing block"
   | some b => do
     if simple : plain b then
-      let rule ← (checkAt cfg callees f plan pc loc ins (C.Views.Control.target b)).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
+      let rule ← (checkAt cfg callees f plan pc ins loc (C.Views.Control.target b)).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
       return ⟨b,simple,get,rule.down⟩
     throw s!"{f.key.1}:{pc}: unproved loop dispatch"
 
-private def landing (cfg : Fields p root) (callees : WorkerIndex Member.version all) (f : Member p texts)
-    (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr) (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
-  match get : f.worker.fetch loc with
+private def branches (kind yes no : String) (ok : C.Views.Control.Attached f.worker yes pc →
+    C.Views.Control.Attached f.worker no pc → At cfg all f pc ins yes → At cfg all f pc ins no → r) : Result (PLift r) := do
+  if labels : C.Views.Control.Attached f.worker yes pc ∧ C.Views.Control.Attached f.worker no pc then
+    let y ← ordinaryAt cfg callees f plan pc ins yes
+    if eq : yes = no then return ⟨ok labels.1 labels.2 y.down (eq ▸ y.down)⟩
+    let n ← ordinaryAt cfg callees f plan pc ins no
+    return ⟨ok labels.1 labels.2 y.down n.down⟩
+  throw s!"{f.key.1}:{pc}: different {kind} targets"
+
+private def landing (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
+  let ⟨row,get⟩ := f.lookup loc
+  match row with
   | some (.calculation (.batch x)) => do
     if ok : f.proc.decl.slots.length ≤ f.worker.vars.length ∧ C.Views.Control.Attached f.worker x.target pc then
       let step ← ordinaryAt cfg callees f plan pc ins x.target
@@ -188,21 +199,15 @@ private def landing (cfg : Fields p root) (callees : WorkerIndex Member.version 
     throw s!"{f.key.1}:{pc}: different flag target"
   | some (.opening o) => do
     let some h := Iteration.ready? f pc o | throw s!"{f.key.1}:{pc}: unproved iteration operands"
-    if ok : C.Views.Control.Attached f.worker o.gate.yes pc ∧ C.Views.Control.Attached f.worker o.gate.no pc then
-      let y ← ordinaryAt cfg callees f plan pc ins o.gate.yes
-      let n ← ordinaryAt cfg callees f plan pc ins o.gate.no
-      return ⟨.opening get h.down ok.1 ok.2 y.down n.down⟩
-    throw s!"{f.key.1}:{pc}: different iteration targets"
+    branches cfg callees f plan pc ins "iteration" o.gate.yes o.gate.no (.opening get h.down)
   | some b => do
     if let some ⟨t,valid⟩ := choice? f plan.words pc ins b then
-      if ok : C.Views.Control.Attached f.worker t.yes pc ∧ C.Views.Control.Attached f.worker t.no pc then
-        let y ← ordinaryAt cfg callees f plan pc ins t.yes
-        let n ← ordinaryAt cfg callees f plan pc ins t.no
-        return ⟨.choose t get valid ok.1 ok.2 y.down n.down⟩
-      throw s!"{f.key.1}:{pc}: different dispatch targets"
-    let rule ← ordinaryAt cfg callees f plan pc ins loc
+      return ← branches cfg callees f plan pc ins "dispatch" t.yes t.no (.choose t get valid)
+    let rule ← ordinaryAt cfg callees f plan pc ins loc ⟨some b,get⟩
     return ⟨.direct rule.down⟩
   | none => .error s!"{f.key.1}:{pc}: missing block"
+
+end
 
 def Point (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (where_ : Nat × String) :=
   ∃ i, f.proc.code[where_.1]? = some i ∧ Landing cfg all f where_.1 i where_.2
@@ -297,19 +302,15 @@ theorem Image.resolved : C.Views.Program.resolve unit.definitions symbol = some 
   exact (congrArg (C.Views.Program.resolve unit.definitions) key.symm).trans im.top.definition.selected
 
 private theorem Image.body {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins)
-    (need : (needed f pc (C.Views.Control.labels (C.Views.Control.copies f.worker) pc) ∧ loc = C.label pc) ∨ loc ∈ C.Views.Control.labels (C.Views.Control.copies f.worker) pc) :
+    (hit : (pc,loc) ∈ locations f) :
     Landing cfg im.all f pc ins loc ∨ Provided rule f loc ins := by
-  have hit := located site need
   obtain ⟨_,eq,rule⟩ := im.proofs f mem (pc,loc) hit
   cases Option.some.inj (site.symm.trans eq)
   exact rule
 
 theorem Image.siteWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) (live : C.Views.Control.Attached f.worker loc pc) :
     Landing cfg im.all f pc ins loc ∨ Provided rule f loc ins := by
-  apply im.body mem site
-  cases live.labels with
-  | inl e => subst loc; exact .inl ⟨by simp [needed,labeled,live.present],rfl⟩
-  | inr h => exact .inr h
+  exact im.body mem site (attached site live)
 
 theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
     (∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b) ∨
@@ -321,8 +322,8 @@ theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
   let op : Instr := .step (.call target ts xs ws) y n
   obtain ⟨loc,step⟩ : ∃ loc, Landing cfg im.all f pc op loc ∨ Provided rule f loc op := by
     cases names : C.Views.Control.labels (C.Views.Control.copies f.worker) pc with
-    | nil => exact ⟨_,im.body mem site (.inl ⟨by simp [needed,site,names],rfl⟩)⟩
-    | cons l _ => exact ⟨l,im.body mem site (.inr (by simp [names]))⟩
+    | nil => exact ⟨_,im.body mem site (located site (.inl ⟨by simp [needed,site,names],rfl⟩))⟩
+    | cons l _ => exact ⟨l,im.body mem site (located site (.inr (by simp [names])))⟩
   rcases step with ordinary | given
   · left
     cases ordinary with

@@ -35,21 +35,20 @@ def Sequence.last : Sequence find w l xs → String
 def seq? (find : Resolver) (w : Worker) (l : String) (xs : List Action) : Nat → Option (Sequence find w l xs)
   | 0 => none
   | n+1 => do
-    if let some (.jump k) := w.fetch l then
-      if h : w.fetch l = some (.jump k) then return .jump h (← seq? find w k xs n)
-    match xs with
-    | [] => return .stop l
-    | a::tail =>
-      let cold ← w.fetch l
-      let next ← target cold
+    match hit : w.fetch l,xs with
+    | some (.jump k),xs => return .jump hit (← seq? find w k xs n)
+    | _,[] => return .stop l
+    | none,_ => none
+    | some cold,a::tail =>
+      let ⟨next,dst⟩ ← (target cold).attach
       let path ← seq? find w next tail n
-      if h : ordinary a ∧ w.fetch l = some cold ∧ target cold = some next ∧ failure a ≠ some next then
-        return .row cold next a h.1 h.2.1 h.2.2.1 h.2.2.2 path
+      if h : ordinary a ∧ failure a ≠ some next then
+        return .row cold next a h.1 hit dst h.2 path
       match a with
       | .call site =>
         let raw := {site with yes := next}
-        if h : w.fetch l = some (.call raw) ∧ site.no ≠ next then
-          return .invoke next site h.1 h.2 (← child? find w raw) path
+        if h : cold = .call raw ∧ site.no ≠ next then
+          return .invoke next site (hit.trans (congrArg some h.1)) h.2 (← child? find w raw) path
         none
       | _ => none
 

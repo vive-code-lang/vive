@@ -15,12 +15,8 @@ structure Child (find : Program.Resolver) (w : Worker) (site : Call.Site) where
 
 def child? (find : Program.Resolver) (w : Worker) (site : Call.Site) : Option (Child find w site) := do
   let k ← Kernel.resolve find site.symbol
-  let keys := site.routes w.vars k.callee.worker.params
-  if valid : keys.isSome ∧ site.preflight = none then
-    let routes := keys.get valid.1
-    if only : ∀ r ∈ routes, r.window = none then
-      return ⟨k,routes,(Option.some_get _).symm,valid.2,only⟩
-  none
+  let ⟨routes,binds,ready,flat⟩ ← Mapping.directRoutes site w.vars k.callee.worker.params
+  return ⟨k,routes,binds,ready,flat⟩
 
 def Child.target (c : Child find w site) : Target := ⟨c.kernel.callee,c.routes,c.kernel.plain,c.flat⟩
 

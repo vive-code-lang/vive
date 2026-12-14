@@ -57,15 +57,14 @@ private def collect (w : Worker) (counter : Place) (id : Nat) (finish l : String
     | _ => none
 
 def read (w : Worker) (l : String) : Option {v : Script × String // Matches w l v.1 v.2} := do
-  let .assign p _ header ← w.fetch l | none
-  let .branch (.binary .lt _ (.literal _ (.ofNat k))) body exit ← w.fetch header | none
-  let pos ← word? w.vars p
-  if key : word? w.vars p = some pos then
-    if start : w.fetch l = some (.assign p (constant 0) header) then
-      if test_ : w.fetch header = some (.branch (test p k.toUInt64) body exit) then
-        let lap ← collect w p pos header body w.blocks.length
-        if one : ticks lap.val = 1 then
-          return ⟨(⟨p,k.toUInt64,lap⟩,exit),.loop key start test_ lap.property one⟩
+  let ⟨.assign p init header,start⟩ ← (w.fetch l).attach | none
+  let ⟨.branch e body exit,head⟩ ← (w.fetch header).attach | none
+  let k ← match e with | .binary .lt _ (.literal _ (.ofNat n)) => some n | _ => none
+  let ⟨pos,key⟩ ← (word? w.vars p).attach
+  if ok : init = constant 0 ∧ e = test p k.toUInt64 then
+    let lap ← collect w p pos header body w.blocks.length
+    if one : ticks lap.val = 1 then
+      return ⟨(⟨p,k.toUInt64,lap⟩,exit),.loop key (by rwa [ok.1] at start) (by rwa [ok.2] at head) lap.property one⟩
   none
 
 end Vive.C.Views.Mapping.Fixed

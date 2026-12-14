@@ -37,9 +37,11 @@ def Block.targets : Block → List String
   | .call s => [s.yes,s.no,s.refusal]
   | .ret _ => []
 
-def linked (w : Worker) :=
-  (w.fetch w.entry).isSome ∧ ∀ block ∈ w.blocks, ∀ label ∈ block.2.targets, (w.fetch label).isSome
+def targetsPresent (w : Worker) (fetch : String → Option Block) :=
+  (fetch w.entry).isSome ∧ ∀ block ∈ w.blocks, ∀ label ∈ block.2.targets, (fetch label).isSome
 
-instance : Decidable (linked w) := by unfold linked; infer_instance
+instance : Decidable (targetsPresent w fetch) := by unfold targetsPresent; infer_instance
+
+abbrev linked (w : Worker) := targetsPresent w w.fetch
 
 end Vive.C.Views

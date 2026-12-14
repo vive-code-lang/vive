@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Worker.Control
 import Vive.C.Views.Worker.Loans
@@ -58,6 +59,8 @@ structure Member (p : Checked) (texts : List String) where
   linked : C.Views.linked definition.worker
   widths : Widths proc definition.worker
   loans : ∀ row ∈ definition.worker.blocks, C.Views.Loans.anchored definition.worker row.2
+  /-- Jump validation and instruction selection share the first block at each label. -/
+  lookup : (l : String) → {row : Option C.Views.Block // definition.worker.fetch l = row}
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
 
@@ -67,15 +70,17 @@ theorem Member.anchors {f : Member p texts} (found : f.worker.fetch l = some b) 
   obtain ⟨as,bs,list,_⟩ := List.lookup_eq_some_iff.mp found
   exact f.loans (l,b) (by change (l,b) ∈ f.worker.blocks; rw [list]; simp)
 
-def labeled (f : Member p texts) (pc : Nat) := (f.worker.fetch (C.label pc)).isSome
-
 def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : Result (Member p texts) :=
   match h : p.findProc? key.1,C.Views.Program.locate t key.2 with
   | some q,some d =>
-    if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
+    let index := Analysis.Associations.ofList d.worker.blocks
+    if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.targetsPresent d.worker index.lookup ∧
         Widths q d.worker ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then do
       let cert ← Motion.frame q d.worker
-      return ⟨key,gates,q,Native.callViews q,h,d,good.1,cert,Thunk.mk (fun _ => Hoisted.regions q d.worker),Thunk.mk (fun _ => Ordinal.regions q d.worker),C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
+      let ⟨layout,body,callback,linked,widths,loans⟩ := good
+      return ⟨key,gates,q,Native.callViews q,h,d,layout,cert,
+        Thunk.mk (fun _ => Hoisted.regions q d.worker),Thunk.mk (fun _ => Ordinal.regions q d.worker),
+        C.Views.Regions.inspect d.worker,body,callback,linked,widths,loans,fun l => ⟨index.lookup l,rfl⟩⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"

@@ -17,6 +17,12 @@ abbrev Inventory (find : Program.Resolver) := Entries (Port find)
 abbrev Receipt (find : Program.Resolver) (w : Worker) (l : String) := {t // Fits find w l t}
 abbrev Memo (find : Program.Resolver) (w : Worker) := Entries (Receipt find w)
 
+def directRoutes (site : Call.Site) (caller callee : Vars) :
+    Option {rs // site.routes caller callee = some rs ∧ site.preflight = none ∧ ∀ r ∈ rs, r.window = none} := do
+  let ⟨rs,hit⟩ ← (site.routes caller callee).attach
+  if ok : site.preflight = none ∧ ∀ r ∈ rs, r.window = none then return ⟨rs,hit,ok⟩
+  none
+
 private def readLabel (supplied : Inventory find) (w : Worker) (l : String) (before : Memo find w) :
     Nat → Option (Receipt find w l × Memo find w)
   | 0 => none
@@ -44,25 +50,20 @@ private def readLabel (supplied : Inventory find) (w : Worker) (l : String) (bef
       return keep ⟨_,.guard_ h a.property b.property⟩ both
     | some (.call site) =>
       let port ← find? site.symbol supplied
-      let target := port.callee
-      let bindings := site.routes w.vars target.worker.params
-      if ready : site.preflight = none ∧ bindings.isSome then
-        let routes := bindings.get ready.2
-        if direct : ∀ r ∈ routes, r.window = none then
-          let k : Target := ⟨target,routes,port.plain,direct⟩
-          let (a,left) ← readLabel supplied w site.yes before n
-          let (b,both) ← readLabel supplied w site.no left n
-          return keep ⟨.call k port.code a b,.call h ready.1 port.linked (Option.some_get ready.2).symm port.route a.property b.property⟩ both
-      none
+      let ⟨routes,binds,ready,direct⟩ ← directRoutes site w.vars port.callee.worker.params
+      let k : Target := ⟨port.callee,routes,port.plain,direct⟩
+      let (a,left) ← readLabel supplied w site.yes before n
+      let (b,both) ← readLabel supplied w site.no left n
+      return keep ⟨.call k port.code a b,.call h ready port.linked binds port.route a.property b.property⟩ both
     | _ => none
 
 def assemble (ports : Inventory find) (name : String) : Option (Port find name) := do
-  if found : (find name).isSome then
-    let f := (find name).get found
-    if plain : f.forward.isNone then
-      let w := f.worker
-      let (body,_) ← readLabel ports w w.entry [] w.blocks.length
-      return ⟨⟨f,body,Option.isNone_iff_eq_none.mp plain,body.property⟩,(Option.some_get found).symm⟩
-  none
+  let ⟨f,found⟩ ← (find name).attach
+  match plain : f.forward with
+  | none =>
+    let w := f.worker
+    let (body,_) ← readLabel ports w w.entry [] w.blocks.length
+    return ⟨⟨f,body,plain,body.property⟩,found⟩
+  | some _ => none
 
 end Vive.C.Views.Mapping
