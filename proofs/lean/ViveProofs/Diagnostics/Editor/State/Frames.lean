@@ -69,10 +69,10 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
 
 @[simp] theorem types_entries (idx : Index) : entries (idx.frameTypes docs units rs origin) = entries idx := by
   unfold Index.frameTypes; index_loops
-  apply fixed entries
-  intro unit i
-  apply fixed entries
-  intro d j
+  apply fixed (fun x : MProd _ Index => entries x.2)
+  rintro unit ⟨refs,i⟩
+  apply fixed (fun x : MProd _ Index => entries x.2)
+  rintro d ⟨sites,j⟩
   cases h : Vive.Source.recordModifiers d.header.words with
   | mk one rest =>
     obtain ⟨two,words⟩ := rest

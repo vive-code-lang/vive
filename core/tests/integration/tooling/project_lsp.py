@@ -369,6 +369,11 @@ namespace alpha
     if !try invoke one value:value y:y then invoke value value:value y:y ?
   fn word<T:integer>(x:T):T => x +% 1
   fn combine(x:word):word => word(x)? +% word<word>(x)? +% alpha_word(x)?
+record Item x:word derive copy forget
+record Holder item:Item derive copy forget
+fn Item(x:word):word => x
+fn convert(Item:Item):word => Item(Item.x)?
+type Payload = Item
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -388,6 +393,8 @@ namespace alpha
         ask(12, "definition", "names", 16, names.splitlines()[16].index("value(")),
         ask(14, "definition", "names", 18, names.splitlines()[18].index("read(")),
         ask(15, "references", "names", 25, 5, context={"includeDeclaration": False}),
+        ask(16, "references", "names", 27, 7, context={"includeDeclaration": False}),
+        ask(17, "definition", "names", 30, names.splitlines()[30].index("Item(")),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -413,6 +420,11 @@ namespace alpha
         calls = names.splitlines()[26]
         assert [r["range"]["start"] for r in values[15]] == [
             at(26, calls.index("word<")), at(26, calls.index("alpha_word"))], values[15]
+        assert [r["range"]["start"] for r in values[16]] == [
+            at(28, 19), at(30, 16), at(31, 15)], values[16]
+        assert values[17]["range"]["start"] == at(29, 3), values[17]
+        assert [s["selectionRange"]["start"] for s in values[5] if s["name"] == "Item"] == [
+            at(27, 7), at(29, 3)]
 
     # The selection names the provider even when the caller has its own api_sum.
     header = "  pub fn sum(a:word=1, `else`:word=2):word => if a == 0 then `else` else a +% else"

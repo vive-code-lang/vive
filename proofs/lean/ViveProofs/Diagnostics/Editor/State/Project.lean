@@ -37,13 +37,13 @@ theorem frame_setup (doc : Document) :
   unfold Project.index; index_loops
   refine ⟨_,_,_,?_,rfl⟩
   apply retaining entries
-  · intro p i
-    simp only [Id.run]
-    repeat' first | rfl | split
-  apply retaining entries
   · intro dep i
     simp only [Id.run]
     split <;> simp only [step,types_entries] <;> rfl
+  apply retaining entries
+  · intro p i
+    simp only [Id.run]
+    repeat' first | rfl | split
   exact file_entries doc
 
 theorem frame_index (doc : Document) : anchors (Project.index doc spec img deps a) = anchors {doc} := by

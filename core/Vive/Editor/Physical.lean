@@ -129,6 +129,25 @@ private def Document.frameIndent? (doc : Document) (line : Nat) : Option Nat := 
     guard (Source.structuredSlots (Source.lineTokens text))
   return (← row[0]?).column
 
+/-- Distinguish type uses from same-named places and procedures. -/
+private def Index.annotate (i : Index) (types : Array Token) (names : Spellings := {})
+    (family : Symbols := {}) : Index :=
+  let (sites,unbound) := Id.run do
+    let mut sites := #[]
+    let mut unbound := i.unboundTypes
+    for t in types do
+      let word := t.unquoted.text
+      unless names.contains word || family.contains word || i.globals[word]?.any (·.kind == .function) do continue
+      let p := i.doc.start t
+      let key := (i.doc.nameAt t).1
+      let sym := i.localKind? .typeParameter p key <|> i.localKind? .module p key <|>
+        i.hiddenTypes[key]? <|> (i.globals[key]?).filter (·.kind != .function)
+      if let some s := sym then
+        sites := sites.push ({symbol := {s with name := key}, scope := ⟨p,i.doc.stop t⟩} : Binding)
+      else unbound := unbound.insert p
+    return (sites,unbound)
+  {i with locals := sites.foldl Bindings.push i.locals, unboundTypes := unbound}
+
 /-- Index the source spellings visible in this procedure. -/
 def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     (labelsAt : Token → Option CallLabels) : Index := Id.run do
@@ -225,13 +244,11 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       return head
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
   let inner := idx.scopedSlots p
-  return {idx with
-    locals := sites.foldl Bindings.push (inner.foldl Bindings.push idx.locals)
-    annotations := types.foldl (fun acc t =>
-      if names.contains t.unquoted.text then acc.insert (doc.start t) else acc) idx.annotations}
+  idx := {idx with locals := sites.foldl Bindings.push (inner.foldl Bindings.push idx.locals)}
+  return idx.annotate types names (idx.familyAt bounds.start)
 
-private def fieldTokens (doc : Document) (name : Token) : Spellings := Id.run do
-  let mut targets := {}
+private def fieldTokens (doc : Document) (name : Token) : Array Token := Id.run do
+  let mut targets := #[]
   let mut braced := false
   let indent := (doc.row name.line)[0]?.elim 0 (·.column)
   for l in [name.line:doc.rows.size+1] do
@@ -242,7 +259,7 @@ private def fieldTokens (doc : Document) (name : Token) : Spellings := Id.run do
       if l == name.line && t.column ≤ name.column then continue
       if t.text == "{" then braced := true
       if t.text == "}" then return targets
-      targets := remember targets t (row[j+1]?.any (·.text == ":"))
+      targets := targets.push t
   return targets
 
 private def packedDetail (key : String) (f : Core.PackedField) : String :=
@@ -264,7 +281,8 @@ private def Index.addLayout (idx : Index) (key : String) (s : Symbol) : Index :=
   {idx with fields := idx.fields.insert "bytes" ((idx.fields.getD "bytes" {}).insert key s)}
 
 private def packetSymbols (doc : Document) (name : Token) (entries : Core.PackedFields) : Symbols := Id.run do
-  let tokens := fieldTokens doc name
+  let ts := fieldTokens doc name
+  let (tokens,_) := declarations ts 0 ts.size
   let mut fields := {}
   for (key,f) in entries do
     let some (t,_) := tokens[key]? | continue
@@ -303,10 +321,18 @@ def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String
 
 /-- A package may already have this definition under its declared name.
     Present its types in the caller's scope without changing the link. -/
-private def presentType (symbols : Symbols) (name : String) (s : Symbol) : Symbols :=
+private def displayType (symbols : Symbols) (name : String) (s : Symbol) : Symbols :=
   match symbols[name]? with
   | none => symbols.insert name s
   | some old => if old.location == s.location then symbols.insert name {old with presentation := s.presentation} else symbols
+
+private def Index.presentType (idx : Index) (name : String) (s : Symbol) :=
+  let clash := idx.globals[name]?.any (·.kind == .function)
+  let local_ := clash && s.location.any (·.uri == idx.doc.uri)
+  {idx with
+    globals := displayType idx.globals name s
+    hiddenTypes := if clash then idx.hiddenTypes.insert name s else idx.hiddenTypes
+    locals := if local_ then idx.locals.push ⟨s,s.range⟩ else idx.locals}
 
 private def Index.declaredFields (i : Index) (doc : Document) (name : String) (members : Symbols) :=
   let locals := if doc.path != i.doc.path then i.locals else
@@ -349,6 +375,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
   let records := Core.Record.byName types
+  let mut annotations := #[]
   for unit in units do
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
@@ -365,7 +392,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let f : Core.PackedField := ⟨fmt,none⟩
         let some ts := aliasSite? doc d.header | continue
         let s := doc.symbolAt visible ts .struct (String.intercalate " " d.nominalWords)
-        if inScope then idx := {idx with globals := presentType idx.globals visible s}
+        if inScope then idx := idx.presentType visible s
         idx := idx.addLayout visible {s with kind := .field, presentation := .pure {detail := packedDetail visible f}, typeName := "bytes"}
         continue
       let some t := doc.typeSite? d visible | continue
@@ -373,7 +400,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
         let label := String.intercalate " " (Surface.Frame.TypeNames.declaration idx.typeNames d).nominalWords
         let s := {doc.symbol t .struct label with typeName := id.val}
-        if inScope then idx := {idx with globals := presentType idx.globals visible s}
+        if inScope then idx := idx.presentType visible s
         idx := idx.declaredFields doc id.val (packetSymbols doc t entries)
         if let some (.packet selected) := layout then
           if selected == id then idx := idx.addLayout visible s
@@ -381,9 +408,14 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       if inScope then
         let shown := Surface.Frame.TypeNames.declaration idx.typeNames d
         let s := doc.symbol t .struct (String.intercalate " " shown.nominalWords)
-        idx := {idx with globals := presentType idx.globals visible s}
+        idx := idx.presentType visible s
+      if kind == "type" && doc.uri == idx.doc.uri then
+        let (row,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
+        if let some eq := row.findIdx? (·.text == "=") then annotations := annotations ++ row.extract (eq+1) row.size
       let some r := records[name]? | continue
-      let tokens := fieldTokens doc t
+      let ts := fieldTokens doc t
+      let (tokens,refs) := declarations ts 0 ts.size
+      if doc.uri == idx.doc.uri then annotations := annotations ++ refs
       let fields := idx.recordFields r origin fun key detail =>
         (tokens[key]?).map fun (t,_) => doc.symbol t .field detail
       idx := idx.declaredFields doc name fields
@@ -391,10 +423,10 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
   let globals := idx.calls.nominals.bindings.fold (init := idx.globals) fun globals alias key =>
     let preferred := idx.typeNames.getD key key
     if preferred == alias then globals else
-      match idx.globals[preferred]? with
-      | some symbol => presentType globals alias symbol
+      match idx.hiddenTypes[preferred]? <|> idx.globals[preferred]? with
+      | some symbol => displayType globals alias symbol
       | none => globals
-  return {idx with globals}
+  return ({idx with globals} : Index).annotate annotations
 
 /-- Read an authored header before namespace and static expansion. The
     compiler's template reader keeps interpolated names as one word. -/

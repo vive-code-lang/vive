@@ -268,16 +268,16 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
   let idx := fileIndex doc spec.request img scope calls a.sources.scope names
   let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file short}
-  for dep in all do
-    idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
-    if let some source := dep.admitted then
-      idx := idx.frameTypes dep.docs source.modules dep.unit.records file
-    else idx := idx.archiveTypes dep.unit.records file
   -- A public child header is published separately from its private workers.
   for p in img.unit.slices.map (·.source) ++ img.unit.members.map (·.signature) do
     unless ownsProcedure doc img p do continue
     let some s := img.symbols[p.name]? | continue
     idx := idx.add (short p.sourceName) s
+  for dep in all do
+    idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
+    if let some source := dep.admitted then
+      idx := idx.frameTypes dep.docs source.modules dep.unit.records file
+    else idx := idx.archiveTypes dep.unit.records file
   idx := {idx with locals := idx.importLabels (scope.map (·.imports) |>.getD #[])}
   idx := (privateHeaders idx img).methodUses a.modules file
   let procs := img.unit.members.filterMap fun m => do

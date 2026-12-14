@@ -97,8 +97,10 @@ structure Index where
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   locals : Bindings := {}
-  /-- Type spellings that also occur as names in a procedure. -/
-  annotations : Std.HashSet Position := {}
+  /-- Type declarations hidden by procedures of the same spelling. -/
+  hiddenTypes : Symbols := {}
+  /-- A bare type name has no source target when it denotes a built-in. -/
+  unboundTypes : Std.HashSet Position := {}
   prefixes : Array (Nat × String) := #[]
   families : Std.HashMap String Symbols := {}
   /-- Each imported path selects one provider over its entire authored span. -/
@@ -177,13 +179,9 @@ def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
   if s.kind == .module then
     if let some decl := i.globals[key]? then
       if decl.location.any (fun loc => loc.uri == i.doc.uri && contains loc.range p) then return decl
-  if s.kind == .variable || s.kind == .module then
-    let bound := fun kind => i.localKind? kind p key
-    if !i.annotations.isEmpty && i.annotations.contains (i.doc.start t) then
-      return ← bound .typeParameter <|> bound .module <|> i.globals[key]?
-    if i.doc.isCallee t then
-      if let some decl := i.callee? p key <|> bound .typeParameter <|> i.globals[key]? then return decl
-      guard (!Core.reservedTypeName key)
+  if (s.kind == .variable || s.kind == .module) && i.doc.isCallee t then
+    if let some decl := i.callee? p key <|> i.localKind? .typeParameter p key <|> i.globals[key]? then return decl
+    guard (!Core.reservedTypeName key)
   return s
 
 def recordName : Core.Ty → String
@@ -277,7 +275,8 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
     if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable} ty) else none
 
 def Index.referenceToken (i : Index) (t : Token) (key : String) :=
-  nameToken t && (t.text.front == '`' || (!Surface.booleanWord key &&
+  nameToken t && (i.unboundTypes.isEmpty || !i.unboundTypes.contains (i.doc.start t)) &&
+    (t.text.front == '`' || (!Surface.booleanWord key &&
     (!(key matches "if" | "then" | "else") || !i.branches.get.contains (i.doc.start t))))
 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
@@ -398,7 +397,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
       ("textEdit",toJson ({range := r,newText := render name} : Lean.Lsp.TextEdit))]
 
 def Index.outline (i : Index) : Json :=
-  let own := i.globals.toList.filterMap fun (name,s) =>
+  let own := (i.hiddenTypes.toList ++ i.globals.toList).filterMap fun (name,s) =>
     if s.target == name && s.location.any (·.uri == i.doc.uri) then some s else none
   toJson <| (own.mergeSort (fun a b => a.range.start < b.range.start)).map fun s =>
     Lean.Lsp.DocumentSymbol.mk {
