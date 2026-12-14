@@ -326,6 +326,8 @@ private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT 
     An explicit borrow, edit or move still identifies the place. -/
 private def OperandContext.borrowedValue? (h : OperandContext m) (e : Expr) (ty : String) : Option String := do
   guard (!(e matches .unary ..) && !h.shapes.isScalar ty)
+  if let some s := h.shapes.lookup? (Text.before ty '<') then
+    guard (s.layout matches .reference _ | .atom (.var _))
   (h.calls.storageType? ty).bind h.shapes.scalarReferent?
 
 private def OperandHints.valuePeers (h : OperandHints m α) : OperandHints m α :=
@@ -364,6 +366,7 @@ private def OperandHints.peerTypes {m : Type → Type} [Monad m]
     elements. Shared octet views make a local table of byte descriptors. -/
 def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (h : OperandHints m α) (values : List α) : m String := do
+  let h := h.valuePeers
   let types ← (← h.integerRow? "array element" values id).elim (h.peerTypes values) fun ty => pure [ty]
   let resolve : Except String String := do
     let first :: rest := types | throw "a fixed array needs at least one element"
@@ -398,10 +401,11 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
     Core.Check.inferCallBinding c.spelling bindings formal actual
   let inputs := fields.zip values
   let resolve := fun (f : String) => scope.resolve c.shape.parameters (unanchored f)
+  let scalar := h.valuePeers
   let mut integers := []
   if inputs matches _ :: _ :: _ then
     for (param,peers) in barePeers c.shape.parameters inputs (fun pair => some pair.1.2) (fun f => (resolve f).toOption) do
-      if let some t ← h.integerRow? param peers Prod.snd then
+      if let some t ← scalar.integerRow? param peers Prod.snd then
         integers ← liftM <| bind integers (.var param) t
   let mut bindings := integers
   let mut p := {}
@@ -410,7 +414,8 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
     let formal ← liftM <| resolve f
     if let .var param := formal then
       if (integers.lookup param).isSome then continue
-    if let some ty := h.declared (h.term value) then
+    let source := if formal matches .var _ then scalar else h
+    if let some ty := source.declared (h.term value) then
       bindings ← liftM <| bind bindings formal ty
     else p ← h.addPeer p value (formal,value)
   -- Keep checking peers of equal priority against one another.

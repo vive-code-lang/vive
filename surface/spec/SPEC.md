@@ -2513,6 +2513,10 @@ widening, as in a generic call. With `x:u8`, `Pair(x, u16(1))?` infers
 `Pair<u16>`. Use `Pair<u8>(x, u16(n))?` to check that `n` also fits in
 a byte. For other parameters, declared places supply structural type
 information first. Computed fields supply the remaining types.
+A bare generic field or inferred array element can read a shared
+scalar. With `src:&u8`, `Pair(src, u16(1))?` infers `Pair<u16>`
+and `[src, u16(1)]` infers `u16[2]`. Each read happens in operand
+order, so a later edit cannot change an earlier field.
 A `.(...)` or `.(...)?` field uses the resulting type.
 Numeric literals and bracket lists of literals take that type or
 supply their ordinary types if the parameter is still unknown. `Pair(7, 8)`

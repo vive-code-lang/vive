@@ -279,6 +279,24 @@ pub fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("Pair(7,", "Pair(i8(7),"))
         self.assert_rejected([VIVE, "check", bad], "matches both 'i8' and 'u16'")
 
+    def test_inferred_elements_and_fields_read_shared_scalars(self):
+        fn = self.export("""record Pair<T> left right:T derive copy forget
+fn tick(edit n:i8):i16
+  n = n +% 1
+  return n
+fn read<F:float>(x:&F, k:word):F
+  row := [x, 1.00000005960464477539062500001]
+  return row[k]
+pub fn caller(x:f32, a:i8) -> before after bits:word
+  n := a
+  held := &n
+  p := Pair(held, tick(edit n)?)?
+  return p.left.bits, p.right.bits, read(&x, word(a == 127))?.bits
+""", [c.c_uint32, c.c_int8])
+        assert observe(fn, 0x7fa12345, -128) == (WORD(-128).value, WORD(-127).value, 0x7fa12345)
+        assert observe(fn, 0, 127) == (127, WORD(-128).value, 0x3f800001)
+        self.check_framed("sourceProgram")
+
     def test_inferred_integer_fields_and_elements(self):
         fn = self.export("""record Pair<T> left right:T derive copy forget
 variant Item<T> = End | Both a b:T derive copy forget
