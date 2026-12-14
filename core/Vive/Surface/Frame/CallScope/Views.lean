@@ -113,8 +113,10 @@ private partial def producers [Monad m] (calls : Callables) (place : String → 
     have the same type. Core checks the backing on each return. -/
 def expressionResult [Monad m] (calls : Callables) (place : String → String) (hint : String) (expr : Expr)
     (resolve : Producer m) : m String := do
-  let ty := TypeNames.storageName calls.parameters (calls.nominals.resolve (unanchored hint))
-  unless (calls.storageType? ty).any Core.Ty.isLoanResult do return ty
+  let bare := unanchored hint
+  let ty := TypeNames.storageName calls.parameters (calls.nominals.resolve bare)
+  unless (calls.storageType? ty).any Core.Ty.isLoanResult do
+    return if bare == hint then ty else ty ++ hint.drop bare.length
   let some sources ← (windowSources? place (producers calls place resolve) expr {}).run | return ty
   return ty ++ "@" ++ String.intercalate "|" sources.names.toList
 

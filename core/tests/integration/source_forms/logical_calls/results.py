@@ -110,6 +110,23 @@ pub fn caller(row:bytes, end:word) -> value:word
         assert [observe(fn, row, len(row), end)[0] for end in (0, 1)] == [23, 5]
         self.check_framed()
 
+    def test_inferred_position_result_keeps_both_views(self):
+        fn = self.export("""opaque record Side anchored bytes index:word
+opaque record Pair paired left right left right:Side
+fn pair(a b:bytes, offset:word) -> p:Pair@a&b
+  return Pair(Side(offset), Side(0))
+fn chosen(rows other:bytes, end:word) => if end == 0 then pair(rows, other, 0)? else pair(rows, other, 1)?
+pub fn caller(x y:bytes, which:word) -> value:word
+  p := chosen(x, y, which)?
+  unpack p l r
+  unpack l lo
+  unpack r ro
+  return x[lo] + y[ro]
+""", [BYTE, WORD, BYTE, WORD, WORD])
+        x, y = (c.c_uint8 * 2)(11, 7), (c.c_uint8 * 1)(3)
+        assert [observe(fn, x, len(x), y, len(y), k)[0] for k in (0, 1)] == [14, 10]
+        self.check_framed()
+
     def test_inline_match_consumes_only_the_selected_payload(self):
         fn = self.export("""resource Box n:word
 variant Choice = Left value:Box | Right value:Box

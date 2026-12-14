@@ -1732,7 +1732,9 @@ A fresh scoped position can come from a choice of calls. For example,
 `@src` on both arms even if the producers name that input differently.
 Both arms must [agree on the actual views](../../core/spec/SPEC.md#branches-and-calls),
 including their order for a paired position. If the view is a cut or
-a borrowed field, bind it once before the choice.
+a borrowed field, bind it once before the choice. A private expression
+body that forwards a scoped position retains these views in its
+inferred result.
 
 An unnamed expression result can reuse its place on reentry when it is unanchored and its type permits forgetting. The caller evaluates the operands and clears the result place before invoking the producer. The checked clear requires all loans from the previous value to have ended.
 
