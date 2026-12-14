@@ -328,6 +328,8 @@ def inType (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (follows :
       if groups == 0 then return false
       groups := groups-1
     if boundary t.text then
+      -- An assignment supplies a value. An earlier worker cannot type it.
+      if t.text == "=" then return false
       if t.text == ":" && j > 0 && localInBody env ts (j-1) then return true
       break
     if argument && j > 0 && (Parser.applicationEnd ts j ts[j-1]! t).any (i < ·) then return true
