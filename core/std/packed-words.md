@@ -63,6 +63,10 @@ Spreading reverses that move. All other result bits are zero.
 The caller must supply a power-of-two stride and a retained count from
 zero through the stride.
 
+If you change the example’s field width from 4 to 9, rounding and
+clipping give 8 bits per field. One group fills the 32-bit carrier.
+Both directions keep the low 16 bits and clear the rest, giving `0x3210`.
+
 ## Sum the absolute differences between bytes
 
 Save this Surface module as `pixels.vive`. The built-in `word` type accepts every packed byte pattern.

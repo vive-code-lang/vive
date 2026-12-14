@@ -9,66 +9,59 @@ pub fn bits_expand_msb8 value -> lanes
 # gaps. Round width up to a power of two and clip it to the group.
 # See packed-words.md for positions and the stride and count domains.
 pub fragment StrideFields syntax value width:word stride:word packing:word syntax carrier=word syntax kept=1
-  let retained:word
-  retained = kept
-  let nibbles halves slots count trim low span group used period mask left gap from into:word
+  retained:word := kept
   if packing != 0 && width == 1 && stride == 4 && retained == 1
     # Shifts 12, 9, 6, 3 bring four flags to the top nibble of each
     # halfword. Shifts 36, 24, 12, 0 gather those nibbles into the high
     # halfword. The shifts occupy distinct positions modulo 4 and then
     # modulo 16, so copies add without carries.
-    nibbles = ((value & (carrier.max / 15)) *% 0x1248) & 0xf000f000f000f000
+    nibbles := ((value & (carrier.bit_mask / 15)) *% 0x1248) & 0xf000f000f000f000
     value = (nibbles *% 0x1001001001) >> 48
-  else if packing == 0 && width == 1 && stride == 8 && retained == 1
-    # Put one nibble in each 32-bit half, then spread its four flags.
-    halves = if carrier.bit_width <= 32 then value & 15 else ((value & 255) *% 0x10000001) & 0xf0000000f
-    value = (halves *% 0x204081) & (carrier.max / 255)
+  else if width == 1 && stride == 8 && retained == 1
+    if packing != 0
+      # Gather the low bit of byte i into bit 56+i before the final shift.
+      flags := value & (carrier.bit_mask / 255)
+      value = (flags *% 0x0102040810204080) >> 56
+    else
+      # Put one nibble in each 32-bit half, then spread its four flags.
+      halves := if carrier.bit_width <= 32 then value & 15 else ((value & 255) *% 0x10000001) & 0xf0000000f
+      value = (halves *% 0x204081) & (carrier.bit_mask / 255)
   else
-    slots = carrier.bit_width / stride
-    count = slots * retained
-    trim = word(retained == 1 || slots < 2 || width > slots / 2)
-    low = if trim != 0 && count < 64 then (1 <<% count) -% 1 else word.max
-    if packing == 0 then value &= low
-    static for up down in [2 32, 4 16, 8 8, 16 4, 32 2]
-      span = if packing != 0 then up else down
-      group = slots * span / carrier.bit_width
-      if group != 0 && group >= width && span < carrier.bit_width
-        used = retained * group
-        # One field can overlap its neighbor's gap. For multiple fields
-        # isolate one half at a time.
-        period = if retained == 1 then span else 2 * span
-        mask = (carrier.max / (word.max >> (64 - period))) * ((1 << used) - 1)
-        left = value & mask
-        if retained == 1
-          gap = span - used
-          if packing != 0 then value = left | (left >> gap)
-          else value = (value | (value <<% gap)) & mask
-        else
-          from = if packing != 0 then span else used
-          into = if packing != 0 then used else span
-          value = left | (((value >> from) & mask) << into)
-    if packing != 0 then value &= low
+    slots := carrier.bit_width / stride
+    if slots < 2 || width > slots / 2
+      # A single group keeps the same prefix in either direction.
+      count := slots * retained
+      if count < 64 then value &= (1 <<% count) -% 1
+    else
+      static for up in [2 4 8 16 32]
+        span := if packing != 0 then up else 64 / up
+        group := slots * span / carrier.bit_width
+        if group != 0 && group >= width && span < carrier.bit_width
+          used := retained * group
+          # Repeat the low field's mask once per pair. The high field
+          # starts at span when gathering and at used when spreading.
+          mask := (carrier.bit_mask / (word.max >> (64 - 2 * span))) * ((1 << used) - 1)
+          from := if packing != 0 then span else used
+          into := if packing != 0 then used else span
+          value = (value & mask) | (((value >> from) & mask) << into)
 
 # Gather the low width bits of each byte into consecutive fields,
 # least significant lane first. Spread puts the fields back.
 # Each direction clears unused bits. The lanes32 forms take the low
 # four byte lanes and return a word.
-static for suffix carrier scale shift in [
-  lanes word 0x0002040810204081 56,
-  lanes32 u32 0x204081 28
-]
+static for suffix carrier in [lanes word, lanes32 u32]
   static for op packing in [gather true, spread false]
     pub fn bits_{op}_{suffix} input width -> result
-      guard width <= 8
-      if packing && width == 1
-        # The multiplier gathers high byte bits at seven-bit intervals.
-        high := (input <<% 7) & ((carrier.max / 255) << 7)
-        return ((high *% scale) & carrier.max) >> shift
-      value := input & carrier.max
-      # Each byte holds 8 / bits fields.
-      static for bits in [1 2 4]
-        if width == bits
-          expand StrideFields value bits (8 / bits) packing carrier
-          return value
-      expand StrideFields value 1 8 packing word width
-      return value & carrier.max
+      if width < 8
+        value := input & carrier.bit_mask
+        # These widths give constant shifts and masks. Fold the same word
+        # operations for either carrier, then discard the padded lanes.
+        static for bits in [1 2 4]
+          if width == bits
+            expand StrideFields value 1 8 packing word bits
+            return value & carrier.bit_mask
+        # With a runtime width, skip stages above the carrier.
+        expand StrideFields value 1 8 packing carrier width
+        return value
+      guard width == 8
+      return input & carrier.bit_mask
