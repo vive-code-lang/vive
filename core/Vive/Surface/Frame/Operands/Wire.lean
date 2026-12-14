@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteFields
+import Vive.Source.Selectors
 import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Operands.Words
 
@@ -28,6 +29,15 @@ def extentAt (s : Callables) (t : Token) (required := false) : Except String Str
 def byteAccess (op : String) := op == "bytes.read" || op == "bytes.write"
 
 def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String (List String) := do
+  let args := if s.bodySites.isEmpty then args else
+    let row := op :: args.map Token.text
+    args.mapIdx fun i t =>
+      if !privateName t.text || Source.operandRole row (i+1) != .selector then t else
+        -- A byte field can follow a private layout name in the joined operand.
+        let t := match t.role with
+          | .spelling key => {t with role := .qualified t.toSite (some key)}
+          | _ => t
+        t.operandName.unquoted
   let words := args.map Token.text
   match op,args with
   | "bytes.read",_::_::t::_ | "bytes.write",_::t::_ =>
@@ -52,12 +62,8 @@ def primitiveArguments (s : Callables) (op : String) (operand : Parse String) :
   if !wire && s.bodySites.isEmpty && op != "pack" && op != "unpack" then return (← parseOperands id bare,[])
   let start ← Surface.peek
   let args ← parseOperands (fun text => {start with text}) do
-    let t ← Surface.peek
-    -- The final truth literal cannot capture a place of the same name.
-    if op == "bool-set" && booleanWord t.text && (← Surface.peekAt 1).text == ")" then
-      return ← Surface.take
+    let t := (← Surface.peek).placeKey
     return {t with text := ← bare}
-  if !wire then return (args.map Token.text,args)
   match s.fieldArgs op args with
   | .ok words => return (words,args)
   | .error msg => syntaxError start msg

@@ -1861,8 +1861,11 @@ A byte layout's extent is a word constant in expressions. In
 `bytes.write(dst, Header.tag, Header.extent + n)?`, the selector
 names the field. A layout written in a fragment resolves in the
 fragment's scope. A supplied layout resolves in the argument's
-scope. A local place can shadow the layout in a value
-expression. [Layout names](../../core/tests/integration/source_forms/logical_calls/packed.py)
+scope. Field and layout selectors retain their names even when a
+fragment input, a private local or a caller place has the same name.
+In `bytes.read(out, data, offset, u16be)?`, a fragment must receive
+the caller’s `offset`. It need not receive a place named `u16be`.
+A local place can shadow the layout in a value expression. [Layout names](../../core/tests/integration/source_forms/logical_calls/packed.py)
 
 Primitive places use bare names. A prefix such as `move q` requires a
 visible procedure signature. It cannot select a place named `moveq`.

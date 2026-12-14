@@ -273,8 +273,9 @@ Use word expressions in parenthesized storage instructions. For example,
 if that slot is vacant. The caller evaluates each word once from left
 to right before the instruction. For a byte layout named `Header`,
 `Header.extent` gives its size in bytes. Name the destinations, stores
-and layout selectors. Put backticks around a hyphenated place name
-in a value input.
+and layout selectors. In a fragment, `read.place(out, row, tag)`
+selects the field named `tag`, even if a place input is also named
+`tag`. Put backticks around a hyphenated place name in a value input.
 
 Write `array.fill(cells, 11)` or `buffer.repeat(rows, n, Pair(7, 9))?`
 to fill storage with copies. Its element type determines how to read

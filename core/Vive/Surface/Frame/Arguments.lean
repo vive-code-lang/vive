@@ -136,7 +136,7 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
       values := (field,i,e) :: values
     else
       let .ok key _ := operand {cursor with pos} | none
-      tokens := tokens.push {t with text := key}
+      tokens := tokens.push {t.placeKey with text := key}
   return (⟨tokens,values.reverse,item == .offer⟩,rest)
 
 def readPrimitive (views : Callables.InputViews) (op : String) (operand : Parse String) :

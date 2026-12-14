@@ -216,9 +216,12 @@ def resolveOperands (words : List String) : Compile (List String) :=
   words.zipIdx.mapM fun (w, i) =>
     if i == 0 || targets.contains i || Source.operandRole words i != .place then pure w else resolveArgument w
 
+def State.operandText (st : State) :=
+  readOperand st.calls st.cursor (fun root => st.types.contains root || st.bindings.contains root)
+
 def State.operand (st : State) (stops : List String) : Parse String := do
   let t ← Surface.peek
-  let word ← readOperand st.calls st.cursor (fun root => st.types.contains root || st.bindings.contains root) stops
+  let word ← st.operandText stops
   if let some why := st.missingInput? {t with text := word} then
     Surface.parseError t "S_NAME" why
   return word

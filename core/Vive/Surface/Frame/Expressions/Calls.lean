@@ -908,12 +908,27 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     let row := frameArguments f.frame.entry frameKey p.names {}
     return (← worker row p.windows,WorkerRelease.prepare f p.owners.reverse.toList,p.cuts)
 
+/-- Check written places before substitution. Selectors keep their spelling,
+    and the expression reader checks each typed input in its own scope. -/
+private def primitiveInputs (s : State) (op : String) :
+    Parse ((List String × List Token) ⊕ StorageInputs) := do
+  let row ← readPrimitive s.inputViews op (s.operandText [",",")"])
+  if !s.calls.bodySites.isEmpty then
+    let (tokens,values) := match row with
+      | .inl (_,ts) => (ts,[])
+      | .inr p => (p.tokens.toList,p.values)
+    for t in tokens, i in [:tokens.length] do
+      if let some why := s.missingInput? t then
+        if !values.any (·.2.1 == i) && Source.operandRole (op :: tokens.map Token.text) (i+1) == .place then
+          Surface.parseError t "S_NAME" why
+  return row
+
 private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compile Operation := do
   let op := name.text
   if op == "call" || op.startsWith "call." then problem start "use 'invoke' for a physical call"
   let s ← get
   try
-    match ← syntaxP (readPrimitive s.inputViews op (s.operand [",",")"])) with
+    match ← syntaxP (primitiveInputs s op) with
     | .inl (args,tokens) => return .single start.toSite (← primitiveOperation start op args tokens)
     | .inr p =>
       let c := p.signature

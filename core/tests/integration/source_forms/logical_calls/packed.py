@@ -53,6 +53,30 @@ pub fn caller(data:mutbytes, n:word):word
             assert observe(fn, (c.c_uint8 * 16)(), 16, n)[0] == expected
         self.check_framed("sourceOwnership", "selectedExecution")
 
+    def test_fragment_keeps_field_names_separate_from_places(self):
+        fn = self.export("""bytefields Header 2 tag:u16be@0
+record Item tag:word derive copy forget
+pub fragment Decode place out place item place data place tag local tmp Header
+  Header := 13
+  read.place(out, item, tag)
+  bytes.write(data, Header.tag, tag + Header)?
+  bytes.read(tmp, data, tag - 3, u16be)?
+  add(out, out, tmp)
+pub fn caller(data:mutbytes):word
+  u16be := 7
+  code := 3
+  item := Item(11)
+  let out:word
+  expand Decode out item data code
+  return out + u16be
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 2)(1, 2)
+        assert observe(fn, data, 2)[0] == 34
+        assert bytes(data) == bytes([0, 16])
+        self.check_framed("sourceOwnership", "selectedExecution")
+        self.source.write_text(self.source.read_text().replace("tag - 3", "u16be - 7"))
+        self.assert_rejected([VIVE, "check", self.source], "fragment needs an input for 'u16be'")
+
     def test_range_queries_capture_the_cut_and_share_mutable_bytes(self):
         fn = self.export("""fn choose(edit i:word):u8
   i +%= 1

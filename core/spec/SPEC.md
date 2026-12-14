@@ -1152,6 +1152,10 @@ view's element type. For `slice.find_byte` and `slice.rfind_byte`,
 the searched byte reaches Core in a `u8` place. These instructions
 read the value and leave its place live.
 
+A storage selector retains the written field or layout name.
+For example, in `read.place dst row tag` the final operand names a
+field even if a slot is also named `tag`.
+
 A range supplied to a Surface storage query or slice copy reaches
 Core as a checked span, slice or shared byte view. Its loan follows
 the same lifetime and overlap rules as a named input.
