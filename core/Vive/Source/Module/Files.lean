@@ -170,9 +170,12 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
           !(api.interface? calls name).any (·.frame.openReceiver?.isSome)
         if !protocol && !members.procedures.contains name then continue
         if (calls.byteDeclaration? key).isSome then continue
-        let site := ((calls.typeOrigins.getD key []).head?.map (·.location)).getD owner
+        let member := if protocol then api.interface? calls name else calls.shared[api.symbol name]?
+        let site := (member.map (·.origin.location)).getD owner
+        let file := (calls.typeOrigins.getD key []).head?.bind (·.file)
+        let peer := if member.bind (·.origin.file) == file then "" else file.elim "" (" in " ++ ·)
         let kind := if protocol then "interface" else "procedure"
-        throw s!"{site}: public {kind} '{name}' conflicts with a public type. Rename one declaration."
+        throw s!"{site}: public {kind} '{name}' conflicts with a public type{peer}. Rename one declaration."
     for owner in Std.HashSet.ofList (files.texts.map (files.owner ·.1)) do
       units := units.insert owner (units.getD owner {}).indexMethods
   let base := units

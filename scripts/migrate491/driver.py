@@ -211,9 +211,17 @@ def check_project(vive, path, files, result, features):
 
     # Relative imports and sibling package paths keep their directory structure.
     core = Path(vive).resolve().parent / "core"
-    with tempfile.TemporaryDirectory(prefix="vive-migrate-") as tmp, package_reader(Path(tmp), core=core) as read:
+    with tempfile.TemporaryDirectory(prefix="vive-migrate-") as tmp, package_reader(Path(tmp), core=core) as reader:
+        staging = Path(tmp).resolve()
+
         def stage(file):
-            return Path(tmp) / file.relative_to(file.anchor)
+            return staging / file.relative_to(file.anchor)
+
+        def read(action, file, features, *, entry=None):
+            try:
+                return reader(action, stage(file), features, entry=entry)
+            except ValueError as error:
+                raise ValueError(str(error).replace(str(staging) + os.sep, os.sep)) from error
 
         for file, text in result.items():
             dest = stage(file)
@@ -224,12 +232,12 @@ def check_project(vive, path, files, result, features):
                 dest = stage(old)
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 dest.write_bytes(old.read_bytes())
-        read("check", stage(path), features)
+        read("check", path, features)
         checked = {}
         for file, src in files.items():
             if not isinstance(src, Draft):
                 continue
-            query = ("signature", stage(src.manifest), src.features)
+            query = ("signature", src.manifest, src.features)
             if src.manifest not in checked:
                 checked[src.manifest] = read(*query)["signatures"]
 

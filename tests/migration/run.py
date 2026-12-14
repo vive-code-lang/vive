@@ -1,5 +1,5 @@
 """Replay independent draft outcomes through migration, Reference and native code."""
-from contextlib import chdir, redirect_stdout
+from contextlib import chdir, redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
@@ -202,6 +202,22 @@ def packages(work, draft, vive):
     assert run(vive, "run", app, "--entry", "size")["result"] == 2
     assert run(vive, "run", app, "--entry", "incremented")["result"] == 256
     assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
+
+
+def package_conflict(work, draft, vive):
+    """A rejected preview locates the public worker after expansion and its sibling type."""
+    work.mkdir()
+    manifest = work / "vive.toml"
+    manifest.write_text('[package]\nname="queue"\nversion="1"\nsources=["types.vive","workers.vive"]\n')
+    types, workers = work / "types.vive", work / "workers.vive"
+    types.write_text("type Editor = u8\n")
+    workers.write_text("family Marker(name)\n  fn name():word => 7\ninstantiate Marker(extra)\n"
+                       "pub fn Editor(x:word):word => x\n")
+    with redirect_stderr(StringIO()) as error:
+        assert main(["--write", str(work)], draft=draft, vive=vive) == 1
+    message = error.getvalue()
+    assert f" {workers.resolve()}:4:" in message and f" {types.resolve()}" in message, message
+    assert "language" not in manifest.read_text()
 
 
 def versioned_dependencies(work, draft, vive):
@@ -1126,6 +1142,7 @@ def check(draft, vive):
         selected_package(Path(tmp), draft, vive)
         linked_package(Path(tmp) / "linked_types", draft, vive)
         feature_exports(Path(tmp), draft, vive)
+        package_conflict(Path(tmp) / "conflict", draft, vive)
         versioned_dependencies(Path(tmp) / "versions", draft, vive)
         catalog_package(Path(tmp) / "mixed_ports", draft, vive)
         selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")

@@ -35,7 +35,7 @@ pub fn size():word => sizeof<Row>() +% extent()? +% count()?
     client.write_text("import firm as f (Event)\n" + make)
     invoke(reader)
     source.write_text(variant + "pub interface Event\n  fn Data(x:Self) -> result:Event\n")
-    invoke(reader, error="public interface 'Event' conflicts with a public type")
+    invoke(reader, error="lib.vive:3: public interface 'Event' conflicts with a public type")
     for declaration, reason in (("type word = u8", "reserved type name 'word'"),
                                 ("packed u16le x:u8", "reserved name 'u16le'"),
                                 ("record 2Bad x:u8", "invalid name"),

@@ -532,6 +532,8 @@ both imports still work and refer to the same declarations. The
 traces each visible dependency to a manifest selection.
 A public value type cannot share its name with a public procedure or
 interface in the same module, even if they come from separate files.
+In a source package the diagnostic points to the procedure or first
+interface method and names the other file if it contains the type.
 An inline [dynamic interface](../tests/integration/packages/interop_exports.py)
 declares its receiver and methods together under one name.
 If you export `pub type Counter = u16`, use a procedure name like
