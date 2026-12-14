@@ -110,6 +110,31 @@ pub fn caller(row:bytes, end:word) -> value:word
         assert [observe(fn, row, len(row), end)[0] for end in (0, 1)] == [23, 5]
         self.check_framed()
 
+    def test_constructor_keeps_the_position_produced_from_a_field(self):
+        source = """opaque record Data n:word
+opaque record Root data other:Data
+opaque record Inner anchored Data index:word
+opaque record Outer anchored Root via data inner:Inner
+fn at_data(part:&Data) -> p:Inner@part
+  if part.n == 0 fail
+  return Inner(part.n)
+fn nested(root:&Root) -> out:Outer@root
+  return Outer(at_data(&root.data)?)
+pub fn caller(n:word) -> value:word
+  r := Root(Data(n), Data(99))
+  using r
+  root := &r
+  p := nested(root)?
+  value = p.inner.index
+  drop(p)
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 31)[0] == 31
+        assert not fn(0, c.byref(WORD(0)), None, None)
+        self.check_framed()
+        self.source.write_text(source.replace("&root.data", "&root.other"))
+        self.assert_rejected([VIVE, "check", self.source], "different projection")
+
     def test_inferred_position_result_keeps_both_views(self):
         fn = self.export("""opaque record Side anchored bytes index:word
 opaque record Pair paired left right left right:Side

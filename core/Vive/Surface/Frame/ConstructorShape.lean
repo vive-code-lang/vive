@@ -74,6 +74,12 @@ inductive ConstructorFields where
   | elements (count : Option Nat) (ty : Core.Ty)
   | byteTable
 
+/-- Core requires one nested position in `anchored Root via field`.
+    A call supplies its own slot tied to the actual field borrow. -/
+def ConstructorFields.positionResult (layout : ConstructorFields) (arg : Expr) : Bool :=
+  (layout matches .named { shape := { anchor := .single (some _), .. }, .. }) &&
+    (arg matches .call .. | .propagate ..)
+
 def NamedConstructor.needsInference (c : NamedConstructor) :=
   c.args.isEmpty && !c.shape.parameters.isEmpty
 

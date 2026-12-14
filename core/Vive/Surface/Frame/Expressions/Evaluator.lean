@@ -328,7 +328,8 @@ def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : S
       problem (site.token ty) s!"expected an integer, found {from_}. Convert explicitly with {ty}(x)?"
   scalarResult site ty dest expected fun dst => castInto site dst src
 
-def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bool) : Compile String := do
+def Evaluator.payload (eval : Evaluator) (e : Expr) (dest : Option String) (checked : Bool) : Compile String := do
+  let some dst := dest | return ← eval.value e
   if checked then
     if let some ty := (← placeType dst).filter (← get).shapes.isInteger then
       return ← eval.convertInteger e.site e ty (some dst) none

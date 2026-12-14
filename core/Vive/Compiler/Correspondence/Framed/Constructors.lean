@@ -117,7 +117,8 @@ def construct? (token : Surface.Token) (terms : List Term)
       let table ← dst.elim (temporary ty) pure
       effect site "slice.table" ([table,home] ++ rows)
       return some table
-  let places ← stageOperands <| items.mapM fun (arg, element) => payload arg element checked
+  let places ← stageOperands <| items.mapM fun (arg, element) =>
+    if layout.positionResult arg.term then arg.readAs none else payload arg element checked
   let placesAt := (← get).scope.names.place
   let moves := items.any fun (arg,_) => (Surface.Frame.movedField? placesAt arg.term).isSome
   let target := Surface.Frame.constructorDestination? ty expected dst moves

@@ -96,7 +96,7 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
 
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
-def construct? (evalField : Expr → String → Bool → Compile String) (row hint : Expr → Compile String)
+def construct? (evalField : Expr → Option String → Bool → Compile String) (row hint : Expr → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
     (dest : Option String) (checked : Bool) : Compile (Option String) := do
   let ctx ← get
@@ -125,8 +125,9 @@ def construct? (evalField : Expr → String → Bool → Compile String) (row hi
       return some dst
   let operands ← stageOperands <| items.mapM fun (arg,fieldType) => do
     if let some src := movedField? ctx.path arg then return ← resolveOperand src
+    if layout.positionResult arg then return ← evalField arg none checked
     let field ← freshSlot fieldType
-    discard <| evalField arg field checked
+    discard <| evalField arg (some field) checked
     retainField arg.site fieldType field
   let moves := items.any fun (arg,_) => (movedField? ctx.path arg).isSome
   let target := constructorDestination? ty expected dest moves
