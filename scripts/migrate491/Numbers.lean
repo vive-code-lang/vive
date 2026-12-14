@@ -305,6 +305,15 @@ def typedOperand (e : Expr) (ty target : String) : Compile Unit := do
     preserve e.site target
   else preserve e.site target "peerSlot"
 
+/-- A generic call could allocate a fixed integer slot for a choice
+    before reading either arm. Keep the type arguments of that slot. -/
+def callOperand (e : Expr) (ty target : String) : Compile Unit := do
+  let ctx ← get
+  if ty != target && target.back == '>' && (e matches .call {text := "if word", ..} _) &&
+      ctx.shapes.fixedInteger target && !contextual ctx e then
+    preserve e.site target
+  else typedOperand e ty target
+
 /-- A declared field could determine the type of the entire initializer.
     Keep any resulting narrowing and the draft's former promotions. -/
 def inferredField (hint : Expr → Compile String) (e : Expr) (target : String) : Compile Unit := do

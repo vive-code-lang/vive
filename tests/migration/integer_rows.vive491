@@ -11,6 +11,9 @@ fn narrow(n:word):word
   return word(p.left +% p.right) + word(row[0] +% row[1]) + seen
 
 type Mark<K> = u8
+type Offset<K> = i16
+type ByteOffset = Offset<u8>
+fn pick<K>(tag:Offset<K>, value:K):K => value
 type Same<K> = K
 fn right<K>(a:Same<K>, b:K):K => b
 fn choose<K>(tag:Mark<K>, value:K):K => value
@@ -53,6 +56,10 @@ pub fn main():word
   chosen := right(tag,half)?
   number := choose(chosen,255)?
   guard word(number +% 1) == 256
+  low:i16 := -1
+  offset:ByteOffset := low
+  chosen_offset := right(1,pick((if tag == 255 then low +% 2 else [low,offset][1]),255)?)?
+  guard word(chosen_offset +% 1) == 256
   pair := Pair(tag,1)?
   row := [tag,1]
   a := pair.left

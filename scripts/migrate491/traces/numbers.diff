@@ -245,7 +245,7 @@
 +    if !callee.typeParams.isEmpty && (callee.inputHint f).isNone && (callee.mode f matches .read | .value) then
 +      if let .ok ty _ := bindingHint true arg (← get) then
 +        let target := hint.getD ty
-+        if (← get).shapes.isInteger target then Numbers.typedOperand arg ty target
++        if (← get).shapes.isInteger target then Numbers.callOperand arg ty target
      let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
        if let some v ← eval.application? arg hint none then pure (some v)
 @@ -335,5 +346,7 @@
