@@ -72,6 +72,6 @@ theorem State.fork (h : State p outside post a.frame a.stack funds) (plan : Plan
   have same := OctetLifetime.joint first second left right x.1 y.1
   have values := joint (pos.origins.all pos.loans.width typed) left al right ar la ra x.2 y.2
   exact ctx.keep (by simp [suspend,restoreArgs_size,moveArgs_size]) (exit lt rt).symm same
-    (Knows.widen (fun i _ => values i) (good lt rt))
+    (Knows.widen (fun i _ => values i) (fun i h x m => good i h x m lt rt))
 
 end Vive.Core.Reference.ByteOrigin

@@ -42,7 +42,8 @@ theorem Body.align [Measure] (plan : Body p q) (site : q.code[pc]? = some (.step
 
 theorem Body.worker [Measure] (plan : Body p q) (fork : Parallel.site q pc = .ok site) : Worker p q (analyze p q) pc site := by
   have allowed := (plan.step (ParallelReturn.site_calls q pc site fork).2.1 true).2.1
-  simpa [forwards,fork,Except.toOption] using allowed
+  simp only [forwards,fork] at allowed
+  exact of_decide_eq_true allowed
 
 theorem Body.jump [Measure] (plan : Body p q) (ins : q.code[pc]? = some (.jump next)) :
     Allows (selected p q) (roots (labels p q pc)) (roots (labels p q next)) :=
@@ -83,7 +84,7 @@ def HeldResult (q : CheckedProc) (i : Nat) (v : ByteView) :=
 theorem HeldResult.storage (h : HeldResult q i v) :
     q.decl.slots[i]!.ty = .bytes ∧
     ∃ src ∈ q.decl.args, src.name ∈ q.decl.slots[i]!.roots ∧ src.ty.storedByteRoot := by
-  simpa [holdsStorage] using h.1
+  simpa [holdsStorage,Check.slotAt_eq] using h.1
 
 theorem HeldResult.no_external (h : HeldResult q i v) : ¬v.external := by
   obtain ⟨_,eq,_⟩ := h.2.backing
@@ -125,7 +126,7 @@ theorem Returned.declared [Measure] (h : Returned p q params s) (bound : i < q.d
   unfold gives at member
   split at member
   · cases List.mem_singleton.mp member; exact .inl (.inl origin)
-  simp only [annotation,List.mem_cons,List.mem_append,List.mem_map] at member
+  simp only [Check.slotAt_eq,annotation,List.mem_cons,List.mem_append,List.mem_map] at member
   rcases member with rfl | ⟨j,member,rfl⟩ | extra
   · exact .inl (.inl origin)
   · exact .inl (.inr ⟨j,member,origin⟩)

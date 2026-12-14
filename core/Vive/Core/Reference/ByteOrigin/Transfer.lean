@@ -16,8 +16,8 @@ theorem transported [Measure] (state : Every p q (scope p q params before s) (ro
     obtain ⟨j,member,old⟩ := matches_ ids way v here
     obtain ⟨l,inside,source⟩ := state.derived old
     refine ⟨l,?_,source⟩
-    simp only [fromSlots,way,Option.map_some',Option.getD_some,combine]
-    exact List.mem_flatMap.mpr ⟨j,member,inside⟩
+    simp only [fromSlots,way,Option.map_some',Option.getD_some]
+    exact collect_mem member inside
 
 private theorem retired (recover : OctetLifetime.Recovered q s m j edit out) (found : Present out.slots[i]! v) :
     Present s[i]! v := by

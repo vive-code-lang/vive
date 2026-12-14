@@ -47,7 +47,7 @@ theorem Returned.installed [Measure] (inputs : Every p q (scope p caller params 
     | literal => exact ⟨.literal,by simp [substitute],origin⟩
     | held => exact ⟨.held,by simp [substitute],origin⟩
     | loan _ | unresolved => exact ⟨.unresolved,by simp [substitute],by trivial⟩
-  exact translated.move (fun _ from_ => List.mem_flatMap.mpr ⟨x,member,from_⟩)
+  exact translated.move (fun _ from_ => collect_mem member from_)
 
 theorem call_arg (target : Machine.findProc p name = .ok q) (x : Label) (has : x ∈ roots r i) :
     x ∈ call p r name ids i := by
@@ -58,7 +58,7 @@ theorem call_output (target : Machine.findProc p name = .ok q) (actual : ids[j]?
     (x : Label) (has : x ∈ outputs q r ids j) : x ∈ call p r name ids i := by
   simp only [call,found target]
   apply List.mem_append_right
-  exact List.mem_flatMap.mpr ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr actual,by simp [has]⟩
+  exact collect_mem (Analysis.Indexed.mem_matching.mpr (by simp [actual])) has
 
 private theorem published (init : Slots) (set : α → Nat) (data : α → Option Value) (args : List α)
     (has : Present (args.foldl (fun (s : Slots) a => s.set! (set a) (data a)) init)[i]! v) :

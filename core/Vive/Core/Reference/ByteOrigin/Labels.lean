@@ -25,7 +25,18 @@ inductive Label where
 abbrev Roots := List Label
 abbrev Row := Array Roots
 def roots (r : Row) (i : Nat) := r[i]?.getD []
-def combine (row : Row) (ids : List Nat) := ids.flatMap (roots row)
+
+/-- Slot transfers usually keep a single source and can reuse its list. -/
+@[inline] def collect (f : α → Roots) : List α → Roots
+  | [j] => f j
+  | js => js.flatMap f
+
+theorem collect_mem {f : α → Roots} (hit : j ∈ js) (has : x ∈ f j) : x ∈ collect f js := by
+  unfold collect
+  split
+  · simp_all
+  · exact List.mem_flatMap.mpr ⟨j,hit,has⟩
+
 def select (row : Row) (ids : List Nat) (j : Nat) := (ids[j]?.map (roots row)).getD []
 
 def tracks (p : Checked) (s : Slot) := !detached p.records (layout p.records s.ty)
@@ -44,7 +55,7 @@ def literalMatches (p : Checked) (arg : Slot) := match arg.byteSource with
 def initialMatches [Measure] (p : Checked) (arg : Slot) :=
   literalMatches p arg && (arg.byteSource.isNone || ordinary arg)
 
-def depends (s : Slot) (names : List String) := names.contains s.name ||
+@[inline] def depends (s : Slot) (names : List String) := names.contains s.name ||
   s.origins.any fun origin => origin.roots.any names.contains
 
 def relatives (q : CheckedProc) (names : List String) :=
@@ -53,14 +64,15 @@ def relatives (q : CheckedProc) (names : List String) :=
 def allArgs (q : CheckedProc) : Roots := .literal :: (List.range q.decl.args.length).map Label.arg
 
 /-- A new immutable image may escape through a named shared storage input. -/
-def holdsStorage (q : CheckedProc) (i : Nat) := q.decl.slots[i]!.ty == .bytes &&
-  q.decl.args.any (fun src => q.decl.slots[i]!.roots.contains src.name && src.ty.storedByteRoot)
+def holdsStorage (q : CheckedProc) (i : Nat) :=
+  let slot := Check.slotAt q.decl i
+  slot.ty == .bytes && q.decl.args.any (fun src => slot.roots.contains src.name && src.ty.storedByteRoot)
 
 /-- Returned byte fields respect declared loan sources. An incoming
     parameter can retain its own descriptor on either ordinary exit. -/
 def gives (q : CheckedProc) (i : Nat) : Roots :=
   if Schedule.descriptor q i then [.arg i] else
-  match q.decl.slots[i]!.origins with
+  match (Check.slotAt q.decl i).origins with
   | none => allArgs q
   | some sources =>
     .arg i :: ((relatives q sources.roots).map Label.arg ++ if holdsStorage q i then [.held] else [])
@@ -71,14 +83,14 @@ def substitute (caller : Row) (ids : List Nat) : Label → Roots
   | .held => [.held]
   | _ => [.unresolved]
 
-def outputs (callee : CheckedProc) (before : Row) (ids : List Nat) (j : Nat) :=
-  (gives callee j).flatMap (substitute before ids)
+@[inline] def outputs (callee : CheckedProc) (before : Row) (ids : List Nat) (j : Nat) :=
+  collect (substitute before ids) (gives callee j)
 
 def call (p : Checked) (row : Row) (name : String) (ids : List Nat) (i : Nat) : Roots :=
   match p.findProc? name with
   | none => [.unresolved]
   | some child =>
-    roots row i ++ ids.zipIdx.flatMap fun (k,j) => if k = i then outputs child row ids j else []
+    roots row i ++ collect (outputs child row ids) (Analysis.Indexed.matching ids (· == i))
 
 def sources (dst src i : Nat) := if i = dst then [src,i] else [i]
 
@@ -115,7 +127,7 @@ def routed [Measure] (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op
 def expire (slot : Nat) (l : Label) := if l = .loan slot then Label.unresolved else l
 
 def fromSlots [Measure] (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) (op : Op) : Roots :=
-  ((routed p q tag i op).map (combine row)).getD [.unresolved]
+  ((routed p q tag i op).map (collect (roots row))).getD [.unresolved]
 
 def after [Measure] (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) : Op → Roots
   | .lendOctets j _ | .object (.lend j ..) => if i = j then [.loan j] else roots row i

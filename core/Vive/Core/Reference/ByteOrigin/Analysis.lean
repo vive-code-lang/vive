@@ -37,29 +37,30 @@ def propagate (p : Checked) (q : CheckedProc) (ids : List Nat) : Table := Id.run
   if ids.isEmpty then return #[]
   let empty := Array.replicate q.decl.slots.length []
   let mut labels := (Array.replicate (max q.code.size 1) empty).set! 0 (merge ids empty (inputs q))
-  let mut work := List.range q.code.size
-  while !work.isEmpty do
-    let pc := work.head!
-    work := work.tail!
+  let mut next := 0
+  let mut work := []
+  while next < q.code.size || !work.isEmpty do
+    let pc := work.head?.getD next
+    if work.isEmpty then next := next+1
+    work := work.tail
     for (j,values) in edges p q pc (here labels pc) q.code[pc]! do
       let prev := here labels j
       let row := merge ids prev values
       if j < q.code.size && row != prev then
         labels := labels.set! j row
-        work := j :: work
+        -- The first scan will visit every destination at or beyond next.
+        if j < next then work := j :: work
   return labels
 
 def analyze (p : Checked) (q : CheckedProc) := propagate p q (selected p q)
 
 def labels (p : Checked) (q : CheckedProc) := here (analyze p q)
 
-def Allows (ids : List Nat) (xs ys : Map) := ∀ i ∈ ids, ∀ x ∈ xs i, x ∈ ys i
-instance (ids xs ys) : Decidable (Allows ids xs ys) := by unfold Allows; infer_instance
+abbrev Allows (ids : List Nat) (xs ys : Map) := ∀ i ∈ ids, xs i ⊆ ys i
 
-def Worker (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) (site : Parallel.Site) :=
+abbrev Worker (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) (site : Parallel.Site) :=
   validInputs (here t pc) site.left.slots ∧ validInputs (here t pc) site.right.slots ∧
-  ∀ l r : Bool, Allows (selected p q) (both p (here t pc) site) (roots (here t (site.continuation l r)))
-instance (p q t pc site) : Decidable (Worker p q t pc site) := by unfold Worker; infer_instance
+  ∀ i ∈ selected p q, ∀ x ∈ both p (here t pc) site i, ∀ l r : Bool, x ∈ roots (here t (site.continuation l r)) i
 
 def forwards (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) : Op → Bool
   | .lendOctets i _ | .host (.shareBytes i _) => stride p q i == 1
