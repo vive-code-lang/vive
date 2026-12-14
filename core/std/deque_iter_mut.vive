@@ -9,43 +9,30 @@ places: word
 
 namespace deque
   pub fn range_mut<T> take deq:Deque<T> val start stop -> iter:DequeIterMut<T> ! deq
-    guard start <= stop
-    invoke len deq n?
-    guard stop <= n
-    let end first:word
-    first, end = start, stop
-    pack iter ..
-    return
+    guard start <= stop && stop <= len(deq)?
+    return .(move deq, start, stop)
 
 places iter:DequeIterMut<T> held:DequeIterMutVisit<T> item:T
 
 namespace deque
   pub fn iter_mut<T>(take deq:Deque<T>) -> iter ! deq
-    invoke len deq end?
-    first := 0
-    pack iter ..
+    end := len(deq)?
+    return .(move deq, 0, end)
 
   pub fn iter_mut_len<T>(iter:&DequeIterMut<T>) -> n => iter.end -% iter.first
 
   # deque_open takes the resident out of its actual ring slot. The cursor
   # advances only after a successful open, and cannot be used while held.
   fn mut_step<T> take iter val reverse -> held, item ! iter
-    let entry:DequeEntry<T>, last, pos
-    unpack iter ..
-    guard first < end else exhausted
-    last = end -% 1
-    select.nz pos reverse last first
-    invoke open deq pos entry item else exhausted
-    if reverse == 0
-      first +%= 1
-      goto ready
-    end = last
-    ready:
-    pack held ..
-    return
-    exhausted:
-    pack iter ..
-    fail
+    let entry:DequeEntry<T>
+    with move iter as ..
+      guard first < end
+      last := end -% 1
+      pos := if reverse != 0 then last else first
+      entry, item = open(move deq, pos)?
+      if reverse == 0 then first +%= 1
+      else end = last
+      pack held ..
 
 static for step reverse in IterSteps
   pub fn deque_iter_mut_{step}<T> take iter -> held, item ! iter
@@ -53,9 +40,8 @@ static for step reverse in IterSteps
 
 namespace deque_iter_mut
   pub fn put<T> take held item -> iter ! held item
-    let deq:Deque<T>
     with move held as ..
-      invoke deque_close .. ?
+      deq := deque_close(move entry, move item)?
       pack iter ..
 
   pub fn close<T> take iter -> deq:Deque<T> ! iter

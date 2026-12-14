@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, DequeSearch, DequeSearchProbe, deque_binary_search_by, deque_get, deque_lower_bound, deque_search_answer, deque_search_probe, deque_search_result)
+import std.owned_deque (Deque, deque_binary_search_by, deque_get, deque_lower_bound, deque_search_answer, deque_search_probe, deque_search_result)
 
 places: word
 
@@ -29,24 +29,17 @@ fn deque_project_order<P,T,K:ord> edit policy, item:&T needle -> key:K, order
 # A stateful settlement consumes every projected key before the next probe.
 static for (operation, settle) in [(deque_binary_search_by_key, false), (deque_binary_search_by_key_with_settlement, true)]
   pub fn operation<P,T,K:ord> data edit policy, needle -> pos found
-    let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:&T, key:K, order
-    invoke deque_binary_search_by .. ?
-    while try invoke deque_search_probe(..)
-      invoke deque_project_order .. else projection_refused
-      drop(item)
+    let key:K, order
+    scan := deque_binary_search_by(data)?
+    while try invoke deque_search_probe(data, move scan, pending, item)
+      using on fail pending
+      using item
+        invoke deque_project_order .. ?
       static if settle
-        invoke settle_deque_key .. else pending_refused
+        invoke settle_deque_key .. ?
       static else
-        drop(key)
-      invoke deque_search_answer .. else pending_refused
-      drop(order)
-    invoke deque_search_result .. else incomplete
-    return
-    projection_refused:
-    drop(item)
-    pending_refused:
-    drop(pending)
-    fail
-    incomplete:
-    drop(scan)
-    fail
+        drop key
+      invoke deque_search_answer .. ?
+      drop order
+    using on fail scan
+    invoke deque_search_result .. ?
