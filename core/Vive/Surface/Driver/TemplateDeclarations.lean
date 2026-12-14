@@ -28,7 +28,7 @@ structure Scope where
   rows? : Option (Array (Array String)) := none
   dependency : String := ""
   collections : List (String × Array (Array String)) := []
-  definitions : Array String := #[]
+  definitions : Array (String × String) := #[]
   loops : List Frame.Family := []
 
 instance : Inhabited Scope := ⟨{indent := 0,bindings := {}}⟩
@@ -169,7 +169,11 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     return (b,{c with tokens})
   let arity := b.fields.size
   let cell : Parse String := do
-    if (← peek).text.contains '{' then Frame.DeclarationFamily.textual else Frame.Family.rowValue
+    let cursor ← get
+    let key := cursor.tokenAt.text
+    let ref := Frame.CodeLabel.written? key cursor.tokens (cursor.pos+1) 2
+    if key.contains '{' || ref.any (fun r => r.family.contains '{' || r.member.contains '{') then
+      Frame.DeclarationFamily.textual else Frame.Family.rowValue
   let literal := fun c => (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
   let literal? := literal c
   let input := match literal? with
@@ -450,8 +454,7 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) 
       unless active.contains name do continue
       let g := out[i]!
       rebound := rebound.insert name
-      let source := "static " ++ key ++ " := " ++ input
-      out := out.set! i {g with definitions := g.definitions.push source}
+      out := out.set! i {g with definitions := g.definitions.push (key,input)}
       needed := needed.set! i (some (mentions g.bindings (active.erase name) input))
     | .enter i op range =>
       let g := out[i]!
@@ -519,25 +522,25 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       if Source.Bodies.isNamespace s then some "namespace" else control? s | continue
     let (next,.ok raw) := f.selector i | continue
     let tokens := Frame.rowTemplate raw
-    let selector := match op with
-      | "for" => ""
-      | "instructions" => op
-      | "project" => " ".intercalate (Source.lineTokens s)
-      | "namespace" => expression (tokens.map fun t => {t with text := namePattern g.bindings.contains t.text})
-      | _ => expression tokens
     if op == "let" then
       let .ok (key,c) := Frame.StaticWord.binder f.file tokens 0 | continue
       let name := Frame.Family.unbraced key
-      if privateBody then
-        clauses := (i,.bind parent key (expression (tokens.extract c.pos tokens.size))) :: clauses
+      let input := expression (tokens.extract c.pos tokens.size)
+      if privateBody then clauses := (i,.bind parent key input) :: clauses
       let fixed := if privateBody then g.fixed else g.fixed.map fun env =>
         match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
         | .ok (.binding k v) => env.insert k v
         | _ => env.erase key
       groups := groups.set! parent {g with
         fixed,bindings := g.bindings.insert name name
-        definitions := if privateBody then g.definitions else g.definitions.push selector}
+        definitions := if privateBody then g.definitions else g.definitions.push (key,input)}
       continue
+    let selector := match op with
+      | "for" => ""
+      | "instructions" => op
+      | "project" => " ".intercalate (Source.lineTokens s)
+      | "namespace" => expression (tokens.map fun t => {t with text := namePattern g.bindings.contains t.text})
+      | _ => expression tokens
     let first := Frame.FamilyBody.next f.body Frame.FamilyBody.content next
     let some line := f.body[first]? | continue
     let indent := Frame.FamilyBody.padding line
@@ -855,9 +858,10 @@ private structure Declarations where
   selections : List Json := []
   deriving Inhabited
 
-private def Declarations.addTo (d : Declarations) (row : Json) (defs : Array String) : Json := Id.run do
+private def Declarations.addTo (d : Declarations) (row : Json) (defs : Array (String × String)) : Json := Id.run do
   let mut out := row
-  unless defs.isEmpty do out := out.setObjVal! "bindings" (toJson defs)
+  unless defs.isEmpty do
+    out := out.setObjVal! "bindings" (toJson (defs.map fun (key,input) => "static " ++ key ++ " := " ++ input))
   unless d.headers.isEmpty do out := out.setObjVal! "headers" (.arr d.headers)
   unless d.frames.isEmpty do out := out.setObjVal! "frames" (Json.mkObj d.frames)
   unless d.data.isEmpty do out := out.setObjVal! "data" (toJson d.data)

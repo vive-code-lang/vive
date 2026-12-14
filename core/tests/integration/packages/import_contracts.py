@@ -1001,12 +1001,25 @@ pub fragment Choose(place dst,syntax book=Left,syntax tag=Width)
   static for book in [Right]
     expand op(dst,book::Width +% book::Fee)
 """
-    for current in (prices, prices.replace("Bill(dst,c::{d})", "Forward(dst,c,{d})"), client_helper, separate):
+    bound = separate.replace("expand op(dst,book::Width +% book::Fee)",
+                             "static n := book::Width + book::Fee\n    expand op(dst,n)")
+    indirect = prices.replace("Bill(dst,c::{d})", "Forward(dst,c,{d})")
+    for current in (prices, indirect, client_helper, separate, bound):
         old = capture(current)["templates"]
         for item in ("Width=1", "Width=2", "Fee=3", "Fee=4", "Spare=5", "Spare=6"):
             label = item.partition("=")[0]
             changed = current.replace(item, f"{label}=256")
             assert (capture(changed)["templates"] != old) == (label != "Spare")
+    # The loop can read the price before the helper receives its operand.
+    for term in ("static n := c::{d}\n    expand op(dst,n)",
+                 "static for n in [c::{d}]\n      expand op(dst,n)",
+                 "static if c::{d} > 254\n      expand op(dst,256)\n    static else\n      expand op(dst,1)"):
+        current = client_helper.replace("expand op(dst,c::{d})", term)
+        selected, = capture(current)["templates"]["Choose"]["expansions"]
+        assert selected["constants"] == {"Left::Width": 1, "Right::Width": 2, "Left::Fee": 3, "Right::Fee": 4}
+        fixed = current.replace("Pick(dst,op,book,tag", "Pick(dst,op,Left,Width")
+        selected, = capture(fixed)["templates"]["Choose"]["expansions"]
+        assert selected["constants"] == {"Right::Fee": 4}
     # The same spelling can read different catalogs on either side of an input.
     scoped_defaults = """codes Book = Fee=7
 codes Price = Fee=4

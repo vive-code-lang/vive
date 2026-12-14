@@ -4408,7 +4408,10 @@ from `Right` applies. Another column can supply the member in
 `b::{tag}`. If the caller supplies `op` in `expand op(dst,b::{tag})`,
 check `constants` on that call for each catalog and member the columns
 can select together. If the helper requires `u8`, each selected
-value must fit.
+value must fit. With `static n := b::{tag}` followed by
+`expand op(dst,n)`, the enclosing fragment reads the catalog.
+Check its `constants` for the same choices. A condition or a nested
+loop such as `static for n in [b::{tag}]` can also select a member.
 A required input in `..` uses its public role. With
 `` syntax `key`=Left `` and `static for {key} in [Right]`, forwarding
 a required `syntax key` selects `Left`. Passing `{key}` selects `Right`.

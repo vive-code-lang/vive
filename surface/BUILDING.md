@@ -619,6 +619,8 @@ If another syntax parameter can supply the same column name, check
 the width for each possible selection, including caller overrides.
 For `expand op(dst,book::{tag})` with a caller-supplied `op`, the
 call’s `constants` list the catalog and member choices together.
+If the enclosing fragment selects `book::{tag}` in a static binding,
+condition or loop, look for those choices in that fragment’s `constants`.
 If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.
 If the caller can choose `Ink_{shade}.len`, check `constants` in

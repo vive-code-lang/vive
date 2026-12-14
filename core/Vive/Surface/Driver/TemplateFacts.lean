@@ -610,8 +610,39 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily)
       out := refs ty :: out
   return out.reverse.flatten
 
+/-- Expressions with different arithmetic can share scalar code reads.
+    Keep each catalog with its member. Layout queries use the full expression. -/
+private def readTerms (text : String) (call? : Option Cursor := none) : String := Id.run do
+  if !text.contains ':' || text.contains '.' || text.contains '[' ||
+      text.contains '<' && (call?.isSome || text.contains '>') then return text
+  let (ts,start) : Array Token × Nat := match call? with
+    | some c => (c.tokens,c.pos)
+    | none =>
+      let start := if text.startsWith "static if " then 2 else 0
+      (Frame.rowTemplate ((lex "" text 1).toOption.getD #[]),start)
+  let mut terms := []
+  for i in [start:ts.size-1] do
+    let t := ts[i]!.text
+    if t == "::" || i > 0 && ts[i-1]!.text == "::" then continue
+    if ts[i+1]?.any (fun (t : Token) => t.text == "::") then
+      if let some member := ts[i+2]? then terms := (t ++ "::" ++ member.text) :: terms
+    else if t.contains '{' || Identifier.valid (Source.labelName t) true then
+      terms := t :: terms
+  return " ".intercalate terms.reverse
+
+private abbrev ExpressionRows := Std.HashMap (Nat × String) CatalogReads
+
+private def readOnce (site : Nat) (term : String) (read : String → CatalogReads) :
+    StateM ExpressionRows CatalogReads := do
+  let key := (site,term)
+  if let some item := (← get)[key]? then return item
+  let item := read term
+  modify (·.insert key item)
+  return item
+
 private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
-    (known : Thunk Captured) (outer? : Option Projection) (r : Reads) : CatalogReads := Id.run do
+    (known : Thunk Captured) (outer? : Option Projection) (r : Reads)
+    (statement : Review → List Frame.Family → String → CatalogReads) : CatalogReads := Id.run do
   let before := fun site => b.withSiblings known fun name =>
     (r.scopes.earlier? site name).any (·.catalog)
   let collect := selectedCodes b f.definitionId known
@@ -624,7 +655,9 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     if word.contains '.' && b.hasTypes.get then fromLoops (fun args text => layoutTypes b f args text {}) known loops word else []
   let mut out := []
   let mut layouts := []
-  for g in r.scopes.groups do
+  let mut cache : ExpressionRows := {}
+  for i in [:r.scopes.groups.size] do
+    let g := r.scopes.groups[i]!
     unless g.visible do continue
     let collect := g.body?.elim collect fun site loops text =>
       selectedCodes (before site) f.definitionId known loops text (if text.contains '{' then fixed.get else {})
@@ -632,14 +665,22 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     let rows := (g.rows?.getD #[]).toList ++ g.collections.flatMap (·.2.toList)
     let cells := rows.flatMap (·.toList)
     let selector := if g.body?.isSome then g.dependency else g.selector
-    let definitions := g.definitions.toList
-    let reads := numeric parent.loops selector ++ definitions.flatMap (numeric g.loops)
+    let procedural := !g.assembly && outer?.isNone && g.fields?.isNone && (f.statements || g.body?.isSome)
+    let observe (site : Nat) (text : String) : StateM ExpressionRows CatalogReads :=
+      let loops := r.scopes.groups[site]!.loops
+      if procedural && !loops.isEmpty && text.contains ':' then
+        readOnce site (readTerms text) (statement (g.body?.elim b before) loops)
+      else pure {direct := collect loops text,layouts := numeric loops text}
+    let (control,next) := (observe g.parent selector).run cache
+    let (terms,after) := (g.definitions.toList.mapM fun (d : String × String) => observe i d.2).run next
+    cache := after
+    let reads := control.layouts ++ terms.flatMap (·.layouts)
     unless reads.isEmpty do layouts := reads :: layouts
     let header := match g.fields?,parent.fields? with
       | some fields,none => (Frame.CodeColumns.constants fields).flatMap fun (_,value) =>
           value.toList.flatMap (selectedCodes b f.definitionId known parent.loops (cell := true))
-      | _,_ => collect parent.loops selector
-    out := header ++ cells.flatMap (collect parent.loops) ++ definitions.flatMap (collect g.loops) ++ out
+      | _,_ => control.direct
+    out := header ++ cells.flatMap (collect parent.loops) ++ terms.flatMap (·.direct) ++ out
   for (d,_) in r.data do
     let site := d.header.number-1
     out := (dataTypes d).2.flatMap (atSite site) ++ out
@@ -685,31 +726,6 @@ private def operandReads (b : Review) (site : Origin) (args : Thunk Captured) : 
 
 private def literalName (f : Frame.DeclarationFamily) (name : String) :=
   Identifier.valid name && !f.parameters.any (·.key == name)
-
-private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
-    (usesDefault : Nat → Bool := fun _ => true)
-    (decls? : Option Reads := none) (outer? : Option Projection := none) : CatalogReads := Id.run do
-  let catalog := decls?.elim {} (declarationCodes f b scope outer?)
-  let types := operandReads b f.definitionId scope
-  let mut reads := catalog.direct
-  let mut layouts := []
-  -- Reuse the resolved bindings. A default sees only earlier inputs.
-  let mut earlier : Captured := {}
-  let mut next := 0
-  for i in [:f.parameters.size] do
-    let p := f.parameters[i]!
-    if let .capture (.value (some ty)) := p.input then
-      unless literalName f ty.val do reads := types ty.val ++ reads
-    let some text := p.default? | continue
-    if !usesDefault i || text.toNat?.isSome || literalName f text then continue
-    for j in [next:i] do
-      let key := f.parameters[j]!.key
-      earlier := earlier.insert key scope.get[key]!
-    next := i
-    let inputs := Thunk.pure earlier
-    reads := operandReads b f.definitionId inputs text ++ reads
-    layouts := layoutTypes b f inputs text {} :: layouts
-  return {catalog with direct := reads,layouts := layouts.reverse.flatten ++ catalog.layouts}
 
 private def CatalogReads.report (r : CatalogReads) (row : Json) (spell : String → String)
     (inherited : Constants := []) (imports : List String := []) :=
@@ -997,6 +1013,68 @@ private def layoutLinks (values : Links) :=
 
 private def publicLinks (values : Links) :=
   values.filterMap fun key a => if a.argument then some key else none
+
+private def syntaxKeys (f : Frame.DeclarationFamily) : Keys :=
+  f.parameters.foldl (init := {}) fun env p =>
+    if p.input.captured then env else env.insert p.key p.key
+
+private def argumentLinks (f : Frame.DeclarationFamily) : Links :=
+  .ofList (f.parameters.toList.map fun p => (p.key,{text := p.key,kind := publicSupply p.input}))
+
+/-- Resolve code and layout reads from the same rows that supply a
+    helper's operands, a static word or a branch condition. -/
+private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : Captured) (links : Thunk Links)
+    (inputs : Thunk Keys) (loops : List Frame.Family) (procedural : Bool) (source : String) : CatalogReads :=
+  let values := layoutLinks links.get
+  let qualified := source.contains ':' || source.contains '.'
+  if !qualified && !source.contains '<' && values.isEmpty then {} else
+  let read := fun (scope : Thunk Captured) (terms : Array String) =>
+    let direct := if qualified then terms.toList.flatMap (operandReads b f.definitionId scope) else []
+    let layouts := terms.toList.flatMap fun word => layoutTypes b f scope word values
+    ({direct,layouts} : CatalogReads)
+  let scope := Thunk.pure known
+  if loops.isEmpty then read scope #[source] else if !procedural then
+    let (scope,terms) := loopRows (symbolic scope) scope loops source
+    read scope terms
+  else
+    let paths := matchingColumns f known links inputs loops
+      (Thunk.mk fun _ => operandGroups source true)
+      (fun words => words.map fun ks => ks.toList.map Frame.Family.roleKey)
+    let slots? := statementRows f known loops
+    let rows := paths.toList.map fun pairs =>
+      let slots? := pairedSlots f known loops slots? pairs
+      let (scope,terms) := selectedRows known loops slots? none [source] String.join
+      read (.pure scope) terms
+    {direct := rows.flatMap (·.direct),layouts := (rows.map (·.layouts)).eraseDups.flatten}
+
+private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
+    (usesDefault : Nat → Bool := fun _ => true)
+    (decls? : Option Reads := none) (outer? : Option Projection := none) : CatalogReads := Id.run do
+  let catalog := decls?.elim {} fun r =>
+    let links := Thunk.mk fun _ => if b.supplied.isEmpty then argumentLinks f else b.supplied
+    let inputs := Thunk.mk fun _ => syntaxKeys f
+    declarationCodes f b scope outer? r fun view loops =>
+      expressionReads f view scope.get links inputs loops true
+  let types := operandReads b f.definitionId scope
+  let mut reads := catalog.direct
+  let mut layouts := []
+  -- Reuse the resolved bindings. A default sees only earlier inputs.
+  let mut earlier : Captured := {}
+  let mut next := 0
+  for i in [:f.parameters.size] do
+    let p := f.parameters[i]!
+    if let .capture (.value (some ty)) := p.input then
+      unless literalName f ty.val do reads := types ty.val ++ reads
+    let some text := p.default? | continue
+    if !usesDefault i || text.toNat?.isSome || literalName f text then continue
+    for j in [next:i] do
+      let key := f.parameters[j]!.key
+      earlier := earlier.insert key scope.get[key]!
+    next := i
+    let inputs := Thunk.pure earlier
+    reads := operandReads b f.definitionId inputs text ++ reads
+    layouts := layoutTypes b f inputs text {} :: layouts
+  return {catalog with direct := reads,layouts := layouts.reverse.flatten ++ catalog.layouts}
 
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/
@@ -1377,48 +1455,6 @@ private structure CallerUse where
   source : String
   operands : Cursor
 
-/-- Calls with different arithmetic can share scalar code reads.
-    Keep each catalog with its member. Layout queries use the full expression. -/
-private def CallerUse.readTerms (call : CallerUse) : String := Id.run do
-  let text := call.source
-  if !text.contains ':' || text.contains '.' || text.contains '<' || text.contains '[' then return text
-  let ts := call.operands.tokens
-  let mut terms := []
-  for i in [call.operands.pos:ts.size-1] do
-    let t := ts[i]!.text
-    if t == "::" || i > 0 && ts[i-1]!.text == "::" then continue
-    if ts[i+1]?.any (·.text == "::") then
-      if let some member := ts[i+2]? then terms := (t ++ "::" ++ member.text) :: terms
-    else if t.contains '{' || Identifier.valid (Source.labelName t) true then
-      terms := t :: terms
-  return " ".intercalate terms.reverse
-
-/-- The caller can choose the helper before the statement binds its
-    columns. The selected row supplies the operands. -/
-private def callerReads (f : Frame.DeclarationFamily) (b : Review) (known : Captured) (links : Thunk Links)
-    (inputs : Thunk Keys) (loops : List Frame.Family) (procedural : Bool) (source : String) : CatalogReads :=
-  let values := layoutLinks links.get
-  let qualified := source.contains ':' || source.contains '.'
-  if !qualified && !source.contains '<' && values.isEmpty then {} else
-  let read := fun (scope : Thunk Captured) (terms : Array String) =>
-    let direct := if qualified then terms.toList.flatMap (operandReads b f.definitionId scope) else []
-    let layouts := terms.toList.flatMap fun word => layoutTypes b f scope word values
-    ({direct,layouts} : CatalogReads)
-  let scope := Thunk.pure known
-  if loops.isEmpty then read scope #[source] else if !procedural then
-    let (scope,terms) := loopRows (symbolic scope) scope loops source
-    read scope terms
-  else
-    let paths := matchingColumns f known links inputs loops
-      (Thunk.mk fun _ => operandGroups source true)
-      (fun words => words.map fun ks => ks.toList.map Frame.Family.roleKey)
-    let slots? := statementRows f known loops
-    let rows := paths.toList.map fun pairs =>
-      let slots? := pairedSlots f known loops slots? pairs
-      let (scope,terms) := selectedRows known loops slots? none [source] String.join
-      read (.pure scope) terms
-    {direct := rows.flatMap (·.direct),layouts := (rows.map (·.layouts)).eraseDups.flatten}
-
 /-- Review the caller's choice and read each known helper's own parameters. -/
 private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFamily) (b : Review)
     (args : Captured) (links : Thunk Links) (target? : Option Token)
@@ -1583,7 +1619,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let b := passed?.elim b fun args => {b with supplied := args.links}
   let passed := passed?.elim {} (·.arguments)
   let links : Thunk Links := Thunk.mk fun _ => passed?.elim
-    (.ofList (f.parameters.toList.map fun p => (p.key,{text := p.key,kind := publicSupply p.input}))) (·.links)
+    (argumentLinks f) (·.links)
   let early? := passed?.bind (·.dispatch?)
   -- Assembly words can shadow inputs. Keep caller choices but use each
   -- clause's own spelling until its guards have resolved those local words.
@@ -1635,8 +1671,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let branches := symbolic && (passed?.isSome ||
     f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static"))
   let selectors := scopedSelectors rowsOf b local_ identity outer? defs
-  let inputs : Thunk Keys := Thunk.mk fun _ => f.parameters.foldl (init := {}) fun env p =>
-    if p.input.captured then env else env.insert p.key p.key
+  let inputs : Thunk Keys := Thunk.mk fun _ => syntaxKeys f
   let columns := statementScopes f local_ selectors
   let selected : Scopes := if symbolic then {} else selectors.get
   let headerRows := Thunk.mk fun _ =>
@@ -1667,7 +1702,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       scope.signature? (some a.site) {name with text := a.text}⟩
   let defaults := {roles.enter with groups := scope.reader,issuer? := some (issuer none)}
   let mut regions : Array Region := #[{inputs := local_,env := {defaults,arithmetic := f.arithmetic}}]
-  let mut callerRows : Std.HashMap (Nat × String) CatalogReads := {}
+  let mut callerRows : ExpressionRows := {}
   let mut iterations := false
   let mut unread := []
   let mut stop := 0
@@ -1792,14 +1827,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             r.expansions.insertIdx! pos row}
         return reads?.elim calls fun names => ⟨j,names,if nested then some row else none⟩ :: calls
       if let some call := caller? then
-        let read := callerReads f b local_ links inputs loops procedural
+        let read := expressionReads f b local_ links inputs loops procedural
         let mut item : CatalogReads := {}
         if procedural && !loops.isEmpty then
-          let key := (selectors.get.sites[j]!,call.readTerms)
-          if let some cached := callerRows[key]? then item := cached
-          else
-            item := read key.2
-            callerRows := callerRows.insert key item
+          let term := readTerms call.source (some call.operands)
+          let (value,next) := (readOnce selectors.get.sites[j]! term read).run callerRows
+          callerRows := next
+          item := value
         else item := read call.source
         unless item.layouts.isEmpty do modify fun r => {r with layouts := item.layouts ++ r.layouts}
         let row := item.report call.row b.display
