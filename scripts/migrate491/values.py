@@ -207,6 +207,7 @@ class Function:
         self.destination = destination
         self.name = decl["name"]["text"]
         self.worker = module.workers.get(self.name)
+        self.calls = {k: label for k, (label, _) in self.worker.callees.items()} if self.worker else {}
         self.binders = [t["text"] for t in decl.get("type_parameters", ())]
         self.checked = module.functions.get(self.name, {})
         self.expressions = {site(e): e["type"] for e in self.checked.get("expressions", ())}
@@ -300,8 +301,7 @@ class Function:
         for pos, mode in enumerate(self.modes(e)):
             if mode in ("edit", "take"):
                 args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
-        if self.worker and key in self.worker.callees:
-            name, _ = self.worker.callees[key]
+        name = self.calls.get(key, name)
         if name in {"min", "max", "clz", "ctz", "sext", "sar", "mulhi", "sqrt", "fma", "static", "maskof", "nameof"}:
             name = f"`{name}`"
         return f"{name}({', '.join(args)}){suffix}"
@@ -566,6 +566,14 @@ class Function:
         if parent:
             del self.views[parent]
 
+    def direct_return(self, calls):
+        """Render a single returned expression with the selected callees."""
+        entry = Function(self.module, self.decl, self.destination)
+        entry.calls = calls
+        entry.statements(1, self.decl["body"]["statements"])
+        result, = entry.lines
+        return result.removeprefix("  return ")
+
     def statements(self, depth, body):
         incoming = self.duties.live
         for position, s in enumerate(body):
@@ -700,7 +708,7 @@ class Function:
             case "statements":
                 self.statements(1, d["body"]["statements"])
                 if self.worker:
-                    return self.worker.render(header, list(declared or in_types), self.lines[1:])
+                    return self.worker.render(header, list(declared or in_types), self.lines[1:], self.direct_return)
             case _:
                 raise Review(f"bind {self.name} to its checked implementation")
         return "\n".join(self.lines)

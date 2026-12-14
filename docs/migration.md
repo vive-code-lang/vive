@@ -747,9 +747,11 @@ refuse. Exercise failing inputs on the target your application uses.
 A slot caller could handle a numeric refusal even when the value entry
 trapped. In [this example](../tests/migration/checked_slots.vive491),
 `next(4)` traps in Reference. The slot call `try invoke next(4, high)`
-refuses, so `main` continues. Migration shares the body with a private
-`[checked]` function and routes nested calls through their checked
-entries. Conversions check domain bounds and preserve signed word bits.
+refuses, so `main` continues. Migration adds a private `[checked]`
+entry and routes its nested calls through their checked entries.
+A single return becomes an expression on each entry. Longer bodies
+share a fragment. Conversions check domain bounds and preserve signed
+word bits.
 
 A delegated provider can carry a negative integer in a word slot.
 The [provider example](../tests/migration/permit.vive491) sends −1 as

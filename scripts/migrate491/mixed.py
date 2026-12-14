@@ -144,23 +144,27 @@ def bind(package, files):
 
 @dataclass
 class Worker:
-    """Use one body and select the matching entries of nested value calls."""
+    """Select matching nested calls for the trapping and refusing entries."""
     name: str
     fragment: str
     callees: dict[str, tuple[str, str]]
 
-    def render(self, header, labels, body):
+    def render(self, header, labels, body, direct_return):
+        checked = "fn " + self.name + " [checked](" + header.partition("(")[2]
+        targets = {k: name for k, (_, name) in self.callees.items()}
+        if len(body) == 1 and body[0].startswith("  return "):
+            return f"{header} => {direct_return({})}\n{checked} => {direct_return(targets)}"
+
         params = ["place " + n for n in labels]
         params.extend("syntax " + n for n, _ in self.callees.values())
         fragment = f"fragment {self.fragment}({', '.join(params)})"
-        checked = "fn " + self.name + " [checked](" + header.partition("(")[2]
 
         def expand(calls):
             args = ", ".join([*labels, *calls]) if calls else ".."
             return f"  expand {self.fragment}({args})"
 
         return "\n".join([fragment, *body, header, expand(list(self.callees)),
-                          checked, expand([n for _, n in self.callees.values()])])
+                          checked, expand(list(targets.values()))])
 
 
 def _frame_target(src, tokens, op, target, frame):
