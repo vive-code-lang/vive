@@ -11,7 +11,7 @@ def Request.measured := ({sum := word r.stop.toUInt64} : Vars).slots r r.live
 include h in
 private theorem Writes.start :
     run p r.policy q r.mem (fuel+2) 0 (entrySlots q (r.args r.live)) =
-      run p r.policy q r.mem fuel (if r.stop < 2^64 then 2 else 52) r.measured := by
+      run p r.policy q r.mem fuel (if r.stop < 2^64 then 2 else 45) r.measured := by
   let s := ({} : Vars).slots r r.live
   have sum : r.stop.toUInt64 = r.first + r.count := by simp [Request.stop,Request.start,Request.width]
   have add : runOp r.policy s r.mem (.bin .add 5 (.reg 1) (.reg 2)) = .ok ⟨true,r.measured,r.mem⟩ := by
@@ -22,7 +22,7 @@ private theorem Writes.start :
       addition_fits r.first.toNat_lt r.count.toNat_lt
   have guard : runOp r.policy r.measured r.mem (.cmp .le (.reg 1) (.reg 5)) =
       .ok ⟨decide (r.stop < 2^64),r.measured,r.mem⟩ := by rw [←ok]; rfl
-  have vacant : r.args r.live ++ Array.replicate 27 none = s := by
+  have vacant : r.args r.live ++ Array.replicate 25 none = s := by
     apply Array.toList_inj.mp
     rw [Array.toList_append,Array.toList_replicate]
     rfl
@@ -46,8 +46,8 @@ private theorem Writes.measure :
   exact (step (h.body.site 2) end_).trans ((step (h.body.site 3) bytes).trans (step (h.body.site 4) size))
 
 include h in
-theorem Writes.executes : r.spec.runs p q (42+15*r.spec.units) := by
-  have init := h.start r (fuel:=15*r.spec.units+40)
+theorem Writes.executes : r.spec.runs p q (37+15*r.spec.units) := by
+  have init := h.start r (fuel:=15*r.spec.units+35)
   by_cases safe : r.stop < 2^64
   · rw [if_pos safe] at init
     have tail := h.choose r {stride := word h.stride} safe
@@ -58,10 +58,10 @@ theorem Writes.executes : r.spec.runs p q (42+15*r.spec.units) := by
       have := r.fit
       omega
     simp only [Adapter.Call.runs,Request.spec,no,Bool.false_eq_true,↓reduceIte] at init ⊢
-    exact ⟨r.measured,init.trans (ret (h.body.site 52)),r.publicSlots _⟩
+    exact ⟨r.measured,init.trans (ret (h.body.site 45)),r.publicSlots _⟩
 
 def read? [DecidableEq Instr] (w : Bool) (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation (Request.spec (w:=w)) p q) := do
   let h ← Writes.read? p q w
-  return ⟨⟨42,15⟩,h.executes⟩
+  return ⟨⟨37,15⟩,h.executes⟩
 end Vive.Core.Reference.Library.BufferRepeat.Overwrite

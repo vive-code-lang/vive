@@ -48,10 +48,8 @@ namespace vector
   pub fn extend_to<T>(vec, stop, value:T)
     guard stop <= vec.capacity
     while vec.len < stop
-      item := value
-      if !try buffer.put(vec, item)
-        drop item
-        fail
+      using on fail item := value
+      buffer.put(vec, item)?
 
 # Reserve once and fill the missing suffix with copies of the seed.
 pub fragment EnsureLength syntax dst stop:word syntax seed=0 local vec
@@ -86,9 +84,7 @@ namespace vector
     # A byte loop can lower to memset. For wider values a short typed
     # loop avoids copy setup and supplies the pattern for a long fill.
     size := max(1, sizeof<T>()?)
-    direct := word(size == 1 || count <= 2048 / size)
-    let cursor:word
-    cursor = if direct != 0 then stop else at +% max(1, 256 / size)
+    cursor := if size == 1 || count <= 2048 / size then stop else at +% max(1, 256 / size)
     if stop > vec.len
       prepare_write(edit vec, at stop)?
     if cursor > vec.len
@@ -96,7 +92,6 @@ namespace vector
     else
       for i in at..cursor
         vec[i] = value
-    if direct != 0 return
     # Double the initialized pattern, then reuse the same small prefix
     # so a large fill needn't read the whole destination back from memory.
     span := max(1, 16384 / size)

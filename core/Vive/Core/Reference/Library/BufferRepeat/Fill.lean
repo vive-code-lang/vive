@@ -10,10 +10,10 @@ open Machine
 variable {xs : Array Value} {n : UInt64} {v : Value} {cap : Nat}
 
 def code (wordCopy : Bool) : List Instr :=
-  [.step (.capacity 3 0) 1 1,.step (.cmp .le (.reg 1) (.reg 3)) 2 7,
-   .step (.len 4 0) 3 3,.step (.cmp .lt (.reg 4) (.reg 1)) 4 9,
-   .step (seedOp wordCopy 5) 5 5,.step (.put 0 5) 8 6,
-   .step (.drop 5) 7 7,.ret false,.jump 2,.ret true]
+  [.step (.capacity 3 0) 1 1,.step (.cmp .le (.reg 1) (.reg 3)) 2 9,
+   .step (.len 4 0) 3 3,.step (.cmp .lt (.reg 4) (.reg 1)) 4 7,
+   .step (seedOp wordCopy 5) 5 5,.step (.put 0 5) 6 8,
+   .jump 2,.ret true,.step (.drop 5) 9 9,.ret false]
 
 abbrev Worker (q : CheckedProc) (wordCopy : Bool) := Body q (code wordCopy) 3
 def worker? [DecidableEq Instr] (wordCopy : Bool) (q : CheckedProc) : Option (PLift (Worker q wordCopy)) :=
@@ -29,7 +29,7 @@ private def measured (cap : Nat) (xs : Array Value) (n : UInt64) (v : Value) :=
 
 private theorem enter (c : Worker q wordCopy) (fit : cap < 2^64) :
     run p policy q m (fuel+2) 0 (entrySlots q (args cap xs n v)) =
-      run p policy q m fuel (if n.toNat ≤ cap then 2 else 7) (measured cap xs n v) := by
+      run p policy q m fuel (if n.toNat ≤ cap then 2 else 9) (measured cap xs n v) := by
   let first := #[some (Value.buffer cap xs),word n,some v,none,none,none]
   let next := measured cap xs n v
   have capacity : runOp policy first m (.capacity 3 0) = .ok ⟨true,next,m⟩ := rfl
@@ -61,7 +61,7 @@ private theorem advance (c : Worker q wordCopy) (seed : Seed wordCopy v) (h : xs
     rfl
   have size : runOp policy u m (.len 4 0) = .ok ⟨true,slots cap (xs.push v) n v,m⟩ := rfl
   exact (step (c.site 3) cmp).trans ((step (c.site 4) dup_).trans
-    ((step (c.site 5) put).trans ((jump (c.site 8)).trans (step (c.site 2) size))))
+    ((step (c.site 5) put).trans ((jump (c.site 6)).trans (step (c.site 2) size))))
 
 private theorem loop (c : Worker q wordCopy) (seed : Seed wordCopy v) (eq : k = n.toNat-xs.size)
     (fit : xs.size < 2^64) (room : n.toNat ≤ cap) :
@@ -74,7 +74,7 @@ private theorem loop (c : Worker q wordCopy) (seed : Seed wordCopy v) (eq : k = 
     have no : decide (xs.size.toUInt64 < n) = false := by
       simp [UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' fit,show ¬xs.size < n.toNat by omega]
     have cmp : runOp policy s m (.cmp .lt (.reg 4) (.reg 1)) = .ok ⟨false,s,m⟩ := by rw [←no]; rfl
-    exact ⟨s,(step (c.site 3) cmp).trans (ret (c.site 9)),rfl⟩
+    exact ⟨s,(step (c.site 3) cmp).trans (ret (c.site 7)),rfl⟩
   | succ k ih =>
     have rest := ih (xs := xs.push v) (by simp; omega) (by have := n.toNat_lt; simp; omega)
     rw [List.replicate_succ,←List.push_append_toArray]
@@ -123,8 +123,8 @@ def read? [DecidableEq Instr] (wordCopy : Bool) (p : Checked) (q : CheckedProc) 
       have start := enter (fuel:=1) (p:=p) (policy:=r.policy) (m:=r.mem)
         (n:=r.stop) (xs:=r.live) (v:=r.value) worker.down r.fit
       rw [if_neg large] at start
-      have done : Returns p r.policy 1 ⟨q,7,measured r.cap r.live r.stop r.value⟩
-          r.mem false (args r.cap r.live r.stop r.value) r.mem := ⟨_,ret (worker.down.site 7),rfl⟩
+      have done : Returns p r.policy 1 ⟨q,9,measured r.cap r.live r.stop r.value⟩
+          r.mem false (args r.cap r.live r.stop r.value) r.mem := ⟨_,ret (worker.down.site 9),rfl⟩
       exact (done.before start).extend (show 3 ≤ 5 by decide)⟩
 
 end Vive.Core.Reference.Library.BufferRepeat.Fill

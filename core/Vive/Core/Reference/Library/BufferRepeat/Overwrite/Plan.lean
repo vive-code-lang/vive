@@ -24,10 +24,6 @@ def layout (r : Request w) (stride : UInt64) : Plan :=
   let size := unit stride
   let direct := decide (size = 1 ∨ r.count ≤ 2048 / size)
   ⟨size,direct,if direct then r.width else (unit (256 / size)).toNat⟩
-def flag (plan : Plan) : UInt64 := if plan.direct then 1 else 0
-theorem zero_flag (a : Plan) : (a.flag == 0) = !a.direct := by
-  cases tag : a.direct <;> simp [flag,tag]
-
 def span (plan : Plan) := (unit (16384 / plan.size)).toNat
 theorem bounds (r : Request w) (stride : UInt64) :
     let a := layout r stride
@@ -64,7 +60,7 @@ theorem test (ok : r.ok) (hi : i ≤ r.width) (hj : j ≤ r.width) :
 def work (a : Plan) (v : Vars) (k : Nat) : Vars :=
   {v with
     past := word r.stop.toUInt64,sum := word r.stop.toUInt64,
-    size := word a.size,flag := word a.flag,cursor := word (r.dest k)}
+    size := word a.size,cursor := word (r.dest k)}
 def slots (a : Plan) (v : Vars) (k : Nat) (xs : Array Value) := (r.work a v k).slots r xs
 def header (a : Plan) (v : Vars) (k : Nat) :=
   r.slots a {v with span := word a.span.toUInt64} k (r.pattern k)

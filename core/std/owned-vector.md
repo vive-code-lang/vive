@@ -398,8 +398,8 @@ and reuses it as the source of bulk copies. The [vector fill benchmark](../../be
 measures this on initialized storage and on the reserved tail.
 The [fill model](../Vive/Core/Reference/Library/BufferRepeat/Overwrite/Model.lean)
 covers both paths, including repeated copies from the filled prefix.
-The selected Reference bound is $42+15n$ for $n$ elements filled,
-zero on refusal.
+The selected worker takes at most $37+15n$ Reference steps for $n$
+elements filled. A refusal writes nothing and takes at most 37 steps.
 
 ## Follow one record through both exits
 

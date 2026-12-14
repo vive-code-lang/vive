@@ -8,7 +8,7 @@ local notation "plan" => Plan.layout r h.stride
 local notation "len" => Plan.initial plan
 
 private theorem Writes.extendSeed (v : Vars) (good : r.ok) (grow : r.trimmed) :
-    Returns p r.policy (12*r.width+12) ⟨q,23,r.slots plan v len (r.pattern 0)⟩ r.after true (r.args r.result) r.after := by
+    Returns p r.policy (12*r.width+11) ⟨q,18,r.slots plan v len (r.pattern 0)⟩ r.after true (r.args r.result) r.after := by
   let i := len
   let n := r.dest i
   let xs := r.pattern 0
@@ -25,10 +25,10 @@ private theorem Writes.extendSeed (v : Vars) (good : r.ok) (grow : r.trimmed) :
   rw [amount,put] at extended
   let s := r.slots plan v i xs
   let t := r.slots plan v i ys
-  have site : q.code[23]? = some (.step (.call h.extend.name [] [0,12,3] []) 24 52) := h.body.site 23
-  have pass : ([0,12,3].map fun j => s[j]!).toArray = Fill.args r.cap xs n r.value := rfl
-  have restore : restoreArgs s [0,12,3] (Fill.args r.cap ys n r.value) = t := rfl
-  have tail := (h.finish r v good).before (jump (h.body.site 24))
+  have site : q.code[18]? = some (.step (.call h.extend.name [] [0,8,3] []) 19 45) := h.body.site 18
+  have pass : ([0,8,3].map fun j => s[j]!).toArray = Fill.args r.cap xs n r.value := rfl
+  have restore : restoreArgs s [0,8,3] (Fill.args r.cap ys n r.value) = t := rfl
+  have tail := (h.finish r v good).before (jump (h.body.site 19))
   have done := h.extend.call site pass extended (Nat.le_refl 3) restore tail
   exact done.extend (by omega)
 
@@ -54,35 +54,35 @@ private theorem Writes.atEnd (good : r.ok) :
     rw [decide_eq_false (show ¬(r.pattern 0).size < r.start+len by omega),decide_eq_false grow]
 
 theorem Writes.seeded (v : Vars) (good : r.ok) :
-    Returns p r.policy (12*r.width+14) ⟨q,21,r.slots plan v len (r.pattern 0)⟩ r.after true (r.args r.result) r.after := by
+    Returns p r.policy (12*r.width+13) ⟨q,16,r.slots plan v len (r.pattern 0)⟩ r.after true (r.args r.result) r.after := by
   let u := {v with current := word (r.pattern 0).size.toUInt64}
   let s := r.slots plan v len (r.pattern 0)
   let t := r.slots plan u len (r.pattern 0)
-  have size : runOp r.policy s r.after (.len 17 0) = .ok ⟨true,t,r.after⟩ := rfl
-  have cmp : runOp r.policy t r.after (.cmp .lt (.reg 17) (.reg 12)) =
+  have size : runOp r.policy s r.after (.len 15 0) = .ok ⟨true,t,r.after⟩ := rfl
+  have cmp : runOp r.policy t r.after (.cmp .lt (.reg 15) (.reg 8)) =
       .ok ⟨decide r.trimmed,t,r.after⟩ := by rw [←h.atEnd r good]; rfl
   by_cases more : r.trimmed
   · rw [decide_eq_true more] at cmp
-    exact ((h.extendSeed r u good more).before (step (h.body.site 22) cmp)).before (step (h.body.site 21) size)
+    exact ((h.extendSeed r u good more).before (step (h.body.site 17) cmp)).before (step (h.body.site 16) size)
   · rw [decide_eq_false more] at cmp
-    exact (((h.inside r u good more).before (step (h.body.site 22) cmp)).before (step (h.body.site 21) size)).extend (by omega)
+    exact (((h.inside r u good more).before (step (h.body.site 17) cmp)).before (step (h.body.site 16) size)).extend (by omega)
 
 open Collection.Dense.Batch
 
 private theorem Writes.trim (v : Vars) (safe : r.stop < 2^64) (grow : r.trimmed) :
-    Returns p r.policy (15*r.spec.units+25) ⟨q,20,r.slots plan v len r.live⟩ r.mem
+    Returns p r.policy (15*r.spec.units+24) ⟨q,15,r.slots plan v len r.live⟩ r.mem
       r.spec.ok r.spec.out r.spec.final := by
   let work := fun xs => r.slots plan v len xs
   let s := work r.live
   let prep := r.prepare
-  have site : q.code[20]? = some (.step (.call h.prepare.name [] [0,1,4] []) 21 52) := h.body.site 20
+  have site : q.code[15]? = some (.step (.call h.prepare.name [] [0,1,4] []) 16 45) := h.body.site 15
   have pass : ([0,1,4].map fun i => s[i]!).toArray = prep.args r.live := rfl
   have restore (xs) : restoreArgs s [0,1,4] (prep.args xs) = work xs := rfl
   have cut := h.prepare.cert.executes r.prepare
   simp only [Adapter.Call.runs,Prepare.Request.spec,Prepare.Request.units,r.prepared safe] at cut
   cases tag : r.ok <;> simp only [Request.spec,tag,Bool.false_eq_true,↓reduceIte] at cut ⊢
-  · have stop : Returns p r.policy 1 ⟨q,52,s⟩ r.mem false (r.args r.live) r.mem :=
-      ⟨s,ret (h.body.site 52),r.publicSlots _⟩
+  · have stop : Returns p r.policy 1 ⟨q,45,s⟩ r.mem false (r.args r.live) r.mem :=
+      ⟨s,ret (h.body.site 45),r.publicSlots _⟩
     have done := h.prepare.call site pass cut (Nat.le_refl 3) (restore r.live) stop
     exact done.extend (by omega)
   · have first : r.pattern 0 = prep.prefix_ := by rw [r.zero,if_pos grow]
@@ -93,24 +93,24 @@ private theorem Writes.trim (v : Vars) (safe : r.stop < 2^64) (grow : r.trimmed)
     have done := h.prepare.call site pass cut (Nat.le_refl 3) (restore prep.prefix_) rest
     refine done.extend ?_
     have size : r.live.size < r.start+r.width := grow
-    change 10+3*(r.live.size-r.start)+1+(12*r.width+14) ≤ 15*r.width+25
+    change 10+3*(r.live.size-r.start)+1+(12*r.width+13) ≤ 15*r.width+24
     omega
 
 theorem Writes.storage (v : Vars) (safe : r.stop < 2^64) :
-    Returns p r.policy (15*r.spec.units+27) ⟨q,18,r.slots plan v len r.live⟩ r.mem
+    Returns p r.policy (15*r.spec.units+26) ⟨q,13,r.slots plan v len r.live⟩ r.mem
       r.spec.ok r.spec.out r.spec.final := by
   let next := {v with length := word r.live.size.toUInt64}
   let s := r.slots plan v len r.live
   let t := r.slots plan next len r.live
   have fits : r.live.size < 2^64 := Nat.lt_of_le_of_lt r.valid r.fit
-  have size : runOp r.policy s r.mem (.len 16 0) = .ok ⟨true,t,r.mem⟩ := rfl
-  have cmp : runOp r.policy t r.mem (.cmp .lt (.reg 16) (.reg 5)) =
+  have size : runOp r.policy s r.mem (.len 14 0) = .ok ⟨true,t,r.mem⟩ := rfl
+  have cmp : runOp r.policy t r.mem (.cmp .lt (.reg 14) (.reg 5)) =
       .ok ⟨decide r.trimmed,t,r.mem⟩ := by
     unfold Request.trimmed
     rw [←cmp_lt fits safe]; rfl
   by_cases grow : r.trimmed
   · rw [decide_eq_true grow] at cmp
-    exact ((h.trim r next safe grow).before (step (h.body.site 19) cmp)).before (step (h.body.site 18) size)
+    exact ((h.trim r next safe grow).before (step (h.body.site 14) cmp)).before (step (h.body.site 13) size)
   · rw [decide_eq_false grow] at cmp
     have good : r.ok := by
       apply decide_eq_true
@@ -122,5 +122,5 @@ theorem Writes.storage (v : Vars) (safe : r.stop < 2^64) :
     have tail := h.seeded r next good
     rw [initial,after] at tail
     simp only [Request.spec,good,↓reduceIte,after]
-    exact ((tail.before (step (h.body.site 19) cmp)).before (step (h.body.site 18) size)).extend (by omega)
+    exact ((tail.before (step (h.body.site 14) cmp)).before (step (h.body.site 13) size)).extend (by omega)
 end Vive.Core.Reference.Library.BufferRepeat.Overwrite
