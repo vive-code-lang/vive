@@ -16,34 +16,37 @@ def operand (vars : Vars) : Scalar.Expr → Option Arg
   | .load (.outer p) => do return .reg (← vars.id? p)
   | _ => none
 
-private def length (vars : Vars) (src : Nat) (data : Path) : Tokens → Option (Length × Tokens)
-  | .symbol "(" :: .name "size_t" :: .symbol ")" :: ts => do
-    let (i,n,rest) ← field vars ts
+def word (vars : Vars) : Read Arg := do
+  liftM (operand vars (← Scalar.Parser.expression {}))
+
+private def length (vars : Vars) (src : Nat) (data : Path) : Read Length := do
+  if ← Read.accept "(size_t)" then
+    let (i,n) ← field vars
     guard (i == src)
-    return (.counted n,rest)
-  | .name "sizeof" :: .symbol "(" :: ts => do
-    let (i,path,.symbol ")" :: .symbol "/" :: .name "sizeof" :: .symbol "(" :: ts) ← field vars ts | none
-    let (j,elt,.symbol "[" :: .number 0 :: .symbol "]" :: .symbol ")" :: rest) ← field vars ts | none
-    guard (i == src && j == src && path == data && elt == data)
-    return (.array,rest)
-  | _ => none
+    return .counted n
+  Read.equal (Read.after "sizeof(" (field vars)) (src,data)
+  Read.equal (Read.after ")/sizeof(" (field vars)) (src,data)
+  Read.skip "[0])"
+  return .array
 
-private def span (vars : Vars) (text : Bool) (ts : Tokens) : Option (Expr × Tokens) := do
-  let (src,data,.symbol "," :: ts) ← field vars ts | none
-  let (n,.symbol "}" :: rest) ← length vars src data ts | none
-  return (.field src (.span text data n),rest)
+private def span (vars : Vars) (text : Bool) : Read Expr := do
+  let (src,data) ← field vars
+  let n ← Read.after "," (length vars src data)
+  Read.skip "}"
+  return .field src (.span text data n)
 
-def part (vs : Vars) (member : String) (ts : Tokens) : Option (Nat × Tokens) := do
-  let (.field p name,rest) ← place ts | none
+def part (vs : Vars) (member : String) : Read Nat := do
+  let .field p name ← place | failure
   guard (name == member)
-  return (← vs.id? p,rest)
+  liftM (vs.id? p)
 
-private def indexed (vars : Vars) (ptr : Bool) (ts : Tokens) : Option (Expr × Tokens) := do
-  let (ty,.symbol "*" :: .symbol ")" :: ts) ← recordType ts | none
+private def indexed (vars : Vars) (ptr : Bool) : Read Expr := do
+  let ty ← recordType
   guard (ptr || ty == "vv_bytes")
-  let (v,.symbol ")" :: .symbol "[" :: ts) ← part vars "data" ts | none
-  let (index,.symbol "]" :: ts) ← Scalar.Parser.expression {} ts | none
-  return (.item v (if ptr then .record ty else .text) (← operand vars index),ts)
+  let v ← Read.after "*)" (part vars "data")
+  let index ← Read.after ")[" (word vars)
+  Read.skip "]"
+  return .item v (if ptr then .record ty else .text) index
 
 private def direct (ty : CType) (path : Path) : Option Projection :=
   match ty with
@@ -81,24 +84,22 @@ def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
     return .different a b
   | term => return .numeric term
 
-private def scalarExpression (vars : Vars) (ty : CType) (ts : Tokens) : Option (Expr × Tokens) := do
-  let (e,ts) ← Scalar.Parser.expression {} ts
-  return (← ordinary vars ty e,ts)
+private def scalarExpression (vars : Vars) (ty : CType) : Read Expr := do
+  liftM (ordinary vars ty (← Scalar.Parser.expression {}))
 
-def expression (vars : Vars) (ty : CType) : Tokens → Option (Expr × Tokens)
+def expression (vars : Vars) (ty : CType) : Read Expr
   | .symbol "(" :: .name "vv_slice" :: .symbol ")" :: .symbol "{" :: ts => span vars false ts
   | .symbol "(" :: .name "vv_bytes" :: .symbol ")" :: .symbol "{" :: .symbol "(" ::
       .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: ts => span vars true ts
   | .symbol "&" :: .symbol "(" :: .symbol "(" :: .name "const" :: ts => indexed vars true ts
   | .symbol "(" :: .symbol "(" :: .name "const" :: ts => indexed vars false ts
   | .symbol "&" :: ts => do
-    let (src,fields,ts) ← field vars ts
+    let ((src,fields),ts) ← field vars ts
     return (.field src (.address fields),ts)
   | ts => scalarExpression vars ty ts
 
 def assign (vars : Vars) (ts : Tokens) : Option (Nat × Expr × String × Tokens) := do
-  let (p,.symbol "=" :: ts) ← place ts | none
-  let dst ← vars.id? p
+  let (dst,.symbol "=" :: ts) ← slot vars ts | none
   let (e,.symbol ";" :: ts) ← expression vars (← vars.type? dst) ts | none
   let (next,ts) ← Scalar.Parser.jump ts
   return (dst,e,next,ts)

@@ -9,11 +9,10 @@ open Mapped.Body (Vars)
 open Scalar (Tokens Expr)
 open Scalar.Parser (jump)
 
-abbrev Parse := Scalar.TokenReader
+open Read
 
-def slot (vs : Vars) : Parse Nat := fun ts => do
-  let (p,ts) ← Mapped.Body.Parser.place ts
-  return (← vs.id? p,ts)
+abbrev Parse := Read
+abbrev slot := Mapped.Body.Parser.slot
 
 def pointer (vs : Vars) : Parse Nat
   | .symbol "&" :: ts => slot vs ts
@@ -31,89 +30,61 @@ def flag : Parse Bool
 
 def expression : Parse Expr := Scalar.Parser.expression {}
 
-private def toClose (k : Prefix) : Parse Prefix
-  | .symbol ")" :: .symbol ";" :: ts => some (k,ts)
-  | _ => none
-
-private def transferOwner (vs : Vars) : Parse Prefix := fun ts => do
-  let (i,.symbol "=" :: ts) ← slot vs ts | none
+private def transferOwner (vs : Vars) : Parse Prefix := do
+  let i ← slot vs
   guard (vs.type? i == some .owner)
-  let (j,.symbol ";" :: ts) ← slot vs ts | none
+  let j ← after "=" (slot vs)
   guard (vs.type? j == some .owner)
-  return (.transfer i j,ts)
+  skip ";"
+  return .transfer i j
+
+private def callEffect (vs : Vars) : String → Parse Prefix
+  | "vv_owner_drop" => Prefix.drop <$> pointer vs
+  | "vv_rt_swap_banks" => do return .swap (← bank) (← after "," bank)
+  | "vv_rt_save" => do return .save (← bank) (← after "," expression)
+  | "vv_rt_forget_saved" => Prefix.erase <$> bank
+  | "vive_channel_close" => Prefix.close <$> flag
+  | "vive_read_published" => pure .readPublication
+  | "vive_txn_finish" => Prefix.commit <$> flag
+  | _ => failure
 
 def effect (vs : Vars) : Parse Prefix
-  | .name "vv_owner_drop" :: .symbol "(" :: ts => do
-    let (src,ts) ← pointer vs ts
-    toClose (.drop src) ts
-  | .name "vv_rt_swap_banks" :: .symbol "(" :: ts => do
-    let (i,.symbol "," :: ts) ← bank ts | none
-    let (j,ts) ← bank ts
-    toClose (.swap i j) ts
-  | .name "vv_rt_save" :: .symbol "(" :: ts => do
-    let (i,.symbol "," :: ts) ← bank ts | none
-    let (x,ts) ← expression ts
-    toClose (.save i x) ts
-  | .name "vv_rt_forget_saved" :: .symbol "(" :: ts => do
-    let (i,ts) ← bank ts
-    toClose (.erase i) ts
-  | .name "vive_channel_close" :: .symbol "(" :: ts => do
-    let (tx,ts) ← flag ts
-    toClose (.close tx) ts
-  | .name "vive_read_published" :: .symbol "(" :: ts => toClose .readPublication ts
-  | .name "vive_txn_finish" :: .symbol "(" :: ts => do
-    let (done,ts) ← flag ts
-    toClose (.commit done) ts
+  | .name fn :: .symbol "(" :: ts => (callEffect vs fn <* skip ");") ts
   | ts => transferOwner vs ts
 
-private def empty : String → Option Request
-  | "vive_channel_peer_closed" => some .closed
-  | "vive_acquire_publication" => some .acquire
-  | "vive_txn_poll" => some .poll
-  | "vive_txn_submit" => some .submit
-  | "vive_txn_reconcile" => some .reconcile
-  | "vive_txn_abandon" => some .abandon
-  | _ => none
-
-private def argument (vs : Vars) (func : String) (ts : Tokens) : Option (Request × Tokens) := do
-  if let some k := empty func then return (k,ts)
-  match func with
-  | "vive_channel_send" =>
-    let (wait,.symbol "," :: ts) ← flag ts | none
-    let (v,ts) ← expression ts
-    return (.send wait v,ts)
-  | "vive_channel_recv" =>
-    let (wait,.symbol "," :: ts) ← flag ts | none
-    if let .name "NULL" :: ts := ts then return (.receive wait none,ts)
-    let (i,ts) ← pointer vs ts
-    return (.receive wait (some i),ts)
-  | "vv_rt_restore" =>
-    let (i,.symbol "," :: ts) ← bank ts | none
-    let (j,ts) ← pointer vs ts
-    return (.restore i j,ts)
-  | "vive_channel_matches" =>
-    let (v,ts) ← expression ts
-    return (.last v,ts)
-  | "vive_publish" =>
-    let .symbol txt :: ts := ts | none
+private def argument (vs : Vars) : String → Parse Request
+  | "vive_channel_peer_closed" => pure .closed
+  | "vive_acquire_publication" => pure .acquire
+  | "vive_txn_poll" => pure .poll
+  | "vive_txn_submit" => pure .submit
+  | "vive_txn_reconcile" => pure .reconcile
+  | "vive_txn_abandon" => pure .abandon
+  | "vive_channel_send" => do return .send (← flag) (← after "," expression)
+  | "vive_channel_recv" => do
+    let wait ← flag
+    skip ","
+    if ← accept "NULL" then return .receive wait none
+    return .receive wait (some (← pointer vs))
+  | "vv_rt_restore" => do return .restore (← bank) (← after "," (pointer vs))
+  | "vive_channel_matches" => Request.last <$> expression
+  | "vive_publish" => do
+    let .symbol txt ← next | failure
     guard (txt.startsWith "\"")
-    return (.publish (← ((txt.drop 1).dropRight 1).toNat?),ts)
-  | _ => none
+    let some k := ((txt.drop 1).dropRight 1).toNat? | failure
+    return .publish k
+  | _ => failure
 
 def request (vs : Vars) : Parse Request
   | .name "vv_rt_branch" :: ts => some (.branch,ts)
-  | .name fn :: .symbol "(" :: ts => do
-    let (k,.symbol ")" :: tail) ← argument vs fn ts | none
-    return (k,tail)
+  | .name fn :: .symbol "(" :: ts => (argument vs fn <* skip ")") ts
   | _ => none
 
-def predicate (vs : Vars) : Parse Last
-  | .name "if" :: .symbol "(" :: ts => do
-    let (neg,ts) := match ts with | .symbol "!" :: tail => (true,tail) | _ => (false,ts)
-    let (op,.symbol ")" :: ts) ← request vs ts | none
-    let (yes,ts) ← jump ts
-    let (no,ts) ← jump ts
-    return (if neg then .test op no yes else .test op yes no,ts)
-  | _ => none
+def predicate (vs : Vars) : Parse Last := do
+  skip "if ("
+  let neg ← accept "!"
+  let op ← request vs
+  let yes ← target ")"
+  let no ← jump
+  return if neg then .test op no yes else .test op yes no
 
 end Vive.C.Service.Body.Parser

@@ -51,6 +51,11 @@ def number : Read Nat := do
   let .number n ← next | failure
   return n
 
+def wordConstant : Read Nat
+  | .name "UINT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts =>
+    if i < 2^64 then some (i,ts) else none
+  | _ => none
+
 def named : Read String := do
   let .name s ← next | failure
   return s

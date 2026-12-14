@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Expressions
+import Vive.C.Reader
 import Vive.C.Scalar.Function
 import Vive.C.Mapped.Worker.Syntax
 import Vive.C.Mapped.Worker.Typedefs
@@ -51,9 +51,10 @@ private def signature (types : Products) : Tokens → Option (String × Vars × 
 def declarations (types : Products) : Scalar.Parser.Declarations Variable :=
   ⟨signature types,Scalar.Parser.localDeclsWith (localVar types),Variable.name⟩
 
-def place (ts : Tokens) : Option (Scalar.Place × Tokens) := do
-  let (.outer p,rest) ← Scalar.Parser.object {} ts | none
-  return (p,rest)
+abbrev place := Read.object
+
+def slot (vs : Vars) : Read Nat := do
+  liftM (vs.id? (← place))
 
 /-- Split an application member lvalue at the record pointer.
 The root can itself be a dereferenced worker parameter. -/
@@ -64,9 +65,7 @@ def path (vars : Vars) : Scalar.Place → Option (Nat × Path)
     return (i,fields ++ [name])
   | _ => none
 
-def field (vars : Vars) (ts : Tokens) : Option (Nat × Path × Tokens) := do
-  let (p,rest) ← place ts
-  let (i,fields) ← path vars p
-  return (i,fields,rest)
+def field (vars : Vars) : Read (Nat × Path) := do
+  liftM (path vars (← place))
 
 end Vive.C.Mapped.Body.Parser

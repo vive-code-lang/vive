@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Ranges
+import Vive.C.Reader
 import Vive.C.Views.Public.Guards
 
 /-! Read address and extent expressions in the actual C function.
@@ -24,17 +25,19 @@ def place : Tokens → Option (Place × Tokens)
     some (.object root,ts)
   | _ => none
 
-private def stride (ts : Tokens) : Option (Place × Tokens) := do
-  let .name "sizeof" :: .symbol "(" :: ts := ts | none
-  let (data,.symbol "[" :: .number 0 :: .symbol "]" :: .symbol ")" :: rest) ← place ts | none
-  return (data,rest)
+private def stride : Read Place := Read.after "sizeof(" place <* Read.skip "[0])"
 
-private def counted (ts : Tokens) : Option (Area × Tokens) := do
-  let (d,.symbol "," :: .symbol "(" :: .name "size_t" :: .symbol ")" :: ts) ← place ts | none
-  let (n,.symbol "*" :: ts) ← place ts | none
-  let (elt,rest) ← stride ts
-  guard (d == elt)
-  return (.buffer (.counted d n),rest)
+private def counted : Read Area := do
+  let data ← place
+  let n ← Read.after ", (size_t)" place
+  Read.equal (Read.after "*" stride) data
+  return .buffer (.counted data n)
+
+private def object : Read Area := do
+  let p ← place
+  Read.equal (Read.after ", sizeof(" place) p
+  Read.skip ")"
+  return .object p
 
 def area (tokens : Tokens) : Option (Area × Tokens) :=
   match tokens with
@@ -45,27 +48,23 @@ def area (tokens : Tokens) : Option (Area × Tokens) :=
     guard (ptr == obj)
     return (.buffer (.parameter ptr count),ts)
   | .name ptr :: .symbol "," :: .name count :: ts => some (.bytes ptr count,ts)
-  | .symbol "&" :: ts => do
-    let (p,.symbol "," :: .name "sizeof" :: .symbol "(" :: ts) ← place ts | none
-    let (obj,.symbol ")" :: rest) ← place ts | none
-    guard (p == obj)
-    return (.object p,rest)
+  | .symbol "&" :: ts => object ts
   | _ => counted tokens
 
-def limit : Tokens → Option (Limit × Tokens)
+private def capacity : Read Limit := do
+  let n ← place
+  Read.equal (Read.after "!= 0 && !(" place) n
+  Read.equal (Read.after "> 0)) || (uintmax_t)" place) n
+  let data ← Read.after "> SIZE_MAX /" stride
+  return .capacity (.counted data n)
+
+def limit : Read Limit
   | .symbol "!" :: .name "vv_byte_range_valid" :: .symbol "(" :: ts => do
     let (.object ⟨name,[]⟩,.symbol ")" :: rest) ← area ts | none
     return (.root name,rest)
   | .name count :: .symbol ">" :: .name "SIZE_MAX" :: .symbol "/" :: .name "sizeof" :: .symbol "*" :: .name p :: ts =>
     some (.capacity (.parameter p count),ts)
-  | .symbol "(" :: ts => do
-    let (a,.symbol "!=" :: .number 0 :: .symbol "&&" :: .symbol "!" :: .symbol "(" :: ts) ← place ts | none
-    let (b,.symbol ">" :: .number 0 :: .symbol ")" :: .symbol ")" :: .symbol "||" ::
-      .symbol "(" :: .name "uintmax_t" :: .symbol ")" :: ts) ← place ts | none
-    let (n,.symbol ">" :: .name "SIZE_MAX" :: .symbol "/" :: ts) ← place ts | none
-    guard (a == n && b == n)
-    let (data,rest) ← stride ts
-    return (.capacity (.counted data n),rest)
+  | .symbol "(" :: ts => capacity ts
   | _ => none
 
 def resolve (scope : Footprints) (ts : Tokens) : Option (Views.Region × Tokens) := do
