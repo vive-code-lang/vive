@@ -51,8 +51,7 @@ private def writtenInputs? (groups : Source.InputGroups) (c : Callable)
   return front.map Prod.snd ++ middle.toList ++ tail.map Prod.snd
 
 private inductive ResultInput where
-  | storage | lexical | unrelated
-  deriving BEq
+  | storage | lexical (params : List String) (decl : String) | unrelated
 
 private def appliedParameter (params : List String) (spelling : String) :=
   let ty := unanchored spelling
@@ -71,7 +70,9 @@ private def Callables.resultInputs? (s : Callables) (groups : Source.InputGroups
   let role := fun (f : Source.Formal) =>
     if f.type == out.type || (f.type.bind (s.formalType? c)).any
         (fun t => (Core.TypeGrowth.variables t).any fun (p,_) => params.contains p) then ResultInput.storage
-    else if f.type.any (appliedParameter params) then .lexical else .unrelated
+    else match f.type with
+      | some t => if appliedParameter params t then .lexical params t else .unrelated
+      | none => .unrelated
   if !args.any rangeArgument then
     return if slots.all (·.type == out.type) then [] else slots.map role
   let written ← writtenInputs? groups c args
@@ -91,10 +92,96 @@ private def Evidence.join : Evidence → Evidence → Evidence
 section
 variable {m : Type → Type} [Monad m]
 
-/-- An applied type can carry an argument absent from the storage.
-    A computed input needs the ordinary producer query to decide. -/
-private def OperandContext.erasedInput (h : OperandContext m) (role : ResultInput) (e : Expr) :=
-  Evidence.digits false ((role matches .lexical) && (h.declared e).all fun ty => (unanchored ty).back == '>')
+/-- Preserve the written referent. An alias may contain type
+    arguments that determine a subsequent specialization. -/
+private def OperandContext.scalarLoan? (h : OperandContext m) (ty : String) : Option String := do
+  guard (!h.shapes.isScalar ty)
+  if let some s := h.shapes.lookup? (Text.before ty '<') then
+    guard (s.layout matches .reference _ | .atom (.var _))
+  let ("ref",[value]) ← (h.shapes.application (unanchored ty)).toOption | none
+  guard (h.shapes.isScalar value)
+  return value
+
+/-- A matching application supplies arguments that storage may omit.
+    Open the aggregate before giving up on an unmatched constructor. -/
+private def Callables.writtenArguments (s : Callables) (params : List String) (decl actual : String) :
+    Except String Core.TypeBindings.Env := do
+  let ty := unanchored decl
+  let f ← Core.parseTy params ty
+  let a ← Core.parseTy s.parameters (unanchored actual)
+  let collect := fun (formal supplied : Core.Ty) =>
+    (Core.TypeBindings.collect [] formal.referent supplied.referent).toOption.getD []
+  let known := collect f a
+  if params.all (fun p => (known.lookup p).isSome) then return known
+  let some aliases := s.aliasScope | return known
+  let scope ← aliases.get
+  let some (f,a) := aliases.inputs? scope (← scope.resolve params ty) f a | return known
+  return known ++ collect f a
+
+private def Callables.readsScalar (s : Callables) (c : Callable) (f : Source.Formal) :=
+  (c.mode f matches .read | .value) &&
+    (f.type.bind (s.formalType? c)).any (fun ty => ty.isScalar || (ty matches .var _))
+
+/-- Query only written type evidence for an input that carries no
+    parameter in storage. Reuse the ordinary signature matcher when
+    a forwarding or extracting function returns an open shape. -/
+private def OperandContext.aliasInput? (h : OperandContext m) : Expr → m (Option String)
+  | .binary {text := ":", ..} _ x | .unary {text := "..", ..} x | .propagate _ x => h.aliasInput? x
+  | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
+    let some a ← h.aliasInput? x | return none
+    let some b ← h.aliasInput? y | return none
+    let a := (h.scalarLoan? a).getD a
+    let b := (h.scalarLoan? b).getD b
+    return if a == b then some a else none
+  | .call {text := "[]", ..} ⟨args⟩ => do
+    for x in args.attach do
+      let some raw ← h.aliasInput? x.val | continue
+      let .ok item := Core.parseTy h.calls.parameters ((h.scalarLoan? raw).getD raw) | continue
+      return some (h.calls.spelling (.array args.length item))
+    return none
+  | .call t ⟨args⟩ => do
+    let .ok (some c) := h.calls.lookup (← h.target t) | return none
+    let [out] := c.successResults | return none
+    let some ty := out.type | return none
+    let ty := unanchored ty
+    if c.typeParams.isEmpty || (h.calls.formalType? c ty).all
+        (fun f => (Core.TypeGrowth.variables f).isEmpty) then return some ty
+    let slots : List (Source.Formal × {e // e ∈ args}) ←
+      if args.any rangeArgument then do
+        let some positions := writtenInputs? h.groups c args | return none
+        let indexed := args.attach.toArray
+        pure <| (c.inputs.zip positions).filterMap fun (f,i) => do
+          let n ← i
+          return (f, ← indexed[n]?)
+      else pure (c.inputs.zip args.attach)
+    let mut provided := #[]
+    for (f,x) in slots do
+      unless f.type.any (needsTypeArgument c.typeParams) do continue
+      let label := fun (name : Token) => {name with text := inputLabel (inputLabels c.frame.logical) f.name}
+      let ty ← match x.val with
+        | .name n => pure (h.declared (.name (if n.text == ".." then label n else n)))
+        | .field b n => pure (h.declared (.field b (if n.text == ".." then label n else n)))
+        | _ => h.aliasInput? x.val
+      let some actual := ty | continue
+      let actual := if h.calls.readsScalar c f then (h.scalarLoan? actual).getD actual else actual
+      provided := provided.push (f,actual)
+    let .ok instance_ := h.calls.inferStorage c provided | return none
+    return instance_.successResults.head?.bind (·.type)
+  | e => pure (h.declared e)
+decreasing_by
+  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem x.property; simp_wf; omega
+
+private def Callables.hasArguments (s : Callables) (ty : String) :=
+  ty.back == '>' || s.aliasScope.any (·.projected.get.contains ty)
+
+private def OperandContext.erasedInput (h : OperandContext m) (params : List String)
+    (decl : String) (e : Expr) : m Evidence := do
+  let some raw ← h.aliasInput? e | return .digits false true
+  let raw := unanchored raw
+  unless h.calls.hasArguments raw do return .digits false false
+  let .ok known := h.calls.writtenArguments params decl ((h.scalarLoan? raw).getD raw) | return .digits false true
+  if params.all (fun p => (known.lookup p).isSome) then return .typed
+  return .digits false true
 
 private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
   | .binary {text := ":", ..} (.name _) x => h.evidence x
@@ -129,7 +216,10 @@ private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
     for x in args.attach do
       let role := peers.headD .storage
       peers := peers.tail
-      let next ← if role == .storage then h.evidence x.val else pure (h.erasedInput role x.val)
+      let next ← match role with
+        | .storage => h.evidence x.val
+        | .lexical params decl => h.erasedInput params decl x.val
+        | .unrelated => pure (.digits false false)
       k := k.join next
       if k matches .typed then return k
     return k
@@ -273,16 +363,6 @@ def OperandContext.selection? (h : OperandContext m)
   if op == "^" && h.shapes.boolean x && h.shapes.boolean y then return "bool"
   return h.shapes.operandType a b x y (commonArithmetic op)
 
-/-- Preserve the written referent. An alias may contain type
-    arguments that determine a subsequent specialization. -/
-private def OperandContext.scalarLoan? (h : OperandContext m) (ty : String) : Option String := do
-  guard (!h.shapes.isScalar ty)
-  if let some s := h.shapes.lookup? (Text.before ty '<') then
-    guard (s.layout matches .reference _ | .atom (.var _))
-  let ("ref",[value]) ← (h.shapes.application (unanchored ty)).toOption | none
-  guard (h.shapes.isScalar value)
-  return value
-
 /-- A bare name supplies its scalar value. For a reference result,
     Core checks the lenders at the call site. A callee's parameter
     names cannot name lenders in the local declaration. -/
@@ -415,10 +495,6 @@ private def OperandContext.lendsResult {m : Type → Type} [Monad m] (h : Operan
     return (out.type.bind (h.calls.formalType? c) matches some (.ref _))
   | _ => pure false
 
-private def Callables.readsScalar (s : Callables) (c : Callable) (f : Source.Formal) :=
-  (c.mode f matches .read | .value) &&
-    (f.type.bind (s.formalType? c)).any (fun ty => ty.isScalar || (ty matches .var _))
-
 /-- Inspect a producer when a shared result can supply the input or
     when the formal's scalar representation erases type arguments. -/
 private def OperandHints.scalarInput? {m : Type → Type} [Monad m] (h : OperandHints m α)
@@ -464,7 +540,7 @@ private def OperandHints.peerTypes {m : Type → Type} [Monad m]
 /-- An alias can carry arguments that later field and element
     projections use even when its representation omits them. -/
 private def Callables.writtenValue? (s : Callables) (ty : String) (t : Core.Ty) : Option Core.Ty := do
-  guard (!s.aliases.isEmpty && ty.back == '>' && (t.isScalar || (t matches .array .. | .named .. | .var _)))
+  guard (!s.aliases.isEmpty && s.hasArguments ty && (t.isScalar || (t matches .array .. | .named .. | .var _)))
   (Core.parseTy s.parameters ty).toOption
 
 /-- A known place or computed value supplies the type of the other
@@ -504,10 +580,26 @@ private def NamedConstructor.bindField (c : NamedConstructor) (calls : Callables
     (types : FieldTypes) (formal : Core.Ty) (ty : String) : Except String FieldTypes := do
   let actual ← scope.resolve calls.parameters (unanchored ty)
   let storage ← Core.Check.inferCallBinding c.spelling types.storage formal actual
-  if let .var p := formal then
-    if let some written := calls.writtenValue? ty actual then
-      if (types.written.lookup p).isNone then return ⟨storage,(p,written) :: types.written⟩
-  return {types with storage}
+  let selected := {types with storage}
+  unless formal.anyTerm (fun | .var p => (types.written.lookup p).isNone | _ => false) do return selected
+  let some raw := calls.writtenValue? ty actual | return selected
+  if let .var p := formal then return ⟨storage,(p,raw) :: types.written⟩
+  let some aliases := calls.aliasScope | return selected
+  let some (f,a) := aliases.inputs? scope formal formal raw | return selected
+  let mut written := types.written
+  for (p,t) in (Core.TypeBindings.collect [] f a).toOption.getD [] do
+    if (written.lookup p).isSome then continue
+    let some chosen := storage.lookup p | continue
+    if t != chosen && (scope.resolve calls.parameters (calls.spelling t)).toOption == some chosen then
+      written := (p,t) :: written
+  return ⟨storage,written⟩
+
+private def NamedConstructor.matchField (c : NamedConstructor) (calls : Callables) (scope : Core.TypeScope)
+    (types : FieldTypes) (decl ty : String) : Except String FieldTypes := do
+  let mut found := types
+  for (p,t) in ← calls.writtenArguments c.shape.parameters decl ty do
+    if (found.storage.lookup p).isNone then found ← c.bindField calls scope found (.var p) (calls.spelling t)
+  return found
 
 /-- Infer integer fields as for a generic call. Other parameters first
     match declared places structurally, then computed fields. -/
@@ -520,9 +612,12 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
   let inputs := fields.zip values
   let resolve := fun (f : String) => scope.resolve c.shape.parameters (unanchored f)
   let scalar := h.valuePeers
+  let lexical := fields.any (fun p => p.2.back == '>') &&
+    calls.aliasScope.any (fun aliases => !aliases.erasing.get.isEmpty)
   let mut integers : FieldTypes := {}
   if inputs matches _ :: _ :: _ then
     for (param,peers) in barePeers c.shape.parameters inputs (fun pair => some pair.1.2) (fun f => (resolve f).toOption) do
+      if lexical && peers.all (fun x => (literalSign? (h.term x.2)).isSome) then continue
       if let some t ← scalar.integerRow? param peers Prod.snd then
         integers ← liftM <| bind integers (.var param) t
   let mut bindings := integers
@@ -536,14 +631,24 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
     if let some ty := source.declared (h.term value) then
       bindings ← liftM <| bind bindings formal ty
     else p ← h.addPeer p value (formal,value)
-  -- Keep checking peers of equal priority against one another.
-  -- Later groups can fill only the parameters still missing.
-  for peers in p.groups do
-    let known := bindings.storage
+  -- Match each group against the parameters open at the start of that group.
+  let bindGroup := fun (initial : FieldTypes) (peers : Array (Core.Ty × α)) => do
+    let mut row := initial
     for (formal,value) in peers do
-      if (Core.TypeGrowth.variables formal).any (fun (p,_) => (known.lookup p).isNone) then
+      if (Core.TypeGrowth.variables formal).any (fun (p,_) => (initial.storage.lookup p).isNone) then
         let source := if formal matches .var _ then scalar else h
-        bindings ← liftM <| bind bindings formal (← source.ordinary value)
+        row ← liftM <| bind row formal (← source.ordinary value)
+    return row
+  bindings ← bindGroup bindings p.typed
+  -- Written fields can supply omitted parameters before literal defaults.
+  if lexical then
+    for ((_,f),x) in inputs do
+      let missing := c.shape.parameters.filter fun p => (bindings.storage.lookup p).isNone
+      if missing.isEmpty then break
+      if appliedParameter missing f then
+        let ty ← (scalar.declared (h.term x)).elim (scalar.ordinary x) pure
+        bindings ← liftM <| c.matchField calls scope bindings f ty
+  for peers in [p.floats,p.signed,p.literals] do bindings ← bindGroup bindings peers
   liftM <| c.shape.parameters.mapM (m := Except String) fun p => do
     let some t := bindings.written.lookup p <|> bindings.storage.lookup p
       | throw s!"cannot infer '{p}' for '{c.spelling}'. Declare the result type or supply type arguments"

@@ -372,7 +372,9 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
     let scope ← s.aliasScope
     let src := scope.parent s.typeScope raw
     let item ← match src.referent with | .view _ t => some t | src => src.sliceElement?
-    guard (item.anyTerm fun t => t matches .named _ (_ :: _))
+    guard (item.anyTerm fun
+      | .named n args => !args.isEmpty || scope.projected.get.contains n
+      | _ => false)
     if let .view w _ := ty then some (.view w item) else some (.slice item)
   return (op,s.spelling (written.getD ty))
 

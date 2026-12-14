@@ -65,7 +65,8 @@ def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes :=
   if s.aliases.isEmpty || (shapes.indirect.isSome && shapes.direct.isEmpty) then shapes else
     let projected := (s.aliasScope.map (·.projected.get)).getD {}
     s.typeScope.foldAliases (fun out name (params,ty) =>
-      (shapes.preparedAlias? params (projected.getD name ty)).elim out (out.insert name)) shapes
+      let body := if AliasScope.projects ty then (projected[name]?).elim ty AliasProjection.body else ty
+      (shapes.preparedAlias? params body).elim out (out.insert name)) shapes
 
 /-- A collection or its element can use a forward alias. The type
     scope resolves the alias. Field visibility comes from this file. -/

@@ -278,6 +278,27 @@ pub fn caller(bits:word, flag:bool) -> sum flipped before:word
         assert observe(fn, 0x80000000, False) == (0x3f000000, 1, 0x80000000)
         self.check_framed()
 
+    def test_returned_type_arguments_fix_integer_and_float_precision(self):
+        fn = self.export("""type Mark<I> = u8
+record Box<T> item:T derive copy forget
+fn unwrap<T>(x:Box<T>):T => x.item
+fn id<T>(x:T):T => x
+fn choose<T>(flag:bool, a b:T):T => if flag then a else b
+fn produce<I>(v:I):Mark<I> => 0
+fn pick<I>(tag:Mark<I>, y:I):I => y
+fn sum<F:float>(a b:F):F => a + b
+pub fn caller(n:u8) -> total signed bits:word
+  neg:Mark<i64> := n
+  w := pick(produce(word(n))?, 255)? +% n
+  s := pick(choose(n == 0, id(x:neg)?, neg)?, -128)? -% i8(1)
+  box := Box(produce(f32(1))?)?
+  f := sum(1.0, pick(unwrap(box)?, 16777216.0)?)?
+  return w, if s == -129 then 1 else 0, f.bits
+""", [c.c_uint8])
+        assert observe(fn, 0) == (255, 1, 0x4B800000)
+        assert observe(fn, 255) == (510, 1, 0x4B800000)
+        self.check_framed("sourceProgram")
+
     def test_a_reborrow_keeps_the_referents_type_arguments(self):
         fn = self.export("""type Mark<I> = u8
 type Held<I> = &Mark<I>

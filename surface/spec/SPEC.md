@@ -1239,15 +1239,28 @@ Given `type Mark<U> = u8` and `type Same<U> = U`,
 matching `Pair<Mark<I>,Same<J>>` against `Pair<Mark<u8>,u16>`
 infers `I = u8` and `J = u16`, even though `Mark` omits `U`.
 
-When either side names an aggregate or loan through an alias, open
-the outer constructor and match its written arguments before using
-the fully expanded storage. With `type Held<I> = &Mark<I>`, an
+At each corresponding field, element or loan, match written
+applications before using the fully expanded storage. Follow
+transparent aliases to the nearest application they share. For
+`type Tag<P,Q> = Mark<P>`, `type Flip<A,B> = Tag<B,A>` and
+`type Byte = Flip<u8,u16>`, matching `Byte` with `Tag<P,Q>` supplies
+`P = u16` and `Q = u8`. Matching `Byte` with `Mark<P>` supplies
+only `P = u16`. With `type Held<I> = &Mark<I>`, an
 `&T` input can infer `T = Mark<u8>` from a `Held<u8>`.
 Returning that loan preserves the referent's arguments. A shared
 or editable window supplies its parent's element arguments before
 the result destination can constrain a literal input. Two different
 scalar aliases with identical storage supply no matching arguments
 on that basis alone.
+
+An inferred constructor uses typed field storage first. Match
+remaining parameters in field declaration order, then apply numeric
+literal defaults. Retain a matched spelling that resolves to the
+selected storage, including inside a structured field. A type argument
+supplied by a matching input fixes the result even if that type is
+also the literal default. This rule applies to computed inputs,
+including generic calls that forward such a value or extract it
+from a named aggregate.
 
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1)?)` returns 0.

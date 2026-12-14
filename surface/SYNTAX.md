@@ -1087,6 +1087,23 @@ With `type Row<I> = Box<Mark<I>>`, passing a `Row<u8>` to a
 same element argument. A function that lends a shared reference
 onward keeps the arguments in its referent.
 
+These matches follow explicit aliases inside nested fields and
+elements. For example, `type Byte = Mark<u8>` supplies `u8` even
+in a `Box<Byte>`. A separate `type Other<I> = u8` supplies no
+argument for `Mark<I>`.
+
+A record constructor can infer a parameter from a matching field.
+Given `record Tagged<I> tag:Mark<I> value:I derive copy forget`,
+`Tagged(tag, 255)?` with `tag:Mark<u8>` constructs a `Tagged<u8>`.
+With `n:u16`, `Tagged(tag, n)?` constructs a `Tagged<u16>` because
+the typed value fixes the field's storage. Use `Tagged<word>` to
+select a wider type explicitly.
+
+With `wide:Mark<word>`, `pick(wide, 255)? +% u8(1)` returns 256.
+The type argument fixes `word` even though 255 on its own defaults
+to the same type. A computed input can likewise fix a signed
+width or floating-point precision.
+
 Add `?` to check integer fields against their declared ranges.
 
 ```vive

@@ -306,6 +306,54 @@ pub fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("Pair(7,", "Pair(i8(7),"))
         self.assert_rejected([VIVE, "check", bad], "matches both 'i8' and 'u16'")
 
+    def test_nested_aliases_keep_the_closest_matching_application(self):
+        fn = self.export("""type Mark<P> = u8
+type Tag<P,Q> = Mark<P>
+type Flip<Q,P> = Tag<P,Q>
+type Byte = Flip<u8,u16>
+type Other<P,Q> = u8
+type Row = Byte[1]
+record Box<T> item:T derive copy forget
+record Inner<I> box:Box<I> derive copy forget
+type Line<P,Q> = Box<Tag<P,Q>[1]>
+fn step<P:integer,Q:integer>(x:Tag<P,Q>, a:P, b:Q):word
+  return word(a +% 1) +% word(b +% 1) +% x
+fn nested<P:integer,Q:integer>(r:Box<Line<P,Q>>, a:P, b:Q):word
+  return step(r.item.item[0], a, b)?
+fn at<P:integer,Q:integer>(xs:Tag<P,Q>[], a:P, b:Q):word => step(xs[0], a, b)?
+pub fn caller(n:u8) -> items boxed other:word
+  xs:Row := [n]
+  row := Inner(Box(xs)?)?
+  deep := Box(row.box)?
+  different:Other<u16,u8> := n
+  return at(xs[..], 65535, 255)?, nested(deep, 65535, 255)?, step(different, 65535, 255)?
+""", [c.c_uint8])
+        for n in (7, 255):
+            assert observe(fn, n) == (n, n, 65536 + 256 + n)
+        self.check_framed("sourceProgram")
+
+    def test_field_storage_precedes_matching_arguments_and_literals(self):
+        fn = self.export("""type Tag<I> = bool
+record Cell<I> tag other:Tag<I> derive copy forget
+record Box<T> item:T derive copy forget
+type Boxed<I> = Box<Tag<I>>
+record Row<I> box:Box<Tag<I>> value:I derive copy forget
+fn id<T>(x:T):T => x
+fn step<I:integer>(x:Tag<I>, y:I):I => if x then y +% 1 else y
+pub fn caller(flag:bool, n:u16) -> marked narrow wide:word
+  tag:Tag<u8> := flag
+  other:Tag<u16> := false
+  x := &tag
+  cell := Cell(id(x)?, other)?
+  box:Boxed<u8> := Box(tag)
+  row := Row(id(box)?, 255)?
+  next := Row(box, n)?
+  return step(cell.tag, 255)?, row.value +% 1, next.value +% 1
+""", [c.c_bool, c.c_uint16])
+        assert observe(fn, True, 255) == (0, 0, 256)
+        assert observe(fn, False, 65535) == (255, 0, 0)
+        self.check_framed("sourceProgram")
+
     def test_aggregate_arguments_fix_the_width_before_a_wider_destination(self):
         fn = self.export("""type Mark<I> = u8
 type Items<I> = Mark<I>[2]
