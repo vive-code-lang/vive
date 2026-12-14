@@ -24,9 +24,11 @@ private theorem accumulates (ds : List Proc) (t : Signatures) (unique : (ds.map 
 
 theorem signatures_eq (ds : List Proc) (unique : (ds.map Proc.name).Nodup) (n : String) :
     (signatures ds)[n]? = (findDecl? ds Proc.name n).map (fun d => signature d) := by
-  change (ds.foldl insert {})[n]? = _
-  rw [accumulates ds {} unique n,findDecl?_eq]
-  cases ds.find? (fun d => d.name == n) <;> simp [Option.orElse]
+  let empty : Signatures := if ds.isEmpty then {} else .emptyWithCapacity ds.length
+  change (ds.foldl insert empty)[n]? = _
+  rw [accumulates ds empty unique n,findDecl?_eq]
+  have no : empty[n]? = none := by unfold empty; split <;> simp
+  cases ds.find? (fun d => d.name == n) <;> simp [Option.orElse,no]
 
 private theorem boundary_signature (d : Proc) : signature (Admission.callBoundary d) = signature d := by
   apply Array.toList_inj.mp
