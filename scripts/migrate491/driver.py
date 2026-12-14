@@ -74,7 +74,8 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     files = files | signatures.parameter_groups(files)
     for path, selection in manifests.items():
         src = Source(path, path.read_bytes().decode())
-        packages.manifest(src, sorted(selection.modules), files, selection.dependencies, selection.relocated)
+        packages.manifest(src, sorted(selection.modules), files, selection.dependencies,
+                          selection.relocated, features=selection.package["features"])
         files[path] = src
     return files, {path: src.apply() for path, src in files.items()}
 

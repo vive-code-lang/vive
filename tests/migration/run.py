@@ -201,6 +201,31 @@ def packages(work, draft, vive):
     assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
 
 
+def feature_exports(work, draft, vive):
+    """The dependency exports its worker only when wide is selected."""
+    dep, app = work / "math", work / "calc"
+    dep.mkdir()
+    app.mkdir()
+    (dep / "vive.toml").write_text('[package]\nname="math"\nversion="1"\n'
+                                   '[features]\nwide={sources="extra"}\n')
+    (dep / "lib.vive").write_text("pub fn base():word => 0\n")
+    (dep / "extra.vive").write_text("import worker.vive\n")
+    worker = dep / "worker.vive"
+    worker.write_text("private fn same<T:key>(field:T):T => field\n"
+                      "pub fn plus(n:word):word => same<word>(n)? + 3\n")
+    (app / "vive.toml").write_text('[package]\nname="calc"\nversion="1"\nsources=[]\n'
+                                   '[features.eval]\nsources=["main.vive"]\n'
+                                   '[dependencies]\nmath={path="../math",features=["wide"]}\n')
+    (app / "main.vive").write_text("pub fn main():word => plus(5)?\n")
+    files, candidate = propose([app], draft, ["eval"])
+    candidate[worker] = candidate[worker].replace("field:T):T", "field:word):word")
+    check_project(vive, app, files, candidate, ["eval"])
+    assert any("same no longer uses its type parameter" in issue for issue in files[worker].issues)
+    assert main(["--write", str(app), "--feature", "eval"], draft=draft, vive=vive) == 0
+    assert run(vive, "run", app, "--feature", "eval", "--entry", "main")["result"] == 8
+    assert "plus" not in {s["name"] for s in run(vive, "signature", dep)["signatures"]}
+
+
 def linked_package(app, draft, vive):
     """The entry module supplies a family argument and two types used locally."""
     app.mkdir()
@@ -1056,6 +1081,7 @@ def check(draft, vive):
         packages(Path(tmp), draft, vive)
         selected_package(Path(tmp), draft, vive)
         linked_package(Path(tmp) / "linked_types", draft, vive)
+        feature_exports(Path(tmp), draft, vive)
         catalog_package(Path(tmp) / "mixed_ports", draft, vive)
         selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")
         projected_task(Path(tmp), draft, vive)

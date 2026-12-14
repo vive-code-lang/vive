@@ -85,8 +85,28 @@ def _standard(section, std, inline, additions, relocated):
     yield at + start, at + stop, json.dumps(std["modules"], ensure_ascii=False)
 
 
-def public_siblings(manifest, roots, units, files):
+def _feature_sources(src, name, before, paths):
+    """Locate the feature's list even in a dotted key or an inline table."""
+    replacement = json.dumps(paths, ensure_ascii=False)
+    for key in re.finditer(r"""(sources|'sources'|"sources")[ \t]*=""", src.text):
+        at = key.start()
+        try:
+            _, (lo, hi) = _field(src.text[at:], key[1], before)
+            lo, hi = at + lo, at + hi
+            edited = tomllib.loads(src.text[:lo] + replacement + src.text[hi:])
+        except ValueError:
+            continue
+        # Different features may start with exactly the same list.
+        if edited["features"][name]["sources"] == paths:
+            src.replace(lo, hi, replacement)
+            return
+    src.review(0, f"cannot locate sources for feature {name!r}")
+
+
+def public_siblings(manifest, roots, units, files, features):
     """The draft exposed public types, frames, input groups and layouts through file imports."""
+    if not files:
+        return [], {}
     # Listing a named module's sibling in that module would rename the
     # sibling's draft exports. Only explicitly listed files had a prefix.
     named = [file for unit in units for key in ("core", "surface", "sources", "interface")
@@ -105,9 +125,6 @@ def public_siblings(manifest, roots, units, files):
                            if not public or row["kind"] == "publish")
         return visited
 
-    implicit = {path for path in reachable(roots + named, False) - reachable(roots, True)
-                if not files[path].module_prefix}
-
     def exposed(src):
         file = str(src.path)
         body = src.bindings
@@ -118,7 +135,17 @@ def public_siblings(manifest, roots, units, files):
                 or any(name in own and (site.rpartition(":")[0] if isinstance(site, str) else site[0]) == file
                        for name, site in body["syntax"].items()))
 
-    return sorted(path.relative_to(manifest.parent).as_posix() for path in implicit if exposed(files[path]))
+    def exports(paths):
+        return sorted(path.relative_to(manifest.parent).as_posix() for path in paths
+                      if not files[path].module_prefix and exposed(files[path]))
+
+    common = reachable(roots + named, False)
+    optional = {}
+    for name, sources in features.items():
+        extra = exports(reachable(sources, False) - reachable(sources, True) - common)
+        if extra:
+            optional[name] = sources + extra
+    return exports(common - reachable(roots, True)), optional
 
 
 def _catalog_roots(manifest, paths, files):
@@ -160,7 +187,7 @@ def _catalog_roots(manifest, paths, files):
     return paths
 
 
-def manifest(src, additions=(), files=None, dependencies=(), relocated=()):
+def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, features=()):
     """Rewrite only affected fields. Other manifest edits can use the same spans."""
     data = tomllib.loads(src.text)
     units = iter(data.get("module", []))
@@ -179,7 +206,10 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=()):
             templates = _files(table.get("templates", []))
             default = [] if templates or data.get("module") else ["lib.vive"]
             roots = _files(table.get("sources", default)) + templates
-            extra = public_siblings(src.path, roots, data.get("module", []), files) if files else []
+            selected = {key: _files(data["features"][key].get("sources", [])) for key in features}
+            extra, optional = public_siblings(src.path, roots, data.get("module", []), files, selected)
+            for feature, sources in optional.items():
+                _feature_sources(src, feature, data["features"][feature]["sources"], sources)
             paths = list(dict.fromkeys(roots + extra))
             if files:
                 paths = _catalog_roots(src.path, paths, files)
