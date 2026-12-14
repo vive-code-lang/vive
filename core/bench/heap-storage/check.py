@@ -80,19 +80,25 @@ def expected(case, deny, reference=False):
 
 
 def refusals(tmp):
-    lib='std.binary_heap (BinaryHeap, heap_as_slice, heap_clear, heap_reserve)'
-    body='pub proc bad(q:BinaryHeap<word>) ok = err =\n  locals v:ref<BinaryHeap<word>> s:slice<word> n:word\n  ref.local v q\n  call heap_as_slice<word> v s else fail\n'
-    use='  slice.len n s\n  drop s\n  fault'
-    cases=[
-        (body+'  drop v\n'+use, "'v' has a live read span or reference"),
-        (body+'  set n 9\n  call heap_reserve<word> q n else fail\n'+use, "'q' has a live read span or reference"),
-        (body+'  call heap_clear<word> q else fail\n'+use, "'q' has a live read span or reference"),
-        ('resource Held data:owner\npub proc bad(q:BinaryHeap<Held>) ok = err =\n  call heap_clear<Held> q else fail\n  return ok', "disposer"),
+    module = "import std.heap_storage (BinaryHeap, heap_as_slice, heap_clear, heap_reserve)\n"
+    view = """pub fn bad(edit q:BinaryHeap<word>) -> count:word
+  v := &q
+  using s := heap_as_slice(v)?
+"""
+    cases = [
+        (view + "  drop v\n  return s.len\n", "'v' has a live read span or reference"),
+        (view + "  heap_reserve(edit q, 9)?\n  return s.len\n", "'q' has a live read span or reference"),
+        (view + "  heap_clear(edit q)?\n  return s.len\n", "'q' has a live read span or reference"),
+        ("""resource Held data:owner
+pub fn bad(edit q:BinaryHeap<Held>)
+  heap_clear(edit q)?
+""", "disposer"),
     ]
-    for text,reason in cases:
-        path=tmp/"bad.vive";path.write_text(f'import {lib}\n'+text+'\nfail:\n  fault\nend\n')
-        result=sp.run([BIN/"vive","check",path],text=True,capture_output=True)
-        assert result.returncode==1 and reason in result.stderr,(reason,result.stderr)
+    for text, reason in cases:
+        path = tmp / "bad.vive"
+        path.write_text(module + text)
+        p = sp.run([BIN / "vive", "check", path], text=True, capture_output=True)
+        assert p.returncode == 1 and reason in p.stderr, (reason, p.stderr)
     return len(cases)
 
 

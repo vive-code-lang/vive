@@ -68,6 +68,16 @@ Each pair gives driver-first and kernel-first link order. Keys increase during c
 
 ## Shared heap iterators
 
+The [wrong-view client](iterator-owner.vive) opens a position over one
+shared heap and tries to advance it with another. The checker, Reference
+reader and native exporter all reject the substitution. From `core/`, check the
+typed readers against Rust and inspect the diagnostics with
+
+```sh
+CC=gcc RUSTC="$(rustup which --toolchain 1.88.0 rustc)" \
+  python3 bench/heap-storage/check_iterator.py "$PWD" NEW_PRODUCTS
+```
+
 `heap_iter` yields references in the backing vector’s current order. A clone shares the original heap and has an independent position. Each iterator reports its exact remaining length after moving from either end. A returned item stays usable after both positions close. [Retained heap resident](../../spec/examples/shared-heap-resident.vive)
 
 On source `08bf8fe4` and compiler `50c0fc9e`, 2,100 ordinary Rust comparisons and 1,230 denied allocation histories ran with the same two-word owning payloads. Both native builds matched, including every selected value, remaining count and released payload. All 62 sampled Reference runs agreed. No allocation occurred during opening, iteration or cloning. Rust also checked each yielded pointer against its own heap slice. The checker, Reference and native export rejected using an iterator with another heap.

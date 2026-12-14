@@ -1,13 +1,5 @@
-import std.binary_heap (BinaryHeap, HeapIter, heap_iter, heap_iter_next)
+import std.binary_heap (BinaryHeap, heap_iter, heap_iter_next)
 
-pub proc wrong in first:ref<BinaryHeap<owner>> other:ref<BinaryHeap<owner>> ok = err =
-  locals iter:HeapIter<owner>@first item:ref<owner>
-  call heap_iter<owner> first iter ?
-  call heap_iter_next<owner> other iter item else held
-  drop item
-  drop iter
-  return ok
-held:
-  drop iter
-  return err
-end
+pub fn wrong(first other:&BinaryHeap<owner>)
+  using it := heap_iter(first)?
+  item := heap_iter_next(other, edit it)?

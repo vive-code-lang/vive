@@ -76,22 +76,27 @@ def main():
         assert [int(x) for x in stock]==[expected(*c,-1)[1] for c in ordinary]
         counts,refs=probe.check(HERE/'jobs.vive','heap_edit_run',[(*case,-1) for case in ordinary]+failures,
                                 expected,args.sanitize,out)
-        source='std.binary_heap (BinaryHeap, HeapPeekMut, HeapRootEdit, heap_peek_mut, heap_peek_mut_edit, heap_peek_mut_get)'
-        get = ('pub proc bad(guard:HeapPeekMut<word>) ok - err -\n'
-               '  locals v:ref<HeapPeekMut<word>> item:ref<word> edit:HeapRootEdit<word> x:word\n'
-               '  ref.local v guard\n  call heap_peek_mut_get<word> v item else empty\n')
-        edit = ('  call heap_peek_mut_edit<word> guard edit x else lost\n'
-                '  drop item\n  fault\nlost:\n  fault\nempty:\n  fault\nend')
-        for name,body,why in (
-            ('drop','pub proc bad(edit:HeapPeekMut<word>) ok - err -\n  drop edit\n  return ok\nend','no implicit disposer'),
-            ('drop_open','pub proc bad(edit:HeapRootEdit<word>) ok - err -\n  drop edit\n  return ok\nend','no implicit disposer'),
-            ('drop_view',get+'  drop v\n'+edit,'live read span or reference'),
-            ('edit_held',get+edit,'live read span or reference'),
-            ('alias','pub proc bad(heap:BinaryHeap<word>) ok - err -\n  locals v:ref<BinaryHeap<word>> edit:HeapPeekMut<word>\n  ref.local v heap\n  call heap_peek_mut<word> heap edit else lost\n  drop v\n  fault\nlost:\n  fault\nend','live read span or reference')):
-            case=out/(name+'.vive')
-            case.write_text(f'import {source}\n'+body+'\n')
-            run=sp.run([probe.BINS/'vive','check',case],capture_output=True,text=True)
-            assert run.returncode and why in run.stdout+run.stderr,(name,run.stdout,run.stderr)
+        source = 'std.binary_heap (BinaryHeap, HeapPeekMut, HeapRootEdit, heap_peek_mut, heap_peek_mut_edit, heap_peek_mut_get)'
+        held = """pub fn bad(take g:HeapPeekMut<word>) -> e:HeapRootEdit<word>, x:word ! g
+  view := &g
+  using item := heap_peek_mut_get(view)?
+"""
+        edit = "  return heap_peek_mut_edit(move g)?\n"
+        blocked = "live read span or reference"
+        for body, reason in (
+            ("pub fn bad(take g:HeapPeekMut<word>)\n  drop g\n", "no implicit disposer"),
+            ("pub fn bad(take e:HeapRootEdit<word>)\n  drop e\n", "no implicit disposer"),
+            (held + "  drop view\n" + edit, blocked),
+            (held + edit, blocked),
+            ("""pub fn bad(take heap:BinaryHeap<word>) -> g:HeapPeekMut<word> ! heap
+  using view := &heap
+  return heap_peek_mut(move heap)?
+""", blocked),
+        ):
+            path = out / "bad.vive"
+            path.write_text(f"import {source}\n" + body)
+            r = sp.run([probe.BINS / "vive", "check", path], capture_output=True, text=True)
+            assert r.returncode == 1 and reason in r.stderr, (body, r.stderr)
     print(f'{len(ordinary)} Rust/sorted/native edit histories, {counts-len(ordinary)} allocation controls, {refs} Reference and five checker refusals')
 
 

@@ -88,19 +88,28 @@ def check(tmp,sanitize):
     print(len(cases),'held stock;',len(trials),'held original ownership histories;',refs,'held Reference')
 
 def refusals(tmp):
-    module='std.binary_heap (BinaryHeap, HeapDrain, heap_drain, heap_drain_close, heap_len)\nimport std.vector_into_iter (VectorDrain)'
-    examples=[
-        ('drop','pub proc bad(d:HeapDrain<word>) ok - err -\n  drop d\n  return ok','no implicit disposer'),
-        ('close obligation','resource Duty order rank:word\npub proc bad(d:HeapDrain<Duty>, h?:BinaryHeap<Duty>) ok h err d\n  call heap_drain_close<Duty> d h ?\n  return ok','no implicit disposer'),
-        ('forge','pub proc bad(v:VectorDrain<word>, d?:HeapDrain<word>) ok d err v\n  pack d v\n  return ok','private'),
-        ('heap loan','pub proc bad(h:BinaryHeap<word>, d?:HeapDrain<word>) ok d err h\n  locals r:ref<BinaryHeap<word>>\n  ref.local r h\n  call heap_drain<word> h d -> done fail\ndone:\n  drop r\n  return ok\nfail:\n  drop r\n  return err','live read span or reference'),
-        ('reuse','pub proc bad(h:BinaryHeap<word>, d?:HeapDrain<word>) ok d err h\n  locals sz:word\n  call heap_drain<word> h d ?\n  call heap_len<word> h sz -> done done\ndone:\n  return ok','not definitely live'),
+    imports = ("import std.binary_heap (BinaryHeap, HeapDrain, heap_drain, heap_drain_close, heap_len)\n"
+               "import std.vector_into_iter (VectorDrain)\n")
+    drain = "pub fn bad(take h:BinaryHeap<word>) -> d:HeapDrain<word> ! h\n"
+    examples = [
+        ("pub fn bad(take d:HeapDrain<word>)\n  drop d\n", "no implicit disposer"),
+        ("""resource Duty order rank:word
+pub fn bad(take d:HeapDrain<Duty>) -> h:BinaryHeap<Duty> ! d
+  return heap_drain_close(move d)?
+""", "no implicit disposer"),
+        ("""pub fn bad(take v:VectorDrain<word>) -> d:HeapDrain<word> ! v
+  pack d v
+""", "private"),
+        (drain + "  using loan := &h\n  return heap_drain(move h)?\n", "live read span or reference"),
+        (drain + "  d = heap_drain(move h)?\n  n := heap_len(&h)?\n", "not definitely live"),
     ]
-    for name,body,diagnostic in examples:
-        f=tmp/'bad.vive';f.write_text('import '+module+'\n'+body+'\nend\n')
-        result=sp.run([BIN/'vive','check',f],text=True,capture_output=True)
-        assert result.returncode==1 and diagnostic in result.stderr,(name,result.stderr)
-    print(len(examples),'rejected clients')
+    for body, diagnostic in examples:
+        path = tmp / "bad.vive"
+        path.write_text(imports + body)
+        p = sp.run([BIN / "vive", "check", path], text=True, capture_output=True)
+        assert p.returncode == 1 and diagnostic in p.stderr, (body, p.stderr)
+    print(len(examples), "rejected clients")
+
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--sanitize',action='store_true')
