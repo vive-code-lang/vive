@@ -16,7 +16,7 @@ open Loops.Lanes
 private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
     (move : Option FieldMove) (wholeRows : Bool) : Array String := Id.run do
   let independent := schedule.direct && (plan.stridedMapCandidate || wholeRows) && !(move matches some (.descending _))
-  let mut lines := if independent && !plan.hasGather then
+  let mut lines := if independent && !plan.hasGather && !(plan.mapExtent matches .clipped (some _)) then
     independence (wholeRows || (move matches some .paired)) else #[]
   -- Expand only the inner group of a proved row. The host can then
   -- combine its stores even in a cold arm of a profiled function.

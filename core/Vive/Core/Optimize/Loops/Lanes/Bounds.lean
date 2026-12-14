@@ -6,6 +6,44 @@ import Vive.Core.StoredWord.Retained
 
 namespace Vive.Core.Loops.Lanes
 
+/-- Count complete strides and a final field when its trailing padding is
+    absent. Adjacent fields have no such remainder. -/
+theorem field_capacity (length stride width i : Nat) (positive : 0 < width) (apart : width ≤ stride) :
+    let cap := length / stride + (if width ≤ length % stride then 1 else 0)
+    cap ≤ length ∧ (i < cap ↔ i * stride + width ≤ length) := by
+  dsimp
+  have base := Nat.mul_le_mul_left (length / stride) (show 1 ≤ stride by omega)
+  have split := Nat.mod_add_div length stride
+  rw [Nat.mul_comm] at split
+  have rest := Nat.mod_lt length (show 0 < stride by omega)
+  rcases Nat.lt_trichotomy i (length / stride) with before | at_ | after
+  · have h := Nat.mul_le_mul_right stride (show i+1 ≤ length / stride by omega)
+    rw [Nat.add_mul,Nat.one_mul] at h
+    split <;> omega
+  · subst i
+    split <;> omega
+  · have h := Nat.mul_le_mul_right stride (show length / stride + 1 ≤ i by omega)
+    rw [Nat.add_mul,Nat.one_mul] at h
+    split <;> omega
+
+/-- The whole clipped prefix ended before the authored stop. If the
+    checked scale passes, the first read refuses without any edit. -/
+theorem clipped_refuses {i first stop stride : Nat} (layout : ByteLayout)
+    (live : Reference.readByteView slots src = .ok view) (apart : layout.bytes ≤ stride)
+    (capacity : cap = view.length / stride + (if layout.bytes ≤ view.length % stride then 1 else 0))
+    (advanced : i = first + (min stop cap - first)) (remaining : i < stop)
+    (fits : i ≤ StoredWord.wordMax / stride)
+    (offset : Reference.readArg slots arg = .ok (i * stride).toUInt64) :
+    Reference.runOp policy slots mem (.byteLoad dst src arg layout) = .ok ⟨false,slots,mem⟩ := by
+  have width : 0 < layout.bytes := by cases layout <;> decide
+  have scaled := (Nat.le_div_iff_mul_le (show 0 < stride by omega)).mp fits
+  have size : i * stride < UInt64.size := by unfold StoredWord.wordMax UInt64.size at *; omega
+  have short := (field_capacity view.length stride layout.bytes i width apart).2
+  have past : view.length < (i * stride).toUInt64.toNat + layout.bytes := by
+    rw [UInt64.toNat_ofNat_of_lt' size]
+    omega
+  simp only [Reference.runOp,live,offset,bind,Except.bind,pure,Except.pure,past,↓reduceIte]
+
 variable {input : Inputs} {w : UInt64} {v : Value}
 
 private theorem Test.upper_passes (test : Test)

@@ -85,7 +85,7 @@ def Offer.lanes {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Ar
   let entry : Work := match extent with
     | .batch _ fromZero => {branches := spanCount + 1, arithmetic := if fromZero then 0 else 2}
     | .rows _ check => if check.isNone then {} else {branches := 3, arithmetic := 4}
-    | .clipped => {branches := 1, arithmetic := spanCount + 1}
+    | .clipped _ => {branches := 1, arithmetic := spanCount + 1}
     | .separate => {branches := spanCount + 1, arithmetic := spanCount * 2 + selections}
   if let some word := plan.packedWord? then
     let width := word.lanes
@@ -140,7 +140,7 @@ def Offer.lanes {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Ar
   -- Grouped guards reduce independent lane predicates to a single decision
   -- before any writes commit. A boolean reduction across the group is part of
   -- the success path as well as the price of replaying a failing group.
-  let tailWork := if extent matches .clipped | .rows .. then TailWork.perLap group else .original
+  let tailWork := if extent matches .clipped _ | .rows .. then TailWork.perLap group else .original
   -- The complete and clipped paths each render the body. An incomplete
   -- last group in a fixed row adds one short copy.
   let copies := match extent with
@@ -152,7 +152,7 @@ def Offer.lanes {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Ar
   let cost : Cost := {scalar, grouped := group + scattered, lanes := width, trips, expandedInstructions := plan.expandedInstructions
                       entry, tailWork
                       recovery := if validating then scalar.times width else {}
-                      addedInstructions := copies * group.units + spanCount + selections}
+                      addedInstructions := if extent matches .clipped (some _) then 0 else copies * group.units + spanCount + selections}
   return ⟨plan.header,.lanes plan,members,cost,index⟩
 
 private def joinedPrice (a b : Cost) : Cost :=

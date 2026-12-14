@@ -1155,6 +1155,21 @@ loop resumes and writes only the values before the failing addition.
 [`Plan.omitted_test`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 proves that each omitted predicate holds inside the fitted ranges.
 
+A loop such as [`flag_cells`](../tests/integration/typed_lanes/maps.vive)
+updates nonoverlapping fields in one view. For a field at `i * stride`,
+the complete prefix includes the last record as soon as its field fits.
+Trailing padding is optional. If the checked offset and the first read
+can both lead to the same immediate refusal, and the only intervening
+assignment writes a local offset, both optimization profiles can go
+directly to that refusal after the full prefix. A visible offset
+assignment or a handler keeps the original path.
+
+[`field_capacity` and `clipped_refuses`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+prove that this count is exact and at most the view's byte length.
+If the offset fits a word, the next primitive read refuses without
+changing slots or memory. Matching the instruction path and emitting the
+prefix remain trusted.
+
 The [active counter](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 is strictly below the trip limit throughout that prefix. In
 `tint_through`, the limit is at most 16, so `i << 4` fits in a

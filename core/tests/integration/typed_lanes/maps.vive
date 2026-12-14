@@ -97,6 +97,14 @@ pub fn copy_cells(src:bytes, edit dst:mutbytes, row first n:word)
   for i in ..n
     dst.Pixel[first +% i] = src.u32le[@(row <<% 3) +% (i <<% 2)]
 
+pub fn flag_cells(edit dst:mutbytes, first limit:word)
+  for i in first..limit
+    dst.Pixel[i] |= 1
+
+pub fn flag_records(edit dst:mutbytes, n:word)
+  for i in ..n
+    dst.u24le[@i * 5] |= 1
+
 pub fn mark_cells(edit dst:mutbytes, first limit:word):word
   sum := 0
   for i in first..limit

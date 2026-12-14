@@ -14,7 +14,7 @@ namespace Vive.Core.Loops.Lanes
 /-- The same extent is used for costing, separation and native emission. -/
 inductive MapExtent where
   | separate
-  | clipped
+  | clipped (shortExit : Option Nat)
   | batch (width : Nat) (fromZero : Bool)
   | rows (count : Nat) (check : Option (Span × Span))
   deriving BEq
@@ -441,6 +441,28 @@ private def Plan.pointMap (plan : Plan p) : Bool :=
   plan.integerMap && !plan.hasGather && plan.body.requiredSpans.all fun s =>
     s.contiguous && s.cursor == plan.counter && s.offset == 0 && s.base.isNone
 
+/-- A complete clipped map can exit directly when the next lap must
+    refuse before any observable write. Its checked scale and first
+    read share the same refusal and write only a temporary offset. -/
+private def Plan.shortField? (plan : Plan p) (upper : Nat) : Option Nat := do
+  let #[s] := plan.body.reads | none
+  guard (s.cursor == plan.counter && s.divisor == 1 && s.offset == 0 && s.base.isNone &&
+    s.layout.bytes ≤ s.scale && s.scale ≤ StoredWord.wordMax && p.occupiedAt plan.header s.view &&
+    plan.body.requiredSpans.all (· == s))
+  let .step (.cmp .lt (.reg i) stop) start _ ← p.code[plan.header]? | none
+  guard (i == plan.counter && stop == plan.limit)
+  let .step (.cmp .le (.reg j) (.lit top)) mul bad ← p.code[← p.followJumps? start]? | none
+  -- Only price this as a replacement when the scale can still refuse.
+  guard (top.toNat + 1 < upper)
+  let .step (.bin .mul d a b) read _ ← p.code[mul]? | none
+  let .step (.byteLoad _ view (.reg at_) layout) _ fail ← p.code[read]? | none
+  let k : Arg := .lit s.scale.toUInt64
+  guard (i == j && top.toNat == StoredWord.wordMax / s.scale &&
+    ((a == .reg i && b == k) || (a == k && b == .reg i)) &&
+    d == at_ && d >= p.decl.args.length && view == s.view && layout == s.layout &&
+    fail == bad && (p.code[bad]? matches some (.ret false)))
+  return bad
+
 private def Plan.wideStreams (plan : Plan p) :=
   plan.body.stores.any (fun out => !out.window.first.unitByte) ||
     plan.body.reads.any (fun src => !src.unitByte)
@@ -515,10 +537,12 @@ private def Plan.chooseExtent (plan : Plan p) (stored : StoredWord.Plan p) (admi
   unless single || plan.wideStreams do return .separate
   if plan.limit matches .lit _ then
     if let some rows := plan.shortRows? upper width admit then return rows
+  if !single then
+    if let some bad := plan.shortField? upper then return .clipped (some bad)
   unless plan.body.requiredSpans.all (fun s =>
       s.cursor == plan.counter && s.contiguous && s.base.isNone && s.offset == 0 &&
       [1,2,4,8].contains s.layout.bytes && p.occupiedAt plan.header s.view) do return .separate
-  return if single then .batch width (upper == width) else .clipped
+  return if single then .batch width (upper == width) else .clipped none
 
 private def selectsLoad (p : CheckedProc) (pc : Nat) : Bool :=
   match p.code[pc]? with

@@ -106,6 +106,14 @@ def cell_frames():
 
     cells = struct.pack("<4I", 6, 8, 10, 0)
     marked = struct.pack("<4I", 6, 9, 11, 0)
+    yield Frame("flag_cells", (), cells, (1, 3), True, marked)
+    yield Frame("flag_cells", (), cells[:-1], (1, 4), False, marked[:-1])
+    yield Frame("flag_cells", (), cells, (1 << 62, (1 << 62) + 1), False, cells)
+    yield Frame("flag_cells", (), b"", (5, 4), True, b"")
+    flags = b"\1\0\0\0\0" * 2 + b"\1\0\0"
+    yield Frame("flag_records", (), bytes(13), (3,), True, flags)
+    yield Frame("flag_records", (), bytes(13), (4,), False, flags)
+    yield Frame("flag_records", (), bytes(12), (3,), False, flags[:10] + bytes(2))
     for stop in (4, 5):
         yield Frame("mark_cells", (), cells, (1, stop), True, marked, 8 * 17 + 10)
     yield Frame("mark_cells", (), cells[:-1], (1, 4), False, marked[:-1])

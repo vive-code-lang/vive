@@ -93,10 +93,14 @@ private def clip (e : Emitter) (frame : LaneFrame e.proc) : Window := Id.run do
   let packed := move matches some .paired
   let reversed := plan.storedPrefix.isSome || (move matches some (.descending _))
   let mut lines := #[]
-  if plan.mapExtent == .clipped then
+  if plan.mapExtent matches .clipped _ then
     lines := #[s!"  uint64_t lane_limit = {idx} < {stop} ? {stop} : 0;"]
     for s in Span.endpoints plan.spans do
-      let cap := s.cCapacity arg (frame.extent s.view)
+      let bytes := frame.extent s.view
+      let cap := s.cCapacity arg bytes
+      -- A final field need not include the record's trailing padding.
+      let cap := if s.scale == s.layout.bytes then cap else
+        s!"({cap} + ({bytes} % {arg (.lit s.scale.toUInt64)} >= {s.layout.bytes}))"
       lines := lines.push s!"  if (lane_limit > {cap}) lane_limit = {cap};"
     lines := lines.push (distance "lane_limit")
   else
@@ -220,7 +224,12 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
     lines := lines ++ #["  while (lane_count) {", bounded s!"UINT64_C({cap})"]
     lines := frame.advance (lines ++ body) "lane_batch" ++ #["      lane_count -= lane_batch;","  }"]
   else if fitted then
-    let ordinary := Thunk.mk fun _ => block (lines ++ direct body)
+    let ordinary := Thunk.mk fun _ => Id.run do
+      let output := lines ++ direct body
+      if let .clipped (some bad) := plan.mapExtent then
+        if !peel && schedule.period.isNone && mask.isNone && controls.isEmpty && frame.separationTests.isEmpty then
+          return block (output.push s!"  if ({e.place plan.counter} < {e.arg plan.limit}) goto {Vive.C.label bad};")
+      return block output
     if move.isNone && !window.pairedMap then
       if let some whole := wholeRow? e frame schedule ordinary then return block whole
     return ordinary.get
