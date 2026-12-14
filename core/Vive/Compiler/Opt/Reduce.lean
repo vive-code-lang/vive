@@ -61,6 +61,7 @@ def minimize (input : Snapshot) (original : Snapshot.Linked) (checked : Root)
         let count := cuts.size - 1
         let mut size := count
         while size > 0 do
+          let mut changed := false
           let mut i := 0
           while i < count do
             let start := cuts[i]!
@@ -71,7 +72,9 @@ def minimize (input : Snapshot) (original : Snapshot.Linked) (checked : Root)
             if let some accepted ← accept {trial with frames := next.frames} next.entry then
               result := accepted
               linked := next
-          size := size / 2
+              changed := true
+          -- Removing a caller can free an earlier declaration.
+          if size > 1 || !changed then size := size / 2
   for a in [:result.frames.size] do
     let mut size := result.frames[a]!.blocks.size
     while size > 0 do
