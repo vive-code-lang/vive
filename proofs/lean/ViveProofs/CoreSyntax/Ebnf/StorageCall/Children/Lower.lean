@@ -24,10 +24,8 @@ private theorem mapped {scope : ProcedureScope} {d : Proc} {line : Line} {r : Re
     cases got : edits[(callee.name,editOwner records d parent)]? with
     | none => rfl
     | some worker =>
-      by_cases own : editOwner records d parent != .child
-      · simp only [own,↓reduceIte]; rfl
-      · simp only [if_neg own,lowerLine.get]
-        cases spans.find? (·.name == parent) <;> rfl
+      unfold lowerLine.get
+      cases editOwner records d parent <;> cases spans.find? (·.name == parent) <;> rfl
   all_goals
     cases id_ : ids[callee.name]? with
     | none => rfl

@@ -45,7 +45,7 @@ def Request.place (r : Request) (n : Names) : Option Child → List String
   | none => [r.parent]
 
 def Request.line (r : Request) (n : Names) (site : Line) (worker : String) (c : Option Child) : Line :=
-  {site with issuers := #[], content := ["call",renamed r.target worker] ++ r.place n c ++ r.access.bounds ++ r.rest}
+  {site with issuers := #[], content := ["call",renamed r.target worker,"with"] ++ r.place n c ++ r.access.bounds ++ r.rest}
 
 def Request.receiver (r : Request) (spans : List Child) := spans.find? (·.name == r.parent)
 
