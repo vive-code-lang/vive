@@ -34,5 +34,4 @@ pub fn sibling_case cut dir index halt -> out
   if try split.call(copy_sibling, data, cut, dir, index, halt) then image = 1
   while try buffer.take(data, w)
     image = image * 100 + w
-    drop w
   return image

@@ -135,7 +135,6 @@ fn emit_buffer out take data, start
   while try buffer.take(data, value)
     at := (start + data.len) << 3
     bytes.write out at u64le value ?
-    drop value
 
 pub fn split_history out n mask kind limit pattern steps pred_fail visit_fail stateful -> result
   let data probes visits:buffer<word>

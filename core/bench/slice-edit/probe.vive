@@ -20,5 +20,4 @@ pub fn visit_probe():word
   digest := state.visits
   while try buffer.take(vec, item)
     digest = digest * 100 + item
-    drop item
   return digest

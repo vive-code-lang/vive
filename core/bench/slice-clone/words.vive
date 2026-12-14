@@ -14,5 +14,4 @@ pub fn words n first stop copies one -> result
   h := dest.len
   while try buffer.take(dest, value)
     h = h * 33 + value
-    drop value
   return h

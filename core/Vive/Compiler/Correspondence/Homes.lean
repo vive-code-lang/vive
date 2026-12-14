@@ -27,6 +27,7 @@ def stable (op : Op) (i : Nat) : Bool :=
   | .joinStart | .boolEq .. => true
   | .host h => h.destination != some i
   | .borrowCell d .. | .borrow d .. | .init d .. | .sinit d .. | .openSlice d .. | .capacity d .. => d != i
+  | .cellNew d x | .cellTake x d
   | .compactNext x d | .compactNextBack x d | .compactKeep x d | .compactClose d x => d != i && x != i
   | _ => Range.preservesSlot i op
 

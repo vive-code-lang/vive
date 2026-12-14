@@ -127,11 +127,11 @@ pub fn settle(val balance, amount) -> left short
 | Borrow | `r := &item` |
 | Borrow a host row | `view row := group.rows[i]` |
 
-`=` requires a known place, including a vacant output. Put labels on separate lines. Nested `:=` shadows outer names after the initializer. Declare primitive destinations before use. A vacant slot has no readable value.
+`=` writes a known place, even a vacant output. Nested `:=` shadows after its initializer. Declare any destination the operation cannot infer. Put labels on separate lines.
 
-**Assignment makes an output live.** For success-only `-> total`, accumulate into `acc := 0` across fallible steps, then `return acc`. For partial progress initialize `total` and declare `-> total ! total`.
+**Assignment makes an output live.** For `-> total`, accumulate in `acc := 0` across fallible steps, then `return acc`. For partial progress initialize `total` under `-> total ! total`.
 
-Read only places live on every path. Restore loans and owners before looping. Fresh scalar x in `if try invoke f(src, x)` starts vacant each visit, even after a refusal writes it. For an existing x, `drop x` on live back edges. Join owners with a variant or exit separately.
+Read only places live on every path. In `if try invoke f(src, x)` or `while try buffer.take(rows, x)`, fresh scalar `x` starts vacant each visit. Drop an existing `x` on live back edges. Restore loans and owners before looping. Join owners with a variant or exit separately.
 
 ## 3. Choose arithmetic before writing expressions
 

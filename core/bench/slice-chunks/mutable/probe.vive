@@ -79,5 +79,4 @@ pub fn chunk_history out n width kind pattern steps fail with_rest -> result
     at := (steps + 5 + data.len) << 3
     bytes.write out at u64le value ?
     digest = digest * 33 + value
-    drop value
   return digest

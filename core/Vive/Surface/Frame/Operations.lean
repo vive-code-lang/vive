@@ -123,7 +123,10 @@ private def declarePrimitiveOutputs (site : Site) (op : String) (args : List Str
       let st ← get
       if let some types := shape.types? st.calls st.shapes (← nameType src) st.path then
         for (dst,ty) in dsts.zip types do
-          if ← needsPlace dst then discard <| declare (site.forwarded dst) ((st.resultHint? dst).getD ty)
+          if ← needsPlace dst then
+            let ty := (st.resultHint? dst).getD ty
+            let place ← declare (site.forwarded dst) ty
+            if shape matches .item then beginResult site place ty
   for dst in args.take (wordResults op) do
     if simpleDestination dst && !(← get).cursor.hasPlace dst then
       discard <| declare (site.forwarded dst) "word"

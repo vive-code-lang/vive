@@ -1107,7 +1107,9 @@ its place even when it has the same name.
 
 A [take expression](../tests/integration/source_forms/logical_calls/places.py)
 lowers to `buffer.take`, `slots.take`, `compact.next` or `compact.next_back`
-into a vacant place. To replace a live scalar, the caller stages the item
+into a vacant place. If a resident transfer introduces a named scalar in
+a block that can repeat, Surface emits `clear` before the transfer. This also
+applies to `cell.take`. To replace a live scalar, the caller stages the item
 and publishes it only on success. Integer widening happens after the take
 in the caller. A `compact.last` expression issues `compact.last dst cur`
 with a `ref<T>` destination rooted in the `compact<T>` cursor.

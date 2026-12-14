@@ -693,7 +693,10 @@ pub fn subtotal(n):word
   return sum
 ```
 
-If you declare `part` separately, the call needs that existing place
+The loop `while try buffer.take(rows, part)` follows the same rule for
+fresh scalar residents. Each visit can receive a new `part`.
+
+If you declare `part` separately, the operation needs that existing place
 vacant on every visit. Use `drop part` after its last use in the loop.
 
 A loop can also pass a freshly returned value directly to a reader, as in

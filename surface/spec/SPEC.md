@@ -1721,6 +1721,12 @@ In a logical call or constructor, spaces can separate a group of names, literals
 
 A bare name in a vacant formal position can introduce a local at that call. If a call in a nested block introduces a scalar, its storage begins vacant on every visit to that call, even when another arm assigns the same name. An existing place must satisfy the vacancy requirement on entry. The callee’s signature determines which exits can read the result. Its type comes from the visible frame, including explicitly substituted type arguments. When a generic result type is still undetermined, supply a place type or the type arguments. An anchored result names its caller’s actual root.
 
+The same vacancy rule applies to fresh scalar residents inferred by
+`buffer.take`, `slots.take`, `cell.take`, `compact.next` and `compact.next_back`.
+In `while try buffer.take(rows, item)`, a fresh scalar `item` starts vacant
+each time the condition runs. A predeclared `item` must already be vacant.
+An owner taken on one visit must be settled or transferred before the next.
+
 An unnamed expression result can reuse its place on reentry when it is unanchored and its type permits forgetting. The caller evaluates the operands and clears the result place before invoking the producer. The checked clear requires all loans from the previous value to have ended.
 
 Each `_` discards one eligible result or unpacked field without binding a name.

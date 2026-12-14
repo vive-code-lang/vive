@@ -156,14 +156,16 @@ def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Co
   let plan := Windows.Plan.mk op target names rows.val rows.property first last
   modify fun s => {s with program := {s.program with windows := s.program.windows.push plan}}
 
-private def parts (op : String) (args : List String) (range? : Option RangeScope) : Read (List String) := do
+private def parts (site : Site) (op : String) (args : List String) (range? : Option RangeScope) : Read (List String) := do
   if op == "tabulate" then return args.map (← read).source.environment.codes.extent
   if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args id then
     let c ← read
     if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) (← get).scope.names.place then
       for (dst,ty) in dsts.zip types do
         if (← needsPlace dst) then
-          discard <| introduce dst ((c.source.defaults.hint? c.calls.nominals dst).getD ty)
+          let ty := (c.source.defaults.hint? c.calls.nominals dst).getD ty
+          let place ← introduce dst ty
+          if shape matches .item then beginResult site place ty
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args
@@ -281,7 +283,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
       return ← args.val.dispatch site edge (fun e => effect site target (store :: args.val.inputs.map (·.slot)) e)
   for dst in op.operands.take (Surface.Frame.wordResults target) do
     if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
-  let xs ← parts target op.operands op.range?
+  let xs ← parts site target op.operands op.range?
   let args := arguments c (← get).scope.names target xs
   if ["clear", "drop"].contains target && args.length > 1 then
     for arg in args do effect site target [arg]

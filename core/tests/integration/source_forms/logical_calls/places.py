@@ -147,6 +147,26 @@ pub fn caller(n:word):word
         self.check_framed()
         assert [observe(fn, n)[0] for n in range(3)] == [74, 73, 99]
 
+    def test_repeated_take_reopens_a_fresh_scalar(self):
+        source = """pub fn caller n:word -> out:word
+  using rows := buffer.init<word>(n)?
+  for i in ..n
+    let box:cell<word>
+    cell.new(box, i)?
+    cell.take(box, digit)
+    buffer.put(rows, digit +% 1)?
+  h := 0
+  while try buffer.take(rows, item)
+    h = h *% 7 +% item
+  return h
+"""
+        fn = self.export(source, [WORD])
+        self.check_framed("sourceOwnership", "selectedExecution")
+        assert [observe(fn, n)[0] for n in (0, 4)] == [0, 1534]
+
+        self.source.write_text(source.replace("  while try", "  let item:word\n  while try"))
+        self.assert_rejected([VIVE, "check", self.source], "must be vacant")
+
     def test_repeated_take_widens_on_success_and_retains_the_prior_scalar(self):
         fn = self.export("""record Rack cells:slots<u8>
 fragment Extract n:word local rack

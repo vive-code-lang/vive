@@ -11,5 +11,4 @@ pub fn fill_words n first stop value -> result
   if try slice_fill_words(edit vec, first, stop, value) then h = 11
   while try buffer.take(vec, item)
     h = h * 33 + item
-    drop item
   return h
