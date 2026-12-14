@@ -107,10 +107,10 @@ instance : Decidable (Clause cg names row) := by unfold Clause; infer_instance
 def Syntax (sg cg : Rules) (path : String) (names : Array String) : Command → Prop
   | .instructions s => s = "" ∨ ((words true s).head? = some "clobber" ∧ Member cg s)
   | .alternative => True
-  | .loop s => Sentence sg "static-header" path s .mixed
-  | .predicate s => Sentence sg "logical-value" path s .mixed
+  | .loop s => Sentence sg "static-header" path s (.mixed (some names))
+  | .predicate s => Sentence sg "logical-value" path s (.mixed (some names))
   | .local_ s => if bodyMarker s then Sentence sg "logical-line" path s .logical
-                 else Sentence sg "static-binding" path s .mixed
+                 else Sentence sg "static-binding" path s (.mixed (some names))
   | .call s => Sentence sg "fragment-call" path s .mixed
   | .member s => Clause cg names s
 

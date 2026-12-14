@@ -202,7 +202,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
     let hd := p.head
     let xs := p.tail
     match Staged.localName? path hd with
-    | some name => outer = false ∧ Sentence sg "family-declaration" path hd.trimLeft .logical ∧
+    | some name => outer = false ∧ Sentence sg "family-declaration" path hd.trimLeft (.logical (some names)) ∧
         sibling hd xs ∧ Scoped sg cg path false (names.push name) xs
     | none =>
       match region? outer path hd xs with
@@ -218,7 +218,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
         match selector? path hd outer with
         | some (rule,params) =>
           let count := continuation path hd xs
-          (if count = 0 then Sentence sg rule path hd .mixed
+          (if count = 0 then Sentence sg rule path hd (.mixed (some names))
             else Template.Prefix sg path (hd::xs).toArray 0 (count+1)) ∧
             nested hd (xs.drop count) ∧ Scoped sg cg path false (names ++ params) (xs.drop count)
         | none =>
@@ -226,7 +226,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
           | .predicate value =>
             let i := boundary hd xs
             let after := xs.drop (i+1)
-            outer = false ∧ Sentence sg "logical-value" path value .mixed ∧
+            outer = false ∧ Sentence sg "logical-value" path value (.mixed (some names)) ∧
               Scoped sg cg path false names (xs.take i) ∧
               (i = xs.length ∨ alternative hd xs i ∧ nested hd after ∧ Scoped sg cg path false names after)
           | _ =>
@@ -260,7 +260,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
     dsimp only
     split
     · rename_i name _
-      letI := sentence c "family-declaration" path hd.trimLeft .logical
+      letI := sentence c "family-declaration" path hd.trimLeft (.logical (some names))
       letI := decideScopes c r path false (names.push name) n xs size
       infer_instance
     · split
@@ -281,12 +281,12 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
         infer_instance
       · split
         · rename_i rule params _
-          letI := sentence c rule path hd .mixed
+          letI := sentence c rule path hd (.mixed (some names))
           letI := decideScopes c r path false (names ++ params) n (xs.drop (continuation path hd xs)) (by simp; omega)
           split <;> infer_instance
         · split
           · rename_i value _
-            letI := sentence c "logical-value" path value .mixed
+            letI := sentence c "logical-value" path value (.mixed (some names))
             letI := decideScopes c r path false names n (xs.take (boundary hd xs)) (by simp; omega)
             letI := decideScopes c r path false names n (xs.drop (boundary hd xs+1)) (by simp; omega)
             infer_instance

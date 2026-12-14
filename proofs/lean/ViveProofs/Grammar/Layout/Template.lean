@@ -89,21 +89,21 @@ def covers (last : Bool) (t w : Token) :=
   t.line == w.line && w.column ≤ t.column &&
     (if last then t.endColumn == w.endColumn else t.endColumn < w.endColumn)
 
-def scope (ambient : Option (Array String)) (xs : List Token) : Vocabulary Token :=
+def scope (ambient : Option (Array String)) (xs : List Token) (base := vocabulary) : Vocabulary Token :=
   match ambient with
-  | none => vocabulary
+  | none => base
   | some ns =>
     let words := keywords (active ns (loops xs.toArray)) xs.toArray 0 []
-    { vocabulary with
+    { base with
       token := fun kind t => match kind with
         | "KEYWORD-PART" => !marker t && words.any (covers false t)
         | "KEYWORD-END" => !marker t && words.any (covers true t)
-        | _ => vocabulary.token kind t }
+        | _ => base.token kind t }
 
 /-- Locate a keyword token in the same maximal word read by the
     template lexer and recover the bindings at its first token. -/
 theorem keyword_origin (last : Bool)
-    (h : (scope (some names) xs).token (if last then "KEYWORD-END" else "KEYWORD-PART") t) :
+    (h : (scope (some names) xs base).token (if last then "KEYWORD-END" else "KEYWORD-PART") t) :
     ∃ i j w, Entry xs.toArray i j w ∧ Bound (active names (loops xs.toArray) i) xs.toArray i j ∧ covers last t w := by
   have found : (keywords (active names (loops xs.toArray)) xs.toArray 0 []).any (covers last t) := by
     cases last <;> exact (Bool.and_eq_true_iff.mp h).2

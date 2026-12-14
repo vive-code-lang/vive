@@ -10,12 +10,12 @@ namespace ViveProofs.Grammar
 open Vive.Surface (Token)
 
 inductive Profile where
-  | mixed
+  | mixed (names : Option (Array String) := none)
   | logical (names : Option (Array String) := none)
 
 def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List Token) : Prop :=
   match profile with
-  | .mixed => Angles.Derives g Lexical.vocabulary rule xs
+  | .mixed names => Angles.Derives g (Layout.Template.scope names xs Lexical.vocabulary) rule xs
   | .logical names => ∃ ys, Layout.Valid xs ys ∧ Angles.Derives g (Layout.Template.scope names ys) rule ys
 
 /-- The entire stream, up to the final marker, derives from the chosen rule.
@@ -31,7 +31,7 @@ private def angles (g : Rules) (v : Vocabulary Token) (rule : Rule) (xs : List T
 
 private def Profile.derive (g : Rules) (rule : Rule) (xs : List Token) :
     (profile : Profile) → Option (PLift (profile.Derivation g rule xs))
-  | .mixed => angles g Lexical.vocabulary rule xs
+  | .mixed names => angles g (Layout.Template.scope names xs Lexical.vocabulary) rule xs
   | .logical names => do
     let placed ← (Layout.read xs).toOption
     let valid ← angles g (Layout.Template.scope names placed.val) rule placed.val
@@ -45,7 +45,7 @@ private theorem angles_complete (closed : Closed g) (d : Angles.Derives g v (.re
 private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
     (d : profile.Derivation g (.ref name) xs) : (profile.derive g (.ref name) xs).isSome := by
   cases profile with
-  | mixed => exact angles_complete closed d
+  | mixed names => exact angles_complete closed d
   | logical names =>
     obtain ⟨ys,valid,tree⟩ := d
     have h := Layout.read_iff.mpr valid

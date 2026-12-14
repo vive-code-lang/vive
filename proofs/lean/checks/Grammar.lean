@@ -223,7 +223,7 @@ fn score n:word -> points:word
       points update= amount
   return points"
   discard <| IO.ofExcept (Vive.Source.parse rules)
-  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "operator rows" rules .logical)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "operator rows" rules (.logical (some #[])))
 
   let supplied := "fragment Items
   ..body

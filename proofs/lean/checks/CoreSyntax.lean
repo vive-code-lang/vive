@@ -69,6 +69,15 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
       throw <| IO.userError "assembly loop binding escaped into the other arm"
 
 private def checkSelectedWord (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let predicate := "family Build({Relation}, Name)\n  static if 4 {Relation} 3\n" ++
+    "    pub fn Name(x:word):word\n      static for (test, value) in [(==, 8), (!=, 11)]\n" ++
+    "        if x test value\n          return 17\n      return 0\ninstantiate Build(>, compare)\n"
+  discard <| IO.ofExcept (pair.readModule "selected comparison" predicate)
+  if (pair.read "selected comparison" (predicate.replace "4 {Relation} 3" "4 Relation 3")).isOk then
+    throw <| IO.userError "a braced formal supplied a bare comparison operator"
+  let update := "pub fn caller():word\n  cells := [5, 1]\n  static for op in [+]\n" ++
+    "    delta_{(1) op 1} := 12\n    if 5 in 1 {op} 2..7\n      cells[0] op = delta_2\n  return cells[0]\n"
+  discard <| IO.ofExcept (pair.readModule "selected numeric operations" update)
   let text := "fragment Inc(place n)\n  ..body\n  n += 1\n" ++
     "fragment Run(syntax issue, place n)\n  issue Inc(n)\n    ..body\n" ++
     "family Build(declare, {op})\n  pub fn caller(n:word):word\n    declare temp:word\n    temp = n\n" ++

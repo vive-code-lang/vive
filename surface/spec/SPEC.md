@@ -3004,7 +3004,7 @@ fn score base extra:word -> result:word
 
 Here `base` and `extra` name the inputs of `score`. A second procedure can select the same rows with its own `base` and `extra`. An earlier declaration, a direct or transitive import, or an archived package header can supply a table. Its rows live in source metadata. To publish numeric codes or a spelling lookup, project the selected rows into a `static codes` declaration. [Imported example](../../core/tests/integration/packages/interop_templates.py)
 
-In named tables and literal lists, a cell can be a single `infix-op`. Separate it from neighboring cells. For example, `+% 1` supplies two cells and `+%1` is invalid. For a written expression such as `10 {op} 2 * 3`, braces identify the operator before substitution. The substituted operator has its usual expression precedence. A numeric operator also works in a local update. When `combine` is `*%`, `total combine= x + y` means `total *%= x + y`. A written comma after `total` introduces another destination and cannot precede the operator.
+In named tables and literal lists, a cell can be a single `infix-op`. Separate it from neighboring cells. For example, `+% 1` supplies two cells and `+%1` is invalid. A loop that binds `op` can use either `10 op 2 * 3` or `10 {op} 2 * 3`. If the binder is `{op}`, the expression must use braces. After substitution the operator has its usual precedence, so either spelling with `+` gives 16. In a list, `[(2 op 3)]` groups the expression as one entry. A numeric operator also works in a local update. When `combine` is `*%`, `total combine= x + y` means `total *%= x + y`. A written comma after `total` introduces another destination and cannot precede the operator.
 
 Write `-1` as one cell and `- 1` for the subtraction operator and
 a separate integer. A primitive integer cell such as `i8(-128)`
@@ -3761,12 +3761,12 @@ scope. [Example](../SYNTAX.md#pass-a-mixed-input-list-through-a-template) ·
 [Order and source maps](../../proofs/lean/ViveProofs/Parser/Family/Expansion/Stages.lean)
 
 A family parameter, a fragment's `syntax` input or a local static loop
-binder can supply a keyword. If `issue` is `expand`, then `issue Add(n)`
+binder can supply a keyword or an operator. If `issue` is `expand`, then `issue Add(n)`
 invokes the fragment `Add`. Inside `static for {tail} in [n]`,
 `f := f{tail}(x:word):word => x` binds a local function. A braced
 binder requires braces at each use. Keep joined pieces adjacent.
 A loop binder is visible only in its indented body. The [paired grammar reader](../../proofs/lean/ViveProofs/Grammar/Layout/Template.lean)
-tracks each keyword in the authored source and rechecks the source after
+tracks each selection in the authored source and rechecks the source after
 declaration expansion. Procedure-local loops expand later during lowering.
 
 A family can also supply `type`, `proc` or `method`. For example,
@@ -4398,7 +4398,7 @@ family-instance = "instantiate", template-use ;
 (* The argument reader binds a name after the statement has been selected. *)
 template-use = ( IDENT | family-name ), { ".", IDENT }, template-arguments ;
 fragment-call = "expand", template-use ;
-(* A syntax input can supply a statement or declaration keyword.
+(* A syntax input can supply a keyword or an operator.
    A bare name or a single word with bound {name} pieces qualifies.
    KEYWORD-END matches its last token, KEYWORD-PART each earlier token.
    Local loop binders are visible only inside their indented body. *)
@@ -4544,12 +4544,14 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values | destin
                  | place-path, ",", place-path, { ",", place-path }, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
-destination-names = CORE-NAME, { CORE-NAME } ;
+name-part = CORE-NAME | family-name ;
+destination-names = name-part, { name-part } ;
+binding-names = destination-names | name-part, ",", name-part, { ",", name-part } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name | computed-word ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = [ place-path, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
-logical-update = frame-place, numeric-op, "=", logical-value ;
+logical-update = frame-place, ( numeric-op | template-keyword ), "=", logical-value ;
 logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
@@ -4560,7 +4562,7 @@ frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", 
 frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
    Use integer arithmetic and the lengths of selected code families. *)
-computed-word = [ IDENT | family-name ], "{", "(", logical-value, ")", { infix-op, frame-prefix }, "}" ;
+computed-word = [ IDENT | family-name ], "{", "(", logical-value, ")", { ( infix-op | template-keyword ), frame-prefix }, "}" ;
 frame-place = ( CORE-NAME | family-name | computed-word ), { ".", CORE-NAME | ".", family-name | "[", ( frame-window | frame-index ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 (* A logical assignment, binding, return or fail can also supply
@@ -4575,9 +4577,9 @@ plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
           | [ catalog-name ], ":", ":", "[", CORE-NAME, CORE-NAME, { CORE-NAME }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
-(* A braced operator in a template must expand to a single infix-op. *)
-logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
-logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
+(* A selected operator must expand to an infix-op. Bounds and updates require a numeric-op. *)
+logical-value = frame-prefix, { ( infix-op | template-keyword ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
+logical-bound = frame-prefix, { ( numeric-op | template-keyword ), frame-prefix } ;
 (* In an expression call, the opening "<" touches the callee name. *)
 frame-prefix = { prefix-op }, frame-primary,
                { ( [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" | "?" ) | ".", family-name } ;
@@ -4625,7 +4627,7 @@ logical-place-call = [ call-policy ], logical-operation, logical-operand, { logi
 logical-call = logical-operation, "(", [ frame-value-arguments ], ")" ;
 logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call | logical-place-call | "invoke", parallel-call ) ;
 logical-binding = destination-names, ":", role-type, ":=", logical-value
-                | ( destination-names | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME } ), ":=", logical-results ;
+                | ( binding-names | computed-word ), ":=", logical-results ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ [ ":", role-type ], ( ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;

@@ -16,12 +16,13 @@ open Grammar.Rule (ref literal alt)
 local infixr:60 " ⋅ " => Rule.seq
 
 def destination := ref "frame-place"
-def shape := destination ⋅ ref "numeric-op" ⋅ literal "=" ⋅ ref "logical-value"
+def shape := destination ⋅ alt (ref "numeric-op") (ref "template-keyword") ⋅ literal "=" ⋅ ref "logical-value"
 def line := ref "logical-update" ⋅ Rule.token "NEWLINE"
 
 def Declared (g : Rules) :=
   DeclaredWords g "numeric-op" updates ∧ g.lookup "logical-update" = some shape ∧
-    Grammar.grants g "logical-line" line ∧ Grammar.grants g "frame-place" (Rule.token "CORE-NAME")
+    Grammar.grants g "logical-line" line ∧ Grammar.grants g "frame-place" (Rule.token "CORE-NAME") ∧
+    g.lookup "template-keyword" = some (Rule.many (.token "KEYWORD-PART") ⋅ Rule.token "KEYWORD-END")
 
 instance : Decidable (Declared g) := by unfold Declared; infer_instance
 
@@ -31,6 +32,20 @@ def Sentence (g : Rules) (xs : List Token) :=
 
 theorem Declared.operator (h : Declared g) :
     Derives g vocabulary (ref "numeric-op") [t] ↔ t.text ∈ updates := by simp [h.1.derives]
+
+/-- An expanded update has no template tokens. -/
+private theorem numeric (h : Declared g)
+    (d : Derives g vocabulary (alt (ref "numeric-op") (ref "template-keyword")) xs) :
+    Derives g vocabulary (ref "numeric-op") xs := by
+  cases d with
+  | left n => exact n
+  | right w =>
+    cases w with
+    | ref loaded rhs =>
+      cases Option.some.inj (loaded.symm.trans h.2.2.2.2)
+      cases rhs with
+      | seq _ last => cases last with
+        | token allowed => simp [vocabulary] at allowed
 
 theorem Declared.syntax_iff (h : Declared g) : Derives g vocabulary (ref "logical-update") xs ↔ Sentence g xs := by
   constructor
@@ -42,13 +57,13 @@ theorem Declared.syntax_iff (h : Declared g) : Derives g vocabulary (ref "logica
       | seq dest rest =>
         cases rest with
         | seq op more =>
-          obtain ⟨w,rfl,word⟩ := h.1.derives.mp op
+          obtain ⟨w,rfl,word⟩ := h.1.derives.mp (numeric h op)
           cases more with
           | seq eq value =>
             cases eq with
             | literal mark => exact ⟨_,_,_,_,dest,word,beq_iff_eq.mp mark,value,rfl⟩
   · rintro ⟨dest,op,eq,rhs,first,word,mark,value,rfl⟩
-    exact .ref h.2.1 (.seq first (.seq (h.operator.mpr word) (.seq (.literal (beq_iff_eq.mpr mark)) value)))
+    exact .ref h.2.1 (.seq first (.seq (.left (h.operator.mpr word)) (.seq (.literal (beq_iff_eq.mpr mark)) value)))
 
 theorem Declared.logical_line (h : Declared g) {v : Grammar.Vocabulary α}
     (update : Derives g v (ref "logical-update") xs) (lf : v.token "NEWLINE" t) :
@@ -62,7 +77,7 @@ private theorem split (ts : Array Token) (fit : 3 ≤ ts.size) :
 theorem Declared.normalized (h : Declared g) (raw : Compound ts i) (head : vocabulary.token "CORE-NAME" ts[0]!)
     (rhs : Derives g vocabulary (ref "logical-value") (ts.extract (i+2) ts.size).toList) :
     Derives g vocabulary (ref "logical-update") (ts[0]! :: ts[i]! :: ts[i+1]! :: (ts.extract (i+2) ts.size).toList) :=
-  h.syntax_iff.mpr ⟨[ts[0]!],_,_,_,Grammar.grants_sound h.2.2.2 _ (.token head),raw.2.2,raw.2.1,rhs,rfl⟩
+  h.syntax_iff.mpr ⟨[ts[0]!],_,_,_,Grammar.grants_sound h.2.2.2.1 _ (.token head),raw.2.2,raw.2.1,rhs,rfl⟩
 
 theorem Declared.compound (h : Declared g) (raw : Compound ts) (head : vocabulary.token "CORE-NAME" ts[0]!)
     (rhs : Derives g vocabulary (ref "logical-value") (ts.extract 3 ts.size).toList) :

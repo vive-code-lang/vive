@@ -166,7 +166,7 @@ family-instance = "instantiate", template-use ;
 (* The argument reader binds a name after the statement has been selected. *)
 template-use = ( CORE-NAME | family-name ), { ".", CORE-NAME }, template-arguments ;
 fragment-call = "expand", template-use ;
-(* A syntax input can supply a statement or declaration keyword.
+(* A syntax input can supply a keyword or an operator.
    A bare name or a single word with bound {name} pieces qualifies.
    KEYWORD-END matches its last token, KEYWORD-PART each earlier token.
    Local loop binders are visible only inside their indented body. *)
@@ -320,7 +320,7 @@ tuple-places = destination-names | place-path, ",", place-path, { ",", place-pat
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name | computed-word ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = [ place-path, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
-logical-update = frame-place, numeric-op, "=", logical-value ;
+logical-update = frame-place, ( numeric-op | template-keyword ), "=", logical-value ;
 logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
@@ -331,7 +331,7 @@ frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", 
 frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
    Use integer arithmetic and the lengths of selected code families. *)
-computed-word = [ IDENT | family-name ], "{", "(", logical-value, ")", { infix-op, frame-prefix }, "}" ;
+computed-word = [ IDENT | family-name ], "{", "(", logical-value, ")", { ( infix-op | template-keyword ), frame-prefix }, "}" ;
 frame-place = ( CORE-NAME | family-name | computed-word ),
               { ".", name-part, [ "(", logical-value, ")", "[", frame-index, "]" ] | "[", ( frame-window | frame-index ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
@@ -347,9 +347,9 @@ plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
           | catalog-name, "::", "[", CORE-NAME, CORE-NAME, { CORE-NAME }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
-(* A braced operator in a template must expand to a single infix-op. *)
-logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
-logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
+(* A selected operator must expand to an infix-op. Bounds and updates require a numeric-op. *)
+logical-value = frame-prefix, { ( infix-op | template-keyword ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
+logical-bound = frame-prefix, { ( numeric-op | template-keyword ), frame-prefix } ;
 (* Type arguments touch the preceding name and end before "(" or ".". *)
 frame-prefix = { prefix-op }, frame-primary,
                { ( "(", [ frame-value-arguments ], ")" | ".", CORE-NAME, [ frame-type-arguments ] | "[", ( frame-window | frame-index ), "]" | "?" ) | ".", family-name, [ frame-type-arguments ] } ;
@@ -399,7 +399,7 @@ logical-call = logical-operation, "(", [ frame-value-arguments ], ")" ;
 logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call | logical-place-call | "invoke", parallel-call ) ;
 (* A typed group shares one initializer. *)
 logical-binding = destination-names, ":", role-type, ":=", logical-value
-                | binding-names, ":=", logical-results ;
+                | ( binding-names | computed-word ), ":=", logical-results ;
 logical-fallback = "or", "return", [ logical-body-results ] ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
 logical-using = "using", [ "on", "fail" ], name-part, [ ( [ ":", role-type ], ":=" | "=" ), logical-value ] ;

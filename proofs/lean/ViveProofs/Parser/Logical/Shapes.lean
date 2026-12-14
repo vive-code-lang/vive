@@ -25,8 +25,8 @@ abbrev args := ref "frame-value-arguments"
 abbrev spec := ref "frame-type-arguments"
 abbrev bound := ref "logical-bound"
 abbrev setItem := ref "logical-set-member"
-def binary := alt (ref "infix-op") (literal "{" ⋅ core ⋅ literal "}") ⋅ pref
-def numeric := ref "numeric-op" ⋅ pref
+def binary := alt (ref "infix-op") (ref "template-keyword") ⋅ pref
+def numeric := alt (ref "numeric-op") (ref "template-keyword") ⋅ pref
 def interval := bound ⋅ alt (literal "..") (literal "..=") ⋅ bound
 def member := literal "in" ⋅ alt (ref "logical-membership-set") interval
 def tail := alt binary member
@@ -159,7 +159,7 @@ theorem Rest.operator (h : Chain g (power+1) (advance s) t) (forms : Supplies g 
     · intro bound
       have num : AngleSyntax g (ref "numeric-op") s (advance s) :=
         (AngleSyntax.literal rfl).grant (numeric_op forms (by omega))
-      exact Series.single (num.seq head)
+      exact Series.single (num.left.seq head)
     · have safe : ∀ p ∈ precedences, p.2 < 12 := by decide +kernel
       have small : priority (token s).text < 12 := safe _ (priority_mem (by omega))
       omega
