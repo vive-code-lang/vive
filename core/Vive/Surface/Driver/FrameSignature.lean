@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
 import Vive.Identifier.Fresh
 import Vive.Identifier.Qualified
 import Vive.Source.FrameMarkers
@@ -294,13 +295,12 @@ where
     signatures already carry all result types in their entry slots. -/
 def frameTypes (s : Source.Signature) : List String :=
   let entries := s.entry.filterMap fun | .slot f => f.type | _ => none
-  if s.logical.isSome then entries else
-    let types := fun (e : Source.Exit) => e.fields.filterMap fun w => do
-      if Source.hasMarker w '%' || Source.hasMarker w '@' then none
-      let (_,ty) ← Source.annotation? w
-      guard (ty != "vacant")
-      return ty
-    types s.ok ++ types s.err ++ entries
+  let types := fun (e : Source.Exit) => e.fields.filterMap fun w => do
+    if Source.hasMarker w '%' || Source.hasMarker w '@' then none
+    let (_,ty) ← Source.annotation? w
+    guard (ty != "vacant")
+    return ty
+  Analysis.unique (if s.logical.isSome then entries else types s.ok ++ types s.err ++ entries)
 
 /-- Qualify only the literal nominals that would be displayed as
     parameters. Keep their defining identities in the reached type set. -/
