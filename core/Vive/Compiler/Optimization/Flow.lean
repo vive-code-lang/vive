@@ -25,6 +25,8 @@ theorem validated : CallFrame.validates p (retention p) = true := CallFrame.infe
     fun i => !ok || d != i
   | .protocol _ | .bank (.save ..) | .choice => fun _ => true
   | _ => match Range.writtenSlots ok op with
+    | some [] => fun _ => true
+    | some [d] => fun i => i != d
     | some changed => fun i => !changed.contains i
     | none => fun i => Homes.stable op i || CallFrame.keeps {} i ok op
 
@@ -36,7 +38,11 @@ theorem keeps (raw : runOp policy s mem op = .ok out) (survived : survives plan 
   · rcases Bool.or_eq_true_iff.mp survived with known|kept
     · exact Homes.sameSlot raw known
     · exact CallFrame.primitive_frame raw kept
-  · exact Range.reference_writes raw writes i (by simpa using survived)
+  · rename_i changed
+    apply Range.reference_writes raw writes i
+    cases changed with
+    | nil => simp
+    | cons d xs => cases xs <;> simpa using survived
 
 theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives plan op ok i = true) :
     t[i]? = s[i]? := by

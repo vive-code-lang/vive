@@ -178,9 +178,11 @@ structure State where
   words : Homes.Facts
   fields : FieldWords.Facts
   cells : Cells.Facts
-  deriving DecidableEq
 
-instance : BEq State := instBEqOfDecidableEq
+instance : DecidableEq State := fun a b =>
+  decidable_of_iff (a.words == b.words && (a.fields == b.fields && a.cells == b.cells))
+    (by cases a; cases b; simp)
+
 instance : EmptyCollection State := ⟨⟨[],[],[]⟩⟩
 
 structure Holds (state : State) (s : Slots) : Prop where

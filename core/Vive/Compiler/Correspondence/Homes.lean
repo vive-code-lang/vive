@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow
 import Vive.Core.DeferredIndex
+import Vive.Core.IR.Arg
 import Vive.Core.ReferenceFacts
 import Vive.Core.RangeReference
 import Vive.Core.Reference.Provider.History
@@ -60,18 +61,23 @@ theorem sameSlot (raw : runOp policy s m op = .ok out)
           Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne]
       | split
 
-private def stableSource (ok : Nat → Bool) : Arg → Bool
-  | .lit _ => true | .reg i => ok i
-
 def filter (ok : Nat → Bool) (facts : Facts) : Facts :=
-  facts.filter fun pair => ok pair.1 && stableSource ok pair.2
+  let live := fun (p : Nat × Arg) => ok p.1 && IR.Arg.onRegister ok p.2
+  if facts.all live then facts else facts.filter live
+
+theorem retained (hit : p ∈ filter ok facts) : p ∈ facts ∧ ok p.1 ∧ IR.Arg.onRegister ok p.2 := by
+  unfold filter at hit
+  dsimp only at hit
+  split at hit
+  · rename_i all
+    exact ⟨hit, Bool.and_eq_true_iff.mp (List.all_eq_true.mp all p hit)⟩
+  · exact (List.mem_filter.mp hit).imp_right Bool.and_eq_true_iff.mp
 
 private abbrev keep (op : Op) := filter (stable op)
 
 theorem kept (valid : Holds facts s) (same : ∀ i, ok i = true → t[i]? = s[i]?) : Holds (filter ok facts) t := by
   rintro ⟨i,r⟩ mem
-  obtain ⟨had,both⟩ := List.mem_filter.mp mem
-  obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp both
+  obtain ⟨had,left,right⟩ := retained mem
   have prior := valid _ had
   cases r with
   | lit w => simpa only [meaning,liveAt,same _ left] using prior

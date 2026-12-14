@@ -32,8 +32,7 @@ theorem extended (known : Optimization.Holds facts s) (agree : Agree m s t) (ext
   refine ⟨known.typed,?_,known.places,known.cells,known.intervals,known.fieldWords⟩
   rintro ⟨d,a⟩ hit
   rcases List.mem_append.mp hit with here | prior
-  · obtain ⟨mem,both⟩ := List.mem_filter.mp here
-    obtain ⟨visible,readable⟩ := Bool.and_eq_true_iff.mp both
+  · obtain ⟨mem,visible,readable⟩ := Homes.retained here
     have input : Visibility.argument m.visible a := by cases a <;> exact readable
     exact (agree.live visible).trans ((extra _ mem).trans (sameValue a input agree).symm)
   · exact known.words _ prior
