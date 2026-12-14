@@ -416,7 +416,10 @@ object gives the captured default place type and named input roles,
 including their edit permissions and field bindings. Assembly fragments also set `assembly` to true.
 A typed input and a syntax default supplying its type refer to the
 definition’s scope. A `signature` displays the caller’s visible
-spelling. Syntax parameters keep their own names. A template’s
+spelling. A syntax parameter at the root of a qualified type keeps
+its name even if an import has the same alias. For example, in
+`syntax lib=Ink, n:lib.Item`, the input type stays `lib.Item`.
+The review follows `Ink.Item` for the default. A template’s
 optional `constants` object maps scalar code reads to their values,
 including masks, column cells and family lengths. If a template can
 select either a mask bit or a column of that name, the column key

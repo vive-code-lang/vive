@@ -289,19 +289,23 @@ where
 /-- Literal annotations belong to the definition. All syntax parameters
     are visible in an annotation. Only earlier ones are visible in a default. -/
 def templateCaptures (f : DeclarationFamily) (defining : TypeBindings) : TypeBindings := Id.run do
-  if !f.statements || defining.isEmpty then return {}
+  unless f.statements && !defining.isEmpty && f.parameters.any (·.input matches .capture (.value (some _))) do return {}
   let vars := f.parameters.toList.filter (!·.input.captured)
-  let mut owner := vars.foldl (fun ns p => ns.erase p.key) (defining : TypeNames)
+  let slot := fun (p : TemplateFormal) => "{" ++ Family.unbraced p.key ++ "}"
+  let mut slots : Substitution.Bindings := .ofList (vars.map fun p => (p.key,slot p))
+  let owner : TypeNames := defining
   let mut bound : TypeBindings := {}
   let mut used := []
   for p in f.parameters do
     let .capture (.value (some ty)) := p.input | continue
-    if let some symbol := owner.nominal? ty.val then bound := bound.insert p.key symbol
-    else used := ty.val :: used
+    let name := if slots.isEmpty then ty.val else Substitution.text ty.val slots
+    if let some symbol := owner.nominal? name then bound := bound.insert p.key symbol
+    else used := name :: used
   for p in vars.reverse do
-    if let some id := defining[p.key]? then owner := owner.insert p.key id
-    unless used.contains p.key do continue
-    let some ty := p.default?.map TypeNames.expandNotation | continue
+    slots := slots.erase p.key
+    unless used.contains (slot p) do continue
+    let some raw := p.default? | continue
+    let ty := TypeNames.expandNotation (if slots.isEmpty then raw else Substitution.text raw slots)
     let roots := typeRoots [ty]
     if roots.any (fun n => (owner.nominal? n).isSome) then bound := bound.insert p.key (owner.resolve ty)
     used := roots ++ used

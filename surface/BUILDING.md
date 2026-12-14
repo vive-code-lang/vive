@@ -525,7 +525,11 @@ A change to a private type can change the fingerprint. For
 `Size_Blue`. If a loop or a helper fixes `tag` to `Red`, only
 `Size_Red` contributes. The same rule applies to a default like
 `syntax size=Box<Size_{tag}>` used as `n:{size}`. These types stay
-private.
+private. If the fragment declares `syntax lib=Ink, n:lib.Item`,
+look for `lib.Item` in its parameters. To check the default, find
+`Item` in the file imported as `Ink`. For `Box<lib.Item>`, the
+report can name the defining `Box` and show the argument as
+`{lib}.Item`.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other

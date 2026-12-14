@@ -741,6 +741,28 @@ pub signature Row n:Width
         self.assertEqual(after['aliases']['model.Width']['resolved']['kind'], 'u32')
         self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_a_syntax_parameter_shadows_an_import_in_a_capture_type(self):
+        provider = """import first as Keys
+import second as Ink
+type Box<T> = T
+pub fragment Direct(place dst, syntax Keys=Ink, n:Keys.Item=255)
+  dst = word(n +% 1)
+pub fragment Wrapped(place dst, syntax `Keys`=Ink, syntax T=Box<`Keys`.Item>, n:T=255)
+  dst = word(n +% 1)
+"""
+        files = {'first.vive': 'pub type Item = u8', 'second.vive': 'pub type Item = u16',
+                 'other.vive': 'pub type Item = u16', 'color.vive': provider}
+        fields = dict(path='app.vive', source='pub import color (Direct, Wrapped)', files=files)
+        before = request('api', **fields)
+        direct, = request('signature', entry='Direct', **fields)['templates']
+        wrapped, = request('signature', entry='Wrapped', **fields)['templates']
+        self.assertEqual(direct['parameters'][2]['type'], 'Keys.Item')
+        self.assertEqual(wrapped['parameters'][2]['default'], 'color.Box<{`Keys`}.Item>')
+        files['color.vive'] = provider.replace('import first', 'import other')
+        self.assertEqual(before['fingerprint'], request('api', **fields)['fingerprint'])
+        files['second.vive'] = 'pub type Item = u8'
+        self.assertNotEqual(before['fingerprint'], request('api', **fields)['fingerprint'])
+
     def test_family_default_width_tracks_actual_instantiations(self):
         files = {'data.vive': """type Width = u16
 places: Width
