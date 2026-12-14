@@ -7,7 +7,7 @@ import Vive.Text.Scan
 namespace Vive.C.Scalar.Lexer
 
 def reserved : List String := keywords ++ [
-  "bool","true","false","NULL","INT64_C","UINT64_C","UINT32_C","UINT8_MAX","UINT16_MAX","UINT32_MAX","VV_RESTRICT",
+  "bool","true","false","NULL","INT64_C","UINT64_C","UINT32_C","UINT8_MAX","UINT16_MAX","UINT32_MAX","UINT64_MAX","VV_RESTRICT",
   "CHAR_BIT","vv_select","vv_select32","vv_word_min","vv_word_max","vv_clz64","vv_ctz64","vv_clz64_from32","vv_ctz64_from32"]
 
 private def reservedNames := keywordTable reserved

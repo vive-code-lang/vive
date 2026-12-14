@@ -25,7 +25,7 @@ def word : Read String
 
 def name : Read String := do
   let id ← word
-  guard (Scalar.Lexer.identifier id && id != "size_t" && id != "UINT64_MAX")
+  guard (Scalar.Lexer.identifier id && id != "size_t")
   return id
 
 /-- The closing parenthesis is consumed. -/

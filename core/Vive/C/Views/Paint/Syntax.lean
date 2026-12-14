@@ -77,7 +77,7 @@ private def range : Read (UInt64 × UInt64 × Place × Expr) := fun ts => do
   return ((lo,hi,index,limit),rest)
 
 def parse : Read Plan := do
-  let some rest := Ordered.start (← get) | failure
+  let some rest := Scalar.Ordered.preamble (← get) | failure
   set rest
   let h ← optional hint
   let (lo,hi,index,limit) ← range

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Ordered.Guard
 import Vive.C.Scalar.Worker.Initializers
+import Vive.C.Reader
 
 /-!
 # A guarded counted C loop
@@ -24,19 +25,26 @@ structure Region where
   advances : List Action
   exit : String
 
-private def scopeEnd (depth : Nat) (found : Tokens) : Tokens → Option (Tokens × Tokens)
+/-- Rename the two loop locals while scanning their scope. Refuse a
+    capture of either generated name before reading the statements. -/
+private def scopeEnd (laps lap : String) (depth : Nat) (found : Tokens) : Tokens → Option (Tokens × Tokens)
   | [] => none
-  | .symbol "{" :: ts => scopeEnd (depth+1) (.symbol "{" :: found) ts
-  | .symbol "}" :: ts => if depth == 0 then some (found.reverse,ts) else scopeEnd (depth-1) (.symbol "}" :: found) ts
-  | t :: ts => scopeEnd depth (t :: found) ts
+  | .symbol "{" :: ts => scopeEnd laps lap (depth+1) (.symbol "{" :: found) ts
+  | .symbol "}" :: ts => if depth == 0 then some (found.reverse,ts) else scopeEnd laps lap (depth-1) (.symbol "}" :: found) ts
+  | t :: ts => do
+    let t ← match t with
+      | .name "laps" => some (.name laps)
+      | .name "lap" => some (.name lap)
+      | .name name => if name == laps || name == lap then none else some t
+      | _ => some t
+    scopeEnd laps lap depth (t::found) ts
 
-private def iterator (laps lap : String) : Tokens → Option (String × Tokens)
-  | .name "for" :: .symbol "(" :: .name "uint64_t" :: .name index :: .symbol "=" :: .number 0 :: .symbol ";" ::
-      .name cur :: .symbol "<" :: .name limit :: .symbol ";" :: .symbol "++" :: .name updated :: .symbol ")" ::
-      .symbol "{" :: ts => do
-    guard (index == lap && cur == lap && limit == laps && updated == lap)
-    Parser.jump ts
-  | _ => none
+private def iterator (laps lap : String) : Read String := do
+  Read.equal (Read.after "for (uint64_t" Read.named) lap
+  Read.equal (Read.after "= 0;" Read.named) lap
+  Read.equal (Read.after "<" Read.named) laps
+  Read.equal (Read.after "; ++" Read.named) lap
+  Read.target ") {"
 
 private def updates (scope : Parser.Scope) (ts : Tokens) : Option (List Action × String) := do
   let (body,.symbol "}" :: tail) ← Parser.increments scope ts.length ts | none
@@ -55,23 +63,13 @@ private def latch (scope : Parser.Scope) (depth : Nat) (found : Tokens) :
   | .symbol "}" :: ts => if depth == 0 then none else latch scope (depth-1) (.symbol "}" :: found) ts
   | t :: ts => latch scope depth (t :: found) ts
 
-private def renamed (ts : Tokens) (stem : String) : Option (String × String × Tokens) := do
-  if stem.isEmpty then return ("laps","lap",ts)
-  let count := stem ++ "_laps"
-  let index := stem ++ "_lap"
-  guard (!ts.contains (.name count) && !ts.contains (.name index))
-  let routed := ts.map fun
-    | .name "laps" => .name count
-    | .name "lap" => .name index
-    | t => t
-  return (count,index,routed)
-
 /-- The optional stem disambiguates the two automatic counter
     objects from those in other loop scopes of the same function. -/
 def Region.parse (ts : Tokens) (scope : Parser.Scope := {}) (stem := "") : Option (Region × Tokens) := do
-  let .symbol "{" :: .name "uint64_t" :: .name "laps" :: .symbol ";" :: .name "if" :: .symbol "(" :: ts := ts | none
-  let (ts,tail) ← scopeEnd 0 [] ts
-  let (laps,lap,ts) ← renamed ts stem
+  let ts ← preamble ts
+  let lap := if stem.isEmpty then "lap" else stem ++ "_lap"
+  let laps := lap ++ "s"
+  let (ts,tail) ← scopeEnd laps lap 0 [] ts
   let (conditions,.symbol "{" :: ts) ← Guard.parse ts scope laps | none
   let (initial,ts) ← Parser.initializers scope ts.length ts
   let (first,ts) ← iterator laps lap ts

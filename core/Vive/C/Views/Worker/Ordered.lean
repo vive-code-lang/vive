@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Bounded
+import Vive.C.Scalar.Ordered.Guard
 
 /-! Read a scoped loop-count test. The true edge enters the labeled
     copy inside the scope and the false edge falls through to the
@@ -31,10 +32,6 @@ def constant : Tokens → Option (UInt64 × Tokens)
     if k < UInt64.size then some (k.toUInt64,rest) else none
   | _ => none
 
-def start : Tokens → Option Tokens
-  | .symbol "{" :: .name "uint64_t" :: .name "laps" :: .symbol ";" :: .name "if" :: .symbol "(" :: ts => some ts
-  | _ => none
-
 def limits (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := do
   let .symbol "(" :: .name "laps" :: .symbol "=" :: ts := tokens | none
   let (count,.symbol "," :: .name "true" :: .symbol ")" :: .symbol "&&" ::
@@ -45,7 +42,7 @@ def limits (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := do
     | rest => some (UInt64.size.pred.toUInt64,rest)
   return (count,lo,hi,rest)
 
-def interval (tokens : Tokens) := (start tokens).bind limits
+def interval (tokens : Tokens) := (Scalar.Ordered.preamble tokens).bind limits
 
 /-- Splice the guarded labels into the outer scope. References to the
     guard's local count would escape its lifetime in the flattened body. -/

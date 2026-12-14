@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Runtime.Elements
 import Vive.C.Views.Runtime.Active
+import Vive.C.Scalar.Header.Control
 
 /-! Parse the active function bodies and the descriptor layouts in
     the supplied C header. Substitutions use the target's unsigned
     uintptr_t and its maximum, preserving casts in the expression AST. -/
 namespace Vive.C.Views.Runtime.Parser
-open Scalar (Tokens Token Expr Place)
+open Scalar (Token Expr Place)
 open Scalar.Header (structLayout)
 
 private def clean (text : String) : Option String := do
@@ -24,46 +25,24 @@ private def expand : Token → Token
 
 private def expr := Scalar.Parser.expression {intrinsics := true}
 
-private def declarators : Nat → Tokens → Option (List (Place × Expr) × Tokens)
-  | k+1,.name var :: .symbol "=" :: tail => do
-    guard (Scalar.Lexer.identifier var)
-    let (value,ts) ← expr tail
-    let d := (Place.name var,value)
-    match ts with
-    | .symbol ";" :: rest => return ([d],rest)
-    | .symbol "," :: rest =>
-      let (ds,rest) ← declarators k rest
-      return (d::ds,rest)
-    | _ => none
-  | _,_ => none
+private def declarator : Read (Place × Expr) := do
+  let id ← Read.named
+  guard (Scalar.Lexer.identifier id)
+  return (.name id,← Read.after "=" expr)
 
-private def body : Nat → Tokens → Option (Body × Tokens)
-  | _+1,.name "return" :: ts => do
-    let (x,.symbol ";" :: rest) ← expr ts | none
-    return (.ret x,rest)
-  | k+1,.name "if" :: .symbol "(" :: ts => do
-    let (test,.symbol ")" :: tail) ← expr ts | none
-    let (yes,rest) ← match tail with
-      | .symbol "{" :: tail => do
-        let (b,.symbol "}" :: rest) ← body k tail | none
-        pure (b,rest)
-      | .name "return" :: _ => body k tail
-      | _ => none
-    let (no,rest) ← body k rest
-    return (.branch test yes no,rest)
-  | k+1,ts => do
-    if let .name ty :: tail := ts then
-      if ty == "bool" || ty == "uint64_t" then
-        let (decls,rest) ← declarators k tail
-        let (b,rest) ← body k rest
-        let t := if ty == "bool" then Scalar.Header.Formal.flag else .word
-        return (decls.foldr (fun (p,e) b => Body.bind p t e b) b,rest)
-    let (.outer p,.symbol "=" :: tail) ← Scalar.Parser.object {} ts | none
-    guard (p == endpoint "first" || p == endpoint "last")
-    let (v,.symbol ";" :: tail) ← expr tail | none
-    let (b,rest) ← body k tail
-    return (.bind p .word v b,rest)
-  | 0,_ => none
+private def statement : Read (Body → Body) := do
+  if let .name ty :: rest := ← get then
+    if ty == "bool" || ty == "uint64_t" then
+      set rest
+      let decls ← Scalar.TokenReader.commaList ";" declarator
+      let t := if ty == "bool" then Scalar.Header.Formal.flag else .word
+      return fun b => decls.foldr (fun (p,e) => Body.bind p t e) b
+  let place ← Read.object
+  guard (place == endpoint "first" || place == endpoint "last")
+  return Body.bind place .word (← Read.after "=" expr <* Read.skip ";")
+
+private def grammar : Scalar.Header.Control Body :=
+  ⟨expr,statement,Body.ret,Body.branch,none⟩
 
 def read (clang : Bool) (header name params : String) : Option Body := do
   let profile := fun directive => if directive == "#ifdef __clang__" then some clang else none
@@ -71,7 +50,7 @@ def read (clang : Bool) (header name params : String) : Option Body := do
   let tokens ← Scalar.Lexer.tokenize (← clean definition)
   let args := "static inline bool " ++ name ++ "(" ++ params ++ ") {"
   let tail := (← Scalar.Header.consume args tokens).map expand
-  let (b,[.symbol "}"]) ← body tail.length tail | none
+  let (b,[.symbol "}"]) ← grammar.read tail | none
   return b
 
 def library (clang : Bool) (header : String) : Option Library := do

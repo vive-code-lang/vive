@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Ordered.Runtime.Model
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Scalar.Header.Control
 
 /-! Read both complete helper definitions. Parse scalar expressions
 through the ordinary C reader. Each switch arm ends in a break and
@@ -9,85 +9,53 @@ namespace Vive.C.Scalar.Ordered.Runtime.Parser
 open Vive.C.Views.Runtime (Body)
 open Vive.Core.IR (WordRelation)
 
-private def expand : Token → Token
-  | .name "UINT64_MAX" => .unsigned (2^64-1)
-  | token => token
-
-open Header (consume)
-
-def function_ (header name params : String) : Option Tokens := do
-  return (← Header.functionTokens header name params).map expand
+open Header (consume functionTokens)
 
 private def expr := Scalar.Parser.expression {}
 
-private inductive Chain where
-  | done
-  | ret (e : Expr)
-  | bind (p : Place) (v : Expr) (more : Chain)
-  | branch (test : Expr) (yes next : Chain)
+/-- A break resumes the common suffix. A function must return
+    even when no suffix is available. -/
+private abbrev Chain := Option Body → Option Body
 
-private def follow (tail : Option Body) : Chain → Option Body
-  | .done => tail
-  | .ret e => some (.ret e)
-  | .bind p v next => do return .bind p .word v (← follow tail next)
-  | .branch test yes next => do
-    let rest ← follow tail next
-    return .branch test (← follow (some rest) yes) rest
+private def assign (p : Place) (v : Expr) (rest : Chain) : Chain :=
+  fun tail => (rest tail).map (.bind p .word v)
 
-private def assignment : Tokens → Option ((Place × Expr) × Tokens)
-  | .symbol "++" :: .name "k" :: .symbol ";" :: tail =>
-    some ((.name "k",.binary .add (.load (.outer (.name "k"))) (.literal .int 1)),tail)
-  | ts => do
-    let (place,ts) ← match ts with
-      | .name "uint64_t" :: .name "distance" :: .symbol "=" :: ts => some (Place.name "distance",ts)
-      | _ => do
-        let (.outer p,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
-        guard (p == .name "k" || p == output "count" || p == output "value")
-        pure (p,ts)
-    let (value,.symbol ";" :: ts) ← expr ts | none
-    return ((place,value),ts)
+private def branch (test : Expr) (yes next : Chain) : Chain := fun tail => do
+  let rest ← next tail
+  return .branch test (← yes (some rest)) rest
 
-private def chain : Nat → Tokens → Option (Chain × Tokens)
-  | _,ts@(.name "break" :: _) | _,ts@(.symbol "}" :: _) => some (.done,ts)
-  | _,.name "return" :: ts => do
-    let (value,.symbol ";" :: ts) ← expr ts | none
-    return (.ret value,ts)
-  | k+1,.name "if" :: .symbol "(" :: ts => do
-    let (test,.symbol ")" :: ts) ← expr ts | none
-    let (yes,rest) ← match ts with
-      | .symbol "{" :: ts => do
-        let (yes,.symbol "}" :: rest) ← chain k ts | none
-        pure (yes,rest)
-      | .name "return" :: _ => chain k ts
-      | _ => none
-    let (next,rest) ← chain k rest
-    return (.branch test yes next,rest)
-  | k+1,ts => do
-    let ((p,v),ts) ← assignment ts
-    let (next,ts) ← chain k ts
-    return (.bind p v next,ts)
-  | 0,_ => none
+private def assignment : Read (Chain → Chain) := do
+  if ← Read.accept "++k;" then
+    return assign (.name "k") (.binary .add (.load (.outer (.name "k"))) (.literal .int 1))
+  let p ← if ← Read.accept "uint64_t distance =" then pure (Place.name "distance") else do
+    let p ← Read.object <* Read.skip "="
+    guard (p == .name "k" || p == output "count" || p == output "value")
+    pure p
+  return assign p (← expr <* Read.skip ";")
+
+private def grammar : Header.Control Chain :=
+  ⟨expr,assignment,fun v _ => some (.ret v),branch,some id⟩
 
 def finish (ts : Tokens) : Option Body := do
-  let (body,[.symbol "}"]) ← chain ts.length ts | none
-  follow none body
+  let (body,[.symbol "}"]) ← grammar.read ts | none
+  body none
 
 private def arms : Nat → Tokens → Option (List (WordRelation × Body) × Body)
   | _,.symbol "}" :: ts => do return ([],← finish ts)
   | k+1,.name "case" :: .name tag :: .symbol ":" :: ts => do
     let rel ← relation tag
-    let (body,.name "break" :: .symbol ";" :: ts) ← chain ts.length ts | none
+    let (body,.name "break" :: .symbol ";" :: ts) ← grammar.read ts | none
     let (more,suffix) ← arms k ts
     guard ((more.lookup rel).isNone)
-    return ((rel,← follow (some suffix) body)::more,suffix)
+    return ((rel,← body (some suffix))::more,suffix)
   | _,_ => none
 
 def library (header : String) : Option Library := do
   Header.layout header "enum vv_loop_relation {"
     "VV_LOOP_LT, VV_LOOP_LE, VV_LOOP_GT, VV_LOOP_GE, VV_LOOP_EQ, VV_LOOP_NE" "};"
-  let offset ← function_ header "vv_loop_offset"
+  let offset ← functionTokens header "vv_loop_offset"
     "uint64_t base, bool negative, uint64_t offset, uint64_t *value"
-  let count ← function_ header "vv_loop_count"
+  let count ← functionTokens header "vv_loop_count"
     ("uint64_t start, uint64_t limit, bool down, uint64_t step, bool negative_phase, uint64_t phase, " ++
       "enum vv_loop_relation test, bool post, uint64_t *count")
   let cases ← consume

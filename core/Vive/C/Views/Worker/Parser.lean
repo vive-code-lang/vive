@@ -81,17 +81,13 @@ private def consumption (scope : String) (len : Nat) : Block → Block
     if Views.Motion.declared scope len key then .calculation (.saved ⟨dst,key,next⟩) else b
   | b => b
 
-private def body (scope : String) (len : Nat) : Nat → Tokens → Option (List (String × Block) × Tokens)
-  | fuel+1,.name label :: .symbol ":" :: ts => do
-    if label == scope ++ "_motion_advance" then
-      let .symbol ";" :: tail := ts | none
-      let (batch,.symbol "}" :: after_) ← Views.Motion.increment scope len tail | none
-      return ([(label,.calculation (.batch batch))],after_)
-    guard (label.startsWith (scope ++ "_motion_lap_") && Scalar.Lexer.identifier label)
-    let (b,rest) ← labeled ts
-    let (tail,after_) ← body scope len fuel rest
-    return ((label,consumption scope len b)::tail,after_)
-  | _,_ => none
+private def segment (stem : String) (prepare : Block → Block) : Read (List (String × Block)) :=
+  Read.many fun
+    | .name l :: .symbol ":" :: rest => do
+      guard (l.startsWith stem && Scalar.Lexer.identifier l)
+      let (b,tail) ← labeled rest
+      return ((l,prepare b),tail)
+    | _ => none
 
 /-- The first-lap form initializes the caches before the original
     head. Use a distinct internal name for this point, since a
@@ -105,21 +101,13 @@ def redirect (scope : String) : Block → Block
   | .assign p e l => .assign p e (destination scope l)
   | b => b
 
-private def initialLap (scope : String) : Nat → Tokens → Option (List (String × Block) × Tokens)
-  | fuel+1,ts@(.name l :: .symbol ":" :: rest) => do
-    if l == scope ++ "_motion_init" then return ([],ts)
-    guard (l.startsWith (scope ++ "_motion_first_") && Scalar.Lexer.identifier l)
-    let (b,tail) ← labeled rest
-    let (rows,ts) ← initialLap scope fuel tail
-    return ((l,redirect scope b) :: rows,ts)
-  | _,_ => none
-
 private def prefixRows (scope entry : String) (head : Block) (ts : Tokens) :
     Option (List (String × Block) × String × Tokens) := do
   let init := scope ++ "_motion_init"
   if let .jump dst := head then
-    if dst.startsWith (scope ++ "_motion_first_") then
-      let (first,tail) ← initialLap scope ts.length ts
+    let stem := scope ++ "_motion_first_"
+    if dst.startsWith stem then
+      let (first,tail) ← segment stem (redirect scope) ts
       let some (key,b) := first.head? | none
       guard (key == dst)
       return ((entry,b) :: first,destination scope init,tail)
@@ -133,8 +121,11 @@ def region (label : String) : Tokens → Option (List (String × Block) × Token
     let (first,name,.name init :: .symbol ":" :: .symbol ";" :: ts) ← prefixRows scope label head rest | none
     guard (init == scope ++ "_motion_init")
     let (batch,rest) ← Views.Motion.initial scope ts
-    let (rows,tail) ← body scope batch.count rest.length rest
-    return (first ++ (name,.calculation (.batch batch)) :: rows,tail)
+    let (rows,.name last :: .symbol ":" :: .symbol ";" :: ts) ←
+      segment (scope ++ "_motion_lap_") (consumption scope batch.count) rest | none
+    guard (last == scope ++ "_motion_advance")
+    let (steps,.symbol "}" :: tail) ← Views.Motion.increment scope batch.count ts | none
+    return (first ++ (name,.calculation (.batch batch)) :: (rows ++ [(last,.calculation (.batch steps))]),tail)
   | _ => none
 
 end Motion

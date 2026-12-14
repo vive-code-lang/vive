@@ -16,6 +16,10 @@ open Core.IR (WordRelation)
 
 deriving instance Repr for WordRelation
 
+def preamble : Tokens → Option Tokens
+  | .symbol "{" :: .name "uint64_t" :: .name "laps" :: .symbol ";" :: .name "if" :: .symbol "(" :: ts => some ts
+  | _ => none
+
 structure CountParams where
   down : Bool
   step : UInt64

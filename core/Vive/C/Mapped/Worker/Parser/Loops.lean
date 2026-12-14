@@ -17,15 +17,6 @@ private def label (vs : Vars) (ts : Tokens) : Option ((String × Block) × Token
   let (b,ts) ← block vs ts
   return ((key,b),ts)
 
-private def payload (vs : Vars) : Nat → Tokens → Option (Labels × Tokens)
-  | _,[] => some ([],[])
-  | _,ts@(.symbol "}" :: _) => some ([],ts)
-  | n+1,ts => do
-    let (item,ts) ← label vs ts
-    let (items,ts) ← payload vs n ts
-    return (item::items,ts)
-  | 0,_ => none
-
 private def gate (vs : Vars) (local_ : String) (g : Scalar.Ordered.Guard) : Option Gate := do
   let ⟨[],.inline hi lo,[.binary .ge laps min_,.binary .le bound (.binary .div size width)]⟩ := g | none
   guard (decide (hi = bound ∧ laps = .load (.outer (.name local_))))
@@ -35,19 +26,14 @@ private def gate (vs : Vars) (local_ : String) (g : Scalar.Ordered.Guard) : Opti
   let .lit scale ← operand vs width | none
   return ⟨counter,limit,minimum,← extent vs size,scale⟩
 
-private def preamble (ts : Tokens) : Option Tokens := do
-  let .symbol "{" :: .name "uint64_t" :: .name "laps" :: .symbol ";" :: .name "if" :: .symbol "(" :: ts := ts | none
-  return ts
-
 private def fallback (vs : Vars) (ts : Tokens) : Option Branch := do
   let ((_,.branch test yes no),_) ← label vs ts | none
   return ⟨test,yes,no⟩
 
 private def simple (vs : Vars) (entry : String) (ts : Tokens) : Option (Labels × Tokens) := do
-  let ts ← preamble ts
   let (g,.symbol "{" :: ts) ← Scalar.Ordered.Guard.parse ts | none
   let (first,ts) ← Scalar.Parser.jump ts
-  let (body,.symbol "}" :: .symbol "}" :: rest) ← payload vs ts.length ts | none
+  let (body,.symbol "}" :: .symbol "}" :: rest) := Scalar.TokenReader.many (label vs) ts | none
   let some (.branch test yes no) := body.lookup first | none
   let loop : Region := ⟨← gate vs "laps" g,none,← fallback vs rest,⟨test,yes,no⟩⟩
   let entries := body.map fun (key,b) => (key,if key == first then Block.ordered loop false else b)
@@ -70,7 +56,7 @@ private def counted (vs : Vars) (first : Nat) (entry : String) (ts : Tokens) : O
   let step ← writes ds r.advances
   let i ← ds.id? (.name r.lap)
   let n ← ds.id? (.name r.laps)
-  let ((first,.jump start)::body,[]) ← payload (vs ++ ds) r.body.length r.body | none
+  let ((first,.jump start)::body,[]) := Scalar.TokenReader.many (label (vs ++ ds)) r.body | none
   guard (first == r.first && first != r.next)
   let hot : Branch := ⟨.cmp .lt (.reg i) (.reg n),start,r.exit⟩
   let setup : Iteration := ⟨i,n,init,step⟩
@@ -79,12 +65,13 @@ private def counted (vs : Vars) (first : Nat) (entry : String) (ts : Tokens) : O
 
 private def portion (vs : Vars) (first : Nat) (ts : Tokens) : Option (Vars × Labels × Tokens) := do
   if let .name entry :: .symbol ":" :: body := ts then
-    if (preamble body).isSome then
-      guard (Scalar.Lexer.identifier entry && vs.all fun v => v.name != "laps" && v.name != "lap")
-      if let some (code,rest) := simple vs entry body then return ([],code,rest)
+    guard (Scalar.Lexer.identifier entry)
+    if let some head := Scalar.Ordered.preamble body then
+      guard (vs.all fun v => v.name != "laps" && v.name != "lap")
+      if let some (code,rest) := simple vs entry head then return ([],code,rest)
       return ← counted vs first entry body
-    let (one,ts) ← label vs ts
-    return ([],[one],ts)
+    let (one,ts) ← block vs body
+    return ([],[(entry,one)],ts)
   -- A proved branch may leave its original body without a label. Parse
   -- the complete block and give it a name no C jump can target.
   let (unused,tail) ← block vs ts

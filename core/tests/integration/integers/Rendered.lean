@@ -396,6 +396,7 @@ private def loopCase : IO Unit := do
 
 def main : IO Unit := do
   exercise "*a0 = UINT32_MAX + 1; goto L1;" .u64 9 0 0 0
+  exercise "*a0 = UINT64_MAX >> 63; goto L1;" .u64 9 0 0 1
   loopCase
   signExtendCase
   packedCase

@@ -45,7 +45,7 @@ def Guard.expression (ts : Tokens) : Option (Guard × Tokens) := do
   return (← terms [] parts,ts)
 
 def Guard.parse (ts : Tokens) : Option (Guard × Tokens) := do
-  Guard.expression (← Ordered.start ts)
+  Guard.expression (← Scalar.Ordered.preamble ts)
 
 def Dispatch.parse (ts : Tokens) : Option (Dispatch × Tokens) := do
   let (g,ts) ← Guard.parse ts
