@@ -641,6 +641,9 @@ def owned_collections():
     collection, = query("coverage", "examples/owned-collections.vive", "main")["exports"]
     service = collection["proofs"]["serviceExecution"]
     assert service["status"] == "proved" and service["serviceInput"] == "interpreted", service
+    picked, = query("coverage", "bench/owned-collections/deque.vive", "deque_run")["exports"]
+    branch = picked["proofs"]["sourceFramed"]
+    assert branch["status"] == "proved", branch["firstUnsupported"]
     library = {row["sourceName"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
     front = library["deque_front"]
     assert front["proofs"]["referenceFrame"]["status"] == "proved"

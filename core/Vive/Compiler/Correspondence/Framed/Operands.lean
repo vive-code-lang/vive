@@ -156,6 +156,7 @@ def typeFor : Expr → Read String
     if op.text == "!" then return "bool"
     if op.text == "edit" then
       if let some (_,ty) ← byteProjection? arg then return (Core.Ty.bytesOf true ty.packedFormat?).spelling
+      return ← typeFor arg
     if op.text == "&" then return ← borrowType arg
     if Surface.Frame.negativeAtom e then return "i64"
     if op.text == "move" then

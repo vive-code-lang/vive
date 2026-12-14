@@ -747,6 +747,9 @@ to the argument. With `rows[j].keys`, the caller first checks `j`.
 For a [generic input](../tests/integration/object_views/README.md), the
 caller can infer the element type from a copied selection. The reader
 tracks that copy and keeps edits tied to the original place.
+In [`deque_run`](../bench/owned-collections/deque.vive), either arm of
+an `if` expression pops a `Value`. The reader infers that result type
+from the type of `edit queue` in each arm.
 
 For a [tuple assignment](../tests/integration/place_values/values.vive)
 such as `pos, part = segment(data, pos)?`, the call can place the borrowed
