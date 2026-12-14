@@ -269,6 +269,76 @@ pub proc choose(out?, x) -> out
             assert not query(path, make=fill)
 
 
+def caller_policies(path):
+    common = """proc danger(n?:word) ok = n err =
+  fault
+end
+method score<T>(x:&T,n?:word) ok = n err =
+fn zero(x:&word) -> n:word => 0
+fn boom(x:&bool) -> n:word => danger()?
+bind score<word> zero
+bind score<bool> boom
+fn pick<T>(x:&T) -> n:word => ??value
+fn via<U>(x:&U) -> n:word => pick(x)?
+fn other(a:&bool) -> n:word => via(a)?
+"""
+    workers = common + """pub fn pair(a b:&word) -> n:word !{spawn}
+  invoke parallel via(a,l) | via(b,r) ?
+  n = l +% r
+"""
+    path.write_text(workers)
+    assert "score(x)?" in options(query(path)[0])
+    assert not query(path, value="score(x)?")
+    path.write_text(workers.replace("a b:&word", "a b:&bool"))
+    assert "score(x)?" not in options(query(path)[0])
+    query(path, value="score(x)?", reject="parallel worker")
+
+    path.write_text("resource Ticket id:word\n" + common +
+                    "pub fn hold(t:Ticket,a:&bool) -> n:word => via(a)?\n")
+    assert "score(x)?" not in options(query(path)[0])
+    query(path, value="score(x)?", reject="'Ticket' has no implicit disposer")
+    path.write_text("import std.channel\n" + common + """pub proc run(a:&word, n?:word, @tx) ok(a,n,@tx) err(a,@tx)
+  n = via(a)?
+  return
+""")
+    assert "score(x)?" not in options(query(path)[0])
+    query(path, value="score(x)?", reject="declared protocol state")
+
+    path.write_text("""extern c threadsafe fn grip(id:word) -> n:word = lock_it effect lock.acquire@id
+fn alt(key:word) -> n:word => grip(key)?
+fn pick(id key:word) -> n:word => ??value
+fn via(id key:word) -> n:word => pick(key,id)?
+pub fn run(x y:word) -> n:word
+  permit[lock.acquire@x] invoke via(x,y,n)?
+""")
+    choices = options(query(path)[0])
+    assert "alt(key)?" in choices and "grip(id)?" not in choices
+    assert not query(path, value="alt(key)?")
+    query(path, value="grip(id)?", reject="outside the permitted resources")
+
+    cycle = """loop(id,key)?
+fn loop(id key:word) -> n:word
+  if id == 0
+    return pick(key,id)?
+  return loop(id,key)?"""
+    path.write_text(path.read_text().replace("pick(key,id)?", cycle))
+    assert "alt(key)?" not in options(query(path)[0])
+    query(path, value="alt(key)?", reject="recursive effects")
+
+    lock = """extern c threadsafe fn grip(id:word) -> n:word = lock_it effect lock.acquire@id
+extern c threadsafe fn release(id:word) = unlock_it effect lock.release@id
+fn run [deadlock_free](id:word) -> n:word"""
+    path.write_text(lock + " => ??value\n")
+    assert "grip(id)?" not in options(query(path)[0])
+    path.write_text(lock + """
+  receipt:word := ??value
+  invoke release(id) either
+  return receipt
+""")
+    assert "grip(id)?" in options(query(path)[0])
+    assert not query(path, value="grip(id)?")
+
+
 def selected_workers(path):
     callers = """record Policy
 fn duplicate<T>(x:T) -> y:T
@@ -822,6 +892,7 @@ if __name__ == "__main__":
         split(path)
         calls(path)
         selected_workers(path)
+        caller_policies(path)
         constructors(path)
         value_constructors(root / "choices")
         file_imports(root / "helpers")

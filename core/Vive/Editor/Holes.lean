@@ -99,13 +99,67 @@ private def unfinishedWorkers (ctx : Requirements.Context)
       else prev := name :: prev
     return prev) {}
 
+/-- A suspended worker may become faulting or acquire a native effect.
+    Recover the obligations that admission already discharged for its callers. -/
+private def callerLimits (ctx : Requirements.Context) (applications : Thunk Applications)
+    (affected : Std.HashSet String) : Result Limits := do
+  let isolation ← ctx.isolation.get
+  if isolation.names.isEmpty && isolation.nativeTypes.isEmpty then return {}
+  let p := ctx.program
+  let methods := p.methodReader affected.size
+  let selected : ProcInstance → Option ProcInstance := fun site => do
+    guard (!(methods.lookup site.name).any (·.mayOverride site.types) || site.types.all TypeGrowth.isGround)
+    let inst ← (methods.selectMethod site).toOption
+    guard (affected.contains inst.name)
+    return inst
+  let mut roots : List (ProcInstance × Requirements.Predicate) := []
+  for name in affected.toList do
+    let q := ctx.procs[name]!
+    let uses ← Parallel.requirements p q
+    let held ← if ctx.faults.names.isEmpty || !q.decl.slots.any (·.ty.owns) then pure [] else
+      q.filterMapReachable fun ins pc => do
+        let .step (.call n ts args _) .. := ins | none
+        let site : Requirements.Site := {pc,instruction := ins, transferred := none}
+        let mandatory := (site.held q args).filter fun ty => ctx.disposal.val ty != some []
+        some (mandatory.map (Requirements.Predicate.disposeOnFault ⟨n,ts⟩))
+    let goals := uses.map (·.goal) ++ held.flatten
+    if goals.isEmpty then continue
+    let tuples := if q.decl.params.isEmpty then [] else applications.get.getD name []
+    for args in [] :: tuples do
+      let bindings := q.decl.params.zip args
+      for raw in goals do
+        let goal := raw.subst bindings
+        let app ← match goal with
+          | .workerSafe i | .isolated i => pure i
+          | .restricted i _ =>
+            if args.isEmpty && !q.decl.params.isEmpty && !i.types.isEmpty then continue
+            else pure i
+          | .disposeOnFault i ty => if (ctx.disposal.val ty).isNone then pure i else continue
+          | _ => continue
+        if let some inst := selected app then roots := (inst,goal) :: roots
+  let reached ← Analysis.Reachable.reachableFromRoots roots fun (i,goal) => do
+    let calls ← ctx.procs[i.name]!.calleesAt i.types
+    return (calls.filterMap selected).map (·,goal)
+  -- Inference uses isolation at the root and at recursive edges. A new
+  -- effect can change precisely the workers that reach this selected body.
+  let edges := deferredIndex fun _ =>
+    CallPolicy.instanceEdges p (reached.filterMap fun (i,goal) =>
+      if goal matches .restricted .. then some i else none)
+  return reached.foldl (fun table (i,goal) =>
+    let mask := if !(goal matches .restricted ..) then ctx.isolation else deferredIndex fun _ => do
+      let changed ← dependents (← edges.get) [i]
+      return {isolation with selected := changed.foldl (fun t j => t.insert j true) isolation.selected}
+    let limit := CallerLimit.mk goal (ctx.procs[i.name]!.decl.params.zip i.types) mask
+    Analysis.prependRow table (i.name,limit)) {}
+
 private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     (cursor? : Option Hole) : Result (Array Reply) := do
   let p := input.checked
   let (peers,decls,types) ← bindings input doc
   let marks := Analysis.toMapArray holes fun h => (h.marker,h)
   let effects ← Effects.ofChecked p
-  let requirements := Requirements.Context.ofProgram p effects.faults (some effects.workers)
+  let requirements := {Requirements.Context.ofProgram p effects.faults (some effects.workers) with
+    isolation := Thunk.pure (.ok effects.isolation)}
   let applications : Thunk Applications := deferredIndex fun _ =>
     let instances := if effects.faults.instances.isEmpty then (p.methodInstances true).toOption.getD []
       else effects.faults.instances.map Prod.fst
@@ -141,7 +195,8 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     if target.worker.decl.capabilities.used then none
     else if dependent.contains name && (requirements.method? name).isNone then none
     else some target
-  let ctx : Context := ⟨input,effects,requirements,callers,
+  let limits := deferredIndex fun _ => callerLimits requirements applications dependent
+  let ctx : Context := ⟨input,effects,requirements,callers,limits,
     p.declarations,applications,dependent,pending,eligible.mergeSort (·.spelling < ·.spelling),
     Std.HashSet.ofList (doc.rows.flatten.toList.map Surface.Frame.symbolText),types⟩
   let mut reports : Std.HashMap String (Array Reply) := {}

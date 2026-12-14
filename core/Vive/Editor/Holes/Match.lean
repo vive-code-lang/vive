@@ -16,12 +16,20 @@ structure Peer where
 
 abbrev Applications := Std.HashMap String (List (List Ty))
 
+structure CallerLimit where
+  goal : Requirements.Predicate
+  bindings : TypeBindings.Env
+  isolation : Thunk (Result CallRestrictions)
+
+abbrev Limits := Std.HashMap String (List CallerLimit)
+
 /-- Shared by every hole and completion in the snapshot. -/
 structure Context where
   program : Edits.Program
   effects : Effects program.checked
   requirements : Requirements.Context
   callers : Std.HashMap String (List Requirements.Call)
+  limits : Thunk (Result Limits)
   src : Core.Program
   applications : Thunk Applications
   unfinished : Std.HashSet String
@@ -123,17 +131,56 @@ def canSelect (ctx : Requirements.Context) (caller : Proc) (types exact : List T
   TypeBindings.matchesTuple types exact fun bs =>
     caller.bounds.isEmpty || (Requirements.checkArguments ctx.program.records caller bs).isOk
 
-/-- A first concrete call can be absent from the fault table. When the
-    caller holds a mandatory resource, check the workers selected by that call. -/
-private def settlesFault (ctx : Context) (app : ProcInstance) (held : List Ty) : Bool := Id.run do
-  unless app.types.all TypeGrowth.isGround && held.any (fun ty => (ctx.requirements.disposal.val ty).isNone) do
-    return false
+/-- A first concrete call can be absent from the effect table.
+    Check only the workers selected by that call. -/
+private def selectedSafe (ctx : Context) (app : ProcInstance) (policy : CallPolicy) : Bool := Id.run do
   let p := ctx.requirements.program
   let methods := p.methodReader 1
   let .ok root := methods.selectMethod app | return false
   let .ok reached := p.indexedInstances ctx.effects.targets methods [root] | return false
+  let natives := ctx.effects.workers
   return reached.all fun i =>
-    ctx.effects.targets[i.name]!.violation? .noFault ctx.effects.faults.nativeTypes matches .ok none
+    (policy == .noFault || !natives.external i.types) &&
+    (ctx.effects.targets[i.name]!.violation? policy natives.nativeTypes matches .ok none)
+
+private def settlesFault (ctx : Context) (app : ProcInstance) (held : List Ty) :=
+  app.types.all TypeGrowth.isGround && held.any (fun ty => (ctx.requirements.disposal.val ty).isNone) &&
+    selectedSafe ctx app .noFault
+
+/-- Only a newly observed nonisolated call can change the resources or waits
+    of a restricted caller. Recompute its effect trace through the marker. -/
+private def restricted (ctx : Context) (f : Frame) (op : Op) (root : ProcInstance)
+    (rule : Core.Effects.Policy) (isolation : Result CallRestrictions) : Result Unit := do
+  let q := f.worker
+  let ret := q.code.size
+  let code := (q.code.set! f.pc (.step op ret (ret+1))).push (.ret (f.exits.getD true))
+  let procs := ctx.effects.targets.insert q.decl.name (q.withCode (code.push (.ret false)))
+  let trial : Core.Effects.Context := ⟨ctx.program.checked,procs,← isolation⟩
+  if rule == .deadlockFree && f.exits.isNone then
+    -- A later operation can release a lock acquired at a local assignment.
+    discard <| Core.Effects.infer trial root
+  else Core.Effects.check trial root rule
+
+private def respectsCallers (ctx : Context) (f : Frame) (op : Op) : Bool := Id.run do
+  unless f.body.deadlockFree || ctx.callers.contains f.body.name do return true
+  let .call name ts .. := op | return true
+  let .ok limits := ctx.limits.get | return false
+  for ⟨goal,bs,mask⟩ in limits.getD f.body.name [] do
+    let types := TypeBindings.substTuple ts bs
+    let permit := fun (policy : CallPolicy) (r : CallRestrictions) =>
+      !r.external types && match r.callEffect name types with
+        | .safe => true
+        | .excluded => false
+        | .conditional => !types.all TypeGrowth.isGround || selectedSafe ctx ⟨name,types⟩ policy
+    match goal with
+    | .disposeOnFault .. => unless permit .noFault ctx.effects.faults do return false
+    | .isolated _ => unless permit .isolated ctx.effects.isolation do return false
+    | .workerSafe _ => unless permit .concurrent ctx.effects.workers do return false
+    | .restricted root rule =>
+      unless permit .isolated ctx.effects.isolation ||
+          (permit .concurrent ctx.effects.workers && (restricted ctx f op root rule mask.get).isOk) do return false
+    | _ => pure ()
+  return true
 
 /-- Only selected defaults contribute their guarded obligations. -/
 private def active (ctx : Context) (bs : TypeBindings.Env) (use : Requirements.Use) : Bool := Id.run do
@@ -196,8 +243,18 @@ private def loanSites (ctx : Context) (f : Frame) : List TypeBindings.Env := Id.
   return (ctx.applications.get.getD f.body.name []).filterMap fun args =>
     if fixed || args.any arenas.contains then some (f.body.params.zip args) else none
 
+/-- Protocol admission follows names even at an open dispatch. A fault at
+    this marker checks the grants retained by all of its existing callers. -/
+private def canFault (ctx : Context) (f : Frame) : Bool := Id.run do
+  if f.held.used then return false
+  let p := ctx.program.checked
+  unless ctx.callers.contains f.body.name && p.procs.any Capabilities.usesSchedule do return true
+  let q := f.worker.withCode (f.worker.code.set! f.pc .fault)
+  let trial := p.procs.map fun (d : CheckedProc) => if d.decl.name == q.decl.name then q else d
+  return (Capabilities.check {p with procs := trial}).isOk
+
 /-- Validate the selected call, its residual obligations and both exits. -/
-private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.Env))
+private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.Env)) (fault : Thunk Bool)
     (peer : Peer) : Option Suggestion := do
   let ⟨dst,types,indices,args,borrowed,copies⟩ ← bindCall f peer
   let q := peer.worker
@@ -219,7 +276,8 @@ private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.
   for bindings in loans.get do
     let places := borrowed.map fun (s,i) => ({s with ty := s.ty.subst bindings},i)
     guard (ctx.effects.preservesStorage target (TypeBindings.substTuple ts bindings) places)
-  guard (!f.held.used || !ctx.effects.faults.names.contains worker)
+  guard (!ctx.effects.faults.blocked.contains worker || fault.get)
+  guard (respectsCallers ctx f op)
   let (yes,no) ← if copies.isEmpty then (f.transfer op).toOption else do
     let frame ← f.copyInputs? (copies.map (indices[·]!))
     let mut actuals := indices
@@ -247,7 +305,8 @@ private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.
 
 private def payloads (ctx : Context) (f : Frame) : List Suggestion :=
   let loans := deferredIndex fun _ => loanSites ctx f
-  (f.simple ctx.types.resolve).foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f loans))
+  let fault := deferredIndex fun _ => canFault ctx f
+  (f.simple ctx.types.resolve).foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f loans fault))
 
 /-- Resolve each inverse once, using the same slot and layout checks as an
     emitted scope action. Taken scalar clears follow lexical cleanup. -/

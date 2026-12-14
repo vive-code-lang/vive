@@ -187,6 +187,8 @@ With `T:integer` or `T:float`, the server can suggest reads such as `x` or `row.
 
 The server follows existing callers through generic helpers and receiver bindings. When a caller selects `fresh`, the server checks its requirements and skips the default body’s copy requirement. A read-only owner cannot lend a `destinations<T>` field, even when only a caller reveals the field type. If a mandatory resource remains live, the server checks whether a new concrete helper call can fault before offering it. The suggestion lists the requirements still open for future callers.
 
+An existing caller can also hold a mandatory resource or a protocol grant. A fault in your helper can leave that caller unable to unwind. The server checks parallel and isolated calls at the types each caller supplies. For `permit[lock.acquire@x]`, it follows `x` through intervening calls before offering a lock operation. A new effect inside a recursive call can make that check fail. At a return or refusal, it checks an existing `[deadlock_free]` promise. A local assignment can still need a later release.
+
 The server skips unfinished workers, calls that can select them and calls requiring protocol grants. With `x:T` and `T:integer`, `duplicate(x)?` cannot select the `owner` override. A type’s declared empty constructor appears as `..0` with its call details.
 
 An interface member appears under its visible name, such as `View.get(p)?`. The receiver can determine associated types that do not occur in the inputs or results. A direct procedure alias keeps its spelling.
