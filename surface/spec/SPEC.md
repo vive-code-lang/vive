@@ -2733,8 +2733,11 @@ bounds check. The other arm does not run. If the returned loans need explicit
 `&` inputs with the same storage types in the same order, the arms share
 temporary slots for those inputs. This includes a borrowed method receiver.
 Each call infers its type arguments from its own operands.
-A direct arm such as `&y` can supply a single parent of the result type.
-The join retains both possible lenders through the last read of `r`.
+A nested call such as `hold(hold(&x)?)?` retains the loan it passes
+to the outer call. A shorter arm can lend its result through any
+remaining slots of the same storage type. For example, if `larger(a b:&word):&word@a|b`
+returns a loan of either input, `r := if flag then &x else larger(&x,&y)?`
+retains both possible lenders through the last read of `r`.
 [Selected local and indexed loans](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 An explicit conversion such as `u8(src)?` checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical

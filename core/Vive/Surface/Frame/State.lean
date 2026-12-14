@@ -157,18 +157,21 @@ structure State.Workers where
   observations : Std.HashMap String Observation := {}
   observed : Option ObservedFrame := none
 
-/-- A choice lends through the same typed slots on every reached arm.
-    Named keys identify captured inputs. A bare site lends its arm's result. -/
+/-- A shorter arm returns into the first available parent slot.
+    Relays carry that reference to the joined destination. -/
+structure LoanArm where
+  target : String
+  relays : List (String × String)
+  aliases : List (String × String)
+
+/-- Each reached call opens its possible lenders in shared slots. -/
 structure ChoiceLenders where
   result : String
-  slots : List ((Site × Option String) × String)
-  aliases : List (Site × List (String × String))
+  slots : List ((Site × String) × String)
+  arms : List (Site × LoanArm)
 
 def ChoiceLenders.input? (p : ChoiceLenders) (arg : Expr) (formal : String) :=
-  p.slots.lookup (arg.site, some formal)
-
-def ChoiceLenders.relay? (p : ChoiceLenders) (arm : Expr) :=
-  p.slots.lookup (arm.site, none)
+  p.slots.lookup (arg.site,formal)
 
 structure State.Storage where
   wordTemps : Array String := #[]

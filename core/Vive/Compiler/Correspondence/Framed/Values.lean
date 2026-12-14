@@ -412,19 +412,25 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some ty ← hints.producedType? (← get).scope.names.place callee.signature operands | return ← typeFor e
   return ty
 
+private partial def lenderType (e : Expr) : Read String := do
+  let some (c,actuals) ← lenderCall? e | typeFor e
+  let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
+  let some ty ← hints.producedType? (← get).scope.names.place c (pure actuals) | typeFor e
+  return ty
+
 private def selectValue (e : Expr) (site : Site) (test : Term)
     (yes no : Input) (out : String) (kind : Option String) : Read String := do
   let calls := (← read).calls
   let some ty := kind.filter calls.reborrows | conditional site test yes no out
   let prior := (← get).choiceLenders?
   let some p ← calls.choiceLenders? prior e out (Surface.Frame.unanchored ty)
-    lenderCall? (fun _ => borrowType) (temporary ·) | conditional site test yes no out
+    lenderCall? lenderType (temporary ·) | conditional site test yes no out
   let arm := fun (arg : Input) => do
-    if let some labels := p.aliases.lookup arg.term.site then
-      modify fun st => {st with types := st.types.insertMany labels}
-    let some slot := p.relay? arg.term | arg.readAs (some out)
-    discard <| arg.readAs (some slot)
-    effect arg.term.site "borrow.place" [out,slot]
+    let some arm := p.arms.lookup arg.term.site | arg.readAs (some out)
+    unless arm.aliases.isEmpty do
+      modify fun st => {st with types := st.types.insertMany arm.aliases}
+    discard <| arg.readAs (some arm.target)
+    for (src,dst) in arm.relays do effect arg.term.site "borrow.place" [dst,src]
     return out
   modify fun st => {st with choiceLenders? := some p}
   alternatives site test.branch (arm yes) (arm no)

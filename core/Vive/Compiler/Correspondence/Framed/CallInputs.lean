@@ -272,8 +272,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) (saved := false) := do
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
+  let grant := (← get).choiceLenders?.bind (·.input? arg.term f.name)
   if let .unary marker e := arg.term then
-    let grant := (← get).choiceLenders?.bind (·.input? arg.term f.name)
     if marker.text == "&" && PlacePath.parse e matches some (.index ..) then
       return ← finish (← arg.eval grant) none none
     if ["edit", "move", "&"].contains marker.text then
@@ -297,7 +297,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     return ({place := root, first := pos, access := some (.field,keys)} : InputRead)
   let ctx ← read
   let detach := c.detachesValue f && !(complete && (arg.term matches .name _))
-  let operand := if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
+  let operand := if grant.isSome then arg.readAs grant
+    else if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
     else if let some ty := c.inputType? ctx.calls scope.shapes arg.term f hint then arg.pass ty hint
     else arg.readAs none hint
   let slot ← inputSlot operand (detach || later)

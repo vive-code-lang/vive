@@ -206,20 +206,19 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let resolve := fun arm => do
         let some c ← expressionCall? arm | return none
         return some (c.callee,(← c.operands).toList)
-      let borrow := fun op src => bindingHint true (.unary op src)
       let parent := fun ty => do
         let slot ← freshSlot ty
         let name := ((← get).slotLabels.lookup result).getD result
         let name := if privateName name then "selected reference" else name
         modify fun st => {st with slotLabels := (slot,name) :: st.slotLabels}
         return slot
-      if let some p ← calls.choiceLenders? prior e result (unanchored ty) resolve borrow parent then
+      if let some p ← calls.choiceLenders? prior e result (unanchored ty) resolve (bindingHint true) parent then
         let arm := fun (arg : Expr) => do
-          if let some labels := p.aliases.lookup arg.site then
-            modify fun st => {st with types := st.types.insertMany labels}
-          let some slot := p.relay? arg | eval.value arg (some result)
-          discard <| eval.value arg (some slot)
-          emit arg.site ["borrow.place",result,slot]
+          let some arm := p.arms.lookup arg.site | eval.value arg (some result)
+          unless arm.aliases.isEmpty do
+            modify fun st => {st with types := st.types.insertMany arm.aliases}
+          discard <| eval.value arg (some arm.target)
+          for (src,dst) in arm.relays do emit arg.site ["borrow.place",dst,src]
           return result
         modify fun st => {st with choiceLenders? := some p}
         choose t.toSite (eval.branch test) (arm yes) (arm no)
