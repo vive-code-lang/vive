@@ -1140,6 +1140,11 @@ place of the destination's element type. A named seed stays live.
 The caller releases a temporary seed on either exit if its type
 requires disposal.
 
+For a computed `view.write` value, Core receives a place of the
+view's element type. For `slice.find_byte` and `slice.rfind_byte`,
+the searched byte reaches Core in a `u8` place. These instructions
+read the value and leave its place live.
+
 Surface can prepare a computed offer in a fresh place before `buffer.put`,
 `slots.put`, `prefix.put`, `compact.keep`, `cell.new` or `slots.fill`. A slot index
 used across preparation retains its earlier value. Success transfers the

@@ -43,12 +43,20 @@ def StorageInputs.signature (p : StorageInputs) : Callable :=
 @[inline] def Callable.detachesValue (c : Callable) (f : Source.Formal) : Bool :=
   c.captureMode f == .edit || c.consumesValue f
 
-private def needsWordRead (v : Callables.InputViews) (name : String) : Bool :=
-  !name.front.isDigit && (v.lookup name).any fun ty =>
-    ty != "word" && (v.shapes.isScalar ty || v.calls.reborrows ty)
+private def itemType? (v : Callables.InputViews) (search : Bool) (store : String) : Option String := do
+  if search then return "u8"
+  match ← v.calls.storageType? (← v.lookup store) with
+  | .array _ e | .arrayPrefix _ e | .view true e | .ref (.destinations e) => return v.calls.spelling e
+  | ty => v.calls.residentResult? .take ty
+
+private def scalarRead? (v : Callables.InputViews) (name : String) : Option String := do
+  guard (!name.front.isDigit)
+  let ty ← v.lookup name
+  guard (ty != "word" && (v.shapes.isScalar ty || v.calls.reborrows ty))
+  return ty
 
 /-- A simple place can still require a scalar read or promotion. -/
-private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem transfer : Bool) : Bool := Id.run do
+private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem transfer search : Bool) : Bool := Id.run do
   let mut path := ""
   for i in [cursor.pos+2:cursor.tokens.size:2] do
     let t := cursor.tokenAt (i-1)
@@ -59,9 +67,12 @@ private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem t
     let next := (cursor.tokenAt i).text
     if next == "." then continue
     if next == ")" then
-      return (withItem && (key.front.isDigit || path != key)) || (!transfer && needsWordRead v path)
+      if withItem && (key.front.isDigit || path != key) then return true
+      if transfer then return false
+      let some ty := scalarRead? v path | return false
+      return !withItem || itemType? v search (cursor.tokenAt (cursor.pos+1)).receiverKey.unquoted.text != some ty
     if next != "," then return true
-    if (!withItem || i > cursor.pos+2) && needsWordRead v path then return true
+    if (!withItem || i > cursor.pos+2) && (scalarRead? v path).isSome then return true
     path := ""
   return false
 
@@ -72,8 +83,9 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
   guard ((cursor.tokenAt cursor.pos).text == "(")
   let transfer := op == "buffer.put" || op == "slots.put" || op == "compact.keep" ||
     op == "prefix.put" || op == "slots.fill" || op == "cell.new"
-  let withItem := transfer || op == "array.fill" || op == "buffer.repeat"
-  guard (compoundRow v cursor withItem transfer)
+  let search := op == "slice.find_byte" || op == "slice.rfind_byte"
+  let withItem := transfer || search || op == "array.fill" || op == "buffer.repeat" || op == "view.write"
+  guard (compoundRow v cursor withItem transfer search)
   let group ← Source.StorageOp.group? op
   let s ← Source.StorageOp.sections.find? (·.group == group)
   let borrowing := referenceQuery op
@@ -95,10 +107,7 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
     if role == .word || item || (borrowing && i > 0) then
       tokens := tokens.push t
       let field : Source.Formal := if item then
-        let ty := (v.lookup tokens[0]!.text).bind fun store => do
-          match ← v.calls.storageType? store with
-          | .array _ e | .arrayPrefix _ e | .ref (.destinations e) => return v.calls.spelling e
-          | ty => v.calls.residentResult? .take ty
+        let ty := itemType? v search tokens[0]!.text
         let mode := if transfer then offerMode v e else .value
         { name := "item", type := ty, live := true, mode }
       else if borrowing then { name := "ref" ++ toString i, type := none, live := true, mode := .read }
@@ -116,12 +125,13 @@ def readPrimitive (views : Callables.InputViews) (op : String) (operand : Parse 
   set rest
   return .inr inputs
 
-/-- An array copies an occupied place, including for a literal seed. -/
+/-- Array fills and view writes read their value from an occupied place. -/
 def StorageInputs.supply [Monad m] (p : StorageInputs) (op : String) (names : List String)
     (materialize : String → m String) : m (List Token) := do
   let mut row := p.tokens
   for (_,i,_) in p.values, name in names do
-    let x ← if op == "array.fill" && name.front.isDigit then materialize name else pure name
+    let x ← if (op == "array.fill" || op == "view.write") && i+1 == row.size && name.front.isDigit then
+      materialize name else pure name
     row := row.modify i fun t => {t with text := x}
   return row.toList
 

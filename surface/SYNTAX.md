@@ -273,11 +273,18 @@ Use word expressions in parenthesized storage instructions. For example,
 if that slot is vacant. The caller evaluates each word once from left
 to right before the instruction. For a byte layout named `Header`,
 `Header.extent` gives its size in bytes. Name the destinations, stores
-and layout selectors.
+and layout selectors. Put backticks around a hyphenated place name
+in a value input.
 
 Write `array.fill(cells, 11)` or `buffer.repeat(rows, n, Pair(7, 9))?`
 to fill storage with copies. Its element type determines how to read
 the seed. The caller evaluates the seed once, after any count.
+
+Use `view.write(rows, i, Pair(7, 9))?` to write a value of the
+view's element type. The caller reads `i` before preparing the value.
+In `if try slice.find_byte(at, part, u8(n)?)`, an absent byte takes
+the false branch. An out-of-range `n` propagates failure before the
+search. Use `slice.rfind_byte` for the last occurrence.
 
 Use `buffer.put(dst, owner.from(x)?)?` to append a computed offer, or
 `slots.put(dst, i, item)?` to fill a vacant slot. Refusal keeps a named

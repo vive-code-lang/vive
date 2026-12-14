@@ -1810,6 +1810,14 @@ The instruction copies that value. A named seed stays live. When a
 fresh seed requires disposal, the caller releases it on both exits.
 [Ordered storage inputs](../../core/tests/integration/source_forms/logical_calls/places.py)
 
+The final input to `view.write` takes the view's element type.
+For `slice.find_byte` and `slice.rfind_byte` it takes `u8`.
+The caller evaluates this input once, after any index. Quote a
+hyphenated name in this position. A named value stays live. In
+`if try slice.find_byte(at, part, u8(n)?)`, a failed conversion propagates
+and an absent byte takes the false branch.
+[Typed view writes and octet searches](../../core/tests/integration/source_forms/logical_calls/packed.py)
+
 A byte layout's extent is a word constant in expressions. In
 `bytes.write(dst, Header.tag, Header.extent + n)?`, the selector
 names the field. A layout written in a fragment resolves in the

@@ -28,6 +28,43 @@ pub fn caller(n i:word):word
         assert [observe(fn, n, i)[0] for n, i in ((7, 0), (255, 0), (256, 0), (7, 1))] == [262, 510, 17, 17]
         self.check_framed("sourceEvaluation", "nativeBounds")
 
+    def test_search_needle_refusal_and_view_index_capture(self):
+        fn = self.export("""record Item repr C qty:word derive copy forget
+fn next(edit i:word):Item
+  i +%= 1
+  return Item(i)
+pub fn caller(data:mutbytes, n:word):word
+  on fail return 91
+  let rows:mutview<Item>
+  view.open(rows, data, 0, 2)?
+  keys:u8[3] := [3,4,3]
+  part := keys[..]
+  let at last:word
+  if try slice.find_byte(at, part, u8(n)?)
+    before := at
+    view.write(rows, at, next(edit at)?)?
+    slice.rfind_byte(last, part, u8(n)?)?
+    item := rows[before]
+    return last * 10 + item.qty
+  else
+    return 88
+""", [BYTE, c.c_size_t, WORD])
+        for n, expected in [(3, 21), (4, 12), (5, 88), (256, 91)]:
+            assert observe(fn, (c.c_uint8 * 16)(), 16, n)[0] == expected
+        self.check_framed("sourceOwnership", "selectedExecution")
+
+    def test_view_write_promotes_an_octet_and_materializes_a_word(self):
+        fn = self.export("""pub fn caller(data:mutbytes, n:word):word
+  let rows:mutview<word>
+  view.open(rows, data, 0, 2)?
+  byte := u8(n)?
+  view.write(rows, 0, byte)?
+  view.write(rows, 1, 42)?
+  return rows[0] + rows[1]
+""", [BYTE, c.c_size_t, WORD])
+        assert observe(fn, (c.c_uint8 * 16)(), 16, 7)[0] == 49
+        self.check_framed()
+
     def test_order_selector_preserves_an_earlier_read(self):
         fn = self.export("""record Item n:word derive copy forget
 fn add(val item:Item, y:word):word => item.n + y
