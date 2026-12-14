@@ -70,6 +70,7 @@ def named : Rules := ValueShapes.operators ++ numbers ++ [
   ("family-parameter", coreName), ("family-parameter", braced),
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-parameters", indexedParameters),
+  ("static-family-cell", Rule.token "BE-QUOTED-BYTES"),
   ("static-family-cell", cell), ("static-family-cell", ref "infix-op"),
   ("static-family-row", adjacentItems rowCell), ("static-family-row", paren (sequence rowCell)),
   ("template-parameter", parameterForm ⋅ optional fallback), ("template-names", sequence formal),

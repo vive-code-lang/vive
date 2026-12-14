@@ -14,7 +14,6 @@ open Vive.Surface
 open Grammar
 open Grammar.Lexer (Lexeme)
 open Grammar.Lexical (vocabulary)
-open Vive.Core.ByteLiterals (decode)
 
 namespace Form
 
@@ -121,7 +120,6 @@ private theorem physical {word : String} (atom : word = "<eof>" ∨ Lexeme word.
 structure Atom (t : Token) : Prop where
   separate : ¬Frame.Family.pathCell t.text true
   name : Frame.Family.placeCell t.text → vocabulary.token "CORE-NAME" t
-  bytes : (decode t.text).isOk → vocabulary.token "BYTE-STRING" t
   number : NumberOrGroup t.text → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
 
 structure Input (s : Cursor) : Prop where
@@ -151,21 +149,11 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have terminal := h.terminal
   have mem : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ terminal)
   have atom := got.member mem
-  refine ⟨notPath atom,?_,?_,?_⟩
+  refine ⟨notPath atom,?_,?_⟩
   · intro key
     apply (Lexical.core_name_iff _).mpr
     apply physical atom
     simpa [Frame.Family.placeCell,notPath atom] using key
-  · intro ok
-    have lf : Grammar.Lexer.SingleLine (token s).text.toList := by
-      rcases atom with eof | real
-      · rw [eof]
-        change ∀ c ∈ ['<','e','o','f','>'], c ≠ '\n'
-        simp
-      · exact real.line
-    cases r : decode (token s).text with
-    | error e => rw [r] at ok; contradiction
-    | ok bs => exact (Lexical.byte_string_iff _).mpr ⟨_,lf,Grammar.ByteLiterals.decode_iff.mp r⟩
   · intro num
     rcases num with digit | group
     · exact Applications.Numbers.located got _ mem digit

@@ -130,6 +130,8 @@ private theorem rowValue (h : RowValue s v t) (input : Stream s) : Single v := b
   split at h
   · rw [←h.1]; exact input.here
   split at h
+  · rw [←h.2.1]; exact input.here
+  split at h
   · rw [←h.1]
     unfold Frame.Family.NumberCell.spelling
     apply integerSpelling

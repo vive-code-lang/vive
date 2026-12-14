@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-pub table values u16 offsets starts u8
-  257 2
-  5 8 13
+static for initial in [be"\x00\x05"]
+  pub table values u16 offsets starts u8
+    257 2
+    initial 8 13

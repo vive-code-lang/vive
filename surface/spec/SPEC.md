@@ -4923,6 +4923,8 @@ A `0x` or `0b` prefix needs a digit in its base. An underscore also needs a foll
 `BE-QUOTED-BYTES` is the single token `be"..."`. In an
 [integer table](../../core/spec/SPEC.md#literal-tables-and-row-offsets),
 it uses the escapes of `b"..."` and fills one cell, most significant byte first.
+A static family row can pass this spelling to a generated integer
+table. The bytes must fill the declared width exactly.
 
 `IDENT` excludes the spellings in `reserved-word`, including `view`, `true` and `false`. Context determines the meaning of other words. For example, `domain host = 0..=9` declares a domain named `host`, while `host Row value:word` declares the visible fields of a host object.
 

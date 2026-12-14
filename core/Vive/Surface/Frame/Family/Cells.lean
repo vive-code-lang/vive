@@ -143,6 +143,9 @@ def rowValue : Parse String := do
   let s ← get
   let t := s.tokenAt
   if t.text.front.isDigit then return (← take).text
+  if Core.ByteLiterals.packed t.text then
+    if let .error e := Core.ByteLiterals.decodePacked t.text then syntaxError t e
+    return (← take).text
   if let some v := numberCell? s then
     unless isolated s v.last do syntaxError t "separate integer cells by space or comma"
     unless v.admits s do

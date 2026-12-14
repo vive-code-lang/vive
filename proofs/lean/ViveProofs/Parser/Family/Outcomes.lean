@@ -176,6 +176,8 @@ private theorem rowValue : Ends Frame.Family.rowValue := by
   dsimp only
   split
   · resolve Total.After.take
+  split
+  · cases Vive.Core.ByteLiterals.decodePacked s.tokenAt.text <;> resolve Total.After.take
   cases Frame.Family.numberCell? s <;> simp only <;> resolve scalar, move
 
 theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by

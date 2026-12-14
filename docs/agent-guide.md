@@ -1315,9 +1315,11 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-`..Gains:u8` preserves order. Families use their `Gains` or input `..{Keys}:u8`. Backticks allow hyphens. Table literals retain their selector’s scope. Inline lists see outer bindings. Procedures and later declarations in one call support `static for field in Color`. Use `p.{field}`, `Code::{field}`, `{field}: value` or `p.{field}: value`. Bare members and labels stay literal. Parentheses allow multiline ranges.
+Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Table literals retain selector scope. Inline lists see outer bindings. `[be"AB"]` supplies a `u16` table entry.
 
-Ranges and names share the header’s logical line. Selectors prefer tables and codes over product fields.
+Procedures and later declarations in one call support `static for field in Color`. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members and labels stay literal.
+
+Ranges and names share the logical header line. Parenthesize multiline ranges. Selectors prefer tables and codes over fields.
 
 `static for op n in [+% 1, *% 2]` with `x op= n` adds one then doubles with wrapping. Operators keep their precedence.
 

@@ -2570,7 +2570,9 @@ pub fn gain_bits():word => word(Rates.gain[0].bits)
 
 In an integer table, `be"..."` packs bytes into one cell, most significant
 byte first. The bytes must fill the declared width exactly. For example,
-`be"\x01e"` in a `u16` row gives `0x0165`.
+`be"\x01e"` in a `u16` row gives `0x0165`. A
+[static row](../core/tests/integration/source_forms/table_rows/data.vive)
+can pass the same spelling to a generated table.
 
 ### Derive a catalog
 

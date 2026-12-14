@@ -7,6 +7,7 @@ import ViveProofs.Parser.Path.Syntax
     A dotted path or member selection preserves protected names. -/
 namespace ViveProofs.Parser.Family
 open Grammar (Rule)
+open Grammar.Lexical (vocabulary)
 open Grammar.Rule (ref literal many optional)
 
 namespace Form
@@ -81,7 +82,8 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Synt
   simp only [Value] at h
   split at h
   · rw [←h.2.2]
-    exact (Syntax.lexical (atom.bytes h.1)).grant (valid.cells _ _ (by simp [values]))
+    have lit : vocabulary.token "BYTE-STRING" (token s) := h.1
+    exact (Syntax.lexical lit).grant (valid.cells _ _ (by simp [values]))
   split at h
   next id =>
     obtain ⟨xs,u,fields,member⟩ := h
@@ -105,6 +107,10 @@ theorem rowValue (valid : Schema g) (src : Input s) (h : RowValue s v t) : Synta
       · exact (Syntax.lexical n).grant (valid.cells _ _ (by simp [values]))
       · exact (Syntax.lexical f).grant (valid.cells _ _ (by simp [values]))
     exact form.grant (valid.forms _ _ (by simp [named]))
+  split at h
+  · rw [←h.2.2]
+    have lit : vocabulary.token "BE-QUOTED-BYTES" (token s) := h.1
+    exact (Syntax.lexical lit).grant (valid.forms _ _ (by simp [named]))
   split at h
   · rename_i c found
     rw [←h.2.1]

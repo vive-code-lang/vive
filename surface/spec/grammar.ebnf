@@ -204,7 +204,7 @@ family-body-rows = family-range | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] 
                  | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = static-family-cell, { static-family-cell } | "(", static-family-cell, { ",", static-family-cell }, ")" ;
-static-family-cell = family-constant | infix-op | static-family-number | "(", static-family-number, ")" ;
+static-family-cell = family-constant | BE-QUOTED-BYTES | infix-op | static-family-number | "(", static-family-number, ")" ;
 static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
