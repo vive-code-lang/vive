@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import Vive.Core.Reference.WindowSeparation
+import Vive.Core.Reference.Interleaving.ByteSteps
 
 /-! Two source views are separate when they cover disjoint allocation
     coordinates. A successful call can narrow either operand. Sibling
@@ -38,6 +39,40 @@ theorem Separate.narrow (h : Separate s a b n) (left : ByteOrigin.Descends s[a]!
   obtain ⟨u,hu,lo⟩ := left _ a
   obtain ⟨v,hv,hi⟩ := right _ b
   exact h _ _ hu hv r k (src.inside lo) (dst.inside hi)
+
+def vacant (d : Proc) (arity i : Nat) :=
+  arity ≤ i && d.locals[i-arity]?.all (·.byteSource.isNone)
+
+def emptySide (d : Proc) (arity i j : Nat) := vacant d arity i || vacant d arity j
+
+theorem Separate.empty (h : emptySide q.decl args.size i j) : Separate (entrySlots q args) i j := by
+  intro x y left right
+  have missing (k : Nat) (empty : vacant q.decl args.size k) : (entrySlots q args)[k]! = none := by
+    rw [CallInventory.value_eq_join]
+    obtain ⟨past,free⟩ := Bool.and_eq_true_iff.mp empty
+    exact entry_vacant (of_decide_eq_true past) free
+  rcases Bool.or_eq_true_iff.mp h with empty | empty
+  · rw [missing i empty] at left; contradiction
+  · rw [missing j empty] at right; contradiction
+
+def owner (w : WindowBorrow Nat Arg) (i : Nat) := if i = w.dst then w.source else i
+
+theorem Separate.window (old : Separate s a b) (parent : Separate s (owner w a) (owner w b))
+    (ran : runOp policy s m (.openWindow w) = .ok out) : Separate out.slots a b := by
+  rcases Hosted.window_effect ran with ⟨_,eq⟩ | ⟨src,dst,_,read,eq,within⟩
+  · rwa [eq]
+  have lift (i : Nat) : ByteOrigin.Descends s[owner w i]! out.slots[i]! := by
+    by_cases hit : i = w.dst
+    · subst i
+      simpa [owner] using ByteOrigin.Descends.installed read eq within
+    · rw [owner,if_neg hit,eq,Ownership.set_other _ _ (Ne.symm hit)]
+      exact fun v seen => ⟨v,seen,ByteOrigin.Within.refl _⟩
+  exact parent.narrow (lift a) (lift b)
+
+theorem Separate.clear (h : Separate s a b) (ids : List Nat) : Separate (moveArgs s ids) a b := by
+  intro x y left right
+  simp [moveArgs_value] at left right
+  exact h _ _ left.2 right.2
 
 /-- Byte transfers can coexist with unrelated object projections. -/
 def Bytes (ws : List CallWindow) (i j : Nat) :=

@@ -1862,6 +1862,17 @@ uses the known ranges and the caller’s loans. The table retains the
 slot types used by the analysis, with a proof that they match the
 checked declaration. Unresolved byte views need a runtime check.
 
+For a rendered copy, the
+[separation proof](../Vive/Core/Native/Transfers/Separation/Propagation.lean)
+follows required range pairs back through calls and named byte windows.
+Opening a window transfers its parent's separation from the other range.
+A refused open keeps the old descriptor. Ending the loan clears the slot.
+Directly lent descriptors must survive both call exits. This lets
+[`byte_copy_rows` and `byte_fill_rows`](../std/strided_copy.vive)
+use named mutable windows and still prove the speed-profile copy.
+Distinct slots alone cannot establish that a window and its parent
+are disjoint.
+
 For a counted byte append, the compiler first checks capacity and separation from
 the source. It can skip the separation test for a fresh allocation.
 If either test fails, the original loop runs. A repeated byte needs

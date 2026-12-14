@@ -238,6 +238,17 @@ run_cmd
     discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source name (profile := some true))
 
 run_cmd
+  let source ← Vive.Compiler.load "../../core/std/strided_copy.vive"
+  for name in ["byte_copy_rows","byte_fill_rows"] do
+    let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph name (origin := source) (profile := some true))
+    let some p := hot.graph.findProc? name | throwError "missing row operation {name}"
+    for ins in p.code do
+      if let .step (.openWindow w) .. := ins then
+        if (Native.Transfers.Separation.inspect hot.graph name [⟨name,w.dst,w.source⟩]).isOk then
+          throwError "treated a local window as disjoint from its own parent"
+
+run_cmd
   -- The post-test permits one last two-byte read across the
   -- nominal stop. Its second span must cover the extra byte.
   let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"

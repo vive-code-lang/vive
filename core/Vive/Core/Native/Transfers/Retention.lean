@@ -59,14 +59,19 @@ theorem Retention.accepted (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     exact ⟨fun h => by simpa [h] using ifLeaf,local_,covered⟩
   · contradiction
 
+theorem forwarding {q : CheckedProc} {pc : Nat}
+    (site : q.code[pc]? = some (.step (.call name ts args ws) yes no))
+    (pos : (i,j) ∈ args.zipIdx) (whole : ∀ w ∈ ws, w.position ≠ j) :
+    (name,j) ∈ q.code.toList.flatMap (forwards i) := by
+  apply List.mem_flatMap.mpr
+  refine ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),?_⟩
+  exact List.mem_filterMap.mpr ⟨(i,j),pos,if_pos ⟨rfl,whole⟩⟩
+
 theorem Retention.called (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     (found : p.findProc? n = some q) {pc : Nat}
     (site : q.code[pc]? = some (.step (.call name ts args ws) yes no))
     (pos : (i,j) ∈ args.zipIdx) (whole : ∀ w ∈ ws, w.position ≠ j) : (name,j) ∈ c.claims := by
-  apply (c.accepted claim found).2.2
-  apply List.mem_flatMap.mpr
-  refine ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),?_⟩
-  exact List.mem_filterMap.mpr ⟨(i,j),pos,if_pos ⟨rfl,whole⟩⟩
+  exact (c.accepted claim found).2.2 _ (forwarding site pos whole)
 
 /-- The provider supplies only the positions reached from omitted
     writes. For linked libraries these must be declared retained. -/
@@ -110,15 +115,15 @@ theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
   have bound : j < actual.size := by rw [prepare_size prepared]; exact (List.getElem?_eq_some_iff.mp arg).1
   exact restore_retained prepared arg (Nat.lt_of_lt_of_le bound room) (held j pair)
 
-private theorem input_eq {actual returned : Slots} (inside : i < actual.size) (eq : returned[i]? = (entrySlots q actual)[i]?) :
+theorem input_eq {actual returned : Slots} (inside : i < actual.size) (eq : returned[i]? = (entrySlots q actual)[i]?) :
     returned[i]! = actual[i]! := by
   rw [CallInventory.value_eq_join,eq,entrySlots_arg inside,←CallInventory.value_eq_join]
 
-/-- Only a native call receiving the retained formal needs a contract
-for its reply. All other native sites leave that caller slot alone. -/
-def Retention.Covers (c : Retention p seeds) (supplied : Provider.Supply) :=
+/-- A native reply must retain the requested formals when the call
+    receives a tracked caller slot. It can be a local byte window. -/
+def Retention.Covers (c : Retention p seeds) (supplied : Provider.Supply) (callers := c.claims) :=
   ∀ {n i q} {pc : Nat} {name types args windows yes no callee leaf},
-    (n,i) ∈ c.claims → p.findProc? n = some q →
+    (n,i) ∈ callers → p.findProc? n = some q →
     q.code[pc]? = some (.step (.call name types args windows) yes no) → i ∈ args →
     p.findProc? name = some callee → callee.decl.nativeLeaf = some leaf →
     ∀ {actual ok returned}, supplied callee.decl actual ok returned → c.supply callee.decl actual ok returned

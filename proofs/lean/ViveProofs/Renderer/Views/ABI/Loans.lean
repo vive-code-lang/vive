@@ -51,9 +51,11 @@ private theorem region (args : Operands w h m) (sig : Signature decl w) (supplie
 theorem Operands.separation {q : CheckedProc} (args : Operands w h m) (ad : Admitted h.addresses w.regions)
     (sig : Signature q.decl w) : Native.Transfers.Separation.Supplied q.decl (entrySlots q (h.logical w.outputs.length)) := by
   intro i j needed
+  have width : (h.logical w.outputs.length).size = q.decl.args.length := by simp [Caller.logical,sig.arity,args.size]
+  rcases Bool.or_eq_true_iff.mp needed with needed | empty
+  case inr => exact Separate.empty (width ▸ empty)
   cases left : q.decl.args[i]? <;> cases right : q.decl.args[j]? <;> simp [ByteRanges.separateArgs,left,right] at needed
   obtain ⟨⟨distinct,_⟩,edit⟩ := needed
-  have width : (h.logical w.outputs.length).size = q.decl.args.length := by simp [Caller.logical,sig.arity,args.size]
   apply Separate.entry _ (width.symm ▸ (List.getElem?_eq_some_iff.mp left).1) (width.symm ▸ (List.getElem?_eq_some_iff.mp right).1)
   intro x y src dst r k a b
   obtain ⟨er,s,_,e⟩ := region args sig left src
