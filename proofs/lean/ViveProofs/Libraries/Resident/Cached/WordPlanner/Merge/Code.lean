@@ -14,49 +14,47 @@ open Stable.NaturalRun (position Chain)
 open Radix (words IsWord)
 
 def code (keyAt : String) : List Instr :=
-  [.step (.alloc 5 (.reg 2)) 1 35,
-   .step (.set 8 (.lit 0)) 2 2,
-   .step (.set 9 (.lit 0)) 3 3,
-   .step (.set 10 (.lit 0)) 4 4,
-   .step (.bin .sub 11 (.reg 1) (.lit 1)) 5 5,
-   .step (.bin .sub 12 (.reg 2) (.lit 1)) 6 6,
-   .step (.bin .sub 13 (.reg 2) (.reg 1)) 7 7,
-   .step (.cmp .lt (.reg 10) (.reg 2)) 8 33,
-   .step (.cmp .eq (.reg 3) (.lit 0)) 9 11,
-   .step (.set 14 (.reg 8)) 10 10,
-   .jump 12,
-   .step (.bin .sub 14 (.reg 11) (.reg 8)) 12 12,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 13 15,
-   .step (.bin .add 15 (.reg 1) (.reg 9)) 14 14,
-   .jump 16,
-   .step (.bin .sub 15 (.reg 12) (.reg 9)) 16 16,
-   .step (.cmp .eq (.reg 8) (.reg 1)) 26 17,
-   .step (.cmp .eq (.reg 9) (.reg 13)) 29 18,
-   .step (.call keyAt [] [0, 14, 6] []) 19 34,
-   .step (.call keyAt [] [0, 15, 7] []) 20 34,
-   .step (.cmp .le (.reg 6) (.reg 7)) 21 24,
-   .step (.drop 6) 22 22,
-   .step (.drop 7) 23 23,
-   .jump 29,
-   .step (.drop 6) 25 25,
-   .step (.drop 7) 26 26,
-   .step (.store 5 (.reg 10) (.reg 15)) 27 34,
-   .step (.bin .add 9 (.reg 9) (.lit 1)) 28 28,
+  [.step (.alloc 5 (.reg 2)) 1 3,
+   .jump 4,
+   .step (.drop 5) 3 3,
+   .ret false,
+   .step (.set 6 (.lit 0)) 5 5,
+   .step (.set 7 (.lit 0)) 6 6,
+   .step (.set 8 (.lit 0)) 7 7,
+   .step (.bin .sub 9 (.reg 1) (.lit 1)) 8 8,
+   .step (.bin .sub 10 (.reg 2) (.lit 1)) 9 9,
+   .step (.bin .sub 11 (.reg 2) (.reg 1)) 10 10,
+   .step (.cmp .lt (.reg 8) (.reg 2)) 11 33,
+   .step (.cmp .eq (.reg 3) (.lit 0)) 12 14,
+   .step (.set 12 (.reg 6)) 13 13,
+   .jump 15,
+   .step (.bin .sub 12 (.reg 9) (.reg 6)) 15 15,
+   .step (.cmp .eq (.reg 4) (.lit 0)) 16 18,
+   .step (.bin .add 13 (.reg 1) (.reg 7)) 17 17,
+   .jump 19,
+   .step (.bin .sub 13 (.reg 10) (.reg 7)) 19 19,
+   .step (.cmp .eq (.reg 6) (.reg 1)) 29 20,
+   .step (.cmp .eq (.reg 7) (.reg 11)) 26 21,
+   .step (.clear 14) 22 22,
+   .step (.call keyAt [] [0, 12, 14] []) 23 2,
+   .step (.clear 15) 24 24,
+   .step (.call keyAt [] [0, 13, 15] []) 25 2,
+   .step (.cmp .le (.reg 14) (.reg 15)) 26 29,
+   .step (.store 5 (.reg 8) (.reg 12)) 27 2,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 28 28,
    .jump 31,
-   .step (.store 5 (.reg 10) (.reg 14)) 30 34,
-   .step (.bin .add 8 (.reg 8) (.lit 1)) 31 31,
-   .step (.bin .add 10 (.reg 10) (.lit 1)) 32 32,
-   .jump 7,
-   .ret true,
-   .step (.drop 5) 35 35,
-   .ret false]
+   .step (.store 5 (.reg 8) (.reg 13)) 30 2,
+   .step (.bin .add 7 (.reg 7) (.lit 1)) 31 31,
+   .step (.bin .add 8 (.reg 8) (.lit 1)) 32 32,
+   .jump 10,
+   .ret true]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   keyAt : Radix.Read.Source p
   body : Body q (code keyAt.callee.name) 10
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let k ← Radix.Read.inspect p q 18
+  let k ← Radix.Read.inspect p q 22
   return ⟨k,(← body? q (code k.callee.name) 10).down⟩
 
 def args (v : Rows) (mid : Nat) (l r : Bool) (out : Option Indices) :=
@@ -113,12 +111,12 @@ def slots (out : Option Indices) (s : Bank) :=
   ((s.set 3 (reg (Runs.flag d.l))).set 4 (reg (Runs.flag d.r))).set 5 (out.bind Indices.slot)
 
 def state (t : Indices) (i j k : Nat) (s : Bank) :=
-  let started := (((d.slots t s).set 8 (reg i)).set 9 (reg (j-d.mid))).set 10 (reg k)
-  ((started.set 11 (reg (d.mid-1))).set 12 (reg (d.n-1))).set 13 (reg (d.n-d.mid))
+  let started := (((d.slots t s).set 6 (reg i)).set 7 (reg (j-d.mid))).set 8 (reg k)
+  ((started.set 9 (reg (d.mid-1))).set 10 (reg (d.n-1))).set 11 (reg (d.n-d.mid))
 
-def loc (t : Indices) (i j k : Nat) (s : Bank) := (d.state t i j k s).put 14 (d.lpos i)
-def atBoth (t : Indices) (i j k : Nat) (s : Bank) := (d.loc t i j k s).put 15 (d.rpos j)
-def ready (t : Indices) (i j k : Nat) (s : Bank) := ((d.state t i j k s).set 14 (reg (d.ix i))).set 15 (reg (d.ix j))
+def loc (t : Indices) (i j k : Nat) (s : Bank) := (d.state t i j k s).put 12 (d.lpos i)
+def atBoth (t : Indices) (i j k : Nat) (s : Bank) := (d.loc t i j k s).put 13 (d.rpos j)
+def ready (t : Indices) (i j k : Nat) (s : Bank) := ((d.state t i j k s).set 12 (reg (d.ix i))).set 13 (reg (d.ix j))
 
 abbrev valid (t : Indices) := Progress d.v.positions d.ix t.map 0 d.mid d.n
 
@@ -126,7 +124,7 @@ end Data
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 16
 def Next (d : Data) (p : Checked) (pol : RunPolicy) (q : CheckedProc) (orig : Indices) (m : Memory) (k : Nat) (P : Post) :=
-  ∀ t, orig.Same t → ∀ i j, d.valid t i j k → ∀ s, PC p pol q 7 m (d.state t i j k s) P
+  ∀ t, orig.Same t → ∀ i j, d.valid t i j k → ∀ s, PC p pol q 10 m (d.state t i j k s) P
 
 end Merge
 

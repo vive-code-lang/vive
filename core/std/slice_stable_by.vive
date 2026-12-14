@@ -438,37 +438,21 @@ namespace cached
   # original run is descending. The left run wins on a tie.
 
   fn merge_word_runs keys middle n left_reverse right_reverse -> p
-    let a b
-    owner.new p n ?
-    on fail goto failed
+    using on fail p = owner.new(n)?
     i j at := ..0
     end_left := middle - 1
     end_right := n - 1
     width := n - middle
-    let left right
     while at < n
-      left = if left_reverse == 0 then i else end_left - i
-      right = if right_reverse == 0 then middle + j else end_right - j
-      if i != middle
-        guard j != width else take_left
-        invoke word_at keys left a ?
-        invoke word_at keys right b ?
-        if a <= b
-          drop a, b
-          goto take_left
-        drop a, b
-      p[at] = right
-      j++
-      goto stored
-      take_left:
-      p[at] = left
-      i++
-      stored:
+      left := if left_reverse == 0 then i else end_left - i
+      right := if right_reverse == 0 then middle + j else end_right - j
+      if i != middle && (j == width || word_at(keys, left)? <= word_at(keys, right)?)
+        p[at] = left
+        i++
+      else
+        p[at] = right
+        j++
       at++
-    return
-    failed:
-    drop(p)
-    fail
 
   fn word_plan keys -> plan
     let direction, indices:owner
