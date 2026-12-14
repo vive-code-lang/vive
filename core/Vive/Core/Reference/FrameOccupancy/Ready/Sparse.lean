@@ -19,34 +19,34 @@ theorem Matches.runsSparse (seen : Matches rs args a s) (ok : SparseOperands rs 
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction
   case scap | slen =>
-    obtain ⟨_, _, state⟩ := seen.indexed ok
+    obtain ⟨_, _, state⟩ := seen.observe ok
     simp [runOp, state, bind, Except.bind, pure, Except.pure]
   case smask | shas | stake =>
-    obtain ⟨_, _, state⟩ := seen.indexed ok.1
+    obtain ⟨_, _, state⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2
     simp only [runOp, state, x, bind, Except.bind]
     first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
   case sfind =>
-    obtain ⟨_, _, state⟩ := seen.indexed ok.1
+    obtain ⟨_, _, state⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2
     simp [runOp, state, x, y, bind, Except.bind, pure, Except.pure]
   case sput | exchangeField =>
-    obtain ⟨_, _, state⟩ := seen.indexed ok.1
+    obtain ⟨_, _, state⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2.1
     obtain ⟨_, item⟩ := seen.live ok.2.2
     simp only [runOp, state, x, item, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case srotate | smoveWithin =>
-    obtain ⟨_, _, state⟩ := seen.indexed ok.1
+    obtain ⟨_, _, state⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2.1
     obtain ⟨_, z⟩ := seen.word ok.2.2.2
     simp only [runOp, state, x, y, z, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case smove =>
-    obtain ⟨_, _, src⟩ := seen.indexed ok.1
-    obtain ⟨_, _, dst⟩ := seen.indexed ok.2.1
+    obtain ⟨_, _, src⟩ := seen.observe ok.1
+    obtain ⟨_, _, dst⟩ := seen.observe ok.2.1
     obtain ⟨_, x⟩ := seen.word ok.2.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2.2
     simp only [runOp, src, dst, x, y, bind, Except.bind, pure, Except.pure]

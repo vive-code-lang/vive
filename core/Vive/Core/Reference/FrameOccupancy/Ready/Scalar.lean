@@ -101,7 +101,7 @@ theorem Matches.scalarResult (seen : Matches rs args a s) (ok : ScalarInputs rs 
   split at ok
   · obtain ⟨_, x⟩ := seen.live ok
     simp [Reference.scalarResult, x]
-  · obtain ⟨_,_,read⟩ := seen.variant ok
+  · obtain ⟨_,_,read⟩ := seen.observe ok
     simp [Reference.scalarResult, read]
   · obtain ⟨_, k⟩ := Option.isSome_iff_exists.mp ok
     obtain ⟨_, x, _⟩ := seen.projects k

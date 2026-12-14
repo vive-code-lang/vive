@@ -35,12 +35,12 @@ theorem Matches.runsDense (seen : Matches rs args a s) (ok : DenseOperands rs a 
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction
   case load =>
-    obtain ⟨_, words⟩ := seen.words ok.1
+    obtain ⟨_, words⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2
     simp only [runOp, words, x, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case openSpan =>
-    obtain ⟨_, words⟩ := seen.words ok.1
+    obtain ⟨_, words⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2
     simp only [runOp, words, x, y, bind, Except.bind]
@@ -70,7 +70,7 @@ theorem Matches.runsDense (seen : Matches rs args a s) (ok : DenseOperands rs a 
     cases b <;> cases shape <;> try contradiction
     all_goals exact reserve value rfl n
   case shrinkTo =>
-    obtain ⟨old, cells, state⟩ := seen.buffer ok.1
+    obtain ⟨old, cells, state⟩ := seen.observe ok.1
     obtain ⟨size, target⟩ := seen.word ok.2
     simp only [runOp, state, target, bind, Except.bind]
     split
@@ -78,14 +78,14 @@ theorem Matches.runsDense (seen : Matches rs args a s) (ok : DenseOperands rs a 
     cases Reference.request policy m (max cells.size size.toNat) with
     | mk allowed m => cases allowed <;> exact ⟨_, rfl⟩
   case len =>
-    obtain ⟨_, size⟩ := seen.length ok
+    obtain ⟨_, size⟩ := seen.observe ok
     simp [runOp, size, bind, Except.bind, pure, Except.pure]
   case cellStorage | take | capacity =>
-    obtain ⟨_, _, state⟩ := seen.buffer ok
+    obtain ⟨_, _, state⟩ := seen.observe ok
     simp only [runOp, state, bind, Except.bind]
     first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
   case put =>
-    obtain ⟨_, _, state⟩ := seen.buffer ok.1
+    obtain ⟨_, _, state⟩ := seen.observe ok.1
     obtain ⟨_, item⟩ := seen.live ok.2
     simp only [runOp, state, item, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
@@ -98,13 +98,13 @@ theorem Matches.runsDense (seen : Matches rs args a s) (ok : DenseOperands rs a 
       simp only [runOp, readBuffer, state, x, item, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
       split <;> exact ⟨_, rfl⟩
   case swap | reverseRange | extendWithin =>
-    obtain ⟨_, _, state⟩ := seen.buffer ok.1
+    obtain ⟨_, _, state⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2
     simp only [runOp, state, x, y, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case copyWithin =>
-    obtain ⟨_, _, state⟩ := seen.buffer ok.1
+    obtain ⟨_, _, state⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2.1
     obtain ⟨_, z⟩ := seen.word ok.2.2.2

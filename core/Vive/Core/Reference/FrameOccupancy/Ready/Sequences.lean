@@ -26,29 +26,29 @@ theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperan
       simp only [runOp, v, x, y, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
       split <;> exact ⟨_, rfl⟩
   case copyFromSlice =>
-    obtain ⟨_, _, buf⟩ := seen.buffer ok.1
-    obtain ⟨_, view⟩ := seen.slice ok.2.1
+    obtain ⟨_, _, buf⟩ := seen.observe ok.1
+    obtain ⟨_, view⟩ := seen.observe ok.2.1
     obtain ⟨_, x⟩ := seen.word ok.2.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2.2
     simp only [runOp, buf, view, x, y, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case appendSlice =>
-    obtain ⟨_, _, buf⟩ := seen.buffer ok.1
-    obtain ⟨_, view⟩ := seen.slice ok.2
+    obtain ⟨_, _, buf⟩ := seen.observe ok.1
+    obtain ⟨_, view⟩ := seen.observe ok.2
     simp only [runOp, buf, view, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case compactOpen =>
-    obtain ⟨_, _, buf⟩ := seen.buffer ok.1
+    obtain ⟨_, _, buf⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2
     simp only [runOp, buf, x, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case compactKeep =>
-    obtain ⟨_, _, cursor⟩ := seen.cursor ok.1
+    obtain ⟨_, _, cursor⟩ := seen.observe ok.1
     obtain ⟨_, item⟩ := seen.live ok.2
     simp only [runOp, cursor, item, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case compactClose | compactNext | compactNextBack | compactLast =>
-    obtain ⟨_, _, cursor⟩ := seen.cursor ok
+    obtain ⟨_, _, cursor⟩ := seen.observe ok
     simp only [runOp, cursor, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
 

@@ -33,7 +33,7 @@ theorem Matches.runsProduct (seen : Matches rs args a s) (ok : ProductOperands r
     cases shape
     simp [runOp, v, bind, Except.bind, pure, Except.pure]
   case caseOf =>
-    obtain ⟨_, _, variant⟩ := seen.variant ok
+    obtain ⟨_, _, variant⟩ := seen.observe ok
     simp only [runOp, variant, bind, Except.bind]
     split <;> exact ⟨_, rfl⟩
   case borrow =>

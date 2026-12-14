@@ -35,9 +35,12 @@ instance (rs a i want) : Decidable (StorageOperand rs a i want) := by
   unfold StorageOperand
   infer_instance
 
+def StorageRead.Held (rs : List Record) (s : Slots) (i : Nat) (want : StorageRead) :=
+  ∃ (indirect : Bool) (k : Layout) (v : Value), want.accepts indirect k ∧ Shaped rs k v ∧
+    liveAt s i = .ok (if indirect then .reference v else v)
+
 theorem Matches.storage (seen : Matches rs args a s) (operand : StorageOperand rs a i want) :
-    ∃ (indirect : Bool) (k : Layout) (v : Value), want.accepts indirect k ∧ Shaped rs k v ∧
-      liveAt s i = .ok (if indirect then .reference v else v) := by
+    want.Held rs s i := by
   unfold StorageOperand at operand
   cases kind : a[i]!.kind <;> simp only [kind, Option.any_none, Option.any_some] at operand
   · contradiction
@@ -47,48 +50,30 @@ theorem Matches.storage (seen : Matches rs args a s) (operand : StorageOperand r
   cases shape with
   | reference item => exact ⟨true, _, _, operand, item, read⟩
 
-theorem Matches.words (seen : Matches rs args a s) (operand : StorageOperand rs a i .words) :
-    ∃ xs, readWords s i = .ok xs := by
-  obtain ⟨b, _, _, ok, shape, h⟩ := seen.storage operand
-  cases b <;> cases shape <;> try contradiction
-  all_goals simp [readWords, h, bind, Except.bind, pure, Except.pure]
+/-- Reading a descriptor produces its value. Element access and storage
+    updates also use the layout and the distinction between a direct slot
+    and a reference. -/
+def StorageRead.Observed (rs : List Record) (s : Slots) (i : Nat) : StorageRead → Prop
+  | .words => ∃ xs, readWords s i = .ok xs
+  | .buffer => ∃ cap xs, readBuffer s i = .ok (cap, xs)
+  | .indexed => ∃ count xs, readIndexed s i = .ok (count, xs)
+  | .length => ∃ n, readLength s i = .ok n
+  | .slice => ∃ xs, readSlice s i = .ok xs
+  | .cursor => ∃ cap cursor, readCompact s i = .ok (cap, cursor)
+  | .variant b => ∃ tag fields, variantAt s i b = .ok (tag, fields)
+  | want => want.Held rs s i
 
-theorem Matches.buffer (seen : Matches rs args a s) (operand : StorageOperand rs a i .buffer) :
-    ∃ cap xs, readBuffer s i = .ok (cap, xs) := by
-  obtain ⟨b, _, _, ok, shape, h⟩ := seen.storage operand
-  cases b <;> cases shape <;> try contradiction
-  all_goals simp [readBuffer, h, bind, Except.bind, pure, Except.pure]
-
-theorem Matches.indexed (seen : Matches rs args a s) (operand : StorageOperand rs a i .indexed) :
-    ∃ count xs, readIndexed s i = .ok (count, xs) := by
-  obtain ⟨b, _, _, ok, shape, h⟩ := seen.storage operand
-  cases b <;> cases shape <;> try contradiction
-  all_goals simp [readIndexed, h, bind, Except.bind, pure, Except.pure]
-
-theorem Matches.length (seen : Matches rs args a s) (operand : StorageOperand rs a i .length) :
-    ∃ n, readLength s i = .ok n := by
-  obtain ⟨b, _, _, ok, shape, h⟩ := seen.storage operand
-  cases b <;> cases shape <;> try contradiction
-  all_goals simp [readLength, h, bind, Except.bind, pure, Except.pure]
-
-
-theorem Matches.slice (seen : Matches rs args a s) (operand : StorageOperand rs a i .slice) :
-    ∃ xs, readSlice s i = .ok xs := by
-  obtain ⟨b, _, _, ok, shape, h⟩ := seen.storage operand
-  cases b <;> cases shape <;> try contradiction
-  simp [readSlice, h, bind, Except.bind, pure, Except.pure]
-
-theorem Matches.cursor (seen : Matches rs args a s) (operand : StorageOperand rs a i .cursor) :
-    ∃ cap cursor, readCompact s i = .ok (cap, cursor) := by
-  obtain ⟨b, _, _, ok, shape, h⟩ := seen.storage operand
-  cases b <;> cases shape <;> try contradiction
-  simp [readCompact, h, bind, Except.bind, pure, Except.pure]
-
-theorem Matches.variant (seen : Matches rs args a s) (operand : StorageOperand rs a i (.variant borrowed)) :
-    ∃ tag fields, variantAt s i borrowed = .ok (tag, fields) := by
-  obtain ⟨b, _, _, ok, shape, h⟩ := seen.storage operand
-  cases eq_of_beq (Bool.and_eq_true_iff.mp ok).1
-  cases borrowed <;> cases shape <;> try contradiction
-  all_goals simp [variantAt, h, bind, Except.bind, pure, Except.pure]
+theorem Matches.observe (seen : Matches rs args a s) (operand : StorageOperand rs a i want) :
+    want.Observed rs s i := by
+  have held := seen.storage operand
+  cases want <;> try exact held
+  all_goals obtain ⟨b, k, v, ok, shape, h⟩ := held
+  case' variant mode =>
+    have same : b = mode := eq_of_beq (Bool.and_eq_true_iff.mp ok).1
+    subst mode
+  all_goals
+    cases b <;> cases shape <;> try contradiction
+    all_goals simp [StorageRead.Observed, readWords, readBuffer, readIndexed, readLength, readSlice,
+      readCompact, variantAt, h, bind, Except.bind, pure, Except.pure]
 
 end Vive.Core.Reference.FrameOccupancy.Composition
