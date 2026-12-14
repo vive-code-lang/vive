@@ -4,6 +4,17 @@ Use `btree-retain-region-map-half` for the elapsed time of a traversal that remo
 
 The [timed caller](../../../benchmarks/cases/stdlib/ordered/std_btree_retain_region/retain.vive) supplies a clock to the same [map and set workers](cost.vive) used for the untimed digests. They start the clock just before the walk and stop it once the walk restores the tree. Insertion and draining the survivors happen outside that interval.
 
+Inspect the timed caller's optimization proof from the repository root.
+
+```sh
+./vive coverage benchmarks/cases/stdlib/ordered/std_btree_retain_region/retain.vive retain_region
+```
+
+For typed inputs, `optimizedGraph` relates completed serial Reference runs
+before and after optimization. It allows arbitrary clock replies under the
+same run policy and provider relation. Timing still relies on the native
+toolchain and host clock.
+
 Run `python3 bench/btree-retain/check.py "$PWD" "$(mktemp -d)/btree-retain"` from `core/` after the [collection setup](../collections/README.md#check-the-operation) to compare retained map and set contents with the ownership oracle. For owning elements, select `check_held.py` with the same arguments. Append `set` for an owning set. Use a fresh output directory each time.
 
 The [word client](words.vive) records each visit, removal and drain. The [owning client](held.vive) also tracks the payload of each original key and value. If a visit fails, its handler restores the pending entry before closing the scan. After removal, `report_map` releases the key before the value even when the output buffer fills up.
