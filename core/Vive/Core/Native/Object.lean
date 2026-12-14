@@ -153,8 +153,7 @@ def hostDeclarations (p : Checked) (l : Layout) (types : List Ty)
   let sizes := l.objectSizes p types
   for t in types do
     if !(t matches .named .. | .array ..) then continue
-    let text ← objectDeclaration p l sizes t true
-    out := out.push (.named (l.ctype t) text)
+    out := out.push (← objectDeclaration p l sizes t true)
   return out.toList ++ aliases p l types
 
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))

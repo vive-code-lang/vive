@@ -183,8 +183,9 @@ def render(session, tools, exports, jobs, plan_key, previous):
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
             if exports.signatures:
                 receipt["signatures"] = dict(details["signatures"])
-                if details["results"]:
-                    receipt["results"] = dict(details["results"])
+                for name in ("results", "objects"):
+                    if details[name]:
+                        receipt[name] = dict(details[name])
         if details["typeExtents"]:
             receipt["type_extents"] = details["typeExtents"]
         if details["inlineOffsets"]:

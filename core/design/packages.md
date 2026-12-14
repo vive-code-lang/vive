@@ -170,8 +170,12 @@ struct. A declaration with refusal results also exposes `refused` and
 the named fields live on that exit. Names come from the public interface,
 even when its implementation renames the slots. Prepared call sites and
 bound calls for the same worker keep their status and pointer interfaces.
-The signature table's
-`results` maps each struct's C spelling to ordered `[member, type]` pairs.
+The signature table's `results` maps each returned struct's C spelling to
+ordered `[member, type]` pairs. `objects` uses the same format for plain
+`repr C` products and fixed arrays in the public declarations. An array
+contains one member, for example `["data", "vv_obj_Pair [2]"]`. Nested
+members use the same public type names as the prototypes. Use the header
+for explicitly aligned products (`align` greater than one) and interfaces.
 
 When these exports accept [opaque owners](#own-a-private-record-in-the-caller)
 or [snapshots](#keep-a-value-after-its-store-changes), `owners` lists

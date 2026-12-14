@@ -1,5 +1,6 @@
 import Vive.Core.TypeLabel
 import Vive.C.Objects.Labels
+import Vive.C.Objects.Form
 import Vive.Core.Foreign.Parameters
 import Vive.Analysis.Postorder
 import Vive.Analysis.Indexed.Tables
@@ -107,12 +108,13 @@ structure Object.Declaration where
   text : String
   name : Option String := none
   aliasOf : Option String := none
+  form? : Option C.Objects.Declarations.Form := none
 
 def Object.Declaration.named (name text : String) : Object.Declaration :=
-  ⟨text, some name, none⟩
+  {text, name := some name}
 
 def Object.Declaration.typedef (name target : String) (helpers : List String := []) : Object.Declaration :=
-  ⟨String.intercalate "\n" (s!"typedef {target} {name};" :: helpers), some name, some target⟩
+  {text := String.intercalate "\n" (s!"typedef {target} {name};" :: helpers), name := some name, aliasOf := some target}
 
 def Layout.aliasTypes (l : Layout) : Ty → List Ty
   | .named n args => (l.productAliases.getD n []).map fun label => .named label args

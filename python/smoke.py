@@ -418,11 +418,10 @@ def retype_export(work):
     (src / "vive.toml").write_text(
         '[package]\nlanguage="1"\nname="identity"\nversion="1"\n[exports]\nsame="vive_same"\n'
         '[native]\nsignatures="identity_api"\n')
+    declarations = "pub record Pair repr C tag:u32 value:word derive copy forget\n"
     types = {"vv_obj_Pair": Pair, "vv_obj_Pair *": C.POINTER(Pair)}
     for ty, value in (("word", Word(91)), ("Pair", Pair(3, 1 << 48))):
-        (src / "lib.vive").write_text(
-            "pub record Pair repr C tag:u32 value:word derive copy forget\n"
-            f"pub fn same(x:{ty}) -> result:{ty} => x\n")
+        (src / "lib.vive").write_text(declarations + f"pub fn same(x:{ty}) -> result:{ty} => x\n")
         # Different filenames let the loader retain both versions of vive_same.
         product = work / f"{ty}.so"
         vive.build(src, product, cc=CC, cache=work / "cache")
@@ -432,12 +431,19 @@ def retype_export(work):
         assert same(value, C.byref(out)) and out.value == value.value
         if isinstance(out, Pair):
             assert out.tag == value.tag
-            with (src / "vive.toml").open("a") as manifest:
-                manifest.write('value_roots=["vive_same"]\n')
-            product = work / "typed.so"
-            vive.build(src, product, cc=CC, cache=work / "cache")
-            result = Bindings(C.CDLL(str(product)), "identity_api", types=types).bind("vive_same")(value)
-            assert result.ok and (result.out_result.tag, result.out_result.value) == (value.tag, value.value)
+
+    with (src / "vive.toml").open("a") as manifest:
+        manifest.write('value_roots=["vive_same"]\nmembers="source"\n')
+    (src / "lib.vive").write_text(declarations + "pub fn same(x:Pair[2]) -> result:Pair[2] => x\n")
+    product = work / "typed.so"
+    vive.build(src, product, cc=CC, cache=work / "cache")
+    for overrides in (None, types):
+        api = Bindings(C.CDLL(str(product)), "identity_api", types=overrides)
+        same = api.bind("vive_same")
+        row = same.argtypes[0]()
+        row.data[1] = api.ctype("vv_obj_Pair")(3, 1 << 48)
+        result = same(row)
+        assert result.ok and [(p.tag, p.value) for p in result.out_result.data] == [(0, 0), (3, 1 << 48)]
 
     (src / "lib.vive").write_text("pub fn same(x:word) -> result:word => missing_slot\n")
     try:

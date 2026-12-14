@@ -96,9 +96,12 @@ class Regions:
                 row.append(types[t])
             functions[symbol] = row
         document = dict(types=list(types), functions=functions)
-        if results := {key: [(field, spelling(t)) for field, t in fields]
-                       for info in units.values() for key, fields in info.get("results", {}).items()}:
-            document["results"] = results
+        for kind in ("results", "objects"):
+            layouts = {key: fields for info in units.values()
+                       for key, fields in info.get(kind, {}).items()}
+            if layouts:
+                document[kind] = {spelling(key): [(field, spelling(t)) for field, t in fields]
+                                  for key, fields in layouts.items()}
         key = {"prototypes": True}
         if owners:
             document["owners"] = list(owners)

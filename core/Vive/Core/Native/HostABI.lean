@@ -163,7 +163,7 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
     args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};")
   let base : List Parameter := [.pointer "const uint64_t *" "data", .single "size_t " "count", .pointer "uint64_t *" "result"]
   let params := if workspace then .pointer "vv_word_workspace *" "workspace" :: base else base
-  let api : Prototype := ⟨symbol, "bool", params, []⟩
+  let api : Prototype := {symbol, result := "bool", parameters := params}
   let signature := api.declare embedded
   let typedHeader := if workspace then
     some (hostHeaderStart symbol ++ hostInclude ++ "\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
@@ -305,7 +305,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let snapshots := if byValue then Std.HashMap.ofList (host.snapshots.map fun t => (t, Snapshot.carrier t false)) else {}
   let member := fun (format : Ty → String) t => snapshots.getD t (format t)
   let members := if byValue then publication.members (member (resultCarrier layout)) else []
-  let api : Prototype := ⟨symbolName, ret, params, if byValue then ("ok","bool") :: members else []⟩
+  let api : Prototype := ⟨symbolName, ret, params, if byValue then ("ok","bool") :: members else [], host.objects⟩
   let signature := api.declare embedded
   let typeDecl := if byValue then
     resultType symbol (members.map fun (n,t) => s!"  {t} {n};")

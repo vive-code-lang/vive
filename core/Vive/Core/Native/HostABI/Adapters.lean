@@ -38,6 +38,7 @@ structure Prototype where
   result : String
   parameters : List Parameter
   resultFields : List (String × String) := []
+  objects : List Object.Declaration := []
 
 def Prototype.declare (p : Prototype) (embedded : Bool) :=
   (if embedded then "static inline " else "") ++ p.result ++ " " ++ p.symbol ++
@@ -45,6 +46,16 @@ def Prototype.declare (p : Prototype) (embedded : Bool) :=
 
 def Prototype.types (p : Prototype) : List String :=
   p.result :: p.parameters.flatMap (Parameter.physical fun ty _ => ty.trimRight)
+
+/-- An explicitly aligned typedef needs more than the ordered C fields. -/
+def Prototype.layouts (p : Prototype) : List (String × List (String × String)) :=
+  p.objects.filterMap fun d => do
+    let name ← d.name
+    match ← d.form? with
+    | .array e n => some (name, [("data", s!"{e} [{n}]")])
+    | .record 1 [] => some (name, [("unused","unsigned char")])
+    | .record 1 fs => some (name, fs.map fun f => (f.name,f.type_))
+    | .record .. => none
 
 private def spanType (ty : String) (bytes : Bool) :=
   (if bytes then "detail::bytes" else "std::span") ++ s!"<{ty}>"

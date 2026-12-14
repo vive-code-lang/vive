@@ -277,11 +277,33 @@ api = Bindings(C.CDLL("./packet.so"), "packet_api",
                types={"uint64_t *": C.POINTER(C.c_uint64)})
 ```
 
-For a `vv_obj_Pair` parameter, define a `ctypes.Structure` named `Pair`
-that matches the C layout. Register `types={"vv_obj_Pair": Pair}` and
-pass a `Pair` instance by value. Pointers to `Pair` have their own
-spellings. To override just one argument, set the function's `argtypes`
-before the first call.
+For a plain `repr C` product, use the layout from the same library. Add
+these declarations to `packet/reader.vive` and `same = "vive_same"` under
+`[exports]`.
+
+```vive
+pub record Pair repr C tag:u32 value:word derive copy forget
+pub fn same(x:Pair) -> result:Pair => x
+```
+
+```python
+vive.build("packet", "pairs.so", cc="clang")
+api = Bindings(C.CDLL("./pairs.so"), "packet_api")
+Pair = api.ctype("vv_obj_Pair")
+out = Pair()
+assert api.bind("vive_same")(Pair(3, 1 << 48), C.byref(out))
+assert (out.field_tag, out.field_value) == (3, 1 << 48)
+```
+
+Member names match the header. A source member named `from_param` uses
+`field_from_param` in Python so `ctypes` can still convert arguments.
+Nested products share their generated
+`ctypes.Structure` classes within `api`. A fixed array stores its elements
+in `.data`. To use a custom layout, pass `types={"vv_obj_Pair": Pair}`
+to `Bindings`. This also sets the type of a nested `Pair`. Products with
+an explicit alignment greater than one need a matching custom layout.
+Pointers have their own spellings. To override just one argument, set
+the function's `argtypes` before the first call.
 
 If the package re-exports `Pair as Reading`, use `vv_obj_Reading`.
 For a type with several public names, `api.signatures` uses the first
@@ -301,8 +323,8 @@ assert reply.ok and reply.out_value == 513
 ```
 
 If the declaration returns values on refusal, check `reply.refused` before
-reading them. Faults and input rejection clear both flags. Supply a matching
-type for a product nested in the result just as for a by-value argument.
+reading them. Faults and input rejection clear both flags. A product
+inside the result uses the same layout as a by-value argument.
 
 For a [snapshot field](../core/tools/native.md#borrow-a-result-on-either-exit-from-c),
 register the whole carrier, for example `types={"vv_snapshot_Missing": Missing}`.

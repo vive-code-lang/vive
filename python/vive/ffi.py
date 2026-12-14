@@ -5,7 +5,7 @@ import json
 
 
 _SCALARS = {
-    "bool": C.c_bool, "size_t": C.c_size_t,
+    "bool": C.c_bool, "size_t": C.c_size_t, "unsigned char": C.c_ubyte,
     **{f"{prefix}{width}_t": getattr(C, f"c_{prefix}{width}")
        for prefix in ("int", "uint") for width in (8, 16, 32, 64)},
 }
@@ -19,17 +19,6 @@ class View(C.Structure):
 class Reader(C.Structure):
     """A borrowed Vive record. Keep its owner live and unchanged while using it."""
     _fields_ = [("value", C.c_void_p), ("domain", C.c_void_p)]
-
-
-class _Types(dict):
-    def __missing__(self, name):
-        if name.endswith("*"):
-            return C.c_void_p
-        if name.startswith("vv_read_"):
-            return Reader
-        if name in ("vv_bytes", "vv_mutbytes", "vv_slice"):
-            return View
-        raise KeyError(name)
 
 
 class _Owner:
@@ -85,8 +74,9 @@ class Bindings:
         spellings = document["types"]
         self.signatures = {name: tuple(spellings[i] for i in row)
                            for name, row in document["functions"].items()}
-        self._results = document.get("results", {})
-        self._types = _Types(_SCALARS)
+        self._fields = document.get("results", {})
+        self._fields.update(document.get("objects", {}))
+        self._types = dict(_SCALARS, vv_bytes=View, vv_mutbytes=View, vv_slice=View)
         self._owners = {}
         if names := document.get("owners"):
             layouts = ((C.c_size_t * 3) * len(names)).in_dll(library, "vv_owners_" + symbol)
@@ -108,6 +98,23 @@ class Bindings:
     def owner_types(self):
         return tuple(self._owners)
 
+    def ctype(self, name: str):
+        """Resolve a C spelling, constructing product and result types on first use."""
+        if name in self._types:
+            return self._types[name]
+        if name.endswith("*"):
+            return C.c_void_p
+        if name.startswith("vv_read_"):
+            return Reader
+        if name.endswith("]"):
+            item, count = name[:-1].rsplit(" [", 1)
+            return self.ctype(item) * int(count)
+        # ctypes calls from_param before passing a record by value.
+        fields = [("field_from_param" if k == "from_param" else k, self.ctype(t))
+                  for k, t in self._fields[name]]
+        record = type(name.removeprefix("struct "), (C.Structure,), {"_fields_": fields})
+        return self._types.setdefault(name, record)
+
     @contextmanager
     def owner(self, name: str):
         """Lend a vacant, immovable carrier to this scope. Dispose any value still live on exit."""
@@ -121,11 +128,7 @@ class Bindings:
         """Return a ctypes function. By default the library handle controls the GIL."""
         signature = self.signatures[symbol]
         try:
-            name = signature[0]
-            if name in self._results and name not in self._types:
-                fields = [(k, self._types[t]) for k, t in self._results[name]]
-                self._types[name] = type(name.removeprefix("struct "), (C.Structure,), {"_fields_": fields})
-            result, *args = map(self._types.__getitem__, signature)
+            result, *args = map(self.ctype, signature)
         except KeyError as e:
             raise TypeError(f"Supply a ctypes type for {e.args[0]} when binding {symbol}") from None
         if release_gil is not None:

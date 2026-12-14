@@ -1,5 +1,4 @@
 import Vive.Core.Foreign.Storage
-import Vive.C.Objects.Form
 import Vive.Core.Requirements.Structural
 import Vive.Core.CLayout.Recursive
 import Vive.Core.Native.CSignatures
@@ -81,42 +80,45 @@ private def privateHeader (r : Record) (name decl : String) (fields : List Strin
 /-- Products share a typedef printer. Private fields are indexed, and a
     public object also carries its checked geometry and optional projection. -/
 def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape.layoutOf p.records))
-    (t : Ty) (header := false) (project := header) : Result String := do
+    (t : Ty) (header := false) (project := header) : Result Object.Declaration := do
   let name := l.ctype t
   let public_ := l.isPublicObject t
-  let (decl, fields, projection) ← match t with
+  let declare (text : String) : Object.Declaration :=
+    if public_ || header then .named name text else {text}
+  let (form, fields, projection) ← match t with
     | .array n e =>
       let form := C.Objects.Declarations.Form.array (l.ctype e) n
-      pure (form.declaration name (public_ || header), [], none)
+      pure (form, [], none)
     | .named n args => do
       let some r := l.products[n]? <|> p.findRecord? n | throw s!"unknown type '{n}'"
-      if !r.vtable.isEmpty then return interfaceDeclaration p.records l name r.vtable header
+      if !r.vtable.isEmpty then return declare (interfaceDeclaration p.records l name r.vtable header)
       if let some host := l.hostBinding t then
         let decl := "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
           s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
-        return if header then privateHeader r name decl [] else decl
+        return declare (if header then privateHeader r name decl [] else decl)
       if r.isHostOwned then throw s!"opaque host type '{n}' has no concrete fields"
       if !r.cases.isEmpty then
         let decl := variantDeclaration l t r args name
-        return if header then privateHeader r name decl ((r.fieldsAt args).map (l.ctype ·.ty)) else decl
+        return declare (if header then privateHeader r name decl ((r.fieldsAt args).map (l.ctype ·.ty)) else decl)
       let labels := l.labels t
       let typed := r.fieldsAt args
       let fields : List C.Objects.Declarations.Field := typed.zipIdx.map fun (f,i) =>
         ⟨l.ctype f.ty, labels.field i⟩
       let form := C.Objects.Declarations.Form.record (r.alignment.getD 1) fields
-      let decl := form.declaration name public_
-      if header && !public_ then return privateHeader r name decl (fields.map (·.type_))
+      if header && !public_ then return declare (privateHeader r name (form.typedef name) (fields.map (·.type_)))
       let projection := if project && public_ then
           HostABI.recordProjection name fields (typed.map fun f => HostABI.floatWidth f.ty)
         else none
-      pure (decl, fields, projection)
+      pure (form, fields, projection)
     | _ => throw "expected a C product or array"
-  unless public_ do return decl
+  let decl := form.declaration name (public_ || header)
+  unless public_ do return declare decl
   let size ← sizes.val t
   let offsets := fields.zipWith (fun f offset => s!"offsetof({name}, {f.name}) == {offset}") size.offsets
   let checks := ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++ offsets).map
       fun test => s!"static_assert({test}, \"Vive C object layout\");"
-  return String.intercalate "\n" (decl :: checks ++ projection.toList)
+  let text := String.intercalate "\n" (decl :: checks ++ projection.toList)
+  return {text, name := some name, form? := if header then some form else none}
 
 private def dropSignature (l : Layout) (t : Ty) (param := "p") : String :=
   "static inline void " ++ l.dropName t ++ "(" ++ l.ctype t ++ " *" ++ param ++ ")"
@@ -255,8 +257,6 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
       | _ => none)
     l.types.filter fun t => (t matches .named .. | .array ..) && !l.isPublicObject t && addressed.contains t
   let shared := Std.HashSet.ofList (← headerTypes p (boundary ++ roots))
-  let declare (t : Ty) (text : String) : Object.Declaration :=
-    if locate && l.isPublicObject t then .named (objectName t) text else {text}
   let sizes := l.objectSizes p l.types
   let declarations : List Object.Declaration ← l.types.filterMapM fun t => do
     match t with
@@ -265,10 +265,10 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
       if shared.contains t && !l.isPublicObject t then
         let worker := {l with namePrefix := "vv_", separate := true}
         let name := worker.ctype t
-        let decl ← objectDeclaration p worker sizes t true
+        let decl := (← objectDeclaration p worker sizes t true).text
         let text := if name == l.ctype t then decl else decl ++ s!"\ntypedef {name} {l.ctype t};"
         return some {text}
-      return some (declare t (← objectDeclaration p l sizes t false locate))
+      return some (← objectDeclaration p l sizes t false locate)
     | .arrayPrefix n elem =>
       return some {text := "typedef struct { " ++ l.ctype (.array n elem) ++ " f0; size_t len; } " ++ l.ctype t ++ ";"}
     | .ref e =>
