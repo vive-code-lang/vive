@@ -204,11 +204,10 @@ def objects(linked):
         yield from payloads(path, entries)
 
 
-def install(installed, package):
-    """Accept one copy of a shared worker only when both providers agree."""
+def install(installed, package, *, restored):
+    """An unchanged admission graph already established agreement on shared workers."""
     target, rows = package.archive["target"], package.archive["objects"]
-    shared = {n: installed[n] for n in rows if n in installed}
-    if shared:
+    if not restored and (shared := {n: installed[n] for n in rows if n in installed}):
         with open_archive(package.path) as archive:
             for name, payload in objects(shared):
                 if shared[name].target != target or payload != archive.read(rows[name]["path"]):

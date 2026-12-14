@@ -157,7 +157,7 @@ class CheckedPackages:
                     or not sources_current(pkg, row)):
                 return False
         for i, row in saved["receipts"]:
-            self.publish(self.packages[i], row)
+            self.publish(self.packages[i], row, restored=True)
         return True
 
     def record(self, i, package, state):
@@ -173,12 +173,12 @@ class CheckedPackages:
         self.receipts.append([i, row])
         self.publish(package, row)
 
-    def publish(self, package, row):
+    def publish(self, package, row, *, restored=False):
         self.images.files.update(row["files"])
         if package.binary:
             from .distribution import install
 
-            install(self.installed, package)
+            install(self.installed, package, restored=restored)
         self.structure[package.key] = row["structure_version" if self.located else "layout_version"]
         self.body_versions.update((name, [package.key, v]) for name, v in row["versions"].items())
 

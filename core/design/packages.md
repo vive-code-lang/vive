@@ -4436,9 +4436,13 @@ archives and source modules must agree on
 they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library
 defines it in `deque_storage.vive`. Optional summaries supplied for the same
-worker must also agree. If a new compiler infers a fact the old archive lacks,
-the build can report `conflicting effects`. For that error or a
-`duplicate visible declaration`, repack the affected archives with the same
+worker must also agree. Native workers with the same symbol must match in
+target and object bytes. The builder reuses this comparison while the
+ordered dependency graph and all its admissions and files are unchanged.
+
+If a new compiler infers a fact the old archive lacks, the build can
+report `conflicting effects`. For that error, `conflicting prebuilt workers`
+or `duplicate visible declaration`, repack the affected archives with the same
 sources and SDK as the consumer. Update any
 explicit revision pins and refresh `vive.lock` with `vive package lock`.
 Refreshing the lock alone leaves the archived definitions unchanged.
