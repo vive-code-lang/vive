@@ -16,8 +16,8 @@ def check(core,work,source,run):
                            core/'examples/resource/cursor.vive'],'requires host trust')
     variants=[
         ('reuse-input','started:\n','started:\n  buffer.len tmp data\n',"'data' is not definitely live"),
-        ('read-refused-output','  call raw_target h data bytes io_error else wrong\n  pack job p h',
-         '  call raw_target h data bytes io_error -> received bad_read\nbad_read:\n  buffer.len recv data\n  jump wrong\nreceived:\n  pack job p h',"'data' is not definitely live"),
+        ('read-refused-output','  call raw_target h data bytes io_error ?',
+         '  call raw_target h data bytes io_error -> received bad_read\nbad_read:\n  buffer.len recv data\n  return err\nreceived:',"'data' is not definitely live"),
         ('hold-buffer','ok gen handle err data gen','ok data gen handle err data gen','transfer on success'),
         ('output-on-err','ok handle data bytes io_error err handle','ok handle data bytes io_error err handle data','transfer on success')]
     for label,old,new,reason in variants:

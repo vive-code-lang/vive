@@ -32,137 +32,93 @@ proc observe<K> in slot:slice<word> gen:word event?:Receipt<K>@slot ok = event e
 end
 
 pub proc submit in slot:slice<word> ready:Ready@slot data:buffer<word> q?:Pending<Submitted>@slot ok slot q err slot ready data
-  locals p:Permit h:word n:word j:Job
+  locals p:Permit h:word n:word gen:word j:Job
   buffer.len n data
-  lt 0 n else refused
+  lt 0 n ?
+  set gen ready.permit.gen
+  call raw_start data gen h ?
   unpack ready p
-  unpack p n
-  call raw_start data n h else restore
-  pack p n
   pack j p h
   pack q j
   return ok
-restore:
-  pack p n
-  pack ready p
-refused:
-  return err
 end
 
 pub proc cancel in slot:slice<word> q:Pending<Submitted>@slot both?:Pending<Both>@slot ok slot both err slot q
-  locals j:Job p:Permit h:word
+  locals j:Job h:word
+  set h q.job.handle
+  call raw_cancel h ?
   unpack q j
-  unpack j p h
-  call raw_cancel h else refused
-  pack j p h
   pack both j
   return ok
-refused:
-  pack j p h
-  pack q j
-  return err
-end
-
-proc matches in p:Permit received:word ok = err =
-  locals gen:word
-  unpack p gen
-  eq received gen else stale
-  pack p gen
-  return ok
-stale:
-  pack p gen
-  return err
 end
 
 proc receive_ack<P> in slot:slice<word> state:Pending<P>@slot ack:Receipt<Ack>@slot job?:Job ok slot job err slot state
-  locals j:Job p:Permit h:word recv:word
+  locals recv:word h:word
   unpack ack recv
-  unpack state j
-  unpack j p h
-  call matches p recv else wrong
-  call raw_ack h else wrong
-  pack job p h
+  eq recv state.job.permit.gen ?
+  set h state.job.handle
+  call raw_ack h ?
+  unpack state job
   return ok
-wrong:
-  pack j p h
-  pack state j
-  return err
 end
 
 proc receive_target<P> in slot:slice<word> state:Pending<P>@slot target:Receipt<Target>@slot job?:Job data?:buffer<word> bytes?:word io_error?:word ok slot job data bytes io_error err slot state
-  locals j:Job p:Permit h:word recv:word
+  locals recv:word h:word
   unpack target recv
-  unpack state j
-  unpack j p h
-  call matches p recv else wrong
-  call raw_target h data bytes io_error else wrong
-  pack job p h
+  eq recv state.job.permit.gen ?
+  set h state.job.handle
+  call raw_target h data bytes io_error ?
+  unpack state job
   return ok
-wrong:
-  pack j p h
-  pack state j
-  return err
 end
 
 pub proc ack_first in slot:slice<word> both:Pending<Both>@slot ack:Receipt<Ack>@slot after?:Pending<AfterAck>@slot ok slot after err slot both
   locals j:Job
-  call receive_ack<Both> slot both ack j else wrong
+  call receive_ack<Both> slot both ack j ?
   pack after j
   return ok
-wrong:
-  return err
 end
 
 pub proc target_first in slot:slice<word> both:Pending<Both>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word late?:Pending<LateAck>@slot ok slot data bytes io_error late err slot both
   locals j:Job
-  call receive_target<Both> slot both ev j data bytes io_error else wrong
+  call receive_target<Both> slot both ev j data bytes io_error ?
   pack late j
   return ok
-wrong:
-  return err
 end
 
 pub proc late_ack in slot:slice<word> late:Pending<LateAck>@slot ack:Receipt<Ack>@slot done?:Settled@slot ok slot done err slot late
   locals j:Job p:Permit h:word
-  call receive_ack<LateAck> slot late ack j else wrong
+  call receive_ack<LateAck> slot late ack j ?
   unpack j p h
   pack done p
   return ok
-wrong:
-  return err
 end
 
 pub proc target_alone in slot:slice<word> q:Pending<Submitted>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word done?:Settled@slot ok slot data bytes io_error done err slot q
   locals j:Job p:Permit h:word
-  call receive_target<Submitted> slot q ev j data bytes io_error else wrong
+  call receive_target<Submitted> slot q ev j data bytes io_error ?
   unpack j p h
   pack done p
   return ok
-wrong:
-  return err
 end
 
 pub proc target_after_ack in slot:slice<word> after:Pending<AfterAck>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word done?:Settled@slot ok slot data bytes io_error done err slot after
   locals j:Job p:Permit h:word
-  call receive_target<AfterAck> slot after ev j data bytes io_error else wrong
+  call receive_target<AfterAck> slot after ev j data bytes io_error ?
   unpack j p h
   pack done p
   return ok
-wrong:
-  return err
 end
 
 pub proc recycle in slot:slice<word> done:Settled@slot next?:Ready@slot ok slot next err slot
   locals p:Permit gen:word
   unpack done p
   unpack p gen
-  lt gen 18446744073709551615 else retired
+  lt gen 18446744073709551615 ?
   add gen gen 1
   pack p gen
   pack next p
   return ok
-retired:
-  return err
 end
 
 proc close_ready in slot:slice<word> ready:Ready@slot generation?:word ok slot generation err slot
