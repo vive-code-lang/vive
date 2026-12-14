@@ -78,6 +78,8 @@ fn convert(x) -> y
   static for i in 1..=3
     axis_{i}
 record Point ..Channels:u8
+fn point():Point => .(static for i in 1
+  ..=3 => i)
 """)
 
     def test_multiline_tables_with_multiple_and_indexed_binders(self):

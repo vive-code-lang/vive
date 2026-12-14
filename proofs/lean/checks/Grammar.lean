@@ -294,6 +294,8 @@ fn last() -> result:word => Item::right_small"
   discard <| IO.ofExcept (Vive.Source.parse continued)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "continued" continued .logical)
 
+  discard <| IO.ofExcept (Grammar.recognize grammar "static-header" "column bounds"
+    "static for i in Span::First.true..=Span::`Last`.`true`" .mixed)
   for header in ["for i in ..limit", "for i in start..limit", "for i, v in rows over ..limit",
                  "for i, x place y in left[start..stop] edit right[first,count]"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-control" "range" (header ++ "\n  next = i") .logical)

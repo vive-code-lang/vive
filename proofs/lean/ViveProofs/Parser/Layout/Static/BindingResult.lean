@@ -14,7 +14,7 @@ open Frame.StaticWord (value binder lineEnd)
 open Total (Result After)
 open scoped Total
 
-private def Plain (ts : Array Token) := ∀ i, (h : i < ts.size) → ts[i].text ≠ "<eof>"
+def Plain (ts : Array Token) := ∀ i, (h : i < ts.size) → ts[i].text ≠ "<eof>"
 
 private theorem Plain.part (h : Plain ts) (a b) : Plain (ts.extract a b) := by
   intro i live
@@ -183,7 +183,7 @@ private theorem located (r : Except Frame.Logical.CodeScope.Issue α) :
   | ok _ => trivial
   | error issue => cases issue; exact Result.syntaxError _ _
 
-private theorem namedResult (books path site) (h : Plain ts) :
+theorem namedResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.named books path ts site) := by
   unfold Frame.StaticWord.named
   simp only [prepared_eq,pure_bind]

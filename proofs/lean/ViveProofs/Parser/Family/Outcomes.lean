@@ -282,9 +282,18 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
 
 private theorem rangeValue (codes) (s : Cursor) (size) : Total.Result s.path (Frame.Family.Range.value codes s size) := by
   unfold Frame.Family.Range.value
-  apply (Layout.Static.atLineResult ..).bind
-  rintro ⟨_,_⟩ _
-  dsimp only
+  let visible := fun (i : Nat) => s.tokens[i]?.any (·.text != "<eof>")
+  let stop := Frame.Logical.Calls.through (s.pos+size) visible s.pos
+  have span : Layout.Calls.Run (s.pos+size) visible s.pos stop :=
+    (Layout.Calls.through_iff (Nat.le_add_right ..)).mp rfl
+  have words : Layout.Static.Plain (s.tokens.extract s.pos stop) := by
+    intro i live
+    rw [Array.getElem_extract]
+    simp only [Array.size_extract] at live
+    have ok := span.accepts (s.pos+i) (by omega) (by omega)
+    simpa [visible,Array.getElem?_eq_getElem (by omega : s.pos+i < s.tokens.size)] using ok
+  apply (Layout.Static.namedResult _ _ _ words).bind
+  intro n _
   split <;> first | trivial | exact Total.Result.syntaxError _ _
 
 private theorem rangeEnd (scope part) : Ends (Frame.Family.rangeBound scope part) := by

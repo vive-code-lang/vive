@@ -1469,7 +1469,8 @@ pub fn caller() -> count pairValue total:word
     acc +%= n
   static for k in Level.len..(2 + n)
     acc +%= k
-  result := pair(static for k in (Level.len - 1)..=(n - 1) => k)?
+  result := pair(static for k in (Level.len - 1)
+    ..=(n - 1) => k)?
   return Items::Item3, result, param_2()? +% acc
 """, [])
         assert observe(fn) == (3, 23, 17)

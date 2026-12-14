@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.StaticWord
+import Vive.Surface.Frame.Logical.Calls
 
 /-! A range endpoint is a single token, a selected name or a parenthesized
     static expression. Locate it before introducing the loop binders. -/
@@ -7,19 +8,30 @@ namespace Vive.Surface.Frame.Family
 
 def rangeMark (t : Token) := t.text == ".." || t.text == "..="
 
-/-- A following row can start with a splice after a named selection. -/
-def explicitRange (last next : Token) := rangeMark next && last.line == next.line
+/-- On a line break, stop at the nearest unmatched opening parenthesis. -/
+def openAt (ts : Array Token) (i : Nat) (closed := 0) : Bool :=
+  match i with
+  | 0 => false
+  | k+1 =>
+    let mark := Logical.Rows.singleByte ts[k]!.text
+    if mark == Lexer.ascii '(' then closed == 0 || openAt ts k (closed-1)
+    else if mark == Lexer.ascii ')' then openAt ts k (closed+1)
+    else openAt ts k closed
+
+/-- Outside parentheses a new row can start a splice after a named selection. -/
+def explicitRange (ts : Array Token) (i : Nat) :=
+  ts[i]?.any fun t => rangeMark t && (ts[i-1]!.line == t.line || openAt ts i)
 
 namespace Range
 
 /-- Return the position of the last selected member or column. -/
 def memberEnd? (ts : Array Token) (line i : Nat) : Option Nat :=
-  if h : i < ts.size then
+  if h : i+1 < ts.size then
     let sep := ts[i]
-    let k := i+1
-    if sep.line == line && (sep.text == "." || sep.text == "::") &&
-        ts[k]?.any (fun t => t.line == line && (Identifier.valid t.text || t.text.contains '{')) then
-      some ((memberEnd? ts line (k+1)).getD k)
+    let t := ts[i+1]
+    if (sep.text == "." || sep.text == "::") && (sep.line == line && t.line == line || openAt ts i) &&
+        (Identifier.valid t.text || t.text.front == '`' || t.text.contains '{') then
+      some ((memberEnd? ts t.line (i+2)).getD (i+1))
     else none
   else none
 termination_by ts.size-i
@@ -42,7 +54,7 @@ def dots? (ts : Array Token) (i : Nat) : Option Nat := do
   let t ← ts[i]?
   if rangeMark t then return i
   let j := next ts i
-  guard (ts[j]?.any (explicitRange ts[j-1]!))
+  guard (explicitRange ts j)
   return j
 
 /-- Computed endpoints can read the code families visible at this site. -/
@@ -51,8 +63,8 @@ def computed (ts : Array Token) (i : Nat) : Bool :=
 
 def value (scope : StaticWord.Scope) (s : Cursor) (size : Nat) : Except String Nat := do
   let site := s.tokens[s.pos]!.toSite
-  let ts := s.tokens.extract s.pos (s.pos + size)
-  let (n,_) ← StaticWord.atLine scope s.path (ts.push (site.token "<eof>")) site 0
+  let stop := Logical.Calls.through (s.pos+size) (fun i => s.tokens[i]?.any (·.text != "<eof>")) s.pos
+  let n ← StaticWord.named scope s.path (s.tokens.extract s.pos stop) site
   if n.number < 0 then failAt s.path site "S_SYNTAX" "negative static range bound"
   else return n.number.toNat
 

@@ -165,8 +165,9 @@ def rangeBound (scope : Option Scope) (part : String) : Parse Nat := do
 
 def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   let first ← peek
-  let width := rangeWidth scope (← get)
-  unless rangeMark first || explicitRange (← peekAt (width-1)) (← peekAt width) do return ← table scope tuple arity
+  let s ← get
+  unless rangeMark first || explicitRange s.tokens (s.pos+rangeWidth scope s) do
+    return ← table scope tuple arity
   let lo ← if rangeMark first then pure 0 else rangeBound scope "start"
   let dots ← take
   unless arity == 1 do syntaxError dots "a static range binds one name"

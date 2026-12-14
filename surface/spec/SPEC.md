@@ -3492,7 +3492,11 @@ the lower bound defaults to zero. `..` excludes the upper bound.
 `..=` includes it, even when it is the largest word.
 Either bound can be an integer, a static binding, a code such as
 `Span::First`, a property such as `Color.len`, or an expression such as
-`(width / 2)`. The bounds read the enclosing scope in source order.
+`(width / 2)`. A member, column or property name may be quoted. Inside parentheses
+a line break can precede the range marker or separate a member from its
+qualifier. Outside parentheses, a new row beginning with `..` after a
+named selection belongs to the body. The bounds read the enclosing
+scope in source order.
 Computed bounds follow the word arithmetic and conditional evaluation
 rules of a static initializer. For example, `static for i in 1..Color.len`
 skips ordinal zero, regardless of the family's assigned integers.

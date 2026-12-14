@@ -2558,6 +2558,19 @@ For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 to start at `w1`. Write `1..=4` to include `w4`. A code or property
 can supply either bound, as in `Span::First..=Span::Last` or `1..Color.len`.
 Put calculations in parentheses, as in `static for j in ..(width / 2)`.
+A member, column or property name can be quoted. Inside a call,
+the bounds and range marker can span lines. Here
+`pack()` passes 2 and 3 to `digits` and returns 23.
+
+<!-- vive:check -->
+```vive
+codes Ends = first=2 last=3
+fn digits(a b:word):word => a *% 10 +% b
+pub fn pack():word => digits(static for i in Ends::first
+  ..= Ends::
+    `last` => i)?
+```
+
 For the next word in a ring, use `w{(i + 1) % 4}`.
 Without a name, `{(4 * i)}`
 supplies a constant byte offset. Start the calculation with `{(` and

@@ -35,11 +35,9 @@ private theorem member {ts : Array Token} {line i j : Nat}
   dsimp only at hit
   split at hit <;> try contradiction
   rename_i live valid
-  let k := i+1
-  change some ((Frame.Family.Range.memberEnd? ts line (k+1)).getD k) = some j at hit
-  have present : ts[k]?.any (fun t => t.line == line && (Vive.Identifier.valid t.text || t.text.contains '{')) :=
-    (Bool.and_eq_true_iff.mp valid).2
-  cases tail : Frame.Family.Range.memberEnd? ts line (k+1) with
+  let t := ts[i+1]
+  change some ((Frame.Family.Range.memberEnd? ts t.line (i+2)).getD (i+1)) = some j at hit
+  cases tail : Frame.Family.Range.memberEnd? ts t.line (i+2) with
   | some last =>
     simp only [tail,Option.getD_some,Option.some.injEq] at hit
     subst last
@@ -48,15 +46,12 @@ private theorem member {ts : Array Token} {line i j : Nat}
   | none =>
     simp only [tail,Option.getD_none,Option.some.injEq] at hit
     rw [←hit]
-    cases key : ts[k]? with
-    | none => simp [key] at present
-    | some t =>
-      refine ⟨by omega,t,rfl,?_⟩
-      intro bad
-      have no : (Vive.Identifier.valid "<eof>" || "<eof>".contains '{') = false := by
-        rw [(Text.contains_false _ _).mpr (by decide : '{' ∉ "<eof>".toList)]
-        decide +kernel
-      simp [key,bad,no] at present
+    refine ⟨by omega,t,Array.getElem?_eq_getElem live,?_⟩
+    intro bad
+    have key : (Vive.Identifier.valid t.text || t.text.front == '`' ||
+      t.text.contains '{') := (Bool.and_eq_true_iff.mp valid).2
+    have no := (Text.contains_false "<eof>" '{').mpr (by decide : '{' ∉ "<eof>".toList)
+    simp +decide [bad,no] at key
 termination_by ts.size-i
 decreasing_by omega
 

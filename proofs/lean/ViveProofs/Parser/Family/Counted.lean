@@ -2,6 +2,7 @@
 import ViveProofs.Parser.Number
 import ViveProofs.Parser.Family.Table
 import ViveProofs.Parser.Layout.Static.Binding
+import ViveProofs.Parser.Layout.Calls.Runs
 
 /-! A static range selects one scalar row per integer in its interval. -/
 namespace ViveProofs.Parser.Family
@@ -14,13 +15,13 @@ def NumericBound (scope : Option Frame.Family.Scope) (s : Cursor) (n : Nat) :=
 
 def EvaluatedBound (codes : Frame.StaticWord.Scope) (s : Cursor) (size n : Nat) :=
   let site := s.tokens[s.pos]!.toSite
-  let words := (s.tokens.extract s.pos (s.pos+size)).push (site.token "<eof>")
-  ∃ v stop, Layout.Static.LineValue codes s.path words site 0 v stop ∧ 0 ≤ v.number ∧ v.number.toNat = n
+  ∃ stop, Layout.Calls.Run (s.pos+size) (fun i => s.tokens[i]?.any (·.text != "<eof>")) s.pos stop ∧
+    ∃ v, Layout.Static.NamedValue codes s.path (s.tokens.extract s.pos stop) site v ∧ 0 ≤ v.number ∧ v.number.toNat = n
 
 private theorem evaluated_iff :
     Frame.Family.Range.value codes s size = .ok n ↔ EvaluatedBound codes s size n := by
-  simp [Frame.Family.Range.value,EvaluatedBound,Layout.bind_result,Prod.exists,
-    Layout.Static.atLine_iff,pure,Except.pure]
+  simp [Frame.Family.Range.value,EvaluatedBound,←Layout.Calls.through_iff (Nat.le_add_right s.pos size),Layout.bind_result,
+    Layout.Static.named_iff,pure,Except.pure]
   refine exists_congr fun v => and_congr_right fun _ => ?_
   split <;> simp_all [failAt] <;> omega
 
@@ -44,9 +45,26 @@ private theorem afterBound_span (scope) (s : Cursor) :
 
 abbrev RangeMark (t : Token) := t.text = ".." ∨ t.text = "..="
 
+def groupDepth (ts : Array Token) : Nat → Nat
+  | 0 => 0
+  | i+1 => Frame.Logical.Rows.depthAfter ts[i]!.text (groupDepth ts i)
+
+/-- Scanning backward agrees with counting open parentheses from the start. -/
+theorem openAt_iff (ts : Array Token) (i n : Nat) :
+    Frame.Family.openAt ts i n ↔ n < groupDepth ts i := by
+  induction i generalizing n with
+  | zero => simp [Frame.Family.openAt,groupDepth]
+  | succ i ih =>
+    rw [Frame.Family.openAt,groupDepth]
+    dsimp only [Frame.Logical.Rows.depthAfter]
+    split
+    · simp_all <;> omega
+    · split <;> simp_all <;> omega
+
 def ExplicitRange (s : Cursor) (scope : Option Frame.Family.Scope := none) :=
-  let dots := token s (Frame.Family.rangeWidth scope s)
-  RangeMark dots ∧ (token s (Frame.Family.rangeWidth scope s - 1)).line = dots.line
+  let i := s.pos+Frame.Family.rangeWidth scope s
+  let t := token s (Frame.Family.rangeWidth scope s)
+  RangeMark t ∧ s.tokens[i]?.isSome ∧ (s.tokens[i-1]!.line = t.line ∨ 0 < groupDepth s.tokens i)
 
 def RangeStart (scope : Option Frame.Family.Scope) (s : Cursor) (lo : Nat) (dots : Cursor) :=
   if RangeMark (token s) then 0 = lo ∧ s = dots
@@ -93,16 +111,15 @@ private theorem mark_iff : Frame.Family.rangeMark t ↔ RangeMark t := by
   simp [Frame.Family.rangeMark,RangeMark]
 
 private theorem explicit_iff :
-    Frame.Family.explicitRange (token s (Frame.Family.rangeWidth scope s - 1))
-      (token s (Frame.Family.rangeWidth scope s)) ↔ ExplicitRange s scope := by
-  simp [Frame.Family.explicitRange,ExplicitRange,mark_iff]
+    Frame.Family.explicitRange s.tokens (s.pos+Frame.Family.rangeWidth scope s) ↔ ExplicitRange s scope := by
+  cases hit : s.tokens[s.pos + Frame.Family.rangeWidth scope s]? <;>
+    simp [Frame.Family.explicitRange,openAt_iff,ExplicitRange,mark_iff,token,hit]
 
 theorem selectRows_iff :
     Reads (Frame.Family.selection scope tuple n) s rows t ↔ SelectRows scope tuple n s rows t := by
   by_cases fromZero : Frame.Family.rangeMark (token s) = true
   · simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,rangeBound_iff,reads_ite,and_assoc,exists_and_left]
-  · cases start : Frame.Family.explicitRange (token s (Frame.Family.rangeWidth scope s - 1))
-      (token s (Frame.Family.rangeWidth scope s))
+  · cases start : Frame.Family.explicitRange s.tokens (s.pos+Frame.Family.rangeWidth scope s)
     all_goals simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,←explicit_iff,start,
       rangeBound_iff,reads_ite,table_iff,and_assoc,exists_and_left]
     constructor

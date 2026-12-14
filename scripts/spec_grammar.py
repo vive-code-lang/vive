@@ -101,7 +101,7 @@ def table_start(tokens, index):
 
 def layout(tokens):
     words, levels = [], [0]
-    table = multiline = False
+    table = False
     depth = 0
     for index, token in enumerate(tokens):
         if not depth and (not index or token.line_start != tokens[index-1].line_start):
@@ -120,11 +120,8 @@ def layout(tokens):
                 if levels[-1] != indent:
                     raise SourceError(token.offset, 'inconsistent indentation')
                 table = table_start(tokens, index)
-                multiline = indent or token.text == 'import' or (
-                    token.text == 'pub' and index + 1 < len(tokens) and tokens[index+1].text == 'import'
-                )
         words.append(token)
-        if not table and multiline:
+        if not table:
             if token.text == '(':
                 depth += 1
             elif token.text == ')':
