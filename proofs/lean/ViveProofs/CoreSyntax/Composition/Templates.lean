@@ -17,11 +17,12 @@ def depth (s : String) := Vive.Source.AssemblyText.width s.toSubstring
 
 def FrameBlock (cg : Rules) : List String → Prop
   | [] => False
-  | hd::xs => match words false hd with
+  | hd::xs => match kindWords hd with
     | "frame"::n::fs =>
+      let visibility := (words false hd).takeWhile (· == "pub")
       let clauses := active false xs
       (∀ line ∈ clauses, depth hd < depth line) ∧
-        Accepts cg (.ref "frame") (Ebnf.FrameRules.text n fs (clauses.map (words false)))
+        Accepts cg (.ref "frame") (visibility ++ Ebnf.FrameRules.text n fs (clauses.map (words false)))
     | _ => False
 
 instance : Decidable (FrameBlock cg xs) := by
