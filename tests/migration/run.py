@@ -1116,14 +1116,16 @@ def generic_application(work, draft, vive):
     """One application casts a scalar in one caller and calls a worker in the other."""
     (work / "bits.vive").write_text("fn Step<T>(x:word):word => x + sizeof<T>()\n")
     (work / "width.vive").write_text("type Step<T> = u16\n")
-    (work / "box.vive").write_text("struct Step<T> value:T\n")
+    (work / "box.vive").write_text("struct Box<T> value:T\ntype Width = word\n")
     (work / "template.vive").write_text(
         "family Read(name, Key)\n  fn name():word => Key<word>(3)? + word(Key<word>(3)?) + sizeof<Key<word>>()\n")
     scalar, record = work / "scalar.vive", work / "record.vive"
     body = "import template.vive\ninstantiate Read(main, Step)\n"
     scalar.write_text("import bits.vive\npub import width.vive\n" + body)
-    record.write_text("pub import bits.vive\nimport box.vive\n"
-                      "fn part(x:&Step<word>):word => x.value\n" + body)
+    record.write_text("pub import bits.vive\nimport box.vive\nfamily Select(name)\n  private type name = Box\n"
+                      "family Alias(name, T)\n"
+                      "  private type name = T\nstatic for short full in [Step Box, Count Width]\n"
+                      "  instantiate Alias(short, full)\nfn part(x:&Step<word>):Count => x.value\n" + body)
     # Selecting the type first must not silently remove a public worker.
     both = work / "both.vive"
     both.write_text("pub import width.vive\npub import bits.vive\nfn main():word => sizeof<Step<word>>()\n")
@@ -1137,9 +1139,10 @@ def generic_application(work, draft, vive):
         assert run(vive, "run", path, "--entry", "main")["result"] == value
     # The two files publish different original declarations under Step.
     client = work / "client.vive"
-    client.write_text('import "record.vive" (Step)\nimport "scalar.vive" (Step as Count)\n'
-                      'pub fn main():word => Step<word>(1)? + sizeof<Count<word>>()\n')
-    assert run(vive, "run", client, "--entry", "main")["result"] == 11
+    client.write_text('import "record.vive" (Step, Select)\nimport "scalar.vive" (Step as Count)\n'
+                      'instantiate Select(Sized)\n'
+                      'pub fn main():word => Step<word>(1)? + sizeof<Count<word>>() + sizeof<Sized<word>>()\n')
+    assert run(vive, "run", client, "--entry", "main")["result"] == 19
 
 
 def imported_worker(work, draft, vive):

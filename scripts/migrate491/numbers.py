@@ -2,14 +2,15 @@
 from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
-from itertools import chain, groupby
+from itertools import chain, groupby, pairwise
 from pathlib import Path
 import re
 
-from . import columns, substitutions
+from . import columns, products, substitutions
+from .edits import fresh
 from .assignments import result_slot
 from .returns import expand_arm
-from .captures import selector_name, syntax_names, syntax_scope
+from .captures import declaration_types, selector_name, syntax_names, syntax_scope
 from .template_inputs import before_defaults, insert_inputs, parameter_range
 from .templates import NAME, argument_start, expand_name
 
@@ -293,7 +294,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
-        specialized = base in ("operand_type", "choice_type", "worker")
+        specialized = base in ("operand_type", "choice_type", "type_arity", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
                 return ty
@@ -317,7 +318,9 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
                                     for use, values in instances.items()))
         # The template input can itself be a column that replaced
         # this operand. Bind its value outside that row instead.
-        if len(common) == 1 and base != "selected_operand":
+        # An unrelated numeric input can match all observed arities.
+        reuse = base not in ("selected_operand", "type_arity")
+        if len(common) == 1 and reuse:
             return common.pop()
         # A uniform worker still belongs to the caller's lexical scope.
         uniform = (caller_scope and base == "worker" and row in provider.template_lines
@@ -326,7 +329,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
             def choose(at, uses):
                 value = shared_value(provider, uses)
                 return value if isinstance(value, str) else select(provider, at, base, uses, branch)
-            if value := columns.operand_column(provider, pos, instances, choose, kind, unused, reuse=base != "selected_operand"):
+            if value := columns.operand_column(provider, pos, instances, choose, kind, unused, reuse=reuse):
                 return value
         head = provider.path, provider.template_lines.get(row, row)
         observed = {(u.site, u.bindings) for u in instances}
@@ -1005,8 +1008,96 @@ def _select_worker(src, start, head, end, names, samples):
         src.replace(head, end, worker)
 
 
+def _parameterize_alias(src, header, k, sites, params):
+    """One alias can select a generic record and a scalar in different rows."""
+    arities = {n for _, n in sites}
+    forms = {n: "<" + ",".join(params[:n]) + ">" if n else "" for n in arities}
+    start, split, end = header[0].start, products.name_end(header[k+1:]), header[-1].end
+    if len(forms) == 1:
+        args, = forms.values()
+        src.replace(split, split, args)
+        src.replace(end, end, args)
+        return
+
+    choices = defaultdict(set)
+    for use, n in sites:
+        choices[use].add(str(n))
+    request = {start: (start, "type_arity", choices)}
+    if arity := instance_arguments(src, request, unused="0").get(start):
+        pad = " " * (header[0].column - 1)
+
+        def branches(render):
+            head, target = render(start, split), render(split, end)
+            return ("\n" + pad).join(f"static if {arity} == {n}\n{pad}  {head}{args}{target}{args}"
+                                     for n, args in sorted(forms.items()))
+
+        src.replace(start, end, branches)
+
+
+def _arity(head):
+    return head.count(",") + 1 if "<" in head else 0
+
+
+def _inactive_alias(src, row, calls, sites):
+    """A static branch may skip the declaration but still bind its target."""
+    pos = next((t.start for marker, t in pairwise(row) if marker.text == "="), None)
+    if pos is None:
+        return
+    raw = src.text[pos:row[-1].end]
+    template = src.path, src.template_lines.get(row[0].line)
+    local = src.bindings["typeHeads"].get(raw)
+    captures = {}
+    observed = {(u.site, u.bindings) for u, _ in sites}
+    for site, inputs in sorted(calls[template] - observed):
+        caller = src.files[site[0]]
+        bound, name = expand_name(raw, dict(inputs))
+        head = caller.bindings["typeHeads"].get(name, local)
+        if head:
+            use = _Instance(site, inputs)
+            sites.append((use, _arity(head)))
+            if not observed and not bound and not local:
+                captures[use] = {name}
+    if captures:
+        request = {pos: (pos, "choice_type", captures)}
+        if name := instance_arguments(src, request, unused=raw).get(pos):
+            src.replace(pos, row[-1].end, name)
+    if not sites and local:
+        sites.append((None, _arity(local)))
+
+
+def _private_parameters(src):
+    """Forward the generic parameters implicit in draft private type abbreviations."""
+    if src.braced or (not src.private_types and "private" not in src.text):
+        return
+    aliases = [(r, k, body) for r, k, body in products.declarations(src, ("type",))
+               if r[0].text == "private"]
+    nested = {r[0].line for r, _, _ in aliases if r[0].column > 1}
+    uses = defaultdict(list)
+    for term, caller, target, index in declaration_types(src, aliases, src.files.values()):
+        head = caller.bindings["typeHeads"].get(target, "")
+        use = observed_instance(src, str(caller.path), index)[1] if term.line in nested else None
+        uses[term.line].append((use, _arity(head)))
+    if nested:
+        calls = _template_calls(src)
+        for row, _, _ in aliases:
+            if row[0].line in nested:
+                _inactive_alias(src, row, calls, uses[row[0].line])
+    arity = max((n for sites in uses.values() for _, n in sites), default=0)
+    if not arity:
+        return
+    # Provider parameter names can coincide with this family's inputs.
+    taken = {t.text for t in src.tokens} | src.selected_types.keys()
+    params = [fresh(taken, "T") for _ in range(arity)]
+
+    for row, k, _ in aliases:
+        sites = uses[row[0].line]
+        if any(n for _, n in sites):
+            _parameterize_alias(src, row, k, sites, params)
+
+
 def type_arguments(src):
     """Keep the selected worker and erased type parameters at every expansion."""
+    _private_parameters(src)
     calls = defaultdict(list)
     for start, (site, (args, (pin, rows))) in src.trace("type_arguments"):
         calls[start].append((site, args, pin, rows))

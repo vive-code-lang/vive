@@ -479,7 +479,8 @@ def _type_instances(src, declarations, callers, aliases=False):
                     yield term, caller, name, index, bound
 
 
-def _type_arguments(src, declarations, callers):
+def declaration_types(src, declarations, callers):
+    """Yield the free type operands in each expanded declaration."""
     for token, caller, name, index, bound in _type_instances(src, declarations, callers):
         if not bound:
             yield token, caller, name, index
@@ -488,7 +489,7 @@ def _type_arguments(src, declarations, callers):
 def _declaration_reads(src, owner, files, declarations):
     selected = ((header, k, body) for header, k, body in declarations
                 if f"{src.path}:{header[0].line}" in owner)
-    for term, caller, name, index in _type_arguments(src, selected, files.values()):
+    for term, caller, name, index in declaration_types(src, selected, files.values()):
         site = f"{src.path}:{term.line}"
         if site in owner:
             yield site, term.start, caller, name, _expanded_uses(caller, index, owner[site])
@@ -521,7 +522,7 @@ def _linked_reads(src):
     if not linked:
         return {}
     typed, binders = _type_scope(src)
-    reads = {name for _, _, name, _ in _type_arguments(src, typed, (src,)) if name in linked}
+    reads = {name for _, _, name, _ in declaration_types(src, typed, (src,)) if name in linked}
     for pos, ((path, _), value) in src.trace("syntax_read"):
         if src.locate(path) == str(src.path):
             site = f"{src.path}:{src.position(pos)[0]}"

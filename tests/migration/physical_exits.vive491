@@ -1,6 +1,6 @@
 frame module physical;
 
-proc split(val, x shift:word, low?, high?:word, read offset:word) ok(=, low, high) err(=, low) {
+private proc split(val, x shift:word, low?, high?:word, read offset:word) ok(=, low, high) err(=, low) {
   if x == 0 {
     shift = offset;
     return err(low = 7);

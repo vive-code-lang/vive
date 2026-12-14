@@ -50,6 +50,11 @@ If `Index` also supplies codes, `Wide::Full` can become `Index::Full`.
 A static row can keep the original name for a generated procedure and
 supply the new type name in a separate cell.
 
+For a generic `Index<T>`, the patch gives the alias the same number
+of parameters, as in `type Wide_type<T> = Index<T>`.
+If a family selects both a scalar and a generic type, the patch passes
+the number of parameters and emits the matching declaration with `static if`.
+
 A family that used one input for both roles can take the worker as a
 separate input. The same generic expression can call a worker in one
 expansion and convert a scalar in another. The patch keeps the operation
