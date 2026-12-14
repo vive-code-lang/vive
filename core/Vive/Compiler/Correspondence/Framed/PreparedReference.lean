@@ -11,9 +11,9 @@ open Frame (Lifetime)
     Forwarding or explicitly issuing a loan already supplies the reference. -/
 def byReference (s : Frame.Script) (slot : Nat) (place : String) (access : InputAccess) : Bool :=
   let target : Option Ty := s.frame.slots[slot]?.map (·.ty)
-  match target, access with
-  | some (.ref _), some (.field,_) => true
-  | some (.ref elem), none => match Capture.operand s place with
+  match access, target with
+  | some (.field,_), some (.ref _) => true
+  | none, some (.ref elem) => match Capture.operand s place with
     | .ok (.reg src) => s.frame.slots[src]?.any (·.ty == elem)
     | _ => false
   | _,_ => false
