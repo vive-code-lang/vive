@@ -59,6 +59,27 @@ def main():
             status, exact = report(binary, source, "caller", worker, "c")
             assert status == 0 and {p["plan"]["instance"] for p in exact["profiles"]} == {worker}
 
+        # The backedge reads the predecessor returned on either reply.
+        fold = Path(tmp) / "fold.vive"
+        for refused, step in (("fail", -1), ("index = 0\n    fail", None)):
+            fold.write_text(f"""fn record_step(edit sum index:word)
+  if index == 2
+    {refused}
+  sum +%= index
+
+pub fn fold(n:word) -> result:word
+  result = 0
+  j := n
+  while j > 0
+    previous := j -% 1
+    invoke record_step result previous either
+    j = previous
+""")
+            status, plan = report(binary, fold, "fold", "fold", "c")
+            assert status == 0, plan
+            trip = plan["profiles"][0]["plan"]["regions"][0]["facts"]["trip"]
+            assert (trip and trip["step"]) == step, trip
+
         # An unused declaration with the same spelling cannot own a generated worker.
         body = "pub proc digest in x:word h?:word ok = h err =\n  value.hash h x\n  return ok\nend\n"
         source.write_text(body)

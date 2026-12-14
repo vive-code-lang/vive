@@ -195,6 +195,11 @@ The `guards` stage uses the host export's loan rules. A probe reads the worker p
 
 For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
+A loop can pass `previous := j -% 1` to a worker and then assign
+`j = previous`. The trip analysis follows that decrement when the
+worker keeps the input word on both ordinary replies. A write on
+refusal can change the next iteration's index.
+
 For an indexed read, the loop report gives the table prefix the keys
 can reach. Byte views use bytes. Typed arrays, buffers and slices use
 elements. When an integer lookup uses an owned table and every stream

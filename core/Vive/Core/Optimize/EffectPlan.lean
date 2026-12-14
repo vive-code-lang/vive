@@ -174,6 +174,9 @@ def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures
 def EffectPlan.exactAccess? (plan : EffectPlan) (name : String) : Option ExactAccess :=
   (plan.accesses.get[name]?).bind (·.get)
 
+def EffectPlan.retains (plan : EffectPlan) (name : String) (formal : Nat) :=
+  (plan.inputs.getD name []).contains formal
+
 def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List Nat) :=
   plan.inputs.writes name args
 

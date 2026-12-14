@@ -48,6 +48,7 @@ structure Definitions (p : CheckedProc) where
   slotTable : Thunk (SlotTable p) := Thunk.mk fun _ => p.slotTable
   accessSites : Array (Nat × Nat) := #[]
   private resolved : Sites := #[]
+  private retains : String → Nat → Bool := fun _ _ => false
 
 instance : Inhabited (Definitions p) := ⟨{}⟩
 
@@ -63,6 +64,7 @@ def Definitions.build (p : CheckedProc) (effects : EffectPlan) (info : Info p :=
   let table := RegionEffects.analyze effects slots info
   let owners := info.directOwners
   return {
+    retains := effects.retains
     slotTable := Thunk.pure slots, accessSites := Sites.build info accessPCs
     effects := fun head => table.get[owners[head]!]! }
 
@@ -131,8 +133,16 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
         if common.any (· != x) then return none
         common := some x
       pure common
-    | .result pc home true => do
+    | .result pc home ok => do
       let some site := p.graph.sites[pc]? | pure none
+      -- Before call analysis, a retained word can have a new SSA name on
+      -- either reply. Follow its input without crossing an enclosing join.
+      if let .step (.call name _ args _) .. := site.instruction then
+        let some i := args.findIdx? (fun b => b.output? ok == some v) | return none
+        unless q.defs.retains name i do return none
+        let some input := args[i]!.input? | return none
+        return ← Projection.linear q input
+      unless ok do return none
       let .step (.bin op d left right) .. := site.instruction | pure none
       unless d.home == home do return none
       let some a := left.value? | pure none
