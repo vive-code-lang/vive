@@ -20,8 +20,7 @@ def snapshotInput (site : Site) (mode : CallMode) (actual : String)
     (expected : Option String := none) : Read String := do
   request actual mode
   let ctx ← read
-  let some ty := (← get).types[actual]? <|> Surface.Frame.immediateType? actual <|> expected | return actual
-  let some op := mode.workerCopy? ctx.calls ctx.source.environment.shapes ty | return actual
+  let some (ty,op) := mode.workerCopy? ctx.calls ctx.source.environment.shapes (← get).types actual expected | return actual
   let copy ← temporary ty
   effect site op [copy, actual]
   return copy

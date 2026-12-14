@@ -101,7 +101,12 @@ def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (written : Li
 def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
   let sig := sig.writtenFrame (outputs.map Prod.snd)
   let frame : CallFrame := {signature := sig,inputs,vacant := outputs,destinations := none}
-  let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else Prod.fst <$> freshResults site sig.layout frame.row
+  let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else do
+    let mut row := frame.row
+    if let some (actuals,bindings) := sig.fixedInputs? (← get).scope.names.bindings row then
+      modify fun s => {s with scope.names.bindings := bindings}
+      row := actuals
+    Prod.fst <$> freshResults site sig.layout row
   let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
   return {frame with vacant, signature.inferred := inferred}
 

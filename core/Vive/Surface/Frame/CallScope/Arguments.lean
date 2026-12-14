@@ -126,6 +126,30 @@ where
         | field::rest => collect rest ns (field :: acc)
         | [] => none
 
+/-- A physical slot can share a name with a lexical binding. Anchor
+    it as for a named place so that a later lookup cannot retarget it. -/
+@[inline] def fixedOperand (bindings : Std.HashMap String String) (n : String) :=
+  if bindings.contains n then
+    let key := "#" ++ n
+    (key,bindings.insert key n)
+  else (n,bindings)
+
+/-- Occupied slots have been evaluated. Only vacant positions still
+    denote names in the lexical scope that can introduce a place. -/
+def Callable.fixedInputs? (c : Callable) (bindings : Std.HashMap String String) (row : List String) :
+    Option (List String × Std.HashMap String String) := do
+  guard (!bindings.isEmpty && row.any bindings.contains)
+  let mut fixed := bindings
+  let mut actuals := #[]
+  for field in c.frame.entry, n in row do
+    match field with
+    | .slot f =>
+      let (key,next) := if f.live then fixedOperand fixed n else (n,fixed)
+      fixed := next
+      actuals := actuals.push key
+    | _ => actuals := actuals.push n
+  return (actuals.toList,fixed)
+
 /-- A lexical closure captures each place in the mode of the corresponding
     input. A forwarded group can hide several captures behind one marker. -/
 def Callable.captureArguments (c : Callable) (s : Callables) (file : Option String) (caller : Source.Signature)

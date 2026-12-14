@@ -267,13 +267,31 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   unless op.invokes && (worker || op.selections?.isSome) do return none
   let some c ← callee? op.callee | return none
   unless c.receiver.isNone do return none
-  let calls := (← read).calls
-  let actual := c.signature.writtenFrame op.operands
+  let ctx ← read
+  let calls := ctx.calls
+  let original := c.signature
+  let actual := original.writtenFrame op.operands
   let bound := if calls.frames.isEmpty then actual else (actual.layout.atCut calls 0 op.operands).callee
-  let fs := bound.frame.entry
-  let c := if calls.frames.isEmpty then c else {c with signature := bound.withDeclaredGrants c.signature calls}
   let written := op.selections?.getD (op.operands.map .place)
-  let xs ← liftM (forwarded written (fs.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
+  let xs ← liftM (forwarded written (bound.frame.entry.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
+  let (bound,xs) ← if worker && !calls.frames.isEmpty && xs.any (fun x => Source.hasMarker (Windows.key x) '%') then do
+      let env ← get
+      unless env.uses.outer.isEmpty do
+        ctx.requestCall original 0 (((xs.map Windows.key).filter (!Source.hasMarker · '@')).map env.scope.names.place)
+      let place (x : Surface.Frame.CallOperand) := match x with
+        | .place n => some n
+        | _ => none
+      match Surface.Frame.Closure.workerFields? calls ctx.source.environment.shapes env.types
+          ctx.writtenEntry original env.scope.names.bindings xs place (fun _ n => .place n) with
+      | none => pure (bound,xs)
+      | some (expanded,bindings) =>
+        modify fun s => {s with scope.names.bindings := bindings}
+        let names := expanded.map Windows.key
+        let actual := original.writtenFrame names
+        pure ((actual.layout.atCut calls 0 names).callee,expanded)
+    else pure (bound,xs)
+  let fs := bound.frame.entry
+  let c := if calls.frames.isEmpty then c else {c with signature := bound.withDeclaredGrants original calls}
   unless fs.length == xs.length do return none
   let slots := fs.zip xs
   let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal

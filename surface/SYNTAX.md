@@ -4919,6 +4919,9 @@ lends either field of a copied record or a separate input.
 Use `invoke first(%G, out)?` to pass the captured members of frame
 `G` in order. The [shared method](../core/tests/integration/source_forms/logical_calls/places.py)
 lends a stored member even when a local shadows its name.
+Use `invoke parallel sum(%G, a) | sum(%G, b)?` when both workers
+read the same ordinary scalar inputs. Each gets its own copy.
+Any places they edit must be disjoint.
 An inner stored function reads its captures when you create it.
 In the [nested example](../core/tests/integration/source_forms/logical_calls/declarations.py),
 `early` supplies its stored copy of `row`. The lexical function `late`

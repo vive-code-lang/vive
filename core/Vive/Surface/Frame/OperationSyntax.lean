@@ -335,12 +335,15 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
 
 /-- Copies made at dispatch can be forgotten. Private worker inputs
     that need explicit disposal are captured with their cleanup earlier. -/
-def CallMode.workerCopy? (mode : CallMode) (calls : Callables) (shapes : RecordShapes)
-    (ty : String) : Option String := do
+@[inline] def CallMode.workerCopy? (mode : CallMode) (calls : Callables) (shapes : RecordShapes)
+    (types : Std.HashMap String String) (actual : String) (declared : Option String) : Option (String × String) := do
   guard (mode == .read || mode == .value)
+  let ty ← shapes.placeType? types actual <|> immediateType? actual <|> declared
   match shapes.scalar? ty with
-  | some .word => some "set"
-  | some _ => some "dup"
-  | none => if mode == .value && calls.canForget shapes ty then some "dup" else none
+  | some .word => return (ty,"set")
+  | some _ => return (ty,"dup")
+  | none =>
+    guard (mode == .value && calls.canForget shapes ty)
+    return (ty,"dup")
 
 end Vive.Surface.Frame

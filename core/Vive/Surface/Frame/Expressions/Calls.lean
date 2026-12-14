@@ -888,11 +888,30 @@ private def callLayout (site : Site) (name : Token) (target : String) : Compile 
   let t := {targetToken name target with line := site.line, column := site.column, part := site.part}
   return (t,(← lookupCall t).map Callable.layout)
 
+private def readWorker (t : Token) (declared : Option CallLayout) :
+    Compile (List FrameActual × Option CallLayout) := do
+  let (args,c,_) ← readFrame t declared
+  let some layout := declared | return (args,c)
+  let st ← get
+  if st.calls.frames.isEmpty then return (args,c)
+  let place (a : FrameActual) := match a.value with
+    | .place n => if a.mode?.isNone then some n else none
+    | _ => none
+  unless args.any (fun a => (place a).any (Source.hasMarker · '%')) do return (args,c)
+  let original := layout.callee
+  unless st.outer.isEmpty do
+    st.captureCall original 0 (((frameNames args).filter (!Source.hasMarker · '@')).map st.path)
+  let some (expanded,bindings) := Closure.workerFields? st.calls st.shapes st.types st.signature.entry
+    original st.bindings args place (fun a n => {a with value := .place n}) | return (args,c)
+  modify fun s => {s with bindings}
+  let names := frameNames expanded
+  return (expanded,some ((original.writtenFrame names).layout.atCut st.calls 0 names))
+
 private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     Compile (WorkerOperands × WorkerRelease × WindowCaptures) := do
   let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
-  let (t,c) ← callLayout start.toSite name (← callAt name)
-  let (args,c,_) ← readFrame t c
+  let (t,declared) ← callLayout start.toSite name (← callAt name)
+  let (args,c) ← readWorker t declared
   let worker (args : List String) (windows : Extents) : Compile WorkerOperands := do
     let (symbol,places) ← callPlaces t c args
     let row ← places.mapM resolveArgument
@@ -905,7 +924,10 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
   | .places args => return (← worker args {},{},cuts)
   | .prepared f p =>
     unless p.residents.isEmpty do problem t "an indexed edit requires an ordinary call"
-    let row := frameArguments f.frame.entry frameKey p.names {}
+    let mut row := frameArguments f.frame.entry frameKey p.names {}
+    if let some (actuals,bindings) := f.fixedInputs? (← get).bindings row then
+      modify fun s => {s with bindings}
+      row := actuals
     return (← worker row p.windows,WorkerRelease.prepare f p.owners.reverse.toList,p.cuts)
 
 /-- Check written places before substitution. Selectors keep their spelling,

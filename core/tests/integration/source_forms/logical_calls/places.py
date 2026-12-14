@@ -1295,6 +1295,45 @@ pub fn caller(val `else` right:word):word
         assert [observe(fn, 42, k)[0] for k in (0, 1)] == [42, 42]
         self.check_framed()
 
+    def test_joined_workers_read_captured_members_and_edit_local_places(self):
+        (self.work / "lib.vive").write_text("""pub frame Pair left:word else:word
+  expose left
+pub fn step<T:integer>(a b:T, edit count:u8, edit items:mutview<word>):word
+  count +%= 1
+  items[0] +%= 1
+  return word(a) +% word(b) +% items[0]
+""")
+        fn = self.export("""import "lib.vive" (Pair as G, step)
+interface Apply
+  fn run(self:&Self, edit items:mutview<word>):word !{spawn}
+pub fn caller(edit cells:mutview<word>, val left `else`:word):word !{spawn}
+  using task:Apply := fn
+    scope
+      left:u8 := 19
+      other:u8 := 0
+      invoke parallel step(%G, edit left, edit items[..1], x) | step(%G, edit other, edit items[1..2], y)?
+      return x +% y +% word(left) +% word(other)
+  left = 90
+  return task.run(edit cells)?
+""", [c.POINTER(WORD), c.c_size_t, WORD, WORD])
+        cells = (WORD * 2)(4, 5)
+        out = WORD(17)
+        assert not fn(cells, 1, 8, 3, c.byref(out), None, None)
+        assert (out.value, cells[:]) == (17, [4, 5])
+        assert observe(fn, cells, 2, 8, 3)[0] == 2 * (8 + 3) + 5 + 6 + 20 + 1
+        assert cells[:] == [5, 6]
+        self.check_framed("sourceProgram")
+
+        grouped = """fn sum(a b:word):word => a +% b
+pub proc caller(%G, out?:word) ok(=, out) err(=) !{spawn}
+  invoke parallel sum(%G, x) | sum(1, 2, y)?
+  out = x +% y
+"""
+        self.source.write_text('import "lib.vive" (Pair as G)\n' + grouped)
+        self.assert_rejected([VIVE, "check", self.source], "frame mismatch")
+        self.source.write_text("frame G left:word else:word\n" + grouped)
+        self.check_framed("sourceProgram")
+
     def test_imported_editor_types(self):
         for directory, value in (("left", 5), ("right", 9)):
             folder = self.work / directory

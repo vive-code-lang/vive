@@ -190,19 +190,53 @@ def signature (sig : Source.Signature) (captures : List Capture) (env : Option E
     consumed := .ofList (m.consumed.names ++ (captures.filter (·.mode == .take)).map (·.name))}
   {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 
+private def receiverFields? (shapes : RecordShapes) (types : Std.HashMap String String) := do
+  let fields ← ((types[Environment.receiverSlot]?).bind shapes.referent?).bind (·.product)
+  return fields.byName.get
+
+private def members (captured : Std.HashMap String String) (group : FrameSyntax.Frame) :=
+  group.fields.map fun f =>
+    if captured.contains f.name then Environment.receiverSlot ++ "." ++ f.name else SourceSlots.operandName f.name
+
+private def forwardedGroup? (calls : Callables) (n : String) : Option FrameSyntax.Frame := do
+  guard (Source.hasMarker n '%')
+  let (group,state) ← calls.frame? n
+  guard (group.select state).isOk
+  return group
+
 /-- A stored method forwards the original members of a captured frame
     even when a local shadows one of the receiver's fields. -/
 def receiverCut (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
     (args : List String) : List String := Id.run do
   if calls.frames.isEmpty || !args.any (Source.hasMarker · '%') then return args
-  let root := Environment.receiverSlot
-  let some fields := ((types[root]?).bind shapes.referent?).bind (·.product) | return args
-  let captured := fields.byName.get
-  return args.flatMap fun arg => Id.run do
-    unless Source.hasMarker arg '%' do return [arg]
-    let some (group,state) := calls.frame? arg | return [arg]
-    unless (group.select state).isOk && group.fields.any (fun f => captured.contains f.name) do return [arg]
-    return group.fields.map fun f =>
-      if captured.contains f.name then root ++ "." ++ f.name else SourceSlots.operandName f.name
+  let some fields := receiverFields? shapes types | return args
+  return args.flatMap fun n => Id.run do
+    let some group := forwardedGroup? calls n | return [n]
+    unless group.fields.any (fun f => fields.contains f.name) do return [n]
+    return members fields group
+
+/-- Expose individually declared roles before preparing parallel inputs.
+    A group bound on either side keeps its marker and its field identities. -/
+def workerFields? (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
+    (entry : List Source.Field) (original : Callable)
+    (bindings : Std.HashMap String String) (args : List α)
+    (place : α → Option String) (replace : α → String → α) : Option (List α × Std.HashMap String String) := do
+  let groups := Frontend.Layouts.frameKeys (entry ++ original.frame.entry) fun k => (calls.frame? k).map (·.1.key)
+  let forwarded? (x : α) := ((place x).bind (forwardedGroup? calls)).filter fun g => !groups.contains g.key
+  let receiver := (receiverFields? shapes types).getD {}
+  let mut expanded := false
+  let mut fixed := bindings
+  let mut row := #[]
+  for a in args do
+    match forwarded? a with
+    | none => row := row.push a
+    | some group =>
+      expanded := true
+      for member in members receiver group do
+        let (key,next) := fixedOperand fixed member
+        fixed := next
+        row := row.push (replace a key)
+  guard expanded
+  return (row.toList,fixed)
 
 end Vive.Surface.Frame.Closure

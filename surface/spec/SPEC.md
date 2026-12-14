@@ -1799,6 +1799,10 @@ A stored function that reads an exposed word copies its value.
 In a shared method, `invoke first(%G, out)?` passes the captured members
 even if a local shadows one of them. A reference input can lend a
 stored member back to the method for a result anchored to `self`.
+In `invoke parallel sum(%G, a) | sum(%G, b)?`, if neither the caller
+nor `sum` declares `%G`, each worker receives the ordinary members in field order.
+The caller copies scalar reads before launch. Both workers can read
+the same scalar while editing [disjoint places](../../core/tests/integration/source_forms/logical_calls/places.py).
 A local function can also forward `%G` after one or two edited windows.
 An exposed word such as `pos` can select a resident or a boundary.
 For example, [`invoke mark(edit rows[..pos], edit rows[pos..], %G)?`](../../core/tests/integration/source_forms/logical_calls/windows.py)

@@ -169,8 +169,7 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
     (declared : Option String := none) : Compile String := do
   captureUse x mode
   let s ← get
-  let some ty := s.types[x]? <|> immediateType? x <|> declared | return x
-  let some op := mode.workerCopy? s.calls s.shapes ty | return x
+  let some (ty,op) := mode.workerCopy? s.calls s.shapes s.types x declared | return x
   let tmp ← freshSlot ty
   emit site [op,tmp,x]
   return tmp
