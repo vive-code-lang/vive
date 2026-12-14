@@ -14,6 +14,9 @@ static table Mixed
 family Tag(name, rows=Kinds)
   static for E in rows
     fn name():word => E::B
+family Prefix(name, head=Or)
+  static for tail in [der]
+    fn name():word => head{tail}::B + Or{tail}::B
 family Check(name, rows=Kinds)
   static for E in rows
     static if E::B
@@ -43,6 +46,7 @@ family Offset(name, rows=[Order u8.max])
     fn name():word => E::B + n
 
 instantiate Tag(local_tag)
+instantiate Prefix(local_prefix)
 instantiate Check(local_check)
 instantiate Read(local_read)
 instantiate Combine(local_mix)

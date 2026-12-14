@@ -542,6 +542,8 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
     tokens = src.tokens
     index = bisect_left(tokens, start, key=lambda t: t.start)
     sites = [index]
+    if key is None and value == target:
+        return None, sites, env
     for s in reversed(src.selectors):
         if key not in s["fields"] or not s["first"] <= index < s["stop"]:
             continue
@@ -566,13 +568,14 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
             if value and value.isidentifier():
                 used.add(value)
         if key is None:
-            return None, (), env
+            return None, sites, env
         target = env.get(key, key)
     return (key, sites, env) if env.get(key, key) == target else (None, (), env)
 
 
 def _family_calls(foreign, selections, families, rows, marks):
     """Keep selected names in each caller's scope, including omitted inputs."""
+    prefixes = defaultdict(set)
     for caller in dict.fromkeys([*foreign, *selections]):
         path = str(caller.path)
         actuals = dict(caller.trace("template_actuals"))
@@ -602,6 +605,10 @@ def _family_calls(foreign, selections, families, rows, marks):
                 key, sites, env = _selector_input(provider, pos, env, target, used, worker, use)
                 if worker and pos in provider.row_workers:
                     continue  # The caller supplies the complete row.
+                if key is None and sites:
+                    for i in sites:
+                        prefixes[provider, fragment, i].add(use)
+                    continue
                 given = dict(actuals[at])
                 # A default supplied by an earlier input already follows that
                 # input's scope. A list can carry a different scope per cell.
@@ -624,6 +631,20 @@ def _family_calls(foreign, selections, families, rows, marks):
             provider, row = rows[site]
             provider.review(row[0].start, f"Pass the caller's '{target}' as a family input")
         caller.bindings["used"].extend(sorted(used))
+
+    # The first literal in a composed name supplies its scope. Introduce
+    # one default per prefix and caller set, preserving the other pieces.
+    shared = {}
+    for (src, fragment, i), uses in prefixes.items():
+        t = src.tokens[i]
+        if not t.text.isidentifier() or not src.text.startswith("{", t.end):
+            src.review(t.start, "Pass the selected name as a family input")
+            continue
+        group = fragment, t.text, frozenset(uses)
+        if group not in shared:
+            role = fresh(fragment.inputs | {k.text for k in src.tokens}, "prefix_" + t.text)
+            shared[group] = fragment.member(role, t.text, dict.fromkeys(uses, t.text))
+        src.replace(t.start, t.end, "{" + shared[group] + "}")
 
 
 def _member_defaults(src, fragments, scopes):

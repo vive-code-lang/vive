@@ -223,8 +223,8 @@ def parameter_tokens(labels, row):
             yield row[i], "".join(labels[i:end])
 
 
-NAME = re.compile(r"(?:\w+|\{\w+\}|`\w+`)+")
-_HOLE = re.compile(r"\{(\w+)\}")
+_PART = re.compile(r"\{(\w+)\}|`\w+`|\w+")
+NAME = re.compile(f"(?:{_PART.pattern})+")
 
 
 def expand_name(name, values):
@@ -233,9 +233,9 @@ def expand_name(name, values):
         return match[0] if match[0] in values else match[1]
 
     if "{" in name:
-        first = _HOLE.match(name)
+        first = _PART.match(name)
         source = key(first) if first else None
-        value = _HOLE.sub(lambda m: values.get(key(m), m[0]), name)
+        value = _PART.sub(lambda m: values.get(key(m), m[0]), name)
     else:
         source = name if name in values else None
         value = values.get(name, name)

@@ -212,9 +212,14 @@ package, signature review uses the public value roles of
 If one invocation needs several different lists at the same selector,
 split it into one call per list. If the outer loop position contributes
 to a generated name or value, pass that position to each call as well.
-Migration requests review when a literal prefix such as `Or` in
-`Or{tail}::B` would select the wrong declaration. Pass the whole
-code family name as an input.
+
+The first part of a composed name supplies its scope. In `Prefix`,
+both `head{tail}::B` and `Or{tail}::B` select `Order::B`. Migration
+passes `Or` for `head` and adds a defaulted input for the literal
+prefix. The provider keeps its defaults. The caller supplies both
+inputs, so `local_prefix` returns 0 and `prefix` returns 2. If one
+prefix needs different scopes in the same invocation, pass the full
+names in separate rows.
 
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 indents `expose` and `state` under the header and removes the closing
