@@ -25,7 +25,11 @@ def schema (origin : String) (prior : Registry) (d : Source.Declaration) : Excep
     if prior.keys.contains name then d.header.problem s!"duplicate frame '{label}'"
     if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
     let f ← (FrameSyntax.declare origin label fields).mapError fun e => s!"{d.header.location}: {e}"
-    let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
+    let uses := d.body.foldl (fun (live,exposed) line => match line.words with
+      | "expose" :: xs => (live,exposed + xs.length)
+      | xs => (live + xs.tail.tail.length,exposed)) (0,0)
+    let slots := FrameSyntax.inventory f.fields uses
+    let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words slots).mapError fun e => s!"{line.location}: {e}") f
     f.checkLayouts.mapError fun e => s!"{d.header.location}: {e}"
     return prior.push {f with key := name}
   | _ => return prior

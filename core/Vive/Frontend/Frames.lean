@@ -25,30 +25,38 @@ def declare (origin name : String) (spec : List String) : Result Frame := do
   let name ← SourceSlots.identifier name
   return {name,origin,fields}
 
-def Frame.checkMembers (f : Frame) (names : List String) (expose := false) : Result Unit := do
-  Identifier.distinct "frame field" names (fun n => s!"{f.name}.{n}")
-  let allowed := fun (s : Field) => !expose || s.type == some "word"
-  let valid := if names.tail.isEmpty then
-      names.all fun n => f.fields.any fun s => s.name == n && allowed s
-    else
-      let keys := f.fields.filterMap fun s => if allowed s then some s.name else none
-      Analysis.withMembers names.length keys names.all
-  unless valid do
-    if let some missing := names.find? (fun n => !f.fields.any (·.name == n)) then
-      throw s!"unknown frame field '{f.name}.{missing}'"
-    throw "only word fields can be exposed as arguments"
+/-- Share field lookups for state and expose clauses.
+    Vacant fields stay in declaration order for diagnostics. -/
+structure Inventory where
+  known : String → Bool
+  words : String → Bool
+  vacant : List Field
 
-def clause (f : Frame) (words : List String) : Result Frame := do
+def inventory (fields : List Field) (uses : Nat × Nat := (0,0)) : Inventory :=
+  keys uses.1 (fun _ => true) fun known =>
+    keys uses.2 (·.type == some "word") fun words => ⟨known,words,fields.filter (·.type.isNone)⟩
+where
+  @[inline] keys (count : Nat) (accept : Field → Bool) (read : (String → Bool) → Inventory) :=
+    if count ≤ 1 then read fun n => fields.any fun s => s.name == n && accept s
+    else Analysis.withMembers count (fields.filterMap fun s => if accept s then some s.name else none) read
+
+def Inventory.check (slots : Inventory) (frame : String) (names : List String) (expose := false) : Result Unit := do
+  Identifier.distinct "frame field" names (fun n => s!"{frame}.{n}")
+  if names.all (if expose then slots.words else slots.known) then return ()
+  throw <| match names.find? (!slots.known ·) with
+    | some n => s!"unknown frame field '{frame}.{n}'"
+    | none => "only word fields can be exposed as arguments"
+
+def clause (f : Frame) (words : List String) (slots := inventory f.fields) : Result Frame := do
   match words with
   | "expose" :: names =>
     let exposed := f.exposed ++ names
-    f.checkMembers exposed true
+    slots.check f.name exposed true
     return {f with exposed}
   | "state" :: name :: names =>
-    discard <| SourceSlots.identifier name
-    f.checkMembers names
-    let vacant := f.fields.filter (·.type.isNone)
-    if let some field := Analysis.withMembers vacant.length names (fun live => vacant.find? (live ·.name)) then
+    let _ ← SourceSlots.identifier name
+    slots.check f.name names
+    if let some field := Analysis.withMembers slots.vacant.length names (fun live => slots.vacant.find? (live ·.name)) then
       throw s!"state '{name}' cannot make vacant field '{field.name}' live"
     if name == "empty" || f.states.any (·.1 == name) then throw s!"duplicate frame state '{name}'"
     return {f with states := (name, names) :: f.states}

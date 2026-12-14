@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Frame.Proper
 /-! An authored schema consists of a frame header and its ordered
     clauses, followed by validation of the state layouts. -/
 namespace ViveProofs.CoreSyntax.Schemas
-open Vive.FrameSyntax (Frame clause declare)
+open Vive.FrameSyntax (Frame clause declare inventory)
 open Vive.Source (Line Declaration)
 open Header (bind_iff)
 
@@ -71,19 +71,27 @@ theorem Declared.origin (h : Declared path d f) : f.origin = path := by
 private theorem located (x : Except String α) : x.mapError e = .ok t ↔ x = .ok t := by
   cases x <;> simp [Except.mapError]
 
-private def read (f : Frame) (line : Line) := (clause f line.words).mapError fun e => s!"{line.location}: {e}"
+private def read (fields : List Vive.SourceSlots.Field) (f : Frame) (line : Line) :=
+  (clause f line.words (inventory fields)).mapError fun e => s!"{line.location}: {e}"
 
-private theorem clauses_iff : (lines : List Line).foldlM read f = .ok g ↔ Clauses f lines g := by
+private theorem clauses_iff : (lines : List Line).foldlM (read f.fields) f = .ok g ↔ Clauses f lines g := by
   induction lines generalizing f with
   | nil =>
     constructor <;> intro ok <;> cases ok
     · exact .done
     · rfl
   | cons h t ih =>
-    simp only [List.foldlM_cons,bind_iff,read,located,clause_iff,ih]
+    simp only [List.foldlM_cons,bind_iff,read,located,clause_iff]
     constructor
-    · rintro ⟨g,head,tail⟩; exact .more head tail
-    · intro run; cases run with | more head tail => exact ⟨_,head,tail⟩
+    · rintro ⟨q,head,tail⟩
+      rw [←head.base.2.2,ih] at tail
+      exact .more head tail
+    · intro run
+      cases run with
+      | more head tail =>
+        refine ⟨_,head,?_⟩
+        rw [←head.base.2.2,ih]
+        exact tail
 
 private theorem check_iff : (∃ u, (f : Frame).checkLayouts = .ok u) ↔ Distinct f := by
   constructor
@@ -109,8 +117,8 @@ private theorem named (form : d.words = "frame"::n::fs) :
   cases prior.rev.any (fun f => f.key == n) <;> cases d.isPrivate <;>
     simp only [Bool.false_eq_true,Bool.true_eq_false,Bool.not_true,Bool.not_false,if_false,if_true,pure_bind,
       true_and,false_and,Line.problem,reduceCtorEq] <;> try {exact iff_false_intro (by intro h; cases h)}
-  simp only [bind_iff,located,declare_iff,pure,Except.pure,Except.ok.injEq]
-  change (∃ g, Start path (d.sourceName?.getD n) fs g ∧ ∃ f, d.body.foldlM read g = .ok f ∧ ∃ u, f.checkLayouts = .ok u ∧ prior.push {f with key := n} = out) ↔ _
+  simp only [inventory_eq,bind_iff,located,declare_iff,pure,Except.pure,Except.ok.injEq]
+  change (∃ g, Start path (d.sourceName?.getD n) fs g ∧ ∃ f, d.body.foldlM (read g.fields) g = .ok f ∧ ∃ u, f.checkLayouts = .ok u ∧ prior.push {f with key := n} = out) ↔ _
   simp only [←Array.foldlM_toList,clauses_iff]
   constructor
   · rintro ⟨g,start,f,cs,u,check,eq⟩

@@ -4,7 +4,8 @@ import ViveProofs.CoreSyntax.Frame.Start
 /-! A frame clause exposes word fields or introduces a fresh
     state whose members are declared physical fields. -/
 namespace ViveProofs.CoreSyntax.Schemas
-open Vive.FrameSyntax (Frame clause)
+open Vive.FrameSyntax (Frame clause Inventory inventory)
+open Vive.Analysis (withMembers)
 open Header (Name identifier_iff bind_iff)
 
 def Members (f : Frame) (ns : List String) := ns.Nodup ∧ ∀ x ∈ ns, x ∈ names f
@@ -18,32 +19,28 @@ inductive Clause (f : Frame) : List String → Frame → Prop where
   | state (name_ : Name n) (raw : Members f ns) (live : Representable f ns) (fresh : Different f n) :
     Clause f ("state"::n::ns) {f with states := (n,ns)::f.states}
 
-private theorem members {f : Frame} {u : Unit} :
-    f.checkMembers ns words = .ok u ↔ Members f ns ∧ (words = true → Words f ns) := by
-  cases u
-  let allowed (s : Vive.SourceSlots.Field) := !words || s.type == some "word"
-  let direct (n : String) := f.fields.any (fun s => s.name == n && allowed s)
-  have indexed : (f.fields.filterMap fun s => if allowed s then some s.name else none).contains = direct := by
+private theorem keys (read : (String → Bool) → Inventory) : inventory.keys fs count p read =
+    read (fun n => fs.any fun s => s.name == n && p s) := by
+  unfold inventory.keys withMembers
+  split
+  · rfl
+  · apply congrArg read
     funext n
-    apply Bool.eq_iff_iff.mpr
-    simp [direct,List.any_eq_true,List.mem_filterMap,and_left_comm,and_comm,and_assoc]
-  have facts : ns.all direct = true ↔
-      (∀ x ∈ ns, x ∈ names f) ∧ (words = true → Words f ns) := by
-    cases words
-    · simp [direct,allowed,names,List.all_eq_true,List.any_eq_true]
-    · have inc (w : Words f ns) : ∀ x ∈ ns, x ∈ names f := by
-        intro x hx
-        obtain ⟨s,hs,e,_⟩ := w x hx
-        exact List.mem_map.mpr ⟨s,hs,e⟩
-      simp only [true_implies,and_iff_right_of_imp inc]
-      simp [direct,allowed,Words,List.all_eq_true,List.any_eq_true]
-  unfold Frame.checkMembers Members
-  rw [and_assoc,←facts]
-  dsimp only [allowed,direct] at indexed
-  simp only [bind_iff,Vive.Identifier.distinct_iff,exists_const,Vive.Analysis.withMembers,indexed,ite_self]
-  cases h : ns.all direct <;> dsimp only [direct,allowed] at h <;>
-    cases ns.find? (fun n => !f.fields.any (·.name == n)) <;>
-    simp [direct,allowed,h,pure,Except.pure,bind,Except.bind]
+    rw [Bool.eq_iff_iff]
+    simp [List.any_eq_true,and_comm]
+
+theorem inventory_eq : inventory fs uses = inventory fs := by
+  simp only [inventory,keys]
+
+private theorem members {f : Frame} {u : Unit} :
+    (inventory f.fields).check f.name ns words = .ok u ↔ Members f ns ∧ (words = true → Words f ns) := by
+  cases u
+  cases words <;>
+    simp [Inventory.check,bind_iff,Vive.Identifier.distinct_iff,inventory,keys,Members,names,Words,
+      List.all_eq_true,pure,Except.pure,and_assoc]
+  intro _ ok n hn
+  obtain ⟨s,hs,e,_⟩ := ok n hn
+  exact ⟨s,hs,e⟩
 
 private theorem different : (name == "empty" || f.states.any (·.1 == name)) = false ↔ Different f name := by
   simp [Different]
@@ -62,31 +59,25 @@ private theorem state (f : Frame) (n : String) (ns : List String) :
     clause f ("state" :: n :: ns) = .ok g ↔ Name n ∧ Members f ns ∧ Representable f ns ∧ Different f n ∧
       {f with states := (n,ns) :: f.states} = g := by
   unfold clause
-  simp only [Vive.Analysis.withMembers,List.find?_filter,←Bool.and_eq_true,Bool.decide_eq_true]
+  have vacant : (inventory f.fields).vacant = f.fields.filter (·.type.isNone) := rfl
+  simp only [vacant,withMembers,List.find?_filter,←Bool.and_eq_true,Bool.decide_eq_true]
   simp only [bind_iff,members,exists_const,←different,←realizable]
   cases f.fields.find? (fun x => x.type.isNone && ns.contains x.name) <;>
     cases n == "empty" || f.states.any (·.1 == n) <;>
-    simp [bind_iff,pure,Except.pure]
-  intro _
-  have id_ : (∃ v, Vive.SourceSlots.identifier n = .ok v) ↔ Name n := by simp [identifier_iff]
-  rw [←id_]
-  cases Vive.SourceSlots.identifier n <;> simp [discard,Functor.mapConst,Functor.map,Except.map]
+    simp [bind_iff,identifier_iff,pure,Except.pure]
 
 theorem clause_iff : clause f ws = .ok g ↔ Clause f ws g := by
   constructor
   · intro ok
-    have shapes : (∃ ns, ws = "expose"::ns) ∨ ∃ n ns, ws = "state"::n::ns := by
-      unfold clause at ok
-      dsimp only at ok
-      split at ok
-      · exact .inl ⟨_,rfl⟩
-      · exact .inr ⟨_,_,rfl⟩
-      · cases ok
-    rcases shapes with ⟨ns,rfl⟩ | ⟨n,ns,rfl⟩
+    have admitted := ok
+    unfold clause at admitted
+    dsimp only at admitted
+    split at admitted
     · obtain ⟨raw,valid,rfl⟩ := (expose ..).mp ok
       exact .expose raw valid
     · obtain ⟨name_,raw,live,valid,rfl⟩ := (state ..).mp ok
       exact .state name_ raw live valid
+    · cases admitted
   · intro h
     cases h with
     | expose raw valid => exact (expose ..).mpr ⟨raw,valid,rfl⟩
