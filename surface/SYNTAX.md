@@ -3600,7 +3600,9 @@ If only one arm needs a fresh owner, finish reading its loan in that arm.
 ### Choose arithmetic defaults
 
 By default a failed integer operation or conversion refuses. To end the
-computation on such a failure, pin the function to `[trap]`.
+computation on such a failure, pin the function to `[trap]`. A Surface
+body in a [split module](../core/design/packages.md#mix-surface-and-core-procedures)
+uses the policy at its shared `fn` declaration.
 
 <!-- vive:check -->
 ```vive

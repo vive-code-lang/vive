@@ -44,8 +44,9 @@ def publisher (sources : List Admitted) (name : String) :=
 
 /-- A split implementation binds the first publishing image's shared interface. -/
 theorem package_implementation (cert : Physical.Certificate (packageCatalog sources p units) q)
-    (shared : cert.source.declaration.words = ["proc",name] ∨ cert.source.declaration.words = ["proc",name,"cold"]) :
-    ∃ a sig, publisher sources q.decl.name = some a ∧ Physical.claim a.sources q.decl.origin q.decl.location name = some sig ∧
+    (shared : Physical.shared cert.source.declaration.words) :
+    ∃ a sig, publisher sources q.decl.name = some a ∧
+      Physical.claim a.sources q.decl.origin q.decl.location cert.source.declaration.words = some sig ∧
       sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
   obtain ⟨sig,hit,roles⟩ := cert.implementation shared
   simp only [packageCatalog,Catalog.ofProgram] at hit
@@ -80,29 +81,17 @@ theorem interface_site (hit : interface? prepared owner name = some h) :
   exact ⟨file,snap,env,defs,line,p,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,eq_of_beq owns,
     inputs,shared,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp seen,decl,eq_of_beq named⟩
 
-/-- Binding preserves the procedure and relabels its frame. -/
-theorem claim_relabels {origin bound : Surface.Frame.Logical.Header} {c : Claim}
-    (decl : origin.declaration.procedure = some original) (used : c.bind origin file line = .ok bound) :
-    ∃ rename, bound.declaration.procedure = some {original with frame := original.frame.relabel rename} := by
-  unfold Claim.bind at used
-  simp only [decl] at used
-  split at used <;> try contradiction
-  simp only [pure_bind] at used
-  obtain ⟨names,_,ready⟩ := bind_ok used
-  obtain ⟨_,_,ready⟩ := bind_ok ready
-  rw [← Except.ok.inj ready]
-  exact ⟨fun n => names.getD n n,rfl⟩
-
 private theorem accepted {r : Except String α} (ok : r.toOption = some a) : r = .ok a := by cases r <;> cases ok; rfl
 
 /-- The captured line supplies the names used to relabel the interface. -/
-theorem claim_site (made : claim prepared file site name = some sig) :
+theorem claim_site (made : claim prepared file site words = some sig) :
     ∃ text owner line impl row c origin bound p,
       prepared.direct[file]? = some text ∧ text.owner? = some owner ∧ text.headers[line]? = some impl ∧
       impl.instructions ∧ impl.declaration.header.location = site ∧
       LogicalSource.row? (Source.Rows.all text.text) line = some row ∧ Claim.read file row = .ok c ∧
       c.raw ∧ interface? prepared owner c.name = some origin ∧ c.bind origin file line = .ok bound ∧
-      bound.declaration.procedure = some p ∧ Source.Targets.withName p.name c.name (text.names.declarationSymbol c.name) = name ∧
+      bound.declaration.procedure = some p ∧
+      bound.declaration.words.set 1 (Source.Targets.withName p.name c.name (text.names.declarationSymbol c.name)) = words ∧
       p.frame = sig := by
   unfold claim at made
   obtain ⟨text,doc,made⟩ := Option.bind_eq_some.mp made

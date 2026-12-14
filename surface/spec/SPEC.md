@@ -147,7 +147,9 @@ name. The parenthesized form also accepts protected input names, as in
 ``implements `read-slot`(`source-buffer`)``. After `in`, use Core slot
 names. An opened field follows its input when the implementation
 renames it. Callers keep the declared labels, defaults, modes, ordered
-results and loan roots. Private declarations in the
+results and loan roots. Both forms inherit a declared `[deadlock_free]`
+promise. A Surface implementation uses the arithmetic policy of the
+declaration, including any explicit pin. Private declarations in the
 interface are visible within the module. A `pub` declaration is also
 available to importers. [Packet example](../../core/design/packages.md#mix-surface-and-core-procedures)
 
@@ -7756,7 +7758,7 @@ When Surface selects a Core network profile, it MUST preserve its admitted endpo
 
 #### Check locks, joins and channels for deadlock
 
-Declare `fn run [deadlock_free](...)` in a framed procedure or `proc run deadlock_free in ...` in Core to require that the modeled interactions cannot deadlock. Implementations inherit the promise from their method. The checker explores lock, join and channel interactions, including refusal, launch failure and cancellation. It declines unresolved waits, potentially circular lock orders and blocked channel cycles. Schedule exploration is opt-in. The guarantee depends on the provider contracts and model assumptions. Termination, starvation, unchecked peers and arbitrary OS waits lie outside its scope. [Provider contracts and proof assumptions](../../core/std/sync.md#resource-scoped-calls)
+Declare `fn run [deadlock_free](...)` in a framed procedure or `proc run deadlock_free in ...` in Core to require that the modeled interactions cannot deadlock. Implementations inherit the promise from their method or shared module declaration. The checker explores lock, join and channel interactions, including refusal, launch failure and cancellation. It declines unresolved waits, potentially circular lock orders and blocked channel cycles. Schedule exploration is opt-in. The guarantee depends on the provider contracts and model assumptions. Termination, starvation, unchecked peers and arbitrary OS waits lie outside its scope. [Provider contracts and proof assumptions](../../core/std/sync.md#resource-scoped-calls)
 
 The separate Core `JoinPlan` study at `08ad40e` covers heap-only workers and four continuations. Its recombination rule assumes both child exits can be represented in one valid world. Its result is limited to that model and premise. Ordinary Core fork observes the conjunction of its two child results. For the implemented Surface worker calls and their five continuations, see [VC-008](#vc-008). [JoinPlan study](../../core/design/protocol-obligations/fork/README.md)
 

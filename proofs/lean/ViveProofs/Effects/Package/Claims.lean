@@ -23,7 +23,11 @@ theorem claimed {claim : Claim} {header body : Header} {p : Procedure}
       body.inputs.filterMap (·.opening?) = (header.inputs.filterMap fun formal =>
         formal.opening?.map fun b => {b with target.text := rename formal.name}) ∧
       body.failure = header.failure.map rename ∧
-      body.expression = claim.expression := by
+      body.expression = claim.expression ∧
+      body.declaration.header.words =
+        (if header.declaration.isPrivate then header.declaration.words else header.declaration.header.words) ∧
+      body.declaration.wordArithmetic =
+        (if claim.raw then none else some (header.declaration.wordArithmetic.getD header.arithmetic)) := by
   unfold Claim.bind at hit
   dsimp only at hit
   rw [declared] at hit
@@ -34,7 +38,7 @@ theorem claimed {claim : Claim} {header body : Header} {p : Procedure}
     obtain ⟨names,_,hit⟩ := bind_ok hit
     obtain ⟨_,_,hit⟩ := bind_ok hit
     cases hit
-    refine ⟨fun n => names.getD n n,rfl,rfl,rfl,rfl,?_,rfl,rfl⟩
+    refine ⟨fun n => names.getD n n,rfl,rfl,rfl,rfl,?_,rfl,rfl,rfl,rfl⟩
     simp only [List.filterMap_map]; rfl
   · cases hit
 

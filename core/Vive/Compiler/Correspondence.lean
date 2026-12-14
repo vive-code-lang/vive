@@ -106,11 +106,11 @@ private def signatureReport (checks : ProofReport.EntryChecks graph root) (physi
   | .ok _ =>
     let (headers,source) := match physical with
       | none => ([],"Resolved Surface signature and annotated Core control flow")
-      | some ["proc",_] | some ["proc",_,"cold"] =>
-        (["Physical.Certificate.implementation","Physical.Certificate.ports"],
-          "The retained module interface, slot names at the implements site, lexical type scope and annotated Core control flow")
-      | some _ =>
-        (["Physical.Certificate.ports"],"Retained physical header, lexical type scope and annotated Core control flow after expansion and linking")
+      | some words =>
+        if Physical.shared words then
+          (["Physical.Certificate.implementation","Physical.Certificate.ports"],
+            "The retained module interface, slot names at the implements site, lexical type scope and annotated Core control flow")
+        else (["Physical.Certificate.ports"],"Retained physical header, lexical type scope and annotated Core control flow after expansion and linking")
     proved (headers ++ ["Frame.Contract.checkedExit"])
       ["After frame expansion the slot types, entry modes, exit occupancy, loan origins and child windows agree with the checked signature",
        "Every reachable abstract return satisfies that signature and the local disposal obligations"]

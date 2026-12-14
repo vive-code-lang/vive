@@ -442,9 +442,15 @@ If a result borrows `input`, the
 implementation borrows `src` and the published result still names
 `input`. Write `@input` in the declaration. A name introduced only
 by the implementation, such as `@src`, is unknown there.
-The shared declaration supplies the input modes, defaults,
-results on each exit and required authority. A private shared function
-is visible to the other files of its module.
+The shared declaration supplies the input modes, defaults, results
+and required authority. If it promises `[deadlock_free]`, either
+implementation must satisfy the progress check. A Surface body uses
+the declaration’s arithmetic policy. For example, a shared
+`pub fn next [wrapping](n:word) -> y:word` with
+`implements next(x) => x + 1` returns zero at `word.max`.
+Without a pin, the policy comes from the scope of the declaration.
+Labelled instructions keep their own arithmetic rules.
+A private shared function is visible to the other files of its module.
 The [implementation proof](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
 shows why a later file cannot supply a second body for the same header.
 The [relabeling proof](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)

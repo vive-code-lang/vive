@@ -30,16 +30,21 @@ def frame (catalog : Catalog) (worker : String) (m : Source.Module) (d : Source.
   let types := params.foldl Surface.Frame.TypeNames.erase environment.calls.nominals
   return {s with signature := types.signature (← expanded)}
 
+/-- A shared header names the worker and its modifiers, with no frame operands. -/
+def shared : List String → Bool
+  | "proc" :: _ :: attrs => attrs.all fun a => a == "cold" || a == "deadlock_free"
+  | _ => false
+
 /-- A labelled implementation gets its signature from its shared interface.
     Byte maps and literal tables have fixed calling conventions. -/
-def header (d : Source.Declaration) (implementation : String → Option Source.Signature := fun _ => none) :
+def header (d : Source.Declaration) (implementation : List String → Option Source.Signature := fun _ => none) :
     Result Source.Procedure := do
   let retained : Source.Exit := ⟨true,[]⟩
   match d.words with
   | "proc" :: name :: attrs =>
-    if attrs.isEmpty || attrs == ["cold"] then
-      let some sig := implementation name | throw "missing shared declaration"
-      return ⟨name,sig,!attrs.isEmpty⟩
+    if shared d.words then
+      let some sig := implementation d.words | throw "missing shared declaration"
+      return ⟨name,sig,attrs.head? == some "cold"⟩
     d.parseProcedure
   | ["table",n,w] =>
     let _ ← Core.tableWidth w
@@ -139,15 +144,22 @@ theorem Certificate.site (cert : Certificate catalog q) :
 /-- A labelled body without its own signature must bind a shared declaration.
     Its logical takes name the same input slots as the checked implementation. -/
 theorem Certificate.implementation (cert : Certificate catalog q)
-    (shared : cert.source.declaration.words = ["proc",name] ∨ cert.source.declaration.words = ["proc",name,"cold"]) :
-    ∃ sig, catalog.implementation q.decl name = some sig ∧ sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
+    (h : shared cert.source.declaration.words) :
+    ∃ sig, catalog.implementation q.decl cert.source.declaration.words = some sig ∧
+      sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
   obtain ⟨_,_,d,p,_,_,_,_,_,parsed,_,_,roles,ready⟩ := cert.retained
   obtain ⟨_,_,_,attached⟩ := frame_inputs ready
-  rw [attached] at shared
-  change d.words = ["proc",name] ∨ d.words = ["proc",name,"cold"] at shared
+  rw [attached] at h ⊢
+  change shared d.words at h
   refine ⟨p.frame,?_,roles.2.2⟩
-  rcases shared with h|h <;> cases bound : catalog.implementation q.decl name <;>
-    simp [header,h,bound,pure,Except.pure,throw] at parsed <;> cases parsed <;> rfl
+  change catalog.implementation q.decl d.words = some p.frame
+  have shape := h
+  unfold shared at shape
+  split at shape <;> try contradiction
+  rename_i n attrs row
+  rw [row] at h ⊢
+  cases bound : catalog.implementation q.decl ("proc" :: n :: attrs) <;>
+    simp [header,row,h,bound,pure,Except.pure,throw] at parsed <;> cases parsed <;> rfl
 
 def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate catalog q)) := do
   let ⟨ms,read⟩ ← (Result.attach catalog.tables.modules.get).toOption

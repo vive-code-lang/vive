@@ -325,15 +325,16 @@ sources=["step.vive", "count.vive"]
     assert fn(13, ctypes.byref(result)) and result.value == 26
 
 
-def package_spawn_permission(tmp):
-    """Recheck a parallel worker when its shared interface drops spawn permission."""
+def package_shared_requirements(tmp):
+    """Both implementation forms inherit the promises of their declaration."""
     project = tmp / 'parallel'
     project.mkdir()
     (project / 'vive.toml').write_text('[package]\nlanguage="1"\nname="parallel"\nversion="1"\n'
         '[[module]]\nname="workers"\ninterface="api.vive"\nsources=["body.vive"]\n')
     interface = project / 'api.vive'
     interface.write_text('pub fn run(x:word):word !{spawn}\n')
-    (project / 'body.vive').write_text(
+    body = project / 'body.vive'
+    body.write_text(
         'fn idle()\n  return\n'
         'implements run in x y?\n  parallel idle | idle -> done done done done done\n'
         'done:\n  set y x\n  return ok\nend\n')
@@ -341,6 +342,17 @@ def package_spawn_permission(tmp):
     invoke(project, cache, 'check')
     interface.write_text(interface.read_text().replace(' !{spawn}', ''))
     invoke(project, cache, 'check', error='requires !{spawn}')
+
+    interface.write_text('pub fn run cold [deadlock_free](id:word)\n')
+    for worker in ('implements run(x)\n  invoke acquire(x)?\n',
+                   'implements run in x\n  call acquire x ?\n  return ok\nend\n'):
+        body.write_text('extern c threadsafe fn acquire(id:word) = lock effect lock.acquire@id\n' + worker)
+        invoke(project, cache, 'check', error='worker returns while holding a lock')
+
+    interface.write_text('pub fn run [wrapping](val n:word) -> next:word\n')
+    body.write_text('implements run(x) => x + 1\n')
+    result = invoke(project, cache, 'run', '--entry', 'workers.run', '--inputs', str(2**64 - 1))
+    assert result == {'status': 'ok', 'result': 0}, result
 
 
 def package_framed_peer(tmp):
@@ -437,5 +449,5 @@ def signed_domain_calls(tmp):
 
 
 if __name__ == "__main__":
-    run(renamed_edit, qualified_variant, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
+    run(renamed_edit, qualified_variant, package_recursion, package_shared_requirements, package_framed_peer, package_generated_peer,
         signed_domain_calls, signature_providers, provider_shapes, provider_aliases, callback_owner, template_delegates)

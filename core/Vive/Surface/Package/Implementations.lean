@@ -51,12 +51,14 @@ def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Re
     let name := rename p.name
     {p with name, ty := Frame.mapAnchors p.ty rename, inputPath := []
             opening? := p.opening?.map fun b => {b with target.text := name}}
-  let vis := (decl.declaration.header.words.takeWhile (· != "proc")).erase "private"
-  let site := (Site.atPosition line 1).token proc.name
-  let declaration := Frame.Logical.sourceDeclaration file site vis proc.name proc.cold frame
+  let original := decl.declaration
+  let row := if original.isPrivate then original.words else original.header.words
   let slots := args.filterMap fun f => if rename f.name == f.name then none else some (rename f.name,f.name)
+  let declaration : Source.Declaration := {
+    header := ⟨line,row,file,1⟩, procedure := some {proc with frame}, sourceSlots := slots
+    wordArithmetic := if claim.raw then none else some (original.wordArithmetic.getD decl.arithmetic)}
   return {decl with
-    trailing := claim.trailing, instructions := claim.raw, declaration := {declaration with sourceSlots := slots}
+    trailing := claim.trailing, instructions := claim.raw, declaration
     inputs := decl.inputs.map parameter, outputs := decl.outputs.map parameter
     failure := decl.failure.map rename, inputGroups := {}, expression := claim.expression}
 
