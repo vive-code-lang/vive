@@ -24,22 +24,17 @@ example = "main"
 
 Save this source as `lib.vive` beside the manifest.
 
+<!-- vive:check -->
 ```vive
-places: word
+import std.os (os_arg, os_stdout, os_write_all, os_close)
 
-fn main()
-  let out:Stream, text:buffer<u8>
-  invoke os_arg 1 text err ?
-  invoke os_stdout out err else failed
-  invoke os_write_all out text err else close
-  drop text
-  invoke os_close out err ?
-  return
-  close:
-  invoke os_close out ignored -> failed, failed
-  failed:
-  drop text
-  fail
+pub fn main()
+  using text := os_arg(1)?
+  out := os_stdout()?
+  scope
+    on fail os_close(move out)?
+    os_write_all(edit out, text)?
+  os_close(move out)?
 ```
 
 From the repository root, replace `DIR` with the program directory and run the package.
@@ -48,7 +43,7 @@ From the repository root, replace `DIR` with the program directory and run the p
 ./vive run DIR -- "hello world"
 ```
 
-The program writes the eleven bytes of `hello world` and exits zero. Argument 0 is the executable name. With no argument 1, `os_arg` refuses before the program acquires the stream. If the write fails, the `close` label still owns both `out` and `text`. Both exits of that close reach `failed`, where only the buffer remains to drop.
+The program writes the eleven bytes of `hello world` and exits zero. Argument 0 is the executable name. With no argument 1, `os_arg` refuses before the program acquires the stream. If the write fails, the handler inside `scope` closes `out` and the program refuses. After a successful write, execution leaves the scope before closing `out`. A failed close consumes the stream, so this program never retries it. `using` releases the argument buffer on every exit.
 
 ## Stream ownership
 
