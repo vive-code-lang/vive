@@ -62,6 +62,26 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (27, 13, 9351))
         self.check_framed("sourceProgram")
 
+    def test_generated_public_frame_keeps_each_field_type(self):
+        (self.work / "provider.vive").write_text("""type Lane = u8
+pub family Make name T
+  pub frame name x:Lane y:T
+""")
+        fn = self.export("""import provider (Make)
+type Lane = word
+instantiate Make Both Lane
+proc bump(%Both.empty) -> %Both
+  x = 255
+  y = 255
+  x +%= 1
+  y +%= 1
+pub fn caller() -> left right:word
+  invoke bump(a,b)?
+  return word(a), word(b)
+""", [])
+        self.assertEqual(observe(fn)[:2], (0, 256))
+        self.check_framed("sourceProgram")
+
     def test_generated_declarations_forward_places(self):
         fn = self.export("""fn pass(item:word):word => item
 fragment Apply(place dst, syntax term)

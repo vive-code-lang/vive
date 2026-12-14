@@ -208,15 +208,21 @@ private def physicalWords (r : Row) :=
   let ws := lineTokens r.slice
   if ws.contains "(" then ws.flatMap Signature.groupWords else ws
 
+/-- Each storage field owns an annotation. Keep the full row, including
+    visibility, until the word reader has recovered each type's site. -/
+def layoutHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
+  let skip := if line.words.head? == some "pub" then 3 else 2
+  let (words,_) ← memberTypes route? (line.file.getD "<source>") "proc" r line.words skip
+  return {line with content := .text words}
+
 /-- Both physical passes see the same annotations before grouping formals. -/
 def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
   let some route := route? | return line
   let d : Declaration := {header := line}
-  unless d.words.head?.any (["proc","extern","method","asm","frame"].contains ·) do return line
+  if d.words.head? == some "frame" then return ← layoutHeader (some route) r line
+  unless d.words.head?.any (["proc","extern","method","asm"].contains ·) do return line
   let raw := physicalWords r
-  let before :=
-    if raw.head? == some "frame" then raw.take 2
-    else raw.takeWhile fun w => w != "in" && w != "("
+  let before := raw.takeWhile fun w => w != "in" && w != "("
   let name := (before.find? (·.contains '<')).getD ""
   let (words,_) ← memberTypes (some (withParameters route r name)) (line.file.getD "<source>")
     "proc" r raw before.length (r.slice.contains '\n')

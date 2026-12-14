@@ -193,11 +193,10 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
   let row := (({} : Cursor).row text).slice
   if RowHead.begins (RowHead.bare row) ["frame"] then
-    let r := Row.mk first (RowHead.bare row)
-    let line ← physicalHeader ctx.typeName? r (ctx.line r)
+    let r := Row.mk first row
+    let line ← layoutHeader ctx.typeName? r (ctx.line r)
     let slot := Frame.TypeNames.mapSlot fun ty => if ty == "vacant" then ty else ctx.types.annotation ty
-    let (_,d) := codeBody text r.after
-      {header := {line with content := .text (line.words.map slot)},exported := RowHead.begins row ["pub"]}
+    let (_,d) := codeBody text r.after (Blocks.declaration {line with content := .text (line.words.map slot)})
     return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},#[d])
   if staticTable row then
     let d ← Frame.LiteralTable.read ctx.file text first ctx.catalogKey

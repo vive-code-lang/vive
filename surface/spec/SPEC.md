@@ -247,7 +247,10 @@ unindented declaration or the end of the file completes the frame.
 Each field needs its own annotation, such as `count:u8` or `rows:Cell[2]`.
 Use `:vacant` for a slot without a declared type. Named states cannot
 list that slot as live. Only fields declared with `:word` can be exposed.
-The type belongs to the scope that supplied it. An indented procedure
+The type belongs to the scope that supplied it. In a family with a
+parameter `T`, `pub frame name x:Lane y:T` keeps the family’s `Lane`
+for `x`. Passing `Lane` for `T` selects the caller’s `Lane` for `y`.
+Omitting `pub` leaves both types unchanged. An indented procedure
 taking that frame can use all its fields in the defining file. In any
 other file, it can name only fields listed under `expose`, even with
 backticks. A private member can share a name with the caller’s formal

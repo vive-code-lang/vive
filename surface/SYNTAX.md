@@ -3992,6 +3992,13 @@ forward `alt` to `read`’s `item` role.
 With `` family Build(name, `source-key`=Rows) ``, the loop
 `` static for x in `source-key` `` reads the provider’s `Rows` by default.
 Use `instantiate Build(first, Rows)` to select the caller’s table.
+
+The same rule applies to each field of a generated layout. Suppose a
+library defines `type Lane = u8` and `pub family Make name T` declares
+`pub frame name x:Lane y:T`. If your file defines `type Lane = word`,
+`instantiate Make Both Lane` gives `x` eight bits and `y` a full word.
+[Runnable example](../core/tests/integration/source_forms/logical_calls/native_templates.py)
+
 All four kinds of fragment input accept quoted names. When you quote
 the name in the declaration, quote it again to read the input.
 In the [worker example](../core/tests/integration/source_forms/logical_calls/native_templates.py),
