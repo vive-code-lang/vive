@@ -11,7 +11,7 @@ def code (locate : String) : List Instr :=
    .step (.set 11 (.lit 0)) 2 2,
    .step (.call locate [] [0, 1, 2, 3, 4, 10, 11, 12] []) 3 21,
    .step (.scalar 13 (.wordOfBool 12)) 4 4,
-   .step (.cmp .eq (.reg 13) (.lit 0)) 13 5,
+   .step (.cmp .lt (.lit 0) (.reg 13)) 5 13,
    .step (.cmp .eq (.reg 5) (.lit 0)) 6 11,
    .step (.scalar 14 (.boolSet true)) 7 7,
    .step (.set 7 (.reg 10)) 8 8,
@@ -107,10 +107,10 @@ theorem worker (cut : x.Cut k) (lo : l ≤ k) (hi : k ≤ h) :
     refine At.write (g.body.site 3) 13 (Locate.bit b) rfl ?_
     cases Locate.match_ cut trace lo hi with
     | gap edge inside =>
-      refine At.test (g.body.site 4) true rfl ?_
+      refine At.test (g.body.site 4) false rfl ?_
       exact At.rebase (follow g edge inside) rfl
     | equal live tie =>
-      refine At.test (g.body.site 4) false rfl ?_
+      refine At.test (g.body.site 4) true rfl ?_
       exact At.rebase (equal g cut live tie) rfl
   obtain ⟨n,_,_,_,ran,b,i,j,rfl,rfl,rfl,choice⟩ := run
   exact ⟨n,b,i,j,ran,choice⟩

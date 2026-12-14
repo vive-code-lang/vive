@@ -64,7 +64,7 @@ private theorem keep {t : Node v a l h} (down : Descend p pol q m x k t) (edge :
     (inside : t.inside_ i k) (saved : x.points (t.left i) (t.right i) c) (s : Bank) :
     PC p pol q m x k 16 ((node x t i c s).put 12 0) := by
   refine At.write (g.body.site 16) 17 0 rfl ?_
-  refine At.test (g.body.site 17) true rfl ?_
+  refine At.test (g.body.site 17) false rfl ?_
   exact At.rebase (down _ edge inside _ saved) rfl
 
 theorem choose {t : Node v a l h} (down : Descend p pol q m x k t)
@@ -80,7 +80,7 @@ theorem choose {t : Node v a l h} (down : Descend p pol q m x k t)
     refine At.bin (g.body.site 14) (inc a) rfl ?_
     refine At.bin (g.body.site 15) (add (a+1) i) rfl ?_
     refine At.write (g.body.site 16) 17 1 rfl ?_
-    refine At.test (g.body.site 17) false rfl (At.jump (g.body.site 18) ?_)
+    refine At.test (g.body.site 17) true rfl (At.jump (g.body.site 18) ?_)
     exact At.rebase (useSaved g here) rfl
   | follow edge inside =>
     let j := Locate.candidate x.reverse i

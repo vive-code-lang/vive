@@ -25,7 +25,7 @@ def walkCode (path locate push : String) : List Instr :=
    .step (.clear 15) 10 10,
    .step (.call locate [] [0, 1, 2, 9, 12, 10, 11, 15] []) 11 29,
    .step (.scalar 16 (.wordOfBool 15)) 12 12,
-   .step (.cmp .eq (.reg 16) (.lit 0)) 18 13,
+   .step (.cmp .lt (.lit 0) (.reg 16)) 13 18,
    .step (.cmp .eq (.reg 4) (.lit 0)) 14 16,
    .step (.call push [] [6, 8, 9, 12, 14, 5, 10] []) 15 29,
    .jump 27,

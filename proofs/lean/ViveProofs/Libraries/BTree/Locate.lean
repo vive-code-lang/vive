@@ -25,24 +25,23 @@ def code (pick : String) : List Instr :=
    .step (.cmp .lt (.reg 5) (.reg 4)) 3 10,
    .step (.bin .add 10 (.reg 3) (.lit 1)) 4 4,
    .step (.bin .add 9 (.reg 10) (.reg 5)) 5 5,
-   .step (.call pick [] [0, 1, 2, 9, 6, 8] []) 6 13,
+   .step (.call pick [] [0, 1, 2, 9, 6, 8] []) 6 12,
    .step (.cmp .eq (.reg 8) (.lit 0)) 8 7,
    .jump 10,
    .step (.bin .add 5 (.reg 5) (.lit 1)) 9 9,
    .jump 2,
-   .step (.select .eq 11 (.reg 8) (.lit 1) (.lit 1) (.lit 0)) 11 11,
-   .step (.scalar 7 (.integer ⟨.eq,IntDomain.word.rep,.word⟩ (.reg 11) (.lit 1))) 12 12,
+   .step (.scalar 7 (.integer ⟨.eq,IntDomain.word.rep,.word⟩ (.reg 8) (.lit 1))) 11 11,
    .ret true,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   pick : Target p
-  body : Body q (code pick.name) 4
+  body : Body q (code pick.name) 3
   pickJob : Entry.RankKey.Layout p pick.proc key
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
   let pick ← target p q 5
-  return ⟨pick,(← body? q (code pick.name) 4).down,← Entry.RankKey.inspect p pick.proc key⟩
+  return ⟨pick,(← body? q (code pick.name) 3).down,← Entry.RankKey.inspect p pick.proc key⟩
 
 def args (v : Arena) (key : Value) (node limit pos : Nat) (hit : UInt64) (eq : Option Value) :=
   #[ref v.table,ref v.entries,ref key,reg node,reg limit,reg pos,word hit,eq]
@@ -59,24 +58,17 @@ variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m : Memory}
 include g
 
 set_option maxRecDepth 2048 in
-private theorem stop (done : Trace t key limit i same i slot) (tag : UInt64)
-    (correct : (tag = 1 ↔ same = true)) (s : Bank) :
-    At p pol q 12 10 m ((base v key a limit i slot s).put 8 tag) (post t key limit i m) := by
-  refine At.selectEq (g.body.site 10) tag 1 0 rfl rfl rfl ?_ ?_
-  · intro yes
-    have eq := correct.mp yes
-    subst same
-    refine At.write (g.body.site 11) 7 1 rfl ?_
-    exact At.finish (g.body.site 12) (args v key a limit i slot (word 1)) rfl ⟨true,i,slot,rfl,rfl,rfl,done⟩
-  · intro no
-    have eq : same = false := Bool.eq_false_iff.mpr (fun yes => no (correct.mpr yes))
-    subst same
-    refine At.write (g.body.site 11) 7 0 rfl ?_
-    exact At.finish (g.body.site 12) (args v key a limit i slot (word 0)) rfl ⟨false,i,slot,rfl,rfl,rfl,done⟩
+private theorem stop (tag : UInt64) (valid : tag = 0 ∨ tag = 1 ∨ tag = 2)
+    (done : Trace t key limit i (tag == 1) i slot) (s : Bank) :
+    At p pol q 11 10 m ((base v key a limit i slot s).put 8 tag) (post t key limit i m) := by
+  refine At.write (g.body.site 10) 7 (bit (tag == 1)) ?_ ?_
+  · rcases valid with rfl | rfl | rfl <;> rfl
+  · exact At.finish (g.body.site 11) (args v key a limit i slot (word (bit (tag == 1)))) rfl
+      ⟨_,i,slot,rfl,rfl,rfl,done⟩
 
 private theorem search (ready : v.projection.Ready key) (width : limit ≤ t.count)
     (i : Nat) (inside : i ≤ limit) (old : UInt64) (s : Bank) :
-    At p pol q 12 2 m ((base v key a limit i old s).put 8 0) (post t key limit i m) := by
+    At p pol q 11 2 m ((base v key a limit i old s).put 8 0) (post t key limit i m) := by
   have small : limit < UInt64.size := Nat.lt_of_le_of_lt (Nat.le_trans width t.width) (by decide)
   refine At.lt (g.body.site 2) (Nat.lt_of_le_of_lt inside small) small rfl rfl ?_ ?_
   · intro live
@@ -99,20 +91,20 @@ private theorem search (ready : v.projection.Ready key) (width : limit ≤ t.cou
       rcases cmp.values with low | eq | high
       · contradiction
       · subst r
-        exact At.rebase (stop g (.tied live cmp) 1 (by decide)) rfl
+        exact At.rebase (stop g 1 (by decide) (.tied live cmp)) rfl
       · subst r
-        exact At.rebase (stop g (.above (slot:=hit) live cmp) 2 (by decide)) rfl
+        exact At.rebase (stop g 2 (by decide) (.above (slot:=hit) live cmp)) rfl
   · intro past
     have eq : i=limit := by omega
     subst i
-    exact stop g (.past (slot:=old)) 0 (by decide) s
+    exact stop g 0 (by decide) (.past (slot:=old)) s
 termination_by limit-i
 
 theorem worker (ready : v.projection.Ready key) (width : limit ≤ t.count) (pos : Nat) (old : UInt64) :
     ∃ n b i hit, Returns p pol n (Machine.frame q (args v key a limit pos old none)) m true
       (args v key a limit i hit (word (bit b))) m ∧ Trace t key limit 0 b i hit := by
   have run : Produces p pol (Machine.frame q (args v key a limit pos old none)) m (post t key limit 0 m) := by
-    refine Produces.start g.body (n:=12) (s:=base v key a limit pos old Bank.empty) ?_ rfl
+    refine Produces.start g.body (n:=11) (s:=base v key a limit pos old Bank.empty) ?_ rfl
     refine At.set (g.body.site 0) 0 rfl ?_
     refine At.set (g.body.site 1) 0 rfl ?_
     exact At.rebase (search g ready width 0 (Nat.zero_le _) old) rfl

@@ -33,10 +33,10 @@ private theorem node : Route p pol q m x orig k a l h z P := by
   refine At.write (w.body.site 11) 16 (Locate.bit b) rfl ?_
   cases Locate.match_ cut trace lo hi with
   | gap edge inside =>
-    refine At.test (w.body.site 12) true rfl ?_
+    refine At.test (w.body.site 12) false rfl ?_
     exact At.rebase (choose w x links pos down edge inside slot) rfl
   | equal live tie =>
-    refine At.test (w.body.site 12) false rfl ?_
+    refine At.test (w.body.site 12) true rfl ?_
     exact At.rebase (equal w x cut links pos end_ down live tie slot) rfl
 
 omit links down in

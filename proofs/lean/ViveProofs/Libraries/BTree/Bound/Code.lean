@@ -25,7 +25,7 @@ def code (closest : String) : List Instr :=
    .step (.bin .add 16 (.reg 7) (.lit 1)) 15 15,
    .step (.bin .add 8 (.reg 16) (.reg 14)) 16 16,
    .step (.scalar 17 (.wordOfBool 12)) 17 17,
-   .step (.cmp .eq (.reg 17) (.lit 0)) 19 18,
+   .step (.cmp .lt (.lit 0) (.reg 17)) 18 19,
    .jump 26,
    .step (.bin .add 18 (.reg 7) (.lit 10)) 20 20,
    .step (.load 19 5 (.reg 18)) 21 33,
