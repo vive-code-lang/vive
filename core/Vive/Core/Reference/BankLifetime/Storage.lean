@@ -57,15 +57,10 @@ theorem structure_retains (known : structural op) (raw : runOp policy ss m op = 
     exact (erased _).trans (.set (by simp [Grows]))
   case restore => exact returned raw
   all_goals
-    apply (show Result.Ensures (fun e : Effect => Retains ss e.slots) _ → _ from by
-      intro h; unfold Result.Ensures at h; exact h _ raw)
-    simp only [runOp]
+    simp only [runOp] at raw
     repeat' first
-      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
-      | exact .same _
-      | exact one rfl
-      | exact two rfl rfl
-      | intro _
-      | split
+      | obtain ⟨_,_,raw⟩ := Result.bind_ok raw
+      | split at raw
+      | cases raw <;> first | exact .same _ | exact one rfl | exact two rfl rfl
 
 end Vive.Core.Reference.BankLifetime

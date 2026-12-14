@@ -27,11 +27,14 @@ def extend (cells : Array α) (n : Nat) (empty : α) : Array α :=
 
 /-- An indexed exchange returns the original element and moves the incoming
     element into that position of the initialized prefix. -/
-def exchange (cells : Array α) (i : Nat) (item : α) : Option (Array α × α) :=
-  if h : i < cells.size then some (cells.set i item, cells[i]) else none
+@[inline] def exchange (cells : Array α) (i : Nat) (item : α) : Option (Array α × α) :=
+  if h : i < cells.size then
+    let old := cells[i]
+    some (cells.set i item, old)
+  else none
 
 /-- Both indices must lie in the initialized prefix before either cell moves. -/
-def swap (cells : Array α) (i j : Nat) : Option (Array α) :=
+@[inline] def swap (cells : Array α) (i j : Nat) : Option (Array α) :=
   if hi : i < cells.size then
     if hj : j < cells.size then some (cells.swap i j) else none
   else none
@@ -88,13 +91,13 @@ def Move.walk (back : Bool) (first dest count : Nat) (cells : Array α) : Array 
 
 /-- Move an occupied run into its new position in the same sparse backing.
     Overlap reuses the original values; only newly covered slots must be vacant. -/
-def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Array (Option α)) :=
+@[inline] def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Array (Option α)) :=
   if admitsMove cells first stop dest then
     some (Move.walk (first < dest) first dest (stop - first) cells)
   else none
 
 /-- Copy the original scalar range when the complete tail fits. -/
-def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
+@[inline] def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ live.size + (stop-first) ≤ cap then
     some (live ++ live.extract first stop)
   else none
@@ -124,7 +127,7 @@ def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : 
   else none
 
 /-- Append the complete immutable scalar view if it fits the destination's backing. -/
-def appendSlice (live : Array α) (capacity : Nat) (source : Subarray α) : Option (Array α) :=
+@[inline] def appendSlice (live : Array α) (capacity : Nat) (source : Subarray α) : Option (Array α) :=
   if live.size + source.size ≤ capacity then some (live ++ materialize source) else none
 
 end Vive.Core.IndexedBuffer

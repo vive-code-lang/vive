@@ -98,18 +98,30 @@ def destinationOp (policy : RunPolicy) (slots : Slots) (mem : Memory)
     let result := Value.indexed count cells
     return ⟨true,(slots.set! src none).set! dst result,{mem with arenas := mem.arenas.erase id}⟩
 
-/-- Updating an owned array can reuse its storage once the frame releases the old slot. -/
-@[simp] private abbrev replaceSlot (slots : Slots) (i : Nat) (build : Unit → Value) :=
-  slots.set! i (some (build ()))
+/-- The edit may retain the original frame or publish a replacement for this slot. -/
+@[simp] private abbrev editSlot (slots : Slots) (i : Nat) (edit : (Unit → Slots) → (Value → Slots) → α) :=
+  edit (fun _ => slots) (fun v => slots.set! i (some v))
 
-@[inline] private def replaceSlotInPlace (slots : Slots) (i : Nat) (build : Unit → Value) :=
-  (slots.set! i none).set! i (some (build ()))
+/-- Releasing a slot before running the edit permits reuse of its owned array. -/
+@[inline] private def editInPlace (slots : Slots) (i : Nat) (edit : (Unit → Slots) → (Value → Slots) → α) :=
+  let old := slots[i]!
+  let frame := slots.set! i none
+  edit (fun _ => frame.set! i old) (fun v => frame.set! i (some v))
 
-@[csimp] private theorem replaceSlot_eq_inPlace : replaceSlot = replaceSlotInPlace := by
-  funext slots i build
-  exact (Array.setIfInBounds_setIfInBounds none).symm
+@[csimp] private theorem editSlot_eq_inPlace : @editSlot = @editInPlace := by
+  funext α slots i edit
+  simp only [editSlot,editInPlace,Array.set!_eq_setIfInBounds,Array.setIfInBounds_setIfInBounds]
+  by_cases fit : i < slots.size <;> simp [Array.setIfInBounds,getElem!_pos,fit]
 
-def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
+@[inline, simp] private abbrev replaceSlot (slots : Slots) (i : Nat) (build : Unit → Value) :=
+  editSlot slots i fun _ put => put (build ())
+
+def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result Effect :=
+  let editBuffer (buf cap : Nat) (edit : Unit → Option (Array Value)) : Result Effect :=
+    editSlot slots buf fun keep put => do
+      let some updated := edit () | return ⟨false,keep (),mem⟩
+      return ⟨true,put (.buffer cap updated),mem⟩
+  match op with
   | .lend view root count elem => do
     let (v,updated) ← lendElements slots mem root count elem
     return ⟨true,slots.set! view (some (.byteView v)),updated⟩
@@ -330,45 +342,45 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     if let .record fields ← liveAt slots buf then
       let i := (← readArg slots index).toNat
       let some old := fields[i]? | return ⟨false,slots,mem⟩
-      let updated := fields.set i (← liveAt slots elem)
-      return ⟨true, (slots.set! buf (.some (.record updated))).set! elem old, mem⟩
+      let val ← liveAt slots elem
+      let frame := replaceSlot slots buf (fun _ => .record (fields.set i val))
+      return ⟨true,frame.set! elem old,mem⟩
     let (cap, live) ← readBuffer slots buf
     let i := (← readArg slots index).toNat
-    let some (updated, old) := IndexedBuffer.exchange live i (← liveAt slots elem) | return ⟨false, slots, mem⟩
-    return ⟨true, (slots.set! buf (.some (.buffer cap updated))).set! elem old, mem⟩
+    let val ← liveAt slots elem
+    editSlot slots buf fun keep put => do
+      let some (updated,old) := IndexedBuffer.exchange live i val | return ⟨false,keep (),mem⟩
+      return ⟨true,(put (.buffer cap updated)).set! elem old,mem⟩
   | .swap buf left right => do
     let (cap, live) ← readBuffer slots buf
     let i := (← readArg slots left).toNat; let j := (← readArg slots right).toNat
-    let some updated := IndexedBuffer.swap live i j | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+    editBuffer buf cap fun _ => IndexedBuffer.swap live i j
   | .reverseRange buf first count => do
     let (cap, live) ← readBuffer slots buf
-    let some updated := IndexedBuffer.reverseRange live (← readArg slots first).toNat
-        (← readArg slots count).toNat | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
+    let i ← readArg slots first
+    let n ← readArg slots count
+    editBuffer buf cap fun _ => IndexedBuffer.reverseRange live i.toNat n.toNat
   | .copyWithin buf first stop dest => do
     let (cap, live) ← readBuffer slots buf
-    let some updated := IndexedBuffer.copyWithin live (← readArg slots first).toNat
-        (← readArg slots stop).toNat (← readArg slots dest).toNat | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+    let start ← readArg slots first
+    let endAt ← readArg slots stop
+    let dst ← readArg slots dest
+    editBuffer buf cap fun _ => IndexedBuffer.copyWithin live start.toNat endAt.toNat dst.toNat
   | .extendWithin buf first stop => do
     let (cap, live) ← readBuffer slots buf
-    let some updated := IndexedBuffer.extendWithin live cap (← readArg slots first).toNat
-        (← readArg slots stop).toNat | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+    let start ← readArg slots first
+    let endAt ← readArg slots stop
+    editBuffer buf cap fun _ => IndexedBuffer.extendWithin live cap start.toNat endAt.toNat
   | .copyFromSlice buf first stop src => do
     let (cap, live) ← readBuffer slots buf
     let start ← readArg slots first
     let endAt ← readArg slots stop
     let source ← readSlice slots src
-    let some updated := IndexedBuffer.copyFromSlice live start.toNat endAt.toNat source
-      | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
+    editBuffer buf cap fun _ => IndexedBuffer.copyFromSlice live start.toNat endAt.toNat source
   | .appendSlice buf src => do
     let (cap, live) ← readBuffer slots buf
     let source ← readSlice slots src
-    let some updated := IndexedBuffer.appendSlice live cap source | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
+    editBuffer buf cap fun _ => IndexedBuffer.appendSlice live cap source
   | .releaseEmpty src => do
     let (count, capacity) ← match ← liveAt slots src with
       | .buffer cap live => pure (live.size, cap)
@@ -429,9 +441,9 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .smoveWithin table first stop dest => do
     let (count, cells) ← readIndexed slots table
     let first ← readArg slots first; let stop ← readArg slots stop; let dest ← readArg slots dest
-    let some moved := IndexedBuffer.moveWithin cells first.toNat stop.toNat dest.toNat
-      | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! table (some (.indexed count moved)), mem⟩
+    editSlot slots table fun keep put => do
+      let some moved := IndexedBuffer.moveWithin cells first.toNat stop.toNat dest.toNat | return ⟨false,keep (),mem⟩
+      return ⟨true,put (.indexed count moved),mem⟩
   | .smove source fromIndex target toIndex => do
     let (srcCount, src) ← readIndexed slots source
     let (dstCount, dst) ← readIndexed slots target
