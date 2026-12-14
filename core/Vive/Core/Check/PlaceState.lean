@@ -12,12 +12,16 @@ structure TransferScope where
   bindingSites : (pc holder : Nat) → List String := fun _ _ => []
   names : LoanNames decl := {}
 
+def TransferScope.slotLabel (scope : TransferScope) (i : Nat) : String :=
+  let slot := (scope.slot i).name
+  (scope.decl.sourceSlots.lookup slot).getD slot
+
 private def TransferScope.finishLoan (scope : TransferScope) (pc holder : Nat) : String :=
   let origin := match scope.bindingSites pc holder with
     | [] => ""
     | [site] => s!" (bound at {site})"
     | sites => s!" (possible bindings at {String.intercalate ", " sites})"
-  s!". Finish using '{(scope.slot holder).name}'{origin} before this operation"
+  s!". Finish using '{scope.slotLabel holder}'{origin} before this operation"
 
 /-- Find the first blocking loan and where it was bound. Lookup runs
     only after the indexed permission check fails. -/

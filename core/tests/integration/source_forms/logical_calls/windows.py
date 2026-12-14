@@ -486,6 +486,17 @@ pub fn caller(i:word):word => score(i)? or return 99
         self.source.write_text(source.replace("[cut..]", "[..cut]"))
         self.assert_rejected([VIVE, "check", self.source], "disjoint")
 
+    def test_nested_loan_names_the_lender_and_live_child(self):
+        for mode in ("", "edit "):
+            self.source.write_text(f"""pub fn caller(edit rows:mutview<u16>, a b c:word):word
+  lo mid hi := rows[..a], edit rows[a..b], rows[b..]
+  left right := {mode}mid[..c], {mode}mid[c..]
+  n := left.len
+  mid[0] = 7
+  return n + right.len + hi.len
+""")
+            self.assert_rejected([VIVE, "check", self.source], "'mid'", "Finish using 'right'")
+
     def test_partitioned_field_keeps_each_permission(self):
         source = """record Frame rows:u16[4] derive copy forget
 fn score(a b:word):word

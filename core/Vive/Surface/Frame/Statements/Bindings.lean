@@ -46,7 +46,7 @@ def nameFields : Compile Unit := do
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile String := do
   let dst ← localStorage n ((← get).initialType ty e)
   expressionTo dst e
-  nameLocal n dst false
+  nameStorage n dst
   return dst
 
 def shareInitial (first : Token) (slot ty : String) (rest : List Token) : Compile Unit := do

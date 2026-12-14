@@ -238,22 +238,28 @@ def nameLocal (name : Token) (n : String) (localOnly := true) (physical := n) : 
       ⟨name.text,physical,(name.line,name.sourceColumn),start,start⟩ :: s.scopeNames
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 
+private def authoredName (n : String) := n != "_" && !privateName n
+
+/-- Label fresh storage with its source name, including the result slots of tuple initializers. -/
+def nameStorage (name : Token) (slot : String) : Compile Unit := do
+  nameLocal name slot false
+  if name.text != slot && authoredName name.text then
+    modify fun s => {s with slotLabels := (slot,name.text) :: s.slotLabels}
+
 def localStorage (name : Token) (ty : String) (source : Option String := none) : Compile String := do
   let st ← get
   -- A previously selected generic bound such as T.max keeps its
   -- type identity even if this local has a field named max.
-  let authored := name.text != "_" && !privateName name.text
-  let hidden := !authored || st.nested || (SourceSlots.protectedNames.lookup name.text).isSome || st.types.contains name.text || st.calls.parameters.contains name.text
+  let hidden := !authoredName name.text || st.nested || (SourceSlots.protectedNames.lookup name.text).isSome ||
+    st.types.contains name.text || st.calls.parameters.contains name.text
   let n ← if hidden then fresh else pure name.text
   localSlot n ty source
-  modify fun s => {s with
-    slotLabels := if hidden && authored then (n,name.text) :: s.slotLabels else s.slotLabels
-    newlyDeclared := if source.isNone then n :: s.newlyDeclared else s.newlyDeclared}
+  if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
   return n
 
 def declare (name : Token) (ty : String) (source : Option String := none) : Compile String := do
   let n ← localStorage name ty source
-  nameLocal name n false
+  nameStorage name n
   return n
 
 def fallsThrough : Compile Bool := do

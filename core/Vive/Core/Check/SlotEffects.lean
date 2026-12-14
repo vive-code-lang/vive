@@ -21,7 +21,7 @@ variable (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
 /-- Keep the loan diagnostic out of the per-instruction dispatch. -/
 @[noinline] private def loanConflict (i : Nat) (blocks : SlotState → Bool) : String :=
   let loan := scope.blockingLoan? pc s (fun _ st => blocks st)
-  let owner := (scope.slot i).name
+  let owner := scope.slotLabel i
   let name := match loan with
     | some (.child _ first,_) => (scope.decl.sourceSlots.lookup (scope.slot first).name).getD owner
     | _ => owner
@@ -96,7 +96,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       unless i ≥ arity && (slot i).ty.isLoan do
         throw "only a local loan may end at its last use"
       if retained.contains i then
-        throw (s!"'{(slot i).name}' still has a live loan" ++ scope.loanNote pc rest (fun _ st => st.retains i))
+        throw (s!"'{scope.slotLabel i}' still has a live loan" ++ scope.loanNote pc rest (fun _ st => st.retains i))
     pure rest
   | .clear src => unchanged do
     unless (slot src).canForget do throw "clear requires a type that permits forgetting"

@@ -141,7 +141,7 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
   if c.returnedWindows.isEmpty then return
   if let some i := WindowOrigins.retained? (fun i => (c.scope.slot i).name)
       (fun i => (c.scope.slot i).origins) s (Typing.endingSlots op) c.returnedWindows c.lenders.val then
-    c.scope.decl.atInstruction pc (throw s!"cannot end a named lender of live window '{(c.scope.slot i).name}'")
+    c.scope.decl.atInstruction pc (throw s!"cannot end a named lender of live window '{c.scope.slotLabel i}'")
 
 @[inline] def access (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result Unit := do
   let d := c.scope.decl
@@ -153,7 +153,7 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
     for src in inspectionInputs op do
       if let some i := loans.exclusiveRoot? c.places c.slots s op src then
         let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains i)
-        d.atInstruction pc (throw s!"'{c.slots[i]!.name}' has a live mutable window{note}")
+        d.atInstruction pc (throw s!"'{c.scope.slotLabel i}' has a live mutable window{note}")
 
 def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result (Live × Live) := do
   access c pc s loans op

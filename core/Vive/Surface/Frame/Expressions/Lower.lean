@@ -69,7 +69,7 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array St
     return slot
   let siblings ← evaluator.lendResults? none values.toList
   let slots ← siblings.elim (values.mapM one) pure
-  for (n,slot) in names.zip slots do nameLocal n slot false
+  for (n,slot) in names.zip slots do nameStorage n slot
   return slots
 
 def expressionValue (e : Expr) := evaluator.word e

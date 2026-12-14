@@ -157,7 +157,7 @@ def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (f
     unless ScopedRecords.coversMutableLoans s actual passed.contains do
       let why := if formal.ty.isByteView then "mutable byte call would bypass a live record position"
         else "mutable view call would bypass a live loan"
-      throw (s!"{why} on '{(scope.slot actual).name}'" ++
+      throw (s!"{why} on '{scope.slotLabel actual}'" ++
         scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
 
 end Vive.Core

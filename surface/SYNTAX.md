@@ -4157,6 +4157,10 @@ To divide one parent into consecutive windows, write
 write. Repeat the same name or integer literal at each cut. The windows can
 also appear last to first. If `a > b` or `b > rows.len`, the tuple
 refuses without publishing a window. Equal cuts give an empty middle.
+If you split `mid` again, finish using its children before editing `mid`.
+An early edit is an error. The diagnostic names the lender, a child still
+borrowing it and the site where you bound that child.
+
 A helper can return the same partition. Its result types set the permissions.
 
 <!-- vive:check -->
