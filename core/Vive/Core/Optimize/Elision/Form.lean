@@ -89,7 +89,7 @@ def fits (a : Access) := within a.owner a.index a.width
     without referring to a predecessor, including a cancelled inequality. -/
 def lowerTerm (x : Variable) (k : Int) : Option Int :=
   if k ≥ 0 then some 0 else match x with
-    | .word _ => some (k * (2^64-1))
+    | .word _ => some (k * IntegerBounds.upper false 64)
     | .size _ => none
 
 def lower : Terms → Option Int
@@ -101,7 +101,7 @@ def lower : Terms → Option Int
     Smaller offsets need only the signs of the coefficients. -/
 def obvious (f : Form) :=
   f.offset ≥ 0 && (f.terms.all (fun t => 0 ≤ t.2) ||
-    (f.offset ≥ 2^64-1 && (lower f.terms).any fun n => f.offset + n ≥ 0))
+    (f.offset ≥ IntegerBounds.upper false 64 && (lower f.terms).any fun n => f.offset + n ≥ 0))
 
 abbrev Untouched (f : Form) (writes : List Nat) := Terms.Untouched writes f.terms
 

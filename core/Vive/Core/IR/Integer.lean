@@ -173,7 +173,7 @@ def IntOp.transfersToWord (op : IntOp) (ok : Bool) : Bool :=
   (op.fn matches .set | .cast | .bits) &&
     (!op.src.signed || (ok && op.fn matches .cast)) && op.dst == .word
 
-def intWord (x : Int) : UInt64 := (x % 2^64).toNat.toUInt64
+def intWord (x : Int) : UInt64 := (x % IntegerBounds.pow2 64).toNat.toUInt64
 
 /-- The native conversion retains the low 64 bits of any integer. -/
 private def encodeCarrier (x : Int) := x.toInt64.toUInt64

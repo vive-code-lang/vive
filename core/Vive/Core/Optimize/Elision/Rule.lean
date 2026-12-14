@@ -30,7 +30,7 @@ def hi (dst : Variable) (rhs : Form) (needs := Form.literal 0) (scale : Nat := 1
   ⟨rhs,(Form.literal 0).plus (.term dst) (-(scale:Int)),needs⟩
 
 def add (d : Nat) (z : Form) : List Rule :=
-  [hi (.word d) z,lo (.word d) z ((.literal (2^64 - 1) : Form).plus z (-1))]
+  [hi (.word d) z,lo (.word d) z ((.literal (IntegerBounds.upper false 64) : Form).plus z (-1))]
 
 def mul (d : Nat) (x : Arg) (k : Nat) := add d ((Form.literal 0).plus (.arg x) k)
 

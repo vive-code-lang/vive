@@ -66,8 +66,7 @@ private theorem modular {z : Nat} (out : t (.word d) = (↑(z % 2^64 : Nat) : In
     rw [out,val]; omega
   · cases List.mem_singleton.mp h
     apply assign_lo
-    simp only [Form.eval_plus,Form.eval_literal]
-    rw [out,val]; omega
+    simp [out,val] <;> omega
 
 private theorem subtract (v : t (.word d) = ((x-y : UInt64).toNat : Int))
     (val : f.eval s = (x.toNat : Int) - y.toNat) :

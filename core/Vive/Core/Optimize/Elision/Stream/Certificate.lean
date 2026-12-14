@@ -22,7 +22,7 @@ instance : DecidableEq Equation := fun a b =>
       (by cases a; cases b; simp [and_assoc,and_comm,and_left_comm])
 
 def equation (now initial : Form) (stride : Int) : Equation :=
-  ⟨{now with offset := 0},{initial with offset := (initial.offset - now.offset) % 2^64},stride⟩
+  ⟨{now with offset := 0},{initial with offset := (initial.offset - now.offset) % IntegerBounds.pow2 64},stride⟩
 
 def atField (s : Span) (a : Access) :=
   equation (.arg a.index) ((Form.literal s.offset).plus (.arg s.base) s.scale) s.step
@@ -105,7 +105,7 @@ def known? (given : Guards) : Terms → Option Int
 
 def Equation.enters (g : Equation) (given : Guards) :=
   let diff := g.now.plus g.initial (-1)
-  (known? given diff.terms).any fun n => (diff.offset+n) % 2^64 == 0
+  (known? given diff.terms).any fun n => (diff.offset+n) % IntegerBounds.pow2 64 == 0
 
 /-- The array begins at the loop header and has one entry per member.
     A sparse map covers any original PCs outside that interval. -/

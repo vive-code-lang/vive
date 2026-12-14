@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
-import Vive.Core.Decimal
+import Vive.Core.IR.Integer
 import Vive.JsonInput
 
 namespace Vive.Surface.Driver
@@ -8,7 +8,7 @@ open Lean
 
 def field? (obj : Json) (name : String) := (obj.getObjVal? name).toOption
 
-private def safeInteger : Int := 2^53-1
+private def safeInteger : Int := Core.IntegerBounds.upper false 53
 
 /-- Surface uses decimal strings for values outside the JSON safe integer range. -/
 def integerJson (number : Int) : Json :=
@@ -41,7 +41,7 @@ def inputInteger? (v : Json) : Option Int := do
   if let .str text := v then
     let x ← text.toInt?
     guard (toString x == text && (x < -safeInteger || safeInteger < x) &&
-      -(2^63 : Int) ≤ x && x < 2^64)
+      Core.IntegerBounds.lower true 64 ≤ x && x < Core.IntegerBounds.pow2 64)
     return x
   let .num n := v | none
   guard (n.exponent == 0)

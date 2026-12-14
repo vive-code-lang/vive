@@ -11,8 +11,7 @@ def Equation.holds (eq : Equation) (s init : Values) (lap : Nat) :=
 
 theorem equation_holds : (equation a b k).holds s t j ↔
     a.eval s % 2^64 = (b.eval t + k*j) % 2^64 := by
-  unfold Equation.holds equation Form.eval
-  dsimp only
+  dsimp only [Equation.holds,equation,Form.eval,IntegerBounds.pow2]
   omega
 
 private theorem known_terms (guarded : ∀ i w, given.lookup i = some w → init (.word i) = (w.toNat : Int))

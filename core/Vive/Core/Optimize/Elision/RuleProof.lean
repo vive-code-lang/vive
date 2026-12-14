@@ -129,8 +129,7 @@ private theorem lowerTerm_ok (range : Ranges s) (known : lowerTerm x k = some b)
     | size => contradiction
     | word i =>
       cases known
-      have upper := (range.word i).2
-      exact Int.mul_le_mul_of_nonpos_left (by omega) (by omega)
+      exact Int.mul_le_mul_of_nonpos_left (by omega) (Int.le_sub_one_of_lt (range.word i).2)
 
 private theorem lower_ok (range : Ranges s) (known : lower xs = some n) : n ≤ Terms.eval s xs := by
   induction xs generalizing n with
