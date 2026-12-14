@@ -30,8 +30,7 @@ where
     | [] => .ok ⟨fun name => seen[name]?⟩
     | x :: xs =>
       let name := key x
-      let (present,seen) := seen.containsThenInsert name x
-      if present then .error s!"duplicate {what} '{name}'" else go seen xs
+      if seen.contains name then .error s!"duplicate {what} '{name}'" else go (seen.insert name x) xs
 
 namespace NameIndex
 
@@ -55,8 +54,7 @@ private theorem checked_go_iff (what : String) (key : α → String) (seen : Std
   induction xs generalizing seen with
   | nil => simp [checked.go,lookup,first]
   | cons x xs ih =>
-    simp only [checked.go,Std.HashMap.containsThenInsert_fst,Std.HashMap.containsThenInsert_snd,
-      List.map_cons,List.nodup_cons,List.forall_mem_cons]
+    simp only [checked.go,List.map_cons,List.nodup_cons,List.forall_mem_cons]
     cases present : seen.contains (key x)
     · simp only [Bool.false_eq_true,if_false,ih,lookup_insert key seen present,Std.HashMap.contains_insert,
         Bool.or_eq_false_iff,beq_eq_false_iff_ne,true_and]
