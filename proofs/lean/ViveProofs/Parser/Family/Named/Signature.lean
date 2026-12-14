@@ -100,24 +100,24 @@ private theorem fallback_iff : Reads Frame.DeclarationFamily.fallback s v t ↔ 
   by_cases mark : (token s).text = "=" <;>
     simp [Frame.DeclarationFamily.fallback,Fallback,mark,textual_iff,and_assoc,exists_and_left,eq_comm (a:=v)]
 
-def Key (kind text : Bool) (s : Cursor) (key : String) (t : Cursor) :=
+def Key (kind : Bool) (s : Cursor) (key : String) (t : Cursor) :=
   if Frame.DeclarationFamily.placeBinder kind (token s).text then
     let name := Vive.Source.memberName (token s).text
-    Grammar.Lexical.Name name true ∧ (if text then (token s).text else Frame.DeclarationFamily.placeKey name) = key ∧ advance s = t
+    Grammar.Lexical.Name name true ∧ (token s).text = key ∧ advance s = t
   else Binder false s key t
 
-theorem key_iff : Reads (Frame.DeclarationFamily.formalKey kind text) s key t ↔ Key kind text s key t := by
+theorem key_iff : Reads (Frame.DeclarationFamily.formalKey kind) s key t ↔ Key kind s key t := by
   by_cases quote : Frame.DeclarationFamily.placeBinder kind (token s).text <;>
-    simp [Frame.DeclarationFamily.formalKey,Key,quote,reads_ite,binder_iff,Grammar.Lexical.name_iff,and_assoc,and_comm]
+    simp [Frame.DeclarationFamily.formalKey,Key,quote,reads_ite,binder_iff,Grammar.Lexical.name_iff,and_assoc,and_left_comm,and_comm]
 
-theorem Key.span (h : Key kind text s key t) : Span s t ∧ s.pos < t.pos := by
+theorem Key.span (h : Key kind s key t) : Span s t ∧ s.pos < t.pos := by
   unfold Key at h
   split at h
   · rw [←h.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩
   · exact h.span
 
 def Formal (kind : Bool) (s : Cursor) (f : Frame.TemplateFormal) (t : Cursor) :=
-  ∃ m p u w, Mode kind s m p ∧ Key kind (m matches some .text) p f.key u ∧ Input m u f.input w ∧ Fallback w f.default? t
+  ∃ m p u w, Mode kind s m p ∧ Key kind p f.key u ∧ Input m u f.input w ∧ Fallback w f.default? t
 
 theorem formal_iff : Reads (Frame.DeclarationFamily.formal kind) s f t ↔ Formal kind s f t := by
   cases f

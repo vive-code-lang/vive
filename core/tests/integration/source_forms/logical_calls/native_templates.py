@@ -445,6 +445,19 @@ pub fn caller(n:word) -> out:word
         self.assertEqual(observe(fn, 3)[0], 17)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_protected_inputs_leave_worker_keyword_and_type_literal(self):
+        fn = self.export("""fragment Work(place dst,static `fn`,place `word`)
+  selected := 3
+  static for `word` in [selected]
+    f := fn(x:word):word => x + `word` + `fn`
+    dst = f(7)?
+  dst +%= `word`
+pub fn caller(inp:word) -> dst:word
+  expand Work(dst,5,inp)
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[0], 106)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_quoted_fragment_places(self):
         source = """record Box Tag:word derive copy forget
 fragment Add(place dst, a:word, b:word)

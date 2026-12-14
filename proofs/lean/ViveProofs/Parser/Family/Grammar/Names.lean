@@ -70,7 +70,7 @@ theorem formals (valid : Schema g) (h : Series (Binder false) (Probe true ",") s
   obtain ⟨_,start_,tail⟩ := list (first valid) h
   exact (start_.seq tail).grant (valid.forms _ names (by simp [named]))
 
-private theorem keySyntax (valid : Schema g) (h : Declared.Key m text s key t) :
+private theorem keySyntax (valid : Schema g) (h : Declared.Key m s key t) :
     Syntax g templateKey s t := by
   unfold Declared.Key at h
   split at h

@@ -3830,7 +3830,11 @@ declaration, `key:word` types the private place.
 To substitute a member, write `row.{key}` or `Code::{key}`. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its
 ordinary meaning.
-All four fragment input modes accept quoted names. A bare syntax
+All four fragment input modes accept quoted names. A protected
+declaration binds the protected spelling and leaves the bare name
+literal. For example, with `` static `fn` `` and `` place `word` ``,
+`fn(x:word)` keeps its keyword and type. Use `` `fn` `` and `` `word` ``
+to read those inputs. A bare syntax
 parameter, like a declaration-family parameter, leaves a quoted literal
 unchanged. For `syntax Assign=Fixed`, `` expand `Assign` dst `` selects
 the fragment named `Assign`. `expand Assign dst` selects `Fixed` by default.

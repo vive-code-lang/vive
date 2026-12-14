@@ -3890,7 +3890,10 @@ To use the caller’s group, declare `syntax source` and pass the
 qualifier to `expand`. In `value(..source.inner)?`, `source` selects
 the caller’s group and `inner` selects a group within it.
 Passing the qualifier to another fragment keeps the same binding.
-All four kinds of fragment input accept quoted names.
+All four kinds of fragment input accept quoted names. When you quote
+the name in the declaration, quote it again to read the input.
+In the [worker example](../core/tests/integration/source_forms/logical_calls/native_templates.py),
+`` static `fn` `` and `` place `word` `` leave `fn(x:word)` intact.
 A bare syntax parameter leaves a quoted name literal, just as in
 a declaration family. With `syntax Assign=Fixed`, `expand Assign n`
 uses the default `Fixed`, while `` expand `Assign` n `` selects the
