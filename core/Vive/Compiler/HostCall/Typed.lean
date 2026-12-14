@@ -1,12 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.HostCall
 import Vive.Core.Foreign.Storage
+import Vive.Core.IR.RecordIndex
 import Vive.Surface.Driver.CallJson
 
 /-! File and package calls exchange logical JSON values. Reference stores a
     product once and a variant as its tag followed by only the active fields. -/
 namespace Vive.Compiler.HostCall
 open Core Lean
+
+/-- A snapshot of the first record needs no index. Share the lookup across
+    nested fields and rows as soon as a second declaration is needed. -/
+@[inline] private def recordFor (index : Thunk (RecordIndex rs)) (key : String) : Record := Id.run do
+  if let r :: _ := rs then
+    if r.name == key then return r
+  return (index.get.val key).get!
 
 def Argument.ofJson (s : Slot) (v : Json) (names : String → Option String := fun _ => none) : Result Argument :=
   match s.ty.intDomain? with
@@ -37,27 +45,27 @@ private def snapshotShape : Ty → Ty
 /-- Build the Reference value and append any borrowed regions in one pass. -/
 private abbrev InputM := StateT (Array ByteArray) Result
 
-private partial def ofJson (rs : List Record) (names : String → Option String) (name : String)
+private partial def ofJson (index : Thunk (RecordIndex rs)) (names : String → Option String) (name : String)
     (t : Ty) (v : Json) : InputM Reference.Value := do
   if t matches .ref _ | .host (.record _) then
-    return .reference (← ofJson rs names name (snapshotShape t) v)
+    return .reference (← ofJson index names name (snapshotShape t) v)
   if t matches .slice _ | .host (.slice _) then
     let .arr xs := v | throw s!"{name} expects an array"
     let elem := snapshotShape t
-    let items ← xs.mapIdxM fun i x => ofJson rs names s!"{name}[{i}]" elem x
+    let items ← xs.mapIdxM fun i x => ofJson index names s!"{name}[{i}]" elem x
     return .slice items 0 items.size
   if let .array n elem := t then
     let .arr xs := v | throw s!"{name} expects an array"
     unless xs.size == n do throw s!"{name} expects {n} elements"
-    return .record (← xs.toList.mapIdxM fun i x => ofJson rs names s!"{name}[{i}]" elem x)
+    return .record (← xs.toList.mapIdxM fun i x => ofJson index names s!"{name}[{i}]" elem x)
   if let .named id args := t then
-    let r := (rs.find? (·.name == id)).get!
+    let r := recordFor index id
     let .obj obj := v | throw s!"{name} expects an object"
     if r.cases.isEmpty then
       let fields := r.fieldsAt args
       let values ← fields.mapM fun f => do
         let some item := Surface.Driver.field? v f.name | throw s!"{name} needs field '{f.name}'"
-        ofJson rs names (name ++ "." ++ f.name) f.ty item
+        ofJson index names (name ++ "." ++ f.name) f.ty item
       unless obj.size == fields.length do throw s!"{name} contains an unknown field"
       return .record values
     let some (.str label) := Surface.Driver.field? v "tag" | throw s!"{name} expects a variant tag"
@@ -68,7 +76,7 @@ private partial def ofJson (rs : List Record) (names : String → Option String)
     let fields := r.caseFields args tag
     unless fields.length == items.size do throw s!"{name}.{label} expects {fields.length} fields"
     let values ← (fields.zip items.toList).mapIdxM fun i ((f,_),item) =>
-      ofJson rs names s!"{name}.{label}[{i}]" f.ty item
+      ofJson index names s!"{name}.{label}[{i}]" f.ty item
     return .record (.word tag.toUInt64 :: values)
   if t == .host .text then
     let .str text := v | throw s!"{name} expects text"
@@ -85,11 +93,12 @@ def objectShape (rs : List Record) (t : Ty) (input : Bool) : Result ObjectShape 
 
 def prepare (p : Checked) (root : String) (inputs : List String)
     (names : String → Option String := fun _ => none) : Result HostCall :=
+  let index := RecordIndex.prepare p.records
   prepareWith p root inputs fun s x => do
     unless s.ty matches .array .. | .named .. | .ref .. | .slice .. do return ← Argument.prepare s x names
     let shape ← objectShape p.records (snapshotShape s.ty) true
     let json ← (JsonInput.parse x).mapError fun why => s!"{s.name}: {why}"
-    let (v,_) ← ofJson p.records names s.name s.ty json #[]
+    let (v,_) ← ofJson index names s.name s.ty json #[]
     return ⟨s.name,.object shape v⟩
 
 /-- Encode an ABI carrier so a JSON reader can return it without losing bits. -/
@@ -108,27 +117,27 @@ private def windowText (rs : List Record) (mem : Reference.Memory) (t : Ty)
   return data.foldl ByteLiterals.appendHexByte "hex:" view.start (view.start + view.length*size)
 
 /-- Serialize selected values before releasing their backing. -/
-partial def encoded (rs : List Record) (mem : Reference.Memory) (t : Ty)
+partial def encoded (index : Thunk (RecordIndex rs)) (mem : Reference.Memory) (t : Ty)
     (v : Reference.Value) : Result Json := do
   if let some bits := Reference.ObjectCodec.raw? v then return scalarJson t bits
   if let .byteView view := v then return .str (← windowText rs mem t view)
-  if let .reference x := v then return ← encoded rs mem (snapshotShape t) x
+  if let .reference x := v then return ← encoded index mem (snapshotShape t) x
   if let .slice xs first stop := v then
     let elem := snapshotShape t
-    let append (items : Array Json) x := do return items.push (← encoded rs mem elem x)
+    let append (items : Array Json) x := do return items.push (← encoded index mem elem x)
     return .arr (← xs.foldlM append (Array.emptyWithCapacity (stop - first)) first stop)
   if let .span words := v then
     let items := words.foldl (fun (s : String) n => (if s.isEmpty then s else s.push ',') ++ toString n.toNat) ""
     return .str ("span:" ++ items)
   let .record fields := v | throw "expected a public inline value"
-  if let .array _ elem := t then return .arr (← fields.toArray.mapM (encoded rs mem elem))
+  if let .array _ elem := t then return .arr (← fields.toArray.mapM (encoded index mem elem))
   let .named id args := t | throw "expected a nominal value"
-  let r := (rs.find? (·.name == id)).get!
+  let r := recordFor index id
   if r.cases.isEmpty then
     return Json.mkObj (← ((r.fieldsAt args).zip fields).mapM fun (f,x) => do
-      return (f.name,← encoded rs mem f.ty x))
+      return (f.name,← encoded index mem f.ty x))
   let .word n :: vs := fields | throw "expected a variant tag"
-  let payload ← ((r.caseFields args n.toNat).zip vs).mapM fun ((f,_),x) => encoded rs mem f.ty x
+  let payload ← ((r.caseFields args n.toNat).zip vs).mapM fun ((f,_),x) => encoded index mem f.ty x
   return Json.mkObj [("tag",toJson r.cases[n.toNat]!.1),("payload",.arr payload.toArray)]
 
 /-- A JSON caller cannot construct or open a private layout or retain an owner. -/
@@ -155,12 +164,13 @@ private def bindInputs (entry : HostEntry) (inputs : List α) (names : String �
   let label := d.hostLabel
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.length)
+  let index := RecordIndex.prepare entry.program.records
   entry.bindWith inputs fun s v regions => do
     let s := {s with name := label s.name}
     if s.ty.isScalar || s.ty.isView then
       return ← (← atom s v).bind entry.program.records s.ty regions
     let json ← (object v).mapError fun why => s!"{s.name}: {why}"
-    ofJson entry.program.records names s.name s.ty json regions
+    ofJson index names s.name s.ty json regions
 
 def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Option String := fun _ => none) :=
   bindInputs entry inputs.toList names (fun s v => Argument.ofJson s v names) Except.ok
@@ -171,11 +181,12 @@ def bindPositional (entry : HostEntry) (inputs : List String) (names : String �
 private def observed (entry : HostEntry) (mem : Reference.Memory) (slots : Reference.Slots)
     (ok positional : Bool) (results : HostResults) (label : String → String)
     (editable : List (Slot × Nat)) (regions : Array (Array Nat)) : Result Observation := do
+  let index := RecordIndex.prepare entry.program.records
   let read := fun (s : Slot) i => do
     if positional then
       if let some rep := s.ty.hostResultRep? then
         return toJson (rep.decode (← Reference.readScalar slots i))
-    encoded entry.program.records mem s.ty (← Reference.liveAt slots i)
+    encoded index mem s.ty (← Reference.liveAt slots i)
   let payload ← (if ok then results.yes else results.no).toArray.mapM fun (s,i) => read s i
   let edits ← editable.toArray.mapM fun (s,i) => do return (label s.name,← read s i)
   return ⟨ok,payload,edits,regions⟩

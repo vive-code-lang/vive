@@ -73,13 +73,13 @@ def expectedDifference (abi : HostCall) (j : Json) (actual : Observation) : Opti
 private def sentinel (s : Slot) : Json :=
   if s.ty.hostResultRep?.isSome then toJson (2^64 - 1 : Nat) else .str "untouched"
 
-private def carrier (records : List Record) (objects : Std.HashMap Ty ObjectShape)
+private def carrier (index : Thunk (RecordIndex records)) (objects : Std.HashMap Ty ObjectShape)
     (s : Slot) (text : String) (withheld := false) : Result Json := do
   if !withheld then
     if let some shape := objects[s.ty]? then
       let some value := Reference.readObject shape (← decodeHex text) 0
         | return Json.str "invalid object"
-      return ← encoded records {} s.ty value
+      return ← encoded index {} s.ty value
   let some rep := s.ty.hostResultRep? | return .str text
   let n := rep.decode (← decodeWord text)
   return if withheld && n == rep.decode 0xffffffffffffffff then sentinel s else toJson n
@@ -92,14 +92,15 @@ def native (abi : HostCall) (records : List Record) (objects : Std.HashMap Ty Ob
   let ok := status == "1"
   let withheld := !ok && abi.results.no.isEmpty
   let fields := if ok || withheld then abi.results.yes else abi.results.no
-  let payload ← (fields.zip rest).mapM fun ((s,_),text) => carrier records objects s text withheld
+  let index := RecordIndex.prepare records
+  let payload ← (fields.zip rest).mapM fun ((s,_),text) => carrier index objects s text withheld
   if withheld && !expected.ok then
     for (s,_) in fields, value in payload do
       unless value == sentinel s do
         let report := Json.mkObj [("status",toJson "clobbered"),("outputs",toJson payload)]
         return (report,ns,some ⟨[toJson "refusal",toJson (abi.label s.name)],"clobbered",sentinel s,value⟩)
   let tail := rest.drop fields.length
-  let edits ← (abi.edits.zip tail).mapM fun ((s,_),text) => do return (abi.label s.name, ← carrier records objects s text)
+  let edits ← (abi.edits.zip tail).mapM fun ((s,_),text) => do return (abi.label s.name, ← carrier index objects s text)
   let regions ← (tail.drop abi.edits.length).mapM fun text => do return (← decodeHex text).data.map UInt8.toNat
   let actual : Observation := ⟨ok,if withheld then #[] else payload.toArray,edits.toArray,regions.toArray⟩
   return (toJson actual,ns,abi.firstDifference expected actual)
