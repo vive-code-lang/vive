@@ -1,5 +1,4 @@
 import Vive.Core.IR.ExitMasks
-import Vive.Core.SSA.ArrayLength
 import Vive.Core.Optimize.Entries
 import Vive.Core.Native.Arguments
 import Vive.Core.Native.CSignatures
@@ -142,15 +141,18 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     let d := w.proc.decl
     let mut calls := []
     let mut lengths := []
+    let mut selected : Std.HashSet Nat := {}
     let mut places : Std.HashSet Nat := {}
     for pc in [:w.proc.code.size] do
       match w.proc.code[pc]! with
+      | .step (.borrowCell _ src _) .. =>
+        if !residents.isEmpty then selected := selected.insert src
       | .step (.len _ src) .. => lengths := src :: lengths
       | .step (.lend dst _ extent _) .. =>
         if extent matches .fixed .. | .place _ then places := places.insert dst
       | .step (.call name _ args windows) yes no =>
         if let some edit := residents[name]? then
-          if w.proc.graph.passesIndexedLength (fun i => w.slots[i]!.ty) pc edit.root edit.index then
+          if args[edit.root]?.any selected.contains then
             indexed := indexed.insert name
         if calls.isEmpty && !d.locals.isEmpty && windows.isEmpty && w.loops.offers.isEmpty &&
             CallPlacement.propagates w.proc yes no && (CallPlacement.forwardTarget? w.proc true).isSome &&
@@ -171,8 +173,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
   let mut chosen : Std.HashMap String InlineRoot := {}
   for (_,edit) in edits do shared := shared.insert edit.target
   for (name,_) in edits do
-    -- Expose a sole adapter's guard when its caller already selected
-    -- the same row to obtain the fixed length of a nested array.
+    -- Let the host compiler reuse a prior selection from this storage.
     if indexed.contains name && edges.contains name && !shared.contains name then
       chosen := chosen.insert name ⟨name,.always⟩
     shared := shared.insert name

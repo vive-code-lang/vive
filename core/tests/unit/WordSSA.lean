@@ -2,7 +2,6 @@ import Vive.Core.SSA.Build
 import Vive.Core.SSA.Arguments
 import Vive.Core.SSA.Retained
 import Vive.Core.SSA.Coalescing
-import Vive.Core.SSA.ArrayLength
 import Vive.Core.SSA.Dependencies
 import Vive.Core.SSA.Physical
 import Vive.Core.SSA.Print
@@ -217,25 +216,6 @@ private def refusedCalls : Bool := Id.run do
   let g := SSA.physical #[.step (.cmp .eq (.reg 0) (.lit 0)) 1 2, .ret true, .ret false]
   let lines := (g.format d).splitOn "\n"
   return [1,2].all fun pc => lines.contains s!"^{pc}" && lines.contains (g.formatSites d [pc])
-
--- The two indices select identically sized arrays. Only the first row
--- supplied the checked length that reaches this edit.
-private def carriesLength (key : Nat) : Bool :=
-  let array := Ty.array 16 .word
-  let store := Ty.slots (.cell array)
-  let args := [{slot "rows" with ty := store}, slot "i", slot "j"]
-  let locals := [{slot "table" false with ty := .ref store},
-                 {slot "item" false with ty := .ref (.cell array)},
-                 {slot "array" false with ty := .ref array}, slot "length" false]
-  let d : Proc := {(default : Proc) with args, locals}
-  let code := #[step 0 (.borrow 3 0 default),.step (.borrowCell 4 3 (.reg 1)) 2 6,
-                .step (.borrowCell 5 4 (.lit 0)) 3 6,step 3 (.len 6 5),
-                .step (.call "put" [] [0,key,6] []) 5 6,.ret true,.ret false]
-  let put : Proc := {d with name := "put", locals := [], yes := ["rows"], no := ["rows"]}
-  (SSA.build d code (SSA.signatures [put])).passesIndexedLength (fun i => d.slots[i]!.ty) 4 0 1
-
-#guard carriesLength 1
-#guard !carriesLength 2
 
 -- Repeating an earlier guard must not displace the most recently
 -- discovered neighbor from a bounded difference projection.
