@@ -987,8 +987,9 @@ result places from the lexical body. The [window tests](../tests/integration/sou
 also check the permissions and worker separation on the resulting views.
 
 In `test_reuse_workers_after_a_conditional_split`, the helper reads one
-window while splitting the other. On success two joins reuse the same
-pair. On refusal the workers edit the original halves. To keep the
+window while splitting the other. On success two joins use a child
+and the other half in opposite orders. Once the children leave scope, or
+if the helper refuses, the last join can edit the original halves. To keep the
 separation proof across a call, `workerSeparation` checks that every
 position receiving a retained window preserves its descriptor.
 This uses the [scheduler's input and publication checks](../Vive/Core/Reference/Interleaving/HostLoans.lean)

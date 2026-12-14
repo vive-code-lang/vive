@@ -61,21 +61,31 @@ theorem Known.pair (known : Known row s) (hit : row.any (WindowFact.pairs a b)) 
 
 namespace Column
 
+@[specialize] private def select (fits : Column → Bool) : List WindowFact → Option Column
+  | [] => none
+  | .column c :: rest => if fits c then some c else select fits rest
+  | .split .. :: rest => select fits rest
+
+private theorem selected {fits : Column → Bool} (h : Known row s) (seen : select fits row = some c) :
+    fits c ∧ c.Holds c.child c.width s := by
+  induction row with
+  | nil => contradiction
+  | cons f fs ih =>
+    have next := ih (fun x mem => h x (.tail f mem))
+    cases f <;> simp only [select] at seen
+    · split at seen
+      · cases seen
+        exact ⟨‹_›,h _ (.head _)⟩
+      exact next seen
+    exact next seen
+
 def pick (row : List WindowFact) (dst n : Nat) : Option Column :=
-  row.findSome? fun
-    | .column c => if c.child == dst && c.width == n then some c else none
-    | _ => none
+  select (fun c => c.child == dst && c.width == n) row
 
 theorem picked (h : Known row s) (chosen : pick row d n = some c) : c.Holds d n s := by
-  obtain ⟨f,member,hit⟩ := List.exists_of_findSome?_eq_some chosen
-  cases f <;> simp only at hit
-  · split at hit <;> try contradiction
-    rename_i eq
-    simp only [Bool.and_eq_true,beq_iff_eq] at eq
-    cases hit
-    rw [←eq.1,←eq.2]
-    exact h _ member
-  · contradiction
+  obtain ⟨fits,held⟩ := selected h chosen
+  simp only [Bool.and_eq_true,beq_iff_eq] at fits
+  exact fits.1 ▸ fits.2 ▸ held
 
 private def basis (row : List WindowFact) (a n : Nat) : Column :=
   (pick row a n).getD ⟨a,n,a,n,.start⟩
@@ -256,10 +266,9 @@ private def returnedAt (find : Search p) : Instr → Publication
     | _ => ⟨[],xs⟩
   | _ => ⟨[],[]⟩
 
-/-- On success the new cuts carry the lender's relations to its children.
-    On refusal the caller still needs the original relations. -/
+/-- Lending children leaves the original pair available when their loans end. -/
 @[inline] private def clobbers (call : Publication) (ok : Bool) : Op → Option (List Nat)
-  | .call _ _ xs _ => some (if ok && !call.cuts.isEmpty then xs else call.writes)
+  | .call .. => some call.writes
   | op => ScalarInputs.clobbers ok op
 
 private theorem unchanged {find : Search p} {pc : Nat} (here : Scoped p q)
@@ -270,10 +279,7 @@ private theorem unchanged {find : Search p} {pc : Nat} (here : Scoped p q)
     (intact : i ∉ changed) : t[i]? = s[i]? := by
   unfold clobbers at writes
   split at writes
-  · split at writes
-    · cases Option.some.inj writes
-      exact kept _ (CallFrame.keeps_call_empty.mpr intact)
-    cases done with
+  · cases done with
     | refused => rfl
     | primitive raw => cases raw
     | scheduled obs => cases obs
@@ -297,9 +303,9 @@ private theorem unchanged {find : Search p} {pc : Nat} (here : Scoped p q)
 
 /-- If the parent ends, follow a surviving field whose entire extent lies within it. -/
 @[inline] private def survivor (row : List WindowFact) (intact : Nat → Bool) (key : WindowSlot) :=
-  if intact key.slot then some key else row.findSome? fun
-    | .column c => if WindowSlot.mk c.slot c.size == key && intact c.child then some ⟨c.child,c.width⟩ else none
-    | _ => none
+  if intact key.slot then some key else
+    (Column.select (fun c => WindowSlot.mk c.slot c.size == key && intact c.child) row).map
+      (fun c => ⟨c.child,c.width⟩)
 
 private theorem survives (h : Known row s) (same : ∀ i, intact i → t[i]? = s[i]?)
     (pick : survivor row intact src = some dst) (hit : touches dst t r pos) : touches src s r pos := by
@@ -307,34 +313,32 @@ private theorem survives (h : Known row s) (same : ∀ i, intact i → t[i]? = s
   split at pick
   · cases pick
     simpa only [touches,CallInventory.value_eq_join,same _ ‹_›] using hit
-  obtain ⟨f,mem,part⟩ := List.exists_of_findSome?_eq_some pick
-  cases f <;> simp only at part <;> try contradiction
-  split at part <;> try contradiction
-  rename_i fits
+  obtain ⟨field,seen,rfl⟩ := Option.map_eq_some.mp pick
+  obtain ⟨fits,held⟩ := Column.selected h seen
   simp only [Bool.and_eq_true,beq_iff_eq] at fits
-  cases part
   rw [←fits.1]
   obtain ⟨v,read,touch⟩ := hit
   rw [CallInventory.value_eq_join,same _ fits.2,←CallInventory.value_eq_join] at read
-  obtain ⟨parent,live,inside,_⟩ := h _ mem v read
+  obtain ⟨parent,live,inside,_⟩ := held v read
   exact ⟨parent,live,touch.inside inside⟩
 
 @[inline] private def retained (row : List WindowFact) (intact : Nat → Bool) (f : WindowFact) : Option WindowFact :=
   match f with
   | .column c => if intact c.child && intact c.slot then some f else none
-  | .split a b => do return .split (← survivor row intact a) (← survivor row intact b)
+  | .split a b =>
+    if intact a.slot && intact b.slot then some f
+    else do return .split (← survivor row intact a) (← survivor row intact b)
 
 private theorem retained_ok (h : Known row s) (same : ∀ i, intact i → t[i]? = s[i]?)
     (initial : f.holds s) (hit : retained row intact f = some c) : c.holds t := by
-  cases f <;> simp only [retained] at hit
-  · split at hit <;> try contradiction
-    rename_i both
-    cases hit
+  cases f <;> simp only [retained] at hit <;> split at hit <;> try contradiction
+  case column.isTrue both | split.isTrue both =>
     obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp both
-    simpa only [holds,Column.Holds,CallInventory.value_eq_join,same _ a,same _ b] using initial
-  · simp only [Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at hit
-    obtain ⟨_,a,_,b,rfl⟩ := hit
-    exact fun r pos x y => initial r pos (survives h same a x) (survives h same b y)
+    cases hit
+    simpa only [holds,Column.Holds,touches,CallInventory.value_eq_join,same _ a,same _ b] using initial
+  simp only [Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at hit
+  obtain ⟨_,a,_,b,rfl⟩ := hit
+  exact fun r pos x y => initial r pos (survives h same a x) (survives h same b y)
 
 @[inline] private def step (p : Checked) (q : CheckedProc) (call : Publication)
     (old : List WindowFact) (op : Op) (ok : Bool) :=
@@ -410,13 +414,10 @@ private theorem visit (find : Search p) (scope : Scoped p q) (h : Path p policy 
     split at hit <;> try contradiction
     obtain ⟨_,mem,issued⟩ := List.mem_flatMap.mp hit
     obtain ⟨claim,_,rfl⟩ := List.mem_map.mp mem
-    have scope := here.calls site found
-    refine claim.cut.applied known ?_ (claim.sound scope prep run exit) issued
-    obtain ⟨_,_,safe,held,registered⟩ := scope
+    refine claim.cut.applied known ?_ (claim.sound (here.calls site found) prep run exit) issued
     intro i intact
-    apply rebindCall prep run
-    intro j pair
-    exact Path.descriptor run safe held registered (preserved (by simpa using intact) pair)
+    exact unchanged (find := find) here site kept done
+      (by rw [clobbers,returnedAt,found]) (by simpa using intact)
 
 private def merge (a b : List WindowFact) := a.filter b.contains
 
