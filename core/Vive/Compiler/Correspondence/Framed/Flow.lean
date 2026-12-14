@@ -237,33 +237,69 @@ def readFlow (source : Frame.Source) : Core.Result (List Flow) := do
   let some rows := block source.body.tokens | throw "expected a retained framed block"
   shape rows
 
-def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.Result Program := do
-  let enclosing := match source.enclosing with
-    | none => source
-    | some (declaration, signature) => {source with declaration, signature, enclosing := none}
-  let (ctx, state) := initial enclosing origin
-  let site := source.body.tokens[0]!.toSite
+/-- Only a projected child needs a closed invocation to recover a sibling
+    window. Other lexical bodies resolve calls when building the script. -/
+def enclosing (s : Frame.Source) : Frame.Source :=
+  let frame := s.enclosing.getD (s.declaration,s.signature)
+  let projected := s.slice?.isSome
+  {s with declaration := frame.1, signature := frame.2, enclosing := none
+          params := if projected then s.params else []
+          inst := if projected then s.inst else []
+          inheritedProgress := projected && s.inheritedProgress
+          resolve := if projected then s.resolve else some}
+
+structure Family where
+  parent : Program
+  workers : Array (String × Program)
+
+def interpretFamily (s : Frame.Source) (origin : String) (flow : List Flow) : Core.Result Family := do
+  let (ctx, state) := initial s origin
+  let site := s.body.tokens[0]!.toSite
   let (_, out) ← ((openInputs *> interpret flow *> endBody site).run ctx).run state
-  if source.enclosing.isNone then return out.program
-  let key := source.declaration.procedure.get!.name
-  let some (_, worker) := out.workers.find? (·.1 == key) | throw s!"missing lexical closure '{key}'"
+  return ⟨out.program,out.workers⟩
+
+def Family.select (s : Frame.Source) (family : Family) : Core.Result Program := do
+  if s.enclosing.isNone then return family.parent
+  let key := s.declaration.procedure.get!.name
+  let some (_, worker) := family.workers.find? (·.1 == key) | throw s!"missing lexical closure '{key}'"
   return worker
 
-def readProgram (s : Frame.Source) (origin : String) : Core.Result Program := do
+def meaning (s : Frame.Source) (origin : String) (flow : List Flow) : Core.Result Program := do
+  (← interpretFamily (enclosing s) origin flow).select s
+
+def readFamily (s : Frame.Source) (origin : String) : Core.Result (List Flow × Family) := do
   let flow ← readFlow s
-  let program ← meaning s origin flow
+  return (flow,← interpretFamily s origin flow)
+
+def selectProgram (s : Frame.Source) (family : Core.Result (List Flow × Family)) : Core.Result Program := do
+  let (flow,family) ← family
+  let program ← family.select s
   if CompleteSites flow program then return program
   throw "the ordered traversals or exits differ from their lexical scope"
 
+def readProgram (s : Frame.Source) (origin : String) : Core.Result Program :=
+  selectProgram s (readFamily (enclosing s) origin)
+
+theorem readProgram_specialize {s : Frame.Source} (plain : s.slice? = none) (types : List Core.Ty) :
+    readProgram (s.specialize []) origin = readProgram (s.specialize types) origin := by
+  have same : enclosing (s.specialize []) = enclosing (s.specialize types) := by
+    simp only [enclosing,Frame.Source.specialize,plain]
+    rfl
+  rw [readProgram,readProgram,same]
+  rfl
+
 theorem readProgram_lexical (run : readProgram s origin = .ok p) :
     ∃ flow, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧ CompleteSites flow p := by
-  unfold readProgram at run
-  obtain ⟨flow, loaded, ran⟩ := Core.Result.bind_ok run
-  obtain ⟨p', plan, done_⟩ := Core.Result.bind_ok ran
+  unfold readProgram selectProgram at run
+  obtain ⟨pair,loaded,ran⟩ := Core.Result.bind_ok run
+  obtain ⟨flow,body,loaded⟩ := Core.Result.bind_ok loaded
+  obtain ⟨family,made,paired⟩ := Core.Result.bind_ok loaded
+  cases paired
+  obtain ⟨p',plan,done_⟩ := Core.Result.bind_ok ran
   split at done_
   · rename_i complete
     cases done_
-    exact ⟨flow, loaded, plan, complete⟩
+    exact ⟨flow,body,by rw [meaning,made]; exact plan,complete⟩
   · contradiction
 
 def script (s : Frame.Source) (input : Core.Checked) (name origin : String) : Core.Result Frame.Script := do

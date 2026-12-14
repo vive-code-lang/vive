@@ -46,7 +46,7 @@ def child (parent : Frame.Source) (decl : Vive.Source.Declaration) (p : Vive.Sou
 private theorem select_iff :
     lifted.select proc parent d = .ok (some result) ↔
       ∃ p sig, d.procedure = some p ∧ declaredProc p.name = .ok sig ∧ parent.resolve sig.name = some proc ∧
-        result = child parent d p sig := by
+        result = (d,p,sig) := by
   unfold lifted.select
   cases d.procedure with
   | none => simp [pure,Except.pure]
@@ -79,19 +79,33 @@ theorem Helper.replay (h : Helper file proc parent worker) (first : parent.enclo
   cases h
   simp [Frame.Source.elaborate,child,first]
 
-theorem lifted_iff : lifted file target parent = .ok (some a) ↔
-    mayLift target parent ∧ Helper file target.name parent a := by
-  simp only [lifted]
+theorem lifted_iff (o : Owner file) :
+    (∃ r, lifted file target o = .ok (some r) ∧ r.source = a) ↔
+      mayLift target o.base.owner ∧ Helper file target.name o.base.owner a := by
+  have read : o.readers.surface.val.get = o.base.owner.elaborate file := by
+    rw [o.readers.surface.property]
+    rfl
+  simp only [lifted,read]
   split
   · rename_i eligible
-    change (do let state ← parent.elaborate file; state.helpers.findSomeM? (lifted.select target.name parent)) = .ok (some a) ↔ _
-    simp only [eligible,true_and,bind_result,← Array.findSomeM?_toList,search,select_iff]
+    simp only [eligible,true_and,bind_result]
     constructor
-    · rintro ⟨state,e,d,order,p,sig,c,read,name,rfl⟩
-      exact .picked e order c read name
+    · rintro ⟨r,⟨_,_,state,made,picked,search_,ans⟩,rfl⟩
+      cases picked with
+      | none => cases ans
+      | some v =>
+        rw [← Array.findSomeM?_toList] at search_
+        obtain ⟨d,order,c⟩ := (search _ _).mp search_
+        obtain ⟨p,sig,callee,signature,named,rfl⟩ := select_iff.mp c
+        cases ans
+        exact .picked made order callee signature named
     · intro h
       cases h with
-      | picked e order c read name => exact ⟨_,e,_,order,_,_,c,read,name,rfl⟩
+      | picked e order c read name =>
+        have found := select_iff.mpr ⟨_,_,c,read,name,rfl⟩
+        have selected := (search _ _).mpr ⟨_,order,found⟩
+        rw [Array.findSomeM?_toList] at selected
+        exact ⟨_,⟨_,rfl,_,e,_,selected,rfl⟩,rfl⟩
   · rename_i no
     simp [no,pure,Except.pure]
 

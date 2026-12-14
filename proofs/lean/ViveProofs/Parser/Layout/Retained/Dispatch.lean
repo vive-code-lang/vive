@@ -21,9 +21,9 @@ def Synthetic (s : Frame.Source) :=
   ∃ b : Slices.Projection, b.original? = none ∧
     s = {signature := default,body := default,slice? := some b,params := b.worker.params}
 
-theorem projection_origin {fetch : Vive.Core.Proc → SourceLookup → Result (Option Frame.Source)}
+theorem projection_origin {fetch : Vive.Core.Proc → SourceLookup → Result (Option Recorded)}
     (ok : withProjection index q fetch = .ok (some s)) :
-    Synthetic s ∨ ∃ proc lookup worker, Requested q.decl.name s proc.name ∧ bare worker = bare s ∧
+    Synthetic s.source ∨ ∃ proc lookup worker, Requested q.decl.name s.source proc.name ∧ bare worker.source = bare s.source ∧
       lookup.origin = q.decl.origin ∧ fetch proc lookup = .ok (some worker) := by
   unfold withProjection at ok
   split at ok

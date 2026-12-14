@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Catalog
 import Vive.Compiler.Correspondence.Iteration.Reader
 import Vive.Compiler.Correspondence.Specialization
 
@@ -13,6 +14,23 @@ open Core Reference
 def read (catalog : Catalog) (named : Selection.Names) (n : String) : Result (Option Frame.Source) := do
   let some i := Selection.instanceOf named n | return none
   return (← catalog i.name).map (·.specialize i.types)
+
+/-- Reuse only the readings at the original site. Command translation
+    still uses the selected types and the bindings of this graph. -/
+def reads (catalog : Catalog) (named : Selection.Names) (name origin : String) (s : Frame.Source)
+    (found : read catalog named name = .ok (some s)) : Reads s origin :=
+  match inst : Selection.instanceOf named name with
+  | none => by simp only [read,inst] at found; cases found
+  | some i =>
+    match hit : catalog.load i.name with
+    | .error _ | .ok none => by simp only [read,inst,Catalog.lookup,hit] at found; cases found
+    | .ok (some r) =>
+      if file : r.origin = origin then
+        have same : r.source.specialize i.types = s := by
+          simp only [read,inst,Catalog.lookup,hit] at found
+          exact Option.some.inj (Except.ok.inj found)
+        same ▸ file ▸ r.specialize i.types
+      else {}
 
 inductive Basis (context : Selection.Context) (graph : Checked) (chosen actual : CheckedProc) :
     Option Frame.Source → CheckedProc → Prop where
@@ -48,7 +66,8 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
       return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.original,
         .ok ⟨0,rfl⟩⟩
     | .ok (some s) =>
-      let t ← Frame.translate s v.context graph actual bindings.get
+      let body := reads catalog named name actual.decl.origin s found
+      let t ← Frame.translate s v.context graph actual bindings.get body.observed
       have h := t.name.trans checkedName
       return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.framed t,Iteration.framed t⟩
   | _,_ => throw s!"missing selected worker '{name}'"

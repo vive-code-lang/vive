@@ -53,53 +53,66 @@ structure AtHeader (snapshot : FramedText) (file : String) (env : Vive.Source.Fr
 def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) :=
   if direct then worker = owner else Helper file proc owner worker
 
-theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environment file captured) proc resolve direct (line,h) = .ok (some authored)) :
+theorem candidate_read (ok :
+    let doc := LogicalSource.prepare schemas environment file captured
+    candidate doc proc resolve direct (LogicalSource.entry doc.toContext (line,h)) = .ok (some authored)) :
     ∃ owner, AtHeader captured file (environment.forBody captured.sites) resolve line h owner ∧
-      Selected file proc.name direct owner authored := by
-  unfold candidate at ok
+      Selected file proc.name direct owner authored.source := by
   dsimp only at ok
-  split at ok
-  · rename_i decl found
-    obtain ⟨sig,read,ok⟩ := bind_ok ok
-    split at ok
-    · cases ok
-    rename_i ordinary
-    simp only [Bool.or_eq_true,beq_iff_eq,not_or] at ordinary
-    obtain ⟨_,_,ok⟩ := bind_ok ok
-    split at ok
-    · rename_i row before matched
-      obtain ⟨indexed,rfl⟩ := scanned_row_iff.mp matched
-      split at ok
-      · cases ok
-      obtain ⟨_,_,ok⟩ := bind_ok ok
-      obtain ⟨scope,readScope,ok⟩ := bind_ok ok
-      obtain ⟨tokens,b,ok⟩ := bind_ok ok
-      obtain ⟨owner,made,ok⟩ := bind_ok ok
-      obtain ⟨arithmetic,prefix_⟩ := preceding_source readScope
-      have k := bound made
-      have origin : row.number = line ∧ CoreSyntax.File.Authored captured.text row := by
-        cases line with
-        | zero => cases indexed
-        | succ n => exact CoreSyntax.File.lookup indexed
-      have span := (CoreSyntax.Logical.indented_iff (origin.2.through h.trailing)).mp rfl
-      have types : headerTypes captured h =
-          sig.params.foldl Vive.Surface.Frame.TypeNames.erase captured.names.types := by
-        simp [headerTypes,found,read,Option.bind,Except.toOption]
-      have at_ : AtHeader captured file (environment.forBody captured.sites) resolve line h owner :=
-        ⟨by simpa using ordinary,k.decl,k.enclosing,k.slice,k.resolve,
-          k.environment, k.expansion,k.defaults,by rw [types]; exact k.types,
-          k.imports.trans (preceding_imports readScope),
-          by
-            rw [k.body]
-            exact ⟨row,indexed,origin.1,span,(body_iff h).mp b⟩,
-          by rw [k.body,arithmetic,prefix_],
-          ⟨decl,sig,found,read,k.params,k.signature⟩⟩
-      cases direct
-      · exact ⟨owner,at_,(lifted_iff.mp ok).2⟩
-      · cases ok
-        exact ⟨_,at_,rfl⟩
-    · cases ok
-  · cases ok
+  unfold candidate at ok
+  obtain ⟨body,loaded,ok⟩ := bind_ok ok
+  cases body with
+  | none => cases ok
+  | some body =>
+    change LogicalSource.headerBody (LogicalSource.prepare _ _ _ _).toContext (line,h) = .ok (some body) at loaded
+    unfold LogicalSource.headerBody at loaded
+    dsimp only at loaded
+    split at loaded
+    · rename_i decl found
+      obtain ⟨sig,read,loaded⟩ := bind_ok loaded
+      split at loaded
+      · cases loaded
+      rename_i ordinary
+      simp only [Bool.or_eq_true,beq_iff_eq,not_or] at ordinary
+      obtain ⟨_,_,loaded⟩ := bind_ok loaded
+      split at loaded
+      · rename_i row before matched
+        obtain ⟨indexed,rfl⟩ := scanned_row_iff.mp matched
+        cases loaded
+        dsimp only at ok
+        split at ok
+        · cases ok
+        obtain ⟨_,_,ok⟩ := bind_ok ok
+        obtain ⟨d,parsed,ok⟩ := bind_ok ok
+        obtain ⟨o,linked,ok⟩ := bind_ok ok
+        obtain ⟨scope,readScope,parsed⟩ := bind_ok parsed
+        obtain ⟨tokens,b,parsed⟩ := bind_ok parsed
+        obtain ⟨arithmetic,prefix_⟩ := preceding_source readScope
+        have k := definition_bound rfl rfl parsed linked
+        let owner := o.base.owner
+        have origin : row.number = line ∧ CoreSyntax.File.Authored captured.text row := by
+          cases line with
+          | zero => cases indexed
+          | succ n => exact CoreSyntax.File.lookup indexed
+        have span := (CoreSyntax.Logical.indented_iff (origin.2.through h.trailing)).mp rfl
+        have types : headerTypes captured h =
+            sig.params.foldl Vive.Surface.Frame.TypeNames.erase captured.names.types := by
+          simp [headerTypes,found,read,Option.bind,Except.toOption]
+        have at_ : AtHeader captured file (environment.forBody captured.sites) resolve line h owner :=
+          ⟨by simpa using ordinary,k.decl,k.enclosing,k.slice,k.resolve,
+            k.environment, k.expansion,k.defaults,by rw [types]; exact k.types,
+            k.imports.trans (preceding_imports readScope),
+            by
+              rw [k.body]
+              exact ⟨row,indexed,origin.1,span,(body_iff h).mp b⟩,
+            by rw [k.body,arithmetic,prefix_],
+            ⟨decl,sig,found,read,k.params,k.signature⟩⟩
+        cases direct
+        · exact ⟨owner,at_,((lifted_iff o).mp ⟨_,ok,rfl⟩).2⟩
+        · cases ok
+          exact ⟨_,at_,rfl⟩
+      · cases loaded
+    · cases loaded
 
 /-- A direct worker is named by the retained declaration. A lifted
     worker is named by a helper in its parent's elaboration. -/
@@ -161,35 +174,39 @@ theorem Captured.tokens (h : Captured snapshot file proc env resolve s) :
     (congrArg (·.defaults) route.context).trans h.defaults,(congrArg (·.imports) route.context).trans h.imports⟩
 
 theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environment file snapshot) proc resolve = .ok (some authored)) :
-    Captured snapshot file proc.name (environment.forBody snapshot.sites) resolve authored := by
+    Captured snapshot file proc.name (environment.forBody snapshot.sites) resolve authored.source := by
+  let doc := LogicalSource.prepare schemas environment file snapshot
+  have source (item : LogicalSource.Entry file) (mem : item ∈ doc.headers) :
+      ∃ i h, snapshot.headers[i]? = some h ∧ item = LogicalSource.entry doc.toContext (i,h) := by
+    obtain ⟨⟨i,h⟩,inTable,rfl⟩ := List.mem_map.mp mem
+    exact ⟨i,h,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp inTable,rfl⟩
   unfold LogicalSource.find at ok
   dsimp only at ok
   split at ok
   · rename_i item found
-    rcases item with ⟨i,h⟩
-    obtain ⟨owner,site,own⟩ := candidate_read ok
-    have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp (List.mem_of_find?_eq_some found)
+    obtain ⟨i,h,mem,rfl⟩ := source item (List.mem_of_find?_eq_some found)
+    obtain ⟨parent,site,own⟩ := candidate_read ok
     have hit := List.find?_some found
-    have same : authored = owner := own
-    subst authored
+    have same : authored.source = parent := own
+    rw [same]
     obtain ⟨d,_,decl,_⟩ := site.signature
-    have picked : Route file proc.name owner owner := by
+    have picked : Route file proc.name parent parent := by
       refine .direct (site.declaration ▸ decl) ?_
       rw [site.names]
-      simpa [targets,decl] using hit
-    exact ⟨i,h,owner,mem,site,picked.bare site.unprojected⟩
-  · have found : ∃ i h, snapshot.headers[i]? = some h ∧
-        candidate (LogicalSource.prepare schemas environment file snapshot) proc resolve false (i,h) = .ok (some authored) := by
+      simpa [targets,LogicalSource.entry,decl] using hit
+    exact ⟨i,h,parent,mem,site,picked.bare site.unprojected⟩
+  · have found : ∃ item ∈ doc.headers, candidate doc proc resolve false item = .ok (some authored) := by
       split at ok
       · rename_i helper hit
         cases ok
-        obtain ⟨h,mem,read⟩ := Option.map_eq_some.mp hit
-        exact ⟨_,h,mem,read⟩
-      · obtain ⟨⟨i,h⟩,first,read⟩ := (search _ _).mp ok
-        exact ⟨i,h,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp first.member,read⟩
-    obtain ⟨i,h,mem,read⟩ := found
+        obtain ⟨item,mem,read⟩ := Option.map_eq_some.mp hit
+        exact ⟨item,List.mem_of_find?_eq_some mem,read⟩
+      · obtain ⟨item,first,read⟩ := (search _ _).mp ok
+        exact ⟨item,first.member,read⟩
+    obtain ⟨item,mem,read⟩ := found
+    obtain ⟨i,h,stored,rfl⟩ := source item mem
     obtain ⟨owner,site,helper⟩ := candidate_read read
-    have route : Route file proc.name owner authored := .helper helper
-    exact ⟨i,h,owner,mem,site,route.bare site.unprojected⟩
+    have route : Route file proc.name owner authored.source := .helper helper
+    exact ⟨i,h,owner,stored,site,route.bare site.unprojected⟩
 
 end ViveProofs.Parser.Layout.Retained

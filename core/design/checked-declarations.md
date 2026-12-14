@@ -1046,6 +1046,14 @@ whether the call spells `product<f32>(x, y)?` or infers the precision
 from the operands. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
+An ordinary frame and its lexical functions share one reading of their
+enclosing body per interpreter. The [source catalog](../Vive/Compiler/Correspondence/Catalog.lean)
+keeps the Surface observations and the independent symbolic program separate.
+A Lean proof ties each delayed result to its reader at the defining file.
+Group layouts can depend on linked names, and projected child windows can
+depend on the selected type arguments. Each graph still checks the commands
+of each selected worker with its own types and bindings.
+
 In [`next_step`](../tests/integration/integers/kernels.vive),
 `guard step != 0` accepts a negative `i16`. `sourceFramed` checks the
 signed comparison with zero and the refusal when they are equal.

@@ -69,10 +69,13 @@ structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (
   contract : Contract s q
 
 def translate (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
-    (bindings : Bindings ctx.linked graph := {}) : Result (Translation s ctx graph q) := do
+    (bindings : Bindings ctx.linked graph := {})
+    (observed : {t : Thunk (Result Surface.Frame.ObservedBody) // t.get = readBody s q.decl.origin} :=
+      ⟨Thunk.mk fun _ => readBody s q.decl.origin,rfl⟩) : Result (Translation s ctx graph q) := do
   let frame ← contract s q
-  let body := (← certifyCommands ctx graph q (readScript s ctx.linked q.decl.name q.decl.origin bindings.scope) bindings).body
-  return ⟨by rwa [bindings.unique] at body,frame⟩
+  let body := (← certifyCommands ctx graph q
+    (observedScript s ctx.linked q.decl.name q.decl.origin bindings.scope observed.val.get) bindings).body
+  return ⟨by rwa [observed.property,bindings.unique] at body,frame⟩
 
 def simple (input graph : Checked) (named : Selection.Names) : Selection.Context :=
   ⟨Selection.standalone input,input,named,graph.byteData,⟨"",[],default⟩⟩

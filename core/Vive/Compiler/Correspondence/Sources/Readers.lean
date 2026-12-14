@@ -101,13 +101,13 @@ def SourceLookup.resolve (lookup : SourceLookup) (names : Definitions)
     | .projected _ worker => worker.resolve key
 
 def withProjection (index : Slices.Index) (q : CheckedProc)
-    (read : Proc → SourceLookup → Result (Option Frame.Source)) : Result (Option Frame.Source) := do
+    (read : Proc → SourceLookup → Result (Option Recorded)) : Result (Option Recorded) := do
   let some b := index[q.decl.name]? | read q.decl (.member (.of q.decl))
   let some orig := b.original? | return some {
-    signature := default,body := default,slice? := some b,params := b.worker.params}
+    origin := q.decl.origin,source := {signature := default,body := default,slice? := some b,params := b.worker.params}}
   let raw ← b.source.scope.resolve orig.origin orig.name
   return (← read {orig with name := raw.name} (.projected q.decl.origin b)).map fun s =>
-    {s with slice? := some b}
+    {origin := q.decl.origin,source := {s.source with slice? := some b}}
 
 /-- The first occurrence of a path owns its text, as in the file loader. -/
 def indexDocuments (inputs : List (String × α)) (prepare : String → α → β) : Std.HashMap String (Thunk β) :=

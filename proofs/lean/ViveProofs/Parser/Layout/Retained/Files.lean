@@ -32,7 +32,7 @@ theorem file_layouts {imports : Vive.Source.FrameInterface} {p : Vive.Source.Fra
     (h : LogicalSource.find (LogicalSource.prepare schemas (p.localScope imports) file snap)
       target resolve = .ok (some worker)) :
     let forward := Vive.Source.bodyContext (some file) imports p
-    worker.environment.shapes = forward.shapes ∧ worker.environment.tables = forward.tables := by
+    worker.source.environment.shapes = forward.shapes ∧ worker.source.environment.tables = forward.tables := by
   obtain ⟨_,_,_,_,at_,route⟩ := lookup h
   have env := (congrArg (·.environment) route.context).trans at_.environment
   exact ⟨congrArg (·.shapes) env,congrArg (·.tables) env⟩
@@ -41,7 +41,7 @@ def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
   .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {})
 
 theorem payload (h : LogicalSource.find (LogicalSource.prepare schemas env file snap) target resolve = .ok (some worker))
-    (same : bare worker = bare s) : s.environment = env.forBody snap.sites ∧ FromText snap file target.name s :=
+    (same : bare worker.source = bare s) : s.environment = env.forBody snap.sites ∧ FromText snap file target.name s :=
   (lookup h).atWorker same
 
 def fileContext (files : Vive.Source.Files) (file : String) :=
@@ -64,7 +64,7 @@ theorem document_source {prepare : String → α → β} (found : (indexDocument
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some s)) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s) := by
   unfold fileCatalog FileSource.catalog at ok
-  obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
+  obtain ⟨q,member,rfl,r,cell,rfl⟩ := catalog_retained ok
   dsimp only at cell
   obtain ⟨provider,_,cell⟩ := bind_ok cell
   split at cell

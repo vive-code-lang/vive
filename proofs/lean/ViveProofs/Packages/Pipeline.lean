@@ -63,7 +63,7 @@ private theorem retained_origin {sources : List Package.Admitted} {p : Checked} 
     (retained : packageCatalog sources p units n = .ok (some authored)) :
     ∃ a ∈ sources, ∃ m ∈ a.product.image.members, m.signature.name = n := by
   unfold packageCatalog at retained
-  obtain ⟨q, _, name, body⟩ := catalog_origin retained
+  obtain ⟨q, _, name, _, body, _⟩ := catalog_retained retained
   dsimp only at body
   split at body
   · rename_i hit

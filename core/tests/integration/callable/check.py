@@ -32,6 +32,28 @@ def closures(work):
     reject(work, source.replace("ref.word(result,current)", "unpack task id\n  ref.word(result,current)"),
            "live read span or reference")
 
+    # Each file defines the same lexical names. Two roots share one instance.
+    for module, op in [("rise", "+%"), ("fall", "-%")]:
+        (work / f"{module}.vive").write_text(f"""pub fn step<T:integer>(val x y:T):T
+  task := fn => x {op} y
+  return task()?
+""")
+    client = work / "steps.vive"
+    client.write_text("""import rise
+import fall
+pub fn wide(n:word):word
+  x := rise.step(n,1)?
+  y := rise.step(u8(4),u8(2))?
+  return x +% word(y)
+pub fn narrow(n:u8):u8
+  x := rise.step(n,u8(1))?
+  return fall.step(x,u8(2))?
+""")
+    rows = json.loads(subprocess.check_output([BIN / "vive", "coverage", client, "--entries"]))["exports"]
+    proofs = {r["sourceName"]: r["proofs"]["sourceFramed"] for r in rows}
+    for name in ("wide", "narrow"):
+        assert proofs[name]["status"] == "proved", proofs[name]
+
 
 def implementations(work):
     promises = HERE / "promises.vive"

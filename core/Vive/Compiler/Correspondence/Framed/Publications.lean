@@ -145,10 +145,13 @@ theorem Properties.singleton {b : Body src ctx g q} (proof : b.Properties) (plan
   exact ⟨result,found,Option.some.inj ((proof.names_at plan mem found).symm.trans one)⟩
 
 def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc)
-    (bindings : Frame.Bindings ctx.linked g := {}) : Result {b : Body src ctx g q // b.Properties} := do
-  match read : readProgram src q.decl.origin with
+    (bindings : Frame.Bindings ctx.linked g := {})
+    (framed : {t : Thunk (Result Program) // t.get = readProgram src q.decl.origin} :=
+      ⟨Thunk.mk fun _ => readProgram src q.decl.origin,rfl⟩) : Result {b : Body src ctx g q // b.Properties} := do
+  match forced : framed.val.get with
   | .error e => throw e
   | .ok plan =>
+    have read := framed.property.symm.trans forced
     let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
     let ⟨body,positions,checks⟩ : Frame.CheckedCommands (script src ctx.linked q.decl.name q.decl.origin) ctx g q := by
       rw [script_eq read]

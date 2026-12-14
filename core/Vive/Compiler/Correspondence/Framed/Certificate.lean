@@ -38,7 +38,14 @@ private def worker (m : Whole.Member catalog v) (bindings : Thunk (Frame.Binding
   | none => return ⟨⟨m,m.proc,.original h⟩,rfl⟩
   | some s =>
     let q := m.actual
-    let b ← (Body.certify s v.context graph q bindings.get).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
+    have original : m.authored = some s := by
+      cases a : m.authored <;> simp only [a,retained] at h
+      · contradiction
+      · split at h
+        · contradiction
+        · exact h
+    let body := Whole.reads catalog named m.proc.decl.name q.decl.origin s (m.source.trans (congrArg Except.ok original))
+    let b ← (Body.certify s v.context graph q bindings.get body.framed).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
     return ⟨⟨m,b.val.proc,.authored h b.val b.property⟩,rfl⟩
 
 theorem Reading.name {m : Whole.Member catalog v} (r : Reading m q) : q.decl.name = m.proc.decl.name := by

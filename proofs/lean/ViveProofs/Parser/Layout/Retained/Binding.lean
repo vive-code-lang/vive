@@ -45,4 +45,25 @@ theorem bound (h : bindLayouts schemas file worker source = .ok parent) : Bound 
   · cases h
     exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ => rfl⟩
 
+theorem definition_bound {source : Frame.Source} (first : source.enclosing = none) (plain : source.slice? = none)
+    (built : LogicalSource.definition doc source = .ok d)
+    (linked : d.link doc target resolve = .ok o) : Bound {source with resolve} o.base.owner := by
+  unfold LogicalSource.definition at built
+  split at built
+  · cases built
+    unfold LogicalSource.Definition.link at linked
+    obtain ⟨base,made,linked⟩ := bind_ok linked
+    cases linked
+    have k := bound made
+    exact ⟨k.body,k.decl,first.symm,k.resolve,k.expansion,k.params,k.environment,
+      k.defaults,k.types,k.imports,plain.symm,k.signature⟩
+  · obtain ⟨_,_,built⟩ := bind_ok built
+    obtain ⟨base,made,built⟩ := bind_ok built
+    obtain ⟨_,_,built⟩ := bind_ok built
+    cases built
+    cases linked
+    have k := bound made
+    exact ⟨k.body,k.decl,first.symm,rfl,k.expansion,k.params,k.environment,
+      k.defaults,k.types,k.imports,plain.symm,k.signature⟩
+
 end ViveProofs.Parser.Layout.Retained

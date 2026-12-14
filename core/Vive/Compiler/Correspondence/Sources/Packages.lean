@@ -15,7 +15,7 @@ structure PackageSources where
   documents : Std.HashMap String (Thunk LogicalSource.Document)
 
 def packageSource (names : Definitions) (unit : PackageSources)
-    (target : Proc) (lookup : SourceLookup) : Result (Option Frame.Source) := do
+    (target : Proc) (lookup : SourceLookup) : Result (Option Recorded) := do
   let some doc := unit.documents[lookup.origin]? | return none
   let doc := doc.get
   let lookup := match lookup with

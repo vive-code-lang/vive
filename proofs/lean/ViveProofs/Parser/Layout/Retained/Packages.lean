@@ -16,7 +16,7 @@ def PackageBody (a : Admitted) (file proc : String) (s : Frame.Source) :=
 
 private theorem package_read {lookup : SourceLookup}
     (ok : packageSource names (PackageSources.of schemas a) proc lookup = .ok (some worker))
-    (same : bare worker = bare s) : PackageBody a lookup.origin proc.name s := by
+    (same : bare worker.source = bare s) : PackageBody a lookup.origin proc.name s := by
   unfold packageSource at ok
   dsimp only at ok
   split at ok
@@ -35,7 +35,7 @@ theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (som
     ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ a, publisher sources n = some a ∧
       (Synthetic s ∨ ∃ proc, Requested n s proc ∧ PackageBody a q.decl.origin proc s) := by
   unfold packageCatalog at ok
-  obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
+  obtain ⟨q,member,rfl,r,cell,rfl⟩ := catalog_retained ok
   dsimp only at cell
   split at cell
   · rename_i unit published
