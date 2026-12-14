@@ -24,7 +24,7 @@ def target():
     if sys.platform == "darwin" and arch == "arm64":
         return "macosx_15_0_arm64", ["-mmacosx-version-min=15.0"], ["-Wl,-dead_strip,-S,-x"]
     if sys.platform == "linux" and arch in ("x86_64", "aarch64"):
-        return "linux_" + arch, [], ["-Wl,--gc-sections,--icf=safe,-s"]
+        return "linux_" + arch, [], ["-Wl,--gc-sections,--icf=safe,-s", "-T", str(HERE / "compiler.ld")]
     raise RuntimeError(f"unsupported Vive wheel host: {sys.platform}/{arch}")
 
 
