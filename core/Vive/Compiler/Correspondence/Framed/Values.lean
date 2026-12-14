@@ -109,6 +109,22 @@ private def complement (e : Expr) (t : Token) (input : Term) : Term :=
     else calculate xor a ones dst (expected := expected)
   {value with hint? := some fun _ => input.toInput.numberType}
 
+private def negative (e : Expr) (t : Token) (input : Term) : Term :=
+  let value := contextualScalar e fun expected dst => do
+    if let some n := Surface.Frame.decimalAtom? e then
+      let ty := (← dst.mapM floatPlace?).join
+      if n.isDecimal || ty.isSome then return ← decimal n.toSite e dst
+    if let some n := Surface.Frame.negatedInteger? e then
+      let context := (← dst.mapM typeOf).join <|> expected
+      if let some ty ← liftM ((← read).source.environment.shapes.negativeType? n context) then
+        let out ← if let some out := dst then pure out else temporary ty
+        return ← put t.toSite (some out) ("-" ++ toString n)
+    let v ← input.toInput.number input.toInput dst
+    minus t v dst expected
+  {value with hint? := some fun _ => do
+    if Surface.Frame.negativeAtom e then return "i64"
+    return Surface.Frame.arithmeticType (← numberHint (input.toInput.typeHint true))}
+
 private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term :=
   if t.text == Surface.Frame.Logical.Updates.checkedField then
     scalar e fun dst => do
@@ -135,21 +151,11 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     zero site.toSite shape dst
   else if t.text == "!" then negation e input
   else if t.text == "~" then complement e t input
-  else contextualScalar e fun expected dst => do
+  else if t.text == "-" then negative e t input
+  else contextualScalar e fun _ dst => do
     match t.text with
     | "&" => input.borrow t.toSite dst
     | "move" => move t.toSite input.term dst
-    | "-" =>
-      if let some n := Surface.Frame.decimalAtom? e then
-        let ty := (← dst.mapM floatPlace?).join
-        if n.isDecimal || ty.isSome then return ← decimal n.toSite e dst
-      if let some n := Surface.Frame.negatedInteger? e then
-        let context := (← dst.mapM typeOf).join <|> expected
-        if let some ty ← liftM ((← read).source.environment.shapes.negativeType? n context) then
-          let out ← if let some out := dst then pure out else temporary ty
-          return ← put t.toSite (some out) ("-" ++ toString n)
-      let v ← input.toInput.number input.toInput dst
-      minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
 
 private def named (n : Token) : Term :=

@@ -461,6 +461,16 @@ pub fn caller(k p:bool, index:word):word
             assert not fn(order, True, 1, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
         self.check_framed("sourceOwnership", "selectedExecution")
 
+    def test_negated_generic_result_keeps_its_width(self):
+        fn = self.export("""fn id<T>(x:T):T => x
+pub fn caller(n:i8):word
+  v := -id(n)?
+  return v.bits
+""", [c.c_int8])
+        assert observe(fn, -3)[0] == 3
+        assert not fn(-128, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        self.check_framed("selectedExecution")
+
     def test_selected_loan_infers_the_named_constructor_field(self):
         fn = self.export("""record Item<T> mark:T data:owner
 fn field<T>(row:&Item<T>):&owner@row => &row.data

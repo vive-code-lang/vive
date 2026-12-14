@@ -818,6 +818,10 @@ The [examples](../tests/integration/source_forms/logical_calls/native_values.py)
 read a field after editing its record in the test and skip a division in
 the unchosen arm.
 
+With the [generic identity function](../tests/integration/source_forms/logical_calls/scalars.py)
+`fn id<T>(x:T):T => x` and `n:i8`, `sourceFramed` reads `-id(n)?` as
+signed 8-bit negation and follows its overflow exit.
+
 When a choice returns a loan, `sourceFramed` [infers the lender’s type](../Vive/Compiler/Correspondence/Framed/Values.lean)
 from the supplied values. In the [record example](../tests/integration/source_forms/logical_calls/scalars.py),
 `Item(mark:true,data:owner.from(7)?)` and `Item(false,owner.from(n)?)`
