@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Libraries.Report
-import Vive.Core.Instantiation.Names
 import Vive.Core.Reference.Library.WordMap.Methods
 import Vive.Core.Reference.Library.WordSet.Methods
 
@@ -42,24 +41,8 @@ private def caller (name : String) (q : CheckedProc) (method : Adapter.Raw.Contr
       WordSet.Init.spec WordSet.Init.paths
   | _,_ => method
 
-/-- The first callee selects a candidate. Its contract must certify
-    the selected caller, including its own exits and fuel. -/
-def wordHash? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : Option Value := do
-  let symbol ← proc.code.findSome? fun
-    | .step (.call name ..) .. => some name
-    | _ => none
-  let worker ← (p.procedure symbol).toOption
-  let instance_ ← InstanceNames.instanceOf named symbol
-  let name := worker.decl.sourceName
-  let some method := WordMap.Methods.get name instance_.types <|> WordSet.Methods.get name instance_.types | none
-  let proof ← (caller name proc method).read? p proc
-  let text := method.meaning
-  let claim := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes"]
-    [text.success,text.refusal,text.frame]
-    [text.input,"Arbitrary allocation policy and memory. Output slots are initially vacant"]
-  let cost := proof.cost
-  let sized := if cost.rate == 0 then counted claim [("maxReferenceInstructions",encode cost.fixed)]
-    else withField claim "referenceInstructionBound" (encode s!"{cost.fixed} + {cost.rate} × ({text.unit})")
-  return anchor name instance_.types (withField sized "model" (encode text.model))
+def wordHash? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option Value := do
+  let some method := WordMap.Methods.get name types <|> WordSet.Methods.get name types | none
+  return anchor name types (← method? p proc (caller name proc method))
 
 end Vive.Compiler.Coverage.Libraries

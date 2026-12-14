@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Claims
 import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Instantiation.Names
+import Vive.Core.Reference.Library.Adapter.Contract
 
 namespace Vive.Compiler.Coverage.Libraries
-open ProofReport
+open Core ProofReport
 open JsonOutput (Value encode)
 
 def operation (rule name : String) (result : Value) :=
@@ -11,5 +13,28 @@ def operation (rule name : String) (result : Value) :=
 
 def report (rule name : String) (steps : Nat) (theorems claims assumptions : List String) :=
   operation rule name (counted (proved theorems claims assumptions) [("maxReferenceInstructions",encode steps)])
+
+/-- The first callee selects a candidate. Its contract must certify
+    the selected caller, including its own exits and fuel. -/
+def firstCall? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows)
+    (select : String → List Ty → Option Value) : Option Value := do
+  let symbol ← proc.code.findSome? fun
+    | .step (.call name ..) .. => some name
+    | _ => none
+  let worker ← (p.procedure symbol).toOption
+  let instance_ ← InstanceNames.instanceOf named symbol
+  select worker.decl.sourceName instance_.types
+
+/-- Report only a proof of the selected procedure's whole contract. -/
+def method? (p : Checked) (proc : CheckedProc) (method : Reference.Library.Adapter.Raw.Contract) : Option Value := do
+  let proof ← method.read? p proc
+  let text := method.meaning
+  let claim := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes"]
+    [text.success,text.refusal,text.frame]
+    [text.input,"Arbitrary allocation policy and memory. Output slots are initially vacant"]
+  let cost := proof.cost
+  let sized := if cost.rate == 0 then counted claim [("maxReferenceInstructions",encode cost.fixed)]
+    else withField claim "referenceInstructionBound" (encode s!"{cost.fixed} + {cost.rate} × ({text.unit})")
+  return withField sized "model" (encode text.model)
 
 end Vive.Compiler.Coverage.Libraries

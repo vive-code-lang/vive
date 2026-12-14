@@ -6,6 +6,7 @@ import ViveProofs.Libraries.Authored.Certificate
 import ViveProofs.Libraries.Authored.Catalog.Hash
 
 open ViveProofs.Libraries.Authored
+open Vive.Compiler.Coverage.Libraries (firstCall? wordHash?)
 
 run_cmd
   for file in ["owned_map_storage","owned_map_core","owned_hash_set"] do
@@ -24,6 +25,6 @@ run_cmd
         unless (assess Catalog.hash ans).verified do throwError "cannot certify {profile} worker {name}"
         let s ← IO.ofExcept ans.2
         let caller ← IO.ofExcept (s.graph.procedure (ans.1.physical s.scope.program))
-        unless (Vive.Compiler.Coverage.Libraries.wordHash? s.graph caller s.names).isSome do
+        unless (firstCall? s.graph caller s.names (wordHash? s.graph caller)).isSome do
           throwError "cannot certify {profile} caller of {name}"
       IO.println s!"{file}: {methods.length} {profile} contracts and their callers"

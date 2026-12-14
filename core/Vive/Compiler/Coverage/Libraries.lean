@@ -90,7 +90,7 @@ def librarySemantics (p : Checked) (proc : CheckedProc) (named : InstanceNames.R
   | some Ty.span => search p proc <|> Libraries.words? p proc
   | some Ty.mutbytes => byteEdit p proc <|> Libraries.endian? p proc
   | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc
-  | _ => Libraries.wordHash? p proc named <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|>
-    Libraries.order? p proc
+  | _ => Libraries.firstCall? p proc named (Libraries.wordHash? p proc) <|>
+    Libraries.vector? p proc <|> Libraries.deque? p proc <|> Libraries.order? p proc
 
 end Vive.Compiler.Coverage
