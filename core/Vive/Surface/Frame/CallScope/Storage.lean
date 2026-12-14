@@ -125,7 +125,7 @@ def hostStorage? (s : Callables) (ty : Surface.Ty) :=
 
 def zeroFactory (calls : Callables) (ty : String) : String :=
   let name := Source.Targets.name ty
-  calls.emptyOwners[name]! ++ ty.drop name.length
+  Source.Targets.withName ty name calls.emptyOwners[name]!
 
 /-- Resolve aliases through the same nominal inventory used by method lookup. -/
 def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option String) := do

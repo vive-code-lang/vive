@@ -251,8 +251,9 @@ def memberTarget? (s : Callables) (name : String) : Option String :=
 def resolveTarget (s : Callables) (qualifier spelling : String) : String × Option String := Id.run do
   let name := s.nominals.call spelling
   if let some target := s.memberTarget? name then return (target,none)
+  if qualifier.isEmpty then return (name,none)
   let stem := Source.Targets.name name
-  if qualifier.isEmpty || stem.startsWith qualifier || Core.primitiveConversion name then return (name,none)
+  if stem.startsWith qualifier || Core.primitiveConversion name then return (name,none)
   let qualified := qualifier ++ stem
   if s.lexical qualified then return (qualifier ++ name,none)
   return (name,some qualified)
@@ -265,8 +266,7 @@ def definitionProcedure? (s : Callables) (qualifier name : String) (owner : Modu
   let member := (s.memberTarget? member).getD member
   let shadowed := localWorker && owner.inputs?.isSome && !Identifier.privateName name
   if !shadowed && s.issued member owner then some member else
-    let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
-    (scope.procedures[name]? <|> member?).map Source.Targets.bound
+    (scope.procedures[name]? <|> (interfaceTarget? scope.protocols name).bind (scope.procedures[·]?)).map Source.Targets.bound
 
 @[inline] private def parameterTarget? (s : Callables) (site : Site) (name : String) : Option String := do
   let resolve ← s.parameterScope?
@@ -294,7 +294,7 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
       if (t.role matches .qualified ..) && name != stem then return some t.text
       if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
       else pure name
-  return some (s.nominals.call (target ++ t.text.drop stem.length))
+  return some (s.nominals.call (Source.Targets.withName t.text stem target))
 
 def protocolMember? (scope? : Option Source.FileExports) (protocol member : String) :=
   let n := protocol ++ "_" ++ member

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Policy.Binding.Relation
 import ViveProofs.CoreSyntax.Call.Invocation
+import ViveProofs.CoreSyntax.Linked.Sites
 import ViveProofs.Diagnostics.Captured.Targets
 import Vive.Core.Check.Dispatch
 
@@ -39,8 +40,8 @@ private theorem text (key : String) (shape : ln.content = .text ("call" :: name 
 
 private theorem structured (shape : ln.content = .invoke c) :
     (retargetWorker key ln).content = .invoke {c with target := target key c.target} := by
-  simp only [retargetWorker,shape]
-  rfl
+  simp [retargetWorker,shape,Vive.Source.Targets.mapInstruction,Vive.Source.Targets.mapName,
+    Linked.TargetPositions.spelling,Id.run,target]
 
 theorem Rekey.direct (r : Rekey a b) (plain : Direct a) : Direct b := by
   cases r with

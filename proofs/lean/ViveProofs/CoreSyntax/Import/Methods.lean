@@ -5,6 +5,7 @@ import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Interface
 import ViveProofs.CoreSyntax.Layouts.Order
+import ViveProofs.CoreSyntax.Linked.Sites
 
 /-! An explicit method selection does not depend on the receiver's
     inherent methods or on additional implementations. -/
@@ -142,7 +143,7 @@ def application (types : TypeNames) (spelling target : String) :=
 
 theorem selected {s : Callables} (hit : s.selectedMethod? (s.scopeAt? site) (name spelling) = some target) :
     s.methodTarget? site ty spelling = some (application s.nominals spelling target) := by
-  simp only [Callables.methodTarget?,hit]
+  simp only [Callables.methodTarget?,hit,application,Linked.TargetPositions.spelling]
   rfl
 
 theorem caller {s : Callables} (local_ : s.scopeAt? site = none)

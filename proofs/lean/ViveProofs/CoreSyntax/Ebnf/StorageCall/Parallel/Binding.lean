@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Read
 import ViveProofs.CoreSyntax.Dispatch.Binding
+import ViveProofs.CoreSyntax.Linked.Sites
 import Vive.Compiler.Correspondence.Link.Frame
 
 /-! A worker's capture arrives as a structured invocation at
@@ -86,7 +87,8 @@ theorem retarget (src : (site : Line).content = .invoke call) (target : String) 
     row.content.call? = .ok (some {call with target:=full}) ∧ row.resolvedCall = site.resolvedCall ∧ row.grantCut = site.grantCut ∧
       row.issuers = #[] := by
   dsimp only
-  simp [Vive.Core.Check.retargetWorker,src,Vive.Source.Targets.mapInstruction,Id.run,Vive.Source.Instruction.call?,pure,Except.pure]
+  simp [Vive.Core.Check.retargetWorker,src,Vive.Source.Targets.mapInstruction,Vive.Source.Targets.mapName,
+    Linked.TargetPositions.spelling,Id.run,Vive.Source.Instruction.call?,pure,Except.pure]
 
 def forwarding (target : String) (callee : Proc) : Invocation :=
   ⟨target,⟨some (callee.args.map (·.name)),[]⟩,.branch "ok" "err"⟩

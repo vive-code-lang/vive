@@ -19,10 +19,10 @@ def qualifiedApplication (target : String) : Except String (String × List Strin
     qualifier. Keep any package name and type arguments intact. -/
 @[inline] def qualifiedMember? (target : String) : Option (String × String × String) := do
   guard (target.contains '.')
-  let stem := Text.before target '<'
-  let member := (stem.toSubstring.takeRightWhile (· != '.')).toString
-  guard (member != stem && !member.isEmpty)
-  return (stem.dropRight (member.length + 1),member,target.drop stem.length)
+  let stem : Substring := ⟨target,0,⟨Text.scan target (· != '<')⟩⟩
+  let member := stem.takeRightWhile (· != '.')
+  guard (member.startPos != 0 && !member.isEmpty)
+  return (target.extract 0 ⟨member.startPos.byteIdx-1⟩,member.toString,target.extract stem.stopPos target.endPos)
 
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
   if (Core.decimalInt? ty).isSome then return ty

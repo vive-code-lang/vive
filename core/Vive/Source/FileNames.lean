@@ -66,7 +66,7 @@ private def bindTarget (calls : Surface.Frame.Callables) (site : Line) (resolve 
     (target : String) : Except String String := do
   let n := Targets.name target
   if n == "..0" then return ← initializer calls site target
-  return (← resolve n) ++ target.drop n.length
+  return Targets.withName target n (← resolve n)
 
 def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String → Except String String) :
     Except String Line := do
@@ -151,7 +151,7 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
     let n := Targets.name p.name
     let target := names.declarationSymbol n
     if n == target then return {d with body}
-    return {d.renameProcedure (target ++ p.name.drop n.length) with body, sourceName? := some (d.sourceName?.getD n)}
+    return {d.renameProcedure (Targets.withName p.name n target) with body, sourceName? := some (d.sourceName?.getD n)}
   return {d with header := ← rename d.header,body}
 
 def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables := {}) : Except String Module := do

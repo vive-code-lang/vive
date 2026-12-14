@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Inputs
 import Vive.Source.FileNames
+import ViveProofs.Text.Prefix
+import ViveProofs.Text.Trim
 
 /-! Sparse lexical call origins preserve the ordered source rows. -/
 namespace ViveProofs.CoreSyntax.Linked
@@ -124,6 +126,32 @@ end ViveProofs.CoreSyntax.Linked.GrantRows
 namespace ViveProofs.CoreSyntax.Linked.TargetPositions
 open Vive.Source
 
+open Text in
+private theorem prefix_ {word key : String} (src : word.data = key.data ++ rest) (next : String) :
+    Targets.withName word key next = next ++ word.drop key.length := by
+  have tail : word.drop key.length = String.mk rest := by
+    apply String.ext
+    simp [drop_eq,src,String.length]
+  have suffix : Suffix word (width key.toList) (rest ++ []) :=
+    ⟨key.data,by rw [List.append_nil,←src],rfl⟩
+  have stop : word.endPos = ⟨width key.toList + width rest⟩ := by
+    apply String.Pos.ext
+    simpa [String.endPos] using suffix.size
+  have start : key.endPos = ⟨width key.toList⟩ := rfl
+  unfold Targets.withName
+  rw [tail,stop,start,suffix.extract]
+  by_cases empty : rest = []
+  · subst rest; simp
+  · have identity : key ++ String.mk rest = word := String.ext src.symm
+    by_cases same : next = key <;> simp [beq_iff_eq,Nat.ne_of_gt (width_pos empty),same,identity]
+
+/-- Cutting at the byte width of the worker name retains every character
+    starting at the first type argument delimiter. -/
+theorem spelling (word next : String) :
+    Targets.withName word (Targets.name word) next = next ++ word.drop (Targets.name word).length := by
+  apply prefix_ (rest := word.toList.dropWhile (· != '<'))
+  simp [Targets.name,Vive.Text.before,Text.takeWhile]
+
 private theorem earlier {k j : Nat} (small : k < j) (later : List.Pairwise (· < ·) (j :: rest)) :
     List.Pairwise (· < ·) (k :: j :: rest) := by
   apply List.pairwise_cons.mpr
@@ -192,40 +220,46 @@ theorem selected (ws) :
   rename_i i h
   cases e : (statement ws).2[i]? <;> simp [List.filterMap_cons,e]
 
-private theorem one (f : String → Id String) :
-    (Targets.mapApplications.operands f i is acc (x :: xs)).run =
+variable [Monad m] [LawfulMonad m]
+
+private theorem one (f : String → m String) :
+    Targets.mapApplications.operands f i is acc (x :: xs) = (do
       let (hit,rest) := Targets.consume is i
-      (Targets.mapApplications.operands f (i+1) rest ((if hit then (f x).run else x) :: acc) xs).run := by
+      let value ← if hit then f x else pure x
+      Targets.mapApplications.operands f (i+1) rest (value :: acc) xs) := by
   cases is with
-  | nil => cases xs <;> rfl
+  | nil =>
+    simp only [Targets.consume,Bool.false_eq_true,↓reduceIte,pure_bind]
+    cases xs <;> rfl
   | cons j js =>
     rw [Targets.mapApplications.operands]
-    cases Targets.consume (j :: js) i with | mk hit _ => cases hit <;> rfl
+    cases Targets.consume (j :: js) i with | mk hit _ => cases hit <;> simp
 
-private theorem edits (f : String → Id String) (args : List String) (acc : List String)
+private theorem edits (f : String → m String) (args : List String) (acc : List String)
     (order : List.Pairwise (· < ·) (k :: is))
     (known : ∀ j, k < j → (j ∈ is ↔ j ∈ (all : List Nat))) :
-    (Targets.mapApplications.operands f (k+1) is acc args).run =
-      acc.reverse ++ (args.zipIdx (k+1)).map fun (x,i) => if i ∈ all then (f x).run else x := by
+    Targets.mapApplications.operands f (k+1) is acc args = (do
+      let rest ← (args.zipIdx (k+1)).mapM fun (x,i) => if i ∈ all then f x else pure x
+      return acc.reverse ++ rest) := by
   induction args generalizing k is acc with
-  | nil => cases is <;> simp [Targets.mapApplications.operands,Id.run,List.reverseAux_eq]
+  | nil => cases is <;> simp [Targets.mapApplications.operands,List.reverseAux_eq]
   | cons x xs ih =>
     rw [one]
     have route := advance order
     generalize Targets.consume is (k+1) = pair at route ⊢
     obtain ⟨hit,rest⟩ := pair
     dsimp only at route ⊢
-    rw [ih _ route.2.1 (fun j h => (route.2.2 _ h).trans (known j (by omega)))]
-    simp [route.1,known _ (Nat.lt_succ_self k)]
+    have same := fun acc => ih acc route.2.1 (fun j h => (route.2.2 _ h).trans (known j (by omega)))
+    by_cases yes : k+1 ∈ all <;> simp [route.1,known _ (Nat.lt_succ_self k),yes,same,bind_assoc]
 
-/-- For each row with worker operands, the lexical mapper rewrites exactly
-    those argument positions and retains every intervening word. -/
-theorem written (f : String → Id String) (src : statement ws = (label,op::args))
+/-- The lexical mapper resolves only worker operands, in source order,
+    with the same effects as traversing the whole row. -/
+theorem written (f : String → m String) (src : statement ws = (label,op::args))
     (targets : Targets.indices (op::args) ≠ []) :
-    (Targets.mapApplications ws f).run =
-      (label.map (· ++ ":")).toList ++ op ::
-        (args.zipIdx 1).map fun (x,i) => if i ∈ Targets.indices (op::args) then (f x).run else x := by
+    Targets.mapApplications ws f = (do
+      let row ← (args.zipIdx 1).mapM fun (x,i) => if i ∈ Targets.indices (op::args) then f x else pure x
+      return (label.map (· ++ ":")).toList ++ op :: row) := by
   have mapped := edits f args [] (ordered (op::args)) (fun _ _ => Iff.rfl)
-  simpa [Targets.mapApplications,src,targets,Id.run] using mapped
+  simp [Targets.mapApplications,src,targets,mapped]
 
 end ViveProofs.CoreSyntax.Linked.TargetPositions

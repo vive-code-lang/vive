@@ -64,7 +64,7 @@ def methodTarget? (s : Callables) (site : Site) (ty method : String) : Option St
       let .named name _ := (← s.storageType? ty).referent | none
       let name := Core.TypeExpr.nominalKey name
       s.associated.bound[(name,stem)]? <|> s.inherentTarget? scope name stem
-  return if stem == method then target else s.nominals.call (target ++ method.drop stem.length)
+  return if stem == method then target else s.nominals.call (Source.Targets.withName method stem target)
 
 /-- Only failed calls need to enumerate suggestions. Never use them for selection. -/
 private def missingMethod (s : Callables) (ty stem : String) : String := Id.run do

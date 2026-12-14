@@ -30,6 +30,16 @@ def bound? (n : String) : Option String := do
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
 def name (word : String) := Text.before word '<'
 
+/-- The extracted name already ends at the first byte of the suffix. -/
+@[inline] def withName (word key replacement : String) :=
+  if key.endPos == word.endPos then replacement
+  else if replacement == key then word
+  else replacement ++ word.extract key.endPos word.endPos
+
+@[inline] def mapName [Monad m] (resolve : String → m String) (word : String) : m String := do
+  let key := name word
+  return withName word key (← resolve key)
+
 /-- The store supplies the handler's leading roles. The first coordinate
     is an index, a cut or the start of a pair of ranges. -/
 inductive HandlerKind where
@@ -88,15 +98,11 @@ where
     | [], _ | _, [] => pure (out.reverseAux args)
     | _ :: _, arg :: rest => do
       let (hit,later) := consume targets i
-      if hit then
-        let value ← resolve arg
-        operands (i+1) later (value :: out) rest
-      else operands (i+1) later (arg :: out) rest
+      let next := fun value => operands (i+1) later (value :: out) rest
+      if hit then resolve arg >>= next else next arg
 
 def mapM [Monad m] (words : List String) (resolve : String → m String) : m (List String) :=
-  mapApplications words fun arg => do
-    let n := name arg
-    return (← resolve n) ++ arg.drop n.length
+  mapApplications words (mapName resolve)
 
 def ofInstruction : Instruction → List String
   | .invoke call => [name call.target]
@@ -105,12 +111,8 @@ def ofInstruction : Instruction → List String
 
 def mapInstruction [Monad m] (ins : Instruction) (resolve : String → m String) : m Instruction := do
   match ins with
-  | .invoke c =>
-    let n := name c.target
-    return .invoke {c with target := (← resolve n) ++ c.target.drop n.length}
-  | .supplied c =>
-    let n := name c.target
-    return .supplied {c with target := (← resolve n) ++ c.target.drop n.length}
+  | .invoke c => return .invoke {c with target := ← mapName resolve c.target}
+  | .supplied c => return .supplied {c with target := ← mapName resolve c.target}
   | .text words => return .text (← mapM words resolve)
 
 end Vive.Source.Targets

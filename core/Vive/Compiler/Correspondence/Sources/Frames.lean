@@ -31,7 +31,7 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file worker : String)
   let decl ← s.expand file #[]
   let some p := decl.procedure | throw "missing framed declaration"
   let stem := Vive.Source.Targets.name p.name
-  let linked := (s.resolve stem).getD stem ++ p.name.drop stem.length
+  let linked := Vive.Source.Targets.withName p.name stem ((s.resolve stem).getD stem)
   let facts := (layouts.bindings[(file,linked)]?).map (·.formals) |>.getD []
   let entry := p.frame.entry.map fun
     | .slot f =>

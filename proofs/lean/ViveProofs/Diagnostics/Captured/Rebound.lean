@@ -69,13 +69,10 @@ theorem rebound (linked : FileNames.bindLine calls site resolve = .ok out) :
     refine ⟨g,?_⟩
     simpa [rebind,kind,same,pure,Except.pure] using eq
   | invoke c | supplied c =>
-    simp only [kind,mapInstruction] at linked
-    obtain ⟨t,mapped,eq⟩ := Result.bind_ok linked
-    obtain ⟨v,_,done⟩ := Result.bind_ok mapped
-    replace done := Except.ok.inj done
-    subst t
+    simp only [kind,mapInstruction,mapName,bind_assoc,pure_bind] at linked
+    obtain ⟨v,_,eq⟩ := Result.bind_ok linked
     refine ⟨fun _ => pure v,?_⟩
-    simpa [rebind,kind,mapInstruction,Id.run,pure,Except.pure,Id.instMonad] using eq
+    simpa [rebind,kind,mapInstruction,mapName,Id.run,pure,Except.pure,Id.instMonad] using eq
 
 theorem rebind_same (site : Vive.Source.Line) (g) : Same site.words (rebind g site).words := by
   unfold rebind

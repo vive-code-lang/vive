@@ -210,7 +210,7 @@ def workerPrefix (kind : WorkerKind) (base : String) :=
     bounds on parameters and the call supplies just their names. -/
 def workerName (calls : Callables) (procedure : String) (kind : WorkerKind) (suffix : String)
     (moduleKey? : Option String) : WorkerName := Id.run do
-  let name := procedure.takeWhile (· != '<')
+  let name := Source.Targets.name procedure
   let shared? := if kind == .ambient then some suffix
     else if calls.parameters.isEmpty then moduleKey? else none
   let stem := calls.freshWorker <| match shared? with
@@ -218,7 +218,7 @@ def workerName (calls : Callables) (procedure : String) (kind : WorkerKind) (suf
     | none => workerPrefix kind name ++ suffix
   let args := calls.parameters
   let target := if args.isEmpty then stem else stem ++ "<" ++ String.intercalate "," args ++ ">"
-  return ⟨stem, stem ++ procedure.drop name.length, target⟩
+  return ⟨stem, Source.Targets.withName procedure name stem, target⟩
 
 @[inline] def State.workerName (s : State) (kind : WorkerKind) (suffix : String) (moduleKey? : Option String := none) :=
   Frame.workerName s.calls s.procedure kind suffix moduleKey?

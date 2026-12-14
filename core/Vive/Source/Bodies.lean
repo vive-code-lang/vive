@@ -74,7 +74,7 @@ private def lexicalWorker (calls : Surface.Frame.Callables) (line : Line) (t : S
   match calls.definitionTarget? qualifier {t with text := n} with
   | .ok key =>
     let worker := key.getD (if qualifier.isEmpty then n else (calls.resolveTarget qualifier n).1)
-    return worker ++ t.text.drop n.length
+    return Targets.withName t.text n worker
   | .error why => line.problem why
 
 def Context.headerWorker (ctx : Context) (row : Rows.Row) (d : Declaration)

@@ -207,18 +207,19 @@ def literal? (defining caller : TypeNames) (name : String) : Option String := do
   return defining.resolve name
 
 /-- Type arguments have already been resolved at their own token sites. -/
-@[inline] def headAt? (name : String) (select : String → Option String) : Option String := do
-  unless name.endsWith ">" do return ← select name
-  let head := Source.Targets.name name
-  return (← select head) ++ name.drop head.length
+@[inline] def headAt? (name : String) (select : String → Option String) : Option String :=
+  if name.endsWith ">" then Source.Targets.mapName select name else select name
 
 def annotation (env : TypeNames) (ty : String) :=
   env.resolve (expandNotation ty)
 
 def call (env : TypeNames) (target : String) : String :=
-  if (env.isEmpty && !hasNotation target) || !target.contains '<' then target else
-  let name := Source.Targets.name target
-  name ++ env.annotation (target.drop name.length)
+  if env.isEmpty && !hasNotation target then target else
+  let cut := Text.scan target (· != '<')
+  if cut == target.utf8ByteSize then target else
+  let args := target.extract ⟨cut⟩ target.endPos
+  let resolved := env.annotation args
+  if args == resolved then target else target.extract 0 ⟨cut⟩ ++ resolved
 
 /-- Substitute the annotation after the first colon. Protocol states and
     unannotated places retain their spelling. -/
@@ -321,7 +322,7 @@ def declaration (env : TypeNames) (d : Source.Declaration)
     let key := if kind == "bytefields" then env.getD name name
       else if kind == "type" && tail.head? == some "packed" && (Core.PackedFormat.scalar? name).isSome then name
       else (env.nominal? name).getD name
-    let newName := key ++ raw.drop name.length
+    let newName := Source.Targets.withName raw name key
     let sourceName? := if key == name then d.sourceName? else some (d.sourceName?.getD name)
     let rest := dataTypes types.resolve types.call kind tail
     let header := words.take (words.length-tail.length-1) ++ newName :: rest
