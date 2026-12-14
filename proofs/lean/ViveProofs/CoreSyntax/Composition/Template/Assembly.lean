@@ -208,7 +208,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
           Scoped sg cg path false names (raw.takeBody stop.val).source ∧
           Scoped sg cg path false names (xs.drop stop.val)) ∨
         (∃ k ∈ closings sg names xs,
-          stop.val < k ∧ ((raw.takeBody k).WithGroups (Template.Frame sg cg names) ∨
+          stop.val < k ∧ ((raw.takeBody k).WithGroups (Template.Frame sg cg path names) ∨
             Selected sg cg path names hd (xs.take k)) ∧
             (xs.drop k = [] ∨ sibling hd (xs.drop k) ∧ Scoped sg cg path false names (xs.drop k)))
       | none =>
@@ -231,9 +231,10 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               (resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs) ∨
                 Selected sg cg path names hd xs
             else outer = false ∧
-              ((∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
+              (FrameBlock cg ((hd::xs).map (Template.form names)) ∨
+                (∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
                 (nested hd xs ∧ Sentence sg "declaration-block" path (printRows (hd::xs)) (.logical (some names))) ∨
-                raw.WithGroups (Template.Frame sg cg names) ∨ Selected sg cg path names hd xs)
+                raw.WithGroups (Template.Frame sg cg path names) ∨ Selected sg cg path names hd xs)
 termination_by lines => lines.length
 decreasing_by
   all_goals simp_wf
@@ -267,12 +268,12 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
           (by simp [xs,p,Part.heading,raw] at fits; simp [raw,Part.takeBody,Part.source]; simp at h; omega)
         letI := decideScopes c r path false names n (xs.drop stop.val) (by simp; omega)
         letI : DecidablePred (fun k : Nat =>
-            stop.val < k ∧ ((raw.takeBody k).WithGroups (Template.Frame sg r.rules names) ∨
+            stop.val < k ∧ ((raw.takeBody k).WithGroups (Template.Frame sg r.rules path names) ∨
               Selected sg r.rules path names hd (xs.take k)) ∧
               (xs.drop k = [] ∨ sibling hd (xs.drop k) ∧ Scoped sg r.rules path false names (xs.drop k))) :=
           fun k => by
             letI := selected c r path names hd (xs.take k)
-            letI := (raw.takeBody k).withGroups _ (Template.frame sg r names)
+            letI := (raw.takeBody k).withGroups _ (Template.frame c r path names)
             letI := decideScopes c r path false names n (xs.drop k) (by simp; omega)
             infer_instance
         infer_instance
@@ -290,7 +291,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
             letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
             letI := sentence c "declaration-block" path (printRows (hd::xs)) (.logical (some names))
-            letI := raw.withGroups _ (Template.frame sg r names)
+            letI := raw.withGroups _ (Template.frame c r path names)
             letI := selected c r path names hd xs
             split <;> infer_instance
 

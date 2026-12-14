@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Immediate
 import ViveProofs.CoreSyntax.Composition.Procedure
+import ViveProofs.CoreSyntax.Composition.Decision
 import ViveProofs.CoreSyntax.Composition.Partition
 import ViveProofs.Parser.Family.Assembly.Rebind
 
@@ -228,20 +229,32 @@ theorem WithContract.origin (h : WithContract sg ns ws kind p) :
     obtain ⟨entry,_,_,ok,_,_,err,_,_,read⟩ := marked
     exact ⟨v,_,intro_,projected ..,read⟩
 
+/-- A procedure body supplies the same Core instructions whether its
+    inputs come from a physical contract or a Surface role header. -/
+def Procedure (sg cg : Rules) (path : String) (ns : Array String) (hd : String) (ys : List String) :=
+  let rows := instructions sg cg ns true ys
+  WithContract sg ns (words false hd) "proc" (fun head => Ebnf.StorageProc.Block cg head rows) ∨
+    Grammar.Sentence sg "core-binding" path hd (.mixed (some ns)) ∧ Ebnf.StorageProc.Contents cg rows
+
+def procedure (c : Grammar.Closed sg) (r : Ebnf.Reference md) (path ns hd ys) :
+    Decidable (Procedure sg r.rules path ns hd ys) := by
+  unfold Procedure
+  letI := withContract sg ns (words false hd) "proc"
+    (fun head => Ebnf.StorageProc.Block r.rules head (instructions sg r.rules ns true ys))
+    (fun _ => decidable_of_iff _ r.procedureRules.block_iff)
+  letI := sentence c "core-binding" path hd (.mixed (some ns))
+  infer_instance
+
 /-- The Core derivation uses formal names. The prepared grammar checks
     the actual keywords and slots after selection. -/
-def Frame (sg cg : Rules) (ns : Array String) (p : Part) :=
-  let ws := words false p.head
-  (active false p.tail = [] ∧ WithContract sg ns ws "method" (Method cg)) ∨
-    Ended false p.tail (fun ys =>
-      WithContract sg ns ws "proc" (fun hd => Ebnf.StorageProc.Block cg hd (instructions sg cg ns true ys))) (Closes sg ns)
+def Frame (sg cg : Rules) (path : String) (ns : Array String) (p : Part) :=
+  (active false p.tail = [] ∧ WithContract sg ns (words false p.head) "method" (Method cg)) ∨
+    Ended false p.tail (Procedure sg cg path ns p.head) (Closes sg ns)
 
-def frame (sg : Rules) (r : Ebnf.Reference md) (ns p) : Decidable (Frame sg r.rules ns p) :=
-  let ws := words false p.head
-  letI := withContract sg ns ws "method" (Method r.rules) (method r)
-  letI := ended false p.tail (fun ys =>
-    WithContract sg ns ws "proc" (fun hd => Ebnf.StorageProc.Block r.rules hd (instructions sg r.rules ns true ys)))
-    (fun _ => withContract sg ns ws "proc" _ (fun _ => decidable_of_iff _ r.procedureRules.block_iff)) (Closes sg ns)
+def frame (c : Grammar.Closed sg) (r : Ebnf.Reference md) (path ns p) :
+    Decidable (Frame sg r.rules path ns p) :=
+  letI := withContract sg ns (words false p.head) "method" (Method r.rules) (method r)
+  letI := ended false p.tail _ (procedure c r path ns p.head) (Closes sg ns)
   inferInstanceAs (Decidable ((_ ∧ _) ∨ _))
 
 end ViveProofs.CoreSyntax.Composition.Template

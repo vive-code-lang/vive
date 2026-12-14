@@ -3301,7 +3301,9 @@ also uses the signatures visible at its definition. Pass a name as an
 argument to use the caller's binding. Forwarding preserves that origin.
 [Template origin proof](../../proofs/lean/ViveProofs/Parser/Family/Pass/Groups.lean) ·
 [Signature selection proof](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
-A generated procedure can refer forward to a sibling type. In a generated
+A generated procedure can refer forward to a sibling type. A family that
+declares `frame {Name} value:T` can select it with `%{Name}` in a sibling
+procedure header. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
 Forwarding a name or selecting it from a literal list preserves its origin

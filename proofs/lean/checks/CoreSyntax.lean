@@ -78,6 +78,22 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
       throw <| IO.userError "assembly loop binding escaped into the other arm"
 
 private def checkSelectedWord (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let frame := "family Build({Name}, T, op)
+  frame {Name} value:T
+  pub fn read(x:T=3):T = core(out)
+    op out 17
+    return ok
+  end
+  proc setValue(%{Name})
+    value = read()?
+instantiate Build(State,word,set)
+pub fn caller():word
+  value := 0
+  invoke setValue(%State)?
+  return value"
+  discard <| IO.ofExcept (pair.readModule "family frame" frame)
+  if (pair.readModule "family frame" (frame.replace "(State,word,set)" "(State,word,broken)")).isOk then
+    throw <| IO.userError "accepted an invalid instruction in the selected role body"
   let bounds := "family Bounds({Name}, high)\n  pub domain {Name} = 0..=high\n" ++
     "instantiate Bounds(Size, 17)\npub fn caller():word => word(Size.max)"
   discard <| IO.ofExcept (pair.readModule "selected domain" bounds)
