@@ -10,9 +10,8 @@ def signature (d : Proc) (typeAt : Ty → Ty := id) : Array Formal :=
   let args := d.args.toArray
   -- Each formal needs both ordinary exit masks.
   d.withExitMasks (2 * args.size) fun yes no =>
-    args.map fun arg =>
-      let s := {arg with ty := typeAt arg.ty}
-      ⟨s.live,yes arg.name,no arg.name,s.sharedReferenceInput⟩
+    args.map fun s =>
+      ⟨s.live,yes s.name,no s.name,inline (Slot.sharedReferenceInput {s with ty := typeAt s.ty})⟩
 
 /-- Reading a declaration in order gives the occupancy and loan roles
     carried by its call sites, independently of the mask indexes. -/
