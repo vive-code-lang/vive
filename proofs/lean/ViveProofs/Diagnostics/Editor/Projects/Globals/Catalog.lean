@@ -14,8 +14,8 @@ open Vive.Surface.Frame (TypeNames)
 
 theorem catalog (a : Admitted) (docs : Map) : All a docs (Project.catalog a docs) := by
   unfold Project.catalog
-  index_loops
-  generalize names : (forIn a.sources.scope.modules.toList _ _ : Id TypeNames) = published
+  simp only [bind,pure,Id.instMonad,Id.run,←Array.forIn_toList]
+  generalize (forIn a.sources.scope.modules _ _ : Id TypeNames) = published
   generalize raw : (forIn a.modules _ _ : Id Symbols) = symbols
   have base : All a docs symbols := by
     rw [←raw]
