@@ -141,6 +141,22 @@ pub fn caller(a b pick:bool) -> refused calls after:word
         assert observe(fn, True, False, False) == (1, 1, 1)
         self.check_framed("sourceProgram")
 
+    def test_selected_numeric_loan_before_an_edit(self):
+        fn = self.export("""fn hold<T>(x:&T):&T@x => &x
+fn bump(edit x:u8):u8
+  x = x +% 1
+  return x
+pub fn caller(a b:u8, pick:bool) -> same total current:word
+  x := a
+  same = (if pick then hold(&x)? else hold(&b)?) == b
+  total = (if pick then hold(&x)? else hold(&b)?) +% bump(edit x)?
+  return same, total, x
+""", [c.c_uint8, c.c_uint8, c.c_bool])
+        assert observe(fn, 255, 5, True) == (0, 255, 0)
+        assert observe(fn, 128, 128, True) == (1, 1, 129)
+        assert observe(fn, 254, 3, False) == (1, 2, 255)
+        self.check_framed("sourceProgram")
+
     def test_grouped_comparisons(self):
         source = """pub fn caller(x:word, selected:bool) -> left right both:word
   left = if (x < 3) == selected then 7 else 8

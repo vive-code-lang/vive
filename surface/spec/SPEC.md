@@ -5517,9 +5517,11 @@ for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) Â
 
 `if test then a else b` evaluates the `bool` test once. Both arms
 must type-check and satisfy their ownership and effect contracts.
-Only the selected arm runs. When the choice supplies a condition, an arm
-can read a shared Boolean loan or use
-[a call that returns one](../../core/tests/integration/source_forms/logical_calls/native_values.py).
+Only the selected arm runs. A condition, comparison or arithmetic operand
+reads the chosen scalar even when both arms supply shared loans.
+The [read precedes a later operandâ€™s edit](../../core/tests/integration/source_forms/logical_calls/native_values.py).
+Widening follows the same rules as for a choice between the values.
+A receiver that requires a loan still needs compatible types and origins.
 An enclosing type or a typed arm can
 determine the result type. In `n + (if flag then 1 else 2)` the
 literals take the type of `n`.

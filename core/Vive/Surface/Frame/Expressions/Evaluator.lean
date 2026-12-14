@@ -59,7 +59,9 @@ def Evaluator.coordinateInput (eval : Evaluator) (e : Expr) : Compile String := 
 /-- Read a scalar loan at its own width before promoting a Boolean. -/
 @[inline] private def readNumber (eval : Evaluator) (e : Expr)
     (expected : Option String) (boolean : String → Compile String) : Compile String := do
-  let src ← eval.value e none expected
+  let src ← if expected.isNone && (e matches .call {text := "if word", ..} _) then
+      eval.value e (some (← freshSlot ((← get).initialType (← numberType e) e)))
+    else eval.value e none expected
   let some ty ← placeType src | return src
   if ty == "word" then return src
   let s ← get

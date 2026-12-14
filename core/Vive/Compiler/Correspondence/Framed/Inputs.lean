@@ -186,7 +186,10 @@ def Input.numberType (x : Input) : Read String :=
 
 def Input.numberInput (x : Input) (promoteBool := true)
     (expected : Option String := none) : Read String := do
-  let src ← if expected.isSome then x.readAs none expected else x.eval none
+  let src ← if expected.isSome then x.readAs none expected
+    else if x.term matches .call {text := "if word", ..} _ then
+      x.eval (some (← temporary (← initialType (← x.numberType) x.term)))
+    else x.eval none
   let some ty ← typeOf src | return src
   if ty == "word" then return src
   let ctx ← read

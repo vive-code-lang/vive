@@ -3207,7 +3207,9 @@ as in `fn nonzero<T:integer>(n:T):bool => n != 0`.
 [Integer conditions](../core/tests/integration/integers/kernels.vive)
 
 If `a` and `b` are shared Boolean loans, `guard (if pick then a else b)`
-reads only the selected loan.
+reads only the selected loan. In arithmetic the same rule applies.
+If `hold` returns `&u8`, `(if pick then hold(&x)? else hold(&y)?) +% 1`
+reads the chosen byte and wraps at eight bits.
 
 ### Choose arithmetic defaults
 
