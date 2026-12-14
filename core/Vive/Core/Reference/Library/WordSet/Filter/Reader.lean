@@ -74,35 +74,6 @@ private def loop? (p : Checked) (q : CheckedProc) : Option (Implementation (spec
     return ⟨price c.rate,run c v⟩
   none
 
-namespace Caller
-private def live (x : Cursor K) := decide (x.seek.rest≠[])
-private def world (K : Type) [Key K] (b) (x : Sample (live (K:=K)) b) : Env Unit Bool where
-  scalar _ := 0
-  object out := if out then (if b then x.val.seek.probe else x.val.seek.token) else x.val.token
-  memory _ := x.val.mem
-  policy := x.val.policy
-  units := skipped x.val
-private def pattern (b : Bool) : Pattern Unit Bool :=
-  ⟨#[.object false,.vacant],b,if b then #[.vacant,.object true] else #[.object true,.vacant],0⟩
-private theorem meaning (b) (x : Sample (live (K:=K)) b) :
-    (pattern b).eval (world K b x)=spec x.val := by
-  have e : decide (x.val.seek.rest≠[])=b := x.property
-  cases b
-  · have no : x.val.seek.rest=[] := Classical.byContradiction (of_decide_eq_false e)
-    simp only [spec,answer,if_pos no];rfl
-  · simp only [spec,answer,if_neg (of_decide_eq_true e)];rfl
-private def calls (p : Checked) (b : Bool) : Summarize (world K b) p := fun q f m => do
-  if h : f=(pattern b).args ∧ m=0 then
-    let c ← loop? (K:=K) p q
-    return ⟨b,(pattern b).out,0,c.cost,false,fun x => by
-      have r := c.executes x.val
-      rw [←meaning b x] at r
-      rw [h.1,h.2];exact r,by intro z;contradiction⟩
-  none
-def paths (p : Checked) : Cases (spec (K:=K)) Bool Unit Bool p :=
-  ⟨[false,true],by decide,live,world K,pattern,meaning,fun b => {worker := calls p b}⟩
-end Caller
-
 def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) :=
-  loop? p q <|> (Caller.paths p).certify? q
+  Adapter.Visit.certify? move (loop? p) q
 end Vive.Core.Reference.Library.WordSet.Filter.Next

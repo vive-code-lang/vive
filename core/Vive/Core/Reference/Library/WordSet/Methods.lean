@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.SetScan.Reader
+import Vive.Core.Reference.Library.SetScan.Owning
 import Vive.Core.Reference.Library.OwnerSet.Erase
 import Vive.Core.Reference.Library.OwnerSet.Resize
 import Vive.Core.Reference.Library.OwnerSet.Write
@@ -112,6 +113,24 @@ private def keyed [Relation.Laws K] (structural : Bool) : String → Option Cont
   | _ => none
 end
 
+private def slotModel := "A set whose sparse count is the number of residents below a word-sized high water mark"
+private def cursor (init : Bool) :=
+  rule "Vive.Core.Reference.Library.SetScan.Owning.edge" slotModel
+    (if init then "Starts a slot cursor at zero" else "Returns the complete set even on early close")
+    "Always succeeds" "Preserves the backing, every resident and memory" "constant"
+    (SetScan.Owning.edge init) (SetScan.Owning.edge? init)
+private def visit :=
+  rule "Vive.Core.Reference.Library.SetScan.Owning.step" (slotModel++" and a word cursor")
+    "Moves the first remaining resident into a visit, leaving its original slot vacant"
+    "On exhaustion returns the cursor at max(cursor, top)"
+    "Advances past the visited slot, preserving all other slots, the directory and memory"
+    "slots through the first remaining key or the end" SetScan.Owning.step SetScan.Walk.visit?
+private def resume :=
+  rule "Vive.Core.Reference.Library.SetScan.Owning.resume" "A visit from a successful slot cursor step"
+    "Restores the original resident in its own slot and returns the advanced cursor"
+    "Always succeeds" "Restores the complete set and preserves memory" "constant"
+    SetScan.Owning.resume SetScan.Owning.resume?
+
 private def scan (q : SetScan.Query) : Contract :=
   let input := "A shared hash set whose sparse count is the number of residents below its high-water mark"
   let suffix := ". The iterator's remaining count equals the number of residents at or after its cursor"
@@ -151,6 +170,10 @@ private def filterProbe (op : SetProbe.Take.Action) :=
     (Filter.Probe.spec (K:=Filter.Member) op) (Filter.Probe.certify? (K:=Filter.Member) op)
 
 def get : Registry
+  | "set_cursor",[_] => some (cursor true)
+  | "set_cursor_next",[_] => some visit
+  | "set_visit_close",[_] => some resume
+  | "set_cursor_close",[_] => some (cursor false)
   | "set_filter",[_] => some (filterEdge true)
   | "set_filter_next",[_] => some filterNext
   | "set_filter_item",[_] => some (filterProbe .item)

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.SetScan.Model
+import Vive.Core.Reference.Library.SetScan.Visit
 import Vive.Core.Reference.Library.Adapter.Flow.Reader
 import Vive.Core.Reference.Library.Adapter.Structure
 
@@ -41,14 +41,17 @@ def node (x : Cursor) : Sigma Input :=
   else ⟨.done,x,h⟩
 
 inductive Mark where | mask | top | free | slot | next | stop | count | left | after deriving DecidableEq
-inductive Data where | row | dir | key | output deriving DecidableEq
+inductive Data where | row | dir | key | output | taken deriving DecidableEq
 abbrev Part := Payload Mark Data
 abbrev Slot := Symbol Mark Part
 abbrev Frame := Structured Mark Data
 def num (m : Mark) : Part := .word (.ref m)
 def reg (m : Mark) : Slot := .word (.ref m)
 def view (p : Part) : Slot := .object (.ref p)
-def table := view (.tuple [.atom .row,.atom .dir,num .mask,num .top,num .free])
+def owner (taken : Bool) : Part := .tuple [.atom (if taken then .taken else .row),.atom .dir,num .mask,num .top,num .free]
+def table := view (owner false)
+def token (taken : Bool) (m : Part) : Part := .tuple [owner taken,m]
+def visit : Part := .tuple [token true (num .next),num .slot,.atom .key]
 def row := view (.atom .row)
 def key := view (.atom .key)
 def env (x : Cursor) : Env Mark Data where
@@ -58,64 +61,68 @@ def env (x : Cursor) : Env Mark Data where
     | .count => x.t.count.toUInt64 | .left => x.remaining.toUInt64 | .after => x.advance.remaining.toUInt64
   object
     | .row => x.t.storage | .dir => x.t.dir | .key => x.item | .output => x.hit.2.getD (.word 0)
+    | .taken => x.t.taken x.at_
   policy := x.policy
   memory _ := x.mem
   units := 0
   saved := x.saved
 abbrev world (k) := World.structured (fun x : Input k => env x.val)
 def frame (m : Mark) (out : Slot) : Frame := #[table,reg m,out]
-def mid (m : Mark) : Flow.Site Frame Nat :=
-  ⟨2,#[table,reg m,.vacant,reg .top,row,.saved 5],0⟩
-def site : Phase → Flow.Site Frame Nat
-  | .enter => ⟨0,(frame .slot .vacant).enter 3,0⟩
-  | _ => mid .slot
-def dst : Phase → Flow.Target Frame Nat
-  | .enter => .more (mid .slot)
-  | .hole => .more (mid .next)
-  | .key => .done ⟨true,frame .next key,0⟩
-  | .done => .done ⟨false,frame .slot .vacant,0⟩
-def answer (x : Cursor) : Flow.End Slots Memory :=
-  ⟨x.hit.2.isSome,x.frame x.stop.toUInt64 x.hit.2,x.mem⟩
-def scheme : Flow.Scheme Input Mark Part where
+def locals (own : Bool) := if own then 9 else 3
+def start (own : Bool) : Frame :=
+  if own then #[(token false (num .slot)).symbol,.vacant] else frame .slot .vacant
+def mid (own : Bool) (m : Mark) : Flow.Site Frame Nat :=
+  let slots := if own then
+      #[.vacant,.vacant,.vacant,.saved 3,.vacant,reg m,.object (.atom .row),.object (.atom .dir),reg .mask,reg .top,reg .free]
+    else #[table,reg m,.vacant,reg .top,row,.saved 5]
+  ⟨2,slots,0⟩
+def site (own : Bool) : Phase → Flow.Site Frame Nat
+  | .enter => ⟨0,(start own).enter (locals own),0⟩
+  | _ => mid own .slot
+def dst (own : Bool) : Phase → Flow.Target Frame Nat
+  | .enter => .more (mid own .slot)
+  | .hole => .more (mid own .next)
+  | .key => .done ⟨true,if own then #[.vacant,visit.symbol] else frame .next key,0⟩
+  | .done => .done ⟨false,start own,0⟩
+def payload (own : Bool) (x : Request) := if own then x.visit.call else spec x
+def answer (own : Bool) (x : Cursor) : Flow.End Slots Memory :=
+  ⟨x.hit.2.isSome,(payload own x.toRequest).out,x.mem⟩
+def scheme (own : Bool) : Flow.Scheme Input Mark Part where
   world := world
-  site := site
-  result _ x := answer x.val
+  site := site own
+  result _ x := answer own x.val
   potential k x := x.val.hit.1+(if k=.enter then 2 else 1)
-  target := dst
+  target := dst own
 
-private theorem policy (x : Cursor) : scheme.invariant.policy (node x)=x.policy := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem result (x : Cursor) : scheme.invariant.result (node x)=answer x := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem cost (x : Cursor) : scheme.invariant.potential (node x)=x.hit.1+1 := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem state (x : Cursor) :
-    scheme.invariant.state (node x)=(mid .slot).eval (env x).structured := by
-  unfold node; split <;> first | rfl | split <;> rfl
-private theorem render (x : Cursor) (m : Mark) (s : Slots) :
-    scheme.invariant.state (node {x with start:=(env x).scalar m,saved:=s}) =
-    (mid m).eval ((env x).structured.withSaved s) := by
-  rw [state]
-  simp only [Flow.Site.eval,mid,Env.slots,List.map_toArray,List.map_cons,List.map_nil,Env.value,reg,Env.number,
-    env,Env.structured,Env.withSaved,table,row,view,num,Payload.value]
-  rfl
+private theorem atNode (own : Bool) (x : Cursor) :
+    let inv := (scheme own).invariant
+    inv.policy (node x)=x.policy ∧ inv.result (node x)=answer own x ∧
+      inv.potential (node x)=x.hit.1+1 ∧ inv.state (node x)=(mid own .slot).eval (env x).structured := by
+  unfold node;split <;> first | exact ⟨rfl,rfl,rfl,rfl⟩ | split <;> exact ⟨rfl,rfl,rfl,rfl⟩
+private theorem render (own : Bool) (x : Cursor) (m : Mark) (s : Slots) :
+    (scheme own).invariant.state (node {x with start:=(env x).scalar m,saved:=s}) =
+    (mid own m).eval ((env x).structured.withSaved s) := by
+  rw [(atNode ..).2.2.2]
+  cases own <;> rfl
 
-theorem sound : scheme.soundFor true := by
+theorem sound (own : Bool) : (scheme own).soundFor true := by
   intro k item s
   let x := item.val
   have h : claim x k := item.property
-  change scheme.invariant.progress ⟨k,item⟩ 0 ((dst k).destination true (world k item) s)
+  change (scheme own).invariant.progress ⟨k,item⟩ 0 ((dst own k).destination true (world k item) s)
   cases k with
   | enter =>
     let y := {x with saved:=s}
-    refine ⟨node y,policy y,result y,render x .slot s,?_⟩
-    rw [cost]; change 1+(x.hit.1+1) ≤ x.hit.1+2; omega
+    obtain ⟨p,r,c,_⟩ := atNode own y
+    refine ⟨node y,p,r,render own x .slot s,?_⟩
+    rw [c]; change 1+(x.hit.1+1) ≤ x.hit.1+2; omega
   | done =>
     have empty : x.rest=[] := List.drop_eq_nil_of_le (Nat.le_of_not_gt h)
     have hit : x.hit=(0,none) := by unfold Request.hit;rw [empty];rfl
     have stop : x.stop.toUInt64=x.start := by unfold Request.stop;rw [hit];exact UInt64.ofNat_toNat
     refine ⟨?_,Nat.le_add_left ..⟩
-    change answer x = _; unfold answer; rw [stop,hit]; rfl
+    change answer own x=_
+    cases own <;> simp only [answer,payload,spec,Request.visit,Adapter.Visit.call,stop,hit] <;> rfl
   | hole =>
     let y := x.next s
     have hit : x.hit=(y.hit.1+1,y.hit.2) := by unfold Request.hit;rw [Cursor.split h.1 s,h.2];rfl
@@ -123,12 +130,16 @@ theorem sound : scheme.soundFor true := by
       unfold Request.stop
       have advanced : y.at_=x.at_+1 := Cursor.step h.1 s
       rw [advanced,hit];omega
-    have ans : answer y=answer x := by unfold answer; rw [stop,hit];rfl
-    refine ⟨node y,policy y,(result y).trans ans,render x .next s,?_⟩
-    rw [cost];change 1+(y.hit.1+1) ≤ x.hit.1+1
+    have ans : answer own y=answer own x := by
+      cases own <;> simp only [answer,payload,spec,Request.visit,Adapter.Visit.call,stop,hit] <;> rfl
+    obtain ⟨p,r,c,_⟩ := atNode own y
+    refine ⟨node y,p,r.trans ans,render own x .next s,?_⟩
+    rw [c];change 1+(y.hit.1+1) ≤ x.hit.1+1
     rw [hit];omega
   | key =>
     have hit : x.hit=(1,some x.item) := by unfold Request.hit;rw [Cursor.split h.1 s,h.2];rfl
     refine ⟨?_,Nat.le_add_left ..⟩
-    change answer x = _; unfold answer Request.stop; rw [hit]; rfl
+    change answer own x=_
+    cases own <;> simp only [answer,payload,spec,Request.visit,Adapter.Visit.call,Request.stop,hit,
+      Nat.add_sub_cancel,Table.visit,Request.at_,UInt64.ofNat_toNat] <;> rfl
 end Vive.Core.Reference.Library.SetScan.Walk

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.map as table
 import std.set as members
+import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 import std.option (Option)
 
 pub fn new_map(n:word) -> map:table.Map<word,word>
@@ -143,6 +144,23 @@ static for relation in [subset, superset, disjoint]
 
 pub fn reversed_members(left right:&members.Set<owner>) -> yes:word
   yes = members.is_subset(right,left)
+
+pub fn open_slots(take set:members.Set<owner>) -> cursor:HashSetCursor<owner> ! set
+  return set_cursor(move set)?
+
+pub fn visit_slot(take cursor:HashSetCursor<owner>) -> item:HashSetVisit<owner> ! cursor
+  return set_cursor_next(move cursor)?
+
+pub fn return_slot(take item:HashSetVisit<owner>) -> cursor:HashSetCursor<owner> ! item
+  return set_visit_close(move item)?
+
+pub fn close_slots(take cursor:HashSetCursor<owner>) -> set:members.Set<owner>
+  return set_cursor_close(move cursor)
+
+pub fn skip_slot(take cursor:HashSetCursor<owner>) -> item:HashSetVisit<owner> ! cursor
+  first := set_cursor_next(move cursor)?
+  if !try invoke set_visit_close(first, cursor) then fault()
+  return set_cursor_next(move cursor)?
 
 pub fn filter_members(take set:members.Set<owner>) -> scan:members.Filter<owner> ! set
   return members.filter(move set)?

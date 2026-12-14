@@ -649,6 +649,17 @@ put. The instruction bound counts slots up to and including the
 first resident, or through the end of the suffix on a miss.
 `rewind` changes the returned cursor, so it omits this claim.
 
+The [lazy set operations](#visit-a-union-intersection-or-difference)
+use an owning slot cursor. Select `open_slots`, `visit_slot`,
+`return_slot` and `close_slots` to check these four workers.
+The [visit proof](../Vive/Core/Reference/Library/SetScan/Visit.lean)
+uses the same scan and instruction-bound unit as `seek`. A hit moves
+the resident into a visit. Closing that visit puts it back into the
+vacated slot and restores the entire set, with the cursor one slot
+past the restored resident. A miss preserves the set, and repeated misses leave
+the cursor at the end. `skip_slot` advances twice and omits the
+single-step claim.
+
 ## Check set filtering
 
 Use `filter_members` to check a scan that takes the set.

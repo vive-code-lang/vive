@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Library.WordSet.Filter.Remaining
 import Vive.Core.Reference.Library.WordSet.Filter.Slots
 import Vive.Core.Reference.Library.Adapter.Flow.Reader
+import Vive.Core.Reference.Library.Adapter.Visit
 
 /-! Each unsuccessful link advances one bucket. Charge only
     directories skipped before the first resident or the end. -/
@@ -9,13 +10,14 @@ namespace Vive.Core.Reference.Library.WordSet.Filter.Next
 open Adapter
 variable {K : Type} [Key K]
 
-def answer (x : Cursor K) : Flow.End Slots Memory :=
-  let y := x.seek
-  let result := if y.rest=[] then (false,#[some y.token,none]) else (true,#[none,some y.probe])
-  ⟨result.1,result.2,x.mem⟩
 def skipped (x : Cursor K) := x.seek.bin-x.bin
-def spec (x : Cursor K) : Call :=
-  ⟨#[some x.token,none],x.mem,x.policy,skipped x,(answer x).ok,(answer x).out,x.mem⟩
+def move (x : Cursor K) : Adapter.Visit :=
+  let y := x.seek
+  let result := if y.rest=[] then (false,y.token) else (true,y.probe)
+  ⟨x.token,result.1,result.2,x.mem,x.policy,skipped x⟩
+def spec (x : Cursor K) := (move x).call
+def answer (x : Cursor K) : Flow.End Slots Memory :=
+  ⟨(spec x).ok,(spec x).out,x.mem⟩
 
 inductive Phase where | enter | stop | skip | hit deriving DecidableEq
 def phases : List Phase := [.enter,.stop,.skip,.hit]
@@ -67,7 +69,7 @@ private theorem moved (x : Cursor K) (h : x.skip) :
     answer (x.advance h.1)=answer x ∧ skipped (x.advance h.1)+1=skipped x := by
   have step : x.seek=(x.advance h.1).seek := by rw [Cursor.seek,dif_pos h]
   constructor
-  · simp only [answer,step];rfl
+  · simp only [answer,spec,Adapter.Visit.call,move,step];rfl
   · have low := (x.advance h.1).sought.2.1
     have next : (x.advance h.1).bin=x.bin+1 := rfl
     unfold skipped;rw [step];omega
@@ -93,10 +95,12 @@ theorem sound : (scheme K).soundFor true := by
     have no : ¬x.skip := fun a => Nat.lt_irrefl _ (end_ ▸ a.1)
     refine ⟨?_,Nat.le_add_right ..⟩
     change answer x=⟨false,#[some x.token,none],x.mem⟩
-    rw [answer,Cursor.seek,dif_neg no,if_pos (Cursor.exhausted end_)]
+    have eq : x.seek=x := by rw [Cursor.seek,dif_neg no]
+    simp only [answer,spec,move,Adapter.Visit.call,eq,if_pos (Cursor.exhausted end_)];rfl
   | hit =>
     have no : ¬x.skip := fun a => h a.2
     refine ⟨?_,Nat.le_add_right ..⟩
     change answer x=⟨true,#[none,some x.probe],x.mem⟩
-    rw [answer,Cursor.seek,dif_neg no,if_neg h]
+    have eq : x.seek=x := by rw [Cursor.seek,dif_neg no]
+    simp only [answer,spec,move,Adapter.Visit.call,eq,if_neg h];rfl
 end Vive.Core.Reference.Library.WordSet.Filter.Next
