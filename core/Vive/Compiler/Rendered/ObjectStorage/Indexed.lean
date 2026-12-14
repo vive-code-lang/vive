@@ -14,10 +14,15 @@ open C.Objects.Managed (Tree Output)
     both allocation continuations for every index in the prefix and
     the symbolic execution of the entire remaining interval. -/
 def endpoint (g : Checked) :=
-  g.procs.foldl (fun num proc => proc.code.foldl (fun n instr =>
-    match instr with
-    | .step (.object (.fill _ _ count)) .. => max n count
-    | _ => n) num) 0
+  g.procs.foldl (fun num proc =>
+    let slots := proc.decl.slots.toArray
+    proc.code.foldl (fun n instr =>
+      match instr with
+      | .step (.pack dst _) .. | .step (.object (.fill dst ..)) .. =>
+        match slots[dst]!.ty with
+        | .array count _ => max n count
+        | _ => n
+      | _ => n) num) 0
 
 structure Family (p : Checked) (root : String) (u : C.TranslationUnit) (sym : String) where
   proc : CheckedProc

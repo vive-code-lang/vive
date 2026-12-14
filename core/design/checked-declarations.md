@@ -1570,6 +1570,13 @@ uses their declared strides. This example has `renderedWorker` and
 `renderedExport`. It has no typed object instructions to report under
 `renderedObjects`.
 
+An index can also select a [record in an array literal](../tests/integration/object_views/proofs.py)
+stored in a buffer. The [managed worker reader](../Vive/Compiler/Rendered/ObjectStorage/Indexed.lean)
+uses the lengths of constructed arrays to split the `word` input.
+For a three-element row it checks indices 0, 1 and 2 separately
+and proves the refusal for all larger indices together.
+The proof includes allocation failure, record copies and the end of each loan.
+
 Try the same command with `window_method`. Core unpacks the packet
 into field slots. The C worker keeps the fields in place, increments
 the ID and copies the tags. The [member proof](../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)

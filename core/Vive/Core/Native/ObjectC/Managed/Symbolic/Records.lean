@@ -26,6 +26,12 @@ def records? (cut : Nat) (cfg : RunPolicy) (s : Template) (m : Memory) : (op : O
     let ⟨v,h⟩ ← live s src
     return ⟨true,write s dst (.record (List.replicate n v)),m,fun e _ => by
       simp only [runOp,objectOp,h e,written,bind,Except.bind]; rfl⟩
+  | .scalar dst (.copy src) => do
+    let ⟨v,h⟩ ← live s src
+    return ⟨true,write s dst v,m,fun e _ => by
+      simp only [runOp,scalarResult,h e,written,bind,Except.bind]; rfl⟩
+  | .endLoans ids => some ⟨true,s.clear ids,m,fun e _ => by
+      simp only [runOp,emptied]; rfl⟩
   | .pack dst ids => do
     let ⟨xs,h⟩ ← fields s ids
     return ⟨true,write (s.clear ids) dst (.record xs),m,fun e _ => by

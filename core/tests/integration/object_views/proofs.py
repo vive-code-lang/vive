@@ -15,6 +15,15 @@ def prove(source, name, *additional):
 
 
 def prove_indices(probe):
+    probe.write_text("""record Item repr C tag:word derive copy forget
+record Row repr C cells:Item[3] derive copy forget
+pub fn lookup(i:word):word
+  using rows := buffer.init<Row>(1)?
+  first := Item(11)
+  buffer.put(rows, Row([first Item(23) first]))?
+  return rows[0].cells[i].tag
+""")
+    prove(probe, 'lookup', 'renderedWorker', 'renderedExport')
     probe.write_text("""type Mark<I> = u8
 fn pick<I>(xs:Mark<I>[], n:I):I => n
 pub fn next(n:u8):word
