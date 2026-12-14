@@ -125,29 +125,51 @@ private def successRank : Edge → Nat
   | .from pc .success => pc+1
   | _ => 0
 
-/-- Follow jumps in the failure tail back to a refusal or a
-    previously summarized cleanup. -/
-private def Cleanup.incoming? (cfg : CFG) (seen : Cleanups cfg) (root : Nat) :
-    (e : Edge) → Option (Path cfg (Incoming cfg e))
-  | .from src .refusal =>
-    let mask : Occupancy := if cfg.entry.size ≤ 64 then .narrow 0 else .wide {}
-    let writes := masked.add mask cfg.effects[src]!.refusal
-    some ⟨src,writes.val,fun i h _ v => .kept (writes.property i () h).2 v⟩
-  | .from pc .success => do
-    guard (root < pc)
-    let c : Cleanup cfg pc ← seen.get? pc <|> do
-      match order : cfg.predecessors[pc]! with
-      | [prev] =>
-        if _h : successRank prev < pc+1 then
-          let p ← Cleanup.incoming? cfg seen root prev
-          return ⟨p.start,p.writes,fun i h _ v => .sole order (p.kept i h _ v)⟩
-        else none
-      | _ => none
-    let writes := masked.add c.writes cfg.effects[pc]!.success
-    return ⟨c.start,writes.val,fun i h _ v =>
-      .kept (writes.property i () h).2 (c.kept i (writes.property i () h).1 _ v)⟩
-  | _ => none
-termination_by e => successRank e
+/-- Walk a failure tail in reverse. Gather only the writes on its
+    success edges, then apply them to the earlier cleanup's mask. -/
+private def Cleanup.incoming? (cfg : CFG) (seen : Cleanups cfg) (root : Nat)
+    (edge : Edge) : Option (Path cfg (Incoming cfg edge)) :=
+  walk edge [] (fun _ _ _ v => v)
+where
+  walk (e : Edge) (after : List (Nat × Definition))
+      (back : ∀ i v, after.lookup i = none → Incoming cfg e i v → Incoming cfg edge i v) :
+      Option (Path cfg (Incoming cfg edge)) :=
+    match e with
+    | .entry => none
+    | .from pc side =>
+      let effects := cfg.effects[pc]!
+      let here := match side with
+        | .success => effects.success
+        | .refusal => effects.refusal
+        | .preflight => []
+      let writes := here ++ after
+      have step : ∀ i v, writes.lookup i = none → Named cfg pc i v → Incoming cfg edge i v := by
+        intro i v miss src
+        simp only [writes,List.lookup_append,Option.or_eq_none] at miss
+        refine back i v miss.2 (.kept ?_ src)
+        cases side <;> exact miss.1
+      let finish (c : Cleanup cfg pc) : Path cfg (Incoming cfg edge) :=
+        let out := masked.add c.writes writes
+        ⟨c.start,out.val,fun i h v src => by
+          obtain ⟨miss,keep⟩ := out.property i () h
+          exact step i v keep (c.kept i miss v src)⟩
+      match side with
+      | .refusal =>
+        let mask : Occupancy := if cfg.entry.size ≤ 64 then .narrow 0 else .wide {}
+        some (finish ⟨pc,mask,fun _ _ _ src => src⟩)
+      | .success =>
+        if pc ≤ root then none
+        else match seen.get? pc with
+        | some c => some (finish c)
+        | none =>
+          match order : cfg.predecessors[pc]! with
+          | [prev] =>
+            if _h : successRank prev < pc+1 then
+              walk prev writes (fun i v h x => step i v h (.sole order x))
+            else none
+          | _ => none
+      | .preflight => none
+  termination_by successRank e
 
 @[inline] private def within (start stop : Nat) : Edge → Bool
   | .from k _ => start ≤ k && k < stop

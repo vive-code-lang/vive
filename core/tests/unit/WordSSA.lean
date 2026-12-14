@@ -256,22 +256,27 @@ private def refusedCalls : Bool := Id.run do
     read (.from 13 .success) (g.enter (.from 8 .success) header) == [some 29,some 31,some 37]
 
 -- The second refusal follows a long run of writes to y. The first
--- success may either jump into that run or overwrite x and return.
+-- success may overwrite x and return early. In the other run, x is
+-- overwritten in a long failure block after both returns.
 private def sharedCleanup (early : Bool) : Bool := Id.run do
   let d : Proc := {(default : Proc) with args := [slot "x",slot "y",slot "n"], yes := ["x"], no := ["x","y"]}
   let gate := fun k yes no => (.step (.cmp .lt (.reg 2) (.lit k)) yes no : Instr)
   let writes := (Array.range 8192).map fun i => step (6+i) (.set 1 (.lit i.toUInt64))
   let last := 6 + writes.size
   let no := last+3
+  let cleanup := if early then #[] else (Array.range 8192).map fun i =>
+    step (no+1+i) (.set 0 (.lit (100+i.toUInt64)))
   let code := #[step 0 (.set 0 (.reg 1)),gate 12 2 no,gate 6 3 6,gate 3 4 (no+1),
     if early then step 4 (.set 0 (.lit 37)) else .jump 5,if early then .ret true else .jump 6] ++
-    writes ++ #[gate 9 (last+1) (no+1),step (last+1) (.set 0 (.lit 41)),.ret true,.ret false,.jump no]
+    writes ++ #[gate 9 (last+1) (no+1),step (last+1) (.set 0 (.lit 41)),.ret true,.ret false] ++
+    cleanup ++ #[.jump no]
   let g := SSA.build d code
   let env := ({} : SSA.Environment).insert (.input 1) 17
-  let refused := fun pc => g.enter (.from (no+1) .success) (g.enter (.from pc .refusal) env)
+  let refused := fun pc => g.enter (.from (no+1+cleanup.size) .success) (g.enter (.from pc .refusal) env)
   let read := fun v => g.sites[no]!.returns.map (fun arg => SSA.Environment.read v arg.value)
+  let x := if early then 17 else 8291
   return read (g.enter (.from 1 .refusal) env) == [some 17,some 17] &&
-    read (refused 3) == [some 17,some 17] && read (refused last) == [some 17,some 8191]
+    read (refused 3) == [some x,some 17] && read (refused last) == [some x,some 8191]
 
 #guard sharedCleanup true
 #guard sharedCleanup false
