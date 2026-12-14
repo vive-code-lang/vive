@@ -43,7 +43,7 @@ theorem sections (r : Rules g) (s : Sections ws parts) (h : ∀ x ∈ parts, Wri
 
 open Vive.Source (memberName)
 
-theorem item (r : Rules g) (n : Header.Name (memberName w)) (slots_ : Slots scope ps loc (Vive.Source.sharedTypes ws) ss)
+theorem item (r : Rules g) (n : Header.Name (memberName w)) (slots_ : Slots scope ps loc (Vive.Core.Syntax.Variants.payloadTypes ws) ss)
     (init : Physical.Nominal.Initialized ss) :
     Written g (ref "storage-arm") (w :: ws) :=
   ((memberWord n).seq (r.grouped slots_ init)).grant (r.forms _ arm (by simp [shapes]))

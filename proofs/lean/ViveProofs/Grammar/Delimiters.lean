@@ -51,9 +51,9 @@ private theorem classification (valid : vocabulary.token kind t) : possible t.te
     · simp [digit]
     · simp [Vive.Core.wordLiteral?,digit,pure,Except.pure] at valid
   · simp [(Bool.and_eq_true_iff.mp valid).2]
-  · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (.inl ((Lexical.group_name_iff t).mp valid).1)
+  · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (Lexical.physical_member ((Lexical.group_name_iff t).mp valid).1)
     simp [name]
-  · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (.inl ((Lexical.group_tail_iff t).mp valid).1)
+  · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (Lexical.physical_member ((Lexical.group_tail_iff t).mp valid).1)
     simp [name]
   · contradiction
 

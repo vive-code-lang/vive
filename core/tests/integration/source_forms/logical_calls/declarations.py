@@ -746,6 +746,24 @@ pub fn caller(edit permit:mutbytes, n:word) -> a b c:word
         assert observe(fn, data, 1, 9) == (5, 11, 9)
         self.check_framed()
 
+    def test_quoted_group_markers_and_selected_fields(self):
+        (self.work / "model.vive").write_text("""pub opaque record Row read `read` `derive` hi:word hidden:word derive copy forget
+pub fn make(n:word):Row => Row(n,7,19,93)
+""")
+        fn = self.export("""import model (Row,make)
+record Page bounds(`read` `derive`):Row derive copy forget
+variant Choice = Skip | Pick `derive` bonus:word=19 derive copy forget
+pub fn caller(n:word) -> delta bonus:word
+  bounds := make(n)?
+  page := Page(bounds)
+  choice := Choice.Pick(page.`read`)
+  match choice
+    Skip => fail
+    Pick(a,b) => return a - page.`derive`, b
+""", [WORD])
+        self.assertEqual(observe(fn, 13)[:2], (6, 19))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_grouped_initializer(self):
         fn = self.export("""fn bump(edit n:word) -> value:u8
   n +%= 1

@@ -12,7 +12,7 @@ private theorem separate {a b head tail : List Char}
   rcases List.append_eq_append_iff.mp eq with ⟨mid,rfl,e⟩ | ⟨mid,rfl,e⟩ <;>
     cases mid <;> simp_all
 
-private theorem selection (r : Rules g) (nonempty : keys ≠ []) (valid : keys = ["*"] ∨ ∀ x ∈ keys, Header.Name x)
+private theorem selection (r : Rules g) (nonempty : keys ≠ []) (valid : keys = ["*"] ∨ ∀ x ∈ keys, Header.Name (memberName x))
     (start : ty.startsWith ":") (slot : SlotForm scope raw (memberName child ++ ty) s) :
     Written g lastField (child :: "(" :: keys ++ [")",ty]) := by
   obtain ⟨⟨head,spec,n,v,spelling,os,t,parts,id_,ann,form_,rfl⟩,bare,live⟩ := slot
@@ -45,8 +45,8 @@ private theorem selection (r : Rules g) (nonempty : keys ≠ []) (valid : keys =
       cases keys with
       | nil => contradiction
       | cons k ks =>
-        have names := Written.many (g:=g) (ws:=ks) (fun x mem => Written.name (valid x (.tail _ mem)))
-        exact ((Written.name (valid k (.head _))).seq names).right
+        have names := Written.many (g:=g) (ws:=ks) (fun x mem => memberWord (valid x (.tail _ mem)))
+        exact ((memberWord (valid k (.head _))).seq names).right
     have finish := chosen.seq ((Written.lit ")").seq last)
     have all := (memberWord first).seq ((Written.lit "(").seq finish)
     exact (all.grant (r.forms "selected-field" selected (by simp [shapes]))).right
@@ -73,7 +73,7 @@ private def opened : Option (String × List String) → List String
 
 private def names (ws : List String) : Option (String × List String) → Prop
   | none => True
-  | some (_,ks) => ks = ["*"] ∧ ws.head? = some ")" ∨ ∀ x ∈ ks, Header.Name x
+  | some (_,ks) => ks = ["*"] ∧ ws.head? = some ")" ∨ ∀ x ∈ ks, Header.Name (memberName x)
 
 private theorem collect (r : Rules g) (valid : names ws state)
     (out : RecordMembers.collectSelections ws state = some result) :
@@ -89,7 +89,7 @@ private theorem collect (r : Rules g) (valid : names ws state)
     obtain ⟨⟨xs,paths⟩,read,done⟩ := Option.bind_eq_some.mp tail
     cases done
     simp [guard] at guarded
-    have chosen : keys.reverse = ["*"] ∨ ∀ x ∈ keys.reverse, Header.Name x := by
+    have chosen : keys.reverse = ["*"] ∨ ∀ x ∈ keys.reverse, Header.Name (memberName x) := by
       rcases valid with ⟨rfl,_⟩ | ok
       · exact .inl rfl
       · exact .inr (by simpa using ok)
@@ -106,13 +106,13 @@ private theorem collect (r : Rules g) (valid : names ws state)
     obtain ⟨_,guarded,tail⟩ := Option.bind_eq_some.mp out
     simp [guard] at guarded
     have valid' : names rest (some (child,key::keys)) := by
-      cases good : Vive.Identifier.valid key true
+      cases good : Vive.Identifier.valid (memberName key) true
       · obtain ⟨rfl,rfl,stop⟩ := guarded good
         exact .inl ⟨rfl,stop⟩
       · rcases valid with ⟨_,stop⟩ | known
         · have eq : key = ")" := Option.some.inj stop
           subst key
-          exact (by decide : ¬ Vive.Identifier.valid ")" true) good |>.elim
+          exact (by decide : ¬ Vive.Identifier.valid (memberName ")") true) good |>.elim
         · exact .inr (List.forall_mem_cons.mpr ⟨(Grammar.Lexical.name_iff _ true).mp good,known⟩)
     simpa [opened,List.append_assoc] using ih valid' tail
   | case5 word rest _ ih =>

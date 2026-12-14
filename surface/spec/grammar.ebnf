@@ -514,8 +514,8 @@ place-field = name-part, ":", place-type ;
 record-header = [ "opaque" ], [ "mobile" ], "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
               | [ "mobile" ], "resource", place-name, record-layout, [ anchor ]
               | "host", CORE-NAME ;
-(* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
-   GROUP-TAIL is an unquoted identifier excluding derive. *)
+(* GROUP-NAME and GROUP-TAIL accept identifiers and backtick-quoted names.
+   Neither accepts bare derive. GROUP-NAME also excludes bare read, order, repr, align, allocator, anchored, paired and vtable. *)
 selected-field = CORE-NAME, "(", ( "*" | GROUP-TAIL, { GROUP-TAIL } ), ")", ":", place-type ;
 field-prefix = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ] ;
 field-initializer = "=", ( signed-integer | scalar-member ) ;

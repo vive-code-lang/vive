@@ -41,11 +41,11 @@ private theorem sequence (r : Rules g) (h : Fields scope raw ws ms fs rs)
   | field _ item _ ih =>
     cases src with
     | cons _ slot rest =>
-      have member := ((marks r valid).seq ((Written.nil (a:=name)).seq (slot item))).grant
+      have member := ((marks r valid).seq ((Written.nil (a:=member)).seq (slot item))).grant
         (r.forms "record-field" field (by simp [shapes]))
       simpa [List.append_assoc] using member.more (ih rest (.inl rfl))
 
-open Vive.Source (RecordMembers)
+open Vive.Source (RecordMembers memberName)
 
 private theorem tailFields (xs : List String) (h : Fields scope raw (xs ++ ys) ms fs rs) :
     ∃ ms' fs' rs', Fields scope raw ys ms' fs' rs' := by
@@ -56,7 +56,7 @@ private theorem tailFields (xs : List String) (h : Fields scope raw (xs ++ ys) m
     | flag _ _ rest | field _ _ rest => exact ih rest
 
 private theorem expanded (r : Rules g) (ws : List String) (src : Spelling g ws original) (valid : Marks flags_)
-    (names : ∀ x ∈ ns, Header.Name x)
+    (names : ∀ x ∈ ns, Header.Name (memberName x))
     (out : RecordMembers.expand flags_ ns ws = some ys)
     (h : Fields scope raw ys flags_ fs rs) :
     Written g (many (ref "record-field")) (flags_.reverse ++ ns.reverse ++ original) := by
@@ -73,8 +73,8 @@ private theorem expanded (r : Rules g) (ws : List String) (src : Spelling g ws o
     split at out
     · rename_i bare
       have ok := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp bare).1
-      have names' : ∀ y ∈ x::ns, Header.Name y := by simpa using And.intro ok names
-      rw [single (ok.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide))]
+      have names' : ∀ y ∈ x::ns, Header.Name (memberName y) := by simpa using And.intro ok names
+      rw [single (Grammar.Lexical.member_no_colon ok)]
       simpa [List.append_assoc] using ih remaining valid names' out h
     · split at out
       · rename_i flag
@@ -93,8 +93,8 @@ private theorem expanded (r : Rules g) (ws : List String) (src : Spelling g ws o
         cases last with
         | flag m => exact (plain ((Physical.Nominal.marker_iff x).mpr m)).elim
         | field _ item next =>
-          have prefix_ : Written g (many name) ns.reverse :=
-            Written.many (fun n mem => Written.name (names n (by simpa using mem)))
+          have prefix_ : Written g (many member) ns.reverse :=
+            Written.many (fun n mem => memberWord (names n (by simpa using mem)))
           have block := ((marks r valid).seq (prefix_.seq (slot item))).grant
             (r.forms "record-field" field (by simp [shapes]))
           have tail := ih remaining (.inl rfl) (by simp) rest next

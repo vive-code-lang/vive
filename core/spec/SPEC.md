@@ -1632,7 +1632,7 @@ to publish it. The reader binds its fields to a byte-view schema. The
 declaration takes no product permissions. A transparent `type` alias can
 name the resulting view.
 
-In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from `places: T` and expands a group such as `..Channels:u8` in collection order. All names must be distinct across the product.
+In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from `places: T` and expands a group such as `..Channels:u8` in collection order. A name in backticks can share the final type and appear in a child selection. All names must be distinct across the product after removing the backticks.
 
 A child field can expose the names of selected members. In `bounds(start limit):Span`, both `start` and `limit` must be fields of `Span`, and neither may name another field or selection of the parent. A lone `*` in `bounds(*):Span` selects every directly stored field in declaration order. It excludes projections declared by `Span`, and the same uniqueness and visibility rules apply. Storage and construction use the single `bounds` field. A Surface access to `page.limit` resolves to the same checked path as `page.bounds.limit`.
 
@@ -2034,14 +2034,14 @@ storage-nominal = storage-record | storage-resource | storage-variant
                 | storage-host | storage-opaque | storage-vtable ;
 record-origin = "anchored", storage-type, [ "via", NAME ] | "paired", NAME, NAME ;
 field-markers = "read", [ "order" ] | "order", [ "read" ] ;
-selected-field = CORE-NAME, "(", ( "*" | NAME, { NAME } ), ")", ":", storage-type ;
-record-field = [ field-markers ], { NAME }, ( typed-slot | selected-field ) ;
+selected-field = CORE-NAME, "(", ( "*" | CORE-NAME, { CORE-NAME } ), ")", ":", storage-type ;
+record-field = [ field-markers ], { CORE-NAME }, ( typed-slot | selected-field ) ;
 derived-use = "copy" | "forget" | "share" ;
 derived-uses = "derive", derived-use, { derived-use } ;
 storage-product = [ record-origin ], { record-field }, [ derived-uses ], NL ;
 storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-layout, storage-product ;
 storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, record-layout, storage-product ;
-storage-arm = CORE-NAME, { { NAME }, typed-slot } ;
+storage-arm = CORE-NAME, { { CORE-NAME }, typed-slot } ;
 storage-arms = storage-arm, { "|", storage-arm } ;
 storage-variant = [ "private" | "sealed" ], [ "mobile" ], "variant", GENERIC-NAME,
                   [ record-origin ], [ "=" ], storage-arms, [ derived-uses ], NL ;

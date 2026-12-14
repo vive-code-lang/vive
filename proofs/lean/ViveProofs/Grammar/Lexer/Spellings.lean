@@ -66,6 +66,11 @@ theorem float_bare (h : Lexical.Floating text) : BareWord text := by
     word and big-endian byte spellings. Neither adds a frame operand class. -/
 def OperandClass (kind : String) := kind ∉ ["FRAGMENT-TOKEN","WORD-LITERAL","BE-QUOTED-BYTES"]
 
+private theorem physical_form (h : Lexical.PhysicalName text) : BareWord text ∨ Quoted text := by
+  rcases h with name | ⟨_,eq,body⟩
+  · exact .inl (name_bare name)
+  · exact .inr (.plain eq (by decide) body)
+
 theorem class_form {t : Token} (word : OperandClass kind)
     (h : Lexical.vocabulary.token kind t) : BareWord t.text ∨ Quoted t.text := by
   simp [OperandClass] at word
@@ -83,18 +88,16 @@ theorem class_form {t : Token} (word : OperandClass kind)
     | binary eq body => exact .inr (.binary eq body.quoted)
   · simp at word
   · simp at word
-  · rcases (Lexical.core_name_iff t).mp h with name | ⟨_,eq,body⟩
-    · exact .inl (name_bare name)
-    · exact .inr (.plain eq (by decide) body)
+  · exact physical_form ((Lexical.core_name_iff t).mp h)
   · apply Or.inl
     rcases Bool.or_eq_true_iff.mp h with name | base
     · exact name_bare ((Lexical.name_iff _).mp (Bool.and_eq_true_iff.mp name).1)
     have bare {ks : List String} (hit : ks.contains t.text) (all : ∀ s ∈ ks, BareWord s) :=
       all _ (List.contains_iff_mem.mp hit)
     exact bare base (by unfold BareWord Run; decide)
-  · exact .inl (name_bare ((Lexical.group_name_iff t).mp h).1)
+  · exact physical_form (Lexical.physical_member ((Lexical.group_name_iff t).mp h).1)
   · simp at word
-  · exact .inl (name_bare ((Lexical.group_tail_iff t).mp h).1)
+  · exact physical_form (Lexical.physical_member ((Lexical.group_tail_iff t).mp h).1)
   · contradiction
 
 private theorem WordChar.route (piece : WordChar c) (all : Run WordChar (c :: rest)) : select c rest = .token := by

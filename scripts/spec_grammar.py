@@ -157,7 +157,8 @@ def terminals(words, position):
             matches['WORD-LITERAL'] = end
     if kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}'):
         matches['FRAGMENT-TOKEN'] = end
-    if GROUP.fullmatch(value) and value != 'derive':
+    name = value[1:-1] if value.startswith('`') else value
+    if GROUP.fullmatch(name) and value != 'derive':
         matches['GROUP-TAIL'] = end
         if value not in GROUP_PREFIXES:
             matches['GROUP-NAME'] = end

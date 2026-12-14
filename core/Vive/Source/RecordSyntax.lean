@@ -108,7 +108,7 @@ def origins : List String → Option String × Option String × Option (String �
 /-- The first bare name must be distinct from header syntax and markers.
     After it, only the permissions delimiter interrupts a group. -/
 def bare (x : String) (first : Bool) : Bool :=
-  Identifier.valid x true && (x != "derive" &&
+  Identifier.valid (memberName x) true && (x != "derive" &&
     (!first || !["read","order","repr","align","allocator","anchored","paired","vtable"].contains x))
 
 def isMarker (x : String) := x == "read" || x == "order"
@@ -131,7 +131,7 @@ def expand (flags names : List String) : List String → Option (List String)
     else do
       let ty ← (x.splitOn ":")[1]?
       let rest ← expand [] [] xs
-      let before := names.reverse.flatMap fun n => (n ++ ":" ++ ty) :: flags.reverse
+      let before := names.reverse.flatMap fun n => (memberName n ++ ":" ++ ty) :: flags.reverse
       return before ++ x :: rest
 
 /-- Separate explicit selections from typed storage, keeping the original
@@ -144,9 +144,9 @@ def collectSelections : List String → Option (String × List String) →
     guard (!keys.isEmpty && ty.startsWith ":")
     let (fields, paths) ← collectSelections rest none
     let child := memberName child
-    return ((child ++ ty) :: fields, keys.reverse.map (·,child) ++ paths)
+    return ((child ++ ty) :: fields, keys.reverse.map (memberName ·,child) ++ paths)
   | key :: rest, some (child, keys) => do
-    guard (Identifier.valid key true || (key == "*" && keys.isEmpty && rest.head? == some ")"))
+    guard (Identifier.valid (memberName key) true || (key == "*" && keys.isEmpty && rest.head? == some ")"))
     collectSelections rest (some (child, key :: keys))
   | word :: rest, none => do
     let (fields, paths) ← collectSelections rest none

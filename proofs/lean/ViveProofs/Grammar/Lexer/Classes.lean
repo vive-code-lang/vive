@@ -53,12 +53,21 @@ theorem Lexeme.unquoted {text : String} (h : Lexeme text.toList) :
   · contradiction
   · exact h.as_name name_.1 (ordinary name_.2)
 
+theorem Lexeme.member {text : String} (h : Lexeme text.toList) :
+    Lexical.Name (Vive.Source.memberName text) true ↔
+    Lexical.Name (Vive.Source.memberName text) (text.front == '`') := by
+  cases eq : text.front == '`'
+  · simpa [Vive.Source.memberName,eq] using h.unquoted
+  · rfl
+
 theorem LocatedStream.group_name (s : LocatedStream site src ts) (m : t ∈ ts.dropLast) :
-    Lexical.vocabulary.token "GROUP-NAME" t ↔ Lexical.Name t.text ∧ t.text ≠ "derive" ∧ t.text ∉ Lexical.groupMarkers := by
-  rw [Lexical.group_name_iff,((s.tokens.2 _ m).2.form).unquoted]
+    Lexical.vocabulary.token "GROUP-NAME" t ↔
+      Lexical.Name (Vive.Source.memberName t.text) (t.text.front == '`') ∧ t.text ≠ "derive" ∧ t.text ∉ Lexical.groupMarkers := by
+  rw [Lexical.group_name_iff,((s.tokens.2 _ m).2.form).member]
 
 theorem LocatedStream.group_tail (s : LocatedStream site src ts) (m : t ∈ ts.dropLast) :
-    Lexical.vocabulary.token "GROUP-TAIL" t ↔ Lexical.Name t.text ∧ t.text ≠ "derive" := by
-  rw [Lexical.group_tail_iff,((s.tokens.2 _ m).2.form).unquoted]
+    Lexical.vocabulary.token "GROUP-TAIL" t ↔
+      Lexical.Name (Vive.Source.memberName t.text) (t.text.front == '`') ∧ t.text ≠ "derive" := by
+  rw [Lexical.group_tail_iff,((s.tokens.2 _ m).2.form).member]
 
 end ViveProofs.Grammar.Lexer

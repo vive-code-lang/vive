@@ -63,9 +63,10 @@ private theorem delimited (xs : List Char) (ok : ∀ c ∈ xs, c ≠ '\n' ∧ c 
     obtain ⟨a,b,d⟩ := ok c (.head cs)
     exact .plain a b d (ih (fun x member => ok x (.tail c member)))
 
-theorem physical_member (n : Name (Vive.Source.memberName w) true) : PhysicalName w := by
-  unfold Vive.Source.memberName at n
-  split at n
+theorem member_spelling (w : String) :
+    w = Vive.Source.memberName w ∨ w.toList = '`' :: ((Vive.Source.memberName w).toList ++ ['`']) := by
+  unfold Vive.Source.memberName
+  split
   · rename_i yes
     obtain ⟨start,stop⟩ := Bool.and_eq_true_iff.mp yes
     let tail := w.drop 1
@@ -74,14 +75,26 @@ theorem physical_member (n : Name (Vive.Source.memberName w) true) : PhysicalNam
       change w.data = '`' :: (w.drop 1).data
       change w.data = '`' :: xs at eq
       rw [Text.drop_eq,eq]; rfl
-    refine .inr ⟨_,head,?_⟩
-    rw [(Text.endsWith_dropRight tail "`").mp stop]
+    exact .inr (head.trans (congrArg (List.cons '`') ((Text.endsWith_dropRight tail "`").mp stop)))
+  · exact .inl rfl
+
+theorem member_colon (w : String) : ':' ∈ w.toList ↔ ':' ∈ (Vive.Source.memberName w).toList := by
+  rcases member_spelling w with plain | quoted
+  · rw [← plain]
+  · rw [quoted]; simp
+
+theorem member_no_colon (n : Name (Vive.Source.memberName w) true) : ':' ∉ w.toList :=
+  mt (member_colon w).mp (n.excludes (by unfold Subsequent Initial; decide))
+
+theorem physical_member (n : Name (Vive.Source.memberName w) true) : PhysicalName w := by
+  rcases member_spelling w with plain | quoted
+  · exact .inl (plain.symm ▸ n)
+  · refine .inr ⟨_,quoted,?_⟩
     apply delimited
     intro c member
     have banned (a : Char) (bad : ¬ Subsequent a true) : c ≠ a :=
       fun eq => n.excludes bad (eq ▸ member)
     refine ⟨banned _ ?_,banned _ ?_,banned _ ?_⟩ <;> unfold Subsequent Initial <;> decide
-  · exact .inl n
 
 theorem physical_iff (text : String) : physicalName text ↔ PhysicalName text := by
   unfold physicalName PhysicalName

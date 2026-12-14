@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Literals.Symbols
 import ViveProofs.CoreSyntax.Layouts.Order
 import ViveProofs.CoreSyntax.Physical.Nominal.Attributes
 import ViveProofs.CoreSyntax.Physical.Nominal.Cases
@@ -16,8 +17,7 @@ open Header (bind_iff)
 private theorem typed {slot : String} (ann : (slot.splitOn ":")[1]? = some ty) : ¬RecordMembers.bare slot first := by
   intro id
   have valid := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp id).1
-  have no : ':' ∉ slot.toList := valid.excludes
-    (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+  have no := Grammar.Lexical.member_no_colon valid
   have whole : slot.splitOn ":" = [slot] := (Text.splitOn_one slot ':').mpr ⟨rfl,no⟩
   simp [whole] at ann
 
@@ -45,7 +45,7 @@ theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMember
     (ordinary : ¬RecordMembers.isMarker slot)
     (annotation : (slot.splitOn ":")[1]? = some ty) (tail : RecordMembers.expand [] [] rest = some ys) :
     RecordMembers.expand flags pending (names ++ slot :: rest) =
-      some ((pending.reverse ++ names).flatMap (fun n => (n ++ ":" ++ ty) :: flags.reverse) ++ slot :: ys) := by
+      some ((pending.reverse ++ names).flatMap (fun n => (memberName n ++ ":" ++ ty) :: flags.reverse) ++ slot :: ys) := by
   induction names generalizing pending with
   | nil =>
     simp [RecordMembers.expand,typed annotation,ordinary,annotation,tail]
@@ -60,7 +60,7 @@ theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMember
 /-- A selected group removes exactly its parenthesized names from the
     storage list. The explicit selectors keep their source order. -/
 private theorem scanKeys (names : List String)
-    (valid : ∀ n ∈ names, Vive.Identifier.valid n true)
+    (valid : ∀ n ∈ names, Vive.Identifier.valid (memberName n) true)
     (notEnd : ∀ n ∈ names, n ≠ ")") :
     RecordMembers.collectSelections (names ++ ")" :: ty :: rest) (some (child,prior)) =
       RecordMembers.collectSelections (")" :: ty :: rest) (some (child,names.reverse ++ prior)) := by
@@ -73,14 +73,14 @@ private theorem scanKeys (names : List String)
       ih (fun x h => valid x (.tail _ h)) (fun x h => notEnd x (.tail _ h))]
 
 theorem selectedGroup (names : List String) (present : names ≠ [])
-    (valid : ∀ n ∈ names, Vive.Identifier.valid n true)
+    (valid : ∀ n ∈ names, Vive.Identifier.valid (memberName n) true)
     (annotated : ty.startsWith ":" = true)
     (tail : RecordMembers.collectSelections rest none = some (storage, selections)) :
     RecordMembers.selections (child :: "(" :: names ++ ")" :: ty :: rest) =
-      ((memberName child ++ ty) :: storage, names.map (·,memberName child) ++ selections) := by
+      ((memberName child ++ ty) :: storage, names.map (memberName ·,memberName child) ++ selections) := by
   have notEnd (n : String) (h : n ∈ names) : n ≠ ")" := by
     intro eq; subst n
-    have no : Vive.Identifier.valid ")" true = false := by decide
+    have no : Vive.Identifier.valid (memberName ")") true = false := by decide
     simpa [no] using valid ")" h
   simp [RecordMembers.selections,RecordMembers.collectSelections,guard,scanKeys names valid notEnd,tail,annotated,present]
 
@@ -88,7 +88,8 @@ theorem selectedAll (annotated : ty.startsWith ":" = true)
     (tail : RecordMembers.collectSelections rest none = some (storage, selections)) :
     RecordMembers.selections (child :: "(" :: "*" :: ")" :: ty :: rest) =
       ((memberName child ++ ty) :: storage, ("*",memberName child) :: selections) := by
-  simp [RecordMembers.selections,RecordMembers.collectSelections,guard,tail,annotated]
+  have star : memberName "*" = "*" := by decide
+  simp [RecordMembers.selections,RecordMembers.collectSelections,guard,tail,annotated,star]
 
 theorem sameStorage (a b : RecordMembers)
     (same : (RecordMembers.selections a.fields).1 = (RecordMembers.selections b.fields).1) :

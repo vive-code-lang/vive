@@ -14,9 +14,14 @@ def alternatives (words : List String) : List (List String) :=
 def matchArgs (subject : String) (arms : List (List String)) : List String :=
   (if subject == "call" then "`call`" else subject) :: List.intercalate ["|"] arms
 
+def payloadTypes (row : List String) : List String :=
+  if row.all (·.contains ':') then row else
+  Source.groupTypes id (fun word suffix =>
+    if word.contains ':' then word else Source.memberName word ++ suffix) row ""
+
 /-- The next type applies to preceding payload names in the same arm. -/
 def typedArm : List String → List String
-  | tag :: fields => Source.memberName tag :: Source.sharedTypes fields
+  | tag :: fields => Source.memberName tag :: payloadTypes fields
   | [] => []
 
 def declaredArms (words : List String) : List (List String) :=

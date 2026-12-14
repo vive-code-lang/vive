@@ -344,6 +344,9 @@ default. A field default such as `initial:word=u16.max` supplies
 declaration. In `Span<T>`, `stride` has the known `word` domain, and
 `first` stays required because `T` is unconstrained.
 
+Quote a name that would otherwise start a marker or a permissions clause.
+In ``record Flags read `read` `derive` end:word``, all three fields are readable words.
+
 A group shares its default. Given `record Cursor repr C index offset:word=0 derive copy forget`,
 write `Cursor()` or `cursor:Cursor := .()` to start with both fields
 zero. `Cursor(..row)` takes each field from `row` if present.

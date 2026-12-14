@@ -69,11 +69,11 @@ theorem core_name_iff (t : Token) : vocabulary.token "CORE-NAME" t ↔ PhysicalN
 def groupMarkers := ["read","order","repr","align","allocator","anchored","paired","vtable"]
 
 theorem group_name_iff (t : Token) :
-    vocabulary.token "GROUP-NAME" t ↔ Name t.text true ∧ t.text ≠ "derive" ∧ t.text ∉ groupMarkers := by
+    vocabulary.token "GROUP-NAME" t ↔ Name (Vive.Source.memberName t.text) true ∧ t.text ≠ "derive" ∧ t.text ∉ groupMarkers := by
   simp [vocabulary,Vive.Source.RecordMembers.bare,groupMarkers,name_iff]
 
 theorem group_tail_iff (t : Token) :
-    vocabulary.token "GROUP-TAIL" t ↔ Name t.text true ∧ t.text ≠ "derive" := by
+    vocabulary.token "GROUP-TAIL" t ↔ Name (Vive.Source.memberName t.text) true ∧ t.text ≠ "derive" := by
   simp [vocabulary,Vive.Source.RecordMembers.bare,name_iff]
 
 /-- Physical operands use the same escape decoder as Core. -/

@@ -8,7 +8,8 @@ import ViveProofs.Text.Trim
 namespace ViveProofs.CoreSyntax.Ebnf.Nominal.Rules
 open Grammar.Rule (many)
 open Physical.Nominal (Slots Initialized)
-open Vive.Source (sharedTypes groupTypes)
+open Vive.Source (groupTypes memberName)
+open Vive.Core.Syntax.Variants (payloadTypes)
 
 private def Suffix (s : String) := s = "" ∨ ∃ xs, s.toList = ':' :: xs
 
@@ -42,18 +43,18 @@ private theorem bare (no : x.contains ':' = false) (post : Suffix suffix)
     simpa [headEq,Header.vacancy,used] using valid.2
   exact ⟨labelEq.symm ▸ valid.1,fun e => by rw [e] at spelling; contradiction⟩
 
-theorem grouped (r : Rules g) (slots_ : Slots scope ps loc (sharedTypes ws) ss) (init : Initialized ss) :
+theorem grouped (r : Rules g) (slots_ : Slots scope ps loc (payloadTypes ws) ss) (init : Initialized ss) :
     Written g (many payloadGroup) ws := by
-  unfold sharedTypes at slots_
+  unfold payloadTypes at slots_
   split at slots_
   · exact Written.many (fun _ m => let ⟨_,_,it⟩ := slots_.left m; Written.nil.seq (r.slot it))
   unfold groupTypes at slots_
   generalize hs : (fun (x : String) (post,tail) =>
-    let word := x.takeWhile (· != '=')
+    let word := id x
     let next := if word.contains ':' then word.dropWhile (· != ':') else post
-    (next,(if x.contains ':' then x else x ++ post) :: tail)) = step at slots_
+    (next,(if x.contains ':' then x else memberName x ++ post) :: tail)) = step at slots_
   suffices h : ∀ xs : List String, let row := xs.foldr step ("",[])
-      Suffix row.1 ∧ ∀ {ns ss}, (∀ n ∈ ns, Header.Name n) → (row.1 = "" → ns = []) →
+      Suffix row.1 ∧ ∀ {ns ss}, (∀ n ∈ ns, Header.Name (memberName n)) → (row.1 = "" → ns = []) →
         Slots scope ps loc row.2 ss → Initialized ss →
         Written g (many payloadGroup) (ns.reverse ++ xs) from
     (h ws).2 (ns := []) (by simp) (by simp) slots_ init
@@ -77,12 +78,14 @@ theorem grouped (r : Rules g) (slots_ : Slots scope ps loc (sharedTypes ws) ss) 
     | cons slot rest =>
       obtain ⟨first,more⟩ := List.forall_mem_cons.mp live
       split at slot
-      · have names : Written g (many name) ns.reverse :=
-          Written.many (fun n mem => Written.name (valid n (by simpa using mem)))
+      · have names : Written g (many member) ns.reverse :=
+          Written.many (fun n mem => memberWord (valid n (by simpa using mem)))
         have next := ih.2 (ns := []) (by simp) (by simp) rest more
         simpa [List.append_assoc] using (names.seq (r.slot slot)).more next
       · rename_i no
-        obtain ⟨n,notEnd⟩ := bare (Bool.eq_false_iff.mpr no) ih.1 slot first.1
+        have plain := (Text.contains_false x ':').mp (Bool.eq_false_iff.mpr no)
+        have untyped := (Text.contains_false _ ':').mpr (mt (Grammar.Lexical.member_colon x).mpr plain)
+        obtain ⟨n,notEnd⟩ := bare untyped ih.1 slot first.1
         have next := ih.2 (ns := x::ns) (List.forall_mem_cons.mpr ⟨n,valid⟩) (fun e => (notEnd e).elim) rest more
         simpa [List.append_assoc] using next
 

@@ -68,10 +68,8 @@ private def readEmpty (header : Line) (derives : List String) :
 
 /-- Core uses a distinct field identity for each payload position. -/
 private def payloadFields (fields : List String) : List String :=
-  (Core.Syntax.Variants.alternatives (fields.drop 1)).flatMap fun arm => match arm with
-    | tag :: payload =>
-      let tag := memberName tag
-      groupTypes id (fun w suffix => tag ++ "." ++ (if w.contains ':' then w else w ++ suffix)) payload ""
+  (Core.Syntax.Variants.declaredArms fields).flatMap fun arm => match arm with
+    | tag :: payload => payload.map (tag ++ "." ++ ·)
     | [] => []
 
 /-- Expand field groups for constructor metadata. Preserve the ordinary
