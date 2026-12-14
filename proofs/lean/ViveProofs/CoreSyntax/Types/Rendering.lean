@@ -16,18 +16,6 @@ private theorem components {ys : List Ty} (read : ∀ y ∈ ys, Printed scope y)
     obtain ⟨es,forms,types⟩ := ih (fun z m => read z (List.mem_cons_of_mem _ m))
     exact ⟨e::es,.cons syntax_ forms,.cons ty types⟩
 
-private theorem naturalName {n : String} {r : IntRep} (hit : IntRep.ofName? n = some r) :
-    (IntDomain.full r).spelling = n := by
-  unfold IntRep.ofName? IntRep.byName? at hit
-  split at hit <;> cases hit <;> rfl
-
-private theorem builtin (h : TypeExpr.builtinAtom n = some t) : t.spelling = n := by
-  unfold TypeExpr.builtinAtom at h
-  simp only [IntRep.byName?_eq_map] at h
-  split at h <;> first
-    | (cases h; rw [Ty.spelling,Ty.spell] <;> rfl)
-    | (obtain ⟨_,pick,rfl⟩ := Option.map_eq_some'.mp h; rw [Ty.spelling,Ty.spell]; exact naturalName pick)
-
 private theorem nominal (n : String) (args : List Ty) :
     (Ty.named n args).spelling = applied n (args.map Ty.spelling) := by
   cases args <;> simp [applied,Ty.spelling,Ty.spell] <;> rfl
@@ -44,7 +32,7 @@ private theorem formatted (h : Scope scope) (regular : name ≠ "array") (run : 
   cases lookup : TypeExpr.builtinAtom name <;> simp only [lookup] at run
   case some v =>
     cases ts <;> cases run
-    exact builtin lookup
+    exact (TypeExpr.builtinAtom_name lookup).2.2
   simp only [beq_iff_eq,regular,↓reduceIte,pure_bind] at run
   split at run
   · rename_i make known

@@ -4,12 +4,14 @@ import Vive.Core.IR.ValueType
 /-! Built-in type names shared by the source and declaration readers. -/
 namespace Vive.Core
 
-def TypeExpr.builtinAtom : String → Option Ty
-  | "f32" => some (.fp .binary32) | "f64" => some (.fp .binary64)
-  | "bool" => some .boolean | "str" => some (.host .text)
-  | "word" => some .word | "u8" => some .octet | "owner" => some .owner | "span" => some .span
-  | "bytes" => some .bytes | "mutbytes" => some .mutbytes
-  | n => IntRep.byName? (fun r => .integer (.structural (.full r))) n
+def TypeExpr.builtinAtom (n : String) : Option Ty :=
+  if n.front == 'i' || n.front == 'u' then IntRep.byName? (fun r => .ofIntDomain (.full r)) n
+  else match n with
+    | "word" => some .word | "bool" => some .boolean | "str" => some (.host .text)
+    | "f32" => some (.fp .binary32) | "f64" => some (.fp .binary64)
+    | "owner" => some .owner | "span" => some .span
+    | "bytes" => some .bytes | "mutbytes" => some .mutbytes
+    | _ => none
 
 def TypeExpr.builtinUnary : String → Option (Ty → Ty)
   | "view" => some (.view false) | "mutview" => some (.view true)

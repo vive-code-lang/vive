@@ -154,6 +154,45 @@ def TypeScope.resolveExpr (scope : TypeScope) (bound : List (String × Ty)) : Ty
 def TypeScope.resolve (scope : TypeScope) (params : List String) (source : String) : Result Ty := do
   scope.resolveExpr (params.map fun n => (n,.var n)) (← TypeExpr.read source)
 
+/-- A builtin spelling is a nullary application. Use the full
+    resolver for names shadowed by a host or bound parameter. -/
+private def resolveBuiltin (scope : TypeScope) (params : List String) (source : String) : Result Ty := do
+  if let some t := TypeExpr.builtinAtom source then
+    unless params.contains source || scope.hosts.contains source do return t
+  scope.resolve params source
+
+/-- Builtins parse as unmarked names without arguments and render unchanged. -/
+theorem TypeExpr.builtinAtom_name (h : TypeExpr.builtinAtom n = some t) :
+    TypeExpr.read n = .ok (.app n []) ∧ TypeExpr.nominalKey n = n ∧ t.spelling = n := by
+  unfold TypeExpr.builtinAtom at h
+  split at h <;> (try unfold IntRep.byName? at h) <;> split at h
+  all_goals cases h <;> simp +decide [TypeExpr.read,TypeExpr.parse,typeApplication,SourceSlots.symbolEnd?,
+    Identifier.prefixEnd?,Text.scan,bind,Except.bind,Ty.ofIntDomain,Ty.spelling,Ty.spell] <;> constructor <;> rfl
+
+@[csimp] private theorem resolveBuiltin_eq : TypeScope.resolve = resolveBuiltin := by
+  funext scope params n
+  unfold resolveBuiltin
+  split
+  · rename_i t atom
+    split
+    · rfl
+    rename_i fresh
+    simp only [Bool.or_eq_true,not_or,List.contains_iff_mem] at fresh
+    have unbound : (params.map fun p => (p,Ty.var p)).lookup n = none := by
+      simp
+      rintro _ mem rfl
+      exact fresh.1 mem
+    obtain ⟨read,key,_⟩ := TypeExpr.builtinAtom_name atom
+    have empty : TypeExpr.packed? n [] = none ∧ scope.packetInput? n [] = none := by
+      unfold TypeExpr.packed? TypeScope.packetInput?
+      cases (n == "bytes" || n == "mutbytes") <;> exact ⟨rfl,rfl⟩
+    simp only [TypeScope.resolve,read,bind,Except.bind,TypeScope.resolveExpr,empty.1,List.mapM_nil]
+    change scope.resolveApp (params.map fun n => (n,.var n)) n [] = _
+    unfold TypeScope.resolveApp
+    simp only [key,ite_self,unbound,if_neg fresh.2,empty.2,atom]
+    rfl
+  · rfl
+
 def parseTy (params : List String) (source : String) : Result Ty :=
   ({} : TypeScope).resolve params source
 

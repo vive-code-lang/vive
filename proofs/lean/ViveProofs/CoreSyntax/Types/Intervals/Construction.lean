@@ -14,10 +14,11 @@ private theorem Children.bind (h : Children ts) (ps : List String) : Bound (ps.z
 
 private theorem atom (read : TypeExpr.builtinAtom n = some t) : Ranged t := by
   unfold TypeExpr.builtinAtom at read
-  simp only [IntRep.byName?_eq_map] at read
-  split at read <;> try (cases read; constructor)
-  obtain ⟨r,_,rfl⟩ := Option.map_eq_some.mp read
-  exact .integer (full r)
+  split at read
+  · rw [IntRep.byName?_eq_map] at read
+    obtain ⟨r,_,rfl⟩ := Option.map_eq_some.mp read
+    exact .ofIntDomain (full r)
+  · split at read <;> cases read <;> constructor
 
 theorem constructor_ (aliases : Templates scope) (bound : Bound xs) (children : Children ts)
     (read : TypeScope.resolveApp scope xs n ts = .ok t) : Ranged t := by
