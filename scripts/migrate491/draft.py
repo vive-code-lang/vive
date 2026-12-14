@@ -278,7 +278,7 @@ class Draft(Source):
                 quoted_slot = name == "slot_join" and payload.startswith("`")
                 single = member or quoted_slot or name in (
                     "names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer",
-                    "storage_places", "storage_labels")
+                    "storage_places", "storage_labels", "instruction_calls")
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 if name == "range_columns":
