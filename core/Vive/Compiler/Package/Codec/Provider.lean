@@ -65,6 +65,7 @@ deriving instance ToJson, FromJson for Core.ForeignMode
 deriving instance ToJson, FromJson for Core.CastEvaluation
 deriving instance ToJson, FromJson for Core.ExpressionPolicy
 deriving instance ToJson, FromJson for Core.AmbientOp
+deriving instance ToJson, FromJson for Core.OwnerRead
 deriving instance ToJson, FromJson for Core.LinkedWorker
 deriving instance ToJson, FromJson for Core.LinkedCall
 

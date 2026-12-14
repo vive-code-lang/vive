@@ -73,7 +73,7 @@ private def View.target (v : View) (caller n : String) : Json :=
   Json.mkObj <| Json.opt "definition" name ++ v.requirements worker caller (some d) ++ [
     ("ensures",toJson (Promises.guarantees m)),
     ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
-    ("readOnly",toJson m.abi.readOnly),("bankWrites",toJson m.abi.byteBankWrites),
+    ("readOnly",toJson m.abi.readOnly),("ownerReads",toJson m.abi.ownerReads),("bankWrites",toJson m.abi.byteBankWrites),
     ("defaultFP",toJson m.abi.fp),("clobbersFP",toJson m.abi.clobbersFP)]
 
 private def View.bindings (v : View) (caller : String) (b : ProcedureBindings) : Json :=

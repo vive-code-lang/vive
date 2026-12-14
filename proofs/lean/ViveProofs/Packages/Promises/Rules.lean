@@ -3,6 +3,7 @@ import Vive.Compiler.Package.Promises
 import Vive.Core.Result
 import ViveProofs.Packages.Promises.Frame
 import ViveProofs.Packages.Promises.Types
+import ViveProofs.Packages.Promises.Owners
 import ViveProofs.Wire.Object
 import ViveProofs.Wire.Decimal
 
@@ -103,12 +104,13 @@ theorem checkNeeds : Promises.checkNeeds old cur msg = .ok () ↔ Relaxes old cu
 def Preserves (key : String) (old cur : Json) : Prop := match key with
   | "frame" => Frame.Agree cur old
   | "requires" => Relaxes old cur
+  | "ownerReads" => OwnerRows old cur
   | "ensures" | "readOnly" => Subset old cur
   | _ => Subset cur old
 
 theorem accepts_field : Promises.checkField name key old cur = .ok () ↔ Preserves key old cur := by
   unfold Promises.checkField Preserves
-  split <;> simp [Frame.compared,included,checkNeeds,pure,Except.pure,throw]
+  split <;> simp [Frame.compared,included,checkNeeds,checkOwners,pure,Except.pure,throw]
 
 def Has (j : Json) (k : String) (p : Json → Prop) := ∃ v, j.getObjVal? k = .ok v ∧ p v
 

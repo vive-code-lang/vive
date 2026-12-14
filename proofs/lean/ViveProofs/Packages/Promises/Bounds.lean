@@ -92,16 +92,18 @@ def Obligations (m : Member) (j : Json) :=
   (∃ u ∈ m.requirements, Promises.requirement u = j) ∨
   (m.signature.spawn? = some true ∧ j = toJson "spawn") ∨
   (∃ kind arg, (kind,arg) ∈ Requirements.bounds (clientSignature m.signature) ∧
-    toJson (Requirements.Predicate.property kind (.var arg)) = j)
+    toJson (Requirements.Predicate.property kind (.var arg)) = j) ∨
+  (∃ i ∈ m.abi.withoutDestinations, Promises.withoutDestinations i = j)
 
 theorem obligations : j ∈ Promises.needs m ↔ Obligations m j := by
   by_cases h : m.signature.spawn? = some true <;> simp [Promises.needs,Obligations,h]
 
 private theorem shape (h : Obligations m j) : j = toJson "spawn" ∨ Promises.item j = .document j.compress := by
-  rcases h with ⟨u,_,rfl⟩|⟨_,hit⟩|⟨k,n,_,rfl⟩
+  rcases h with ⟨u,_,rfl⟩|⟨_,hit⟩|⟨k,n,_,rfl⟩|⟨i,_,rfl⟩
   · exact .inr (use _)
   · exact .inl hit
   · exact .inr (predicate _)
+  · exact .inr rfl
 
 private theorem sameKey (a : Obligations m i) (b : Obligations n j) (eq : Promises.item i = Promises.item j) :
     i.compress = j.compress := by

@@ -54,6 +54,7 @@ theorem updated_member (report : Promises.describe u keys = .ok expected)
       let n := cur.worker
       Frame.Exits (clientSignature m.signature) (clientSignature n.signature) ∧
       n.abi.grants ⊆ m.abi.grants ∧ n.abi.byteBankWrites ⊆ m.abi.byteBankWrites ∧ m.abi.readOnly ⊆ n.abi.readOnly ∧
+      (∀ i plain, Granted m.abi.ownerReads i plain → Granted n.abi.ownerReads i plain) ∧
       (m.withoutRefusal → n.withoutRefusal) ∧ (m.mayFault = false → n.mayFault = false) ∧
       (m.workerSafe → n.workerSafe) ∧ (m.abi.isolated → n.abi.isolated) ∧
       (m.signature.deadlockFree → n.signature.deadlockFree) := by
@@ -62,7 +63,7 @@ theorem updated_member (report : Promises.describe u keys = .ok expected)
   have one (g) (hit : g ∈ v) (key : g.name = old.name) : g = cur := by
     have eq := key.trans same.symm
     exact r.distinct ⟨hit,eq.symm ▸ published.2⟩ published eq
-  exact ⟨cur,published.1,same,one,Frame.update p,p.trust,p.banks,p.readOnly,p.noRefusal,p.faultFree,
+  exact ⟨cur,published.1,same,one,Frame.update p,p.trust,p.banks,p.readOnly,grants.mp p.owners,p.noRefusal,p.faultFree,
     p.workerSafe,p.isolated,p.deadlockFree⟩
 
 end ViveProofs.Packages.Contracts

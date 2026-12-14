@@ -9,6 +9,7 @@ import Vive.Core.ScalarInputs
 import Vive.Core.Foreign.Grants
 import Vive.Identifier
 import Vive.Compiler.Package.Dependencies
+import Vive.Core.StorageInputs.Permissions
 
 namespace Vive.Compiler.Package
 open Core
@@ -68,7 +69,7 @@ def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := []
   let certified := if p.methods.isEmpty && q.decl.nativeLeaf.isNone then retained else []
   Analysis.withMembers q.decl.args.length certified fun kept =>
   reader.withInputs q fun allowed =>
-    q.decl.args.zipIdx.filterMap fun (s,i) =>
+    Analysis.Indexed.filterMap q.decl.args fun i s =>
       if s.live && s.ty.isScalar && ((s.ty == .word && kept i) || allowed i) then some i else none
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
@@ -115,7 +116,7 @@ structure WorkerABIs (graph : Checked) where
   policies : CallPolicies
   banked : String → Bool
   bankWrites : Std.HashMap String (List Nat)
-  forwarding : ScalarInputs.Reader graph := {}
+  reader : StorageInputs.Reader graph := {}
 
 /-- Admission publishes the source worker's symbol and resource effects.
     Placement names a concrete worker at an object boundary. -/
@@ -123,8 +124,11 @@ def WorkerABIs.entry (a : WorkerABIs graph) (name symbol : String)
     (resourceFlow : Option Effects.Flow := none) : LinkedWorker :=
   let bits := a.flags.getD name 0
   let retained := a.inputs.getD name []
+  let worker := a.byName[name]!
   { symbol, retained, resourceFlow
-    readOnly := scalarPermissions graph a.byName[name]! retained a.forwarding
+    readOnly := scalarPermissions graph worker retained a.reader.forwarding
+    ownerReads := StorageInputs.permissions a.reader worker
+    withoutDestinations := StorageInputs.requirements worker a.reader.loans
     mayFault := a.policies.faults.blocked.contains name
     banks := a.banked name, byteBankWrites := a.bankWrites.getD name []
     fp := bits.testBit 1, clobbersFP := bits.testBit 4, parallel := bits.testBit 2

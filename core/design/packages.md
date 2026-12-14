@@ -4505,6 +4505,26 @@ instructions or ordinary calls may change. This includes type parameters
 that become scalars after substitution. The aggregate `readOnly` set
 can be smaller than the set for a concrete call.
 
+Consult `ownerReads` when callers must preserve a live owner through a physical
+call. For example, `{"position":0,"withoutDestinations":[1]}` lets the caller
+pass a preserved owner in slot 0 if type argument 1 stores no destination
+arena. Both indices start at zero. An empty list allows every type argument.
+In `via<U,V>(row:Pair<V,U>)`, a helper can borrow `row.left` of type `V`.
+A destination in `V` would make that loan writable. One in `U` alone does not.
+A phantom argument occupies no storage. Changing the borrowed field can
+change the permitted calls even when the declaration stays the same.
+
+An explicit `read` inside a generic worker or a private helper can require
+this restriction on every call that uses that body. Look for `{"withoutDestinations":1}` in
+`requires`, including when the public frame accepts an editable owner.
+A `null` index means the loan already reaches a destination in fixed
+storage, so no choice of type arguments can satisfy that read. A binding
+can select a different worker. Check the selected target’s own requirements.
+Compiled workers keep inferred owner permissions even with `--no-summaries`.
+Repack older archives that lack these facts with the current compiler.
+These permissions leave the declared modes and the rules for repeating an
+actual unchanged.
+
 The scalar check includes unreachable instructions. For example, a
 call to `loop<T,cell<U>>` in an unreachable block of `loop<T,U>`
 adds a layer of `cell` on each pass. Executable specialization can
@@ -4560,7 +4580,7 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 {"module.read": {"requires": [], "ensures": ["isolated", "workerSafe"]}}
 ```
 
-Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
+Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. Pin [`ownerReads`](#compare-standard-library-releases) to keep storage permissions at every previously allowed substitution. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
 
 For `fn step<T:integer>(x:T):T => x + 1`, changing the operand to 2 preserves the integer requirement because both values fit every carrier. Changing it to 128 excludes `i8`. A stored value must also fit the caller’s interval. If the pinned body stores 3 and 9, the next body can store 5. A checked shift requires a declared width. Wrapping and bit operations also require the full range of the selected width. An integer or floating requirement already permits copying and forgetting that type. Integers are also keys, and every key supports ordering. An ordering projection can admit a record that cannot serve as a key, so changing `T:ord` to `T:key` can exclude callers. If a requirement depends on default selections, the replacement can narrow its use to cases where all of those defaults still apply. The checker rechecks each concrete instance. [Integer contract examples](../tests/integration/packages/import_contracts.py)
 

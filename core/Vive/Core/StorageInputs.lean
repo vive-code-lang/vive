@@ -46,19 +46,22 @@ abbrev LoanTypes := Thunk (Array Slot × Arenas)
 def loans (p : Checked) (d : Proc) (shared := Arenas.forLoans p) : LoanTypes :=
   deferredIndex fun _ => (d.slots.toArray,shared)
 
-private def writableLoan (grants : LoanTypes) : Op → Option Nat
+@[inline] def withLoan? (grant : Nat → Nat → Option α) : Op → Option α
   | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .compactLast dst src
   | .object (.reborrow dst src)
   | .lend dst src .. | .object (.view dst src ..) | .object (.project dst src ..)
-  | .openWindow ⟨dst,src,_,_,_⟩ =>
-    let (slots,shared) := grants.get
-    let writable := match slots[dst]!.ty with
-      | .ref t | .slice t => shared.contains t
-      | t => t.isExclusiveView
-    if writable then some src else none
+  | .openWindow ⟨dst,src,_,_,_⟩ => grant dst src
   | _ => none
 
+private def writableLoan (grants : LoanTypes) := withLoan? fun dst src =>
+  let (slots,shared) := grants.get
+  let writable := match slots[dst]!.ty with
+    | .ref t | .slice t => shared.contains t
+    | t => t.isExclusiveView
+  if writable then some src else none
+
 def writes (grants : LoanTypes) : Instr → List Nat
+  | .step (.call ..) .. => []
   | .step op .. => op.foldOperands (writableLoan grants op).toList (fun changed role slot =>
       if role matches .write | .update | .take | .clear then slot :: changed else changed) (fun x _ => x)
   | _ => []
@@ -72,6 +75,15 @@ def uses (ctx : Forwarding p) (grants : LoanTypes) : Instr → List Nat
       Analysis.Indexed.filterMap args fun j slot => if read j then none else some slot
   | ins => writes grants ins
 
+@[inline] def exclusive (d : Proc) (s : Slot) :=
+  (s.binding matches some (.edit _)) || d.takenInputs?.any (·.contains s.name)
+
+def headerRead (d : Proc) (s : Slot) (i : Nat) :=
+  d.requiredReadOnly.contains i || d.valueInputs.contains s.name ||
+  match d.nativeLeaf with
+  | some (.linked w) => w.ownerReads.any fun r => r.position == i && r.withoutDestinations.isEmpty
+  | _ => false
+
 /-- Follow whole-place actuals through physical calls, recursive groups
     and specializations. At an opaque boundary use the checked header. -/
 def violation? (ctx : Forwarding p) (entry : Formal) (shared := Arenas.forLoans p) : Option String :=
@@ -80,10 +92,10 @@ def violation? (ctx : Forwarding p) (entry : Formal) (shared := Arenas.forLoans 
     let d := q.decl
     let slot := d.args[i]!
     let grants := loans p d shared
-    if (slot.binding matches some (.edit _)) || d.takenInputs?.any (·.contains slot.name) then
+    if exclusive d slot then
       return some s!"'{slot.name}' at {d.location} requires exclusive access."
     if d.isMethod || d.nativeLeaf.isSome then
-      unless d.requiredReadOnly.contains i || d.valueInputs.contains slot.name do
+      unless headerRead d slot i do
         return some s!"'{d.sourceName}' does not promise to preserve '{slot.name}'."
     else if let some pc := q.code.findIdx? (fun ins => (writes grants ins).contains i) then
       let line := d.body[pc]!

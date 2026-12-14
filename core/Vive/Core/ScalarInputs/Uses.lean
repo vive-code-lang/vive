@@ -135,14 +135,23 @@ private theorem validate_eq (p : Checked) (xs) :
   rw [Index.validate,validates,lookup_eq]
   cases (Forwarding.indexed p).find? k.1 <;> rfl
 
+def Index.plan (idx : Index) (ctx : Forwarding p) (key : Formal) :=
+  collectWith ctx idx.visit ctx.bound.get [key] []
+
+theorem plan_eq (p : Checked) (key : Formal) :
+    (prepare p).plan (.indexed p) key = forwardingPlan p key (.indexed p) := by
+  unfold Index.plan
+  rw [visit_eq]
+  rfl
+
 def Index.preserves (idx : Index) (p : Checked) (ctx : Forwarding p) (key : Formal) :=
-  let formals := collectWith ctx idx.visit ctx.bound.get [key] []
+  let formals := idx.plan ctx key
   formals.contains key && formals.all (idx.validate formals)
 
 theorem covered (p : Checked) (q : CheckedProc) (i : Nat)
     (ok : (prepare p).preserves p (Forwarding.indexed p) (q.decl.name,i)) :
     preserves p q i (Forwarding.indexed p) := by
-  unfold Index.preserves at ok
+  unfold Index.preserves Index.plan at ok
   simp only [visit_eq,validate_eq] at ok
   exact Bool.or_eq_true_iff.mpr (.inr ok)
 

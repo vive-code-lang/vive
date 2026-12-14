@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Promises.Types
+import Vive.Compiler.Package.Codec.Provider
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Promises.Frame
 import Vive.Core.Requirements.Predicate
@@ -37,9 +38,12 @@ def requirement (u : Core.Requirements.Use) : Json :=
     | goal => toJson goal
   guarded pred u.selectedBodies
 
+def withoutDestinations (i : Option Nat) := Json.mkObj [("withoutDestinations",toJson i)]
+
 def needs (m : Member) : List Json :=
   let bounds := (Core.Requirements.bounds (clientSignature m.signature)).map fun (k,n) =>
     toJson (Core.Requirements.Predicate.property k (.var n))
+  let bounds := bounds ++ m.abi.withoutDestinations.map withoutDestinations
   let bounds := if m.signature.spawn? == some true then toJson "spawn" :: bounds else bounds
   m.requirements.foldl (fun acc u => requirement u :: acc) bounds
 
@@ -61,7 +65,7 @@ def effects (m : Member) : Option Json :=
 
 def offer (m : Member) (logical : Option Json) : Json :=
   let row := Json.mkObj [("frame",frame (clientSignature m.signature) logical),("requires",unique (needs m)),
-    ("ensures",toJson (guarantees m)),("readOnly",toJson m.abi.readOnly),
+    ("ensures",toJson (guarantees m)),("readOnly",toJson m.abi.readOnly),("ownerReads",toJson m.abi.ownerReads),
     ("bankWrites",toJson m.abi.byteBankWrites),("trust",toJson m.abi.grants)]
   (effects m).elim row (row.setObjVal! "effects")
 
@@ -144,11 +148,21 @@ def checkNeeds (old current : Json) (message : String) : Result _root_.Unit := d
   included next.1 prior.1 message
   Need.check prior.2 next.2 message
 
+def coversOwner (cur old : Core.OwnerRead) : Bool :=
+  cur.position == old.position && cur.withoutDestinations.all old.withoutDestinations.contains
+
+def checkOwners (old current : Json) (message : String) : Result _root_.Unit := do
+  let before : List Core.OwnerRead ← fromJson? old
+  let after : List Core.OwnerRead ← fromJson? current
+  before.forM fun grant => do
+    unless after.any (coversOwner · grant) do throw (message ++ toString grant.position)
+
 def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
   | "frame" => unless same current old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
   | "requires" => checkNeeds old current (field ++ " now needs ")
+  | "ownerReads" => checkOwners old current (field ++ " no longer preserves input ")
   | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
   | _ => included current old (field ++ " now needs ")
 

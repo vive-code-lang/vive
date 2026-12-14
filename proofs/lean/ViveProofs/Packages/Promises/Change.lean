@@ -27,14 +27,16 @@ structure Replaces (prior : Member) (old : Option Json) (current : Member) (new 
   requirements : Relaxes (demands prior) (demands current)
   guarantees : Promises.guarantees prior ⊆ Promises.guarantees current
   readOnly : prior.abi.readOnly ⊆ current.abi.readOnly
+  owners : Owners prior.abi.ownerReads current.abi.ownerReads
   banks : current.abi.byteBankWrites ⊆ prior.abi.byteBankWrites
   trust : current.abi.grants ⊆ prior.abi.grants
   effects : Bounded (Promises.effects prior) (Promises.effects current)
 
 private theorem promises : Replaces m x n y ↔ Frame.Agree (frameOf n y) (frameOf m x) ∧ Relaxes (demands m) (demands n) ∧
-    Promises.guarantees m ⊆ Promises.guarantees n ∧ m.abi.readOnly ⊆ n.abi.readOnly ∧ n.abi.byteBankWrites ⊆ m.abi.byteBankWrites ∧
+    Promises.guarantees m ⊆ Promises.guarantees n ∧ m.abi.readOnly ⊆ n.abi.readOnly ∧
+    Owners m.abi.ownerReads n.abi.ownerReads ∧ n.abi.byteBankWrites ⊆ m.abi.byteBankWrites ∧
     n.abi.grants ⊆ m.abi.grants ∧ Bounded (Promises.effects m) (Promises.effects n) :=
-  ⟨fun ⟨a,b,c,d,e,f,g⟩ => ⟨a,b,c,d,e,f,g⟩,fun ⟨a,b,c,d,e,f,g⟩ => ⟨a,b,c,d,e,f,g⟩⟩
+  ⟨fun ⟨a,b,c,d,e,f,g,h⟩ => ⟨a,b,c,d,e,f,g,h⟩,fun ⟨a,b,c,d,e,f,g,h⟩ => ⟨a,b,c,d,e,f,g,h⟩⟩
 
 private theorem extra (k : String) (v : Json) :
     (k,v) ∈ description n y ↔ (k,v) ∈ fixed n y ∨ (k = "effects" ∧ Promises.effects n = some v) := by
@@ -43,9 +45,10 @@ private theorem extra (k : String) (v : Json) :
 private theorem requirements :
     Covers (fixed m x) (description n y) ↔ Frame.Agree (frameOf n y) (frameOf m x) ∧ Relaxes (demands m) (demands n) ∧
       Promises.guarantees m ⊆ Promises.guarantees n ∧ m.abi.readOnly ⊆ n.abi.readOnly ∧
-      n.abi.byteBankWrites ⊆ m.abi.byteBankWrites ∧ n.abi.grants ⊆ m.abi.grants := by
+      Owners m.abi.ownerReads n.abi.ownerReads ∧ n.abi.byteBankWrites ⊆ m.abi.byteBankWrites ∧
+      n.abi.grants ⊆ m.abi.grants := by
   simp only [Covers,extra,fixed,List.forall_mem_cons]
-  simp [Preserves,frameOf,demands,places,labels]
+  simp [Preserves,frameOf,demands,places,labels,ownerRows]
 
 private theorem changes :
     Covers (description m x) (description n y) ↔ Covers (fixed m x) (description n y) ∧ Bounded (Promises.effects m) (Promises.effects n) := by

@@ -6,6 +6,7 @@ import ViveProofs.Packages.BankWrites.Sharing
 import Vive.Core.Typing.Contracts
 import ViveProofs.Packages.Grants
 import ViveProofs.Packages.Grants.Order
+import ViveProofs.Packages.OwnerReads
 
 /-! VC-012. The package producer publishes a checked body and a
     calling contract for each row admitted by the Core checker. -/
@@ -37,9 +38,21 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   parallel : a.parallel ↔ Environment.Requires selected n 2
   retained : a.retained = (InputPlan.analyze selected).getD n []
   readOnly : a.readOnly = scalarPermissions selected selected.proceduresByName[n]! a.retained
+  ownerReads : a.ownerReads = StorageInputs.permissions ({} : StorageInputs.Reader selected) selected.proceduresByName[n]!
+  withoutDestinations : a.withoutDestinations =
+    StorageInputs.requirements selected.proceduresByName[n]! ({} : StorageInputs.Reader selected).loans
   mayFault : ∃ r, selected.callRestrictions [] .noFault = .ok r ∧ a.mayFault = r.blocked.contains n
   safe : ∃ r, selected.callRestrictions [] .concurrent = .ok r ∧ a.workerSafe = !r.blocked.contains n
   isolated : ∃ r, selected.callRestrictions [] .isolated = .ok r ∧ a.isolated = !r.blocked.contains n
+
+/-- Each advertised owner permission comes from the checked input and
+    the same whole-place review that admits an explicit read. -/
+theorem ABI.owner (abi : ABI p g n q a) (published : r ∈ a.ownerReads) :
+    let worker := g.proceduresByName[n]!
+    ∃ s, worker.decl.args[r.position]? = some s ∧ s.live ∧ s.ty.owns ∧
+      !StorageInputs.exclusive worker.decl s ∧ StorageInputs.ReadPlan (.indexed g) worker r.position := by
+  rw [abi.ownerReads] at published
+  exact StorageInputs.published published
 
 structure Describes (p g : Checked) (deps : Units) (hidden : Bool) (source : Proc) (q : CheckedProc)
     (without : Bool) (needs : List Requirements.Use) (m : Member) : Prop where
@@ -67,7 +80,7 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,⟨_,cleanup,rfl⟩,rfl,rfl,rfl⟩⟩
   exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
     fun _ => BankWrites.required_iff writes,Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,
-    Environment.environment_iff _ _ _,rfl,rfl,⟨policies.faults,faults,rfl⟩,
+    Environment.environment_iff _ _ _,rfl,rfl,rfl,rfl,⟨policies.faults,faults,rfl⟩,
     ⟨policies.workers,safety,rfl⟩,⟨policies.isolation,isolation,rfl⟩⟩
 
 def FromRow (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.HashSet String) (row : Admission.Row) (m : Member) :=

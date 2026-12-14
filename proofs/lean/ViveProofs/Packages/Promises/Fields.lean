@@ -37,7 +37,7 @@ theorem places (xs ys : List Nat) : Subset (toJson xs) (toJson ys) ↔ xs ⊆ ys
 
 def fixed (m : Member) (shape : Option Json) : Wire.Object.Fields := [
   ("frame",Promises.frame (clientSignature m.signature) shape),("requires",Promises.unique (Promises.needs m)),
-  ("ensures",toJson (Promises.guarantees m)),("readOnly",toJson m.abi.readOnly),
+  ("ensures",toJson (Promises.guarantees m)),("readOnly",toJson m.abi.readOnly),("ownerReads",toJson m.abi.ownerReads),
   ("bankWrites",toJson m.abi.byteBankWrites),("trust",toJson m.abi.grants)]
 
 def description (m : Member) (shape : Option Json) := fixed m shape ++ (Promises.effects m).toList.map ("effects",·)

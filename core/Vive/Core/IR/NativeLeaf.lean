@@ -30,12 +30,22 @@ def ForeignMode.borrowsBytes : ForeignMode → Bool
   | .noescape .. | .defaultFP _ | .savedFP _ => true
   | _ => false
 
+/-- A caller can preserve this input when the listed type arguments
+    contain no destination arena in storage. -/
+structure OwnerRead where
+  position : Nat
+  withoutDestinations : List Nat
+  deriving Repr, Inhabited
+
 /-- Internal native call to an independently admitted concrete worker. The
     package linker issues these only after specialization and grant checking. -/
 structure LinkedWorker where
   symbol : String
   retained : List Nat
   readOnly : List Nat
+  ownerReads : List OwnerRead
+  /-- A mandatory read can already see an arena in fixed storage (none). -/
+  withoutDestinations : List (Option Nat)
   mayFault : Bool
   banks : Bool
   /-- Byte formals whose auxiliary bank can change, independently of writes to the bytes. -/

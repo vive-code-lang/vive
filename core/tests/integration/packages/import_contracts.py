@@ -387,6 +387,62 @@ def private_fault(work):
         invoke(app, cache=cache, error="has no implicit disposer")
 
 
+def owner_promises(work):
+    helper = """pub record Pair<A,B> left:A right:B
+proc lend<A,B>(row:Pair<A,B>) ok = err =
+  locals key:ref<A>
+  ref.local key row.left
+  drop key
+  return ok
+end
+"""
+    fixed = """pub proc hold(row:Pair<word,destinations<word>>) ok = err =
+  call lend<word,destinations<word>> row ?
+  return ok
+end
+"""
+    generic = """pub proc via<U,V>(row:Pair<V,U>) ok = err =
+  call lend<V,U> row ?
+  return ok
+end
+"""
+    client = """import pair as p
+pub proc watch(read row:p.Pair<word,destinations<word>>) ok = err =
+  call p.hold row ?
+  return ok
+end
+"""
+    source = helper + fixed + generic
+    lib = package(work, "pair", source)
+    app = package(work, "watcher", client, "pair")
+    packed = package(work, "reader", client)
+    with (packed / "vive.toml").open("a") as f:
+        f.write('pair={artifact="../pair.vpkg"}\n[native]\ntrust=["pair@1/lib.vive"]\n')
+    baseline = invoke(lib, "contract", "--entry", "via")
+    moved = helper.replace("ref<A>", "ref<B>").replace("row.left", "row.right")
+    for body, error in ((source, None), (moved + fixed + generic, "requires edit")):
+        (lib / "lib.vive").write_text(body)
+        invoke(app, error=error)
+        invoke(lib, "pack", "--no-summaries", "-o", str(work / "pair.vpkg"))
+        invoke(packed, error=error)
+    (lib / "api.json").write_text(json.dumps(baseline))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(lib, error="via.ownerReads no longer preserves input 0")
+    # Removing the loan allows every earlier substitution.
+    (lib / "lib.vive").write_text(source.replace("  ref.local key row.left\n  drop key\n", ""))
+    invoke(lib)
+
+    # An edited input can still reach a private mandatory read.
+    via_edit = generic.replace("(row:", "(edit row:")
+    for caller in (via_edit, via_edit.replace("<V,U>", "<V,destinations<U>>")):
+        (lib / "lib.vive").write_text(helper.replace("(row:", "(read row:") + caller)
+        (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "via")))
+        invoke(lib)
+        (lib / "lib.vive").write_text(moved.replace("(row:", "(read row:") + caller)
+        invoke(lib, error="via.requires now needs")
+
+
 def export_promises(work):
     # No caller instantiates T. An edit can strengthen the open obligation
     # even when the result slots and present-day specializations agree.
@@ -1514,4 +1570,4 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports, forwarded_role, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        policy_diamond, open_receiver, private_fault, export_promises, exposed_frame, review_shapes)
+        policy_diamond, open_receiver, private_fault, owner_promises, export_promises, exposed_frame, review_shapes)

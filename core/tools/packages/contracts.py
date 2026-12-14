@@ -85,6 +85,8 @@ def contract_index(image):
             raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
         if "clobbersFP" not in m["abi"]:
             raise ValueError("package lacks floating-point control effects. Rebuild it with the current compiler")
+        if "ownerReads" not in m["abi"] or "withoutDestinations" not in m["abi"]:
+            raise ValueError("package lacks owner read permissions. Rebuild it with the current compiler")
         s = caller_signature(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]), frames)
         if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
@@ -94,7 +96,8 @@ def contract_index(image):
         kind = "impl/" if s["isPrivate"] else "proc/"
         index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
                                      m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
-                                     m["abi"]["resourceFlow"], m["abi"]["grants"]]
+                                     m["abi"]["resourceFlow"], m["abi"]["grants"], m["abi"]["ownerReads"],
+                                     m["abi"]["withoutDestinations"]]
     for r in image["records"]:
         name = r["name"]
         if name in selected_fields:
