@@ -9,10 +9,16 @@ abbrev withMembers [BEq κ] [Hashable κ] [LawfulBEq κ]
     (_width : Nat) (keys : List κ) (read : (κ → Bool) → α) :=
   read keys.contains
 
+-- Reuse the default empty table while its buckets can hold every key.
+@[noinline, specialize] private def table [BEq κ] [Hashable κ] (keys : List κ) :=
+  let size := keys.length
+  let initial : Std.HashSet κ := if size ≤ 12 then {} else .emptyWithCapacity size
+  initial.insertMany keys
+
 @[inline] private def preparedMembers [BEq κ] [Hashable κ] [LawfulBEq κ]
     (width : Nat) (keys : List κ) (read : (κ → Bool) → α) :=
   if width ≤ 32 then read keys.contains else
-    let known := Std.HashSet.ofList keys
+    let known := table keys
     read known.contains
 
 @[csimp] private theorem withMembers_eq : @withMembers = @preparedMembers := by
@@ -20,6 +26,9 @@ abbrev withMembers [BEq κ] [Hashable κ] [LawfulBEq κ]
   unfold preparedMembers
   split
   · rfl
-  · exact congrArg read (funext fun _ => Std.HashSet.contains_ofList.symm)
+  · apply congrArg read
+    funext k
+    simp only [table,Std.HashSet.contains_insertMany_list]
+    split <;> simp
 
 end Vive.Analysis
