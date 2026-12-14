@@ -956,6 +956,7 @@ def check(draft, vive):
             options = []
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
                         "selected_inputs": ("selections", "units"),
+                        "call_order": ("call_order_provider",),
                         "byte_writer": ("output",), "instruction_exports": ("ops",),
                         "slice_types": ("slice_schema",),
                         "selected_calls": ("worker_rows",),

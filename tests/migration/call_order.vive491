@@ -1,4 +1,4 @@
-fn first(a b:word):word => a
+import "call_order_provider.vive"
 
 fn increment(edit n:word)
   n++

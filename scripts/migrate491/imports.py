@@ -10,12 +10,16 @@ from . import braced, collections, packages, products, providers
 from .values import fresh
 
 
+def type_names(ty):
+    return re.findall(r"[A-Za-z_][\w.]*", ty.partition("@")[0])
+
+
 def used_names(src):
     names = set(src.bindings["used"])
     # A shared inferred slot becomes a typed declaration before its branch.
     for _, slot in src.trace("assignments"):
         if slot["shared"]:
-            names.update(re.findall(r"[A-Za-z_][\w.]*", slot["type"].partition("@")[0]))
+            names.update(type_names(slot["type"]))
     return names
 
 

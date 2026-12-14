@@ -3,6 +3,7 @@ from collections import defaultdict
 import re
 from textwrap import indent
 
+from .imports import type_names
 from .methods import receiver_call
 from .values import fresh
 
@@ -92,8 +93,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
         if plain in bounds:
             moves.append((a, b, bounds[plain]))
             return bounds[plain]
-        if ty and ty not in ("word", "bool", "f32", "f64", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"):
-            raise ValueError("bind the argument in its original type before this call")
+        src.bindings["used"].extend(type_names(ty))
         name = fresh()
         if plain:
             bounds[plain] = name
