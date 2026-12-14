@@ -66,13 +66,16 @@ theorem integer_operands {m : Type → Type} [Monad m] [LawfulMonad m] (shapes :
        (shapes.widening? b a = some d ∧ paired = (do return (x,← cast y a d)))) := by
   cases left <;> cases right <;> try exact .inl rfl
   rename_i a b
-  simp only [RecordShapes.integerOperands]
+  simp only [RecordShapes.integerOperands,RecordShapes.widerOperand_eq]
+  by_cases same : a = b
+  · subst b
+    exact .inl (by simp [RecordShapes.widening?,RecordShapes.integerFit,Id.run,IntegerFit.promotion?])
   cases h : shapes.widening? a b with
-  | some d => exact .inr ⟨a,b,d,rfl,rfl,.inl ⟨h,rfl⟩⟩
+  | some d => exact .inr ⟨a,b,d,rfl,rfl,.inl ⟨h,by simp [Option.orElse]⟩⟩
   | none =>
     cases k : shapes.widening? b a with
     | none => exact .inl (by simp)
-    | some d => exact .inr ⟨a,b,d,rfl,rfl,.inr ⟨k,by simp⟩⟩
+    | some d => exact .inr ⟨a,b,d,rfl,rfl,.inr ⟨k,by simp [Option.orElse,same]⟩⟩
 
 /-- An implicit promotion between integers preserves signedness and
     never crosses a nominal type boundary. -/

@@ -97,6 +97,19 @@ private def RecordShapes.widerOperand? (shapes : RecordShapes) (left right : Str
   if let .wider d := scalarFit a b false then return (right,d)
   return (left,← (scalarFit b a false).promotion?)
 
+/-- The two-way choice prefers widening the left operand. -/
+theorem RecordShapes.widerOperand_eq (s : RecordShapes) (left right : String) :
+    s.widerOperand? left right =
+      ((s.widening? left right).map (right,·) <|> (s.widening? right left).map (left,·)) := by
+  by_cases same : left = right
+  · subst right
+    simp [guard,Id.run,widerOperand?,widening?,integerFit,IntegerFit.promotion?] <;> try rfl
+  · have other := Ne.symm same
+    cases l : s.scalar? left <;> cases r : s.scalar? right <;>
+      simp [guard,Id.run,widerOperand?,widening?,integerFit,l,r,same,other,IntegerFit.promotion?] <;> try rfl
+    rename_i a b
+    cases scalarFit a b false <;> cases scalarFit b a false <;> rfl
+
 /-- Numeric operators read a shared scalar at the referent's own
     width. Other uses of its name can still select the descriptor. -/
 private def RecordShapes.sharedScalar? (shapes : RecordShapes) (ty : Core.Ty) : Option Core.Ty := do
