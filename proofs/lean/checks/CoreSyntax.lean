@@ -94,6 +94,18 @@ pub fn caller():word
   discard <| IO.ofExcept (pair.readModule "family frame" frame)
   if (pair.readModule "family frame" (frame.replace "(State,word,set)" "(State,word,broken)")).isOk then
     throw <| IO.userError "accepted an invalid instruction in the selected role body"
+  let prices := "family Prices verb table index
+  pub {verb} table u16 index starts u8
+    be\"AB\"
+instantiate Prices table costs offsets
+static for schema in [columns]
+  table rates
+    schema gain:f32
+    1/2
+pub fn price():word => word(costs[0])"
+  discard <| IO.ofExcept (pair.readModule "bound table keywords" prices)
+  if (pair.read "unknown table keyword" (prices.replace "schema gain" "{verb} gain")).isOk then
+    throw <| IO.userError "a table keyword escaped its family"
   let projected := "family Paint Name
   pub static codes Name
     columns width:u8

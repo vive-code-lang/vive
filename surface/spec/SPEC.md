@@ -3446,7 +3446,8 @@ Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `l
 
 In a declaration `family` or `static for`, a numeric table can take
 its name, column names, widths and row values from the template. The
-optional offsets name and width can also come from bindings. Each
+optional offsets name and width can also come from bindings. A bound
+word can supply the `table`, `columns` or `offsets` keyword. Each
 expanded declaration must satisfy the ordinary numeric table rules.
 
 Each code or numeric table declares its own column types.

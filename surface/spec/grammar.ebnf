@@ -42,15 +42,16 @@ logical-declaration = import-declaration | "methods", method, { ",", method }, N
                     | family-header, NEWLINE,
                       INDENT, family-declaration, { family-declaration }, DEDENT
                     | family-instance, NEWLINE, [ INDENT, logical-statements, DEDENT ]
-                    | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
+                    | static-header, NEWLINE, template-block ;
+template-block = INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
 (* A logical declaration can itself be a family instance or another static header with its body. *)
 template-declaration = logical-declaration | template-table | "ambient", "fn", ambient-name, "=", ambient-name, ".", ambient-operation, NEWLINE
                      | provider-binding, ( "effect" | "nowait" ), template-effect-name, effect-target, [ ":", CORE-NAME ], NEWLINE
                      | static-binding, NEWLINE
-                     | "static", "if", logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
-                       [ "static", "else", NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
+                     | "static", "if", logical-value, NEWLINE, template-block,
+                       [ "static", "else", NEWLINE, template-block ] ;
 (* Each bare member takes the next integer, starting at zero.
    Inline members follow "=". Indented rows end at dedent. *)
 catalog-header = name-part, [ "c", [ name-part ] ], [ "lookup", name-part, [ "by", name-part ] ] ;
@@ -106,11 +107,11 @@ numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 ratio-cell = [ "-" ], INT, "/", INT ;
 scalar-member = code-name, ".", code-name ;
 numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell | scalar-member ;
-(* A template can supply the table name, widths, index and cells. Expansion
+(* A template can supply keywords, names, widths and cells. Expansion
    must produce a numeric-table with literal rows. *)
-template-table = [ "pub" ], "table", name-part,
-                 ( name-part, [ "offsets", name-part, name-part ], NEWLINE, INDENT
-                 | NEWLINE, INDENT, "columns", template-column, { template-column }, NEWLINE ),
+template-table = [ "pub" ], ( "table" | template-keyword ), name-part,
+                 ( name-part, [ ( "offsets" | template-keyword ), name-part, name-part ], NEWLINE, INDENT
+                 | NEWLINE, INDENT, ( "columns" | template-keyword ), template-column, { template-column }, NEWLINE ),
                  template-row, { template-row }, DEDENT ;
 template-column = name-part, [ ":", name-part, [ "<", catalog-name, [ ".", "mask" ], ">" ] ] ;
 template-row = template-cell, { template-cell }, NEWLINE ;

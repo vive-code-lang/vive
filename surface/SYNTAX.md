@@ -2496,8 +2496,9 @@ returns a record and generates its lookup table at build time.
 
 A declaration `family` or `static for` can supply a table's name,
 column names, widths and cells. An integer table can also take its
-offsets name and width from the template. Here `Rates.gain[0]` is
-`0.5` and `Rates.count[0]` is `2`.
+offsets name and width from the template. A parameter can supply
+the `table`, `columns` or `offsets` keyword.
+Here `Rates.gain[0]` is `0.5` and `Rates.count[0]` is `2`.
 
 <!-- vive:check -->
 ```vive

@@ -83,6 +83,9 @@ theorem Source.concrete (r : Ebnf.Reference md) (h : Source sg r.rules path hd x
 open Parser.Family.Assembly (formals)
 open Vive.Surface
 
+private def blockRule (names : Array String) :=
+  if names.isEmpty then "declaration-block" else "template-block"
+
 private def selector? (path heading : String) (outer : Bool) : Option (String × Array String) := do
   match kindWords heading with
   | "namespace"::_ => return ("namespace-header",#[])
@@ -233,7 +236,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
             else outer = false ∧
               (FrameBlock cg ((hd::xs).map (Template.form names)) ∨
                 (∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
-                (nested hd xs ∧ Sentence sg "declaration-block" path (printRows (hd::xs)) (.logical (some names))) ∨
+                (nested hd xs ∧ Sentence sg (blockRule names) path (printRows (hd::xs)) (.logical (some names))) ∨
                 raw.WithDimensions sg path (Template.Frame sg cg path names) ∨ Selected sg cg path names hd xs)
 termination_by lines => lines.length
 decreasing_by
@@ -290,7 +293,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
             infer_instance
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
             letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
-            letI := sentence c "declaration-block" path (printRows (hd::xs)) (.logical (some names))
+            letI := sentence c (blockRule names) path (printRows (hd::xs)) (.logical (some names))
             letI := raw.withDimensions c path _ (Template.frame c r path names)
             letI := selected c r path names hd xs
             split <;> infer_instance
