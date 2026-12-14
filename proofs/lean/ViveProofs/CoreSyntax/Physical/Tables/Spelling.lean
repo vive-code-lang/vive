@@ -9,7 +9,7 @@ import ViveProofs.Text.Prefix
 namespace ViveProofs.CoreSyntax.Physical.Tables
 open Grammar.ByteLiterals (Literal decode_iff)
 open Vive.Core (wordLiteral?)
-open Vive.Core.ByteLiterals (decode)
+open Vive.Core.ByteLiterals (decode decodePacked)
 
 def Big (token : String) (bytes : List UInt8) :=
   ∃ tail, token.toList = 'b' :: 'e' :: '"' :: tail ∧ Grammar.ByteLiterals.Body true tail bytes
@@ -18,29 +18,17 @@ theorem Big.start (h : Big token bytes) : token.startsWith "be\"" :=
   let ⟨tail,eq,_⟩ := h
   (Text.startsWith_iff ..).mpr ⟨tail,eq⟩
 
-private theorem byte_prefix {token : String} (h : token.toList = 'b' :: 'e' :: '"' :: tail) :
-    ("b" ++ token.drop 2).toList = 'b' :: '"' :: tail := by
-  change 'b' :: (token.drop 2).data = _
-  rw [Text.drop_eq]
-  change 'b' :: token.toList.drop 2 = _
-  rw [h]; rfl
-
-theorem Big.payload (h : Big token bytes) : Literal ("b" ++ token.drop 2) bytes :=
-  let ⟨_,eq,body⟩ := h
-  .binary (byte_prefix eq) body
-
-theorem big_iff : Big token bytes ↔ token.startsWith "be\"" ∧ Literal ("b" ++ token.drop 2) bytes := by
-  constructor
-  · exact fun h => ⟨h.start,h.payload⟩
-  · rintro ⟨start,value⟩
-    obtain ⟨rest,e⟩ := (Text.startsWith_iff ..).mp start
-    have prefix_ := byte_prefix (tail := rest) e
-    cases value with
-    | text mark _ => rw [prefix_] at mark; simp at mark
-    | binary mark body =>
-      rw [prefix_] at mark
-      cases (List.cons.inj (List.cons.inj mark).2).2
-      exact ⟨_,e,body⟩
+theorem packed_iff : decodePacked token = .ok bytes ↔ Big token bytes.toList := by
+  rw [decodePacked,Text.isPrefixOf_eq]
+  by_cases pre : token.startsWith "be\""
+  · obtain ⟨tail,eq⟩ := (Text.startsWith_iff ..).mp pre
+    change token.toList = 'b' :: 'e' :: '"' :: tail at eq
+    have input := Text.Suffix.start token
+    rw [eq] at input
+    rw [if_pos pre,Grammar.ByteLiterals.read_iff (i := ⟨3⟩) input.tail.tail.tail,Big,eq]
+    simp
+  · simp only [if_neg pre,reduceCtorEq,false_iff]
+    exact fun lit => pre lit.start
 
 private theorem other (h : s.toList = c::cs) (notDigit : c.isDigit = false) : wordLiteral? s = .ok none := by
   have first : s.front = c := by cases s; cases h; rfl

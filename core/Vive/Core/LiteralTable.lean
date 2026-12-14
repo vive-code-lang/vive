@@ -17,8 +17,7 @@ namespace WordTable
 def maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
 
 def byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
-  unless token.startsWith "be\"" do throw s!"expected a word literal, got '{token}'"
-  let bytes ← ByteLiterals.decode ("b" ++ token.drop 2)
+  let bytes ← ByteLiterals.decodePacked token
   let count := width.bits / 8
   unless bytes.size == count do
     throw s!"big-endian entry has {bytes.size} bytes, expected {count} for u{width.bits}"

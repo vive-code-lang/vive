@@ -45,7 +45,7 @@ def vocabulary : Vocabulary Token where
     | "STRING" => stringLiteral t.text
     | "BYTE-STRING" => ByteLiterals.byteString t.text
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? t.text then true else false
-    | "BE-QUOTED-BYTES" => t.text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode ("b" ++ t.text.drop 2)).isOk
+    | "BE-QUOTED-BYTES" => (Vive.Core.ByteLiterals.decodePacked t.text).isOk
     | "CORE-NAME" => physicalName t.text
     | "C-BASE" => Vive.Core.Foreign.isCBase t.text
     | "GROUP-NAME" => Vive.Source.RecordMembers.bare t.text true

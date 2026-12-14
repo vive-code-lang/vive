@@ -89,4 +89,9 @@ where
       simp +zetaDelta only [String.next'_eq]
       repeat first | exact token.lt_next _ | apply Nat.lt_trans _ (token.lt_next _)
 
+/-- Decode the octets of one big-endian table entry. -/
+@[inline] def decodePacked (token : String) : Result (Array UInt8) :=
+  if "be\"".isPrefixOf token then decode.read token true ⟨3⟩ #[]
+  else .error s!"expected a word literal, got '{token}'"
+
 end Vive.Core.ByteLiterals

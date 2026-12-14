@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.Physical.Tables.Width
     bytes of a full-width, most-significant-first literal. -/
 namespace ViveProofs.CoreSyntax.Physical.Tables
 open Vive.Core (WordWidth wordLiteral?)
-open Vive.Core.ByteLiterals (decode)
+open Vive.Core.ByteLiterals (decodePacked)
 open Vive.Core.WordTable (byteEntry scalar)
 open Codes.Lookup (word)
 
@@ -16,19 +16,17 @@ def Packed (wd : WordWidth) (token : String) (n : UInt64) :=
 theorem byteEntry_iff : byteEntry wd token = .ok n ↔ Packed wd token n := by
   constructor
   · intro read
-    by_cases pre : token.startsWith "be\""
-    · cases e : decode ("b" ++ token.drop 2) with
-      | error _ => simp [byteEntry,pre,e,pure,Except.pure,bind,Except.bind] at read
-      | ok bytes =>
-        by_cases len : bytes.size = wd.bits / 8
-        · simp [byteEntry,pre,e,←len,pure,Except.pure,bind,Except.bind] at read
-          refine ⟨bytes.toList,big_iff.mpr ⟨pre,Grammar.ByteLiterals.decode_iff.mp e⟩,len,?_⟩
-          rw [← read,← Array.foldl_toList]; rfl
-        · simp [byteEntry,pre,e,len,pure,Except.pure,bind,Except.bind] at read
-    · simp [byteEntry,pre,bind,Except.bind] at read
+    cases e : decodePacked token with
+    | error _ => simp [byteEntry,e,bind,Except.bind] at read
+    | ok bytes =>
+      by_cases len : bytes.size = wd.bits / 8
+      · simp [byteEntry,e,←len,pure,Except.pure,bind,Except.bind] at read
+        refine ⟨bytes.toList,packed_iff.mp e,len,?_⟩
+        rw [← read,← Array.foldl_toList]; rfl
+      · simp [byteEntry,e,len,bind,Except.bind] at read
   · rintro ⟨bs,src,len,rfl⟩
-    have read := decode_list.mpr src.payload
-    simp [byteEntry,src.start,read,←len,word,bind,Except.bind,pure,Except.pure]
+    have read : decodePacked token = .ok bs.toArray := packed_iff.mpr (by simpa)
+    simp [byteEntry,read,←len,word,bind,Except.bind,pure,Except.pure]
     rfl
 
 theorem Packed.fits (h : Packed wd text n) : Fits wd n := by

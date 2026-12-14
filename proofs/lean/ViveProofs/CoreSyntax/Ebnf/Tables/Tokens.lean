@@ -7,28 +7,24 @@ import ViveProofs.CoreSyntax.Physical.Tables.Entry
     spelling yields several bytes. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Tables
 open Grammar.Rule (token)
-open Grammar.ByteLiterals (Literal decoded)
+open Grammar.ByteLiterals (Literal)
+open Vive.Core.ByteLiterals (decode decodePacked)
 open Physical.Tables (Big Entry)
 
-theorem quoted : Accepts g (token "QUOTED-BYTES") ws ↔ ∃ s bytes, ws = [s] ∧ Literal s bytes := by
+private theorem literal_token (f : String → Except String (Array UInt8)) (shape : String → List UInt8 → Prop)
+    (lexical : ∀ s, vocabulary.token k s = (f s).isOk)
+    (read : ∀ s bs, f s = .ok bs ↔ shape s bs.toList) :
+    Accepts g (token k) ws ↔ ∃ s bs, ws = [s] ∧ shape s bs := by
+  simp only [token_iff,lexical,isOk_iff,read]
   constructor
-  · intro h
-    cases h with
-    | token ok =>
-      obtain ⟨bs,lit⟩ := decoded.mp ok
-      exact ⟨_,bs,rfl,lit⟩
-  · rintro ⟨_,_,rfl,lit⟩; exact .token (decoded.mpr ⟨_,lit⟩)
+  · rintro ⟨s,w,a,h⟩; exact ⟨s,_,w,h⟩
+  · rintro ⟨s,a,w,h⟩; exact ⟨s,w,a.toArray,by simpa⟩
 
-theorem endian : Accepts g (token "BE-QUOTED-BYTES") ws ↔ ∃ s bytes, ws = [s] ∧ Big s bytes := by
-  constructor
-  · intro h
-    cases h with
-    | token ok =>
-      obtain ⟨start,success⟩ := Bool.and_eq_true_iff.mp ok
-      obtain ⟨bs,lit⟩ := decoded.mp success
-      exact ⟨_,bs,rfl,Physical.Tables.big_iff.mpr ⟨start,lit⟩⟩
-  · rintro ⟨_,_,rfl,lit⟩
-    exact .token (Bool.and_eq_true_iff.mpr ⟨lit.start,decoded.mpr ⟨_,lit.payload⟩⟩)
+theorem quoted : Accepts g (token "QUOTED-BYTES") ws ↔ ∃ s bytes, ws = [s] ∧ Literal s bytes :=
+  literal_token decode Literal (fun _ => rfl) fun _ _ => Grammar.ByteLiterals.decode_iff
+
+theorem endian : Accepts g (token "BE-QUOTED-BYTES") ws ↔ ∃ s bytes, ws = [s] ∧ Big s bytes :=
+  literal_token decodePacked Big (fun _ => rfl) fun _ _ => Physical.Tables.packed_iff
 
 def Value (s : String) := (∃ w : UInt64, Physical.Numeral s w.toNat) ∨ (∃ bs, Big s bs) ∨ ∃ bs, Literal s bs
 

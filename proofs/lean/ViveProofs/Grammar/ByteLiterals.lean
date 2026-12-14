@@ -154,7 +154,7 @@ theorem Literal.quoted {text : String} (h : Literal text bytes) : quoted text :=
   | text eq _ => simp [Vive.Core.ByteLiterals.quoted,text_iff.mpr ⟨_,eq⟩]
   | binary eq _ => simp [Vive.Core.ByteLiterals.quoted,binary_iff.mpr ⟨_,eq⟩]
 
-private theorem read_iff {i : String.Pos} (tail : Text.Suffix text i.byteIdx cs) :
+theorem read_iff {i : String.Pos} (tail : Text.Suffix text i.byteIdx cs) :
     decode.read text mode i #[] = .ok bytes ↔ Body mode cs bytes.toList := by
   constructor
   · intro h
@@ -205,6 +205,14 @@ theorem decoded : (decode s).isOk ↔ ∃ bs, Literal s bs := by
     have ok : decode s = .ok bs.toArray := decode_iff.mpr (by simpa using lit)
     rw [ok]; rfl
 
+/-- A decoded literal cannot cross a physical line. -/
+theorem Literal.token (h : Literal s bytes) : Token s bytes := by
+  refine ⟨?_,h⟩
+  cases h with
+  | text eq body | binary eq body =>
+    rw [eq]
+    simpa [Lexer.SingleLine,Lexer.Run] using body.quoted.line (by decide)
+
 open Vive.Surface (lex Site)
 
 /-- The physical operand is one located token, including when the next
@@ -233,26 +241,12 @@ theorem source_iff :
     refine ⟨Lexer.lex_ok_iff.mpr ?_, decode_iff.mpr h.2⟩
     rw [←List.append_nil text.toList, h.scan]
     exact ⟨_, .eof, rfl⟩
-  · rintro ⟨found, value⟩
-    have body := (Lexer.lex_located found).tokens.2
-    exact ⟨(body ((Site.atPosition line 1).token text) (by simp)).2.form.line, decode_iff.mp value⟩
+  · exact fun h => (decode_iff.mp h.2).token
 
 /-- The EBNF class for a physical byte operand. -/
-def byteString (text : String) := !(text.toList.contains '\n') && (decode text).isOk
+def byteString (text : String) := (decode text).isOk
 
-theorem byteString_iff : byteString text ↔ ∃ payload, Token text payload := by
-  have line : (!text.toList.contains '\n') ↔ Lexer.SingleLine text.toList := by
-    simp [Lexer.SingleLine, Lexer.Run]
-    exact ⟨fun no c m eq => no (eq ▸ m), fun all mem => all _ mem rfl⟩
-  rw [byteString, Bool.and_eq_true, line]
-  constructor
-  · rintro ⟨noLF, ok⟩
-    cases hit : decode text with
-    | ok b => exact ⟨_, noLF, decode_iff.mp hit⟩
-    | error _ => rw [hit] at ok; contradiction
-  · rintro ⟨bs, noLF, valid⟩
-    refine ⟨noLF, ?_⟩
-    rw [(decode_iff (bytes := bs.toArray)).mpr valid]
-    rfl
+theorem byteString_iff : byteString text ↔ ∃ payload, Token text payload :=
+  decoded.trans ⟨fun ⟨bs,h⟩ => ⟨bs,h.token⟩, fun ⟨bs,h⟩ => ⟨bs,h.2⟩⟩
 
 end ViveProofs.Grammar.ByteLiterals

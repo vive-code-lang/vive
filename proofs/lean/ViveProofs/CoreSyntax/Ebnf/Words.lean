@@ -31,7 +31,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "ASM-CLOBBER" => Vive.Core.Assembly.validClobber text
     | "ASM-TEXT" => true
     | "QUOTED-BYTES" => (Vive.Core.ByteLiterals.decode text).isOk
-    | "BE-QUOTED-BYTES" => text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode ("b" ++ text.drop 2)).isOk
+    | "BE-QUOTED-BYTES" => (Vive.Core.ByteLiterals.decodePacked text).isOk
     | "TARGET-MACRO" => text.startsWith "__" && Vive.Identifier.valid text
     | "CORE-NAME" => Grammar.Lexical.physicalName text
     | "OPERAND-NAME" => decide (StorageOp.OperandName text)

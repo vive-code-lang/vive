@@ -30,50 +30,18 @@ private theorem balanced_ref (safe : balanced g) (hit : g.lookup name = some bod
   obtain ⟨a,b,eq,_⟩ := List.lookup_eq_some_iff.mp hit
   exact beq_iff_eq.mp (List.all_eq_true.mp safe (name,body) (by simp [eq]))
 
-private def possible (raw : String) :=
-  Vive.Surface.validName raw || raw.front.isDigit || Lexical.floating raw || Lexical.stringLiteral raw ||
-    ByteLiterals.byteString raw || (Vive.Core.ByteLiterals.decode ("b" ++ raw.drop 2)).isOk ||
-    Lexical.physicalName raw || Vive.Core.Foreign.isCBase raw || Lexical.fragmentWord raw
+/-- Token classes consume neither the sentinel nor a brace. -/
+private theorem lexical_marks (valid : vocabulary.token kind t) :
+    t.text ≠ "<eof>" ∧ t.text ≠ "{" ∧ t.text ≠ "}" := by
+  refine ⟨?_,?_,?_⟩ <;> intro eq <;> simp only [vocabulary,eq] at valid
+  all_goals split at valid <;>
+    try simp +decide [Vive.Core.ByteLiterals.decodePacked,Text.isPrefixOf_eq,Text.startsWith_iff] at valid
+  all_goals
+    have digit := ((Lexer.numeral_iff _).mpr ((Lexical.integer_iff _).mp valid)).first
+    simp +decide [Lexer.Digit] at digit
 
-private theorem classification (valid : vocabulary.token kind t) : possible t.text := by
-  simp only [vocabulary] at valid
-  split at valid <;> try simp [possible,valid]
-  · have num := (Lexical.int_iff t).mp valid
-    cases e : t.text.toList with
-    | nil => rw [e] at num; cases num; contradiction
-    | cons c cs =>
-      rw [e] at num
-      have first : c.isDigit := by simpa [Char.isDigit,Lexer.Digit] using num.first
-      have spelling : t.text = String.mk (c::cs) := congrArg String.mk e
-      have digit : t.text.front.isDigit := by rw [spelling]; exact first
-      simp [digit]
-  · by_cases digit : t.text.front.isDigit
-    · simp [digit]
-    · simp [Vive.Core.wordLiteral?,digit,pure,Except.pure] at valid
-  · simp [(Bool.and_eq_true_iff.mp valid).2]
-  · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (Lexical.physical_member ((Lexical.group_name_iff t).mp valid).1)
-    simp [name]
-  · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (Lexical.physical_member ((Lexical.group_tail_iff t).mp valid).1)
-    simp [name]
-  · contradiction
-
-theorem lexical_eof (valid : vocabulary.token kind t) : t.text ≠ "<eof>" := by
-  intro eq
-  have := classification valid
-  rw [eq] at this
-  exact (by decide : ¬possible "<eof>") this
-
-private theorem lexical_left (valid : vocabulary.token kind t) : t.text ≠ "{" := by
-  intro eq
-  have := classification valid
-  rw [eq] at this
-  exact (by decide : ¬possible "{") this
-
-private theorem lexical_right (valid : vocabulary.token kind t) : t.text ≠ "}" := by
-  intro eq
-  have := classification valid
-  rw [eq] at this
-  exact (by decide : ¬possible "}") this
+theorem lexical_eof (valid : vocabulary.token kind t) : t.text ≠ "<eof>" :=
+  (lexical_marks valid).1
 
 private theorem shift (ok : effect n (.literal s) = some k) : step (d+n) s = d+k := by
   unfold effect at ok
@@ -97,7 +65,7 @@ theorem walk_effect (safe : balanced g) (derives : Derives g vocabulary r xs) (o
     simpa [walk,beq_iff_eq.mp h] using shift (d := d) ok
   | token h =>
     cases ok
-    simp [walk,step,lexical_left h,lexical_right h]
+    simp [walk,step,(lexical_marks h).2]
   | ref hit _ ih =>
     cases ok
     simpa using ih (balanced_ref safe hit) (d+n)
