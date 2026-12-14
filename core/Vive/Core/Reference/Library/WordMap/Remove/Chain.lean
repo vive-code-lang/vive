@@ -41,11 +41,11 @@ private theorem ordered (h : t.Reachable) (lt : b < t.width) (vacancy : t.at? b 
   cut lt (KeyForm.inside _ (by omega)) (Table.inside hit) (Table.different hit vacancy)
     (fun early => h i x hit b lt early vacancy)
 
-theorem start (v : t.Valid) (hit : t.at? i = some x) : ∃ b, Chain (t.put i none) b i i := by
+theorem startAt (v : t.Valid) (hit : t.at? i = some x) (lt : b < t.width) (vacancy : t.at? b = none) :
+    Chain (t.put i none) b i i := by
   have le := Table.inside hit
-  obtain ⟨b,lt,vacancy⟩ := v.vacancy (by omega)
   have diff := Table.different hit vacancy
-  refine ⟨b,by simpa using v.layout,?_,v.unique.erase i,by simpa,by rw [Table.put_ne diff,vacancy],
+  refine ⟨by simpa using v.layout,?_,v.unique.erase i,by simpa,by rw [Table.put_ne diff,vacancy],
     by simpa,Table.put_hit le,diff,by simpa,Nat.le_refl _,?_,?_⟩
   · rw [Table.capacity,Table.put_width]
     have cnt := Table.erase_len hit
@@ -63,6 +63,11 @@ theorem start (v : t.Valid) (hit : t.at? i = some x) : ∃ b, Chain (t.put i non
       have old := (Table.old_at got).1
       have lin := ordered v.reachable lt vacancy old
       exact v.reachable j y old _ ok ((path lin lt (Table.inside old) ok).mpr p)
+
+theorem start (v : t.Valid) (hit : t.at? i = some x) : ∃ b, Chain (t.put i none) b i i := by
+  have le := Table.inside hit
+  obtain ⟨b,lt,vacancy⟩ := v.vacancy (by omega)
+  exact ⟨b,startAt v hit lt vacancy⟩
 
 def following (t : Table K) (pos : Nat) := next t.width pos
 def crosses (t : Table K) (k : K) (hole i : Nat) := t.dist k hole < t.dist k i

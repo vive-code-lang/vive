@@ -302,6 +302,16 @@ pub fn filter_key(visit:&table.FilterVisit<owner,owner>) -> key:&owner@visit
 pub fn keep_pair(take visit:table.FilterVisit<owner,owner>, take item:owner) -> scan:table.Filter<owner,owner> ! visit item
   return table.filter_keep(move visit item)?
 
+pub fn extract_pair(take visit:table.FilterVisit<owner,owner>) -> scan:table.Filter<owner,owner>, key:owner
+  scan, key = table.filter_take(move visit)
+
+pub fn extract_id(take visit:table.FilterVisit<word,owner>) -> scan:table.Filter<word,owner>, key:word
+  scan, key = table.filter_take(move visit)
+
+pub fn changed_id(take visit:table.FilterVisit<word,owner>) -> scan:table.Filter<word,owner>, key:word
+  scan, key = table.filter_take(move visit)
+  key ^= 1
+
 pub fn end_filter(take scan:table.Filter<owner,owner>) -> map:table.Map<owner,owner>
   return table.filter_close(move scan)
 

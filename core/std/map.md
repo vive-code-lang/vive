@@ -788,6 +788,16 @@ Restoration into an occupied or out-of-range bucket refuses with
 both the original visit and the offered value. These checks take
 the selected filter position as input.
 
+Select `extract_pair` for an owner key or `extract_id` for a word key.
+Both take a filter visit and return the scan and the original key.
+The [extraction proof](../Vive/Core/Reference/Library/WordMap/Filter/Extract.lean)
+uses a vacancy from before the filter began. Deletion may move a
+later pair into the vacated bucket, so the scan resumes there.
+[Backshift](../Vive/Core/Reference/Library/WordMap/Filter/Repair.lean)
+preserves the initial vacancy and every unread pair, though their
+order can change. The bound counts table width. `changed_id` alters
+the returned key and omits the extraction claim.
+
 ## Check consuming map iteration
 
 Run this command from the repository root.

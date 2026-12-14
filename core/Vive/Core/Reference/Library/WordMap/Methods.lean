@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.WordMap.Borrow
 import Vive.Core.Reference.Library.OwnerMap.Erase
 import Vive.Core.Reference.Library.OwnerMap.Write
 import Vive.Core.Reference.Library.OwnerMap.Resize
-import Vive.Core.Reference.Library.WordMap.Physical
+import Vive.Core.Reference.Library.WordMap.Filter.Take
 import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Init.Read
 import Vive.Core.Reference.Library.WordMap.Write.Read
@@ -164,7 +164,15 @@ private def write (owners : Bool) (q : Write.Operation) : Contract :=
   fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work" (profile owners (q == .copyOrInsert)))
     layout (Write.spec (K:=K) q) (fun p => Write.paths (K:=K) p q)
 
+private def extract (owners : Bool) : Contract :=
+  rule "Vive.Core.Reference.Library.WordMap.Filter.Take.spec"
+    (profile owners false++". The visit holds the next pair in cyclic order from the filter's original vacancy")
+    "Returns the original key and the filter at the vacated bucket after repairing its chain"
+    always "Preserves exactly the unvisited pairs, the original vacancy, table width and memory" "table width"
+    (Filter.Take.spec (K:=K)) (Filter.Take.certify? (K:=K))
+
 private def keyed (owners : Bool) : String → Ty → Option Contract
+  | "map_filter_take",_ => some (extract K owners)
   | "map_contains",_ => some (borrow K owners .has)
   | "map_get",_ => some (borrow K owners .get)
   | "map_get_key_value",_ => some (borrow K owners .pair)
