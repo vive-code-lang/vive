@@ -7,33 +7,17 @@ import Vive.Text.Scan
 namespace Vive.Source
 
 def lineEnd (s : String) (i : Nat) : Nat :=
-  if h : i < s.utf8ByteSize then
-    if s.getUtf8Byte i h == '\n'.toNat.toUInt8 then i else lineEnd s (i+1)
-  else i
-termination_by s.utf8ByteSize - i
-
-@[inline] private def newline (s : String) (i : Nat) (h : i < s.utf8ByteSize) (u : Unit) :
-    Text.ByteStep (fun n _ => lineEnd s n) i u := by
-  have eq := lineEnd.eq_1 s i
-  rw [dif_pos h] at eq
-  split at eq
-  · exact .stop i eq.symm
-  · exact .next u eq.symm
-
-private def lineScan (s : String) (i : Nat) :=
-  (Text.byteScan s.utf8ByteSize _ (newline s) (fun j h _ =>
-    ⟨j,by rw [lineEnd,dif_neg h]⟩) i ()).val
-
-@[csimp] private theorem lineEnd_eq : lineEnd = lineScan := by
-  funext s i
-  symm; exact (Text.byteScan ..).property
+  let pos := fun i (_ : Unit) => i
+  Text.walkBytes s s.utf8ByteSize (Nat.le_refl _) (fun _ _ b => b == '\n'.toNat.toUInt8)
+    (fun _ _ => ()) pos pos i ()
 
 namespace Rows
 
 theorem lineEnd_ge (source : String) (pos : Nat) : pos ≤ lineEnd source pos := by
-  rw [lineEnd]
+  rw [lineEnd,Text.walkBytes]
   split
-  · split
+  · dsimp only
+    split
     · exact Nat.le_refl _
     · exact Nat.le_trans (Nat.le_succ _) (lineEnd_ge source (pos+1))
   · exact Nat.le_refl _

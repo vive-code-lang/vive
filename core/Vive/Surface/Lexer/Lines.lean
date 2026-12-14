@@ -9,19 +9,15 @@ namespace Vive.Surface.Lexer
 @[inline] def opensNote (source : String) (pos : Nat) :=
   byteAt source pos == ascii '/' && (byteAt source (pos+1) == ascii '*' || byteAt source (pos+1) == ascii '/')
 
-/-- Test the second byte first. Only a slash there can start an
-    overlapping opener, so other misses skip both bytes. -/
+/-- A slash followed by a star or another slash starts a comment. -/
 def mayOpenNote (source : String) (pos stop : Nat) : Bool :=
-  scan (pos+1) (min stop source.utf8ByteSize) (Nat.min_le_right ..)
+  scan pos (min stop source.utf8ByteSize) (Nat.min_le_right ..)
 where
-  scan (i limit : Nat) (bound : limit ≤ source.utf8ByteSize) : Bool :=
-    if inside : i < limit then
-      let next := source.getUtf8Byte i (by omega)
-      if (next == ascii '*' || next == ascii '/') && source.getUtf8Byte (i-1) (by omega) == ascii '/' then true
-      else if next == ascii '/' then scan (i+1) limit bound
-      else scan (i+2) limit bound
-    else false
-  termination_by limit - i
+  scan (pos limit : Nat) (bound : limit ≤ source.utf8ByteSize) :=
+    Text.walkBytes source limit bound
+      (fun _ slash b => slash && (b == ascii '*' || b == ascii '/'))
+      (fun _ b => b == ascii '/') (fun _ _ => true) (fun _ _ => false)
+      (pos+1) (byteAt source pos == ascii '/')
 
 structure CommentRange where
   first : Nat

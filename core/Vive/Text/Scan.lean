@@ -69,6 +69,35 @@ where
     · rw [nextByte h]; exact Nat.sub_lt_sub_left (UInt32.lt_iff_toNat_lt.mp h) (Nat.lt_succ_self _)
     · exact Nat.sub_lt_sub_left (UInt32.lt_iff_toNat_lt.mp h) later
 
+section
+variable (s : String) (last : Nat) (bound : last ≤ s.utf8ByteSize)
+    (stop : Nat → σ → UInt8 → Bool) (next : σ → UInt8 → σ) (done past : Nat → σ → α)
+
+/-- Read bytes until the stopping test succeeds or the requested extent ends. -/
+@[specialize] def walkBytes (i : Nat) (state : σ) : α :=
+  if live : i < last then
+    let b := s.getUtf8Byte i (Nat.lt_of_lt_of_le live bound)
+    if stop i state b then done i state
+    else walkBytes (i+1) (next state b)
+  else past i state
+termination_by last-i
+
+@[inline] private def walkScan (start : Nat) (init : σ) :=
+  (byteScan last (walkBytes s last bound stop next done past) (fun i live state => by
+    have eq := walkBytes.eq_1 s last bound stop next done past i state
+    rw [dif_pos live] at eq
+    dsimp only at eq
+    split at eq
+    · exact .stop _ eq.symm
+    · exact .next _ eq.symm)
+    (fun i h state => ⟨past i state, by rw [walkBytes,dif_neg h]⟩) start init).val
+
+@[csimp] private theorem walk_eq : @walkBytes = @walkScan := by
+  funext σ α s last bound stop next done past i state
+  symm; exact (byteScan ..).property
+
+end
+
 /-- A scalar may straddle the end of a substring. Keep the original
     read if its successor no longer fits in the cursor. -/
 @[inline] private def ByteStep.nextChar {read : Nat → σ → α} {i : Nat} {a : σ}

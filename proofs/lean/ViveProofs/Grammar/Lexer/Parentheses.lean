@@ -119,11 +119,11 @@ private theorem bytes (h : Suffix s i (xs ++ ys)) (stop : j = i + width xs)
   | nil =>
     simp only [Text.width_nil,Nat.add_zero] at stop
     have last : ¬i < j := by omega
-    rw [plainDepth.scan,dif_neg last]; rfl
+    rw [plainDepth.scan,Vive.Text.walkBytes,dif_neg last]; rfl
   | cons c cs ih =>
     have here : Suffix s i (c :: (cs ++ ys)) := h
     have live : i < j := by have := c.utf8Size_pos; simp only [Text.width_cons] at stop;omega
-    rw [plainDepth.scan,dif_pos live,here.getByte,List.foldl_cons]
+    rw [plainDepth.scan,Vive.Text.walkBytes,dif_pos live,here.getByte,List.foldl_cons]
     by_cases small : Ascii c
     · have low : ¬ Text.lead c ≥ 128 := by
         change ¬ (Text.lead c).toNat ≥ 128

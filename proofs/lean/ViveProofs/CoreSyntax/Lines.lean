@@ -34,7 +34,7 @@ theorem LineBoundary.unique (a : LineBoundary s first i) (b : LineBoundary s fir
 
 theorem lineEnd_boundary (s : String) (first : Nat) (valid : first ≤ s.utf8ByteSize) :
     LineBoundary s first (lineEnd s first) := by
-  rw [lineEnd.eq_1]
+  rw [lineEnd,Vive.Text.walkBytes]
   by_cases inside : first < s.utf8ByteSize
   · rw [dif_pos inside, ← byte_at _ _ inside]
     change LineBoundary s first (if (byte s first == 10) then first else lineEnd s (first + 1))

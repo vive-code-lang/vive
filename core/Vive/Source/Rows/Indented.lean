@@ -26,32 +26,10 @@ def endIndented (source : String) (start : Cursor) := (seek source topLevel star
 open Surface.Lexer (ascii)
 
 def plainDepth.scan (s : String) (i stop depth : Nat) (bound : stop ≤ s.utf8ByteSize) : Option Nat :=
-  if h : i < stop then
-    let b := s.getUtf8Byte i (by omega)
-    if b >= 128 || b == ascii '"' || b == ascii '`' || b == ascii '#' || b == ascii '/' then none
-    else
-      let next := if b == ascii '(' then depth+1 else if b == ascii ')' then depth-1 else depth
-      plainDepth.scan s (i+1) stop next bound
-  else some depth
-termination_by stop-i
-
-@[inline] private def parens (s : String) (last : Nat) (bound : last ≤ s.utf8ByteSize)
-    (i : Nat) (h : i < last) (depth : Nat) :
-    Text.ByteStep (fun n d => plainDepth.scan s n last d bound) i depth := by
-  have eq := plainDepth.scan.eq_1 s i last depth bound
-  rw [dif_pos h] at eq
-  dsimp only at eq
-  split at eq
-  · exact .stop none eq.symm
-  · exact .next _ eq.symm
-
-private def depthScan (s : String) (i last depth : Nat) (bound : last ≤ s.utf8ByteSize) :=
-  (Text.byteScan last _ (parens s last bound) (fun j h d =>
-    ⟨some d,by rw [plainDepth.scan,dif_neg h]⟩) i depth).val
-
-@[csimp] private theorem depth_eq : plainDepth.scan = depthScan := by
-  funext s i last depth bound
-  symm; exact (Text.byteScan ..).property
+  Text.walkBytes s stop bound
+    (fun _ _ b => b >= 128 || b == ascii '"' || b == ascii '`' || b == ascii '#' || b == ascii '/')
+    (fun d b => if b == ascii '(' then d+1 else if b == ascii ')' then d-1 else d)
+    (fun _ _ => none) (fun _ d => some d) i depth
 
 /-- Count directly on ASCII rows without a string, quoted name or
     possible comment opener. Other rows keep their lexical spans. -/

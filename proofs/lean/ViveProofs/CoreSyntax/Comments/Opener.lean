@@ -25,24 +25,18 @@ private theorem skipped (miss : ¬pair s pos) : Bytes s pos stop ↔ Bytes s (po
   · rintro ⟨j,lo,hi,ok⟩; exact ⟨j,by omega,hi,ok⟩
 
 private theorem scan (pos : Nat) (bound : stop ≤ s.utf8ByteSize) :
-    mayOpenNote.scan s (pos+1) stop bound ↔ Bytes s pos stop := by
-  rw [mayOpenNote.scan]
+    mayOpenNote.scan s pos stop bound ↔ Bytes s pos stop := by
+  rw [mayOpenNote.scan,Vive.Text.walkBytes]
   by_cases inside : pos+1 < stop
   · rw [dif_pos inside]
     have at_ (i : Nat) (h : i < s.utf8ByteSize) : s.getUtf8Byte i h = byteAt s i := by
       simp [byteAt,h]
     simp only [at_,Nat.add_sub_cancel]
-    rw [Bool.and_comm]
     change (if pair s pos then true else _) = true ↔ _
     by_cases hit : pair s pos
     · rw [if_pos hit]; exact ⟨fun _ => ⟨pos,Nat.le_refl _,inside,hit⟩,fun _ => rfl⟩
     rw [if_neg hit,skipped hit]
-    split
-    · exact scan (pos+1) bound
-    · rename_i other
-      have miss : ¬pair s (pos+1) := fun h => other (Bool.and_eq_true_iff.mp h).1
-      rw [skipped miss]
-      exact scan (pos+2) bound
+    exact scan (pos+1) bound
   · rw [dif_neg inside]
     constructor
     · intro bad; cases bad
