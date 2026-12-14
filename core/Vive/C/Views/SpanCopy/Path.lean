@@ -28,7 +28,12 @@ inductive Action (a : Template w p) : Phase → Edits → Block → Phase → Ed
       Action a .loading ed (.byte g t) .storing ((i,.sample)::ed) t.success
   | store (cond : accesses w p ed true g t) (act : t.action = .store x) (src : byte w ed x) :
       Action a .storing ed (.byte g t) .ready ed t.success
-  | step : Action a .ready ed (.assign p.window.cursor (inc p) l) .advanced ed l
+  | checked (d : Bool) (allow : acquiring k) (operand : l = (p.side d).base.expr ∨ l = word p.window.cursor)
+      (sum : index w p ed d r) : Action a k ed (.branch (.binary .le l r) y n) k ed y
+  | offset (d : Bool) (amount : UInt64) (allow : acquiring k) (known : (p.side d).base = .fixed amount) :
+      Action a k ed (.branch (p.window.canAdd amount) y n) k ed y
+  | bump : Action a .ready ed (.branch (p.window.canAdd 1) y n) .ready ed y
+  | step (unit : p.window.advances e) : Action a .ready ed (.assign p.window.cursor e l) .advanced ed l
 
 private abbrev Edge (a : Template w p) (k : Phase) (ed : Edits) (b : Block) :=
   {t : Phase × Edits × String // Action a k ed b t.1 t.2.1 t.2.2}
@@ -67,10 +72,22 @@ private def transition (a : Template w p) (k : Phase) (ed : Edits) (b : Block) :
   | .enter,.branch c y n =>
     if h : c = below p then some ⟨(.loading,ed,y),h.symm ▸ .below⟩
     else if h : c = equal p then some ⟨(.loading,ed,n),h.symm ▸ .equal⟩ else none
+  | .ready,.branch c y _ =>
+    if h : c = p.window.canAdd 1 then some ⟨(.ready,ed,y),h.symm ▸ .bump⟩ else none
+  | k,.branch (.binary .le x z) y _ =>
+    if h : acquiring k then [false,true].findSome? fun d =>
+      if ok : (x = (p.side d).base.expr ∨ x = word p.window.cursor) ∧ index w p ed d z then
+        some ⟨(k,ed,y),.checked d h ok.1 ok.2⟩
+      else match known : (p.side d).base with
+        | .fixed amount =>
+          if eq : Expr.binary .le x z = p.window.canAdd amount then
+            some ⟨(k,ed,y),eq.symm ▸ .offset d amount h known⟩ else none
+        | _ => none
+    else none
   | .loading,.byte g t => sample a ed g t
   | .storing,.byte g t => commit a ed g t
   | .ready,.assign dst value l =>
-    if h : dst = p.window.cursor ∧ value = inc p then some ⟨(.advanced,ed,l),h.1.symm ▸ h.2.symm ▸ .step⟩ else none
+    if h : dst = p.window.cursor ∧ p.window.advances value then some ⟨(.advanced,ed,l),h.1.symm ▸ .step h.2⟩ else none
   | k,.assign dst value l => address a k ed dst value l
   | _,_ => none
 

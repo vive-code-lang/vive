@@ -1079,8 +1079,12 @@ An inclusive loop runs its last iteration with the ordinary checks.
 For an ordered copy, the [transfer planner](../Vive/Core/Optimize/Loops/Lanes/Transfer.lean)
 also recognizes a bound on a cursor before adding a literal offset.
 [`copy_checked`](../tests/integration/ordered_loops/transfers.vive) checks
-both origins and the increment. When the destination overlaps a later
-source byte, subsequent reads see the earlier writes.
+both origins and the increment. In both C profiles,
+[`renderedViews`](checked-declarations.md#check-proof-coverage) proves
+this copy. Within the fitted span, neither an address sum nor the
+cursor increment can wrap. The proof accepts either operand order
+and checks the same branches as the scalar loop. When the destination
+overlaps a later source byte, subsequent reads see the earlier writes.
 For an unconditional single-byte map with literal operands, the C worker
 stages fixed groups. GCC at `-O2` can then vectorize a transformation such
 as `(src[i] + 7) & 255` even when the full prefix length is unknown.

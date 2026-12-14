@@ -26,8 +26,10 @@ abbrev update (p : Plan) (dst : Place) := Expr.binary p.method.op (word dst) (wo
 
 abbrev less (p : Plan) := Expr.binary .lt (word p.range.cursor) p.range.limit.expr
 abbrev done (p : Plan) := Expr.binary .eq (word p.range.cursor) p.range.limit.expr
-abbrev canIncrement (p : Plan) := Expr.binary .le (word p.range.cursor) (number (UInt64.size-2).toUInt64)
-abbrev inc (p : Plan) := Expr.binary .add (word p.range.cursor) (number 1)
+abbrev Window.canAdd (p : Window) (k : UInt64) :=
+  Expr.binary .le (word p.cursor) (number (UInt64.size-1-k.toNat).toUInt64)
+abbrev Window.advances (w : Window) (e : Expr) :=
+  e = .binary .add (word w.cursor) (number 1) ∨ e = .binary .add (number 1) (word w.cursor)
 abbrev within (p : Plan) := Expr.binary .lt (word p.range.cursor) (word (.field p.range.source "len"))
 
 abbrev loads (p : Plan) (check : Option Expr) (t : Transfer) :=
@@ -52,8 +54,8 @@ inductive Action (p : Plan) : Phase → Block → Phase → String → Prop wher
   | take (here : k.sampled) (pass : takes p e true) : Action p k (.branch e y n) k y
   | skip (here : k.sampled) (pass : takes p e false) : Action p k (.branch e y n) k n
   | reduce (target : p.target = some dst) : Action p .receiving (.assign dst (update p dst) l) .loaded l
-  | check : Action p .loaded (.branch (canIncrement p) y n) .loaded y
-  | step : Action p .loaded (.assign p.range.cursor (inc p) l) .advanced l
+  | check : Action p .loaded (.branch (p.range.canAdd 1) y n) .loaded y
+  | step (unit : p.range.advances e) : Action p .loaded (.assign p.range.cursor e l) .advanced l
 
 private def transition (p : Plan) (k : Phase) (b : Block) :
     Option {t : Phase × String // Action p k b t.1 t.2} :=
@@ -65,7 +67,7 @@ private def transition (p : Plan) (k : Phase) (b : Block) :
   | .read,.byte check t =>
     if ok : loads p check t then some ⟨(startPhase p,t.success),.sample ok⟩ else none
   | k,.branch e y n =>
-    if ok : k = .loaded ∧ e = canIncrement p then some ⟨(.loaded,y),ok.1.symm ▸ ok.2.symm ▸ .check⟩ else
+    if ok : k = .loaded ∧ e = p.range.canAdd 1 then some ⟨(.loaded,y),ok.1.symm ▸ ok.2.symm ▸ .check⟩ else
     if valid : k.sampled then
       if ok : takes p e true then some ⟨(k,y),.take valid ok⟩ else
       if ok : takes p e false then some ⟨(k,n),.skip valid ok⟩ else none
@@ -73,7 +75,7 @@ private def transition (p : Plan) (k : Phase) (b : Block) :
   | .receiving,.assign dst e l =>
     if ok : p.target = some dst ∧ e = update p dst then some ⟨(.loaded,l),ok.2.symm ▸ .reduce ok.1⟩ else none
   | .loaded,.assign dst value l =>
-    if ok : dst = p.range.cursor ∧ value = inc p then some ⟨(.advanced,l),ok.1.symm ▸ ok.2.symm ▸ .step⟩ else none
+    if ok : dst = p.range.cursor ∧ p.range.advances value then some ⟨(.advanced,l),ok.1.symm ▸ .step ok.2⟩ else none
   | _,_ => none
 
 inductive Path (w : Worker) (p : Plan) : String → Phase → Nat → Prop where

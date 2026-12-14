@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Lanes.Storing
-import ViveProofs.Renderer.Views.Counted.State
 import ViveProofs.Renderer.Motion.Facts
 
 /-! Follow the actual scalar labels for one byte accepted by the
@@ -69,16 +68,10 @@ theorem move (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x
   | skip here rule => simp [Block.eval,accepted (present h here) ok rule]
   | reduce hit => exact adds (h.keep x) hit (present h (ph:=.receiving) rfl)
   | check =>
-    have upper := UInt64.toNat_lt end_
-    have lower := UInt64.lt_iff_toNat_lt.mp span
-    have room : i ≤ (UInt64.size-2).toUInt64 := UInt64.le_iff_toNat_le.mpr (by
-      change i.toNat ≤ 2^64-2
-      omega)
-    have cursor := (h.put x x.toUInt64).index
-    have pass := condition ((asWord cursor).le (asWord (eval_literal (word_range (UInt64.size-2).toUInt64))))
-    simp [Block.eval,frame,canIncrement,pass,room]
-  | step =>
+    have pass := advanceTest (r:=p.range) (h.put x x.toUInt64).index span
+    simp [Block.eval,frame,pass]
+  | step unit =>
     have pos := h.put x x.toUInt64
-    have add : C.Views.value (lookup w.vars (put k s x x.toUInt64)) (inc p) = some (i+1) := integer (CountedLoop.increased pos.index)
+    have add := unitSum unit pos.index
     simp [Block.eval,frame,add,Paint.storeSlot k.valid.1 pos.idx]
 end ViveProofs.Renderer.Views.Lanes

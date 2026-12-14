@@ -11,6 +11,31 @@ variable {w : Worker} {p : Plan} {s t : Slots} {i end_ len : UInt64} {a : Descri
 open Paint (slot)
 open Workers (WordVal)
 
+theorem added {a b : UInt64} {get : C.Scalar.Lookup} (left : WordVal get x a) (right : WordVal get y b)
+    (sum : e = .binary .add x y ∨ e = .binary .add y x) : WordVal get e (a+b) := by
+  rcases sum with rfl | rfl
+  · exact (eval_binary .add left right).trans (Words.add _ _)
+  · rw [UInt64.add_comm]
+    exact (eval_binary .add right left).trans (Words.add _ _)
+
+theorem unitSum {r : Window} {get : C.Scalar.Lookup} (step_ : r.advances e)
+    (cursor : WordVal get (word r.cursor) i) : C.Views.value get e = some (i+1) :=
+  integer (added cursor (eval_literal (word_range 1)) step_)
+
+theorem precheck {get : C.Scalar.Lookup} {r : Window} {k : UInt64} (cursor : WordVal get (word r.cursor) i)
+    (small : i.toNat + k.toNat < UInt64.size) : C.Views.test get (r.canAdd k) = some true := by
+  let limit := UInt64.size-1-k.toNat
+  have fits : limit < UInt64.size := by unfold limit; omega
+  have room : i ≤ limit.toUInt64 := UInt64.le_iff_toNat_le.mpr (by
+    rw [UInt64.toNat_ofNat_of_lt' fits]; unfold limit; omega)
+  have pass := condition ((asWord cursor).le (asWord (eval_literal (word_range limit.toUInt64))))
+  change C.Views.test get (.binary .le _ (number limit.toUInt64)) = _
+  simpa [room] using pass
+
+theorem advanceTest {get : C.Scalar.Lookup} {r : Window} (cursor : WordVal get (word r.cursor) i) (active : i < end_) :
+    C.Views.test get (r.canAdd 1) = some true :=
+  precheck cursor (Nat.lt_of_le_of_lt (UInt64.lt_iff_toNat_lt.mp active) end_.toNat_lt)
+
 def limit (vars : Vars) (s : Slots) : Limit → Option UInt64
   | .fixed n => some n
   | .arg p => (word? vars p).bind (readWord s)

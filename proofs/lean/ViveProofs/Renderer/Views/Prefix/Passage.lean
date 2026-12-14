@@ -117,7 +117,7 @@ theorem At.store (arg : p.start = .carry → value (lookup w.vars s) (p.masked a
       rcases store with store | ⟨carry,store⟩
       · simp [Block.eval,C.Views.access,enabled,view,idx,integer h.index,store,h.output,integer h.seed,wrote]
       · simp [Block.eval,C.Views.access,enabled,view,idx,integer h.index,store,h.output,arg carry,wrote])
-  have bump : value (lookup w.vars s) p.inc = some (i+1) := integer (CountedLoop.increased h.index)
+  have bump : value (lookup w.vars s) p.inc = some (i+1) := Lanes.unitSum (r:=p.window) (.inl rfl) h.index
   have adv : Trace w 1 ⟨a.put.success,s,out⟩ (.running ⟨a.back,slot s a.fields.cursor (i+1),out⟩) :=
     run a.inc rfl (by simp [Block.eval,bump,Paint.storeSlot a.pos.2.1 (Paint.bound h.cursor)])
   exact (put.then_ adv).then_ (jump a.next)

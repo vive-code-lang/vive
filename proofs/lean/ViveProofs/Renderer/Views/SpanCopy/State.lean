@@ -68,11 +68,9 @@ theorem At.offset (match_ : (p.side d).atIndex p.window.cursor e) :
     WordVal (lookup w.vars s) e ((j.side d).pos i) := by
   have idx := h.value_
   have first := Lanes.from_limit (h.base d)
-  rcases match_ with ⟨zero,rfl⟩ | rfl | rfl
+  rcases match_ with ⟨zero,rfl⟩ | sum
   · have origin : (j.side d).offset = 0 := by simpa [Lanes.limit,zero] using (h.base d).symm
     simpa [origin,Span.pos] using idx
-  · exact (eval_binary .add first idx).trans (Words.add _ _)
-  · rw [Span.pos,UInt64.add_comm]
-    exact (eval_binary .add idx first).trans (Words.add _ _)
+  · exact Lanes.added first idx sum
 
 end ViveProofs.Renderer.Views.SpanCopy

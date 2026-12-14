@@ -192,7 +192,10 @@ import ViveProofs.Renderer.Views.ABI.Profile
     the ordinary loop.
 
     A [fitted copy](Views/Group/SpanCopy.lean) clamps the lane
-    count to the loop bound and both available windows. Its
+    count to the loop bound and both available windows.
+    The [path proof](Views/SpanCopy/Rows.lean) uses those bounds
+    for checks on address sums, literal offsets and the unit
+    cursor increment. Its
     [ordered helper](Views/SpanCopy/Link.lean) reads earlier
     writes when the spans overlap. It leaves one fitted byte
     for the [scalar path](Views/SpanCopy/Replay.lean), which

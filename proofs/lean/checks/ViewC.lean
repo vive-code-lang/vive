@@ -175,22 +175,13 @@ run_cmd
 run_cmd
   -- A destination ahead of its source can read bytes from prior
   -- writes, so changing the helper's direction changes the result.
-  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub proc copy in data:mutbytes src:word dst:word n:word out?:word ok = out err =
-  locals i:word read:word write:word value:word
-  set i 0
-  set value 0
-head:
-  lt i n else done
-  add read src i
-  add write dst i
-  bytes.load value data read ?
-  bytes.store data write value ?
-  add i i 1
-  jump head
-done:
-  set out value
-  return ok
-end")
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn copy(edit data:mutbytes, src n:word) -> last:word
+  i, value := 0, 0
+  while i < n
+    value = data[i + src]
+    data[i + 3] = value
+    i = 1 + i
+  return value")
   let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "copy" (profile := some true))
   let u := hot.product.unit
   let wrong := u.definitions.map (·.replace "(size_t)(skip * 1), 1, false" "(size_t)(skip * 1), 1, true")

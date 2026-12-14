@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.SpanCopy.Operands
-import ViveProofs.Renderer.Views.Counted.State
 import ViveProofs.Renderer.Views.Relocate.Trace
 
 /-! A scalar iteration reads from the current input heap,
@@ -43,9 +42,31 @@ private theorem move (h : At a s j (j.index k)) (span : Room j n) (lt_ : k < n) 
   | address allow pos slot_ => rcases allow with rfl | rfl <;> exact moves h ok slot_ pos
   | sample pos act slot_ => exact takes h ok slot_ pos act (UInt64.lt_iff_toNat_lt.mpr (span.fits lt_ false)) visit_.read
   | store pos act byte_ => exact saves h ok pos act byte_ (UInt64.lt_iff_toNat_lt.mpr (span.fits lt_ true)) visit_.write
-  | step =>
-    have inc_ : value (lookup w.vars (board s j (j.index k) b ed)) (inc p) = some (j.index k+1) :=
-      integer (CountedLoop.increased before_.value_)
+  | checked d allow operand sum =>
+    have address := addr (b:=b) h ok sum
+    have bound := span.addr (Nat.le_of_lt lt_) d
+    rcases operand with rfl | rfl
+    · have cmp := condition ((asWord (Lanes.from_limit (before_.base d))).le (asWord address))
+      have le : (j.side d).offset ≤ (j.side d).pos (j.index k) := UInt64.le_iff_toNat_le.mpr (by omega)
+      rcases allow with rfl | rfl <;> simp [frame,Block.eval,cmp,le]
+    · have cmp := condition ((asWord before_.value_).le (asWord address))
+      have first := span.first (Nat.le_of_lt lt_)
+      have le : j.index k ≤ (j.side d).pos (j.index k) := UInt64.le_iff_toNat_le.mpr (by omega)
+      rcases allow with rfl | rfl <;> simp [frame,Block.eval,cmp,le]
+  | offset d amount allow known =>
+    have base := h.base d
+    simp [known,Lanes.limit] at base
+    have sum := span.addr (Nat.le_of_lt lt_) d
+    have first := span.first (Nat.le_of_lt lt_)
+    have bound := ((j.side d).pos (j.index k)).toNat_lt
+    have safe : (j.index k).toNat + amount.toNat < 2^64 := by rw [base]; omega
+    have pass := Lanes.precheck (r:=p.window) before_.value_ safe
+    rcases allow with rfl | rfl <;> simp [frame,Block.eval,pass]
+  | bump =>
+    have pass := Lanes.advanceTest (r:=p.window) before_.value_ (span.test lt_)
+    simp [frame,Block.eval,pass]
+  | step unit =>
+    have inc_ := Lanes.unitSum unit before_.value_
     simp [frame,Block.eval,inc_,Paint.storeSlot a.positions.1 before_.idx]
 
 private theorem pathway (h : At a s j (j.index k)) (span : Room j n) (lt_ : k < n) (visit_ : Visit j k m b out)

@@ -66,7 +66,6 @@ abbrev accesses (w : Worker) (p : Plan) (ed : Edits) (dest : Bool) (g : Option E
 
 abbrev below (p : Plan) := Expr.binary .lt (word p.window.cursor) p.window.limit.expr
 abbrev equal (p : Plan) := Expr.binary .eq (word p.window.cursor) p.window.limit.expr
-abbrev inc (p : Plan) := Expr.binary .add (word p.window.cursor) (number 1)
 
 def findSlot (a : Template w p) (dst : Place) (exactWidth := true) : Option {i // Slot a dst i exactWidth} := do
   let i ← binding exactWidth w.vars dst
