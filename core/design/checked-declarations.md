@@ -1088,7 +1088,11 @@ each returned window back to its named lender. It checks containment
 at every successful return, including through wrappers, with the input
 and output strides. This also works for a single typed suffix with a
 computed offset. Workers borrowing from different surviving inputs rely
-on the caller's exclusive-input requirement.
+on the caller's exclusive-input requirement. If a call returns children
+of both sides of an earlier split, their byte ranges stay disjoint
+even when two paths to the return exchange the output roles.
+This covers a tuple with a partition of one input and a window from
+another input between its parts.
 
 For a contiguous tuple such as `return rows[..a], rows[a..b], rows[b..]`,
 the compiler and framed reader share the [source partition](../Vive/Surface/Frame/CallScope/Siblings.lean).

@@ -645,6 +645,31 @@ pub fn caller(edit xs:mutview<Row>, i j:word):word !{spawn}
             assert rows[0].counts[2] == 7 and rows[j].flags[0] == 9
         self.check_framed("workerSeparation", "dispatchEntry")
 
+    def test_workers_with_reordered_loans_from_two_parents(self):
+        fn = self.export("""fn paint(edit a b:mutbytes)
+  a[0] = 1
+  b[0] = 2
+fn mark(edit x:mutview<u16>, edit z:mutbytes)
+  x[0] = 3
+  z[0] = 4
+fn split(edit xs:mutbytes, edit ys:mutview<u16>, a b reverse:word) -> lo:mutbytes@xs side:mutview<u16>@ys mid hi:mutbytes@xs
+  if reverse > 0
+    lo side mid hi = edit xs[a..b], edit ys[..], edit xs[..a], edit xs[b..]
+  else
+    lo side mid hi = edit xs[..a], edit ys[..], edit xs[a..b], edit xs[b..]
+  return lo, side, mid, hi
+pub fn caller(edit xs:mutbytes, edit ys:mutview<u16>, a b reverse:word):word !{spawn}
+  l y m h := split(edit xs, edit ys, a, b, reverse)?
+  invoke parallel paint(edit l, edit h) | mark(edit y, edit m)?
+  return l.len +% m.len +% h.len
+""", [BYTE, c.c_size_t, c.POINTER(c.c_uint16), c.c_size_t, WORD, WORD, WORD])
+        for flip, expected in [(0, [1, 4, 7, 2]), (1, [4, 1, 7, 2])]:
+            data = (c.c_uint8 * 4)(5, 6, 7, 8)
+            other = (c.c_uint16 * 2)(9, 10)
+            assert observe(fn, data, 4, other, 2, 1, 3, flip)[0] == 4
+            assert list(data) == expected and list(other) == [3, 10]
+        self.check_framed("workerSeparation", "dispatchEntry")
+
     def test_workers_with_independent_lenders(self):
         fn = self.export("""fn suffix(edit xs:mutview<u16>, n:word) -> tail:mutview<u16>@xs
   return xs[n..]

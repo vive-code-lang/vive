@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow
 import Vive.Core.CallFrameProof
+import Vive.Core.DeferredIndex
 import Vive.Core.Reference.FrameOccupancy.Inventory
 import Vive.Core.Reference.Interleaving.Objects
 import Vive.Core.Reference.Interleaving.WindowSources
@@ -225,20 +226,52 @@ private def Loan.holds : Loan → Slots → Slots → Prop
 
 private abbrev untouched (writes : List Nat) (slot : Nat) := !writes.contains slot
 
-/-- Children inherit separation from the live siblings of their lender. -/
-@[inline] private def inherit (old : List WindowFact) (changed : List Nat) (origins : Bool)
+private def Loan.children (src : WindowSlot) : Loan → List WindowSlot
+  | .child dst p => if p == src then [dst] else []
+  | .pair a b p => if p == some src then [a,b] else []
+
+private theorem Loan.inside {c : Loan} (law : c.holds s t) (hit : dst ∈ Loan.children src c)
+    (read : touches dst t r pos) : touches src s r pos := by
+  cases c <;> simp only [Loan.children] at hit <;> split at hit <;> try contradiction
+  case child.isTrue equal =>
+    cases beq_iff_eq.mp equal
+    cases List.mem_singleton.mp hit
+    exact law r pos read
+  case pair.isTrue equal =>
+    apply law.2 _ (beq_iff_eq.mp equal) r pos
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hit
+    rcases hit with rfl | rfl
+    · exact .inl read
+    · exact .inr read
+
+private structure Publication where
+  loans : List Loan
+  writes : List Nat
+  deriving Inhabited
+
+private structure Publication.Valid (call : Publication) (s t : Slots) : Prop where
+  same : ∀ i, untouched call.writes i → t[i]? = s[i]?
+  held : ∀ c ∈ call.loans, c.holds s t
+
+/-- Children inherit separation from a peer of their lender. The
+    same call may publish children of both lenders at once. -/
+@[inline] private def inherit (old : List WindowFact) (call : Publication) (origins : Bool)
     (src : WindowSlot) (children : List WindowSlot) : List WindowFact :=
   (if origins then
     let parent := origin old src
-    if untouched changed parent.slot then children.map (.inside · parent) else []
+    if untouched call.writes parent.slot then children.map (.inside · parent) else []
    else []) ++ old.flatMap fun f =>
     match f.peer? src with
-    | some peer => if untouched changed peer.slot then children.map (.split · peer) else []
+    | some peer =>
+      -- Derive each pair of new children from one side of the old split.
+      let next := if origins && src.slot < peer.slot then call.loans.flatMap (Loan.children peer) else []
+      (next.flatMap fun v => children.map (.split · v)) ++
+        (if untouched call.writes peer.slot then children.map (.split · peer) else [])
     | none => []
 
-private theorem inherited (known : Known row s) (same : ∀ i, untouched changed i → t[i]? = s[i]?)
+private theorem inherited (known : Known row s) (valid : Publication.Valid call s t)
     (law : ∀ child ∈ children, ∀ r pos, touches child t r pos → touches src s r pos)
-    (hit : f ∈ inherit row changed origins src children) : f.holds t := by
+    (hit : f ∈ inherit row call origins src children) : f.holds t := by
   rcases List.mem_append.mp hit with result | peer
   · split at result <;> try contradiction
     dsimp only at result
@@ -246,38 +279,42 @@ private theorem inherited (known : Known row s) (same : ∀ i, untouched changed
     rename_i kept
     obtain ⟨_,mem,rfl⟩ := List.mem_map.mp result
     intro r pos child
-    rw [touches_same (same _ kept)]
+    rw [touches_same (valid.same _ kept)]
     exact original known (law _ mem r pos child)
   obtain ⟨pair,mem,both⟩ := List.mem_flatMap.mp peer
   split at both <;> try contradiction
   rename_i sibling found
+  rcases List.mem_append.mp both with issued | both
+  · obtain ⟨_,hit,next⟩ := List.mem_flatMap.mp issued
+    split at hit <;> try contradiction
+    obtain ⟨_,mem',child⟩ := List.mem_flatMap.mp hit
+    obtain ⟨_,given,rfl⟩ := List.mem_map.mp next
+    exact fun r pos x y => WindowFact.peer (known _ mem) found r pos (law _ given r pos x)
+      (Loan.inside (valid.held _ mem') child y)
   split at both <;> try contradiction
   rename_i live
   obtain ⟨_,granted,rfl⟩ := List.mem_map.mp both
   intro r pos child peer
-  rw [touches_same (same _ live)] at peer
+  rw [touches_same (valid.same _ live)] at peer
   exact WindowFact.peer (known _ mem) found r pos (law _ granted r pos child) peer
 
-@[inline] private def Loan.apply (c : Loan) (old : List WindowFact) (changed : List Nat) (origins : Bool) :=
+@[inline] private def Loan.apply (c : Loan) (old : List WindowFact) (call : Publication) (origins : Bool) :=
   match c with
-  | .child dst src => inherit old changed origins src [dst]
-  | .pair l r parent? => split l r :: parent?.elim [] (fun src => inherit old changed origins src [l,r])
+  | .child dst src => inherit old call origins src [dst]
+  | .pair l r parent? => split l r :: parent?.elim [] (fun src => inherit old call origins src [l,r])
 
-private theorem Loan.applied (loan : Loan) (known : Known row s) (same : ∀ i, untouched changed i → t[i]? = s[i]?)
-    (law : loan.holds s t) (hit : f ∈ loan.apply row changed origins) : f.holds t := by
+private theorem Loan.applied (known : Known row s) (valid : Publication.Valid call s t)
+    (mem : loan ∈ call.loans) (hit : f ∈ loan.apply row call origins) : f.holds t := by
+  have law := valid.held _ mem
   cases loan with
-  | child => exact inherited known same (by simpa [holds] using law) hit
+  | child => exact inherited known valid (by simpa [holds] using law) hit
   | pair a b src =>
     rcases List.mem_cons.mp hit with rfl | hit
     · exact law.1
     cases src <;> try contradiction
-    apply inherited known same _ hit
+    apply inherited known valid _ hit
     intro k mem r pos touch
-    apply law.2 _ rfl r pos
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
-    rcases mem with rfl | rfl
-    · exact .inl touch
-    · exact .inr touch
+    exact Loan.inside law (by simpa [children] using mem) touch
 
 /-- Use the same checked descriptor discipline as the dispatch. -/
 def Scoped (p : Checked) (q : CheckedProc) :=
@@ -315,11 +352,6 @@ private theorem preserved {j : Nat} (intact : i ∉ replaced xs fs) (pair : (i,j
     | nil => exact False.elim (intact (List.mem_of_getElem? pair))
     | cons f fs =>
       by_cases h : Schedule.incoming f <;> cases j <;> simp_all [replaced]
-
-private structure Publication where
-  loans : List Loan
-  writes : List Nat
-  deriving Inhabited
 
 /-- Resolve new loans and surviving inputs before dataflow iteration. -/
 private def returnedAt (find : Search p) : Instr → Publication
@@ -363,7 +395,7 @@ private theorem unchanged {find : Search p} {pc : Nat} (here : Scoped p q)
 @[inline] private def issued (p : Checked) (q : CheckedProc) (call : Publication) (origins : Bool)
     (old : List WindowFact) (op : Op) : List WindowFact :=
   match op with
-  | .call .. => call.loans.flatMap fun loan => loan.apply old call.writes origins
+  | .call .. => call.loans.flatMap fun loan => loan.apply old call origins
   | _ => ((Column.issued p q old op).map .column).toList
 
 /-- If the parent ends, follow a surviving field whose entire extent lies within it. -/
@@ -485,13 +517,18 @@ private theorem visit (find : Search p) (scope : Scoped p q) (h : Path p policy 
     simp only [issued,returnedAt,found] at hit
     split at hit <;> try contradiction
     obtain ⟨_,mem,issued⟩ := List.mem_flatMap.mp hit
-    obtain ⟨claim,_,rfl⟩ := List.mem_map.mp mem
-    refine claim.loan.applied known ?_ (claim.sound (here.calls site found) prep run exit) issued
-    intro i intact
-    exact unchanged (find := find) here site kept done
-      (by rw [clobbers,returnedAt,found]) (by simpa [untouched] using intact)
+    refine Loan.applied known ⟨?_,?_⟩ mem issued
+    · intro i intact
+      exact unchanged (find := find) here site kept done
+        (by rw [clobbers,returnedAt,found]) (by simpa [untouched] using intact)
+    intro loan from_
+    obtain ⟨claim,_,rfl⟩ := List.mem_map.mp from_
+    exact claim.sound (here.calls site found) prep run exit
 
-private def merge (a b : List WindowFact) := a.filter b.contains
+/-- Partitions may reach a join with the two roles exchanged. -/
+private def merge (a b : List WindowFact) := a.filter fun f => match f with
+  | .split l r => b.any (pairs l r)
+  | _ => b.contains f
 
 private def solve (find : Search p) (q : CheckedProc) (origins : Bool) :=
   let calls := q.code.map (returnedAt find)
@@ -504,16 +541,27 @@ abbrev Rows := Thunk (Option (Array (Option (List WindowFact))))
 
 @[inline] def Rows.atPC (table : Rows) (pc : Nat) := row table.get pc
 
-@[inline] private abbrev Rows.returns (table : Rows) (q : CheckedProc) (test : List WindowFact → Bool) :=
-  Analysis.Indexed.allArray q.code fun pc ins => match ins with
-    | .ret true => test (table.atPC pc)
-    | _ => true
+/-- Share the successful return rows across all output pairs.
+    Intermediate rows can be discarded before the first pair is checked. -/
+private def returns (find : Search p) (q : CheckedProc) (origins : Bool) :=
+  let table := solve find q origins
+  Analysis.Indexed.filterMapArray q.code fun pc ins =>
+    if ins matches .ret true then some (row table pc) else none
+
+private theorem atReturn {find : Search p} {q : CheckedProc} {pc : Nat}
+    (pass : (returns find q origins).all test) (exit : q.code[pc]? = some (.ret true)) :
+    test (row (solve find q origins) pc) := by
+  apply List.all_eq_true.mp pass
+  exact List.mem_filterMap.mpr ⟨(.ret true,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using exit),rfl⟩
 
 private theorem checked (trace : Analysis.Visit (Edge find q origins) start pc s) : Known (row (solve find q origins) pc) s := by
   have joined {a b t} (same : merge a b == a) (h : Known b t) : Known a t := by
     rw [←eq_of_beq same]
     intro fact member
-    exact h fact (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
+    have found := (List.mem_filter.mp member).2
+    cases fact with
+    | split => exact h.pair found
+    | column | inside => exact h _ (List.contains_iff_mem.mp found)
   unfold row
   cases ok : solve find q origins with
   | none => simp [Known]
@@ -570,21 +618,22 @@ private theorem narrower (u : InputRange) (hit : u.hit s r pos) (unit : u.window
 
 /-- An annotation nominates the lender. Every successful return must
     retain its descriptor and enclose the result at the two byte strides. -/
-private def Output.inherited {find : Search p} (r : Output p q xs ws) (table : Rows) (solved : table.get = solve find q origins) :
+private def Output.inherited {find : Search p} (r : Output p q xs ws)
+    (table : Thunk (List (List WindowFact))) (solved : table.get = returns find q origins) :
     Option (Grant p q xs ws) := do
   let name ← q.decl.args[r.index]?.bind (·.exactRoot?)
   let j ← q.decl.args.findIdx? (·.name == name)
   let src ← xs[j]?.attach
   let size := width p.records q.decl j
   if ok : Schedule.descriptor q j ∧ (∀ w ∈ ws, w.position = j → w.stride = size) ∧
-      table.returns q (fun facts => origin facts ⟨r.index,r.size⟩ == ⟨j,size⟩) then
+      table.get.all (fun facts => origin facts ⟨r.index,r.size⟩ == ⟨j,size⟩) then
     return ⟨.child ⟨r.slot,r.size⟩ ⟨src.val,size⟩,by
       intro policy s args parents pc values scope prep body exit region pos ⟨v,read,hit⟩
       have known := checked (origins := origins) (visit find scope body)
-      rw [←solved] at known
+      rw [solved] at ok
       have touch := original (key := ⟨r.index,r.size⟩) known ⟨v,LoanSplit.published r.published prep read,hit⟩
-      have same : origin (row table.get pc) ⟨r.index,r.size⟩ = ⟨j,size⟩ :=
-        beq_iff_eq.mp (Analysis.Indexed.allArray_at ok.2.2 exit)
+      have same : origin (row (solve find q origins) pc) ⟨r.index,r.size⟩ = ⟨j,size⟩ :=
+        beq_iff_eq.mp (atReturn ok.2.2 exit)
       rw [same] at touch
       obtain ⟨_,_,safe,stable,here⟩ := scope
       have unchanged := body.descriptor safe stable here ok.1
@@ -639,17 +688,17 @@ private theorem separate (known : Known facts s) (pass : separated facts x y) : 
 private def grants (find : Search p) (origins : Bool) (outputs : List (Slot × Nat)) : Search p := fun q xs ws => Id.run do
   if let [l,r] := outputs then
     if let some issued := direct p q xs ws l r then return [issued]
-  let table : Rows := Thunk.mk fun _ => solve find q origins
+  let table := deferredIndex fun _ => returns find q origins
   let rows := outputs.filterMap fun (_,i) => Output.read p q xs ws i
   let valid := decide (Windows xs ws)
   let issued : List (Grant p q xs ws) := rows.flatMap fun l => rows.filterMap fun r => do
     guard (l.index < r.index)
     if ok : valid then
       if let some issued := l.apart r (of_decide_eq_true ok) then return issued
-    if pass : table.returns q (fun facts => separated facts ⟨l.index,l.size⟩ ⟨r.index,r.size⟩) then
+    if pass : table.get.all (fun facts => separated facts ⟨l.index,l.size⟩ ⟨r.index,r.size⟩) then
       return ⟨.pair ⟨l.slot,l.size⟩ ⟨r.slot,r.size⟩ none,fun scope prep body exit =>
         ⟨fun region pos ⟨v,x,u⟩ ⟨w,y,t⟩ =>
-          separate (checked (origins := origins) (visit find scope body)) (Analysis.Indexed.allArray_at pass exit) region pos
+          separate (checked (origins := origins) (visit find scope body)) (atReturn pass exit) region pos
             ⟨v,LoanSplit.published l.published prep x,u⟩ ⟨w,LoanSplit.published r.published prep y,t⟩,by simp⟩⟩
     none
   unless origins do return issued
