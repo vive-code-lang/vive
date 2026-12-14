@@ -161,23 +161,62 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
   return toJson (← inspect f.index.doc s.texts s.project name selector
     (trials.getD []) (shorten.getD false) s.library?)
 
-/-- Validate a body replacement in the current editor overlay. The client
-    receives a versioned WorkspaceEdit. This request never writes a file. -/
-def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
-  let (arg, f) ← s.versioned params
-  let name ← IO.ofExcept (params.getObjValAs? String "entry")
-  let text ← IO.ofExcept (params.getObjValAs? String "text")
-  let some range := f.index.bodies[name]? | throw (IO.userError s!"no editable body for '{name}'")
-  let doc := f.index.doc
-  IO.ofExcept (Surface.Authoring.fragment doc.path text)
-  let map := Document.applyChange doc.map (.rangeChange range text)
+/-- Check the new buffer with the same providers as the open document.
+    The client receives an edit against this exact version. -/
+private def Server.checkedEdit (s : Server) (arg : Lean.Lsp.VersionedTextDocumentIdentifier)
+    (doc : Document) (edit : Lean.Lsp.TextEdit) (report : Except String Json → IO α) : IO α := do
+  let map := Document.applyChange doc.map (.rangeChange edit.range edit.newText)
   let files := s.texts.insert doc.path map.source
   let project ← s.project.mapM (·.refresh files (some doc.path))
   let updated ← validate (Document.ofMap doc.path map) files {s with project}
-  if let some e := updated.error then throw (IO.userError e)
-  let edit : Lean.Lsp.TextEdit := {range,newText := text}
+  if let some e := updated.error then return ← report (.error e)
   let change := Json.mkObj [("textDocument",toJson arg),("edits",toJson #[edit])]
-  return Json.mkObj [("documentChanges",toJson #[change])]
+  report (.ok (Json.mkObj [("documentChanges",toJson #[change])]))
+
+def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
+  let (arg,f) ← s.versioned params
+  let name ← IO.ofExcept (params.getObjValAs? String "entry")
+  let text ← IO.ofExcept (params.getObjValAs? String "text")
+  let some range := f.index.bodies[name]? | throw (IO.userError s!"no editable body for '{name}'")
+  IO.ofExcept (Surface.Authoring.fragment f.index.doc.path text)
+  s.checkedEdit arg f.index.doc {range,newText := text} IO.ofExcept
+
+/-- Try only input markers at the compiler's current call diagnostic.
+    Never infer a grant from client diagnostics or change a declaration. -/
+private def Server.callFix (s : Server) (params : Json) : IO Json := do
+  let arg ← IO.ofExcept (params.getObjValAs? Lean.Lsp.TextDocumentIdentifier "textDocument")
+  let f ← IO.ofExcept (s.findDoc arg.uri)
+  let range ← IO.ofExcept (params.getObjValAs? Lean.Lsp.Range "range")
+  let context ← IO.ofExcept (params.getObjVal? "context")
+  let kinds ← IO.ofExcept (context.getObjValAs? (Option (Array String)) "only")
+  let empty := Json.arr #[]
+  if kinds.any (fun xs => !xs.contains "quickfix" && !xs.contains "") then return empty
+  let some (uri,issue) := f.diagnostic | return empty
+  unless uri == f.uri && (issue.getObjValAs? String "code").toOption == some "S_CALL" do return empty
+  let site ← IO.ofExcept (issue.getObjValAs? Lean.Lsp.Range "range")
+  unless contains site range.start || contains range site.start do return empty
+  let doc := f.index.doc
+  let map := doc.map
+  let stop := Document.offset map site.end
+  let token := map.source.extract (Document.offset map site.start) stop
+  -- A place can be named `edit`. Its next token may be on another line.
+  let marked := Surface.transferWord token && Id.run do
+    for i in [site.end.line:doc.rows.size] do
+      if let some next := doc.rows[i]!.find? (fun t => site.end ≤ doc.start t) then
+        return Surface.transferOperand next.text
+    return false
+  let current := if marked then token else ""
+  for mode in ["edit","move",""] do
+    if mode == current then continue
+    let finish := if !marked then site.start
+      else if mode.isEmpty && map.source.get stop == ' ' then map.position (map.source.next stop)
+      else site.end
+    let newText := if marked then mode else mode ++ " "
+    let replacement : Lean.Lsp.TextEdit := {range := ⟨site.start,finish⟩,newText}
+    let .ok edit ← s.checkedEdit ⟨uri,some f.version⟩ doc replacement pure | continue
+    let title := if mode.isEmpty then s!"Remove '{token}' from this argument" else s!"Pass this input with '{mode}'"
+    return .arr #[Json.mkObj [("title",toJson title),("kind","quickfix"),("diagnostics",.arr #[issue]),("edit",edit)]]
+  return empty
 
 private def capabilities := Json.mkObj [
   ("positionEncoding","utf-16"),
@@ -185,26 +224,23 @@ private def capabilities := Json.mkObj [
   ("signatureHelpProvider",Json.mkObj [("triggerCharacters",toJson #["(",","])]),
   ("definitionProvider",toJson true),("hoverProvider",toJson true),
   ("documentSymbolProvider",toJson true),("referencesProvider",toJson true),
+  ("codeActionProvider",Json.mkObj [("codeActionKinds",toJson #["quickfix"])]),
   ("completionProvider",Json.mkObj [("triggerCharacters",toJson #[".","?"])])]
 
 def Server.respond (s : Server) (out : IO.FS.Stream) (id : Lean.JsonRpc.RequestID)
     (method : String) (params : Option Lean.Json.Structured) : IO Unit := do
+  let reply := fun (query : IO Json) => do
+    try out.writeLspMessage (.response id (← query))
+    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
   match method with
   | "initialize" =>
     out.writeLspMessage (.response id (Json.mkObj [
       ("serverInfo",Json.mkObj [("name","Vive")]),("capabilities",capabilities)]))
-  | "vive/holes" =>
-    try out.writeLspMessage (.response id (← s.holes (toJson params)))
-    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-  | "textDocument/completion" =>
-    try out.writeLspMessage (.response id (← s.completion (toJson params)))
-    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-  | "vive/inspect" =>
-    try out.writeLspMessage (.response id (← s.inspectSite (toJson params)))
-    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
-  | "vive/checkBodyEdit" =>
-    try out.writeLspMessage (.response id (← s.bodyEdit (toJson params)))
-    catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+  | "vive/holes" => reply (s.holes (toJson params))
+  | "textDocument/completion" => reply (s.completion (toJson params))
+  | "textDocument/codeAction" => reply (s.callFix (toJson params))
+  | "vive/inspect" => reply (s.inspectSite (toJson params))
+  | "vive/checkBodyEdit" => reply (s.bodyEdit (toJson params))
   | "shutdown" =>
     out.writeLspMessage (.response id .null)
   | "textDocument/documentSymbol" | "textDocument/definition" | "textDocument/hover"

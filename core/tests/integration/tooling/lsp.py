@@ -231,6 +231,30 @@ def session(work):
     ask(39, "completion", "mixed", 4, call)
     ask(47, "signatureHelp", "mixed", 5, copy.index("first(") + 6)
     ask(50, "definition", "mixed", 5, copy.index("Pair"))
+    provider = "module grants\npub fn apply(x:word):word => 1\n"
+    (work / "grants.vive").write_text(provider)
+    open_file("grants", provider.replace("apply(x", "apply(edit x"))
+    head = "fn run(edit `return`:Item):word => /* 🍋 */ g.apply("
+    field = "import grants as g\nrecord Item n:word derive copy forget\n" + head + "`return`.n)?\n"
+    cursor = at(2, utf16(head))
+    point = dict(start=cursor, end=cursor)
+
+    def fixes(id, span, kind="quickfix"):
+        ask(id, "codeAction", "repair", range=span, context=dict(diagnostics=[], only=[kind]))
+
+    open_file("repair", field)
+    fixes("edit", point)
+    fixes("refactor", point, "refactor")
+    change("repair", 2, "edit ", range=point)
+    fixes("fixed", point)
+    change("grants", 2, provider.replace("apply(x", "apply(take x"))
+    scalar = "import grants as g\nfn run(take x:word):word => g.apply(edit x)?\n"
+    start = scalar.splitlines()[1].index("edit x")
+    marker = dict(start=at(1, start), end=at(1, start + len("edit")))
+    change("repair", 3, scalar)
+    fixes("move", marker)
+    change("repair", 4, scalar.replace("take x", "edit x"))
+    fixes("denied", marker)
     open_file("compact", "module compact\n"
               "pub fn prefer<T>(x:T,y:T):T => x\n"
               "pub fn present(data:bytes):bool => true\n")
@@ -262,6 +286,13 @@ def session(work):
     assert values[37]["signatures"][0]["label"] == "h.keep(x: bool) -> bool !{spawn}", values[37]
     start = len("pub fn ")
     assert values[38] == {**doc("helper"), "range": {"start": at(1, start), "end": at(1, start + 4)}}
+    for id, version, span, text in [("edit", 1, point, "edit "), ("move", 3, marker, "move")]:
+        action, = values[id]
+        replacement, = action["edit"]["documentChanges"]
+        assert replacement["textDocument"] == dict(**doc("repair"), version=version)
+        assert replacement["edits"] == [dict(range=span, newText=text)]
+    assert "edit `return`.n" in values["edit"][0]["diagnostics"][0]["message"]
+    assert values["refactor"] == values["fixed"] == values["denied"] == []
     assert values[101] == {**doc("helper"), "range": {"start": at(4, 7), "end": at(4, 14)}}
     for key, end in [(102, target + 3), (105, target)]:
         item, = values[key]

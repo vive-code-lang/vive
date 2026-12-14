@@ -67,7 +67,7 @@ The server checks open buffers together, including the selected Core provider an
 | Definition and hover | Visible imported members, signatures and places. In a [mixed module](../../core/tests/integration/typed_modules/mixed.vive), `round` keeps its `Temp` input and result. Imported functions show their checked types and requirements such as `!{spawn}` and link to the original declaration. Frame signatures and fields show the shortest visible type alias. Each alias links to the same declaration. Inside a branch, `n := n + 1` reads the enclosing `n`. The next use in that branch selects the new binding. After the branch, `n` again selects the enclosing binding. In `fn value(value:word)`, `value(value)`, `invoke value value out ?` and `call value value out ?`, the first name selects the procedure and the second selects the slot. |
 | Completion and signature help | Signatures show the visible type names, input modes and defaults, including `&T` for a loan and `T[N]` for a fixed array. A forwarded group highlights the first parameter it supplies. A label such as `right.y:` highlights that member. `invoke`, `if try` and a call that labels a vacant destination show the full frame, including both exits. During an incomplete edit the server can draw on the last successful check. |
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. Select a name in a `module` header to find imports and uses under each local qualifier. A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules containing only frame procedures. |
-| Diagnostics | The first compiler error for each checked root, reported at its source location. A missing argument mode shows the callee's parameter using the caller's visible type names and suggests the required spelling. |
+| Diagnostics and quick fixes | The first compiler error for each checked root, reported at its source location. A missing argument mode shows the callee's parameter using the caller's visible type names and suggests the required spelling. Use [Quick Fix](#requests-for-editor-clients) to try a checked edit. |
 
 In [the scoped task example](../../surface/spec/examples/tasks.vive), **Go to Definition** on `first` in `await first` selects the spawn binding. Hover explains when to await that child.
 
@@ -204,6 +204,8 @@ If a procedure family expands one marker into several workers, the report shows 
 If a fragment repeats `..body` within one procedure, an unfilled frame marker in that body can produce a duplicate-label error. Supply `--fill NAME TEXT` to replace the marker before expansion and check the same text at every use.
 
 ## Requests for editor clients
+
+At an `S_CALL` diagnostic, use **Quick Fix** (`textDocument/codeAction`) to insert, replace or remove an argument’s `edit` or `move`. For example, `bump(x.n)?` can become `bump(edit x.n)?`. The server returns a versioned `WorkspaceEdit` only if the revised document passes with the current unsaved imports. If the caller needs permission to change or transfer `x`, update its declaration first.
 
 Each Vive request takes a `textDocument` with the open file's `uri` and current `version`. A stale version returns an error. Positions and ranges follow LSP's zero-based lines and UTF-16 character offsets. The server evaluates proposals against the open buffers, and the client decides when to apply returned edits.
 

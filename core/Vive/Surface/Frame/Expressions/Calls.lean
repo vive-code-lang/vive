@@ -4,6 +4,7 @@ import Vive.Surface.Frame.ResidentRows
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Expressions.Evaluator
 import Vive.Source.Procedure
+import Vive.Surface.Spelling
 
 /-! Bind call operands to live input slots and publish results on the selected exit. -/
 
@@ -28,7 +29,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
     let v := (← get).inputViews
     if (marker == "edit" || (f.type.bind v.calls.storageType?).any Core.Ty.isExclusiveView) &&
         (v.childWindow? (wireSource arg)).isSome && !f.type.any v.child then
-      return ← reject (" " ++ childEditHint (f.type.any v.slice))
+      return ← reject site (" " ++ childEditHint (f.type.any v.slice))
   if marker.isEmpty && mode.isEmpty then
     if contract == .read && (arg matches .field ..) then
       if let some (n,keys) := placePath arg then
@@ -55,11 +56,12 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
             guard (path.items.isEmpty && "#" ++ path.root == n.text)
             return alias :: (← (path.fields.map Token.text).isPrefixOf? fields)
           let path := ".".intercalate (named.getD (n.text :: fields))
-          s!" Pass '{marker} {path}'."
+          s!" Pass '{marker} {Surface.spellPlace path}'."
       | none => s!" Bind the argument to a local place and pass it with '{marker}'."
-  reject (reason.elim "" (" " ++ ·) ++ hint)
+  let start := if mode.isEmpty then place.elim site (·.1.toSite) else site
+  reject start (reason.elim "" (" " ++ ·) ++ hint)
 where
-  reject (hint : String) : Compile (Option (Token × List String)) := do
+  reject (site : Site) (hint : String) : Compile (Option (Token × List String)) := do
     let role := (callee.mode f).parameter
     let declared := if role.isEmpty then "" else role ++ " "
     let names := (← get).calls.nominalsAt t.toSite
