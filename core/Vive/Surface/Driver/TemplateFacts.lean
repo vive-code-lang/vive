@@ -46,10 +46,18 @@ private structure Projection where
   siblings : List String := []
   deriving BEq, Hashable
 
-private abbrev UseId := Origin × List (String × Option Fixed) × List String × Option Projection × Option String
+private abbrev Constants := List (String × Json)
+private structure Link where
+  text : String
+  reads : Constants := []
+  argument := false
+  deriving BEq, Hashable, Inhabited
+
+private abbrev Links := Std.HashMap String Link
+private abbrev Passed := Captured × Links
+private abbrev UseId := Origin × List (String × Option Fixed) × List String × Option Projection × Option String × List (String × Link)
 private abbrev Operand := Frame.DeclarationFamily.Operand
 
-private abbrev Constants := List (String × Json)
 private abbrev Observed := List (Array Token × Int)
 
 /-- Several expanded signatures can share a source line. Use the
@@ -72,6 +80,7 @@ private structure Reads extends Generated where
   signatures : Array Selection := #[]
   types : List String := []
   expansions : Array Json := #[]
+  printed : Std.HashSet Json := {}
 
 private def Fixed.refs (a : Fixed) :=
   a.refs?.getD ((typeRoots [Frame.TypeNames.expandNotation a.text]).map fun n => (a.site.1,n))
@@ -549,8 +558,54 @@ private def memberBody (f : Frame.DeclarationFamily) (b : Review) (known : Captu
 
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/
+private def callLinks (available : Links) (args : List Operand) (read : String → Observed) : Links :=
+  let spell := fun (values : Links) => values.fold (init := ({} : Frame.Substitution.Bindings)) fun env key a =>
+    if key == a.text then env else
+    let env := env.insert key a.text
+    if !a.argument then env else
+    env.insert ("{" ++ Frame.Family.unbraced key ++ "}") ("{" ++ Frame.Family.unbraced a.text ++ "}")
+  let supplied := Thunk.mk fun _ => spell available
+  args.foldl (init := {}) fun next p =>
+    let values := if omitted p then next else available
+    let text := if !p.text.isEmpty then p.text else if p.last.pos == p.begin_.pos+1 then
+        p.begin_.tokens[p.begin_.pos]!.text else Frame.DeclarationFamily.tokenText p.begin_ p.last.pos
+    let alias? := values[text]? <|> values[Frame.Family.unbraced text]?
+    let link := alias?.getD <|
+      let keys := if omitted p then spell next else supplied.get
+      let raw := if keys.isEmpty then text else Frame.Substitution.text text keys
+      let reads := if p.input.captured && !omitted p && (text.contains ':' || text.contains '.') then
+        constants (read text) else []
+      {text := raw,reads}
+    next.insert p.key link
+
+/-- The substituted type or default already displays fixed syntax.
+    Preserve a caller's choice and any captured expression it depends on. -/
+private def usedLinks (links : Links) (args : List Operand) (supplied : Captured) : Links := Id.run do
+  unless args.any (fun p => omitted p || p.input matches .capture (.value (some _))) do return {}
+  let keys := args.foldl (init := ({} : Frame.Substitution.Bindings)) fun names p =>
+    if omitted p then names else
+    let a := links[p.key]!
+    let shown := !p.input.captured && !a.argument && a.reads.isEmpty &&
+      (supplied[p.key]?.join).any (·.text == a.text)
+    if shown then names else names.insert p.key p.key
+  let mark := fun (used : Links) (keys : Frame.Substitution.Bindings) text =>
+    if keys.isEmpty then used else if Identifier.valid text then
+      if keys.contains text then used.insert text links[text]! else used
+    else
+    let row := Frame.Substitution.scan text keys 0 0 ⟨"",{number := 0}⟩
+    row.origin.changes.foldl (init := used) fun names e =>
+      let key := (row.text.drop e.start).take e.inserted
+      names.insert key links[key]!
+  let mut earlier : Frame.Substitution.Bindings := {}
+  let mut used := {}
+  for p in args do
+    if let .capture (.value (some ty)) := p.input then used := mark used keys ty.val
+    if omitted p then used := mark used earlier p.text
+    if keys.contains p.key then earlier := earlier.insert p.key p.key
+  return used
+
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
-    (args : List Operand) (supplied : Captured) (outer? : Option Projection) : Json × Constants := Id.run do
+    (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection) : Json × Constants := Id.run do
   let scope := b.inputs?.getD {}
   -- A type sees the whole invocation. A default sees only earlier arguments.
   let applied := Thunk.mk fun _ => Id.run do
@@ -570,6 +625,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let spell := fun ty =>
     let ty := codeValues b f.definitionId known ty
     if applied.get.1.isEmpty then ty else Frame.Substitution.text ty applied.get.1
+  let uses := usedLinks links args supplied
   let mut inputs := args.toArray.map fun p =>
     let forwarded := if p.supplied?.isSome && !omitted p then some p.key else none
     let fields := match p.input with
@@ -578,7 +634,10 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
         let annotation? := if value == ty.val then none else some ty.val
         templateInput p.input id (some value) ++ Json.opt "annotation" annotation?
       | _ => templateInput p.input id
-    Json.mkObj <| fields ++ Json.opt "name" forwarded
+    let item := Json.mkObj <| fields ++ Json.opt "name" forwarded
+    (uses[p.key]?).elim item fun a =>
+      let item := item.setObjVal! "argument" (.str a.text)
+      if a.reads.isEmpty then item else item.setObjVal! "constants" (Json.mkObj a.reads)
   let mut defaults := #[]
   if args.any omitted then
     for (i,source,text) in applied.get.2 do
@@ -741,12 +800,14 @@ private instance : Inhabited Region := ⟨{}⟩
 
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
-    (available : Thunk (Std.HashSet Origin)) (passed? : Option Captured) (outer? : Option Projection)
-    (follow : (g : Frame.DeclarationFamily) → Captured → Option Projection → g.definitionId ∈ available.get → StateM Reads Unit) :
+    (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection)
+    (follow : (g : Frame.DeclarationFamily) → Passed → Option Projection → g.definitionId ∈ available.get → StateM Reads Unit) :
     StateM Reads Unit := do
   if f.signature?.isSome then return ()
   let scope := b.inputs?.getD {}
-  let passed := passed?.getD {}
+  let passed := passed?.elim {} (·.1)
+  let links : Thunk Links := Thunk.mk fun _ => passed?.elim
+    (.ofList (f.names.toList.map fun key => (key,{text := key,argument := true}))) (·.2)
   let groups := b.inputs?.isSome && (!passed.isEmpty || !(scope.imports.definitions.getD f.file {}).isEmpty)
   let mut owner := if needed && f.body.any (·.contains ':') then b.providers f.file else {}
   -- Without defaults, a literal annotation must contain the first letter
@@ -894,21 +955,28 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             {origin := f.definitionId,fields,inputs := local_.toList,siblings}
           if delegates && fragmentContent g == .members then modify fun r => {r with delegated := true}
           let name? := if target.varies then some target.name else none
-          let use := (g.definitionId,supplied.toList,implicit,project?,name?)
+          let links := callLinks links.get operands (operandReads b f.definitionId (.pure local_))
+          let use := (g.definitionId,supplied.toList,implicit,project?,name?,links.toList)
           if (← get).visited.contains use then continue
-          let row := ((← get).reports[use]?).getD (expansion g b operands supplied project?)
-          modify fun r => {r with
-            visited := r.visited.insert use
-            reports := r.reports.insertIfNew use row
-            cells := row.2 ++ r.cells
-            expansions := r.expansions.push (name?.elim row.1 fun n => row.1.setObjVal! "name" (.str n))}
+          let row := ((← get).reports[use]?).getD (expansion g b operands supplied links project?)
+          let report := name?.elim row.1 fun n => row.1.setObjVal! "name" (.str n)
+          -- Distinct calls can have identical input contracts, but forward
+          -- different arguments into the next helper. Follow both.
+          modify fun r =>
+            let (repeat_,printed) := r.printed.containsThenInsert report
+            {r with
+              printed := printed
+              visited := r.visited.insert use
+              reports := r.reports.insertIfNew use row
+              cells := row.2 ++ r.cells
+              expansions := if repeat_ then r.expansions else r.expansions.push report}
           let annotations := operands.filterMap fun p => match p.input with
             | .capture (.value (some ty)) => some (Frame.TypeNames.expandNotation ty.val)
             | _ => none
           unless annotations.isEmpty do
             let args := annotationTypes g (b.providers g.file) supplied b.providers annotations
             modify fun r => {r with types := args ++ r.types}
-          follow g supplied project? _found
+          follow g (supplied,links) project? _found
       for target in targets do
         if h : target.family.definitionId ∈ available.get then review target h
       continue
@@ -1008,7 +1076,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     calls across sibling paths. -/
 private def headerReads (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
-    (available : Thunk (Std.HashSet Origin)) (passed? : Option Captured) (outer? : Option Projection) : StateM Reads Unit :=
+    (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection) : StateM Reads Unit :=
   scanHeaders f b roles needed templates available passed? outer? fun g supplied project? _found =>
     headerReads g b roles true templates (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size

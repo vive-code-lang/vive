@@ -451,6 +451,14 @@ Only earlier syntax arguments substitute into a default. When
 substitution changes the spelling, the input includes the original
 `annotation` alongside its `type`, or the substituted `default`
 alongside the expression in `defaults`.
+For a supplied input used in a type or an applied default,
+`argument` shows the caller’s expression. The reader omits fixed
+syntax already displayed by substitution. It retains public input
+names through nested calls, even when their defaults are identical.
+A captured operand can also carry `constants` for its lexical code
+reads.
+The reader follows distinct invocations and keeps each identical
+expansion entry once, in order of first use.
 An entry’s `constants` reports code reads in input types and selected
 defaults, including choices passed as a complete operand such as
 `Fee::{color}` or `Ink_{shade}.len`. The supplying file binds the

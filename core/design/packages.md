@@ -4283,6 +4283,12 @@ lists the helper’s ordered `inputs`. An input includes its mode and any
 type annotation after substituting known syntax arguments. For example,
 passing `word` and `2` for `T` and `N` gives `word[2]` for `data:T[N]`.
 When the spelling changes, the input also shows the helper’s `annotation`.
+If public inputs `a` and `b` both default to `1`, the size alone
+can’t tell you which one the call passes for `N`. Check `argument`
+on the helper’s input to see the expression passed through the call.
+For a captured value such as `Fee::{tag}`, its `constants` show
+the selected code values. Identical expansion entries appear once,
+in order of first use.
 Only inputs forwarded by name with `..` carry a `name`.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier

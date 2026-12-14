@@ -534,6 +534,9 @@ the expansion for each matching length. When substitution changes
 an input type, compare `annotation` with `type`. For a default,
 find the original expression by position in `defaults`. If earlier
 arguments change it, the input’s `default` shows the new expression.
+For a change to a type or a default, also check each input’s
+`argument` when present. Two public inputs with the same default
+can give different sizes when callers supply their own values.
 For a family that declares `fn name(x:T)` with `T=Width`, look up
 the defining file’s `Width` in the module’s type declarations.
 

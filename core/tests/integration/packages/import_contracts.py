@@ -570,6 +570,29 @@ pub fragment Read(place dst)
   expand Set dst
 """
     assert capture(delegated)["templates"] != capture(delegated.replace("=3", ""))["templates"]
+    # Equal public defaults can still impose different sizes after forwarding.
+    sizes = """fragment Read(place out, v:word[2*x+y], syntax x, syntax y)
+  out = v[0]
+fragment Pass(place out, v, syntax left, syntax right)
+  expand Read(out, v, left, right)
+pub fragment Take(place out, v, syntax a=1, syntax b=1)
+  expand Pass(out, v, a, b)
+"""
+    extra = "  expand Pass(out, v, b, a)\n"
+    assert capture(sizes + extra)["templates"] != capture(sizes)["templates"]
+    static = sizes.replace("syntax left, syntax right", "static left, static right")
+    assert capture(static + extra)["templates"] != capture(static)["templates"]
+    fixed = sizes.replace("2*x+y", "5").replace("b=1", "b=2")
+    assert capture(fixed + extra)["templates"] == capture(fixed)["templates"]
+    fee = """codes Fee = Red=1 Blue=2
+fragment Charge(place out, static rate, n:word=rate)
+  out = n
+pub fragment Price(place out, syntax tag=Red)
+  expand Charge(out, Fee::{tag})
+"""
+    assert capture(fee)["templates"] != capture(fee.replace("Blue=2", "Blue=3"))["templates"]
+    fixed = fee.replace("Fee::{tag}", "Fee::Red")
+    assert capture(fixed)["templates"] == capture(fixed.replace("Blue=2", "Blue=3"))["templates"]
     # A helper's parameter name matters when .. supplies it.
     body = "fragment Set(place out, input)\n  out = input\n"
     for args in ("out input", ".."):
