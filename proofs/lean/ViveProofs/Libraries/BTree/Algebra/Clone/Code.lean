@@ -12,43 +12,30 @@ open Traversal Relations
 
 namespace Clone
 
-def code (empty_ copy : String) : List Instr :=
-  [.step (.unpack 2 [4, 6, 8, 9, 10]) 1 1,
-   .step (.cmp .eq (.reg 8) (.lit 7)) 2 6,
-   .step (.set 11 (.lit 0)) 3 3,
-   .step (.call empty_ [] [0, 11, 5] []) 4 15,
-   .step (.call empty_ [] [1, 11, 7] []) 5 14,
-   .jump 8,
-   .step (.call copy [] [0, 4, 5] []) 7 15,
-   .step (.call copy [] [1, 6, 7] []) 8 14,
-   .step (.set 12 (.reg 8)) 9 9,
-   .step (.set 13 (.reg 9)) 10 10,
-   .step (.set 14 (.reg 10)) 11 11,
-   .step (.pack 3 [5, 7, 12, 13, 14]) 12 12,
-   .step (.pack 2 [4, 6, 8, 9, 10]) 13 13,
+def code (copy : String) : List Instr :=
+  [.step (.unpack 2 [4, 5, 6, 7, 8]) 1 1,
+   .step (.call copy [] [0, 4, 6, 9] []) 2 10,
+   .step (.call copy [] [1, 5, 6, 10] []) 3 12,
+   .step (.set 11 (.reg 6)) 4 4,
+   .step (.set 12 (.reg 7)) 5 5,
+   .step (.set 13 (.reg 8)) 6 6,
+   .step (.pack 14 [9, 10, 11, 12, 13]) 7 7,
+   .step (.move 14 3) 8 8,
+   .step (.pack 2 [4, 5, 6, 7, 8]) 9 9,
    .ret true,
-   .step (.drop 5) 15 15,
-   .step (.pack 2 [4, 6, 8, 9, 10]) 16 16,
-   .ret false]
+   .step (.pack 2 [4, 5, 6, 7, 8]) 11 11,
+   .ret false,
+   .step (.drop 9) 13 13,
+   .jump 10]
 
-structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
-  empty_ : Target p
-  copy : Target p
-  body : Body q (code empty_.name copy.name) 11
-  empty_Job : Side.Open.Layout p empty_.proc key
-  copyJob : Side.Clone.Layout p copy.proc
+abbrev Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) :=
+  Delegate p q code 11 (fun proc => Side.Clone.Layout p proc key)
+def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) :=
+  delegate p q 1 code 11 (fun proc => Side.Clone.inspect p proc key)
 
-def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let empty_ ← target p q 3
-  let copy ← target p q 6
-  let body ← body? q (code empty_.name copy.name) 11
-  return ⟨empty_,copy,body.down,
-    ← Side.Open.inspect p empty_.proc key,
-    ← Side.Clone.inspect p copy.proc⟩
+open Side.Clone (pos need)
 
 def empty_ (s : State) := decide (s.mode = .done)
-def pos (v : Arena) (a : Arm) (blank : Bool) := if blank then v.n else a.i
-def need (v : Arena) (a : Arm) (blank : Bool) := if blank then 0 else Cursor.Clone.demand v 0 a.i a.tape
 def arm (v : Arena) (a : Arm) (blank : Bool) (d : Tape) := Arm.mk (pos v a blank) d a.n
 def cursor (t : Trees) (s : State) (blank : Bool) (x y : Tape) :=
   State.mk s.mode (arm t.a s.a blank x) (arm t.b s.b blank y)
@@ -77,22 +64,10 @@ def post (t : Trees) (s : State) (blank : Bool) (pol : RunPolicy) (m : Memory) :
 def init (t : Trees) (s : State) := ((Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).set 2 (some (s.value t))
 def bank (t : Trees) (s : State) (u : Bank) :=
   let b := (((u.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).set 2 none).set 3 none
-  let a := (b.set 4 (some (s.a.value t.a))).set 6 (some (s.b.value t.b))
-  ((a.put 8 s.mode.word).set 9 (reg s.a.n)).set 10 (reg s.b.n)
-def input (t : Trees) (s : State) (k : Bool) := if k then (bank t s Bank.empty).put 11 0 else bank t s Bank.empty
-def filled (t : Trees) (s d : State) (u : Bank) := ((bank t s u).set 5 (some (d.a.value t.a))).set 7 (some (d.b.value t.b))
-
-def reader (g : Layout p q key) (blank : Bool) := if blank then g.empty_ else g.copy
-def params (v : Arena) (a : Arm) (k : Bool) (out : Option Tape) :=
-  #[Shared.loan v,if k then word 0 else some (a.value v),out.map (Side.value v (pos v a k))]
-
-theorem side (g : Layout p q key) (v : Arena) (a : Arm) (k : Bool) (tree : Shape v z) (ok : a.Valid v) :
-    ∃ n b mem, Returns p pol n (Machine.frame (reader g k).proc (params v a k none)) m b.isSome (params v a k b) mem ∧
-      Acquired v 0 (pos v a k) pol (need v a k) m b mem := by
-  cases k
-  · exact Side.Clone.worker g.copyJob ok.1
-  · exact Side.Open.worker g.empty_Job tree false
-
+  let a := (b.set 4 (some (s.a.value t.a))).set 5 (some (s.b.value t.b))
+  ((a.put 6 s.mode.word).set 7 (reg s.a.n)).set 8 (reg s.b.n)
+def filled (t : Trees) (s d : State) (u : Bank) :=
+  ((bank t s u).set 9 (some (d.a.value t.a))).set 10 (some (d.b.value t.b))
 
 end Clone
 

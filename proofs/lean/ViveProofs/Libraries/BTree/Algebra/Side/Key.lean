@@ -21,37 +21,83 @@ def successor (v : Arena) (i : Nat) (move : Bool) := if move then after v 0 i el
 namespace Key
 
 def code (peek step : String) : List Instr :=
-  [.step (.borrow 6 0 ⟨true,[0]⟩) 1 1,
-   .step (.unpack 1 [4]) 2 2,
-   .step (.cmp .eq (.reg 2) (.lit 0)) 3 5,
-   .step (.call peek [] [6, 4, 5] []) 4 9,
-   .jump 6,
-   .step (.call step [] [6, 4, 5] []) 6 9,
-   .step (.borrow 3 5 ⟨true,[0]⟩) 11 11,
-   .step (.pack 1 [4]) 12 12,
+  [.step (.borrow 4 0 ⟨true,[0]⟩) 1 1,
+   .step (.cmp .eq (.reg 2) (.lit 0)) 2 6,
+   .step (.unpack 1 [6]) 3 3,
+   .step (.call peek [] [4, 6, 5] []) 4 11,
+   .step (.pack 1 [6]) 5 5,
+   .jump 9,
+   .step (.unpack 1 [7]) 7 7,
+   .step (.call step [] [4, 7, 5] []) 8 13,
+   .step (.pack 1 [7]) 9 9,
+   .step (.borrow 3 5 ⟨true,[0]⟩) 15 15,
    .ret true,
-   .step (.pack 1 [4]) 13 13,
+   .step (.pack 1 [6]) 16 16,
    .ret false,
-   .step (.endLoans [5]) 7 7,
-   .step (.endLoans [6]) 8 8,
-   .step (.endLoans [6]) 10 10]
+   .step (.pack 1 [7]) 17 17,
+   .ret false,
+   .step (.endLoans [4, 5]) 10 10,
+   .step (.endLoans [4]) 12 12,
+   .step (.endLoans [4]) 14 14]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   peek : Target p
   step : Target p
-  body : Body q (code peek.name step.name) 3
+  body : Body q (code peek.name step.name) 4
   peekJob : Cursor.Peek.Layout p peek.proc
   stepJob : Cursor.Next.Layout p step.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let peek ← target p q 3
-  let step ← target p q 5
-  let body ← body? q (code peek.name step.name) 3
+  let step ← target p q 7
+  let body ← body? q (code peek.name step.name) 4
   return ⟨peek,step,body.down,
     ← Cursor.Peek.inspect p peek.proc,
     ← Cursor.Next.inspect p step.proc⟩
 
-def args (v : Arena) (i : Nat) (s : Tape) (k : Bool) (x : Option Value) := #[Shared.loan v,own v i s,word (number k),x]
+private def inputs (v : Arena) (cur : Value) (k : Bool) (out : Option Value) :=
+  #[Shared.loan v,some (Shared.wrap cur),word (number k),out]
+
+/-- Both branches open exactly the held cursor. A returned resident
+    supplies its key after the updated cursor has been put back. -/
+private theorem lift (v : Arena) (k : Bool) (get : Bool → Target p)
+    (w : Body q (code (get false).name (get true).name) 4)
+    (run_ : Returns p pol fuel (Machine.frame (get k).proc #[ref v.object,some s,none]) m rank.isSome
+      #[ref v.object,some t,binding v.toStore rank] m) :
+    ∃ cost, Returns p pol cost (Machine.frame q (inputs v s k none)) m rank.isSome (inputs v t k (member v.toStore rank)) m := by
+  let init := ((Bank.empty.set 0 (Shared.loan v)).set 1 (some (Shared.wrap s))).put 2 (number k)
+  apply Produces.returns
+  refine Produces.start w (n:=8) (s:=init) ?_ rfl
+  refine At.borrow (w.site 0) v.object rfl ?_
+  refine At.advance (w.site 1) (ok:=!k) (t:=init.set 4 (ref v.object)) (after:=m) (by cases k <;> rfl) ?_
+  cases k
+  · refine Records.unpack (w.site 2) [s] rfl ?_
+    refine At.call (get false) (w.site 3) (fun b => (b.set 6 (some t)).set 5 (binding v.toStore rank)) run_ rfl (restore_pair rfl) ?_
+    cases rank with
+    | none =>
+      refine Records.pack (w.site 11) [t] rfl ?_
+      refine At.clear (w.site 16) 4 rfl ?_
+      exact At.finish (w.site 12) (inputs v t false none) rfl ⟨rfl,rfl,rfl⟩
+    | some i =>
+      refine Records.pack (w.site 4) [t] rfl ?_
+      refine At.jump (w.site 5) ?_
+      refine At.borrow (w.site 9) (v.key i) rfl ?_
+      refine At.endLoans (w.site 15) rfl ?_
+      exact At.finish (w.site 10) (inputs v t false (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
+  · refine Records.unpack (w.site 6) [s] rfl ?_
+    refine At.call (get true) (w.site 7) (fun b => (b.set 7 (some t)).set 5 (binding v.toStore rank)) run_ rfl (restore_pair rfl) ?_
+    cases rank with
+    | none =>
+      refine Records.pack (w.site 13) [t] rfl ?_
+      refine At.clear (w.site 17) 4 rfl ?_
+      exact At.finish (w.site 14) (inputs v t true none) rfl ⟨rfl,rfl,rfl⟩
+    | some i =>
+      refine Records.pack (w.site 8) [t] rfl ?_
+      refine At.borrow (w.site 9) (v.key i) rfl ?_
+      refine At.endLoans (w.site 15) rfl ?_
+      exact At.finish (w.site 10) (inputs v t true (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
+
+def args (v : Arena) (i : Nat) (s : Tape) (k : Bool) (x : Option Value) := inputs v (path v i s) k x
 
 def post (v : Arena) (i : Nat) (s : Tape) (k : Bool) (m : Memory) : Post :=
   fun ok vals mem =>
@@ -59,54 +105,16 @@ def post (v : Arena) (i : Nat) (s : Tape) (k : Bool) (m : Memory) : Post :=
     ∃ d, ok = (visit v 0 i).isSome ∧ vals = args v j d k (key v i) ∧ mem = m ∧ Prepared v 0 d j ∧ s.path.Same d.path ∧
       (k = false → d = s)
 
-def start (v : Arena) (i : Nat) (s : Tape) (k : Bool) :=
-  ((Bank.empty.set 0 (Shared.loan v)).set 1 (own v i s)).put 2 (number k)
-def next_ (v : Arena) (k : Bool) (cur : Value) (rank : Option Nat) :=
-  ((((Bank.empty.set 0 (Shared.loan v)).put 2 (number k)).set 4 (some cur)).set 5 (binding v.toStore rank)).set 6 (ref v.object)
-
-private theorem finish (g : Layout p q) (v : Arena) (i : Nat) (s d : Tape) (k : Bool)
-    (h : Prepared v 0 d (successor v i k)) (same : s.path.Same d.path) (held : k = false → d = s) :
-    let rank := visit v 0 i
-    let val := path v (successor v i k) d
-    At p pol q 7 (if rank.isSome then 6 else 9) m (next_ v k val rank) (post v i s k m) := by
-  let j := successor v i k
-  let val := path v j d
-  dsimp only
-  cases eq : visit v 0 i with
-  | none =>
-    refine Records.pack (g.body.site 9) [val] rfl ?_
-    refine At.clear (g.body.site 13) 6 rfl ?_
-    exact At.finish (g.body.site 10) (args v j d k none) rfl ⟨d,by rw [eq];rfl,by unfold key;rw [eq];rfl,rfl,h,same,held⟩
-  | some x =>
-    refine At.borrow (g.body.site 6) (v.key x) rfl ?_
-    refine At.clear (g.body.site 11) 5 rfl ?_
-    refine Records.pack (g.body.site 7) [val] rfl ?_
-    refine At.clear (g.body.site 12) 6 rfl ?_
-    exact At.finish (g.body.site 8) (args v j d k (ref (v.key x))) rfl ⟨d,by rw [eq];rfl,by unfold key;rw [eq];rfl,rfl,h,same,held⟩
-
 theorem worker (g : Layout p q) (h : Prepared v 0 s i) (k : Bool) :
     Produces p pol (Machine.frame q (args v i s k none)) m (post v i s k m) := by
-  let val := binding v.toStore (visit v 0 i)
-  refine Produces.start g.body (n:=7) (s:=start v i s k) ?_ rfl
-  refine At.borrow (g.body.site 0) v.object rfl ?_
-  refine Records.unpack (g.body.site 1) [path v i s] rfl ?_
-  refine At.advance (g.body.site 2) (ok:=!k) (t:=next_ v k (path v i s) none) (after:=m) (by cases k <;> rfl) ?_
+  let pick := fun (next_ : Bool) => if next_ then g.step else g.peek
   cases k
   · obtain ⟨_,run_⟩ := Cursor.Peek.worker (pol:=pol) (m:=m) g.peekJob v 0 s h.bound
-    refine At.call g.peek (g.body.site 3) (fun _ => next_ v false (path v i s) (visit v 0 i)) run_ rfl ?_ ?_
-    · exact restore_set (j:=5) (v:=val) rfl
-    have done_ := finish (m:=m) (pol:=pol) g v i s s false h (.refl _) (fun _ => rfl)
-    simp only [successor,Bool.false_eq_true,↓reduceIte] at done_
-    by_cases hit : (visit v 0 i).isSome
-    · simp only [hit,↓reduceIte] at done_ ⊢
-      exact At.jump (g.body.site 4) done_
-    · simp only [Bool.eq_false_iff.mpr hit,Bool.false_eq_true,↓reduceIte] at done_ ⊢
-      exact done_
+    obtain ⟨cost,ran⟩ := lift v false pick g.body run_
+    exact ⟨cost,_,_,_,ran,s,rfl,rfl,rfl,h,.refl _,fun _ => rfl⟩
   · obtain ⟨_,d,run_,ok,same,_⟩ := Cursor.Next.worker (m:=m) (pol:=pol) g.stepJob v 0 i s h
-    let cur := path v (after v 0 i) d
-    refine At.call g.step (g.body.site 5) (fun _ => next_ v true cur (visit v 0 i)) run_ rfl ?_ ?_
-    · exact restore_pair (i:=4) (j:=5) (first:=some cur) (second:=val) rfl
-    exact finish g v i s d true ok same (by simp)
+    obtain ⟨cost,ran⟩ := lift v true pick g.body run_
+    exact ⟨cost,_,_,_,ran,d,rfl,rfl,rfl,ok,same,by simp⟩
 
 theorem peek (g : Layout p q) (h : Prepared v 0 s i) :
     ∃ cost, Returns p pol cost (Machine.frame q (args v i s false none)) m (visit v 0 i).isSome (args v i s false (key v i)) m := by

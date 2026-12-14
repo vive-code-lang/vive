@@ -333,21 +333,13 @@ namespace set
     pack side inner
 
   fn side_key<K> ..Reader edit side, advance -> key
-    let inner:BTreeReadCursor<K,word>@map, pair:&KeyValue<K,word>
     map := &set.map
-    with edit side as ..
-      if advance == 0
-        invoke btree_read_peek map inner pair?
-      else
-        invoke btree_read_next map inner pair?
-      key = &pair.key
+    pair := if advance == 0 then btree_read_peek(map, edit side.inner)? else btree_read_next(map, edit side.inner)?
+    key = &pair.key
 
-  fn side_try_clone<K> ..Reader edit side -> copy:SetAlgebraSide<K>@set
-    let inner other:BTreeReadCursor<K,word>@map
-    map := &set.map
-    with edit side as ..
-      invoke btree_read_try_clone map inner other?
-      pack copy other
+  fn side_try_clone<K> ..Reader edit side, mode -> copy:SetAlgebraSide<K>@set
+    if mode == 7 return side_open(set, 0)?
+    return .(btree_read_try_clone(&set.map, edit side.inner)?)
 
   # 0 union, 1 intersection, 2 difference, 3 symmetric difference.
   # 4/5 search the left/right intersection side, 6 searches the difference's left.
@@ -384,23 +376,8 @@ static for (kind, value) in [(btree_set_union, 0), (btree_set_intersection, 1), 
 
 namespace btree_set_algebra
   pub fn try_clone<K> edit a b cursor -> copy:BTreeSetAlgebra<K>@a&b
-    let left l:SetAlgebraSide<K>@a, right r:SetAlgebraSide<K>@b
     with edit cursor as ..
-      if mode == 7
-        inactive := 0
-        invoke set_side_open a inactive l else refused
-        invoke set_side_open b inactive r else bad_left
-        goto copied
-      invoke set_side_try_clone a left l else refused
-      invoke set_side_try_clone b right r else bad_left
-      copied:
-      kind, x, y := mode, n, m
-      pack copy l r kind x y
-      return
-      bad_left:
-      drop(l)
-      refused:
-      fail
+      return .(set_side_try_clone(a, edit left, mode)?, set_side_try_clone(b, edit right, mode)?, ..)
 
   # Both finite bounds describe the remaining sequence, without advancing it.
   pub fn size_hint<K> a b edit cursor -> lower upper
