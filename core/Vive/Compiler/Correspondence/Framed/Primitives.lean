@@ -47,11 +47,9 @@ private def preparePlaces (site : Site) (signature : Option Callable) (args : Li
     promoteInteger site (← name x) ty d
   freshResults site layout values store (literals := true)
 
-def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
+private def callPlaces (site : Site) (signature : Option Callable) (args : List String) :
+    Read (List String × List String) := do
   let c ← read
-  let signature := (← liftM (c.calls.lookup target)).map (·.writtenFrame op.operands)
-  let names := signature.elim [] fun f => f.frameOperands (·.name)
-  let (args,windows) ← op.supplied names
   let mut known := signature
   if let some f := signature then
     unless f.typeParams.isEmpty || c.calls.frames.isEmpty || !args.any (Source.hasMarker · '%') do
@@ -62,7 +60,14 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
         let resolved ← Surface.Frame.Closure.inferredGroup c.calls f (expanded.map some)
           nameType (c.source.defaults.hint? c.calls.nominals)
         known := some resolved
-  let (inferred,values) ← preparePlaces site known args
+  preparePlaces site known args
+
+def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
+  let c ← read
+  let signature := (← liftM (c.calls.lookup target)).map (·.writtenFrame op.operands)
+  let names := signature.elim [] fun f => f.frameOperands (·.name)
+  let (args,windows) ← op.supplied names
+  let (inferred,values) ← callPlaces site signature args
   return ⟨Callable.completeTarget inferred target,args,values.map (← get).scope.names.argument,windows⟩
 
 /-- Both exits publish their selected slots directly, including live
