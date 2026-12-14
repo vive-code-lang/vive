@@ -903,7 +903,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let initials := (owner.bindings.keys.map (·.front)).eraseDups
     unless f.body.any (fun row => initials.any row.contains ||
         (f.statements && Frame.FamilyDirective.starts row.toSubstring.trimLeft "static")) do owner := {}
-  let typed := !owner.isEmpty || passed.values.any fun v => v.any fun a =>
+  let typed := !owner.isEmpty || needed && passed.values.any fun v => v.any fun a =>
     !(b.providers a.site.1).isEmpty || a.refs?.any (·.any fun (file,_) => !(b.providers file).isEmpty)
   let candidate := fun (row : Substring) =>
     let row := row.trimLeft
@@ -1211,7 +1211,10 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
     (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection) : StateM Reads (Option Scopes) :=
   scanHeaders f b roles needed templates available passed? outer? fun g supplied project? _found =>
-    headerReads g b roles true templates (.pure (available.get.erase g.definitionId)) (some supplied) project?
+    -- Once every nominal in this file was reached, only crossing into
+    -- another scope can introduce types a local helper still needs.
+    headerReads g b roles (needed || g.file != f.file) templates
+      (.pure (available.get.erase g.definitionId)) (some supplied) project?
 termination_by available.get.size
 decreasing_by
   change (available.get.erase g.definitionId).size < available.get.size
