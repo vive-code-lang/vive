@@ -525,6 +525,16 @@ pub fragment Copy(v, place dest)
     assert capture(typed.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]
     whole = typed.replace("signature: x:Width", "signature Read(x:Width):word").replace("name(x):word", "{name}:Read")
     assert capture(whole)["referencedTypes"] != capture(whole.replace("u16", "u32"))["referencedTypes"]
+    sized = """codes Keys columns mask:u8
+  Start 3
+codes Alt columns mask:u8
+  Start 7
+pub family Make name Keys=Alt
+  pub fn name(x:u8[`Keys`::Start.`mask`]):word => 1
+"""
+    sizes = capture(sized)["templates"]
+    assert sizes != capture(sized.replace("Start 3", "Start 4"))["templates"]
+    assert sizes == capture(sized.replace("Start 7", "Pad 2\n  Start 9"))["templates"]
     annotated = typed.replace("signature: x:Width\n", "").replace("name(x)", "name(x:Width)")
     assert capture(annotated) != capture(annotated.replace("u16", "u32"))
     for local in (annotated + "  type Width = word\n", annotated.replace("name(x:", "name<Width:integer>(x:")):

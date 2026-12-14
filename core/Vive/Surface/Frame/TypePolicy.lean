@@ -44,7 +44,9 @@ def bindSignature? (s : Cursor) (p : PlaceTypes) : Option SignatureTypes := do
 
 def typeWord (stop : List String) : Parse String := do
   let start ← get
-  let raw ← typeOperand (parseWord stop)
+  -- Let expandNotation normalize type names and keep selectors in array counts.
+  let raw ← typeOperand <| collectWord stop fun parts t =>
+    if t.text.front == '`' && parts.contains "@" then symbolText t else t.text
   let scope := annotationScope start
   let ty := TypeNames.expandNotation (← typeSpelling (boundWord scope.1 (← get).pos raw))
   return TypeNames.instantiate scope.2 start.typeParams ty

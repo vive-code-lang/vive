@@ -461,6 +461,8 @@ For `static for key in items` with `items=Keys` or `items=[Red]`,
 Check `signatures` for all matches of a splice such as `..Hue_{key}`.
 If a family input shares a catalog’s name, check whether the selector
 quotes its root. A quoted root selects the literal catalog.
+In a generated worker’s array size, `` Keys::Start.`mask` ``
+selects a declared column. `Keys::Start.mask` selects the member’s bit.
 For `..Tint_{shade}:u8` in a record, resource or variant case,
 check `fieldGroups` for the labels each available collection supplies.
 For `(Book::Start.text ..Suffix.text)`, check `byteSplices` on the

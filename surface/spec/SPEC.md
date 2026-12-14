@@ -477,6 +477,9 @@ In a declaration family, the report keeps a quoted root literal.
 With `Keys=Alt`,
 `` static for key n in `Keys` `` reports the defining file’s
 `Keys` rows. A column typed `u8<{Keys}>` follows the argument.
+A worker with input type `` u8[`Keys`::Start.`mask`] `` reports the
+declared column of the literal catalog, including when the worker
+inherits the input type from a signature or a `places` declaration.
 If an outer row supplies the name of an inner loop’s collection,
 the inner selection lists the supplied `collections`.
 When an input supplies an entire loop collection, `rows` can show
