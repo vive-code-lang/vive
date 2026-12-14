@@ -789,7 +789,10 @@ When paths share a parent, as in `exchange_image`, the caller saves the
 parent index once. The compiler and reader use the same
 [editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
 `sourceFramed` independently follows the index evaluations and checks
-each selected editor’s arguments and both exits.
+each selected editor’s arguments and both exits. In
+[`note_pin`](../tests/integration/allocators/pins.vive), the editor takes
+a pin and releases it even if `note_page` refuses. The selected row
+stays live on both exits. Neither exit returns the pin.
 When selection fails, [`sourceResidentEdit`](../Vive/Compiler/Correspondence/ResidentEdit/Refusal.lean)
 checks every drop against the adapter's refusal exit. It proves that
 the serial Reference machine releases the omitted live inputs in

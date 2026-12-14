@@ -32,13 +32,15 @@ def editor (s : EditorSource) (p : Checked) (q : CheckedProc) : Result (PLift (V
     return ⟨_,_,_,args,path.property,ran.down⟩
   else throw "different resident editor arguments"
 
-/-- The selected row survives either exit. Success consumes exactly
-    the inputs taken without a result. Refusal restores the entry mask. -/
+/-- The selected row survives either exit. A taken place is live
+    again on the exits that name it as a result. -/
 abbrev Retains (r : EditCall.Relay) (q : CheckedProc) :=
+  let logical := r.callee.frame.logical.get!
   q.decl.args.map (fun x => (x.name,x.live)) = r.signature.formals.map (fun x => (x.name,x.live)) ∧
   ∀ x ∈ q.decl.args,
-    q.decl.liveOnExit true x = ((x.live && !r.callee.frame.logical.get!.consumed.names.contains x.name) ||
-      r.callee.frame.logical.get!.success.contains x.name) ∧ q.decl.liveOnExit false x = x.live
+    let kept := x.live && !logical.consumed.names.contains x.name
+    q.decl.liveOnExit true x = (kept || logical.success.contains x.name) ∧
+    q.decl.liveOnExit false x = (kept || logical.failure.contains x.name)
 
 /-- The byte writer is checked against its independently read opening, write,
     and close (or the next editor). Every operand is retained on either exit. -/
