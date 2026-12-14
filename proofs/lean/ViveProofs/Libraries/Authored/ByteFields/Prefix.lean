@@ -17,8 +17,9 @@ private def guard_ (q : Question) (body : Read) : Read := .branch q body (.leaf 
 private def out (v : Scalar) : Read := .leaf (some [bits v])
 private def load (l : ByteLayout) (i : Scalar) (k : Scalar → Read) : Read :=
   guard_ (.fits source i (Load.width l)) (k (compute (.byte source l) i 0))
+private def limit : Scalar := OfNat.ofNat ((UInt64.size - 1) / 8)
 private def shift (x n : Scalar) (k : Scalar → Read := out) : Read :=
-  guard_ (.cmp .eq (Formula.binary .mulHi 8 n) 0) (k (x <<< Formula.binary .mul 8 n))
+  guard_ (.cmp .le n limit) (k (x <<< Formula.binary .mul 8 n))
 private def size := length source
 private def padding : Scalar := 8-(size-pos)
 private def suffix (x : Scalar) := out (x <<< Formula.binary .mul padding 8)
@@ -76,10 +77,11 @@ private theorem shift_eq (x n : Scalar) (h : index r n < 8) :
 private theorem shifted (h : index r n < 8)
     (then_ : ∀ t, evaluate r t = forward (evaluate r x) (index r n) → reads r (k t) = a) :
     reads r (shift x n k) = a := by
-  have yes : Question.test r (.cmp .eq (Formula.binary .mulHi 8 n) 0) := by
-    rw [Laws.eq,index,binary]
-    change decide ((8 * index r n / 2^64).toUInt64.toNat = 0) = true
-    rw [Nat.div_eq_of_lt (by omega)]; decide
+  have yes : Question.test r (.cmp .le n limit) := by
+    have value : index r limit = (2^64 - 1) / 8 :=
+      UInt64.toNat_ofNat_of_lt' (by decide)
+    rw [Laws.le,value]
+    exact decide_eq_true (Nat.le_trans (Nat.le_of_lt h) (by decide))
   rw [shift,guard_,choose,if_pos yes]
   exact then_ _ (shift_eq x n h)
 

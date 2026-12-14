@@ -236,21 +236,12 @@ def selectValue (s : Site) (written : String) (cmp : Comparison) (dst a b : Stri
     emit s ["select." ++ op,out,x,y,toString pass,toString fail]
     if boolean then emit s ["int.eq",dst,out,"1"]
 
-private def checkProduct (s : Site) (x y : String) : Compile Unit := do
-  let high ← freshWord
-  emit s ["mulhi",high,x,y]
-  emit s ["eq",high,"0","?"]
+private def productLimit (n : Nat) := wordMax / max 1 n
 
 private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Option String) : Compile String := do
-  if op == .add then
-    if let some (input,n) := (y.toNat?.map (x,·)) <|> (x.toNat?.map (y,·)) then
-      if n != 0 then emit s ["le",input,toString (wordMax - n),"?"]
-    else
-      let sum ← freshWord
-      emit s [op.wordOpcode,sum,x,y]
-      emit s ["le",x,sum,"?"]
-      return ← assignSlot s dest sum
-  let out ← resultPlace dest
+  let literal := if op == .add || op == .mul then (y.toNat?.map (x,·)) <|> (x.toNat?.map (y,·)) else none
+  let checkSum := op == .add && literal.isNone
+  let out ← resultPlace (if checkSum then none else dest)
   match op with
   | .div | .rem =>
     let other ← freshWord
@@ -258,7 +249,14 @@ private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Op
     emit s [op.wordOpcode,q,r,x,y,"?"]
     return out
   | .sub => emit s ["le",y,x,"?"]
-  | .mul => checkProduct s x y
+  | .add | .mul =>
+    if let some (input,n) := literal then
+      let limit := if op == .add then wordMax - n else productLimit n
+      if limit != wordMax then emit s ["le",input,toString limit,"?"]
+    else if op == .mul then
+      let high ← freshWord
+      emit s ["mulhi",high,x,y]
+      emit s ["eq",high,"0","?"]
   | .shiftL | .shiftR =>
     let count := y.toNat?
     unless count.any (· < 64) do emit s ["le",y,"63","?"]
@@ -272,6 +270,9 @@ private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Op
       emit s ["le",x,limit,"?"]
   | _ => pure ()
   emit s [op.wordOpcode,out,x,y]
+  if checkSum then
+    emit s ["le",x,out,"?"]
+    return ← assignSlot s dest out
   return out
 
 def floatArithmetic (site : Site) (ty op : String) (args : List String) (dest : Option String) : Compile String := do
@@ -303,7 +304,7 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     still be an exact product in a wrapping arithmetic scope. -/
 def cellOffset (site : Site) (width : Nat) (ordinal : String) : Compile String := do
   if width == 1 then return ordinal
-  let limit := wordMax / width
+  let limit := productLimit width
   if let some n := ordinal.toNat? then
     if n <= limit then return toString (width * n)
   emit site ["le",ordinal,toString limit,"?"]

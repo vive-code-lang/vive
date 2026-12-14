@@ -567,7 +567,15 @@ only from a single comparison edge. A failed window preflight and
 a refusal by the callee reach the same target. Either rules out a
 unique comparison there.
 
-An unsigned sum is checked against an operand, and a product is checked for a zero high half. For a packed cell of width `w`, the equivalent test is `i <= word.max / w`. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
+The checked product of two variable words must have a zero high half.
+With a literal factor `k > 1`, both `i * k` and `k * i` first test
+`i <= word.max / k`. Packed cell indexing uses the same bound with the
+field width as its factor. Multiplication by zero or one cannot overflow.
+
+A sum of two variable words must be at least the first operand. A literal
+addend `k` bounds the other operand by `word.max - k`.
+
+A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 
 A checked word shift `x << k` requires `k < 64` and `x <= word.max >> k`.
 For a literal count the compiler calculates the limit once, so the worker

@@ -34,6 +34,10 @@ run_cmd
   let half := (1 : UInt64) <<< 32
   unless product (-1) 1 == some (-1) && product half half == none do
     throwError "wrong checked product at the word boundary"
+  let scale ← expression "3 * x + y * 0"
+  let third := (-1 : UInt64) / 3
+  unless scale third (-1) == some (-1) && scale (third+1) 0 == none do
+    throwError "wrong checked product with a literal factor"
   let shift ← expression "(x << y) << 3"
   let high := (1 : UInt64) <<< 63
   unless shift 1 60 == some high && shift 1 61 == none && shift 0 64 == none do
