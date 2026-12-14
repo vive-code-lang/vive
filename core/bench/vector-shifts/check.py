@@ -15,7 +15,7 @@ SOURCE=HERE/'shift.vive'
 MASK=2**64-1
 
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.reference_cases import check_owner_calls
+from core.tests.integration.reference_cases import Call, check_calls, check_owner_calls
 
 
 def expected(case, deny):
@@ -83,24 +83,24 @@ def cases():
 
 
 def illegal(tmp):
-    def check(name,args,locals_,lines,reason):
-        path=tmp/f'{name}.vive'
-        library='std.owned_vector (vector_insert_reserved, vector_remove)'
-        path.write_text(f'import {library}\npub proc bad({args}) ok = err =\n  locals index:word {locals_}\n  set index 0\n  '+
-                        '\n  '.join(lines)+'\nend\n')
-        p=subprocess.run([BINS/'vive','check',path],capture_output=True,text=True)
-        assert p.returncode==1 and reason in p.stderr,(name,p.stderr)
-    for op in ('insert','remove'):
-        args='vec:buffer<owner>, item:owner' if op=='insert' else 'vec:buffer<owner>, item?:owner'
-        check('borrow_'+op,args,'r:ref<owner>',
-              ['buffer.borrow r vec 0 else fail',f'call vector_{"insert_reserved" if op=="insert" else "remove"}<owner> vec index item else fail','drop r','fault','fail:','fault'],
-              'live read span or reference')
-    check('held','vec:buffer<owner>, item:owner','r:ref<owner>',
-          ['ref.local r item','call vector_insert_reserved<owner> vec index item else fail','drop r','fault','fail:','fault'],'live read span or reference')
-    check('occupied','vec:buffer<owner>, item:owner','x:word',
-          ['call vector_remove<owner> vec index item else fail','fault','fail:','fault'],'must be vacant')
-    check('type','vec:buffer<owner>, item:word','x:word',
-          ['call vector_insert_reserved<owner> vec index item else fail','fault','fail:','fault'],'expected owner')
+    def check(name, signature, body, reason):
+        path = tmp / (name + ".vive")
+        path.write_text("import std.vector_storage (vector_insert_reserved)\n"
+                        "import std.vector_indexed (vector_remove)\n"
+                        f"pub fn bad edit vec:buffer<owner>{signature}\n" + body)
+        p = subprocess.run([BINS / "vive", "check", path], capture_output=True, text=True)
+        assert p.returncode == 1 and reason in p.stderr, (name, p.stderr)
+
+    blocked = "live read span or reference"
+    take = ", take item:owner ! item"
+    insert = "  vector_insert_reserved<owner>(edit vec, 0, move item)?\n"
+    remove = "  invoke vector_remove vec 0 item ?\n"
+    loan = "  let r:&owner\n  buffer.borrow r vec 0 ?\n  using r\n"
+    check("borrow_insert", take, loan + insert, blocked)
+    check("borrow_remove", " -> item:owner", loan + remove, blocked)
+    check("held", take, "  using r := &item\n" + insert, blocked)
+    check("occupied", ", item:owner", remove, "must be vacant")
+    check("type", ", take item:word ! item", insert, "expected owner")
 
 
 def main(sanitize):
@@ -119,6 +119,9 @@ def main(sanitize):
             f.write('\n#include <assert.h>\nint main(void) { uint64_t h; for(uint64_t i=0;i<3;++i) { assert(vive_alias(i,&h) && h==i*257+51); } assert(!vive_alias(3,&h) && !vive_alias(UINT64_MAX,&h)); }\n')
         subprocess.run([cc,'-O2',*flags,'-I',CORE/'runtime',alias,'-o',tmp/'alias'],check=True)
         subprocess.run([tmp/'alias'],check=True)
+        calls = [Call("index_alias", (i,), i * 257 + 51 if i < 3 else None)
+                 for i in (0, 1, 2, 3, MASK)]
+        check_calls(SOURCE, calls, CORE)
         illegal(tmp)
     print(f'{len(histories)} original-pointer traces, {refs} reference runs, 5 scalar alias cases and 5 invalid type/loan cases passed')
 

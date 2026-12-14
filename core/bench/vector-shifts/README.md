@@ -18,7 +18,7 @@ CC=clang python3 bench/vector-shifts/check_loops.py --sanitize
 CC=clang python3 bench/vector-shifts/aggregate.py --sanitize
 ```
 
-The 710 schedules cover empty, full and spare-capacity vectors, front, middle and end positions, out-of-range words, refused allocation, and retry. A test allocator forces every successful resize to relocate. The oracle checks the original allocation of each returned or drained two-word resource, release order and exactly-once settlement. Reference checks the status and result on every schedule using the same allocation refusals. Five scalar cases use equal index and payload values in distinct call slots, and five invalid programs exercise the checker.
+The 710 schedules cover empty, full and spare-capacity vectors, front, middle and end positions, out-of-range words, refused allocation, and retry. A test allocator forces every successful resize to relocate. The oracle checks the original allocation of each returned or drained two-word resource, release order and exactly-once settlement. Reference checks the status and result on every schedule using the same allocation refusals. Five scalar cases in both runners use the same value as the index and the payload. Five typed invalid clients cover live loans, an occupied destination and the wrong element type.
 
 The native planner recognizes the ascending carried exchange in the checked loop.
 For a complete nonempty interval it emits an overlapping move and publishes the
@@ -26,7 +26,12 @@ last resident in the carrier. The [Reference history theorem](../../Vive/Core/Op
 identifies all the resulting slots. Individual swaps and exchanges transfer record
 and descriptor fields separately. The 30 nested exchanges and five removals in [aggregate.py](aggregate.py) verify differing
 buffer and sparse storage lengths, capacities, resident identities, self-swaps and
-disposal. Native and Reference replay all 2,226 direct-loop cases. They compare
+disposal. The driver also refuses each setup allocation in turn. There
+are 29 allocation attempts in the exchange and swap setup and 21 in
+the removal setup. Native checks the identity of each released owner.
+Reference verifies the outcomes and the number of allocation attempts.
+
+Native and Reference replay all 2,226 direct-loop cases. They compare
 the final permutation, outcome and loop words with an independent oracle.
 The cases cover empty loops, short ranges, cursor and bound aliases, changed
 strides and entry into a loop body.

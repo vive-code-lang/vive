@@ -75,12 +75,26 @@ def main(sanitize):
             exe = tmp / entry
             subprocess.run([os.getenv("CC", "cc"), "-O2", "-std=c11", *flags, "-I", CORE / "runtime",
                             "-I", tmp, HERE / "aggregate.c", "-o", exe], check=True)
-            for args, row in zip(cases, native_rows(exe, cases), strict=True):
+            rows = native_rows(exe, ((*args, -1) for args in cases))
+            for args, row in zip(cases, rows, strict=True):
                 digest, attempts, events = expected(*args)
                 assert owner_trace(row) == (1, digest, attempts, events), (args, row, digest, attempts, events)
-                refs.append(Call(entry, args, digest))
+                refs.append(Call(entry, args, digest, attempts=attempts))
+
+            # Setup is independent of the edit position. Refuse each partially
+            # built record and check the identities of every allocated payload.
+            args = cases[0]
+            _, attempts, payloads = expected(*args)
+            rows = native_rows(exe, ((*args, deny) for deny in range(attempts)))
+            for deny, row in zip(range(attempts), rows, strict=True):
+                ok, result, calls, events = owner_trace(row)
+                assert (ok, result, calls) == (0, 0, deny + 1)
+                assert sorted(events) == sorted(p for p in payloads if p[0] < deny)
+                refs.append(Call(entry, args, None, deny=deny, attempts=calls))
         check_calls(source, refs, CORE)
-    print(f"{len(exchanges)} nested exchanges and {len(removals)} removals passed disposal and Reference checks")
+    refused = len(refs) - len(exchanges) - len(removals)
+    print(f"{len(exchanges)} nested exchanges, {len(removals)} removals and "
+          f"{refused} refused setups passed disposal and Reference checks")
 
 
 if __name__ == '__main__':
