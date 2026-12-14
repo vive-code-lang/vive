@@ -131,12 +131,12 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
     let first ← eval.value lhs (some (← freshSlot "i64"))
     return (first, ← eval.intOperand rhs lhs (some first))
   let input := fun (e other : Expr) saved => do
-    if compared then
-      if ← (← get).shapes.wordTest bindingType e other then return ← eval.wordInput e
-      if e matches .name .. | .field .. | .index .. then
-        let env ← get
-        if (env.calls.comparableProduct? env.shapes (← bindingType e)).isSome then
-          return ← eval.value (.unary (e.site.token "&") e)
+    if compared && (e matches .name .. | .field .. | .index ..) then
+      let env ← get
+      let ty ← bindingType e
+      if ← env.shapes.wordTest (fun _ => pure ty) e other then return ← eval.wordInput e
+      if (env.calls.comparableProduct? env.shapes ty).isSome then
+        return ← eval.value (.unary (e.site.token "&") e)
     eval.intOperand e other dest saved
   let l ← holdBefore lhs (← input lhs rhs none) rhs
   return (l,← input rhs lhs (some l))
