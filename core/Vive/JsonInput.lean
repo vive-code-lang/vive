@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Text.Scan
+import Vive.Core.ByteLiterals.Hex
 import Lean.Data.Json.Parser
 
 namespace Vive.JsonInput
@@ -10,17 +11,12 @@ open Lean Std.Internal.Parsec
 @[inline] private def byte (s : String) (i : Nat) : Char :=
   if h : i < s.utf8ByteSize then inline Char.ofUInt8 (s.getUtf8Byte i h) else '\x00'
 
-@[inline] private def hex? (c : Char) : Option Nat :=
-  if c.isDigit then some (c.toNat-'0'.toNat)
-  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat-'a'.toNat+10)
-  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat-'A'.toNat+10)
-  else none
-
+open Vive.Core.ByteLiterals in
 private def codeUnit? (s : String) (i : Nat) : Option Nat := do
-  let a ← hex? (byte s i)
-  let b ← hex? (byte s (i+1))
-  let c ← hex? (byte s (i+2))
-  let d ← hex? (byte s (i+3))
+  let a ← hex (byte s i)
+  let b ← hex (byte s (i+1))
+  let c ← hex (byte s (i+2))
+  let d ← hex (byte s (i+3))
   return ((a * 16 + b) * 16 + c) * 16 + d
 
 private def surrogatePair? (s : String) (next high : Nat) : Option (Nat × Char) := do
@@ -104,10 +100,12 @@ private partial def stringTail (s : String) (out : String) : Parsec Nat String :
     match shortEscape (byte s (pos+1)) with
     | some ch => stringTail s (out.push ch) (pos+2)
     | none => (escaped s >>= fun ch => stringTail s (out.push ch)) (pos+1)
-  else if c < ' ' then fromIterator (Json.Parser.strCore out) s pos
+  else if c.val < 128 then
+    if c < ' ' then fromIterator (Json.Parser.strCore out) s pos
+    else stringTail s (out.push c) (pos+1)
   else
     let ch := Text.scalarAt s pos
-    stringTail s (out.push ch) (pos+ch.utf8Size)
+    stringTail s (out.push ch) (pos + inline ch.utf8Size)
 
 /-- An unescaped prefix is already a contiguous UTF-8 string. -/
 private def quoted (s : String) : Parsec Nat String := fun i =>
