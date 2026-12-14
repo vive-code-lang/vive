@@ -596,6 +596,11 @@ If a callee is absent, the
 [selection check](../Vive/Compiler/Correspondence/Selection/Expansion.lean)
 still requires its call site to be unreachable in the assembled graph.
 
+For `(if flag then left else right).value` with two copyable records, the
+[framed reader](../Vive/Compiler/Correspondence/Framed/Values.lean)
+checks the test, both assignments to the result slot and the read of
+`value` from that slot. It can also check an index into a selected fixed array.
+
 The [name resolution proofs](../Vive/Compiler/Correspondence/Framed/NameResolution.lean)
 connect lexical place lookups, closure captures and nested bindings to
 the Surface parser’s scope. For a local `step := fn(x:u8) => x +% n`,

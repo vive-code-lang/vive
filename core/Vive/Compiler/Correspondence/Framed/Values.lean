@@ -402,11 +402,8 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
             discard (conditional t.toSite test yes.toInput no.toInput out)
       let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
       conditional t.toSite test yes.toInput no.toInput out
-    let acquire := do
-      let some ty ← heldDescriptor? e | return none
-      let dst ← temporary (← initialType ty.spelling e)
-      return some (← receive none (some dst))
-    let path := ResultPath.mk (fun _ => acquire) (fun slot => named (e.site.token slot)) hint
+    let path := ResultPath.mk (fun _ => some <$> receive none none)
+      (fun slot => named (e.site.token slot)) hint
     {contextualScalar e receive with hint? := some (fun _ => hint), path? := some path}
   else
     let receive := application t args checked

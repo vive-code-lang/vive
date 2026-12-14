@@ -368,6 +368,17 @@ pub fn caller() -> low high zero:word
         data.write_text(data.read_text().replace("=13", "=65536"))
         self.assert_rejected([VIVE, "check", data], "for 'High.a' requires an integer field in range")
 
+    def test_field_of_a_conditional_record(self):
+        fn = self.export("""record Row repr C tag value:word derive copy forget
+pub fn caller(n m:word):word
+  lo := Row(n,17)
+  hi := Row(m,29)
+  return (if n < m then lo else hi).value
+""", [WORD, WORD])
+        assert observe(fn, 3, 9)[0] == 17
+        assert observe(fn, 9, 3)[0] == 29
+        self.check_framed("sourceEvaluation")
+
     def test_generated_product_fields(self):
         fn = self.export("""places: word
 static table Channels
