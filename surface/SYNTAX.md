@@ -2510,6 +2510,10 @@ instantiate Samples Rates gain f32 0.5
 pub fn gain_bits():word => word(Rates.gain[0].bits)
 ```
 
+In an integer table, `be"..."` packs bytes into one cell, most significant
+byte first. The bytes must fill the declared width exactly. For example,
+`be"\x01e"` in a `u16` row gives `0x0165`.
+
 ### Derive a catalog
 
 Choose members by their attributes at compile time. This example uses

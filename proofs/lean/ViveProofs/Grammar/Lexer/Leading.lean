@@ -39,7 +39,7 @@ private theorem blank (small : Ascii c) :
 def Before (kind : Category) (site : Site) (c : Char) (cs : List Char) (action : Leading pos) : Prop :=
   match action with
   | .visible b => b = lead c ∧ kind =
-      if c = 'b' ∧ cs.head? = some '"' then .binary else if Quote c then .quoted else .token
+      if c = 'b' ∧ prefixWidth cs ≠ 0 then .binary else if Quote c then .quoted else .token
   | .skip i l k => kind.visible = false ∧ Consumed (kind.form c) (c :: cs) pos site (i.val,.atPosition l k)
   | .unfinished => kind = .block ∧ Missing Block (c :: cs)
 

@@ -242,7 +242,7 @@ static codes Actions columns label:bytes help:bytes empty:u8=`Glyph`::[]
 
   let costs := "static for name kind first in [costs u16 7]
   table {name} kind offsets starts u8
-    first 5
+    first be\"\\x00\\x05\"
 pub fn score():word => word(costs[0]) +% word(starts[1])"
   discard <| IO.ofExcept (Vive.Source.parse costs)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "generated numeric rows" costs .logical)

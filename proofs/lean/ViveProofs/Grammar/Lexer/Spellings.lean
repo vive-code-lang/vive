@@ -101,10 +101,10 @@ theorem class_form {t : Token} (word : OperandClass kind)
   · contradiction
 
 private theorem WordChar.route (piece : WordChar c) (all : Run WordChar (c :: rest)) : select c rest = .token := by
-  have tail : rest.head? ≠ some '"' := by
+  have tail : prefixWidth rest = 0 := by
+    apply Decidable.byContradiction
     intro hit
-    rw [List.head?_eq_getElem?] at hit
-    exact (by decide : ¬WordChar '"') (all _ (List.mem_cons_of_mem c (List.mem_of_getElem? hit)))
+    exact (by decide : ¬WordChar '"') (all _ (List.mem_cons_of_mem c (prefix_quote hit)))
   let specials := ['\n',' ','\t','\r','#','/','"','`']
   have all : ∀ d ∈ specials, ¬ WordChar d := by decide
   have diff : ∀ d ∈ specials, c ≠ d := fun _ hit eq => all _ hit (eq ▸ piece)

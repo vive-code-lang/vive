@@ -8,10 +8,9 @@ import ViveProofs.Grammar.Lexer.Locations
 namespace ViveProofs.Grammar.Lexer
 
 private theorem ordinary {cs : List Char} (nm : ∀ x ∈ cs, Lexical.Subsequent x hyphen) :
-    ¬(c = 'b' ∧ cs.head? = some '"') := by
-  rintro ⟨_, head⟩
-  rw [List.head?_eq_getElem?] at head
-  have bad := nm _ (List.mem_of_getElem? head)
+    ¬(c = 'b' ∧ prefixWidth cs ≠ 0) := by
+  rintro ⟨_, hit⟩
+  have bad := nm _ (prefix_quote hit)
   simp [Lexical.Subsequent,Lexical.Initial] at bad
 
 theorem name_hyphen (h : Lexical.Name text) : Lexical.Name text true := by

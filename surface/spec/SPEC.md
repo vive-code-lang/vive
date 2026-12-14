@@ -4557,6 +4557,10 @@ A `0x` or `0b` prefix needs a digit in its base. An underscore also needs a foll
 
 `BYTE-STRING` accepts text (`STRING`) or a byte literal written `b"..."`. A raw scalar contributes its UTF-8 bytes in both forms. The short escapes are `\\`, `\"`, `\n`, `\r`, `\t` and `\0`. Only text accepts `\u{hex}`. Only byte literals accept `\xHH`, which consumes two hexadecimal digits and emits one octet. For example, `"\u{ff}"` equals `b"\xc3\xbf"`, and `b"\xff"` has length one. Both forms end on the same line and add no terminator. Family constants, membership sets, match arms and byte operands use these rules. [Core operands](../../core/spec/SPEC.md#quoted-byte-arguments) · [Decoder proof](../../proofs/lean/ViveProofs/Grammar/ByteLiterals.lean)
 
+`BE-QUOTED-BYTES` is the single token `be"..."`. In an
+[integer table](../../core/spec/SPEC.md#literal-tables-and-row-offsets),
+it uses the escapes of `b"..."` and fills one cell, most significant byte first.
+
 `IDENT` excludes the spellings in `reserved-word`, including `view`, `true` and `false`. Context determines the meaning of other words. For example, `domain host = 0..=9` declares a domain named `host`, while `host Row value:word` declares the visible fields of a host object.
 
 Physical and logical procedures use `CORE-NAME` for places. A mode and its operand form one argument even in a call without parentheses. A comma after a mode word makes it a separate name. In the parameter `edit edit` of [`resize_clone_seed`](../../core/std/sequence_resize.vive), the first `edit` sets the access mode and the second names the place read by `edit.remaining`. The [Lean specification](../../proofs/lean/README.md) describes the lexical rules.

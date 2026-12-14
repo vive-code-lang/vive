@@ -13,7 +13,7 @@ def Prefixed (c : Char) (form : Spelling) : Spelling := fun xs => ∃ tail, xs =
 
 def Block : Spelling := Prefixed '/' (Prefixed '*' ThroughBlock)
 
-def Binary : Spelling := Prefixed 'b' (Prefixed '"' (ThroughQuote '"'))
+def Binary : Spelling := Prefixed 'b' ByteBody
 
 inductive Category where
   | space
@@ -29,7 +29,7 @@ def select (c : Char) (cs : List Char) : Category :=
   else if c = ' ' ∨ c = '\t' ∨ c = '\r' then .space
   else if c = '#' ∨ (c = '/' ∧ cs.head? = some '/') then .line
   else if c = '/' ∧ cs.head? = some '*' then .block
-  else if c = 'b' ∧ cs.head? = some '"' then .binary
+  else if c = 'b' ∧ prefixWidth cs ≠ 0 then .binary
   else if Quote c then .quoted
   else .token
 
@@ -93,19 +93,25 @@ theorem Scan.quoted_iff (q : Quote c) (body : ThroughQuote c cs) :
   rw [List.cons_append, Scan.consume_iff best (by simp), kind]
   rfl
 
+theorem Scan.bytes_iff (body : ByteBody cs) :
+    Scan path site (('b' :: cs) ++ rest) result ↔
+      ∃ after, Scan path (advance site ('b' :: cs)) rest after ∧
+        result = after.map (site.token (String.mk ('b' :: cs)) :: ·) := by
+  have kind : select 'b' (cs ++ rest) = .binary := by simp [select,body.mark]
+  have best : Longest ((select 'b' (cs ++ rest)).form 'b')
+      ('b' :: (cs ++ rest)) ('b' :: cs) rest := by
+    rw [kind]
+    refine ⟨rfl,⟨_,rfl,body⟩,?_⟩
+    rintro _ tail eq ⟨_,rfl,quoted⟩
+    exact (Lexeme.binary_longest body rest).longest _ tail eq (.binary quoted)
+  rw [List.cons_append, Scan.consume_iff best (by simp), kind]
+  rfl
+
 theorem Scan.binary_iff (body : ThroughQuote '"' cs) :
     Scan path site (('b' :: '"' :: cs) ++ rest) result ↔
       ∃ after, Scan path (advance site ('b' :: '"' :: cs)) rest after ∧
-        result = after.map (site.token (String.mk ('b' :: '"' :: cs)) :: ·) := by
-  have kind : select 'b' ('"' :: (cs ++ rest)) = .binary := by simp [select]
-  have best : Longest ((select 'b' ('"' :: (cs ++ rest))).form 'b')
-      ('b' :: '"' :: (cs ++ rest)) ('b' :: '"' :: cs) rest := by
-    rw [kind]
-    apply (body.longest (by decide) rest).prependTwo
-    · exact ⟨_,rfl,_,rfl,body⟩
-    · simp [Category.form,Binary,Prefixed]
-  rw [List.cons_append,List.cons_append, Scan.consume_iff best (by simp), kind]
-  rfl
+        result = after.map (site.token (String.mk ('b' :: '"' :: cs)) :: ·) :=
+  Scan.bytes_iff (.raw body)
 
 /-- The vocabulary and maximality rule uniquely determine the token array
     or located diagnostic. -/

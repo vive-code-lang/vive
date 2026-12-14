@@ -167,7 +167,7 @@ private theorem absent (no : ∀ m, bracket m → m ∉ xs) (ready : xs.foldl co
 private theorem token (tag : Lexeme xs) (ready : xs.foldl countPlain (some d) = some n) :
     depthAfter (String.mk xs) d = n := by
   cases tag with
-  | binary _ => simp [countPlain,blocked] at ready
+  | binary body => cases body <;> simp [countPlain,blocked] at ready
   | quoted q _ => rcases q with rfl|rfl <;> simp [countPlain,blocked] at ready
   | name name =>
     apply absent _ ready
@@ -195,11 +195,9 @@ private theorem normal (ready : (c::cs).foldl countPlain (some d) = some n) :
     select c cs = .token ∨ (select c cs = .space ∧ ¬bracket c) := by
   have unquoted : ¬Quote c := by rintro (rfl|rfl) <;> simp [countPlain,blocked] at ready
   have note : c ≠ '#' ∧ c ≠ '/' := by constructor <;> rintro rfl <;> simp [countPlain,blocked] at ready
-  have binary : ¬(c = 'b' ∧ cs.head? = some '"') := by
-    rintro ⟨rfl,head⟩
-    cases cs with
-    | nil => cases head
-    | cons x xs => cases head; simp [countPlain,blocked] at ready
+  have binary : ¬(c = 'b' ∧ prefixWidth cs ≠ 0) := by
+    rintro ⟨rfl,mark⟩
+    rcases prefixWidth_cases mark with ⟨_,rfl⟩ | ⟨_,rfl⟩ <;> simp [countPlain,blocked] at ready
   unfold select
   split
   · rename_i lf; subst c; right; exact ⟨rfl,by unfold bracket; decide⟩

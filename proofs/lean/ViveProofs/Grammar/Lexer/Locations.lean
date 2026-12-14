@@ -23,7 +23,7 @@ theorem Visited.split (h : Visited src before rest) : src = before ++ rest := by
 private theorem visible_form (h : kind.visible) (best : Longest (Category.form kind c) src w rest) :
     Longest Lexeme src w rest := by
   cases kind <;> first | contradiction | exact best | skip
-  obtain ⟨_,rfl,_,rfl,tail⟩ := best.valid
+  obtain ⟨_,rfl,tail⟩ := best.valid
   rw [best.split]
   exact Lexeme.binary_longest tail rest
 

@@ -147,6 +147,14 @@ def unexpected (c : Char) :=
   if c == ';' then "unexpected ';'. The newline ends this statement."
   else s!"unexpected character '{c}'"
 
+/-- Bytes before the opening quote of a byte string or a packed table cell. -/
+@[inline] def bytePrefix (s : String) (pos : Nat) (first : UInt8) : UInt8 :=
+  if first != ascii 'b' then 0 else
+    let next := byteAt s (pos+1)
+    if next == ascii '"' then 1
+    else if next == ascii 'e' && byteAt s (pos+2) == ascii '"' then 2
+    else 0
+
 /-- Consume one maximal span. The continuation receives its endpoint,
     the next source coordinate and the spelling of a visible token. -/
 @[inline] def scanStep (source path : String) (pos line column : Nat)
@@ -158,11 +166,10 @@ def unexpected (c : Char) :=
   | .unfinished => failAt path site "S_SYNTAX" "unterminated block comment"
   | .visible b =>
     let next := Offset.first pos
-    let binary := b == ascii 'b' && byteAt source next.val == ascii '"'
-    if binary || (b == ascii '"' || b == ascii '`') then
-      let mark := if binary then ascii '"' else b
-      let start := if binary then next.add 1 else next
-      match quoteEnd source mark start (if binary then column+2 else column+1) false with
+    let size := bytePrefix source pos b
+    let mark := if size == 0 then b else ascii '"'
+    if mark == ascii '"' || mark == ascii '`' then
+      match quoteEnd source mark (next.add size.toNat) (column+1+size.toNat) false with
       | some (i,col) =>
         let spelling := source.extract ⟨pos⟩ ⟨i.val⟩
         continueAt i line col (some spelling)

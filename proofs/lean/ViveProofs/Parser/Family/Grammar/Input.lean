@@ -65,13 +65,7 @@ private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.t
   have start : Text.Suffix (String.mk (c::cs)) 0 (c::cs) := Text.Suffix.start _
   rw [start.byte,Grammar.Lexer.lead_letter] at first
   have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first (by
-    rintro ⟨rfl,head⟩
-    cases cs with
-    | nil => contradiction
-    | cons d ds =>
-      cases Option.some.inj head
-      have binary := Grammar.ByteLiterals.binary_iff.mpr (show ∃ tail, (String.mk ('b'::'"'::ds)).toList = 'b'::'"'::tail from ⟨ds,rfl⟩)
-      simp [binary] at unquoted)
+    simpa [start.byte,Grammar.Lexer.bytePrefix_zero start] using unquoted)
   apply hit.2
   apply start.scan_all.mpr
   intro x mem

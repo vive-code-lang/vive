@@ -16,12 +16,46 @@ private theorem quote_span (h : Suffix s pos (c :: cs)) (l k : Nat) (ok : Quote 
   have end_ := quoteEnd_spec ok (Offset.first pos) (h.forward ok.ascii) l (k+1) false
   simpa only [ThroughQuote, Offset.first, ok.ascii.lead, ok.ascii.size, tick, if_neg ok.not_lf, Site.atPosition] using end_
 
-private theorem binary_span (h : Suffix s pos ('b' :: '"' :: cs)) (l k : Nat) :
-    Delimited Binary ('b' :: '"' :: cs) pos (.atPosition l k)
-      ((quoteEnd s (ascii '"') ((Offset.first pos).add 1) (k+2) false).map (linePosition l)) := by
+theorem bytePrefix_eq (h : Suffix s pos (c :: cs)) :
+    (bytePrefix s pos (lead c)).toNat = if c = 'b' then prefixWidth cs else 0 := by
+  unfold bytePrefix
+  simp only [bne_iff_ne,ne_eq,lead_eq (d := 'b') (by decide)]
+  by_cases b : c = 'b'
+  · subst c
+    have tail := h.forward (by decide)
+    have q := tail.head_eq (c := '"') (by decide) (by decide)
+    have packing : (byteAt s (pos+1) == ascii 'e' && byteAt s (pos+2) == ascii '"') ↔
+        cs.head? = some 'e' ∧ cs.tail.head? = some '"' := by
+      cases cs with
+      | nil => simp [tail.eof,ascii]
+      | cons d ds =>
+        rw [tail.byte]
+        simpa using tail.pair_eq (a := 'e') (b := '"') (by decide) (by decide) (by decide)
+    simp only [not_true_eq_false,if_false,if_true,prefixWidth,packing,beq_iff_eq,q]
+    split <;> first | rfl | split <;> rfl
+  · simp [b]
+
+theorem bytePrefix_zero (h : Suffix s pos (c :: cs)) :
+    bytePrefix s pos (lead c) = 0 ↔ ¬(c = 'b' ∧ prefixWidth cs ≠ 0) := by
+  rw [← UInt8.toNat_inj,bytePrefix_eq h]
+  split <;> simp_all
+
+private theorem binary_span (h : Suffix s pos ('b' :: cs)) (l k : Nat) (mark : prefixWidth cs ≠ 0) :
+    Delimited Binary ('b' :: cs) pos (.atPosition l k)
+      ((quoteEnd s (ascii '"') ((Offset.first pos).add (prefixWidth cs)) (k+1+prefixWidth cs) false).map (linePosition l)) := by
+  have empty : ¬ByteBody [] := by intro q; cases q
   apply Delimited.prefixed
-  apply Delimited.prefixed
-  exact quoteEnd_spec (by decide) ((Offset.first pos).add 1) ((h.forward (by decide)).forward (by decide)) l (k+2) false
+  rcases prefixWidth_cases mark with ⟨xs,rfl⟩ | ⟨xs,rfl⟩
+  · apply Delimited.prepend (form := ThroughQuote '"') _ empty (fun _ _ _ => ByteBody.raw_iff)
+    exact quoteEnd_spec (by decide) ((Offset.first pos).add 1) ((h.forward (by decide)).forward (by decide)) l (k+2) false
+  · have after (w) : ByteBody ('e' :: w) ↔ Prefixed '"' (ThroughQuote '"') w := by
+      constructor
+      · intro body; cases body; exact ⟨_,rfl,by assumption⟩
+      · rintro ⟨_,rfl,body⟩; exact .packed body
+    apply Delimited.prepend _ empty (fun w _ _ => after w)
+    apply Delimited.prefixed
+    exact quoteEnd_spec (by decide) ((Offset.first pos).add 2)
+      (((h.forward (by decide)).forward (by decide)).forward (by decide)) l (k+3) false
 
 /-- An emitted token or a skipped span. -/
 def Category.emitted (kind : Category) (piece : List Char) := if kind.visible then some (String.mk piece) else none
@@ -62,7 +96,7 @@ private theorem nonempty {piece : List Char} (h : piece ≠ []) : ¬(String.mk p
   exact fun eq => Nat.ne_of_gt n (String.Pos.mk.inj eq)
 
 private theorem bare_step (h : Suffix s pos (c :: cs)) (ordinary : ¬Quote c)
-    (unprefixed : ¬(c = 'b' ∧ cs.head? = some '"')) :
+    (unprefixed : ¬(c = 'b' ∧ prefixWidth cs ≠ 0)) :
     let site := Site.atPosition line col
     let (i,w) := word s pos (lead c)
     Effect k path pos site .token c cs
@@ -99,25 +133,20 @@ theorem scanStep_effect (h : Suffix s pos (c :: cs)) (k : Continue α) :
   | visible b =>
     rw [hit] at spec
     obtain ⟨rfl,kind⟩ := spec
-    have pair := h.pair_eq (a := 'b') (b := '"') (by decide) (by decide) (by decide)
-    change (lead c == ascii 'b' && byteAt s (Offset.first pos).val == ascii '"') ↔ _ at pair
-    rw [kind]
-    by_cases prefix_ : c = 'b' ∧ cs.head? = some '"'
-    · simp only [if_pos prefix_, pair.mpr prefix_, Bool.true_or, if_true]
-      obtain ⟨rfl,end_⟩ := prefix_
-      cases cs with
-      | nil => contradiction
-      | cons mark rest =>
-        cases Option.some.inj end_
-        have got := binary_span h line col
-        cases hit : quoteEnd s (ascii '"') ((Offset.first pos).add 1) (col+2) false with
-        | none => rw [hit] at got; exact .inl ⟨got,rfl⟩
-        | some p =>
-          obtain ⟨i,k⟩ := p
-          rw [hit] at got
-          exact consumed_step i (.atPosition line k) h got
-    have no := Bool.eq_false_iff.mpr (mt pair.mp prefix_)
-    simp only [if_neg prefix_, no, Bool.false_or,Bool.false_eq_true,if_false,
+    simp only [kind,beq_iff_eq,bytePrefix_zero h,bytePrefix_eq h]
+    by_cases prefix_ : c = 'b' ∧ prefixWidth cs ≠ 0
+    · obtain ⟨rfl,mark⟩ := prefix_
+      simp only [true_and,if_pos mark,if_neg (not_not_intro mark),if_true,beq_self_eq_true,Bool.true_or]
+      have got := binary_span h line col mark
+      cases hit : quoteEnd s (ascii '"') ((Offset.first pos).add (prefixWidth cs)) (col+1+prefixWidth cs) false with
+      | none => rw [hit] at got; exact .inl ⟨got,rfl⟩
+      | some p =>
+        obtain ⟨i,k⟩ := p
+        rw [hit] at got
+        exact consumed_step i (.atPosition line k) h got
+    have zero : (if c = 'b' then prefixWidth cs else 0) = 0 := by split <;> simp_all
+    simp only [if_neg prefix_,if_pos prefix_,zero,Nat.add_zero,
+      show (Offset.first pos).add 0 = Offset.first pos from rfl,
       Quote, Bool.and_eq_true, Bool.or_eq_true,beq_iff_eq,
       lead_eq (d := '"') (by decide), lead_eq (d := '`') (by decide)]
     split
