@@ -42,6 +42,7 @@ def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
   | .step (.protocol _) .. | .step .choice .. | .step .joinStart .. => true
   | .step (.call name _ xs _) .. =>
     Analysis.Indexed.all xs fun k j => j != i || (p.findProc? name).any fun child => descriptor child k
+  | .step (.lend dst ..) .. | .step (.restore dst ..) ..
   | .step (.borrowCell dst ..) .. | .step (.borrow dst ..) .. | .step (.init dst _) .. => dst != i
   | .step op .. => Range.preservesSlot i op || preserves.additional i op
   | _ => true

@@ -31,7 +31,7 @@ private theorem expires [Measure] (h : scope p q params before s x v) (end_ : ne
     exact ⟨remaining,src,(keep k remaining).trans read,range⟩
 
 private theorem lending [Measure] (old : Every p q (scope p q params before s) (roots r) s)
-    (start : OctetLifetime.entering q before next j root) (kept : OctetLifetime.Same q before s t)
+    (start : OctetLifetime.entering (OctetLifetime.table q) before next j root) (kept : OctetLifetime.Same q before s t)
     (write : t = s.set! j (some (.byteView w))) (size : Within (OctetLifetime.physical q j w) (span p q j w))
     (at_ : Present t[i]! v) :
     Permitted (scope p q params next t) (if i = j then [.loan j] else roots r i) (span p q i v) := by
@@ -109,7 +109,7 @@ private theorem retiring [Measure] (old : Every p q (scope p q params before s) 
 theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
     (unit : ∀ j src, op = .host (.shareBytes j src) → stride p q j = 1)
     (scaled : ∀ j src n t, op = .lend j src n t → stride p q j ≤ (n.element t).layout.size)
-    (edge : OctetLifetime.transfer p q before next op y n) (ran : runOp policy s m op = .ok out) :
+    (edge : OctetLifetime.transfer p (OctetLifetime.table q) before next op y n) (ran : runOp policy s m op = .ok out) :
     Every p q (scope p q params next out.slots) (fun i => after p q r out.ok i op) out.slots := by
   intro i view here
   dsimp only

@@ -14,13 +14,13 @@ private def reason (q : CheckedProc) (live : List Nat) : Instr → String
   | _ => "unresolved descriptor, parent or live set of a temporary octet loan"
 
 private def checkBody (p : Checked) (q : CheckedProc) : Certification.Result (PLift (Body p q)) := do
-  let ids := table q
-  if entry : atSite ids 0 = [] then
+  let plan := table q
+  if entry : atSite plan 0 = [] then
     if published : Interleaving.Schedule.publishes q then
-      let sites ← Certification.indices (P := fun pc : Fin q.code.size => instruction p q ids pc q.code[pc]) fun pc => do
+      let sites ← Certification.indices (P := fun pc : Fin q.code.size => instruction p plan pc q.code[pc]) fun pc => do
         let ins := q.code[pc]
-        if ok : instruction p q ids pc ins then return ⟨ok⟩
-        throw ⟨q.decl.name,some pc,reason q (atSite ids pc) ins⟩
+        if ok : instruction p plan pc ins then return ⟨ok⟩
+        throw ⟨q.decl.name,some pc,reason q (atSite plan pc) ins⟩
       return ⟨entry,published,sites.down⟩
     throw ⟨q.decl.name,none,"native publication may rebind an incoming descriptor"⟩
   throw ⟨q.decl.name,some 0,"a loan return is reachable before its issuance"⟩

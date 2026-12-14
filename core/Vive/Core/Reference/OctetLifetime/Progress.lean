@@ -13,7 +13,7 @@ structure Progress (base : Counts) (q : CheckedProc) (prior : Slots) (after : Li
   storage : Inventory base out.mem (locals q out.slots after)
 
 private theorem lend (width : s.size = q.decl.slots.length) (held : Holds q s before) (initial : Inventory base m (locals q s before))
-    (unique : after.Nodup) (start : entering q before after i root)
+    (unique : after.Nodup) (start : entering (table q) before after i root)
     (same : Same q before s out.slots) (at_ : s[root]! = some parent) (payload : Snapshot q i parent data)
     (v : ByteView) (fresh : v.region = .stored m.regions.size) (zero : v.start = 0)
     (len : data.size = (physical q i v).length)
@@ -23,7 +23,7 @@ private theorem lend (width : s.size = q.decl.slots.length) (held : Holds q s be
   subst out
   let t := s.set! i (some (.byteView v))
   have selected : t[i]! = some (.byteView v) := by
-    simp [t,Array.set!_eq_setIfInBounds,show i < s.size by omega,CallInventory.value_eq_join]
+    simp [t,Array.set!_eq_setIfInBounds,show i < s.size by rw [width]; exact bound,CallInventory.value_eq_join]
   have loan : Lent q t i v parent data :=
     ⟨selected,by rw [src,show t[root]! = s[root]! from Ownership.set_other _ _ distinct];exact at_,payload,zero,len,⟨_,fresh⟩⟩
   change Same q before s t at same
@@ -42,9 +42,9 @@ def Recovered (q : CheckedProc) (s : Slots) (m : Memory) (i : Nat) (count : Loan
   ∃ v parent original data, Lent q s i v parent original ∧ (store m).held v.region = some data ∧
       data.size = original.size ∧ Reclaimed m out.mem v.region ∧
       (if edit then ∃ item, ElementLoan.restore count elem data parent = some item ∧
-        out.slots = s.set! (source q i) (some item) else out.slots = s)
+        out.slots = s.set! (source (table q) i) (some item) else out.slots = s)
 
-theorem recovered (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
+theorem recovered (same : source (table q) i = root) (held : Holds q s before) (unique : before.Nodup)
     (on : i ∈ before) (initial : Inventory base m (locals q s before))
     (ran : runOp policy s m (.restore root i count elem edit) = .ok out) :
     Recovered q s m i count elem edit out := by
@@ -79,7 +79,7 @@ private theorem retire (held : Holds q s before) (initial : Inventory base m (lo
 
 theorem primitive (width : s.size = q.decl.slots.length) (held : Holds q s before)
     (initial : Inventory base m (locals q s before)) (prior : before.Nodup) (next : after.Nodup)
-    (law : transfer p q before after op y n) (ran : runOp policy s m op = .ok out) :
+    (law : transfer p (table q) before after op y n) (ran : runOp policy s m op = .ok out) :
     Progress base q s after out := by
   by_cases ordinary : staticStep op
   · obtain ⟨rfl,stable⟩ := steady ordinary law

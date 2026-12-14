@@ -27,10 +27,10 @@ theorem Recovered.shared (h : Recovered q s m i extent elem false out) :
   exact ⟨slots,v,loan.descriptor,done,done.expired⟩
 
 theorem Recovered.exclusive (h : Recovered q s m i (.buffer (.scalar .octet)) .octet true out)
-    (kind : elements? q i = some (.buffer (.scalar .octet),.octet)) :
-    ∃ view cap cells data, s[i]! = some (.byteView view) ∧ s[source q i]! = some (.buffer cap cells) ∧
+    (kind : elements? (table q) i = some (.buffer (.scalar .octet),.octet)) :
+    ∃ view cap cells data, s[i]! = some (.byteView view) ∧ s[source (table q) i]! = some (.buffer cap cells) ∧
       (store m).held view.region = some data ∧ data.size = cells.size ∧
-      out.slots[source q i]! = some (.buffer cap (data.data.map Value.octet)) ∧
+      out.slots[source (table q) i]! = some (.buffer cap (data.data.map Value.octet)) ∧
       Reclaimed m out.mem view.region ∧ ¬valid out.mem view := by
   obtain ⟨v,parent,original,bytes,loan,read,len,done,item,decoded,slots⟩ := h
   obtain ⟨cap,cells,_,rfl,_⟩ := ElementLoan.buffer_restored decoded

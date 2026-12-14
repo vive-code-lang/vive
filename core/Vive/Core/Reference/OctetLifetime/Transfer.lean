@@ -6,14 +6,14 @@ open Interleaving
 open Hosted (SameSlots)
 variable {p : Checked} {q child : CheckedProc} {i j : Nat} {live : List Nat} {s args out : Slots}
 
-theorem preserve (law : stable p q live (.step op y n)) (raw : runOp policy s m op = .ok effect) :
+theorem preserve (law : stable p (table q) live (.step op y n)) (raw : runOp policy s m op = .ok effect) :
     Same q live s effect.slots :=
-  fun i member => Schedule.primitive_kept (List.all_eq_true.mp law i member) raw
+  fun i member => Schedule.primitive_kept (stable_at law member) raw
 
-theorem delegate (law : stable p q live (.step (.call name ts ids ws) y n))
-    (found : Machine.findProc p name = .ok child) (parent : i ∈ watched q live)
+theorem delegate (law : stable p (table q) live (.step (.call name ts ids ws) y n))
+    (found : Machine.findProc p name = .ok child) (parent : Watched (table q) live i)
     (passed : (i,j) ∈ ids.zipIdx) : Schedule.descriptor child j := by
-  have keep := List.all_eq_true.mp law i parent
+  have keep := stable_at law parent
   have recipient := List.all_eq_true.mp keep (i,j) passed
   have at_ := Hosted.found found
   rw [Checked.findProc?_eq] at at_
@@ -26,7 +26,7 @@ private theorem same_at (same : SameSlots q args out) (formal : Schedule.descrip
   refine ⟨bound,?_⟩
   simp only [CallInventory.value_eq_join,eq]
 
-theorem receive (law : stable p q live (.step (.call name ts ids ws) y n))
+theorem receive (law : stable p (table q) live (.step (.call name ts ids ws) y n))
     (found : Machine.findProc p name = .ok child) (preflight : prepareCall s ids ws = .ok (some (args,parents)))
     (returned : SameSlots child args out) :
     Same q live s (restoreArgs (moveArgs s ids) ids (restoreParents parents out)) := by

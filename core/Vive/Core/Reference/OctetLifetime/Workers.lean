@@ -10,23 +10,23 @@ variable {p : Checked} {q : CheckedProc} {a : Activation} {site : Parallel.Site}
 variable {live : List Nat} {s xs ys : Slots} {post : Slots → Prop}
 
 theorem Body.launch (ok : Body p q) (known : Parallel.site q pc = .ok site) :
-    arm p q (active q pc) site.left ∧ arm p q (active q pc) site.right ∧
+    arm p (table q) (active q pc) site.left ∧ arm p (table q) (active q pc) site.right ∧
     ∀ l r, active q (site.continuation l r) = active q pc := by
   have file := ok.route (ParallelReturn.site_calls q pc site known).2.1
-  simp only [dispatch,known,Except.toOption,Option.any_some,worker,Bool.and_eq_true,decide_eq_true_eq] at file
+  simp only [dispatch,show (table q).proc = q from rfl,known,Except.toOption,Option.any_some,worker,Bool.and_eq_true,decide_eq_true_eq] at file
   exact ⟨file.1.1,file.1.2,file.2⟩
 
 theorem Same.chain (first : Same q live s xs) (second : Same q live xs ys) : Same q live s ys :=
   fun i held => (second i held).trans (first i held)
 
-private theorem received {c : Parallel.Arm} (law : arm p q live c) (found : Machine.findProc p c.name = .ok child)
+private theorem received {c : Parallel.Arm} (law : arm p (table q) live c) (found : Machine.findProc p c.name = .ok child)
     (post : SameSlots child (gather s c) xs) : Same q live s (restoreArgs (moveArgs s c.slots) c.slots xs) := by
   have prepared : prepareCall s c.slots [] = .ok (some (gather s c,[])) := prepare_empty s c.slots
   have same := receive (name := c.name) (ts := []) (ids := c.slots) (ws := []) (y := 0) (n := 0)
     (parents := []) (out := xs) law found prepared post
   simpa only [restoreParents,List.foldl_nil] using same
 
-theorem joint (ll : arm p q live site.left) (lr : arm p q live site.right)
+theorem joint (ll : arm p (table q) live site.left) (lr : arm p (table q) live site.right)
     (lf : Machine.findProc p site.left.name = .ok left) (rf : Machine.findProc p site.right.name = .ok right)
     (lp : SameSlots left (gather s site.left) xs) (rp : SameSlots right (gather s site.right) ys) :
     Same q live s (restoreArgs (restoreArgs (moveArgs s (site.left.slots ++ site.right.slots)) site.left.slots xs) site.right.slots ys) := by

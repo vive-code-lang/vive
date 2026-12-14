@@ -23,10 +23,10 @@ private theorem Signal.unchanged (sig : Signal q.decl op s tag t)
   | actual seen => exact Schedule.scheduled_kept old seen
 
 private theorem Signal.preserves (sig : Signal q.decl op s tag t)
-    (old : OctetLifetime.stable p q live (.step op y n)) : OctetLifetime.Same q live s t := by
+    (old : OctetLifetime.stable p (OctetLifetime.table q) live (.step op y n)) : OctetLifetime.Same q live s t := by
   intro j member
   apply sig.unchanged (p := p) (y := y) (n := n)
-  have ok := List.all_eq_true.mp old _ member
+  have ok := OctetLifetime.stable_at old member
   cases sig <;> rename_i proof <;> cases proof <;> exact ok
 
 variable [Measure]

@@ -60,6 +60,7 @@ theorem primitive_kept (held : preserves p d i (.step op y n) = true)
       · rfl
       · simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
   case bank | protocol | choice | joinStart | call => cases ran <;> rfl
+  case lend | restore => exact Range.preservesSlot_sound ran (by simpa [Range.preservesSlot,Range.writtenSlots,preserves,ne_comm] using held)
   all_goals exact ordinary ran held
 
 theorem scheduled_kept (held : preserves p d i (.step op y n))

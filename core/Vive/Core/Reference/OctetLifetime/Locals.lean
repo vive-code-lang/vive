@@ -10,7 +10,7 @@ open Interleaving.Hosted (SameSlots)
 variable {q : CheckedProc} {s t : Slots} {live : List Nat} {i : Nat} {v : ByteView}
 
 def elementWidth (q : CheckedProc) (i : Nat) :=
-  (elements? q i).elim 1 (fun a => (a.1.element a.2).layout.size)
+  (elements? (table q) i).elim 1 (fun a => (a.1.element a.2).layout.size)
 
 /-- Count a temporary in bytes even when its descriptor counts elements. -/
 def physical (q : CheckedProc) (i : Nat) (v : ByteView) : ByteView :=
@@ -46,26 +46,26 @@ theorem apart (unique : live.Nodup) (member : i ∈ live) :
       rw [List.filter_cons,if_pos (bne_iff_ne.mpr eq),locals,locals,ih distinct found]
       funext r n; unfold add; omega
 
-def Same (q : CheckedProc) (live : List Nat) (s t : Slots) := ∀ i ∈ watched q live, t[i]? = s[i]?
+def Same (q : CheckedProc) (live : List Nat) (s t : Slots) := ∀ i, Watched (table q) live i → t[i]? = s[i]?
 
-theorem Same.all (h : Same q live s t) (i : Nat) (on : i ∈ watched q live) : t[i]! = s[i]! := by
+theorem Same.all (h : Same q live s t) (i : Nat) (on : Watched (table q) live i) : t[i]! = s[i]! := by
   simp only [CallInventory.value_eq_join,h i on]
 
 theorem Same.slot (h : Same q live s t) (i : Nat) (on : i ∈ live) : t[i]! = s[i]! :=
-  h.all i (by simp [watched,on])
+  h.all i (.inr (.inl on))
 
-theorem Same.parent (h : Same q live s t) (i : Nat) (on : i ∈ live) : t[source q i]! = s[source q i]! :=
-  h.all _ (by simp only [watched,List.mem_append,List.mem_map]; exact .inr ⟨i,on,rfl⟩)
+theorem Same.parent (h : Same q live s t) (i : Nat) (on : i ∈ live) : t[source (table q) i]! = s[source (table q) i]! :=
+  h.all _ (.inr (.inr ⟨i,on,rfl⟩))
 
 theorem Same.input (h : Same q live s t) : SameSlots q s t := by
   intro i seen
-  exact h i (List.mem_append_left _ (List.mem_append_left _ (Analysis.Indexed.mem_matching.mpr seen)))
+  exact h i (.inl (Analysis.Indexed.mem_matching.mpr seen))
 
 theorem Same.locals (h : Same q live s t) : locals q t live = OctetLifetime.locals q s live :=
   locals_eq h.slot
 
 def Snapshot (q : CheckedProc) (i : Nat) (parent : Value) (original : ByteArray) : Prop :=
-  match elements? q i with
+  match elements? (table q) i with
     | none => False
     | some (extent,t) => ∃ n items, ElementLoan.payload extent parent = .ok (n,items) ∧
       let shape := ObjectShape.array n (extent.element t)
@@ -76,7 +76,7 @@ def Snapshot (q : CheckedProc) (i : Nat) (parent : Value) (original : ByteArray)
     receive permitted writes until the lender takes it back. -/
 structure Lent (q : CheckedProc) (s : Slots) (i : Nat) (view : ByteView) (parent : Value) (original : ByteArray) : Prop where
   descriptor : s[i]! = some (.byteView view)
-  source : s[OctetLifetime.source q i]! = some parent
+  source : s[OctetLifetime.source (table q) i]! = some parent
   snapshot : Snapshot q i parent original
   start : view.start = 0
   length : original.size = (physical q i view).length
@@ -107,7 +107,7 @@ theorem Backed.valid (backed : Backed m v) (origin : v.start = 0) : Interleaving
 
 theorem width_positive (q : CheckedProc) (i : Nat) : 0 < elementWidth q i := by
   unfold elementWidth
-  cases found : elements? q i with
+  cases found : elements? (table q) i with
   | none => exact Nat.zero_lt_one
   | some a =>
     unfold elements? at found

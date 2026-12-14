@@ -71,7 +71,7 @@ theorem Session.response (here : Session p post base f ks m) (site : f.proc.code
 theorem Session.retiring (here : Session p post base f ks m)
     (site : f.proc.code[f.pc]? = some (.step (.restore src i count elem edit) y n))
     (ran : runOp policy f.slots m (.restore src i count elem edit) = .ok out) :
-    elements? f.proc i = some (count,elem) ∧ Recovered f.proc f.slots m i count elem edit out := by
+    elements? (table f.proc) i = some (count,elem) ∧ Recovered f.proc f.slots m i count elem edit out := by
   obtain ⟨_,state,inv⟩ := here
   have law := (Bool.and_eq_true_iff.mp (state.1.body.edge site out.ok)).1
   obtain ⟨kind,source,_,member,_⟩ := of_decide_eq_true law

@@ -52,10 +52,10 @@ private theorem staticRefusal (h : Provider.canRefuse op) : staticStep op := by
 
 private theorem noChange (h : Provider.Observed d op s ok slots) : staticStep op := by cases h <;> rfl
 
-private theorem keepsScheduled (same : stable p q live (.step op y n))
+private theorem keepsScheduled (same : stable p (table q) live (.step op y n))
     (update : Provider.Observed q.decl op s ok out) : Same q live s out := by
   intro i member
-  have yes := List.all_eq_true.mp same i member
+  have yes := stable_at same member
   apply Schedule.scheduled_kept (p := p) (y := y) (n := n) _ update
   cases update <;> exact yes
 
