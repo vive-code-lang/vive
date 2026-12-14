@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.tasks (IndependentTask, TaskResult, task_group)
+import std.tasks (IndependentTask, task_group)
 import std.sync (cancel_new, cancel_release)
 places: word
 
@@ -15,26 +15,17 @@ impl IndependentTask<word, word> for Job
   run = compute
 
 pub fn group(n, workers, rounds) -> checksum !{spawn}
-  let jobs:buffer<Job>
-  let results:slots<TaskResult<word,word>>, result:TaskResult<word,word>
-  invoke cancel_new(token)?
+  token := cancel_new()?
   on fail invoke cancel_release(token) either
-  buffer.init jobs n ?
-  on fail drop(jobs)
-  for i in 0..n
-    item := Job(i +% 1, rounds)
-    if try buffer.put(jobs,item) continue
-    drop(item)
-    guard false
-  invoke task_group<Job,word,word>(token, jobs, workers, results)?
-  on fail drop(results)
+  using on fail jobs := buffer.init<Job>(n)?
+  for i in ..n
+    buffer.put(jobs, Job(i +% 1, rounds))?
+  using on fail results := task_group<Job,word,word>(edit token, edit jobs, workers)?
   sum := 0
-  for i in 0..n
-    slots.take results i result ?
-    match result
+  for i in ..n
+    match slots.take(results, i)?
       Finished(value) => sum +%= value *% (i +% 1)
       Failed(_) => guard false
-  drop(results)
-  drop(jobs)
+  drop results, jobs
   invoke cancel_release(token) either
   return sum
