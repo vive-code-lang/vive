@@ -1226,6 +1226,8 @@ def rewrite(files, sdk=()):
     forwarded = defaultdict(set)
     braces, headers = {}, []
     for src in files.values():
+        for _, part in storage_parts(src, labels=True):
+            src.member_labels.update(t.start for t in part)
         # A joined operand captures one place, even when its parts also name locals.
         storage = {t.start: name.partition(".")[0] if not i else ""
                    for name, part in storage_parts(src) for i, t in enumerate(part)}

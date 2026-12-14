@@ -1,0 +1,20 @@
+record Cost tag:word derive copy forget
+record Item cost:Cost derive copy forget
+fragment Read dst row
+  read.place(dst, row, cost, tag)
+  add(dst, dst, tag)
+
+fn plain():word
+  tag := 1
+  item := Item(Cost(21))
+  let value:word
+  expand Read value item
+  return value
+
+pub fn main():word
+  cost := 7
+  tag := 3
+  item := Item(Cost(20))
+  let value:word
+  expand Read value item
+  return value + plain()? + cost

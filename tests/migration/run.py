@@ -27,6 +27,7 @@ OUTCOMES = {
     "call_order": 11,
     "scalar_places": 10724,
     "storage_inputs": 35,
+    "storage_selectors": 52,
     "case_calls": 2353,
     "checked_slots": 3,
     "generated_workers": 9,

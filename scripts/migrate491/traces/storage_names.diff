@@ -1,18 +1,22 @@
 --- a/core/Vive/Surface/Frame/Operations.lean
 +++ b/core/Vive/Surface/Frame/Operations.lean
-@@ -275,3 +275,14 @@
+@@ -275,3 +275,18 @@
          dbg_trace ("VIVE491 " ++ event.compress)
 -  let raw ← primitiveOperands start op (← arguments)
 +  let s ← get
-+  let argument : Parse String := do
++  let args ← syntaxP (parseOperands (fun key => {start with text := key}) do
 +    let here ← Surface.peek
-+    let key ← s.operand [",",")"]
-+    let root := key.takeWhile (· != '.')
-+    if (key.contains '-' || root == "true" || root == "false") && Source.StorageOp.isVerb op &&
-+        (op != "bool-set" || (← Surface.peek).text == ",") &&
-+        (s.cursor.hasPlace key || s.cursor.hasPlace root) then
-+      let site := Lean.Json.mkObj [("argument", Lean.toJson (cursor.path,here.line,here.column))]
-+      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "storage_places",site,.str key]).compress)
-+    return key
-+  let raw ← primitiveOperands start op (← syntaxP (parseOperands id argument))
++    return {here with text := ← s.operand [",",")"]})
++  if Source.StorageOp.isVerb op then
++    let member := args.length == 3 && (op == "bytes.read" || op == "bytes.write")
++    for t in args, i in [1:args.length+1] do
++      let key := t.text
++      let root := key.takeWhile (· != '.')
++      let selector := Source.selector op (if member then i+1 else i)
++      if (selector || key.contains '-' || root == "true" || root == "false") &&
++          (s.cursor.hasPlace key || s.cursor.hasPlace root) then
++        let label := if selector then "storage_labels" else "storage_places"
++        let site := Lean.Json.mkObj [("argument", Lean.toJson (cursor.path,t.line,t.column))]
++        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str label,site,.str key]).compress)
++  let raw ← primitiveOperands start op (args.map Token.text)
    let hasScope := !(← get).calls.localTargets.isEmpty || (← get).logical.any (!·.qualifier.isEmpty)

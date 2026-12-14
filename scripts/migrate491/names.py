@@ -94,10 +94,10 @@ def _selected_index(src, offset):
     return False
 
 
-def storage_parts(src):
-    """Recover bound names that the draft joined across a primitive operand."""
+def storage_parts(src, labels=False):
+    """Find the tokens for a literal selector or bound place in a draft operand."""
     tokens = src.tokens
-    for offset, key in sorted(set(src.trace("storage_places"))):
+    for offset, key in sorted(set(src.trace("storage_labels" if labels else "storage_places"))):
         i = bisect_left(tokens, offset, key=lambda t: t.start)
         if tokens[i].text == f"`{key}`":
             yield key, tokens[i:i + 1]
@@ -109,9 +109,10 @@ def storage_parts(src):
                 word += tokens[i].text.strip("`")
                 i += 1
             if word != name:
-                src.review(offset, f"quote the generated storage place {key} with backticks")
+                if not labels:
+                    src.review(offset, f"quote the generated storage place {key} with backticks")
                 break
-            if "-" in name or name in QUOTED:
+            if labels or "-" in name or name in QUOTED:
                 yield name, tokens[first:i]
             i += 1  # member separator
 
