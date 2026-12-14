@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordVector.Model
-import Vive.Core.Reference.Library.Adapter.Cases
-import Vive.Core.Reference.Library.Adapter.Structure
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 
 /-! Construct the public owner result from one allocation decision. A
     zero-capacity request succeeds without an allocation attempt. -/
@@ -10,11 +9,9 @@ namespace Vive.Core.Reference.Library.WordVector
 namespace Capacity
 open Adapter
 
-def packed : Option Buffer → Value
-  | none => .record [.word 1,.word 0]
-  | some v => .record [.word 0,v.owner]
-
 namespace Init
+open Collection.Dense.Edit
+
 structure Request where
   cap : UInt64
   policy : RunPolicy
@@ -23,10 +20,10 @@ structure Request where
 def Request.acquired (r : Request) := Reference.request r.policy r.mem r.cap.toNat
 def Request.ok (r : Request) := r.acquired.1
 def Request.fresh (r : Request) := Buffer.empty r.cap.toNat
-def Request.made (r : Request) := if r.ok then some r.fresh else none
-def Request.args (r : Request) := #[word r.cap,none]
-def Request.output (r : Request) := #[word r.cap,some (packed r.made)]
-def Request.spec (r : Request) : Call := ⟨r.args,r.mem,r.policy,0,true,r.output,r.acquired.2⟩
+def Request.spec (format : Format) (r : Request) : Call :=
+  let args := #[word r.cap]
+  ⟨replyArgs format args none,r.mem,r.policy,0,true,
+    reply format args r.ok r.fresh.owner,r.acquired.2⟩
 
 theorem Request.valid (r : Request) : r.fresh.Valid := Buffer.Valid.empty r.cap.toNat_lt
 theorem Request.zero (r : Request) (z : r.cap = 0) : r.acquired = (true,r.mem) := by
@@ -38,8 +35,9 @@ def signature (proc : CheckedProc) :=
   | _ => false
 
 structure Certificate (p : Checked) (proc : CheckedProc) where
+  format : Format
   shape : signature proc
-  worker : Implementation Request.spec p proc
+  worker : Implementation (Request.spec format) p proc
 
 private abbrev Input := Sample Request.ok
 private abbrev Frame := Structured Unit Unit
@@ -67,25 +65,24 @@ private def reader (p : Checked) (s : Bool) : Reader (env (s := s)) p where
         some ⟨s,if s then f.set! dst (.object (.atom ())) else f,1,fun x => allocate x f h⟩ else none
     | raw,m => structured? values raw f m
 
-private def pattern (s : Bool) : Pattern Unit (Payload Unit Unit) where
-  args := #[.word (.ref ()),.vacant]
-  ok := true
-  out :=
-    let p := if s then Payload.tuple [.word (.lit 0),.atom ()] else .tuple [.word (.lit 1),.word (.lit 0)]
-    #[.word (.ref ()),p.symbol]
-  final := 1
-
-def cases_ (p : Checked) : Cases Request.spec Bool Unit (Payload Unit Unit) p where
+def cases_ (format : Format) (p : Checked) : Cases (Request.spec format) Bool Unit (Payload Unit Unit) p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify := Request.ok
   world _ := env
-  pattern := pattern
-  meaning s x := by unfold Request.spec Request.output Request.made; rw [x.property]; cases s <;> rfl
+  pattern s :=
+    let args : Frame := #[.word (.ref ())]
+    ⟨replyArgs format args .vacant,true,response format args s (.atom ()),1⟩
+  meaning s x := by
+    simp only [Pattern.eval,env,argsEval,replyEval,Request.spec,x.property]
+    rfl
   reader := reader p
 
 def certify? (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) :=
-  if h : signature proc then ((cases_ p).certify? proc).map (Certificate.mk h) else none
+  if h : signature proc then
+    Format.sums.findSome? fun format =>
+      ((cases_ format p).certify? proc).map (Certificate.mk format h)
+  else none
 end Init
 
 end Capacity

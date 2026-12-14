@@ -53,6 +53,9 @@ private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
       return linearBound "S-LIBRARY-027" ("vector." ++ q.name) spec d.worker.cost "earlier word"
   none
 
+private def refusal (k : Collection.Dense.Edit.Format) :=
+  if k == .optional then "tag 0 without a payload" else "Err(0)"
+
 private def vectorEditClaim (item : String) : WordVector.Edit.Operation → String × String
   | .pop => ("S-LIBRARY-023",s!"Removes and returns the final {item}, or refuses when the live prefix is empty")
   | .replace => ("S-LIBRARY-031","Returns the displaced word and changes exactly the selected slot")
@@ -68,7 +71,7 @@ private def vectorEdit (words : Bool) (p : Checked) (proc : CheckedProc) : Optio
           [if words then "Subtracts the backing capacity from held memory and preserves all other memory"
            else "Accounts for disposal of the backing and every live resident"]
         else ["Retains a valid owner with the same capacity, any scalar arguments and the entire memory",
-              "Refusal returns Err(0) with the exact original owner"]
+              s!"Refusal returns {refusal d.form.format} with the exact original owner"]
       let spec := proved ["Vive.Core.Reference.Library.WordVector.Edit.Certificate.edits",
         "Vive.Core.Reference.Library.WordVector.Edit.Operation.updated"] (meaning :: extra) (vectorInputs words)
       return linearBound rule ("vector." ++ q.name) spec d.worker.cost s!"live {elementName words}"
@@ -96,7 +99,7 @@ private def vectorInit (p : Checked) (proc : CheckedProc) : Option Value := do
   let spec := proved [executionTheorem,
     "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.valid",
     "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.zero"]
-    ["Returns an empty vector with the requested capacity on success, Err(0) on allocator refusal, and the exact allocation history",
+    [s!"Returns an empty vector with the requested capacity on success, {refusal c.format} on allocator refusal, and the exact allocation history",
      "Zero capacity succeeds without an allocation attempt. The caller retains the requested capacity word"]
     ["One word capacity and a fresh result slot"]
   return operation "S-LIBRARY-023" "vector.init" (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
@@ -113,26 +116,28 @@ private def vectorInsert (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Insert.Operation.all do
     if let some d := WordVector.Insert.certify? p proc q then
       let (rule,meaning) := vectorInsertClaim q
-      let reply := if d.form.transfer then
-          "Consumes the offer. Tag 0 carries zero on success. Tag 1 carries the original resident on refusal"
-        else "Retains the offered item and returns (0, 0) on success or (1, 0) on refusal"
+      let reply := if d.form.format == .pair then
+          "Retains the offered item and returns (0, 0) on success or (1, 0) on refusal"
+        else
+          let success := if d.form.format == .optional then "has no payload" else "carries zero"
+          s!"Consumes the offer. Tag 0 {success} on success. Tag 1 carries the original resident on refusal"
       let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Insert.Operation.added",
         "Vive.Core.Reference.Library.WordVector.Insert.Operation.refused"]
         [meaning,reply,"Preserves any index and returns the exact final owner and allocation state"]
-        (vectorInputs d.form.words)
-      return linearBound rule ("vector." ++ q.name) spec d.worker.cost s!"shifted {elementName d.form.words}"
+        (vectorInputs d.form.scalar)
+      return linearBound rule ("vector." ++ q.name) spec d.worker.cost s!"shifted {elementName d.form.scalar}"
   none
 
-private def vectorEraseClaim (item : String) : WordVector.Erase.Operation → String × String
-  | .remove => ("S-LIBRARY-028",s!"Returns the indexed {item} and shifts the suffix left in order. An invalid index returns Err(0) with the original owner")
+private def vectorEraseClaim (item missing : String) : WordVector.Erase.Operation → String × String
+  | .remove => ("S-LIBRARY-028",s!"Returns the indexed {item} and shifts the suffix left in order. An invalid index returns {missing} with the original owner")
   | .truncate => ("S-LIBRARY-039","Keeps the prefix up to the requested length and retains the backing capacity")
   | .clear => ("S-LIBRARY-039",s!"Disposes every {item} and retains the backing capacity")
 
 private def vectorErase (words : Bool) (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Erase.Operation.all do
     if let some d := WordVector.Erase.certify? p proc q then
-      let (rule,meaning) := vectorEraseClaim (elementName words) q
+      let (rule,meaning) := vectorEraseClaim (elementName words) (refusal d.form.format) q
       let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Erase.Operation.retained"]
         [meaning,"Returns the exact final owner and allocator state, preserving all scalar arguments"] (vectorInputs words)
@@ -147,9 +152,10 @@ private def vectorTransfer (words : Bool) (p : Checked) (proc : CheckedProc) : O
   for q in WordVector.Transfer.Operation.all do
     if let some d := WordVector.Transfer.certify? p proc q then
       let (rule,meaning) := vectorTransferClaim (elementName words) q
+      let reply := if d.format == .optional then ". Tag 1 carries the new owner, tag 0 has no payload" else ""
       let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Transfer.Request.sourceValid"]
-        [meaning,"Returns the exact final owners and allocator state, preserving all scalar arguments"]
+        [meaning ++ reply,"Returns the exact final owners and allocator state, preserving all scalar arguments"]
         (if q = .append then
            [s!"Two distinct owned {description words}s, each with length ≤ capacity < 2^64, and fresh outputs"]
          else vectorInputs words)

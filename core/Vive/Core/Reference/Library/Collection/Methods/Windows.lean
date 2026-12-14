@@ -42,12 +42,14 @@ def copyAt (s : Source) (dense : Laws.dense s) (words : Bool) :=
   let c := Sequence.copyAt s
   indexed s words c "copyAt" "Copies the indexed item" unchanged c.spec
     (fun _ => rfl) (Indexed.access s dense _)
-def tagged (s : Source) (dense : Laws.dense s) (words boxed : Bool) :=
+def tagged (s : Source) (dense : Laws.dense s) (words : Bool) (format : Dense.Edit.Format) :=
   rule "Vive.Core.Reference.Library.Collection.Indexed.tagged" (source s words)
-    "Returns tag 0 with a copy of the indexed resident"
-    "Returns tag 1 with zero for an out-of-range index" unchanged "constant"
-    (Indexed.tagged (s:=s) (words:=words) boxed)
-    (fun p q => (Indexed.replies s dense words boxed p).certify? q)
+    (if format == .optional then "Returns tag 1 with a copy of the indexed resident"
+      else "Returns tag 0 with a copy of the indexed resident")
+    (if format == .optional then "Returns tag 0 without a payload for an out-of-range index"
+      else "Returns tag 1 with zero for an out-of-range index") unchanged "constant"
+    (Indexed.tagged (s:=s) (words:=words) format)
+    (fun p q => (Indexed.replies s dense words format p).certify? q)
 def displaced (fresh : Bool) (item : Term) :=
   indexed buffer false (Sequence.exchange item fresh) "displaced"
     (if fresh then "Copies in the item and returns the displaced resident in a fresh result"

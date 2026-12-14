@@ -25,9 +25,9 @@ abbrev Request : Operation → Type
 
 namespace Request
 
-def spec : {q : Operation} → Request q → Call
+def spec (format : Edit.Format) : {q : Operation} → Request q → Call
   | .append => Collection.Dense.Append.tagged
-  | .splitOff => Collection.Dense.Split.tagged
+  | .splitOff => Collection.Dense.Split.tagged format
 
 def owner : {q : Operation} → Request q → Collection.Dense.Buffer
   | .append,r => r.src | .splitOff,r => r.src
@@ -97,14 +97,16 @@ theorem split_end (r : Split.Request) (stop : r.index.toNat = r.src.len) :
 end Request
 
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
+  format : Edit.Format
   shape : q.signature proc
-  worker : Implementation (Request.spec (q := q)) p proc
+  worker : Implementation (Request.spec format (q := q)) p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
   if h : q.signature proc then
     match q with
-    | .append => (Collection.Dense.Append.tagged? p proc).map (Certificate.mk h)
-    | .splitOff => (Collection.Dense.Split.tagged? p proc).map (Certificate.mk h)
+    | .append => (Collection.Dense.Append.tagged? p proc).map (Certificate.mk .pair h)
+    | .splitOff => Edit.Format.sums.findSome? fun format =>
+        (Collection.Dense.Split.tagged? format p proc).map (Certificate.mk format h)
   else none
 
 end Vive.Core.Reference.Library.WordVector.Transfer

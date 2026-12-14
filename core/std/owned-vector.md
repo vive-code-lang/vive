@@ -495,6 +495,16 @@ the same replies and refuses a full vector without allocating. In `offer_pair`,
 `val x` keeps the original pair and supplies a copy. The caller returns
 `(0, 0)` on success and `(1, 0)` on refusal.
 
+A lookup, removal, initialization or split can return [`Option<T>`](option.vive).
+In `choose_owner` a successful removal moves the owner into `Some`.
+In `choose_pair` the result holds a copy from a shared slice. The
+caller proof checks that tag 1 carries the item. An invalid index
+returns `None` (tag 0 alone) with the original input unchanged.
+At the end of the vector, `choose_tail` returns `Some` with an empty
+suffix. A cut beyond the end returns `None` before allocation.
+In `rejected`, `Some` carries the owner the vector could not accept.
+`None` means the vector owns it.
+
 For length at most capacity, both below $2^{64}$, the
 [reserved insertion model](../Vive/Core/Reference/Library/Collection/Dense/Insert/Model.lean)
 specifies the exact resulting sequence and tracks the offered item on both

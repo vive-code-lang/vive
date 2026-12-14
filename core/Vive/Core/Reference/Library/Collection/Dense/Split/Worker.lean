@@ -1,17 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Dense.Split.Model
 import Vive.Core.Reference.Library.Collection.Dense.Transfer
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 
 /-! The same preflight, exact allocation and transfer justify either
     two owners on success or an owner in the returned sum. -/
 namespace Vive.Core.Reference.Library.Collection.Dense.Split
 open Adapter Preflight Transfer
 
-def tagged (r : Request) : Call :=
+def tagged (format : Edit.Format) (r : Request) : Call :=
   let head := if r.ok then r.front else r.src
-  let answer := if r.ok then [.word 0,box r.back] else [.word 1,.word 0]
-  ⟨#[owned r.src,word r.index,none],r.mem,r.policy,r.units,true,
-    #[owned head,word r.index,some (.record answer)],r.after⟩
+  ⟨Edit.replyArgs format #[owned r.src,word r.index] none,r.mem,r.policy,r.units,true,
+    Edit.reply format #[owned head,word r.index] r.ok (box r.back),r.after⟩
 
 private def plan (r : Request) : Plan := ⟨r.src,r.fresh,r.fresh,r.index,r.policy,r.mem,r.acquire.2⟩
 private def label (r : Request) := Label.mk (position r.index.toNat r.src.len) r.ok
@@ -78,18 +78,19 @@ def paths [DecidableEq Instr] (p : Checked) : Cases spec Label Mark (Payload Mar
       change x.val.inside ∧ x.val.fresh.len+x.val.tail.length ≤ x.val.fresh.cap
       exact ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp yes).1,by simp [Request.fresh,Capacity.State.len]⟩)
 
-private def packed (b : Label) : Pattern Mark (Payload Mark Role) :=
-  let ok := active b
-  let reply := if ok then [.word (.lit 0),.atom .joined] else [.word (.lit 1),.word (.lit 0)]
-  ⟨args,true,#[if ok then obj .head else obj .src,reg .cut,.object (Payload.tuple reply)],memory b⟩
-
-def tagged? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation tagged p q) :=
-  let out : Cases tagged Label Mark (Payload Mark Role) p := {paths p with
-    pattern := packed
+def tagged? [DecidableEq Instr] (format : Edit.Format) (p : Checked) (q : CheckedProc) :
+    Option (Implementation (tagged format) p q) :=
+  let out : Cases (tagged format) Label Mark (Payload Mark Role) p := {paths p with
+    pattern b :=
+      let ok := active b
+      let start := #[obj .src,reg .cut]
+      let finish := #[if ok then obj .head else obj .src,reg .cut]
+      ⟨Edit.replyArgs format start .vacant,true,Edit.response format finish ok (.atom .joined),memory b⟩
     meaning b x := by
       rcases x with ⟨r,rfl⟩
-      change (packed (label r)).eval (plan r).env = tagged r
-      simp only [packed,Pattern.eval,tagged,(valid r).1,(valid r).2]
+      change Pattern.eval _ (plan r).env = tagged format r
+      simp only [Pattern.eval,tagged,show (paths p).classify r=label r from rfl,(valid r).1,(valid r).2]
+      simp only [Plan.env,Edit.argsEval,Edit.replyEval]
       cases r.ok <;> rfl }
   out.certify? q
 

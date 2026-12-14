@@ -54,13 +54,13 @@ def indexedRead? (p : Checked) (proc : CheckedProc) : Option JsonOutput.Value :=
   let (family,t,s) ← shared src
   let claim (op : String) (rule : Adapter.Raw.Contract) :=
     (method? p proc rule).map (operation "S-LIBRARY-026" (family ++ op))
-  let tagged (boxed : Bool) := claim "get" (Collection.Methods.Windows.tagged s.val s.property (t == .word) boxed)
+  let tagged (format : Collection.Dense.Edit.Format) := claim "get" (Collection.Methods.Windows.tagged s.val s.property (t == .word) format)
   match results with
   | [(dst,false)] =>
     if dst == .ref t then claim "get" (Collection.Methods.Windows.get s.val s.property)
     else if dst == t then claim "copy_at" (Collection.Methods.Windows.copyAt s.val s.property (t == .word))
-    else if let .named .. := dst then tagged true else none
-  | [(.word,false),(.word,false)] => if t == .word then tagged false else none
+    else if let .named .. := dst then Collection.Dense.Edit.Format.sums.findSome? tagged else none
+  | [(.word,false),(.word,false)] => if t == .word then tagged .pair else none
   | _ => none
 
 end Vive.Compiler.Coverage.Libraries

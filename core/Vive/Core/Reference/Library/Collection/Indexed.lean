@@ -85,21 +85,21 @@ open Dense.Edit (replyArgs reply response argsEval replyEval)
 
 private def input (s : Source) := fill [Sequence.root s,bits pos]
 
-/-- A caller can return the copied item with tag zero, or tag one with
-    zero on a miss. Its receiver, index and memory survive either reply. -/
-def tagged (boxed : Bool) (x : Request s words) : Adapter.Call :=
+/-- A caller can return the indexed copy in an Option or Result.
+    Its receiver, index and memory survive either reply. -/
+def tagged (format : Dense.Edit.Format) (x : Request s words) : Adapter.Call :=
   let r := x.val
   let args := interpret r (input s)
   let v := s.get r (index r pos)
-  ⟨replyArgs boxed args none,r.mem,r.policy,0,true,reply boxed args v.isSome (v.getD default),r.mem⟩
+  ⟨replyArgs format args none,r.mem,r.policy,0,true,reply format args v.isSome (v.getD default),r.mem⟩
 
-def replies (s : Source) (dense : Laws.dense s) (words boxed : Bool) (p : Checked) :
-    Adapter.Cases (tagged (s:=s) (words:=words) boxed) (Branch (Sequence.copyAt s)) Scalar Term p :=
+def replies (s : Source) (dense : Laws.dense s) (words : Bool) (format : Dense.Edit.Format) (p : Checked) :
+    Adapter.Cases (tagged (s:=s) (words:=words) format) (Branch (Sequence.copyAt s)) Scalar Term p :=
   let c := Sequence.copyAt s
   let direct := paths c s words c.spec (fun _ => rfl) (access s dense _) p
   let args := frame (input s)
   { direct with
-    pattern b := ⟨replyArgs boxed args .vacant,true,response boxed args b.out.ok (element s pos),0⟩
+    pattern b := ⟨replyArgs format args .vacant,true,response format args b.out.ok (element s pos),0⟩
     meaning b x := by
       have ok : b.out.ok = (s.get x.val.val (index x.val.val pos)).isSome := by
         have ans := congrArg Adapter.Call.ok (direct.meaning b x)

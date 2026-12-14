@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.vector as v
+import std.option (Option)
 import std.vector_splice as s
 
 places xs:v.Vector<owner> drain:v.Drain<owner> splice:s.VectorSplice<owner>
@@ -119,6 +120,19 @@ pub fn take_owner(edit xs, at:word) -> result:Pick<owner>
   if try invoke v.remove(xs,at,old) return Item(move old)
   return Missing(0)
 
+pub fn choose_owner(edit xs, at:word) -> result:Option<owner>
+  if try invoke v.remove(xs,at,old) return Some(move old)
+  return None()
+
+pub fn choose_tail(edit xs, at:word) -> result:Option<v.Vector<owner>>
+  if at > xs.len return None()
+  if try invoke v.split_off(xs,at,tail) return Some(move tail)
+  return None()
+
+pub fn choose_pair(xs:Pair[], i:word) -> result:Option<Pair>
+  if i >= xs.len return None()
+  return Some(xs[i])
+
 pub fn take_tag(edit rows:v.Vector<word>, at:word) -> rc value:word
   if at >= rows.len return 1,0
   if try invoke v.remove(rows,at,old) return 0,old
@@ -155,6 +169,9 @@ pub fn try_owner(edit xs, take x:owner) -> result:Offer
   if xs.len == xs.capacity return Rejected(move x)
   if try v.push_reserved(edit xs,move x) return Stored(0)
   return Rejected(move x)
+pub fn rejected(edit xs, take x:owner) -> result:Option<owner>
+  if try v.push(edit xs,move x) return None()
+  return Some(move x)
 pub fn wrong_status(edit xs, take x:owner) -> result:Offer
   if try v.push(edit xs,move x) return Stored(1)
   return Rejected(move x)

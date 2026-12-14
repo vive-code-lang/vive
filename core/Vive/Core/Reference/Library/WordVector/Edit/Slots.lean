@@ -47,7 +47,7 @@ def pattern (q : Operation) (k : Output) (ok : Bool) : Pattern Mark Cell :=
   | .direct _ =>
     ⟨q.withResult src .vacant,ok,q.withResult out (if ok then item.symbol else .vacant),m⟩
   | .tagged form =>
-    ⟨replyArgs form.boxed src .vacant,true,response form.boxed out ok item,m⟩
+    ⟨replyArgs form.format src .vacant,true,response form.format out ok item,m⟩
 
 theorem meaning (q : Operation) (k : Output) (ok : Bool) (x : Input q k ok) :
     (pattern q k ok).eval (env x) = q.spec k x.val := by

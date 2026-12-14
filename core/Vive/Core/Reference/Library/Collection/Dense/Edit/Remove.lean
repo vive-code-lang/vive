@@ -20,8 +20,8 @@ def selected (x : Pick w) := x.toRequest.remove
 def extracted (form : ReplyKind) (x : Pick form.scalar) : Call :=
   let r := x.toRequest
   let items := if r.i < r.n then r.survivors else r.items
-  ⟨replyArgs form.boxed #[r.owner r.items,word r.first] none,r.mem,r.policy,r.tail.length,true,
-    reply form.boxed #[r.owner items,word r.first] (decide (r.i < r.n)) r.chosen,r.mem⟩
+  ⟨replyArgs form.format #[r.owner r.items,word r.first] none,r.mem,r.policy,r.tail.length,true,
+    reply form.format #[r.owner items,word r.first] (decide (r.i < r.n)) r.chosen,r.mem⟩
 
 private inductive Mark where | index | length | item deriving DecidableEq
 private inductive Role where | src | opened | skipped | closed | item deriving DecidableEq
@@ -153,8 +153,8 @@ private def paths [DecidableEq Instr] (w : Bool) (p : Checked) :
 private def tagged (form : ReplyKind) (b : Ordering) : Pattern Mark Item :=
   let ok := b == .lt
   let fields owner := #[.object (.atom owner),.word (.ref .index)]
-  ⟨replyArgs form.boxed (fields .src) .vacant,true,
-    response form.boxed (fields (if ok then .closed else .src)) ok (picked form.scalar),0⟩
+  ⟨replyArgs form.format (fields .src) .vacant,true,
+    response form.format (fields (if ok then .closed else .src)) ok (picked form.scalar),0⟩
 
 def extracted? [DecidableEq Instr] (form : ReplyKind) (p : Checked) (q : CheckedProc) :
     Option (Implementation (extracted form) p q) :=

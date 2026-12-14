@@ -96,7 +96,7 @@ namespace Operation
 def name : Operation → String | .remove => "remove" | .truncate => "truncate" | .clear => "clear"
 def all : List Operation := [.remove,.truncate,.clear]
 def arity : Operation → Nat | .clear => 0 | _ => 1
-def signature (q : Operation) (proc : CheckedProc) := Collection.Dense.Edit.replyShape? proc q.arity (q == .remove)
+def signature (q : Operation) (proc : CheckedProc) := Collection.Dense.Edit.replyShapes proc q.arity (q == .remove)
 abbrev Inputs (q : Operation) (form : ReplyKind) := Collection.Dense.Edit.Pick (q == .remove && form.scalar)
 def spec (q : Operation) (form : ReplyKind) : q.Inputs form → Call :=
   match q with
@@ -106,14 +106,14 @@ def spec (q : Operation) (form : ReplyKind) : q.Inputs form → Call :=
 
 open Collection.Dense.Edit
 theorem removed (form : ReplyKind) (r : Inputs .remove form) (h : r.first.toNat < r.items.size) :
-    (spec .remove form r).out = reply form.boxed #[r.toRequest.owner r.toRequest.survivors,word r.first] true r.items[r.first.toNat] ∧
+    (spec .remove form r).out = reply form.format #[r.toRequest.owner r.toRequest.survivors,word r.first] true r.items[r.first.toNat] ∧
     r.toRequest.survivors.size = r.items.size-1 := by
   refine ⟨?_,?_⟩
   · simp only [spec,extracted,Request.chosen,h,↓reduceDIte,↓reduceIte,decide_true,decide_false]
   · simp [Request.survivors,Request.front,Request.tail,Request.i];omega
 
 theorem refused (form : ReplyKind) (r : Inputs .remove form) (bad : r.items.size ≤ r.first.toNat) :
-    (spec .remove form r).out = reply form.boxed #[r.toRequest.owner r.items,word r.first] false (.word 0) := by
+    (spec .remove form r).out = reply form.format #[r.toRequest.owner r.items,word r.first] false (.word 0) := by
   simp only [spec,extracted,Request.chosen,Nat.not_lt.mpr bad,↓reduceDIte,↓reduceIte,decide_true,decide_false]
 
 theorem retained (q : Operation) (form : ReplyKind) (r : q.Inputs form) :
@@ -121,8 +121,8 @@ theorem retained (q : Operation) (form : ReplyKind) (r : q.Inputs form) :
   cases q
   · by_cases h : r.first.toNat < r.items.size
     · obtain ⟨slots,size⟩ := removed form r h
-      refine ⟨r.toRequest.survivors,by rw [slots];cases form <;> rfl,by rw [size];exact Nat.le_trans (Nat.sub_le ..) r.valid,r.fit⟩
-    · exact ⟨r.items,by rw [refused form r (Nat.le_of_not_gt h)];cases form <;> rfl,r.valid,r.fit⟩
+      refine ⟨r.toRequest.survivors,by rw [slots];cases form.format <;> rfl,by rw [size];exact Nat.le_trans (Nat.sub_le ..) r.valid,r.fit⟩
+    · exact ⟨r.items,by rw [refused form r (Nat.le_of_not_gt h)];cases form.format <;> rfl,r.valid,r.fit⟩
   · refine ⟨Truncate.kept r.items r.first,rfl,?_,r.fit⟩
     simp only [Truncate.kept,List.size_toArray,List.length_take,Array.length_toList]
     exact Nat.le_trans (Nat.min_le_right ..) r.valid
@@ -139,13 +139,11 @@ end Operation
 
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
   form : ReplyKind
-  shape : q.signature proc = some form
+  shape : form ∈ q.signature proc
   worker : Implementation (q.spec form) p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  match h : q.signature proc with
-  | none => none
-  | some form =>
+  (q.signature proc).attach.findSome? fun ⟨form,h⟩ =>
     match q with
     | .remove => (Collection.Dense.Edit.extracted? form p proc).map (Certificate.mk form h)
     | .truncate => (trim? false p proc).map (Certificate.mk form h)

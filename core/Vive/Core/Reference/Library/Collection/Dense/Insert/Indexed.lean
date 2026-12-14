@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Dense.Insert.Room
-import Vive.Core.Reference.Library.Adapter.Tagged
-import Vive.Core.Reference.Library.Adapter.Structure
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 import Vive.Core.Reference.Library.Collection.Dense.Preflight
 import Vive.Core.Reference.Library.Collection.Delegate
 
@@ -16,13 +15,13 @@ structure Offer (words : Bool) extends Request where
 
 def offer (grow indexed : Bool) := if grow then ordinary indexed else spec indexed
 private def offered (g i : Bool) (x : Offer w) := offer g i x.toRequest
-def replied (g indexed transfer : Bool) (x : Offer w) : Call :=
+def replied (g indexed : Bool) (format : Edit.Format) (x : Offer w) : Call :=
   let d := offer g indexed x.toRequest
   let slot := if indexed then 2 else 1
-  if transfer then
-    let reply := if d.ok then [Value.word 0,.word 0] else [.word 1,x.item]
-    {d with args:=d.args.push none,ok:=true,out:=(d.out.set! slot none).push (some (.record reply))}
-  else Call.tagged {d with out:=d.out.set! slot (some x.item)}
+  let copy := format == .pair
+  let out := d.out.set! slot (if copy then some x.item else none)
+  { d with args := Edit.replyArgs format d.args none, ok := true,
+           out := Edit.reply format out d.ok x.item (incoming:=true) }
 
 private inductive Mark where | index | length | capacity | item deriving DecidableEq
 private inductive Role where | src | item | reserved | filled deriving DecidableEq
@@ -222,33 +221,27 @@ private def paths [DecidableEq Instr] (g w i : Bool) (p : Checked) :
       rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt x.val.valid x.val.fit)]
       exact congrArg Label.order x.property)
 
-private def reply (g w i transfer : Bool) (b : Label) : Pattern Mark Cell :=
+private def reply (g w i : Bool) (format : Edit.Format) (b : Label) : Pattern Mark Cell :=
   let t := pattern g w i b
   let slot := if i then 2 else 1
-  if transfer then
-    let zero := Payload.word (.lit 0)
-    let item := if t.ok then [zero,zero] else [.word (.lit 1),itemValue w]
-    {t with args:=t.args.push .vacant,ok:=true,out:=(t.out.set! slot .vacant).push (.object (.tuple item))}
-  else ({t with out:=t.out.set! slot (itemSlot w)} : Pattern Mark Cell).tagged
+  let copy := format == .pair
+  let out := t.out.set! slot (if copy then itemSlot w else .vacant)
+  { t with args := Edit.replyArgs format t.args .vacant, ok := true,
+           out := Edit.response format out t.ok (itemValue w) (incoming:=true) }
 
-def tagged? [DecidableEq Instr] (g w i transfer : Bool) (p : Checked) (q : CheckedProc) :
-    Option (Implementation (replied (w:=w) g i transfer) p q) :=
-  let out : Cases (replied (w:=w) g i transfer) Label Mark Cell p := {paths g w i p with
-    pattern := reply g w i transfer
+def tagged? [DecidableEq Instr] (g w i : Bool) (format : Edit.Format) (p : Checked) (q : CheckedProc) :
+    Option (Implementation (replied (w:=w) g i format) p q) :=
+  let out : Cases (replied (w:=w) g i format) Label Mark Cell p := {paths g w i p with
+    pattern := reply g w i format
     meaning b x := by
       rcases x with ⟨r,rfl⟩
-      change (reply g w i transfer (label g r)).eval (values g i r.toRequest) = replied g i transfer r
-      cases transfer
-      · simp only [reply,replied,Bool.false_eq_true,↓reduceIte,Pattern.taggedEval,←meaning g i r]
-        simp only [Pattern.eval,Env.put,seed]
-      · let e := values g i r.toRequest
-        have push (f : Symbols) slot : e.slots (f.push slot) = (e.slots f).push (e.value slot) :=
-          Array.map_push
-        dsimp only [e] at push
-        simp only [reply,replied,↓reduceIte,←meaning g i r,Pattern.eval,push,Env.put]
-        cases (pattern g w i (label g r)).ok <;> simp only [↓reduceIte,Bool.false_eq_true]
-        · rw [←payload (g:=g) (i:=i) r];rfl
-        · rfl }
+      change (reply g w i format (label g r)).eval (values g i r.toRequest) = replied g i format r
+      unfold replied
+      rw [←meaning g i r]
+      simp only [reply,Pattern.eval,values,Edit.argsEval,Edit.replyEval,Env.put,payload]
+      by_cases copy : format == .pair <;> simp only [copy,↓reduceIte]
+      · rw [itemSlot,Payload.render,payload]
+      · rfl }
   out.certify? q
 
 def offer? [DecidableEq Instr] (grow indexed : Bool) (p : Checked) (q : CheckedProc) :

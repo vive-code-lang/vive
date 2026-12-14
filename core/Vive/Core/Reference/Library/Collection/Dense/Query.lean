@@ -22,7 +22,8 @@ def answer (r : Input) : Query → UInt64
 def call (q : Query) (boxed : Bool) (x : Receiver) : Adapter.Call :=
   let r := x.val
   let s := #[some (src.encode r).reference]
-  ⟨Edit.replyArgs boxed s none,r.mem,r.policy,0,true,Edit.reply boxed s true (.word (q.answer r)),r.mem⟩
+  let format : Edit.Format := if boxed then .result else .pair
+  ⟨Edit.replyArgs format s none,r.mem,r.policy,0,true,Edit.reply format s true (.word (q.answer r)),r.mem⟩
 
 def contract (q : Query) (boxed : Bool) : Contract :=
   let send (n : Scalar) := if boxed then yes [tuple [bits 0,bits n]] else yes [bits 0,bits n]

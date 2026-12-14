@@ -92,9 +92,8 @@ private def cases_ (p : Checked) (q : Operation) (form : Output) : Cases (q.spec
   reader := reader p q form
 
 def certify? (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  match h : q.signature proc with
-  | none => none
-  | some form => ((cases_ p q (.tagged form)).family.certify? proc).map fun worker => ⟨form,h,worker⟩
+  (q.signature proc).attach.findSome? fun ⟨form,h⟩ =>
+    ((cases_ p q (.tagged form)).certify? proc).map (Certificate.mk form h)
 
 def direct? (q : Operation) (words : Bool) (p : Checked) (proc : CheckedProc) :
     Option (Implementation (q.spec (.direct words)) p proc) :=

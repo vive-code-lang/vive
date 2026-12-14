@@ -6,11 +6,9 @@ import Vive.Core.Reference.Library.Collection.Dense.Insert.Indexed
     rejected resident to the caller. Both may reserve room or use existing capacity. -/
 namespace Vive.Core.Reference.Library.WordVector.Insert
 open Collection.Dense.Insert
+open Collection.Dense.Edit (ReplyKind)
 
 inductive Operation where | push | insert | pushReserved | insertReserved deriving DecidableEq
-structure Form where
-  words : Bool
-  transfer : Bool
 
 namespace Operation
 def all : List Operation := [.push,.insert,.pushReserved,.insertReserved]
@@ -18,21 +16,11 @@ def indexed : Operation → Bool | .insert | .insertReserved => true | _ => fals
 def grow : Operation → Bool | .push | .insert => true | _ => false
 def name (q : Operation) := (if q.indexed then "insert" else "push") ++ (if q.grow then "" else "_reserved")
 def index (q : Operation) (r : Request) := if q.indexed then r.index.toNat else r.items.size
-def spec (q : Operation) (form : Form) := replied (w:=form.words) q.grow q.indexed form.transfer
+def spec (q : Operation) (form : ReplyKind) := replied (w:=form.scalar) q.grow q.indexed form.format
 
-def signature (q : Operation) (proc : CheckedProc) : Option Form := do
-  let (Ty.buf t,true)::args := proc.decl.args.map (fun s => (s.ty,s.live)) | none
-  let xs ← if q.indexed then
-    match args with
-    | (Ty.word,true)::rest => some rest
-    | _ => none
-    else some args
-  let (item,true)::out := xs | none
-  guard (item == t)
-  match out with
-  | [(.word,false),(.word,false)] => some ⟨t == .word,false⟩
-  | [(.named ..,false)] => some ⟨t == .word,true⟩
-  | _ => none
+def signature (q : Operation) (proc : CheckedProc) : List ReplyKind := Id.run do
+  let some (t,(item,true)::out) := Collection.Dense.Edit.receiver? proc (if q.indexed then 1 else 0) | return []
+  return if item == t then Collection.Dense.Edit.replies (t == .word) out else []
 
 theorem refused (q : Operation) (r : Request) (no : (offer q.grow q.indexed r).ok = false) :
     (offer q.grow q.indexed r).out = (offer q.grow q.indexed r).args ∧ (offer q.grow q.indexed r).final.held = r.mem.held := by
@@ -95,13 +83,12 @@ theorem pushed (r : Request) :
     insertAt r.items (Operation.push.index r) r.item = r.items.push r.item := last ..
 
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  form : Form
-  shape : q.signature proc = some form
+  form : ReplyKind
+  shape : form ∈ q.signature proc
   worker : Adapter.Implementation (q.spec form) p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  match h : q.signature proc with
-  | none => none
-  | some form => (tagged? q.grow form.words q.indexed form.transfer p proc).map (Certificate.mk form h)
+  (q.signature proc).attach.findSome? fun ⟨form,h⟩ =>
+    (tagged? q.grow form.scalar q.indexed form.format p proc).map (Certificate.mk form h)
 
 end Vive.Core.Reference.Library.WordVector.Insert

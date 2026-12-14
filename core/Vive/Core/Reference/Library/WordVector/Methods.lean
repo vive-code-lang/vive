@@ -32,7 +32,7 @@ def initAt (capacityFirst : Bool) : Raw.Contract :=
     "Any requested capacity","Creates an empty vector with the requested capacity",
     "Refuses denied allocation, with no owner published","Preserves the capacity argument and tracks the allocation request","constant"⟩
     (packed (if capacityFirst then [some 0,none] else [none,some 0]) 1)
-    WordVector.Capacity.Init.Request.spec WordVector.Capacity.Init.cases_
+    (WordVector.Capacity.Init.Request.spec .result) (WordVector.Capacity.Init.cases_ .result)
 private def dense (words : Bool) :=
   if words then "a word vector with length ≤ capacity < 2^64"
   else "arbitrary vector residents with length ≤ capacity < 2^64"
