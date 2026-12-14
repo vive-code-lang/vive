@@ -3221,6 +3221,10 @@ by reference. The result names that receiver as a lender. The caller keeps
 the environment live for the duration of the loan.
 [Borrowing a captured record field](../tests/integration/callable/implement.vive)
 
+For a direct frame call in that method, a group marker supplies the
+captured members in frame order. Each such operand denotes a field of
+the shared receiver. The same field can supply a value or a loan.
+
 Creating a nested stored function counts as a read of each place it copies.
 If the place belongs to an outer shared receiver, the inner environment
 stores the field value.

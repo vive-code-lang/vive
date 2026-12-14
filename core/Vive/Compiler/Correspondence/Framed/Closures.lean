@@ -18,7 +18,8 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Context × Envi
   let source := {ctx.source with declaration := h.declaration
                                  signature := h.declaration.procedure.get!.frame
                                  body := {ctx.source.body with logical := exits}}
-  let aliases := SourceSlots.protectedNames.filter fun (n,_) => r.scope.declared.contains n
+  let aliases := SourceSlots.protectedNames.filter fun (n,_) =>
+    r.scope.declared.contains n && !r.scope.fieldNames.contains n
   let protect := !aliases.isEmpty
   let (ctx_, state) := initial (if protect then source.operandNames else source) ctx.origin
   let state := r.enter state

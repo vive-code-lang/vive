@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Windows
 import Vive.Surface.Frame.OperationSyntax
+import Vive.Surface.Frame.Closure.Environment
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
@@ -117,7 +118,9 @@ def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Fo
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
   let kind ← liftM (op.policy.opcode (if op.operands.contains ".." then args.supplied else op.operands))
-  let command := effect site kind (args.symbol :: "with" :: args.places) edge
+  let c ← read
+  let places := Surface.Frame.Closure.receiverCut c.calls c.source.environment.shapes (← get).types args.places
+  let command := effect site kind (args.symbol :: "with" :: places) edge
   let some rows := args.windows? | return ← command
   let names := (← get).scope.names
   let first ← checkpoint site

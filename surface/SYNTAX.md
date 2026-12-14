@@ -4874,6 +4874,9 @@ For `fn get(self:&Self) -> value:&word@self`, write
 Keep `task` live until the caller finishes using the loan.
 The [field example](../core/tests/integration/callable/implement.vive)
 lends either field of a copied record or a separate input.
+Use `invoke first(%G, out)?` to pass the captured members of frame
+`G` in order. The [shared method](../core/tests/integration/source_forms/logical_calls/places.py)
+lends a stored member even when a local shadows its name.
 An inner stored function reads its captures when you create it.
 In the [nested example](../core/tests/integration/source_forms/logical_calls/declarations.py),
 `early` supplies its stored copy of `row`. The lexical function `late`

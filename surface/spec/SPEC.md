@@ -1720,6 +1720,9 @@ group identity, including for a quoted word such as `` `true` ``.
 A local binding that shadows a member keeps its own
 storage. The worker must return the borrowed slots in the declared state.
 A stored function that reads an exposed word copies its value.
+In a shared method, `invoke first(%G, out)?` passes the captured members
+even if a local shadows one of them. A reference input can lend a
+stored member back to the method for a result anchored to `self`.
 A local function can also forward `%G` after one or two edited windows.
 An exposed word such as `pos` can select a resident or a boundary.
 For example, [`invoke mark(edit rows[..pos], edit rows[pos..], %G)?`](../../core/tests/integration/source_forms/logical_calls/windows.py)

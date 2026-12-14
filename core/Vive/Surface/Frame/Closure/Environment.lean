@@ -190,4 +190,19 @@ def signature (sig : Source.Signature) (captures : List Capture) (env : Option E
     consumed := .ofList (m.consumed.names ++ (captures.filter (·.mode == .take)).map (·.name))}
   {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 
+/-- A stored method forwards the original members of a captured frame
+    even when a local shadows one of the receiver's fields. -/
+def receiverCut (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
+    (args : List String) : List String := Id.run do
+  if calls.frames.isEmpty || !args.any (Source.hasMarker · '%') then return args
+  let root := Environment.receiverSlot
+  let some fields := ((types[root]?).bind shapes.referent?).bind (·.product) | return args
+  let captured := fields.byName.get
+  return args.flatMap fun arg => Id.run do
+    unless Source.hasMarker arg '%' do return [arg]
+    let some (group,state) := calls.frame? arg | return [arg]
+    unless (group.select state).isOk && group.fields.any (fun f => captured.contains f.name) do return [arg]
+    return group.fields.map fun f =>
+      if captured.contains f.name then root ++ "." ++ f.name else SourceSlots.operandName f.name
+
 end Vive.Surface.Frame.Closure

@@ -1271,6 +1271,30 @@ pub proc caller(%G,out?:word) ok(=,out) err(=)
 """)
         self.check_framed("sourceProgram")
 
+    def test_shared_method_lends_the_original_frame_member(self):
+        fn = self.export("""frame G else:word right:word
+  expose else right
+proc first(view x y:&word, out?:&word@x) ok(=,out:&word@x) err(=)
+  out = &x
+interface Peek
+  fn get(self:&Self) -> item:&word@self
+pub fn caller(val `else` right:word):word
+  using reader:Peek := fn
+    if right == 0
+      if try invoke first(`else`, right, out)
+        return &out
+    if true
+      `else` := 99
+      if try invoke first(%G, out)
+        return &out
+    fail
+  `else` = 10
+  using item := reader.get()?
+  return item
+""", [WORD, WORD])
+        assert [observe(fn, 42, k)[0] for k in (0, 1)] == [42, 42]
+        self.check_framed()
+
     def test_imported_editor_types(self):
         for directory, value in (("left", 5), ("right", 9)):
             folder = self.work / directory

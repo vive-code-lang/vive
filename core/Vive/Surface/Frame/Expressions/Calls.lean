@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Siblings
+import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.ResidentRows
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Expressions.Evaluator
@@ -864,6 +865,8 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
   let op (args : List String) : Compile (List String) := do
     let (symbol,raw) ← callPlaces target actual args
     let places ← raw.mapM resolveArgument
+    let st ← get
+    let places := Closure.receiverCut st.calls st.shapes st.types places
     match policy.opcode (names?.getD raw) with
     | .ok kind => return kind :: symbol :: "with" :: places
     | .error why => problem target why
