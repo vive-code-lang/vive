@@ -79,7 +79,8 @@ def _redirect(src, site, keyword, name, frame):
     src.review(0, f"resolve the physical target {name} at {site}")
 
 
-def bind(package, files):
+def bind(selection, files):
+    package = selection.package
     projections = set()
     root = Path(package["directory"])
     for unit in package["logicalModules"]:
@@ -117,9 +118,9 @@ def bind(package, files):
             except Review as err:
                 api.review(api.offset(decl["name"]["line"]), str(err))
                 continue
-            if header and key in package["exports"]:
-                src.review(0, f"preserve the public native frame of {key}")
-                continue
+            if header and key in selection.exports:
+                header = "pub " + header
+                selection.frames[key] = unit["name"] + "." + frame, not physical
             if physical:
                 if header:
                     _redirect(src, proc["location"], "implements", key, frame)

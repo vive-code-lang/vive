@@ -402,7 +402,41 @@ def _sections(text):
             yield None, start, source
 
 
-def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, features=(), pairs=None, forwarded=()):
+def _redirect(src, redirects, nl):
+    """Retarget an export alias in any TOML table without changing its C symbol."""
+    local = []
+    for name, (target, generated) in redirects.items():
+        data = tomllib.loads(src.text)
+        exports = data.get("exports", {})
+        groups = [{"aliases": exports}] if isinstance(exports, dict) else exports
+        group = next((g for g in groups if name in g.get("aliases", {})), None)
+        if group is None:
+            src.review(0, f"route the native export of {name} through {target}")
+            continue
+        symbols = group["aliases"]
+        symbols[target] = symbols.pop(name)
+        if generated and "native" not in data and "local" not in group:
+            local.append(symbols[target])
+        replacement = json.dumps(target, ensure_ascii=False)
+        for key in re.finditer(_key(re.escape(name)) + r"(?=[ \t]*=)", src.text):
+            try:
+                if name not in tomllib.loads(key[0] + "=0"):
+                    continue
+                edited = tomllib.loads(src.text[:key.start()] + replacement + src.text[key.end():])
+            except ValueError:
+                continue
+            if edited.get("exports") == exports:
+                src.replace(key.start(), key.end(), replacement)
+                break
+        else:
+            src.review(0, f"change the native alias of {name} to {target}")
+    if local:
+        src.replace(len(src.text), len(src.text),
+                    f"{nl}[native]{nl}local = {json.dumps(sorted(local))}{nl}")
+
+
+def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *,
+             features=(), pairs=None, forwarded=(), redirects=None):
     """Migrate the package sources and selected dependencies in ordinary table sections."""
     data = tomllib.loads(src.text)
     nl = "\r\n" if "\r\n" in src.text else "\n"
@@ -414,11 +448,13 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
     for name, base, section in _sections(src.text):
         if name is None and (expanded := _expand_root(src, section, nl, data)):
             manifest(expanded, additions, files, dependencies, relocated,
-                     features=features, pairs=pairs, forwarded=forwarded)
+                     features=features, pairs=pairs, forwarded=forwarded, redirects=redirects)
             src.replace(0, len(src.text), expanded.apply())
             src.issues.extend(expanded.issues)
             return
         if name == {"package": {}}:
+            if redirects:
+                _redirect(src, redirects, nl)
             declared = True
             table = data["package"]
             newline = "\r\n" if src.text[base - 2:base] == "\r\n" else "\n"

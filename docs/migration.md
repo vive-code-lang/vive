@@ -516,13 +516,13 @@ derive `copy` or `forget`.
 | [A pair of braces opened a local scope](../tests/migration/braced.vive491) | Indent the body under `scope`. Inner names and cleanup actions end there. Writes to outer places survive. |
 | [A block used indentation and braces](../tests/migration/conditions.vive491) | Keep the indentation. The patch removes matching block delimiters from observed branches and local functions. Interpolation such as `empty{suffix}` keeps its braces. |
 | Braced values | A bare `return;` refuses with `fail`. A stored `Result` projection becomes a match. Earlier arguments run first, and `&&` and `||` inspect the right operand only when needed. A copyable named result remains available for later reads. |
-| Mixed package calls | A shared declaration keeps its nominal parameter and result types. When a physical body implements a mapped variant, a private helper retains the original slots and `match try` constructs the declared tag and payload on each exit. For a physical call of a value body, a helper converts between the slot and value types. Review any changed frame that is also a native export. |
+| Mixed package calls | A shared declaration keeps its nominal parameter and result types. When a physical body implements a mapped variant, a helper retains the original slots and `match try` constructs the declared tag and payload on each exit. For a physical call of a value body, a helper converts between the slot and value types. A native export selects the helper when the C caller needs the original slots. |
 | [Scalar places in result calls](../tests/migration/scalar_places.vive491) | Draft 491 could pass the original scalar to an editable physical slot depending on its type and how the call inferred that type. Migration writes `edit x` where it passed the mutable place. An unmarked scalar supplies a value. Separate expansions if the draft copied in some and edited in others. |
 | Window arguments in value calls | In `read_at(input[first..last], later(mode)?)`, migration evaluates the bounds in order and checks them before `later` runs. For an editable byte window, the loan starts at the call so `later` can still edit the same buffer. Earlier edits survive refusal. |
 | Value forwarders | A declaration such as `pub fixed = a.encode(right: 0, left: 1)` becomes a function over the remaining inputs. Its call forwards shared names with `..` and lists fixed arguments and explicit moves in the target’s declaration order. |
 | Record fields | Destructuring evaluates the record once, even when every field is ignored. The named bindings read their fields from this snapshot. |
 | [Pattern bindings](../tests/migration/patterns.vive491) | The patch matches a stored value or tests its tag when all fields are ignored. On a miss, the old `else` runs before the new names enter scope. Repeated matches can read the original copyable value. |
-| Package variants | When a value body implements a mapped interface, its callers match the stored variant. The patch keeps the public launch grant and selects `result` in the package's standard modules when needed. Mapped native exports and physical providers need an adapter preserving each exit. |
+| Package variants | When a value body implements a mapped interface, its callers match the stored variant. The patch keeps the public launch grant and selects `result` in the package's standard modules when needed. A native export of a mapped value selects a wrapper that returns the success slots in order and refuses the other edge. |
 | [Repeated type or arithmetic defaults](../tests/migration/policies.vive491) | Each indented `namespace` group keeps its procedure prefix, place types and arithmetic. A draft `defaults ..Family` carries the type from its leading defaults row into the caller. Dedenting restores the enclosing defaults. |
 | Count loops and byte stores | The loop converts a named numeric bound to `word` and gives the index its original type inside the body. An octet store converts a named numeric value to `word` and still refuses a value above 255. |
 | [Scoped work](../tests/migration/scopes.vive491) | An explicit `foreground` preserves work on the caller’s thread. The patch binds each joined result with `await` before a calculation can refuse. The `else` arm returns the declared launch error. A worker refusal takes precedence over a nested launch denial and propagates after the join. |
@@ -820,6 +820,26 @@ adds a private function to the caller. For example, it can import
 a full-width unsigned domain. A private argument domain or a required
 checked entry in another module needs review. Decide which entry to
 make public and select it in each slot caller.
+
+## Keep a draft C interface
+
+A draft value function could pass a record or variant through several
+64-bit words. The patch keeps the typed function for Vive callers and
+routes its C symbol to a generated word entry. For example,
+`stdlib_search.run` still returns a `Report` to Vive. A C call of
+`vive_search` still takes pointers for the tag and two payload words.
+An insertion index uses tag 2 and leaves the last word zero.
+
+A record uses field order. A stored variant uses the tag's position in
+the declaration, starting at zero, followed by its active payload and
+zero padding. The word entry checks incoming tags, payload domains and
+padding even when the function ignores an argument. Signed domains keep
+their two's-complement bits. A mapped variant follows its declared slot
+order on success. Refusal leaves the caller's output words unchanged.
+If the manifest has no `native` table and the export group does not set
+`local`, migration adds the wrappers’ C symbols to `native.local`.
+This lets the C compiler optimize the conversions with the function.
+Rebuild the header and exercise the same C caller after migration.
 
 ## Check native input modes
 

@@ -446,6 +446,52 @@ def native_exports(work, draft, vive):
             subprocess.run([client], cwd=project, check=True)
 
 
+def native_values(work, draft, vive):
+    """Replay independent boundary cases through the original C word interface."""
+    app = work / "packets"
+    archived("surface/tests/public-outcomes", app, ("contracts.vive", "entry.vive", "cases.json"))
+    corpus = json.loads((app / "cases.json").read_text())
+    with (app / "entry.vive").open("a") as source:
+        source.write("pub domain Delta = -3..3;\npub record Box { delta:Delta; signal:c.Signal; }\n"
+                     "pub mirror(box:Box)->Box => box;\n")
+    (app / "api.vive").write_text("module branch; pub sum Choice { Hit(word,word), Miss }\n"
+                                  "pub choose(x:word)->Choice exits ok(a,b)=Hit(b,a), err()=Miss;\n")
+    (app / "body.vive").write_text("module branch; implements choose(x) {\n"
+                                   "  if x==0 { return Miss(); } return Hit(x,21); }\n")
+    aliases = [f'"entry.{n}"="vive_{n}"' for n in [*corpus["dimensions"], "mirror"]]
+    (app / "vive.toml").write_text('[package]\nname="packets"\nversion="1"\n'
+        '[[module]]\nname="contracts"\nsurface=["contracts.vive"]\n'
+        '[[module]]\nname="entry"\nsurface=["entry.vive"]\n'
+        '[[module]]\nname="branch"\ninterface="api.vive"\nsurface=["body.vive"]\n'
+        '[[exports]]\naliases={"branch.choose"="vive_choose", ' + ", ".join(aliases) + '}\n')
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", app, "--entry", "branch.choose", "--inputs", "9")["result"] == {
+        "tag": "Hit", "payload": [9, 21]}
+
+    source = ['#include "exports.h"', '#include <assert.h>', 'int main(void) { uint64_t a, b;',
+              '  assert(vive_choose(9, &a, &b) && a == 21 && b == 9);',
+              '  assert(!vive_choose(0, &a, &b) && a == 21 && b == 9);',
+              '  assert(vive_mirror(UINT64_MAX, 1, &a, &b) && a == UINT64_MAX && b == 1);',
+              '  assert(!vive_mirror(4, 0, &a, &b) && a == UINT64_MAX && b == 1);']
+    for case in corpus["cases"]:
+        entry, expect = case["entry"], case["expected"]
+        count = corpus["dimensions"][entry][1]
+        success = expect["status"] == "returned"
+        args = [f"{x}ULL" for x in case["inputs"]] + [f"&v[{i}]" for i in range(count)]
+        source.append("  { uint64_t v[] = {" + ", ".join(["99"] * count) + "};")
+        source.append(f"    assert(vive_{entry}({', '.join(args)}) == {int(success)});")
+        words = expect["words"] if success else [99] * count
+        source.extend(f"    assert(v[{i}] == {value}ULL);" for i, value in enumerate(words))
+        source.append("  }")
+    (app / "client.c").write_text("\n".join([*source, "}\n"]))
+    library, client = app / "host.a", app / "host"
+    run(vive, "package", "build", app, "--kind", "static", "--header", app / "exports.h",
+        "-o", library, "--cache", work / "cache")
+    subprocess.run(["cc", "-std=c11", "-I", ROOT / "core/runtime", app / "client.c",
+                    library, "-lm", "-pthread", "-o", client], check=True)
+    subprocess.run([client], cwd=app, check=True)
+
+
 def composed_owners(work, draft, vive):
     directory = work / "composition"
     archived("surface/tests/modules/composition", directory,
@@ -907,6 +953,8 @@ def mixed_packet(work, draft, vive):
             manifest.write_text(manifest.read_text().replace('core = [', 'core = ["policy-core.vive", ')
                                 .replace('surface = ["policy.vive"]', '')
                                 .replace('"interface.vive"', json.dumps(str(app / "interface.vive"), ensure_ascii=False)))
+        with manifest.open("a") as out:
+            out.write('"packet.valid" = "vive_valid"\n')
         reader = app / "reader.vive"
         reader.write_text(reader.read_text().replace("value", "slot"))
         assert main(["--write", str(manifest)], draft=draft, vive=vive) == 0
@@ -1343,6 +1391,7 @@ def check(draft, vive):
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
         native_exports(Path(tmp), draft, vive)
+        native_values(Path(tmp), draft, vive)
         mixed_packet(Path(tmp), draft, vive)
         composed_owners(Path(tmp), draft, vive)
         stored_delivery(Path(tmp), draft, vive)

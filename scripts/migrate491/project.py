@@ -84,6 +84,7 @@ class Selections:
         records, workers = native
         self.exports = set(package["exports"]) | workers.keys()
         self.published = {}
+        self.frames = {}
         self.native = records | workers
         self.shared_types = {n: p for n, p in records.items() if n in workers}
 
@@ -233,6 +234,10 @@ def qualify_imports(src, report, packages, selection):
     for row in report["tree"]["imports"]:
         target = report["modules"].get(row["alias"]["text"])
         if not target:
+            unit = row["path"]["text"]
+            if any(u["name"] == unit for u in selection.package["logicalModules"]):
+                src.dependency_names[row["alias"]["text"] + "."] = unit + "."
+                src.dependency_names[selection.package["name"] + "." + unit + "."] = unit + "."
             continue
         identity, module = target
         package = selection.keys[identity]
@@ -476,8 +481,8 @@ def observe_project(path: Path, draft: Path, features=()):
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
     collect(sources, traces)
-    for package in local:
-        bind(package, sources)
+    for selection in manifests.values():
+        bind(selection, sources)
     return manifests, sources
 
 
