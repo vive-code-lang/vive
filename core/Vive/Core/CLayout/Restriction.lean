@@ -72,8 +72,8 @@ theorem dependencies (ok : typeDependencies p t = .ok ts)
       List.any_eq_false.mpr fun _ m => Bool.eq_false_iff.mp (allowed _ m)
     have new_ : (r.fieldsAt args).any (fun f => f.ty.embedsHostOwned (select p.records keep)) = false :=
       List.any_eq_false.mpr fun _ m => Bool.eq_false_iff.mp (plain (allowed _ m))
-    simpa [typeDependencies,lookup,restrict,hit,own,old,new_,bind,Except.bind,pure,Except.pure] using ok
-  · simpa [typeDependencies,lookup,restrict,hit,own] using ok
+    simpa [typeDependencies,recordDependencies,lookup,restrict,hit,own,old,new_,bind,Except.bind,pure,Except.pure] using ok
+  · simpa [typeDependencies,recordDependencies,lookup,restrict,hit,own] using ok
 
 theorem order_select (ok : ofRoots roots (typeDependencies p) = .ok (ts,c))
     (keep_ : Covers p.records roots keep) :

@@ -50,11 +50,11 @@ private def rustInterface (find : String → Option Record) (t : Ty) (methods : 
   arg ++ carrier ++ "#[repr(C)] pub struct " ++ table ++ " { " ++ String.intercalate " " fields ++ " }\n" ++
   "#[repr(C)] pub struct " ++ name ++ " { pub state: *const core::ffi::c_void, pub vtable: *const " ++ table ++ " }"
 
-private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
+private def rustDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
   let (repr,fields) ← match t with
     | .array n elem => pure ("C", [s!"pub data: [{rustType elem}; {n}],"])
     | .named name args => do
-      let some r := p.findRecord? name | throw s!"unknown product {name}"
+      let some r := l.products[name]? | throw s!"unknown product {name}"
       if !r.vtable.isEmpty then return rustInterface (RecordIndex.forMethods p.records r.vtable).val t r.vtable
       let align := r.alignment.elim "" fun a => s!", align({a})"
       let fields := (r.fieldsAt args).map fun f =>
@@ -63,7 +63,7 @@ private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
       pure ("C" ++ align, if fields.isEmpty then ["pub unused: u8,"] else fields)
     | _ => throw "expected an inline object"
   return "#[allow(non_camel_case_types)] #[repr(" ++ repr ++ ")] pub struct " ++
-    objectName t ++ " { " ++ String.intercalate " " fields ++ " }"
+    l.productNames.val t ++ " { " ++ String.intercalate " " fields ++ " }"
 
 private def elementChecks (i count : String) (body : List String) : List String :=
   if body.isEmpty then [] else
@@ -72,6 +72,14 @@ private def elementChecks (i count : String) (body : List String) : List String 
 /-- A product can need no checks as a C value but still contain booleans
     that require validation when read as raw storage. -/
 abbrev Checks := StateM (Std.HashSet (Ty × Bool))
+
+/-- An array needs a loop only if its innermost element needs validation. -/
+private def needsField (raw : Bool) (done : Std.HashSet (Ty × Bool)) : Ty → Bool
+  | .array _ elem => needsField raw done elem
+  | t@(.named ..) => done.isEmpty || !done.contains (t,raw)
+  | .integer _ => true
+  | .boolean => raw
+  | _ => false
 
 /-- Only the active arm is readable. -/
 private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure : String)
@@ -83,14 +91,13 @@ private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure :
     let i := s!"i{depth}"
     return elementChecks i (toString n) (← fieldChecks l p elem s!"{x}.data[{i}]" failure (depth+1) raw)
   | .named name args =>
-    let key := (t,raw)
-    if (← get).contains key then return []
-    let r := (p.findRecord? name).get!
+    let r := (l.products[name]? <|> p.findRecord? name).get!
     if !r.vtable.isEmpty then return []
-    let check := fun ((f,i) : Field × Nat) => fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw
+    let check := fun ((f,i) : Field × Nat) => do
+      if needsField raw (← get) f.ty then fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw else pure []
     if r.cases.isEmpty then
       let tests ← (r.fieldsAt args).zipIdx.flatMapM check
-      if tests.isEmpty then modify (·.insert key)
+      if tests.isEmpty then modify (·.insert (t,raw))
       return tests
     let cases ← (r.casesAt args).zipIdx.filterMapM fun ((_,fields),ordinal) => do
       let tests ← fields.flatMapM check
@@ -99,8 +106,8 @@ private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure :
     return s!"if ({x}.tag >= {r.cases.length}) {failure}" :: cases
   | _ => return []
 
-def checks (l : Layout) (p : Checked) (t : Ty) (x failure : String) :=
-  fieldChecks l p t x failure 0 true
+def checks (l : Layout) (p : Checked) (t : Ty) (x failure : String) : Checks (List String) := do
+  if needsField true (← get) t then fieldChecks l p t x failure 0 true else pure []
 
 def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
@@ -116,8 +123,8 @@ def address? (s : Slot) : Option (Ty × Bool) :=
     across inputs of the same adapter. -/
 def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat)
     (failure : String) (raw : Bool) : Checks (List String) := do
-  let check := fun (t : Ty) x =>
-    if t matches .named .. | .array .. | .integer _ then fieldChecks l p t x failure 0 raw else pure []
+  let check := fun (t : Ty) x => do
+    if !(t matches .boolean) && needsField raw (← get) t then fieldChecks l p t x failure 0 raw else pure []
   match s.ty with
   | .slice e => return elementChecks "at" s!"n{i}" (← check e s!"p{i}[at]")
   | .ref e => check e s!"(*x{i})"
@@ -132,9 +139,9 @@ private def aggregates (p : Checked) (l : Layout) (roots : List Ty) : Result (Li
     | .buf e => .ok (if plain.get.val e then [e] else [])
     | .slots _ => .ok []
     | .ref e => if Foreign.privateObject p.findRecord? e then .ok [] else typeDependencies p t
-    | .named n _ => do
-      let some r := p.findRecord? n | typeDependencies p t
-      if r.vtable.isEmpty then return ← typeDependencies p t
+    | .named n args => do
+      let some r := l.products[n]? | typeDependencies p t
+      if r.vtable.isEmpty then return ← recordDependencies p.records n args r
       -- A loan needs only a tag. A transfer names the owner's inline fields.
       let find := (RecordIndex.forMethods p.records r.vtable).val
       return r.vtable.flatMap fun (_,slots) => slots.filterMap fun slot =>
@@ -174,7 +181,7 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))
     let exposed := Std.HashSet.ofList direct
     direct ++ snapshots.filter (!exposed.contains ·)
   let cs ← hostDeclarations p l types (owners || !direct.all l.isPublicObject)
-  let rs ← if byValue then (direct.filter l.isPublicObject).mapM (rustDeclaration p) else pure []
+  let rs ← if byValue then (direct.filter l.isPublicObject).mapM (rustDeclaration p l) else pure []
   return (cs,rs)
 
 def providerObjects (p : Checked) (l : Layout) (providers : List (String × Provider)) : Result (List String) := do

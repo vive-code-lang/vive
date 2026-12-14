@@ -22,6 +22,8 @@ def Child (rs : List Record) (t u : Ty) : Prop :=
       ((∃ f ∈ r.fieldsAt args, f.ty = u) ∨ ∃ method ∈ r.vtable, ∃ slot ∈ method.2, methodLayout? slot = some u)
   | _ => False
 
+attribute [local simp] recordDependencies
+
 set_option maxHeartbeats 500000 in
 theorem represented : (∃ ts, typeDependencies p t = .ok ts) ↔ Represented p.records t := by
   cases t <;> try solve | simp [Represented,typeDependencies,pure,Except.pure,throw,throwThe]

@@ -22,6 +22,16 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
 def methodLayout? (slot : Ty × MethodMode) : Option Ty :=
   if Foreign.isStore slot.1.referent then Foreign.transferStore? slot else some slot.1
 
+@[inline] def recordDependencies (records : List Record) (name : String) (args : List Ty)
+    (record : Record) : Result (List Ty) := do
+  if record.isHostOwned then
+    unless record.hostBinding.isSome do throw s!"opaque host type '{name}' needs an explicit host grant"
+    return []
+  let fields := record.fieldsAt args
+  if fields.any (fun f => f.ty.embedsHostOwned records) then
+    throw s!"{(Ty.named name args).spelling}: first host profile rejects inline opaque record fields"
+  return fields.map (·.ty) ++ record.vtable.flatMap (fun (_,slots) => slots.filterMap methodLayout?)
+
 def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. => return []
@@ -30,13 +40,7 @@ def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
     let some record := p.findRecord? name | throw s!"unknown record '{name}'"
-    if record.isHostOwned then
-      unless record.hostBinding.isSome do throw s!"opaque host type '{name}' needs an explicit host grant"
-      return []
-    let fields := record.fieldsAt args
-    if fields.any (fun f => f.ty.embedsHostOwned p.records) then
-      throw s!"{t.spelling}: first host profile rejects inline opaque record fields"
-    return fields.map (·.ty) ++ record.vtable.flatMap (fun (_,slots) => slots.filterMap methodLayout?)
+    recordDependencies p.records name args record
 
 /-- An always-initialized cell leaves null available for the empty arm
     of a private two-case sum. Follow only fields with guaranteed occupancy. -/
