@@ -1880,59 +1880,47 @@ namespace tree
   # The new node storage temporarily holds the traversal spine; no later
   # allocation can split the transaction. Each moved pair records its exact
   # old slot until all transfers succeed.
-  fn bulk_split<K,V>(edit tree small:BTreeMap<K,V>, count high total)
-    let nodes:owner
-    let entries:slots<KeyValue<K,V>>
-    let links:owner
-    let root top_node free_node top free:word
-    let other_nodes:owner
-    let other_entries:slots<KeyValue<K,V>>
-    let other_links:owner
-    let other_root other_node_top other_free_node other_top other_free:word
-    let view:&owner
-    let depth forward kept low upper lo_head hi_head moving staying next saved src dst head:word
+  fn bulk_split<K,V>(edit tree(..), edit small:BTreeMap<K,V>, count high total)
+    let depth forward low lo_head hi_head moving staying next src
     let pair:KeyValue<K,V>
-    unpack tree ..
-    unpack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
-    kept = total -% count
+    kept := total -% count
     select.nz low high kept count
-    upper = total -% low
+    upper := total -% low
     hi_head = lo_head = forward = depth = 0
-    view = &nodes
-    on fail goto bad_view
-    invoke spine view other_nodes depth root forward ?
-    invoke chain_handles view other_nodes .. low lo_head ?
-    invoke chain_handles view other_nodes .. upper hi_head ?
+    view := &nodes
+    invoke spine view small.nodes depth root forward ?
+    invoke chain_handles view small.nodes .. low lo_head ?
+    invoke chain_handles view small.nodes .. upper hi_head ?
     select.nz moving high hi_head lo_head
     select.nz staying high lo_head hi_head
     # Build the reserved destination index before moving a single resident.
-    dst = 0
+    dst := 0
     while dst < count
-      owner.store other_links dst dst else failed
+      small.links[dst] = dst
       dst +%= 1
-    head = count
-    invoke repack other_nodes other_links .. other_root other_node_top else failed
-    saved = 0
+    head := count
+    invoke repack small.nodes small.links .. small.root small.top_node ?
+    saved := 0
     transfer:
     guard saved < count else rebuild
     dst = count -% saved -% 1
     src = moving -% 1
     owner.load next links src else undo
-    owner.store other_links dst src else undo
+    owner.store small.links dst src else undo
     slots.take entries src pair else undo
-    slots.put other_entries dst pair else restore_current
+    slots.put small.entries dst pair else restore_current
     moving = next
     saved +%= 1
     goto transfer
     restore_current:
     slots.put entries src pair -> undo, restore_current
     undo:
-    guard saved != 0 else failed
+    guard saved != 0
     undo_slot:
     dst = count -% saved
-    owner.load src other_links dst -> undo_take, undo_slot
+    owner.load src small.links dst -> undo_take, undo_slot
     undo_take:
-    slots.take other_entries dst pair -> undo_put, undo_take
+    slots.take small.entries dst pair -> undo_put, undo_take
     undo_put:
     slots.put entries src pair else undo_put
     saved -%= 1
@@ -1944,20 +1932,12 @@ namespace tree
     dst = free_node = 0
     while dst < count
       original:
-      owner.load src other_links dst else original
+      owner.load src small.links dst else original
       recycle:
       owner.store links src free else recycle
       free = src +% 1
       dst +%= 1
-    other_top = count
-    pack tree ..
-    pack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
-    return
-    bad_view:
-    failed:
-    pack tree ..
-    pack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
-    fail
+    small.top = count
 
 namespace btree
   # Keep keys below query in tree and transfer keys at or above query into upper.
@@ -1996,12 +1976,12 @@ namespace btree
 namespace tree
   # Sorted output owns the original pairs. Dense handles link directly to
   # their predecessors for tree_repack's descending input.
-  # Append consumes both inputs forward. Their spines are initialized once and
-  # the native call passes just the fields used by each step.
+  # Append walks both iterators forward after seeding their spines once.
 
-  fn append_next<K,V> edit nodes:&owner edit entries path depth -> pair:KeyValue<K,V>
+  fn append_next<K,V> edit iter(..) -> pair:KeyValue<K,V>
     slot := 0
-    invoke advance .. 0 slot ?
+    view := &nodes
+    invoke advance view path front 0 slot ?
     slots.take entries slot pair ?
 
   fn append_put<K,V> edit entries links next take pair:KeyValue<K,V> ! pair
@@ -2017,84 +1997,64 @@ pub fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
   let left right:BTreeIntoIter<K,V>
   let result:BTreeMap<K,V>
   let a b:KeyValue<K,V>
-  let pa pb:&KeyValue<K,V>
   let ka kb:&K
-  let nodes:owner
-  let entries:slots<KeyValue<K,V>>
-  let links:owner
-  let root top_node free_node top free n m cap next head order:word
-  let left_nodes:owner
-  let left_entries:slots<KeyValue<K,V>>
-  let left_path:owner
-  let left_root left_split left_depth left_back:word
-  let right_nodes:owner
-  let right_entries:slots<KeyValue<K,V>>
-  let right_path:owner
-  let right_root right_split right_depth right_back:word
+  let next head order
   let left_view right_view:&owner
-  invoke btree_len other m?
-  if m != 0
-    invoke btree_len tree n?
-    if n == 0
-      move tree result
-      move other tree
-      move result other
-      return
-    cap = n +% m
-    if cap < n fail
-    invoke btree_init result cap?
-    left_iter:
-    invoke btree_into_iter tree left -> right_iter, left_iter
-    right_iter:
-    invoke btree_into_iter other right else right_iter
-    unpack result ..
-    unpack left left_nodes left_entries left_path left_root left_split left_depth left_back
-    unpack right right_nodes right_entries right_path right_root right_split right_depth right_back
-    left_view = &left_nodes
-    right_view = &right_nodes
-    seed_left:
-    invoke tree_spine left_view left_path left_depth left_root 0 -> seed_right, seed_left
-    seed_right:
-    invoke tree_spine right_view right_path right_depth right_root 0 else seed_right
-    order = next = 0
-    both:
-    invoke tree_append_next left_view left_entries left_path left_depth a else right_rest
-    invoke tree_append_next right_view right_entries right_path right_depth b else flush_left
-    compare:
-    pa = &a
-    pb = &b
-    ka = &pa.key
-    kb = &pb.key
-    ref.cmp order ka kb
-    guard order != 0 else put_left
-    guard order == 1 -> equal, put_right
-    put_left:
-    invoke tree_append_put .. a else put_left
-    invoke tree_append_next left_view left_entries left_path left_depth a -> compare, flush_right
-    put_right:
-    invoke tree_append_put .. b else put_right
-    invoke tree_append_next right_view right_entries right_path right_depth b -> compare, flush_left
-    equal:
-    drop(a)
-    equal_right:
-    invoke tree_append_put .. b -> both, equal_right
-    left_rest:
-    invoke tree_append_next left_view left_entries left_path left_depth a else index
-    flush_left:
-    invoke tree_append_put .. a -> left_rest, flush_left
-    right_rest:
-    invoke tree_append_next right_view right_entries right_path right_depth b else index
-    flush_right:
-    invoke tree_append_put .. b -> right_rest, flush_right
-    index:
-    pack left left_nodes left_entries left_path left_root left_split left_depth left_back
-    pack right right_nodes right_entries right_path right_root right_split right_depth right_back
-    release_left:
-    invoke btree_into_release_empty left -> empty_other, release_left
-    empty_other:
-    invoke btree_into_reuse_empty right other else empty_other
-    head = next
-    repack:
-    invoke tree_repack .. next root top_node else repack
-    top = next
-    pack tree ..
+  m := btree_len(&other)?
+  if m == 0 return
+  n := btree_len(&tree)?
+  if n == 0
+    move tree result
+    move other tree
+    move result other
+    return
+  cap := n + m
+  invoke btree_init result cap?
+  left_iter:
+  invoke btree_into_iter tree left -> right_iter, left_iter
+  right_iter:
+  invoke btree_into_iter other right else right_iter
+  unpack result ..
+  left_view = &left.nodes
+  right_view = &right.nodes
+  seed_left:
+  invoke tree_spine left_view left.path left.front left.root 0 -> seed_right, seed_left
+  seed_right:
+  invoke tree_spine right_view right.path right.front right.root 0 else seed_right
+  order = next = 0
+  both:
+  invoke tree_append_next left a else right_rest
+  invoke tree_append_next right b else flush_left
+  compare:
+  ka = &a.key
+  kb = &b.key
+  ref.cmp order ka kb
+  guard order != 0 else put_left
+  guard order == 1 -> equal, put_right
+  put_left:
+  invoke tree_append_put .. a else put_left
+  invoke tree_append_next left a -> compare, flush_right
+  put_right:
+  invoke tree_append_put .. b else put_right
+  invoke tree_append_next right b -> compare, flush_left
+  equal:
+  drop(a)
+  equal_right:
+  invoke tree_append_put .. b -> both, equal_right
+  left_rest:
+  invoke tree_append_next left a else release_left
+  flush_left:
+  invoke tree_append_put .. a -> left_rest, flush_left
+  right_rest:
+  invoke tree_append_next right b else release_left
+  flush_right:
+  invoke tree_append_put .. b -> right_rest, flush_right
+  release_left:
+  invoke btree_into_release_empty left -> empty_other, release_left
+  empty_other:
+  invoke btree_into_reuse_empty right other else empty_other
+  head = next
+  repack:
+  invoke tree_repack .. next root top_node else repack
+  top = next
+  pack tree ..
