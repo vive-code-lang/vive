@@ -165,7 +165,8 @@ parentheses. Put `end` on its own line.
 
 Physical entry and exit types use the same loan and dimension notation
 as a `fn`. The [picker](../../core/bench/static-methods/picker.vive) takes
-`order:&word[2]` and `rows:T[]`. Its [implementation](../../core/bench/static-methods/pick.vive)
+`order:&word[2]` and `rows:T[]`. The procedure uses
+`order:&word[Axis::Last + 1]` for the same width. Its [implementation](../../core/bench/static-methods/pick.vive)
 must lend the result from `rows` because the method specifies `&T@rows`.
 
 <!-- vive:check -->

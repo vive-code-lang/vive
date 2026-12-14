@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Header.Names
 import ViveProofs.Text.Split
+import ViveProofs.Text.Scan
+import ViveProofs.CoreSyntax.Delimiter
 
 /-!
 # Physical parameter declarations
@@ -27,7 +29,7 @@ inductive EntryItem (token : String) : SlotMode → Field → Prop where
   | group (src : token.toList = '%' :: cs) : EntryItem token .place (.group token)
   | bare (valid : Name token) : EntryItem token value (.slot ⟨token,none,false,value,none⟩)
   | typed (src : token.toList = name.toList ++ vacancy vacant ++ ':' :: ty.toList)
-      (valid : Name name) (content : ty.toList ≠ []) (clean : ':' ∉ ty.toList) :
+      (valid : Name name) (content : ty.toList ≠ []) :
       EntryItem token value (Header.typed name ty vacant value)
 
 private theorem start (s : String) (c : Char) :
@@ -48,13 +50,58 @@ theorem Name.unmarked {token : String} (known : Name name) (src : token.toList =
   ⟨noMark (c := '@') known src (by unfold Initial; decide),
    noMark (c := '%') known src (by unfold Initial; decide)⟩
 
+private theorem plainColon (xs : List Char) : (∀ c ∈ xs, (c != ':') = true) ↔ ':' ∉ xs := by
+  simp only [bne_iff_ne]
+  exact ⟨fun h mem => h _ mem rfl,fun h _ mem eq => h (eq ▸ mem)⟩
+
+private theorem spelling_none (s : String) : Signature.spelling? s = none ↔ ':' ∉ s.toList := by
+  simp only [Signature.spelling?,beq_iff_eq,(Suffix.start s).scan_all,plainColon]
+  split <;> simp_all
+
+private theorem spelling (s : String) (field kind : List Char)
+    (shape : s.toList = field ++ ':' :: kind) (clean : ':' ∉ field) :
+    Signature.spelling? s = some (String.mk field,String.mk kind) := by
+  have start : Suffix s 0 (field ++ ':' :: kind) := by rw [←shape];exact Suffix.start s
+  have mark := start.advance
+  have allowed : ∀ c ∈ field, (c != ':') = true := (plainColon _).mpr clean
+  have cut : Vive.Text.scan s (· != ':') = 0 + width field := by
+    rw [start.scan,List.takeWhile_append_of_pos allowed];simp
+  have rest : Suffix s (0+width field+1) (kind++[]) := by simpa using mark.tail
+  have end_ : s.endPos = ⟨0+width field+1+width kind⟩ := by
+    unfold String.endPos;rw [rest.size,List.append_nil]
+  unfold Signature.spelling?
+  simp only [cut,beq_iff_eq,if_neg (Nat.ne_of_lt mark.inside),end_]
+  exact congrArg some (Prod.ext start.extract rest.extract)
+
+private theorem spelling_some {s raw kind : String} :
+    Signature.spelling? s = some (raw,kind) ↔ s.toList = raw.toList ++ ':' :: kind.toList ∧ ':' ∉ raw.toList := by
+  refine ⟨?_,fun h => spelling s _ _ h.1 h.2⟩
+  intro hit
+  let p := fun c => c != ':'
+  let first := s.toList.takeWhile p
+  have src : s.toList = first ++ s.toList.dropWhile p := List.takeWhile_append_dropWhile.symm
+  have cut : CoreSyntax.Cut p s.toList first (s.toList.dropWhile p) :=
+    cut_iff.mp (span_eq _ _)
+  have clean : ':' ∉ first := (plainColon _).mp cut.items
+  cases rest : s.toList.dropWhile p with
+  | nil =>
+    rw [rest,List.append_nil] at src
+    rw [(spelling_none s).mpr (by rw [src];exact clean)] at hit
+    cases hit
+  | cons c tail =>
+    have eq : c = ':' := by simpa [p] using cut.stop c tail rest
+    rw [rest,eq] at src
+    rw [spelling s first tail src clean] at hit
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj hit)
+    exact ⟨src,clean⟩
+
 private theorem bare (cap : (mode == SlotMode.place && token.startsWith "@") = false)
-    (grp : (mode == SlotMode.place && token.startsWith "%") = false) (shape : token.splitOn ":" = [n]) :
-    Signature.field token mode = .ok out ↔ Name n ∧ Field.slot ⟨n,none,false,mode,none⟩ = out := by
+    (grp : (mode == SlotMode.place && token.startsWith "%") = false) (shape : Signature.spelling? token = none) :
+    Signature.field token mode = .ok out ↔ Name token ∧ Field.slot ⟨token,none,false,mode,none⟩ = out := by
   simp [Signature.field, cap, grp, shape, bind_iff, identifier_iff, pure, Except.pure, and_assoc]
 
 private theorem declared (cap : (mode == SlotMode.place && token.startsWith "@") = false)
-    (grp : (mode == SlotMode.place && token.startsWith "%") = false) (shape : token.splitOn ":" = [raw,ty]) :
+    (grp : (mode == SlotMode.place && token.startsWith "%") = false) (shape : Signature.spelling? token = some (raw,ty)) :
     Signature.field token mode = .ok out ↔
       ∃ name vacant, SlotName raw name vacant ∧ ty.isEmpty = false ∧ typed name ty vacant mode = out := by
   by_cases no : ty = "vacant"
@@ -81,10 +128,9 @@ private theorem EntryItem.read (h : EntryItem token mode out) : Signature.field 
     simp [Signature.field, cap, mark, pure, Except.pure, bind, Except.bind]
   | bare known =>
     obtain ⟨cap,group⟩ := Name.unmarked (token := token) (after := []) known (by simp)
-    have parts : token.splitOn ":" = [token] := (splitOn_one token ':').mpr
-      ⟨rfl,known.excludes (by unfold Subsequent Initial; decide)⟩
+    have parts := (spelling_none token).mpr (known.excludes (by unfold Subsequent Initial; decide))
     exact (Header.bare (by simp [cap]) (by simp [group]) parts).mpr ⟨known,rfl⟩
-  | @typed vacant name _ ty src known full clean =>
+  | @typed vacant name _ ty src known full =>
     let raw := String.mk (name.toList ++ vacancy vacant)
     obtain ⟨cap,group⟩ := Name.unmarked known (src.trans (List.append_assoc ..))
     have notColon := known.excludes (c := ':') (by unfold Subsequent Initial; decide)
@@ -92,7 +138,7 @@ private theorem EntryItem.read (h : EntryItem token mode out) : Signature.field 
       change ':' ∉ name.toList ++ vacancy vacant
       rw [List.mem_append,not_or]
       exact ⟨notColon,by cases vacant <;> decide⟩
-    have parts : token.splitOn ":" = [raw,ty] := (splitOn_two token ':').mpr ⟨src,no,clean⟩
+    have parts : Signature.spelling? token = some (raw,ty) := spelling_some.mpr ⟨src,no⟩
     exact (declared (by simp [cap]) (by simp [group]) parts).mpr
       ⟨name,vacant,⟨known,rfl⟩,(filled ty).mpr full,rfl⟩
 
@@ -103,17 +149,15 @@ theorem field_iff : Signature.field token mode = .ok out ↔ EntryItem token mod
   next =>
     cases grp : mode == SlotMode.place && token.startsWith "%"
     next =>
-      match parts : token.splitOn ":" with
-      | [] | _::_::_::_ => simp [Signature.field, cap, grp, parts, throw] at read
-      | [name] =>
-        obtain ⟨rfl,_⟩ := (splitOn_one token ':').mp parts
+      match parts : Signature.spelling? token with
+      | none =>
         obtain ⟨valid,rfl⟩ := (bare cap grp parts).mp read
         exact .bare valid
-      | [raw,ty] =>
-        obtain ⟨src,_,clean⟩ := (splitOn_two token ':').mp parts
+      | some (raw,ty) =>
+        obtain ⟨src,_⟩ := spelling_some.mp parts
         obtain ⟨name,vacant,⟨valid,shown⟩,nonempty,rfl⟩ := (declared cap grp parts).mp read
         rw [shown] at src
-        exact .typed src valid ((filled ty).mp nonempty) clean
+        exact .typed src valid ((filled ty).mp nonempty)
     next =>
       simp [Signature.field, cap, grp, pure, Except.pure, bind, Except.bind] at read
       subst out

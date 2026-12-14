@@ -152,7 +152,7 @@ theorem EntryItem.slot (h : EntryItem token value (.slot f)) : Name f.name ∧ f
   cases h with
   | capability _ | group _ => cases e
   | bare valid => cases e; exact ⟨valid,rfl⟩
-  | typed _ valid _ _ =>
+  | typed _ valid _ =>
     unfold Header.typed at e
     split at e <;> cases e <;> exact ⟨valid,rfl⟩
 
@@ -160,7 +160,7 @@ theorem EntryItem.value (h : EntryItem token .value item) :
     ∃ f, item = .slot f ∧ f.byValue = true := by
   cases h with
   | bare _ => exact ⟨_,rfl,rfl⟩
-  | typed _ _ _ _ =>
+  | typed _ _ _ =>
     unfold Header.typed
     split <;> exact ⟨_,rfl,rfl⟩
 

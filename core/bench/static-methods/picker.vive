@@ -1,8 +1,11 @@
+codes Axis
+  First Last
+
 pub method pick<T>(
   read order:&word[2], read rows:T[], read i:word, item?:&T@rows
 ) ok = item err =
 
-pub proc selected<T> in order:&word[2] rows:T[] i:word item ok = item:&T@rows err =
+pub proc selected<T> in order:&word[Axis::Last + 1] rows:T[] i:word item ok = item:&T@rows err =
   call pick order rows i item ?
   return ok
 end

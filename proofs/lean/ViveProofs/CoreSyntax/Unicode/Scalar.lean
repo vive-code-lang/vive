@@ -29,8 +29,9 @@ def advance (m : Mode) (c : Char) : Mode :=
     else m
   | .outside =>
     if c = '"' then {m with quote := .quoted}
-    else if c = '<' then {m with depth := m.depth+1}
-    else if c = '>' then {m with depth := m.depth-1}
+    else if c = ':' then {m with dimensions := true}
+    else if c = '<' ∨ (m.dimensions ∧ c = '[') then {m with depth := m.depth+1}
+    else if c = '>' ∨ (m.dimensions ∧ c = ']') then {m with depth := m.depth-1}
     else m
 
 theorem byte_head (suffix : Suffix s i (c :: tail)) : byte s i = lead c := by
@@ -54,7 +55,8 @@ theorem ends_iff (h : Suffix s i (c :: cs)) : m.ends (byte s i) ↔ Ends m c := 
 theorem consume_eq (h : Suffix s i (c :: cs)) : m.consume (byte s i) = advance m c := by
   unfold Mode.consume advance
   simp only [← byte_is h '"' (by decide), ← byte_is h '\\' (by decide),
-    ← byte_is h '<' (by decide), ← byte_is h '>' (by decide)]
+    ← byte_is h '<' (by decide), ← byte_is h '>' (by decide), ← byte_is h ':' (by decide),
+    ← byte_is h '[' (by decide), ← byte_is h ']' (by decide)]
   rfl
 
 theorem interior (suffix : Suffix s i (c :: tail)) (nonzero : 0 < j) (size : j < c.utf8Size) :
@@ -68,9 +70,10 @@ private theorem after_lead (m : Mode) (wide : 1 < c.utf8Size) : (advance m c).qu
     rw [same, show '\\'.utf8Size = 1 from rfl] at wide
     omega
   cases m with
-  | mk d q =>
+  | mk d q dims =>
     cases q <;> simp [advance, ne]
-    all_goals split <;> (try split) <;> (try split) <;> simp
+    all_goals repeat' split
+    all_goals simp
 
 private theorem continuation_data {m : Mode} {b : UInt8} (noEscape : m.quote ≠ .escaped) (high : 128 ≤ b.toNat) :
     ¬m.ends b ∧ m.consume b = m := by
@@ -78,7 +81,7 @@ private theorem continuation_data {m : Mode} {b : UInt8} (noEscape : m.quote ≠
     intro eq
     rw [eq] at high
     omega
-  rcases m with ⟨d,q⟩
+  rcases m with ⟨d,q,dims⟩
   cases q <;> simp_all [Mode.ends, Mode.consume, Space, ne]
 
 private theorem continueScalar (h : Suffix s i (c :: tail)) (m : Mode) (j : Nat)

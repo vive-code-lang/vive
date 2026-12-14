@@ -51,7 +51,7 @@ theorem Syntax.item (s : Syntax g) (read : Header.EntryItem w v f) (slot : Allow
   refine .ref s.rules.entryItem ?_
   cases read with
   | bare n => exact (s.formal_word _ (.inl n)).left
-  | typed shape n _ _ => exact (s.formal_word _ (.typed n (declared slot) (fun _ => rfl) shape)).left
+  | typed shape n _ => exact (s.formal_word _ (.typed n (declared slot) (fun _ => rfl) shape)).left
   | capability => exact (Written.packed (s.special_iff.mpr (.inr slot))).right
   | group => exact (Written.packed (s.special_iff.mpr (.inl slot))).right
 

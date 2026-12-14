@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Text.Scan
 import Vive.Source.Delimited
 import Vive.Source.Signature.Modes
 import Vive.Source.Clauses
@@ -13,16 +14,22 @@ def typed (name type : String) (vacant : Bool) (mode : SlotMode) : Field :=
   if type = "vacant" then .slot ⟨name,none,false,mode,none⟩
   else .slot ⟨name,some type,!vacant,mode,none⟩
 
+/-- Only the first colon separates a slot name from its type. A symbolic
+    width can use a qualified member such as `Axis::Last`. -/
+def spelling? (token : String) : Option (String × String) :=
+  let pos := Vive.Text.scan token (· != ':')
+  if pos == token.utf8ByteSize then none else
+    some (token.extract 0 ⟨pos⟩,token.extract ⟨pos+1⟩ token.endPos)
+
 def field (token : String) (mode : SlotMode) : Result Field := do
   if mode == .place && hasMarker token '@' then return .capability token
   if mode == .place && hasMarker token '%' then return .group token
-  match splitFields token ':' with
-  | [name] => return .slot ⟨← SourceSlots.identifier name, none, false, mode, none⟩
-  | [raw, type] =>
+  match spelling? token with
+  | none => return .slot ⟨← SourceSlots.identifier token, none, false, mode, none⟩
+  | some (raw,type) =>
     let (name, vacant) ← SourceSlots.storageSlotName raw
     if type.isEmpty then throw s!"expected a type in '{token}'"
     return typed name type vacant mode
-  | _ => throw s!"expected name:type, got '{token}'"
 
 /-- In a typed entry, commas can abut either group. A comma within
     angle brackets belongs to the type, as in `range<1,99>`. -/

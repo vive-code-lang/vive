@@ -51,7 +51,8 @@ private theorem data (h : Subsequent c true) : ¬ Ends {} c ∧ advance {} c = {
   · have quote := neq (x:='"') (by unfold Subsequent Initial; decide)
     have left := neq (x:='<') (by unfold Subsequent Initial; decide)
     have right := neq (x:='>') (by unfold Subsequent Initial; decide)
-    simp [advance,quote,left,right]
+    have colon := neq (x:=':') (by unfold Subsequent Initial; decide)
+    simp [advance,quote,left,right,colon]
 
 private theorem atom (h : ∀ c ∈ cs, Subsequent c true) (end_ : Word {} tail [] tail) :
     Word {} (cs ++ tail) cs tail := by

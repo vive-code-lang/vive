@@ -15,7 +15,7 @@ inductive Input where
 
 /-- Unquoted words end at whitespace, parentheses or a comment. A quoted string
     or a nested type argument keeps its delimiters and spaces in the same word.
-    Nominal declarations also keep a trailing array dimension together. -/
+    A typed slot or nominal declaration also keeps its dimensions together. -/
 def scan (s : String) (first stop : Nat) (valid : stop ≤ s.utf8ByteSize) (input : Input := .source) : List String :=
   words first [] input
 where
@@ -29,7 +29,7 @@ where
       else
         let opens := c == ascii '<' || (dimensions && c == ascii '[')
         let closes := c == ascii '>' || (dimensions && c == ascii ']')
-        tokenEnd (i+1) (if opens then depth+1 else if closes then depth-1 else depth) false false dimensions
+        tokenEnd (i+1) (if opens then depth+1 else if closes then depth-1 else depth) false false (dimensions || c == ascii ':')
     else i
   termination_by stop - i
   backtick (i : Nat) := if h : i < stop then byte i h == ascii '`' else false
@@ -40,7 +40,7 @@ where
       else if c == ascii '#' && !((input matches .instruction) && backtick (i+1)) then out.reverse
       else if c == ascii '(' || c == ascii ')' then words (i+1) ((if c == ascii '(' then "(" else ")") :: out) input
       else
-        let end_ := max (i+1) (tokenEnd (i+1) (if c == ascii '<' then 1 else 0) (c == ascii '"') false (input matches .nominal))
+        let end_ := max (i+1) (tokenEnd (i+1) (if c == ascii '<' then 1 else 0) (c == ascii '"') false ((input matches .nominal) || c == ascii ':'))
         words end_ (s.extract ⟨i⟩ ⟨end_⟩ :: out) input
     else out.reverse
   termination_by stop - i

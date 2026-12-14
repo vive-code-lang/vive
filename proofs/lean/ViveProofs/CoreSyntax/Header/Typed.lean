@@ -68,7 +68,7 @@ theorem typed_source (closed : Annotated w) (item : EntryItem w role (.slot f)) 
     obtain ⟨cap,grp⟩ := known.unmarked (token := w) (after := []) (by simp)
     have hit := annotation_iff.mpr closed
     simp only [(Text.contains_false _ _).mpr no,cap,grp,Bool.or_false,Bool.false_eq_true] at hit
-  | typed src name _ _ => exact ⟨_,_,_,name,src,rfl⟩
+  | typed src name _ => exact ⟨_,_,_,name,src,rfl⟩
 
 private theorem TypedEntry.notComma (h : TypedEntry mode ws fs) : ∀ tail, ws ≠ "," :: tail := by
   intro tail eq

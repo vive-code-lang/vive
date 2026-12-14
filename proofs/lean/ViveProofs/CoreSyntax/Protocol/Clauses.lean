@@ -23,7 +23,7 @@ private theorem item (h : Header.EntryItem w role f) : identities [f] = signs [w
   | bare known =>
     have off := (known.unmarked (token := w) (after := []) (by simp)).1
     simp [identities,signs,matching,off]
-  | typed src known _ _ =>
+  | typed src known _ =>
     have off := (known.unmarked (src.trans (List.append_assoc ..))).1
     unfold Header.typed
     split <;> simp [identities,signs,matching,off]
