@@ -1,4 +1,4 @@
-import std.owned_vector (Vector, vector_clear, vector_init, vector_len, vector_pop, vector_push, vector_release_empty, vector_truncate)
+import std.vector_storage (vector_clear, vector_init, vector_len, vector_pop, vector_push, vector_release_empty, vector_truncate)
 
 places: word
 arithmetic wrapping

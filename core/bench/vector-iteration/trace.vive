@@ -1,10 +1,10 @@
 import std.vector_into_iter (VectorIntoIter, vector_into_iter, vector_into_len, vector_into_next, vector_into_next_back, vector_into_release_empty, vector_into_remaining)
-import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_release_empty)
+import std.vector_storage (vector_init, vector_pop, vector_push, vector_release_empty)
 import std.compaction (compact_finish)
 
 pub resource IterPending payload:owner
 places: word
-places vec:Vector<IterPending> iter:VectorIntoIter<IterPending>
+places vec:buffer<IterPending> iter:VectorIntoIter<IterPending>
 places item:IterPending cur:compact<IterPending>
 arithmetic wrapping
 

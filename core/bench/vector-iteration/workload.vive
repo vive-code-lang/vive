@@ -1,5 +1,5 @@
 import std.vector_into_iter (VectorIntoIter, vector_into_iter, vector_into_len, vector_into_next, vector_into_next_back, vector_into_remaining)
-import std.owned_vector (Vector, vector_init, vector_push, vector_pop, vector_release_empty)
+import std.vector_storage (vector_init, vector_push, vector_pop, vector_release_empty)
 
 places: word
 arithmetic wrapping
@@ -11,7 +11,7 @@ fn observe<K:key> take item:K edit h
   ref.hash fingerprint loan
   h = h * 33 + fingerprint
 
-pub fn walk<K:key> take vec:Vector<K>, n mode -> result
+pub fn walk<K:key> take vec:buffer<K>, n mode -> result
   let iter:VectorIntoIter<K>
   using on fail vec
     iter = vector_into_iter(move vec)?

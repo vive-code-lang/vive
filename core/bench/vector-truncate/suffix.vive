@@ -1,16 +1,16 @@
-import std.owned_vector (Vector, vector_clear, vector_truncate)
+import std.vector_storage (vector_clear, vector_truncate)
 
 places: word
 arithmetic wrapping
 
-fn fill edit vec:Vector<owner>, first stop
+fn fill edit vec:buffer<owner>, first stop
   for i in first..stop
     using on fail item := owner.from(i, i ^ 90)?
     buffer.put vec item ?
 
 # Read the retained length and capacity before refilling and popping the owners.
 pub fn suffix n boundary mode -> result
-  let vec:Vector<owner>
+  let vec:buffer<owner>
   cap := n + 3
   buffer.init vec cap ?
   using on fail vec

@@ -1,5 +1,5 @@
 import std.vector_transfer (vector_append, vector_split_off)
-import std.owned_vector (Vector, vector_init, vector_len, vector_pop, vector_push, vector_release_empty, vector_reserve, vector_reserve_exact)
+import std.vector_storage (vector_init, vector_len, vector_pop, vector_push, vector_release_empty, vector_reserve, vector_reserve_exact)
 arithmetic wrapping
 
 # Initial lengths and capacities for a paired, split, growing or reserved run.
@@ -18,7 +18,7 @@ fn shape(n mode:word) -> a b ca cb:word
     ca = a
 
 static for (T, heap) in [(word, false), (owner, true)]
-  fn fill_{T}(edit vec:Vector<T>, first end:word)
+  fn fill_{T}(edit vec:buffer<T>, first end:word)
     for i in first..end
       tag := i * 2654435761 + 97
       static if heap
@@ -26,7 +26,7 @@ static for (T, heap) in [(word, false), (owner, true)]
       static else
         vector_push(edit vec, move tag)?
 
-  fn empty_{T}(take vec:Vector<T>, seed:word):word
+  fn empty_{T}(take vec:buffer<T>, seed:word):word
     h := seed
     if try invoke vector_len(&vec, size) then h = h * 33 + size
     while try invoke vector_pop(edit vec, item)

@@ -1,14 +1,14 @@
 import std.vector_transfer (vector_append, vector_split_off)
-import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_release_empty, vector_reserve, vector_reserve_exact)
+import std.vector_storage (vector_init, vector_pop, vector_push, vector_release_empty, vector_reserve, vector_reserve_exact)
 arithmetic wrapping
 
-fn fill(edit vec:Vector<owner>, base count:word)
+fn fill(edit vec:buffer<owner>, base count:word)
   for i in 0..count
     tag := base + i
     vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
 
 # Record the length before removing the residents in reverse order.
-fn consume(take vec:Vector<owner>, edit h:word)
+fn consume(take vec:buffer<owner>, edit h:word)
   h = h * 33 + vec.len
   while try invoke vector_pop(edit vec, item)
     using item
@@ -46,7 +46,7 @@ pub fn transfer_trace(n m mode arg:word):word
 
 pub resource Duty box:owner
 
-fn push_duty(edit vec:Vector<Duty>, tag:word)
+fn push_duty(edit vec:buffer<Duty>, tag:word)
   box := owner.from(tag, tag ^ 90)?
   duty:Duty := .(move box)
   on fail
@@ -54,7 +54,7 @@ fn push_duty(edit vec:Vector<Duty>, tag:word)
     drop box
   vector_push(edit vec, move duty)?
 
-fn settle(take vec:Vector<Duty>, edit h:word)
+fn settle(take vec:buffer<Duty>, edit h:word)
   while try invoke vector_pop(edit vec, duty)
     unpack duty box
     using box
