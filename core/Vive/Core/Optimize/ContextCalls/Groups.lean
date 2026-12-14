@@ -28,6 +28,8 @@ abbrev SharedInputs := Std.HashMap String (Std.HashMap Nat UInt64)
   | some (.input j) => materialized? i <|> inputs.bind (·[j]?)
   | some (.result pc _ true) =>
     match s.caller.code[pc]! with
+    | .step (.scalar _ (.integer op (.lit a) (.lit b))) .. =>
+      if op.dst == .octet then none else op.eval a b
     | .step (.bin op _ (.lit a) (.lit b)) .. => some (op.eval a b)
     | _ => materialized? i
   | _ => materialized? i
@@ -70,7 +72,10 @@ def CallIndex.rows (index : CallIndex) (q : CheckedProc) (requireKnown : Bool :=
     (known : SharedInputs := {}) : List (Site × Arguments) := Id.run do
   let sites := index.sites.getD q.decl.name []
   if sites.isEmpty then return []
-  let positions := q.decl.args.mapIdx fun i slot => if slot.live && (slot.ty matches .word) then some i else none
+  let packed := q.decl.args.any (fun s => s.live && (s.ty matches .integer _)) &&
+    q.code.any (· matches .step (.bin (.lanes ..) ..) ..)
+  let positions := q.decl.args.mapIdx fun i slot =>
+    if slot.live && ((slot.ty matches .word) || (packed && (slot.ty matches .integer _))) then some i else none
   let mut rows := []
   for site in sites do
     let args := site.formals positions known

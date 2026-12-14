@@ -66,6 +66,9 @@ private theorem read (raw : runOp policy s m op = .ok out) : Reads s op := by
 @[inline] private def assignment? : Op → Option Op
   | .bin fn d a b => (foldBin fn a b).map (.set d)
   | .select fn d a b v w => (foldCmp fn a b).map fun take => .set d (if take then v else w)
+  | .scalar d (.integer f (.lit a) (.lit b)) =>
+    -- Reference gives u8 a distinct tag even when its bits fit a word.
+    if f.dst == .octet then none else (f.eval a b).map (.set d ∘ .lit)
   | .countZeros side d (.lit x) => some (.set d (.lit (side.count x)))
   | _ => none
 
@@ -83,6 +86,10 @@ private theorem assigned (good : Reads s op) (hit : assignment? op = some dst) :
     obtain ⟨⟨_,x⟩,⟨_,y⟩⟩ := good
     have chosen := compare x y eq
     simp only [runOp,x,y,chosen,pure,Except.pure,bind,Except.bind]
+  · split at hit <;> try contradiction
+    rename_i word
+    obtain ⟨v,eq,rfl⟩ := Option.map_eq_some.mp hit
+    simp [runOp, scalarResult, readInteger, readArg, eq, integerValue, word, Except.bind]
   · cases hit
     rfl
 

@@ -1703,6 +1703,12 @@ state. This includes memory after a fault unwinds the caller stack. The
 [source theorem](../../proofs/lean/ViveProofs/Optimization/Graph.lean)
 extends the result through validated source expansion.
 
+A packed operation can specialize a worker for known integer inputs.
+For a signed byte `x` of −7, `lane.reduce_add(x.bits,8)` sums 249 and
+seven bytes of 255. The checker verifies the
+[inputs at each reached call](../Vive/Compiler/Optimization/Arguments.lean)
+and the [folded result](../Vive/Compiler/Optimization/Words.lean).
+
 For scheduled collection runs, `selectedExecution` can use the
 [bank reader](../Vive/Compiler/Optimization/Banks/Plan.lean).
 An allocation size can become a constant if both operands read the

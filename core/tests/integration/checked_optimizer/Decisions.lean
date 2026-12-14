@@ -137,7 +137,20 @@ pub fn sizes()
     let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
       | throw (IO.userError s!"unproved branch after literal choice in {name}")
 
+private def signedLanes : IO Unit := do
+  let checked ← IO.ofExcept (Vive.Compiler.fromSource "domain Delta = i8
+fn total(x:Delta):word
+  return lane.reduce_add(x.bits,8)
+pub fn main():word
+  return total(Delta(-7))?")
+  certified checked "main"
+  let plan ← IO.ofExcept (Vive.Compiler.Optimization.beforeLayout checked "main")
+  let body ← IO.ofExcept (plan.graph.procedure "total")
+  unless body.code.any (· matches .step (.set _ (.lit 2034)) ..) do
+    throw (IO.userError "expected the sum of 249 and seven sign-extension bytes")
+
 def BoundsTests.decisions (path : String) : IO Unit := do
+  signedLanes
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
   arrayTaps ((System.FilePath.mk path).withFileName "../typed_lanes/maps.vive")
   collections ((System.FilePath.mk path).withFileName "../../../bench/collections")

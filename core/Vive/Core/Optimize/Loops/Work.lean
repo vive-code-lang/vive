@@ -40,6 +40,8 @@ def Work.units (w : Work) (p : Prices := {}) : Nat :=
   | .call .. => {calls := 1, branches := branch}
   | .cmp .. => {branches := branch}
   | .select .. => {arithmetic := 1}
+  -- A packed reduction widens its lanes before combining them.
+  | .bin (.lanes .sum _) .. | .bin (.lanes .dot _) .. => {conversions := 1, arithmetic := 1}
   | _ => {arithmetic := 1, branches := branch}
 
 /-- Charge at least one instruction for each site in a code-size allowance. -/

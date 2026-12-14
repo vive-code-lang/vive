@@ -120,6 +120,8 @@ private def rewrite? (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Op
 private def knownResult (ins : Instr) (slot : Nat) : Option UInt64 :=
   match ins with
   | .step (.set d (.lit n)) .. => if d == slot then some n else none
+  | .step (.scalar d (.integer f (.lit a) (.lit b))) .. =>
+    if d == slot && f.fn == .bits && f.dst == .word then f.eval a b else none
   | .step (.divmod q r (.lit a) (.lit b)) .. =>
     if b == 0 then none
     else if r == slot then some (a % b)
@@ -155,6 +157,8 @@ private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : 
   -- The final materializer visits all operand kinds once.
   let rewritten := match op with
     | .scalar _ (.project ..) => if c.fields.contains pc then (rewrite? c pc s ins).getD ins else ins
+    | .scalar _ (.integer f ..) =>
+      if f.fn == .bits && f.dst == .word then (rewrite? c pc s ins).getD ins else ins
     | .bin .. | .set .. | .divmod .. | .select .. | .countZeros .. => (rewrite? c pc s ins).getD ins
     | _ => ins
   let edge := fun dst exit =>
