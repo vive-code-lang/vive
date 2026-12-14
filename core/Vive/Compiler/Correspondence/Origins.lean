@@ -109,6 +109,11 @@ def Origin (c : Context) (q : CheckedProc) :=
   (∃ i raw, Original c i raw q) ∨
     (instanceOf c.named q.decl.name = none ∧ c.keys.library.findProc? q.decl.name = some q)
 
+/-- Identify a linked data symbol whose contents the literal pool cannot certify. -/
+def missingData? (p : Proc) : Option String := do
+  let (symbol,_) ← p.locals.findSome? fun s => s.byteLiteral.bind (·.linked)
+  return s!"{p.sourceName}: the literal pool cannot verify linked data '{symbol}'"
+
 def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := do
   match selected : instanceOf c.named name, recipe : c.keys.library.findProc? name with
   | some i,none =>
@@ -127,9 +132,7 @@ def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := d
           letI := decideExpansion (code := q.code) built physical_code
           if valid : Faithful c i raw q then
             return ⟨q,.inl ⟨i,raw,selected,found,recipe,callback,valid,acts,built,rfl,physical_code⟩⟩
-          else match q.decl.locals.findSome? (fun s => s.byteLiteral.bind (·.linked)) with
-            | some (symbol,_) => throw s!"{raw.decl.sourceName}: the literal pool cannot verify linked data '{symbol}'"
-            | none => throw s!"{i.name}: invalid selected instance, literal, or typed instruction"
+          else throw ((missingData? raw.decl).getD s!"{i.name}: invalid selected instance, literal, or typed instruction")
   | none,some q =>
     have equal : q.decl.name = name := by
       rw [Checked.findProc?_eq] at recipe

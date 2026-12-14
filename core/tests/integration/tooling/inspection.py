@@ -624,6 +624,9 @@ def package_entries():
     data, = query("coverage", "tests/integration/packages/data", "fill")["exports"]
     link = data["proofs"]["selectedLink"]
     assert link["status"] == "unsupported" and "stride" in link["firstUnsupported"]["reason"], link
+    sample, = query("coverage", "tests/integration/packages/data", "sample")["exports"]
+    read = sample["proofs"]["sourceEvaluation"]
+    assert read["status"] == "unsupported" and read["firstUnsupported"]["reason"] == link["firstUnsupported"]["reason"], read
 
     workers = package_proofs("durable-kv/service", "workers")
     assert workers["typing"]["status"] == workers["sourceContract"]["status"] == "proved"

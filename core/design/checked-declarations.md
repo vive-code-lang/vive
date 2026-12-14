@@ -723,6 +723,8 @@ to a linked data symbol.
 In the [ramp package](../tests/integration/packages/data/lib.vive),
 `fill` calls `sample`, which reads `stride`. Both `selectedLink` and
 `sourceProgram` report `unsupported` and identify that symbol.
+Run `./dev coverage core/tests/integration/packages/data sample` to
+see the same limit on `sourceEvaluation` in the worker that reads the bytes.
 
 A mixed program has one meaning for each selected worker. The report
 counts retained Surface bodies, Core procedures, generated bodies and

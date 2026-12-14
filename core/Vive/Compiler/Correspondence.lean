@@ -171,8 +171,9 @@ private def sourceClaims (transitive : Bool) (r : Reader) (graph : Checked)
     match result with
     | .error e => return rows (fail (if body.isSome then e else Catalog.missingBody)) (fail e)
     | .ok (.inr cert) =>
-      let evaluation := selected?.elim (fail "requires a selected link")
-        (fun v => physicalEvaluation cert v.context graph bindings)
+      let evaluation := match selected? with
+        | none => fail ((Selection.missingData? q.decl).getD "requires a selected link")
+        | some v => physicalEvaluation cert v.context graph bindings
       return rows evaluation (ownership graph q.decl.name checks)
     | .ok (.inl s) =>
       let owned := if (Frame.unpack? s q).isSome then
@@ -187,7 +188,7 @@ private def sourceClaims (transitive : Bool) (r : Reader) (graph : Checked)
       if transitive then return rows (control true) owned
       match Frame.certify s input graph named q with
       | .ok _ => return rows (control false) owned
-      | .error e => return rows (fail e) owned
+      | .error e => return rows (fail ((Selection.missingData? q.decl).getD e)) owned
 
 private def selected (packageInput : Bool) : Value :=
   proved (["Selection.Validation.entry","Selection.Validation.call",
