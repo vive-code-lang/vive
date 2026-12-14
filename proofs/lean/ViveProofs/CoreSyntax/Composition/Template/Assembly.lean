@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Concrete
+import ViveProofs.CoreSyntax.Composition.Grouping
 import ViveProofs.CoreSyntax.Composition.Templates
 import ViveProofs.CoreSyntax.Composition.Template.Frame
 import ViveProofs.Parser.Family.Assembly.Rebind
@@ -13,6 +14,15 @@ open Parser.Family.Assembly (Symbolic)
 open Parser.Family.Declared (Document Signature header_iff)
 open Vive.Surface.Frame.DeclarationFamily (readLine)
 open Vive.Surface.Frame.DeclarationFamily renaming header → familyHeader
+
+/-- Retain all physical rows of a continued heading on a sibling split. -/
+def Part.takeBody (p : Part) (k : Nat) : Part :=
+  ⟨p.head,p.tail.take (p.continued+k)⟩
+
+theorem Part.takeBody_covers (p : Part) (k : Nat) :
+    (p.takeBody k).source ++ p.heading.tail.drop k = p.source := by
+  simp [takeBody,heading,source,List.drop_drop]
+
 namespace NamedAssembly
 
 def Content (block : String → List String → Prop) : List String → Prop
@@ -152,7 +162,8 @@ private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array 
 def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String) : List String → Prop
   | [] => False
   | h::rest =>
-    let p := Part.heading ⟨h,rest⟩
+    let raw : Part := ⟨h,rest⟩
+    let p := raw.heading
     let hd := p.head
     let xs := p.tail
     match Staged.localName? path hd with
@@ -162,10 +173,11 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
       match region? outer path hd xs with
       | some stop =>
         (sibling hd (xs.drop stop.val) ∧
-          Scoped sg cg path false names (hd :: xs.take stop.val) ∧ Scoped sg cg path false names (xs.drop stop.val)) ∨
+          Scoped sg cg path false names (raw.takeBody stop.val).source ∧
+          Scoped sg cg path false names (xs.drop stop.val)) ∨
         (let k := throughEnd xs
          let more := xs.drop k
-         stop.val < k ∧ Template.Frame sg cg names ⟨hd,xs.take k⟩ ∧
+         stop.val < k ∧ (raw.takeBody k).WithGroups (Template.Frame sg cg names) ∧
            (more = [] ∨ sibling hd more ∧ Scoped sg cg path false names more))
       | none =>
         match selector? path hd outer with
@@ -188,14 +200,14 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
             else outer = false ∧
               ((∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
                 (nested hd xs ∧ Sentence sg "declaration-block" path (printRows (hd::xs)) (.logical (some names))) ∨
-                Template.Frame sg cg names p)
+                raw.WithGroups (Template.Frame sg cg names))
 termination_by lines => lines.length
 decreasing_by
   all_goals simp_wf
   all_goals try
     have bound := stop.isLt
-    simp [xs,p,Part.heading] at bound
-  all_goals simp only [Part.heading,List.length_drop] at *
+    simp [xs,p,raw,Part.heading] at bound
+  all_goals simp only [Part.heading,Part.takeBody,Part.source,List.length_cons,List.length_take,List.length_drop] at *
   all_goals omega
 
 private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String) :
@@ -203,10 +215,11 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
   | _, [], _ => by unfold Scoped; infer_instance
   | 0, hd::xs, h => by simp at h
   | n+1, first::rest, h => by
-    let p := Part.heading ⟨first,rest⟩
+    let raw : Part := ⟨first,rest⟩
+    let p := raw.heading
     let hd := p.head
     let xs := p.tail
-    have size : xs.length ≤ n := by simp [xs,p,Part.heading]; simp at h; omega
+    have size : xs.length ≤ n := by simp [xs,p,raw,Part.heading]; simp at h; omega
     unfold Scoped
     dsimp only
     split
@@ -217,9 +230,10 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
     · split
       · rename_i stop _
         have fits : stop.val < xs.length := stop.isLt
-        letI := decideScopes c r path false names n (hd :: xs.take stop.val) (by simp; omega)
+        letI := decideScopes c r path false names n (raw.takeBody stop.val).source
+          (by simp [xs,p,Part.heading,raw] at fits; simp [raw,Part.takeBody,Part.source]; simp at h; omega)
         letI := decideScopes c r path false names n (xs.drop stop.val) (by simp; omega)
-        letI := Template.frame sg r names ⟨hd,xs.take (throughEnd xs)⟩
+        letI := (raw.takeBody (throughEnd xs)).withGroups _ (Template.frame sg r names)
         letI := decideScopes c r path false names n (xs.drop (throughEnd xs)) (by simp; omega)
         infer_instance
       · split
@@ -236,7 +250,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
             letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
             letI := sentence c "declaration-block" path (printRows (hd::xs)) (.logical (some names))
-            letI := Template.frame sg r names p
+            letI := raw.withGroups _ (Template.frame sg r names)
             split <;> infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)

@@ -85,8 +85,8 @@ private def checkSelectedFunction (pair : CoreSyntax.Composition.Reference sg cg
 
 private def checkSelectedFrame (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let text := "family Build({Head}, Kind, Mode, {slot}, {Cell})\n  Kind {Cell} = word\n" ++
-    "  pub Mode read<T> in x:T {slot}?:T ok = {slot} err =\n" ++
-    "  pub pr{Head} worker(x:{Cell} {slot}?:{Cell}) ok = {slot} err =\n" ++
+    "  pub Mode read<T>(x:T # )\n    {slot}?:T) ok = {slot} err =\n" ++
+    "  pub pr{Head} worker(x:{Cell} # )\n    {slot}?:{Cell}) ok = {slot} err =\n" ++
     "    lt x 100 else refused\n    dup {slot} x\n    return ok\n" ++
     "  refused:\n    return err\n  end\n  bind read<{Cell}> worker\n" ++
     "instantiate Build(oc, type, method, out, Cell)\npub fn caller():word => read<Cell>(9)?\n"
