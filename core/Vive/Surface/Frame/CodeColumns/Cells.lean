@@ -32,21 +32,23 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
   | some (.negSucc _) => throw s!"'{raw}' is negative in an unsigned column"
   | none => throw s!"expected a code, integer literal or integer-valued scalar member, got '{raw}'"
 
-def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
-  let atRow := fun msg => site.location ++ ": column '" ++ col.field ++ "': " ++ msg
+def cellValue (codes : Codes) (col : Column) (raw : String) : Except String String := do
   if let .floating p := col.encoding then
     let some bits := floatingBits? p raw |
-      throw (atRow s!"expected a decimal {p.spelling} literal or an integer ratio with a positive denominator, got '{raw}'")
+      throw s!"expected a decimal {p.spelling} literal or an integer ratio with a positive denominator, got '{raw}'"
     return toString bits.toNat
   let .unsigned width := col.encoding | do
-    let data ← (readBytes raw).mapError atRow
+    let data ← readBytes raw
     -- A compiled header carries exact bytes, independent of the host's string escapes.
     return data.foldl Core.ByteLiterals.appendHexByte ""
   if Core.ByteLiterals.packed raw then
-    return toString (← (Core.WordTable.byteEntry width raw).mapError atRow).toNat
-  let value ← (resolveNumber codes raw).mapError atRow
-  unless value >>> width.bits == 0 do throw (atRow s!"'{raw}' does not fit u{width.bits}")
+    return toString (← Core.WordTable.byteEntry width raw).toNat
+  let value ← resolveNumber codes raw
+  unless value >>> width.bits == 0 do throw s!"'{raw}' does not fit u{width.bits}"
   return toString value
+
+def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String :=
+  (cellValue codes col raw).tryCatch fun msg => invalidCodeRow site s!"column '{col.field}': {msg}"
 
 /-- Header byte columns contain two hex digits per byte. Reconstruct one
     literal token so zero, quotes and arbitrary bytes survive substitution. -/
@@ -87,7 +89,7 @@ def unsignedCell (codes : Codes) (group : CodeGroup) (table : String) (index : N
 /-- Read the same hex bytes from the checked source cell and the archived header. -/
 def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Line) :
     Except String String := do
-  let some raw := row.words[j+1]? | row.problem s!"missing column '{col.name}'"
+  let some raw := row.words[j+1]? | invalidCodeRow row s!"missing column '{col.name}'"
   match attrs with
   | .compiled _ => pure raw
   | .source .. => cell {} row col raw
@@ -132,7 +134,7 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
   group.members.zipIdx.mapM fun ((name,_),i) => do
     let row := d.body[i+1]!
     let cells := row.words.tail.toArray
-    unless cells.size == fields.size do row.problem (arityError name fields.size cells.toList)
+    unless cells.size == fields.size do invalidCodeRow row (arityError name fields.size cells.toList)
     let values ← (fields.zip cells).mapM fun (col,raw) =>
       match attrs,col.encoding with
       | .compiled _,.bytes => pure (byteToken raw)

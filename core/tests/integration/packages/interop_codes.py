@@ -280,7 +280,7 @@ pub fn sample(id:word) -> gain:word, delay:word
     invoke(tags, cache, 'check', error="unknown code family or record 'ColorDark'")
     row = next(n for n, text in enumerate(original.splitlines(), 1) if '(Low Floor)' in text)
     codes.write_text(original.replace('(Low Floor)', '(Low Low)'))
-    invoke(tags, cache, 'check', error=f"{codes.name}:{row}: duplicate code 'Limit::Low'")
+    invoke(tags, cache, 'check', error=f"{codes.name}:{row}:1: S_SYNTAX: duplicate code 'Limit::Low'")
     codes.write_text(original)
     getter = tags/'getter.vive'
     original = getter.read_text()
@@ -308,7 +308,7 @@ pub fn sample(id:word) -> gain:word, delay:word
         getter.write_text(original.replace('First Small Other', 'First ' + cells))
         invoke(tags, cache, 'check', error=f"'{label}:'")
     row = original.splitlines().index('  First Small Other') + 1
-    for value, error in (("MultiwordTestCode", f"{getter.name}:{row}: column 'kind': 'Kind::MultiwordTestCode' does not fit u8"),
+    for value, error in (("MultiwordTestCode", f"{getter.name}:{row}:1: S_SYNTAX: column 'kind': 'Kind::MultiwordTestCode' does not fit u8"),
                          ("Absent", "unknown code 'Kind::Absent'"),
                          ("Channel::Second", "expected a member of 'Kind'")):
         getter.write_text(original.replace('First Small', 'First ' + value))

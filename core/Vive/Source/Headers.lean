@@ -152,7 +152,7 @@ def Context.catalog (ctx : Context) (s : Scope) (r : Row) (stop : Cursor) (d : D
     Except String (Scope × Array Declaration) := do
   if d.header.words[1]?.any (·.contains '-') &&
       !(RowHead.after? (RowHead.bare r.slice) "codes").any (·.front == '`') then
-    d.header.problem "expected a code family name in backticks when it contains a hyphen"
+    Frame.invalidCodeRow d.header "expected a code family name in backticks when it contains a hyphen"
   let scope := {ctx.imported with issued := .pure ctx.issued}
   ctx.codes s (← Frame.FamilyColumns.read scope ctx.sites r stop d)
 

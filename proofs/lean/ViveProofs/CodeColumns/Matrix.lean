@@ -65,7 +65,7 @@ private theorem append_eq (src : Line) (b : Matrix) :
         a = finish b src row := by
   unfold Matrix.append
   cases tokens : src.words with
-  | nil => simp [Line.problem]
+  | nil => simp [invalidCodeRow,Vive.Surface.failAt]
   | cons key items =>
     have name : Vive.Text.before key '=' = (key.splitOn "=").head! := by
       rw [Text.before_eq,Text.takeWhile]
@@ -75,7 +75,7 @@ private theorem append_eq (src : Line) (b : Matrix) :
     · simp only [beq_iff_eq,arity,↓reduceIte,pure_bind,seed,memberName,tokens,List.tail_cons,show (key::items).head! = key by rfl]
       cases read : items.zipIdx.foldlM (Row.append codes fields src (locate src)) ⟨#[(key.splitOn "=").head!],b.tables⟩ <;>
         simp [read,arity,bind,Except.bind,pure,Except.pure,finish,line,eq_comm]
-    · simp [arity,Line.problem,bind,Except.bind]
+    · simp [arity,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
 
 theorem append_sound (width : b.tables.size = fields.size)
     (ok : Matrix.append codes fields locate b src = .ok a) :

@@ -21,15 +21,15 @@ theorem header_iff : Codes.checkHeader line name options = .ok () ↔ Header nam
   · simp only [Codes.checkHeader,valid,↓reduceIte,pure_bind,true_and]
     split
     · simp [Options,pure,Except.pure]
-    · simp [Options,Macro,← Text.hasPair_iff,← Grammar.Lexical.name_iff,Vive.Source.Line.problem,and_assoc, pure, Except.pure]
+    · simp [Options,Macro,← Text.hasPair_iff,← Grammar.Lexical.name_iff,invalidCodeRow,Vive.Surface.failAt,and_assoc, pure, Except.pure]
     · rename_i nonempty invalid
-      simp only [Options, Vive.Source.Line.problem]
+      simp only [Options, invalidCodeRow,Vive.Surface.failAt]
       constructor
       · intro bad; contradiction
       · rintro (empty | ⟨macroName,eq,_⟩)
         · contradiction
         · exact (invalid _ eq).elim
-  · simp [Codes.checkHeader,valid,Vive.Source.Line.problem,bind,Except.bind]
+  · simp [Codes.checkHeader,valid,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
 
 /-- The header after optional lookup generation. -/
 def Declared (name : String) (options : List String) (xs : List String) (entries : List Entry) : Prop :=

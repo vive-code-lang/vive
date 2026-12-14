@@ -84,7 +84,7 @@ def resolve (d : Source.Declaration) (owner? : Nat → Nat → String → Option
     let values ← line.words.zipIdx.mapM fun (raw,j) => do
       if i == 0 || j == 0 then return raw
       let some codes := owner? i (j-1) raw | return raw
-      let n ← (CodeColumns.resolveNumber codes raw).mapError (line.location ++ ": " ++ ·)
+      let n ← (CodeColumns.resolveNumber codes raw).tryCatch (invalidCodeRow line)
       return toString n
     body := body.push {line with content := .text values}
   return {d with body}

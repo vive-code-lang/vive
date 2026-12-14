@@ -120,16 +120,16 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
       let raw := spreadName word
       let name := labelPath raw
       let suffix := word.drop (2 + raw.length)
-      unless Frame.Codes.familyName name true && suffix.length > 1 do line.problem "expected ..Collection:Type"
+      unless Frame.Codes.familyName name true && suffix.length > 1 do Frame.invalidCodeRow line "expected ..Collection:Type"
       let pending ← get
       let codes := pending.head?.join.getD codes
       set pending.tail
       let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
-      let rows ← (({codes} : Frame.Family.Scope).rows name false arity).mapError (line.location ++ ": " ++ ·)
-      if rows.isEmpty then line.problem s!"expected fields from '{name}'"
+      let rows ← (({codes} : Frame.Family.Scope).rows name false arity).tryCatch (Frame.invalidCodeRow line)
+      if rows.isEmpty then Frame.invalidCodeRow line s!"expected fields from '{name}'"
       for i in [:rows.size] do
         let key := rows[i]![0]?.getD ""
-        unless Identifier.valid key true do line.problem s!"expected a field name in '{name}', found '{key}'"
+        unless Identifier.valid key true do Frame.invalidCodeRow line s!"expected a field name in '{name}', found '{key}'"
         if i > 0 then out := out ++ flags
         out := out.push (key ++ suffix)
     else out := out.push word

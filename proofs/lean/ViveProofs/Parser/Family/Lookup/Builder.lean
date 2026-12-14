@@ -7,6 +7,7 @@ import ViveProofs.Grammar.ByteCells
     among the preceding keys and carries the current member's tag. -/
 namespace ViveProofs.Parser.Family
 open Vive
+open Vive.Surface.Frame (invalidCodeRow)
 open Vive.Surface.Frame.CodeLookup
 open Vive.Core.Result (bind_ok)
 namespace Lookup
@@ -49,10 +50,10 @@ private theorem add_ok {g : CodeGroup} {b : Builder} {row : Line} (at_ : g.membe
     Builder.add g f j b row = .ok out ↔
       bs ≠ #[] ∧ bs ∉ b.keys.toList.map Prod.fst ∧ out = push b (bs,tag) := by
   rw [Builder.add,rawAt]
-  simp only [ok,Except.mapError,bind,Except.bind]
+  simp only [ok,Except.tryCatch,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
   rw [← key_nonempty,← model.marked,Std.HashSet.mem_iff_contains]
   cases bs.isEmpty <;> cases b.seen.contains bs <;>
-    simp [Line.problem,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,push,pure,Except.pure,eq_comm]
+    simp [invalidCodeRow,Vive.Surface.failAt,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,push,pure,Except.pure,eq_comm]
 
 private theorem add_iff {g : CodeGroup} {b : Builder} (at_ : g.members[b.keys.size]? = some (name,tag)) (model : Seen b) :
     Builder.add g f j b row = .ok out ↔ ∃ bs, Cell j row bs ∧
@@ -60,10 +61,10 @@ private theorem add_iff {g : CodeGroup} {b : Builder} (at_ : g.members[b.keys.si
   constructor
   · intro h
     cases cell : row.words[j+1]? with
-    | none => simp [Builder.add,cell,Line.problem] at h
+    | none => simp [Builder.add,cell,invalidCodeRow,Vive.Surface.failAt] at h
     | some raw =>
       cases decoded : readBytes raw with
-      | error e => simp [Builder.add,cell,decoded,Except.mapError,bind,Except.bind] at h
+      | error e => simp [Builder.add,cell,decoded,Except.tryCatch,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind] at h
       | ok bs =>
         obtain ⟨nonempty,fresh,rfl⟩ := (add_ok at_ model cell decoded).mp h
         exact ⟨bs,⟨nonempty,raw,cell,Grammar.ByteCells.decode_iff.mp decoded⟩,fresh,rfl⟩

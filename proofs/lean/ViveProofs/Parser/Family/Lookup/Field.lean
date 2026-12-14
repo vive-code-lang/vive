@@ -56,7 +56,7 @@ private theorem find_iff (read : columns d id = .ok cols) :
     rw [eq]
     simp [pure,Except.pure]
   · rename_i no
-    exact iff_of_false (by simp [Source.Line.problem]) (no j)
+    exact iff_of_false (by simp [Vive.Surface.Frame.invalidCodeRow,Vive.Surface.failAt]) (no j)
 
 theorem column_iff : column d field = .ok j ↔ Layout d ∧ ByteField d field j := by
   constructor

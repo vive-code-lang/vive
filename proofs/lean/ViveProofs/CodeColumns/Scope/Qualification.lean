@@ -49,7 +49,7 @@ private theorem pick_iff : pick fields site e = .ok text ↔ expand fields e tex
 
 private def insert (locate : Line → Line) (fields : List Field) (row : Line) (acc : Array Line) :
     Except String (ForInStep (Array Line)) := do
-  let label :: vs := row.words | (locate row).problem "missing code name"
+  let label :: vs := row.words | invalidCodeRow (locate row) "missing code name"
   let cells ← vs.zipIdx.mapM (pick fields (locate row))
   return .yield (acc.push (line row (label :: cells)))
 
@@ -57,7 +57,7 @@ private theorem insert_iff : insert locate fields row acc = .ok out ↔
     ∃ next, Row fields row next ∧ out = .yield (acc.push next) := by
   unfold insert Row
   cases row.words with
-  | nil => simp [Line.problem]
+  | nil => simp [invalidCodeRow,Vive.Surface.failAt]
   | cons label vs =>
     have get {ys} : List.mapM (pick fields (locate row)) vs.zipIdx = .ok ys ↔ cells fields vs ys :=
       map_iff (fun _ _ => pick_iff)

@@ -2322,6 +2322,10 @@ In a match, name the family once for all labels. A bit mask uses
 the assigned codes as bit positions. With `columns flags:u16<Event.mask>=0`,
 a member name selects its bit and `0` supplies the empty mask.
 
+If a generated member still contains a hole, the `S_SYNTAX` diagnostic
+gives the expanded spelling at the invocation. For `row_{key}`, check
+that `key` names an input or a visible selection.
+
 Use backticks when a code family shares its name with a template input.
 Inside `family Make Colors`, write ``codes `Colors` = Red Blue`` and
 `` `Colors`::Blue `` to keep the literal name. Quote a hyphenated name

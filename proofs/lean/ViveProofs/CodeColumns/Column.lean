@@ -47,7 +47,7 @@ private theorem encoding_iff : Column.parseEncoding site ty = .ok value ↔ ty =
   · simp [separate,pure,Except.pure]; exact eq_comm
   · simp [separate,pure,Except.pure]; exact eq_comm
   · simp only [←unsigned_iff]
-    cases h : WordWidth.ofName? ty <;> simp_all [Line.problem]
+    cases h : WordWidth.ofName? ty <;> simp_all [invalidCodeRow,Vive.Surface.failAt]
     exact eq_comm
 
 def Field (family raw : String) (col : Column) : Prop :=
@@ -73,7 +73,7 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
           | bytes => decide
           | floating p => cases p <;> decide
           | unsigned w => cases w <;> decide
-        simp [shape,Line.problem,empty,no,bind,Except.bind,and_assoc]
+        simp [shape,invalidCodeRow,Vive.Surface.failAt,empty,no,bind,Except.bind,and_assoc]
       simp only [empty,↓reduceIte,pure_bind]
       change (do
         let w ← Column.parseEncoding site (storage spelling).1
@@ -83,9 +83,9 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
       cases read : Column.parseEncoding site (storage spelling).1 <;>
         simp [read,keyOK,bind,Except.bind,pure,Except.pure,and_assoc]
       exact ⟨fun h => ⟨h.2.2,h.1.symm,h.2.1.symm⟩,fun h => ⟨h.2.1.symm,h.2.2.symm,h.1⟩⟩
-    · simp [shape,valid,Line.problem,bind,Except.bind,← Grammar.Lexical.name_iff,and_assoc]
+    · simp [shape,valid,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,← Grammar.Lexical.name_iff,and_assoc]
   · rename_i invalid
-    simp only [Line.problem]
+    simp only [invalidCodeRow,Vive.Surface.failAt]
     constructor
     · intro bad; contradiction
     · rintro ⟨_,_,e,_⟩

@@ -49,7 +49,7 @@ abbrev Key := Array UInt8 × Nat
 def column (d : Source.Declaration) (field : String) : Except String Nat := do
   let columns ← CodeColumns.columns d id
   let some index := CodeColumns.byteIndex? columns (d.header.words[1]! ++ "." ++ Source.memberName field)
-    | d.header.problem s!"lookup requires a bytes column named '{field}'"
+    | invalidCodeRow d.header s!"lookup requires a bytes column named '{field}'"
   return index
 
 structure Builder where
@@ -58,10 +58,10 @@ structure Builder where
 
 def Builder.add (codes : CodeGroup) (field : String) (index : Nat) (b : Builder) (row : Source.Line) :
     Except String Builder := do
-  let some raw := row.words[index+1]? | row.problem s!"missing lookup key '{field}'"
-  let key ← (CodeColumns.readBytes raw).mapError (row.location ++ ": " ++ ·)
-  if key.isEmpty then row.problem s!"empty lookup key in '{field}'"
-  if b.seen.contains key then row.problem s!"duplicate lookup key in '{field}'"
+  let some raw := row.words[index+1]? | invalidCodeRow row s!"missing lookup key '{field}'"
+  let key ← (CodeColumns.readBytes raw).tryCatch (invalidCodeRow row)
+  if key.isEmpty then invalidCodeRow row s!"empty lookup key in '{field}'"
+  if b.seen.contains key then invalidCodeRow row s!"duplicate lookup key in '{field}'"
   return ⟨b.seen.insert key,b.keys.push (key,codes.members[b.keys.size]!.2)⟩
 
 def keys (d : Source.Declaration) (field : Option String) : Except String (Array Key) := do

@@ -177,7 +177,7 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   unless named || fields.any (hasType · "word") do return d
   let site := locate d.body[0]!
   let pairs ← fields.mapM fun field => do
-    let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
+    let [name,ty] := field.splitOn ":" | invalidCodeRow site "expected a named code column"
     let (width,family) := storage ty
     return (name ++ ":" ++ width, family)
   let (names, scopes) := pairs.unzip
@@ -186,11 +186,11 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let families := scopes.toArray
   let mut body := #[schema]
   for row in d.body.extract 1 d.body.size do
-    let name :: cells := row.words | (locate row).problem "missing code name"
+    let name :: cells := row.words | invalidCodeRow (locate row) "missing code name"
     let values ← cells.zipIdx.mapM fun (raw,i) => do
       let some (family,mask) := families[i]?.join | return raw
       if mask && raw == "0" then return family ++ "::[]"
-      unless Identifier.valid raw do (locate row).problem s!"expected a member of '{family}', got '{raw}'"
+      unless Identifier.valid raw do invalidCodeRow (locate row) s!"expected a member of '{family}', got '{raw}'"
       let key := family ++ "::" ++ raw
       return if mask then key ++ ".mask" else key
     body := body.push {row with content := .text (name :: values)}

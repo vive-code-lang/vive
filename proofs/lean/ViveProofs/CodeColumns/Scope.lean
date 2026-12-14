@@ -109,26 +109,26 @@ theorem Select.value (x : Select (some (f,mask)) raw tagged) (family : Codes.Fam
   simp only [x.meaning family]
 
 def field (site : Line) (text : String) : Except String Field := do
-  let [name,ty] := text.splitOn ":" | site.problem "expected a named code column"
+  let [name,ty] := text.splitOn ":" | invalidCodeRow site "expected a named code column"
   let (width,family) := storage ty
   return (name ++ ":" ++ width, family)
 
 def item (site : Line) (scope : Option Role) (raw : String) : Except String String := do
   let some (family,mask) := scope | return raw
   if mask && raw == "0" then return family ++ "::[]"
-  unless Vive.Identifier.valid raw do site.problem s!"expected a member of '{family}', got '{raw}'"
+  unless Vive.Identifier.valid raw do invalidCodeRow site s!"expected a member of '{family}', got '{raw}'"
   let key := family ++ "::" ++ raw
   return if mask then key ++ ".mask" else key
 
 theorem field_iff : field site text = .ok col ↔ Assign text col := by
   unfold field Assign
   cases text.splitOn ":" with
-  | nil => simp [Line.problem]
+  | nil => simp [invalidCodeRow,Vive.Surface.failAt]
   | cons name ts =>
     cases ts with
-    | nil => simp [Line.problem]
+    | nil => simp [invalidCodeRow,Vive.Surface.failAt]
     | cons ty ts =>
-      cases ts <;> simp [Line.problem,pure,Except.pure,eq_comm,and_assoc]
+      cases ts <;> simp [invalidCodeRow,Vive.Surface.failAt,pure,Except.pure,eq_comm,and_assoc]
 
 theorem item_iff : item site f raw = .ok text ↔ Select f raw text := by
   cases f with
@@ -140,7 +140,7 @@ theorem item_iff : item site f raw = .ok text ↔ Select f raw text := by
     · simp [z,pure,Except.pure,eq_comm]
     · cases h : Vive.Identifier.valid raw
       · have bad : ¬Name raw := by rw [←name_iff,h]; decide
-        simp [z,h,bad,Line.problem,bind,Except.bind,pure,Except.pure]
+        simp [z,h,bad,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
       · have valid := (name_iff _).mp h
         simp [z,h,valid,eq_comm,pure,Except.pure,bind,Except.bind]
 

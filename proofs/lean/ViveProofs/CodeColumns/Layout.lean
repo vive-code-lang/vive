@@ -55,13 +55,13 @@ private theorem readList_iff (fs : List String) (cs : Array Column) :
         exact ih.mpr ⟨_,next,by simpa using eq⟩
 
 private def distinct (site : Line) (cs : Array Column) : Except String (Array Column) := do
-  unless Vive.allDistinct (cs.toList.map Column.name) do site.problem "duplicate code column"
+  unless Vive.allDistinct (cs.toList.map Column.name) do invalidCodeRow site "duplicate code column"
   return cs
 
 private theorem distinct_iff : distinct site cs = .ok out ↔ (cs.toList.map Column.name).Nodup ∧ cs = out := by
   rw [← Vive.allDistinct_iff]
   unfold distinct
-  cases Vive.allDistinct (cs.toList.map Column.name) <;> simp [Line.problem,bind,Except.bind,pure,Except.pure]
+  cases Vive.allDistinct (cs.toList.map Column.name) <;> simp [invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
 
 theorem columns_iff (h : Schema d fields) :
     columns d locate = .ok cs ↔ Shape d.header.words[1]! fields cs.toList ∧ (cs.toList.map Column.name).Nodup := by

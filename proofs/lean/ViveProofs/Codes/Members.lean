@@ -20,10 +20,10 @@ theorem parse_iff : CodeGroup.parseMember line token n = .ok (key,value) ↔ Ass
     simp only [beq_iff_eq,bne_iff_ne,ne_eq,plain,not_false_eq_true,
       ↓reduceIte,pure_bind,parts,← constant_iff]
     by_cases multiple : raw.contains '='
-    · simp_all [raw,stop,Vive.Source.Line.problem,bind,Except.bind]
+    · simp_all [raw,stop,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
     · cases read : integerConstant? raw with
-      | none => simp_all [name,raw,stop,Vive.Source.Line.problem]
-      | some val => cases val <;> simp_all [name,raw,stop,Vive.Source.Line.problem,pure,Except.pure,and_assoc] <;> omega
+      | none => simp_all [name,raw,stop,invalidCodeRow,Vive.Surface.failAt]
+      | some val => cases val <;> simp_all [name,raw,stop,invalidCodeRow,Vive.Surface.failAt,pure,Except.pure,and_assoc] <;> omega
 
 structure Model (b : CodeGroup.Builder) (xs : List Entry) (n : Nat) : Prop where
   index : Indexed b.byName xs
@@ -50,7 +50,7 @@ private theorem adds_of_read (h : Model b xs n) (read : CodeGroup.parseMember li
   unfold Fresh
   rw [← Grammar.Lexical.name_iff, ← h.index.member, ← h.seen, Std.HashMap.mem_iff_contains,
     Std.HashSet.mem_iff_contains]
-  simp only [CodeGroup.Builder.add,read,bind,Except.bind,pure,Except.pure,Vive.Source.Line.problem,
+  simp only [CodeGroup.Builder.add,read,bind,Except.bind,pure,Except.pure,invalidCodeRow,Vive.Surface.failAt,
     Std.HashMap.containsThenInsert_fst,Std.HashMap.containsThenInsert_snd,
     Std.HashSet.containsThenInsert_fst,Std.HashSet.containsThenInsert_snd]
   repeat' split <;> simp_all [insert]

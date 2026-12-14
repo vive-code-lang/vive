@@ -18,9 +18,9 @@ structure CodeGroup.Builder where
   if stop == token.utf8ByteSize then return (token,next)
   let member := token.extract 0 ⟨stop⟩
   let raw := token.extract ⟨stop+1⟩ token.endPos
-  if raw.contains '=' then line.problem s!"invalid code '{token}'"
+  if raw.contains '=' then invalidCodeRow line s!"invalid code '{token}'"
   let some (.ofNat n) := integerConstant? raw
-    | line.problem s!"expected a nonnegative integer or scalar member for '{member}', got '{raw}'"
+    | invalidCodeRow line s!"expected a nonnegative integer or scalar member for '{member}', got '{raw}'"
   return (member,n)
 
 def CodeGroup.Builder.add (family : String) (line : Source.Line) (b : Builder) (token : String) :
@@ -28,12 +28,12 @@ def CodeGroup.Builder.add (family : String) (line : Source.Line) (b : Builder) (
   -- Release the builder before inserting so both indexes and the member array stay exclusive.
   let {byName,members,seen,next} := b
   let (member,value) ← CodeGroup.parseMember line token next
-  unless Identifier.valid member do line.problem s!"invalid code '{member}'"
+  unless Identifier.valid member do invalidCodeRow line s!"invalid code '{member}'"
   let (named,byName) := byName.containsThenInsert member value
-  if named then line.problem s!"duplicate code '{family}::{member}'"
-  if value ≥ 2^64 then line.problem s!"code '{member}' exceeds a word"
+  if named then invalidCodeRow line s!"duplicate code '{family}::{member}'"
+  if value ≥ 2^64 then invalidCodeRow line s!"code '{member}' exceeds a word"
   let (assigned,seen) := seen.containsThenInsert value
-  if assigned then line.problem s!"duplicate value {value} in '{family}'"
+  if assigned then invalidCodeRow line s!"duplicate value {value} in '{family}'"
   return {byName,seen,members := members.push (member,value),next := value+1}
 
 def CodeGroup.Builder.row (family : String) (b : Builder) (line : Source.Line) : Except String Builder :=
@@ -45,7 +45,7 @@ def CodeGroup.Builder.start (body : Array Source.Line) : Builder :=
 
 def CodeGroup.read (header : Source.Line) (body : Array Source.Line) : Except String CodeGroup := do
   let b ← body.foldlM (CodeGroup.Builder.row header.words[1]!) (.start body)
-  if b.members.isEmpty then header.problem s!"empty code family '{header.words[1]!}'"
+  if b.members.isEmpty then invalidCodeRow header s!"empty code family '{header.words[1]!}'"
   return {family := header.words[1]!, byName := b.byName, members := b.members}
 
 /-- Export resolved values so clients need no numbering rules. -/
@@ -61,20 +61,20 @@ def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Decla
     return {d with body}
 
 def Codes.checkHeader (line : Source.Line) (name : String) (options : List String) : Except String Unit := do
-  unless Identifier.valid name true do line.problem "expected a code family name"
+  unless Identifier.valid name true do invalidCodeRow line "expected a code family name"
   match options with
   | [] => pure ()
   | ["c",symbol] =>
     unless symbol.startsWith "VIVE_CODES_" && symbol.length > 11 &&
         Identifier.valid symbol && !Vive.Text.hasPair symbol '_' do
-      line.problem "expected a C macro name starting with VIVE_CODES_"
-  | _ => line.problem "expected codes NAME [c VIVE_CODES_NAME]"
+      invalidCodeRow line "expected a C macro name starting with VIVE_CODES_"
+  | _ => invalidCodeRow line "expected codes NAME [c VIVE_CODES_NAME]"
 
 /-- Keep member order and any column data together through imports.
     A qualified member reference still resolves to its ordinal. -/
 def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeGroup.Attributes := none) :
     Except String (Codes × CodeGroup) := do
-  let "codes" :: name :: options := d.header.words | d.header.problem "expected a code family name"
+  let "codes" :: name :: options := d.header.words | invalidCodeRow d.header "expected a code family name"
   Codes.checkHeader d.header (SourceSlots.spelling name) options
   let group ← CodeGroup.read d.header d.body
   let group := attrs.elim group group.withAttributes
@@ -98,7 +98,7 @@ def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Exce
   if (schema? d).isNone then return group.header d
   for h : i in [:group.members.size] do
     unless group.members[i].2 == i do
-      (locate d.body[i+1]!).problem "code columns use dense row numbers. Put a sparse wire code in a column"
+      invalidCodeRow (locate d.body[i+1]!) "code columns use dense row numbers. Put a sparse wire code in a column"
   return d
 
 end CodeColumns

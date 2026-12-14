@@ -3,9 +3,13 @@ import Vive.Source.Syntax
 import Vive.Source.TypeGroups
 import Vive.Source.Word
 import Vive.Surface.Frame.Tables
+import Vive.Surface.Token
 import Vive.Identifier
 
 namespace Vive.Surface.Frame
+
+def invalidCodeRow (row : Source.Line) (reason : String) : Except String α :=
+  failAt (row.file.getD "<source>") (Site.atPosition row.number row.column) "S_SYNTAX" reason
 
 def Codes.familyName (name : String) (hyphen := false) :=
   if name.contains '.' then (name.splitOn ".").all (Identifier.valid · hyphen)
@@ -43,7 +47,7 @@ def Column.parseEncoding (site : Line) (ty : String) : Except String Encoding :=
   | _ =>
     match Core.IR.WordWidth.ofName? ty with
     | some w => .ok (.unsigned w)
-    | none => site.problem s!"unknown column type '{ty}'; expected u8, u16, u32, u64, word, f32, f64 or bytes"
+    | none => invalidCodeRow site s!"unknown column type '{ty}'; expected u8, u16, u32, u64, word, f32, f64 or bytes"
 
 def familyRole (name : String) : String × Bool :=
   if name.endsWith ".mask" then (name.dropRight 5,true) else (name,false)
@@ -61,9 +65,9 @@ def storage (ty : String) : String × Option (String × Bool) :=
   | _ => (Core.IR.WordWidth.storageName ty,none)
 
 def Column.read (family : String) (site : Line) (field : String) : Except String Column := do
-  let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
-  unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
-  if ty == "" then site.problem s!"missing type for code column '{name}'"
+  let [name,ty] := field.splitOn ":" | invalidCodeRow site "expected a named code column"
+  unless Identifier.valid name do invalidCodeRow site s!"invalid column name '{name}'"
+  if ty == "" then invalidCodeRow site s!"missing type for code column '{name}'"
   let encoding ← Column.parseEncoding site (storage ty).1
   return ⟨family ++ "." ++ name,name,encoding⟩
 
@@ -98,7 +102,7 @@ def readColumns (family : String) (site : Line) (fields : List String) : Except 
   let mut cols := #[]
   for field in fields do
     cols := cols.push (← Column.read family site field)
-  unless Vive.allDistinct (cols.toList.map Column.name) do site.problem "duplicate code column"
+  unless Vive.allDistinct (cols.toList.map Column.name) do invalidCodeRow site "duplicate code column"
   return cols
 
 /-- A family with attributes has one name per row. Collect names before

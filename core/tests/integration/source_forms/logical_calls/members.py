@@ -271,6 +271,28 @@ pub fn caller(n:word) -> tag a b:word
 """, [WORD])
         assert observe(fn, 23) == (1, 28, 9)
 
+    def test_collection_errors_identify_the_imported_or_expanded_row(self):
+        provider = self.source.with_name("catalog.vive")
+        self.source.write_text("import catalog (Rows)\npub fn caller():word => 1\n")
+        projection = """fragment Emit(syntax key={missing})
+  row_{key} 7
+pub static codes Rows columns rank:word
+  expand Emit()
+"""
+        for source, line, reason in [
+            (projection, 4, "row_{missing}"),
+            ("pub codes Rows columns rank:u8\n  Key 300\n", 2, "does not fit u8"),
+            ("pub record Rows ..Missing:word derive copy forget\n", 1, "unknown code family or record"),
+        ]:
+            with self.subTest(reason=reason):
+                provider.write_text(source)
+                report = subprocess.run([SURFACE, "check", self.source], capture_output=True, text=True)
+                self.assertEqual(report.returncode, 2, report.stderr)
+                issue = json.loads(report.stderr)["diagnostic"]
+                self.assertEqual((issue["code"], issue["source"], issue["line"]),
+                                 ("S_SYNTAX", str(provider), line))
+                self.assertIn(reason, issue["message"])
+
     def test_variant_and_wire_codes_cannot_publish_the_same_family(self):
         rates = self.work / "rates.vive"
         cases = "pub variant Rate = Free | Paid n:word\n"

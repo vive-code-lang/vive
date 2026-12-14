@@ -62,7 +62,7 @@ private theorem at_index (g : CodeGroup) (i : Nat) (h : i < g.members.size) :
 
 private def checkIndex (g : CodeGroup) (d : Declaration) (locate : Line → Line) (i : Nat) : Except String Unit :=
   if okAt g i then pure ()
-  else (locate d.body[i+1]!).problem "code columns use dense row numbers. Put a sparse wire code in a column"
+  else invalidCodeRow (locate d.body[i+1]!) "code columns use dense row numbers. Put a sparse wire code in a column"
 
 private theorem header_eq (g : CodeGroup) (h : Schema d fields) :
     header g d locate = (do
@@ -87,7 +87,7 @@ private theorem indices (xs : List Nat) :
   | cons i xs ih =>
     simp only [List.forIn_cons,List.forall_mem_cons]
     cases here : okAt g i
-    · simp [checkIndex,here,Line.problem,bind,Except.bind]
+    · simp [checkIndex,here,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
     · simpa [checkIndex,here] using ih
 
 theorem header_iff (g : CodeGroup) (h : Schema d fields) :

@@ -3520,6 +3520,11 @@ codes Color c VIVE_CODES_COLOR
 pub fn blue():word => Color::Blue
 ```
 
+Malformed members, duplicate names or values, invalid column cells and
+unresolved record spreads receive `S_SYNTAX` at the declaring row.
+An imported row keeps its source file.
+For a projected row from a fragment, the location is the expansion site.
+
 An indented member row can contain several names. For example, `import Blue as Sky` declares four members. Template keywords also denote literal names here. Use `static codes` to generate rows. Blank lines and comments introduce no names. Family and member names start with an ASCII letter or underscore and can then include digits. Member names and values are unique within a family. Each family belongs to its defining module. Requested C macro names must be distinct across linked declarations.
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.

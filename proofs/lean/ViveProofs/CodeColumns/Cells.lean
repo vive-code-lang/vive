@@ -56,46 +56,53 @@ open CoreSyntax.Physical.Tables (Packed byteEntry_iff)
 def Unsigned (codes : Codes) (w : Vive.Core.IR.WordWidth) (raw : String) (n : Nat) :=
   if raw.startsWith "be\"" then ∃ v, Packed w raw v ∧ n = v.toNat else Value codes raw n
 
+private theorem cell_ok (codes : Codes) (site : Vive.Source.Line) (col : Column) (raw text : String) :
+    cell codes site col raw = .ok text ↔ cellValue codes col raw = .ok text := by
+  unfold cell
+  cases cellValue codes col raw <;> simp [Except.tryCatch,invalidCodeRow,Vive.Surface.failAt]
+
 theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w : Vive.Core.IR.WordWidth) :
     cell codes site ⟨name,label,.unsigned w⟩ raw = .ok text ↔
       ∃ n, Unsigned codes w raw n ∧ n < 2^w.bits ∧ text = toString n := by
   have prefix_ : Vive.Core.ByteLiterals.packed raw = raw.startsWith "be\"" :=
     Bool.eq_iff_iff.mpr ((CoreSyntax.Physical.Tables.prefix_iff raw).trans (Text.startsWith_iff raw "be\"").symm)
-  unfold cell Unsigned
+  rw [cell_ok]
+  unfold cellValue Unsigned
   dsimp only
   rw [prefix_]
   by_cases pre : raw.startsWith "be\""
   · simp only [pre,↓reduceIte,←byteEntry_iff]
     cases read : Vive.Core.WordTable.byteEntry w raw with
-    | error e => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure]
+    | error e => simp [read,bind,Except.bind,pure,Except.pure]
     | ok v =>
       have fits := (byteEntry_iff.mp read).fits
       change v.toNat < 2^w.bits at fits
-      simp [read,Except.mapError,bind,Except.bind,pure,Except.pure,fits,eq_comm]
+      simp [read,bind,Except.bind,pure,Except.pure,fits,eq_comm]
   simp only [if_neg pre,←resolve_iff]
   cases read : resolveNumber codes raw with
-  | error e => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure]
+  | error e => simp [read,bind,Except.bind,pure,Except.pure]
   | ok value =>
     by_cases fits : value < 2^w.bits <;>
       simp [Nat.shiftRight_eq_div_pow,Nat.div_eq_zero_iff_lt (Nat.two_pow_pos _),
-        read,Except.mapError,bind,Except.bind,pure,Except.pure,throw,fits]
+        read,bind,Except.bind,pure,Except.pure,throw,fits]
     exact eq_comm
 
 theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
     cell codes site ⟨name,label,.bytes⟩ raw = .ok text ↔
       ∃ data, Grammar.ByteCells.Literal raw data ∧ text = Text.Hex.encode data := by
-  unfold cell
+  rw [cell_ok]
+  unfold cellValue
   dsimp only
   cases read : Vive.Surface.Frame.CodeColumns.readBytes raw with
   | error e =>
-    simp only [Except.mapError,bind,Except.bind]
+    simp only [bind,Except.bind]
     constructor
     · intro bad; contradiction
     · rintro ⟨data,h,_⟩
       have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
       rw [read] at pass; contradiction
   | ok bytes =>
-    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.appended,String.empty_append,Except.ok.injEq]
+    simp only [bind,Except.bind,pure,Except.pure,Text.Hex.appended,String.empty_append,Except.ok.injEq]
     constructor
     · intro eq
       exact ⟨_,Grammar.ByteCells.decode_iff.mp read,eq.symm⟩
@@ -248,7 +255,8 @@ theorem encoded_iff : floatingBits? p raw = some bits ↔ Literal raw ∧ bits =
 theorem floating_iff (codes : Codes) (col : String) :
     cell codes site ⟨col,label,.floating p⟩ raw = .ok text ↔
       Literal raw ∧ text = toString (encoded p raw).toNat := by
-  unfold cell
+  rw [cell_ok]
+  unfold cellValue
   dsimp only
   cases read : floatingBits? p raw with
   | none =>
