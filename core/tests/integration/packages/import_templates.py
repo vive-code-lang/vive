@@ -563,21 +563,21 @@ static table Keys
   offered
 static table Fields
   offered 0
-codes Labels = refused=7
-pub family Declare Input
-  codes Original columns slot:u8<Labels>
+codes `Labels` = refused=7
+pub family Declare Labels
+  codes `Original-labels` columns slot:u8<`Labels`>
     Entry refused
-  record Cell ..Fields:word ..{Input}:word derive copy forget
+  record Cell ..Fields:word ..{Labels}:word derive copy forget
   static for source in [Cell]
     static table `Fields` =
       static for label i in source
         (label,i)
-  static codes Labels
+  static codes `Labels`
     static for label i in Fields
       label=i
   variant Reply
     Accept ..Keys:word
-    Decline ..{Input}:word
+    Decline ..{Labels}:word
     derive copy forget
 pub family Measure number product
   static codes Own
@@ -609,7 +609,7 @@ pub fn test():word
   value := Reply.Decline(read_refused()?)
   match value
     Accept(..) => return offered
-    Decline(..) => return refused +% Labels::refused +% Original::Entry.slot
+    Decline(..) => return refused +% Labels::refused +% `Original-labels`::Entry.slot
 """, lib.name)
     (lib / "lib.vive").write_text(source.replace("number.bit_width", "Width.bit_width"))
     invoke(app, error="expected a constant word expression")

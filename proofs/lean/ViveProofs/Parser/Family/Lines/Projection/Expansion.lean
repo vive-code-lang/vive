@@ -58,7 +58,7 @@ private theorem lookupHeader {first : ExpandedRow} {body : Array ExpandedRow} (c
     Written (Lookup.block path ((#[first] ++ body).map (·.text)) 0).header.words := by
   have front (x : String) (xs : Array String) : (#[x] ++ xs)[0]! = x := by
     rw [getElem!_pos _ _ (by simp; omega),Array.getElem_append_left (by simp)]; rfl
-  simpa [Lookup.block,front,Vive.Source.Line.words,Vive.Source.Instruction.words] using namedMacro (catalogWords clean)
+  simpa [Lookup.block,front,Vive.Source.Line.words,Vive.Source.Instruction.words] using namedMacro (catalogTokens clean)
 
 private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : intro path lines pos row) : Single row.text := by
   obtain ⟨data,rs,title_,mem⟩ := h

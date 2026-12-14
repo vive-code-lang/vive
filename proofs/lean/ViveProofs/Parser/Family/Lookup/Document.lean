@@ -62,19 +62,19 @@ theorem rows_filled (hit : row ∈ rows path xs first) : row.words ≠ [] := by
   | cons x xs => simp [words] at read; cases read; exact List.cons_ne_nil _ _
 
 def block (path : String) (lines : Array String) (pos : Nat) : Source.Declaration :=
-  let words := Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)
+  let words := Vive.Surface.Frame.Codes.namedMacro (Source.catalogTokens lines[pos]!.toSubstring)
   {exported:=Source.RowHead.begins lines[pos]!.toSubstring ["pub"],header:=⟨pos+1,.text words,some path,1⟩,
    body:=Vive.Surface.Frame.CodeColumns.complete (Vive.Surface.Frame.CodeColumns.annotate
      (Source.Headers.catalogDeclaration (Source.catalog words) ⟨pos+1,.text words,some path,1⟩
        (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray).body)}
 
-theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)) = block path lines pos := by
+theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.catalogTokens lines[pos]!.toSubstring)) = block path lines pos := by
   have eq : members path lines (pos+1) #[] = (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray := by
     simpa using congrArg List.toArray (members_eq path lines (pos+1) #[])
   unfold capture block vocabulary
   dsimp only
   rw [eq]
-  cases Source.catalog (Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)) <;> rfl
+  cases Source.catalog (Vive.Surface.Frame.Codes.namedMacro (Source.catalogTokens lines[pos]!.toSubstring)) <;> rfl
 
 private theorem cells_filled {src : Array Source.Line}
     (all : ∀ row ∈ src.toList, row.words ≠ [])

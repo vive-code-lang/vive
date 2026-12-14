@@ -17,7 +17,9 @@ open Vive.Surface.Frame (DeclarationFamily)
 theorem present_block : Present (block path lines pos) := fun _ mem =>
   block_filled (List.mem_of_mem_drop mem)
 
-def groupName (d : Source.Declaration) := "_codes_" ++ d.header.words[1]!
+def groupName (d : Source.Declaration) :=
+  let family := Source.memberName d.header.words[1]!
+  "_codes_" ++ (if family.contains '-' then Identifier.component family else family)
 
 def emitted (doc : Source.Declaration) (r : Request) (ks : List Key) (d : DeclarationFamily) :=
   (rendered d r.operation (groupName doc) ks.toArray ++ [String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2)]).map (publish doc.exported)
@@ -31,7 +33,7 @@ private theorem expand_eq (doc : Source.Declaration) (h : doc = block path lines
       let body ← standard r.operation (groupName doc) labels
       return (body.push (String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2))).map (publish doc.exported)) := by
   subst doc
-  change request path (pos+1) (Source.codeParts (Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring))).1 = .ok r at read
+  change request path (pos+1) (Source.codeParts (Vive.Surface.Frame.Codes.namedMacro (Source.catalogTokens lines[pos]!.toSubstring))).1 = .ok r at read
   simp only [expand,read,bind,Except.bind,capture_eq,layout]
   rfl
 

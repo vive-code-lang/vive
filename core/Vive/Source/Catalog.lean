@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.HeaderKinds
+import Vive.Source.TypeGroups
 import Vive.Source.LineLexer
 import Vive.Source.Rows.Indented
 
@@ -7,7 +8,15 @@ import Vive.Source.Rows.Indented
     Discovery and member collection share these boundaries. -/
 namespace Vive.Source
 
-def catalogWords (row : Substring) := (lineTokens row).drop (RowHead.begins row ["pub"]).toNat
+def catalogTokens (row : Substring) := (lineTokens row).drop (RowHead.begins row ["pub"]).toNat
+
+/-- Projected headers keep their token spellings until they are emitted
+    as declarations. A code family binds the name inside backticks. -/
+def bindCatalogName : List String → List String
+  | "codes" :: name :: tail => "codes" :: memberName name :: tail
+  | words => words
+
+def catalogWords (row : Substring) := bindCatalogName (catalogTokens row)
 
 def codesHead (row : Substring) := RowHead.begins row ["codes"] || RowHead.begins row ["pub","codes"]
 

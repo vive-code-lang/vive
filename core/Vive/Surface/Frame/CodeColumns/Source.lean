@@ -23,7 +23,7 @@ def Codes.namedMacro (words : List String) : List String :=
   match words with
   | "codes" :: name :: "c" :: suffix =>
     if suffix.isEmpty || suffix.head? == some "lookup" then
-      "codes" :: name :: "c" :: Codes.macroName name :: suffix
+      "codes" :: name :: "c" :: Codes.macroName (Source.memberName name) :: suffix
     else words
   | _ => words
 

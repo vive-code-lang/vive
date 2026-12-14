@@ -3,6 +3,7 @@ import ViveProofs.Parser.Family.Lines.Catalog
 import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Lookup.Expand
 import ViveProofs.Codes.Lookup.Producer.Rows
+import ViveProofs.Wire.Component
 
 /-! Literal and indexed lookups occupy one physical line per
     emitted row. -/
@@ -52,7 +53,7 @@ theorem namedMacro (h : Written ws) : Written (Vive.Surface.Frame.Codes.namedMac
   split <;> try exact h
   split <;> try exact h
   simp only [Written,List.forall_mem_cons] at h ⊢
-  exact ⟨h.1,h.2.1,h.2.2.1,symbol h.2.1,h.2.2.2⟩
+  exact ⟨h.1,h.2.1,h.2.2.1,symbol h.2.1.memberName,h.2.2.2⟩
 
 private theorem decimal_list (ns : List Nat) : Written (ns.map toString) := by
   intro s mem
@@ -146,7 +147,13 @@ private theorem second (h : Written ws) : Single ws[1]! := by
 
 theorem lookup (h : Lookup.Expansion doc rows) (input : Written doc.header.words) : Written rows := by
   obtain ⟨r,ks,d,prep,_,lib,rfl⟩ := h
-  have group : Single (Lookup.groupName doc) := (by decide : Single "_codes_").append (second input)
+  have group : Single (Lookup.groupName doc) := by
+    unfold Lookup.groupName
+    apply Single.append (by decide : Single "_codes_")
+    split
+    · have absent : ¬Wire.Component.NameChar '\n' := by unfold Wire.Component.NameChar; decide
+      exact fun h => absent (Wire.Component.alphabet h)
+    · exact (second input).memberName
   obtain ⟨header,suffix⟩ := parts_written input
   have rest : Written r.plain := by
     rw [prep.1] at header

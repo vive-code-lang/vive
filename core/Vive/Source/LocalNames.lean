@@ -98,6 +98,7 @@ def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.r
     if n.isEmpty || name.startsWith "edit:" || name == "edit" && rest.head?.any (·.startsWith ":") then return found
     return {found with inputs := found.inputs.push (n,public_,row.number)}
   | "codes" :: name :: _ | "static" :: "codes" :: name :: _ =>
+    let name := memberName name
     return {found with codes := found.codes.push (name,public_,row.number),catalog := found.catalog.add row public_}
   | "table" :: name :: tail =>
     let tables := found.tables.push (name,public_,row.number)

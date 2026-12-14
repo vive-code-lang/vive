@@ -61,7 +61,7 @@ def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Decla
     return {d with body}
 
 def Codes.checkHeader (line : Source.Line) (name : String) (options : List String) : Except String Unit := do
-  unless Identifier.valid name do line.problem "expected a code family name"
+  unless Identifier.valid name true do line.problem "expected a code family name"
   match options with
   | [] => pure ()
   | ["c",symbol] =>

@@ -3043,6 +3043,11 @@ After `import palette as p`, use `p.Color::Blue` for the member,
 table rows. The same qualified names work in array counts, field
 spreads, code columns, `match`, `maskof` and `nameof`.
 
+Backticks in a code family header protect its name from substitution,
+as in ``static codes `Labels` ``. They do not become part of the name.
+A hyphenated name requires backticks, as in ``codes `paint-colors` = Blue``.
+Give such a family an explicit macro name if you expose it to C.
+
 For a short enumeration, put the members after `=` on the same row. For example, `codes Phase = Idle Wait=7 Resume` assigns 0, 7 and 8. Spaces around a member’s `=` are optional. For a longer list, write `codes Phase` and indent one or more rows of members. A dedent or the end of the file closes the declaration.
 
 <a id="s-frame-003"></a>

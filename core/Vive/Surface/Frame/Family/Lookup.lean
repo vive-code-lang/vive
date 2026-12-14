@@ -110,12 +110,13 @@ def publish (exported : Bool) (line : String) :=
   if exported && (line.startsWith "fn " || line.startsWith "codes ") then "pub " ++ line else line
 
 def expand (path : String) (lines : Array String) (pos : Nat) : Except String (Array String) := do
-  let header := Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)
+  let header := Codes.namedMacro (Source.catalogTokens lines[pos]!.toSubstring)
   let parts := Source.codeParts header
   let req ← request path (pos+1) parts.1
   let doc := capture path lines pos header
   let labels ← keys doc req.field
-  let group := "_codes_" ++ header[1]!
+  let family := Source.memberName header[1]!
+  let group := "_codes_" ++ (if family.contains '-' then Identifier.component family else family)
   let body ← standard req.operation group labels
   return (body.push (String.intercalate " " (req.plain ++ parts.2))).map (publish doc.exported)
 

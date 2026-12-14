@@ -99,9 +99,8 @@ private theorem remapped (e : Option Vive.Surface.Frame.Expansion) (d : Vive.Sou
   | some img => exact located img ok
 
 private theorem publicWords (row : Vive.Source.Rows.HeaderRow) :
-    Written (Vive.Source.catalogWords row.slice) := by
-  unfold Vive.Source.catalogWords
-  exact fun _ mem => header_words row _ (List.mem_of_mem_drop mem)
+    Written (Vive.Source.catalogWords row.slice) :=
+  bindCatalogName (fun _ mem => header_words row _ (List.mem_of_mem_drop mem))
 
 private theorem read_rows (input : Raw d.body)
     (h : Vive.Surface.Frame.FamilyColumns.read scope sites r stop d = .ok out) : Raw out.body := by

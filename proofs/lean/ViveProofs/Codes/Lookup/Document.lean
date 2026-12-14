@@ -17,7 +17,7 @@ def sourceRows (xs : List String) (depth := 0) : List String :=
 /-- Capture the original vocabulary block at a zero-based source row. -/
 def document (path text : String) (index : Nat) : Source.Declaration :=
   let lines := text.splitOn "\n"
-  let words := Surface.Frame.Codes.namedMacro (Source.catalogWords lines[index]!.toSubstring)
+  let words := Surface.Frame.Codes.namedMacro (Source.catalogTokens lines[index]!.toSubstring)
   let rows : List Source.Line :=
     let body := (sourceRows (lines.drop (index+1))).zipIdx (index+2)
     body.filterMap fun (raw,n) => do

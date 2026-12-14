@@ -17,21 +17,21 @@ open Text (Suffix width shift_pos)
 
 /-- Both parts of a qualified member are source names. Their separator
     occurs exactly once, including when a member was interpolated. -/
-theorem plain (h : Name s) : ':' ∉ s.toList := h.excludes (by
+theorem plain (h : Name s hyphen) : ':' ∉ s.toList := h.excludes (by
   unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
-  decide)
+  cases hyphen <;> decide)
 
-private theorem no_colon (h : Name s) : s.contains ':' = false := by
+private theorem no_colon (h : Name s hyphen) : s.contains ':' = false := by
   cases hit : s.contains ':' with
   | false => rfl
   | true => exact (plain h ((Text.contains_iff ..).mp hit)).elim
 
-theorem unjoinedLabel (h : Name s) : CodeLabel.joined? s codes = none := by
+theorem unjoinedLabel (h : Name s hyphen) : CodeLabel.joined? s codes = none := by
   have empty : Codes.parts? s = none := by simp [Codes.parts?,no_colon h,guard]
   rw [CodeLabel.joined?,empty]; rfl
 
 /-- Linking can mark a family name without introducing a member separator. -/
-theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s)) : CodeLabel.joined? s codes = none := by
+theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s) hyphen) : CodeLabel.joined? s codes = none := by
   by_cases linked : Vive.SourceSlots.marked s
   · have free := plain h
     simp only [Vive.SourceSlots.spelling,linked,↓reduceIte] at free
@@ -42,7 +42,7 @@ theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s)) : CodeLabel.join
     have absent : s.contains ':' = false := Bool.eq_false_iff.mpr (mt (Text.contains_iff ..).mp no)
     have empty : Codes.parts? s = none := by simp [Codes.parts?,absent,guard]
     rw [CodeLabel.joined?,empty]; rfl
-  · exact unjoinedLabel (by simpa [Vive.SourceSlots.spelling,linked] using h)
+  · exact unjoinedLabel (hyphen:=hyphen) (by simpa [Vive.SourceSlots.spelling,linked] using h)
 
 theorem literalLabel (h : Name s hyphen) : labelName s = s := by
   have plain : s.front ≠ '`' := by
@@ -52,11 +52,11 @@ theorem literalLabel (h : Name s hyphen) : labelName s = s := by
     exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '`') first
   simp [labelName,plain]
 
-theorem symbolLabel (h : Name (Vive.SourceSlots.spelling s)) : labelName s = s := by
+theorem symbolLabel (h : Name (Vive.SourceSlots.spelling s) hyphen) : labelName s = s := by
   by_cases linked : Vive.SourceSlots.marked s
   · have mark : s.front = '#' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp linked).1
     simp [labelName,mark]
-  · exact literalLabel (by simpa [Vive.SourceSlots.spelling,linked] using h : Name s)
+  · exact literalLabel (by simpa [Vive.SourceSlots.spelling,linked] using h : Name s hyphen)
 
 def FamilyName (s : String) (hyphen := false) :=
   ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x hyphen

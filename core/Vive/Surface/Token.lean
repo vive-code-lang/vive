@@ -134,7 +134,7 @@ def Site.delimiter (s : Site) (text : String) : Token := {s with text,role := .o
 def Site.forwarded (s : Site) (text : String) : Token := {s with text, role := .forwarded}
 
 def ColumnName.token (col : ColumnName) (site : Site) : Token :=
-  {site.token (SourceSlots.spelling col.family) with role := .column col}
+  {site.token ("`" ++ SourceSlots.spelling col.family ++ "`") with role := .column col}
 
 /-- Exclusive end of a single-line spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width

@@ -214,22 +214,22 @@ def Files.dataExports (files : Files) (symbols : FileSymbols)
     "@" ++ relativeImport file dir ++ "#"
   let localKey := fun n => key (label?.elim n (·.get ++ n))
   -- Qualification must leave invalid spellings for the declaration reader.
-  let select := fun (members : LocalNames.Members) (hyphens : Bool) =>
+  let select := fun (members : LocalNames.Members) =>
     members.foldl (init := (({}, {}) : Symbols × Symbols)) fun (own,pub) (n,visible,_) =>
-      let target := if !Identifier.valid n hyphens then n else if visible then key n else localKey n
+      let target := if !Identifier.valid n true then n else if visible then key n else localKey n
       (own.insert n target, if visible then pub.insert n target else pub)
-  let (ns,publicNames) := select declared.nominal true
+  let (ns,publicNames) := select declared.nominal
   -- An imported file must select even a frame declared by the entry file.
   let (ns,publicNames) := declared.frames.foldl (init := (ns,publicNames)) fun (own,pub) n =>
     let symbol := own.getD n n
     let target := frameKey symbol
     if target == symbol then (own,pub) else
     (own.insert n target, if pub.contains n then pub.insert n target else pub)
-  let (cs,publicCodes) := select declared.codes false
+  let (cs,publicCodes) := select declared.codes
   -- A variant and its ordinal table share a key in each visibility scope.
   let cs := cs.map fun n id => ns.getD n id
   let publicCodes := publicCodes.map fun n id => publicNames.getD n id
-  let (ts,publicTables) := select declared.tables true
+  let (ts,publicTables) := select declared.tables
   let families := files.families.getD file {}
   let group := Surface.Frame.Logical.publicKey
   let publicInputs := Analysis.toMapArray (declared.inputs.filter (·.2.1)) fun (n,_,_) => (group n,group (key n))

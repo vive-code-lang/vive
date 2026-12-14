@@ -11,12 +11,12 @@ def Macro (s : String) : Prop :=
 
 def Options (xs : List String) : Prop := xs = [] ∨ ∃ symbol, xs = ["c", symbol] ∧ Macro symbol
 
-def Header (name : String) (options : List String) : Prop := Grammar.Lexical.Name name ∧ Options options
+def Header (name : String) (options : List String) : Prop := Grammar.Lexical.Name name true ∧ Options options
 
 theorem header_iff : Codes.checkHeader line name options = .ok () ↔ Header name options := by
   unfold Header
-  rw [← Grammar.Lexical.name_iff]
-  by_cases valid : Vive.Identifier.valid name
+  rw [← Grammar.Lexical.name_iff name true]
+  by_cases valid : Vive.Identifier.valid name true
   · simp only [Codes.checkHeader,valid,↓reduceIte,pure_bind,true_and]
     split
     · simp [Options,pure,Except.pure]

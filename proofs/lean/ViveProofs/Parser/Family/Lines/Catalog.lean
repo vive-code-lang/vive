@@ -22,8 +22,24 @@ private theorem sentence (src : Sentence cs ws) (line : '\n' ∉ cs) : Written w
 
 theorem words (h : Single s) : Written (Vive.Source.tokens s) := sentence ((CoreSyntax.Unicode.tokens_iff _).mp rfl) h
 
-theorem catalogWords (h : Single s) : Written (Vive.Source.catalogWords s.toSubstring) :=
+theorem Single.memberName (h : Single s) : Single (Vive.Source.memberName s) := by
+  unfold Vive.Source.memberName
+  split
+  · exact h.extract _ _
+  · exact h
+
+theorem catalogTokens (h : Single s) : Written (Vive.Source.catalogTokens s.toSubstring) :=
   fun _ m => words h _ (List.mem_of_mem_drop m)
+
+theorem bindCatalogName (h : Written ws) : Written (Vive.Source.bindCatalogName ws) := by
+  unfold Vive.Source.bindCatalogName
+  split
+  · simp only [Written,List.forall_mem_cons] at h ⊢
+    exact ⟨h.1,h.2.1.memberName,h.2.2⟩
+  · exact h
+
+theorem catalogWords (h : Single s) : Written (Vive.Source.catalogWords s.toSubstring) :=
+  bindCatalogName (catalogTokens h)
 
 theorem parts_written (input : Written ws) :
     Written (Vive.Source.codeParts ws).1 ∧ Written (Vive.Source.codeParts ws).2 := by
