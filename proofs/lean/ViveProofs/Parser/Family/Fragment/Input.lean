@@ -38,14 +38,14 @@ private theorem copied (xs : List ExpandedRow) :
 
 def initial (p : Prepared) : Batch := ⟨p.expanded,#[]⟩
 
-def inputs (p : Prepared) :=
-  Vive.Surface.Frame.FamilyFragment.Invocation.grouped p.rows.toList (hidden p).contains
+def inputs (file : String) (p : Prepared) :=
+  Vive.Surface.Frame.FamilyFragment.Invocation.grouped file p.rows.toList (hidden p).contains
 
 def Roots (file : String) (p : Prepared) :=
-  Series file p (Protected p) 1 (inputs p)
+  Series file p (Protected p) 1 (inputs file p)
 
 def Interrupted (file : String) (p : Prepared) :=
-  Failure file p (Protected p) 1 (inputs p)
+  Failure file p (Protected p) 1 (inputs file p)
 
 def interested (p : Prepared) := p.rows.any invokes
 
@@ -57,7 +57,7 @@ theorem idle (no : ¬interested p) :
     unfold interested
     rw [←Array.any_toList,List.any_eq_true]
     exact ⟨r,mem,invokes_iff.mpr yes⟩
-  have quiet : inputs p = p.rows.toList := grouped_idle fun r mem yes => allRows r mem (invokes_iff.mp yes)
+  have quiet : inputs path p = p.rows.toList := grouped_idle fun r mem yes => allRows r mem (invokes_iff.mp yes)
   unfold Roots
   rw [quiet]
   refine ⟨_,copies allRows,?_⟩

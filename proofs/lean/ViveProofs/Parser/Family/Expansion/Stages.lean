@@ -116,16 +116,16 @@ theorem failure_iff : expandFamilies path text deps codes = .error msg ↔ Failu
     · exact ⟨p,Pass.prepare_iff.mpr h,Pass.bind_failed.mpr (.inl (Fragment.read_failed.mpr err))⟩
     · exact ⟨p,Pass.prepare_iff.mpr t.declarations,(finish_eq t).trans err⟩
 
-def Changed (p : Prepared) :=
-  p.expanded ∨ Fragment.Triggered (Fragment.Protected p) 1 (Fragment.inputs p)
+def Changed (path : String) (p : Prepared) :=
+  p.expanded ∨ Fragment.Triggered (Fragment.Protected p) 1 (Fragment.inputs path p)
 
 private theorem changed (h : Trace path src deps p ts codes) :
-    (p.expanded || ts.any Tree.changed) = true ↔ Changed p := by
+    (p.expanded || ts.any Tree.changed) = true ↔ Changed path p := by
   rw [Bool.or_eq_true,Fragment.Series.changed h.fragments]; rfl
 
 def Generated (path src : String) (deps : TemplateScope) (rows : List ExpandedRow)
     (codes : Vive.Surface.Frame.Codes := {}) :=
-  ∃ p ts, Trace path src deps p ts codes ∧ Changed p ∧ ∃ order,
+  ∃ p ts, Trace path src deps p ts codes ∧ Changed path p ∧ ∃ order,
     place path (leaves ts).toArray (Fragment.blocks p ts) = .ok order ∧ (render (leaves ts).toArray order).toList = rows
 
 theorem generated_iff : expandFamilies path src deps codes = .ok (some out) ↔
@@ -145,7 +145,7 @@ theorem generated_iff : expandFamilies path src deps codes = .ok (some out) ↔
     rfl
 
 def Plain (path src : String) (deps : TemplateScope)
-    (codes : Vive.Surface.Frame.Codes := {}) := ∃ p ts, Trace path src deps p ts codes ∧ ¬Changed p
+    (codes : Vive.Surface.Frame.Codes := {}) := ∃ p ts, Trace path src deps p ts codes ∧ ¬Changed path p
 
 theorem plain_iff : expandFamilies path src deps codes = .ok none ↔ Plain path src deps codes := by
   rw [stages_iff]

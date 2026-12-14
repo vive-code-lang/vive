@@ -117,7 +117,7 @@ theorem Provided.member {j : Nat} (h : Provided u pad kids) (at_ : kids[j]? = so
     exact ⟨j,live,.direct plain row⟩
 
 def SuppliedRows (u : Use) (site : ExpandedRow) (kids : List ExpandedRow) :=
-  ∃ rows, Provided u (indentation site) rows ∧ kids = initializers u site ++ Invocation.grouped rows (fun _ => false)
+  ∃ rows, Provided u (indentation site) rows ∧ kids = initializers u site ++ Invocation.grouped u.family.file rows (fun _ => false)
 
 private theorem provided_iff {u : Use} :
     (if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []) = .ok rows ↔

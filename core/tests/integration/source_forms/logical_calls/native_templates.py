@@ -52,8 +52,8 @@ signature Index(values:word[2], key:word)
 fn exercise(..ids:Index) -> a b c:word
   Slot:word[1] := [91]
   let bulk local fallback:word
-  key := ids.key
-  expand Wrap(bulk, local, fallback, ids.values[nth(..)?])
+  static for key in [ids.key]
+    expand Wrap(bulk, local, fallback, ids.values[nth(..)?])
   return bulk, local, fallback
 pub fn caller() -> a b c:word
   values:word[2] := [1,0]
@@ -61,6 +61,45 @@ pub fn caller() -> a b c:word
 """, [])
         self.assertEqual(observe(fn), (27, 13, 9351))
         self.check_framed("sourceProgram")
+
+    def test_generated_declarations_forward_places(self):
+        fn = self.export("""fn pass(item:word):word => item
+fragment Apply(place dst, syntax term)
+  hidden := 17
+  static for item in [hidden]
+    dst = term
+family Make({item}, first=pass(..)?)
+  fn from_family(n:word):word
+    let before after:word
+    expand Apply(before, first)
+    next := n +% 1
+    static for item in [next]
+      expand Apply(after, pass(..)?)
+    return before +% after
+  fn shadow(item n:word):word => pass(..)?
+instantiate Make(n)
+signature Pair(a b:word)
+fn sum(..item:Pair):word => item.a +% item.b
+static for item in [`x`]
+  fn from_loop(..x:Pair):word
+    let result:word
+    expand Apply(
+      result,
+      sum(..)?
+    )
+    return result
+pub fn caller() -> generated local selected:word
+  return from_family(3)?, shadow(5,7)?, from_loop(5,6)?
+""", [])
+        self.assertEqual(observe(fn), (7, 5, 11))
+        self.check_framed("sourceProgram")
+        self.source.write_text("""fn pass(item:word):word => item
+family Make(term, {item})
+  pub fn caller(n:word):word => term
+instantiate Make(pass(..)?, n)
+""")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "no visible place 'item' to forward")
 
     def test_generated_local_function(self):
         (self.work / "firm.vive").write_text("""fn inner(x:word):word => x +% 10

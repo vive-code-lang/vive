@@ -4031,6 +4031,11 @@ A required input supplied by `..` looks up the
 role name, including the current selection, regardless of the formal’s
 backticks or braces. With no nearer selection, a braced or quoted
 syntax input can supply the same role in a procedure or template.
+In a generated logical call, a selection or place of the procedure takes
+precedence over a binding from the family or module loop that produced
+the declaration. That binding can supply a required group or place.
+A range supplied as syntax keeps its declaration scope. A range in a
+template default can use earlier parameters.
 In a forwarded path, each index token retains its supplier’s scope.
 A default can combine earlier arguments with code members, catalog
 lengths and column reads from its own definition.

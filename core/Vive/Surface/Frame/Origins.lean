@@ -44,6 +44,7 @@ structure InputBindings (roles : Type) where
 
 inductive RoleScope where
   | statement (inputs : InputBindings RoleScope)
+  | declaration (find? : String → Option (SuppliedInput RoleScope))
 
 abbrev ModuleSite := ModuleOrigin RoleScope
 abbrev StatementInputs := InputBindings RoleScope
@@ -54,6 +55,7 @@ abbrev StatementInput := SuppliedInput RoleScope
 
 def RoleScope.find? : RoleScope → String → Option StatementInput
   | .statement inputs => inputs.find?
+  | .declaration find? => find?
 
 /-- An unlisted start belongs to the instantiating module. -/
 def SuppliedInput.part (arg : StatementInput) (parent : SourcePart) (offset : Nat) : SourcePart :=
@@ -258,6 +260,12 @@ def RowOrigin.ownerAt? (o : RowOrigin) (column : Nat) (literal : Option ModuleSi
 @[inline] def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
   o.ownerAt? column o.literal?
 
+/-- Only a range needs the enclosing declaration's bindings. Rows from
+    a module loop have no separate provider, so use the current file. -/
+def RowOrigin.rangeOwner? (o : RowOrigin) (path : String) (column : Nat) : Option ModuleSite :=
+  if o.statement?.isSome || o.caller.isEmpty then o.owner? column else
+    o.ownerAt? column (some {file := o.file.getD path,instance? := o.instance?,roles? := some (.declaration o.input?)})
+
 /-- Look up the supplying token, including its own captured roles. -/
 def argumentOwner? (initial : ModuleSite) : SourcePart → Option ModuleSite
   | .argument parent key i => do
@@ -271,7 +279,7 @@ def argumentOwner? (initial : ModuleSite) : SourcePart → Option ModuleSite
   let row ← sites[site.sourceLine-1]?
   match site.part with
   | .caller => none
-  | .argument .. => argumentOwner? (← row.owner? site.sourceColumn) site.part
+  | .argument .. => argumentOwner? (← row.rangeOwner? "" site.sourceColumn) site.part
   | _ => row.owner? site.sourceColumn
 
 def sameScope (sites : Array RowOrigin) (a b : Site) : Bool :=

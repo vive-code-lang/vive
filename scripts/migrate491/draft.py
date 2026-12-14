@@ -251,7 +251,7 @@ class Draft(Source):
                 body = self.authored(filename, line, column) if name in ("worker_alias", "value_ops") else None
                 # One visible code family binds before static layout. Multiple
                 # families choose their member after the loop body is dedented.
-                dedented = True
+                dedented = name != "range_columns"
                 if name == "member_prefixes":
                     payload, dedented = payload
                 member = name in ("member_shadows", "bare_members", "member_prefixes")
@@ -270,6 +270,11 @@ class Draft(Source):
                     "names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer")
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
+                if name == "range_columns":
+                    owner, payload = payload
+                    # A deferred range can share a row with a provider's private column.
+                    if Path(self.locate(owner)) != path:
+                        continue
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload

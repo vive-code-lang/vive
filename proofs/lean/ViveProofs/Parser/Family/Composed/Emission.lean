@@ -26,7 +26,7 @@ open Vive.Surface.Frame.FamilyFragment.Invocation (joined following)
 
 def CallRow (path : String) (body : FamilyBody) (env : InstanceScope) (i : Nat) (head row : ExpandedRow) :=
   ∃ args, Output.Each (Copy path body env) (i+1) (FamilyBody.groupEnd body.rows i - (i+1)) args ∧
-    joined head (following args (Vive.Source.Rows.nesting head.text.toSubstring 0)) = row
+    joined head (following path args (Vive.Source.Rows.nesting head.text.toSubstring 0)) = row
 
 theorem callRow_iff : Vive.Surface.Frame.FamilyOutput.callRow body path env i head = .ok r ↔
     CallRow path body env i head r := by

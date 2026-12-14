@@ -213,7 +213,7 @@ theorem read_iff :
     readBlocks path p = .ok pair ↔ ∃ ts, Roots path p ts ∧ pair = (extend (initial p) ts,blocks p ts) := by
   constructor
   · intro hit
-    rcases seriesOutcome path p (Protected p) 1 (inputs p) with ⟨ts,roots⟩ | ⟨_,bad⟩
+    rcases seriesOutcome path p (Protected p) 1 (inputs path p) with ⟨ts,roots⟩ | ⟨_,bad⟩
     · exact ⟨ts,roots,Except.ok.inj (hit.symm.trans (Roots.issue roots))⟩
     · rw [Interrupted.issue bad] at hit; cases hit
   · rintro ⟨_,roots,rfl⟩; exact roots.issue
@@ -222,7 +222,7 @@ theorem read_failed :
     readBlocks path p = .error msg ↔ Interrupted path p msg := by
   constructor
   · intro hit
-    rcases seriesOutcome path p (Protected p) 1 (inputs p) with ⟨_,roots⟩ | ⟨_,bad⟩
+    rcases seriesOutcome path p (Protected p) 1 (inputs path p) with ⟨_,roots⟩ | ⟨_,bad⟩
     · rw [Roots.issue roots] at hit; cases hit
     · rw [Interrupted.issue bad] at hit; cases hit; exact bad
   · exact fun issue => issue.issue

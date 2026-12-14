@@ -128,7 +128,7 @@ def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pendi
     Except String (List Pending) := do
   let pad := indentation site
   let rows ← if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []
-  let body := Invocation.grouped rows (fun _ => false)
+  let body := Invocation.grouped u.family.file rows (fun _ => false)
   return (initializers u site ++ body).map (·,active) ++ tail
 
 structure Batch where
@@ -271,7 +271,7 @@ namespace Body
 def read (path : String) (p : FamilyPass.Prepared) (statements := true) : Except String (Batch × Blocks) :=
   if p.rows.any invokes then
     let mask := hidden p
-    let rows := (Invocation.grouped p.rows.toList mask.contains).mapIdx fun i r => (r, ({root := i+1,statements} : Active))
+    let rows := (Invocation.grouped path p.rows.toList mask.contains).mapIdx fun i r => (r, ({root := i+1,statements} : Active))
     collect path p rows mask.contains 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 

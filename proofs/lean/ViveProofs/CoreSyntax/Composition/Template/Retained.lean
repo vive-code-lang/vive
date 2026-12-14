@@ -42,7 +42,7 @@ theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pa
   have original : (prepared.rows.toList.drop pos).take p.source.length = rs := by
     rw [doc.rows]
     exact portion Event.rows hit len
-  have cut : ((Parser.Family.Fragment.inputs prepared).drop pos).take p.source.length = rs :=
+  have cut : ((Parser.Family.Fragment.inputs path prepared).drop pos).take p.source.length = rs :=
     ((Parser.Family.Fragment.adapted_rows _ _).window (original.symm ▸ head) (original.symm ▸ quiet)).trans original
   have keep := Parser.Family.Fragment.Series.retained roots (cut.symm ▸ (show Parser.Family.Fragment.Quiet rs from quiet))
   rw [cut,←width] at keep
@@ -51,7 +51,7 @@ theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pa
   have within : u < p.source.length := by
     rw [←width]
     exact (List.getElem?_eq_some_iff.mp hit).1
-  have at_ : (Parser.Family.Fragment.inputs prepared)[pos+u]? = some r := by
+  have at_ : (Parser.Family.Fragment.inputs path prepared)[pos+u]? = some r := by
     change rs[u]? = some r at hit
     rwa [←cut,List.getElem?_take,if_pos within,List.getElem?_drop] at hit
   obtain ⟨t,tAt,root⟩ := Parser.Family.Fragment.Series.at_ roots at_

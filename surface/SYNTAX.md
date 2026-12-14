@@ -3999,6 +3999,14 @@ where you wrote it.
 Literal code names in a default belong to the template.
 Within `static for i in [keys[Slot::Pick]]`, a forwarded `rows[i]`
 uses the `Slot::Pick` from the loop's selector.
+
+Suppose `family Make({item})` declares `fn run(n:word):word => next(..)?`.
+With `instantiate Make(n)`, the call supplies `n` for `item`. A module
+loop such as `static for item in [n]` can supply the same place.
+A selection or live place named `item` inside `run` takes precedence.
+Passing `next(..)?` to a fragment preserves the range’s original scope.
+A default such as `term=next(..)?` can use earlier inputs.
+
 Likewise, pass `` `min` `` explicitly for a user procedure named `min`.
 For example, in `` fragment Put(syntax `out`) ``, the declaration
 `` `out` := 7 `` binds the supplied name. After `expand Put(answer)`

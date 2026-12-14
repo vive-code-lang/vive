@@ -205,21 +205,36 @@ private def Callables.roleTokens? (calls : Callables) (path : String) (codes : C
       width := if t.column == last then place.width else 0
       continuation? := place.continuation?}
 
-/-- A forwarded role denotes a group, a named place or a selected
-    path. Resolve code members in the scope of their indices. -/
-def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
-    (groups : Source.InputGroups) (range : TokenRole) (role : ForwardedRole) : Option Expr := do
-  let t := calls.rowRole role.place
+private def rolePath? (calls : Callables) (cursor : Cursor) (codes : Codes) (groups : Source.InputGroups)
+    (range : TokenRole) (t : Token) (source? : Option StatementInput) : Option Expr := do
   if groups.widths.contains t.text then return .name t
   if cursor.hasPlace t.text then return cursor.placeExpr t
   guard (t.text.front == '`' || Family.pathCell t.text)
-  let parts ← calls.roleTokens? cursor.path codes groups range t role.source?
+  let parts ← calls.roleTokens? cursor.path codes groups range t source?
   guard (cursor.hasPlaceAt (← parts[0]?).placeKey.unquoted)
   let parts ← if parts.any (·.text.contains ':') then (codes.resolve cursor.path parts).toOption else some parts
   let tokens := parts.push (t.toSite.token "<eof>")
   let reader := (Parser.rangeSource >>= Parser.postfix) <* Surface.expect "<eof>"
   let .ok e _ := reader {cursor with tokens,pos := 0} | none
   return e
+
+/-- A hidden operand can belong to an enclosing declaration. -/
+def Callables.rangeScope? (calls : Callables) (gap : Token) : Option RoleScope := do
+  let row ← calls.bodySites[gap.sourceLine-1]?
+  (← argumentOwner? (← row.rangeOwner? "" gap.sourceColumn) gap.part).roles?
+
+/-- A forwarded role denotes a group, a named place or a selected
+    path. Resolve code members in the scope of their indices. -/
+def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
+    (groups : Source.InputGroups) (range : TokenRole) (role : ForwardedRole) : Option Expr := do
+  let label := role.place
+  let t := calls.rowRole label
+  let read := rolePath? calls cursor codes groups range
+  if let some value := read t role.source? then return value
+  -- A declaration's own roles shadow the template that generated it.
+  let some (.declaration find?) := calls.rangeScope? label | none
+  let arg ← DeclarationFamily.supplied? find? (DeclarationFamily.placeKey t.text)
+  read (calls.copyInput label (arg.operand t) arg) (some arg)
 
 private def State.roleExpr? (s : State) (label : Token) :=
   (s.selectedRole? label).bind (s.calls.roleOperand? s.cursor s.codes s.logical.inputGroups label.role)

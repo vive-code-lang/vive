@@ -631,7 +631,7 @@ decreasing_by exact ⟨key,off,_h⟩
 /-- Use the same expression and edit-effect reading as a written
     path. Each nested range selects its argument's captured roles. -/
 def path (gap : Token) (calls : Surface.Frame.Callables) (e : Expr) : Input :=
-  match (calls.owner? gap.toSite).bind (·.roles?) with
+  match calls.rangeScope? gap with
   | some scope => supplied scope e
   | none => (term none e).toInput
 end Forwarded

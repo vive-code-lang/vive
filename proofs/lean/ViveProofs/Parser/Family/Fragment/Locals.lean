@@ -307,7 +307,7 @@ theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label 
     (owner : ((suppliers 0).bind (·.inputs?)).map (·.definition) = none) :
     (calls.inputRole? inputs label).map (·.place.text) = some (privateSymbol raw) := by
   have place := (private_label {label with text := raw, role := .forwarded} name).1
-  simp [Callables.inputRole?,SuppliedInput.supplier?,Callables.copyRole,Id.run,DeclarationFamily.supplied?,worker,key,owner,plain,place]
+  simp [Callables.inputRole?,SuppliedInput.supplier?,Callables.copyInput,SuppliedInput.operand,Callables.copyRole,Id.run,DeclarationFamily.supplied?,worker,key,owner,plain,place]
 
 /-- A statement word assembled from a private prefix retains both
     its grammatical spelling and the physical identity of the place. -/

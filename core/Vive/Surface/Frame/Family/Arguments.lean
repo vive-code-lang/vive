@@ -13,10 +13,11 @@ def moreParameters : Parse Bool := do
   let next := (← peek).text
   return next != "local" && next != "<eof>"
 
-def tokenOrigin (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
+def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let marks := row.privateMarks token.column token.text
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
-  if let some site := row.owner? token.column then
+  let site? := if token.text == ".." then row.rangeOwner? path token.column else row.owner? token.column
+  if let some site := site? then
     return {key with modules := (offset,site) :: key.modules}
   return key
 
@@ -29,7 +30,7 @@ def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalKey :=
     if rest.front == ' ' then
       rest := rest.drop 1
       offset := offset+1
-    out := tokenOrigin out row t offset
+    out := tokenOrigin start.path out row t offset
     offset := offset+t.text.length
     rest := rest.drop t.text.length
   return out

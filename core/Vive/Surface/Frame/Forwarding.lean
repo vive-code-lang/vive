@@ -63,7 +63,7 @@ def Callables.copyRole (calls : Callables) (label t : Token) : Token := Id.run d
 /-- A bare range in a procedure sees its own static selections.
     A range supplied as syntax keeps the scope of its caller. -/
 def Callables.rowRole (calls : Callables) (t : Token) : Token :=
-  if (t.role matches .copiedRange _) && (calls.bodySites[t.sourceLine-1]?.bind (·.statement?)).isNone
+  if (t.role matches .copiedRange _) && (calls.fragment? t.toSite).isNone
   then calls.copyRole t t else t
 
 private def selectsRole (label : Token) (key : String) : Bool :=
@@ -77,6 +77,18 @@ structure ForwardedRole where
   place : Token
   source? : Option StatementInput
 
+def SuppliedInput.operand (arg : StatementInput) (site : Token) :=
+  (Logical.markedName {site with text := arg.text,role := .forwarded} arg.marks).placeKey
+
+/-- Preserve explicitly protected names through static selections, then
+    look up a whole quoted place or group by its unquoted name. -/
+def Callables.copyInput (calls : Callables) (label t : Token) (arg : StatementInput) : Token := Id.run do
+  let t := calls.copyRole label t
+  if arg.marks.isEmpty && t.text.front == '`' then
+    let key := Source.memberName t.text
+    if !key.contains '`' then return {t with text := key}
+  return t
+
 /-- A private input selected by name follows the same sequence of
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option ForwardedRole := do
@@ -84,8 +96,7 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
   if worker && !(label.role matches .copiedRange _) then return ⟨label,none⟩
   let some input := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
     | if worker || selectsRole label label.text then return ⟨calls.copyRole label label,none⟩ else none
-  let marks := input.marks
-  let mut t := (Logical.markedName {label with text := input.text,role := .forwarded} marks).placeKey
+  let mut t := input.operand label
   if worker then
     -- Replay a private selection only if the worker bound this slot.
     let alias := calls.workerInput inputs.definition t.text && selectsRole label t.text
@@ -95,13 +106,8 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
     let name := t.operandName.unquoted.text
     if calls.workerInput owner name then
       t := {t with text := name,role := .forwarded}
-    else guard (!marks.isEmpty)
-  -- Preserve an explicitly protected argument through the static selections.
-  t := calls.copyRole label t
-  if marks.isEmpty && t.text.front == '`' then
-    let key := Source.memberName t.text
-    if !key.contains '`' then t := {t with text := key}
-  return ⟨t,some input⟩
+    else guard (!input.marks.isEmpty)
+  return ⟨calls.copyInput label t input,some input⟩
 
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/

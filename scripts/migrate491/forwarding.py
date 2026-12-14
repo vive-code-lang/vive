@@ -149,9 +149,9 @@ def _scalar_places(src, index):
 def _shadowed(src, sites, index, projected):
     """Give a static column its own name when a draft range read the outer slot."""
     uses = defaultdict(set)
-    for pos, (header, (keys, term)) in src.trace("range_columns"):
+    for at, (header, (keys, term)) in src.trace("range_columns"):
         for key in keys:
-            uses[tuple(header), key.strip("{}")].add((src.offset(*pos), term))
+            uses[tuple(header), key.strip("{}")].add((at, term))
     if not uses:
         return
     needed = defaultdict(set)

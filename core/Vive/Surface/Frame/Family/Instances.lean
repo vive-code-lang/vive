@@ -229,7 +229,7 @@ def callRow (body : FamilyBody) (path : String) (env : InstanceScope) (i : Nat) 
     Except String ExpandedRow := do
   let size := FamilyBody.groupEnd body.rows i - (i+1)
   let rows ← copy (fun j => body.expandRow path j env.values) (i+1) size #[]
-  let tail := FamilyFragment.Invocation.following rows.toList (Source.Rows.nesting r.text.toSubstring 0)
+  let tail := FamilyFragment.Invocation.following path rows.toList (Source.Rows.nesting r.text.toSubstring 0)
   return FamilyFragment.Invocation.joined r tail
 
 def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)

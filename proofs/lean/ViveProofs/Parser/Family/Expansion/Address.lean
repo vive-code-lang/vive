@@ -45,7 +45,7 @@ theorem selected (rs : Array ExpandedRow) (order : Option (Array (Placement rs.s
 
 def Reached (file : Option String) (src : String) (deps : TemplateScope) (i : Nat) (a : Address) (r : ExpandedRow)
     (codes : Vive.Surface.Frame.Codes := {}) :=
-  Directive.Requested src ∧ ∃ p ts, Trace (file.getD "<source>") src deps p ts codes ∧ Changed p ∧
+  Directive.Requested src ∧ ∃ p ts, Trace (file.getD "<source>") src deps p ts codes ∧ Changed (file.getD "<source>") p ∧
     ∃ order place, Vive.Surface.Frame.FamilyFragment.Body.place (file.getD "<source>") (leaves ts).toArray (Fragment.blocks p ts) = .ok order ∧
       pick (leaves ts).toArray order i = some place ∧
       Track ts place.index a.index a.root a.hops a.leaf ∧ a.shift = place.shift ∧ r = align a.leaf a.indent

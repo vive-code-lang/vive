@@ -51,13 +51,13 @@ private theorem unchanged : Aligned mask n 0 rs rs := by
   | cons _ _ ih => exact .step .same (fun _ _ => rfl) (fun _ _ => ⟨rfl,rfl⟩) ih
 
 private theorem folded (rows) (mask : Nat → Bool) (skip : Nat) (out : Array ExpandedRow) :
-    ∃ result, (gather mask rows skip out).toList = out.toList ++ result ∧ Aligned mask (out.size+1) skip rows result := by
+    ∃ result, (gather path mask rows skip out).toList = out.toList ++ result ∧ Aligned mask (out.size+1) skip rows result := by
   induction rows generalizing skip out with
   | nil => exact ⟨[],by simp [gather],.empty⟩
   | cons r rs ih =>
     have push {s edits} (ok : Adapted r s edits) (kept : mask (out.size+1) → invokes s → r = s) (n)
         (reset : (skip = 0 ∨ r.origin.role.isHead) → ¬invokes r → r = s ∧ n = 0) :
-        ∃ xs, (gather mask rs n (out.push s)).toList = out.toList ++ xs ∧ Aligned mask (out.size+1) skip (r::rs) xs := by
+        ∃ xs, (gather path mask rs n (out.push s)).toList = out.toList ++ xs ∧ Aligned mask (out.size+1) skip (r::rs) xs := by
       obtain ⟨tail,eq,rel⟩ := ih n (out.push s)
       exact ⟨s::tail,by simpa using eq,.step ok kept reset (by simpa using rel)⟩
     rw [gather]
@@ -68,19 +68,19 @@ private theorem folded (rows) (mask : Nat → Bool) (skip : Nat) (out : Array Ex
       exact ((by decide : ¬Vive.Surface.Frame.FamilyDirective.invokes "".toSubstring) (Bool.and_eq_true_iff.mp bad).2).elim
     split
     next visible =>
-      obtain ⟨es,h⟩ := found r (following rs (Vive.Source.Rows.nesting r.text.toSubstring 0))
+      obtain ⟨es,h⟩ := found r (following path rs (Vive.Source.Rows.nesting r.text.toSubstring 0))
       exact push h (by simp_all) _ (by simp_all)
     · exact push .same (fun _ _ => rfl) _ (fun _ _ => ⟨rfl,rfl⟩)
 
 theorem adapted_rows (rows : List ExpandedRow) (mask : Nat → Bool) :
-    Aligned mask 1 0 rows (grouped rows mask) := by
+    Aligned mask 1 0 rows (grouped path rows mask) := by
   unfold grouped
   split
   · obtain ⟨_,eq,h⟩ := folded rows mask 0 #[]
     rw [eq]; exact h
   · exact unchanged
 
-theorem grouped_idle (h : ∀ r ∈ rows, ¬ invokes r) : grouped rows mask = rows := by
+theorem grouped_idle (h : ∀ r ∈ rows, ¬ invokes r) : grouped path rows mask = rows := by
   unfold grouped
   split
   next yes =>
