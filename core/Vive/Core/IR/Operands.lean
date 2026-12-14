@@ -185,7 +185,7 @@ abbrev Operation.implicitFrame (op : Operation S A) : Bool :=
     (slot : σ → IR.Role → S → σ) (word : σ → A → σ) : σ :=
   let visitSlot := fun role i => show StateM σ S from do modify (slot · role i); return i
   let visitWord := fun a => show StateM σ A from do modify (word · a); return a
-  ((op.traverse visitSlot visitWord).run init).2
+  ((inline (op.traverse visitSlot visitWord)).run init).2
 
 theorem OpenArg.reads_state (xs : List (OpenArg S)) (visit : S → StateM σ T) (init : σ) :
     ((xs.mapM (OpenArg.traverse visit)).run init).2 = (((OpenArg.reads xs).mapM visit).run init).2 := by
@@ -210,6 +210,10 @@ private theorem map_state (xs : List α) (visit : α → StateM σ β) (init : �
 @[noinline] private def foldBulk (op : Operation S A) (init : σ)
     (slot : σ → IR.Role → S → σ) (word : σ → A → σ) : σ :=
   match op with
+  | .scalar d expr =>
+    let read := fun i state => (i,slot state .read i)
+    let use := fun a state => (a,word state a)
+    ((inline (expr.traverse (m := StateM σ) read use)).run (slot init .write d)).2
   | .endLoans ids => ids.foldl (fun s i => slot s .clear i) init
   | .call _ _ args windows =>
     let state := args.foldl (fun s i => slot s .actual i) init
