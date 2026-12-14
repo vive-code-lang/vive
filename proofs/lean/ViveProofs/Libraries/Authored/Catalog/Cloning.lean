@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Rule
 import Vive.Core.Reference.Library.Collection.Cloning.History
-import Vive.Core.Reference.Library.Collection.Cloning.Repeat.Reader
+import Vive.Core.Reference.Library.VectorConstruction
 import Vive.Compiler.Correspondence.Equality
 
 /-! Typed contracts for constructing a vector from borrowed
@@ -38,11 +38,7 @@ def replace := own "Transfer.Slot.put" pair "moves the supplied resident into th
   "a missing vacancy retains the slot and replacement" pure_ Transfer.Slot.put Transfer.put?
 def close_ := own "Transfer.Slot.close" pair "returns the destination with its kept prefix, unread originals and suffix"
   no pure_ Transfer.Slot.close Transfer.close? "unread destination count"
-def repeat_ := own "Repeat.Request.spec" "a representable slice of copyable residents and a copy count"
-  "returns the ordered concatenation of the requested copies with exact capacity"
-  "a product exceeding 64 bits refuses before allocation. Denial leaves the destination vacant"
-  alloc Repeat.Request.spec Repeat.read?
-  "singleton copies or prefix doubling rounds"
+def repeat_ := Rule.ofCounted Repeat.fromSlice
 def registry : Registry
   | "slice_to_vec",[_] => some (create false)
   | "vector_extend_from_slice",[_] => some (create true)

@@ -41,6 +41,13 @@ result. The same field is absent if a caller ignores a possible
 refusal, swaps the splice bounds or has an extra unmodeled input.
 Other coverage results remain independent.
 
+The same example includes `copies`, `once` and `filled`. Their
+contracts cover construction from a slice and repetition of a
+copyable seed. For `once`, the proof uses the actual constant count
+in the caller, including the default of one copy. The `overwrite`
+caller uses the same instructions to change one of its inputs. It
+has no such proof.
+
 ## Build a short output
 
 [`SmallBuffer<T>`](small_buffer.vive) stores one plain row inline. A larger

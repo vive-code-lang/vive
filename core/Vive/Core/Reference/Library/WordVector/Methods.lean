@@ -7,6 +7,7 @@ import Vive.Core.Reference.Library.Collection.Dense.Edit.Endpoints
 import Vive.Core.Reference.Library.WordVector.Transfer.Reader
 import Vive.Core.Reference.Library.BufferRepeat.Resize.Reader
 import Vive.Core.Reference.Library.BufferRepeat.Overwrite.Reader
+import Vive.Core.Reference.Library.VectorConstruction
 import Vive.Core.Reference.Library.Compaction.Clear
 import Vive.Core.Reference.Library.Collection.Dense.Insert.Indexed
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Extend
@@ -225,6 +226,7 @@ def popRemove :=
     "Returns the prefix. The caller retains the removed resident."
     "Always succeeds" unchanged "constant" VectorPop.remove VectorPop.remove?
 def get : Registry
+  | "vector_filled",[t] => some (BufferRepeat.Filled.method (t == .word))
   | "vector_init",[.word] => some (initAt false)
   | "vector_split_off",[.word] => some splitOff
   | "vector_len",[.word] => some (read .len "Returns the live item count")

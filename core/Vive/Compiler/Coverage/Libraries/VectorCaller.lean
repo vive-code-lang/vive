@@ -25,6 +25,7 @@ private def anchor : String → String
   | _ => "VC-007"
 
 private def vectorMethod (proc : CheckedProc) : Adapter.Raw.Registry
+  | "vector_from_slice",[_] => some (Collection.Cloning.Repeat.method proc)
   | "vector_init",[_] => some (WordVector.Methods.initAt (proc.decl.args.head?.any (·.live)))
   | name,types =>
     [WordVector.Methods.get,Collection.Dense.Methods.registry,VectorInto.Methods.registry,

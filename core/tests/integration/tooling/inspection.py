@@ -606,9 +606,11 @@ def vector_callers():
     for name, method in (("create", "init"), ("offer", "insert"), ("collapse", "dedup"),
                          ("tail", "split_off"), ("split", "drain"), ("restore", "drain_finish_empty"),
                          ("stage", "splice"), ("into_view", "into_slice"), ("drain_view", "drain_slice"),
-                         ("into_last", "into_next_back"), ("drain_last", "drain_next_back")):
+                         ("into_last", "into_next_back"), ("drain_last", "drain_next_back"),
+                         ("copies", "from_slice"), ("once", "from_slice"),
+                         ("filled", "filled")):
         assert proofs[name]["status"] == "proved" and proofs[name]["operation"] == "vector." + method, name
-    for name in ("first_only", "ignore", "extra", "reversed"):
+    for name in ("first_only", "ignore", "extra", "reversed", "overwrite"):
         assert proofs[name] is None, name
 
 
