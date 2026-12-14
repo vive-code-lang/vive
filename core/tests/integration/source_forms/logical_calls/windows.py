@@ -1280,15 +1280,21 @@ pub proc caller(edit rows:buffer<word>, @rx) ok(rows,@rx) err(rows,@rx)
         self.assert_rejected([VIVE, "check", self.source], "read-only scalar parameter", "channel.recv")
 
     def test_borrowed_frame_in_child_windows(self):
-        (self.work / "lib.vive").write_text("""pub frame Pair left:word right:word
-pub proc mark(edit xs:mutslice<word>, edit ys:mutslice<word>, %Pair) ok(=) err(=)
-  xs[0] = left
-  ys[0] = right
+        (self.work / "lib.vive").write_text("""pub frame Cursor pos:word value:word
+  expose pos
+pub proc next(edit item:word, %Cursor) ok(=) err(=)
+  item = value
+  pos = 1
+pub proc mark(edit xs:mutslice<word>, edit ys:mutslice<word>, %Cursor) ok(=) err(=)
+  ys[0] = xs[0] +% value
+  pos = 0
 """)
-        self.source.write_text("""import "lib.vive" (Pair as G, mark)
+        self.source.write_text("""import "lib.vive" (Cursor as G, next, mark)
 pub proc caller(edit rows:buffer<word>, %G) ok(=) err(=)
   write := fn()
-    invoke mark(edit rows[..1], edit rows[1..], %G)?
+    edit rows[pos] as item ?
+      invoke next(edit item, %G)?
+    invoke mark(edit rows[..pos], edit rows[pos..], %G)?
   write()?
 """)
         self.check_framed("sourceProgram")

@@ -145,7 +145,8 @@ def read (run : Compile Unit) : Compile Token := do
       {s with observed}
   if let some sel := b.selection? then
     let mut index ← expressionIndex sel.index
-    if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) then
+    if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) ||
+        parent.calls.groupCoordinate parent.signature.entry parent.outer [] index then
       index ← captureWord sel.index.site index
     let fs := original.frame.formals.drop 1
     let actual := editorPlace aliases

@@ -106,10 +106,9 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
                           helperCount := s.helperCount + 1 + done_.helperCount}
   if let some sel := b.selection? then
     let mut index ← coordinateInput sel.index
-    if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) then
-      let saved ← temporary "word"
-      effect sel.index.site "set" [saved,index]
-      index := saved
+    if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) ||
+        ctx.calls.groupCoordinate ctx.writtenEntry parent.uses.outer [] index then
+      index ← captureWord sel.index.site index
     let actual := Surface.Frame.Closure.editorPlace aliases
     let names := (original.frame.formals.drop 1).map actual
     discard <| freshResults b.key.toSite original.layout names (some (.edit,sel.store))

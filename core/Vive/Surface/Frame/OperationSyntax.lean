@@ -30,6 +30,16 @@ where
 def childReads (verb : String) (callee : Callable) :=
   handlerReads ((handlerVerbs.lookup verb).getD .window) (some callee)
 
+/-- A coordinate denotes a word even if one of the handler's other
+    operands lends its whole frame, or the enclosing slot is branded. -/
+def Callables.groupCoordinate (s : Callables) (entry : List Source.Field) (outer : Std.HashSet String)
+    (state : List String) (src : String) : Bool := Id.run do
+  if s.frames.isEmpty then return false
+  let label := SourceSlots.operandLabel src
+  let member := fun name => Source.hasMarker name '%' &&
+    (s.frame? name).any fun (g,_) => g.fields.any (·.name == label)
+  return state.any member || entry.any (fun | .group n => member n | _ => false) || outer.any member
+
 /-- Only dispatch literals share scratch. A named coordinate may need to
     remain live while evaluating another call and gets its own slot. -/
 @[specialize] def handlerSlot [Monad m] (slots : Array String) (reuse? : Option Nat)

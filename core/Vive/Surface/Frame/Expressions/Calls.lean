@@ -165,7 +165,8 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
     if !st.outer.isEmpty && state.any (Source.hasMarker · '%') then st.captureCall callee arity state
     -- A cut denotes an input value even when the worker edits the same place.
     let cuts ← cuts.mapM fun src =>
-      if state.contains src && src.toNat?.isNone then captureWord t.toSite src else pure src
+      if src.toNat?.isNone && (state.contains src || st.calls.groupCoordinate st.signature.entry st.outer state src) then
+        captureWord t.toSite src else pure src
     return ← handlerCall t.toSite op t.text actuals.head! (cuts ++ state) (childReads op callee)
   unless callee.preflightRefusal do problem t "indexed edits cannot supply fresh outputs on refusal"
   let some (callee,plan) := ResidentCall.layout? inputs.rows inputs.windows st.calls t.text callee actuals

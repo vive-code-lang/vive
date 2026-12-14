@@ -156,6 +156,10 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   return (⟨source, origin, calls, clearSuccess, clearFailure, ⟨_,rfl⟩, {}⟩,
           {types, scope, newlyDeclared})
 
+/-- The checked signature may already have expanded its named groups. -/
+def Context.writtenEntry (ctx : Context) :=
+  ctx.source.declaration.procedure.elim [] (·.frame.entry)
+
 @[inline] def Context.workerName (ctx : Context) (kind : Surface.Frame.WorkerKind) (suffix : String)
     (moduleKey? : Option String := none) :=
   Surface.Frame.workerName ctx.calls ctx.source.declaration.procedure.get!.name kind suffix moduleKey?

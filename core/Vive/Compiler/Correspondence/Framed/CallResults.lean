@@ -432,8 +432,10 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let state := operands frame windows arity ++ captures.map Prod.fst
     if !(← get).uses.outer.isEmpty && state.any (Source.hasMarker · '%') then
       ctx.requestCall (lifted frame) arity state
+    let outer := (← get).uses.outer
     let cuts ← coordinates.mapM fun src =>
-      if state.contains src && src.toNat?.isNone then captureWord site src else pure src
+      if src.toNat?.isNone && (state.contains src || ctx.calls.groupCoordinate ctx.writtenEntry outer state src) then
+        captureWord site src else pure src
     let key ← checkpoint site
     let plan ← liftM (relayPlan site (frame.signature.applied worker) first.actual cuts.head! (cuts.tail ++ state ++ grants) key (verb := verb))
     return (args,frame,plan)
