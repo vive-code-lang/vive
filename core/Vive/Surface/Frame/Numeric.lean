@@ -56,7 +56,7 @@ private def nominalInteger : Core.Ty → Bool
   | .integer i => i.name?.isSome
   | _ => false
 
-@[inline] def scalarFit (a b : Core.Ty) (explicit : Bool) : IntegerFit := Id.run do
+def scalarFit (a b : Core.Ty) (explicit : Bool) : IntegerFit := Id.run do
   if a == b then return .identity
   if !explicit && (nominalInteger a || nominalInteger b) then return .checked
   let some dst := b.intDomain? | return .checked
@@ -76,7 +76,7 @@ def RecordShapes.booleanNeedsConstructor (shapes : RecordShapes) (ty : Core.Ty) 
   | t@(.integer ..) => (scalarFit .boolean t false).promotion?.isNone
   | _ => false
 
-@[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
+def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
     (explicit := false) :
     IntegerFit := Id.run do
   let some u := source | return .checked
@@ -88,6 +88,14 @@ def RecordShapes.booleanNeedsConstructor (shapes : RecordShapes) (ty : Core.Ty) 
 
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
   (shapes.integerFit (some source) (some target)).promotion?
+
+/-- Resolve each operand once when either side may widen to match the other. -/
+private def RecordShapes.widerOperand? (shapes : RecordShapes) (left right : String) : Option (String × Core.IntDomain) := do
+  guard (left != right)
+  let a ← shapes.scalar? left
+  let b ← shapes.scalar? right
+  if let .wider d := scalarFit a b false then return (right,d)
+  return (left,← (scalarFit b a false).promotion?)
 
 /-- Numeric operators read a shared scalar at the referent's own
     width. Other uses of its name can still select the descriptor. -/
@@ -240,9 +248,9 @@ def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Opti
     m (String × String) := do
   let some a := left | return (x,y)
   let some b := right | return (x,y)
-  if let some d := shapes.widening? a b then return (← cast x b d,y)
-  if let some d := shapes.widening? b a then return (x,← cast y a d)
-  return (x,y)
+  let some (target,d) := shapes.widerOperand? a b | return (x,y)
+  if target == b then return (← cast x b d,y)
+  return (x,← cast y a d)
 
 def arithmeticOperator (op : String) := extremum op || (IntegerOp.parse? op).isSome
 
@@ -345,8 +353,7 @@ def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
   if b && shapes.fixedInteger left then return left
   let a := untyped lhs || left == "bool"
   if widen && !a && !b then
-    if (shapes.widening? right left).isSome then return left
-    if (shapes.widening? left right).isSome then return right
+    if let some (ty,_) := shapes.widerOperand? right left then return ty
     -- A typed word cannot inherit a narrower width from the other arm.
     if (left == "word" && shapes.fixedInteger right) ||
         (right == "word" && shapes.fixedInteger left) then return "word"
