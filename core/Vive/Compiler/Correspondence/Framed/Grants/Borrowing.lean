@@ -4,8 +4,8 @@ import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Compiler.Correspondence.WindowCalls
 
 /-! Identify the instruction that converted the supplied sequence
-    or reference into a descriptor. A slice is available only on the
-    accepting edge of its checked opening. -/
+    or reference into a descriptor. A checked cut issues a descriptor
+    only on its accepting edge. A whole reborrow is total. -/
 namespace Vive.Compiler.Correspondence.Framed.Grants
 open Core Reference
 open Frame.Order (Actual Performs Event)
@@ -17,6 +17,7 @@ inductive Method where
   | view (first count : Arg) (opening : {v : ObjectShape.Opening // v.byElement})
   | bytes (first count : Arg)
   | span (first count : Arg)
+  | whole
   deriving DecidableEq
 
 def Method.window (size : Nat) := Method.bytes (.lit 0) (.reg size)
@@ -28,6 +29,7 @@ def Method.operation (d h : Nat) : Method → Op
   | .span a b => .openSpan d h a b
   | .view a b opening => .object (.view d h a b opening.val)
   | .bytes a b => .openWindow ⟨d,h,a,b,none⟩
+  | .whole => .object (.reborrow d h)
 
 @[simp] def Method.bounds? : Method → Option (Arg × Arg)
   | .span a n | .slice a n | .view a n _ | .bytes a n => some (a,n)
@@ -57,7 +59,7 @@ theorem Method.success {method : Method} (hit : method.issued tag)
     | primitive raw =>
       first
       | obtain ⟨_,_,_,_,rfl⟩ := FrameOccupancy.Composition.shared_issued raw; rfl
-      | obtain ⟨⟨_,_⟩,_,end_⟩ := Result.bind_ok raw; cases end_; rfl
+      | obtain ⟨_,_,done⟩ := Result.bind_ok raw; cases done; rfl
     | scheduled no => cases no
     | denied no => contradiction
 

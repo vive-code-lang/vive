@@ -76,6 +76,19 @@ pub fn caller(start i:word) -> direct selected width:word
         assert observe(fn, 3, 0) == (0, 0, 0)
         self.check_framed("sourceOwnership", "typing", "byteAuthority")
 
+    def test_whole_array_field_arguments(self):
+        fn = self.export("""record Row keys:word[2] derive copy forget
+fn at(xs:word[], i:word):word => xs[i]
+pub fn caller(i:word) -> first second picked:word
+  rows:Row[2] := [Row([2,3]),Row([5,7])]
+  row := &rows[0]
+  on fail return 0, 0, 0
+  return at(row.keys[..], 0)?, at(row.keys, 1)?, at(rows[i].keys, 0)?
+""", [WORD])
+        assert observe(fn, 1) == (2, 3, 5)
+        assert observe(fn, 2) == (0, 0, 0)
+        self.check_framed("typing", "sourceOwnership")
+
     def test_cursor_slice_saves_length_before_later_edit(self):
         fn = self.export("""fn advance(edit cur:compact<word>) -> item:word
   compact.next cur item ?

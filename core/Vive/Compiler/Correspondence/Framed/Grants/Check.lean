@@ -27,6 +27,7 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.openSpan i h a n) .. => if i = dst then some (h,.span a n) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
   | .step (.openWindow ⟨i,h,a,n,none⟩) .. => if i = dst then some (h,.bytes a n) else none
+  | .step (.object (.reborrow i h)) .. => if i = dst then some (h,.whole) else none
   | _ => none
 
 private def candidate (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : Nat) (path : Core.PlacePath)

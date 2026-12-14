@@ -733,6 +733,12 @@ reverse argument order. All other slots and the provider state stay
 unchanged. With no releases, memory also stays unchanged. Consult
 `sourceOwnership` for slot ownership.
 
+When `row` is a shared reference and `keys` is an inline array,
+`at(row.keys, i)?` lends the array to a `T[]` parameter. `sourceFramed`
+follows the field reference and the
+[whole borrow](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)
+to the argument. With `rows[j].keys`, the caller first checks `j`.
+
 For a [tuple assignment](../tests/integration/place_values/values.vive)
 such as `pos, part = segment(data, pos)?`, the call can place the borrowed
 `part` directly in its destination while staging the new `pos` elsewhere.
