@@ -132,23 +132,21 @@ class Visibility:
             for n, revision in revisions.items():
                 self.owners[kind + "/" + n][i] = [pkg.key, revision]
 
-    def matches(self, scope, key):
-        return (i for i in self.owners.get(key, ()) if scope.contains(i))
-
     def lookup(self, scope, key):
         values = self.owners.get(key, {})
-        matches = self.matches(scope, key)
+        matches = filter(scope.contains, values)
         if key.startswith("overrides/"):
             return sorted({name for i in matches for name in values[i]})
         if key == "overlap":
             owners = [values[i] for i in sorted(matches)]
             return owners if len(owners) > 1 else []
-        if key.startswith("native/") and len(values) > 1:
-            facts = [values[i] for i in matches]
-            return next((v for v in facts if v[1] is not None), next(iter(facts), None))
         if key == "vocabulary":
             return [[self.packages[i].identity, values[i]] for i in sorted(matches)]
-        return next((values[i] for i in matches), None)
+        first = values.get(next(matches, None))
+        # Another path to the same worker may retain its effects.
+        if first is not None and key.startswith("native/") and first[1] is None:
+            return next((values[i] for i in matches if values[i][1] is not None), first)
+        return first
 
     def imports(self, scope, keys):
         pending = [self.scopes[d.key].ordinal for d in self.packages[scope.ordinal].dependencies]
@@ -159,7 +157,7 @@ class Visibility:
         queries = set(keys) | {"vocabulary", "overlap"}
         while queries or pending:
             for key in queries:
-                pending.extend(self.matches(scope, key))
+                pending.extend(filter(scope.contains, self.owners.get(key, ())))
             queries.clear()
             while pending:
                 i = pending.pop()
