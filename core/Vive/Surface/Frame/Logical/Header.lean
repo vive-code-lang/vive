@@ -117,6 +117,11 @@ def contents (sig : Array Token) : Array Token :=
   let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
   sig.extract 1 stop
 
+/-- Only the synthetic opener moves to the caller. The next token
+    still selects the defining signature. -/
+def openedAt (sig : Array Token) (site : Site) : Array Token :=
+  (contents sig).modify 0 fun t => if t.text == "<captured>" then site.token t.text else t
+
 /-- Append a flat or prefixed input group. Count the tokens consumed after `..`. -/
 def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token)
     (i : Nat) (out : Array Token) : Except String (Nat × Array Token) := do
@@ -133,7 +138,7 @@ def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Ar
   unless eligible sig do
     failAt path site.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
   let joined := if prefixed then (out.push (ts[i]!.toSite.token "<inputs>")).push first ++ sig
-    else out ++ contents sig
+    else out ++ openedAt sig site.toSite
   return (count,joined)
 
 /-- Leave the closing parenthesis and expression forwarding intact. -/

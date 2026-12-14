@@ -25,15 +25,16 @@ def InputItem (table : Signatures) (defaults : PlaceTypes) (ts : Array Token)
     ts[i+1+used]?.any (fun t => t.text == "," || t.text == ")") ∧
     signatureFor? table defaults target.1 = some selected ∧ eligible selected.tokens ∧
     used = count ∧
-    (if prefixed then #[ts[i]!.toSite.token "<inputs>", first] ++ selected.tokens else contents selected.tokens) = out
+    (if prefixed then #[ts[i]!.toSite.token "<inputs>", first] ++ selected.tokens
+      else openedAt selected.tokens target.1.toSite) = out
 
 private theorem if_ok (p : Prop) [Decidable p] (a b : Except String α) :
     (if p then a else b) = .ok v ↔ (p ∧ a = .ok v) ∨ (¬p ∧ b = .ok v) := by
   by_cases h : p <;> simp [h]
 
-private theorem prefixed_row (prefixed : Bool) (a s : Array Token) (site root : Token) :
-    (if prefixed then (a.push site).push root ++ s else a ++ contents s) =
-    a ++ (if prefixed then #[site,root] ++ s else contents s) := by
+private theorem prefixed_row (prefixed : Bool) (a s flat : Array Token) (site root : Token) :
+    (if prefixed then (a.push site).push root ++ s else a ++ flat) =
+    a ++ (if prefixed then #[site,root] ++ s else flat) := by
   split <;> exact Array.toList_inj.mp (by simp)
 
 private theorem splice_iff : splice path table defaults ts i acc = .ok (n,out) ↔

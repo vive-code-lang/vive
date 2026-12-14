@@ -176,7 +176,8 @@ theorem ordinaryGroup_iff : Reads (ordinaryGroup stop part defaults) s ps t ↔ 
   cases part <;> simp [OrdinaryGroup,borrowed_iff,startsSelector,mode_iff,opened_iff,namedGroup_iff,reads_ite,and_assoc,exists_and_left]
 
 def Captured (d : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  ∃ inputs, d.groups.at? (token (advance s)) = some (.ok inputs) ∧ Vive.Surface.Frame.Logical.bindInputs d inputs.val = ps ∧ advance (advance s) = t
+  ∃ inputs, d.groups.at? (token (advance s)) = some (.ok inputs) ∧
+    Vive.Surface.Frame.Logical.bindInputs d (token s).toSite inputs.val = ps ∧ advance (advance s) = t
 
 theorem captured_iff : Reads (capturedGroup d) s ps t ↔ Captured d s ps t := by
   unfold capturedGroup Captured

@@ -67,13 +67,14 @@ inductive TableType where
   | column (ty : String)
   | rows (offsets width : String)
 
-/-- A renamed place has a declaration site and a half-open visibility interval. -/
+/-- A local name designates a slot or a typed projection for a half-open interval. -/
 structure ScopedPlace where
   name : String
   slot : String
   site : Nat × Nat
   start : Nat × Nat
   stop : Nat × Nat
+  projectionType? : Option String := none
   deriving Inhabited, DecidableEq
 
 /-- One complete top-level declaration. Block bodies retain their lexical

@@ -13,12 +13,12 @@ open Vive.Source
 variant_codec SlotMode
 payload_codec SlotMode
 record_codec Formal
-record_codec ScopedPlace
 record_codec TaskObservation
 record_codec LabelDuties
 variant_codec Field
 record_codec Exit
 attribute [local simp] lookup_optional optional_default List.lookup_append
+record_codec ScopedPlace
 instance : Roundtrip Transfers where
   restored x := by
     change Transfers.ofList <$> (fromJson? (toJson x.names) : Except String (List String)) = .ok x

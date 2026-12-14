@@ -223,10 +223,15 @@ def freshWord := freshSlot "word"
 private def lexicalEnd (cursor : Cursor) : Nat × Nat := Id.run do
   for i in [:cursor.pos] do
     let t := cursor.tokens[cursor.pos - i - 1]!
-    unless t.text == "<dedent>" || t.text == ";" do
+    unless t.text == "<dedent>" || t.text == ";" || t.text == "<eof>" do
       return (t.line,t.sourceColumn + t.width)
   let first := cursor.tokens[0]!
   return (first.line,first.sourceColumn)
+
+def State.scopedName (s : State) (name : Token) (slot : String) (projectionType? : Option String := none) :
+    List Source.ScopedPlace :=
+  let start := lexicalEnd s.cursor
+  ⟨name.text,slot,(name.line,name.sourceColumn),start,start,projectionType?⟩ :: s.scopeNames
 
 /-- Give a slot a lexical name without changing its occupancy.
     At a match join it already holds the selected value. -/
@@ -238,9 +243,7 @@ def nameLocal (name : Token) (n : String) (physical := n) : Compile Unit := do
     reserved := s.reserved.insert name.text
     bindings := if name.text == n then s.bindings.erase n else s.bindings.insert name.text n
     scope := s.scope.insert name.text
-    scopeNames := if name.text == n then s.scopeNames else
-      let start := lexicalEnd s.cursor
-      ⟨name.text,physical,(name.line,name.sourceColumn),start,start⟩ :: s.scopeNames
+    scopeNames := if name.text == n then s.scopeNames else s.scopedName name physical
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 
 private def authoredName (n : String) := n != "_" && !privateName n

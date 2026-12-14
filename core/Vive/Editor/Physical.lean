@@ -79,29 +79,70 @@ private def Index.label? (i : Index) (labels : CallLabels) (key : String) : Opti
   let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
   return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
 
+open Surface.Frame.Logical in
+private def Document.inputStart (d : Document) (ts : Array Token) (stop : Nat) : Nat :=
+  let i := argumentStart ts
+  if ts[i]?.any (fun t => t.text matches "[" | "open") then
+    let head := ts.extract 0 stop
+    match prepareHeader d.path head with
+    | .ok p => head.size - p.tokens.size + argumentStart p.tokens
+    | .error _ => i
+  else i
+
+open Surface.Frame.Logical in
+/-- An input supplied by a signature belongs to its use in this header.
+    Only an explicit name shadows earlier bindings at the declaration site. -/
+private def Document.scopedSite? (d : Document) (ts : Array Token) (body : Nat) (header : Spellings)
+    (x : Source.ScopedPlace) : Option (Token × Token × Bool) := do
+  let signature := fun j => (ts[j]!,ts[j+(signatureAt ts j).2]!,false)
+  let j := Analysis.partitionPoint ts fun t => t.line < x.site.1 || (t.line == x.site.1 && t.column < x.site.2)
+  let t ← ts[j]?
+  if x.projectionType?.isNone then return (t,t,true)
+  if j < body then
+    if j > 0 && ts[j-1]!.text == ".." then return signature j
+    let arg := d.inputStart ts body
+    if ts[arg]?.any (·.text == ":") then return signature (arg+1)
+    if x.site.1 < ts[0]!.line then
+      let (formal,_) ← header[SourceSlots.operandLabel x.slot]?
+      return (formal,formal,false)
+  if t.unquoted.text == x.name then return (t,t,true)
+  if t.text != ".." then
+    let reader := placeBinding (Surface.expression 1)
+    if let some (b,_) := (reader.finish {path := d.path,tokens := ts,pos := j}).toOption then
+      if let .fields [] (some gap) := b.names then return (gap,gap,false)
+  return (t,t,false)
+
+private def Document.typedPlace (d : Document) (types : Surface.Frame.TypeNames)
+    (name : String) (site : Token × Token) (ty : Core.Ty) (spelling := name) : Symbol :=
+  let presentation : Thunk Presentation := .mk fun _ =>
+    {detail := spelling ++ ": " ++ Surface.Frame.TypeNames.resolve types ty.spelling}
+  ({name,kind := .variable,location := some (d.atSpan site),presentation} : Symbol).withPlace ty
+
 /-- Inner bindings shadow outer ones until the end of their branch.
     Explicit call labels take precedence over both. -/
-private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := Id.run do
+private def Index.scopedSlots (idx : Index) (p : Core.Proc) (ts : Array Token)
+    (body : Nat) (header : Spellings) : Array Binding := Id.run do
   let some places := idx.scopedPlaces[p.sourceName]? | return #[]
-  let slots := Std.HashMap.ofList (p.slots.map fun s => (s.name,s))
+  let slots := Thunk.mk fun _ => Std.HashMap.ofList (p.slots.map fun s => (s.name,s.ty))
   let awaits := Std.HashMap.ofList (p.sourceSlots.filter (·.2.startsWith "await "))
+  let calls := {idx.calls with parameters := p.params}
   let mut out := #[]
   for x in places do
-    let some slot := slots[x.slot]? | continue
-    let site := Surface.Site.atPosition x.site.1 x.site.2
-    let at_ := idx.doc.map.atScalar site.line site.column
-    let spelling := if idx.doc.map.source.get ⟨at_.byte⟩ == '`' then "`" ++ x.name ++ "`" else x.name
-    let t := site.token spelling
+    let ty? := match x.projectionType? with
+      | some t => calls.storageType? t
+      | none => slots.get[x.slot]?
+    let some ty := ty? | continue
+    let some (t,last,explicit) := idx.doc.scopedSite? ts body header x | continue
     let start := (Surface.Site.atPosition x.start.1 x.start.2).token ""
     let stop := (Surface.Site.atPosition x.stop.1 x.stop.2).token ""
-    let sym := match awaits[x.slot]? with
-      | some expr => idx.doc.symbol t .variable s!"Use '{expr}' exactly once on each path."
+    let sym := match if x.projectionType?.isSome then none else awaits[x.slot]? with
+      | some expr => idx.doc.symbolAt x.name (t,last) .variable s!"Use '{expr}' exactly once on each path."
       | none =>
-        let detail := t.text ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames slot.ty.spelling
-        (idx.doc.symbol t .variable detail).withPlace slot.ty
+        let spelling := if explicit && t.unquoted.text == x.name then t.text else x.name
+        idx.doc.typedPlace idx.typeNames x.name (t,last) ty spelling
     -- The initializer still sees the outer binding. Only the name
     -- being declared and the uses after initialization select this slot.
-    out := out.push ⟨sym,sym.range⟩
+    if explicit then out := out.push ⟨sym,sym.range⟩
     out := out.push ⟨sym,idx.doc.span (start,stop)⟩
   return out
 
@@ -256,7 +297,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let first := fun key => names[key]?.map Prod.fst
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let typeNames := index.typeNames
-  let inner := index.scopedSlots p
+  let inner := index.scopedSlots p tokens body header
   let mut locals := doc.parameters index.locals p.params bounds types first
   for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels (SourceSlots.operandLabel s.name)
@@ -272,8 +313,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       guard (contains bounds (doc.start t))
       return t
     let some t := named | continue
-    let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve typeNames s.ty.spelling)
-    locals := locals.push ⟨sym.withPlace s.ty,bounds⟩
+    locals := locals.push ⟨doc.typedPlace typeNames name (t,t) s.ty,bounds⟩
   for (label,_) in p.labels do
     let some t := first label | continue
     let labels := doc.rows.extract bounds.start.line (bounds.end.line+1)

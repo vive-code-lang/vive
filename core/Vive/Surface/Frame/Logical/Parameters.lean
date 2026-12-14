@@ -277,18 +277,21 @@ def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceType
     return [← openedParameter stop part mode defaults]
   namesGroup stop part defaults mode
 
-def bindInputs (d : PlaceTypes) (ps : List Parameter) :=
-  if d.parameters.isEmpty then ps else
+/-- The splice introduces local names. Its field tokens keep their lexical origins. -/
+def bindInputs (d : PlaceTypes) (site : Site) (ps : List Parameter) :=
+  if d.parameters.isEmpty && ps.all (·.opening?.isNone) then ps else
     let ns := d.shadowing d.parameters
-    ps.map fun p => {p with ty := TypeNames.instantiate ns d.parameters p.ty}
+    ps.map fun p => {p with
+      ty := TypeNames.instantiate ns d.parameters p.ty
+      opening? := p.opening?.map fun b => {b with target := site.forwarded b.target.text}}
 
 def capturedGroup (d : PlaceTypes) : Parse (List Parameter) := do
-  discard Surface.take
+  let marker ← Surface.take
   let name ← Surface.take
   let some result := d.groups.at? name | Surface.syntaxError name s!"unknown signature '{name.text}'"
   match result with
   | .error why => Surface.syntaxError name why
-  | .ok ps => pure (bindInputs d ps.val)
+  | .ok ps => pure (bindInputs d marker.toSite ps.val)
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   if (part matches .inputs) && (← Surface.peek).text == "<captured>" then capturedGroup defaults

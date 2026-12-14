@@ -343,11 +343,22 @@ theorem added_annotation (s : Vive.Surface.Cursor) (t : Vive.Surface.SignatureTy
   · simp [Vive.Surface.Frame.Logical.annotationScope,shared,Nat.not_le.mpr first]
   · simp [Vive.Surface.Frame.Logical.annotationScope,shared,Nat.not_lt.mpr last]
 
-/-- Instantiation preserves every other input property and their order. -/
-theorem bound_inputs (d : PlaceTypes) (ps : List Vive.Surface.Frame.Logical.Parameter) :
-    Vive.Surface.Frame.Logical.bindInputs d ps =
-      ps.map (fun p => {p with ty := TypeNames.instantiate (d.shadowing d.parameters) d.parameters p.ty}) := by
-  cases eq : d.parameters <;> simp [Vive.Surface.Frame.Logical.bindInputs,TypeNames.instantiate,eq]
+/-- Instantiation changes a type and the site introducing an input. It
+    keeps every selector and its lexical origin. -/
+theorem bound_inputs (d : PlaceTypes) (site : Vive.Surface.Site) (ps : List Vive.Surface.Frame.Logical.Parameter) :
+    Vive.Surface.Frame.Logical.bindInputs d site ps =
+      ps.map (fun p => {p with
+        ty := TypeNames.instantiate (d.shadowing d.parameters) d.parameters p.ty
+        opening? := p.opening?.map fun b => {b with target := site.forwarded b.target.text}}) := by
+  unfold Vive.Surface.Frame.Logical.bindInputs
+  split
+  · rename_i unchanged
+    obtain ⟨empty,none⟩ := Bool.and_eq_true_iff.mp unchanged
+    refine (List.map_id ps).symm.trans (List.map_congr_left ?_)
+    intro p member
+    have missing := List.all_eq_true.mp none p member
+    cases p; simp_all [TypeNames.instantiate]
+  · rfl
 
 /-- Binding a worker preserves the file's lookup and the borrowed token interval. -/
 theorem private_borrow {p : PlaceTypes} {lookup : Vive.Surface.TypeLookup} (original : p.lexical? = some lookup)

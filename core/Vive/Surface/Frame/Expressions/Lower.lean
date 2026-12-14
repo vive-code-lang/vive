@@ -120,7 +120,10 @@ def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit
       else some alias
     let some alias := selected | continue
     s.checkLocal alias
-    modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
+    let key := if b.target.role matches .forwarded then b.target.toSite.token alias.text else alias
+    modify fun st =>
+      let st := st.bindPlace alias.text path
+      {st with scope := st.scope.insert alias.text,scopeNames := st.scopedName key path.root (some path.ty)}
 
 def operand : Compile String := do evaluator.word (← syntaxP valueExpression)
 
