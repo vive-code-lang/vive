@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Compiler.HostCall
 import Vive.Core.Foreign.Storage
 import Vive.Core.IR.RecordIndex
@@ -75,8 +76,8 @@ private partial def ofJson (index : Thunk (RecordIndex rs)) (names : String → 
     unless obj.size == 2 do throw s!"{name} contains an unknown field"
     let fields := r.caseFields args tag
     unless fields.length == items.size do throw s!"{name}.{label} expects {fields.length} fields"
-    let values ← (fields.zip items.toList).mapIdxM fun i ((f,_),item) =>
-      ofJson index names s!"{name}.{label}[{i}]" f.ty item
+    let values ← fields.mapIdxM fun i (f,_) =>
+      ofJson index names s!"{name}.{label}[{i}]" f.ty items[i]!
     return .record (.word tag.toUInt64 :: values)
   if t == .host .text then
     let .str text := v | throw s!"{name} expects text"
@@ -134,10 +135,10 @@ partial def encoded (index : Thunk (RecordIndex rs)) (mem : Reference.Memory) (t
   let .named id args := t | throw "expected a nominal value"
   let r := recordFor index id
   if r.cases.isEmpty then
-    return Json.mkObj (← ((r.fieldsAt args).zip fields).mapM fun (f,x) => do
+    return Json.mkObj (← Analysis.Indexed.mapPairsM (r.fieldsAt args) fields fun _ f x => do
       return (f.name,← encoded index mem f.ty x))
   let .word n :: vs := fields | throw "expected a variant tag"
-  let payload ← ((r.caseFields args n.toNat).zip vs).mapM fun ((f,_),x) => encoded index mem f.ty x
+  let payload ← Analysis.Indexed.mapPairsM (r.caseFields args n.toNat) vs fun _ (f,_) x => encoded index mem f.ty x
   return Json.mkObj [("tag",toJson r.cases[n.toNat]!.1),("payload",.arr payload.toArray)]
 
 /-- A JSON caller cannot construct or open a private layout or retain an owner. -/
