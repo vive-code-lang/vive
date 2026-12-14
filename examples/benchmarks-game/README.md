@@ -39,7 +39,7 @@ The study uses the sample and full inputs below. Give numeric sizes after `--` a
 
 | Program | What to look for in the source | Sample | Full | Game rules |
 |---|---|---:|---:|---|
-| [binary-trees](binary-trees.vive) | Walk a recursive variant by reference, then drop the tree and its boxed children. | 10 | 21 | [Trees][binarytrees] |
+| [binary-trees](binary-trees.vive) | Build a recursive variant from fresh child trees, then walk it by reference. | 10 | 21 | [Trees][binarytrees] |
 | [fannkuch-redux](fannkuch-redux.vive) | Hold the first entry in a word. Each flip swaps the ends of a prefix and reverses its middle in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
 | [fasta](fasta.vive) | Use a match to build cumulative probabilities and count the thresholds at or below each draw. | 1,000 | 25,000,000 | [Generator][fasta] |
 | [k-nucleotide](k-nucleotide.vive) | Pack each `bases[at,k]` slice into a word and merge counts across reading frames in a hash map. | `fasta 1000` | `fasta 25000000` | [Frequencies][knucleotide] |
@@ -57,6 +57,8 @@ In `regex-redux`, `static for` generates one call per pattern, in order. In `n-b
 In `spectral-norm`, `static expand` puts three `using` bindings in the enclosing scope. Each [`vector_filled(n,1.0)`](../../core/std/owned-vector.md#start-with-a-repeated-value) call allocates and initializes a vector. The vectors stay live through the power method and are released on exit. If an allocation fails, earlier bindings are released automatically.
 
 The input reader and regex matcher import `vector_extend_bytes` from `std.owned_vector`. The declaration `methods vector_extend_bytes as extend_bytes` lets each file append a byte range with `dst.extend_bytes(src)?`.
+
+In [binary-trees](binary-trees.vive), `Branch` receives the two children from left to right. If the second `grow` refuses, the first tree is dropped. If the parent allocation refuses, both children are dropped. `check(grow(depth)?)?` lends a temporary tree to the traversal and frees it afterward.
 
 In `reverse-complement`, `i--` moves back one input byte and `used++` advances the output position. In `fannkuch-redux`, `best .= max(f)` updates the running maximum. It means `best = max(best, f)`.
 
