@@ -16,12 +16,12 @@ namespace Project
 namespace Clone
 
 def code (copy : String) : List Instr :=
-  [.step (.unpack 1 [3]) 1 1,
-   .step (.call copy [] [0, 3, 4] []) 2 5,
-   .step (.pack 2 [4]) 3 3,
-   .step (.pack 1 [3]) 4 4,
+  [.step (.unpack 1 [4]) 1 1,
+   .step (.call copy [] [0, 4, 3] []) 2 5,
+   .step (.pack 2 [3]) 3 3,
+   .step (.pack 1 [4]) 4 4,
    .ret true,
-   .step (.pack 1 [3]) 6 6,
+   .step (.pack 1 [4]) 6 6,
    .ret false]
 
 abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 2 (Iter.Copy.Layout p)
@@ -37,7 +37,7 @@ theorem worker (g : Layout p q) (ready : Ready v x s) :
     apply Produces.returns
     refine Produces.start g.body (n:=5) (s:=(Bank.empty.set 0 (ref v.object)).set 1 (some (wrap val))) ?_ rfl
     refine Records.unpack (g.body.site 0) [val] rfl ?_
-    refine At.call g.target (g.body.site 1) (·.set 4 (Iter.result v x t)) run_ rfl (restore_set rfl) ?_
+    refine At.call g.target (g.body.site 1) (·.set 3 (Iter.result v x t)) run_ rfl (restore_set rfl) ?_
     cases t with
     | none =>
       refine Records.pack (g.body.site 5) [val] rfl ?_

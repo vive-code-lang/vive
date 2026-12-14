@@ -932,67 +932,37 @@ static for step reverse in IterSteps
 pub opaque record BTreeIter<K,V> open in btree_set.vive anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
 
 namespace btree
-  pub fn iter<K,V> ..Reader -> iter:BTreeIter<K,V>@tree
-    let range
-    invoke btree_len tree count?
-    invoke range_all .. ?
-    pack iter range count
+  pub fn iter<K,V> ..Reader -> iter:BTreeIter<K,V>@tree => .(range_all(tree)?, len(tree)?)
 
   pub fn iter_len<K,V> &tree iter:BTreeIter<K,V>@tree -> n => iter.left
 
-signature Items ..Reader edit iter:BTreeIter<K,V>@tree
+signature Items ..Reader edit iter(..):BTreeIter<K,V>@tree
 
 namespace btree
   pub fn iter_try_clone<K,V> ..Items -> copy:BTreeIter<K,V>@tree
-    let other:BTreeRange<K,V>@tree
-    invoke range_try_clone tree iter.range other?
-    count := iter.left
-    pack copy other count
+    return .(range_try_clone(..)?, left)
 
-fn tree_iter_step<K,V> ..Items reverse -> pair
-  invoke tree_range_step tree iter.range reverse pair?
-  sub iter.left iter.left 1
-
-static for step reverse in IterSteps
+static for step _ in IterSteps
   pub fn btree_iter_{step}<K,V> ..Items -> pair
-    invoke tree_iter_step .. reverse pair ?
+    pair = btree_range_{step}(..)?
+    left -%= 1
 
 # Shared projections keep the same map loan as the underlying iterator.
 pub opaque record BTreeKeys
 pub opaque record BTreeProjection<K,V,M> anchored BTreeMap<K,V> inner:BTreeIter<K,V>
 
-fn tree_projection<K,V,M> ..Reader -> iter:BTreeProjection<K,V,M>@tree
-  let inner:BTreeIter<K,V>@tree
-  invoke btree_iter tree inner?
-  pack iter inner
-
-
-signature Projection ..Reader edit iter:BTreeProjection<K,V,M>@tree
-
 namespace btree
   pub fn projection_len<K,V,M> ..Reader iter:BTreeProjection<K,V,M>@tree -> n => iter.inner.left
 
-  pub fn projection_try_clone<K,V,M> ..Projection -> copy:BTreeProjection<K,V,M>@tree
-    let inner other:BTreeIter<K,V>@tree
-    with edit iter as ..
-      invoke iter_try_clone tree inner other?
-      pack copy other
-
-fn tree_projection_step<K,V,M> ..Projection reverse -> pair
-  let inner:BTreeIter<K,V>@tree
-  with edit iter as ..
-    invoke tree_iter_step tree inner .. ?
+  pub fn projection_try_clone<K,V,M> ..Reader edit iter:BTreeProjection<K,V,M>@tree -> copy:BTreeProjection<K,V,M>@tree
+    return .(iter_try_clone(tree, edit iter.inner)?)
 
 static for field Mode Item _ _ _ in MapProjections
-  pub fn btree_{field}s<K,V> ..Reader -> iter:BTreeProjection<K,V,BTree{Mode}>@tree
-    invoke tree_projection .. ?
+  pub fn btree_{field}s<K,V> ..Reader -> iter:BTreeProjection<K,V,BTree{Mode}>@tree => .(btree_iter(tree)?)
 
-  static for step reverse in IterSteps
+  static for step _ in IterSteps
     pub fn btree_{field}s_{step}<K,V> ..Reader edit iter:BTreeProjection<K,V,BTree{Mode}>@tree -> item:&Item
-      let pair:&KeyValue<K,V>
-      invoke tree_projection_step .. reverse pair ?
-      item = &pair.{field}
-      drop(pair)
+      return &btree_iter_{step}(tree, edit iter.inner)?.{field}
 
 # The iterator owns the map. An outstanding entry keeps both the cursor and
 # original key until a value has been put back into its original slot.
