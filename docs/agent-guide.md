@@ -395,7 +395,7 @@ pub fn second(x y:word): word
 
 `&T` grants shared access. Lending stored `destinations<T>` requires `edit` even in generic helpers. Borrowers can claim and fill slots. `&B@pair` borrows from the caller’s pair even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `saved := r` copies scalar values. Generic value inputs, fields and array elements infer T. `second` reads a word. `dup value r` requires copyable T.
 
-End loans before moving, dropping, reallocating or editing the parent. Readers may overlap. `fill(edit rows[i].x[..], edit rows[j].y[..])?` checks both rows and lends disjoint fields. Disjoint cuts of `rows[i].x` capture `i` once if any cut edits. `edit r:&T` edits the descriptor only.
+End loans before moving, dropping, reallocating or editing the parent. Readers may overlap. `fill(edit rows[i].x[..], edit rows[j].y[..])?` checks both rows and lends disjoint fields. Disjoint cuts editing `rows[i].x` share one index evaluation. `edit r:&T` edits the descriptor only.
 
 ### Sum types
 
@@ -1976,11 +1976,9 @@ For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive ho
 
 ### Verify behavior
 
-1. Test every export through imports.
-2. Try empty inputs, bounds, offsets, duplicate keys and unequal bytes.
-3. Force acquisition, edit and cleanup failures. Inspect state before retrying.
-4. Test headers and providers with `./vive test DIR --sanitize address,undefined`.
-5. Count allocations, copies and passes on real inputs. Inspect `./vive loops FILE ROOT`. In `./dev coverage FILE NAME` read `status`, `claims`, `assumptions` and `firstUnsupported`. Trace `workerSafety` failures to faults or foreign calls. Framing proofs do not establish algorithmic correctness.
+Test through imports with empty inputs, bounds, offsets, duplicate keys and unequal bytes. Force acquisition, edit and cleanup failures. Inspect state before retrying. Exercise headers and providers with `./vive test DIR --sanitize address,undefined`.
+
+Count allocations, copies and passes on real inputs. Inspect `./vive loops FILE ROOT`. Read `status`, `claims`, `assumptions` and `firstUnsupported` in `./dev coverage FILE NAME`. Trace `workerSafety` failures to faults or foreign calls. Framing cannot prove the algorithm correct.
 
 ### Maintain this file
 
