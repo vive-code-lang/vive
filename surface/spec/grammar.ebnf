@@ -533,7 +533,7 @@ permissions = "derive", permission, { permission } ;
 permission = CORE-NAME | "zero", "(", empty-field, { ",", empty-field }, ")" ;
 empty-field = CORE-NAME, ":", ( signed-integer | CORE-NAME, ".", CORE-NAME ) ;
 place-field = name-part, ":", place-type ;
-record-header = [ "opaque" ], [ "mobile" ], "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
+record-header = [ "opaque" ], [ "mobile" ], ( "record" | template-keyword ), place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
               | [ "mobile" ], "resource", place-name, record-layout, [ anchor ]
               | "host", CORE-NAME ;
 (* GROUP-NAME and GROUP-TAIL accept identifiers and backtick-quoted names.
@@ -594,7 +594,7 @@ indented-impl = "impl", [ place-parameters ], place-type, "for", place-type, NEW
                 [ INDENT, { CORE-NAME, "=", frame-word, NEWLINE }, DEDENT ] ;
 dynamic-header = "dynamic", CORE-NAME, "=", place-type ;
 indented-dynamic = dynamic-header, NEWLINE | "dynamic", CORE-NAME, interface-body ;
-indented-variant = [ "opaque" | "sealed" ], [ "mobile" ], "variant", place-name, [ anchor ],
+indented-variant = [ "opaque" | "sealed" ], [ "mobile" ], ( "variant" | template-keyword ), place-name, [ anchor ],
                    ( "=", variant-case, { "|", variant-case }, [ permissions ], NEWLINE
                    | NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, [ permissions, NEWLINE ], DEDENT
                    | permissions, NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, DEDENT ) ;

@@ -734,6 +734,8 @@ default reaches all matching names in the scope of `Size_`. If
 the family declares `type Size_{tag}`, that sibling supplies the
 type. A caller can supply the declaration keyword. The resulting type,
 frame, code family or table belongs to the instance that wrote the row.
+A supplied `record` or `variant` keyword can introduce indented fields
+or cases, including when the caller supplies only part of the keyword.
 The literal `Size_tag` can still reach a separate private
 definition. A leading syntax input uses the scope of its argument
 or default. This applies separately to the root of `lib.Item`
