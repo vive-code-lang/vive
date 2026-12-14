@@ -17,7 +17,8 @@ run_cmd
 
   -- Equal word arrays at distinct widths have distinct layouts.
   let text ← IO.FS.readFile path
-  let altered ← Vive.Source.load path [(path.toString,text.replace "values u16" "values u32")]
+  let padded := text.replace "be\"" "be\"\\x00\\x00"
+  let altered ← Vive.Source.load path [(path.toString,padded.replace "values u16" "values u32")]
   let wider ← IO.ofExcept (ViveProofs.Tables.certify altered "values")
   if (check wider.entry.source original.entry.proc).isOk then
     throwError "accepted a worker at a different declared width"
