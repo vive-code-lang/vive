@@ -130,7 +130,9 @@ reusing the prepared owner set gives the same frame for transfers,
 fault cleanup and restoration on either exit as checking each type again.
 [`NativeLayout.withDisposers_eq`](ViveProofs/Cost/NativeLayout/Slots.lean)
 proves that checking a group of types selects the same disposer helpers
-in the same order as checking each type separately.
+in the same order as checking each type separately. `NativeLayout.slotDeclarations_eq`
+shows that rendering each distinct method slot once preserves the order
+and text of shared declarations, even when two slots need the same declaration.
 
 ### Worker schedules and waits
 

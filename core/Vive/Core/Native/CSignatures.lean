@@ -1,3 +1,4 @@
+import Vive.Analysis.Unique
 import Vive.Identifier
 import Vive.Identifier.Fresh
 import Vive.Core.Native.HostABI.Carriers
@@ -157,7 +158,8 @@ private def inputSignature (records : List Record) (slots : MethodSlots) : Strin
     let args := slots.map fun slot => callbackInput records (Foreign.tableParam records slot)
     "void(" ++ HostABI.cParameters args ++ ")"
 
-private def hostMethods (records : List Record) (name : String) (methods : List (String × MethodSlots)) : String :=
+private def hostMethods (records : List Record) (name : String) (methods : List (String × MethodSlots))
+    (values : List String) : String :=
   let aliases := methods.map fun (member, slots) =>
     let fields := slots.filterMap fun (t, mode) =>
       if mode == .output then some (callbackResult records t) else none
@@ -173,10 +175,14 @@ private def hostMethods (records : List Record) (name : String) (methods : List 
     if types.all (· == "void") then [] else
       ["template<> struct vive::borrowed::detail::member_inputs<" ++ name ++
        "> : ::vive::borrowed::detail::signatures<" ++ String.intercalate ", " types ++ "> {};"]
-  let values := (methods.flatMap Prod.snd).filterMap (cppValueAlias? records)
   HostABI.wrappedDeclarations <|
-    values.eraseDups ++ ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"] ++
+    values ++ ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"] ++
     bindings ++ memberBindings name methods
+
+/-- Several slots can need the same declaration. Keep its first occurrence. -/
+@[inline] def slotDeclarations (slots : MethodSlots) : (Ty × MethodMode → Option String) → List String :=
+  let distinct := Analysis.unique slots
+  fun emit => Analysis.unique (distinct.filterMap emit)
 
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
@@ -192,11 +198,13 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
   -- diagnose conflicting typedefs instead of silently reusing the first.
   -- A nominal slot can name a C product in one table and a private
   -- carrier in another. Record those positions alongside the signature.
-  let carriers := (methods.flatMap Prod.snd).zipIdx.filterMap fun (slot,i) => do
+  let slots := methods.flatMap Prod.snd
+  let carriers := slots.zipIdx.filterMap fun (slot,i) => do
     let _ ← Foreign.privateCarrier? records slot
     return (if slot.1 matches .ref _ then "read" else "") ++ toString i
   let guard_ := interfaceKey (String.intercalate "." (name :: carriers)) methods
-  let forward := (methods.flatMap fun (_, slots) => slots.filterMap fun slot =>
+  let declarations := slotDeclarations slots
+  let forward := declarations fun slot =>
     if Foreign.takesOwner records slot then some (HostABI.transferDeclaration records l slot.1)
     else if Foreign.givesOwner records slot then some (HostABI.transferDeclaration records l slot.1 true)
     else if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
@@ -206,14 +214,15 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
       some s!"typedef struct {objectName elem} {objectName elem};"
     else if let some t := Foreign.privateCarrier? records slot then
       some (HostABI.Snapshot.forward l t (slot.2 == .edit))
-    else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
+    else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";"
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     forward ++ ["typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {"] ++ inputs ++
     ["  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"] ++
     (if header then
-      ["#ifndef VV_METHODS_" ++ name,methodList name methods,hostMethods records name methods,"#endif"]
+      let values := declarations (cppValueAlias? records)
+      ["#ifndef VV_METHODS_" ++ name,methodList name methods,hostMethods records name methods values,"#endif"]
      else [])
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=

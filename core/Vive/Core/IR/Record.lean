@@ -37,7 +37,7 @@ structure StorageAllocator where
 
 inductive MethodMode where
   | input | output | edit
-  deriving BEq, DecidableEq, Repr, Inhabited
+  deriving DecidableEq, Hashable, Repr, Inhabited
 
 abbrev MethodSlots := List (Ty × MethodMode)
 

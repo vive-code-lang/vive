@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.EraseDups
 import Vive.Core.CLayout.Finite
 import Vive.Core.Typing.Anchors
 import Vive.Core.Typing.Delta.Inputs
@@ -289,5 +290,31 @@ theorem withDisposers_eq (rs : List Record) (types : List Ty) (known : Ty → Bo
         Ty.collectParams_iff.mpr (admits_iff_finite_solution.mpr ⟨xs.toList, by simpa using seed m, closed⟩)
       simp [valid]
   · rfl
+
+open Vive in
+/-- Deduplicating method slots before rendering preserves the first occurrence
+    of every declaration, even when distinct slots render the same text. -/
+theorem slotDeclarations_eq (methods : List (String × MethodSlots))
+    (emit : Ty × MethodMode → Option String) :
+    slotDeclarations (methods.flatMap Prod.snd) emit =
+    (methods.flatMap fun (_,slots) => slots.filterMap emit).eraseDups := by
+  rw [← List.filterMap_flatMap]
+  generalize methods.flatMap Prod.snd = slots
+  change (slots.eraseDups.filterMap emit).eraseDups = (slots.filterMap emit).eraseDups
+  rw [← List.reverse_reverse slots]
+  generalize slots.reverse = ys
+  induction ys with
+  | nil => rfl
+  | cons x ys ih =>
+    rw [List.reverse_cons,eraseDups_snoc]
+    generalize ys.reverse = xs at ih ⊢
+    by_cases hit : x ∈ xs
+    · cases e : emit x with
+      | none => simp [mem_eraseDups,hit,e,ih]
+      | some v =>
+        have has : v ∈ xs.filterMap emit := List.mem_filterMap.mpr ⟨x,hit,e⟩
+        simp [mem_eraseDups,hit,e,ih,eraseDups_snoc,has]
+    · cases e : emit x <;> simp [mem_eraseDups,hit,e,eraseDups_snoc,ih]
+      rw [ih]
 
 end ViveProofs.Cost.NativeLayout
