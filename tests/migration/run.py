@@ -54,6 +54,7 @@ OUTCOMES = {
     "names": 272,
     "nested_residents": 16770,
     "integer_peers": 512,
+    "integer_rows": 1002,
     "numbers": 260,
     "numeric_inputs": 128,
     "numeric_tables": 403,

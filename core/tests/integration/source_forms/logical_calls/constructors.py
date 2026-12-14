@@ -248,7 +248,7 @@ pub fn caller(stop:word) -> seen a b:word
 
         bad = self.work / "bad.vive"
         for old, new, reason in [
-            ("Pair(7,", "Pair(stop,", "matches both 'word' and 'u16'"),
+            ("Pair(7,", "Pair(i16(stop),", "Convert the operands to one integer type"),
             ("Wrap<T>", "Wrap<T,K>", "cannot infer 'K'"),
         ]:
             bad.write_text(source.replace(old, new))
@@ -275,8 +275,23 @@ pub fn caller(n:word) -> seen total fraction:word
         self.check_framed()
 
         bad = self.work / "bad.vive"
-        bad.write_text(source.replace("Pair(7,", "Pair(u8(7),"))
-        self.assert_rejected([VIVE, "check", bad], "matches both 'u8' and 'u16'")
+        bad.write_text(source.replace("Pair(7,", "Pair(i8(7),"))
+        self.assert_rejected([VIVE, "check", bad], "matches both 'i8' and 'u16'")
+
+    def test_inferred_integer_fields_and_elements(self):
+        fn = self.export("""record Pair<T> left right:T derive copy forget
+variant Item<T> = End | Both a b:T derive copy forget
+pub fn caller(x:u8, y:u16) -> pair row branch:word
+  p := Pair(x, u16(y))?
+  r := [u16(y), x]?
+  v := Item.Both(x +% 1, u16(y))
+  match v
+    End => fail
+    Both(a, b) => return word(p.left +% p.right), word(r[0] +% r[1]), word(a +% b)
+""", [c.c_uint8, c.c_uint16])
+        assert observe(fn, 255, 1) == (256, 256, 1)
+        assert observe(fn, 255, 65535) == (254, 254, 65535)
+        self.check_framed()
 
     def test_static_elements(self):
         fn = self.export("""places: word
@@ -346,7 +361,7 @@ pub fn caller(first second) -> seen left right
         self.check_framed()
 
         bad = self.work / "bad.vive"
-        for values, reason in [("[i value]", "declare an array type"), ("[]", "at least one element")]:
+        for values, reason in [("[i u64(4)]", "Convert the operands to one integer type"), ("[]", "at least one element")]:
             bad.write_text(source.replace("[4 value]", values))
             self.assert_rejected([VIVE, "check", bad], reason)
 

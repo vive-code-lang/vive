@@ -2420,30 +2420,34 @@ including through a transparent alias. Given
 `record Point repr C n:word derive copy forget` and
 `type Fixed = Pair<Point>`, `p:Fixed := Pair(.(4), .(8))` uses the
 `Point` named in the alias even inside a procedure with a type parameter
-named `Point`. Without a destination, Vive
-expands field names, ranges and defaults, then matches declared places
-to their field types by the same structural rule as a generic call.
-For each remaining parameter, computed fields supply their ordinary
-types. A `.(...)` or `.(...)?` field uses the resulting type.
+named `Point`. Without a destination, Vive expands names, ranges and
+defaults. If a parameter appears only as a complete field type, typed
+integer fields select a common supplied type by identity or lossless
+widening, as in a generic call. With `x:u8`, `Pair(x, u16(1))?` infers
+`Pair<u16>`. Use `Pair<u8>(x, u16(n))?` to check that `n` also fits in
+a byte. For other parameters, declared places supply structural type
+information first. Computed fields supply the remaining types.
+A `.(...)` or `.(...)?` field uses the resulting type.
 Numeric literals and bracket lists of literals take that type or
 supply their ordinary types if the parameter is still unknown. `Pair(7, 8)`
 infers `Pair<word>`, and `Pair(7, u16(8))` infers `Pair<u16>`.
 Bindings at each step must agree. If a parameter is absent
 from all fields or the types conflict, supply the full type list or
-declare the destination type. Inference evaluates no field and leaves
-transfers and refusals unchanged.
+declare the destination type. Inference evaluates no field. The
+resulting field types determine the conversions.
 [Examples and refusals](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 
 For a destination of type `T[n]`, `[v0, v1, ...]` and `.(v0, v1, ...)`
 take exactly `n` positional expressions, in increasing index order. A
 nested field, parameter, result or concrete alias can supply the
 element type and length. Without an expected type, a nonempty bracket
-list infers its length from the number of elements. Declared places
-supply a common element type. Without a declared place, computed
-elements supply that type to numeric literals and `.(...)`, as for
-generic fields. With `record Cell repr C value:word derive copy forget`, `[Cell(3), .(7)]` has
-type `Cell[2]`. With `n:u16`, `row := [7 n]` creates
-a `u16[2]`. Both `[row, [1 2]]` and `[[7 n], [1 2]]` have type
+list infers its length from the number of elements. Vive infers a
+common integer type as it does for generic fields. For other elements,
+declared places take priority over computed values. Numeric
+literals and `.(...)` use the resulting type.
+With `record Cell repr C value:word derive copy forget`, `[Cell(3), .(7)]` has
+type `Cell[2]`. With `n:u16`, `row := [7 n]` and `row := [u8(7) n]`
+each infer `u16[2]`. Both `[row, [1 2]]` and `[[7 n], [1 2]]` have type
 `u16[2][2]`. A list of literals still needs the exact element count
 at each depth. Specify an array type to resolve conflicting types.
 In brackets, a comma may follow each expression.

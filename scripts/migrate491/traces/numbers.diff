@@ -217,3 +217,32 @@
 +        readInteger t.toSite out result r
        | .boolWord => emit t.toSite ["bool-word",out,result]
        | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {actual}"
+--- a/core/Vive/Surface/Frame/Expressions/Constructor.lean
++++ b/core/Vive/Surface/Frame/Expressions/Constructor.lean
+@@ -60,6 +60,11 @@
+ 
+ def arrayType (hint : Expr → Compile String) (t : Token) (args : Array Expr) : Compile String := do
+-  letI := fieldLift t
+-  (operandHints (← get) hint).arrayType args.toList
++  let ctx ← get
++  let ty ←
++    letI := fieldLift t
++    (operandHints ctx hint).arrayType args.toList
++  if let some (_, .elements _ elem) := constructorType? ctx.shapes ctx.calls "[]" (some ty) then
++    for e in args do Numbers.inferredField hint e elem
++  return ty
+ 
+ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr) (ty : String) (record : NamedConstructor) :
+@@ -75,6 +80,10 @@
+       | .error msg => problem t msg
+     pure args
+-  letI := fieldLift t
+-  record.prepare ty (operandHints ctx hint) expand
++  let result ←
++    letI := fieldLift t
++    record.prepare ty (operandHints ctx hint) expand
++  if record.needsInference then
++    for (e,field) in result.2 do Numbers.inferredField hint e field
++  return result
+ 
+ /-- Evaluate fields from left to right before packing. A named moved field

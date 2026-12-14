@@ -1183,7 +1183,7 @@ Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit
 
 ### Specialize an algorithm by type
 
-`fn first<T>(rows:T[]) -> item:&T@rows` infers T from inputs or destinations. Override with `first<u8>(rows)?`. Integer reads and values widen losslessly. T shadows types and binds free type names. `type Cell<T> = T` gives `Cell<u8>.max == 255`. Space before `<` selects comparison. `fn advance<T:integer>(x:T):T => x + 2` refuses outside `T.min..=T.max`. Widen before arithmetic. `x.bits & T.bit_mask` keeps `T.bit_width` low bits. Unrestricted integers support `~x` and `T.from_bits(bits)`. Bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
+`fn first<T>(rows:T[]) -> item:&T@rows` infers T from inputs or destinations. Override with `first<u8>(rows)?`. Integer reads, values, fields and array elements widen losslessly. T shadows types and binds free type names. `type Cell<T> = T` gives `Cell<u8>.max == 255`. Space before `<` selects comparison. `fn advance<T:integer>(x:T):T => x + 2` refuses outside `T.min..=T.max`. Widen before arithmetic. `x.bits & T.bit_mask` keeps `T.bit_width` low bits. Unrestricted integers support `~x` and `T.from_bits(bits)`. Bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
 
 `weight.vive`
 

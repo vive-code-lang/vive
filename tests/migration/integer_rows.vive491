@@ -1,0 +1,12 @@
+record Pair<T> left right:T derive copy forget
+fn next(edit count:word, value:word):u16
+  count += 1
+  return u16(value)?
+fn narrow(n:word):word
+  seen := 0
+  on fail return 1000 + seen
+  x := u8(255)
+  p := Pair(x, next(edit seen, n)?)?
+  row := [u16(n)?, x]?
+  return word(p.left +% p.right) + word(row[0] +% row[1]) + seen
+pub fn main():word => narrow(1)? + narrow(256)?

@@ -256,4 +256,14 @@ def typedOperand (e : Expr) (ty target : String) : Compile Unit := do
   if !contextual e && s.isInteger ty && !(s.integerFit (some ty) (some target) matches .identity) then
     preserve e.site target
 
+/-- A declared field could determine the type of the entire initializer.
+    Keep any resulting narrowing and the draft's former promotions. -/
+def inferredField (hint : Expr → Compile String) (e : Expr) (target : String) : Compile Unit := do
+  let ctx ← get
+  unless ctx.shapes.isInteger target && !contextual ctx e do return
+  let .ok ty _ := hint e ctx | return
+  if ctx.shapes.integerFit (some ty) (some target) matches .checked then
+    typedOperand e ty target
+  else promotion e.site (some ty) (some target)
+
 end Vive.Surface.Frame.Numbers

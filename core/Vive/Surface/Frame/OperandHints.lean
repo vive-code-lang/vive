@@ -112,6 +112,83 @@ private def OperandHints.addPeer {m : Type → Type} [Monad m] (h : OperandHints
   | .signed => return {p with signed := p.signed.push v}
   | .literal => return {p with literals := p.literals.push v}
 
+/-- A parameter used inside a structured input needs structural inference.
+    Group the remaining operands by their complete parameter type. -/
+private def barePeers (params : List String) (inputs : List β)
+    (spelling : β → Option String) (resolve : String → Option Core.Ty) :
+    List (String × List β) := Id.run do
+  if let [p] := params then
+    if inputs.all (fun pair => spelling pair == some p) then return [(p,inputs)]
+  let mut groups := Std.HashMap.ofList (params.map fun p => (p,[]))
+  for pair in inputs do
+    let some ty := spelling pair | continue
+    let some t := if groups.contains ty then some (.var ty) else resolve ty | return []
+    if let .var p := t then
+      if let some peers := groups[p]? then groups := groups.insert p (pair :: peers)
+    else
+      for (p,_) in Core.TypeGrowth.variables t do groups := groups.erase p
+  return params.filterMap fun p => groups[p]?.map fun peers => (p,peers.reverse)
+
+private def Callables.peerGroups (s : Callables) (c : Callable) (params : List String)
+    (inputs : List (Source.Formal × α)) :=
+  if c.frame.member.isSome then [] else barePeers params inputs (·.1.type) (s.formalType? c)
+
+/-- Typed values determine the specialization before the destination can
+    constrain a literal. Check each input against the selected type,
+    since two restricted ranges may share a wider third peer. -/
+private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (h : OperandHints m α) (param : String) (bounded : Bool)
+    (peers : List β) (operand : β → α) : m (Option (String × List β)) := do
+  let mut selected := none
+  let mut types := []
+  let mut hints := []
+  for peer in peers do
+    let x := operand peer
+    let ty ← match h.declared (h.term x) with
+      | some t => pure t
+      | none => do
+        let e := h.term x
+        -- Unconstrained integers default to word or i64. Every other
+        -- integer result carries a type from within the expression.
+        let ty? ← if bounded && !contextualInteger e
+          then some <$> h.ordinary x else pure none
+        if ty?.all (fun ty => ty == "word" || ty == "i64") then
+          unless (← h.evidence e) matches .typed do
+            hints := peer :: hints
+            continue
+        ty?.elim (h.ordinary x) pure
+    types := (peer,ty) :: types
+    if some ty == selected then continue
+    unless h.shapes.isInteger ty do return none
+    if selected.all (fun a => (h.shapes.widening? a ty).isSome) then selected := some ty
+  let some t := selected | return none
+  for (peer,ty) in types do
+    if ty == t then continue
+    match h.shapes.integerFit (some ty) (some t) with
+    | .identity => pure ()
+    | .wider _ => hints := peer :: hints
+    | .checked =>
+      let name := h.calls.nominals.visible
+      liftM (.error s!"'{param}' matches both '{name t}' and '{name ty}'. Convert the operands to one integer type." : Except String Unit)
+  return some (t,hints)
+
+private def OperandHints.integerInputs? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (h : OperandHints m α) (c : Callable) (param : String) (peers : List (Source.Formal × α)) :
+    m (Option (String × List (Source.Formal × α))) :=
+  if peers.all (fun (f,_) => c.mode f matches .read | .value) then
+    h.integerPeer? param (c.declaredBounds.contains (.integer,param)) peers Prod.snd
+  else pure none
+
+/-- Inferred fields and array elements have no destination. An all-literal
+    integer row defaults to i64 if a value is signed, or word otherwise. -/
+private def OperandHints.integerRow? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (h : OperandHints m α) (param : String) (peers : List β) (operand : β → α) :
+    m (Option String) := do
+  let _ :: _ :: _ := peers | return none
+  let literals? := peers.foldlM (fun signed x => (literalSign? (h.term (operand x))).map (· || signed)) false
+  if let some signed := literals? then return some (if signed then "i64" else "word")
+  return (← h.integerPeer? param false peers operand).map Prod.fst
+
 private def OperandHints.peerTypes {m : Type → Type} [Monad m]
     (h : OperandHints m α) (values : List α) : m (List String) := do
   let known := values.filterMap (h.declared ∘ h.term)
@@ -126,7 +203,7 @@ private def OperandHints.peerTypes {m : Type → Type} [Monad m]
     elements. Shared octet views make a local table of byte descriptors. -/
 def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (h : OperandHints m α) (values : List α) : m String := do
-  let types ← h.peerTypes values
+  let types ← (← h.integerRow? "array element" values id).elim (h.peerTypes values) fun ty => pure [ty]
   let resolve : Except String String := do
     let first :: rest := types | throw "a fixed array needs at least one element"
     let scope ← h.calls.aliasScope.elim (pure {}) (·.get)
@@ -148,9 +225,8 @@ def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except Str
 private def NamedConstructor.spelling (c : NamedConstructor) :=
   (c.written? <|> c.tag).getD ".(...)"
 
-/-- Match declared places by the same structural rule as a generic call.
-    Fields still missing type arguments use their ordinary expression types.
-    Read no operands and leave a literal's type to a sibling when possible. -/
+/-- Infer integer fields as for a generic call. Other parameters first
+    match declared places structurally, then computed fields. -/
 private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (c : NamedConstructor) (h : OperandHints m α) (fields : List (String × String))
     (values : List α) : m (List Core.Ty) := do
@@ -159,10 +235,20 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
   let bind := fun bindings formal ty => do
     let actual ← scope.resolve calls.parameters (unanchored ty)
     Core.Check.inferCallBinding c.spelling bindings formal actual
-  let mut bindings := []
+  let inputs := fields.zip values
+  let resolve := fun (f : String) => scope.resolve c.shape.parameters (unanchored f)
+  let mut integers := []
+  if inputs matches _ :: _ :: _ then
+    for (param,peers) in barePeers c.shape.parameters inputs (fun pair => some pair.1.2) (fun f => (resolve f).toOption) do
+      if let some t ← h.integerRow? param peers Prod.snd then
+        integers ← liftM <| bind integers (.var param) t
+  let mut bindings := integers
   let mut p := {}
-  for ((_,f),value) in fields.zip values do
-    let formal ← liftM <| scope.resolve c.shape.parameters (unanchored f)
+  for ((_,f),value) in inputs do
+    if (integers.lookup f).isSome then continue
+    let formal ← liftM <| resolve f
+    if let .var param := formal then
+      if (integers.lookup param).isSome then continue
     if let some ty := h.declared (h.term value) then
       bindings ← liftM <| bind bindings formal ty
     else p ← h.addPeer p value (formal,value)
@@ -210,62 +296,6 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
   let fields ← liftM <| specializeFields bindings fields (hints.shapes.fieldNames c.shape)
   return (ty,values.zip (fields.map Prod.snd))
 
-/-- Group operands by bare parameter. A structured occurrence or an
-    interface receiver needs the full structural inference rule. -/
-private def Callables.peerGroups (s : Callables) (c : Callable) (params : List String)
-    (inputs : List (Source.Formal × α)) : List (String × List (Source.Formal × α)) := Id.run do
-  if c.frame.member.isSome then return []
-  if let [p] := params then
-    if inputs.all (fun pair => pair.1.type == some p) then return [(p,inputs)]
-  let mut groups := Std.HashMap.ofList (params.map fun p => (p,[]))
-  for pair in inputs do
-    let some ty := pair.1.type | continue
-    let some t := if groups.contains ty then some (.var ty) else s.formalType? c ty | return []
-    if let .var p := t then
-      if let some peers := groups[p]? then groups := groups.insert p (pair :: peers)
-    else
-      for (p,_) in Core.TypeGrowth.variables t do groups := groups.erase p
-  return params.filterMap fun p => groups[p]?.map fun peers => (p,peers.reverse)
-
-/-- Typed values determine the specialization before the destination can
-    constrain a literal. Check each input against the selected type,
-    since two restricted ranges may share a wider third peer. -/
-private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (h : OperandHints m α) (c : Callable) (param : String)
-    (peers : List (Source.Formal × α)) : m (Option (String × List String)) := do
-  let mut selected := none
-  let mut types := []
-  let mut hints := []
-  for (f,x) in peers do
-    unless c.mode f matches .read | .value do return none
-    let ty ← match h.declared (h.term x) with
-      | some t => pure t
-      | none => do
-        let e := h.term x
-        -- Unconstrained integers default to word or i64. Every other
-        -- integer result carries a type from within the expression.
-        let ty? ← if c.declaredBounds.contains (.integer,param) && !contextualInteger e
-          then some <$> h.ordinary x else pure none
-        if ty?.all (fun ty => ty == "word" || ty == "i64") then
-          unless (← h.evidence e) matches .typed do
-            hints := f.name :: hints
-            continue
-        ty?.elim (h.ordinary x) pure
-    types := (f.name,ty) :: types
-    if some ty == selected then continue
-    unless h.shapes.isInteger ty do return none
-    if selected.all (fun a => (h.shapes.widening? a ty).isSome) then selected := some ty
-  let some t := selected | return none
-  for (name,ty) in types do
-    if ty == t then continue
-    match h.shapes.integerFit (some ty) (some t) with
-    | .identity => pure ()
-    | .wider _ => hints := name :: hints
-    | .checked =>
-      let name := h.calls.nominals.visible
-      liftM (.error s!"'{param}' matches both '{name t}' and '{name ty}'. Convert the operands to one integer type." : Except String Unit)
-  return some (t,hints)
-
 /-- Integer inputs fix their specialization before destinations.
     Other computed peers supply evidence only for open parameters. -/
 def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except String) m] (h : OperandHints m α)
@@ -276,9 +306,9 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except S
   let mut hints := {}
   for (param,peers) in h.calls.peerGroups c c.typeParams inputs do
     let some (first,_) := peers.head? | continue
-    if let some (t,names) ← h.integerPeer? c param peers then
+    if let some (t,promoted) ← h.integerInputs? c param peers then
       known := known.push (first,t)
-      for name in names do hints := hints.insert name t
+      for (f,_) in promoted do hints := hints.insert f.name t
   if known.size == c.typeParams.length then return hints
   unless inputs.any (fun (f,x) => c.needsContext h.shapes f (h.term x) && (c.inputHint f).isNone) do return hints
   for (f,x) in inputs do
@@ -323,7 +353,7 @@ def OperandHints.producedType? {m : Type → Type} [Monad m] [MonadLiftT (Except
     let inputs := c.inputs.zip (← arguments)
     if let some (param,peers) := h.calls.resultPeers? c inputs then
       if peers matches _ :: _ :: _ then
-        if let some (t,_) ← h.integerPeer? c param peers then return some t
+        if let some (t,_) ← h.integerInputs? c param peers then return some t
       if let first :: rest ← h.peerTypes (peers.map Prod.snd) then
         let first := unanchored first
         for next in rest do
