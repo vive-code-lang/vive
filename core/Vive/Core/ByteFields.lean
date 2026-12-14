@@ -83,7 +83,7 @@ def extentArgs (layouts : List ByteFields) (recordReceiver : String → Bool)
   let resolve := extentWord layouts
   if Vive.Source.Call.direct command then
     let callee :: rest := args | return []
-    let (actuals, edges) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
+    let (actuals, edges) := rest.span Vive.Source.Call.argument
     return callee :: ((← actuals.mapM (resolve recordReceiver)) ++ edges)
   match command, args with
   | "set", [dst, src] => pure [dst, ← resolve recordReceiver src]

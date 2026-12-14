@@ -13,7 +13,7 @@ open Vive.Core.Syntax (callLimit)
 open Vive.Core.Effects (Permit parseLimit)
 open Permissions (Limits)
 
-def before (args : List String) := args.takeWhile (fun w => !["->","else","?"].contains w)
+def before (args : List String) := args.takeWhile operandWord
 def formals (p : Proc) := p.args.map (·.name)
 def inputs (p : Proc) (groups : List Input) := (chosen groups).getD ((formals p).map bare)
 

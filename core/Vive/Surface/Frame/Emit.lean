@@ -134,7 +134,7 @@ private def lexicalInstruction (ins : Source.Instruction) : Compile Source.Instr
     for n in args do captureUse n .take
   | .text (op :: name :: rest) =>
     if Source.Call.direct op then
-      let (args,edge) := rest.span fun s => s != "?" && s != "else" && s != "->"
+      let (args,edge) := rest.span Source.Call.argument
       if let some (target,binding) ← lexicalCall name (Source.Call.parse args) then
         return .text (op :: target :: (binding.words ++ edge))
   | _ => pure ()

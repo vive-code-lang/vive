@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.SourceScope
+import Vive.Source.Call
 
 namespace Vive.Core.Check
 
@@ -9,7 +10,7 @@ namespace Vive.Core.Check
 def propagationSuffix : Vive.Source.Instruction → Bool
   | .invoke call => (call.edge matches .propagate)
   | .supplied call => call.suffix == ["?"]
-  | .text words => words.dropWhile (fun w => !["->","else","?"].contains w) == ["?"]
+  | .text words => words.dropWhile Vive.Source.Call.argument == ["?"]
 
 /-- An operation can use a refusal suffix. Direct control instructions
     carry their complete set of operands, including any named targets. -/

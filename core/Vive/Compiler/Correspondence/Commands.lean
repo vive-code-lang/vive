@@ -46,7 +46,7 @@ def providerForwarder (input : Checked) (worker : CheckedProc) : Bool :=
 private def appendResolved (d : Proc) (line : Core.Line) (target : String × List Ty) (args : List String) : Result Proc := do
   let (name,types) := target
   let content := Vive.Source.Instruction.ofWords ("call" :: name :: args)
-  let binding := Vive.Source.Call.parse (args.takeWhile (!["->","else","?"].contains ·))
+  let binding := Vive.Source.Call.parse (args.takeWhile Vive.Source.Call.argument)
   let grants ← Vive.Std.Primitives.grantCut? d.imports binding.grants
   Syntax.appendCall d {line with content, resolvedCall := some types,grantCut := line.grantCut <|> grants} name args
 
@@ -234,7 +234,7 @@ private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Li
   if let some (op,edge) := call then return .effect op edge
   let row := line.words
   if let some direct := control? row then return direct
-  let (words,suffix) := row.span (fun s => !["->","else","?"].contains s)
+  let (words,suffix) := row.span Vive.Source.Call.argument
   return .effect (← Check.resolvePrimitive p scope line words) (← Check.Continuation.parse suffix)
 
 /-- Interpret the labelled body of a provider using the declared procedures,

@@ -18,18 +18,16 @@ theorem continuation_iff : Continuation.parse words = .ok edge ↔ words = edge.
 
 def Argument (w : String) := w ≠ "?" ∧ w ≠ "else" ∧ w ≠ "->"
 
-private def keep (s : String) := s != "?" && s != "else" && s != "->"
-
-private theorem keep_iff : keep w ↔ Argument w := by simp [keep,Argument,and_assoc]
+theorem argument_iff : operandWord w ↔ Argument w := by simp [operandWord,Argument,and_assoc]
 
 private theorem cut (edge : Continuation) :
-    words.span keep = (args,edge.words) ↔ words = args ++ edge.words ∧ ∀ x ∈ args, Argument x := by
+    words.span operandWord = (args,edge.words) ↔ words = args ++ edge.words ∧ ∀ x ∈ args, Argument x := by
   rw [cut_iff]
   constructor
-  · exact fun h => ⟨h.source, fun x has => keep_iff.mp (h.items x has)⟩
+  · exact fun h => ⟨h.source, fun x has => argument_iff.mp (h.items x has)⟩
   · rintro ⟨eq,inputs⟩
-    refine ⟨eq,fun x has => keep_iff.mpr (inputs x has),?_⟩
-    cases edge <;> simp [Continuation.words,keep]
+    refine ⟨eq,fun x has => argument_iff.mpr (inputs x has),?_⟩
+    cases edge <;> simp [Continuation.words,operandWord]
 
 def Invokes (ws : List String) (inv : Invocation) :=
   ∃ args, ws = "call" :: inv.target :: (args ++ inv.edge.words) ∧
@@ -37,8 +35,8 @@ def Invokes (ws : List String) (inv : Invocation) :=
 
 private theorem call_step (name : String) (rest : List String) :
     (Instruction.text ("call" :: name :: rest)).call? =
-      (do let edge ← Continuation.parse (rest.span keep).2
-          return some ⟨name,Call.parse (rest.span keep).1,edge⟩) := rfl
+      (do let edge ← Continuation.parse (rest.span operandWord).2
+          return some ⟨name,Call.parse (rest.span operandWord).1,edge⟩) := rfl
 
 theorem call_iff : (Instruction.text words).call? = .ok (some inv) ↔ Invokes words inv := by
   constructor
@@ -52,7 +50,7 @@ theorem call_iff : (Instruction.text words).call? = .ok (some inv) ↔ Invokes w
       · cases read
     obtain ⟨name,rest,rfl⟩ := src
     rw [call_step] at read
-    cases e : rest.span keep with
+    cases e : rest.span operandWord with
     | mk args suffix =>
       rw [e] at read
       cases c : Continuation.parse suffix with

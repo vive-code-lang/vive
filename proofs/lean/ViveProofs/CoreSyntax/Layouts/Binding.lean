@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Layouts.Supplied
     and all other commands survive exactly, including faults. -/
 namespace ViveProofs.CoreSyntax.Layouts
 open Vive.Source (Line statement)
-open Vive.Frontend.Layouts (bindWords bindingLines)
+open Vive.Frontend.Layouts (bindArguments bindPrefix bindInputs bindWords bindingLines)
 open Vive.Core (Result)
 open Body (Statement)
 
@@ -99,11 +99,102 @@ theorem Authored.refl (a : Line) : Authored a a := ⟨rfl,rfl,rfl,rfl,.inl rfl�
 theorem Authored.trans (h : Authored a b) (g : Authored b c) : Authored a c :=
   ⟨g.number.trans h.number,g.file.trans h.file,g.column.trans h.column,g.label.trans h.label,h.command.trans g.command⟩
 
+section
+open Vive
+attribute [local simp] pure Except.pure bind Except.bind
+
+private abbrev Plain (ws : List String) := ws.any (Source.hasMarker · '%') = false
+
+private theorem plainArguments (plain : Plain args) :
+    bindArguments fs file args = .ok args := by
+  unfold bindArguments FrameSyntax.cutTokens
+  induction args with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [Plain,List.any_cons,Bool.or_eq_false_iff] at plain
+    have same : Source.frameMarker fs.names w = w := by simp [Source.frameMarker,plain.1]
+    rw [List.flatMapM_cons,same,ih plain.2]
+    simp [FrameSyntax.cutPart,plain.1]
+
+private theorem plainAppend (h : Plain (xs ++ ys)) : Plain xs ∧ Plain ys := by
+  simpa only [Plain,List.any_append,Bool.or_eq_false_iff] using h
+
+private theorem plainDrop (h : Plain xs) (n : Nat) : Plain (xs.drop n) :=
+  (plainAppend (xs := xs.take n) (by rwa [List.take_append_drop])).2
+
+private theorem plainPair (h : Plain words) (keep : String → Bool) :
+    Plain (words.takeWhile keep) ∧ Plain (words.dropWhile keep) :=
+  plainAppend (by rwa [List.takeWhile_append_dropWhile])
+
+private theorem plainPrefix (h : Plain words) : bindPrefix fs file op words = .ok words := by
+  simp [bindPrefix,span_eq,plainArguments (plainPair h op).1]
+
+private theorem plainTail (h : Plain (head :: tail)) : Plain tail :=
+  (plainAppend (xs := [head]) h).2
+
+private theorem plainInputs (h : Plain (words.drop 1)) : bindInputs fs file op words = .ok words := by
+  unfold bindInputs
+  simp only [pure_bind]
+  split
+  · cases words with
+    | nil => rfl
+    | cons x xs => change Plain xs at h; simp [plainPrefix h]
+  split
+  · simp [plainPrefix (plainTail (plainTail h))]
+  · rw [span_eq]
+    split
+    · rename_i eq
+      dsimp only at eq ⊢
+      have parts := plainPair (plainTail h) (· != "with")
+      rw [eq] at parts
+      simp [plainPrefix (plainTail parts.2)]
+      rw [← eq,List.takeWhile_append_dropWhile]
+    · rfl
+  · rw [span_eq]
+    split
+    · rename_i eq
+      dsimp only at eq ⊢
+      simp only [List.drop_succ_cons,List.drop_zero] at h
+      have parts := plainPair h (· != "|")
+      rw [eq] at parts
+      simp [plainArguments parts.1,plainPrefix (plainTail (plainTail parts.2))]
+      rw [← eq,List.takeWhile_append_dropWhile]
+    · rfl
+  split
+  · rfl
+  · rename_i handler _
+    have tail : Plain (words.drop (3+handler.extraBounds)) := by
+      simpa only [List.drop_drop,←Nat.add_assoc] using plainDrop h (2+handler.extraBounds)
+    simp [plainPrefix tail]
+
+private theorem plainWords (h : Plain (words.drop 2)) : bindWords fs file words = .ok words := by
+  cases words with
+  | nil => rfl
+  | cons op rest => simp [bindWords,plainInputs h]
+
+end
+
+private theorem plainStatement (shape : statement ws = (label,args)) (plain : Plain (ws.drop 2)) :
+    Plain (args.drop 2) := by
+  rw [←Body.parts shape] at plain
+  cases label with
+  | none => exact plain
+  | some n =>
+    change Plain (args.drop 1) at plain
+    simpa only [List.drop_drop] using plainDrop plain 1
+
 theorem textual {a : Line} (input : a.content = .text ts) (h : bindingLines frames names a = .ok b) :
     ∃ ws, bindWords frames names (statement a.words).2 = .ok ws ∧
       b.words = attach (statement a.words).1 ws ∧ b.number = a.number ∧ b.file = a.file ∧ b.column = a.column := by
   unfold bindingLines at h
   simp only [input,pure_bind] at h
+  have words : a.words = ts := by simp [Line.words,input,Vive.Source.Instruction.words]
+  rw [←words,hasFrameMarker_eq] at h
+  cases found : (a.words.drop 2).any (Vive.Source.hasMarker · '%')
+  · simp [found,pure,Except.pure] at h
+    subst b
+    exact ⟨_,plainWords (plainStatement rfl found),(Body.parts rfl).symm,rfl,rfl,rfl⟩
+  simp only [found,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at h
   obtain ⟨result,r,h⟩ := Result.bind_ok h
   cases result with
   | some c =>

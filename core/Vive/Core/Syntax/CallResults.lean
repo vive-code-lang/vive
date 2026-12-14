@@ -9,7 +9,7 @@ def limitFor (p : Proc) (op : String) (args : List String) : Result (List Effect
   Effects.parseLimit op (call.operands.getD (p.args.map (·.name)))
 
 def callLimit (p : Proc) (op : String) (args : List String) :=
-  limitFor p op (args.takeWhile fun w => !["->","else","?"].contains w)
+  limitFor p op (args.takeWhile Vive.Source.Call.argument)
 
 def resultWord (callee : String) (pc : Nat) (src dst : String) :=
   s!"result of call {callee} {src} => {dst} (instruction {pc})"
@@ -49,7 +49,7 @@ def appendCall (p : Proc) (line : Line) (callee : String) (rest : List String) :
       ({ line with content := "call" :: callee :: args }, args)
     | _ => (line, rest)
   unless rest.contains "=>" do return {p with body := p.body.push line}
-  let (args, edge) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
+  let (args, edge) := rest.span Vive.Source.Call.argument
   stageResults p line callee args edge fun xs suffix => pure {line with content := "call" :: callee :: (xs ++ suffix)}
 
 def emitInvocation (line : Line) (name : String) (args suffix : List String) : Result Line := do

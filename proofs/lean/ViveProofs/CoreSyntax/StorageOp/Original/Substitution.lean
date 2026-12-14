@@ -36,9 +36,11 @@ theorem same (text : line.content = .text line.words) (plain : Literal (statemen
   generalize eq : statement line.words = pair at plain ⊢
   rcases pair with ⟨name,args⟩
   obtain ⟨a,b⟩ := raw (fs := fs) (ns := ns) (label := name) plain
-  simp only [a,b,bind,Except.bind,pure,Except.pure,parts eq]
-  change Except.ok {line with content := .text line.words} = _
-  rw [←text]
+  simp only [a,b,bind,Except.bind,pure,Except.pure,Body.parts eq]
+  split
+  · change Except.ok {line with content := .text line.words} = _
+    rw [←text]
+  · rfl
 
 theorem retained (source : Schemas.Groups.BodyMap ms path d out) (mem : ln ∈ d.body)
     (text : ln.content = .text ln.words) (plain : Literal (statement ln.words).2) : ln ∈ out := by

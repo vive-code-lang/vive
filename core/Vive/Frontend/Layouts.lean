@@ -74,7 +74,7 @@ def bindPrefix (frames : Scope) (file? : Option String) (operand : String → Bo
     the target names, the dispatch tag and the continuation labels. -/
 def bindInputs (frames : Scope) (file? : Option String) (op : String)
     (words : List String) : Except String (List String) := do
-  let supplied := bindPrefix frames file? (fun w => !["->","else","?"].contains w)
+  let supplied := bindPrefix frames file? Source.Call.argument
   if Source.Call.direct op then
     let target :: args := words | return []
     return target :: (← supplied args)
@@ -102,25 +102,33 @@ def bindWords (frames : Scope) (file? : Option String) (words : List String) :
   let op :: rest := words | return []
   return op :: (← bindInputs frames file? op rest)
 
+def hasFrameMarker : List String → Bool
+  | [] => false
+  | w :: ws => Source.hasMarker w '%' || hasFrameMarker ws
+
 def supplied? (frames : Scope) (file? : Option String) (label : Option String)
     (words : List String) : Except String (Option Source.SuppliedCall) := do
   let op :: target :: rest := words | return none
   let some mode := Source.CallMode.parse? op | return none
-  let (args, suffix) := rest.span fun w => !["->","else","?"].contains w
-  unless args.any (Source.hasMarker · '%') do return none
+  let (args, suffix) := rest.span Source.Call.argument
+  unless hasFrameMarker args do return none
   let inputs ← bindArguments frames file? args
   return some ⟨label,mode,target,inputs,suffix⟩
 
 def bindingLines (frames : Scope) (file? : Option String)
     (line : Source.Line) : Except String Source.Line := do
-  if let .invoke c := line.content then
+  match line.content with
+  | .invoke c =>
     let operands ← c.binding.operands.mapM (bindArguments frames file?)
     return {line with content := .invoke {c with binding := {c.binding with operands}}}
-  if let .supplied _ := line.content then return line
-  let (label,words) := Source.statement line.words
-  if let some call ← supplied? frames file? label words then return {line with content := .supplied call}
-  let words ← bindWords frames file? words
-  return {line with content := (label.map (· ++ ":")).toList ++ words}
+  | .supplied _ => return line
+  | .text ts =>
+    -- Every cut follows the command and a target or tag.
+    unless hasFrameMarker (ts.drop 2) do return line
+    let (label,words) := Source.statement ts
+    if let some call ← supplied? frames file? label words then return {line with content := .supplied call}
+    let words ← bindWords frames file? words
+    return {line with content := (label.map (· ++ ":")).toList ++ words}
 
 def needsType (p : Source.Procedure) := p.frame.withTypes fun typeOf =>
   p.frame.entry.any fun

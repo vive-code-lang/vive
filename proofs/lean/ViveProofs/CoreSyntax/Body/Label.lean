@@ -54,6 +54,13 @@ theorem statement_iff : statement words = (label,body) ↔ Statement words label
       have trimmed : w.dropRight 1 = name := dropRight_of_append h
       rw [statement, if_pos ((colon w).mpr ⟨name,h⟩), trimmed]
 
+theorem parts (h : statement ws = (label,args)) : (label.map (· ++ ":")).toList ++ args = ws := by
+  cases statement_iff.mp h with
+  | empty | unmarked => rfl
+  | @marked w n tail mark =>
+    have eq : n ++ ":" = w := String.ext mark.symm
+    simp [eq]
+
 def writtenLabel (line : Line) := (statement line.words).1
 
 theorem writtenLabel_iff : writtenLabel line = some name ↔

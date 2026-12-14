@@ -10,45 +10,29 @@ namespace ViveProofs.CoreSyntax.Call.Forwarding
 open Vive.Core (Proc Line Result)
 open Vive.Core.Syntax (appendCall)
 
-private def token (w : String) := !["->","else","?"].contains w
-
-theorem argument_iff : token w ↔ Argument w := by
-  simp [token,Argument,List.contains_eq_mem,not_or]
-  constructor <;> rintro ⟨x,y,z⟩ <;> exact ⟨z,y,x⟩
-
-private theorem span (args : List String) :
-    args.span (fun arg => arg != "?" && arg != "else" && arg != "->") =
-      (before args, args.dropWhile token) := by
-  have eq : (fun arg => arg != "?" && arg != "else" && arg != "->") = token := by
-    funext s
-    apply Bool.eq_iff_iff.mpr
-    simp [argument_iff,Argument,and_assoc]
-  rw [eq,span_eq]
-  rfl
-
 theorem take : ∀ w ∈ before args, Argument w := by
-  have h := cut_iff.mp (span_eq token args)
+  have h := cut_iff.mp (span_eq operandWord args)
   exact fun w m => argument_iff.mp (h.items w m)
 
 theorem before_more (h : "->" ∈ xs) (ys : List String) : before (xs ++ ys) = before xs := by
-  change (xs ++ ys).takeWhile token = xs.takeWhile token
+  change (xs ++ ys).takeWhile operandWord = xs.takeWhile operandWord
   induction xs with
   | nil => simp at h
   | cons w ws ih =>
-    cases match_ : token w
+    cases match_ : operandWord w
     · simp [match_]
     · have rest : "->" ∈ ws := (List.mem_cons.mp h).resolve_left (Ne.symm (argument_iff.mp match_).2.2)
       simp [match_,ih rest]
 
 private theorem until_ (items : ∀ w ∈ front, Argument w) (stop : before last = []) :
     before (front ++ last) = front := by
-  change (front ++ last).takeWhile token = _
-  rw [List.takeWhile_append_of_pos (fun _ m => argument_iff.mpr (items _ m)),show last.takeWhile token = [] from stop,List.append_nil]
+  change (front ++ last).takeWhile operandWord = _
+  rw [List.takeWhile_append_of_pos (fun _ m => argument_iff.mpr (items _ m)),show last.takeWhile operandWord = [] from stop,List.append_nil]
 
-private theorem at_edge {args : List String} : before (args.dropWhile token) = [] := by
-  have h := cut_iff.mp (span_eq token args)
-  change (args.dropWhile token).takeWhile token = []
-  cases eq : args.dropWhile token with
+private theorem at_edge {args : List String} : before (args.dropWhile operandWord) = [] := by
+  have h := cut_iff.mp (span_eq operandWord args)
+  change (args.dropWhile operandWord).takeWhile operandWord = []
+  cases eq : args.dropWhile operandWord with
   | nil => rfl
   | cons w ws => simp [h.stop w ws eq]
 
@@ -164,7 +148,7 @@ private def failure (ws : List String) := (match ws with
   | ["->", yes, no] => (["else", no], some yes)
   | _ => (ws,none)).1
 
-private theorem boundary {xs : List String} : before (failure (xs.dropWhile token)) = [] := by
+private theorem boundary {xs : List String} : before (failure (xs.dropWhile operandWord)) = [] := by
   unfold failure
   split
   · rfl
@@ -222,12 +206,12 @@ theorem append (shape : (line : Line).content = .text ("call" :: callee :: args)
   case isFalse no =>
     cases ok
     have none_ : "=>" ∉ before ws := fun m => no (by
-      have eq := (cut_iff.mp (span_eq token ws)).source
+      have eq := (cut_iff.mp (span_eq operandWord ws)).source
       rw [List.contains_eq_mem,decide_eq_true_eq,eq]
       exact List.mem_append_left _ m)
     refine ⟨_,source ▸ plain none_,row,.pushed (Nat.le_refl _) _,loc,limit,.inl ⟨ws,printed,?_⟩⟩
     simp [List.map_map,Function.comp_def,bare,actual,source]
-  rw [span] at ok
+  rw [span_eq] at ok
   rw [←source]
   apply stage ok
   intro gs suffix out got ends make

@@ -11,7 +11,7 @@ open Vive.Source (SuppliedCall)
 open Call.Supplied (body)
 open Header (bind_iff)
 
-def operand (w : String) := !["->","else","?"].contains w
+abbrev operand := operandWord
 
 def Produced (frames : Vive.Frontend.Layouts.Scope) (names : Option String) (label : Option String)
     (words : List String) (c : SuppliedCall) :=
@@ -19,8 +19,14 @@ def Produced (frames : Vive.Frontend.Layouts.Scope) (names : Option String) (lab
     Cut operand rest before_ c.suffix ∧
     before_.any (·.startsWith "%") ∧ bindArguments frames names before_ = .ok c.args
 
+theorem hasFrameMarker_eq (ws : List String) :
+    Vive.Frontend.Layouts.hasFrameMarker ws = ws.any (Vive.Source.hasMarker · '%') := by
+  induction ws with
+  | nil => rfl
+  | cons _ _ ih => simp [Vive.Frontend.Layouts.hasFrameMarker,ih]
+
 theorem produced (ok : supplied? frames names label ws = .ok (some c)) : Produced frames names label ws c := by
-  simp only [supplied?,Vive.Source.hasMarker] at ok
+  simp only [supplied?,hasFrameMarker_eq,Vive.Source.hasMarker] at ok
   split at ok
   · rename_i op target rest
     split at ok
@@ -44,7 +50,7 @@ theorem supplied_iff : supplied? fs ns label ws = .ok (some c) ↔ Produced fs n
   rintro ⟨lab,rest,pre,rfl,split_,has,inputs⟩
   have span := split_.read
   unfold operand at span
-  simp only [supplied?,Vive.Source.hasMarker,Call.Supplied.read_mode,span,has,if_true,pure_bind,inputs,←lab]
+  simp only [supplied?,hasFrameMarker_eq,Vive.Source.hasMarker,Call.Supplied.read_mode,span,has,if_true,pure_bind,inputs,←lab]
   rfl
 
 theorem Produced.spelling (h : Produced fs ns label ws c) : bindWords fs ns ws = .ok (body c) := by

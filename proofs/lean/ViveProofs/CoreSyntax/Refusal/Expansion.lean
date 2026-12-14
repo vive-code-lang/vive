@@ -11,7 +11,7 @@ open Check (expandRefusals refusalLabel refusalRequest)
 
 def Operator (words : List String) := words.headD "" ∉ ["return","fault","jump","branch"]
 
-def before (w : String) := !["->","else","?"].contains w
+abbrev before := operandWord
 
 def Ending : Vive.Source.Instruction → Prop
   | .text ws => ∃ args, Cut before ws args ["?"]

@@ -26,7 +26,11 @@ theorem members_iff (schemas : Collection ms fs.layouts) :
 theorem installed (src : (ln : Vive.Source.Line).content = .text words)
     (shape : Vive.Source.statement words = (label,ws)) (parsed : Produced fs ns label ws c) :
     bindingLines fs ns ln = .ok {ln with content := .supplied c} := by
-  simp [bindingLines,src,Vive.Source.Line.words,Vive.Source.Instruction.words,shape,
+  have found : (words.drop 2).any (Vive.Source.hasMarker · '%') := by
+    obtain ⟨_,rest,pre,rfl,cut,has,_⟩ := parsed
+    rw [←Body.parts shape,cut.source]
+    cases label <;> simp [Vive.Source.hasMarker,has]
+  simp [bindingLines,src,Vive.Source.Line.words,Vive.Source.Instruction.words,shape,Layouts.hasFrameMarker_eq,found,
     Layouts.supplied_iff.mpr parsed,bind,Except.bind,pure,Except.pure]
 
 theorem inference (src : (ln : Vive.Source.Line).content = .supplied c)

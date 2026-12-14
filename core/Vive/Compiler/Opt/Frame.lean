@@ -73,7 +73,7 @@ private def Projection.instruction (names : Projection) (line : Line) (op : Op) 
   match op with
   | .call target _ args _ => .invoke (names.call line target args.length)
   | _ =>
-    let words := line.words.takeWhile fun w => !["->","else","?"].contains w
+    let words := line.words.takeWhile Vive.Source.Call.argument
     match words with
     | head :: args => .text (head :: args.map fun w => names.aliases.getD w w)
     | [] => .text []

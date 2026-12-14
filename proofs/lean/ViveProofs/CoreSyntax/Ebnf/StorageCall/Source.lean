@@ -92,7 +92,7 @@ def coreCall := Rule.alt (.ref "storage-direct") (.ref "storage-child")
 def edges := Rule.optional (.ref "edges")
 def resumed := Rule.seq coreCall edges
 
-def operand (w : String) := !["->","else","?"].contains w
+abbrev operand := operandWord
 
 def variant : List String → Option String
   | "dispatch"::_ | "taildispatch"::_ => some "storage-dispatch"

@@ -59,12 +59,15 @@ def Call.parseInputs (words : List String) : Except String Call := do
   let (operands, grants) := select ("-", none) isGrant args
   return ⟨operands.map (List.map Prod.fst), grants.map Prod.fst⟩
 
+/-- A call's inputs end at the first continuation marker. -/
+abbrev Call.argument (word : String) := word != "?" && word != "else" && word != "->"
+
 /-- Textual instructions and generated calls enter the same elaborator.
     Malformed syntax stays located until the consumer requests a call. -/
 def Instruction.call? : Instruction → Except String (Option Invocation)
   | .invoke c => return some c
   | .text ("call" :: target :: rest) => do
-    let (args,suffix) := rest.span fun s => s != "?" && s != "else" && s != "->"
+    let (args,suffix) := rest.span Call.argument
     return some ⟨target,Call.parse args,← Core.Check.Continuation.parse suffix⟩
   | _ => return none
 
@@ -93,7 +96,7 @@ def Instruction.asCall (target : String) (args : List String) (suffix : List Str
 
 def Instruction.before (args : List String) : Instruction → List String
   | .supplied c => c.inputs
-  | _ => args.takeWhile (fun w => !["->","else","?"].contains w)
+  | _ => args.takeWhile Call.argument
 
 /-- Build a prefix of caller formals only when the operands are implicit. -/
 @[macro_inline] def Call.bind (call : Call) (name : String) (locals : List String) (arity : Nat) :

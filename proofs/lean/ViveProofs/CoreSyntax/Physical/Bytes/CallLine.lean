@@ -41,7 +41,7 @@ private theorem ordinary (cmd : Direct op) (words : (statement (ln : Line).words
     rw [←eq] at source
     exact ⟨_,⟨xs,each,rfl⟩,source,loc⟩
 
-def unmarked (args : List String) := args.takeWhile (fun w => !["->","else","?"].contains w)
+def unmarked (args : List String) := args.takeWhile operandWord
 
 def InputsAt (ls : List ByteFields) (recv : String → Bool) (i : Vive.Source.Instruction)
     (target : String) (args words : List String) :=

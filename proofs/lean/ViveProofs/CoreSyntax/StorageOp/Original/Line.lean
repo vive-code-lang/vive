@@ -10,15 +10,8 @@ open Vive.Core
 open Vive.Source (statement)
 open Vive.Frontend.Body (appendLine)
 
-theorem parts (h : statement ws = (label,args)) : (label.map (· ++ ":")).toList ++ args = ws := by
-  cases Body.statement_iff.mp h with
-  | empty | unmarked => rfl
-  | @marked w n tail mark =>
-    have eq : n ++ ":" = w := String.ext mark.symm
-    simp [eq]
-
 theorem words (h : Authored.Words ws) : Authored.Words (statement ws).2 := by
-  have e := parts (show statement ws = ((statement ws).1,(statement ws).2) from rfl)
+  have e := Body.parts (show statement ws = ((statement ws).1,(statement ws).2) from rfl)
   intro x m
   exact h _ (e ▸ List.mem_append_right _ m)
 
@@ -29,7 +22,7 @@ theorem append (text : ln.content = .text ln.words) (raw : Literal (statement ln
   unfold Body.command
   generalize e : statement ln.words = op at run raw ⊢
   rcases op with ⟨_ | name,ws⟩
-  · have same : ws = ln.words := parts e
+  · have same : ws = ln.words := Body.parts e
     subst ws
     obtain ⟨_,cmd,run⟩ := Result.bind_ok run
     cases run

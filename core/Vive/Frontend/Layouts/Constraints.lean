@@ -21,7 +21,7 @@ def caller (c : Catalog) (path : String) (p : Procedure) (rows : Nat) : Caller :
 
 def arguments (line : Line) := match line.content with
   | .supplied c => c.mode.word :: c.target :: c.inputs
-  | _ => (Source.statement line.words).2.takeWhile fun w => w != "else" && w != "->" && w != "?"
+  | _ => (Source.statement line.words).2.takeWhile Source.Call.argument
 
 def Catalog.hostTypes (c : Catalog) : List String → List (String × String)
   | ["field",dst,src,path] =>

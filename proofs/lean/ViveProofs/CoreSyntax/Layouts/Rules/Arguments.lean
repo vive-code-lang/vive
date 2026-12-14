@@ -15,22 +15,19 @@ private def Textual (words : List String) (args : List String) :=
   ∃ label ws rest, Body.Statement words label ws ∧ ws = args ++ rest ∧
     (∀ w ∈ args, Call.Argument w) ∧ ∀ x xs, rest = x :: xs → ¬Call.Argument x
 
-private def arg (w : String) := w != "else" && w != "->" && w != "?"
-private theorem arg_iff : arg w ↔ Call.Argument w := by simp [arg,Call.Argument,and_assoc,and_comm,and_left_comm]
-
-private theorem textual_iff : (Vive.Source.statement words).2.takeWhile arg = args ↔ Textual words args := by
+private theorem textual_iff : (Vive.Source.statement words).2.takeWhile operandWord = args ↔ Textual words args := by
   constructor
   · rintro rfl
     let ws := (Vive.Source.statement words).2
-    have c : Cut arg ws (ws.takeWhile arg) (ws.dropWhile arg) := cut_iff.mp (span_eq ..)
-    exact ⟨_,_,_,Body.statement_iff.mp rfl,c.source,fun w h => arg_iff.mp (c.items w h),
-      fun x xs e ok => Bool.noConfusion ((c.stop x xs e).symm.trans (arg_iff.mpr ok))⟩
+    have c : Cut operandWord ws (ws.takeWhile operandWord) (ws.dropWhile operandWord) := cut_iff.mp (span_eq ..)
+    exact ⟨_,_,_,Body.statement_iff.mp rfl,c.source,fun w h => Call.argument_iff.mp (c.items w h),
+      fun x xs e ok => Bool.noConfusion ((c.stop x xs e).symm.trans (Call.argument_iff.mpr ok))⟩
   · rintro ⟨mark,ws,rest,form,together,items,stop⟩
-    have cut : Cut arg ws args rest := ⟨together,fun x m => arg_iff.mpr (items x m),by
+    have cut : Cut operandWord ws args rest := ⟨together,fun x m => Call.argument_iff.mpr (items x m),by
       intro x xs hit
-      cases val : arg x
+      cases val : operandWord x
       · rfl
-      · exact False.elim (stop x xs hit (arg_iff.mp val))⟩
+      · exact False.elim (stop x xs hit (Call.argument_iff.mp val))⟩
     rw [Body.statement_iff.mpr form]
     exact (Prod.mk.inj ((span_eq ..).symm.trans cut.read)).1
 

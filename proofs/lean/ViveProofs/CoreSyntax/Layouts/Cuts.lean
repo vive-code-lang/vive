@@ -21,7 +21,7 @@ theorem bindArguments_iff (schemas : Collection ms fs.layouts) :
   rcases fs with ⟨⟨layouts,lookup,rfl⟩,names,roles⟩
   exact Segments.flatMapM_iff (fun _ _ => Schemas.cut_render schemas)
 
-def directOperand (w : String) := !["->","else","?"].contains w
+abbrev directOperand := operandWord
 
 def Region (fs : Scope) (ns : Option String) (keep : String → Bool) (ws us : List String) :=
   ∃ xs, Segments (Item fs ns) (ws.takeWhile keep) xs ∧ xs ++ ws.dropWhile keep = us

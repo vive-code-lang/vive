@@ -41,4 +41,6 @@ theorem cut_iff : List.span p words = (before,after) ↔ Cut p words before afte
   intro w rest eq
   simpa [eq] using List.head?_dropWhile_not p words
 
+abbrev operandWord (word : String) := word != "?" && word != "else" && word != "->"
+
 end ViveProofs.CoreSyntax
