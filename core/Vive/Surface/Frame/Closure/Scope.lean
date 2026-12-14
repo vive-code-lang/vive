@@ -333,6 +333,34 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   -- Groups expand after all individual captures, keeping their read-only indices.
   return ⟨visible,⟨captures ++ groups,groups,true⟩,outer,calls,aliases ++ fields,projections⟩
 
+/-- A lexical worker that lends a captured value needs its address. Inputs
+    that already carry a shared loan keep their descriptor. -/
+def Binding.loanInputs? (b : Binding) (calls : Callables) (h : Logical.Header) (cs : Candidates)
+    (outer : Std.HashSet String) (types : Std.HashMap String String) :
+    Option (Candidates × Std.HashMap String String × Std.HashMap String CallMode) := do
+  guard (b.spec.isNone && b.selection?.isNone && !outer.isEmpty)
+  -- Inferred results and imported descriptors already use storage names.
+  let descriptor := fun (ty : String) => ty.startsWith "ref<" || ty.startsWith "slice<"
+  let lenders := h.declaration.procedure.get!.frame.entry.flatMap fun field => Id.run do
+    let .slot f := field | return []
+    let some ty := f.type | return []
+    unless !f.live && ty.contains '@' do return []
+    let .ok (ty,some origins) := Frontend.Header.annotation f.name ty | return []
+    unless descriptor ty || (calls.storageType? ty).any (fun t => t matches .ref _ | .slice _) do return []
+    return (origins.roots.map SourceSlots.operandLabel).filter outer.contains
+  guard (!lenders.isEmpty)
+  let uses := Std.HashMap.ofList (lenders.map (·,CallMode.read))
+  let addresses := lenders.filterMap fun name => do
+    let slot := SourceSlots.operandName name
+    let ty ← types[slot]?
+    guard (!descriptor ty && (calls.storageType? ty).any fun t => t.owns || t.isScalar)
+    return (slot,"ref<" ++ ty ++ ">")
+  if addresses.isEmpty then return (cs,types,uses)
+  let types := types.insertMany addresses
+  let all := cs.all.map fun c =>
+    if uses.contains c.name then {c with ty := types.getD (SourceSlots.operandName c.name) c.ty} else c
+  return ({cs with all},types,uses)
+
 /-- A shared receiver can pass scalar values to a lifted worker. A loan
     from the receiver or a resident aggregate needs the receiver itself. -/
 def Environment.projects (e : Environment) (shapes : RecordShapes) (xs : List Capture) : Bool :=

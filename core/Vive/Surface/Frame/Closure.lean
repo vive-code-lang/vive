@@ -52,7 +52,11 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
         logical.declaration := h.declaration.header}
       pure (h,child)
     else pure (h,child)
-  let (_,compiled) ← liftM <| Pass.finish run child.physicalBindings
+  let child := child.physicalBindings
+  let (captures,child) := match b.loanInputs? s.calls h captures outer child.types with
+    | none => (captures,child)
+    | some (cs,types,uses) => (cs,{child with types,captures := uses})
+  let (_,compiled) ← liftM <| Pass.finish run child
   let modes := captures.modes s.calls s.file compiled.captures
   let used := captures.all.filterMap fun x => modes[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,captures.inOrder used)
@@ -62,7 +66,7 @@ private def lexical (t : Token) (target : String) (c : Callable) (frame : Source
   let mut actuals := #[]
   for cap in captures do
     let actual ← if cap.mode == .take || moveAll then do
-        let dst ← freshSlot cap.ty
+        let dst ← freshSlot ((← placeType cap.actual).getD cap.ty)
         emit t.toSite ["move",cap.actual,dst]
         pure dst
       else pure cap.actual

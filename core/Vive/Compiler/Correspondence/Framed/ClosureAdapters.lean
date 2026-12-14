@@ -14,7 +14,7 @@ def registerLocal (local_ : Token) (name : String) (fn : Callable) (caps : List 
     (moveAll : Bool) : Read Context := do
   let args ← caps.mapM fun x => do
     if !moveAll && x.mode != .take then return (x.actual, x.mode)
-    let dst ← temporary x.ty
+    let dst ← temporary ((← typeOf x.actual).getD x.ty)
     effect local_.toSite "move" [x.actual, dst]
     return (dst, x.mode)
   if Surface.Frame.privateName local_.text then

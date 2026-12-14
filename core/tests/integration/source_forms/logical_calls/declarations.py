@@ -946,6 +946,23 @@ pub fn caller(..left:Base) -> observed original other:word
         assert observe(fn, 7) == (7, 7, 10)
         self.check_framed()
 
+    def test_lexical_loans_use_the_captured_storage(self):
+        source = """pub fn caller(n:word) -> saved current spare:word
+  amount := n
+  other := n
+  read := fn():&word@amount|other => &amount
+  frozen := move fn => &amount
+  using first := frozen()?
+  amount = 100
+  using second := read()?
+  return first, second, other
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 7) == (7, 100, 7)
+        self.check_framed()
+        self.source.write_text(source.replace("  return first", "  other = 0\n  return first"))
+        self.assert_rejected([VIVE, "check", self.source], "'other' has a live read span or reference")
+
     def test_nested_stored_functions_read_the_enclosing_place(self):
         fn = self.export("""record Row amount:word derive copy forget
 interface Read

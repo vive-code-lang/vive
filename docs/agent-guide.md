@@ -1254,16 +1254,16 @@ pub fn bytes_between(a b:u8):word
 `counter.vive`
 
 ```vive
-pub fn count(start delta:word) -> value:word
+pub fn count(start delta:word):word
   n := start
-  add := fn(x:word) -> next:word
+  add := fn(x:word):word
     n += x
     return n
   first := add(delta)?
   return add(first)?
 ```
 
-`count(2,3)` returns 10. Passing `edit row.x` captures `row` for edit. Moved captures stay vacant. Keep their backing live. Generated namespaces preserve local function names.
+`count(2,3)` returns 10. `fn => &n` lends `n`. `edit row.x` edits captured `row`. Moving vacates the source. Keep borrowed storage live. Generated namespaces preserve function names.
 
 ## 11. Generate repeated code from one source
 

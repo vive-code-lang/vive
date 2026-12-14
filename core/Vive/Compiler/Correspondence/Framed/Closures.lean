@@ -89,6 +89,9 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
         pure (h.withResultType ty)
       else pure h
     let (inner,start) := child ctx h r
+    let (r,start) := match b.loanInputs? ctx.calls h r.candidates r.outer start.types with
+      | none => (r,start)
+      | some (cs,types,modes) => ({r with candidates := cs},{start with types,uses.modes := modes})
     let start := {start with program := {scopePath := path},editor?,capturePass := pass,
                              blockValue? := editor?.map fun _ => .resident}
     let (_,done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)

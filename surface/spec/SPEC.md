@@ -7853,6 +7853,12 @@ An exported descriptor such as `pub dynamic Port = Read<word>` carries its inter
 
 A local `f := fn(x:word):word => x +% count` captures `count` at the function's declaration. The body can also be indented. Without a body, `x := fn`, `x:word := fn` and `x := fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. Passing `edit counts.hits` in a local function requires edit access to the captured record `counts`. A consuming use transfers the capture at declaration and consumes it on invocation. These uses include matching an owned variant and unpacking an owned record. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
 
+Given `read := fn => &n`, `read()?` lends the original place `n`. With
+`read := move fn => &n`, the loan comes from the transferred value.
+An explicit result such as `&word@a|b` reads both captured lenders
+even if the body returns only `&a`. The caller keeps both available
+until it finishes using the result.
+
 A stored `f:Transform<word> := fn` with an indented body constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A fragment’s private local or captured backing place keeps its lexical identity and a distinct environment field, even when a method result has the same name. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
 
 In a logical procedure, `using task:Read := fn` declares a stored
