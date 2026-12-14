@@ -61,7 +61,7 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
         return place
   if Surface.Frame.booleanSyntax x.term then
     return ← boolWord x.term.site (← x.readAs none ((← booleanPeer other dst).map Prod.fst))
-  let explicit := Surface.Frame.contextualFloat x.term
+  let explicit := Surface.Frame.contextualFloat x.term || (← (operandContext ctx (← get)).contextualCall x.term)
   if explicit || (Surface.Frame.decimalAtom? x.term).isSome then
     let target := (← dst.mapM floatPlace?).join
     if explicit then

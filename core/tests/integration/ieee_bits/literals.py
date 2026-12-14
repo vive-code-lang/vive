@@ -101,14 +101,18 @@ pub fn composed(a b c:f32) -> fused separate root:word
 
 fn identity<T>(item:T):T => item
 
-pub fn contextual(x:f32) -> rounded left right sign zero overflow quotient:word
+fn peer<F:float>(x:F):F
+  product := fma(identity(1.00000005960464477539062500001)?, x, 0)
+  return product - identity(1)?
+
+pub fn contextual(x:f32) -> rounded left right sign zero overflow quotient delta:word
   large:f32 := identity(18014399583223809)?
   a := (1 + 0.5) + x
   b := identity<f32>(x)? * 2
   negative:f64 := -17
   minus_zero:f64 := -0
   too_large:f32 := 1000000000000000000000000000000000000000
-  return large.bits, a.bits, b.bits, negative.bits, minus_zero.bits, too_large.bits, 7 / 2
+  return large.bits, a.bits, b.bits, negative.bits, minus_zero.bits, too_large.bits, 7 / 2, peer(x)?.bits
 """ + ''.join(f"""ambient fn formula{i} = f{w}.native_expr x0 * {x}
 pub fn pair{i}(x:f{w}) -> a b:word
   product := {x} * x
@@ -132,12 +136,12 @@ def check(work):
         assert a.value == b.value == expected, (literal, hex(a.value), hex(b.value))
     # 2^54 + 2^30 + 1 rounds above the binary32 halfway point.
     # Rounding via binary64 first loses the final bit.
-    values = [C.c_uint64() for _ in range(7)]
+    values = [C.c_uint64() for _ in range(8)]
     lib.vive_contextual.argtypes = [C.c_uint32] + [C.POINTER(C.c_uint64)] * len(values)
     lib.vive_contextual.restype = C.c_bool
     assert lib.vive_contextual(0x3f800000, *(C.byref(x) for x in values))
     assert [v.value for v in values] == [
-        0x5a800001, 0x40200000, 0x40000000, 0xc031000000000000, 1 << 63, 0x7f800000, 3
+        0x5a800001, 0x40200000, 0x40000000, 0xc031000000000000, 1 << 63, 0x7f800000, 3, 0x34000000
     ]
     lib.vive_composed.argtypes = [C.c_uint32] * 3 + [C.POINTER(C.c_uint64)] * 3
     lib.vive_composed.restype = C.c_bool

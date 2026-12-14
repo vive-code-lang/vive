@@ -218,7 +218,7 @@ pub fn from_wire(bits:word): word
 
 `F(n)` rounds integers or floats to `F:float`. `I(x)?` refuses nonfinite floats, truncates toward zero, then checks the integer range. `F.from_bits(raw)?` takes a word, at most `0xffffffff` for f32. `q:f32 := static(7/2)` gives 3.5, `f32(7/2)` gives 3. `a*b+c` rounds twice, `fma(a,b,c)` once.
 
-With `x:F`, `G(min(x,0.1))` uses F for the literal and G for the result. Use `F.inf` and `F.nan`. Signed zeros compare equal. With NaNs only `!=` is true. On ties or NaNs, `min` and `max` keep the first operand’s bits.
+`x:F` sets literal precision through inferred calls. `G(min(x,0.1))` converts the result to G. Use `F.inf` and `F.nan`. Signed zeros compare equal. With NaNs only `!=` is true. On ties or NaNs, `min` and `max` keep the first operand’s bits.
 
 Arithmetic and `sqrt(x)` default to nearest-even rounding. Division accepts zero. Any quiet arithmetic NaN is valid. Reference canonicalizes it. Copies preserve signed zero and NaN payloads.
 

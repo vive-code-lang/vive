@@ -14,6 +14,7 @@ import Vive.Compiler.Correspondence.Framed.Repeat.Syntax
 import Vive.Compiler.Correspondence.Framed.PairCall.Syntax
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 import Vive.Surface.Frame.CodeNames.Data
+import Vive.Surface.Frame.OperandHints
 
 /-! Interpret a framed body as named actions and symbolic continuations.
     Lexical references are resolved before physical slot placement. The
@@ -452,6 +453,13 @@ def PlaceScope.inputViews (p : PlaceScope) (ctx : Context) : Surface.Frame.Calla
 
 def inputViews (ctx : Context) (s : Environment) :=
   PlaceScope.inputViews ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
+
+@[inline] def PlaceScope.operandContext (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandContext Read :=
+  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,scope.shapes.placeEvidence (scope.inputViews ctx).lookup,
+    fun t => liftM (ctx.targetAt t)⟩
+
+@[inline] def operandContext (ctx : Context) (s : Environment) :=
+  PlaceScope.operandContext ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read

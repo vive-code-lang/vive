@@ -2,7 +2,6 @@
 import Vive.Compiler.Correspondence.Framed.Storage
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CallScope.Siblings
-import Vive.Surface.Frame.OperandHints
 
 /-! A logical call separates evaluation of its live inputs from binding
     its destinations. An edit or a transfer names storage. A plain
@@ -22,9 +21,7 @@ structure Callee where
   inputGroups : Source.InputGroups := {}
 
 def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
-  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,Input.term,
-    scope.shapes.placeEvidence (scope.inputViews ctx).lookup,(·.typeHint true),
-    fun t => liftM (ctx.targetAt t)⟩
+  ⟨scope.operandContext ctx,Input.term,(·.typeHint true)⟩
 
 def operandHints (ctx : Context) (s : Environment) :=
   PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx

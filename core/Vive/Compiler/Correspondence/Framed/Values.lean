@@ -13,7 +13,7 @@ open Surface.Frame (clipped)
 
 private def floatInputType (args : List Input) : Read String := do
   for arg in args do
-    unless Surface.Frame.contextualFloat arg.term do
+    unless Surface.Frame.contextualFloat arg.term || (← (operandContext (← read) (← get)).contextualCall arg.term) do
       if let some ty ← floatName? (← arg.numberType) then return ty
   return "f64"
 

@@ -7,16 +7,18 @@ import Vive.Surface.Frame.ConstructorShape
 /-! Operand types before evaluation, shared by calls and constructors. -/
 namespace Vive.Surface.Frame
 
-/-- Read the declared type of a place or the ordinary type of an
-    expression without evaluating its value. -/
-structure OperandHints (m : Type → Type) (α : Type) where
+/-- Lexical evidence available before evaluating an operand. -/
+structure OperandContext (m : Type → Type) where
   calls : Callables
   shapes : RecordShapes
   groups : Source.InputGroups
-  term : α → Expr
   declared : Expr → Option String
-  ordinary : α → m String
   target : Token → m String
+
+/-- An operand can supply its ordinary type when no place fixes the context. -/
+structure OperandHints (m : Type → Type) (α : Type) extends OperandContext m where
+  term : α → Expr
+  ordinary : α → m String
 
 /-- A fixed operand wins. Otherwise a decimal defaults to f64,
     a negative integer literal to i64, and other integers to word. -/
@@ -69,7 +71,7 @@ private def Callables.resultInputs? (s : Callables) (groups : Source.InputGroups
     if dependent f then mask := mask.set! (← i?) true
   return mask.toList
 
-private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHints m α) : Expr → m Evidence
+private def OperandContext.evidence {m : Type → Type} [Monad m] (h : OperandContext m) : Expr → m Evidence
   | .binary {text := ":", ..} (.name _) x => h.evidence x
   | .unary {text := "..", ..} e | .propagate _ e => h.evidence e
   | e => do
@@ -94,6 +96,15 @@ private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHint
       | .literal => pure ()
     return k
 
+/-- Only typed inputs that share the inferred result parameter fix
+    its type before a peer supplies a context. -/
+@[inline] def OperandContext.contextualCall {m : Type → Type} [Monad m] (h : OperandContext m) (e : Expr) : m Bool := do
+  match e with
+  | .call t _ | .propagate _ (.call t _) =>
+    if t.isIntrinsic || t.isConstructor || t.isReceiver then return false
+    return !((← h.evidence e) matches .typed)
+  | _ => return false
+
 private structure Peers (α : Type) where
   typed : Array α := #[]
   floats : Array α := #[]
@@ -106,7 +117,7 @@ private def Peers.computed (p : Peers α) := p.typed ++ p.floats ++ p.signed
 
 private def OperandHints.addPeer {m : Type → Type} [Monad m] (h : OperandHints m α)
     (p : Peers β) (x : α) (v : β) : m (Peers β) := do
-  match ← h.evidence (h.term x) with
+  match ← h.toOperandContext.evidence (h.term x) with
   | .typed => return {p with typed := p.typed.push v}
   | .floating => return {p with floats := p.floats.push v}
   | .signed => return {p with signed := p.signed.push v}
@@ -153,7 +164,7 @@ private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT 
         let ty? ← if bounded && !contextualInteger e
           then some <$> h.ordinary x else pure none
         if ty?.all (fun ty => ty == "word" || ty == "i64") then
-          unless (← h.evidence e) matches .typed do
+          unless (← h.toOperandContext.evidence e) matches .typed do
             hints := peer :: hints
             continue
         ty?.elim (h.ordinary x) pure

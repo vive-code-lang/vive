@@ -4,6 +4,8 @@ Use `f32` or `f64` to select a floating precision. Import an encoding with `fp.f
 
 Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
 
+With `fn square<F:float>(y:F):F => y*y` and `x:f32`, `square(0.1)? + x` rounds the literal, product and sum at binary32 precision. To multiply at binary64 precision, write `f32(square<f64>(0.1)?) + x`.
+
 ```text
 fn scale(x:f32):f32 => x * 0.98
 ambient fn adjust = f64.native_expr x0 * 2 + 9.6
@@ -17,7 +19,7 @@ The compiler rounds the exact decimal once to the selected precision, nearest wi
 
 A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `x:f32 := 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. Floating columns and ambient formulas accept the same spelling. Write a decimal point or exponent to infer a float without a typed context. Outside an ambient formula or `static`, `7 / 2` gives the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
 
-In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus, `+`, `-`, `*`, `/`, `sqrt` and `fma`. The expression cannot read a variable or invoke a declared procedure or constructor. A visible declaration named `static`, `sqrt` or `fma` takes precedence.
+In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus, `+`, `-`, `*`, `/`, `sqrt` and `fma`. The expression cannot read a variable or invoke a declared procedure or constructor. Outside a constant expression, use backticks to call a procedure named `static`, `sqrt` or `fma`.
 
 ```text
 pub fn third():f64 => static(1 / 3)

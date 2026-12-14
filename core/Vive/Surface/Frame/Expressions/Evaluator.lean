@@ -105,7 +105,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
       if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
         return place
   if booleanSyntax e then return ← eval.word e none ((← booleanPeer e other dest).map Prod.fst)
-  let explicit := contextualFloat e
+  let explicit := contextualFloat e || (← (operandContext (← get)).contextualCall e)
   if explicit || (decimalAtom? e).isSome then
     let ty := (← dest.mapM floatType?).join
     if explicit then

@@ -100,7 +100,7 @@ private def numberHint (hint : Compile String) : Compile String := do
 
 def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compile String := do
   for arg in args do
-    unless contextualFloat arg do
+    unless contextualFloat arg || (← (operandContext (← get)).contextualCall arg) do
       if let some ty ← floatName? (← numberHint (hint arg)) then return ty
   return "f64"
 

@@ -2060,6 +2060,13 @@ native grant still belongs to the module that emits the ambient operation.
 
 In a logical expression, write a floating decimal with a fractional part or exponent, such as `0.98` or `5.89e-3`. A floating destination, operand or parameter selects the precision. An unannotated floating decimal local defaults to `f64`. A whole base-ten literal also takes a concrete `f32` or `f64` precision from its target, peer operand, known parameter or typed column. Hexadecimal words and arithmetic with only integer operands follow the integer rules. An ambient formula uses its declared precision even for a whole base-ten literal. The compiler rounds the exact decimal once at that precision to nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The native caller’s rounding mode applies to subsequent ambient operations. [Floating literals](../../core/design/ieee/README.md) · [Literal cases](../../core/tests/integration/ieee_bits/check.py)
 
+A typed floating operand can also set the precision of a generic call
+used as another operand. With `fn id<T>(y:T):T => y` and `x:f32`,
+both `id(0.1)? + x` and `fma(id(0.1)?, x, 1)` round the literal
+directly to binary32. An explicit argument for the result’s type
+parameter fixes the call’s precision. A typed input also fixes it when
+the input and result share that parameter. [Inferred precision](../../core/tests/integration/ieee_bits/literals.py)
+
 Use `static(expr)` in a logical procedure to evaluate a floating
 expression at compile time. Use whole or fractional decimal literals,
 parentheses, unary minus, binary `+`, `-`, `*` and `/`, `sqrt(x)` and
