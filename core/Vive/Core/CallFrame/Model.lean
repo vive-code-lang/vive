@@ -39,8 +39,13 @@ def keeps (plan : Plan) (i : Nat) (ok : Bool) : Op → Bool
     | some changed => !changed.contains i
     | none => ScalarInputs.primitiveKeeps i op
 
+/-- An opaque protocol refusal can leave the selected graph. A path
+    beyond that edge cannot rely on further callee claims. -/
+@[inline] def carries (plan : Plan) (i : Nat) (held : Bool) (op : Op) (ok : Bool) :=
+  held && (ok || op.canTakeFailure) && keeps plan i ok op
+
 def advance (code : Array Instr) (plan : Plan) (i pc : Nat) (held : Bool) : List (Nat × Bool) :=
-  outcomes code[pc]? held fun op ok => held && keeps plan i ok op
+  outcomes code[pc]? held (carries plan i held)
 
 open Analysis.Reachable
 

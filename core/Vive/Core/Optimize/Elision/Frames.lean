@@ -92,8 +92,8 @@ private theorem Visit.step (prior : Visit plan p entry pc s)
     Visit plan p entry (if ok then yes else no) t := by
   intro i
   obtain ⟨h,trace,same⟩ := prior i
-  refine ⟨h && addressKept plan i ok op,.step trace rfl ?_,fun hit =>
-    (kept i (Bool.and_eq_true_iff.mp hit).2).trans (same (Bool.and_eq_true_iff.mp hit).1)⟩
+  refine ⟨CallFrame.carries plan i h (addressOp op) ok,.step trace rfl ?_,fun hit =>
+    (kept i (CallFrame.carried hit).2).trans (same (CallFrame.carried hit).1)⟩
   have hit : (p.code.map addressInstr)[pc]? = some (.step (addressOp op) yes no) := by simp [site,addressInstr]
   exact CallFrame.edge hit (by rwa [declared])
 

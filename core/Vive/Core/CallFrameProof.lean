@@ -123,6 +123,10 @@ inductive Step (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) :
       (ok : Bool) (same : ∀ i, keeps plan i ok (.call name types args ws) = true → after[i]? = s[i]?) :
       Step plan proc policy pc s (if ok then yes else no) after
 
+theorem carried (h : carries plan i held op ok) : held = true ∧ keeps plan i ok op := by
+  simp only [carries,Bool.and_eq_true] at h
+  exact ⟨h.1.1,h.2⟩
+
 private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc slots) (i : Nat) :
     ∃ held, Path proc.code plan i (pc,held) ∧ (held = true → slots[i]? = start[i]?) := by
   induction path with
@@ -132,16 +136,16 @@ private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc 
     cases step with
     | jump atPC => exact ⟨held,.step seen rfl (by simp [advance,atPC]),valid⟩
     | op atPC raw =>
-      exact ⟨_,.step seen rfl (edge atPC (ordinary raw)),fun kept => (primitive_frame raw (Bool.and_eq_true_iff.mp kept).2).trans
-        (valid (Bool.and_eq_true_iff.mp kept).1)⟩
+      exact ⟨_,.step seen rfl (edge atPC (ordinary raw)),fun kept => (primitive_frame raw (carried kept).2).trans
+        (valid (carried kept).1)⟩
     | denied atPC eligible =>
-      exact ⟨_,.step seen rfl (edge (ok := false) atPC (.inr (denied eligible))),fun kept => valid (Bool.and_eq_true_iff.mp kept).1⟩
+      exact ⟨_,.step seen rfl (edge (ok := false) atPC (.inr (denied eligible))),fun kept => valid (carried kept).1⟩
     | scheduled atPC obs =>
-      exact ⟨_,.step seen rfl (edge atPC (scheduled obs)),fun kept => (scheduled_frame obs (Bool.and_eq_true_iff.mp kept).2).trans
-        (valid (Bool.and_eq_true_iff.mp kept).1)⟩
+      exact ⟨_,.step seen rfl (edge atPC (scheduled obs)),fun kept => (scheduled_frame obs (carried kept).2).trans
+        (valid (carried kept).1)⟩
     | call atPC exit same =>
-      exact ⟨_,.step seen rfl (edge atPC (.inr rfl)),fun kept => (same _ (Bool.and_eq_true_iff.mp kept).2).trans
-        (valid (Bool.and_eq_true_iff.mp kept).1)⟩
+      exact ⟨_,.step seen rfl (edge atPC (.inr rfl)),fun kept => (same _ (carried kept).2).trans
+        (valid (carried kept).1)⟩
 
 theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i,ok) = true)
     (found : p.procs.find? (·.decl.name == name) = some proc)

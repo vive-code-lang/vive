@@ -141,11 +141,11 @@ private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwar
     · simp [same]
 
 theorem edge (atPC : code[pc]? = some (.step op yes no)) (legal : ok = true ∨ canRefuse op) :
-    ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held :=
-  outcome (next := fun op ok => held && keeps plan i ok op) atPC legal
+    ((if ok then yes else no),carries plan i held op ok) ∈ advance code plan i pc held :=
+  outcome (next := carries plan i held) atPC legal
 
 theorem step_edge (atPC : code[pc]? = some (.step op yes no)) (passed : v ∈ advance code plan i pc held) :
-    ∃ ok, (ok = true ∨ canRefuse op) ∧ v = ((if ok then yes else no),held && keeps plan i ok op) := by
+    ∃ ok, (ok = true ∨ canRefuse op) ∧ v = ((if ok then yes else no),carries plan i held op ok) := by
   simp only [advance,atPC,List.mem_cons] at passed
   rcases passed with eq | no
   · exact ⟨true,.inl rfl,eq⟩
@@ -173,9 +173,9 @@ private theorem parallel_path (more : Extends (forwards code (· == i)) s t)
       | fault | ret _ => simp [advance,hit] at mem
       | step op y n =>
         obtain ⟨ok,legal,rfl⟩ := step_edge hit mem
-        refine ⟨before && keeps s i ok op,.step prior rfl (edge hit legal),?_⟩
-        simp only [Bool.and_eq_true]
-        exact fun kept => ⟨cmp kept.1,more_kept more hit kept.2⟩
+        refine ⟨carries s i before op ok,.step prior rfl (edge hit legal),?_⟩
+        simp only [carries,Bool.and_eq_true]
+        exact fun kept => ⟨⟨cmp kept.1.1,kept.1.2⟩,more_kept more hit kept.2⟩
 
 theorem extends_check (h : checks lookup s k = true) (incl : Extends (children lookup (formal k)) s t) :
     checks lookup t k = true := by

@@ -16,12 +16,6 @@ structure Selection (p q : Checked) : Prop where
 namespace Plans
 open CallFrame
 
-private theorem structural (allow : ok = true ∨ CallFrame.canRefuse op) (kept : CallFrame.keeps plan i ok op) :
-    ok = true ∨ op.canTakeFailure := by
-  apply allow.imp_right
-  unfold CallFrame.canRefuse
-  split <;> first | contradiction | exact id
-
 private theorem live (v : CallFrame.Path code plan i point) (h : point.2 = true) : ProcFlow.Visited code point.1 := by
   induction v with
   | root mem => cases List.mem_singleton.mp mem; exact .entry
@@ -38,9 +32,8 @@ private theorem live (v : CallFrame.Path code plan i point) (h : point.2 = true)
         exact (ih h).edge hit List.mem_cons_self
       | step op y n =>
         obtain ⟨ok,allowed,rfl⟩ := step_edge hit mem
-        obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp h
-        have legal := structural allowed b
-        apply (ih a).edge hit
+        simp only [carries,Bool.and_eq_true,Bool.or_eq_true] at h
+        apply (ih h.1.1).edge hit
         cases ok <;> simp_all [Instr.successors,Instr.edges]
 
 def trim (q : Checked) (old : CallFrame.Plan) : CallFrame.Plan :=
@@ -68,11 +61,10 @@ theorem preserved (targets : Packages.Preparation.Targets q) (member : b ∈ q.p
       | ret _ | fault | jump _ => simpa only [CallFrame.advance,hit] using mem
       | step op y n =>
         obtain ⟨ok,legal,rfl⟩ := step_edge hit mem
-        have carried : (point.2 && CallFrame.keeps (trim q plan) i ok op) = (point.2 && CallFrame.keeps plan i ok op) := by
+        have carried : carries (trim q plan) i point.2 op ok = carries plan i point.2 op ok := by
           cases h : point.2
           · rfl
-          simp only [Bool.true_and]
-          unfold CallFrame.keeps
+          unfold carries CallFrame.keeps
           split <;> try rfl
           rename_i name ts args ws
           have keys := (targets b member impl name ts ⟨_,_,_,_,_,live prior h,hit⟩).2
