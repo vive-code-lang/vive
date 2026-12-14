@@ -4,6 +4,7 @@ import Vive.Source.Bodies.Dispatch
 import Vive.Source.Blocks
 import Vive.Source.Headers.Nominal
 import Vive.Source.FileNames
+import Vive.Source.FrameInterface
 import Vive.Surface.Export.Sharing
 import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.Logical
@@ -14,14 +15,12 @@ import Vive.Surface.Frame.Statements
 namespace Vive.Source
 namespace Bodies
 
-structure Context where
+structure Context extends lexical : FrameInterface where
   file : Option String
   headers : Headers
   interfaces : Interfaces
-  calls : Surface.Frame.Callables
-  tables : Surface.Frame.Tables
-  codes : Surface.Frame.Codes
-  shapes : Surface.Frame.RecordShapes
+  /-- The original interface for declarations outside templates. -/
+  raw : FrameInterface
   sites : Array Surface.Frame.RowOrigin := #[]
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
@@ -82,7 +81,7 @@ def Context.headerWorker (ctx : Context) (row : Rows.Row) (d : Declaration)
     (tokens : Array Surface.Token := #[]) (qualifier := "") : Except String Declaration := do
   if ctx.sites.isEmpty && qualifier.isEmpty then return d
   d.mapCallback fun name => do
-    let calls := Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites
+    let calls := ctx.calls
     let first ← match tokens[0]? with
       | some t => pure t
       | none => do
@@ -109,23 +108,23 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
     return ({state with blocks.current := some header.declaration},row.headerSkip header.trailing)
   if header.declaration.words.head? == some "extern" then
     let d ← ctx.headerWorker row header.declaration header.callbackTokens header.qualifier
-    let ds ← Surface.Frame.Interface.elaborate ctx.calls d
+    let ds ← Surface.Frame.Interface.elaborate ctx.raw.calls d
     return (state.append ds,row.headerSkip header.trailing)
   let last := row.through header.trailing
   let (body,stop) := Rows.indented last
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (last.number + 1)
-    ctx.shapes ctx.calls ctx.tables ctx.codes ctx.sites
+    ctx.lexical ctx.sites
   return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
   let ds ← if d.words.head? == some "codes" then
       -- parseCore remaps the generated rows and their diagnostics together.
-      Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
+      Surface.Frame.CodeColumns.elaborate (ctx.raw.codes.columnScope d) d id
     else if d.words.head? == some "table" then NumericTables.read row d
     else
       let d ← ctx.headerWorker row d
       let calls := if d.words matches "impl" :: _ | ["record",_,"dynamic",_] then
-        Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites else ctx.calls
+        ctx.calls else ctx.raw.calls
       Surface.Frame.elaborateDeclaration calls ctx.shapes d
   return state.append ds
 
@@ -153,7 +152,7 @@ private def bindType (route : Surface.TypeLookup) (path op : String) (target : B
 def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Declaration)
     (line : Line) : Except String Line := do
   if ctx.sites.isEmpty then return line
-  let calls := Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites
+  let calls := ctx.calls
   if current.isNone && line.words.head? != some "bind" then
     let d : Declaration := {header := ← Headers.physicalHeader calls.typeName? row line}
     return (← ctx.headerWorker row d).header
@@ -178,7 +177,7 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
 
 def Context.headerScope (ctx : Context) (r : Rows.Row) : Blocks.HeaderScope :=
   if ctx.sites.isEmpty then id else fun p =>
-    Headers.rawFrames (Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites).typeName? ctx.path r p
+    Headers.rawFrames ctx.calls.typeName? ctx.path r p
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   match directive ctx.headers ctx.interfaces row state.blocks.current with

@@ -11,7 +11,8 @@ open Vive.Compiler.Package (Admitted)
 open Vive.Core.Result (bind_ok)
 
 def PackageBody (a : Admitted) (file proc : String) (s : Frame.Source) :=
-  ∃ text, a.sources.direct[file]? = some text ∧ FromText text file proc s
+  ∃ text, a.sources.direct[file]? = some text ∧
+    s.environment = (a.sources.lexical.getD file {}).forBody text.sites ∧ FromText text file proc s
 
 private theorem package_read {lookup : SourceLookup}
     (ok : packageSource names (PackageSources.of schemas a) proc lookup = .ok (some worker))

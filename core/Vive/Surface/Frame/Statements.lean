@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.FrameInterface
 import Vive.Surface.Frame.Closure
 import Vive.Surface.Frame.Expressions
 import Vive.Surface.Frame.Open
@@ -274,12 +275,11 @@ mutual
 end
 
 private def initial (path : String) (file : Option String) (declaration : Source.Declaration)
-    (body : Body) (shapes : RecordShapes) (calls : Callables)
-    (groupFormals : List Source.Formal) (placeTypes : PlaceTypes) (tables : Tables)
-    (observe : Bool) (codes : Codes) : State :=
+    (body : Body) (env : Source.FrameInterface) (groupFormals : List Source.Formal)
+    (placeTypes : PlaceTypes) (observe : Bool) : State :=
   let ⟨tokens,logical⟩ := body
   let proc := declaration.procedure.get!
-  let (calls,shapes) := calls.enter proc.name shapes
+  let (calls,shapes) := env.calls.enter proc.name env.shapes
   let signature := proc.frame
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))
@@ -302,67 +302,55 @@ private def initial (path : String) (file : Option String) (declaration : Source
       path,tokens,placeNames := scope,placeVisible := calls.placeVisible
       values?
       encoding? := shapes.encoding? calls
-      typeName? := calls.typeName? (Dimension.declared codes)
+      typeName? := calls.typeName? (Dimension.declared env.codes)
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name
     ambientArithmetic := logical.arithmetic.ambient
-    signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
+    signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,tables := env.tables,codes := env.codes
     observed := if observe then some {} else none}
 
 /-- Lexical elaboration names each operand and continuation before Core
     resolves storage, selects workers or assigns instruction positions. -/
 def elaborate (path : String) (file : Option String) (declaration : Source.Declaration)
-    (body : Body) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false)
-    (codes : Codes := {}) : Except String State := do
-  let st := initial path file declaration body shapes calls groupFormals placeTypes tables observe codes
+    (body : Body) (env : Source.FrameInterface) (groupFormals : List Source.Formal)
+    (placeTypes : PlaceTypes) (observe := false) : Except String State := do
+  let st := initial path file declaration body env groupFormals placeTypes observe
   let (_,s) ← Pass.finish (compileBody contents) st.physicalBindings
   return s
 
 /-- All operation semantics, slot lifetimes and entry/exit obligations are
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (declaration : Source.Declaration)
-    (body : Body) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {}) : Except String (Array Source.Declaration) := do
+    (body : Body) (env : Source.FrameInterface) (placeTypes : PlaceTypes) : Except String (Array Source.Declaration) := do
   let groupFormals := declaration.procedure.get!.frame.entry.flatMap fun field => match field with
-    | .group marker => calls.framePlaces (file.getD "") marker
+    | .group marker => env.calls.framePlaces (file.getD "") marker
     | _ => []
-  let s ← elaborate path file declaration body shapes calls groupFormals placeTypes tables (codes := codes)
+  let s ← elaborate path file declaration body env groupFormals placeTypes
   return #[s.procedureBody declaration] ++ s.helpers
 
 namespace Logical
 
-def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
-  if sites.isEmpty then calls else {calls with bodySites := sites}
-
 /-- Bind static fields and code selections at the procedure's lexical sites. -/
-def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (calls : Callables)
-    (types := calls.nominals) : Family.Scope :=
-  let codes := if calls.definitions.isEmpty then codes else {codes with definition? := calls.scopeAt?}
+def Header.collections (h : Header) (env : Source.FrameInterface) : Family.Scope :=
+  let calls := env.calls
   let parameter? := fun site n =>
     if (h.binders.lookup n).any (fun decl => sameScope calls.bodySites decl site) then some n else none
   {wrapping := (h.declaration.wordArithmetic.getD h.arithmetic).word == .wrapping,
-   codes, record? := shapes.lookup?, typeAt? := StaticWord.resolve types codes.definition? calls.contains parameter?}
+   codes := env.codes, record? := env.shapes.lookup?, typeAt? := StaticWord.resolve calls.nominals env.codes.definition? calls.contains parameter?}
 
 /-- Type a private expression with the same lexical inputs, member
     selections and operand rules as its eventual body. -/
-def Header.inferExpression (h : Header) (path : String) (shapes : RecordShapes)
-    (calls : Callables) (tables : Tables) (codes : Codes) : Except String String := do
-  let scope := h.collections codes shapes calls
-  let body ← h.expressionBody path scope
+def Header.inferExpression (h : Header) (path : String) (env : Source.FrameInterface) : Except String String := do
+  let body ← h.expressionBody path (h.collections env)
   let st := initial path h.declaration.header.file h.declaration ⟨body,h.exits⟩
-    shapes calls [] h.headers.defaults.forBody tables false scope.codes
+    env [] h.headers.defaults.forBody false
   Statements.expressionType st
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
-    (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
-    (tables : Tables := {}) (codes : Codes := {})
-    (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
-  let localCalls := bodyCalls calls sites
-  let scope := h.collections codes shapes localCalls
-  let body ← h.body path source firstLine scope sites
-  Frame.lower path file h.declaration ⟨body,h.exits⟩ shapes localCalls h.headers.defaults.forBody tables scope.codes
+    (firstLine : Nat) (env : Source.FrameInterface) (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
+  let body ← h.body path source firstLine (h.collections env) sites
+  Frame.lower path file h.declaration ⟨body,h.exits⟩ env h.headers.defaults.forBody
 
 end Logical
 
@@ -385,7 +373,7 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
   let h ← Logical.parseTokens path file tokens {} {} ""
   let worker := (calls.nominals.declaration h.declaration).renameProcedure (calls.zeroFactory ty)
   let h := {h with declaration := {worker with emptyValue? := some (ty,fields)}}
-  let helper ← Logical.lower path file h "" d.header.number shapes calls
+  let helper ← Logical.lower path file h "" d.header.number (Source.FrameInterface.forBody {shapes,calls} #[])
   return #[d] ++ helper
 
 end Vive.Surface.Frame

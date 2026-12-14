@@ -8,10 +8,9 @@ open Core
 /-- Elaborate tokens in the defining lexical environment. No checked body,
     PC, slot index or instruction is an input to the source reader. -/
 def Source.elaborate (s : Source) (origin : String) : Result Surface.Frame.State := do
-  let e := s.environment
   let (decl,sig) := s.enclosing.getD (s.declaration,s.signature)
   Surface.Frame.elaborate origin (some origin) (s.types.declaration decl) s.body
-    e.shapes e.calls (sig.formals.filter (·.brand.isSome)) s.defaults e.tables (observe := true) (codes := e.codes)
+    s.environment (sig.formals.filter (·.brand.isSome)) s.defaults (observe := true)
 
 private def labelled (d : Vive.Source.Declaration) : Surface.Frame.ObservedBody :=
   match d.body[0]?.map (·.words) with

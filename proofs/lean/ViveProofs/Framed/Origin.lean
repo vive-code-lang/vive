@@ -28,7 +28,7 @@ def Located (at_ : String → Frame.Source → Prop) (named : Selection.Names) (
     consequently address the very same block. -/
 theorem located_header (retained : Retained.FromText text file proc raw)
     (selected : s = {raw with inst := args}) :
-    ∃ r h, Retained.AuthoredAt text file (h.collections s.environment.codes s.environment.shapes s.environment.calls text.names.types) r h s.body := by
+    ∃ r h, Retained.AuthoredAt text file (h.collections s.environment) r h s.body := by
   subst s
   exact retained.authored
 

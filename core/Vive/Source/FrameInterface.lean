@@ -51,6 +51,12 @@ structure FrameInterface where
   templates : Surface.Frame.TemplateScope := {}
   deriving Inhabited
 
+/-- Scope template literals to the declarations that supplied them. -/
+def FrameInterface.forBody (env : FrameInterface) (sites : Array Surface.Frame.RowOrigin) : FrameInterface :=
+  let calls := if sites.isEmpty then env.calls else {env.calls with bodySites := sites}
+  let codes := if calls.definitions.isEmpty then env.codes else {env.codes with definition? := calls.scopeAt?}
+  {env with calls,codes}
+
 /-- A published input group and a declaration family can share a name. -/
 def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do
   let name ← if d.signature?.isSome then

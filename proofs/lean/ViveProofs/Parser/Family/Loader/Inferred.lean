@@ -16,7 +16,7 @@ abbrev Frames := HashMap String FrameSource
 inductive Retyped (original : Header) : Header → Prop where
   | original : Retyped original original
   | inferred (prior : Retyped original h)
-      (result : h.inferExpression file shapes calls tables codes = .ok ty) :
+      (result : h.inferExpression file env = .ok ty) :
       Retyped original (h.withResultType ty)
 
 theorem Retyped.point (h : Retyped a b) :
@@ -37,7 +37,7 @@ theorem Tracking.refl : Tracking headers headers := by
   | some _ => exact .some .original
 
 theorem Tracking.infer {row : Nat} (tracked : Tracking base headers)
-    (ok : headers[row]!.inferExpression file shapes calls tables codes = .ok ty) :
+    (ok : headers[row]!.inferExpression file env = .ok ty) :
     Tracking base (headers.modify row fun _ => headers[row]!.withResultType ty) := by
   intro n
   rw [HashMap.getElem?_modify]

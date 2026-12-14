@@ -9,10 +9,9 @@ import Vive.Source.Module.Frame
 namespace Vive.Source
 
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) : Bodies.Context :=
-  let interface := prepared.localScope imports
-  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
-   tables := interface.tables,codes := interface.codes,
-   shapes := interface.shapes,sites := prepared.expansion.map (·.sites) |>.getD #[]}
+  let raw := prepared.localScope imports
+  let sites := prepared.expansion.map (·.sites) |>.getD #[]
+  {file,headers := prepared.headers,interfaces := prepared.interfaces,sites,raw,lexical := raw.forBody sites}
 
 /-- An issued key can name a layout or a type. Source and packed
     providers retain the header of the type that claims the key. -/

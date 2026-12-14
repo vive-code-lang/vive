@@ -373,37 +373,26 @@ theorem exit_names (h : Header) (read : h.exits arithmetic scopeName = exits) :
   exact ⟨rfl,rfl,rfl,rfl,rfl⟩
 
 theorem lower_iff :
-    Frame.Logical.lower path file h source firstLine shapes calls tables codes sites = .ok ds ↔
-      let scope := h.collections codes shapes (Frame.Logical.bodyCalls calls sites)
+    Frame.Logical.lower path file h source firstLine env sites = .ok ds ↔
+      let scope := h.collections env
       ∃ tokens, Body h path source firstLine scope sites tokens ∧
-        Frame.lower path file h.declaration ⟨tokens,h.exits⟩ shapes
-          (Frame.Logical.bodyCalls calls sites) h.headers.defaults.forBody tables scope.codes = .ok ds := by
+        Frame.lower path file h.declaration ⟨tokens,h.exits⟩ env h.headers.defaults.forBody = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff]
-
-/- Unchanged resolved codes can be replayed with the same lexical
-   type environment, even if a preceding layout supplied more shapes. -/
-theorem reuse_codes (h : Header) (codes : Frame.Codes) (a b : Frame.RecordShapes)
-    (calls : Frame.Callables) (types : Frame.TypeNames) :
-    h.collections (h.collections codes a calls types).codes b calls types =
-      h.collections codes b calls types := by
-  unfold Frame.Logical.Header.collections
-  cases empty : calls.definitions.isEmpty <;>
-    simp only [empty, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 /-- Static queries cannot inspect a parameter in its declaring scope.
     A nominal supplied from a different scope keeps its own lookup. -/
-theorem static_parameter {h : Header} {calls : Frame.Callables} {name : String} (bound : h.binders.lookup name = some decl)
+theorem static_parameter {h : Header} {env : Vive.Source.FrameInterface} {name : String} (bound : h.binders.lookup name = some decl)
     (plain : name.endsWith ">" = false) :
-    let scope := h.collections codes shapes calls types
-    scope.typeAt? site name role = if Frame.sameScope calls.bodySites decl site then none else
-      Frame.StaticWord.resolve types scope.codes.definition? calls.contains (fun _ _ => none) site name role := by
-  cases same : Frame.sameScope calls.bodySites decl site <;>
+    let scope := h.collections env
+    scope.typeAt? site name role = if Frame.sameScope env.calls.bodySites decl site then none else
+      Frame.StaticWord.resolve env.calls.nominals scope.codes.definition? env.calls.contains (fun _ _ => none) site name role := by
+  cases same : Frame.sameScope env.calls.bodySites decl site <;>
     simp [Frame.Logical.Header.collections,Frame.StaticWord.resolve,Frame.TypeNames.headAt?,plain,bound,same,guard]
 
-theorem static_fields {h : Header} {calls : Frame.Callables} {name : String} (bound : h.binders.lookup name = some decl)
-    (same : Frame.sameScope calls.bodySites decl site) (plain : name.endsWith ">" = false) :
-    ((h.collections codes shapes calls types).atSite site).fields? name = none := by
-  have body : (h.collections codes shapes calls types).bindings? = none := rfl
+theorem static_fields {h : Header} {env : Vive.Source.FrameInterface} {name : String} (bound : h.binders.lookup name = some decl)
+    (same : Frame.sameScope env.calls.bodySites decl site) (plain : name.endsWith ">" = false) :
+    ((h.collections env).atSite site).fields? name = none := by
+  have body : (h.collections env).bindings? = none := rfl
   simp [Frame.Family.Scope.fields?,Frame.Family.Scope.atSite,body,static_parameter bound plain,same]
 
 theorem member_parameter {calls : Frame.Callables} {name : String} (has : name ∈ calls.parameters)

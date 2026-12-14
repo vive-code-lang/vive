@@ -13,14 +13,15 @@ open Vive.Surface.Package (FramedText)
 /-- Use the selected source's own family environment and lexical
     resolver, including when the worker has a window projection. -/
 abbrev FromText (snapshot : FramedText) (file proc : String) (s : Frame.Source) :=
-  Captured snapshot file proc (fun _ => s.environment) s.resolve s
+  Captured snapshot file proc s.environment s.resolve s
 
 theorem Captured.atWorker (h : Captured snapshot file proc env resolve worker) (same : bare worker = bare s) :
-    FromText snapshot file proc s := by
+    s.environment = env ∧ FromText snapshot file proc s := by
   obtain ⟨line,header,parent,key,origin,route⟩ := h
   rw [same] at route
   have names : s.resolve = resolve := (congrArg (·.resolve) route.context).trans origin.names
-  have environment : s.environment = env header := (congrArg (·.environment) route.context).trans origin.environment
+  have environment : s.environment = env := (congrArg (·.environment) route.context).trans origin.environment
+  refine ⟨environment,?_⟩
   unfold FromText
   rw [names,environment]
   exact ⟨line,header,parent,key,origin,route⟩
@@ -40,11 +41,15 @@ def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
   .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {})
 
 theorem payload (h : LogicalSource.find (LogicalSource.prepare schemas env file snap) target resolve = .ok (some worker))
-    (same : bare worker = bare s) : FromText snap file target.name s :=
+    (same : bare worker = bare s) : s.environment = env.forBody snap.sites ∧ FromText snap file target.name s :=
   (lookup h).atWorker same
 
+def fileContext (files : Vive.Source.Files) (file : String) :=
+  Vive.Source.bodyContext (some file) (files.frameImports.getD file {}) (files.preparedFrames.getD file {})
+
 def FileBody (files : Vive.Source.Files) (file proc : String) (s : Frame.Source) :=
-  ∃ text, files.texts.lookup file = some text ∧ FromText (snapshot files file text) file proc s
+  ∃ text, files.texts.lookup file = some text ∧ s.environment = (fileContext files file).lexical ∧
+    FromText (snapshot files file text) file proc s
 
 theorem document_source {prepare : String → α → β} (found : (indexDocuments inputs prepare)[file]? = some doc) :
     ∃ text, inputs.lookup file = some text ∧ (file,text) ∈ inputs ∧ doc.get = prepare file text := by

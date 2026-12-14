@@ -225,7 +225,9 @@ be unbound or already carry the family inventory of its retained
 texts (`SourceBacked`). Each `Stored` frame supplies the proof
 that the catalog used during expansion has single-line rows.
 `Captured.authored` identifies the exact indexed LF-delimited source
-interval. `AuthoredAt.step` shows that a forward loader with the same
+interval. For retained file workers, `FileBody.forward` ties that
+interval to the forward loader's own lexical interface and header.
+`AuthoredAt.step` shows that a forward loader with the same
 header and expansion sites uses the tokens in the retained catalog.
 The last visible arithmetic and namespace directives determine
 its exit metadata. `AuthoredAt.lower` reuses that metadata during

@@ -123,10 +123,9 @@ structure Document where
 
 def prepare (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface)
     (file : String) (snapshot : Surface.Package.FramedText) : Document :=
-  let env := {env with calls := Surface.Frame.Logical.bodyCalls env.calls snapshot.sites}
   let rows := Thunk.mk fun _ =>
     (scan file snapshot.sites (Source.Rows.all snapshot.text)).1
-  ⟨schemas,file,snapshot,env,snapshot.headers.toList,rows⟩
+  ⟨schemas,file,snapshot,env.forBody snapshot.sites,snapshot.headers.toList,rows⟩
 
 /-- The retained inventory is keyed by one-based physical line numbers. -/
 def row? (rows : Array α) : Nat → Option α
@@ -145,14 +144,12 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior
   let types := sig.params.foldl Surface.Frame.TypeNames.erase doc.snapshot.names.types
-  let books := h.collections doc.env.codes doc.env.shapes doc.env.calls doc.snapshot.names.types
-  let environment := {doc.env with codes := books.codes}
-  let body ← h.body doc.file body (last.number+1) books doc.snapshot.sites
+  let body ← h.body doc.file body (last.number+1) (h.collections doc.env) doc.snapshot.sites
   let logical := h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params
     expansion := doc.snapshot.expansion
-    declaration := h.declaration,environment
+    declaration := h.declaration,environment := doc.env
     defaults := h.headers.defaults.forBody,imports := scope.imports}
   let source ← bindLayouts doc.schemas doc.file target.name source
   if own then return some source

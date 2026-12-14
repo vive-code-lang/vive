@@ -104,7 +104,7 @@ theorem emitted (ctx : Vive.Source.Headers.Context) (body : Vive.Source.Bodies.C
       out = state.append ds ∧ t ∈ ds.toList.tail ∧
       t.header = line d.header (tableWords item.exported ["table",item.header.words[1]! ++ "." ++ k,type_ w]) ∧
       t.body.size = (expandMembers d.body).size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
-        ∃ n, MemberValue (body.codes.columnScope item) f mask src.words.tail[j]! n ∧ n < 2^w.bits ∧
+        ∃ n, MemberValue (body.raw.codes.columnScope item) f mask src.words.tail[j]! n ∧ n < 2^w.bits ∧
           t.body[i]? = some (line src [toString n]) := by
   obtain ⟨raw,_,q,_,_,same⟩ := collected ctx h pos col family read_
   have eq : item = bound ctx raw := by simpa using congrArg Array.toList same
