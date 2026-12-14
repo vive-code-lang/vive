@@ -2786,8 +2786,11 @@ argument lends its evaluated value at call entry. If a later argument
 edits that scalar, the call uses its saved value. A repeated shared
 reference can reborrow at entry too.
 The arms share temporary input slots when their storage types agree
-in order. This includes the parents of a choice passed as an argument.
-Each call infers its type arguments from its own operands.
+in order. This includes a choice passed as a shared argument, such as
+`r := hold(if flag then hold(&x)? else &y)?`. Each call infers its
+type arguments from its own operands. The possible lenders of `r`
+come from the caller's arguments even when the two callees name
+their inputs differently.
 A nested call such as `hold(hold(&x)?)?` retains the loan it passes
 to the outer call. A shorter arm can lend its result through any
 remaining slots of the same storage type. For example, if `larger(a b:&word):&word@a|b`

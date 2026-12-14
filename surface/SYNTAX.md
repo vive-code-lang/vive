@@ -3524,7 +3524,9 @@ reads only the selected loan. In arithmetic the same rule applies.
 If `hold` returns `&u8`, `(if pick then hold(&x)? else hold(&y)?) +% 1`
 reads the chosen byte and wraps at eight bits.
 With local bytes `x` and `y`, `r := if pick then hold(x)? else &y`
-keeps a reference. A bare byte lends its value at call entry. If
+keeps a reference. To pass the loan directly, write
+`r := hold(if pick then hold(&x)? else &y)?`.
+A bare byte lends its value at call entry. If
 another argument edits the byte, the call sees the earlier value.
 An explicit `&x` opens the loan immediately and prevents that edit.
 If `larger(a b:&u8):&u8@a|b` lends either input,

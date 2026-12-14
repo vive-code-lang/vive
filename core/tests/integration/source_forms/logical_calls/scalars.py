@@ -404,6 +404,7 @@ fn hold<K:integer>(x:&Tag<K>, width:word):&Tag<K>@x
   guard sizeof<K>() == width
   return &x
 methods hold
+fn through<T>(v:&T):&T@v => &v
 fn larger(a b:&word):&word@a|b
   if a > b
     return &a
@@ -414,7 +415,7 @@ fn choose(x y:&word, pick:bool):&word@x|y
 pub fn caller(pick:bool, index:word):word
   n:Tag<u8> := 11
   rows:Tag<u16>[2] := [19,31]
-  a := if pick then hold(hold(&n,1)?,1)? else rows[index].hold(width: 2)?
+  a := through(if pick then hold(hold(&n,1)?,1)? else rows[index].hold(width: 2)?)?
   b := choose(&n,&rows[1],pick)?
   return word(a) + word(b)
 """

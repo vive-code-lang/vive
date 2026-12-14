@@ -442,13 +442,9 @@ def OperandContext.selection?
   if op == "^" && h.shapes.boolean x && h.shapes.boolean y then return "bool"
   return h.shapes.operandType a b x y (mixed && commonArithmetic op)
 
-/-- A bare name supplies its scalar value. For a reference result,
-    Core checks the lenders at the call site. A callee's parameter
-    names cannot name lenders in the local declaration. -/
+/-- A bare name supplies its scalar value in a fresh binding. -/
 def OperandContext.boundType (e : Expr) (ty : String) :=
-  if e matches .name _ then (h.scalarLoan? ty).getD ty
-  else if ty.contains '@' && (h.calls.storageType? ty matches some (.ref _)) then unanchored ty
-  else ty
+  if e matches .name _ then (h.scalarLoan? ty).getD ty else ty
 
 private def OperandContext.scalarValue (e : Expr) (ty : String) :=
   if e matches .unary .. then ty else (h.scalarLoan? ty).getD ty
@@ -887,12 +883,16 @@ private def Callables.resultPeers? (s : Callables) (c : Callable)
   return group
 
 /-- A choice allocates the common result slot before either call.
-    A scoped product's type must already name the caller's view slots. -/
+    Core derives a reference's lenders from the actual inputs.
+    A scoped product must already name the caller's view slots. -/
 @[inline] private def OperandHints.resultHint? (place : String → String) (c : Callable)
     (inputs : m (List (Source.Formal × α))) : m (Option String) := do
   let [out] := c.successResults | return none
   let some ty := out.type <|> c.frame.resultType out.name | return none
-  unless ty.contains '@' && !(h.calls.storageType? ty).any Core.Ty.isLoan do return some ty
+  unless ty.contains '@' do return some ty
+  if let some kind := h.calls.storageType? ty then
+    if kind matches .ref _ then return some (unanchored ty)
+    if kind.isLoan then return some ty
   let actuals ← inputs
   return some (reanchor ty fun name => Id.run do
     let some (_,x) := actuals.find? (fun (f,_) => f.name == name) | return name
