@@ -238,6 +238,21 @@ pub fn caller(x:word) -> calls value accepted:word
                             (3, (1, 13, 2)), (7, (1, 91, 0))]:
             assert observe(fn, x) == expected
 
+    def test_empty_membership_stops_an_implicit_guard(self):
+        fn = self.export("""fn tick(edit visits:word):word
+  visits +%= 1
+  return visits
+pub fn caller(edit visits:word, ready:bool) -> first second third:word
+  if ready return visits, 7, 1
+  guard tick(edit visits)? in [] && tick(edit visits)? == 2
+""", [c.POINTER(WORD), c.c_bool])
+        visits = WORD(0)
+        assert observe(fn, c.byref(visits), True) == (0, 7, 1)
+        outputs = [WORD() for _ in range(3)]
+        assert not fn(c.byref(visits), False, *(c.byref(v) for v in outputs))
+        assert visits.value == 1
+        self.check_framed()
+
     def test_input_intervals(self):
         fn = self.export("""fn observed(edit calls:word, x:word):word
   calls +%= 1

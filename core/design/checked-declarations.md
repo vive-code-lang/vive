@@ -867,8 +867,15 @@ from the operands. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
 In [`next_step`](../tests/integration/integers/kernels.vive),
-`guard step` accepts a negative `i16`. `sourceFramed` checks the
+`guard step != 0` accepts a negative `i16`. `sourceFramed` checks the
 signed comparison with zero and the refusal when they are equal.
+
+A guard with `&&` or `||` branches directly to the next statement or
+to refusal. In [`bits_read`](../std/bit_reader.vive), the zero-width
+check `pos == 0 || (pos - 1) >> 3 < src.len` skips the subtraction
+at zero. Otherwise, the byte holding the preceding bit must exist.
+`sourceFramed` [follows both edges](../Vive/Compiler/Correspondence/Framed/Branches.lean)
+with either an explicit `else` target or the enclosing refusal path.
 
 With `[trap]`, `sourceFramed` checks where a failed integer operation
 goes. In `nonzero(x)? + 1`, a refusal from `nonzero` can reach `on fail`.

@@ -28,12 +28,24 @@ def condition (yes no : String) : Compile Unit := do
     return
   evaluator.branch e yes no
 
-private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
-  if let ["else",no] := refusal then
-    if compoundGuard e then
-      let yes ← freshLabel
-      evaluator.branch e yes no
-      return ← mark e.site yes
+private def guardPredicate (e : Expr) (target : Option String) : Compile Unit := do
+  let compound := compoundGuard e
+  let target ← if target.isSome then pure target else do
+    let st ← get
+    -- Several branches of one predicate can need the same cleanup.
+    if st.recoveryLabel.isSome || (compound && !st.closing.isEmpty) then
+      some <$> recoveryTarget (st.recoveryLabel.getD ⟨st.failureLabel,0⟩)
+    else pure none
+  let branch := fun (site : Site) (test : String → String → Compile Unit) => do
+    let yes ← freshLabel
+    let no ← target.elim freshLabel pure
+    test yes no
+    if target.isNone then
+      mark site no
+      emitFailure site
+    mark site yes
+  if compound then return ← branch e.site (evaluator.branch e)
+  let refusal := target.elim ["?"] fun no => ["else",no]
   let (predicate,negated) := match e with
     | .unary {text := "!", ..} inner => (inner,true)
     | _ => (e,false)
@@ -44,27 +56,16 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
       let (a,b) ← evaluator.pair lhs rhs none true
       let (op,x,y) ← predicateOperands t.toSite cmp a b
       let guarded := fun words => do
-        Observe.test t.text negated a b none refusal[1]?
+        Observe.test t.text negated a b none target
         emit t.toSite (words ++ refusal)
       if cmp.reversed == negated then return ← guarded [op,x,y]
       if op == "lt" then return ← guarded ["le",y,x]
       if op == "le" then return ← guarded ["lt",y,x]
-      let next ← freshLabel
-      let reject ← match refusal with
-        | ["else",label] => pure (some label)
-        | _ => pure none
-      let rejectAt := fun label => do
-        Observe.test t.text negated a b (some next) (some label)
-        emit t.toSite [op,x,y,"->",label,next]
-      if let some label := reject then rejectAt label
-      else
-        let label ← freshLabel
-        rejectAt label
-        mark t.toSite label; emitFailure t.toSite
-      mark t.toSite next
-      return
+      return ← branch t.toSite fun yes no => do
+        Observe.test t.text negated a b (some yes) (some no)
+        emit t.toSite [op,x,y,"->",no,yes]
   let x ← evaluator.conditionInput e
-  Observe.test ">" false x "0" none refusal[1]?
+  Observe.test ">" false x "0" none target
   emit e.site (["lt","0",x] ++ refusal)
 
 /-- Evaluate each predicate in order and stop at the first rejected guard. -/
@@ -78,15 +79,11 @@ def guardEdges : Compile Unit := do
     expect ","
     let no ← readLabel
     expect ";"
-    for e in conditions.pop do guardPredicate e ["else",no.text]
+    for e in conditions.pop do guardPredicate e (some no.text)
     return ← evaluator.branch conditions.back! yes.text no.text
-  let refusal ← if ← accept "else" then pure ["else",(← readLabel).text] else do
-    let st ← get
-    if let some target := st.recoveryLabel then
-      pure ["else",← recoveryTarget target]
-    else pure ["?"]
+  let target ← if ← accept "else" then pure (some (← readLabel).text) else pure none
   expect ";"
-  for e in conditions do guardPredicate e refusal
+  for e in conditions do guardPredicate e target
 
 private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit := do
   let outer := (← get).loopTargets

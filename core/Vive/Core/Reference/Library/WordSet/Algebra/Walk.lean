@@ -53,9 +53,9 @@ abbrev world (k) := World.structured (env (K:=K) k)
 def start : Frame := #[pack (cursor .offset) (.ref .mode),.vacant]
 def mid (a b : Part) (m : Number Mark) : Flow.Site Frame Nat :=
   ⟨1,#[.vacant,.vacant,a.symbol,b.symbol,.word m,.vacant,.vacant,.vacant,
-        .saved 8,.saved 9,.saved 10,.vacant,.vacant,.vacant],0⟩
+        .saved 8,.saved 9,.vacant,.vacant,.vacant],0⟩
 def site : Phase → Flow.Site Frame Nat
-  | .enter => ⟨0,start.enter 12,0⟩
+  | .enter => ⟨0,start.enter 11,0⟩
   | .visit m _ => mid (cursor .offset) other (.lit m.code)
 def dst : Phase → Flow.Target Frame Nat
   | .enter => .more (mid (cursor .offset) other (.ref .mode))
@@ -78,7 +78,7 @@ def scheme : Flow.Scheme (Input K) Mark Part where
 
 def frame (x : Cursor K) (s : Slots) : Flow.Site Slots Memory :=
   ⟨1,#[none,none,some (x.source.t.cursor x.pos.toUInt64),some x.right.owner,some (.word x.mode.code),
-    none,none,none,s[8]!,s[9]!,s[10]!,none,none,none],x.mem⟩
+    none,none,none,s[8]!,s[9]!,none,none,none],x.mem⟩
 private theorem atNode (x : Cursor K) (s) :
     let inv := (scheme K).invariant
     let y := node x s

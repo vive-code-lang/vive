@@ -40,34 +40,38 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   branch e (.result yes no)
 
 private def test (e : Expr) (target : Option String) : Read Unit := do
-  if let some no := target then
-    if Surface.Frame.compoundGuard e then
-      let yes ← label
-      branch e (.result yes no)
-      return ← mark e.site yes
+  let compound := Surface.Frame.compoundGuard e
+  let target ← if target.isSome then pure target else do
+    let rescue := (← get).scope.rescue
+    if rescue.target.isSome || (compound && !rescue.closing.isEmpty) then some <$> failure else pure none
   let route := target.elim failure pure
+  let guarded := fun (site : Surface.Site) (twoEdges : Bool) (test : String → String → Read Unit) => do
+    let yes ← label
+    let inlineFailure := twoEdges && target.isNone
+    let no ← if inlineFailure then label else route
+    test yes no
+    if inlineFailure then
+      mark site no
+      decline site
+    mark site yes
+  if compound then
+    return ← guarded e.site true fun yes no => branch e (.result yes no)
   let (arg, negated) := match e with
-    | .unary t sub => if t.text == "!" then (sub, true) else (e, false)
+    | .unary {text := "!", ..} sub => (sub, true)
     | _ => (e, false)
   if let .binary t a b := arg then
     if let some cmp := Surface.comparison? t.text then
       let (left, right) ← pair a b true
       let (op, x, y) ← operands t.toSite cmp left right
-      let yes ← label
       let reversed := cmp.reversed != negated
-      let inlineFailure := target.isNone && reversed && (op == "eq" || op == "str-eq")
-      let fail ← if inlineFailure then label else route
-      predicate t.text left right (.condition (.result yes fail)) negated
-      match op, reversed with
-      | "eq", true | "str-eq", true => effect t.toSite op [x, y] (.branch fail yes)
-      | "lt", true => effect t.toSite "le" [y, x] (.branch yes fail)
-      | "le", true => effect t.toSite "lt" [y, x] (.branch yes fail)
-      | _, _ => effect t.toSite op [x, y] (.branch yes fail)
-      if inlineFailure then
-        mark t.toSite fail
-        (← get).scope.rescue.restore t.toSite
-      mark t.toSite yes
-      return
+      let twoEdges := reversed && (op == "eq" || op == "str-eq")
+      return ← guarded t.toSite twoEdges fun yes fail => do
+        predicate t.text left right (.condition (.result yes fail)) negated
+        match op, reversed with
+        | "eq", true | "str-eq", true => effect t.toSite op [x, y] (.branch fail yes)
+        | "lt", true => effect t.toSite "le" [y, x] (.branch yes fail)
+        | "le", true => effect t.toSite "lt" [y, x] (.branch yes fail)
+        | _, _ => effect t.toSite op [x, y] (.branch yes fail)
   let fail ← route
   if !negated || target.isSome then
     if ← memberGuard? arg fail negated then return
@@ -77,7 +81,7 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
 
 def guardList (conditions : List Expr) (edge : Suffix) : Read Unit := do
   let target ← match edge with
-    | .edge .propagate => if (← get).scope.rescue.target.isSome then some <$> failure else pure none
+    | .edge .propagate => pure none
     | .edge (.otherwise no) | .edge (.branch _ no) => pure (some no)
     | _ => throw "expected guard continuations"
   for e in conditions.dropLast do test e target

@@ -46,7 +46,7 @@ def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr)
   shapes.isInteger ty && !(e matches .boolean ..) && !contextualInteger e &&
   !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
 
-/-- Use a guard's named continuation as the short-circuit destination. -/
+/-- A short-circuit guard branches directly to success or refusal. -/
 def compoundGuard : Expr → Bool
   | .unary op e => op.text == "!" && compoundGuard e
   | .binary op .. => op.text == "&&" || op.text == "||"
