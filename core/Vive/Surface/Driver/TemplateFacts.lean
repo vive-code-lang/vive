@@ -637,28 +637,33 @@ private def memberBody (f : Frame.DeclarationFamily) (b : Review) (known : Captu
   let scopes := scopedSelectors {f with statements := false} b known (Thunk.mk fun _ => placeholders f) project?
   {patterns := #[(0,projectedText f.body)],scopes := scopes.get}
 
-/-- An explicit operand hides the helper's parameter name. A range
-    supplying a required operand uses the name as a caller lookup. -/
-private def callInputs (available : Links) (args : List Operand) (supply : String → Option Fixed)
-    (read : String → Observed) : Captured × Links × List Actual :=
-  let spell := fun (values : Links) => values.fold (init := ({} : Frame.Substitution.Bindings)) fun env key a =>
+private def linkBindings (values : Links) :=
+  values.fold (init := ({} : Frame.Substitution.Bindings)) fun env key a =>
     if key == a.text then env else
     let env := env.insert key a.text
     if !a.argument || !Identifier.valid (Frame.Family.unbraced a.text) then env else
     env.insert ("{" ++ Frame.Family.unbraced key ++ "}") ("{" ++ Frame.Family.unbraced a.text ++ "}")
+
+private def publicLinks (values : Links) :=
+  values.filterMap fun key a => if a.argument then some key else none
+
+/-- An explicit operand hides the helper's parameter name. A range
+    supplying a required operand uses the name as a caller lookup. -/
+private def callInputs (available : Links) (args : List Operand) (supply : String → Option Fixed)
+    (read : String → Observed) : Captured × Links × List Actual :=
   -- A caller can pass a projection or a parenthesized expression.
-  let parameters := Thunk.mk fun _ => available.filterMap fun key a => if a.argument then some key else none
-  let supplied := Thunk.mk fun _ => spell available
+  let parameters := Thunk.mk fun _ => publicLinks available
+  let supplied := Thunk.mk fun _ => linkBindings available
   args.foldl (init := ({},{},[])) fun (syntax_,next,actuals) p =>
     let values := if omitted p then next else available
     let text := operandText p
     let alias? := input? values text
     let link := alias?.getD <|
-      let keys := if omitted p then spell next else supplied.get
+      let keys := if omitted p then linkBindings next else supplied.get
       let raw := substitute text keys
       let reads := if p.input.captured && !omitted p && (text.contains ':' || text.contains '.') then
         constants (read text) else []
-      let argument := p.input.captured && !omitted p && !Identifier.valid text &&
+      let argument := !omitted p && !Identifier.valid text &&
         !(mentions parameters.get {} text).isEmpty
       {text := raw,reads,argument}
     let given := !omitted p && !p.input.captured
@@ -894,31 +899,43 @@ private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTe
     else found := names.foldl Array.push found
   return some found
 
-/-- Read the arguments against each selectable fragment’s own parameters. -/
-private def nestedUses (templates : Source.FamilyMap) (owner : Frame.DeclarationFamily)
-    (args : Captured) (target? : Option Token) (loops : List Frame.Family) : Parse (List NestedUse) := do
+/-- Review the caller's choice and read each known helper's own parameters. -/
+private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFamily)
+    (args : Captured) (links : Thunk Links) (target? : Option Token)
+    (loops : List Frame.Family) : Parse (Option (Json × List String) × List NestedUse) := do
   expect "expand"
   let root ← peek
-  let key ← reference
+  let token ← reference
+  let key := selectorName (target?.getD {token with role := .spelling root.text})
   let cursor ← get
-  let target := target?.getD {key with role := .spelling root.text}
   let lookup := fun (site : Origin) name => ((templates.getD site.1 {})[name]?).filter (·.statements)
   let names := fun file => (templates.getD file {}).keys.toArray
-  let key := selectorName target
-  let read := fun known text (row? : Option (String × String)) =>
-    (templateChoices owner names lookup known text).filterMap fun item => do
+  let bound := rowReads loops key
+  let known := Thunk.pure args
+  let (scope,rows) := if bound then loopRows (symbolic known) known loops key else (known,#[key])
+  let caller? : Option (Json × List String) := do
+    guard (bound || key.contains '{' || args.contains (leadingName key))
+    let inputs := publicLinks links.get
+    let chosen := fun term => !(mentions inputs {} term).isEmpty
+    guard (rows.any chosen || bound && loops.any (·.argument?.any chosen))
+    let env := linkBindings links.get
+    let source := Frame.DeclarationFamily.tokenText cursor (cursor.tokens.size-1)
+    let row := Json.mkObj [("target",.str (substitute key env)),("operands",.str (substitute source env))]
+    -- A caller's own helper can require any enclosing input by name.
+    let paren := cursor.tokens[cursor.pos]?.any (·.text == "(")
+    let operands := if paren then {cursor with pos := cursor.pos+1} else cursor
+    let range := (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
+    return (row,key :: source :: (if range then f.names.toList else []))
+  let read := fun text (row? : Option (String × String)) =>
+    (templateChoices f names lookup scope text).filterMap fun item => do
       let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters) cursor).toOption
       return ({toSelection := item,operands,row?} : NestedUse)
-  let known := Thunk.pure args
-  if !rowReads loops key then return read known key none
-  let (scope,rows) := loopRows (symbolic known) known loops key
-  if rows == #[key] then return read scope key none
-  let uses := rows.toList.flatMap fun name => read scope name (some (key,name))
-  if !loops.any (·.argument?.isSome) then return uses
-  -- A default row can choose a varying target with the same operands.
-  -- Use one name so the ordinary call cache recognizes that expansion.
+  if !bound || rows == #[key] then return (caller?,read key none)
+  let uses := rows.toList.flatMap fun name => read name (some (key,name))
+  if !loops.any (·.argument?.isSome) then return (caller?,uses)
+  -- An override and a default row can select the same helper.
   let varying := Std.HashSet.ofList ((uses.filter (·.varies)).map fun u => (u.file,u.name))
-  return uses.map fun u => {u with varies := varying.contains (u.file,u.name)}
+  return (caller?,uses.map fun u => {u with varies := varying.contains (u.file,u.name)})
 
 private structure Region where
   env : Source.Headers.Scope := {}
@@ -956,6 +973,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let passed := passed?.elim {} (·.1)
   let links : Thunk Links := Thunk.mk fun _ => passed?.elim
     (.ofList (f.names.toList.map fun key => (key,{text := key,argument := true}))) (·.2)
+  -- Assembly words can shadow inputs. Keep caller choices but use each
+  -- clause's own spelling until its guards have resolved those local words.
+  let lexical := if passed?.isNone then links else links.map fun values =>
+    values.filterMap fun key a => if a.argument then some ({text := key,argument := true} : Link) else none
   let groups := b.inputs?.isSome && (!passed.isEmpty || !(scope.imports.definitions.getD f.file {}).isEmpty)
   let mut owner := if needed && f.body.any (·.contains ':') then b.providers f.file else {}
   -- Without defaults, a literal annotation must contain the first letter
@@ -1109,8 +1130,18 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       -- or a value in a default, even through an intervening call.
       let site := if iterations then selectors.get.at? j else group
       let loops := site.elim [] (·.loops)
-      let parser := nestedUses templates.get f local_ target? loops
-      let .ok (targets,_) := Pass.finish parser {path := f.file,tokens := ts} | continue
+      let parser := nestedUses templates.get f local_ links target? loops
+      let .ok ((caller?,targets),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
+      let branch := branches || group.any (·.body?.isSome)
+      let record (row : Json) (reads? : Option (List String)) (pos : Nat) (calls : List GuardCall) :
+          StateM Reads (List GuardCall) := do
+        let nested := reads?.isSome && (passed?.isSome || selectors.get.sites[j]?.getD 0 != 0)
+        unless nested do
+          modify fun r => {r with expansions := if pos == r.expansions.size then r.expansions.push row else
+            r.expansions.insertIdx! pos row}
+        return reads?.elim calls fun names => ⟨j,names,if nested then some row else none⟩ :: calls
+      if let some (row,names) := caller? then
+        guards ← record row (if branch then some names else none) (← get).expansions.size guards
       let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) : StateM Reads (List GuardCall) := do
         let g := target.family
         let mut calls := []
@@ -1124,14 +1155,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if delegates && fragmentContent g == .members then modify fun r => {r with delegated := true}
         let name? := if target.varies then some target.name else none
         for operands in rows do
-          -- Assembly calls keep their own lexical arguments. A local
-          -- static word can shadow an input from the outer clause.
-          let (supplied,links,actuals) := callInputs (if g.assembly then {} else links.get)
+          let (supplied,links,actuals) := callInputs (if g.assembly then lexical.get else links.get)
             operands supply (operandReads b f.definitionId (.pure local_))
           let use := (g.definitionId,actuals,project?,name?)
           let cached? := (← get).reports[use]?
           let seen := cached?.any (·.1 == b.subject)
-          let branch := branches || group.any (·.body?.isSome)
           if seen && !branch then continue
           let pos := (← get).expansions.size
           let selectors? ← if seen then pure none else follow g (supplied,links) project? _found
@@ -1139,15 +1167,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
           -- Each branch has its own input requirements and instructions.
           let required? := if branch then item.required? else none
-          let nested := required?.isSome && (passed?.isSome || selectors.get.sites[j]?.getD 0 != 0)
-          if let some refs := required? then
-            let args := target.operands.filterMap fun p =>
-              if !omitted p && refs.contains (Frame.Family.unbraced p.key) then
-                some (operandText p) else none
-            calls := ⟨j,args,if nested then some row else none⟩ :: calls
-          unless nested do
-            modify fun r => {r with expansions := if pos == r.expansions.size then r.expansions.push row else
-              r.expansions.insertIdx! pos row}
+          let names? := required?.map fun refs => target.operands.filterMap fun p =>
+            if !omitted p && refs.contains (Frame.Family.unbraced p.key) then some (operandText p) else none
+          calls ← record row names? pos calls
           if seen then continue
           modify fun r => {r with
             reports := r.reports.insert use (b.subject,item)

@@ -836,6 +836,25 @@ pub fragment Take(place out, x, syntax choice=R)
     assert capture(fixed)["templates"] != old
     literal = fixed.replace("menu.Price::Fee", "255")
     assert capture(literal)["templates"] != capture(literal.replace("255", "256"))["templates"]
+    # Equal defaults can select different helpers when a caller overrides them.
+    selected = """fragment Read_A(place dst,left:word[2])
+  dst = left[0]
+fragment Read_B(place dst,left:word[1])
+  dst = left[0]
+fragment Via(place dst,left,right,syntax op)
+  expand op(..)
+pub fragment Choose(place dst,x,y,syntax key=A,syntax other=A)
+  expand Via(dst,x,y,Read_{key})
+"""
+    old = capture(selected)["templates"]
+    assert capture(selected.replace("Read_{key}", "Read_{other}"))["templates"] != old
+    # A caller's own helper can use .. to require left with a particular width.
+    external = """fragment Via(place dst,left,right,syntax op)
+  expand op(..)
+pub fragment Choose(place dst,x,y,syntax key)
+  expand Via(dst,x,y,key)
+"""
+    assert capture(external)["templates"] != capture(external.replace("dst,x,y,key", "dst,y,x,key"))["templates"]
     # Both providers write Pair<X,Y>. Their typed operands require different widths.
     (work / "widths.vive").write_text("pub type A = word[5]\npub type B = word[7]\npub type Pair<L,R> = L\n")
     for name, x, y in (("narrow", "A", "B"), ("wide", "B", "A")):
@@ -992,6 +1011,21 @@ pub family Make flag=0
     shadowed = gate.replace("  static if n", "  static n := 7\n  static if n")
     for body in (literal, shadowed):
         assert capture(body)["templates"] == capture(body.replace("Red=7", "Red=4"))["templates"]
+    # Forwarding a caller’s key can select an empty assembly clause.
+    instructions = """asm fragment Emit_A n
+  movq ${n}, %[width]
+asm fragment Emit_B n
+  static if n == 4
+    movq ${n}, %[width]
+asm fragment Via key
+  static for row in [key]
+    expand Emit_{row} 7
+pub asm fragment Make a=A b=A
+  expand Via a
+"""
+    old = capture(instructions)["templates"]
+    assert capture(instructions.replace("expand Via a", "expand Via b"))["templates"] != old
+    assert capture(instructions.replace("movq", "mov"))["templates"] == old
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"

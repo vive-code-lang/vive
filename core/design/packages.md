@@ -4301,6 +4301,9 @@ If it uses `static if` to select clauses or instructions, check
 each guard. For a called `asm fragment` with a guard, look under
 `expansions` in the selection that calls it. A code value used in
 a guard or range bound can leave a worker without any instructions.
+For `expand Emit_{row} n`, follow `target` and the selected row to
+see which helper the caller can choose. The names in each clause
+refer to the inputs and local words in scope there.
 A heading bound to Core instructions keeps its source result labels,
 including anonymous results.
 A declaration that still needs caller syntax appears in `patterns`.
@@ -4310,8 +4313,12 @@ Check `patterns` for the operations a family binds. Removing
 `bind EmptyValue<Item> EmptyValue_{Item}` keeps the generated worker
 but leaves a client of `EmptyValue<Count>` without an implementation.
 For a numeric table, check its offset name, column types and rows.
-For a call to a known fragment, look under `expansions`. Each entry
-lists the helper’s ordered `inputs`. An input includes its mode and any
+For a nested fragment call, look under `expansions`. If a caller can
+choose the helper, `target` shows the expression that names it and
+`operands` shows what it receives. For `expand op(..)`, the selected
+helper can require any enclosing input by name, even if only the
+caller knows that helper. Each known helper has its own entry with
+ordered `inputs`. An input includes its mode and any
 type annotation after substituting known syntax arguments. For example,
 passing `word` and `2` for `T` and `N` gives `word[2]` for `data:T[N]`.
 When the spelling changes, the input also shows the helper’s `annotation`.

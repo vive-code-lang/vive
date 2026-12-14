@@ -542,9 +542,11 @@ For the `EmptyValue` family, `patterns` shows the `bind` that lets a
 generic client use the generated constructor. Also look there for
 table rows, interface members and provider declarations.
 Look under `expansions` for each known nested fragment’s input modes,
-types and names supplied by `..`. For `expand Worker_{key} out`, see
-`name` on each matching entry. Check that helper’s own inputs and
-defaults, even if your caller overrides the default for `key`.
+types and names supplied by `..`. For `expand Worker_{key} out`,
+`target` and `operands` identify the caller’s choice and what the
+call passes. If two inputs default to the same name, switching from
+one to the other can change the choice when the caller overrides it.
+Check `name` on each known match for that helper’s inputs and defaults.
 If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.
 If the caller can choose `Ink_{shade}.len`, check `constants` in

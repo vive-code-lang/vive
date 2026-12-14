@@ -454,9 +454,13 @@ own parameter list. Each match includes its `name`. A static loop
 can supply the target, a type, a bound or a value in a default.
 Each invocation uses arguments from the same row, including through
 a nested fragment or a generated worker.
-Each `expansions` entry lists `inputs`
-in declaration order with their `mode` and optional `type`. Fixed
-syntax arguments substitute into the annotation. A required input
+When the caller supplies the target or part of its name, `expansions`
+includes the symbolic `target` and the supplied `operands` in their
+own entry. This also covers declarations visible only to the caller.
+A forwarding range can then use any of the enclosing input names.
+Each known target’s entry lists `inputs` in declaration order with
+their `mode` and optional `type`. Fixed syntax arguments substitute
+into the annotation. A required input
 supplied by `..` also gives its `name`. Omitted inputs appear as
 `defaults` pairs of zero-based argument position and expression.
 Only earlier syntax arguments substitute into a default. When
@@ -473,8 +477,8 @@ A captured operand can also carry `constants` for its lexical code
 reads. An input’s optional `references` names the declarations in
 its type in expression order. For an open name, matching spellings
 are sorted within that position.
-In a fragment or a generated worker, a static selection can control a
-typed input or an applied default. Its `expansions` show that arm’s
+In a fragment or a generated worker, a static selection can control
+the target, a typed input or a default. Its `expansions` show that arm’s
 requirements. The review includes the code reads and lexical bindings
 that control the selection.
 Two plain arms with identical requirements can share one entry in
