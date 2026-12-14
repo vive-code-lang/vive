@@ -431,7 +431,7 @@ def check():
     assert view["status"] == "proved" and view["counts"]["workers"] == 2, view
 
     groups = (package_entries, stranded_join, transaction_service, scoped_frames, joined_workers,
-              isolation, library_protocols, owned_collections, vector_callers, provider_clients, foreign_trust,
+              isolation, library_protocols, owned_collections, vector_callers, slice_callers, provider_clients, foreign_trust,
               forward_inputs, deque_trials, reexported_coverage)
     with ThreadPoolExecutor() as pool:
         jobs = [pool.submit(group) for group in groups]
@@ -650,6 +650,16 @@ def vector_callers():
     for name in ("misplaced_size", "ignore_bytes", "total_room", "wrong_donor", "skip_output", "hide_tag", "hide_word", "next_word", "wrong_index",
                  "first_check", "first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
         assert proofs[name] is None, name
+
+
+def slice_callers():
+    rows = query("coverage", "tests/integration/tooling/slices.vive")["exports"]
+    reads = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
+    for name, method in (("read_owner", "slice.get"), ("read_word", "slice.copy_at"),
+                         ("read_nested", "vector.get"), ("picked", "slice.get"),
+                         ("pieces", "slice.split_at"), ("skip", "slice.iter_nth_back")):
+        assert reads[name]["status"] == "proved" and reads[name]["operation"] == method, name
+    assert reads["changed"] is None and reads["ignore_skip"] is None
 
 
 def owned_collections():

@@ -7,15 +7,15 @@ namespace Vive.Core.Reference.Library.Collection.Sequence
 open Laws
 open Adapter (Diagram Call)
 
-def copyAt : Contract :=
-  readOnly [root buffer,bits pos] 1 (.branch (.has buffer pos) (yes [element buffer pos]) no)
+def copyAt (s : Source) : Contract :=
+  readOnly [root s,bits pos] 1 (.branch (.has s pos) (yes [element s pos]) no)
 
-theorem copyAt_exact (r : Input) :
-    copyAt.spec r = observed r [root buffer,bits pos] 1 ((buffer.get r (index r pos)).map (fun v => [v])) := by
+theorem copyAt_exact (s : Source) (r : Input) :
+    (copyAt s).spec r = observed r [root s,bits pos] 1 ((s.get r (index r pos)).map (fun v => [v])) := by
   unfold copyAt
   rw [read]
-  have val : value r (element buffer pos) = (buffer.get r (index r pos)).getD default := rfl
-  cases h : buffer.get r (index r pos) <;> simp [Diagram.eval,h,yes,no,val]
+  have val : value r (element s pos) = (s.get r (index r pos)).getD default := rfl
+  cases h : s.get r (index r pos) <;> simp [Diagram.eval,h,yes,no,val]
 
 private def put (item : Term) : Mutation.Request := ⟨.replace,.source buffer,pos,capture item⟩
 

@@ -15,10 +15,9 @@ namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
 open JsonOutput (Value encode)
 
-private def vectorReadClaim : WordVector.Read.Query → String × String
-  | .get => ("S-LIBRARY-026","Returns Ok with the word at the requested index, or Err(0) outside the live prefix")
-  | .find => ("S-LIBRARY-027","Returns Found with the first matching index, or Missing if the key never occurs")
-  | .contains => ("S-LIBRARY-027","Returns Ok(true) exactly when the key occurs in the live prefix")
+private def vectorReadClaim : WordVector.Read.Query → String
+  | .find => "Returns Found with the first matching index, or Missing if the key never occurs"
+  | .contains => "Returns Ok(true) exactly when the key occurs in the live prefix"
 
 private def description (words : Bool) := if words then "word vector" else "vector"
 private def elementName (words : Bool) := if words then "word" else "resident"
@@ -47,13 +46,12 @@ private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Read.Query.all do
     if let some d := WordVector.Read.certify? p proc q then
       let ns := "Vive.Core.Reference.Library.WordVector."
-      let (rule,meaning) := vectorReadClaim q
-      let search := if q = .find ∨ q = .contains then ["Find.Certificate.finds","Buffer.first","Buffer.contains"] else []
-      let spec := proved (("Read.Certificate.read" :: search).map (ns ++ ·))
-        [meaning,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
+      let search := ["Read.Certificate.read","Find.Certificate.finds","Buffer.first","Buffer.contains"]
+      let spec := proved (search.map (ns ++ ·))
+        [vectorReadClaim q,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
         vectorAssumptions
       let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per earlier word"
-      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+      return operation "S-LIBRARY-027" ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
 private def vectorEditClaim (item : String) : WordVector.Edit.Operation → String × String

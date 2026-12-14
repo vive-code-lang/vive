@@ -450,6 +450,12 @@ for a loan, a copy and an exchange. Each proof follows the same index
 through the call and both exits. `wrong_index` checks `i` but reads
 position zero, so it has no proof of borrowing item `i`.
 
+A shared vector can also lend with `&xs[i]` or copy with `xs[i]`.
+The same reports cover these direct reads and [slice reads](../bench/slices/README.md#check-a-slice-caller).
+For a caller returning a status and word or a sum, the `get` claim
+specifies which payload accompanies each tag. Its constant bound is
+`counts.maxReferenceInstructions`.
+
 The checked `vector_drop` worker delegates to recursive buffer disposal.
 The [Reference release model](../Vive/Core/Reference/ReleaseProof.lean)
 visits residents from last to first and releases each one’s children before

@@ -17,7 +17,7 @@ private def anchor : String → String
   | "vector_reserve" | "vector_reserve_exact" | "vector_shrink_to" | "vector_shrink_to_fit"
   | "vector_drop" | "vector_release_empty" | "vector_append" | "vector_split_off" => "S-LIBRARY-023"
   | "vector_capacity" => "S-LIBRARY-025"
-  | "vector_get" | "vector_copy_at" => "S-LIBRARY-026"
+  | "vector_get" | "vector_copy_at" | "slice_get" => "S-LIBRARY-026"
   | "vector_is_empty" | "vector_compare_at" => "S-LIBRARY-027"
   | "vector_insert" | "vector_insert_reserved" | "vector_remove" | "vector_swap_remove" => "S-LIBRARY-028"
   | "vector_replace" | "vector_exchange" => "S-LIBRARY-031"
@@ -35,9 +35,32 @@ private def vectorMethod (proc : CheckedProc) : Adapter.Raw.Registry
      VectorDrain.Methods.registry,Collection.Methods.Windows.registry,Collection.Methods.Capacity.registry,
      Collection.Methods.Storage.registry,ByteCopy.Methods.registry].findSome? (fun get => get name types)
 
-def vectorCaller? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option JsonOutput.Value := do
-  if !name.startsWith "vector_" then none else
-    let some rule := vectorMethod proc name types | none
-    return operation (anchor name) ("vector." ++ name.drop 7) (← method? p proc rule)
+def sequenceCaller? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option JsonOutput.Value := do
+  let vector := name.startsWith "vector_"
+  guard (vector || name.startsWith "slice_")
+  let (family,lookup) := if vector then ("vector.",vectorMethod proc) else ("slice.",Collection.Methods.Windows.registry)
+  let some rule := lookup name types | none
+  return operation (anchor name) (family ++ name.drop family.length) (← method? p proc rule)
+
+private def shared : Ty → Option (String × Ty × {s // Collection.Laws.dense s})
+  | .slice t => some ("slice.",t,⟨Collection.Sequence.view,by trivial⟩)
+  | .ref (.buf t) => some ("vector.",t,⟨Collection.Sequence.buffer,by trivial⟩)
+  | _ => none
+
+/-- Direct syntax needs no named callee. The signature selects the
+    candidate, then the reader proves the result on both exits. -/
+def indexedRead? (p : Checked) (proc : CheckedProc) : Option JsonOutput.Value := do
+  let (src,true)::(Ty.word,true)::results := proc.decl.args.map (fun x => (x.ty,x.live)) | none
+  let (family,t,s) ← shared src
+  let claim (op : String) (rule : Adapter.Raw.Contract) :=
+    (method? p proc rule).map (operation "S-LIBRARY-026" (family ++ op))
+  let tagged (boxed : Bool) := claim "get" (Collection.Methods.Windows.tagged s.val s.property (t == .word) boxed)
+  match results with
+  | [(dst,false)] =>
+    if dst == .ref t then claim "get" (Collection.Methods.Windows.get s.val s.property)
+    else if dst == t then claim "copy_at" (Collection.Methods.Windows.copyAt s.val s.property (t == .word))
+    else if let .named .. := dst then tagged true else none
+  | [(.word,false),(.word,false)] => if t == .word then tagged false else none
+  | _ => none
 
 end Vive.Compiler.Coverage.Libraries

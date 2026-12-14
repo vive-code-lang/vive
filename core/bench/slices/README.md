@@ -33,6 +33,30 @@ CC=clang python3 bench/slices/check.py
 CC=gcc python3 bench/slices/check.py --sanitize
 ```
 
+## Check a slice caller
+
+From the repository root, run
+
+```sh
+./dev coverage core/tests/integration/tooling/slices.vive skip
+```
+
+In `exports[0].proofs.librarySemantics`, check the operation, assumptions
+and Reference instruction bound. For a valid iterator on a slice of
+length below $2^{64}$, `skip` borrows the item `n` steps from the back
+and moves the iterator’s end to that index. If `n` is at least the
+remaining count, the iterator becomes empty and the call refuses. `ignore_skip` always asks
+for the last item, so it has no proof of advancing by `n`.
+
+The same query works on a direct `&xs[i]` loan (`slice.get`) or
+`xs[i]` copy (`slice.copy_at`). Both indices are relative to `xs`.
+`picked` returns the copied pair in the first arm of its sum, or zero
+in the second arm on a miss. Its `slice.get` claim describes the tags
+and the payload. These names identify the effect proved for the caller,
+even if it imports no library. See the [callers](../../tests/integration/tooling/slices.vive)
+and the [sequence](../../Vive/Core/Reference/Library/Collection/Laws/Sequence.lean)
+and [iterator](../../Vive/Core/Reference/Library/Collection/Laws/Iterator.lean) models.
+
 ## Find the fixture for a slice operation
 
 | Operation | What to check |

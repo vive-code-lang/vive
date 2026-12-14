@@ -4,7 +4,7 @@ import Vive.Compiler.Coverage.Libraries.WordHash
 import Vive.Compiler.Coverage.Libraries.WordVector
 import Vive.Compiler.Coverage.Libraries.WordDeque
 import Vive.Compiler.Coverage.Libraries.DequeCaller
-import Vive.Compiler.Coverage.Libraries.VectorCaller
+import Vive.Compiler.Coverage.Libraries.SequenceCaller
 import Vive.Compiler.Coverage.Libraries.UTF8
 import Vive.Compiler.Coverage.Libraries.Endian
 import Vive.Compiler.Coverage.Libraries.WordSpan
@@ -96,7 +96,8 @@ private def byInput (p : Checked) (proc : CheckedProc) (named : InstanceNames.Ro
     Libraries.firstCall? p proc named (fun name types =>
       Libraries.wordHash? p proc name types <|>
       Libraries.dequeCaller? p proc name types <|>
-      Libraries.vectorCaller? p proc name types) <|>
+      Libraries.sequenceCaller? p proc name types) <|>
+    Libraries.indexedRead? p proc <|>
     Libraries.vector? p proc <|> Libraries.deque? p proc <|> Libraries.order? p proc
 
 /-- Each reader checks the selected graph against a functional specification. -/

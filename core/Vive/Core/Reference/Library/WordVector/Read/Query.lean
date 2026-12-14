@@ -10,16 +10,15 @@ namespace Read
 open Adapter
 
 inductive Query where
-  | get | find | contains
+  | find | contains
   deriving DecidableEq,Repr
 
-def Query.all : List Query := [.get,.find,.contains]
+def Query.all : List Query := [.find,.contains]
 
 def Query.name : Query → String
-  | .get => "get" | .find => "find" | .contains => "contains"
+  | .find => "find" | .contains => "contains"
 
 def Query.answer (r : Request) : Query → Option UInt64
-  | .get => r.vec.items[r.a.toNat]?
   | .find => if r.vec.found r.a then some (r.vec.position r.a).toUInt64 else none
   | .contains => some (if r.vec.found r.a then 1 else 0)
 

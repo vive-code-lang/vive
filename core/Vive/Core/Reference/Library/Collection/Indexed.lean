@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Library.Adapter.Specialize
 import Vive.Core.Reference.Library.Collection.Reader
 import Vive.Core.Reference.Library.Collection.Replacement
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 
 /-! A checked dense access and its caller's scalar guard test the same
     index when the sequence length fits in a word. -/
@@ -79,5 +80,34 @@ def paths (c : Contract) (s : Source) (words : Bool) (spec : Input → Adapter.C
     {generic with
       compare := compare b (fun r => by rw [eq, fits])
       primitive op f m := snapshot b op f m <|> generic.primitive op f m}
+
+open Dense.Edit (replyArgs reply response argsEval replyEval)
+
+private def input (s : Source) := fill [Sequence.root s,bits pos]
+
+/-- A caller can return the copied item with tag zero, or tag one with
+    zero on a miss. Its receiver, index and memory survive either reply. -/
+def tagged (boxed : Bool) (x : Request s words) : Adapter.Call :=
+  let r := x.val
+  let args := interpret r (input s)
+  let v := s.get r (index r pos)
+  ⟨replyArgs boxed args none,r.mem,r.policy,0,true,reply boxed args v.isSome (v.getD default),r.mem⟩
+
+def replies (s : Source) (dense : Laws.dense s) (words boxed : Bool) (p : Checked) :
+    Adapter.Cases (tagged (s:=s) (words:=words) boxed) (Branch (Sequence.copyAt s)) Scalar Term p :=
+  let c := Sequence.copyAt s
+  let direct := paths c s words c.spec (fun _ => rfl) (access s dense _) p
+  let args := frame (input s)
+  { direct with
+    pattern b := ⟨replyArgs boxed args .vacant,true,response boxed args b.out.ok (element s pos),0⟩
+    meaning b x := by
+      have ok : b.out.ok = (s.get x.val.val (index x.val.val pos)).isSome := by
+        have ans := congrArg Adapter.Call.ok (direct.meaning b x)
+        change b.out.ok = (c.spec x.val.val).ok at ans
+        rw [ans,Laws.isSome _ dense]
+        exact access s dense _ _
+      change Adapter.Pattern.eval _ (env x.val.val b.out).structured = _
+      simp only [Adapter.Pattern.eval,args,argsEval,replyEval,ok,render]
+      rfl }
 
 end Vive.Core.Reference.Library.Collection.Indexed

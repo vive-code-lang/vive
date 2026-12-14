@@ -493,10 +493,12 @@ An entry can have different verdicts for [source meaning](#what-does-the-source-
 [execution](#what-survives-execution), [emitted C](#which-parts-of-the-emitted-c-does-the-reader-check)
 and [native optimization](#what-does-the-native-plan-preserve).
 
-For a caller importing a [deque](../std/owned-collections.md#check-a-deque-caller) or a
-[vector](../std/owned-vector.md#check-an-imported-vector-operation),
-query the caller's entry. Its `librarySemantics` proof checks the selected
-operation and the way the caller returns its result.
+Query the entry that uses a [deque](../std/owned-collections.md#check-a-deque-caller),
+[vector](../std/owned-vector.md#check-an-imported-vector-operation) or
+[slice](../bench/slices/README.md#check-a-slice-caller).
+Its `librarySemantics` proof checks the selected operation and how the
+caller returns its result. A direct `&xs[i]` or `xs[i]` on a shared
+vector or slice can have this proof without a named library call.
 
 For an ordinary generic with a refusal-free default, `bodies` also
 includes its exact overrides. Checking their exits tells the reader

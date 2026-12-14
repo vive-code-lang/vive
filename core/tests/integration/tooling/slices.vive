@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.slice (slice_split_at)
+import std.slice_iter (SliceIter, slice_iter_nth_back)
+
+pub fn read_owner(xs:owner[], i:word) -> item:&owner => &xs[i]
+pub fn read_word(xs:word[], i:word) -> item:word
+  guard i < xs.len
+  return xs[i]
+pub fn changed(xs:word[], i:word) -> item:word => xs[i] +% 1
+pub fn read_nested(xs:&buffer<buffer<owner>>, i:word) -> item:&buffer<owner> => &xs[i]
+pub fn pieces(xs:owner[], at:word) -> left right:owner[]
+  return slice_split_at(xs,at)?
+pub fn skip(xs:owner[], edit it:SliceIter<owner>@xs, n:word) -> item:&owner@xs
+  return slice_iter_nth_back(xs,edit it,n)?
+pub fn ignore_skip(xs:owner[], edit it:SliceIter<owner>@xs, n:word) -> item:&owner@xs
+  return slice_iter_nth_back(xs,edit it,0)?
+
+record Pair a b:word derive copy forget
+pub variant Pick = Present item:Pair | Missing code:word
+pub fn picked(xs:Pair[], i:word) -> result:Pick
+  if i >= xs.len return Missing(0)
+  item := xs[i]
+  return Present(item)
