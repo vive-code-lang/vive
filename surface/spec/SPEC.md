@@ -3396,6 +3396,11 @@ a family, fragment or static loop supplies the statement keyword. With
 destinations as `let other key:u8`. To declare the literal
 name `key`, give the template input a different name or discard an
 unused static column with `_`.
+In a fragment's static loop, a literal prefix joins the selected value.
+A private prefix keeps the generated name private even if it spells a
+keyword. An inner binding such as `static size_{i} := 3` substitutes
+the complete name in later uses within its scope. A nested loop that
+binds the complete name gives its uses the selected cell's source site.
 
 A composed declaration such as `cell_{i}:word := i` makes
 its literal prefix `cell_` private. With `i = 0`, `{cell_}0` refers

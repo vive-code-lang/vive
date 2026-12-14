@@ -33,21 +33,6 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   guard (head == "." || Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
   return ")"
 
-/-- Static bodies omit the sentinel expected by the declaration reader. -/
-private def localInBody (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
-  let line := ts[i]!.line
-  let first := i - Logical.Calls.through i (fun j => ts[i-1-j]!.line == line) 0
-  let last := Logical.Calls.through ts.size (fun j => ts[j]!.line == line) (i+1)
-  let row := (ts.extract first last).push (ts[i]!.toSite.token "<eof>")
-  localLabel row (i-first) fun j => (j+1,bindName env row[j]!.text)
-
-/-- Fields and qualified members follow their selector. A bare label
-    precedes a single colon. In `fn:Sig:T`, Sig names a signature. -/
-def memberSite (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
-  let after := i > 0 && (ts[i-1]!.text matches "." | "::")
-  after || (ts[i+1]?.any (·.text == ":") &&
-    !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody env ts i)
-
 def LocalMark.token (m : LocalMark) (t : Token) :=
   {t with text := privateSymbol t.text, role := m.spelling?.elim t.role .spelling}
 
@@ -156,23 +141,11 @@ def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
   compose t holes (fun part => if hasBrace part then Substitution.text part env else part)
     (fun key => (Substitution.interpolation env key).elim (key,true) (fun value => (value,false)))
 
-def firstKey (t : Token) :=
+def firstKey (env : Substitution.Bindings) (t : Token) :=
   match t.role with
-  | .composed ((0,m) :: _) => "{" ++ t.text.take m.width ++ "}"
+  | .composed ((0,m) :: _) => if env.contains t.text then t.text else "{" ++ t.text.take m.width ++ "}"
   | .privateWord key => key
   | _ => t.text
-
-/-- Raw expansion can already have replaced an explicit hole by the
-    name of a surrounding binder. Preserve that substitution across
-    the later statement expansion, even when the two names agree. -/
-def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
-  t.isDelimiter || !hasBrace t.text && memberSite env ts i && match t.role with
-  | .spelling _ => !sources[t.sourceLine-1]?.any fun row =>
-      Replacement.lookup row.changes (t.sourceColumn-1) false fun first _ _ =>
-        row.fragment.any fun origin => (origin.source.drop first).front == '{'
-  | .composed _ => false
-  | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
-    Replacement.supplied row.changes (t.sourceColumn-1)
 
 /-- A private place keeps its keyword spelling until its own binding
     supplies a value. An unrelated caller binding cannot substitute it. -/
@@ -183,15 +156,46 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
 
 @[inline] def token (env : Substitution.Bindings) (t : Token) :=
   match t.role with
-  | .composed parts => composed env t parts
+  | .composed parts =>
+    -- An inner directive can bind the complete name built by an outer row.
+    match env[t.text]? with
+    | some text => {t with text,role := .ordinary}
+    | none => composed env t parts
   | _ =>
     let text := boundText env t
     if text == t.text then t else {t with text}
 
+/-- Static bodies omit the sentinel expected by the declaration reader. -/
+private def localInBody (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
+  let line := ts[i]!.line
+  let first := i - Logical.Calls.through i (fun j => ts[i-1-j]!.line == line) 0
+  let last := Logical.Calls.through ts.size (fun j => ts[j]!.line == line) (i+1)
+  let row := (ts.extract first last).push (ts[i]!.toSite.token "<eof>")
+  localLabel row (i-first) fun j => (j+1,(token env row[j]!).text)
+
+/-- Fields and qualified members follow their selector. A bare label
+    precedes a single colon. In `fn:Sig:T`, Sig names a signature. -/
+def memberSite (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
+  let after := i > 0 && (ts[i-1]!.text matches "." | "::")
+  after || (ts[i+1]?.any (·.text == ":") &&
+    !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody env ts i)
+
+/-- Raw expansion can already have replaced an explicit hole by the
+    name of a surrounding binder. Preserve that substitution across
+    the later statement expansion, even when the two names agree. -/
+def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
+  t.isDelimiter || !(t.role matches .composed _) && !hasBrace t.text && memberSite env ts i && match t.role with
+  | .spelling _ => !sources[t.sourceLine-1]?.any fun row =>
+      Replacement.lookup row.changes (t.sourceColumn-1) false fun first _ _ =>
+        row.fragment.any fun origin => (origin.source.drop first).front == '{'
+  | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
+    Replacement.supplied row.changes (t.sourceColumn-1)
+
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
-def locate (sites : RowSites) (env : Substitution.Bindings) (key : String) (t : Token) : Token := Id.run do
+def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) : Token := Id.run do
   if sites.isEmpty then return t
+  let key := firstKey env source
   if roleMarker key && key == t.text then
     let cells := env.toList.map fun (name,value) => (name,value,sites[name]?)
     return {t with role := t.role.recordRange (.select cells)}
@@ -218,7 +222,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let t := ts[i]
     let next := step ts outer stack i t
     let emitted := if unbound next.1 t || literal sources next.1 ts i t then t
-      else locate sites next.1 (firstKey t) (token next.1 t)
+      else locate sites next.1 t (token next.1 t)
     walk ts outer (i+1) next.2 (out.push emitted) sites sources
   else out
 termination_by ts.size-i

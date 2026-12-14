@@ -3537,9 +3537,16 @@ is private. To name that destination at the call, pass `syntax out`
 and write `-> out:word?`. In `let x out:u8` or `out:u8 := read(out:x)?`,
 the destination uses the supplied name. The call labels its input `out`.
 A family, fragment or static loop can supply the statement word, for example
-`{prefix}et x out:u8` with `prefix` bound to `l`.
+`{prefix}et x out:u8` with `prefix` bound to `l`. In a fragment with
+`local x picked`, `static for tail key in [et picked]` can use
+`l{tail} x key:u8` to declare `x` and `picked`. Write `{out}` for
+a syntax input supplied before the loop. If `l` is private, `l{tail}`
+builds a private name. In `u{tail} other:u8 := 17`, the group itself
+makes `u` private. Write `using` to start a storage binding.
 The fragment can declare `static read := 7`. Its own conditions and
 expressions see 7. After `expand`, the caller's `read` keeps its value.
+Within a loop, `static size_{i} := 3` binds a private constant.
+It shadows a place of the same name in later expressions and loop bounds.
 In a static loop, `cell_{i}:word := i` makes `cell_` private.
 Inside the fragment, `{cell_}0` refers to the place created at
 `i = 0`. In a method call such as `cell_{i}.bump()?`, the receiver

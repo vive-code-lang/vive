@@ -64,6 +64,47 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 46)
         self.check_framed("sourceProgram")
 
+    def test_generated_column_reports_the_selected_name(self):
+        self.source.write_text("""fragment Count(place dst)
+  static for name in [a]
+    static for count_{name} in [missing]
+      dst +%= count_{name}
+pub fn caller():word
+  total := 0
+  expand Count(total)
+  return total
+""")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "caller.vive:3:33:", "unknown place 'missing'")
+
+    def test_inner_constant_binds_the_completed_private_name(self):
+        fn = self.export("""fragment Count(place dst)
+  static for tail in [a]
+    size_{tail}:word := 17
+    static size_{tail} := 3
+    dst = size_{tail}
+pub fn caller():word
+  static size_a := 7
+  let n:word
+  expand Count(n)
+  return size_a +% n
+""", [])
+        self.assertEqual(observe(fn)[0], 10)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_fragment_row_distinguishes_literal_and_private_prefixes(self):
+        fn = self.export("""fragment Build(place dst) local spare picked u
+  static for tail suffix key in [et sing picked]
+    u{suffix} other:u8 := 17
+    l{tail} spare key:u8
+    key = u{suffix}
+    dst = word(key)
+pub fn caller() -> result:word
+  expand Build(result)
+""", [])
+        self.assertEqual(observe(fn)[0], 17)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_static_rows_select_declarations_and_keep_operand_spans(self):
         fn = self.export("""record Row small:i16 derive copy forget
 fn plus(edit dst:i16, value:i16)
