@@ -67,9 +67,6 @@ def headerBody (ts : Array Token) (first : Nat) (bodyFollows : Bool) : Bool := I
 def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool :=
   functionHead ts start && headerBody ts (if word ts start "move" then start+2 else start+1) bodyFollows
 
-def functionBinding (line : Array Token) (eq : Nat) :=
-  word line eq "=" && functionBody line (eq+1)
-
 def arrow (line : Array Token) (kind : RowKind) : Option Nat :=
   match kind with
   | .statement => none

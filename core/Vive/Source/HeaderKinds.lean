@@ -91,17 +91,9 @@ def starts (s : Substring) :=
 
 end Vive.Surface.Frame.Interface
 
-namespace Vive.Surface.Frame
-
-def placeKeywords := ["fn","signature","extern","host","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
-
-end Vive.Surface.Frame
-
 namespace Vive.Source.Bodies
 
 def ambientWords := ["ambient","fn"]
-
-def namePart (ch : Char) := ch.isAlphanum || ch == '_'
 
 def privateHead (s : Substring) := RowHead.begins s ["fn"]
 

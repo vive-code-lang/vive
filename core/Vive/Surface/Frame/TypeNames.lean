@@ -14,11 +14,6 @@ namespace Vive.Surface.Frame
 
 namespace TypeNames
 
-def intrinsic (name : String) : Bool :=
-  match Core.parseTy [] name with
-  | .ok (.named ..) => false
-  | _ => true
-
 def lookup? (s : TypeNames) (name : String) := s.bindings[name]?
 
 /-- A free type cannot name an entry file's unrelated nominal. -/

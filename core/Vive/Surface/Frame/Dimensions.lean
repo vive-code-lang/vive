@@ -55,12 +55,6 @@ private def family? (ts : Array Token) (i : Nat) : Option String := do
   guard (path.text.endsWith ".len")
   return path.text.dropRight 4
 
-def families (ts : Array Token) (names : Std.HashSet String) (resolve : String → String := id) : Std.HashSet String := Id.run do
-  let mut names := names
-  for i in [:ts.size] do
-    if let some n := family? ts i then names := names.insert (resolve n)
-  return names
-
 def fold (length? : Token → Option Nat) : Expr → Option Int
   | .literal _ n => some n
   | .field base f => do
