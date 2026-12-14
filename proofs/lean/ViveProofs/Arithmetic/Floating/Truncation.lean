@@ -13,7 +13,7 @@ admitted magnitudes of at least one, align the hidden bit at bit 63
 and shift right to discard the fractional part. -/
 namespace ViveProofs.Arithmetic.Floating.Truncation
 open Vive.Core
-open Vive.Core.Truncation (Words range)
+open Vive.Core.Truncation (Words range cutoff)
 open Vive.IEEE
 open Vive.IEEE.Ambient (integral whole)
 
@@ -148,10 +148,26 @@ private theorem magnitude_word (raw : Raw p) :
   cases p <;> simp [Arithmetic.Ambient.magnitude,unpack,signWeight,Precision.width,Precision.special,
     Precision.exponentBits,Precision.unit,Precision.fractionBits] <;> omega
 
-theorem one_eq (p : Precision) : (words.one p).toNat = p.integerCut 1 := by
+private theorem key_lt (raw : Raw p) (fit : n < 2^63) :
+    words.key p raw.toNat.toUInt64 < cutoff p n peer ↔ Arithmetic.Ambient.magnitude p (unpack p raw) < n := by
+  rw [← magnitude_word]
+  cases p with
+  | binary32 =>
+    change words.mag .binary32 raw.toNat.toUInt64 < n.toUInt64 ↔ _
+    simp [UInt64.lt_iff_toNat_lt,Nat.mod_eq_of_lt (show n < 2^64 by omega)]
+  | binary64 =>
+    change (raw.toNat.toUInt64 <<< 1) < cutoff .binary64 n peer ↔ _
+    rw [mag_eq,masked,UInt64.lt_iff_toNat_lt,UInt64.toNat_shiftLeft,Nat.shiftLeft_eq]
+    simp only [cutoff,beq_iff_eq]
+    split <;> simp [show signWeight .binary64 = 2^63 from rfl] <;> omega
+
+private theorem tiny (raw : Raw p) :
+    words.key p raw.toNat.toUInt64 < words.one p ↔ Arithmetic.Ambient.magnitude p (unpack p raw) < p.integerCut 1 := by
   have one : Nat.log2 1 = 0 := Nat.log2_two_pow (n:=0)
-  simp [Precision.integerCut,Precision.integerStep,one]
-  cases p <;> decide
+  have eq : p.integerLimit 0 = p.integerCut 1 := by
+    simp [Precision.integerCut,Precision.integerStep,one]
+  rw [←eq]
+  exact key_lt raw (n := p.integerLimit 0) (peer := p.integerLimit 0) (by cases p <;> decide)
 
 theorem read_guard (raw : Raw p) (fits : rangeFits r) :
     words.refuses p raw.toNat.toUInt64 r = false ↔ accepts p (unpack p raw) r := by
@@ -163,12 +179,13 @@ theorem read_guard (raw : Raw p) (fits : rangeFits r) :
     simp only [accepts, Bool.or_eq_false_iff,decide_eq_false_iff_not, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le,wire]
     simp [Nat.mod_eq_of_lt fits.1,Nat.mod_eq_of_lt fits.2]
   | signed pos neg =>
-    change pos < 2^64 ∧ neg < 2^64 at fits
-    let m := words.mag p raw.toNat.toUInt64
-    change (!decide (m < words.one p) && decide ((if decide (raw.toNat.toUInt64 < sign p) then pos.toUInt64 else neg.toUInt64) ≤ m)) = false ↔ _
-    simp only [accepts,Bool.and_eq_false_iff,decide_eq_false_iff_not,decide_eq_true_eq,field]
+    change pos < 2^63 ∧ neg < 2^63 at fits
+    let key := words.key p raw.toNat.toUInt64
+    change (!decide (key < words.one p) && decide
+      ((if decide (raw.toNat.toUInt64 < sign p) then cutoff p pos neg else cutoff p neg pos) ≤ key)) = false ↔ _
+    simp only [accepts,Bool.and_eq_false_iff,decide_eq_false_iff_not,decide_eq_true_eq,field,UInt64.not_le]
     cases s : (unpack p raw).negative <;>
-      simp [UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt,one_eq,m,magnitude_word,s,Nat.mod_eq_of_lt fits.1,Nat.mod_eq_of_lt fits.2]
+      simp [key,s,tiny raw,key_lt raw fits.1,key_lt raw fits.2]
 
 private theorem shr (x y : UInt64) : x >>> (y%64) = x >>> y := by
   apply UInt64.toNat_inj.mp
@@ -190,7 +207,7 @@ private theorem signed_value (raw : Raw p) (n : UInt64) :
     words.signed p raw.toNat.toUInt64 n = if (unpack p raw).negative then 0 - n else n := by
   simp only [Words.signed,words,id,IR.Bin.eval,shr,sign_bit]
   split
-  · rw [show (0:UInt64)-1 = -1 from rfl,UInt64.xor_neg_one,← UInt64.neg_eq_not_add]
+  · rw [show (0:UInt64)-1 = -1 from rfl,UInt64.xor_neg_one,UInt64.sub_neg,← UInt64.neg_eq_not_add]
     rfl
   · simp
 
@@ -228,12 +245,12 @@ theorem value_exact (valid : Representable d) (raw : Raw p)
   let x := raw.toNat.toUInt64
   let m := words.mag p x
   let n := words.absolute p m
-  have small : m < words.one p ↔ portion p v = 0 := by
-    simp only [m,x,UInt64.lt_iff_toNat_lt,one_eq,magnitude_word,Arithmetic.Ambient.magnitude_cut (unpack_valid ..)]
+  have small : words.key p x < words.one p ↔ portion p v = 0 := by
+    simp only [x,tiny,Arithmetic.Ambient.magnitude_cut (unpack_valid ..)]
     exact Nat.lt_one_iff
   let full := if 0 ≤ d.lo then n else if d.hi ≤ 0 then 0 - n else words.signed p x n
   have shape : words.value p x d =
-      (if d.lo ≤ 0 ∧ 0 ≤ d.hi then (if decide (m < words.one p) then 0 else full) else full) := by
+      (if d.lo ≤ 0 ∧ 0 ≤ d.hi then (if decide (words.key p x < words.one p) then 0 else full) else full) := by
     change (if d.lo ≤ 0 ∧ 0 ≤ d.hi then (if words.below p x (range p d) then 0 else full) else full) = _
     split
     · simp only [range,if_neg (by omega : ¬0 < d.lo),if_neg (by omega : ¬d.hi < 0)]

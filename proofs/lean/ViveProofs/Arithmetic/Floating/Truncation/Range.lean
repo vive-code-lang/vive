@@ -83,7 +83,8 @@ theorem accepted_iff (valid : Representable d) (well : Valid p v) :
   cases h : v.negative <;> simp only [h,Bool.false_eq_true,↓reduceIte] at * <;> omega
 
 def rangeFits : Range → Prop
-  | .span a b | .signed a b => a < 2^64 ∧ b < 2^64
+  | .span a b => a < 2^64 ∧ b < 2^64
+  | .signed a b => a < 2^63 ∧ b < 2^63
 
 theorem range_fits (valid : Representable d) : rangeFits (range p d) := by
   have lo (s : Bool) : p.integerCut (startLimit d s) < signWeight p :=

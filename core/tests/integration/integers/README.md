@@ -184,6 +184,11 @@ negative values. On refusal the destination keeps its previous value.
 
 [Floating inputs](../ieee_bits/float_int_issuer.vive) use the same opcode.
 For example, −0.75 converts to 0 if the destination admits zero.
+The [guard](../../../Vive/Core/Truncation.lean) works on IEEE encodings.
+For binary64 and an interval containing zero, a left shift drops the sign
+bit and doubles the unsigned encoding of the magnitude. The
+[proof](../../../../proofs/lean/ViveProofs/Arithmetic/Floating/Truncation.lean)
+relates the comparisons and the truncated result to the original value.
 
 C lowering and the host compiler sit outside the scheduler theorem. See the [Core arithmetic contract](../../../spec/SPEC.md#physical-values-and-arithmetic).
 

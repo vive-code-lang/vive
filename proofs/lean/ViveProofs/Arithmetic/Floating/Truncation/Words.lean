@@ -16,16 +16,21 @@ structure Interprets (s : Words A B) (w : A → UInt64 → Prop) (t : B → Bool
   andNot : t x a → t y b → t (s.andNot x y) (!b && a)
   select : t k j → w x a → w y b → w (s.select k x y) (if j then a else b)
 
+private theorem Interprets.key (h : Interprets s w t) (input : w x a) :
+    w (s.key p x) (words.key p a) := by
+  unfold Words.key Words.mag
+  split <;> exact h.bin _ input (h.lit _)
+
 theorem Interprets.below (h : Interprets s w t) (input : w x a) :
     t (s.below p x r) (words.below p a r) := by
-  cases r <;> unfold Words.below Words.mag Words.one
-  all_goals repeat first | exact input | apply h.lit | apply h.cmp | apply h.bin
+  cases r <;> unfold Words.below Words.one
+  all_goals repeat first | exact input | exact h.key input | apply h.lit | apply h.cmp | apply h.bin
 
 theorem Interprets.held (h : Interprets s w t) (input : w x a) (held : t low flag) :
     t (s.outside p x low r) (words.outside p a flag r) ∧ w (s.result p x low d) (words.result p a flag d) := by
   constructor
-  · cases r <;> unfold Words.outside Words.mag
-    all_goals repeat first | exact held | exact input | apply h.lit | apply h.bin | apply h.cmp | apply h.either | apply h.andNot | apply h.select
+  · cases r <;> unfold Words.outside
+    all_goals repeat first | exact held | exact input | exact h.key input | apply h.lit | apply h.bin | apply h.cmp | apply h.either | apply h.andNot | apply h.select
   · have mag : w (s.mag p x) (words.mag p a) := h.bin _ input (h.lit _)
     have n : w (s.absolute p (s.mag p x)) (words.absolute p (words.mag p a)) := by
       unfold Words.absolute
