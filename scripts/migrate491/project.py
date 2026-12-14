@@ -85,16 +85,13 @@ def providers(catalogs, packages, draft, modules):
                     # Prefer the definition to any re-export when both are selected.
                     if origin == path or origin not in result[name]:
                         result[name][origin] = module, package
-        if root == draft / "core/std":
-            # A draft caller could reach an indirectly loaded file without
-            # a public edge. Select its defining module in that case.
-            for path, names in exports.items():
+        # An indirectly loaded file contributes public types and catalogs as well as workers.
+        for path, names in exports.items():
+            if root == draft / "core/std":
                 module = _standard_module(Path(path).relative_to(root))
-                for name in names:
-                    result[name].setdefault(path, (module, package))
-        else:
-            for path, name in catalog["members"]:
+            else:
                 module = (key.split("@")[0] + "." + modules.get(Path(path), "")).rstrip(".")
+            for name in names:
                 result[name].setdefault(path, (module, package))
     return result
 
@@ -154,7 +151,8 @@ def import_dependencies(src, manifests):
         if not origin:
             if name in local:
                 continue
-            if len(choices) != 1:
+            # An opaque variant and its same-named codes can share one import.
+            if len({(m, renamed(src, p, target)) for p, (m, _) in choices.items()}) != 1:
                 src.review(0, f"select the package providing {name}")
                 continue
             origin = next(iter(choices))

@@ -146,6 +146,14 @@ The [client](../tests/migration/selected_catalogs.vive491) keeps each caller’s
 row order and offsets. To support another name, add it to the generated
 catalog and its matching list.
 
+A package can expose the opaque type `PortA` from one file and
+public codes named `PortA` from another. Migration lists a sibling
+such as `catalog_rows_exports.vive` in `sources`. This sibling
+exports a type alias for the original variant and keeps its
+constructors private. A dependent package can receive a `PortA`
+from one worker, borrow it in another and use `PortA::Ready` for the
+public code.
+
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `Tags.val`. A local byte view

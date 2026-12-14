@@ -217,6 +217,23 @@ def selected_package(work, draft, vive, library="selections", client="selected_i
     assert run(vive, "run", app, "--entry", "main")["result"] == OUTCOMES[client]
 
 
+def catalog_package(work, draft, vive):
+    ports, client = work / "ports", work / "client"
+    ports.mkdir(parents=True)
+    client.mkdir()
+    (ports / "vive.toml").write_text('[package]\nname = "ports"\nversion = "1"\n')
+    (ports / "lib.vive").write_text("import types.vive\nimport codes.vive\n")
+    (ports / "types.vive").write_text("private variant PortA = Ready | Idle\n"
+                                       "pub fn open():PortA\n  let port:PortA = Ready()\n  return move port\n")
+    (ports / "codes.vive").write_text("codes PortA = Ready=3 Idle\n")
+    (client / "vive.toml").write_text('[package]\nname = "client"\nversion = "1"\n'
+                                      '[dependencies]\nports = { path = "../ports" }\n')
+    (client / "lib.vive").write_text("pub fn read(p:&PortA):word => PortA::Ready\n"
+                                    "pub fn main():word\n  using port := open()?\n  return read(&port)?\n")
+    assert main(["--write", str(client)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", client, "--entry", "main")["result"] == 3
+
+
 def archived(source, directory, files):
     directory.mkdir()
     for name in files:
@@ -861,15 +878,16 @@ def imported_worker(work, draft, vive):
         assert main(["--write", str(app)], draft=draft, vive=vive) == 0
         assert run(vive, "run", app, "--entry", "main")["result"] == 2
 
-    # A named module and its second caller select different private defaults.
-    module = work / "worker_module"
-    module.mkdir()
-    (module / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
-                                      '[[module]]\nname = "reader"\ncore = ["family_captures.vive"]\n')
-    for name in ("catalog", "fallback", "family_captures"):
-        shutil.copyfile(HERE / f"{name}.vive491", module / f"{name}.vive")
-    assert main(["--write", str(module)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", module, "--entry", "reader.main")["result"] == OUTCOMES["family_captures"]
+    # The second caller passes a fragment back to the first caller.
+    for entry, selection in (("reader.main", '[[module]]\nname = "reader"\ncore = ["family_captures.vive"]\n'),
+                             ("main", 'sources = ["family_captures.vive"]\n')):
+        module = work / ("worker_" + entry)
+        module.mkdir()
+        (module / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n' + selection)
+        for name in ("catalog", "fallback", "family_captures"):
+            shutil.copyfile(HERE / f"{name}.vive491", module / f"{name}.vive")
+        assert main(["--write", str(module)], draft=draft, vive=vive) == 0
+        assert run(vive, "run", module, "--entry", entry)["result"] == OUTCOMES["family_captures"]
 
     # In a flat package the peer uses the provider's private member. Its
     # import must leave the public Order in the sibling root unambiguous.
@@ -947,6 +965,7 @@ def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
         selected_package(Path(tmp), draft, vive)
+        catalog_package(Path(tmp) / "mixed_ports", draft, vive)
         selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")
         projected_task(Path(tmp), draft, vive)
         value_results(Path(tmp), draft, vive)

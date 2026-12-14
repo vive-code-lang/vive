@@ -528,8 +528,9 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture):
     # Only the caller's independent uses need an import.
     for caller, names in inherited.items():
         names.difference_update(needed[caller], (t.text.strip("`") for t in caller.tokens))
-        for _, (_, value) in caller.trace("syntax_read"):
-            names.difference_update(syntax_names(value))
+        for _, ((path, _), value) in caller.trace("syntax_read"):
+            if Path(caller.locate(path)) == caller.path:
+                names.difference_update(syntax_names(value))
         caller.bindings["used"] = [n for n in caller.bindings["used"] if n not in names]
     return selections
 

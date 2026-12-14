@@ -4,6 +4,9 @@ from pathlib import Path
 import re
 import tomllib
 
+from .edits import Source, fresh
+from .products import declarations
+
 
 def _files(value):
     if isinstance(value, str):
@@ -32,9 +35,9 @@ def _field(section, key, value):
     raise ValueError(f"cannot locate the complete {key} value")
 
 
-def _combine(section, table, keys, extra=()):
+def _combine(section, table, keys, sources=None):
     names = [k for k in keys if k in table]
-    if not names or names == ["sources"] and not extra:
+    if not names or names == ["sources"] and sources is None:
         return
     fields = [_field(section, n, table[n]) for n in names]
     values = [table.pop(n) for n in names]
@@ -42,8 +45,8 @@ def _combine(section, table, keys, extra=()):
     if names[0] != "sources":
         yield (*key, "sources")
     table["sources"] = values[0]
-    if len(values) > 1 or extra:
-        files = list(dict.fromkeys(f for v in [*values, extra] for f in _files(v)))
+    if len(values) > 1 or sources is not None:
+        files = sources if sources is not None else list(dict.fromkeys(f for v in values for f in _files(v)))
         if files != _files(values[0]):
             table["sources"] = files
             yield (*value, json.dumps(files, ensure_ascii=False))
@@ -112,10 +115,48 @@ def public_siblings(manifest, roots, units, files):
         return (body["declaresLayout"]
                 or any(owner == file for owner, _ in body["publishedInputs"].values())
                 or any(s["public"] and s["scope"] == "local" for s in src.signatures)
-                or any(name in own and isinstance(site, str) and site.rpartition(":")[0] == file
+                or any(name in own and (site.rpartition(":")[0] if isinstance(site, str) else site[0]) == file
                        for name, site in body["syntax"].items()))
 
     return sorted(path.relative_to(manifest.parent).as_posix() for path in implicit if exposed(files[path]))
+
+
+def _catalog_roots(manifest, paths, files):
+    """Export an opaque type without assigning its private members the package's code name."""
+    from .imports import _visible
+
+    codes, variants = set(), {}
+    for i, file in enumerate(paths):
+        src = files[(manifest.parent / file).resolve()]
+        names = set()
+        for row, k, _ in declarations(src):
+            kind = row[k].text
+            if kind == "codes":
+                codes.add(row[k+1].text)
+            if kind == "variant" and row[0].text == "private":
+                names.add(row[k+1].text)
+        if names:
+            variants[i] = src, names
+
+    for i, (src, names) in variants.items():
+        shared = names & codes
+        if not shared:
+            continue
+        occupied = {p.stem for p in src.path.parent.glob("*.vive")} | {p.stem for p in files}
+        target = src.path.with_name(fresh(occupied, src.path.stem + "_exports") + ".vive")
+        body = src.bindings
+        exported = _visible(str(src.path), dict(body["exports"]), dict(body["reexports"])).keys()
+        alias = fresh(exported | codes, "origin")
+        filename = json.dumps(src.path.name, ensure_ascii=False)
+        line = f"import {filename} as {alias}"
+        if others := sorted(exported - shared):
+            line = f"pub {line} ({', '.join(others)})"
+        rows = [line, *(f"pub type {n} = {alias}.{n}" for n in sorted(shared))]
+        src.dependency_names.update((n, src.private_prefix + n) for n in shared)
+        files[target] = source = Source(target, "")
+        source.replace(0, 0, "\n".join(rows) + "\n")
+        paths[i] = target.relative_to(manifest.parent).as_posix()
+    return paths
 
 
 def manifest(src, additions=(), files=None, dependencies=(), relocated=()):
@@ -138,9 +179,12 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=()):
             default = [] if templates or data.get("module") else ["lib.vive"]
             roots = _files(table.get("sources", default)) + templates
             extra = public_siblings(src.path, roots, data.get("module", []), files) if files else []
-            if extra and "sources" not in table and "templates" not in table:
-                src.replace(base + 1, base + 1, "sources = " + json.dumps(roots + extra) + newline)
-            changes = _combine(section, table, ["sources", "templates"], extra)
+            paths = list(dict.fromkeys(roots + extra))
+            if files:
+                paths = _catalog_roots(src.path, paths, files)
+            if paths != roots and "sources" not in table and "templates" not in table:
+                src.replace(base + 1, base + 1, "sources = " + json.dumps(paths) + newline)
+            changes = _combine(section, table, ["sources", "templates"], paths if paths != roots else None)
         elif name == "[[module]]":
             table = next(units, None)
             if table is None:
