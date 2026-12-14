@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Output
-import Vive.Surface.Frame.Family.Lookup
+import Vive.Surface.Frame.Family.Columns
 import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
 import Vive.Source.Headers.Nominal
@@ -19,10 +19,26 @@ structure Prefix where
 
 def Prefix.codes (p : Prefix) := p.groups
 
+private def siblings (rows : Array ExpandedRow) : Std.HashMap String (String × Nat) :=
+  rows.foldl (init := {}) fun acc row => Id.run do
+    let some i := row.origin.instance? | return acc
+    let some file := row.origin.file | return acc
+    let text := row.text.toSubstring
+    unless Source.codesHead text || variantHead text do return acc
+    let (_,_,_ :: n :: _) := Source.recordModifiers (Source.nominalHeader (Source.catalogWords text)).2 | return acc
+    return acc.insert (Source.Targets.name n) (file,i)
+
+def bindCatalog (scope : FamilyColumns.Scope) (src : Array ExpandedRow)
+    (lines : Array String) (i : Nat) (d : Source.Declaration) := do
+  unless FamilyColumns.generated scope.codes (fun n => src[n-1]?.map ExpandedRow.origin) d do return d
+  let stop := FamilyBody.nextStart lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1)
+  FamilyColumns.bind scope d (src.extract i stop)
+
 def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
   let src := rows.extract p.stop rows.size
   let lines := src.map (·.text)
   let expanded := Expansion.pack src
+  let issued := Thunk.mk fun _ => siblings src
   let mut next := p
   for i in [:lines.size] do
     let row := lines[i]!
@@ -41,6 +57,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       continue
     unless Source.codesHead row.toSubstring do continue
     let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring)
+    let d ← (bindCatalog ⟨next.groups,(issued.get[·]?)⟩ src lines i d).mapError (expanded.locateError (some path))
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
@@ -74,14 +91,21 @@ def memberLine (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : 
     Source.Headers.memberRow ⟨row.origin.number,words,none,1⟩
   else ⟨row.origin.number,tupleParts (row::more),none,1⟩
 
+def cellSites (scope : InstanceScope) (sites : Array RowOrigin) (rows : List ExpandedRow) :=
+  if scope.source?.isSome then FamilyColumns.sources rows fun r col => (scope.locate r).origin.owner? col
+  else if sites.isEmpty then .source
+  else FamilyColumns.sources rows fun r col => sites[r.origin.number-1]?.bind (·.owner? (r.origin.column col))
+
 /-- Share a member's cells after substituting each physical operand.
     A literal table retains its tuple. Both use the first row's site. -/
-@[inline] def members (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : List ExpandedRow :=
+@[inline] def members (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow)
+    (scope : InstanceScope) (sites : Array RowOrigin) : List ExpandedRow :=
   if more.isEmpty && (!grouped || row.text.toSubstring.trimLeft.front != '(') then [row] else
     let line := memberLine grouped row more
     let entries := if grouped then CodeColumns.groupedRow line else [line]
+    let role := if grouped then cellSites scope sites (row::more) else .source
     entries.map fun child =>
-      {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number}}
+      {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number,role}}
 
 /-- Catalogs and declaration bodies share a selector. Parentheses continue
     a binding, guard or loop across physical rows. -/
@@ -180,7 +204,7 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let call := if cells.isSome then FamilyFragment.invokes bound else invokes
     let (body,rest) := tail.span (follows sites call margin)
     let more := body.map (bindMore margin (cells.getD env))
-    let entries := if call then bound::more else members grouped bound more
+    let entries := if call then bound::more else members grouped bound more scope codes.fragmentSites
     emit grouped codes path lines sites scope margin rest (entries.foldl (fun acc r => acc.push (scope.locate r)) out) none read
   | some (stop, .binding name value) =>
     emit grouped codes path lines sites (scope.insert name value) margin (tail.dropWhile (·.origin.number ≤ stop)) out none read
@@ -216,6 +240,10 @@ def fragmentScope (codes : Codes) (source : Expansion)
 /-- Resolve one contribution after substituting its enclosing loop. Project
     the fragment's own loops over its physical rows, reporting a malformed
     body at its authored site. Generated members identify their invocation. -/
+def contributed (grouped : Bool) (sites : Array RowOrigin) (line : Nat) (r : ExpandedRow) : ExpandedRow :=
+  let role := if !grouped || r.origin.role matches .columns _ then r.origin.role else cellSites {} sites [r]
+  {text:=r.text,origin:={number:=line,role}}
+
 def contribution (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
     (move : RowOrigin → RowOrigin) (row : ExpandedRow) (body : List ExpandedRow) : Except String (Array ExpandedRow) := do
   let invocation := (row :: body).map fun r => {r with origin := move r.origin}
@@ -226,7 +254,7 @@ def contribution (grouped : Bool) (path : String) (families : TemplateScope) (co
   let read := (headers path lines 0 lines.size).read
   let members_ ← (emit grouped (fragmentScope codes source) path lines (continuations rows) {} 2 rows #[] none read).mapError
     (source.locateError (some path))
-  return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
+  return members_.map (contributed grouped source.sites row.origin.number)
 
 /-- A shared name list can emit a row spelled `expand ...`. An
     invocation, including a bound command, comes from outside such a list. -/
@@ -265,7 +293,7 @@ def spliceRow (codes : Codes) (path : String) (row : ExpandedRow) : Except Strin
   match splicePieces codes false words with
   | .ok pieces =>
     if pieces == words then return row
-    return ⟨"  " ++ String.intercalate " " pieces,{number:=row.origin.number}⟩
+    return ⟨"  " ++ String.intercalate " " pieces,{number:=row.origin.number,role:=FamilyColumns.single row}⟩
   | .error msg => failAt path (Site.atPosition row.origin.number (indent row+1)) "S_SYNTAX" msg
 
 def locate (path : String) (move : RowOrigin → RowOrigin) :=
@@ -310,8 +338,11 @@ def published (raw : List String) (exported : Bool) :=
   let words := if raw.head? == some "table" then "static" :: raw.dropLast else raw
   if exported then "pub" :: words else words
 
-def bindColumns (bindings : Substitution.Bindings) (schema : ExpandedRow) :=
-  if bindings.isEmpty then schema else {schema with text := Substitution.text schema.text bindings}
+def bindColumns (scope : InstanceScope) (schema : ExpandedRow) :=
+  if scope.values.isEmpty then schema else
+  let fields := Substitution.scan schema.text scope.values 0 0 ⟨"",{number:=0}⟩
+  let role := scope.source?.elim .source fun (owner,_) => FamilyColumns.single (scope.record owner.file schema.text fields)
+  {schema with text := fields.text, origin.role := role}
 
 def expand (path : String) (lines : Array String) (pos : Nat)
     (previous : Array ExpandedRow) (p : Prefix) (families : TemplateScope)
@@ -329,7 +360,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let rows := bodyRows (lines.extract (pos+1) stop) (pos+2)
     let schema :: rest := collectColumns rows | failAt owner site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous
-    let columnRow := bindColumns scope.values schema
+    let columnRow := bindColumns scope schema
     let fields := layout.getD (Source.tokens columnRow.text)
     let attributes := fields.head? == some "columns"
     if attributes && !fields.tail.any (·.contains ':') then

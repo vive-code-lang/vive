@@ -94,6 +94,13 @@ Migration adds a template input that defaults to the original selector.
 The caller uses the record alias and a generated static table that
 preserves the code members and their assigned values.
 
+Draft 491 could use a caller’s catalog in an emitted numeric cell.
+Migration passes that catalog to the template. In the
+[palette example](../tests/migration/palette.vive491), `Palette` takes
+`Order` for its `rank:u8<Order>` column and `Ink` for `Ink::Red`.
+The `Shade` fragment also takes `Ink` when contributing a row to
+`static codes`. A literal catalog name now resolves where it was written.
+
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `Tags.val`. A local byte view

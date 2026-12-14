@@ -84,6 +84,8 @@ inductive RowRole where
   | head
   | operand
   | joined (args : ArgumentRows)
+  /-- Catalog operands keep their suppliers when projection rewrites a row. -/
+  | columns (owners : Thunk (Except String (Array (Option ModuleSite))))
   deriving Inhabited
 
 def RowRole.isHead (role : RowRole) := role matches .head

@@ -24,7 +24,7 @@ private theorem overlay (old : Books base) (more : Books added) : Books (base.in
     apply old.1 k g
     simpa [first,Library.group?,Library.includeDirect] using hit
 
-private theorem literal : Books (readCatalog f rows ns e) := by
+private theorem literal : Books (readCatalog f rows ns e scope) := by
   unfold readCatalog
   split
   · exact init

@@ -10,6 +10,7 @@ import Vive.Source.Rows.Tokens
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
 import Vive.Surface.Frame.CodeColumns
+import Vive.Surface.Frame.Family.Columns
 import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Arithmetic
 import Vive.Surface.Frame.Interface
@@ -110,6 +111,10 @@ def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String 
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
   let next := if d.exported then {s with codes,tables} else {s with privateCases := codes,privateTables := tables}
   return (next,#[← Frame.CodeColumns.header group d ctx.locate])
+
+def Context.catalog (ctx : Context) (s : Scope) (r : Row) (stop : Cursor) (d : Declaration) := do
+  let scope := {codes := ctx.imported, sibling? := (ctx.issued.codes[·]?) : Frame.FamilyColumns.Scope}
+  ctx.codes s (← Frame.FamilyColumns.read scope ctx.sites r stop d)
 
 /-- One declaration reader supplies the lexical name and physical header,
     whether the members follow the name or occupy indented rows. -/
@@ -355,7 +360,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     return (next,.group (Rows.endIndented slice.str r.after) ds)
   if codesHead slice then
     let (stop,d) := codeDeclaration slice.str r.after ⟨r.number,catalogWords slice,ctx.file,1⟩
-    let (next,ds) ← ctx.codes s {d with exported := RowHead.begins slice ["pub"], body := Frame.CodeColumns.annotate d.body}
+    let (next,ds) ← ctx.catalog s r stop {d with exported := RowHead.begins slice ["pub"], body := Frame.CodeColumns.annotate d.body}
     return (next,.group stop ds)
   if indentedHead slice then
     let stop := Rows.bodyEnd slice.str r.after (Rows.nesting slice 0)

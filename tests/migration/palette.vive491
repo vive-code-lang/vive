@@ -1,0 +1,8 @@
+private variant Order = B | A
+family Palette name
+  codes {name} columns rank:u8<Order> color:u8
+    First B Ink::Red
+fragment Shade tag
+  expand Mark tag
+fragment Mark tag
+  {tag} Ink::Red

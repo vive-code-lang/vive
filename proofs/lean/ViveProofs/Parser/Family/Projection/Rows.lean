@@ -99,10 +99,10 @@ def rowBindings (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r
 private theorem bound_eq (cells : Option Substitution.Bindings) (f : Substitution.Bindings → ExpandedRow) env :
     cells.elim (f env) f = f (cells.getD env) := by cases cells <;> rfl
 
-def payload (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) (body : List ExpandedRow) :=
+def payload (scope : InstanceScope) (codes : Codes) (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) (body : List ExpandedRow) :=
   let bound := boundRow margin env r
   let more := body.map (bindMore margin env)
-  if FamilyFragment.invokes bound then bound::more else members grouped bound more
+  if FamilyFragment.invokes bound then bound::more else members grouped bound more scope codes.fragmentSites
 
 private theorem invocation_eq (cells : Option Substitution.Bindings) (f : Substitution.Bindings → ExpandedRow) env :
     (if cells.isSome then FamilyFragment.invokes (cells.elim (f env) f) else FamilyFragment.invokes (f env)) =
@@ -122,7 +122,7 @@ mutual
         (cut : CoreSyntax.Cut (follows sites (FamilyFragment.invokes (boundRow margin (rowBindings grouped margin env.values r) r)) margin) tail body next_)
         (rest : Rows grouped codes path lines sites env none margin next_ out) :
         Rows grouped codes path lines sites env prev margin (r::tail)
-          (placed env (payload grouped margin (rowBindings grouped margin env.values r) r body) ++ out)
+          (placed env (payload env codes grouped margin (rowBindings grouped margin env.values r) r body) ++ out)
     | binding (align : indent r = margin) (read : Choice (lexicalScope codes env) path lines (r.origin.number-1) env.values prev (some (stop, .binding key_ value_)))
         (rest : Rows grouped codes path lines sites (env.insert key_ value_) none margin (tail.dropWhile (·.origin.number ≤ stop)) out) :
         Rows grouped codes path lines sites env prev margin (r::tail) out

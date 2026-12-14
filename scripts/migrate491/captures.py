@@ -348,6 +348,20 @@ def _syntax_sites(src, owner, files):
                 yield site, pos, caller, name, ()
 
 
+def _selectors(src, owner):
+    # A declaration selector runs before the file has expanded rows.
+    # Its caller may itself be a template forwarding another file's catalog.
+    for (line, column), name in src.trace("selector_reads"):
+        if template := owner.get(f"{src.path}:{line}"):
+            pending, seen = set(template.callers), set()
+            while pending:
+                call = pending.pop()
+                seen.add(call)
+                if parent := owner.get(call):
+                    pending.update(parent.callers - seen)
+                yield src.offset(line, column), (call.rsplit(":", 1)[0], name)
+
+
 def syntax_scope(src):
     return src.bindings["syntax"] | {r["alias"]: r["path"] for r in src.imports if r["alias"]}
 

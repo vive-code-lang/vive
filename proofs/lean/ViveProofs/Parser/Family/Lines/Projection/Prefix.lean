@@ -106,6 +106,47 @@ private theorem physical {lines : Array String} (input : Written lines.toList) (
   | none => exact (by decide : Single "")
   | some s => exact input s (Array.mem_toList_iff.mpr (Array.mem_of_getElem? e))
 
+private theorem resolved (input : Raw d.body)
+    (h : Vive.Surface.Frame.FamilyColumns.resolve d owner = .ok out) : Raw out.body := by
+  unfold Vive.Surface.Frame.FamilyColumns.resolve at h
+  obtain ⟨_,loop,eq⟩ := bind_ok h
+  cases eq
+  rw [←Array.forIn_toList,Array.toList_zipIdx] at loop
+  apply forIn_inv loop Raw (by simp [Raw])
+  rintro ⟨line,i⟩ mem _ _ inv step
+  obtain ⟨_,values,eq⟩ := bind_ok step
+  cases eq
+  intro row hit
+  simp only [Array.push_toList,List.mem_append,List.mem_singleton] at hit
+  rcases hit with hit | rfl
+  · exact inv _ hit
+  intro value found
+  obtain ⟨⟨raw,j⟩,at_,read⟩ := Vive.Core.Result.mapM_produced values found
+  have original := input line (List.fst_mem_of_mem_zipIdx mem) raw (List.fst_mem_of_mem_zipIdx at_)
+  simp only [pure_bind] at read
+  split at read
+  · cases read; exact original
+  split at read
+  · obtain ⟨n,_,eq⟩ := bind_ok read
+    cases eq; exact number n
+  · cases read; exact original
+
+theorem bound_rows (input : Raw d.body)
+    (h : Vive.Surface.Frame.FamilyColumns.bind scope d src = .ok out) : Raw out.body := by
+  unfold Vive.Surface.Frame.FamilyColumns.bind at h
+  obtain ⟨⟨_,_⟩,_,h⟩ := bind_ok h
+  obtain ⟨_,qual,h⟩ := bind_ok h
+  obtain ⟨_,_,read⟩ := bind_ok h
+  exact resolved (qualify_rows input qual) read
+
+private theorem projected_rows (input : Raw d.body)
+    (h : Vive.Surface.Frame.CodeProjection.bindCatalog scope src lines i d = .ok out) : Raw out.body := by
+  unfold Vive.Surface.Frame.CodeProjection.bindCatalog at h
+  simp only [pure_bind] at h
+  split at h
+  · exact bound_rows input h
+  · cases h; exact input
+
 theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
     (h : p.advance path previous = .ok out) : Books out.codes := by
   unfold Prefix.codes at old ⊢
@@ -131,6 +172,8 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   split at step <;> try {cases step; exact inv}
   have valid := capture (path:=path) (pos:=i) safe (catalogWords (physical safe i))
   generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.catalogWords lines[i]!.toSubstring) = d at step valid
+  obtain ⟨_,bound,step⟩ := bind_ok step
+  have valid := projected_rows valid (Vive.Core.Result.of_mapError bound)
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step

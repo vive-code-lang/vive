@@ -23,7 +23,7 @@ private theorem rendered (entry : Projection.Entry src group {text,origin:={numb
     raw.origin.file = none ∧ raw.origin.number = n ∧ (raw.origin.changes = [] ∨ Mapped text raw) := by
   let site : RowOrigin := {number:=n}
   have where_ := Diagnostics.Substitution.origin site text k env "  "
-  rcases Projection.spelling entry with rfl | ⟨_,_,rfl⟩
+  rcases Projection.spelling entry with rfl | ⟨_,_,_,rfl⟩
   · let segs := Diagnostics.Substitution.plan text k env "  "
     let out := instantiate site text k env "  "
     have mapping : Assembly.Mapping text site out segs := by
@@ -39,25 +39,28 @@ private theorem requested (plan : Projection.Expansion path lines pos prev fs bo
     (scope.source?.isSome = false → r.origin.file = none) ∧
       ∃ j, ∃ hj : j < lines.size, r.origin.number = j+1 ∧
         (r.origin.changes = [] ∨ pos < j ∧ Mapped lines[j] r) := by
-  have synthetic {i} (hi : i < lines.size) (at_ : r.origin = {number:=i+1}) :
+  have synthetic {i} (hi : i < lines.size) (at_ : ∃ role, r.origin = {number:=i+1,role}) :
       (scope.source?.isSome = false → r.origin.file = none) ∧
         ∃ j, ∃ hj : j < lines.size, r.origin.number = j+1 ∧
           (r.origin.changes = [] ∨ pos < j ∧ Mapped lines[j] r) := by
+    obtain ⟨_,at_⟩ := at_
     rw [at_]; exact ⟨fun _ => rfl,i,hi,rfl,.inl rfl⟩
   have ok : Projection.Binds (fun _ => True) index.codes path := by
     refine ⟨fun _ _ _ _ => True.intro, ?_⟩
     intro _ _ _ _ _ d _ _
     cases d <;> simp [Projection.Preserves]
   rcases Projection.row_origin plan ok True.intro mem with hd | ⟨_,_,s,sch,eq⟩ | ⟨i,hi,later,env,k,_,_,_,entry,mark,derived⟩
-  · exact synthetic live (Projection.intro_site hd)
+  · exact synthetic live ⟨_,Projection.intro_site hd⟩
   · obtain ⟨i,hi,site⟩ := sch.site
     apply synthetic hi
     rw [eq]
     unfold Vive.Surface.Frame.CodeProjection.bindColumns
-    split <;> exact site
+    split
+    · exact ⟨_,site⟩
+    · dsimp only; rw [site]; exact ⟨_,rfl⟩
   · obtain ⟨file,loc,edits⟩ := rendered entry
     rcases derived.site.symm with generated|rfl
-    · exact synthetic hi (by rw [generated,mark.number,loc])
+    · exact synthetic hi (by simpa only [mark.number,loc] using generated)
     refine ⟨fun h => by rw [mark.bare h,file],i,hi,mark.number.trans loc,?_⟩
     rcases edits with clear|mapped
     · exact .inl (mark.changes.trans clear)

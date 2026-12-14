@@ -100,6 +100,13 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Ins
 def Writer.relocate (w : Writer) (start : Nat) (o : RowOrigin) :=
   {o with number := start + o.number, file := some w.path, instance? := w.site}
 
+def Writer.projected (w : Writer) (body : FamilyBody) (env : InstanceScope) (i : Nat) (header r : ExpandedRow) :=
+  let origin := w.relocate (body.first+i) r.origin
+  let role := if r.origin.number == 1 && Source.codesHead r.text.toSubstring then
+    FamilyColumns.single (env.record w.path body.rows[i]! header)
+    else origin.role
+  {r with origin := {origin with role}}
+
 /-- Bind the header once. Keep each member selector in its original
     row scope and return every lookup and member at its authored site. -/
 def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) : Except String Buffer := do
@@ -108,7 +115,7 @@ def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i sto
   let scope := {env with source? := env.source?.map fun entry => (entry.1,lines)}
   let shift := w.relocate (body.first+i)
   let group ← CodeProjection.expand w.root lines 0 #[] {groups := w.codes} w.templates scope shift
-  return group.rows.map fun r => {r with origin:=shift r.origin}
+  return group.rows.map (w.projected body env i header)
 
 def Writer.assembly (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) :=
   FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env.values

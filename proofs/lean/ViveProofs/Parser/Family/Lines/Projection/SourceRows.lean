@@ -103,7 +103,15 @@ private theorem publicWords (row : Vive.Source.Rows.HeaderRow) :
   unfold Vive.Source.catalogWords
   exact fun _ mem => header_words row _ (List.mem_of_mem_drop mem)
 
-theorem codeHeaders_books : Books (codeHeaders file rows types expansion) := by
+private theorem read_rows (input : Raw d.body)
+    (h : Vive.Surface.Frame.FamilyColumns.read scope sites r stop d = .ok out) : Raw out.body := by
+  unfold Vive.Surface.Frame.FamilyColumns.read at h
+  simp only [pure_bind] at h
+  split at h
+  · exact bound_rows input h
+  · cases h; exact input
+
+theorem codeHeaders_books : Books (codeHeaders file rows types expansion scope) := by
   unfold codeHeaders
   dsimp only
   apply Array.foldl_induction (fun _ s => Books s) init
@@ -123,9 +131,11 @@ theorem codeHeaders_books : Books (codeHeaders file rows types expansion) := by
   generalize Vive.Source.Headers.codeDeclaration row.slice.str row.toRow.after site = pair at raw ⊢
   obtain ⟨_,d⟩ := pair
   split <;> try exact inv
+  rename_i read
+  split <;> try exact inv
   rename_i dec
   refine declared inv ?_ dec
   apply remapped
-  exact expandedMembers (annotated raw)
+  exact read_rows (expandedMembers (annotated raw)) read
 
 end ViveProofs.Parser.Family.Lines.Projection

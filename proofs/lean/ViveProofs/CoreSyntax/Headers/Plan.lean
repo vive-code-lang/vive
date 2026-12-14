@@ -90,7 +90,7 @@ theorem numeric_scope (ok : (ctx : Context).numeric s r = .ok (t,ds)) :
 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   ∃ d, CodeForm text r.after ⟨r.number,Vive.Source.catalogWords r.slice,ctx.file,1⟩ stop d ∧
-    ctx.codes s {d with
+    ctx.catalog s r stop {d with
       exported := Vive.Source.RowHead.begins r.slice ["pub"]
       body := Vive.Surface.Frame.CodeColumns.annotate d.body} = .ok (t,ds)
 

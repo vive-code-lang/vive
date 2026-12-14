@@ -175,7 +175,7 @@ theorem pieces {inside : Bool} (h : splicePieces codes inside xs = .ok ys) : Pie
 
 def Rewritten (codes : Codes) (before after_ : ExpandedRow) :=
   after_ = before ∨ ∃ words, Pieces codes false (Vive.Source.tokens before.text) words ∧
-    after_ = ⟨"  " ++ String.intercalate " " words,{number:=before.origin.number}⟩
+    after_ = ⟨"  " ++ String.intercalate " " words,{number:=before.origin.number,role:=Vive.Surface.Frame.FamilyColumns.single before}⟩
 
 theorem rewritten (h : spliceRow codes path row = .ok result) : Rewritten codes row result := by
   unfold spliceRow at h

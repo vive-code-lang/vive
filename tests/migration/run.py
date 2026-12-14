@@ -436,6 +436,27 @@ def record_fields(work, draft, vive):
         assert run(vive, "run", source, "--entry", "run", "--inputs", "7", "true")["result"] == 8
 
 
+def code_columns(work, draft, vive):
+    shutil.copyfile(HERE / "palette.vive491", work / "palette.vive")
+    src = work / "colors.vive"
+    src.write_text("""import palette.vive
+codes Order = A B
+codes Ink = Red=5
+instantiate Palette Colors
+static codes Marks columns color:u8
+  expand Shade Warm
+fn main():word => 100 * Colors::First.rank + 10 * Colors::First.color + Marks::Warm.color
+""")
+    # Draft native build emits a duplicate Colors_rank worker. Reference reads the caller's B=1.
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    assert run(old, "run", src, "--entry", "main")["value"] == 155
+    assert main(["--write", str(src)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", src, "--entry", "main")["result"] == 155
+    binary = work / "colors"
+    run(vive, "build", src, "-o", binary, "--entry", "main")
+    assert run(binary)["rows"][0]["word"] == 155
+
+
 def imported_frames(work, draft, vive):
     root = work / "frames"
     caller = root / "tests/integration/callable"
@@ -782,6 +803,7 @@ def check(draft, vive):
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)
         record_fields(Path(tmp), draft, vive)
+        code_columns(Path(tmp), draft, vive)
         imported_frames(Path(tmp), draft, vive)
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"

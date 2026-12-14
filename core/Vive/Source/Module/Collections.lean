@@ -9,7 +9,7 @@ namespace Vive.Source
 /-- Collect named rows before generating declarations. Only visible rows
     from declaration sections contribute to the catalog. -/
 def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (types : Surface.Frame.TypeNames)
-    (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
+    (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.FamilyColumns.Scope := {}) : Surface.Frame.Codes :=
   let qualify := fun n => types.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
     if staticTable r.slice && !tableProjection r.slice then
@@ -27,10 +27,11 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (types : Surface.F
       let .ok d := Headers.indentedProduct file text r.number none (indexOnly := true) | return state
       return state.includeVariant d.header qualify
     unless kind == "codes" do return state
-    let (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,words,file,1⟩
+    let (stop,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,words,file,1⟩
     let header : Line := ⟨r.number,["codes",name],file,1⟩
     let body := Surface.Frame.CodeColumns.annotate raw.body
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
+    let .ok d := Surface.Frame.FamilyColumns.read scope (expansion.elim #[] (·.sites)) r.toRow stop d | return state
     let d := expansion.elim d (locateDeclaration · d)
     let .ok (updated,_) := Surface.Frame.CodeColumns.declare state d types.bindings | return state
     return updated
@@ -48,9 +49,9 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
    providerRows? := fun id => index.get.namedRows? id}
 
 def readCatalog (file : String) (rows : LocalNames.Catalog) (ns : FileNames)
-    (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
+    (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.FamilyColumns.Scope := {}) : Surface.Frame.Codes :=
   if ns.own.codes.isEmpty && ns.own.tables.isEmpty then {} else
-  (codeHeaders file rows.public_ ns.types expansion).includeDirect (codeHeaders file rows.private_ ns.types expansion)
+  (codeHeaders file rows.public_ ns.types expansion scope).includeDirect (codeHeaders file rows.private_ ns.types expansion scope)
 
 /-- Keep the authored text and the imported rows that produced its
     expansion together. An expansion error is reported by the header reader. -/
@@ -134,7 +135,9 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
         else bound ← bound.bindData symbol updated
       let names := bound.names
       index := index.map fun scope => changes.foldl (init := scope) fun acc (file,e,declared) =>
-        let data := readCatalog file declared.catalog (names.getD file {}) e
+        let siblings := (issued.getD file {}).codes
+        let codes := bound.headerCatalog (.pure scope) file
+        let data := readCatalog file declared.catalog (names.getD file {}) e ⟨codes,(siblings[·]?)⟩
         {acc with direct := acc.direct.insertMany data.direct, staticTables := acc.staticTables.insertMany data.staticTables}
   let sources := files.texts.map fun (file,src) =>
     match prepared[file]? with

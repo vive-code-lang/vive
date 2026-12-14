@@ -132,7 +132,7 @@ private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment 
     unfold Single
     simp only [String.toList,output]
     exact ordinary src (by decide : Single "  ") valid
-  rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,sub,rfl⟩
+  rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,_,sub,rfl⟩
   · exact one _ k raw
   · obtain ⟨args,scope,sub⟩ := sub
     let hd := Parser.Family.Projection.boundRow k env {text,origin}

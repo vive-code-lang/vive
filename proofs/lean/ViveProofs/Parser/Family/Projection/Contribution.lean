@@ -29,7 +29,7 @@ def FragmentPiece (grouped : Bool) (path : String) (codes : Codes) (parent r : E
   r = parent ∨ ∃ src : Vive.Surface.Frame.Expansion, ∃ ys : List ExpandedRow,
     let rows := bodyRows (physical src.source) 1 src.sites
     Rows grouped (fragmentScope codes src) path (physical src.source) (continuations rows) {} none 2 rows ys ∧
-    ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
+    ∃ y ∈ ys, r = contributed grouped src.sites parent.origin.number y
 
 theorem piece (h : contribution grouped path fs codes move parent body = .ok rs) (mem : r ∈ rs.toList) :
     FragmentPiece grouped path codes parent r := by
@@ -109,10 +109,10 @@ theorem materialized (h : materialize grouped path fs codes lines sites move rs 
   exact ⟨item,source,before,frag,joined⟩
 
 theorem Piece.site (h : Piece grouped path codes parent r) :
-    r = parent ∨ r.origin = {number:=parent.origin.number} := by
+    r = parent ∨ ∃ role, r.origin = {number:=parent.origin.number,role} := by
   obtain ⟨before,frag,join⟩ := h
   rcases frag with rfl | ⟨_,_,_,_,_,rfl⟩ <;>
     rcases join with rfl | ⟨_,_,rfl⟩ <;>
-    first | exact Or.inl rfl | exact Or.inr rfl
+    first | exact Or.inl rfl | exact Or.inr ⟨_,rfl⟩
 
 end ViveProofs.Parser.Family.Projection

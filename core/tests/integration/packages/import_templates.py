@@ -538,6 +538,40 @@ pub fn size() -> row member total octets:word
     assert invoke(app, "run", "--entry", "size", cache="cold")["result"] == [3, 7, 4, 4]
 
 
+def generated_columns(work):
+    source = """codes Ink = Red=2 Blue=5
+codes Kind = Low=8 High=9
+fragment Pair(syntax Source)
+  (Red Blue) Ink::Red Source::Blue
+pub family Swatch Name Book
+  variant Kind = Low | High derive copy forget
+  pub codes Name columns left:u8<Ink>=.. right:u8<Book> first:u8=Ink::Red next:u8=Book::Red kind:u8<Kind>
+    (Red Blue) Blue High
+  pub static codes Pairs columns source:u8 arg:u8
+    expand Pair(Book)
+"""
+    lib = package(work, "palette", source)
+    app = package(work, "client", """import palette (Swatch)
+codes Ink = Red=10 Blue=11
+instantiate Swatch Shade Ink
+static for (name,l,r,a,b,k) in Shade
+  fn cost_{name}():word => l + r + a + b + k
+pub fn selected() -> size runtime staticValue pair:word
+  colors := Pairs::Red.source * 100 + Pairs::Blue.arg
+  return sizeof<u8[Shade::Blue.left]>(), Shade::Red.next, cost_Blue()?, colors
+""", lib.name)
+    assert invoke(app, "run", "--entry", "selected")["result"] == [5, 10, 29, 211]
+    definition = lib / "lib.vive"
+    definition.write_text(source.replace("first:u8", "first:f64"))
+    invoke(app, error="expected a decimal f64")
+    definition.write_text(source.split("\n", 1)[1])
+    invoke(app, error="unknown code 'Ink::Red'")
+    definition.write_text(source.replace("Red=2 Blue=5", "Red=3 Blue=7"))
+    assert invoke(app, "run", "--entry", "selected")["result"] == [7, 10, 32, 311]
+    pack_dependency(lib, app)
+    assert invoke(app, "run", "--entry", "selected", cache="cold")["result"] == [7, 10, 32, 311]
+
+
 def column_dimensions(work):
     source = """codes Shape columns cells:u8
   Pair 2
@@ -623,5 +657,5 @@ fn trim(i:word):word => spare(i)?
 if __name__ == "__main__":
     run(static_types)
     run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
-        grouped_imports, whole_signatures, family_signatures, generated_dimensions, column_dimensions,
+        grouped_imports, whole_signatures, family_signatures, generated_dimensions, generated_columns, column_dimensions,
         first_publication, table_dependencies)

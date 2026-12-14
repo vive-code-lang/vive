@@ -30,7 +30,8 @@ def Entry (source : ExpandedRow → Prop) (grouped : Bool) (row : ExpandedRow) (
     (x : ExpandedRow) :=
   let bound := boundRow margin env row
   x = bound ∨ ∃ more : List ExpandedRow, (∀ r ∈ more, source r) ∧ indent row = margin ∧
-    ¬Vive.Surface.Frame.FamilyFragment.invokes bound ∧ x ∈ members grouped bound (more.map (bindMore margin env))
+    ¬Vive.Surface.Frame.FamilyFragment.invokes bound ∧
+    ∃ scope sites, x ∈ members grouped bound (more.map (bindMore margin env)) scope sites
 
 theorem Entry.include_ (h : Entry src grouped row margin env x) (all_ : ∀ r, src r → dest r) :
     Entry dest grouped row margin env x := by
@@ -87,7 +88,7 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
         · exact ⟨r,.head _,_,m,cells,by omega,raw,.inl eq,mark⟩
         · obtain ⟨line,mem,rfl⟩ := List.mem_map.mp part
           exact ⟨line,fromBody _ mem,_,min m (indent line),cells,Nat.min_le_right ..,_,.inl rfl,mark⟩
-      next plain => exact ⟨r,.head _,_,m,cells,by omega,raw,.inr ⟨body,fromBody,aligned,plain,h⟩,mark⟩
+      next plain => exact ⟨r,.head _,_,m,cells,by omega,raw,.inr ⟨body,fromBody,aligned,plain,env,codes.fragmentSites,h⟩,mark⟩
     · exact (ih valid h).include_ (fun _ v => .tail _ (cut.source.symm ▸ List.mem_append_right _ v))
   · intro r m env prev stop key value tail out _ sel _ rest valid hit
     exact (rest (ok.extend _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ (List.dropWhile_subset _ m))
@@ -113,17 +114,17 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
 
 theorem spelling (hit : Entry src grouped row m env x) :
     let head := boundRow m env row
-    x = head ∨ ∃ cells : List String,
+    x = head ∨ ∃ (cells : List String) (role : Vive.Surface.Frame.RowRole),
       (∃ rows : List ExpandedRow, (∀ r ∈ rows, src r) ∧
         cells ⊆ (memberLine grouped head (rows.map (bindMore m env))).words) ∧
-      x = {text := "  " ++ String.intercalate " " cells, origin := {number:=head.origin.number}} := by
-  rcases hit with eq | ⟨args,more,_,_,made⟩
+      x = {text := "  " ++ String.intercalate " " cells, origin := {number:=head.origin.number,role}} := by
+  rcases hit with eq | ⟨args,more,_,_,scope,sites,made⟩
   · exact .inl eq
   unfold members at made
   split at made
   · exact .inl (List.mem_singleton.mp made)
   obtain ⟨child,mem,rfl⟩ := List.mem_map.mp made
-  refine .inr ⟨_,⟨args,more,?_⟩,rfl⟩
+  refine .inr ⟨_,_,⟨args,more,?_⟩,rfl⟩
   split at mem
   · exact (ViveProofs.CodeColumns.Members.origin mem).tokens
   · cases List.mem_singleton.mp mem; exact List.Subset.refl _
@@ -144,7 +145,7 @@ private theorem afterHeader (hit : r ∈ content lines pos stop) : pos+1 < r.ori
 theorem row_origin (plan : Expansion path lines pos previous fs books index stop ys scope move) (ok : Binds P index.codes path)
     (valid : P scope.values) (m : x ∈ ys) :
     intro path lines pos x ∨
-      (∃ n rest first, Schema (content lines pos n) first rest ∧ x = Vive.Surface.Frame.CodeProjection.bindColumns scope.values first) ∨
+      (∃ n rest first, Schema (content lines pos n) first rest ∧ x = Vive.Surface.Frame.CodeProjection.bindColumns scope first) ∨
       (∃ j, ∃ hj : j < lines.size, pos < j ∧ ∃ env margin, P env ∧
         ∃ raw placed_, Entry (Authored lines) ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table")
           {text:=lines[j],origin:={number:=j+1}} margin env raw ∧ Recorded scope.source?.isSome raw placed_ ∧ Piece ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path index.codes placed_ x) := by
@@ -152,7 +153,7 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
   rw [List.mem_append] at m
   rcases m with pre|data
   · exact .inl ⟨_,_,title,pre⟩
-  have parts : x = Vive.Surface.Frame.CodeProjection.bindColumns scope.values schema ∨ x ∈ entries.toList := by
+  have parts : x = Vive.Surface.Frame.CodeProjection.bindColumns scope schema ∨ x ∈ entries.toList := by
     unfold dataRows at data
     by_cases layout : (layoutAt lines pos).isSome
     · rw [if_pos layout] at data

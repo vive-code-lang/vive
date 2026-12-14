@@ -126,14 +126,14 @@ def Expansion (path : String) (lines : Array String) (pos : Nat)
     (scope : FamilyOutput.InstanceScope := {}) (move : RowOrigin → RowOrigin := id) :=
   ∃ stop schema rest expanded, ∃ entries intro_ : Array ExpandedRow,
     let layout := layoutAt lines pos
-    let attrs := attributes (bindColumns scope.values schema) layout
+    let attrs := attributes (bindColumns scope schema) layout
     let selected := candidates (content lines pos stop) (attrs && layout.isNone) rest
     Body.UntilStart lines closing (pos+1) stop ∧ stop ≤ lines.size ∧ after_ = stop ∧
-    Schema (content lines pos stop) schema rest ∧ (attrs → (fields (bindColumns scope.values schema) layout).tail.any (·.contains ':')) ∧
+    Schema (content lines pos stop) schema rest ∧ (attrs → (fields (bindColumns scope schema) layout).tail.any (·.contains ':')) ∧
     books.advance path previous = .ok index ∧ index.stop = previous.size ∧
     Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs index.codes lines (indent schema) (inputs selected) expanded scope move ∧
     (if lexical selected then Ordered expanded entries.toList else entries.toList = expanded) ∧
-    let data := dataRows layout attrs (bindColumns scope.values schema) entries
+    let data := dataRows layout attrs (bindColumns scope schema) entries
     Intro path ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) data intro_ ∧ out = intro_.toList ++ data.toList
 
 private theorem advanced {books : Prefix} (h : books.advance path previous = .ok index) :
@@ -166,7 +166,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs sco
   simp only [pure_bind] at h
   obtain ⟨bound,made,h⟩ := bind_ok h
   obtain ⟨raw,prepared,h⟩ := bind_ok h
-  let attrs := attributes (bindColumns scope.values schema) layout
+  let attrs := attributes (bindColumns scope schema) layout
   let selected := candidates (content lines pos stop) (attrs && layout.isNone) rest
   have inBounds (r : ExpandedRow) (h : r ∈ inputs selected) :
       r.origin.number-1 < lines.size := by
@@ -177,7 +177,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs sco
   have rows : bound.toList = ys := eq
   rw [← rows] at each
   let entries := if lexical selected then byName raw else raw
-  let data := dataRows layout attrs (bindColumns scope.values schema) entries
+  let data := dataRows layout attrs (bindColumns scope schema) entries
   have done (i : Array ExpandedRow) (title : Intro path (rawHeader lines pos) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) data i) :
       Expansion path lines pos previous fs books index stop (i ++ data).toList scope move := by
     rw [header_eq] at title
@@ -222,7 +222,7 @@ theorem nested {w : Writer} (ok : w.project body env i stop = .ok out) :
     let lines := sourceRows body i stop header.text
     let scope := {env with source? := env.source?.map fun entry => (entry.1,lines)}
     ∃ index last rows, Expansion w.root lines 0 #[] w.templates {groups:=w.codes} index last rows scope (w.relocate (body.first+i)) ∧
-      out.toList = rows.map fun r => {r with origin:=w.relocate (body.first+i) r.origin} := by
+      out.toList = rows.map (w.projected body env i header) := by
   unfold Writer.project at ok
   obtain ⟨header,read,ok⟩ := bind_ok ok
   obtain ⟨result,project_,ok⟩ := bind_ok ok
