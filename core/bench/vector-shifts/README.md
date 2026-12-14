@@ -4,6 +4,11 @@
 
 `vector_insert_reserved` walks forward from the insertion point. Each exchange installs the incoming item and carries the displaced resident to the next slot. A final `buffer.put` appends the last resident to the reserved space. Ordered removal uses `compact.open` at the requested index and `compact.next` to transfer the selected owner to the caller. `compact_finish` moves the unread suffix into the vacancy and closes the cursor. Swap removal exchanges the selected and final slots, then takes the final owner. The Lean array model proves conservation for the specified edits. The native traces exercise the library procedures. [Library source](../../std/owned_vector.vive) · [Compaction](../../std/compaction.vive) · [Array model](../../Vive/Core/IndexedBuffer.lean)
 
+In [the typed custody probe](shift.vive), `insert` retries with the
+same mandatory owner after refused growth. The [record workload](workload.vive)
+passes the removed record directly to insertion or push. A failed
+transfer disposes of both allocations in that temporary.
+
 Run these checks from `core/` with the built tools. The borrower in the refusal test keeps its loan through the insertion call.
 
 ```sh

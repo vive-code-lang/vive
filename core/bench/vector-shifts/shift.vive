@@ -1,121 +1,64 @@
-import std.owned_vector (Vector, vector_init, vector_insert, vector_insert_reserved, vector_pop, vector_push, vector_release_empty, vector_remove, vector_swap_remove)
+import std.vector_indexed (vector_remove, vector_swap_remove)
+import std.vector_storage (vector_init, vector_insert, vector_insert_reserved, vector_pop, vector_push, vector_release_empty)
 
 pub resource ShiftPending data:owner
+places: word
+places item:ShiftPending vec:buffer<ShiftPending>
+arithmetic wrapping
 
-proc make(id:word, item?:ShiftPending) ok id item err id
-  locals data:owner check:word
-  xor check id 90
-  owner.from data id check else refused
-  pack item data
-  return ok
-refused:
-  return err
-end
+fn make id -> item => ShiftPending(owner.from(id, id ^ 90)?)
 
-proc settle(item:ShiftPending, h:word) ok h err h
-  locals data:owner id:word check:word
+fn settle take item edit h
   unpack item data
-  owner.load id data 0 else free
-  owner.load check data 1 else free
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h check
-free:
-  drop data
-  return ok
-end
+  using data
+  on fail return
+  h = (h * 33 + data[0]) * 33 + data[1]
 
-proc drain(vec:Vector<ShiftPending>, h:word) ok h err h
-  locals item:ShiftPending
-next:
-  call vector_pop<ShiftPending> vec item else empty
-  call settle item h else next
-  jump next
-empty:
-  call vector_release_empty<ShiftPending> vec else next
-  return ok
-end
+fn drain take vec edit h
+  retry
+    while try invoke vector_pop(edit vec, item)
+      settle(move item, edit h)
+    invoke vector_release_empty(move vec) or retry
 
-pub proc shift(n:word, spare:word, op:word, index:word, result?:word) ok = result err =
-  locals vec:Vector<ShiftPending> item:ShiftPending i:word cap:word x:word h:word
-  add cap n spare
-  call vector_init<ShiftPending> vec cap else refused
-  set i 0
-  set h 0
-fill:
-  lt i n else edit
-  call make i item else clear
-  call vector_push<ShiftPending> vec item else held
-  add i i 1
-  jump fill
-edit:
-  eq op 2 -> remove stable
-stable:
-  eq op 3 -> swap insert
-remove:
-  call vector_remove<ShiftPending> vec index item -> removed retained
-swap:
-  call vector_swap_remove<ShiftPending> vec index item -> removed retained
-removed:
-  set h 1
-  call settle item h else finish
-  jump finish
-insert:
-  set x 99
-  call make x item else clear
-  eq op 1 -> raw api
-raw:
-  call vector_insert_reserved<ShiftPending> vec index item -> added rejected
-api:
-  call vector_insert<ShiftPending> vec index item -> added retry
-retry:
-  eq op 4 -> again rejected
-again:
-  call vector_insert<ShiftPending> vec index item -> restored rejected
-restored:
-  set h 2
-  jump finish
-added:
-  set h 1
-  jump finish
-rejected:
-  set h 0
-  call settle item h else finish
-  jump finish
-retained:
-  set h 0
-finish:
-  call drain vec h else refused
-  set result h
-  return ok
-held:
-  call settle item h else clear
-clear:
-  call drain vec h else refused
-refused:
-  return err
-end
+fn remove edit vec, op index -> item
+  if op == 2 return vector_remove(edit vec, index)?
+  return vector_swap_remove(edit vec, index)?
 
-# Inserting the copied index value preserves both the position and payload.
-# Follow the result through a stable removal at the same index.
-pub proc index_alias(x:word, result?:word) ok x result err x
-  locals vec:buffer<word> a:word i:word observed:word
-  buffer.init vec 3 else refused
-  set a 27
-  buffer.put vec a else bad
-  set a 51
-  buffer.put vec a else bad
-  set i x
-  call vector_insert_reserved<word> vec x i else bad
-  call vector_remove<word> vec x observed else bad
-  buffer.take vec a else bad
-  mul result observed 257
-  add result result a
-  drop vec
-  return ok
-bad:
-  drop vec
-refused:
-  return err
-end
+# Mode 4 retries with the same owner after a refused allocation.
+fn insert edit vec, op index -> h
+  item := make(99)?
+  if op == 1
+    if try vector_insert_reserved(edit vec, index, move item) return 1
+  else
+    if try vector_insert(edit vec, index, move item) return 1
+    if op == 4
+      if try vector_insert(edit vec, index, move item) return 2
+  h = 0
+  settle(move item, edit h)
+
+pub fn shift n spare op index -> result
+  h := 0
+  vec := vector_init<ShiftPending>(n + spare)?
+  on fail drain(move vec, edit h)
+  for i in ..n
+    item := make(i)?
+    on fail settle(move item, edit h)
+    vector_push(edit vec, move item)?
+  if op == 2 || op == 3
+    if try invoke remove(edit vec, op, index, item)
+      h = 1
+      settle(move item, edit h)
+  else
+    h = insert(edit vec, op, index)?
+  drain(move vec, edit h)
+  return h
+
+# The index and the inserted payload come from the same word.
+pub fn index_alias x -> result
+  using rows := vector_init<word>(3)?
+  vector_push(edit rows, 27)?
+  vector_push(edit rows, 51)?
+  i := x
+  vector_insert_reserved(edit rows, x, move i)?
+  observed := vector_remove(edit rows, x)?
+  return observed * 257 + vector_pop(edit rows)?

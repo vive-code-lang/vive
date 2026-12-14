@@ -1,188 +1,75 @@
-import std.owned_vector (vector_remove)
+import std.vector_indexed (vector_remove)
 
 pub record NestedOwner payload:owner id:word
 pub record Aggregate nested:NestedOwner dense:buffer<owner> sparse:slots<owner>
+places: word
+places item:Aggregate value:owner vec:buffer<Aggregate>
+arithmetic wrapping
 
-proc make_aggregate(id:word, item?:Aggregate) ok id item err id
-  locals nested:NestedOwner head:owner dense:buffer<owner> sparse:slots<owner> value:owner cap:word pos:word word:word check:word tag:word count:word slot:word
-  xor check id 90
-  owner.from head id check else refused
-  add cap id 1
-  buffer.init dense cap else head_only
-  set pos 0
-dense:
-  lt pos id else sparse
-  mul word id 100
-  add word word pos
-  xor check word 90
-  owner.from value word check else dense_only
-  buffer.put dense value else dense_value
-  add pos pos 1
-  jump dense
-sparse:
-  add cap id 2
-  slots.init sparse cap else dense_only
-  and count id 1
-  add count count 1
-  set pos 0
-sparse_fill:
-  lt pos count else ready
-  mul word id 1000
-  add word word pos
-  xor check word 90
-  owner.from value word check else sparse_only
-  add slot id pos
-  slots.put sparse slot value else sparse_value
-  add pos pos 1
-  jump sparse_fill
-ready:
-  set tag id
-  pack nested head tag
-  pack item nested dense sparse
-  return ok
-sparse_value:
-  drop value
-sparse_only:
-  drop sparse
-dense_only:
-  drop dense
-head_only:
-  drop head
-refused:
-  return err
-dense_value:
-  drop value
-  jump dense_only
-end
+fn payload id -> value => owner.from(id, id ^ 90)?
 
-proc fold_owner(value:owner, h:word) ok h err h
-  locals first:word second:word
-  owner.load first value 0 else invalid
-  owner.load second value 1 else invalid
-  mul h h 257
-  add h h first
-  mul h h 257
-  add h h second
-  drop value
-  return ok
-invalid:
-  drop value
-  return err
-end
+fn make_aggregate id -> item
+  using on fail head := payload(id)?
+  using on fail dense := buffer.init<owner>(id + 1)?
+  for pos in ..id
+    using on fail value := payload(id * 100 + pos)?
+    buffer.put(dense, value)?
+  using on fail sparse := slots.init<owner>(id + 2)?
+  for pos in ..(1 + (id & 1))
+    using on fail value := payload(id * 1000 + pos)?
+    slot := id + pos
+    slots.put(sparse, slot, value)?
+  return Aggregate(NestedOwner(move head, id), move dense, move sparse)
 
-proc fold_aggregate(item:Aggregate, h:word) ok h err h
-  locals nested:NestedOwner head:owner dense:buffer<owner> sparse:slots<owner> value:owner id:word len:word cap:word pos:word slot:word
+fn fold_owner take value edit h
+  using value
+  h = (h * 257 + value[0]) * 257 + value[1]
+
+# Inspect each descriptor before transferring its original payloads.
+fn fold_aggregate take item edit h
   unpack item nested dense sparse
   unpack nested head id
-  mul h h 257
-  add h h id
-  call fold_owner head h else dense_cleanup
-  buffer.len len dense
-  buffer.capacity cap dense
-  mul h h 257
-  add h h len
-  mul h h 257
-  add h h cap
-drain:
-  buffer.take dense value else sparse
-  call fold_owner value h else dense_cleanup
-  jump drain
-sparse:
-  drop dense
-  slots.len len sparse
-  slots.capacity cap sparse
-  mul h h 257
-  add h h len
-  mul h h 257
-  add h h cap
-  set pos 0
-sparse_drain:
-  lt pos len else done
-  add slot id pos
-  slots.take sparse slot value else sparse_cleanup
-  call fold_owner value h else sparse_cleanup
-  add pos pos 1
-  jump sparse_drain
-done:
-  drop sparse
-  return ok
-dense_cleanup:
-  drop dense
-sparse_cleanup:
-  drop sparse
-  return err
-end
+  using sparse
+  let value
+  using dense
+    h = h * 257 + id
+    fold_owner(move head, edit h)?
+    h = (h * 257 + dense.len) * 257 + dense.capacity
+    while try buffer.take(dense, value)
+      fold_owner(move value, edit h)?
+  h = (h * 257 + sparse.len) * 257 + sparse.capacity
+  for pos in ..sparse.len
+    slot := id + pos
+    slots.take(sparse, slot, value)?
+    fold_owner(move value, edit h)?
 
-pub proc aggregate(kind:word, index:word, other:word, result?:word) ok = result err =
-  locals vec:buffer<Aggregate> item:Aggregate id:word h:word
-  buffer.init vec 3 else failed
-  set id 1
-fill:
-  lt id 4 else ready
-  call make_aggregate id item else cleanup
-  buffer.put vec item else held
-  add id id 1
-  jump fill
-ready:
-  call make_aggregate id item else cleanup
-  eq kind 0 -> exchange swap
-exchange:
-  buffer.exchange vec index item -> accepted refused
-swap:
-  buffer.swap vec index other -> accepted refused
-accepted:
-  set h 1
-  jump observe
-refused:
-  set h 0
-observe:
-  call fold_aggregate item h else cleanup
-drain:
-  buffer.take vec item else done
-  call fold_aggregate item h else cleanup
-  jump drain
-done:
-  drop vec
-  set result h
-  return ok
-held:
-  drop item
-cleanup:
-  drop vec
-failed:
-  return err
-end
+fn fill() -> vec
+  using on fail vec = buffer.init(3)?
+  for id in 1..4
+    using on fail item := make_aggregate(id)?
+    buffer.put(vec, item)?
 
-pub proc nested_remove(kind:word, index:word, other:word, result?:word) ok = result err =
-  locals vec:buffer<Aggregate> item:Aggregate id:word h:word
-  buffer.init vec 3 else failed
-  set id 1
-fill:
-  lt id 4 else remove
-  call make_aggregate id item else cleanup
-  buffer.put vec item else held
-  add id id 1
-  jump fill
-remove:
-  call vector_remove<Aggregate> vec index item -> found absent
-found:
-  set h 1
-  call fold_aggregate item h else cleanup
-  jump drain
-absent:
-  set h 0
-drain:
-  buffer.take vec item else done
-  call fold_aggregate item h else cleanup
-  jump drain
-done:
-  drop vec
-  set result h
-  return ok
-held:
-  drop item
-cleanup:
-  drop vec
-failed:
-  return err
-end
+fn drain edit vec val h -> result
+  let item
+  while try buffer.take(vec, item)
+    fold_aggregate(move item, edit h)?
+  return h
+
+pub fn aggregate kind index other -> result
+  using vec := fill()?
+  item := make_aggregate(4)?
+  h := 0
+  if kind == 0
+    if try buffer.exchange(vec, index, item) then h = 1
+  else if try buffer.swap(vec, index, other)
+    h = 1
+  fold_aggregate(move item, edit h)?
+  return drain(edit vec, h)?
+
+pub fn nested_remove kind index other -> result
+  using vec := fill()?
+  h := 0
+  if try invoke vector_remove(edit vec, index, item)
+    h = 1
+    fold_aggregate(move item, edit h)?
+  return drain(edit vec, h)?
