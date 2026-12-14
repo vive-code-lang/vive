@@ -11,7 +11,7 @@ inductive References : List String → List String → Prop
   | empty : References [] []
   | line (scan : Template text.toList names) (tail : References xs ns) : References (text::xs) (names++ns)
 
-private theorem flat (src : List String) : src.flatMapM (fun s => operands? s.toList) = some names ↔ References src names := by
+private theorem flat (src : List String) : src.flatMapM operands? = some names ↔ References src names := by
   induction src generalizing names with
   | nil =>
     constructor
@@ -21,9 +21,9 @@ private theorem flat (src : List String) : src.flatMapM (fun s => operands? s.to
     simp [List.flatMapM_cons,Option.bind_eq_some,template_iff,ih]
     constructor
     · rintro ⟨_,a,_,b,e⟩
-      cases e; exact .line a (ih.mp b)
+      cases e; exact .line a b
     · intro h
-      cases h with | line a b => exact ⟨_,a,_,ih.mpr b,rfl⟩
+      cases h with | line a b => exact ⟨_,a,_,b,rfl⟩
 
 theorem references_iff : Variant.references? v = some names ↔ References v.instructions.toList names := flat _
 

@@ -4,43 +4,69 @@ import ViveProofs.CoreSyntax.Physical.Assembly.Template
 /-! Complete named operand recognition. Every reported name has a
     marker and a closing bracket in the original instruction. -/
 namespace ViveProofs.CoreSyntax.Physical.Assembly
-open Vive.Core.Assembly (operands? name?)
+open Vive.Core.Assembly (operands? scanOperands)
+open Text (Suffix)
 
 theorem Marker.short (h : Marker cs rest) : rest.length < cs.length := by cases h <;> simp <;> omega
 
-theorem template (src : List Char) (h : operands? src = some refs) : Template src refs := by
-  by_cases head : ∃ part, Marker src part
-  · obtain ⟨part,marker⟩ := head
-    rw [marker.scan] at h
-    obtain ⟨n,tail,_,rfl,valid,more,rfl⟩ := name_parts part h
-    exact .named marker valid (template tail more)
-  · by_cases escaped : ∃ cs, src = '%'::'%'::cs
-    · obtain ⟨cs,rfl⟩ := escaped
-      rw [operands?] at h
-      exact .escape (template cs h)
-    · cases src with
-      | nil => cases h; exact .empty
-      | cons c cs =>
-        have skip : Skip (c::cs) := ⟨fun t e => escaped ⟨t,e⟩,head⟩
-        rw [skip.scan] at h
-        exact .skip skip (template cs h)
-termination_by src.length
+private theorem split_name (h : ']' ∈ cs) : ∃ name rest, cs = name ++ ']' :: rest ∧ ']' ∉ name := by
+  induction cs with
+  | nil => cases h
+  | cons c cs ih =>
+    by_cases close : c = ']'
+    · exact ⟨[],cs,by simp [close],by simp⟩
+    · obtain ⟨a,b,rfl,plain⟩ := ih (by simpa [Ne.symm close] using h)
+      exact ⟨c::a,b,rfl,by simp [Ne.symm close,plain]⟩
+
+theorem template (h : Suffix s i cs) (read : scanOperands s ⟨i⟩ none names = some all) :
+    ∃ rest, Template cs rest ∧ all = names.reverse ++ rest := by
+  by_cases head : ∃ part, Marker cs part
+  · obtain ⟨part,mark⟩ := head
+    obtain ⟨_,input,start⟩ := mark.scan (names := names) h
+    rw [start] at read
+    have present : ']' ∈ part := by
+      apply Decidable.byContradiction
+      intro absent
+      rw [unclosed input absent] at read
+      cases read
+    obtain ⟨key,tail,rfl,plain⟩ := split_name present
+    obtain ⟨_,after,stop⟩ := read_name (names := names) input plain
+    rw [stop] at read
+    obtain ⟨_,next,eq⟩ := template after read
+    exact ⟨_,.named mark plain next,by simpa [List.append_assoc] using eq⟩
+  · by_cases pair : ∃ tail, cs = '%'::'%'::tail
+    · obtain ⟨tail,rfl⟩ := pair
+      rw [escaped h] at read
+      obtain ⟨_,next,eq⟩ := template h.next_tail.next_tail read
+      exact ⟨_,.escape next,eq⟩
+    · cases cs with
+      | nil =>
+        rw [scanOperands,dif_neg (by rw [h.empty];simp)] at read
+        exact ⟨[],.empty,by simpa using read.symm⟩
+      | cons c rest =>
+        have plain : Skip (c::rest) := ⟨fun t e => pair ⟨t,e⟩,head⟩
+        rw [plain.scan h] at read
+        obtain ⟨_,next,eq⟩ := template h.next_tail read
+        exact ⟨_,.skip plain next,eq⟩
+termination_by cs.length
 decreasing_by
-  · have short := marker.short
+  · have := mark.short
     simp_all only [List.length_append,List.length_cons]
     omega
   · subst_vars; simp; omega
   · subst_vars; simp
 
-theorem template_iff : operands? text = some names ↔ Template text names := ⟨template text,Template.read⟩
+theorem template_iff : operands? s = some names ↔ Template s.toList names := by
+  constructor
+  · intro h
+    obtain ⟨_,read,rfl⟩ := template (Suffix.start s) h
+    exact read
+  · intro h
+    exact h.read (names := []) (Suffix.start s)
 
-theorem unterminated (h : Marker cs rest) (missing : ']' ∉ rest) : operands? cs = none := by
-  rw [h.scan]
-  cases eq : name? rest [] with
-  | none => rfl
-  | some ns =>
-    obtain ⟨_,_,_,rfl,_⟩ := name_parts rest eq
-    exact (missing (by simp)).elim
+theorem unterminated (h : Marker s.toList rest) (missing : ']' ∉ rest) : operands? s = none := by
+  obtain ⟨_,input,start⟩ := h.scan (names := []) (Suffix.start s)
+  exact start.trans (unclosed input missing)
 
 def Written (name : String) (cs : List Char) :=
   ∃ before suffix rest, cs = before ++ suffix ∧ Marker suffix (name.toList ++ ']'::rest) ∧ ']' ∉ name.toList

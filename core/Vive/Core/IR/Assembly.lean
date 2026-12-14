@@ -90,6 +90,6 @@ def Variant.inputMode? (v : Variant) (name : String) :=
   (v.inputModes.find? (·.1 == name)).map Prod.snd
 
 def Variant.references? (v : Variant) : Option (List String) :=
-  v.instructions.toList.flatMapM (fun line => operands? line.toList)
+  v.instructions.toList.flatMapM operands?
 
 end Vive.Core.Assembly
