@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Text.Extract
 
 /-! Relate a byte cursor in the original string to the unconsumed
     sequence of Unicode scalars. Character boundaries are preserved when
@@ -114,20 +115,6 @@ theorem contains_iff (s : String) (ch : Char) : s.contains ch = true ↔ ch ∈ 
 theorem contains_false (s : String) (c : Char) : s.contains c = false ↔ c ∉ s.toList := by
   rw [←Bool.not_eq_true,contains_iff]
 
-private theorem extract_prefix (xs ys : List Char) (pos pad : Nat) (past : pad = 0 ∨ ys = []) :
-    String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs + pad⟩ = xs := by
-  induction xs generalizing pos with
-  | nil =>
-    rcases past with rfl | rfl
-    · cases ys <;> simp [String.extract.go₂]
-    · rfl
-  | cons a xs ih =>
-    have ne : pos ≠ pos + width (a :: xs) + pad := by
-      have h := width_pos (xs := a :: xs) (by simp)
-      omega
-    rw [List.cons_append, String.extract.go₂, if_neg (fun h => ne (String.Pos.mk.inj h)),
-      shift_pos, width_cons, ← Nat.add_assoc pos, ih]
-
 private theorem extract_after (before xs ys : List Char) (pos pad : Nat) (past : pad = 0 ∨ ys = []) :
     String.extract.go₁ (before ++ (xs ++ ys)) ⟨pos⟩ ⟨pos + width before⟩
       ⟨pos + width before + width xs + pad⟩ = xs := by
@@ -137,7 +124,7 @@ private theorem extract_after (before xs ys : List Char) (pos pad : Nat) (past :
     have e : String.extract.go₁ (xs ++ ys) ⟨pos⟩ ⟨pos⟩ ⟨pos + width xs + pad⟩ =
         String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs + pad⟩ := by
       cases xs ++ ys <;> simp [String.extract.go₁, String.extract.go₂]
-    exact e.trans (extract_prefix xs ys pos pad past)
+    exact e.trans (Vive.Text.extractPrefix xs ys pos pad past)
   | cons a as ih =>
     have ne : pos ≠ pos + width (a :: as) := by
       have h := width_pos (xs := a :: as) (by simp)
