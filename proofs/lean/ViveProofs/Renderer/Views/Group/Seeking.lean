@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Seeking.Passage
+import ViveProofs.Renderer.Views.Seeking.Rows
 import ViveProofs.Renderer.Views.Seeking.Capture
 import ViveProofs.Renderer.Views.Group.Lanes
 import Vive.Core.Native.ViewC.Seeking.Inputs
@@ -27,7 +27,7 @@ theorem seeking (ok : ViewC.Seeking.Ready f pc plan) :
   obtain ⟨i,got⟩ := presentWord typed cur ok.inputs.2.1 ok.shape.valid.1
   obtain ⟨limit,hi⟩ := stopWord typed cur ok.inputs.2.2.1
   obtain ⟨key,needle⟩ := stopWord typed cur ok.inputs.2.2.2
-  have h : Seeking.At ok.shape cs a i limit key := ⟨cur.storage.physical,got,hi,needle,view⟩
+  have h : Seeking.At ok.shape cs a i limit key := ⟨⟨cur.storage.physical,got,hi,view,by simp⟩,needle⟩
   have ready : Lanes.Readable a m.regions := by
     intro j ix
     have valid : j.toNat < v.length := enc.length ▸ (UInt64.lt_iff_toNat_lt.mp ix)
@@ -39,7 +39,7 @@ theorem seeking (ok : ViewC.Seeking.Ready f pc plan) :
   let initial := C.Views.Frame.mk plan.direct cs m.regions
   let mid := C.Views.Frame.mk plan.head (Seeking.written ok.shape cs x (i+1)) m.regions
   have once : Passage get host cost (.go w initial ls) (.go w mid ls) :=
-    Seeking.path h bound fit load accepted ok.shape.steps
+    Lanes.path h.toAt bound fit load (Seeking.chosen h accepted) ok.shape.steps
   have invoked : advance get w mid ls = resume := by
     unfold w mid
     simp only [C.Views.Program.advance,ok.head,openSeeking,next]
@@ -56,7 +56,7 @@ theorem seeking (ok : ViewC.Seeking.Ready f pc plan) :
     rw [Nat.add_comm]
     exact once.then_ last
   have trace : Passage get host cost (ordinary get w initial ls) resume := by
-    rw [←Seeking.opens ok.shape]
+    rw [←Lanes.opens ok.shape.steps]
     exact whole.rest
   rw [openSeeking,first]
   exact .deliver trace .same

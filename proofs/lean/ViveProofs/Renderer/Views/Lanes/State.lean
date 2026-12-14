@@ -59,19 +59,19 @@ theorem fixed (apart : Limit.apart f vars x) (one : idx = f.cursor ∨ idx = f.l
       have ne : idx ≠ k := by rcases one with rfl | rfl <;> omega
       simp [limit,read,slot,readWord,ne]
 
-variable {k : Shape w p}
+variable {k : Layout w p}
 
-abbrev temp (k : Shape w p) (s : Slots) (x : UInt8) := slot s k.pos.last x.toUInt64
-abbrev written (k : Shape w p) (s : Slots) (x : UInt8) (pos : UInt64) := slot (temp k s x) k.pos.cursor pos
+abbrev temp (k : Layout w p) (s : Slots) (x : UInt8) := slot s k.pos.last x.toUInt64
+abbrev written (k : Layout w p) (s : Slots) (x : UInt8) (pos : UInt64) := slot (temp k s x) k.pos.cursor pos
 
-structure At (k : Shape w p) (s : Slots) (data : Descriptor) (pos bound : UInt64) : Prop where
+structure At (k : Layout w p) (s : Slots) (data : Descriptor) (pos bound : UInt64) : Prop where
   extent : w.vars.length ≤ s.size
   start : readWord s k.pos.cursor = some pos
   stop : limit w.vars s p.range.limit = some bound
   region : readView s k.pos.source = some data
   total : ∀ dst, p.target = some dst → (readWord s k.acc).isSome
 
-theorem ready (k : Shape w p) (selected : p.target = some dst) :
+theorem ready (k : Layout w p) (selected : p.target = some dst) :
     word? w.vars dst = some k.acc ∧ k.acc ≠ k.pos.cursor ∧ k.acc ≠ k.pos.source ∧ k.acc ≠ k.pos.last ∧
       p.range.limit.away w.vars k.acc := by
   simpa [validTarget,selected] using k.ready

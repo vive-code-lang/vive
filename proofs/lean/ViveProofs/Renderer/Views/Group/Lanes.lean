@@ -35,10 +35,10 @@ theorem lanes (ok : ViewC.Lanes.Ready f pc loop_) :
   obtain ⟨a,v,view,_,enc,back⟩ := presentView typed cur ok.inputs.1
   obtain ⟨x,got⟩ := presentWord typed cur ok.inputs.2.1 ok.shape.valid.1
   obtain ⟨limit,hi⟩ := stopWord typed cur ok.inputs.2.2.1
-  have state : Lanes.At ok.shape cs a x limit := ⟨cur.storage.physical,got,hi,view,by
+  have state : Lanes.At ok.shape.toLayout cs a x limit := ⟨cur.storage.physical,got,hi,view,by
     intro dest target
     have occupied := ok.inputs.2.2.2 (by simp [target])
-    exact Option.isSome_iff_exists.mpr (presentWord typed cur occupied (Lanes.ready ok.shape target).1)⟩
+    exact Option.isSome_iff_exists.mpr (presentWord typed cur occupied (Lanes.ready ok.shape.toLayout target).1)⟩
   have ready : Lanes.Readable a m.regions := by
     intro j ix
     have valid : j.toNat < v.length := enc.length ▸ (UInt64.lt_iff_toNat_lt.mp ix)
@@ -53,7 +53,7 @@ theorem lanes (ok : ViewC.Lanes.Ready f pc loop_) :
     have done : Lanes.Tour (resolve unit.definitions) f.worker ls m.regions loop_ (len-1+1) cs out :=
       (show len = len-1+1 by omega) ▸ pass
     have trail := done.rest
-    rw [Lanes.opens ok.shape] at trail
+    rw [Lanes.opens ok.shape.steps] at trail
     exact .fused trail
 
 end ViveProofs.Renderer.Views.Group

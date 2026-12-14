@@ -10,14 +10,14 @@ open Vive C.Views C.Views.Lanes
 variable {w : Worker} {p : Plan} {s t : Slots} {i end_ len : UInt64} {a : Descriptor} {heap : Heap}
 
 open Paint (slot)
-variable {k : Shape w p} {dst : C.Scalar.Place}
-def accumulator (k : Shape w p) (s : Slots) := (readWord s k.acc).getD 0
+variable {k : Layout w p} {dst : C.Scalar.Place}
+def accumulator (k : Layout w p) (s : Slots) := (readWord s k.acc).getD 0
 
-def adjust (k : Shape w p) (s : Slots) (add : UInt64) :=
+def adjust (k : Layout w p) (s : Slots) (add : UInt64) :=
   if p.target.isSome then slot s k.acc (p.method.combine (accumulator k s) add) else s
 
-abbrev put (k : Shape w p) (s : Slots) (last : UInt8) (value_ : UInt64) := adjust k (temp k s last) value_
-abbrev publish (k : Shape w p) (s : Slots) (last : UInt8) (value_ pos : UInt64) := slot (put k s last value_) k.pos.cursor pos
+abbrev put (k : Layout w p) (s : Slots) (last : UInt8) (value_ : UInt64) := adjust k (temp k s last) value_
+abbrev publish (k : Layout w p) (s : Slots) (last : UInt8) (value_ pos : UInt64) := slot (put k s last value_) k.pos.cursor pos
 
 theorem away (safe : Limit.away vars d x) : limit vars (slot s d v) x = limit vars s x := by
   cases x with

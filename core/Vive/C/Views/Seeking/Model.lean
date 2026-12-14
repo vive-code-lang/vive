@@ -1,21 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Seeking.Syntax
 import Vive.C.Views.Search.Memchr
-import Vive.C.Views.Worker.Variables
+import Vive.C.Views.Lanes.Model
 
 /-! Search a visible span first, then publish the last byte and
     the advanced cursor once. For the library variant the span
     consists of bytes distinct from the full-width search word. -/
 namespace Vive.C.Views.Seeking
-open Scalar (Place Expr Tokens)
-open Lanes (Limit word number Window difference)
+open Lanes (word)
 
-def sensor (place : Place) (x : UInt8) : Scalar.Lookup := fun key =>
-  if key == .outer place then some (integerCell x.toUInt64) else none
+/-- The scalar lap has no reduction and returns to the search prelude. -/
+abbrev Plan.lap (p : Plan) : Lanes.Plan :=
+  ⟨⟨p.last,[],.add64,none⟩,⟨none,p.cursor,p.limit,p.view⟩,[],p.head⟩
 
 def Query.permit (q : Query) (key : UInt64) (x : UInt8) := match q with
   | .needle => some (x.toUInt64 != key)
-  | .while_ e => test (sensor (.name "byte") x) e
+  | .while_ e => test (Lanes.sensor (.name "byte") x) e
 
 def Query.scan (q : Query) (key : UInt64) (d : Descriptor) (m : Heap) (i : UInt64) : Nat → Option Nat
   | 0 => some 0
@@ -30,10 +30,6 @@ def Query.find (q : Query) (key : UInt64) (d : Descriptor) (m : Heap) (i : UInt6
 
 def space (idx bound : UInt64) (d : Descriptor) := min bound.toNat d.len.toNat - idx.toNat
 
-def Plan.commit (p : Plan) (vars : Vars) (s : Slots) (x : UInt8) (i : UInt64) : Option Slots := do
-  let slots ← putWord vars s p.last x.toUInt64
-  putWord vars slots p.cursor i
-
 def Plan.capture (p : Plan) (vars : Vars) (s : Slots) (m : Heap) : Option (Nat × Slots) := do
   let d ← getView vars s p.view
   let i ← value (lookup vars s) (word p.cursor)
@@ -44,6 +40,6 @@ def Plan.capture (p : Plan) (vars : Vars) (s : Slots) (m : Heap) : Option (Nat �
   | 0 => return (0,s)
   | n+1 =>
     let x ← d.load? m (i+n.toUInt64)
-    return (n+1,← p.commit vars s x (i+(n+1).toUInt64))
+    return (n+1,← p.lap.commit vars s (i+(n+1).toUInt64) x 0)
 
 end Vive.C.Views.Seeking

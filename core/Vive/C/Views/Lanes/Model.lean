@@ -7,6 +7,9 @@ import Vive.C.Views.Worker.Variables
     last value and advanced cursor. A partial group stays in the
     scalar loop. -/
 namespace Vive.C.Views.Lanes
+def sensor (place : Scalar.Place) (x : UInt8) : Scalar.Lookup := fun key =>
+  if key == .outer place then some (integerCell x.toUInt64) else none
+
 def field (x : UInt8) : Scalar.Lookup := fun obj =>
   if obj == .outer (.name "lv0") then some ⟨octet,some x.toNat,false⟩ else none
 

@@ -8,21 +8,22 @@ import ViveProofs.Renderer.Motion.Facts
 namespace ViveProofs.Renderer.Views.Lanes
 open Vive C.Views C.Views.Lanes
 variable {w : Worker} {p : Plan} {s t : Slots} {i end_ len : UInt64} {a : Descriptor} {heap : Heap}
-variable {k : Shape w p} {x : UInt8}
+variable {k : Layout w p} {x : UInt8}
 variable (h : At k s a i end_)
 
-private theorem accepted (hit : readWord s k.pos.last = some x.toUInt64) (pass : p.trial x = some true) (yes : takes p e dir) :
+theorem accepted {permit : UInt8 → Prop} (hit : readWord s k.pos.last = some x.toUInt64)
+    (yes : localTest p.last permit e dir) (pass : permit x) :
     C.Views.test (lookup w.vars s) e = some dir := by
-  have eq : e.eval (lookup w.vars s) = e.eval (C.Views.Lanes.ordinary p x) := by
+  have eq : e.eval (lookup w.vars s) = e.eval (sensor p.last x) := by
     apply Scoped.reads_value
     intro o mem
     rw [yes.1 _ mem,lookup_word k.valid.2.1 hit]
-    simp [C.Views.Lanes.ordinary]
+    simp [sensor]
   unfold C.Views.test
   rw [eq]
   exact yes.2 x (item x) pass
 
-def frame (k : Shape w p) (s : Slots) (idx : UInt64) (x : UInt8) : Phase → Slots
+def frame (k : Layout w p) (s : Slots) (idx : UInt64) (x : UInt8) : Phase → Slots
   | .enter | .read => s
   | .receiving => temp k s x
   | .loaded => put k s x x.toUInt64
@@ -52,8 +53,14 @@ private theorem adds (sel : p.target = some dst) (last : readWord s k.pos.last =
     integer ((eval_binary p.method.op av bv).trans (join _ _ _))
   simp [Block.eval,eq,adjust,sel,Paint.storeSlot here (Paint.bound total)]
 
-theorem move (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x) (ok : p.trial x = some true)
-    (act : C.Views.Lanes.Action p status b next lbl) :
+abbrev Chosen (k : Layout w p) (s : Slots) (i : UInt64) (x : UInt8) (select : Choice) :=
+  ∀ ph e dir, select ph e dir → C.Views.test (lookup w.vars (frame k s i x ph)) e = some dir
+
+theorem chosen (ok : p.trial x = some true) : Chosen k s i x (chooses p) :=
+  fun _ _ _ rule => accepted (present h rule.1) rule.2 ok
+
+theorem move (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x) (ok : Chosen k s i x select)
+    (act : C.Views.Lanes.Action p select status b next lbl) :
     b.eval w.vars (frame k s i x status) heap = some (.running ⟨lbl,frame k s i x next,heap⟩) := by
   cases act with
   | jump => rfl
@@ -64,8 +71,7 @@ theorem move (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x
   | sample rule =>
     rw [opened]
     exact load_byte rule h.descriptor h.index fit read (Paint.storeSlot k.valid.2.1 h.ix)
-  | take here rule => simp [Block.eval,accepted (present h here) ok rule]
-  | skip here rule => simp [Block.eval,accepted (present h here) ok rule]
+  | take rule | skip rule => simp [Block.eval,ok _ _ _ rule]
   | reduce hit => exact adds (h.keep x) hit (present h (ph:=.receiving) rfl)
   | check =>
     have pass := advanceTest (r:=p.range) (h.put x x.toUInt64).index span

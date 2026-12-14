@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Lanes.Storing
 import ViveProofs.Renderer.Views.Seeking.Library
 import ViveProofs.Renderer.Views.Seeking.State
 
@@ -14,12 +15,12 @@ include h
 
 private theorem empty (live : Lanes.Readable a heap) (done_ : p.query.scan key a heap i (space i end_ a) = some 0) :
     p.capture w.vars s heap = some (0,s) := by
-  simp [Plan.capture,h.descriptor,integer h.index,integer h.stopAt,integer h.argument,find_eq live,done_]
+  simp [Plan.capture,h.toAt.descriptor,integer h.toAt.index,integer h.toAt.stopAt,integer h.argument,find_eq live,done_]
 
 private theorem more (live : Lanes.Readable a heap) (done_ : p.query.scan key a heap i (space i end_ a) = some (n+1))
     (read : a.load? heap (i+n.toUInt64) = some x) :
     p.capture w.vars s heap = some (n+1,written k s x (i+(n+1).toUInt64)) := by
-  simp only [Plan.capture,h.descriptor,integer h.index,integer h.stopAt,integer h.argument,find_eq live,done_,bind,Option.bind,read,h.commit]
+  simp only [Plan.capture,h.toAt.descriptor,integer h.toAt.index,integer h.toAt.stopAt,integer h.argument,find_eq live,done_,bind,Option.bind,read,h.toAt.commit]
   rfl
 
 omit h in
@@ -50,7 +51,8 @@ theorem captured (live : Lanes.Readable a heap) :
       have first := more h live run_ find
       refine ⟨n+1,_,x,before_,inside_,read,accept,first,?_⟩
       have second := more next live tail_ (x:=y) (by rw [←address]; exact find)
-      rw [h.replaced,←address] at second
+      unfold written at second
+      rw [h.toAt.replaced,←address] at second
       exact second
 
 end ViveProofs.Renderer.Views.Seeking

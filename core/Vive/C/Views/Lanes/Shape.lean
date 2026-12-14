@@ -34,22 +34,22 @@ def validTarget (w : Worker) (p : Plan) (f : Fields) (acc : Nat) : Prop := match
 
 instance : Decidable (validTarget w p f i) := by unfold validTarget; split <;> infer_instance
 
-structure Shape (w : Worker) (p : Plan) where
+structure Layout (w : Worker) (p : Plan) where
   pos : Fields
   valid : pos.valid w p
   acc : Nat
   ready : validTarget w p pos acc
+
+structure Shape (w : Worker) (p : Plan) extends Layout w p where
   budget : ∀ b ∈ p.batches, p.method.fits b
   defined : p.defined
-  steps : Path w p p.fallback .enter (cost w p)
+  steps : Path w p (chooses p) p.fallback .enter (cost w p)
 
 def shape (w : Worker) (p : Plan) : Option (Shape w p) := do
   let r := Fields.mk (← view? w.vars p.range.source) (← word? w.vars p.range.cursor) (← word? w.vars p.last)
   let acc := (p.target.bind (word? w.vars)).getD 0
   if ok : r.valid w p ∧ validTarget w p r acc ∧ (∀ b ∈ p.batches, p.method.fits b) ∧ p.defined then
     let ⟨value,found⟩ ← (cycle w p).attach
-    have hit : cycle w p = some value := found
-    have count : cost w p = value.val := by rw [cost,hit]; rfl
-    return ⟨r,ok.1,acc,ok.2.1,ok.2.2.1,ok.2.2.2,count.symm ▸ value.property⟩
+    return ⟨⟨r,ok.1,acc,ok.2.1⟩,ok.2.2.1,ok.2.2.2,by rw [cost,found]; exact value.property⟩
   none
 end Vive.C.Views.Lanes

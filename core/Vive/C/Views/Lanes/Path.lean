@@ -35,30 +35,30 @@ abbrev within (p : Plan) := Expr.binary .lt (word p.range.cursor) (word (.field 
 abbrev loads (p : Plan) (check : Option Expr) (t : Transfer) :=
   t.view = p.range.source ∧ t.index = word p.range.cursor ∧ t.action = .load p.last ∧ (check = none ∨ check = some (within p))
 
-def ordinary (p : Plan) (b : UInt8) : Scalar.Lookup := fun o =>
-  if o == .outer p.last then some (integerCell b.toUInt64) else none
-
 abbrev bytes := (List.range 256).map Nat.toUInt8
 
-/-- All source predicates in a committed batch take their successful
-    path. Check the implication on the finite byte domain. -/
-abbrev takes (p : Plan) (e : Expr) (polarity : Bool) :=
-  (∀ o ∈ Scalar.Scoped.references e, o = .outer p.last) ∧
-  ∀ x ∈ bytes, p.trial x = some true → test (ordinary p x) e = some polarity
+/-- Branches reading only the sampled byte can be checked on its finite domain. -/
+abbrev localTest (last : Place) (permit : UInt8 → Prop) (e : Expr) (dir : Bool) :=
+  (∀ o ∈ Scalar.Scoped.references e, o = .outer last) ∧
+  ∀ x ∈ bytes, permit x → test (sensor last x) e = some dir
 
-inductive Action (p : Plan) : Phase → Block → Phase → String → Prop where
-  | jump : Action p k (.jump next) k next
-  | below : Action p .enter (.branch (less p) y n) .read y
-  | equal : Action p .enter (.branch (done p) y n) .read n
-  | sample (shape : loads p check t) : Action p .read (.byte check t) (startPhase p) t.success
-  | take (here : k.sampled) (pass : takes p e true) : Action p k (.branch e y n) k y
-  | skip (here : k.sampled) (pass : takes p e false) : Action p k (.branch e y n) k n
-  | reduce (target : p.target = some dst) : Action p .receiving (.assign dst (update p dst) l) .loaded l
-  | check : Action p .loaded (.branch (p.range.canAdd 1) y n) .loaded y
-  | step (unit : p.range.advances e) : Action p .loaded (.assign p.range.cursor e l) .advanced l
+/-- A search and a speculative batch justify scalar branches in different ways. -/
+abbrev Choice := Phase → Expr → Bool → Prop
+abbrev chooses (p : Plan) : Choice := fun k e dir => k.sampled ∧ localTest p.last (fun x => p.trial x = some true) e dir
 
-private def transition (p : Plan) (k : Phase) (b : Block) :
-    Option {t : Phase × String // Action p k b t.1 t.2} :=
+inductive Action (p : Plan) (select : Choice) : Phase → Block → Phase → String → Prop where
+  | jump : Action p select k (.jump next) k next
+  | below : Action p select .enter (.branch (less p) y n) .read y
+  | equal : Action p select .enter (.branch (done p) y n) .read n
+  | sample (shape : loads p check t) : Action p select .read (.byte check t) (startPhase p) t.success
+  | take (pass : select k e true) : Action p select k (.branch e y n) k y
+  | skip (pass : select k e false) : Action p select k (.branch e y n) k n
+  | reduce (target : p.target = some dst) : Action p select .receiving (.assign dst (update p dst) l) .loaded l
+  | check : Action p select .loaded (.branch (p.range.canAdd 1) y n) .loaded y
+  | step (unit : p.range.advances e) : Action p select .loaded (.assign p.range.cursor e l) .advanced l
+
+private def transition (p : Plan) (select : Choice) [∀ k e dir, Decidable (select k e dir)] (k : Phase) (b : Block) :
+    Option {t : Phase × String // Action p select k b t.1 t.2} :=
   match k,b with
   | k,.jump l => some ⟨(k,l),.jump⟩
   | .enter,.branch c y n =>
@@ -68,31 +68,30 @@ private def transition (p : Plan) (k : Phase) (b : Block) :
     if ok : loads p check t then some ⟨(startPhase p,t.success),.sample ok⟩ else none
   | k,.branch e y n =>
     if ok : k = .loaded ∧ e = p.range.canAdd 1 then some ⟨(.loaded,y),ok.1.symm ▸ ok.2.symm ▸ .check⟩ else
-    if valid : k.sampled then
-      if ok : takes p e true then some ⟨(k,y),.take valid ok⟩ else
-      if ok : takes p e false then some ⟨(k,n),.skip valid ok⟩ else none
-    else none
+    if ok : select k e true then some ⟨(k,y),.take ok⟩ else
+    if ok : select k e false then some ⟨(k,n),.skip ok⟩ else none
   | .receiving,.assign dst e l =>
     if ok : p.target = some dst ∧ e = update p dst then some ⟨(.loaded,l),ok.2.symm ▸ .reduce ok.1⟩ else none
   | .loaded,.assign dst value l =>
     if ok : dst = p.range.cursor ∧ p.range.advances value then some ⟨(.advanced,l),ok.1.symm ▸ .step ok.2⟩ else none
   | _,_ => none
 
-inductive Path (w : Worker) (p : Plan) : String → Phase → Nat → Prop where
-  | done : Path w p p.fallback .advanced 0
-  | more (found : w.fetch l = some b) (step : Action p k b k' next) (tail : Path w p next k' n) : Path w p l k (n+1)
+inductive Path (w : Worker) (p : Plan) (select : Choice) : String → Phase → Nat → Prop where
+  | done : Path w p select p.fallback .advanced 0
+  | more (found : w.fetch l = some b) (step : Action p select k b k' next) (tail : Path w p select next k' n) : Path w p select l k (n+1)
 
-def path (w : Worker) (p : Plan) (label : String) (k : Phase) (fuel : Nat) : Option {n // Path w p label k n} :=
+def path (w : Worker) (p : Plan) (select : Choice) [∀ k e dir, Decidable (select k e dir)]
+    (label : String) (k : Phase) (fuel : Nat) : Option {n // Path w p select label k n} :=
   if stop : label = p.fallback ∧ k = .advanced then some ⟨0,stop.1.symm ▸ stop.2.symm ▸ .done⟩ else
   match fuel with
   | 0 => none
   | n+1 => do
     let ⟨b,found⟩ ← (w.fetch label).attach
-    let step ← transition p k b
-    let tail ← path w p step.val.2 step.val.1 n
+    let step ← transition p select k b
+    let tail ← path w p select step.val.2 step.val.1 n
     return ⟨tail.val+1,.more found step.property tail.property⟩
 
-def cycle (w : Worker) (p : Plan) := path w p p.fallback .enter w.blocks.length
+def cycle (w : Worker) (p : Plan) := path w p (chooses p) p.fallback .enter w.blocks.length
 
 def cost (w : Worker) (p : Plan) := ((cycle w p).map Subtype.val).getD 0
 

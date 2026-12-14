@@ -13,12 +13,12 @@ open C.Views.Program (Passage ClosedAt advance)
 variable {get : C.Views.Program.Resolver}
 variable {k : Shape w p} {x : UInt8}
 
-private theorem closed (action : C.Views.Lanes.Action p state b next lbl) (hit : w.fetch l = some b) : ClosedAt get w l := by
+private theorem closed (action : C.Views.Lanes.Action p select state b next lbl) (hit : w.fetch l = some b) : ClosedAt get w l := by
   intro call_ eq
   rw [hit] at eq
   cases action <;> cases eq
 
-private theorem advanced (action : C.Views.Lanes.Action p state b next lbl) (hit : w.fetch l = some b)
+private theorem advanced (action : C.Views.Lanes.Action p select state b next lbl) (hit : w.fetch l = some b)
     (eval : b.eval w.vars data heap = some (.running f)) :
     advance get w ⟨l,data,heap⟩ ks = .go w f ks := by
   cases action <;> simp [advance,hit,C.Views.Program.ordinary,C.Views.step,eval]
@@ -26,8 +26,8 @@ private theorem advanced (action : C.Views.Lanes.Action p state b next lbl) (hit
 abbrev Tour (get : Program.Resolver) (w : Worker) (ks : List Program.Saved) (heap : Heap) (p : Plan) (n : Nat) (s t : Slots) :=
   Passage get Packed.portable n (.go w ⟨p.fallback,s,heap⟩ ks) (.go w ⟨p.fallback,t,heap⟩ ks)
 
-theorem path (h : At k s a i end_) (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x)
-    (ok : p.trial x = some true) (chain : C.Views.Lanes.Path w p loc status n) :
+theorem path {k : Layout w p} (h : At k s a i end_) (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x)
+    (ok : Chosen k s i x select) (chain : C.Views.Lanes.Path w p select loc status n) :
     Passage get Packed.portable n (.go w ⟨loc,frame k s i x status,heap⟩ ks)
       (.go w ⟨p.fallback,publish k s x x.toUInt64 (i+1),heap⟩ ks) := by
   induction chain with
@@ -37,14 +37,19 @@ theorem path (h : At k s a i end_) (span : i < end_) (fit : i < a.len) (read : a
     rw [advanced op hit (move h span fit read ok op)]
     exact ih
 
+theorem opens (rows : C.Views.Lanes.Path w p select l .enter n) :
+    advance get w ⟨l,s,heap⟩ ks = Program.ordinary get w ⟨l,s,heap⟩ ks := by
+  cases rows with
+  | more hit op _ => rw [advance,hit]; cases op <;> rfl
+
 theorem positive (k : Shape w p) : 0 < cost w p := by
   have proof := k.steps
   generalize cost w p = n at proof ⊢
   cases proof; omega
 
-theorem group (h : At k s a i end_) (positive : 0 < n) (fit : Space i end_ a.len n)
+theorem group (h : At k.toLayout s a i end_) (positive : 0 < n) (fit : Space i end_ a.len n)
     (samples_ : samples a heap i n = some xs) (ok : ∀ b ∈ xs, p.trial b = some true) :
-    ∃ b, xs.getLast? = some b ∧ Tour get w ks heap p (n*cost w p) s (publish k s b (fold p.method xs) (cursor i n)) := by
+    ∃ b, xs.getLast? = some b ∧ Tour get w ks heap p (n*cost w p) s (publish k.toLayout s b (fold p.method xs) (cursor i n)) := by
   induction n generalizing xs i s with
   | zero => omega
   | succ n ih =>
@@ -52,8 +57,8 @@ theorem group (h : At k s a i end_) (positive : 0 < n) (fit : Space i end_ a.len
     obtain ⟨b,got,more⟩ := Option.bind_eq_some.mp samples_
     obtain ⟨ys,read,eq⟩ := Option.bind_eq_some.mp more
     cases Option.some.inj eq
-    have first : Tour get w ks heap p (cost w p) s (publish k s b b.toUInt64 (i+1)) :=
-      path h (bound fit positive).1 (bound fit positive).2 got (ok b (.head _)) k.steps
+    have first : Tour get w ks heap p (cost w p) s (publish k.toLayout s b b.toUInt64 (i+1)) :=
+      path h (bound fit positive).1 (bound fit positive).2 got (chosen h (ok b (.head _))) k.steps
     by_cases zero : n = 0
     · subst n
       cases Option.some.inj read
