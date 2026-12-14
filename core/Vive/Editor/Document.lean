@@ -139,13 +139,15 @@ structure OpenCall where
 
 /-- Find the innermost open call, skipping balanced argument expressions
     and optional concrete type arguments. -/
-def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
+def Document.openCall (d : Document) (p : Position) (inserted : Option Token := none) : Option OpenCall := do
   let mut nesting := 0
   let mut argument := 0
-  let mut target := none
+  let mut target := inserted
   for line in [:p.line+1] do
-    for t in (d.row (p.line+1-line)).reverse do
-      if d.start t ≥ p then continue
+    let row := d.row (p.line+1-line)
+    let stop := if line == 0 then Analysis.partitionPoint row (fun t => d.start t < p) else row.size
+    for j in [:stop] do
+      let t := row[stop-1-j]!
       if let some paren := target then
         if t.text == ">" || t.text == ">>" then nesting := nesting + t.text.length
         else if nesting > 0 then
@@ -153,7 +155,6 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
         else
           guard (nameToken t)
           let (name,point) := d.nameAt t
-          let row := d.row t.line
           let head := if name.startsWith "." then (d.receiverBounds? point).map (fun (j,_) => row[j]!.column) else none
           let start := head.getD (if point == d.start t then t.column else (d.map.site (Document.offset d.map point)).column)
           let prior := row.findRev? (·.column < start)
@@ -169,6 +170,26 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
         | _ => pure ()
   failure
 
+open Surface.Frame.Logical in
+private def operationAt (row : Array Token) (t : Token) :=
+  let ts := row.push (t.toSite.token "<eof>")
+  let test := Calls.tested? ts 0
+  let stop := if test.isSome then Calls.segmentEnd ts 0 test else row.size
+  if stop < row.size && row[stop]!.column < t.column then
+    (ts,Calls.statement ts stop row.size,row.size)
+  else (ts,Calls.statement ts 0 stop test,stop)
+
+open Surface.Frame.Logical in
+/-- A call without parentheses opens at its first argument. -/
+def Document.bareCall (d : Document) (t : Token) : Option OpenCall := do
+  let row := d.row t.line
+  guard (row[0]?.any (·.column < t.column))
+  let (ts,op,limit) := operationAt row t
+  let first ← Calls.first? ts op limit
+  let arg := ts[first]!
+  guard (arg.column ≤ t.column && Calls.atom ts first)
+  d.openCall (d.start arg) (some (arg.toSite.token "("))
+
 /-- Calls with parentheses use the signature-help reader. On a physical
     instruction, the compiler selects the target by its operand position. -/
 def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
@@ -181,10 +202,9 @@ def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
   let words := Source.lineTokens ⟨d.map.source,⟨(d.map.origin (t.line-1)).byte⟩,stop⟩
   let (_,body) := Source.statement words
   if body.contains "invoke" then
-    let ts := row.push (t.toSite.token "<eof>")
-    let op := Surface.Frame.Logical.Calls.statement ts 0 row.size
-    let k := Surface.Frame.Logical.Calls.callee ts op row.size
-    if op < k && k < row.size then return d.start row[k]! == (d.nameAt t).2
+    let (ts,op,limit) := operationAt row t
+    let k := Surface.Frame.Logical.Calls.callee ts op limit
+    if op < k && k < limit then return d.start row[k]! == (d.nameAt t).2
   return (Source.Targets.indices body).contains (body.length-1) &&
     body.getLast? == some (d.nameAt t).1
 

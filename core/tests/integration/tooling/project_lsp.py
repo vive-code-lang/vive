@@ -366,7 +366,7 @@ namespace alpha
 places value:word
 namespace alpha
   fn direct(value:word) -> y:word
-    invoke value value y ?
+    if !try invoke one value:value y:y then invoke value value:value y:y ?
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -393,7 +393,7 @@ namespace alpha
         assert [r["range"]["start"] for r in values[3]] == [
             at(3, col), at(5, names.splitlines()[5].index("alpha_value")),
             at(20, names.splitlines()[20].index("value(")),
-            at(24, names.splitlines()[24].index("value"))], values[3]
+            at(24, names.splitlines()[24].index("value value:"))], values[3]
         assert "alpha_value" in values[4]["signatures"][0]["label"], values[4]
         outline = {s["name"]: s for s in values[5]}
         assert outline["alpha_value"]["selectionRange"] == declared
@@ -402,7 +402,8 @@ namespace alpha
         assert [r["range"]["start"] for r in values[7]] == [at(10, first)], values[7]
         assert values[8] == values[6], values[8]
         assert values[9]["range"]["start"] == at(3, 5), values[9]
-        assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("value"))]
+        assert [r["range"]["start"] for r in values[10]] == [
+            at(2, names.splitlines()[2].rindex("value")), at(24, names.splitlines()[24].rindex("value:value"))]
         assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
         assert values[12]["range"]["start"] == at(0, 3), values[12]
         assert values[14]["range"]["start"] == at(17, 3), values[14]

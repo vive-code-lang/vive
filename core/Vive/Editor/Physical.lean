@@ -58,22 +58,26 @@ private def Document.headerSites (doc : Document) (line column : Nat) :=
   let core := names.contains "core" && (Source.Headers.coreBody? (ts.push (ts.back!.toSite.token "<eof>"))).isSome
   (stop,names,types,core)
 
-private abbrev LabelLookup := String → Option (Symbol × Source.Formal)
+private structure CallLabels where
+  symbol : Symbol
+  fields : Analysis.NameIndex (Option Source.Formal)
 
 /-- In `value: value`, the label selects the callee's formal. The
     second name can declare a fresh destination in the caller. -/
-private def Index.labelScope? (i : Index) (bounds : Range) (paren : Token) : Option LabelLookup := do
-  let site ← i.doc.openCall (i.doc.stop paren)
+private def Index.labelScope? (i : Index) (bounds : Range) (t : Token) : Option CallLabels := do
+  let site ← if t.text == "(" then i.doc.openCall (i.doc.stop t) else i.doc.bareCall t
   guard (contains bounds (i.doc.start site.callee))
   let callee ← i.resolveCall? site.callee site.name
   let c ← i.calls.find? callee.key
   let labels := Surface.Frame.inputLabels c.frame.logical
   let fields := Analysis.NameIndex.first (fun f => Surface.Frame.inputLabel labels f.name) c.frame.formals
-  return fun key => do
-    let f ← fields.get key
-    let location := callee.symbol.formalSites.get[key.takeWhile (· != '.')]?
-    let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
-    return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
+  return ⟨callee.symbol,fields⟩
+
+private def Index.label? (i : Index) (labels : CallLabels) (key : String) : Option (Symbol × Source.Formal) := do
+  let f ← labels.fields.get key
+  let location := labels.symbol.formalSites.get[key.takeWhile (· != '.')]?
+  let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
+  return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
 
 /-- A module qualifier and a record slot can share a name. Bind the
     qualifier at a call and the stored field at a projection. -/
@@ -127,10 +131,11 @@ private def Document.frameIndent? (doc : Document) (line : Nat) : Option Nat := 
 
 /-- Index the source spellings visible in this procedure. -/
 def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
-    (labelsAt : Token → Option LabelLookup) : Index := Id.run do
+    (labelsAt : Token → Option CallLabels) : Index := Id.run do
   let doc := index.doc
   let mut sites : Array Binding := #[]
-  let mut parens : List (Thunk (Option LabelLookup)) := []
+  let mut parens : List (Thunk (Option CallLabels)) := []
+  let mut lineLabels : Nat × Option CallLabels := (0,none)
   let start := doc.map.site (Document.offset doc.map bounds.start)
   let stop := doc.map.site (Document.offset doc.map bounds.end)
   let mut finish := bounds.end
@@ -166,6 +171,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
         types := refs
         vacant := t.line
         continue
+    if t.text == "then" then lineLabels := (0,none)
     let typed := tokens[j+1]?.any (·.text == ":")
     if t.text == "<" && j > 0 then
       typeStop := (Surface.Parser.applicationEnd tokens j tokens[j-1]! t).getD 0
@@ -175,10 +181,11 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       if let some binding := index.qualifiedSlot? p tokens[j-1]! tokens[j+1]! then
         sites := sites.push binding
     else if typed then
-      if let some labels := parens.head?.bind (·.get) then
+      if parens.isEmpty && lineLabels.1 != t.line then lineLabels := (t.line,labelsAt t)
+      if let some labels := parens.head?.elim lineLabels.2 (·.get) then
         let stop := doc.stop t
         let (name,start) := if j > 0 && tokens[j-1]!.text == "." then doc.nameAt t else (t.unquoted.text,doc.start t)
-        if let some (label,formal) := labels name then
+        if let some (label,formal) := index.label? labels name then
           sites := sites.push ⟨label,⟨start,stop⟩⟩
           if let some actual := tokens[j+2]? then
             if !formal.live && p.locals.any (·.name == actual.unquoted.text) then
