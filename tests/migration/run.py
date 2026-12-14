@@ -709,6 +709,35 @@ pub fn main():word
     pkg = path.parent / "capture"
     pkg.mkdir()
     manifest, lib = pkg / "vive.toml", pkg / "lib.vive"
+    # The same types reach the caller in two groups. Only Part abbreviates
+    # their names, and both groups use the provider's private import.
+    aliases = "type TagCode = u8\ntype TagSame<X> = X\n"
+    select = "types Tag: Code Same\n"
+    (pkg / "fields.vive").write_text(aliases + select + "pub signature Part(x:Same<Code>)\n")
+    (pkg / "types.vive").write_text('import "fields.vive"\npub signature Args(..Part)\n'
+                                    'pub signature More(y:TagSame<TagCode>)\n')
+    lib.write_text('import "types.vive"\npub signature Join(..Args, ..More)\n'
+                   'fn bump(..Join):word => word(x +% y)\n'
+                   'pub fn main():word => bump(255,1)?\n')
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", lib, "--entry", "main")["value"] == 0
+    assert main(["--write", str(lib)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", lib, "--entry", "main")["result"] == 0
+
+    # A dependency with no procedures supplied the caller's types,
+    # even through a private import. The draft catalog can be empty.
+    dep = pkg / "data"
+    dep.mkdir()
+    (dep / "vive.toml").write_text('[package]\nname="data"\nversion="1"\n')
+    (dep / "lib.vive").write_text('import "fields.vive"\n')
+    (dep / "fields.vive").write_text(aliases)
+    manifest.write_text('[package]\nname="capture"\nversion="1"\n'
+                        '[dependencies]\ndata = {path="data", version="1"}\n')
+    lib.write_text('type LocalByte = u8\ntypes Local: Byte\n' + select +
+                   'fn bump(x:Same<Code>, y:Byte):word => word(x +% y)\n'
+                   'pub fn main():word => bump(255,1)?\n')
+    assert main(["--write", str(manifest)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", manifest, "--entry", "main")["result"] == 0
+
     for visibility in ("private", "pub"):
         named = visibility == "pub"
         manifest.write_text('[package]\nname="capture"\nversion="1"\n' +

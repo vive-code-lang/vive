@@ -83,7 +83,7 @@ def _standard(section, std, inline, additions, relocated):
 
 
 def public_siblings(manifest, roots, units, files):
-    """The draft exposed public frames, input groups and wire layouts through file imports."""
+    """The draft exposed public types, frames, input groups and layouts through file imports."""
     # Listing a named module's sibling in that module would rename the
     # sibling's draft exports. Only explicitly listed files had a prefix.
     named = [file for unit in units for key in ("core", "surface", "sources", "interface")
@@ -104,10 +104,18 @@ def public_siblings(manifest, roots, units, files):
 
     implicit = {path for path in reachable(roots + named, False) - reachable(roots, True)
                 if not files[path].module_prefix}
-    return sorted(path.relative_to(manifest.parent).as_posix() for path in implicit
-                  if files[path].bindings["declaresLayout"]
-                  or any(owner == str(path) for owner, _ in files[path].bindings["publishedInputs"].values())
-                  or any(s["public"] and s["scope"] == "local" for s in files[path].signatures))
+
+    def exposed(src):
+        file = str(src.path)
+        body = src.bindings
+        own = set(dict(body["exports"]).get(file, ()))
+        return (body["declaresLayout"]
+                or any(owner == file for owner, _ in body["publishedInputs"].values())
+                or any(s["public"] and s["scope"] == "local" for s in src.signatures)
+                or any(name in own and isinstance(site, str) and site.rpartition(":")[0] == file
+                       for name, site in body["syntax"].items()))
+
+    return sorted(path.relative_to(manifest.parent).as_posix() for path in implicit if exposed(files[path]))
 
 
 def manifest(src, additions=(), files=None, dependencies=(), relocated=()):

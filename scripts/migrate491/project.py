@@ -98,11 +98,12 @@ def providers(catalogs, packages, draft):
     return result
 
 
-def import_dependencies(src, selection):
+def import_dependencies(src, manifests):
     """Spell dependency names that were available without an import."""
     from .collections import renamed
     from .imports import used_names
 
+    selection = manifests[src.manifest]
     selected = defaultdict(set)
     public = src.dependency_exports = defaultdict(set)
     explicit = {row["path"] for row in src.imports}
@@ -127,6 +128,21 @@ def import_dependencies(src, selection):
                 if begin.text in ("expand", "instantiate") and begin.line == token.line)
     implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
     used.update(t.text for t in src.tokens if t.start in implicit)
+    for name, file in _role_owners(src).items():
+        owner = src.files.get(Path(file))
+        if not owner:
+            continue
+        package = manifests[owner.manifest].package
+        route = package["identity"].partition("@")[0]
+        if owner.manifest != src.manifest:
+            # Type-only dependencies may have an empty draft catalog.
+            # The caller still records the original declaration site.
+            module = (route + "." + owner.module_prefix).rstrip(".")
+            owners.setdefault(name, file)
+            selection.routes[name].setdefault(file, (module, package))
+        elif src.module_prefix and not owner.module_prefix:
+            # Named signatures display unqualified sibling types as package.Type.
+            src.dependency_names.setdefault(name, route + "." + name)
     for name in sorted(used | exported):
         choices = selection.routes.get(name, {})
         if not choices:
@@ -150,23 +166,6 @@ def import_dependencies(src, selection):
             if name in exported and (key := src.module_prefix + name) not in selection.published:
                 public[origin if origin in explicit else module].add(spelling)
                 selection.published.add(key)
-    if src.module_prefix:
-        # An implicitly loaded sibling belongs to the unqualified unit.
-        # Named signatures display its public nominal types as package.Type.
-        types = src.bindings["syntax"].copy()
-        for file, fields in src.bindings["publishedInputs"].values():
-            provider = src.files.get(Path(file))
-            if not provider:
-                continue
-            names = {term for _, ty, *_ in fields for term in re.findall(r"[\w.]+", ty)}
-            syntax = provider.bindings["syntax"]
-            for name in names & syntax.keys():
-                types.setdefault(name, syntax[name])
-        package = selection.package["identity"].partition("@")[0]
-        for name, site in types.items():
-            if isinstance(site, str) and (owner := src.files.get(Path(site.rpartition(":")[0]))):
-                if owner.manifest == src.manifest and not owner.module_prefix:
-                    src.dependency_names.setdefault(name, package + "." + name)
     src.dependency_imports = selected
 
 
@@ -187,8 +186,57 @@ def qualify_imports(src, report, packages, selection):
         src.module_routes[row["path"]["text"]] = name
 
 
-def same_roles(roles, actual, names, binders):
-    """Render selected types through their package route. Anchors keep slot names."""
+def _role_owners(src):
+    """An imported input group can use types that its caller never spells."""
+    types = src.bindings["syntax"].copy()
+    for file, fields in src.bindings["publishedInputs"].values():
+        provider = src.files.get(Path(file))
+        if not provider:
+            continue
+        names = {term for _, ty, *_ in fields for term in re.findall(r"[\w.]+", ty)}
+        syntax = provider.bindings["syntax"]
+        for name in names & syntax.keys():
+            types.setdefault(name, syntax[name])
+    for name, target in src.type_aliases.items():
+        if name in types:
+            types.setdefault(target, types[name])
+    return {name: site.rpartition(":")[0] for name, site in types.items() if isinstance(site, str)}
+
+
+def _file_roles(src, roles):
+    from .imports import _visible
+
+    owners = _role_owners(src)
+    exports, edges = dict(src.bindings["exports"]), dict(src.bindings["reexports"])
+    terms = {word for role in roles for word in re.findall(r"[\w.]+", role["type"].partition("@")[0])}
+    for term in sorted(terms):
+        *aliases, name = term.split(".")
+        if not aliases and name not in src.type_aliases:
+            continue
+        # Follow exactly the displayed import chain. A public import
+        # can expose the name without showing the final qualifier.
+        provider, path = src, str(src.path)
+        for alias in aliases:
+            path = next((p for p, label in provider.qualifiers.items() if label == alias), "")
+            provider = src.files.get(Path(path))
+            if not provider:
+                break
+        else:
+            symbol = provider.type_aliases.get(name, name)
+            owner = owners.get(symbol)
+            if owner and (path == owner or _visible(path, exports, edges).get(symbol) == {owner}):
+                yield term, symbol
+
+
+def same_roles(roles, actual, src, binders):
+    """Render imported types through their owning file or package route."""
+    routes = getattr(src, "dependency_names", {})
+    aliases = {name: routes.get(target, target) for name, target in src.type_aliases.items()}
+    names = aliases | routes
+    # One origin can appear under different aliases in the same signature.
+    spellings = {term: names.get(symbol, symbol) for term, symbol in _file_roles(src, actual)
+                 if term not in binders and symbol not in binders}
+
     def member(match):
         name = match.group()
         if name in binders:
@@ -196,12 +244,13 @@ def same_roles(roles, actual, names, binders):
         prefix, dot, label = name.rpartition(".")
         return names.get(prefix + dot, prefix + dot) + label if dot else names.get(name, name)
 
-    def qualify(ty):
+    def qualify(role, render):
+        ty = role["type"]
         value, marker, anchor = ty.partition("@")
-        return re.sub(r"[A-Za-z_][\w.]*", member, value) + marker + anchor
+        return dict(role, type=re.sub(r"[A-Za-z_][\w.]*", render, value) + marker + anchor)
 
     return len(roles) == len(actual) and all(
-        old == new or dict(old, type=qualify(old["type"])) == new
+        old == new or qualify(old, member) == qualify(new, lambda m: spellings.get(m[0], m[0]))
         for old, new in zip(roles, actual))
 
 
@@ -274,6 +323,7 @@ def observe_project(path: Path, draft: Path, features=()):
             file = Path(name)
             src = sources[file] = Draft(file, draft, {**report, **info})
             src.manifest = manifest
+            src.private_prefix = f"{package['identity']}/{file.relative_to(manifest.parent)}::"
             src.features = package["features"]
             src.dependency_names = {}
             src.module_routes = units.copy()

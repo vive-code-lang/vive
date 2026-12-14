@@ -51,10 +51,12 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         return current(vive, ["signature", ROOT / path])
 
     captures.rewrite(files, sdk_fragments.bind(files, standard))
+    for src in files.values():
+        imports.prepare(src)
     # Resolve storage and provider names before reading each value signature.
     for src in files.values():
         if manifests and not src.adapter:
-            import_dependencies(src, manifests[src.manifest])
+            import_dependencies(src, manifests)
         src.standard = standard
         for rule in FRAME_RULES:
             rule.rewrite(src)
@@ -170,9 +172,8 @@ def compare_signatures(src, signatures, prefix="", private=None):
             expected, actual = old[field], new.get(field)
             if expected == actual:
                 continue
-            names = getattr(src, "dependency_names", {})
             if field in ("parameters", "success", "failure") and actual is not None:
-                if same_roles(expected, frame_roles(new, actual), names, old["type_params"]):
+                if same_roles(expected, frame_roles(new, actual), src, old["type_params"]):
                     continue
             src.review(pos, f"{name} changed {field} from {expected} to {actual}")
 

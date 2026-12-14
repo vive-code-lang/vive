@@ -95,6 +95,8 @@ def _local(src, lines, directives, local):
             src.replace(first.start, first.end, target)
         params = src.text[first.end:products.name_end(tokens)]
         aliases.append(f"type {name}{params} = {target}{params}")
+        if prefix := getattr(src, "private_prefix", ""):
+            src.dependency_names[name] = prefix + name
         del local[name]
     if aliases:
         pos = src.offset(min(directives))
@@ -221,11 +223,18 @@ def qualify(src, path, member, names):
     return src.qualifiers[key] + "." + member
 
 
+def prepare(src):
+    """Resolve abbreviations before choosing package and file imports."""
+    lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
+    bindings, directives = _selections(src, lines)
+    src.type_aliases = {name: target for name, (kind, target) in bindings.items() if kind == "types"}
+    src.file_selection = lines, bindings, directives
+
+
 def rewrite(src):
     written = src.qualifiers = {}
     src.scalar_calls = {}
-    lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
-    bindings, directives = _selections(src, lines)
+    lines, bindings, directives = src.file_selection
     collections.rewrite(src, bindings)
     for tokens in lines.values():
         if len(tokens) == 2 and tokens[0].text == "import" and tokens[1].text in ("channel", "publication", "transaction"):
@@ -291,14 +300,16 @@ def rewrite(src):
     for name, (kind, target) in bindings.items():
         qualifier, _, member = target.rpartition(".")
         path = aliases.get(qualifier) if qualifier else provider(target)
-        if not path and kind == "calls" and dependencies:
-            unit, _, worker = src.dependency_names.get(target, "").rpartition(".")
+        if not path and dependencies:
+            unit, _, declaration = src.dependency_names.get(target, "").rpartition(".")
             if unit in dependencies:
-                path, member = unit, worker
+                path, member = unit, declaration
         if path:
             selected[path].add(spelling(path, member, name))
             if target not in words and not src.trace("methods"):
                 needed.discard(target)
+                if kind == "types" and path in dependencies and name != member:
+                    selected[path].discard(member)
         else:
             local[name] = kind, target
     for row in imports:
