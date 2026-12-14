@@ -12,17 +12,36 @@ def route (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
   | .inl j => ids[j]? = some i
   | .inr k => k = i ∧ i ∉ ids
 
-private theorem forward (unique : ids.Nodup) (p : route ids i x) (q : route ids i y) : x = y := by
+/-- Only forwarded banks require distinct actuals. -/
+def outgoing (ids : List Nat) (i : Nat) (x : Nat ⊕ Nat) : Prop :=
+  match x with
+  | .inl _ => route ids i x ∧ ids.Nodup
+  | .inr _ => route ids i x
+
+theorem forward (p : outgoing ids i x) (q : outgoing ids i y) : x = y := by
   cases x <;> cases y
-  · exact congrArg Sum.inl (Analysis.ListCounts.distinct_position unique p q)
-  · exact (q.2 (List.mem_of_getElem? p)).elim
-  · exact (p.2 (List.mem_of_getElem? q)).elim
+  · exact congrArg Sum.inl (Analysis.ListCounts.distinct_position p.2 p.1 q.1)
+  · exact (q.2 (List.mem_of_getElem? p.1)).elim
+  · exact (p.2 (List.mem_of_getElem? q.1)).elim
   · exact congrArg Sum.inr (p.1.trans q.1.symm)
 
 theorem backward (p : route ids i x) (q : route ids j x) : i = j := by
   cases x
   · exact Option.some.inj (p.symm.trans q)
   · exact p.1.symm.trans q.1
+
+theorem gatheredBank (width : ∀ i ∈ ids, i < rs.size) (got : (gatherArgs rs ids)[j]? = some r) :
+    ∃ i, ids[j]? = some i ∧ rs[i]? = some r := by
+  simp only [gatherArgs,List.getElem?_toArray,List.getElem?_map] at got
+  obtain ⟨i,actual,rfl⟩ := Option.map_eq_some.mp got
+  exact ⟨i,actual,by simp [getElem!_pos,width i (List.mem_of_getElem? actual)]⟩
+
+theorem returnedBank {child : Array Row} (unique : ids.Nodup) (actual : ids[j]? = some i)
+    (size : ids.length ≤ child.size) (got : (restoreArgs rs ids child)[i]? = some r) :
+    child[j]? = some r := by
+  have room : i < rs.size := by simpa [restoreArgs_size] using (Array.getElem?_eq_some_iff.mp got).1
+  have bound := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp actual).1 size
+  simpa [Range.restore_unique unique actual room,getElem!_pos,bound] using got
 
 open Table (pair frame Flow frame_get)
 
@@ -32,20 +51,13 @@ theorem dispatch (allowed : Passable rs.size ids) (apart : ∀ i ∈ ids, i ∉ 
     (passed : Picked ss ids args)
     (held : ∀ i ∉ skip ++ ids, parked[i]! = ss[i]!) :
     Flow (frame ss rs skip) n (pair (frame args (gatherArgs rs ids)) (frame parked rs (skip ++ ids))) n := by
-  apply Flow.reindex (route ids) (fun _ _ _ p q => forward allowed.1 p q)
+  apply Flow.reindex (outgoing ids) (fun _ _ _ p q => forward p q)
   rintro (j | i) ⟨r,v⟩ got
   · change (frame args (gatherArgs rs ids)).get j = _ at got
     obtain ⟨_,bank,slot⟩ := frame_get.mp got
-    have inside := (Array.getElem?_eq_some_iff.mp bank).1
-    rw [gatherArgs_size] at inside
-    let i := ids[j]
-    have actual : ids[j]? = some i := getElem?_pos _ j inside
+    obtain ⟨i,actual,present⟩ := gatheredBank allowed.2 bank
     have member := List.mem_of_getElem? actual
-    have room := allowed.2 i member
-    have present : rs[i]? = some r := by
-      rw [gatherArgs_slot actual,getElem!_pos rs i room] at bank
-      rw [getElem?_pos rs i room]; exact bank
-    refine ⟨i,⟨r,ss[i]!⟩,frame_get.mpr ⟨apart _ member,present,rfl⟩,actual,?_⟩
+    refine ⟨i,⟨r,ss[i]!⟩,frame_get.mpr ⟨apart _ member,present,rfl⟩,⟨actual,allowed.1⟩,?_⟩
     cases slot
     exact (passed _ _ actual).since rfl rfl rfl
   · change (frame parked rs (skip ++ ids)).get i = _ at got
@@ -61,7 +73,7 @@ theorem received {vals kept : Slots} (retains : Retains vals kept)
   have room : i < ss.size := by simpa [restoreArgs_size] using Ownership.inFrame owner
   have slot := Range.restore_unique (caller := ss) (returned := kept) unique actual room
   apply retains j
-  simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,slot] using owner
+  simpa [CallInventory.value_eq_join,slot] using owner
 
 theorem Picked.recover {us : Slots} (inputs : Picked ss ids args) (matching : Retains args us) (unique : ids.Nodup) :
     Retains ss (restoreArgs (moveArgs ss ids) ids us) := by
@@ -72,9 +84,7 @@ theorem Picked.recover {us : Slots} (inputs : Picked ss ids args) (matching : Re
     obtain ⟨v,prior,more⟩ := received matching unique at_ _ _ held
     obtain ⟨xs,original,extent⟩ := inputs _ _ at_ _ _ prior
     exact ⟨xs,original,Nat.le_trans extent more⟩
-  · have same : (restoreArgs (moveArgs ss ids) ids us)[i]! = (moveArgs ss ids)[i]! := by
-      simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Range.restore_unpassed _ _ _ _ here]
-    rw [same,moveArgs_value,if_neg here]
+  · rw [Slots.read_congr (Range.call_other _ _ _ _ here)]
     exact .same _
 
 /-- Restore each forwarded position from its matching formal slot.
@@ -88,17 +98,14 @@ theorem receive (unique : ids.Nodup) (size : ids.length ≤ child.size)
   obtain ⟨keep,bank,slot⟩ := frame_get.mp got
   by_cases member : i ∈ ids
   · obtain ⟨j,actual⟩ := List.mem_iff_getElem?.mp member
-    have room : i < rs.size := by simpa [restoreArgs_size] using (Array.getElem?_eq_some_iff.mp bank).1
-    have bound : j < child.size := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp actual).1 size
-    rw [Range.restore_unique unique actual room,getElem!_pos child j bound,←getElem?_pos child j bound] at bank
+    have bank := returnedBank unique actual size bank
     have live := received (ss := ss) values unique actual
     rw [slot] at live
     have pos : (frame args child).get j = some ⟨y.row,args[j]!⟩ := frame_get.mpr ⟨by simp,bank,rfl⟩
     exact ⟨Sum.inl j,_,pos,actual,live.since rfl rfl rfl⟩
   · rw [Range.restore_unpassed _ _ _ _ member] at bank
-    have same : ss[i]! = y.value := by
-      simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Range.restore_unpassed _ _ _ _ member] using slot
-    have pos : (frame ss rs (skip ++ ids)).get i = some y := frame_get.mpr ⟨by simp [member,keep],bank,same⟩
+    rw [Slots.read_congr (Range.restore_unpassed _ _ _ _ member)] at slot
+    have pos : (frame ss rs (skip ++ ids)).get i = some y := frame_get.mpr ⟨by simp [member,keep],bank,slot⟩
     exact ⟨Sum.inr i,y,pos,⟨rfl,member⟩,.same _ _⟩
 
 end Vive.Core.Reference.BankLifetime
