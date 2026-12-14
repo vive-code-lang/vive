@@ -304,6 +304,28 @@ pub fn caller a_1 a_2:bytes -> count total last:word ! count total last
         src = (c.c_uint8 * 3)(1, 0, 3)
         assert observe(fn, src, 3, src, 2) == (3, 8, 2)
 
+    def test_indexed_array_inputs(self):
+        fn = self.export("""pub record Row repr C values:word[2] derive copy forget
+fn pick(edit calls:word, index:word):word
+  calls += 1
+  return index
+pub fn caller edit dst:mutview<Row> src:view<word[2]> first limit:word -> count total done:word
+  calls sum := ..0
+  on fail return calls sum 0
+  for place v x in edit dst[pick(edit calls, first)?].values src[pick(edit calls, 0)?] over ..limit
+    v += x
+    sum += v
+  return calls sum 1
+""", [OUT, WORD, OUT, WORD, WORD, WORD])
+        self.check_framed("sourceTraversal")
+        src = (WORD * 2)(2, 3)
+        dst = (WORD * 4)(10, 20, 30, 40)
+        assert observe(fn, dst, 2, src, 1, 2, 0) == (1, 0, 0)
+        assert observe(fn, dst, 2, src, 1, 0, 0) == (2, 0, 1)
+        assert observe(fn, dst, 2, src, 1, 0, 2) == (2, 35, 1)
+        assert observe(fn, dst, 2, src, 1, 1, 3) == (2, 75, 0)
+        assert tuple(dst) == (12, 23, 32, 43)
+
     def test_selected_place_traversal(self):
         fn = self.export("""pub record Entry repr C values:word[2] derive copy forget
 pub fn caller [wrapping] edit rows:mutview<Entry> first limit:word -> index count sum:word

@@ -5030,6 +5030,8 @@ forms with their own contracts.
   A collection loop over selected windows opens each descriptor once
   in input order. Each descriptor retains its parent, and the loop
   indexes from the start of the selected window.
+  An indexed array, buffer or packed selection opens a whole window.
+  An indexed byte descriptor already identifies the selected row.
 - A [packed-byte map](#packed-byte-maps) can visit the source elements
   in reverse order while filling the destination from the start. Each
   element uses the byte order declared by its layout. Preflight and

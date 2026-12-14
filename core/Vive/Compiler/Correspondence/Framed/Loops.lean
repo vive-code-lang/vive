@@ -74,9 +74,7 @@ private def items (site : Site) (ordinal : Option Token) (item : Surface.Frame.L
   let (loan,src) := match source with
     | .unary op src => if op.text == "&" then (some op,src) else (none,source)
     | _ => (none,source)
-  let src ← resultOperand src
-  let receiver := match src with | .unary {text := "edit",..} e => e | _ => src
-  let src ← if Surface.Frame.clipped receiver then pure (.name (src.site.token (← word src))) else pure src
+  let src ← Surface.Frame.Callables.traversal declaredType? word (← resultOperand src)
   let selected := Surface.Frame.PlaceBinding.element? src item.item
   let ty ← selected.elim (pure none) fun b => nameType b.path
   let packed ← indexedBytes? src

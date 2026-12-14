@@ -146,6 +146,7 @@ private def elements (s : Site) (ordinal : Option Token) (binding : Logical.Item
   let (loan,source) := match input with
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
     | _ => (none,input)
+  let source ← Callables.traversal declaredByteType? expressionValue source
   let selected := PlaceBinding.element? source item
   let ty ← selected.elim (pure none) fun b => nameType b.path
   let packed ← indexedBytes? source
@@ -192,16 +193,6 @@ private def bounds (lo hi : Expr) : Compile (String × String) := do
     expressionTo limit hi
     return (first,limit)
 
-/-- Capture a selected window once. An outer loan borrows each resident. -/
-private def collection (input : Expr) : Compile Expr := do
-  let capture := fun (src : Expr) => do return Expr.name (src.site.token (← expressionValue src))
-  if clipped input then return ← capture input
-  if let .unary op src := input then
-    if clipped src then
-      if op.text == "&" then return .unary op (← capture src)
-      if op.text == "edit" then return ← capture input
-  return input
-
 /-- Only a whole traversal checks every length before binding the items.
     An explicit range leaves each access to check its own index. -/
 private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
@@ -214,14 +205,14 @@ private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
     let i ← freshWord
     return ⟨first,limit,i,some (.index dst),emit s ["set",dst,i],none⟩
   let over := h.extent.bounds?
-  match ← elements s h.ordinal h.first (← collection src) (over.isSome || !h.companions.isEmpty) with
+  match ← elements s h.ordinal h.first src (over.isSome || !h.companions.isEmpty) with
   | .direct seed => return seed
   | .indexed length readFirst =>
     let (lo,hi) := over.getD (.literalAt src.site 0,length)
     let whole ← if over.isSome then pure none else some <$> bounds lo hi
     let mut items := #[readFirst]
     for (item,input) in h.companions do
-      let .indexed len readNext ← elements s h.ordinal item (← collection (← prepareSelection input)) true
+      let .indexed len readNext ← elements s h.ordinal item (← prepareSelection input) true
         | problem item.item "expected a named collection"
       if let some (_,limit) := whole then emit len.site ["eq",limit,← expressionValue len,"?"]
       items := items.push readNext

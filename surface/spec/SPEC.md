@@ -2196,6 +2196,13 @@ Write `edit dst[first,count]` to open an exclusive window for a
 `place` binder. An unmarked window is shared.
 Each packed input uses its own cell width at the common index.
 
+An indexed array or buffer such as `rows[i]` or `rows[i].data`
+supplies its whole window. On a mutable native view, `edit rows[i].data`
+opens an exclusive window. `rows[i].data.u16be` selects complete packed
+cells. An indexed byte descriptor such as `Label.message[i]` supplies the row by value.
+The row lookup runs once before any bounds. A named `place` keeps its
+saved coordinates and permissions.
+
 The loop opens each selected window once in input order, before
 evaluating any `over` bounds. Each window must fit even if the loop
 visits no indices. In a whole traversal the check for equal lengths

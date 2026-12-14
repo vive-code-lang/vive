@@ -1566,6 +1566,14 @@ To visit a collection, choose what the loop body needs.
 After `place values = rows[i].values`, `for x in values` reads every
 element of that array. Changing `i` leaves the selection on the original row.
 
+When a row is an array or buffer, `for x in rows[i]` visits its elements.
+For a field, write `for x in rows[i].data`. The loop opens the whole
+window once before any `over` bounds. `rows[i].data.u16be` visits complete
+packed cells. To read a byte column, write `for octet in Label.message[i]`.
+On a mutable native view, `for place x in edit rows[i].data` permits
+writes. For a buffer inside a slot, name the field with
+`place values = rows[i].data` and write `for place x in values`.
+
 For a word allocation, `for value in src` works with `src:owner`
 or `src:&owner`, including type aliases. It copies each word in
 index order and leaves the allocation in place.

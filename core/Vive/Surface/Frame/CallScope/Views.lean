@@ -448,6 +448,22 @@ def argumentWindow? (s : Callables) (src : String) (f : Source.Formal) : Option 
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
 
+/-- Capture a computed row before the loop bounds. Lexical places
+    already carry their coordinates and permissions. -/
+def traversal {m} [Monad m] (declared : Expr → m (Option Core.Ty))
+    (value : Expr → m String) (arg : Expr) : m Expr := do
+  let (edit,src) := match arg with
+    | .unary op@{text := "edit",..} e => (some op,e)
+    | _ => (none,arg)
+  let capture := fun e => do return Expr.name (arg.site.token (← value e))
+  if clipped src then return ← capture arg
+  let root := (src.members id true).1
+  unless (root matches .index ..) && root.bareName?.isNone do return arg
+  if arg matches .index .. then
+    if (← declared arg) == some .bytes then return ← capture arg
+  let window := fullWindow src
+  capture (edit.elim window (fun op => .unary op window))
+
 /-- Hold the selected descriptor while later arguments run. -/
 def selectedWindow? (e : Expr) : Option Expr :=
   if e matches .call {text := "if word", ..} _ then some (fullWindow e) else none
