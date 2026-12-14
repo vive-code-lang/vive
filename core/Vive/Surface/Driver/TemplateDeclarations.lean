@@ -3,6 +3,7 @@ import Vive.Compiler.FrameFacts
 import Vive.Source.Headers
 import Vive.Source.Headers.Render
 import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Frame.Family.Projection
 import Vive.Surface.Frame.Family.Render
 
 namespace Vive.Surface.Driver.TemplateDeclarations
@@ -13,6 +14,7 @@ structure Scope where
   indent : Nat
   bindings : Frame.Substitution.Bindings
   selector : String := ""
+  fields? : Option (List String) := none
   rows? : Option (Array (Array String)) := none
   definitions : Array String := #[]
   loops : List Frame.Family := []
@@ -38,6 +40,22 @@ private def declarationRows (rows : Array String) (site : Nat) (nominal : Bool) 
       (fun s => Frame.FamilyBody.content s && Frame.FamilyBody.padding s ≤ margin) (site+1)
     else Frame.FamilyBody.groupEnd rows site
   rows.extract site end_
+
+/-- Preserve branch nesting and token adjacency, without comments or
+    incidental spacing from the source file. -/
+def projectedText (rows : Array String) : String := Id.run do
+  let mut margins : List Nat := []
+  let mut out := #[]
+  for row in rows do
+    unless Frame.FamilyBody.content row do continue
+    let margin := Frame.FamilyBody.padding row
+    margins := margins.dropWhile (· >= margin)
+    let text := match lex "" row 1 with
+      | .ok tokens => Frame.DeclarationFamily.tokenText {path := "",tokens} (tokens.size-1)
+      | .error _ => row.trim
+    out := out.push (String.mk (List.replicate (2*margins.length) ' ') ++ text)
+    margins := margin :: margins
+  return "\n".intercalate out.toList
 
 private def expression (tokens : Array Token) : String := Id.run do
   let mut out := ""
@@ -76,24 +94,65 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     if n == "_" then args else args.insert n (Frame.Family.unbraced n)
   return {g with selector,bindings,loops := loop :: g.loops,rows?}
 
+def projectedDirective (row : Substring) :=
+  Frame.FamilyDirective.control row || Frame.FamilyDirective.starts row "expand" ||
+    (row.front == 'o' && Source.lineTokens row == ["order","by","name"])
+
+/-- Literal projected rows have the same heading as an ordinary
+    catalog. Keep directives and caller-dependent storage symbolic. -/
+private def projectedFields? (source : Array String) (site : Nat) (s : Substring)
+    (keys : Frame.Substitution.Bindings) (resolve : String → Option String) : Option (List String) := do
+  let projected := Source.projectedCollection s
+  guard (projected || Source.codesHead s)
+  let raw := Source.catalogWords s
+  let header := if projected then raw.tail else raw
+  if header.head? == some "table" then return []
+  let body := Thunk.mk fun _ => (declarationRows source site true).toList.drop 1
+  let dynamic := fun row : String =>
+    let bare := row.toSubstring.trimLeft
+    projectedDirective bare || (bare.front == 'c' && Source.lineTokens bare == ["columns"])
+  let mut deferred := projected && body.get.any dynamic
+  let schema := ((Source.catalog header).schema?).getD <|
+    let members := (body.get.filter Frame.FamilyBody.content).map fun text => Frame.ExpandedRow.mk text {number := 0}
+    ((Frame.CodeProjection.collectColumns members).head?.map (Source.tokens ·.text)).getD []
+  let "columns" :: fields := schema | if deferred then some [] else none
+  let mut result := #["columns"]
+  for (key,value?) in Frame.CodeColumns.constants fields do
+    let mut field := Frame.Substitution.text key keys
+    let ty := (field.dropWhile (· != ':')).drop 1
+    let width := ty.takeWhile (· != '<')
+    if keys.contains width then
+      deferred := true
+      let storage := (resolve width).getD "word"
+      field := field.dropRight ty.length ++ storage ++ ty.drop width.length
+    let raw := value?.elim field fun v => field ++ "=" ++ if keys.contains v then "{" ++ v ++ "}" else v
+    result := result.push raw
+  guard deferred
+  return result.toList
+
+def Scopes.columns? (s : Scopes) (site : Nat) := (s.at? site).bind (·.fields?)
+
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
     (catalog : String → Option (Frame.Codes × String)) : Scopes := Id.run do
   if f.statements || !f.body.any (fun s =>
       let row := s.toSubstring.drop f.indent
-      Frame.FamilyDirective.starts row "static" || Source.Bodies.isNamespace row) then return {}
+      Frame.FamilyDirective.starts (Source.RowHead.bare row) "static" || Source.Bodies.isNamespace row || Source.codesHead row) then return {}
   let mut groups : Array Scope := #[{indent := f.indent,bindings := identity.get}]
   let mut sites := Array.replicate f.body.size 0
   for i in [:f.body.size] do
     let parent := sites[i]!
     let g := groups[parent]!
     let s := f.body[i]!.toSubstring.drop g.indent
-    let some op := if Source.Bodies.isNamespace s then some "namespace" else Frame.FamilyDirective.control? s | continue
+    let fields? := projectedFields? f.body i s g.bindings fun key => (catalog key).map (·.2)
+    let some op := if fields?.isSome then some "project" else
+      if Source.Bodies.isNamespace s then some "namespace" else Frame.FamilyDirective.control? s | continue
     let (next,.ok raw) := f.selector i | continue
     let tokens := Frame.rowTemplate raw
     let selector := match op with
       | "for" => ""
+      | "project" => " ".intercalate (Source.lineTokens s)
       | "namespace" => expression (tokens.map fun t => {t with text := namePattern g.bindings.contains t.text})
       | _ => expression tokens
     if op == "let" then
@@ -109,10 +168,12 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     unless indent > g.indent do continue
     let stop := Frame.FamilyBody.nextStart f.body
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
-    let scope : Scope := {parent,indent,selector,bindings := g.bindings,loops := g.loops}
+    let scope : Scope :=
+      {parent,indent,selector,bindings := g.bindings,loops := g.loops,fields? := fields? <|> g.fields?}
     let some scope := if op == "for" then scope.loop f.file tokens catalog else some scope | continue
     for j in [next:stop] do sites := sites.set! j groups.size
     groups := groups.push scope
+  if groups.size == 1 && groups[0]!.definitions.isEmpty then return {}
   return {groups,sites}
 
 /-- Keep selectors symbolic through stored roles and signatures.
@@ -139,14 +200,20 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
     (i : Nat) (s : String) :=
   let scope := g.at? i
   let indent := scope.elim f.indent (·.indent)
-  if s.contains '{' then
+  let text := if s.contains '{' then
     let bindings := scope.elim identity.get (·.bindings)
     if (s.splitOn "::").length > 1 then symbolicRow (s.drop indent) bindings
     else (f.row i bindings).text.drop (indent - f.indent)
-  else s.drop indent
+    else s.drop indent
+  let row := text.toSubstring
+  if !Source.RowHead.begins (Source.RowHead.bare row) ["static","codes"] || (g.columns? (i+1)).isSome then text
+  else
+    let words := (Source.catalogWords row).tail
+    " ".intercalate (if Source.RowHead.begins row ["pub"] then "pub" :: words else words)
 
 def dataHead (row : Substring) :=
-  Source.Headers.productHead row || Source.codesHead row || Source.staticTable row || Source.RowHead.begins row ["frame"]
+  Source.Headers.productHead row || Source.codesHead row || Source.staticTable row ||
+    Source.projectedCollection row || Source.RowHead.begins row ["frame"]
 
 /-- The target, cells or implementation are checked after instantiation. -/
 def deferredHead (row : Substring) :=
@@ -164,6 +231,47 @@ def dataTypes (d : Source.Declaration) : String × List String :=
       if w.contains ':' then some ((w.dropWhile (· != ':')).drop 1) else none
     (name,members.anchor.toList ++ types)
   | _ => ("",[])
+
+/-- A bare cell in an annotated column can substitute a parameter.
+    Keep its interpolation when qualification supplies the catalog.
+    A written `Book::key` still selects the literal member `key`. -/
+def symbolicCells (source : Array String) (bound : String → Bool) (d : Source.Declaration) : Source.Declaration := Id.run do
+  if (Frame.CodeColumns.schema? d).isNone || !source[d.body[0]!.number-1]!.contains '<' then return d
+  let rows := declarationRows source (d.header.number-1) true
+  let words := Source.catalogWords rows[0]!.toSubstring.trimLeft
+  let words := if words.head? == some "static" then words.tail else words
+  let cells := (Frame.CodeLookup.capture "" rows 0 words).body
+  let body := d.body.mapIdx fun i row =>
+    if i == 0 then row else
+    let items := (cells[i]?.map (·.words)).getD []
+    let values := row.words.zipIdx.map fun (raw,j) => Id.run do
+      let some key := items[j]? | return raw
+      if key.contains ':' then return raw
+      let some ref := Frame.CodeLabel.joined? raw | return raw
+      let member := if key.contains '{' then key else if bound key then "{" ++ key ++ "}" else ref.member
+      return ref.family ++ "::" ++ member ++ (if ref.read == .mask then ".mask" else "")
+    {row with content := .text values}
+  return {d with body}
+
+/-- Defaults, grouped members and schema shorthand all select the
+    catalog named in the column, even for fragment-supplied members. -/
+def projectedCells (fields : List String) (keys : Frame.Substitution.Bindings) (values : List String) :
+    List String := Id.run do
+  unless fields.any (·.contains '<') do return []
+  let schema : Source.Line := ⟨1,.text fields,none,1⟩
+  let row := {schema with content := .text values}
+  let rows := Frame.CodeColumns.complete (Frame.CodeColumns.annotate #[schema,row])
+  let groups := rows[0]!.words.tail.map fun field =>
+    let ty := (field.dropWhile (· != ':')).drop 1
+    (Frame.CodeColumns.storage ty).2
+  let mut terms := []
+  for data in rows.extract 1 rows.size do
+    for (group,key) in groups.zip data.words.tail do
+      let some (name,mask) := group | continue
+      let key := if keys.contains key then "{" ++ key ++ "}" else key
+      let key := if mask then (if key == "0" then "[]" else key ++ ".mask") else key
+      terms := (name ++ "::" ++ key) :: terms
+  return terms
 
 private def declarationKey (row : String) :=
   let raw := (Source.nominalHeader (Source.nominalTokens row.toSubstring)).2
@@ -217,6 +325,7 @@ def pattern (source : Array String) (site : Nat) : Option (Nat × String) := do
   let row := source[site]!.toSubstring.trimLeft
   let nominal := dataHead row || Source.Headers.numericTableHead row || Frame.Interface.starts row
   let rows := declarationRows source site nominal
+  if Source.projectedCollection row then return (site,projectedText rows)
   if nominal then
     let words := rows.toList.filter Frame.FamilyBody.content |>.map fun s =>
       " ".intercalate (Source.nominalTokens s.toSubstring)
@@ -339,6 +448,8 @@ def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFam
   for j in [1:g.groups.size] do
     let i := g.groups.size - j
     let scope := g.groups[i]!
+    if scope.fields?.isSome && g.groups[scope.parent]!.fields?.isNone &&
+        output[i]!.selections.isEmpty && scope.definitions.isEmpty then continue
     let entry := Json.mkObj <| [("selector",toJson scope.selector)] ++ Json.opt "rows" scope.rows?
     let item := output[i]!.addTo entry scope.definitions
     output := output.modify scope.parent fun d => {d with selections := item :: d.selections}

@@ -377,19 +377,25 @@ definition’s scope. A `signature` displays the caller’s visible
 spelling. Syntax parameters keep their own names. A template’s
 optional `constants` object maps scalar code reads to their values,
 including masks, column cells and family lengths. The reader follows
-parameter defaults, input types, readable worker headings and static
-declaration selectors and initializers.
+parameter defaults, input types, readable worker headings, static
+declaration selectors, initializers and generated code columns.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 literal contracts used in generated headers or closures, in order of
 use. The query follows known nested fragments once per set of fixed
-syntax arguments and implicit inputs. A forwarded name keeps the scope
+syntax arguments, implicit inputs and enclosing catalog columns.
+A forwarded name keeps the scope
 of the file that supplied it. Each `expansions` entry lists `inputs`
 in declaration order with their `mode` and optional `type`. Fixed
 syntax arguments substitute into the annotation. A required input
 supplied by `..` also gives its `name`. Omitted inputs appear as
 `defaults` pairs of zero-based argument position and expression.
 An entry’s `constants` reports code reads in the selected defaults.
+When a fragment supplies rows to a projected catalog, the entry also
+describes those rows under `patterns`, with their `selections` and
+scalar `constants`. A shorthand member selects from the enclosing
+column’s catalog and appears in the family’s `constants`. An explicit
+selector appears in the contributing fragment’s `constants`.
 The input types resolve code reads in annotations and explicit syntax
 arguments using the file that supplied each name. An explicit argument
 replaces the default. A default naming an input signature contributes

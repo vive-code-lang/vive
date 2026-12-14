@@ -4164,9 +4164,13 @@ when its file supplies a default type or names with declared types.
 Each named role records its input type, edit permission, any field selection
 and the type available to body locals, if any. For example, changing
 `places: u16` to `places: u32` widens an unannotated generated input.
-A template’s `constants` records scalar code reads in its parameter
-defaults and typed inputs. For example, adding a private code to `Sizes`
-changes the array accepted by `data:word[Sizes.len]`.
+A template’s `constants` records scalar code reads in defaults, typed
+inputs and generated code columns. Adding a private code to `Sizes`
+changes the array accepted by `data:word[Sizes.len]`. When a family
+declares `columns cost:u8<Price>` and the caller supplies the member,
+the report includes each price the caller can select. The file that
+wrote `Price` supplies the catalog, unless this instance declares it.
+To use a catalog from the caller, make its name a template parameter.
 When a generated header or closure names a signature, the template’s
 `signatures` lists its resolved shape in order of use. For example,
 changing the default in a private `signature Args(n:word=3)` changes
@@ -4226,6 +4230,11 @@ The optional `defaults` pairs give zero-based positions and expressions
 used by the call. Check `constants` for code reads in these expressions.
 The input type shows known code values. If the caller supplies `Sizes.len`
 for `N`, the count comes from the caller’s file.
+For a fragment that contributes catalog rows, read its `patterns`
+and any `selections`. An explicit `Price::Low` appears in the
+fragment’s `constants`. For a bare `Low` in a `u8<Price>` column,
+look under the family’s `constants`. Two files can give that same
+selection different values.
 Signatures, typed fragment inputs, generated headers, captured roles,
 aliases and visible fields can refer to types with no exported spelling.
 `referencedTypes` reports each accessible shape under its checked identity.

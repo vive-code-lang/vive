@@ -35,12 +35,23 @@ private structure Fixed where
   deriving BEq, Hashable
 
 private abbrev Captured := Std.HashMap String (Option Fixed)
-private abbrev UseId := Origin × List (String × Option Fixed) × List String
+private structure Projection where
+  origin : Origin
+  fields : List String
+  inputs : List (String × Option Fixed)
+  fixed : List (String × String) := []
+  deriving BEq, Hashable
+
+private abbrev UseId := Origin × List (String × Option Fixed) × List String × Option Projection
 private abbrev Operand := Frame.DeclarationFamily.Operand
+
+private abbrev Constants := List (String × Json)
+private abbrev Observed := List (Array Token × Int)
 
 private structure Reads extends Generated where
   visited : Std.HashSet UseId := {}
-  reports : Std.HashMap UseId Json := {}
+  reports : Std.HashMap UseId (Json × Constants) := {}
+  cells : Constants := []
   signatures : Array Frame.DeclarationFamily := #[]
   types : List String := []
   expansions : Array Json := #[]
@@ -63,7 +74,7 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
 
 /-- Resolve only fixed scalar code reads, in their lexical catalog. -/
 private def codeReads (b : Source.HeaderBindings) (origin : Origin) (text : String)
-    (known : Thunk Captured) : List (Array Token × Int) := Id.run do
+    (known : Thunk Captured) : Observed := Id.run do
   unless text.contains ':' || text.contains '.' do return []
   let (file,line) := origin
   let .ok ts := lex file text line | return []
@@ -118,7 +129,12 @@ private def choices (key : String) (names : Unit → Array String) : Array Strin
 /-- A caller can replace a syntax default with another member or field
     of a private family. The fixed rows have already been substituted. -/
 private def selectableCodes (b : Source.HeaderBindings) (origin : Origin) (args : Thunk Captured)
-    (text : String) : List (Array Token × Int) := Id.run do
+    (text : String) : Observed := Id.run do
+  if text.endsWith "::[]" then
+    let some ref := fixedName origin args.get (text.dropRight 4) | return []
+    unless ((b.books ref.site.1).group? ref.text).isSome do return []
+    let key := if ref.site.1 == origin.1 then ref.text ++ "::[]" else text
+    return [(#[(Site.atPosition origin.2 1).token key],0)]
   unless text.contains '{' do return codeReads b origin text args
   let keys := args.get.toList.filterMap fun (k,a) =>
     a.map fun v => ("{" ++ Frame.Family.unbraced k ++ "}",v.text)
@@ -154,7 +170,7 @@ private def selectableCodes (b : Source.HeaderBindings) (origin : Origin) (args 
 
 /-- Keep the catalog and interpolated label from each row together. -/
 private def selectedCodes (b : Source.HeaderBindings) (origin : Origin) (known : Thunk Captured)
-    (loops : List Frame.Family) (term : String) : List (Array Token × Int) := Id.run do
+    (loops : List Frame.Family) (term : String) : Observed := Id.run do
   unless term.contains ':' || term.contains '.' do return []
   let read := selectableCodes b origin
   if loops.isEmpty then return read known term
@@ -171,8 +187,46 @@ private def selectedCodes (b : Source.HeaderBindings) (origin : Origin) (known :
     terms := next
   return terms.toList.flatMap (read known)
 
+private def scopedSelectors (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
+    (local_ : Captured) (identity : Thunk Frame.Substitution.Bindings) :=
+  scopes f identity fun key => do
+    let arg ← fixedName f.definitionId local_ key
+    return (b.books arg.site.1,arg.text)
+
+/-- A shorthand member reads the catalog from the enclosing schema.
+    Explicit selectors belong to the author of the contributing row. -/
+private def projectedCodes (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
+    (known : Thunk Captured) (g : Scopes) (outer? : Option Projection) : Observed × Observed := Id.run do
+  if outer?.isNone && !g.groups.any (·.fields?.isSome) then return ([],[])
+  let ids := Thunk.mk fun _ => placeholders f
+  let fixed : Frame.Substitution.Bindings := .ofList (outer?.elim [] (·.fixed))
+  let (site,inputs) := outer?.elim (f.definitionId,known) fun p =>
+    (p.origin,Thunk.mk fun _ => Std.HashMap.ofList p.inputs)
+  let mut out := []
+  let mut columns := []
+  for i in [:f.body.size] do
+    let here := g.at? i
+    let some fields := outer?.map (·.fields) <|> here.bind (·.fields?) | continue
+    let text := f.body[i]!
+    if projectedDirective text.toSubstring.trimLeft then continue
+    let values := Source.tokens text
+    if values.isEmpty then continue
+    let loops := here.elim [] (·.loops)
+    out := selectedCodes b f.definitionId known loops text ++ out
+    let keys := here.elim ids.get (·.bindings)
+    let values := if fixed.isEmpty then values else values.map fun v => Frame.Substitution.text v fixed
+    let terms := projectedCells fields keys values
+    columns := terms.flatMap (selectedCodes b site inputs loops) ++ columns
+  return (out,columns)
+
+private def columnInputs (f : Frame.DeclarationFamily) (r : Reads) (known : Captured) :=
+  r.data.foldl (init := known) fun args d =>
+    if d.header.words.head? != some "codes" || r.scopes.sites[d.header.number-1]?.getD 0 != 0 then args else
+    let name := (dataTypes d).1
+    if f.names.contains name then args else args.insert name none
+
 private def declarationCodes (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
-    (known : Thunk Captured) (r : Reads) : List (Array Token × Int) := Id.run do
+    (known : Thunk Captured) (outer? : Option Projection) (r : Reads) : Observed × Observed := Id.run do
   let collect := selectedCodes b f.definitionId known
   let atSite := fun site => collect ((r.scopes.at? site).elim [] (·.loops))
   let mut out := []
@@ -180,18 +234,36 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Source.HeaderBin
     let parent := r.scopes.groups[g.parent]!.loops
     let cells := (g.rows?.getD #[]).toList.flatMap (·.toList)
     out := (g.selector :: cells).flatMap (collect parent) ++ g.definitions.toList.flatMap (collect g.loops) ++ out
-  for d in r.data do out := (dataTypes d).2.flatMap (atSite (d.header.number-1)) ++ out
-  for (site,text) in r.patterns do out := atSite site text ++ out
+  let local_ := Thunk.mk fun _ => columnInputs f r known.get
+  for d in r.data do
+    let site := d.header.number-1
+    out := (dataTypes d).2.flatMap (atSite site) ++ out
+    if (Frame.CodeColumns.schema? d).isSome then
+      let select := selectedCodes b f.definitionId local_ ((r.scopes.at? site).elim [] (·.loops))
+      let mut seen : Std.HashSet String := {}
+      for row in d.body.extract 1 d.body.size do
+        for value in row.words.tail do
+          if value.contains ':' && !seen.contains value then
+            seen := seen.insert value
+            out := select value ++ out
+  let (direct,cells) := projectedCodes f b local_ r.scopes outer?
+  for (site,text) in r.patterns do
+    unless outer?.isSome || Source.projectedCollection f.body[site]!.toSubstring.trimLeft do
+      out := atSite site text ++ out
   for h in r.headers do
     let types := h.shape.declaration.procedure.get!.frame.formals.filterMap (·.type)
     out := types.flatMap (atSite h.site) ++ out
-  return out
+  return (direct ++ out,cells)
+
+private def constants (values : Observed) : Constants :=
+  values.map fun (ts,n) => (String.join (ts.toList.map (·.text)),integerJson n)
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     (passed : Captured := {}) (omitted? : Option (List String) := none)
-    (decls? : Option Reads := none) : List (String × Json) := Id.run do
+    (decls? : Option Reads := none) (outer? : Option Projection := none) : Constants × Constants := Id.run do
   let scope := Thunk.mk fun _ => fixedInputs f b passed f.parameters.size
-  let mut reads := decls?.elim [] (declarationCodes f b scope)
+  let (direct,cells) := decls?.elim ([],[]) (declarationCodes f b scope outer?)
+  let mut reads := direct
   for i in [:f.parameters.size] do
     let p := f.parameters[i]!
     if omitted?.isNone then
@@ -201,14 +273,14 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBi
       if omitted?.all (·.contains p.key) then
         let earlier := Thunk.mk fun _ => fixedInputs f b passed i
         reads := codeReads b f.definitionId text earlier ++ reads
-  return reads.map fun (ts,n) => (String.join (ts.toList.map (·.text)),integerJson n)
+  return (constants reads,constants cells)
 
 private def omitted (arg : Operand) := arg.begin_.pos == arg.last.pos
 
 /-- An explicit operand hides the helper's parameter name. A range
     supplying a required operand uses the name as a caller lookup. -/
 private def expansion (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
-    (args : List Operand) (supplied : Captured) : Json :=
+    (args : List Operand) (supplied : Captured) (outer? : Option Projection) : Json × Constants :=
   let bindings := Thunk.mk fun _ => args.foldl (init := ({} : Frame.Substitution.Bindings)) fun env p =>
     if p.input.captured then env else
     if omitted p then env.insert p.key (Frame.Substitution.text p.text env) else
@@ -227,10 +299,15 @@ private def expansion (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     guard (p.input.captured || (scope.before f.definitionId p.text).isNone)
     return (i,p.text)
   let row := Json.mkObj [("inputs",toJson inputs)]
-  if defaults.isEmpty then row else
-  let row := row.setObjVal! "defaults" (toJson defaults)
-  let codes := templateConstants f b supplied (some ((args.filter omitted).map (·.key)))
-  if codes.isEmpty then row else row.setObjVal! "constants" (Json.mkObj codes)
+  if defaults.isEmpty && outer?.isNone then (row,[]) else
+  let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
+  let body? : Option Reads := outer?.map fun _ =>
+    let scopes := scopedSelectors {f with statements := false} b known.get (Thunk.mk fun _ => placeholders f)
+    {patterns := #[(0,projectedText f.body)],scopes}
+  let row := body?.elim row fun r => r.toGenerated.report row f {}
+  let (codes,cells) := templateConstants f b supplied (some ((args.filter omitted).map (·.key))) body? outer?
+  let row := if codes.isEmpty then row else row.setObjVal! "constants" (Json.mkObj codes)
+  (row,cells)
 
 /-- A generated worker can name an earlier private type directly or use
     a syntax default as its annotation. Its own type parameters shadow both. -/
@@ -278,8 +355,8 @@ private instance : Inhabited Region := ⟨{}⟩
 
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
-    (available : Thunk (Std.HashSet Origin)) (passed : Captured)
-    (follow : (g : Frame.DeclarationFamily) → Captured → g.definitionId ∈ available.get → StateM Reads Unit) :
+    (available : Thunk (Std.HashSet Origin)) (passed : Captured) (outer? : Option Projection)
+    (follow : (g : Frame.DeclarationFamily) → Captured → Option Projection → g.definitionId ∈ available.get → StateM Reads Unit) :
     StateM Reads Unit := do
   if f.signature?.isSome then return ()
   let scope := b.inputs?.getD {}
@@ -301,10 +378,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   unless groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return ()
   let local_ := fixedInputs f b passed f.parameters.size
   let identity := Thunk.mk fun _ => placeholders f
-  let selected := scopes f identity fun key => do
-    let arg ← fixedName f.definitionId local_ key
-    return (b.books arg.site.1,arg.text)
-  unless selected.sites.isEmpty do modify fun r => {r with scopes := selected}
+  let rowsOf := if outer?.isSome then {f with statements := false} else f
+  let selected := scopedSelectors rowsOf b local_ identity
+  unless f.statements || selected.sites.isEmpty do modify fun r => {r with scopes := selected}
   if needed && !selected.sites.isEmpty then owner := b.providers f.file
   let typed := typed || !owner.isEmpty
   let line := selected.line f identity
@@ -331,8 +407,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     let region := regions[k]!
     let env := region.env
     let local_ := region.inputs
+    let fields? := selected.columns? j
+    if fields?.isSome && !Frame.FamilyDirective.starts f.body[j]!.toSubstring.trimLeft "expand" then continue
     if let some row := rows[j]? then
       if Source.Rows.topLevel row.slice && dataHead row.slice then
+        if Source.projectedCollection row.slice || (selected.columns? (j+1)).isSome then
+          unread := j :: unread
+          continue
         let .ok (next,entry) := ctx.get.plan env row | do
           unread := j :: region.settings ++ unread
           continue
@@ -345,6 +426,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
           let (name,ts) := dataTypes d
           annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation)
             name issued (selected.at? j)
+        let ds := if !Source.codesHead row.slice then ds else
+          ds.map (symbolicCells f.body ((selected.at? j).elim identity.get (·.bindings)).contains)
         modify fun r => {r with data := r.data ++ ds,types := types ++ r.types}
         continue
     let raw := f.body[j]!.toSubstring.drop ((selected.at? j).elim f.indent (·.indent))
@@ -377,20 +460,31 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
           if p.input.captured || omitted p then args
           else args.insert p.key (fixedArgument b f.definitionId local_ p.text)
         let implicit := operands.filterMap fun p => p.supplied?.map fun _ => p.key
-        let use := (g.definitionId,supplied.toList,implicit)
+        let reads ← get
+        let project? := outer? <|> fields?.map fun fields =>
+          {origin := f.definitionId,fields,inputs := (columnInputs f reads local_).toList}
+        let project? := project?.map fun p =>
+          let fixed := operands.filterMap fun a => do
+            guard (!a.input.captured && !omitted a && Identifier.valid a.text)
+            let bound := (selected.at? j).elim (f.names.contains a.text) (·.bindings.contains a.text)
+            let value ← if bound then p.fixed.lookup a.text else some a.text
+            return (a.key,value)
+          {p with fixed}
+        let use := (g.definitionId,supplied.toList,implicit,project?)
         if (← get).visited.contains use then continue
-        let row := ((← get).reports[use]?).getD (expansion g b operands supplied)
+        let row := ((← get).reports[use]?).getD (expansion g b operands supplied project?)
         modify fun r => {r with
           visited := r.visited.insert use
           reports := r.reports.insertIfNew use row
-          expansions := r.expansions.push row}
+          cells := row.2 ++ r.cells
+          expansions := r.expansions.push row.1}
         let annotations := operands.filterMap fun p => match p.input with
           | .capture (.value (some ty)) => some (Frame.TypeNames.expandNotation ty.val)
           | _ => none
         unless annotations.isEmpty do
           let args := annotationTypes g (b.providers g.file) supplied b.providers annotations
           modify fun r => {r with types := args ++ r.types}
-        follow g supplied _found
+        follow g supplied project? _found
       continue
     for i in [:ts.size] do
       let head := ts[i]!
@@ -456,9 +550,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     calls across sibling paths. -/
 private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
-    (available : Thunk (Std.HashSet Origin)) (passed : Captured) : StateM Reads Unit :=
-  scanHeaders f b roles needed templates available passed fun g supplied _found =>
-    headerReads g b roles true templates (.pure (available.get.erase g.definitionId)) supplied
+    (available : Thunk (Std.HashSet Origin)) (passed : Captured) (outer? : Option Projection) : StateM Reads Unit :=
+  scanHeaders f b roles needed templates available passed outer? fun g supplied project? _found =>
+    headerReads g b roles true templates (.pure (available.get.erase g.definitionId)) supplied project?
 termination_by available.get.size
 decreasing_by
   change (available.get.erase g.definitionId).size < available.get.size
@@ -499,7 +593,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
       let bindings := (files.readerInputs?.map (·.bindings file)).get!
       let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}
-      let reads := ((headerReads f bindings roles (f.file != file || !pending.isEmpty) templates available {}).run {reports}).2
+      let reads := ((headerReads f bindings roles (f.file != file || !pending.isEmpty) templates available {} none).run {reports}).2
       reports := reads.reports
       for ty in typeRoots reads.types do pending := pending.erase ty
       types := reads.types ++ types
@@ -511,7 +605,8 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
       row := reads.toGenerated.report row f (display?.getD {})
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
-      let constants := templateConstants f bindings (decls? := some reads)
+      let (codes,cells) := templateConstants f bindings (decls? := some reads)
+      let constants := codes ++ cells ++ reads.cells
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)
       unless f.roles.isEmpty do
         row := row.setObjVal! "roles" (roleFacts roles spell)

@@ -583,6 +583,42 @@ pub family Make name
     assert capture(family.replace("Lower Upper", "Lower=0 Upper=1"))["templates"] == old
     assert capture(family.replace("Slots=2", "Slots=1"))["templates"] != old
     assert capture(family.replace("Lower Upper", "Upper Lower"))["templates"] != old
+    column = """codes Ink = Red=2 Blue=5
+pub family Palette name key=Red
+  pub codes name columns color:u8<Ink>
+    First key
+"""
+    old = capture(column)["templates"]
+    explicit = column.replace("<Ink>", "").replace("First key", "First Ink::{key}")
+    assert capture(explicit)["templates"] == old
+    assert capture(column.replace("Blue=5", "Blue=4"))["templates"] != old
+    projected = """codes Ink = Red=2 Blue=5
+codes Labels = First Last
+fragment Rows(syntax color)
+  static for tag in Labels
+    {tag} color
+pub family Palette name key=Red Book=Ink width=u8
+  pub static codes name columns color:width<{Book}>
+    expand Rows(key)
+"""
+    old = capture(projected)["templates"]
+    for a, b in (("First Last", "Last First"), ("Blue=5", "Blue=7"), ("{tag} color", "{tag} Red")):
+        assert capture(projected.replace(a, b))["templates"] != old
+    fixed = projected.replace("Rows(key)", "Rows(Red)")
+    assert capture(fixed.replace("Blue=5", "Blue=7"))["templates"] == capture(fixed)["templates"]
+    # The shorthand and explicit member have the same spelling in two scopes.
+    pigment = work / "pigment.vive"
+    pigment.write_text("codes Ink = Red=3\npub fragment Paint(syntax key)\n  order key Ink::Red\n")
+    owner = """import pigment (Paint)
+codes Ink = Red=2
+pub family Palette name
+  pub static codes name columns shade:u8<Ink> cost:u8
+    expand Paint(Red)
+"""
+    old = capture(owner)["templates"]
+    assert capture(owner.replace("Red=2", "Red=5"))["templates"] != old
+    pigment.write_text(pigment.read_text().replace("Red=3", "Red=4"))
+    assert capture(owner)["templates"] != old
     selected = """codes Keys = A B
 pub family Make name enabled=1
   static if enabled == 1

@@ -437,9 +437,16 @@ A private alias applies to `signature` inside your file.
 For a declaration family whose generated inputs omit their types, check
 `roles.default` and `roles.named` on the family’s API entry. These
 types and the `arithmetic` mode come from the family’s defining file.
-If a parameter default or input type reads a code, `constants` gives its value.
+Check `constants` for code values used in parameter defaults, input
+types and generated catalogs. If a column reads a caller-selected
+member of a private catalog, look here for the available values.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
+If a `static codes` declaration uses a loop or fragment, check
+`patterns` for the declaration and `selections` for the rows of
+a named collection. Under `expansions`, a contributing fragment
+shows its member rows and any explicit code selections. A shorthand
+member uses the family’s column, so look for that value on the family.
 A family or fragment can use a private signature in a generated
 header or closure. Look under `signatures` for those inputs, defaults
 and exits. This includes a signature passed by name to a nested helper.
