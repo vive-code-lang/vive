@@ -67,7 +67,7 @@
 +  let input := Lean.toJson (row.number,cols)
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "template_actuals",.str path,input]).compress)
 +  unless statements do
-+    let use := Lean.toJson (name.line,owner,header,u.bindings.toList)
++    let use := Lean.toJson ((name.line,path,u.name,family.file),owner,header,u.bindings.toList)
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "family_use",.str path,use]).compress)
 +  return u.invoked path row
  

@@ -121,6 +121,7 @@ OUTCOMES = {
     "shared_exits": 42,
     "shared_roles": 66050,
     "captured_roles": 262144,
+    "fragment_issuers": 2145,
     "signature_names": 77,
     "slice_types": 61,
     "openings": 227,
@@ -251,10 +252,11 @@ def package_conflict(work, draft, vive):
 
 
 def versioned_dependencies(work, draft, vive):
-    """A worker, a type and a code family named Wide come from three packages."""
+    """Different codecs provide the workers, types and templates used by this client."""
     work.mkdir()
-    for version, body in (("1", "type Small = u8\ntype Size = word\n"
-                                "pub fn small():Small => 7\npub fn Wide(x:word):word => x + 17\n"),
+    for version, body in (("1", "type Small = u8\ntype wide = Small\ntype Size = word\n"
+                                "pub fn small():Small => 7\npub fn Wide(x:word):word => x + 17\n"
+                                "pub fn Convert(x:word):word => x + 1\n"),
                           ("2", "type Wide = u16\npub fn wide():Wide => 256\n")):
         library = work / version
         library.mkdir()
@@ -274,22 +276,24 @@ def versioned_dependencies(work, draft, vive):
                                    '[[exports]]\nprocedures="Commands::*"\n[native]\nlocal=["vive_Commands::*"]\n')
     (app / "other.vive").write_text("pub fn relay():word => 42\n")
     lib = app / "lib.vive"
-    lib.write_text("private type codec = Size\ntype small = u16\ncodes Commands = Wide small\ninstantiate Convert(convert, Wide)\n"
-                   "pub fn sum(a:Small,b:Wide):codec => word(Wide(word(a))?) + convert(b)?\n"
-                   "pub fn main():word => sum(small()?,wide()?)? + relay()? + Wide::Seed\n")
+    lib.write_text("private type codec = Size\ntype small = u16\ncodes Commands = Wide small wide\ninstantiate Convert(convert, Wide)\n"
+                   "pub fn sum(a:wide,b:Wide):codec => word(Wide(word(a))?) + convert(b)?\n"
+                   "family wide(name)\n  pub fn name():word => Convert(sum(small()?,wide()?)?)? + relay()? + Wide::Seed\n"
+                   "instantiate wide(main)\n")
     files, candidate = propose([app], draft)
     candidate[lib] = candidate[lib].replace("b:Wide", "b:u16")
     check_project(vive, app, files, candidate, [])
     assert any("sum changed parameters" in issue for issue in files[lib].issues)
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", app, "--entry", "main")["result"] == 562
+    assert run(vive, "run", app, "--entry", "main")["result"] == 563
     assert run(vive, "run", app, "--entry", "Wide", "--inputs", "3")["result"] == 20
     library = work / "client.so"
     run(vive, "package", "build", app, "--kind", "shared", "-o", library, "--cache", work / "cache")
-    small = ctypes.CDLL(str(library)).vive_small
-    small.restype = ctypes.c_bool
-    result = ctypes.c_uint8()
-    assert small(ctypes.byref(result)) and result.value == 7
+    exports = ctypes.CDLL(str(library))
+    for fn, result, expected in ((exports.vive_small, ctypes.c_uint8(), 7),
+                                 (exports.vive_wide, ctypes.c_uint16(), 256)):
+        fn.restype = ctypes.c_bool
+        assert fn(ctypes.byref(result)) and result.value == expected
 
 
 def feature_exports(work, draft, vive):
@@ -1267,13 +1271,13 @@ def imported_worker(work, draft, vive):
     assert run(vive, "run", markers, "--entry", "main")["result"] == 33
     assert run(vive, "run", app, "--entry", "main")["result"] == 14
 
-    # The caller never reads the type. Both the literal and the default
-    # in the family's scope must still select the worker.
+    # The caller publishes both workers. The private family and its
+    # default still select the original functions.
     (work / "width.vive").write_text("type Step = u16\n")
     (work / "defaults.vive").write_text("import bits.vive\nimport width.vive\n"
-                                        "fn size():word => sizeof<Step>()\nfamily Run(name, Op=Step)\n"
-                                        "  fn name():word => word(Op(1)?) + word(Step(1)?)\n")
-    app.write_text("pub import bits.vive\nimport defaults.vive\ninstantiate Run(main)\n")
+                                        "fn size():word => sizeof<Step>()\nfamily Step_call(name, Op=Step)\n"
+                                        "  fn name():word => word(Op(1)?) + word(Step(1)?) + Step_call(0)?\n")
+    app.write_text("pub import bits.vive\nimport defaults.vive\ninstantiate Step_call(main)\n")
     # The same written type can be a generic parameter in one expansion
     # and a privately imported alias in the other.
     shadow = work / "shadow.vive"
@@ -1281,7 +1285,7 @@ def imported_worker(work, draft, vive):
                       "  struct name<Param> value:Step\n  fn extent<Param>():word => sizeof<Step>()\n"
                       "instantiate Layout(One, first, Step)\ninstantiate Layout(Two, second, Other)\n"
                       "fn main():word => first<word>()? + second<word>()? + sizeof<One<word>>() + sizeof<Two<word>>()\n")
-    expected = {app: 4, shadow: 20}
+    expected = {app: 9, shadow: 20}
     for path, value in expected.items():
         assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == value
     assert main(["--write", str(app), str(shadow)], draft=draft, vive=vive) == 0
@@ -1477,6 +1481,7 @@ def check(draft, vive):
                         "slice_types": ("slice_schema",),
                         "selected_calls": ("worker_rows",),
                         "selected_catalogs": ("catalog_rows", "east", "west", "fees"),
+                        "fragment_issuers": ("fragment_codec", "fragment_private", "fragment_public", "fragment_client"),
                         "selected_cells": ("fees", "fee_columns"),
                         "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")

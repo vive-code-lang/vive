@@ -139,6 +139,8 @@ class Draft(Source):
         self.added_inputs = {}
         self.added_defaults = set()
         self.template_lines = {}
+        self.templates = report["templates"]
+        self.template_uses = {}
         self.private_types = set(self.bindings["privateTypes"])
         self.hidden_catalogs = dict(self.bindings["aliasCatalogs"])
         self.local_exports = set(dict(report["exports"]).get(str(path), ()))
@@ -353,6 +355,12 @@ class Draft(Source):
                     if not builtin:
                         self._traces.setdefault("external_workers", []).append((f"{path}:{line}", spelling))
             if src:
+                if name in ("fragment_use", "family_use"):
+                    (line, (caller, (member, issuer))), declaration = payload
+                    if scope := sources.get(Path(src.locate(caller))):
+                        key = member, src.locate(issuer)
+                        scope.template_uses.setdefault(key, set()).add(f"{src.path}:{line}")
+                    payload = line, declaration
                 if name in ("catalog_read", "cast_read"):
                     src._traces.setdefault("syntax_read", []).append(payload)
                 src._traces.setdefault(name, []).append(payload)

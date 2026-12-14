@@ -1,0 +1,18 @@
+import fragment_private.vive
+pub import fragment_public.vive
+fragment Apply Add dst
+  expand Add dst
+fragment Relay op dst
+  expand Apply op dst
+family Effects
+  static for op in [Add More]
+    fn use_{op}():word
+      x := 0
+      expand Relay op x
+      return x
+instantiate Effects
+pub fn local():word
+  x := Start::Base
+  expand Add x
+  x += use_Add()? + use_More()?
+  return x

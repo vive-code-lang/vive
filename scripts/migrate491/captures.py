@@ -1312,12 +1312,37 @@ def _bind_type_names(renamed, reads, applications):
             src.bound_names[span] = "choice_type", calls
 
 
+def _select_templates(targets, rows, scopes):
+    """Supply the selected declaration through each enclosing expansion."""
+    from .numbers import instance_arguments, observed_instance
+
+    requests = defaultdict(dict)
+    for site, aliases in targets.items():
+        src, row = rows[site]
+        term = NAME.match(src.text, row[templates.argument_start(row) - 1].start)
+        scope = scopes.get(site)
+        own = aliases.get((str(src.path), term[0]))
+        if own and not scope:
+            src.replace(*term.span(), own)
+            continue
+        choices = defaultdict(set)
+        for at, stack in src.invocations.items():
+            if any(f"{file}:{line}" == site for (file, line), _ in stack):
+                _, use = observed_instance(src, *at, pos=term.start(), rows=())
+                _, name = expand_name(term[0], dict(use.bindings) | dict(use.local))
+                choices[use].add(aliases.get((src.locate(at[0]), name), name))
+        requests[src][term.span()] = term.start(), "selected_template", choices
+    for src, inputs in requests.items():
+        for span, name in instance_arguments(src, inputs, caller_scope=True, unused="_").items():
+            src.replace(*span, name)
+
+
 def _linked_names(files, declared, casts):
-    """Split a worker and a type or code family selected in the same caller."""
-    selected, renamed = {}, {}
+    """Keep a worker distinct from other declarations selected in the same caller."""
+    selected, renamed, targets = {}, {}, defaultdict(dict)
     callers = [src for src in files.values() if src.imports or src.libraries or src.dependency_routes]
     if not callers:
-        return selected, renamed
+        return selected, renamed, targets
     # A template can spell the operation in a different file from the
     # expansion that chose its target.
     called = defaultdict(set)
@@ -1354,8 +1379,47 @@ def _linked_names(files, declared, casts):
         from .imports import _visible
         return _visible(str(src.path), dict(src.bindings["exports"]), dict(src.bindings["reexports"]))
 
-    def rename_type(src, name, origin, target):
+    def syntax_file(site):
+        return site.rpartition(":")[0] if isinstance(site, str) else site[0]
+
+    def name_owner(src, name, origin):
+        if name in declared[src]:
+            return str(src.path)
+        issuers = published(src).get(name, ())
+        if len(issuers) == 1:
+            return next(iter(issuers))
+        if name in src.private_types:
+            return str(src.path)
+        if site := src.bindings["syntax"].get(name):
+            return syntax_file(site) or origin
+        return origin
+
+    def template_bindings(src):
         here = str(src.path)
+        # Linked workers also compete with declarations elsewhere in the package.
+        families = {name: p for name, p in src.templates
+                    if name in src.dependency_routes or p in published(src).get(name, ())}
+        calls = src.template_uses
+        families.update(calls.keys())
+        # A private expansion can select a different issuer from a public import.
+        for (name, issuer), lines in calls.items():
+            keep = name_owner(src, name, families[name])
+            if issuer == keep:
+                continue
+            alias = fresh(reserved(src), name + "_template")
+            src.catalog_aliases[alias] = name, issuer
+            if keep != here:
+                src.catalog_aliases[name] = name, keep
+            for site in lines:
+                targets[site][here, name] = alias
+        return families
+
+    def rename_type(src, name, origin, target, site):
+        if isinstance(site, list):
+            src.hidden_catalogs.setdefault(name, origin)
+        here = str(src.path)
+        if (here, name) in renamed:
+            return
         if origin == here:
             if name in src.private_types:
                 alias = fresh(reserved(src), name + "_type")
@@ -1379,38 +1443,59 @@ def _linked_names(files, declared, casts):
         syntax = src.bindings["syntax"]
         types = {name: target for (k, target), name in opened.items() if k == "types"}
         workers = {(s["name"], s["declaration"]["file"]) for s in src.signatures if s["scope"] == "imported"}
+        families = template_bindings(src)
+        for name, family in families.items():
+            site = syntax.get(name)
+            if not site or published(src).get(name) != {family}:
+                continue
+            origin = local.get(name, syntax_file(site))
+            if origin and origin != family:
+                rename_type(src, name, origin, types.get(name), site)
+                if family != here:
+                    src.catalog_aliases[name] = name, family
         for name, worker in src.bindings["origins"]:
             site = syntax.get(name) or syntax.get(opened.get(("types", name)))
-            if not site or worker == here:
-                continue
             # A grant can also have its own issuer, such as the Vector frame.
             uses = called.get((here, name))
-            if (name, worker) not in workers and not uses:
+            if worker == here:
+                if site or name not in families:
+                    continue
+            elif (name, worker) not in workers and not uses:
                 continue
-            origin = site.rpartition(":")[0] if isinstance(site, str) else local.get(name, site[0])
-            if name in src.private_types:
+            if not site:
+                origin = families.get(name)
+            elif name in src.private_types:
                 origin = here
+            else:
+                origin = local.get(name, syntax_file(site))
             if not origin or worker == origin:
                 continue
             public = published(src).get(name, ())
-            if worker in public and origin in public:
+            if worker in public and (origin in public or not site and len(public) > 1):
                 # Keeping only the first import would silently remove a public declaration.
                 src.review(0, f"rename the worker or the other public declaration named {name}")
                 continue
-            if (origin == here and worker in public) or (name not in local and origin != here):
+            if not site:
+                keep = name_owner(src, name, origin)
+                if keep != here:
+                    src.catalog_aliases[name] = name, keep
+                if keep == worker and (worker == here or not uses or uses == {src}):
+                    continue
+            elif (origin == here and worker in public) or (name not in local and origin != here):
                 if len(public) == 1 and origin not in public:
                     # The published spelling stays at its original issuer.
                     owner, = public
-                    if isinstance(site, list) and owner == worker:
-                        src.hidden_catalogs.setdefault(name, origin)
-                    rename_type(src, name, origin, types.get(name))
-                    src.catalog_aliases[name] = name, owner
+                    rename_type(src, name, origin, types.get(name), site)
+                    issuer = name, owner
                 elif (uses and not public and name not in src.catalog_aliases
                       and isinstance(site, str) and (here, name) not in type_uses()):
-                    src.catalog_aliases[name] = name, worker
+                    issuer = name, worker
+                else:
+                    issuer = src.catalog_aliases.get(name, (name, origin))
+                if issuer[1] != here:
+                    src.catalog_aliases[name] = issuer
                 # An imported family can see a cast even if the caller reads
                 # only the worker. Give such a call its own input.
-                issuer = src.catalog_aliases.setdefault(name, (name, origin))
                 if issuer == (name, worker) and uses == {src}:
                     continue
             alias = opened.get(("calls", name))
@@ -1423,7 +1508,7 @@ def _linked_names(files, declared, casts):
             selected[here, name] = alias
     if renamed:
         _bind_type_names(renamed, type_reads(), applications)
-    return selected, renamed
+    return selected, renamed, targets
 
 
 def _operations(src, selected, renamed, casts):
@@ -1599,9 +1684,9 @@ def rewrite(files, sdk=()):
     # evaluator's choice at each expansion of the same written operand.
     casts = {((src.path, *src.position(pos)), site, value.partition("<")[0])
              for src in files.values() for pos, (site, value) in src.trace("cast_read")}
-    linked, renamed = _linked_names(files, local_names, casts)
+    linked, renamed, targets = _linked_names(files, local_names, casts)
     operations = {src: _operations(src, linked, renamed, casts) for src in files.values()}
-    if not fragments and not any(src.selectors or src.hidden_catalogs for src in files.values()):
+    if not targets and not fragments and not any(src.selectors or src.hidden_catalogs for src in files.values()):
         return _value_operations(files, {}, operations, local_names)
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
@@ -1907,3 +1992,4 @@ def rewrite(files, sdk=()):
     shared_expansions(fragments, rows, gaps)
     for site, fragment in fragments.items():
         _expose(fragment, *rows[site], rows, gaps, scopes)
+    _select_templates(targets, rows, scopes)

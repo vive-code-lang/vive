@@ -278,9 +278,9 @@ def native_exports(src, selection, files):
     remaining = members({n: p for n, p in selection.native.items() if n not in selection.published})
     if not remaining:
         return []
-    # Preserve the authored root type when only the C worker is linked.
+    # Preserve the authored root declaration when only the C worker is linked.
     local = {name for s in files.values() if not s.adapter and getattr(s, "manifest", None) == src.path
-             and not s.module_prefix for name in s.local_exports & s.bindings["typeHeads"].keys()}
+             and not s.module_prefix for name in s.local_exports}
     linked = local & selection.exports
     conflicts = [(m, n) for m, n in remaining if n in linked]
     if conflicts:

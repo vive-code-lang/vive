@@ -166,7 +166,7 @@ def import_dependencies(src, manifests):
         name = sig["name"]
         if src.module_prefix + name not in selection.exports:
             continue
-        if sig["scope"] == "imported":
+        if sig["scope"] == "imported" and name not in local:
             exported.add(name)
             owners.setdefault(name, sig["declaration"]["file"])
         for field in ("parameters", "success", "failure"):
@@ -234,6 +234,9 @@ def import_dependencies(src, manifests):
                 src.dependency_names[name] = module + "." + member
                 # A sibling can publish codes under the dependency's type name.
                 if name in local and name in src.bindings["typeHeads"]:
+                    # A selected alias already imports this type.
+                    if name in src.selected_types.values():
+                        continue
                     src.local_types.setdefault(name, (origin, False))
                 selected[module].add(spelling)
             key = src.module_prefix + name
@@ -493,6 +496,9 @@ def observe_project(path: Path, draft: Path, features=()):
         if home.is_relative_to(draft):
             continue
         if name in ("fragment_use", "family_use"):
+            scope = payload[0][1]
+            scope[0] = locate(scope[0], home)
+            scope[1][1] = locate(scope[1][1], home)
             payload[1][0] = locate(payload[1][0], home)
         if name == "fragment_read":
             payload[2] = locate(payload[2], home)

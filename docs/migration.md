@@ -104,16 +104,32 @@ file such as `vive_exports.vive` to the package sources. Even a package
 with `sources = []` can keep a C type such as `vv_owned_Mutex` this way.
 When the C worker and a linked record share a name, a separate module
 such as `header_types` publishes the record. If the root already publishes
-a type called `Entry`, the linked C worker can move to
-`header_workers.Entry`. The C symbol stays the same. To call that worker
-from the command line, copy the new procedure name from the manifest
-and use `--entry header_workers.Entry`. If the worker was part of a
+a type, catalog, interface, family or fragment called `Entry`, the
+linked C worker can move to `header_workers.Entry`. The C symbol stays
+the same. To call that worker from the command line, copy its new name
+from the manifest and use `--entry header_workers.Entry`. If the worker was part of a
 wildcard selection, migration lists the procedures selected by that
 catalog explicitly and updates any matching native placement lists.
 Update these lists when you add new procedures.
 
-If a module exports a value type and a separate procedure or interface with
-the same name, rename one and update its uses. If an import qualifier shares
+A family or fragment can also share its name with a worker from
+another dependency. A separate import such as `Entry as Entry_call`
+lets `instantiate Entry(name)` expand the family and `Entry_call(3)?`
+call the original worker. If a type from a third provider also uses that
+name, migration can select the type as `Entry_type`. Its declaring module
+stays the same.
+
+[This file](../tests/migration/fragment_codec.vive491) imports two fragments
+named `More`. After migration it expands the private one as
+`More_template` and publishes the other as `More` for
+[the caller](../tests/migration/fragment_issuers.vive491).
+The relay takes the selected name as a syntax input. The static loop
+keeps `Add` and `More` for the generated worker names and passes
+each private fragment in a separate column.
+
+If a module publishes both a worker and another declaration under the
+same name, rename one and update its uses. Do the same for a value type
+and an interface with the same public name. If an import qualifier shares
 a name with a declared or imported value type or interface, use `as` to
 rename the qualifier and update references to that module.
 

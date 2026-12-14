@@ -1,0 +1,6 @@
+fragment Start dst
+  dst = 1
+fragment Add dst
+  dst += 2
+fragment More dst
+  dst += 4

@@ -62,6 +62,7 @@ private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
 
 structure Members where
   names : Array (String × List String)
+  templates : List (String × String)
   layouts : Std.HashMap String String
   grants : Std.HashMap String (Std.HashMap String String)
 
@@ -91,7 +92,8 @@ def fileNames (files : Source.Files) (modules : List Source.Module)
     if p.byteMap.isSome && !p.isPrivate then extra := extra.insert p.origin (p.sourceName :: extra.getD p.origin [])
   let names := files.texts.toArray.map fun (file,src) =>
     (file,extra.getD (label file) [] ++ sourceNames files available file src)
-  return {names,layouts,grants}
+  let templates := available.toList.flatMap fun (file,defs) => defs.keys.map fun name => (name,file)
+  return {names,templates,layouts,grants}
 
 /-- A published group stores Core types. Write its loans and dimensions in
     Surface source while retaining qualified nominal names. -/

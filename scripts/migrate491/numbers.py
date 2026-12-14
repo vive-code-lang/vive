@@ -294,7 +294,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
-        specialized = base in ("operand_type", "choice_type", "type_arity", "worker")
+        specialized = base in ("operand_type", "choice_type", "type_arity", "selected_template", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
                 return ty

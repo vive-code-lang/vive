@@ -25,7 +25,7 @@
 +        let read := Lean.Json.arr #[.str path,.str u.name,.str owner,r.origin.migrationSite]
 +        let event := Lean.Json.arr #[.str "fragment_read",.str (file path r),read]
 +        dbgTrace ("VIVE491 " ++ event.compress) fun _ => u
-+      let use := Lean.toJson (r.origin.number, owner, header, u.bindings.toList)
++      let use := Lean.toJson ((r.origin.number,path,u.name,u.family.file), owner, header, u.bindings.toList)
 +      let event := Lean.Json.arr #[.str "fragment_use", Lean.toJson (file path r), use]
 +      let u := dbgTrace ("VIVE491 " ++ event.compress) fun _ => u.invoked (file path r) r.origin
        let kids ← inserted u r (active.enter r u) []
