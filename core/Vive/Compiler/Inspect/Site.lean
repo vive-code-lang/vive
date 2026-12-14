@@ -146,7 +146,7 @@ private def selectedInputs (e : Effects p) (target : CheckedProc) (types : List 
     some ({p with procs := workers}, (dispatch.names.rename chosen).name)
   else do
     let bindings := target.decl.params.zip types
-    let eligible := ScalarInputs.instanceInput p
+    let eligible := ScalarInputs.instanceInput (.ofChecked p)
     let reads := target.decl.args.zipIdx.filterMap fun (arg,i) =>
       if arg.live && eligible (arg.ty.subst bindings) then some (site,i) else none
     let roots := p.methodRoots ++ if typed then [chosen] else []

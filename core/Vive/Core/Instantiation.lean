@@ -69,11 +69,30 @@ private def readDemands (q : CheckedProc) (arena : Option StorageInputs.Arenas :
       let ty := slots.get[slot]!.ty
       if ty.owns && stored.contains ty then some (site,i) else none
 
+private structure InputUses where
+  calls : Thunk (ScalarInputs.Retained ProcInstance)
+  allowed : Nat → Bool
+
+/-- Calls at many sites can ask for the same abstract permission. -/
+private def inputQuery (n : Nat) (allowed : Nat → Bool) : {query : Nat → Bool // query = allowed} :=
+  let checks := deferredIndex fun _ => Array.ofFn fun i : Fin n => deferredIndex fun _ => allowed i
+  let query := fun i => match checks.get[i]? with
+    | some check => check.get
+    | none => allowed i
+  ⟨query, by
+    funext i
+    by_cases h : i < n <;> simp [query,checks,deferredIndex,Thunk.get,Array.getElem?_ofFn,h]⟩
+
+/-- Prepare each demanded worker once, including its scalar write footprint. -/
+private def readTable {p : Checked} (reader : ScalarInputs.Reader p) :=
+  deferredIndex fun _ => p.indexByName fun q => deferredIndex fun _ =>
+    reader.withInputs q fun allowed =>
+      InputUses.mk (Thunk.mk fun _ => ScalarInputs.bodyUses q) (inputQuery q.decl.args.length allowed).val
+
 private def unresolvedRead (p : Checked) :=
-  let reader : ScalarInputs.Reader p := {}
+  let uses := readTable (p := p) {}
   p.procs.any fun q => (readDemands q).any fun (site,i) =>
-    (reader.context.val.find? site.name).any fun target =>
-      reader.withInputs target fun allowed => !allowed i
+    (uses.get[site.name]?).any fun worker => !worker.get.allowed i
 
 /-- Open type arguments may leave every slot and selection fixed.
     An optional alias must also have all its reachable implementations. -/
@@ -106,9 +125,8 @@ def ScalarInputs.Reader.fixedForReads {p : Checked} (reader : ScalarInputs.Reade
   return closed.isOk
 
 /-- Substitution can change read permissions on scalars and arena owners. -/
-def ScalarInputs.instanceInput (p : Checked) : Ty → Bool :=
-  let stored := (StorageInputs.Arenas.ofChecked p).contains
-  fun ty => ty.isScalar || (ty.owns && stored ty)
+def ScalarInputs.instanceInput (stored : StorageInputs.Arenas) (ty : Ty) :=
+  ty.isScalar || (ty.owns && stored.contains ty)
 
 /-- Open helpers forward through the finite set of written calls. For
     an instance, follow input positions across unreachable calls only
@@ -118,19 +136,18 @@ def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.R
     (known := Std.HashSet.ofList prior) (hasUnreachable := p.procs.any (!·.unreachableGenerics.isEmpty)) :
     List ProcInstance := Id.run do
   let methods := p.methodReader reads.length
-  let uses := deferredIndex fun _ =>
-    p.proceduresByName.map fun _ q => (Thunk.mk fun _ => ScalarInputs.bodyUses q, reader.withInputs q id)
+  let uses := readTable reader
   let growing := deferredIndex fun _ => p.unreachableGrowth
   let next := fun (name : String) (i : Nat) =>
-    ((uses.get[name]?.bind fun (body,_) => body.get[i]?.join).getD [])
+    ((uses.get[name]?.bind fun worker => worker.get.calls.get[i]?.join).getD [])
   let demand := fun (u : ProcInstance × Nat) => (u.1,some u.2)
   -- Only reuse scalar permissions here for known scalar slots.
   -- An open formal can still need a typed storage grant check.
   let needed := fun (site : ProcInstance) (i : Nat) =>
     (reader.context.val.find? site.name).any fun q =>
       !ScalarInputs.scalarType q.decl q.decl.args[i]!.ty ||
-      (uses.get[site.name]?).any fun (_,allowed) => !allowed i
-  let eligible := ScalarInputs.instanceInput p
+      (uses.get[site.name]?).any fun worker => !worker.get.allowed i
+  let eligible := ScalarInputs.instanceInput (.ofChecked p)
   let required := fun (site : ProcInstance) => (reader.context.val.find? site.name).elim [] fun q =>
     let bindings := q.decl.params.zip site.types
     q.decl.requiredReadOnly.filterMap fun i =>

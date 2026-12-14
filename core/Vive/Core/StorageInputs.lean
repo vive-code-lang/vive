@@ -2,6 +2,7 @@
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Core.IR.Operands
 import Vive.Core.IR.StoredTypes
+import Vive.Core.Requirements.Structural
 import Vive.Core.IR.TypeTraversal
 import Vive.Core.DeferredIndex
 import Vive.Analysis.Indexed
@@ -12,45 +13,59 @@ open ScalarInputs (Formal Forwarding forwardingPlan)
 
 structure Arenas where
   fields : Thunk Bool
-  layouts : Thunk (Std.HashMap String Record)
+  stored : Ty → Bool
 
 private def arena (t : Ty) := t matches .destinations _
 
-def Arenas.ofChecked (p : Checked) : Arenas :=
+private def hasNominal (t : Ty) := t.anyTerm (· matches .named ..)
+
+private def Arenas.index (p : Checked) (cache : (f : Ty → Bool) → TypeQuery f) : Arenas :=
+  let layouts := deferredIndex fun _ => Record.byName p.records
+  let stored := deferredIndex fun _ => cache fun t => (Ty.storedTypes layouts.get [t]).toOption.any (·.any arena)
   ⟨deferredIndex fun _ => p.records.any fun r => r.fields.any fun f => f.ty.anyTerm arena,
-   deferredIndex fun _ => Record.byName p.records⟩
+    fun t => stored.get.val t⟩
+
+/-- Instance discovery can encounter new substituted types. -/
+def Arenas.ofChecked (p : Checked) : Arenas := Arenas.index p (TypeQuery.nominals p.records)
+
+/-- During admission, the frames determine every loan target. -/
+def Arenas.forLoans (p : Checked) : Arenas := Arenas.index p fun inspect =>
+  let targets := p.procs.flatMap fun q => q.decl.slots.filterMap (·.ty.inner?)
+  TypeQuery.memo targets id hasNominal inspect
 
 /-- A shared reference can reserve a destination, even through a
     stored field. Phantom type arguments grant no such access. -/
 def Arenas.contains (a : Arenas) (t : Ty) : Bool :=
   let explicit := t.anyTerm arena
-  if t.anyTerm (· matches .named ..) then
-    (explicit || a.fields.get) && (Ty.storedTypes a.layouts.get [t]).toOption.any (·.any arena)
+  if hasNominal t then
+    (explicit || a.fields.get) && a.stored t
   else explicit
 
-def loans (p : Checked) (d : Proc) : Thunk (Nat → Bool) := deferredIndex fun _ =>
-  let slots := d.slots.toArray
-  let shared := Arenas.ofChecked p
-  fun i => match slots[i]!.ty with
-    | .ref t | .slice t => shared.contains t
-    | t => t.isExclusiveView
+abbrev LoanTypes := Thunk (Array Slot × Arenas)
 
-private def writableLoan (grants : Thunk (Nat → Bool)) : Op → Option Nat
+def loans (p : Checked) (d : Proc) (shared := Arenas.forLoans p) : LoanTypes :=
+  deferredIndex fun _ => (d.slots.toArray,shared)
+
+private def writableLoan (grants : LoanTypes) : Op → Option Nat
   | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .compactLast dst src
   | .object (.reborrow dst src)
   | .lend dst src .. | .object (.view dst src ..) | .object (.project dst src ..)
   | .openWindow ⟨dst,src,_,_,_⟩ =>
-    if grants.get dst then some src else none
+    let (slots,shared) := grants.get
+    let writable := match slots[dst]!.ty with
+      | .ref t | .slice t => shared.contains t
+      | t => t.isExclusiveView
+    if writable then some src else none
   | _ => none
 
-def writes (grants : Thunk (Nat → Bool)) : Instr → List Nat
+def writes (grants : LoanTypes) : Instr → List Nat
   | .step op .. => op.foldOperands (writableLoan grants op).toList (fun changed role slot =>
       if role matches .write | .update | .take | .clear then slot :: changed else changed) (fun x _ => x)
   | _ => []
 
 /-- Every declared read gets its own check. Forwarding to a physical
     position without that promise requires inspecting the callee. -/
-def uses (ctx : Forwarding p) (grants : Thunk (Nat → Bool)) : Instr → List Nat
+def uses (ctx : Forwarding p) (grants : LoanTypes) : Instr → List Nat
   | .step (.call name _ args _) .. =>
     let promised := ((ctx.find? name).map (·.decl.requiredReadOnly)).getD []
     Analysis.withMembers args.length promised fun read =>
@@ -59,12 +74,12 @@ def uses (ctx : Forwarding p) (grants : Thunk (Nat → Bool)) : Instr → List N
 
 /-- Follow whole-place actuals through physical calls, recursive groups
     and specializations. At an opaque boundary use the checked header. -/
-def violation? (ctx : Forwarding p) (entry : Formal) : Option String :=
+def violation? (ctx : Forwarding p) (entry : Formal) (shared := Arenas.forLoans p) : Option String :=
   (forwardingPlan p entry ctx).findSome? fun (name,i) => Id.run do
     let q := (ctx.find? name).get!
     let d := q.decl
     let slot := d.args[i]!
-    let grants := loans p d
+    let grants := loans p d shared
     if (slot.binding matches some (.edit _)) || d.takenInputs?.any (·.contains slot.name) then
       return some s!"'{slot.name}' at {d.location} requires exclusive access."
     if d.isMethod || d.nativeLeaf.isSome then
@@ -75,16 +90,21 @@ def violation? (ctx : Forwarding p) (entry : Formal) : Option String :=
       return some s!"'{line.words.head!}' at {line.location} may write '{slot.name}'."
     return none
 
-/-- Share the set of possible writes and unchecked calls across inputs. -/
-def candidates (ctx : Forwarding p) (q : CheckedProc) : Thunk (Option (Std.HashSet Nat)) :=
-  deferredIndex fun _ =>
+structure Candidates where
+  arenas : Arenas
+  slots : Thunk (Option (Std.HashSet Nat))
+
+/-- Reuse the loan targets when a possible write needs a forwarding walk. -/
+def candidates (ctx : Forwarding p) (q : CheckedProc) (shared := Arenas.forLoans p) : Candidates where
+  arenas := shared
+  slots := deferredIndex fun _ =>
     let ordinary := !q.decl.isMethod && q.decl.nativeLeaf.isNone &&
       (ctx.specializations q.decl.name).isEmpty
-    if ordinary then some (Std.HashSet.ofList (q.code.toList.flatMap (uses ctx (loans p q.decl)))) else none
+    if ordinary then some (Std.HashSet.ofList (q.code.toList.flatMap (uses ctx (loans p q.decl shared)))) else none
 
 def review (ctx : Forwarding p) (q : CheckedProc) (i : Nat) (used := candidates ctx q) : Option String :=
-  if used.get.any (fun slots => !slots.contains i) then none
-  else violation? ctx (q.decl.name,i)
+  if used.slots.get.any (fun slots => !slots.contains i) then none
+  else violation? ctx (q.decl.name,i) used.arenas
 
 /-- A projected copy has no writeback. Required reads are checked together
     later. A value binding may edit its copy when its input stays intact. -/

@@ -175,11 +175,12 @@ private def preparedInputs {p : Checked} (reader : Reader p) (q : CheckedProc) (
     values and owned storage. A borrowed input has its own loan permissions. -/
 def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,rfl⟩) : Result Unit := do
   let ctx := Forwarding.indexed program
+  let arenas := StorageInputs.Arenas.forLoans program
   for proc in program.procs do
     let args := proc.decl.args.toArray
     let writes := localWrites ctx proc args.size
     let share := deferredIndex fun _ => sharedCalls proc proc.decl.requiredReadOnly id
-    let storage := StorageInputs.candidates ctx proc
+    let storage := StorageInputs.candidates ctx proc arenas
     for i in proc.decl.requiredReadOnly do
       let some input := args[i]? |
         throw s!"{proc.decl.location}: invalid readonly input position {i}"
