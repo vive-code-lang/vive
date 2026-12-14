@@ -38,7 +38,7 @@ pub proc btree_init<K,V>(tree?:BTreeMap<K,V>, reserve) -> tree
 places cur:BTreeCursor<K,V> iter:BTreeIntoIter<K,V> entry:BTreeMutEntry<K,V,M,S>
 places range:BTreeRange<K,V>@tree cursor:BTreeReadCursor<K,V>@tree
 places scan:BTreeRetain<K,V> visit:BTreeVisit<K,V>
-places key:K item:KeyValue<K,V> front side:TreeSide value:V
+places key:K item:KeyValue<K,V> front back side:TreeSide value:V
 places links nodes path:owner tree:BTreeMap<K,V>
 signature Reader tree:&BTreeMap<K,V>
 places lower needle query upper:&K pair:&KeyValue<K,V>@tree
@@ -691,9 +691,11 @@ pub opaque record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:Tre
 
 signature Start ..Reader, reverse
 signature Seek ..Reader edit query, strict reverse
+signature Front ..Reader take front, first
+signature Upper ..Front edit query, strict
 static table ReaderStarts
-  start Start end false
-  from Seek bound true
+  start Start end false Front
+  from Seek bound true Upper
 
 namespace tree
   fn side_empty() -> side => .(owner.new(0)?, 0)
@@ -712,7 +714,7 @@ namespace tree
       else
         handle = 0
 
-  static for _ args worker bounded in ReaderStarts
+  static for _ args worker bounded _ in ReaderStarts
     fn side_{worker}<K,V> ..args -> side, handle
       nodes, root := &tree.nodes, tree.root
       static if bounded
@@ -728,68 +730,34 @@ namespace tree
 
   # Compare the two initial residents once. After that, equality of stable slot
   # handles identifies the final member regardless of which end advances.
-  fn range_join<K,V> ..Reader take front back:TreeSide first last -> range
-    let a b:&KeyValue<K,V>, ka kb:&K, order
+  fn range_join<K,V> ..Reader take front back, first last -> range
+    on fail drop(front, back)
     guard first != 0, last != 0 else empty
-    guard first != last else use
-    entries := &tree.entries
-    slot := first -% 1
-    slots.borrow a entries slot else bad_entries
-    slot = last -% 1
-    slots.borrow b entries slot else bad_a
-    ka = &a.key
-    kb = &b.key
-    ref.cmp order ka kb
-    drop b, a
-    guard order != 2 else empty
-    use:
-    let f l:word
-    f, l = first, last
+    if first != last
+      entries := &tree.entries
+      ref.cmp(order, &entries[first -% 1].key, &entries[last -% 1].key)
+      guard order != 2 else empty
+    lo, hi := first, last
     goto done
     empty:
-    l = f = 0
+    hi = lo = 0
     done:
-    pack range .. f l
-    return
-    bad_a:
-    drop(a)
-    bad_entries:
-    drop front, back
-    fail
+    pack range .. lo hi
 
-  fn range_end<K,V> ..Reader take front, first -> range
-    let back:TreeSide
-    reverse := 1
-    invoke side_end .. back last else refused
-    invoke range_join .. ?
-    return
-    refused:
-    drop(front)
-    fail
-
-  fn range_upper<K,V> ..Reader take front, first edit upper, strict -> range
-    let back:TreeSide
-    reverse := 1
-    invoke side_bound tree upper .. back last else refused
-    invoke range_join .. ?
-    return
-    refused:
-    drop(front)
-    fail
+  static for _ _ worker _ args in ReaderStarts
+    fn range_back_{worker}<K,V> ..args -> range
+      let back last
+      using on fail front
+        invoke side_{worker} .. 1 back last ?
+      invoke range_join .. ?
 
 namespace btree_range
   # The two extremes of the same tree are already ordered.
-
   pub fn all<K,V> ..Reader -> range
-    let front back:TreeSide
-    invoke tree_side_end .. 0 front first ?
-    reverse := 1
-    invoke tree_side_end .. back last else held
+    front, first := tree_side_end(tree, 0)?
+    using on fail front
+    back, last := tree_side_end(tree, 1)?
     pack range ..
-    return
-    held:
-    drop(front)
-    fail
 
   pub fn try_clone<K,V> &tree edit range(..) -> copy:BTreeRange<K,V>@tree
     if first == 0
@@ -797,32 +765,21 @@ namespace btree_range
     return .(tree_side_try_clone(edit front)?, tree_side_try_clone(edit back)?, first, last)
 
   pub fn from<K,V> ..Reader edit lower, strict -> range
-    let front
-    invoke tree_side_bound tree lower .. 0 front first ?
-    invoke tree_range_end .. ?
+    front, first := tree_side_bound(tree, edit lower, strict, 0)?
+    invoke tree_range_back_end .. ?
 
   pub fn to<K,V> ..Reader edit upper, strict -> range
-    let front
-    invoke tree_side_end .. 0 front first ?
-    invoke tree_range_upper .. ?
+    front, first := tree_side_end(tree, 0)?
+    invoke tree_range_back_bound .. upper strict range ?
 
 namespace btree
   pub fn range<K,V> ..Reader edit lower, lower_strict edit upper, upper_strict -> range
-    let front, first order count
-    ref.cmp order lower upper
-    guard order != 2 else invalid
-    guard order == 1, lower_strict != 0 else start
-    guard upper_strict == 0 else invalid
-    start:
-    reverse := 0
-    invoke tree_side_bound tree lower lower_strict reverse front first?
-    invoke tree_range_upper .. upper_strict range ?
-    return
-    invalid:
+    ref.cmp(order, lower, upper)
     # Rust accepts even reversed or doubly excluded bounds on an empty tree.
-    invoke btree_len tree count?
-    guard count != 0 else start
-    fail
+    if order == 2 || (order == 1 && lower_strict != 0 && upper_strict != 0)
+      guard len(tree)? == 0
+    front, first := tree_side_bound(tree, edit lower, lower_strict, 0)?
+    invoke tree_range_back_bound .. upper upper_strict range ?
 
 namespace tree
   # Entry handles count from one. Subtracting one from the exhausted
@@ -979,7 +936,7 @@ namespace btree_read
 
   pub fn peek<K,V> ..Reader edit cursor -> pair => tree_handle(tree, cursor.handle)?
 
-  static for kind args worker _ in ReaderStarts
+  static for kind args worker _ _ in ReaderStarts
     pub fn {kind}<K,V> ..args -> cursor
       side, handle := tree_side_{worker}(..)?
       direction := reverse

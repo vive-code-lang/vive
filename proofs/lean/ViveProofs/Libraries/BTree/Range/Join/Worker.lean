@@ -17,9 +17,9 @@ variable {p : Checked} {pol : RunPolicy} {m : Memory} {q : CheckedProc} {v : Are
 include w bounds first_ last
 
 private theorem check_ (cmp : Rank v.order (v.key x.lo) (v.key (x.hi-1)) c) (u : Bank) :
-    PC p pol q m v x s 14 ((bank v x s u).put 10 c) := by
+    PC p pol q m v x s 12 ((bank v x s u).put 13 c) := by
   have back : x.hi-1 < v.n := by omega
-  refine At.eq (w.body.site 14) c rfl ?_ ?_
+  refine At.eq (w.body.site 12) c rfl ?_ ?_
   · intro gt
     have no : ¬x.live := by
       intro low
@@ -42,17 +42,15 @@ private theorem compare (u : Bank) : PC p pol q m v x s 3 (bank v x s u) := by
   refine At.borrow (w.body.site 3) v.entries rfl ?_
   refine At.bin (w.body.site 4) (show (left v x).toUInt64 - 1 = (v.slot x.lo).toUInt64 by rw [l]; exact dec _) rfl ?_
   refine v.toStore.borrow (w.body.site 5) first_ (.inl rfl) rfl ?_
-  refine At.bin (w.body.site 6) (show (right v x).toUInt64 - 1 = (v.slot (x.hi-1)).toUInt64 by rw [r]; exact dec _) rfl ?_
-  refine v.toStore.borrow (w.body.site 7) back (.inl rfl) rfl ?_
-  refine At.borrow (w.body.site 8) (v.key x.lo) rfl ?_
+  refine At.borrow (w.body.site 6) (v.key x.lo) rfl ?_
+  refine At.bin (w.body.site 7) (show (right v x).toUInt64 - 1 = (v.slot (x.hi-1)).toUInt64 by rw [r]; exact dec _) rfl ?_
+  refine v.toStore.borrow (w.body.site 8) back (.inl rfl) rfl ?_
   refine At.borrow (w.body.site 9) (v.key (x.hi-1)) rfl ?_
   refine At.set (w.body.site 10) 1 rfl ?_
-  refine At.call w.cmp (w.body.site 11) (·.put 10 code) run_ rfl (restore_set rfl) ?_
-  let after_ := (((((((bank v x s u).set 11 (ref v.entries)).set 6 (ref (v.pair x.lo))).set 7 (ref (v.pair (x.hi-1)))).set 8 none).set 9 none).put 10 code).set 12 (reg (v.slot (x.hi-1)))
-  refine At.advance (w.body.site 27) (t:=after_) (after:=m) (ok:=true) rfl ?_
-  refine Resident.dropRef (w.body.site 12) (v.pair (x.hi-1)) rfl ?_
-  refine Resident.dropRef (w.body.site 13) (v.pair x.lo) rfl ?_
-  refine At.clear (w.body.site 28) 11 rfl ?_
+  refine At.call w.cmp (w.body.site 11) (·.put 13 code) run_ rfl (restore_set rfl) ?_
+  let slots := ((bank v x s u).set 7 (reg (v.slot x.lo))).set 10 (reg (v.slot (x.hi-1)))
+  let after_ := (((((slots.put 13 code).set 6 none).set 8 none).set 9 none).set 11 none).set 12 none
+  refine At.advance (w.body.site 25) (t:=after_) (after:=m) (ok:=true) rfl ?_
   exact At.rebase (check_ w bounds first_ last order) rfl
 
 omit first_ last in
@@ -96,7 +94,7 @@ theorem worker (start : x.lo ≤ v.n) (stop : x.hi ≤ v.n) (s : Paths) :
   apply Produces.returns
   let u := bank v x s Bank.empty
   refine Produces.start w.body (decide_ (s:=s) w stop start Bank.empty) ?_
-  apply initialSlots (n:=6) (input v x s) u rfl _ 9
+  apply initialSlots (n:=6) (input v x s) u rfl _ 10
   intro i le
   simp [u,bank,Bank.set,Bank.empty,show 0≠i by omega,show 1≠i by omega,show 2≠i by omega,show 3≠i by omega,show 4≠i by omega]
 

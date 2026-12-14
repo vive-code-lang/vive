@@ -12,11 +12,11 @@ open Traversal
 namespace All
 
 def code (target : String) : List Instr :=
-  [.step (.set 7 (.lit 0)) 1 1,
-   .step (.call target [] [0, 7, 2, 4] []) 2 7,
-   .step (.set 5 (.lit 1)) 3 3,
-   .step (.call target [] [0, 5, 3, 6] []) 4 6,
-   .step (.pack 1 [2, 3, 4, 6]) 5 5,
+  [.step (.set 6 (.lit 0)) 1 1,
+   .step (.set 7 (.lit 1)) 2 2,
+   .step (.call target [] [0, 6, 2, 3] []) 3 7,
+   .step (.call target [] [0, 7, 4, 5] []) 4 6,
+   .step (.pack 1 [2, 4, 3, 5]) 5 5,
    .ret true,
    .step (.drop 2) 7 7,
    .ret false]
@@ -27,7 +27,7 @@ structure Layout (p : Checked) (q : CheckedProc) where
   start_ : Start.Layout p target.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let t ← target p q 1
+  let t ← target p q 2
   return ⟨t,(← body? q (code t.name) 6).down,← Start.inspect p t.proc⟩
 
 abbrev whole (v : Arena) := Interval.mk 0 v.n
@@ -53,14 +53,14 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
   have proof : Produces p pol (Machine.frame q (args v none)) m (post v pol m (needed v z)) := by
     refine Produces.start g.body (n:=8) (s:=init) ?_ rfl
     refine At.set (g.body.site 0) 0 rfl ?_
-    refine At.call g.target (g.body.site 1) (fun u => (u.set 2 (front.map Tape.value)).set 4 (stored v 0 0 front)) get rfl
+    refine At.set (g.body.site 1) 1 rfl ?_
+    refine At.call g.target (g.body.site 2) (fun u => (u.set 2 (front.map Tape.value)).set 3 (stored v 0 0 front)) get rfl
       (restore_pair rfl) ?_
     cases front with
     | none => exact At.finish (g.body.site 7) (args v none) rfl ⟨none,rfl,rfl,miss low⟩
     | some s =>
       obtain ⟨_,back,mem,run_,high⟩ := Start.worker (m:=mid) (pol:=pol) g.start_ v 1 tree
-      refine At.set (g.body.site 2) 1 rfl ?_
-      refine At.call g.target (g.body.site 3) (fun u => (u.set 3 (back.map Tape.value)).set 6 (stored v 1 v.n back)) run_ rfl
+      refine At.call g.target (g.body.site 3) (fun u => (u.set 4 (back.map Tape.value)).set 5 (stored v 1 v.n back)) run_ rfl
         (restore_pair rfl) ?_
       cases back with
       | none =>
@@ -73,7 +73,7 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
           have l : a = ticket v (whole v) false := bound_ v false
           have r : b = ticket v (whole v) true := bound_ v true
           simp [val,l,r,image,pathFields,pair]
-        refine At.advance (g.body.site 4) (ok:=true) (t:=(((init.put 7 0).put 5 1).set 1 (some val))) (after:=mem) rfl ?_
+        refine At.advance (g.body.site 4) (ok:=true) (t:=(((init.put 6 0).put 7 1).set 1 (some val))) (after:=mem) rfl ?_
         refine At.finish (g.body.site 5) #[ref v.object,some val] rfl ⟨some pair,rfl,?_,done_ low high⟩
         rw [shape]; rfl
   obtain ⟨cost,_,_,_,run_,out,rfl,rfl,post⟩ := proof

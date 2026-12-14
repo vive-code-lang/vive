@@ -15,12 +15,12 @@ namespace Upper
 open Resident.Stable.Scratch (retire)
 
 def index (hit : Bool) := if hit then 5 else 3
-def slots (hit : Bool) := if hit then [0,3,4,7,6,8] else [0,5,4,6]
+def slots (hit : Bool) := if hit then [0,3,4,8,6,7] else [0,6,4,5]
 
 def code (target join_ : String) (hit : Bool) : List Instr :=
   let i := index hit
-  [.step (.set (i+2) (.lit 1)) 1 1,.step (.call target [] (slots hit) []) 2 4,
-    .step (.call join_ [] [0,1,i+1,2,i+3,i] []) 3 5,.ret true,.step (.drop 1) 5 5,.ret false]
+  [.step (.set (i+3) (.lit 1)) 1 1,.step (.call target [] (slots hit) []) 2 4,
+    .step (.call join_ [] [0,1,i+1,2,i+2,i] []) 3 5,.ret true,.step (.drop 1) 5 5,.ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) (bound : Bool) where
   target : Target p
@@ -58,9 +58,9 @@ theorem worker {v : Arena} {a : Bound v} {x : Interval} (g : Layout p q v.projec
   obtain ⟨_,out,mem,ran,second⟩ := start (pol:=pol) (m:=mid) v a g.callee tree cut
   have proof : Produces p pol (Machine.frame q (args a x (some t.value) none)) mid (post a x pol m (needed v z)) := by
     refine Produces.start g.body (n:=i+4) (s:=init) ?_ (by cases a <;> rfl)
-    refine At.write (g.body.site 0) (i+2) 1 (by cases a <;> rfl) ?_
+    refine At.write (g.body.site 0) (i+3) 1 (by cases a <;> rfl) ?_
     refine At.call g.target (g.body.site 1)
-      (fun b => (b.set (i+1) (out.map Tape.value)).set (i+3) (stored v 1 x.hi out)) ran
+      (fun b => (b.set (i+1) (out.map Tape.value)).set (i+2) (stored v 1 x.hi out)) ran
       (by cases a <;> rfl)
       (restore_pair (by cases a <;> rfl) (by cases a <;> simp [i,index,slots]) (by cases a <;> simp [i,index,slots])) ?_
     cases out with

@@ -13,18 +13,18 @@ open Traversal
 namespace Both
 
 def code (cmp low high size : String) : List Instr :=
-  [.step (.set 8 (.lit 1)) 1 1,
-   .step (.call cmp [] [1, 3, 8] []) 2 2,
-   .step (.cmp .eq (.reg 8) (.lit 2)) 10 3,
-   .step (.cmp .eq (.reg 8) (.lit 1)) 4 6,
-   .step (.cmp .eq (.reg 2) (.lit 0)) 6 5,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 6 10,
-   .step (.set 10 (.lit 0)) 7 7,
-   .step (.call low [] [0, 1, 2, 10, 6, 7] []) 8 12,
-   .step (.call high [] [0, 6, 7, 3, 4, 5] []) 9 12,
+  [.step (.set 10 (.lit 0)) 1 1,
+   .step (.set 6 (.lit 1)) 2 2,
+   .step (.call cmp [] [1, 3, 6] []) 3 3,
+   .step (.cmp .eq (.reg 6) (.lit 2)) 7 4,
+   .step (.cmp .eq (.reg 6) (.lit 1)) 5 9,
+   .step (.cmp .eq (.reg 2) (.lit 0)) 9 6,
+   .step (.cmp .eq (.reg 4) (.lit 0)) 9 7,
+   .step (.call size [] [0, 7] []) 8 12,
+   .step (.cmp .eq (.reg 7) (.lit 0)) 9 12,
+   .step (.call low [] [0, 1, 2, 10, 8, 9] []) 10 12,
+   .step (.call high [] [0, 8, 9, 3, 4, 5] []) 11 12,
    .ret true,
-   .step (.call size [] [0, 9] []) 11 12,
-   .step (.cmp .eq (.reg 9) (.lit 0)) 6 12,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
@@ -39,10 +39,10 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   count : Body len.proc Length.code 1
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let a ← target p q 1
-  let b ← target p q 7
-  let d ← target p q 8
-  let e ← target p q 10
+  let a ← target p q 2
+  let b ← target p q 9
+  let d ← target p q 10
+  let e ← target p q 7
   return ⟨a,b,d,e,(← body? q (code a.name b.name d.name e.name) 5).down,
     (← StructuralKeys.relate p a.proc .order key).down,← Seek.inspect p b.proc key,← Upper.inspect p d.proc key true,
     (← body? e.proc Length.code 1).down⟩
