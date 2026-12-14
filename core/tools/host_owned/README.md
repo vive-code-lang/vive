@@ -66,8 +66,8 @@ PY
 
 The [Rust caller](../../examples/host_owned/main.rs) checks the value behind a
 loan, moves the queue through a `Vec<Option<_>>`, pops the value and checks
-refusal on an empty queue. It also fills a `Pair` twice and checks which value
-the second call returns. After checking the destructor count, it prints
+refusal on an empty queue. It tries both partial refusals of `Pair::fill`
+and checks which values survive. After checking the destructor count, it prints
 `queue and independent Pair completed; five values dropped`.
 
 ## Select the Rust methods
@@ -103,15 +103,15 @@ that backs it.
 | Live owner returned on both exits | `&mut self`. The wrapper writes the owner back in place on success and refusal. |
 | Live owner consumed on at least one exit | `self`. An exit that retains the receiver returns it in the tuple. |
 
-In `item?:HostValue`, `?` marks an empty slot on entry. At the end of a
-`call`, `?` returns through the enclosing procedure’s `err` exit if the
-callee refuses. The Pair routines use `else` where they must repack the
-container before returning.
+In `queue_new`, `queue?` declares an empty slot on entry. A trailing
+`?` on a call propagates refusal. The other methods use named results
+and specify which offers come back on refusal.
 
-Read `ok` and `err` in the declaration separately. For `queue_push`, `ok queue
-err queue item` gives `Call::Success(())` or `Call::Refused((item,))` and
-leaves the caller holding the queue. For [pair_fill](../../examples/host_owned/pair.vive),
-`err pair second` returns the second input. If the first cell was occupied,
+In `queue_push`, the edit signature keeps the queue on both exits.
+`take item` transfers the value and `! item` returns it on refusal.
+Rust receives `Call::Success(())` or `Call::Refused((item,))`.
+In [pair_fill](../../examples/host_owned/pair.vive), `! second` returns
+just the second input. If the first cell was occupied,
 the worker drops the incoming first value. If only the second cell was
 occupied, the worker has already inserted the first value. This is why the
 caller checks the returned tuple before deciding what to retry. See

@@ -9,6 +9,10 @@ fn accepted<O,E,I>(result: Call<O,E,I>) -> O {
     match result { Call::Success(value) => value, _ => panic!("unexpected refusal") }
 }
 
+fn refused<O,E,I>(result: Call<O,E,I>) -> E {
+    match result { Call::Refused(value) => value, _ => panic!("expected worker refusal") }
+}
+
 fn main() {
     let (mut queue, _) = accepted(Queue::new(1));
     accepted(queue.push(host::value(1)));
@@ -18,21 +22,23 @@ fn main() {
     let (value,) = accepted(queue.pop());
     host::check(&value, 1);
     drop(value);
-    assert!(matches!(queue.pop(), Call::Refused(())));
+    let () = refused(queue.pop());
     drop(queue);
 
     let (mut pair,) = accepted(Pair::prepare());
     accepted(pair.fill(host::value(2), host::value(3)));
-    // Occupied first cell consumes incoming first; only second is returned.
-    let returned = match pair.fill(host::value(4), host::value(5)) {
-        Call::Refused((second,)) => second,
-        _ => panic!("expected the declared partial outcome"),
-    };
-    host::check(&returned, 5);
-    drop(returned);
+    // Both cells occupied. The worker drops 4 and returns 5.
+    let (second,) = refused(pair.fill(host::value(4), host::value(5)));
+    host::check(&second, 5);
     let (first,) = accepted(pair.take_first());
     host::check(&first, 2);
-    drop(first);
+
+    // Only the second cell is occupied. This refusal stores 2 and returns 5.
+    let (second,) = refused(pair.fill(first, second));
+    host::check(&second, 5);
+    let (first,) = accepted(pair.take_first());
+    host::check(&first, 2);
+    drop((first, second));
     drop(pair);
     assert_eq!(host::drop_count(), 5);
     println!("queue and independent Pair completed; five values dropped");

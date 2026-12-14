@@ -21,14 +21,15 @@ queue and independent Pair completed; five values dropped
 | `queue.push(value(1))`, then `queue.front()` | The queue owns value 1. `front` lends a shared reference tied to the queue. |
 | Move the queue through `Vec<Option<Queue>>`, then `queue.pop()` | The first pop moves value 1 back to Rust, where the caller drops it. The next pop returns `Call::Refused(())`. |
 | `Pair::prepare()`, then `pair.fill(value(2), value(3))` | Preparation allocates two cells. Filling them transfers both values to the pair. |
-| `pair.fill(value(4), value(5))` on the occupied pair | The first cell is occupied, so the worker drops value 4 and returns value 5 in `Call::Refused((second,))`. The caller drops value 5. |
-| `pair.take_first()`, then drop the pair | The caller receives and drops value 2. Disposing the pair drops value 3. |
+| `pair.fill(value(4), value(5))` with both cells occupied | The worker drops value 4 and returns value 5 in `Call::Refused((second,))`. |
+| `pair.take_first()`, then `pair.fill(first, second)` | This time cell 0 is vacant. The worker puts value 2 back before refusing and returning value 5 again. |
+| `pair.take_first()`, then drop both returned values and the pair | Rust drops values 2 and 5. Disposing the pair drops value 3. |
 
-Read the error contract of [`pair_fill`](pair.vive). It declares `err pair
-second`, so the method retains the receiver and the refusal tuple contains
-only the second input. An operation that refuses can already have consumed
-an input. The raw ABI also has a distinct outcome for refusal *before*
-transfer, which returns all inputs. [ABI and provider contract](../../tools/host_owned/PROVIDER.md)
+In [`pair_fill`](pair.vive), the signature gives `pair` edit access and
+takes both offered values. `! second` returns just the second offer on
+refusal. The method keeps its receiver, including any value already stored.
+The [raw ABI](../../tools/host_owned/PROVIDER.md) distinguishes a refusal
+*before* transfer, which returns all inputs.
 
 ## Adapt the example
 
