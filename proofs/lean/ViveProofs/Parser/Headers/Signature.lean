@@ -35,17 +35,16 @@ theorem readSignature_iff : readSignature path ts defaults types? = .ok h ↔ Si
   · rintro ⟨t,read,last,names⟩
     exact ⟨h,t,read,by simp [last,names,pure,Except.pure,bind,Except.bind]⟩
 
-theorem SignatureOnly.qualified (source : SignatureOnly path defaults ts h types?)
-    (member : Vive.Source.Field.slot f ∈ h.declaration.procedure.get!.frame.entry)
-    (typed : f.type = some ty) :
-    let names : Vive.Surface.Frame.TypeNames := h.headers.defaults.nominals
-    let raw := ty.takeWhile (· != '@')
-    ∃ origins t, CoreSyntax.Resolved.Annotation ty raw origins ∧ CoreSyntax.Types.Form (names.resolve raw) t := by
-  obtain ⟨_,_,_,valid⟩ := source
-  have ok := List.findSome?_eq_none_iff.mp valid _ member
+abbrev QualifiedSlot (h : Header) (ty : String) :=
+  let names : Vive.Surface.Frame.TypeNames := h.headers.defaults.nominals
+  let raw := ty.takeWhile (· != '@')
+  ∃ origins t, CoreSyntax.Resolved.Annotation ty raw origins ∧ CoreSyntax.Types.Form (names.resolve raw) t
+
+private theorem qualifiedSlot (ok : h.typeError? name ty = none) : QualifiedSlot h ty := by
+  unfold QualifiedSlot
   simp only [←CoreSyntax.Types.read_iff]
-  rcases read : Vive.Frontend.Header.annotation f.name ty with reason | ⟨head,roots⟩
-  · simp [typed,read,Except.bind] at ok
+  rcases read : Vive.Frontend.Header.annotation name ty with reason | ⟨head,roots⟩
+  · simp [Header.typeError?,read,Except.bind] at ok
   have well := CoreSyntax.Resolved.annotation_iff.mp read
   have raw : ty.takeWhile (· != '@') = head := by
     rw [Text.takeWhile]
@@ -54,7 +53,29 @@ theorem SignatureOnly.qualified (source : SignatureOnly path defaults ts h types
   rw [raw]
   cases parsed : Vive.Core.TypeExpr.read _ with
   | ok t => exact ⟨roots,t,well,rfl⟩
-  | error reason => simp [typed,read,Except.bind,parsed] at ok
+  | error reason => simp [Header.typeError?,read,Except.bind,parsed] at ok
+
+theorem SignatureOnly.qualified (source : SignatureOnly path defaults ts h types?)
+    (member : Vive.Source.Field.slot f ∈ h.frame.entry)
+    (typed : f.type = some ty) :
+    QualifiedSlot h ty := by
+  obtain ⟨_,_,_,valid⟩ := source
+  have ok := List.findSome?_eq_none_iff.mp (Option.or_eq_none.mp valid).1 _ member
+  exact qualifiedSlot (name := f.name) (by simpa [typed] using ok)
+
+theorem SignatureOnly.qualifiedExit (source : SignatureOnly path defaults ts h types?)
+    (physical : h.frame.logical = none)
+    (mask : side ∈ [h.frame.ok,h.frame.err])
+    (member : w ∈ side.fields)
+    (slot : ¬Vive.Source.hasMarker w '%' ∧ ¬Vive.Source.hasMarker w '@')
+    (typed : Vive.Source.annotation? w = some (name,ty)) :
+    QualifiedSlot h ty := by
+  obtain ⟨_,_,_,valid⟩ := source
+  have masks := (Option.or_eq_none.mp valid).2
+  simp only [physical,Option.isSome_none,Bool.false_eq_true,if_false] at masks
+  have sideOK := List.findSome?_eq_none_iff.mp masks _ mask
+  have ok := List.findSome?_eq_none_iff.mp sideOK _ member
+  exact qualifiedSlot (name := name) (by simpa [typed,slot.1,slot.2] using ok)
 
 theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h types?) : h.expression = #[] := by
   obtain ⟨_,⟨_,_,_,body⟩,last,_⟩ := read
@@ -116,7 +137,7 @@ def Installed (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) 
     {s with signatures := s.signatures.insert name.text {tokens := publicGroup name},
             defaults.groups.own := s.defaults.groups.own.insert (none,publicKey name.text) ps} = out
   else
-    let names := h.declaration.procedure.get!.frame.formals.map (·.name)
+    let names := h.frame.formals.map (·.name)
     {s with signatures := s.signatures.insert name.text {tokens := sig,defaults := s.defaults.toHeaderRoles,names}} = out
 
 theorem installed_iff : Vive.Surface.Frame.Logical.HeaderScope.define s n sig h = .ok out ↔ Installed s n sig h out := by
@@ -213,7 +234,7 @@ theorem signature_role (sig : SignatureTemplate) (caller : PlaceTypes) (n : Stri
 /-- Even a slot absent on both exits takes its declared width and access. -/
 theorem slot_role (h : Header) (ts : Array Token) (defaults : Vive.Surface.Frame.HeaderRoles)
     (caller : PlaceTypes) (f : Vive.Source.Formal)
-    (entry : .slot f ∈ h.declaration.procedure.get!.frame.entry) (typed : (defaults.lookup f.name).isSome) :
+    (entry : .slot f ∈ h.frame.entry) (typed : (defaults.lookup f.name).isSome) :
     role ((h.signature ts defaults).bind caller).toHeaderRoles f.name = role defaults f.name := by
   have member : f.name ∈ (h.signature ts defaults).names :=
     List.mem_map.mpr ⟨f,List.mem_filterMap.mpr ⟨.slot f,entry,rfl⟩,rfl⟩

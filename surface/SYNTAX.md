@@ -1773,6 +1773,7 @@ Use `: Name` for the whole local signature, including the exits.
 Declare type parameters on the signature or on the procedure.
 The checker reports malformed types or loan roots, unknown bounds and
 repeated parameters at the declaration, even in an unused signature.
+In a frame signature, this also covers the `ok(...)` and `err(...)` masks.
 For example, `signature Echo<T>(x:T):T` lets you write
 `fn echo cold:Echo => x`. The procedure inherits `<T>` and keeps
 its placement hint. To name the result, use

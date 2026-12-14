@@ -8,15 +8,25 @@ namespace Vive.Surface.Frame.Logical
 
 def hasBodyMarker (ts : Array Token) := (bodyMarker? ts).isSome
 
+abbrev Header.frame (h : Header) := h.declaration.procedure.get!.frame
+
 /-- Read type and loan syntax before any consumer supplies free parameters. -/
+def Header.typeError? (h : Header) (name ty : String) : Option String := do
+  let names : TypeNames := h.headers.defaults.nominals
+  let read := (Frontend.Header.annotation name ty).bind fun (head,_) => Core.TypeExpr.read (names.resolve head)
+  let .error reason := read | none
+  return reason
+
 def Header.annotationError? (h : Header) : Option String :=
-  h.declaration.procedure.get!.frame.entry.findSome? fun field => do
+  let frame := h.frame
+  let entry := frame.entry.findSome? fun field => do
     let .slot f := field | none
-    let ty ← f.type
-    let names : TypeNames := h.headers.defaults.nominals
-    let read := (Frontend.Header.annotation f.name ty).bind fun (head,_) => Core.TypeExpr.read (names.resolve head)
-    let .error reason := read | none
-    return reason
+    h.typeError? f.name (← f.type)
+  let masks := if frame.logical.isSome then [] else [frame.ok,frame.err]
+  entry.or (masks.findSome? fun side => side.fields.findSome? fun w => do
+    if Source.hasMarker w '%' || Source.hasMarker w '@' then none
+    let (name,ty) ← Source.annotation? w
+    h.typeError? name ty)
 
 /-- The header parser consumes the sentinel for a declaration and stops
     at the body marker for an implementation. Defaults belong to the header. -/
@@ -176,7 +186,7 @@ def signatureHeader (s : HeaderScope) (path : String) (ts : Array Token) : Excep
   return (tokens,← readSignature path tokens s.defaults typeName?)
 
 def Header.signature (h : Header) (tokens : Array Token) (defaults : HeaderRoles) : SignatureTemplate :=
-  {tokens,defaults,names := h.declaration.procedure.get!.frame.formals.map (·.name)}
+  {tokens,defaults,names := h.frame.formals.map (·.name)}
 
 def HeaderScope.define (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) :
     Except String HeaderScope := do
@@ -268,7 +278,7 @@ def asForeign (provider : Provider) (h : Header) : Header :=
 def Header.needsResultType (h : Header) := h.outputs.head?.any (·.ty.isEmpty)
 
 def Header.withResultType (h : Header) (ty : String) : Header :=
-  let frame := h.declaration.procedure.get!.frame
+  let frame := h.frame
   let entry := frame.entry.map fun
     | .slot f => if f.name == anonymousResult then Source.Field.slot {f with type := some ty} else .slot f
     | field => field
@@ -327,7 +337,7 @@ def Header.resolved (h : Header) : Option (Std.HashSet String) :=
 def Header.visibleInputs (h : Header) (outer : Source.InputGroups) : Source.InputGroups := Id.run do
   let inner := h.inputGroups
   if outer.widths.isEmpty then return inner
-  let formals := h.declaration.procedure.get!.frame.formals
+  let formals := h.frame.formals
   let shadow := formals.filterMap fun f =>
     if outer.widths.contains f.name then some f.name
     else (outer.paths[f.name]?).bind List.head?

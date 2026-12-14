@@ -848,7 +848,8 @@ inside an imported family. The enclosing procedure can supply a
 type parameter left free in that signature.
 [Binding rules](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
 
-Each slot type and loan root must be well formed at the declaration.
+Each slot type and loan root must be well formed at the declaration,
+including annotations in the `ok(...)` and `err(...)` masks.
 Only a nonempty input group with no following clause can be spliced.
 Write `..q.Read` to splice its inputs or `..left:q.Read` to prefix their
 names with `left.`. The import qualifier names the provider. Lenders
