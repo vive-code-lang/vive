@@ -85,10 +85,8 @@ private theorem supplied {ps : List (Nat × Slot)} (h : Report pc q args ok old 
     exact ih (offered h law mem (inside _ (List.of_mem_zip mem).1)) (fun _ mem => all (.tail _ mem))
 
 private theorem unaffected (ws : List CallWindow) (e : SiteEffects) :
-    Naming.changes (ws.foldl window e) exit = Naming.changes e exit := by
-  induction ws generalizing e with
-  | nil => rfl
-  | cons w ws ih => rw [List.foldl_cons,ih,unchanged]
+    Naming.changes (ws.foldl SiteEffects.window e) exit = Naming.changes e exit := by
+  cases exit <;> first | exact (windowWrites ws e).1 | exact (windowWrites ws e).2 | rfl
 
 theorem report (types : calls.get! name = signature q) (arity : args.length = q.args.length)
     (law : Retained q) (inside : ∀ i ∈ args, i < f.size) :

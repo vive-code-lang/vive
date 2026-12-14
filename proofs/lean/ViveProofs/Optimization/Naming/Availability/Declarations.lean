@@ -18,12 +18,6 @@ def argument (pc : Nat) (e : SiteEffects) (x : Nat × SSA.Formal) :=
 
 def formal (pc : Nat) (q : Proc) (e : SiteEffects) (x : Nat × Slot) := argument pc e (x.1,describe q x.2)
 
-def number (e : SiteEffects) : Arg → SiteEffects
-  | .lit _ => e
-  | .reg i => e.read i
-
-def window (e : SiteEffects) (w : CallWindow) := number (number e w.start) w.count
-
 private theorem args_eq {args : List Nat} {q : Proc} (h : args.length = q.args.length) :
     args.zipIdx.map (fun (i,j) => (i,(signature q)[j]!)) = (args.zip q.args).map (fun (i,s) => (i,describe q s)) := by
   apply List.ext_getElem
@@ -32,24 +26,13 @@ private theorem args_eq {args : List Nat} {q : Proc} (h : args.length = q.args.l
   have bound : i < q.args.length := by simpa [h] using hi
   simp [getElem!_def,←Array.getElem?_toList,signature_toList,describe,bound]
 
-private theorem convert (f : α → β → Id (ForInStep β)) (go : β → α → β)
-    (step : ∀ v s, f v s = .yield (go s v)) : forIn (xs : List α) z f = xs.foldl go z := by
-  have eq : f = (fun v s => pure (.yield (go s v))) := funext fun v => funext (step v)
-  rw [eq,List.forIn_pure_yield_eq_foldl]; rfl
-
 theorem formula (types : calls.get! name = signature q) (arity : args.length = q.args.length) :
     footprint deferred pc (.step (.call name ts args ws) y n) rets clean calls (fun _ => []) =
-      ws.foldl window ((args.zip q.args).foldl (formal pc q) (SiteEffects.start (signature q).size)) := by
-  simp only [footprint,Vive.Analysis.withMembers,Id.run,Id.bind_eq,Id.pure_eq,types]
-  rw [convert _ window (by
-    intro w e
-    simp only [List.forIn_cons,List.forIn_nil,Id.bind_eq,Id.pure_eq]
-    cases a : w.start <;> cases b : w.count <;> simp [window,a,b,number])]
+      ws.foldl SiteEffects.window ((args.zip q.args).foldl (formal pc q) (SiteEffects.start (signature q).size)) := by
+  simp only [footprint,Vive.Analysis.withMembers,Id.run,Id.bind_eq,Id.pure_eq,types,
+    Vive.Analysis.Indexed.foldl,List.contains_nil,Bool.or_false]
   let fromIndex := fun (x : Nat × Nat) => (x.1,(signature q)[x.2]!)
-  rw [convert _ (fun e x => argument pc e (fromIndex x)) (by
-    rintro ⟨i,j⟩ e
-    dsimp only [fromIndex,argument]
-    cases ((signature q)[j]!).sharedReference <;> rfl)]
+  change ws.foldl _ (args.zipIdx.foldl (fun e x => argument pc e (fromIndex x)) _) = _
   rw [←List.foldl_map (f:=fromIndex),show args.zipIdx.map fromIndex = _ from args_eq arity,List.foldl_map]
   rfl
 
@@ -63,10 +46,6 @@ theorem entries (e : SiteEffects) : changes (formal pc q e (i,s)) (side ok) = if
   unfold formal argument SiteEffects.argument describe
   dsimp only
   cases s.live <;> cases s.sharedReferenceInput <;> cases ok <;> rfl
-
-theorem unchanged (e : SiteEffects) : changes (window e w) right = changes e right := by
-  unfold window
-  cases w.start <;> cases w.count <;> cases right <;> rfl
 
 end Calls
 

@@ -26,7 +26,7 @@ private theorem supplied {ps : List (Nat × Slot)} (uses : ∀ x ∈ ps, a x.1 =
     exact h j hit
 
 private theorem number_reads (uses : ∀ i ∈ Traversal.registers x, a i = true)
-    (h : ReadsOf e a) : ReadsOf (number e x) a := by
+    (h : ReadsOf e a) : ReadsOf (e.readArg x) a := by
   cases x
   · exact h
   intro j hit
@@ -35,7 +35,7 @@ private theorem number_reads (uses : ∀ i ∈ Traversal.registers x, a i = true
   exact h j hit
 
 private theorem guarded {ws : List CallWindow} (uses : ∀ w ∈ ws, ∀ i ∈ Traversal.windowRegisters w, a i = true)
-    (h : ReadsOf e a) : ReadsOf (ws.foldl window e) a := by
+    (h : ReadsOf e a) : ReadsOf (ws.foldl SiteEffects.window e) a := by
   induction ws generalizing e with
   | nil => exact h
   | cons x xs ih =>

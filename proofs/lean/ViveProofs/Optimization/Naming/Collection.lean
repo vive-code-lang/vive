@@ -5,6 +5,14 @@ import ViveProofs.Optimization.Naming.Index
 /-! Instruction effects in source order in the actual CFG inventory. -/
 namespace ViveProofs.Optimization.Naming
 open Vive.Core SSA SSA.Builder
+/-- Preflight coordinates observe registers without changing either exit. -/
+theorem windowWrites (ws : List CallWindow) (e : SiteEffects) :
+    (ws.foldl SiteEffects.window e).success = e.success ∧ (ws.foldl SiteEffects.window e).refusal = e.refusal := by
+  apply List.foldlRecOn (motive:=fun (s : SiteEffects) => s.success = e.success ∧ s.refusal = e.refusal) ws _ (b:=e) ⟨rfl,rfl⟩
+  intro s h w _
+  unfold SiteEffects.window
+  cases w.start <;> cases w.count <;> exact h
+
 def atPC (deferred : Nat → Bool) (code : Array Vive.Core.Instr) (live : Array Bool) (ret : Vive.Core.Instr → List Nat)
     (clean : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) (pc : Nat) :=
   if live[pc]?.getD false then footprint deferred pc code[pc]! (ret code[pc]!) clean calls retained else {}

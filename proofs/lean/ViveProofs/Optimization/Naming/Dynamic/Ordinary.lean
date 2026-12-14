@@ -29,15 +29,6 @@ private theorem Good.argument (g : Good e) : Good (e.argument pc i f kept) := by
   refine ⟨cons g.1 ?_,cons g.2 ?_⟩
   all_goals simp only [Bool.false_eq_true,↓reduceIte]; split <;> trivial
 
-private theorem walk (xs : List α) (z : SiteEffects) (f : α → SiteEffects → Id (ForInStep SiteEffects))
-    (good : Good z) (step : ∀ a s, Good s → ∃ u, f a s = .yield u ∧ Good u) : Good (forIn xs z f) := by
-  induction xs generalizing z with
-  | nil => exact good
-  | cons a xs ih =>
-    obtain ⟨u,eq,ok⟩ := step a z good
-    rw [List.forIn_cons,eq,Id.bind_eq]
-    exact ih u ok
-
 private theorem primitive_ (op : Vive.Core.Op) (inputs) (word)
     (slot_ : ∀ e r i, Good e → Good (inputs e r i)) (word_ : ∀ e a, Good e → Good (word e a)) :
     Good (op.foldOperands {} inputs word) :=
@@ -55,17 +46,11 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint de
       cases eq; trivial
     simp [All]
   split
-  · apply walk
-    · apply walk
-      · exact empty (rs:=[])
-      rintro ⟨i,j⟩ e ok
-      exact ⟨_,rfl,ok.argument⟩
-    intro w e ok
-    refine ⟨_,rfl,?_⟩
-    apply walk
-    · exact ok
-    intro arg s prev
-    cases arg <;> exact ⟨_,rfl,prev⟩
+  · simp only [Vive.Analysis.withMembers,Vive.Analysis.Indexed.foldl,Good,(windowWrites _ _).1,(windowWrites _ _).2]
+    apply List.foldlRecOn (motive:=Good)
+    · exact empty (rs:=[])
+    rintro e ok ⟨i,j⟩ _
+    exact ok.argument
   apply primitive_
   · intro e r i ok
     cases r <;> first | exact ok | exact empty | skip

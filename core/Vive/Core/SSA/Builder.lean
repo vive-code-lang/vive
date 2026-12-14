@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Analysis.Membership
 import Vive.Core.SSA.Signatures
 import Vive.Core.SSA.Index
@@ -32,6 +33,12 @@ def SiteEffects.argument (effects : SiteEffects) (pc i : Nat) (f : Formal) (pres
       Definition.value (if live then .result pc i ok else .vacant)
     effects.define i f.input (result true) (result false)
 
+@[inline] def SiteEffects.readArg (e : SiteEffects) : Arg → SiteEffects
+  | .lit _ => e
+  | .reg i => e.read i
+
+def SiteEffects.window (e : SiteEffects) (w : CallWindow) := (e.readArg w.start).readArg w.count
+
 /-- Name the value written on a primitive instruction’s success edge. -/
 @[inline] def provide (deferred : Nat → Bool) (pc : Nat) (op : Op) (i : Nat) : Definition :=
   match op with
@@ -49,15 +56,11 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
   if let .call name _ args windows := op then
     let formals := calls.get! name
     let capacity := if SiteEffects.wide formals.size then formals.size else 0
-    return Analysis.withMembers capacity (retained name) fun kept => Id.run do
-      let mut effects := SiteEffects.start formals.size
-      for (i,j) in args.zipIdx do
+    return Analysis.withMembers capacity (retained name) fun kept =>
+      let actuals := Analysis.Indexed.foldl args (SiteEffects.start formals.size) fun e j i =>
         let f := formals[j]!
-        effects := effects.argument pc i f (f.sharedReference || kept j)
-      for win in windows do
-        for a in [win.start,win.count] do
-          if let .reg i := a then effects := effects.read i
-      return effects
+        e.argument pc i f (f.sharedReference || kept j)
+      windows.foldl SiteEffects.window actuals
   -- Primitive operands write only the success edge and never need a table.
   let read := fun (s : SiteEffects) i => inline ({s with slots := none}.read i)
   let write := fun (s : SiteEffects) i v => {s with success := (i,v)::s.success, slots := none}
