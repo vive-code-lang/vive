@@ -10,6 +10,34 @@ import Vive.Surface.Frame.Operands
     Explicit operands keep their positions and their written modes. -/
 namespace Vive.Surface.Frame
 
+private def putOperands? (arity : Nat) : Parse (Option (Token × Array Expr)) := fun cursor => Id.run do
+  if (cursor.tokenAt cursor.pos).text != "(" then return .ok none cursor
+  let .ok args rest := (Surface.take *> Parser.arguments Parser.argument) cursor | return .ok none cursor
+  if args.size != arity then return .ok none cursor
+  let (.name root,fields) := fieldPath args[0]! | return .ok none cursor
+  let offer := args.back!
+  let indexed := arity == 3 && !(args[1]! matches .name .. | .literal ..)
+  unless computedInput offer || (indexed && offer.namedSelector?.isSome) do return .ok none cursor
+  let store := {root with text := ".".intercalate (root.text :: fields)}
+  return .ok (some (store,args.extract 1 arity)) rest
+
+/-- Read expression operands without changing the meaning of a named offer. -/
+@[inline] def putInputs? (op : String) : Parse (Option (Token × Array Expr)) := fun cursor =>
+  if op == "buffer.put" then putOperands? 2 cursor
+  else if op == "slots.put" then putOperands? 3 cursor
+  else .ok none cursor
+
+/-- Capture the coordinates and offer as call inputs. Only the offer is
+    consumed on success. The store remains a primitive place. -/
+def putFrame (op : String) (ty : Option String) : Callable :=
+  let index : Source.Formal := {name:="index",type:=some "word",live:=true,mode:=.value}
+  let item : Source.Formal := {name:="item",type:=ty,live:=true}
+  let coords := if op == "slots.put" then [index] else []
+  { modulePath := none, origin := default, typeParams := [],
+    frame := { entry := (coords ++ [item]).map .slot,
+               ok := ⟨false,coords.map (·.name)⟩, err := ⟨true,[]⟩,
+               logical := some { consumed := .ofList ["item"], failure := ["item"] } } }
+
 /-- Keep the copy identity on a bare range when selecting its roles. -/
 def rangeToken (gap : Expr) : Token :=
   match gap with | .name t => t | _ => gap.site.token ".."

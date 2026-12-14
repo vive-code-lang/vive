@@ -219,6 +219,8 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
 private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation := do
   let ⟨site,policy,target⟩ ← Frame.CallHead.read worker
   if policy matches .primitive then
+    if let some (dst,args) ← Frame.putInputs? target.text then
+      return ⟨policy,target,[dst.text],some (args.toList.map .resident),none,some dst⟩
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
     let (args,tokens) ← ctx.views.calls.primitiveArguments target.text operand
     return ⟨policy,target,args,none,rangeScope? ctx.views.calls tokens,tokens.head?⟩

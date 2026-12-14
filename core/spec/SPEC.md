@@ -1040,6 +1040,11 @@ initializer such as `buffer.init<T>(n)?` determines the element type of
 the destination. Core receives only the destination and its count or
 initial words. Refusal leaves the destination vacant.
 
+Surface can prepare a computed offer in a fresh place before `buffer.put`
+or `slots.put`. A slot index used across preparation retains its earlier
+value. The primitive takes the offer place only on success. The caller
+drops a prepared temporary on the refusal path.
+
 A Surface read of `row.data[i]` for an `owner` field borrows the field
 through the record and uses `ref.load` at word index `i`.
 `items[r][i]` and `rows[r].data[i]` first borrow the indexed resident.

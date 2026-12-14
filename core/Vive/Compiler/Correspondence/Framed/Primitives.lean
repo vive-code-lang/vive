@@ -250,6 +250,15 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
   if target = "buffer.repeat" then return ← op.issueRepeat site (← get).scope.names edge
   if target = "split.call" then return ← op.issuePair true c site edge
   if target = "ranges.call" then return ← op.issuePair false c site edge
+  if let some xs := op.selections? then
+    let store ← name op.operands.head!
+    let sig := Surface.Frame.putFrame target ((← typeOf store).bind c.calls.residentType?)
+    let s ← get
+    let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,fieldNames:=s.scope.fieldNames,
+                       views:=inputViews c s,inputGroups:=inputGroups c}
+    let given := (sig.inputs.zip xs).map fun (param,x) => f.inputAt site param x
+    let args ← f.evaluate given
+    return ← args.val.dispatch site edge (fun e => effect site target (store :: args.val.inputs.map (·.slot)) e)
   for dst in op.operands.take (Surface.Frame.wordResults target) do
     if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
   let xs ← parts target op.operands op.range?

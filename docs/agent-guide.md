@@ -883,9 +883,7 @@ pub fn probe(cell index:word) -> seen value:word
   initial:u8 := 65
   count := 3
   buffer.repeat raw count initial ?
-  row := Bucket(0, move raw)
-  using on fail row
-    slots.put table 0 row ?
+  slots.put(table, 0, Bucket(0, move raw))?
   on fail return 0, 0
   match try visit(edit table[cell], index)
     ok(octet) => return table[0].hits, octet
@@ -898,14 +896,14 @@ pub fn probe(cell index:word) -> seen value:word
 | --- | --- |
 | `dst := buffer.init<T>(cap)?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. |
 | `buffer.repeat dst count seed ?` | Initialize count copies of seed. |
-| `buffer.put dst item ?`, `buffer.take dst item ?` | Append within capacity or pop the last item. Both transfer ownership. |
+| `buffer.put(dst, item)?`, `buffer.take dst item ?` | Append within capacity or pop the last item. Both transfer ownership. |
 | `store := slots.init<T>(cap)?` | Create vacant slots. `.len` counts occupied slots. Index below `.capacity`. |
-| `slots.put store i item ?`, `slots.take store i item ?` | Fill a vacancy or remove its occupant. |
+| `slots.put(store, i, item)?`, `slots.take store i item ?` | Fill a vacancy or remove its occupant. |
 | `slots.borrow ref store i ?` | Lend an occupied item. Test presence with `if try slots.has(store, i)`. |
 | `slots.find i store start limit` | First occupied index in `[start,limit)` or limit. Allows shared reads. |
 | `cell.new box item ?`, `cell.take box item` | Move into a stable heap cell, or consume the cell and recover its item. |
 
-`using dst:buffer<T> := buffer.init(src.len)?` infers the element type. On refusal a put keeps its offer and an edited resident stays in place.
+`using dst:buffer<T> := buffer.init(src.len)?` infers the element type. A put keeps a named offer and drops a temporary on refusal. An edited resident stays in place.
 
 ## 9. Use the standard collections
 

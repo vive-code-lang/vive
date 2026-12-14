@@ -848,6 +848,14 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
     return .joined site jobs left right
   let ⟨start,policy,name⟩ ← syntaxP CallHead.read
   if policy matches .primitive then
+    if let some (dst,args) ← syntaxP (putInputs? name.text) then
+      let s ← get
+      let store ← resolveOperand dst
+      let c := putFrame name.text ((← placeType store).bind s.calls.residentType?)
+      let offered := (c.inputs.zip args.toList).map fun (f,e) => c.frameInput start.toSite f (.input e)
+      let supplied ← eval.captureInputs name c offered.toArray {} false
+      let operands := c.inputs.map fun f => supplied.names.get! f.name
+      return .single start.toSite (name.text :: store :: operands) (some s.closing)
     return .single start.toSite (← primitiveOperation start name.text)
   let (t,c) ← callLayout start.toSite name (← callAt name)
   eval.invocation t policy c

@@ -1473,6 +1473,15 @@ Both spellings keep their meaning if a module or receiver named `owner`
 adds a matching procedure. Write `` owner.`from`(x)? `` or
 `` owner.`new`(n)? `` to call that procedure.
 
+A parenthesized `buffer.put(dst, item)?` or `slots.put(dst, i, item)?`
+accepts a computed offer. The store is a place. The slot index is
+evaluated once before the offer, even if making the offer edits that
+index. The element type supplies context to the offer. Success transfers
+it to the store. Refusal leaves a named offer live and disposes of a
+computed one. Name any offer that requires explicit disposal.
+In `if try slots.put(dst, i, make()?)`, a failure of `make` propagates
+to the enclosing handler. Only refusal by the put takes the false branch.
+
 `buffer.init<T>(cap)?` creates an empty `buffer<T>` and
 `slots.init<T>(cap)?` creates `cap` vacant slots. Both evaluate the
 capacity once and require a vacant destination. Refusal leaves it vacant.

@@ -24,6 +24,48 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("find(row,", "find(Row(owner.from(n)?),"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_put_captures_index_before_evaluating_offer(self):
+        fn = self.export("""fn make(edit i:word, n:word) -> item:owner
+  i++
+  guard n < 3
+  return owner.from(i)?
+pub fn caller(n:word):word
+  i := 0
+  on fail return 90 +% i
+  using vec := slots.init<owner>(n)?
+  if n == 2
+    slots.put(vec, 0, owner.from(7)?)?
+  if try slots.put(vec, i, make(edit i, n)?)
+    return 10 * i + vec[0][0]
+  last := owner.from(i)?
+  if try slots.put(vec, n -% 1, last)
+    return vec[0][0] + vec[1][0]
+  using last
+  return last[0]
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 1, 2, 3, 2**64 - 1)] == [1, 11, 8, 91, 90]
+        self.check_framed()
+
+    def test_put_disposes_a_temporary_record_on_refusal(self):
+        fn = self.export("""record Bucket hits:word data:buffer<word>
+pub fn caller(n:word):word
+  on fail return 99
+  using table := slots.init<Bucket>(n)?
+  raw := buffer.init<word>(1)?
+  using on fail raw
+    buffer.put(raw, n + 1)?
+  slots.put(table, 0, Bucket(0, move raw))?
+  return table[0].data[0]
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 1, 4, 2**64 - 1)] == [99, 2, 5, 99]
+        self.check_framed()
+
+        self.source.write_text("""resource Duty data:owner
+pub fn caller(edit vec:buffer<Duty>, n:word)
+  buffer.put(vec, Duty(owner.from(n)?))?
+""")
+        self.assert_rejected([VIVE, "check", self.source], "has no implicit disposer")
+
     def test_storage_initializers_use_context_and_vacant_places(self):
         (self.work / "ops.vive").write_text("pub fn init<T>(n:word):word => n +% 2\n")
         source = """import "ops.vive" as buffer

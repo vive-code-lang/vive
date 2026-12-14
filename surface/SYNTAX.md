@@ -262,6 +262,9 @@ named `lane`, write `` lane.`avg`(n, 3, 8)? ``. The same rule keeps
 `T.from_bits(n)` available for scalar types. It reserves `owner.new(n)?`,
 `owner.from(x, y)?`, `buffer.init<T>(n)?` and `slots.init<T>(n)?`
 for allocations. Omit `<T>` when the destination or parameter supplies it.
+Use `buffer.put(dst, owner.from(x)?)?` to append a computed offer, or
+`slots.put(dst, i, item)?` to fill a vacant slot. Refusal keeps a named
+offer and disposes of a temporary.
 If an import and a mutable byte view share a name, `buf.write(at, src)?`
 uses the module. Rename the import with `as` to write through the view.
 [Examples](../core/tests/integration/source_forms/logical_calls/members.py)
