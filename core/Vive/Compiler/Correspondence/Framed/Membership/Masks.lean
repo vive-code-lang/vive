@@ -39,28 +39,15 @@ def extract (mask subject : Arg) (out yes no : Nat) : Code :=
 theorem extract_eval {input : Inputs} (literals : ∀ n, input (.lit n) = .ok n) (subject : input key = .ok x)
     (selected : input payload = .ok (UInt64.ofNat (mask (x.toNat/64) keys))) :
     (extract payload key out yes no).run input = .ok (if x.toNat ∈ keys then yes else no) := by
-  let m := UInt64.ofNat (mask (x.toNat/64) keys)
-  let shifted := IR.Bin.shr.eval m x
-  let after : Inputs := input.store out shifted
-  have shift : (Compute.binary .shr payload key).run input = .ok shifted := by simp only [Compute.run,selected,subject]; rfl
-  have index : (Compute.binary .band (.reg out) (.lit 1)).run after = .ok (bit m x) := by
-    simp [Compute.run,after,Inputs.store,literals]; rfl
-  let done := after.store out (bit m x)
-  have zero : done (.lit 0) = .ok 0 := by simp [done,after,Inputs.store,literals]
-  have found : done (.reg out) = .ok (bit m x) := by simp [done,Inputs.store]
-  unfold extract
-  rw [Code.put_run shift,Code.put_run index,Code.test_run zero found]
-  have truth : IR.Cmp.lt.eval 0 (bit m x) = true ↔ x.toNat ∈ keys := bit_selected keys x
-  simp only [truth,Code.run] <;> split <;> rfl
+  simp [extract,Code.run,Compute.run,Inputs.store,selected,subject,literals]
+  change (if IR.Cmp.lt.eval 0 (bit _ x) then (.ok yes : Result Nat) else .ok no) = _
+  simp only [bit_selected] <;> split <;> rfl
 
 def groups (keys : List Nat) (key : Arg) (dst : Nat) (body : Code) (chunk : Nat) : Nat → Code
   | 0 => .put dst (.constant (UInt64.ofNat (mask chunk keys))) body
   | n+1 =>
     .test .lt key (.lit (UInt64.ofNat (64*(chunk+1))))
       (.put dst (.constant (UInt64.ofNat (mask chunk keys))) (.jump body)) (groups keys key dst body (chunk+1) n)
-
-private theorem load (value : UInt64) :
-    (Code.put dst (.constant value) next).run read_ = next.run (Inputs.store read_ dst value) := rfl
 
 theorem select_mask {input : Inputs} (literals : ∀ n, input (.lit n) = .ok n) (subject : input key = .ok x)
     (extent : 64*(first+n+1) < UInt64.size) (low : first ≤ x.toNat/64) (high : x.toNat/64 ≤ first+n) :
@@ -72,7 +59,7 @@ theorem select_mask {input : Inputs} (literals : ∀ n, input (.lit n) = .ok n) 
     have small : 64*(first+1) < UInt64.size := by omega
     simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' small]
     split
-    · rw [show x.toNat/64 = first by omega,load]
+    · rw [show x.toNat/64 = first by omega]
       rfl
     · exact ih (by omega) (by omega) (by omega)
 

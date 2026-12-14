@@ -28,11 +28,6 @@ def run (input : Inputs) : Code → Result Nat
 
 abbrev eval (s : Slots) (c : Code) := c.run (readArg s)
 
-theorem put_run {f : Compute} (value : f.run read_ = .ok v) :
-    (Code.put i f rest).run read_ = rest.run (Inputs.store read_ i v) := by
-  rw [run,value]
-  rfl
-
 theorem test_run {read_ : Inputs} (left : read_ x = .ok a) (right : read_ y = .ok b) :
     (Code.test cmp x y yes no).run read_ = if cmp.eval a b then yes.run read_ else no.run read_ := by
   simp only [run,left,right]
