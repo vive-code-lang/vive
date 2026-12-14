@@ -1634,8 +1634,9 @@ namespace btree_retain
 
   pub fn read_keep<K,V>(take visit:BTreeReadVisit<K,V>) -> scan ! visit
     with move visit as ..
-      scan.cursor.tree.links[slot] = scan.head
-      scan.head = slot +% 1
+      with edit scan as ..
+        cursor.tree.links[slot] = head
+        head = slot +% 1
 
   pub fn read_take<K,V>(take visit:BTreeReadVisit<K,V>) -> item, scan ! visit
     with move visit as ..
