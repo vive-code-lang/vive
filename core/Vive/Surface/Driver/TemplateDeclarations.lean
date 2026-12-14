@@ -76,7 +76,9 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     (catalog : String → Option (Frame.Codes × String)) : Option Scope := do
   let (b,c) ← (Pass.finish (Frame.Family.loopHead true false) {path,tokens}).toOption
   let arity := b.fields.size
-  let literal? := (Pass.finish (Frame.Family.literal arity <* expect "<eof>") c).toOption.map (·.1)
+  let cell : Parse String := do
+    if (← peek).text.contains '{' then Frame.DeclarationFamily.textual else Frame.Family.rowValue
+  let literal? := (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
   let input := match literal? with
     | none => expression (tokens.extract c.pos tokens.size)
     | some rows =>
@@ -93,6 +95,18 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let bindings := loop.names.foldl (init := g.bindings) fun args n =>
     if n == "_" then args else args.insert n (Frame.Family.unbraced n)
   return {g with selector,bindings,loops := loop :: g.loops,rows?}
+
+/-- A splice with an interpolated member or field remains a pattern
+    until its declaration or fragment is instantiated. -/
+def spliceTerm? (word : String) : Option (String × Option String × String) := do
+  guard (word.contains '.' && !Core.ByteLiterals.quoted word)
+  if word.startsWith ".." then
+    let (book,field) ← Identifier.qualified (word.drop 2)
+    return (book,none,field)
+  let [book,tail] := word.splitOn "::" | none
+  let (member,field) ← Identifier.qualified tail
+  guard (field != "mask")
+  return (book,some member,field)
 
 def projectedDirective (row : Substring) :=
   Frame.FamilyDirective.control row || Frame.FamilyDirective.starts row "expand" ||
@@ -112,6 +126,10 @@ private def projectedFields? (source : Array String) (site : Nat) (s : Substring
     let bare := row.toSubstring.trimLeft
     projectedDirective bare || (bare.front == 'c' && Source.lineTokens bare == ["columns"])
   let mut deferred := projected && body.get.any dynamic
+  if projected && !deferred && body.get.any (·.contains '(') then
+    deferred := body.get.any fun row => (Source.tokens row).any fun w =>
+      let key := if keys.contains w then w else Frame.Family.unbraced w
+      (spliceTerm? w).isSome || (keys.contains key && (resolve key).any fun t => (spliceTerm? t).isSome)
   let schema := ((Source.catalog header).schema?).getD <|
     let members := (body.get.filter Frame.FamilyBody.content).map fun text => Frame.ExpandedRow.mk text {number := 0}
     ((Frame.CodeProjection.collectColumns members).head?.map (Source.tokens ·.text)).getD []

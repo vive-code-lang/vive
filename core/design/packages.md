@@ -4172,6 +4172,10 @@ declares `columns cost:u8<Price>` and the caller supplies the member,
 the report includes each price the caller can select. The file that
 wrote `Price` supplies the catalog, unless this instance declares it.
 To use a catalog from the caller, make its name a template parameter.
+The family or contributing fragment reports selected byte literals
+under `byteSplices`. Changing a private cell used in `(Ink::Start.text)`
+can duplicate another generated lookup key even if its length stays
+the same. Equivalent spellings of the same bytes give the same value.
 When a generated header or closure names a signature, the template’s
 `signatures` lists its resolved shape in order of use. For example,
 changing the default in a private `signature Args(n:word=3)` changes

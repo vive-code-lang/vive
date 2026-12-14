@@ -404,6 +404,16 @@ describes those rows under `patterns`, with their `selections` and
 scalar `constants`. A shorthand member selects from the enclosing
 column’s catalog and appears in the family’s `constants`. An explicit
 selector appears in the contributing fragment’s `constants`.
+For a projected byte cell, `byteSplices` maps a selected operand such
+as `Book::Start.text` or `..Book.text` to a byte literal. The report
+uses one `\xHH` escape per byte. A spread concatenates the column in
+row order. The family or fragment that contributes the cell reports
+the selection. The query follows syntax defaults and fixed arguments
+to their defining catalogs. A helper can use its input name to
+distinguish a forwarded operand from its own selection. Known loops
+keep each row’s arguments together. An interpolated catalog, label
+or field can select several values. The query includes the available
+choices that match the literal parts of the name.
 The input types resolve code reads in annotations and explicit syntax
 arguments using the file that supplied each name. An explicit argument
 replaces the default. A default naming an input signature contributes

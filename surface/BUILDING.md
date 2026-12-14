@@ -447,6 +447,9 @@ If a `static codes` declaration uses a loop or fragment, check
 a named collection. Under `expansions`, a contributing fragment
 shows its member rows and any explicit code selections. A shorthand
 member uses the family’s column, so look for that value on the family.
+For `(Book::Start.text ..Suffix.text)`, check `byteSplices` on the
+family or the fragment that contributes the row. It shows the selected
+bytes, including a whole column in row order for `..Suffix.text`.
 A family or fragment can use a private signature in a generated
 header or closure. Look under `signatures` for those inputs, defaults
 and exits. This includes a signature passed by name to a nested helper.

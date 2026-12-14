@@ -625,6 +625,24 @@ pub family Palette name
     assert capture(owner.replace("Red=2", "Red=5"))["templates"] != old
     pigment.write_text(pigment.read_text().replace("Red=3", "Red=4"))
     assert capture(owner)["templates"] != old
+    # A private key can make the generated lookup ambiguous.
+    labels = """codes Ink columns text:bytes
+  Red "cat"
+  Blue "owl"
+fragment Emit(syntax book, syntax color)
+  First (book::{color}.text)
+pub family Labels name {source}=Ink
+  pub static codes name lookup find by key columns key:bytes
+    static for (palette,member) in [({source},Red)]
+      expand Emit(palette,member)
+    Next "dog"
+"""
+    old = capture(labels)["templates"]
+    assert capture(labels.replace("cat", "dog"))["templates"] != old
+    assert capture(labels.replace("owl", "dog"))["templates"] == old
+    assert capture(labels.replace('"cat"', r'b"c\x61t"'))["templates"] == old
+    spread = labels.replace("book::{color}.text", "..book.text")
+    assert capture(spread.replace("owl", "dog"))["templates"] != capture(spread)["templates"]
     selected = """codes Keys = A B
 pub family Make name enabled=1
   static if enabled == 1
