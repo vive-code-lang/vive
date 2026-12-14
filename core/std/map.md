@@ -379,13 +379,18 @@ until the directory grows. Packed-byte sets follow the same chain
 with a byte comparison, outside the word proof. Set `is_empty`
 borrows the set and returns 1 exactly when its resident count is zero.
 
-Run the same command with `subset` in place of `find` to check a shared
-set relation. The [word-set model](../Vive/Core/Reference/Library/WordSet/Relation/Model.lean)
-also covers `is_superset` and `is_disjoint`. For two valid sets it proves
-the answer and that both sets and memory stay unchanged. The instruction
-bound uses the larger high water mark (`top`) and the smaller resident
-count (`len`). Vacancies consume scan steps, but only live keys trigger
-lookups in the other set.
+Select `subset` to check two word sets. For two sets of owners use
+`subset_members`, `superset_members` or `disjoint_members`. An owner
+matches by contents even if the two sets store different allocations.
+The [relation proof](../Vive/Core/Reference/Library/WordSet/Relation/Model.lean)
+shows that the answer is exact and both sets and memory stay unchanged.
+`reversed_members` reverses the subset operands and omits the claim.
+
+The Reference bound adds the larger high water mark to the sum of
+[lookup costs](#check-lookup-by-an-owner-key) for keys in the set with
+fewer residents. On a tie it uses the larger sum. Holes count toward
+the scan but trigger no lookups. For words this bound is at most
+`max(left.top, right.top) × (1 + min(left.len, right.len))`.
 
 `new_map` and `new_set` retain the requested reserve and return the
 new owner on success. Their contracts account for allocation denial

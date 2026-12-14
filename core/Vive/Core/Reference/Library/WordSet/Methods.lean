@@ -4,6 +4,7 @@ import Vive.Core.Reference.Library.SetScan.Reader
 import Vive.Core.Reference.Library.OwnerSet.Erase
 import Vive.Core.Reference.Library.OwnerSet.Resize
 import Vive.Core.Reference.Library.OwnerSet.Write
+import Vive.Core.Reference.Library.OwnerSet.Relation
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
@@ -83,7 +84,17 @@ private def replace (structural : Bool) :=
     noSpace "A hit stores the offered key in the same slot, preserving the directory, other keys and memory"
     (writeWork structural) (Write.Replace.spec (K:=K)) (Write.Replace.certify? (K:=K))
 
-private def keyed (structural : Bool) : String → Option Contract
+private def relation [Relation.Laws K] (structural : Bool) (q : Relation.Query) :=
+  let condition := match q with
+    | .subset => "every left resident belongs to the right set"
+    | .superset => "every right resident belongs to the left set"
+    | .disjoint => "the sets have no common resident"
+  rule (raw++"Relation.spec") (if structural then "Two shared sets compared by key contents. "++owners else "Two shared word sets, each with "++invariant)
+    ("Returns 1 if "++condition++", and 0 otherwise") "Always succeeds"
+    "Retains both sets and memory" "maximum high water mark + total query work for the smaller set"
+    (Relation.spec (K:=K) q) (Relation.certify? (K:=K) q)
+
+private def keyed [Relation.Laws K] (structural : Bool) : String → Option Contract
   | "set_get" => some (read K structural .get)
   | "set_contains" => some (read K structural .contains)
   | "set_take" => some (read K structural .take)
@@ -93,19 +104,12 @@ private def keyed (structural : Bool) : String → Option Contract
   | "set_replace" => some (replace K structural)
   | "set_reserve" => some (reserve K structural)
   | "set_shrink_to" => some (shrink K structural false)
+  | "set_is_subset" => some (relation K structural .subset)
+  | "set_is_superset" => some (relation K structural .superset)
+  | "set_is_disjoint" => some (relation K structural .disjoint)
   | "set_shrink_to_fit" => some (shrink K structural true)
   | _ => none
 end
-
-def relation (q : Relation.Query) :=
-  let condition := match q with
-    | .subset => "every left resident belongs to the right set"
-    | .superset => "every right resident belongs to the left set"
-    | .disjoint => "the sets have no common resident"
-  rule (raw++"Relation.spec") ("Two shared word sets, each with "++invariant)
-    ("Returns 1 if "++condition++", and 0 otherwise") "Always succeeds"
-    "Retains both sets and memory" "max(left.top, right.top) × (1 + min(left.len, right.len))"
-    (Relation.spec q) (Relation.certify? q)
 
 private def scan (q : SetScan.Query) : Contract :=
   let input := "A shared hash set whose sparse count is the number of residents below its high-water mark"
@@ -147,9 +151,6 @@ def get : Registry
   | "set_len",[.word] => some (read UInt64 false .len)
   | "set_capacity",[.word] => some (read UInt64 false .cap)
   | "set_drop",[.word] => some (read UInt64 false .drop)
-  | "set_is_subset",[.word] => some (relation .subset)
-  | "set_is_superset",[.word] => some (relation .superset)
-  | "set_is_disjoint",[.word] => some (relation .disjoint)
   | "set_clear",[_] => some SetInto.Methods.clear
   | "set_len",[_] => some (SetInto.Methods.into .setLen)
   | "set_capacity",[_] => some (SetInto.Methods.into .capacity)

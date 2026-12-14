@@ -137,6 +137,13 @@ pub fn obtain_count(edit map:table.Map<owner,word>, take key:owner, val proposal
 pub fn install_owner(take ticket:table.VacantEntry<owner,owner>, take value:owner) -> map:table.Map<owner,owner> ! ticket value
   return table.vacant_insert(move ticket value)?
 
+static for relation in [subset, superset, disjoint]
+  pub fn {relation}_members(left right:&members.Set<owner>) -> yes:word
+    yes = members.is_{relation}(left,right)
+
+pub fn reversed_members(left right:&members.Set<owner>) -> yes:word
+  yes = members.is_subset(right,left)
+
 pub fn grow_members(edit set:members.Set<owner>, n:word)
   members.reserve(edit set,n)?
 

@@ -542,6 +542,8 @@ def owned_collections():
                            ("shrink", "set_shrink_to"), ("fit", "set_shrink_to_fit"),
                            ("subset", "set_is_subset"), ("present", "set_contains"),
                            ("remove_member", "set_take"), ("erase_member", "set_erase"),
+                           ("subset_members", "set_is_subset"), ("superset_members", "set_is_superset"),
+                           ("disjoint_members", "set_is_disjoint"),
                            ("grow_members", "set_reserve"), ("add_member", "set_try_insert"),
                            ("offer_member", "set_insert_if_absent"), ("replace_member", "set_replace"),
                            ("trim_members", "set_shrink_to"), ("fit_members", "set_shrink_to_fit"),
@@ -555,7 +557,7 @@ def owned_collections():
                            ("recover_map", "map_drain_finish_empty"), ("clear_drain", "map_drain_close"),
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
-    for name in ("absent", "rewind", "skip", "swapped", "swapped_pair", "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member"):
+    for name in ("absent", "rewind", "skip", "swapped", "swapped_pair", "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member", "reversed_members"):
         assert proofs[name] is None, name
     # update starts with map_init but has a larger argument frame.
     update, = query("coverage", "tests/integration/objects/storage.vive", "update")["exports"]

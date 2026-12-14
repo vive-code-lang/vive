@@ -81,14 +81,16 @@ theorem matched (r : Request K) (hit : r.index = some i) : r.t.get i=r.key := (h
 theorem fresh (r : Request K) (absent : r.has=false) : r.key=r.query :=
   QueryKey.fresh _ (of_decide_eq_false absent)
 
-def work (r : Request K) :=
-  let n := Key.work r.query
-  n+(1+n)*(locate r.t r.key).before.length
+def queryWork (t : Table K) (key : K) :=
+  let n := Key.work key
+  n+(1+n)*(locate t (QueryKey.select t key)).before.length
+def work (r : Request K) := queryWork r.t r.query
 
-theorem word_bound (r : Request) : r.work ≤ r.t.top := by
-  change 0+(1+0)*(locate r.t r.key).before.length ≤ r.t.top
-  have len : (r.t.chain r.key).length ≤ r.t.top := r.valid.steps _
+theorem bound {t : Table K} (v : t.Valid) (k : K) (zero : Key.work k=0) : queryWork t k ≤ t.top := by
+  simp only [queryWork,zero]
+  have len : (t.chain (QueryKey.select t k)).length ≤ t.top := v.steps _
   rw [divided,List.length_append] at len
   omega
+theorem word_bound (r : Request) : r.work ≤ r.t.top := bound r.valid r.query rfl
 end Request
 end Vive.Core.Reference.Library.WordSet
