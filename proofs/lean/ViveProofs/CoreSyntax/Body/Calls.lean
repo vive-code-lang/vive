@@ -80,12 +80,12 @@ theorem appendCall_expands (h : Syntax.appendCall p line name args = .ok q) : Ex
 theorem append_layout_iff (scope : TypeScope) (query : Vive.Source.LayoutQuery)
     (source : line.words = query.op :: dst :: spelling :: edge) :
     appendInstruction scope.resolve p line = .ok q ↔
-      ∃ t, Types.Denotes scope p.params spelling t ∧
+      ∃ t, Types.Denotes scope p.params (Vive.SourceSlots.operandLabel spelling) t ∧
         q = {p with body := p.body.push {line with
           content := .text (query.op :: dst :: Vive.SourceSlots.operandName spelling :: edge),
           resolvedCall := some [t]}} := by
   have action : appendInstruction scope.resolve p line = (do
-      let t ← scope.resolve p.params spelling
+      let t ← scope.resolve p.params (Vive.SourceSlots.operandLabel spelling)
       return {p with body := p.body.push (Vive.Frontend.layoutLine line query.op dst spelling edge [t])}) := by
     unfold appendInstruction
     rw [source]

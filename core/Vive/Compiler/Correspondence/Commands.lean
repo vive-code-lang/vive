@@ -148,7 +148,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
       return emit d {raw with content := .text (op :: name :: actuals),resolvedCall := some types,grantCut := cut}
     if (Vive.Source.LayoutQuery.fromOp? op).isSome then
       let dst :: spelling :: edge := args | throw "missing layout type"
-      let types ← s.typeArguments [s.types.resolve spelling]
+      let types ← s.typeArguments [s.types.resolve (SourceSlots.operandLabel spelling)]
       return emit d (Frontend.layoutLine raw op dst spelling edge types)
     if op.startsWith "call.permit[" then
       let limit ← Syntax.callLimit d op (args.drop 1)

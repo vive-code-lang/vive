@@ -97,6 +97,17 @@ pub fn caller(n:word) -> width alignment bits:word
         self.assertEqual(observe(fn, 5)[:3], (8, 2, 16))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_proc_layout_resolves_protected_alias_and_record(self):
+        fn = self.export("""type `else` = u16
+record `true` item:u32
+pub proc caller in bits?:word bytes?:word ok = bits bytes err =
+  type.bit_width bits `else`
+  type.size bytes `true`
+  return ok
+end
+""", [])
+        self.assertEqual(observe(fn)[:2], (16, 4))
+
     def test_type_token_boundaries(self):
         fragment = """fragment Read(place dst)
   x4:word := 9

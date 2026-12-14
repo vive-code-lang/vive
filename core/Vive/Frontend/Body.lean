@@ -66,7 +66,7 @@ def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc :
   | words =>
     if let op :: dst :: spelling :: edge := words then
       if (Vive.Source.LayoutQuery.fromOp? op).isSome then
-        let t ← resolve p.params spelling
+        let t ← resolve p.params (SourceSlots.operandLabel spelling)
         return {p with body := p.body.push (layoutLine ln op dst spelling edge [t])}
     return {p with body := p.body.push ln}
 

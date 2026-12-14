@@ -1860,12 +1860,12 @@ A generic type parameter in an object field, typed view or scoped callback argum
 
 For a known type `T`, `type.size dst T` assigns the inline size in
 bytes to a word. `type.align dst T` assigns its alignment in bytes.
-The checker resolves aliases in the declaration's module and computes
-the constant again for each concrete type argument. The grammar's
-`LAYOUT-TYPE` is a `TYPE-ARG` or a protected type name. A name such as
-`` `else` `` retains its role through specialization and cannot introduce
-a refusal edge. Only the result
-occupies a frame slot. A layout query grants no access to fields or bytes.
+The grammar's `LAYOUT-TYPE` accepts a `TYPE-ARG` or a protected type
+name. For example, ``type.size dst `else` `` queries the record or
+alias named `else` in the declaration's module. The protected name
+cannot introduce a refusal edge. The checker computes the constant
+again for each concrete type argument. Only the result occupies a
+frame slot. A layout query grants no access to fields or bytes.
 
 The numeric queries use the same `dst T` operands and produce a word.
 A known layout property in Surface keeps this word type. Known
