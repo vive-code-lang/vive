@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.WordVector.Capacity.Allocation
+import Vive.Core.Reference.Library.WordVector.Model
+import Vive.Core.Reference.Library.Adapter.Cases
 import Vive.Core.Reference.Library.Adapter.Structure
 
 /-! Construct the public owner result from one allocation decision. A

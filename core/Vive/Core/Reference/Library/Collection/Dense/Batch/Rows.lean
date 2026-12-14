@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Model
-import Vive.Core.Reference.Library.Collection.Dense.Insert.Append
+import Vive.Core.Reference.Library.Collection.Dense.Insert.Indexed
 import Vive.Core.Reference.Library.Collection.Cloning.Repeat.Reader
 
 /-! Making an owned row and placing it in the outer vector are distinct
@@ -31,14 +31,14 @@ private def code (copy push : String) : List Instr :=
    .step (.call push [] [0,2] []) 3 4,.ret true,.step (.drop 2) 5 5,.ret false]
 structure Pushes (p : Checked) (q : CheckedProc) where
   copy : Worker p (Adapter.Implementation Cloning.Repeat.Request.spec p)
-  push : Worker p (Insert.Appends p)
+  push : Worker p (Adapter.Implementation (Insert.ordinary false) p)
   body : Body q (code copy.name push.name) 2
 
 private def ready (r : Request) (out : Option Value) : Slots :=
   ((r.args r.cap r.items).push out).push (word 1)
 
 private theorem Pushes.insertRow (h : Pushes p q) (r : Request) :
-    Returns p r.policy 17 ⟨q,2,ready r (some r.row.vector)⟩ r.row.after
+    Returns p r.policy (h.push.cert.cost.fixed + 3) ⟨q,2,ready r (some r.row.vector)⟩ r.row.after
       r.insertRow.ok r.insertRow.out r.insertRow.final := by
   let s := ready r (some r.row.vector)
   let dest := r.items.push r.row.vector
@@ -46,10 +46,10 @@ private theorem Pushes.insertRow (h : Pushes p q) (r : Request) :
   let last := Insert.slots r.placed.cap dest none none
   have site : q.code[2]? = some (.step (.call h.push.name [] [0,2] []) 3 4) := h.body.site 2
   have pass : ([0,2].map fun i => s[i]!).toArray = start := rfl
-  have put : Returns p r.policy 14 (Machine.frame h.push.proc start) r.row.after r.placed.ok
+  have put : Returns p r.policy h.push.cert.cost.fixed (Machine.frame h.push.proc start) r.row.after r.placed.ok
       (if r.placed.ok then last else start) r.placed.mem := by
     have placed := h.push.cert.executes r.offer
-    simp only [Adapter.Call.runs,Insert.ordinary,Bool.false_eq_true,↓reduceIte,Nat.le_refl,Insert.last] at placed
+    simp only [Adapter.Call.runs,Insert.ordinary,Bool.false_eq_true,↓reduceIte,Nat.le_refl,Insert.last,Nat.sub_self,ite_self,Adapter.Cost.bound,Nat.mul_zero,Nat.add_zero] at placed
     exact placed
   cases ok : r.placed.ok
   · simp only [ok,Bool.false_eq_true,↓reduceIte,Request.insertRow] at put ⊢
@@ -65,7 +65,7 @@ private theorem Pushes.insertRow (h : Pushes p q) (r : Request) :
       ⟨_,ret (h.body.site 3),rfl⟩
     exact h.push.call site pass put (by change 2≤2;decide) rfl tail
 
-def Pushes.fixed (h : Pushes p q) := h.copy.cert.cost.bound 1 + 19
+def Pushes.fixed (h : Pushes p q) := h.copy.cert.cost.bound 1 + h.push.cert.cost.fixed + 5
 
 theorem Pushes.executes (h : Pushes p q) (r : Request) : r.pushSlice.runs p q h.fixed := by
   let f := ((r.args r.cap r.items).push none).push none
@@ -77,7 +77,7 @@ theorem Pushes.executes (h : Pushes p q) (r : Request) : r.pushSlice.runs p q h.
       r.mem r.row.ok (r.row.args r.row.out) r.row.after :=
     (h.copy.cert.executes r.row).extend
       (Nat.add_le_add_left (Nat.mul_le_mul_left _ r.rowWork) _)
-  have rest : Returns p r.policy 17 ⟨q,if r.row.ok then 2 else 5,ready r r.row.out⟩ r.row.after
+  have rest : Returns p r.policy (h.push.cert.cost.fixed + 3) ⟨q,if r.row.ok then 2 else 5,ready r r.row.out⟩ r.row.after
       r.pushSlice.ok r.pushSlice.out r.pushSlice.final := by
     cases ok : r.row.ok
     · simp only [Cloning.Repeat.Request.out,Request.pushSlice,ok,Bool.false_eq_true,↓reduceIte]
@@ -91,12 +91,12 @@ theorem Pushes.executes (h : Pushes p q) (r : Request) : r.pushSlice.runs p q h.
     repeat' split
     all_goals exact ⟨rfl,rfl,rfl⟩
   rw [Adapter.Call.runs,start.1,start.2.1,start.2.2,Machine.frame,entry_vacant_locals h.body.vacant]
-  exact result.before (step (h.body.site 0) seed)
+  exact (result.before (step (h.body.site 0) seed)).extend (by unfold fixed;omega)
 
 def pushSlice? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation Request.pushSlice p q) := do
   let copy ← Worker.find? p q 1 (Cloning.Repeat.read? p)
-  let push ← Worker.find? p q 2 (Insert.Appends.read? p)
+  let push ← Worker.find? p q 2 (Insert.ordinary? false p)
   let b ← body? q (code copy.name push.name) 2
   let h : Pushes p q := ⟨copy,push,b.down⟩
   return ⟨⟨h.fixed,0⟩,fun r => by simpa [Adapter.Cost.bound] using h.executes r⟩

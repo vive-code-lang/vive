@@ -17,7 +17,6 @@ import Vive.Core.Reference.Library.Collection.Dense.Batch.Write
 import Vive.Core.Reference.Library.WordVector.Dedup.Reader
 import Vive.Core.Reference.Library.VectorDedup.Owners.Reader
 import Vive.Core.Reference.Library.VectorPop
-import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 
 /-! Raw vector operations projected from their sequence
     models, with exact preflight and storage outcomes. -/
@@ -38,11 +37,6 @@ def initAt (capacityFirst : Bool) : Raw.Contract :=
 def read (q : WordVector.Read.Query) (result : String) :=
   project (model "Read.Query.call" result "Always succeeds" "Preserves all inputs and memory" "constant") (scalar 1 true)
     q.call (fun p => WordVector.Read.cases_ p q)
-def capacity (q : WordVector.Capacity.Operation) (result : String) :=
-  rule "Vive.Core.Reference.Library.WordVector.Capacity.Operation.spec" "A word buffer with length ≤ capacity < 2^64"
-    result "Refuses unrepresentable size or denied growth, retaining the original vector"
-    "Retains all items in order and the scalar arguments; tracks the exact held count and request history"
-    "constant" (q.spec true) (fun p proc => WordVector.Capacity.worker? p proc q)
 private def dense := "arbitrary vector residents with length ≤ capacity < 2^64"
 private def held := "retains the capacity, indices and memory"
 def pop := rule "Collection.Dense.Edit.Request.pop" dense
@@ -100,13 +94,6 @@ private theorem reservedFit (b : Bool) (r : Collection.Dense.Insert.Request) :
     (arguments b).fits (Collection.Dense.Insert.spec b r) := by
   cases b <;> simp only [Collection.Dense.Insert.spec,↓reduceIte,Bool.false_eq_true] <;> split <;> rfl
 
-omit [DecidableEq Instr] in
-private theorem ordinaryFit (b : Bool) (r : Collection.Dense.Insert.Request) :
-    (arguments b).fits (Collection.Dense.Insert.ordinary b r) := by
-  cases b <;> simp only [Collection.Dense.Insert.ordinary,↓reduceIte,Bool.false_eq_true]
-  all_goals repeat' split
-  all_goals rfl
-
 def offer (indexed reserved : Bool) :=
   let input := "A vector with length ≤ capacity < 2^64 and an offered item"
   let success := if indexed then "Inserts the offer at the given boundary and shifts the suffix right"
@@ -123,7 +110,7 @@ def offer (indexed reserved : Bool) :=
       (invalid ++ "Refuses unrepresentable growth or denied allocation")
       (frame ++ "Tracks capacity and memory across geometric growth.") "shifted residents"
       (Library.Collection.Dense.Insert.ordinary indexed)
-      ((arguments indexed).inspect? (ordinaryFit indexed) (Library.Collection.Dense.Insert.ordinary? indexed))
+      (Library.Collection.Dense.Insert.ordinary? indexed)
 open Library.Collection.Dense.Batch in
 def extend :=
   Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.extend"
@@ -215,10 +202,6 @@ def get : Registry
   | "vector_len",[.word] => some (read .len "Returns the live item count")
   | "vector_capacity",[.word] => some (read .capacity "Returns the allocation capacity")
   | "vector_is_empty",[.word] => some (read .isEmpty "Returns 1 iff length is zero")
-  | "vector_reserve",[.word] => some (capacity .reserve "Ensures room for the live items plus an additional count using geometric growth")
-  | "vector_reserve_exact",[.word] => some (capacity .reserveExact "Ensures room for the live items plus an additional count using exact growth")
-  | "vector_shrink_to",[.word] => some (capacity .shrinkTo "Shrinks the allocation without going below the length or the minimum")
-  | "vector_shrink_to_fit",[.word] => some (capacity .shrinkToFit "Trims the allocation to the live length")
   | "vector_push",[_] => some (offer false false)
   | "vector_insert",[_] => some (offer true false)
   | "vector_push_reserved",[_] => some (offer false true)

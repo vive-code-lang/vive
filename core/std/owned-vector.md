@@ -56,6 +56,13 @@ comparison of two unsigned words and release of the loans.
 `backward` swaps the two indices, so it does not have this proof.
 This comparison report is specific to word elements.
 
+The word-vector proof can also follow a caller that returns a status
+tag and a zero payload. `put_tag` checks the index before offering
+a copy of the word. `add_room` checks for overflow and reserves a
+total capacity of length plus the requested count. `total_room`
+passes only the count to `buffer.reserve`, so it has no proof of
+the additional room.
+
 ## Build a short output
 
 [`SmallBuffer<T>`](small_buffer.vive) stores one plain row inline. A larger

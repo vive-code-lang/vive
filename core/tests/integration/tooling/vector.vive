@@ -72,3 +72,18 @@ pub fn fit_tag(edit left:v.Vector<word>, n seed:word) -> rc reason:word
   if n == left.len return 0,0
   if try v.resize_exact(edit left,n,seed) return 0,0
   return 1,0
+
+pub fn put_tag(edit rows:v.Vector<word>, at value:word) -> rc reason:word
+  if at > rows.len return 1,0
+  if try v.insert(edit rows,at,word(value)) return 0,0
+  return 1,0
+
+pub fn add_room(edit rows:v.Vector<word>, extra:word) -> rc reason:word
+  required := rows.len +% extra
+  if required >= rows.len
+    if try buffer.reserve(rows,required) return 0,0
+  return 1,0
+
+pub fn total_room(edit rows:v.Vector<word>, extra:word) -> rc reason:word
+  if try buffer.reserve(rows,extra) return 0,0
+  return 1,0

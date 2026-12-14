@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.WordVector.Insert.Buffer
+import Vive.Core.Reference.Library.WordVector.Edit.Storage
 
 /-! Opening a cursor retains a prefix in place. Transferring a suffix
     appends its words in order to the receiver’s live prefix. -/
@@ -7,6 +7,7 @@ namespace Vive.Core.Reference.Library.WordVector
 
 namespace Buffer
 variable {v : Buffer}
+def push (v : Buffer) (x : UInt64) := {v with items := v.items.push x}
 def front (v : Buffer) (n : Nat) := {v with items := (v.items.toList.take n).toArray}
 def tail (v : Buffer) (n : Nat) := v.items.toList.drop n
 def extend (v : Buffer) (xs : List UInt64) := {v with items := (v.items.toList ++ xs).toArray}

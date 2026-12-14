@@ -59,7 +59,6 @@ private def vectorEdit (p : Checked) (proc : CheckedProc) : Option Value := do
   none
 
 private def vectorCapacityClaim : WordVector.Capacity.Operation → String
-  | .room => "Makes room for one more word"
   | .reserve => "Makes room for the additional words, choosing the larger of the required and geometric capacities when the latter fits"
   | .reserveExact => "Sets capacity to the larger of the current capacity and length plus the additional count"
   | .shrinkTo => "Shrinks to the larger of the requested minimum and live length if this reduces capacity"
