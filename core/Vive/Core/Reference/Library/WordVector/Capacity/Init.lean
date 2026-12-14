@@ -31,15 +31,13 @@ theorem Request.valid (r : Request) : r.fresh.Valid := Buffer.Valid.empty r.cap.
 theorem Request.zero (r : Request) (z : r.cap = 0) : r.acquired = (true,r.mem) := by
   rw [acquired,z]; rfl
 
-def signature (proc : CheckedProc) :=
+def signature (p : Checked) (proc : CheckedProc) :=
   match proc.decl.args.map (fun s => (s.ty,s.live)) with
-  | [(.word,true),(.named _ _,false)] => true
-  | _ => false
+  | [(.word,true),(.named name _,false)] => Format.alternatives p name
+  | _ => []
 
-structure Certificate (p : Checked) (proc : CheckedProc) where
-  format : Format
-  shape : signature proc
-  worker : Implementation (Request.spec format) p proc
+abbrev Certificate (p : Checked) (proc : CheckedProc) :=
+  Selected (signature p proc) Request.spec p proc
 
 open Collection.Construction in
 def plan (capacityFirst : Bool) : Collection.Contract :=
@@ -58,11 +56,9 @@ theorem Request.matches (r : Request) (f : Format) :
   cases h : r.acquired.1 <;> cases f <;> simp only [Request.spec,Request.ok,h,Bool.false_eq_true,↓reduceIte] <;> rfl
 
 def certify? (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) :=
-  if h : signature proc then
-    Format.sums.findSome? fun f => do
-      let impl ← f.read? ((plan true).paths p) (fun _ _ => ⟨_,rfl⟩) proc
-      return ⟨f,h,impl.cost,fun r => by simpa only [Function.comp_apply,r.matches] using impl.executes r.input⟩
-  else none
+  Selected.read? fun f => do
+    let impl ← f.read? ((plan true).paths p) (fun _ _ => ⟨_,rfl⟩) proc
+    return ⟨impl.cost,fun r => by simpa only [Function.comp_apply,r.matches] using impl.executes r.input⟩
 
 end Init
 end Capacity

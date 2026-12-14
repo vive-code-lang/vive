@@ -8,7 +8,7 @@ import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
     retained vector, scalar inputs, result tag and unit. -/
 namespace Vive.Core.Reference.Library.WordVector.Capacity
 open Adapter
-open Collection.Dense.Edit (Format)
+open Collection.Dense.Edit (Format Selected replyShapes)
 open Collection.Capacity (Mode State)
 
 inductive Operation where
@@ -41,16 +41,14 @@ theorem preserves (q : Operation) (r : Collection.Capacity.Request .vector) :
 
 end Operation
 
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  form : Collection.Dense.Edit.ReplyKind
-  shape : form ∈ Collection.Dense.Edit.replyShapes proc q.args false
-  worker : Implementation (q.spec form.format) p proc
+abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) :=
+  Selected (replyShapes p proc q.args false) (fun f => q.spec f.format) p proc
 
 def certify? (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  (Collection.Dense.Edit.replyShapes proc q.args false).attach.findSome? fun ⟨form,h⟩ => do
+  Selected.read? fun form => do
     let paths := (Collection.Capacity.resize .vector q.mode).paths p
     let tagged ← form.format.read? (flow:=.status) paths (fun _ _ => ⟨_,rfl⟩) proc
-    return ⟨form,h,tagged.cost,fun r => by
+    return ⟨tagged.cost,fun r => by
       have checked := tagged.executes r.input
       simpa only [Operation.spec,Operation.raw,Function.comp_apply,
         Collection.Capacity.exact .vector q.mode (by intro z;contradiction)] using checked⟩

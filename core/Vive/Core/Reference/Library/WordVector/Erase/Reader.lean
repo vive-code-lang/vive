@@ -4,7 +4,7 @@ import Vive.Core.Reference.Library.Collection.Dense.Edit.Remove
 
 namespace Vive.Core.Reference.Library.WordVector.Erase
 open Adapter Collection.Dense.Preflight Compaction
-open Collection.Dense.Edit (ReplyKind)
+open Collection.Dense.Edit (ReplyKind Selected)
 private abbrev Input := Collection.Dense.Edit.Pick false
 
 private def trim (clear : Bool) (r : Input) : Truncate.Request :=
@@ -97,7 +97,7 @@ namespace Operation
 def name : Operation → String | .remove => "remove" | .truncate => "truncate" | .clear => "clear"
 def all : List Operation := [.remove,.truncate,.clear]
 def arity : Operation → Nat | .clear => 0 | _ => 1
-def signature (q : Operation) (proc : CheckedProc) := Collection.Dense.Edit.replyShapes proc q.arity (q == .remove)
+def signature (q : Operation) (p : Checked) (proc : CheckedProc) := Collection.Dense.Edit.replyShapes p proc q.arity (q == .remove)
 abbrev Inputs (q : Operation) (form : ReplyKind) := Collection.Dense.Edit.Pick (q == .remove && form.scalar)
 def spec (q : Operation) (form : ReplyKind) : q.Inputs form → Call :=
   match q with
@@ -140,16 +140,13 @@ theorem memory (q : Operation) (form : ReplyKind) (r : q.Inputs form) (words : �
 
 end Operation
 
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  form : ReplyKind
-  shape : form ∈ q.signature proc
-  worker : Implementation (q.spec form) p proc
+abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) :=
+  Selected (q.signature p proc) q.spec p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  (q.signature proc).attach.findSome? fun ⟨form,h⟩ =>
-    match q with
-    | .remove => (Collection.Dense.Edit.extracted? form p proc).map (Certificate.mk form h)
-    | .truncate => (trim? false form.format p proc).map (Certificate.mk form h)
-    | .clear => (trim? true form.format p proc).map (Certificate.mk form h)
+  Selected.read? fun form => match q with
+    | .remove => Collection.Dense.Edit.extracted? form p proc
+    | .truncate => trim? false form.format p proc
+    | .clear => trim? true form.format p proc
 
 end Vive.Core.Reference.Library.WordVector.Erase

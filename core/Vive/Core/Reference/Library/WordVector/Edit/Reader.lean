@@ -92,9 +92,9 @@ private def cases_ (p : Checked) (q : Operation) (form : Bool) : Cases (q.spec f
   reader := reader p q form
 
 def certify? (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  (q.signature proc).attach.findSome? fun ⟨form,h⟩ =>
+  Collection.Dense.Edit.Selected.read? fun form =>
     let raw := cases_ p q form.scalar
-    (form.format.read? (flow:=q.flow) raw (fun _ _ => ⟨_,rfl⟩) proc).map (Certificate.mk form h)
+    form.format.read? (flow:=q.flow) raw (fun _ _ => ⟨_,rfl⟩) proc
 
 def direct? (q : Operation) (words : Bool) (p : Checked) (proc : CheckedProc) :
     Option (Implementation (q.spec words) p proc) :=

@@ -47,13 +47,11 @@ def Query.output (q : Query) (r : Request) :=
 def Query.call (q : Query) (r : Request) : Call :=
   ⟨inputs q r,r.mem,r.policy,r.vec.position r.key,true,q.output r,r.mem⟩
 
-structure Certificate (p : Checked) (proc : CheckedProc) where
-  query : Query
-  shape : query ∈ queries p proc
-  worker : Implementation query.call p proc
+abbrev Certificate (p : Checked) (proc : CheckedProc) :=
+  Selected (queries p proc) Query.call p proc
 
 theorem Certificate.read (c : Certificate p proc) (r : Request) :
-    (c.query.call r).runs p proc (c.worker.cost.bound (r.vec.position r.key)) := c.worker.executes r
+    (c.form.call r).runs p proc (c.worker.cost.bound (r.vec.position r.key)) := c.worker.executes r
 
 end Read
 

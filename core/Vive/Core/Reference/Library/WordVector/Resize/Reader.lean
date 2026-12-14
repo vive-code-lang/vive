@@ -53,19 +53,16 @@ theorem shrunk (e : Bool) (r : BufferRepeat.Fill.Request w) (lt : r.stop.toNat �
   · rw [sameSize e r same]
     simp [input,Compaction.Truncate.kept,same]
 
-def signature (q : CheckedProc) : List Collection.Dense.Edit.ReplyKind :=
-  match Collection.Dense.Edit.receiver? q 1 with
-  | some (t,(item,true)::out) => if t == item then Collection.Dense.Edit.replies (t == .word) out else []
-  | _ => []
+def signature (p : Checked) (proc : CheckedProc) := Collection.Dense.Edit.itemShapes p proc 1
 
 structure Certificate (p : Checked) (proc : CheckedProc) where
   form : Collection.Dense.Edit.ReplyKind
-  shape : form ∈ signature proc
+  shape : form ∈ signature p proc
   exactGrowth : Bool
   worker : Implementation (spec form.scalar exactGrowth form.format) p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) :=
-  (signature q).attach.findSome? fun ⟨form,h⟩ =>
+  (signature p q).attach.findSome? fun ⟨form,h⟩ =>
     [false,true].findSome? fun e =>
       (BufferRepeat.Resize.tagged? form.scalar e form.format p q).map (Certificate.mk form h e)
 

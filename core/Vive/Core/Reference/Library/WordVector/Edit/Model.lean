@@ -17,8 +17,8 @@ def all := [pop,swap,swapRemove,release]
 def arity : Operation → Nat | .pop | .release => 0 | .swapRemove => 1 | .swap => 2
 def displaces : Operation → Bool | .swap | .release => false | _ => true
 
-def signature (q : Operation) (p : CheckedProc) : List ReplyKind :=
-  replyShapes p q.arity q.displaces
+def signature (q : Operation) (p : Checked) (proc : CheckedProc) : List ReplyKind :=
+  replyShapes p proc q.arity q.displaces
 
 def ok (r : Request) : Operation → Bool
   | .pop => decide (r.n ≠ 0)
@@ -77,10 +77,8 @@ theorem rejected (q : Operation) (r : Request) (no : q.ok r = false) :
 
 end Operation
 
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  form : ReplyKind
-  shape : form ∈ q.signature proc
-  worker : Implementation (q.reply form) p proc
+abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) :=
+  Selected (q.signature p proc) q.reply p proc
 
 theorem Certificate.edits (d : Certificate p proc q) (x : q.Input d.form.scalar) :
     (q.reply d.form x).runs p proc (d.worker.cost.bound 0) := by

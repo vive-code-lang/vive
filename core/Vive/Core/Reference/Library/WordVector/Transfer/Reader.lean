@@ -13,11 +13,11 @@ inductive Operation where | append | splitOff
 def Operation.name : Operation → String | .append => "append" | .splitOff => "split_off"
 def Operation.all : List Operation := [.append,.splitOff]
 
-def Operation.signature (proc : CheckedProc) (q : Operation) : List Edit.Format :=
+def Operation.signature (q : Operation) (p : Checked) (proc : CheckedProc) : List Edit.Format :=
   match q,proc.decl.args.map (fun s => (s.ty,s.live)) with
   | .append,(Ty.buf dst,true)::(Ty.buf src,true)::out =>
-    if src == dst then (Edit.replies true out).map (·.format) else []
-  | .splitOff,[(.buf _,true),(.word,true),(.named _ _,false)] => Edit.Format.sums
+    if src == dst then Edit.Format.outputs p out else []
+  | .splitOff,[(.buf _,true),(.word,true),(.named name _,false)] => Edit.Format.alternatives p name
   | _,_ => []
 
 abbrev Request : Operation → Type
@@ -97,15 +97,12 @@ theorem split_end (r : Split.Request) (stop : r.index.toNat = r.src.len) :
 
 end Request
 
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  format : Edit.Format
-  shape : format ∈ q.signature proc
-  worker : Implementation (Request.spec format (q := q)) p proc
+abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) :=
+  Edit.Selected (q.signature p proc) (fun f => Request.spec f (q:=q)) p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  (q.signature proc).attach.findSome? fun ⟨format,h⟩ =>
-    match q with
-    | .append => (Append.tagged? format p proc).map (Certificate.mk format h)
-    | .splitOff => (Split.tagged? format p proc).map (Certificate.mk format h)
+  Edit.Selected.read? fun format => match q with
+    | .append => Append.tagged? format p proc
+    | .splitOff => Split.tagged? format p proc
 
 end Vive.Core.Reference.Library.WordVector.Transfer

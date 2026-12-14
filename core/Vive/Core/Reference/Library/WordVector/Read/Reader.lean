@@ -43,7 +43,6 @@ def cases_ (p : Checked) (q : Query) : Cases q.call Bool Find.Mark (Payload Find
     primitive := structured? (fun x : Input s => values x.val) }
 
 def certify? (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) :=
-  (queries p proc).attach.findSome? fun ⟨q,h⟩ =>
-    ((cases_ p q).certify? proc).map (Certificate.mk q h)
+  Selected.read? fun q => (cases_ p q).certify? proc
 
 end Vive.Core.Reference.Library.WordVector.Read

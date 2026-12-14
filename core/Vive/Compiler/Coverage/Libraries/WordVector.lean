@@ -53,9 +53,9 @@ private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
   let ns := "Vive.Core.Reference.Library.WordVector."
   let search := ["Read.Certificate.read","Find.Certificate.finds","Buffer.first","Buffer.contains"]
   let spec := proved (search.map (ns ++ ·))
-    [vectorReadClaim d.query,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
+    [vectorReadClaim d.form,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
     vectorAssumptions
-  return linearBound "S-LIBRARY-027" ("vector." ++ d.query.name) spec d.worker.cost "earlier word"
+  return linearBound "S-LIBRARY-027" ("vector." ++ d.form.name) spec d.worker.cost "earlier word"
 
 private def refusal (k : Collection.Dense.Edit.Format) :=
   if k == .optional then "tag 0 without a payload" else "Err(0)"
@@ -65,10 +65,8 @@ private def retained (k : Collection.Dense.Edit.Format) :=
    s!"Refusal returns {refusal k} with the exact original owner"]
 
 private def vectorReplace (p : Checked) (proc : CheckedProc) : Option Value := do
-  let (t,(item,true)::out) ← Collection.Dense.Edit.receiver? proc 1 | none
-  guard (item == t)
-  let words := t == .word
-  for form in Collection.Dense.Edit.replies words out do
+  for form in Collection.Dense.Edit.itemShapes p proc 1 do
+    let words := form.scalar
     let report (op effect : String) (extra : List String) (cost : Adapter.Cost) :=
       let spec := proved [executionTheorem,"Vive.Core.Reference.Library.Collection.Sequence.exchange_exact"]
         (effect :: extra) (vectorInputs words)
@@ -131,7 +129,7 @@ private def vectorInit (p : Checked) (proc : CheckedProc) : Option Value := do
   let spec := proved [executionTheorem,
     "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.valid",
     "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.zero"]
-    [s!"Returns an empty vector with the requested capacity on success, {refusal c.format} on allocator refusal, and the exact allocation history",
+    [s!"Returns an empty vector with the requested capacity on success, {refusal c.form} on allocator refusal, and the exact allocation history",
      "Zero capacity succeeds without an allocation attempt. The caller retains the requested capacity word"]
     ["One word capacity and a fresh result slot"]
   return operation "S-LIBRARY-023" "vector.init" (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
@@ -184,7 +182,7 @@ private def vectorTransfer (words : Bool) (p : Checked) (proc : CheckedProc) : O
   for q in WordVector.Transfer.Operation.all do
     if let some d := WordVector.Transfer.certify? p proc q then
       let (rule,meaning) := vectorTransferClaim (elementName words) q
-      let reply := if q == .splitOff && d.format == .optional then ". Tag 1 carries the new owner, tag 0 has no payload" else ""
+      let reply := if q == .splitOff && d.form == .optional then ". Tag 1 carries the new owner, tag 0 has no payload" else ""
       let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Transfer.Request.sourceValid"]
         [meaning ++ reply,"Returns the exact final owners and allocator state, preserving all scalar arguments"]
@@ -205,9 +203,9 @@ private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
   return linearBound "VC-007" operationName spec d.worker.cost s!"{item} of requested length change"
 
 private def vectorRelease (p : Checked) (proc : CheckedProc) : Option Value := do
-  let (_,[(Ty.named ..,false)]) ← Collection.Dense.Edit.receiver? proc 0 | none
+  let (_,[(Ty.named name _,false)]) ← Collection.Dense.Edit.receiver? proc 0 | none
   let c := Collection.Dense.releasing p
-  for f in Collection.Dense.Edit.Format.sums do
+  for f in Collection.Dense.Edit.Format.alternatives p name do
     if let some d := f.read? (flow:=.offer) c (fun _ _ => ⟨_,rfl⟩) proc then
       let ns := "Vive.Core.Reference.Library.Collection.Handle."
       let done := if f == .optional then "tag 0 without a payload" else "Ok(0)"
@@ -220,17 +218,17 @@ private def vectorRelease (p : Checked) (proc : CheckedProc) : Option Value := d
 
 private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
   let (t,out) ← Collection.Dense.Edit.receiver? proc 0
-  for form in Collection.Dense.Edit.replies false out do
-    let done := statusName form.format
+  for format in Collection.Dense.Edit.Format.outputs p out do
+    let done := statusName format
     match t with
     | .word =>
-      if let some d := WordVector.Dedup.words? p proc form.format then
+      if let some d := WordVector.Dedup.words? p proc format then
         let spec := proved [executionTheorem,"Vive.Core.Reference.Library.WordVector.Dedup.contents"]
           ["Collapses each run of adjacent equal words into one word, preserving order and the original capacity",
            s!"Always returns {done} with a valid owner and the exact initial allocator state"] vectorAssumptions
         return linearBound "VC-007" "vector.dedup" spec d.cost "original word"
     | .owner =>
-      if let some d := WordVector.Dedup.owners? p proc form.format then
+      if let some d := WordVector.Dedup.owners? p proc format then
         let ns := "Vive.Core.Reference.Library.VectorDedup.Owners."
         let spec := proved [executionTheorem,ns ++ "contents",ns ++ "accounted",ns ++ "releases"]
           ["Keeps the first allocation of each consecutive run of equal word sequences",

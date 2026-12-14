@@ -22,17 +22,44 @@ def receiver? (proc : CheckedProc) (arity : Nat) : Option (Ty × List (Ty × Boo
   guard (xs.take arity == List.replicate arity (Ty.word,true))
   return (elem,xs.drop arity)
 
-/-- A named type alone cannot distinguish two sum encodings.
-    Check the actual returned value before selecting either interpretation. -/
-def replies (scalar : Bool) : List (Ty × Bool) → List ReplyKind
-  | [(.word,false),(.word,false)] => [⟨.pair,scalar⟩]
-  | [(.named ..,false)] => Format.sums.map (fun f => ⟨f,scalar⟩)
+/-- Total workers cannot distinguish Err(0) from Some(0) by their
+    runtime value alone. Select by the declared payload widths. -/
+def Format.sum? (p : Checked) (name : String) : Option Format := do
+  let r ← p.findRecord? name
+  match r.cases with
+  | [(_,0),(_,1)] => some .optional
+  | [(_,1),(_,1)] => some .result
+  | _ => none
+
+/-- A checked sum supplies the encoding. Other nominal layouts must
+    match the actual returned slots on every branch. -/
+def Format.alternatives (p : Checked) (name : String) :=
+  match Format.sum? p name with | some f => [f] | none => Format.sums
+
+def Format.outputs (p : Checked) : List (Ty × Bool) → List Format
+  | [(.word,false),(.word,false)] => [.pair]
+  | [(.named name _,false)] => Format.alternatives p name
   | _ => []
 
-def replyShapes (proc : CheckedProc) (arity : Nat) (displaced : Bool) : List ReplyKind := Id.run do
+def replyShapes (p : Checked) (proc : CheckedProc) (arity : Nat) (displaced : Bool) : List ReplyKind := Id.run do
   let some (elem,out) := receiver? proc arity | return []
   let scalar := !displaced || elem == .word
-  return (replies scalar out).filter fun k => k.format != .pair || scalar
+  return (Format.outputs p out).filterMap fun f => if f != .pair || scalar then some ⟨f,scalar⟩ else none
+
+def itemShapes (p : Checked) (proc : CheckedProc) (arity : Nat) : List ReplyKind :=
+  match receiver? proc arity with
+  | some (t,(item,true)::out) => if t == item then (Format.outputs p out).map (fun f => ⟨f,t == .word⟩) else []
+  | _ => []
+
+/-- The certificate carries the chosen signature and its checked execution. -/
+structure Selected {I : F → Type} (forms : List F) (spec : (f : F) → I f → Call) (p : Checked) (proc : CheckedProc) where
+  form : F
+  shape : form ∈ forms
+  worker : Implementation (spec form) p proc
+
+def Selected.read? {I : F → Type} {spec : (f : F) → I f → Call}
+    (read : (f : F) → Option (Implementation (spec f) p proc)) : Option (Selected forms spec p proc) :=
+  forms.attach.findSome? fun ⟨f,h⟩ => (read f).map (Selected.mk f h)
 
 def replyArgs (format : Format) (xs : Array α) (empty : α) :=
   match format with | .pair => (xs.push empty).push empty | _ => xs.push empty
@@ -65,15 +92,6 @@ theorem replyEval (format : Format) (ok incoming : Bool) (e : Env W V) (s : Stru
     simp only [response,reply,send,Bool.false_eq_true,↓reduceIte,Env.slots,Array.map_push,Payload.render] <;> rfl
 
 namespace Format
-/-- Total workers cannot distinguish Err(0) from Some(0) by their
-    runtime value alone. Select by the declared payload widths. -/
-def sum? (p : Checked) (name : String) : Option Format := do
-  let r ← p.findRecord? name
-  match r.cases with
-  | [(_,0),(_,1)] => some .optional
-  | [(_,1),(_,1)] => some .result
-  | _ => none
-
 /-- How the reply uses the last worker slot. -/
 inductive Flow where
   | status | extract | offer | exchange
