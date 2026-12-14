@@ -817,7 +817,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
       if policy matches .isolated | .permit _ then problem target "an indexed edit requires an ordinary call"
       let dests := c.successResults.map fun f => Destination.place (p.names.get! f.name)
       let layout ← inferResultStorage p.residents target (known.elim c (·.callee)) p.names (some dests.toArray) none (complete := true)
-      let (formals,individuals) := c.layout.individuals 0 actuals
+      let (formals,individuals) := (layout.writtenFrame actuals).layout.individuals 0 actuals
       declareCallOutputs target layout formals individuals
       -- A projected input names its formal until the selected row
       -- supplies the place. It has no slot in the caller.
