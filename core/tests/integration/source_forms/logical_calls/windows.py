@@ -882,6 +882,15 @@ pub fn caller(cut:word) -> answer first last:word
         self.source.write_text(text.replace("inspect, rows, cut, result", "length, rows, cut, result, code"))
         self.assert_rejected([VIVE, "check", self.source], "before creating 'code'", "Forward existing children")
 
+    def test_indexed_edit_of_a_peer_field(self):
+        (self.work / "storage.vive").write_text("pub opaque mobile record Row open in caller.vive n:word derive copy forget\n")
+        for carrier in ("mutslice<Row>", "buffer<Row>"):
+            self.source.write_text(f"""import storage (Row)
+pub fn caller(edit rows:{carrier} i n:word)
+  rows[i].n += n
+""")
+            self.check_framed("sourceProgram")
+
     def test_mutable_child_place(self):
         fn = self.export("""places: word
 mobile record Row count:word values:buffer<word>

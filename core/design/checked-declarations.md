@@ -746,6 +746,12 @@ For `right[i].count += n` it follows the same bounds, saved index and replacemen
 on both exits. A call such as `append(edit row.values, &row.count)?`
 selects both fields of the same row in its handler.
 
+An opaque record can grant field access with `open in client.vive`.
+For an indexed edit in that client, the [field proof](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Workers/Names.lean)
+uses the declaring and issuing files of both the editor and the record.
+Each declaration must be issued in the file where it was authored for
+the grant to apply.
+
 For `head(xs[first..last])?` and `invoke head(xs[first..last], x)?`, a
 `span` parameter receives a range of words. A proved `sourceFramed` report
 ties the [span and its endpoints](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)

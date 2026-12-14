@@ -38,7 +38,7 @@ structure Declared (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : 
   indices : x.indices = arguments a
   ty : Views.kind q x.root = x.ty
   leaf : Views.kind q a.item = x.leaf
-  selected : Spells p.graph.records q.decl.origin x.ty (route a) x.path x.leaf
+  selected : Spells p.graph.records q.decl.layoutSite x.ty (route a) x.path x.leaf
   committed : Capture.lookup p.script w.committed = .ok x.yes
   refused : Capture.lookup p.script w.refused = .ok x.no
 
@@ -49,7 +49,7 @@ def resolve (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignm
   | .ok (.reg src),.ok y,.ok n =>
     let store := Views.kind q src
     let leaf := Views.kind q a.item
-    let path ← Workers.parse p.graph.records q.decl.origin store leaf (route a)
+    let path ← Workers.parse p.graph.records q.decl.layoutSite store leaf (route a)
     match parts : path.val with
     | .cell head mode :: tail =>
       return ⟨⟨src,a.item,arguments a,head,mode,tail,store,leaf,y,n⟩,root,rfl,rfl,rfl,rfl,by

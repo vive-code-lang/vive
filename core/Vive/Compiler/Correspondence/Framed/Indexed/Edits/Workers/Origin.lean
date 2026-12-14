@@ -18,7 +18,7 @@ def formals (q : CheckedProc) := q.decl.args.map fun f => (f.name,f.ty)
 
 structure Editor (s : EditorSource) (p : Checked) (q : CheckedProc) (row item : Ty) (route : Path) : Prop where
   inputs : formals q = contract s row item
-  source : Spells p.records q.decl.origin row (workerPath s) route item
+  source : Spells p.records q.decl.layoutSite row (workerPath s) route item
   execution : Executable p q route s.remaining
 
 def Valid (s : EditorSource) (p : Checked) (q : CheckedProc) := ∃ row item route, Editor s p q row item route
@@ -27,7 +27,7 @@ def editor (s : EditorSource) (p : Checked) (q : CheckedProc) : Result (PLift (V
   let some first := q.decl.args.head? | throw "missing resident argument"
   let some last := q.decl.args.getLast? | throw "missing resident replacement"
   if args : formals q = contract s first.ty last.ty then
-    let path ← parse p.records q.decl.origin first.ty last.ty (workerPath s)
+    let path ← parse p.records q.decl.layoutSite first.ty last.ty (workerPath s)
     let ran ← execute p q path.val s.remaining
     return ⟨_,_,_,args,path.property,ran.down⟩
   else throw "different resident editor arguments"

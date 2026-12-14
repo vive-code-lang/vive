@@ -19,7 +19,7 @@ def element? : Ty → Option Ty
   | .array _ t | .buf t | .slots t | .cell t => some t
   | _ => none
 
-inductive Named (rs : List Record) (origin : String) : Ty → List Choice → List Nat → Ty → Prop
+inductive Named (rs : List Record) (origin : LayoutSite) : Ty → List Choice → List Nat → Ty → Prop
   | end_ : Named rs origin ty [] [] ty
   | cell (kind : element? ty = some elem) (rest : Named rs origin elem ks ps t) :
       Named rs origin ty (.cell i::ks) (i.toNat::ps) t
@@ -81,7 +81,7 @@ private theorem sampled {u : Workers.Numbers} (xs : List Index) (h : ∀ j ∈ x
 theorem Performed.authored {plan : Plan} (ran : Performed p policy oracle worker ks v a plan out)
     (decl : Declared w p worker.proc a plan) (ready : Prepared w p worker.proc a) :
     ∃ ns, a.indices.mapM (Index.at_ out.points) = .ok ns ∧ ns.length = w.path.coordinates.length ∧
-      Named p.graph.records worker.proc.decl.origin plan.ty (choices ns w.path.selectors) (plan.ordinals out.input) plan.leaf := by
+      Named p.graph.records worker.proc.decl.layoutSite plan.ty (choices ns w.path.selectors) (plan.ordinals out.input) plan.leaf := by
   let u := out.input.numbers
   refine ⟨values a.indices u,sampled _ (fun _ mem => ran.coordinate decl mem),?_,?_⟩
   · have count := congrArg List.length (fields ready)
@@ -94,7 +94,7 @@ theorem Performed.authored {plan : Plan} (ran : Performed p policy oracle worker
 theorem Performed.named_result {plan : Plan} (ran : Performed p policy oracle worker ks v a plan out)
     (decl : Declared w p worker.proc a plan) (ready : Prepared w p worker.proc a)
     (read : a.indices.mapM (Index.at_ out.points) = .ok ns)
-    (route_ : Named p.graph.records worker.proc.decl.origin plan.ty (choices ns w.path.selectors) ords ty)
+    (route_ : Named p.graph.records worker.proc.decl.layoutSite plan.ty (choices ns w.path.selectors) ords ty)
     (fit : plan.representable out.input) :
     Workers.Resulting out.input.storage out.input.item ords out.result.ok out.result.next out.result.old := by
   obtain ⟨_,seen,_,path⟩ := ran.authored decl ready
