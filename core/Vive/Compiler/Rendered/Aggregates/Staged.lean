@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Staged
-import Vive.Compiler.Rendered.Aggregates
+import Vive.Compiler.Rendered.Aggregates.Worker
 import Vive.Core.Native.ScalarC.Export
 
 /-! Relate the public preflight and staging to the complete worker
@@ -52,26 +52,27 @@ def Form (w : Context) (a : Adapter) (output : Logical) :=
 
 instance : Decidable (Form w a output) := by unfold Form; infer_instance
 
-structure Call (src low : Checked) (name : String) (u : C.Export) where
+structure Call (src low : Checked) (name : String) (u : C.Export) (test : C.Scalar.StatusTest := .nonzero) where
   adapter : Adapter
   parsed : u.unit.definitions.getLast?.bind C.Mapped.Body.Public.parse = some adapter
   named : adapter.name = u.symbol
-  worker : Certificate src low name adapter.target u.unit (some u.unit.declarations)
+  status : adapter.status = test
+  worker : Worker src low name adapter.target u.unit test
   result : Logical
-  inputs : InputFrame worker.original.decl adapter.inputs adapter.inputs.length 1
-  signature : Signature worker.original.decl adapter result
-  form : Form worker.image.root adapter result
+  inputs : InputFrame worker.declaration adapter.inputs adapter.inputs.length 1
+  signature : Signature worker.declaration adapter result
+  form : Form worker.context adapter result
 
 def read (src low : Checked) (name : String) (u : C.Export) (choices : List Optimization.Worker := []) :
-    Result (Call src low name u) := do
+    Result ((test : C.Scalar.StatusTest) × Call src low name u test) := do
   match parsed : u.unit.definitions.getLast?.bind C.Mapped.Body.Public.parse with
   | none => throw "expected a public adapter with one staged result"
   | some a =>
-    let w ← inspect src low name a.target u.unit (some u.unit.declarations) choices
-    let d := w.original.decl
+    let w ← Worker.read src low name a.target u.unit choices a.status
+    let d := w.declaration
     let some t := d.args[a.inputs.length]?.bind (logical ∘ (·.ty)) | throw "unsupported public result"
-    if h : a.name = u.symbol ∧ InputFrame d a.inputs a.inputs.length 1 ∧ Signature d a t ∧ Form w.image.root a t then
-      return ⟨a,parsed,h.1,w,t,h.2.1,h.2.2.1,h.2.2.2⟩
+    if h : a.name = u.symbol ∧ InputFrame d a.inputs a.inputs.length 1 ∧ Signature d a t ∧ Form w.context a t then
+      return ⟨a.status,a,parsed,h.1,rfl,w,t,h.2.1,h.2.2.1,h.2.2.2⟩
     throw "public staging, domains or worker signature differ"
 
 end Vive.Compiler.Rendered.Aggregates.Staged

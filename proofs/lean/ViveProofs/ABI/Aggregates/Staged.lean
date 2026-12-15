@@ -12,19 +12,21 @@ open ABI.Mapped.Bodies (Holds Rep)
 open Renderer.Optimization (Observation)
 
 variable {src low : Checked} {u : Vive.C.Export} {xs : List Input} {svc : Service σ}
-variable (c : Call src low root u)
+section
+variable {test : Vive.C.Scalar.StatusTest} (c : Call src low root u test)
 
 def Typed (xs : List Input) := xs.map Input.ty = c.adapter.inputs.map Scalar.Variable.ty
-def valid (xs : List Input) := (bounds c.worker.original.decl).all fun (d,i) => (values xs)[i]?.any d.contains
+def valid (xs : List Input) := (bounds c.worker.declaration).all fun (d,i) => (values xs)[i]?.any d.contains
 abbrev args (xs : List Input) := Inputs.args c.adapter.inputs.length xs
 
 section
 variable (typed : Typed c xs)
 include typed
 
-theorem inputs : Providers.Inputs c.worker (args c xs) := Inputs.arguments typed c.inputs
+theorem inputs : FrameOccupancy.Composition.Inputs src.records c.worker.declaration (args c xs) := Inputs.arguments typed c.inputs
 
-theorem initial : Providers.Initial c.worker.image Public.space m (supplied xs) (args c xs) := by
+theorem initial : (args c xs).size = c.worker.context.proc.decl.args.length ∧
+    Holds schema Public.space m (Native.MappedC.Bodies.inputs c.worker.context.proc) (supplied xs) (entrySlots c.worker.context.proc (args c xs)) := by
   have size : (args c xs).size = c.adapter.inputs.length+1 := by simp [args,Inputs.args]
   refine ⟨size.trans c.form.2.1.symm,?_⟩
   intro i t member
@@ -34,7 +36,7 @@ theorem initial : Providers.Initial c.worker.image Public.space m (supplied xs) 
   rw [entrySlots_arg (by omega : i < (args c xs).size)]
   simp only [supplied,got,Option.map_some,carrier,←ty]
   simpa [args,Inputs.args,lt,show i < c.adapter.inputs.length+1 by omega,got] using
-    (Inputs.represents (schema := (unitInventory c.worker.target u.unit).schema) (space := Public.space) (mem := m) x)
+    (Inputs.represents (schema := schema) (space := Public.space) (mem := m) x)
 
 private theorem checked :
     Scalar.admitted (Scalar.lookupInputs c.adapter.inputs (values xs)) c.adapter.checks = some (valid c xs) := by
@@ -47,11 +49,14 @@ theorem rejected (bad : valid c xs = false) :
   rfl
 
 theorem accepted (ok : valid c xs) :
-    invoke u svc xs old st k = c.adapter.stage.invoke c.adapter.inputs.length u.unit svc c.adapter.target (supplied xs) old st k := by
-  simp [invoke,c.parsed,checked c typed,ok]
+    invoke u svc xs old st k = c.adapter.stage.invoke c.adapter.inputs.length u.unit svc c.adapter.target (supplied xs) old st k test := by
+  simp [invoke,c.parsed,checked c typed,ok,c.status]
   rfl
 
 end
+end
+
+variable (c : Call src low root u)
 
 theorem source (s : Surface.Selected input text registry root) (a : Call s.graph low root u) :
     Tuple.Services.Retained s a.adapter.inputs.length 1 policy svc w m st =

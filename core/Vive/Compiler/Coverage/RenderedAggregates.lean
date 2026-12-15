@@ -72,24 +72,31 @@ def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result
   let l ← lowering.get.toOption
   let n := q.decl.args.length-k
   if !ordinary then
-    let (base,extra,claims,assumptions,keys) ← if q.decl.args.any (fun v => v.live && (v.ty matches .named ..)) then do
-      let c ← (Rendered.Aggregates.Incoming.read src l.graph q.decl.name u (Optimization.choices l)).toOption
-      pure ("Incoming",["preflight","ranges"],
+    let (base,call,extra,test,claims,assumptions,keys) ← if q.decl.args.any (fun v => v.live && (v.ty matches .named ..)) then do
+      let ⟨mode,c⟩ ← (Rendered.Aggregates.Incoming.read src l.graph q.decl.name u (Optimization.choices l)).toOption
+      pure ("Incoming","incoming",["preflight","ranges","decision"],mode,
         ["The adapter checks input alignment, byte ranges, separation from the destination, readiness and the declared bounds on active members"],
         ["Typed arguments, matching initialized snapshot members and ready bytes on paths that read them, and the declared native sizes and alignments"],
-        c.worker.image.keys)
+        c.worker.keys)
     else do
-      let c ← (Rendered.Aggregates.Staged.read src l.graph q.decl.name u (Optimization.choices l)).toOption
-      pure ("Staged",[],["Out-of-domain inputs refuse before any provider call"],
-        ["Inputs in the declared integer and boolean carriers"],c.worker.image.keys)
-    let refs := ["source","source_to_c","c_to_source","defined","rejected"] ++ extra
-    let report := proved (refs.map ("ViveProofs.ABI.Aggregates." ++ base ++ "." ++ ·))
+      let ⟨mode,c⟩ ← (Rendered.Aggregates.Staged.read src l.graph q.decl.name u (Optimization.choices l)).toOption
+      pure ("Staged","staged",[],mode,["Out-of-domain inputs refuse before entering the worker"],
+        ["Inputs in the declared integer and boolean carriers"],c.worker.keys)
+    let qualify := fun name => "ViveProofs.ABI.Aggregates." ++ base ++ "." ++ name
+    let (execution,refs,host) := match test with
+      | C.Scalar.StatusTest.one =>
+        ("For admitted arguments every instruction budget agrees with the selected original graph. A fault or a false return refuses the public call. Only status one publishes the result. The worker makes no provider calls",
+         ["ViveProofs.ABI.Aggregates.Signed.selected","ViveProofs.ABI.Aggregates.Signed." ++ call],[])
+      | .nonzero =>
+        ("For admitted arguments the original graph and the public call agree on completed statuses, the live result and the final provider state",
+         ["source","source_to_c","c_to_source","defined"].map qualify,
+         ["Synchronous providers initialize their promised output stages and return without escaping pointers"])
+    let report := proved (refs ++ ("rejected" :: extra).map qualify)
       (["The public adapter and its complete worker group are read from the same C unit, including guarded aggregate declarations",
-        "For admitted inputs the original graph and the public call agree on completed statuses, the live result and the final provider state. The Reference heap is preserved",
+        execution ++ ". The Reference heap is preserved",
         "Success commits one scalar or one ready snapshot. Refusal preserves the destination. Preflight refusal does not enter the worker",
         "Each finite C execution avoids undefined modeled reads and operations"] ++ claims)
-      (assumptions ++ ["A writable destination of the declared C type",
-        "Synchronous providers initialize their promised output stages and return without escaping pointers",
+      (assumptions ++ host ++ ["A writable destination of the declared C type",
         "Sufficient call stack and a C toolchain implementing the modeled integer and range operations, preprocessing and calling conventions"])
     return counted report (details u.unit keys ++ [("inputs",encode n),("providers",encode u.providers.length)])
   let c ← (Rendered.Aggregates.Public.read src l.graph q.decl.name n k false (.ok u) (Optimization.choices l)).toOption

@@ -5,8 +5,7 @@ import Vive.C.RuntimeHeader
 import Vive.Compiler.Load
 import Vive.Compiler.Coverage.Load
 import ViveProofs.ABI.Aggregates
-import ViveProofs.ABI.Aggregates.Staged
-import ViveProofs.ABI.Aggregates.Incoming
+import ViveProofs.ABI.Aggregates.Signed
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
 import ViveProofs.Renderer.Copying.Words
@@ -220,7 +219,7 @@ run_cmd
     let service : Vive.C.Scalar.Foreign.Service Unit := fun _ _ u => (⟨false,#[]⟩,u)
     let request : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
     let public_ ← IO.ofExcept (request.emit source.program name)
-    let c ← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.Staged.read graph l.graph name public_)
+    let ⟨_,c⟩ ← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.Staged.read graph l.graph name public_)
     let old := some (c.adapter.stage.cell (if (c.adapter.stage matches .snapshot _) then .tagged 0 0 [.word 999] else .word 999))
     let run := fun args => (Vive.C.Mapped.Body.Public.invoke public_ service args old () 100).1
     for (args,expected) in samples do
@@ -256,6 +255,39 @@ run_cmd
       let bad := {unit_ with declarations := unit_.declarations.map edit, definitions := unit_.definitions.map edit}
       if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph name symbol bad).isOk then
         throwError "accepted changed {from_}"
+
+
+open Vive.C.Mapped.Body (Datum) in
+run_cmd
+  let service : Vive.C.Scalar.Foreign.Service Unit := fun _ _ u => (⟨false,#[]⟩,u)
+  let old := some (Vive.C.Mapped.Body.Public.Cell.mk (.word 99) (some 0))
+  let bits := Vive.Core.intWord
+  for (path,name) in [("outcomes","produce"),("records","helper")] do
+    let source ← Vive.Compiler.Coverage.loadFile ("../../surface/tests/numeric/signed/" ++ path ++ "/source.vive")
+    let (g,_) ← IO.ofExcept (source.program.prepareRoots name)
+    let req : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
+    let u ← IO.ofExcept (req.emit source.program name)
+    let changed := fun (s : String) => (s.replace "if (vv_rt_p_0(" "if (!vv_rt_p_0(").replace ") != 1) return false;" ")) return false;"
+    let bad := {u with unit := {u.unit with definitions := u.unit.definitions.map changed}}
+    if name == "produce" then
+      let read := Vive.Compiler.Rendered.Aggregates.Staged.read g g name
+      unless (read u).isOk && !(read bad).isOk do throwError "unchecked signed result status"
+      let call := fun x => (Vive.C.Mapped.Body.Public.invoke u service [.fixed ⟨true,.u64⟩ (bits x),.flag false] old () 80).1
+      unless call (-3) == .returned true (some ⟨.tagged 1 1 [.word (bits (-3))],some 1⟩) &&
+          call 4 == .returned false old do throwError "confused an error value with a fault"
+    else
+      let read := Vive.Compiler.Rendered.Aggregates.Incoming.read g g name
+      unless (read u).isOk && !(read bad).isOk do throwError "unchecked signed snapshot status"
+      let call := fun (x : Int) =>
+        let f : Vive.C.Mapped.Body.Snapshots.Caller := {
+          address := fun v => if v == "result" then 128 else 64
+          size := fun _ => 32
+          align := fun _ => 8
+          ready := fun _ => some 1
+          data := fun v => if v == "x0" then some (.product [.word (bits x),.word 5,.flag true]) else some (.word (bits (-1)))}
+        (Vive.C.Mapped.Body.Snapshots.invoke u service f old () 80).1
+      unless call (-8) == .returned true (some ⟨.product [.word (bits (-9)),.word 5,.flag false],some 1⟩) &&
+          call (-9) == .returned false old do throwError "incorrect result after a nested checked operation"
 
   let name := "doc_stream_action"
   let source ← Vive.Compiler.Coverage.loadFile ("../../surface/tests/named-exports/" ++ name ++ ".vive")

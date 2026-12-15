@@ -4,6 +4,7 @@ import ViveProofs.ABI.Aggregates.Publication
 
 namespace ViveProofs.ABI.Aggregates.Incoming
 open Vive.Core Native.MappedC.Bodies Native.ScalarC.Hosted Reference
+open Vive.C.Mapped.Body.Public (Formal)
 open Vive.C.Mapped.Body.Snapshots
 open Vive.C.Scalar.Foreign (Service responses)
 open Vive.Compiler.Rendered.Aggregates.Incoming (Call admission)
@@ -13,16 +14,16 @@ theorem ranges (link : Vive.C.Views.Helpers.Linked h) : safeRanges a f h = safeR
   simp only [link.valid,Vive.C.Views.Helpers.specified]
   let out := f.span a.result
   by_cases valid : ByteRanges.valid out
-  · have same : (fun v : Formal => v.fits f h out) = (fun v => v.fits f .specified out) := by
+  · have same : (fun v : Formal => fits v f h out) = (fun v => fits v f .specified out) := by
       funext v
-      unfold Formal.fits
+      unfold fits
       cases v.value with
       | none => rfl
       | some _ =>
         by_cases ok : ByteRanges.valid (f.span v)
         · simp [link.valid,link.overlap _ _ ok valid,Vive.C.Views.Helpers.specified]
         · simp [link.valid,ok,Vive.C.Views.Helpers.specified]
-    change (_ && a.inputs.all (·.fits f h out)) = (_ && a.inputs.all (·.fits f .specified out))
+    change (_ && a.inputs.all (fits · f h out)) = (_ && a.inputs.all (fits · f .specified out))
     rw [same]
   · simp [out] at valid
     simp [valid]
@@ -63,15 +64,17 @@ private theorem checked (read : Initialized f rules) : ∃ b, admitted f rules =
     · simpa [admitted,test] using ih (tail test)
 
 variable {src low : Checked} {u : Vive.C.Export} {svc : Service σ} {f : Caller}
-variable (c : Call src low root u)
 
 theorem source (s : Surface.Selected input text registry root) (a : Call s.graph low root u) :
     Exports.Hosted.Observed s (a.adapter.inputs.length+1) policy svc xs m st =
       Renderer.Hosted.Original s.graph root policy (responses svc) xs m st :=
   Exports.Hosted.retained_result s (Public.original a.worker) a.form.1
 
+section
+variable {test : Vive.C.Scalar.StatusTest} (c : Call src low root u test)
+
 theorem preflight : c.adapter.admit f = if safeRanges c.adapter f then
-    (admission src c.worker.original.decl c.adapter (c.worker.image.root.types.entries.length+1)).bind (admitted f)
+    (admission src c.worker.declaration c.adapter (c.worker.context.types.entries.length+1)).bind (admitted f)
     else some false := by
   rw [c.form.2.2.2.2.2]; rfl
 
@@ -81,8 +84,16 @@ theorem rejected (bad : c.adapter.admit f = some false) :
 
 theorem accepted (ok : c.adapter.admit f = some true) :
     invoke u svc f old st k = c.adapter.stage.invoke c.adapter.inputs.length u.unit svc c.adapter.target
-      (c.adapter.supplied f) old st k := by
-  simp [invoke,c.parsed,ok]; rfl
+      (c.adapter.supplied f) old st k test := by
+  simp [invoke,c.parsed,ok,c.status]; rfl
+
+theorem decision (read : safeRanges c.adapter f → Initialized f c.adapter.checks) : ∃ b, c.adapter.admit f = some b := by
+  unfold Adapter.admit
+  split <;> first | exact checked (read (by assumption)) | exact ⟨false,rfl⟩
+
+end
+
+variable (c : Call src low root u)
 
 abbrev Receipt := Publication.Receipt c.worker c.adapter.stage c.adapter.inputs.length c.result
 
@@ -105,10 +116,7 @@ theorem defined (read : safeRanges c.adapter f → Initialized f c.adapter.check
     (ready : c.adapter.admit f = some true → Providers.Inputs c.worker xs ∧
       Providers.Initial c.worker.image Public.space m (c.adapter.supplied f) xs ∧ Supplies (catalog src) (responses svc)) :
     (invoke u svc f old st k).1 ≠ .undefined := by
-  have decide_ : ∃ b, c.adapter.admit f = some b := by
-    unfold Adapter.admit
-    split <;> first | exact checked (read (by assumption)) | exact ⟨false,rfl⟩
-  obtain ⟨b,hit⟩ := decide_
+  obtain ⟨b,hit⟩ := decision c read
   cases b
   · rw [rejected c hit]; intro bad; cases bad
   rw [accepted c hit]

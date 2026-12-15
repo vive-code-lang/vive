@@ -3,25 +3,8 @@ import Vive.C.Mapped.Worker.Staged
 import Vive.C.Objects.Operands
 
 namespace Vive.C.Mapped.Body.Snapshots
-open Public (Stage Aliases declarations)
+open Public (Stage Formal)
 open Read
-
-structure Formal where
-  name : String
-  type_ : String
-  value : Option String
-  output : Bool
-  deriving Repr,DecidableEq
-
-private def parameter (ds : Aliases) : Read Formal := do
-  let ro ← accept "const"
-  let type_ ← named
-  let p ← accept "*"
-  let name ← named
-  guard (Scalar.Lexer.identifier name)
-  let value := ds.lookup type_
-  guard (if value.isSome then p else !ro && (Scalar.CType.parse? type_).isSome)
-  return ⟨name,type_,value,p && !ro⟩
 
 inductive Check where
   | ready (name : String)
@@ -70,36 +53,24 @@ private def checks (active : List (Objects.Path × Nat)) : Nat → Read (List Te
       pure [TestCase.mk active check]
     return here ++ (← checks active n)
 
+private def extent (x : String) : Read PUnit := do
+  equal named x
+  equal (after ", sizeof *" named) x
+
 private def ranges (args : List Formal) (dst : String) : Read PUnit := do
-  skip ("if (!vv_byte_range_valid(" ++ dst ++ ", sizeof *" ++ dst ++ ")) return false;")
+  after "if (!vv_byte_range_valid(" (extent dst)
+  skip ")) return false;"
   for a in args do
     if let some ty := a.value then
-      skip ("if ((uintptr_t)" ++ a.name ++ " % alignof(" ++ ty ++ ")) return false;")
+      equal (after "if ((uintptr_t)" named) a.name
+      equal (after "% alignof(" named) ty
+      skip ")) return false;"
   for a in args do
     if a.value.isSome then
-      let x := a.name ++ ", sizeof *" ++ a.name
-      skip ("if (!vv_byte_range_valid(" ++ x ++ ") || vv_byte_ranges_overlap(" ++ x ++
-        ", " ++ dst ++ ", sizeof *" ++ dst ++ ")) return false;")
-
-private def localName (a : Formal) : Read String := do
-  let some ty := a.value | return a.name
-  let tmp ← after ty named
-  guard (Scalar.Lexer.identifier tmp)
-  skip ("=" ++ a.name ++ "->value;")
-  return tmp
-
-private def outgoing (dst : Formal) : Read (Stage × String) := do
-  let ty ← named
-  let slot ← named
-  skip ";"
-  guard (Scalar.Lexer.identifier slot)
-  if let some alias := dst.value then
-    guard (ty == dst.type_)
-    skip (slot ++ ".ready = 1;")
-    return (.snapshot alias,slot)
-  let stage ← liftM ((Scalar.CType.parse? ty).bind Stage.scalar)
-  guard (dst.type_ == if stage == .flag then "uint64_t" else ty)
-  return (stage,slot)
+      after "if (!vv_byte_range_valid(" (extent a.name)
+      after ") || vv_byte_ranges_overlap(" (extent a.name)
+      after "," (extent dst)
+      skip ")) return false;"
 
 structure Adapter where
   name : String
@@ -109,32 +80,19 @@ structure Adapter where
   result : Formal
   checks : List TestCase
   stage : Stage
+  status : Scalar.StatusTest
   deriving Repr,DecidableEq
 
 private def body (name : String) (xs : List Formal) (out : Formal) : Read Adapter := do
   ranges xs out.name
   let tests ← checks [] ((← get).length+1)
-  let local_ ← xs.mapM localName
-  let (stage,slot) ← outgoing out
-  let target ← after "if (!" named
-  let names := (xs.filter (·.value.isSome)).map Formal.name
-  guard (Scalar.Lexer.identifier target && (name :: target :: out.name :: slot :: names ++ local_).Nodup)
-  skip "("
-  let pointers ← local_.mapM fun arg => do
-    let p ← accept "&"
-    skip (arg ++ ",")
-    return p
-  let item := if out.value.isSome then slot ++ ".value" else slot
-  skip ("&" ++ item ++ ")) return false; *" ++ out.name ++ " = " ++ slot ++ "; return true; }")
-  return ⟨name,target,xs,pointers,out,tests,stage⟩
+  let (target,pointers,stage,status) ← Public.commit name xs out
+  return ⟨name,target,xs,pointers,out,tests,stage,status⟩
 
 def parse (text : String) : Option Adapter := do
-  let (ds,text) ← declarations (text.splitOn "\n")
-  guard ((ds.map Prod.fst).Nodup)
-  let (none,name,params,ts) ← Scalar.Parser.Tuple.functionWith (parameter ds) text | none
-  let out :: tail := params.reverse | none
-  guard (out.output && tail.all (!·.output) && tail.any (·.value.isSome))
-  complete (body name tail.reverse out) ts
+  let (name,xs,out,ts) ← Public.header text
+  guard (xs.any (·.value.isSome))
+  complete (body name xs out) ts
 
 /-- The caller provides addresses and the layout of each declared C type.
 Readiness is independent of the payload so an empty snapshot need not
@@ -148,7 +106,7 @@ structure Caller where
 
 def Caller.span (f : Caller) (v : Formal) : Core.ByteRanges.View := ⟨f.address v.name,f.size v.type_,if v.output then .write else .read⟩
 
-def Formal.fits (arg : Formal) (f : Caller) (h : Views.Helpers) (out : Core.ByteRanges.View) :=
+def fits (arg : Formal) (f : Caller) (h : Views.Helpers) (out : Core.ByteRanges.View) :=
   match arg.value with
   | none => true
   | some ty =>
@@ -157,7 +115,7 @@ def Formal.fits (arg : Formal) (f : Caller) (h : Views.Helpers) (out : Core.Byte
 
 def safeRanges (a : Adapter) (f : Caller) (h : Views.Helpers := .specified) :=
   let out := f.span a.result
-  h.valid out && a.inputs.all (·.fits f h out)
+  h.valid out && a.inputs.all (fits · f h out)
 
 def Caller.read (f : Caller) : Objects.Path → Option Datum
   | .variable name | .member (.point (.variable name)) "value" => f.data name
@@ -206,6 +164,6 @@ def invoke (u : Export) (svc : Scalar.Foreign.Service σ) (f : Caller)
   let some a := u.unit.definitions.getLast?.bind parse | return (.undefined,st)
   let some allowed := a.admit f h | return (.undefined,st)
   if !allowed then return (.returned false old,st)
-  return a.stage.invoke a.inputs.length u.unit svc a.target (a.supplied f) old st k
+  return a.stage.invoke a.inputs.length u.unit svc a.target (a.supplied f) old st k a.status
 
 end Vive.C.Mapped.Body.Snapshots

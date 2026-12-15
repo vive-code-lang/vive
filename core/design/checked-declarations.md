@@ -2817,6 +2817,19 @@ its two's complement bits in a Core word. A `u8` occupies a Core
 octet. The worker and public reports still require the complete
 group and adapter to qualify.
 
+For a signed input snapshot, run
+`./vive coverage surface/tests/numeric/signed/records/source.vive helper`.
+The public report also checks the worker status. Try
+`./vive coverage surface/tests/numeric/signed/outcomes/source.vive produce`
+to see how a returned `Err` can succeed. The wrapper publishes its
+result only on status one. An arithmetic fault returns false and
+leaves the destination unchanged. The
+[public proof](../../proofs/lean/ViveProofs/ABI/Aggregates/Signed.lean)
+compares each instruction budget of the selected original graph and
+its worker group, with initialized inputs, passive cleanup on faults
+and no provider calls. If a fault is reachable, `renderedExport`
+can be proved while `workerSafety` is refuted.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does
