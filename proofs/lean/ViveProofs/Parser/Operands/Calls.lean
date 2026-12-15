@@ -56,30 +56,20 @@ theorem arguments_iff (ended : Ended (input s)) :
 theorem arguments_progress (h : Reads Frame.parseArguments s xs t) : Span s t ∧ s.pos < t.pos :=
   ((operands_iff id _).mp h).progress (fun _ _ _ h => (progress h).1)
 
-/-- The first subscript and each component of the preceding path retain
-    the site of the first token of the operand. -/
-def residentBase (scope : Cursor) (site : Site) (root : String) (part : Subscript) : Expr :=
+/-- A physical root supplies the first token's site. Every selector that
+    follows it retains the site of its own bracket or field. -/
+def residentBase (scope : Cursor) (site : Site) (root : String) : Expr :=
   let parts := root.splitOn "."
-  let path := parts.tail.foldl (fun e n => selectedField scope.values? e (site.token n)) (scope.placeExpr (site.token parts.head!))
-  match part with
-  | .index i => .index path site i
-  | .window i len => .window (selectedParent scope.values? path site .window) site i len
+  parts.tail.foldl (fun e n => selectedField scope.values? e (site.token n)) (scope.placeExpr (site.token parts.head!))
 
-/-- Physical windows and resident reads use the same subscripts as expressions. -/
-inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
-  | place (root : name s n u) (plain : (token u).text ≠ "[") :
-      Place name expr s (Frame.selectedInput u.values? (token s).toSite n) u
-  | window (root : name s n u) (left : (token u).text = "[")
-      (part : Bracket expr (advance u) (.window i len) v) (last : (token v).text ∉ [".","["]) :
-      Place name expr s (Frame.selectedInput v.values? (token s).toSite n (some (i,len))) v
-  | projected (root : name s n u) (left : (token u).text = "[")
-      (part : Bracket expr (advance u) (.window i len) v) (more : (token v).text ∈ [".","["])
-      (suffix : Suffix expr (residentBase v (token s).toSite n (.window i len)) v arg t) :
-      Place name expr s (.resident arg) t
-  | resident (root : name s n u) (left : (token u).text = "[")
-      (part : Bracket expr (advance u) (.index i) v)
-      (suffix : Suffix expr (residentBase v (token s).toSite n (.index i)) v arg t) :
-      Place name expr s (.resident arg) t
+def Place (name : Relation String) (expr : ExprRule) (s : Cursor) (x : Frame.CallOperand) (t : Cursor) :=
+  ∃ n u, name s n u ∧
+    (((token u).text = "[" ∧
+      ∃ e, Suffix expr (residentBase u (token s).toSite n) u e t ∧
+        (Frame.ordinaryWindow? (fun _ => false) e).elim (.resident e) (fun (a,k) => .window n a k) = x) ∨
+    ((token u).text ≠ "[" ∧
+      let path := (Frame.memberPath? u.values? n (token s).toSite).filter fun p => (Frame.fieldPath p).1 matches .index ..
+      path.elim (.place n) Frame.CallOperand.resident = x ∧ u = t))
 
 def Computed (keep : Expr → Bool) (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   let group := (token s).text == ".."
@@ -88,10 +78,13 @@ def Computed (keep : Expr → Bool) (expr : ExprRule) (s : Cursor) (e : Expr) (t
     (token s).text ≠ "%" ∧ (token s).text ≠ "@" ∧
     (if group then CallActual expr 1 s e t else expr 1 s e t) ∧
     (token t).text ∈ [",",")"] ∧
-    (Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)) || keep e)
+    ((e matches .window ..) || Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)) || keep e)
 
 def Call (keep : Expr → Bool) (name : Relation String) (expr : ExprRule) (s : Cursor) (x : Frame.CallOperand) (t : Cursor) :=
-  (∃ e, Computed keep expr s e t ∧ x = .resident e) ∨
+  (∃ e, Computed keep expr s e t ∧
+    match Frame.ordinaryWindow? keep e with
+    | none => x = .resident e
+    | some (a,k) => ∃ n u, name s n u ∧ x = .window n a k) ∨
   (¬(∃ e u, Computed keep expr s e u) ∧ Place name expr s x t)
 
 abbrev CallRule := Call (fun _ => false) (Operand [",",")","[","=>"]) ReadExpr
@@ -104,37 +97,8 @@ def ReadsRoot (read : List String → Parse String) (rule : Relation String) :=
 private theorem place_using (root : ReadsRoot read rule) :
     Reads (Frame.parsePlaceOperand read) s x t ↔ Place rule ReadExpr s x t := by
   unfold ReadsRoot at root
-  unfold Frame.parsePlaceOperand
-  simp only [reads_bind,accept_bind,reads_get,reads_peek,bracket_iff,reads_pure,reads_ite]
-  simp [root,and_assoc,exists_and_left]
-
-  constructor
-  · rintro ⟨_,_,name,⟨plain,rfl,rfl⟩ | ⟨left,sub,_,part,rest⟩⟩
-    · exact .place name plain
-    cases sub with
-    | window i len =>
-      simp [reads_ite,and_assoc,exists_and_left,postfix_iff] at rest
-      rcases rest with ⟨more,_,tail,rfl⟩ | ⟨dot,index,rfl,rfl⟩
-      · exact .projected name left part (by simpa using more) tail
-      · exact .window name left part (by simp [dot,index])
-    | index i =>
-      simp [and_assoc,exists_and_left,postfix_iff] at rest
-      obtain ⟨_,tail,rfl⟩ := rest
-      exact .resident name left part tail
-  · intro h
-    cases h with
-    | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
-    | window name left part last =>
-      refine ⟨_,_,name,.inr ⟨left,_,_,part,?_⟩⟩
-      simp only [List.mem_cons,List.not_mem_nil,or_false] at last
-      simp [last,and_assoc,exists_and_left]
-    | projected name left part more tail =>
-      refine ⟨_,_,name,.inr ⟨left,_,_,part,?_⟩⟩
-      simp only [List.mem_cons,List.not_mem_nil,or_false] at more
-      simpa [more,and_assoc,exists_and_left,postfix_iff,residentBase,Subscript.select] using tail
-    | resident name left part tail =>
-      refine ⟨_,_,name,.inr ⟨left,_,_,part,?_⟩⟩
-      simpa [and_assoc,exists_and_left,postfix_iff,residentBase,Subscript.select] using tail
+  simp [Frame.parsePlaceOperand,Place,root,reads_ite,postfix_iff,residentBase,and_assoc,exists_and_left]
+  rfl
 
 private theorem computed_iff :
     Reads (Frame.computedOperand? keep) s (some e) t ↔ Computed keep ReadExpr s e t := by
@@ -146,10 +110,20 @@ private theorem computed_iff :
 theorem call_using (root : ReadsRoot read rule) :
     Reads (Frame.parseCallOperand read keep) s x t ↔ Call keep rule ReadExpr s x t := by
   simp only [Call,← computed_iff,← place_using root]
+  unfold ReadsRoot at root
+  simp only [← root]
   unfold Reads Frame.parseCallOperand
   cases Frame.computedOperand? keep s with
   | error _ _ => simp
-  | ok opt next => cases opt <;> simp <;> grind
+  | ok opt next =>
+    cases opt with
+    | none => simp
+    | some e =>
+      cases cut : Frame.ordinaryWindow? keep e with
+      | none => simp [cut,and_assoc,exists_and_left,eq_comm,and_comm]
+      | some pair =>
+        obtain ⟨a,k⟩ := pair
+        cases read [",",")","[","=>"] s <;> simp [cut,and_assoc,exists_and_left,eq_comm,and_comm]
 
 theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t :=
   call_using operand_iff

@@ -163,10 +163,11 @@ inductive CallOperand where
   | resident (arg : Expr)
   deriving Inhabited
 
+/-- Keep subscripts from the expression parser, including those
+    supplied by a place alias at the base of a window. -/
 def compoundOperand (e : Expr) :=
-  match (fieldPath e).1 with
-  | .index _ _ (.unary {text := "@", ..} _) => true
-  | .name .. | .literal .. | .index .. | .window .. => false
+  match (fieldPath (residentRoot e)).1 with
+  | .name .. | .literal .. => false
   | _ => true
 
 structure FrameActual where

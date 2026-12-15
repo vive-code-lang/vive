@@ -127,32 +127,26 @@ def terminalRow? (c : Cursor) : Option (List Nat) :=
   | .ok value _ => value
   | .error .. => none
 
-/-- A selected payload requires an indexed read even when the source names a place. -/
-def selectedInput (symbols : Option ValueNames) (site : Site) (name : String)
-    (window? : Option (Expr × Expr) := none) : CallOperand :=
-  let owner? := (memberPath? symbols name site).filter fun p => (fieldPath p).1 matches .index ..
-  match window? with
-  | none => owner?.elim (.place name) CallOperand.resident
-  | some (offset,count) => Id.run do
-    if symbols.any (·.selected?.isSome) then
-      let parent := selectedParent symbols (owner?.getD (.name (site.token name))) site .window
-      if (fieldPath parent).1 matches .index .. then
-        return .resident (.window parent site offset count)
-    return .window name offset count
+/-- Physical windows resolve the name of their parent as a place.
+    Indexed and computed parents keep the whole expression. -/
+def ordinaryWindow? (keep : Expr → Bool) : Expr → Option (Expr × Expr)
+  | w@(.window _ _ a n) => if compoundOperand w || keep w then none else some (a,n)
+  | _ => none
 
+/-- A role or marker can supply a root outside the expression grammar.
+    Its subscripts use the same postfix reader as an expression. -/
 def parsePlaceOperand (operand : List String → Parse String) : Parse CallOperand := do
-  let start ← Surface.peek
-  let root ← operand [",",")","[","=>"]
-  unless ← Surface.accept "[" do return selectedInput (← get).values? start.toSite root
-  let sub ← Parser.subscript Surface.expression <* Surface.expect "]"
-  if let .window first count := sub then
-    unless [".","["].contains (← Surface.peek).text do
-      return selectedInput (← get).values? start.toSite root (some (first,count))
-  let parts := root.splitOn "."
+  let site := (← Surface.peek).toSite
+  let src ← operand [",",")","[","=>"]
   let c ← get
-  let base := parts.tail.foldl (fun e n => selectedField c.values? e (start.toSite.token n))
-    (c.placeExpr (start.toSite.token parts.head!))
-  return .resident (← Parser.postfix (sub.select base start.toSite c.values?))
+  if (← Surface.peek).text == "[" then
+    let parts := src.splitOn "."
+    let base := parts.tail.foldl (fun e k => selectedField c.values? e (site.token k))
+      (c.placeExpr (site.token parts.head!))
+    let e ← Parser.postfix base
+    return (ordinaryWindow? (fun _ => false) e).elim (.resident e) (fun (a,n) => .window src a n)
+  let selected := (memberPath? c.values? src site).filter fun p => (fieldPath p).1 matches .index ..
+  return selected.elim (.place src) CallOperand.resident
 
 /-- Keep computations and typed selectors as written. Physical names
     and ordinary windows use the place grammar. -/
@@ -165,13 +159,18 @@ def computedOperand? (keep : Expr → Bool) : Parse (Option Expr) := do
   if first.text == "%" || first.text == "@" then return none
   let e ← if first.text == ".." then Parser.argument else Surface.expression
   if [",",")"].contains (← Surface.peek).text &&
-      (compoundOperand e || (operandRange? e matches some (.fields ..)) || keep e) then return some e
+      ((e matches .window ..) || compoundOperand e || (operandRange? e matches some (.fields ..)) || keep e) then return some e
   return none
 
 def parseCallOperand (operand : List String → Parse String := parseWord)
     (keep : Expr → Bool := fun _ => false) : Parse CallOperand := fun cursor =>
   match computedOperand? keep cursor with
-  | .ok (some e) next => .ok (.resident e) next
+  | .ok (some e) next =>
+    match ordinaryWindow? keep e with
+    | none => .ok (.resident e) next
+    | some (a,n) => match operand [",",")","[","=>"] cursor with
+      | .ok src _ => .ok (.window src a n) next
+      | .error why rest => .error why rest
   | _ => parsePlaceOperand operand cursor
 
 /-- A whole frame can omit its modes. Keep an explicit mode separate
