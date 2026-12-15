@@ -1649,6 +1649,14 @@ keeps the selected reference. An existing loan keeps its referent
 type. A Boolean choice can initialize a fresh word with 0 or 1.
 A value input with fixed integer storage can widen a typed argument.
 
+A Boolean can share a bare generic read or value parameter with a
+structural integer that admits both 0 and 1. The same rule applies
+to inferred fields and array elements. Given
+`fn first<T>(a b:T):T => a`, `first(true, u8(7))?` yields `u8(1)`.
+The integer supplies the width and any matching type arguments.
+Use an explicit conversion for a nominal domain or a range that
+excludes either Boolean value.
+
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1)?)` returns 0.
 `sum(u8(255), u16(1))?` and `sum<word>(u8(255), 1)?` return 256.

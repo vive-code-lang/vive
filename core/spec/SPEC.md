@@ -792,7 +792,10 @@ in a producer’s signature. The Core call binds each occurrence of a
 parameter to the same actual type.
 An edit, transfer, loan or interface receiver retains its declared type.
 Inferred integer arrays and bare generic fields select a common supplied
-type the same way. When a field alias expands to a parameter, the
+type the same way. A Boolean can join these inputs at a supplied
+structural integer type that admits 0 and 1. Surface converts the
+Boolean at its operand position. The integer supplies the width
+and any matching arguments. When a field alias expands to a parameter, the
 matching argument supplies its spelling. The Core `pack` or `inject`
 receives each field at its final type. Among call inputs, fields,
 elements or choice arms with the selected scalar storage, Surface keeps

@@ -631,7 +631,8 @@ private def OperandHints.withTypes (typeOf : β → Option String) :
     types := (peer,ty) :: types
     if selected.any (·.1 == ty) then continue
     let some carrier := shapes.scalar? ty | return { observed := types }
-    unless shapes.integerCarrier carrier do
+    -- A Boolean can join an integer group without choosing a width.
+    unless shapes.integerCarrier carrier || (carrier matches .boolean) do
       unless s.erasesArguments do return { observed := types }
       integer := false
     let some (a,old) := selected | selected := some (ty,carrier); continue
@@ -639,8 +640,8 @@ private def OperandHints.withTypes (typeOf : β → Option String) :
     shared := shared && (fit matches .identity)
     unless integer || shared do return { observed := types }
     if s.prefers a ty fit then selected := some (ty,carrier)
-  let some (t,_) := selected | return {}
-  unless integer || s.hasArguments t do return { observed := types }
+  let some (t,kind) := selected | return {}
+  unless (integer && !(kind matches .boolean)) || s.hasArguments t do return { observed := types }
   if shared then return ⟨some (t,hints), types⟩
   for (peer,ty) in types do
     if ty == t then continue
@@ -953,13 +954,13 @@ def OperandHints.nestedHints
   for (param,peers) in h.calls.peerGroups c c.typeParams inputs do
     let some (first,_) := peers.head? | continue
     let width ← typed.scalarInputs c param inputs peers hints
+    let some (selected,promoted) := width.promotion | continue
+    known := known.push (first,selected)
     if h.calls.erasesArguments then
       for ((f,x),t) in width.observed do
-        if computedInput (h.term x) && h.calls.hasArguments t && h.shapes.isScalar t then
+        if computedInput (h.term x) && h.calls.hasArguments t then
           hints := hints.insert f.name t
-    if let some (t,promoted) := width.promotion then
-      known := known.push (first,t)
-      for (f,_) in promoted do hints := hints.insert f.name t
+    for (f,_) in promoted do hints := hints.insert f.name selected
   if known.size == c.typeParams.length then return hints
   unless inputs.any (fun (f,x) => c.needsContext f (h.term x) && (c.inputHint f).isNone) do return hints
   for (f,x) in inputs do

@@ -399,6 +399,35 @@ pub fn caller(n:word) -> selected ordered choices:word
         assert observe(fn, 1) == (0x4B800000, 0x4170000010000000, 0x97000000)
         self.check_framed("sourceProgram")
 
+    def test_boolean_peers_use_the_integer_type_and_its_arguments(self):
+        source = """type Flag<I> = bool
+type Label<I> = u8
+record Pair<T> a b:T derive copy forget
+fn id<T>(x:T):T => x
+fn left<T>(a b:T):T => a
+fn sum<T:integer>(a b:T):T => a +% b
+fn flip(edit v:Flag<f32>):Label<f64>
+  v = !v
+  return 7
+fn size<I:float>(tag:Label<I>):word => sizeof<I>()
+pub fn caller(on:bool) -> before width after:word
+  b:Flag<f32> := on
+  n:Label<f64> := 7
+  t := left(id(b)?, id(n)?)?
+  xs := [b,n]
+  row := Pair(b, flip(edit b)?)
+  k := sum(true, u8(255))?
+  return word(t) +% word(xs[0]) +% word(row.a), size(row.a)?, word(b) +% word(k)
+"""
+        fn = self.export(source, [c.c_bool])
+        assert observe(fn, False) == (0, 8, 1)
+        assert observe(fn, True) == (3, 8, 0)
+        self.check_framed("sourceProgram")
+
+        bad = self.work / "positive.vive"
+        bad.write_text(source.replace("= u8", "= range<1,7,u8>"))
+        self.assert_rejected([VIVE, "check", bad], "Convert the operands")
+
     def test_arithmetic_retains_the_first_matching_type_arguments(self):
         fn = self.export("""type Mark<T,I> = T
 fn read<T,I>(v:&Mark<T,I>):&Mark<T,I>@v => &v
