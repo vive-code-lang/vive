@@ -30,9 +30,9 @@ private theorem resolveCall {f : Member p texts}
   | localStep _ h =>
     cases h with
     | iteration h => cases h
+    | reload r => have := scalarAtom r.effect; contradiction
     | cached _ h | primitive h => have := primitiveAtom h; contradiction
   | flagged _ h => have := flaggedAtom h; contradiction
-  | reload r => have := scalarAtom r.effect; contradiction
   | loan h => have := Loans.atomic h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 

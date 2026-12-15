@@ -10,13 +10,13 @@ import ViveProofs.Renderer.Views.Group.Preheader
 namespace ViveProofs.Renderer.Views.Hoisted
 open Vive Core Reference Native ViewC.Group Native.ViewC.Hoisted Renderer.Views.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 
 include typed cur in
 theorem set (ready : ViewC.Hoisted.Ready f pc o) (fetch : f.worker.fetch loc = some (.mark o))
     (here : C.Views.Control.Attached f.worker o.target pc) :
-    ∃ out, o.run f.worker.vars cs = some out ∧ Current im notes policy scope m f start pc s out o.target := by
+    ∃ out, o.run f.worker.vars cs = some out ∧ Current im notes policy scope m f start pc s out o.target mode := by
   obtain ⟨width,within,guard⟩ := ready
   obtain ⟨k,run_⟩ := Renderer.Views.Preheader.computed typed cur guard
   obtain ⟨retains,flag⟩ := written cur.storage.physical o.slot k.isSome

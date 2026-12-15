@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Transition
-import ViveProofs.Renderer.Views.Group.Scalars
+import ViveProofs.Renderer.Views.Projection.Scalar
 import ViveProofs.Renderer.Views.Motion.Retains
 
 /-! Each private batch is a prelude to the source instruction at
@@ -16,14 +16,14 @@ variable {f : Member p unit.definitions} {scope : Addresses} {m initial : Memory
 
 variable {mode : Option (ViewC.Projection.Body cfg f)}
 variable (typed : Core.Typing.WellTyped p root notes)
-variable (cur : Current im notes policy scope m f start pc s c loc)
+variable (cur : Current im notes policy scope m f start pc s c loc mode)
 variable (stack : Stack im notes policy scope m f start ks ls)
 variable (edits : Confined scope initial m)
 
 include cur in
 theorem stage (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
     (words : f.wordSuffix) (here : C.Views.Control.Attached f.worker x.target pc) :
-    ∃ out, x.run f.worker.vars c = some out ∧ Current im notes policy scope m f start pc s out x.target := by
+    ∃ out, x.run f.worker.vars c = some out ∧ Current im notes policy scope m f start pc s out x.target mode := by
   have rule := Motion.site f.motion.accepted fetch
   obtain ⟨out,ran,record_,retain⟩ := Motion.execute_batch rule cur.memos cur.storage.physical
   have edge : x.target ∈ (Block.calculation (.batch x)).targets := .head _
@@ -34,11 +34,21 @@ theorem stage (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
 include typed in
 theorem cached (site : f.proc.code[pc]? = some (.step op y n))
     (fetch : f.worker.fetch loc = some (.calculation (.saved x)))
-    (spec : ViewC.Motion.Source f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) x) :
+    (spec : ViewC.Motion.Source mode.isSome f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) x) :
     Ordinary cur stack edits := by
   obtain ⟨eff,raw,act⟩ := activeStep (m:=m) (scalarAtom spec.effect) typed (dispatch im) cur.typed site
-  obtain ⟨⟨out,eval,st,edit⟩,exact_⟩ := scalarStores blank_accurate typed cur.typed site
-    cur.storage cur.normalized spec.effect cur.history raw
+  obtain ⟨⟨out,eval,st,edit⟩,exact_⟩ :
+      Follows (ViewC.Motion.assignment x spec.value) f.worker.vars m c y n (display mode eff)
+        (some ⟨f.worker.params.length,f.worker.vars⟩) ∧ FitsWrite f.worker.vars c (ViewC.Motion.assignment x spec.value) := by
+    cases mode with
+    | none => exact scalarStores blank_accurate typed cur.typed site cur.storage cur.normalized spec.effect cur.history raw
+    | some body =>
+      obtain ⟨alt,pref,eq⟩ := Projection.substitute (body.width site) cur.history.toRaw raw
+      refine ⟨Projection.scalar blank_accurate typed cur.typed site cur.storage cur.normalized spec.effect cur.history raw pref eq,?_⟩
+      obtain ⟨i,at_⟩ := Option.isSome_iff_exists.mp (spec.wide rfl)
+      intro _ j _ found narrow
+      rw [←Option.some.inj ((wide at_).1.symm.trans found),(wide at_).2] at narrow
+      cases narrow
   obtain ⟨v,computed,more⟩ := Option.bind_eq_some.mp eval
   obtain ⟨target_,put,done⟩ := Option.bind_eq_some.mp more
   have got : C.Views.value (C.Views.lookup f.worker.vars c) spec.value = some v := computed
@@ -62,7 +72,7 @@ theorem cached (site : f.proc.code[pc]? = some (.step op y n))
     cases eq
     exact Loans.update fetch edge cur.pins (by simp [C.Views.Loans.touched,C.Views.Calculation.touched,number]) (by simp)
   have changed_ := edit.bytes.weaken cur.permits
-  let here : Current im notes policy scope eff.mem f start (if eff.ok then y else n) eff.slots out x.target :=
+  let here : Current im notes policy scope eff.mem f start (if eff.ok then y else n) eff.slots out x.target mode :=
     ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,present_,act,.op cur.history site raw,pins,
       C.Views.Normalized.put cur.normalized write,st,fun r i h => cur.permits r i (edit.permits r i h),
       cur.advanceOrdinal fetch edge rfl (.op site raw),cur.memos.step f.motion.accepted fetch edge rfl (Motion.saved cached_ write fit)⟩

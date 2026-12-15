@@ -12,7 +12,6 @@ import Vive.Core.Native.ViewC.Group.Table
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.C.Scalar.Header.WordHelper
 import Vive.Certification.Traversal
-import Vive.Core.Native.ViewC.Motion.Source
 
 /-! Read the workers reachable from the public entry. Each combination
     of source name, C symbol and entry conditions needs its own proof,
@@ -26,8 +25,6 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
   | localStep (plan : AccessPlan p name f.proc) (h : Projection.Step false f plan pc loc ins b) : Rule name members f pc loc ins b
   | flagged (plan : AccessPlan p name f.proc) (ok : Hoisted.Form f plan pc loc op y n b) :
       Rule name members f pc loc (.step op y n) b
-  | reload (cert : Motion.Source f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u) :
-      Rule name members f pc loc (.step op y n) (.calculation (.saved u))
   | numericCopy (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
       Rule name members f pc loc (.step (.scalar d (.copy i)) y n) (.assign z (.load (.outer x)) (C.label y))
   | numericMove (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
@@ -63,11 +60,6 @@ abbrev At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p text
 
 inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
   | projected (cert : Projection.Body cfg f)
-  | prepared (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
-      (arity : f.wordSuffix) (label : C.Views.Control.Attached f.worker x.target pc)
-      (step : At cfg all f pc ins x.target)
-  | marked (fetch : f.worker.fetch loc = some (.mark o)) (ready : Hoisted.Ready f pc o)
-      (here : C.Views.Control.Attached f.worker o.target pc) (actual : At cfg all f pc ins o.target)
   | dispatch (body : DispatchAt root f pc ins loc (At cfg all f pc ins))
 
 section
@@ -83,10 +75,6 @@ private def check (loc : String) (b : Block) : Result (PLift (Rule root all f pc
       let route ← bridge f child site xs ws y n
       have named : child.key.1 = name := congrArg (·.1.1) key
       return ⟨named ▸ Rule.call child known route⟩
-  | .step op y n,.calculation (.saved u) =>
-    match Motion.read f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u with
-    | some val => .ok ⟨.reload val⟩
-    | none => .error "different cached word"
   | .step (.lookup i t) yes no,.calculation (.guarded g) =>
     if h : Indexes f.worker i t yes no g then .ok ⟨.table h⟩ else .error "different lookup array or edges"
   | .step (.bin op dst x y) next _,.product t =>
@@ -104,34 +92,12 @@ where
     else if let some h := flagged ins b then .ok h
     else if let some h := numerical all f pc loc ins b then .ok h
     else match ins,b with
+      | .step ..,.calculation (.saved _) => .error "different cached word"
       | .step (.divmod ..) ..,.calculation (.division _) => .error "different division bindings"
       | .step ..,.byte .. => .error "unproved byte access"
       | .step ..,.packed _ => .error "unproved packed access"
       | .step op y n,b => if h : loan f.proc f.worker.vars y n op b then .ok ⟨.loan h⟩ else .error "unrecognized block"
       | _,_ => .error "unrecognized block"
-
-private def ordinaryAt (loc : String) (site := f.lookup loc) :
-    Result (PLift (At cfg all f pc ins loc)) :=
-  cfg.readAt false f plan pc loc ins (check callees f plan pc ins loc) site
-
-private def landing (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
-  let ⟨row,get⟩ := f.lookup loc
-  match row with
-  | some (.calculation (.batch x)) => do
-    if ok : f.wordSuffix ∧ C.Views.Control.Attached f.worker x.target pc then
-      let step ← ordinaryAt cfg callees f plan pc ins x.target
-      return ⟨.prepared get ok.1 ok.2 step.down⟩
-    throw s!"{f.key.1}:{pc}: different motion frame or label"
-  | some (.mark o) => do
-    let some h := Hoisted.ready? f pc o | throw s!"{f.key.1}:{pc}: unproved flag operands"
-    if ok : C.Views.Control.Attached f.worker o.target pc then
-      let a ← ordinaryAt cfg callees f plan pc ins o.target
-      return ⟨.marked get h.down ok a.down⟩
-    throw s!"{f.key.1}:{pc}: different flag target"
-  | row => do
-    let run ← dispatchAt cfg false f plan pc ins loc (Rule root all f pc)
-      (check callees f plan pc ins) ⟨row,get⟩
-    return ⟨.dispatch run.down⟩
 
 end
 
@@ -148,8 +114,9 @@ private def point (read : ProviderReader rule) (cfg : Fields p root) (callees : 
   match a : f.proc.code[where_.1]? with
   | some i => do
     if let some given ← read f where_.2 i then return ⟨i,a,.inr given.down⟩
-    let ok ← landing cfg callees f plan where_.1 i where_.2
-    return ⟨i,a,.inl ok.down⟩
+    let step ← dispatchAt cfg false f plan where_.1 i where_.2 (Rule root all f where_.1)
+      (check callees f plan where_.1 i)
+    return ⟨i,a,.inl (.dispatch step.down)⟩
   | none => .error "missing source instruction"
 
 private def procedure (read : ProviderReader rule) (cfg : Fields p root) (callees : WorkerIndex Member.version all)
@@ -246,11 +213,10 @@ theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
   · left
     cases ordinary with
     | projected c => have bad := c.width site; cases bad
-    | prepared _ _ _ h => exact someRule h
-    | marked _ _ _ h => exact someRule h
     | dispatch run =>
       cases run with
-      | direct h | opening _ _ _ _ h _ | choose _ _ _ _ _ h _ => exact someRule h
+      | direct h | prepared _ _ _ h | marked _ _ _ h => exact someRule h
+      | opening _ _ _ _ h _ | choose _ _ _ _ _ h _ => exact someRule h
   · exact .inr ⟨loc,given⟩
 
 theorem Image.site (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ im.all)

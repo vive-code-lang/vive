@@ -35,10 +35,6 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   cases rule with
   | localStep _ h => exact localStep typed cur stack edits site fetch same h
   | flagged _ rule => exact Renderer.Views.Hoisted.advance typed cur stack edits site fetch same rule
-  | @reload op y n u proof =>
-    have b : rawBlock = .calculation (.saved u) := by cases rawBlock <;> first | contradiction | exact same
-    rw [b] at fetch
-    exact cached typed cur stack edits site fetch proof
   | numericCopy h =>
     exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=false) typed cur.typed site cur.storage h)
   | numericMove h =>
@@ -85,6 +81,16 @@ private theorem checkedDispatch {mode : Option (ViewC.Projection.Body cfg f)} {r
     unfold AdvancesWith
     rw [direct fetch h]
     exact match_
+  | prepared fetch size live proof =>
+    obtain ⟨out,ran,next⟩ := stage cur fetch size live
+    unfold AdvancesWith
+    simp only [C.Views.Program.advance,fetch,C.Views.Program.openBatch,ran]
+    exact step_ next proof
+  | marked fetch ready here proof =>
+    obtain ⟨out,ok,next⟩ := Renderer.Views.Hoisted.set typed cur ready fetch here
+    unfold AdvancesWith
+    simp only [C.Views.Program.advance,fetch,C.Views.Program.mark,ok]
+    exact step_ next proof
   | opening fetch ready yes no y n =>
     obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch yes no
     have proof : cfg.atLabel mode.isSome f pc l (rule l) ins := by rcases side with rfl | rfl <;> assumption
@@ -119,16 +125,6 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
     AdvancesWith cur stack edits := by
   cases land with
   | projected body => exact projectedStep typed (cur.project body) stack edits site
-  | prepared fetch size live proof =>
-    obtain ⟨out,ran,next⟩ := stage cur fetch size live
-    unfold AdvancesWith
-    simp only [C.Views.Program.advance,fetch,C.Views.Program.openBatch,ran]
-    exact mappedStep typed next stack edits site proof
-  | marked fetch ready here proof =>
-    obtain ⟨out,ok,next⟩ := Renderer.Views.Hoisted.set typed cur ready fetch here
-    unfold AdvancesWith
-    simp only [C.Views.Program.advance,fetch,C.Views.Program.mark,ok]
-    exact mappedStep typed next stack edits site proof
   | dispatch path =>
     refine checkedDispatch (rule := Rule root im.all f pc) typed cur stack edits site path ?_
     exact fun next h => mappedStep typed next stack edits site h

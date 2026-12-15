@@ -3,6 +3,7 @@ import Vive.Core.Native.ViewC.Projection.Mask
 import Vive.Core.Native.ViewC.Group.Primitive
 import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Group.Entry
+import Vive.Core.Native.ViewC.Motion.Source
 import Vive.Core.Native.ViewC.Iteration.Reload
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.Certification.Traversal
@@ -20,6 +21,8 @@ inductive Step (projected : Bool) (f : Member p texts) (plan : AccessPlan p root
   | primitive (h : Group.Primitive projected f plan pc loc ins b) : Step projected f plan pc loc ins b
   | division (spec : Group.Divides plan.stored pc projected f.worker q r x y yes no t) :
       Step projected f plan pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
+  | reload (cert : Motion.Source projected f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u) :
+      Step projected f plan pc loc (.step op y n) (.calculation (.saved u))
   | cached (alias : Iteration.Alias f pc loc b original) (ok : Group.Primitive projected f plan pc loc (.step op y n) original) :
       Step projected f plan pc loc (.step op y n) b
   | iteration (valid : Iteration.Step f pc loc ins b) : Step projected f plan pc loc ins b
@@ -33,6 +36,9 @@ def step? (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (ins
   match ins,b with
   | .step (.divmod q r x y) a n,.calculation (.division t) =>
     if ok : Group.Divides plan.stored pc projected f.worker q r x y a n t then some ⟨.division ok⟩ else none
+  | .step op y n,.calculation (.saved u) => do
+    let spec ← Motion.read projected f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u
+    return ⟨.reload spec⟩
   | i,b => do
     if let some h := Group.checkPrimitive projected f plan pc loc i b then return ⟨.primitive h.down⟩
     if let some h := Iteration.check? f pc loc i b then return ⟨.iteration h.down⟩

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Transition
 import ViveProofs.Renderer.Views.Group.Division
+import ViveProofs.Renderer.Views.Group.Motion
 import ViveProofs.Renderer.Views.Group.Fields
 import ViveProofs.Optimization.BitDemand.Realization
 import ViveProofs.Renderer.Views.Iteration.Transition
@@ -136,6 +137,10 @@ theorem localStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch l
     Ordinary cur stack edits := by
   cases h with
   | iteration proof => exact Renderer.Views.Iteration.advance typed cur stack edits site fetch same proof
+  | @reload op y n u proof =>
+    have raw : b = .calculation (.saved u) := by cases b <;> first | contradiction | exact same
+    rw [raw] at fetch
+    exact cached typed cur stack edits site fetch proof
   | cached alias ok =>
     exact transfer typed cur stack edits site fetch same (primitiveAtom ok) fun _ ran => by
       obtain ⟨out,step_,st,change_⟩ := followPrimitive typed cur stack site ok ran
