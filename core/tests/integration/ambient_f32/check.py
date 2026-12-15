@@ -46,6 +46,7 @@ def main():
             ("wide", "row_filtered", []),
             ("wide", "row_discarded", []),
             ("wide", "row_cost", [CORE / "std/ambient_f64.vive"]),
+            ("wide", "row_cell_cast", [CORE / "std/ambient_f64.vive"]),
             ("wide", "row_word_cast", [CORE / "std/ambient_f64.vive"]),
             ("wide", "row_quotient", [CORE / "std/ambient_f64.vive"]),
             ("wide", "row_signed_quotient", [CORE / "std/ambient_f64.vive", HERE / "wide.vive"]),

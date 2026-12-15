@@ -217,9 +217,11 @@ all four rounding modes.
 For a row of signed 32-bit integers, use `sext x raw 32` before `ambient_f32_from_i32(x)?`. The [range analysis](../../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean) proves that the operand fits, so the generated loop needs no per-element admission test. Both float precisions support signed and unsigned 32-bit conversions.
 
 `ambient_f64_from_u64(x)?` accepts the full unsigned range in a packed loop.
-Conversion is exact through 2⁵³. Larger words can round in the caller's
-mode and set the inexact flag. For example, rounding `word.max` upward
-produces 2⁶⁴, which a checked conversion back to a word refuses.
+Integer zero converts to positive zero in every rounding mode, including
+when the word comes from a 32-bit field. Conversion is exact through 2⁵³.
+Larger words can round in the caller's mode and set the inexact flag.
+Rounding `word.max` upward produces 2⁶⁴, which a checked conversion
+back to a word refuses.
 A grouped conversion back to an unsigned word also preserves the scalar
 flags on subnormal inputs. After checking the range, both conversion
 plans can use a signed cast for values made from integers or a ratio

@@ -197,10 +197,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
         lastCheck := .predicate
       let raw := floatingWord args .unsigned32 a
       let x := if signed then s!"((vv_ieee_lane_i32){raw})" else raw
-      let result := bits p (convert x (floatType p))
-      -- A synthesized unsigned vector conversion can produce -0 under
-      -- downward rounding. The scalar integer cast is always nonnegative.
-      let value := if signed then result else s!"({result} & UINT{p.width}_C({2^(p.width-1)-1}))"
+      let value := integerBits p x (!signed)
       body := body.push s!"      const {ctype width} {n} = {value};"
       continue
     if let .trunc p kind a := node then

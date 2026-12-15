@@ -27,6 +27,15 @@
 
 VV_IEEE_PACK(VV_IEEE_LANES, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
 
+/* A synthesized unsigned cast can subtract equal floats, giving -0 under
+   downward rounding. UCVTF and unsigned AVX-512 conversions give +0.
+   An x86 target clone can use a different instruction set. */
+#if defined(__aarch64__) || (defined(__AVX512DQ__) && defined(__AVX512VL__) && !defined(VIVE_TARGET_CLONES))
+#define VV_IEEE_UNSIGNED_MASK(width) UINT##width##_MAX
+#else
+#define VV_IEEE_UNSIGNED_MASK(width) (UINT##width##_MAX >> 1)
+#endif
+
 /* The fitted counter cannot wrap in this group. Clip its distance to the
    uniform limit before adding the inclusive endpoint. */
 static inline uint32_t vv_ieee_lane_prefix(uint64_t first, uint64_t limit, bool inclusive) {

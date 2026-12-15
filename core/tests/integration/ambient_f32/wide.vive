@@ -162,6 +162,11 @@ pub fn row_cost(a:bytes, edit out:mutbytes, count:word)
     price = ambient_f64_div(price, divisor)?
     out.u64le[@offset] = price.bits
 
+pub fn row_cell_cast(a:bytes, edit out:mutbytes, count:word)
+  for i in ..count
+    x := ambient_f64_from_u64(a.u32le[@i *% 4])?
+    out.u64le[@i *% 8] = x.bits
+
 pub fn row_word_cast(a:bytes, b:bytes, edit out:mutbytes, count:word)
   for i in 0..count
     offset := i <<% 3

@@ -159,6 +159,7 @@ void check_wide(void) {
     }
 }
 
+extern bool vive_row_cell_cast(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 extern bool vive_row_cost(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 typedef bool integer_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
@@ -207,7 +208,13 @@ static int compare_row(integer_row *op, lane *a, lane *b, size_t inputs, size_t 
 }
 
 void check_cost(void) {
-    lane a[LANES], b[LANES];
+    lane a[LANES] = {0}, b[LANES];
+    const uint8_t cells[4*LANES] = {0,0,0,0,255,255,255,255};
+    encode(a[1], raw64(4294967295.0));
+    memset(b, 42, sizeof(b));
+    assert(vive_row_cell_cast(cells, sizeof(cells), *b, sizeof(b), LANES));
+    assert(!memcmp(a,b,sizeof(a)));
+
     for (unsigned i=0; i<LANES; ++i) encode(a[i], UINT64_C(0x400fffffffffffff) - i);
     encode(a[17], 1);
     encode(a[20], UINT64_C(0x7ff0000000001234));

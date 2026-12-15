@@ -54,6 +54,10 @@ def bitWidth (p : IEEE.Precision) : WordRep :=
 
 def bits (p : IEEE.Precision) (value : String) := s!"(({ctype (bitWidth p)})({value}))"
 
+def integerBits (p : IEEE.Precision) (value : String) (clearSign := false) : String :=
+  let result := bits p (convert value (floatType p))
+  if clearSign then s!"({result} & VV_IEEE_UNSIGNED_MASK({p.width}))" else result
+
 def floatingWord (frame : LaneFrame p) (w : WordRep) (v : Value) :=
   let x := inWidth frame w v
   if LaneInputs.needsMix frame.plan v then s!"({x} ^ {literal w "packed_env"})" else x
@@ -64,25 +68,23 @@ private def scalar? (frame : LaneFrame p) (exactWords : Bool) (op : ScalarOp Val
   let f := fun p v => s!"(({floatType p})({word (bitWidth p) v}))"
   match op with
   | .ofInt .binary64 ⟨true,.u64⟩ a =>
-    some (bits .binary64 (convert s!"((vv_ieee_lane_i64){word .word a})" (floatType .binary64)))
+    some (integerBits .binary64 s!"((vv_ieee_lane_i64){word .word a})")
   | .ofInt .binary64 ⟨false,.u64⟩ a => do
     let cap := plan.wordCap a
     let some repr := SignedLanes.binary64Input? (if exactWords then min cap binary64WordLimit else cap) | do
       guard plan.body.ambient
-      let result := bits .binary64 (convert (word .word a) (floatType .binary64))
-      -- Synthesized unsigned conversions may produce -0 when rounding down.
-      return s!"({result} & UINT64_C(0x7fffffffffffffff))"
+      return integerBits .binary64 (word .word a) true
     let v := word repr a
     let value := match repr with
       | .signed32 => s!"((vv_ieee_lane_i32){v})"
       | .unsigned32 => v
       | .word => s!"((vv_ieee_lane_i64){v})"
-    return bits .binary64 (convert value (floatType .binary64))
+    return integerBits .binary64 value (plan.body.ambient && repr == .unsigned32)
   | .ofInt .binary32 ⟨signed,.u64⟩ a =>
     if plan.fitsInt32 signed a then
       let raw := word .unsigned32 a
       let x := if signed then s!"((vv_ieee_lane_i32){raw})" else raw
-      some (bits .binary32 (convert x (floatType .binary32)))
+      some (integerBits .binary32 x (plan.body.ambient && !signed))
     else
       let raw := word .word a
       let x := if signed then s!"(vv_ieee_lane_i64){raw}" else raw
