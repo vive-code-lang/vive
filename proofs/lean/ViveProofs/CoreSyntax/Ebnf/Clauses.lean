@@ -12,10 +12,15 @@ open Grammar (Rule Rules)
 def Slots (raw : List String) (xs : List Field) :=
   ∃ tokens, Header.Contents raw tokens ∧ Header.Entry tokens xs
 
+private def localSlot (word : String) :=
+  let name := word.takeWhile (· != ':')
+  Vive.SourceSlots.operandLabel name ++ word.drop name.length
+
 def clauses : Grammar.Vocabulary (List String) where
   literal key xs := xs == [key]
   token kind xs := match kind with
     | "TYPED-SLOTS" => (Signature.items xs >>= Signature.fields).isOk
+    | "LOCAL-SLOTS" => (Signature.items (xs.map localSlot) >>= Signature.fields).isOk
     | "GROUPED-SLOTS" => (Signature.grouped xs).isOk
     | "LIVE-NAMES" => (Signature.exit xs).isOk
     | _ => match xs with
@@ -37,13 +42,12 @@ theorem atom : Grouped g (.token kind) ws ↔ ∃ xs, ws = [xs] ∧ clauses.toke
   · intro h; cases h with | token ok => exact ⟨_,rfl,ok⟩
   · rintro ⟨_,rfl,h⟩; exact .token h
 
-theorem singleton (slots : kind ≠ "TYPED-SLOTS") (names : kind ≠ "LIVE-NAMES")
-    (typed : kind ≠ "GROUPED-SLOTS") :
+theorem singleton (atom : kind ∉ ["TYPED-SLOTS","LOCAL-SLOTS","GROUPED-SLOTS","LIVE-NAMES"]) :
     clauses.token kind xs ↔ ∃ w, xs = [w] ∧ vocabulary.token kind w := by
-  simp only [clauses]
+  simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at atom
   cases xs with
-  | nil => simp [slots,names,typed]
-  | cons w rest => cases rest <;> simp [slots,names,typed]
+  | nil => simp [clauses,atom]
+  | cons w rest => cases rest <;> simp [clauses,atom]
 
 theorem slots (raw : List String) : clauses.token "TYPED-SLOTS" raw ↔ ∃ xs, Slots raw xs := by
   change (Signature.items raw >>= Signature.fields).isOk ↔ _
@@ -59,7 +63,7 @@ theorem live (raw : List String) : clauses.token "LIVE-NAMES" raw ↔ ∃ e, Hea
   simp only [isOk_iff, Header.exit_iff]
 
 theorem name (xs : List String) : clauses.token "GENERIC-NAME" xs ↔ ∃ w, xs = [w] ∧ Generic w := by
-  rw [singleton (by decide) (by decide) (by decide)]
+  rw [singleton (by decide)]
   simp only [genericWord]
 
 theorem choice : Grouped g (.seq (.alt a b) c) ws ↔

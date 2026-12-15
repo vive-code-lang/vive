@@ -20,10 +20,10 @@ theorem Written.authority (a : Option Bool) : Written g MethodRules.authority (H
     · exact (Written.lit "!{spawn}").left.present
 
 private theorem lexical (h : vocabulary.token k w) : clauses.token k [w] := by
-  by_cases a : k = "TYPED-SLOTS"; · subst k; contradiction
-  by_cases b : k = "LIVE-NAMES"; · subst k; contradiction
-  by_cases c : k = "GROUPED-SLOTS"; · subst k; contradiction
-  exact (Grouped.singleton a b c).mpr ⟨_,rfl,h⟩
+  refine (Grouped.singleton ?_).mpr ⟨_,rfl,h⟩
+  intro group
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at group
+  rcases group with rfl | rfl | rfl | rfl <;> contradiction
 
 theorem grouped (a : Accepts g shape ws) : Grouped g shape (atoms ws) := by
   induction a with

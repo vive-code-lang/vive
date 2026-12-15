@@ -186,7 +186,8 @@ def declare (resolve : Resolve) (r : Reader) (loc : String) (words : List String
     if token.front == '`' then
       let key := token.takeWhile (· != ':')
       if let some label := SourceSlots.operandLabel? key then
-        if r.proc.sourceSlots.contains (key,label) then
+        -- A saved role body has no lowering metadata for its locals.
+        if r.proc.takenInputs?.isSome || r.proc.sourceSlots.contains (key,label) then
           let slot ← localSlot resolve r.proc.params loc (label ++ token.drop key.length)
           return {slot with name := key}
     localSlot resolve r.proc.params loc token

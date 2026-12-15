@@ -1140,6 +1140,8 @@ pub fn caller(edit `out-bytes`:mutbytes, k:word) -> value:word
         assert observe(fn, data, 2, 0)[0] == 0 and data[1] == 11
         assert observe(fn, data, 2, 1)[0] == 13 and data[1] == 13
         self.check_framed("sourceProgram", "sourceResidentEdit")
+        saved = self.export(self.saved(self.source.read_text()), [BYTE, c.c_size_t, WORD])
+        assert observe(saved, data, 2, 0)[0] == 0 and data[1] == 11
 
     def test_quoted_index_and_field_in_place_groups(self):
         fn = self.export("""record Cell view:word derive copy forget

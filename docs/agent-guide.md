@@ -1824,7 +1824,7 @@ int main() {
 - Build with `./vive build DIR --kind shared -o FILE --header HEADER` or stage C with `./vive package emit DIR -o OUTDIR`. Link the listed units and runtime.
 - After `./vive package pack DIR -o codec.vpkg`, use `codec = { artifact = "../codec.vpkg" }` with unchanged imports.
 - `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` generates a C header. After `struct vive_f_result r = vive_f(7);`, read the unnamed result `r.out0` if `r.ok`.
-- `./vive emit-core-export FILE --entry f --export-name e -o low.vive` exports `e`. In `= core`, quote `else`, `true` and `false` roles, as in `` `else`.base ``. Use `= core(out)` for anonymous results. Print C with `./vive export low.vive e vive_f`. Grant copied C bindings with `--trust-foreign-module low.vive`.
+- `./vive emit-core-export FILE --entry f --export-name e -o low.vive` exports `e`. In `= core`, quote `else`, `true` and `false` slots, as in `` `else`.base ``. Use `= core(out)` for anonymous results. Print C with `./vive export low.vive e vive_f`. Grant copied C bindings with `--trust-foreign-module low.vive`.
 - `./vive bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`. A refusal payload gives `Result<T,E>`. `values` names public copyable records and variants. Match `values::Reply::Ok(n)`. Spell keywords like `r#type`. Edits take `&mut T`. A returned loan keeps its named inputs borrowed.
 
 ### Let Surface choose how to handle a Core refusal

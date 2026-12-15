@@ -499,6 +499,8 @@ run_cmd
   let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
   checkTemplates pair
   let reference := pair.storage
+  unless decide (CoreSyntax.Ebnf.StorageProc.Directive reference.rules ["locals","`else`","x:word"]) do
+    throwError "missing quoted local slot in a role body"
   let imports := "import b.vive\nimport ../a.vive\nimport detail/step.vive as step\n"
   discard <| IO.ofExcept (reference.readDocument (imports ++ "proc run in - ok - err -\n  return ok\nend\n"))
   discard <| IO.ofExcept (pair.read "group" "pub import b (start, stop)\nimport \"../a.vive\" as a\nimport detail.step as step\nfn run()\n  return\n")

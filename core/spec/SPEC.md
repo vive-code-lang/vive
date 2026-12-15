@@ -715,7 +715,7 @@ authority, the two exit contexts and any live loans at the call.
 To implement the declared roles with Core instructions, append `= core`
 and end the instructions with `end`. A qualified input keeps its full
 path. For example, `set out price.base` reads the member `base` of
-the input group `price` as one slot. Keep backticks on a role
+the input group `price` as one slot. Keep backticks on a role or local slot
 named `` `true` ``, `` `false` `` or `` `else` ``. Use them on the root
 of a group or record path too, as in `` `else`.cost ``. Use the plain field
 label after each dot. For example, `borrow.place x src.value.else` lends
@@ -2340,7 +2340,7 @@ provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], [ "noescape", [ "ambient" | "default_fp" | "saved_fp" ] ] | "transfer" ;
 storage-parallel = storage-workers, NL ;
-storage-directive = "locals", TYPED-SLOTS, NL
+storage-directive = "locals", LOCAL-SLOTS, NL
                   | "tabulate", [table-width], NAT, NL
                   | "stage", "results", NL ;
 table-width = "u8" | "u16" | "u32" | "u64" | "word" ;
@@ -2506,7 +2506,7 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
              | storage-workers | storage-dispatch | storage-match | storage-match-call | storage-return ;
 ```
 
-`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
+`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `LOCAL-SLOTS` follows `TYPED-SLOTS`. In a role body it also admits the quoted names `` `true` ``, `` `false` `` and `` `else` ``. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
 
 A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. In the physical frame, protected roots keep their backticks, as in `` @`else` `` or `` @`true`.data ``. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
