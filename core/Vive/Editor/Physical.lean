@@ -78,7 +78,7 @@ private def Index.labelScope? (i : Index) (bounds : Range) (t : Token) : Option 
 
 private def Index.supplied? (i : Index) (s : Symbol) : Option (Std.HashMap String Location) := do
   let loc ← s.location
-  i.supplied.get[(loc.uri,loc.range.start.line+1,Identifier.short s.target)]?
+  i.supplied.get[(loc.uri,loc.range.start.line+1,s.worker?.getD (Identifier.short s.target))]?
 
 private def Index.label? (i : Index) (labels : CallLabels) (key : String) : Option (Symbol × Source.Formal) := do
   let f ← labels.fields.get key
@@ -87,7 +87,7 @@ private def Index.label? (i : Index) (labels : CallLabels) (key : String) : Opti
     | some (loc,true) => some loc
     | other => (i.supplied? labels.symbol).bind (·[root]?) <|> other.map Prod.fst
   let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
-  return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
+  return ({name := key,kind := .variable,location,worker? := labels.symbol.worker?,presentation := .pure {detail}},f)
 
 open Surface.Frame.Logical in
 private def Document.inputStart (d : Document) (ts : Array Token) (stop : Nat) : Nat :=
@@ -777,10 +777,20 @@ private def suppliedNames (h : Header) (t : Token) : List String := Id.run do
   let labels := Surface.Frame.inputLabels h.frame.logical
   return sig.names.map fun n => (Surface.Frame.inputLabel labels n).takeWhile (· != '.')
 
+open Surface.Frame in
+/-- Signature capture uses coordinates in the expanded program. Replay
+    the substitutions preceding this token, including indentation edits. -/
+private def suppliedToken (expansion : Option Expansion) (line : Nat) (t : Token) : Token := Id.run do
+  let some site := expansion.bind (·.site? line) | return t
+  let offset := site.changes.foldr (fun edit p =>
+    Replacement.original ⟨edit.start,edit.inserted,edit.removed⟩ p) (t.column-1)
+  return (Surface.Site.atPosition line (offset+1)).token (Substitution.text t.text site.caller)
+
 /-- A caller's named arguments and the callee's slots agree on the
     defining header, including when it uses several input signatures. -/
 def suppliedSites (docs : Std.HashMap String Document) (scopes : List (Std.HashMap String α))
-    (frames : α → Source.Bodies.Headers × Option Surface.Frame.Expansion) : SuppliedSites := Id.run do
+    (frames : α → Source.Bodies.Headers × Option Surface.Frame.Expansion)
+    (worker : String → String → String := fun _ => id) : SuppliedSites := Id.run do
   let mut entries := {}
   for scope in scopes do
     for (file,src) in scope do
@@ -794,12 +804,14 @@ def suppliedSites (docs : Std.HashMap String Document) (scopes : List (Std.HashM
         let mut fields : Std.HashMap String Location := {}
         for (t,last,flat) in doc.inputSites row true do
           unless flat do continue
-          let name := site.elim t.text (fun s => Surface.Frame.Substitution.text t.text s.caller)
-          let supplied := {t with line := t.line + n - line, text := name}
+          let supplied := suppliedToken expansion (t.line + n - line) t
           let loc := doc.atSpan (t,last)
           for name in suppliedNames h supplied do
             if startsName name then fields := fields.insert name loc
-        unless fields.isEmpty do entries := entries.insert (doc.uri,line,Identifier.short proc.name) fields
+        unless fields.isEmpty do
+          let name := Identifier.short proc.name
+          let key := if site.any (fun s => s.file.any (· != file)) then worker file name else name
+          entries := entries.insert (doc.uri,line,key) fields
   return entries
 
 open Surface.Frame.Logical in

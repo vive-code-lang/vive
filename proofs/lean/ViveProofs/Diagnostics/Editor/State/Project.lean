@@ -10,7 +10,7 @@ namespace State
 open Vive.Editor
 
 theorem file_entries (doc : Document) :
-    entries (Project.fileIndex doc spec img scope calls modules names) = entries {doc} := by
+    entries (Project.fileIndex doc spec img scope calls modules names docs) = entries {doc} := by
   unfold Project.fileIndex; index_loops
   cases scope
   · rfl

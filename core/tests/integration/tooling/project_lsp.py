@@ -798,6 +798,23 @@ record Entry value:Rank derive copy forget
     assert values[2] is None and values[4]["contents"]["value"] == "module leaf.leaf", values
     assert values[3]["contents"]["value"] == "x: word", values
 
+    manifest.write_text(manifest.read_text().replace('leaf="leaf.vpkg"', 'leaf="leaf"'))
+    header = "  pub fn read{k}(..Input):word => value"
+    provider = (leaf / "leaf.vive").read_text() + "\npub signature Input(value:word)\npub family Read k\n" + header + "\n"
+    call = "pub fn read():word => read1(value:3)? +% l.read1(value:4)?"
+    values = session([
+        message("initialize", {"capabilities": {}}, 1),
+        open_file("leaf/leaf", provider + "instantiate Read 1\n"),
+        open_file("main", "module main\nimport leaf.leaf as l\ninstantiate l.Read 1\n" + call + "\n"),
+        ask(2, "definition", "main", 3, call.index("read1")),
+        ask(3, "definition", "main", 3, call.index("value")),
+        ask(4, "references", "main", 3, call.index("value"), context={"includeDeclaration": False}),
+        message("shutdown", id=5), message("exit"),
+    ], "--project", project)
+    for key, token in [(2, "read{k}"), (3, "Input")]:
+        assert values[key] == location("leaf/leaf", provider.count("\n") - 1, header, token), values[key]
+    assert values[4] == [location("main", 3, call, "value")], values[4]
+
     # Lowering replaces the child inputs with one owner and two bounds each.
     manifest.write_text('[package]\nlanguage="1"\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')
     public = "pub fn choose(edit left right:mutslice<word>) -> count:word => right.len"

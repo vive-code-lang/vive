@@ -116,6 +116,8 @@ If `fn get(..First, ..Second):word` takes `x` from `First` and `y` from
 `Second`, follow `y` in `get(x:n, y:n)?` or in the body of `get` to
 `Second` in that header. Follow `Second` there to read the signature.
 Completion offers both inputs even before you use them in the body.
+When you instantiate a procedure family from another source package, the
+generated call and its named arguments link to the family's header in that package.
 
 In `` h.`my-id`(`true`: x)? ``, follow `` `my-id` `` to the procedure
 and `` `true` `` to its parameter. References to that parameter exclude

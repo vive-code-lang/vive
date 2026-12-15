@@ -236,14 +236,20 @@ def privateHeaders (idx : Index) (img : PackageImage) : Index :=
     A dependency may supply a definition site or only an archived signature. -/
 def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
     (scope : Option FileScope) (calls : Surface.Frame.Callables)
-    (modules : Surface.Package.Scope) (catalog : SymbolCatalog) : Index := Id.run do
+    (modules : Surface.Package.Scope) (catalog : SymbolCatalog) (docs : Std.HashMap String Document) : Index := Id.run do
   let types := img.fileTypes.insertMany (Surface.Driver.sourceTypeNames calls)
   let mut idx : Index := {doc,calls,modulePaths := moduleHeader img.moduleHeaders[doc.path]?,typeNames := types.bindings}
   let some sc := scope | return idx
   for (n,id) in sc.names.procedures do
     let some c := calls.find? n | continue
-    let sym := catalog.symbols.getD id {name := n,kind := .function}
-    idx := idx.add n (sym.signature (Surface.Driver.frameSignatureInfo calls n c types))
+    -- A worker can be instantiated outside the package that owns its header.
+    let info : Thunk Surface.Driver.SignatureInfo := Surface.Driver.frameSignatureInfo calls n c types
+    let site := catalog.symbols[id]?.map (·.signature info) <|> do
+      let source ← docs[c.origin.file.getD ""]?
+      let name := source.frameName (short n) c
+      let ts ← source.findProcedure name c.origin.number c.origin.column
+      return {source.frameSymbol name ts name info with worker? := some id}
+    idx := idx.add n (site.getD (({name := n,kind := .function} : Symbol).signature info))
   for (n,id) in sc.names.types.bindings do
     let sym := catalog.symbols.getD id {name := n,kind := .struct}
     idx := idx.add n sym
@@ -266,7 +272,8 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let all := deps ++ [img]
   let names := all.foldl (init := ({} : SymbolCatalog)) fun acc dep =>
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
-  let idx := fileIndex doc spec.request img scope calls a.sources.scope names
+  let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
+  let idx := fileIndex doc spec.request img scope calls a.sources.scope names documents
   let codes := catalogNames doc ((scope.map (·.names.codes)).getD {}) fun _ =>
     all.filterMap fun dep => dep.admitted.map fun source => (dep.docs,source.modules)
   let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file short,codes}
@@ -275,11 +282,16 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     unless ownsProcedure doc img p do continue
     let some s := img.symbols[p.name]? | continue
     idx := idx.add (short p.sourceName) s
-  let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
+  let worker := fun file name =>
+    (all.findSome? fun dep => do
+      let sc ← dep.fileScopes[file]?
+      let key ← sc.names.own.procedures[name]?
+      guard (!dep.symbols.contains key)
+      return key).getD name
   idx := {idx with
     files := documents.map fun _ d => d.path
     supplied := suppliedSites documents (all.filterMap fun dep => dep.admitted.map (·.sources.direct))
-      fun s => (s.headers,s.expansion)}
+      (fun s => (s.headers,s.expansion)) worker}
   for dep in all do
     if let some source := dep.admitted then
       idx := idx.frameTypes documents source.modules dep.unit.records file fun path =>

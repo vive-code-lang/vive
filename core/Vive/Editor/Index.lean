@@ -25,6 +25,8 @@ structure Symbol where
   name : String
   /-- The declaration key before a local spelling abbreviates it. -/
   target : String := name
+  /-- Two packages may instantiate the same member at one family header. -/
+  worker? : Option String := none
   kind : SymbolKind
   location : Option Location := none
   range : Range := (location.map (·.range)).getD default
@@ -447,7 +449,7 @@ def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
     Collect candidate words, then disambiguate each use in its own scope. -/
 def Index.references (i : Index) (target : Symbol) (definition : Location) : Array Location := Id.run do
   -- Several generated procedures can share one source range.
-  let same := fun (s : Symbol) => s.target == target.target && s.location == some definition
+  let same := fun (s : Symbol) => s.target == target.target && s.location == some definition && s.worker? == target.worker?
   let mut names := Std.HashSet.ofList [Identifier.short target.name]
   for (n,s) in i.globals do
     if same s then names := names.insert (Identifier.short n)
