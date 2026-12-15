@@ -203,8 +203,10 @@ The [Reference certifier](../../core/Vive/Core/Reference/Interleaving/Authority/
 runs the same check. `Capabilities.accepted_iff` proves that this decides
 whether any valid assignment exists.
 Fault-aware certification also checks propagation through the reached grants.
-The lightweight [typing reader](../../core/Vive/Core/Typing/Inference.lean)
-returns checked notes or the first refusal. The [declaration verdict proofs](../../core/Vive/Compiler/Coverage/DeclaredTyping.lean)
+The [typing reader](../../core/Vive/Core/Typing/Reader.lean) returns checked
+notes or the first refusal. It keeps the visited sets for structural permissions
+and shared inputs. The [certificate proofs](../../core/Vive/Core/Typing/Certificate.lean)
+show that these walks terminate for admitted nominal types. The [declaration verdict proofs](../../core/Vive/Compiler/Coverage/DeclaredTyping.lean)
 relate its report to the existence of an implicit typing.
 
 #### Results and elapsed turns

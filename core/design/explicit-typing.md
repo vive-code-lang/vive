@@ -52,7 +52,7 @@ are three ways to start a check.
 | What you have | Lean entry point | What success establishes |
 | --- | --- | --- |
 | A resolved graph, its masks and proposed annotations | [`Typing.check`](../Vive/Core/Typing/Check.lean) | These exact annotations satisfy [`WellTyped`](../Vive/Core/Typing/Rules.lean). |
-| A resolved graph with masks | [`Typing.certify`](../Vive/Core/Typing/Certificate.lean) | The reader derived contexts from the entries, and the masks agree with them. This is the coverage path. |
+| A resolved graph with masks | [`Typing.certify`](../Vive/Core/Typing/Reader.lean) | The reader derived contexts from the entries, and the masks agree with them. This is the coverage path. |
 | Allocated instructions, resolved declarations and a plan for preserving inputs | [`Typing.reconstruct`](../Vive/Core/Typing.lean) | There is a choice of masks for which the graph has a derived typing. The result includes the marked graph and its derivation. |
 
 For explicit annotations, `check_iff` gives the exact decision.
@@ -81,10 +81,10 @@ slots, required result origins and the vacancy left by a consumed ticket.
 
 ## Inferring the contexts
 
-The [graph reader](../Vive/Core/Typing/Certificate.lean) starts from the declarations and
+The [graph reader](../Vive/Core/Typing/Reader.lean) starts from the declarations and
 allocated instructions. The plan specifies which inputs each callee preserves
-on each exit. `certifyWith_iff` decides whether a derivation exists for a
-supplied plan.
+on each exit. [`certifyWith_iff`](../Vive/Core/Typing.lean) decides whether a
+derivation exists for a supplied plan.
 
 ```lean
 (Typing.certifyWith graph entry plan).isOk ↔
@@ -202,12 +202,14 @@ varies the frame width and the number of pending branches separately.
 
 ## Termination and the compiler boundary
 
-The reader checks for [growing nominal cycles](../Vive/Core/Typing/Growth.lean)
+The reader checks for [growing nominal cycles](../Vive/Core/Typing/Nominals/Edges.lean)
 before inferring permissions. A field `slots<Tree<T>>` inside `Tree<T>`
 reuses the same type argument on each traversal. A field
 `slots<Tree<cell<T>>>` adds a `cell` on every traversal.
-`Nominals.admits_iff` rules out a return path for any parameter edge that
-adds a type constructor.
+[`Nominals.dependencies_eq`](../Vive/Core/Typing/Nominals.lean) identifies
+the reader’s parameter edges with the declaration checker’s edges in reverse
+order. [`Nominals.admits_iff`](../Vive/Core/Typing/Growth.lean) rules out
+a return path for any edge that adds a type constructor.
 [`CheckedRecords.admitted`](../Vive/Core/Check/NominalGrowth.lean)
 establishes this property for the ordered catalogue. Each
 [structural duty](../Vive/Core/Typing/Duties.lean) lists the component types

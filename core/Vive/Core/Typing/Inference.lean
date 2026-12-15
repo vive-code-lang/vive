@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Principal
+import Vive.Core.Typing.Propagation
 import Vive.Core.Check.Capabilities
 
 namespace Vive.Core.Typing

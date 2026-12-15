@@ -3,18 +3,7 @@ import Vive.Core.Dependents.Closure
 import Vive.Core.Typing.Contracts
 
 namespace Vive.Core.Typing.Faults
-
-abbrev Set := Std.HashSet String
-private abbrev Cause := String × Option String
-
-private def start (g : Env) : List Cause :=
-  (if g.caller.nativeFault then [(g.caller.name,none)] else []) ++
-    g.caller.callback.toList.map (fun cb => (g.caller.name,some cb.1))
-
-private def site (g : Env) (_ : Notes) (_ : CheckedProc) (_ : Nat) (ins : Instr) : List Cause :=
-  match ins with
-  | .step (.call name ..) .. => [(g.caller.name,some name)]
-  | _ => if (ins.faultArgsWith (fun _ _ => false)).isSome then [(g.caller.name,none)] else []
+open Scan
 
 private def Implies (s : Set) (edge : Cause) : Prop := edge.2.all s.contains → edge.1 ∈ s
 
@@ -35,9 +24,6 @@ private theorem instruction : (∀ e ∈ site g n q pc ins, Implies s e) ↔
   case step.call => dsimp only [site,Instr.faultArgsWith]; simp [Implies]
   all_goals exact local_
 
-private def seeds (xs : List Cause) := xs.filterMap fun (n,d) => if d.isNone then some n else none
-private def edges (xs : List Cause) := xs.filterMap fun (n,d) => d.map (n,·)
-
 private theorem implies_iff : (∀ e ∈ xs, Implies s e) ↔
     (∀ n ∈ seeds xs, n ∈ s) ∧ ∀ a b, (a,b) ∈ edges xs → b ∈ s → a ∈ s := by
   simp [seeds,edges,Implies,List.mem_filterMap,Std.HashSet.mem_iff_contains]
@@ -53,10 +39,6 @@ private def Closed (p : Checked) (n : Notes) (s : Set) :=
   ∀ e ∈ Contracts.roots p n start site, Implies s e
 
 private def Subset (a b : Set) := ∀ n ∈ a, n ∈ b
-
-private def solve (causes : List Cause) := Dependents.members (edges causes) (seeds causes)
-
-def collect (p : Checked) (n : Notes) := solve (Contracts.roots p n start site)
 
 private theorem least (cs : List Cause) : (∀ e ∈ cs, Implies (solve cs) e) ∧
     ∀ s, (∀ e ∈ cs, Implies s e) → Subset (solve cs) s := by

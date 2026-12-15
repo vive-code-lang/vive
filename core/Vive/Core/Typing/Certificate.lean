@@ -1,24 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Faults
-import Vive.Core.CallFrame.Model
 
 /-! Infer typing contexts and validate the masks supplied with a resolved graph. -/
 namespace Vive.Core.Typing
-
-/-- Discover obligations only at reachable sites, propagating possible
-    faults to named callers and alias restrictions to forwarded inputs. -/
-def contracts (p : Checked) (plan : CallFrame.Plan) (frames : Frames) : Except Failure Notes :=
-  Contracts.collect p {plan,frames,faulty := Faults.collect p {plan,frames}}
 
 /-- Every contract walk terminates, independently of whether the
     operand, protocol or structural permission checks will succeed. -/
 theorem contracts_terminate (ok : Nominals.Admitted p.records) (plan : CallFrame.Plan) (frames : Frames) :
     ∃ n, contracts p plan frames = .ok n :=
   Contracts.terminates ok _
-
-def certifyWith (p : Checked) (root : String) (plan : CallFrame.Plan) :=
-  if Nominals.admits p.records then inferWith p root plan (contracts p plan)
-  else .error ⟨root,none,"growing recursive type argument"⟩
 
 /-- All finite annotations except the preservation plan are existential.
     Frame contexts are justified by least extensions from the actual entries. -/
@@ -48,9 +38,6 @@ theorem certifyWith_sound (ok : certifyWith p root plan = .ok proof) : Implicit 
   · rename_i decls
     exact (inferWith_sound ok).1.implicit (Nominals.admits_iff.mp decls)
   · contradiction
-
-def certify (p : Checked) (root : String) : CheckResult p root :=
-  certifyWith p root (CallFrame.infer p)
 
 abbrev TypedEntry (p : Checked) (name : String) := Result { notes // WellTyped p name notes }
 

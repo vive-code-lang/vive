@@ -1,42 +1,49 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Inference
+import Vive.Core.Typing.Reader
 import Vive.Core.Typing.Growth
-import Vive.Analysis.Indexed.Array
 
 /-! Structural permissions follow nominal components. An aliased scalar
     or storage bank follows the formals to which it is forwarded. -/
 namespace Vive.Core.Typing
 namespace Contracts
 
-open Analysis.Reachable
+open Analysis.Reachable Scan
 
 section
 variable {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
 
-private def close (roots : List α) (next : α → List α) : Except Failure (Std.HashSet α) :=
-  ((reachableFromRoots roots (fun x => .ok (next x))).mapError (Certification.Failure.mk "" none)).map Std.HashSet.ofList
-
 private theorem finishes {roots allowed : List α} {next : α → List α}
     (seeds : roots ⊆ allowed) (closed : ∀ k ∈ allowed, next k ⊆ allowed) :
     ∃ s, close roots next = .ok s := by
-  obtain ⟨xs,ran⟩ := (admits_iff_finite_solution (roots := roots) (callees := fun x => .ok (next x))).mpr
-    ⟨allowed,seeds,fun x h => ⟨_,rfl,closed x h⟩⟩
-  exact ⟨Std.HashSet.ofList xs,by rw [close,ran]; rfl⟩
+  have empty : Analysis.Reachable.Closed (fun x => .ok (next x)) {} := by
+    simp [Analysis.Reachable.Closed,Std.HashSet.mem_toList]
+  obtain ⟨t,ran⟩ := (extendFromRoots_iff empty).mpr (admits_iff_finite_solution.mpr
+    ⟨allowed,seeds,fun x h => ⟨_,rfl,closed x h⟩⟩)
+  exact ⟨t,by rw [close,ran]; rfl⟩
+
+private theorem paths {roots : List α} (done : close roots next = .ok t) (x : α) :
+    x ∈ t ↔ Reach roots (fun a => .ok (next a)) x := by
+  let search := foldFromRoots roots id (fun a => .ok (next a)) (fun _ _ => ()) ()
+  change (search.map Collected.members).mapError _ = .ok t at done
+  cases walk : search with
+  | error _ => rw [walk] at done; contradiction
+  | ok out =>
+    rw [walk] at done
+    obtain ⟨_,order,same⟩ := foldFromRoots_order walk
+    cases done
+    rw [Std.HashSet.mem_iff_contains,same.1 x,List.contains_iff_mem]
+    exact (reachableFromRoots_exact order).2.1 x
 
 private def Contains (s : Std.HashSet α) (xs : List α) := ∀ x ∈ xs, x ∈ s
 private def Follows (s : Std.HashSet α) (next : α → List α) := ∀ x ∈ s, Contains s (next x)
 
-private theorem minimum {s : Std.HashSet α} (seeds : Contains s roots) (h : Follows s next) :
+private theorem minimum {roots : List α} {s : Std.HashSet α} (seeds : Contains s roots) (h : Follows s next) :
     ∃ t, close roots next = .ok t ∧ Contains t roots ∧ Follows t next ∧ ∀ x ∈ t, x ∈ s := by
-  obtain ⟨xs,ran⟩ := (admits_iff_finite_solution (roots := roots) (callees := fun x => .ok (next x))).mpr
-    ⟨s.toList,fun r hr => Std.HashSet.mem_toList.mpr (seeds r hr),fun x hx =>
-      ⟨_,rfl,fun y hy => Std.HashSet.mem_toList.mpr (h x (Std.HashSet.mem_toList.mp hx) y hy)⟩⟩
-  obtain ⟨_,paths,_⟩ := reachableFromRoots_exact ran
-  let t := Std.HashSet.ofList xs
-  have path : ∀ x, x ∈ t ↔ Reach roots (fun v => .ok (next v)) x := by
-    intro x
-    simpa [t,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList] using paths x
-  refine ⟨t,by rw [close,ran]; rfl,fun r hr => (path _).mpr (.root hr),
+  obtain ⟨t,done⟩ := finishes (allowed := s.toList)
+    (fun r hr => Std.HashSet.mem_toList.mpr (seeds r hr))
+    (fun x hx y hy => Std.HashSet.mem_toList.mpr (h x (Std.HashSet.mem_toList.mp hx) y hy))
+  have path := paths done
+  refine ⟨t,done,fun r hr => (path _).mpr (.root hr),
     fun x hx y hy => (path y).mpr (.step ((path _).mp hx) rfl hy),?_⟩
   intro x mem
   have reach := (path _).mp mem
@@ -45,23 +52,8 @@ private theorem minimum {s : Std.HashSet α} (seeds : Contains s roots) (h : Fol
   | root here => exact seeds _ here
   | step _ called member ih => cases Except.ok.inj called; exact h _ ih _ member
 
-private theorem covered {xs : List α} (done : close xs next = .ok ps) : Contains ps xs := by
-  unfold close at done
-  cases ran : reachableFromRoots xs (fun v => .ok (next v)) <;> rw [ran] at done
-  · contradiction
-  cases done
-  intro v hv
-  have hit := ((reachableFromRoots_exact ran).2.1 v).mpr (.root hv)
-  simpa [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList] using hit
-
-def roots (p : Checked) (n : Notes) (start : Env → List α)
-    (site : Env → Notes → CheckedProc → Nat → Instr → List α) :=
-  let get := environments p n.plan
-  p.procs.flatMap fun q =>
-    let g := get.val q.decl
-    start g ++ if !body q then [] else
-      Analysis.Indexed.flatMapArray q.code fun pc ins =>
-        if n.active q.decl.name pc then site g n q pc ins else []
+private theorem covered {xs : List α} (done : close xs next = .ok ps) : Contains ps xs :=
+  fun x mem => (paths done x).mpr (.root mem)
 
 omit [BEq α] [Hashable α] [LawfulBEq α] in
 theorem all_roots (test : α → Prop) : (∀ x ∈ roots p n start site, test x) ↔
@@ -94,19 +86,12 @@ theorem included {α : Type} {start : Env → List α} {site : Env → Notes →
   exact (every q member).2 pc ins impl (on q member pc (Array.getElem?_eq_some_iff.mp hit).1 active)
     hit x (localSub _ _ _ _ hx)
 
-def guarded (g : Env) : List Input :=
-  let slots := g.caller.args.toArray
-  (ScalarInputs.readPositions g.caller).flatMap fun i =>
-    if slots[i]?.any (·.ty.isScalar) then [(g.caller.name,i)] else []
-
 theorem guarded_iff : Contains s (guarded g) ↔
     ∀ i ∈ ScalarInputs.readPositions g.caller, ∀ a, g.caller.args[i]? = some a → a.ty.isScalar → (g.caller.name,i) ∈ s := by
   simp only [Contains,guarded,List.getElem?_toArray,List.forall_mem_flatMap]
   apply forall_congr'; intro i
   apply forall_congr'; intro _
   cases g.caller.args[i]? <;> simp
-
-private def repeatAt (_ : Env) (_ : Notes) (_ : CheckedProc) (_ : Nat) := repeated
 
 private def Needed (p : Checked) (n : Notes) (ps : Permissions) (shared : Shared) :=
   Contains ps (roots p n declaredUses needs) ∧ Contains shared (roots p n guarded repeatAt)
@@ -150,9 +135,6 @@ private theorem replace (typed : WellTyped p root n) (all : Needed p n ps shared
     have on : n.active q.decl.name pc := Option.isSome_iff_exists.mpr ⟨s,hit⟩
     exact ⟨recorded,ins,fetch,⟨includeSite pc ins inside on fetch,may.2.1,permissions pc ins inside on fetch⟩,safe,edges⟩
   simpa [inside] using impl
-
-private def children (rs : List Record) (v : Permit) :=
-  ((v.1.children rs v.2).getD []).map (v.1,·)
 
 private theorem children_iff (decl : v.1.children rs v.2 = some ts) :
     Contains ps (children rs v) ↔ ∀ t ∈ ts, (v.1,t) ∈ ps := by
@@ -211,18 +193,6 @@ theorem forwarding_indexed (p : Checked) :
   · exact funext p.proceduresByName_eq
   · apply Thunk.ext
     exact Subtype.ext (p.methods.index _).property
-
-private def edges (active : Nat → Bool) (pc : Nat) : Instr → List (Nat × Input)
-  | .step (.call name _ args _) .. => if active pc then args.mapIdx fun j i => (i,(name,j)) else []
-  | _ => []
-
-/-- Group each worker's active forwarding edges by the actual slot. -/
-private def callIndex (p : Checked) (active : String → Nat → Bool) :=
-  p.indexByName fun q => deferredIndex fun _ =>
-    Analysis.groupRows (Analysis.Indexed.flatMapArray q.code (edges (active q.decl.name))) id
-
-private def forwarded (calls : Std.HashMap String (Thunk (Std.HashMap Nat (List Input)))) (key : Input) :=
-  (calls[key.1]?.bind fun sites => sites.get[key.2]?).getD []
 
 private theorem forwarded_eq (p : Checked) (active key) :
     forwarded (callIndex p active) key = (p.findProc? key.1).toList.flatMap fun q =>
@@ -284,11 +254,6 @@ theorem shares_iff : shares p active xs ↔ Shares p active xs := by
   simp [done,Except.toOption,kept]
 
 instance : Decidable (Shares p active xs) := decidable_of_iff _ shares_iff
-
-def collect (p : Checked) (n : Notes) : Except Failure Notes := do
-  let permissions ← close (roots p n declaredUses needs) (children p.records)
-  let shared ← close (roots p n guarded repeatAt) (forwarded (callIndex p n.active))
-  return {n with permissions,shared}
 
 private def actuals : Instr → List Input
   | .step (.call n _ args _) .. => args.zipIdx.map fun a => (n,a.2)
