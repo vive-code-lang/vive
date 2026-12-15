@@ -9,6 +9,7 @@ includes `vive edit`, `vive context` and `vive package inspect`.
 | Find a shorter spelling for one body line | [`vive inspect --shorten`](../core/design/checked-declarations.md#inspect-a-call) | The selected function keeps the same checked frame and instructions |
 | Try shorter spellings throughout a package | [`vive package inspect --edits`](#try-shorter-spellings-in-a-package) | The combined edits preserve the checked declarations and instructions |
 | Change a signature and its callers, move a definition, or edit a package | [`./dev edit`](#edit-several-definitions-together) | Admission of the current and proposed programs through Core, plus any Reference checks in the plan |
+| Review two package trees before publishing an edit | [Package review](#compare-two-package-trees) | Changed public worker contracts, selected providers and possible callers in either checked graph |
 | Replace one body, including a repair to parseable Surface source | [`./vive edit`](#strict-single-file-body-edits) | Surface validation of the new module graph before replacing the entry file |
 | Edit a client of a Core provider | [`./vive edit --core-library`](#explicit-provider-bound-command) | Surface validation against fresh provider declarations, with both sets of sources included in the revision |
 | Read signatures, callers or callee bodies before planning an edit | [Signature and context queries](#selected-function-context) | A read-only view of the selected source |
@@ -193,6 +194,42 @@ Changing a comparison from `n == 1` to `n == 128` can exclude an `i8` caller.
 The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 2 with a diagnostic on stderr. For `E_STALE`, inspect the changed revision fields and reconstruct the affected rows. For `E_ADMISSION`, look at `phase` to locate the diagnostic in the current or proposed source. For `E_REFERENCE`, compare `actual` with `expect`. Editor I/O and process failures exit 3. See [interruption and recovery](#concurrent-work-and-interruption) if a write was in progress.
 
 [Plan implementation](tools/batch_edit.py) · [Compiler session](../core/Vive/Editor/Edits/Session.lean) · [Proof reports](../core/Vive/Editor/Edits.lean) · [Batch integration cases](../core/tests/integration/tooling/edits.py)
+
+## Compare two package trees
+
+From a checkout with `packageCore` built, give the previous and proposed
+package directories to `python3 -m surface.tools.package_review OLD NEW`.
+Use the same package name and version. Repeat `--feature NAME` for the
+features to enable in both trees. The reader uses a temporary cache and
+does not publish edits. Both trees must pass admission, including any
+pinned contracts. Use copies rather than editing a deployed tree.
+
+Read `changed_contracts` first. The keys under each public name are changed
+fields from `vive package contract`, including separate `frame.success` and
+`frame.refusal` slots when those change. Lists preserve order. A missing
+field differs from an empty list. `--check-contracts` returns 1 for any such
+difference, including an addition. Unreadable, rejected or stale inputs
+return 2 instead. Without the flag, a successful comparison returns 0.
+
+`changed_effects` compares the compiler's public worker summaries.
+For example, a change from 0 to 1 in `during.writes` adds the first input
+to the possible write set. These are masks, not counts. `during` includes
+paths that never return. A null refusal summary is different from a
+reachable refusal with no writes. Allocation and external calls are
+possibilities, not measured costs. A missing worker summary cannot certify
+absence of effects. The contract flag does not gate optimizer summaries.
+
+Check `changed_providers` even if the public contract stayed fixed.
+`changed_workers` compares origins, checked bodies and call edges, including
+private helpers. `affected_callers` walks the previous and proposed graphs,
+including dispatch alternatives. Names use the declaring file and source
+name; a move can appear on both sides. This is a review list, not an exact
+native rebuild plan. Run the review with each consuming package as root.
+
+An empty diff is not a proof of equivalence. This compares public procedure
+facts, not every type, external implementation, allocation count or ABI
+setting. Use the batch editor for proof coverage and Reference checks,
+then test both warm and clean native builds against independent expectations.
 
 ## Strict single-file body edits
 
