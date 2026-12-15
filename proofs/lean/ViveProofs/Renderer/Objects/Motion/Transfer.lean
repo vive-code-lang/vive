@@ -77,6 +77,11 @@ theorem common (same : p.plan = ordinary) :
     have skip : (p.plan.need f.label).covers (p.plan.need site.refusal) := by simp [Vive.C.Scalar.Motion.Need.covers,same,ordinary]
     have eq : p.plan.call site = site := by cases site; simp [Plan.call,same,ordinary]
     simpa only [perform,eq] using invoked (handled := handles) p all stack ok skip keep
+  | product move label =>
+    simp only [perform]
+    cases Vive.C.Objects.Group.product move f.slots with
+    | none => exact .undefined
+    | some s => exact advanced (st := .running ⟨label,s,f.heap⟩) p stack same
   | local_ b =>
     have ss : hk.map Vive.C.Objects.Group.Saved.slots = ck.map Vive.C.Objects.Group.Saved.slots := stack.slots
     simp only [perform,Active.code,id_eq,p.vars,ss]

@@ -170,6 +170,10 @@ if __name__ == '__main__':
     prove(SOURCE, 'mirror_cut', 'sourceOwnership', 'renderedObjects')
     prove(SOURCE, 'mark_payload', 'isolation', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'mark_readings', 'renderedWorker', 'renderedExport')
+    prove(SOURCE, 'replace_reading', 'renderedWorker', 'renderedExport')
+    for name in ('bits_le_append', 'bits_le_finish'):
+        prove(CORE / 'std/bit_packer.vive', name, 'renderedWorker')
+    prove(CORE / 'std/word_byte_window.vive', 'word_byte_window_get', 'renderedWorker')
     conditions = CORE.parent / 'surface/tests/control-flow/direct-conditions/typed.vive'
     prove(conditions, 'partial', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'copy_entry', 'renderedObjects', 'renderedDestruction')

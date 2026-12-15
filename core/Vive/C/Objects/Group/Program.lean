@@ -55,6 +55,17 @@ def update (w : W) (ks : List (Saved W)) : Status → Next W
   | .fault slots m => unwind slots m ks
   | .returned ok slots m => leave ok slots m ks
 
+/-- Read a range of named members or write a complete struct. The
+    values follow declaration order without assigned byte offsets. -/
+def product (op : Mapped.Body.ProductMove) (s : Slots) : Option Slots :=
+  if op.pack then do
+    let fields ← op.fields.mapM fun i => s[i]?.join
+    return s.set! op.object (some (.array fields))
+  else do
+    let .array fields ← s[op.object]?.join | none
+    guard (op.first + op.fields.length ≤ fields.length)
+    return (op.fields.zip (fields.drop op.first)).foldl (fun acc (i,v) => acc.set! i (some v)) s
+
 /-- Execute one C block, including an actual worker call or return.
     A suspended function saves its local cells. Byte storage is
     passed directly through the entire current stack. -/
@@ -64,6 +75,9 @@ def perform (code : W → Code) (resolve : String → Option W) (base : Bases)
   | some .fault => unwind f.slots f.heap ks
   | some (.call site handles) => (invoke code resolve w f.slots f.heap ks site handles).getD .undefined
   | some (.local_ b) => ((b.eval (code w).worker.vars f.slots (ks.map Saved.slots) base f.heap).map (Next.go w · ks)).getD .undefined
+  | some (.product move label) => match product move f.slots with
+    | none => .undefined
+    | some slots => .go w ⟨label,slots,f.heap⟩ ks
   | some (.atom b) => update w ks ((b.eval (code w).worker.vars f.slots f.heap base).getD .undefined)
 
 def step (resolve : Resolver) (base : Bases) (w : Code) (f : Frame) (ks : List Saved) :=

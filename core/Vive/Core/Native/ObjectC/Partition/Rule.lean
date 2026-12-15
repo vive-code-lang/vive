@@ -26,7 +26,20 @@ abbrev element (ctx : Scope) (phase : Option Layout) (slot : Nat) (x : C.Objects
   (slot = x.slot ∧ x.offset = 0 ∧ Locals.Parent ctx x (.array count t)) ∨
   ∃ row ∈ phase.toList, x.slot = row.owner ∧ x.indirect = false ∧ ((.array count t,x.offset),slot) ∈ (parts row.shape).zip row.slots
 
+/-- These fields have their own C cells. A whole member transfer
+    preserves pinned slots and does not open an inline partition. -/
+abbrev words (ctx : Scope) (p : Plan) (pc y : Nat) (pins : List Nat) (move : C.Mapped.Body.ProductMove) :=
+  ctx.kind move.object = .words move.fields.length ∧ (∀ i ∈ move.fields, ctx.kind i = .number Machine.wide) ∧
+    (∀ i ∈ move.writes, i ∉ pins) ∧ phase p pc = none ∧ phase p y = none
+
 inductive Rule (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) : Core.Op → Nat → Statement → Prop where
+  | project (root : ctx.kind i = .words n) (bound : j < n) (dst : ctx.kind d = .number Machine.wide)
+      (free : Locals.free pins (some d)) (next : retains ctx p pc (.step (.scalar d (.project i ⟨false,[j]⟩)) y y)) :
+      Rule ctx p pc pins (.scalar d (.project i ⟨false,[j]⟩)) y (.product ⟨false,i,[d],j⟩ (C.label y))
+  | store (ok : words ctx p pc y pins ⟨true,i,ids,0⟩) :
+      Rule ctx p pc pins (.pack i ids) y (.product ⟨true,i,ids,0⟩ (C.label y))
+  | load (ok : words ctx p pc y pins ⟨false,i,ids,0⟩) :
+      Rule ctx p pc pins (.unpack i ids) y (.product ⟨false,i,ids,0⟩ (C.label y))
   | unpack (row : Layout) (decl : valid ctx row) (free : phase p pc = none) (opened : phase p y = some row) :
       Rule ctx p pc pins (.unpack row.owner row.slots) y (.atom (.jump (C.label y)))
   | pack (row : Layout) (decl : valid ctx row) (open_ : phase p pc = some row) (closed : phase p y = none) :
@@ -42,6 +55,22 @@ inductive Rule (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) : Core.Op �
 
 private def aggregate (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) (y : Nat) :
     (op : Core.Op) → (stmt : Statement) → Option (PLift (Rule ctx p pc pins op y stmt))
+  | .scalar d (.project i ⟨false,[j]⟩),.product move next =>
+    match root : ctx.kind i with
+    | .words n =>
+      if h : move = ⟨false,i,[d],j⟩ ∧ next = C.label y ∧ j < n ∧ ctx.kind d = .number Machine.wide ∧
+          Locals.free pins (some d) ∧ retains ctx p pc (.step (.scalar d (.project i ⟨false,[j]⟩)) y y) then
+        some ⟨by obtain ⟨rfl,rfl,hit,dst,free,keep⟩ := h; exact .project root hit dst free keep⟩
+      else none
+    | _ => none
+  | .pack i ids,.product move next =>
+    if h : move = ⟨true,i,ids,0⟩ ∧ next = C.label y ∧ words ctx p pc y pins move then
+      some ⟨by obtain ⟨rfl,rfl,ok⟩ := h; exact .store ok⟩
+    else none
+  | .unpack i ids,.product move next =>
+    if h : move = ⟨false,i,ids,0⟩ ∧ next = C.label y ∧ words ctx p pc y pins move then
+      some ⟨by obtain ⟨rfl,rfl,ok⟩ := h; exact .load ok⟩
+    else none
   | .unpack i fields,.atom (.jump label) =>
     (phase p y).pbind fun row hit =>
       if ok : valid ctx row ∧ phase p pc = none ∧ row.owner = i ∧ row.slots = fields ∧ C.label y = label then

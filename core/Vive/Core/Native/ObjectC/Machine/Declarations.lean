@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Physical
 import Vive.Core.Native.ObjectC.Machine.Scope
+import Vive.C.Mapped.Worker.Typedefs
 import Vive.Certification
 import Vive.Certification.Traversal
 
@@ -47,15 +48,18 @@ def layout (q : CheckedProc) (c : Code) :=
 
 instance : Decidable (layout q c) := by unfold layout; infer_instance
 
-def RealType (w : Code) (name : String) : Kind → Prop
+open C.Mapped.Body (Products)
+
+def RealType (w : Code) (name : String) (k : Kind) (defs : Products := {}) : Prop := match k with
   | .number k => C.Objects.Storage.named name = some (representedAs k name)
   | .view _ => name = "vv_bytes" ∨ name = "vv_mutbytes"
   | .slice _ | .external .. | .section .. | .incoming _ false => name = "vv_slice"
   | .object s => ABI.Physical w.registry name s
   | .reference s | .element s | .incoming s true => ∃ ty, w.references.lookup name = some ty ∧ ABI.Physical w.registry ty s
+  | .words n => defs.entries.lookup name = some (.fields (List.replicate n "uint64_t"))
   | .other => False
 
-def readType (w : Code) (name : String) : (k : Kind) → Option (PLift (RealType w name k))
+def readType (w : Code) (name : String) (defs : Thunk Products) : (k : Kind) → Option (PLift (RealType w name k defs.get))
   | .number k => if h : C.Objects.Storage.named name = some (representedAs k name) then some ⟨h⟩ else none
   | .view _ => if h : name = "vv_bytes" ∨ name = "vv_mutbytes" then some ⟨h⟩ else none
   | .slice _ | .external .. | .section .. | .incoming _ false => if h : name = "vv_slice" then some ⟨h⟩ else none
@@ -65,16 +69,18 @@ def readType (w : Code) (name : String) : (k : Kind) → Option (PLift (RealType
     | some ty => do
       let actual ← ABI.physical w.registry ty s
       return ⟨⟨ty,h,actual.down⟩⟩
+  | .words n => if h : defs.get.entries.lookup name = some (.fields (List.replicate n "uint64_t")) then some ⟨h⟩ else none
   | .other => none
 
 /-- At every local, the native type represents its logical shape.
     This includes the pointee type of local reference typedefs. -/
-def Declared (rs : List Record) (q : CheckedProc) (w : Code) :=
-  ∀ row ∈ q.decl.slots.zip w.worker.vars, RealType w row.2.ty (kind rs row.1.ty)
+def Declared (rs : List Record) (q : CheckedProc) (w : Code) (defs : Products := {}) :=
+  ∀ row ∈ q.decl.slots.zip w.worker.vars, RealType w row.2.ty (kind rs row.1.ty) defs
 
-def types (rs : List Record) (q : CheckedProc) (w : Code) : Certification.Result (PLift (Declared rs q w)) :=
+def types (rs : List Record) (q : CheckedProc) (w : Code) (defs : Thunk Products := Thunk.pure {}) :
+    Certification.Result (PLift (Declared rs q w defs.get)) :=
   Certification.all (fun row : Slot × C.Objects.Variable =>
-    match readType w row.2.ty (kind rs row.1.ty) with
+    match readType w row.2.ty defs (kind rs row.1.ty) with
     | some ok => .ok ok
     | none => .error ⟨q.decl.name,none,s!"different C storage at {row.2.name}"⟩) (q.decl.slots.zip w.worker.vars)
 

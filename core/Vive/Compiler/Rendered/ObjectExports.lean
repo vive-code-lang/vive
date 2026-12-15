@@ -111,15 +111,17 @@ def verify := Objects.verifyCallable readArtifact
 open C.Objects.Public (Binding Pointer Arguments)
 open Native.ObjectC.Machine (physical arguments)
 
-private def binding (dst : Pointer) : Option C.Objects.Machine.Datum → Binding
-  | some (.number bits) => .number bits
-  | some (.descriptor d) => .input ⟨d.region,d.start⟩ d.length
-  | _ => .result dst
+private def binding (dst : Pointer) (i : Nat) : Option Reference.Value → Binding
+  | some (.record xs) => (xs.mapM Reference.ObjectCodec.raw?).elim (.result dst) .words
+  | x => match x.bind (physical i) with
+    | some (.number bits) => .number bits
+    | some (.descriptor d) => .input ⟨d.region,d.start⟩ d.length
+    | _ => .result dst
 
 /-- Bind live values as C inputs, split descriptors into pointer
     and count, and attach a destination to each vacant result. -/
 def prepare (s : Reference.Slots) (dst : Nat → Pointer) : Arguments :=
-  s.mapIdx fun i x => binding (dst i) (x.bind (physical i))
+  s.mapIdx fun i x => binding (dst i) i x
 
 theorem invoke_prepared (s : Reference.Slots) (dst : Nat → Pointer) :
     C.Objects.Public.worker (prepare s dst) = arguments s := by
@@ -133,12 +135,19 @@ theorem invoke_prepared (s : Reference.Slots) (dst : Nat → Pointer) :
     | some x =>
       cases x <;> try rfl
       case byteView v => cases v with | mk r _ _ => cases r <;> rfl
+      case record xs =>
+        simp only [binding,Option.some_bind,physical]
+        cases xs.mapM Reference.ObjectCodec.raw? <;> rfl
 
 theorem result_location {i : Nat} (hit : (prepare s dst)[i]? = some (.result ptr)) : ptr = dst i := by
   rw [prepare,Array.getElem?_mapIdx] at hit
   obtain ⟨v,_,eq⟩ := Option.map_eq_some'.mp hit
   unfold binding at eq
-  split at eq <;> cases eq
-  rfl
+  split at eq
+  · unfold Option.elim at eq
+    split at eq <;> cases eq
+    rfl
+  · split at eq <;> cases eq
+    rfl
 
 end Vive.Compiler.Rendered.ObjectExports

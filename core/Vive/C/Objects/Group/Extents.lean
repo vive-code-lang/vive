@@ -32,6 +32,7 @@ theorem performed {f : Frame} {resolver : String → Option W} :
       cases h : b.eval (code w).worker.vars f.slots (ks.map Saved.slots) base f.heap with
       | none => exact trivial
       | some v => exact congrArg extents (b.heap h)
+    | product => simp only [perform]; split <;> first | trivial | rfl
     | fault => exact unwound rfl
     | call site handles =>
       change Status.keeps f.heap ((invoke code resolver w f.slots f.heap ks site handles).getD Next.undefined).visible

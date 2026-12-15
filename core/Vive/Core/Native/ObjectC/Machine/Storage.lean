@@ -61,6 +61,17 @@ inductive External : Value → Datum → Prop where
 
 theorem External.discard (h : External v x) : release v m = m := by cases h <;> simp [release]
 
+/-- The ordered scalar values of an ordinary C struct. -/
+inductive WordFields : List Value → List Datum → Prop where
+  | nil : WordFields [] []
+  | cons (value : Carrier v b) (tail : WordFields vs ds) : WordFields (v :: vs) (.number b :: ds)
+
+theorem WordFields.discard (h : WordFields vs ds) : release (.record vs) m = m := by
+  rw [release]
+  induction h with
+  | nil => rfl
+  | cons v _ ih => cases v <;> simp [ih, release]
+
 /-- Values represented in an actual C declaration. The physical
     integer is normalized to its declared signed or unsigned type.
     Descriptor strides are measured in bytes. -/
@@ -89,6 +100,8 @@ inductive Holds (as : Requirements) (base : Bases) (m : Memory) : Kind → Value
       Holds as base m (.object t) v (.inline data)
   | empty {xs : Subarray Value} (nil : xs.size = 0) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) .emptySlice
   | slice (image : Segment t p xs) (nonempty : p.length ≠ 0) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) (.loan p)
+  | words (members : WordFields xs items) (len : items.length = n) :
+      Holds as base m (.words n) (.record xs) (.array items)
   | loan {t : ObjectShape} {l : C.Objects.Machine.Loan} (extent : l.off+t.layout.size ≤ l.captured.size) (form : Packed l.captured t l.off v) :
       Holds as base m (.reference t) (.reference v) (.loan l)
 
@@ -118,6 +131,7 @@ theorem preserved (h : Store n count ctx bases m s c)
   generalize ctx.kind i = k at stored ⊢
   cases stored with
   | number v w => exact .number v w
+  | words items len => exact .words items len
   | view d => exact .view (live d)
   | external d origin start length fields =>
     apply Holds.external (live d) origin start length
@@ -206,6 +220,7 @@ theorem release (h : Store n count ctx bases m s c) (bound : i < n) (present : l
   | external | element | «section» | sectionEmpty | view | loan | slice | empty => simp [Reference.release]
   | incoming e => exact e.discard
   | packed _ w => exact w.discard
+  | words members _ => exact members.discard
   | number val _ => cases val <;> simp [Reference.release]
 
 end Store

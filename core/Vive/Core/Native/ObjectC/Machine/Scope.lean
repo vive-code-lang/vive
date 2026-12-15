@@ -27,6 +27,7 @@ inductive Kind where
   | element (shape : ObjectShape)
   | reference (shape : ObjectShape)
   | incoming (shape : ObjectShape) (pointer : Bool)
+  | words (count : Nat)
   | other
   deriving DecidableEq, Repr
 
@@ -35,7 +36,13 @@ def kind (rs : List Record) (t : Ty) := match t with
   | .view _ ty => match ObjectShape.ofType rs ty with
     | .ok shape => .view shape.layout.size
     | _ => .other
-  | .array .. | .named .. => ((ObjectShape.ofType rs t).toOption.map Kind.object).getD .other
+  | .array .. => ((ObjectShape.ofType rs t).toOption.map Kind.object).getD .other
+  | .named .. => match ObjectShape.ofType rs t with
+    | .ok shape => .object shape
+    | .error _ =>
+      match Reference.FrameOccupancy.Composition.layout rs t with
+      | .product (.word :: fields) => if fields.all (· == Ty.word) then .words (fields.length+1) else .other
+      | _ => .other
   | .slice elem => ((ObjectShape.ofType rs elem).toOption.map Kind.slice).getD .other
   | .ref elem => ((ObjectShape.ofType rs elem).toOption.map Kind.reference).getD .other
   | _ => ((stage (.scalar t)).map Kind.number).getD .other
@@ -119,6 +126,7 @@ theorem Scope.named {s : Scope} (h : s.kind i = k) (proper : k ≠ .other := by 
   visible (fun eq => proper (h.symm.trans eq))
 
 def Kind.passes (i : Nat) : Kind → Bool
+  | .words _ => true
   | .external origin _ => i == origin
   | k => k.flat
 

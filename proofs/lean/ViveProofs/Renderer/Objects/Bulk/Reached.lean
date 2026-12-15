@@ -29,6 +29,9 @@ private theorem walkSingle {w : C.Objects.Machine.Code} (a : ∀ l, C.Objects.Bu
       | some b =>
         cases b with
         | call | fault => contradiction
+        | product move _ =>
+          simp only [C.Objects.Group.perform]
+          cases C.Objects.Group.product move f.slots <;> rfl
         | atom op =>
           simp only [C.Objects.Group.perform,id_eq]
           cases (op.eval w.worker.vars f.slots f.heap base).getD .undefined <;> rfl

@@ -26,6 +26,9 @@ private theorem ordinary (site : Site p.label p.gate.header a b) (plain : Plain 
     | some stmt =>
       cases stmt with
       | fault | call => contradiction
+      | product move _ =>
+        simp only [perform,Group.perform]
+        cases Group.product move f.slots <;> exact .same
       | atom b =>
         simp only [perform,Group.perform,id_eq,p.vars]
         cases (b.eval c.worker.vars f.slots f.heap base).getD .undefined <;> exact .same

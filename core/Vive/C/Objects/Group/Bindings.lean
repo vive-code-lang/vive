@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Mapped.Worker.Products
 import Vive.C.Objects.Machine.Extents
 import Vive.C.Objects.Group.Exits
 import Vive.C.Objects.Locals.Execution
@@ -13,6 +14,7 @@ inductive Statement where
   | atom (block : Machine.Block)
   | local_ (block : Locals.Block)
   | call (site : Invocation) (handles : Bool := false)
+  | product (move : Mapped.Body.ProductMove) (next : String)
   | fault
   deriving DecidableEq, Repr
 
@@ -24,8 +26,18 @@ def Exits (c : Code) (pc : String) : Statement → Prop
   | .call site true => ∃ raw dst, c.worker.fetch pc = some raw ∧ signedCall c raw = some (site,dst) ∧ Ending c dst
   | _ => True
 
+private def members (c : Code) (b : Machine.Block) : Option (Mapped.Body.ProductMove × String) := do
+  let f ← match b with
+    | .fragment f => some f
+    | .assign p@(.field ..) x next | .assign p x@(.load (.outer (.field ..))) next =>
+      some ⟨[],[.assign (.outer p) x],next⟩
+    | _ => none
+  return (← Mapped.Body.transferWith (index c.worker.vars) f,f.next)
+
 private def decoded (c : Code) (b : Machine.Block) : Statement :=
-  (Locals.Parser.integer? c b).elim (.atom b) .local_
+  if let some op := Locals.Parser.integer? c b then .local_ op
+  else if let some (move,next) := members c b then .product move next
+  else .atom b
 
 @[simp] private theorem decoded_jump : decoded c (.jump l) = .atom (.jump l) := rfl
 
@@ -38,7 +50,7 @@ private def inspect (c : Code) (pc : String) : Option {s // Exits c pc s} := do
     | some (.jump next) =>
       if starts : aborts c next then return ⟨.fault,next,.inr hit,abort_path starts⟩
       return ⟨.atom (.jump next),trivial⟩
-    | some b => return ⟨decoded c b,by unfold decoded; cases Locals.Parser.integer? c b <;> trivial⟩
+    | some b => return ⟨decoded c b,by unfold decoded; split <;> first | trivial | (split <;> trivial)⟩
     | none =>
       if end_ : negative c raw then return ⟨.fault,pc,.inl rfl,raw,read,negative_path end_⟩
       match parsed : guarded c raw with

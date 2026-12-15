@@ -8,14 +8,20 @@ open C.Objects.Machine (Datum Bases)
 /-- Argument representation in C parameter order, including vacant outputs. A borrowed
     slice starts at offset zero in the region reserved for its parameter. -/
 def physical (i : Nat) : Value → Option Datum
-  | .word bits => some (.number bits)
-  | .octet b => some (.number b.toUInt64)
-  | .fp _ b => some (.number b.toNat.toUInt64)
+  | .record xs => (xs.mapM ObjectCodec.raw?).map fun bs => .array (bs.map Datum.number)
   | .byteView v => v.region.stored?.map fun r => .descriptor ⟨r,v.start.toUInt64,v.length.toUInt64⟩
   | .slice _ start stop => some (.descriptor ⟨i,0,(stop-start).toUInt64⟩)
-  | _ => none
+  | v => (ObjectCodec.raw? v).map Datum.number
 
 def arguments (s : Slots) : Cells := s.mapIdx fun i x => x.bind (physical i)
+
+private theorem WordFields.physical (h : WordFields vs ds) :
+    ∃ bs, vs.mapM ObjectCodec.raw? = some bs ∧ bs.map Datum.number = ds := by
+  induction h with
+  | nil => exact ⟨[],rfl,rfl⟩
+  | cons v _ ih =>
+    obtain ⟨bs,raw,eq⟩ := ih
+    exact ⟨_ :: bs,by rw [List.mapM_cons,v.raw,raw]; rfl,by simp [eq]⟩
 
 theorem Holds.physical (h : Holds as base m k v x) (flat : k.passes i) : Machine.physical i v = some x := by
   cases h with
@@ -24,6 +30,9 @@ theorem Holds.physical (h : Holds as base m k v x) (flat : k.passes i) : Machine
     have same := eq_of_beq flat
     cases d
     simp [Machine.physical, ←show xs.size = xs.stop-xs.start from rfl,←len,same,←origin,←start]
+  | words fields _ =>
+    obtain ⟨_,raw,rfl⟩ := fields.physical
+    simp [Machine.physical,raw]
   | number bits _ => cases bits <;> rfl
   | @view d _ ok => cases d; simp [Machine.physical,logical,ByteRegion.stored?]
 

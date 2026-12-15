@@ -23,19 +23,21 @@ structure Member (p : Checked) (u : C.TranslationUnit) where
   worker : Code
   parsed : C.Objects.Machine.parse u key.2 = some worker
   layout : Machine.layout proc worker
-  types : Machine.Declared p.records proc worker
+  types : Machine.Declared p.records proc worker (C.Mapped.Body.products u.declarations)
   anchors : Plan
   aliases : Partition.Plan
   body : Typing.body proc
   callback : proc.decl.callback.isNone
 
-def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Index u) (key : Key) : Result (Member p u) := do
+def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Index u)
+    (defs : Thunk C.Mapped.Body.Products) (same : defs.get = C.Mapped.Body.products u.declarations)
+    (key : Key) : Result (Member p u) := do
   match found : p.findProc? key.1, parsed : table.resolve key.2 with
   | some q,some w =>
     if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
-      let decl ← (Machine.types p.records q w).mapError (·.reason)
+      let decl ← (Machine.types p.records q w defs).mapError (·.reason)
       let aliases := Partition.discover q (Machine.scope q p.records w)
-      return ⟨key,q,Native.callViews q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q aliases,aliases,ok.2.1,ok.2.2⟩
+      return ⟨key,q,Native.callViews q,found,w,by rw [← table.exact]; exact parsed,ok.1,same ▸ decl.down,← protect q aliases,aliases,ok.2.1,ok.2.2⟩
     else throw s!"{key.1}: C worker entry or local declarations differ"
   | _,_ => throw s!"missing worker {key.1} ({key.2})"
 
@@ -46,7 +48,8 @@ def Member.children (f : Member p u) :=
     return (name,site.symbol)
 
 def members (p : Checked) (u : C.TranslationUnit) (root : Key) :=
-  let get := member p u (C.Objects.Machine.Index.prepare u)
+  let defs := Thunk.mk fun _ => C.Mapped.Body.products u.declarations
+  let get := member p u (C.Objects.Machine.Index.prepare u) defs rfl
   collectFromRoots [root] get (·.map Member.children) (·.toOption.toList)
 
 /-- A descriptor can reach a typed opening in a nested call. The

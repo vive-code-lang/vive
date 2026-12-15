@@ -40,6 +40,7 @@ theorem typed (shift : Nat → Nat) (h : Machine.Holds as base m k v d) : Machin
   | external live o z len fields => exact .external live o z len fields
   | «section» live len fields => exact .section live len fields
   | sectionEmpty nil => exact .sectionEmpty nil
+  | words fields len => exact .words fields len
   | element a b c d f => exact .element a b c d f
   | loan w form => exact .loan w form
 
@@ -73,7 +74,6 @@ theorem initial : Frozen passed need ctx (Machine.arguments s) outer ps := by
   obtain ⟨_,_,h⟩ := Option.map_eq_some'.mp h
   obtain ⟨v,_,h⟩ := Option.bind_eq_some.mp h
   cases v <;> try cases h
-  obtain ⟨_,_,no⟩ := Option.map_eq_some'.mp h
-  cases no
+  all_goals obtain ⟨_,_,no⟩ := Option.map_eq_some'.mp h; cases no
 
 end Vive.Core.Native.ObjectC.Locals

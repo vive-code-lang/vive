@@ -60,7 +60,7 @@ theorem block {label : String} {w : Code} (seen : Group.lookup w label = some b)
     obtain ⟨s,ran,rfl⟩ := Option.map_eq_some'.mp go
     change b.eval _ _ [] _ _ = some s at ran
     simp [Group.perform,ran,Group.Next.visible]
-  | call | fault => contradiction
+  | call | product | fault => contradiction
 
 def run (u : TranslationUnit) (name : String) (base : Bases) (fuel : Nat) (s : Slots) (heap : Memory) : Status :=
   match Machine.parse u name with

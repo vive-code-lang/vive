@@ -25,6 +25,9 @@ theorem step_noFault (p : Pair h c) : coldStep c base f ≠ .fault s m := by
   | some stmt =>
     cases stmt with
     | call | fault => simp [Plain,hit] at valid
+    | product move _ =>
+      simp only [coldStep,Group.step,hit,Group.perform]
+      cases Group.product move f.slots <;> simp [Group.Next.visible]
     | local_ b =>
       rw [local_step hit]
       cases b.eval c.worker.vars f.slots [] base f.heap <;> simp

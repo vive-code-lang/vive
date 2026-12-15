@@ -65,8 +65,14 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
       ["ViveProofs.Renderer.Objects.Arrays.linkedDescriptor","Vive.Core.Native.ObjectC.Arrays.incomingWindow"])
     else []
   let sliceClaim := if slices then ["When the active header passes Vive.C.Objects.Arrays.Helper.checked, its vv_slice_open constructs the exact element interval. Empty slices have a null pointer. Each other slice still addresses the original allocation and represents every selected element, including through nested calls"] else []
+  let ordered := !l.graph.records.isEmpty && c.link.image.all.any fun f =>
+    f.proc.decl.slots.any fun s => match s.ty with
+      | .named name _ => (l.graph.records.find? (·.name == name)).any (!·.reprC)
+      | _ => false
   let body := proved (methods ++ sliceProofs) (extra ++ sliceClaim ++ prefixes ++
-    ["Each reached C worker parses from its named definition in the emitted translation unit. The declaration table determines the object layouts",
+    ["Each reached C worker parses from its named definition in the emitted translation unit. " ++
+       (if ordered then "Ordinary structs match the declared sequence of uint64_t members. Member transfers use field names and assume no struct byte offsets"
+        else "The declaration table determines the object layouts"),
      "The original selected source and the emitted worker have identical return statuses, public tuples and final allocation contents in both directions, including earlier writes on a path that refuses"])
     (mode.assumptions c.link.image.scope.alignments.borrowed ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
      "Region lengths fit size_t, addresses do not wrap, and region bases support the alignments of typed window openings in the worker",

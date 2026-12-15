@@ -656,6 +656,16 @@ that every remaining Core declaration is a word. The
 places all parameters, named words and live non-word values before
 the counters.
 
+The [little-endian bit packer](../std/bit_packer.vive) edits a byte span
+and keeps its position and pending bits in a resource. Run
+`./vive coverage core/std/bit_packer.vive bits_le_finish` to see the
+worker proof. For a struct of words without a `repr C` layout, the
+reader checks the emitted typedef, each named member and the order of
+assignments. It follows complete transfers and individual reads without
+assuming byte offsets. The proof covers the destination bytes and the
+writer returned on refusal. In-place member edits and public wrappers
+that pass a resource require separate evidence.
+
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`
 follows the full byte view and the cut in sample units. When the bytes

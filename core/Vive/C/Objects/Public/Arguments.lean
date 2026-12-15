@@ -18,6 +18,7 @@ inductive Binding where
   | number (bits : UInt64)
   | input (location : Pointer) (count : UInt64)
   | result (location : Pointer)
+  | words (fields : List UInt64)
   deriving Repr, Inhabited
 
 abbrev Arguments := Array Binding
@@ -26,15 +27,16 @@ def Binding.value : Binding → Option Datum
   | .number n => some (.number n)
   | .input p count => some (.descriptor ⟨p.region,p.offset,count⟩)
   | .result _ => none
+  | .words fields => some (.array (fields.map Datum.number))
 
 def Binding.pointer : Binding → Pointer
   | .input p _ | .result p => p
-  | .number _ => default
+  | .number _ | .words _ => default
 
 def Binding.count : Binding → UInt64
   | .input _ n => n
   | .result _ => 1
-  | .number _ => 0
+  | .number _ | .words _ => 0
 
 def worker (args : Arguments) := args.map Binding.value
 

@@ -13,22 +13,24 @@ structure Member where
   label : String
   variable_ : Nat
 
-def member (vs : Vars) : Scalar.Action → Option Member
+private def member (slot : Scalar.Place → Option Nat) : Scalar.Action → Option Member
   | .assign (.outer (.field p label)) (.load (.outer q)) => do
-    return ⟨true,← vs.id? p,label,← vs.id? q⟩
+    return ⟨true,← slot p,label,← slot q⟩
   | .assign (.outer q) (.load (.outer (.field p label))) => do
-    return ⟨false,← vs.id? p,label,← vs.id? q⟩
+    return ⟨false,← slot p,label,← slot q⟩
   | _ => none
 
 /-- Parse every member assignment, retaining the source or destination
 of each write in C statement order. -/
-def transfer (vs : Vars) (f : Scalar.Fragment) : Option ProductMove := do
+@[inline] def transferWith (slot : Scalar.Place → Option Nat) (f : Scalar.Fragment) : Option ProductMove := do
   guard f.declarations.isEmpty
-  let ops ← f.body.mapM (member vs)
+  let ops ← f.body.mapM (member slot)
   let op :: more := ops | none
   let first ← memberIndex? op.label
   guard ((more.zipIdx (first+1)).all (fun (p,i) => p.pack == op.pack && p.object == op.object && p.label == memberName i))
   return ⟨op.pack,op.object,ops.map Member.variable_,first⟩
+
+def transfer (vs : Vars) := transferWith vs.id?
 
 /-- A discriminant write or test and all payload transfers must
 refer to the same struct. Member ordinals retain their physical order. -/
