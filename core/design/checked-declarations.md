@@ -2937,7 +2937,10 @@ cleanup and the signed return as one instruction. The
 [reader](../Vive/Core/Native/MappedC/Bodies/Faults.lean) checks every
 caller continuation. Each unwound frame has forgettable slots, and
 each C cleanup call addresses a product of the declared pointee type
-whose destructor has an empty body in the same unit. The heap
+whose destructor has an empty body in the same unit. A parent
+struct, variant or array can have an empty destructor if all of its
+children do. The [emitter](../Vive/Core/CLayout.lean) skips calls to
+earlier empty helpers and keeps the order of the remaining calls. The heap
 remains unchanged. A fault has no live results.
 
 When the same scalar is passed twice to an aggregate worker, the C

@@ -121,11 +121,12 @@ def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape
 private def dropSignature (l : Layout) (t : Ty) (param := "p") : String :=
   "static inline void " ++ l.dropName t ++ "(" ++ l.ctype t ++ " *" ++ param ++ ")"
 
-private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (t : Ty) : Result String := do
+private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (inert : Std.HashSet Ty) (t : Ty) : Result (String × Bool) := do
   if let some plan := ps.find? (·.ty == t) then
-    return dropSignature l t ++ " { " ++ RecursiveDrop.walkName l ++ "(" ++ toString plan.id ++ ", p); }"
+    return (dropSignature l t ++ " { " ++ RecursiveDrop.walkName l ++ "(" ++ toString plan.id ++ ", p); }",false)
   let record? : Option Record := match t with | .named n _ => p.findRecord? n | _ => none
   let param := (record?.bind (·.disposer)).elim "p" (foreignLocalPrefix ∘ StorageProvider.symbol)
+  let child := fun ty place => if !inert.isEmpty && inert.contains ty then "" else l.dropAt ty place
   let body ← match t with
     | .named n args => do
       let some r := record? | throw s!"unknown type '{n}'"
@@ -138,17 +139,17 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
       else if r.reprC then pure []
       else if !r.cases.isEmpty then
         let arms := (r.casesAt args).zipIdx.filterMap fun ((_,fields),tag) =>
-          let ds := fields.reverse.map fun (f,i) => l.drop f.ty ("p->" ++ l.field t i)
+          let ds := fields.reverse.map fun (f,i) => child f.ty (fun _ => "p->" ++ l.field t i)
           let body := String.intercalate " " (ds.filter (!·.isEmpty))
           if body.isEmpty then none else some (s!"case {tag}: {body} break;")
         pure (if arms.isEmpty then [] else ["switch (" ++ l.tag t "(*p)" ++ ") { " ++ String.intercalate " " arms ++ " }"])
       else
         pure <| (r.fieldsAt args).zipIdx.reverse.filterMap fun (f,i) =>
-          let d := l.drop f.ty ("p->" ++ l.field t i)
+          let d := child f.ty (fun _ => "p->" ++ l.field t i)
           if d.isEmpty then none else some d
     | .array n e | .arrayPrefix n e =>
       let count := if t matches .arrayPrefix .. then "p->len" else toString n
-      let d := l.drop e (if t matches .arrayPrefix .. then "p->f0.data[i]" else "p->data[i]")
+      let d := child e (fun _ => if t matches .arrayPrefix .. then "p->f0.data[i]" else "p->data[i]")
       pure (if d.isEmpty then [] else [s!"for (size_t i = {count}; i-- > 0;) " ++ "{ " ++ d ++ " }"])
     | .cell e => pure [l.drop e (l.typedCell e "(*p)" "0"), l.cellFree e "p->data"]
     | .buf e =>
@@ -165,7 +166,7 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
       pure <| (if d.isEmpty then [] else ["if (p->len) { for (size_t i = p->cap; i-- > 0;) if (" ++ live ++ ") { " ++ d ++ " } }"]) ++
         [l.storeFree e true "p"]
     | _ => throw "unexpected native drop type"
-  return dropSignature l t param ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
+  return (dropSignature l t param ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}",body.isEmpty)
 
 /-- Recursive destruction borrows the descriptor's counters for its walk.
     It restores the original allocation pointer, which is all release needs. -/
@@ -295,7 +296,12 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
   let prototypes := if l.recursiveDrops then dropTypes.map (fun t => dropSignature l t ++ ";") else []
   let plans ← RecursiveDrop.plans p l dropTypes
   let walk := RecursiveDrop.emit l plans
-  let drops ← dropTypes.mapM (emitDrop p l plans)
+  let mut inert := {}
+  let mut drops := []
+  for ty in dropTypes do
+    let (decl,idle) ← emitDrop p l plans inert ty
+    if idle && !dropTypes.tail.isEmpty then inert := inert.insert ty
+    drops := decl :: drops
   let hostDeclarations := l.hosts.map fun (_, b) => "extern void " ++ b.dropSymbol ++ "(void *);"
   -- Headers can name aligned residents, but their allocation stays in C.
   let storage := l.imports?.isNone && (!l.allocators.isEmpty || l.types.any fun
@@ -309,7 +315,7 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
   let extents := if locate then Object.Declaration.extents declarations (before.foldl (fun n t => n + t.utf8ByteSize + 1) 0)
     else []
   let text := String.intercalate "\n" (before ++ declarations.map (·.text) ++
-    imports ++ providerIncludes ++ foreigns ++ allocators ++ prototypes ++ walk ++ drops)
+    imports ++ providerIncludes ++ foreigns ++ allocators ++ prototypes ++ walk ++ drops.reverse)
   return (text,extents)
 
 def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])

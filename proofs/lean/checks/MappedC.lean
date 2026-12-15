@@ -603,10 +603,11 @@ pub fn twice(val x:Small):Box => plus(x,x)?")
     if (read {u with definitions := defs}).isOk then throwError "accepted aliased or mistyped argument copies"
 
 run_cmd
-  let source ← IO.ofExcept (Vive.Compiler.fromSource "pub domain S = -9..=9
+  for mode in ["checked","trap"] do
+    let source ← IO.ofExcept (Vive.Compiler.fromSource ("pub domain S = -9..=9
 pub record Pair left right:S derive copy forget
 pub record State pair:Pair ready:bool derive copy forget
-arithmetic checked
+arithmetic " ++ mode ++ "
 fn mutate(val value:Pair, val amount:S):Pair
   value.left = value.left + amount
   return value
@@ -614,16 +615,16 @@ pub fn change(val value:State, val amount:S):State
   saved := value
   value.pair = mutate(value.pair, amount)?
   value.pair = Pair(value.pair.left, saved.pair.right)
-  return value")
-  let (g,_) ← IO.ofExcept (source.prepareRoots "change")
-  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare g "change" "" false)
-  let req : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
-  let product ← IO.ofExcept (req.emit source "change")
-  let inspect := Vive.Compiler.Rendered.Aggregates.Incoming.read g l.graph "change"
-  let _ ← IO.ofExcept (inspect product)
-  for wrong in ["s4.f1","s6","(*a0).f0"] do
-    let defs := product.unit.definitions.map (·.replace "s4.f0" wrong)
-    let altered := {product.unit with definitions := defs}
-    if (inspect {product with unit := altered}).isOk then throwError "accepted an edit to another cell"
+  return value"))
+    let (g,_) ← IO.ofExcept (source.prepareRoots "change")
+    let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare g "change" "" false)
+    let req : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
+    let product ← IO.ofExcept (req.emit source "change")
+    let inspect := Vive.Compiler.Rendered.Aggregates.Incoming.read g l.graph "change"
+    let _ ← IO.ofExcept (inspect product)
+    for wrong in ["s4.f1","s6","(*a0).f0"] do
+      let defs := product.unit.definitions.map (·.replace "s4.f0" wrong)
+      let altered := {product.unit with definitions := defs}
+      if (inspect {product with unit := altered}).isOk then throwError "accepted an edit to another cell"
 
 end ViveChecks.Mapped

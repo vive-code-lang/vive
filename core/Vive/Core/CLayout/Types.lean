@@ -383,11 +383,14 @@ def Layout.dropName (l : Layout) (t : Ty) : String :=
 
 /-- A vacant source is never subsequently read, so moving only transfers the
     descriptor. Only a checked explicit drop calls one of these functions. -/
-def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
-  if let some host := l.hostBinding t then host.dropSymbol ++ "(&(" ++ place ++ "));" else
+@[inline] def Layout.dropAt (l : Layout) (t : Ty) (place : Unit → String) : String :=
+  if let some host := l.hostBinding t then host.dropSymbol ++ "(&(" ++ place () ++ "));" else
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .ref _ | .slice _ => ""
-  | .owner => "vv_owner_drop(&(" ++ place ++ "));"
-  | _ => l.dropName t ++ "(&(" ++ place ++ "));"
+  | .owner => "vv_owner_drop(&(" ++ place () ++ "));"
+  | _ => l.dropName t ++ "(&(" ++ place () ++ "));"
+
+def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
+  l.dropAt t fun _ => place
 
 end Vive.Core.Native
