@@ -7,7 +7,7 @@ from itertools import chain, pairwise
 from pathlib import Path
 import re
 
-from . import assignments, columns, substitutions, templates
+from . import assignments, columns, forwarding, substitutions, templates
 from .edits import all_spellings, fresh
 from .fields import bind_fields, lexical_rows
 from .names import fresh_alias, private_workers, quote_place, receiver_roles, storage_parts
@@ -233,7 +233,8 @@ def _shared_worker_labels(files, owner, borrowed, replaced):
                 role = prefix.strip("{}")
                 # A literal binder may share a spelling with an unrelated
                 # default in this template or a forwarding template.
-                src.replace(at, at + len(prefix), "{" + role + "}")
+                end = at + len(prefix)
+                src.replace(at, end, lambda read, a=at, b=end: "{" + read(a, b).strip("{}") + "}", order=-1)
                 scope = home
                 for depth, site in enumerate(route):
                     if role in scope.bound:
@@ -1156,7 +1157,7 @@ def _selected_binders(src, fragment, row, labels, selected, body=()):
             continue
         # Forwarding already gives this column a separate name from
         # the worker slot supplied by the implicit argument.
-        if (head.line, name) in src.forwarded_columns:
+        if ((src.path, head.line, head.column), name) in src.forwarded_columns:
             continue
         hole = "{" + name + "}"
         # The private spelling would also hide a caller's hole read
@@ -2727,16 +2728,14 @@ def unobserved_rows(src):
 def rewrite(files, sdk=()):
     from .calls import WorkerBindings
 
+    row_names, row_inputs = forwarding.implicit_columns(files)
     fragments = defaultdict(Fragment)
     calls = defaultdict(set)
     for src in files.values():
         src.template_calls = calls
         src.required_sdk_blocks = set()
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
-        implicit = {(at, name) for at, (kind, roles) in src.trace("forwarding") if kind == "scope"
-                    for name, value in roles if value is None}
-        src.forwarded_columns = {(line, key) for at, ((line, _), (keys, term)) in src.trace("range_columns")
-                                 if term == ".." for key in keys if (at, key) in implicit}
+        src.forwarded_columns = row_names
         src.template_binders = set()
         src.namespace_labels = set()
         src.static_scopes = {}
@@ -2978,7 +2977,27 @@ def rewrite(files, sdk=()):
                     # A selected index reads a caller slot on an expanded body row.
                     fragment.observe(outer, called, words[site] | (fragment.indices & outer), forwarded[site])
 
+    # An imported worker can use a column bound in its caller. Pass its
+    # selected spelling to the worker and keep the row binder in the caller.
+    local_rows = defaultdict(set)
     for src in files.values():
+        src.column_reads = {}
+        worker_labels = defaultdict(set)
+        for at, (_, (_, value)) in src.trace("worker_label"):
+            worker_labels[at].add(value)
+        for at, (head, (keys, term)) in src.trace("range_columns"):
+            if term == "..":
+                continue
+            home = owner.get(f"{src.path}:{src.position(at)[0]}")
+            declaring = owner.get(f"{head[0]}:{head[1]}")
+            if home and home is not declaring:
+                bindings = {key for key in keys if (head, key) in row_names}
+                for key in bindings:
+                    src.column_reads[at, key] = row_inputs[key]
+                    home.share({row_inputs[key]})
+                if declaring and bindings:
+                    local_rows[declaring].update(bindings)
+                    declaring.syntax.update(worker_labels[at])
         for selector in src.column_inputs:
             token = src.tokens[selector["selector"]]
             site = f"{src.path}:{token.line}"
@@ -3076,6 +3095,13 @@ def rewrite(files, sdk=()):
                 if value in fragment.slots:
                     yield key, value
 
+    @cache
+    def selected_rows(site):
+        src, row = rows[site]
+        return {row_inputs[key]: alias
+                for first, last, keys in src.static_scopes.values() if first.line < row[0].line <= last.line
+                for key in keys if (alias := row_names.get(((src.path, first.line, first.column), key)))}
+
     # A nested call also needs any caller bindings forwarded implicitly.
     worker_formals = defaultdict(set)
     for _, home, formals in declarations.values():
@@ -3098,10 +3124,11 @@ def rewrite(files, sdk=()):
                 local = {name for name, bound in parameter_scopes.get(site, {}).items() if bound}
                 if family.observe(set(), inner.syntax - local, words[site], required):
                     pending.append(family)
-            if (outer := owner.get(site)) and outer.observe(
-                    inner.slots, inner.syntax, words[site],
-                    forwarded[site] | required | {name for _, name in places(inner, site)}):
-                pending.append(outer)
+            if outer := owner.get(site):
+                needed = required.difference(selected_rows(site)) if row_names else required
+                supplied = forwarded[site] | needed | {name for _, name in places(inner, site)}
+                if outer.observe(inner.slots, inner.syntax, words[site], supplied):
+                    pending.append(outer)
     # A selected row can call a different worker without changing its spelling.
     for src in files.values():
         for t, (_, (env, selected)) in src.observed_rows:
@@ -3110,7 +3137,18 @@ def rewrite(files, sdk=()):
                 key = selector_name(src, t.start)
                 if key and (key in dict(env) or "{" in key):
                     src.varying_selectors.add(t.start)
+    # A label default takes its scope from the fragment. Keep the caller's
+    # binding separate from the selected spelling, even in nested rows.
+    originals = {alias: key for key, alias in row_inputs.items()}
     for fragment in fragments.values():
+        for key in local_rows[fragment]:
+            if fragment.fallbacks.get(key) == (key, {}):
+                del fragment.fallbacks[key]
+        for alias in fragment.inputs & originals.keys():
+            key = originals[alias]
+            sites = {site: selected_rows(site).get(alias, alias if owner.get(site) else key)
+                     for site in fragment.callers}
+            fragment.member(alias, key, sites)
         for site in fragment.callers:
             for key, name in places(fragment, site):
                 fragment.member(key, name, {site: quote_place(name)})

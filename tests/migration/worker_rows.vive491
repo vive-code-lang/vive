@@ -31,3 +31,8 @@ family Pass W
     first: call W n ?
     return ok
   end
+
+fn read_item(item:word):word => item
+fragment RowInput dst
+  get := fn(item:word):word => read_item(..)? +% item
+  dst += get(1)?

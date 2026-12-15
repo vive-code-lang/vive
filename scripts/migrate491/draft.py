@@ -547,10 +547,8 @@ class Draft(Source):
                 if name == "row_collection" and path not in sources:
                     path, line, column = self._library_selector(filename, site[1], path, line, column)
                 if name == "range_columns":
-                    owner, payload = payload
-                    # A deferred range can share a row with a provider's private column.
-                    if self.path_for(owner) != path:
-                        continue
+                    origin, (header, terms) = payload
+                    payload = (self.path_for(origin), *header), terms
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload

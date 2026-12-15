@@ -6,6 +6,10 @@ static table Ops =
   min u8.max
   max 7
 fn min(a b:word):word => a + b
+fragment Collected dst
+  expand RowInput dst
+  static for item in [left right]
+    expand RowInput dst
 fragment Both tally
   static for pick in [min, max]
     tally += pick(7, 3)
@@ -33,4 +37,12 @@ fn main():word
   min := fn(a b:word) => a + b + 40
   expand Each total
   expand Both total
+  item := 21
+  left := 3
+  right := 5
+  picked := 0
+  expand Collected picked
+  static for item in [left]
+    expand Collected picked
+  guard picked == 112
   return total

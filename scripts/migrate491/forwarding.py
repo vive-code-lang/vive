@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 from .substitutions import rename_inputs, unpacked
-from .edits import fresh
+from .edits import all_spellings, fresh
 
 
 def _frame_gap(tokens, start, projected):
@@ -151,12 +151,30 @@ def _scalar_places(src):
                 src.replace(end, end, ",")
 
 
+def implicit_columns(files):
+    """Reserve separate row and input names when an implicit call needs the original slot."""
+    rows = set()
+    for src in files.values():
+        implicit = {(at, name) for at, (kind, roles) in src.trace("forwarding") if kind == "scope"
+                    for name, value in roles if value is None}
+        rows.update((head, key) for at, (head, (keys, term)) in src.trace("range_columns")
+                    if term == ".." for key in keys if (at, key) in implicit)
+    # Several headers can supply one worker, even across imported files.
+    used = all_spellings(files.values()) if rows else set()
+    names = {key: fresh(used, key + "_row") for key in sorted({key for _, key in rows})}
+    inputs = {key: fresh(used, "selected_" + key) for key in names}
+    return {(head, key): names[key] for head, key in rows}, inputs
+
+
 def _shadowed(src, sites, projected):
     """Give a static column its own name when a draft range read the outer slot."""
     uses = defaultdict(set)
     for at, (header, (keys, term)) in src.trace("range_columns"):
         for key in keys:
-            uses[tuple(header), key.strip("{}")].add((at, term))
+            uses[header, key.strip("{}")].add((at, term))
+    for head, key in src.forwarded_columns:
+        if head[0] == src.path:
+            uses.setdefault((head, key), set())
     if not uses:
         return
     needed = defaultdict(set)
@@ -175,24 +193,30 @@ def _shadowed(src, sites, projected):
             needed[src.tokens[i].start].update(names)
         except (KeyError, ValueError):
             src.review(at, "spell out the forwarded places in this static row")
-    used = src.spellings.copy()
+    used = src.spellings | set(src.forwarded_columns.values())
     selected = {span[0] for span, _, _ in src.inner_cells}
-    for ((line, col), key), positions in uses.items():
-        if not any(key in needed.get(at, ()) for at, term in positions if term == ".."):
+    for (head, key), positions in uses.items():
+        path, line, col = head
+        name = src.forwarded_columns.get((head, key))
+        if not name and (path != src.path or not any(
+                key in needed.get(at, ()) for at, term in positions if term == "..")):
             continue
-        # A binding starts after static, an iteration after for or expand.
-        header = [t for t in src.rows[line] if t.column > col]
-        end = next((i for i, t in enumerate(header) if t.text in ("in", ":=")), len(header))
-        binder = next((t for t in reversed(header[:end]) if t.text == key), None)
-        if not binder:
-            src.review(min(positions)[0], f"rename the column that shadows the forwarded {key} input")
-            continue
-        name = fresh(used, key + "_row")
-        src.renamed_columns[(src.path, line, col), key] = name
-        yield binder.start, binder.end, name
+        if path == src.path:
+            # A binding starts after static, an iteration after for or expand.
+            header = [t for t in src.rows[line] if t.column > col]
+            end = next((i for i, t in enumerate(header) if t.text in ("in", ":=")), len(header))
+            binder = next((t for t in reversed(header[:end]) if t.text == key), None)
+            if not binder:
+                src.review(src.offset(line, col), f"rename the column that shadows the forwarded {key} input")
+                continue
+            name = name or fresh(used, key + "_row")
+            yield binder.start, binder.end, name
+        src.renamed_columns[head, key] = name
+        column = name
         for at, term in sorted(positions):
             if term == ".." or at in selected:
                 continue
+            name = src.column_reads.get((at, key), column)
             if term == key and src.text.startswith("{" + key + "}", at):
                 at += 1
             if not src.text.startswith(term, at):
