@@ -60,26 +60,29 @@ def activeCalls (q : CheckedProc) : String → List Ty → Bool :=
     if flow.allReachable then none else some (Std.HashSet.ofList flow.calls)
   fun n ts => live.all (fun calls => calls.contains (n,ts))
 
+@[inline] private def foldCalls (q : CheckedProc) (start : α)
+    (call : α → String → List Ty → List Nat → Bool → α) :=
+  let active := activeCalls q
+  -- A provider inherits mandatory reads from its callback. The header
+  -- supplies type arguments without a whole-input forwarding map.
+  let start := q.decl.callback.elim start fun (n,ts) => call start n ts [] true
+  q.code.foldl (init := start) fun out ins => match ins with
+    | .step (.call n ts args _) .. => call out n ts args (active n ts)
+    | _ => out
+
 /-- Reverse the whole-input edges. Expand each written type argument
     once for all its forwarded owners, even when a recursive type grows. -/
 def callers (layouts : Layouts) (p : Checked) (stop : String → Bool) : Std.HashMap Formal (List Caller) :=
   p.procs.foldl (init := {}) fun index q =>
     let d := q.decl
     let slots := d.args.toArray
-    let active := activeCalls q
-    let call := fun (use_ : Bool) (index : Std.HashMap Formal (List Caller)) n (ts : List Ty) args =>
+    foldCalls q index fun index n ts args live =>
       if stop n then index else
       let vars := ts.toArray.map fun t => deferredIndex fun _ => exposed layouts d t
       let link := fun (out : Std.HashMap Formal (List Caller)) i j =>
         out.alter (n,j) fun rows => some (((d.name,i),vars) :: rows.getD [])
-      Analysis.Indexed.foldl args (if use_ then link index none none else index) fun out j arg =>
+      Analysis.Indexed.foldl args (if live then link index none none else index) fun out j arg =>
         if (slots[arg]?).any (·.ty.owns) then link out (some arg) (some j) else out
-    -- A provider inherits mandatory reads from its callback. The header
-    -- supplies type arguments without a whole-input forwarding map.
-    let index := d.callback.elim index fun (n,ts) => call true index n ts []
-    q.code.foldl (init := index) fun index ins => match ins with
-      | .step (.call n ts args _) .. => call (active n ts) index n ts args
-      | _ => index
 
 def parameterLoans (p : Checked) (stop : String → Bool := fun _ => false) : Loans := Id.run do
   unless p.arenaReads?.isSome do return {}
@@ -132,15 +135,9 @@ private def ReviewSite.requests (s : ReviewSite) (layouts : Layouts) (roles : Li
     options.flatMap fun row => next.map (combine row)) [[]]
 
 private def reviewSites (q : CheckedProc) :=
-  let d := q.decl
-  let active := activeCalls q
-  let width := d.args.length
-  let site := fun (n : String) (ts : List Ty) (args : List Nat) (live : Bool) =>
-    (n,ReviewSite.mk d args.toArray ts.toArray width live)
-  let driver := d.callback.map fun (n,ts) => site n ts [] true
-  driver.toList ++ q.code.toList.filterMap fun
-    | .step (.call n ts args _) .. => some (site n ts args (active n ts))
-    | _ => none
+  let width := q.decl.args.length
+  (foldCalls q [] fun out n ts args live =>
+    (n,ReviewSite.mk q.decl args.toArray ts.toArray width live) :: out).reverse
 
 private abbrev Scope (α : Type) := List ReadTrigger × α
 abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
