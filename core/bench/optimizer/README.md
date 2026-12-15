@@ -145,3 +145,40 @@ To measure a pass on this checkout, run the [maintained suite](../../../benchmar
 Inspect the generated C for both arms before attributing a timing change to a removed check. Keep the exact case, revisions, compiler flags, host and timing boundary with the result. The [byte-sum case](../../../benchmarks/cases/core/optimizer/opt_byte_sum/case.toml) defines the input and units.
 
 The [original comparison and commands](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/bench/optimizer/README.md#native-measurements) describe the prefix, table walk and collection lifecycles on a Xeon Platinum 8573C. The [measurement record](results/README.md) identifies which programs were remeasured at `7cc9b0e` and which reused samples from `03cc107`. The [map controls](map/README.md), [independently authored compaction](holdout/README.md) and [compiler scaling study](scaling/RESULTS.md) each have their own inputs and timing boundaries.
+
+### Compare a normalized column fold
+
+Does the compiler keep each column in registers across the copy, the floating-point
+updates and the final NaN selection? The [caller](normalized_columns.c) measures
+[`normalized_columns`](../../tests/integration/typed_lanes/maps.vive). One row
+isolates the seed and final pass. Eight rows add seven ordered updates. A slowdown
+specific to eight rows is a reason to inspect the [column schedule](../../design/loop-optimizer.md).
+Keep this comparison separate from the suite totals.
+
+On little-endian Linux, run from the newer checkout. Set `BEFORE` to the
+absolute path of the earlier checkout and `CC` to the same GCC or Clang
+executable for both builds. Each checkout needs its own built compiler.
+
+```sh
+out=$(mktemp -d)
+build_columns() (
+  cd "$1" || exit 1
+  unset VIVE_LOOP_PROFILE
+  CC="$CC" VIVE_LIBRARY_ROOT="$PWD" ./vive build-lib \
+    core/tests/integration/typed_lanes/maps.vive --entry normalized_columns \
+    --export-name vive_normalized_columns --opt 2 -o "$out/$2"
+)
+build_columns "$BEFORE" before
+build_columns "$PWD" after
+"$CC" -std=c11 -O2 -I"$out/after" core/bench/optimizer/normalized_columns.c -ldl -o "$out/compare"
+"$out/compare" "$out/before/libvive.so" "$out/after/libvive.so" > "$out/pairs.tsv"
+cat "$out/pairs.tsv"
+```
+
+The input has 1,024 or 65,536 columns of binary32 values, all 4. Before
+timing each sample the caller clears the destination, warms the entry and
+checks every output against 4 times the row count. Each sample processes
+2²⁸ input cells. The clock covers repeated calls and their success checks
+on the calling thread. The ten pairs alternate which library runs first.
+Compare paired ratios for each shape and compiler. Retain the revisions,
+host, compiler version, manifests and raw rows with the result.
