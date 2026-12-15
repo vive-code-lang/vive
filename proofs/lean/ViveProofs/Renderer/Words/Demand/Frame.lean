@@ -102,6 +102,7 @@ theorem Frame.input (frame_ : Frame e addr store slots) (link : Match e mask) (f
     (locals : List CType) : form.input ((State.enter locals store).lookup addr) rhs (operand mask x v) := by
   cases form with
   | scalar => exact frame_.carrier link known src read locals
+  | product => exact frame_.carrier link known src read locals
   | bounded => exact ⟨.u64,frame_.carrier link known src read locals⟩
   | literal _ => exact frame_.raw link known src read locals
   | truncated =>

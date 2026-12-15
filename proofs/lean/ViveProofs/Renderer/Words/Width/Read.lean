@@ -13,7 +13,7 @@ open Readback (Prefix)
 variable {e : Emitter} {pc dst yes no : Nat} {x y : Arg} {f : Bin}
 
 def Form.operand : Form → Emitter → Arg → String
-  | .scalar | .bounded => Emitter.arg
+  | .scalar | .product | .bounded => Emitter.arg
   | .literal _ | .truncated => raw
 
 private theorem plain_operand (a : Arg) (e : Emitter) :
@@ -45,6 +45,7 @@ theorem Form.read (v : Form) (prefix_ : Prefix e.helperPrefix)
     ∃ n, 1 ≤ n ∧ Phrase n (v.spelling e f x y) (v.term f left right) := by
   cases v with
   | scalar => exact ⟨_,Readback.positive f,Readback.binary a b prefix_ f⟩
+  | product => exact ⟨1,by decide,(Readback.productWord false a b).power 1⟩
   | truncated => exact ⟨_,Readback.positive f,Readback.binary (narrow a) (narrow b) prefix_ f⟩
   | bounded => exact ⟨9,by decide,(narrow a).binary (narrow b) ">>" 9 (.binary .shr)⟩
   | literal k =>

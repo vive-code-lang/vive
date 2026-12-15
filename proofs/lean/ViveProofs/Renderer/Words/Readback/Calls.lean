@@ -2,7 +2,7 @@
 import ViveProofs.Renderer.Words.Readback.Names
 import ViveProofs.Renderer.Operands.Phrase
 
-/-! Reparse calls with two word arguments, including the selected high
+/-! Reparse calls with two word arguments, including the selected
     word of a double-width product. -/
 namespace ViveProofs.Renderer.Words.Readback
 open Vive.C.Scalar (Expr Token Tokens CType)
@@ -12,7 +12,7 @@ variable {scope : Scope}
 open Grammar.Lexical (Name)
 open Operands (Primary Simple NoPostfix Standalone Closed)
 open Vive.C.Scalar.WordHelper (Kind)
-open Vive.C.Scalar.WordProduct (full high)
+open Vive.C.Scalar.WordProduct (full high low)
 
 private abbrev term (n : Nat) (scope : Scope) := Vive.C.Scalar.Parser.read (.count n) scope 1
 
@@ -36,12 +36,14 @@ private theorem helper (ok : Kind.parse? name_ = some fn) : Call name_ [] fn.cal
     a,b,List.nil_append,Option.bind_eq_bind,Option.some_bind]
   rfl
 
-private theorem product : Call "vv_word_product" [.symbol ".",.name "hi"] (fun x y => high (full x y)) := by
+private theorem product (upper : Bool) :
+    Call "vv_word_product" [.symbol ".",.name (if upper then "hi" else "lo")]
+      (fun x y => (if upper then high else low) (full x y)) := by
   refine ⟨rfl,?_⟩
   intro scope n left right tail x y a b
   rw [ordinary _ (by decide)]
   unfold readCall argumentPair
-  simp [Vive.C.Scalar.Parser.macroType?,Vive.C.Scalar.Counter.builtin?,Vive.C.Scalar.Counter.parse?,a,b,Vive.C.Scalar.WordProduct.field?]
+  cases upper <;> simp [Vive.C.Scalar.Parser.macroType?,Vive.C.Scalar.Counter.builtin?,Vive.C.Scalar.Counter.parse?,a,b,Vive.C.Scalar.WordProduct.field?]
 
 private def args (id_ : String) (xs ys : Tokens) :=
   [.name id_,.symbol "("] ++ xs ++ [.symbol ","] ++ ys ++ [.symbol ")"]
@@ -79,14 +81,18 @@ theorem call (name_ : Name id_) (ok : Kind.parse? id_ = some fn) (a : Simple lef
   obtain ⟨ys,sourceY,y_⟩ := b
   exact ⟨_,lexed name_ sourceX sourceY,by simpa using (helper ok).primary x_ y_⟩
 
-theorem mulHi (a : Simple left x scope) (b : Simple right y scope) :
-    Simple ("vv_word_product(" ++ left ++ ", " ++ right ++ ").hi") (high (full x y)) scope := by
+theorem productWord (upper : Bool) (a : Simple left x scope) (b : Simple right y scope) :
+    Simple ("vv_word_product(" ++ left ++ ", " ++ right ++ (if upper then ").hi" else ").lo"))
+      ((if upper then high else low) (full x y)) scope := by
   obtain ⟨xs,sourceX,x_⟩ := a
   obtain ⟨ys,sourceY,y_⟩ := b
-  have field : Lexer.Lexed ".hi" [.symbol ".",.name "hi"] := Lexer.tokenize_iff.mp rfl
+  let name := if upper then "hi" else "lo"
+  have field : Lexer.Lexed ("." ++ name) [.symbol ".",.name name] := by
+    cases upper <;> exact Lexer.tokenize_iff.mp rfl
   have code := (lexed product_name sourceX sourceY).followed field (c := ')')
     (by simp only [args,List.getLast?_append]; rfl) (by decide)
-  rw [show "vv_word_product(" = "vv_word_product" ++ "(" from rfl,show ").hi" = ")" ++ ".hi" from rfl]
-  exact ⟨_,by simpa only [String.append_assoc] using code,product.primary x_ y_⟩
+  rw [show "vv_word_product(" = "vv_word_product" ++ "(" from rfl,
+    show (if upper then ").hi" else ").lo") = ")" ++ ("." ++ name) by cases upper <;> rfl]
+  exact ⟨_,by simpa only [String.append_assoc] using code,(product upper).primary x_ y_⟩
 
 end ViveProofs.Renderer.Words.Readback

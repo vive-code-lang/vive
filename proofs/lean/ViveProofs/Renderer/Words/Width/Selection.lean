@@ -11,6 +11,7 @@ open Emission (smallShift)
 
 inductive Form where
   | scalar
+  | product
   | truncated
   | literal (n : UInt64)
   | bounded
@@ -22,6 +23,7 @@ def Form.spelling (v : Form) (e : Emitter) (op : Bin) (x y : Arg) : String :=
   let prefix_ := e.helperPrefix
   match v with
   | .scalar => Vive.C.binary op (e.arg x) (e.arg y) prefix_
+  | .product => s!"vv_word_product({e.arg x}, {e.arg y}).lo"
   | .truncated => Vive.C.binary op (cut (raw e x)) (cut (raw e y)) prefix_
   | .literal k =>
     let n := k.toNat % 64
@@ -31,13 +33,14 @@ def Form.spelling (v : Form) (e : Emitter) (op : Bin) (x y : Arg) : String :=
 def Form.term (v : Form) (op : Bin) (x y : Expr) : Expr :=
   match v with
   | .scalar => wordBinary op x y
+  | .product => Vive.C.Scalar.WordProduct.low (Vive.C.Scalar.WordProduct.full x y)
   | .truncated => wordBinary op (small x) (small y)
   | .literal k => shift32 x k
   | .bounded => .binary .shr (small x) (small y)
 
 def Form.homes (v : Form) (e : Emitter) : ScalarC.Homes :=
   match v with
-  | .scalar | .bounded => ScalarC.homes e
+  | .scalar | .product | .bounded => ScalarC.homes e
   | .truncated | .literal _ => { ScalarC.homes e with widen := fun _ => false }
 
 def Form.statement (v : Form) (e : Emitter) (f : Bin) (dst : Nat) (x y : Arg) (yes : Nat) : Vive.C.Statement :=
@@ -46,6 +49,7 @@ def Form.statement (v : Form) (e : Emitter) (f : Bin) (dst : Nat) (x y : Arg) (y
 def Form.applies (v : Form) (e : Emitter) (pc dst : Nat) (op : Bin) (x y : Arg) : Prop :=
   match v with
   | .scalar => True
+  | .product => op = .mul
   | .truncated => e.narrowBinary pc dst op x y
   | .literal k => op = .shr ∧ y = .lit k ∧ ∃ i ∈ e.narrowWords, x = .reg i
   | .bounded => op = .shr ∧ (∃ i, y = .reg i) ∧ smallShift e pc x y
@@ -77,6 +81,10 @@ theorem selected (h : single e dst f x y yes) :
     cases low : e.narrowBinary pc dst f x y
     · simp only [low,Bool.false_eq_true,↓reduceIte]
       cases f <;> try exact ⟨.scalar,True.intro,rfl⟩
+      case mul =>
+        cases proj : e.afterHigh pc x y <;> simp only [proj,Bool.false_eq_true,↓reduceIte]
+        · exact ⟨.scalar,True.intro,rfl⟩
+        · exact ⟨.product,rfl,rfl⟩
       cases y with
       | lit k =>
         cases x with

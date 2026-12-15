@@ -177,6 +177,14 @@ def Emitter.countZeros (e : Emitter) (pc : Nat) (edges : Edges) (side : BitEnd) 
     | .reg slot => C.countZeros side (e.narrowCount pc slot side) (e.arg x)
   edges.assign (e.place i) expr
 
+/-- Keep scheduled workers on their own arithmetic. In a plain worker,
+    let C reuse a full product across the overflow test. -/
+@[inline] def Emitter.afterHigh (e : Emitter) (pc : Nat) (x y : Arg) : Bool := Id.run do
+  if !e.loops.offers.isEmpty then return false
+  let some (.step (.bin .mulHi hi a b) test _) := e.proc.code[pc - 2]? | return false
+  let some (.step (.cmp .eq (.reg k) (.lit 0)) next _) := e.proc.code[test]? | return false
+  return next == pc && hi == k && x == a && y == b
+
 def Emitter.wordBinary (e : Emitter) (pc : Nat) (edges : Edges) (f : Bin) (i : Nat) (x y : Arg)
     (arithmetic : Instructions.Arithmetic) : Statement := Id.run do
   let low := e.lowInput pc false
@@ -193,13 +201,8 @@ def Emitter.wordBinary (e : Emitter) (pc : Nat) (edges : Edges) (f : Bin) (i : N
   -- upper bits or the operand bounds show they are zero.
   if arithmetic != .wideProduct && e.narrowBinary pc i f x y then
     return assign (C.binary f (low x) (low y) e.helperPrefix)
-  -- Keep scheduled workers on their own arithmetic. In a plain worker,
-  -- let C reuse a full product across the overflow test.
-  if (f matches .mul) && e.loops.offers.isEmpty then
-    if let some (.step (.bin .mulHi hi a b) test _) := e.proc.code[pc - 2]? then
-      if let some (.step (.cmp .eq (.reg k) (.lit 0)) next _) := e.proc.code[test]? then
-        if next == pc && hi == k && x == a && y == b then
-          return assign s!"vv_word_product({e.arg x}, {e.arg y}).lo"
+  if (f matches .mul) && e.afterHigh pc x y then
+    return assign s!"vv_word_product({e.arg x}, {e.arg y}).lo"
   if let (.shr, .reg j, .lit k) := (f,x,y) then
     if let some rule := WordNarrow.shift? e.narrowWords j k then
       let expr := match rule with

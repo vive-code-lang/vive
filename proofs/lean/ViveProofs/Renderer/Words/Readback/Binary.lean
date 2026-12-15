@@ -68,7 +68,7 @@ theorem binary (a : Simple left x scope) (b : Simple right y scope) (p : Prefix 
   case lanes fn w => exact (packed a b p).power 12
   case ashr w => exact (shift a b p).power 12
   case order => exact order a b
-  case mulHi => exact (mulHi a b).power 12
+  case mulHi => exact (productWord true a b).power 12
   all_goals simp only [Vive.C.binary,rendered,String.empty_append,String.append_empty,
     wordBinary,precedence,String.append_assoc]
   case shl =>

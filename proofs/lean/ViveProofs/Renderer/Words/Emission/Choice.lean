@@ -23,6 +23,7 @@ def smallShift (e : Emitter) (pc : Nat) (x y : Arg) : Bool :=
   WordNarrow.fitsShift32 (cap x) (cap y)
 
 def staysWide (e : Emitter) (pc : Nat) : Bin → Arg → Arg → Prop
+  | .mul, x, y => e.afterHigh pc x y = false
   | .shr, .reg i, .lit k => WordNarrow.shift? e.narrowWords i k = none
   | .shr, x, .reg j => smallShift e pc x (.reg j) = false
   | _,_,_ => True
@@ -47,7 +48,7 @@ theorem emits (h : ordinary e pc dst f x y yes) :
   · obtain ⟨pair,low,wide,rotate⟩ := h.resolve_left (by simp [step_])
     simp only [step_,Bool.false_eq_true,↓reduceIte,pair,low,rotate]
     cases f <;> try rfl
-    cases y <;> cases x <;> simp only [staysWide,smallShift] at wide <;>
+    all_goals cases y <;> cases x <;> simp only [staysWide,smallShift] at wide <;>
       simp only [wide,Bool.false_eq_true,↓reduceIte] <;> rfl
   · simp only [step_,↓reduceIte]
     rfl

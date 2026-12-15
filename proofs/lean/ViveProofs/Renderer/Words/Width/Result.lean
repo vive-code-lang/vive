@@ -14,7 +14,7 @@ variable {e : Emitter} {pc dst : Nat} {x y : Arg} {f : Bin}
 
 def Form.input (v : Form) (get : Lookup) (arg : Expr) (u : UInt64) : Prop :=
   match v with
-  | .scalar => WordVal get arg u
+  | .scalar | .product => WordVal get arg u
   | .truncated => LowBits.Reads get (small arg) u
   | .literal _ | .bounded => Narrow.Amount get arg u
 
@@ -55,6 +55,9 @@ theorem Form.eval {v : Form} (applies : v.applies e pc dst f x y) (bounds_ : Bou
     Agrees (e.lowWords.contains dst) g (v.term f left right) (f.eval a b) := by
   cases v with
   | scalar => exact full (binary_exact f lh rh)
+  | product =>
+    cases applies
+    exact full ⟨.u64,Product.low (Product.full lh rh)⟩
   | truncated =>
     rcases Bool.or_eq_true_iff.mp applies with modular | bounded
     · obtain ⟨op_,out⟩ := Bool.and_eq_true_iff.mp modular
