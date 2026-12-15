@@ -170,13 +170,15 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
         let fixed := if places.isEmpty || (!program && !windows.isEmpty) then #[] else args.toArray.map places.contains
         if seen.contains name then shared := shared.insert name
         seen := seen.insert name
-        calls := ⟨name,args,fixed⟩ :: calls
+        -- A selected loop can repeat calls in its body. Other program calls
+        -- still have one site and can pass on a fixed view extent.
+        if w.loops.offers.isEmpty || (program && !w.bodies.any fun f => f.targets.any (fun t => t.2.covered pc)) then
+          calls := ⟨name,args,fixed⟩ :: calls
       | _ => pure ()
     if let some (name,_) := d.callback then shared := shared.insert name
     if let some spec := d.byteMap then shared := shared.insert spec.mapper
     if (program || isEntry d.name || d.isPrivate) && w.canSpecialize then
-      -- Loop versions can repeat one checked call at several native sites.
-      edges := edges.insert d.name (lengths,if w.loops.offers.isEmpty then calls else [])
+      edges := edges.insert d.name (lengths,calls)
   let mut chosen : Std.HashMap String InlineRoot := {}
   for (_,edit) in edits do shared := shared.insert edit.target
   for (name,_) in edits do
