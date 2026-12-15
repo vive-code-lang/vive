@@ -15,7 +15,7 @@ fragment AddSelected(dst, key)
       static for key in [amount count]
         n +%= key
       return n
-    dst +%= readKey(5)?
+    dst +%= readKey(n)?
 fn main():word
   amount := 19
   count := 23
@@ -24,6 +24,7 @@ fn main():word
     total +%= pass(static for amount in [3] => {cell})?
   expand Sum total
   saved := 9
+  n := 5
   expand AddSelected(total, amount)
   expand AddSelected(total, count)
   row := Pair(7,13)

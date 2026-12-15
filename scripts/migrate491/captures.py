@@ -2955,6 +2955,9 @@ def rewrite(files, sdk=()):
                     elif home:
                         called.update(outer.intersection(formals))
                     called.update(groups[n] for n in outer & groups.keys())
+                    # A worker-local declaration does not bind an outer frame's slots.
+                    if fragment is not home:
+                        fragment.bound.difference_update(fragment.declared.keys() & (outer | called) & words[site])
                     # A selected index reads a caller slot on an expanded body row.
                     fragment.observe(outer, called, words[site] | (fragment.indices & outer), forwarded[site])
 
