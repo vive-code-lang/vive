@@ -144,15 +144,16 @@ def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel :
 
 /-- Dots before `::` qualify the family. A dot after its member selects a column. -/
 def CodeLabel.written? (name : String) (ts : Array Token) (i extra : Nat) : Option CodeLabel :=
-  if h : i+1 < ts.size then
-    if ts[i].text == "::" then
-      some ⟨Source.labelName name,Source.labelName ts[i+1].text,extra,.ordinal⟩
-    else if ts[i].text == "." then
-      (CodeLabel.written? ts[i+1].text ts (i+2) (extra+2)).map fun ref =>
-        {ref with family := Source.labelName name ++ "." ++ ref.family}
+  scan (Source.labelName name) i extra
+where
+  scan (family : String) (i extra : Nat) : Option CodeLabel :=
+    if h : i+1 < ts.size then
+      if ts[i].text == "::" then some ⟨family,Source.labelName ts[i+1].text,extra,.ordinal⟩
+      else if ts[i].text == "." then
+        scan (family ++ "." ++ Source.labelName ts[i+1].text) (i+2) (extra+2)
+      else none
     else none
-  else none
-termination_by ts.size - i
+  termination_by ts.size - i
 
 /-- Count the tokens after the first that belong to this code reference. -/
 def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Codes := {}) : Option CodeLabel := do
@@ -202,17 +203,22 @@ def Codes.expand (codes : Codes) (result : Array Token) (token : Token)
 
 def Codes.bindReferences (codes : Codes) (tokens : Array Token)
     (readCell : Option ColumnReader) : SyntaxResult (Array Token) :=
-  if tokens.any (fun t => t.text == "::" || t.operandName.text.contains ':') then go 0 none #[]
+  if tokens.any (fun t => t.text == "::" || t.operandName.text.contains ':') then go 0 none #[] 0
   else .ok tokens
 where
-  go (i : Nat) (subset : Option (String × Site)) (result : Array Token) : SyntaxResult (Array Token) := do
+  go (i : Nat) (subset : Option (String × Site)) (result : Array Token) (skip : Nat) : SyntaxResult (Array Token) := do
     if h : i < tokens.size then
       let token := tokens[i]
       -- Bare members use the subset's scope. Elsewhere only a joined
       -- name or a qualifier can start a code reference.
       let name := token.operandName.text
-      if subset.isNone && !name.contains ':' && !tokens[i+1]?.any (fun t => t.text == "::" || t.text == ".") then
-        go (i+1) none (result.push token)
+      let next := tokens[i+1]?.elim "" Token.text
+      let dot := next == "."
+      -- When a dotted path has no selector, its remaining components
+      -- cannot start a written reference either. Still read joined names.
+      let rest := if subset.isNone && dot then i+3 else skip
+      if subset.isNone && !name.contains ':' && (skip == i+1 || !(next == "::" || dot)) then
+        go (i+1) none (result.push token) rest
       else
         let context := codes.atSite (subset.elim token.toSite Prod.snd)
         let label := match subset with
@@ -221,8 +227,8 @@ where
             if token.text == "," || token.text == "]" then none else some ⟨family,Source.labelName name,0,.ordinal⟩
         if let some ⟨name,member,extra,read⟩ := label then
           go (i+1+extra) (if member == "[" then some (name,token.toSite) else subset)
-            (← context.expand result token name member read readCell)
-        else go (i+1) (if token.text == "]" then none else subset) (result.push token)
+            (← context.expand result token name member read readCell) skip
+        else go (i+1) (if token.text == "]" then none else subset) (result.push token) rest
     else return result
   termination_by tokens.size - i
 

@@ -42,9 +42,10 @@ def token (source : Token) (n : Nat) := {source with text := toString n}
 def unknown (path : String) (t : Token) (family name : String) : Except String (List Token) :=
   failAt path t.toSite "S_SYNTAX" s!"unknown code '{family}::{name}'"
 
-private theorem marker (ts : Array Token) (i extra : Nat) (name : String) :
-    CodeLabel.written? name ts i extra = writtenLabel name extra (ts.toList.drop i) := by
-  rw [CodeLabel.written?]
+private theorem decorated (ts : Array Token) (i extra : Nat) (name pre : String) :
+    CodeLabel.written?.scan ts (pre ++ labelName name) i extra =
+      (writtenLabel name extra (ts.toList.drop i)).map fun ref => {ref with family := pre ++ ref.family} := by
+  rw [CodeLabel.written?.scan]
   split
   · rename_i h
     have one (j : Nat) (live : j < ts.size) :
@@ -54,12 +55,17 @@ private theorem marker (ts : Array Token) (i extra : Nat) (name : String) :
     simp only [Bool.and_eq_true,beq_iff_eq]
     split <;> try rfl
     split <;> try rfl
-    rw [marker ts (i+2) (extra+2) _]
+    rw [decorated ts (i+2) (extra+2) _ (pre ++ labelName name ++ ".")]
+    cases writtenLabel ts[i+1].text (extra+2) (ts.toList.drop (i+2)) <;> simp [String.append_assoc]
   · rename_i h
     have short : (ts.toList.drop i).length < 2 := by simp; omega
     generalize ts.toList.drop i = xs at *
     rcases xs with _ | ⟨a, _ | ⟨b,xs⟩⟩ <;> simp_all; omega
 termination_by ts.size - i
+
+private theorem marker (ts : Array Token) (i extra : Nat) (name : String) :
+    CodeLabel.written? name ts i extra = writtenLabel name extra (ts.toList.drop i) := by
+  simpa [CodeLabel.written?] using decorated ts i extra name ""
 
 private theorem label_at (ts : Array Token) (inside : i < ts.size) :
     Codes.codeAt? ts[i].operandName.text ts i codes = label codes ts[i] (ts.toList.drop (i+1)) := by
@@ -172,8 +178,52 @@ theorem RewriteCells.unique (a : RewriteCells reader codes path subset pre ts r)
       cases Except.error.inj (bad.symm.trans other)
       rfl
 
-private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : Nat) (subset : Option (String × Site)) (acc : Array Token) :
-    RewriteCells reader codes path subset acc.toList (ts.toList.drop i) ((SyntaxResult.inFile path (Codes.bindReferences.go codes ts reader i subset acc)).map Array.toList) := by
+private def Skipped (ts : Array Token) (i : Nat) :=
+  i = 0 ∨ ∀ name extra, writtenLabel name extra (ts.toList.drop i) = none
+
+private theorem absent {xs : List Token} (miss : writtenLabel name n xs = none)
+    (other : String) (extra : Nat) : writtenLabel other extra xs = none := by
+  match xs with
+  | [] | [_] => simp
+  | a :: key :: tail =>
+    by_cases select : a.text = "::"
+    · simp [select] at miss
+    by_cases dot : a.text = "."
+    · simp [dot] at miss ⊢
+      exact absent miss _ _
+    · simp [select,dot]
+termination_by xs.length
+
+private theorem notSelected (h : label codes t xs = none) :
+    writtenLabel t.operandName.text 2 xs = none := by
+  cases read : writtenLabel t.operandName.text 2 xs with
+  | none => rfl
+  | some ref =>
+    unfold label at h
+    cases join : CodeLabel.joined? t.operandName.text codes <;> simp [read,join] at h <;>
+      repeat' first | contradiction | split at h
+
+private theorem passed (valid : Skipped ts skip)
+    (h : reference codes subset t (ts.toList.drop (i+1)) = none) :
+    Skipped ts (if subset.isNone && (ts[i+1]?.elim "" Token.text == ".") then i+3 else skip) := by
+  split
+  · rename_i dotted
+    right
+    by_cases enough : i+2 < ts.size
+    · have live : i+1 < ts.size := by omega
+      simp [live] at dotted
+      obtain ⟨rfl,dot⟩ := dotted
+      have miss := notSelected h
+      rw [List.drop_eq_getElem_cons (l := ts.toList) live,
+          List.drop_eq_getElem_cons (l := ts.toList) enough] at miss
+      simp [dot] at miss
+      exact absent miss
+    · rw [List.drop_eq_nil_of_le (as := ts.toList) (by simp; omega)]
+      simp
+  · exact valid
+
+private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : Nat) (subset : Option (String × Site)) (acc : Array Token) (skip : Nat) (valid : Skipped ts skip) :
+    RewriteCells reader codes path subset acc.toList (ts.toList.drop i) ((SyntaxResult.inFile path (Codes.bindReferences.go codes ts reader i subset acc skip)).map Array.toList) := by
   rw [Codes.bindReferences.go]
   by_cases inside : i < ts.size
   · rw [dif_pos inside, List.drop_eq_getElem_cons (l := ts.toList) inside]
@@ -184,15 +234,19 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
       simp at plain
       obtain ⟨⟨rfl,unjoined⟩,next⟩ := plain
       have raw : CodeLabel.written? ts[i].operandName.text ts (i+1) 2 = none := by
-        rw [CodeLabel.written?]
+        rcases next with hit | next
+        · rw [marker, ← hit]
+          exact (valid.resolve_left (by omega)) _ _
+        rw [CodeLabel.written?, CodeLabel.written?.scan]
         split
         · have live : i+1 < ts.size := by omega
           simp [live] at next
           simp [next.1, next.2]
         · rfl
-      apply RewriteCells.plain
-      · simp [reference,label,CodeLabel.joined?,Codes.parts?,guard,failure,unjoined,←marker,raw]
-      · simpa using process codes path ts (i+1) none (acc.push ts[i])
+      have notCode : reference codes none ts[i] tail = none := by
+        simp [tail,reference,label,CodeLabel.joined?,Codes.parts?,guard,failure,unjoined,←marker,raw]
+      apply RewriteCells.plain notCode
+      simpa using process codes path ts (i+1) none (acc.push ts[i]) _ (passed valid notCode)
     rw [label_at ts inside]
     conv =>
       enter [7, 2, 2, 2]
@@ -200,7 +254,7 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
     cases h : reference codes subset ts[i] tail with
     | none =>
       apply RewriteCells.plain h
-      simpa using process codes path ts (i+1) (if ts[i].text == "]" then none else subset) (acc.push ts[i])
+      simpa using process codes path ts (i+1) (if ts[i].text == "]" then none else subset) (acc.push ts[i]) _ (passed valid h)
     | some triple =>
       obtain ⟨f,m,extra,mode⟩ := triple
       dsimp only
@@ -212,9 +266,9 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
       · cases shape
         exact RewriteCells.invalid h part
       · rename_i next piece
-        change RewriteCells reader codes path _ _ _ ((SyntaxResult.inFile path (Codes.bindReferences.go codes ts reader (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next)).map Array.toList)
+        change RewriteCells reader codes path _ _ _ ((SyntaxResult.inFile path (Codes.bindReferences.go codes ts reader (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next skip)).map Array.toList)
         apply RewriteCells.named h part
-        simpa [shape,tail] using process codes path ts (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next
+        simpa [shape,tail] using process codes path ts (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next skip valid
   · rw [dif_neg inside, List.drop_eq_nil_of_le (as := ts.toList) (Nat.le_of_not_gt inside)]
     exact .done
 termination_by ts.size - i
@@ -248,7 +302,7 @@ theorem resolveWith_iff (codes : Codes) (ts : Array Token) (reader : Option Colu
   have parsed : RewriteCells reader codes path none [] ts.toList ((codes.resolveWith path ts reader).map Array.toList) := by
     unfold Codes.resolveWith Codes.bindReferences
     split
-    · exact process codes path ts 0 none #[]
+    · exact process codes path ts 0 none #[] 0 (.inl rfl)
     · rename_i h
       apply unchanged []
       intro t m

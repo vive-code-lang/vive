@@ -1844,7 +1844,8 @@ count, with or without parentheses. If a family sets `width` to `u8(3)`,
 must be positive and fit the declared integer type.
 A missing catalog or code is reported at its use in a field,
 signature, alias or layout query. In `type Row = u8[1+Missing.len]`
-the error identifies `Missing`. If the file imports a catalog such
+the error identifies `Missing`. For `p.Color::Blue` it names the
+whole selection and points to `p`. If the file imports a catalog such
 as `Index` and its declaration fails to expand, a direct count
 like `Index.len` leaves that declaration’s error intact.
 In an imported template whose

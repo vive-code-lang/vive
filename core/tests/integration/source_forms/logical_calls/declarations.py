@@ -13,6 +13,11 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_long_dotted_paths(self):
+        path = "q." * 131072 + "K"
+        self.source.write_text(f"codes K = A B\npub fn caller(xs:&u8[{path}::A+1]):word => 0\n")
+        self.assert_rejected([VIVE, "check", self.source], f":2:22: S_SYNTAX: unknown code '{path}::A'")
+
     def test_qualified_frame_state_suggests_a_complete_operand(self):
         # The complete imported name can itself end in ".empty".
         (self.work / "counter.vive").write_text("pub frame empty n:word\n  state live n\n"
