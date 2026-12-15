@@ -54,10 +54,11 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
       let snapshot := Surface.Package.FramedText.ofFile text prepared (files.names.getD file {})
       some (LogicalSource.prepare layouts lexical file snapshot)
     (lexical,body)
-  let scope := fun file _ => do
+  let scope := fun file => do
     let some doc := docs[file]? | throw "missing lexical source file"
     return (doc.get.1,← layouts.get)
-  Catalog.ofProgram p (tables := tables) (scope := scope) fun proc => do
+  let owner : Publisher := {tables,scope,captured := fun _ => true}
+  Catalog.ofProgram p (publisher := fun _ => owner) fun proc => do
     if ← declaredProvider layouts names p proc then return none
     if Frame.providerForwarder p proc then return none
     withProjection (← children.get) proc fun target lookup => do

@@ -11,24 +11,58 @@ open Vive.Compiler.Correspondence
 open Vive.Compiler.Package (Admitted)
 open Vive.Core.Result (bind_ok toOption_ok)
 
-/-- An image can supply worker declarations without carrying source.
-    A physical header certificate must come from an admitted module. -/
-theorem package_header (cert : Physical.Certificate (packageCatalog sources p units) q) :
-    ∃ a ∈ sources, ∃ m ∈ a.modules, ∃ d ∈ m.declarations, m.file = some q.decl.origin ∧
-      d.header.location = q.decl.location ∧ ∃ worker,
-      Physical.header d ((packageCatalog sources p units).implementation q.decl) = .ok worker := by
-  obtain ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,_⟩ := cert.retained
-  change Except.ok (sources.flatMap Admitted.modules) = Except.ok ms at read
-  rw [← Except.ok.inj read,List.mem_flatMap] at mem
-  obtain ⟨a,admitted,captured⟩ := mem
-  exact ⟨a,admitted,m,captured,d,decl,file,site,worker,parsed⟩
+def publisher (sources : List Admitted) (name : String) :=
+  sources.find? fun a => a.product.image.members.any (·.signature.name == name)
+
+private theorem first (names : Definitions) (layouts : Thunk (Vive.Core.Result Layouts)) (sources : List Admitted) (n : String) :
+    ((publishers names layouts sources).lookup n).map Prod.fst =
+      (publisher sources n).map (PackageSources.of names layouts) := by
+  unfold publishers Vive.Analysis.Associations.ofList publisher
+  induction sources with
+  | nil => rfl
+  | cons a input ih =>
+    simp only [List.flatMap_cons,List.lookup_append,List.find?_cons]
+    generalize a.product.image.members = ms
+    induction ms with
+    | nil => exact ih
+    | cons m rest step =>
+      simp only [List.map_cons,List.lookup_cons,List.any_cons,BEq.comm (a := n)]
+      cases m.signature.name == n <;> simp [step]
+
+private theorem published (hit : (publishers names layouts sources).lookup n = some (unit,header)) :
+    ∃ a, publisher sources n = some a ∧ PackageSources.of names layouts a = unit := by
+  have found := first names layouts sources n
+  rw [hit] at found
+  exact Option.map_eq_some.mp found.symm
+
+/-- The first publishing image supplies both the header and its lexical scope. -/
+theorem package_header (cert : Physical.Certificate ((packageCatalog sources p units).publisher q.decl.name) q) :
+    ∃ a, publisher sources q.decl.name = some a ∧
+      cert.source.environment = a.sources.lexical.getD q.decl.origin {} ∧
+      ∃ m ∈ a.modules, ∃ d ∈ m.declarations, m.file = some q.decl.origin ∧
+        d.header.location = q.decl.location ∧ ∃ worker,
+          Physical.header d (Physical.claim a.sources q.decl.origin q.decl.location) = .ok worker ∧
+          cert.source.declaration = {d with procedure := some worker} := by
+  obtain ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,attached⟩ := cert.site
+  obtain ⟨_,scope,_⟩ := cert.scope
+  generalize cert.source.environment = env at scope ⊢
+  simp only [packageCatalog,Catalog.ofProgram] at scope read parsed
+  split at scope
+  · cases scope
+  · rename_i unit header hit
+    simp only [hit] at read parsed
+    obtain ⟨a,picked,rfl⟩ := published hit
+    change Except.ok a.modules = Except.ok ms at read
+    obtain ⟨_,_,made⟩ := bind_ok scope
+    exact ⟨a,picked,(congrArg Prod.fst (Except.ok.inj made)).symm,
+      m,(Except.ok.inj read).symm ▸ mem,d,decl,file,site,worker,parsed,attached⟩
 
 def PackageBody (a : Admitted) (file proc : String) (s : Frame.Source) :=
   ∃ text, a.sources.direct[file]? = some text ∧
     s.environment = (a.sources.lexical.getD file {}).forBody text.sites ∧ FromText text file proc s
 
 private theorem package_read {lookup : SourceLookup}
-    (ok : packageSource names (PackageSources.of schemas a) proc lookup = .ok (some worker))
+    (ok : packageSource names (PackageSources.of names schemas a) proc lookup = .ok (some worker))
     (same : bare worker.source = bare s) : PackageBody a lookup.origin proc.name s := by
   unfold packageSource at ok
   dsimp only at ok
@@ -39,21 +73,20 @@ private theorem package_read {lookup : SourceLookup}
     exact ⟨source,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,payload ok same⟩
   · cases ok
 
-def publisher (sources : List Admitted) (name : String) :=
-  sources.find? fun a => a.product.image.members.any (·.signature.name == name)
-
 /-- A split implementation binds the first publishing image's shared interface. -/
-theorem package_implementation (cert : Physical.Certificate (packageCatalog sources p units) q)
+theorem package_implementation (cert : Physical.Certificate ((packageCatalog sources p units).publisher q.decl.name) q)
     (shared : Physical.shared cert.source.declaration) :
     ∃ a sig, publisher sources q.decl.name = some a ∧
       Physical.claim a.sources q.decl.origin q.decl.location cert.source.declaration.words = some sig ∧
       sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
   obtain ⟨sig,hit,roles⟩ := cert.implementation shared
+  generalize cert.source.declaration.words = words at hit ⊢
   simp only [packageCatalog,Catalog.ofProgram] at hit
-  obtain ⟨unit,found,ready⟩ := Option.bind_eq_some.mp hit
-  rw [List.find?_map] at found
-  obtain ⟨a,picked,rfl⟩ := Option.map_eq_some.mp found
-  exact ⟨a,sig,picked,ready,roles⟩
+  split at hit
+  · cases hit
+  · rename_i unit header found
+    obtain ⟨a,picked,rfl⟩ := published found
+    exact ⟨a,sig,picked,hit,roles⟩
 
 section
 open Vive Vive.Surface.Package Physical
@@ -112,20 +145,6 @@ theorem claim_site (made : claim prepared file site words = some sig) :
     toOption_ok.mp read,raw,found,toOption_ok.mp bound_,proc,eq_of_beq named,Option.some.inj made⟩
 end
 
-/-- Its type scope is the admitted publisher's view of the defining file. -/
-theorem package_scope (cert : Physical.Certificate (packageCatalog sources p units) q) :
-    ∃ a, publisher sources q.decl.name = some a ∧
-      cert.source.environment = a.sources.lexical.getD q.decl.origin {} := by
-  obtain ⟨_,lookup,_⟩ := cert.scope
-  simp only [packageCatalog,Catalog.ofProgram] at lookup
-  split at lookup
-  · rename_i unit published
-    rw [List.find?_map] at published
-    obtain ⟨a,first,rfl⟩ := Option.map_eq_some.mp published
-    obtain ⟨_,_,made⟩ := bind_ok lookup
-    exact ⟨a,first,(congrArg Prod.fst (Except.ok.inj made)).symm⟩
-  · cases lookup
-
 /-- The retained file belongs to the first matching admitted image.
     Projections are traced to their original worker names. -/
 theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (some s)) :
@@ -135,9 +154,10 @@ theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (som
   obtain ⟨q,member,rfl,r,cell,rfl⟩ := catalog_retained ok
   dsimp only at cell
   split at cell
-  · rename_i unit published
-    rw [List.find?_map] at published
-    obtain ⟨a,first,rfl⟩ := Option.map_eq_some.mp published
+  · rename_i unit header hit
+    obtain ⟨a,first,rfl⟩ := published hit
+    split at cell <;> try contradiction
+    obtain ⟨_,_,cell⟩ := bind_ok cell
     obtain ⟨provider,_,cell⟩ := bind_ok cell
     split at cell
     · cases cell

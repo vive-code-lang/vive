@@ -143,7 +143,7 @@ private def commands (q : CheckedProc) (s : Frame.Source) (checked : Result Unit
      "These include the returned slots and ordinary exit, or a fault, and the final memory and provider state"]
     [scope,"The same inputs, execution policy, selected callees and provider oracle. Step counts and fault details are abstracted"]
 
-private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Selection.Context) (graph : Checked)
+private def physicalEvaluation (cert : Physical.Certificate owner q) (ctx : Selection.Context) (graph : Checked)
     (bindings : Thunk (Frame.Bindings ctx.linked graph)) : Value := Id.run do
   let kind := cert.source.declaration.words.head?
   if kind == some "table" then
@@ -417,7 +417,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
       sourceClaims reader graph named q checks entry bindings ++
-      Tables.report reader.catalog.tables graph named q.decl.name
+      Tables.report (fun n => (reader.catalog.publisher n).tables) graph named q.decl.name
   match selection with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) none none
   | .ok validation =>

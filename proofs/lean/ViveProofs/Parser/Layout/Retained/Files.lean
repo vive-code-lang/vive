@@ -68,13 +68,14 @@ theorem document_source {prepare : String → α → β} (found : (indexDocument
 
 /-- The declaration comes from parsing the captured files. Its type names
     come from the same lexical interface as the forward header reader. -/
-theorem file_header (cert : Physical.Certificate (fileCatalog files p) q) :
+theorem file_header (cert : Physical.Certificate ((fileCatalog files p).publisher q.decl.name) q) :
     ∃ ms m d worker, files.modules = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧ d ∈ m.declarations ∧
       d.header.location = q.decl.location ∧ Physical.header d = .ok worker ∧
+      cert.source.declaration = {d with procedure := some worker} ∧
       ∃ text, files.texts.lookup q.decl.origin = some text ∧ cert.source.environment =
         (filePreparation files q.decl.origin text).localScope (files.frameImports.getD q.decl.origin {}) := by
-  obtain ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,_⟩ := cert.retained
-  refine ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,?_⟩
+  obtain ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,attached⟩ := cert.site
+  refine ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,attached,?_⟩
   obtain ⟨_,lookup,_⟩ := cert.scope
   simp only [fileCatalog,FileSource.catalog,Catalog.ofProgram] at lookup
   split at lookup

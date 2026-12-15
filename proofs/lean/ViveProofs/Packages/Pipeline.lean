@@ -57,7 +57,7 @@ theorem Translation.definition (t : Translation units sources root)
   obtain ⟨raw, m, _, member, source, target, origin, _⟩ := t.selected.definition found selected
   exact ⟨raw, m, Selection.read_member origin.read, member, source, target, origin⟩
 
-open Parser.Layout.Retained (publisher package_frame package_scope)
+open Parser.Layout.Retained (publisher package_frame package_header)
 
 /-- A retained definition belongs to the first source image publishing
     the selected instance. Other workers use the checked original. -/
@@ -76,7 +76,7 @@ theorem Translation.provenance (t : Translation units sources root)
   | checked => exact .inl ⟨rfl,basis.2⟩
   | physical s =>
     obtain ⟨w,_,rfl,interpreted⟩ := basis
-    obtain ⟨a,picked,_⟩ := package_scope w.cert
+    obtain ⟨a,picked,_⟩ := package_header w.cert
     have linked := w.linked
     rw [Checked.findProc?_eq] at linked
     have key : w.original.decl.name = w.key.name := by simpa using List.find?_some linked

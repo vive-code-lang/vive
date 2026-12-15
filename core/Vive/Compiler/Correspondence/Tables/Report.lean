@@ -5,8 +5,8 @@ import Vive.Compiler.ProofReport.Claims
 namespace Vive.Compiler.Correspondence.Tables
 open JsonOutput
 
-def report (pool : Pool) (graph : Core.Checked) (named : Selection.Names) (root : String) : List (String × Value) :=
-  match inventory pool graph named with
+def report (pools : String → Pool) (graph : Core.Checked) (named : Selection.Names) (root : String) : List (String × Value) :=
+  match inventory pools graph named with
   | .error e => [("sourceTables",ProofReport.unsupported graph root none e)]
   | .ok list =>
     if list.val.isEmpty then [] else

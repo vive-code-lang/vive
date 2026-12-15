@@ -12,6 +12,7 @@ open Core
 
 structure PackageSources where
   admitted : Package.Admitted
+  owner : Publisher
   children : Thunk (Result Slices.Index)
   documents : Std.HashMap String (Thunk LogicalSource.Document)
 
@@ -29,39 +30,6 @@ private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
   let imports ← Package.coalesce deps
   let (decls,_) ← Frontend.packageDeclarations a.modules imports.headers
   Slices.index decls.program (imports.members.map (·.signature)) imports.slices identity a.sources.templateFiles
-
-def PackageSources.of (layouts : Thunk (Result Layouts)) (a : Package.Admitted) : PackageSources :=
-  let docs := indexDocuments a.sources.direct.toList fun file =>
-    LogicalSource.prepare layouts (a.sources.lexical.getD file {}) file
-  ⟨a,Thunk.mk fun _ => packageSlices a,docs⟩
-
-/-- Look up the first admitted image that publishes a worker. -/
-private abbrev publishers (packages : List PackageSources) : Analysis.Associations String PackageSources :=
-  ⟨fun name => packages.find? fun unit => unit.admitted.product.image.members.any (·.signature.name == name)⟩
-
-/-- Capture the table in the catalog. A function-valued lookup can
-    rebuild the index inside each worker's delayed read. -/
-@[inline] private def indexedPublishers (packages : List PackageSources) : Analysis.Associations String PackageSources :=
-  let slots := Analysis.Associations.table <| packages.flatMap fun unit =>
-    unit.admitted.product.image.members.map fun m => (m.signature.name,unit)
-  ⟨fun n => slots[n]?⟩
-
-@[csimp] private theorem publishers_eq : publishers = indexedPublishers := by
-  funext packages
-  unfold publishers indexedPublishers
-  congr 1
-  funext n
-  rw [Analysis.Associations.lookup_table]
-  induction packages with
-  | nil => rfl
-  | cons unit rest ih =>
-    simp only [List.find?_cons,List.flatMap_cons,List.lookup_append,←ih]
-    generalize unit.admitted.product.image.members = ms
-    induction ms with
-    | nil => rfl
-    | cons m ms step =>
-      simp only [List.map_cons,List.lookup_cons,List.any_cons,BEq.comm (a := n)]
-      cases m.signature.name == n <;> simp [step]
 
 namespace Physical
 open Surface.Package
@@ -99,6 +67,25 @@ def claim (prepared : Prepared) (file site : String) (words : List String) : Opt
 
 end Physical
 
+def PackageSources.of (names : Definitions) (layouts : Thunk (Result Layouts)) (a : Package.Admitted) : PackageSources :=
+  let children := Thunk.mk fun _ => packageSlices a
+  let lexical := fun file => a.sources.lexical.getD file {}
+  let docs := indexDocuments a.sources.direct.toList fun file =>
+    LogicalSource.prepare layouts (lexical file) file
+  let owner : Publisher := {
+    tables := {names,modules := Thunk.pure (.ok a.modules)}
+    scope := fun file => do return (lexical file, {(← layouts.get) with children})
+    implementation := fun q => Physical.claim a.sources q.origin q.location
+    captured := a.sources.lexical.contains }
+  ⟨a,owner,children,docs⟩
+
+/-- Each symbol selects the first publishing image and its linked header. -/
+def publishers (names : Definitions) (layouts : Thunk (Result Layouts)) (sources : List Package.Admitted) :
+    Analysis.Associations String (PackageSources × Proc) :=
+  .ofList <| sources.flatMap fun a =>
+    let unit := PackageSources.of names layouts a
+    a.product.image.members.map fun member => (member.signature.name,unit,member.signature)
+
 def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=
   let names := Definitions.index p
@@ -108,16 +95,14 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
     let headers := units.flatMap (·.headers)
     Analysis.withMembers headers.length (admitted.map (·.file)) fun known =>
       admitted ++ headers.filter fun m => !known m.file
-  let packages := publishers (sources.map (PackageSources.of layouts))
-  let scope := fun file name => do
-    let some unit := packages.lookup name | throw "worker has no admitted source"
-    return (unit.admitted.sources.lexical.getD file {},{(← layouts.get) with children := unit.children})
-  let implementation := fun (q : Proc) words => do
-    let unit ← packages.lookup q.name
-    Physical.claim unit.admitted.sources q.origin q.location words
-  let captured := fun (q : Proc) => (packages.lookup q.name).any (·.admitted.sources.lexical.contains q.origin)
-  Catalog.ofProgram p (tables := tables) (scope := scope) (implementation := implementation) (captured := captured) fun q => do
-    let some unit := packages.lookup q.decl.name | return none
+  let packages := publishers names layouts sources
+  let publisher := fun name => match packages.lookup name with
+    | none => ({} : Publisher)
+    | some (unit,_) => unit.owner
+  Catalog.ofProgram p (publisher := publisher) fun q => do
+    let some (unit,header) := packages.lookup q.decl.name | return none
+    unless header.origin == q.decl.origin && header.location == q.decl.location do
+      throw "the retained declaration and the linked worker have different source sites"
     if ← Catalog.declaredProvider layouts names p q then return none
     if Frame.providerForwarder p q then return none
     withProjection (← unit.children.get) q (packageSource names unit)

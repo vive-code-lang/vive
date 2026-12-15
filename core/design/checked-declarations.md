@@ -727,7 +727,13 @@ and interleaving proofs use these definitions throughout the graph.
 For example, run `./dev coverage core/tests/integration/packages/direct direct_read`.
 The caller reaches the imported `wire_read` and `wire_copy<word>`.
 The reader finds each declaration before specializing its types and
-checking its instructions. A standalone `Source.Files` value can supply
+checking its instructions. If a Lean caller supplies several snapshots
+to `reportPackage`, the first image that publishes a linked worker
+supplies the declaration and its type scope. Moving that declaration
+to a different site invalidates its physical proof against the old
+worker, even if a later snapshot contains the old body.
+
+A standalone `Source.Files` value can supply
 only `texts`. The reader prepares each file’s lexical scope once and
 uses it for both Surface and labelled workers. For instance, an input
 of type `Counter` in a `proc` uses the same `type Counter = word` alias
@@ -779,10 +785,10 @@ Two declarations imply a fixed physical signature and an execution rule.
   valid index becomes its decoded element. An invalid index refuses
   without changing the word. Here index 2 becomes 5 and index 5 refuses.
   Both outcomes preserve memory. `sourceEvaluation` proves this rule
-  for the declaration at the worker’s site. If a Lean caller supplies
-  several snapshots of the same table to `reportPackage`, the first
-  declaration supplies both the header and the elements. `sourceTables`
-  covers all selected literal tables.
+  for the declaration at the worker’s site. `sourceTables` checks the
+  width and elements of every selected table against the first image
+  that publishes its linked name. If that image replaces the table
+  with a procedure, a later snapshot cannot supply the missing table.
   A numeric code column expands to a table with a qualified name. Try
   `./dev coverage core/std/byte_layouts.vive LECells.width`. Its four
   entries are 1, 2, 4 and 8.

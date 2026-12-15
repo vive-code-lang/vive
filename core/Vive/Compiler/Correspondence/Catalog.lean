@@ -65,24 +65,22 @@ def Recorded.specialize (r : Recorded) (types : List Ty) : Reads (r.source.speci
 
 abbrev Catalog.Entry := Thunk (Result (Option Recorded))
 
-/-- `none` denotes a supplied Core definition or archive boundary.
-    An error interpreting a retained definition never becomes a Core body. -/
+/-- Raw rows, their lexical scope and shared interfaces belong to the same publisher. -/
+structure Publisher where
+  tables : Tables.Pool := {}
+  scope : String → Result (Source.FrameInterface × Layouts) := fun _ => .error "missing lexical scope"
+  implementation : Proc → List String → Option Source.Signature := fun _ _ => none
+  captured : String → Bool := fun _ => false
+
+/-- A supplied Core definition has no Surface reading. Errors in a
+    retained declaration cannot become checked-only workers. -/
 structure Catalog where
   bodies : Std.HashMap String Catalog.Entry
-  tables : Tables.Pool := {}
-  /-- Lexical type names, frame layouts and progress promises at the worker’s site. -/
-  scope : String → String → Result (Source.FrameInterface × Layouts)
-  /-- The linked header and its modifiers select a shared interface. -/
-  implementation : Proc → List String → Option Source.Signature
-  /-- An archive can carry lowered declarations without the defining lexical scope. -/
-  captured : Proc → Bool
+  publisher : String → Publisher
 
-/-- Classify a declaration the first time a root reaches it. -/
-def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Recorded)) (tables : Tables.Pool := {})
-    (scope : String → String → Result (Source.FrameInterface × Layouts) := fun _ _ => .error "missing lexical scope")
-    (implementation : Proc → List String → Option Source.Signature := fun _ _ => none)
-    (captured : Proc → Bool := fun _ => true) : Catalog :=
-  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (deferredIndex fun _ => read q)) {},tables,scope,implementation,captured⟩
+def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Recorded))
+    (publisher : String → Publisher := fun _ => {}) : Catalog :=
+  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (deferredIndex fun _ => read q)) {},publisher⟩
 
 def Catalog.load (catalog : Catalog) (name : String) : Result (Option Recorded) :=
   match catalog.bodies[name]? with

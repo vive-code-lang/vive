@@ -24,34 +24,34 @@ private def issued (lookup : String → Option String → Option String) (d : So
     body := body.set! i {line with content}
   return {d with body}
 
-def labelled {catalog : Catalog} (cert : Certificate catalog q) (input : Checked)
+def labelled {owner : Publisher} (cert : Certificate owner q) (input : Checked)
     (scope : Frame.LinkedScope input := ⟨_,rfl⟩) (symbol := q.decl.name) (types : List Ty := []) : Result Frame.Script := do
   let s := cert.source.specialize types
   let d := s.declaration
   unless d.words.head? == some "proc" do throw Catalog.missingBody
-  let (_,layouts) ← catalog.scope q.decl.origin q.decl.name
+  let (_,layouts) ← owner.scope q.decl.origin
   let children ← layouts.children.get
   -- An adapter can replay the original declaration. A synthetic worker
   -- without any source rows cannot supply a replacement body.
   let slice? := children[q.decl.name]?.filter (·.original?.isSome)
   let site := Definitions.Caller.mk q.decl.origin (d.issuedIn q.decl.origin) q.decl.linkageOrigin
   let source := slice?.elim (.member site) (SourceLookup.projected q.decl.origin)
-  let lookup := source.worker catalog.tables.names
+  let lookup := source.worker owner.tables.names
   let rows := Frame.labelled (← issued lookup d)
   let resolve := fun n => Source.Targets.bound? n <|> lookup n none
   let fields := if layouts.fields.isEmpty then [] else ByteFields.visible layouts.fields s.environment.calls.nominals.bindings.toList
   Frame.scriptFrom {s with resolve,byteFields := fields,slice?} input symbol q.decl.origin
     rows.locals rows.lines {} (scope := scope) (physical := true)
 
-def mapper (catalog : Catalog) (q : Proc) (d : Source.Declaration) (n : String) : Option String :=
+def mapper (owner : Publisher) (q : Proc) (d : Source.Declaration) (n : String) : Option String :=
   let file := q.origin
   let issuer := d.callSites.back?.bind fun (_,files) => files[0]?.join
   let site := SourceLookup.member ⟨file,d.issuedIn file,q.linkageOrigin⟩
-  site.worker catalog.tables.names n issuer
+  site.worker owner.tables.names n issuer
 
 /-- Interpret the canonical byte loop with the mapper selected at its declaration.
     Resolve its operands against the linked declarations and methods. -/
-def loop (cert : Certificate catalog q) (input : Checked) (spec : MapSpec) (target : String)
+def loop (cert : Certificate owner q) (input : Checked) (spec : MapSpec) (target : String)
     (scope : Frame.LinkedScope input := ⟨_,rfl⟩) (symbol := q.decl.name) : Result Frame.Script :=
   let d := cert.source.declaration
   let file := q.decl.origin
@@ -61,63 +61,63 @@ def loop (cert : Certificate catalog q) (input : Checked) (spec : MapSpec) (targ
   let p := {p with body,deadlockFree := cert.source.deadlockFree}
   Frame.scriptOf {records := input.records,procs := scope.val.procs} input.methods p file (scope := scope.val)
 
-def mapCommands (cert : Certificate catalog q) (input : Checked)
+def mapCommands (cert : Certificate owner q) (input : Checked)
     (scope : Frame.LinkedScope input) (symbol := q.decl.name) : Result Frame.Script := do
   let d := cert.source.declaration
   let "map" :: args := d.words | throw "expected a byte map"
   let h ← Syntax.MapHeader.parse args
   let spec ← h.spec d.isPrivate
-  let some n := mapper catalog q.decl d h.mapper | throw "missing lexical mapper"
+  let some n := mapper owner q.decl d h.mapper | throw "missing lexical mapper"
   loop cert input spec n scope symbol
 
-def commands (cert : Certificate catalog q) (input : Checked) (scope : Frame.LinkedScope input := ⟨_,rfl⟩)
+def commands (cert : Certificate owner q) (input : Checked) (scope : Frame.LinkedScope input := ⟨_,rfl⟩)
     (symbol := q.decl.name) (types : List Ty := []) :=
   if cert.source.declaration.words.head? = some "map" then mapCommands cert input scope symbol
   else labelled cert input scope symbol types
 
-abbrev Translation (cert : Certificate catalog q) (ctx : Selection.Context) (graph : Checked)
+abbrev Translation (cert : Certificate owner q) (ctx : Selection.Context) (graph : Checked)
     (target : CheckedProc := q) (types : List Ty := []) :=
   Frame.Expansion (commands cert ctx.linked (symbol := target.decl.name) (types := types)) ctx graph target
 
-def translate (cert : Certificate catalog q) (ctx : Selection.Context) (graph : Checked)
+def translate (cert : Certificate owner q) (ctx : Selection.Context) (graph : Checked)
     (bindings : Frame.Bindings ctx.linked graph) (target : CheckedProc := q) (types : List Ty := []) :
     Result (Translation cert ctx graph target types) := do
   let b ← Frame.certifyCommands ctx graph target (commands cert ctx.linked bindings.scope target.decl.name types) bindings
   return by rw [bindings.unique] at b; exact b.body
 
-structure Body (cert : Certificate catalog original) (ctx : Selection.Context) (graph : Checked)
+structure Body (cert : Certificate owner original) (ctx : Selection.Context) (graph : Checked)
     (q : CheckedProc := original) (types : List Ty := []) where
   expansion : Translation cert ctx graph q types
   forward : Alignment.Certificate (Frame.withEntry graph expansion.proc) graph q.decl.name
   backward : Alignment.Certificate graph (Frame.withEntry graph expansion.proc) q.decl.name
 
-def body (cert : Certificate catalog q) (ctx : Selection.Context) (graph : Checked)
+def body (cert : Certificate owner q) (ctx : Selection.Context) (graph : Checked)
     (bindings : Frame.Bindings ctx.linked graph := {}) : Result (Body cert ctx graph) := do
   let t ← translate cert ctx graph bindings
   let interpreted := Frame.withEntry graph t.proc
   return ⟨t, ← Alignment.certify interpreted graph q.decl.name, ← Alignment.certify graph interpreted q.decl.name⟩
 
 /-- The interpreted instructions are the rows of a retained raw declaration. -/
-theorem Translation.rows {cert : Certificate catalog q} (t : Translation cert ctx graph worker types)
+theorem Translation.rows {cert : Certificate owner q} (t : Translation cert ctx graph worker types)
     (raw : cert.source.declaration.words.head? = some "proc") :
-    ∃ ms m d, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
+    ∃ ms m d, owner.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
       d ∈ m.declarations ∧ d.header.location = q.decl.location ∧ d.words.head? = some "proc" ∧
       cert.source.declaration.body = d.body ∧ cert.source.declaration.callSites = d.callSites ∧
       labelled cert ctx.linked (symbol := worker.decl.name) (types := types) = .ok t.script := by
   have made := t.parsed
   simp [commands,raw] at made
-  obtain ⟨ms,m,d,p,read,mem,file,decl,site,attached⟩ := cert.site
+  obtain ⟨ms,m,d,p,read,mem,file,decl,site,_,attached⟩ := cert.site
   rw [attached] at raw ⊢
   exact ⟨ms,m,d,read,mem,file,decl,site,raw,rfl,rfl,made⟩
 
 /-- The declaration determines the layouts, order, capture and delegated call. -/
-theorem Translation.mapping {cert : Certificate catalog q} (t : Translation cert ctx graph worker types)
+theorem Translation.mapping {cert : Certificate owner q} (t : Translation cert ctx graph worker types)
     (mapped : cert.source.declaration.words.head? = some "map") :
-    ∃ ms m d args h spec target, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
+    ∃ ms m d args h spec target, owner.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
       d ∈ m.declarations ∧ d.header.location = q.decl.location ∧ d.words = "map" :: args ∧
-      Syntax.MapHeader.parse args = .ok h ∧ h.spec d.isPrivate = .ok spec ∧ mapper catalog q.decl d h.mapper = some target ∧
+      Syntax.MapHeader.parse args = .ok h ∧ h.spec d.isPrivate = .ok spec ∧ mapper owner q.decl d h.mapper = some target ∧
       loop cert ctx.linked spec target (symbol := worker.decl.name) = .ok t.script := by
-  obtain ⟨ms,m,d,p,read,mem,file,decl,site,attached⟩ := cert.site
+  obtain ⟨ms,m,d,p,read,mem,file,decl,site,_,attached⟩ := cert.site
   have made := t.parsed
   generalize t.script = script at made ⊢
   simp only [commands,mapped,↓reduceIte] at made
@@ -134,7 +134,7 @@ theorem Translation.mapping {cert : Certificate catalog q} (t : Translation cert
     · cases made
   · cases made
 
-theorem Body.run {cert : Certificate catalog original} (b : Body cert ctx graph q types)
+theorem Body.run {cert : Certificate owner original} (b : Body cert ctx graph q types)
     (target : graph.findProc? q.decl.name = some q) :
     Link.SameRuns (Frame.withEntry graph b.expansion.proc) graph b.expansion.proc q policy oracle args m before out after observed :=
   b.expansion.run b.forward b.backward target
@@ -145,8 +145,8 @@ structure Instance (catalog : Catalog) (ctx : Selection.Context) (q : CheckedPro
   instance_ : Selection.instanceOf ctx.named q.decl.name = some key
   original : CheckedProc
   linked : ctx.linked.findProc? key.name = some original
-  captured : catalog.captured original.decl
-  cert : Certificate catalog original
+  captured : (catalog.publisher original.decl.name).captured original.decl.origin
+  cert : Certificate (catalog.publisher original.decl.name) original
 
 /-- A failed interpretation of a retained declaration cannot use an archive. -/
 def select? (catalog : Catalog) (ctx : Selection.Context) (q : CheckedProc) :
@@ -154,15 +154,16 @@ def select? (catalog : Catalog) (ctx : Selection.Context) (q : CheckedProc) :
   guard q.decl.nativeLeaf.isNone
   let ⟨i,inst⟩ ← (Selection.instanceOf ctx.named q.decl.name).attach
   let ⟨original,found⟩ ← (ctx.linked.findProc? i.name).attach
-  if captured : catalog.captured original.decl then
+  let owner := catalog.publisher original.decl.name
+  if captured : owner.captured original.decl.origin then
     let read ← certify? catalog original
     return read.map fun c => ⟨i,inst,original,found,captured,c⟩
   else none
 
 /-- Check the decoded image cached for this exact physical declaration. -/
-def Certificate.lookup (c : Certificate catalog q) (worker : CheckedProc) :
+def Certificate.lookup (c : Certificate owner q) (worker : CheckedProc) :
     Result (Tables.Certificate c.source.declaration worker) := do
-  let some ⟨t,hit⟩ := catalog.tables.index.get[q.decl.name]?.attach | throw "missing resolved table declaration"
+  let some ⟨t,hit⟩ := owner.tables.index.get[q.decl.name]?.attach | throw "missing resolved table declaration"
   let checked ← Tables.check t worker
   have image : Tables.image c.source.declaration = Tables.image t.raw := by
     rw [c.payload t hit]

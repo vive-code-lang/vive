@@ -42,16 +42,41 @@ private def allClaims (p : Checked) (query : Compiler.Correspondence.Reader)
     let claims := query.claims g named root {}
     for key in ["sourceEvaluation","sourceOwnership","selectedLink","sourceProgram"] do proved claims key
 
-private def testUnbound : IO Unit := do
-  let (loaded,_) ← unit "type Counter = word
+private def testSnapshots : IO Unit := do
+  let text := "type Counter = word
 pub proc inc in x:Counter out?:word ok = out err =
   add out x 1
   return ok
 end
 pub fn next(x:Counter):word => inc(x)?"
+  let (loaded,_) ← unit text
   for input in [{texts := loaded.texts}, {loaded.toFiles with preparedFrames := {}}] do
     let (source,p) ← admit input
     allClaims p (report source p)
+
+  let dir ← IO.currentDir
+  let request : Compiler.Package.SourceRequest :=
+    {identity := "counter@1", directory := dir.toString, sources := ["source.vive"]}
+  let capture := fun code => Compiler.Package.admitSources request [] []
+    (some (.ofList [((dir / "source.vive").toString,code)]))
+  let a ← capture text
+  let changed ← capture ("\n" ++ text.replace "add out x 1" "add out x 2")
+  let units := [a.product.image]
+  let p ← IO.ofExcept (Compiler.Package.link units)
+  let entry ← IO.ofExcept (Compiler.Entries.select p.procs "counter" "inc")
+  allClaims p (reportPackage units [a,changed] p) [entry]
+  let (g,named) ← IO.ofExcept (p.prepareRoots entry)
+  let v ← IO.ofExcept (Selection.validate (Selection.packages units) p g named entry)
+  if (Whole.certify (packageCatalog [changed,a] p units) v).isOk then
+    throw (IO.userError "recovered a moved instruction body from the next image")
+
+  let table ← capture "pub table inc u8\n  7 11\n"
+  let units := [table.product.image]
+  let p ← IO.ofExcept (Compiler.Package.link units)
+  let (g,named) ← IO.ofExcept (p.prepareRoots entry)
+  let rows := (reportPackage units [a,table] p).claims g named (← IO.ofExcept (g.procedure entry)) {}
+  let some (.string "unsupported") := Compiler.ProofReport.verdict? "sourceTables" rows
+    | throw (IO.userError "recovered a replaced table from the next image")
 
 private def packaged (files : Source.Files) (name : String) : IO Unit := do
   let dir ← IO.currentDir
@@ -446,7 +471,8 @@ private def testSlices : IO Unit := do
   allClaims projected reader (workers.map (·.decl.name))
   let src ← IO.FS.readFile path
   let edited ← Source.load path [(path.toString,src.replace "incoming" "item_in")]
-  let stale := {reader.catalog with tables := (fileCatalog edited projected).tables}
+  let tables := fileTables edited projected
+  let stale := {reader.catalog with publisher := fun name => {reader.catalog.publisher name with tables}}
   for q in workers do
     if let some (.ok _) := Physical.certify? stale q then
       throw (IO.userError "accepted a different authored slot with the same cached window")
@@ -683,7 +709,7 @@ def ProgramTests.correspondence : IO Unit := do
   testPlatformClock
   testValues
   testVariant
-  testUnbound
+  testSnapshots
   testRetained
   testScalarOrder
   testFrames
