@@ -1274,6 +1274,83 @@ def _dotted(value):
     return re.sub(r"\s*\.\s*", ".", root.strip()) + bracket + rest
 
 
+_HOLE = re.compile(r"(\{\w+\})")
+
+
+def _flat_reference(src, pos, indexed, shadow):
+    """Find the written separator that survives substitution in every checked row."""
+    from .numbers import observed_instance
+    from .templates import NAME, expand_name
+
+    term = NAME.match(src.text, pos)
+    if not term or not (shadow or "{" in term[0]) or not OPEN_INDEX.match(src.text, term.end()):
+        return
+    bindings = src.expanded_bindings[src.position(pos)[0]]
+
+    def selects(r, owner, field):
+        supplied = bindings.get(r.site, {})
+        if any(literal in supplied for part in (owner, field) if "{" in part
+               for literal in _HOLE.split(part)[::2]):
+            return False
+        names = ((owner, r.owner), (field, r.worker[len(r.owner) + 1:]))
+        for rows in src.type_rows.get((pos, r.site, r.worker), [()]):
+            _, instance = observed_instance(src, *r.site, pos, rows)
+            env = dict(instance.local or instance.bindings)
+            for spelling, label in names:
+                # Substitute holes only. A bound literal stem can supply its own separator.
+                value = _HOLE.sub(lambda h: expand_name(h[0], env)[1], spelling)
+                if value != label:
+                    return False
+        return True
+
+    for mark in re.finditer(r"\{\w+\}|_", term[0]):
+        if mark[0] == "_":
+            owner, field = term[0][:mark.start()], term[0][mark.end():]
+            if owner and field and all(selects(r, owner, field) for r in indexed):
+                # A single field can carry a rename. Other varying labels need
+                # the complete selected operand from _forward_index.
+                if len({r.suffix for r in indexed}) > 1 and not _HOLE.fullmatch(field):
+                    return
+                return re.compile(f"({re.escape(owner)})(_)({re.escape(field)})").match(src.text, pos)
+
+
+def _flat_part(src, i, word, role):
+    """Carry a composed name through a row that would capture it after the split."""
+    if "{" not in word:
+        return f"`{word}`" if role == "owner" and word.isidentifier() else word
+    if _HOLE.fullmatch(word):
+        return word
+    forms = [f for f in src.column_inputs if f["first"] <= i < f["stop"]]
+
+    def keep(form, text):
+        names = src.unquoted_names() | {k for f in forms for k in f.get("extra", ())}
+        values = [text] * len(form["rows"] or form["cells"])
+        return "{" + add(src, form, fresh(names, "column_" + role), values) + "}"
+
+    parts = _HOLE.split(word)
+    holes, fixed = {h[1:-1] for h in parts[1::2]}, parts[::2]
+    capture = None
+    for form in reversed(forms):
+        keys = form["fields"]
+        if not holes.isdisjoint(keys):
+            break
+        if any(k in fixed or "{" in k or k.startswith(fixed[0]) and k.endswith(fixed[-1]) for k in keys):
+            capture = form
+
+    # Until all inputs are bound, protect individual literal parts.
+    for j, literal in enumerate(fixed):
+        if not literal:
+            continue
+        for form in forms:
+            if form is capture:
+                break
+            if any(k == literal or "{" in k for k in form["fields"]):
+                parts[2*j] = keep(form, literal)
+                break
+    word = "".join(parts)
+    return keep(capture, word) if capture else word
+
+
 def _input_member(src, pos, field, indexed, shadow):
     """Use one replacement per written value when all selected rows agree."""
     from .numbers import observed_instance
@@ -1372,13 +1449,7 @@ def _selectors(src, reads, indexes, places, extra):
             i += 1
         match = _REFERENCE.match(src.text, pos) if indexed else _count_reference(src.text, pos)
         if not match and indexed:
-            for r in sorted(indexed):
-                if not (shadow or src.text[pos] == "{" or src.text.startswith(r.owner + "_{", pos)):
-                    continue
-                field = r.worker[len(r.owner) + 1:]
-                pattern = re.compile(r"([\w{}`]+)(_)(" + re.escape(field) + r"|\{\w+\}[\w{}]*)(?=\s*\[)")
-                if field and (match := pattern.match(src.text, pos)):
-                    break
+            match = _flat_reference(src, pos, indexed, shadow)
         if not match and indexed and _forward_index(src, pos, indexed, shadow):
             continue
         if not match and pos in src.member_terms and (field := _field(src, i, tokens[i].text)):
@@ -1391,8 +1462,6 @@ def _selectors(src, reads, indexes, places, extra):
                 names = cells.setdefault(i, {})
                 for r in sorted(indexed):
                     names[r.worker] = r.spelling(r.flat)
-                    if src.text.startswith(r.owner + "_{", pos):
-                        src.replace(pos, pos + len(r.owner) + 1, f"`{r.owner}`::")
             continue
         root, dot, suffix = match.groups()
         if not indexed and suffix not in ("len", "stride") and not (labels and "{" in suffix):
@@ -1417,8 +1486,11 @@ def _selectors(src, reads, indexes, places, extra):
                     for r in indexed):
                 start = _ungroup(src, pos, match.end(1))
                 _ungroup(src, start, match.end())
-                if dot == "_" and root.isidentifier():
-                    src.replace(*match.span(1), f"`{root}`")
+                if dot == "_":
+                    for group, role in ((1, "owner"), (3, "label")):
+                        word = _flat_part(src, i, match[group], role)
+                        if word != match[group]:
+                            src.replace(*match.span(group), word)
                 src.replace(*match.span(2), "::")
                 src.selector_marks[match.start(2)] = 1, "::"
                 if tail := tails.pop():

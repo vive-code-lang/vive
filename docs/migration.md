@@ -770,6 +770,13 @@ selected family. Inside `static for Book in [Shelf]`, the new
 becomes `Book::rate[0]` and reads Shelf. The same rule keeps
 `Book_{field}[0]` on Book while the row selects the field.
 
+A draft can build both names in a static row. For example,
+`B{book}_ma{ending}[0]` reads `Book::mark[0]` when `book` is
+`ook` and `ending` is `rk`. If the same split selects the correct
+column in every row, the migrated expression keeps those inputs.
+If a nested row would bind the new owner or label, migration
+carries the name into that row in an extra column.
+
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `` `Tags`::val ``. A local byte view
 named `Tags_val` keeps its original subscript. In a static loop's

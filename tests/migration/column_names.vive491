@@ -20,6 +20,10 @@ fn main():word
   if try stamp(edit data[..], 0, first)
     fail
   guard stamp(edit data[..], 1)? == 11 && data[0] == 255 && data[1] == 255
+  static for book shelf ending in [ook helf rk]
+    static for Book in [Shelf]
+      static for S{shelf} ma in [Book fee]
+        guard B{book}_ma{ending}[0] == "\xff" && S{shelf}_rate[0] == 2
   total := 0
   static for key in [cost cost_number]
     total = total *% 10 +% Book_{key}[0]
