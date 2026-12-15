@@ -133,7 +133,7 @@ def family (c : Family (spec : I → Call) K W (Payload W V) p)
 
 /-- An integer resident may travel through numeric registers. The model
     leaves other transfers unrestricted, including transfers of owners. -/
-def method [DecidableEq W] [DecidableEq V] (text : Raw.Meaning) (ty : Option IntDomain)
+@[nospecialize] def method [DecidableEq W] [DecidableEq V] (text : Raw.Meaning) (ty : Option IntDomain)
     (cfg : (p : Checked) → Family (spec : I → Call) S W (Payload W V) p)
     (read : I → A → Value) (field : V)
     (lookup : ∀ p s x, ∃ k, ((cfg p).world s x).object (.atom field)=read ((cfg p).request s x) k)

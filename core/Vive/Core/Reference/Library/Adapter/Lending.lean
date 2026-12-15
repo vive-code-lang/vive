@@ -15,7 +15,7 @@ def loans? (args : List Vive.Core.Slot) (n : Nat) (shared : List Nat) : Option L
     let out := fields .output
     some ⟨fields .input,.original,out,out⟩
 
-def observe [DecidableEq W] [DecidableEq V] (layout : Option Layout) (text : Meaning)
+@[nospecialize] def observe [DecidableEq W] [DecidableEq V] (layout : Option Layout) (text : Meaning)
     (spec : I → Call) (cfg : (p : Checked) → Family spec K W V p) : Contract :=
   match layout with
   | none => ⟨text,I,spec,fun p q => (cfg p).certify? q⟩
