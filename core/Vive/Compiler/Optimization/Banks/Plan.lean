@@ -51,14 +51,19 @@ def chooseLiteral (facts : Frame.Homes.Facts) (f : Cmp) (x y : Arg) (ok no : Nat
   | _,_ => none
 
 def Pair (a : CheckedProc) (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next : Nat) (out : Instr) : Prop :=
-  match a.code[next]?, out with
-  | some (.step (.bank (.restore dst bank)) yes _), .step (.set dst' x') to_ _ =>
-    dst < a.decl.slots.length ∧ bank = k ∧ dst' = dst ∧ Frame.Homes.sameWord facts x x' = true ∧ yes = to_
-  | _,_ => False
+  match out with
+  | .step (.set dst' x') to_ _ =>
+    match a.code[next]? with
+    | some (.step (.bank (.restore dst bank)) yes _) =>
+      bank = k ∧ dst' = dst ∧ yes = to_ ∧ dst < a.decl.slots.length ∧ Frame.Homes.sameWord facts x x'
+    | _ => False
+  | _ => False
 
 @[macro_inline] instance : Decidable (Pair a facts k x n out) := by
   unfold Pair Frame.Homes.sameWord
-  split <;> infer_instance
+  split
+  · split <;> infer_instance
+  · infer_instance
 
 def Allocation (facts : Frame.Homes.Facts) (d : Nat) (count : Arg) (y n : Nat) : Instr → Prop
   | .step (.alloc k size) yes no => k = d ∧ yes = y ∧ no = n ∧ Frame.Homes.sameWord facts count size
@@ -70,23 +75,27 @@ def Allocation (facts : Frame.Homes.Facts) (d : Nat) (count : Arg) (y n : Nat) :
 
 def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before after : Instr) : Prop :=
   match before with
-  | .ret _ | .jump _ | .step .choice .. => before = after
-  | .step (.alloc d size) y n => Allocation (aliases b pc) d size y n after
-  | .step (.fromWords ..) .. | .step (.move ..) .. => before = after
-  | .step (.reserve d _) .. => before = after ∧ (a.decl.slots[d]!.ty == Ty.owner) ∧ (b.decl.slots[d]!.ty == Ty.owner)
-  | .step (.bank (.copy d _ src ..)) .. => before = after ∧ d < a.decl.slots.length ∧ src < a.decl.slots.length
-  | .step (.bank .cleanup) .. => before = after ∧ ValueInputs.bankLayout a.decl = ValueInputs.bankLayout b.decl
-  | .step (.bank (.save k x)) y _ => k < a.decl.slots.length ∧ ((env.fixed = false ∧ Pair a (aliases b pc) k x y after) ∨ Kept (aliases b pc) k x y after)
-  | .step (.bank (.restore d k)) _ n =>
-    d < a.decl.slots.length ∧ k < a.decl.slots.length ∧ ((k ∉ full ∧ after = .jump n) ∨ before = after)
-  | .step (.protocol p) y n => (Op.canTakeFailure (.protocol p) = true ∨ y = n) ∧ before = after
-  | .step (.cmp f x y) ok no => before = after ∨ (chooseLiteral (aliases b pc) f x y ok no).map IR.Instruction.jump = some after ∨ revised (knowledge env b pc) before after
-  | .step op .. => scalar op = true ∧ (before = after ∨ revised (knowledge env b pc) before after)
+  | .ret _ | .jump _ => before = after
+  | .step op yes no =>
+    match op with
+    | .choice | .fromWords .. | .move .. => before = after
+    | .alloc d size => Allocation (aliases b pc) d size yes no after
+    | .reserve d _ => before = after ∧ (a.decl.slots[d]!.ty == Ty.owner) ∧ (b.decl.slots[d]!.ty == Ty.owner)
+    | .bank (.copy d _ src ..) => before = after ∧ d < a.decl.slots.length ∧ src < a.decl.slots.length
+    | .bank .cleanup => before = after ∧ ValueInputs.bankLayout a.decl = ValueInputs.bankLayout b.decl
+    | .bank (.save k x) =>
+      k < a.decl.slots.length ∧ ((env.fixed = false ∧ Pair a (aliases b pc) k x yes after) ∨ Kept (aliases b pc) k x yes after)
+    | .bank (.restore d k) =>
+      d < a.decl.slots.length ∧ k < a.decl.slots.length ∧ ((k ∉ full ∧ after = .jump no) ∨ before = after)
+    | .protocol p => (Op.canTakeFailure (.protocol p) = true ∨ yes = no) ∧ before = after
+    | .cmp f x y => before = after ∨ (chooseLiteral (aliases b pc) f x y yes no).map IR.Instruction.jump = some after ∨ revised (knowledge env b pc) before after
+    | _ => scalar op = true ∧ (before = after ∨ revised (knowledge env b pc) before after)
   | _ => False
 
 private def checkRule (read : Frame.Homes.Reader b) : Decidable (Rule env a b pc full i j) := by
   unfold Rule aliases
   rw [←read.property]
+  split <;> try infer_instance
   split <;> infer_instance
 
 instance : Decidable (Rule env a b pc full i j) := checkRule (Frame.Homes.reader b)
@@ -98,7 +107,9 @@ structure Scope where
 def Post (scope : Scope) (b : CheckedProc) (full : Mask) (i : Instr) :=
   scope.inner = true → ∀ ok, i = .ret ok → Covers (scope.methods.bound b) full ∧ scope.methods.mayReturn b.decl.name ok
 
-instance : Decidable (Post scope b full i) := by unfold Post Covers; infer_instance
+instance : Decidable (Post scope b full i) := by
+  unfold Post Covers
+  cases scope.inner <;> cases i <;> simp <;> infer_instance
 
 /-- A dirty position crosses a call in either direction only if the
 receiving position was included in the corresponding mark set. -/
@@ -188,14 +199,12 @@ theorem Body.allowed (body : Body a b ⟨env,true⟩) : Allowed env b b.decl.nam
   exact (post rfl _ (Option.some.inj (here.symm.trans site))).2
 
 private theorem Rule.narrow (ok : Rule env a b pc full i j) (h : Covers full held) : Rule env a b pc held i j := by
-  cases i <;> try exact ok
-  case step op y n =>
-    cases op <;> try exact ok
-    case bank op =>
-      cases op <;> try exact ok
-      obtain ⟨dst,k,empty|same⟩ := ok
-      · exact ⟨dst,k,.inl ⟨fun known => empty.1 (h _ known),empty.2⟩⟩
-      · exact ⟨dst,k,.inr same⟩
+  unfold Rule at ok ⊢
+  split at ok <;> try exact ok
+  split at ok <;> try exact ok
+  obtain ⟨dst,k,empty|same⟩ := ok
+  · exact ⟨dst,k,.inl ⟨fun known => empty.1 (h _ known),empty.2⟩⟩
+  · exact ⟨dst,k,.inr same⟩
 
 private theorem Point.narrow (ok : Point scope a b pc full i j) (h : Covers full held) : Point scope a b pc held i j := by
   obtain ⟨step,post⟩ := ok

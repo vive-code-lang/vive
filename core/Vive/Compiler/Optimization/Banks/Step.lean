@@ -20,7 +20,8 @@ theorem selected_pair (compress : env.fixed = false) (h : Match env policy a.pro
     (valid : k < a.proc.decl.slots.length) : Move env p q cfg policy i j a b pc s held ls rs w := by
   unfold Pair at paired
   split at paired <;> try contradiction
-  obtain ⟨dest,rfl,rfl,match_,rfl⟩ := paired
+  split at paired <;> try contradiction
+  obtain ⟨rfl,rfl,rfl,dest,match_⟩ := paired
   exact adjacent compress h before (by assumption) after (Correspondence.Frame.Homes.same_read match_ h.history.words) dest valid
 
 theorem kept (h : Match env policy a.proc b.proc pc full s ls rs)
@@ -135,35 +136,36 @@ theorem action (before : a.proc.code[pc]? = some src) (after : b.proc.code[pc]? 
   split at checked
   · exact (nonreturn _ rfl).elim
   · subst dst; left; rw [jump_tick before,jump_tick after]; exact .next (h.keep (h.seen.next after (.head _)) rfl (.jump after) rfl rfl)
-  · subst dst; exact choose h before after
-  · unfold Allocation at checked
-    split at checked <;> try contradiction
-    obtain ⟨rfl,rfl,rfl,count⟩ := checked
-    apply allocate h before after .alloc .alloc
-    simp only [runOp,Correspondence.Frame.Homes.same_read count h.history.words]
-  · subst dst; exact allocate h before after .words .words rfl
-  · subst dst; exact exchange h before after
-  · obtain ⟨rfl,l,r⟩ := checked
-    exact allocate h before after (.reserve l) (.reserve r) rfl
-  · obtain ⟨rfl,d,src⟩ := checked
-    exact transferCopy h before after d src
-  · obtain ⟨rfl,layout⟩ := checked
-    exact together h layout before after
-  · obtain ⟨width,paired|same⟩ := checked
-    · exact selected_pair paired.1 h before after paired.2 width
-    · exact kept h before after same width
-  · obtain ⟨valid,idx,⟨fresh,rfl⟩|rfl⟩ := checked
-    · exact empty_restore h fresh before after valid idx
-    · exact restore_both h before after valid idx
-  · obtain ⟨edge,rfl⟩ := checked
-    exact protocol h before after edge
-  · rcases checked with rfl|folded|other
-    · exact ordinary h before after rfl
-    · exact literal h before after folded
-    · exact replacement h before after rfl other
-  · obtain ⟨simple,rfl|other⟩ := checked
-    · exact ordinary h before after simple
-    · exact replacement h before after simple other
+  · split at checked
+    · subst dst; exact choose h before after
+    · subst dst; exact allocate h before after .words .words rfl
+    · subst dst; exact exchange h before after
+    · unfold Allocation at checked
+      split at checked <;> try contradiction
+      obtain ⟨rfl,rfl,rfl,count⟩ := checked
+      apply allocate h before after .alloc .alloc
+      simp only [runOp,Correspondence.Frame.Homes.same_read count h.history.words]
+    · obtain ⟨rfl,l,r⟩ := checked
+      exact allocate h before after (.reserve l) (.reserve r) rfl
+    · obtain ⟨rfl,d,src⟩ := checked
+      exact transferCopy h before after d src
+    · obtain ⟨rfl,layout⟩ := checked
+      exact together h layout before after
+    · obtain ⟨width,paired|same⟩ := checked
+      · exact selected_pair paired.1 h before after paired.2 width
+      · exact kept h before after same width
+    · obtain ⟨valid,idx,⟨fresh,rfl⟩|rfl⟩ := checked
+      · exact empty_restore h fresh before after valid idx
+      · exact restore_both h before after valid idx
+    · obtain ⟨edge,rfl⟩ := checked
+      exact protocol h before after edge
+    · rcases checked with rfl|folded|other
+      · exact ordinary h before after rfl
+      · exact literal h before after folded
+      · exact replacement h before after rfl other
+    · obtain ⟨simple,rfl|other⟩ := checked
+      · exact ordinary h before after simple
+      · exact replacement h before after simple other
   · contradiction
 
 end Vive.Compiler.Optimization.Banks
