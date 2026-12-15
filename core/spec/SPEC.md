@@ -814,6 +814,13 @@ with that type. A shift uses its data operand alone. Predicates
 produce `bool`.
 
 A single aggregate can supply several independent type arguments.
+Match computed aggregates and named inputs in declaration order.
+A typed slot still fixes the parameter’s storage.
+A source constructor and a worker use the same matching order.
+A receiving aggregate identifies contextual constructors through a
+generic result. The typed fields supply their arguments before
+literal defaults in calls, array elements and choices. Each arm of a
+choice can supply different arguments. Only the selected arm runs.
 A different spelling of a repeated scalar leaves the other matches
 intact. Checked slots must agree after alias expansion. An open
 literal defaults only after the typed operands and their written
@@ -1087,6 +1094,8 @@ An opaque record may require a shared view with `anchored Root`, as in `opaque r
 A returned projection can follow borrowed descriptors to its declared root. The chain stops at an owned position. For `temp:Position@base` with an owned `item`, `ref.local result temp.item` borrows storage in `temp`. A `ref<owner>@base` result cannot carry that address out of the worker, even through an intermediate reference. Return a field of the original view, return the item as an owned value, or unpack a loan stored in the position that actually points into the original view. [Projection rule](../Vive/Core/Loans.lean) · [Return cases](../tests/integration/place_values/check.py)
 
 A declaration may instead require a slice descriptor directly. For example, `opaque record WindowCursor<T> anchored slice<T> offset:word` permits `pos:WindowCursor<T>@data` when `data` is a live `slice<T>`. Its element type MUST be valid in storage. The descriptor remains a separate slot. A sibling or enclosing slice cannot replace that slot, even if both descriptors cover exactly the same bytes or are empty. After a control-flow join, a position may name the joined local descriptor. Either role of a paired position may have its own immutable typed slice as its root. The [paired slice example](../bench/slice-join/scopes.vive) opens `a` and `b` on the same vector and constructs `pos:Cursor@a&b`. Passing `b` before `a` to `read_pair` reverses the roles and fails admission. [Checked examples](../bench/scoped-records/slice-anchor/README.md) · [Library windows](../bench/slice-windows/README.md)
+
+When Surface stages a computed `pos:Position@view` input, the temporary names the caller's actual view, even when the procedure lists `view` after `pos`. Both arms of a conditional must retain that same view. [Scoped call inputs](../tests/integration/source_forms/logical_calls/results.py)
 
 Construction requires the named view to be live. Moving or passing an already-live scoped record MUST retain that exact view slot; a different view of the same root type cannot substitute. A scoped formal's view is a live incoming shared reference, typed slice or byte descriptor of the declared access mode. The procedure retains that view on both ordinary exits. Each exit independently declares whether the record remains live, and a returned record retains the corresponding caller view. A live scoped record prevents dropping or changing its view and backing through the ordinary loan chain. Closing it releases its own fields according to their disposal duties, not the collection. Returned item references may outlive the iterator when their declared collection view remains live. The [scoped-record facts](../Vive/Core/ScopedRecords.lean), including `live_protects` and `cannot_switch`, concern these per-frame dependency tests; they are not full checker/native or foreign-lifetime refinement proofs.
 

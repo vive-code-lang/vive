@@ -66,19 +66,31 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
     emit s (["pack",out] ++ operands)
   return out
 
+def producerType? (s : State) (t : Token) (args : Array Expr) (written : Option String := none) : Option ProducerType := do
+  let prior ← s.producers[(t.line,t.column,written)]?
+  guard (prior.token == t && decide (prior.operands = args))
+  return prior
+
+/-- Written arguments can leave a field open. Keep this answer
+    separate from an ordinary query, which can default that field. -/
+private def writtenCall (t : Token) (args : Array Expr) (expected : Option String)
+    (query : Compile (Option String)) : Compile (Option String) := do
+  let written := some (expected.getD "")
+  if let some old := producerType? (← get) t args written then
+    return if old.spelling.isEmpty then none else some old.spelling
+  -- An untyped operand has no spelling. Remember that result too.
+  let ty ← query
+  modify fun s => {s with producers := s.producers.insert (t.line,t.column,written) ⟨t,args,ty.getD "",none⟩}
+  return ty
+
 @[inline] def operandContext (ctx : State) : OperandContext Compile :=
-  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt⟩
+  ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,ctx.shapes.placeEvidence ctx.inputViews.lookup,callAt,writtenCall⟩
 
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
   ⟨operandContext ctx,id,hint⟩
 
 def operandLift (t : Token) : MonadLiftT (Except String) Compile :=
   ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩
-
-def producerType? (s : State) (t : Token) (args : Array Expr) : Option ProducerType := do
-  let prior ← s.producers[(t.line,t.column)]?
-  guard (prior.token == t && decide (prior.operands = args))
-  return prior
 
 def arrayType (hint : Expr → Compile String) (t : Token) (args : Array Expr) : Compile String := do
   letI := operandLift t

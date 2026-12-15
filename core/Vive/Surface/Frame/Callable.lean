@@ -103,29 +103,9 @@ private def AliasScope.refinesScalar (s : AliasScope) (params : List String) (ol
   let .ok t := scope.resolve params actual.spelling | return false
   return (t.isScalar || t matches .var _) && (t == old || (scope.resolve params old.spelling).toOption.any (· == t))
 
-/-- Collect written arguments independently. Core matches the expanded slots. -/
-def AliasScope.capture (s : Option AliasScope) (params : List String) (known : Core.TypeBindings.Env)
-    (formal actual : Core.Ty) : Core.TypeBindings.Env :=
-  Core.TypeBindings.gather (m := Id) (fun bs p ty =>
-    match bs.lookup p with
-    | none => (p,ty) :: bs
-    | some old => if old != ty && s.any (·.refinesScalar params old ty) then (p,ty) :: bs else bs)
-    known formal actual
-
-/-- A matching application supplies arguments that storage may omit.
-    Open the aggregate before giving up on an unmatched constructor. -/
-def AliasScope.writtenArguments (scope : Option AliasScope) (caller params : List String) (decl actual : String) :
-    Except String Core.TypeBindings.Env := do
-  let f ← Core.parseTy params (unanchored decl)
-  let a ← Core.parseTy caller (unanchored actual)
-  let collect := fun (formal supplied : Core.Ty) =>
-    AliasScope.capture scope caller [] formal.referent supplied.referent
-  let known := collect f a
-  unless hasUnbound known f do return known
-  let some aliases := scope | return known
-  let scope ← aliases.get
-  let some (f,a) := aliases.inputs? scope f f a | return known
-  return known ++ collect f a
+-- No source name has this spelling. An incompletely inferred
+-- constructor can still supply its other arguments.
+def openArgument := "#`open"
 
 namespace Callable
 
@@ -311,9 +291,16 @@ def completeTarget (args : List String) (target : String) :=
 abbrev applied (c : Callable) := completeTarget c.inferred
 
 private def bindInput (bindings : Core.TypeBindings.Env) (f a : Core.Ty)
-    (aliases : Option AliasScope := none) (params : List String := []) :=
+    (aliases : Option AliasScope := none) (params : List String := []) : Core.TypeBindings.Env :=
   let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
-  AliasScope.capture aliases params bindings f a
+  Core.TypeBindings.gather (m := Id) (fun bs p ty =>
+    -- The lexical query can preserve an open field in a compound
+    -- argument. A slot needs a complete type from another input or result.
+    if ty == .var openArgument || ty.anyTerm (· == .named openArgument []) then bs else
+    match bs.lookup p with
+    | none => (p,ty) :: bs
+    | some old => if old != ty && aliases.any (·.refinesScalar params old ty) then (p,ty) :: bs else bs)
+    bindings f a
 
 /-- If slot matching selects different storage from an erased lexical
     argument, the worker and its result must use the same specialization. -/
@@ -321,13 +308,18 @@ private def preferSlots (c : Callable) (aliases : AliasScope) (scope : Core.Type
     (params : List String) (evidence : TypeEvidence)
     (known : Core.TypeBindings.Env) (complete : Bool) : Core.TypeBindings.Env := Id.run do
   let typeOf := c.frame.withTypes id
+  let mut closed := none
   let mut chosen := []
   for (slot,actual) in evidence do
     unless complete || slot.live do continue
     let some raw := typeOf slot | continue
     let raw := unanchored raw
     let actual := unanchored actual
+    if closed == some raw then continue
     let .ok f := scope.resolve c.typeParams raw | continue
+    unless hasUnbound chosen f do
+      closed := some raw
+      continue
     let .ok a := scope.resolve params actual | continue
     for (p,t) in bindInput [] f a do
       if (chosen.lookup p).isSome then continue
@@ -344,16 +336,16 @@ private def preferSlots (c : Callable) (aliases : AliasScope) (scope : Core.Type
 /-- A structural match keeps the caller's spelling. If a constructor
     hides a parameter, resolve this pair before inspecting later evidence.
     Core checks every actual against the completed signature. -/
-def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
-    (associations : Associations) (captured : TypeNames) (params : List String)
-    (aliases : Option AliasScope) (complete allTypes : Bool) : Except String Callable := do
-  if c.typeParams.isEmpty then return c
+def inputBindings (c : Callable) (evidence defaults : TypeEvidence)
+    (captured : TypeNames) (params : List String) (aliases : Option AliasScope)
+    (complete : Bool) : Except String (Core.TypeBindings.Env × Bool) := do
   -- An interface receiver fixes associated types in the resolved scope.
   let scope : Core.TypeScope ← if c.frame.member.isSome then aliases.elim (pure {}) (·.get) else pure {}
   let deferred := if c.frame.member.isNone then aliases else none
   let typeOf := c.frame.withTypes id
   let mut bindings := []
   let mut erased := false
+  let mut matched : Option (String × String) := none
   let mut filled := false
   for (formal,actual) in evidence ++ defaults do
     -- With all parameters fixed, only a written value can refine a scalar.
@@ -362,6 +354,7 @@ def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
       let value := if actual.startsWith "ref<" then (actual.drop 4).dropRight 1 else actual
       unless AliasScope.hasArguments deferred value do continue
     let some declared := typeOf formal | continue
+    if matched.any (fun (k,v) => k == declared && v == actual) then continue
     let .ok f := if c.typeParams.contains declared then .ok (.var declared)
       else scope.resolve c.typeParams (unanchored declared) | continue
     let .ok a := scope.resolve params (unanchored actual) | continue
@@ -385,22 +378,41 @@ def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
         if let some (expected,value) := aliases.inputs? expanded target f a then
           bs := bindInput bs expected value deferred params
         bs := bs ++ bindInput [] target stored
+    if erased then matched := some (declared,actual)
     bindings := bs
     if !filled && c.typeParams.all (fun n => (bs.lookup n).isSome) then
       unless deferred.any (fun s => !s.erasing.get.isEmpty) do break
       filled := true
-  if c.frame.member.isSome then
-    if let some receiver := bindings.lookup "Self" then
-      if let some types ← c.associated? associations captured receiver then return ← c.specialize types
   if let some aliases := deferred then
     if erased then
       bindings := c.preferSlots aliases (← aliases.get) captured params evidence bindings complete
-  let types := c.typeParams.map fun n => (bindings.lookup n).elim n captured.spelling
-  let resolved ← c.specialize types
-  let typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)
-  let inferred := if !typeParams.isEmpty then []
-    else if allTypes then types else if erased then types.take (c.erasedPrefix deferred) else []
-  return {resolved with typeParams, inferred}
+  return (bindings,erased)
+
+/-- The argument list retains declaration order. A receiver can
+    select an interface implementation and its associated types. -/
+def inferArguments (c : Callable) (evidence defaults : TypeEvidence)
+    (associations : Associations) (captured : TypeNames) (params : List String)
+    (aliases : Option AliasScope) (complete : Bool) :
+    Except String (Callable × List (String × String) × Bool) := do
+  let (bindings,erased) ← c.inputBindings evidence defaults captured params aliases complete
+  if c.frame.member.isSome then
+    if let some receiver := bindings.lookup "Self" then
+      if let some types ← c.associated? associations captured receiver then
+        return (← c.specialize types,[],false)
+  let typeParams := c.typeParams.filter fun n => (bindings.lookup n).isNone
+  let args := c.typeParams.filterMap fun n => (bindings.lookup n).map fun t => (n,captured.spelling t)
+  return ({c with typeParams},args,erased)
+
+def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
+    (associations : Associations) (captured : TypeNames) (params : List String)
+    (aliases : Option AliasScope) (complete allTypes : Bool) : Except String Callable := do
+  if c.typeParams.isEmpty then return c
+  let (proc,args,erased) ← c.inferArguments evidence defaults associations captured params aliases complete
+  if args.isEmpty then return proc
+  let resolved ← proc.mapTypesM (specializeAnnotation args)
+  let inferred := if !proc.typeParams.isEmpty then [] else
+    if allTypes then args.map Prod.snd else if erased then (args.take (c.erasedPrefix aliases)).map Prod.snd else []
+  return {resolved with inferred}
 
 end Callable
 

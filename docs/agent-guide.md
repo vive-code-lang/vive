@@ -1463,7 +1463,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-`type` preserves identity. Scalar inputs, fields and arithmetic keep the first matching type arguments. Loan choices keep the first referent type. Borrowed literals inherit input width. Structural integers admitting 0 and 1 accept bool. `domain Octet = u8` needs `Octet(x > 0)`. `~Octet(0)` yields 255.
+`type` preserves identity. Inputs, fields and arithmetic keep the first matching type arguments for their storage. Loan choices keep the first referent type. Borrowed literals inherit input width. Structural integers admitting 0 and 1 accept bool. `domain Octet = u8` needs `Octet(x > 0)`. `~Octet(0)` yields 255.
 
 `squares.vive`
 
@@ -1512,9 +1512,7 @@ Zero divisors return `Reply.Err(0)` **on success**. `?` propagates refusal on ov
 record Pair low high:word derive copy forget
 variant Choice = Empty | Both pair:Pair derive copy forget
 
-fn ordered(a b:word):Choice
-  if a > b return Choice.Empty()
-  return Choice.Both(Pair(a, b))
+fn ordered(a b:word):Choice => if a > b then .Empty() else .Both(.(a, b))
 
 pub fn distance(a b:word):word
   choice := ordered(a, b)?
@@ -1523,7 +1521,7 @@ pub fn distance(a b:word):word
     Both(pair) => return pair.high - pair.low
 ```
 
-Pass fields in order. With `Choice` expected, `Both` means `Choice.Both`. Quote `Both` to call a procedure. Use `return` to leave the function.
+Both arms receive `Choice`. `.(a,b)` builds a `Pair`. Quote `Both` to call a procedure.
 
 ### Import a nominal type with its operations
 

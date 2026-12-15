@@ -1730,6 +1730,47 @@ a field `value:Key<P,T>` initialized with `x:Key<f32,word>`
 supplies `P = f32` and `T = word`. A choice between the projected
 field and `x` keeps `Key<f32,word>`.
 
+With `type Tag<I> = word`, let `a:Box<Tag<u8>>` and
+`b:Box<Tag<u16>>` be inputs to a worker
+`step<I:integer>(x y:Box<Tag<I>>, n:I)`. If `id` returns its input,
+`step(id(a)?, b, 255)?` chooses `u8` for `I`. Binding the first
+input to a local gives the same result. Passing `u16(255)` fixes
+the storage of `n` and selects `u16`.
+
+The receiving type identifies a variant case such as `.Some(...)` or
+a record written as `.(...)`, even through a generic call. Match
+its fields as for the qualified case or named record. When a
+parameter is shared by two aggregates, a known peer gives earlier
+literal fields their types. For example, `keep(Row(0,x),id(b)?)?`
+with `x:Tag<u8>` and `b:Row<u32,Tag<u16>>` infers
+`Row<u32,Tag<u8>>` for `keep<T>(a b:T):T`.
+A named constructor of literals can supply the family while typed
+fields of a contextual peer supply the arguments. For example,
+`keep(Box(255),.(u8(1)))?` selects `Box<u8>`. Use
+`keep<Box<word>>(Box(255),.(u8(1)))?` to select word storage.
+With `type Echo<A> = A`, `a:T` and `b:Echo<T>` share the same
+parameter. A shared reference to an aggregate can supply the
+referent’s arguments. If a field alias names another parameter
+that its storage omits, match that argument independently.
+When one parameter stands for a whole aggregate, its first matching
+application must describe the complete storage after alias expansion.
+A field or cell selection reads the storage of its producer. To give
+a list a specific element type before indexing it, declare the array
+first or supply the type on a named constructor such as `Box<word>(1)`.
+For `y:u16`, `word(y +% y)` keeps the addition at 16 bits and gives
+the field word storage.
+A named constructor in either arm can identify the family of a fresh
+choice. With `record Byte n:u8`, `if flag then .(7) else Byte(0)`
+selects a `Byte`. When the arms share a record family, each can supply
+typed fields before either defaults its literals. With `x:Tag<u8>`
+and `y:Tag<u16>`, `if flag then .(0,y) else Row(x,0)` selects
+`Row<Tag<u8>,Tag<u16>>`. Only the selected arm runs. An empty case
+can take its arguments from the receiving variant.
+In `[Row(x,0),Label(0,y)]` with
+`type Label<B,A> = Row<Tag<A>,Tag<B>>`, the second element receives
+`Label<u16,u8>` while the array keeps the first element’s spelling.
+[Computed aggregate inputs](../../core/tests/integration/source_forms/logical_calls/constructors.py)
+
 If two or more scalar inputs share the selected storage, keep the
 first supplied type application for that storage. This applies to a
 bare call parameter, repeated fields, array elements and the scalar
@@ -2793,6 +2834,12 @@ A returned tuple reads scalar operands in order and stages their values before p
 An individual loan opens in its destination slot. A partition that requires several grants publishes all its results together after the last cut. If a later operand of the same return propagates refusal, cleanup drops the earlier grants in reverse order, except those kept by the failure exit. An explicit recovery handler controls its own cleanup. Returning a result already in its named slot keeps the existing grant. For example, `return src[..cut], src[cut..]` lends two windows of `src` on success and leaves both result slots vacant on implicit refusal. [Borrowed results](#vc-005)
 
 In a logical expression, `if test then a else b` evaluates the test once and evaluates only the selected arm. It may appear inside arithmetic, another condition or a call argument. A computed operand takes its usual propagation edge on refusal. Parentheses make the extent of the else arm explicit in larger expressions. Short-circuit guards, indented matches, word ranges and borrowed byte iteration use the same Core control flow. A default match case is written `_ =>`.
+
+A record, variant or fixed array input gives both arms their expected type.
+With an input `extra:Maybe<u8>`, `read_tag(if ready then .Some(7) else .Empty())?`
+constructs one `Maybe<u8>`. A scoped input retains the view passed by the
+caller, even when that view is a later input with a different local name.
+[Conditional inputs](../../core/tests/integration/source_forms/logical_calls/results.py)
 
 Integer choices use the common type of their arms, as do `min` and `max`. A typed arm sets the width of a literal expression in the other arm. If both arms are literal expressions they take the destination type, or default to `i64` if either contains a negative literal and `word` otherwise. A floating choice preserves the arms' common precision and gives a decimal literal that precision. Selecting a float needs no ambient grant. For example, if `x` is an `i8`, `pick := if ready then x else -2` binds an `i8`. [Conditional cases](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 

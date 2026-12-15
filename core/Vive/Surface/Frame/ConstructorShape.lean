@@ -111,9 +111,22 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : Recor
   if !c.needsInference then
     guard (calls.storageType? ty == some target)
     return c.args
-  let formal ← (calls.typeScope.resolveApp [] c.family (c.shape.parameters.map Core.Ty.var)).toOption
-  let bindings ← formal.receiverBindings? target
-  c.shape.parameters.mapM fun p => (bindings.lookup p).map calls.spelling
+  let params := c.shape.parameters
+  let args := params.map Core.Ty.var
+  let infer := fun (formal actual : Core.Ty) => do
+    let bindings ← formal.receiverBindings? actual
+    params.mapM fun p => (bindings.lookup p).map calls.spelling
+  if let some aliases := calls.aliasScope then
+    if !aliases.erasing.get.isEmpty then
+      let written := do
+        let peer ← (Core.parseTy calls.parameters (unanchored expected)).toOption
+        let (x,y) ← aliases.inputs? calls.typeScope target (.named c.family args) peer
+        infer x y
+      if let some selected := written then return selected
+  infer (← (calls.typeScope.resolveApp [] c.family args).toOption) target
+
+def Callables.erasesArguments (s : Callables) :=
+  s.aliasScope.any (fun scope => !scope.erasing.get.isEmpty)
 
 def contextualConstructor (name : String) := name == "." || name == "[]"
 
@@ -134,40 +147,48 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     guard (name == ".")
   let ty ← expected
   let storage ← calls.storageType? ty
-  if let .array n elem := storage then return (ty, .elements (some n) elem)
+  -- Construct each cell with its supplied arguments.
+  let elements := fun count elem => Id.run do
+    let written := do
+      guard calls.erasesArguments
+      let (_,name) ← calls.indexedElement? shapes ty
+      (Core.parseTy calls.parameters name).toOption
+    return (ty,ConstructorFields.elements count (written.getD elem))
+  if let .array n elem := storage then return elements (some n) elem
   guard (name == "[]")
   match storage with
   | .slice .bytes => return (ty, .byteTable)
-  | .slice elem | .view false elem | .ref (.array _ elem) => return (ty, .elements none elem)
+  | .slice elem | .view false elem | .ref (.array _ elem) => return elements none elem
   | .bytes | .packedBytes false _ => return (ty, .elements none .octet)
   | _ => none
 
-/-- A typed choice lends one array when every arm packs the same
-    number of elements. The whole choice then owns its disposal. -/
+def Callables.aggregateInput (calls : Callables) (ty : String) :=
+  calls.storageType? ty matches some (.array ..) | some (.named ..)
+
+/-- A typed aggregate gives both arms a destination. When both arms
+    lend literal arrays, the choice owns one shared array. -/
 def choiceHome? (shapes : RecordShapes) (calls : Callables) (context dest : Option String)
     (e : Expr) : Option String := do
   let ty ← context
-  let (layout,n) ← arms e none
-  if let (.elements none elem, some count) := (layout, n) then
+  guard (!shapes.isScalar ty)
+  if calls.aggregateInput ty then
+    guard dest.isNone
+    return ty
+  let (t,n) ← rows e
+  let (_,layout) ← constructorType? shapes calls t context
+  if let (.elements none elem, some count) := (layout,n) then
     return calls.spelling (.array count elem)
   guard dest.isNone
   return ty
 where
-  -- Resolve the receiver at the first constructor. An existing slot
-  -- already types its arms unless it needs an array to lend.
-  arms : Expr → Option ConstructorFields → Option (ConstructorFields × Option Nat)
-    | .call {text := "if word", ..} ⟨[_,yes,no]⟩, known => do
-      let (layout,n) ← arms yes known
-      let (_,m) ← arms no (some layout)
-      return (layout, if n == m then n else none)
-    | .propagate _ x, known => arms x known
-    | .call t xs, known => do
-      let list := t.text == "[]" && !xs.isEmpty
-      guard (list || (dest.isNone && t.text == "."))
-      let layout ← known <|> (constructorType? shapes calls t context).map Prod.snd
-      guard (dest.isNone || layout matches .elements none _)
-      return (layout, if list then some xs.size else none)
-    | _, _ => none
+  rows : Expr → Option (Token × Option Nat)
+    | .propagate _ x => rows x
+    | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
+      let (t,n) ← rows yes
+      let (_,m) ← rows no
+      return (t,if n == m then n else none)
+    | .call t xs => if t.text == "[]" && !xs.isEmpty then some (t,some xs.size) else none
+    | _ => none
 
 /-- A move stays in its source until publication if it names a slot.
     An opened projection also has a slot. An unopened wrapper must

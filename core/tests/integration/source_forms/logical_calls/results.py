@@ -108,12 +108,12 @@ pub fn caller(key:word):word
         self.check_framed()
 
     def test_scoped_choice_uses_the_local_lender(self):
-        fn = self.export("""opaque record Pos anchored bytes index:word
-fn start(data:bytes) -> pos:Pos@data
+        fn = self.export("""opaque record Pos<I> anchored bytes index:I
+fn start(data:bytes) -> pos:Pos<word>@data
   return Pos(0)
-fn back<T:integer>(items:bytes, offset:T) -> pos:Pos@items
+fn back<T:integer>(items:bytes, offset:T) -> pos:Pos<word>@items
   return Pos(items.len - word(offset))
-fn read_at(src:bytes, take pos:Pos@src) -> value:word
+fn read_at(src:bytes, take pos:Pos<word>@src) -> value:word
   unpack pos index
   return src[index]
 pub fn caller(row:bytes, end:word) -> value:word
@@ -126,6 +126,31 @@ pub fn caller(row:bytes, end:word) -> value:word
         row = (c.c_uint8 * 3)(71, 23, 5)
         assert [observe(fn, row, len(row), end)[0] for end in (0, 1)] == [23, 5]
         self.check_framed()
+
+    def test_conditional_inputs_use_the_variant_and_the_callers_view(self):
+        source = """opaque record Pos anchored bytes index:word
+record Byte n:u8 derive copy forget
+variant Maybe<T> = Empty | Some item:T derive copy forget
+fn at(row:bytes, i:word) -> p:Pos@row
+  return Pos(i)
+fn use_at(take p:Pos@src, src:bytes, extra:Maybe<u8>):word
+  unpack p i
+  local := extra
+  match local
+    Empty => return src[i]
+    Some(n) => return src[i] +% word(n)
+pub fn caller(row:bytes, which:word):word
+  first := which == 0
+  extra := if first then .(7) else Byte(0)
+  return use_at(if first then at(row,0)? else at(row,1)?, row, if first then .Some(extra.n) else .Empty())?
+"""
+        fn = self.export(source, [BYTE, WORD, WORD])
+        row = (c.c_uint8 * 2)(23, 5)
+        assert [observe(fn, row, len(row), k)[0] for k in (0, 1)] == [30, 5]
+        self.check_framed("sourceOwnership", "selectedExecution")
+        self.source.write_text(source.replace("caller(row:bytes", "caller(row other:bytes")
+                                     .replace("at(row,1)", "at(other,1)"))
+        self.assert_rejected([VIVE, "check", self.source], "different view")
 
     def test_constructor_and_edits_preserve_the_field_position(self):
         source = """opaque record Data n:word

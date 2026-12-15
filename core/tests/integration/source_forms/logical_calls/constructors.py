@@ -506,6 +506,68 @@ pub fn caller(p:bool, n:word) -> count bits flag:word
         assert observe(fn, False, 1) == (0, 0x4B800000, 1)
         self.check_framed("sourceProgram")
 
+    def test_computed_arguments_precede_later_spellings_of_the_same_storage(self):
+        fn = self.export("""type Tag<I> = word
+record Row<X,T> value:X tag:T derive copy forget
+type Label<I,X> = Row<Tag<X>,Tag<I>>
+type Key<X,I> = Label<I,X>
+type Echo<A> = A
+record Pair<X,I> a b:Key<X,I> n:I derive copy forget
+variant Maybe<T> = Empty | Some item:T derive copy forget
+record Box<T> v:T derive copy forget
+fn id<T>(x:T):T => x
+fn inside<T>(b:Box<T>):T => b.v
+fn loan<T>(x:&T):&T@x => &x
+fn with_view<T>(item:T, peer:&T):T => item
+fn keep<T>(a:T, b:Echo<T>):T => a
+fn width<X:integer>(x:Tag<X>, n:X):word => sizeof<X>()
+fn measure<X,I>(a b:Key<X,I>, n:X, m:I):word => sizeof<X>() *% 16 +% sizeof<I>()
+fn size<A,B>(r:Row<A,B>, n:B):word => sizeof<B>()
+fn extent<I,B>(r:Row<Tag<I>,B>, n:I):word => sizeof<I>()
+fn relay<T>(item:Row<u32,T>):T => item.tag
+fn step<X,I:integer>(a b:Key<X,I>, n:I):word => word(n +% 1)
+fn finish<I:integer>(a b:Maybe<Tag<I>>, n:I):word
+  branch := a
+  match branch
+    Empty => return word(n +% 1)
+    Some(v) => return word(n +% 1) +% v
+pub fn caller(c:word) -> value stored optional:word
+  x:Tag<u8> := 1
+  y:Tag<u16> := 2
+  a:Key<u32,u8> := Row(0, x)
+  if c >= 3
+    pair := if c == 3 then .(0,y) else Label(x,0)
+    both := measure(keep(.(0,y),Row(x,0))?,a,255,255)?
+    from_view := with_view(Key(x,0),loan(a)?)?
+    selected := measure(pair,from_view,255,255)?
+    return both selected pair.tag
+  if c == 2
+    whole := keep<Row<u8,word>>(inside(Box(Row(u8(3),0)))?, .(0,u16(5)))?
+    anchor:Row<Tag<u16>,word> := Row(y,7)
+    retained := extent(keep(Box(Row(x,0)).v,anchor)?,255)?
+    wrapped := step([Row(x,0),Label(0,y)][0],a,65535)?
+    storage := size(whole,255)?
+    return storage retained wrapped
+  b:Key<u32,u16> := Row(0, y)
+  earlier := keep(Row(value:0, tag:x), id(b)?)?
+  rows := [id(earlier)?, b]
+  n := if c == 0 then step(id(rows[0])?, b, 255)? else step(id(a)?, b, u16(255))?
+  first := if c == 0 then Box(0) else Box(x)
+  p := Pair(id(.(value:0, tag:first.v))?, b, 255)
+  fresh := keep(Row(255,u16(2)), .(u8(5),0))?
+  fixed := size([.(0,u8(1)), fresh][0], 255)?
+  held := word(p.n +% 1) +% width(earlier.value, 255)? +% word(fresh.value +% 1) +% fixed
+  last:Maybe<Tag<u16>> := Maybe.Some(y)
+  choice := finish(relay(.(0, if c == 0 then .Some(x) else id(Maybe.Empty())?))?, last, 255)?
+  return n held choice
+""", [WORD])
+        assert observe(fn, 0) == (0, 6, 1)
+        assert observe(fn, 1) == (256, 6, 0)
+        assert observe(fn, 2) == (8, 1, 0)
+        assert observe(fn, 3) == (18, 18, 2)
+        assert observe(fn, 4) == (18, 18, 0)
+        self.check_framed("sourceProgram", "selectedExecution")
+
     def test_aggregate_peers_retain_independent_type_arguments(self):
         source = """type Flag<I> = bool
 type Key<P,T> = T
@@ -516,9 +578,12 @@ record Box<P,Q,T> row:Row<P,Q,T> derive copy forget
 fn read<P,T>(v:&Key<P,T>):&Key<P,T>@v => &v
 fn first<P,Q,T>(box:Box<P,Q,T>):T => box.row.a
 fn follow<T>(a b:Pair<T,T>):T => a.a
+fn extent<T,P>(a:T, b:Key<P,T>, n:P):word => sizeof<P>()
 fn high<P,Q,T>(row:Row<P,Q,T>, x:Q):Q => x
 fn pick<I:float>(tag:Flag<I>, x:I):I => if tag then x else -x
 pub fn caller(n:word) -> stored inline typed:word
+  named:Key<u16,Pair<bool,bool>> := Pair(true,false)
+  guard extent(Pair(false,true), named, 255)? == 2
   key:Check<f64> := n != 0
   a := read(key)?
   b:Key<f32,Flag<f32>> := true

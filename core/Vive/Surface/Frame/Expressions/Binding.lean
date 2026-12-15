@@ -216,13 +216,13 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if projecting then
       if let some ty := producerType? (← get) t args then return ty.spelling
     let remember (ty : ProducerType) : Compile String := do
-      if projecting then modify fun s : State => {s with producers := s.producers.insert (t.line,t.column) ty}
+      if projecting then modify fun s : State => {s with producers := s.producers.insert (t.line,t.column,none) ty}
       return ty.spelling
     let save (ty : String) := remember ⟨t,args,ty,none⟩
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return ← save (← (operandContext (← get)).choiceType a b (← bindingHint true a) (← bindingHint true b))
+      return ← save (← (operandContext (← get)).choiceType a b (bindingHint true a) (bindingHint true b))
     if t.intrinsic "static" then return "f64"
     let target ← callAt t
     let resolved := {t with text := target}

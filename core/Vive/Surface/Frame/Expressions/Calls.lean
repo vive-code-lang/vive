@@ -485,8 +485,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       else windows := windows.insert f.name ⟨lo,n,a⟩
       continue
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
-    let hint := callee.inputHint f <|> hints[f.name]?
     let prior ← get
+    let (f,hint) := callee.inputStorage f hints (names[·]?) prior.path (args[·]?)
     -- Bare physical frame places were passed above. An unmarked scalar
     -- expression here supplies a value even if it names an existing slot.
     let detach := mode.isEmpty && callee.detachesValue f

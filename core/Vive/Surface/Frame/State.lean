@@ -135,8 +135,8 @@ structure State.Scope where
   recoveryLabel : Option Recovery := none
   calls : Callables := {}
   localCalls : Std.HashMap String LocalCall := {}
-  /-- Ordinary projected result types within this statement's lexical scope. -/
-  producers : Std.HashMap (Nat × Nat) ProducerType := {}
+  /-- Projected types and written arguments within this statement's lexical scope. -/
+  producers : Std.HashMap (Nat × Nat × Option String) ProducerType := {}
 
 /-- During capture discovery, nested workers postpone reading through
     their receivers. Only the final pass needs their projected bodies. -/
