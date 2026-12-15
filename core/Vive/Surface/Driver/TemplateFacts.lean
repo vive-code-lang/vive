@@ -3117,7 +3117,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     if opens then
       let keyword := statementWord inputs bindings (statementColumn? site? known) 0
       let first := keyword original.get[0]!
-      control := statementControls.contains first || original.get[1]?.any (fun t => keyword t == "try")
+      control := statementControls.contains first || original.get[1]?.any (fun t => keyword t == "try") ||
+        (literalIteration? original.get fun key => workerKeys.get.contains key).isSome
       let depth := Frame.FamilyBody.padding f.body[j]!
       if first matches "for" | "while" | "repeat" then
         nests := (depth,{scope_ with loop := true}) :: nests

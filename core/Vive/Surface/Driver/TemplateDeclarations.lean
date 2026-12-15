@@ -176,18 +176,8 @@ private def cell : Parse String := do
     Frame.DeclarationFamily.textual else Frame.Family.rowValue
 
 private def Scope.iteration? (g : Scope) (ts : Array Token) : Option (Array Token) := do
-  guard (ts.size > 4)
-  let open_ := fun (t : Token) => t.text.contains '{' || g.bindings.contains t.text
-  guard (ts[0]!.text == "static" || open_ ts[0]!)
+  let pos ← iterationSeparator? ts g.bindings.contains
   let op := ts[1]!.text
-  guard (op == "for" || op == "expand" || open_ ts[1]!)
-  -- In an ungrouped tuple, several fields can themselves be inputs.
-  -- Prefer the separator immediately before a named collection or list.
-  let source := fun pos => ts[pos]?.any (·.text == "[") ||
-    (Pass.finish (reference <* Frame.Family.opened <* expect "<eof>") {path := "", tokens := ts, pos}).toOption.isSome
-  let pos ← Frame.Family.separator? ts 2 (·.text) <|>
-    Frame.Logical.Layout.Line.firstIndex? ts (fun i t => open_ t && source (i+1)) 3 <|>
-    Frame.Family.separator? ts 2 (fun t => if open_ t then "in" else t.text)
   let ts := ts.modify 0 fun t => {t with text := "static"}
   let ts := ts.modify 1 fun t => {t with text := if op == "expand" then op else "for"}
   return ts.modify pos fun t => {t with text := "in"}
@@ -864,7 +854,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let some (scope,range) := if op != "for" then some (scope,false) else
       scope.loop f.file tokens (fun k p => (catalog k).map (choose k p))
         (fun ls k p => (catalogs siblings ls k p).map (choose k p)) possible | continue
-    let scope := if supplied then {scope with selector := expression original} else scope
+    let scope := if supplied then {scope with selector := expression (selectorTokens original tokens (fun _ => false))} else scope
     for j in [next:stop] do sites := sites.set! j groups.size
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
     groups := groups.push scope

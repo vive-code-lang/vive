@@ -450,6 +450,37 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let reached := if params.isEmpty then slots else (typeRoots slots).filter (!params.contains ·)
   return {data, types := fixed ++ reached, header? := some header}
 
+/-- Locate the source of a static iteration before substituting its operators. -/
+def iterationSeparator? (ts : Array Token) (bound : String → Bool) : Option Nat := do
+  guard (ts.size > 4)
+  let open_ := fun (t : Token) => t.text.contains '{' || bound t.text
+  guard (ts[0]!.text == "static" || open_ ts[0]!)
+  let op := ts[1]!.text
+  guard (op == "for" || op == "expand" || open_ ts[1]!)
+  -- In an ungrouped tuple, several fields can themselves be inputs.
+  -- Prefer the separator immediately before a named collection or list.
+  let source := fun pos => ts[pos]?.any (·.text == "[") ||
+    (Pass.finish (reference <* Frame.Family.opened <* expect "<eof>") {path := "", tokens := ts, pos}).toOption.isSome
+  Frame.Family.separator? ts 2 (·.text) <|>
+    Frame.Logical.Layout.Line.firstIndex? ts (fun i t => open_ t && source (i+1)) 3 <|>
+    Frame.Family.separator? ts 2 (fun t => if open_ t then "in" else t.text)
+
+def literalIteration? (ts : Array Token) (bound : String → Bool) : Option Nat := do
+  guard (ts[ts.size-2]?.any (·.text == "]"))
+  let i := (← iterationSeparator? ts bound) + 1
+  guard (ts[i]?.any (·.text == "["))
+  return i
+
+/-- Keep the supplied spellings while dropping a multiline list's optional
+    final separator. A single-line trailing comma is an error. -/
+def selectorTokens (written ts : Array Token) (bound : String → Bool) : Array Token := Id.run do
+  let comma := written.size-3
+  unless written[comma]?.any (·.text == ",") do return written
+  let some i := literalIteration? ts bound | return written
+  let multiline := ts[i+1]!.line > ts[i]!.line
+  let close := Pass.finish (Family.separator multiline) {path := "",tokens := written,pos := comma}
+  return if close.toOption.any (!·.1) then written.eraseIdx! comma else written
+
 /-- Keep adjacency at call and type heads. Reflow inside grouping
     delimiters or at a comma does not change a control row. -/
 private def controlText (assembly : Bool) (s : Cursor) :=
@@ -480,6 +511,9 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
     let key := fun x => Source.labelName (Family.unbraced x)
     let public_ := Std.HashSet.ofArray (f.parameters.map (fun p => key p.key))
     let locals := Std.HashSet.ofArray (f.locals.keys.map key)
+    let supplied := fun text =>
+      let name := key text
+      public_.contains name || locals.contains name || text.contains '{'
     let mut unused := locals
     let mut rows := []
     let mut stop := 0
@@ -504,11 +538,8 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
       if unused.contains (key head) && terms[1]?.any (·.text == ":=") &&
           !tokens.any (fun t => t.text matches "?" | "or" | "fn" | "spawn" | "=>") then
         let i := FamilyBody.nextStart f.body FamilyBody.content next
-        let supplied := fun (k : Nat) =>
-          let name := key terms[k]!.text
-          public_.contains name || locals.contains name || terms[k]!.text.contains '{'
         unless f.body[i]?.any (fun s => FamilyBody.padding s > pad) ||
-          (possibleRecovery? terms supplied).isSome do continue
+          (possibleRecovery? terms (fun k => supplied terms[k]!.text)).isSome do continue
       unless unused.isEmpty do
         for t in terms do unused := unused.erase (key t.text)
       let fixed? := if head != "expand" then none else
@@ -516,7 +547,9 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
           !public_.contains (key t.text) && !t.text.contains '{'
       let action := match fixed? with
         | some (_,rest) => ("expand",controlText f.assembly rest)
-        | none => ("form",if body then "..body" else controlText f.assembly {path:=f.file,tokens})
+        | none =>
+          let tokens := if f.assembly then tokens else selectorTokens tokens terms supplied
+          ("form",if body then "..body" else controlText f.assembly {path:=f.file,tokens})
       shown := (j,pad,action,tokens) :: shown
       if !body && head != "expand" && (tokens.any (fun t => t.text matches "::" | ".") ||
           action.2.contains '<' && action.2.contains '>') then reads := (j,action.2) :: reads
