@@ -1110,7 +1110,10 @@ def unobserved(src, row, bindings):
     values = {key: value or "?" for key, value in bindings.items()}
     reads, indexes = {}, {}
     stop, query = 0, 0
+    declaring = row[0].text in ("let", "using", "place") or any(t.text == ":=" for t in row)
     for i, token in enumerate(row):
+        if token.text in ("=", ":="):
+            declaring = False
         if token.text == "<" and (query or i and row[i - 1].text in ("sizeof", "alignof")):
             query += 1
         elif query and token.text in (">", ">>"):
@@ -1127,7 +1130,7 @@ def unobserved(src, row, bindings):
         stop = term.end()
         raw = match[1] if match else term[0]
         name = expand_name(raw, values)[1]
-        if query and name == "?":
+        if (query or declaring) and name == "?":
             name = raw
         field = expand_name(match[3], values)[1] if match else None
         site = (str(src.path), token.line)

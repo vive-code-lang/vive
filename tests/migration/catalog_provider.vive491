@@ -12,7 +12,8 @@ family Probe name
   fn {name}():word
     static expand i in [1]
       Book := [9,8,7]
-    return sizeof<u8[Book.len]>() +% Book.len
+    let sizes:word[Book.len] = [sizeof<u8[Book.len]>(), Book.len]
+    return sizes[0] +% sizes[1]
 fn unit():word => 1
 
 record Pair x y:word derive copy forget

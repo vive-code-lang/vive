@@ -582,8 +582,9 @@ through its declaring file and default arguments. In the
 `Book::*.len` inside a type dimension and `Book::cost[0]` in a guard.
 The sum becomes `(owner::*.len).bits +% owner::cost[0]`.
 The `bytes.len` instruction measures a byte view. In the guard,
-`bytes::*.len` counts the codes in `bytes`. In `Probe`, the first
-`Book.len` sets a type dimension and the second measures a local array.
+`bytes::*.len` counts the codes in `bytes`. In `Probe`, migration produces
+`sizes:word[Book::*.len] := [sizeof<u8[Book::*.len]>(), Book.len]`.
+Both dimensions use the catalog. The last `Book.len` measures the local array.
 Include clients in the migration if their arguments change these selections.
 
 In a skipped worker, parameters and locals shadow catalog names in

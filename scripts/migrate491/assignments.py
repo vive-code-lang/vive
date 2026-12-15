@@ -199,6 +199,12 @@ def _sibling_windows(src, ts, eq):
     src.replace(first.start, ts[-1].end, declarations)
 
 
+def initialize(src, ts, eq):
+    if ts[0].text == "let":
+        src.replace(ts[0].start, ts[1].start, "")
+    src.replace(ts[eq].start, ts[eq].end, ":=")
+
+
 def initializers(src, rows):
     indices = src.token_index
     labels = {pos for pos, _ in src.trace("jump_labels")}
@@ -266,11 +272,12 @@ def initializers(src, rows):
         if "=" not in words:
             continue
         eq = words.index("=")
-        if words[0] == "let" and (words[eq+1:eq+2] == ["fn"] or words[eq+1:eq+3] == ["move", "fn"]):
-            src.replace(ts[0].start, ts[1].start, "")
-        elif words[0] != "using" or ":" not in words[:eq]:
+        if words[0] == "let":
+            if words[eq+1:eq+2] != ["fn"] and words[eq+1:eq+3] != ["move", "fn"]:
+                continue
+        elif ":" not in words[:eq]:
             continue
-        src.replace(ts[eq].start, ts[eq].end, ":=")
+        initialize(src, ts, eq)
 
 
 def rewrite(src, rows, embedded):

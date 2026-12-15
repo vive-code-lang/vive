@@ -7,7 +7,7 @@ from itertools import chain, pairwise
 from pathlib import Path
 import re
 
-from . import columns, substitutions, templates
+from . import assignments, columns, substitutions, templates
 from .edits import all_spellings, fresh
 from .fields import bind_fields, lexical_rows
 from .names import fresh_alias, private_workers, quote_place, receiver_roles, storage_parts
@@ -2695,6 +2695,8 @@ def unobserved_rows(src):
             first = int(labels[0] in ("static", "let", "using", "place"))
             end = next((i for i, t in enumerate(row) if t.text in (":=", "=", ":")), len(row))
             local = [k for _, k in _name_tokens(src, row[first:end])]
+            if labels[0] == "let" and len(local) == 1 and labels.count("=") == 1:
+                assignments.initialize(src, row, labels.index("="))
         elif stem and (stem[0] in ("record", "type", "codes") or stem[:2] in (["static", "codes"], ["static", "table"])):
             at = len(labels) - len(stem) + (2 if stem[0] == "static" else 1)
             local = [k for _, k in _name_tokens(src, row[at:at + 1])]
