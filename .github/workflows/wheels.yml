@@ -64,6 +64,11 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      - name: Install the native debugger for Linux CPU conformance
+        if: matrix.cpu && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdb binutils
       - name: Run CPU conformance on the release target
         if: matrix.cpu
         id: cpu
