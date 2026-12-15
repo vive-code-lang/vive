@@ -147,7 +147,7 @@ private def openChild (ordered : state ≠ .reversed) {s : Frame} (source : s.ob
       simp only [readWords,Env.held _ source,bind,Except.bind]; rfl
     have first : readArg ((env q x).slots s) a = .ok x.first := Env.arg _ start
     have width : readArg ((env q x).slots s) b = .ok (x.last-x.first) := Env.arg _ count
-    simp only [runOp,parent,first,width,bind,Except.bind,pure,Except.pure]
+    simp only [runOp,projectWindow,parent,first,width,bind,Except.bind,pure,Except.pure]
     cases state
     case reversed => contradiction
     case ready =>

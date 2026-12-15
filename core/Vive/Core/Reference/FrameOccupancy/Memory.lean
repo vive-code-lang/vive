@@ -58,7 +58,7 @@ theorem memory_frame (raw : runOp policy s m op = .ok out) : MemoryFrame op m ou
   case' object x => cases x
   all_goals
     apply established raw
-    simp only [runOp,objectOp,destinationOp,newOwner]
+    simp only [runOp,projectWindow,objectOp,destinationOp,newOwner]
     repeat' first
       | intro _
       | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]

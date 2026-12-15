@@ -158,7 +158,7 @@ theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.s
     rcases (Reference.host_frame ran).2 with unchanged | ⟨d,v,_,changed⟩
     · simp [unchanged]
     · simp [changed, size_set]
-  all_goals try simp only [runOp, Result.ensures_bind, Result.ensures_pure, Result.ensures_throw]
+  all_goals try simp only [runOp, projectWindow, Result.ensures_bind, Result.ensures_pure, Result.ensures_throw]
   all_goals
     repeat' first
       | intro _; intros

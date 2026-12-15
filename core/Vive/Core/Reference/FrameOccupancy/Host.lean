@@ -33,12 +33,9 @@ theorem Shaped.table [Resources] {rows : List Nat} (read : rows.mapM (liveAt s) 
 
 theorem shared_image (made : sharedOctets value = .ok image) :
     ∃ data : ByteArray, image = ⟨.immutable data,0,data.size⟩ := by
-  unfold sharedOctets at made
-  split at made <;> try contradiction
-  all_goals
-    simp only [pure_bind] at made
-    obtain ⟨data,_,result⟩ := Result.bind_ok made
-    exact ⟨data,(Except.ok.inj result).symm⟩
+  obtain ⟨_,_,packed⟩ := Result.bind_ok made
+  obtain ⟨data,_,result⟩ := Result.bind_ok packed
+  exact ⟨data,(Except.ok.inj result).symm⟩
 
 theorem shared_issued (raw : runOp policy s m (.host (.shareBytes d src)) = .ok out) :
     ∃ value image, liveAt s src = .ok value ∧ sharedOctets value = .ok image ∧

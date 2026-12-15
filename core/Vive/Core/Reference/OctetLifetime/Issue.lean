@@ -33,13 +33,10 @@ theorem issueShared (raw : runOp policy s m (.host (.shareBytes i src)) = .ok ou
       bytes.data.map Value.octet = IndexedBuffer.materialize cells ∧
       out = ⟨true,s.set! i (some (.byteView ⟨.immutable bytes,0,bytes.size⟩)),m⟩ := by
   obtain ⟨value,view,live,made,rfl⟩ := FrameOccupancy.Composition.shared_issued raw
-  unfold sharedOctets at made
-  split at made <;> try contradiction
-  all_goals
-    simp only [pure_bind] at made
-    obtain ⟨bytes,read,done⟩ := Result.bind_ok made
-    cases done
-    exact ⟨_,_,bytes,live,by constructor,copied read,rfl⟩
+  obtain ⟨cells,source,packed⟩ := Result.bind_ok made
+  obtain ⟨bytes,read,done⟩ := Result.bind_ok packed
+  cases done
+  exact ⟨_,_,bytes,live,FrameOccupancy.Composition.SharedSource.elements_iff.mp source,copied read,rfl⟩
 
 /-- A window into immutable storage stays valid in every region store. -/
 theorem sharedWindow (region : v.region = .immutable payload) (valid : Interleaving.valid m v)

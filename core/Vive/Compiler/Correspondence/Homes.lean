@@ -54,7 +54,7 @@ theorem sameSlot (raw : runOp policy s m op = .ok out)
   all_goals
     apply untouched raw
     simp only [Bool.and_eq_true,bne_iff_ne] at safe
-    simp only [runOp]
+    simp only [runOp,projectWindow]
     repeat' first
       | intro _
       | simp (disch := omega) only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,

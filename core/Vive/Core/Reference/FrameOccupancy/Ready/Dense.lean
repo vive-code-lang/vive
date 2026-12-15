@@ -97,7 +97,7 @@ theorem Matches.runsDense (seen : Matches rs args a s) (ok : DenseOperands rs a 
     obtain ⟨b, _, _, valid, shape, state⟩ := seen.storage ok
     cases b <;> cases shape <;> try contradiction
   all_goals
-    simp only [runOp, Result.pure_ok, Result.ok_bind, Bool.false_eq_true, ↓reduceIte, *]
+    simp only [runOp, projectWindow, Result.pure_ok, Result.ok_bind, Bool.false_eq_true, ↓reduceIte, *]
     repeat' first | exact ⟨_, rfl⟩ | split
 
 end Vive.Core.Reference.FrameOccupancy.Composition

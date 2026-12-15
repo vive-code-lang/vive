@@ -29,9 +29,10 @@ private theorem view {d : Store k} (h : viewable k share) (e : liveAt slots src 
     (idx : readArg slots a = .ok i) (len : readArg slots z = .ok n) :
     runOp policy slots m (.openSlice dst src a z)=projectRange (Store.range d) i.toNat n.toNat slots m dst := by
   cases k <;> cases share <;> try contradiction
-  all_goals simp only [runOp,idx,len,e,held,Store.raw,Store.slice,Store.range,Store.unpack,projectRange,
+  all_goals simp only [runOp,projectWindow,Value.elements,Value.liveCells?,idx,len,e,held,
+    Store.raw,Store.slice,Store.range,Store.unpack,projectRange,
     Bool.false_eq_true,↓reduceIte,bind,Except.bind,pure,Except.pure]
-  all_goals rfl
+  all_goals split <;> simp_all only []
 
 private theorem complete {d : Store k} (h : viewable k share)
     (e : liveAt slots src = .ok (held share (Store.raw d))) :
@@ -39,7 +40,7 @@ private theorem complete {d : Store k} (h : viewable k share)
       .ok ⟨true,slots.set! dst (some (Store.slice (Store.range d))),m⟩ := by
   simp only [runOp,objectOp,e,bind,Except.bind,pure,Except.pure]
   cases k <;> cases share <;> try contradiction
-  all_goals simp [held,Store.raw,Store.slice,Store.range,Value.whole,Value.referent,
+  all_goals simp [held,Store.raw,Store.slice,Store.range,Value.whole,Value.liveCells?,
     Array.toSubarray, Compaction.pending_size, Compaction.pending_toArray]
 
 private theorem opened {d : Store k} :

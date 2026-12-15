@@ -90,7 +90,7 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case' openWindow window => cases window
   all_goals
     apply ensured_writes raw known
-    simp only [runOp, writtenSlots, destinationWrites, Reference.destinationOp, Option.some.injEq, forall_eq']
+    simp only [runOp, projectWindow, writtenSlots, destinationWrites, Reference.destinationOp, Option.some.injEq, forall_eq']
     repeat' first
       | simp only [Result.ensures_bind, Result.ensures_pure, Result.ensures_throw,
           if_true, if_false, List.mem_cons, true_or, or_true, Covers.self, Covers.set]

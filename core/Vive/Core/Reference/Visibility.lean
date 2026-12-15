@@ -133,7 +133,7 @@ theorem primitive (h : exposed m op) :
   case' fillRange _ first _ _ => cases first
   all_goals dsimp only [exposed,Operation.foldOperands,Operation.traverse] at h
   all_goals simp [Option.mapM] at h
-  all_goals dsimp only [runOp,newOwner,destinationOp,inline,objectOp,hostOp,HostView.Operation.destination]
+  all_goals dsimp only [runOp,projectWindow,newOwner,destinationOp,inline,objectOp,hostOp,HostView.Operation.destination]
   all_goals try simp only [Option.mapM,readByteView,length,readIndexed,readWords,readBuffer,readCompact,readSlice,
     variantAt,readPlace,readRoot,readInteger,lendElements,returnElements,hostResult,equalViewValues,arena,live,word,reg,fields,words,window,h]
   case' host.table => rw [fields h.2.2]

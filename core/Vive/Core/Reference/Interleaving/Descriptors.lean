@@ -20,7 +20,7 @@ private theorem additional_kept (ran : runOp policy s m op = .ok out) (away : pr
     simp only [Bool.and_eq_true,bne_iff_ne] at away
     apply (show Result.Ensures (fun e : Effect => e.slots[i]? = s[i]?) _ → _ from by
       intro h; unfold Result.Ensures at h; exact h _ ran)
-    simp only [runOp]
+    simp only [runOp,projectWindow]
     repeat' first
       | intro _
       | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]

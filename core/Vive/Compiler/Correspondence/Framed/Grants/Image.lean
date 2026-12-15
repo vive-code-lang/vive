@@ -11,12 +11,7 @@ namespace Vive.Compiler.Correspondence.Framed.Grants
 open Core Reference
 abbrev Cells := Subarray Reference.Value
 
-def elements : Reference.Value → Result Cells
-  | .record fields | .reference (.record fields) => pure fields.toArray.toSubarray
-  | .buffer _ values | .reference (.buffer _ values) => pure values.toSubarray
-  | .compact _ cursor | .reference (.compact _ cursor) => pure cursor.pending.toArray.toSubarray
-  | .slice values lo hi => pure (values.toSubarray lo hi)
-  | _ => throw "reference: expected elements for a slice"
+abbrev elements (raw : Reference.Value) : Result Cells := raw.elements
 
 def encoded (extent : LoanExtent) (items : Reference.Value) (n : Nat) (t : Ty) :=
   let shape := ObjectShape.array n (extent.element t)
@@ -48,16 +43,10 @@ private theorem slice {s : Slots} {policy : RunPolicy} {a b : Arg}
     (ran : runOp policy s m (.openSlice dst owner a b) = .ok out) (accept : out.ok = true) :
     ∃ raw item, liveAt s owner = .ok raw ∧ Image s raw m (.slice a b) item out.mem ∧ out.slots = s.set! dst (some item) := by
   obtain ⟨raw,live,more⟩ := Result.bind_ok ran
-  let finish (cells : Cells) : Result Effect := do
-    let i ← readArg s a
-    let n ← readArg s b
-    let some v := Core.Span.project cells i.toNat n.toNat | return ⟨false,s,m⟩
-    return ⟨true,s.set! dst (some (.slice v.array v.start v.stop)),m⟩
-  obtain ⟨cells,have_,more⟩ : ∃ cells, elements raw = .ok cells ∧ finish cells = .ok out := by
-    dsimp only at more
-    split at more <;> first | contradiction | exact ⟨_,rfl,more⟩
+  obtain ⟨cells,have_,more⟩ := Result.bind_ok more
   obtain ⟨i,first,more⟩ := Result.bind_ok more
   obtain ⟨n,count,done⟩ := Result.bind_ok more
+  dsimp only at done
   split at done
   · rename_i view h
     cases done
@@ -83,7 +72,6 @@ theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner
     obtain ⟨cells,read,more⟩ := Result.bind_ok ran
     obtain ⟨i,start,more⟩ := Result.bind_ok more
     obtain ⟨n,count,done⟩ := Result.bind_ok more
-    dsimp only at done
     split at done
     · rename_i view cut
       cases done

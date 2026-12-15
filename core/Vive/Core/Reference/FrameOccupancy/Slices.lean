@@ -3,6 +3,7 @@ import Vive.Core.Reference.FrameOccupancy.Transition.Objects
 import Vive.Core.TypeBindings
 import Vive.Core.Reference.FrameOccupancy.Dense
 import Vive.Core.Reference.FrameOccupancy.Projection
+import Vive.Core.Reference.FrameOccupancy.Ready.Materialization
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
@@ -88,7 +89,6 @@ theorem slices_sound (seen : Matches rs args a s)
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
     obtain ⟨_,_,next⟩ := Result.bind_ok next
     obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
     split at done <;> cases done
     · exact ⟨seen.put d (Fact.stored .span),fun _ => preserved fun a =>
         a.replace (by simp [omitted a (seen.slot d) clean])⟩
@@ -101,24 +101,21 @@ theorem slices_sound (seen : Matches rs args a s)
     rename_i valid
     obtain ⟨v,held,next⟩ := Result.bind_ok raw
     have data := seen.backed valid.2 held
-    dsimp only at next
-    split at next <;> try contradiction
-    all_goals
-      simp only [pure_bind] at next
-      obtain ⟨_,_,next⟩ := Result.bind_ok next
-      obtain ⟨_,_,done⟩ := Result.bind_ok next
-      split at done
-      · rename_i view project
-        cases done
-        have cells : ∀ v ∈ view.array, Shaped rs (layout rs t) v := by
-          rw [selected_array project,base_array]
-          exact data
-        have source := source_slot held
-        have projected := Projection.slice (xs := view.array) (lo := view.start) (hi := view.stop) source raw rfl
-          (Slots.set_here (within seen valid.1))
-        exact ⟨seen.put dst (Fact.project (source ▸ seen.slot src) projected
-          (.slice cells ⟨view.start_le_stop,view.stop_le_array_size⟩)),fun _ => preserved fun a =>
-            a.replace (by simp [omitted a (seen.slot dst) valid.1])⟩
-      · cases done; exact .no seen
+    obtain ⟨xs,read,next⟩ := Result.bind_ok next
+    obtain ⟨_,_,next⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    split at done
+    · rename_i view project
+      cases done
+      have cells : ∀ v ∈ view.array, Shaped rs (layout rs t) v := by
+        rw [selected_array project]
+        cases SharedSource.elements_iff.mp read <;> rw [base_array] <;> exact data
+      have source := source_slot held
+      have projected := Projection.slice (xs := view.array) (lo := view.start) (hi := view.stop) source raw rfl
+        (Slots.set_here (within seen valid.1))
+      exact ⟨seen.put dst (Fact.project (source ▸ seen.slot src) projected
+        (.slice cells ⟨view.start_le_stop,view.stop_le_array_size⟩)),fun _ => preserved fun a =>
+          a.replace (by simp [omitted a (seen.slot dst) valid.1])⟩
+    · cases done; exact .no seen
 
 end Vive.Core.Reference.FrameOccupancy.Composition

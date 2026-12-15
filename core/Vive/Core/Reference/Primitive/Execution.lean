@@ -145,6 +145,12 @@ def destinationOp (policy : RunPolicy) (slots : Slots) (mem : Memory)
 @[inline, simp] private abbrev replaceSlot (slots : Slots) (i : Nat) (build : Unit → Value) :=
   editSlot slots i fun _ put => put (build ())
 
+@[specialize pack,simp] def projectWindow (slots : Slots) (mem : Memory)
+    (dst : Nat) (cells : Subarray α) (start count : Arg) (pack : Subarray α → Value) : Result Effect := do
+  let some view := Span.project cells (← readArg slots start).toNat (← readArg slots count).toNat
+    | return ⟨false,slots,mem⟩
+  return ⟨true,slots.set! dst (some (pack view)),mem⟩
+
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result Effect :=
   let unchanged := fun ok => Effect.mk ok slots mem
   let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
@@ -273,22 +279,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
     let ok := decide (i + layout.bytes ≤ view.length ∧ v ≤ layout.maxValue ∧ view.external)
     return ⟨ok, slots, if ok then RepeatedStores.writeField view mem i v layout else mem⟩
   | .openSpan dst source start count => do
-    let cells ← readWords slots source
-    let start := (← readArg slots start).toNat
-    let count := (← readArg slots count).toNat
-    let some view := Span.project cells start count | return unchanged false
-    return publish dst (.span view)
+    projectWindow slots mem dst (← readWords slots source) start count .span
   | .openSlice dst source start count => do
-    let cells ← match ← liveAt slots source with
-      | .record fields | .reference (.record fields) => pure fields.toArray.toSubarray
-      | .buffer _ values | .reference (.buffer _ values) => pure values.toSubarray
-      | .compact _ cursor | .reference (.compact _ cursor) => pure cursor.pending.toArray.toSubarray
-      | .slice values lo hi => pure (values.toSubarray lo hi)
-      | _ => throw "reference: expected elements for a slice"
-    let first := (← readArg slots start).toNat
-    let size := (← readArg slots count).toNat
-    let some view := Span.project cells first size | return unchanged false
-    return publish dst (.slice view.array view.start view.stop)
+    let cells ← (← liveAt slots source).elements
+    projectWindow slots mem dst cells start count fun v => .slice v.array v.start v.stop
   | .borrow dst source path => do
     return publish dst (.reference (← readPlace slots source path))
   | .compactOpen dst src start => do

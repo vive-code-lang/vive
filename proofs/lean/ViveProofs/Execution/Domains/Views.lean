@@ -8,7 +8,7 @@ namespace ViveProofs.Execution.Domains
 open Vive.Core Reference Typing
 open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 
-open FrameOccupancy.Composition (layout resident residentOf elements Fact selected_array base_array)
+open FrameOccupancy.Composition (layout resident residentOf elements Fact SharedSource selected_array base_array)
 variable {g : Env}
 
 def Items (rs : List Record) (ty : Ty) : Value → Prop
@@ -86,20 +86,18 @@ theorem State.openSlice (h : State g s) (shape : Shape g (.openSlice dst src i n
   obtain ⟨t,ty,ok⟩ := Typed.slice_type shape
   obtain ⟨_,held,next⟩ := Result.bind_ok run
   have data := (h.read held).children.referenceItems ok
-  dsimp only at next
-  split at next <;> try contradiction
-  all_goals
-    simp only [pure_bind] at next
-    obtain ⟨_,_,next⟩ := Result.bind_ok next
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    split at done
-    · rename_i view project
-      cases done
-      apply h.values.put
-      rw [ty]
-      refine .mk True.intro (.slice ?_ view.stop_le_array_size)
-      rw [selected_array project,base_array]
+  obtain ⟨xs,read,next⟩ := Result.bind_ok next
+  obtain ⟨_,_,next⟩ := Result.bind_ok next
+  obtain ⟨_,_,done⟩ := Result.bind_ok next
+  split at done
+  · rename_i view project
+    cases done
+    apply h.values.put
+    rw [ty]
+    refine .mk True.intro (.slice ?_ view.stop_le_array_size)
+    rw [selected_array project]
+    cases SharedSource.elements_iff.mp read <;> rw [base_array] <;>
       simpa [Items,Value.referent] using data
-    · cases done; exact h.values
+  · cases done; exact h.values
 
 end ViveProofs.Execution.Domains

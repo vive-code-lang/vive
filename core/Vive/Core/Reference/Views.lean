@@ -46,14 +46,24 @@ def pushOctet (xs : ByteArray) (cell : Value) : Result ByteArray := do
   let .octet x := cell | throw "reference: expected octet"
   return xs.push x
 
+/-- A resident sequence exposes only its live elements. -/
+@[inline,simp] def Value.liveCells? : Value → Option (Array Value)
+  | .record xs | .reference (.record xs) => some xs.toArray
+  | .buffer _ xs | .reference (.buffer _ xs) => some xs
+  | .compact _ c | .reference (.compact _ c) => some c.pending.toArray
+  | _ => none
+
+@[inline,simp] def Value.elements (v : Value) (failure := "reference: expected elements for a slice") :
+    Result (Subarray Value) :=
+  match v with
+  | .slice xs lo hi => pure (xs.toSubarray lo hi)
+  | _ => match v.liveCells? with
+    | some xs => pure xs.toSubarray
+    | none => throw failure
+
 /-- A shared projection needs no region in the mutable store. -/
 def sharedOctets (value : Value) : Result ByteView := do
-  let cells ← match value with
-    | .slice xs first stop => pure (xs.toSubarray first stop)
-    | .record fields | .reference (.record fields) => pure fields.toArray.toSubarray
-    | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
-    | .compact _ c | .reference (.compact _ c) => pure c.pending.toArray.toSubarray
-    | _ => throw "reference: expected shared octet storage"
+  let cells ← value.elements "reference: expected shared octet storage"
   let data ← cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size)
   return ⟨.immutable data,0,data.size⟩
 
@@ -106,13 +116,9 @@ decreasing_by
 
 /-- Keep a descriptor's range. For resident storage, lend only the live elements. -/
 def Value.whole (v : Value) : Value :=
-  match v.referent with
-  | .record fields =>
-    let cells := fields.toArray
-    .slice cells 0 cells.size
-  | .buffer _ xs => .slice xs 0 xs.size
-  | .compact _ cursor => .slice cursor.pending.toArray 0 cursor.pending.size
-  | _ => v
+  match v.liveCells? with
+  | some xs => .slice xs 0 xs.size
+  | none => v
 
 def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Effect := do
   let refused : Effect := ⟨false,slots,mem⟩

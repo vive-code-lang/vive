@@ -39,13 +39,9 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
     exact Range.set_other dst _
   case openSlice dst source start count =>
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
-    dsimp only at next
-    split at next <;> obtain ⟨_,sourceOK,next⟩ := Result.bind_ok next <;> cases sourceOK
-    all_goals
-      obtain ⟨_,_,next⟩ := Result.bind_ok next
-      obtain ⟨_,_,done⟩ := Result.bind_ok next
-      split at done <;> cases done <;> cases known
-      all_goals first | exact fun _ _ => rfl | exact Range.set_other dst _
+    repeat' obtain ⟨_,_,next⟩ := Result.bind_ok next
+    split at next <;> cases next <;> cases known
+    all_goals first | exact fun _ _ => rfl | exact Range.set_other dst _
   case equal | compareKeys | hash | relateRefs | protocol => cases raw
 
 /-- The caller's saved byte descriptor replaces the narrowed child on

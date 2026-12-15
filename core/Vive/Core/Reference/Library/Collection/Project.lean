@@ -27,7 +27,7 @@ private theorem span (x : Given b) (l : Located f i) (k : Load.wordStore l)
     · simp [part,Span.project,yes,Nat.lt_of_not_ge yes]
   have val : (world b x).value (.object (.atom (.wordPart l.source p n))) =
       some (.span (part.getD #[].toSubarray)) := rfl
-  simp only [runOp,h,arg,size,bind,Except.bind,pure,Except.pure]
+  simp only [runOp,projectWindow,h,arg,size,bind,Except.bind,pure,Except.pure]
   rw [←applies]
   have same : Span.project (Store.words (x.val.store l.source)) (evaluate x.val p).toNat (evaluate x.val n).toNat=part := rfl
   rw [same]

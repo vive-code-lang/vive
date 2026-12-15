@@ -15,19 +15,13 @@ def Child (s : Slots) (parent : Nat) (v : Value) := ∃ root, s[parent]! = some 
 
 private theorem slice_read (ran : runOp policy s mem (.openSlice i j a n) = .ok out)
     (ok : out.ok = true) (held : out.slots[i]! = some v) : Child s j v := by
-  have run := ran
-  obtain ⟨base,read,done⟩ := Result.bind_ok run
-  have source := source_slot read
-  have made : ∃ xs lo hi, v = .slice xs lo hi := by
-    split at done <;> try contradiction
-    all_goals
-      simp only [pure_bind] at done
-      obtain ⟨_,_,done⟩ := Result.bind_ok done
-      obtain ⟨_,_,done⟩ := Result.bind_ok done
-      split at done <;> cases done <;> try contradiction
-      exact ⟨_,_,_,(written_value held).symm⟩
-  obtain ⟨_,_,_,rfl⟩ := made
-  exact ⟨base,source,.slice source ran ok held⟩
+  obtain ⟨base,read,done⟩ := Result.bind_ok ran
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  split at done <;> cases done <;> try contradiction
+  cases written_value held
+  exact ⟨base,source_slot read,.slice (source_slot read) ran ok held⟩
 
 private theorem tag (read : variantAt s j true = .ok (active,payload)) :
     ∃ code, s[j]! = some (.reference (.record (.word code :: payload))) := by

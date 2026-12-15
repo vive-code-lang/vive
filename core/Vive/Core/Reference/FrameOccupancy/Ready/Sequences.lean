@@ -48,7 +48,8 @@ theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperan
   case' compactClose | compactNext | compactNextBack | compactLast =>
     obtain ⟨_, _, cursor⟩ := seen.observe ok
   all_goals
-    simp only [runOp, Option.mapM, Result.pure_ok, Result.ok_bind, Bool.false_eq_true, ↓reduceIte, *]
+    simp only [runOp, Option.mapM, projectWindow, Value.elements, Value.liveCells?, Result.pure_ok, Result.ok_bind,
+      Bool.false_eq_true, ↓reduceIte, *]
     repeat' first | exact ⟨_, rfl⟩ | split
 
 end Vive.Core.Reference.FrameOccupancy.Composition

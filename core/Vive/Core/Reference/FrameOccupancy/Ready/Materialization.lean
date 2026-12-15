@@ -55,6 +55,15 @@ inductive SharedSource : Value → Subarray Value → Prop where
   | buffer : SharedSource (.reference (.buffer cap values)) values.toSubarray
   | slice : SharedSource (.slice values first stop) (values.toSubarray first stop)
 
+/-- The reader and the shared storage relation select the same subarray. -/
+theorem SharedSource.elements_iff {v : Value} {failure : String} :
+    v.elements failure = .ok cells ↔ SharedSource v cells := by
+  constructor
+  · intro h
+    cases v <;> try { cases h <;> constructor }
+    case reference v => cases v <;> cases h <;> constructor
+  · intro h; cases h <;> rfl
+
 /-- A read-only projection carries precisely the selected octets. -/
 theorem sharedOctets_exact (source : SharedSource v cells)
     (typed : ∀ item ∈ cells.array, Shaped rs .octet item) :
@@ -62,6 +71,7 @@ theorem sharedOctets_exact (source : SharedSource v cells)
       data.data.map Value.octet = IndexedBuffer.materialize cells := by
   obtain ⟨data,ran,eq⟩ := packed cells typed
   refine ⟨data,?_,eq⟩
-  cases source <;> simp only [sharedOctets,bind,Except.bind,pure,Except.pure] at * <;> erw [ran]
+  rw [sharedOctets,SharedSource.elements_iff.mpr source]
+  simp only [bind,Except.bind,pure,Except.pure,ran]
 
 end Vive.Core.Reference.FrameOccupancy.Composition

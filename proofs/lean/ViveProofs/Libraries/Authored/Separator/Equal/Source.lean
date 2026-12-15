@@ -44,7 +44,7 @@ theorem open_ : op (ctx.work b false pos false) m (.openSlice 7 0 (.lit 0) (.reg
   have n : readArg slots (.reg 10)=.ok b.high.toUInt64 := rfl
   have z : readArg slots (.lit 0)=.ok 0 := rfl
   change op slots _ _=_
-  simp only [runOp,src,n,z,UInt64.toNat_ofNat_of_lt' b.fits.2,Collection.Store.slice,Collection.Store.unpack,bind,Except.bind,pure,Except.pure]
+  simp only [runOp,Value.elements,projectWindow,src,n,z,UInt64.toNat_ofNat_of_lt' b.fits.2,Collection.Store.slice,Collection.Store.unpack,bind,Except.bind,pure,Except.pure]
   simp [Span.project,b.valid.2];rfl
 private def at_ (b : Bounds) (d : Bool) := if d then b.source.data else clipped b
 def side (d : Bool) := if d then 0 else 7

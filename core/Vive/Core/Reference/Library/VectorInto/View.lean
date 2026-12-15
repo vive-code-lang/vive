@@ -21,9 +21,7 @@ theorem View.executes (h : View q) (r : Request) : (slice r).runs p q 4 := by
   let a := #[b,data,v]
   let out := #[b,data,none]
   have borrow : runOp r.policy s r.mem (.borrow 2 0 ⟨true,[0]⟩) = .ok ⟨true,t,r.mem⟩ := rfl
-  have view : runOp r.policy t r.mem (.object (.reborrow 1 2)) = .ok ⟨true,a,r.mem⟩ := by
-    have n : r.value.pending.size = r.value.unread.length := by simp
-    simp only [a,data,←n]; rfl
+  have view : runOp r.policy t r.mem (.object (.reborrow 1 2)) = .ok ⟨true,a,r.mem⟩ := rfl
   have end_ : runOp r.policy a r.mem (.endLoans [2]) = .ok ⟨true,out,r.mem⟩ := rfl
   dsimp only [slice,Adapter.Call.runs]
   rw [frame,entry_vacant_locals h.vacant]

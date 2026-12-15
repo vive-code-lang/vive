@@ -45,7 +45,8 @@ theorem openKey (p : Pool) (e : Entry) (h : liveAt s i=.ok (.reference p.data))
     runOp pol s m (.openSlice dst i a b)=.ok (match p.spelling e with
       | none => ⟨false,s,m⟩
       | some v => ⟨true,s.set! dst (some v),m⟩) := by
-  simp only [runOp,h,data,lo,size,bind,Except.bind,pure,Except.pure,spelling,Span.project]
+  simp only [runOp,projectWindow,Value.elements,Value.liveCells?,h,data,lo,size,
+    bind,Except.bind,pure,Except.pure,spelling,Span.project]
   by_cases ok : e.start.toNat+e.size.toNat≤p.bytes.size <;> simp [ok,Array.toSubarray,Subarray.size]
 
 end Pool

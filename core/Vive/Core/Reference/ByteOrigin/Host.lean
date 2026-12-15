@@ -102,24 +102,18 @@ private theorem wholeSlice {xs : Array Value} {view : Subarray Value}
 theorem Routed.openSlice (raw : runOp policy s m (.openSlice dst src start count) = .ok out) :
     Routed s out.slots i (sources dst src i) := by
   obtain ⟨parent,read,done⟩ := Result.bind_ok raw
-  dsimp only at done
-  split at done <;> try contradiction
-  all_goals
-    simp only [pure_bind] at done
-    obtain ⟨_,_,done⟩ := Result.bind_ok done
-    obtain ⟨_,_,done⟩ := Result.bind_ok done
-    split at done
-    · rename_i view project
-      cases done
-      apply derived
-      intro v seen
-      refine .same ⟨_,source_slot read,?_⟩
-      have entire := wholeSlice project seen
-      first
-      | exact entire
-      | apply exposed
-        simpa [Value.whole,Value.referent] using entire
-    · cases done; exact same
+  obtain ⟨_,cells,done⟩ := Result.bind_ok done
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  split at done
+  · rename_i view project
+    cases done
+    apply derived
+    intro v seen
+    refine .same ⟨_,source_slot read,exposed ?_⟩
+    cases FrameOccupancy.Composition.SharedSource.elements_iff.mp cells <;>
+      exact wholeSlice project seen
+  · cases done; exact same
 
 theorem Routed.object {repr : ObjectShape.Layout} (width : 0 < repr.size)
     (raw : runOp policy s m (.object (.view dst src first count ⟨repr,.fromBytes⟩)) = .ok out) :

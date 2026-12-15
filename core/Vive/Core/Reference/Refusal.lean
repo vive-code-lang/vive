@@ -141,7 +141,7 @@ private theorem keep_slots : Result.Ensures (fun out : Effect => out.ok = false 
     have none_ := host_empty read no
     rw [none_]
     cases op.destination <;> rfl
-  all_goals simp only [runOp, newOwner, destinationOp, objectOp, hostOp, Result.ensures_bind,
+  all_goals simp only [runOp, projectWindow, newOwner, destinationOp, objectOp, hostOp, Result.ensures_bind,
     Result.ensures_pure, Result.ensures_throw]
   all_goals
     repeat' first
