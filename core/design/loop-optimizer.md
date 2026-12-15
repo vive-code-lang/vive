@@ -1031,6 +1031,13 @@ written by a loop. For a selected path, the planner also tracks which
 scalars are read before their first write. An instruction that reads
 and replaces the same slot still needs its incoming value.
 
+When the planner proposes interchanging or tiling a loop nest, the
+`affineAssessments` entry from `vive loops FILE ROOT --json` describes
+the same domain. A mode switch can make only one input value eligible. Check
+`domain.fixedInputs` for the assumed slot values and the offer's
+`guards` and `disposition` for when the schedule can run and whether
+the planner selected it.
+
 [Backing analysis](../Vive/Core/Optimize/Loops/Backing.lean)
 reads the same indexed declaration as the effect checks. The planner
 shares its result across pairs of views and consecutive candidates

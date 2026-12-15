@@ -22,8 +22,9 @@ private def checkPairBudget (planes : Nat) (expected : Option String) : IO Unit 
   let defs := Loops.Definitions.build p effects info
   let facts := info.regions.map defs.facts
   let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
-  let reordered := (projection.select info facts).any (·.kind == .interchange)
-  let assessments := projection.assess info facts
+  let (plans,report) := projection.project info facts
+  let reordered := plans.any (·.kind == .interchange)
+  let assessments := report.get
   unless reordered == expected.isNone && expected.all (fun why => assessments.any (·.reason == why)) do
     throw (IO.userError s!"incorrect unrolled-plane schedule for {planes} planes")
 
@@ -35,7 +36,7 @@ private def checkPacked (file : System.FilePath) : IO Unit := do
     let info := Loops.discover p
     let defs := Loops.Definitions.build p effects info
     let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
-    let plans := projection.select info (info.regions.map defs.facts)
+    let (plans,_) := projection.project info (info.regions.map defs.facts)
     let packed := plans.any fun a => a.validates info projection && a.transposeCopy?.isSome
     unless packed == expected do throw (IO.userError s!"incorrect packed copy eligibility for {name}")
 
@@ -52,7 +53,7 @@ def LoopPlanCases.affine (file : String) : IO Unit := do
     let defs := Loops.Definitions.build p effects info
     let facts := info.regions.map defs.facts
     let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
-    let plans := projection.select info facts
+    let (plans,_) := projection.project info facts
     let choices := plans.map (·.kindName)
     unless choices.contains kind do throw (IO.userError s!"{name}: expected {kind}, got {choices}")
   let tags ← IO.ofExcept (g.procedure "tag_digest")
@@ -66,7 +67,7 @@ def LoopPlanCases.affine (file : String) : IO Unit := do
   let defs := Loops.Definitions.build p effects info
   let facts := info.regions.map defs.facts
   let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
-  let plans := projection.select info facts
+  let (plans,_) := projection.project info facts
   if plans.any (·.kind == .fusion) then throw (IO.userError "fused a read of a future producer byte")
   checkPairBudget 2 none
   checkPairBudget 12 (some "affine dependence pair budget exceeded (144 > 128)")

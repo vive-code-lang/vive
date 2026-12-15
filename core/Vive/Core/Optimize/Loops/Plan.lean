@@ -248,7 +248,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       | .splitLanes split => {o with implementation := .splitLanes (split.withBacking backing)}
       | _ => o
   let projection : Affine.Projector p := ⟨effects,slots⟩
-  let affine := projection.select info facts inputWords
+  let (affine,affineAssessments) := projection.project info facts inputWords
   for h : i in [:affine.size] do
     if affine[i].stages.size == 1 && shortFields.contains affine[i].entry then continue
     unless affine[i].validates info projection do continue
@@ -265,6 +265,6 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     upperOnEntry? := EntrySpan.upperOnEntry? entry info
     info, facts, entryBounds, wordTests, storage := storagePlan, offers
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
-    affineAssessments := Thunk.mk fun _ => projection.assess info facts inputWords }
+    affineAssessments }
 
 end Vive.Core.Loops

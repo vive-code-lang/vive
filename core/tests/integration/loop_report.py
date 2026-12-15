@@ -135,6 +135,27 @@ pub map swap u16le u16be mix with word
             assert ("identity arm requires context = 0" in offer["guards"]) == identity
 
         rows = Path(tmp) / "rows.vive"
+        # Only the second mode permits reversing iterations on this view.
+        rows.write_text("""places: word
+arithmetic wrapping
+pub fn trial(edit data:mutbytes, rows cols mode:word)
+  for row in ..rows
+    for col in ..cols
+      i := 16 * col + row
+      if mode == 0
+        data.u8[@i] = data.u8[@16 * row + col]
+      else
+        data.u8[@i] = mode
+""")
+        status, result = report(binary, rows, "trial", None, "c")
+        assert status == 0, result
+        profile, = result["profiles"]
+        offer, = (o for o in profile["plan"]["offers"] if o["kind"] == "affine")
+        assessment, = profile["affineAssessments"]
+        assert assessment["preferred"] == offer["recipe"] == "interchange"
+        assert assessment["interchangeProved"] and "mode == 1" in offer["guards"]
+        assert [3, 1] in assessment["domain"]["fixedInputs"]
+
         # All rows are edge strips. A single rectangle preflight still wins.
         rows.write_text("""places: word
 arithmetic wrapping

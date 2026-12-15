@@ -38,7 +38,7 @@ private def check (rows cols : Nat) (priorColumn postTest : Bool) : IO Unit := d
   let defs := Loops.Definitions.build p effects info
   let facts := info.regions.map defs.facts
   let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
-  let plans := projection.select info facts
+  let (plans,_) := projection.project info facts
   let reordered := plans.any fun plan => plan.kind == .interchange || plan.kind == .tile
   unless reordered == (rows > 0 && cols > 0 && !priorColumn) do
     throw (IO.userError s!"incorrect reorder eligibility: rows={rows} cols={cols} prior={priorColumn}")

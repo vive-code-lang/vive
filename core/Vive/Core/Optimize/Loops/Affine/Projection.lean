@@ -540,14 +540,6 @@ private def contexts (p : CheckedProc) (l : Loop) (known : List (Nat × UInt64))
       return [known,(i,k) :: known,(i,if k == 0 then 1 else 0) :: known]
     return [known]
 
-private def nested? (frame : Projector p) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
-    (known : List (Nat × UInt64)) : Search frame (Option (Plan p)) := do
-  for ctx in contexts p outer known do
-    let .ok r ← nestRegion frame loops outer inner ctx | continue
-    let some kind := order? r | return none
-    if let .ok plan := Plan.certify p r kind (r.tileWidth kind) then return some plan
-  return none
-
 /-- Follow the unique bridge and require it to initialize the second
     counter. An intervening effect or a different domain keeps both loops. -/
 private def nextSibling? (p : CheckedProc) (loops : Std.HashMap Nat Loop)
@@ -586,7 +578,6 @@ private def sibling? (frame : Projector p) (loops : Std.HashMap Nat Loop)
     (a b : Loop) (bridge : Array Nat) (known : List (Nat × UInt64)) :
     Search frame (Option (FusionAssessment × Option (Plan p))) := do
   let members := a.region.members ++ bridge ++ b.region.members
-  if !(bodyBudget members.size).isOk then return none
   let stable := fun i => i != b.trip.counter && !a.writes.get.contains i && !b.writes.get.contains i
   if let .reg bound := a.trip.limit then
     unless stable bound do return none
@@ -624,58 +615,58 @@ private def tripIndex (frame : Projector p) (info : Info p) (facts : Array (Fact
       loops := loops.insert r.header ⟨r,t,f.effects,writes,ordinary⟩
   return loops
 
-def Projector.assess (frame : Projector p) (info : Info p) (facts : Array (Facts p))
+/-- Positive tile widths and interchange require the same reversal proof.
+    Query it on inspection, even when the planner kept source order. -/
+private def inspect (p : CheckedProc) (a : Assessment) : Assessment := Id.run do
+  let some model := a.projection | return a
+  let reversed := Plan.certify p model .interchange 1
+  let reason := match reversed with
+    | .error why => why.message "reversed accesses can conflict"
+    | .ok _ => if a.preferred.isNone then "source order is already contiguous" else ""
+  return {a with
+    legalInterchange := reversed.isOk, legalTile := reversed.isOk
+    reason := if a.reason.isEmpty then reason else a.reason}
+
+/-- Keep the domain of the proposed plan. If no context yields a plan, explain
+    the first projected domain or the last projection failure. -/
+def Projector.project (frame : Projector p) (info : Info p) (facts : Array (Facts p))
     (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) :
-    Array Assessment := search frame do
-  let mut out := #[]
+    Array (Plan p) × Thunk (Array Assessment) := search frame do
+  if info.regions.isEmpty then return (#[],Thunk.pure #[])
   let loops := tripIndex frame info facts
+  let mut plans := #[]
+  let mut reports := #[]
   for r in info.regions do
-    let mut assessment : Assessment := {header := r.header}
+    let mut a : Assessment := {header := r.header}
     if let .error why := bodyBudget r.size then
-      out := out.push {assessment with reason := why.message ""}
+      reports := reports.push {a with reason := why.message ""}
+      continue
+    let some outer := loops[r.header]? | do
+      if r.children.size == 1 then reports := reports.push {a with reason := "outer trip is unknown"}
       continue
     if let #[child] := r.children then
-      if let some outer := loops[r.header]? then
-        if let some inner := loops[child]? then
-          for ctx in contexts p outer (constantsAt r) do
-            match ← nestRegion frame loops outer inner ctx with
-            | .error reason => assessment := {assessment with reason}
-            | .ok model =>
-              -- A positive tile width and interchange require the same reversal proof.
-              let reversed := Plan.certify p model .interchange 1
-              let preferred := order? model
-              let reason := match reversed with
-                | .error why => why.message "reversed accesses can conflict"
-                | .ok _ => if preferred.isNone then "source order is already contiguous" else ""
-              assessment := ⟨r.header,some model,reversed.isOk,reversed.isOk,preferred,reason,none⟩
-              break
-        else assessment := {assessment with reason := "inner trip is unknown"}
-      else assessment := {assessment with reason := "outer trip is unknown"}
-    if let some a := loops[r.header]? then
-      if let some (b,bridge) := nextSibling? p loops a then
-        if let .error why := bodyBudget (r.size + bridge.size + b.region.size) then
-          assessment := {assessment with reason := why.message ""}
-        else if let some (fusion,_) ← sibling? frame loops a b bridge (constantsAt r) then
-          assessment := {assessment with fusion := some fusion}
-    if r.children.size == 1 || assessment.fusion.isSome || !assessment.reason.isEmpty then out := out.push assessment
-  return out
-
-def Projector.select (frame : Projector p) (info : Info p) (facts : Array (Facts p))
-    (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) :
-    Array (Plan p) := search frame do
-  if info.regions.isEmpty then return #[]
-  let loops := tripIndex frame info facts
-  let mut result := #[]
-  for region in info.regions do
-    if !(bodyBudget region.size).isOk then continue
-    let some l := loops[region.header]? | continue
-    if let #[child] := region.children then
       if let some inner := loops[child]? then
-        if let some plan ← nested? frame loops l inner (constantsAt region) then result := result.push plan
-    if let some plan := strip? p l then result := result.push plan
-    if let some (b,bridge) := nextSibling? p loops l then
-      if let some (_,some plan) ← sibling? frame loops l b bridge (constantsAt region) then
-        result := result.push plan
-  return result
+        for ctx in contexts p outer (constantsAt r) do
+          match ← nestRegion frame loops outer inner ctx with
+          | .error reason => if a.projection.isNone then a := {a with reason}
+          | .ok model =>
+            let preferred := order? model
+            let domain : Assessment := {header := r.header,projection := some model,preferred}
+            if a.projection.isNone then a := domain
+            let some kind := preferred | break
+            if let .ok plan := Plan.certify p model kind (model.tileWidth kind) then
+              a := domain
+              plans := plans.push plan
+              break
+      else a := {a with reason := "inner trip is unknown"}
+    if let some plan := strip? p outer then plans := plans.push plan
+    if let some (b,bridge) := nextSibling? p loops outer then
+      if let .error why := bodyBudget (r.size + bridge.size + b.region.size) then
+        a := {a with reason := why.message ""}
+      else if let some (fusion,plan) ← sibling? frame loops outer b bridge (constantsAt r) then
+        a := {a with fusion := some fusion}
+        if let some plan := plan then plans := plans.push plan
+    if r.children.size == 1 || a.fusion.isSome || !a.reason.isEmpty then reports := reports.push a
+  return (plans,Thunk.mk fun _ => reports.map (inspect p))
 
 end Vive.Core.Loops.Affine

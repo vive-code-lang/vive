@@ -168,7 +168,7 @@ private def guarded (g : Checked) : IO Unit := do
   let packed := {candidate with bulk := some ⟨.copy s,.view s,[],.done,false⟩}
   check (packed.approve? p r).isNone "overlapping fields were treated as contiguous bytes"
   let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
-  let some plan := (projection.select info #[f])[0]? | throw (IO.userError "no affine strip")
+  let some plan := (projection.project info #[f]).1[0]? | throw (IO.userError "no affine strip")
   let stage := plan.stages[0]!
   let reduced := {stage with accesses := stage.accesses.map (fun a => {a with width := 1})}
   let .ok changed := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[reduced]} .strip 8
