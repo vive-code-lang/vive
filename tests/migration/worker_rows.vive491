@@ -20,6 +20,8 @@ private fn client1():word => 7
 fragment ClientSample dst position
   static n := position
   dst = client{n}()?
+  static for sample in [client{n}]
+    guard sample()? == dst
 fragment SumCallbacks dst enabled
   static if enabled
     static for callbacks in [PairFirst, PairSecond]

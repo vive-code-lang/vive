@@ -1737,8 +1737,10 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 origin = origins[caller].get(callee)
                 foreign = bool(origin and origin != origins[provider].get(callee))
                 explicit = foreign and (composed or not selector) and (quote or name != callee)
-                if foreign and not explicit and body in owner and (holes or formal in scope.default_sources):
+                if foreign and not explicit and body in owner and (selector or holes or formal in scope.default_sources):
                     for route, env in _expanded_uses(caller, site[1], scope):
+                        if selector:
+                            env = env | {k: v for _, (_, cells) in reversed(rows) for k, v in cells}
                         _, value = _name_input(provider, at, env)
                         names[caller].append((body, at, value, True, [(route, env)]))
 

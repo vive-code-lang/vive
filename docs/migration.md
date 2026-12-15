@@ -561,8 +561,9 @@ each iteration of its own `static for`.
 In the same example, `ClientSample` sets `static n := position` and
 calls `client{n}()`. The importing file declares the workers, so
 migration passes `client` from that file. The fragment still computes
-`n` locally. At position 1, it selects the caller’s `client1` and
-sets the destination to 256. The provider’s private `client1` returns 7.
+`n` locally. At position 1, the direct call and the entry in
+`static for sample in [client{n}]` both select the caller’s
+`client1`, which returns 256. The provider’s private `client1` returns 7.
 If a `static if` skips the inner loop, the call passes `_` for its unused input.
 The same rules apply when a package dependency supplies a fragment
 that forwards a selected worker to another fragment. In the same example,
