@@ -21,7 +21,7 @@ import Vive.Surface.Frame.VariantCodes
     bodies. The lexical scope changes at each header. The body pass
     uses two caches keyed by the original header line number. -/
 namespace Vive.Source.Headers
-open Bodies (logicalHead isPlaceDeclaration isNamespace namespacePrefix)
+open Bodies (isPlaceDeclaration isNamespace namespacePrefix)
 open Surface hiding Cursor
 open Rows (Cursor Row)
 
@@ -391,32 +391,15 @@ def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
   return (next,#[d])
 
-private def providerTarget (row : Substring) :=
-  (lineTokens row).dropWhile (fun w => w != "fn" && w != "proc") matches "proc" :: _ :: "=" :: _
-
-/-- A physical provider puts its target before the entry/exit clauses.
+/-- A physical provider puts its target before the entry and exit clauses.
     A typed provider binds its target after the signature. -/
-def providerFrame (row : Substring) : Bool :=
-  RowHead.begins (RowHead.bare row) ["extern"] && providerTarget row
-
-/-- Declaration keywords can follow `pub`. Worker keywords can also
-    follow `pub policy`. Read the shared prefixes once. -/
-structure Head where
-  source : Substring
-  bare : Substring
-  worker : Substring
-
-@[inline] def Head.read (row : Substring) : Head :=
-  let pub := RowHead.after? row "pub"
-  let bare := pub.getD row
-  ⟨row,bare,(pub.bind fun r => RowHead.after? r "policy").getD bare⟩
-
-@[inline] def Head.fn (h : Head) := (RowHead.after? h.worker "fn").isSome
+@[inline] def Head.provider (h : Head) :=
+  (RowHead.after? h.bare "extern").isSome &&
+    ((lineTokens h.source).dropWhile (fun w => w != "fn" && w != "proc") matches "proc" :: _ :: "=" :: _)
 
 @[inline] def Head.slots (h : Head) :=
-  (RowHead.after? h.worker "proc").isSome || (RowHead.after? h.bare "method").isSome ||
-    RowHead.begins h.source Bodies.ambientWords || RowHead.begins h.source ["asm","proc"] ||
-    ((RowHead.after? h.bare "extern").isSome && providerTarget h.source)
+  h.proc || (RowHead.after? h.bare "method").isSome ||
+    RowHead.begins h.source Bodies.ambientWords || RowHead.begins h.source ["asm","proc"] || h.provider
 
 /-- A layout operand starts after the opcode. Slots begin after a colon. -/
 def annotatedOperands (row : Substring) :=
@@ -473,9 +456,8 @@ def physicalSlots? (r : Row) (roles : Bool) (ts : Array Token) : Option (Row × 
 
 /-- A continued entry group cannot select a raw body until the exit clauses
     arrive. Role headers still start their logical reader at the first row. -/
-def Context.slots (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
+def Context.slots (ctx : Context) (s : Scope) (r : Row) (proc : Bool) : Except String (Scope × Entry) := do
   let first := lineTokens r.slice
-  let proc := callableHead r.slice "proc"
   let roles := proc && structuredSlots first
   if Rows.nesting r.slice 0 == 0 then
     if roles then ctx.logical s r
@@ -486,29 +468,29 @@ def Context.slots (ctx : Context) (s : Scope) (r : Row) : Except String (Scope �
     | none => ctx.worker s r fun _ => ctx.tokenHeader s r (ctx.dimensions ts)
     | some (view,words) => return (← ctx.physical s view words proc,.continued (ts.back!.line-r.number))
 
-def Context.group (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
+@[inline] def Entry.collected (stop : Cursor) (rows : Scope × Array Declaration) : Scope × Entry :=
+  (rows.1, .group stop rows.2)
+
+def Context.group (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) :=
   let slice := r.slice
   let stop := Rows.bodyEnd slice.str r.after (Rows.nesting slice 0)
-  let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
-  return (next,.group stop ds)
+  (ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number).map (Entry.collected stop)
 
-@[inline] def Context.declaration (ctx : Context) (s : Scope) (r : Row) (bare : Substring) : Except String (Scope × Entry) :=
+@[inline] def Context.declaration (ctx : Context) (s : Scope) (r : Row) (head : Head) : Except String (Scope × Entry) :=
   let slice := r.slice
-  if RowHead.begins bare ["map"] then do
-    let (next,ds) ← ctx.mapping s r
-    return (next,.group r.after ds)
-  else if (RowHead.after? bare "table").isSome then do
-    let (next,ds) ← ctx.numeric s r
-    return (next,.group (Rows.endIndented slice.str r.after) ds)
-  else if codesHead slice then do
+  let bare := head.bare
+  if RowHead.begins bare ["map"] then (ctx.mapping s r).map (Entry.collected r.after)
+  else if (RowHead.after? bare "table").isSome then
+    (ctx.numeric s r).map fun rows => Entry.collected (Rows.endIndented slice.str r.after) rows
+  else if (RowHead.after? bare "codes").isSome then
     let (stop,d) := codeDeclaration slice.str r.after ⟨r.number,catalogWords slice,ctx.file,1⟩
-    let (next,ds) ← ctx.catalog s r stop {d with exported := RowHead.begins slice ["pub"], body := Frame.CodeColumns.annotate d.body}
-    return (next,.group stop ds)
+    let d := {d with exported := RowHead.begins slice ["pub"], body := Frame.CodeColumns.annotate d.body}
+    (ctx.catalog s r stop d).map (Entry.collected stop)
   else if indentedHead slice then ctx.group s r
   else if Bodies.isSignatureDeclaration slice then do
     let (next,n) ← ctx.signature s r
     return (next,.group (r.through n).after #[])
-  else if logicalHead slice then ctx.logical s r
+  else if head.foreign then ctx.logical s r
   else do return (← ctx.ordinary s r,.skip)
 
 def Scope.implement (s : Scope) (r : Row) (rest : Substring) : Scope :=
@@ -531,8 +513,8 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
         let (_,d) := codeBody slice.str r.after d
         return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},.skip)
     else if head.fn then ctx.logical s r
-    else if head.slots then ctx.slots s r
-    else ctx.declaration s r head.bare
+    else if head.slots then ctx.slots s r head.proc
+    else ctx.declaration s r head
 
 def Context.step (ctx : Context) (r : Row) (s : State) : Except String (State × Rows.Extent) := do
   let ⟨scope,headers,inferred,interfaces⟩ := s

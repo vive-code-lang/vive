@@ -939,9 +939,10 @@ def memberPattern? (header : Written) (env : Thunk Frame.Substitution.Bindings)
   return written
 
 def rawSlots? (row : Substring) (bound : String → Bool := fun _ => false) : Option (List String) := do
-  guard (Source.Headers.Head.read row).slots
+  let head := Source.Headers.Head.read row
+  guard head.slots
   let words := Source.lineTokens row
-  if Source.callableHead row "proc" && Source.structuredSlots words then
+  if head.proc && Source.structuredSlots words then
     -- A family can supply the physical entry and both exit keywords.
     let can := fun literal w => w == literal || suppliedWord bound literal w
     let args := (words.drop (words.idxOf "proc" + 2)).dropWhile fun w =>

@@ -18,7 +18,7 @@ def bindCatalogName : List String → List String
 
 def catalogWords (row : Substring) := bindCatalogName (catalogTokens row)
 
-def codesHead (row : Substring) := RowHead.begins row ["codes"] || RowHead.begins row ["pub","codes"]
+def codesHead (row : Substring) := (RowHead.after? (RowHead.bare row) "codes").isSome
 
 def Headers.numericTableHead (row : Substring) : Bool :=
   (RowHead.after? (RowHead.bare row) "table").isSome

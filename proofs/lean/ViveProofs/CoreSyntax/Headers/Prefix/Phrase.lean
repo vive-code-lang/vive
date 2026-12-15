@@ -7,7 +7,9 @@ import ViveProofs.CoreSyntax.File.Location
     window and to a separately retained copy of the same row. -/
 namespace ViveProofs.CoreSyntax.Headers.Prefix
 open Vive.Source.RowHead (after? begins)
-open Vive.Source.Bodies (logicalHead functionHead)
+open Vive.Source.Bodies (logicalHead)
+open Vive.Source.Headers (Head)
+open Vive.Surface.Lexer (byteAt)
 open Text (Suffix window width)
 open File (Authored)
 
@@ -48,17 +50,59 @@ def Logical (raw : List Char) :=
   ((∃ phrase ∈ [["proc"],["pub","proc"],["pub","policy","proc"]], Phrase raw phrase) ∧
     Vive.Source.structuredSlots (Vive.Source.tokens (String.mk raw)))
 
-private theorem callable (row : Substring) (kind : String) :
-    Vive.Source.callableHead row kind =
-      (begins row [kind] || begins row ["pub",kind] || begins row ["pub","policy",kind]) := by
-  simp only [Vive.Source.callableHead,begins]
-  cases after? row "pub" <;> simp [Option.any,Option.isSome,Bool.or_assoc]
+private theorem atByte {row : Substring} (hit : after? row key = some rest) (h : i < key.utf8ByteSize) :
+    byteAt row.str (row.startPos.byteIdx+i) = byteAt key i := by
+  unfold after? Vive.Source.RowHead.dropPrefix? at hit
+  dsimp only at hit
+  split at hit
+  · rename_i both
+    obtain ⟨stop,same⟩ := matched.mp (Bool.and_eq_true_iff.mp both).2
+    have live : row.startPos.byteIdx+i < row.str.utf8ByteSize := by omega
+    simpa [byteAt,h,live] using same i h
+  · contradiction
+
+/-- Visibility, policy and their worker keywords differ at the second byte. -/
+private abbrev Apart (p key : String) :=
+  1 < p.utf8ByteSize ∧ 1 < key.utf8ByteSize ∧ byteAt p 1 ≠ byteAt key 1
+
+private theorem exclusive (apart : Apart p key) (h : after? row p = some more) :
+    after? row key = none := by
+  cases e : after? row key
+  · rfl
+  · exact (apart.2.2 ((atByte h apart.1).symm.trans (atByte e apart.2.1))).elim
+
+private theorem direct (row : Substring) (key : String) (diff : Apart "pub" key) :
+    (after? (Vive.Source.RowHead.bare row) key).isSome =
+      (begins row [key] || begins row ["pub",key]) := by
+  cases e : after? row "pub"
+  · simp [Vive.Source.RowHead.bare,e,begins,Option.any,Option.isSome]
+  · simp [Vive.Source.RowHead.bare,e,exclusive diff e,begins,Option.any,Option.isSome]
+
+private theorem callable (row : Substring) (key : String) (diff : Apart "pub" key ∧ Apart "policy" key) :
+    (after? (Vive.Source.Headers.Head.read row).worker key).isSome =
+      (begins row [key] || begins row ["pub",key] || begins row ["pub","policy",key]) := by
+  unfold Vive.Source.Headers.Head.read
+  cases e : after? row "pub" with
+  | none => simp [e,begins,Option.any,Option.isSome]
+  | some rest =>
+    cases p : after? rest "policy"
+    · simp [e,p,exclusive diff.1 e,begins,Option.any,Option.isSome]
+    · simp [e,p,exclusive diff.1 e,exclusive diff.2 p,begins,Option.any,Option.isSome]
+
+theorem codes (row : Substring) :
+    (after? (Vive.Source.RowHead.bare row) "codes").isSome = (begins row ["codes"] || begins row ["pub","codes"]) :=
+  direct row "codes" (by decide +kernel)
 
 theorem logical_iff (h : Authored text row) : logicalHead row.slice ↔ Logical row.slice.toString.toList := by
   have tokens : Vive.Source.lineTokens row.slice = Vive.Source.tokens row.slice.toString :=
     (h.words _).mpr ((Unicode.tokens_iff _).mp rfl)
-  simp [logicalHead,functionHead,Vive.Source.Bodies.assemblyWords,Logical,Vive.Source.structuredProc,
-    callable,row_iff h,tokens,or_assoc,or_left_comm,or_comm]
+  have fn := callable row.slice "fn" (by decide +kernel)
+  have proc := callable row.slice "proc" (by decide +kernel)
+  have ext := direct row.slice "extern" (by decide +kernel)
+  have src : (Head.read row.slice).source = row.slice := rfl
+  have bare : (Head.read row.slice).bare = Vive.Source.RowHead.bare row.slice := rfl
+  simp [logicalHead,Head.logical,Head.fn,Head.proc,Head.structured,Head.foreign,src,bare,fn,proc,ext,
+    Vive.Source.Bodies.assemblyWords,Logical,row_iff h,tokens,or_assoc,or_left_comm,or_comm]
 
 theorem keyword_iff : Phrase raw [key] ↔ ∃ c rest, raw = key.toList ++ c :: rest ∧ c.isWhitespace := by
   simp only [Phrase,Word,and_true]

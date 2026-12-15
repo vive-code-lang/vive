@@ -48,11 +48,6 @@ def sourceHeader (words : List String) :=
   if words.head? == some "private" && usesPublicMarker words.tail then words.tail
   else if usesPublicMarker words then "pub" :: words else words
 
-@[inline] def callableHead (row : Substring) (kind : String) :=
-  let named := fun s => (RowHead.after? s kind).isSome
-  named row || (RowHead.after? row "pub").any fun pub =>
-    named pub || (RowHead.after? pub "policy").any named
-
 /-- A raw instruction header spells its slot clauses with in/ok/err.
     A structured header carries roles, frame states or parenthesized masks. -/
 def structuredSlots (words : List String) : Bool :=
@@ -65,10 +60,30 @@ def structuredSlots (words : List String) : Bool :=
     | _ => true
   | _ => true
 
-def structuredProc (row : Substring) :=
-  callableHead row "proc" && structuredSlots (lineTokens row)
-
 namespace Headers
+
+/-- Declaration keywords can follow `pub`. Worker keywords can also
+    follow `pub policy`. Read the shared prefixes once. -/
+structure Head where
+  source : Substring
+  bare : Substring
+  worker : Substring
+
+@[inline] def Head.read (row : Substring) : Head :=
+  let pub := RowHead.after? row "pub"
+  let bare := pub.getD row
+  ⟨row,bare,(pub.bind fun r => RowHead.after? r "policy").getD bare⟩
+
+@[inline] def Head.fn (h : Head) := (RowHead.after? h.worker "fn").isSome
+
+@[inline] def Head.proc (h : Head) := (RowHead.after? h.worker "proc").isSome
+
+def Head.structured (h : Head) := h.proc && structuredSlots (lineTokens h.source)
+
+@[inline] def Head.foreign (h : Head) :=
+  (RowHead.after? h.bare "extern").isSome || RowHead.begins h.source Bodies.assemblyWords
+
+@[inline] def Head.logical (h : Head) := h.fn || h.structured || h.foreign
 
 /-- At the start of a field row, write these names with explicit types
     so an indented declaration cannot become a group of bare names. -/
@@ -78,6 +93,8 @@ def declarationWord (name : String) :=
    "signature","fn","places"].contains name
 
 end Headers
+
+def structuredProc (s : Substring) := (Headers.Head.read s).structured
 
 end Vive.Source
 
@@ -97,9 +114,8 @@ def ambientWords := ["ambient","fn"]
 
 def privateHead (s : Substring) := RowHead.begins s ["fn"]
 
-def functionHead (s : Substring) := callableHead s "fn"
+def functionHead (s : Substring) := (Headers.Head.read s).fn
 
-def logicalHead (s : Substring) :=
-  functionHead s || structuredProc s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)
+def logicalHead (s : Substring) := (Headers.Head.read s).logical
 
 end Vive.Source.Bodies

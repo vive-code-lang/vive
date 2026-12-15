@@ -21,7 +21,7 @@ def LookupRow (line : String) :=
     "lookup" ∈ (Vive.Source.codeParts (Vive.Source.catalogWords line.toSubstring)).1.drop 2
 
 theorem lookup_row {line : String} : hasCodeLookup line.toSubstring ↔ LookupRow line := by
-  simp only [hasCodeLookup,LookupRow,Vive.Source.codesHead,Bool.and_eq_true,Bool.or_eq_true,Prefix.copied,List.contains_iff_mem]
+  simp only [hasCodeLookup,LookupRow,Vive.Source.codesHead,Prefix.codes,Bool.and_eq_true,Bool.or_eq_true,Prefix.copied,List.contains_iff_mem]
 
 noncomputable def route (mask : Nat → Prop) (lines : Array String) (i : Nat) : Kind := by
   classical

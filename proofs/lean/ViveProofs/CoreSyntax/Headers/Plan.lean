@@ -20,7 +20,7 @@ def codeHead (r : Row) := Vive.Source.codesHead r.slice
 
 theorem codeHead_iff (src : File.Authored text r) : codeHead r ↔
     Prefix.Phrase r.slice.toString.toList ["codes"] ∨ Prefix.Phrase r.slice.toString.toList ["pub","codes"] := by
-  simp [codeHead,Vive.Source.codesHead,Prefix.row_iff src]
+  simp [codeHead,Vive.Source.codesHead,Prefix.codes,Prefix.row_iff src]
 
 def boundary (text : String) (r : Row) := (File.find topLevel r.after (remaining text r.after)).1
 
@@ -100,23 +100,18 @@ theorem indentedStop_eq (h : CursorAt text r.after) : indentedStop text r =
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = indentedStop text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
 
+private theorem collected (rows : Except String (Scope × Array Declaration)) :
+    rows.map (Entry.collected stop) = .ok (t,e) ↔ ∃ ds, rows = .ok (t,ds) ∧ e = .group stop ds := by
+  cases rows with
+  | error => simp [Except.map]
+  | ok p => cases p; simp [Except.map,Entry.collected,eq_comm,and_assoc,exists_and_left]
+
 private theorem group_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx : Context) :
     ctx.group s r = .ok (t,entry) ↔ ∃ stop ds, IndentedGroup text ctx r s t stop ds ∧ entry = .group stop ds := by
-  unfold Context.group
-  simp only [row.source,IndentedGroup,indentedStop_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-  constructor
-  · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
-  · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
+  simp [Context.group,row.source,IndentedGroup,indentedStop_eq at_,collected,and_assoc,exists_and_left]
 
 private theorem named (fn : (Head.read slice).fn) : logicalHead slice := by
-  have ok : Vive.Source.callableHead slice "fn" := by
-    unfold Head.fn Head.read at fn
-    unfold Vive.Source.callableHead
-    cases pub : Vive.Source.RowHead.after? slice "pub" with
-    | none => simpa [pub] using fn
-    | some bare =>
-      cases policy : Vive.Source.RowHead.after? bare "policy" <;> simp_all
-  simp [logicalHead,Vive.Source.Bodies.functionHead,ok]
+  simp [logicalHead,Head.logical,fn]
 
 def DeclarationPlan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   if mapHead r.slice then ∃ ds, ctx.mapping s r = .ok (t,ds) ∧ entry = .group r.after ds
@@ -171,28 +166,24 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
   · exact logical_iff ..
   split
   · exact slots_iff row ctx
+  rename_i noFunction noSlots
+  have noProc : ¬ (Head.read r.slice).proc := fun h => noSlots (by simp [Head.slots,h])
+  have foreign : (Head.read r.slice).foreign = logicalHead r.slice := by
+    simp [logicalHead,Head.logical,Head.structured,noFunction,noProc]
   unfold Context.declaration DeclarationPlan
   dsimp only
   have map : Vive.Source.RowHead.begins (Head.read r.slice).bare ["map"] = mapHead r.slice := rfl
   have table : (Vive.Source.RowHead.after? (Head.read r.slice).bare "table").isSome = numericTableHead r.slice := rfl
-  simp only [map,table,codeHead]
+  have codes : (Vive.Source.RowHead.after? (Head.read r.slice).bare "codes").isSome = codeHead r := rfl
+  simp only [map,table,codes,foreign]
   split
-  · simp only [bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-    constructor
-    · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨ds,decl,rfl⟩
-    · rintro ⟨ds,decl,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
+  · exact collected _
   split
-  · simp only [row.source,NumericGroup,boundary_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-    constructor
-    · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
-    · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
+  · simp [row.source,NumericGroup,boundary_eq at_,collected,and_assoc,exists_and_left]
   split
   · simp only [row.source,CodeGroup,← codeDeclaration_iff at_]
     cases Vive.Source.Headers.codeDeclaration text r.after ⟨r.number,Vive.Source.catalogWords r.slice,ctx.file,1⟩
-    simp only [bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-    constructor
-    · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨_,⟨rfl,rfl⟩,decl⟩,rfl⟩
-    · rintro ⟨_,ds,⟨_,⟨rfl,rfl⟩,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
+    simp [collected,and_assoc,exists_and_left]
   split
   · exact group_iff row at_ ctx
   split

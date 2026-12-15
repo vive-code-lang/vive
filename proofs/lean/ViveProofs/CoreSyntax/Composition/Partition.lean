@@ -42,7 +42,7 @@ def classify (s : String) : Kind :=
     | "instantiate"::_ => .instantiate
     | "fn"::_ | "policy"::"fn"::_ => bodyKind s
     | "extern"::_ =>
-      if Vive.Source.Headers.providerFrame s.toSubstring then .immediate else .logical
+      if (Vive.Source.Headers.Head.read s.toSubstring).provider then .immediate else .logical
     | "method"::_ | "bind"::_ | "bytefields"::_ => .immediate
     | ws => if Vive.Frontend.Inputs.nominalHead ws then .nominal else .logical
 
@@ -83,7 +83,8 @@ private def groupWidth (rest : List String) : Nat := Id.run do
     selected by the last row of the header. -/
 private def declarationKind (hd : String) (rest : List String) :=
   let slice := hd.toSubstring
-  if (Vive.Source.callableHead slice "proc" || Vive.Source.Bodies.functionHead slice) &&
+  let head := Vive.Source.Headers.Head.read slice
+  if (head.proc || head.fn) &&
       Vive.Source.Rows.nesting slice 0 != 0 then
     let row := ({} : Vive.Source.Rows.Cursor).row (printRows (hd::rest))
     match Vive.Source.Rows.openRow "<header>" row with

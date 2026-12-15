@@ -33,6 +33,7 @@ theorem Original.ofHeaders (raw : needsFrameImports text = false)
       obtain ⟨rows,stop,doc⟩ := Document.exists text
       have rowAt : rows[n-1]? = some r := by rw [←doc.all]; simpa using i
       have bad : needsFrameImports text := by
+        unfold Bodies.logicalHead at head
         unfold needsFrameImports
         exact doc.any_iff.mpr ⟨r,List.mem_of_getElem? rowAt,by simp [top,head]⟩
       rw [raw] at bad
@@ -49,7 +50,11 @@ theorem Original.ofHeaders (raw : needsFrameImports text = false)
     have bad : needsFrameImports text := by
       unfold needsFrameImports
       refine doc.any_iff.mpr ⟨r,List.mem_of_getElem? rowAt,?_⟩
-      simp only [plan.group.1,Bool.true_and]
+      have collections : RowHead.anyWord (Headers.Head.read r.slice).bare ["codes","table","map"] =
+          (codesHead r.slice || Headers.numericTableHead r.slice || Headers.mapHead r.slice) := by
+        simp only [RowHead.anyWord,Bool.or_false,Bool.or_assoc]
+        rfl
+      simp only [plan.group.1,Bool.true_and,collections]
       rcases plan.group.2 with ⟨mapped,_⟩ | ⟨numeric,_⟩ | ⟨code,_⟩ | ⟨iface,_⟩ | ⟨sig,_⟩
       · simp [mapped]
       · simp [numeric]

@@ -25,12 +25,13 @@ def procedureRow (body : Bool) (row : Substring) : Bool :=
     !codeEnd row.trimLeft
   else if let some rest := RowHead.after? row "implements" then
     (implementationFrame? rest).isSome
-  else if Bodies.functionHead row then
-    let tail := row.dropWhile (· != '=')
-    !tail.isEmpty && (tail.drop 1).front != '>' &&
-      (Surface.lex "" row.toString 1).toOption.any fun ts => (Headers.coreBody? ts).isSome
   else
-    callableHead row "proc" && !structuredSlots (lineTokens row)
+    let head := Headers.Head.read row
+    if head.fn then
+      let tail := row.dropWhile (· != '=')
+      !tail.isEmpty && (tail.drop 1).front != '>' &&
+        (Surface.lex "" row.toString 1).toOption.any fun ts => (Headers.coreBody? ts).isSome
+    else head.proc && !structuredSlots (lineTokens row)
 
 namespace Comments
 open Surface.Frame

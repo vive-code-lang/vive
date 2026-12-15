@@ -6,8 +6,6 @@ import Vive.Surface.Frame.Family
     reader use the same expansion, local names and located headers. -/
 namespace Vive.Source
 
-open Bodies (logicalHead)
-
 /-- A candidate physical row that requests declaration or fragment expansion. -/
 def familyHead (s : Substring) :=
   (Surface.Frame.hasCodeLookup s || Source.projectedCollection s || Bodies.selectsInstructions s ||
@@ -15,8 +13,8 @@ def familyHead (s : Substring) :=
 
 /-- A physical declaration can use the same annotated slot types as roles.
     Collect those spellings before publishing imported or standalone frames. -/
-def annotatedHeader (row : Substring) :=
-  let head := Headers.Head.read row
+def Headers.Head.annotated (head : Headers.Head) :=
+  let row := head.source
   head.slots && (Surface.Frame.TypeNames.hasSlotNotation row ||
     ((RowHead.after? head.bare "method").isSome && Rows.nesting row 0 != 0))
 
@@ -24,8 +22,9 @@ def annotatedHeader (row : Substring) :=
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) : Bool := Rows.any s fun row =>
   (Rows.topLevel row &&
-    (codesHead row || Headers.numericTableHead row || Headers.mapHead row ||
-     logicalHead row || annotatedHeader row || Headers.indentedHead row || Bodies.isHeaderDirective row)) ||
+    (let head := Headers.Head.read row
+     RowHead.anyWord head.bare ["codes","table","map"] || head.logical || head.annotated ||
+       Headers.indentedHead row || Bodies.isHeaderDirective row)) ||
     Headers.annotatedOperands row || familyHead row
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
