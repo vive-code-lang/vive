@@ -7,9 +7,9 @@ import Vive.Compiler.Correspondence.Framed.Inputs
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Site Comparison)
 
-abbrev Route := Surface.Frame.BooleanContext String
+abbrev Route := Frame.Route String
 
-def successors (r : Route) := (Frame.destination r true, Frame.destination r false)
+def successors (r : Route) := (r.yes,r.no)
 
 def Input.word (x : Input) : Read String :=
   x.eval none >>= boolWord x.term.site
@@ -135,7 +135,7 @@ def Test.route (test : Test) (ctx : Route) : Read Probe := do
   let (yes, no) := successors ctx
   let (op, x, y) ← operands test.expr test.cmp test.lhs test.rhs
   let at_ ← checkpoint test.site
-  let words ← observe test.written test.lhs test.rhs (.condition ctx)
+  let words ← observe test.written test.lhs test.rhs (.branch (some yes) (some no))
   let (first, second) := if test.cmp.reversed then (no, yes) else (yes, no)
   effect test.site op [x, y] (.branch first second)
   return ((at_,test.cmp.reversed),words)
@@ -260,14 +260,23 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (operands : Read 
   predicateTerm e (inspectTest e test) (Test.select test)
 
 def negation (e : Expr) (arg : Term) : Term :=
-  predicateTerm e (fun ctx => arg.inspect (.negate ctx)) fun dst yes no => arg.selectWord dst no yes
+  predicateTerm e (fun ctx => arg.inspect ⟨ctx.no,ctx.yes⟩) fun dst yes no => arg.selectWord dst no yes
 
-def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
-  planned e fun ctx => do
-    let next ← label
-    let left ← a.inspect (if both then .both next ctx else .either next ctx)
-    mark e.site next
-    return left ++ (← b.inspect ctx)
+/-- Resolve the next operand's demand outside-in, then record the
+    operands once each in source order. -/
+def shortCircuit (e : Expr) (first : Term) (steps : List (Token × Term)) : Term :=
+  planned e fun route => do
+    let mut ctx := route
+    let mut pending := []
+    for (op,rhs) in steps do
+      let next ← label
+      pending := (op.toSite,next,rhs,ctx) :: pending
+      ctx := if op.text == "&&" then ⟨next,ctx.no⟩ else ⟨ctx.yes,next⟩
+    let mut rows := [← first.inspect ctx]
+    for (site,next,rhs,outer) in pending do
+      mark site next
+      rows := (← rhs.inspect outer) :: rows
+    return rows.reverse.flatten
 
 private def wordArm? (out : String) (e : Expr) : Read (Option String) := do
   if let .literal _ n := e then return some (toString n)

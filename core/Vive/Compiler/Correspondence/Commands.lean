@@ -187,12 +187,6 @@ private def isExpression (label : String) := label.startsWith "(expression "
 private def controlLabel (name : String) :=
   !isExpression name && !name.startsWith "(position " && name != "(ordinary refusal)"
 
-private def route (lookup : String → Result Choice) : Surface.Frame.BooleanContext String → Result Route
-  | .result a b => do return .result (← lookup a) (← lookup b)
-  | .negate outer => do return .negate (← route lookup outer)
-  | .both rhs outer => do return .both (← lookup rhs) (← route lookup outer)
-  | .either rhs outer => do return .either (← lookup rhs) (← route lookup outer)
-
 private def commands (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)
     (matchGuards : Std.HashMap Nat (Array Vive.Source.Line)) : Result Proc := do
@@ -272,7 +266,6 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
   let predicates ← o.predicates.toList.mapM fun t => do
     let pos ← pc (markAt true t.site)
     let (alternatives,destination) ← match t.alternatives with
-      | .condition c => do pure (← route (fun k => Choice.next <$> pc k) c,none)
       | .branch accept reject => do
         let yes ← accept.elim (pure (pos+1)) pc
         let no ← reject.elim (propagated.elim (throw "missing guard refusal") pure) pc

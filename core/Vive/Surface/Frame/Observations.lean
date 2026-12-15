@@ -23,17 +23,7 @@ structure ScalarRead where
   stop : Nat := 0
   deriving Inhabited
 
-/-- Control surrounding one test. A logical left operand can resume
-    evaluation at the first command of the right operand. -/
-inductive BooleanContext (α : Type) where
-  | result (yes no : α)
-  | negate (outer : BooleanContext α)
-  | both (rhs : α) (outer : BooleanContext α)
-  | either (rhs : α) (outer : BooleanContext α)
-  deriving Inhabited
-
 inductive Alternatives where
-  | condition (context : BooleanContext String)
   | branch (yes no : Option String)
   | select (dst yes no : String)
   deriving Inhabited

@@ -56,9 +56,6 @@ private def predicate (operator : String) (negate : Bool) (left right : String)
     let test : Predicate := ⟨operator,negate,left,right,st.lines.size,alternatives⟩
     {st with observed := st.observed.map fun o => {o with predicates := o.predicates.push test}}
 
-@[inline] def condition (operator left right : String) (route : Option (BooleanContext String)) : Compile Unit := do
-  if let some expected := route then predicate operator false left right (.condition expected)
-
 @[inline] def test (operator : String) (negate : Bool) (left right : String)
     (yes no : Option String) : Compile Unit := do
   let st ← get

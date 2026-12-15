@@ -6,9 +6,11 @@ import Vive.Surface.Frame.Numeric
     its result or either of its continuations. -/
 namespace Vive.Surface.Frame
 
+def shortCircuitOp (op : String) := op == "&&" || op == "||"
+
 def predicateSyntax : Expr → Bool
   | .unary op _ => op.text == "!"
-  | .binary op .. => op.text == "&&" || op.text == "||" || (comparison? op.text).isSome
+  | .binary op .. => shortCircuitOp op.text || (comparison? op.text).isSome
   | .call op _ => membership op.text
   | _ => false
 
@@ -58,7 +60,7 @@ def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option P
 def compoundGuard : Expr → Bool
   | .unary {text := "!", ..} (.call op _) => membership op.text && op.text != "in bytes"
   | .unary op e => op.text == "!" && compoundGuard e
-  | .binary op .. => op.text == "&&" || op.text == "||"
+  | .binary op .. => shortCircuitOp op.text
   | _ => false
 
 end Vive.Surface.Frame

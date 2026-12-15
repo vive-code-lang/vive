@@ -66,7 +66,7 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
       let reversed := cmp.reversed != negated
       let twoEdges := reversed && (op == "eq" || op == "str-eq")
       return ← guarded t.toSite twoEdges fun yes fail => do
-        predicate t.text left right (.condition (.result yes fail)) negated
+        predicate t.text left right (.branch (some yes) (some fail)) negated
         match op, reversed with
         | "eq", true | "str-eq", true => effect t.toSite op [x, y] (.branch fail yes)
         | "lt", true => effect t.toSite "le" [y, x] (.branch yes fail)

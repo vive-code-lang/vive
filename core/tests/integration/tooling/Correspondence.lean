@@ -388,8 +388,9 @@ pub fn run(edit n:word) -> answer:word
     throw <| IO.userError "allowed a comparison to read the changed word"
   if decide (Frame.Predicate.Valid {test with negate := true} t.source) then
     throw <| IO.userError "accepted the opposite comparison"
-  let .both rhs outer := test.alternatives | throw <| IO.userError "missing conjunction"
-  if decide (Frame.Predicate.Valid {test with alternatives := .either rhs outer} t.source) then
+  let next :: _ := rest | throw <| IO.userError "missing second predicate"
+  let either := Frame.Route.result next.alternatives.yes test.alternatives.yes
+  if decide (Frame.Predicate.Valid {test with alternatives := either} t.source) then
     throw <| IO.userError "evaluated the second predicate on the wrong branch"
   let some value := rest.find? (fun p => p.destination.isSome && p.operator == "<=")
     | throw <| IO.userError "missing comparison result"

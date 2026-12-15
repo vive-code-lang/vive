@@ -56,14 +56,15 @@ inductive Choice where
   | word (operand : Arg)
   deriving Inhabited, DecidableEq
 
-abbrev Route := Surface.Frame.BooleanContext Choice
+/-- Destinations of one lexical predicate. The condition tree separately
+    records which operands a short-circuit expression demands. -/
+structure Route (α : Type) where
+  result ::
+  yes : α
+  no : α
+  deriving Inhabited
 
-/-- Lexical short circuit. An unneeded operand is skipped. -/
-def destination : Surface.Frame.BooleanContext α → Bool → α
-  | .result yes no, value => if value then yes else no
-  | .negate outer, value => destination outer (!value)
-  | .both rhs outer, value => if value then rhs else destination outer false
-  | .either rhs outer, value => if value then destination outer true else rhs
+def destination (r : Route α) (value : Bool) := if value then r.yes else r.no
 
 structure Predicate where
   operator : String
@@ -71,7 +72,7 @@ structure Predicate where
   left : Arg
   right : Arg
   site : Nat
-  alternatives : Route
+  alternatives : Route Choice
   destination : Option Nat
   deriving Inhabited
 

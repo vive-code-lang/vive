@@ -576,8 +576,7 @@ private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : 
   ({value with hint? := some fun _ => stage.hint x.2},stage :: x.2)
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
-  if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
-  else if let some cmp := Surface.comparison? t.text then
+  if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp ((comparisonInput lhs).pair (comparisonInput rhs) none true)
   else if Surface.Frame.extremum t.text then contextualScalar e (selectNumber t lhs.toInput rhs.toInput)
   else contextualScalar e fun expected dst => calculateTerms t lhs rhs dst expected
@@ -650,6 +649,10 @@ private def fold (e : Expr) : Term :=
   | .unary t arg => markedTerm t arg (fold arg)
   | .binary t lhs rhs =>
     if t.text == ":" then {fold rhs with term := e}
+    else if Surface.Frame.shortCircuitOp t.text then
+      let sequence := Expr.foldInfix (m := Id) Surface.Frame.shortCircuitOp t lhs rhs
+        (fun arg _ => (fold arg,[])) (fun op _ _ x y => (x.1,(op,y.1) :: x.2))
+      {shortCircuit e sequence.1 sequence.2 with hint? := some fun _ => pure "bool"}
     else if (Surface.IntegerOp.parse? t.text).isSome then
       (Expr.foldInfix (m := Id) (fun op => (Surface.IntegerOp.parse? op).isSome)
         t lhs rhs (fun arg _ => (fold arg,[])) numberTerm).1

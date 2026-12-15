@@ -208,41 +208,37 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
   between peer?.isSome vs[0]! vs[1]! vs[2]!
   return true
 
-private def Evaluator.testLeaf (eval : Evaluator) (e : Expr) (yes no : String)
-    (route : Option (BooleanContext String)) : Compile Unit := do
+private def Evaluator.testLeaf (eval : Evaluator) (e : Expr) (yes no : String) : Compile Unit := do
   if let .call t args := e then
     if ← eval.directMembership? t args ["->",yes,no] then return
   if let .binary t lhs rhs := e then
     if let some cmp := comparison? t.text then
       let (a,b) ← eval.pair lhs rhs none true
       let (op,x,y) ← predicateOperands e cmp a b
-      Observe.condition t.text a b route
+      Observe.test t.text false a b (some yes) (some no)
       emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
       return
   let x ← eval.conditionInput e
-  Observe.condition ">" x "0" route
+  Observe.test ">" false x "0" (some yes) (some no)
   emit e.site ["lt","0",x,"->",yes,no]
 
-def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
-    (parent : Option (BooleanContext String) := none) : Compile Unit := do
-  let route := (← get).observed.map fun _ => parent.getD (.result yes no)
-  walk e yes no route []
+def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String) : Compile Unit :=
+  walk e yes no []
 where
-  walk (e : Expr) (yes no : String) (route : Option (BooleanContext String))
-      (pending : List (Compile Unit)) : Compile Unit :=
+  walk (e : Expr) (yes no : String) (pending : List (Compile Unit)) : Compile Unit :=
     let finish := do
-      eval.testLeaf e yes no route
+      eval.testLeaf e yes no
       for next in pending do next
     match e with
-    | .unary {text := "!", ..} arg => walk arg no yes (route.map .negate) pending
+    | .unary {text := "!", ..} arg => walk arg no yes pending
     | .binary t lhs rhs =>
-      if t.text == "&&" || t.text == "||" then do
+      if shortCircuitOp t.text then do
         let right ← freshLabel
         let next := do
           mark t.toSite right
-          walk rhs yes no route []
-        if t.text == "&&" then walk lhs right no (route.map (.both right ·)) (next :: pending)
-        else walk lhs yes right (route.map (.either right ·)) (next :: pending)
+          walk rhs yes no []
+        if t.text == "&&" then walk lhs right no (next :: pending)
+        else walk lhs yes right (next :: pending)
       else finish
     | _ => finish
 
