@@ -221,7 +221,7 @@ def tableName (object : String) := "vv_table_" ++ object
   [field "state" "const void *",field "vtable" ("const " ++ table ++ " *")]
 
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
-    (header : Bool) : String × Option String × List Object.Callback :=
+    (header : Bool) : String × Option String × Object.Members :=
   let find := (RecordIndex.forMethods records methods).val
   let inputs := match methods with
     | [(_, slots)] =>
@@ -248,10 +248,8 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     let objects := owners.filter (fun t => !Foreign.isStore t)
     [HostABI.hostInclude, HostABI.wrappedDeclarations []] ++
       (HostABI.Snapshot.carriers l objects fun _ => true).map (·.text)
-  let forward := slotDeclarations slots fun slot =>
-    if Foreign.takesOwner find slot then HostABI.transferDeclaration? plain l slot.1
-    else if Foreign.givesOwner find slot then HostABI.transferDeclaration? plain l slot.1 true
-    else if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
+  let loan := fun (slot : Ty × MethodMode) =>
+    if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
     else if Foreign.sharedInterface find slot.1 then
       let elem := match slot.1 with | .ref t | .slice t => t | t => t
@@ -259,8 +257,14 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     else if let some t := Foreign.privateCarrier? find slot then
       some (HostABI.Snapshot.forward l t (slot.2 == .edit))
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";"
-  let body := String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
-    shared ++ forward ++ ["typedef struct {"] ++ fields ++
+  let forward := slotDeclarations slots fun slot =>
+    if Foreign.takesOwner find slot then HostABI.transferDeclaration? plain l slot.1
+    else if Foreign.givesOwner find slot then HostABI.transferDeclaration? plain l slot.1 true
+    else (loan slot).map fun text => (text,[])
+  -- Two headers can expose different names for one canonical table.
+  -- Its carriers have their own guards. Keep their aliases visible in both.
+  let body := String.intercalate "\n" <| shared ++ forward.map Prod.fst ++
+    ["#ifndef " ++ guard_,"#define " ++ guard_,"typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {"] ++ inputs ++
     (receiverFields table fun label ty => "  " ++ ty ++ label ++ ";") ++
     ["} " ++ name ++ ";", "#endif"]
@@ -269,7 +273,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     some (String.intercalate "\n" ["#ifndef VV_METHODS_" ++ name,methodList name methods,
       hostMethods find name methods values,"#endif"])
     else none
-  (body,extra,callbacks)
+  (body,extra,.table callbacks (forward.flatMap Prod.snd))
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>

@@ -207,6 +207,10 @@ For a dynamic interface, `objects` includes the receiver and its method
 table. A function pointer member's type is a row of indexes into `types`,
 like an entry in `functions`. The result comes first, then the state
 pointer and the remaining physical arguments in declaration order.
+An input transfer names its canonical `struct` tag in the callback.
+The `aliases` map binds each public transfer typedef to that tag's name.
+Headers importing the same table under different names expose both sets of
+carrier typedefs in either include order.
 [Python can construct the table](../../python/README.md#implement-a-dynamic-interface)
 from these rows.
 

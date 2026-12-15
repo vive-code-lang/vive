@@ -96,8 +96,8 @@ def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape
   | .named n args => do
     let some r := l.products[n]? <|> p.findRecord? n | throw s!"unknown type '{n}'"
     if !r.vtable.isEmpty then
-      let (body,extra,methods) := interfaceDeclaration p.records l name r.vtable header
-      return shared body extra (.table methods)
+      let (body,extra,members) := interfaceDeclaration p.records l name r.vtable header
+      return shared body extra members
     if let some host := l.hostBinding t then
       let decl := "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
         s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"

@@ -129,7 +129,7 @@ def Object.Callback.result := "bool"
 
 inductive Object.Members
   | product (form : C.Objects.Declarations.Form)
-  | table (methods : List Object.Callback)
+  | table (methods : List Object.Callback) (aliases : List (String × String))
 
 /-- The C portion of a public declaration and its ordered members. -/
 structure Object.PublicType where

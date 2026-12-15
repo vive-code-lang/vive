@@ -160,7 +160,11 @@ def hostDeclarations (p : Checked) (l : Layout) (types : List Ty)
   let sizes := l.objectSizes p types
   for t in types do
     if !(t matches .named .. | .array ..) then continue
-    out := out.push (← objectDeclaration p l sizes t true)
+    let decl ← objectDeclaration p l sizes t true
+    out := out.push decl
+    if let some {members := .table _ aliases,..} := decl.publicType? then
+      for (name,target) in aliases do
+        out := out.push (.typedef name target)
   return out.toList ++ aliases l types Declaration.typedef
 
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))

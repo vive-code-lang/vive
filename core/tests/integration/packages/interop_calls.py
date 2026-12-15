@@ -86,13 +86,17 @@ pub fn print(port:&Printer, page:word)
   job := Ticket(page)
   port.submit(move job)?
 """)
-    with (app / "vive.toml").open("a") as manifest:
-        manifest.write('[exports]\nprint="vive_print"\n[native]\ntrust=["press@1/lib.vive"]\n')
+    kiosk = package(tmp, "kiosk", "pub import press (Ticket as Stub, Printer, print)\n", "press")
+    for root in (app, kiosk):
+        with (root / "vive.toml").open("a") as manifest:
+            manifest.write('[exports]\nprint="vive_print"\n[native]\ntrust=["press@1/lib.vive"]\n')
+    invoke(kiosk, tmp / "cache", "build", "--kind", "static", "-o", kiosk / "host.a", "--header", app / "kiosk.h")
     run_host(app, '''
+#include "kiosk.h"
 static uint64_t released;
 void release_page(uint64_t page) { released += page; }
-static bool submit(const void *self, vv_take_Ticket arg) {
-    vv_owned_Ticket ticket = {*arg.store, arg.drop};
+static bool submit(const void *self, vv_take_Stub arg) {
+    vv_owned_Stub ticket = {*arg.store, arg.drop};
     ticket.drop(&ticket.value);
     return false;
 }

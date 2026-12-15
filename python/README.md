@@ -432,8 +432,9 @@ A method that takes an owner receives a record with `store` and `drop`
 fields. Before returning, even on refusal, call `arg.drop(arg.store)`
 unless you moved the value into another owner. The store address expires
 when the callback returns. The disposer follows the library handle’s
-GIL convention. Use `types` to override this layout or supply a missing
-by-value type.
+GIL convention. Use a public typedef such as `vv_take_Ticket` with
+`api.ctype` or `types` to look up or override its transfer layout.
+Use `types` for missing by-value types.
 
 ## Keep a Vive value between calls
 

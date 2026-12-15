@@ -59,7 +59,7 @@ def Prototype.types (p : Prototype) : List String :=
       | .product (.record 1 []) => pure [("unused",value "unsigned char")]
       | .product (.record 1 fs) => pure (fs.map fun f => (f.name,value f.type_))
       | .product (.record ..) => continue
-      | .table methods =>
+      | .table methods _ =>
         let table := tableName name
         let entries := methods.map fun m => (m.name,callback (Object.Callback.result :: m.arguments))
         layouts := (table,entries) :: layouts

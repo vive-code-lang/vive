@@ -76,6 +76,11 @@ class Regions:
             for decl in info.get("type_extents", ()):
                 if target := decl.get("aliasOf"):
                     public = decl["name"]
+                    # A callback names the canonical struct tag. Its public
+                    # spelling is a typedef, so preserve the tag in the row.
+                    if target.startswith(("vv_take_", "vv_buffer_take_", "vv_slot_take_")):
+                        synonyms[public] = target
+                        continue
                     first = aliases.setdefault(target, public)
                     if public != first:
                         synonyms[public] = first

@@ -454,10 +454,10 @@ def retype_export(work):
         manifest.write('trust=["identity@1/lib.vive"]\n')
     (src / "lib.vive").write_text('pub import "value.vive" (Pair, Pair as Cell)\n'
                                   "pub interface Transform\n"
-                                  "  fn apply(self:&Self, x:Pair, take data:buffer<word>) -> out:Pair\n"
+                                  "  fn apply(self:&Self, x:Pair, take data:buffer<Pair>) -> out:Pair\n"
                                   "pub dynamic Port = Transform\n"
                                   "pub fn same(port:&Port, x:Pair) -> result:Pair\n"
-                                  "  let data:buffer<word>\n"
+                                  "  let data:buffer<Pair>\n"
                                   "  buffer.init data 1 ?\n"
                                   "  return port.apply(x, move data)?\n")
     product = work / "transform.so"
@@ -474,6 +474,7 @@ def retype_export(work):
         out[0] = cell(x.tag, x.value + 1)
         return True
 
+    assert transform.argtypes[2] is api.ctype("vv_buffer_take_Cell") is api.ctype("vv_buffer_take_Pair")
     methods = table(transform)
     port = api.ctype("vv_obj_Port")(None, C.addressof(methods))
     same = api.bind("vive_same")

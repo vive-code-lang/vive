@@ -174,7 +174,7 @@ private def transferAliases (l : Layout) : Ty → List Ty
 /-- Each incoming handle names its C++ owner. Among results, only a
     buffer needs a distinct handle to record its element type. -/
 def transferDeclaration? (plain : Thunk {get // get = ObjectShape.plainElement records})
-    (l : Layout) (ty : Ty) (result := false) : Option String := do
+    (l : Layout) (ty : Ty) (result := false) : Option (String × List (String × String)) := do
   guard (!result || (ty matches .buf _))
   let spell := if result then ownerResultName else transferName
   let name := spell ty
@@ -189,10 +189,9 @@ def transferDeclaration? (plain : Thunk {get // get = ObjectShape.plainElement r
   let typed := ["#ifdef __cplusplus","  using owner_type = " ++ owner ++ ";","#endif"]
   let members := if result then ["  vv_buffer_state state;"] else
     ["  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);"]
-  let aliases := transferAliases l ty
-  return String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++ decl ++
-    ["typedef struct " ++ name ++ " {"] ++ members ++ typed ++ ["} " ++ name ++ ";"] ++
-    aliases.map (fun a => s!"typedef {name} {spell a};") ++ ["#endif"]
+  let body := String.intercalate "\n" <| decl ++ ["#ifndef " ++ guard_,"#define " ++ guard_,
+    "typedef struct " ++ name ++ " {"] ++ members ++ typed ++ ["} " ++ name ++ ";","#endif"]
+  return (body,(transferAliases l ty).map fun a => (spell a,name))
 
 /-- A forward declaration uses C's tag namespace. Only its public
     typedefs can collide with function names. Transfers issue complete handles. -/
