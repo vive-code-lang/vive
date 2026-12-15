@@ -128,6 +128,7 @@ pub fn main() -> value:word
     invoke(app, error="Bind.signature changed")
     for old, new, name in [("Local=7", "Local=8", "Set"), ("tag=Local", "tag=Other", "Set"),
                             ("extra:u8", "adjustment:u8", "Set"),
+                            ("dst = n", "dst = n\n  if n == 0 return n", "Set"),
                             ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
                             ("Wire n:word", "Wire n:word m:word", "Layout"),
                             ("ready n data", "ready n", "Layout"),
@@ -962,6 +963,84 @@ pub fragment Copy(v, place dest)
     old = capture(labels)
     assert old != capture(labels.replace("starts", "bounds"))
     assert old != capture(labels.replace("a b", "a  b"))
+
+    gate = "pub fragment Gate(n:word)\n  if n != 0 return n\n"
+    exits = capture(gate)["templates"]
+    assert exits == capture(gate.replace("return n", "return 7"))["templates"]
+    for replacement in ("return n, 7", "fail"):
+        assert exits != capture(gate.replace("return n", replacement))["templates"]
+    pair = gate.replace("return n", "return n n")
+    assert capture(pair) == capture(pair.replace("return n n", "return n, n"))
+
+    visit = """fragment Check(place x)
+  guard x != 0
+pub fragment Visit(place x)
+  expand Check x
+  ..body
+"""
+    original = capture(visit)
+    assert original == capture(visit.replace("Check", "Other"))
+    assert original != capture(visit.replace("x != 0", "x == 0"))
+    assert original != capture(visit.replace("  expand Check x\n  ..body", "  ..body\n  expand Check x"))
+    edits = "pub fragment Visit(syntax x)\n  while x != 0\n    ..body\n    {x} -%= 1\n"
+    assert capture(edits) != capture(edits.replace("..body\n    {x} -%= 1", "{x} -%= 1\n    ..body"))
+
+    select = """static table Choices
+  1, 2
+fragment Check(place x, place y)
+  static for v in Choices
+    if x == v
+      ..body
+pub fragment Visit(place a, place b)
+  expand Check(a,b)
+    ..body
+"""
+    original = capture(select)
+    assert original != capture(select.replace("1, 2", "1, 3"))
+    assert original != capture(select.replace("place x, place y", "place y, place x"))
+    price = "codes Fee = Low=1\n" + visit.replace("x != 0", "x != Fee::Low")
+    assert capture(price) != capture(price.replace("Low=1", "Low=2"))
+
+    counts = "static table Choices\n  1, 2\npub fragment Visit\n  static for _ in Choices\n    ..body\n"
+    assert capture(counts) != capture(counts.replace("1, 2", "1, 2, 2"))
+    supplied = """static table Choices
+  1 4, 2 5
+pub fragment Visit syntax x syntax y syntax sep=in
+  static for x y sep Choices
+    ..body
+"""
+    assert capture(supplied) != capture(supplied.replace("1 4, 2 5", "2 5, 1 4"))
+    raw = select.replace("  static for v in Choices\n    if x == v\n      ..body", "  select.lt y x 5 23 17\n  ..body")
+    assert capture(raw) != capture(raw.replace("select.lt y", "select.lt x"))
+    label = "pub fragment Visit(syntax n)\n  if n == 1 goto end\n  ..body\n  end:\n"
+    assert capture(label) != capture(label.replace("..body\n  end:", "end:\n  ..body"))
+
+    value = "pub fragment Pick(syntax x)\n  v := match x\n    0 => 9\n    _ =>\n      ..body\n      yield 9\n  x = v\n"
+    assert capture(value) != capture(value.replace("0 =>", "1 =>"))
+    resident = "pub fragment Enter syntax path\n  repeat 2\n    edit path[0] as row ?\n      ..body\n      row +%= 3\n"
+    splice, = capture(resident)["templates"]["Enter"]["exits"]
+    assert splice["body"] == "edit" and not splice.get("in_loop")
+    picked = resident.replace("syntax path", "syntax path syntax op=edit").replace("edit path", "op path")
+    assert capture(picked)["templates"]["Enter"]["exits"] == [splice]
+
+    handler = "pub fragment Check(n:word)\n  guard n != 0 or return 2\n"
+    assert capture(handler) != capture(handler.replace("or return 2", "or fail"))
+
+    stop = "fragment Stop(n:word)\n  break\npub fragment Gate(n:word)\n  expand Stop(n)\n"
+    assert capture(stop) != capture(stop.replace("  expand", "  repeat n\n    expand"))
+    selected = "pub fragment Gate(syntax head=static)\n  head for cmd in [return]\n    if true cmd\n"
+    assert capture(selected) != capture(selected.replace("[return]", "[break]"))
+
+    worker = "pub fragment Gate(place dst,syntax make=fn)\n  read := make():word\n    ..body\n  dst = read()?\n"
+    loop = worker.replace("    ..body", "    static for op in [repeat]\n      op 1\n        ..body\n    return 7")
+    branch = loop.replace("[repeat]", "[if]").replace("op 1", "op true")
+    assert capture(worker) != capture(loop) != capture(branch)
+    wrapped = worker.replace("make():word", "fn(i:word\n  ):word").replace("read()?", "read(dst)?")
+    splice, = capture(wrapped)["templates"]["Gate"]["exits"]
+    assert splice["body"] == "worker"
+    assert capture(worker) != capture(worker.replace("():word", "():u8"))
+    internal = worker.replace("    ..body", "    return 7")
+    assert capture(internal) == capture(internal.replace(":word\n    return 7", ":word => 7"))
 
     # A generated header uses the defining file's defaults and private aliases.
     typed = "type Width = u16\nsignature: x:Width\npub family Typed name\n  pub fn name(x):word => word(x)\n"

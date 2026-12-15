@@ -1117,8 +1117,11 @@ derive `copy` or `forget`.
   against the original library before replacing a pin. Its `when`
   conditions now form an array and can name nested defaults. Check
   which methods each caller selects. A pinned frame now records each
-  source label and its mode in `frame.logical.formals`. If a promise
-  fails, apply the proposed patch to a copy and inspect that member with
+  source label and its mode in `frame.logical.formals`. An unchanged
+  fragment can gain `control` and `exits` entries. Check the block
+  order and transfer targets in the fragment and its helpers before
+  replacing the `template` pin. If a promise fails, apply the proposed
+  patch to a copy and inspect that member with
   `./vive package contract PROJECT --entry MEMBER`. Migration leaves
   promise files unchanged.
 - Recheck [proof coverage](../core/design/checked-declarations.md#check-proof-coverage)

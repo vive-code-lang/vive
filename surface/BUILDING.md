@@ -938,6 +938,13 @@ The suggested calls use only required arguments. `ViewFold` takes
 `requires_body` set. Give it an indented [comparison](../core/std/README.md#sort-rows-or-indices-by-one-or-more-keys).
 Query the file that imports the library to see which names are in scope.
 
+`signature` shows a fragment’s own block placement in `control`.
+For a forwarded block, inspect the helper in the file or package API.
+For example, run `./vive api core/std/byte_layouts.vive`. Under
+`templates.LECell.expansions[0].control`, the test `if size == width`
+encloses `..body`. The [package guide](../core/design/packages.md)
+explains how selection, exit and block entries refer to each other.
+
 To look up a shared input group, run
 `./vive signature core/std/owned_hash_map.vive --entry ReadMap`.
 The `splice` form shows what to put in the header. Each parameter gives

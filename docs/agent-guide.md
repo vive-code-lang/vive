@@ -1277,7 +1277,7 @@ pub fn count(start delta:word):word
 
 ## 11. Generate repeated code from one source
 
-`./vive signature FILE` lists templates and procedures. Query private workers with `signature PROJECT --entry file.vive#name`.
+Review fragment blocks with `./vive api FILE` and private workers with `signature PROJECT --entry file.vive#name`.
 
 ### Codes and lookup tables
 

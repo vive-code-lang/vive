@@ -406,10 +406,19 @@ private def templateCaptures (f : DeclarationFamily) (defining : TypeBindings) (
     used := roots ++ used
   return bound
 
+structure ControlPlan where
+  steps : Array Json
+  sites : Std.HashMap Nat Nat
+  reads : List (Nat × String)
+
+def atStep (plan? : Option ControlPlan) (j : Nat) (row : Json) :=
+  (plan?.bind fun p => p.sites[j]?).elim row fun i => row.setObjVal! "steps" (toJson #[i])
+
 structure TemplateSchema where
   data : Json
   types : List String := []
   header? : Option String := none
+  plan? : Option ControlPlan := none
 
 def headerFields (h : Logical.Header) (types : TypeNames) (labels : SignatureNames := {}) : Except String (String × List (String × Json)) := do
   let p := h.declaration.procedure.get!
@@ -439,6 +448,59 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let reached := if params.isEmpty then slots else (typeRoots slots).filter (!params.contains ·)
   return {data, types := fixed ++ reached, header? := some header}
 
+/-- A block runs at the splice in this ordered set of source scopes.
+    Keep guards, transfers, handlers and writes to fragment inputs. -/
+def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :=
+  if !(f.statements && (nested || f.body.any Collection.bodyMarker)) then none else some <| Id.run do
+    let key := fun x => Source.labelName (Family.unbraced x)
+    let public_ := Std.HashSet.ofArray (f.parameters.map (fun p => key p.key))
+    let mut unused := Std.HashSet.ofArray (f.locals.keys.map key)
+    let mut rows := []
+    let mut stop := 0
+    for j in [:f.body.size] do
+      if j < stop then continue
+      let raw := f.body[j]!
+      unless FamilyBody.content raw do continue
+      let (next,words) := f.selector j
+      stop := next
+      if let .ok tokens := words then rows := (j,next,tokens) :: rows
+    let mut shown := []
+    let mut reads := []
+    for (j,next,tokens) in rows do
+      let raw := f.body[j]!
+      let pad := FamilyBody.padding raw
+      let terms := Frame.rowTemplate tokens
+      let head := terms[0]!.text
+      let body := Collection.bodyMarker raw
+      -- Primitive writes, cleanup and selected commands can all change
+      -- what the caller sees. Omit only a private binding that no
+      -- later reported row reads and that carries no handler or body.
+      if unused.contains (key head) && terms[1]?.any (·.text == ":=") &&
+          !tokens.any (fun t => t.text matches "?" | "or" | "fn" | "spawn" | "=>") then
+        let i := FamilyBody.nextStart f.body FamilyBody.content next
+        unless f.body[i]?.any (fun s => FamilyBody.padding s > pad) do continue
+      unless unused.isEmpty do
+        for t in terms do unused := unused.erase (key t.text)
+      let fixed? := if head != "expand" then none else
+        (Pass.finish reference {path:=f.file,tokens,pos:=1}).toOption.filter fun (t,_) =>
+          !public_.contains (key t.text) && !t.text.contains '{'
+      let action := match fixed? with
+        | some (_,rest) => ("expand",DeclarationFamily.tokenText rest (tokens.size-1))
+        | none => ("form",if body then "..body" else DeclarationFamily.tokenText {path:=f.file,tokens} (tokens.size-1))
+      shown := (j,pad,action) :: shown
+      if !body && head != "expand" && (tokens.any (fun t => t.text matches "::" | ".") ||
+          action.2.contains '<' && action.2.contains '>') then reads := (j,action.2) :: reads
+    let mut steps : Array Json := #[]
+    let mut sites := {}
+    let mut parents : List (Nat × Nat) := []
+    for (j,pad,action) in shown do
+      parents := parents.dropWhile (fun p => p.1 >= pad)
+      let step := Json.mkObj ([(action.1,.str action.2)] ++ Json.opt "parent" (parents.head?.map Prod.snd))
+      sites := sites.insert j steps.size
+      parents := (pad,steps.size) :: parents
+      steps := steps.push step
+    return {steps,sites,reads}
+
 def templateSchema (f : DeclarationFamily) (types : Thunk TypeNames := .pure {}) (spell : String → String := id)
     (defining : TypeBindings := {}) (labels : SignatureNames := {}) : Except String TemplateSchema := do
   if let some (.whole sig) := f.signature? then return ← wholeSchema f sig types.get labels
@@ -453,10 +515,11 @@ def templateSchema (f : DeclarationFamily) (types : Thunk TypeNames := .pure {})
       let captures := templateCaptures f defining types
       let params := f.parameters.map fun p => templateParameter spell p captures[p.key]?
       (if f.statements then "fragment" else "family",params)
-  let data := Json.mkObj [
-    ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
-    ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker))]
-  return {data, types := f.inputs?.elim [] fun ps => ps.val.map (·.ty)}
+  let block? := blockSteps? f
+  let data := Json.mkObj <| [
+    ("kind",.str kind), ("public",toJson f.exported), ("parameters",.arr params),
+    ("requires_body",toJson block?.isSome)] ++ Json.opt "control" (block?.map (·.steps))
+  return {data,plan? := block?, types := f.inputs?.elim [] fun ps => ps.val.map (·.ty)}
 
 /-- The source of an imported name may differ from its defining file. -/
 structure TemplateInfo where

@@ -16,6 +16,7 @@ structure Scope where
   assembly := false
   visible := true
   expansions : Array Json := #[]
+  exits : Array Json := #[]
   indent : Nat
   bindings : Frame.Substitution.Bindings
   selector : String := ""
@@ -55,7 +56,8 @@ private def Sibling.product (d : Sibling) := !d.catalog && !d.deferredFields
 structure GuardCall where
   site : Nat
   inputs : List String
-  row? : Option Json
+  row? : Option Json := none
+  exit? : Option Json := none
 
 private inductive Clause where
   | enter (group : Nat) (op : String) (range : Bool)
@@ -179,6 +181,23 @@ private def cell : Parse String := do
   let ref := Frame.CodeLabel.written? key cursor.tokens (cursor.pos+1) 2
   if key.contains '{' || ref.any (fun r => r.family.contains '{' || r.member.contains '{') then
     Frame.DeclarationFamily.textual else Frame.Family.rowValue
+
+private def Scope.iteration? (g : Scope) (ts : Array Token) : Option (Array Token) := do
+  guard (ts.size > 4)
+  let open_ := fun (t : Token) => t.text.contains '{' || g.bindings.contains t.text
+  guard (ts[0]!.text == "static" || open_ ts[0]!)
+  let op := ts[1]!.text
+  guard (op == "for" || op == "expand" || open_ ts[1]!)
+  -- In an ungrouped tuple, several fields can themselves be inputs.
+  -- Prefer the separator immediately before a named collection or list.
+  let source := fun pos => ts[pos]?.any (·.text == "[") ||
+    (Pass.finish (reference <* expect "<eof>") {path := "", tokens := ts, pos}).toOption.isSome
+  let pos ← Frame.Family.separator? ts 2 (·.text) <|>
+    Frame.Logical.Layout.Line.firstIndex? ts (fun i t => open_ t && source (i+1)) 3 <|>
+    Frame.Family.separator? ts 2 (fun t => if open_ t then "in" else t.text)
+  let ts := ts.modify 0 fun t => {t with text := "static"}
+  let ts := ts.modify 1 fun t => {t with text := if op == "expand" then op else "for"}
+  return ts.modify pos fun t => {t with text := "in"}
 
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
@@ -592,21 +611,67 @@ def mentions (keys : Frame.Substitution.Bindings) (used : Std.HashSet String) (t
     helper with the same contract. Show each entry once in this scope. -/
 private def distinct (uses : Array Json) : Array Json := Id.run do
   if uses.size < 2 then return uses
-  let mut printed : Std.HashSet Json := {}
-  let mut output := #[]
+  let positions := fun (e : Json) => match e.getObjVal? "steps" with
+    | .ok (.arr xs) => xs
+    | _ => #[]
+  let mut printed : Std.HashMap Json Nat := {}
+  let mut output : Array Json := #[]
   for e in uses do
-    let (repeat_,next) := printed.containsThenInsert e
+    let steps := positions e
+    let key := if steps.isEmpty then e else e.setObjVal! "steps" .null
+    let (earlier,next) := printed.getThenInsertIfNew? key output.size
     printed := next
-    unless repeat_ do output := output.push e
+    if let some i := earlier then
+      unless steps.isEmpty do
+        output := output.modify i fun old =>
+          let seen := positions old
+          if seen.back? == steps[0]? then old else old.setObjVal! "steps" (.arr (seen ++ steps))
+    else output := output.push e
   return output
 
 def addExpansions (row : Json) (uses : Array Json) : Json :=
   if uses.isEmpty then row else row.setObjVal! "expansions" (.arr (distinct uses))
 
+private def Scope.addUses (scope : Scope) (row : Json) :=
+  let row := addExpansions row scope.expansions
+  if scope.exits.isEmpty then row else row.setObjVal! "exits" (.arr (distinct scope.exits))
+
+abbrev exitForms := Frame.Logical.Layout.Line.transfers
+
+/-- Ordinary assignments need no review. Build the set of possible
+    command names once, when a row uses a parameter or a selection. -/
+@[noinline] def transferRows (f : Frame.DeclarationFamily) : Thunk (Substring → Bool) :=
+  let commands := Core.deferredIndex fun _ =>
+    let selects := !f.locals.keys.isEmpty &&
+      f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static")
+    let locals := if selects then f.locals.keys else #[]
+    let locals := f.locals.selected?.elim locals fun heads => locals ++ heads.commands
+    Std.HashSet.ofArray (locals ++ f.parameters.filterMap (fun p => if p.input matches .text then some p.key else none))
+  .pure fun s =>
+    let word := s.trimLeft
+    let head := fun k => (Source.RowHead.dropPrefix? word k).isSome
+    let direct := match word.front with
+      | '.' => head "..body"
+      | '{' => word.contains ':'
+      | 'r' => head "return"
+      | 'y' => head "yield"
+      | 'f' => head "fail"
+      | 'b' => head "break"
+      | 'c' => head "continue"
+      | 'g' => head "goto"
+      | 'i' | 'e' | 'o' => (head "if" || head "else" || head "on") &&
+          (!commands.get.isEmpty || word.contains 'r' || word.contains 'l' || word.contains 'c' || word.contains 'g')
+      | _ => false
+    if direct || word.contains 'o' && (word.splitOn "or").tail.any (fun tail =>
+        Frame.Logical.Layout.Line.exitWord (kindWord tail.trimLeft)) then true
+    else if commands.get.isEmpty then false else
+      let key := kindWord word
+      commands.get.contains key || key.contains '{'
+
 /-- Walk the clauses backwards so each guard reads the binding at its
     own site. An earlier input can be shadowed by a loop or a local word.
     A call in an else arm also depends on the corresponding test. -/
-def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) : Scopes := Id.run do
+def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) (ordered := false) : Scopes := Id.run do
   if all.clauses.isEmpty then return all
   if calls.isEmpty && all.active && !all.groups[0]!.assembly then return {}
   let mut out := all.groups
@@ -622,6 +687,8 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) 
       needed := needed.set! i (some used)
       if let some row := use.row? then
         out := out.modify i fun g => {g with expansions := g.expansions.push row}
+      if let some row := use.exit? then
+        out := out.modify i fun g => {g with exits := g.exits.push row}
     | .bind i key input =>
       let name := Frame.Family.unbraced key
       let some active := needed[i]! | continue
@@ -642,24 +709,31 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) 
         paired := if op == "else" then paired.insert g.parent else paired.erase g.parent
         -- Two plain arms can impose the same input requirements in
         -- the same order. A root with other calls keeps its source order.
-        if op == "if" && (g.parent != 0 || !rootCalls) && !g.expansions.isEmpty && g.definitions.isEmpty then
+        if op == "if" && (g.parent != 0 || !rootCalls) && (!g.expansions.isEmpty || !g.exits.isEmpty) && g.definitions.isEmpty then
           if let some right := out[i+1]? then
             if right.parent == g.parent && right.selector == "static else" && right.definitions.isEmpty &&
-                !(out[i+2]?.any (·.parent == i+1)) && distinct g.expansions.reverse == distinct right.expansions then
+                !(out[i+2]?.any (·.parent == i+1)) && distinct g.expansions.reverse == distinct right.expansions &&
+                distinct g.exits.reverse == distinct right.exits then
               out := (out.set! i {g with visible := false}).set! (i+1) {right with visible := false}
-              out := out.modify g.parent fun p => {p with expansions := p.expansions ++ g.expansions}
+              out := out.modify g.parent fun p => {p with expansions := p.expansions ++ g.expansions,exits := p.exits ++ g.exits}
               continue
       let mut active := needed[i]!.getD {}
       let names := if op != "for" then #[] else g.loops.head?.elim #[] (·.names)
-      let loop := names.any fun key => active.contains (Frame.Family.unbraced key)
+      let loop := ordered && op == "for" || names.any fun key => active.contains (Frame.Family.unbraced key)
       let dependency := if test then g.selector else if loop || range then g.dependency else ""
       if loop then
         for key in names do active := active.erase (Frame.Family.unbraced key)
       unless dependency.isEmpty do active := mentions g.bindings active dependency
       let pending := (needed[g.parent]!).elim active (·.insertMany active.toList)
       needed := needed.set! g.parent (some pending)
-      let shown := {g with dependency,definitions := g.definitions.reverse,expansions := g.expansions.reverse}
-      out := out.set! i (if loop then shown else {shown with rows? := none,collections := []})
+      let shown := {g with dependency,definitions := g.definitions.reverse,expansions := g.expansions.reverse,exits := g.exits.reverse}
+      let mask := fun (rows : Array (Array String)) => rows.map fun row =>
+        row.mapIdx fun j cell => if names[names.size-row.size+j]? == some "_" then "_" else cell
+      let shown := if !loop then {shown with rows? := none,collections := []}
+        else if ordered && names.contains "_" then
+          {shown with rows? := shown.rows?.map mask,collections := shown.collections.map (fun (n,rs) => (n,mask rs))}
+        else shown
+      out := out.set! i shown
   return {all with groups := out,rebound,guards := needed[0]!.getD {},clauses := []}
 
 /-- Keep one symbolic copy of each declaration block. A named collection
@@ -668,16 +742,19 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     (catalog : String → Option Collection) (catalogs : (Bool → Array String) → Catalogs)
     (defs : Thunk Frame.TemplateScope) (provider : Thunk Frame.CodeProjection.Prefix) (workerBodies := false) : Scopes := Id.run do
   let expands := Thunk.mk fun _ => workerBodies || f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
-  let fragment := f.assembly || (f.statements && expands.get)
+  let fragment := f.assembly || f.statements
   let worker := fun s => Source.Bodies.functionHead s && expands.get
-  if !fragment && (f.statements || !f.body.any (fun s =>
+  if !fragment && !f.body.any (fun s =>
       let row := s.toSubstring.drop f.indent
       Frame.FamilyDirective.starts (Source.RowHead.bare row.trimLeft) "static" || columnBlock row.trimLeft ||
         Source.Bodies.isNamespace row || Source.codesHead row || Frame.variantHead row ||
-        Source.RowHead.begins (Source.RowHead.bare row) ["asm","fn"] || worker row)) then return {}
+        Source.RowHead.begins (Source.RowHead.bare row) ["asm","fn"] || worker row) then return {}
   let mut groups : Array Scope :=
     #[{indent := f.indent,bindings := identity.get,assembly := f.assembly,body? := if fragment then some 0 else none}]
   let mut clauses := if fragment then [(0,Clause.enter 0 "fragment" false)] else []
+  let candidates : Std.HashSet Nat := f.locals.selected?.elim {} fun heads =>
+    heads.rows.foldl (init := {}) fun found row =>
+      (row.tokens?.bind (·[0]?)).elim found fun t => found.insert (t.line-1)
   let mut sites := Array.replicate f.body.size 0
   let mut earlier : Thunk Siblings := .pure {catalog := provider}
   for i in [:f.body.size] do
@@ -692,12 +769,16 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       earlier := earlier.map (sibling f g parent defs i fields?.isSome)
     let some op := if privateBody then
         if g.assembly && Source.AssemblyText.header s then some "instructions"
-        else control? s
+        else control? s.trimLeft <|> if candidates.contains i then some "selected" else none
       else if Source.RowHead.begins (Source.RowHead.bare s) ["asm","fn"] then some "asm" else
       if worker s then some "worker" else if fields?.isSome then some "project" else
       if Source.Bodies.isNamespace s then some "namespace" else control? s | continue
     let (next,.ok raw) := f.selector i | continue
-    let tokens := Frame.rowTemplate raw
+    let original := Frame.rowTemplate raw
+    let supplied := op == "selected" || op == "for" && original.size > 4 &&
+      (Frame.Family.separator? original 2 (·.text)).isNone
+    let some tokens := if supplied then g.iteration? original else some original | continue
+    let op := if supplied then "for" else op
     if op == "let" then
       let .ok (key,c) := Frame.StaticWord.binder f.file tokens 0 | continue
       let name := Frame.Family.unbraced key
@@ -750,6 +831,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let some (scope,range) := if op != "for" then some (scope,false) else
       scope.loop f.file tokens (fun k p => (catalog k).map (choose k p))
         (fun ls k p => (catalogs siblings ls k p).map (choose k p)) possible | continue
+    let scope := if supplied then {scope with selector := expression original} else scope
     for j in [next:stop] do sites := sites.set! j groups.size
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
     groups := groups.push scope
@@ -1299,10 +1381,10 @@ def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFam
     let entry := Json.mkObj <| [("selector",toJson scope.selector)] ++ Json.opt "rows" scope.rows?
     let entry := if scope.collections.isEmpty then entry else
       entry.setObjVal! "collections" (Json.mkObj (scope.collections.map fun (name,rows) => (name,toJson rows)))
-    let item := output[i]!.addTo (addExpansions entry scope.expansions) scope.definitions
+    let item := output[i]!.addTo (scope.addUses entry) scope.definitions
     output := output.modify scope.parent fun d => {d with selections := item :: d.selections}
   let root := g.groups[0]?
-  let row := addExpansions row (root.elim #[] (·.expansions))
+  let row := root.elim row (·.addUses row)
   return (output[0]!.addTo row (root.elim #[] (·.definitions)),captured)
 
 end Vive.Surface.Driver.TemplateDeclarations

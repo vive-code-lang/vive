@@ -5046,7 +5046,9 @@ do there or give those callers a separate fragment. The
 each splice.
 
 The block sees the caller’s names. Its `break` or `continue` targets
-the innermost loop at the splice. Returning or refusing there can
+the innermost loop at the splice without crossing a worker or
+resident edit. `yield` supplies the nearest value match arm or edit.
+Returning or refusing there can
 skip the fragment’s remaining statements. Use the normal cleanup
 rules when a value has to be restored on every exit.
 The [slot helper](../core/std/acquire.vive) does this so other

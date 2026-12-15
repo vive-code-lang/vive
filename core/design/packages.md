@@ -4412,6 +4412,37 @@ Check `patterns` for the operations a family binds. Removing
 `bind EmptyValue<Item> EmptyValue_{Item}` keeps the generated worker
 but leaves a client of `EmptyValue<Count>` without an implementation.
 For a numeric table, check its offset name, column types and rows.
+A fragment can return from the procedure that expands it. Suppose
+`Gate(n:word)` contains `if n != 0 return n`. Its `exits` list
+includes `{"exit":"ok","operands":1}`. Adding a second operand
+changes which result rows can use `Gate`. Changing `n` to `7`
+leaves the count unchanged. An explicit `fail` uses `err`.
+
+Look under `selections` for a conditional requirement and
+`expansions` for one imposed by a helper. A `loop` entry for
+`break` or `continue` means the caller supplies the loop.
+A `body` of `loop` means a block passed to `..body`
+can use the fragment’s loop. When the block is inside a worker,
+check its heading and `in_loop`. Returns in that block finish the
+worker. If a bare `fn` inherits its inputs and results, inspect
+`methods` for its full signature. An edit has local yields and
+loops. A nested match with `in_value` receives its own yields.
+The exit list omits returns written by the worker itself.
+
+For a fragment that takes a block, read its `control` array in order.
+Each `form` gives a source row. A fixed `expand` gives its arguments
+and leaves the helper name private. `parent` and `steps` refer to
+zero-based positions in the nearest fragment’s array.
+For example, [LECell](../std/byte_layouts.vive) forwards the block.
+Its helper tests `size == width` inside a static traversal. Changing
+the test can skip a caller’s return even if all exit shapes stay the
+same. [ScanBits](../std/bit_indices.vive) clears the bit after
+`..body`. A caller’s `break` skips that edit.
+
+Use the API to review structural changes and run affected clients.
+The array may omit private bindings and cannot resolve every call.
+Matching reports cannot prove that two implementations behave alike.
+
 For a nested fragment call, look under `expansions`. If a caller can
 choose the helper, `target` shows the expression that names it and
 `operands` shows the arguments before the statement binds its
@@ -4823,7 +4854,7 @@ If only `price` is exported, a client can still pass its result to `charge(..row
 
 Pin `signature` to keep a public input group, such as `pub signature Quantity(..Defaults)`. If a private group supplies `fee:word=7`, a change to that default can silently change every caller that omits the argument. Use the public name `Quantity` to inspect and pin it. A fragment with the same name has its own `template` field.
 
-Pin `template` under an exported fragment or declaration family name to preserve its reviewed parameters, defaults and selections. For example, `vive package contract DIR --entry Set` follows a reexport of `SetFee as Set`. It can catch a change to a private catalog value that supplies the fee through a nested expansion. The compiler reads the defining scope in both source and packed packages. The row lists captured type shapes and resolved aliases in `referencedTypes`. It keeps captured layouts in `referencedFrames` and generated layouts in `frames`. Narrowing a private alias from `u16` to `u8` can break callers of a generated procedure even if its parameter still reads `n:Width`. The pin covers the reported facts. It does not prove that every expansion still behaves the same.
+Pin `template` under an exported fragment or declaration family name to preserve its reviewed parameters, defaults, selections, block control and caller exits. For example, `vive package contract DIR --entry Set` follows a reexport of `SetFee as Set`. It can catch a change to a private catalog value that supplies the fee through a nested expansion. The compiler reads the defining scope in both source and packed packages. The row lists captured type shapes and resolved aliases in `referencedTypes`. It keeps captured layouts in `referencedFrames` and generated layouts in `frames`. Narrowing a private alias from `u16` to `u8` can break callers of a generated procedure even if its parameter still reads `n:Width`. The pin covers the reported facts. It does not prove that every expansion still behaves the same.
 
 A saved contract can use literal UTF-8 or JSON escapes for the same package and file names. Omitted fields retain inferred behavior. The editor and compiler enforce the same promises. Editing only the contract triggers admission for that package. To review a proposed change that violates the old promise, run `contract` again. This query infers the root’s current properties while enforcing dependency contracts. Actual admitted properties govern ordinary calls and object-only imports.
 
