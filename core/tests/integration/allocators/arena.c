@@ -6,6 +6,7 @@
 #include "vive_plain.abi.h"
 #include "vive_chain.abi.h"
 #include "vive_indexed_rows.abi.h"
+#include "vive_growth.abi.h"
 #include "vive_put.abi.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -73,4 +74,12 @@ int main(void) {
     assert(vive_indexed_rows(&n) && n == 18 && !live);
     refuse_at = 2;
     assert(vive_indexed_rows(&n) && n == 2 && !live);
+
+    uint64_t left = 0;
+    assert(vive_growth(&left, &n) && !left && n == 1 && !live);
+    left = 3;
+    assert(vive_growth(&left, &n) && !left && n == 8 && !live);
+    left = UINT64_MAX;
+    refuse_at = 3;
+    assert(!vive_growth(&left, &n) && left == UINT64_MAX - 2 && n == 8 && !live);
 }

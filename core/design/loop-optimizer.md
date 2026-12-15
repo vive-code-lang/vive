@@ -87,6 +87,13 @@ backedge skips the failed check of the complete span. The check stays
 inside the loop if a branch can restart the run or a failed memory
 access can advance to the next iteration.
 
+A loop that repeatedly calls workers to resize or edit slot storage can
+keep several descriptor fields live across a call. For an ascending unit
+counter that the calls never use, the emitter can put a copy of the checked
+test at the entry and keep the original at the backedge. This lets the C
+compiler count down in one register. The checked graph, zero-trip test,
+unsigned comparison and refusal paths stay the same.
+
 When a guard or a resolved comparison restricts a loop, the planner
 records the remaining outcomes at each reached instruction. A join
 checks both the outcome and its destination, even when success and

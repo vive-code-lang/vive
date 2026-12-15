@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.BitMask.Indices
 import Vive.Core.Native.ChannelLoop
 import Vive.Core.Native.Debug
 import Vive.Core.Native.Instructions
@@ -136,7 +137,7 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
   | _ => return b
 
 private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (cleanups : List (List Nat))
-    (mode : Optimizer.Body) (choice : Loops.Selection e.proc e.storedWords) : Result (BlockPlan e) :=
+    (mode : Optimizer.Body) (choice : Loops.Selection e.proc e.storedWords) : Result (BlockPlan e) := do
   let floating := choice.chosen.any fun o => match o.implementation with
     | .lanes plan => plan.body.terms.any (·.changesFPStatus)
     | _ => false
@@ -146,12 +147,41 @@ private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (clean
     else false
   let declarations := if sharedFP then #[Statement.text "  const uint64_t worker_env = vv_ieee_group();"] else #[]
   let alternatives := Thunk.mk fun _ => LoopOrdered.alternatives choice
-  let nests := if e.loopLowering && sites.isEmpty then
+  let sequential := e.loopLowering && sites.isEmpty
+  let nests := if sequential then
     e.loops.fixedNests.filter fun (head,back) => !choice.covered head && !choice.covered back
     else #[]
   let opens := Std.HashSet.ofList (nests.toList.map Prod.fst)
   let closes := Std.HashSet.ofList (nests.toList.map Prod.snd)
-  choice.chosen.foldlM BlockPlan.add {choice, mode, cleanups, declarations, opens, closes, sharedFP, alternatives}
+  let mut b ← choice.chosen.foldlM BlockPlan.add {choice, mode, cleanups, declarations, opens, closes, sharedFP, alternatives}
+  unless sequential do return b
+  -- Resizing slots keeps data, occupancy, length and capacity live across
+  -- calls. A separate entry test lets C keep just one remaining count
+  -- when the calls never see the index. Both edges use the checked test.
+  for r in e.loops.info.regions, f in e.loops.facts do
+    let head := r.header
+    if !r.children.isEmpty || choice.covered head then continue
+    let #[back] := r.latches | continue
+    let some trip := f.trip | continue
+    unless trip.test == head && decide trip.UnitAscent do continue
+    let index := trip.counter
+    unless r.members.all (fun pc => pc == head || match e.proc.code[pc]! with
+        | .jump _ => true
+        | .step op .. => if op matches .call .. then SlotUse.disjoint index op
+                         else (WordUpdate.read? e.proc pc).any fun u => u.slot == index && u.delta == 1
+        | _ => false) do continue
+    let effects := f.effects.get.continuing
+    unless effects.allocation do continue
+    let edited := BitMask.indices e.slots.size (effects.descriptors &&& effects.writes)
+    unless edited.any (fun i => match e.slots[i]!.ty with
+        | .slots _ => true
+        | .named name args => (e.graph.findRecord? name).any fun r =>
+            (r.fieldsAt args).any fun field => (field.ty matches .slots _)
+        | _ => false) do continue
+    let guard ← e.instruction cleanups head e.proc.code[head]! mode b.spanSites[head]?
+    b := {b with gates := b.gates.insert (label head) (label head ++ "_lap_entry", (· == back))
+                 rowGates := b.rowGates.insert head (guard ++ "\n")}
+  return b
 
 /-- Prepend the optimized entry to the original block. Internal jumps can
     still reach the original block without repeating the preflight. -/
@@ -191,7 +221,8 @@ private def BlockPlan.withEntry {e : Emitter} (b : BlockPlan e) (i : Nat)
   | some (.affine plan) => return gate (← affineLoop e plan original b.cleanups)
   | some (.lap (.peeled trip)) => return before (← e.shortLap b.cleanups b.mode trip)
   | _ =>
-    if let some rows := b.rowGates[i]? then return gate rows ++ original
+    if let some rows := b.rowGates[i]? then
+      return Statement.mark (b.enter none (label i)) ++ " " ++ rows ++ original
     return original
 
 /-- A fused load advances the first PC eligible for another load group.

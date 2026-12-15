@@ -37,3 +37,15 @@ pub fn indexed_rows() -> stopped:word
     expected := if id != 0 then 2 * id else 99
     guard packed_get(&rows[id].tag, 0)? == expected
   return first
+
+fn double_capacity(edit cells:slots<Row>, edit left:word)
+  left -= 1
+  slots.reserve(cells, cells.capacity * 2)?
+
+pub fn repeat_growth(edit left:word):word
+  let cells:slots<Row>
+  slots.init(cells, 1)?
+  using cells
+  repeat left
+    double_capacity(edit cells, edit left)?
+  return cells.capacity
