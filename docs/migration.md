@@ -395,7 +395,10 @@ With `{slot}` supplied by the row, `L=LH` and `slot=e` formed
 `LHeft`, which the next row mapped to `Lift`. The converted
 `Forward` passes both `L` and `{L}` and switches their positions
 when it reverses the inputs. `Via` keeps the supplied `n` and
-passes the selected prefix separately for its default.
+passes the selected prefix separately for its default. When `Relay`
+supplies `R` for `root`, migration leaves `pair={root}e` and
+`n={pair}ft::Width` implicit. They select `Heft::Width` (4)
+because `R` carries `H`. Writing `Reft::Width` would return 31.
 A [fixed suffix](../tests/migration/crossed_defaults.vive491) can
 finish one name while another still depends on a row. Both callers
 read `Lift` then `Rift` for `first`. Only the bare column `R`

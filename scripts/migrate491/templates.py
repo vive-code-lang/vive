@@ -103,10 +103,11 @@ def _arguments(order, added, inherited, supplied, defaults, needs):
             # Keep a varying default implicit across all static iterations.
             hidden.add(key)
         value = " ".join(choices)
-        refers = needs.get(key, set()) | set(re.findall(r"\w+", value))
+        declared = needs.get(key, set())
+        refers = declared | set(re.findall(r"\w+", value))
         # Only the provider can name a private declaration or a saved
         # argument. A caller override binds subsequent defaults.
-        if refers & provider or "\n" in value:
+        if refers & provider or declared - added or "\n" in value:
             hidden.add(key)
         if refers & later:
             given.add(key)
@@ -188,6 +189,8 @@ def _orders(row, first, header, mixed, actuals, fallback, needs):
     shared, defaulted = set.intersection(*omitted), set.union(*omitted)
     fixed = [k for k in header if k not in defaulted]
     keys = [k for k in header if k in defaulted]
+    if fixed + keys == list(header):
+        yield fixed + added + keys, None
     ordered = sorted(keys, key=lambda k: k not in shared)
     if not fixed or ordered == keys:
         return
@@ -235,8 +238,13 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
     # Use the rewritten declaration for both ordering and keeping the gap.
     added = mixed - header.keys()
     stops = [t.start for t in header.values()][1:] + [row[-1].end]
-    needs = {key: added.intersection(re.findall(r"\w+", src.apply((token.end, stop))))
-             for (key, token), stop in zip(header.items(), stops)}
+    needs = {}
+    for (key, token), stop in zip(header.items(), stops):
+        text = src.apply((token.end, stop))
+        # The trace can spell a composed default using a caller's formal
+        # instead of its eventual value. Keep the composition in the gap.
+        names = added | needs.keys() if "{" in text else added
+        needs[key] = names.intersection(re.findall(r"\w+", text))
     for order, move in _orders(row, first, header, added, actuals, fallback, needs):
         plans = {}
         for site, (supplied, defaults) in actuals.items():

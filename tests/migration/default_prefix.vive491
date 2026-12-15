@@ -1,6 +1,7 @@
 codes Left = Width=1
 codes Lift = Width=2
 codes Heft = Width=4
+codes Reft = Width=31
 codes LHeft = Width=5
 codes Keep = Width=3
 fragment Read(dst,slot=e,fixed=e,L=L,key=L{slot}ft,other={L}{fixed}ft)
@@ -21,6 +22,16 @@ fragment Selections(out)
     static for Left LHeft in [Keep Lift]
       expand Forward(out,{slot},e,L)
       expand Via(out,L,{slot})
+fragment Joined(dst,book=Left,root=L,pair={root}e,n={pair}ft::Width)
+  static for Left in [Heft]
+    dst +%= {book}::Width +% n
+fragment Relay(dst,R=H)
+  Joined(dst,Left,R)
+fragment Select(dst,root=L)
+  static for {root}eft in [Heft]
+    Relay(dst)
 fn main() -> out:word
   out = 0
   expand Selections(out)
+  Select(out)
+  Select(out,H)
