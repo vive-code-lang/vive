@@ -329,6 +329,13 @@ stay hidden. For a transparent type used in a
 signature, `aliases` gives its parameters and resolved type. A named
 packed view exposes its field layouts in `packets`.
 
+A standard import keeps the same logical path at every depth. For
+example, a caller of `std.words` sees its dependency on `std.option`
+as `std/option.vive`. If a quoted import points to the same file through
+a symbolic link, the editor tracks both paths. Replacing the link with
+a local copy changes the selected file even when the contents are
+identical.
+
 To inspect a standard module, use its dotted name. The file spelling
 `std/search.vive` checks the working directory first, and
 `./std/search.vive` requires the local file. The installed

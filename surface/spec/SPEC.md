@@ -8486,6 +8486,11 @@ names, as in `` import scope as `my-scope` ``. Packages use their
 | `import "units.vive" as u (check as accepts)` | Beside the importing file | `u.check` and `accepts` |
 | `pub import std.result (Result)` | Installed library | `result.Result` and `Result`. Clients can also select `Result`. |
 
+In a source graph captured for editing or export, a dotted standard
+import has the same logical path at any depth. A quoted path keeps
+its own binding for freshness checks, even when it selects the same
+installed file.
+
 A selection or re-export preserves the defining declaration. A variant
 keeps its case order. A procedure keeps its labels, modes, defaults,
 result types and required authority. To bind an argument to a constant

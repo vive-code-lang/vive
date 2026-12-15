@@ -5,12 +5,20 @@ import Vive.Surface.Driver.FrameInput
 namespace Vive.Surface.Authoring
 open Lean _root_.System
 
-/-- Source bytes and all the logical paths that resolved to them. -/
+/-- A dotted import and a quoted path can select the same physical file. -/
+structure CapturedPath where
+  logical : String
+  target : String
+  installed : Bool
+
 structure CapturedSources where
-  capture : ModuleCapture
+  entry : String
+  paths : Array CapturedPath
   texts : Std.HashMap String String
   imports : Json
-  standard : Std.HashMap (String × String) String := {}
+
+def CapturedSources.capture (s : CapturedSources) : ModuleCapture :=
+  ⟨s.entry, s.paths.map fun p => (p.logical,p.target)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
     associate the checked text with a different destination. -/
@@ -18,26 +26,24 @@ def CapturedSources.ofFiles (files : Source.Files) (providers : List String) : C
   let root := FilePath.mk files.texts.head!.1
   let dir := root.parent.getD "."
   let label := root.fileName.getD ""
-  let mut links := #[(label,root.toString)]
-  let mut standard : Std.HashMap (String × String) String := {}
+  let mut paths : Array CapturedPath := #[⟨label,root.toString,false⟩]
   for (path,src) in files.texts do
     let imports := files.importsAt path src
     let owner := files.preambles[path]?.bind (·.owner?)
     for (dep,target) in imports do
-      let (name,requested) := Source.importPath path owner dep
-      let logical := Source.relativeImport requested dir
-      links := links.push (logical,target)
-      if dep.standard then standard := standard.insert (logical,target) name
+      let installed := dep.standard
+      let logical := if installed then dep.label else
+        Source.relativeImport (Source.importPath path owner dep).2 dir
+      paths := paths.push ⟨logical,target,installed⟩
     if path == root.toString then
       for target in providers do
-        links := links.push (Source.relativeImport target dir,target)
-  return ⟨⟨label,links⟩,Std.HashMap.ofList files.sourceTexts,toJson (files.preambles[root.toString]!.items.map (·.name)),standard⟩
+        paths := paths.push ⟨Source.relativeImport target dir,target,false⟩
+  return ⟨label,paths,Std.HashMap.ofList files.sourceTexts,toJson (files.preambles[root.toString]!.items.map (·.name))⟩
 
 def CapturedSources.filesJson (s : CapturedSources) (lib : FilePath) : Json :=
-  .arr <| s.capture.logicalFiles.map fun (logical,path) =>
+  .arr <| s.paths.map fun ⟨logical,path,installed⟩ =>
     let row := Json.mkObj [("logical",toJson logical),("path",toJson path),("source",toJson (s.texts.get! path))]
-    if let some label := s.standard[(logical,path)]? then
-      row.setObjVal! "library" (toJson (lib / label).toString)
+    if installed then row.setObjVal! "library" (toJson (lib / logical).toString)
     else row
 
 /-- Body inspection also works before a faulty body has been repaired. -/

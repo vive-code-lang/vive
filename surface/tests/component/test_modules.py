@@ -2301,6 +2301,25 @@ pub fn main():bool
                 local.write_text('pub fn bits_count_ones(n:word):word => 40\n')
                 self.assertFalse(graph.unchanged())
 
+            installed = entry_path('std.bit_count', entry.parent)
+            local.unlink()
+            local.symlink_to(installed)
+            graph = Graph(entry, entry.read_bytes())
+            self.assertTrue(graph.unchanged())
+            local.unlink()
+            shutil.copyfile(installed, local)
+            self.assertFalse(graph.unchanged())
+
+    def test_transitive_standard_sources_survive_project_relocation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / 'entry.vive'
+            entry.write_text('pub import std.words (total)\n')
+            sources = Graph(entry, entry.read_bytes()).sources()
+            moved = entry.parent / 'nested' / entry.name
+            moved.parent.mkdir()
+            entry.rename(moved)
+            self.assertEqual(Graph(moved, moved.read_bytes()).sources(), sources)
+
     def test_transitive_file_import_resolves_relative_to_its_caller(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

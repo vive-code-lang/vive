@@ -7690,6 +7690,10 @@ names, as in <code>import scope as `my-scope`</code>. Packages use their
 </tr>
 </tbody>
 </table></div>
+<p>In a source graph captured for editing or export, a dotted standard
+import has the same logical path at any depth. A quoted path keeps
+its own binding for freshness checks, even when it selects the same
+installed file.</p>
 <p>A selection or re-export preserves the defining declaration. A variant
 keeps its case order. A procedure keeps its labels, modes, defaults,
 result types and required authority. To bind an argument to a constant

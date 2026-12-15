@@ -154,7 +154,7 @@ private def renderMembers (i : Input) (docs : FrameSources) (members : Std.HashM
 def frameContext (i : Input) (files : CapturedSources) (q : ContextQuery) : Except String Json := do
   let path := i.root.file.get!
   let scope ← i.files.callScope path
-  let labels := Std.HashMap.ofList (files.capture.logicalFiles.toList.reverse.map fun (name,path) => (path,name))
+  let labels := Std.HashMap.ofList (files.paths.toList.reverse.map fun p => (p.target,p.logical))
   let names := Std.HashMap.ofList <| i.checked.procs.map fun proc =>
     let p := proc.decl
     let file := p.issuedIn.getD p.origin
