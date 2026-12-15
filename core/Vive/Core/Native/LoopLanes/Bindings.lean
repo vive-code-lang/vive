@@ -58,7 +58,7 @@ def prepare (frame : LaneFrame p) (schedule : Grouping) (paired share : Bool) : 
       s!"(uint64_t){signed}{p.cLoad arg}",
     scalar := fun op => scalarExpression id id op,
     extent := frame.extent,
-    term := SignedLanes.word narrow }
+    term := SignedLanes.word plan narrow }
   let floating := {exprs with
     word := inputs.word
     term := fun i =>

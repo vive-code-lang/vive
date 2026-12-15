@@ -121,13 +121,13 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
       fpEnvironment ← proc.anyReachable fun
         | .step (.scalar _ op) .. => op.arithmetic
         | _ => false
-  if !widths.contains .u32 &&
-      optimized.procedures.any (fun worker => worker.loops.offers.any fun o => match o.implementation with
-        | .lanes plan => SignedLanes.needsShift32 plan
-        | .callLanes choices => choices.arms.any SignedLanes.needsShift32
-        | .splitLanes s => s.arms.any SignedLanes.needsShift32
-        | _ => false) then
-    widths := widths.push .u32
+  for worker in optimized.procedures do
+    for o in worker.loops.offers do
+      match o.implementation with
+      | .lanes plan => widths := SignedLanes.shifts plan widths
+      | .callLanes choices => for arm in choices.arms do widths := SignedLanes.shifts arm widths
+      | .splitLanes s => for arm in s.arms do widths := SignedLanes.shifts arm widths
+      | _ => pure ()
   let faulty ← graph.faultingProcs
   let frames := Frames.lower optimized root inputs faulty observe freshBanks reportBanks
   let interacting ← if graph.procs.any (fun q => q.decl.body.any (·.totalFork)) then

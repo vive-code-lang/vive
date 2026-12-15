@@ -63,8 +63,6 @@ private def scalar? (frame : LaneFrame p) (exactWords : Bool) (op : ScalarOp Val
   let word := floatingWord frame
   let f := fun p v => s!"(({floatType p})({word (bitWidth p) v}))"
   match op with
-  | .ofInt .binary32 ⟨true,.u64⟩ a =>
-    some s!"vv_ieee_lane_word_bits32((vv_ieee_lane_i64){word .word a})"
   | .ofInt .binary64 ⟨true,.u64⟩ a =>
     some (bits .binary64 (convert s!"((vv_ieee_lane_i64){word .word a})" (floatType .binary64)))
   | .ofInt .binary64 ⟨false,.u64⟩ a => do
@@ -80,10 +78,15 @@ private def scalar? (frame : LaneFrame p) (exactWords : Bool) (op : ScalarOp Val
       | .unsigned32 => v
       | .word => s!"((vv_ieee_lane_i64){v})"
     return bits .binary64 (convert value (floatType .binary64))
-  | .ofInt .binary32 ⟨false,.u64⟩ a =>
-    if plan.laneRep a == .unsigned32 then
-      some (bits .binary32 (convert (word .unsigned32 a) (floatType .binary32)))
-    else some s!"vv_ieee_lane_word_bits32({word .word a})"
+  | .ofInt .binary32 ⟨signed,.u64⟩ a =>
+    if plan.fitsInt32 signed a then
+      let raw := word .unsigned32 a
+      let x := if signed then s!"((vv_ieee_lane_i32){raw})" else raw
+      some (bits .binary32 (convert x (floatType .binary32)))
+    else
+      let raw := word .word a
+      let x := if signed then s!"(vv_ieee_lane_i64){raw}" else raw
+      some s!"vv_ieee_lane_word_bits32({x})"
   | .neg .binary32 a => some s!"({inWidth frame .unsigned32 a} ^ UINT32_C(0x80000000))"
   | .convert p q a => some (bits q (convert (f p a) (floatType q)))
   | .sqrt p a =>
@@ -96,7 +99,7 @@ private def scalar? (frame : LaneFrame p) (exactWords : Bool) (op : ScalarOp Val
 private def supportsBinary (r : WordRep) (op : Bin) (b : Value) : Bool :=
   match op with
   | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true
-  | .ashr .u32 => (b matches .literal _) && r == .signed32
+  | .ashr w => w.bits ≤ 32 && (b matches .literal _) && r == .signed32
   | _ => false
 
 def needsWordLiteral (plan : Plan p) (used : Array Bool) : Bool := Id.run do
@@ -110,12 +113,13 @@ private def binary? (frame : LaneFrame p) (r : WordRep) (op : Bin) (a b : Value)
   guard (supportsBinary r op b)
   -- Toggling the remaining sign bit, then subtracting its weight,
   -- extends the logically shifted field within its unsigned carrier.
-  if op matches .ashr .u32 then
+  if let .ashr w := op then
     let .literal n := b | none
     let raw := inWidth frame .unsigned32 a
-    let shift := n.toNat % 32
-    if shift == 0 then return raw
-    let sign := s!"UINT32_C({2^(31-shift)})"
+    let shift := n.toNat % w.bits
+    if w == .u32 && shift == 0 then return raw
+    let raw := if w == .u32 then raw else s!"({raw} & UINT32_C({2^w.bits-1}))"
+    let sign := s!"UINT32_C({2^(w.bits-1-shift)})"
     return s!"((({raw} >> {shift}) ^ {sign}) - {sign})"
   let atWidth := inWidth frame
   let leftShift := op matches .shl

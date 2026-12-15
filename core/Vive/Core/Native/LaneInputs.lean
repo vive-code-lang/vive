@@ -59,7 +59,7 @@ private def inputView? (plan : Plan p) (operand : Term) : Option Nat := do
   match op with
   | .band => guard (n == layout.maxValue || n == layout.maxValue >>> half)
   | .shr => guard (n == half)
-  | .ashr .u32 => guard (n == 0 && layout.bytes == 4)
+  | .ashr w => guard (n == 0 && 8 * layout.bytes == w.bits)
   | _ => none
   return view
 

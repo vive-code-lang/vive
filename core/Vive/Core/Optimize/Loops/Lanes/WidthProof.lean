@@ -125,6 +125,38 @@ private theorem signed_input32 (x : UInt64) (fit : x.toNat < 2^32) :
   rw [Int.shiftRight_zero, low,Nat.shiftRight_eq_div_pow]
   rw [BitVec.toInt_ofInt_eq_self (by decide) (by omega) (by omega)]
 
+/-- Testing the high bit selects the unsigned magnitude even at the minimum signed word. -/
+theorem sign_magnitude (x : UInt64) :
+    ((x >>> 63) &&& (1 : UInt64)) = (x >>> 63) ∧
+    (if x >>> 63 = 0 then x else 0 - x) = wordMagnitude x := by
+  have fit := UInt64.toNat_lt x
+  have hi : (x >>> 63).toNat = x.toNat / 2^63 := by
+    rw [UInt64.toNat_shiftRight,Nat.shiftRight_eq_div_pow]
+    rfl
+  have opp : (0 - x).toNat = (2^64 - x.toNat) % 2^64 := by rw [UInt64.toNat_sub]; rfl
+  have z : (0:UInt64).toNat = 0 := rfl
+  constructor
+  · apply UInt64.toNat_inj.mp
+    rw [UInt64.toNat_and]
+    change _ &&& 1 = _
+    rw [Nat.and_one_is_mod]
+    omega
+  · simp only [wordMagnitude,← UInt64.toNat_inj,UInt64.le_iff_toNat_le]
+    split <;> split <;> omega
+
+/-- If the word sign-extends 32 bits, both candidates for its magnitude can be compared at that width. -/
+theorem magnitude_low32 (x : UInt64) (sx : (x.toBitVec.setWidth 32).signExtend 64 = x.toBitVec) :
+    (wordMagnitude x).toNat = min (x.toNat % 2^32) ((0-x).toNat % 2^32) := by
+  have fit := UInt64.toNat_lt x
+  have sign := congrArg BitVec.toInt sx
+  rw [BitVec.toInt_signExtend_of_le (by decide : 32 ≤ 64)] at sign
+  simp only [BitVec.toInt_eq_toNat_cond,BitVec.toNat_setWidth,UInt64.toNat_toBitVec] at sign
+  have small : x.toNat < 2^31 ∨ 2^64 - 2^31 ≤ x.toNat := by
+    split at sign <;> split at sign <;> omega
+  have opp : (0 - x).toNat = (2^64 - x.toNat) % 2^64 := by rw [UInt64.toNat_sub]; rfl
+  rw [wordMagnitude]
+  split <;> simp_all only [UInt64.le_iff_toNat_le] <;> omega
+
 private def mag32 (x : UInt64) :=
   min x.toNat (((0 - x) &&& UInt64.ofNat (2^32 - 1)).toNat)
 

@@ -2342,8 +2342,22 @@ uses the same ranges as the signed conversion proof.
 An arithmetic right shift of an 8-, 16- or 32-bit signed value takes
 the low bits of its input and reduces the distance modulo the declared
 width. Its two operands therefore need only their low 32 bits, even
-when the result is read as a signed 64-bit word. This includes sign
-extension, which uses a distance of zero. A sum of products feeding
+when the result is read as a signed 64-bit word. The planner sign-extends a
+complete byte or halfword with a shift of zero at the cell width. For a
+field of at most 32 bits inside a wider value, it moves the sign bit to
+bit 31 before shifting right. The [field identities](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+justify both forms. If the high bit of a signed byte or halfword selects
+between the word and its wrapping negation, the planner uses the magnitude.
+For a sign-extended 32-bit word, comparing the low 32 bits of both
+candidates gives the full unsigned magnitude even at the signed minimum.
+The native temporary can hold that result in 32 bits.
+In [`signed_cells`](../tests/integration/typed_lanes/words.vive), the
+magnitude of a signed byte is added to a signed halfword.
+Packed conversion of a signed word to binary32 uses a signed 32-bit cast
+when the word fits that range. `signed_float` shifts the low byte of a
+wider cell by nine at byte width, then converts the signed result.
+
+A sum of products feeding
 a signed 32-bit cast can accumulate in 32-bit lanes. Addresses, full
 word shifts, checked exits and live register writes keep their operands.
 In [`shared_product`](../tests/integration/typed_lanes/maps.vive),

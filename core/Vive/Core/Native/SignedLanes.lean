@@ -9,12 +9,19 @@ namespace Vive.Core.Native.SignedLanes
 
 open Loops.Lanes
 
+/-- A signed byte or halfword returned by a shift already widens to a
+    full word. Storing its low 32 bits would require restoring the sign again. -/
+private def representation (plan : Plan p) (ranges : Option WordRanges) (i : Nat) : WordRep :=
+  ranges.elim .word fun rs =>
+    if (plan.body.terms[i]!).smallSignedShift then .word
+    else (Value.term i).wordRep rs
+
 /-- Toggling the sign bit then subtracting its weight gives an integer in
     [INT32_MIN, INT32_MAX]. The exact signed cast exposes a sign extension
     to the C compiler at full-word observations, including comparisons. -/
-def word (ranges : Option WordRanges) (i : Nat) : String :=
+def word (plan : Plan p) (ranges : Option WordRanges) (i : Nat) : String :=
   let name := s!"lv{i}"
-  if ranges.any (fun rs => (Value.term i).wordRep rs == .signed32) then
+  if representation plan ranges i == .signed32 then
     s!"((uint64_t)(int32_t)((int64_t)({name} ^ UINT32_C(0x80000000)) - INT64_C(0x80000000)))"
   else name
 
@@ -171,8 +178,11 @@ private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
 def bind? (ranges : Option WordRanges) (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     (bounds : StoredWord.Bounds) (i : Nat) (node : Term) (folded : Option String) (minBits : Nat) : Option String := do
   let bits := max minBits (storageBits (StoredWord.decode bounds[i]!))
-  let rep := ranges.elim .word fun rs => (Value.term i).wordRep rs
-  let width := if rep == .signed32 then 32 else bits
+  let rep := representation plan ranges i
+  let width := match rep with
+    | .signed32 => 32
+    | .unsigned32 => min bits 32
+    | .word => bits
   let expr ← folded.orElse fun _ => (narrow? s plan cap rep node).orElse fun _ => s.expression? plan bounds node
   let stored := if width < bits then s!"(uint{width}_t)({expr})" else expr
   return s!"        const uint{width}_t lv{i} = {stored};"

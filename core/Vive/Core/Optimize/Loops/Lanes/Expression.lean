@@ -173,11 +173,23 @@ private def Body.restoredCast? (body : Body) (t : Test) (base : Value) (yes no :
 @[inline] private def Lap.append (lap : Lap) (term : Term) : Lap × Value :=
   ({lap with body := lap.body.push term}, .term lap.body.terms.size)
 
-/-- Sign-extend the low 32 - shift bits using only the low dword. -/
-private def Lap.signExtend (lap : Lap) (x : Value) (shift : UInt64) : Lap × Value :=
-  let k := Value.literal shift
+def Term.smallSignedShift : Term → Bool
+  | .binary (.ashr .u8) .. | .binary (.ashr .u16) .. => true
+  | _ => false
+
+/-- Extend a complete small input at its own width. For a field within
+    a wider value, extract the sign through the high bits of a dword. -/
+private def Lap.signExtend (lap : Lap) (x : Value) (bits : Nat) : Lap × Value :=
+  let bytes := match lap.body.node? x with
+    | some (.read s) => s.layout.bytes
+    | some (.gather _ layout _) => layout.bytes
+    | _ => 0
+  let w : IR.WordWidth := match bits, bytes with
+    | 8, 1 => .u8 | 16, 2 => .u16 | _, _ => .u32
+  let shift := w.bits - bits
+  let k := Value.literal shift.toUInt64
   let (lap,v) := if shift == 0 then (lap,x) else lap.append (.binary .shl x k)
-  lap.append (.binary (.ashr .u32) v k)
+  lap.append (.binary (.ashr w) v k)
 
 private structure CappedDistance where
   input : Value
@@ -220,7 +232,7 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
     if let some x := lap.body.magnitude32? mag then
       -- Fixed arithmetic rounds to nearest. The two signed casts are
       -- symmetric under negation and have the same inexact flag.
-      let (lap,sx) := lap.signExtend x 0
+      let (lap,sx) := lap.signExtend x 32
       let (lap,cast) := lap.append (.fromInt32 p true sx)
       let sign := 1 <<< (p.width - 1).toUInt64
       return lap.append (.binary .band cast (.literal (sign - 1)))
@@ -230,11 +242,10 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
       if k == count then
         return lap.append (.binary .band x (.literal ((~~~0) <<< k)))
   | .binary (.ashr .u64) shifted (.literal k) =>
-    -- A field sign-extended through the high 32 bits of a word also
-    -- sign-extends through a dword after moving both shifts down by 32.
+    -- These matching shifts sign-extend the low 64 - k bits.
     if let some (.binary .shl x (.literal count)) := lap.body.node? shifted then
       if k == count && 32 ≤ k && k < 64 then
-        return lap.signExtend x (k - 32)
+        return lap.signExtend x (64 - k.toNat)
   | .select t yes no =>
     if yes == no then return (lap, yes)
     if let some taken := t.constant? then return (lap, if taken then yes else no)
@@ -251,6 +262,15 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
       if lap.body.negates no yes then term := .magnitude yes
       else if lap.body.negates yes no then term := .magnitude no
       else return lap.distance term yes no
+    else if t.cmp == .eq && t.right == .literal 0 then
+      -- Selecting a word or its negation by the sign bit gives its magnitude.
+      let bit := match lap.body.node? t.left with
+        | some (.binary .band bit (.literal 1)) => bit
+        | _ => t.left
+      if let some (.binary .shr x (.literal 63)) := lap.body.node? bit then
+        let (low, high) := if t.takeTrue then (yes,no) else (no,yes)
+        if x == low && lap.body.negates high x && (lap.body.node? x).any Term.smallSignedShift then
+          term := .magnitude x
   | _ => pure ()
   return lap.append term
 
@@ -280,7 +300,7 @@ private def Lap.integer? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Option
     if r.bits == 64 || (op.src.bits ≤ r.bits && op.src.signed == r.signed) then
       return lap.bind d x
     if r.signed then
-      let (lap,v) := lap.signExtend x (32 - r.bits).toUInt64
+      let (lap,v) := lap.signExtend x r.bits
       return lap.bind d v
     return lap.term d (.binary .band x (.literal (2^r.bits - 1 : Nat).toUInt64))
   guard (!op.src.signed && !op.dst.rep.signed)

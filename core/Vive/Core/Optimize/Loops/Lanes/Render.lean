@@ -113,6 +113,9 @@ def Syntax.expression? (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds)
   | .magnitude x =>
     let word := s.value plan x
     let neg := s.binary .sub (s.word (.lit 0)) word
+    let project := if plan.signed32 x then s.narrow 32 else id
+    let word := project word
+    let neg := project neg
     some (s.choose (s.compare .le word neg) word neg)
   | .binary op x y => some (s.binary op (s.value plan x) (s.value plan y))
   | .select t a b =>

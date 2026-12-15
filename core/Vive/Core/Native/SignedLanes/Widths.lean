@@ -20,13 +20,14 @@ def shift32? (plan : Plan p) (node : Term) : Option (Value × UInt64) := do
   return (a,(min 31 (k.toNat % 64)).toUInt64)
 
 /-- Lane expressions can introduce a signed extension or narrow a wider shift. -/
-def needsShift32 (plan : Plan p) : Bool :=
+def shifts (plan : Plan p) (widths : Array IR.WordWidth) : Array IR.WordWidth := Id.run do
+  let mut widths := widths
   let narrow := Thunk.mk fun _ => (ranges? plan).isSome
-  plan.body.terms.any fun node =>
-    match node with
-    | .binary (.ashr .u32) .. => true
-    | .binary (.ashr .u64) .. => narrow.get && (shift32? plan node).isSome
-    | _ => false
+  for node in plan.body.terms do
+    let .binary (.ashr w) .. := node | continue
+    let w := if w == .u64 && narrow.get && (shift32? plan node).isSome then .u32 else w
+    unless widths.contains w do widths := widths.push w
+  return widths
 
 /-- Every integer up to twice the implicit leading bit is exact in binary64.
     Prefer a signed input when the proven nonnegative bound fits it. -/

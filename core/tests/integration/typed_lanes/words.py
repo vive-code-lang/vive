@@ -75,6 +75,16 @@ def pitched_frames():
 
 
 def field_frames():
+    raw = bytes(range(256))
+    signed = struct.unpack("256b", raw)
+    halves = struct.unpack("<256h", raw * 2)
+    sums = struct.pack("<256q", *(abs(a) + b for a, b in zip(signed, halves)))
+    yield Frame("signed_cells", (raw * 2,), bytes(len(sums)), (256,), True, sums)
+
+    fields = struct.pack("<256I", *(0xABCDFF00 | b for b in raw))
+    shifted = struct.pack("<256f", *(v >> 1 for v in signed))
+    yield Frame("signed_float", (fields,), bytes(len(shifted)), (256,), True, shifted)
+
     # The one-bit caller folds the selector and forwards the field position.
     source = bytes(range(68))
     before = bytes([255]) * 17
