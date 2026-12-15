@@ -325,8 +325,13 @@ takes a `vv_obj_Packet` from `vive_make` and passes its address to `vive_sample`
 Entries that borrow the same host record use a single public C type.
 Build [hosts.vive](../core/tests/integration/checked_optimizer/hosts.vive)
 with `--entries guarded dynamic`. The [C caller](tests/build/library-group/host.c)
-passes one `struct vv_host_Point` to both functions. Add `-I core/runtime`
-when compiling this caller so the compiler can find `vive_abi.h`.
+passes one `struct vv_host_Point` to both functions. The entry headers
+declare the record. The bundle supplies shared runtime types in
+`vive-abi.h`, so the C client needs only the bundle
+directory on its include path. For the optional C++20 span adapters, define
+`VIVE_CPP_SPANS` and add the matching `core/runtime` directory to the
+include path. If an export would hide a runtime header such as
+`vive_spans.h`, the bundle includes its own copy as `vive-spans.h`.
 
 Two libraries that import `std.result` can exchange a `Result<word,word>`
 snapshot even if their projects or Vive installations are in different

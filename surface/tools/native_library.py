@@ -90,8 +90,8 @@ def build(args):
         plan, emitted, provenance, freshness = prepare(args, stage, selection)
         exports = stage / 'exports'
         products = emitted['manifest']['entries']
-        files, description = selection.emit(products, exports)
         runtime = CORE / 'runtime'
+        files, description = selection.emit(products, exports, runtime)
         unit = stage / 'exports.c'
         with unit.open('w') as output_c:
             for product in products:

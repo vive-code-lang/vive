@@ -47,10 +47,15 @@ class NativeLibraryGroup(LibraryCaller):
         self.consume(library, HERE / 'packet.c')
 
     def test_roots_share_a_host_view(self):
-        core = HERE.parents[3] / 'core'
-        source = core / 'tests/integration/checked_optimizer/hosts.vive'
+        source = HERE.parents[3] / 'core/tests/integration/checked_optimizer/hosts.vive'
         library = self.build(source, ['guarded', 'dynamic'])
-        self.consume(library, HERE / 'host.c', ['-I', core / 'runtime'])
+        self.consume(library, HERE / 'host.c')
+
+    def test_host_exports_named_after_runtime_headers(self):
+        source = HERE.parents[3] / 'core/tests/integration/checked_optimizer/hosts.vive'
+        for entry, symbol in [('guarded', 'vive_abi'), ('dynamic', 'vive_views')]:
+            with self.subTest(symbol=symbol):
+                self.build(source, [entry], extra=['--export-name', symbol])
 
     def test_standard_result_crosses_project_directories(self):
         source = HERE / 'result.vive'
