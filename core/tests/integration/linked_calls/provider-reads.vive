@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+extern c fn poll(input:word) -> reply:word = poll_value
+
+pub fn required(input:word):word
+  reply := poll(input)?
+  snapshot := reply
+  return snapshot +% 1
+
+pub fn optional(input flag:word):word
+  reply := poll(input)?
+  snapshot := reply
+  return if flag == 1 then snapshot else 0
+
+record Packet payload:word derive copy forget
+
+fn get(packet:&Packet):word
+  field := &packet.payload
+  return field
+
+pub fn observed(input:word):word
+  value := poll(input)?
+  packet := Packet(value)
+  return get(&packet)
+
+pub fn identity(input:word):word
+  reply := poll(input)?
+  return reply +% 0

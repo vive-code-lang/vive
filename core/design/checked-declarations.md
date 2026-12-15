@@ -1980,6 +1980,16 @@ It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
 
+In the [provider example](../tests/integration/linked_calls/provider-reads.vive),
+`required` copies the reply from `poll` and adds one. The optimizer
+removes the copy. Both graphs must still read the reply to complete,
+so the comparison needs no assumption about its type. The
+[read check](../Vive/Compiler/Optimization/Demand.lean) also covers
+a removed borrow when the prepared graph must read the same place
+before it changes. In `identity`, adding zero becomes a copy that
+still reads the same register. In `optional`, the selected arm can skip the
+reply. Its comparison still depends on a correctly typed reply.
+
 In the [word buffer example](../bench/optimizer/reach-memory/effects.vive),
 a successful read proves that a later store has room. Its refusal would
 have reached a channel. The host can call the worker once that path

@@ -14,7 +14,8 @@ private theorem at_return (at_ : f.proc.code[f.pc]? = some (.ret ok)) :
   cases stack <;> simp only [advance,at_,resume,pure,Except.pure]
 
 theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers name)
-    (at_ : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls policy m) :
+    (at_ : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls policy m)
+    (succeeds : (Machine.advance p policy f ks m).isOk ∨ Demand.held g) :
     Steps source p workers n policy (Machine.advance p policy f ks m) (Machine.advance q policy g ls m) := by
   cases at_ with
   | @pair params a b pc s t _ _ body local_ reached paired saved =>
@@ -48,6 +49,17 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
       | done slots =>
         have visited := reached.performed r rhs
         exact .ok (.next (.pair body local_ visited (related slots) saved))
+    | @demanded y d no need shown removed forced =>
+      have known : need.ready s := by
+        cases succeeds with
+        | inl success => exact need.origin l success
+        | inr finish => exact (need.same (agree.live shown)).mpr (finish need forced)
+      obtain ⟨v,clean,run⟩ := Capture.publish (policy := policy) (m := m) (d := d) known
+      obtain ⟨_,typed⟩ := (along .nil).typed
+      have same := agree.omit removed.1 removed.2.1 clean (inert_of_inactive (typed.slot d) removed.2.2)
+      rw [performed (f := f) l need.ordinary,performed (f := g) r rfl]
+      simp only [f,g,perform,run,Except.map,↓reduceIte]
+      exact .ok (.next (.pair body local_ (reached.jump r) (related same) saved))
     | converged fork =>
       obtain ⟨_,_,step,rest,visible⟩ := fork.run l along agree
       rw [step,performed (f := g) r rfl]
@@ -103,7 +115,7 @@ private theorem external_of (found : findProc p name = .ok c) (provider : c.decl
   simp [external,Provider.resolved found,provider]
 
 private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts args ws) y z)
-    (rp : Rule permit p proc workers positions views pc rel i j) (one : (i = instr ∧ external p name) ∨ j = instr) :
+    (rp : Rule permit p proc target workers positions views pc rel i j) (one : (i = instr ∧ external p name) ∨ j = instr) :
     ∃ (w : Worker) (src dst : Arm), i = src.ins w.source ts args ∧ j = dst.ins w.name ts args ∧
       Resumes positions rel pc args dst ∧ Invocation p workers (positions pc) positions (views pc) w src dst ts args := by
   subst instr
@@ -120,6 +132,7 @@ private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts
     · have := step.right; contradiction
   | call w src dst valid resume =>
     rcases one with ⟨hit,_⟩|hit <;> simp only [Arm.ins] at hit <;> cases hit <;> exact ⟨w,src,dst,rfl,rfl,resume,valid⟩
+  | demanded need _ _ _ => cases need <;> rcases one with ⟨h,_⟩|h <;> cases h
   | converged _ | ret _ _ | fault => rcases one with ⟨h,_⟩|h <;> cases h
 
 private theorem Active.invocation (table : ∀ w ∈ workers, Covered source p q workers w)
@@ -162,7 +175,7 @@ theorem forward (step : Provider.Step p policy oracle f ks m host next state) :
     ∃ other, Provider.Step q policy oracle g ls m host other state ∧ Related source p workers n policy next other := by
   cases step with
   | ordinary raw =>
-    have both := active.advance (policy := policy) (m := m) table ready
+    have both := active.advance (policy := policy) (m := m) table ready (.inl (by rw [raw]; rfl))
     rw [raw] at both
     generalize h : Machine.advance q policy g ls m = result at both
     cases both with | ok rel => exact ⟨_,.ordinary h,rel⟩
@@ -176,11 +189,11 @@ theorem forward (step : Provider.Step p policy oracle f ks m host next state) :
       exact ⟨_,.foreign (.dispatch dst (same.symm.trans prep) right (leaf.symm.trans native) provider),
         .next (resume _ _ (by simp [native]))⟩
 
-theorem backward (step : Provider.Step q policy oracle g ls m host next state) :
+theorem backward (step : Provider.Step q policy oracle g ls m host next state) (held : Demand.held g) :
     ∃ other, Provider.Step p policy oracle f ks m host other state ∧ Related source p workers n policy other next := by
   cases step with
   | ordinary raw =>
-    have both := active.advance (policy := policy) (m := m) table ready
+    have both := active.advance (policy := policy) (m := m) table ready (.inr held)
     rw [raw] at both
     generalize h : Machine.advance p policy f ks m = result at both
     cases both with | ok rel => exact ⟨_,.ordinary h,rel⟩

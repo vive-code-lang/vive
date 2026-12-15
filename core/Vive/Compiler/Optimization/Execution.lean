@@ -104,10 +104,10 @@ theorem Evidence.reflect (prior : Provider.Prefix p policy oracle a args mem hos
     ∃ other, Provider.Execution p policy oracle f ks m t other final u ∧ observed n other = observed n out := by
   induction ran generalizing f ks with
   | stop last =>
-    obtain ⟨_,step,rel⟩ := backward cert.workers.lookup pair (cert.holds left inputs supply prior) last
+    obtain ⟨_,step,rel⟩ := backward cert.workers.lookup pair (cert.holds left inputs supply prior) last (Demand.follows (.stop last))
     cases rel with | done same => exact ⟨_,.stop step,same⟩
-  | next first _ ih =>
-    obtain ⟨_,step,rel⟩ := backward cert.workers.lookup pair (cert.holds left inputs supply prior) first
+  | next first rest ih =>
+    obtain ⟨_,step,rel⟩ := backward cert.workers.lookup pair (cert.holds left inputs supply prior) first (Demand.follows (.next first rest))
     cases rel with
     | later path pair =>
       obtain ⟨_,ran,eq⟩ := ih (path.follow (prior.next step)) pair

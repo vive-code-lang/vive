@@ -118,16 +118,21 @@ private theorem omitBorrow (removed : Removed m (positions y) facts d) (known : 
   obtain ⟨v,read⟩ := access valid known
   exact ⟨.reference v,by funext m; simp [release],by simp only [runOp,read,bind,Except.bind,pure,Except.pure]⟩
 
-private def borrowed (facts : Point) (i : Nat) := (facts.shape.get[i]!.kind matches some (.reference _))
+private def borrowed (facts : Point) (i : Nat) :=
+  (facts.shape.get[i]!.kind matches some (.reference _)) || (Loans.get facts.loans.get i).isSome
 
 private theorem loan (valid : Holds facts s) (known : borrowed facts i) : ∃ v, liveAt s i = .ok (.reference v) := by
-  obtain ⟨_,typed⟩ := valid.typed
-  unfold borrowed at known
-  split at known <;> try contradiction
-  rename_i t ref
-  obtain ⟨v,live,shape⟩ := typed.operand (.inr ref)
-  cases shape
-  exact ⟨_,live⟩
+  simp only [borrowed,Bool.or_eq_true] at known
+  rcases known with known|held
+  · obtain ⟨_,typed⟩ := valid.typed
+    split at known <;> try contradiction
+    rename_i t ref
+    obtain ⟨v,live,shape⟩ := typed.operand (.inr ref)
+    cases shape
+    exact ⟨_,live⟩
+  · obtain ⟨_,found⟩ := Option.isSome_iff_exists.mp held
+    obtain ⟨v,live,_⟩ := Loans.find valid.places found
+    exact ⟨v,live⟩
 
 private theorem loanEnd (known : borrowed facts i) (reached : (m.reveal i).covered (positions y)) :
     Local m positions facts (.step (.drop i) y n) (.step (.endLoans [i]) y z) := by

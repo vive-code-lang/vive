@@ -13,9 +13,9 @@ open Analysis.Reachable
 
 abbrev Failure := Certification.Failure
 
-private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph proc (views pc) i)
+private def checkExpansion (selectedProc : CheckedProc) (views : Sites) (pc : Nat) (plan : Expansion graph proc (views pc) i)
     (exit : Bool → Bool) (workers : List Worker) (positions : Positions) (j : Instr) :
-    Option (PLift (Rule exit graph proc workers positions views pc (visible positions) i j)) := do
+    Option (PLift (Rule exit graph proc selectedProc workers positions views pc (visible positions) i j)) := do
   let facts := views pc
   let mask := positions pc
   if ready : Composition.Ready facts.records facts.shape.get plan.action then
@@ -24,24 +24,34 @@ private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph pr
       return ⟨.expanded plan safe ready step.down⟩
   none
 
-private def checkRule (graph : Checked) (proc : CheckedProc)
+private def checkRule (graph : Checked) (proc selectedProc : CheckedProc)
     (exit : Bool → Bool) (workers : List Worker) (positions : Positions) (views : Sites) (pc : Nat) (i j : Instr) :
-    Option (PLift (Rule exit graph proc workers positions views pc (visible positions) i j)) :=
+    Option (PLift (Rule exit graph proc selectedProc workers positions views pc (visible positions) i j)) :=
   let facts := views pc
   let mask := positions pc
+  let capture (c : Capture) (d y n dst : Nat) :
+      Option (PLift (Rule exit graph proc selectedProc workers positions views pc (visible positions)
+        (.step (c.op d) y n) (.jump dst))) := do
+    if let some h := checkPlaces mask positions facts (.step (c.op d) y n) (.jump dst) then
+      return ⟨.local_ h.down⟩
+    if h : y = dst ∧ mask.visible c.slot ∧ Removed mask (positions y) facts d ∧ demanded selectedProc c pc then
+      return ⟨by rw [←h.1]; exact .demanded c h.2.1 h.2.2.1 h.2.2.2⟩
+    none
   match i, j with
+  | .step (.set d (.reg src)) y n,.jump dst => capture (.word src) d y n dst
+  | .step (.borrow d src path) y n,.jump dst => capture (.borrow src path) d y n dst
   | .step (.call name [] args []) y n,j => do
     let summary ← InlineAccess.expand? graph name args facts.shape.get.size
-    checkExpansion views pc (.inlined (y := y) (n := n) summary) exit workers positions j
+    checkExpansion selectedProc views pc (.inlined (y := y) (n := n) summary) exit workers positions j
   | .step (.cmp fn x z) y n,.step (.select op d a b t f) yes no => do
     let j : Instr := .step (.select op d a b t f) yes no
     let sel ← LiteralBranches.assignments? proc y n
-    checkExpansion views pc (.literals (fn := fn) (a := x) (b := z) sel) exit workers positions j
+    checkExpansion selectedProc views pc (.literals (fn := fn) (a := x) (b := z) sel) exit workers positions j
   | .step (.select cmp d x y a b) next alt,j => do
     let i : Instr := .step (.select cmp d x y a b) next alt
     if j matches .step (.cmp ..) .. | .jump _ then
       if let some plan := Expansion.predicate? graph proc facts cmp d x y a b next alt then
-        if let some h := checkExpansion views pc plan exit workers positions j then return h
+        if let some h := checkExpansion selectedProc views pc plan exit workers positions j then return h
     (checkPlaces mask positions facts i j).map fun step => ⟨.local_ step.down⟩
   | .step (.cmp fn x z) y n,.jump dst => do
     if let some h := checkPlaces mask positions facts (.step (.cmp fn x z) y n) (.jump dst) then
@@ -107,10 +117,10 @@ private def Pairing.resumes? (pair : Pairing) (pc : Nat) (args : List Nat) (dst 
   | .slots _ => some ⟨fun _ _ _ h => h⟩
   | .array t => t.resumes? pc args dst
 
-private def Pairing.check (pair : Pairing) (graph : Checked) (proc : CheckedProc)
+private def Pairing.check (pair : Pairing) (graph : Checked) (proc selectedProc : CheckedProc)
     (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
     (exit : Bool → Bool) (workers : List Worker) (views : Sites) (pc : Nat) (i j : Instr) :
-    Option (PLift (Rule exit graph proc workers pair.positions views pc pair.relation i j)) :=
+    Option (PLift (Rule exit graph proc selectedProc workers pair.positions views pc pair.relation i j)) :=
   match i, j with
   | .ret x, .ret y => if h : x = y ∧ exit x then some ⟨by rw [←h.1]; exact .ret x h.2⟩ else none
   | .fault, .fault => some ⟨.fault⟩
@@ -125,14 +135,14 @@ private def Pairing.check (pair : Pairing) (graph : Checked) (proc : CheckedProc
           w (List.mem_of_find?_eq_some found) src dst ts args
         let resume ← pair.resumes? pc args dst
         return ⟨by
-          have selected := Rule.call (exit := exit) (proc := proc) (views := views) (pc := pc) w src dst valid.down resume.down
+          have selected := Rule.call (target := selectedProc) (exit := exit) (proc := proc) (views := views) (pc := pc) w src dst valid.down resume.down
           have named := List.find?_some found
           simp only [beq_iff_eq] at named
           obtain ⟨left,rfl,rfl⟩ := h
           simpa only [left,named,Arm.ins,src,dst] using selected⟩
       none
   | i,j => match pair with
-    | .slots p => checkRule graph proc exit workers p views pc i j
+    | .slots p => checkRule graph proc selectedProc exit workers p views pc i j
     | .array t => (ScalarArray.check t pc (views pc) i j).map fun step => ⟨.local_ step.down⟩
 
 private def replacesArray (a b : CheckedProc) : Bool := Id.run do
@@ -180,7 +190,7 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
             match l : a.code[pc]?, r : b.code[pc]? with
             | some i, some j =>
               have exit : cache.hints = Optimizer.silentReturns p := by rw [calculated]; rfl
-              let some rule := pair.check p a cache.hints exit (publishes cache.hints a (pair.positions pc))
+              let some rule := pair.check p a b cache.hints exit (publishes cache.hints a (pair.positions pc))
                   workers views pc i j
                 | if absent : ¬Flow.mayVisit info.values.get pc then
                     have never : ¬Possible source p a w.seed pc := by

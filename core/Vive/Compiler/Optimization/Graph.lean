@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Dispatch
+import Vive.Compiler.Optimization.Demand
 import Vive.Compiler.Optimization.Convergence
 import Vive.Compiler.Optimization.Intervals
 import Vive.Compiler.Optimization.Fusion
@@ -106,21 +107,24 @@ theorem Reached.performed (prior : Reached p a b pc) (site : b.code[pc]? = some 
         cases op <;> first | rfl | contradiction
       exact .step prior usual (runOp_successor raw)
 
-inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (workers : List Worker)
+inductive Rule (exit : Bool → Bool) (graph : Checked) (proc target : CheckedProc) (workers : List Worker)
     (positions : Positions) (views : Sites) (pc : Nat) : Relation → Instr → Instr → Prop where
-  | local_ (step : Action (rel pc) rel (views pc) i j) : Rule exit graph proc workers positions views pc rel i j
+  | local_ (step : Action (rel pc) rel (views pc) i j) : Rule exit graph proc target workers positions views pc rel i j
+  | demanded (c : Capture) (shown : (positions pc).visible c.slot)
+      (removed : Removed (positions pc) (positions y) (views pc) d) (later : demanded target c pc) :
+      Rule exit graph proc target workers positions views pc (visible positions) (.step (c.op d) y n) (.jump y)
   | expanded (plan : Expansion graph proc (views pc) i)
       (safe : ∀ dst ∈ j.successors, Omission.Safe plan.omitted (views pc) (positions dst))
       (reads : Composition.Ready (views pc).records (views pc).shape.get plan.action)
       (step : Local (positions pc) positions (views pc) (.step plan.action plan.yes plan.no) j) :
-      Rule exit graph proc workers positions views pc (visible positions) i j
+      Rule exit graph proc target workers positions views pc (visible positions) i j
   | converged (path : Convergence.Fork proc views (positions pc) (positions dst) pc x z y n dst) :
-      Rule exit graph proc workers positions views pc (visible positions) (.step (.cmp fn x z) y n) (.jump dst)
-  | ret (ok) (accept : exit ok) : Rule exit graph proc workers positions views pc rel (.ret ok) (.ret ok)
-  | fault : Rule exit graph proc workers positions views pc rel .fault .fault
+      Rule exit graph proc target workers positions views pc (visible positions) (.step (.cmp fn x z) y n) (.jump dst)
+  | ret (ok) (accept : exit ok) : Rule exit graph proc target workers positions views pc rel (.ret ok) (.ret ok)
+  | fault : Rule exit graph proc target workers positions views pc rel .fault .fault
   | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers (positions pc) positions (views pc) w src dst ts xs)
       (resume : Resumes positions rel pc xs dst) :
-      Rule exit graph proc workers positions views pc rel (src.ins w.source ts xs) (dst.ins w.name ts xs)
+      Rule exit graph proc target workers positions views pc rel (src.ins w.source ts xs) (dst.ins w.name ts xs)
 
 def publishes (hints : ExitHints) (proc : CheckedProc) (m : Hidden) (ok : Bool) :=
   accepts hints proc ok && m.all (proc.decl.args.length ≤ ·)
@@ -132,7 +136,7 @@ abbrev Valid (source : Scope) (p : Checked) (workers : List Worker) (seed : Home
     (rel : Relation) (a b : CheckedProc) (pc : Nat) :=
   Possible source p a seed pc →
     ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧
-      Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p a workers positions (sites source p a seed) pc rel i j
+      Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p a b workers positions (sites source p a seed) pc rel i j
 
 structure Body (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (a b : CheckedProc) where
   positions : Positions

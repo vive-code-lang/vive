@@ -420,6 +420,13 @@ pub fn folded(a:word, pick:bool):word
             assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
 
+def provider_reads():
+    exports = query("coverage", "tests/integration/linked_calls/provider-reads.vive")["exports"]
+    status = {row["procedure"]: row["proofs"]["optimizedGraph"]["status"] for row in exports}
+    assert all(status[n] == "proved" for n in ("required", "observed", "identity")), status
+    assert status["optional"] == "conditional", status
+
+
 def callable_bounds():
     for case in ("bounds-only", "effects", "join"):
         row, = query("coverage", f"bench/optimizer/reach-memory/{case}.vive", "probe")["exports"]
@@ -430,6 +437,7 @@ def callable_bounds():
 
 
 def check():
+    provider_reads()
     callable_bounds()
     with tempfile.TemporaryDirectory() as directory:
         package_selectors(Path(directory))

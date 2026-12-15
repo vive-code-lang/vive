@@ -141,6 +141,29 @@ private theorem proposed (r : Reads s op) (bounds : Intervals.Holds facts.interv
     · exact scalar hit
   · exact scalar hit
 
+private def keepsInput : Op → Instr → Bool
+  | .bin _ _ (.reg i) (.lit _), .step (.set _ (.reg j)) ..
+  | .bin _ _ (.lit _) (.reg i), .step (.set _ (.reg j)) .. => i == j
+  | _,_ => false
+
+private theorem preservedInput (same : keepsInput op next) (bounds : Intervals.Holds facts.intervals.get s)
+    (hit : candidate? facts op y n = some next) :
+    perform next policy s m = perform (.step op y n) policy s m := by
+  unfold keepsInput at same
+  split at same <;> try contradiction
+  all_goals
+    rename_i fn dst a b other j yy nn
+    cases beq_iff_eq.mp same
+    first
+    | cases got : readArg s (.reg a) with
+      | error _ => simp only [perform,runOp,got,bind,Except.bind,Except.map]
+      | ok _ => exact proposed ⟨⟨_,got⟩,⟨_,rfl⟩⟩ bounds hit
+    | cases got : readArg s (.reg b) with
+      | error _ =>
+        have lit : readArg s (.lit a) = .ok a := rfl
+        simp only [perform,runOp,lit,got,bind,Except.bind,Except.map]
+      | ok _ => exact proposed ⟨⟨_,rfl⟩,⟨_,got⟩⟩ bounds hit
+
 private def typed (facts : Point) : DecidablePred (WordOperand facts.shape.get)
   | .lit _ => isTrue trivial
   | arg => inferInstanceAs (Decidable (WordOperand facts.shape.get arg))
@@ -150,7 +173,7 @@ private def fold (facts : Point) (op : Op) (y n : Nat) : Instr :=
   letI : DecidablePred (WordOperand facts.shape.get) := typed facts
   match candidate? facts op y n with
   | none => .step op y n
-  | some next => if Requires (WordOperand facts.shape.get) op then next else .step op y n
+  | some next => if Requires (WordOperand facts.shape.get) op ∨ keepsInput op next then next else .step op y n
 
 private theorem folded (seen : Matches rs args facts.shape.get s) (bounds : Intervals.Holds facts.intervals.get s) :
     perform (fold facts op y n) policy s m = perform (.step op y n) policy s m := by
@@ -158,7 +181,10 @@ private theorem folded (seen : Matches rs args facts.shape.get s) (bounds : Inte
   split <;> try rfl
   rename_i next hit
   split <;> try rfl
-  exact proposed (ready seen (by assumption)) bounds hit
+  rename_i allowed
+  rcases allowed with typed|retained
+  · exact proposed (ready seen typed) bounds hit
+  · exact preservedInput retained bounds hit
 
 /-- A guaranteed-success operation ignores its syntactic refusal target. -/
 private def route : Instr → Instr
