@@ -169,9 +169,11 @@ pub proc keep<T> in x:T row:&word[Axis::Last + 1] ok = err =
   return ok
 end
 pub fn query<T>(x:&T):word => 1
-fn offset(x:word):word => x + 7
-fn lane_offset(x:word):word => x + 8
-namespace
+namespace north
+  fn offset(x:word):word => x + 7
+namespace north_lane
+  fn offset(x:word):word => x + 8
+namespace north
   pub fn lane_read(x:word) -> out:word => offset(x)?
 pub opaque record Count n:word derive zero(n: 7)
 type Ticket = owner
@@ -197,12 +199,14 @@ end"
     proved (reader.claims p [] q {}) "sourceContract"
   let prepare := p.prepareRoots
   let zero := "#`zero_5_Count"
-  for entry in ["read","lane_read","relay",zero,"decode","widen","Axis.width"] do
+  for entry in ["read","north_lane_read","relay",zero,"decode","widen","Axis.width"] do
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)
     let rows := reader.claims graph named q {}
     for key in ["sourceContract","sourceOwnership","sourceEvaluation","sourceProgram","sourceSafety"] do proved rows key
-  for (entry,edited) in [("lane_read",text.replace "namespace\n  pub fn lane_read" "namespace lane\n  pub fn read"),
+  -- Keep the same exported name and operand while selecting a different sibling.
+  let moved := text.replace "namespace north\n  pub fn lane_read" "namespace north_lane\n  pub fn read"
+  for (entry,edited) in [("north_lane_read",moved),
       ("read",text.replace "xor x saved mask" "add x saved mask"),(zero,text.replace "n: 7" "n: 9"),
       ("Axis.width",text.replace "width: 1" "width: 2"),
       ("decode",text.replace "4 5" "4 6"),("widen",text.replace "u16be" "u16le")] do
