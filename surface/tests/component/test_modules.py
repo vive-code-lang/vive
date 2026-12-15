@@ -904,6 +904,80 @@ pub fragment Size(place dst, n:word=(sizeof<L>() + 3*sizeof<R>()))
         self.assertEqual(reports[0]['aliases'], reports[1]['aliases'])
         self.assertNotEqual(reports[0]['fingerprint'], reports[1]['fingerprint'])
 
+    def test_review_follows_a_caller_matching_another_column(self):
+        lib = """type First = u8
+type Left = u8
+type Middle = u16
+type Right = u32
+type LeftBits = u16
+type RightBits = u8
+pub fragment Read(place dst,syntax put,syntax T=First)
+"""
+        rows = """  static for (T,`T`) in [(Left,Middle)]
+    static for {`T`} in [Right]
+      static n := T.bit_width
+      expand put(dst,word(n))
+"""
+        repeated = """  static for {T} in [Left]
+    static for (T,{T}) in [(Middle,Right)]
+      static for ty in [{T}]
+        expand put(dst,word(ty.bit_width))
+"""
+        nested = """  static for `T` in [Left]
+    static for T in [Middle]
+      static for {`T`} in [Right]
+        static for ty in [{`T`}Bits]
+          static n := {T}.bit_width
+          expand put(dst,word(n) +% word(ty.bit_width))
+"""
+        app = """import lib (Read)
+fragment Assign(place dst,v:word)
+  dst = v
+pub fn run() -> dst:word
+"""
+        default = '  expand Read(dst,Assign)'
+        loop = '  static for `T` in [Left]\n    expand Read(dst,Assign,%s)'
+        for body, aliases, calls in [
+            (rows, {'Left', 'Middle', 'Right'}, [(default, 8), (loop % '`T`', 16), (loop % '{`T`}', 32)]),
+            (repeated, {'Left', 'Right'}, [(default, 8), ('  expand Read(dst,Assign,{T})', 32)]),
+            (nested, {'Middle', 'Right', 'LeftBits', 'RightBits'},
+             [(default, 24), ('  expand Read(dst,Assign,`T`)', 48)]),
+        ]:
+            source = lib + body
+            api = request('api', path='lib.vive', source=source)
+            self.assertEqual(set(api['aliases']), aliases)
+            for call, want in calls:
+                actual = request('run', path='app.vive', source=app + call, files={'lib.vive': source}, entry='run')
+                self.assertEqual(actual['observation']['result'], want)
+
+    def test_review_keeps_the_literal_and_selected_member_in_a_helper_default(self):
+        header = """type T = u8
+type First = u16
+type Right = u32
+fragment Give(place dst,syntax key,n:word=word({key}.bit_width))
+  dst = n
+"""
+        slot = """pub fragment Read(place dst,syntax {T}=First)
+  static for {T} in [Right]
+    expand Give(dst,T)
+"""
+        row = """pub fragment Read(place dst,syntax T=First)
+  static for (T,`T`) in [(First,Right)]
+    expand Give(dst,`T`)
+"""
+        app = 'import lib (Read)\npub fn run() -> dst:word\n'
+        override = '  static for {`T`} in [First]\n    expand Read(dst,{`T`})'
+        for body, calls in [
+            (slot, [('  expand Read(dst)', 8), ('  expand Read(dst,T)', 32)]),
+            (row, [('  expand Read(dst)', 32), (override, 8)]),
+        ]:
+            source = header + body
+            api = request('api', path='lib.vive', source=source)
+            self.assertLessEqual({'T', 'Right'}, set(api['aliases']))
+            for call, want in calls:
+                result = request('run', path='app.vive', source=app + call, files={'lib.vive': source}, entry='run')
+                self.assertEqual(result['observation']['result'], want)
+
     def test_review_keeps_columns_that_are_distinct_after_substitution(self):
         for row, term, aliases, result in [
             ('(T,`T`) in [(Left,Right)]', 'T.bit_width + `T`.bit_width', {'Left', 'Right'}, 24),

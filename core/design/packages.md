@@ -4486,6 +4486,10 @@ read `row.child.n` through `pub type Row = Branch` even if the library
 keeps the names of both records private. A public alias for `bytes<P>`
 also exposes the field widths and byte order of the packed layout `P`.
 
+When nested columns share a name, a caller can change which one
+supplies a type. `referencedTypes` includes the private types that each
+[matching column](../../surface/BUILDING.md#inspect-a-call) can select.
+
 The `frames` object includes exported layouts and private layouts used
 by public procedures, inherent methods, signatures and declaration
 families. Exported layouts use their public labels. Suppose `pool.vive`

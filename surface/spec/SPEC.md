@@ -614,6 +614,18 @@ Given a live input `` `T` `` and `` static for (T,`T`) in [(Left,Right)] ``,
 a static binding that uses `` T.bit_width + `T`.bit_width `` reads
 `Left` and `Right`. Expansion checks the resolved column names for
 duplicates.
+With `syntax T=First` in that row, a caller’s protected column can
+change which type `T.bit_width` reads. The review keeps each row’s
+columns separate even when their written names repeat. For example,
+put `static for (T,{T}) in [(Middle,Right)]` inside
+`static for {T} in [Left]`. The default selects `Left` for
+`{T}.bit_width`. Passing `{T}` selects `Right`. A hole in a
+longer type name can likewise refer to a different column.
+For `syntax {T}=First` and `static for {T} in [Right]`,
+pass bare `T` to a helper as `key`. Its default
+`word({key}.bit_width)` reads the lexical `T` if the caller
+omits `{T}` and `Right` if the caller passes `T`.
+The report can include choices that no single call uses together.
 An ordinary statement expands its fragment calls before binding its
 iteration columns. A declaration row around a generated worker can
 supply a fragment name. A row inside that worker can then supply a

@@ -604,6 +604,12 @@ A fragment that takes a protected input `` `T` `` can bind two
 columns in `` static for (T,`T`) in [(Left,Right)] ``. If a static
 binding adds `` T.bit_width + `T`.bit_width ``, look for both
 `Left` and `Right` in the inventory.
+If the fragment takes `syntax T=First`, check both aliases even
+for `T.bit_width` alone. A caller’s own protected column can make
+the argument select `Right`. The [imported examples](tests/component/test_modules.py)
+also show a repeated slot and a hole inside a longer type name.
+Look for both the literal and the selected type if you pass a bare
+name into a helper that uses it in a hole.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other
