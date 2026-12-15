@@ -178,6 +178,11 @@ pub fn caller(x:Label<f32>) -> result:word
         self.source.write_text(f"pub proc caller in x:word ok = err =\n  call caller {inputs}=> ?\n  return ok\nend\n")
         self.assert_rejected([VIVE, "check", self.source], "expected a word on each side of '=>'")
 
+    def test_wide_staged_invocation(self):
+        inputs = "x," * 131072
+        self.source.write_text(f"pub fn caller(x:word, edit y:word)\n  invoke caller({inputs} x => y)?\n")
+        self.assert_rejected([VIVE, "check", self.source], "'caller' expects 2 arguments")
+
     def test_wide_core_slot_groups(self):
         slots = ",".join(f"x{i}:word" for i in range(131072))
         self.source.write_text(f"pub proc caller ( edit first {slots} ) ok = err =\n  return ok\nend\n")

@@ -498,13 +498,17 @@ def Callable.stagedInputs (c : Callable) (writes : List (Option Token)) : Callab
       | _, _ => field
     {c with frame.entry := entry}
 
-def writebackWords [Monad m] (destination : Token → m String) :
-    List String → List (Option Token) → m (List String)
-  | src::xs, mark::rest => do
-    let result ← mark.mapM destination
-    let tail ← writebackWords destination xs rest
-    return src :: result.elim tail (fun dst => "=>" :: dst :: tail)
-  | args,_ => pure args
+/-- Resolve destinations in order. A short list of marks leaves the remaining
+    places untouched. Reverse the prefix onto that suffix in a tail call. -/
+def writebackWords [Monad m] (destination : Token → m String)
+    (places : List String) (marks : List (Option Token)) : m (List String) :=
+  emit places marks []
+where
+  emit : List String → List (Option Token) → List String → m (List String)
+    | src::xs, mark::rest, rev => do
+      let result ← mark.mapM destination
+      emit xs rest (result.elim (src :: rev) fun dst => dst :: "=>" :: src :: rev)
+    | args,_,rev => pure (rev.reverseAux args)
 
 /-- Permissions follow ordered source paths. An unnamed computation
     can only be selected by its frame position. -/
