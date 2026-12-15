@@ -236,6 +236,28 @@ private def project? (k : DataSlots α) (a : Array α)
     else none
   | _ => none
 
+/-- A variant carries a word tag before its plain data payload. -/
+@[inline] private def pack? (k : DataSlots α) (p : Checked) (q : CheckedProc) (a : Array α)
+    (d : Nat) (xs : List Nat) (tag : Option Nat) :
+    Option (k.Rule a (tag.elim (.pack d xs) (fun t => .inject d t xs))) :=
+  match fields : xs.mapM (fun i => k.data? a[i]!) with
+  | some ds =>
+    let row := if tag.isSome then .scalar .word :: ds else ds
+    let item := packed p.records (Check.slotAt q.decl d).ty row
+    some ⟨(k.clear a xs).set! d (k.value item.val),false,by cases tag <;> rfl,fun m h => by
+      obtain ⟨vs,loc,typed⟩ := Entry.Data.collect fields (fun i _ found => by
+        obtain ⟨v,hit,valid⟩ := m.read (h.slot i) found
+        exact ⟨v,liveAt_iff.mpr hit,valid⟩)
+      let payload := tag.elim vs (fun t => .word t.toUInt64 :: vs)
+      have members : Entry.Members row payload := by
+        cases tag
+        · exact typed
+        · exact Entry.Members.cons.mpr ⟨.scalar trivial,typed⟩
+      have data := (Entry.Data.accepts_parts item.property).mpr ⟨payload,rfl,members⟩
+      refine .inl ⟨_,?_,(h.clear _ _ _ m.vacant).put _ (m.write data)⟩
+      cases tag <;> simp [payload,runOp,loc] <;> rfl⟩
+  | none => none
+
 @[inline] def rule? (k : DataSlots α) (p : Checked) (q : CheckedProc) (a : Array α) :
     (op : Op) → Option (k.Rule a op)
   | .equalViews d i j =>
@@ -436,16 +458,8 @@ private def project? (k : DataSlots α) (a : Array α)
         obtain ⟨_,loaded,ok⟩ := m.projection h kind
         exact .inl ⟨_,by simp [runOp,loaded] <;> rfl,h.put _ (m.borrow ok)⟩⟩
     | none => none
-  | .pack d xs => match fields : xs.mapM (fun i => k.data? a[i]!) with
-    | some ds =>
-      let item := packed p.records (Check.slotAt q.decl d).ty ds
-      some ⟨(k.clear a xs).set! d (k.value item.val),false,rfl,fun m h => by
-        obtain ⟨vs,loc,typed⟩ := Entry.Data.collect fields (fun i _ found => by
-          obtain ⟨v,hit,valid⟩ := m.read (h.slot i) found
-          exact ⟨v,liveAt_iff.mpr hit,valid⟩)
-        have data := (Entry.Data.accepts_parts item.property).mpr ⟨vs,rfl,typed⟩
-        exact .inl ⟨_,by simp [runOp,loc] <;> rfl,(h.clear _ _ _ m.vacant).put _ (m.write data)⟩⟩
-    | none => none
+  | .inject d tag xs => k.pack? p q a d xs (some tag)
+  | .pack d xs => k.pack? p q a d xs none
   | .unpack i xs => match shape : (k.data? a[i]!).bind Entry.Data.parts with
     | some ds =>
       some ⟨k.unpack (a.set! i k.empty) xs ds,false,rfl,fun m h => by

@@ -1549,6 +1549,10 @@ Some queries establish stronger or more specific results.
   setup through the first launch. `interleaving` records all five
   outcomes at each site. Both checks use [the same rules](../Vive/Core/Reference/Interleaving/DataSlots.lean)
   for scalar data, whole slots, lengths, sequence reads and field projections.
+  When a worker constructs a variant with plain data, the proof follows
+  the word tag and payload fields. In the [record example](../../surface/tests/concurrency/scopes/records.vive),
+  both workers return saved variants and the parent matches them.
+  Matching inside a worker or transferring an owner needs a separate rule.
   A worker can narrow an editable record window to a field, then use
   that field as packed bytes. Each projection stays within the original
   write grant. In [the packed field example](../tests/integration/source_forms/logical_calls/windows.py),

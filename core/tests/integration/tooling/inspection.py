@@ -537,6 +537,10 @@ def joined_workers():
         for key in ("workerSeparation", "typing", "selectedLink", "referenceFrame", "interleaving", "dispatchEntry",
                     "scheduledReturn"):
             assert jobs[name][key]["status"] == "proved", (name, key, jobs[name][key])
+    for case in ("source", "records"):
+        row, = query("coverage", CORE.parent / f"surface/tests/concurrency/scopes/{case}.vive", "run")["exports"]
+        for key in ("dispatchEntry", "interleaving"):
+            assert row["proofs"][key]["status"] == "proved", (case, key, row["proofs"][key])
     loaded, = query("coverage", "bench/optimizer/cursor-bounds/unsafe.vive", "cross_fork")["exports"]
     assert loaded["proofs"]["dispatchEntry"]["status"] == "proved", loaded["proofs"]["dispatchEntry"]
     vector, = query("coverage", "bench/concurrency/joined-scalar-views/vector.vive", "joined_vector")["exports"]
