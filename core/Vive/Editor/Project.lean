@@ -267,7 +267,9 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let names := all.foldl (init := ({} : SymbolCatalog)) fun acc dep =>
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
   let idx := fileIndex doc spec.request img scope calls a.sources.scope names
-  let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file short}
+  let codes := catalogNames doc ((scope.map (·.names.codes)).getD {}) fun _ =>
+    all.filterMap fun dep => dep.admitted.map fun source => (dep.docs,source.modules)
+  let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file short,codes}
   -- A public child header is published separately from its private workers.
   for p in img.unit.slices.map (·.source) ++ img.unit.members.map (·.signature) do
     unless ownsProcedure doc img p do continue

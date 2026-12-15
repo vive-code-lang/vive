@@ -24,10 +24,26 @@ theorem retained {key name : String} (i : Index) (names : SymbolLookup) (found :
   repeat' first | assumption | split
   all_goals simp [found]
 
+/-- Authored import paths retain priority over a catalog declaration or use. -/
+theorem named_iff (i : Index) :
+    i.namedSite? t key start = some (Binding.mk sym hit) ↔
+    i.modulePaths[start]? = some (Binding.mk sym hit) ∨
+      (i.modulePaths[start]? = none ∧ i.catalogSymbol? t key = some sym ∧
+        (⟨start,i.doc.stop t⟩ : Range) = hit) := by
+  unfold Index.namedSite?
+  cases i.modulePaths[start]? <;> cases i.catalogSymbol? t key <;> simp
+
+theorem named_without_codes (i : Index) (empty : i.codes.names.isEmpty) :
+    i.namedSite? t key start = i.modulePaths[start]? := by
+  have h : i.catalogSymbol? t key = none := by
+    simp only [Index.catalogSymbol?,empty,Bool.not_true]
+    rfl
+  simp [Index.namedSite?,h]
+
 def Lexical (i : Index) (p : Pos) (t : Token) (loc : Range) (sym : Symbol) (hit : Range) :=
   let (name,start) := i.doc.nameAt t
-  i.modulePaths[start]? = some (Binding.mk sym hit) ∨
-  (i.modulePaths[start]? = none ∧ i.referenceToken t name ∧
+  i.namedSite? t name start = some (Binding.mk sym hit) ∨
+  (i.namedSite? t name start = none ∧ i.referenceToken t name ∧
     Member i (i.memberScope i.doc (i.tokenScope p t name ((i.scope p)[·]?)) name start) name sym ∧
     (⟨start,loc.end⟩ : Range) = hit)
 
@@ -47,7 +63,7 @@ theorem resolve_iff (i : Index) (p : Pos) : i.resolve? p = some (s,r) ↔ ∃ t,
     let place := i.doc.span (t,t)
     simp only [Option.some.injEq,exists_eq_left',Choice,Chosen,Lexical,←member_iff]
     cases receiver : i.methodSites[place.start]? <;> unfold place at receiver
-    · cases site : i.modulePaths[(i.doc.nameAt t).2]? with
+    · cases site : i.namedSite? t (i.doc.nameAt t).1 (i.doc.nameAt t).2 with
       | some b => cases b; simp [receiver,site]
       | none =>
         cases valid : i.referenceToken t (i.doc.nameAt t).1 <;>
@@ -69,7 +85,7 @@ theorem Selection.qualified (src : Selection i p s r) (parsed : i.doc = Document
 
 /-- The selected symbol belongs to the exact token under the
     user's cursor. Named lookup follows its maximal qualification
-    in the original source after checking receiver calls and module paths. -/
+    in the original source after checking receiver calls, module paths and code selectors. -/
 theorem selected {i : Index} {key : String} (parsed : i.doc = Document.parse key i.doc.map.source)
     (hit : i.resolve? p = some (sym,r)) : Nonempty (Selection i p sym r) := by
   obtain ⟨t,lookup_,choose⟩ := (resolve_iff i p).mp hit

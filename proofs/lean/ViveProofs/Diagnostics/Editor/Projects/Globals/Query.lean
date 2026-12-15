@@ -20,7 +20,7 @@ structure Reference (idx : Index) (pos : Pos) (key : String) where
   picked : Navigation.under idx.doc pos = some token
   named : idx.referenceToken token (idx.doc.nameAt token).1
   ordinary : idx.methodSites[idx.doc.start token]? = none
-  plain : idx.modulePaths[(idx.doc.nameAt token).2]? = none
+  plain : idx.namedSite? token (idx.doc.nameAt token).1 (idx.doc.nameAt token).2 = none
   spelling : (idx.doc.nameAt token).1 = key
   global_ : idx.locals[key]?.bind (Bindings.latest pos) = none
   noAlias : (idx.familyAt pos)[key]? = none

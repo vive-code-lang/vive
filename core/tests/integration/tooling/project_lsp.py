@@ -169,6 +169,45 @@ def main(project):
         assert values[3]["uri"] == doc("arithmetic")["uri"] and values[3]["range"]["start"] == at(2, 7)
         assert values[4]["uri"] == doc("middle")["uri"] and values[4]["range"]["start"] == at(4, 7)
 
+    # One alias names a type, a code family, a member and a local array.
+    (project / "arithmetic.vive").write_text("module arithmetic\npub type K = u16\npub codes K = A B Key\npub fn len():word => 7\n")
+    (project / "middle.vive").write_text("""module middle
+import arithmetic (K as Key), arithmetic as t
+pub fn caller() -> n:word
+  Key:u8[2] := [1,2]
+  n = sizeof<Key[(Key).`len`]>() +% Key.len
+  if 2 in Key::[A,Key]
+    n +%= Key::Key
+record Row K:u8[2] derive copy forget
+pub fn sizes() -> n:word
+  t := Row([7,9])
+  n = sizeof<t.K[(t).K.len]>() +% t.K.len +% (
+    t).K.len
+  n +%= t.len()? +% sizeof<u8[t.len]>() +% t::max
+codes t = First=u8.max max=3
+""")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+        ask(2, "definition", "middle", 4, 13),
+        ask(3, "definition", "middle", 4, 36),
+        ask(4, "references", "arithmetic", 2, 10, context={"includeDeclaration": False}),
+        ask(5, "references", "arithmetic", 2, 18, context={"includeDeclaration": False}),
+        ask(6, "references", "middle", 7, 11, context={"includeDeclaration": False}),
+        ask(7, "references", "arithmetic", 3, 7, context={"includeDeclaration": False}),
+        ask(8, "definition", "middle", 12, 30), ask(9, "definition", "middle", 12, 8),
+        ask(10, "definition", "middle", 12, 46),
+        message("shutdown", id=11), message("exit"),
+    ]):
+        assert values[2]["uri"] == doc("arithmetic")["uri"] and values[2]["range"]["start"] == at(1, 9)
+        assert values[3]["uri"] == doc("middle")["uri"] and values[3]["range"]["start"] == at(3, 2)
+        assert [r["range"]["start"] for r in values[4]] == [at(4, 18), at(5, 10), at(6, 10), at(10, 20)]
+        assert [r["range"]["start"] for r in values[5]] == [at(5, 18), at(6, 15)]
+        assert [r["range"]["start"] for r in values[6]] == [at(10, 34), at(11, 6)]
+        assert [r["range"]["start"] for r in values[7]] == [at(12, 8)]
+        assert values[8]["range"]["start"] == at(13, 6)
+        assert values[9]["uri"] == doc("arithmetic")["uri"] and values[9]["range"]["start"] == at(0, 7)
+        assert values[10]["range"]["start"] == at(13, 23)
+
     # Labels name the provider's places even when a destination repeats
     # the label or an earlier type annotation.
     exits = "pub fn read(x:word) -> value:word ! word:word"

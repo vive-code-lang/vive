@@ -112,11 +112,8 @@ def Document.nameAt (d : Document) (t : Token) (part := t.unquoted.text) (row :=
     let base := row.foldl (fun s u => s ++ u.unquoted.text) "" (start := j) (stop := n)
     (base ++ part,d.start row[j]!)
 
-/-- Token bounds of the same-line receiver preceding a dotted suffix. -/
-def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × Nat) := do
-  let row := doc.row (dot.line + 1)
-  let column := (doc.map.site (Document.offset doc.map dot)).column
-  let stop ← row.findIdx? fun t => t.column == column && t.text == "."
+/-- A parenthesized value can itself receive a selector. -/
+def receiverStart? (row : Array Token) (stop : Nat) : Option Nat := do
   let mut depth := 0
   for k in [:stop] do
     let j := stop-1-k
@@ -124,11 +121,21 @@ def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × 
     if text == ")" || text == "]" then depth := depth + 1
     else if depth > 0 then
       if text == "(" || text == "[" then depth := depth - 1
+      if depth == 0 && text == "(" &&
+          (j == 0 || !nameToken row[j-1]! && !(row[j-1]!.text matches ">" | ">>")) then
+        return j
     else if text != "?" && text != "." then
       guard (nameToken row[j]!)
       if j > 0 && row[j-1]!.text == "." then continue
-      return (j,stop)
+      return j
   none
+
+/-- Token bounds of the same-line receiver preceding a dotted suffix. -/
+def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × Nat) := do
+  let row := doc.row (dot.line + 1)
+  let column := (doc.map.site (Document.offset doc.map dot)).column
+  let stop ← row.findIdx? fun t => t.column == column && t.text == "."
+  return (← receiverStart? row stop,stop)
 
 structure OpenCall where
   name : String

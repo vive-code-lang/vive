@@ -40,8 +40,8 @@ private def remember (names : Spellings) (t : Token) (typed : Bool) (word := t) 
     let label := ts[j+1]?.any (·.text == ":")
     let t := expand original label
     match t.text with
-    | "<" => depth := depth+1
-    | ">" => depth := depth-1
+    | "<" | "[" => depth := depth+1
+    | ">" | "]" => depth := depth-1
     | ">>" => depth := depth-2
     | ":" => annotation := true
     | "@" => annotation := false
@@ -176,7 +176,9 @@ private def Index.annotate (i : Index) (types : Array Token) (names : Bindings) 
       let p := i.doc.start t
       let row := i.doc.row t.line
       let key := (i.doc.nameAt t word row).1
-      let dot := row[Analysis.partitionPoint row (·.column ≤ t.column)]?.any (·.text == ".")
+      let next := if i.codes.names.isEmpty then row[Analysis.partitionPoint row (·.column ≤ t.column)]?
+        else i.codes.tokens[i.codes.next (i.codes.offset t)]?
+      let dot := next.any (·.text == ".")
       if !dot && (i.visible? p key).any (fun s => s.kind == .typeParameter || s.kind == .interface) then continue
       let alias := if dot then i.localKind? .module p key else none
       let sym := alias <|> i.localKind? .typeParameter p key <|>
@@ -218,7 +220,8 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
       let some target := target | continue
       unless slot.isSome || p.params.contains key do continue
       let some alias := i.localKind? .module pos key | continue
-      if target.kind == .function && !i.doc.isCallee member then
+      let length := i.codes.names.contains name && i.catalogLength (i.codes.offset member) name
+      if (target.kind == .function || length) && !i.doc.isCallee member then
         let some ty := slot.bind (·.placeType?) | continue
         if let some field := i.fields[recordName ty]?.bind (·[selector]?) then
           let field := i.memberView (some ty) field
@@ -849,6 +852,47 @@ def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap Stri
     idx := idx.importModule entry alias ((header other).getD (other.fileModule entry.name))
   return idx
 
+private def Document.codeMembers (doc : Document) (d : Source.Declaration) : Std.HashMap String Token := Id.run do
+  let schema := (Surface.Frame.CodeColumns.schema? d).isSome
+  let mut symbols := {}
+  for i in [schema.toNat:d.body.size] do
+    let line := d.body[i]!
+    let row := doc.row line.number
+    let mut j := if line.number == d.header.number then ((row.findIdx? (·.text == "=")).getD row.size)+1 else 0
+    for label in (if schema then line.words.take 1 else line.words) do
+      let member := label.takeWhile (· != '=')
+      -- The initializer in X=u8.max may spell the next member.
+      let k := Surface.Frame.Logical.Calls.through row.size (fun p =>
+        row[p]!.unquoted.text != member || (p > j && row[p-1]!.text matches "=" | ".")) j
+      let some site := row[k]? | continue
+      j := k+1
+      symbols := symbols.insert member site
+  return symbols
+
+/-- A catalog and a type can have identical physical names. Join
+    catalog declarations to this file's aliases by their own IDs. -/
+def catalogNames (source : Document) (keys : Source.Symbols)
+    (files : Unit → List (Std.HashMap String Document × List Source.Module)) : Catalogs := Id.run do
+  if keys.isEmpty then return {}
+  let mut defs : Std.HashMap String Catalog := {}
+  let mut rows := #[]
+  for (docs,units) in files () do
+    for unit in units do
+      for d in unit.declarations do
+        let "codes" :: id :: _ := d.header.words | continue
+        let some doc := docs[d.header.file.getD ""]? | continue
+        let some (t,name) := doc.typeSite? d id | continue
+        let family := {doc.symbol t .enum ("codes " ++ name) with target := name}
+        let labels := Core.deferredIndex fun _ => doc.codeMembers d
+        let group : Catalog := ⟨family,fun key => do
+          let m ← labels.get[key]?
+          let target := name ++ "::" ++ key
+          return {doc.symbol m .enumMember target with target}⟩
+        defs := defs.insert id group
+        if doc.uri == source.uri then
+          rows := rows.push (d.body.back?.elim t.line (·.number),group)
+  return ⟨keys.filterMap fun _ id => defs[id]?,rows.qsort (fun x y => x.1 < y.1),source.rows.flatten⟩
+
 def physical (doc : Document) (files : Std.HashMap String String)
     (library? : Option _root_.System.FilePath := none) : IO Index := do
   let providers ← Surface.ModuleGraph.providerPaths library?.toList files
@@ -873,7 +917,8 @@ def physical (doc : Document) (files : Std.HashMap String String)
   match declarations with
   | .error e => return {idx with error := some e}
   | .ok decls =>
-    let idx := {idx with scopedPlaces := scopedPlaces units doc.path}
+    let codes := catalogNames doc names.codes fun _ => [(docs,units)]
+    let idx := {idx with scopedPlaces := scopedPlaces units doc.path,codes}
     let idx := idx.frameTypes docs units decls.program.records doc.path fun file =>
       (input.preparedFrames[file]?).bind (·.expansion)
     let raw := input.preparedFrames.getD doc.path {}
