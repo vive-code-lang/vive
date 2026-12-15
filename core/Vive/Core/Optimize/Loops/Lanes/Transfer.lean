@@ -42,8 +42,7 @@ def Test.addends? (test : Test) (body : Body) : Option (Value × Value) := do
   guard (lower == x || lower == y)
   return (x,y)
 
-/-- A typed cell subscript checks that the high word of
-    (origin + cursor) × width is zero before reading the low address. -/
+/-- A zero high word shows that the scaled sum of two coordinates fits. -/
 def Test.cellProduct? (t : Test) (body : Body) : Option (Nat × Nat × UInt64) := do
   let ⟨.eq,.term high,.literal 0,true⟩ := t | none
   let .binary .mulHi (.term sum) (.literal k) ← body.terms[high]? | none
@@ -55,8 +54,17 @@ def Span.matchesProduct (s : Span) (test : Nat × Nat × UInt64) : Bool :=
   s.scale == k.toNat && s.divisor == 1 &&
     ((s.base == some (.cell a k) && s.cursor == b) || (s.base == some (.cell b k) && s.cursor == a))
 
+/-- The admitted cell also bounds the unscaled index. Typed subscripts
+    can check this limit before multiplying by the element width. -/
 def Test.fittedProduct (t : Test) (body : Body) (spans : List Span) : Bool :=
-  (t.cellProduct? body).any fun product => spans.any (·.matchesProduct product)
+  match t.cellProduct? body with
+  | some product => spans.any (·.matchesProduct product)
+  | none => match t.left with
+    | .term i => match body.terms[i]? with
+      | some (.binary .add (.input a) (.input b)) =>
+        spans.any fun s => s.matchesProduct (a,b,s.scale.toUInt64) && t.acceptsUpper (StoredWord.wordMax / s.scale)
+      | _ => false
+    | _ => false
 
 /-- The admitted address also bounds the addition that forms the
     cell index, before the checked multiply to convert it to bytes. -/

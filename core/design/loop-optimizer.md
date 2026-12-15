@@ -1927,8 +1927,9 @@ to scalar helpers. A helper that takes a view can introduce accesses
 outside the caller's proof. The planner also keeps the original loop when
 a scaled read and write would test the same view against itself.
 
-For `data[start + i]` in a four-byte typed view, the multiplication
-by four checks for overflow. The planner can clip `i` to
+For `data[start + i]` in a four-byte typed view, the index must be
+at most `word.max / 4` before multiplication. Checking the high word
+of the product for zero gives the same limit. The planner can clip `i` to
 `len(data) / 4 - start` complete cells, taking zero if `start`
 exceeds the cell count. Throughout that prefix, both the sum
 and the byte offset fit a word. After the prefix the source loop

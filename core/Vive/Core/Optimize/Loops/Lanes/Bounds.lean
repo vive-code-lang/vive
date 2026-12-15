@@ -237,28 +237,46 @@ private theorem Test.fittedProduct_passes (test : Test) (body : Body)
     (computed : body.values? input = some values) (physical : liveSpans input spans)
     (fit : test.fittedProduct body spans) (got : test.eval? input values = some answer) :
     answer = true := by
+  rw [Body.values?,← Array.foldlM_toList] at computed
+  have scaled {s : Span} {i a b : Nat} {k : UInt64} (sm : s ∈ spans)
+      (hit : s.matchesProduct (a,b,k))
+      (plus : body.terms[i]? = some (.binary .add (.input a) (.input b))) :
+      ∃ w, values[i]? = some w ∧ w.toNat * k.toNat < UInt64.size := by
+    obtain ⟨x,y,hx,hy,total⟩ := fold_binary body.terms.toList computed (by simpa using plus)
+    refine ⟨x+y,by simpa [IR.Bin.eval] using total,?_⟩
+    rw [UInt64.toNat_add]
+    exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ (Nat.mod_le ..))
+      (s.product_bound (physical s sm) hit hx hy)
   cases keys : test.cellProduct? body with
-  | none => simp [Test.fittedProduct,keys] at fit
+  | none =>
+    simp only [Test.fittedProduct,keys] at fit
+    split at fit <;> try contradiction
+    rename_i i left
+    split at fit <;> try contradiction
+    rename_i a b plus
+    obtain ⟨s,sm,ok⟩ := List.any_eq_true.mp fit
+    obtain ⟨hit,upper⟩ := Bool.and_eq_true_iff.mp ok
+    apply test.upper_passes _ upper got
+    intro w seen
+    obtain ⟨index,addr,valid⟩ := scaled sm hit plus
+    simp only [left,Value.eval?,addr,Option.some.injEq] at seen
+    subst w
+    simp only [UInt64.toNat_ofNat',Nat.mod_eq_of_lt s.scaleFits.2] at valid
+    apply (Nat.le_div_iff_mul_le s.scaleFits.1).mpr
+    unfold StoredWord.wordMax UInt64.size at *
+    omega
   | some product =>
     obtain ⟨a,b,k⟩ := product
     obtain ⟨i,j,rfl,hi,plus⟩ := test.cellProduct_spec body keys
     simp [Test.fittedProduct,keys] at fit
     obtain ⟨s,sm,hit⟩ := fit
-    rw [Body.values?,← Array.foldlM_toList] at computed
-    obtain ⟨x,y,hx,hy,total⟩ := fold_binary body.terms.toList computed (by simpa using plus)
-    change input.word a = some x at hx
-    change input.word b = some y at hy
-    have valid := s.product_bound (physical s sm) hit hx hy
-    have bound : (x+y).toNat * k.toNat < UInt64.size := by
-      rw [UInt64.toNat_add]
-      exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ (Nat.mod_le ..)) valid
-    have addr : values[j]? = some (x+y) := by simpa [IR.Bin.eval] using total
+    obtain ⟨index,addr,bound⟩ := scaled sm hit plus
     obtain ⟨arg,scale,ha,hb,product⟩ := fold_binary body.terms.toList computed (by simpa using hi)
     change values[j]? = some arg at ha
     rw [addr] at ha
     cases Option.some.inj ha
     cases Option.some.inj hb
-    change values[0+i]? = some (UInt64.ofNat ((x+y).toNat * k.toNat / UInt64.size)) at product
+    change values[0+i]? = some (UInt64.ofNat (index.toNat * k.toNat / UInt64.size)) at product
     rw [Nat.div_eq_of_lt bound] at product
     have exact_ : values[i]? = some 0 := by simpa using product
     simpa [Test.eval?,Value.eval?,exact_,IR.Cmp.eval] using got.symm

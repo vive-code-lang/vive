@@ -16,10 +16,10 @@ TRANSFERS = CORE / "tests/integration/ordered_loops/transfers.vive"
 PLANAR = CORE / "tests/fixtures/media/planar.vive"
 
 
-def report(binary, source, root, instance, target):
+def report(binary, source, root, instance, target, *options):
     worker = [] if instance is None else ["--proc", instance]
     run = subprocess.run([binary / "vive", "loops", source, root, *worker,
-                          "--target", target, "--json"], capture_output=True, text=True)
+                          "--target", target, "--json", *options], capture_output=True, text=True)
     return run.returncode, json.loads(run.stdout)
 
 
@@ -279,18 +279,20 @@ pub fn combine(src lut:bytes, edit dst:mutbytes)
             assert clipped == (guard == "")
 
     source = CORE / "tests/integration/typed_lanes/maps.vive"
-    for path, entry, proc, recipe in [
+    for path, entry, proc, recipe, *options in [
         (TRANSFERS, "append_runs", "append_runs", "bulk buffer append"),
         (TRANSFERS, "append_runs", "push_until", "typed range fill"),
         (TRANSFERS, "append_slice", "copy_until", "typed range copy"),
         (TRANSFERS, "repeat_slice", "repeat_until", "typed range fill"),
         (source, "sum_u32le", "sum_u32le", "fitted strided map"),
         (source, "subtract_broadcast", "subtract_broadcast", "fitted floating-point map"),
+        (CORE / "tests/integration/ambient_f32/rows.vive", "row_cells", "row_cells",
+         "fitted floating-point map", "--trust-foreign-module", CORE / "std/ambient_f32.vive"),
         (source, "sum_u64le", "sum_u64le", "grouped lanes"),
         (CORE / "std/int32_rows.vive", "convert_int32_inplace", "int32_integer_6",
          "invariant selection of fitted maps"),
     ]:
-        status, data = report(binary, path, entry, proc, "c")
+        status, data = report(binary, path, entry, proc, "c", *options)
         assert status == 0 and any(o["disposition"] == "selected" and o["recipe"] == recipe
                                    for p in data["profiles"] for o in p["plan"]["offers"])
 

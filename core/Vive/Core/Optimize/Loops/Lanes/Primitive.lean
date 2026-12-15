@@ -10,7 +10,7 @@ private def Lap.span (lap : Lap) (view : Nat) (layout : ByteLayout) (index : Arg
   if let some (.word b) := span.base then
     if span.contiguous && span.offset == 0 && b.scale == span.scale && b.divisor == 1 then
       let checked := { span with base := some (.cell b.axis b.scale.toUInt64) }
-      if lap.body.tests.any (fun test => (test.cellProduct? lap.body).any checked.matchesProduct) then return checked
+      if lap.body.tests.any (fun test => test.fittedProduct lap.body [checked]) then return checked
   return span
 
 def Lap.load (lap : Lap) (dst : Nat) (source : Term) : Lap :=
