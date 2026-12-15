@@ -411,10 +411,12 @@ In a numeric `table`, draft 491 ignored the family in a column type such
 as `u8<Event>`. Migration keeps `u8` and the original values. In a
 `codes` declaration the family selects members, so the suffix stays.
 
-Draft 491 could use a caller’s catalog in an emitted cell or byte splice.
+Draft 491 could use a caller’s catalog in an array count, cell or byte splice.
 Migration passes that catalog to the template. In the
 [palette example](../tests/migration/palette.vive491), `Palette` takes
 `Order` for its `rank:u8<Order>` column and `Ink` for `Ink::Red`.
+`Layer` takes `Ink` because its default width is `Ink::*.len`.
+A caller with one code gets a one-byte `Swatch`.
 `Shade` forwards `Ink` and `Glyph` to `Mark`, which contributes
 `Ink::Red` and `("!" ..Glyph.text)` to `static codes`. `Labels` forwards
 the caller’s `Ink` and `Tint` to `CellNames`. The nested loop emits `Red_0`

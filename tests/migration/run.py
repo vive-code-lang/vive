@@ -1024,12 +1024,14 @@ import glyphs.vive
 codes Order = A B
 codes Ink = Red=5
 instantiate Palette Colors
+instantiate Layer Swatch
 static codes Tags
   expand Labels()
 end
 static codes Marks columns color:u8 text:bytes
   expand Shade Warm
 fn main():word
+  guard sizeof<Swatch>() == 1
   guard Tags::Red_0 == 5 && Tags::Red_1 == 18
   return 100 * Colors::First.rank + 10 * Colors::First.color + Marks::Warm.color
 fn spelling():word => Marks::Warm.text.len + Marks::Warm.text[3]

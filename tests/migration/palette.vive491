@@ -1,4 +1,6 @@
 private variant Order = B | A
+family Layer(name, width=Ink.len)
+  type {name} = u8[width]
 family Palette name
   codes {name} columns rank:u8<Order> color:u8
     First B Ink::Red

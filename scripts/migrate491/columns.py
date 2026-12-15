@@ -970,7 +970,9 @@ def selector_sites(sources, arguments, renames):
         if role and role != want:
             split.add((body, pos))
             shared.add((src, arg))
-        elif want == "count":
+        elif want == "count" and not role:
+            # A folded dimension can be the only use of a caller's catalog.
+            src._traces.setdefault("selector_reads", []).append(((row, at), m[1]))
             supplied.counts.add(arg)
     for body, pos in sorted(split, key=lambda k: (k[0].path, k[1])):
         used = selected[body]
