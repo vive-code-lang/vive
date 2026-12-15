@@ -78,11 +78,8 @@ theorem lead_between (lo : Ascii a) (hi : Ascii b) :
     omega
 
 theorem lead_letter (c : Char) : letter (lead c) ↔ Lexical.Initial c := by
-  simp only [letter, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
-    lead_eq (d := '_') (by decide),
-    lead_between (a := 'A') (b := 'Z') (by decide) (by decide),
-    lead_between (a := 'a') (b := 'z') (by decide) (by decide),
-    Lexical.Initial, or_assoc]
+  simp (disch := decide) only [letter, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq,
+    beq_iff_eq, lead_eq, lead_between, Lexical.Initial, or_assoc]
 
 theorem initial_ascii (h : Lexical.Initial c) : Ascii c := by
   rcases h with ⟨_, up⟩ | ⟨_, up⟩ | rfl
@@ -97,13 +94,8 @@ instance (pre : Option RadixPrefix) (c : Char) : Decidable (Digit pre c) := by u
 
 theorem lead_numeric (pre : Option RadixPrefix) (c : Char) :
     numericDigit (lead c) pre ↔ Digit pre c := by
-  rcases pre with _ | (_ | _) <;> simp [numericDigit, digit, hexDigit, Bool.or_eq_true, Bool.and_eq_true,
-    decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte,
-    lead_between (a := '0') (b := '1') (by decide) (by decide),
-    lead_between (a := '0') (b := '9') (by decide) (by decide),
-    lead_between (a := 'A') (b := 'F') (by decide) (by decide),
-    lead_between (a := 'a') (b := 'f') (by decide) (by decide),
-    Digit, true_and, false_and, or_false, or_assoc]
+  rcases pre with _ | (_ | _) <;>
+    simp (disch := decide) [numericDigit, digit, hexDigit, lead_between, Digit, or_assoc]
 
 theorem lead_digit (c : Char) : digit (lead c) ↔ Digit none c := lead_numeric none c
 
@@ -142,9 +134,9 @@ theorem Suffix.head_eq (h : Suffix s i xs) (small : Ascii c) (nz : c.toNat ≠ 0
 theorem Suffix.pair_eq (h : Suffix s i (c :: cs)) (first : Ascii a) (second : Ascii b) (nz : b.toNat ≠ 0) :
     (lead c == ascii a && byteAt s (i+1) == ascii b) ↔ c = a ∧ cs.head? = some b := by
   simp only [Bool.and_eq_true, beq_iff_eq, lead_eq first]
-  constructor <;> rintro ⟨rfl, hit⟩
-  · exact ⟨rfl, ((h.forward first).head_eq second nz).mp hit⟩
-  · exact ⟨rfl, ((h.forward first).head_eq second nz).mpr hit⟩
+  apply and_congr_right
+  rintro rfl
+  exact (h.forward first).head_eq second nz
 
 theorem Suffix.has_digit (h : Suffix s i xs) :
     numericDigit (byteAt s i) pre ↔ ∃ c cs, xs = c :: cs ∧ Digit pre c := by
@@ -177,10 +169,7 @@ private theorem starts_two (raw : String) (p : Char) (small : Ascii p) (nz : p.t
 theorem numeralPrefix_eq (raw : String) :
     Vive.Surface.number.prefix? raw =
       if raw.startsWith "0x" then some .hex else if raw.startsWith "0b" then some .binary else none := by
-  have hx : raw.startsWith "0x" ↔ byteAt raw 0 = ascii '0' ∧ byteAt raw 1 = ascii 'x' :=
-    starts_two raw 'x' (by decide) (by decide)
-  have hb : raw.startsWith "0b" ↔ byteAt raw 0 = ascii '0' ∧ byteAt raw 1 = ascii 'b' :=
-    starts_two raw 'b' (by decide) (by decide)
-  by_cases zero : byteAt raw 0 = ascii '0' <;> simp [Vive.Surface.number.prefix?,radixAt?,hx,hb,zero]
+  simp only [starts_two raw 'x' (by decide) (by decide), starts_two raw 'b' (by decide) (by decide)]
+  by_cases zero : byteAt raw 0 = ascii '0' <;> simp [Vive.Surface.number.prefix?, radixAt?, zero]
 
 end ViveProofs.Grammar.Lexer

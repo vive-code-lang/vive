@@ -45,17 +45,11 @@ def Before (kind : Category) (site : Site) (c : Char) (cs : List Char) (action :
 
 theorem leading_spec (h : Suffix s pos (c :: cs)) (line col : Nat) :
     Before (select c cs) (.atPosition line col) c cs (leading s pos line col h.inside) := by
-  have linePair := h.pair_eq (a := '/') (b := '/') (by decide) (by decide) (by decide)
-  have blockPair := h.pair_eq (a := '/') (b := '*') (by decide) (by decide) (by decide)
   rw [leading,h.getByte]
   unfold lineComment
   dsimp only
-  change (lead c == ascii '/' && byteAt s (pos+1) == ascii '/') ↔ _ at linePair
-  change (lead c == ascii '/' && byteAt s (Offset.first pos).val == ascii '*') ↔ _ at blockPair
-  simp only [select, Quote, Bool.or_eq_true, linePair, blockPair, Bool.and_eq_true, beq_iff_eq,
-    lead_eq (d := '\n') (by decide), lead_eq (d := ' ') (by decide), lead_eq (d := '\t') (by decide),
-    lead_eq (d := '\r') (by decide), lead_eq (d := '#') (by decide),
-    lead_eq (d := '"') (by decide), lead_eq (d := '`') (by decide), or_assoc]
+  simp (disch := decide) only [select, Quote, show (Offset.first pos).val = pos + 1 from rfl,
+    Bool.or_eq_true, Bool.and_eq_true, h.pair_eq, beq_iff_eq, lead_eq, or_assoc]
   split
   · rename_i newline
     subst c

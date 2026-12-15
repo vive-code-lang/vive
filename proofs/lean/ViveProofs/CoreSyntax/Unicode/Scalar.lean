@@ -42,20 +42,15 @@ theorem byte_is (suffix : Suffix s i (c :: tail)) (d : Char) (small : d.toNat < 
   exact Grammar.Lexer.lead_eq small
 
 theorem space_iff (h : Suffix s i (c :: cs)) : Space (byte s i) ↔ Whitespace c := by
-  simp only [Space, Whitespace, ← byte_is h ' ' (by decide), ← byte_is h '\t' (by decide),
-    ← byte_is h '\r' (by decide), ← byte_is h '\n' (by decide)]
+  simp (disch := decide) only [Space, Whitespace, ← byte_is h]
   rfl
 
 theorem ends_iff (h : Suffix s i (c :: cs)) : m.ends (byte s i) ↔ Ends m c := by
-  simp only [Mode.ends, Ends, space_iff h, ← byte_is h '#' (by decide),
-    ← byte_is h '(' (by decide), ← byte_is h ')' (by decide)]
+  simp (disch := decide) only [Mode.ends, Ends, space_iff h, ← byte_is h]
   rfl
 
 theorem consume_eq (h : Suffix s i (c :: cs)) : m.consume (byte s i) = advance m c := by
-  unfold Mode.consume advance
-  simp only [← byte_is h '"' (by decide), ← byte_is h '\\' (by decide),
-    ← byte_is h '<' (by decide), ← byte_is h '>' (by decide),
-    ← byte_is h '[' (by decide), ← byte_is h ']' (by decide)]
+  simp (disch := decide) only [Mode.consume, advance, ← byte_is h]
   rfl
 
 theorem interior (suffix : Suffix s i (c :: tail)) (nonzero : 0 < j) (size : j < c.utf8Size) :
