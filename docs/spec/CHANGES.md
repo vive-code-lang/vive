@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 507 / contract 519 — Public layouts and fragment inputs
+
+Under VC-012, a package `type` pin follows aliases, visible fields and case payloads. For a procedure whose slots use types without a public name, pin `referencedTypes` to preserve their layouts. The promise still applies if a later reexport gives the type a public name.
+
+[Package review](../../core/design/packages.md) follows each column selected by a fragment’s defaults or static bindings. A private column and a protected input may have the same spelling. Check which name supplies each selected catalog, type or value when changing the definition.
+
+When [migrating a call to a library fragment](../migration.md), review any new leading inputs. The patch forwards the original places and uses the checked first place for each indexed worker. Distinct callers can require different bindings. An SDK module containing only assembly fragments can also supply a named import.
+
 ## Draft 506 / contract 518 — Public signature pins and paired draft loops
 
 For VC-012, a [package promise](../../core/design/packages.md) can pin `signature` under an input group’s public name. This preserves the named inputs and defaults, even when a private group supplies them through a reexport. If a fragment shares that name, pin its `template` separately.
@@ -11404,3 +11412,5 @@ Interface review at `ff753229118b02d6e14104a76c1bd901b777bbc7`: Reviewed window 
 Interface review at `ed708069ce77bb264651e1bf83212e38b75e4d33`: Reviewed template and alias pins, shared format lookup, projected fields, signed results, qualified services and the schedule-independent partition witness.
 
 Interface review at `e15b08f8d917cb369f58eed62196101e7ea7def6`: Reviewed public signature promises, paired draft loops, checked storage masks, forwarding chains, typed slot facts and heap methods.
+
+Interface review at `e266645499f7f81e0e78c1887a524370274ad351`: Reviewed public layouts and lexical column bindings, library fragment migration, shared slice writes, selector lookup and source observations.
