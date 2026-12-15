@@ -27,12 +27,11 @@ def assignments (q : CheckedProc) (written : Nat → Bool) : Option CheckedProc 
 
 private def written (w : Worker) (pc : Nat) := ((w.fetch (C.label pc)).bind Workers.assigned).isSome
 
-private def viewWrites (w : C.Views.Worker) : Nat → Bool :=
-  let labels := Std.HashSet.ofList <| w.blocks.filterMap fun (l,b) =>
+private def viewWrites (w : C.Views.Worker) : Std.HashSet String :=
+  .ofList <| w.blocks.filterMap fun (l,b) =>
     match b with
     | .assign .. => some (C.Views.Control.name l)
     | _ => none
-  fun pc => labels.contains (C.label pc)
 
 /-- Delay parsing until literal or decision recovery needs the definitions. -/
 def scalarWorkers (unit : C.TranslationUnit) : Thunk (Worker.Index unit.definitions) :=
@@ -73,7 +72,9 @@ private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUn
   if q.decl.args.all (fun a => (Native.ViewC.object a.ty).isSome) then
     let skip := fun callee => (p.findProc? callee).any (·.decl.nativeLeaf.isSome)
     if let .ok members := Native.ViewC.Group.members p unit.definitions (name,symbol) skip views.get then
-      return members.map fun x => (x.key.1,viewWrites x.worker)
+      return members.map fun x =>
+        let labels := deferredIndex fun _ => viewWrites x.worker
+        (x.key.1,fun pc => labels.get.contains (C.label pc))
   if let .ok members := Native.ObjectC.Group.members p unit (name,symbol) objects.get then
     return members.map fun x =>
       (x.key.1,fun pc => (x.worker.fetch (C.label pc)).any (· matches .assign ..))
@@ -94,9 +95,9 @@ def candidate (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
     (index := scalarWorkers unit) (views := viewWorkers unit) (objects := objectWorkers unit) : Checked :=
   let p := {p with procs := p.procs.map total}
   if p.procs.any proposes then
-    let workers := symbols p name symbol unit index views objects
+    let workers := Analysis.Associations.ofList (symbols p name symbol unit index views objects)
     {p with procs := p.procs.map fun q =>
-      (workers.find? (·.1 == q.decl.name)).elim q fun (_,sites) => (assignments q sites).getD q}
+      ((workers.lookup q.decl.name).bind (assignments q)).getD q}
   else p
 
 end Vive.Compiler.Rendered.Literals
