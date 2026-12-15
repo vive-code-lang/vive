@@ -184,7 +184,11 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   return {d with body}
 
 def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
-  return (← columns d locate).toList.filterMap Column.numericTable?
+  let fields ← columns d locate
+  if fields.isEmpty then return []
+  let family := d.header.words[1]!
+  return fields.toList.filterMap fun field =>
+    field.numericTable?.map fun (_,kind) => (family ++ "::" ++ field.field,kind)
 
 def Column.table (column : Column) (site : Line) (exported : Bool) (values : Array Line) (flat := false) : Option Declaration :=
   column.width.map fun width =>

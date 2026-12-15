@@ -1713,6 +1713,8 @@ pub family Build(name, tag=Red)
                      'codes q columns cost:u8\n  Low 6\n  High 9\n']:
             source = 'import data as q\n' + book + 'pub fn answer():word => q.Numbers[1] +% q::cost[1]\n'
             self.assertEqual(request('run', source=source, **args)['observation']['result'], 26)
+            namesake = source.replace('cost', 'Numbers')
+            self.assertEqual(request('run', source=namesake, **args)['observation']['result'], 26)
             with self.assertRaisesRegex(Diagnostic, 'unknown column'):
                 request('run', source=source.replace('q.Numbers', 'q::Numbers'), **args)
 

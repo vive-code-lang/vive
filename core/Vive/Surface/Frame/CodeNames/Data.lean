@@ -74,29 +74,30 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
 def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → Option TableKind)
     (root : Token) (field? : Option String) (place : Bool) : Except String (Option TableRead) := do
   if place && !root.isColumn then return none
-  let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
   let definition := s.scopeAt? root.toSite
   let symbols := definition.map (·.tables) <|> s.fileScope.map (·.tables)
-  let key := symbols.bind (·[name]?)
+  let column? := fun (field : String) => do
+    let owner ← symbols.bind (·[root.text]?)
+    let id := (ColumnName.mk owner field).qualified
+    let kind ← s.tables.workers[id]?
+    return ({target := {root with text := Source.Targets.bound id},kind} : TableRead)
   if let some field := field? then
-    let parent := symbols.bind (·[root.text]?)
-    let column := parent.any (fun owner => key == some (ColumnName.mk owner field).qualified)
-    if root.isColumn && !column then
+    if root.isColumn then
+      if let some item := column? field then return some item
       let some read ← codes.indexedTable? known root field | throw s!"unknown column '{root.text}::{field}'"
-      let id := read.target.text
-      return some (if s.tables.privateOrigins.contains id then read.bound id else read)
-    if !root.isColumn && (column || key.isNone) then
-      if column || (codes.groupAt? root).any (fun g => (g.column? field).isSome) then
-        throw s!"select the column with '{root.text}::{field}[index]'"
-      return none
-  if definition.isSome then
-    if let some id := key then
-      if let some kind := s.tables.workers[id]? then
-        return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
-    if (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
+      return some (read.bound read.target.text)
+  let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
+  let key := symbols.bind (·[name]?)
+  if let some id := key then
+    if let some kind := s.tables.workers[id]? then
+      return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
+  else if let some field := field? then
+    if (column? field).isSome || (codes.groupAt? root).any (fun g => (g.column? field).isSome) then
+      throw s!"select the column with '{root.text}::{field}[index]'"
     return none
   let some kind := known name | return none
-  let read : TableRead := {target := {root with text := name}, kind}
+  if definition.isSome then throw s!"'{name}' is not in the template's defining scope"
+  let read : TableRead := {target := {root with text := name},kind}
   return some (key.elim read read.bound)
 
 end Vive.Surface.Frame

@@ -16,9 +16,6 @@ namespace FileExports
 def contains (s : FileExports) (name : String) :=
   s.callable name || s.nominals.contains name || s.codes.contains name || s.tables.contains name
 
-@[inline] def withTables (s : FileExports) (tables : Symbols) :=
-  {s with tables,columns := default}
-
 /-- Most files leave several declaration groups empty. Reuse the
     larger index, giving incoming declarations priority. -/
 @[inline] def overlay (dest src : Std.HashMap String α) :=
@@ -27,7 +24,8 @@ def contains (s : FileExports) (name : String) :=
 
 @[inline] private def update (dest src : FileExports) (f : Symbols → Symbols → Symbols)
     (protocols : Protocols) : FileExports :=
-  {dest.withTables (f dest.tables src.tables) with
+  {dest with
+    tables := f dest.tables src.tables
     procedures := f dest.procedures src.procedures, nominals := f dest.nominals src.nominals
     templates := f dest.templates src.templates, codes := f dest.codes src.codes
     protocols,inherent := overlay dest.inherent src.inherent}
@@ -63,16 +61,14 @@ def qualify (dest src : FileExports) (alias : String) : FileExports :=
 def select (dest src : FileExports) (name local_ : String) : FileExports :=
   let nominal := src.nominals[name]?
   let inherent := nominal.elim dest.inherent fun id => put dest.inherent id src.inherent[id]?
-  let tables := (src.tables[name]?).elim dest.tables fun id =>
-    (src.columns.val.get.getD name #[]).foldl (fun acc (suffix,key) =>
-      acc.insert (local_ ++ suffix) key) (dest.tables.insert local_ id)
   let templates := if src.templates.isEmpty then dest.templates else
     put (put dest.templates local_ src.templates[name]?) (".." ++ local_) src.templates[".." ++ name]?
   let members := src.protocols[name]?
   let procedures := put dest.procedures local_ src.procedures[name]?
   let procedures := (members.getD []).foldl (fun acc m =>
     put acc (local_ ++ "_" ++ m) src.procedures[name ++ "_" ++ m]?) procedures
-  {dest.withTables tables with
+  {dest with
+    tables := put dest.tables local_ src.tables[name]?
     inherent,procedures,templates,codes := put dest.codes local_ src.codes[name]?
     nominals := put dest.nominals local_ nominal, protocols := put dest.protocols local_ members}
 
@@ -153,11 +149,6 @@ def ImportPlan.order (plan : ImportPlan) : Except String ImportPlan := do
 def ImportPlan.publish (plan : ImportPlan) (units : ExportIndex) : ExportIndex :=
   plan.forwarding.foldl (fun index (owner,d) =>
     let src := index.getD d.source {}
-    -- A selection cannot shadow a declared table. Reuse its index when
-    -- another file in the same unit forwards it under a different name.
-    let src := if owner != d.source then src else
-      let own := units.getD owner {}
-      if own.tables.contains d.name then {src with tables := own.tables,columns := own.columns} else src
     index.alter owner fun old => some ((old.getD {}).select src d.name d.local_)) units
 
 abbrev QualifiedImports (units : ExportIndex) := Std.DHashMap (String × String)

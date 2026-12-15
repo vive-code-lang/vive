@@ -126,15 +126,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     let mut tables := out.tables
     let numeric := provider.tables.insertMany frame.privateTables
     for (n,kind) in numeric do
-      let id ← match own.tables[n]? with
-        | some id => pure id
-        | none =>
-          let [root,field] := n.splitOn "." | continue
-          let some parent := ns.own.tables[root]? | continue
-          let id := (Surface.ColumnName.mk parent field).qualified
-          own := own.withTables (own.tables.insert n id)
-          if public_.tables.contains root then public_ := public_.withTables (public_.tables.insert n id)
-          pure id
+      let some id := ns.tableTarget? n | continue
       let kind := kind.mapOffsets (fun offsets => own.tables.getD offsets offsets)
       tables := tables.insert id kind
     let calls := out.calls.publish provider.calls (fun n => own.procedures.getD n n)
@@ -197,7 +189,7 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
     if templates then
       for (n,_) in (p.preparedFrames.getD file {}).privateTables do
         -- Code columns already carry the family's module key.
-        privateOrigins := privateOrigins.insert (ns.own.tables.getD n n) file
+        privateOrigins := privateOrigins.insert ((ns.tableTarget? n).getD (n.replace "::" ".")) file
       defs := defs.insert file (ns.definition env.calls.methods)
     if !entries.isEmpty then implementations := implementations.push (ns,env.calls)
   -- A generated implementation can use another file's private interface.
@@ -206,7 +198,7 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
   for (ns,provider) in implementations do
     let local_ := {calls with own := provider.own,protocols := provider.protocols}
     associated := local_.indexImplementations (ns.interface? calls) provider.implementations associated (Targets.bound ∘ ns.symbol)
-  let workers := if defs.isEmpty then {} else p.tables.insertMany seed.tables.workers
+  let workers := p.tables.insertMany seed.tables.workers
   return {calls with associated,tables := {workers,privateOrigins}}
 
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/

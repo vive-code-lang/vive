@@ -24,6 +24,12 @@ def declarationSymbol (names : FileNames) (n : String) := names.own.procedures.g
 def symbol (names : FileNames) (n : String) :=
   (Targets.bound? n <|> names.procedures[n]? <|> names.tables[n]?).getD n
 
+/-- Numeric workers have a physical field suffix. Only the parent is a source binding. -/
+def tableTarget? (names : FileNames) (n : String) : Option String := do
+  if let some id := names.own.tables[n]? then return id
+  let [root,field] := n.splitOn "." | none
+  return (Surface.ColumnName.mk (← names.own.tables[root]?) field).qualified
+
 def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.Frame.Tables :=
   names.tables.filterMap fun _ key => tables[key]?.map (·.mapOffsets Targets.bound)
 
@@ -139,7 +145,7 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
   if let ["import","proc",name] := d.words then
     return {d with header := {d.header with content := ["import","proc",names.symbol name]}}
   if let "table" :: name :: _ := d.words then
-    let key := names.own.tables.getD (d.sourceName?.getD name) name
+    let key := (names.tableTarget? (d.sourceName?.getD name)).getD name
     let words := d.header.words.set (d.header.words.idxOf "table" + 1) key
     let tableType? := d.tableType?.map fun
       | .rows offsets width => TableType.rows (names.own.tables.getD offsets offsets) width
