@@ -635,6 +635,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut pending := args.countP edits
     let shared := cuts?.getD {}
     let mut views := shared.fields
+    let mut scan := cuts?.isNone && (authored matches _ :: _ :: _)
     let rows ← if views.isEmpty then pure {} else shared.rows authored.toArray byteProjection?
     let mut held : Windows.Saved := {slots := shared.cuts,rows}
     let mut actual := #[]
@@ -666,8 +667,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
-      if views.isEmpty && cuts?.isNone && arg.window?.isSome && (authored matches _ :: _ :: _) then
+      if scan && arg.window?.isSome then
         views := Surface.Frame.WorkerField.edits authored.toArray
+        scan := false
       let field ← Surface.Frame.WorkerField.index? views arg.term
         (arg.window?.bindM fun w => byteProjection? w.parent) byteProjection?
       let (v,next,saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes authored actual.size held

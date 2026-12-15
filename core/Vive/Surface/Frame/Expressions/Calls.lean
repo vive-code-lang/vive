@@ -348,6 +348,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let shared := captures?.getD {}
   let mut rows ← shared.rows args byteProjection?
   let mut views := shared.fields
+  let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
   let last ← lastInputEdit args id
   -- A later worker can edit a cut. Capture it once for the whole group.
@@ -387,7 +388,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       if let some (.window parent site first count) := range then
         let edits := mayEdit arg
         let pin := i < lastCut || edits
-        if views.isEmpty && captures?.isNone && args.size > 1 then views := WorkerField.edits args
+        if scan then
+          views := WorkerField.edits args
+          scan := false
         let shared? ← WorkerField.index? views arg (pure typed?) byteProjection?
         let link? := WorkerField.row? views arg args rows captures?.isSome shared?.isSome pin
         if indexed || link?.isSome || shared?.isSome then
