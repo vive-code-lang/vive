@@ -70,9 +70,9 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (find : String 
   | .writeBytes => ["uint8_t *", "size_t"]
   | .callback _ => [ty]
 
-private def functionPointer (params : List Foreign.Param) (binder ctx : String)
-    (find : String → Option Record := fun _ => none) : Object.Callback :=
-  ⟨binder,ctx :: params.flatMap fun p => foreignArguments p (find := find)⟩
+@[inline] private def functionPointer (role : Ty × MethodMode → Foreign.Param) (slots : MethodSlots)
+    (binder ctx : String) (find : String → Option Record := fun _ => none) : Object.Callback :=
+  ⟨binder,ctx :: slots.flatMap fun slot => foreignArguments (role slot) (find := find)⟩
 
 private def Object.Callback.declaration (m : Object.Callback) :=
   Object.Callback.result ++ " (*" ++ m.name ++ ")(" ++ HostABI.cParameters m.arguments ++ ")"
@@ -96,9 +96,12 @@ def recordGuard := guardKey "VV_DEFINED_"
 /-- A host chooses how to bind each name. Keep the two macro parameters
     distinct from every method token, including names such as VV_HOST. -/
 private def methodList (name : String) (methods : List (String × MethodSlots)) : String :=
-  let names := Std.HashMap.ofList methods
-  let visit := Identifier.fresh names 'X' "VV_VISIT"
-  let host := Identifier.fresh names 'X' "VV_HOST"
+  let visit := "VV_VISIT"
+  let host := "VV_HOST"
+  let (visit,host) := if methods.any (fun (m,_) => m == visit || m == host) then
+    let names := Std.HashMap.ofList methods
+    (Identifier.fresh names 'X' visit,Identifier.fresh names 'X' host)
+  else (visit,host)
   let entries := methods.map fun (member, _) => s!"{visit}({host}, {member})"
   s!"#define VV_METHODS_{name}({visit}, {host}) " ++ String.intercalate ", " entries
 
@@ -230,7 +233,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     | _ => []
   let table := tableName name
   let callbacks := methods.map fun (member,slots) =>
-    functionPointer (slots.map (Foreign.tableParam find)) ("call_" ++ member) "const void *" find
+    functionPointer (Foreign.tableParam find) slots ("call_" ++ member) "const void *" find
   let fields := callbacks.map fun m => "  " ++ m.declaration ++ ";"
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
@@ -276,22 +279,23 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
   (body,extra,.table callbacks (forward.flatMap Prod.snd))
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
-  HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>
+  HostABI.cParameters (params.mapIdx fun i p =>
     if let .callback slots := p then
-      [(functionPointer (slots.map Foreign.methodParam) "" "void *").declaration, "void *"]
-    else foreignArguments p symbol i)
+      [(functionPointer Foreign.methodParam slots "" "void *").declaration, "void *"]
+    else foreignArguments p symbol i).flatten
 
 private def recordDefinitions (symbol : String) (params : List Foreign.Param) : String :=
-  String.join <| params.zipIdx.filterMap fun (p,i) => do
-    let .recordOut fields := p | none
-    let tag := recordTag symbol i
-    let names := fields.zipIdx.map fun (name,n) => foreignField name n
-    -- Equal declarations share their definition. Different layouts for the same
-    -- tag must also be diagnosed when separately issued headers meet in C.
-    let guardName := recordGuard tag names
-    let members := names.map fun n => "  uint64_t " ++ n ++ ";"
-    return String.intercalate "\n" (["#ifndef " ++ guardName, "#define " ++ guardName, "struct " ++ tag ++ " {"] ++
-      members ++ ["};", "#endif", ""])
+  Analysis.Indexed.foldl params "" fun out i p =>
+    if let .recordOut fields := p then
+      let tag := recordTag symbol i
+      let names := fields.mapIdx fun n name => foreignField name n
+      -- Equal declarations share their definition. Different layouts for the same
+      -- tag must also be diagnosed when separately issued headers meet in C.
+      let guardName := recordGuard tag names
+      let members := names.map fun n => "  uint64_t " ++ n ++ ";"
+      out ++ String.intercalate "\n" (["#ifndef " ++ guardName, "#define " ++ guardName, "struct " ++ tag ++ " {"] ++
+        members ++ ["};", "#endif", ""])
+    else out
 
 /-- Host-supplied functions share one C namespace across exported roots. -/
 inductive Provider where
