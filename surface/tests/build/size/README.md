@@ -6,16 +6,43 @@ Use this fixture to measure an executable whose inputs are fixed at build time. 
 
 From the repository root after [building the developer tools](../../../BUILDING.md), select input 10. The source adds the integers from 0 through 9. Check the result against 45 before comparing file sizes.
 
+<!-- vive:run -->
 ```sh
 scratch=$(mktemp -d)
-./surface/vive build surface/tests/build/size/sum.vive --entry main --opt s \
-  --inputs '[10]' --output "$scratch/sum"
+./vive build surface/tests/build/size/sum.vive --opt s --inputs 10 \
+  --output "$scratch/sum" >/dev/null
 "$scratch/sum"
-wc -c "$scratch/sum"
-python3 -m unittest surface.tests.unit.test_native_build_profiles
 ```
 
-The [cases](CASES.json) also include the empty sum and a product outside its domain. The [contract](CONTRACT.md) fixes the original comparison of `--opt 0`, `--opt 2` and `--opt s`. The [unit tests](../../unit/test_native_build_profiles.py) cover platform flags and failed builds.
+```json
+{"status":"ok","rows":[{"bank":0,"next":0,"word":45,"receipts":[],"saved":[]}]}
+```
+
+Use `wc -c "$scratch/sum"` to measure the emitted file. Repeat with
+`--inputs 0` to check the empty sum. For the third [case](CASES.json),
+4 × 4 exceeds the result domain of [trap.vive](trap.vive). The original
+cases call this a trap. The current executable reports `err` and leaves
+the result row vacant.
+
+<!-- vive:run -->
+```sh
+scratch=$(mktemp -d)
+./vive build surface/tests/build/size/trap.vive --opt s --inputs 4 \
+  --output "$scratch/product" >/dev/null
+"$scratch/product"
+```
+
+```json
+{"status":"err","rows":[{"bank":0,"next":0,"word":null,"receipts":[],"saved":[]}]}
+```
+
+The [contract](CONTRACT.md) fixes the original comparison of `--opt 0`,
+`--opt 2` and `--opt s`. Run the [unit tests](../../unit/test_native_build_profiles.py)
+to check platform flags and preservation of the previous executable on a failed build.
+
+```sh
+python3 -m unittest surface.tests.unit.test_native_build_profiles
+```
 
 ## Linux
 

@@ -1,3 +1,7 @@
-module size_sum;
-domain N=0..1000;
-pub main(n:N)->N { total:N:=0; for i in 0..n { total=total+i; } return total; }
+pub domain N = 0..=1000
+
+pub fn main(n:N):N
+  total:N := 0
+  for i in ..word(n)
+    total += N(i)
+  return total
