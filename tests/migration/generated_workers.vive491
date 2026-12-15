@@ -29,12 +29,28 @@ fragment Selected dst i
     static else
       return 0
   dst = f(1)?
+signature Edits(edit i:word, edit alt:word)
+fn bump(edit i:word):word
+  i +%= 1
+  return i
+fragment Change(dst) local f left right
+  left := 7
+  right := 5
+  static for i in [left]
+    static for S in [Edits]
+      f := fn(..S):word
+        static for i in [alt]
+          return bump(edit i)?
+      dst = f(edit left, edit right)?
+  guard left == 7 && right == 6
 fn main() -> out:word
   total := 0
   expand Pair total 40
   guard total == 80
   expand Selected total 30
   guard total == 60
+  expand Change(total)
+  guard total == 6
   bias := 1
   Read(out,1)
   out = out +% made()? +% picked()?

@@ -711,12 +711,17 @@ def _caller_rows(src, methods):
             if pos in labels and len({route[0] for route in leaves}) > 1:
                 positions[pos] = src.text[pos:end].strip("{}")
         fragments = {t.line for t in tokens if t.text == "fragment"}
+        worker_cells = {pos for pos, _ in src.trace("worker_cell")}
         for pos, key in positions.items():
             i = src.index_at(pos)
             if src.template_lines.get(tokens[i].line) not in fragments:
                 continue
             for form in reversed(src.selectors):
                 if form["first"] <= i < form["stop"] and any(k.strip("{}") == key for k in form["fields"]):
+                    # An inline worker cell can name a private local or
+                    # a formal that does not exist in the caller.
+                    if pos in worker_cells and tokens[form["selector"]].text == "[":
+                        break
                     selected.add(form["selector"])
                     src.varying_selectors.add(tokens[form["selector"]].start)
                     break
