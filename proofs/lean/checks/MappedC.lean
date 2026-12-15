@@ -151,6 +151,27 @@ run_cmd
         entry.wrapper.call.target).isOk then throwError "accepted a changed arithmetic operand"
 
 run_cmd
+  let src ← Vive.Compiler.Coverage.loadFile "../../surface/tests/build/library/outcome.vive"
+  let (graph,_) ← IO.ofExcept (src.program.prepareRoots "run")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "run" "" false)
+  let request : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
+  let issued ← IO.ofExcept (request.emit src.program "run")
+  let read_ := fun u => Vive.Compiler.Rendered.Aggregates.Public.read graph l.graph "run" 1 2 false (.ok u)
+  let call ← IO.ofExcept (read_ issued)
+  let service : Vive.C.Scalar.Foreign.Service Unit := fun _ _ u => (⟨false,#[]⟩,u)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 88) true)
+  for (n,address,expected) in [(0,72,some (0,0)),(9,72,some (1,9)),(10,72,none),(9,64,none)] do
+    let dst := fun i => if i == 0 then 64 else address
+    let (.returned ok none out,_) := ViveProofs.ABI.Aggregates.Public.run call service [n] dst caller () 50
+      | throwError "incomplete tuple call"
+    let (a,b) := expected.getD (88,88)
+    unless ok == expected.isSome && (out 64).bind (·.contents) == some a && (out 72).bind (·.contents) == some b do
+      throwError "wrong result after validating the input and both destinations"
+  let edited := issued.unit.definitions.map (·.replace "UINT64_C(9)" "UINT64_C(10)")
+  if (read_ {issued with unit := {issued.unit with definitions := edited}}).isOk then
+    throwError "accepted a changed domain at the tuple boundary"
+
+run_cmd
   let source ← Vive.Compiler.load "../../core/tests/integration/private_resource_headers/provider.vive"
   let name := "hidden_roundtrip"
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)

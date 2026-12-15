@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Aggregates.Public
 import ViveProofs.ABI.Aggregates.Providers
+import ViveProofs.ABI.Aggregates.Inputs
 import ViveProofs.ABI.Mapped.Words.Ranges
 import ViveProofs.ABI.Tuple.Services
 
@@ -29,23 +30,53 @@ abbrev run (svc : Service σ) (xs : List UInt64) (dst : Destinations) (caller : 
 theorem found : Body.find (Body.parseUnit c.product.unit.definitions (Body.products c.product.unit.declarations))
     (adapter c).target = some c.worker.image.root.worker := (Inventory.contains c.worker.image.selected).2
 
-theorem inputs (xs : List UInt64) : Providers.Inputs c.worker (args n k xs) := Tuple.word_inputs c.original _
+theorem inputs (xs : List UInt64) : Providers.Inputs c.worker (args n k xs) := Inputs.framed c.original _
 
 theorem initial (len : xs.length = n) : Providers.Initial c.worker.image space m (Vive.C.Mapped.Words.supplied xs) (args n k xs) :=
-  ABI.Mapped.Words.frame (s := Schema.framed n k) c.form len
+  ABI.Mapped.Words.frame (s := Schema.framed n k) c.form.2.1 c.form.2.2 len
 
-theorem accepted (ok : Tuple.DestinationsOK (adapter c) dst) : run c svc xs dst caller st fuel =
+def valid (xs : List UInt64) :=
+  c.domains.all fun (d,i) => (xs.map (fun v => (v.toNat : Int)))[i]?.any d.contains
+
+theorem preflight (size : xs.length = n) :
+    Vive.C.Scalar.admitted ((adapter c).lookup (xs.map (fun v => (v.toNat : Int)))) (adapter c).checks =
+      some (valid c xs) := by
+  have typed : (xs.map Body.Public.Input.word).map Body.Public.Input.ty = (adapter c).inputs.map Vive.C.Scalar.Variable.ty := by
+    rw [c.public_.shape.inputs,← size]
+    simp [List.map_map,Function.comp_def,Body.Public.Input.ty,List.map_const']
+  have check := Inputs.checked typed c.declared.2
+  simp only [Body.Public.values,List.map_map,Function.comp_def,Body.Public.Input.bits] at check
+  rw [c.public_.shape.checks]
+  exact check
+
+theorem unrestricted (size : xs.length = n) (plain : (adapter c).checks = []) : valid c xs := by
+  simpa [plain,Vive.C.Scalar.admitted] using (preflight c size).symm
+
+theorem admitted (size : xs.length = n) :
+    Vive.C.Mapped.Words.admit (adapter c) xs dst =
+      some (valid c xs && (adapter c).ranges.all (Vive.C.Scalar.RangeTest.passes dst)) := by
+  simp [Vive.C.Mapped.Words.admit,preflight c size,ABI.Mapped.Words.ranges]
+
+def Eligible (xs : List UInt64) (dst : Destinations) := valid c xs ∧ Tuple.DestinationsOK (adapter c) dst
+
+theorem admission (size : xs.length = n) :
+    Vive.C.Mapped.Words.admit (adapter c) xs dst = some true ↔ Eligible c xs dst := by
+  rw [admitted c size,Option.some.injEq,Bool.and_eq_true,Tuple.range_decision _ c.public_.shape.ranges]
+  rfl
+
+theorem accepted (size : xs.length = n) (ok : Eligible c xs dst) : run c svc xs dst caller st fuel =
     ((adapter c).finish dst caller (Vive.C.Mapped.Words.status (job c svc xs st fuel).1),(job c svc xs st fuel).2) := by
-  have yes := (ABI.Mapped.Words.admission (xs := xs) c.public_.shape).mpr ok
+  have yes := (admission c size).mpr ok
   simp only [run,Body.Providers.public_,Vive.C.Mapped.Words.invoke,c.last,Option.bind_eq_bind,Option.bind,
     c.public_.parsed,found c,guard,if_pos c.form.1,yes]
   rfl
 
-theorem invalid_destination (bad : ¬Tuple.DestinationsOK (adapter c) dst) :
+theorem rejected (size : xs.length = n) (bad : ¬Eligible c xs dst) :
     run c svc xs dst caller st fuel = (Tuple.declined style k caller,st) := by
-  have no := mt (Tuple.range_decision _ c.public_.shape.ranges).mp bad
+  have no := mt (admission c size).mp bad
+  rw [admitted c size,Option.some.injEq] at no
   have stop : Vive.C.Mapped.Words.admit (adapter c) xs dst = some false := by
-    rw [ABI.Mapped.Words.admit c.public_.shape,Bool.eq_false_iff.mpr no]
+    rw [admitted c size,Bool.eq_false_iff.mpr no]
   simp only [run,Body.Providers.public_,Vive.C.Mapped.Words.invoke,c.last,Option.bind_eq_bind,Option.bind,
     c.public_.parsed,found c,guard,if_pos c.form.1,stop,Tuple.Shape.refused c.public_.shape]
   rfl

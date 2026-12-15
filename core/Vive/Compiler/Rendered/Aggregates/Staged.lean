@@ -14,19 +14,26 @@ def carrier (v : C.Scalar.Variable) := if v.ty == .boolean then Logical.flag els
 def bounds (d : Proc) := d.args.zipIdx.filterMap fun (slot,i) =>
   if slot.live then slot.ty.intDomain?.map (·,i) else none
 
-def InputFrame (d : Proc) (a : Adapter) :=
-  let n := a.inputs.length
-  d.args.length = n+1 ∧ ∀ x ∈ d.args.zipIdx, x.1.live = decide (x.2 < n) ∧ x.1.hostEdit = false ∧
+def InputFrame (d : Proc) (vs : List C.Scalar.Variable) (n k : Nat) :=
+  d.args.length = n+k ∧ ∀ x ∈ d.args.zipIdx, x.1.live = decide (x.2 < n) ∧ x.1.hostEdit = false ∧
     (x.1.live → logical x.1.ty = some .word ∨
-       (x.1.ty = .boolean ∧ a.inputs[x.2]?.map C.Scalar.Variable.ty = some .boolean))
+       (x.1.ty = .boolean ∧ vs[x.2]?.map C.Scalar.Variable.ty = some .boolean))
 
-instance : Decidable (InputFrame d a) := by unfold InputFrame; infer_instance
+instance : Decidable (InputFrame d vs n k) := by unfold InputFrame; infer_instance
+
+abbrev Domains := List (IntDomain × Nat)
+
+def Declared (vs : List C.Scalar.Variable) (rows : Domains) :=
+  ∀ row ∈ rows, vs[row.2]?.map C.Scalar.Variable.ty = some (.fixed row.1.rep) ∧
+    row.1.rep = IntDomain.word.rep ∧ Native.ScalarC.Workers.ValidDomain row.1
+
+instance : Decidable (Declared vs rows) := by unfold Declared; infer_instance
+
+def tests (rows : Domains) := rows.flatMap (fun (d,i) => Native.ScalarC.tests i d)
 
 def Signature (d : Proc) (a : Adapter) (output : Logical) :=
   d.args[a.inputs.length]?.bind (logical ∘ (·.ty)) = some output ∧
-  (∀ row ∈ bounds d, a.inputs[row.2]?.map C.Scalar.Variable.ty = some (.fixed row.1.rep) ∧
-    row.1.rep = IntDomain.word.rep ∧ Native.ScalarC.Workers.ValidDomain row.1) ∧
-  a.checks = (bounds d).flatMap (fun (x,i) => Native.ScalarC.tests i x)
+  Declared a.inputs (bounds d) ∧ a.checks = tests (bounds d)
 
 instance : Decidable (Signature d a output) := by unfold Signature; infer_instance
 
@@ -42,7 +49,7 @@ structure Call (src low : Checked) (name : String) (u : C.Export) where
   named : adapter.name = u.symbol
   worker : Certificate src low name adapter.target u.unit (some u.unit.declarations)
   result : Logical
-  inputs : InputFrame worker.original.decl adapter
+  inputs : InputFrame worker.original.decl adapter.inputs adapter.inputs.length 1
   signature : Signature worker.original.decl adapter result
   form : Form worker.image.root adapter result
 
@@ -54,7 +61,7 @@ def read (src low : Checked) (name : String) (u : C.Export) (choices : List Opti
     let w ← inspect src low name a.target u.unit (some u.unit.declarations) choices
     let d := w.original.decl
     let some t := d.args[a.inputs.length]?.bind (logical ∘ (·.ty)) | throw "unsupported public result"
-    if h : a.name = u.symbol ∧ InputFrame d a ∧ Signature d a t ∧ Form w.image.root a t then
+    if h : a.name = u.symbol ∧ InputFrame d a.inputs a.inputs.length 1 ∧ Signature d a t ∧ Form w.image.root a t then
       return ⟨a,parsed,h.1,w,t,h.2.1,h.2.2.1,h.2.2.2⟩
     throw "public staging, domains or worker signature differ"
 

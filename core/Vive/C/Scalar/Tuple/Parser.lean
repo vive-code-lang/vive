@@ -108,6 +108,7 @@ def body (decl : Option ResultType) (name : String) (params : List Variable) (ts
   let outputs := ys.map Variable.name
   let (tests,ts) := if decl.isNone then checks {names := inputs} ts else ([],ts)
   let (regions,ts) := if decl.isNone then refusals (footprint outputs) ts else ([],ts)
+  let (tests,ts) := if tests.isEmpty && !regions.isEmpty then checks {names := inputs} ts else (tests,ts)
   let (call,ts) ← caller ts
   let vars := call.staged
   guard (vars.length == ys.length && (xs ++ ys ++ vars).all (·.ty == .u64))

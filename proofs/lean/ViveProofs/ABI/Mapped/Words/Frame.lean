@@ -11,7 +11,7 @@ open Vive.Core Native.MappedC.Bodies Reference Reference.Machine
 open Vive.C.Mapped
 open Vive.C.Mapped.Body (Space Cells)
 open Vive.C.Scalar (TupleAdapter TupleResult Destinations Store)
-open Vive.Compiler.Rendered.MappedWords (Form)
+open Vive.Compiler.Rendered.MappedWords (Transfers)
 open Vive.Compiler.ValueABI (entryArgs)
 open Vive.Compiler.ValueABI.Rendered (Schema)
 open ABI.Mapped.Bodies (Holds)
@@ -37,12 +37,12 @@ theorem supplied_frame {w : Context} {bits : Vive.Compiler.ValueABI.Words} {cell
   rw [val]
   exact rep
 
-theorem frame (form : Form ctx a s.arity s.width) (size : xs.length = s.arity) :
+theorem frame (arity : ctx.proc.decl.args.length = s.arity+s.width) (form : Transfers ctx s.arity s.width) (size : xs.length = s.arity) :
     (arguments s xs).size = ctx.proc.decl.args.length ∧
       Holds schema space mem (inputs ctx.proc) (Vive.C.Mapped.Words.supplied xs) (entrySlots ctx.proc (arguments s xs)) := by
-  refine supplied_frame form.2.1.1 ?_
+  refine supplied_frame arity ?_
   intro i t member
-  obtain ⟨lt,ty⟩ := form.2.2.1 _ member
+  obtain ⟨lt,ty⟩ := form.1 _ member
   change t = .word at ty
   subst t
   have input : i < xs.length := size ▸ lt
@@ -58,12 +58,12 @@ private theorem read (h : Body.field cells i = some v) : TupleAdapter.read (Body
   change cells i = _ at hit
   simp [TupleAdapter.read,Body.scalars,hit,guard,Renderer.Workers.word_cast]
 
-theorem results (form : Form ctx a n k) (held : Holds schema space mem (Native.MappedC.Bodies.results ctx.proc true) cells slots) :
+theorem results (form : Transfers ctx n k) (held : Holds schema space mem (Native.MappedC.Bodies.results ctx.proc true) cells slots) :
     Tuple.Complete n k slots ∧ ∀ i < k, TupleAdapter.read (Body.scalars cells) (n+i) = some ((Tuple.word slots (n+i)).toNat : Int) :=
-  ⟨fun i h => (Bodies.field held (form.2.2.2 i (List.mem_range.mpr h))).1,
-   fun i h => read (Bodies.field held (form.2.2.2 i (List.mem_range.mpr h))).2⟩
+  ⟨fun i h => (Bodies.field held (form.2 i (List.mem_range.mpr h))).1,
+   fun i h => read (Bodies.field held (form.2 i (List.mem_range.mpr h))).2⟩
 
-private theorem ranges (dst : Destinations) :
+theorem ranges (dst : Destinations) :
     Vive.C.Mapped.Words.passes .specified dst = Vive.C.Scalar.RangeTest.passes dst := by
   funext r
   cases r <;> rfl
@@ -77,7 +77,7 @@ theorem admission (h : Vive.Compiler.ValueABI.Rendered.Shape a name style n k []
   rw [admit h,Option.some.injEq]
   exact Tuple.range_decision _ h.ranges
 
-theorem publishes (form : Form ctx a n k) (shape : Vive.Compiler.ValueABI.Rendered.Shape a sym style n k [])
+theorem publishes (form : Transfers ctx n k) (shape : Vive.Compiler.ValueABI.Rendered.Shape a sym style n k tests)
     (held : Holds schema space mem (Native.MappedC.Bodies.results ctx.proc bit) cells slots)
     (src : logical = .ok (.returned bit slots,mem))
     (objects : Tuple.Objects a dst caller) (ok : Tuple.DestinationsOK a dst) :

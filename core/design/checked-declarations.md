@@ -2518,6 +2518,14 @@ Equivalence on admission assumes typed arguments, initialized active
 members matching the source values, and the stated C sizes and
 alignments.
 
+For two staged words, try
+`./vive coverage surface/tests/build/library/outcome.vive run`.
+The input must lie in `0..=9` and the two destinations must have valid,
+disjoint ranges. The [admission proof](../../proofs/lean/ViveProofs/ABI/Aggregates/Public/Entry.lean)
+checks the declared input bounds and both destinations. On success the
+wrapper writes the flag and value in order. A refusal leaves both
+objects unchanged.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does

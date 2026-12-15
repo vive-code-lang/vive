@@ -75,7 +75,7 @@ theorem correspondence (sync : Synchronized im policy alloc xs fuel) :
     ∃ actual, Vive.C.Mapped.Owners.words im.product xs dst caller alloc fuel = some actual ∧
       Agreement style dst caller s.arity s.width (target im xs policy mem fuel) actual := by
   let b := im.selected.body
-  obtain ⟨sz,slot⟩ := frame (schema := (unit im).schema) (mem := mem) (space := Vive.C.Mapped.Owners.vacant) b.form size
+  obtain ⟨sz,slot⟩ := frame (schema := (unit im).schema) (mem := mem) (space := Vive.C.Mapped.Owners.vacant) b.form.2.1.1 b.form.2.2 size
   have spec := bundle b.cert b.form.2.1 empty sz slot sync
   change Status (unit im).schema _ _ mem (target im xs policy mem fuel) (native im alloc xs fuel) at spec
   have ran := invoke (caller := caller) (alloc := alloc) (fuel := fuel) im ((admission (xs := xs) im.public_.shape).mpr ok)
@@ -87,6 +87,6 @@ theorem correspondence (sync : Synchronized im policy alloc xs fuel) :
   | running _ _ _ => exact .running spec
   | returned _ _ =>
     obtain ⟨_,_,logical,done⟩ := spec
-    exact .done done.paired done.closed (publishes b.form im.public_.shape done.held logical objects ok)
+    exact .done done.paired done.closed (publishes b.form.2.2 im.public_.shape done.held logical objects ok)
 
 end ViveProofs.ABI.Mapped.Owners.Words

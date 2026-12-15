@@ -48,8 +48,8 @@ def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
 /-- Check a public call into a group with automatic aggregate storage. -/
 def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result Native.Lowering))
     (external : Thunk (Result C.Export)) : Option Value := do
-  let ordinary := q.decl.args.all (·.ty == .word)
   let k := q.decl.args.countP (!·.live)
+  let ordinary := q.decl.args.all fun v => v.ty == .word || k != 1 && Native.MappedC.logical v.ty == some .word
   guard (ordinary || k == 1 && q.decl.args.all fun v => match Native.MappedC.logical v.ty with
     | some .word | some .flag | some (.product _) => true
     | _ => false)
@@ -80,12 +80,12 @@ def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result
         "Sufficient call stack and a C toolchain implementing the modeled integer and range operations, preprocessing and calling conventions"])
     return counted report (details u.unit keys ++ [("inputs",encode n),("providers",encode u.providers.length)])
   let c ← (Rendered.Aggregates.Public.read src l.graph q.decl.name n k false (.ok u) (Optimization.choices l)).toOption
-  let refs := ["source","correspondence","defined","invalid_destination","ranges"]
+  let refs := ["source","correspondence","defined","admission","rejected","unrestricted","ranges"]
   let refs := if k == 0 then refs ++ ["status_iff"] else refs
   let report := proved (refs.map ("ViveProofs.ABI.Aggregates.Public." ++ ·))
     ["The public word adapter and its complete worker group with private aggregate storage parse from the same emitted C unit",
-     "The public call and the original graph have the same terminating statuses, result words and final provider state. The source heap is preserved",
-     "Success publishes every result. Refusal preserves the caller store. Failed range checks refuse before any host call",
+     "An admitted public call and the original graph have the same terminating statuses, result words and final provider state. The source heap is preserved",
+     "Success publishes every result. Refusal preserves the caller store. The declared integer bounds and range checks decide admission before any host call",
      "Each finite C execution avoids undefined modeled reads and operations"]
     ["Word inputs of the declared arity and writable result cells where the wrapper requires them",
      "Synchronous host services initialize the promised stages for each exit and return without escaping pointers",

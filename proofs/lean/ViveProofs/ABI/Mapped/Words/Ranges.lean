@@ -31,7 +31,7 @@ private theorem all_checks (l : Helpers.Linked h) :
   · intro i j a b
     exact congrArg Bool.not (l.overlap _ _ a b)
 
-theorem ranges_if (l : Helpers.Linked h) (shape : Vive.Compiler.ValueABI.Rendered.Shape a name style n k []) :
+theorem ranges_if (l : Helpers.Linked h) (shape : Vive.Compiler.ValueABI.Rendered.Shape a name style n k tests) :
     Vive.C.Mapped.Words.admit a words_ dst h = Vive.C.Mapped.Words.admit a words_ dst := by
   have same : a.ranges.all (passes h dst) = a.ranges.all (passes .specified dst) := by
     rw [shape.ranges,required]
