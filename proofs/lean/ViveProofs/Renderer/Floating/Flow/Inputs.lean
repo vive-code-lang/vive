@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Link.Typed
 import Vive.Compiler.RenderedFloating
 import ViveProofs.Renderer.Floating.Flow.Initial
 
@@ -41,17 +42,10 @@ theorem numerical [Resources] (kind : storage ty = some carrier)
 
 theorem Inputs.transfer [Resources] (sig : Signature q w) (pin : SameParameters d q.decl)
     (entry : Inputs rs d args) : Inputs target q.decl args := by
-  refine ⟨⟨entry.arity.trans (columns pin),?_,?_,?_⟩,?_⟩
-  · intro i slot pos
-    obtain ⟨x,old,_,live⟩ := counterpart pin pos
-    exact (entry.present _ _ old).trans live
-  · intro i slot pos live bytes
-    obtain ⟨x,old,ty,mode⟩ := counterpart pin pos
-    exact entry.views _ _ old (mode.trans live) (by rwa [ty])
+  have renamed := Vive.Compiler.Correspondence.Link.transferInputs entry.toInputs (columns pin) (counterpart pin)
+  refine ⟨⟨renamed.arity,renamed.present,renamed.views,?_⟩,?_⟩
   · intro i slot pos live
-    obtain ⟨x,old,ty,mode⟩ := counterpart pin pos
-    obtain ⟨v,read,sh⟩ := entry.stored _ _ old (mode.trans live)
-    rw [ty] at sh
+    obtain ⟨v,read,sh⟩ := renamed.stored _ _ pos live
     have var := getElem?_pos w.params i ((arity sig) ▸ (List.getElem?_eq_some_iff.mp pos).1)
     exact ⟨v,read,numerical (param_type sig var pos) sh⟩
   · intro i slot n pos read

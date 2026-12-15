@@ -34,18 +34,28 @@ private theorem roleAt (eq : SameFrame a b) {i : Nat} (hit : a.args[i]? = some x
   · exact first.2.2.2.symm
   · exact first.2.2.1.symm
 
+/-- For fixed record declarations, entry inputs depend only on the
+    parameter types and occupancy in argument order. -/
+theorem transferInputs [Resources] (input : Inputs rs a args) (arity : a.args.length = b.args.length)
+    (same : ∀ {i : Nat} {v : Slot}, b.args[i]? = some v →
+      ∃ u, a.args[i]? = some u ∧ u.ty = v.ty ∧ u.live = v.live) : Inputs rs b args := by
+  refine ⟨input.arity.trans arity,?_,?_,?_⟩
+  · intro i v seen
+    obtain ⟨u,hit,_,mode⟩ := same seen
+    exact (input.present _ _ hit).trans mode
+  · intro i v seen live view
+    obtain ⟨u,hit,ty,mode⟩ := same seen
+    exact input.views _ _ hit (mode.trans live) (by rwa [ty])
+  · intro i v seen live
+    obtain ⟨u,hit,ty,mode⟩ := same seen
+    rw [←ty]
+    exact input.stored _ _ hit (mode.trans live)
+
 theorem SameFrame.inputs (eq : SameFrame a b) (init : Inputs rs b args) : Inputs rs a args := by
-  refine ⟨init.arity.trans eq.1.symm,?_,?_,?_⟩
-  · intro i x hit
-    obtain ⟨y,selected,_,live,_⟩ := roleAt eq hit
-    exact (init.present i y selected).trans live.symm
-  · intro i x hit l byte
-    obtain ⟨y,selected,ty,live,_⟩ := roleAt eq hit
-    exact init.views i y selected (live ▸ l) (ty ▸ byte)
-  · intro i x hit l
-    obtain ⟨y,selected,ty,live,_⟩ := roleAt eq hit
-    rw [ty]
-    exact init.stored i y selected (live ▸ l)
+  apply transferInputs init eq.1.symm
+  intro i x seen
+  obtain ⟨y,hit,ty,live,_⟩ := roleAt eq seen
+  exact ⟨y,hit,ty.symm,live.symm⟩
 
 theorem SameFrame.reply (eq : SameFrame a b) (leaf : a.nativeLeaf = b.nativeLeaf)
     (done : Typed.Reply rs b args ok vals) : Typed.Reply rs a args ok vals := by

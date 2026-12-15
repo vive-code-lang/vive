@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Link.Typed
 import Vive.Compiler.Optimization.Selected.Synchronized
 import Vive.Core.Reference.Interleaving.Agreement
 
@@ -9,29 +10,10 @@ namespace Vive.Compiler.Optimization.Selected
 open Core Reference
 open FrameOccupancy.Composition (Inputs)
 open Banks (scheduled)
-open Correspondence.Link (SameFrame Place places_slots)
+open Correspondence.Link (SameFrame)
 
-private theorem parameter {i : Nat} {v : Slot} (ok : SameFrame a b) (right : b.args[i]? = some v) :
-    ∃ u, a.args[i]? = some u ∧ u.ty = v.ty ∧ u.live = v.live := by
-  have r := (List.getElem?_eq_some_iff.mp right).1
-  have l : i < a.args.length := by rwa [ok.1]
-  have eq := congrArg (fun ps : List Place => (ps[i]?).map (fun x => (x.ty,x.entry))) ok.2.1
-  refine ⟨_,List.getElem?_eq_getElem l,?_⟩
-  simpa only [places_slots,Proc.slots,List.getElem?_map,List.getElem?_append_left l,List.getElem?_append_left r,
-    List.getElem?_eq_getElem l,right,Option.map,Option.some.injEq,Prod.mk.injEq] using eq
-
-theorem input_frame (ok : SameFrame a b) (h : Inputs records a args) : Inputs records b args := by
-  refine ⟨h.arity.trans ok.1,?_,?_,?_⟩
-  · intro i v right
-    obtain ⟨u,left,_,mode⟩ := parameter ok right
-    exact (h.present _ _ left).trans mode
-  · intro i v right live view
-    obtain ⟨u,left,ty,mode⟩ := parameter ok right
-    exact h.views _ _ left (mode.trans live) (by rwa [ty])
-  · intro i v right live
-    obtain ⟨u,left,ty,mode⟩ := parameter ok right
-    rw [←ty]
-    exact h.stored _ _ left (mode.trans live)
+theorem input_frame (ok : SameFrame a b) (h : Inputs records a args) : Inputs records b args :=
+  (SameFrame.symm ok).inputs h
 
 structure Switched (p q : Checked) (name : String) where
   pair : Banks.Certificate p q name

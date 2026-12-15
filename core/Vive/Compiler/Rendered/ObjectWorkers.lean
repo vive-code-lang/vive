@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Link.Typed
 import Vive.Compiler.Rendered.Objects
 import Vive.Compiler.Rendered
 import Vive.Core.Native.ObjectC.Group.Image
@@ -10,22 +11,12 @@ open Reference.FrameOccupancy.Composition (Inputs)
 def signature (q : Proc) := q.args.map (fun slot => (slot.ty,slot.live))
 
 theorem transport (eq : signature q = signature d) (arg : Inputs rs q s) : Inputs rs d s := by
-  have arity : q.args.length = d.args.length := by simpa [signature] using congrArg List.length eq
-  have same (i : Nat) (a : Slot) (h : d.args[i]? = some a) :
-      ∃ b, q.args[i]? = some b ∧ b.ty = a.ty ∧ b.live = a.live := by
+  apply Correspondence.Link.transferInputs arg
+  · simpa [signature] using congrArg List.length eq
+  · intro i a h
     have p := congrArg (fun xs => xs[i]?) eq
     cases hd : q.args[i]? <;> simp [signature,h,hd] at p
     exact ⟨_,rfl,p⟩
-  refine ⟨arg.arity.trans arity,?_,?_,?_⟩
-  · intro i a h
-    obtain ⟨b,h,_,e⟩ := same i a h
-    rw [←e]; exact arg.present _ _ h
-  · intro i a h live view
-    obtain ⟨b,h,t,e⟩ := same i a h
-    exact arg.views _ _ h (e.trans live) (by rwa [t])
-  · intro i a h live
-    obtain ⟨b,h,t,e⟩ := same i a h
-    rw [←t]; exact arg.stored _ _ h (e.trans live)
 
 abbrev Link (source target : Checked) (root symbol : String) (u : C.TranslationUnit) :=
   Chain source target root symbol u (fun p _ => Native.ObjectC.Group.Image p root symbol u)
