@@ -7,7 +7,7 @@ fragment Read(dst, owner=Book, width=Book.len, first=Book.cost[0])
   bytes.len length "ok"
   guard length == bytes.len
   guard sizeof<u8[width]>() == owner.len, first == owner.cost[0]
-  dst = owner.len +% owner.cost[0]
+  dst = (owner.len).bits +% (owner.cost)[0]
 family Probe name
   fn {name}():word
     static expand i in [1]

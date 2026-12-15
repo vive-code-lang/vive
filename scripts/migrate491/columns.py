@@ -1078,7 +1078,7 @@ def rewrite(src, sites, selected):
     _selectors(src, reads, indexes, selected.places, extra)
 
 
-_OPEN_INDEX = re.compile(r"\s*\[")
+_OPEN_INDEX = re.compile(r"(?:\s*\))*\s*\[")
 
 
 def call_target(src, row, start, stop):
@@ -1105,6 +1105,8 @@ def unobserved(src, row, bindings):
         if pos < stop or i and row[i - 1].text == "." or i >= 2 and row[i - 2].text == row[i - 1].text == ":":
             continue
         match = _REFERENCE.match(src.text, pos)
+        if match and match[3] == "bits" and not _OPEN_INDEX.match(src.text, match.end()):
+            match = _count_reference(src.text, pos)
         term = match or NAME.match(src.text, pos)
         if not term:
             continue
