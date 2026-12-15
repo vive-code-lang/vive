@@ -103,19 +103,8 @@ abbrev Export.cold {rel : Relation} (e : Export p l root sym action rel) := {e.r
 def Export.base {rel : Relation} (e : Export p l root sym action rel) : ObjectExports.Artifact p l root sym (.ok e.cold) :=
   ⟨e.cold,rfl,e.workers.baseline,e.wrapper⟩
 
-structure Issued (r : Request) (input : Checked) (name : String) where
-  source : Checked
-  selected : Objects.specialize r input name = .ok source
-  callable : Native.Callable
-  prepared : r.prepare source name = .ok callable
-  artifact : Export source callable.lowering name r.symbol (r.emit input name)
+abbrev Issued r input name := Objects.IssuedCallable Export r input name
 
-def verify (req : Request) (input : Checked) (name : String) : Result (Issued req input name) :=
-  match sel : Objects.specialize req input name with
-  | .error why => .error why
-  | .ok g =>
-    match prep : req.prepare g name with
-    | .error why => .error why
-    | .ok v => do return ⟨g,sel,v,prep,← readArtifact g v.lowering name req.symbol (req.emit input name)⟩
+def verify := Objects.verifyCallable readArtifact
 
 end Vive.Compiler.Rendered.ObjectProfiles

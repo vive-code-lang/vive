@@ -40,6 +40,24 @@ def verify (r : Request) (input : Checked) (name : String) : Certification.Resul
   | .error why => .error ⟨name,none,why⟩
   | .ok graph => do return ⟨graph,sel,← readArtifact r graph name (r.emit input name)⟩
 
+/-- The reader certifies this callable against the request's actual export. -/
+structure IssuedCallable (Evidence : Checked → Native.Lowering → String → String → Result C.Export → Type)
+    (req : Request) (input : Checked) (name : String) where
+  source : Checked
+  selected : specialize req input name = .ok source
+  callable : Native.Callable
+  prepared : req.prepare source name = .ok callable
+  artifact : Evidence source callable.lowering name req.symbol (req.emit input name)
+
+@[inline] def verifyCallable (read : ∀ p l name symbol action, Result (Evidence p l name symbol action))
+    (req : Request) (input : Checked) (name : String) : Result (IssuedCallable Evidence req input name) :=
+  match sel : specialize req input name with
+  | .error why => .error why
+  | .ok g =>
+    match prep : req.prepare g name with
+    | .error why => .error why
+    | .ok v => do return ⟨g,sel,v,prep,← read g v.lowering name req.symbol (req.emit input name)⟩
+
 variable {f : Optimizer.Workers.Frame}
 
 /-- The local statement theorem at the labeled block of the complete

@@ -41,19 +41,8 @@ def readArtifact (p : Checked) (l : Native.Lowering) (root symbol : String) (act
     let worker ← ObjectInputs.inspect p l root out.unit
     return ⟨out,rfl,worker,← readEntry worker symbol⟩
 
-structure Issued (req : Request) (p : Checked) (root : String) where
-  source : Checked
-  selected : Objects.specialize req p root = .ok source
-  callable : Native.Callable
-  prepared : req.prepare source root = .ok callable
-  artifact : Artifact source callable.lowering root req.symbol (req.emit p root)
+abbrev Issued req p root := Objects.IssuedCallable Artifact req p root
 
-def verify (req : Request) (input : Checked) (name : String) : Result (Issued req input name) :=
-  match sel : Objects.specialize req input name with
-  | .error why => .error why
-  | .ok g =>
-    match prepare : req.prepare g name with
-    | .error why => .error why
-    | .ok v => do return ⟨g,sel,v,prepare,← readArtifact g v.lowering name req.symbol (req.emit input name)⟩
+def verify := Objects.verifyCallable readArtifact
 
 end Vive.Compiler.Rendered.ObjectArguments
