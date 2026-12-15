@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Cursor.Open
+import ViveProofs.Libraries.BTree.Cursor.Peek
 import ViveProofs.Libraries.BTree.Records
 
 namespace ViveProofs.Libraries.BTree
@@ -10,47 +10,64 @@ namespace Cursor
 
 open Traversal
 
-def args (v : Arena) (r : UInt64) (k : Nat) (s : Tape) (pair : Option Value) :=
-  #[ref v.object,some (image v r k s),pair]
+namespace Advance
 
-def state (v : Arena) (r : UInt64) (k : Nat) (s : Tape) := (Bank.empty.set 0 (ref v.object)).set 1 (some (image v r k s))
-abbrev output (v : Arena) (r : UInt64) (k : Nat) := binding v.toStore (visit v r k)
+def code (step : String) : List Instr :=
+  [.step (.unpack 2 [4, 5, 6]) 1 1,
+   .step (.borrow 3 1 ⟨true,[0]⟩) 2 2,
+   .step (.call step [] [3, 4, 0, 5] []) 5 5,
+   .step (.pack 2 [4, 5, 6]) 4 4,
+   .ret true,
+   .step (.endLoans [3]) 3 3]
 
-theorem readCurrent (reader : Body q Handle.code 2) (v : Arena) (r : UInt64) (bound : k ≤ v.n) :
-    ∃ fuel, Returns p pol fuel (Machine.frame q #[ref v.object,reg (handleAt v r k),none])
-      m (visit v r k).isSome #[ref v.object,reg (handleAt v r k),output v r k] m := by
-  cases hit : visit v r k with
-  | none =>
-    simpa [handleAt,output,hit,binding,reg,word] using Handle.empty (p:=p) (pol:=pol) (m:=m) v reader
-  | some i =>
-    simpa [Handle.args,handleAt,output,hit,binding,ref] using Handle.worker (p:=p) (pol:=pol) (m:=m) reader (live bound hit).1
+abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 4 (Side.Layout p)
+def inspect (p : Checked) (q : CheckedProc) := delegate p q 2 code 4 (Side.inspect p)
+def args (v : Arena) (r : UInt64) (k : Nat) (s : Tape) :=
+  #[word r,ref v.object,some (image v r k s)]
+
+/-- The step takes the same direction as the path in the cursor. -/
+theorem worker (g : Layout p q) (ready : Prepared v r s k) :
+    ∃ fuel t, Returns p pol fuel (Machine.frame q (args v r k s)) m true
+      (args v r (after v r k) t) m ∧ Prepared v r t (after v r k) ∧ s.path.Same t.path := by
+  let j := after v r k
+  let h := handleAt v r k
+  obtain ⟨_,t,step,ok,same⟩ := Side.worker (pol:=pol) (m:=m) g.inner v s r j h ready.ready
+  have ran : ∃ n, Returns p pol n (Machine.frame q (args v r k s)) m true (args v r j t) m := by
+    apply Produces.returns
+    let input := ((Bank.empty.put 0 r).set 1 (ref v.object)).set 2 (some (image v r k s))
+    refine Produces.start g.body (n:=7) (s:=input) ?_ rfl
+    refine Records.unpack (g.body.site 0) [s.value,.word h.toUInt64,.word r] rfl ?_
+    refine At.borrow (g.body.site 1) v.table rfl ?_
+    refine At.call g.target (g.body.site 2) (fun b => (b.set 4 (some t.value)).set 5 (reg (handleAt v r j)))
+      step rfl (restore_pair rfl) ?_
+    refine At.clear (g.body.site 5) 3 rfl ?_
+    refine Records.pack (g.body.site 3) [t.value,.word (handleAt v r j).toUInt64,.word r] rfl ?_
+    exact At.finish (g.body.site 4) (args v r j t) rfl ⟨rfl,rfl,rfl⟩
+  obtain ⟨fuel,proof⟩ := ran
+  exact ⟨fuel,t,proof,ok,same⟩
+
+end Advance
 
 namespace Next
 
-def code (get step : String) : List Instr :=
-  [.step (.unpack 1 [6, 7, 8]) 1 1,
-   .step (.set 3 (.reg 7)) 2 2,
-   .step (.call get [] [0, 3, 2] []) 3 8,
-   .step (.borrow 4 0 ⟨true,[0]⟩) 4 4,
-   .step (.set 5 (.reg 8)) 5 5,
-   .step (.call step [] [4, 6, 5, 7] []) 10 10,
-   .step (.pack 1 [6, 7, 8]) 7 7,
+def code (peek advance : String) : List Instr :=
+  [.step (.call peek [] [0, 1, 2] []) 1 4,
+   .step (.scalar 3 (.project 1 ⟨false,[2]⟩)) 2 2,
+   .step (.call advance [] [3, 0, 1] []) 3 4,
    .ret true,
-   .step (.pack 1 [6, 7, 8]) 9 9,
-   .ret false,
-   .step (.endLoans [4]) 6 6]
+   .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   get : Target p
-  take : Target p
-  body : Body q (code get.name take.name) 6
-  reader : Body get.proc Handle.code 2
-  advance : Side.Layout p take.proc
+  step : Target p
+  body : Body q (code get.name step.name) 1
+  peek : Peek.Layout p get.proc
+  advance : Advance.Layout p step.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let a ← target p q 2
-  let b ← target p q 5
-  return ⟨a,b,(← body? q (code a.name b.name) 6).down,(← body? a.proc Handle.code 2).down,← Side.inspect p b.proc⟩
+  let a ← target p q 0
+  let b ← target p q 2
+  return ⟨a,b,(← body? q (code a.name b.name) 1).down,← Peek.inspect p a.proc,← Advance.inspect p b.proc⟩
 
 def Result (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (v : Arena) (r : UInt64) (k : Nat) (t : Tape) :=
   ∃ fuel out, Returns p pol fuel (Machine.frame q (args v r k t none)) m (visit v r k).isSome
@@ -61,54 +78,27 @@ variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m : Memory}
   (g : Layout p q) (v : Arena) (r : UInt64) (k : Nat) (s : Tape)
 include g
 
-private theorem empty (bound : k ≤ v.n) (end_ : visit v r k = none) :
-    ∃ cost, Returns p pol cost (Machine.frame q (args v r k s none)) m false (args v r k s none) m := by
-  obtain ⟨_,got⟩ := readCurrent (pol:=pol) (m:=m) (p:=p) g.reader v r bound
-  simp only [output,end_,Option.isSome_none,binding,Option.map_none] at got
-  apply Produces.returns
-  refine Produces.start g.body (n:=9) (s:=state v r k s) ?_ rfl
-  let fields := [s.value,Value.word (handleAt v r k).toUInt64,Value.word r]
-  refine Records.unpack (g.body.site 0) fields rfl ?_
-  refine At.set (g.body.site 1) (handleAt v r k).toUInt64 rfl ?_
-  refine At.call g.get (g.body.site 2) (·.set 2 none) got rfl (restore_set rfl) ?_
-  refine Records.pack (g.body.site 8) fields rfl ?_
-  exact At.finish (g.body.site 9) (args v r k s none) rfl ⟨rfl,rfl,rfl⟩
-
-private theorem present (ready : Prepared v r s k) (hit : visit v r k = some i) :
-    ∃ cost t, Returns p pol cost (Machine.frame q (args v r k s none)) m true
-      (args v r (after v r k) t (ref (v.pair i))) m ∧ Prepared v r t (after v r k) ∧ s.path.Same t.path := by
-  let val := ref (v.pair i)
-  let h := handleAt v r k
-  let j := after v r k
-  obtain ⟨_,got⟩ := readCurrent (pol:=pol) (m:=m) (p:=p) g.reader v r ready.bound
-  simp only [output,hit,Option.isSome_some,binding,Option.map_some] at got
-  obtain ⟨_,t,step,ok,same⟩ := Side.worker (pol:=pol) (m:=m) g.advance v s r j h ready.ready
-  have ran : ∃ fuel, Returns p pol fuel (Machine.frame q (args v r k s none)) m true (args v r j t val) m := by
-    apply Produces.returns
-    refine Produces.start g.body (n:=9) (s:=state v r k s) ?_ rfl
-    refine Records.unpack (g.body.site 0) [s.value,.word h.toUInt64,.word r] rfl ?_
-    refine At.set (g.body.site 1) h.toUInt64 rfl ?_
-    refine At.call g.get (g.body.site 2) (·.set 2 val) got rfl (restore_set rfl) ?_
-    refine At.borrow (g.body.site 3) v.table rfl ?_
-    refine At.set (g.body.site 4) r rfl ?_
-    refine At.call g.take (g.body.site 5) (fun b => (b.set 6 (some t.value)).set 7 (reg (handleAt v r j))) step rfl
-      (restore_pair rfl) ?_
-    refine At.clear (g.body.site 10) 4 rfl ?_
-    refine Records.pack (g.body.site 6) [t.value,.word (handleAt v r j).toUInt64,.word r] rfl ?_
-    exact At.finish (g.body.site 7) (args v r j t val) rfl ⟨rfl,rfl,rfl⟩
-  obtain ⟨cost,proof⟩ := ran
-  exact ⟨cost,t,proof,ok,same⟩
-
 theorem worker (ready : Prepared v r s k) : Result p pol q m v r k s := by
-  unfold Result output
-  cases sel : visit v r k with
-  | none =>
-    rw [show after v r k = k by simp [after,sel]]
-    obtain ⟨fuel,ran⟩ := empty (pol:=pol) (m:=m) g v r k s ready.bound sel
-    exact ⟨fuel,s,ran,ready,.refl _,fun _ => rfl⟩
-  | some i =>
-    obtain ⟨fuel,out,ran,ok,same⟩ := present (pol:=pol) (m:=m) g v r k s ready sel
-    exact ⟨fuel,out,ran,ok,same,by simp⟩
+  let j := after v r k
+  let val := output v r k
+  obtain ⟨_,got⟩ := Peek.worker (m:=m) (pol:=pol) g.peek v r s ready.bound
+  let P : Post := fun ok vals mem => ∃ t, ok=(visit v r k).isSome ∧ vals=args v r j t val ∧ mem=m ∧
+    Prepared v r t j ∧ s.path.Same t.path ∧ (visit v r k = none → t = s)
+  have run : Produces p pol (Machine.frame q (args v r k s none)) m P := by
+    refine Produces.start g.body (n:=4) (s:=state v r k s) ?_ rfl
+    refine At.call g.get (g.body.site 0) (·.set 2 val) got rfl (restore_set rfl) ?_
+    cases hit : visit v r k with
+    | none =>
+      have stay : j=k := by simp [j,after,hit]
+      refine At.finish (g.body.site 4) (args v r k s val) rfl ?_
+      exact ⟨s,by simp [hit],by rw [stay],rfl,by rw [stay];exact ready,.refl _,fun _ => rfl⟩
+    | some i =>
+      obtain ⟨_,t,step,ok,same⟩ := Advance.worker (pol:=pol) (m:=m) g.advance ready
+      refine At.write (g.body.site 1) 3 r rfl ?_
+      refine At.call g.step (g.body.site 2) (·.set 1 (some (image v r j t))) step rfl (restore_set rfl) ?_
+      exact At.finish (g.body.site 3) (args v r j t val) rfl ⟨t,by simp [hit],rfl,rfl,ok,same,by simp [hit]⟩
+  obtain ⟨fuel,_,_,_,ran,t,rfl,rfl,rfl,ok,same,spent⟩ := run
+  exact ⟨fuel,t,ran,ok,same,spent⟩
 
 end Next
 

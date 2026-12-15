@@ -46,7 +46,7 @@ def code (merge probe edge skip take : String) : List Instr :=
    .step (.set 6 (.lit 7)) 27 27,
    .jump 35,
    .step (.cmp .eq (.reg 6) (.lit 11)) 29 31,
-   .step (.call skip [] [0, 4, 7] []) 30 37,
+   .step (.call skip [] [0, 4, 7] []) 30 30,
    .step (.set 6 (.lit 10)) 31 31,
    .step (.cmp .eq (.reg 6) (.lit 12)) 32 33,
    .step (.cmp .lt (.lit 1) (.reg 7)) 33 37,

@@ -32,7 +32,7 @@ places iter:BTreeSetIter<K>@set range:BTreeSetRange<K>@set
 places query:K side:SetAlgebraSide<K>@set
 places scan:SetRetain<K> visit:SetRetainVisit<K>
 places a b other:&BTreeSet<K> set:BTreeSet<K>
-signature Reader set:&BTreeSet<K>
+signature Reader &set
 places key:&K@set
 
 namespace btree
@@ -315,12 +315,13 @@ namespace set
     peek(b, edit right)?
     return 2
 
-  fn take<K> ..Reader edit side remaining -> key
-    key = read_key(&set.map, edit side.inner)?
+  fn skip<K> ..Reader edit side remaining
+    btree_read_advance(0, &set.map, edit side.inner)?
     remaining -%= 1
 
-  fn skip<K> ..Reader edit side remaining
-    take(..)?
+  fn take<K> ..Reader edit side remaining -> key
+    using on fail key = peek(..)?
+    skip(..)?
 
   fn merge_next<K> ..Heads, mode edit n m -> item:&K@a|b
     while true

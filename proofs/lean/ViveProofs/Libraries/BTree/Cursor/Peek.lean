@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Cursor.Next
+import ViveProofs.Libraries.BTree.Cursor.Open
 import ViveProofs.Libraries.BTree.Delegate
 
 namespace ViveProofs.Libraries.BTree
@@ -9,6 +9,21 @@ open Vive.Core Reference Library IndexedSort
 namespace Cursor
 
 open Traversal
+
+def args (v : Arena) (r : UInt64) (k : Nat) (s : Tape) (pair : Option Value) :=
+  #[ref v.object,some (image v r k s),pair]
+
+def state (v : Arena) (r : UInt64) (k : Nat) (s : Tape) := (Bank.empty.set 0 (ref v.object)).set 1 (some (image v r k s))
+abbrev output (v : Arena) (r : UInt64) (k : Nat) := binding v.toStore (visit v r k)
+
+theorem readCurrent (reader : Body q Handle.code 2) (v : Arena) (r : UInt64) (bound : k ≤ v.n) :
+    ∃ fuel, Returns p pol fuel (Machine.frame q #[ref v.object,reg (handleAt v r k),none])
+      m (visit v r k).isSome #[ref v.object,reg (handleAt v r k),output v r k] m := by
+  cases hit : visit v r k with
+  | none =>
+    simpa [handleAt,output,hit,binding,reg,word] using Handle.empty (p:=p) (pol:=pol) (m:=m) v reader
+  | some i =>
+    simpa [Handle.args,handleAt,output,hit,binding,ref] using Handle.worker (p:=p) (pol:=pol) (m:=m) reader (live bound hit).1
 
 namespace Peek
 

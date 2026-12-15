@@ -845,9 +845,14 @@ namespace btree_read
       direction := reverse
       pack cursor .. direction
 
-  pub fn next<K,V> ..Reader edit cursor(..) -> pair
-    pair = tree_handle(tree, handle)?
+  # Advance a live side in its open direction. Set algebra opens forward
+  # and can skip a resident it already compared without another peek.
+  fn advance<K,V> open in btree_set.vive reverse ..Reader edit cursor(side handle)
     tree_side_next(&tree.nodes, ..)?
+
+  pub fn next<K,V> ..Reader edit cursor -> pair
+    pair = peek(..)?
+    advance(cursor.reverse, ..)?
 
 # The consumed tree's free-slot links become two disjoint traversal stacks.
 # Each side walks the original nodes; only slots.take changes occupancy.
