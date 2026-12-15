@@ -36,6 +36,8 @@ fn main():word
   guard home0()? == 263 && home1()? == 12
   guard client0()? == 5 && client1()? == 256 && client2()? == 5
   extra := 9
+  expand ClientSample extra 1
+  guard extra == 256
   invoke reset(extra)?
   expand SumCallbacks extra false
   expand SumCallbacks extra true

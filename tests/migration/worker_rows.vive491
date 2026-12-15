@@ -16,6 +16,10 @@ family Samples(pre, groups=[PairFirst, PairSecond])
     static for task n read_value in group
       fn {pre}{i}():word => task(1)? + n
 instantiate Samples(home)
+private fn client1():word => 7
+fragment ClientSample dst position
+  static n := position
+  dst = client{n}()?
 fragment SumCallbacks dst enabled
   static if enabled
     static for callbacks in [PairFirst, PairSecond]

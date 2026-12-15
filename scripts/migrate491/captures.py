@@ -1716,7 +1716,10 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                     binding = provider, selector["selector"], formal
                     if scope and name in scope.declared:
                         scope.share_local(name)
-                elif scope and (linked or moved or any(formal in args for _, _, args, _ in scope.instances)):
+                elif scope and (linked or moved or any(formal in args for _, _, args, _ in scope.instances)
+                                or composed and any(k == formal for _, (_, cells) in rows for k, _ in cells)):
+                    # A static assignment in this fragment can supply the
+                    # suffix of a worker declared by the importing caller.
                     binding = scope, formal
                 else:
                     continue
