@@ -6,48 +6,25 @@ namespace Vive.Core.Typing
 
 @[specialize] private def test (p : Fin n → Bool) : (k : Nat) → k ≤ n → Bool
   | 0,_ => true
-  | k+1,h => p ⟨k,h⟩ && test p k (Nat.le_trans (Nat.le_succ _) h)
-
-private theorem test_ok (p : Fin n → Bool) (h : k ≤ n) :
-    test p k h ↔ ∀ i : Fin n, i.val < k → p i := by
-  induction k with
-  | zero => simp [test]
-  | succ k ih =>
-    rw [test,Bool.and_eq_true,ih]
-    constructor
-    · rintro ⟨last,earlier⟩ i inside
-      rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp inside) with before | eq
-      · exact earlier i before
-      · have : (⟨k,h⟩ : Fin n) = i := Fin.ext eq.symm
-        rwa [this] at last
-    · intro all
-      exact ⟨all _ (Nat.lt_succ_self k),fun i hi => all i (Nat.lt_succ_of_lt hi)⟩
+  | k+1,h => p ⟨k,h⟩ && test p k (by omega)
 
 private theorem test_all (p : Fin n → Bool) : test p n (Nat.le_refl _) ↔ ∀ i, p i := by
-  rw [test_ok]
-  exact ⟨fun h i => h i i.isLt,fun h i _ => h i⟩
-
-private theorem zip_iff (a : Array α) (p : α × Nat → Prop) :
-    (∀ i : Fin a.size, p (a[i.val], i.val)) ↔ ∀ pair ∈ a.toList.zipIdx, p pair := by
-  constructor
-  · rintro h ⟨v,i⟩ mem
-    rw [List.mk_mem_zipIdx_iff_getElem?,Array.getElem?_toList] at mem
-    obtain ⟨valid,atI⟩ := Array.getElem?_eq_some_iff.mp mem
-    exact atI ▸ h ⟨i,valid⟩
-  · intro h i
-    apply h
-    simp [List.mk_mem_zipIdx_iff_getElem?]
+  have eq (k : Nat) (h : k ≤ n) : test p k h = k.all fun i hi => p ⟨i,by omega⟩ := by
+    induction k with
+    | zero => rfl
+    | succ k ih => rw [test, Nat.all, ih, Bool.and_comm]
+  rw [eq, Nat.all_eq_finRange_all, List.all_eq_true]
+  simp [List.finRange,List.mem_ofFn]
 
 @[inline] def decideIndexed (a : Array α) (p : α × Nat → Prop) [DecidablePred p] :
     Decidable (∀ item ∈ a.toList.zipIdx, p item) :=
-  decidable_of_iff (test (fun i : Fin a.size => decide (p (a[i.val], i.val))) a.size (Nat.le_refl _) = true)
-    (by simpa only [test_all,decide_eq_true_eq] using zip_iff a p)
+  decidable_of_iff (test (fun i : Fin a.size => decide (p (a[i.val],i.val))) a.size (Nat.le_refl _)) (by
+    simp [test_all,Fin.forall_iff,Prod.forall,List.mk_mem_zipIdx_iff_getElem?,Array.getElem?_eq_some_iff]
+    exact ⟨fun h x i hi eq => eq ▸ h i hi,fun h i hi => h _ i hi rfl⟩)
 
 @[inline] def decideRange (n : Nat) (p : Nat → Prop) [DecidablePred p] :
     Decidable (∀ i ∈ List.range n, p i) :=
-  decidable_of_iff (test (fun i : Fin n => decide (p i.val)) n (Nat.le_refl _) = true) (by
-    rw [test_all]
-    simp only [decide_eq_true_eq,List.mem_range]
-    exact ⟨fun h i bound => h ⟨i,bound⟩,fun h i => h i.val i.isLt⟩)
+  decidable_of_iff (test (fun i : Fin n => decide (p i.val)) n (Nat.le_refl _))
+    (by simp [test_all,Fin.forall_iff])
 
 end Vive.Core.Typing

@@ -80,7 +80,7 @@ def Recorded (g : Env) (q : CheckedProc) (pc : Nat) (s : Point) : Prop :=
     (i ∈ q.unwindAt pc ↔ (g.ty i).owns ∧ (occupied held ∨ (held matches .partitioned _ true)))
 
 /-- Check fixed parent indices without allocating singleton or pair lists. -/
-private def decideParents (n : Nat) (held : SlotState) :
+@[inline] private def decideParents (n : Nat) (held : SlotState) :
     Decidable (∀ parent ∈ held.parents, parent < n) := by
   cases held
   case' loan roots => cases roots
@@ -91,7 +91,7 @@ private def decideParents (n : Nat) (held : SlotState) :
 
 instance : Decidable (Recorded g q pc s) := by
   letI := decideParents s.frame.size
-  unfold Recorded CheckedProc.occupiedAt
+  unfold Recorded CheckedProc.occupiedAt Env.ty Env.slot
   generalize q.unwindAt pc = unwind
   generalize q.occupancy[pc]? = mask
   cases unwind
