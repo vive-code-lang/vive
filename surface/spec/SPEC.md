@@ -9619,7 +9619,7 @@ preserves that entry's status, rows and protocol receipts. Both direct
 builds and generated scalar callers report profile `frame`.
 [Build a service](../BUILDING.md#build-a-service-with-no-inputs)
 
-`--opt s` selects `-Os` and removes unused sections at link time. Linux uses separate function and data sections with `--gc-sections`. macOS uses `-dead_strip`. The other optimization levels are `0` and `2` (default). All strategies MUST preserve the observation protocol and program outcomes. Unsupported flags must fail without silently switching strategies. The driver compiles and links to a temporary file beside the destination, sets executable permissions and renames it into place. A compiler or linker failure preserves any existing target's bytes and permissions. [Native build driver](../../core/Vive/Surface/Driver/Native.lean) · [Size and publication cases](../tests/build/size/README.md)
+`--opt 2` (default) selects `-O2` and `--opt s` selects `-Os`. Both remove unused sections at link time. Linux uses separate function and data sections with `--gc-sections`. macOS uses `-dead_strip`. `--opt 0` selects `-O0`. All strategies MUST preserve the observation protocol and program outcomes. Unsupported flags must fail without silently switching strategies. The driver compiles and links to a temporary file beside the destination, sets executable permissions and renames it into place. A compiler or linker failure preserves any existing target's bytes and permissions. [Native build driver](../../core/Vive/Surface/Driver/Native.lean) · [Size and publication cases](../tests/build/size/README.md)
 
 #### Package callable entries for Linux
 

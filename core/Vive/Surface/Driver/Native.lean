@@ -34,7 +34,7 @@ def buildCore (graph : Core.Checked) (r : Json) (root : String) : IO Json := do
   let options := debug.elim options options.withDebug
   let unit ← IO.ofExcept <| Compiler.executable graph true (options := options) (root := root)
   let runtime := (← IO.appDir) / "../../../runtime"
-  let flags : Array String := if opt != "s" then #[] else if Platform.isOSX then #["-Wl,-dead_strip"]
+  let flags : Array String := if opt == "0" then #[] else if Platform.isOSX then #["-Wl,-dead_strip"]
     else #["-ffunction-sections","-fdata-sections","-Wl,--gc-sections"]
   let cc := (← IO.getEnv "CC").getD "cc"
   let parent := (← IO.currentDir) / target.parent.getD "."
@@ -50,7 +50,7 @@ def buildCore (graph : Core.Checked) (r : Json) (root : String) : IO Json := do
     let math := if Platform.isOSX then "-lm" else "-Wl,--push-state,--as-needed,-lm,--pop-state"
     IO.FS.writeFile c unit.render
     discard <| command cc (#["-std=c11","-O" ++ opt] ++ flags ++ #["-DVIVE_OBSERVE=1","-pthread","-I",runtime.toString,
-      c.toString,(runtime / "runtime.c").toString,math,"-o",binary.toString])
+      "-include",(runtime / "runtime.c").toString,c.toString,math,"-o",binary.toString])
     IO.Prim.setAccessRights binary 0o755
     let size := (← binary.metadata).byteSize
     IO.FS.rename binary target

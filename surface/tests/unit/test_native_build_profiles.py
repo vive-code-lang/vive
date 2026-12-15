@@ -50,7 +50,7 @@ class BuildProfiles(unittest.TestCase):
                 args = self.exercise(level)
                 self.assertIn('-O' + level, args)
                 self.assertTrue(any(a.endswith('/runtime/runtime.c') for a in args))
-                if level != 's':
+                if level == '0':
                     self.assertFalse(size_flags.intersection(args))
                 else:
                     wanted = {'-Wl,-dead_strip'} if sys.platform == 'darwin' else size_flags - {'-Wl,-dead_strip'}
