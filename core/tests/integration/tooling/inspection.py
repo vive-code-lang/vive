@@ -734,6 +734,8 @@ def owned_collections():
                            ("ordinal_hash", "byte_key_digest"),
                            ("make_key", "packed_from"), ("zero_key", "packed_zeroed"),
                            ("key_size", "packed_len"), ("key_byte", "packed_get"),
+                           ("borrow_exact", "map_get_key_value_by"),
+                           ("take_exact", "map_remove_entry_by"),
                            ("resident_view", "map_get_key_value_bytes"),
                            ("read_view", "map_get_bytes"),
                            ("copy_view", "map_copy_bytes"),

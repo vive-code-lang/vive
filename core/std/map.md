@@ -171,6 +171,13 @@ Only the map must outlive the returned price. To take both fields of an
 entry, use `code amount := table.remove_entry_by(edit products, region, query)?`.
 If either policy method refuses, the entry stays in the map.
 
+For a packed key, use `get_key_value_bytes` or `remove_entry_bytes` to
+supply the standard policy automatically. To check an explicit policy,
+run `./vive coverage core/tests/integration/tooling/hash.vive borrow_exact`
+or select `take_exact`. The [reader](../Vive/Core/Reference/Library/PackedKey/Policy/Explicit.lean)
+checks the selected digest and comparison on both paths. Its policy
+record has no fields. This claim excludes the region policy above.
+
 ## Insert or update at the same key
 
 `entry(move map candidate)` takes both inputs and returns a

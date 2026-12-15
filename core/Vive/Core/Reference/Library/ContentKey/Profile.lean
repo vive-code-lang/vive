@@ -24,7 +24,7 @@ private def narrow :=
 
 /-- A cached rehash can run without inspecting its keys. Use the
     source key bound to distinguish products from tagged alternatives. -/
-private def fieldTypes? (p : Checked) (key : String) (args : List Ty) : Option (List Ty) := do
+def fieldTypes? (p : Checked) (key : String) (args : List Ty) : Option (List Ty) := do
   let _ ← Requirements.Property.parameters p.records .key (.named key args)
   let r ← p.findRecord? key
   return (r.fieldsAt args).map (·.ty)

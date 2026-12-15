@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.PackedKey.Text.Read
 import Vive.Core.Reference.Library.PackedKey.TextView.Read
-import Vive.Core.Reference.Library.PackedKey.Erase.Read
+import Vive.Core.Reference.Library.PackedKey.Policy.Explicit
+import Vive.Core.Reference.Library.ContentKey.Profile
 import Vive.Core.Reference.Library.Adapter.Contract
 
 namespace Vive.Core.Reference.Library.PackedKey.Map
@@ -13,19 +14,23 @@ private def profile :=
   "ceil(byte count / 8) words each. Matching compares the zero-padded query words and byte counts"
 private def work := "query words + skipped buckets + (1 + query words) × earlier equal digests"
 
-private def borrow (kind : Borrow.Kind) (hit : String) (v := Ty.word) : Contract :=
-  let text : Meaning := ⟨"Vive.Core.Reference.Library.PackedKey.Borrow.spec",
+private def borrowed (hit : String) : Meaning :=
+  ⟨"Vive.Core.Reference.Library.PackedKey.Borrow.spec",
     profile,hit,"Refuses an absent key","Preserves the map, byte view and memory",work⟩
-  Snapshot.method text (if kind==.copy then Snapshot.domain v else none)
+
+private def borrow (kind : Borrow.Kind) (hit : String) (v := Ty.word) : Contract :=
+  Snapshot.method (borrowed hit) (if kind==.copy then Snapshot.domain v else none)
     (fun p => (Borrow.paths kind p).family) (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
 
-private def erase (pair : Bool) (v : Ty) : Contract :=
-  let text : Meaning := ⟨"Vive.Core.Reference.Library.PackedKey.Erase.spec",profile,
+private def erased (pair : Bool) : Meaning :=
+  ⟨"Vive.Core.Reference.Library.PackedKey.Erase.spec",profile,
     (if pair then "Transfers the resident key and value" else "Transfers the resident value and releases its key"),
     "Refuses an absent key without changing the map or memory",
     ("Preserves the query, capacity and every other binding" ++ if pair then ", and memory" else ""),
     "max("++work++", table width)"⟩
-  Snapshot.method text (Snapshot.domain v) (fun p => (Erase.paths pair p).family)
+
+private def erase (pair : Bool) (v : Ty) : Contract :=
+  Snapshot.method (erased pair) (Snapshot.domain v) (fun p => (Erase.paths pair p).family)
     (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
 
 private def put : Contract :=
@@ -52,7 +57,20 @@ private def putText : Contract :=
     "Preserves the byte view and every other binding, with exact allocation and release effects"
     "byte length + complete query packets + maximum write probe or rehash work" Text.spec Text.certify?
 
+private def byPolicy (graph : Option Checked) (take : Bool) (types : List Ty) : Option Contract := do
+  let some p := graph | none
+  let [.named policy ps,.named key ks,_] := types | none
+  let some [] := ContentKey.fieldTypes? p policy ps | none
+  let some [.owner,.word] := ContentKey.fieldTypes? p key ks | none
+  let base := if take then erased true else borrowed "Lends the resident key and value"
+  let text := {base with
+    model:="Vive.Core.Reference.Library.PackedKey.Policy.spec",
+    input:=base.input++". The borrowed policy is a record without fields"}
+  return ⟨text,Probe.Input,Policy.spec take,Policy.certify? take⟩
+
 def get (graph : Option Checked) : Registry
+  | "map_get_key_value_by",ts => byPolicy graph false ts
+  | "map_remove_entry_by",ts => byPolicy graph true ts
   | "put_text",[_] => some putText
   | "get_text",[_] => some getText
   | "map_put_bytes",[_] => some put

@@ -136,6 +136,21 @@ pub fn absent set:&WordSet key:&word -> yes
 
 pub fn held map:&OwnedValues key:&word -> value:&owner@map => table.get(map,key)?
 
+opaque record Exact
+
+fn digest_exact p:&Exact query -> hash:word => packed_bytes_hash(query)?
+fn match_exact p:&Exact query, held:&PackedBytes -> same:word => packed_eq_bytes(held,query)?
+
+impl table.ByteQuery<PackedBytes> for Exact
+  digest = digest_exact
+  matches = match_exact
+
+pub fn borrow_exact &t, policy:&Exact query -> key:&PackedBytes@t, value:&owner@t
+  return table.get_key_value_by(t,policy,query)?
+
+pub fn take_exact edit t, policy:&Exact query -> key:PackedBytes, value:owner
+  return table.remove_entry_by(edit t,policy,query)?
+
 pub fn resident_view &t, query -> key:&PackedBytes@t, value:&owner@t => table.get_key_value_bytes(t,query)?
 
 pub fn read_view &t, query -> value:&owner@t => table.get_bytes(t,query)?
