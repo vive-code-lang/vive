@@ -680,6 +680,19 @@ pub fn caller(a b:word):word => score(a,b)? or return 99
         self.source.write_text(source.replace("mid[0] =", "hi[0] ="))
         self.assert_rejected([VIVE, "check", self.source], "mutable typed view")
 
+    def test_typed_prefix_of_a_byte_grant(self):
+        fn = self.export("""record Row data:u8[4] derive copy forget
+fn stamp(head:view<u8>, edit tail:mutbytes<u16be>):word
+  tail[0] = u16(head[0])
+  return head.len
+pub fn caller(a b:word):word
+  row := Row([3,7,11,13])
+  n := stamp(row.data[a..b], edit row.data[b..])?
+  return n +% word(row.data[3])
+""", [WORD, WORD])
+        assert [observe(fn, start, 2)[0] for start in (0, 1)] == [5, 8]
+        self.check_framed("sourceOwnership", "octetLoans")
+
     def test_partitioned_field_arguments(self):
         source = """record Frame data:u16[4] derive copy forget
 fn stamp(hi:view<u16>, edit mid:mutview<u16>, bias:word, lo:view<u16>):word

@@ -94,13 +94,21 @@ private def supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : 
   else q.code.findSome? fun ins => do
     let worker? := Siblings.Call.candidate? g q dst ins
     let opened := (source? ins).filter (·.1 == dst)
-    let (full,method) ← opened.map (fun (_,s,m) => (s,some m)) <|> worker?.map (fun b => (b.parent,b.method?))
-    if let some proof := candidate g q actuals slot path dst dst full method worker? then
+    let full ← opened.map (·.2.1) <|> worker?.map (·.parent)
+    -- A typed octet prefix of a byte grant still measures its cuts in bytes.
+    let route (src : Nat) :=
+      let loan := worker?.map fun w =>
+        if (Check.slotAt q.decl src).ty.isByteView && (Check.slotAt q.decl dst).ty.isOctetView then
+          {w with layout := none} else w
+      (opened.map (·.2.2) <|> loan.bind (·.method?),loan)
+    let (method,direct?) := route slot
+    if let some proof := candidate g q actuals slot path dst dst full method direct? then
       return Supply.direct proof.down
     unless method matches some (.view ..) | some (.bytes ..) | none do none
     q.code.findSome? fun loan => do
       let (base,holder,initial) ← source? loan
       unless base == full || worker?.isSome do none
+      let (method,worker?) := route base
       if shape : typedProjection g q slot base path (some initial) method then
         let owner ← candidate g q actuals slot path base dst holder (some initial)
         let cut ← candidate g q actuals base {} dst dst full method worker?
