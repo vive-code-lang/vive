@@ -78,11 +78,6 @@ theorem retains (hist : StagedPath p policy g.proc (entrySlots g.proc (Transfers
   apply b.retention.returned g.found _ (hist.preserves b.retention)
   intro k hk
   have use_ : (g.key.1,k) ∈ b.retention.claims := b.retention.seed (List.mem_map_of_mem hk)
-  obtain ⟨⟨a,j⟩,place,at_⟩ := List.mem_filterMap.mp hk
-  change (if Transfers.Needs xs a j then some j else none) = some k at at_
-  have eq : j = k := by split at at_ <;> first | exact Option.some.inj at_ | contradiction
-  subst j
-  have inside := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp place)).1
-  exact ⟨by simpa [Transfers.enter] using inside,use_⟩
+  exact ⟨by simpa [Transfers.enter] using Transfers.demanded hk,use_⟩
 
 end ViveProofs.Renderer.Views.Group

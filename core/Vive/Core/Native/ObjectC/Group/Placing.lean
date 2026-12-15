@@ -114,11 +114,6 @@ theorem Edge.retains (hist : Reference.History p policy g.proc (entrySlots g.pro
   apply e.retention.returned g.found _ (Provider.History.lift hist)
   intro k hk
   have take : (g.key.1,k) ∈ e.retention.claims := e.retention.seed (List.mem_map_of_mem hk)
-  obtain ⟨⟨a,j⟩,place,val⟩ := List.mem_filterMap.mp hk
-  change (if Transfers.Needs xs a j then some j else none) = some k at val
-  have eq : j = k := by split at val <;> first | exact Option.some.inj val | contradiction
-  subst j
-  have inside := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp place)).1
-  exact ⟨by simpa [Transfers.enter] using inside,take⟩
+  exact ⟨by simpa [Transfers.enter] using Transfers.demanded hk,take⟩
 
 end Vive.Core.Native.ObjectC.Group

@@ -9,14 +9,18 @@ open Reference
 
 /-- Repeated whole operands must agree even when an address aliases a
     temporary. Projected descriptors are always restored by the caller. -/
-abbrev Shared (xs : List Nat) (slot position : Nat) :=
-  ∃ x ∈ xs.zipIdx, x.1 = slot ∧ x.2 ≠ position
-
-abbrev Needs (xs : List Nat) (a : Argument) (j : Nat) :=
-  a.window.isNone ∧ (a.writes = false ∨ Shared xs a.slot j)
+abbrev Needs (repeated : Nat → Bool) (a : Argument) :=
+  a.window.isNone ∧ (a.writes = false ∨ repeated a.slot)
 
 def demands (xs : List Nat) (plan : List Argument) : List Nat :=
-  plan.zipIdx.filterMap fun (a,j) => if Needs xs a j then some j else none
+  withRepeatedSlots 0 xs fun repeated =>
+    Analysis.Indexed.filterMap plan fun j a => if Needs repeated a then some j else none
+
+theorem demanded (used : j ∈ demands xs plan) : j < plan.length := by
+  obtain ⟨⟨a,k⟩,member,hit⟩ := List.mem_filterMap.mp used
+  change (if Needs (repeatedSlots xs) a then some k else none) = some j at hit
+  split at hit <;> cases hit
+  exact (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp member)).1
 
 /-- Observe the lifted post-call state of each caller place. A direct
     argument denotes the returned value at its own address. A temporary
@@ -30,15 +34,15 @@ def leave (s returned : Slots) (plan : List Argument) : Slots :=
 def Holds (required : List Nat) (actual returned : Slots) : Prop :=
   actual.size ≤ returned.size ∧ ∀ j ∈ required, returned[j]! = actual[j]!
 
-theorem held (keep : Holds (demands xs plan) actual returned)
-    (at_ : plan[j]? = some a) (need : Needs xs a j) : returned[j]! = actual[j]! := by
+theorem held {j : Nat} (keep : Holds (demands xs plan) actual returned)
+    (at_ : plan[j]? = some a) (need : Needs (repeatedSlots xs) a) : returned[j]! = actual[j]! := by
   apply keep.2 j (List.mem_filterMap.mpr ⟨(a,j),List.mem_zipIdx_iff_getElem?.mpr at_,?_⟩)
   exact if_pos need
 
 private theorem Layout.unchanged {j : Nat} (shape : Layout xs ws plan)
     (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (keep : Holds (demands xs plan) actual returned) (pos : plan[j]? = some a)
-    (skipped : a.writes = false ∨ Shared xs a.slot j) :
+    (skipped : a.writes = false ∨ repeatedSlots xs a.slot) :
     (restoreParents parents returned)[j]! = s[a.slot]! := by
   have arg := (shape.place j _ pos).1
   have bound : j < actual.size := by rw [prepare_size prepared]; exact (List.getElem?_eq_some_iff.mp arg).1
@@ -68,16 +72,19 @@ theorem Layout.resultAt {j : Nat} (shape : Layout xs ws plan)
     (restoreArgs (moveArgs s xs) xs (restoreParents parents returned))[a.slot]? =
       some (if a.writes then returned[j]! else s[a.slot]!) := by
   have hit := (shape.place j _ pos).1
-  have atSlot : (a.slot,j) ∈ xs.zipIdx := List.mem_zipIdx_iff_getElem?.mpr hit
   obtain ⟨k,last⟩ := Analysis.ListCounts.Last.exists_of_mem (List.mem_of_getElem? hit)
   rw [Range.restore_moved,Range.restore_at last valid]
-  have other : (a.slot,k) ∈ xs.zipIdx := List.mem_zipIdx_iff_getElem?.mpr last.1
   have equal : (restoreParents parents returned)[k]! = (restoreParents parents returned)[j]! := by
     by_cases eq : k = j
     · rw [eq]
-    obtain ⟨b,used,alias⟩ := shape.arg (List.mem_zipIdx_iff_getElem?.mp other)
-    have left := shape.unchanged prepared keep used (.inr ⟨_,atSlot,alias.symm,Ne.symm eq⟩)
-    have right := shape.unchanged prepared keep pos (.inr ⟨_,other,rfl,eq⟩)
+    obtain ⟨b,used,alias⟩ := shape.arg last.1
+    have many : repeatedSlots xs a.slot := by
+      have positive := List.count_pos_iff.mpr (List.mem_of_getElem? hit)
+      have twice : xs.count a.slot ≠ 1 := fun once => eq (Analysis.ListCounts.unique_position once last.1 hit)
+      simp only [repeatedSlots,decide_eq_true_eq]
+      omega
+    have left := shape.unchanged prepared keep used (.inr (alias.symm ▸ many))
+    have right := shape.unchanged prepared keep pos (.inr many)
     rw [left,right,alias]
   rw [equal]
   apply congrArg some

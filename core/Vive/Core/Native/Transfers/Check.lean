@@ -170,11 +170,8 @@ private theorem positions (prepared : prepareCall s xs ws = .ok (some (actual,pa
     ∀ j ∈ Transfers.demands xs plan, j < actual.size ∧ (name,j) ∈ c.retention.claims := by
   intro j h
   refine ⟨?_,site.demands _ h⟩
-  obtain ⟨⟨a,k⟩,member,hit⟩ := List.mem_filterMap.mp h
-  change (if Needs xs a k then some k else none) = some j at hit
-  split at hit <;> cases hit
   rw [prepare_size prepared,←site.shape.size]
-  exact (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp member)).1
+  exact demanded h
 
 theorem returned (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (callee : Provider.History l.graph policy c.retention.supply q (entrySlots q actual) pc slots) :
