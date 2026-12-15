@@ -8,14 +8,25 @@ fragment Relay(dst, kind, suffix=em)
   static for It{suffix} in [kind]
     expand Size(dst, Item)
 
-fragment Measure(dst, kinds=[u8,T])
-  static for Kind in kinds
-    expand Relay(dst, Kind)
+fragment Measure(dst, kinds=[u8,T], suffix=em)
+  static for It{suffix} in kinds
+    static for Kind in [Item]
+      expand Relay(dst, Kind)
 
 fragment Triple(dst, field, kind=T[3])
   static for field in [kind]
-    static for Item in [T]
-      expand Relay(dst, Item)
+    static for Chosen in [Item]
+      static for Item in [T]
+        expand Relay(dst, Chosen)
+
+fragment Accumulate(dst, kind)
+  dst = dst +% sizeof<kind>()
+
+fragment Sum(dst, kinds, field=T)
+  static for field in [T[2], u8]
+    static for Chosen in [Item, u8]
+      static for Item in kinds
+        expand Accumulate(dst, Chosen)
 
 family Check(name, P, field=T)
   private fn name<P:ord>(x:word) -> bytes:word
@@ -25,6 +36,9 @@ instantiate Check(triple, T)
 
 private fn width<T:ord>(x:word) -> n:word
   guard triple<T>(x)? == sizeof<T[3]>()
+  part := 0
+  expand Sum(part, [T[3], u64])
+  guard part == 6 * sizeof<T>() + 23
   expand Measure(n)
 
 fn main():word

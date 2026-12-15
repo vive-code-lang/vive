@@ -11,7 +11,7 @@ from .edits import all_spellings, fresh, indent
 from .names import fresh_alias, type_names
 from .assignments import result_slot
 from .returns import expand_arm
-from .captures import declaration_types, syntax_names, syntax_scope
+from .captures import declaration_types, row_path, syntax_names, syntax_scope
 from .template_inputs import before_defaults, insert_inputs, parameter_range
 from .templates import NAME, argument_start, expand_name
 
@@ -454,6 +454,14 @@ def _fixed_value(src, raw, span, instances):
     return None
 
 
+def _local_type(value, outer, root):
+    """An array rooted at a rebound type would pick up its dimensions twice."""
+    selected = outer.get(root)
+    if selected and (value == selected or value.startswith(selected + "[")):
+        return root + value[len(selected):]
+    return value
+
+
 def _observed_tables(src, forms):
     """Keep the draft's row order, including repeated cells and omitted lists."""
     tables = defaultdict(dict)
@@ -464,17 +472,22 @@ def _observed_tables(src, forms):
         # A position binder is separate from the collection's columns.
         rows = [row[-len(form["fields"]):] for row in selected]
         if form["rows"] and rows == src.bindings["tables"].get(t.text):
-            rows = form["rows"]  # Keep earlier schema edits.
+            rows = [row.copy() for row in form["rows"]]  # Keep earlier schema edits.
         if context:
             (file, line), steps = context
             _, scope = observed_instance(src, src.locate(file), line, t.start, rows=steps)
+            if steps and (types := form.get("type_columns", {}).get((file, line))):
+                outer = dict(scope.local)
+                for j, roots in types.items():
+                    for row, root in zip(rows, roots):
+                        row[j] = _local_type(row[j], outer, root)
         else:
             # A declaration carries the family's bindings before its procedures exist.
             line = None
             scope = _invocation(src, calls, {len(calls): dict(env)})
         key = _invocation(src, calls), scope, (line, tuple(map(tuple, rows)))
         if key not in tables[t]:
-            tables[t][key] = [row.copy() for row in rows]
+            tables[t][key] = rows
     if src.inner_cells:
         # A procedure has no template caller to supply different lists.
         direct = defaultdict(set)
@@ -491,7 +504,7 @@ def _observed_tables(src, forms):
 def _inner_cells(src):
     """Follow the checked substitutions of a single name or hole at each use."""
     def path(owner, rows):
-        return (tuple(owner), *((tuple(site), i, tuple(map(tuple, env))) for site, (i, env) in reversed(rows)))
+        return (tuple(owner), *row_path(rows))
 
     @cache
     def skipped_lines(file):
@@ -516,10 +529,14 @@ def _inner_cells(src):
         outer = {k: v for _, (_, row) in reversed(rows[1:]) for k, v in row}
         if supplied and supplied not in outer:
             supplied = supplied.strip("{}")
-        # Type rows already resolve a shadowed column in the caller's scope.
-        # Copying its value here would bind a generic type to the file's alias.
-        if supplied == take and (pos, (tuple(owner), value.partition("[")[0])) in src.type_reads:
-            continue
+        # Keep a direct column read in the caller's scope. A second
+        # selection must account for types rebound by enclosing rows.
+        read = pos, (tuple(owner), value.partition("[")[0])
+        if take and (read in src.type_reads or read in src.type_cells):
+            if supplied == take:
+                continue
+            root = src.type_operands.get((pos, tuple(owner), row_path(rows)))
+            value = _local_type(value, outer, root)
         if supplied in outer and take in (supplied, outer[supplied]):
             # The inner loop can bind either the caller's column or
             # the name it just selected. Preserve the resulting value.

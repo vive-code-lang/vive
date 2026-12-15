@@ -372,6 +372,8 @@ class Draft(Source):
         self.type_rows = defaultdict(list)
         self.place_prefixes = defaultdict(set)
         self.type_reads = set()
+        self.type_cells = {}
+        self.type_operands = {}
         self.selected_types = {}
         self.case_receivers = defaultdict(set)
         self.worker_uses = {}

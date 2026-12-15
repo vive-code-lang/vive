@@ -316,6 +316,11 @@ def _operand_rows(src, form, instances, partial):
                 return (line, i, use.rows[k+1:]) if owners else i
 
     indices = form["positions"] if owners else range(len(form["rows"] or form["cells"]))
+    if owners and form.get("type_columns"):
+        # A selected type can depend on an enclosing binder. Project those
+        # choices outside this row before considering a separate table per use.
+        if rows := group([p[:2] for p in indices], lambda u: (index(u) or ())[:2]):
+            return rows
     if rows := group(indices, index):
         return rows
     from .templates import NAME, expand_name

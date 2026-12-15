@@ -465,8 +465,13 @@ the file's `u32` alias and yields 4. The call to `triple` checks the
 same parameter in an array. In `Triple`, the input `field` supplies
 the name of the column. Its default in `Check` stays bare so `T`
 inside the loop selects the complete `T[3]` type. Its size is 6 or 24 bytes.
-`Triple` passes that type through `Item`. Inside `Relay`,
-`It{suffix}` forms another `Item` with the default `em`. The helper
+`Triple` sets `Chosen` to the name `Item`. The next row binds
+`Item` to the array. Following both selections keeps `T[3]` in
+the generic caller's scope. In `Sum`, the first row binds `T`
+to `T[2]` or `u8`. Selecting `T[3]` from the supplied list
+uses that binding once. In `Measure`, `Kind` reads the current
+`Item` from the outer list. Inside `Relay`, `It{suffix}` forms
+another `Item` with the default `em`. The helper
 reads the row's type. When the suffix is `er`, the row binds `Iter`
 and the same helper reads the file's `Item` alias. The patch keeps
 `Item` as a syntax input so both selections survive.
