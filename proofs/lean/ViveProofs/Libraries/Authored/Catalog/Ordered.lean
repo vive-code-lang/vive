@@ -5,6 +5,7 @@ import ViveProofs.Libraries.Authored.Catalog.Ordered.Mutation
 import ViveProofs.Libraries.Authored.Catalog.Ordered.SetVisits
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Filtering
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Bulk
+import ViveProofs.Libraries.Authored.Catalog.Ordered.Erasure
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Transfer.Pair
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Transfer.Field
 
@@ -25,7 +26,7 @@ def sharedViews (rs : List Record) : Registry := fun name types =>
 def registry (rs : List Record) : Registry := fun name types =>
   let families := [Lookup.registry,Direction.registry,Shared.registry,sharedViews,SetTest.registry,SetAlgebra.registry,
     Tickets.registry,Mutation.registry,Visits.registry,SetVisits.registry,Filtering.registry,
-    Transfer.Pair.registry,Transfer.Field.registry,Bulk.registry]
+    Transfer.Pair.registry,Transfer.Field.registry,Bulk.registry,Erasure.registry]
   families.findSome? fun rule => rule rs name types
 
 end ViveProofs.Libraries.Authored.Catalog.Ordered

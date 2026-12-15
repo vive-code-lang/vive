@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
-import ViveProofs.Libraries.BTree.Pages.Prepare.Worker
 
 /-! # Ordered map and set operations
 
 `BTree.certify files root` checks every retained `btree_get_key_value`,
 `btree_get`, `btree_copy`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
 first and last readers for maps and sets, cursors, shared ranges,
-iterators, filters, append operations and tickets in the selected graph. `Verified.found` recovers the worker,
+iterators, filters, append, endpoint pops and tickets in the selected graph.
+`Verified.found` recovers the worker,
 its concrete key and payload types, its comparison procedure, and
 the order granted to that key by the source declarations.
 
@@ -221,7 +221,17 @@ merge and direct descent. The chosen child holds at least five
 keys. Its rank interval covers the entire selected interval of
 the original child, even when a left merge changes its address.
 The first and last edges retain their positions at the ends.
-Public erasure remains a separate obligation.
+
+`Verified.pop` and `Pop.pop` cover both endpoints of maps
+and sets. `Pages.Indexed` adds page separation, alignment
+and a writable free link at each sparse slot. `Placed.valid`
+recovers the ordered reader invariant. Empty trees refuse
+unchanged. Otherwise the worker transfers the original first or
+last pair (only its key for sets), shrinks an empty internal root
+and puts the vacated slot on the free list. `Pages.Taken`
+preserves the other bindings at their sparse addresses and
+restores the same invariant for the next operation. Keyed
+removal remains a separate obligation.
 
 `Into.Verified.projected` includes the consuming set, key and
 value projections. `Into.Projection.history` transfers the
