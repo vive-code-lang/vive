@@ -238,23 +238,23 @@ theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d a
       (CallInventory.value_eq_join slots i).symm.trans output,path⟩
 
 theorem Matches.realizes (seen : Matches records args (observed records d s) slots) : Realizes s slots := by
-  refine ⟨by simpa [observed,observe] using seen.size, ?_⟩
+  refine ⟨by simpa [observed,observedWith] using seen.size, ?_⟩
   intro i state found b known
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp found
   rw [← CallInventory.value_eq_join]
   refine Fact.occupied (seen.slot i) ?_
-  rw [getElem!_pos (observed records d s) i (by simp [observed,observe,inside])]
-  cases b <;> simp [observed,observe, known, occupied_present]; rfl
+  rw [getElem!_pos (observed records d s) i (by simp [observed,observedWith,inside])]
+  cases b <;> simp [observed,observedWith, known, occupied_present]; rfl
 
 /-- An ambiguous occupancy can still describe a definite storage type.
     This holds at internal PCs, not just when a procedure returns. -/
 theorem Matches.typedSlot {i : Nat} {value : Value} (seen : Matches records args (observed records d s) slots)
     (held : slots[i]! = some value) : Shaped records (layout records (slotAt d i).ty) value := by
   have inside : i < (observed records d s).size := seen.size ▸ Ownership.inFrame held
-  have room : i < s.size := by simpa [observed,observe] using inside
+  have room : i < s.size := by simpa [observed,observedWith] using inside
   have here := seen.slot i
   rw [getElem!_pos (observed records d s) i inside,held] at here
-  simp only [observed,observe,Array.getElem_mapIdx,Ordinals.ofArray,indexedSlot] at here
+  simp only [observed,observedWith,Array.getElem_mapIdx,Ordinals.ofArray,indexedSlot] at here
   cases state : s[i].present <;> simp only [state] at here
   · split at here <;> first | contradiction | exact here _ rfl
   · rename_i b

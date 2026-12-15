@@ -86,7 +86,7 @@ private def original (records : List Record) (read : Ordinals d) (s : Live) : Na
       guard (incomingLoan a)
       return i
 
-@[inline] def observe (records : List Record) (d : Proc) (read : Ordinals d)
+@[inline] def observedWith (records : List Record) (d : Proc) (read : Ordinals d)
     (full : Nat → Option Nat → Fact) (hasRoot : Bool) (s : Live) : Facts :=
   s.mapIdx fun i held => match held.present with
     | none => if held matches .partitioned .. then .vacant else .possible (layout records (read.val i).ty)
@@ -98,7 +98,7 @@ private def original (records : List Record) (read : Ordinals d) (s : Live) : Na
 
 def observed (records : List Record) (d : Proc) (s : Live)
     (read : Ordinals d := .ofArray d d.slots.toArray rfl) : Facts :=
-  observe records d read (fun i => occupied records d (read.val i) i) (d.args.any incomingLoan) s
+  observedWith records d read (fun i => occupied records d (read.val i) i) (d.args.any incomingLoan) s
 
 def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot) : Fact :=
   if d.liveOnExit ok arg then occupied records d arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
@@ -139,7 +139,7 @@ def factsAt (records : List Record) (d : Proc) (rows : Rows) (i : Nat) := observ
   have same : cached = full := by
     funext i root
     cases root <;> simp [cached,live.property]
-  ⟨fun i => observe records d read cached hasRoot (state rows i), by
+  ⟨fun i => observedWith records d read cached hasRoot (state rows i), by
     funext i
     simp [same,full,factsAt,observed,hasRoot,Ordinals.eq_direct]⟩
 

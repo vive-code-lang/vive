@@ -8,7 +8,7 @@ import Vive.Core.Native.Instructions
     run. The reference tag selects the same branch at every live PC. -/
 namespace ViveProofs.Renderer.Variants
 open Vive Vive.Core Reference Native
-open FrameOccupancy.Composition hiding observe
+open FrameOccupancy.Composition
 
 theorem plan {pc : Nat} {take : Bool} {l : Lowering} {w : WorkerPlan}
     (ran : Lowering.prepare graph root names observe fresh boundary layouts args policy opts separate imports abi = .ok l)
