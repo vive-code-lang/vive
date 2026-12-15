@@ -2,7 +2,7 @@
 import ViveProofs.Libraries.Authored.Catalog.Ordered.SetRange
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Iterators
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Mutation
-import ViveProofs.Libraries.Authored.Catalog.Ordered.Visits
+import ViveProofs.Libraries.Authored.Catalog.Ordered.SetVisits
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Transfer.Pair
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Transfer.Field
 
@@ -24,6 +24,6 @@ def registry (rs : List Record) : Registry := fun name types =>
   Lookup.registry rs name types <|> Direction.registry rs name types <|> Shared.registry rs name types <|>
     sharedViews rs name types <|> SetTest.registry rs name types <|> SetAlgebra.registry rs name types <|>
     Tickets.registry rs name types <|> Mutation.registry rs name types <|> Visits.registry rs name types <|>
-    Transfer.Pair.registry rs name types <|> Transfer.Field.registry rs name types
+    SetVisits.registry rs name types <|> Transfer.Pair.registry rs name types <|> Transfer.Field.registry rs name types
 
 end ViveProofs.Libraries.Authored.Catalog.Ordered

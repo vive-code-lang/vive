@@ -10,8 +10,10 @@ private def methods (family : Resident.Family) :=
   (family.ordinary :: family.supplied :: family.extra).map (·.name)
 
 run_cmd
-  let files ← Vive.Source.load "../../core/bench/borrowed-tree/borrowed_map.vive"
-  discard <| IO.ofExcept (BTree.certify files "borrowed_map_run")
+  for (file, entry) in [("borrowed-tree/borrowed_map", "borrowed_map_run"),
+      ("ordered/traversal", "set_trace")] do
+    let files ← Vive.Source.load ("../../core/bench/" ++ file ++ ".vive")
+    discard <| IO.ofExcept (BTree.certify files entry)
   let wanted : List String := methods BTree.family ++ methods BTree.Into.family
   let mut seen := []
   for path in ["../../core/std/btree.vive","../../core/std/btree_set.vive"] do
