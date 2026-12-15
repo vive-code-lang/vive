@@ -29,7 +29,7 @@ theorem Store.operand (st : Match ctx base m slots c) (slot : readArg slots a = 
     by_cases narrow : ctx.cell half i
     · obtain ⟨v,live,h⟩ := Result.bind_ok slot
       cases v <;> cases h
-      simp [Scope.mixedWords,ScalarC.Homes.arg,Scope.mixedAddress,narrow] at expr
+      simp [Scope.mixedWords,ScalarC.Homes.arg,Scope.mixedAddress,if_pos narrow,narrow] at expr
       obtain ⟨p,name,end_⟩ := Option.bind_eq_some.mp expr
       cases end_
       obtain ⟨y,carrier,norm,val⟩ := st.number live narrow name

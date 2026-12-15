@@ -106,21 +106,22 @@ private def Scope.incoming (s : Scope) (i : Nat) :=
   s.alignments.borrowed.contains i || s.sources[i]?.join.any s.alignments.borrowed.contains
 
 def Scope.kind (s : Scope) (i : Nat) :=
-  if i < s.vars.length then
+  match s.vars[i]? with
+  | none => Kind.other
+  | some v =>
     match s.kinds[i]?.getD .other with
     | .slice t =>
       if s.alignments.borrowed.contains i then Kind.external i t
       else if s.incoming i then Kind.section t else Kind.slice t
     | .reference t =>
       if s.sources[i]?.join.any s.incoming then Kind.element t else Kind.reference t
-    | .number k => Kind.number (representedAs k (((s.vars[i]?).map Variable.ty).getD ""))
+    | .number k => Kind.number (representedAs k v.ty)
     | k => k
-  else .other
 
 theorem Scope.visible {s : Scope} (h : s.kind i ≠ .other) : i < s.vars.length := by
-  by_cases ok : i < s.vars.length
-  · exact ok
-  · exact (h (if_neg ok)).elim
+  by_cases lt : i < s.vars.length
+  · exact lt
+  · simp [kind,getElem?_neg s.vars i lt] at h
 
 theorem Scope.named {s : Scope} (h : s.kind i = k) (proper : k ≠ .other := by intro h; cases h) : i < s.vars.length :=
   visible (fun eq => proper (h.symm.trans eq))
@@ -130,8 +131,7 @@ def Kind.passes (i : Nat) : Kind → Bool
   | .external origin _ => i == origin
   | k => k.flat
 
-def Scope.passable (s : Scope) (arity : Nat) := ∀ i ∈ List.range arity, (s.kind i).passes i
-instance : Decidable (Scope.passable s arity) := by unfold Scope.passable; infer_instance
+abbrev Scope.passable (s : Scope) (arity : Nat) := ∀ i ∈ List.range arity, (s.kind i).passes i
 
 def Scope.home (s : Scope) (i : Nat) : Option Place :=
   ((s.vars[i]?).map Variable.place).filter (fun p => index s.vars p == some i)
@@ -147,10 +147,8 @@ theorem Scope.direct {s : Scope} (h : s.home i = some p) : ¬(p matches .field .
   obtain ⟨v,_,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp h).1
   cases h : v.pointer <;> simp [Variable.place,Place.declared,h]
 
-def Scope.cell (s : Scope) (k : Storage) (i : Nat) :=
-  s.kind i = .number k ∧ (s.home i).bind (numeric s.vars) = some (ctype k)
-
-instance : Decidable (Scope.cell s k i) := by unfold Scope.cell; infer_instance
+abbrev Scope.cell (s : Scope) (k : Storage) (i : Nat) :=
+  s.kind i = .number k ∧ (s.vars[i]?.map Variable.ty).bind Storage.named = some k
 
 def Scope.address (s : Scope) (i : Nat) := (s.home i).filter fun _ => decide (s.cell wide i)
 
@@ -170,10 +168,8 @@ def Scope.destination (s : Scope) (i : Nat) (layout : ByteLayout) :=
     if layout.maxValue.toNat < 2^32 then s.home i else none
   else s.address i
 
-def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
+abbrev Scope.len (s : Scope) (a : Nat) (e : Expr) :=
   (s.kind a matches .view .. | .external ..) ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
-
-instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
 
 def Scope.word (s : Scope) : Arg → Prop
   | .lit _ => True

@@ -33,11 +33,12 @@ def Site (p : Checked) (q : CheckedProc) (c : Code) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ C.Objects.Group.lookup c (C.label pc) = some b ∧
     At p q pc (scope q p.records c) c.registry i b
 
-private def check (p : Checked) (q : CheckedProc) (analysis : Machine.Analysis q) (c : Code) (pc : Nat) : Certification.Result (PLift (Site p q c pc)) :=
+private def check (p : Checked) (q : CheckedProc) (analysis : Machine.Analysis q) (c : Code)
+    (ctx : Machine.Scope) (exact : ctx = scope q p.records c) (pc : Nat) : Certification.Result (PLift (Site p q c pc)) :=
   match read : q.code[pc]?, found : C.Objects.Group.lookup c (C.label pc) with
   | some i,some block =>
-    match reader p q analysis pc (scope q p.records c) c.registry i block with
-    | some ok => .ok ⟨⟨i,block,read,found,ok.down⟩⟩
+    match reader p q analysis pc ctx c.registry i block with
+    | some ok => .ok ⟨⟨i,block,read,found,exact ▸ ok.down⟩⟩
     | none => .error ⟨q.decl.name,some pc,"incompatible C action on incoming slice"⟩
   | _,_ => .error ⟨q.decl.name,some pc,"unrecognized C action in incoming slice worker"⟩
 
@@ -64,7 +65,7 @@ def inspect (p : Checked) (root sym : String) (u : C.TranslationUnit) : Certific
   | some q,some w =>
     if h : Machine.layout q w ∧ Group.represented p.records then
       let types ← Machine.types p.records q w
-      let code ← Certification.all (check p q {} w) (List.range q.code.size)
+      let code ← Certification.all (check p q {} w _ rfl) (List.range q.code.size)
       return ⟨q,named,w,parsed,h.1,types.down,h.2,code.down⟩
     throw ⟨root,none,"invalid incoming worker signature or records"⟩
   | _,_ => throw ⟨root,none,"missing incoming slice worker"⟩

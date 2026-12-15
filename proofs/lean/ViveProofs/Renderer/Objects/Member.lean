@@ -313,11 +313,14 @@ theorem convert (st : Match ctx base m s c) (held : Ready ctx (some row) s c)
   obtain ⟨writing,cell,mutable_,root,⟨⟨leaf,off⟩,idx⟩,member_,rfl,rfl,rep⟩ := src
   obtain ⟨ty,rfl⟩ : ∃ ty, leaf = .scalar ty := by cases leaf <;> first | exact ⟨_,rfl⟩ | contradiction
   obtain ⟨hidden,v,old⟩ := prior held root member_ rep
-  obtain ⟨p,home,_⟩ := Option.bind_eq_some.mp cell.2
-  have limit := Scope.bound home
+  obtain ⟨p,valid⟩ : ∃ p, (homes ctx idx f).place d = some p := by
+    cases step_ with
+    | word _ _ target _ => exact ⟨_,target⟩
+    | integer _ form => cases form <;> rename_i _ cert <;> exact ⟨_,(operands cert.inputs).2.2⟩
+  have limit := Scope.named cell.1
+  have home : ctx.home d = some p := by simpa [homes,show d ≠ idx by omega] using valid
   have apart : p ≠ f.place := by rintro rfl; exact Scope.direct home rfl
   have loc : f.address ctx.vars p = d := by simp [Member.address,apart,Scope.index home]
-  have valid : (homes ctx idx f).place d = some p := by simp [homes,home,show d ≠ idx by omega]
   have writable_ : Writable (f.store ctx.vars c) (f.address ctx.vars) p domain.rep := by
     obtain ⟨u,ok⟩ := writable (c := c) cell mutable_ home
     refine ⟨u,?_⟩

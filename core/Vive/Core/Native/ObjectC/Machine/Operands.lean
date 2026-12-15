@@ -9,7 +9,8 @@ open C.Objects.Machine (Datum Bases ctype)
 variable {n i : Nat} {ctx : Scope} {bases : Bases} {m : Memory} {c : Cells} {slots : Slots}
 
 theorem Scope.typeAt (h : ctx.cell k i) (name : ctx.home i = some p) :
-    C.Objects.Machine.numeric ctx.vars p = some (ctype k) := by simpa [name] using h.2
+    C.Objects.Machine.numeric ctx.vars p = some (ctype k) := by
+  simp [C.Objects.Machine.numeric,C.Objects.Machine.kind,Scope.index name,h.2]
 
 theorem Scope.access (h : ctx.address i = some p) : ctx.home i = some p ∧ ctx.cell wide i := by
   obtain ⟨pos,ok⟩ := Option.filter_eq_some.mp h

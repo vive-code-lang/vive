@@ -41,7 +41,8 @@ def inspect (graph : Checked) (l : Native.Lowering) (root : String) (u : C.Trans
     (fun p _ => Native.ObjectC.Group.inspect p root sym u)
     (Optimization.choices l)
   if params : graph.records = link.target.graph.records ∧ signature link.original.decl = signature link.image.proc.decl then
-    if noItems : link.image.scope.passable link.image.proc.decl.args.length then
+    let ctx := link.image.scope
+    if noItems : ctx.passable link.image.proc.decl.args.length then
       return ⟨link,noItems,params.1,params.2⟩
     throw "result tuple includes non-scalar, non-descriptor objects"
   throw "source and worker input types differ"

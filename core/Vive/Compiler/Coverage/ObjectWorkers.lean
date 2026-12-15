@@ -31,6 +31,8 @@ def ObjectProfile.assumptions (mode : ObjectProfile) (borrowed : List Nat) :=
   else slices
 
 private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mode : ObjectProfile) :=
+  let members := c.link.image.all
+  let borrowed := c.link.image.borrowed
   let allPointers := c.link.image.allPointers
   let claim (ns name : String) :=
     if !allPointers && name == "referent" then "ViveProofs.Renderer.Objects.Group.Current.referent"
@@ -47,7 +49,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
   let extra := if mode == .motion then
     ["Both speed settings execute the C labels selected by the incoming macro definitions. Cached words match their expressions through the inner loop and its worker calls"]
     else []
-  let full := c.link.image.all.all fun f => (f.proc.decl.slots.drop f.worker.worker.vars.length).all (·.placeHome.isSome)
+  let full := members.all fun f => (f.proc.decl.slots.drop f.worker.worker.vars.length).all (·.placeHome.isSome)
   let prefixes := if mode == .copy then
     ["Both speed settings have defined operations at every finite prefix. The allocation table and all cells match a reached scalar prefix"]
     else
@@ -58,14 +60,14 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
      "Window calls preserve the parent allocation and pass the exact subrange. Both implementations of a packed transfer read and write the same bytes, and the reachable invocation justifies any omitted bounds or size check",
      if allPointers then "At every block the object pointers in the active function resolve to initialized bytes in their own activation, a suspended caller or an immutable input allocation. Selecting a field yields its declared value"
      else "At every block, the verified pointer slots still address their original storage. A discarded pointer can retain an outdated snapshot. Each access requires a valid snapshot"]
-  let slices := c.link.image.all.any (fun f => f.proc.code.any (fun ins => ins matches .step (.openSlice ..) ..))
+  let slices := members.any (fun f => f.proc.code.any (fun ins => ins matches .step (.openSlice ..) ..))
   let sliceProofs := if slices then
     ["ViveProofs.Renderer.Objects.Arrays.linked","Vive.Core.Native.ObjectC.Arrays.backing"] ++
-    (if c.link.image.scope.alignments.borrowed.isEmpty then [] else
+    (if borrowed.isEmpty then [] else
       ["ViveProofs.Renderer.Objects.Arrays.linkedDescriptor","Vive.Core.Native.ObjectC.Arrays.incomingWindow"])
     else []
   let sliceClaim := if slices then ["When the active header passes Vive.C.Objects.Arrays.Helper.checked, its vv_slice_open constructs the exact element interval. Empty slices have a null pointer. Each other slice still addresses the original allocation and represents every selected element, including through nested calls"] else []
-  let ordered := !l.graph.records.isEmpty && c.link.image.all.any fun f =>
+  let ordered := !l.graph.records.isEmpty && members.any fun f =>
     f.proc.decl.slots.any fun s => match s.ty with
       | .named name _ => (l.graph.records.find? (·.name == name)).any (!·.reprC)
       | _ => false
@@ -74,11 +76,10 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
        (if ordered then "Ordinary structs match the declared sequence of uint64_t members. Member transfers use field names and assume no struct byte offsets"
         else "The declaration table determines the object layouts"),
      "The original selected source and the emitted worker have identical return statuses, public tuples and final allocation contents in both directions, including earlier writes on a path that refuses"])
-    (mode.assumptions c.link.image.scope.alignments.borrowed ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
+    (mode.assumptions borrowed ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
      "Region lengths fit size_t, addresses do not wrap, and region bases support the alignments of typed window openings in the worker",
      "LP64 little-endian C ABI, valid distinct argument slots and restrict pointers, active C layout assertions, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and headers",
      "The native C frontend, compilation, ABI realization and machine execution are trusted"])
-  let members := c.link.image.all
   let blocks := (members.map fun f => (Native.ObjectC.Group.positions f.proc).length).sum
   let entries := [("workers",encode members.length),("blocks",encode blocks),("optimized",encode true)]
   counted body (if mode != .plain then ("profiles",encode (2 : Nat)) :: entries else entries)
