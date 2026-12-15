@@ -16,8 +16,8 @@ def moreParameters (fragment : Bool) : Parse Bool := do
 
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let source := row.token token.column
-  let key := (source.worker? row token.column).elim key fun input =>
-    {key with workers := (offset,input) :: key.workers}
+  let refs := source.workers row token.column
+  let key := if refs.isEmpty then key else {key with workers := (offset,refs) :: key.workers}
   let marks := row.marksAt token.column token.text fun _ => source.mark? row
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
   let holes := row.holesAt token.column token.text source
@@ -247,6 +247,15 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
     let name := Source.memberName key
     lookup (if name == key then "`" ++ name ++ "`" else name) <|> lookup ("{" ++ name ++ "}")
 
+/-- A protected column can have a private root even when a syntax
+    input already occupies its bare spelling. -/
+def roleAlias? (lookup : String → Option StatementInput) (name : String) :=
+  supplied? (fun key => do
+    let arg ← lookup key
+    let mark ← arg.marks.lookup 0
+    guard (mark.width == arg.text.length && mark.spelling?.any (fun k => Family.roleKey k == name))
+    return privateSymbol arg.text) name
+
 /-- Keep the marks and file of the argument that supplies the role. -/
 def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :=
   let formal := placeKey (Family.roleKey formal)
@@ -279,6 +288,14 @@ def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Op
   if optional f then return ← defaultOperand gap.begin_ f
   let (raw,roles) := binding origin f.key
   let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
+  let roles := origin.elim roles fun row =>
+    if row.fragment.any (fun scope => !scope.workerInputs.isEmpty &&
+        scope.workerInputs.contains (scope.positions.suffix (row.column gap.site.column - 1)).bsize) then
+      let name := Family.roleKey f.key
+      let label := spellName name
+      let alias := (roleAlias? row.input? name).getD label
+      roles.offer ⟨label,0,row.file,row.instance?,row.statement?,text.length,some alias⟩
+    else roles
   return {gap with toTemplateFormal := f, text, supplied? := some roles}
 
 def defaultsHere (paren : Bool) (n : Nat) (f : TemplateFormal) (s : Cursor) :=
@@ -336,7 +353,7 @@ def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List Template
 def argumentList (params : Array TemplateFormal) (origin : Option RowOrigin) (first : Token) : Bool :=
   first.text == "(" && !(params.size == 1 && origin.any fun row =>
     let src := row.token first.column
-    (src.worker? row first.column).isSome || match src with
+    !(src.workers row first.column).isEmpty || match src with
       | .bound _ (some key) 0 => !key.workers.isEmpty
       | _ => false)
 

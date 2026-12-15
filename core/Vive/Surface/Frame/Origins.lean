@@ -31,6 +31,7 @@ structure WorkerSource where
   instance? : Option FamilyInstance
   statement? : Option (String × Nat)
   width : Nat
+  alias? : Option String := none
 
 structure SuppliedInput (roles : Type) where
   text : String
@@ -38,7 +39,7 @@ structure SuppliedInput (roles : Type) where
   key : String
   owner? : Nat → Option (ModuleOrigin roles)
   holes : LocalMarks
-  worker? : Option WorkerSource := none
+  workers : List WorkerSource := []
 
 structure InputBindings (roles : Type) where
   definition : String × Nat
@@ -78,7 +79,7 @@ structure LocalKey where
   /-- Supplied tokens written in an intermediate provider. Unlisted
       token starts refer to the instantiating module. -/
   modules : List (Nat × ModuleSite) := []
-  workers : List (Nat × WorkerSource) := []
+  workers : List (Nat × List WorkerSource) := []
 
 private def within (start width : Nat) (items : List (Nat × α)) :=
   items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
@@ -287,29 +288,46 @@ def TokenOrigin.mark? (row : RowOrigin) : TokenOrigin → Option LocalMark
 def RowOrigin.mark? (row : RowOrigin) (column : Nat) :=
   (row.token column).mark? row
 
-/-- A range supplies a whole operand. A worker role at the start of
-    a larger expression cannot take the place of the expression. -/
-def LocalKey.wholeWorker? (k : LocalKey) (text : String) : Option WorkerSource := do
-  let ref ← k.workers.lookup 0
-  guard (ref.offset == 0 && ref.width == text.length)
-  return ref
+/-- A marker supplies one complete operand. Its tokens can also
+    carry a role from an enclosing worker with a different signature. -/
+def LocalKey.offer (k : LocalKey) (role : WorkerSource) :=
+  let start := role :: (k.workers.lookup 0).getD []
+  let rest := k.workers.filterMap fun (i,rs) =>
+    if i == 0 then none else some (i,{role with offset := i}::rs)
+  {k with workers := (0,start) :: rest}
+
+def LocalKey.workerRefs (k : LocalKey) (offset : Nat) :=
+  match k.workers.lookup offset with
+  | some rs => rs
+  | none => ((k.workers.lookup 0).getD []).filterMap fun (ref : WorkerSource) =>
+    if ref.offset == 0 && offset < ref.width then some {ref with offset} else none
+
+/-- A forwarded worker grant must cover the complete operand. -/
+def LocalKey.wholeWorkers (k : LocalKey) (text : String) :=
+  ((k.workers.lookup 0).getD []).filter fun (ref : WorkerSource) => ref.offset == 0 && ref.width == text.length
 
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
   let role := (o.fragment.bind (·.keys[key]?)).getD {}
-  return ⟨text,role.marks.reverse,key,role.modules.lookup,role.holes,role.wholeWorker? text⟩
+  return ⟨text,role.marks.reverse,key,role.modules.lookup,role.holes,role.wholeWorkers text⟩
 
-def TokenOrigin.worker? (source : TokenOrigin) (row : RowOrigin) (column : Nat) : Option WorkerSource := do
-  let .bound key carrier offset := source | none
+def TokenOrigin.workers (source : TokenOrigin) (row : RowOrigin) (column : Nat) : List WorkerSource := Id.run do
+  let .bound key carrier offset := source | return []
+  let supplied := carrier.elim [] (·.workerRefs offset)
   if let some origin := row.fragment then
     unless origin.pending.isEmpty do
       let start := row.column (column-offset)
       let distance := (origin.positions.suffix (start-1)).bsize
       if origin.pending.contains distance then
         let width := (row.caller[key]?).elim 0 String.length
-        let key := if carrier.any (·.declared) then Surface.spellName (Source.memberName key) else key
-        return ⟨key,offset,row.file,row.instance?,row.statement?,width⟩
-  carrier.bind (·.workers.lookup offset)
+        -- A typed place uses the public label. A separately supplied
+        -- syntax input leaves the protected column independent.
+        let key := if carrier.any (·.declared) then
+            let name := Surface.spellName (Source.memberName key)
+            if !row.caller.contains name || origin.keys[name]?.any (·.declared) then name else key
+          else key
+        return ⟨key,offset,row.file,row.instance?,row.statement?,width,none⟩ :: supplied
+  return supplied
 
 def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
   (scope.keys.find? name).bind (·.holes.lookup offset)

@@ -43,6 +43,14 @@ fragment Change(dst) local f left right
           return bump(edit i)?
       dst = f(edit left, edit right)?
   guard left == 7 && right == 6
+record Cells i j:word derive copy forget
+fn value(i:word):word => i
+fragment Mix(i,j)
+  return value(..)? +% j
+fragment Open(dst,i,j) local f
+  f := fn(v(..):Cells):word
+    expand Mix(..)
+  dst = f(Cells(7,5))?
 fn main() -> out:word
   total := 0
   expand Pair total 40
@@ -51,6 +59,8 @@ fn main() -> out:word
   guard total == 60
   expand Change(total)
   guard total == 6
+  expand Open(total,11,12)
+  guard total == 19
   bias := 1
   Read(out,1)
   out = out +% made()? +% picked()?

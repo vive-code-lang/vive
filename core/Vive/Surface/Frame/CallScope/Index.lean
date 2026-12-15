@@ -230,11 +230,10 @@ def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) 
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
   let some slot := roles.lookup (.statement owner.definition) | return t
-  let slot := slot.place
   -- A supplied role keeps a captured place with the same spelling.
   -- A static column can bear that spelling without binding a place.
-  if slot == t.unquoted.text || (slot == name && places.contains t.unquoted.text) then return t
-  return {source with role := .privateWord slot true}
+  if slot.place == t.unquoted.text || (slot.place == name && places.contains t.unquoted.text) then return t
+  return {source with role := .privateWord slot.place (some {line := slot.line})}
 
 def workerTokens (s : Callables) (places : Std.HashSet String) (tokens : Array Token) :=
   if s.workerFormals.isEmpty then tokens else tokens.mapIdx fun i t =>

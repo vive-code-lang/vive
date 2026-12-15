@@ -350,7 +350,7 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
     split <;> rfl
   rw [site,shifted_marks]
   erw [shifted_holes _ r t.column n]
-  cases (r.token t.column).worker? r t.column <;>
+  cases (r.token t.column).workers r t.column <;>
     cases (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) <;> exact ⟨rfl,rfl,rfl⟩
 
 /-- A marked root comes from the stated key in the authored row at
@@ -432,7 +432,7 @@ theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : 
 theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
     (plain : label.role = .ordinary) (worker : calls.workerInput inputs.definition label.text = false)
     (key : inputs.find? (DeclarationFamily.placeKey label.text) =
-      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers,holes,none⟩)
+      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers,holes,[]⟩)
     (owner : ((suppliers 0).bind (·.inputs?)).map (·.definition) = none) :
     (calls.inputRole? inputs label).map (·.place.text) = some (privateSymbol raw) := by
   have place := (private_label {label with text := raw, role := .forwarded} name).1
@@ -481,18 +481,24 @@ theorem worker_role (calls : Callables) (site : Vive.Surface.Site) (inputs : Sta
   · rename_i same; simp [beq_iff_eq.mp same]
   · simp
 
+/-- A reference used to grant a role covers the whole supplied operand. -/
+theorem whole_worker {k : LocalKey} (hit : ref ∈ k.wholeWorkers text) :
+    ref.offset = 0 ∧ ref.width = text.length := by
+  simp [LocalKey.wholeWorkers] at hit
+  exact hit.2
+
 /-- Without an intervening static copy, an authored worker role
     selects its declared slot for every enclosing private alias. -/
 theorem worker_place (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
     (plain : label.role = .ordinary)
     (binds : calls.workerBinding? (.statement inputs.definition) label.text = some slot) :
     (calls.inputRole? inputs label).map (·.place.text) = some slot.place := by
-  have picked (alias? : Option Vive.Surface.Token) :
+  have picked (alias? : Option String) :
       (calls.workerPlace label label.text slot alias?).place.text = slot.place := by
     cases label with
     | mk site name role width continuation =>
       cases plain
-      cases alias? <;> cases h : slot.place != name <;> simp only [Callables.workerPlace,h] <;> rfl
+      rfl
   simp [Callables.inputRole?,binds,picked]
 
 /-- A changed spelling still requires a private mark at the input. -/

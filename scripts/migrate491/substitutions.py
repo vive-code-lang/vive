@@ -948,22 +948,25 @@ def separate_inputs(files, fragments, rows, gaps):
             keys = required + optional
             if set(keys) & (providers[site] | enclosing.keys()):
                 sep = ", " if paren else " "
-                src.forwarded_heads[src.offset(line, col)] = sep.join(enclosing.get(k, k) for k in keys)
+                supplied = src.worker_roles[1].get(line, {}) | enclosing
+                src.forwarded_heads[src.offset(line, col)] = sep.join(supplied.get(k, k) for k in keys)
                 gaps.pop(site, None)
 
 
-def _worker_roles(src):
+def worker_roles(src):
     """A template could replace a body read while keeping the input literal."""
     roles = {pos for pos, _ in src.trace("worker_label")}
     roles.update(at for at, (_, (name, (slot, field))) in src.trace("worker_open")
                  if name == field and field != slot)
     reads = src.trace("worker_reads")
     if not reads:
-        return roles
+        return roles, {}
+    forwarded = defaultdict(dict)
     blocks = {pos for pos, _ in src.trace("worker_block")}
     for at, ((file, head), (names, sites)) in reads:
         names = set(names)
         outer = src.invocations.get((file, head), [])
+        inputs = dict(outer[0][1]) if outer else {}
         # The closing delimiter survives layout. Earlier rows can have
         # supplied a static condition, binding or selector with no tokens left.
         inside = range(head + 1, sites[-1][0]) if at in blocks else ()
@@ -972,8 +975,14 @@ def _worker_roles(src):
             depth = len(calls) - len(outer)
             if depth > 0 and calls[depth:] == outer:
                 # The first invocation inside the worker consumed this row.
-                (caller, original), _ = calls[depth - 1]
+                (caller, original), supplied = calls[depth - 1]
                 path = src.path_for(caller)
+                if path == src.path:
+                    # The draft could pass the surrounding template input
+                    # through .. even where the worker binds that role.
+                    for key, value in supplied:
+                        if key in names and inputs.get(key) == value:
+                            forwarded[original][key] = "{" + key + "}"
             elif line in inside and calls == outer:
                 path, original, _ = src.authored(file, line, 1)
             else:
@@ -986,11 +995,11 @@ def _worker_roles(src):
                 pos = src.offset(line, col)
                 if (token := src.token_at(pos)) and token.text in names:
                     roles.add(pos)
-    return roles
+    return roles, forwarded
 
 
 def member_inputs(src):
-    members = _members(src.tokens, _worker_roles(src) | {pos for pos, _ in src.trace("worker_cell")})
+    members = _members(src.tokens, src.worker_roles[0] | {pos for pos, _ in src.trace("worker_cell")})
     choices = defaultdict(set)
     captures = defaultdict(set)
     expansions = _static_rows(src)

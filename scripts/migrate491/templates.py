@@ -11,11 +11,12 @@ def forwarded_ranges(src):
         # The draft forwarded the exact spelling. A braced formal and
         # a bare selection of the same name can supply different values.
         header = src.template_lines.get(line)
+        supplied = src.worker_roles[1].get(line, {})
         for i, key in enumerate(required):
-            if key.startswith("{") or (header, key) in braced:
+            if key in supplied or key.startswith("{") or (header, key) in braced:
                 required, keys = required[:i], required[i:] + keys
                 break
-        yield line, col, paren, required, keys
+        yield line, col, paren, required, [supplied.get(key, key) for key in keys]
 
 
 def rewrite(src):

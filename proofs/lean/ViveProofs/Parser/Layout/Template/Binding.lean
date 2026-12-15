@@ -114,7 +114,7 @@ def copy (sources : Frame.RowBinding.Lexical) (env : Std.HashMap String String) 
     match sources.binding? bound t 0 t.text key with
     | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
     | none => Frame.RowBinding.composed bound t parts sources
-  | .privateWord key _ => match bound[key]? with
+  | .privateWord .. => match bound[Frame.RowBinding.firstKey bound t sources]? with
       | some text => {t with text,role := .ordinary}
       | none => t
   | _ => {t with text := substitution bound t.text}
@@ -274,21 +274,50 @@ theorem explicit_hole (role : t.role = .composed holes)
   simp [locatedCopy,match_,Id.run,Frame.RowBinding.selected,role,copy,
     explicit,bind,Frame.RowBinding.Lexical.binding?,ok,Option.filter,different,keeps]
 
-/-- Only a binding for the invocation's private key can replace an operand. -/
-theorem private_operand (role : t.role = .privateWord key formal)
+/-- Each selected cell has a binder on or after the worker declaration.
+    A read without an alias selects only its slot or its written name. -/
+theorem worker_column {headers : Frame.RowHeaders} {w : Frame.WorkerRead} {has : String → Bool}
+    (hit : Frame.RowBinding.workerColumn? headers has name slot w = some key) :
+    ∃ names line, (names,line) ∈ headers ∧ w.line ≤ line ∧ names.contains key ∧ has key ∧
+      (key = slot ∨ w.alias? = some key ∨ key = name ∨ w.alias?.isSome ∧ key = "`" ++ name ++ "`") := by
+  unfold Frame.RowBinding.workerColumn? at hit
+  obtain ⟨⟨names,line⟩,mem,found⟩ := List.exists_of_findSome?_eq_some hit
+  refine ⟨names,line,mem,?_⟩
+  clear hit mem
+  dsimp at found
+  cases alias : w.alias? <;> simp only [alias,guard,Option.filter] at found
+  all_goals (repeat' split at found) <;> simp_all [failure]
+
+theorem earlier_columns {sources : Frame.RowBinding.Lexical} (role : t.role = .privateWord slot (some w))
+    (older : ∀ h ∈ sources.headers, h.2 < w.line) :
+    Frame.RowBinding.firstKey env t sources = slot := by
+  simp only [Frame.RowBinding.firstKey,role]
+  change (Frame.RowBinding.workerColumn? sources.headers env.contains t.text slot w).getD slot = slot
+  cases hit : Frame.RowBinding.workerColumn? sources.headers env.contains t.text slot w with
+  | none => rfl
+  | some key =>
+    obtain ⟨names,line,mem,after_,_⟩ := worker_column hit
+    have before := older (names,line) mem
+    exact False.elim (Nat.not_lt.mpr after_ before)
+
+/-- A local uses its private key. A worker role can also select a nearer column. -/
+theorem private_operand (role : t.role = .privateWord slot formal)
+    (first : Frame.RowBinding.firstKey (envAt sources env ts i) t sources = key)
     (bound : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i t = false) :
     (locatedCopy sources sites env ts i t).text = (envAt sources env ts i).getD key t.text := by
-  simp only [locatedCopy,role,bound,Bool.false_eq_true,↓reduceIte,keeps,copy,Std.HashMap.getD_eq_getD_getElem?]
+  simp only [locatedCopy,role,bound,Bool.false_eq_true,↓reduceIte,keeps,copy,first,Std.HashMap.getD_eq_getD_getElem?]
   cases (envAt sources env ts i)[key]? <;> simp [Id.run,Frame.RowBinding.selected,role,keeps]
 
 /-- A selected operand also resolves to the selected physical place. -/
-theorem private_place (role : t.role = .privateWord key formal) :
-    (copy sources env ts i t).placeKey.text = (envAt sources env ts i).getD key key := by
-  simp only [copy,role,Std.HashMap.getD_eq_getD_getElem?]
+theorem private_place (role : t.role = .privateWord slot formal)
+    (first : Frame.RowBinding.firstKey (envAt sources env ts i) t sources = key) :
+    (copy sources env ts i t).placeKey.text = (envAt sources env ts i).getD key slot := by
+  simp only [copy,role,first,Std.HashMap.getD_eq_getD_getElem?]
   cases (envAt sources env ts i)[key]? <;> simp [Token.placeKey,role]
 
 /-- A shadowed operand inherits the cell’s spelling, place and origin. -/
-theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key formal)
+theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord slot formal)
+    (first : Frame.RowBinding.firstKey (envAt sources env ts i) t sources = key)
     (bound : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i t = false)
     (value : (envAt sources env ts i)[key]? = some name) (at_ : sites.get? key = some cell)
     (bare : key.front ≠ '{') (operand : roleMarker key = false) :
@@ -297,7 +326,7 @@ theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key 
       got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn := by
   have filled : sites.isNone = false := by cases sites <;> simp_all [Frame.RowSites.get?]
   cases selected : cell.role <;> cases keys : cell.indices? <;>
-    simp [locatedCopy,Frame.RowBinding.selected,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.cellKey,Frame.RowBinding.firstKey,filled,
+    simp [locatedCopy,Frame.RowBinding.selected,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.cellKey,first,filled,
       bare,operand,at_,Frame.CellSite.place,keys,selected,Token.placeKey,Token.atCell,Id.run]
 
 private theorem copied_name (role : t.role = .ordinary)
@@ -382,9 +411,9 @@ theorem emitted_eq (live : i < (ts : Array Token).size) :
     split
     · simp_all <;> rfl
     · split
-      · rename_i key _ role
+      · rename_i _ _ role
         simp only [role]
-        cases (envAt sources env ts i)[key]? <;> rfl
+        cases (envAt sources env ts i)[Frame.RowBinding.firstKey (envAt sources env ts i) ts[i] sources]? <;> rfl
       · simp_all
   rw [here]
   by_cases skip : Frame.RowBinding.unbound (envAt sources env ts i) ts[i]

@@ -3087,6 +3087,14 @@ def rewrite(files, sdk=()):
     borrowed, replaced = defaultdict(set), defaultdict(set)
     declarations = {key: (name, owner.get(key[1]), formals)
                     for key, name, formals in worker_sites(files)}
+    opened = defaultdict(set)
+    for src in files.values():
+        fields = defaultdict(set)
+        for _, (head, (_, (slot, field))) in src.trace("worker_open"):
+            if slot != field:
+                fields[tuple(head)].add((slot, field))
+        for pos, worker in src.trace("worker"):
+            opened[worker.target, f"{src.path}:{src.position(pos)[0]}"].update(fields[worker.site])
     foreign = defaultdict(set)
     workers = WorkerBindings(files, families)
     origins = workers.origins
@@ -3102,6 +3110,7 @@ def rewrite(files, sdk=()):
         unit = getattr(src, "module_prefix", "")
         authored = _authored_workers(src) if unit else {}
         for proc in src.procedures:
+            fields = opened.get((proc["sourceName"], proc["location"]), ())
             _, home, formals = aliases.get((proc["origin"], proc["name"]), (None, None, ()))
             slots, labels, scoped = _frame(proc, facts)
             for op in proc["body"]:
@@ -3120,6 +3129,15 @@ def rewrite(files, sdk=()):
                             borrowed[home].add(name)
                 outer = _observe_slots(op, used, fragment, words.get(site, ()), slots, labels)
                 called = set()
+                # A grant of an opened field reads through its record slot.
+                # Only a different fragment needs to receive that field.
+                if op["words"][0] == "read.place" and tuple(op["words"][2:]) in fields:
+                    field = op["words"][-1]
+                    if fragment is not home:
+                        outer.add(field)
+                        called.add(field)
+                    elif home and field in forwarded[site]:
+                        home.syntax.add(field)
                 for target in op["targets"]:
                     if worker := aliases.get((proc["origin"], target)):
                         name, declaring, _ = worker

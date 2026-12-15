@@ -47,10 +47,17 @@ structure ColumnName where
 
 def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
 
+/-- A worker binds after outer selections. A forwarded role can
+    also have a private alias in its statement template. -/
+structure Frame.WorkerRead where
+  line : Nat
+  alias? : Option String := none
+  deriving Repr, DecidableEq
+
 /-- A selected word can have a different lexical and physical name. -/
 inductive Frame.CellRole where
   | ordinary
-  | privateWord (place : String) (formal : Bool := false)
+  | privateWord (place : String) (formal : Option Frame.WorkerRead := none)
   | spelling (name : String)
   | catalog (place : String) (cell : Site)
   deriving Repr, DecidableEq
@@ -121,7 +128,7 @@ inductive TokenRole where
   | integer (type : String)
   /-- A contextual word retains its syntax until a reader selects a place.
       A formal belongs to its worker's frame across static copies. -/
-  | privateWord (name : String) (formal : Bool := false)
+  | privateWord (name : String) (formal : Option Frame.WorkerRead := none)
   /-- A quoted row key keeps its catalog here and its place in the selecting cell. -/
   | catalog (place : String) (cell : Site) (indices : List Site)
   | rowPlace (key : String) (cell : Site)

@@ -26,7 +26,7 @@ private theorem scopeMarker (p : Pattern) (text : String) : Origin p.origins (p.
 
 /-- Copying a worker creates fresh private locals while retaining the
     physical input slot of each inherited role. -/
-theorem copied_formal (t : Token) (role : t.role = .privateWord key true) (ordinary : roleMarker t.text = false) :
+theorem copied_formal (t : Token) (role : t.role = .privateWord key (some formal)) (ordinary : roleMarker t.text = false) :
     (Frame.Logical.Static.copyToken outer line stamp t).placeKey.text = key := by
   simp [Frame.Logical.Static.copyToken,ordinary,role,Token.placeKey]
 

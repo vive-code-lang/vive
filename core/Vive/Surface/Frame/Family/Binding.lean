@@ -196,19 +196,31 @@ def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex
 
 def explicitKey? (env : Substitution.Bindings) (t : Token) := (Family.wholeHole? t).filter env.contains
 
+/-- The nearest column inside a worker can shadow its formal.
+    A range names the public role, including an explicitly protected place. -/
+@[specialize] def workerColumn? (headers : RowHeaders) (has : String → Bool)
+    (name slot : String) (w : WorkerRead) : Option String :=
+  headers.findSome? fun (keys,line) => do
+    guard (w.line ≤ line)
+    let visible := fun key => keys.contains key && has key
+    if visible slot then return slot
+    if let some alias := w.alias?.filter visible then return alias
+    if visible name then return name
+    if w.alias?.isSome && visible ("`" ++ name ++ "`") then return "`" ++ name ++ "`"
+    none
+
 def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
   match t.role with
   | .composed ((0,m) :: _) => match explicitKey? env t with
     | some key => key
     | none => if (lex.binding? env t 0 t.text t.text).isSome then t.text else markedKey m (t.text.take m.width)
-  | .privateWord key _ => key
+  | .privateWord key formal => (formal.bind (workerColumn? lex.headers env.contains t.text key)).getD key
   | _ => t.text
 
-/-- A private place keeps its keyword spelling until its own binding
-    supplies a value. An unrelated caller binding cannot substitute it. -/
-@[inline] def bound? (env : Substitution.Bindings) (t : Token) : Option Token :=
+/-- An unselected private place keeps its keyword spelling. -/
+@[inline] def bound? (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) : Option Token :=
   match t.role with
-  | .privateWord key _ => env[key]?.map fun text => {t with text,role := .ordinary}
+  | .privateWord .. => env[firstKey env t lex]?.map fun text => {t with text,role := .ordinary}
   | _ =>
     let text := bindName env t.text
     if text == t.text then none else some {t with text}
@@ -221,7 +233,7 @@ def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
     match lex.binding? env t 0 t.text key with
     | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
     | none => composed env t parts lex
-  | _ => (bound? env t).getD t
+  | _ => (bound? env t lex).getD t
 
 /-- The selector reads the outer row. A literal separator or binder
     that overlaps with that row keeps its own spelling. -/
@@ -709,6 +721,7 @@ structure Context where
 private structure SelectedWorker where
   begin_ : Nat
   end_ : Nat
+  line : Nat
   author : RowOrigin
   slots : Thunk (Std.HashMap String String)
 
@@ -718,27 +731,26 @@ private def workerSelection? (tables : Family.Scope) (ts : Array Token) (i : Nat
   guard (!author.caller.isEmpty)
   let (start,column,stop,nested) := workerExtent ts i head
   let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
-  guard (Logical.inheritsWorker row 0)
-  -- An unchanged body can skip the projection of its worker contract.
+  -- Only an authored pending read can require the selected contract.
   let slots := Thunk.mk fun _ => Id.run do
-    let some (roles,_) := Logical.workerHeader? row 0 nested | return {}
+    unless Logical.Layout.Line.headerBody row 1 nested do return {}
     let labels := tables.workerRoles ((ts.extract start head) ++ row)
     return labels.foldl (init := ({} : Std.HashMap String String)) fun slots (label,slot) =>
-      (inheritedName? roles label).elim slots fun spelling => slots.insert spelling slot
+      slots.insert (if privateName label then label else Surface.spellName (Source.memberName label)) slot
   let body := (row.findIdx? (·.text == "=>")).elim stop fun j => head+j+1
   let end_ := if nested then Logical.Rows.indented ts column stop else stop
-  return ⟨body,end_,author,slots⟩
+  return ⟨body,end_,ts[head]!.line,author,slots⟩
 
-private def SelectedWorker.lookup (w : SelectedWorker) (i : Nat) (ref : WorkerSource) : Option String := do
+private def SelectedWorker.lookup (w : SelectedWorker) (i : Nat) (ref : WorkerSource) : Option (String × WorkerRead) := do
   guard (i >= w.begin_ && ref.statement? == w.author.statement? &&
     ref.instance? == w.author.instance? && ref.file? == w.author.file)
-  w.slots.get[ref.key]?
+  return (← w.slots.get[ref.key]?,⟨w.line,ref.alias?⟩)
 
-abbrev WorkerEdits := Std.HashMap Nat (Option (String × String))
+abbrev WorkerEdits := Std.HashMap Nat (Option (String × String × WorkerRead))
 
 /-- A contract chosen by a static cell is known only inside that copy.
     Earlier lexical roles continue to govern its selector. -/
-private def workerEdits (tables : Family.Scope) (tokens : Array Token) : WorkerEdits := Id.run do
+private def workerEdits (pending : Option Context) (tables : Family.Scope) (tokens : Array Token) : WorkerEdits := Id.run do
   let mut edits := {}
   if tables.sites.isEmpty || !tokens.any (·.text == "fn") then return edits
   let mut live := []
@@ -752,10 +764,15 @@ private def workerEdits (tables : Family.Scope) (tokens : Array Token) : WorkerE
       else if t.text == ":=" then
         if let some w := workerSelection? tables tokens i then live := w :: live
     if live.isEmpty || t.text == ";" then continue
+    -- An earlier selection may already have moved the operand to a cell.
+    let t := (pending.bind (·.template[i]?)).getD t
     let some row := tables.sites[t.sourceLine-1]? | continue
     unless row.fragment.isSome do continue
-    let some ref := (row.token t.sourceColumn).worker? row t.sourceColumn | continue
-    let some slot := live.findSome? (·.lookup i ref) | continue
+    let refs := (row.token t.sourceColumn).workers row t.sourceColumn
+    if refs.isEmpty then continue
+    let found := live.findSome? fun w => refs.findSome? fun ref =>
+      (w.lookup i ref).map (ref,·)
+    let some (ref,slot) := found | continue
     edits := edits.insert i (if ref.offset == 0 then some (ref.key,slot) else none)
   return edits
 
@@ -764,7 +781,7 @@ def WorkerEdits.order (edits : WorkerEdits) (size : Nat) :=
 
 def WorkerEdits.word (edits : WorkerEdits) (i : Nat) (t : Token) :=
   match edits[i]? with
-  | some (some (key,slot)) => {t with text := key,role := .privateWord slot true}
+  | some (some (key,slot,read)) => {t with text := key,role := .privateWord slot (some read)}
   | _ => t
 
 /-- One supplied expression can yield several tokens. Retain its first
@@ -779,7 +796,7 @@ def WorkerEdits.apply (edits : WorkerEdits) (pending : Option Context) (ts : Arr
   (next,bound.push ts.back!)
 
 def rebind (pending : Option Context) (tables : Family.Scope) (tokens : Array Token) :=
-  (workerEdits tables tokens).apply pending tokens
+  (workerEdits pending tables tokens).apply pending tokens
 
 abbrev Context.sites (p : Context) := p.lexical.cells
 

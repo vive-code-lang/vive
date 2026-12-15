@@ -117,7 +117,7 @@ def copyToken (outer : PrivateRoots) (line : Nat) (stamp : String) (t : Token) :
   else
     let text := copyName outer stamp t.text
     let role := match t.role with
-      | .privateWord key formal => .privateWord (if formal then key else copyName outer stamp key) formal
+      | .privateWord key formal => .privateWord (if formal.isSome then key else copyName outer stamp key) formal
       | .composed marks =>
         -- The stamp lengthens the first private root and moves its suffix.
         let shifted := if text == t.text then marks else marks.map fun (off,m) =>

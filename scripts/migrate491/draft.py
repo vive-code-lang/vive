@@ -81,6 +81,7 @@ def _run(draft, tool, *args, cwd=None, request=None):
 
 
 class Draft(Source):
+    worker_roles = cached_property(substitutions.worker_roles)
     member_inputs = cached_property(substitutions.member_inputs)
     row_codes = cached_property(substitutions.row_codes)
 

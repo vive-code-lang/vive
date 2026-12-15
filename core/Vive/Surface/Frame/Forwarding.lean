@@ -109,41 +109,38 @@ def Callables.copyInput (calls : Callables) (label t : Token) (arg : StatementIn
     if !key.contains '`' then return {t with text := key}
   return t
 
-/-- A static binder inside the worker can replace a private role.
-    An earlier column is still available only by explicit selection. -/
-private def WorkerSlot.inside (slot : WorkerSlot) (label : Token) (key : String) :=
-  selects label fun cells headers => (roleCell? cells key).any fun cell =>
-    headers.any (fun (keys,line) => slot.line ≤ line && keys.contains cell.1)
-
 /-- A written role, a selected contract and a relay all use the
     innermost place visible to the worker. -/
 def Callables.workerPlace (calls : Callables) (label : Token) (name : String)
-    (slot : WorkerSlot) (alias? : Option Token) : ForwardedRole :=
+    (slot : WorkerSlot) (alias? : Option String) : ForwardedRole :=
   let physical := {label with text := slot.place, role := .forwarded}
-  let key? := if slot.place != name && selectsRole label slot.place then some slot.place
-    else if let some t := alias?.filter (fun t => slot.inside label t.text) then some t.text
-    else if slot.inside label name then some name else none
+  let key? := if let .copiedRange steps := label.role then
+      steps.findSome? fun (step : RangeStep) => do
+        let .select cells headers := step | none
+        let has := fun key => cells.any (·.1 == key)
+        RowBinding.workerColumn? headers has name slot.place ⟨slot.line,alias?⟩
+    else none
   let place := key?.elim physical fun key =>
     (calls.workerToken (calls.copyRole label {physical with text := key})).placeKey
   ⟨place,none⟩
 
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option ForwardedRole := do
-  let input? := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
   if let some slot := calls.workerBinding? (.statement inputs.definition) label.text then
-    let alias? := (input?.map (·.operand label)).filter (fun t => t.operandName.unquoted.text == label.text)
-    return calls.workerPlace label label.text slot alias?
+    let alias := (DeclarationFamily.roleAlias? inputs.find? label.text).getD label.text
+    return calls.workerPlace label label.text slot (some alias)
+  let input? := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
   let some input := input?
     | if selectsRole label label.text then return ⟨(calls.workerToken (calls.copyRole label label)).placeKey,none⟩ else none
   let t := input.operand label
-  if let some r := input.worker? then
+  for r in input.workers do
     let owner := r.statement?.elim (WorkerOwner.declaration r.file? r.instance?) WorkerOwner.statement
     let name := Source.memberName r.key
     if let some slot := calls.workerBinding? owner name then
-      return calls.workerPlace label name slot none
+      return calls.workerPlace label name slot r.alias?
   if let some owner := input.supplier? then
     let name := t.operandName.unquoted.text
     if let some slot := calls.workerBinding? (.statement owner) name then
-      return calls.workerPlace label name slot (some t)
+      return calls.workerPlace label name slot (some t.text)
     guard (!input.marks.isEmpty || selectsInput calls.bodySites owner label t)
   return ⟨calls.copyInput label t input,some input⟩
 

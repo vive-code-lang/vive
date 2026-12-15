@@ -4303,7 +4303,11 @@ The worker binds `item` even if an input supplies the expression arrow. If a fra
 syntax input. Use a literal `fn`
 for an indented `using` worker with no result signature when a static
 column supplies its keyword. Written and inherited worker roles
-shadow bare syntax inputs. In `fn(x:Ty y:Ty) -> a:Ty b:Ty`, the
+shadow bare syntax inputs. In `expand Read(..)`, a required `item`
+comes from the nearest worker with that role. An inner static
+column can select a different place. Use `expand Read({item})`
+to pass the surrounding template input explicitly.
+In `fn(x:Ty y:Ty) -> a:Ty b:Ty`, the
 worker binds `x`, `y`, `a` and `b`. All four annotations can
 use the same supplied `Ty`. For an implicitly opened
 field, write `row.value` or open `value` explicitly.

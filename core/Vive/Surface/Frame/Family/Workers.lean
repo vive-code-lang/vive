@@ -203,7 +203,8 @@ def collect (candidate : String → Bool) (inputs body : Array String)
       for (indent,w) in stack do
         let role? := w.roles[name]?
         -- Typed places use public labels. Text and columns keep their spelling.
-        let written := role?.any fun key => key == t.text || commands?.isSome && !inputs.contains name
+        -- Remember a literal range until its required roles are known.
+        let written := t.text == ".." || role?.any fun key => key == t.text || commands?.isSome && !inputs.contains name
         if written || role?.isNone && w.inherits && candidate name then
           if indent == first.column && w.types.contains i then continue
           let annotations := if indent == first.column then [] else typed

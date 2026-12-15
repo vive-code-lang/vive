@@ -4941,7 +4941,12 @@ Given `signature Args(i:word)`, `fn(..Args):word` in `static for i in [40]`
 reads its argument with `i` and the column with `{i}`. This applies to
 declaration and procedure rows, family inputs and fragment arguments.
 An expression forwarded to another fragment keeps these bindings.
-A block supplied by a caller in the loop keeps the caller's column.
+A required role at `expand Read(..)` also uses the nearest worker that
+binds it. If a selected contract omits the role, the fragment MUST
+retain any binding supplied by an enclosing worker. A selection inside
+that worker can shadow its input. `expand Read({i})` explicitly passes
+the surrounding template input. A block supplied by a caller in the
+loop keeps the caller's column.
 If a cell selects the contract, each copy inherits the roles of that
 contract in its lexical module. The worker's input slots keep their
 identity when a copy creates fresh private locals. An inherited label uses

@@ -1761,6 +1761,30 @@ pub fn caller ..`true`:S -> result original:word
         self.assertEqual(observe(fn, 91)[:2], (36, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_fragment_range_uses_the_nearest_worker_with_that_role(self):
+        source = """signature First(i:word)
+signature Second(j:word)
+fragment Read(syntax i)
+  return i
+fragment Inside(place dst, syntax i) local f
+  static for S in [First, Second]
+    f := fn(..S):word
+      expand Read(..)
+    dst +%= f(7)?
+fragment Wrap(place dst, syntax i) local w d
+  w := fn(..First):word
+    d := 0
+    expand Inside(d,..)
+    return d
+  dst = w(13)?
+pub fn caller() -> answer:word
+  expand Wrap(answer,(11 +% 12))
+"""
+        fn = self.export(source, [])
+        self.assertEqual(observe(fn)[0], 20)
+        self.check_framed("sourceEvaluation")
+
+
     def test_inherited_worker_forwards_the_innermost_edit(self):
         source = """signature Both(edit i:word, edit alt:word)
 fn bump(edit i:word)
