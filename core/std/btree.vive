@@ -153,79 +153,78 @@ namespace tree
   arithmetic wrapping
   # Locate a resident slot or make room in a leaf for a new binding. At
   # capacity, probe before growing so an equal key never needs allocation.
-  fn insertion_site<K,V> edit nodes links entries, needle edit root top_node free_node, top free -> site:TreeInsertionSite
-    cap := entries.capacity
-    if free == 0 && top >= cap
-      if try invoke find(..) return Resident(slot)
-      invoke grow .. ?
-      if root == 0 then root, top_node = 20, 40
+  fn insertion_site<K,V> edit tree, needle -> site:TreeInsertionSite
+    with edit tree as ..
+      cap := entries.capacity
+      if top >= cap && free == 0
+        if try invoke find(..) return Resident(slot)
+        invoke grow .. ?
+        if root == 0 then root, top_node = 20, 40
 
-    # Descend through non-full nodes, splitting a full child before entry.
-    if nodes[root] == 9
-      parent := new_node(..)?
-      nodes[parent + 10] = root
-      split(.., 0, root)?
-      root = parent
-    node, pos := root, 1
-    while true
-      if try invoke scan(..) return Resident(hit)
-      if nodes[node + 10] == 0 return Leaf(node, pos)
-      child := nodes[node + 10 + pos]?
-      if nodes[child] == 9
-        split(.., node, pos, child)?
-        # Only the newly promoted median can change the direction.
-        slot := nodes[node + 1 + pos]?
-        invoke key_order .. ?
-        if order == 1 return Resident(slot)
-        if order == 0 then child = nodes[node + 11 + pos]?
-      node = child
+      # Descend through non-full nodes, splitting a full child before entry.
+      if nodes[root] == 9
+        parent := new_node(..)?
+        nodes[parent + 10] = root
+        split(.., 0, root)?
+        root = parent
+      node, pos := root, 1
+      while true
+        if try invoke scan(..) return Resident(hit)
+        if nodes[node + 10] == 0 return Leaf(node, pos)
+        child := nodes[node + 10 + pos]?
+        if nodes[child] == 9
+          split(.., node, pos, child)?
+          # Only the newly promoted median can change the direction.
+          slot := nodes[node + 1 + pos]?
+          invoke key_order .. ?
+          if order == 1 return Resident(slot)
+          if order == 0 then child = nodes[node + 11 + pos]?
+        node = child
 
   # Insert into an already located nonfull leaf, taking the next free slot.
-  fn leaf_put<K,V> edit nodes links entries, node pos edit top free take key value ! key value
-    let item slot
-    if free == 0
-      slot = top
-      top++
-    else
-      slot = free - 1
-      free = links[slot]?
-    count := nodes[node]?
-    at := node + 1 + pos
-    if pos != count
-      word_copy_within(edit nodes, at, at + 1, count - pos)?
-    nodes[at] = slot
-    nodes[node] = count + 1
-    pack item ..
-    on fail
-      unpack item ..
-    slots.put entries slot item ?
+  fn leaf_put<K,V> edit tree, node pos take key value ! key value
+    with edit tree as ..
+      let item slot
+      if free == 0
+        slot = top
+        top++
+      else
+        slot = free - 1
+        free = links[slot]?
+      count := nodes[node]?
+      at := node + 1 + pos
+      if pos != count
+        word_copy_within(edit nodes, at, at + 1, count - pos)?
+      nodes[at] = slot
+      nodes[node] = count + 1
+      pack item ..
+      on fail
+        unpack item ..
+      slots.put entries slot item ?
 
 namespace btree
   arithmetic wrapping
   pub fn try_insert<K,V> edit tree take key value ! key value
-    with edit tree as ..
-      match tree_insertion_site(.., needle: &key)?
-        Leaf(node, pos) => invoke tree_leaf_put .. ?
-        Resident(_) => fail
+    match tree_insertion_site(edit tree, &key)?
+      Leaf(node, pos) => invoke tree_leaf_put .. ?
+      Resident(_) => fail
 
   pub fn insert_if_absent<K,V> edit tree take key value -> inserted ! key value
-    with edit tree as ..
-      match tree_insertion_site(.., needle: &key)?
-        Leaf(node, pos) =>
-          invoke tree_leaf_put .. ?
-          return 1
-        Resident(_) =>
-          drop value, key
-          return 0
+    match tree_insertion_site(edit tree, &key)?
+      Leaf(node, pos) =>
+        invoke tree_leaf_put .. ?
+        return 1
+      Resident(_) =>
+        drop value, key
+        return 0
 
   # On an equal key retain the resident key and dispose of the old value.
   pub fn put<K,V> edit tree take key value ! key value
-    with edit tree as ..
-      match tree_insertion_site(.., needle: &key)?
-        Leaf(node, pos) => invoke tree_leaf_put .. ?
-        Resident(slot) =>
-          slots.exchange_field entries slot value value ?
-          drop value, key
+    match tree_insertion_site(edit tree, &key)?
+      Leaf(node, pos) => invoke tree_leaf_put .. ?
+      Resident(slot) =>
+        slots.exchange_field tree.entries slot value value ?
+        drop value, key
 
 namespace tree
   arithmetic wrapping
@@ -305,7 +304,7 @@ namespace tree
       if nodes[node + 10] == 0 return leaf_erase(.., pos: pos - last)?
       node = prepare(.., parent: node)?
 
-  fn delete<K,V> edit nodes entries, needle root edit free_node -> slot:word
+  fn delete<K,V> edit tree(..), needle -> slot
     node, pos := root, 1
     while true
       if !try invoke scan(..)
@@ -340,7 +339,7 @@ namespace tree
 namespace
   arithmetic wrapping
   pub fn btree_remove_entry<K,V> edit tree(..), query -> item
-    if !try invoke tree_delete(nodes, entries, query, .., slot)
+    if !try invoke tree_delete(tree, query, slot)
       tree_shrink_root .. ?
       fail
     invoke tree_take_slot .. ?
@@ -558,8 +557,7 @@ namespace btree
     with move entry as ..
       on fail node = 0
       if node != 0 && (tree.free != 0 || tree.top < tree.entries.capacity) && tree.nodes[node] < 9
-        with edit tree as ..
-          invoke tree_leaf_put .. ?
+        invoke tree_leaf_put .. ?
       else
         invoke try_insert .. ?
 
