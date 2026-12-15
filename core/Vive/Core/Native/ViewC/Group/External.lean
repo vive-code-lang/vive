@@ -20,14 +20,15 @@ inductive Provided (rule : ExternalRule p texts) (f : Member p texts) (loc : Str
 theorem Provided.impossible (s : Provided disabled f loc ins) : False := by
   cases s with | call _ _ _ h => exact h
 
-abbrev ProviderReader (rule : ExternalRule p texts) :=
-  (f : Member p texts) → (loc : String) → (ins : Instr) → Result (Option (PLift (Provided rule f loc ins)))
+/-- Capture the prepared handler tables once when selecting a protocol. -/
+structure ProviderReader (rule : ExternalRule p texts) where
+  site : (f : Member p texts) → (loc : String) → (ins : Instr) → Result (Option (PLift (Provided rule f loc ins)))
 
 /-- Resolve the same external call for each ABI. Its binder checks the
     handler, arguments and both continuations against the emitted C. -/
 @[inline] def provided {rule : ExternalRule p texts}
     (bindSite : ∀ q, p.findProc? q.decl.name = some q → ∀ f loc xs ws y n, Result (Option (PLift (rule f loc q xs ws y n)))) :
-    ProviderReader rule := fun f loc i =>
+    ProviderReader rule := ⟨fun f loc i =>
   match i with
   | .step (.call name [] xs ws) y n => match hit : p.findProc? name with
     | some q => do
@@ -40,8 +41,8 @@ abbrev ProviderReader (rule : ExternalRule p texts) :=
         return bound.map fun b => ⟨.call hit ext.1 ext.2 b.down⟩
       return none
     | none => .ok none
-  | _ => .ok none
+  | _ => .ok none⟩
 
-def noneProvided : ProviderReader (p := p) (texts := texts) disabled := fun _ _ _ => .ok none
+def noneProvided : ProviderReader (p := p) (texts := texts) disabled := ⟨fun _ _ _ => .ok none⟩
 
 end Vive.Core.Native.ViewC.Group

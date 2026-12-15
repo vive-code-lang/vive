@@ -151,7 +151,7 @@ private def point (read : ProviderReader rule) (cfg : Fields p root) (callees : 
     (plan : AccessPlan p root f.proc) (where_ : Nat × String) : Result (PLift (PointWith rule cfg all f where_)) :=
   match a : f.proc.code[where_.1]? with
   | some i => do
-    if let some given ← read f where_.2 i then return ⟨i,a,.inr given.down⟩
+    if let some given ← read.site f where_.2 i then return ⟨i,a,.inr given.down⟩
     let step ← dispatchAt cfg false f plan where_.1 i where_.2 (Rule root all f where_.1)
       (check callees f plan where_.1 i)
     return ⟨i,a,.inl (.dispatch step.down)⟩
