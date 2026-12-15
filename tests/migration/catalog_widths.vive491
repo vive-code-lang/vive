@@ -49,6 +49,8 @@ codes array = One Two Three
 static for Key Book in [Book array]
   static for width in [Key.len]
     fn bound_count():word => width
+  static for Name PlaceName item in [bound_field Key Key.len, bound_codes Other Key.len, bound_last Other Key::Last]
+    fn {Name}(PlaceName:Local):word => word(item)
 fragment Combined(out, items, op=bytes.len)
   op out items
   out = out +% op
@@ -65,6 +67,7 @@ fn main():word
   Book := Local(1, [4,5])
   guard last()? == 5, select_len(Book)? == 1
   guard read_local(Book)? == 1, read_codes(Book)? == 2, first_code(Book)? == 0
+  guard bound_field(Book)? == 1, bound_codes(Book)? == 2, bound_last(Book)? == 1
   guard field_size(Book)? == 4, catalog_size(Book)? == 5, last_width()? == 7
   items := Items([3,9])
   guard local_cell(items)? == 11, column_cell(items)? == 7
