@@ -46,15 +46,6 @@ def edges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Edge) :=
 @[inline] private def pending (len : Nat) (inputs : Frames) (ok : Bool) (op : Op) : Thunk Edge :=
   Thunk.mk fun _ => ⟨Elision.writes inputs op ok,Thunk.pure (Rule.instruction len op ok)⟩
 
-/-- Search tries reductions first. Delay each predecessor's frame
-    effects and rules together until its first use. -/
-@[inline] def pendingEdges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Thunk Edge) :=
-  ins.mapEdges (Thunk.pure unchanged) (pending len inputs)
-
-theorem pendingEdges_eq (len : Nat) (inputs : Frames) (ins : Instr) :
-    (pendingEdges len inputs ins).map (fun (dst,e) => (dst,e.get)) = edges len inputs ins := by
-  cases ins <;> rfl
-
 /-- Keep one representative when both physical edges supply the same
     evidence at the same instruction. -/
 @[inline] def coalesceEdges (out : List (Nat × α)) (same : α → α → Bool) :=
@@ -63,45 +54,32 @@ theorem pendingEdges_eq (len : Nat) (inputs : Frames) (ins : Instr) :
   | _ => out
 
 /-- These assignments have the same write set and arithmetic rules on both exits. -/
-private def sameBounds : Op → Bool
-  | .set .. | .bin .. | .len .. | .select .. => true
-  | _ => false
+@[inline] def assignment? : Op → Option Nat
+  | .set d .. | .bin _ d .. | .len d .. | .select _ d .. => some d
+  | _ => none
+
+private abbrev sameBounds (op : Op) := (assignment? op).isSome
 
 private theorem sameBounds_eq (h : sameBounds op) :
     Edge.ofOp len inputs op true = Edge.ofOp len inputs op false := by
-  unfold sameBounds at h
+  unfold sameBounds assignment? at h
   split at h <;> first | contradiction | rfl
 
-def searchEdges (len : Nat) (inputs : Frames) (ins : Instr) :=
-  coalesceEdges (pendingEdges len inputs ins) fun _ _ =>
-    match ins with
-    | .step op .. => sameBounds op
-    | _ => false
-
-@[inline] private def directEdges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Thunk Edge) :=
-  match ins with
+/-- Delay each predecessor's effects and rules until first use.
+    If both exits give the same evidence at one site, share it. -/
+@[inline] def searchEdges (len : Nat) (inputs : Frames) : Instr → List (Nat × Thunk Edge)
   | .step op y n =>
     (y,pending len inputs true op) ::
       if y == n && sameBounds op then [] else [(n,pending len inputs false op)]
-  | _ => pendingEdges len inputs ins
-
-/-- Avoid allocating the delayed effect of an identical exit. -/
-@[csimp] private theorem searchEdges_eq : searchEdges = directEdges := by
-  funext len inputs ins
-  cases ins with
-  | step op y n =>
-    simp only [directEdges,searchEdges,coalesceEdges,pendingEdges,Instr.mapEdges,
-      IR.Instruction.mapEdges]
-    split <;> rfl
-  | _ => rfl
+  | .jump d => [(d,Thunk.pure unchanged)]
+  | .ret _ | .fault => []
 
 theorem mem_searchEdges : edge ∈ (searchEdges len inputs ins).map (fun (dst,e) => (dst,e.get)) ↔
     edge ∈ edges len inputs ins := by
-  unfold searchEdges
   cases ins with
   | jump _ | ret _ | fault => rfl
   | step op y n =>
-    simp only [coalesceEdges,pendingEdges,Instr.mapEdges,IR.Instruction.mapEdges]
+    simp only [searchEdges]
     split
     · rename_i same
       simp only [Bool.and_eq_true,beq_iff_eq] at same

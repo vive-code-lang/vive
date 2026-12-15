@@ -93,15 +93,17 @@ private def scalar (g : Checked) : IO Unit := do
   let reads : BitDemand.Plan := {windows := .ofList [(pc,.full .u64le)]}
   check ((reads.read pc .u8).layout == .u8) "reused the footprint of a wider field"
 
-/-- Two independent guards meet at the constant endpoint. Reducing the
-    length promise by one byte no longer covers the last possible read. -/
+/-- Carry two independent bounds through a long chain of assignments.
+    A one-byte-short promise misses the last possible read. -/
 private def separatedBounds : IO Unit := do
+  let chain := String.join (List.replicate 16384 "  add n n i\n")
   let source := "proc run in v:bytes i:word out?:word ok = out err =
   locals n:word
   bytes.len n v
   le 27 n ?
   lt i 24 ?
-  bytes.read out v i u32le ?
+" ++ chain ++ "  bytes.read out v i u32le ?
+  add out out n
   return ok
 end"
   for (text,fits) in [(source,true),(source.replace "le 27" "le 26",false)] do

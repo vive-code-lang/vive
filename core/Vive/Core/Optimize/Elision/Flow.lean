@@ -7,6 +7,7 @@ import Vive.Core.Optimize.Elision.Trials
 namespace Vive.Core.Optimizer.Elision
 
 private structure Search where
+  code : Array Instr
   scope : Scope
   hints : Hints
   incoming : Array (List (Nat × Thunk Edge))
@@ -42,7 +43,7 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
       let (first,rest) := before.partition (·.1 == pc)
       incoming := incoming.set! dst (first ++ rest)
   let trials := if scope.entry.isEmpty && hints.isEmpty then some (Trials.prepare p queue) else none
-  return ⟨scope,hints,incoming,headers,headers.fold min p.code.size,trials⟩
+  return ⟨p.code,scope,hints,incoming,headers,headers.fold min p.code.size,trials⟩
 
 /-- Failed searches share an antichain by program counter and linear
     part. If we could not establish an inequality, trying a stronger
@@ -111,8 +112,50 @@ private structure Progress where
   room : Option Int
   deriving Nonempty
 
-private def Attempt.result (m : Attempt) (latest : Nat) (rows? : Option Rows := none) : Progress :=
-  ⟨rows?,latest,m,none⟩
+/-- An edge needs all the prerequisites of one reduction. Suspend
+    the current search at each prerequisite and resume it with the
+    attempted rows and misses. No host call spans two sites. -/
+private inductive Request where
+  | done (result : Progress)
+  | need (path : ActiveHeaders) (rows : Rows) (pc : Nat) (goal : Form)
+      (attempt : Attempt) (resume : Progress → Request)
+
+private def Attempt.result (m : Attempt) (latest : Nat) (rows? : Option Rows := none) : Request :=
+  .done ⟨rows?,latest,m,none⟩
+
+private def prerequisites (path : ActiveHeaders) (site : Nat) (resume : Progress → Request)
+    (rows : Rows) (latest : Nat) (room : Option Int) (m : Attempt) : Row → Request
+  | [] => resume ⟨some rows,latest,m,room⟩
+  | g :: rest => .need path rows site g m fun step =>
+    let latest := max latest step.latest
+    match step.rows? with
+    | some more => prerequisites path site resume more latest room step.attempt rest
+    | none => resume {step with latest,room}
+
+private def candidates (path : ActiveHeaders) (site : Nat) (resume : Progress → Request)
+    (rows : Rows) (state : Progress) : List Row → Request
+  | [] => resume state
+  | needs :: rest =>
+    -- Only a retry needs a snapshot of the starting rows.
+    let backup := if rest.isEmpty then {} else rows
+    let checked := fun (step : Progress) =>
+      match step.rows? with
+      | none => candidates path site resume backup step rest
+      | some more =>
+        if step.room == some 0 then resume step else
+          let room := surplus more site needs
+          resume {step with room := some (min room (step.room.getD room))}
+    prerequisites path site checked rows state.latest state.room state.attempt needs
+
+private def predecessors (c : Search) (path : ActiveHeaders) (goal : Form) (finish : Progress → Request)
+    (rows : Rows) (state : Progress) : List (Nat × Thunk Edge) → Request
+  | [] => finish {state with rows? := some rows}
+  | (src,e) :: rest =>
+    let next := if rest.isEmpty then finish else fun step =>
+      match step.rows? with
+      | none => finish step
+      | some more => predecessors c path goal finish more step rest
+    candidates path src next rows {state with rows? := none} (choices c.code[src]! e goal (c.hints.getD src []))
 
 private def Attempt.miss (m : Attempt) (pc : Nat) (g : Form) (latest := pc) :=
   let seen := m.seen.alter pc fun old => some ((old.getD {}).insert g.terms g.offset)
@@ -120,8 +163,8 @@ private def Attempt.miss (m : Attempt) (pc : Nat) (g : Form) (latest := pc) :=
 
 /-- A miss can be reused only if the entire predecessor search stayed below
     its starting PC, where earlier provisional rows cannot affect it. -/
-private partial def derive (c : Search) (active : ActiveHeaders) (rows : Rows)
-    (pc : Nat) (goal : Form) (m : Attempt) : Progress := Id.run do
+private def request (c : Search) (active : ActiveHeaders) (rows : Rows)
+    (pc : Nat) (goal : Form) (m : Attempt) : Request := Id.run do
   let known := rows.getD pc []
   if known.entails goal then return m.result pc (some rows)
   if pc == c.scope.start && !c.scope.entry.entails goal then return m.result pc
@@ -145,40 +188,36 @@ private partial def derive (c : Search) (active : ActiveHeaders) (rows : Rows)
   let extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
   -- Only cycles can use the target row while checking predecessors.
   let found := if mayCycle then rows.insert pc (known.offer goal) else rows
-  let step := predecessors active found c.incoming[pc]! ⟨none,0,m,extra⟩
-  let m := step.attempt
-  let latest := max pc step.latest
-  let some found := step.rows? | do
-    let saved := match save? with
-      | some k => if step.latest < pc then m.saved.insert k goal else m.saved
-      | none => m.saved
-    return Attempt.miss {m with saved} pc goal latest
-  let found := if mayCycle then found else found.insert pc (known.offer goal)
-  return m.result latest (some (carry c found pc goal (step.room.getD 0)))
-where
-  predecessors (path : ActiveHeaders) (found : Rows)
-      (incoming : List (Nat × Thunk Edge)) (state : Progress) : Progress := Id.run do
-    let (src,e) :: rest := incoming | return {state with rows? := some found}
-    let step := e.get.tryAlternatives goal (c.hints.getD src []) {state with rows? := none}
-      (·.rows?.isSome) (candidate path found src)
-    let some next := step.rows? | return step
-    return predecessors path next rest step
+  let incoming := c.incoming[pc]!
+  let finish := fun (single? : Option (Nat × Form)) (step : Progress) => Id.run do
+    let m := step.attempt
+    let latest := max pc step.latest
+    let some found := step.rows? | do
+      let saved := match save? with
+        | some k => if step.latest < pc then m.saved.insert k goal else m.saved
+        | none => m.saved
+      return Attempt.miss {m with saved} pc goal latest
+    let room := match single? with
+      | some (src,need) => extra.getD (surplus found src [need])
+      | none => step.room.getD 0
+    let found := if mayCycle then found else found.insert pc (known.offer goal)
+    return m.result latest (some (carry c found pc goal room))
+  let initial : Progress := ⟨none,0,m,extra⟩
+  -- A single prerequisite needs no join or retry. Recover its margin on return.
+  if let [(src,e)] := incoming then
+    match choices c.code[src]! e goal (c.hints.getD src []) with
+    | [[g]] => return .need active found src g m (finish (some (src,g)))
+    | options => return candidates active src (finish none) found initial options
+  return predecessors c active goal (finish none) found initial incoming
 
-  candidate (path : ActiveHeaders) (found : Rows) (site : Nat)
-      (state : Progress) (needs : Row) : Progress := Id.run do
-    let step := prerequisites path found site needs state
-    let some more := step.rows? | return step
-    if step.room == some 0 then return step
-    let room := surplus more site needs
-    return {step with room := some (min room (step.room.getD room))}
+private partial def resolve (c : Search) (stack : List (Progress → Request)) : Request → Progress
+  | .done result => match stack with
+    | [] => result
+    | parent :: rest => resolve c rest (parent result)
+  | .need path rows pc goal m parent => resolve c (parent::stack) (request c path rows pc goal m)
 
-  prerequisites (path : ActiveHeaders) (found : Rows) (site : Nat)
-      (needs : Row) (state : Progress) : Progress := Id.run do
-    let g :: rest := needs | return {state with rows? := some found}
-    let step := derive c path found site g state.attempt
-    let step := {step with latest := max state.latest step.latest,room := state.room}
-    let some next := step.rows? | return step
-    return prerequisites path next site rest step
+private def derive (c : Search) (rows : Rows) (pc : Nat) (goal : Form) (m : Attempt) :=
+  resolve c [] (request c [] rows pc goal m)
 
 /-- Carry a fixed view length through a loop once. If a later access
     requires a longer prefix, try that bound at the header and access. -/
@@ -195,8 +234,8 @@ private def seedExtents (c : Search) (p : CheckedProc) (pcs : Array Nat)
       largest := largest.insert owner (g, old.map fun _ => pc)
   for (_,g,site) in largest do
     if let some pc := site then
-      if let some head := (derive c [] rows c.firstHeader g {}).rows? then
-        rows := (derive c [] head pc g {}).rows?.getD head
+      if let some head := (derive c rows c.firstHeader g {}).rows? then
+        rows := (derive c head pc g {}).rows?.getD head
   return rows
 
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
@@ -213,7 +252,7 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
   for pc in pcs do
     if let some g := p.code[pc]?.bind goal then
       let first := if share then pc else 0
-      let result := derive c [] rows pc g {roots,saved,first}
+      let result := derive c rows pc g {roots,saved,first}
       let m := result.attempt
       saved := m.saved
       -- A failure adds only this root. A success may change earlier
@@ -247,8 +286,8 @@ private def entryRows (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) 
   for (src,e) in c.incoming[head]! do
     if inside.contains src then continue
     for g in facts do
-      rows ← e.get.findSome? g fun needs =>
-        needs.foldlM (fun found h => (derive c [] found src h {}).rows?) rows
+      rows ← (choices p.code[src]! e g []).findSome? fun needs =>
+        needs.foldlM (fun found h => (derive c found src h {}).rows?) rows
   return rows
 
 def verifyEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) :

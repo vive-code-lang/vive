@@ -3,87 +3,75 @@ import Vive.Core.Optimize.Elision.Certificate
 
 namespace Vive.Core.Optimizer.Elision
 
-@[specialize] private def foldUntil (done : α → Bool) (visit : α → β → α) : List β → α → α
-  | [], state => state
-  | x :: xs, state => if done state then state else foldUntil done visit xs (visit state x)
+private theorem absent (free : g.Untouched [d]) : Form.coeff g (.word d) = 0 := by
+  have gone : g.terms.lookup (.word d) = none := by
+    apply List.lookup_eq_none_iff.mpr
+    intro t hit
+    simp only [bne_iff_ne]
+    intro eq
+    have := free t hit
+    simp [←eq,Variable.slot] at this
+  simp [Form.coeff,gone]
 
-/-- Visit reductions in certificate order. Each failure can update the
-    search state. Only try forwarding the goal when no reduction worked. -/
-def Edge.tryAlternatives (e : Edge) (g : Form) (hints : List Nat)
-    (initial : α) (done : α → Bool) (visit : α → Row → α) : α :=
-  foldUntil done visit (e.alternatives g hints) initial
+private theorem no_factors (r : Rule) (after : r.after.terms = [(.word d,k)]) (free : g.Untouched [d]) :
+    r.factors g [] = [] := by
+  unfold Rule.factors
+  simp [after,absent free]
+  split <;> simp [after] <;> rfl
 
-@[inline] private def tryDirect (e : Edge) (g : Form) (hints : List Nat)
-    (initial : α) (done : α → Bool) (visit : α → Row → α) : α :=
-  match e.writes with
-  | none => initial
-  | some slots =>
-    let reduced := foldUntil done (fun state (r : Rule) =>
-      foldUntil done (fun s k =>
-        (r.reduce g slots k).elim s (visit s)) (r.factors g hints) state) e.rules initial
-    if done reduced then reduced else
-      if g.Untouched slots then visit reduced [g] else reduced
+private theorem lo_factors (free : g.Untouched [d]) :
+    (Rule.lo (.word d) rhs needs).factors g [] = [] := no_factors _ rfl free
 
-private theorem foldUntil_done {done : α → Bool} {visit : α → β → α}
-    {xs : List β} {s : α} (h : done s) : foldUntil done visit xs s = s := by
-  cases xs <;> simp [foldUntil,h]
+private theorem hi_factors (free : g.Untouched [d]) (nz : 0 < scale) :
+    (Rule.hi (.word d) rhs needs scale).factors g [] = [] := by
+  apply no_factors _ (k:=-(scale:Int)) _ free
+  simp [Rule.hi,Form.plus,show (scale:Int) ≠ 0 by omega,Form.literal,Form.term,Terms.add,Terms.insert]
 
-private theorem foldUntil_append (done : α → Bool) (visit : α → β → α)
-    (xs ys : List β) (s : α) :
-    foldUntil done visit (xs ++ ys) s = foldUntil done visit ys (foldUntil done visit xs s) := by
-  induction xs generalizing s with
-  | nil => rfl
-  | cons _ _ ih =>
-    by_cases h : done s
-    · simp only [foldUntil_done h]
-    · simp [foldUntil,h,ih]
+theorem Edge.assignment_alternatives (target : assignment? op = some d) (free : g.Untouched [d]) :
+    (Edge.ofOp len inputs op ok).alternatives g [] = [[g]] := by
+  have changed : Elision.writes inputs op ok = some [d] := by
+    unfold assignment? at target
+    split at target <;> cases target <;> rfl
+  simp only [Edge.alternatives,Edge.ofOp,Edge.rules_mk,changed,if_pos free]
+  unfold assignment? at target
+  split at target <;> cases target
+  all_goals by_cases fit : d < len <;> simp [Rule.instruction,fit,lo_factors free,hi_factors free]
+  rename_i fn a b
+  cases fn <;> simp [Rule.arithmetic,Rule.add,lo_factors free,hi_factors free]
+  all_goals cases a <;> cases b <;> simp [Rule.mul,Rule.add,lo_factors free,hi_factors free,Nat.pow_pos]
 
-private theorem foldUntil_filterMap (done : α → Bool) (visit : α → β → α)
-    (f : γ → Option β) (xs : List γ) (s : α) :
-    foldUntil done visit (xs.filterMap f) s =
-    foldUntil done (fun s x => (f x).elim s (visit s)) xs s := by
-  induction xs generalizing s with
-  | nil => rfl
-  | cons x _ ih =>
-    by_cases h : done s
-    · simp only [foldUntil_done h]
-    · cases e : f x <;> simp [List.filterMap_cons,foldUntil,h,e,ih]
+/-- A jump or an assignment with no applicable multiplier can
+    forward an untouched goal without forcing the arithmetic rules. -/
+@[inline] def choices (ins : Instr) (edge : Thunk Edge) (g : Form) (hints : List Nat) : List Row :=
+  let skip : Bool := match ins with
+    | .jump _ => true
+    | .step op .. => hints.isEmpty && (assignment? op).any (fun d => g.terms.all (fun t => t.1.slot != d))
+    | _ => false
+  if skip then [[g]] else edge.get.alternatives g hints
 
-private theorem foldUntil_flatMap (done : α → Bool) (visit : α → β → α)
-    (f : γ → List β) (xs : List γ) (s : α) :
-    foldUntil done visit (xs.flatMap f) s =
-    foldUntil done (fun s x => foldUntil done visit (f x) s) xs s := by
-  induction xs generalizing s with
-  | nil => rfl
-  | cons _ _ ih =>
-    by_cases h : done s
-    · simp only [foldUntil_done h]
-    · simp [foldUntil_append,foldUntil,h,ih]
-
-/-- Stop after the first success without constructing the remaining alternatives. -/
-@[csimp] private theorem tryAlternatives_eq : @Edge.tryAlternatives = @tryDirect := by
-  funext α e g hints initial done visit
-  unfold Edge.tryAlternatives Edge.alternatives tryDirect
-  cases e.writes with
-  | none => rfl
-  | some slots =>
-    by_cases keep : g.Untouched slots <;>
-      simp only [keep,ite_true,ite_false,foldUntil_append,foldUntil,
-        foldUntil_flatMap,foldUntil_filterMap,ite_self]
-
-/-- Return the first successful result when failed reductions carry no state. -/
-@[inline] def Edge.findSome? (e : Edge) (g : Form) (check : Row → Option α) : Option α :=
-  e.tryAlternatives g [] none Option.isSome fun _ => check
-
-theorem Edge.findSome?_eq (e : Edge) (g : Form) (check : Row → Option α) :
-    e.findSome? g check = (e.alternatives g []).findSome? check := by
-  unfold Edge.findSome? Edge.tryAlternatives
-  generalize e.alternatives g [] = xs
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    cases h : check x with
-    | none => simpa [foldUntil,h] using ih
-    | some a => simp [foldUntil,h,foldUntil_done]
+theorem choices_eq {ins : Instr} {edge : Thunk Edge} (found : (pc,edge) ∈ searchEdges len inputs ins) :
+    choices ins edge g hs = edge.get.alternatives g hs := by
+  cases ins <;> try rfl
+  case jump dst =>
+    simp only [searchEdges,List.mem_singleton,Prod.mk.injEq] at found
+    rw [found.2]
+    change [[g]] = if g.Untouched [] then [[g]] else []
+    simp [Form.Untouched,Terms.Untouched]
+  rename_i op y n
+  unfold choices
+  dsimp only
+  split
+  · rename_i skip
+    simp only [Bool.and_eq_true,List.isEmpty_iff] at skip
+    obtain ⟨rfl, free⟩ := skip
+    cases h : assignment? op <;> simp [h,List.all_eq_true] at free
+    rename_i d
+    have untouched : g.Untouched [d] := by simpa [Form.Untouched,Terms.Untouched] using free
+    have seen : (pc,edge.get) ∈ edges len inputs (.step op y n) :=
+      mem_searchEdges.mp (List.mem_map.mpr ⟨(pc,edge),found,rfl⟩)
+    change (pc,edge.get) ∈ [(y,Edge.ofOp len inputs op true),(n,Edge.ofOp len inputs op false)] at seen
+    simp only [List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at seen
+    rcases seen with ⟨_,eq⟩ | ⟨_,eq⟩ <;> rw [eq,Edge.assignment_alternatives h untouched]
+  · rfl
 
 end Vive.Core.Optimizer.Elision

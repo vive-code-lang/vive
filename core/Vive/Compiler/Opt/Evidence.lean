@@ -86,7 +86,7 @@ def AccessGraph.evidence (paths : AccessGraph) (slot : Nat → String) (rows : R
         | none => searchEdges count paths.frames p.code[src]!
       for (next,e) in exits do
         if next != dst then continue
-        let some proof := e.get.findSome? goal (Option.guard fun needs => needs.all row.entails)
+        let some proof := (choices p.code[src]! e goal []).find? (fun needs => needs.all row.entails)
           | continue
         if !reported && proof != [goal] then
           reported := true

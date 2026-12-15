@@ -483,13 +483,19 @@ for that site. A loop preflight can still establish that the access fits.
 For the remaining loads and stores, the solver starts at each final access.
 It indexes the control-flow edges first. Two exits of an assignment can
 share a predecessor when the destination, write set and rules are identical.
-The search computes the frame effects and arithmetic rules when it first
-visits the edge. It tries each reduction until one succeeds. If none
-succeeds and the edge leaves the goal unchanged, it tries the goal itself.
-[The traversal proof](../Vive/Core/Optimize/Elision/Alternatives.lean)
-shows this has the same result as visiting the full list in order, even
-when a failed attempt changes the search state. For an access proved by
-this search, `vive opt inspect FILE ROOT --at PC` follows the first
+The search keeps pending prerequisites on an explicit stack. A distant
+guard can establish a bound across a long chain of assignments without
+nesting a host call for each edge. At each predecessor the solver walks the
+ordered list of reductions, including the unchanged goal when it fits,
+until one succeeds. A failed reduction can update the search state.
+A jump just carries the goal. So does a scalar assignment if there are
+no multiplier hints and the goal omits the destination. In both cases
+the [edge proof](../Vive/Core/Optimize/Elision/Alternatives.lean) shows
+that the ordered list has only this one alternative. With a single
+predecessor and a single prerequisite, the search goes directly to that
+prerequisite.
+
+For a proved access, `vive opt inspect FILE ROOT --at PC` follows the first
 alternative that the recorded facts justify on each incoming edge.
 When a source selector matches several accesses, their traces reuse
 the same instruction effects.
