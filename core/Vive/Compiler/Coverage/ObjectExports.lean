@@ -52,9 +52,12 @@ private def profileReport (g : Checked) (l : Native.Lowering) (name : String) (p
     let both ← t.entry product "vive_entry" read
     return exportReport both.base mode
 
-/-- Public C wrappers for a graph using typed objects. -/
+/-- Public C wrappers for typed objects and ordinary byte views. -/
 def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Value := do
-  guard (objectWork g q)
+  let objects := objectWork g q
+  unless objects do
+    guard (q.decl.args.any (·.ty.isByteView))
+    guard (units.external.get.toOption.any fun e => !C.Preprocessor.Projection.sensitive e.unit)
   let name := q.decl.name
   let missing (why : String) := if Native.ObjectC.applicable g && q.decl.args.any (·.ty.isWindow)
     then some (unsupported g name none why) else none
@@ -67,7 +70,7 @@ def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Va
     if indexedStorage g q then
       if let .ok cert := Rendered.ObjectStorage.Indexed.entry? g name product.unit "vive_entry" then
         return indexReport cert.worker true
-    if C.Preprocessor.Projection.sensitive product.unit then
+    if objects && C.Preprocessor.Projection.sensitive product.unit then
       match profileReport g lowering name product with
       | .ok report => return report
       | .error why => return ← missing why

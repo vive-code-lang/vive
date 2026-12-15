@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from check import PACKED, SOURCE, VIVE
+from check import CORE, PACKED, SOURCE, VIVE
 
 
 def prove(source, name, *additional):
@@ -120,6 +120,8 @@ if __name__ == '__main__':
     prove(SOURCE, 'mirror_cut', 'sourceOwnership', 'renderedObjects')
     prove(SOURCE, 'mark_payload', 'isolation', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'mark_readings', 'renderedWorker', 'renderedExport')
+    conditions = CORE.parent / 'surface/tests/control-flow/direct-conditions/typed.vive'
+    prove(conditions, 'partial', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'copy_entry', 'renderedObjects', 'renderedDestruction')
     for name in ('shift_entries', 'swap_pairs', 'save_history',
                  'fork_fields', 'relay_fields', 'fork_sides', 'fork_edges', 'fork_middle', 'fork_regions'):

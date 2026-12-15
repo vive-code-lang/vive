@@ -592,6 +592,14 @@ examples have `renderedWorker` and `renderedExport` proofs. This reader
 can also check a local scalar loan whose pointer operations disappear
 under optimization.
 
+For byte inputs, the object reader also checks plain C workers and
+public wrappers with bounded scalar values. In
+[`partial`](../../surface/tests/control-flow/direct-conditions/typed.vive),
+a loop can edit several bytes before its bounded counter overflows.
+`renderedWorker` and `renderedExport` cover those edits on refusal even
+though `renderedViews` cannot read this worker. The view reader keeps its
+own verdict, including for byte loops with separate speed profiles.
+
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`
 follows the full byte view and the cut in sample units. When the bytes

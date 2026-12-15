@@ -158,6 +158,21 @@ def objectWork (g : Checked) (root : CheckedProc) :=
       | .step (.openWindow w) .. => w.series?.isNone
       | _ => false
 
+private def plainWorker? (g : Checked) (l : Native.Lowering) (root : String)
+    (unit : C.TranslationUnit) : Option Value := do
+  let cert ← (Rendered.ObjectWorkers.inspect g l root unit).toOption
+  return workerReport cert .plain
+
+/-- Try the object reader on a plain byte worker outside the view reader's
+    vocabulary, including bounded scalars and partial edits. -/
+def renderedByteWorker? (g : Checked) (l : Native.Lowering) (root : String)
+    (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
+  let q ← g.findProc? root
+  guard (q.decl.args.any (·.ty.isByteView) && !(objectWork g q))
+  let code ← product.get.toOption
+  guard (!C.Preprocessor.Projection.sensitive code.unit)
+  plainWorker? g l root code.unit
+
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
     (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
   let q ← g.findProc? root
@@ -190,7 +205,6 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
     return incomingReport false
   if (Rendered.BufferFactories.inspect g root (l.toModule.symbol root) emitted.unit).isSome then
     return factoryReport false
-  let cert ← (Rendered.ObjectWorkers.inspect g l root emitted.unit).toOption
-  return workerReport cert .plain
+  plainWorker? g l root emitted.unit
 
 end Vive.Compiler.Coverage
