@@ -564,6 +564,8 @@ def _operand_ranges(src, requests):
             continue
         i = form["selector"]
         first = ts[i]
+        if first in src.caller_rows[0]:
+            continue
         dots = i + int(first.text.isdecimal())
         if dots + 1 >= len(ts) or ts[dots].text != ".." or not ts[dots+1].text.isdecimal():
             continue
@@ -694,7 +696,18 @@ def _table_input(src, selector, uses, end):
     """One invocation can select several named tables in an outer loop."""
     def argument(role, inputs):
         request = {selector: (selector.start, role, inputs)}
-        return instance_arguments(src, request, caller_scope=True, unused="_").get(selector)
+        name = instance_arguments(src, request, caller_scope=True, unused="_").get(selector)
+        if role != "row_list" or not name:
+            return name
+
+        def supplied(render):
+            # Each checked list already includes the catalog reads in its bounds.
+            for at, (width, _) in src.selector_marks.items():
+                if selector.start <= at < end:
+                    render(at, at + width)
+            return name
+
+        return supplied
 
     def sites(use):
         return (sites(use.parent) if use.parent else ()) + (use.site,)
@@ -812,13 +825,6 @@ def _selected_cells(src):
             src.replace(*span, ", ".join(names))
     for line, groups in variants.items():
         _stage_branches(src, line, groups)
-    inline = {}
-    for f in src.selectors:
-        if f["cells"]:
-            end = f["first"] - 1
-            if src.tokens[end].text == "=>":
-                end -= 1
-            inline[src.tokens[f["selector"]]] = src.tokens[end].end
     if src.value_calls:
         columns.quoted_workers(src, workers, instance_arguments)
     _selector_integers(src)
@@ -842,12 +848,17 @@ def _selected_cells(src):
         for name in aliases | {member}:
             selected[pos, (instance, name)] = n
     operands = columns.integer_operands(src, selected, instance_arguments)
-    for selector, uses in tables.items():
+    for form in src.selectors:
+        selector = src.tokens[form["selector"]]
+        if not (uses := tables.get(selector)):
+            continue
         edited = src.static_lists.pop(selector.start, None)
         if edited is None and selector.start not in src.varying_selectors:
             continue
-        span = NAME.match(src.text, selector.start)
-        end = span.end() if span else inline.get(selector, selector.end)
+        last = form["first"] - 1
+        if src.tokens[last].text == "=>":
+            last -= 1
+        end = src.tokens[last].end
         if name := _table_input(src, selector, uses, end):
             src.input_patterns.add(selector.start)
             src.replace(selector.start, end, name)

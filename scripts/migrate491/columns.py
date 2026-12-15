@@ -553,8 +553,7 @@ def observed_rows(src):
     sites = {}
     for form in src.selectors:
         t = src.tokens[form["selector"]]
-        if t.text.isidentifier() or t.text in ("{", "["):
-            sites[t.line, None] = sites[t.line, t.column] = t
+        sites[t.line, None] = sites[t.line, t.column] = t
     return [(t, data) for site, data in src.trace("selector_rows") if (t := sites.get(tuple(site)))]
 
 

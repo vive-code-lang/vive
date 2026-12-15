@@ -1,8 +1,10 @@
+codes Level = Low Mid High
 fn pass(item:word):word => item
-fragment Visit(dst,item)
-  static for item in [3 4]
+fragment Visit(dst,item,extra=2)
+  static for item in 3..(Level.len + extra)
     count := fn(item:word):word => pass(..)? +% item
-    dst +%= count(7)?
+    named := fn({item}:word):word => pass(..)? +% item
+    dst +%= count(7)? +% named(11)?
   static for item in [low high]
     read := fn(alt:word):word => pass(..)? +% item
     dst +%= read(12)?
@@ -13,4 +15,4 @@ fn main() -> out:word
   out = 0
   Visit(out,item)
   out = out *% 1000
-  Visit(out,alt)
+  Visit(out,alt,3)
