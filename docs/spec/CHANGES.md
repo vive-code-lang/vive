@@ -4,6 +4,10 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 514 / contract 526 — Include generated catalog counts in public API reviews
+
+Use `Book::*.len` for a catalog count. When a template input can select `*` in `Book::{member}.len`, both API readers include that count when comparing generated layouts and signatures. Recheck downstream callers when adding or removing a member. A dotted `book.len` still reads a stored field.
+
 ## Draft 513 / contract 525 — Declare where a fragment runs its caller’s block
 
 In a statement fragment, write `..body` on its own line where the caller’s block runs. When the selected rows include this splice, `expand` requires a nonempty indented block. Omit the block when there is no splice. To forward the block, indent `..body` under the nested call. [Migrate](../migration.md) a draft 491 provider with its callers and review any external callers separately.
@@ -11510,3 +11514,5 @@ Interface review at `202960a26f9372b76df227ea60db432e0b9a0bcb`: Reviewed hidden 
 Interface review at `c5242146eb68e79c30d0c3c1ff8950c64bd35289`: Reviewed aliased resident preflights, omitted window endpoints and the independent source replay against the scalar and mutable-row fixtures.
 
 Interface review at `81b6d622ae1bd1b8a7d3dedcbc302c3600bff090`: Reviewed quoted role slots, fragment block splices and column bindings, draft migration, loop profile history, branch and object worker readers, typed comparisons, call inputs and matching grammar proofs.
+
+Interface review at `6e48e9da951b3a3af941c705975f2c076c4cd2d7`: Reviewed public template count dependencies, editor signature scope, draft receiver and count preservation, interval restoration, and worker, caller and block placement proofs.
