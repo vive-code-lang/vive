@@ -6,7 +6,7 @@ from functools import cached_property
 import re
 
 from .draft import Draft, Token
-from .edits import fresh
+from .edits import all_spellings, fresh
 from .templates import argument_start, parenthesized, target_start
 
 
@@ -191,7 +191,7 @@ class SharedExpansion:
         layout = tuple((name, tuple(operands.get(k, k) for k in values))
                        for name, values in sorted(choices.items()))
         if layout not in self.wrappers:
-            taken = {t.text for src in self.caller.files.values() for t in src.tokens}
+            taken = all_spellings(self.caller.files.values())
             taken.update(pattern.format(k) for previous, pattern in self.wrappers.items()
                          for (_, k), _ in previous)
             # A literal prefix selects a helper here. If two callers supply

@@ -35,7 +35,7 @@ def select(src, roots):
     tree["declarations"] = [d for d in tree["declarations"] if d["name"]["text"] in live]
     src.provider_plans = {n: p for n, p in src.provider_plans.items() if n.rpartition(".")[2] in live}
     src.signatures = [s for s in src.signatures if s["name"] in live]
-    external = {t.text for t in src.tokens} - rows.keys()
+    external = src.spellings - rows.keys()
     src.bindings["used"] = [n for n in src.bindings["used"] if n in external]
 
 

@@ -2,7 +2,7 @@
 from bisect import bisect_left
 from collections import defaultdict
 from functools import cached_property
-from itertools import groupby, pairwise, takewhile
+from itertools import pairwise, takewhile
 import json
 import os
 from pathlib import Path
@@ -60,6 +60,13 @@ def _run(draft, tool, *args, cwd=None, request=None):
 
 class Draft(Source):
     member_inputs = cached_property(substitutions.member_inputs)
+
+    def unquoted_names(self):
+        return {name.strip("`") for name in self.spellings}
+
+    def token_at(self, offset):
+        if (i := self.token_index.get(offset)) is not None:
+            return self.tokens[i]
 
     def index_at(self, offset):
         """Find the first authored token starting at or after the offset."""
@@ -305,11 +312,17 @@ class Draft(Source):
         self.set_tokens(tokens)
 
     def set_tokens(self, tokens):
-        """Index the authored tokens by source line and starting offset."""
+        """Index the authored tokens by line, offset and spelling."""
         self.tokens = tokens
-        self.token_index = {t.start: i for i, t in enumerate(tokens)}
+        self.spellings = set()
+        self.token_index = {}
+        rows = defaultdict(list)
+        for i, token in enumerate(tokens):
+            rows[token.line].append(token)
+            self.token_index[token.start] = i
+            self.spellings.add(token.text)
+        self.rows = dict(rows)
         self._declarations = None
-        self.rows = {line: list(row) for line, row in groupby(tokens, key=lambda t: t.line)}
 
     def bundled(self, file, layer="core"):
         """Name an SDK module only when the patch does not include its source."""

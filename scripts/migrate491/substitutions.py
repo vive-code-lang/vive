@@ -4,7 +4,7 @@ from functools import cache
 
 from . import columns
 from .names import quote_place
-from .edits import fresh, indent
+from .edits import all_spellings, fresh, indent
 from .templates import NAME, expand_name
 
 
@@ -261,7 +261,7 @@ def eager_names(files, owner, rows, catalogs):
                     labels[src, t] = site
     if not observed or not (reads or labels):
         return
-    names = {t.text for src in files.values() for t in src.tokens}
+    names = all_spellings(files.values())
     actuals = {f"{src.path}:{line}": dict(args) for src in files.values()
                for line, args in src.trace("template_actuals")}
 
@@ -635,7 +635,7 @@ def _rename_formals(src, header, fragment):
     _, end = parameter_range(header)
     private = {t.text: t.column for t in header[end+1:] if t.text in fragment.conflicts}
     columns = {key: col for row, (key, col) in src.trace("template_formal") if row == header[0].line} | private
-    taken = {t.text for t in src.tokens} | fragment.inputs
+    taken = src.spellings | fragment.inputs
     renamed = {}
     for key in sorted(fragment.conflicts):
         if key in columns:
@@ -721,14 +721,13 @@ def _worker_roles(src):
     reads = src.trace("worker_reads")
     if not reads:
         return roles
-    words = {t.start: t.text for t in src.tokens}
     for _, (file, (names, sites)) in reads:
         names = set(names)
         for line, col in sites:
             path, line, col = src.authored(file, line, col)
             if path == src.path:
                 pos = src.offset(line, col)
-                if words.get(pos) in names:
+                if (token := src.token_at(pos)) and token.text in names:
                     roles.add(pos)
     return roles
 

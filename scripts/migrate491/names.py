@@ -28,7 +28,7 @@ def private_workers(src, local, closures, conflicts):
     workers.update((name, True) for name in closures if name in types)
     if not workers:
         return {}
-    used = {t.text.strip("`") for t in src.tokens} | local | src.namespace_labels
+    used = src.unquoted_names() | local | src.namespace_labels
     used.update(p["sourceName"] for p in src.procedures)
     renamed = {key: fresh(used, key[0] + "_fn") for key in sorted(workers)}
     local.update(renamed.values())
@@ -36,7 +36,7 @@ def private_workers(src, local, closures, conflicts):
 
 
 def fresh_alias(src, stem, reserved=()):
-    used = {t.text.strip("`") for t in src.tokens} | set(src.bindings["used"])
+    used = src.unquoted_names() | set(src.bindings["used"])
     return fresh(used.union(reserved), stem)
 
 
@@ -116,7 +116,7 @@ def _quote_actual(src, token, uses, name):
             # Captured defaults are supplied explicitly at this use.
             return default == name
         at = src.offset(line, column)
-        token = src.tokens[src.token_index[at]]
+        token = src.token_at(at)
     if token.text != name:
         return False
     src.replace(token.start, token.end, quote_place(name))

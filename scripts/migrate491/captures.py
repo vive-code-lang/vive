@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 from . import columns, substitutions, templates
-from .edits import fresh
+from .edits import all_spellings, fresh
 from .fields import bind_fields
 from .names import fresh_alias, private_workers, quote_place, receiver_roles, storage_parts
 from .products import TYPED, type_rows
@@ -73,7 +73,7 @@ class Fragment:
 
     def column_name(self, src, key):
         if key not in self.column_names:
-            alias = fresh(self.inputs | {t.text for t in src.tokens}, "column_" + key)
+            alias = fresh(self.inputs | src.spellings, "column_" + key)
             self.column_names[key] = self.member(alias, key, {})
         return self.column_names[key]
 
@@ -699,7 +699,7 @@ def _joined_prefixes(owner, rows, requests, stems, arguments):
                 given[use] = fallback
         group = f, word, frozenset(given.items())
         if group not in roles:
-            name = fresh(f.inputs | {t.text for t in src.tokens}, "prefix_" + key)
+            name = fresh(f.inputs | src.spellings, "prefix_" + key)
             roles[group] = f.member(name, word, given)
         return roles[group]
 
@@ -725,7 +725,7 @@ def _caller_columns(files, owner, words, rows):
 
     @cache
     def suffix(src, f, tail):
-        key = fresh(f.inputs | {t.text for t in src.tokens}, "suffix_" + tail)
+        key = fresh(f.inputs | src.spellings, "suffix_" + tail)
         return f.member(key, tail, {})
 
     loops = {str(path): src.static_scopes.values() for path, src in files.items()}
@@ -801,7 +801,7 @@ def _caller_columns(files, owner, words, rows):
         if (any(selected in owner[site].supplied_columns for site in route[:-1])
                 and (item := columns.input_values(provider, head[0], name))):
             form, cells = item
-            role = fresh({t.text for t in provider.tokens}, "chosen_" + name)
+            role = fresh(provider.spellings.copy(), "chosen_" + name)
             selected = "{" + columns.add(provider, form, role, cells).strip("{}") + "}"
         parent = owner.get(route[-1])
         bare = parent.column_names.get(name, name) if parent else name
@@ -926,7 +926,7 @@ def _caller_columns(files, owner, words, rows):
         if name not in f.caller_columns:
             reserved = {name, "{" + name + "}", "`" + name + "`"} & f.bound
             stem = name.strip("{}")
-            f.caller_columns[name] = fresh(f.inputs | {t.text for t in src.tokens}, "caller_" + stem) if reserved or stem != name else name
+            f.caller_columns[name] = fresh(f.inputs | src.spellings, "caller_" + stem) if reserved or stem != name else name
         return f.caller_columns[name]
 
     # A default can join an earlier argument without selecting a column.
@@ -1136,7 +1136,7 @@ def _capture_name(src, family, t, marks, explicit=True):
     family.share({name})
     if name in family.bound or "{" + name + "}" in family.bound:
         if name not in family.supplied_names:
-            used = {t.text for t in src.tokens} | {v.strip("{}") for v in family.supplied_names.values()}
+            used = src.spellings | {v.strip("{}") for v in family.supplied_names.values()}
             key = "caller_" + name
             while key in used:
                 key += "_"
@@ -1327,7 +1327,7 @@ def _captured_name(scopes, rows):
                 sites[use].add(tuple(parents))
             values = {site: prefix(rows[site][0], scopes[site], text, callers, stem) if () not in callers else text
                       for site, callers in sorted(sites.items())}
-            role = fresh(fragment.inputs | {k.text for k in src.tokens}, stem + text)
+            role = fresh(fragment.inputs | src.spellings, stem + text)
             shared[group] = fragment.member(role, text, values)
         return shared[group]
 
@@ -1831,7 +1831,7 @@ def _linked_names(files, declared, casts):
 
     @cache
     def reserved(src):
-        taken = declared[src] | set(src.bindings["used"]) | {t.text.strip("`") for t in src.tokens}
+        taken = declared[src] | set(src.bindings["used"]) | src.unquoted_names()
         taken.update(n for _, names in src.bindings["exports"] for n in names)
         return taken
 
@@ -2186,7 +2186,7 @@ def _procedure_parameters(files, families):
     for path in sorted({file for file, _ in headings}):
         if not (src := files.get(Path(path))):
             continue
-        used = {t.text.strip("`") for t in src.tokens} | set(src.bindings["used"]) | src.selected_types.keys()
+        used = src.unquoted_names() | set(src.bindings["used"]) | src.selected_types.keys()
         for header, _, body in src.declarations({"fn", "proc"}):
             site = path, header[0].line
             if not (bound := headings.get(site)):
@@ -2336,7 +2336,7 @@ def _value_operations(files, scopes, pending, declared, siblings):
         if not hidden and (closure or key not in workers):
             return name
         if key not in original:
-            names = {t.text for src in files.values() for t in src.tokens}
+            names = all_spellings(files.values())
             role = fresh(names | scope.inputs, name + "_worker")
             original[key] = role
             spelling[scope, role] = name

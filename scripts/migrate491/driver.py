@@ -1,6 +1,6 @@
 """Propose a draft 491 migration and check the complete replacement before writing."""
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter
 import difflib
 from functools import cache
 import json
@@ -38,11 +38,8 @@ def rewrite(src, module):
         return values.rewrite(src, module)
     braced.indented(src)
     blocks = braced.worker_blocks(src) | embedded.rewrite(src)
-    rows = defaultdict(list)
-    for token in src.tokens:
-        rows[token.line].append(token)
-    rewrite_statements(src, (part for n, row in rows.items() for part in blocks.get(n, (row,))))
-    assignments.rewrite(src, rows, blocks)
+    rewrite_statements(src, (part for n, row in src.rows.items() for part in blocks.get(n, (row,))))
+    assignments.rewrite(src, src.rows, blocks)
     for rule in LINE_RULES:
         rule.rewrite(src)
     return ()
@@ -214,7 +211,7 @@ def compare_signatures(src, signatures, prefix="", private=None, changed_grants=
                 parent = params[loan["parentInput"]]["name"]
                 cell, code = module.functions[old["name"]]["result"]["Result"]
                 cell, code = module.lexical(cell), module.lexical(code)
-                names = {t.text for t in src.tokens}
+                names = src.spellings.copy()
                 old["success"] = [dict(name=values.fresh(names, "resident"), type=cell + "@" + parent)]
                 old["failure"] = [dict(name=values.fresh(names, "issue"), type=code)]
         fields = ["type_params", "parameters", "success", "failure"]

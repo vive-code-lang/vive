@@ -92,7 +92,7 @@ def slice_roles(src, signature):
 
 def rewrite_types(src):
     kinds = {"ref", "slice", "array"}
-    if not any(t.text in kinds for t in src.tokens):
+    if kinds.isdisjoint(src.spellings):
         return
     declarations = headers(src)
     physical = {h.tokens[0].line for h in declarations if h.physical}

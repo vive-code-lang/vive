@@ -185,7 +185,7 @@ def _sibling_windows(src, ts, eq):
                  if first.start < pos < ts[-1].end for key, _ in roles)
 
     def declarations(render):
-        used = {t.text for t in src.tokens}
+        used = src.spellings.copy()
         bindings, aliases = [], []
         for name, part in zip(names, operands):
             slot = render(name.start, name.end)

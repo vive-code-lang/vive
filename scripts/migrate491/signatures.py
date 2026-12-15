@@ -609,7 +609,7 @@ def _layouts(src, declarations, inferred, shared, callers):
         return any(params.intersection(re.findall(r"[\w.]+", ty))
                    for _, _, fields in roles for _, ty, _, _ in fields)
 
-    names = {t.text for t in src.tokens}
+    names = src.spellings.copy()
 
     @cache
     def grouped(chosen):

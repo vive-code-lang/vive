@@ -387,7 +387,7 @@ def _replace_set(src, name, site, t, i):
                 src.replace(row[12].end, row[-1].end, "")
                 return
     if name not in src.stored_replacements:
-        taken = {t.text for t in src.tokens} | set(src.stored_replacements.values())
+        taken = src.spellings | set(src.stored_replacements.values())
         src.stored_replacements[name] = fresh(taken, "store_replacement")
     src.replace(site.start, t.end, src.stored_replacements[name])
 

@@ -241,7 +241,7 @@ def _template_input(provider, head, base, actual, partial):
             shared.supply(["syntax " + name], lambda site: [actual[site]])
             provider.instance_inputs[key] = name
             return name
-    used = {t.text for t in provider.tokens} | set(provider.instance_inputs.values())
+    used = provider.spellings | set(provider.instance_inputs.values())
     name, index = base, 1
     while name in used:
         name, index = f"{base}{index}", index + 1
@@ -1189,7 +1189,7 @@ def _private_parameters(src):
     if not arity:
         return
     # Provider parameter names can coincide with this family's inputs.
-    taken = {t.text for t in src.tokens} | src.selected_types.keys()
+    taken = src.spellings | src.selected_types.keys()
     params = [fresh(taken, "T") for _ in range(arity)]
 
     for row, k, _ in aliases:

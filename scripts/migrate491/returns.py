@@ -1,5 +1,4 @@
 """Make the transfers selected by draft lowering explicit."""
-from bisect import bisect_left, bisect_right
 from collections import defaultdict
 
 from .edits import comments, indent
@@ -101,7 +100,7 @@ def _tuple_body(src, row, token):
     src.replace(start, row[-1].end, write)
 
 
-def _forwarded_editors(src, tokens):
+def _forwarded_editors(src):
     editors = set()
     for row in src.rows.values():
         start = None
@@ -116,7 +115,7 @@ def _forwarded_editors(src, tokens):
                 start = None
     for offset, origin in src.trace("editorExits"):
         parent = _offset(src, origin)
-        if parent in tokens and tokens[parent].text == "edit" and parent not in editors:
+        if (decl := src.token_at(parent)) and decl.text == "edit" and parent not in editors:
             src.review(offset, "this region returns from a resident edit. Bind its result and yield it in that edit")
     return editors
 
@@ -161,9 +160,9 @@ def _fallback(src, token, op, span):
     src.replace(at, end, fallback)
 
 
-def _exits(src, tokens):
+def _exits(src):
     fallback = dict(src.trace("fallback"))
-    forwarded = _forwarded_editors(src, tokens)
+    forwarded = _forwarded_editors(src)
     predicates = {offset: _offset(src, start) for offset, start in src.trace("predicates")}
     actions = defaultdict(set)
     bodies = set()
@@ -174,8 +173,8 @@ def _exits(src, tokens):
         if src.position(offset)[0] in src.catalogs:
             continue
         parent = _offset(src, declaration)
-        editor = parent in tokens and tokens[parent].text == "edit"
-        token = tokens.get(offset)
+        editor = (decl := src.token_at(parent)) is not None and decl.text == "edit"
+        token = src.token_at(offset)
         if op == "inline" and parent in blocks and token:
             op = "fail" if token.text == "fail" else "return"
         if op == "inline" or parent in expressions:
@@ -195,7 +194,7 @@ def _exits(src, tokens):
         actions[offset].add(op)
 
     for offset in bodies:
-        token = tokens.get(offset)
+        token = src.token_at(offset)
         if token and token.text == "if":
             _tuple_body(src, src.rows[token.line], token)
 
@@ -204,7 +203,7 @@ def _exits(src, tokens):
             src.review(offset, "this transfer targets different scopes in different expansions")
             continue
         op = choices.pop()
-        token = tokens[offset]
+        token = src.token_at(offset)
         if offset in predicates:
             test = predicates[offset]
             if test is None:
@@ -228,26 +227,25 @@ def _exits(src, tokens):
             src.replace(after.start, after.start, op + " ", order=-5)
 
 
-def _stores(src, tokens, event):
+def _stores(src, event):
     groups = defaultdict(set)
     for offset, sites in src.trace(event):
         groups[offset].add(tuple(_offset(src, site) for site in sites))
     for offset, arms in groups.items():
-        if offset not in tokens or any(p not in tokens for arm in arms for p in arm):
+        if offset not in src.token_index or any(p not in src.token_index for arm in arms for p in arm):
             src.review(offset, "locate this conditional assignment in the expanded source")
             continue
-        yield tokens[offset], [tuple(tokens[p] for p in arm) for arm in sorted(arms)]
+        yield src.token_at(offset), [tuple(src.token_at(p) for p in arm) for arm in sorted(arms)]
 
 
-def _frame_exits(src, tokens):
+def _frame_exits(src):
     """Keep the draft's chosen destinations and publish the whole row together."""
     exits = defaultdict(set)
     for start, (arm, end, fields) in src.trace("frame_exit"):
-        if start not in tokens or tokens[start].text != "return":
+        if not (first := src.token_at(start)) or first.text != "return":
             continue
         row = tuple((name, *(_offset(src, pos) for pos in sites)) for name, *sites in fields)
         exits[start].add((arm, _offset(src, end), row))
-    starts = list(tokens) if exits else []
     for start, choices in exits.items():
         if len(choices) != 1:
             src.review(start, "expansions select different physical return slots")
@@ -257,12 +255,12 @@ def _frame_exits(src, tokens):
 
         left = [start] + [last for _, _, _, last in row]
         right = [first for _, _, first, _ in row] + [end]
-        notes = "".join(comments(src, src.tokens[bisect_left(starts, a):bisect_right(starts, b)])
+        notes = "".join(comments(src, src.tokens[src.index_at(a):src.index_at(b + 1)])
                         for a, b in zip(left, right))
 
         for _, _, first, last in row:
             # The draft exit reader also accepted move(place).
-            value = src.tokens[bisect_left(starts, first):bisect_left(starts, last)]
+            value = src.tokens[src.index_at(first):src.index_at(last)]
             if value[0].text == "move" and len(value) > 1 and value[1].text == "(":
                 src.replace(value[1].start, value[1].end, " ")
                 src.replace(value[-1].start, value[-1].end, "")
@@ -273,7 +271,7 @@ def _frame_exits(src, tokens):
             names, values = [], []
             for name, key, first, last in row:
                 if key != first:
-                    name = render(key, tokens[key].end)
+                    name = render(key, src.token_at(key).end)
                 elif name in ("true", "false"):
                     name = f"`{name}`"
                 names.append(name)
@@ -284,12 +282,11 @@ def _frame_exits(src, tokens):
 
 
 def rewrite(src):
-    tokens = {t.start: t for t in src.tokens}
-    _frame_exits(src, tokens)
-    _exits(src, tokens)
-    for dst, arms in _stores(src, tokens, "choices"):
+    _frame_exits(src)
+    _exits(src)
+    for dst, arms in _stores(src, "choices"):
         _assignment(src, dst, arms)
-    for first, arms in _stores(src, tokens, "tupleConditions"):
+    for first, arms in _stores(src, "tupleConditions"):
         if len(arms) == 1:
             _tuple_update(src, first, *arms[0])
         else:

@@ -24,9 +24,10 @@ def rewrite(src):
     # Separate touching operands where the draft reader started another argument.
     arguments = {src.offset(line, col) for line, args in src.trace("template_actuals")
                  for _, (col, _) in args[1:] if col is not None}
-    for left, arg in pairwise(src.tokens):
-        if arg.start in arguments and left.end == arg.start and left.text not in (",", "("):
-            src.replace(arg.start, arg.start, " ")
+    for pos in arguments & src.token_index.keys():
+        left = src.tokens[src.token_index[pos] - 1]
+        if left.end == pos and left.text not in (",", "("):
+            src.replace(pos, pos, " ")
     for line in src.trace("template_headers"):
         pos = src.offset(line)
         src.replace(pos, pos, "pub ")

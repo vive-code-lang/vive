@@ -199,7 +199,7 @@ def _select_aliases(src, manifests):
     if not moves:
         return {}
     own, sites = protocol_sites(src)
-    occupied = {t.text for t in src.tokens} | owners.keys()
+    occupied = src.spellings | owners.keys()
     declared = {s["name"] for s in src.signatures if s["scope"] == "local"}
     qualified = {key for key, _ in src.method_imports} | {key for _, _, key, _, _ in _qualified(src)}
     workers = {}

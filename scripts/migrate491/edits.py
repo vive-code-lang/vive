@@ -32,6 +32,10 @@ def indent(text, prefix):
     return "".join(prefix + row if row.strip() else row for row in source_lines(text))
 
 
+def all_spellings(sources):
+    return set().union(*(src.spellings for src in sources))
+
+
 def fresh(names, name):
     # An unnamed provider result has an internal Core slot name.
     if not name.isidentifier():

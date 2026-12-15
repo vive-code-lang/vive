@@ -4,7 +4,8 @@ from pathlib import Path
 
 from . import braced, imports, packets
 from .providers import Review
-from .values import Module, fresh, reference
+from .edits import all_spellings, fresh
+from .values import Module, reference
 
 
 def _bridge(module, decl, proc, physical, frame, *, local=None, spelling=str):
@@ -91,7 +92,7 @@ def bind(selection, files):
         members = [files[root / n] for n in [*unit["core"], *unit.get("surface", [])]]
         report = api.request({"operation": "migration"})
         module = Module(report)
-        names = {t.text for src in [api, *members] for t in src.tokens}
+        names = all_spellings([api, *members])
         procs = {p["sourceName"]: (src, p) for src in members for p in src.procedures}
         calls = defaultdict(list)
         for src, p in procs.values():
@@ -248,7 +249,7 @@ def frame_entries(files, modules, manifests):
         owner = files[path]
         for src, sites in callers.items():
             if src.path not in names:
-                names[src.path] = {t.text for t in src.tokens}
+                names[src.path] = src.spellings.copy()
             written = getattr(owner, "package_members", {}).get(name, name) if src is not owner else name
             alias = src.qualifiers.get(str(path))
             if alias and dict(src.bindings["origins"]).get(name) != str(path):

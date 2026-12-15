@@ -581,7 +581,7 @@ def quoted_workers(src, owners, select):
         pos, _, name, _ = key
         direct[pos, name].add(key)
     for (pos, name), keys in sorted(direct.items()):
-        token = src.tokens[src.token_index[pos]]
+        token = src.token_at(pos)
         literal = token.text.strip("`") == name
         target = spelling(keys, name, pos if literal else None)
         if target == name:

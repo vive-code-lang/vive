@@ -424,7 +424,7 @@ def rewrite(src):
         select(path, name, name)
 
     local = {}
-    words = {t.text.strip("`") for t in src.tokens} | src.worker_imports
+    words = src.unquoted_names() | src.worker_imports
     # A composed call such as Route_{suffix} also needs the full import.
     words.update(name for _, (_, (name, _)) in src.trace("worker_alias"))
     for name, (kind, target) in bindings.items():

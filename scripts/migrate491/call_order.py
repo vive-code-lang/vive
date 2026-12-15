@@ -1,5 +1,4 @@
 """Preserve draft late reads and locally handled selection failures."""
-from collections import defaultdict
 import re
 
 from .edits import indent, source_lines, split_tokens
@@ -265,11 +264,7 @@ def rewrite(src):
     receivers = {at: method.partition("<")[0] for at, (method, *_) in src.trace("methods")}
     receivers.update(src.supplied_methods)
     forwards = {at: roles for at, (kind, roles) in src.trace("forwarding") if kind in ("mixed", "fields")}
-    rows = defaultdict(list)
-    names = set()
-    for token in src.tokens:
-        rows[token.line].append(token)
-        names.add(token.text)
+    names = src.spellings.copy()
     seen = {}
     for at, stage, event in sorted(events, key=lambda e: e[0]):
         if at in seen:
@@ -277,7 +272,7 @@ def rewrite(src):
                 src.review(at, "expanded calls need different argument snapshots")
             continue
         seen[at] = event
-        row = rows[src.position(at)[0]]
+        row = src.rows.get(src.position(at)[0], ())
         try:
             i = next(j for j, token in enumerate(row) if token.start >= at)
             receiver = None

@@ -712,9 +712,8 @@ def prepare(src, arithmetic):
     report = src.request({"operation": "migration"})
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
-    module.names = {t.text for t in src.tokens}
     module.value_workers = src.value_workers
-    module.names.update(module.value_workers.values())
+    module.names = src.spellings.union(module.value_workers.values())
     module.scalar_calls = src.scalar_calls
     if "valid" in module.scalar_calls.values():
         module.validator = fresh(module.names, "utf8_valid")

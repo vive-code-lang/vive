@@ -1,12 +1,12 @@
 """Keep the owners selected by draft file and procedure defaults."""
 from collections import Counter, defaultdict
 
-from .edits import fresh
+from .edits import all_spellings, fresh
 
 
 def rewrite(files):
     member_rows = {site for src in files.values() for _, (site, _) in src.trace("bare_members")}
-    taken = {t.text for src in files.values() for t in src.tokens}
+    taken = all_spellings(files.values())
     for src in files.values():
         _rewrite(src, member_rows, taken)
 

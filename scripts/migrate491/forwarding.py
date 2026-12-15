@@ -175,7 +175,7 @@ def _shadowed(src, sites, projected):
             needed[src.tokens[i].start].update(names)
         except (KeyError, ValueError):
             src.review(at, "spell out the forwarded places in this static row")
-    used = {t.text for t in src.tokens}
+    used = src.spellings.copy()
     selected = {span[0] for span, _, _ in src.inner_cells}
     for ((line, col), key), positions in uses.items():
         if not any(key in needed.get(at, ()) for at, term in positions if term == ".."):

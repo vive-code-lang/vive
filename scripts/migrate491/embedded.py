@@ -26,7 +26,7 @@ def rewrite(src):
     module = values.Module(report, src.signatures)
     # The embedded checker calls the physical word Word in every procedure.
     module.domains.pop("Word", None)
-    module.names = {t.text for t in src.tokens}
+    module.names = src.spellings.copy()
     for sig in src.signatures:
         if sig["kind"] == "physical":
             module.modes[sig["name"]] = {p["name"]: p["mode"] for p in sig["parameters"]}
