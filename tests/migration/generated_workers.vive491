@@ -22,8 +22,12 @@ fragment Finish n
   return n
 fragment Selected dst i
   f := fn:First
-    static for x in [i]
-      expand Finish((x + i))
+    static saved := i
+    static if saved == i
+      static for x in [i]
+        expand Finish((x + i))
+    static else
+      return 0
   dst = f(1)?
 fn main() -> out:word
   total := 0

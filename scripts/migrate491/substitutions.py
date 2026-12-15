@@ -830,27 +830,32 @@ def _worker_roles(src):
     reads = src.trace("worker_reads")
     if not reads:
         return roles
-    selectors = {src.tokens[f["head"]].start: src.tokens[f["selector"]:f["first"]] for f in src.selectors}
-    for _, ((file, head), (names, sites)) in reads:
+    blocks = {pos for pos, _ in src.trace("worker_block")}
+    for at, ((file, head), (names, sites)) in reads:
         names = set(names)
         outer = src.invocations.get((file, head), [])
-        for line in {i for i, _ in sites}:
-            # A call that supplied a worker row disappeared during expansion.
-            # Recover its arguments from the first invocation inside the worker.
+        # The closing delimiter survives layout. Earlier rows can have
+        # supplied a static condition, binding or selector with no tokens left.
+        inside = range(head + 1, sites[-1][0]) if at in blocks else ()
+        for line in set(inside).union(i for i, _ in sites):
             calls = src.invocations.get((file, line), [])
             depth = len(calls) - len(outer)
             if depth > 0 and calls[depth:] == outer:
+                # The first invocation inside the worker consumed this row.
                 (caller, original), _ = calls[depth - 1]
-                if src.path_for(caller) == src.path:
-                    roles.update(t.start for t in src.rows.get(original, ()) if t.text in names)
+                path = src.path_for(caller)
+            elif line in inside and calls == outer:
+                path, original, _ = src.authored(file, line, 1)
+            else:
+                continue
+            if path == src.path:
+                roles.update(t.start for t in src.rows.get(original, ()) if t.text in names)
         for line, col in sites:
             path, line, col = src.authored(file, line, col)
             if path == src.path:
                 pos = src.offset(line, col)
                 if (token := src.token_at(pos)) and token.text in names:
                     roles.add(pos)
-                # The layout retains an anchor when it consumes a selector.
-                roles.update(t.start for t in selectors.get(pos, ()) if t.text in names)
     return roles
 
 
