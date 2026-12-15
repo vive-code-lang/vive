@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Tables
-import ViveProofs.Renderer.Plain.Residues
+import ViveProofs.Renderer.Plain.Evaluation
 
 /-! Follow assignment conversion in both the C expression and the physical slot. -/
 namespace ViveProofs.Renderer.Views.Integer
@@ -70,14 +70,14 @@ def event (s : Reference.Slots) (m : Memory) (i : Nat) (d : IntDomain) : Option 
   | none => ⟨false,s,m⟩
 
 theorem execute (ran : runOp policy s m (.scalar i (.integer op lhs rhs)) = .ok out) :
-    ∃ u v, readInteger s lhs = .ok u ∧ out = event s m i op.dst (op.eval u v) := by
+    ∃ u v, readInteger s lhs = .ok u ∧ readInteger s rhs = .ok v ∧ out = event s m i op.dst (op.eval u v) := by
   cases a : readInteger s lhs with
   | error => simp [runOp,scalarResult,bind,Except.bind,a] at ran
   | ok u =>
     cases b : readInteger s rhs with
     | error => simp [runOp,scalarResult,bind,Except.bind,a,b] at ran
     | ok v =>
-      refine ⟨u,v,rfl,?_⟩
+      refine ⟨u,v,rfl,rfl,?_⟩
       cases hit : op.eval u v <;> simpa [runOp,scalarResult,bind,Except.bind,pure,Except.pure,a,b,hit,event] using ran.symm
 
 private theorem evalInput (h : Storage vars.length m s c homes) [Named homes vars]
@@ -100,8 +100,9 @@ private theorem evalInput (h : Storage vars.length m s c homes) [Named homes var
   · contradiction
 
 private theorem write (h : Storage vars.length m s c homes)
-    (dst : target vars r p i) (x : UInt64) :
-    i < vars.length ∧ C.Views.putWord vars c p (r.canonical x) = some (c.set! i (some (.word (r.canonical x)))) := by
+    (dst : target vars r p i) (x : UInt64)
+    (wide : C.Views.number? vars p = some i → C.Views.word32 vars i = false → r.canonical x = x) :
+    i < vars.length ∧ C.Views.putWord vars c p x = some (c.set! i (some (.word (r.canonical x)))) := by
   have conv : C.Views.convert (C.Views.word32 vars i) (r.canonical x) = r.canonical x := by
     cases eq : C.Views.word32 vars i
     · rfl
@@ -109,32 +110,101 @@ private theorem write (h : Storage vars.length m s c homes)
       exact (narrow _).symm.trans (canonical _ _)
   rcases dst.1 with num | ⟨place,rep⟩
   · have room := number_bound num
-    exact ⟨room,by simp [C.Views.putWord,num,h.physical_bound room,guard,conv]⟩
+    have val : C.Views.convert (C.Views.word32 vars i) x = r.canonical x := by
+      cases enabled : C.Views.word32 vars i
+      · exact (wide num enabled).symm
+      · rw [dst.2 enabled]; exact (narrow _).symm
+    exact ⟨room,by simp [C.Views.putWord,num,h.physical_bound room,guard,val]⟩
   obtain ⟨idx,num,flag⟩ := fixedSlot place
   have room := index_bound idx
   refine ⟨room,?_⟩
   simp only [C.Views.putWord,C.Views.scalar?,num,flag,place]
   simp [h.physical_bound room,guard,rep,canonical,conv]
 
+private theorem holds (d : IntDomain) (x : UInt64) :
+    Holds m (integerValue d (d.rep.canonical x)) (.word (d.rep.canonical x)) := by
+  let k := d.rep.canonical x
+  change Holds m (integerValue d k) (.word k)
+  by_cases byte : d = IntDomain.octet
+  · have fits : k.toUInt8.toUInt64 = k := by
+      unfold k
+      rw [byte,←octet,canonical]
+    simpa [integerValue,byte,fits] using (Holds.octet (m:=m) (n:=k.toUInt8))
+  simpa [integerValue,byte] using (Holds.word (m:=m) (x:=k))
+
 theorem direct (h : Storage vars.length m s c homes) [Named homes vars]
     (fn : op.fn = .bits ∨ op.fn = .set) (src : operand vars op.src a e) (dst : target vars op.dst.rep p i)
     (ran : runOp policy s m (.scalar i (.integer op a b)) = .ok out) :
     Follows (.assign p (convert op.src op.dst.rep e) (C.label yes)) vars m c yes no out homes := by
-  obtain ⟨x,y,read,rfl⟩ := execute ran
+  obtain ⟨x,y,read,_,rfl⟩ := execute ran
   let k := op.dst.rep.canonical (op.src.canonical x)
   have ok : op.eval x y = some k := by rcases fn with e | e <;> simp [IntOp.eval,k,e]
   have val := bits (evalInput h src read) op.dst.rep
-  obtain ⟨room,put⟩ := write h dst (op.src.canonical x)
-  have held : Holds m (integerValue op.dst k) (.word k) := by
-    by_cases byte : op.dst = IntDomain.octet
-    · have fits : k.toUInt8.toUInt64 = k := by
-        unfold k
-        rw [byte,←octet,canonical]
-      simpa [integerValue,byte,fits] using (Holds.octet (m:=m) (n:=k.toUInt8))
-    simpa [integerValue,byte] using (Holds.word (m:=m) (x:=k))
+  obtain ⟨room,put⟩ := write h dst k (by intros; apply canonical)
+  rw [show op.dst.rep.canonical k = k from canonical _ _] at put
+  have held := holds (m:=m) op.dst (op.src.canonical x)
   rw [ok,event]
   refine ⟨_,?_,h.updated room held,.assign _ _⟩
   simp [C.Views.Block.eval,val,put,k]
+
+open Arithmetic in
+private theorem pattern_read (r : IntRep) (v : UInt64) :
+    pattern r (r.decode v) = pattern r v.toNat := by
+  rw [decode_eq]
+  simp only [pattern,represent]
+  split <;> simp
+
+open Arithmetic in
+private theorem plainResult (op : IntOp) (same : op.src = op.dst.rep)
+    (sel : Native.ScalarC.Plain.expression? op a b = some e) (x y : UInt64) :
+    op.eval x y = (meaning op (op.src.decode x) (op.rightRep.decode y)).map (fun n => op.dst.rep.canonical (intWord n)) := by
+  rcases op with ⟨fn,r,d⟩
+  have count_ : y.toNat % d.rep.bits = (IntDomain.word.rep.decode y % (d.rep.bits : Int)).toNat := by
+    have eq := shift_count d.rep (IntDomain.word.rep.decode y)
+    rw [show intWord (IntDomain.word.rep.decode y) = y from IntRep.encode_decode64 false y] at eq
+    exact eq
+  have repl (n) := represent_id d.rep _ (represent_range d.rep n)
+  have raw (v : UInt64) : intWord (Int.ofNat v.toNat) = v := by
+    rw [show Int.ofNat v.toNat = IntDomain.word.rep.decode v from (IntDomain.decode_word v).symm]
+    exact IntRep.encode_decode64 false v
+  cases fn <;> simp [Native.ScalarC.Plain.expression?] at sel
+  all_goals simp only at same
+  all_goals subst r
+  all_goals simp +decide [IntOp.eval,IntFn.checked,meaning,IntOp.rightRep,IntRep.canonical,
+    decode_encode,repl,count_,pattern_read,-UInt64.toNat_and,-UInt64.toNat_or,-UInt64.toNat_xor]
+
+  all_goals apply congrArg intWord
+  all_goals rw [decode_eq]
+  all_goals first
+    | simpa only [raw] using represent_and d.rep (Int.ofNat x.toNat) (Int.ofNat y.toNat)
+    | simpa only [raw] using represent_or d.rep (Int.ofNat x.toNat) (Int.ofNat y.toNat)
+    | simpa only [raw] using represent_xor d.rep (Int.ofNat x.toNat) (Int.ofNat y.toNat)
+
+private theorem stored (ok : Plain.Stores get e (.fixed r) n) :
+    ∃ x, C.Views.value get e = some x ∧ r.canonical x = intWord n := by
+  obtain ⟨v,read,cv⟩ := ok
+  refine ⟨C.Views.toWord v, by simp [C.Views.value,read],?_⟩
+  have bits : C.Views.toWord v = intWord v.val := by
+    simp [C.Views.toWord,u64_convert]
+  rw [bits,IntRep.canonical,Arithmetic.decode_encode,←Plain.representation,cv]
+
+theorem plain (h : Storage vars.length m s c homes) [Named homes vars]
+    (ok : Native.ViewC.Integer.Plain vars op a b i p l r e)
+    (ran : runOp policy s m (.scalar i (.integer op a b)) = .ok out) :
+    Follows (.assign p e (C.label yes)) vars m c yes no out homes := by
+  obtain ⟨src,rhs,left,right,dst,size⟩ := ok
+  obtain ⟨x,y,lhs,rhs_,rfl⟩ := execute ran
+  obtain ⟨n,ok,calc_⟩ := Plain.evaluates rhs (.inr (.inr src)) (fun _ => rfl)
+    (evalInput h left lhs) (evalInput h right rhs_)
+  obtain ⟨raw,read,fit⟩ := stored calc_
+  obtain ⟨room,put⟩ := write h dst raw (by
+    intro num wide
+    obtain small | word := size num
+    · simp [wide] at small
+    · rw [word]; exact IntRep.encode_decode64 false raw)
+  rw [plainResult op src rhs,ok,Option.map,←fit,canonical,event]
+  refine ⟨_,?_,h.updated room (holds op.dst raw),.assign _ _⟩
+  simp [C.Views.Block.eval,read,put]
 
 private theorem castResult (fn : op.fn = .cast) :
     op.eval x y = if op.dst.contains (op.src.decode x) then some (op.dst.rep.canonical (op.src.canonical x)) else none := by
@@ -146,7 +216,7 @@ theorem guarded (h : Storage vars.length m s c homes) [Named homes vars]
     (pred : interval op e = [g.condition]) (rhs : g.expr = convert op.src op.dst.rep e)
     (ran : runOp policy s m (.scalar i (.integer op a b)) = .ok out) :
     Group.GuardResult vars s m c i g out := by
-  obtain ⟨x,y,read,rfl⟩ := execute ran
+  obtain ⟨x,y,read,_,rfl⟩ := execute ran
   have got := evalInput h src read
   have pass := check got range pred
   have val := bits got op.dst.rep

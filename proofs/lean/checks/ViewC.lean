@@ -466,7 +466,7 @@ run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Width = 1..=9
 pub fn put(dst:mutbytes, n value:word):word
   width := Width(n)?
-  dst[0] = u8.from_bits(value)
+  dst[0] = u8.from_bits(u32.from_bits(value) >>% n)
   return word(width)")
   let (graph,_) ← IO.ofExcept (src.prepareRoots "put")
   let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "put" (origin := src))
@@ -474,10 +474,10 @@ pub fn put(dst:mutbytes, n value:word):word
   let read := Native.ViewC.Group.readGroup checked.graph "put" checked.header.wrapper.target
   let _ ← IO.ofExcept (read unit)
   for (a,b) in [("UINT64_C(9)","UINT64_C(8)"),("uint64_t value;","uint8_t value;"),
-      ("(((uint64_t)(a2)))","(((uint64_t)(a1)))")] do
+      ("(((uint64_t)(a2)))","(((uint64_t)(a1)))"),(" & 31)"," & 7)")] do
     let replaced := unit.definitions.map (·.replace a b)
     if (read {unit with definitions := replaced}).isOk then
-      throwError "accepted a different integer conversion at {a}"
+      throwError "accepted a different integer expression at {a}"
 
 
 run_cmd

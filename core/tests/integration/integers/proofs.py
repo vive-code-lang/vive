@@ -52,5 +52,6 @@ if __name__ == '__main__':
     for claim in ('renderedWorker', 'renderedExport'):
         cover('step_pair', claim)
         cover('copied_arguments', claim, CORE.parent / 'surface/tests/programs/scalars.vive')
+    cover('sha256_compress_words', 'renderedViews', CORE / 'std/sha256_rounds.vive')
     predicate = CORE.parent / 'surface/tests/inference/numeric-predicates/controls/lexical-width.vive'
     cover('run', 'sourceFramed', predicate)

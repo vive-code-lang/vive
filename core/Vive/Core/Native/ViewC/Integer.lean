@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Control
-import Vive.Core.Native.ScalarC.Checked
+import Vive.Core.Native.ScalarC.Plain
 import Vive.Core.Native.ViewC.Rules
 
-/-! Checked interval conversions and unconditional integer casts in byte workers. -/
+/-! Typed integer expressions and checked interval conversions in byte workers. -/
 namespace Vive.Core.Native.ViewC.Integer
 open C.Views (Vars Block)
 open C.Scalar (Expr Place)
@@ -32,21 +32,39 @@ private instance (fn : IntFn) : Decidable (fn = .bits ∨ fn = .set) :=
 private instance (fn : IntFn) : Decidable (fn = .cast) :=
   decidable_of_iff (fn matches .cast) (by cases fn <;> simp)
 
-inductive Site (w : C.Views.Worker) (op : IntOp) (a : Arg) (d yes no : Nat) : Block → Prop where
+private def expression (vars : Vars) : Arg → Option Expr
+  | .lit v => some (.literal .u64 v.toNat)
+  | .reg i => vars[i]?.map fun v => .load (.outer v.place)
+
+/-- An uncast expression uses the assignment's physical type for the final conversion. -/
+abbrev Plain (vars : Vars) (op : IntOp) (a b : Arg) (d : Nat) (p : Place) (x y e : Expr) :=
+  op.src = op.dst.rep ∧ ScalarC.Plain.expression? op x y = some e ∧
+  operand vars op.src a x ∧ operand vars op.rightRep b y ∧ target vars op.dst.rep p d ∧
+  (C.Views.number? vars p = some d → C.Views.word32 vars d ∨ op.dst.rep = IntDomain.word.rep)
+
+inductive Site (w : C.Views.Worker) (op : IntOp) (a b : Arg) (d yes no : Nat) : Block → Prop where
   | bits (fn : op.fn = .bits ∨ op.fn = .set) (arg : operand w.vars op.src a x)
-      (dst : target w.vars op.dst.rep p d) : Site w op a d yes no (.assign p (convert op.src op.dst.rep x) (C.label yes))
+      (dst : target w.vars op.dst.rep p d) : Site w op a b d yes no (.assign p (convert op.src op.dst.rep x) (C.label yes))
+  | plain (ok : Plain w.vars op a b d p x y e) :
+      Site w op a b d yes no (.assign p e (C.label yes))
   | interval (fn : op.fn = .cast) (word : op.dst.rep = IntDomain.word.rep) (range : (domain op).lo ≤ (domain op).hi)
       (dst : C.Views.word? w.vars g.dst = some d) (arg : operand w.vars op.src a x)
       (guarded : interval op x = [g.condition]) (rhs : g.expr = convert op.src op.dst.rep x)
       (take : C.Views.Control.Attached w g.finish yes) (pass : C.Views.Control.Attached w g.refusal no) :
-      Site w op a d yes no (.calculation (.guarded g))
+      Site w op a b d yes no (.calculation (.guarded g))
 
-def inspect (w : C.Views.Worker) (op : IntOp) (a : Arg) (d y n : Nat) :
-    (b : Block) → Option (PLift (Site w op a d y n b))
+def inspect (w : C.Views.Worker) (op : IntOp) (a b : Arg) (d y n : Nat) :
+    (block : Block) → Option (PLift (Site w op a b d y n block))
   | .assign p (.cast t (.cast r x)) next => do
     if h : t = .fixed op.dst.rep ∧ r = .fixed op.src ∧ next = C.label y ∧
         (op.fn = .bits ∨ op.fn = .set) ∧ operand w.vars op.src a x ∧ target w.vars op.dst.rep p d then
       return ⟨by obtain ⟨rfl,rfl,rfl,fn,arg,dst⟩ := h; exact .bits fn arg dst⟩
+    none
+  | .assign p e next => do
+    let x ← expression w.vars a
+    let z ← expression w.vars b
+    if h : next = C.label y ∧ Plain w.vars op a b d p x z e then
+      return ⟨by obtain ⟨rfl,ok⟩ := h; exact .plain ok⟩
     none
   | .calculation (.guarded g) => do
     let .cast _ (.cast _ x) := g.expr | none

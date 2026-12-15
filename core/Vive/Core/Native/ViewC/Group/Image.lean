@@ -43,7 +43,7 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
       Rule name members f pc loc (.step (.scalar d (.copy i)) y n) (.assign z (.load (.outer x)) (C.label y))
   | numericMove (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
       Rule name members f pc loc (.step (.move i d) y n) (.assign z (.load (.outer x)) (C.label y))
-  | integer (h : Integer.Site f.worker op a d y n b) :
+  | integer (h : Integer.Site f.worker op a z d y n b) :
       Rule name members f pc loc (.step (.scalar d (.integer op a z)) y n) b
   | numeric (h : Numeric.site f.worker loc d op y n) :
       Rule name members f pc loc (.step (.scalar d op) y n) b
@@ -75,8 +75,8 @@ private def numerical (all : List (Member p texts)) (f : Member p texts) (pc : N
   | .step (.move i d) y _, .assign z (.load (.outer x)) l => do
     let ⟨_,h⟩ ← Numeric.readTransfer f.proc f.worker.vars i d x z
     if ok : C.label y = l then return ⟨ok ▸ Rule.numericMove h.down⟩ else none
-  | .step (.scalar d (.integer op a _)) y n,b => do
-    let site ← Integer.inspect f.worker op a d y n b
+  | .step (.scalar d (.integer op a z)) y n,b => do
+    let site ← Integer.inspect f.worker op a z d y n b
     return ⟨.integer site.down⟩
   | .step (.scalar d op) y n,_ =>
     if h : Numeric.site f.worker loc d op y n then some ⟨.numeric h⟩ else none

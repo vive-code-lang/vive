@@ -77,6 +77,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   | integer form =>
     cases form with
     | bits fn arg dst => exact transfer typed cur stack edits site fetch same rfl (fun _ => Integer.direct cur.storage fn arg dst)
+    | plain ok => exact transfer typed cur stack edits site fetch same rfl (fun _ => Integer.plain cur.storage ok)
     | @interval _ g fn src range dst arg test_ value_ yes no =>
       have eq : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
       rw [eq] at fetch
