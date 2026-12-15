@@ -70,8 +70,12 @@ def scan(src):
         if k == len(row):
             continue
         kind = row[k].text
-        if src.braced and row[0] == src.tokens[0]:
-            continue  # The preamble can start with `frame module`.
+        if src.braced:
+            # `frame module` is a preamble. `frame(...)` is a value function
+            # even when its parameter list starts on the next line.
+            after = src.token_index[row[k].start] + 1
+            if row[0] == src.tokens[0] or after < len(src.tokens) and src.tokens[after].text == "(":
+                continue
         if kind == "static":
             k += 1
             kind = row[k].text
