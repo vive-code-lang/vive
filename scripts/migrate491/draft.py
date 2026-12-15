@@ -76,14 +76,27 @@ class Draft(Source):
         return self.bindings["caseTags"].get(name, self.package_types.get(name, ()))
 
     @cached_property
-    def local_receivers(self):
-        return {i for i, _ in self.trace("local_call")} & self.receiver_targets.keys()
+    def direct_receivers(self):
+        # A shared field needs its own copy in the calls that read its earlier value.
+        uses, lexical = defaultdict(list), set()
+        for pos, (site, (rows, local, mode, order)) in self.trace("worker_access"):
+            if pos not in self.receiver_targets:
+                continue
+            if local:
+                lexical.add(pos)
+            copies = ()
+            if order and not order["late"] and not order["tested"]:
+                copies = tuple(i for i, (kind, _) in enumerate(order["inputs"]) if kind == "snapshot")
+            # A full invoke gets its access modes from the frame.
+            uses[pos].append((site, rows, ("" if pos in self.physical_receivers else mode, copies)))
+        return {i: roles for i, roles in uses.items()
+                if i in lexical or len(roles) > 1 and any(copies for _, _, (_, copies) in roles)}
 
     def supplied_method(self, start, head, spelling):
         if not (targets := self.receiver_targets.get(start)):
             return False
-        # A fragment must call the local worker in the caller's scope.
-        if start in self.local_receivers:
+        # A fragment's explicit call uses the worker selected by its caller.
+        if start in self.direct_receivers:
             header = self.template_lines.get(self.position(start)[0])
             if header and any(t.text == "fragment" for t in self.rows[header][:2]):
                 return True
@@ -263,6 +276,8 @@ class Draft(Source):
         self.instance_inputs = {}
         self.worker_inputs = {}
         self.receiver_targets = {}
+        self.receiver_copies = {}
+        self.receiver_variants = {}
         self.selected_methods = set()
         self.method_imports = {}
         self.skipped_workers = defaultdict(dict)
@@ -438,7 +453,7 @@ class Draft(Source):
         for name, path, shifts in events:
             if name == "indent":
                 self.indents.update(((path, line), width) for line, width in shifts)
-        for name, site, payload in relocate(self, events):
+        for name, site, payload in relocate(self, worker_calls(events)):
             if name == "indent":
                 continue
             if isinstance(site, str):
@@ -461,7 +476,7 @@ class Draft(Source):
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
                                       "catalog_read", "cast_read", "type_part", "all_fields", "cell_integer",
                                       "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
-                                      "case_owner", "worker_place", "type_place"):
+                                      "case_owner", "worker_access", "worker_place", "type_place"):
                     payload = (filename, line), payload
                 if name == "byte_index":
                     payload = (filename, line, column), payload
@@ -537,6 +552,21 @@ class Draft(Source):
         for src in sources.values():
             src._result_bindings()
             src._choice_inputs()
+
+
+def worker_calls(events):
+    """Keep each selected worker, its operands and its static row together."""
+    for event in events:
+        kind, site, data = event
+        if kind != "worker_call":
+            yield event
+            continue
+        name, (rows, (local, (mode, order))) = data
+        file, (line, column) = site
+        yield "worker_target", file, (line, (column, (name, rows)))
+        yield "worker_access", site, (rows, local, mode, order)
+        if order:
+            yield "call_order", site, order
 
 
 def locate_site(site, locate):

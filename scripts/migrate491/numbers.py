@@ -288,7 +288,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         caller_input = base in ("frame_storage", "selected_interface", "selected_worker", "receiver") or (
             parameter and f"{provider.path}:{row}" not in provider.parameter_scopes)
         specialized = caller_input or parameter or base in (
-            "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template", "worker")
+            "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template", "receiver_mode", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
                 return ty
@@ -313,7 +313,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         # The template input can itself be a column that replaced
         # this operand. Bind its value outside that row instead.
         # An unrelated numeric input can match all observed arities.
-        reuse = base not in ("selected_operand", "type_arity", "frame_arity", "selected_interface")
+        reuse = base not in ("selected_operand", "type_arity", "frame_arity", "receiver_mode", "selected_interface")
         if len(common) == 1 and reuse:
             return common.pop()
         # Workers and named storage retain the caller's scope even when uniform.
@@ -349,7 +349,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
             caller = src.files[site[0]]
             # Identical names can select different local procedures. Let the
             # calling procedure supply such a table through every expansion.
-            value = None if caller_scope and None not in parents else shared_value(caller, parents)
+            value = None if caller_scope and base != "receiver_mode" and None not in parents else shared_value(caller, parents)
             if value is None and parameter:
                 # A generic binder belongs to this declaration, even when the
                 # declaration itself came from another expansion.
@@ -727,7 +727,7 @@ def _table_input(src, selector, uses, end):
 
 
 def _stage_branches(src, line, groups):
-    """Emit just the observed combinations of slot counts on this call."""
+    """Keep each caller’s slot counts and receiver modes in the written scope."""
     row = [src.tokens[i] for i, _ in src.call_positions(line)]
     end = row[-1].end
     pad = " " * (row[0].column - 1)
@@ -754,9 +754,11 @@ def _stage_branches(src, line, groups):
             conditions, text = [], []
             cursor = head.start
             for span, n in shape:
-                arity, *slots = groups[span]
-                conditions.append(f"{arity} == {n}")
-                text.extend((render(cursor, span[0]), ", ".join(slots[:n])))
+                selector, *slots = groups[span]
+                receiver = src.receiver_variants.get(span)
+                value = receiver(render, n) if receiver else ", ".join(slots[:n])
+                conditions.append(f"{selector} == {n}")
+                text.extend((render(cursor, span[0]), value))
                 cursor = span[1]
             condition = " && ".join(dict.fromkeys(conditions))
             body = pad + "".join(text) + render(cursor, end)
@@ -1076,7 +1078,7 @@ def _select_worker(src, start, head, end, names, samples):
     """Pass the whole worker name when selection or arity varies by caller."""
     pins = {use: "<" + ",".join(args) + ">" for use, args, pin in samples if pin}
     receiver = src.receiver_targets.get(start, {})
-    direct = start in src.physical_receivers or start in src.local_receivers
+    direct = start in src.physical_receivers or start in src.direct_receivers
     explicit = _TYPE_START.match(src.text, end)
     protocols = {target: (owner, method) for (method, target), (_, owner)
                  in receiver.items() if owner}
@@ -1102,7 +1104,8 @@ def _select_worker(src, start, head, end, names, samples):
         caller.worker_imports.update(type_names(args))
         target = f"{owner}.{method}" if direct and method else label
         variants[use] = {f"`{target}{args}`"}
-    request = {start: (start, "worker", variants)}
+    role = "selected_worker" if start in src.direct_receivers else "worker"
+    request = {start: (start, role, variants)}
     local = shared_value(src, variants) if receiver and not any(u.site for u in variants) else None
     if worker := local or instance_arguments(src, request, caller_scope=bool(receiver), unused="_").get(start):
         if receiver:

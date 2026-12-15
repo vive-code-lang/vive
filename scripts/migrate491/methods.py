@@ -3,6 +3,7 @@ from bisect import bisect_left
 from collections import defaultdict
 
 from .calls import after_type_args
+from .names import fresh_alias
 
 
 def receiver_call(ts, i, method):
@@ -40,24 +41,48 @@ def _direct(src, i, method, target, mode, physical):
     if not site:
         src.review(ts[i].start, f"write an explicit call to {target}")
         return
+    offset = ts[i].start
     i, member, args = site
     grouped = args < len(ts) and ts[args].text == "("
     prefix = "invoke " if physical else ""
-    marker = "edit " if mode == "edit" else mode
     comma = ", " if grouped and ts[args + 1].text != ")" else ""
     begin, end = ts[i].start, ts[args if grouped else args - 1].end
 
-    def call(render):
-        place = render(begin, ts[member - 1].start)
+    fields = src.receiver_copies.get(offset, {})
+
+    def call(render, access):
+        mode, copies = access
+
+        def operand(index, a, b):
+            value = render(a, b)
+            return f"{src.receiver_value}({value})?" if index in copies else value
+
+        marker = "edit " if mode == "edit" else mode
+        place = operand(0, begin, ts[member - 1].start)
         if method == target:
             callee = render(ts[member].start, end)
         else:
             last = member + 2 if ts[member].text == "{" else member
             callee = target + render(ts[last].end, end)
         gap = "" if grouped else " "
-        return f"{prefix}{callee}{gap}{marker}{place}{comma}"
+        text = f"{prefix}{callee}{gap}{marker}{place}{comma}"
+        cursor = end
+        for j, (a, b) in sorted(fields.items()):
+            text += render(cursor, a) + operand(j, a, b)
+            cursor = b
+        return text
 
-    src.replace(begin, end, call)
+    span = begin, max((b for _, b in fields.values()), default=end)
+    roles = src.direct_receivers[offset] if mode is None else ()
+    choices = sorted({access for _, _, access in roles}) or [(mode, ())]
+    if len(choices) == 1:
+        src.replace(*span, lambda render: call(render, choices[0]))
+    else:
+        # Keep each branch in the scope that binds the receiver and its indices.
+        counts = [(src, site, rows, str(choices.index(access))) for site, rows, access in roles]
+        src.bound_names[span] = [("receiver_mode", counts)]
+        src.frame_variants[span] = ts[i].line
+        src.receiver_variants[span] = lambda render, n: call(render, choices[n])
 
 
 def _namespace(src):
@@ -74,19 +99,23 @@ def rewrite(src):
         if values:
             src.replace(offset, offset, ", ".join(map(str, values)) + ", ")
 
+    if src.receiver_copies:
+        # A value input snapshots this field at the call, even inside an expression.
+        src.receiver_value = fresh_alias(src, "receiver_value")
+        src.replace(len(src.text), len(src.text), f"\nfn {src.receiver_value}<T>(val x:T):T => x\n")
     physical = src.physical_receivers
     bound = set(src.trace("bound_methods"))
-    local = src.local_receivers
+    explicit = src.direct_receivers
     exports = dict(src.bindings["exports"])
     by_name = defaultdict(set)
     direct = defaultdict(set)
     for offset, (method, target, origin, mode, receiver, protocol) in src.trace("methods"):
         if name := src.supplied_methods.get(offset):
-            if offset in physical or offset in local:
+            if offset in physical or offset in explicit:
                 # A complete frame takes each place in the selected worker's mode.
-                direct[offset].add((name, name, "" if offset in physical else mode))
+                direct[offset].add((name, name, None if offset in explicit else ""))
             continue
-        if offset in local:
+        if offset in explicit:
             direct[offset].add((method, target, mode))
             continue
         automatic = (offset, target) in bound

@@ -22,28 +22,42 @@ private fn change(edit box:Box):word
   box.item.n = 9
   return 1
 
-private fn current(c:&Counter):word => c.n
+private fn current(c:Counter, tick:word) -> value:word ! why:word
+  return c.n
 
-fragment Evaluate item dst
-  dst = item.current()?
+private fn updated(edit c:Counter, tick:word) -> value:word ! why:word
+  fail c.n
+
+fragment Evaluate box dst
+  dst = box.item.current(change(edit box)?)?
 
 family Build name
   fn name(row:Counter):word
+    box := Box(row)
     let first:word
-    expand Evaluate row first
-    current := fn(c:&Counter):word => c.n +% 90
+    expand Evaluate box first
+    current := fn(edit c:Counter, tick:word):word => c.n +% 90
     Counter_local := fn(c:&Counter):word => c.n
+    box.item.n = 4
     let second:word
-    expand Evaluate row second
-    guard first == 3, second == 93, row.local()? == 3
-    return row.current()?
+    expand Evaluate box second
+    guard first == 3, second == 99, row.local()? == 3
+    return box.item.current(0)?
 instantiate Build readLocal
 
 fn main():word
   row := Counter(3)
-  guard readLocal(row)? == 93
+  guard readLocal(row)? == 99
   box := Box(row)
   a := row.score()?
   b := box.item.score(change(edit box)?)?
   guard a == 3, b == 32, box.item.n == 9
+  total := 0
+  static for op in [current, updated]
+    box.item.n = 3
+    if try box.item.{op}(change(edit box)?, {op}_done, {op}_error)
+      total = total *% 10 +% {op}_done
+    else
+      total = total *% 10 +% {op}_error +% 100
+  guard total == 139
   return probe(0)? + probe(17)?

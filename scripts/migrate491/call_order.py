@@ -266,8 +266,11 @@ def rewrite(src):
     forwards = {at: roles for at, (kind, roles) in src.trace("forwarding") if kind in ("mixed", "fields")}
     names = src.spellings.copy()
     seen = {}
-    for at, stage, event in sorted(events, key=lambda e: e[0]):
-        if at in seen:
+    for offset, stage, event in sorted(events, key=lambda e: e[0]):
+        at = offset
+        inline = (stage is _rewrite and not event["late"] and not event["tested"]
+                  and at in src.supplied_methods and at in src.direct_receivers)
+        if at in seen and not (inline and at in src.receiver_copies):
             if seen[at] != event:
                 src.review(at, "expanded calls need different argument snapshots")
             continue
@@ -288,7 +291,19 @@ def rewrite(src):
                 args = [receiver, *args] if args != [[]] else [receiver]
             if stage is _rewrite:
                 args = _expanded(args, forwards)
-            stage(src, at, event, args, suffix, names, receiver)
+            if inline:
+                fields = src.receiver_copies.setdefault(offset, {})
+                for j, (kind, _) in enumerate(event["inputs"][1:], 1):
+                    if kind != "snapshot":
+                        continue
+                    tokens, forwarded = args[j]
+                    if forwarded:
+                        raise ValueError("supply the field to copy explicitly")
+                    if len(tokens) > 1 and tokens[1].text == ":":
+                        tokens = tokens[2:]
+                    fields[j] = tokens[0].start, tokens[-1].end
+            else:
+                stage(src, at, event, args, suffix, names, receiver)
         except (IndexError, StopIteration):
             src.review(at, "locate each computed operand before this call")
         except ValueError as error:
