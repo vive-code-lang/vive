@@ -13,10 +13,9 @@ open Reference Analysis.Reachable
 
 abbrev Formal := String × Nat
 
-def forwards (i : Nat) : Instr → List Formal
-  | .step (.call n _ args ws) .. => args.zipIdx.filterMap fun (s,j) =>
-    if s = i ∧ ∀ w ∈ ws, w.position ≠ j then some (n,j) else none
-  | _ => []
+private abbrev projected (ws : List CallWindow) := ws.map (·.position)
+
+abbrev forwards := CallFrame.targets projected
 
 def preserves (i : Nat) : Instr → Bool
   | .step (.call ..) .. => true
@@ -31,27 +30,29 @@ def preservesInput (d : Proc) (i : Nat) : Instr → Bool
 
 open Foreign (promised)
 
-private def dependencies (key : Formal) : Option (CheckedProc × (Nat → Bool)) → Result (List Formal)
+private def dependencies (key : Formal) : Option (CheckedProc × (Nat → Bool) × (Nat → List Formal)) → Result (List Formal)
   | none => .error s!"{key.1}: no procedure for the proposed argument transfer"
-  | some (q,keeps) =>
+  | some (q,keeps,targets) =>
     if (!q.decl.nativeLeaf.isSome || keeps key.2) && q.code.all (preservesInput q.decl key.2) then
-      .ok (q.code.toList.flatMap (forwards key.2))
+      .ok (targets key.2)
     else .error s!"{key.1}: could not prove that argument {key.2} retains its value"
 
 def children (p : Checked) (key : Formal) : Result (List Formal) :=
-  dependencies key ((p.findProc? key.1).map fun q => (q,promised q.decl))
+  dependencies key ((p.findProc? key.1).map fun q =>
+    (q,promised q.decl,fun i => q.code.toList.flatMap (forwards i)))
 
 private def batch (p : Checked) : {read // read = children p} :=
   let prepare (q : CheckedProc) := deferredIndex fun _ =>
-    if q.decl.nativeLeaf.isSome then (q,(Foreign.promises q.decl q.decl.args.length).val)
-    else (q,promised q.decl)
+    let uses := CallFrame.uses q.code projected
+    let keeps := if q.decl.nativeLeaf.isSome then (Foreign.promises q.decl q.decl.args.length).val else promised q.decl
+    (q,keeps,fun i => uses[i]?.getD [])
   let workers := deferredIndex fun _ => p.indexByName prepare
   ⟨fun key => dependencies key (workers.get[key.1]?.map Thunk.get), by
     funext key
     simp only [workers,deferredIndex,Thunk.get,p.indexByName_eq,Option.map_map,children]
     congr 2
     funext q
-    simp only [Function.comp_apply,prepare,deferredIndex,Thunk.get,(Foreign.promises q.decl _).property,ite_self]⟩
+    simp only [Function.comp_apply,prepare,deferredIndex,Thunk.get,CallFrame.uses_eq,forwards,(Foreign.promises q.decl _).property,ite_self]⟩
 
 structure Retention (p : Checked) (seeds : List Formal) where
   claims : List Formal
@@ -85,7 +86,8 @@ theorem forwarding {q : CheckedProc} {pc : Nat}
     (name,j) ∈ q.code.toList.flatMap (forwards i) := by
   apply List.mem_flatMap.mpr
   refine ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),?_⟩
-  exact List.mem_filterMap.mpr ⟨(i,j),pos,if_pos ⟨rfl,whole⟩⟩
+  have free : j ∉ projected ws := by simpa [projected] using whole
+  exact List.mem_filterMap.mpr ⟨(i,j),pos,by simp [free]⟩
 
 theorem Retention.called (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     (found : p.findProc? n = some q) {pc : Nat}

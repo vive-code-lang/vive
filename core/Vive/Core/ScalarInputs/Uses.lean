@@ -1,30 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Membership
-import Vive.Analysis.Tables
 import Vive.Core.ScalarInputs.Plan
 
 namespace Vive.Core.ScalarInputs
 
 namespace Forwarded
-
-private def calls : Instr → List (Nat × Formal)
-  | .step (.call name _ args _) .. => args.mapIdx fun j a => (a,(name,j))
-  | _ => []
-
-private abbrev keep (i : Nat) (u : Nat × Formal) := if u.1 == i then some u.2 else none
-
-private theorem next_all (code : Array Instr) (i : Nat) :
-    (code.toList.flatMap calls).filterMap (keep i) = CallFrame.forwards code (· == i) := by
-  rw [List.filterMap_flatMap]
-  unfold CallFrame.forwards CallFrame.forwardsWith
-  congr 1
-  funext ins
-  unfold calls
-  split
-  · simp only [Analysis.Indexed.filterMap,List.mapIdx_eq_zipIdx_map,List.filterMap_map]
-    rfl
-  · rename_i other
-    split <;> first | exact (other _ _ _ _ _ _ rfl).elim | rfl
 
 structure Worker where
   follow : Nat → List Formal
@@ -86,7 +65,7 @@ private theorem rows_eq (q : CheckedProc) (has : Formal → Bool) (i) :
 /-- Follow all uses in dispatch order, even for an input that a write
     disqualifies. Eligible inputs use the native planner's call rules. -/
 private def indexedWorker (q : CheckedProc) : Worker :=
-  let uses := Analysis.groupRows (q.code.toList.flatMap calls) id
+  let uses := CallFrame.uses q.code fun _ => []
   let valid := withGrants q q.decl.args.length (fun has _ => has) fun _ => admitted (rows q)
   { follow := fun i => uses.getD i [], valid }
 
@@ -116,7 +95,8 @@ private theorem visit_eq (p : Checked) : (prepare p).visit = visit (Forwarding.i
   rw [Index.visit,visit,lookup_eq]
   cases (Forwarding.indexed p).find? k.1 <;> try rfl
   simp only [Option.map,Option.elim,indexedWorker,Std.HashMap.getD_eq_getD_getElem?,
-    Analysis.groupRows_eq,List.map_id,next_all]
+    CallFrame.uses_eq]
+  rfl
 
 private theorem validate_eq (p : Checked) (xs : List Formal) :
     (prepare p).validate xs.contains = validatesWith (.indexed p) withGrant xs.contains := by
