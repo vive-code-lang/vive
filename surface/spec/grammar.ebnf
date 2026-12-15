@@ -419,7 +419,7 @@ frame-primary = "[", static-elements, "]"
               | [ catalog-name, "::" ], computed-word, [ frame-type-arguments ]
               | atom | code-value | BYTE-STRING | CORE-NAME, [ frame-type-arguments ]
               | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
-              | ".", "(", [ frame-value-arguments ], ")"
+              | ".", [ CORE-NAME ], "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", { logical-value, [ "," ] }, "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;

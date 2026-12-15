@@ -321,7 +321,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let known := env.shapes.direct.values.any hasTag ||
         types.values.any (fun ty => (env.shapes.lookup? ty).any hasTag)
       let hint := if known then
-          ". Qualify the case with its variant type, or use a bare tag and annotate the destination" else ""
+          s!". Qualify the case with its variant type, or annotate the destination and write '.{spellName name}(...)'" else ""
       s!"unknown procedure '{name}'{scope}{hint}"
   syntaxP <| Surface.parseError t "S_NAME" reason
 

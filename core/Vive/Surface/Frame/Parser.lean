@@ -161,7 +161,7 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
       let authored := t.operandName.text
       guard (authored == t.text || !localWorker t.text)
       let name := Source.Targets.name authored
-      let constructor := scope.nominals.contains name || (owner.inputs?.isSome &&
+      let constructor := scope.nominals.contains name || (owner.inputs?.isSome && authored == t.text &&
         (qualifiedMember? name).any fun (root,tag,_) =>
           (scope.nominals[root]?.bind shapes.lookup?).any fun shape => (shape.case? tag).isSome)
       let receiver := name.contains '.' && Id.run do

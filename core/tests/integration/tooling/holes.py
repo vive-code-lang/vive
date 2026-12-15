@@ -491,9 +491,9 @@ fn present<T>(take item:T, lo hi:word) -> out:Result<T> ! item => ??wrap
 fn absent() -> out:Result<owner> => ??nothing
 """)
     present, absent = query(path)
-    assert list(options(present)) == ["Some(move item, ..)"]
-    assert list(options(absent)) == ["Empty()"]
-    assert not query(path, wrap="Some(move item, ..)", nothing="Empty()")
+    assert list(options(present)) == [".Some(move item, ..)"]
+    assert list(options(absent)) == [".Empty()"]
+    assert not query(path, wrap=".Some(move item, ..)", nothing=".Empty()")
 
     path.write_text("""record Box data:owner count:word
 fn take_data(take box:Box) -> out:owner ! box
@@ -589,10 +589,10 @@ fn choice(x:word):Choice => ??tag
 """)
     read, wrap, field, tag = query(path)
     assert "`my-id`" in options(read)
-    fills = dict(read="`copy-id`(`my-id`)?", wrap=".(`my-id`)", field="`true`.`a-b`", tag="Choice.`some-id`(x)")
-    for qualified in ("Choice.`true`()", "Choice.clz(x)"):
-        assert qualified in options(tag)
-        assert not query(path, **dict(fills, tag=qualified))
+    fills = dict(read="`copy-id`(`my-id`)?", wrap=".(`my-id`)", field="`true`.`a-b`", tag=".`some-id`(x)")
+    for explicit in (".`true`()", ".clz(x)"):
+        assert explicit in options(tag)
+        assert not query(path, **dict(fills, tag=explicit))
     for hole in (read, wrap, field, tag):
         assert fills[hole["name"]] in options(hole)
     assert not query(path, **fills)
@@ -607,7 +607,8 @@ pub fn step(x:word):word
     Value(v) => return v +% b
 """)
     tag, _ = query(path)
-    assert "Value(x)" in options(tag)
+    assert ".Value(x)" in options(tag)
+    assert not query(path, tag=".Value(x)", n="x")
     picked = next(s["text"] for s in tag["completions"] if "call" in s)
     number, = query(path, tag=picked)
     counted = next(s["text"] for s in number["completions"] if "call" in s)
@@ -749,12 +750,13 @@ pub fn result(n:t.N):Result<t.N,t.N> => ??result
         pair, choice, result = query(path, *context)
         assert pair["expected"][0]["type"] == "t.Pair" and ".(..)" in options(pair)
         assert choice["expected"][0]["type"] == "t.Choice"
-        assert {"Empty()", "Both(p)", "t.empty()?"} <= options(choice).keys()
+        assert {".Empty()", ".Both(p)", "t.empty()?"} <= options(choice).keys()
         assert result["expected"][0]["type"] == "Result<t.N,t.N>"
-        assert {"Ok(n)", "Err(n)"} <= options(result).keys()
-        assert not query(path, *context, pair=".(..)", choice="Both(p)", result="Err(n)")
+        assert {".Ok(n)", ".Err(n)"} <= options(result).keys()
+        assert not query(path, *context, pair=".(..)", choice=".Both(p)", result=".Err(n)")
     path.write_text("""import helper as h
 pub fn use():word
+  Empty := fn():word => 17
   elt := h.first()?
   elt = ??choice
   return h.read(elt)?
@@ -762,13 +764,14 @@ pub fn use():word
     context = ("--project", work)
     choice, = query(path, *context)
     assert choice["expected"][0]["type"] == "pairs.types.Choice"
-    assert "Empty()" in options(choice) and "move elt" not in options(choice)
-    assert not query(path, *context, choice="Empty()")
+    assert ".Empty()" in options(choice) and "move elt" not in options(choice)
+    assert not query(path, *context, choice=".Empty()")
+    query(path, *context, choice="Empty()", reject="ambiguous 'Empty'")
     # The expected type can name its provider without granting access to its tags.
     provider = work / "types.vive"
     provider.write_text(provider.read_text().replace("pub variant", "pub opaque variant"))
     hidden, = query(path, *context)
-    assert "Empty()" not in options(hidden) and "elt" in options(hidden)
+    assert ".Empty()" not in options(hidden) and "elt" in options(hidden)
     assert not query(path, *context, choice="elt")
 
 

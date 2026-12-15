@@ -103,13 +103,15 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
     stays in its source until every fallible operand has succeeded. -/
 def construct? (evalField : Expr → Option String → Bool → Compile String) (row hint : Expr → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
-    (dest : Option String) (checked : Bool) : Compile (Option String) := do
+    (dest : Option String) (checked : Bool) (bare? : Option (String × NamedConstructor) := none) :
+    Compile (Option String) := do
   let ctx ← get
   let cached := if expected.isNone then producerType? ctx t args else none
   let expected ← if t.text == "[]" && expected.isNone then
     some <$> (cached.map (·.spelling)).elim (arrayType hint t args) pure
     else pure expected
-  let some (ty,layout) := constructorType? ctx.shapes ctx.calls t expected | do
+  let known := bare?.map fun (ty,k) => (ty, ConstructorFields.named k)
+  let some (ty,layout) := known <|> constructorType? ctx.shapes ctx.calls t expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
     if t.text == "[]" then problem t "[...] needs a fixed array or a shared sequence type"
     return none

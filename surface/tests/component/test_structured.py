@@ -19,10 +19,10 @@ class StructuredContracts(unittest.TestCase):
         source = SOURCE.read_text() + """
 variant Test = Empty | Count n:Data derive copy forget
 fn Count(n:Data):Test => Empty()
-pub fn direct(n:Data):Test => Count(n)?
+pub fn direct(n:Data):Test => Test.Count(n)?
 pub fn qualified(n:Data):Test => Test.Count(n)
 pub fn typed(n:Data):Test
-  value:Test := Count(n)?
+  value:Test := Test.Count(n)?
   return value
 pub fn inferred(n:Data):Test
   value := Count(n)?

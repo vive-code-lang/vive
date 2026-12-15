@@ -21,7 +21,8 @@ structure ResolvedCall where
 /-- Method syntax supplies the receiver as the first argument to an ordinary
     procedure. Resolve it before choosing a result context. -/
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
-  let calls := (← get).calls
+  let st ← get
+  let calls := st.calls
   if let some method := t.indexedMethod? then
     let some place := args[0]? | return none
     let some path ← indexedPath? (storedReceiver place) | return none
@@ -32,7 +33,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
       let arg := if mode.isEmpty then place else Expr.unary (place.site.token mode) place
       ⟨token,args.set! 0 arg,c⟩
   let indexedType := fun place => do return (← indexedPath? place).map (·.ty)
-  let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType | return none
+  let some (receiver,target) ← calls.receiverTarget? st.shapes t st.cursor nameType indexedType | return none
   let token := targetToken t target
   return (← lookupCall token).map fun c =>
     let (recv,mode) := calls.receiverInput c receiver

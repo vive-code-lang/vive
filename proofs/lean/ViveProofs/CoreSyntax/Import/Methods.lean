@@ -190,7 +190,7 @@ theorem qualified {s : Callables} {t : Surface.Token}
     (parts : key.splitOn "." = root :: fields)
     (owned : s.scopeAt? t.toSite = some scope)
     (bound : scope.imports.contains root) :
-    s.receiverTarget? (m := Except String) t cursor typeOf indexedType = .ok none := by
+    s.receiverTarget? (m := Except String) shapes t cursor typeOf indexedType = .ok none := by
   simp [Callables.receiverTarget?,Callables.moduleQualifier,member,parts,owned,bound]
   rfl
 

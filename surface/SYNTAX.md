@@ -1359,6 +1359,11 @@ fn code(take token:Token): word
 `letter(255)` produces `Letter(255)`. `letter(256)` refuses.
 If an unknown procedure has the name of a local variant case, check
 the destination type. For a fresh local, write `item:Token := Letter(n)?`.
+If a procedure or closure named `Letter` is also visible, write
+`.Letter(n)?` for the case or `` `Letter`(n)? `` for the call.
+You can also use `Token.Letter(n)?` to infer the type. If `Token`
+names a receiver with a `Letter` method, rename the receiver or use
+`item:Token := .Letter(n)?`.
 In a match, `Letter(..)` binds `byte` by its declared name for this arm.
 For a larger case, `Data(first, .., last)` renames the two ends and
 keeps the declared names in between.

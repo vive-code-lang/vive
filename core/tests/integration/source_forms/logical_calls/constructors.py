@@ -231,7 +231,7 @@ fn read(take r:Report):word
 fragment Pick(place a, place b, place c, n)
   Value := n
   clz := Value
-  a = Value(clz)
+  a = Report.Value(clz)
   b = `Value`(Value)?
   `sizeof` := 9
   c = clz<word>(Value)? +% sizeof<word>() +% `sizeof`
@@ -253,7 +253,7 @@ fn read(take item:Report):word
   match item
     Value(v) => return v
 pub fn caller(n:word) -> bare chosen argument:word
-  x:Report := Value(n)
+  x:Report := .Value(n)
   y:Report := if n == 0 then Report.Value(17) else `Value`(n)?
   return read(move x)?, read(move y)?, read(`Value`(n +% 1)?)?
 """, [WORD])
@@ -261,9 +261,15 @@ pub fn caller(n:word) -> bare chosen argument:word
         assert observe(fn, 5) == (5, 6, 7)
         self.check_framed()
 
+        self.source.write_text(self.source.read_text().replace('x:Report := .Value', 'x:Report := Value'))
+        self.assert_rejected([VIVE, "check", self.source],
+                             "'.Value(...)' for the case or '`Value`(...)' for the procedure")
+
     def test_imported_case_errors(self):
         (self.work / "model.vive").write_text("module model\npub variant Item<T> = Empty | Value v:T\n")
         for binding, reason in [
+            ("item := .Value(1)", ".Value(...) needs an expected variant"),
+            ("item:db.Item<word> := .Missing()", "with a 'Missing' case"),
             ("item := db.Item.Missing()", "unknown db.Item alternative 'Missing'"),
             ("item := db.Item.Empty()", "cannot infer 'T' for 'db.Item'"),
             ("item := db.Item.Value(1, 2)", "'db.Item.Value' expects 1 field"),

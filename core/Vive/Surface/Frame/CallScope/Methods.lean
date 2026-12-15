@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Syntax.Cursor
+import Vive.Surface.Spelling
 
 /-! Select a method and receiver through the caller’s imports and type aliases. -/
 namespace Vive.Surface.Frame.Callables
@@ -107,7 +108,7 @@ def byteWriter? [Monad m] (s : Callables) (t : Token)
   return if s.writesBytes t.selectorSite ty "write" then some dst else none
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
-    (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
+    (shapes : RecordShapes) (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
     (indexedType : Expr → m (Option String)) : m (Option (Receiver × String)) := do
   let some (key,member,args) := qualifiedMember? t.text | return none
   let root :: fields := key.splitOn "." | return none
@@ -121,6 +122,13 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     | return none
   if s.writesBytes t.selectorSite ty method then return none
   let target ← liftM <| s.requireMethod cursor.path t.selectorSite ty method
+  let name := (t.privateSpelling? key).getD key
+  if let some family := (s.nominalsAt t.toSite).lookup? name then
+    if ((shapes.lookup? family).bind (·.case? member)).isSome then
+      let tag := spellName member
+      let constructor := spellPlace name ++ "." ++ tag
+      liftM <| failAt cursor.path t.toSite "S_CALL"
+        s!"ambiguous '{constructor}'. Use '.{tag}(...)' in a typed destination for the case. For the method, rename the receiver and call 'value.{tag}(...)'."
   return some (⟨place,ty⟩,target)
 
 end Vive.Surface.Frame.Callables

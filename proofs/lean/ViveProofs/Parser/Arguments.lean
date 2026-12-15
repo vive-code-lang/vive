@@ -3,7 +3,7 @@ import ViveProofs.Parser.Lists
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Arguments.Fill
 
-/-! In a value expression, a dotted name followed by parentheses is
+/-! A leading dot introduces a contextual constructor. A dotted name with a root and parentheses is
     a qualified callee. Otherwise its fields become successive field
     projections. The argument list carries its expressions in source order. -/
 
@@ -152,23 +152,34 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
 namespace Applications
 
 def Contextual (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
-  (token (advance s)).text = "(" ∧ ∃ args,
-    Arguments (CallActual child) (advance (advance s)) args t ∧ e = .call (token s) args
+  let a := advance s
+  ((token a).text = "(" ∧ ∃ args, Arguments (CallActual child) (advance a) args t ∧
+    e = .call (token s) args) ∨
+  ((token a).text ≠ "(" ∧ Named a (token a).text ∧ (token (advance a)).text = "(" ∧
+    ∃ args, Arguments (CallActual child) (advance (advance a)) args t ∧
+      e = .call {token s with text := "." ++ (token a).operandName.unquoted.text, role := .constructor} args)
 
 theorem contextual_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
     Lifts (Contextual child) (Contextual other) lo hi := by
-  rintro s e t ⟨start,args,vals,eq⟩
   have pass : Lifts (CallActual child 1) (CallActual other 1) (advance lo) hi := f.callActual
-  exact ((pass.arguments vals).before .advance).lead.map fun xs => ⟨start,args,xs,eq⟩
+  rintro s e t (⟨start,args,vals,eq⟩ | ⟨hne,name,start,args,vals,eq⟩)
+  · exact ((pass.arguments vals).before .advance).lead.map fun xs => Or.inl ⟨start,args,xs,eq⟩
+  · exact (((pass.arguments vals).before .advance).before .advance).lead.map fun xs =>
+      Or.inr ⟨hne,name,start,args,xs,eq⟩
 
 theorem contextual_iff : Reads (primary (token s) ".") s e t ↔ Contextual ReadExpr s e t := by
   have impl : primary (token s) "." = (do
       discard take
+      let head ← if (← peek).text == "(" then pure (token s) else do
+        let tag ← identifier
+        pure {token s with text := "." ++ tag.operandName.unquoted.text, role := .constructor}
       expect "("
-      return .call (token s) (← Parser.arguments Parser.argument)) := by
+      return .call head (← Parser.arguments Parser.argument)) := by
     rw [primary]
   rw [impl]
-  simp [Contextual,reads_bind,reads_discard,arguments_iff,and_assoc,exists_and_left,eq_comm]
+  simp only [reads_bind,reads_discard,reads_take,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  by_cases h : (token (advance s)).text = "(" <;>
+    simp [Contextual,h,reads_bind,arguments_iff,and_assoc,exists_and_left,eq_comm (b := e)]
 
 /-- A name component may attach a balanced type argument slice. -/
 def Component (s : Cursor) (n : Token) (t : Cursor) :=

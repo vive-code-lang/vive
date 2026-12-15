@@ -419,6 +419,9 @@ file to include private helpers and imports. It reads headers before
 lowering the body, so it works while you are writing the caller.
 Keep the backticks in a call form. For example, `` item = `Value`(amount)? ``
 calls the inspected procedure even when the type of `item` has a `Value` case.
+For case construction, the hole editor suggests `.Value(amount)`.
+The destination identifies the variant even if its type was inferred
+from a result in another module.
 Likewise, `` `sizeof`<u16>()? `` selects a procedure. The unquoted
 `sizeof<u16>()` queries the type's size.
 [Executable call forms](tests/component/test_package_signatures.py) ·

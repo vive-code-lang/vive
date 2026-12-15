@@ -41,17 +41,34 @@ private def qualifiedCase? (shapes : RecordShapes) (typeName : String → Option
   guard (shape.layout matches .variant _)
   return (ty,⟨family,some owner,shape,args,some tag⟩)
 
-/-- A bare case belongs to the receiving variant. Quotes select lexical declarations. -/
+/-- A leading dot selects the receiving variant. A bare name must also pass `checkCase`. -/
 def contextualCase? (shapes : RecordShapes) (t : Token) (expected : Option String) :
     Option (String × NamedConstructor) := do
   let ty ← expected
   guard !(t.role matches .intrinsic | .declared ..)
-  let name := t.operandName.text
+  let name := if t.isConstructor && t.text.front == '.' then t.text.drop 1 else t.operandName.text
   let key := unanchored ty
   let (family,args) ← if key.back == '>' then (shapes.application key).toOption else some (key,[])
   let shape ← shapes.lookup? family
   guard (shape.case? name).isSome
   return (ty,⟨family,none,shape,args,some name⟩)
+
+/-- A literal tag competes only with workers visible to its author.
+    Keep absent module workers for incremental name resolution. -/
+def Callables.checkCase (calls : Callables) (qualifier : String) (t : Token)
+    (localWorker : Bool) : Except String (List String) := do
+  if t.isConstructor then return []
+  let name := t.operandName.text
+  let ambiguous := fun (_ : Unit) =>
+    s!"ambiguous '{name}'. Use '.{spellName name}(...)' for the case or '`{name}`(...)' for the procedure."
+  if localWorker && privateName t.text then throw (ambiguous ())
+  if let some owner := calls.owner? t.toSite then
+    if let some scope := calls.scopeOf? owner then
+      if (← calls.definitionProcedure? qualifier name owner scope localWorker).isSome then throw (ambiguous ())
+      return []
+  let (target,missing) ← calls.resolveTarget qualifier t.text localWorker
+  if calls.contains target then throw (ambiguous ())
+  return target :: missing.toList
 
 /-- A bare tag or contextual constructor uses the destination's type.
     A named record or qualified case can introduce a fresh local. -/

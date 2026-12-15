@@ -8,4 +8,4 @@ fn Value(val report:s.Report):s.N
 
 fn accept(report:s.Report) => report
 
-fn work(n:s.N) => accept(Value(n))?
+fn work(n:s.N) => accept(s.Report.Value(n))?

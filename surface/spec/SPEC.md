@@ -3394,18 +3394,27 @@ from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.
 
-Use a bare case name when the expected type supplies the variant.
-For an expected `Report`, `Value(n)?` constructs its `Value` case.
-Quote the name to select a lexical declaration, as in `` `Value`(n)? ``.
-Use `Report.Value(n)` to name the case explicitly, including when a
-case shares the name of a built-in operation.
+For an expected `Report`, a bare `Value(n)?` can construct its
+`Value` case. If a procedure or closure named `Value` is also
+visible at the call site, the compiler MUST diagnose the bare call
+as ambiguous. Use `.Value(n)` for the case or `` `Value`(n)? ``
+to call the lexical declaration. The leading dot MUST select only
+a case of the expected variant. It requires a destination or another
+source of the expected type and can select a case that shares the
+name of a built-in operation. For a bare name in a fragment or its
+default, check for a procedure in the definition’s scope. For a
+name supplied by the caller, check in the caller’s scope.
 [Variant arguments and branches](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 Each payload has its own expected type. For example, in
-`fn wrapped(n:N):Result<N,E> => Ok(Ok(n)?)` the outer `Ok` constructs
+`fn wrapped(n:N):Result<N,E> => Result.Ok(Ok(n)?)` the outer `Result.Ok` constructs
 the result. The inner `Ok` resolves in the context of `N`.
 Use `invoke` to select a procedure explicitly.
 A qualified case such as `Offset.Shift(first, last)` also names the
-family and can introduce a local with `:=`. The family uses the same
+family and can introduce a local with `:=`. If `Offset` also names a
+place with a resolved `Shift` method, the compiler MUST diagnose
+`Offset.Shift(...)` as ambiguous. Write `r:Offset := .Shift(first, last)`
+to construct the case. Give the place a distinct name to call its method.
+The family uses the same
 visible type names and aliases as an annotation. For example, after
 `import remote as r`, write `r.Pick.Fresh(n)`. An unknown qualifier
 is an error at the call. [Imported variants](../../core/tests/integration/packages/interop_calls.py)

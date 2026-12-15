@@ -41,23 +41,66 @@ class ModuleOutcomes(unittest.TestCase):
             got = request('run', path='sample.vive', source=source, entry='run', inputs=[5])
             self.assertEqual(got['observation']['result'], 5)
 
-    def test_variant_context_selects_a_case_before_a_same_named_callable(self):
+    def test_qualified_cases_and_same_named_workers_keep_their_targets(self):
         source = """variant Report = Value payload:word derive copy forget
 fn Value(n:word):Report => Report.Value(n + 1)
 fn read(val report:Report):word
   match report
     Value(v) => return v
-fn direct(n:word):Report => Value(n)
+fn direct(n:word):Report => Report.Value(n)
 pub fn probe(n:word) -> initial changed nested returned fresh explicit:word
-  item:Report := Value(n)
+  item:Report := Report.Value(n)
   first := read(item)?
-  item = Value(n)?
+  item = Report.Value(n)?
   local := Value(n)?
   invoke Value(n, from_call) ?
-  return first, read(item)?, read(Value(n))?, read(direct(n)?)?, read(local)?, read(from_call)?
+  return first, read(item)?, read(Report.Value(n))?, read(direct(n)?)?, read(local)?, read(from_call)?
 """
         got = request('run', path='sample.vive', source=source, entry='probe', inputs=[2])
         self.assertEqual(got['observation']['result'], [2, 2, 2, 2, 3, 3])
+
+    def test_case_name_belongs_to_the_author_of_a_fragment_argument(self):
+        files = {"provider.vive": """pub variant Report = Empty | Value n:word derive copy forget
+pub fragment Fill(place dst, syntax F=Value)
+  dst = {F}(7)?
+"""}
+        source = """import provider (Report, Fill)
+fn Value(n:word):Report => Report.Empty()
+pub fn probe():word
+  let item:Report
+  expand Fill(item)
+  return word(item.tag)
+"""
+        for arg, tag in (("item", 1), ("item, `Value`", 0)):
+            got = request("run", path="app.vive", files=files, source=source.replace("Fill(item)", f"Fill({arg})"),
+                          entry="probe")
+            self.assertEqual(got["observation"]["result"], tag)
+        with self.assertRaises(Diagnostic) as caught:
+            request("check", path="app.vive", files=files, source=source.replace("Fill(item)", "Fill(item, Value)"))
+        self.assertIn("ambiguous 'Value'", caught.exception.message)
+
+    def test_private_receiver_and_variant_qualifier(self):
+        source = """methods build as Full
+variant Choice = Empty | Full n:word derive copy forget
+fn build(self:word, n:word):Choice => Choice.Empty()
+fragment Fill(place dst)
+  Choice := 2
+  dst = Choice.Full(7)?
+pub fn probe():word
+  let item:Choice
+  expand Fill(item)
+  return word(item.tag)
+"""
+        with self.assertRaises(Diagnostic) as caught:
+            request("check", path="app.vive", source=source)
+        self.assertIn("ambiguous 'Choice.Full'", caught.exception.message)
+        explicit = source.replace("Choice.Full", ".Full")
+        got = request("run", path="app.vive", source=explicit, entry="probe")
+        self.assertEqual(got["observation"]["result"], 1)
+        renamed = source.replace("  Choice :=", "  value :=")
+        for expr, tag in (("Choice.Full", 1), ("value.Full", 0)):
+            got = request("run", path="app.vive", source=renamed.replace("Choice.Full", expr), entry="probe")
+            self.assertEqual(got["observation"]["result"], tag)
 
     def test_qualified_nominals_and_lexical_payload_calls(self):
         path = HERE/'entry.vive'

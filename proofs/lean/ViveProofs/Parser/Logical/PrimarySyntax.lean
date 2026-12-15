@@ -57,11 +57,17 @@ theorem head_syntax (read : Children g child) (forms : Supplies g shapes) (scope
   unfold Head at h
   split at h
   · rename_i kw
-    obtain ⟨bracket,_,args,_⟩ := h
-    obtain ⟨span,list⟩ := arguments_syntax read forms scope.advance.advance args
+    have callee : ∃ u, Span s u ∧ AngleSyntax g (.optional core) (advance s) u ∧
+        (token u).text = "(" ∧ ∃ xs, Arguments (CallActual child) (advance u) xs t := by
+      rcases h with ⟨bracket,_,args,_⟩ | ⟨_,name,bracket,_,args,_⟩
+      · exact ⟨_,.advance,.absent,bracket,_,args⟩
+      · have tag : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
+        exact ⟨_,Span.advance.trans .advance,tag.present,bracket,_,args⟩
+    obtain ⟨_,before,tag,bracket,_,args⟩ := callee
+    obtain ⟨span,list⟩ := arguments_syntax read forms (scope.next before).advance args
     have form : AngleSyntax g contextual s t :=
-      (lit kw).seq ((AngleSyntax.literal bracket).seq list)
-    exact ⟨(Span.advance.trans .advance).trans span,.start (form.grant (forms.get _ contextual (by simp [shapes])))⟩
+      (lit kw).seq (tag.seq ((AngleSyntax.literal bracket).seq list))
+    exact ⟨(before.trans .advance).trans span,.start (form.grant (forms.get _ contextual (by simp [shapes])))⟩
   · rename_i kw
     obtain ⟨z,_,rfl⟩ := h
     have form : AngleSyntax g zero s _ := (lit kw).seq (AngleSyntax.literal z)

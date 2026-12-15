@@ -413,7 +413,7 @@ private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.
 private def payloads (ctx : Context) (f : Frame) : List Suggestion :=
   let loans := deferredIndex fun _ => loanSites ctx f
   let fault := deferredIndex fun _ => canFault ctx f
-  (f.simple ctx.types.resolve).foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f loans fault))
+  f.simple.foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f loans fault))
 
 /-- Resolve each inverse once, using the same slot and layout checks as an
     emitted scope action. Taken scalar clears follow lexical cleanup. -/

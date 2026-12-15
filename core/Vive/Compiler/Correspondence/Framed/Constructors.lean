@@ -101,6 +101,9 @@ def construct? (token : Surface.Token) (terms : List Term)
     return none
   let (ty, tag, items) ← match layout with
     | .named record =>
+      if record.tag.isSome && record.written?.isNone then
+        let ctx ← read
+        discard <| liftM (ctx.calls.checkCase ctx.source.body.logical.qualifier token (ctx.localCalls.contains key))
       let (ty,items) ← recordItems site args ty record
       pure (ty,record.tag,items)
     | .elements count elem =>

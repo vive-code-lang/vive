@@ -174,8 +174,11 @@ mutual
     | "[" => Parser.brackets expression
     | "." => do
       discard take
+      let head ← if (← peek).text == "(" then pure t else do
+        let tag ← identifier
+        pure {t with text := "." ++ tag.operandName.unquoted.text, role := .constructor}
       expect "("
-      return .call t (← Parser.arguments Parser.argument)
+      return .call head (← Parser.arguments Parser.argument)
     | _ => do
       if Core.ByteLiterals.quoted t.text then discard take; pure (.name t)
       else if t.isDecimal then discard take; pure (.name t)

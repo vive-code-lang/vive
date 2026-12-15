@@ -39,7 +39,7 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
   let indexedType := fun place => do return (← selected? place).map (·.ty)
   let caller ← syntaxContext
   let cursor := Phrase.cursor caller []
-  let some (receiver,target) ← ctx.calls.receiverTarget? t cursor nameType indexedType | return none
+  let some (receiver,target) ← ctx.calls.receiverTarget? ctx.source.environment.shapes t cursor nameType indexedType | return none
   let signature ← liftM (ctx.calls.lookup target)
   return signature.map fun c => resolved caller t target c (some receiver)
 

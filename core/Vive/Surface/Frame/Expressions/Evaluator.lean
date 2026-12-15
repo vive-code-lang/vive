@@ -350,8 +350,19 @@ private def Evaluator.byteTableRow (eval : Evaluator) (e : Expr) : Compile Strin
 
 def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
     (context dest : Option String) (checked : Bool) : Compile (Option String) := do
-  unless contextualConstructor t.text || (contextualCase? (← get).shapes t context).isSome do return none
-  construct? eval.payload eval.byteTableRow (bindingHint true) t args context dest checked
+  let direct := contextualConstructor t.text
+  let st ← get
+  let bare? := if direct then none else contextualCase? st.shapes t context
+  if bare?.isSome then
+    match st.calls.checkCase st.logical.qualifier t (st.localCalls.contains t.text) with
+    | .error why => problem t why
+    | .ok misses => modify fun s => {s with missingCalls := s.missingCalls.insertMany misses}
+  else unless direct do
+    if t.isConstructor && t.text.front == '.' then
+      let tag := t.text.drop 1
+      problem t s!".{spellName tag}(...) needs an expected variant with a '{tag}' case"
+    return none
+  construct? eval.payload eval.byteTableRow (bindingHint true) t args context dest checked bare?
 
 def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)
     (context dest : Option String) (checked : Bool) : Compile (Option String) := do
