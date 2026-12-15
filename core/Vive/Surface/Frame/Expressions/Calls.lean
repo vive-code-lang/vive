@@ -259,8 +259,6 @@ private def siblingWorker (t : Token) (types : List String) : Compile String := 
     return Source.Declaration.worker site name.declaration (Sibling.frame types) (lines.map fun ws => {site with content := .text ws})
   return worker.target
 
-private abbrev Extents := Std.HashMap String Sibling.Window
-
 private def frameArguments (fields : List α) (role : α → String)
     (names : Std.HashMap String String) (windows : Extents) := fields.map fun field =>
   let key := role field
@@ -655,45 +653,35 @@ def PreparedCall.branch (p : PreparedCall) (t : Token) (yes no : String) : Compi
   let active ← p.openPositions t.toSite
   branchInputs t.toSite enclosed (fun a b => active.enter t (.branch a b)) yes no
 
-abbrev WorkerFrame := String × List (Source.Formal × String)
-
 def PreparedCall.workerFrame (p : PreparedCall) (t : Token) (deferWindows := false) : Compile WorkerFrame := do
   unless p.residents.isEmpty do
     problem t "pass an incoming view to a parallel worker"
   let args := frameArguments p.callee.frame.formals (·.name) p.names (if deferWindows then {} else p.windows)
   Frame.workerFrame t.toSite t.text p.callee args
 
-/-- Only visible roles can contribute a loan to the combined frame. -/
-inductive WorkerOperands where
-  | declared (frame : WorkerFrame) (windows : Extents) (markers : List (Option String) := [])
-  | raw (words : List String)
-
-private def WorkerOperands.slots : WorkerOperands → List (Source.Formal × String)
-  | .declared frame _ _ => frame.2
-  | .raw _ => []
-
-private def WorkerOperands.windows : WorkerOperands → Extents
-  | .declared _ windows _ => windows
-  | .raw _ => {}
-
-private def WorkerOperands.words (worker : WorkerOperands) (places? : Option (List String) := none) :=
-  match worker with
-  | .declared frame _ markers =>
-    workerCut frame.1 (restoreMarkers markers (places?.getD (frame.2.map Prod.snd)))
-  | .raw words => words
-
 def PreparedCall.worker (p : PreparedCall) (t : Token) : Compile WorkerOperands := do
   return .declared (← p.workerFrame t true) p.windows
 
+def workerReader (site : Site) (src ty : String) (open? : Option String) : Compile String := do
+  let dst ← freshSlot ty
+  if let some op := open? then
+    let n ← freshWord
+    emit site (Core.FieldProjection.words n src ["len"])
+    emit site [op,dst,src,"0",n,"?"]
+  else emit site ["borrow.place",dst,src]
+  return dst
+
 /-- Acquire disjoint windows only after both workers finish evaluating inputs. -/
 def parallelWorkers (t : Token) (left right : WorkerOperands) : Compile (List String) := do
-  if left.windows.isEmpty && right.windows.isEmpty then return left.words ++ "|" :: right.words
+  let slots := left.slots ++ right.slots
   let size := left.slots.length
-  let places ← lendArguments t (left.slots ++ right.slots) fun i f =>
-    (if i < size then left.windows else right.windows)[f.name]?
-  let lhs := left.words (some (places.extract 0 size).toList)
-  let rhs := right.words (some (places.extract size places.size).toList)
-  return lhs ++ "|" :: rhs
+  let places ← if left.windows.isEmpty && right.windows.isEmpty then
+      pure (slots.map Prod.snd).toArray
+    else lendArguments t slots fun i f =>
+      (if i < size then left.windows else right.windows)[f.name]?
+  let s ← get
+  let places ← s.calls.workerReaders slots places (some s.signature) placeType (workerReader t.toSite)
+  return left.joined right places
 
 /-- A returned take is already in the original input slot. -/
 def PreparedCall.fields (p : PreparedCall) (ok : Bool) : List (String × String) :=

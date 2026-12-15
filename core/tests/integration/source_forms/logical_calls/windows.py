@@ -24,6 +24,66 @@ pub fn caller(i:word):word
         assert [observe(fn, i)[0] for i in (0, 1)] == [42, 99]
         self.check_framed("sourceProgram", "sourceSlicePair")
 
+    def test_cursor_reads_and_discarded_results_on_reentry(self):
+        fn = self.export("""fn step<T>(edit total:word, val x:T):T
+  total +%= 1
+  return x
+
+fn size<T>(q:view<T>):word
+  return q.len
+
+fn total(cur:&compact<u8>):word !{spawn}
+  whole := size(cur)?
+  subtotal := 0
+  for i in ..2
+    invoke parallel size(cur, a) | step(edit subtotal, whole, _)?
+    subtotal +%= a
+  return whole +% subtotal
+
+pub fn caller(n:word):word !{spawn}
+  let rows:buffer<u8>
+  value := u8(7)
+  buffer.repeat rows n value ?
+  compact.open(cur, rows)
+  using cur
+  if n != 0
+    first := compact.next(cur)?
+  return total(&cur)?
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 4)] == [2, 11]
+        self.check_framed("sourceOwnership", "workerSeparation")
+
+    def test_two_workers_capture_one_reference(self):
+        fn = self.export("""pub record Point x y:word derive copy forget
+
+pub fn caller(u v:word):word !{spawn}
+  p := Point(u, v)
+  point := &p
+  first := fn():word => point.x
+  last := fn():word => point.y
+  invoke parallel first(a) | last(b)?
+  return a +% b
+""", [WORD, WORD])
+        assert observe(fn, 13, 21)[0] == 34
+        self.check_framed("sourceOwnership", "workerSeparation")
+
+    def test_parallel_readers_release_a_local_typed_view(self):
+        source = """fn count<T>(xs:view<T>):word
+  return xs.len
+pub fn caller(edit xs:mutview<u16>, skip:word):word !{spawn}
+  tail := xs[skip..]
+  invoke parallel count(tail, a) | count(tail, b)?
+  xs[skip] = 11
+  return a + b
+"""
+        fn = self.export(source, [c.POINTER(c.c_uint16), c.c_size_t, WORD])
+        data = (c.c_uint16 * 3)(7, 8, 9)
+        assert observe(fn, data, 3, 1)[0] == 4
+        assert list(data) == [7, 11, 9]
+        self.check_framed("sourceOwnership", "workerSeparation")
+        self.source.write_text(source.replace("return a + b", "return a + b + word(tail[0])"))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_repeated_read_views(self):
         data = (WORD * 3)(5, 8, 2)
         mark = (c.c_uint8 * 2)(1, 2)

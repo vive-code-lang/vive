@@ -99,7 +99,7 @@ private theorem type_bound (p t : Ty) : TypeBound p t := by
   case' view.false.ref elem => cases elem
   all_goals try exact mismatch _ _
   all_goals dsimp only [TypeBound, trace]
-  all_goals try simp
+  all_goals try simp [Ty.sliceElement?]
   all_goals repeat' split
   all_goals first
     | exact inspect_only (by simp [volume]; omega)

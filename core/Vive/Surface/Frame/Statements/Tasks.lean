@@ -165,20 +165,10 @@ def splitWindows [Monad m] (arm : Arm)
       result := ⟨target,slots,true⟩
   return result
 
-/-- A repeated slice needs its own checked loan. Core handles repeated
-    span, byte and typed view readers at the dispatch call. -/
+/-- A scope lends repeated references and slices inside the arm. -/
 def Arm.actuals [Monad m] (arm : Arm) (calls : Callables)
-    (lend : String → String → m String) : m (List String) := do
-  let mut seen : Std.HashSet String := {}
-  let mut args := #[]
-  for (f,x) in arm.slots do
-    let mut arg := x
-    if seen.contains x && f.live && f.mode != .edit then
-      let ty := f.type.getD "word"
-      if calls.storageType? ty matches some (.slice _) then arg ← lend x ty
-    seen := seen.insert x
-    args := args.push arg
-  return args.toList
+    (typeOf : String → m (Option String)) (lend : String → String → Option String → m String) : m (List String) := do
+  return (← calls.workerReaders arm.slots (arm.slots.map Prod.snd).toArray none typeOf lend).toList
 
 private def ticketType (site : Site) : Compile String := do
   let st ← get
@@ -240,7 +230,7 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
       helper site entry [["call",target] ++ args ++ ["?"],["return","ok"]]
     emit site ["set",denied,"0"]
     let refused ← recoveryTarget ⟨failed,keep⟩
-    let args ← left.actuals (← get).calls fun src ty => openWholeView site src ty "slice.open" "slice.len"
+    let args ← left.actuals (← get).calls placeType (workerReader site)
     emitCall site left.target (args ++ [denied]) (.otherwise refused)
     if keep != (← get).mark then
       closeTo keep

@@ -24,11 +24,11 @@ mutual
     | .view false f, .bytes | .view _ f, .mutbytes => .inspect 0 :: trace f .octet
     | .array m f, .array n a | .arrayPrefix m f, .arrayPrefix n a => .inspect 0 :: (if m == n then trace f a else [])
     | .view _ f, a@(.named ..) | .view false f, .ref a@(.named ..)
-    | .view _ f, .buf a | .view _ f, .array _ a | .view false f, .ref (.array _ a) | .view false f, .slice a
+    | .view true f, .buf a | .view true f, .array _ a
     | .destinations f, .destinations a | .destination f, .destination a
     | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
     | .ref f, .ref a => .inspect 0 :: trace f a
-    | .slice f, parent => match parent.sliceElement? with
+    | .slice f, parent | .view false f, parent => match parent.sliceElement? with
       | some a => .inspect 0 :: trace f a
       | none => [.inspect 0]
     | _, _ => [.inspect 0]
@@ -79,7 +79,7 @@ theorem trace_eq (p t : Ty) (seed : Env) : read seed (trace p t) = collect seed 
   case var => exact read_single
   case' view w _ _ => cases w
   all_goals cases t
-  -- A shared view can borrow through a reference to a record or array.
+  -- A shared view can borrow through a reference to a record or sequence.
   case' view.false.ref elem => cases elem
   all_goals first
     | rfl

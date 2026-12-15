@@ -178,7 +178,13 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
     captures. Hidden roles are named for their enclosing places. -/
 def workerFrame (site : Site) (target : String) (c : Callable) (args : List String) :
     Compile (String × List (Source.Formal × String)) := do
+  let c ← if !c.typeParams.isEmpty && args.contains "_" then do
+      let s ← get
+      liftM (← s.calls.inferPlaces c none (c.frame.formals.zip args) placeType s.resultHint?)
+    else pure c
   let actuals ← (c.frame.formals.zip args).mapM fun (f,x) => do
+    if !f.live && x == "_" then
+      return (f, ← Expressions.resultSlot site (c.frame.withTypes fun kind => (kind f).getD "word") (scratch := true))
     return (f, ← workerArgument site (c.mode f) x f.type)
   let some closure := (← get).localCalls[target]? | return (c.applied target, actuals)
   let hidden ← closure.actuals.mapM fun (x,mode) => do

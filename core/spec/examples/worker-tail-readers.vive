@@ -1,0 +1,11 @@
+fn weighted(row:bytes, weights:word[], i:word):word
+  return row[i] * weights[i]
+
+pub fn pair(src:bytes, start:word):word !{spawn}
+  tail := src[start..]
+  weights:word[2] := [3 5]
+  invoke parallel weighted(tail, weights, 0, a) | weighted(tail, weights, 1, b)?
+  return a + b
+
+pub fn main():word !{spawn}
+  return pair(b"\xff\x09\x04", 1)?

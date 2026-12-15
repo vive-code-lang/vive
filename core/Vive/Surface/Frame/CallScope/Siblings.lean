@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallAccess
-import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.CallScope.Views
+import Vive.Surface.Frame.OperationSyntax
 
 /-! A call may lend several disjoint ranges of the same parent.
     Its grant worker retains the inputs and returns one child per range. -/
@@ -214,6 +215,81 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     if required && places[i]! == src then
       places := places.set! i (← single f src w.start w.count)
   return places
+
+abbrev Extents := Std.HashMap String Sibling.Window
+
+abbrev WorkerFrame := String × List (Source.Formal × String)
+
+/-- A declared frame includes the lexical captures after the visible roles. -/
+inductive WorkerOperands where
+  | declared (frame : WorkerFrame) (windows : Extents) (markers : List (Option String) := [])
+  | raw (words : List String)
+
+def WorkerOperands.slots : WorkerOperands → List (Source.Formal × String)
+  | .declared frame _ _ => frame.2
+  | .raw _ => []
+
+def WorkerOperands.windows : WorkerOperands → Extents
+  | .declared _ windows _ => windows
+  | .raw _ => {}
+
+private def WorkerOperands.words (worker : WorkerOperands) (places : List String) :=
+  match worker with
+  | .declared frame _ markers => workerCut frame.1 (restoreMarkers markers places)
+  | .raw words => words
+
+def WorkerOperands.joined (left right : WorkerOperands) (places : Array String) :=
+  let size := left.slots.length
+  left.words (places.extract 0 size).toList ++ "|" :: right.words (places.extract size places.size).toList
+
+private def Callables.viewInputs (calls : Callables) (caller : Source.Signature) : Std.HashSet String := Id.run do
+  let mut shared := {}
+  let mut types : Std.HashMap String Bool := {}
+  for field in caller.entry do
+    let .slot f := field | continue
+    let ty := f.type.getD "word"
+    unless f.live && ty != "word" do continue
+    let view := types[ty]?.getD ((calls.storageType? ty).any Core.Ty.isSharedView)
+    types := types.insertIfNew ty view
+    if view then shared := shared.insert f.name
+  return shared
+
+/-- Ordinary calls can insert whole storage loans before the call.
+    Joined workers must receive those slots before dispatch. Core already
+    captures each reader of an incoming shared view. -/
+private def Callables.workerLoan? (calls : Callables) (joined : Bool)
+    (f : Source.Formal) (ty actual : String) (again : Bool) : Option (String × Option String) := do
+  let t ← calls.storageType? ty
+  if again && (t matches .ref _) then return (actual,none)
+  guard (t.isSharedView || (t matches .slice _))
+  if joined && actual != ty &&
+      (calls.storageType? actual).any (fun a => a.referent matches .array .. | .buf _ | .compact _) then
+    let (op,loan) ← calls.argumentWindow? actual f
+    return (loan,some op)
+  guard (again && (joined || !t.isSharedView))
+  return (((calls.window? actual false).map Prod.snd).getD ty,none)
+
+def Callables.workerReaders {m : Type → Type} [Monad m] (calls : Callables)
+    (slots : List (Source.Formal × String)) (places : Array String) (caller? : Option Source.Signature)
+    (typeOf : String → m (Option String)) (lend : String → String → Option String → m String) :
+    m (Array String) := do
+  go slots 0 (.mk fun _ => caller?.elim {} calls.viewInputs) {} places
+where
+  go (rows : List (Source.Formal × String)) (i : Nat) (captured : Thunk (Std.HashSet String)) (seen : Std.HashSet String)
+      (args : Array String) : m (Array String) := do
+    let (f,_) :: rest := rows | return args
+    let x := args[i]!
+    let ty := f.type.getD "word"
+    if !f.live || f.mode == .edit || ty == "word" || captured.get.contains x then
+      go rest (i+1) captured seen args
+    else
+      let (again,seen) := seen.containsThenInsert x
+      if again || caller?.isSome then
+        let actual := (← typeOf x).getD ty
+        if again || actual != ty then
+          if let some (loan,op) := calls.workerLoan? caller?.isSome f ty actual again then
+            return ← go rest (i+1) captured seen (args.set! i (← lend x loan op))
+      go rest (i+1) captured seen args
 
 /-- Repeated parents need a common grant when a sibling can write. -/
 def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)

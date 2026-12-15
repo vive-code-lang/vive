@@ -3344,6 +3344,19 @@
       "diagnostic": "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
     },
     {
+      "id": "worker-tail-readers",
+      "path": "core/spec/examples/worker-tail-readers.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ],
+      "run": true,
+      "expected_result": 47
+    },
+    {
       "id": "worker-shared-bytes",
       "path": "core/spec/examples/worker-shared-bytes.vive",
       "profile": "storage",

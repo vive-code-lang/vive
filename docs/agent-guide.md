@@ -1443,9 +1443,9 @@ pub fn norm(a b:word):word !{spawn}
 
 `norm(3,4)` returns 25. Both workers join before the selected arm runs. Only `unstarted` keeps both incoming frames untouched. A worker can refuse after an edit.
 
-Declare `!{spawn}` after both exits of each public caller, even through a private helper or method. An unannotated private helper infers the requirement. `!{}` forbids it.
+Public callers declare `!{spawn}` after both exits, even through private helpers or methods. Unannotated private helpers infer it. `!{}` forbids it.
 
-Split mutable views with `match parallel paint(edit dst[..cut]) | paint(edit dst[cut..])` or `invoke parallel`. Invalid cuts refuse before launch. Readers can share spans, bytes, packed and typed views. Scalar and copyable `val` inputs use snapshots. Edits and transfers need disjoint storage. Opaque and sealed types need eligible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
+Split mutable views with `match parallel paint(edit dst[..cut]) | paint(edit dst[cut..])` or `invoke parallel`. Invalid cuts refuse before launch. Readers share local views, slices and references. Scalars and copyable `val` inputs use snapshots. `_` discards forgettable results. Edits and transfers need disjoint storage. Opaque and sealed types need eligible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
 
 In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := foreground square(m)?` ends the launch list. After joining, use `await h` once on each path before propagating refusal. A lone child without a foreground can return a mandatory resource. Peers need disposable results.
 

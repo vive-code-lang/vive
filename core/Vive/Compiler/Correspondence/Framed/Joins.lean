@@ -26,8 +26,15 @@ def snapshotInput (site : Site) (mode : CallMode) (actual : String)
   return copy
 
 def workerFrame (site : Site) (target : String) (sig : Surface.Frame.Callable)
-    (places : List String) : Read (String × List (Source.Formal × String)) := do
+    (places : List String) : Read Surface.Frame.WorkerFrame := do
+  let sig ← if !sig.typeParams.isEmpty && places.contains "_" then do
+      let ctx ← read
+      let r ← ctx.calls.inferPlaces sig none (sig.frame.formals.zip places) typeOf (ctx.source.defaults.hint? ctx.calls.nominals)
+      pure (r.toOption.getD sig)
+    else pure sig
   let slots ← (sig.frame.formals.zip places).mapM fun (f,p) => do
+    if !f.live && p == "_" then
+      return (f, ← resultSlot site (sig.frame.withTypes fun kind => (kind f).getD "word") (scratch := true))
     return (f, ← snapshotInput site (sig.mode f) p f.type)
   let some closure := (← read).localCalls[target]? | return (sig.applied target,slots)
   let hidden ← closure.actuals.mapM fun (p,m) => do
@@ -35,16 +42,24 @@ def workerFrame (site : Site) (target : String) (sig : Surface.Frame.Callable)
     return (f, ← snapshotInput site m p f.type)
   return (closure.target,slots ++ hidden)
 
+def workerReader (site : Site) (src ty : String) (open? : Option String) : Read String := do
+  let dst ← temporary ty
+  if let some op := open? then
+    let n ← temporary "word"
+    effect site "read.place" [n,src,"len"]
+    effect site op [dst,src,"0",n] .propagate
+  else effect site "borrow.place" [dst,src]
+  return dst
+
 def workerSlots (site : Site) (target : String) (sig : Surface.Frame.Callable)
-    (places : List String) : Read (List String) := do
-  unless sig.frame.entry.length == places.length do return workerCut target places
+    (places : List String) : Read Surface.Frame.WorkerOperands := do
+  unless sig.frame.entry.length == places.length do return .raw (workerCut target places)
   let layout := sig.layout
   let (_,individuals) := layout.individuals 0 places
-  let (name,slots) ← workerFrame site target sig individuals
-  return workerCut name (Surface.Frame.restoreMarkers (layout.markers places) (slots.map Prod.snd))
+  return .declared (← workerFrame site target sig individuals) {} (layout.markers places)
 
 structure WorkerOperands where
-  words : List String
+  frame : Surface.Frame.WorkerOperands
   bindings? : Option (Arguments × CallFrame) := none
 
 private def WorkerOperands.preparing (w : WorkerOperands) (op : Read α) : Read α :=
@@ -56,25 +71,27 @@ private def WorkerOperands.roles (w : WorkerOperands) :=
 private def WorkerOperands.inputs (w : WorkerOperands) :=
   w.bindings?.elim [] (·.1.inputs)
 
-/-- Replace only granted input slots. Scalar snapshots and hidden closure
-    slots already carry the values read at worker preparation. -/
-private def WorkerOperands.granted (w : WorkerOperands) (inputs : Array NamedInput) : List String := Id.run do
-  let some (_,frame) := w.bindings? | return w.words
-  let mut slots := w.words.toArray
-  for (field,i) in frame.signature.frame.entry.zipIdx do
-    let .slot f := field | continue
-    if let some x := inputs.find? (·.formal == f.name) then
-      if x.slot != x.actual then slots := slots.set! (i+1) x.slot
-  return slots.toList
+/-- Windows replace visible inputs. The final physical frame also
+    includes the hidden captures of a lexical function. -/
+private def WorkerOperands.granted (w : WorkerOperands) (inputs : Array NamedInput) : Array String :=
+  (w.frame.slots.map fun (f,src) =>
+    match inputs.find? (·.formal == f.name) with
+    | some x => if x.slot != x.actual then x.slot else src
+    | none => src).toArray
 
 def parallelWorkers (site : Site) (left right : WorkerOperands) : Read (List String) := do
   let inputs := left.inputs ++ right.inputs
-  unless inputs.any (·.bounds?.isSome) do return left.words ++ "|" :: right.words
-  let roles := left.roles ++ right.roles
-  let terms (w : WorkerOperands) := w.bindings?.elim [] (·.1.expanded)
-  let loans ← left.preparing (right.preparing (lend site roles inputs.toArray #[] (terms left ++ terms right).toArray))
-  let size := left.inputs.length
-  return left.granted (loans.extract 0 size) ++ "|" :: right.granted (loans.extract size loans.size)
+  let slots := left.frame.slots ++ right.frame.slots
+  let places ← if inputs.any (·.bounds?.isSome) then do
+      let roles := left.roles ++ right.roles
+      let terms (w : WorkerOperands) := w.bindings?.elim [] (·.1.expanded)
+      let loans ← left.preparing (right.preparing (lend site roles inputs.toArray #[] (terms left ++ terms right).toArray))
+      let size := left.inputs.length
+      pure (left.granted (loans.extract 0 size) ++ right.granted (loans.extract size loans.size))
+    else pure (slots.map Prod.snd).toArray
+  let ctx ← read
+  let places ← ctx.calls.workerReaders slots places (some ctx.source.signature) typeOf (workerReader site)
+  return left.frame.joined right.frame places
 
 private def WorkerOperands.release (w : WorkerOperands) : Surface.Frame.WorkerRelease :=
   w.bindings?.elim {} fun (args,frame) => .prepare frame.signature args.owners
@@ -84,11 +101,11 @@ private def worker (site : Site) (op : Operation) (cuts : Windows.Saved) :
   if let some p ← op.frameInputs? site .next true then
     let (args,next) ← p.callee.taskInputs p.inputs cuts (some p.outputs)
     let frame ← CallFrame.physical site p.callee.signature args.row p.outputs
-    let words ← workerSlots site p.callee.target.text frame.signature frame.row
-    return (⟨words,some (args,frame)⟩,next)
+    let operands ← workerSlots site p.callee.target.text frame.signature frame.row
+    return (⟨operands,some (args,frame)⟩,next)
   let target ← liftM ((← read).targetAt op.callee)
   let args ← actuals site op target
-  return (⟨workerCut args.symbol args.places,none⟩,cuts)
+  return (⟨.raw (workerCut args.symbol args.places),none⟩,cuts)
 
 def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := do
   let (left,cuts) ← worker site lhs {}

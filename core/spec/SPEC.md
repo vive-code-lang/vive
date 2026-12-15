@@ -1237,6 +1237,7 @@ argument runs. The ordinary range and loan checks still precede entry.
 An array or buffer of `u8`, a reference to either or a `slice<u8>` can lend
 initialized octets as `bytes`, `view<u8>` or [packed bytes](examples/packed-buffer-call.vive).
 A `compact<u8>` cursor or a reference to it lends the unread suffix.
+A shared `view<T>` parameter can infer `T` from these octet lenders.
 A directly held writable array or buffer can lend an exclusive range.
 One call can use a different format for each cut of the same storage.
 A cut on the storage counts octets. For example, `data[1,3]` gives a
@@ -2820,7 +2821,7 @@ An explicit `parallel` arm names its slots directly. In `parallel inc with resul
 
 A grant written in either arm of `parallel` asserts part of the cut derived from the worker signatures. Write `@tx` or `@rx` on the arm that receives that endpoint. For publication or transaction, write one selector such as `@txn:left` on either arm to assert the allocation for the whole gate. The corresponding library must be imported. The checker rejects unknown grants, duplicates and assertions that disagree with the actual cut. Every class omitted from both arms keeps its inferred allocation. `fork` uses its complete authored cut. [Admission theorem](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Parallel/Admission.lean)
 
-Worker arguments occupy distinct physical slots within and across arms. Surface snapshots each repeated scalar read, including repeated word literals, even when the worker is certified read-only. For a repeated immutable view input, Core gives each additional reader a descriptor of the same storage. Edits and transfers require disjoint storage.
+Worker arguments occupy distinct physical slots within and across arms. Surface snapshots each repeated scalar read, including repeated word literals, even when the worker is certified read-only. For a repeated immutable view input, Core gives each additional reader a descriptor of the same storage. Surface lends [local views, references and whole arrays](examples/worker-tail-readers.vive) before the gate, including lexical captures. Each additional reader gets a separate slot. Surface also reserves an independent vacant result slot for each `_` before launch. Edits and transfers require disjoint storage.
 
 For an explicit Surface join, the caller acquires both workers’ windows
 together before dispatch. Private inputs requiring disposal get a checked

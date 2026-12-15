@@ -41,11 +41,11 @@ mutual
     | .view false f, .bytes | .view _ f, .mutbytes => collect bindings f .octet
     | .array m f, .array n a | .arrayPrefix m f, .arrayPrefix n a => if m == n then collect bindings f a else pure bindings
     | .view _ f, a@(.named ..) | .view false f, .ref a@(.named ..)
-    | .view _ f, .buf a | .view _ f, .array _ a | .view false f, .ref (.array _ a) | .view false f, .slice a
+    | .view true f, .buf a | .view true f, .array _ a
     | .destinations f, .destinations a | .destination f, .destination a
     | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
     | .ref f, .ref a => collect bindings f a
-    | .slice f, parent =>
+    | .slice f, parent | .view false f, parent =>
       let some a := parent.sliceElement? | return bindings
       collect bindings f a
     | _, _ => return bindings

@@ -110,7 +110,7 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     effect site "set" [flag,"0"]
     let captures := (← get).scope.rescue.closing.takeWhile (·.id != markOf outer)
     let refused ← (Rescue.mk (some failed) captures).route
-    let args ← dispatch.actuals (← read).calls fun src ty => openWholeView site src ty "slice.open" "slice.len"
+    let args ← dispatch.actuals (← read).calls typeOf (workerReader site)
     effect site "call" (dispatch.target :: args ++ [flag]) (.otherwise refused)
     releaseInputs captures
     modify fun s => {s with scope.rescue.closing := outer}
