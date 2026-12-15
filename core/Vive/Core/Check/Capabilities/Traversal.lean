@@ -4,13 +4,27 @@ import Vive.Core.Check.Capabilities.Expansion
 /-! The worklist reads each grant at an instruction's first visit
     and requires all later arrivals to match. A completed walk justifies
     every entry of the returned table with the actual transfer. -/
+namespace Vive.Core.Typing.Authority
+
+/-- Compatibility of the linked protocol grants requires the exact state. -/
+theorem grant_equal {a b : Standard.Ctx} : Standard.rules.fits a b ↔ a = b := by
+  rcases a with ⟨⟨h,u⟩,s,t⟩
+  rcases b with ⟨⟨h',u'⟩,s',t'⟩
+  change (((h == h' && u == u') &&
+    ((Vive.Frame.rules AtomicLibrary.rules).fits s s' &&
+     (Vive.Frame.rules ProtocolLibrary.rules).fits t t')) = true) ↔ _
+  cases s <;> cases s' <;> cases t <;> cases t' <;>
+    simp [Vive.Frame.rules,AtomicLibrary.rules,ProtocolLibrary.rules]
+
+end Vive.Core.Typing.Authority
+
 namespace Vive.Core.Capabilities
 
 open Analysis.Worklist (Run)
 open Typing (Arrives Protocols Authorized)
 open Typing.Authority (grant_equal)
 
-def Emitted (p : Checked) (names : List String) (q : CheckedProc) (seen : Table) (x : Claim) (es : List Claim) :=
+def Emitted (p : Checked) (names : Std.HashSet String) (q : CheckedProc) (seen : Table) (x : Claim) (es : List Claim) :=
   seen[x.1]? = some x.2 ∧ es = [] ∨ seen[x.1]? = none ∧ expand p names q x.1 x.2 q.code[x.1]! = .ok es
 
 theorem visit_iff : visit p names q x tail seen = .ok (todo,next) ↔
@@ -30,10 +44,10 @@ def Partial (prior final : Table) := ∀ (pc : Nat) g, prior[pc]? = some g → f
 
 def Reaches (held : Table) (edges : List Claim) := ∀ x ∈ edges, held[x.1]? = some x.2
 
-def Verified (p : Checked) (names : List String) (q : CheckedProc) (out : Table) (pc : Nat) (g : Standard.Ctx) :=
+def Verified (p : Checked) (names : Std.HashSet String) (q : CheckedProc) (out : Table) (pc : Nat) (g : Standard.Ctx) :=
   ∃ edges, expand p names q pc g q.code[pc]! = .ok edges ∧ Reaches out edges
 
-structure Completed (p : Checked) (names : List String) (q : CheckedProc) (seen : Table) (pending : List Claim)
+structure Completed (p : Checked) (names : Std.HashSet String) (q : CheckedProc) (seen : Table) (pending : List Claim)
     (out : Table) : Prop where
   saved : Partial seen out
   arrives : Reaches out pending
@@ -103,7 +117,7 @@ theorem arrives_iff : Arrives q held pc g ↔ pc < q.code.size ∧ held[pc]? = s
 private theorem supplied (hit : states p names q = .ok held) (known : held[i]? = some g) : Arrives q held i g :=
   arrives_iff.mpr ⟨state_pc hit known,known⟩
 
-theorem states_protocols (hit : states p names q = .ok held) : Protocols p q held (.ofList names) := by
+theorem states_protocols (hit : states p names q = .ok held) : Protocols p q held names := by
   obtain ⟨foreign,h,run⟩ := states_iff.mp hit
   refine ⟨foreign,?_,?_⟩
   · intro nonempty

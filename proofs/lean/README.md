@@ -170,6 +170,23 @@ of a borrowed slot to be covered.
 
 ### Worker schedules and waits
 
+#### Protocol grants
+
+For a selected worker and a fixed set of procedures that may fault,
+the [grant checker](../../core/Vive/Core/Check/Capabilities.lean) follows
+every required successor. An instruction reached twice must receive
+the same grant both times. [`Capabilities.complete`](../../core/Vive/Core/Check/Capabilities/Principal.lean)
+shows that the walk accepts whenever a declarative assignment exists.
+[`Authority.infer_eq`](../../core/Vive/Core/Typing/Authority.lean)
+identifies the whole inferred table with the accepted table. The result
+assigns grants only where every valid assignment agrees. The
+[cost proof](ViveProofs/Cost/Grants.lean) bounds visits and storage,
+including arrival at a failing instruction.
+The [Reference certifier](../../core/Vive/Core/Reference/Interleaving/Authority/Check.lean)
+runs the same check. `Capabilities.accepted_iff` proves that this decides
+whether any valid assignment exists.
+Fault-aware certification also checks propagation through the reached grants.
+
 #### Results and elapsed turns
 
 For a fixed input and allocator policy, the [public schedule certificate](ViveProofs/HostEntry/Schedules.lean) proves that the host admits a result exactly when some worker schedule publishes it. Every sufficiently long schedule then publishes the same result. The reader can establish agreement in two ways.

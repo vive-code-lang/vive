@@ -9,7 +9,7 @@ import Vive.Core.Typing.Faults
     every cause, that closure is included in the production bound. -/
 namespace Vive.Core.Capabilities
 open Typing (body)
-open Typing.Faults (Covers potential)
+open Typing.Faults (potential)
 
 def relevant (ins : Instr) := (ins.faultArgsWith fun _ _ => true).isSome
 
@@ -47,7 +47,8 @@ private theorem follows {q : CheckedProc} (ok : visible q) (hit : q.decl.callbac
   intro local_
   simp [hit,local_iff.mpr local_] at disj
 
-private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFault p.procs) (mem : q ∈ p.procs) (vis : visible q) : Covers c.blocked q := by
+private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFault p.procs) (mem : q ∈ p.procs) (vis : visible q) :
+    Typing.Faults.Covers c.blocked q := by
   by_cases here : q.decl.name ∈ c.blocked
   · exact ⟨fun _ => here,fun _ _ _ => here,fun _ _ _ => here⟩
   obtain ⟨ok,sites,ran,edges⟩ := h q mem here
@@ -65,7 +66,7 @@ private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFau
   exact (allowed invoked (Std.HashSet.mem_iff_contains.mpr excluded)).elim
 
 theorem covers_visible {p : Checked} (ran : p.faultingProcs = .ok names) (mem : q ∈ p.procs) (vis : visible q) :
-    Covers (.ofList names) q := by
+    Typing.Faults.Covers (.ofList names) q := by
   rw [Checked.faultingProcs_eq] at ran
   obtain ⟨r,issued,reported⟩ := Result.bind_ok ran
   cases Except.ok.inj reported

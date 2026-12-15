@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Capabilities
-import Vive.Core.Typing.Authority
+import Vive.Core.Typing.Propagation
 import Vive.Core.Reference.ParallelReturn
 
 /-! The executable grant transfer emits precisely the obligations in
@@ -88,7 +88,7 @@ private theorem map_arms (xs : List α) (f : α → Result Claim) :
 
 private theorem calling :
     Accept (expand p faulty q pc g (.step (.call name ts args ws) y n)) (Covers q h) ↔
-      Authorized p q pc h (.ofList faulty) g (.step (.call name ts args ws) y n) := by
+      Authorized p q pc h faulty g (.step (.call name ts args ws) y n) := by
   simp only [Authorized]
   simp only [expand,bind_accept,accept_pure,option_accept,split_accept,join_accept,require_accept,call_cut]
   cases k : faulty.contains name <;> cases w : ws.isEmpty <;>
@@ -115,7 +115,7 @@ private theorem unstarted {flag : Bool} :
 
 private theorem forking :
     Accept (expand p faulty q pc g (.step .joinStart y n)) (Covers q h) ↔
-      Authorized p q pc h (.ofList faulty) g (.step .joinStart y n) := by
+      Authorized p q pc h faulty g (.step .joinStart y n) := by
   simp only [Authorized]
   cases run : Parallel.site q pc with
   | error e => simp [expand,run,Found,Except.toOption]
@@ -127,7 +127,7 @@ private theorem forking :
 
 theorem expansion_iff :
     (∃ edges, expand p faulty q pc g ins = .ok edges ∧ Covers q h edges) ↔
-      Authorized p q pc h (.ofList faulty) g ins := by
+      Authorized p q pc h faulty g ins := by
   change Accept _ (Covers q h) ↔ _
   unfold Authorized
   split

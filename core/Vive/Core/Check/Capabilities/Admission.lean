@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Capabilities.Principal
+import Vive.Core.Typing.Authority
 import Vive.Core.Check.Provenance
 import Vive.Core.Result.Lists
 
@@ -12,13 +12,13 @@ def scheduled (p : Checked) := p.procs.any usesSchedule
 
 structure Solved (p : Checked) (faulty : List String) : Prop where
   names : p.faultingProcs = .ok faulty
-  visits : ∀ q ∈ p.procs, ∃ held, states p faulty q = .ok held
+  visits : ∀ q ∈ p.procs, ∃ held, states p (.ofList faulty) q = .ok held
 
 theorem Solved.grants {names : List String} (ok : Solved p names) (mem : q ∈ p.procs) :
-    ∃ held, states p names q = .ok held ∧ Typing.Protocols p q held (.ofList names) ∧
+    ∃ held, states p (.ofList names) q = .ok held ∧ Typing.Protocols p q held (.ofList names) ∧
       ∀ i : Nat, held[i]? = (Typing.Authority.infer p q (.ofList names)).val[i]? := by
   obtain ⟨held,run⟩ := ok.visits q mem
-  exact ⟨held,run,states_protocols run,inferred run⟩
+  exact ⟨held,run,states_protocols run,fun _ => by rw [Typing.Authority.infer_eq run]⟩
 
 theorem solved (hit : check p = .ok ()) (required : scheduled p) : ∃ names, Solved p names := by
   unfold scheduled at required

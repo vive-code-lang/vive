@@ -41,7 +41,7 @@ abbrev Claim := Nat × Ctx
 abbrev Table := Std.HashMap Nat Ctx
 
 /-- The successors must receive exactly these grants. -/
-def expand (program : Checked) (faulty : List String) (p : CheckedProc) (pc : Nat) (state : Ctx) (ins : Instr) :
+def expand (program : Checked) (faulty : Std.HashSet String) (p : CheckedProc) (pc : Nat) (state : Ctx) (ins : Instr) :
     Result (List Claim) := do
   let target := fun name => (program.findProc? name).elim (.error s!"unknown procedure '{name}'") (fun q => pure q.decl)
   match ins with
@@ -79,7 +79,7 @@ def expand (program : Checked) (faulty : List String) (p : CheckedProc) (pc : Na
 
 /-- The first visit contributes the successors. Each later arrival
     checks the grant against the previously visited state. -/
-@[inline] def visit (program : Checked) (faulty : List String) (q : CheckedProc) (item : Claim)
+@[inline] def visit (program : Checked) (faulty : Std.HashSet String) (q : CheckedProc) (item : Claim)
     (rest : List Claim) (seen : Table) : Result (List Claim × Table) := do
   let (pc,state) := item
   let edges ← q.decl.atInstruction pc do
@@ -91,13 +91,13 @@ def entry (q : CheckedProc) : List Claim := if q.code.isEmpty then [] else [(0,q
 
 /-- Check the grant held on every reachable edge of the resolved graph. Slot
     liveness and loans are checked on those same calls by the storage rules. -/
-def states (program : Checked) (faulty : List String) (p : CheckedProc) : Result Table := do
+def states (program : Checked) (faulty : Std.HashSet String) (p : CheckedProc) : Result Table := do
   if p.decl.nativeLeaf.isSome && p.decl.capabilities.used then throw s!"foreign procedure '{p.decl.name}' cannot receive or return protocol grants"
   inline <| Analysis.Worklist.run (entry p) {} (visit program faulty p)
 
 def check (p : Checked) : Result Unit := do
   unless p.procs.any usesSchedule do return
-  let faulty ← p.faultingProcs
+  let faulty := Std.HashSet.ofList (← p.faultingProcs)
   for q in p.procs do discard <| states p faulty q
 
 end Vive.Core.Capabilities

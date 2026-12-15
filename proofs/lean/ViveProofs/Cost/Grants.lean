@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Capabilities.Principal
+import Vive.Core.Typing.Authority
 import ViveProofs.Cost.Worklist
 import Vive.Core.Result.Lists
 
@@ -106,7 +106,7 @@ def pending (cap : Nat) (trace_ : List (Front Claim Table)) := ∀ f ∈ trace_,
 /-- The residual work budget strictly decreases, even if the source
     graph contains a cycle. The queue bound subtracts the popped head
     before charging new arrivals. -/
-theorem finite (p : Checked) (names : List String) (q : CheckedProc) (todo : List Claim) (seen : Table) :
+theorem finite (p : Checked) (names : Std.HashSet String) (q : CheckedProc) (todo : List Claim) (seen : Table) :
     ∃ hist out, Run (visit p names q) todo seen hist out ∧
       hist.length ≤ todo.length + reserve q (price q 0) seen ∧
       pending (todo.length + reserve q (price q 1) seen) hist := by
@@ -171,7 +171,7 @@ theorem storage (run : Run (visit p names q) todo {} hist result) : tables q.cod
 
 def Allowed (q : CheckedProc) := q.decl.nativeLeaf.isSome → !q.decl.capabilities.used
 
-def Measured (p : Checked) (names : List String) (q : CheckedProc) (visits peak : Nat) :=
+def Measured (p : Checked) (names : Std.HashSet String) (q : CheckedProc) (visits peak : Nat) :=
   ∃ hist, Run (visit p names q) (entry q) {} hist (states p names q) ∧
     hist.length ≤ visits ∧ pending peak hist ∧ tables q.code.size hist (states p names q)
 
@@ -206,23 +206,8 @@ theorem linear (allow : Allowed q) : Measured p names q (1+q.code.size*5) (1+q.c
   have := peak f m
   omega
 
-/-- A declarative solution rules out failure on every item in the
-    finite worklist. The resulting table is a subassignment of it. -/
-theorem complete (spec : Typing.Protocols p q ideal (.ofList names)) :
-    ∃ held, states p names q = .ok held ∧ Partial held ideal := by
-  obtain ⟨_,run,_⟩ := reading (p := p) (names := names) spec.1
-  exact feasible spec run
-
-theorem accepted_iff : (∃ held, states p names q = .ok held) ↔ ∃ ideal, Typing.Protocols p q ideal (.ofList names) := by
-  constructor
-  · rintro ⟨held,done⟩
-    exact ⟨held,states_protocols done⟩
-  rintro ⟨ideal,valid⟩
-  obtain ⟨held,run,_⟩ := complete valid
-  exact ⟨held,run⟩
-
 theorem decidable_check : (∃ held, states p names q = .ok held) ↔
-    Typing.Protocols p q (Typing.Authority.infer p q (.ofList names)).val (.ofList names) :=
+    Typing.Protocols p q (Typing.Authority.infer p q names).val names :=
   accepted_iff.trans Typing.Authority.infer_iff.symm
 
 end ViveProofs.Cost.Grants

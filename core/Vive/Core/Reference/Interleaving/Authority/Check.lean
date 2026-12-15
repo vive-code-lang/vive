@@ -15,25 +15,21 @@ abbrev Faults := Std.HashSet String
 private def table (p : Checked) (faults : Faults) (q : CheckedProc) :=
   (Typing.Authority.infer p q faults).val
 
-private def failure (p : Checked) (faults : Faults) (q : CheckedProc) : Certification.Failure :=
-  if q.decl.nativeLeaf.isSome && q.decl.capabilities.used then
-    ⟨q.decl.name, none, "native declaration receives or returns a protocol grant"⟩
-  else
-    let grants := table p faults q
-    let pc := (List.range q.code.size).find? fun i =>
-      grants[i]?.any fun t => !decide (Typing.Authorized p q i grants faults t q.code[i]!)
-    ⟨q.decl.name, pc, "cannot justify the protocol grants on all outgoing edges"⟩
-
 private def first (p : Checked) (faults : Faults) :=
-  p.procs.find? fun q => !decide (Typing.Protocols p q (table p faults q) faults)
+  p.procs.findSome? fun q =>
+    match Capabilities.states p faults q with
+    | .ok _ => none
+    | .error why => some (Certification.Failure.mk q.decl.name none why)
 
 private theorem accepts (p : Checked) (faults : Faults) :
     first p faults = none ↔ ∀ q ∈ p.procs, Typing.Protocols p q (table p faults q) faults := by
-  simp [first, List.find?_eq_none]
+  simp only [first,List.findSome?_eq_none_iff,table,Typing.Authority.infer_iff,←Capabilities.accepted_iff]
+  refine forall_congr' fun q => imp_congr_right fun _ => ?_
+  cases Capabilities.states p faults q <;> simp
 
 def certifyWith (p : Checked) (faults : Faults) : Certification.Result (Plan p) :=
   match h : first p faults with
-  | some q => .error (failure p faults q)
+  | some why => .error why
   | none => .ok ⟨table p faults,faults,(accepts p faults).mp h⟩
 
 /-- Decide whether the graph admits any valid assignment of protocol grants. -/

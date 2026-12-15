@@ -243,7 +243,7 @@ def sites (p : Checked) (q : CheckedProc) (e : Effects p) (pcs : List Nat) :
     Result (List Site) := do
   let body := ValueInputs.bodyScope q.decl
   let states ← Check.flowStates p.declarations body q.code e.withoutErr
-  let protocol ← Capabilities.states p e.faults.names q
+  let protocol ← Capabilities.states p e.faults.blocked q
   return pcs.map fun pc =>
     let held : Option IR.Grants := protocol[pc]?.map fun c => ⟨c.1.2,c.2.1,c.2.2⟩
     ⟨pc,body,states[pc]!,held,q.unwindAt pc⟩
