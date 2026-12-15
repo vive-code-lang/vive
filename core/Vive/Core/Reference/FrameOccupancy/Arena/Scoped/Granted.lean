@@ -11,10 +11,8 @@ variable {s : Slots}
 theorem present (seen : Matches rs args row s) (live : Present row i) : s[i]!.isSome :=
   Fact.occupied (seen.slot i) live
 
-theorem spare {i : Nat} (seen : Matches rs args row s) (gone : row[i]! = .vacant) : s[i]! = none := by
-  have held := seen.slot i
-  rw [gone] at held
-  exact held
+theorem spare {i : Nat} (seen : Matches rs args row s) (gone : row[i]! = .vacant) : s[i]! = none :=
+  (vacantSlot seen gone).2
 
 theorem Settled.empty (h : Settled d (registers d) row ty) (seen : Matches rs args row s) :
     NoBorrows d s ty := fun i member type_ kind => spare seen (h i member type_ kind)

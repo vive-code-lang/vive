@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Bind
 import Vive.Core.Check.SlotNames
 import Vive.Core.Reference.FrameOccupancy.Arena.Balance
 
@@ -81,12 +82,13 @@ inductive Access (tags : Tags) (t : Ty) (s : Slots) (m : Memory) : Operation →
       (root : liveAt s pool = .ok (.opaque "destinations" id)) (settled : .reserved ∉ xs) :
       Access tags t s m (.finish dst pool)
 
-private theorem free (seen : Matches rs args row s) (h : row[i]! = .vacant) :
+theorem vacantSlot (seen : Matches rs args row s) (h : row[i]! = .vacant) :
     i < s.size ∧ s[i]! = none := by
   have empty := seen.slot i
   rw [h] at empty
   exact ⟨within seen (by rw [h]; rfl),empty⟩
 
+open Result in
 theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op)
     (world : Valid rs tags m) (access : Access tags t s m op)
     (raw : runOp policy s m (.destination op) = .ok out) :
@@ -98,10 +100,9 @@ theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op
     | mk ok other =>
       have stayed := unchanged_request h
       have valid := world.keep stayed
-      cases ok <;> simp only [h,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,
-        bind,Except.bind,pure,Except.pure,Except.ok.injEq] at done <;> subst out
+      cases ok <;> simp [h] at done <;> subst out
       · exact ⟨⟨_,rfl,seen⟩,valid,Balance.lift (Ownership.refused h) stayed⟩
-      · obtain ⟨room,empty⟩ := free seen typed.1
+      · obtain ⟨room,empty⟩ := vacantSlot seen typed.1
         exact ⟨seen.put _ (Fact.stored .pool),valid.fresh _,fresh room empty h⟩
   case' claim lookup root => skip
   case' finish lookup root _ => skip
@@ -109,36 +110,28 @@ theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op
   case' cancel lookup token => have root := token.parent
   all_goals
     obtain ⟨age,shapes⟩ := world _ _ lookup.arena
-    obtain ⟨_,arena,step⟩ := Result.bind_ok raw
-    obtain ⟨_,read,got⟩ := Result.bind_ok arena
-    rw [root] at read
-    cases read; cases got
+    simp only [runOp,destinationOp,arena,pure_ok,ok_bind,root,lookup.read] at raw
   case claim =>
-    obtain ⟨n,_,done⟩ := Result.bind_ok step
-    simp only [lookup.read] at done
+    obtain ⟨n,_,done⟩ := Result.bind_ok raw
     split at done
     · rename_i cells found
       cases done
-      refine ⟨seen.put _ (Fact.stored .word),world.replace age ?_,claim age lookup.arena found (free seen typed.2).2⟩
+      refine ⟨seen.put _ (Fact.stored .word),world.replace age ?_,claim age lookup.arena found (vacantSlot seen typed.2).2⟩
       unfold Typed; rw [reserved found]; exact shapes
     · cases done
       exact ⟨⟨_,rfl,seen⟩,world,Balance.lift (unchanged _ _) ⟨rfl,rfl⟩⟩
   case finish =>
-    simp only [lookup.read,pure,Except.pure,Except.ok.injEq] at step
-    subst out
-    obtain ⟨room,empty⟩ := free seen typed.1
+    cases raw
+    obtain ⟨room,empty⟩ := vacantSlot seen typed.1
     rw [lookup.tag] at shapes
     exact ⟨(seen.put _ (f := .vacant) rfl).put _ (Fact.stored (.indexed shapes (count _).symm)),
       world.erase, close age lookup.arena (source_slot root) room empty⟩
   all_goals
     obtain ⟨word,load,held⟩ := token.index
-    obtain ⟨_,index,done⟩ := Result.bind_ok step
-    rw [readArg_word_iff.mpr load] at index
-    cases index
+    simp only [readArg_word_iff.mpr load,ok_bind] at raw
   case fill =>
-    obtain ⟨v,read,put⟩ := Result.bind_ok done
-    simp only [lookup.read,pure,Except.pure,Except.ok.injEq] at put
-    subst out
+    obtain ⟨v,read,put⟩ := Result.bind_ok raw
+    cases put
     obtain ⟨_,saw,ok⟩ := Fact.shaped (seen.slot _) typed.2.2.2
     have item := source_slot read
     cases Option.some.inj (saw.symm.trans item)
@@ -147,8 +140,7 @@ theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op
       world.replace age (shapes.settle (some v) (by rintro _ same; cases same; exact ok)),
       fill age lookup.arena load held item typed.2.1⟩
   case cancel =>
-    simp only [lookup.read,pure,Except.pure,Except.ok.injEq] at done
-    subst out
+    cases raw
     exact ⟨seen.put _ (f := .vacant) rfl,world.replace age (shapes.settle none (by simp)),
       cancel age lookup.arena load held⟩
 

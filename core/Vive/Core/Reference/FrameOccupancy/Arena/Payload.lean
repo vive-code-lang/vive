@@ -83,20 +83,16 @@ private theorem Payload.change {x : Payload} {id : Nat} (h : x.stored m) (site :
     exact ⟨ys,after,untouched changed held item⟩
   · exact ⟨cells,(other _ eq).trans read,item⟩
 
+open Result in
 theorem Payload.transfer {x : Payload} (prior : x.stored m) (world : Valid rs tags m)
     (access : Access tags t s m op) (seen : Matches rs args row s) (proof : Signature rs d row t op)
     (raw : runOp policy s m (.destination op) = .ok out) :
     x.stored out.mem ∨ ∃ dst pool, op = .finish dst pool ∧ x.collected s m dst pool out := by
   cases access
   case claim view parent =>
-    have room {j : Nat} (free : row[j]! = .vacant) : s[j]? = some none := by
-      have held := seen.slot j
-      rw [free] at held
-      have size : j < s.size := within seen (by rw [free]; rfl)
-      change s[j]! = none at held
-      rw [getElem!_pos s j size] at held
-      rw [getElem?_pos s j size,held]
-    have spare := room proof.2
+    obtain ⟨bound,absent⟩ := vacantSlot seen proof.2
+    rw [getElem!_pos s _ bound] at absent
+    have spare := (getElem?_pos s _ bound).trans (congrArg some absent)
     exact .inl (Payload.change prior (.claim spare) parent view.arena (by simp [ticketIndex,spare]) raw)
   case fill view grant => exact .inl (Payload.change prior .fill grant.parent view.arena (fun _ h => grant.held h) raw)
   case cancel view grant => exact .inl (Payload.change prior .cancel grant.parent view.arena (fun _ h => grant.held h) raw)
@@ -105,8 +101,7 @@ theorem Payload.transfer {x : Payload} (prior : x.stored m) (world : Valid rs ta
     cases h : Reference.request policy m n.toNat with
     | mk ok other =>
       have unchanged := unchanged_request h
-      cases ok <;> simp only [h,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,
-        bind,Except.bind,pure,Except.pure,Except.ok.injEq] at done <;> subst out
+      cases ok <;> simp [h] at done <;> subst out
       · exact .inl (Payload.keep prior unchanged)
       · obtain ⟨xs,pool,hit⟩ := prior
         have age := (world _ _ pool).1
@@ -114,17 +109,12 @@ theorem Payload.transfer {x : Payload} (prior : x.stored m) (world : Valid rs ta
         simp [Std.HashMap.getElem?_insert,unchanged.1,unchanged.2,Nat.ne_of_gt age,pool]
   case finish id pool root _ =>
     obtain ⟨xs,read,cell⟩ := prior
-    obtain ⟨_,arena,done⟩ := Result.bind_ok raw
-    obtain ⟨_,got,result⟩ := Result.bind_ok arena
-    rw [root] at got
-    cases got; cases result
-    simp only [pool.read,finish_count,pure,Except.pure,Except.ok.injEq] at done
-    subst out
+    simp only [runOp,destinationOp,arena,pure_ok,ok_bind,root,pool.read,finish_count] at raw
+    cases raw
     by_cases eq : id = x.id
     · subst id
       cases Option.some.inj (pool.arena.symm.trans read)
-      have room {i : Nat} (free : row[i]! = .vacant) : i < s.size := within seen (by rw [free]; rfl)
-      have bound := room proof.1
+      have bound := (vacantSlot seen proof.1).1
       exact .inr ⟨_,_,rfl,root,Std.HashMap.getElem?_erase_self,rfl,_,pool.arena,
         by simp [bound],by simp [finish,cell]⟩
     · exact .inl ⟨xs,by simp [Std.HashMap.getElem?_erase,eq,read],cell⟩

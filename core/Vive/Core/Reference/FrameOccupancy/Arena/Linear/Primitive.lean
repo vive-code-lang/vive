@@ -81,24 +81,22 @@ theorem Ledger.present {id : Nat} (h : Ledger stage m count_) (hit : m.arenas[id
     change (if id = j then some ys else none) = some xs at hit
     split at hit <;> simp_all
 
+open Result in
 private theorem Ledger.destination (t : Ty) (h : Ledger stage m (plus (count d s) other))
-    (alone : d.name ∈ names → other = nothing) (seen : Matches rs args row s) (width : s.size = d.slots.length)
+    (alone : d.name ∈ names → other = nothing) (seen : Matches rs args row s)
     (typed : OperationOK names d row op) (raw : runOp policy s m (.destination op) = .ok out) :
     Change names d stage out.mem (plus (count d out.slots) other) := by
-  have inside {i} (held : i ∈ registers d) : i < s.size := by
-    rw [width]; exact List.mem_range.mp (List.mem_filter.mp held).1
   cases h.access alone seen typed t
   case prepare =>
     obtain ⟨n,_,done⟩ := Result.bind_ok raw
     cases req : Reference.request policy m n.toNat with
     | mk ok next =>
       have same := h.keep (t := plus (count d s) other) (unchanged_request req) (fun _ => rfl)
-      cases ok <;> simp only [req,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,
-        bind,Except.bind,pure,Except.pure,Except.ok.injEq] at done <;> subst out
+      cases ok <;> simp [req] at done <;> subst out
       · exact stay same
       · obtain ⟨mint,pool,spare⟩ := typed
-        exact ⟨_,same.prepare pool (inside pool.1) (fun i m => spare.frame seen i m (by simp))
-          (alone mint) _,fun bad => (bad mint).elim⟩
+        exact ⟨_,same.prepare pool (vacantSlot seen (spare _ pool.1 (by simp))).1
+          (fun i m => spare.frame seen i m (by simp)) (alone mint) _,fun bad => (bad mint).elim⟩
   case' claim lookup root => skip
   case' finish lookup root _ => skip
   case' fill lookup token => have root := token.parent
@@ -106,42 +104,31 @@ private theorem Ledger.destination (t : Ty) (h : Ledger stage m (plus (count d s
   all_goals
     have stage_ := h.present lookup.arena
     subst stage
-    obtain ⟨_,arena,step⟩ := Result.bind_ok raw
-    obtain ⟨_,read,got⟩ := Result.bind_ok arena
-    rw [root] at read
-    cases read; cases got
+    simp only [runOp,destinationOp,arena,pure_ok,ok_bind,root,lookup.read] at raw
   case claim =>
-    obtain ⟨n,_,done⟩ := Result.bind_ok step
-    simp only [lookup.read] at done
+    obtain ⟨n,_,done⟩ := Result.bind_ok raw
     split at done
     · rename_i cells found
       cases done
       obtain ⟨_,_,ticket,vacant⟩ := typed
-      have free {i : Nat} (empty_ : row[i]! = .vacant) : s[i]! = none := by
-        have room := seen.slot i
-        rw [empty_] at room; exact room
-      exact ⟨_,h.claim ticket (inside ticket.1) (free vacant) found,fun _ => rfl⟩
+      obtain ⟨room,free⟩ := vacantSlot seen vacant
+      exact ⟨_,h.claim ticket room free found,fun _ => rfl⟩
     · cases done
       exact stay h
   case finish =>
-    simp only [lookup.read,pure,Except.pure,Except.ok.injEq] at step
-    subst out
+    cases raw
     obtain ⟨mint,_,_,spare,away⟩ := typed
     exact ⟨_,h.finish (spare.frame seen) away (alone mint) _,fun bad => (bad mint).elim⟩
   all_goals
     obtain ⟨word,load,held⟩ := token.index
-    obtain ⟨_,index,done⟩ := Result.bind_ok step
-    rw [readArg_word_iff.mpr load] at index
-    cases index
+    simp only [readArg_word_iff.mpr load,ok_bind] at raw
   case fill =>
-    obtain ⟨v,_,put⟩ := Result.bind_ok done
-    simp only [lookup.read,pure,Except.pure,Except.ok.injEq] at put
-    subst out
+    obtain ⟨v,_,put⟩ := Result.bind_ok raw
+    cases put
     rw [skip typed.2.2.2.2]
     exact ⟨_,h.settle typed.2.2.1 load held (some v),fun _ => rfl⟩
   case cancel =>
-    simp only [lookup.read,pure,Except.pure,Except.ok.injEq] at done
-    subst out
+    cases raw
     exact ⟨_,h.settle typed.2.2.1 load held none,fun _ => rfl⟩
 
 theorem Ledger.primitive (h : Ledger stage m (plus (count d s) other))
@@ -150,7 +137,7 @@ theorem Ledger.primitive (h : Ledger stage m (plus (count d s) other))
     Change names d stage out.mem (plus (count d out.slots) other) := by
   unfold SafeOp at safe_
   split at safe_
-  · exact h.destination t alone seen width safe_.2 ran
+  · exact h.destination t alone seen safe_.2 ran
   · cases ran; exact stay (h.ended safe_)
   · exact stay (h.borrow (p := p) (names := names) (t := t) seen width safe_ ran)
   · cases ran
