@@ -1421,6 +1421,12 @@ selects both fields of the same row in its handler.
 When an editor splits a resident field into several windows,
 the [framed reader](../Vive/Compiler/Correspondence/Framed/CallResults.lean)
 checks the intermediate grants in each editor and the final call.
+For a nested edit,
+[`Partition.editor`](../Vive/Compiler/Correspondence/Framed/Grants/Partition.lean)
+compares each child store and index with the lexical selection. It traces
+each argument back to the frame that bound its resident. The same name
+can denote a collection in an earlier frame. The field and both saved
+window coordinates must match the original call.
 In a [tested edit](../tests/integration/source_forms/logical_calls/windows.py),
 a shared prefix can become too long after another operand edits the cut.
 The caller checks that prefix with the original bound before transferring the row.

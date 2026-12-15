@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Programs
-import Vive.Surface.Frame.CallScope.Siblings
+import Vive.Surface.Frame.ResidentRows
 import Vive.Core.Reference.WindowSeparation
 
 /-! Recover the parent and both saved coordinates of a loan from its
@@ -17,11 +17,13 @@ private def operand (word : String) : Option SourceCut :=
   | some (src,[a,n]) => some (src,some (a,n))
   | _ => none
 
+private def grant (args : List String) : Option Stage := do
+  let size := args.length / 2
+  guard (size * 2 == args.length)
+  return (args.drop size).zip (← (args.take size).mapM operand)
+
 private def step : Command → Option Stage
-  | .effect "call" (_ :: args) _ => do
-    let size := args.length / 2
-    guard (size * 2 == args.length)
-    return (args.drop size).zip (← (args.take size).mapM operand)
+  | .effect "call" (_ :: args) _ => grant args
   | .effect op [dst,src,a,n] _ =>
     if op == "view.open" || op == "bytes.window" || op == "slice.open" || op == "span.open" then
       some [(dst,src,some (a,n))] else none
@@ -76,6 +78,82 @@ theorem checked (h : ((check slots window? direct action).run ctx).run before = 
       exact ⟨steps,found,shape⟩
     · contradiction
   · contradiction
+
+open Surface.Frame (Callable ResidentRow ResidentFrame ResidentCall)
+
+/-- Begin with the written callee. A child receives its store and
+    index first, followed by the remaining slots in its signature. -/
+def relays (callee : Callable) (plan : ResidentCall) : Option (List (List Stage)) := do
+  let mut steps := []
+  let mut roles := callee.storageRoles
+  for frame in plan.inner.push plan.outer do
+    let actuals := if steps.isEmpty then frame.arguments else frame.arguments.drop 2
+    let mut destinations := []
+    for role in roles, word in actuals do
+      if let .slot f := role then
+        destinations := (f.name, ← operand (SourceSlots.operandLabel word)) :: destinations
+    let grants ← frame.grants.toList.reverse.mapM fun (_,args) => grant args
+    steps := (destinations :: grants) :: steps
+    roles := frame.slots.tail.map Source.Field.slot
+  return steps
+
+/-- Captured words and child stores follow the named inputs and precede
+    trailing group markers. A group can occupy several physical slots. -/
+def supplied (callee : Callable) (plan : ResidentCall) (steps : List Stage) : String → Option String :=
+  let markers := callee.storageRoles.countP fun f => !(f matches .slot _)
+  let slots := (plan.outer.slots.tail.map Source.Formal.name).reverse
+  let words := slots.zip (plan.state.reverse.drop markers)
+  fun k => do
+    if k.toNat?.isSome then return k
+    guard (steps.all (fun stage => (stage.lookup k).all (· == (k,none))))
+    words.lookup k
+
+/-- Stop at the frame that binds the resident. In earlier frames the
+    same parameter name can designate a collection. -/
+def received (coord : String → Option String) (steps : List Stage) (key : String) : Option SourceCut := do
+  let (parent,cut) ← origin steps key
+  let span ← cut.mapM fun (a,n) => do return (← coord a, ← coord n)
+  return (parent,span)
+
+def projected (args : Arguments) (frame : ResidentFrame) (entry : String × List String) : Option SourceCut := do
+  let slot ← frame.slots.head?
+  let input ← args.inputs.find? (·.formal == entry.1)
+  let cut := (input.grant?.bind Grant.extent?).map fun (a,n) => (a.saved,n.saved)
+  return (".".intercalate (slot.name :: entry.2),cut)
+
+def selector (coord : String → Option String) (frames : List ResidentFrame)
+    (layers : List (List Stage)) (i : Nat) (parent? : Option Nat) : Option (String × String) := do
+  let src :: index :: _ := (← frames[i-1]?).arguments | none
+  let steps := ((layers.take i).drop (parent?.getD 0)).reverse.flatten
+  let (owner,none) ← origin steps src | none
+  let root ← if parent?.isSome then some owner else coord owner
+  return (root, ← coord index)
+
+def store (frames : List ResidentFrame) (row : ResidentRow) : Option String := do
+  let some i := row.parent? | return row.store
+  let slot ← (← frames[i]?).slots.head?
+  return if row.store.isEmpty then slot.name else slot.name ++ "." ++ row.store
+
+/-- The lexical roots, indices, projections and saved window words
+    determine what each nested edit selects and forwards. -/
+abbrev EditorExact (args : Arguments) (callee : Callable) (plan : ResidentCall) (layers : List (List Stage)) :=
+  let frames := plan.outer :: plan.inner.toList.reverse
+  let coord := supplied callee plan layers.flatten
+  args.residents.size = frames.length ∧
+  ∀ p ∈ (args.residents.toList.zip frames).zipIdx,
+    let ((row,frame),i) := p
+    (i = 0 ∨ ((store frames row).isSome ∧
+      selector coord frames layers i row.parent? = (store frames row).map (·,row.index))) ∧
+    ∀ x ∈ row.paths, (projected args frame x).isSome ∧
+      received coord (layers.drop i).reverse.flatten x.1 = projected args frame x
+
+def editor (args : Arguments) (callee : Callable) (plan : ResidentCall) :
+    Core.Result {steps // relays callee plan = some steps ∧ EditorExact args callee plan steps} := do
+  match relays callee plan with
+  | none => throw "unrecognized resident grant"
+  | some steps =>
+    if ok : EditorExact args callee plan steps then return ⟨steps,rfl,ok⟩
+    else throw "different resident selection or cut"
 
 open Core.Reference
 variable {view : String → ByteView} {win : Cut → Core.CallWindow} {s : Slots}
