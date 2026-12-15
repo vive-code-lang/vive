@@ -1743,6 +1743,7 @@ def check(draft, vive):
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
                         "selected_inputs": ("selections", "units"),
                         "row_prices": ("price_rules",),
+                        "price_guards": ("guard_rates",),
                         "skipped_launch": ("skipped_workers",),
                         "importer_types": ("width_workers",),
                         "integer_rows": ("peer_types",),

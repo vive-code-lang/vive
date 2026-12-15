@@ -1,0 +1,8 @@
+fragment Cost(dst,enabled,{day},plan,{rate})
+  static for day allow in [Small 0,Book 1,Small 1]
+    static for ({plan},backup) in [(Book,{day})]
+      static for rate in [{plan}]
+        static if enabled == 1
+          static if allow == 1
+            static amount := rate::day
+            dst = dst *% 10 +% word(amount)

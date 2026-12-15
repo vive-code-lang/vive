@@ -741,7 +741,7 @@ def rename_inputs(src, columns):
         selected.add(at)
     if not src.renamed_formals:
         return
-    selected.update(name.start() + int(name[0].startswith("{")) for name, *_ in selected_labels(src))
+    selected.update(start + int(src.text[start] == "{") for (start, _), _, _ in src.inner_cells)
     for _, line, edits, _, bindings in _origins(src):
         aliases = src.renamed_formals.get(src.template_lines.get(line))
         if not aliases:

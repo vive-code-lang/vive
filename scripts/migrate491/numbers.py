@@ -1,6 +1,7 @@
 """Retain draft arithmetic widths with explicit conversions at the original use."""
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cache
 from itertools import chain, pairwise
 from pathlib import Path
 import re
@@ -505,22 +506,28 @@ def _inner_cells(src):
         route = path(owner, rows)
         sites[name.span(), member][route] = target, value, rows
 
-    enclosing = defaultdict(dict)
     for name, owner, rows, member, label in substitutions.selected_labels(src):
         hidden.add(name.span())
         sites[name.span(), member][path(owner, rows)] = None, label, rows
-        # A selection also locates the outer rows of each header. An
-        # unchanged caller input may have no intermediate read there.
-        for i, ((line, _), _) in enumerate(rows):
-            use = src.locate(owner[0]), line
-            outer = rows[i + 1:]
-            enclosing[use][path(use, outer)] = outer
+
+    @cache
+    def enclosing():
+        # A guard can skip the final read after the row header has
+        # run. Retain those positions for an unchanged caller input.
+        contexts = defaultdict(dict)
+        for event in ("inner_operand", "worker_label", "row_code"):
+            for _, ((file, _), (rows, _)) in src.trace(event):
+                for i, ((line, _), _) in enumerate(rows):
+                    use = src.locate(file), line
+                    outer = rows[i + 1:]
+                    contexts[use][path(use, outer)] = outer
+        return contexts
 
     expansions = defaultdict(dict)
     if hidden:
         for file, origins in src.origins.items():
-            for i, (path, line, _, _, env) in enumerate(origins, 1):
-                if env and (path or file) == str(src.path):
+            for i, (source, line, _, _, env) in enumerate(origins, 1):
+                if env and (source or file) == str(src.path):
                     expansions[line][file, i] = env
     for (span, member), reads in sites.items():
         written = src.text[span[0]:span[1]]
@@ -549,7 +556,7 @@ def _inner_cells(src):
             for use in sorted(supplied.keys() - selected):
                 env = supplied[use]
                 if value := env.get(written, env.get(written.strip("{}"))):
-                    for route, rows in enclosing.get(use, {(use,): []}).items():
+                    for route, rows in enclosing().get(use, {(use,): []}).items():
                         leaves[route] = (None, value), value, rows
         yield span, member, leaves
 
