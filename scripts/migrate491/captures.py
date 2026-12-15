@@ -209,6 +209,8 @@ def _shared_worker_labels(files, owner, borrowed, replaced):
             calls = src.invocations.get(tuple(head))
             if not home or not calls:
                 continue
+            if slot in borrowed[home] and any(field in row for row, *_ in home.worker_rows):
+                home.share({field})
             inputs = replaced[home, slot]
             if slot not in borrowed[home] and not any(
                     key in inputs and field in syntax_names(value) for key, value in calls[0][1]):
@@ -1146,6 +1148,10 @@ def _selected_binders(src, fragment, row, labels, selected, body=()):
             fragment.binder_prefixes.add(t.text)
         if name in fragment.bound:
             fragment.supplied_columns.update(args[name] for _, _, args, _ in fragment.instances if name in args)
+            continue
+        # Forwarding already gives this column a separate name from
+        # the worker slot supplied by the implicit argument.
+        if (head.line, name) in src.forwarded_columns:
             continue
         hole = "{" + name + "}"
         # The private spelling would also hide a caller's hole read
@@ -2720,6 +2726,10 @@ def rewrite(files, sdk=()):
         src.template_calls = calls
         src.required_sdk_blocks = set()
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
+        implicit = {(at, name) for at, (kind, roles) in src.trace("forwarding") if kind == "scope"
+                    for name, value in roles if value is None}
+        src.forwarded_columns = {(line, key) for at, ((line, _), (keys, term)) in src.trace("range_columns")
+                                 if term == ".." for key in keys if (at, key) in implicit}
         src.template_binders = set()
         src.namespace_labels = set()
         src.static_scopes = {}

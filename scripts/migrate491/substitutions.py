@@ -718,6 +718,8 @@ def separate_inputs(files, fragments, rows, gaps):
 def _worker_roles(src):
     """A template could replace a body read while keeping the input literal."""
     roles = {pos for pos, _ in src.trace("worker_label")}
+    roles.update(at for at, (_, (name, (slot, field))) in src.trace("worker_open")
+                 if name == field and field != slot)
     reads = src.trace("worker_reads")
     if not reads:
         return roles

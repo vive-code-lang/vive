@@ -1,3 +1,5 @@
+record Entry item:word derive copy forget
+signature Group(entry(..):Entry)
 fn pass(item:word):word => item
 fragment Sum(dst,item)
   static for item in [3 beta]
@@ -11,6 +13,16 @@ fragment Again(dst,item)
         total +%= item *% 100 +% {item}
       return total
     dst +%= read(5)?
+fragment Forward(dst,cell)
+  target := fn(item:word):word
+    static for item in [cell]
+      return pass(..)? +% item
+  dst = target(7)?
+fragment Open dst
+  static for item in [item]
+    visit := fn(..Group):word
+      return item
+    dst +%= visit(Entry(1))?
 fn main() -> out:word
   alpha := 91
   beta := 13
@@ -21,3 +33,10 @@ fn main() -> out:word
   Sum(out,alpha)
   Again(out,alpha)
   Again(out,beta)
+  expand Open out
+  Forward(item,high)
+  out +%= item
+  static for item in [40]
+    visit := fn(entry(..):Entry):word
+      return item
+    out +%= visit(Entry(1))?

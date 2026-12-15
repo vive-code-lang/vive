@@ -1,6 +1,6 @@
 --- a/core/Vive/Surface/Frame/Closure.lean
 +++ b/core/Vive/Surface/Frame/Closure.lean
-@@ -104,6 +104,62 @@
+@@ -104,6 +104,64 @@
    let captures := used ++ (flag?.map fun flag => (⟨resume,flag,"word",.edit⟩ : Capture)).toList
    let decl := h.declaration
    let (_,c) ← liftM <| Callable.ofProcedure decl.header decl.procedure.get!
@@ -22,6 +22,7 @@
 +  let expose := fun (x : Token) (slot alias : String) =>
 +    let binding := Lean.toJson ((parent.cursor.path,b.fn.line),x.text,slot,alias)
 +    "VIVE491 " ++ (Lean.Json.arr #[.str "worker_open",siteOf x,binding]).compress
++  let mut cells := Std.HashSet.ofList (names ++ Logical.inputRoots h.inputs)
 +  let mut selectors : Std.HashMap String Token := {}
 +  if header[0]?.any (·.text == ":") then
 +    for name in Logical.inputRoots (h.inputs ++ h.outputs) do
@@ -42,14 +43,15 @@
 +        for (field,_) in fields do
 +          let x := (selectors[p.name]? <|> header.find? (·.text == field.text) <|>
 +            header.find? (·.text == p.name)).getD opening.target
++          cells := cells.insert field.text
 +          dbg_trace (expose x p.name field.text)
 +          pure ()
-+  let reads := Lean.toJson (parent.cursor.path, names, tokens.map fun x => (x.line,x.column))
++  let reads := Lean.toJson (parent.cursor.path, cells.toList, tokens.map fun x => (x.line,x.column))
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_reads",siteOf b.fn,reads]).compress)
 +  for x in b.params ++ tokens do
 +    for (_,_,row) in x.migrationRows do
 +      for (key,value) in row do
-+        if x.text == value && (names.contains key || names.contains value) then
++        if x.text == value && (cells.contains key || cells.contains value) then
 +          dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_cell",siteOf x,.str key]).compress)
 +          pure ()
 +  if h.expression.isEmpty then
