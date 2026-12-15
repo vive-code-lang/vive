@@ -44,7 +44,7 @@ private def connect {members : List (Member p u)} (callees : WorkerIndex Member.
 def inspect (p : Checked) (name sym : String) (u : C.TranslationUnit)
     (bodies : Member.Index u.definitions := .prepare _ u.definitions) : Result (Image p name sym u) := do
   let ms ← Member.gather p u (name,sym) (fun key => (bodies.get (·.name) key.2).isSome) bodies
-  let read := lookup p u
+  let read := (reader p u).lookup
   Group.inspectMembers ms name sym "missing mixed root in the C unit" fun callees claims =>
     connect callees claims bodies read
 

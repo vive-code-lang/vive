@@ -60,11 +60,11 @@ theorem resolved : C.Floating.Hosted.resolve u.definitions sym = some c.handler 
 
 end Leaf
 
-def lookup (p : Checked) (u : C.TranslationUnit) : (name sym : String) → Result (Leaf p u name sym) :=
+def reader (p : Checked) (u : C.TranslationUnit) : Reader (Leaf p u) :=
   let numeric := Ambient.Tables.prepare u.definitions
   let words := C.Scalar.DefinitionIndex.prepare C.Scalar.Foreign.Parser.read u.definitions
   let reg := catalog p
-  fun name sym => match (p.findProc? name).bind (·.decl.nativeLeaf) with
+  ⟨fun name sym => match (p.findProc? name).bind (·.decl.nativeLeaf) with
     | some (.external _) => do
       let a ← ScalarC.Hosted.inspect reg p u.definitions name sym
         ⟨words.get (·.name) sym,(words.first (·.name) sym).symm⟩
@@ -73,6 +73,6 @@ def lookup (p : Checked) (u : C.TranslationUnit) : (name sym : String) → Resul
         | none => return .words a valid ((numeric.spec sym).trans h)
         | some _ => throw s!"{name}: overlapping numeric and word adapters"
       else throw s!"{name}: incompatible C provider types"
-    | _ => (numeric.lookup p name sym).map Leaf.numeric
+    | _ => (numeric.lookup p name sym).map Leaf.numeric⟩
 
 end Vive.Core.Native.FloatingC.Hosted

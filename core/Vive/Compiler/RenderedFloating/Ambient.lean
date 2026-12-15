@@ -20,7 +20,6 @@ open Native.FloatingC.Ambient (Certificate)
 def names (p : Checked) := (p.procs.filter (fun q => q.decl.nativeLeaf matches some (.ambient _))).map (·.decl.name)
 
 abbrev Family := Checked → List String → String → String → Type
-abbrev Lookup (cert : Family) := ∀ p texts name sym, Result (cert p texts name sym)
 
 abbrev EntryWith (cert : Family) (p : Checked) (l : Native.Lowering) (u : C.TranslationUnit) :=
   Σ name : String, cert p u.definitions name (l.toModule.symbol name)
@@ -42,11 +41,12 @@ theorem IssuedWith.covers (h : IssuedWith cert p l root) (selected : p.findProc?
   obtain ⟨⟨_,c⟩,_,rfl⟩ := List.mem_map.mp needed
   exact ⟨c⟩
 
-def inspectWith (lookup : Lookup cert) (p : Checked) (l : Native.Lowering) (root : String) : Result (IssuedWith cert p l root) :=
+def inspectWith {cert : Family} (prepare : ∀ p ts, Native.FloatingC.Reader (cert p ts))
+    (p : Checked) (l : Native.Lowering) (root : String) : Result (IssuedWith cert p l root) :=
   match h : l.render with
   | .error e => .error e
   | .ok u => do
-    let fetch := lookup p u.definitions
+    let fetch := (prepare p u.definitions).lookup
     let ⟨leaves,complete⟩ ← Certification.inventory (β := EntryWith cert p l u) (origin := Sigma.fst)
         (xs := names p) fun name => do
       let c ← fetch name (l.toModule.symbol name)
@@ -56,14 +56,13 @@ def inspectWith (lookup : Lookup cert) (p : Checked) (l : Native.Lowering) (root
 abbrev Entry := EntryWith Certificate
 abbrev Issued := IssuedWith Certificate
 
-def primitive : Lookup Certificate := fun p ts =>
+def inspect := inspectWith (cert := Certificate) fun p ts =>
   let index := C.Scalar.DefinitionIndex.prepare C.Floating.Ambient.readAdapter ts
-  fun n s => Native.FloatingC.Ambient.inspect p ts n s index
+  ⟨fun n s => Native.FloatingC.Ambient.inspect p ts n s index⟩
 
-def inspect := inspectWith primitive
+export Native.FloatingC.Ambient (Leaf)
 
-export Native.FloatingC.Ambient (Leaf lookup)
-
-def inspectLeaves := inspectWith lookup
+def inspectLeaves := inspectWith (cert := Leaf) fun p ts =>
+  ⟨(Native.FloatingC.Ambient.Tables.prepare ts).lookup p⟩
 
 end Vive.Compiler.RenderedFloating.Ambient

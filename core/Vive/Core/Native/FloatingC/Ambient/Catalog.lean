@@ -11,7 +11,13 @@ procedure, declared operation, and resolved C handler. Parameters
 and both exits agree with the declared input and result carriers.
 -/
 
-namespace Vive.Core.Native.FloatingC.Ambient
+namespace Vive.Core.Native.FloatingC
+
+/-- Capture one translation unit's indexes before reading its individual leaves. -/
+structure Reader (leaf : String → String → Type) where
+  lookup : ∀ name sym, Result (leaf name sym)
+
+namespace Ambient
 
 inductive Leaf (p : Checked) (ts : List String) (n sym : String) where
   | single (c : Certificate p ts n sym)
@@ -103,6 +109,5 @@ def Tables.lookup (t : Tables ts) (p : Checked) (n sym : String) : Result (Leaf 
     return .formulas absent c
   | some _ => (inspect p ts n sym t.singles).map Leaf.single
 
-def lookup (p : Checked) (ts : List String) := (Tables.prepare ts).lookup p
-
-end Vive.Core.Native.FloatingC.Ambient
+end Ambient
+end Vive.Core.Native.FloatingC
