@@ -108,6 +108,7 @@ pub fn main():word
   small:Mark<f32> := 1
   large:Mark<f64> := 1
   earlier:Flags<f64,f32> := Grid(large,small)
+  guard key_sizes([forward(earlier)?,.(small,0)][0],earlier,1.0,1.0)? == 132
   guard key_sizes(prefer(Flags(small,0),Flags(0,large))?,earlier,1.0,1.0)? == 132
   guard key_sizes(right(Flags(small,0),Flags(0,large))?,earlier,1.0,1.0)? == 132
   guard key_sizes(with_witness(Flags(small,0),earlier)?,earlier,1.0,1.0)? == 132

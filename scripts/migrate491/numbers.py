@@ -1235,8 +1235,8 @@ def type_arguments(src):
     _private_parameters(src)
     calls = defaultdict(list)
     for start, (site, (args, (pin, (producer, rows)))) in src.trace("type_arguments"):
-        calls[start].append((site, args, pin or (producer and start in src.receiver_targets), rows))
-    calls = {pos: uses for pos, uses in calls.items() if any(pin for _, _, pin, _ in uses)}
+        calls[start].append((site, args, pin or (producer and start in src.receiver_targets), rows, producer))
+    calls = {pos: uses for pos, uses in calls.items() if any(pin for _, _, pin, _, _ in uses)}
     sites = _call_sites(src, calls)
     # Specializations can add columns to rows supplied by a caller.
     members = (head for head, _, supplied in sites.values() if supplied)
@@ -1246,10 +1246,17 @@ def type_arguments(src):
     workers = _worker_names(src, sites)
     for start, (head, end, supplied) in sites.items():
         names = workers[start]
-        samples = []
-        for (file, line), args, pin, rows in calls.get(start, ()):
+        inferred, chosen = defaultdict(list), defaultdict(list)
+        pinned = set()
+        for (file, line), args, pin, rows, producer in calls.get(start, ()):
             _, key = observed_instance(src, src.locate(file), line, start, rows)
-            samples.append((key, tuple(args), pin))
+            (chosen if producer else inferred)[key].append(tuple(args))
+            if pin:
+                pinned.add(key)
+        # An array can request a typed peer after erasing aliases. Use the
+        # producer's checked arguments for that expansion when available.
+        samples = [(key, args, key in pinned) for key, variants in (inferred | chosen).items()
+                   for args in variants]
         types = {args for _, args, _ in samples}
         shared = len({len(args) for args in types}) == 1 and names.keys() <= {use for use, _, _ in samples}
         parameters = defaultdict(lambda: defaultdict(set))
