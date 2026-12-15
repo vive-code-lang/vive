@@ -93,15 +93,23 @@ class Draft(Source):
 
     @cached_property
     def skipped_calls(self):
-        """Literal calls for which no selected worker emitted an instruction."""
+        """Calls for which no selected worker emitted an instruction."""
         if self.braced:
             return []
+        heads = dict(self.trace("inactive_worker"))
         calls = []
         for header, _, body in products.declarations(self, {"proc", "fn", "fragment"}):
             for row in body:
                 if f"{self.path}:{row[0].line}" in self.emitted:
                     continue
-                if len(row) > 2 and row[1].text == ":":
+                if head := heads.get(row[0].line):
+                    labeled, words = head
+                    if labeled:
+                        end = products.name_end(row)
+                        row = [t for t in row if t.start >= end]
+                    end = products.name_end(row)
+                    row = [row[0]._replace(text=words[0], end=end), *(t for t in row if t.start >= end)]
+                elif len(row) > 2 and row[1].text == ":":
                     row = row[2:]
                 if row[0].text in {"if", "while"}:
                     i = 2 if len(row) > 1 and row[1].text == "!" else 1
@@ -109,12 +117,12 @@ class Draft(Source):
                         row = row[i+1:]
                 if len(row) < 2 or not (NAME.match(row[1].text) or row[1].text in {".", "{"}):
                     continue
-                op = row[0].text
+                op = row[0].text.partition(".")[0]
                 if op in {"call", "tail", "fork", "parallel", "dispatch", "invoke"} or (
                         op == "match" and row[1].text == "call"):
                     if op == "parallel":
-                        row = [self.tokens[i] for i, _ in self.call_positions(row[0].line)
-                               if self.tokens[i].start >= row[0].start]
+                        row = [row[0], *(self.tokens[i] for i, _ in self.call_positions(row[0].line)
+                                         if self.tokens[i].start >= row[0].end)]
                     calls.append((header[0].line, row))
         return calls
 

@@ -18,7 +18,7 @@
  import Vive.Surface.Frame.Family.Projection
 +import Vive.Surface.Frame.Logical.Provider
  import Vive.Analysis.ResultOrder
-@@ -72,3 +73,140 @@
+@@ -72,3 +73,147 @@
 +private structure StoredRows where
 +  sample : Substitution.Bindings
 +  root : Substitution.Bindings
@@ -155,11 +155,18 @@
 +      let data := Lean.toJson (row.origin.number, Source.Bodies.shortHead row.text.toSubstring.trimLeft, marker)
 +      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "inactive_fn",.str w.path,data]).compress)
 +      pure ()
++    else if !row.origin.changes.isEmpty then
++      let (label,words) := Source.statement (Source.lineTokens row.text.toSubstring)
++      let op := words.headD ""
++      if op == "invoke" || op == "dispatch" || !(Source.Targets.indices words).isEmpty then
++        let data := Lean.toJson (row.origin.number,label.isSome,words)
++        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "inactive_worker",.str w.path,data]).compress)
++        pure ()
 +
  mutual
    def selections (w : Writer)
        (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
-@@ -97,6 +235,7 @@
+@@ -97,6 +242,7 @@
      | some (first, .rows f test) =>
        let sub ← nested w.path body lines first f
        w.check sub.body

@@ -88,9 +88,13 @@ share a separate file of type declarations, supply it with `--core-library`.
 When a family takes a table from a package dependency, the caller’s new
 import selects that table. If a public procedure launches workers only when
 the family expands in another file, migration adds `!{spawn}` to the
-declaration in the family. A literal `fork` or `parallel` in a
+declaration in the family. A `fork` or `parallel` in a
 [skipped static arm](../tests/migration/skipped_launch.vive491) also
 adds `!{spawn}` to the public worker and its checked public callers.
+When a family supplies the launch keyword or a fork’s required `with`,
+migration uses the expanded instruction to edit the original operand cut.
+If a selected direct call gets its optional marker from an input, migration
+asks for review. The input could name a place in another specialization.
 All specializations of a public declaration share this bound, even
 when the selected arm does not launch.
 Surface writes `invoke parallel` once for both frames.

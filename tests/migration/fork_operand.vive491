@@ -7,13 +7,15 @@ proc keep in n:word ok = err =
   return ok
 end
 
-proc both in else:word with:word ok = err =
-  fork bump keep with with -> next next
-next:
-  fork keep bump with else -> done done
-done:
-  return ok
-end
+family Workers Cut
+  proc both in else:word with:word ok = err =
+    fork bump keep with with -> next next
+  next:
+    fork keep bump {Cut} else -> done done
+  done:
+    return ok
+  end
+instantiate Workers with
 
 fn main():word
   a := 17

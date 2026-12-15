@@ -46,22 +46,28 @@ def _frame_operands(src):
 
 def _direct_markers(src):
     """A direct or fork cut spells its places or explicitly requests zero places."""
-    marker = re.compile(r"with\b[ \t]*")
+    marker = re.compile(rf"({NAME.pattern})[ \t]*")
     sites = list(src.trace("direct_marker"))
+    # A total fork required the marker even when a family supplied its spelling.
+    forks = {line for line, (_, words) in src.trace("inactive_worker")
+             if words[0] == "fork" and words[3:4] == ["with"]}
     for _, row in src.skipped_calls:
-        text = src.text[row[0].start:row[-1].end]
-        site = re.match(r"(?:call(?:\.isolated|\.permit\[.*?\])?|tail|fork\s+\S+)\s+\S+\s+(with)(?:\s|$)", text)
-        if site:
-            stop = "->" if row[0].text == "fork" else r"->|else|\?"
+        head = row[0]
+        text = head.text + src.text[head.end:row[-1].end]
+        site = re.match(r"(?:call(?:\.isolated|\.permit\[.*?\])?|tail|fork\s+\S+)\s+\S+\s+(\S+)(?:\s|$)", text)
+        if site and (site[1] == "with" or head.line in forks):
+            fork = head.text == "fork"
+            stop = "->" if fork else r"->|else|\?"
             args = re.split(rf"\s(?:{stop})(?:\s|$)", text[site.end(1):])[0].split()
             if args[:1] != ["=>"]:
-                sites.append((row[0].start + site.start(1), all(w.startswith("@") for w in args)))
-    for offset, empty in sites:
+                offset = head.end - len(head.text) + site.start(1)
+                sites.append((offset, (fork, all(w.startswith("@") for w in args))))
+    for offset, (fork, empty) in sites:
         hit = marker.match(src.text, offset)
-        if not hit:
+        if not hit or (not fork and hit[1] != "with"):
             src.review(offset, "replace the generated call marker with '-' or list the places directly")
         elif empty:
-            src.replace(offset, offset + 4, "-")
+            src.replace(offset, hit.end(1), "-")
         else:
             src.replace(offset, hit.end(), "")
 

@@ -28,6 +28,6 @@
 +        let stop := if op == "fork" then ["->"] else ["->","else","?"]
 +        let args := rest.takeWhile fun w => !stop.contains w
 +        let site := Lean.toJson (file,row.number,column cut)
-+        let event := Lean.Json.arr #[.str "direct_marker",site,.bool (args.all (·.startsWith "@"))]
++        let event := Lean.Json.arr #[.str "direct_marker",site,Lean.toJson (op == "fork",args.all (·.startsWith "@"))]
 +        dbg_trace s!"VIVE491 {event.compress}"
 +  s.add types ln
