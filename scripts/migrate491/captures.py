@@ -2785,6 +2785,7 @@ def rewrite(files, sdk=()):
         src.required_sdk_blocks = set()
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
         src.forwarded_columns = row_names
+        src.column_reads = {}
         src.template_binders = set()
         src.namespace_labels = set()
         src.static_scopes = {}
@@ -3030,7 +3031,6 @@ def rewrite(files, sdk=()):
     # selected spelling to the worker and keep the row binder in the caller.
     local_rows = defaultdict(set)
     for src in files.values():
-        src.column_reads = {}
         worker_labels = defaultdict(set)
         for at, (_, (_, value)) in src.trace("worker_label"):
             worker_labels[at].add(value)
