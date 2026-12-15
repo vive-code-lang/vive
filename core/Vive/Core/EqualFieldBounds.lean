@@ -166,7 +166,7 @@ private theorem Header.exec_enter (h : Header proc head body index bound)
   simp only [steps,if_neg direct,Nat.add_comm 2 fuel,exec,step₁,step₂,bind,Except.bind]
 
 /-- The loop can write only the two read destinations and the cursor. -/
-private structure Keeps (written : List Nat) (before after : Slots) : Prop where
+structure Keeps (written : List Nat) (before after : Slots) : Prop where
   size : after.size = before.size
   same : ∀ k ∉ written, after[k]? = before[k]?
 
@@ -184,7 +184,7 @@ private theorem Keeps.write (h : Keeps written s t) (member : k ∈ written) (v 
   simpa [Array.set!_eq_setIfInBounds,apart] using h.same j outside
 
 /-- Recorded descriptors and bounds stay live when a loop iteration writes its locals. -/
-private structure Inputs (l : Latch proc pc r) (s : Slots) (a b : ByteView)
+structure Inputs (l : Latch proc pc r) (s : Slots) (a b : ByteView)
     (i : UInt64) (caps : Arg → UInt64) : Prop where
   left : readByteView s r.left = .ok a
   right : readByteView s r.right = .ok b
@@ -328,11 +328,23 @@ structure SameFormals (n : Nat) (s t : Slots) : Prop where
   size : s.size = t.size
   cell : ∀ k < n, s[k]? = t[k]?
 
+theorem Keeps.formals (kept : Keeps writes s t) (locals : ∀ k ∈ writes, n ≤ k) :
+    SameFormals n t s :=
+  ⟨kept.size,fun k arg => kept.same k (fun written => Nat.not_le_of_lt arg (locals k written))⟩
+
 private theorem SameFormals.write (h : SameFormals n s t) (k : Nat) (v : Option Value) :
     SameFormals n (s.set! k v) (t.set! k v) := by
   refine ⟨by simpa only [Array.set!_eq_setIfInBounds,Array.size_setIfInBounds] using h.size,?_⟩
   intro j below
   simp only [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,h.size,h.cell j below]
+
+/-- A mismatch exit assigns literal words and returns. Its control flow and
+    writes are independent of every local value on entry. -/
+inductive LiteralExit (p : CheckedProc) : Nat → Type where
+  | ret (hit : p.code[pc]? = some (.ret ok)) : LiteralExit p pc
+  | jump (hit : p.code[pc]? = some (.jump next)) (rest : LiteralExit p next) : LiteralExit p pc
+  | set (hit : p.code[pc]? = some (.step (.set dst (.lit word)) next no))
+      (rest : LiteralExit p next) : LiteralExit p pc
 
 private def LiteralExit.pc : LiteralExit p first → Nat
   | .ret (pc := pc) _ => pc
@@ -506,49 +518,49 @@ private theorem Inputs.loaded_words {r : Reads proc pc} {l : Latch proc pc r} (h
     readArg (r.loaded s a b i m) (.reg r.b) = .ok (b.wordAt m i.toNat .u8) := by
   constructor <;> simp [readArg,liveAt,h.loaded_cell,Ne.symm l.readsDisjoint.1,bind,pure,Except.bind,Except.pure]
 
-/-- The first unequal byte reaches the same mismatch exit for either order.
-    Its formal slots and memory agree with the accelerated path. -/
-theorem Plan.unequal_span (plan : Plan proc head) (first n : Nat) (caps : Arg → UInt64)
-    (leftView : readByteView s plan.loop.reads.left = .ok a) (rightView : readByteView s plan.loop.reads.right = .ok b)
-    (cursor : readArg s (.reg plan.loop.reads.index) = .ok first.toUInt64)
-    (limits : ∀ cap ∈ plan.loop.latch.bound.limits, readArg s cap = .ok (caps cap))
-    (present : ∀ k ∈ plan.loop.reads.written, k < s.size)
+/-- The first unequal pair reaches the selected order exit. The rest
+    of the frame and memory agree with the state at loop entry. -/
+theorem Prefix.unequal_span (plan : Prefix proc head) (first n : Nat) (caps : Arg → UInt64)
+    (h : Inputs plan.loop.latch s a b first.toUInt64 caps)
     (fits : first+n < UInt64.size) (below : ∀ cap ∈ plan.loop.latch.bound.limits, first+n < (caps cap).toNat)
     (left : first+n+1 ≤ a.length) (right : first+n+1 ≤ b.length)
     (equal : ∀ k < n, a.wordAt m (first+k) .u8 = b.wordAt m (first+k) .u8)
     (different : a.wordAt m (first+n) .u8 ≠ b.wordAt m (first+n) .u8) :
-    ∃ t, SameFormals proc.decl.args.length t s ∧ ∀ fuel (stack : List Continuation), ∃ comparisons,
+    ∃ t, Keeps plan.loop.reads.written s t ∧ Inputs plan.loop.latch t a b (first+n).toUInt64 caps ∧
+      readArg t (.reg plan.loop.reads.a) = .ok (a.wordAt m (first+n) .u8) ∧
+      readArg t (.reg plan.loop.reads.b) = .ok (b.wordAt m (first+n) .u8) ∧
+      ∀ fuel (stack : List Continuation), ∃ comparisons,
       0 < comparisons ∧ comparisons ≤ 2 ∧
       exec program policy (n*plan.loop.latch.steps+((plan.loop.latch.header.steps+2)+(comparisons+fuel)))
         ⟨proc,head,s⟩ stack m =
-        exec program policy fuel ⟨proc,plan.loop.latch.onEqual.exits.less,t⟩ stack m := by
+        exec program policy fuel
+          ⟨proc,if a.wordAt m (first+n) .u8 < b.wordAt m (first+n) .u8 then
+            plan.loop.latch.onEqual.exits.less else plan.loop.latch.onEqual.exits.greater,t⟩ stack m := by
   let l := plan.loop.latch
   let last := (first+n).toUInt64
   let walked := l.walk a b m s first n
   let t := plan.loop.reads.loaded walked a b last m
-  have h : Inputs l s a b first.toUInt64 caps := ⟨leftView,rightView,cursor,limits,present⟩
   have walk (budget : Nat) (stack : List Continuation) := l.exec_walk (program := program) (policy := policy)
     (stack := stack) (fuel := budget) first n h fits (fun cap mem => Nat.le_of_lt (below cap mem)) (by omega) (by omega) equal
   have input : Inputs l walked a b last caps := (walk 0 []).1
   have kept := (walk 0 []).2.1.trans (plan.loop.reads.loaded_keeps walked a b last m)
-  have formals : SameFormals proc.decl.args.length t s := ⟨kept.size,fun k arg =>
-    kept.same k (fun written => Nat.not_le_of_lt arg (plan.locals k written))⟩
   have encode : last.toNat = first+n := by
     rw [show last.toNat = (first+n).toUInt64.toNat from rfl,UInt64.toNat_ofNat',Nat.mod_eq_of_lt fits]
   have bounds : ∀ cap ∈ l.bound.limits, last < caps cap := fun cap mem =>
     UInt64.lt_iff_toNat_lt.mpr (by rw [encode]; exact below cap mem)
   have words := input.loaded_words (m := m)
-  refine ⟨t,formals,?_⟩
+  have index : readArg t (.reg plan.loop.reads.index) = .ok last := by
+    simpa [t,readArg,liveAt,input.loaded_cell,l.readsDisjoint.2,plan.loop.reads.indexStable] using input.index
+  refine ⟨t,kept,h.keep kept index,by simpa only [encode] using words.1,by simpa only [encode] using words.2,?_⟩
   intro fuel stack
   obtain ⟨steps,positive,bounded,taken⟩ := l.onEqual.exec_order (program := program) (policy := policy)
     (stack := stack) (m := m) (fuel := fuel) words.1 words.2 (by simpa only [encode] using different)
   have reads := l.exec_reads_at_head (program := program) (policy := policy) (stack := stack) (m := m)
     (fuel := steps+fuel) input bounds (by rwa [encode]) (by rwa [encode])
-  have single : l.onEqual.exits.greater = l.onEqual.exits.less := plan.sameExit.symm
   refine ⟨steps,positive,bounded,?_⟩
   have initial : (⟨proc,l.head,s⟩ : Frame) = ⟨proc,head,s⟩ :=
     congrArg (fun pc => (⟨proc,pc,s⟩ : Frame)) plan.header
-  simpa only [initial,single,ite_self] using ((walk ((l.header.steps+2)+(steps+fuel)) stack).2.2.trans (reads.trans taken))
+  simpa only [initial,encode] using ((walk ((l.header.steps+2)+(steps+fuel)) stack).2.2.trans (reads.trans taken))
 
 private theorem Guard.at_limit (g : Guard proc pc index cap body)
     (cursor : readArg s (.reg index) = .ok i) (limit : readArg s cap = .ok i) :
@@ -557,35 +569,29 @@ private theorem Guard.at_limit (g : Guard proc pc index cap body)
   | below other hit | reversed other hit | unlessEqual other hit =>
     simp [Guard.stop,advance,hit,runOp,cursor,limit,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
 
-/-- Matching the entire nonempty span up to the first guard's limit reaches
-    its literal return with the same observable formals and memory. -/
-theorem LimitExit.equal_span (stop : LimitExit proc loop.latch.head loop.reads.index loop.latch.bound)
-    (locals : ∀ k ∈ (loop : Loop proc pc).reads.written, proc.decl.args.length ≤ k)
+/-- Matching the span up to the loop guard's limit reaches its stop edge. -/
+theorem Guard.equal_span (stop : Guard proc loop.latch.head loop.reads.index limit body)
+    (member : limit ∈ (loop : Loop proc pc).latch.bound.limits)
     (first n : Nat) (caps : Arg → UInt64)
-    (leftView : readByteView s loop.reads.left = .ok a) (rightView : readByteView s loop.reads.right = .ok b)
-    (cursor : readArg s (.reg loop.reads.index) = .ok first.toUInt64)
-    (limits : ∀ cap ∈ loop.latch.bound.limits, readArg s cap = .ok (caps cap))
-    (present : ∀ k ∈ loop.reads.written, k < s.size)
+    (h : Inputs loop.latch s a b first.toUInt64 caps)
     (fits : first+n < UInt64.size) (room : ∀ cap ∈ loop.latch.bound.limits, first+n ≤ (caps cap).toNat)
-    (left : first+n ≤ a.length) (right : first+n ≤ b.length) (finish : caps stop.limit = (first+n).toUInt64)
+    (left : first+n ≤ a.length) (right : first+n ≤ b.length) (finish : caps limit = (first+n).toUInt64)
     (equal : ∀ k < n, a.wordAt m (first+k) .u8 = b.wordAt m (first+k) .u8) :
-    ∃ t, SameFormals proc.decl.args.length t s ∧ ∀ fuel (stack : List Continuation),
+    ∃ t, Keeps loop.reads.written s t ∧ Inputs loop.latch t a b (first+n).toUInt64 caps ∧
+      ∀ fuel (stack : List Continuation),
       exec program policy (n*loop.latch.steps+(1+fuel)) ⟨proc,loop.latch.head,s⟩ stack m =
-        exec program policy fuel ⟨proc,stop.test.stop,t⟩ stack m := by
+        exec program policy fuel ⟨proc,stop.stop,t⟩ stack m := by
   let l := loop.latch
-  have h : Inputs l s a b first.toUInt64 caps := ⟨leftView,rightView,cursor,limits,present⟩
   let t := l.walk a b m s first n
   have walk := l.exec_walk (program := program) (policy := policy) (m := m)
     (fuel := 0) (stack := []) first n h fits room left right equal
-  have formals : SameFormals proc.decl.args.length t s := ⟨walk.2.1.size,fun k arg =>
-    walk.2.1.same k (fun written => Nat.not_le_of_lt arg (locals k written))⟩
-  refine ⟨t,formals,?_⟩
+  refine ⟨t,walk.2.1,walk.1,?_⟩
   intro fuel stack
   have execution := l.exec_walk (program := program) (policy := policy) (m := m)
     (fuel := 1+fuel) (stack := stack) first n h fits room left right equal
   have step : advance program policy ⟨proc,l.head,l.walk a b m s first n⟩ stack m =
-      .ok (.next ⟨proc,stop.test.stop,l.walk a b m s first n⟩ stack m) :=
-    stop.test.at_limit execution.1.index (finish ▸ execution.1.limits stop.limit stop.member)
+      .ok (.next ⟨proc,stop.stop,l.walk a b m s first n⟩ stack m) :=
+    stop.at_limit execution.1.index (finish ▸ execution.1.limits limit member)
   rw [execution.2.2,Nat.add_comm 1 fuel]
   simp only [exec,step,bind,Except.bind,t]
 

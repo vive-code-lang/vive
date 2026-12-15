@@ -335,6 +335,12 @@ fits. If a known bound rules out a whole word, the planner leaves the
 helper out of the worker.
 The [Core proof](../Vive/Core/EqualFieldBounds.lean) counts the actual
 header steps and shows that a checked increment passes below the bound.
+For a fitted span, `Prefix.unequal_span` follows the selected loop to the
+first mismatch, identifies the two bytes and cursor, and takes the
+corresponding order exit. `Guard.equal_span` follows equal bytes to the
+guard's stop edge. At either exit, memory and every slot except the
+cursor and read destinations are unchanged. The proof allows any checked
+code after the exit.
 For fitted comparisons whose exits assign constants or parameter values
 and return, the
 [rendered-view proof](../../proofs/lean/ViveProofs/Renderer/Views/Scan/Order.lean)

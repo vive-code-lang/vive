@@ -152,23 +152,6 @@ structure Loop (p : CheckedProc) (pc : Nat) where
   reads : Reads p pc
   latch : Latch p pc reads
 
-/-- A mismatch exit assigns literal words and returns. Its control flow and
-    writes are independent of every local value on entry. -/
-inductive LiteralExit (p : CheckedProc) : Nat → Type where
-  | ret (hit : p.code[pc]? = some (.ret ok)) : LiteralExit p pc
-  | jump (hit : p.code[pc]? = some (.jump next)) (rest : LiteralExit p next) : LiteralExit p pc
-  | set (hit : p.code[pc]? = some (.step (.set dst (.lit word)) next no))
-      (rest : LiteralExit p next) : LiteralExit p pc
-
-private def literalExit? (p : CheckedProc) (pc : Nat) : Nat → Option (LiteralExit p pc)
-  | 0 => none
-  | n+1 =>
-    match hit : p.code[pc]? with
-    | some (.ret _) => some (.ret hit)
-    | some (.jump next) => (literalExit? p next n).map (.jump hit)
-    | some (.step (.set _ (.lit _)) next _) => (literalExit? p next n).map (.set hit)
-    | _ => none
-
 def Test.exits (test : Test p pc a b finish) : OrderExits :=
   match test with
   | .equal _ _ other .. => ⟨other,other⟩
@@ -177,28 +160,6 @@ def Test.exits (test : Test p pc a b finish) : OrderExits :=
 
 def Guard.stop : Guard p pc index cap body → Nat
   | .below other _ | .reversed other _ | .unlessEqual other _ => other
-
-/-- The first loop guard returns through a literal exit at its upper bound. -/
-structure LimitExit (p : CheckedProc) (head index : Nat) (bound : Bound) where
-  limit : Arg
-  member : limit ∈ bound.limits
-  body : Nat
-  test : Guard p head index limit body
-  terminal : LiteralExit p test.stop
-
-private def Header.limitExit? (h : Header p head body index bound) : Option (LimitExit p head index bound) := do
-  let exit ← literalExit? p h.first.stop p.code.size
-  return ⟨bound.first,by simp [Bound.limits],_,h.first,exit⟩
-
-/-- A fully covered byte scan whose two outcomes return through literal assignments. -/
-structure Plan (p : CheckedProc) (head : Nat) where
-  pc : Nat
-  loop : Loop p pc
-  header : loop.latch.head = head
-  locals : ∀ slot ∈ loop.reads.written, p.decl.args.length ≤ slot
-  sameExit : loop.latch.onEqual.exits.less = loop.latch.onEqual.exits.greater
-  mismatch : LiteralExit p loop.latch.onEqual.exits.less
-  finish : LimitExit p loop.latch.head loop.reads.index loop.latch.bound
 
 /-- The equal-prefix loop has a reusable continuation even when its stop
     observes the index or the last two bytes, or takes arbitrary checked code. -/
@@ -238,14 +199,5 @@ def Prefix.order? (s : Prefix p head) : Option Order := do
   let hidden := fun i => Optimizer.hiddenAt p i r.written
   guard (hidden exits.less && (exits.less == exits.greater || hidden exits.greater))
   return ⟨exits,latch.header.singleStop?.filter hidden⟩
-
-def Prefix.terminal? (s : Prefix p head) : Option (Plan p head) := do
-  let loop := s.loop
-  if h : loop.latch.onEqual.exits.less = loop.latch.onEqual.exits.greater ∧
-      ∀ slot ∈ loop.reads.written, p.decl.args.length ≤ slot then
-    let mismatch ← literalExit? p loop.latch.onEqual.exits.less p.code.size
-    let finish ← loop.latch.header.limitExit?
-    return ⟨s.pc,loop,s.header,h.2,h.1,mismatch,finish⟩
-  else none
 
 end Vive.Core.EqualFields
