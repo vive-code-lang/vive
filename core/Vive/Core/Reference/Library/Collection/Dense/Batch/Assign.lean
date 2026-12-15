@@ -16,14 +16,14 @@ def assign : Adapter.Call :=
   else r.call false r.cap r.items r.ticket.2
 end Request
 
-private def code (clear : String) : List Instr :=
+private def code (clear : ProcInstance) : List Instr :=
   [.step (.len 2 1) 1 1,.step (.len 3 0) 2 2,.step (.cmp .eq (.reg 2) (.reg 3)) 3 5,
    .step (.copyFromSlice 0 (.lit 0) (.reg 2) 1) 4 9,.ret true,.step (.reserve 0 (.reg 2)) 6 9,
-   .step (.call clear [] [0] []) 7 9,.step (.appendSlice 0 1) 8 9,.ret true,.ret false]
+   .step (callOp clear [0]) 7 9,.step (.appendSlice 0 1) 8 9,.ret true,.ret false]
 
 structure Assigns (p : Checked) (q : CheckedProc) where
   clear : Worker p (Adapter.Implementation Truncate.clear p)
-  body : Body q (code clear.name) 2
+  body : Body q (code clear.target) 2
 
 private def state (r : Request) (cap : Nat) (xs : Array Value) :=
   ((r.args cap xs).push (word r.n.toUInt64)).push (word r.items.size.toUInt64)
@@ -83,7 +83,6 @@ private theorem Assigns.replace (h : Assigns p q) (r : Request) (m : Memory) :
   let s := state r r.dest r.items
   let cleared := state r r.dest #[]
   let after := Truncate.discard m r.items.toList
-  have site : q.code[6]? = some (.step (.call h.clear.name [] [0] []) 7 9) := h.body.site 6
   have pass : ([0].map fun i => s[i]!).toArray = (Truncate.clear t).args := rfl
   have next := r.append (m:=after)
     (show liveAt cleared 1 = .ok (Store.slice r.data) from rfl)
@@ -92,7 +91,7 @@ private theorem Assigns.replace (h : Assigns p q) (r : Request) (m : Memory) :
   rw [Array.empty_append] at next
   have tail : Returns p r.policy 2 ⟨q,7,cleared⟩ after true (r.args r.dest r.copied) after :=
     ⟨_,(step (h.body.site 7) next).trans (ret (h.body.site 8)),rfl⟩
-  exact h.clear.call site pass (h.clear.cert.executes t) (by change 1≤1;decide) rfl tail
+  exact h.clear.call (h.body.site 6) pass (h.clear.cert.executes t) (by change 1≤1;decide) rfl tail
 def Assigns.cost (h : Assigns p q) : Adapter.Cost :=
   ⟨h.clear.cert.cost.fixed + 7,h.clear.cert.cost.rate⟩
 
@@ -123,7 +122,7 @@ theorem Assigns.executes (h : Assigns p q) (r : Request) : r.assign.runs p q (h.
 def assign? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation Request.assign p q) := do
   let w ← Worker.find? p q 6 (Truncate.clear? p)
-  let b ← body? q (code w.name) 2
+  let b ← body? q (code w.target) 2
   let h : Assigns p q := ⟨w,b.down⟩
   return ⟨h.cost,h.executes⟩
 end Vive.Core.Reference.Library.Collection.Dense.Batch

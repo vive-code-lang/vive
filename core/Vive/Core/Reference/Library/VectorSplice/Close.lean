@@ -9,12 +9,12 @@ open Machine
 structure Certificate (p : Checked) (q : CheckedProc) where
   next : Worker p (Observe.Certificate (.pop false) p)
   finish : Worker p (Finish.Certificate p)
-  body : Body q (VectorDrain.closeCode next.name finish.name) 1
+  body : Body q (VectorDrain.closeCode next.target finish.target) 1
 
 def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
   let next ← Worker.find? p q 0 (Observe.certify? (.pop false) p)
   let finish ← Worker.find? p q 3 (Finish.certify? p)
-  let body ← body? q (VectorDrain.closeCode next.name finish.name) 1
+  let body ← body? q (VectorDrain.closeCode next.target finish.target) 1
   return ⟨next,finish,body.down⟩
 
 def Certificate.cost (h : Certificate p q) : Adapter.Cost := ⟨h.finish.cert.cost.fixed+11,max 11 h.finish.cert.cost.rate⟩

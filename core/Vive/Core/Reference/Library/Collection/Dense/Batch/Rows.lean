@@ -26,13 +26,13 @@ theorem rowWork : r.row.work ≤ 1 := by
   all_goals decide
 end Request
 
-private def code (copy push : String) : List Instr :=
-  [.step (.set 3 (.lit 1)) 1 1,.step (.call copy [] [1,3,2] []) 2 5,
-   .step (.call push [] [0,2] []) 3 4,.ret true,.step (.drop 2) 5 5,.ret false]
+private def code (copy push : ProcInstance) : List Instr :=
+  [.step (.set 3 (.lit 1)) 1 1,.step (callOp copy [1,3,2]) 2 5,
+   .step (callOp push [0,2]) 3 4,.ret true,.step (.drop 2) 5 5,.ret false]
 structure Pushes (p : Checked) (q : CheckedProc) where
   copy : Worker p (Adapter.Implementation Cloning.Repeat.Request.spec p)
   push : Worker p (Adapter.Implementation (Insert.ordinary false) p)
-  body : Body q (code copy.name push.name) 2
+  body : Body q (code copy.target push.target) 2
 
 private def ready (r : Request) (out : Option Value) : Slots :=
   ((r.args r.cap r.items).push out).push (word 1)
@@ -44,7 +44,6 @@ private theorem Pushes.insertRow (h : Pushes p q) (r : Request) :
   let dest := r.items.push r.row.vector
   let start := Insert.slots r.cap r.items none (some r.row.vector)
   let last := Insert.slots r.placed.cap dest none none
-  have site : q.code[2]? = some (.step (.call h.push.name [] [0,2] []) 3 4) := h.body.site 2
   have pass : ([0,2].map fun i => s[i]!).toArray = start := rfl
   have put : Returns p r.policy h.push.cert.cost.fixed (Machine.frame h.push.proc start) r.row.after r.placed.ok
       (if r.placed.ok then last else start) r.placed.mem := by
@@ -58,12 +57,12 @@ private theorem Pushes.insertRow (h : Pushes p q) (r : Request) :
     have tail : Returns p r.policy 2 ⟨q,4,s⟩ r.placed.mem false (r.args r.cap r.items)
         (release r.row.vector r.placed.mem) :=
       ⟨_,(step (h.body.site 4) drop_).trans (ret (h.body.site 5)),rfl⟩
-    exact h.push.call site pass put (by change 2≤2;decide) rfl tail
+    exact h.push.call (h.body.site 2) pass put (by change 2≤2;decide) rfl tail
   · simp only [ok,↓reduceIte,Request.insertRow] at put ⊢
     let done := ((r.args r.placed.cap dest).push none).push (word 1)
     have tail : Returns p r.policy 2 ⟨q,3,done⟩ r.placed.mem true (r.args r.placed.cap dest) r.placed.mem :=
       ⟨_,ret (h.body.site 3),rfl⟩
-    exact h.push.call site pass put (by change 2≤2;decide) rfl tail
+    exact h.push.call (h.body.site 2) pass put (by change 2≤2;decide) rfl tail
 
 def Pushes.fixed (h : Pushes p q) := h.copy.cert.cost.bound 1 + h.push.cert.cost.fixed + 5
 
@@ -71,7 +70,6 @@ theorem Pushes.executes (h : Pushes p q) (r : Request) : r.pushSlice.runs p q h.
   let f := ((r.args r.cap r.items).push none).push none
   let s := ready r none
   have seed : runOp r.policy f r.mem (.set 3 (.lit 1)) = .ok ⟨true,s,r.mem⟩ := rfl
-  have site : q.code[1]? = some (.step (.call h.copy.name [] [1,3,2] []) 2 5) := h.body.site 1
   have pass : ([1,3,2].map fun i => s[i]!).toArray = r.row.args none := rfl
   have copy : Returns p r.policy (h.copy.cert.cost.bound 1) (Machine.frame h.copy.proc (r.row.args none))
       r.mem r.row.ok (r.row.args r.row.out) r.row.after :=
@@ -84,7 +82,7 @@ theorem Pushes.executes (h : Pushes p q) (r : Request) : r.pushSlice.runs p q h.
       exact ⟨_,ret (h.body.site 5),rfl⟩
     · simp only [Cloning.Repeat.Request.out,Request.pushSlice,ok,↓reduceIte]
       exact h.insertRow r
-  have result := h.copy.call site pass copy (by change 3≤3;decide) rfl rest
+  have result := h.copy.call (h.body.site 1) pass copy (by change 3≤3;decide) rfl rest
   have start : r.pushSlice.args = r.args r.cap r.items ∧ r.pushSlice.initial = r.mem ∧
       r.pushSlice.policy = r.policy := by
     unfold Request.pushSlice Request.insertRow
@@ -97,7 +95,7 @@ def pushSlice? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation Request.pushSlice p q) := do
   let copy ← Worker.find? p q 1 (Cloning.Repeat.read? p)
   let push ← Worker.find? p q 2 (Insert.offer? true false p)
-  let b ← body? q (code copy.name push.name) 2
+  let b ← body? q (code copy.target push.target) 2
   let h : Pushes p q := ⟨copy,push,b.down⟩
   return ⟨⟨h.fixed,0⟩,fun r => by simpa [Adapter.Cost.bound] using h.executes r⟩
 end Vive.Core.Reference.Library.Collection.Dense.Batch

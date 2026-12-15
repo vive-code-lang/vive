@@ -21,23 +21,12 @@ private def code (prefix_ : String) : List Instr :=
    .step (.set 2 (.lit 1)) 11 11, .ret true,.ret false]
 
 structure Certificate (k : Checked) (proc : CheckedProc) where
-  name : String
-  body : Body proc (code name) 4
-  target : CheckedProc
-  resolved : findProc k name = .ok target
-  local_ : target.decl.nativeLeaf.isSome = false
-  kernel : PrefixWorker.Certificate target
+  prefix_ : Worker k (fun q => PLift (PrefixWorker.Certificate q))
+  body : Body proc (code prefix_.name) 4
 
 def certify? [DecidableEq Instr] (k : Checked) (proc : CheckedProc) : Option (Certificate k proc) := do
-  let name ← target? proc 3
-  let b ← body? proc (code name) 4
-  match found : findProc k name with
-  | .error _ => none
-  | .ok q =>
-    if h : q.decl.nativeLeaf.isSome = false then
-      let worker ← PrefixWorker.certify? q
-      return ⟨name,b.down,q,found,h,worker.down⟩
-    none
+  let worker ← Worker.find? k proc 3 PrefixWorker.certify?
+  return ⟨worker,(← body? proc (code worker.name) 4).down⟩
 
 private def lengths (p : Pair) : Slots :=
   #[view p.left,view p.right,none,word p.left.length.toUInt64,word p.right.length.toUInt64,none,none]
@@ -162,10 +151,10 @@ private theorem result (c : Certificate k proc) (p : Pair) (ready : p.Sized) : D
 
 theorem Certificate.compares (c : Certificate k proc) (p : Pair) (ready : p.Sized) :
     Returns k policy (6*p.common+16) (frame proc (args p)) p.memory true (outputs p p.order) p.memory := by
-  have run_ := PrefixWorker.Certificate.compares (k := k) (policy := policy) c.kernel p.cut (PrefixWorker.Ready.cut p ready)
+  have run_ := PrefixWorker.Certificate.compares (k := k) (policy := policy) c.prefix_.cert.down p.cut (PrefixWorker.Ready.cut p ready)
   simp only [PrefixWorker.budget,Pair.cut_order,Pair.cut_common] at run_
   have call : Returns k policy (6*p.common+13) ⟨proc,3,beforeCall p⟩ p.memory true (outputs p p.order) p.memory :=
-    invoke (c.body.site 3) (prepared p ready) c.resolved c.local_ run_ (fun _ h => restored p h) (result c p ready)
+    invoke (c.body.site 3) (prepared p ready) c.prefix_.found c.prefix_.ordinary run_ (fun _ h => restored p h) (result c p ready)
   exact call.before (lengths_exec c p ready)
 
 end Vive.Core.Reference.Library.Bytes.Order.Compare

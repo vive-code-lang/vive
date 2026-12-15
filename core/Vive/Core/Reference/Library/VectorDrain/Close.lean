@@ -8,18 +8,18 @@ namespace Vive.Core.Reference.Library.VectorDrain
 open Machine
 open VectorInto (Cursor Request visit)
 
-def closeCode (next finish : String) : List Instr :=
-  [.step (.call next [] [0,2] []) 1 3,.step (.drop 2) 2 2,.jump 0,.step (.call finish [] [0,1] []) 4 5,.ret true,.ret false]
+def closeCode (next finish : ProcInstance) : List Instr :=
+  [.step (callOp next [0,2]) 1 3,.step (.drop 2) 2 2,.jump 0,.step (callOp finish [0,1]) 4 5,.ret true,.ret false]
 
 structure Closes (p : Checked) (q : CheckedProc) where
   next : Worker p (fun q => PLift ((VectorInto.Query.pop false).Certificate q))
   finish : Worker p (fun q => PLift (Finishes q))
-  body : Body q (closeCode next.name finish.name) 1
+  body : Body q (closeCode next.target finish.target) 1
 
 def Closes.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Closes p q) := do
   let next ← Worker.find? p q 0 (fun q => body? q (VectorInto.Query.pop false).code 1)
   let finish ← Worker.find? p q 3 (fun q => body? q finishCode 2)
-  let body ← body? q (closeCode next.name finish.name) 1
+  let body ← body? q (closeCode next.target finish.target) 1
   return ⟨next,finish,body.down⟩
 
 private def slots (cap : Nat) (c : Cursor) (item : Option Value := none) : Slots := #[some (drain cap c),none,item]
@@ -32,8 +32,7 @@ private theorem transfer (h : Closes p q) (c d : Cursor) (reply : visit false c 
   simp only [pop,Adapter.Call.runs,reply] at run_
   have pass : ([0,2].map fun i => (slots cap c)[i]!).toArray = pair cap c := rfl
   have ready : restoreArgs (slots cap c) [0,2] (pair cap d item) = slots cap d item := rfl
-  have site : q.code[0]? = some (.step (.call h.next.name [] [0,2] []) 1 3) := h.body.site 0
-  exact h.next.call site pass run_ (by change 2 ≤ 2; decide) ready tail
+  exact h.next.call (h.body.site 0) pass run_ (by change 2 ≤ 2; decide) ready tail
 
 private theorem empty (h : Closes p q) (c : Cursor) (stop : c.pending.size = 0) :
     Returns p policy 7 ⟨q,3,slots cap c⟩ m true (restored cap c.kept) m := by
@@ -42,9 +41,8 @@ private theorem empty (h : Closes p q) (c : Cursor) (stop : c.pending.size = 0) 
   have callee := Finishes.empty (p:=p) h.finish.cert.down ⟨cap,c,m,policy⟩ stop
   have pass : ([0,1].map fun i => (slots cap c)[i]!).toArray = pair cap c := rfl
   have ready : restoreArgs (slots cap c) [0,1] result = done_ := rfl
-  have site : q.code[3]? = some (.step (.call h.finish.name [] [0,1] []) 4 5) := h.body.site 3
   have tail : Returns p policy 1 ⟨q,4,done_⟩ m true result m := ⟨done_,ret (h.body.site 4),rfl⟩
-  exact h.finish.call site pass callee (by change 2 ≤ 2; decide) ready tail
+  exact h.finish.call (h.body.site 3) pass callee (by change 2 ≤ 2; decide) ready tail
 
 private theorem retire (h : Closes p q) (c : Cursor) (v : Value) :
     run p policy q m (n+2) 1 (slots cap c (some v)) = run p policy q (Reference.release v m) n 0 (slots cap c) := by
@@ -75,16 +73,16 @@ def close? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter
   let h ← Closes.read? p q
   return ⟨⟨12,7⟩,h.executes⟩
 
-private def disposal (name : String) : List Instr :=
-  [.step (.call name [] [0,1] []) 1 0,.step (.drop 1) 2 2,.ret true]
+private def disposal (close : ProcInstance) : List Instr :=
+  [.step (callOp close [0,1]) 1 0,.step (.drop 1) 2 2,.ret true]
 
 structure Discards (p : Checked) (q : CheckedProc) where
   child : Worker p (Closes p)
-  body : Body q (disposal child.name) 1
+  body : Body q (disposal child.target) 1
 
 def Discards.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Discards p q) := do
   let c ← Worker.find? p q 0 (Closes.read? p)
-  let h ← body? q (disposal c.name) 1
+  let h ← body? q (disposal c.target) 1
   return ⟨c,h.down⟩
 
 theorem Discards.executes (worker : Discards p q) (r : Request) :

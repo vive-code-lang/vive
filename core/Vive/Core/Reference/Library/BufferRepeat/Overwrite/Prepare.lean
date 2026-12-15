@@ -25,11 +25,10 @@ private theorem Writes.extendSeed (v : Vars) (good : r.ok) (grow : r.trimmed) :
   rw [amount,put] at extended
   let s := r.slots plan v i xs
   let t := r.slots plan v i ys
-  have site : q.code[18]? = some (.step (.call h.extend.name [] [0,8,3] []) 19 45) := h.body.site 18
   have pass : ([0,8,3].map fun j => s[j]!).toArray = Fill.args r.cap xs n r.value := rfl
   have restore : restoreArgs s [0,8,3] (Fill.args r.cap ys n r.value) = t := rfl
   have tail := (h.finish r v good).before (jump (h.body.site 19))
-  have done := h.extend.call site pass extended (Nat.le_refl 3) restore tail
+  have done := h.extend.call (h.body.site 18) pass extended (Nat.le_refl 3) restore tail
   exact done.extend (by omega)
 
 private theorem Writes.atEnd (good : r.ok) :
@@ -75,7 +74,6 @@ private theorem Writes.trim (v : Vars) (safe : r.stop < 2^64) (grow : r.trimmed)
   let work := fun xs => r.slots plan v len xs
   let s := work r.live
   let prep := r.prepare
-  have site : q.code[15]? = some (.step (.call h.prepare.name [] [0,1,4] []) 16 45) := h.body.site 15
   have pass : ([0,1,4].map fun i => s[i]!).toArray = prep.args r.live := rfl
   have restore (xs) : restoreArgs s [0,1,4] (prep.args xs) = work xs := rfl
   have cut := h.prepare.cert.executes r.prepare
@@ -83,14 +81,14 @@ private theorem Writes.trim (v : Vars) (safe : r.stop < 2^64) (grow : r.trimmed)
   cases tag : r.ok <;> simp only [Request.spec,tag,Bool.false_eq_true,↓reduceIte] at cut ⊢
   · have stop : Returns p r.policy 1 ⟨q,45,s⟩ r.mem false (r.args r.live) r.mem :=
       ⟨s,ret (h.body.site 45),r.publicSlots _⟩
-    have done := h.prepare.call site pass cut (Nat.le_refl 3) (restore r.live) stop
+    have done := h.prepare.call (h.body.site 15) pass cut (Nat.le_refl 3) (restore r.live) stop
     exact done.extend (by omega)
   · have first : r.pattern 0 = prep.prefix_ := by rw [r.zero,if_pos grow]
     have now : r.after = r.prepare.after := if_pos grow
     have rest := h.seeded r v tag
     rw [first,now] at rest
     rw [now]
-    have done := h.prepare.call site pass cut (Nat.le_refl 3) (restore prep.prefix_) rest
+    have done := h.prepare.call (h.body.site 15) pass cut (Nat.le_refl 3) (restore prep.prefix_) rest
     refine done.extend ?_
     have size : r.live.size < r.start+r.width := grow
     change 10+3*(r.live.size-r.start)+1+(12*r.width+13) ≤ 15*r.width+24

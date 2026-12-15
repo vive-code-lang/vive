@@ -9,7 +9,7 @@ open Collection.Dense.Batch
 def copySeed (w : Bool) : Op :=
   if w then .set 17 (.reg 3) else .scalar 17 (.copy 3)
 
-def code (w : Bool) (stride : UInt64) (prepare extend : String) : List Instr := [
+def code (w : Bool) (stride : UInt64) (prepare extend : ProcInstance) : List Instr := [
   .step (.bin .add 5 (.reg 1) (.reg 2)) 1 1,
   .step (.cmp .le (.reg 1) (.reg 5)) 2 45,
   .step (.set 4 (.reg 5)) 3 3,
@@ -25,10 +25,10 @@ def code (w : Bool) (stride : UInt64) (prepare extend : String) : List Instr := 
   .step (.bin .add 8 (.reg 1) (.reg 11)) 13 13,
   .step (.len 12 0) 14 14,
   .step (.cmp .lt (.reg 12) (.reg 5)) 15 16,
-  .step (.call prepare [] [0, 1, 4] []) 16 45,
+  .step (callOp prepare [0, 1, 4]) 16 45,
   .step (.len 13 0) 17 17,
   .step (.cmp .lt (.reg 13) (.reg 8)) 18 20,
-  .step (.call extend [] [0, 8, 3] []) 19 45,
+  .step (callOp extend [0, 8, 3]) 19 45,
   .jump 29,
   .step (.set 14 (.reg 8)) 21 21,
   .step (.set 16 (.reg 1)) 22 22,
@@ -61,14 +61,14 @@ structure Writes (p : Checked) (q : CheckedProc) (w : Bool) where
   stride : UInt64
   prepare : Library.Worker p (Prepare.Prepares p)
   extend : Library.Worker p (fun q => PLift (Fill.Worker q w))
-  body : Body q (code w stride prepare.name extend.name) 23
+  body : Body q (code w stride prepare.target extend.target) 23
 
 def Writes.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) (w : Bool) :
     Option (Writes p q w) := do
   let .step (.set _ (.lit stride)) .. ← q.code[3]? | none
   let prepare ← Library.Worker.find? p q 15 (Prepare.read? p)
   let extend ← Library.Worker.find? p q 18 (Fill.worker? w)
-  let proof ← body? q (code w stride prepare.name extend.name) 23
+  let proof ← body? q (code w stride prepare.target extend.target) 23
   return ⟨stride,prepare,extend,proof.down⟩
 
 structure Vars where

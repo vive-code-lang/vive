@@ -7,16 +7,16 @@ namespace Vive.Core.Reference.Library.BufferRepeat.Resize
 open Machine
 open Library.Compaction
 
-def growthCode (fill : String) : List Instr :=
-  [.step (.reserve 0 (.reg 1)) 1 3,.step (.call fill [] [0,1,2] []) 2 3,.ret true,.ret false]
+def growthCode (fill : ProcInstance) : List Instr :=
+  [.step (.reserve 0 (.reg 1)) 1 3,.step (callOp fill [0,1,2]) 2 3,.ret true,.ret false]
 
 structure Grows (p : Checked) (q : CheckedProc) (w : Bool) where
   fill : Library.Worker p (fun q => PLift (Fill.Worker q w))
-  body : Body q (growthCode fill.name) 0
+  body : Body q (growthCode fill.target) 0
 
 def Grows.read? [DecidableEq Instr] (w : Bool) (p : Checked) (q : CheckedProc) : Option (Grows p q w) := do
   let fill ← Library.Worker.find? p q 1 (Fill.worker? w)
-  let body ← body? q (growthCode fill.name) 0
+  let body ← body? q (growthCode fill.target) 0
   return ⟨fill,body.down⟩
 
 private theorem reserve (r : Request w) (reply : ticket true r=(ok,after)) :
@@ -50,9 +50,8 @@ theorem Grows.executes (c : Grows p q w) (r : Request w) :
     have filled : Returns p r.policy (5*added r+5) (frame c.fill.proc start) after true out after :=
       Fill.Worker.fills c.fill.cert.down r.seed fit (Nat.le_trans r.valid kept) room
     have tail : Returns p r.policy 1 ⟨q,2,out⟩ after true out after := ⟨out,ret (c.body.site 2),rfl⟩
-    have site : q.code[1]?=some (.step (.call c.fill.name [] [0,1,2] []) 2 3) := c.body.site 1
     have pass : ([0,1,2].map fun i => start[i]!).toArray=start := rfl
-    have done := c.fill.call site pass filled (by change 3≤3; decide) rfl tail
+    have done := c.fill.call (c.body.site 1) pass filled (by change 3≤3; decide) rfl tail
     exact (done.before (step (c.body.site 0) acquired)).extend (by omega)
 
 def grow? [DecidableEq Instr] (w : Bool) (p : Checked) (q : CheckedProc) :

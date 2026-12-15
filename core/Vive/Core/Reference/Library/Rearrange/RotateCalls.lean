@@ -7,20 +7,20 @@ to the same selected reversal worker. The third call reverses both halves. -/
 namespace Vive.Core.Reference.Library.Rearrange.Rotate
 open Machine
 
-def code (name : String) : List Instr :=
+def code (reverse : ProcInstance) : List Instr :=
   [.step (.len 4 0) 1 1,.step (.cmp .le (.reg 1) (.reg 2)) 2 10,
    .step (.cmp .le (.reg 2) (.reg 3)) 3 10,.step (.cmp .le (.reg 3) (.reg 4)) 4 10,
    .step (.cmp .eq (.reg 1) (.reg 2)) 9 5,.step (.cmp .eq (.reg 2) (.reg 3)) 9 6,
-   .step (.call name [] [0,1,2] []) 7 10,.step (.call name [] [0,2,3] []) 8 10,
-   .step (.call name [] [0,1,3] []) 9 10,.ret true,.ret false]
+   .step (callOp reverse [0,1,2]) 7 10,.step (callOp reverse [0,2,3]) 8 10,
+   .step (callOp reverse [0,1,3]) 9 10,.ret true,.ret false]
 
 structure Certificate (p : Checked) (q : CheckedProc) where
   reverse : Worker p (fun v => PLift (Reverse.Certificate v))
-  body : Body q (code reverse.name) 1
+  body : Body q (code reverse.target) 1
 
 def Certificate.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
   let reverse ← Worker.find? p q 6 (fun v => body? v Reverse.code 3)
-  let body ← body? q (code reverse.name) 1
+  let body ← body? q (code reverse.target) 1
   return ⟨reverse,body.down⟩
 
 structure Range where
@@ -65,7 +65,7 @@ private theorem Part.restored (v : Part) (xs ys : List Value) :
   cases v <;> rfl
 
 private theorem Part.site (v : Part) (h : Certificate p q) :
-    q.code[v.pc]? = some (.step (.call h.reverse.name [] v.args []) (v.pc + 1) 10) := by
+    q.code[v.pc]? = some (.step (callOp h.reverse.target v.args) (v.pc + 1) 10) := by
   cases v <;> exact h.body.site _
 
 private theorem Part.call (v : Part) (h : Certificate p q)

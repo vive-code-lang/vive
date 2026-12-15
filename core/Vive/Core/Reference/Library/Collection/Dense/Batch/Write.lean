@@ -6,16 +6,16 @@ import Vive.Core.Reference.Library.Collection.Dense.Batch.Window
 namespace Vive.Core.Reference.Library.Collection.Dense.Batch
 open Machine
 
-private def code (prepare : String) : List Instr :=
+private def code (prepare : ProcInstance) : List Instr :=
   [.step (.len 4 2) 1 1,.step (.bin .add 5 (.reg 1) (.reg 4)) 2 2,
    .step (.cmp .le (.reg 1) (.reg 5)) 3 11,.step (.set 3 (.reg 5)) 4 4,
    .step (.len 6 0) 5 5,.step (.cmp .lt (.reg 6) (.reg 5)) 6 9,
-   .step (.call prepare [] [0,1,3] []) 7 11,.step (.appendSlice 0 2) 8 11,
+   .step (callOp prepare [0,1,3]) 7 11,.step (.appendSlice 0 2) 8 11,
    .jump 10,.step (.copyFromSlice 0 (.reg 1) (.reg 5) 2) 10 11,.ret true,.ret false]
 
 structure Writes (p : Checked) (q : CheckedProc) where
   prepare : Worker p (Prepare.Prepares p)
-  body : Body q (code prepare.name) 4
+  body : Body q (code prepare.target) 4
 
 private def measured (w : Window) : Slots :=
   ((((w.args w.dst.items).push none).push (word w.dst.n.toUInt64)).push (word w.stop.toUInt64)).push none
@@ -101,7 +101,6 @@ private theorem Writes.extended (h : Writes p q) (w : Window) (fit : w.stop < 2^
     Returns p w.dst.policy (10+3*w.spec.units+4) ⟨q,6,work w w.dst.items⟩ w.dst.mem
       w.spec.ok w.spec.out w.spec.final := by
   let s := work w w.dst.items
-  have site : q.code[6]? = some (.step (.call h.prepare.name [] [0,1,3] []) 7 11) := h.body.site 6
   have pass : ([0,1,3].map fun i => s[i]!).toArray = w.prepare.spec.args := rfl
   have begin_ := h.prepare.cert.executes w.prepare
   cases ok : w.ok <;>
@@ -109,9 +108,9 @@ private theorem Writes.extended (h : Writes p q) (w : Window) (fit : w.stop < 2^
       w.prepared fit,big,ok,decide_true,Bool.and_true,Bool.false_eq_true,↓reduceIte] at begin_ pass ⊢
   · have tail : Returns p w.dst.policy 3 ⟨q,11,s⟩ w.dst.mem false (w.args w.dst.items) w.dst.mem :=
       ⟨_,ret (h.body.site 11),rfl⟩
-    have done := h.prepare.call site pass begin_ (by change 3≤3;decide) rfl tail
+    have done := h.prepare.call (h.body.site 6) pass begin_ (by change 3≤3;decide) rfl tail
     exact done
-  · have done := h.prepare.call site pass begin_ (by change 3≤3;decide) rfl (h.append w big ok)
+  · have done := h.prepare.call (h.body.site 6) pass begin_ (by change 3≤3;decide) rfl (h.append w big ok)
     exact done
 
 theorem Writes.executes (h : Writes p q) (w : Window) : w.spec.runs p q (20+3*w.spec.units) := by
@@ -139,7 +138,7 @@ theorem Writes.executes (h : Writes p q) (w : Window) : w.spec.runs p q (20+3*w.
 def write? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation Window.spec p q) := do
   let w ← Worker.find? p q 6 (Prepare.read? p)
-  let b ← body? q (code w.name) 4
+  let b ← body? q (code w.target) 4
   let h : Writes p q := ⟨w,b.down⟩
   return ⟨⟨20,3⟩,h.executes⟩
 end Vive.Core.Reference.Library.Collection.Dense.Batch

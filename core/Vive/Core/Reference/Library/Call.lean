@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ProcInstance
 import Vive.Core.Reference.CallExecution
 import Vive.Core.Reference.Library.Body
 import Vive.Core.Range.Restoration
@@ -6,10 +7,9 @@ import Vive.Core.Range.Restoration
 namespace Vive.Core.Reference.Library
 open Machine
 
-def target? (q : CheckedProc) (pc : Nat) : Option String :=
-  match q.code[pc]? with
-  | some (.step (.call name ..) ..) => some name
-  | _ => none
+/-- Reconstruct the ordinary call at its checked type tuple. -/
+abbrev callOp (target : ProcInstance) (slots : List Nat) : Op :=
+  .call target.name target.types slots []
 
 /-- Apply a functional summary to a real call after window preflight. -/
 theorem invoke (site : proc.code[pc]? = some (.step (.call name types args windows) yes no))
@@ -26,19 +26,21 @@ theorem invoke (site : proc.code[pc]? = some (.step (.call name types args windo
 
 /-- An ordinary checked worker selected at a call site. -/
 structure Worker (p : Checked) (proof : CheckedProc → Type) where
-  name : String
+  target : ProcInstance
   proc : CheckedProc
-  found : findProc p name = .ok proc
+  found : findProc p target.name = .ok proc
   ordinary : proc.decl.nativeLeaf.isSome = false
   cert : proof proc
 
+abbrev Worker.name (w : Worker p proof) := w.target.name
+
 def Worker.find? (p : Checked) (caller : CheckedProc) (pc : Nat) {proof : CheckedProc → Type}
     (recognize : (proc : CheckedProc) → Option (proof proc)) : Option (Worker p proof) := do
-  let name ← target? caller pc
+  let some (.step (.call name types ..) ..) := caller.code[pc]? | none
   match hit : findProc p name with
   | .error _ => none
   | .ok proc =>
-    if h : proc.decl.nativeLeaf.isSome = false then return ⟨name,proc,hit,h,← recognize proc⟩
+    if h : proc.decl.nativeLeaf.isSome = false then return ⟨⟨name,types⟩,proc,hit,h,← recognize proc⟩
     none
 
 theorem Prefix.restore {out full : Slots} (pref : Prefix out full) (enough : args.length ≤ out.size) :

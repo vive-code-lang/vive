@@ -24,13 +24,13 @@ private theorem same (x : Request) (h : x.live) : final (next x)=final x := by
     simp only [next,Request.advance,List.length_drop];omega
   simp only [final,Request.release,disposes,width]
 
-private def code (take : String) : List Instr :=
-  [.step (.call take [] [0,1] []) 1 3,.step (.drop 1) 2 2,.jump 0,
+private def code (take : ProcInstance) : List Instr :=
+  [.step (callOp take [0,1]) 1 3,.step (.drop 1) 2 2,.jump 0,
    .step (.drop 0) 4 4,.ret true]
 
 structure Certificate (p : Checked) (q : CheckedProc) where
   take : Worker p (Implementation (SetInto.spec .next) p)
-  body : Body q (code take.name) 1
+  body : Body q (code take.target) 1
 
 def Certificate.cost (c : Certificate p q) : Cost :=
   let t := c.take.cert.cost
@@ -85,7 +85,7 @@ decreasing_by change x.advance.len<x.len;have := x.step e;omega
 
 private def check? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation (spec false) p q) := do
   let take ← Worker.find? p q 0 (SetInto.certify? .next p)
-  let c : Certificate p q := ⟨take,(← body? q (code take.name) 1).down⟩
+  let c : Certificate p q := ⟨take,(← body? q (code take.target) 1).down⟩
   return ⟨c.cost,fun x => by
     unfold Call.runs
     rw [Machine.frame,entry_vacant_locals c.body.vacant]

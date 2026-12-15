@@ -25,18 +25,18 @@ theorem lengths (x : Input) (valid : x.valid) : (outside x).length + (selected x
   obtain ⟨_,_⟩ := valid
   omega
 
-def beginCode (name : String) : List Instr :=
-  [.step (.len 5 0) 1 1,.step (.call name [] [0,1,2,5] []) 2 7,
+def beginCode (rotate : ProcInstance) : List Instr :=
+  [.step (.len 5 0) 1 1,.step (callOp rotate [0,1,2,5]) 2 7,
    .step (.bin .sub 7 (.reg 2) (.reg 1)) 3 3,.step (.bin .sub 6 (.reg 5) (.reg 7)) 4 4,
    .step (.compactOpen 4 0 (.reg 6)) 5 7,.step (.pack 3 [4]) 6 6,.ret true,.ret false]
 
 structure Begins (p : Checked) (q : CheckedProc) where
   rotate : Worker p (Rearrange.Rotate.Certificate p)
-  body : Body q (beginCode rotate.name) 4
+  body : Body q (beginCode rotate.target) 4
 
 def Begins.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Begins p q) := do
   let rotate ← Worker.find? p q 1 (Rearrange.Rotate.Certificate.read? p)
-  let body ← body? q (beginCode rotate.name) 4
+  let body ← body? q (beginCode rotate.target) 4
   return ⟨rotate,body.down⟩
 
 private def slots (x : Input) (xs : List Value) (n i width : Option Value := none) : Slots :=
@@ -64,14 +64,12 @@ private theorem resumed (x : Input) (ys : List Value) :
   apply Array.toList_inj.mp
   simp [restoreArgs,moveArgs,region,Rearrange.Rotate.Range.args,inspected,slots]
 
-private theorem site (h : Begins p q) : q.code[1]? = some (.step (.call h.rotate.name [] [0,1,2,5] []) 2 7) := h.body.site 1
-
 private theorem transfer (h : Begins p q) (x : Input)
     (callee : Returns p x.policy cost (frame h.rotate.proc ((region x).args x.xs)) x.mem yes ((region x).args ys) x.mem)
     (rest : Returns p x.policy fuel ⟨q,if yes then 2 else 7,inspected x ys⟩ x.mem yes out x.mem) :
     Returns p x.policy (cost+1+fuel+1) (frame q (begin_ x).args) x.mem yes out x.mem := by
   have call : Returns p x.policy (cost+1+fuel) ⟨q,1,inspected x x.xs⟩ x.mem yes out x.mem :=
-    h.rotate.call (site h) (passed x) callee (by change 4 ≤ 4; decide) (resumed x ys) rest
+    h.rotate.call (h.body.site 1) (passed x) callee (by change 4 ≤ 4; decide) (resumed x ys) rest
   exact call.before (inspect h x)
 
 private theorem place (h : Begins p q) (x : Input) (valid : x.valid) :

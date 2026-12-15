@@ -549,6 +549,9 @@ assumptions. Query a concrete caller to check its selected instances.
 For `./vive coverage core/std/deque.vive append` and `split_off`,
 the reader checks how the declaration passes its resident type to
 the allocation and transfer workers.
+The workers can take different type arguments. In
+`./vive coverage core/std/vector.vive push_slice`, the copy worker
+uses `T` and the push worker receives the resulting `buffer<T>`.
 
 In a generic caller, the checked call supplies its own type arguments.
 Try `./vive coverage core/tests/integration/tooling/vector.vive generic_last`.

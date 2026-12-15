@@ -7,16 +7,16 @@ The caller receives the complete sequence in its second formal. -/
 namespace Vive.Core.Reference.Library.VectorInto
 open Machine
 
-def recoverCode (name : String) : List Instr :=
-  [.step (.unpack 0 [2]) 1 1,.step (.call name [] [2,1] []) 2 2,.ret true]
+def recoverCode (finish : ProcInstance) : List Instr :=
+  [.step (.unpack 0 [2]) 1 1,.step (callOp finish [2,1]) 2 2,.ret true]
 
 structure Recovery (p : Checked) (q : CheckedProc) where
   finish : Worker p (fun v => PLift (Library.Compaction.Finish.Certificate v))
-  body : Body q (recoverCode finish.name) 1
+  body : Body q (recoverCode finish.target) 1
 
 def Recovery.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Recovery p q) := do
   let finish ← Worker.find? p q 1 Library.Compaction.Finish.certify?
-  let body ← body? q (recoverCode finish.name) 1
+  let body ← body? q (recoverCode finish.target) 1
   return ⟨finish,body.down⟩
 
 theorem Recovery.counted (h : Recovery p q) (r : Request) : (remaining r).runs p q (Core.Compaction.Finish.cost r.value + 3) := by

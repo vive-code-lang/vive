@@ -23,14 +23,14 @@ def spec : Adapter.Call :=
     if r.ok then r.after else r.mem⟩
 end Request
 
-private def code (trim : String) : List Instr :=
+private def code (trim : ProcInstance) : List Instr :=
   [.step (.len 3 0) 1 1,.step (.cmp .le (.reg 1) (.reg 3)) 2 6,
    .step (.capacity 4 0) 3 3,.step (.cmp .le (.reg 2) (.reg 4)) 4 6,
-   .step (.call trim [] [0,1] []) 5 6,.ret true,.ret false]
+   .step (callOp trim [0,1]) 5 6,.ret true,.ret false]
 
 structure Prepares (p : Checked) (q : CheckedProc) where
   trim : Worker p (fun q => PLift (Truncate.Certificate q))
-  body : Body q (code trim.name) 2
+  body : Body q (code trim.target) 2
 
 private def work (r : Request) (xs : Array Value) (cap : Option Value) : Slots :=
   ((r.args xs).push (word r.items.size.toUInt64)).push cap
@@ -39,13 +39,12 @@ private abbrev ready (r : Request) (xs : Array Value) := work r xs (word r.cap.t
 private theorem Prepares.trimmed (h : Prepares p q) (r : Request) :
     Returns p r.policy (3*(r.items.size-r.length.toNat)+6) ⟨q,4,ready r r.items⟩ r.mem
       true (r.args r.prefix_) r.after := by
-  have site : q.code[4]? = some (.step (.call h.trim.name [] [0,1] []) 5 6) := h.body.site 4
   have pass : ([0,1].map fun i => (ready r r.items)[i]!).toArray = Truncate.args r.cap r.items r.length := rfl
   have result := Truncate.Certificate.truncate (p:=p) (policy:=r.policy) (m:=r.mem)
     h.trim.cert.down r.cap r.items r.length
   have tail : Returns p r.policy 1 ⟨q,5,ready r r.prefix_⟩ r.after true (r.args r.prefix_) r.after :=
     ⟨_,ret (h.body.site 5),rfl⟩
-  exact h.trim.call site pass result (by change 2≤2;decide) rfl tail
+  exact h.trim.call (h.body.site 4) pass result (by change 2≤2;decide) rfl tail
 
 theorem Prepares.executes (h : Prepares p q) (r : Request) : r.spec.runs p q (10+3*r.units) := by
   let first := ((r.args r.items).push none).push none
@@ -78,6 +77,6 @@ theorem Prepares.executes (h : Prepares p q) (r : Request) : r.spec.runs p q (10
 
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Prepares p q) := do
   let w ← Worker.find? p q 4 Truncate.read?
-  let b ← body? q (code w.name) 2
+  let b ← body? q (code w.target) 2
   return ⟨w,b.down⟩
 end Vive.Core.Reference.Library.Collection.Dense.Batch.Prepare

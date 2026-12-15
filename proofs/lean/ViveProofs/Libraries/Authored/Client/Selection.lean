@@ -91,7 +91,7 @@ theorem Installed.dispatch (r : Installed s q) (h : q.proc.isMethod=true) :
 def Root.link? (q : Query lib) (s : Root lib.checked root) (callee : Reference.Library.Worker s.graph P) :
     Option {i : Installed s q // i.val.proc = callee.proc} := do
   let b ← s.lookup? q
-  if eq : b.val.symbol = callee.name then
+  if eq : b.val.symbol = callee.target.name then
     return ⟨b,by
       have found := callee.found
       rw [Reference.Machine.findProc,←eq,b.val.found] at found

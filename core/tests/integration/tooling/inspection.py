@@ -763,6 +763,8 @@ def package_entries():
 
 def library_declarations():
     for source, entry, method in (("vector", "iter", "vector.iter"), ("deque", "pop_front", "deque.pop_front"),
+                                  ("vector", "push_slice", "vector.push_slice"),
+                                  ("vector", "drain_close", "vector.drain_close"),
                                   ("deque", "append", "deque.append"), ("deque", "split_off", "deque.split_off"),
                                   ("slice", "slice_sub", "slice.sub"), ("map", "iter_len", "map_iter_len"),
                                   ("set", "filter_take", "set_filter_take"),

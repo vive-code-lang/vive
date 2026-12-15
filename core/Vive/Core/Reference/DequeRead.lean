@@ -221,16 +221,10 @@ private def Get (p : Checked) (proc : CheckedProc) : Prop :=
       .ok (.returned (q.item i).isSome (q.final i),mem)
 
 private def certifyGet? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (PLift (Get p proc)) := do
-  let name ← Library.target? proc 6
   let some (.step (.bin _ _ (.reg left) _) ..) := (proc.code[5]? : Option Instr) | none
-  let body ← Library.body? proc (getCode name (left == 1)) 4
-  match resolved : findProc p name with
-  | .error _ => none
-  | .ok wrap =>
-    let worker ← Library.body? wrap wrapCode 0
-    if ordinary : wrap.decl.nativeLeaf.isSome = false then
-      return ⟨fun _ _ q valid i => get_exec body.down resolved ordinary worker.down q valid i⟩
-    none
+  let wrap ← Library.Worker.find? p proc 6 (fun q => Library.body? q wrapCode 0)
+  let body ← Library.body? proc (getCode wrap.name (left == 1)) 4
+  return ⟨fun _ _ q valid i => get_exec body.down wrap.found wrap.ordinary wrap.cert.down q valid i⟩
 
 inductive Read where
   | get | front
@@ -267,15 +261,9 @@ def certify? [DecidableEq Instr] (p : Checked) (name : String) : Option (Certifi
   | .error _ => none
   | .ok proc =>
     if let some read := certifyGet? p proc then return ⟨proc,resolved,.get,read.down⟩
-    let some (.step (.call worker types ..) ..) := (proc.code[1]? : Option Instr) | none
-    let body ← Library.body? proc (frontCode worker types) 1
-    match target : findProc p worker with
-    | .error _ => none
-    | .ok callee =>
-      let read ← certifyGet? p callee
-      if ordinary : callee.decl.nativeLeaf.isSome = false then
-        return ⟨proc,resolved,.front,fun policy mem q valid _ =>
-          front_exec body.down target ordinary q (read.down policy mem q valid 0)⟩
-      none
+    let get ← Library.Worker.find? p proc 1 (certifyGet? p)
+    let body ← Library.body? proc (frontCode get.name get.target.types) 1
+    return ⟨proc,resolved,.front,fun policy mem q valid _ =>
+      front_exec body.down get.found get.ordinary q (get.cert.down policy mem q valid 0)⟩
 
 end Vive.Core.Reference.DequeRead
