@@ -322,12 +322,12 @@ private def compileLap (effects : EffectPlan) (table : SlotTable p) (region : Re
           lap.body.fields.all (fun (_,v) => ok v) then pure none
       else do
         guard (!streams.fitsPresence && streams.choices.isEmpty)
-        match writes.toList,reductions.toList with
-        | [],[r] =>
+        match writes,reductions with
+        | #[],#[r] =>
           guard (ok r.value)
           let some (.term site) := lap.frame[r.slot]! | none
           (some ∘ PrefixPlan.packed) <$> lap.body.storedPrefix? cursors r site
-        | [(slot,.term site)],[] => some <$> lap.body.modularPrefix? cursors slot site counter helperSelected
+        | #[(slot,.term site)],#[] => some <$> lap.body.modularPrefix? cursors slot site counter helperSelected
         | _,_ => none
     guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
     let body := lap.body
@@ -705,7 +705,7 @@ inductive FlagFold where
 
 private def Plan.flagFold? (plan : Plan p) : Option FlagFold := do
   guard plan.fittedReduction
-  let [r] := plan.reductions.toList | none
+  let #[r] := plan.reductions | none
   let .term k := r.value | none
   let .binary .shl flag (.input cursor) ← plan.body.terms[k]? | none
   guard (cursor == plan.counter && plan.wordCap flag ≤ 1)

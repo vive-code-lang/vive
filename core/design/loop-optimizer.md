@@ -2559,6 +2559,11 @@ together. A packed transpose has a separate cost for the interleaves
 and for the remaining strips. The rectangle pays for the extent checks
 once, even when it is too narrow to contain a complete tile.
 
+In Lean, [`Affine.Plan.transposeCopy?`](../Vive/Core/Optimize/Loops/Affine/Transpose.lean)
+returns the two accesses for a packable copy. Read its element width
+from `copy.input.width`. `Affine.Plan.copy_covered` proves that both
+accesses belong to one stage and have the required contiguous strides.
+
 Use checked element indices in a [padded transpose](../../benchmarks/cases/ports/ffmpeg/video/transpose/rgba.vive).
 The planner uses the row and column bounds to show that each product,
 sum and conversion to bytes fits in a word. It replays the arithmetic

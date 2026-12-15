@@ -9,24 +9,33 @@ structure Transpose where
   output : Access
   deriving Inhabited
 
+abbrev Transpose.contiguous (copy : Transpose) :=
+  copy.input.width = copy.output.width ∧
+  copy.input.address.row = copy.input.width ∧ copy.output.address.column = copy.input.width ∧
+  copy.input.address.rowDivisor = 1 ∧ copy.input.address.columnDivisor = 1 ∧
+  copy.output.address.rowDivisor = 1 ∧ copy.output.address.columnDivisor = 1
+
+abbrev Transpose.Covered (copy : Transpose) (r : Region) :=
+  copy.contiguous ∧ ∃ s ∈ r.stages.toList, copy.input ∈ s.accesses.toList ∧ copy.output ∈ s.accesses.toList
+
 /-- A direct copy-like permutation streams one axis on input and the other
     on output. Arithmetic pipelines and broadcast/quotient accesses keep the
     general footprint model. -/
-def Region.transpose? (r : Region) : Option Transpose := do
-  let [stage] := r.stages.toList | none
-  guard (stage.copiesElement && stage.dimensions.all (·.dependent.isNone))
-  let [a,b] := stage.accesses.toList | none
-  let (src,dst) := if a.write then (b,a) else (a,b)
-  guard (!src.write && dst.write && src.width == dst.width && src.width > 0)
-  let simple := fun (a : Access) => a.address.rowDivisor == 1 && a.address.columnDivisor == 1
-  guard (simple src && simple dst)
-  let unit := src.width
-  guard (src.address.row == unit && dst.address.column == unit &&
-    src.address.column > unit && dst.address.row > unit)
-  return ⟨src,dst⟩
-
-def Region.transposeElement? (r : Region) : Option Nat :=
-  r.transpose?.map (·.input.width)
+private def Region.transpose? (r : Region) : Option {c : Transpose // c.Covered r} :=
+  match stages : r.stages with
+  | #[s] =>
+    match pair : s.accesses with
+    | #[a,b] => do
+      guard (s.copiesElement && s.dimensions.all (·.dependent.isNone))
+      let copy : Transpose := if a.write then ⟨b,a⟩ else ⟨a,b⟩
+      let unit := copy.input.width
+      guard (!copy.input.write && copy.output.write && unit > 0 &&
+        copy.input.address.column > unit && copy.output.address.row > unit)
+      if h : copy.contiguous then
+        return ⟨copy,h,s,by simp [stages],by cases e : a.write <;> simp [copy,e,pair]⟩
+      none
+    | _ => none
+  | _ => none
 
 /-- A packed memory copy may omit scalar point operations only when all
     their results die at the continuation. Writing a place or executing a
@@ -46,34 +55,15 @@ private def Plan.packable (p : Plan proc) (copy : Transpose) : Option Unit := do
     | _ => return ← none
   guard (Optimizer.hiddenAt proc p.exit scratch)
 
-def Plan.transposeCopy? (p : Plan proc) : Option Transpose :=
-  if p.kind == .tile then p.toRegion.transpose?.filter (fun copy => (p.packable copy).isSome) else none
+def Plan.transposeCopy? (p : Plan proc) : Option Transpose := do
+  guard (p.kind == .tile)
+  let copy ← p.toRegion.transpose?
+  p.packable copy.val
+  return copy.val
 
-
-def Transpose.contiguous (copy : Transpose) :=
-  copy.input.width = copy.output.width ∧
-  copy.input.address.row = copy.input.width ∧ copy.output.address.column = copy.input.width ∧
-  copy.input.address.rowDivisor = 1 ∧ copy.input.address.columnDivisor = 1 ∧
-  copy.output.address.rowDivisor = 1 ∧ copy.output.address.columnDivisor = 1
-
-theorem Plan.copy_covered (p : Plan proc) (chosen : p.transposeCopy? = some copy) :
-    copy.contiguous ∧ ∃ s ∈ p.stages.toList, copy.input ∈ s.accesses.toList ∧ copy.output ∈ s.accesses.toList := by
-  unfold transposeCopy? at chosen
-  split at chosen <;> try contradiction
-  have picked : p.toRegion.transpose? = some copy := by
-    cases h : p.toRegion.transpose? <;> simp [h,Option.filter] at chosen
-    exact congrArg some chosen.2
-  unfold Region.transpose? at picked
-  split at picked <;> try contradiction
-  rename_i stage stages
-  obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp picked
-  split at rest <;> try contradiction
-  rename_i a b pair
-  cases h : a.write <;> simp [h,Option.bind_eq_some,guard] at rest
-  all_goals
-    obtain ⟨_,_,_,got⟩ := rest
-    cases got
-    simp only [stages,List.mem_singleton,exists_eq_left,pair,List.mem_cons,List.not_mem_nil,or_false]
-    simp_all [Transpose.contiguous]
+theorem Plan.copy_covered (p : Plan proc) (chosen : p.transposeCopy? = some copy) : copy.Covered p.toRegion := by
+  simp only [transposeCopy?, Option.bind_eq_bind, Option.bind_eq_some, Option.pure_def, Option.some.injEq] at chosen
+  obtain ⟨_,_,hit,_,_,_,rfl⟩ := chosen
+  exact hit.property
 
 end Vive.Core.Loops.Affine

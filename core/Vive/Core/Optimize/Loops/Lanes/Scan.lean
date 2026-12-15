@@ -65,17 +65,22 @@ private def Body.bitwiseMask? (body : Body) (cursors : Array Nat)
   guard (invariant terms mask && body.tests.all fun t => t.left == stored && t.acceptsUpper layout.maxValue.toNat)
   return mask
 
+@[inline] private def Body.prefixField? (body : Body) : Option (Span × Span × Value) := do
+  guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient)
+  let #[src] := body.reads | none
+  let (dst,v) ← body.singleStore?
+  guard (dst.contiguous && src.layout == dst.layout)
+  return (src,dst,v)
+
 def Body.storedPrefix? (body : Body) (cursors : Array Nat)
     (r : Reduction) (site : Nat) : Option StoredPrefix := do
-  let [src] := body.reads.toList | none
-  let [(dst,stored)] := body.fields.toList | none
-  guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient && dst.contiguous)
+  let (src,dst,stored) ← body.prefixField?
   if r.op.isBitwise then
-    guard (src.layout == dst.layout && src.contiguous && (src.layout matches .u8 | .u16le | .u32le))
+    guard (src.contiguous && (src.layout matches .u8 | .u16le | .u32le))
     let mask ← body.bitwiseMask? cursors r site stored dst.layout
     return ⟨site,r.slot,r.op,src,dst,.bitwise mask⟩
   guard (r.op == .greatest || r.op == .least)
-  guard (src.layout == .u32le && (src.contiguous || src.descending) && dst.layout == .u32le)
+  guard (src.layout == .u32le && (src.contiguous || src.descending))
   -- Wrapping arithmetic agrees in the low 32 bits. Comparisons,
   -- right shifts and the carried/stored values need the full word.
   let maxInput := fun (_ : Nat) => UInt32.size - 1
@@ -87,7 +92,8 @@ def Body.storedPrefix? (body : Body) (cursors : Array Nat)
     | .term j => terms[j]! && (before || decide (site ≤ j))
     | .input slot => !cursors.contains slot && slot != r.slot
   let mut terms := #[]
-  for (t,i) in body.terms.toList.zipIdx do
+  for t in body.terms do
+    let i := terms.size
     if t.changesFPStatus then return ← none
     if i == site then
       guard (valid terms true r.value && small r.value)
@@ -182,11 +188,9 @@ private def Body.usesVariableShift (body : Body) (carry : Value) : Bool := Id.ru
 
 def Body.modularPrefix? (body : Body) (cursors : Array Nat)
     (slot site ordinal : Nat) (helperSelected : Bool) : Option PrefixPlan := do
-  let [src] := body.reads.toList | none
-  let [(dst,stored)] := body.fields.toList | none
-  guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient && !body.terms.any Term.changesFPStatus)
-  guard (dst.contiguous && src.contiguous && src.layout == dst.layout &&
-    (src.layout matches .u8 | .u16le | .u32le | .u64le))
+  let (src,dst,stored) ← body.prefixField?
+  guard (src.contiguous && (src.layout matches .u8 | .u16le | .u32le | .u64le))
+  guard (!body.terms.any Term.changesFPStatus)
   -- A source that starts at ordinal zero can use the first input as
   -- its initial key. Later laps use the ordinary recurrence.
   let (carry,initial) := match body.terms[site]! with

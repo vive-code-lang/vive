@@ -48,7 +48,7 @@ def Spine.body (s : Spine p) := s.pcs ++ [s.latch]
 def Spine.read? (p : CheckedProc) (r : Region) : Option (Spine p) := do
   match header : p.code[r.header]? with
   | some (.step (.cmp .lt (.reg index) limit) first finish) =>
-    let [latch] := r.latches.toList | none
+    let #[latch] := r.latches | none
     match back : p.code[latch]? with
     | some (.jump dest) =>
       if closes : dest = r.header then
