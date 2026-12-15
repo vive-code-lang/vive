@@ -7,8 +7,7 @@ namespace ViveProofs.Packages.Codec
 open Vive.Core
 open scoped Vive.Compiler.Package.WordCodec
 
-open Vive.Compiler.Package (Member coalesce mergeMethods unionBy headerContract unionHeaders)
-open Declarations.Directory
+open Vive.Compiler.Package (Member coalesce mergeMethods unionWith unionBy headerContract unionHeaders)
 
 theorem map_then (a : Result α) (k : α → Result β) (f : β → γ) :
     (a >>= k).map f = (a >>= fun x => (k x).map f) := by cases a <;> rfl
@@ -27,57 +26,10 @@ theorem merge (a b : Member) : (member a).merge (member b) = (a.merge b).map mem
   cases l : a.body <;> cases r : b.body <;>
     simp only [Option.map,member,l,r,procedure_stable,body_stable,name,map_then,Option.orElse] <;> repeat' first | rfl | split
 
-private abbrev State := MProd (Std.HashMap String Member) (Array String)
-private def Match (s t : State) := Related member s.fst t.fst ∧ t.snd = s.snd
-private def next (m : Member) (s : State) : Result (ForInStep State) := do
-  let n := m.signature.name
-  unless m.workerName == n do
-    throw s!"package member '{n}' contains a checked body named '{m.workerName}'"
-  if let some old := s.fst[n]? then
-    return .yield ⟨s.fst.insert n (← old.merge m),s.snd⟩
-  return .yield ⟨s.fst.insert n m,s.snd.push n⟩
-
-private theorem step (a : Member) (s t : State) (h : Match s t) : Moves Match (next a s) (next (member a) t) := by
-  unfold next
-  simp only [signature_name,worker_name]
-  split
-  · simp only [pure_bind]
-    rw [h.1 a.signature.name]
-    cases s.fst[a.signature.name]? with
-    | none =>
-      right
-      exact ⟨_,_,rfl,rfl,h.1.insert _ _,congrArg (fun xs : Array String => xs.push a.signature.name) h.2⟩
-    | some b =>
-      rw [show Option.map member (some b) = some (member b) from rfl]
-      simp only [merge]
-      cases b.merge a with
-      | error e => exact .inl ⟨_,rfl,rfl⟩
-      | ok c => exact .inr ⟨_,_,rfl,rfl,h.1.insert _ _,h.2⟩
-  · exact .inl ⟨_,rfl,rfl⟩
-
-private def collect (s : State) : Result (List Member) := .ok (s.snd.toList.map (s.fst[·]!))
-private def batch (xs : List Member) := forIn xs (⟨{},#[]⟩ : State) next >>= collect
-
-private theorem collect_eq (s t : State) (h : Match s t) : collect t = (collect s).map (List.map member) := by
-  have at_ (n : String) : t.fst[n]! = member s.fst[n]! := by
-    rw [Std.HashMap.getElem!_eq_get!_getElem?,Std.HashMap.getElem!_eq_get!_getElem?,h.1]
-    cases s.fst[n]? <;> rfl
-  simp [collect,Except.map,List.map_map,Function.comp_def,h.2,at_]
-
-private theorem batch_eq (xs : List Member) : batch (xs.map member) = (batch xs).map (List.map member) :=
-  scan next step collect (List.map member) collect_eq xs ⟨.empty,rfl⟩
-
-private theorem coalesce_eq (us : List Image) : coalesce us = (do
-    let ms ← batch (us.flatMap (·.members))
-    return {
-      headers := ← unionHeaders (us.flatMap (·.headers))
-      records := ← unionBy (us.flatMap (·.records)) (·.name) id
-      slices := ← unionBy (us.flatMap (·.slices)) (·.source.name) slice
-      residents := ← unionBy (us.flatMap (·.residents)) Prod.fst id
-      methods := ← mergeMethods us
-      members := ms }) := by
-  simp only [coalesce,batch,bind_assoc]
-  rfl
+private theorem members (xs : List Member) :
+    unionWith (xs.map member) Member.key Member.merge =
+      (unionWith xs Member.key Member.merge).map (List.map member) :=
+  Declarations.transport (by intro x; simp only [Member.key,signature_name,worker_name]) merge xs
 
 theorem table (us : List Image) : mergeMethods (us.map image) = mergeMethods us := by
   unfold mergeMethods; simp only [List.forIn_map]; rfl
@@ -99,12 +51,12 @@ theorem coalesce_image (us : List Image) : coalesce (us.map image) = (coalesce u
       (value := header ∘ headerContract) (fun _ => rfl) contract_stable xs
   have ss (xs : List SliceInterface) := Declarations.transport_rows (f := slice) (key := fun s => s.source.name)
       (value := slice) (fun _ => rfl) slice_stable xs
-  simp only [coalesce_eq,table,List.flatMap_map,image,←List.map_flatMap,batch_eq,hs,ss,map_then,then_map]
+  simp only [coalesce,table,List.flatMap_map,image,←List.map_flatMap,members,hs,ss,map_then,then_map]
   rfl
 
 private theorem joinedHeaders (h : coalesce us = .ok d) :
     unionHeaders (us.flatMap (·.headers)) = .ok d.headers := by
-  rw [coalesce_eq] at h
+  rw [coalesce] at h
   obtain ⟨_,_,h⟩ := Result.bind_ok h
   obtain ⟨_,read,h⟩ := Result.bind_ok h
   obtain ⟨_,_,h⟩ := Result.bind_ok h

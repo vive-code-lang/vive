@@ -39,25 +39,20 @@ def headerContract (h : Source.Module) : Source.Module :=
 def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=
   unionBy headers (fun h => h.file.getD "") (Normalized.header ∘ headerContract)
 
+def Member.key (m : Member) : Result String :=
+  let n := m.signature.name
+  if m.workerName == n then .ok n
+  else .error s!"package member '{n}' contains a checked body named '{m.workerName}'"
+
 def coalesce (units : List Unit) : Result Unit := do
-  let mut members : Std.HashMap String Member := {}
-  let mut order := #[]
-  for m in units.flatMap (·.members) do
-    let n := m.signature.name
-    unless m.workerName == n do
-      throw s!"package member '{n}' contains a checked body named '{m.workerName}'"
-    if let some old := members[n]? then
-      members := members.insert n (← old.merge m)
-    else
-      order := order.push n
-      members := members.insert n m
+  let members ← unionWith (units.flatMap (·.members)) Member.key Member.merge
   return {
     headers := ← unionHeaders (units.flatMap (·.headers))
     records := ← unionBy (units.flatMap (·.records)) (·.name) id
     slices := ← unionBy (units.flatMap (·.slices)) (·.source.name) Normalized.slice
     residents := ← unionBy (units.flatMap (·.residents)) Prod.fst id
     methods := ← mergeMethods units
-    members := order.toList.map (members[·]!) }
+    members }
 
 def imported (units : List Unit) : Result Admission.Imports := do
   let entries := units.flatMap (·.members)

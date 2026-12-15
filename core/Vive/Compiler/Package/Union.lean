@@ -5,18 +5,23 @@ import Vive.Core.Result
 namespace Vive.Compiler.Package
 open Core
 
-/-- Keep the first declaration for each name. Repeated dependency
-    paths must supply the same projected value for that name. -/
-def unionBy [BEq β] (items : List α) (name : α → String) (value : α → β) : Result (List α) := do
-  let mut seen : Std.HashMap String α := {}
+/-- A repeated declaration updates its original position.
+    Check each key before looking up its predecessor. -/
+@[inline] def unionWith (items : List α) (key : α → Result String)
+    (merge : α → α → Result α) : Result (List α) := do
+  let mut index : Std.HashMap String Nat := {}
   let mut out := #[]
-  for item in items do
-    let n := name item
-    if let some prev := seen[n]? then
-      unless value prev == value item do throw s!"conflicting package declaration '{n}'"
+  for x in items do
+    let n ← key x
+    if let some i := index[n]? then out ← out.modifyM i (merge · x)
     else
-      seen := seen.insert n item
-      out := out.push item
+      index := index.insert n out.size
+      out := out.push x
   return out.toList
+
+/-- Repeated paths must supply the same projected value. -/
+def unionBy [BEq β] (items : List α) (name : α → String) (value : α → β) :=
+  unionWith items (.ok ∘ name) fun old x =>
+    if value old == value x then .ok old else .error s!"conflicting package declaration '{name x}'"
 
 end Vive.Compiler.Package

@@ -60,58 +60,93 @@ private theorem merged_key (h : Member.merge a b = .ok c) (left : Keyed a n) (ri
     rw [left.1,← right.1]
     exact right.2.trans right.1.symm
 
-private abbrev Index := Std.HashMap String Member
-private structure Directory (table : Index) (order : List String) : Prop where
-  unique : order.Nodup
-  found : ∀ key, table[key]?.isSome ↔ key ∈ order
-  keyed : ∀ key m, table[key]? = some m → Keyed m key
+private abbrev State := MProd (Std.HashMap String Nat) (Array Member)
+private def keys (rows : Array Member) := rows.toList.map (·.signature.name)
 
-private theorem Directory.insert (inv : Directory table order) (item : Keyed m key) :
-    Directory (table.insert key m) (if key ∈ order then order else order ++ [key]) := by
+private structure Seen (prior : List Member) (s : State) : Prop where
+  unique : (keys s.snd).Nodup
+  order : keys s.snd = (prior.map (·.signature.name)).eraseDups
+  lookup : ∀ n, match s.fst[n]? with
+    | none => n ∉ keys s.snd ∧ retainedMember? prior n = none
+    | some i => ∃ h : i < s.snd.size, Keyed s.snd[i] n ∧ retainedMember? prior n = some s.snd[i]
+
+private theorem Seen.snoc (old : Seen prior s) (m : Member) :
+    ((prior ++ [m]).map (·.signature.name)).eraseDups =
+      if m.signature.name ∈ keys s.snd then keys s.snd else keys s.snd ++ [m.signature.name] := by
+  simp [eraseDups_snoc,old.order]
+
+private theorem Seen.push (old : Seen prior s) (aligned : Keyed m m.signature.name)
+    (miss : s.fst[m.signature.name]? = none) :
+    Seen (prior ++ [m]) ⟨s.fst.insert m.signature.name s.snd.size,s.snd.push m⟩ := by
+  have fresh := old.lookup m.signature.name
+  rw [miss] at fresh
+  have names : keys (s.snd.push m) = keys s.snd ++ [m.signature.name] := by simp [keys]
   constructor
-  · split
-    · exact inv.unique
-    · rename_i unused
-      refine List.pairwise_append.mpr ⟨inv.unique, by simp, ?_⟩
-      intro x mem y same eq
-      rw [List.mem_singleton.mp same] at eq
-      exact unused (eq ▸ mem)
+  · simp only [names]
+    refine List.pairwise_append.mpr ⟨old.unique,by simp,?_⟩
+    intro a mem b only same
+    rw [List.mem_singleton.mp only] at same
+    exact fresh.1 (same ▸ mem)
+  · rw [old.snoc,names,if_neg fresh.1]
   · intro n
-    rw [Std.HashMap.getElem?_insert]
-    by_cases same : key = n
-    · subst n
-      by_cases used : key ∈ order <;> simp [used]
-    · by_cases used : key ∈ order <;> simp [same,Ne.symm same,used,inv.found]
-  · intro n member h
-    rw [Std.HashMap.getElem?_insert] at h
-    split at h
-    · rename_i eq
-      cases eq_of_beq eq
-      cases h
-      exact item
-    · exact inv.keyed _ _ h
+    simp only [Std.HashMap.getElem?_insert,retained_snoc,names]
+    by_cases same : m.signature.name = n
+    · subst n; simpa [fresh.2,record] using aligned
+    · have earlier := old.lookup n
+      cases hit : s.fst[n]? <;> rw [hit] at earlier
+      · simpa [same,Ne.symm same] using earlier
+      · obtain ⟨lt,keyed,retained⟩ := earlier
+        simp [same,Array.getElem_push,lt,keyed,retained]; omega
 
-private structure Seen (prior : List Member) (state : MProd Index (Array String)) : Prop where
-  dir : Directory state.fst state.snd.toList
-  order : state.snd.toList = (prior.map (·.signature.name)).eraseDups
-  contents : ∀ n, state.fst[n]? = retainedMember? prior n
-
-private theorem Seen.add (old : Seen prior state) (ok : Keyed v m.signature.name)
-    (step : v = record (state.fst[m.signature.name]?) m) :
-    Seen (prior ++ [m]) ⟨state.fst.insert m.signature.name v,
-      if m.signature.name ∈ state.snd.toList then state.snd else state.snd.push m.signature.name⟩ := by
+private theorem Seen.update (old : Seen prior s) (aligned : Keyed m m.signature.name)
+    (hit : s.fst[m.signature.name]? = some i) (lt : i < s.snd.size)
+    (add : Member.merge s.snd[i] m = .ok v) :
+    Seen (prior ++ [m]) ⟨s.fst,s.snd.set i v⟩ := by
+  have prev := old.lookup m.signature.name
+  rw [hit] at prev
+  obtain ⟨_,left,retained⟩ := prev
+  have keyed := merged_key add left aligned
+  have present : m.signature.name ∈ keys s.snd :=
+    List.mem_map.mpr ⟨s.snd[i],by simp,left.1⟩
+  have names : keys (s.snd.set i v) = keys s.snd := by
+    unfold keys
+    rw [←Array.toList_map,←Array.toList_map,Array.map_set,keyed.1,←left.1]
+    apply congrArg Array.toList
+    let f := fun (x : Member) => x.signature.name
+    have b : i < (s.snd.map f).size := by simpa
+    have same := Array.set_getElem_self b
+    rw [Array.getElem_map] at same
+    exact same
   constructor
-  · have inserted := old.dir.insert ok
-    by_cases used : m.signature.name ∈ state.snd.toList <;> simpa [used,Array.push_toList] using inserted
-  · simp only [List.map_append,List.map_cons,List.map_nil,eraseDups_snoc,←old.order]
-    by_cases used : m.signature.name ∈ state.snd.toList <;> simp [used,Array.push_toList]
+  · simpa [names] using old.unique
+  · rw [old.snoc,names,if_pos present]
   · intro n
-    rw [Std.HashMap.getElem?_insert,retained_snoc,←old.contents]
-    by_cases e : m.signature.name = n <;> simp [e,step]
+    simp only [retained_snoc,names]
+    by_cases same : m.signature.name = n
+    · subst n; simpa [hit,retained,record,lt,←merged add] using keyed
+    · have earlier := old.lookup n
+      cases entry : s.fst[n]? <;> rw [entry] at earlier
+      · simpa [same] using earlier
+      · rename_i j
+        obtain ⟨bound,other,row⟩ := earlier
+        have ne : i ≠ j := fun eq => same (by subst j; exact left.1.symm.trans other.1)
+        simpa [same,Array.getElem_set,ne,bound,row] using other
 
-private theorem Directory.worker (dir : Directory table order) (mem : k ∈ order) : Keyed table[k]! k := by
-  have present : k ∈ table := by simpa using (dir.found k).mpr mem
-  exact dir.keyed k _ (Std.HashMap.getElem?_eq_some_getElem! present)
+private theorem Seen.kept (old : Seen prior s) (here : m ∈ s.snd.toList) :
+    m.workerName = m.signature.name ∧ retainedMember? prior m.signature.name = some m := by
+  have found := old.lookup m.signature.name
+  cases hit : s.fst[m.signature.name]? <;> rw [hit] at found
+  · exact (found.1 (List.mem_map.mpr ⟨m,here,rfl⟩)).elim
+  · rename_i i
+    obtain ⟨lt,keyed,retained⟩ := found
+    obtain ⟨j,bound,row⟩ := List.getElem_of_mem here
+    have same : i = j := by
+      apply List.getElem?_inj (by simpa [keys] using lt) old.unique
+      simp only [keys,List.getElem?_map,getElem?_pos s.snd.toList j bound,row,Option.map_some]
+      simp [lt,keyed.1]
+    subst j
+    change s.snd[i] = m at row
+    exact ⟨row ▸ keyed.2,row ▸ retained⟩
 
 /-- The header keys are the first occurrences in source order. Retention
     and merging preserve the worker identity promised by the header. -/
@@ -120,65 +155,53 @@ structure Names (units : List Unit) (combined : Unit) : Prop where
   distinct : (procedureNames units).Nodup
   aligned : ∀ m ∈ combined.members, m.workerName = m.signature.name
 
-private theorem selected {keys : List String} {f : String → Member} {g : String → Option Member}
-    (pick : ∀ k ∈ keys, g k = some (f k)) : keys.map f = keys.filterMap g := by
-  induction keys with
+private theorem selected {items : List Member} {g : String → Option Member}
+    (pick : ∀ m ∈ items, g m.signature.name = some m) :
+    items = (items.map (·.signature.name)).filterMap g := by
+  induction items with
   | nil => rfl
-  | cons k ks ih =>
+  | cons m ms ih =>
     rw [List.forall_mem_cons] at pick
-    simp [pick.1,ih pick.2]
+    simp only [List.map_cons,List.filterMap_cons,pick.1]
+    rw [← ih pick.2]
 
 theorem coalesce_exact (done : coalesce units = .ok combined) :
     Names units combined ∧ combined.members = (procedureNames units).filterMap (retainedMember? (units.flatMap (·.members))) := by
   unfold coalesce at done
-  obtain ⟨state,loop,finish⟩ := Result.bind_ok done
+  obtain ⟨rows,ran,finish⟩ := Result.bind_ok done
+  unfold unionWith at ran
+  obtain ⟨state,loop,collected⟩ := Result.bind_ok ran
   have good : Seen ([] ++ units.flatMap (·.members)) state := by
     refine ProcedureScope.scan_prefix Seen ?_ ?_ loop
     · intro prior m st out inv step
-      dsimp at step
+      simp only [Member.key] at step
       split at step
       · rename_i aligned
         have right : Keyed m m.signature.name := ⟨rfl,eq_of_beq aligned⟩
-        simp only [pure_bind] at step
-        split at step
-        · rename_i prev hit
-          have mem : m.signature.name ∈ st.snd.toList := (inv.dir.found _).mp (by rw [hit]; rfl)
-          obtain ⟨result,added,step⟩ := Result.bind_ok step
-          have correct := merged_key added (inv.dir.keyed _ _ hit) right
-          have next : result = record (st.fst[m.signature.name]?) m := by rw [hit]; exact merged added
+        cases hit : st.fst[m.signature.name]? with
+        | none =>
+          simp only [bind,Except.bind,hit,pure,Except.pure] at step
           cases step
-          exact ⟨_,rfl,by simpa [mem] using inv.add correct next⟩
-        · rename_i miss
-          have absent : st.fst[m.signature.name]? = none := by
-            cases found : st.fst[m.signature.name]? with
-            | none => rfl
-            | some prev => exact (miss prev found).elim
-          have fresh : m.signature.name ∉ st.snd.toList := by rw [←inv.dir.found,absent]; simp
-          have next : m = record (st.fst[m.signature.name]?) m := by rw [absent]; rfl
-          cases step
-          exact ⟨_,rfl,by simpa [fresh] using inv.add right next⟩
+          exact ⟨_,rfl,inv.push right hit⟩
+        | some i =>
+          have old := inv.lookup m.signature.name
+          rw [hit] at old
+          obtain ⟨lt,_⟩ := old
+          simp only [bind,Except.bind,hit,pure,Except.pure,Array.modifyM,lt,↓reduceDIte] at step
+          cases add : Member.merge st.snd[i] m <;> rw [add] at step
+          · contradiction
+          · cases step
+            exact ⟨_,rfl,inv.update right hit lt add⟩
       · contradiction
-    · exact ⟨⟨by simp,by simp,by simp⟩,rfl,by simp [retainedMember?,Member.retain?]⟩
-  obtain ⟨index,order⟩ := state
-  obtain ⟨valid,ordered,sources⟩ := good
-  change order.toList = procedureNames units at ordered
+    · exact ⟨by simp [keys],rfl,by simp [keys,retainedMember?,Member.retain?]⟩
+  obtain ⟨index,out⟩ := state
+  cases Except.ok.inj collected
   repeat' obtain ⟨_,_,finish⟩ := Result.bind_ok finish
   cases Except.ok.inj finish
-  constructor
-  · constructor
-    · rw [List.map_map,← ordered]
-      simpa using (List.map_congr_left (g := id) (fun k mem => (valid.worker mem).1))
-    · exact ordered ▸ valid.unique
-    · intro m mem
-      obtain ⟨key,hit,rfl⟩ := List.mem_map.mp mem
-      obtain ⟨signature,worker⟩ := valid.worker hit
-      exact worker.trans signature.symm
-  · rw [←ordered]
-    change order.toList.map (index[·]!) = _
-    apply selected
-    intro n m
-    have ok : n ∈ index := by simpa using (valid.found n).mpr m
-    exact (sources n).symm.trans (Std.HashMap.getElem?_eq_some_getElem! ok)
+  have order : keys out = procedureNames units := good.order
+  refine ⟨⟨order,order ▸ good.unique,fun _ m => (good.kept m).1⟩,?_⟩
+  rw [← order]
+  exact selected (fun _ m => (good.kept m).2)
 
 theorem coalesce_names (done : coalesce units = .ok combined) : Names units combined := (coalesce_exact done).1
 

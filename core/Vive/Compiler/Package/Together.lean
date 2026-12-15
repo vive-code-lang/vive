@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Memo
 import Vive.Compiler.Package.PlanFile
+import Vive.Compiler.Package.Union
 
 /-! Final object placement for explicitly grouped source workers. -/
 namespace Vive.Compiler.Package
@@ -9,17 +10,9 @@ open Core Lean
 /-- Retain declaration order and exact members. An imported definition
     and a worker ABI for the same name cannot share a local frame. -/
 private def uniqueMembers (name : α → String) (same : α → α → Bool)
-    (members : List α) : Result (List α) := do
-  let mut known : Std.HashMap String α := {}
-  let mut out := #[]
-  for x in members do
-    let n := name x
-    if let some previous := known[n]? then
-      unless same previous x do throw s!"native.together has incompatible definitions of {n}"
-    else
-      known := known.insert n x
-      out := out.push x
-  return out.toList
+    (members : List α) :=
+  unionWith members (.ok ∘ name) fun old x =>
+    if same old x then .ok old else .error s!"native.together has incompatible definitions of {name x}"
 
 deriving instance BEq for ResidentCall, Native.RowImage, Native.TableShape
 
