@@ -361,19 +361,16 @@ private def captureModes (op : String) (args : List String) : Read Unit := do
   let callees := Source.Targets.indices (op :: args)
   for (arg, i) in args.zipIdx do
     unless callees.contains (i+1) || Source.operandRole (op :: args) (i+1) != .place do mention arg
-  match op, args with
-  | "move", x :: _ | "drop", x :: _ | "clear", x :: _ => request x .take
-  | "pack", _ :: fields | "inject", _ :: _ :: fields =>
-    for x in fields do request x .take
-  | _, target :: actuals =>
-    unless Source.Call.direct op do return
-    let ctx ← read
-    if let some sig := ctx.calls.find? (Source.Targets.name target) then
-      let row := (Source.Call.parse actuals).operands.getD []
-      ctx.requestCall sig 0 row
-    if let some worker := ctx.localCalls[target]? then
-      for (n, mode) in worker.actuals do request n mode
-  | _, _ => pure ()
+  let target :: actuals := args | return
+  unless Source.Call.direct op do
+    for (n,mode) in Surface.Frame.CallMode.updates op target actuals do request n mode
+    return
+  let ctx ← read
+  if let some sig := ctx.calls.find? (Source.Targets.name target) then
+    let row := (Source.Call.parse actuals).operands.getD []
+    ctx.requestCall sig 0 row
+  if let some worker := ctx.localCalls[target]? then
+    for (n, mode) in worker.actuals do request n mode
 
 private def liftedOperands (ctx : Context) (op : String) (args : List String) : List String := Id.run do
   unless !ctx.localCalls.isEmpty && Source.Call.direct op do return args

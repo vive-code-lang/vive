@@ -525,6 +525,45 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (17, 238, 239)] == [34, 255, 99]
         self.check_framed("sourceEvaluation")
 
+    def test_worker_captures_primitive_destinations(self):
+        fn = self.export("""pub fn caller(n:word):word
+  using data := owner.from(4)?
+  row:word[2] := [3 5]
+  x := 2
+  update := fn(v:word):word
+    set(x,v)
+    array.exchange(row,0,x)?
+    data[0] = v
+    return x
+  old := update(n)?
+  return old + row[0] + data[0]
+""", [WORD], outputs=1)
+        self.assertEqual(observe(fn, 7), (17,))
+        self.check_framed("sourceEvaluation")
+
+    def test_spliced_worker_writes_captured_storage(self):
+        fn = self.export("""fragment Insert(place mark, mode:word)
+  app := fn(data:word):word
+    ..body
+    if data == 3 then fail
+    return data
+  seen := app(mode)? or return mark
+  mark +%= seen
+pub fn caller(n:word):word
+  using data := buffer.init<u8>(1)?
+  using rows:slots<word> := ..0
+  slots.reserve(rows,1)?
+  out := 40
+  expand Insert(out,n)
+    buffer.put(data,u8(n)?)?
+    value := word(data[0]) + 1
+    slots.put(rows,0,value)?
+    out += rows[0]
+  return out
+""", [WORD], outputs=1)
+        self.assertEqual([observe(fn, n)[0] for n in (1, 3, 256)], [43, 44, 40])
+        self.check_framed("sourceEvaluation")
+
     def test_spliced_worker_keeps_the_callers_operands(self):
         (self.work / "provider.vive").write_text("""fn as_word(i:word):word => i
 pub fragment Select(place dst, syntax addend)

@@ -1273,7 +1273,7 @@ pub fn count(start delta:word):word
   return add(first)?
 ```
 
-`count(2,3)` returns 10. `fn => &n` lends `n`. `edit row.x` edits captured `row`. Moving vacates the source. Keep borrowed storage live. Generated namespaces preserve function names.
+`count(2,3)` returns 10. `fn => &n` lends `n`. `edit row.x` edits captured `row`. `buffer.put(buf,x)?` edits captured `buf`. Moving vacates the source. Keep borrowed storage live. Generated namespaces preserve function names.
 
 ## 11. Generate repeated code from one source
 

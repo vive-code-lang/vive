@@ -8864,6 +8864,14 @@ An exported descriptor such as `pub dynamic Port = Read<word>` carries its inter
 
 A local `f := fn(x:word):word => x +% count` captures `count` at the function's declaration. The body can also be indented. Without a body, `x := fn`, `x:word := fn` and `x := fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. Passing `edit counts.hits` in a local function requires edit access to the captured record `counts`. A consuming use transfers the capture at declaration and consumes it on invocation. These uses include matching an owned variant and unpacking an owned record. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
 
+A local function needs edit access to a captured place that a storage
+primitive writes. For example, `set(x,n)` edits `x` and
+`array.exchange(row,0,item)?` edits both `row` and `item`.
+`buffer.put(data, item)?` and `slots.put(data, index, item)?` require
+edit access to a captured `data`. The destination and any named offer
+retain their lexical bindings. Reading the length or testing occupancy
+requires only read access to the collection.
+
 Given `read := fn => &n`, `read()?` lends the original place `n`. With
 `read := move fn => &n`, the loan comes from the transferred value.
 For `relay := fn => read()?`, inference follows the places bound by

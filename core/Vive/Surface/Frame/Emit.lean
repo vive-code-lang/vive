@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Call
+import Vive.Source.StorageOps
 import Vive.Source.Procedure
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Conditions
@@ -83,6 +84,29 @@ def State.refusal? (s : State) : Option String :=
   modify fun s => {s with recoveryLabel := saved}
   return result
 
+/-- A storage primitive normally writes its first place. Tests only
+    read, and transfers and exchanges can affect other operands.
+    Resolve the places before applying these capture modes. -/
+def CallMode.updates (op dst : String) (args : List String) : List (String × CallMode) :=
+  if !Source.StorageOp.isVerb op then [] else
+  match op, args with
+  | "eq", _ | "lt", _ | "le", _ | "bool-eq", _ | "str-eq", _ | "value.eq", _ | "slots.has", _ => []
+  | "case", _ | "unpack", _ => [] -- these readers handle the selected payload
+  | "pack", fields | "inject", _ :: fields => fields.map (·,.take)
+  | "slots.fill", ticket :: item :: _ => [(ticket,.take),(item,.take)]
+  | "slots.cancel", ticket :: _ => [(ticket,.take)]
+  | "drop", _ | "clear", _ | "release", _ | "slots.release_empty", _ | "buffer.release_empty", _ => [(dst,.take)]
+  | "move", x :: _ | "cell.take", x :: _ => [(dst,.take),(x,.edit)]
+  | "cell.new", x :: _ | "cell.from_buffer", x :: _ | "array.open", x :: _ | "array.close", x :: _
+  | "prefix.put", x :: _ | "compact.open", x :: _ | "compact.close", x :: _ | "compact.keep", x :: _
+  | "buffer.put", x :: _ | "buffer.from_cell", x :: _ | "slots.finish", x :: _
+  | "slots.put", _ :: x :: _ => [(dst,.edit),(x,.take)]
+  | "divmod", x :: _ | "prefix.take", x :: _ | "compact.next", x :: _ | "compact.next_back", x :: _
+  | "buffer.take", x :: _ | "slots.take", _ :: x :: _ | "slots.move", _ :: x :: _
+  | "array.exchange", _ :: x :: _ | "prefix.exchange", _ :: x :: _ | "slice.exchange", _ :: x :: _
+  | "buffer.exchange", _ :: x :: _ | "slots.exchange_field", _ :: _ :: x :: _ => [(dst,.edit),(x,.edit)]
+  | _, _ => [(dst,.edit)]
+
 /-- An edit through a record path borrows the enclosing place exclusively. -/
 def CallMode.capturePlace (mode : CallMode) (place : String) :=
   SourceSlots.operandLabel (if mode == .edit then place.takeWhile (· != '.') else place)
@@ -128,15 +152,13 @@ private def lexicalInstruction (ins : Source.Instruction) : Compile Source.Instr
   | .invoke call =>
     if let some (target,binding) ← lexicalCall call.target call.binding then
       return .invoke {call with target,binding}
-  | .text ("drop" :: n :: _) | .text ("clear" :: n :: _) | .text ("move" :: n :: _) =>
-    captureUse n .take
-  | .text ("pack" :: _ :: args) | .text ("inject" :: _ :: _ :: args) =>
-    for n in args do captureUse n .take
   | .text (op :: name :: rest) =>
     if Source.Call.direct op then
       let (args,edge) := rest.span Source.Call.argument
       if let some (target,binding) ← lexicalCall name (Source.Call.parse args) then
         return .text (op :: target :: (binding.words ++ edge))
+    else
+      for (n,mode) in CallMode.updates op name rest do captureUse n mode
   | _ => pure ()
   return ins
 

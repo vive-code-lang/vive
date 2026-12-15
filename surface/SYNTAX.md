@@ -5144,6 +5144,11 @@ You can make a local function private too. Declare `local read` and
 define `read := fn => value` in the fragment. Call `read()?` there
 or from another local function. To handle refusal, use `if try invoke read(result)`.
 The caller's own `read` stays in scope in the caller's block.
+A local function can append to an enclosing buffer with `buffer.put(data, item)?`.
+Pass the place name without an `edit` prefix. The function captures `data`
+for editing. The same applies to an indexed assignment such as `row[i] = x`
+that writes an enclosing owner. The [worker example](../core/tests/integration/source_forms/logical_calls/families.py)
+also writes to indexed storage and handles refusal before and after the writes.
 `isolated` and `permit` check the same local function and its captured inputs.
 Use `read := fn => &row.key` to lend a field when you call `read()?`.
 `relay := fn => read()?` lends the same field even if a local shadows `row`.
