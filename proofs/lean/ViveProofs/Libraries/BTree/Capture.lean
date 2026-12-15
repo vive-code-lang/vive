@@ -15,6 +15,7 @@ import ViveProofs.Libraries.BTree.Retain.Finish.Header
 import ViveProofs.Libraries.BTree.Append.Header
 import ViveProofs.Libraries.BTree.Pop.Header
 import ViveProofs.Libraries.BTree.Remove.Header
+import ViveProofs.Libraries.BTree.Insert.Header
 
 namespace ViveProofs.Libraries.BTree
 
@@ -33,7 +34,7 @@ def family : Family := ⟨Op.pair.reader, Op.value.reader,
    Remove.reader .pair, Remove.reader .value, Remove.reader .key] ++
     Cursor.methods.map Cursor.reader ++ Range.methods.map Range.reader ++ Shared.ops.map Shared.reader ++
     Relations.methods.map Relations.reader ++ Algebra.methods.map Algebra.reader ++ Entry.methods.map Entry.reader ++
-    Mutable.methods.map Mutable.reader ++ Mutable.Cursor.methods.map Mutable.Cursor.reader ++
+    Insert.methods.map Insert.reader ++ Mutable.methods.map Mutable.reader ++ Mutable.Cursor.methods.map Mutable.Cursor.reader ++
     Mutable.Cursor.Set.methods.map Mutable.Cursor.Set.reader ++
     Retain.methods.map (Retain.reader false) ++ Retain.methods.map (Retain.reader true) ++
     Retain.Edit.methods.map Retain.Edit.reader⟩
@@ -122,5 +123,9 @@ theorem Verified.pop (g : Verified rs p q) (set last : Bool) (name : q.decl.sour
 theorem Verified.remove (g : Verified rs p q) (op : Remove.Kind) (name : q.decl.sourceName=op.name) :
     Nonempty (Remove.Header rs p q op) :=
   g.extra (Remove.reader op) (by cases op <;> simp [family]) name
+
+theorem Verified.insert (g : Verified rs p q) (op : Insert.Method) (name : q.decl.sourceName=op.name) :
+    Nonempty (Insert.Header rs p q op) :=
+  g.extra (Insert.reader op) (by simp only [family,List.mem_append,listed Insert.reader op.listed,or_true,true_or]) name
 
 end ViveProofs.Libraries.BTree

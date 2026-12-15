@@ -1,14 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
-import ViveProofs.Libraries.BTree.Insert.Worker
+import ViveProofs.Libraries.BTree.Insert.Initial
+import ViveProofs.Libraries.BTree.Insert.Reuse
 
 /-! # Ordered map and set operations
 
 `BTree.certify files root` checks every retained `btree_get_key_value`,
 `btree_get`, `btree_copy`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
 first and last readers for maps and sets, cursors, shared ranges,
-iterators, filters, append, erasure and tickets in the selected graph.
+iterators, filters, append, insertion, erasure and tickets in the selected graph.
 `Verified.found` recovers the worker,
 its concrete key and payload types, its comparison procedure, and
 the order granted to that key by the source declarations.
@@ -210,10 +211,23 @@ first pair's release. A successful merge then releases the first
 arenas, recycles the second and builds the index from dense slots.
 Splitting a tree remains a separate obligation.
 
+`Verified.insert` and `Insert.insert` cover both try-insert
+and insert-if-absent methods, map put and vacant insertion,
+and set replacement. `Insert.Map.Outcome.bindings` identifies
+the new pair at the cut and every survivor at its original
+sparse address. On a tie, try-insert returns both inputs.
+Insert-if-absent releases them and returns zero. Map put keeps
+the resident key and disposes of the old value and candidate
+key. Set replacement returns the original key and stores the
+candidate. `Insert.Vacant.recover` follows the owning ticket
+to its leaf. A retry after refusal starts with a cleared address.
+
 The internal `Insert.worker` finds a resident or an exact
 leaf insertion point. `Insert.Available` accounts for sparse
-slots and allocated pages, including the recycled stacks. At
-capacity a hit preserves the tree and uses no allocation. A
+slots and allocated pages, including the recycled stacks.
+`Insert.initial` establishes it on allocation. Successful erasure
+and a rebalanced miss preserve it via `Available.taken` and
+`Available.missed`. At capacity a hit preserves the tree and uses no allocation. A
 miss requests node, link and sparse storage in order. A refusal
 keeps every binding and any earlier growth. This includes the
 empty tree before its first root exists. `Insert.Selection`
