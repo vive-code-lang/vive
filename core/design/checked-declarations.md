@@ -581,6 +581,14 @@ include `theorems`, `claims` and the applicable `assumptions`. On
 `unsupported`, `firstUnsupported` gives the reason and, when available,
 the procedure, source location, PC and instruction.
 
+When `renderedViews` or `grantedViews` checks the two optimization
+profiles separately, read `profiles.speed` and
+`profiles.sizeOrUnoptimized` even if both are unsupported. After C
+preprocessor selection, each profile can get past the worker named
+by the overall `firstUnsupported` and stop at a different one.
+If `firstUnsupported.reason` starts with a procedure name, match it
+to `bodies[].procedure` to find the source instance and location.
+
 | `status` | Meaning |
 | --- | --- |
 | `proved` | The listed theorem applies under the input assumptions. |

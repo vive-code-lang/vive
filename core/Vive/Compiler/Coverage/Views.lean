@@ -193,7 +193,6 @@ def viewReports (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult 
     let variant := fun fast => read (Rendered.Views.Profile.output (some fast) raw)
     let cold := variant false
     let hot := variant true
-    unless cold.isOk || hot.isOk do return gap
     let report := match cold,hot with
       | .ok c,.ok both =>
         let workers := both.body.image.all

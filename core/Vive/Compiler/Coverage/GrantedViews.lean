@@ -104,7 +104,6 @@ private def inspect (g : Checked) (root : String) (units : Products) (product : 
       unless C.Preprocessor.Projection.sensitive product.unit do return gap e
       let cold := read (some false)
       let hot := read (some true)
-      unless cold.isOk || hot.isOk do return gap e
       let a := match cold with | .ok x => describe x [false] | .error why => gap why
       let b := match hot with | .ok x => describe x [true] | .error why => gap why
       let all := match cold, hot with

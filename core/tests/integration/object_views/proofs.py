@@ -7,13 +7,34 @@ import tempfile
 from check import CORE, PACKED, SOURCE, VIVE
 
 
+def report(source, name):
+    return json.loads(subprocess.check_output([VIVE, 'coverage', source, name]))['exports'][0]
+
+
 def prove(source, name, *additional):
-    report = json.loads(subprocess.check_output([VIVE, 'coverage', source, name]))
-    proofs = report['exports'][0]['proofs']
+    proofs = report(source, name)['proofs']
     for claim in ('sourceFramed', *additional):
         result = proofs[claim]
         assert result['status'] == 'proved', (name, result)
     return proofs
+
+
+def check_copy_profiles(probe):
+    probe.write_text("""import std.byte_copy (byte_copy)
+fn save(value:word):word
+  using cell := owner.from(value)?
+  return cell[0]
+pub fn publish(src:bytes, edit dst:mutbytes):word
+  n := byte_copy(src, dst)?
+  return save(n)?
+""")
+    row = report(probe, 'publish')
+    owner = next(b['procedure'] for b in row['bodies'] if b['instance'] == 'save')
+    views = row['proofs']['renderedViews']
+    for target in ('speed', 'sizeOrUnoptimized'):
+        verdict = views.get('profiles', {}).get(target, views)
+        if verdict['status'] == 'unsupported':
+            assert verdict['firstUnsupported']['reason'].startswith(owner + ':'), verdict
 
 
 def prove_indices(probe):
@@ -228,3 +249,4 @@ if __name__ == '__main__':
               'dispatchEntry', 'interleaving')
     with tempfile.TemporaryDirectory() as tmp:
         prove_indices(Path(tmp) / 'loans.vive')
+        check_copy_profiles(Path(tmp) / 'copy.vive')
