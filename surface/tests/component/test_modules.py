@@ -930,20 +930,65 @@ pub fragment Read(place dst, `T`:Limits)
         source = """type Lane = u8
 type Byte = u8
 type Guard = u8
+type Spare = u16
 record Limits max:word derive copy forget
 fragment Sum(place dst,first:u8,second:word)
   dst = word(first)+second
-pub fragment Read(place dst, Lane:Limits, n:word=`Lane`.max)
-  static if Guard.bit_width == 8
-    expand Sum(dst,Byte.max,n)
-  static else
-    dst = n
+pub fragment Read(place dst, Lane:Limits, Guard:Limits, n:word=`Lane`.max)
+  static for `Guard` in [Spare]
+    static if {Guard}.bit_width == 8
+      expand Sum(dst,Byte.max,n)
+    static else
+      dst = n
 """
-        client = source + 'pub fn run() -> dst:word\n  r := Limits(17)\n  expand Read(dst,r)'
+        client = source + 'pub fn run() -> dst:word\n  r := Limits(17)\n  expand Read(dst,r,r)'
         self.assertEqual(request('run', path='app.vive', source=client, entry='run')['observation']['result'], 272)
         self.assertEqual(set(request('api', path='app.vive', source=source)['aliases']), {'Byte', 'Guard'})
+        wider = client.replace('Guard = u8', 'Guard = u16')
+        self.assertEqual(request('run', path='app.vive', source=wider, entry='run')['observation']['result'], 17)
         with self.assertRaises(Diagnostic):
             request('run', path='app.vive', source=client.replace('Byte = u8', 'Byte = u16'), entry='run')
+
+    def test_a_live_field_and_a_lexical_type_can_share_a_name(self):
+        source = """type Out = u8
+type Lane = u16
+type Byte = u8
+type Alias<X> = X
+type LaneMask = u8
+record Limits max:word derive copy forget
+fragment Sum(place out, x:word, y:word)
+  out = x + y
+pub fragment Read(place Out, Lane:Limits, static Byte=3,
+                  n:word=(sizeof<Out>() + word(Alias<Lane>.max)
+                          + word(`Byte`.max) + Lane.max + word({Lane}Mask.max)))
+  static for Lane in [word]
+    expand Sum(Out,n,word(`Lane`.max))
+"""
+        api = request('api', path='app.vive', source=source)
+        read = api['templates']['Read']
+        self.assertEqual(read['references'], ['Out', 'Alias', 'Lane', 'Byte', 'LaneMask'])
+        self.assertEqual(read['selections'][0]['expansions'][0]['references'], ['Lane'])
+        wider = source.replace('LaneMask = u8', 'LaneMask = u16')
+        self.assertNotEqual(request('api', path='app.vive', source=wider)['fingerprint'], api['fingerprint'])
+        client = source + 'pub fn run() -> dst:word\n  r := Limits(17)\n  expand Read(dst,r)'
+        result = request('run', path='app.vive', source=client, entry='run')
+        self.assertEqual(result['observation']['result'], 1 + 2 * 65535 + 2 * 255 + 17)
+
+    def test_caller_row_can_change_a_type_suffix_beside_a_live_place(self):
+        source = """type T = u8
+type BitsSmall = u8
+type BitsWide = u16
+fragment Assign(place out,n:word)
+  out = n
+pub fragment Read(place T,syntax Names=[Small],n:word=sizeof<T>())
+  static for {T} in Names
+    expand Assign(T,n+word(Bits{T}.bit_width))
+"""
+        api = request('api', path='lib.vive', source=source)
+        self.assertEqual(set(api['aliases']), {'T', 'BitsSmall', 'BitsWide'})
+        client = 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,[Wide])'
+        result = request('run', path='app.vive', source=client, files={'lib.vive': source}, entry='run')
+        self.assertEqual(result['observation']['result'], 17)
 
     def test_literal_type_alias_stays_distinct_from_a_syntax_input(self):
         view = 'pub import hue (Item as T, Build)'

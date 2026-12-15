@@ -531,15 +531,33 @@ private def nominalMatches (providers : String → Frame.TypeNames) (arg : Fixed
 private def nominalRefs (providers : String → Frame.TypeNames) (arg : Fixed) :=
   (nominalMatches providers arg).map (·.key)
 
+private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thunk Captured)
+    (closed : Bool) (ty : String)
+    (selected := fun name => f.parameters.any (fun p => p.key == name && !p.input.captured)) :=
+  if Identifier.valid ty && !selected ty then ((b.providers f.file).nominal? ty).toList
+  else (fixedArgument b f.definitionId inputs.get closed ty).toList.flatMap (nominalRefs b.providers)
+
 /-- Follow the type of each layout query in source order. A forwarded
     expression and its type operands can come from different files. -/
-private def layoutTypes (b : Review) (f : Frame.DeclarationFamily)
-    (known : Thunk Captured) (text : String) (expressions : Links) : List String := Id.run do
+private def layoutTypes (b : Review) (f : Frame.DeclarationFamily) (loops : List Frame.Family)
+    (known : Thunk Captured) (text : String) (expressions : Links) (static_ := false) : List String := Id.run do
   unless text.contains '.' || (text.contains '<' && text.contains '(') || !expressions.isEmpty do return []
   unless b.hasTypes.get do return []
   let site := f.definitionId
-  let refs := fun ty =>
-    (fixedArgument b site known.get true ty).toList.flatMap (nominalRefs b.providers)
+  let live := fun (p : Frame.TemplateFormal) =>
+    (p.input matches .capture .place | .capture (.value _)) && !loops.any (·.names.contains p.key)
+  -- Type operands keep the lexical spelling of live inputs.
+  let types := Thunk.mk fun _ => f.parameters.foldl (init := known.get) fun args p =>
+    if !live p || !args.contains p.key then args else
+    let name := Frame.Family.roleKey p.key
+    let lexical : Fixed := {site,text := name,literal := true}
+    if loops.isEmpty || p.key.front == '{' then args.insert p.key (some lexical) else
+    -- An open column can own a hole while the bare type stays lexical.
+    let args := args.insert p.key (some {lexical with literal := false})
+    let args := args.insertIfNew (marker p.key) (some lexical)
+    if args.contains name then args else args.insertIfNew (marker name) (some lexical)
+  let liveName := fun name => f.parameters.any (fun p => p.key == name && live p)
+  let refs := fun ty => inputTypes f b types true ty fun key => known.get.contains key && !liveName key
   -- A caller can replace a syntax default or a whole row collection.
   -- A helper may receive only part of a name, as in `ops.{name}`.
   let fixed := fun key (value : Option Fixed) =>
@@ -584,10 +602,12 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily)
   -- A live value can own the member even when its name is quoted.
   let member := fun (i j : Nat) => Id.run do
     let key := ts[i]!.text
+    let owner := spelling i j
+    if static_ || (owner.contains '{' && (input? known.get key).isNone) then return refs owner
     if key.front == '`' then
       let name := Source.labelName key
-      if known.get.contains name && f.parameters.any (fun p => p.key == name && p.input.captured) then return []
-    return refs (spelling i j)
+      if known.get.contains name && liveName name then return []
+    return inputTypes f b known true owner known.get.contains
   let mut out := []
   for i in [:ts.size] do
     if i > 0 && (ts[i-1]!.text matches "." | "::") then continue
@@ -604,7 +624,7 @@ private def layoutTypes (b : Review) (f : Frame.DeclarationFamily)
     let stop? := Parser.applicationEnd ts pos root next <|> Parser.applicationEnd shape.get pos root next
     let some stop := stop? | continue
     if ts[stop]!.text == "." then
-      if property (stop+1) then out := member i stop :: out
+      if property (stop+1) then out := refs (spelling i stop) :: out
     else if extra == 0 && ts[stop+1]?.any (·.text == ")") then
       unless query root.text do continue
       let .ok [ty] := Core.TypeExpr.applicationArgs (spelling pos stop) "" | continue
@@ -653,7 +673,9 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     !r.scopes.rebound.contains (Frame.Family.unbraced key)
   let atSite := fun site => types ((r.scopes.at? site).elim [] (·.loops))
   let numeric := fun loops (word : String) =>
-    if word.contains '.' && b.hasTypes.get then fromLoops (fun args text => layoutTypes b f args text {}) known loops word else []
+    if word.contains '.' && b.hasTypes.get then
+      fromLoops (fun args text => layoutTypes b f loops args text {} (static_ := true)) known loops word
+    else []
   let mut out := []
   let mut layouts := []
   let mut cache : ExpressionRows := {}
@@ -669,7 +691,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     let procedural := !g.assembly && outer?.isNone && g.fields?.isNone && (f.statements || g.body?.isSome)
     let observe (site : Nat) (text : String) : StateM ExpressionRows CatalogReads :=
       let loops := r.scopes.groups[site]!.loops
-      if procedural && !loops.isEmpty && text.contains ':' then
+      if procedural && !loops.isEmpty && (text.contains ':' || text.contains '.') then
         readOnce site (readTerms text) (statement (g.body?.elim b before) loops)
       else pure {direct := collect loops text,layouts := numeric loops text}
     let (control,next) := (observe g.parent selector).run cache
@@ -849,12 +871,15 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loop
         let value? := (input? raw hole).bind fun k =>
           let mark := marker k
           (if known.contains mark then none else visible[mark]?) <|> visible[k]?
-        value?.elim m fun value => m.insert hole value
+        -- Preserve the hole in Bits{T} when T can still be supplied.
+        value?.elim m fun value => m.insert hole (if value.front == '{' then value else marker value)
       supply (supply words (Frame.Family.unbraced key)) (role key)
   -- When T and {T} are both authored keys, marking T as {T}
   -- would erase the distinction in a caller-supplied collection.
   let column := fun key =>
-    if key.front == '{' then ((input? raw key).map marker).getD key else key
+    if key.front != '{' then key else
+    let hole := ((input? raw key).map marker).getD key
+    if known.contains hole then key else hole
   let marks := known.map fun k _ =>
     if keys.contains (marker k) || keys.contains (marker (role k)) then k else marker k
   return indexColumns loops marks marks column aliases id same
@@ -883,7 +908,10 @@ private def selectedRows (known : Captured) (loops : List Frame.Family)
   -- spelling for any column still open in that branch.
   let pending := slots?.elim ({} : Keys) fun (_,_,names) => names.filter fun slot _ => scope.get.contains slot
   let supplied := pending.fold (init := scope.get) fun env k name => (env.erase k).insert name none
-  let holes := Thunk.mk fun _ => pending.map fun _ k => marker k
+  let holes := Thunk.mk fun _ => pending.map fun _ k =>
+    let hole := marker k
+    if !known.contains hole then hole else
+    if k.front == '`' then marker (Source.memberName k) else k
   let restore := fun text => (pending[text]?).getD (substitute text holes.get)
   let selected := row?.map (·.2)
   (supplied,rows.filterMap fun (name,words) =>
@@ -1026,13 +1054,13 @@ private def argumentLinks (f : Frame.DeclarationFamily) : Links :=
 /-- Resolve code and layout reads from the same rows that supply a
     helper's operands, a static word or a branch condition. -/
 private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : Captured) (links : Thunk Links)
-    (inputs : Thunk Keys) (loops : List Frame.Family) (procedural : Bool) (source : String) : CatalogReads :=
+    (inputs : Thunk Keys) (loops : List Frame.Family) (procedural : Bool) (source : String) (static_ := false) : CatalogReads :=
   let values := layoutLinks links.get
   let qualified := source.contains ':' || source.contains '.'
   if !qualified && !source.contains '<' && values.isEmpty then {} else
   let read := fun (scope : Thunk Captured) (terms : Array String) =>
     let direct := if qualified then terms.toList.flatMap (operandReads b f.definitionId scope) else []
-    let layouts := terms.toList.flatMap fun word => layoutTypes b f scope word values
+    let layouts := terms.toList.flatMap fun word => layoutTypes b f loops scope word values static_
     ({direct,layouts} : CatalogReads)
   let scope := Thunk.pure known
   if loops.isEmpty then read scope #[source] else if !procedural then
@@ -1055,8 +1083,8 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let catalog := decls?.elim {} fun r =>
     let links := Thunk.mk fun _ => if b.supplied.isEmpty then argumentLinks f else b.supplied
     let inputs := Thunk.mk fun _ => syntaxKeys f
-    declarationCodes f b scope outer? r fun view loops =>
-      expressionReads f view scope.get links inputs loops true
+    declarationCodes f b scope outer? r fun view loops word =>
+      expressionReads f view scope.get links inputs loops true word (static_ := true)
   let types := operandReads b f.definitionId scope
   let mut reads := catalog.direct
   let mut layouts := []
@@ -1075,7 +1103,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     next := i
     let inputs := Thunk.pure earlier
     reads := operandReads b f.definitionId inputs text ++ reads
-    layouts := layoutTypes b f inputs text {} :: layouts
+    layouts := layoutTypes b f [] inputs text {} :: layouts
   return {catalog with direct := reads,layouts := layouts.reverse.flatten ++ catalog.layouts}
 
 /-- An explicit operand hides the helper's parameter name. A range
@@ -1119,13 +1147,6 @@ private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : C
     let text := fixed?.elim name (·.text)
     args.insert p.key (some {site := f.definitionId,text,literal := fixed?.isSome})
   fixedInputs f b inputs closed
-
-private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thunk Captured)
-    (closed : Bool) (ty : String) :=
-  if Identifier.valid ty && !f.parameters.any (fun p => p.key == ty && !p.input.captured) then
-    ((b.providers f.file).nominal? ty).toList else
-  let arg := fixedArgument b f.definitionId inputs.get closed ty
-  arg.toList.flatMap (nominalRefs b.providers)
 
 private def expansion (f : Frame.DeclarationFamily) (b : Review)
     (args : List Operand) (supplied : Captured) (links : Links) (outer? : Option Projection)
@@ -1933,7 +1954,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         else none
         for operands in rows do
           let (supplied,links,actuals) := callInputs (if g.assembly then lexical.get else links.get)
-            operands supply (operandReads b f.definitionId (.pure local_)) (layoutTypes b f (.pure local_))
+            operands supply (operandReads b f.definitionId (.pure local_)) (layoutTypes b f loops (.pure local_))
           -- Each sequence has the helper's declared arity.
           let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
           let use := (g.definitionId,actuals,project?,name?)

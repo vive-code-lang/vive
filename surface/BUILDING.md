@@ -568,6 +568,18 @@ If a helper declares `syntax T, n:word=sizeof<T>()` and the caller
 supplies `Lane` for `T`, look for the caller’s `Lane` in the inventory.
 An explicit `n` skips that default for this call. The same rule
 applies to numeric properties such as `Lane.bit_width`.
+If a live record input `Lane` has a field named `max`, `Lane.max` reads
+the field. `sizeof<Lane>()` reads the type in the defining file.
+Given `type Alias<X> = X`, `Alias<Lane>.max` uses that same type.
+In `static if Lane.bit_width == 8`, `Lane` also names the type.
+Inside `` static for `Lane` in [Other] ``, `{Lane}.bit_width`
+still reads the file’s type in that condition.
+With `static Byte=3`, write `` `Byte`.max `` to select the file’s type.
+Look for `Lane`, `Alias` and `Byte` in the inventory.
+For `place T, syntax Names=[Small]`, a default `sizeof<T>()`
+still reads the file’s `T`. Inside `static for {T} in Names`,
+`Bits{T}.bit_width` can select `BitsWide` when the caller passes
+`[Wide]`. Look for both `BitsSmall` and `BitsWide`.
 With `syntax op=ops.sizeof`, a caller can still pass `sizeof`
 for `op<Lane>()?`. Look for `Lane` in the inventory. A helper
 receiving `ops.{name}` calls a function in `ops`. The module

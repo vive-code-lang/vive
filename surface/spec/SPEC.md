@@ -488,6 +488,15 @@ Forwarding an operand preserves the scope of its types. A caller-selected
 helper can constrain any of its operands. An explicit value skips the
 default for that input.
 
+If a live input shares its name with a lexical type, `references`
+records the type when a layout query or numeric property uses it.
+This includes type arguments and names formed by substitution.
+A field read on the live value or place does not add that type.
+A numeric property in a static selector or binding reads the type
+even if a live input has the same name.
+Quoting a property owner can select the lexical type when a static
+input or a loop binds the same name.
+
 The template then lists the imports selected by its generated declarations.
 A leading `%` identifies a frame or state. For example, reassigning the
 imports for `x:A, y:B` or `%L, %R` changes `references` even when
