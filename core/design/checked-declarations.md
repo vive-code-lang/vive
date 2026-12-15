@@ -2290,6 +2290,12 @@ For a [wide physical header](../tests/integration/source_forms/logical_calls/dec
 expected slot states. `renderedWorker` checks parameters and local
 declarations in emitted order. The public adapter has its own proof profile.
 
+A worker can compare a window to a byte literal and then read `data[i]`.
+The [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Literals.lean)
+uses the literal bytes recovered from C, including zeros. For a guarded read,
+`renderedWorker` checks the descriptor, index and refusal label. An omitted
+guard needs a proof that the index is in range.
+
 For `edit i:word`, the caller lends the worker a writable
 `uint64_t *`. Run `./vive coverage std.bit_writer bits_write` or
 `./vive coverage std.bit_writer bits_write_unary`. Both have a private

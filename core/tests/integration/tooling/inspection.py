@@ -667,6 +667,7 @@ def typed_services():
   return copy[{len(prefix) + 1}] * data.len
 """)
         entry, = query("coverage", source, "main")["exports"]
+        assert entry["proofs"]["renderedWorker"]["status"] == "proved", entry
         worker = entry["proofs"]["serviceWorker"]
         assert worker["status"] == "proved" and worker["faultProfiles"] == 0, worker
     entry, = query("coverage", "bench/utf8-ascii/pair.vive", "main")["exports"]

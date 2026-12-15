@@ -7,9 +7,7 @@ open Machine (Scope)
 open C.Objects.Machine (Block)
 
 def extra (bounds size : Bool) (ctx : Scope) (y n : Nat) : Block → Core.Op → Prop
-  | .byte test t,.byteLoad dst src idx .u8 =>
-    (test.isSome → t.failure = some (C.label n)) ∧ Machine.byte ctx dst src idx y t ∧
-      test = ViewC.readTest bounds t.toOperands.room
+  | .byte test t,.byteLoad dst src idx .u8 => Machine.byte bounds ctx dst src idx y n test t
   | .byte test t,.byteStore dst idx val .u8 =>
     t.success = C.label y ∧ (test.isSome → t.failure = some (C.label n)) ∧
       ctx.kind dst = .view 1 ∧ ctx.home dst = some t.view ∧ C.Objects.Machine.kind ctx.vars t.view = some "vv_mutbytes" ∧

@@ -740,7 +740,7 @@ pub fn read_field(edit bytes:mutbytes, i:word) -> old:word
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "pub fn markers(data:bytes)\n  guard data[..2] == \"X\\0\"\n  guard data[2,2] == \"Y\\0\"")
+    "pub fn markers(data:bytes, i:word):word\n  guard data[..2] == \"X\\0\"\n  guard data[2,2] == \"Y\\0\"\n  return data[i]")
   let root := "markers"
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input root)
@@ -751,6 +751,9 @@ run_cmd
   let definitions := raw.unit.definitions.map fun text =>
     ((text.replace "\\130\\000" "@").replace "\\131\\000" "\\130\\000").replace "@" "\\131\\000"
   if (read {raw.unit with definitions}).isSome then throwError "accepted exchanged byte literals"
+  for guard_ in ["if (!(a1 <= a0.len)) goto L8;", "if (!(a1 < a0.len)) goto L7;", ""] do
+    let definitions := raw.unit.definitions.map (·.replace "if (!(a1 < a0.len)) goto L8;" guard_)
+    if (read {raw.unit with definitions}).isSome then throwError "accepted changed byte load guard {guard_}"
 
 run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "fn pair(edit a b:mutbytes) -> x:mutbytes@a, y:bytes@b

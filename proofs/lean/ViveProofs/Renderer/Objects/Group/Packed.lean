@@ -6,7 +6,7 @@ import Vive.Core.CopyBytes.Fields
 import Vive.Core.Native.ObjectC.Machine.Publication
 import ViveProofs.Renderer.Views.Packed.Host
 import ViveProofs.Renderer.Views.Packed.Guards
-import ViveProofs.Renderer.Views.ByteSteps
+import ViveProofs.Renderer.Objects.Byte
 
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Vive.Core Reference Native ObjectC.Group
@@ -58,14 +58,6 @@ private theorem staged (name : ctx.mixedWords.arg a = some expr) (ev : Workers.W
   | reg k =>
     obtain ⟨_,_,end_⟩ := Option.bind_eq_some.mp name
     split at end_ <;> cases end_ <;> exact ev
-
-theorem byteLength (view : C.Objects.Machine.descriptor vars c p = some d) :
-    Workers.WordVal (C.Objects.Machine.lookup vars c) (.load (.outer (.field p "len"))) d.length := by
-  obtain ⟨x,get,seen⟩ := Option.bind_eq_some.mp view
-  cases x <;> cases seen
-  obtain ⟨_,idx,got⟩ := Option.bind_eq_some.mp get
-  unfold Option.join at got
-  simp [Workers.WordVal,Renderer.Eval,C.Scalar.Expr.eval,C.Objects.Machine.lookup,idx,C.Objects.Machine.view,got]
 
 /-- Follow the entire packed statement on the reference memory.
     Bounds and narrowing facts are required exactly when the

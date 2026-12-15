@@ -3,7 +3,7 @@ import Vive.Core.Native.ObjectC.Machine.Mixed
 import Vive.Core.Native.ObjectC.Machine.Object
 import Vive.Core.Native.ObjectC.Machine.Rules
 import Vive.Core.Difference.Reference
-import Vive.Core.Reference.Library.Bytes.Access.Model
+import ViveProofs.Renderer.Views.ByteSteps
 
 namespace ViveProofs.Renderer.Objects
 open Vive Core Reference Native ObjectC.Machine
@@ -46,25 +46,40 @@ theorem byteReject {t : C.Views.Transfer} {cond : Option C.Scalar.Expr} (no : co
   apply no
   cases cond <;> simp [possible] at *
 
-theorem byteLoad {test : Option C.Scalar.Expr}
-    (h : Match ctx base m s c) (body : ObjectC.Machine.byte ctx dst src idx y t)
+theorem byteLength (view : C.Objects.Machine.descriptor vars c p = some d) :
+    Workers.WordVal (C.Objects.Machine.lookup vars c) (.load (.outer (.field p "len"))) d.length := by
+  obtain ⟨x,get,seen⟩ := Option.bind_eq_some.mp view
+  cases x <;> cases seen
+  obtain ⟨_,idx,got⟩ := Option.bind_eq_some.mp get
+  unfold Option.join at got
+  simp [Workers.WordVal,Renderer.Eval,C.Scalar.Expr.eval,C.Objects.Machine.lookup,idx,C.Objects.Machine.view,got]
+
+theorem direct (t : C.Views.Transfer) (view : C.Objects.Machine.descriptor vars c t.view = some d)
+    (idx : Workers.WordVal (C.Objects.Machine.lookup vars c) t.index x) :
+    Renderer.Test (C.Objects.Machine.lookup vars c) t.toOperands.room (x.toNat < d.length.toNat) := by
+  simpa only [C.Views.Transfer.Operands.room,UInt64.lt_iff_toNat_lt] using
+    (Views.asWord idx).lt (Views.asWord (byteLength view))
+
+theorem byteLoad
+    (h : Match ctx base m s c) (body : ObjectC.Machine.byte bounds ctx dst src idx y n test t)
     (ran : runOp policy s m (.byteLoad dst src idx .u8) = .ok out)
-    (failure : test.isSome → t.failure = some no)
-    (checked : ∀ {v i}, readByteView s src = .ok v → readArg s idx = .ok i →
-      possible ctx.vars c test = some (decide (i.toNat < v.length))) :
-    Follows ctx base m c (some dst) out (C.label y) no ((Block.byte test t).eval ctx.vars c m.regions base) := by
+    (omit_ : bounds = false → ∀ {v i}, readByteView s src = .ok v → readArg s idx = .ok i → i.toNat < v.length) :
+    Follows ctx base m c (some dst) out (C.label y) (C.label n) ((Block.byte test t).eval ctx.vars c m.regions base) := by
   obtain ⟨v,old,more⟩ := Result.bind_ok ran
   obtain ⟨i,read,_⟩ := Result.bind_ok more
-  have branch := checked old read
+  obtain ⟨target,shape,place,index,yes,failure,eq⟩ := body
+  obtain ⟨d,same,live,view⟩ := h.view old shape place
+  have len : d.length.toNat = v.length := congrArg ByteView.length same
+  have branch : possible ctx.vars c test = some (decide (i.toNat < v.length)) := by
+    rw [eq,←len]
+    exact Views.testedRead (direct _ view (h.arg read index)) (fun skip => len.symm ▸ omit_ skip old read)
   let x := Probe.mk policy m v i 0
   have got := Probe.load (dst := dst) x old read
   by_cases hit : i.toNat < v.length
   · have valid : x.readable := decide_eq_true hit
     rw [valid] at got
     cases Except.ok.inj (got.symm.trans ran)
-    obtain ⟨target,shape,place,index,yes⟩ := body
     obtain ⟨dest,addr,act⟩ := Option.map_eq_some'.mp target
-    obtain ⟨d,same,live,view⟩ := h.view old shape place
     have byte_ := getByte live.resident (same.symm ▸ hit)
     rw [same] at byte_
     have idx_ := ObjectC.Machine.Eval.word (base := base) (h.arg read index)

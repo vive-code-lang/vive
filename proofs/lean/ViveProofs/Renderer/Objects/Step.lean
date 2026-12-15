@@ -77,10 +77,7 @@ theorem transfer (h : Match ctx base m s c) (trace : Reference.History p policy 
     subst target
     refine ⟨c,?_,h,id,.same⟩
     cases f.eval x v <;> rfl
-  | load plan bound layout =>
-    apply byteLoad h layout src (by simp)
-    intro v i old read
-    simp [C.Objects.Machine.possible,within trace plan bound old read]
+  | load plan layout bound => exact byteLoad h layout src (fun skip _ _ old read => within trace plan (bound skip) old read)
   | object ok format found => exact h.object ok format found src
   | compute w place expr =>
     obtain ⟨dst,form,rfl⟩ := w

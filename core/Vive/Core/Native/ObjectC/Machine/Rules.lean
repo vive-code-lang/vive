@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Machine.Integers
+import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Difference.Plan
 import Vive.Core.Native.ScalarC.Words
 
@@ -50,11 +51,11 @@ def plain (s : Scope) (i : Instr) (b : Block) : Prop := (plainTest s i b).holds
 
 instance : Decidable (plain s i b) := (plainTest s i b).decision
 
-def byte (s : Scope) (dst src : Nat) (idx : Arg) (y : Nat) (t : C.Views.Transfer) :=
+abbrev byte (bounds : Bool) (s : Scope) (dst src : Nat) (idx : Arg) (y n : Nat)
+    (test : Option Expr) (t : C.Views.Transfer) :=
   (s.destination dst .u8).map C.Views.Transfer.Action.load = some t.action ∧
-    s.kind src = .view 1 ∧ s.home src = some t.view ∧ s.words.arg idx = some t.index ∧ t.success = C.label y
-
-instance : Decidable (byte s d a i y t) := by unfold byte; infer_instance
+    s.kind src = .view 1 ∧ s.home src = some t.view ∧ s.words.arg idx = some t.index ∧ t.success = C.label y ∧
+    (test.isSome → t.failure = some (C.label n)) ∧ test = ViewC.readTest bounds t.toOperands.room
 
 /-- Validation of one block recovered from the C worker. Widths
     describe the logical element count of each descriptor. A direct
@@ -69,8 +70,9 @@ inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Pr
       Rule q pc s (.step (.cmp f x z) y n) (.jump (C.label target))
   | compute {plan : ScalarC.Workers.Bounds q} (w : Write op) (place : s.wordResult plan y w.dst = some p) (expr : Rendered q pc s.mixedWords (s.mixedWords false) w.formula x) :
       Rule q pc s (.step op y n) (.assign p x (C.label y))
-  | load (plan : GapPlan.Plan q) (bound : plan.proves (.indexed pc src arg 1)) (layout : byte s dst src arg y t) :
-      Rule q pc s (.step (.byteLoad dst src arg .u8) y n) (.byte none t)
+  | load (plan : GapPlan.Plan q) (layout : byte bounds s dst src arg y n test t)
+      (bound : bounds = false → plan.proves (.indexed pc src arg 1)) :
+      Rule q pc s (.step (.byteLoad dst src arg .u8) y n) (.byte test t)
   | object (typed : s.object op) (valid : Inspectable op)
       (parsed : expected s.homes op (C.label y) (C.label n) whole = some cmd) :
       Rule q pc s (.step (.object op) y n) (.object cmd)
@@ -105,8 +107,8 @@ private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (
       let formula ← ScalarC.Workers.checkTarget a.bounds pc s.mixedWords (s.mixedWords false) w.formula x
       return ⟨eq.2 ▸ Rule.compute w eq.1 formula.down⟩
     else none
-  | .step (.byteLoad dst src arg .u8) y _,.byte none t =>
-    if h : a.gaps.get.proves (.indexed pc src arg 1) ∧ byte s dst src arg y t then
+  | .step (.byteLoad dst src arg .u8) y n,.byte test t =>
+    if h : byte test.isSome s dst src arg y n test t ∧ (test.isSome = false → a.gaps.get.proves (.indexed pc src arg 1)) then
       some ⟨.load a.gaps.get h.1 h.2⟩
     else none
   | .step (.object op) y n,.object cmd =>

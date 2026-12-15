@@ -2,7 +2,6 @@
 import Vive.Core.Native.ObjectC.Group.Singles
 import ViveProofs.Renderer.Objects.Active
 import ViveProofs.Renderer.Objects.Group.Packed
-import ViveProofs.Renderer.Objects.Byte
 
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Vive.Core Reference Native ObjectC.Group
@@ -24,12 +23,6 @@ theorem supported (pass : permitted a ctx pc body y n op) : Views.atom op := by
   · rfl
   · contradiction
 
-private theorem direct (t : C.Views.Transfer) (view : C.Objects.Machine.descriptor vars c t.view = some d)
-    (idx : Workers.WordVal (C.Objects.Machine.lookup vars c) t.index x) :
-    Renderer.Test (C.Objects.Machine.lookup vars c) t.toOperands.room (x.toNat < d.length.toNat) := by
-  simpa only [C.Views.Transfer.Operands.room,UInt64.lt_iff_toNat_lt] using
-    (Views.asWord idx).lt (Views.asWord (byteLength view))
-
 private theorem width (h : ObjectC.Machine.Normal k raw) :
     C.Scalar.CType.u64.convert ((C.Objects.Machine.ctype k).convert raw.toNat) = raw.toNat := by
   have t := congrArg UInt64.toNat h
@@ -46,15 +39,7 @@ theorem single (st : Match ctx base m s c) (h : ObjectC.Group.extra bounds size 
       (body.eval ctx.vars c m.regions base) := by
   unfold ObjectC.Group.extra at h
   split at h
-  · obtain ⟨no,body_,eq⟩ := h
-    apply byteLoad st body_ ran no
-    obtain ⟨_,kind,name,index,_⟩ := body_
-    intro v i old read
-    obtain ⟨d,same,_,view⟩ := st.view old kind name
-    have len : d.length.toNat = v.length := congrArg ByteView.length same
-    rw [eq,←len]
-    exact Views.testedRead (direct _ view (st.arg read index))
-      (fun skip => len.symm ▸ pos skip (width := 1) rfl old read)
+  · exact byteLoad st h ran (fun skip _ _ old read => pos skip (width := 1) rfl old read)
   · rename_i cond t dst idx rhs
     obtain ⟨yes,no,kind,name,editable,index,rest⟩ := h
     split at rest <;> try contradiction
