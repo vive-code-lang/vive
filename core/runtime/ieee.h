@@ -105,10 +105,6 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_OBSERVE_BYTES(ptr) ((void)(ptr))
 #endif
 
-/* A C compiler may fold exact cancellation of literal inputs to positive
-   zero even under downward rounding. Keep constants opaque in a strict
-   expression. Testing the saved value avoids evaluating a nested strict
-   operation twice. Keep operands in floating registers where available. */
 #if defined(__GNUC__)
 #if defined(__x86_64__)
 #define VV_IEEE_FLOAT_REGISTER "v"
@@ -120,13 +116,6 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #else
 #define VV_IEEE_REGISTER "g"
 #endif
-#define VV_IEEE_CONSTANT(value) __extension__ ({ \
-    __typeof__(+(value)) vv_operand = (value); \
-    if (__builtin_constant_p(vv_operand)) __asm__("" : "+" VV_IEEE_REGISTER (vv_operand)); \
-    vv_operand; \
-})
-#else
-#define VV_IEEE_CONSTANT(value) (value)
 #endif
 
 /* Each computed result can affect the flags even if a later selection
@@ -154,14 +143,19 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_OBSERVE_GROUP(group) VV_IEEE_OBSERVE(group)
 #endif
 
-/* GCC rounding-math merges arithmetic across calls, moves it across
-   stores with traps enabled and discards it on refusal. Fresh inputs
-   order the operation after prior effects, and its result orders it
-   before later effects. */
-#if defined(__GNUC__) && !defined(__clang__)
+/* Clang can discover a constant after resolving __builtin_constant_p
+   and fold exact cancellation to +0 under downward rounding. Keep
+   operands opaque even when the source reads them from a variable.
+   GCC also needs to order inputs and results against memory effects. */
+#if defined(__GNUC__)
+#if defined(__clang__)
+#define VV_IEEE_TIE(reg, x) __asm__("" : "+" reg (x))
+#else
+#define VV_IEEE_TIE(reg, x) __asm__ __volatile__("" : "+" reg (x) : : "memory")
+#endif
 #define VV_IEEE_EVAL_AS(reg, value) __extension__ ({ \
     __typeof__(+(value)) vv_operand = (value); \
-    __asm__ __volatile__("" : "+" reg (vv_operand) : : "memory"); \
+    VV_IEEE_TIE(reg, vv_operand); \
     vv_operand; \
 })
 #define VV_IEEE_EVAL(value) VV_IEEE_EVAL_AS(VV_IEEE_REGISTER, value)
@@ -169,12 +163,10 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_INTEGER_OPERAND(value) VV_IEEE_EVAL_AS("r" VV_IEEE_REGISTER, value)
 /* Comparisons and conversions to integers produce ordinary word results. */
 #define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL_AS("r", value)
-#define VV_IEEE_TRAPPING_WORD(value) VV_IEEE_EVAL_WORD(value)
 #else
-#define VV_IEEE_EVAL(value) VV_IEEE_CONSTANT(value)
+#define VV_IEEE_EVAL(value) (value)
 #define VV_IEEE_INTEGER_OPERAND(value) VV_IEEE_EVAL(value)
 #define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL(value)
-#define VV_IEEE_TRAPPING_WORD(value) VV_IEEE_TRAPPING(value)
 #endif
 
 /* With traps unmasked, even a scalar operator can signal before its
@@ -183,12 +175,14 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #if defined(__clang__)
 #define VV_IEEE_TRAPPING(value) __extension__ ({ \
     __atomic_signal_fence(__ATOMIC_SEQ_CST); \
-    __typeof__(+(value)) vv_result = VV_IEEE_EVAL(value); \
+    __typeof__(+(value)) vv_result = (value); \
     __atomic_signal_fence(__ATOMIC_SEQ_CST); \
     vv_result; \
 })
+#define VV_IEEE_TRAPPING_WORD(value) VV_IEEE_TRAPPING(value)
 #else
 #define VV_IEEE_TRAPPING(value) VV_IEEE_EVAL(value)
+#define VV_IEEE_TRAPPING_WORD(value) VV_IEEE_EVAL_WORD(value)
 #endif
 
 /* GCC must get a distinct tag after an external effect. Clang already
