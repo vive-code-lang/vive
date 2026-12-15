@@ -54,7 +54,8 @@ private def issuer (scope : Option ModuleSite) := scope.map fun o => (o.file,o.i
     identifier. The ordinary reader distributes these origins through
     grouped fields, member lists and omitted defaults. -/
 private def origins (root : Option ModuleSite) (rows : Array ExpandedRow) :
-    Array (Option ModuleSite) × Array Source.Line := Id.run do
+    Array (Option ModuleSite) × Array (Array String) := Id.run do
+  let home := issuer root
   let mut scopes := #[]
   let mut lines := #[]
   for row in rows do
@@ -63,17 +64,18 @@ private def origins (root : Option ModuleSite) (rows : Array ExpandedRow) :
     let recorded := match row.origin.role with | .columns sites => sites.get.numbers | _ => #[]
     let supplied := row.origin.changes.any fun e =>
       e.inserted > 0 && (e.start != 0 || e.inserted > FamilyBody.padding row.text)
-    if !recorded.isEmpty || supplied || issuer row.origin.literal? != issuer root then
+    if !recorded.isEmpty || supplied || issuer row.origin.literal? != home then
+      let positions := SourcePositions.build row.text
       for ((col,last),i) in (names row).1.zipIdx do
         let owner := (recorded[i]?).getD (row.origin.owner? col)
-        if issuer owner == issuer root then continue
-        text := text ++ sourceSlice row.text stop (col-1-stop) ++ toString scopes.size
+        if issuer owner == home then continue
+        text := text ++ sourceSlice row.text stop (col-1-stop) positions ++ toString scopes.size
         scopes := scopes.push owner
         stop := last-1
     lines := lines.push (if stop == 0 then row.text else text ++ row.text.drop stop)
   if scopes.isEmpty then return (#[],#[])
   let words := Source.catalogWords lines[0]!.toSubstring
-  return (scopes,(CodeLookup.capture "" lines 0 words).body)
+  return (scopes,(CodeLookup.capture "" lines 0 words).body.map (·.words.tail.toArray))
 
 /-- An owner can supply an unsigned value. Other cells, member names
     and physical row locations pass through unchanged. -/
@@ -96,7 +98,7 @@ def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset
   let (scopes,cells) := origins root rows
   let d ← CodeColumns.qualify d id
   let fields ← CodeColumns.columns d id
-  let columns := ((cells[0]?.map Source.Line.words).getD []).tail.toArray.map fun field => do
+  let columns := (cells[0]?.getD #[]).map fun field => do
     let some (_,some role) := Text.splitField? field '<' | none
     (role.dropRight 1).toNat?
   let before := some (offset + d.header.number)
@@ -107,7 +109,7 @@ def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset
     guard (raw.contains ':' && !Core.ByteLiterals.packed raw)
     let name := Source.labelPath (raw.takeWhile (· != ':'))
     let index? := columns[j]?.join <|> do
-      let token ← (← cells[i]?).words[j+1]?
+      let token ← (← cells[i]?)[j]?
       let (family,_) ← Source.memberParts? token
       family.toNat?
     let select := (index?.bind (readers[·]?)).getD home
