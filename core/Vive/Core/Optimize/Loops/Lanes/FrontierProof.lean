@@ -202,7 +202,7 @@ private theorem nan_above_infinity (p : IEEE.Precision) (bits : IEEE.Raw p)
     (IEEE.decode p bits).isNaN := by
   have inf : (IEEE.infinity p false).toNat = p.special * p.unit := by cases p <;> decide
   rw [inf] at higher
-  have parts : bits.toNat / p.unit % 2^p.exponentBits = p.special ∧ bits.toNat % p.unit ≠ 0 := by
+  have parts : bits.toNat / p.unit % (p.special+1) = p.special ∧ bits.toNat % p.unit ≠ 0 := by
     cases p <;> simp [IEEE.Precision.width,IEEE.Precision.exponentBits,IEEE.Precision.fractionBits,
       IEEE.Precision.special,IEEE.Precision.unit] at higher ⊢ <;> omega
   simp [IEEE.decode,parts.1,parts.2,IEEE.Number.isNaN]
