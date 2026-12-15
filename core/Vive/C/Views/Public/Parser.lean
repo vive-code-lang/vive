@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Public.Grouped
 import Vive.C.Floating.Adapter
+import Vive.Analysis.Membership
 
 /-! Parse a complete public byte-view wrapper, binding the actual pointer
     and size to their descriptor, the descriptor to its worker position
@@ -70,13 +71,13 @@ private def distinct (sig : Signature) (target : String) (descriptors tmp cached
   let ptr := if sig.result.isSome then [] else sig.outputs.map Scalar.Variable.name
   allDistinct (sig.name :: target :: args ++ ptr ++ descriptors ++ tmp ++ cached ++ reserved)
 
-private def editedActual (edits : List String) (a : Scalar.Actual) : Option Scalar.Actual := do
+private def editedActual (edited : String → Bool) (a : Scalar.Actual) : Option Scalar.Actual := do
   match a.place with
   | .deref (.name name) =>
-    guard (name ∈ edits && !a.pointer)
+    guard (edited name && !a.pointer)
     return ⟨.name name,false⟩
   | .name name =>
-    if name ∉ edits then return a
+    unless edited name do return a
     guard (!a.pointer)
     return ⟨.name name,true⟩
   | _ => none
@@ -85,7 +86,8 @@ def workerCall (sig : Signature) (cached : List String) (ts : Tokens) (edits : L
     Option (Scalar.Parser.Tuple.Call × Tokens) := do
   let (inputs,descriptors,ts) ← locals [] [] sig.inputs ts
   let (call,ts) ← Scalar.Parser.Tuple.caller ts
-  let actuals ← if edits.isEmpty then pure call.actuals else call.actuals.mapM (editedActual edits)
+  let actuals ← if edits.isEmpty then pure call.actuals else
+    Analysis.withMembers call.actuals.length edits fun edited => call.actuals.mapM (editedActual edited)
   let call := {call with actuals}
   guard (distinct sig call.target descriptors (call.staged.map Scalar.Variable.name) cached)
   guard (call.supplied inputs)
