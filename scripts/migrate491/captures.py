@@ -1050,9 +1050,11 @@ def _caller_columns(files, owner, words, rows):
                             producer.member(key, key, {})
                         elif t.start not in provider.input_patterns:
                             provider.replace(t.start, t.end, producer.column_name(provider, key))
-                    elif "{" in key and t.text in producer.binder_prefixes:
-                        if expand_name(key, dict(outer[0][1]))[1] == column:
+                    elif "{" in key and expand_name(key, dict(outer[0][1]))[1] == column:
+                        if t.text in producer.binder_prefixes:
                             provider.replace(t.start, t.end, "{" + producer.column_name(provider, t.text) + "}")
+                        if column in producer.written and not protected:
+                            producer.share({column})
                 if protected:
                     producer.bound.add(column)
 
@@ -1362,9 +1364,9 @@ def _row_selections(files, scopes, rows):
               for src in files.values() for pos, (site, name) in src.trace("table_read")}
     hidden = {(file, name) for src, _, (file, _), name in tables
               if (caller := files.get(src.path_for(file))) and name in caller.hidden_catalogs}
-    written = {(src.path, src.tokens[loop["head"]].line, i, key): (src, src.tokens[first].start)
-               for src in files.values() for loop in src.selectors for i, row in enumerate(loop["cells"])
-               for key, (first, _) in zip(loop["fields"], row)}
+    written = {(src.path, src.tokens[loop["head"]].line, i):
+               {key: (src, src.tokens[first].start) for key, (first, _) in zip(loop["fields"], row)}
+               for src in files.values() for loop in src.selectors for i, row in enumerate(loop["cells"])}
 
     selectors = {(src.path, src.tokens[loop["head"]].line): (src, src.tokens[loop["selector"]].start)
                  for src in files.values() for loop in src.selectors if not loop["cells"]}
@@ -1384,7 +1386,12 @@ def _row_selections(files, scopes, rows):
                 if not selected or (_element_name(selected) if typed else selected) != name:
                     continue
                 file, header, _ = src.authored(site[0], at, col)
-                cell = written.get((file, header, i, column)) or selectors.get((file, header))
+                row = written.get((file, header, i))
+                if row and column not in row:
+                    # A checked column can come from a composed binder.
+                    env = bindings(src, (site[0], at))
+                    column = next((k for k in row if "{" in k and expand_name(k, env)[1] == column), column)
+                cell = row.get(column) if row else selectors.get((file, header))
                 if not cell:
                     break
                 home, offset = cell

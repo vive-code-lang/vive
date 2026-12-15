@@ -439,6 +439,10 @@ so `sizeof` yields 2 for `u16` and 8 for `u64`. In `main`, `T` denotes
 the file's `u32` alias and yields 4. The call to `triple` checks the
 same parameter in an array. The patch passes the complete `T[3]` type
 through `Check`, so its size is 6 or 24 bytes.
+Inside `Relay`, `It{suffix}` forms `Item` with the default `em`. The helper
+reads the row's type. When the suffix is `er`, the row binds `Iter`
+and the same helper reads the file's `Item` alias. The patch keeps
+`Item` as a syntax input so both selections survive.
 
 A [composed row name](../tests/migration/joined_catalog.vive491) can
 coincide with an input. When `S{tail}` forms `Store`, the helper
