@@ -354,6 +354,7 @@ class Draft(Source):
         self.member_terms = defaultdict(list)
         self.qualified_reads = defaultdict(set)
         self.type_rows = defaultdict(list)
+        self.type_reads = set()
         self.selected_types = {}
         self.case_receivers = defaultdict(set)
         self.worker_uses = {}
@@ -711,6 +712,10 @@ class Draft(Source):
                     payload = line, [word for word, _ in uses if "." in word]
                 if table:
                     src._traces.setdefault("table_read", []).append(payload)
+                # The shared syntax trace also contains catalog reads. Keep the
+                # original type sites so T[n] can retain either interpretation.
+                if name in ("syntax_read", "cast_read"):
+                    src.type_reads.add(payload)
                 if name in ("catalog_read", "cast_read"):
                     src._traces.setdefault("syntax_read", []).append(payload)
                 src._traces.setdefault(name, []).append(payload)

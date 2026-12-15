@@ -450,14 +450,16 @@ def _selection_callers(template, owner):
 
 
 def _syntax_sites(src, owner, files, cells):
-    for pos, ((path, index), value) in chain(src.trace("syntax_read"), cells):
+    for read in chain(src.trace("syntax_read"), cells):
+        pos, ((path, index), value) = read
         # Type spelling uses the whole application. Names belong to their
         # individual argument sites, including an interpolated loop field.
         if value.startswith("<"):
             continue
         site = f"{src.path}:{src.position(pos)[0]}"
         if site in owner and (caller := files.get(src.path_for(path))):
-            yield site, pos, caller, value, _expanded_uses(caller, index, owner[site])
+            typed = read in src.type_reads or read in cells
+            yield site, pos, caller, value, _expanded_uses(caller, index, owner[site]), typed
     # Static controls have no output row. Keep the actual enclosing bindings
     # even when a guard skips its entire body.
     reads = defaultdict(dict)
@@ -478,12 +480,12 @@ def _syntax_sites(src, owner, files, cells):
             key, value = _name_input(src, pos, env)
             if key == name and value.isidentifier():
                 name = value
-            yield site, pos, caller, name, [((f"{caller.path}:{at}",), env)]
+            yield site, pos, caller, name, [((f"{caller.path}:{at}",), env)], False
     for line in sorted(reads.keys() - active):
         site = f"{src.path}:{line}"
         for caller in _selection_callers(owner[site], owner):
             for pos, name in reads[line]:
-                yield site, pos, caller, name, ()
+                yield site, pos, caller, name, (), False
 
 
 def syntax_scope(src):
@@ -504,19 +506,20 @@ def _member_sites(src, sites, families, capture, catalogs):
         return
     patterns = defaultdict(list)
     forms = {s["selector"]: s for s in src.selectors}
-    for site, pos, caller, name, selected, uses in sites:
+    for read in sites:
+        site, pos, caller, name, selected, uses, typed = read
         if site in families and name.isidentifier() and (term := _CATALOG.match(src.text, pos)):
             index = src.index_at(pos)
             loop = next((k for k, s in reversed(forms.items()) if s["first"] <= index < s["stop"]), None)
             if loop is not None:
-                patterns[loop, term[0]].append((site, pos, caller, name, selected, list(uses)))
+                patterns[loop, term[0]].append((site, pos, caller, name, selected, list(uses), typed))
                 continue
-        yield site, pos, caller, name, selected, uses
+        yield read
 
     for (loop, pattern), reads in sorted(patterns.items()):
         inherited, overrides = set(), defaultdict(set)
         cells = []
-        for _, _, _, name, selected, uses in reads:
+        for _, _, _, name, selected, uses, _ in reads:
             for route, env in uses:
                 (overrides[name] if name in selected else inherited).add(route)
                 cells.append((name, env))
@@ -589,7 +592,7 @@ def _declaration_reads(src, owner, files, declarations):
     for term, caller, name, index in declaration_types(src, selected, files.values()):
         site = f"{src.path}:{term.line}"
         if site in owner:
-            yield site, term.start, caller, name, _expanded_uses(caller, index, owner[site])
+            yield site, term.start, caller, name, _expanded_uses(caller, index, owner[site]), True
 
 
 def _import_types(src, names):
@@ -640,7 +643,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs,
         opaque = {row[k+1].text for row, k, _ in declarations
                   if row[0].text == "private" and row[k].text == "variant"}
         reads = chain(_syntax_sites(src, owner, files, cells[src]), _declaration_reads(src, owner, files, declarations))
-        for site, pos, caller, value, uses in reads:
+        for site, pos, caller, value, uses, typed in reads:
             if (term := NAME.match(src.text, pos)) and term.span() in src.bound_names:
                 continue  # This site already receives the complete selected name.
             fragment = owner[site]
@@ -677,7 +680,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs,
             if caller is not src and (private := (names & opaque & bindings[caller].keys()) - selected):
                 inherited[caller].update(private)
             needed[caller].update(selected)
-            yield site, pos, caller, value, selected, uses
+            yield site, pos, caller, value, selected, uses, typed
 
     for src in files.values():
         _field_spreads(src, owner, bindings, marks)
@@ -688,13 +691,15 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs,
                 template.share({name})
         qualified = {pos for key in ("bare_members", "member_prefixes") for pos, _ in src.trace(key)}
         qualified.difference_update(src.member_defaults)
-        for site, pos, caller, value, selected, uses in _member_sites(src, sites(src), families, capture, catalogs):
+        for site, pos, caller, value, selected, uses, typed in _member_sites(src, sites(src), families, capture, catalogs):
             fragment = owner[site]
             pasted = selected and (term := NAME.match(src.text, pos)) and "{" in term[0]
             if selected:
                 for route, env in uses:
                     key, target = _name_input(src, pos, env)
-                    root = _selection_root(_element_name(target or ""))
+                    root = _selection_root(target or "")
+                    if typed:
+                        root = _element_name(root)
                     # The caller's static row may fill in the tail after expansion.
                     if pasted and value in selected:
                         root = value
@@ -1369,14 +1374,14 @@ def _row_selections(files, scopes, rows):
         origins = src.origins.get(src.locate(path))
         return origins[line - 1][4] if origins else {}
 
-    def selected_cells(src, site, name, value, paths):
+    def selected_cells(src, site, name, value, paths, typed):
         # The draft records the selected rows from innermost to outermost.
         # A helper can receive a column bound by another fragment's row.
         for steps in paths:
             column = value
             for (at, col), (i, fields) in steps:
                 selected = dict(fields).get(column)
-                if not selected or _element_name(selected) != name:
+                if not selected or (_element_name(selected) if typed else selected) != name:
                     continue
                 file, header, _ = src.authored(site[0], at, col)
                 cell = written.get((file, header, i, column)) or selectors.get((file, header))
@@ -1401,7 +1406,7 @@ def _row_selections(files, scopes, rows):
                                 and expand_name(raw, bindings)[1] == name):
                             yield (home, term.start), site
                 use = f"{p}:{line}"
-        yield from selected_cells(src, site, name, value, paths)
+        yield from selected_cells(src, site, name, value, paths, (pos, (site, name)) in src.type_reads)
 
     type_cells = defaultdict(dict)
     reads = defaultdict(set)

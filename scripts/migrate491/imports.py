@@ -263,8 +263,7 @@ def _local_types(src):
     if not local:
         return {}
     visible = _visible(here, dict(info["exports"]), dict(info["reexports"]))
-    types = set(src.trace("syntax_read")) - set(src.trace("catalog_read"))
-    terms = {n for _, (_, ty) in types for n in type_names(ty)}
+    terms = {n for _, (_, ty) in src.type_reads for n in type_names(ty)}
     # A physical slot can carry the nominal without a Surface type read.
     terms.update(n for p in src.procedures for slot in p["args"] + p["locals"]
                  for n in type_names(slot["type"]))
