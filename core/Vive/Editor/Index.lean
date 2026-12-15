@@ -132,6 +132,14 @@ structure Catalogs where
   rows : Array (Nat × Catalog) := #[]
   tokens : Array Token := #[]
 
+structure FrameSites where
+  locals : Bindings := {}
+  /-- Each projected worker extends the same occurrence map while reading
+      its original bindings. Share unchanged branches across these updates. -/
+  computed : Std.TreeMap String (List (Token × Binding)) := {}
+  /-- Built-in type uses and encoding operations selected by the frame. -/
+  builtinSites : Std.HashSet Position := {}
+
 structure Index where
   doc : Document
   syntaxSites : Thunk (Std.HashSet Position) := doc.syntaxSites
@@ -142,13 +150,9 @@ structure Index where
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   supplied : Thunk SuppliedSites := .pure {}
-  locals : Bindings := {}
-  /-- One authored occurrence can name a different place in each expansion. -/
-  computed : Std.HashMap String (List (Position × Binding)) := {}
+  sites : Thunk FrameSites := .pure {}
   /-- Type declarations hidden by procedures of the same spelling. -/
   hiddenTypes : Symbols := {}
-  /-- Built-in type uses and encoding operations selected by the frame. -/
-  builtinSites : Std.HashSet Position := {}
   prefixes : Array (Nat × String) := #[]
   families : Std.HashMap String Symbols := {}
   /-- Each imported path selects one provider over its entire authored span. -/
@@ -161,11 +165,18 @@ structure Index where
 
 instance : Inhabited Index := ⟨{doc := default}⟩
 
+@[inline] def Index.locals (i : Index) := i.sites.get.locals
+@[inline] def Index.computed (i : Index) := i.sites.get.computed
+@[inline] def Index.builtinSites (i : Index) := i.sites.get.builtinSites
+
+def Index.withLocals (i : Index) (locals : Bindings) : Index :=
+  {i with sites := .pure {i.sites.get with locals}}
+
 def Index.add (i : Index) (name : String) (s : Symbol) : Index :=
   {i with globals := i.globals.insert name s}
 
 def Index.bind (i : Index) (s : Symbol) (scope : Range) : Index :=
-  {i with locals := i.locals.push ⟨s,scope⟩}
+  i.withLocals (i.locals.push ⟨s,scope⟩)
 
 /-- Compute replacement ranges only for a body edit. Ordinary navigation
     needs no additional pass over the source. -/
@@ -461,12 +472,11 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
     s.worker? == target.worker? && (s.callee?.isNone || target.callee?.isNone || s.callee? == target.callee?)
   let key := Identifier.short (if target.kind == .variable then target.target else target.name)
   let mut names := Std.HashSet.ofList [key]
-  let mut scopes := [i.doc.fileScope]
+  let mut scopes : List Binding := [⟨target,i.doc.fileScope⟩]
   if target.kind == .variable then
     -- Places and their argument labels have the same binding name.
     let bindings := i.locals.getD target.target []
-    scopes := (bindings.filterMap fun b => if same b.symbol then some b.scope else none).mergeSort
-      (fun a b => a.start ≤ b.start)
+    scopes := (bindings.filter fun b => same b.symbol).mergeSort (fun a b => a.scope.start ≤ b.scope.start)
   else
     for (n,s) in i.globals do
       if same s then names := names.insert (Identifier.short n)
@@ -490,18 +500,23 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
           names := names.insert (Identifier.short name)
           break
   let mut occurrences : Std.HashMap Position Range := {}
-  for (p,b) in i.computed.getD target.target [] do
+  for (word,b) in i.computed.getD target.target [] do
     if same b.symbol then
-      names := names.insert (Identifier.short b.symbol.name)
-      occurrences := occurrences.insert p b.scope
+      names := names.insert word.unquoted.text
+      occurrences := occurrences.insert (i.doc.start word) b.scope
   let aliases := names.size > 1
   let mut found := #[]
   -- Visit overlapping bindings in source order without repeating a token.
   let mut visited : Position := ⟨0,0⟩
-  for scope in scopes do
+  for b in scopes do
+    let scope := b.scope
     let start := if scope.start < visited then visited else scope.start
     if scope.end ≤ start then continue
     visited := scope.end
+    -- An argument label already identifies exactly one checked occurrence.
+    if b.symbol.callee?.isSome then
+      found := found.push ⟨i.doc.uri,scope⟩
+      continue
     for row in i.doc.rows[start.line:scope.end.line+1] do
       for t in row do
         let word := if t.text.front == '`' then Identifier.short t.unquoted.text else t.text

@@ -272,7 +272,8 @@ pub fn marker [checked]:a.Use => Cell[0]
         ask(14, "references", "pages", 8, pick.index("value2"), context={"includeDeclaration": False}),
         ask(15, "references", "pages", 8, pick.rindex("seed"), context={"includeDeclaration": False}),
         ask(16, "definition", "pages", 7, relay.index("read")),
-        message("shutdown", id=17), message("exit"),
+        ask(17, "references", "middle", 13, load.index("Source"), context={"includeDeclaration": True}),
+        message("shutdown", id=18), message("exit"),
     ]
     for values in both_modes(stream):
         assert values[2] == {**doc("middle"), "range": {"start": at(2, 14), "end": at(2, 20)}}
@@ -293,6 +294,8 @@ pub fn marker [checked]:a.Use => Cell[0]
                               location("pages", 8, pick, "value2")], values[14]
         assert [r["range"]["start"] for r in values[15]] == [at(7, relay.rindex("seed")), at(8, pick.rindex("seed"))]
         assert values[16] == location("pages", 6, worker, "read{k}")
+        uses = [values[10], values[11], location("middle", 13, load, "a.Source{k}")]
+        assert len(values[17]) == len(uses) and all(site in values[17] for site in uses), values[17]
 
     get = "pub fn get(..First, ..Second):word => x +% y"
     frame = "pub frame Pair left:word keep:owner"
@@ -734,7 +737,9 @@ record Entry value:Rank derive copy forget
         open_file("east"), ask(7, "definition", "east", 5, get.index("value1")),
         ask(8, "references", "east", 5, get.rindex("last"), context={"includeDeclaration": True}),
         ask(9, "definition", "east", 5, get.index("item1")),
-        message("shutdown", id=10), message("exit"),
+        open_file("point"), ask(10, "references", "point", 3, page.index("value"), context={"includeDeclaration": True}),
+        ask(11, "references", "point", 3, page.index("Page"), context={"includeDeclaration": False}),
+        message("shutdown", id=12), message("exit"),
     ]):
         assert [(r["uri"], r["range"]["start"]) for r in values[2]] == [(doc("caller")["uri"], at(0, 13)), (doc("caller")["uri"], at(3, 7))]
         assert values[3]["uri"] == values[4]["uri"] == doc("east")["uri"]
@@ -745,6 +750,8 @@ record Entry value:Rank derive copy forget
         assert values[7] == location("point", 3, page, "value{j}"), values[7]
         assert values[8] == [location("point", 3, page, "last"), location("east", 5, get, "b.last")], values[8]
         assert values[9] == location("point", 4, packet, "item{j}"), values[9]
+        assert values[10] == [values[7], location("east", 5, get, "a.value1")], values[10]
+        assert values[11] == [location("east", 5, get, "p.Page1")], values[11]
 
     # The same dotted spelling can name both the callee and its argument.
     call = "fn pick(d:&d.Cell<word>):word => d.value(d.value +% d.other +% d.word)?"

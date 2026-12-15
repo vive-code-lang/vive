@@ -38,12 +38,12 @@ private theorem step (i : α) : (ForInStep.yield i).value = i := rfl
 theorem frames (i : Index) : focus (i.frames ps prefixes) n = focus i n := by
   unfold Index.frames
   index_loops
-  change focus (forIn (ordered i ps) _ _ : Id (MProd Lean.Lsp.Range (MProd Index _))).run.2.1 n = _
-  apply State.preserves (fun t : MProd Lean.Lsp.Range (MProd Index _) => focus t.2.1 n = focus i n) rfl
-  rintro ⟨p,s⟩ mem ⟨bounds,prev,prior⟩ same
+  change focus (forIn (ordered i ps) _ _ : Id (MProd Lean.Lsp.Range Index)).run.2 n = _
+  apply State.preserves (fun t : MProd Lean.Lsp.Range Index => focus t.2 n = focus i n) rfl
+  rintro ⟨p,s⟩ mem ⟨bounds,prev⟩ same
   have original := found mem
   change focus prev n = focus i n at same
-  simp only [Id.run,step,slots]
+  simp only [Id.run,step]
   rw [add _ (fun h => by rw [same,←h,original])]
   exact same
 

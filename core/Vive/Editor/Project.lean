@@ -303,7 +303,7 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let imports := scope.elim #[] (·.imports)
   let declared := signatureNames (scope.elim {} (·.names)) (.mk fun _ =>
     all.flatMap fun dep => dep.fileScopes.toList.map fun (_,sc) => sc.names)
-  idx := {idx with locals := idx.importLabels imports inputs? docs (source?.bind (·.expansion)) declared}
+  idx := {idx with sites := idx.importLabels imports inputs? docs (source?.bind (·.expansion)) declared}
   idx := (privateHeaders idx img).methodUses a.modules file
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body
