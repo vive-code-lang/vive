@@ -2986,15 +2986,19 @@ def rewrite(files, sdk=()):
             line, _ = src.position(pos)
             authored = f"{src.path}:{line}"
             header = fragments.get(authored)
-            if header and name in header.default_names and pos not in src.member_defaults:
+            path, body_line, _ = src.authored(*site, 1)
+            body_site = f"{path}:{body_line}"
+            # A generated worker reads its own parameter when a family
+            # default supplies the parameter name and the read.
+            if (header and families.get(body_site) is not header and
+                    name in header.default_names and pos not in src.member_defaults):
                 root = header.composed.get(name, name)
                 header.share({root})
                 if root != name:
                     header.literal_reads.add((authored, name))
             # A token in a grouped argument or default can refer to a
             # local that the fragment creates before evaluating the input.
-            path, body_line, _ = src.authored(*site, 1)
-            body = owner.get(f"{path}:{body_line}")
+            body = owner.get(body_site)
             if body and (path, body_line) != (src.path, line):
                 body.share_local(name)
             if body and name in body.slots and (fragment := owner.get(authored)):

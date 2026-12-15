@@ -54,11 +54,16 @@ diff --git a/core/Vive/Surface/Frame/Family/Header.lean b/core/Vive/Surface/Fram
 diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/Frame/Family/Instances.lean
 --- a/core/Vive/Surface/Frame/Family/Instances.lean
 +++ b/core/Vive/Surface/Frame/Family/Instances.lean
-@@ -44,2 +44,3 @@ structure Writer where
+@@ -42,4 +42,6 @@
+   mask : Nat → Bool
+-  put : Substring → FamilyBody → Substitution.Bindings → Nat → Buffer → Except String Buffer
++  arguments : ArgumentMap := {}
++  put : ArgumentMap → Substring → FamilyBody → Substitution.Bindings → Nat → Buffer → Except String Buffer
    check : FamilyBody → Except String Unit := fun _ => pure ()
 +  invocations : Invocations := []
    site : Option Nat := none
-@@ -51,6 +52,14 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Sub
+@@ -50,7 +52,15 @@
+     (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) :=
 -  if FamilyDirective.starts head "static" then
 +  if FamilyDirective.starts head "static" then do
 +    if let some ((file,at_),_) := w.invocations.head? then
@@ -75,15 +80,36 @@ diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/F
 +        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "selector_rows",.str w.path,rows]).compress)
 +    return selected
    else .ok none
-@@ -108,6 +117,7 @@ def namedSelection
+@@ -64,2 +74,4 @@
+     let lines := relativeRows b.body
++    let arguments := b.family.names.foldl (fun (m : ArgumentMap) key => m.erase key) w.arguments
++    let w := {w with arguments}
+     b.family.rows.foldlM (init := out) fun s row =>
+@@ -81,5 +93,6 @@
+       | none =>
+-        let next ← w.put head body env i out
++        let next ← w.put w.arguments head body env i out
+         selectionRows w body lines env (i+1) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
+     | some (_, .binding key value) =>
++      let w := {w with arguments := w.arguments.erase key}
+       selectionRows w body lines (env.insert key value) (i+1) out none
+@@ -108,5 +121,9 @@
      codes, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
+-    put := fun _ body env i s => do
 +    invocations := u.invocations
-     put := fun _ body env i s => do
++    arguments := u.arguments u.bindings
++    put := fun arguments _ body env i s => do
        let row ← body.expandRow f.file i env
 -      return s.add {row with origin := {row.origin with file := some f.file}}}
-+      return s.add {row with origin := {row.origin with file := some f.file, invocations := u.invocations, staticCallers := u.staticCallers}}}
++      return s.add {row with origin := {row.origin with
++        file := some f.file, template := body.rows[i]!, arguments,
++        invocations := u.invocations, staticCallers := u.staticCallers}}}
    let result ← selectionRows writer body (relativeRows body) u.bindings 0 (out.selectMode line u.initialMode) none
-   return result.selectMode line (u.after?.getD out.arithmetic)
+@@ -126,3 +143,3 @@
+     (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
+-  selections {codes,path,mask,put := emit codes path fs} b parent out
++  selections {codes,path,mask,put := fun _ => emit codes path fs} b parent out
+ 
 diff --git a/core/Vive/Surface/Frame/Family/Projection.lean b/core/Vive/Surface/Frame/Family/Projection.lean
 --- a/core/Vive/Surface/Frame/Family/Projection.lean
 +++ b/core/Vive/Surface/Frame/Family/Projection.lean

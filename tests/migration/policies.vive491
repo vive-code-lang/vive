@@ -1,7 +1,8 @@
-family Wide(flag,slot)
+family Wide(flag,slot=true)
   static if flag == 1
     places: word
     places slot:word
+    fn identity(slot:word):word = slot
   static else
     places: u8
 
@@ -10,8 +11,8 @@ family Narrow
 defaults ..Narrow
 namespace bump
 fn byte(x) -> y = x +% 1
-instantiate Wide(1,x)
-fn wide(x) -> y = x + 1
+instantiate Wide(1)
+fn wide(true) -> y = identity(true)? + 1
 namespace
 defaults word checked
 fn main():word
