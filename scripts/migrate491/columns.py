@@ -1289,7 +1289,7 @@ def _selectors(src, reads, indexes, places, extra):
         _choose_selector(src, match, i, uses)
 
     def project(form, values, names):
-        return [names.get(root, root) + index + rest
+        return [names.get(re.sub(r"\s*\.\s*", ".", root.strip()), root) + index + rest
                 for root, index, rest in (value.partition("[") for value in values)]
 
     _bind(src, cells, "indexed", set(), project)

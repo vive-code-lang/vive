@@ -11,10 +11,10 @@ private fn i32(x:word) -> bits:word = x & 0xffffffff
 private fn i32_fn(x:i32):i32 => x
 
 codes Pair = Before After
-static for slot width in [false Pair.len]
+static for (slot,width) in [(false, Pair . len)]
   fn copy_place({slot}:word[width]):word => slot[1]
   places slot:word[width]
-  fn selected():word => (if slot then 13 else 11)
+  fn selected():word => (if slot then 13 else width + 9)
 fn copied(false):word => copy_place(false)?
 
 type Tick = u8
