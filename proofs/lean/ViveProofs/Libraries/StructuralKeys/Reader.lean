@@ -49,11 +49,13 @@ def worker [DecidableEq Instr] (kind : Kind) (p : Checked) (q : CheckedProc) (k 
       let child ← relate p t.proc .order k
       let body ← body? q (Owned.orderCode t.name) 2
       return ⟨Owned.ordered t child.down body.down⟩
-  | .hash => do
-    let t ← target p q 1
-    let child ← inspectHash p t.proc k
-    let body ← body? q (Owned.hashCode t.name) 1
-    return ⟨Owned.hashed t child.down body.down⟩
+  | .hash => match k with
+    | .atom a => (body? q (Owned.integerHashCode a) 1).map fun b => ⟨Owned.integerHash b.down⟩
+    | k => do
+      let t ← target p q 1
+      let child ← inspectHash p t.proc k
+      let body ← body? q (Owned.hashCode t.name) 1
+      return ⟨Owned.hashed t child.down body.down⟩
 
 structure Witness (rs : List Record) (p : Checked) (q : CheckedProc) (kind : Kind) (ty : Ty) where
   ordinary : q.decl.nativeLeaf = none

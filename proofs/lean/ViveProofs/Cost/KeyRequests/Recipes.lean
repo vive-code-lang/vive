@@ -40,7 +40,7 @@ inductive Recipe (records : List Record) : Key → List Key → Prop
 theorem Recipe.lookup (plan : Recipe records key xs) : dependencies records key = .ok xs := by
   cases plan with
   | borrowed read => simp [dependencies,read,pure,Except.pure]
-  | fold => rfl
+  | fold => simp [dependencies,Keys.Kind.borrowed?] <;> rfl
   | scalar op v => cases v <;> simp [dependencies,op.1,op.2,pure,Except.pure,bind,Except.bind]
   | record op r => simp [dependencies,op.1,op.2,findDecl?_eq,r,fields,pure,Except.pure,bind,Except.bind]
 
@@ -110,14 +110,14 @@ theorem fromPrimitive {p : Keys.Kind → Prop} (k : Keys.Kind)
     (step : ∀ a b, Recipe rs (a,t) [(b,t)] → p b → p a) : p k := by
   have plain (k : Keys.Kind) (n : k.borrowed? t = none) : p k := by
     by_cases h : k = .hashRef
-    · subst k; exact step _ _ .fold (leaf .foldRef ⟨rfl,by simp⟩)
+    · subst k; exact step _ _ .fold (leaf .foldRef ⟨by simp [Keys.Kind.borrowed?],by simp⟩)
     exact leaf k ⟨n,h⟩
   cases read : k.borrowed? t
   · exact plain k read
   apply step _ _ (.borrowed read)
   apply plain
   cases k <;> simp only [Keys.Kind.borrowed?] at read
-  all_goals (try split at read) <;> cases read <;> rfl
+  all_goals split at read <;> cases read <;> simp [Keys.Kind.borrowed?]
 
 private theorem fundamental (h : Required rs first (k,t)) : ∃ op, Primitive op t ∧ Required rs first (op,t) := by
   revert h

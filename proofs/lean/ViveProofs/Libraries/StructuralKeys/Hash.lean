@@ -33,44 +33,12 @@ theorem seeded (body : Body q seedCode 0) : Unary p q (fun _ => seed) := by
   simp only [Machine.frame,entry_vacant_locals body.vacant]
   exact ⟨2,_,(Library.step (body.site 0) effect).trans (Library.ret (body.site 1)),rfl⟩
 
-private def shuffle (x n : UInt64) := x ^^^ (x >>> (n % 64))
-
-private theorem shift (a : q.code[pc]? = some (.step (.bin .shr 1 (.reg 0) (.lit n)) mid mid))
-    (b : q.code[mid]? = some (.step (.bin .xor 0 (.reg 0) (.reg 1)) last last))
-    (s : Bank) (x : UInt64) (rest : ∀ t : Bank, At p pol q 2 last m (t.put 0 (shuffle x n)) P) :
-    At p pol q 2 pc m (s.put 0 x) P := by
-  refine binary a x n rfl rfl ?_
-  refine binary b x (IR.Bin.shr.eval x n) rfl rfl ?_
-  exact rest _
-
-private theorem round_ (a : q.code[pc]? = some (.step (.bin .shr 1 (.reg 0) (.lit n)) mid mid))
-    (b : q.code[mid]? = some (.step (.bin .xor 0 (.reg 0) (.reg 1)) mul mul))
-    (c : q.code[mul]? = some (.step (.bin .mul 0 (.reg 0) (.lit k)) last last))
-    (s : Bank) (x : UInt64) (rest : ∀ t : Bank, At p pol q 2 last m (t.put 0 (shuffle x n * k)) P) :
-    At p pol q 2 pc m (s.put 0 x) P := by
-  refine shift a b s x ?_
-  intro s
-  exact binary c (shuffle x n) k (read (by decide) _) rfl (rest _)
-
-private def one (x : UInt64) (m : Memory) : Post :=
-  Post.exact true (unary x) m
-
-private theorem mixEnd (site : q.code[8]? = some (.ret true)) (x : UInt64) (s : Bank) :
-    At p pol q 2 8 m (s.put 0 x) (one x m) :=
-  At.finish site (unary x) rfl ⟨rfl,rfl,rfl⟩
-
 theorem finalizer (body : Body q mixCode 1) : Unary p q Vive.Collections.mixKey := by
   intro pol m x
-  have run_ : Produces p pol (Machine.frame q (unary x)) m (one (Vive.Collections.mixKey x) m) := by
-    refine Produces.start body (n := 2) (s := Bank.empty.put 0 x) ?_ rfl
-    refine round_ (body.site 0) (body.site 1) (body.site 2) _ _ ?_
-    intro s
-    refine round_ (body.site 3) (body.site 4) (body.site 5) _ _ ?_
-    intro s
-    refine shift (body.site 6) (body.site 7) _ _ ?_
-    exact mixEnd (body.site 8) _
-  obtain ⟨fuel,ran⟩ := Produces.returns run_
-  exact ⟨fuel,ran⟩
+  apply Produces.returns
+  refine Produces.start body (n := 2) (s := Bank.empty.put 0 x) ?_ rfl
+  iterate 8 refine binary (body.site _) _ _ rfl rfl ?_
+  exact At.finish (body.site 8) (unary (Vive.Collections.mixKey x)) rfl ⟨rfl,rfl,rfl⟩
 
 def pipeline (first fold finish : String) : List Instr :=
   [.step (.call first [] [1] []) 1 1,

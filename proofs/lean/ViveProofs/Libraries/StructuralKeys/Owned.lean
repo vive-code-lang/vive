@@ -88,6 +88,34 @@ theorem equalFrom (t : Target p) (child : RelatedFrom initial .equality p t.proc
 theorem equal (t : Target p) (child : Related .equality p t.proc k) (body : Body q (equalCode t.name) 3) :
     Equal p q k := equalFrom t child body
 
+def integerHashCode (a : Atom) : List Instr :=
+  let ops := Vive.Compiler.Correspondence.Traversal.integerHash a.rep (a matches .word)
+  ops.zipIdx.map (fun (op,i) => .step op (i+1) (i+1)) ++ [.ret true]
+
+private theorem bits (ready : Atom.Ready a x) : Keys.Integer.bits a.rep x = a.bits x := by
+  rw [Keys.Integer.bits,← Atom.decode ready]
+  cases a with
+  | integer => rfl
+  | word | octet =>
+    change intWord (Keys.value x).toNat = Keys.value x
+    rw [← IntDomain.decode_word]
+    exact IntRep.encode_decode64 false _
+
+theorem integerHash (body : Body q (integerHashCode a) 1) : Hashed p q (.atom a) := by
+  intro pol m x ready state
+  have atom : Atom.Ready a x := ready
+  let out := operand x ((Plan.atom a).hash x)
+  apply Produces.returns
+  refine Produces.start body (n := 3) (s := (Bank.empty.set 0 (some x)).put 1 state) ?_ rfl
+  cases a
+  case' word => obtain ⟨w,rfl⟩ := atom
+  case' octet | integer =>
+    refine Keys.Integer.readBits (body.site 0) x (Atom.plain atom) rfl rfl ?_
+    rw [bits atom]
+  all_goals
+    iterate 10 refine Fold.binary (body.site _) _ _ rfl rfl ?_
+    exact At.finish (body.site _) out rfl ⟨rfl,rfl,rfl⟩
+
 theorem hashed (t : Target p) (child : Hashing p t.proc k) (body : Body q (hashCode t.name) 1) : Hashed p q k := by
   intro pol m x a state
   obtain ⟨fuel,run_⟩ := child pol m x a state

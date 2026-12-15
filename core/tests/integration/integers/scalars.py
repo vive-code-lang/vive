@@ -122,6 +122,8 @@ def integer_bounds():
     yield Probe('lookup', [u8, u16], u64, [(2, 256, 90), (3, 1, None), (0, 0, None)])
     yield Probe('slot_value', [u8, u64], u64, [(254, 1, 9), (255, 0, 9), (255, 1, None)])
     yield Probe('position', [i16], u64, [(-1, None), (0, None), (255, 255), (256, None)])
+    yield Probe('signed_digest', [i32], u64, [(-1, 0xFF53525ED3BD51CD), (-2**31, 0x977C8534FBDE60F2)],
+                CORE / 'bench/derived-keys/keys.vive')
     yield Probe('same_words', [u64, u64], u64, [(2**63, 2**63, 1), (2**63, 0, 0)],
                 CORE / 'bench/derived-keys/keys.vive')
     yield Probe('matched', [u8, u8], u8, [(255, 255, 255), (128, 0, None), (0, 0, 0)])

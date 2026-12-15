@@ -7,7 +7,7 @@ namespace ViveProofs.Diagnostics.KeySources
 open Vive.Core
 
 /-- The instruction vocabulary of the three direct generator forms. -/
-def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","int.le","int.lt","bool-word","add","int.eq","select.eq"]
+def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","int.le","int.lt","bool-word","add","int.eq","select.eq","shr"]
 
 def wordOrder (d : Proc) : List String → Bool
   | ["value.cmp",_,a,_] => ((ValueInputs.bodyScope d).slots.map fun slot => (slot.name,slot.ty)).contains (a,Ty.word)

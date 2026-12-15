@@ -15,7 +15,8 @@ if __name__ == '__main__':
     cover('slot_value', 'sourceEvaluation')
     cover('next_step', 'sourceFramed')
     cover('matched', 'sourceEvaluation')
-    cover('same_words', 'renderedExport', CORE / 'bench/derived-keys/keys.vive')
+    for root in ('same_words', 'word_alias', 'signed_digest'):
+        cover(root, 'renderedExport', CORE / 'bench/derived-keys/keys.vive')
     cover('matched', 'renderedExport')
     cover('ranked', 'sourceFramed')
     cover('ranked', 'renderedExport')

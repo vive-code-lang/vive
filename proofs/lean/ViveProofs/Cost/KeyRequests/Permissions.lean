@@ -40,7 +40,7 @@ theorem Permitted.concrete (p : Permitted rs k) : Concrete rs k.2 :=
 private theorem uses (r : Uses k d) (hit : k.borrowed? t = some b) : Uses b d := by
   rcases r with rfl|⟨_,rfl⟩
   · exact .inl rfl
-  cases hit
+  simp [Keys.Kind.borrowed?] at hit
 
 private theorem projected {r : Record} (chosen : Uses k d) (row : findDecl? rs Record.name n = some r)
     (read : d.children rs (.named n ts) = some xs) (m : f ∈ fields k r ts) : f.ty ∈ xs := by

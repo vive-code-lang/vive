@@ -75,6 +75,14 @@ private def wordRelation (comparing : Bool) : Steps :=
     else .select .eq 2 (.reg 3) (.reg 4) (.lit 1) (.lit 0)
   .next (read 3 0) (.next (read 4 1) (.next (.op finish) stop))
 
+/-- An integer contributes one word before the finalizer. -/
+def integerHash (r : IntRep) (word : Bool) : List Op :=
+  let shift := fun n => [Op.bin .shr 2 (.reg 1) (.lit n),Op.bin .xor 1 (.reg 1) (.reg 2)]
+  let mul := fun n => [Op.bin .mul 1 (.reg 1) (.lit n)]
+  let (load,i) := if word then ([],0) else ([Op.scalar 2 (.integer ⟨.bits,r,.word⟩ (.reg 0) (.lit 0))],2)
+  load ++ [.bin .xor 1 (.lit 14695981039346656037) (.reg i)] ++
+    mul 1099511628211 ++ shift 30 ++ mul 13787848793156543929 ++ shift 27 ++ mul 10723151780598845931 ++ shift 31
+
 /-- Typed predicates on owned or projected scalar operands. -/
 def integerRelation (r : IntRep) (borrowed comparing : Bool) : List Op :=
   let first := if borrowed then (if comparing then 5 else 4) else 0
@@ -89,7 +97,9 @@ def integerRelation (r : IntRep) (borrowed comparing : Bool) : List Op :=
     independent control and operand specification. -/
 def describe (records : List Record) (kind : Keys.Kind) (t : Ty) : Option Steps :=
   match kind with
-  | .hash => some <| .next (borrow 2 0) (owned .hashRef t [2] [2,1] stop)
+  | .hash => some <| match t.intDomain? with
+    | some d => (integerHash d.rep (t == .word)).foldr (fun op => .next (.op op)) stop
+    | none => .next (borrow 2 0) (owned .hashRef t [2] [2,1] stop)
   | .compare | .equal =>
     let comparing := kind == .compare
     let scalar := fun r => (integerRelation r false comparing).foldr (fun op => .next (.op op))

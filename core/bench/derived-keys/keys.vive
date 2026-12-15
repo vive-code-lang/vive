@@ -6,6 +6,8 @@ resource Pending id:word
 
 pub fn same_words(left right:word): word => same(left, right)?
 
+pub fn signed_digest(key:i32): word => digest(key)?
+
 pub fn empty_record() -> result:word
   using left := Empty()
   using right := Empty()

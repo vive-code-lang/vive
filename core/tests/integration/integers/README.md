@@ -230,8 +230,7 @@ Run the same coverage command with `matched` to check equality on `u8`.
 If the bytes differ, `matched` refuses and leaves the caller’s output untouched. `ref.eq` writes 1 for equal and 0 for different.
 The `sourceProgram` and `sourceEvaluation` checks follow the read of `left` after the equality test.
 [Scalar allocation](../../../Vive/Core/SSA/Builder.lean) gives each restored key argument a fresh name on both exits, just as it does for the specialized call.
-These comparisons can compile without parsing the structural key library.
-The compiler loads that library on the first template request, such as the hash pipeline.
+The compiler derives these comparisons and integer value hashes directly.
 The [key worker proof](../../../../proofs/lean/ViveProofs/Libraries/IndexedSort/Keys/Integer.lean)
 establishes both equality results and shows how adding the results of `right ≤ left` and `right < left` gives this rank in the declared signed or unsigned order.
 

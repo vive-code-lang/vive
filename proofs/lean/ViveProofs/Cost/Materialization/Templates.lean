@@ -58,7 +58,9 @@ private theorem prepare (r : Ready (supplied lib)) (body_ : Recipe rs (k,t) chil
     Emitted (supplied lib) (Keys.derive lib rs k t name helper) := by
   cases body_ with
   | borrowed h => simp only [Keys.derive,h]; exact leaf _
-  | fold => exact fetch r (r.primary _ List.mem_cons_self) _ _
+  | fold =>
+    simp [Keys.derive,Kind.borrowed?,bind,Except.bind]
+    exact fetch r (r.primary _ List.mem_cons_self) _ _
   | record op row =>
     simp [Keys.derive,op.1,op.2,row,bind,Except.bind]
     exact leaf _

@@ -447,7 +447,7 @@ Removal preserves the query and searches once. A miss leaves its outputs vacant.
 
 ## Choose how keys compare
 
-The default tables use structural keys. A `K:key` can be a word, an owned word array or a record of key fields. Equality examines word values, array lengths and contents, and record fields in declaration order. Independently allocated keys can compare equal. A structural key excludes buffers and indexed storage, including inside a record. The map value type has no key bound. Full-hash collisions require a content comparison. The default deterministic hash is intended for trusted inputs. [Structural key library](structural_keys.vive)
+The default tables use structural keys. A `K:key` can be a word, a fixed-width or interval integer, an owned word array or a record of key fields. An integer contributes one 64-bit word to the structural hash. Negative values are sign-extended. Equality examines integer values, array lengths and contents, and record fields in declaration order. Independently allocated keys can compare equal. A structural key excludes buffers and indexed storage, including inside a record. The map value type has no key bound. Full-hash collisions require a content comparison. The default deterministic hash is intended for trusted inputs. [Structural key library](structural_keys.vive)
 
 The workers in [`std.structural_keys`](structural_keys.vive) read their key operands.
 A `u8` or shared `&u8` compares and folds by its unsigned value from 0 to 255.

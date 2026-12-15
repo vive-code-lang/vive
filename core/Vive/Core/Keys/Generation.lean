@@ -96,12 +96,20 @@ def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
     Folding observes the sign-extended bits. -/
 def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let testing := kind == .equal
-  let direct := testing || kind == .compare
+  let hashing := kind == .hash
+  let direct := testing || hashing || kind == .compare
   let folding := kind == .foldRef
-  let operands := if folding then ["key"] else ["left","right"]
+  let operands := if folding || hashing then ["key"] else ["left","right"]
   let output := slot "out" .word (!testing)
   let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ if testing then [] else [output]
-  let entry := if folding then
+  let entry := if hashing then
+    let shift := fun n => [["shr","t","out",n],["xor","out","out","t"]]
+    let mul := fun n => [["mul","out","out",n]]
+    let (load,x) := if ty == .word then ([],"key") else ([["int.bits","t","key"]],"t")
+    ([slot "t" .word],load ++ [["xor","out","14695981039346656037",x]] ++
+      mul "1099511628211" ++ shift "30" ++ mul "13787848793156543929" ++
+      shift "27" ++ mul "10723151780598845931" ++ shift "31")
+  else if folding then
     let bits := slot "keyBits" .word
     let (locals,load) := if ty == .word then ([bits],[["dup","keyBits","key"]])
       else ([slot "x" ty,bits],[["dup","x","key"],["int.bits","keyBits","x"]])
