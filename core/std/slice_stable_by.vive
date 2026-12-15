@@ -81,15 +81,13 @@ namespace stable
   fn run_end<P,T> data policy first end -> stop backward
     i := first + 1
     if i >= end return end, 0
-    scan := fn(back:word) -> stop backward
+    scan := fn(back:word):word
       last := i
       while last + 1 < end && (slice_view_order_code_at(.., last, last + 1)? == 2) == back
         last++
-      return last + 1, back
-    if slice_view_order_code_at(.., first, i)? == 2
-      invoke scan 1 stop backward?
-      return
-    invoke scan 0 stop backward?
+      return last + 1
+    if slice_view_order_code_at(.., first, i)? == 2 return scan(1)?, 1
+    return scan(0)?, 0
 
   fn merge_indices<P,T> data policy, src:owner edit dst:owner, first middle end
     expand IndexedMerge ..
