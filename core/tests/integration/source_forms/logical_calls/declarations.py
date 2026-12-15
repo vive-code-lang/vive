@@ -25,7 +25,7 @@ class Declarations(Caller):
         path = "q." * 131072 + "K"
         for body, issue in [
             (f"pub fn caller(xs:&u8[{path}::A+1]):word => 0", f":2:22: S_SYNTAX: unknown code '{path}::A'"),
-            (f"pub fn caller(rows:bytes[]):word => rows[0].{path}.len + K::A", "unknown record 'bytes'"),
+            (f"record Row len:word\npub fn caller(rows:bytes[]):word => rows[0].{path}.len + K::A", "unknown record 'bytes'"),
         ]:
             self.source.write_text("codes K = A B\n" + body + "\n")
             self.assert_rejected([VIVE, "check", self.source], issue)

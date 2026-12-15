@@ -55,18 +55,22 @@ def RecordShapes.indexedAliasType? (shapes : RecordShapes) (aliases : NamedPlace
   (shapes.project path.ty fields).toOption
 
 /-- Observe the declared type, never the subscript or the contents. -/
-def RecordShapes.placeEvidence (shapes : RecordShapes) (lookup : String → Option String) :
-    Expr → Option String
-  | .name t => lookup t.text
-  | .field base f => do (shapes.project (← shapes.placeEvidence lookup base) [f.text]).toOption
-  | .index base .. => do return (← shapes.indexed? (← shapes.placeEvidence lookup base)).2
-  | .unary op e => do
-    let ty ← shapes.placeEvidence lookup e
-    if op.text == "edit" || op.text == "move" then return ty
-    guard (op.text == "&")
-    let ty := unanchored ty
-    return if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">"
-  | _ => none
+def RecordShapes.placeEvidence (shapes : RecordShapes) (lookup : String → Option String)
+    (place : Expr) := walk place #[]
+where
+  walk : Expr → Array Expr → Option String
+    | .name t, path => do path.foldrM step (← lookup t.text)
+    | e@(.field base _), path | e@(.index base ..), path => walk base (path.push e)
+    | e@(.unary op base), path =>
+      if op.text == "edit" || op.text == "move" then walk base path
+      else if op.text == "&" then walk base (path.push e) else none
+    | _, _ => none
+  step : Expr → String → Option String
+    | .field _ f, ty => (shapes.projectField ty f.text).toOption
+    | .index .., ty => (shapes.indexed? ty).map Prod.snd
+    | _, ty => -- Only a borrow remains on the path.
+      let ty := unanchored ty
+      some (if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">")
 
 def RecordShapes.shapeOf? (shapes : RecordShapes) (lookup : String → Option String)
     (place : Expr) : Option RecordShape := do

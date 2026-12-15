@@ -141,6 +141,13 @@ def RecordShapes.comparisonLeaves (shapes : RecordShapes) (ty : String) (isProdu
 def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option RecordShape := do
   shapes.lookup? (← shapes.referred? ty).1
 
+@[inline] def RecordShapes.projectField (shapes : RecordShapes) (ty field : String)
+    (throughRef := true) : Except String String := do
+  let (_,shape,bindings) ← shapes.applied ty throughRef
+  let some child := shape.field? field | throw s!"unknown field '{field}'"
+  let child := (shapes.fieldNames shape).resolve child
+  if bindings.isEmpty then pure child else specializeType bindings child
+
 /-- A projected place keeps its specialized field type through nested
     records and a shared reference to the enclosing object. -/
 @[specialize] def RecordShapes.projectWith (shapes : RecordShapes) (name : α → String)
@@ -149,12 +156,7 @@ def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option Record
   let mut throughRef := true
   for key in path do
     if let some child := layout? parent key then parent := child
-    else
-      let field := name key
-      let (_,shape,bindings) ← shapes.applied parent throughRef
-      let some child := shape.field? field | throw s!"unknown field '{field}'"
-      let child := (shapes.fieldNames shape).resolve child
-      parent ← if bindings.isEmpty then pure child else specializeType bindings child
+    else parent ← shapes.projectField parent (name key) throughRef
     throughRef := false
   return parent
 
