@@ -728,6 +728,26 @@ pub fn caller(a b:word):word
         assert [observe(fn, start, 2)[0] for start in (0, 1)] == [5, 8]
         self.check_framed("sourceOwnership", "octetLoans")
 
+    def test_indexed_window_saves_a_shared_cut_before_its_count_edits_it(self):
+        fn = self.export("""pub record Row repr C cells:u16[3] derive copy forget
+fn count(edit a:word):word
+  a +%= 1
+  return 1
+fn mark(head:view<u16>, edit item:mutview<u16>):word
+  item[0] = 9
+  return head.len
+pub fn caller(edit rows:mutview<Row>, i:word, edit a:word):word
+  on fail return 99
+  return mark(rows[i].cells[..a], edit rows[i].cells[a,count(edit a)?])?
+""", [c.POINTER(c.c_uint16), c.c_size_t, WORD, OUT])
+        data = (c.c_uint16 * 3)()
+        a = WORD(2)
+        assert observe(fn, data, 1, 0, c.byref(a))[0] == 2
+        assert a.value == 3 and list(data) == [0, 0, 9]
+        assert observe(fn, data, 1, 0, c.byref(a))[0] == 99
+        assert a.value == 4 and list(data) == [0, 0, 9]
+        self.check_framed("sourceOwnership")
+
     def test_partitioned_field_arguments(self):
         source = """record Frame data:u16[4] derive copy forget
 fn stamp(hi:view<u16>, edit mid:mutview<u16>, bias:word, lo:view<u16>):word

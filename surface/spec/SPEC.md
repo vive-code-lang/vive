@@ -7506,7 +7506,10 @@ A shared record reference can lend a visible nested buffer field directly. For e
 An indented logical call can use `scan(data[at,count])?` for a shared
 byte input or `shade(edit packet.tags[0,n])?` for an edit. The second
 coordinate is a byte count. The caller evaluates both coordinates in
-argument order before lending storage. With one index, `data[at]` still
+argument order before lending storage.
+For example, in `mark(rows[i].cells[..a], edit rows[i].cells[a,count(edit a)?])?`
+both windows use the old cut. The count runs after its own offset is saved.
+A later window sees the new value of `a`. With one index, `data[at]` still
 reads one element. Use `data[first..stop]` for an exclusive endpoint.
 
 A tuple can lend disjoint windows from byte views, typed views, fixed

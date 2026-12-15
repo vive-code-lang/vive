@@ -439,8 +439,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
             else w.openView site eval.coordinateInput write dst? f.type
           else eval.valuePlace (if write then .unary (a.site.token "edit") parent else parent)
           if let some j := shared? then views := views.modify j (·.remember place view rows)
-          if array?.isSome && edits then saved := {}
           if typed?.isNone && Callables.entireWindow first count then
+            if edits then saved := {}
             names := names.insert f.name view
             continue
           opened? := some view
