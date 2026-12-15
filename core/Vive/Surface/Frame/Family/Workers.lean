@@ -67,8 +67,8 @@ private def workerKeyword? (ts : Array Token) (head : Nat) : Option String :=
 private structure Head where
   start : Nat
   conditions : List WorkerCondition
-  roles : List String
-  types : List Nat
+  roles : Std.HashSet String
+  types : Std.HashSet Nat
 
 @[inline] private def input (bound : String → Bool) (name : String) :=
   bound (Source.memberName name) || name.contains '{'
@@ -111,7 +111,8 @@ private def atKeyword (candidate : String → Bool)
     -- same name. Its role starts after the last keyword.
     let binds (name : String) := candidate name || paired &&
       (name == Family.roleKey opener || name == Family.roleKey ts[head]!.text)
-    return ⟨head,conditions,(names.map (Source.memberName ∘ Token.text)).filter binds,types⟩
+    let roles := (names.map (Source.memberName ∘ Token.text)).filter binds
+    return ⟨head,conditions,.ofList roles,.ofList types⟩
   if !moved then return (read first).toList
   let second := (read (first+1)).toList
   if choice?.isNone then return second

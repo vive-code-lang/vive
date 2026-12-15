@@ -43,7 +43,7 @@ structure Scope where
   inner : Substitution.Bindings
   end? : Option Nat
   depth : Nat
-  workerTypes? : Option (List Nat) := none
+  workerTypes? : Option (Std.HashSet Nat) := none
 
 private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
@@ -237,7 +237,7 @@ private def workerScope (sources : Array RowOrigin) (ts : Array Token) (i : Nat)
     let key := "{" ++ name ++ "}"
     let env := env.erase name
     if env.contains key then env else env.insert key (outer.getD name name)) outer
-  return ⟨column,head,head,head+1,outer,inner,none,0,some (annotations.map (· + head))⟩
+  return ⟨column,head,head,head+1,outer,inner,none,0,some (.ofList (annotations.map (· + head)))⟩
 
 /-- A matching delimiter ends an inline selection. An indented scope
     ends only at the beginning of a logical row. -/
@@ -502,7 +502,7 @@ def placeSite (t : Token) := match t.role with
   | [] => outer
   | s::_ =>
     if i >= s.body then
-      if s.workerTypes?.any (fun (types : List Nat) => types.contains i || interpolated sources t) then s.outer else s.inner
+      if s.workerTypes?.any (fun types => types.contains i || interpolated sources t) then s.outer else s.inner
     else if i < s.binder || i >= s.selector then s.outer
     else if ts[i-1]!.text == "{" then {} else s.inner
 
