@@ -4,15 +4,19 @@ import Vive.Core.Reference.Host
 
 open Vive.Core
 
-/-- Both a parsed declaration and an already constructed procedure use this classifier. -/
+/-- A read-only foreign byte input remains live and unedited across a borrowing call. -/
 example (d : Proc) (s : Slot) (ty : s.ty = .bytes) :
     Foreign.checkedParam d s = .ok .readBytes ↔
-      d.foreignMode = .noescape ∧ s.live = true ∧
-        d.liveOnExit true s = true ∧ d.liveOnExit false s = true := by
-  cases m : d.foreignMode <;> cases l : s.live <;> cases y : d.liveOnExit true s <;>
-    cases n : d.liveOnExit false s <;>
-    simp [Foreign.checkedParam, Foreign.param, ty, m, l, y, n] <;>
-    first | rfl | exact fun impossible => nomatch impossible
+      d.foreignMode.borrowsBytes ∧ s.live ∧ d.liveOnExit true s ∧
+        d.liveOnExit false s ∧ ¬Foreign.editsInput d s := by
+  cases b : d.foreignMode.borrowsBytes <;> cases l : s.live <;>
+    cases y : d.liveOnExit true s <;> cases n : d.liveOnExit false s <;>
+    cases e : Foreign.editsInput d s <;>
+    simp [Foreign.checkedParam, Foreign.param, Foreign.methodParam, ty, Ty.isByteView, Ty.byteCarrier, b, l, y, n, e] <;>
+    first | rfl | (intro h; contradiction) | skip
+  intro h
+  generalize ObjectShape.allBitsValid [] Ty.bytes = v at h
+  cases v <;> split at h <;> simp at h <;> cases h
 
 private def wordLeaf := "extern c proc read = raw in a:word ok = err =\n"
 
