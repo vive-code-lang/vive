@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Surface.Frame.CallScope.Siblings
 import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.ResidentRows
@@ -368,7 +369,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let place := (← get).path
   let mut rows ← shared.rows place args byteProjection?
   let mut views := shared.fields
-  let peers : Thunk (Array Expr) := ⟨fun _ => args.filter (· matches .unary {text := "edit", ..} _)⟩
+  let peers := Core.deferredIndex fun _ => args.filter (· matches .unary {text := "edit", ..} _)
   let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
   let s ← get
