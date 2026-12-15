@@ -56,7 +56,7 @@ private theorem chosen (read : CodeGroup.read (vocabulary d) = .ok g)
   have same := Members.count (d:=d) (Codes.read_sound read).numbered (column_iff.mp selected).1 filled
   rw [←rowKeys_iff (f:=f) same,keys,read]
   simp only [bind,Except.bind,selected,Array.toList_inj]
-  cases d.body.foldlM (Builder.add g f j) {} (start:=1) <;> simp [pure,Except.pure]
+  cases d.body.foldlM (Builder.add g f j) (.start g.members.size) (start:=1) <;> simp [pure,Except.pure]
 
 theorem labels_iff (read : CodeGroup.read (vocabulary d) = .ok g) (filled : Present d) :
     keys d field = .ok labels ↔ Labels d field g.members.toList labels.toList := by

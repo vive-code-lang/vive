@@ -82,21 +82,12 @@ theorem Effect.document (h : Effect fields (initial d fields) out rows) :
   rw [Array.toList_zip,col,head]
   rfl
 
-private theorem bodyFold (d : Declaration) (fields : Array Column) (init : Matrix) :
-    d.body.foldlM (Matrix.append codes fields locate) init (start := 1) =
-    (d.body.toList.drop 1).foldlM (Matrix.append codes fields locate) init := by
-  have tail : (d.body.extract 1 d.body.size).toList = d.body.toList.drop 1 := by
-    rw [Array.toList_extract,List.extract]
-    apply List.take_of_length_le
-    simp
-  rw [Array.foldlM_start_stop,←Array.foldlM_toList,tail]
-
 private theorem compiled (h : Schema d layout) (read : columns d locate = .ok fields) :
     elaborate codes d locate = (do
       let data ← (d.body.toList.drop 1).foldlM (Matrix.append codes fields locate) (initial d fields)
       return data.declarations d fields) := by
   simp only [elaborate,read,columns_present h read,Bool.false_eq_true,↓reduceIte,bind,Except.bind]
-  rw [bodyFold]
+  rw [Lists.foldlM_drop]
   rfl
 
 /-- A header with attributes elaborates iff the schema is valid and unique,

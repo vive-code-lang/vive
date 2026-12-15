@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import ViveProofs.CodeColumns.Cells
 
 namespace ViveProofs.CodeColumns
@@ -42,13 +43,10 @@ theorem schema_iff (d : Declaration) : schema? d = some fields ↔ Schema d fiel
 
 theorem vocabulary_names (h : Schema d cols) :
     Codes.names (vocabulary d).body = (d.body.toList.drop 1).flatMap (fun row => row.words.take 1) := by
-  have tail : (d.body.extract 1 d.body.size).toList = d.body.toList.drop 1 := by
-    rw [Array.toList_extract,List.extract]
-    apply List.take_of_length_le
-    simp
   simp only [vocabulary,(schema_iff d).mpr h,Option.isNone_some,Bool.false_eq_true,↓reduceIte,
     Codes.names]
-  rw [Array.foldl,Array.foldlM_start_stop,←Array.foldl,Array.emptyWithCapacity_eq,←Array.map_eq_foldl,Array.toList_map,tail,List.flatMap_map]
+  rw [Array.foldl,Array.foldlM_start_stop,←Array.foldl,Array.emptyWithCapacity_eq,←Array.map_eq_foldl,Array.toList_map,
+    Lists.extract_drop,List.flatMap_map]
   rfl
 
 def Dense (g : CodeGroup) : Prop := ∀ i (h : i < g.members.size), g.members[i].2 = i

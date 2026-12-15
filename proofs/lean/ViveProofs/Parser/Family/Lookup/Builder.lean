@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import Vive.Surface.Frame.Family.Lookup
 import ViveProofs.Grammar.ByteCells
 
@@ -50,7 +51,8 @@ private theorem add_ok {g : CodeGroup} {b : Builder} {row : Line} (at_ : g.membe
     Builder.add g f j b row = .ok out ↔
       bs ≠ #[] ∧ bs ∉ b.keys.toList.map Prod.fst ∧ out = push b (bs,tag) := by
   rw [Builder.add,rawAt]
-  simp only [ok,Except.tryCatch,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
+  simp only [ok,Except.tryCatch,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,
+    Std.HashSet.containsThenInsert_fst,Std.HashSet.containsThenInsert_snd]
   rw [← key_nonempty,← model.marked,Std.HashSet.mem_iff_contains]
   cases bs.isEmpty <;> cases b.seen.contains bs <;>
     simp [invalidCodeRow,Vive.Surface.failAt,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,push,pure,Except.pure,eq_comm]
@@ -117,16 +119,12 @@ private theorem Seen.fold {g : CodeGroup} {es : List (String × Nat)} {rs : List
           exact ⟨s,ok,eq⟩
 
 theorem rowKeys_iff {g : CodeGroup} {rs : Array Line} (same : g.members.size = rs.size-1) :
-    (∃ s, rs.foldlM (Builder.add g f j) {} (start:=1) = .ok s ∧ s.keys.toList = out) ↔
+    (∃ s, rs.foldlM (Builder.add g f j) (.start g.members.size) (start:=1) = .ok s ∧ s.keys.toList = out) ↔
       Mapped j g.members.toList (rs.toList.drop 1) out ∧ (out.map Prod.fst).Nodup := by
-  have start : Seen {} := ⟨by simp,by simp⟩
+  have start : Seen (.start g.members.size) := ⟨by simp [Builder.start],by simp [Builder.start]⟩
   have shape : g.members.toList.length = (rs.toList.drop 1).length := by simpa
   have eq := start.fold (f:=f) (j:=j) (out:=out) rfl shape
-  have tail : (rs.extract 1 rs.size).toList = rs.toList.drop 1 := by
-    rw [Array.toList_extract,List.extract]
-    apply List.take_of_length_le
-    simp
-  rw [Array.foldlM_start_stop,←Array.foldlM_toList,tail,eq]
+  rw [Lists.foldlM_drop,eq]
   constructor
   · rintro ⟨_,h,rfl,unique⟩; exact ⟨h,unique⟩
   · rintro ⟨h,unique⟩; exact ⟨out,h,rfl,unique⟩

@@ -68,14 +68,11 @@ theorem ByteRows.pool (cells : ByteRows a j parts) (bytes : col.encoding = .byte
     (ByteColumn.read a col j).pool.get = .ok (packed parts) := by
   let rows := a.declaration.body
   have count : rows.size-1 = parts.length := by simpa [rows] using Matches.length cells
-  have tail : (rows.extract 1 rows.size).toList = rows.toList.drop 1 := by
-    rw [Array.toList_extract,List.extract]
-    apply List.take_of_length_le; simp
   change BytePool.column rows (byteValue a col j) = _
   unfold BytePool.column
   have made := contents cells bytes ("",#[0])
   unfold width at made
-  rw [Array.foldlM_start_stop,←Array.foldlM_toList,tail,count]
+  rw [Lists.foldlM_drop,count]
   dsimp only [rows]
   rw [made]; rfl
 

@@ -45,6 +45,14 @@ theorem lookup_iff [BEq α] [LawfulBEq α] {xs : List (α × β)} (keys : (xs.ma
     · have skip : (name == k) = false := by simp [hit]
       simp [List.lookup,hit,skip,ih keys.2]
 
+theorem extract_drop (xs : Array α) (start : Nat) :
+    (xs.extract start xs.size).toList = xs.toList.drop start := by simp [List.take_of_length_le]
+
+/-- Read the remaining rows from the current array index. -/
+theorem foldlM_drop [Monad m] (xs : Array α) (start : Nat) (f : σ → α → m σ) (init : σ) :
+    xs.foldlM f init (start := start) = (xs.toList.drop start).foldlM f init := by
+  rw [Array.foldlM_start_stop,←Array.foldlM_toList,extract_drop]
+
 /-- Fuse a checked projection and a pure left fold, preserving the first error. -/
 theorem foldlM_mapM (ws : List α) (describe : α → Except ε β) (add : σ → β → σ) (start : σ) :
     (ws.foldlM (fun s w => return add s (← describe w)) start : Except ε σ) =

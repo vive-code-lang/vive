@@ -53,22 +53,26 @@ def column (d : Source.Declaration) (field : String) : Except String Nat := do
   return index
 
 structure Builder where
-  seen : Std.HashSet (Array UInt8) := {}
-  keys : Array Key := #[]
+  seen : Std.HashSet (Array UInt8)
+  keys : Array Key
+
+def Builder.start (n : Nat) : Builder := ⟨.emptyWithCapacity n,.emptyWithCapacity n⟩
 
 def Builder.add (codes : CodeGroup) (field : String) (index : Nat) (b : Builder) (row : Source.Line) :
     Except String Builder := do
   let some raw := row.words[index+1]? | invalidCodeRow row s!"missing lookup key '{field}'"
   let key ← (CodeColumns.readBytes raw).tryCatch (invalidCodeRow row)
   if key.isEmpty then invalidCodeRow row s!"empty lookup key in '{field}'"
-  if b.seen.contains key then invalidCodeRow row s!"duplicate lookup key in '{field}'"
-  return ⟨b.seen.insert key,b.keys.push (key,codes.members[b.keys.size]!.2)⟩
+  let {seen,keys} := b
+  let (found,seen) := seen.containsThenInsert key
+  if found then invalidCodeRow row s!"duplicate lookup key in '{field}'"
+  return ⟨seen,keys.push (key,codes.members[keys.size]!.2)⟩
 
 def keys (d : Source.Declaration) (field : Option String) : Except String (Array Key) := do
   let codes ← CodeGroup.read (CodeColumns.vocabulary d)
   let some name := field | return codes.members.map fun (k,n) => (k.toUTF8.data,n)
   let index ← column d name
-  return (← d.body.foldlM (Builder.add codes name index) {} (start:=1)).keys
+  return (← d.body.foldlM (Builder.add codes name index) (.start codes.members.size) (start:=1)).keys
 
 inductive Strategy where
   | literals
