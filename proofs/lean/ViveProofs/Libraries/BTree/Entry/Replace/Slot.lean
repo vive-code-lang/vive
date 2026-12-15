@@ -28,22 +28,22 @@ theorem take (v : Arena) (live : i<v.n)
   simp [runOp,held,index,UInt64.toNat_ofNat_of_lt' (v.slot_fit live),v.resident i live,hole,removed,Store.pair,
     bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
-theorem patched (v : Arena) (live : i<v.n) (val : Value) :
-    (removed v i).set! (v.slot i) (some (.record [v.key i,val])) = (tree v i live val).cells := by
+theorem patched (v : Arena) (live : i<v.n) (val : Value) (ks : Keys v.toStore i) :
+    (removed v i).set! (v.slot i) (some (.record [ks.key i,val])) = (tree v i live val ks).cells := by
   simp [removed,tree,updated]
 
-theorem put (v : Arena) (live : i<v.n) (val : Value)
+theorem put (v : Arena) (live : i<v.n) (val : Value) (ks : Keys v.toStore i)
     (site : q.code[pc]? = some (.step (.sput src key dst) y z))
     (held : readIndexed (packed n u) src = .ok (v.n-1,removed v i))
     (index : readArg (packed n u) key = .ok (v.slot i).toUInt64)
-    (item : liveAt (packed n u) dst = .ok (.record [v.key i,val]))
-    (next_ : At p pol q n y m ((u.set dst none).set src (some (tree v i live val).entries)) P) :
+    (item : liveAt (packed n u) dst = .ok (.record [ks.key i,val]))
+    (next_ : At p pol q n y m ((u.set dst none).set src (some (tree v i live val ks).entries)) P) :
     At p pol q n pc m u P := by
   have loc : (removed v i)[v.slot i]? = some none := by simp [removed,v.inside live]
   have n_ : v.n-1+1=v.n := by omega
-  have e : (tree v i live val).entries = .indexed v.n (tree v i live val).cells := rfl
+  have e : (tree v i live val ks).entries = .indexed v.n (tree v i live val ks).cells := rfl
   refine At.advance site (ok:=true) ?_ next_
-  simp [runOp,held,index,item,UInt64.toNat_ofNat_of_lt' (v.slot_fit live),loc,patched v live val,n_,e,
+  simp [runOp,held,index,item,UInt64.toNat_ofNat_of_lt' (v.slot_fit live),loc,patched v live val ks,n_,e,
     bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 end Replace

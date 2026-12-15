@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Entry.Ticket.Ordinary
 import ViveProofs.Libraries.BTree.Entry.Ticket.Close
+import ViveProofs.Libraries.BTree.Entry.Ticket.Exchange
 import ViveProofs.Libraries.BTree.Entry.Has
 import ViveProofs.Libraries.BTree.Header
 
@@ -12,9 +13,9 @@ namespace Entry
 
 open FrameOccupancy.Composition
 
-inductive Method where | contains | containsSet | recover | entry | occupied | vacant deriving DecidableEq
+inductive Method where | contains | containsSet | recover | entry | occupied | vacant | exchange deriving DecidableEq
 
-def methods : List Method := [.contains,.containsSet,.recover,.entry,.occupied,.vacant]
+def methods : List Method := [.contains,.containsSet,.recover,.entry,.occupied,.vacant,.exchange]
 theorem Method.listed (x : Method) : x ∈ methods := by cases x <;> simp [methods]
 
 def Method.name : Method → String
@@ -22,6 +23,7 @@ def Method.name : Method → String
   | .containsSet => "btree_set_contains"
   | .recover => "btree_entry_recover_key"
   | .entry => "btree_entry"
+  | .exchange => "btree_replace_or_vacant"
   | .occupied => "btree_occupied_close"
   | .vacant => "btree_vacant_close"
 
@@ -30,6 +32,7 @@ def Method.Impl (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Me
   | .containsSet => Has.Set.Layout p q key
   | .recover => Ticket.Layout p q key
   | .entry => Ticket.Ordinary.Layout p q key
+  | .exchange => Ticket.Exchange.Layout p q key
   | .occupied => Ticket.Occupied.Layout p q
   | .vacant => PLift (Ticket.Vacant.Layout q)
 
@@ -38,6 +41,7 @@ def Method.read (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : (o
   | .containsSet => Has.Set.inspect p q key
   | .recover => Ticket.inspect p q key
   | .entry => Ticket.Ordinary.inspect p q key
+  | .exchange => Ticket.Exchange.inspect p q key
   | .occupied => Ticket.Occupied.inspect p q
   | .vacant => body? q Ticket.Vacant.code 2
 
@@ -51,6 +55,7 @@ def hasShape (op : Method) (rs : List Record) (s : Schema rs) (map : Ty) (args :
   let absent := fun t => match layout rs t with | .product [m,.word,.word,k] => m==s.mapTy && k==s.keyTy | _ => false
   match op,args with
   | .contains,[.ref m,.ref k,.word] | .containsSet,[.ref m,.ref k,.word] => m==map && k==s.keyTy
+  | .exchange,[m,k,d,b] => m==map && k==s.keyTy && d==s.keyTy && absent b
   | .occupied,[t,v,m] => held t && v==s.valueTy && m==map
   | .vacant,[t,m,k] => absent t && k==s.keyTy && m==map
   | .entry,[m,k,a,v,b] | .recover,[m,k,a,v,b] => m==map && k==s.keyTy && held a && v==s.valueTy && absent b

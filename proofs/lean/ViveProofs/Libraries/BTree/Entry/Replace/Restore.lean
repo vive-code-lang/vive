@@ -24,18 +24,18 @@ def code : List Instr :=
 abbrev Layout (_p : Checked) (q : CheckedProc) := PLift (Body q code 9)
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := body? q code 9
 
-def args (v : Arena) (i : Nat) (val : Value) := #[some (pending v i),reg (v.slot i),some (v.key i),some val]
+def args (v : Arena) (i : Nat) (val : Value) (ks := Keys.keep v.toStore i) := #[some (pending v i),reg (v.slot i),some (ks.key i),some val]
 def result (v : Arena) (i : Nat) := #[some v.object,reg (v.slot i),none,none]
 
-theorem worker (g : Layout p q) (v : Arena) (live : i < v.n) (val : Value) :
-    ∃ n, Returns p pol n (Machine.frame q (args v i val)) m true (result (tree v i live val) i) m := by
-  let dst := tree v i live val
-  let b := (((Bank.empty.set 0 (some (pending v i))).set 1 (reg (v.slot i))).set 2 (some (v.key i))).set 3 (some val)
+theorem worker (g : Layout p q) (v : Arena) (live : i < v.n) (val : Value) (ks := Keys.keep v.toStore i) :
+    ∃ n, Returns p pol n (Machine.frame q (args v i val ks)) m true (result (tree v i live val ks) i) m := by
+  let dst := tree v i live val ks
+  let b := (((Bank.empty.set 0 (some (pending v i))).set 1 (reg (v.slot i))).set 2 (some (ks.key i))).set 3 (some val)
   apply Produces.returns
   refine Produces.start g.down (n:=13) (s:=b) ?_ rfl
   refine Records.unpack (g.down.site 0) (fields v (hole v i)) rfl ?_
-  refine Records.pack (g.down.site 1) [v.key i,val] rfl ?_
-  refine put v live val (g.down.site 2) rfl rfl rfl ?_
+  refine Records.pack (g.down.site 1) [ks.key i,val] rfl ?_
+  refine put v live val ks (g.down.site 2) rfl rfl rfl ?_
   refine Records.pack (g.down.site 3) (original dst) rfl ?_
   exact At.finish (g.down.site 4) (result dst i) rfl ⟨rfl,rfl,rfl⟩
 end Restore

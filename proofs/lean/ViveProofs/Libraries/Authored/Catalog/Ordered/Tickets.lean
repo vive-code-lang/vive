@@ -39,6 +39,7 @@ def model : (op : Method) → Keyed.Model (Source op)
       (Has.Set.args x.needle (some (.word (Has.tag x.needle.rank.isSome)))) x.mem
   | .entry => fun _ x => reply false x
   | .recover => fun _ x => reply true x
+  | .exchange => fun _ x => x.toBudget.spec (Ticket.Exchange.args x.needle) (Ticket.Exchange.post x.needle x.mem)
   | .occupied => fun _ x => x.toBudget.exact_ (Ticket.Occupied.args x.v x.rank x.replacement) true
       (Ticket.Occupied.result (Replace.tree x.v x.rank x.inside x.replacement)) x.mem
   | .vacant => fun _ x => x.toBudget.exact_ (Ticket.Vacant.args x.needle x.node x.pos) true (Ticket.Vacant.result x.needle) x.mem
@@ -59,6 +60,9 @@ theorem applies (op : Method) (impl : op.Impl p q key) (x : Source op key) : (mo
     have g : Ticket.Layout p q x.v.projection := by rw [x.order];exact impl
     obtain ⟨n,pos,ran,h⟩ := Ticket.recover (m:=x.mem) (pol:=x.policy) g x.needle x.valid
     exact ⟨n,_,_,_,ran,pos,rfl,rfl,rfl,h⟩
+  | exchange =>
+    have g : Ticket.Exchange.Layout p q x.v.projection := by rw [x.order];exact impl
+    exact Ticket.Exchange.worker g x.needle x.valid
   | occupied => exact x.toBudget.proved (Ticket.Occupied.worker impl x.v x.inside x.replacement)
   | vacant => exact x.toBudget.proved (Ticket.Vacant.worker impl.down x.needle x.node x.pos)
 
@@ -73,6 +77,9 @@ def info (op : Method) : Description :=
      "Returns one iff a resident has the same order key","Always returns",keep⟩
   | .entry => ⟨claim ++ "Ordinary.worker",needle,"Returns the resident value and disposes of the candidate",vacant,holding⟩
   | .recover => ⟨claim ++ "recover",needle,"Returns the resident value and the original candidate",vacant,holding⟩
+  | .exchange => ⟨claim ++ "Exchange.worker",needle,
+      "Replaces the equal key in its original slot, preserves its value and returns the displaced key",vacant,
+      "Preserves the ordered tree shape and memory without releasing either key"⟩
   | .occupied => ⟨claim ++ "Occupied.worker","An occupied ticket for an original resident and a fresh value",
       "Restores the original key with the replacement value into its own slot","Always returns","Preserves the complete ordered tree shape and memory"⟩
   | .vacant => ⟨claim ++ "Vacant.worker","A vacant ticket","Returns the original tree and candidate","Always returns",keep⟩
