@@ -106,6 +106,13 @@ so an invalid prefix still skips later argument edits. If a later cut reads or
 forwards a name the tuple shadows, a `place` alias makes the new binding visible
 after the last initializer.
 
+The draft `IntoPairs` family selected a worker to close its pair iterator.
+Migration [passes that worker by name](../tests/migration/sdk_pairs.vive491).
+An `IntoSequence` instantiation needs a collection prefix, such as
+`deque` in `instantiate IntoSequence Cursor Deque deq deque`.
+Review the generated `into_len` before changing callers. It borrows
+the iterator that the draft passed for editing.
+
 A draft file can instantiate a [family](../tests/migration/width_workers.vive491)
 using public types from its [importer](../tests/migration/importer_types.vive491).
 Migration adds a named import of those types. If the entries select different

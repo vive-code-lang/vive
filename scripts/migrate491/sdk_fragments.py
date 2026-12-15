@@ -134,7 +134,33 @@ def _observations(files, calls):
     return slots, literal, children
 
 
+def _projections(files):
+    """Pass IntoPairs the worker selected by its draft release_empty call."""
+    module = "core/std/map_projections.vive"
+    sites = {(src.path, n): src for src in files.values()
+             for n, (provider, _) in src.trace("family_use")
+             if Path(src.locate(provider)) == src.draft / module}
+    if not sites:
+        return
+    choices = defaultdict(set)
+    for src in files.values():
+        for i, (col, (target, _)) in src.trace("worker_target"):
+            path, _, _ = src.authored(str(src.path), i, col)
+            if Path(path) == src.draft / module:
+                _, use = observed_instance(src, str(src.path), i)
+                choices[use.site].add(src.qualified_symbols.get(target, target))
+    for site, src in sites.items():
+        _, line = site
+        if len(choices[site]) == 1:
+            close, = choices[site]
+            row = [t for t in src.tokens if t.line == line]
+            insert_inputs(src, row, 2, [close], False)
+        else:
+            src.review(src.offset(line), "pass IntoPairs the selected release_empty worker")
+
+
 def bind(files, signature):
+    _projections(files)
     calls = defaultdict(dict)
     for src in files.values():
         for call, (provider, (line, bindings)) in src.trace("fragment_use"):
