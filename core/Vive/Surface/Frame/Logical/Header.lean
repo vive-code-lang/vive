@@ -254,7 +254,7 @@ def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes)
     failAt path tokens[1]!.toSite "S_SIGNATURE" InputGroup.expected
   let h ← readSignature path tokens defaults typeName?
   PublishedInputs.check <| (InputGroup.declared h).map fun p => if p.captured then p else
-    {p with ty := resolve p.ty, captured := true, opening? := p.opening?.map (captureOpening typeName? resolve)}
+    {p with ty := resolve p.ty, captured := true, typeRole? := none, opening? := p.opening?.map (captureOpening typeName? resolve)}
 
 def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token)
     (typeName? : Option TypeLookup := none) : Except String HeaderScope := do

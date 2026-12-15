@@ -95,9 +95,10 @@ def inheritedOpening (part : HeaderPart) (defaults : PlaceTypes) (mode : String)
   if (part matches .inputs) && ty.isNone && mode != "out" then defaults.inputOpenings[n]? else none
 
 def parameter (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) : Parse Parameter := do
-  let some t := ty <|> part.declaredType? n <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
+  let own := ty <|> part.declaredType? n
+  let some t := own <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
   let opening? := inheritedOpening part defaults mode ty n
-  return {name := n, ty := t, mode := inputMode part defaults mode ty n, opening?}
+  return {name := n, ty := t, mode := inputMode part defaults mode ty n, opening?, typeRole? := if own.isNone then some n else none}
 
 def openingField : Parse (String × Token) := do
   let t ← Surface.peek
@@ -281,7 +282,7 @@ def borrowedParameter (defaults : PlaceTypes) : Parse Parameter := do
   let atName ← Surface.peek
   let n ← symbol
   let some ty := defaults.named? n | Surface.syntaxError atName s!"missing named type for borrowed input '{n}'"
-  return {name := n, ty := "ref<" ++ ty ++ ">", opening? := defaults.inputOpenings[n]?}
+  return {name := n, ty := "ref<" ++ ty ++ ">", opening? := defaults.inputOpenings[n]?, typeRole? := some n}
 
 def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   if (part matches .inputs) && (← Surface.peek).text == "&" then return [← borrowedParameter defaults]
@@ -376,11 +377,11 @@ def addDefaults (known : PlaceTypes) (xs : List Parameter) (named : Std.HashMap 
     | some binding => m.insert p.name binding
     | none => m) known.inputOpenings
   let editInputs := if edit then xs.foldl (fun s p => s.insert p.name) known.editInputs else known.editInputs
-  {known with named, editInputs, inputOpenings, locals? := some (known.locals?.getD known.named)}
+  {known with assigned := xs, named, editInputs, inputOpenings, locals? := some (known.locals?.getD known.named)}
 
 def addPlaces (known : PlaceTypes) (xs : List Parameter) (named : Std.HashMap String String) : PlaceTypes :=
   let locals? := known.locals?.map fun types => xs.foldl (fun m p => m.insert p.name p.ty) types
-  {known with named, locals?}
+  {known with assigned := xs, named, locals?}
 
 /-- Replacing an inherited header role also replaces its edit and
     opening permissions. A header-only name leaves body places alone. -/

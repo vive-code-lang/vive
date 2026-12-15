@@ -936,7 +936,7 @@ private def memberTypes (words : List String) : String × List String :=
   | _ :: name :: rest =>
     let members := Source.recordMembers rest
     let types := members.fields.filterMap fun w =>
-      if w.contains ':' then some ((w.dropWhile (· != ':')).drop 1) else none
+      (Source.annotation? w).map fun (_,ty) => Vive.Text.before ty '='
     (name,members.anchor.toList ++ types)
   | _ => ("",[])
 
@@ -1176,7 +1176,9 @@ def defaultFields? (ctx : Source.Headers.Context) (defaults : Frame.PlaceTypes)
     let (_, .group _ ds) ← (ctx.plan {defaults} row).toOption | none
     ds[0]?
   let d ← read defaults
-  return ⟨" ".intercalate d.header.words,text,(read {}).map dataTypes != some (dataTypes d)⟩
+  -- Keep the selected keyword and authored fields. Review the inherited
+  -- type separately at its setting, before either spelling is normalized.
+  return ⟨text,text,(read {}).map dataTypes != some (dataTypes d)⟩
 
 private def completeColumns (ctx : Source.Headers.Context) (text : String) :=
   let first := ({} : Source.Rows.Cursor).row text

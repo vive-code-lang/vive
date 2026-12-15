@@ -156,7 +156,7 @@ theorem Authority.span (h : Authority s a t) : Span s t := by
 
 def Implied (defaults : PlaceTypes) (s : Cursor) (declared final : List Parameter) :=
   if declared.isEmpty ∧ (token s).text = "=>" then
-    [{name := anonymousResult, ty := (defaults.lookup anonymousResult).getD ""}] = final
+    [{name := anonymousResult, ty := (defaults.lookup anonymousResult).getD "", typeRole? := some anonymousResult}] = final
   else declared = final
 
 theorem inferred_iff : Reads (inferredResult defaults outs) s ps t ↔ Implied defaults s outs ps ∧ s = t := by

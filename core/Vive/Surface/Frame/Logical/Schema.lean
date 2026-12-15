@@ -26,7 +26,7 @@ def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : Pla
   | some t => some {name := n,ty := t}
   | none =>
     if known.contains n || outputs.contains n then none
-    else (defaults.lookup n).map fun t => {name := n,ty := t}
+    else (defaults.lookup n).map fun t => {name := n,ty := t,typeRole? := some n}
 
 def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let known := p.known

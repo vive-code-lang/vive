@@ -973,6 +973,10 @@ slot in `proc f(x) ok(=) err(=)` is independent of this default. A written input
 type also supersedes a named signature role, including a caller-supplied
 `edit`. Adjacent typed groups retain each lexical annotation with or
 without commas.
+The family review follows slot and field types to their declarations,
+including on both procedure exits. An inherited place type and a written
+annotation can select different aliases even when they print as the same name.
+If the caller chooses a slot name, review includes its possible settings.
 A supplied `record` or `variant` keyword can introduce indented fields
 or cases, including when the caller supplies only part of the keyword.
 The `pub` before a type or worker can come from an input in the same way.

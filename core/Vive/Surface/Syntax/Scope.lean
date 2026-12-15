@@ -225,6 +225,8 @@ structure Logical.Parameter where
   opening? : Option PlaceBinding := none
   defaultValue? : Option Int := none
   captured : Bool := false
+  /-- The setting consulted before a group or exit renames this slot. -/
+  typeRole? : Option String := none
   deriving Inhabited
 
 /-- A backtick is outside the alphabet of authored names. Dots remain
@@ -287,6 +289,8 @@ structure IssuedSignatures where
   lookup? : Option (String × Nat) → Token → Option Logical.SignatureTemplate
 
 structure PlaceTypes extends HeaderRoles where
+  /-- Slots introduced by the most recent named setting. -/
+  assigned : List Logical.Parameter := []
   nominals : Std.HashMap String String := {}
   parameters : List String := []
   groups : InputScope := {}

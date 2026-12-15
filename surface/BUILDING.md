@@ -475,6 +475,10 @@ A private alias applies to `signature` inside your file.
 For a declaration family whose generated inputs omit their types, check
 `roles.default` and `roles.named` on the family’s API entry. These
 types and the `arithmetic` mode come from the family’s defining file.
+In a family with parameter `Lane=Other`, `places x:Lane` gives `x`
+the supplied type. In ``pub fn Use(x, y:`Lane`):word => word(x +% 1)``,
+`y` uses the literal type `Lane`. If `Lane` and `Other` are aliases,
+the [API reply](tests/component/test_modules.py) lists both under `aliases`.
 Check `constants` for code values used in parameter defaults, input
 types and generated catalogs. If a column reads a caller-selected
 member of a private catalog, look here for the available values.

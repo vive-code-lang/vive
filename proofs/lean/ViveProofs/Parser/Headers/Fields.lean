@@ -217,19 +217,24 @@ theorem named_type (d : PlaceTypes) (name : String) :
   rw [PlaceTypes.named?,bound_type]
 
 def lookup (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) (n : String) :=
-  supplied <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.nominals defaults.parameters)
+  (supplied <|> part.declaredType? n) <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.nominals defaults.parameters)
+
+def typedRole (part : HeaderPart) (supplied : Option String) (n : String) :=
+  if (supplied <|> part.declaredType? n).isNone then some n else none
 
 inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) :
     List (String × String) → List Parameter → Prop
   | nil : Typed part defaults supplied [] []
   | field (found : lookup part defaults supplied n = some ty) (rest : Typed part defaults supplied ns xs) :
-      Typed part defaults supplied ((n,m) :: ns) (⟨[],n,ty,inputMode part defaults m supplied n,inheritedOpening part defaults m supplied n,none,false⟩ :: xs)
+      Typed part defaults supplied ((n,m) :: ns) (⟨[],n,ty,inputMode part defaults m supplied n,inheritedOpening part defaults m supplied n,none,false,typedRole part supplied n⟩ :: xs)
 
 theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
-    ∃ ty, lookup part defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false⟩ ∧ s = t := by
-  unfold parameter lookup Vive.Surface.Frame.PlaceTypes.lookup Vive.Surface.Frame.HeaderRoles.lookup
+    ∃ ty, lookup part defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false,typedRole part ann n⟩ ∧ s = t := by
+  unfold parameter lookup typedRole Vive.Surface.Frame.PlaceTypes.lookup Vive.Surface.Frame.HeaderRoles.lookup
   rw [bound_type]
-  cases ann <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.nominals defaults.parameters) <;> simp [eq_comm]
+  dsimp only
+  generalize (if (ann <|> part.declaredType? n).isNone then some n else none) = slot
+  cases (ann <|> part.declaredType? n) <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.nominals defaults.parameters) <;> simp [eq_comm]
 
 theorem typed_iff {ns : List (String × String)} :
     Reads (ns.mapM fun (n,m) => parameter part defaults m ann n) s ps t ↔ Typed part defaults ann ns ps ∧ s = t := by

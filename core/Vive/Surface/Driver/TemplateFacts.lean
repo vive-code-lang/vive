@@ -2344,7 +2344,9 @@ private def headingFrames (f : Frame.DeclarationFamily) (b : Review) (known : Ca
 private def headingTypes (f : Frame.DeclarationFamily) (b : Review)
     (identity : Thunk Frame.Substitution.Bindings) (known : Captured)
     (scope? : Option TemplateDeclarations.Scope) (issued : String → Bool)
-    (header : Written) (binder : String) (types : List String) : List TypeSelection := Id.run do
+    (header : Written) (binder : String) (types : List String)
+    (shape : Option Frame.Logical.Header := none)
+    (reviewed? : Option (Frame.Logical.Parameter → Bool) := none) : List TypeSelection := Id.run do
   let written := header.source
   let names := (b.providers f.file).shadow binder
   let literal := fun n => if issued n then [] else
@@ -2365,18 +2367,27 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review)
   let direct := dynamic && !(written.any fun c => c == '`' || c == '[' || c == '{')
   let roots := typeRoots types (fun n => direct && known.contains n)
   let frames := headingFrames f b known loops issued header roots
+  -- Omit slots already read in their defining scope. A worker with
+  -- protected annotations also needs their authored spellings below.
+  let slots := fun (h : Frame.Logical.Header) (inherited : Bool) =>
+    let read := fun (p : Frame.Logical.Parameter) =>
+      if inherited && !p.captured && p.typeRole?.isNone || reviewed?.any (· p) then none else some p.ty
+    typeRoots (Analysis.unique (h.declared.filterMap read ++ h.added.filterMap read)) (fun n => direct && known.contains n)
   unless !loops.isEmpty || (written.contains '`' && (roots.isEmpty || roots.any supplied)) ||
       (written.contains '{' && (dataHead row || (row.dropWhile (· != ':')).contains '{')) ||
       (dynamic && !direct) || boundNotation written (fun n => n != "array" && known.contains n) do
-    return frames ++ normal roots
+    return frames ++ normal (if reviewed?.isSome then shape.elim roots (slots · false) else roots)
   let text := header.text.get
   let (marks,loops,authored) := headingScope (scope?.elim identity.get (·.bindings)) loops known
   let restore := fun n => if authored.isEmpty then n else Frame.Substitution.text n authored
   let terms := typeRoots (patternTypes text marks).2
-  let explicit := terms.map fun n =>
-    if !n.contains '{' then n else Source.labelPath (((restore n).replace "{" "").replace "}" "")
-  -- The checked heading can also inherit types from signatures and places.
-  let inherited := roots.filter fun n => !explicit.contains n
+  let inherited := match shape with
+    | some h => slots h true
+    | none =>
+      -- Data declarations and physical headers have no logical slots.
+      let explicit := terms.map fun n =>
+        if !n.contains '{' then n else Source.labelPath (((restore n).replace "{" "").replace "}" "")
+      roots.filter fun n => !explicit.contains n
   -- An inner row can forward an outer column as part of a name.
   let columns := Thunk.mk fun _ => loops.tail.foldl openColumns known
   let bind := fun (input : Bool) (cell : String × Bool) env =>
@@ -2607,41 +2618,78 @@ private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
 private structure Region where
   env : Source.Headers.Scope := {}
   inputs : Captured := {}
-  named : List Nat := []
+  /-- Named settings not yet requested together by an open slot. -/
+  pending : List Nat := []
+  sites : Std.HashMap String Nat := {}
+  variableSlot : Bool := false
   modes : List Nat := []
   fallback? : Option Nat := none
 
 private instance : Inhabited Region := ⟨{}⟩
 
-private def Region.specific (r : Region) := r.modes ++ r.named
+private def Region.specific (r : Region) := r.modes ++ r.pending
 private def Region.settings (r : Region) := r.fallback?.elim r.specific (· :: r.specific)
 
 /-- A nested `places:` overrides the enclosing fallback. The named
     settings and arithmetic mode continue to apply independently. -/
-private def Region.setDefaults (r : Region) (j : Nat) (defaults : Frame.PlaceTypes) : Region :=
+private def Region.setDefaults (r : Region) (j : Nat) (openName : String → Bool) (defaults : Frame.PlaceTypes) : Region :=
   let next := {r with env.defaults := defaults}
   if defaults.defaultHere && !r.env.defaults.defaultHere then {next with fallback? := some j}
-  else {next with named := j :: r.named}
+  else
+    let sites := defaults.assigned.foldl (fun m p => m.insert p.name j) r.sites
+    let variableSlot := r.variableSlot || defaults.assigned.any (fun p => openName p.name)
+    {next with pending := j :: r.pending, sites, variableSlot}
+
+private def Region.setting? (r : Region) (name : String) : Option Nat :=
+  r.sites[name]? <|> r.fallback?.filter (fun _ => !r.env.defaults.named.contains name)
+
+private def Region.fieldSetting? (r : Region) (retain : Nat → Bool)
+    (ctx : Thunk Source.Headers.Context) (header : Written) :=
+  r.fallback?.filter fun site => (retain site || header.source.contains '`') &&
+    (defaultFields? ctx.get r.env.defaults header.text.get).any (·.inherits)
+
+/-- A colon protects a literal place label. Explicit holes and
+    signature roles can still supply a different name. -/
+private def slotInputs (keys : Keys) (ts : Array Token) : Std.HashSet String := Id.run do
+  let mut slots : Std.HashSet String := {}
+  for i in [:ts.size] do
+    let word := ts[i]!.text
+    if word.contains '{' then
+      slots := slots.insert (Source.memberName (Frame.Substitution.text word keys))
+    else if keys.contains word && !(ts[0]!.text == "places" && ts[i+1]?.any (·.text == ":")) then
+      slots := slots.insert (Source.memberName word)
+  return slots
+
+/-- An open selection requests all settings still in scope. -/
+private def Region.usedSettings (r : Region) (variableSlot : String → Bool) (h : Frame.Logical.Header)
+    (retain? : Option (Nat → Bool) := some (fun _ => true)) : Option (List Nat) := Id.run do
+  let mut out : List Nat := []
+  for slots in [h.declared,h.added] do
+    for p in slots do
+      let some name := p.typeRole? | continue
+      if !r.sites.isEmpty && (r.variableSlot || variableSlot name) then return none
+      let some retain := retain? | continue
+      if let some site := r.setting? name then
+        if out.head? != some site && retain site then out := site :: out
+  return some out
 
 /-- A supplied keyword can give the same words different roles.
     A record's derive clause, for example, can name logical inputs. -/
 private def Region.headingSettings (r : Region) (path : String) (defaults : Frame.PlaceTypes)
-    (p? : Option SelectedPattern) (symbolic : Bool) (sample : Array Token) : List Nat := Id.run do
-  if p?.any (·.inherits) then return r.settings
+    (p? : Option SelectedPattern) (variableSlot : String → Bool) (symbolic : Bool) (sample : Array Token) :
+    Option (List Nat) := Id.run do
+  if p?.any (·.inherits) then return none
   -- A signature admits both logical roles and explicit slot masks.
   let sample := if symbolic && sample[0]!.text == "fn" then
     sample.modify 0 (fun t => {t with text := "signature"}) else sample
-  let read := fun d =>
-    (Frame.Logical.parseTokens path none sample r.env.signatures d).toOption.map fun h =>
-      h.failure.isEmpty && !h.needsResultType
-  let roles := {defaults with defaultType := none}
-  if !r.named.isEmpty && read {roles with named := {}} == some true then
-    return r.modes
-  if r.fallback?.isNone then return r.specific
-  let keep : Bool := match read roles with
-    | some explicit => !explicit
-    | none => p?.all (fun p => p.resolved == p.written) || (read defaults).isSome
-  return if keep then r.settings else r.specific
+  -- Arithmetic annotations cannot supply slot types.
+  let start := Frame.Logical.argumentStart sample
+  let mode := if Frame.Logical.progressAt sample start then start+3 else start
+  let sample := if sample[mode]?.any (·.text == "[") then
+    sample.modify (mode+1) (fun t => {t with text := "checked"}) else sample
+  match Frame.Logical.parseTokens path none sample r.env.signatures defaults with
+  | .ok h => return r.usedSettings variableSlot h
+  | .error _ => return if p?.all (fun p => p.resolved == p.written) then none else some r.pending
 
 private def forwardedResult? : Vive.Surface.Expr → Option String
   | .call name _ => if name.text.contains ' ' then none else some name.text
@@ -2951,7 +2999,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let mut regions : Array Region := #[{inputs := local_,env := {defaults,arithmetic := f.arithmetic}}]
   let mut callerRows : ExpressionRows := {}
   let mut iterations := f.locals.selected?.isSome
-  let mut unread := []
+  let mut unread : Std.TreeSet Nat := {}
+  let mut marked : Std.HashSet Nat := {}
   let mut typedPatterns : Std.HashMap Nat SelectedPattern := {}
   let mut stop := 0
   let mut previous := ""
@@ -2971,20 +3020,23 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let fields? := group.bind (·.fields?)
     if fields?.isSome && !Frame.FamilyDirective.starts f.body[j]!.toSubstring.trimLeft "expand" then continue
     let bound := fun name => (group.elim identity.get (·.bindings)).contains name
+    -- A loop can shadow an enclosing setting's type or protect its name.
+    let inLoop := group.any (fun g => !g.loops.isEmpty)
+    let retain : Nat → Bool := if inLoop then fun _ => true else marked.contains
     if let some row := rows[j]? then
       if Source.Rows.topLevel row.slice && dataHead row.slice && literalKind f.body[j]!.toSubstring.trimLeft bound then
         if Source.projectedCollection row.slice || (selected.columns? (j+1)).isSome then
-          unread := j :: unread
+          unread := unread.insert j
           continue
         if selected.symbolicFields f.body j then
           if env.defaults.defaultType.isSome then
             if let some p := defaultFields? ctx.get env.defaults (nominalSource f.body j).text.get then
               typedPatterns := typedPatterns.insert j p
-              if p.inherits then unread := region.settings ++ unread
-          unread := j :: unread
+              if p.inherits then unread := unread.insertMany region.settings
+          unread := unread.insert j
           continue
         let .ok (next,entry) := ctx.get.plan env row | do
-          unread := j :: region.settings ++ unread
+          unread := (unread.insert j).insertMany region.settings
           continue
         regions := regions.set! k {region with env := next}
         let header := nominalSource f.body j
@@ -2997,7 +3049,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             modify fun r => {r with frames := r.frames.push (j,frame,header),types := .pure types :: r.types}
           continue
         let .group _ ds := entry | continue
-        let types := if !needed then [] else ds.toList.flatMap (refs ∘ dataTypes)
+        let fallback? := region.fieldSetting? retain ctx header
+        if let some site := fallback? then unread := unread.insert site
+        let types := if !needed then [] else if fallback?.isSome then refs (patternTypes header.text.get {})
+          else ds.toList.flatMap (refs ∘ dataTypes)
         let ds := if !Source.codesHead row.slice then ds else
           ds.map (symbolicCells f.body (group.elim identity.get (·.bindings)).contains)
         modify fun r => {r with data := r.data ++ ds.map (·,header),types := .pure types :: r.types}
@@ -3020,7 +3075,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         group.any (fun g => !g.loops.isEmpty)) do continue
     if !f.statements && Source.Rows.topLevel raw && deferredHead raw then
       let settings := if Frame.Interface.starts raw || Source.Bodies.logicalHead raw then region.settings else []
-      unread := j :: settings ++ unread
+      unread := (unread.insert j).insertMany settings
       unless groups || typed do continue
     let top := !f.statements && group.all (·.body?.isNone) && Source.Rows.topLevel raw
     -- A literal proc name followed by in already declares physical slots.
@@ -3028,7 +3083,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if let some proc := Source.RowHead.after? (Source.Headers.Head.read raw).worker "proc" then
         let tail := proc.dropWhile fun c => c.isAlphanum || c == '_'
         if (Source.RowHead.after? tail.trimLeft "in").isSome then
-          unread := j :: region.specific ++ unread
+          unread := (unread.insert j).insertMany region.specific
           continue
     let (last,written) := clause.get
     -- Adjacent identical statement calls impose the same requirements.
@@ -3079,6 +3134,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let read := fun (known : Thunk Captured) name => (headerForm? f known.get name forms loops).toList
       (fromLoops read (.pure local_) loops name).head?
     let choose := fun (i : Nat) forms => original.get[i]?.bind fun token => select (selectorName token) forms
+    let slots := Core.deferredIndex fun _ => slotInputs (group.elim identity.get (·.bindings)) original.get
+    let variableSlot := fun n => (interpolated || group.isSome || workerKeys.get.contains n) && slots.get.contains n
     let markedSetting := fun (spelling : Written) => Id.run do
       let keys := Thunk.mk fun _ => group.elim identity.get (·.bindings)
       if (memberPattern? spelling keys).isSome then return true
@@ -3109,14 +3166,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if let some (kind,defaults) := read "signature" <|> read "places" then
         let text := headingText (setting kind original.get)
         typedPatterns := typedPatterns.insert j {resolved := text,written := header.text.get}
-        if markedSetting ⟨text,.pure text⟩ then unread := j :: unread
-        regions := regions.set! k (region.setDefaults j defaults)
+        if markedSetting ⟨text,.pure text⟩ then marked := marked.insert j
+        regions := regions.set! k (region.setDefaults j variableSlot defaults)
         continue
     if !f.statements && Source.Bodies.isPlaceDeclaration raw then
-      if markedSetting header then unread := j :: unread
+      if markedSetting header then marked := marked.insert j
       if let .ok (defaults,_) := Pass.finish (Frame.Logical.placeDefaults env.defaults) {path := f.file,tokens := ts} then
-        regions := regions.set! k (region.setDefaults j defaults)
-      else unread := j :: unread
+        regions := regions.set! k (region.setDefaults j variableSlot defaults)
+      else unread := unread.insert j
       continue
     if !f.statements then
       if let some mode := Frame.arithmeticMode? raw then
@@ -3306,7 +3363,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         else selected? keyword
       if let some heading := heading? then
         typedPatterns := typedPatterns.insert j heading
-        unread := j :: (if heading.inherits then region.settings ++ unread else unread)
+        unread := (unread.insert j).insertMany (if heading.inherits then region.settings else [])
       else if dataHead raw then
         typedPatterns := typedPatterns.insert j {resolved := header.text.get,written := header.text.get}
     let workers := if top || !(typed || groups || opens) then #[] else
@@ -3374,9 +3431,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if !symbolic && emitted && signature then
         let current : Frame.HeaderScope := ⟨env.signatures,env.defaults⟩
         if Frame.Logical.isDefaults ts then
-          if markedSetting header then unread := j :: unread
-          let next := (Frame.Logical.signatureScope current f.file ts).toOption.getD current
-          regions := regions.set! k (region.setDefaults j next.defaults)
+          if markedSetting header then marked := marked.insert j
+          if let .ok next := Frame.Logical.signatureScope current f.file ts then
+            regions := regions.set! k (region.setDefaults j variableSlot next.defaults)
+          else unread := unread.insert j
           continue
         let mut next := current
         if let .ok (tokens,h) := Frame.Logical.readNamed {current with defaults} f.file ts then
@@ -3391,32 +3449,45 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       else if (typed || emitted) && !(emitted && symbolic) then
         let header := Frame.Logical.parseTokens f.file none ts env.signatures defaults
         shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
+      let mut applied := false
+      let mut settings? := some []
       if let some h := shape then
+        if !region.sites.isEmpty || region.fallback?.any retain then
+          let lexical := inLoop || !marked.isEmpty
+          settings? := region.usedSettings variableSlot h (if lexical then some retain else none)
+          applied := lexical && settings?.all (!·.isEmpty)
         if emitted then
           let form := if assembly then "asm fn" else if policy then "policy " ++ head.text else head.text
           let mode := if env.arithmetic == f.arithmetic then none else some env.arithmetic.text
           modify fun r => {r with headers := r.headers.push ⟨j,form,public_,inputs,mode,h,header⟩}
       else if emitted then
-        let settings := if region.named.isEmpty && region.fallback?.isNone then region.modes else
+        unread := (unread.insert j).insertMany region.modes
+        unless region.fallback?.all unread.contains && region.pending.all unread.contains do
           let sample := if symbolic && interpolated then pre ++ lexicalHeading.extract (i+1) lexicalHeading.size else ts
-          region.headingSettings f.file defaults typedPatterns[j]? symbolic sample
-        unread := j :: settings ++ unread
+          settings? := region.headingSettings f.file defaults typedPatterns[j]? variableSlot symbolic sample
+      if let some settings := settings? then unread := unread.insertMany settings
+      else
+        unread := unread.insertMany (region.fallback?.toList ++ region.pending)
+        regions := regions.modify k fun r => {r with pending := []}
       -- A physical header can borrow storage without naming any slot types.
       if (typed || (needed && emitted && written.contains '%')) && (closure || shape.isSome) then
         let p? := shape.bind fun h => h.declaration.procedure
         let annotations := p?.elim [] fun p => frameTypes p.frame true
         let scope := if f.statements && j > 0 then headerRows.get.at? j else group
         let header := if closure then {header with text := Thunk.mk fun _ => headingText ts} else header
+        let reviewed? := if !applied then none else
+          some fun (p : Frame.Logical.Parameter) => (p.typeRole?.bind region.setting?).any retain
         let args := Thunk.mk fun _ =>
           if typed then
-            headingTypes f b identity typeInputs.get scope (issued j) header (p?.elim "" (·.name)) annotations
+            let logical := if p?.any (·.frame.logical.isSome) then shape else none
+            headingTypes f b identity typeInputs.get scope (issued j) header (p?.elim "" (·.name)) annotations logical reviewed?
           else headingFrames f b local_ (scope.elim [] (·.loops)) (issued j) header annotations
         modify fun r => {r with types := args :: r.types}
       if let some found := found? then
         modify fun r => {r with signatures := r.signatures ++ found}
   unless unread.isEmpty do
     let written := fun site => (typedPatterns[site]?.map fun p => (site,p.written)) <|> pattern f.body site
-    modify fun r => {r with typedPatterns,patterns := unread.eraseDups.toArray.filterMap written}
+    modify fun r => {r with typedPatterns,patterns := unread.toArray.filterMap written}
   if needed && !f.statements then
     for (site,text) in (← get).patterns do
       let text := typedPatterns[site]?.elim text (·.resolved)

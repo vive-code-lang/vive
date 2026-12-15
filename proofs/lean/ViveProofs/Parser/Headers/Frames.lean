@@ -96,7 +96,7 @@ def assembly (file : Option String) (site : Token) (vis : List String) (name : S
     (d : PlaceTypes) (ps : Ports) (frame : Signature) (expr : Array Token) : Header :=
   let frame := (ps.schema d).enrich frame
   {declaration := sourceDeclaration file site vis name cold frame,
-   inputs := ps.declared.filter (·.mode != "out"), outputs := ps.outputs,
+   declared := ps.declared, added := (ps.schema d).added, inputs := ps.declared.filter (·.mode != "out"), outputs := ps.outputs,
    failure := ps.failure.map Prod.fst, expression := expr}
 
 /-- Named places use the physical slot rule, including its marker for

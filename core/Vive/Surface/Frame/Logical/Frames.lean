@@ -22,6 +22,8 @@ structure Header where
   binders : List (String × Site) := []
   instructions : Bool := false
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
+  declared : List Parameter := inputs
+  added : List Parameter := []
   headers : HeaderScope := {}
   arithmetic : ArithmeticMode := .checked
   qualifier : String := ""
@@ -73,6 +75,7 @@ def Schema.header (schema : Schema) (file : Option String) (site : Token) (vis :
   schema.validate site
   let frame := schema.enrich schema.frame
   return {declaration := sourceDeclaration file site vis n cold frame,
+          declared := schema.declared, added := schema.added,
           inputs := schema.inputs, outputs := schema.outputs, failure := schema.failure, expression := ← expressionTail}
 
 def checkKind (kind : Token) (physical : Bool) : Parse Unit := do

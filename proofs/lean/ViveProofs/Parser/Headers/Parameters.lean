@@ -79,7 +79,7 @@ theorem Opening.valid (g : Opening s n binding t) : Name n true :=
 def Opened (stop : List String) (part : HeaderPart) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   ∃ n binding v, Opening s n binding v ∧ ∃ ann, Annotation stop v ann t ∧
     ∃ ty, lookup part {defaults with defaultType := none} ann n = some ty ∧
-      ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some (Vive.Surface.Frame.Logical.formalOpening binding),none,false⟩ = p
+      ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some (Vive.Surface.Frame.Logical.formalOpening binding),none,false,typedRole part ann n⟩ = p
 
 theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Opened stop part m defaults s p t := by
   simp [openedParameter,Opened,Opening,reads_ite,symbol_iff,selection_iff,
@@ -142,7 +142,7 @@ theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ Name
     selection without its edit permission or an ambient type. -/
 def Borrowed (d : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   (token s).text = "&" ∧ ∃ n, Symbol (advance s) n t ∧ ∃ ty, d.named? n = some ty ∧
-    {name := n, ty := "ref<" ++ ty ++ ">", opening? := d.inputOpenings[n]?} = p
+    {name := n, ty := "ref<" ++ ty ++ ">", opening? := d.inputOpenings[n]?, typeRole? := some n} = p
 
 theorem borrowed_iff : Reads (borrowedParameter d) s p t ↔ Borrowed d s p t := by
   simp [borrowedParameter,Borrowed,symbol_iff,and_assoc,exists_and_left]

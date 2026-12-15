@@ -853,6 +853,25 @@ pub fn run():word
 """
         self.assertEqual(request('run', path='pair.vive', source=client, entry='run')['observation']['result'], 256)
 
+    def test_written_and_defaulted_fields_reach_distinct_aliases(self):
+        for kind in ['record', 'kind']:
+            source = f"""type Lane = u8
+type Other = u16
+pub family Build kind=record Lane=Other
+  places: Lane
+  pub {kind} Pair y:`Lane`=1 x derive copy forget
+"""
+            files = dict(path='app.vive', files={'lib.vive': source})
+            view = request('api', source='pub import lib (Build)', **files)
+            self.assertEqual(set(view['aliases']), {'lib.Lane', 'lib.Other'})
+            client = """import lib (Build)
+instantiate Build
+pub fn read():word
+  p := Pair(255, 255)
+  return word(p.x +% 1) - word(p.y +% 1)
+"""
+            self.assertEqual(request('run', source=client, entry='read', **files)['observation']['result'], 256)
+
     def test_a_static_count_can_share_its_name_with_the_element_type(self):
         source = """type Lane = u8
 pub fragment Build(place dst, static Lane, syntax Buf=`Lane`[Lane], v:Buf = [255,4])
@@ -1490,6 +1509,47 @@ pub fragment Build(place dst, syntax T, n:{ty}=255)
             self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], answer)
             fingerprints.append(request('api', source=view, **fields)['fingerprint'])
         self.assertNotEqual(*fingerprints)
+
+    def test_inherited_and_written_types_can_have_the_same_spelling(self):
+        for parameters, setting, written, inherited in [
+            ('Lane=Other', 'places x:Lane', '`Lane`', 'Other'),
+            ('`Lane`=Other', 'places x:Lane', '`Lane`', 'Lane'),
+            ('slot=x Lane=Other', 'places: Other\n  signature: slot:`Lane`', 'Lane', 'Lane'),
+            ('slot=x', 'places: Other\n  signature: slot:Lane', 'Other', 'Lane'),
+            ('`slot`=x', 'places: Other\n  places {slot}:Lane', 'Other', 'Lane'),
+        ]:
+            provider = f"""type Lane = u8
+type Other = u8
+pub family Build {parameters}
+  {setting}
+  pub fn Use(x, y:{written}):word => word(x +% 1)
+"""
+            wider = provider.replace(f'type {inherited} = u8', f'type {inherited} = u16')
+            views = []
+            for types, answer in [(provider, 0), (wider, 256)]:
+                files = dict(path='app.vive', files={'lib.vive': types})
+                view = request('api', source='pub import lib (Build)', **files)
+                self.assertEqual(set(view['aliases']), {'lib.Lane', 'lib.Other'})
+                views.append(view['fingerprint'])
+                worker = request('run', source='import lib (Build)\ninstantiate Build',
+                                 entry='Use', inputs=[255, 3], **files)
+                self.assertEqual(worker['observation']['result'], answer)
+            self.assertNotEqual(*views)
+
+    def test_a_loop_does_not_rebind_an_enclosing_place_type(self):
+        source = """type Lane = u16
+type Other = u8
+pub family Build name=Use
+  places: Lane
+  places name:Other
+  static for Lane in [Other]
+    pub fn name(x):word => word(x +% 1)
+"""
+        files = dict(path='app.vive', files={'lib.vive': source})
+        view = request('api', source='pub import lib (Build)', **files)
+        self.assertEqual(set(view['aliases']), {'lib.Lane'})
+        worker = request('run', source='import lib (Build)\ninstantiate Build', entry='Use', inputs=[255], **files)
+        self.assertEqual(worker['observation']['result'], 256)
 
     def test_family_default_width_tracks_actual_instantiations(self):
         files = {'data.vive': """type Width = u16

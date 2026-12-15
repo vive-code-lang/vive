@@ -79,7 +79,7 @@ def inferredResult (defaults : PlaceTypes) (outputs : List Parameter) : Parse (L
   if !outputs.isEmpty then return outputs
   let site ← Surface.peek
   unless site.text == "=>" do return []
-  return [{name := anonymousResult, ty := (defaults.lookup anonymousResult).getD ""}]
+  return [{name := anonymousResult, ty := (defaults.lookup anonymousResult).getD "", typeRole? := some anonymousResult}]
 
 def readExits (defaults : PlaceTypes) (declared : List Parameter) : Parse Ports := do
   let known := indexPlaces declared
