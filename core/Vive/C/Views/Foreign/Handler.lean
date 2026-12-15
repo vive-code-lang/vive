@@ -22,21 +22,29 @@ structure Handler where
 abbrev Handler.name (h : Handler) := h.body.name
 
 def Handler.types (h : Handler) :=
-  h.body.operands.map fun arg => arg.bind fun idx => h.params[idx]?.map (·.mode.kind)
+  let slots := h.params.toArray
+  h.body.operands.map fun arg => arg.bind fun idx => slots[idx]?.map (·.mode.kind)
 
 namespace Parser
 
-private def arguments (params : Vars) : List Actual → Option (List Actual)
-  | [] => some []
-  | ⟨.field p "data",false⟩ :: ⟨.field q "len",false⟩ :: rest => do
-    guard (p == q && (view? params p).isSome)
-    return ⟨p,false⟩ :: (← arguments params rest)
-  | a :: rest => do
-    guard (a.pointer || (word? params a.place).isSome)
-    return a :: (← arguments params rest)
+private def kinds (params : Vars) : {read // read = (word? params,fun p => view? params p)} := by
+  let positions := params.positions
+  let slots := Analysis.Indexed.ordinals params
+  unfold word? number? typed? word32 view? index? namedAt
+  simp only [positions.property,slots.property]
+  exact ⟨_,rfl⟩
+
+/-- A borrowed descriptor consumes two fields for one logical position. -/
+private def arguments (word view : Scalar.Place → Option Nat) : List Actual → List Actual → Option (List Actual)
+  | [], reversed => some reversed.reverse
+  | ⟨.field p "data",false⟩ :: ⟨.field q "len",false⟩ :: rest, reversed =>
+    if p == q && (view p).isSome then arguments word view rest (⟨p,false⟩ :: reversed) else none
+  | a :: rest, reversed =>
+    if a.pointer || (word a.place).isSome then arguments word view rest (a :: reversed) else none
 
 private def operands (params : Vars) (args : List Actual) : Option (List Scalar.Variable × List Actual) := do
-  let slots ← arguments params args
+  let (word,view) := (kinds params).val
+  let slots ← arguments word view args []
   -- The copy parser only needs the name and address form of each
   -- destination. Keep the complete declared types in Handler.params.
   return (params.map (fun v => ⟨.u64,v.name,v.mode.pointer⟩),slots)

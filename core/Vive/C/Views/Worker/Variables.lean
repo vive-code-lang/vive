@@ -3,6 +3,7 @@ import Vive.C.Scalar.Execution
 import Vive.C.Views.Types
 import Vive.C.Views.Memory
 import Vive.C.Scalar.Function
+import Vive.Analysis.Indexed.Tables
 
 namespace Vive.C.Views
 open Scalar (Place Tokens Expr)
@@ -18,6 +19,14 @@ def Variable.place (v : Variable) : Place := .declared v.name v.mode.pointer
 
 abbrev Vars := List Variable
 def namedAt (vars : Vars) (i : Nat) := vars[i]?.any fun v => !v.name.isEmpty
+
+/-- Preserve first-declaration lookup when checking a complete call. -/
+def Vars.positions (vars : Vars) :
+    {table : Std.HashMap Place Nat // ∀ p : Place, p.index? vars Variable.name (·.mode.pointer) = table[p]?} :=
+  ⟨Analysis.Indexed.firstPositions vars Variable.place,by
+    intro p
+    rw [Place.index?_eq,List.idxOf?,List.findIdx?_map,Analysis.Indexed.firstPositions_eq]
+    rfl⟩
 
 def index? (vars : Vars) (p : Place) :=
   (p.index? vars Variable.name (·.mode.pointer)).filter (namedAt vars)

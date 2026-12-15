@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Adapter.Parser
+import Vive.C.Views.Foreign.Handler
+import Vive.C.Views.Public.Signature
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Native.Transfers.Check
@@ -66,6 +68,23 @@ def ProgramTests.transfers : IO Unit := do
   let args := inputs.foldr (fun v rest => .name v.name :: .symbol "," :: rest) result
   unless C.Scalar.Parser.arguments inputs args == some (inputs,result) do
     throw (IO.userError "wide scalar export lost an input or consumed its staged result")
+  let words := String.join (inputs.map fun v => s!"uint64_t {v.name}, ")
+  let header := "bool entry(" ++ words ++ "const uint8_t *p, size_t n, uint64_t *dst) { return true; }"
+  let some (sig,_) := C.Views.Public.Parser.declaration header | throw (IO.userError "lost a wide view signature")
+  unless sig.inputs.getLast? == some ⟨.span false "uint8_t" 1 1,"p",some "n"⟩ && sig.outputs.map (·.name) == ["dst"] do
+    throw (IO.userError "split a byte span across inputs and results")
+  let provider (ps xs len : String) :=
+    C.Views.Foreign.Parser.read ("static inline bool fetch(" ++ ps ++
+      "const vv_bytes a, const vv_bytes b, uint64_t *restrict dst) { uint64_t stage;" ++
+      "bool ok = provider(" ++ xs ++ "a.data, " ++ len ++ ", b.data, b.len, &stage);" ++
+      "if (!ok) return false; *dst = stage; return true; }")
+  let args := String.join (inputs.map fun v => s!"{v.name}, ")
+  let some h := provider words args "a.len" | throw (IO.userError "lost a wide borrowed provider")
+  let dst := inputs.length + 2
+  unless h.body.operands == (List.range dst).map some ++ [none] && h.body.success == [(dst,dst)] do
+    throw (IO.userError "misplaced a borrowed operand or its staged result")
+  if (provider "" "" "b.len").isSome then
+    throw (IO.userError "combined a data pointer with another descriptor's length")
   -- Both callers pass a shared vector through a capacity read and
   -- later reuse the original descriptor to access owned elements.
   for (file,name) in [("bench/boxed-slice/trace.vive","boxed_round_trip"),

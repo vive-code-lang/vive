@@ -47,18 +47,11 @@ private def parameter (ts : Tokens) : Option (Param × Tokens) := do
   guard (v.ty == .u64)
   return (.inr v,ts)
 
-private def splitParams : List Param → Option (List Formal × List Scalar.Variable)
-  | [] => some ([],[])
-  | .inl i :: more => do
-    let (args,out) ← splitParams more
-    return (i::args,out)
-  | operands => do
-    let outputs ← operands.mapM fun p => match p with | .inr o => some o | _ => none
-    return ([],outputs)
-
 def declaration (text : String) : Option (Signature × Tokens) := do
   let (rtype,name,params,ts) ← Scalar.Parser.Tuple.functionWith parameter text true
-  let (inputs,pointers) ← splitParams params
+  let (args,outputs) := params.span Sum.isLeft
+  let inputs ← args.mapM Sum.getLeft?
+  let pointers ← outputs.mapM Sum.getRight?
   match rtype with
   | none => return (⟨name,inputs,pointers,none⟩,ts)
   | some d =>

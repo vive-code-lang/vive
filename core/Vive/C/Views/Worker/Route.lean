@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Calls
-import Vive.Analysis.Indexed.Tables
-import Vive.Analysis.Indexed.Monadic
 import Vive.Identifier.Distinct
 
 /-! Resolve the caller variable and the callee parameter mode before
@@ -55,13 +53,10 @@ abbrev matchesWidths (vars params : Vars) (rs : List Route) :=
 
 /-- Address and kind tests use the same first declaration as the single-operand reader. -/
 private def routeReader (vars : Vars) : {read // read = Operand.route vars} := by
-  let positions := Analysis.Indexed.firstPositions vars Variable.place
-  have hit (p : Place) : p.index? vars Variable.name (·.mode.pointer) = positions[p]? := by
-    rw [Place.index?_eq,List.idxOf?,List.findIdx?_map,Analysis.Indexed.firstPositions_eq]
-    rfl
+  let positions := vars.positions
   let slots := Analysis.Indexed.ordinals vars
   unfold Operand.route number? typed? view? index? namedAt
-  simp only [hit,slots.property]
+  simp only [positions.property,slots.property]
   exact ⟨_,rfl⟩
 
 private instance (vars params : Vars) (bindings : List Route) : Decidable (matchesWidths vars params bindings) := by
