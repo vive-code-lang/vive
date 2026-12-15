@@ -525,8 +525,35 @@ pub proc publish in x:word ok x err x
   and x flag 15
   return ok
 end
+pub variant Answer = Empty | Ready value:word
+proc keep in y:Answer ok y err y
+  return ok
+end
+pub proc prefix in x:word y:Answer ok x y err x y
+  call choose x -> done done
+  done:
+  return ok
+end
+pub proc split in x:word y:Answer ok x y err x y !{spawn}
+  fork choose keep x -> done done
+  done:
+  return ok
+end
+fn ready(edit n:word):Answer => Ready(n)
+pub fn via(edit n:word):Answer
+  if (n & 1) == 0 return ready(edit n)?
+  return Ready(11)
+pub fn again(edit n:word) -> result:Answer
+  if (n & 1) == 0
+    invoke ready(n, result) -> received, missing
+    received:
+    n +%= 1
+    return
+  missing:
+  return Ready(20)
 """)
-    for name, status in (("run", "proved"), ("publish", "unsupported")):
+    for name in ("run", "prefix", "split", "via", "again", "publish"):
+        status = "unsupported" if name == "publish" else "proved"
         row, = query("coverage", path, name)["exports"]
         assert row["proofs"]["scheduler"]["status"] == status, row
 

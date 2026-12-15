@@ -104,24 +104,24 @@ private def operation (p : Proc) : Op → Option Standard.Op
   | _ => none
 where system (op : System.Op) := some (.inl (.system op))
 
-/-- A pure write outside the argument bank falls through. Check both
+/-- A pure write outside the visible bank falls through. Check both
     edges of a comparison involving a local word. -/
-def localWord? (extent : Nat) (op : Op) (a b : Nat) : Option Instruction :=
+def localWord? (visible : Nat → Bool) (op : Op) (a b : Nat) : Option Instruction :=
   match op with
-  | .set dst _ | .bin _ dst _ _ => if extent ≤ dst then some (.jump a) else none
+  | .set dst _ | .bin _ dst _ _ => if visible dst then none else some (.jump a)
   | .cmp .. => some (.branch a b)
   | _ => none
 
-private def instruction (rs : List Record) (scratch : Nat) (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc)) (pc : Nat) : Result Instruction := do
-  -- Scalar locals have no row in the projected bank. Check
-  -- explicit slot operands and word indices before indexing the formal row.
-  if scratch == 0 && !p.decl.locals.isEmpty then
+private def instruction (rs : List Record) (scratch : Nat) (p : CheckedProc)
+    (visible : Option (Nat → Bool)) (lookup : String → Result (Nat × CheckedProc)) (pc : Nat) : Result Instruction := do
+  -- Only pure word decisions may touch an omitted local.
+  if let some bank := visible then
     if let .step op a b := p.code[pc]! then
-      let localAt := fun (i : Nat) => if i < p.decl.args.length then none else some i
+      let localAt := fun (i : Nat) => if bank i then none else some i
       let used := op.foldOperands none (fun found _ i => found <|> localAt i)
         (fun found arg => match arg with | .lit _ => found | .reg i => found <|> localAt i)
       if let some i := used then
-        if let some step := localWord? p.decl.args.length op a b then return step
+        if let some step := localWord? bank op a b then return step
         throw s!"instruction uses local slot '{p.decl.slots[i]!.name}'"
   match p.code[pc]! with
   | .ret ok => pure (.ret ok)
@@ -161,20 +161,25 @@ private def instruction (rs : List Record) (scratch : Nat) (p : CheckedProc) (lo
 
 /-- Project one procedure. Variant calls share the same vacant scratch suffix. -/
 partial def view (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc))
-    (rs : List Record := []) (scratch : Nat := 0) : Certification.Result View := do
+    (rs : List Record := []) (scratch : Nat := 0) (kept : Option (Std.HashSet Nat) := none) : Certification.Result View := do
   let failed := Certification.Failure.mk p.decl.name
   if p.decl.nativeLeaf.isSome then throw (failed none "native leaf has no scheduler body")
   if p.decl.isMethod then throw (failed none "method requires a selected implementation")
   if let some s := p.decl.locals.find? (fun s => s.live || s.byteSource.isSome) then
     throw (failed none s!"procedure has an initialized local slot '{s.name}'")
   let (entry, exits) ← (boundaries p.decl rs scratch).mapError (failed none)
+  let arity := p.decl.args.length
+  let visible : Option (Nat → Bool) :=
+    if p.decl.locals.isEmpty then none
+    else if scratch == 0 then some fun i => i < arity
+    else kept.map fun ids i => i < arity || ids.contains i
   let mut code : Array (Option Instruction) := Array.replicate p.code.size none
   let mut work := [0]
   while !work.isEmpty do
     let pc :: rest := work | break
     work := rest
     if code[pc]!.isSome then continue
-    let lowered ← (instruction rs scratch p lookup pc).mapError (failed (some pc))
+    let lowered ← (instruction rs scratch p visible lookup pc).mapError (failed (some pc))
     code := code.set! pc (some lowered)
     work := lowered.destinations ++ work
   let locals := if scratch == 0 then [] else List.range' p.decl.args.length p.decl.locals.length
@@ -185,15 +190,36 @@ partial def view (p : CheckedProc) (lookup : String → Result (Nat × CheckedPr
 @[noinline] private def targets (graph : Core.Checked) : Thunk (Std.HashMap String (Nat × CheckedProc)) :=
   Thunk.mk fun _ => Std.HashMap.ofList (graph.procs.mapIdx fun id q => (q.decl.name, (id,q)))
 
-def ofChecked (graph : Core.Checked) : Certification.Result (List View) :=
+/-- Retain a local if an operation uses it outside a word test or
+    a pure write to that same slot. This includes variant payloads. -/
+private def retained (p : CheckedProc) : Std.HashSet Nat := Id.run do
+  let mut kept := {}
+  if p.decl.locals.isEmpty then return kept
+  let arity := p.decl.args.length
+  for instr in p.code do
+    let .step op .. := instr | continue
+    if op matches .cmp .. then continue
+    let dst := match op with | .set d _ | .bin _ d _ _ => some d | _ => none
+    let keep := fun (ids : Std.HashSet Nat) i =>
+      if i < arity || some i == dst then ids else ids.insert i
+    kept := op.foldOperands kept (fun ids _ i => keep ids i)
+      (fun ids arg => match arg with | .lit _ => ids | .reg i => keep ids i)
+  return kept
+
+def scratchSize (graph : Core.Checked) : Nat :=
+  if graph.records.isEmpty || !graph.procs.any (fun q => q.decl.args.any (·.ty matches .named ..)) then 0
+  else graph.procs.foldl (fun n q => max n q.decl.locals.length) 0
+
+def ofChecked (graph : Core.Checked) (localDecisions := false) : Certification.Result (List View) :=
   let byName := targets graph
   let lookup := fun n => match byName.get[n]? with
     | some q => .ok q
     | none => .error s!"unknown procedure '{n}'"
-  -- A variant call forwards the same vacant scratch suffix as its callee.
-  -- Each return discards the local values before the declared output mask.
-  let nominal := !graph.records.isEmpty && graph.procs.any fun q => q.decl.args.any (·.ty matches .named ..)
-  let scratch := if nominal then graph.procs.foldl (fun n q => max n q.decl.locals.length) 0 else 0
-  graph.procs.mapM (view · lookup (if nominal then graph.records else []) scratch)
+  let scratch := scratchSize graph
+  if !localDecisions then graph.procs.mapM (view · lookup graph.records scratch)
+  else
+    let frames := graph.procs.map (fun p => (p,retained p))
+    let needed := if frames.all (·.2.isEmpty) then 0 else scratch
+    frames.mapM fun (p,kept) => view p lookup graph.records needed (some kept)
 
 end Vive.Frame.WordGraph

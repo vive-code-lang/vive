@@ -32,17 +32,17 @@ open Vive.Language
 open Vive.Model.Scheduler (Checked Executable Returned)
 open Vive.StandardHistory (HeapPrefix HeapUnwind)
 
-/-- Each elided word operation preserves the projected argument bank
+/-- Each elided word operation preserves the visible slots
     and memory. The scheduler admits its Reference successor. -/
 theorem localWord_step {rt : Language.Runtime X Standard.Op Standard.Cut E G} (turn : Language.Turn E)
-    (site : Frame.WordGraph.localWord? n op yes no = some ins) (ran : Core.Reference.runOp policy s mem op = .ok out) :
-    (∀ i < n, out.slots[i]? = s[i]?) ∧ out.mem = mem ∧
+    (site : Frame.WordGraph.localWord? visible op yes no = some ins) (ran : Core.Reference.runOp policy s mem op = .ok out) :
+    (∀ i, visible i → out.slots[i]? = s[i]?) ∧ out.mem = mem ∧
       Language.dispatch rt {turn with branch := out.ok} f pc x g ins =
         some (.active f (Language.pick (yes,no) out.ok) x,g) := by
-  have same (dst : Nat) (h : n ≤ dst) (w : UInt64) :
-      ∀ i < n, (s.set! dst (some (.word w)))[i]? = s[i]? := by
+  have same (dst : Nat) (h : ¬ visible dst) (w : UInt64) :
+      ∀ i, visible i → (s.set! dst (some (.word w)))[i]? = s[i]? := by
     intro i hi
-    have ne : dst ≠ i := by omega
+    have ne : dst ≠ i := by rintro rfl; exact h hi
     simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,ne]
   unfold Frame.WordGraph.localWord? at site
   split at site <;> try contradiction
@@ -73,12 +73,22 @@ def serviceCovered (graph : Core.Checked) : Bool :=
 /-- The scheduler keeps the original declarations, including each field's owner. -/
 theorem assessed_declarations (assessed : Compiler.Scheduler.assess graph = .ok p) :
     p.symbols = graph.procs.toArray.map (·.decl) := by
-  unfold Compiler.Scheduler.assess at assessed
-  cases read : Frame.WordGraph.ofChecked graph <;> simp only [read, bind, Except.bind] at assessed
+  have frame (localDecisions) (checked : Compiler.Scheduler.assessFrame graph localDecisions = .ok p) :
+      p.symbols = graph.procs.toArray.map (·.decl) := by
+    unfold Compiler.Scheduler.assessFrame at checked
+    cases read : Frame.WordGraph.ofChecked graph localDecisions <;> simp only [read, bind, Except.bind] at checked
+    · cases checked
+    unfold Model.Scheduler.infer at checked
+    split at checked <;> cases checked
+    rfl
+  dsimp only [Compiler.Scheduler.assess] at assessed
+  split at assessed
   · cases assessed
-  unfold Model.Scheduler.infer at assessed
-  split at assessed <;> cases assessed
-  rfl
+    exact frame _ (by assumption)
+  · split at assessed <;> try contradiction
+    cases h : Compiler.Scheduler.assessFrame graph true <;> simp [h,Except.mapError] at assessed
+    cases assessed
+    exact frame true h
 
 theorem assessed_main (covered : serviceCovered graph) :
     ∃ (p : Checked) (e : Executable p), Compiler.Scheduler.assess graph = .ok p ∧

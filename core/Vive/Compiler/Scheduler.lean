@@ -4,13 +4,21 @@ import Vive.Frame.WordGraph
 
 namespace Vive.Compiler.Scheduler
 
-/-- Project the checked procedures into the scheduler's formal machine. -/
-def assess (graph : Core.Checked) : Certification.Result Model.Scheduler.Checked := do
-  let views ← Frame.WordGraph.ofChecked graph
+def assessFrame (graph : Core.Checked) (localDecisions : Bool) : Certification.Result Model.Scheduler.Checked := do
+  let views ← Frame.WordGraph.ofChecked graph localDecisions
   let symbols := graph.procs.toArray.map (·.decl)
   (Model.Scheduler.infer symbols (views.map (·.source))).mapError fun e =>
     let pc := e.block.bind fun i => views[e.proc]?.bind fun v => v.origins[i]?
     ⟨(symbols[e.proc]?.map (·.name)).getD "",pc,e.reason⟩
+
+/-- Keep every successful nominal projection. Otherwise check
+    local word decisions while retaining slots with other uses. -/
+def assess (graph : Core.Checked) : Certification.Result Model.Scheduler.Checked :=
+  match assessFrame graph false with
+  | .ok p => .ok p
+  | .error e =>
+    if Frame.WordGraph.scratchSize graph = 0 then .error e
+    else (assessFrame graph true).mapError fun _ => e
 
 def certify (graph : Core.Checked) : Option Model.Scheduler.Checked := (assess graph).toOption
 

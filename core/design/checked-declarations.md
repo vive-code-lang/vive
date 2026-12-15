@@ -2313,7 +2313,7 @@ Some queries establish stronger or more specific results.
   operations that write a local. It checks both edges of a comparison
   reading a local. For each successful Reference step,
   [`localWord_step`](../../proofs/lean/ViveProofs/Protocols.lean)
-  proves the argument slots and memory are unchanged and a projected
+  proves the visible slots and memory are unchanged and a projected
   turn can follow the same edge. Another turn can take the opposite
   edge and eventually return a different value. The scheduler checks
   safety for all such turns. It still declines a local word written
@@ -2325,7 +2325,11 @@ Some queries establish stronger or more specific results.
   The [callee](../../surface/tests/results/returned.vive) returns
   `Err(20)` on the successful procedure edge. In this projection,
   calls with scratch slots must pass the whole argument frame.
-  Each return leaves the scratch slots vacant.
+  Each return leaves the scratch slots vacant. If this projection
+  fails, the scheduler also tries omitting local words used only
+  in tests and writes to the same slot. It keeps variant payloads
+  and every local used to write another slot. With no such locals,
+  the argument bank alone suffices for a prefix call or a fork.
   The [variant step proof](../../proofs/lean/ViveProofs/Protocols/Variants.lean)
   compares construction, copying and consuming case tests with Reference.
   Each admitted step takes the same edge, produces the same values and
