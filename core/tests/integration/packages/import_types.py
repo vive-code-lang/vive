@@ -7,6 +7,8 @@ from scoped_imports import invoke, package
 
 def declaration_names(work):
     firm = package(work, "firm", """pub type Cell = u8
+dynamic Reader(cursor)
+  fn peek():Cell
 pub bytefields Layout 2 x:u8@0
 pub codes word = A B
 pub family Measure(Name)
@@ -25,6 +27,15 @@ pub fn lend(x:&owner):word => 7
 pub fn size():word => sizeof<Row>() +% extent()? +% count()?
 """)
     assert invoke(reader, "run", "--entry", "size")["result"] == 13
+    bridge = package(work, "reader_alias", "pub import firm (Cell as Row)\n", "firm")
+    manifest = bridge / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\nsources=["lib.vive","use.vive"]'))
+    sibling = bridge / "use.vive"
+    source = "pub fn size():word => word(Row(7))\n"
+    sibling.write_text(source)
+    assert invoke(bridge, "run", "--entry", "size")["result"] == 7
+    sibling.write_text(source + "fn Row(n:word):word => 91\n")
+    invoke(bridge, error="procedure 'Row' conflicts with a type")
     source = firm / "lib.vive"
     variant = "pub variant Event = Data n:word | End n:word\n"
     source.write_text(variant)

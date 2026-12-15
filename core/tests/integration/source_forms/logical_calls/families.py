@@ -495,11 +495,13 @@ pub fn caller(n:word) -> first last kept:word
         self.check_framed()
 
     def test_computed_offer_reads_fragment_types_and_selected_fields(self):
-        fn = self.export("""record Bounds repr C start limit:word derive copy forget
-record Page repr C bounds(start limit):Bounds tag:u8 derive copy forget
+        (self.work / "metrics.vive").write_text("""pub record Bounds repr C start limit:word derive copy forget
+pub record Page repr C bounds(start limit):Bounds tag:u8 derive copy forget
 type Metric = u8
-fragment Convert(place dst, page:Page)
+pub fragment Convert(place dst, page:Page)
   buffer.put(dst, Metric(page.start +% page.limit)?)?
+""")
+        fn = self.export("""import metrics (Bounds, Page, Convert)
 pub fn caller(n:word):word
   Metric := fn(x:word):u8 => u8(x +% 1)?
   on fail return 99
@@ -512,10 +514,12 @@ pub fn caller(n:word):word
         self.check_framed("sourceEvaluation")
 
     def test_fragment_type_and_lexical_workers(self):
-        fn = self.export("""type Metric = u8
-fragment Convert(place dst, n)
+        (self.work / "metrics.vive").write_text("""type Metric = u8
+pub fragment Convert(place dst, n)
   Metric := n
   dst = Metric(Metric)?
+""")
+        fn = self.export("""import metrics (Convert)
 fragment Bump(place dst, n)
   Metric := fn(x:word):u8 => u8(x +% 2)?
   dst = Metric(n)?

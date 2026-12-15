@@ -733,6 +733,13 @@ example, `a.model.Item` and `b.model.Item` can come from different
 files both named `types.vive`. To name either type in a declaration,
 import it explicitly.
 
+Give procedures and local closures names distinct from the types in
+scope. With `type Tick = u16`, use `Tick(n)?` for the conversion
+and a name such as `tick(n)?` for your function. Check types re-exported
+by other files in the same module too. If an older call selected a
+procedure with a type's name, rename the procedure and its callers
+together.
+
 A provider selected by `--core-library` can lack an import qualifier.
 For a type from an unnamed `provider.vive`, the query shows
 `provider.Ticket`. If two such providers share that name, it shows a

@@ -554,8 +554,8 @@ namespace alpha
   fn combine(x:word):word => word(x)? +% word<word>(x)? +% alpha_word(x)?
 record Item x:word derive copy forget
 record Holder item:Item derive copy forget
-fn Item(x:word):word => x
-fn convert(Item:Item):word => Item(Item.x)?
+fn item(x:word):word => x
+fn convert(Item:Item):word => item(Item.x)?
 type Payload = Item
 fn min(a:word,b:word):word => a +% b
 fn mixed(x:word):word => min(x, 5) +% `min`(x, 5)?
@@ -599,7 +599,7 @@ instantiate Fixed
         ask(14, "definition", "names", 18, names.splitlines()[18].index("read(")),
         ask(15, "references", "names", 25, 5, context={"includeDeclaration": False}),
         ask(16, "references", "names", 27, 7, context={"includeDeclaration": False}),
-        ask(17, "definition", "names", 30, names.splitlines()[30].index("Item(")),
+        ask(17, "definition", "names", 30, names.splitlines()[30].index("item(")),
         ask(18, "references", "names", 32, 3, context={"includeDeclaration": False}),
         ask(19, "signatureHelp", "names", 33, names.splitlines()[33].index("min(") + 4),
         ask(20, "completion", "names", 33, names.splitlines()[33].index("min(") + 3),
@@ -639,7 +639,7 @@ instantiate Fixed
         assert [r["range"]["start"] for r in values[16]] == [
             at(28, 19), at(30, 16), at(31, 15)], values[16]
         assert values[17]["range"]["start"] == at(29, 3), values[17]
-        assert [s["selectionRange"]["start"] for s in values[5] if s["name"] == "Item"] == [
+        assert [s["selectionRange"]["start"] for s in values[5] if s["name"] in ("Item", "item")] == [
             at(27, 7), at(29, 3)]
         assert [r["range"]["start"] for r in values[18]] == [at(33, names.splitlines()[33].index("`min`"))]
         assert values[19] is None

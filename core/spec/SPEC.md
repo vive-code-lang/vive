@@ -213,6 +213,10 @@ even when an input has the same name.
 Physical procedures use the same names. After `import schema as s (Row as Item)`,
 `rows:slice<Item>` and `row:s.Row` use the same host record. A selector such as
 `field amount row Item.amount` resolves the record and keeps the field name.
+A procedure and a type MUST have distinct names wherever both are
+visible, including through a sibling's re-export. The
+[constructor check](../../proofs/lean/ViveProofs/CoreSyntax/Import/Workers.lean)
+allows a `bytefields` layout to share a procedure name.
 
 Use the same selection or re-export for a code family or table.
 For example, `import sensor (Field as Channel)` gives `Channel`

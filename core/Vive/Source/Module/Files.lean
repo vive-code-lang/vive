@@ -148,6 +148,31 @@ def ImportScope.names (scope : ImportScope) (units : ExportIndex) (initial own p
   let lexical := (scope.bind units initial shared).merge own
   {toFileExports := {lexical with imports := scope.labels},types := {bindings := lexical.nominals,entryTypes},own,published}
 
+/-- A constructor and a callable cannot compete for the same source name. -/
+def FileNames.checkConstructors (api : FileNames) (calls : Surface.Frame.Callables)
+    (owner visibility : String) (keys : Symbols) (local_ : Std.HashMap String Surface.Frame.Callable := {}) :
+    Except String Unit := do
+  if api.protocols.isEmpty && api.procedures.size < keys.size &&
+      api.procedures.keys.all (!keys.contains ·) then return
+  for (name,key) in keys do
+    -- An inline dynamic receiver declares its own method group.
+    let group := api.protocols[name]?
+    let method := (group.bind List.head?).bind fun m =>
+      local_[name ++ "_" ++ m]? <|> api.interface? calls name
+    let protocol := group.isSome && !method.any (·.frame.openReceiver?.isSome)
+    if !protocol && !api.procedures.contains name then continue
+    if (calls.byteDeclaration? key).isSome then continue
+    let member := if protocol then method else local_[name]? <|> calls.shared[api.symbol name]?
+    let kind := if protocol then "interface" else "procedure"
+    let conflict := s!"{visibility}{kind} '{name}' conflicts with a {visibility}type"
+    let origin := member.bind (·.origin.file)
+    let file := (calls.typeOrigins.getD key []).head?.bind (·.file)
+    if visibility.isEmpty && origin.any (· != owner) && file.any (· != owner) then
+      throw s!"{owner}: {conflict}. Give one import a different name."
+    let site := (member.map (·.origin.location)).getD owner
+    let peer := if origin == file then "" else file.elim "" (" in " ++ ·)
+    throw s!"{site}: {conflict}{peer}. Rename one declaration."
+
 /-- Concatenate published declarations of sibling files before resolving
     re-exports. Private interface members are visible only to siblings. -/
 def Files.bindExports (files : Files) (declarations published : ExportIndex)
@@ -165,18 +190,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     -- Source and packed module APIs obey the same rule for constructors.
     for (owner,members) in units do
       let api : FileNames := {toFileExports := members}
-      for (name,key) in members.nominals do
-        -- An inline dynamic receiver publishes its own method group.
-        let protocol := members.protocols.contains name &&
-          !(api.interface? calls name).any (·.frame.openReceiver?.isSome)
-        if !protocol && !members.procedures.contains name then continue
-        if (calls.byteDeclaration? key).isSome then continue
-        let member := if protocol then api.interface? calls name else calls.shared[api.symbol name]?
-        let site := (member.map (·.origin.location)).getD owner
-        let file := (calls.typeOrigins.getD key []).head?.bind (·.file)
-        let peer := if member.bind (·.origin.file) == file then "" else file.elim "" (" in " ++ ·)
-        let kind := if protocol then "interface" else "procedure"
-        throw s!"{site}: public {kind} '{name}' conflicts with a public type{peer}. Rename one declaration."
+      api.checkConstructors calls owner "public " members.nominals
     for owner in Std.HashSet.ofList (files.texts.map (files.owner ·.1)) do
       units := units.insert owner (units.getD owner {}).indexMethods
   let base := units

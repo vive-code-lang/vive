@@ -114,10 +114,14 @@ def read (run : Compile Unit) : Compile Token := do
     if t.text == "=>" then problem t "expected an expression after '=>'"
   let t := b.key
   let parent ← get
-  if b.selection?.isNone then parent.checkLocal t
   let ⟨stem,worker,target⟩ := parent.workerName .closure (toString parent.helpers.size)
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-  if b.selection?.isNone then liftM <| Callable.checkName site t.text
+  if b.selection?.isNone then
+    parent.checkLocal t
+    liftM <| Callable.checkName site t.text
+    let key? := (parent.calls.nominalsAt t.toSite).bindings[t.text]?
+    if parent.calls.parameters.contains t.text || key?.any (fun key => (parent.calls.byteDeclaration? key).isNone) then
+      problem t s!"closure '{t.text}' conflicts with a type. Rename the closure."
   let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
   let (h,aliases) ← liftM (b.header parent.cursor.path site parent.calls parent.cursor.typeName?

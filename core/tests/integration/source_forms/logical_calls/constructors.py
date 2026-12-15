@@ -849,12 +849,12 @@ pub fn caller(index value probe:word) -> ok total count:word
 type Route = range<1,200,u8>
 record Header<T> route:Route wrapped:i16 offset:u8 count:T derive copy forget
 record Next value:u8 derive copy forget
-fn Next(edit log:mutbytes, count:i32) -> value:i32
+fn next(edit log:mutbytes, count:i32) -> value:i32
   log[0] += 1
   return count
 
 pub fn caller(edit log:mutbytes, route take_count, base:i8, count:i32) -> a b c
-  row:Header<u16> := Header(.., base +% 1, 255 +% 1, if take_count != 0 then u16(Next(edit log, count)?) else 7)?
+  row:Header<u16> := Header(.., base +% 1, 255 +% 1, if take_count != 0 then u16(next(edit log, count)?) else 7)?
   return word(row.route) + word(row.offset), row.wrapped.bits, word(row.count)
 """, [BYTE, c.c_size_t, WORD, WORD, c.c_int8, c.c_int32])
         log = (c.c_uint8 * 1)()

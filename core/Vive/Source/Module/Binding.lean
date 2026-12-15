@@ -148,8 +148,11 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
 def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except String Files := do
   let mut names := files.names
   for (file,env) in p.headers do
+    let api := names.getD file {}
+    let types := if files.owner file == file then api.own.nominals else api.nominals
+    api.checkConstructors p.calls file "" types env.calls.own
     if env.calls.bindings.isEmpty then continue
-    let mut scope := names.getD file {}
+    let mut scope := api
     for (n,line) in env.calls.bindings do
       let problem := fun (reason : String) => s!"{importSite (line.file.getD file) line.number}: 'import proc {n}' {reason}"
       let collect := fun (keys : Std.HashSet String) _ (exports : FileExports) =>

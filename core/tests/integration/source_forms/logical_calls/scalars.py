@@ -901,11 +901,13 @@ pub fn caller(x:word) -> built scalar field:word
         self.check_framed()
 
     def test_fragment_constructor_and_caller_worker_can_share_a_name(self):
-        fn = self.export("""type Byte = u8
+        (self.work / "reader.vive").write_text("""type Byte = u8
 record Cell payload:word derive copy forget
-fragment Read(place dst, syntax worker)
+pub fragment Read(place dst, syntax worker)
   row := Cell(Byte(7))
   dst = row.payload + worker(10)
+""")
+        fn = self.export("""import reader (Read)
 pub fn caller() -> scoped direct other:word
   Byte := fn(n:word) => n + 100
   Cell := fn(n:word) => n + 200
@@ -1475,6 +1477,13 @@ pub fn caller(word:word) -> ok wide shifted:word
                      "ambient fn u32 = f32.from_f16_bits\n"):
             self.source.write_text(text)
             self.assert_rejected([VIVE, "check", self.source], "primitive numeric conversion")
+
+    def test_a_new_worker_cannot_redirect_a_constructor(self):
+        source = "type Lane = u8\npub fn caller():word\n  return word(Lane(7))\n"
+        for text in (source + "fn Lane(n:word):word => 91\n",
+                     source.replace("  return", "  Lane := fn(n:word) => 91\n  return")):
+            self.source.write_text(text)
+            self.assert_rejected([VIVE, "check", self.source], "'Lane' conflicts with a type")
 
     def test_integer_complement(self):
         fn = self.export("""places: word

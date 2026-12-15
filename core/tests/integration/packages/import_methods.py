@@ -273,6 +273,8 @@ pub fn sample(n:word) -> r:word => code(n, Counter(n))?
     source = provider / "lib.vive"
     worker = "(n:word) -> out:Counter => 7\n"
     source.write_text(declaration + "fn Counter" + worker)
+    invoke(app, *args, error="procedure 'Counter' conflicts with a type")
+    source.write_text(declaration + "fn counter" + worker)
     assert invoke(app, *args)["result"] == 33
     source.write_text(declaration + "pub fn Counter" + worker)
     invoke(app, *args, error="public procedure 'Counter' conflicts with a public type")

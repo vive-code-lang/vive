@@ -2872,7 +2872,7 @@ It requires an explicit integer constructor even in a checked aggregate.
 
 A `with ambient` block uses the native thread’s floating-point environment for `sqrt`, `fma`, binary `+`, `-`, `*`, `/` and the six comparisons on concrete `f32` or `f64` operands. Grant ambient authority to the file that contains the block. Each operator invokes a private leaf in source expression order. Nested control flow inherits the mode. Leaving the block restores the enclosing mode, and calls use the callee’s lexical mode. Conversions, unary negation, explicit `fp.*` and integer arithmetic each follow their own operation rules. Disable contraction in the target compiler when separate rounding matters. [Operators and grant](../../core/design/ieee/README.md) · [Nested example](../../core/tests/integration/ambient_f32/policy.vive)
 
-`f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion unless a visible procedure has the same name. The source integer type determines its signedness. Converting to the same floating precision copies every bit. The operand is evaluated once. A bare decimal rounds directly at the requested precision during compilation. A floating expression without a fixed precision takes the conversion target, including a static expression or a generic call with an open result type. A typed operand fixes the precision of its arithmetic. Integer arithmetic keeps its own domain. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
+`f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion. The source integer type determines its signedness. Converting to the same floating precision copies every bit. The operand is evaluated once. A bare decimal rounds directly at the requested precision during compilation. A floating expression without a fixed precision takes the conversion target, including a static expression or a generic call with an open result type. A typed operand fixes the precision of its arithmetic. Integer arithmetic keeps its own domain. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
 
 The built-in `min` and `max` accept two or more operands. Each call with
 additional operands expands from the left. For example, `min(a b c d)`
@@ -6145,9 +6145,14 @@ Built-in integer names are lowercase. In a module declaring
 `domain Word = 0..=7`,
 `Word(n)` checks that interval and `word(n)` selects the unsigned
 64-bit type. A conversion resolves qualified and selected imports in the
-same scope as a type annotation. Within a file, a procedure takes
-precedence over a same-named alias at a call. At most one of the two
-can be public.
+same scope as a type annotation. A type declared in the file or
+brought into scope reserves its name against competing procedures,
+interfaces and local closures, even if one is private. A local
+closure MUST also have a different name from each type parameter
+of its enclosing procedure. An inline `dynamic` declaration names
+both the interface and its receiver type. A fragment's private
+bindings have separate names in each expansion. A `bytefields`
+layout can share a procedure name.
 
 #### Nominal integer domains
 

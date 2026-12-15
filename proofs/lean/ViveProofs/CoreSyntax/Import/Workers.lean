@@ -7,6 +7,45 @@ namespace ViveProofs.CoreSyntax.Import
 open Vive.Source
 open Vive.Core.Result (bind_ok each forIn_inv)
 
+/-- A successful constructor check separates the examined types from
+    visible procedures. A byte layout can share a procedure name. -/
+theorem checked_constructors (scope : FileNames)
+    (ok : scope.checkConstructors calls owner visibility keys local_ = .ok ()) :
+    ∀ ty ∈ keys.toList, calls.byteDeclaration? ty.2 = none →
+      scope.procedures.contains ty.1 = false := by
+  unfold FileNames.checkConstructors at ok
+  split at ok
+  · rename_i disjoint
+    simp only [Bool.and_eq_true, List.all_eq_true] at disjoint
+    rintro ⟨name,key⟩ ty _
+    change scope.procedures.contains name = false
+    cases present : scope.procedures.contains name
+    · rfl
+    have proc : name ∈ scope.procedures.keys := by
+      simpa [Std.HashMap.mem_keys, Std.HashMap.mem_iff_contains] using present
+    have selected := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp ty
+    have absent := disjoint.2 name proc
+    simp [Std.HashMap.contains_eq_isSome_getElem?,selected] at absent
+  simp only [pure_bind] at ok
+  obtain ⟨_,read,_⟩ := bind_ok ok
+  rw [Std.HashMap.forIn_eq_forIn_toList] at read
+  refine each read ?_
+  rintro ⟨name,key⟩ prev ack ok
+  dsimp only at ok
+  split at ok
+  · rename_i no
+    cases Except.ok.inj ok
+    simp only [Bool.and_eq_true] at no
+    exact ⟨⟨_,rfl⟩,fun _ => by simpa using no.2⟩
+  split at ok
+  · rename_i layout
+    cases Except.ok.inj ok
+    refine ⟨⟨_,rfl⟩,?_⟩
+    intro absent
+    change calls.byteDeclaration? key = none at absent
+    simp [absent] at layout
+  repeat' first | contradiction | split at ok
+
 /-- A file qualifier cannot capture an interface or value type. A wire
     descriptor may have the same name. -/
 theorem checked_qualifiers (scope : ImportScope)
@@ -86,6 +125,7 @@ theorem composed_procedure (p : HeaderProviders) (start : Files) {file key targe
   refine forIn_inv loop (fun ns => (ns.getD file {}).procedures[key]? = some target) before ?_
   rintro ⟨peer,env⟩ _ acc b prev step
   dsimp only at step
+  obtain ⟨_,_,step⟩ := bind_ok step
   split at step
   · cases Except.ok.inj step
     exact prev
