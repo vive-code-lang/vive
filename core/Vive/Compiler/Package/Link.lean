@@ -66,7 +66,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
     if e.localBodies then workers.index.concrete[e.name]? else none
   let boundaries := Std.HashSet.ofList entries
   let boundEntries := exports.foldl workers.addBoundEntry {}
-  let prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price))
+  let prices := Analysis.toMap nodes fun (n,node) => (n,node.price)
   -- A sliced plan sees only some callers. Reuse the complete link's
   -- counts until a change to its call graph forces a global replan.
   let single : List String := match config.selection with

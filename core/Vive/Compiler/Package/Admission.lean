@@ -19,7 +19,6 @@ private def reads (p : Checked) (members : List Member) :
   let methods := p.methodReader members.length
   let direct ← Analysis.Reachable.reachableFromRoots (members.map (·.signature.name))
     fun n => pure (calls procs[n]!)
-  let mut names := Std.HashSet.ofList direct
   let mut applications : Std.HashSet (String × List Ty) := {}
   let mut overrides : Std.HashSet (String × Option Ty) := {}
   for n in direct do
@@ -34,6 +33,7 @@ private def reads (p : Checked) (members : List Member) :
       else if (row.receiverTarget? ts).isSome then
         overrides := overrides.insert (target, ts.head?)
   if p.methods.isEmpty then return (direct, applications.toList, [])
+  let mut names := Std.HashSet.ofList direct
   let roots := members.filterMap fun m =>
     if m.signature.params.isEmpty then some (ProcInstance.mk m.signature.name []) else none
   for inst in ← p.indexedInstances procs methods roots do
@@ -147,9 +147,9 @@ def withDeclarations (modules : List Source.Module) (dependencies : List Unit)
     Imports already carry the binding checked by their provider. -/
 def bindDisposers (p : Program) (imports : List Record) : Program := Id.run do
   unless p.records.any (fun r => (r.disposer.bind StorageProvider.worker?).isSome) do return p
-  let imported := Std.HashMap.ofList (imports.map fun r => ((r.origin,r.name),r.disposer))
-  let locals := Std.HashMap.ofList (p.procs.map fun d =>
-    ((d.origin,d.name), (ProcedureScope.assignName {} .archive d 0).name))
+  let imported := Analysis.toMap imports fun r => ((r.origin,r.name),r.disposer)
+  let locals := Analysis.toMap p.procs fun d =>
+    ((d.origin,d.name), (ProcedureScope.assignName {} .archive d 0).name)
   let records := p.records.map fun r =>
     match r.disposer.bind StorageProvider.worker? with
     | none => r

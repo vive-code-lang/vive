@@ -13,7 +13,7 @@ open Lean Core
 private def Recipe.linkBodies (r : Recipe) (bodies : List Body) : List Body := Id.run do
   unless r.rowImages.any (·.2.complete) && bodies.any (·.decl.nativeLeaf matches some (.linked _)) do return bodies
   let tables := Std.HashSet.ofList (r.rowImages.filterMap fun (n,t) => if t.complete then some n else none)
-  let index := Std.HashMap.ofList (bodies.map fun b => (b.decl.name,b))
+  let index := Analysis.toMap bodies fun b => (b.decl.name,b)
   let residents := Std.HashMap.ofList r.residents
   let edges := fun n => index[n]?.elim [] (·.dependencies residents)
   let .ok live := r.runtimeMembers tables.contains edges | return bodies

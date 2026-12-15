@@ -136,17 +136,17 @@ private instance : FromJson RenderPolicy where
   fromJson? j := do
     let protect ← j.getObjValAs? (List String) "protect"
     let entries ← j.getObjValAs? (List (String × List String)) "inlineWorkers"
-    let workers := entries.map fun (name,selected) => (name,Std.HashSet.ofList selected)
     let frames ← j.getObjValAs? (List (String × List Nat)) "frames"
     let rows ← j.getObjValAs? (List (String × (String × Bool))) "rows"
     let sourceMembers := (j.getObjValAs? (List String) "sourceMembers").toOption.getD []
     let masked := (j.getObjValAs? (List String) "masked").toOption.getD []
     let aliases ← j.getObjValAs? (List (String × List String)) "productAliases"
     let headers ← j.getObjValAs? (List (String × List (String × List String))) "providerAliases"
-    return { protect := .ofList protect, inlineWorkers := .ofList workers, frames := .ofList frames,
+    return { protect := .ofList protect, frames := .ofList frames,
+             inlineWorkers := Analysis.toMap entries fun (name,selected) => (name,.ofList selected),
              rows := .ofList rows, sourceMembers := .ofList sourceMembers, masked := .ofList masked,
              productAliases := .ofList aliases,
-             providerAliases := .ofList (headers.map fun (path,names) => (path,Std.HashMap.ofList names)) }
+             providerAliases := Analysis.toMap headers fun (path,names) => (path,.ofList names) }
 
 private def writeDocument (output : String) (data : Json) :=
   IO.FS.writeFile output (JsonOutput.document data)

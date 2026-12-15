@@ -103,7 +103,7 @@ def sourceRequirements (children : Std.HashMap String (Core.Proc × Core.Exclusi
 def publish (identity : String) (modules : List Surface.Package.Interface)
     (members : List Member) (frames : List Source.Declaration) (slices : List Core.SliceInterface) : List Published :=
   let exposed := sliceMembers slices members ++ members
-  let workers := Std.HashMap.ofList (exposed.map fun m => (m.signature.name,m))
+  let workers := Analysis.toMap exposed fun m => (m.signature.name,m)
   let headers := shapes frames
   let children := childFrames slices members
   (Surface.Package.exportedNames identity modules).filterMap fun e => do

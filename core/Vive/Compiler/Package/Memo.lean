@@ -26,7 +26,7 @@ structure Saved where
 def MemoSnapshot.openRows (old : MemoSnapshot) (records : List Record) : Saved :=
   let terms := old.records.elim {} fun previous =>
     let prior := Std.HashMap.ofList previous
-    Std.HashMap.ofList <| records.map fun r => (r.name, Thunk.mk fun _ =>
+    Analysis.toMap records fun r => (r.name, Thunk.mk fun _ =>
       let term := InputKey.recordText r
       (term, prior[r.name]? == some term))
   ⟨.ofList old.rows, terms⟩
