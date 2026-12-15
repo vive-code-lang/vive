@@ -230,7 +230,13 @@ were written. The [receiver example](../tests/migration/receivers.vive491)
 reads `box.item.n` and then calls `box.item.score(change(edit box)?)?`
 in the same array literal. A private function with a `val` input copies
 `box.item` at its original position, before `change` edits `box`.
-An editing worker still gets the original field. A call that tests both
+An editing worker still gets the original field.
+
+In `box.total(change(edit box)?, factor: 2)?`, the draft edited the
+whole `box` before copying it. The patch saves the result of `change`
+first and leaves the omitted `bias` at 1, so `total` returns 11.
+
+A call that tests both
 exits uses the selected frame’s input modes. In the same example’s
 nested loop, `before` reads 3 and `after` reads 9 when the window fits.
 The patch inserts each worker’s trailing defaults before the result place.

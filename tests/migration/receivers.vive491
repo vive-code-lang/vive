@@ -18,6 +18,7 @@ private fn probe(n:word):word
 
 private fn Counter_score(c:Counter):word => c.n
 private fn Alias_score(c:Counter, tick:word, bias:word=1):word => c.n *% 10 +% tick +% bias
+private fn Box_total(val b:Box, tick:word, bias:word=1, factor:word=1):word => b.item.n +% bias *% factor
 private fn change(edit box:Box):word
   box.item.n = 9
   return 1
@@ -55,6 +56,9 @@ fn main():word
   a := row.score()?
   b := [box.item.n, box.item.score(change(edit box)?)?]
   guard a == 3, b[0] == 3, b[1] == 32, box.item.n == 9
+  box.item.n = 3
+  later := box.total(change(edit box)?, factor: 2)?
+  guard later == 11
   total := 0
   static for op in [current, updated]
     box.item.n = 3
