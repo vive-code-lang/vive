@@ -50,7 +50,7 @@ private theorem eligible_slot (scope_ : ScalarWorker q)
     (input : eligible q i) : ∃ s, q.decl.args[i]? = some s ∧ s.ty.isScalar ∧ ProviderKeeps q.decl i s := by
   unfold eligible at input
   split at input
-  · exact (external (scope_.linked) input).2
+  · exact (external scope_.linked (Bool.and_eq_true_iff.mp input).1).2
   rename_i native
   have leaf : q.decl.nativeLeaf = none := by cases eq : q.decl.nativeLeaf <;> simp_all
   cases hit : q.decl.args[i]? <;> simp only [hit,Option.any] at input <;> try contradiction
