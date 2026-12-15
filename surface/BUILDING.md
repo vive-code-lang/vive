@@ -460,6 +460,11 @@ types and the `arithmetic` mode come from the family’s defining file.
 Check `constants` for code values used in parameter defaults, input
 types and generated catalogs. If a column reads a caller-selected
 member of a private catalog, look here for the available values.
+The same applies to an assignment such as `out = Rates::{key}.cost`.
+For `Rates::{field}[i]`, check `columnTypes`. An entry such as
+`"Rates::cost": "word"` gives the type of the indexed value.
+For bytes or floating-point values selected by member, look for
+an entry such as `"Names::First.label": "bytes"`.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
 If a `static codes` declaration uses a loop or fragment, check

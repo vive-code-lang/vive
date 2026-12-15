@@ -57,8 +57,8 @@ theorem indexed_column {s : Callables} {root : Surface.Token} {parent field : St
     (worker : s.tables.workers[parent ++ "." ++ field]? = some kind) :
     s.indexedTable? codes known root (some field) place =
       .ok (some {target := {root with text := bound (parent ++ "." ++ field)},kind}) := by
-  simp [Callables.indexedTable?,Surface.ColumnName.qualified,caller,selected,scope,owner,worker,
-    pure,Except.pure,bind,Except.bind]
+  simp [Callables.indexedTable?,Surface.Frame.TableScope.readColumn,Surface.Frame.TableScope.field?,
+    Surface.ColumnName.qualified,caller,selected,scope,owner,worker,pure,Except.pure,bind,Except.bind]
 
 theorem issued_worker (s : Callables) (t : Surface.Token) (worker : Surface.Frame.Callable)
     (owner candidate : ModuleSite) (authored : s.owner? t.toSite = some owner) :

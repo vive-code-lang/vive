@@ -85,8 +85,13 @@ def template_promises(work):
     source = """codes Tax = Local=7 Other=9
 fragment Taxed(place dst, static rate, n:word=rate)
   dst = n
-pub fragment SetFee(place dst, syntax tag=Local)
+table Charges
+  columns extra:u8
+  0
+pub fragment SetFee(place dst, syntax tag=Local, syntax field=extra)
+  fee := Charges::{field}[0]
   expand Taxed(dst, Tax::{tag})
+  dst = dst +% fee
 pub interface Work
   fn apply(edit worker:Self)
 pub signature Bind(limit:word=3)
@@ -122,6 +127,7 @@ pub fn main() -> value:word
     body.write_text(source.replace("limit:word=3", "limit:word=5"))
     invoke(app, error="Bind.signature changed")
     for old, new, name in [("Local=7", "Local=8", "Set"), ("tag=Local", "tag=Other", "Set"),
+                            ("extra:u8", "adjustment:u8", "Set"),
                             ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
                             ("Wire n:word", "Wire n:word m:word", "Layout"),
                             ("ready n data", "ready n", "Layout"),
@@ -1229,6 +1235,24 @@ pub family Make name shade=R
     table = tint.replace("codes Tint_B = Color=4", "static table Tint_B\n  Color 4")
     table += "  static for key n in Tint_{shade}\n    pub fn {key}():word => n\n"
     assert capture(table)["templates"] != capture(table.replace("Color 4", "Blue 4"))["templates"]
+    lookup = """codes Prices columns cost:u8
+  One 7
+pub fragment Read(place out, syntax field)
+  expand Pick(out, field)
+fragment Pick(place out, syntax key)
+  out = Prices::{key}[0]
+"""
+    old = capture(lookup)["templates"]
+    assert capture(lookup.replace("cost:u8", "cost:f32"))["templates"] != old
+    assert capture(lookup.replace("One 7", "Two 9"))["templates"] == old
+    member = lookup.replace("{key}[0]", "{key}.cost")
+    assert capture(member.replace("One 7", "Two 7"))["templates"] != capture(member)["templates"]
+    default = lookup.partition("pub fragment")[0] + (
+        "pub fragment Read(place out, syntax book=Prices)\n  out = book::cost[0]\n")
+    assert capture(default.replace("cost:u8", "fee:u8"))["templates"] != capture(default)["templates"]
+    loop = lookup.replace("  out = Prices", "  static for key in [cost]\n    out = Prices")
+    wider = loop.replace("cost:u8", "cost:u8 spare:u8").replace("One 7", "One 7 4")
+    assert capture(wider)["templates"] == capture(loop)["templates"]
     length = tint + "  pub record name data:u8[Tint_{shade}::*.len] derive copy forget\n"
     assert capture(length)["templates"] != capture(length.replace("Color=4", "Color=4 Blue=5"))["templates"]
     for size in (

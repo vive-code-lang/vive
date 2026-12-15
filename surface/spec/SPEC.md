@@ -580,6 +580,12 @@ select either a mask bit or a column of that name, the column key
 quotes the suffix. The reader follows
 parameter defaults, input types, readable worker headings, static
 declaration selectors, initializers and generated code columns.
+When caller syntax selects private members in a statement or a
+generated worker, `constants` also records the selectable reads.
+For an indexed selection such as `Rates::{field}[i]`, the optional
+`columnTypes` object maps each selectable qualified field name
+to the type of the indexed value. It also gives the types of byte
+and floating-point cells selected by member and field.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.

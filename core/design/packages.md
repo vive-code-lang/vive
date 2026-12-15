@@ -4292,7 +4292,16 @@ of the resulting headings uses that default. An input can also
 supply the setting itself. For `{kind}: Row<Lane>` with `kind` set
 to `places`, a change to the private `Lane` can widen a generated input.
 A template’s `constants` records scalar code reads in defaults, typed
-inputs and generated code columns. Adding a private code to `Sizes`
+inputs and generated code columns. It also records the choices in a
+statement such as `out = Rates::{key}.cost`. Removing a selectable
+member breaks callers that supply its name. For `Prices::{field}[i]`,
+check `columnTypes` for the result type of each selectable column
+under its qualified name. If `book` defaults to `Prices`, a read of
+`book::cost[i]` includes `Prices::cost` in that map. For a byte or
+floating-point cell such as `Names::{key}.label`, the name also
+identifies the member.
+
+Adding a private code to `Sizes`
 changes the array accepted by `data:word[Sizes::*.len]`. When a family
 declares `columns cost:u8<Price>` and the caller supplies the member,
 the report includes each price the caller can select. When inputs

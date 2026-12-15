@@ -1442,6 +1442,31 @@ pub family Make name member
             request('run', **call)
         self.assertNotEqual(request('api', **query)['fingerprint'], old['fingerprint'])
 
+    def test_template_worker_exposes_the_private_names_a_caller_can_select(self):
+        decl = """codes Names columns label:bytes
+  First "a"
+table Prices
+  columns extra:u8
+  3
+codes Fee = Base=1
+pub family Make name key field
+  pub fn name():word
+    return Names::{key}.label[0] +% Prices::{field}[0] +% Fee::Base
+"""
+        shared = dict(path='app.vive', files={'lib.vive': decl})
+        query = dict(shared, source='pub import lib (Make)')
+        call = dict(shared, source='import lib (Make)\ninstantiate Make(read, First, extra)\n'
+                    'pub fn main():word => read()?\n', entry='main')
+        old = request('api', **query)
+        self.assertEqual(request('run', **call)['observation']['result'], 101)
+        for changed in (decl.replace('First', 'Last'), decl.replace('extra', 'price')):
+            shared['files']['lib.vive'] = changed
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+            self.assertNotEqual(request('api', **query)['fingerprint'], old['fingerprint'])
+        shared['files']['lib.vive'] = decl.replace('Base=1', 'Base=2')
+        self.assertEqual(request('api', **query)['fingerprint'], old['fingerprint'])
+
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds::*.len))

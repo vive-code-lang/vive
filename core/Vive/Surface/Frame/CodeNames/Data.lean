@@ -69,6 +69,22 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
   let some kind ← group.columnKind? key | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target,kind,cache? := some selected}
 
+@[inline] def TableScope.field? (s : TableScope) (symbols : Option Source.Symbols)
+    (root : Token) (field : String) : Option TableRead := do
+  let owner ← symbols.bind (·[root.text]?)
+  let id := (ColumnName.mk owner field).qualified
+  let kind ← s.workers[id]?
+  return {target := {root with text := Source.Targets.bound id},kind}
+
+/-- Resolve an explicit column in the scope that owns the selector.
+    Archived templates and checked workers supply that scope separately. -/
+def TableScope.readColumn (s : TableScope) (symbols : Option Source.Symbols) (codes : Codes)
+    (known : String → Option TableKind) (root : Token) (field : String) : Except String TableRead := do
+  if let some item := s.field? symbols root field then return item
+  let schema := fun key => known key <|> s.workers[key]?
+  let some read ← codes.indexedTable? schema root field | throw s!"unknown column '{root.text}::{field}'"
+  return read.bound read.target.text
+
 /-- A template can use tables generated with its body, then those in
     its defining file. Substituted operands retain their own module. -/
 def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → Option TableKind)
@@ -76,24 +92,15 @@ def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → 
   if place && !root.isColumn then return none
   let definition := s.scopeAt? root.toSite
   let symbols := definition.map (·.tables) <|> s.fileScope.map (·.tables)
-  let column? := fun (field : String) => do
-    let owner ← symbols.bind (·[root.text]?)
-    let id := (ColumnName.mk owner field).qualified
-    let kind ← s.tables.workers[id]?
-    return ({target := {root with text := Source.Targets.bound id},kind} : TableRead)
   if let some field := field? then
-    if root.isColumn then
-      if let some item := column? field then return some item
-      let schema := fun key => known key <|> s.tables.workers[key]?
-      let some read ← codes.indexedTable? schema root field | throw s!"unknown column '{root.text}::{field}'"
-      return some (read.bound read.target.text)
+    if root.isColumn then return some (← s.tables.readColumn symbols codes known root field)
   let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
   let key := symbols.bind (·[name]?)
   if let some id := key then
     if let some kind := s.tables.workers[id]? then
       return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
   else if let some field := field? then
-    if (column? field).isSome || (codes.groupAt? root).any (fun g => (g.column? field).isSome) then
+    if (s.tables.field? symbols root field).isSome || (codes.groupAt? root).any (fun g => (g.column? field).isSome) then
       throw s!"select the column with '{root.text}::{field}[index]'"
     return none
   let some kind := known name | return none

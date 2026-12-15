@@ -666,8 +666,8 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) 
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
     (catalog : String → Option Collection) (catalogs : (Bool → Array String) → Catalogs)
-    (defs : Thunk Frame.TemplateScope) (provider : Thunk Frame.CodeProjection.Prefix) : Scopes := Id.run do
-  let expands := Thunk.mk fun _ => f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
+    (defs : Thunk Frame.TemplateScope) (provider : Thunk Frame.CodeProjection.Prefix) (workerBodies := false) : Scopes := Id.run do
+  let expands := Thunk.mk fun _ => workerBodies || f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
   let fragment := f.assembly || (f.statements && expands.get)
   let worker := fun s => Source.Bodies.functionHead s && expands.get
   if !fragment && (f.statements || !f.body.any (fun s =>
@@ -723,7 +723,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     unless indent > g.indent do continue
     let stop := Frame.FamilyBody.nextStart f.body
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
-    if op == "worker" && !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
+    if op == "worker" && !workerBodies &&
+        !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
     let test? : Thunk (Option Bool) := if op != "if" then .pure none else g.fixed.map fun env =>
       match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
       | .ok (.rows _ value) => value
