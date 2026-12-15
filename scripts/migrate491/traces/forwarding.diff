@@ -90,7 +90,7 @@
      | .error reason => problem site reason
      | .ok xs => pure xs
    namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
-@@ -210,6 +219,24 @@
+@@ -210,6 +219,27 @@
      let some select := operandSources? range current.sourceFields target gap.site current.cursor.hasPlace
        | problem site "a lexical fallback needs a known record source"
      let names := inputLabels target
@@ -106,6 +106,9 @@
 +        let marker := operandMode range (mode f value)
 +        if source matches some .scope then
 +          let role := current.sourceRole (key f)
++          let pos := Lean.Json.mkObj [("argument", Lean.toJson (current.cursor.path, gap.site.line, gap.site.column))]
++          let actual := Lean.toJson (gap.site.migrationRows, name, explicitInput marker role)
++          dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "implicit_input", pos, actual]).compress)
 +          guard (kind == "mixed" || defaults.contains (key f) || marker == "move" || role != name)
 +          return explicitInput marker role
 +        guard (marker == "move" || key f != name)

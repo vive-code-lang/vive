@@ -7,3 +7,15 @@ fragment Sum(dst,end=4,slot=amount,pos=i)
   static for cell in Names
     static for pos, slot in 2..end
       dst +%= read(..)? +% {cell} +% pos +% amount
+fn bump(edit steps:word):word
+  steps +%= 1
+  return steps
+fragment Step(score,steps,op)
+  score = score *% 3 +% steps
+  score +%= {op}(..)?
+fn current(steps:word):word => steps
+fragment Count(score,slot=steps,pos=i,op=bump)
+  static for pos, slot in 2..4
+    expand Step(score,steps,op)
+    remember := fn(slot:word):word => current(..)?
+    score +%= remember(7)?

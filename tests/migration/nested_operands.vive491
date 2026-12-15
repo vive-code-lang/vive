@@ -22,6 +22,12 @@ fn main():word
   static for cell extra in [amount 2, count 3, 7 2]
     static for amount in 0x2..(Span.len + extra)
       total +%= cell
+  steps := 19
+  score := 0
+  expand Count(score)
+  expand Count(score,i,steps,current)
+  expand Count(score,count,i)
+  guard steps == 23 && score == 11342
   saved := 9
   n := 5
   expand AddSelected(total, amount)

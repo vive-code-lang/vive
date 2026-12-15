@@ -525,11 +525,6 @@ def _inner_cells(src):
 
     sites = defaultdict(dict)
     workers = set(src.trace("worker_cell"))
-    renamed = {site for site, _ in src.forwarded_columns
-               if site in src.numeric_rows and site[1] in src.template_lines}
-    forwarded = {at for at, (site, (_, term)) in src.trace("range_columns")
-                 if site in renamed and term != ".."
-                 and src.template_lines[site[1]] == src.template_lines.get(src.position(at)[0])}
     hidden = set()
     for at, (owner, (rows, (member, (take, value)))) in src.trace("inner_operand"):
         pos = src.offset(*at)
@@ -562,8 +557,7 @@ def _inner_cells(src):
             # A written hole read the inner bare column. Keep the
             # formal so each invocation still supplies its own name.
             target = key
-        elif (supplied not in outer and key not in outer and "{" + key + "}" not in outer
-              and (pos not in forwarded or member)):
+        elif supplied not in outer and key not in outer and "{" + key + "}" not in outer:
             continue
         else:
             target = name[0] if take in (name[0], key) else take
@@ -575,18 +569,9 @@ def _inner_cells(src):
         route = path(owner, rows)
         sites[name.span(), member][route] = target, value, rows
 
-    for name, owner, rows, member, label in substitutions.selected_labels(src):
+    for name, owner, rows, member, label in chain(substitutions.selected_labels(src), src.protected_labels):
         hidden.add(name.span())
         sites[name.span(), member][path(owner, rows)] = None, label, rows
-
-    # A literal read may select a row in one call and an unchanged
-    # caller input in another. Neither read needs a second substitution.
-    for pos in sorted(forwarded):
-        name = NAME.match(src.text, pos)
-        if (name and name[0].strip("{}").isidentifier() and pos not in src.input_patterns
-                and pos not in src.row_codes and (name.span(), True) not in sites):
-            hidden.add(name.span())
-            sites.setdefault((name.span(), False), {})
 
     @cache
     def enclosing():
@@ -639,8 +624,7 @@ def _inner_cells(src):
             selected = {(src.locate(file), i) for (file, i), *_ in reads}
             for use in sorted(supplied.keys() - selected):
                 env = supplied[use]
-                fallback = written if span[0] in forwarded else None
-                if value := env.get(written, env.get(written.strip("{}"), fallback)):
+                if value := env.get(written, env.get(written.strip("{}"))):
                     if code:
                         value = substitutions.RowExpression(use, value)
                     for route, rows in enclosing().get(use, {(use,): []}).items():
@@ -760,24 +744,27 @@ def _range_operand(src, span, leaves, ranges):
     site = max(required, key=lambda s: loops[s]["first"])
     loop = loops[site]
     head = ts[loop["head"]]
-    field, = loop["fields"]
-    prefix = "picked_"
-    while any(prefix in f.text for f in src.files.values()):
-        prefix += "_"
-    if head.line in src.template_lines:
-        # Both the new names and the read must have the same template scope.
-        binder = src.renamed_columns.get((site, field.strip("{}")), field)
-        prefix += (binder if "{" in binder else "{" + binder + "}") + "_"
-    slots = ranges[ts[loop["first"]], ts[loop["stop"] - 1], prefix]
+    body = ts[loop["first"]], ts[loop["stop"] - 1]
+    prefix, slots = ranges.get(body, ("", {}))
     marks = {use: {slots.setdefault(place, str(len(slots)))} for use, place in choices.items()}
     request = {span: (at, "selected_operand", marks)}
     if mark := instance_arguments(src, request, unused="_").get(span):
+        if not prefix:
+            prefix = "picked_"
+            while any(prefix in f.text for f in src.files.values()):
+                prefix += "_"
+            # The fresh selector shares a private root with each read.
+            # A nested loop can bind the same authored label again.
+            prefix += str(head.line) + "_"
+            if head.line in src.template_lines:
+                prefix += "{" + mark + "}_"
+            ranges[body] = prefix, slots
         return prefix + "{" + mark + "}"
 
 
 def _inner_operands(src):
     edits, operands, selected, callers = {}, {}, {}, {}
-    ranges = defaultdict(dict)
+    ranges = {}
     for span, member, leaves in src.inner_cells:
         if not leaves:  # Every expansion skipped this arm.
             continue
@@ -819,7 +806,7 @@ def _inner_operands(src):
         else:
             kind = "selected_group" if caller_name else "selected_operand"
         requests[span, member] = span[0], kind, values
-    for (first, last, prefix), places in ranges.items():
+    for (first, last), (prefix, places) in ranges.items():
         substitutions.bind_row(src, first, last, {place: prefix + n for place, n in places.items()})
     edits.update(instance_arguments(src, operands))
     # Leave skipped calls and positions empty, even on identical rows.
@@ -846,10 +833,11 @@ def _caller_rows(src, methods):
         places = set(src.trace("member_shadows"))
         positions = {pos: name[0].strip("{}") for pos, (_, place) in places if pos in reads
                      and (name := NAME.match(src.text, pos)) and name[0].strip("{}") != place}
-        # One label can be supplied by different template callers.
+        # Only a label selected inside the loop needs a column in its input.
         labels = {pos for pos, _ in src.trace("worker_label")}
         for (pos, end), _, leaves in src.inner_cells:
-            if pos in labels and len({route[0] for route in leaves}) > 1:
+            if (pos in labels and any(rows for _, _, rows in leaves.values())
+                    and len({route[0] for route in leaves}) > 1):
                 positions[pos] = src.text[pos:end].strip("{}")
         fragments = {t.line for t in tokens if t.text == "fragment"}
         worker_cells = {pos for pos, _ in src.trace("worker_cell")}
@@ -1004,29 +992,35 @@ def _branch_rows(src, line, active, forms, conditions):
     src.replace(start, end, branches, order=-3)
 
 
+def worker_variants(src, line, slots):
+    """Emit static alternatives only when bindings differ across calls or rows."""
+    forms, choices = [], defaultdict(set)
+    for use, shape in slots:
+        if shape not in forms:
+            forms.append(shape)
+        choices[use].add(str(forms.index(shape)))
+    active = {}
+    if len(forms) == 1:
+        active.update(forms[0])
+    else:
+        request = src.rows[line][0].start, "worker_mode", choices
+        mode = instance_arguments(src, {line: request}, unused="0").get(line)
+        if not mode:
+            return (), active
+        conditions = [f"{mode} == {i}" for i in range(len(forms))]
+        _branch_rows(src, line, active, forms, conditions)
+    return forms, active
+
+
 def _worker_modes(src):
     """Name the checked slots in worker scope. Stage only rows whose owners vary."""
     for line, sites in src.worker_roles.grants.items():
         if not any(sites.values()):
             continue
         aliases = src.renamed_formals.get(src.template_lines.get(line), {})
-        forms, choices = [], defaultdict(set)
-        for site, slots in sites.items():
-            shape = {key: quote_place(name) for key, name in slots.items()}
-            if shape not in forms:
-                forms.append(shape)
-            _, use = observed_instance(src, *site)
-            choices[use].add(str(forms.index(shape)))
-        active = {}
-        if len(forms) == 1:
-            active.update(forms[0])
-        else:
-            request = src.rows[line][0].start, "worker_mode", choices
-            mode = instance_arguments(src, {line: request}, unused="0").get(line)
-            if not mode:
-                continue
-            conditions = [f"{mode} == {i}" for i in range(len(forms))]
-            _branch_rows(src, line, active, forms, conditions)
+        roles = ((observed_instance(src, *site)[1], {key: quote_place(n) for key, n in slots.items()})
+                 for site, slots in sites.items())
+        forms, active = worker_variants(src, line, roles)
         for pos in {p for form in forms for p, _ in form}:
             token = src.token_at(pos)
             gap = src.text.startswith("..", pos)

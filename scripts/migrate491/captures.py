@@ -3014,11 +3014,117 @@ def unobserved_rows(src):
         scope.append((indent, bindings, labels[:2] == ["static", "expand"]))
 
 
+def _column_workers(src, owner, exposed, protect):
+    """A worker binds the protected spelling. A bare read can still select the column."""
+    labels = defaultdict(set)
+    shadowed = set()
+    for pos, (_, (rows, name)) in src.trace("worker_label"):
+        labels[pos].add(name)
+        if any(key.strip("{}") == name for _, (_, row) in rows for key, _ in row):
+            shadowed.add(pos)
+    dynamic = {}
+    for pos in sorted(shadowed):
+        home = owner.get(f"{src.path}:{src.position(pos)[0]}")
+        if home not in exposed:
+            continue
+        t = src.token_at(pos)
+        if labels[pos] == {t.text}:
+            src.replace(pos, t.end, "{" + protect(home, t.text) + "}")
+        elif t.text in home.bound:
+            src.caller_labels.add(pos)
+            dynamic[pos] = NAME.match(src.text, pos)
+        else:
+            continue
+        src.input_patterns.add(pos)
+    if dynamic:
+        calls = defaultdict(list)
+        for pos, (site, reading) in src.trace("worker_label"):
+            if pos in dynamic:
+                calls[pos, tuple(site)].append(reading)
+        for (pos, site), readings in calls.items():
+            # A label fixed throughout the range needs just one argument.
+            if len(names := {name for _, name in readings}) == 1:
+                readings = [([], names.pop())]
+            for rows, name in readings:
+                src.protected_labels.append((dynamic[pos], site, rows, True, f"`{name}`"))
+    return labels
+
+
+def _column_inputs(files, owner, row_names, row_inputs, ranges):
+    """Keep the selected column and the forwarded place visible to nested workers."""
+    local_rows, protected = defaultdict(set), {}
+    if not ranges:
+        return local_rows, protected
+    used = all_spellings(files.values()) | set(row_names.values()) | set(row_inputs.values())
+    exposed = set()
+
+    def protect(home, key):
+        if key not in protected:
+            protected[key] = fresh(used, "forwarded_" + key)
+        alias = protected[key]
+        home.share({alias})
+        exposed.add(home)
+        return alias
+
+    # A caller can exchange the value and position labels. Keep the
+    # same spelling for all their bindings in the declaring fragment.
+    supplied = set()
+    for head, key in ranges:
+        site = f"{head[0]}:{head[1]}"
+        outer = owner.get(site)
+        if outer and (scope := files[head[0]].static_scopes.get(site)):
+            labels = scope[2]
+            if key not in labels or (key not in outer.bound and outer.bound.intersection(labels)):
+                supplied.add((outer, key))
+    for (head, key), reads in ranges.items():
+        outer = owner.get(f"{head[0]}:{head[1]}")
+        if (outer, key) not in supplied:
+            continue
+        outer.share({key})
+        exposed.add(outer)
+        del row_names[head, key]
+        for src, at, name in reads:
+            home = owner.get(f"{src.path}:{src.position(at)[0]}")
+            if home:
+                home.share({key})
+            place = protect(home, key) if home else f"`{key}`"
+            src.protected_inputs[at, name][key] = place
+
+    for src in files.values():
+        worker_labels = _column_workers(src, owner, exposed, protect)
+        cells = set(src.trace("worker_cell"))
+        for at, (head, (keys, term)) in src.trace("range_columns"):
+            if term == "..":
+                continue
+            home = owner.get(f"{src.path}:{src.position(at)[0]}")
+            declaring = owner.get(f"{head[0]}:{head[1]}")
+            if home in exposed:
+                if (protected.get(term) in home.inputs and (at, term) in cells
+                        and src.token_at(at).text == term):
+                    src.input_patterns.add(at)
+                names = {key.strip("{}") for key in keys if term in (key, "{" + key + "}")}
+                if home is declaring:
+                    home.syntax.update(names)
+                else:
+                    home.share(names)
+                    if declaring:
+                        declaring.share(names)
+            if home and home is not declaring:
+                bindings = {key for key in keys if (head, key) in row_names}
+                for key in bindings:
+                    src.column_reads[at, key] = row_inputs[key]
+                    home.share({row_inputs[key]})
+                if declaring and bindings:
+                    local_rows[declaring].update(bindings)
+                    declaring.syntax.update(worker_labels[at])
+    return local_rows, protected
+
+
 def rewrite(files, sdk=()):
     from . import builtins
     from .calls import WorkerBindings
 
-    row_names, row_inputs = forwarding.implicit_columns(files)
+    row_names, row_inputs, ranges = forwarding.implicit_columns(files)
     fragments = defaultdict(Fragment)
     calls = defaultdict(set)
     for src in files.values():
@@ -3027,6 +3133,8 @@ def rewrite(files, sdk=()):
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
         src.forwarded_columns = row_names
         src.column_reads = {}
+        src.protected_labels = []
+        src.protected_inputs = defaultdict(dict)
         src.template_binders = set()
         src.namespace_labels = set()
         src.static_scopes = {}
@@ -3295,26 +3403,8 @@ def rewrite(files, sdk=()):
 
     _selected_places(files, owner)
 
-    # An imported worker can use a column bound in its caller. Pass its
-    # selected spelling to the worker and keep the row binder in the caller.
-    local_rows = defaultdict(set)
+    local_rows, protected = _column_inputs(files, owner, row_names, row_inputs, ranges)
     for src in files.values():
-        worker_labels = defaultdict(set)
-        for at, (_, (_, value)) in src.trace("worker_label"):
-            worker_labels[at].add(value)
-        for at, (head, (keys, term)) in src.trace("range_columns"):
-            if term == "..":
-                continue
-            home = owner.get(f"{src.path}:{src.position(at)[0]}")
-            declaring = owner.get(f"{head[0]}:{head[1]}")
-            if home and home is not declaring:
-                bindings = {key for key in keys if (head, key) in row_names}
-                for key in bindings:
-                    src.column_reads[at, key] = row_inputs[key]
-                    home.share({row_inputs[key]})
-                if declaring and bindings:
-                    local_rows[declaring].update(bindings)
-                    declaring.syntax.update(worker_labels[at])
         for selector in src.column_inputs:
             token = src.tokens[selector["selector"]]
             site = f"{src.path}:{token.line}"
@@ -3457,16 +3547,19 @@ def rewrite(files, sdk=()):
                     src.varying_selectors.add(t.start)
     # A label default takes its scope from the fragment. Keep the caller's
     # binding separate from the selected spelling, even in nested rows.
-    originals = {alias: key for key, alias in row_inputs.items()}
+    originals = {alias: key for names in (row_inputs, protected) for key, alias in names.items()}
     for fragment in fragments.values():
-        for key in local_rows[fragment]:
-            if fragment.fallbacks.get(key) == (key, {}):
-                del fragment.fallbacks[key]
         for alias in fragment.inputs & originals.keys():
             key = originals[alias]
+            if protected.get(key) == alias:
+                local_rows[fragment].add(key)
+                key = f"`{key}`"
             sites = {site: selected_rows(site).get(alias, alias if owner.get(site) else key)
                      for site in fragment.callers}
             fragment.member(alias, key, sites)
+        for key in local_rows[fragment]:
+            if fragment.fallbacks.get(key) == (key, {}):
+                del fragment.fallbacks[key]
         for site in fragment.callers:
             for key, name in places(fragment, site):
                 fragment.member(key, name, {site: quote_place(name)})

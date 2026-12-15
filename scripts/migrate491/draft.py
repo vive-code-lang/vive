@@ -615,7 +615,7 @@ class Draft(Source):
                 if member or spelling or name in ("alias_read", "shared_roles", "row_code", "column_schemas", "signature_read",
                                       "row_collection", "all_fields", "cell_integer",
                                       "builtins", "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
-                                      "case_owner", "worker_access", "receiver_defaults", "resident_order",
+                                      "implicit_input", "case_owner", "worker_access", "receiver_defaults", "resident_order",
                                       "worker_place", "type_place"):
                     payload = (filename, line), payload
                 if name == "resident_order":

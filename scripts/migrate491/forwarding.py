@@ -3,7 +3,6 @@ from collections import defaultdict
 
 from .substitutions import rename_inputs, unpacked
 from .edits import all_spellings, fresh
-from .templates import NAME, expand_name
 
 
 def _frame_gap(tokens, start, projected):
@@ -53,7 +52,7 @@ def _after_override(src, i, name):
     return i
 
 
-def _plan(src, projected, offset, kind, roles):
+def _plan(src, projected, offset, kind, roles, variants):
     tokens = src.tokens
     if kind != "mixed" and not any(value for _, value in roles):
         return ()
@@ -72,7 +71,8 @@ def _plan(src, projected, offset, kind, roles):
         i += 1
         while tokens[i].text == ".":
             i += 2
-    if kind == "scope" and all(value and value.startswith("move ") for _, value in roles):
+    if kind == "scope" and all(value and value.startswith("move ") and (offset, name) not in variants
+                               for name, value in roles):
         places = " ".join(value.removeprefix("move ") for _, value in roles)
         return ((offset, tokens[i - 1].end, "move " + places),)
     edits = []
@@ -89,7 +89,13 @@ def _plan(src, projected, offset, kind, roles):
             i = _after_override(src, i, name)
         elif value:
             pos = tokens[i - 1].end
-            text = f", {name}: {value}" if parens else f" {name}:{value}"
+            stem = f", {name}: " if parens else f" {name}:"
+            role = offset, name
+            if role in variants:
+                def text(_, role=role, stem=stem, value=value):
+                    return stem + variants[role].get(role, value)
+            else:
+                text = stem + value
             edits.append((pos, pos, text))
     return tuple(edits)
 
@@ -155,37 +161,54 @@ def _scalar_places(src):
                 src.replace(end, end, ",")
 
 
+def _place(arg):
+    place = arg.split()[-1].lstrip("&")
+    root = place.partition(".")[0]
+    return arg.removesuffix(place), root, place[len(root):]
+
+
+def _calls(src, planning=False):
+    """A positional frame needs an explicit override only when its input changed."""
+    yield from src.trace("forwarding")
+    for at, names in src.trace("fragment_roles"):
+        if planning or any((at, name) in src.protected_inputs for name in names):
+            yield at, ("frame", [(name, None) for name in names])
+
+
 def implicit_columns(files):
-    """Reserve separate row and input names when an implicit call needs the original slot."""
-    rows = set()
+    """Find the exact operand each active range forwards across a column binding."""
+    rows = defaultdict(set)
     for src in files.values():
-        implicit = {(at, name) for at, (kind, roles) in src.trace("forwarding") if kind == "scope"
-                    for name, value in roles if value is None}
-        rows.update((head, key) for at, (head, (keys, term)) in src.trace("range_columns")
-                    if term == ".." for key in keys if (at, key) in implicit)
+        gaps = defaultdict(set)
+        for at, (head, (keys, term)) in src.trace("range_columns"):
+            if term == "..":
+                for key in keys:
+                    gaps[at, key.strip("{}")].add(head)
+        if not gaps:
+            continue
+        projected = {pos for pos, (kind, _) in src.trace("forwarding") if kind in ("mixed", "fields")}
+        for at, (kind, roles) in _calls(src, planning=True):
+            gap = at
+            if kind == "frame":
+                try:
+                    i, _ = _frame_gap(src.tokens, src.token_index[at], projected)
+                except (KeyError, ValueError):
+                    src.review(at, "spell out the forwarded places in this static row")
+                    continue
+                gap = src.tokens[i].start
+            for name, arg in roles:
+                if arg is None and kind in ("scope", "frame"):
+                    arg = name
+                if not arg or kind == "fields":
+                    continue
+                _, root, _ = _place(arg)
+                for head in gaps.get((gap, root), ()):
+                    rows[head, root].add((src, at, name))
     # Several headers can supply one worker, even across imported files.
     used = all_spellings(files.values()) if rows else set()
     names = {key: fresh(used, key + "_row") for key in sorted({key for _, key in rows})}
     inputs = {key: fresh(used, "selected_" + key) for key in names}
-    return {(head, key): names[key] for head, key in rows}, inputs
-
-
-def _supplied_columns(src, head, key, header):
-    """An ordinal and a value can exchange their labels across calls."""
-    path, line, _ = head
-    calls = src.template_calls.get((path, src.template_lines.get(line)), ())
-    if not calls or not (scope := src.static_scopes.get(f"{path}:{line}")):
-        return
-    labels = {field: {expand_name(field, dict(args))[1].strip("{}") for _, args in calls}
-              for field in scope[2]}
-    if not any(key in names for names in labels.values()):
-        return
-    for token in header:
-        raw = NAME.match(src.text, token.start)
-        if raw and (names := labels.get(raw[0])):
-            field = raw[0].strip("{}")
-            if key in names or (head in src.numeric_rows and names != {field}):
-                yield raw.span(), field, names | {field}
+    return {(head, key): names[key] for head, key in rows}, inputs, rows
 
 
 def _project_formals(src, uses, selected):
@@ -232,67 +255,29 @@ def _project_formals(src, uses, selected):
         selected.add(pos)
 
 
-def _shadowed(src, sites, projected):
+def _shadowed(src):
     """Give a static column its own name when a draft range read the outer slot."""
-    uses = defaultdict(set)
-    for at, (header, (keys, term)) in src.trace("range_columns"):
-        for key in keys:
-            uses[header, key.strip("{}")].add((at, term))
-    for head, key in src.forwarded_columns:
-        if head[0] == src.path:
-            uses.setdefault((head, key), set())
-    if not uses:
+    if not src.forwarded_columns:
         return
-    needed = defaultdict(set)
-    frames = defaultdict(set)
-    for at, names in src.trace("fragment_roles"):
-        frames[at].update(names)
-    for at, rows in sites.items():
-        for kind, roles in rows:
-            inputs = frames if kind == "frame" else needed
-            for name, arg in roles:
-                if (kind in ("scope", "frame") and arg != "") or (kind == "mixed" and arg):
-                    inputs[at].add((arg or name).split()[-1].lstrip("&").partition(".")[0])
-    for at, names in frames.items():
-        try:
-            i, _ = _frame_gap(src.tokens, src.token_index[at], projected)
-            needed[src.tokens[i].start].update(names)
-        except (KeyError, ValueError):
-            src.review(at, "spell out the forwarded places in this static row")
-    used = src.spellings | set(src.forwarded_columns.values())
+    uses = {role: set() for role in src.forwarded_columns if role[0][0] == src.path}
+    for at, (head, (keys, term)) in src.trace("range_columns"):
+        for key in keys:
+            role = head, key.strip("{}")
+            if role in src.forwarded_columns:
+                uses.setdefault(role, set()).add((at, term))
     selected = {span[0] for span, _, _ in src.inner_cells}
     if src.column_reads:
         _project_formals(src, uses, selected)
     for (head, key), positions in uses.items():
         path, line, col = head
-        name = src.forwarded_columns.get((head, key))
-        if not name and (path != src.path or not any(
-                key in needed.get(at, ()) for at, term in positions if term == "..")):
-            continue
+        name = src.forwarded_columns[head, key]
         if path == src.path:
             # A binding starts after static, an iteration after for or expand.
             header = [t for t in src.rows[line] if t.column > col]
             end = next((i for i, t in enumerate(header) if t.text in ("in", ":=")), len(header))
             binder = next((t for t in reversed(header[:end]) if t.text == key), None)
-            if not binder and (head, key) in src.renamed_columns:
-                continue
-            name = name or fresh(used, key + "_row")
             if not binder:
-                matches = list(_supplied_columns(src, head, key, header[:end]))
-                if not matches or any(at not in selected for _, _, labels in matches
-                                      for k in labels for at, term in uses.get((head, k), ()) if term != ".."):
-                    src.review(src.offset(line, col), f"rename the column that shadows the forwarded {key} input")
-                    continue
-                for span, field, labels in matches:
-                    if (head, field) in src.renamed_columns:
-                        continue
-                    if len(matches) > 1:
-                        # Only the lexical binder uniquely identifies this column.
-                        labels = {field}
-                        name = fresh(used, (field if field.isidentifier() else key) + "_row")
-                    src.input_patterns.add(span[0])
-                    src.renamed_columns.update({(head, k): name for k in labels})
-                    yield span[0], span[1], name
+                src.review(src.offset(line, col), f"rename the column that shadows the forwarded {key} input")
                 continue
             yield binder.start, binder.end, name
         src.renamed_columns[head, key] = name
@@ -314,15 +299,60 @@ def _shadowed(src, sites, projected):
                         yield at + i + 1, at + i + 1 + len(key), name
 
 
+def _operand(src, role, value):
+    if role in src.saved_fields:
+        return src.saved_fields[role]
+    if value != "" and (names := src.protected_inputs.get(role)):
+        prefix, root, suffix = _place(value or role[1])
+        return prefix + names.get(root, root) + suffix
+    return value
+
+
+def _protected_inputs(src):
+    """An override must carry the mode the omitted input got from its callee."""
+    from .numbers import observed_instance, worker_variants
+
+    roles = defaultdict(list)
+    for at, (site, (rows, (name, arg))) in src.trace("implicit_input"):
+        role = at, name
+        if role in src.protected_inputs and role not in src.saved_fields:
+            roles[role].append((site, rows, _operand(src, role, arg)))
+    variants = {}
+    staged = defaultdict(lambda: defaultdict(dict))
+    for role, calls in roles.items():
+        values = {arg for _, _, arg in calls}
+        src.saved_fields[role] = min(values)
+        if len(values) == 1:
+            continue
+        line = src.position(role[0])[0]
+        for site, rows, arg in calls:
+            _, use = observed_instance(src, *site, rows=rows)
+            staged[line, site][use][role] = arg
+    lines = defaultdict(list)
+    for (line, site), slots in staged.items():
+        first = next(iter(slots.values()))
+        if all(shape == first for shape in slots.values()):
+            # The enclosing call determines the mode. Keep the written loop.
+            lines[line].append((observed_instance(src, *site)[1], first))
+        else:
+            lines[line].extend(slots.items())
+    for line, calls in lines.items():
+        forms, active = worker_variants(src, line, calls)
+        for role in {key for form in forms for key in form}:
+            variants[role] = active
+    return variants
+
+
 def rewrite(src):
     sites = defaultdict(set)
     projected = set()
-    for offset, (kind, roles) in src.trace("forwarding"):
-        roles = tuple((name, src.saved_fields.get((offset, name), value)) for name, value in roles)
+    variants = _protected_inputs(src) if src.protected_inputs else {}
+    for offset, (kind, roles) in _calls(src):
+        roles = tuple((name, _operand(src, (offset, name), value)) for name, value in roles)
         sites[offset].add((kind, roles))
         if kind in ("mixed", "fields"):
             projected.add(offset)
-    rename_inputs(src, _shadowed(src, sites, projected))
+    rename_inputs(src, _shadowed(src))
     _modes(src)
     _scalar_places(src)
     for offset, choices, root in unpacked(src):
@@ -333,7 +363,7 @@ def rewrite(src):
             src.replace(offset, offset, f"let ..{root}\n" + " " * (column - 1))
     for offset, alternatives in sites.items():
         try:
-            plans = {_plan(src, projected, offset, kind, roles) for kind, roles in alternatives}
+            plans = {_plan(src, projected, offset, kind, roles, variants) for kind, roles in alternatives}
             if len(plans) != 1:
                 raise ValueError("forwarded operands differ across expansions")
             for edit in plans.pop():
