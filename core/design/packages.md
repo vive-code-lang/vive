@@ -1044,6 +1044,8 @@ If the outer `sep` supplies `in`, then `static for name sep sep [A 7]`
 reads the separator from the outer row and binds `sep` to 7 in the body.
 If `tail` supplies `n`, then `i{tail}` can introduce the collection even
 when `i` names an inner column. A place declared as `i{tail}` stays private.
+For a list, range or named collection, the indented loop body accepts
+whitespace-separated calls such as `plus edit dst bias ?`.
 Inside the loop, `x in [0 bias]` tests two integers even
 when the row supplies a signed or typed constant for `bias`.
 

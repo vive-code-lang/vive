@@ -112,7 +112,7 @@ private theorem final_slice {ts : Array Token} (inside : i < ts.size) (acc : Arr
 
 private theorem before_end (s : Step ts i j (some ins)) : ins.stop < ts.size := by
   cases s with
-  | call _ run valid => exact Nat.lt_of_le_of_lt valid.1.bounds.2.2 run.bound
+  | call _ run valid => exact Nat.lt_of_le_of_lt valid.bounds.2.2 run.bound
 
 private theorem ends (x : Expansion ts i result) (live : copied = 0 ∨ copied < ts.size) :
     (walk ts i copied out).back? = ts.back? := by

@@ -2625,6 +2625,8 @@ pub fn caller(i:word) -> total arguments saved:word
         (self.work / "rows.vive").write_text("pub static table Entries\n  First value, Second 4\n")
         source = """import rows (Entries)
 codes Key = value=8 Other=1
+fn plus(edit dst:word, n:word)
+  dst +%= n
 fn pass(n:word):word => n
 fn pair(x y:word) -> out:word => x *% 10 +% y
 pub fn caller(value:word) -> total nested outside:word
@@ -2635,7 +2637,7 @@ pub fn caller(value:word) -> total nested outside:word
     static for amount in [in]
       static for _ amount amount Entries
         static value := 5
-        sum +%= {amount}
+        plus edit sum {amount} ?
     static for value amount in [6 in]
       inner +%= pair(static for _ amount amount Entries => pass(static for value in [7] => amount)?)?
     static for label in Key

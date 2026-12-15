@@ -3,9 +3,8 @@ import ViveProofs.Parser.Layout.Calls.Arguments
 import ViveProofs.Parser.Layout.Lines
 import ViveProofs.Parser.Layout.Calls.Header
 
-/-! A logical step either preserves a literal static table, copies
-    one complete remaining row, or inserts call delimiters in that
-    row. A named static family ends at its own row. -/
+/-! A step starting within square brackets copies the remaining cells.
+    Elsewhere it copies a logical segment or inserts call delimiters. -/
 namespace ViveProofs.Parser.Layout.Calls
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Calls
@@ -44,46 +43,50 @@ theorem segment_iff (live : i+1 < ts.size) : segmentEnd ts i = j ↔ Segment ts 
       rw [test,if_pos rfl,row.unique line]
       exact (through_iff (line.progress live)).mpr run
 
-/-- A row inside a bracketed selection supplies cells, even before
-    substitution has identified the surrounding iteration. -/
-def Placed (ts : Array Token) (i j : Nat) (ins : Insert) :=
-  Listed ts i j ins ∧ (bracketSites ts).get[i]?.getD false = false
-
-private abbrev placed? (ts : Array Token) (i j : Nat) :=
-  (inspect ts i j).filter fun _ => !((bracketSites ts).get[i]?.getD false)
-
-private theorem placed_iff (row : Segment ts i j) (live : i+1 < ts.size) :
-    placed? ts i j = some ins ↔ Placed ts i j ins := by
-  simp [placed?,Option.filter_eq_some,Placed,inspect_iff (Nat.le_of_lt (row.start live)) (Nat.le_of_lt row.bound)]
+private theorem listed_iff (row : Segment ts i j) (live : i+1 < ts.size) :
+    inspect ts i j = some ins ↔ Listed ts i j ins :=
+  inspect_iff (Nat.le_of_lt (row.start live)) (Nat.le_of_lt row.bound)
 
 private theorem plain_iff (row : Segment ts i j) (live : i+1 < ts.size) :
-    placed? ts i j = none ↔ ∀ ins, ¬Placed ts i j ins := by
-  simp only [Option.eq_none_iff_forall_not_mem,Option.mem_def,placed_iff row live]
+    inspect ts i j = none ↔ ∀ ins, ¬Listed ts i j ins := by
+  simp only [Option.eq_none_iff_forall_not_mem,Option.mem_def,listed_iff row live]
+
+private theorem through_cells (ts : Array Token) (i : Nat) :
+    through ts.size (fun k => (bracketSites ts)[k]?.getD false) i =
+    through ts.size (fun k => depth ts k != 0) i := by
+  rw [through.eq_1 ts.size _ i,through.eq_1 ts.size _ i]
+  by_cases live : i < ts.size
+  · simp only [sites ts i live]
+    split
+    · exact through_cells ts (i+1)
+    · rfl
+  · simp [live]
+termination_by ts.size-i
 
 inductive Step (ts : Array Token) (i : Nat) : Nat → Option Insert → Prop where
-  | table (start : Table ts i) (extent : Frame.Template.bracketEnd ts i 0 = j) : Step ts i j none
-  | plain (no : ¬Table ts i) (extent : Segment ts i j)
-      (raw : ∀ ins, ¬Placed ts i j ins) : Step ts i j none
-  | call (no : ¬Table ts i) (extent : Segment ts i j)
-      (call : Placed ts i j ins) : Step ts i j (some ins)
+  | table (nested : depth ts i ≠ 0) (extent : Run ts.size (fun k => depth ts k != 0) (i+1) j) : Step ts i j none
+  | plain (top : depth ts i = 0) (extent : Segment ts i j)
+      (raw : ∀ ins, ¬Listed ts i j ins) : Step ts i j none
+  | call (top : depth ts i = 0) (extent : Segment ts i j)
+      (call : Listed ts i j ins) : Step ts i j (some ins)
 
 theorem Step.bounds (x : Step ts i j edit) (live : i+1 < ts.size) : i < j ∧ j ≤ ts.size := by
   cases x with
-  | table _ r => rw [←r]; exact Frame.Template.bracket_bounds ts i 0 (by omega)
+  | table _ r => exact ⟨r.start,r.bound⟩
   | plain _ r | call _ r => have := r.start live; have := r.bound; omega
 
 theorem Step.valid (x : Step ts i j (some ins)) : Listed ts i j ins := by
-  cases x with | call _ _ h => exact h.1
+  cases x with | call _ _ h => exact h
 
 theorem Step.exists_ (ts : Array Token) (live : i+1 < ts.size) : ∃ j edit, Step ts i j edit := by
-  by_cases table : literal ts i
-  · exact ⟨_,_,.table (literal_iff.mp table) rfl⟩
-  have no := mt literal_iff.mpr table
+  by_cases nested : depth ts i ≠ 0
+  · exact ⟨_,_,.table nested ((through_iff (Nat.le_of_lt live)).mp rfl)⟩
+  have no : depth ts i = 0 := by omega
   let j := segmentEnd ts i
   have run : Segment ts i j := (segment_iff live).mp rfl
-  cases eq : placed? ts i j with
+  cases eq : inspect ts i j with
   | none => exact ⟨_,_,.plain no run ((plain_iff run live).mp eq)⟩
-  | some ins => exact ⟨_,_,.call no run ((placed_iff run live).mp eq)⟩
+  | some ins => exact ⟨_,_,.call no run ((listed_iff run live).mp eq)⟩
 
 theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
     walk ts i copied acc = match edit with
@@ -91,23 +94,32 @@ theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
       | some ins => walk ts j ins.stop (ins.write ts copied acc) := by
   unfold walk
   rw [walk.go,if_pos live]
+  dsimp only
+  rw [sites ts i (by omega)]
   cases step with
-  | table start run => rw [if_pos (literal_iff.mpr start),run]
+  | table start run => rw [if_pos (bne_iff_ne.mpr start),through_cells,(through_iff (Nat.le_of_lt live)).mpr run]
   | plain raw extent plain =>
-    simp only [if_neg (mt literal_iff.mp raw),(segment_iff live).mpr extent,(plain_iff extent live).mpr plain]
+    simp only [raw,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,
+      (segment_iff live).mpr extent,(plain_iff extent live).mpr plain]
   | call raw extent here =>
-    simp only [if_neg (mt literal_iff.mp raw),(segment_iff live).mpr extent,(placed_iff extent live).mpr here]
+    simp only [raw,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,
+      (segment_iff live).mpr extent,(listed_iff extent live).mpr here]
 
-/-- The named family spelling leaves the body at the next row ready
-    for call normalization, including when it contains a subscript. -/
-theorem named_source (word : ts[i]!.text = "static")
-    (name : ts[afterBinderAt ts i+1]?.map Token.text ≠ some "[") (row : Line ts i j) :
-    Step ts i j none := by
+/-- Every segment starting inside brackets is copied verbatim. -/
+theorem Step.inside (s : Step ts i j edit) (nested : 0 < depth ts i) : edit = none := by
+  cases s with
+  | table | plain => rfl
+  | call top _ _ => omega
+
+/-- A static header outside brackets stops at the next logical row,
+    even if its separator comes from an earlier selection. -/
+theorem static_header (word : ts[i]!.text = "static") (start : depth ts i = 0)
+    (row : Line ts i j) : Step ts i j none := by
   have noTest : testHead? ts i = none := by simp [testHead?,word,guard]
   have raw : tested? ts i = none := by simp [tested?,noTest]
-  refine .plain (fun t => name t.source) (.ordinary row (by simp [raw])) ?_
+  refine .plain start (.ordinary row (by simp [raw])) ?_
   intro ins call
-  have first := call.1.first
+  have first := call.first
   simp [statement,raw,inlineStart,word] at first
   generalize ins.toGroup = g at first
   cases first with
@@ -118,10 +130,5 @@ theorem named_source (word : ts[i]!.text = "static")
     obtain ⟨h,target,valid,_⟩ := candidate.lead
     have same : h = i := by simpa [Callee,permission,word] using target
     simp [Target,same,word,Frame.Logical.Calls.reserved,Std.HashSet.mem_iff_contains] at valid
-
-theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
-    (ready : ¬nameFollows ts[i+2]!) (mark : ts[i+3]!.text = "in") (name : ts[i+4]?.map Token.text ≠ some "[") (row : Line ts i j) :
-    Step ts i j none := by
-  exact named_source word (by rw [scalar one ready mark]; exact name) row
 
 end ViveProofs.Parser.Layout.Calls

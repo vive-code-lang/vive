@@ -35,7 +35,7 @@ inductive Shift (t : Token) : List Nat → List Token → List Nat → Prop
   | align (d : Dedents t.column levels k out) :
       Shift t levels (List.replicate k (dedent t)) out
 
-open Vive.Surface.Frame.Logical.Calls (loopHead literalSource nameFollows)
+open Vive.Surface.Frame.Logical.Calls (loopHead nameFollows)
 
 def afterPlain : List Token → List Token
   | prev :: t :: xs =>
@@ -61,7 +61,7 @@ private theorem afterPlain_suffix (ts : List Token) : (afterPlain ts).IsSuffix t
 def tableStart (head : Token) (rest : List Token) :=
   loopHead head rest[0]? &&
     let tail := afterBinder rest
-    literalSource tail[0]? tail[1]?
+    tail[0]?.any (·.text == "in") && tail[1]?.any (·.text == "[")
 
 theorem table_bracket (h : tableStart head rest) :
     ∃ t ∈ head :: rest, t.text = "[" := by

@@ -28,22 +28,9 @@ decreasing_by simp_all; omega
 @[inline] def loopHead (head : Token) (next : Option Token) :=
   head.text == "static" && (next.any (·.text == "for") || next.any (·.text == "expand"))
 
-@[inline] def literalSource (marker source : Option Token) :=
-  marker.any (·.text == "in") && source.any (·.text == "[")
-
 /-- After an ordinal comma, in a tuple or inside a braced binder, "in" names a column. -/
 @[inline] def nameFollows (prev : Token) :=
   prev.text matches "," | "(" | "{"
-
-def afterBinderAt (ts : Array Token) (i : Nat) :=
-  if ts[i+2]?.any (fun (t : Token) => t.text == "(") then
-    through ts.size (fun j => ts[j]!.text != ")") (i+3) + 1
-  else through ts.size (fun j => ts[j]!.text != "in" || nameFollows ts[j-1]!) (i+3)
-
-def literal (ts : Array Token) (i : Nat) :=
-  loopHead ts[i]! ts[i+1]? &&
-    let j := afterBinderAt ts i
-    literalSource ts[j]? ts[j+1]?
 
 def beforeClose (ts : Array Token) (i : Nat) := ts[i]!.text != "]"
 def sameLine (ts : Array Token) (i j : Nat) := ts[j]!.line == ts[i]!.line
@@ -214,15 +201,16 @@ def statement (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Nat :=
 
 /-- An enclosing row can supply all three words of a static selector.
     Bare fields in its bracketed list never delimit calls. -/
-def bracketSites (ts : Array Token) : Thunk (Array Bool) := Thunk.mk fun _ => Id.run do
-  let mut found := #[]
-  let mut stop := 0
-  for i in [:ts.size] do
-    if i < stop then found := found.set! i true
-    else if ts[i]!.text == "[" then
-      if found.isEmpty then found := Array.replicate ts.size false
-      stop := Template.bracketEnd ts i 0
-  return found
+def bracketSites (ts : Array Token) : Array Bool :=
+  if ts.any (·.text == "[") then scan 0 0 (Array.emptyWithCapacity ts.size) else #[]
+where
+  scan (i depth : Nat) (out : Array Bool) : Array Bool :=
+    if h : i < ts.size then
+      let w := ts[i].text
+      let next := if w == "[" then depth+1 else if w == "]" then depth-1 else depth
+      scan (i+1) next (out.push (depth != 0))
+    else out
+  termination_by ts.size-i
 
 def inspect (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Option Insert := do
   let start := statement ts i limit test
@@ -244,21 +232,22 @@ def Insert.write (ins : Insert) (ts : Array Token) (copied : Nat) (out : Array T
 def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :=
   go (bracketSites ts) i copied out
 where
-  go (lists : Thunk (Array Bool)) (i copied : Nat) (out : Array Token) : Array Token :=
+  go (lists : Array Bool) (i copied : Nat) (out : Array Token) : Array Token :=
     if i+1 < ts.size then
-      if literal ts i then
-        go lists (Template.bracketEnd ts i 0) copied out
+      let inside := fun (k : Nat) => lists[k]?.getD false
+      if inside i then
+        go lists (through ts.size inside (i+1)) copied out
       else
         let test := tested? ts i
         let j := segmentEnd ts i test
-        let next := match (inspect ts i j test).filter (fun _ => !(lists.get[i]?.getD false)) with
+        let next := match inspect ts i j test with
           | none => (copied,out)
           | some ins => (ins.stop,ins.write ts copied out)
         go lists j next.1 next.2
     else if copied == 0 then ts else out ++ ts.extract copied ts.size
   termination_by ts.size-i
   decreasing_by
-    · have := Template.bracket_bounds ts i 0 (by omega); omega
+    · have := forward ts.size (fun k => lists[k]?.getD false) (i+1); omega
     all_goals have := segment_progress (ts:=ts) (i:=i) (by omega); omega
 
 end Calls
