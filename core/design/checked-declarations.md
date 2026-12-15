@@ -2309,6 +2309,15 @@ Some queries establish stronger or more specific results.
   operations on two literals and preserves the bits of full-width copies.
   It declines slots stored as octets. This projection checks the slot kind.
   The `typing` result covers the declared scalar type.
+  With no scratch rows, the scheduler omits `set` and binary word
+  operations that write a local. It checks both edges of a comparison
+  reading a local. For each successful Reference step,
+  [`localWord_step`](../../proofs/lean/ViveProofs/Protocols.lean)
+  proves the argument slots and memory are unchanged and a projected
+  turn can follow the same edge. Another turn can take the opposite
+  edge and eventually return a different value. The scheduler checks
+  safety for all such turns. It still declines a local word written
+  back to the argument bank.
   A plain variant slot carries a tag and scalar payloads stored as
   Reference words. The scheduler checks arm arity. `typing` checks the
   nominal declaration. Try

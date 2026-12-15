@@ -32,6 +32,28 @@ open Vive.Language
 open Vive.Model.Scheduler (Checked Executable Returned)
 open Vive.StandardHistory (HeapPrefix HeapUnwind)
 
+/-- Each elided word operation preserves the projected argument bank
+    and memory. The scheduler admits its Reference successor. -/
+theorem localWord_step {rt : Language.Runtime X Standard.Op Standard.Cut E G} (turn : Language.Turn E)
+    (site : Frame.WordGraph.localWord? n op yes no = some ins) (ran : Core.Reference.runOp policy s mem op = .ok out) :
+    (∀ i < n, out.slots[i]? = s[i]?) ∧ out.mem = mem ∧
+      Language.dispatch rt {turn with branch := out.ok} f pc x g ins =
+        some (.active f (Language.pick (yes,no) out.ok) x,g) := by
+  have same (dst : Nat) (h : n ≤ dst) (w : UInt64) :
+      ∀ i < n, (s.set! dst (some (.word w)))[i]? = s[i]? := by
+    intro i hi
+    have ne : dst ≠ i := by omega
+    simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,ne]
+  unfold Frame.WordGraph.localWord? at site
+  split at site <;> try contradiction
+  all_goals
+    try split at site <;> try contradiction
+    cases site
+    obtain ⟨_,_,ran⟩ := Core.Result.bind_ok ran
+    try obtain ⟨_,_,ran⟩ := Core.Result.bind_ok ran
+    cases ran
+    first | exact ⟨same _ (by assumption) _,rfl,rfl⟩ | exact ⟨by intros; rfl,rfl,rfl⟩
+
 /-- A finite schedule can stop inside a call or fork. Heap owners and the
 transaction handle are accounted for at that point. When main returns, the
 FIFO is closed and drained, any granted publication has been observed, and

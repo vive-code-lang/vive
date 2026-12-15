@@ -104,15 +104,25 @@ private def operation (p : Proc) : Op → Option Standard.Op
   | _ => none
 where system (op : System.Op) := some (.inl (.system op))
 
+/-- A pure write outside the argument bank falls through. Check both
+    edges of a comparison involving a local word. -/
+def localWord? (extent : Nat) (op : Op) (a b : Nat) : Option Instruction :=
+  match op with
+  | .set dst _ | .bin _ dst _ _ => if extent ≤ dst then some (.jump a) else none
+  | .cmp .. => some (.branch a b)
+  | _ => none
+
 private def instruction (rs : List Record) (scratch : Nat) (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc)) (pc : Nat) : Result Instruction := do
-  -- Vacant, untouched locals have no row in the projected bank. Check
+  -- Scalar locals have no row in the projected bank. Check
   -- explicit slot operands and word indices before indexing the formal row.
   if scratch == 0 && !p.decl.locals.isEmpty then
-    if let .step op .. := p.code[pc]! then
+    if let .step op a b := p.code[pc]! then
       let localAt := fun (i : Nat) => if i < p.decl.args.length then none else some i
       let used := op.foldOperands none (fun found _ i => found <|> localAt i)
         (fun found arg => match arg with | .lit _ => found | .reg i => found <|> localAt i)
-      if let some i := used then throw s!"instruction uses local slot '{p.decl.slots[i]!.name}'"
+      if let some i := used then
+        if let some step := localWord? p.decl.args.length op a b then return step
+        throw s!"instruction uses local slot '{p.decl.slots[i]!.name}'"
   match p.code[pc]! with
   | .ret ok => pure (.ret ok)
   | .jump dst => pure (.jump dst)

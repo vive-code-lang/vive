@@ -499,6 +499,38 @@ end
         assert row["proofs"]["scheduler"]["status"] == "proved", row
 
 
+def local_word_decisions(path):
+    path.write_text("""proc choose in x:word ok x err x
+  locals flag:word
+  set flag x
+  and flag flag 1
+  eq flag 0 -> even odd
+  even:
+  set x 4
+  return ok
+  odd:
+  set x 9
+  return ok
+end
+pub proc run in x:word y:word ok x y err x y !{spawn}
+  call choose x -> twice twice
+  twice:
+  fork choose choose x -> done done
+  done:
+  return ok
+end
+pub proc publish in x:word ok x err x
+  locals flag:word
+  shr flag x 7
+  and x flag 15
+  return ok
+end
+""")
+    for name, status in (("run", "proved"), ("publish", "unsupported")):
+        row, = query("coverage", path, name)["exports"]
+        assert row["proofs"]["scheduler"]["status"] == status, row
+
+
 def check():
     provider_reads()
     callable_bounds()
@@ -513,6 +545,7 @@ def check():
         qualified_inputs(Path(directory))
         conditional_values(Path(directory))
         fixed_returns(Path(directory) / "returns.vive")
+        local_word_decisions(Path(directory) / "local-words.vive")
     # Both files instantiate DequeScope. Only the root's private wrap is visible.
     file = "std/owned_deque.vive"
     wrap, = query("coverage", file, "deque_wrap")["exports"]
