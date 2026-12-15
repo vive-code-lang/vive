@@ -59,7 +59,7 @@ private def Helpers.contract (selected : Helpers) : List String × List String :
   let addresses := if selected.relocations || selected.spans || selected.moves then
     ["Distinct live allocation bytes have distinct representable, nonnull addresses"] else []
   let copy := if selected.relocations then
-    ["Linking the trip and span tests and vv_copy_ordered uses a header accepted by ViveProofs.Renderer.Views.Relocate.Runtime.read?"]
+    ["Linking the span tests and vv_copy_ordered uses a header accepted by ViveProofs.Renderer.Views.Relocate.Runtime.read?"]
     else if selected.spans then ["Linking vv_copy_ordered uses a header accepted by Vive.C.Copying.Ordered.Checked"] else []
   let move := if selected.moves then ["C memmove copies the original source bytes, including when the spans overlap"] else []
   let needle := if selected.needles then ["ViveProofs.Renderer.Views.Seeking.first_match"] else []

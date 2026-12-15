@@ -1903,7 +1903,9 @@ The [header proof](../../proofs/lean/ViveProofs/Renderer/Copying/Ordered.lean)
 equates these schedules with successive whole-cell reads and writes
 on the modeled 64-bit byte heap.
 
-For an in-place byte countdown, the
+If a bulk transfer tests a word for zero before each unit decrement,
+its entry value gives the lap count directly. The ordered copy checks
+both spans against this count. For an in-place byte countdown, the
 [exit proof](../../proofs/lean/ViveProofs/Renderer/Views/Relocate/Replay.lean)
 recovers the same final byte, cursors and exit with or without a
 scalar last iteration. The [scalar test](../../proofs/lean/ViveProofs/Renderer/Views/Relocate/Rows.lean)

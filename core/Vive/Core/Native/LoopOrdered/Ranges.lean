@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Statement
 import Vive.Core.CByteIO
+import Vive.Core.Optimize.PatternSteps
 import Vive.Core.Optimize.Loops.Ordered.Plan
 
 /-! Render entry tests and fitted transfers directly from ordered access plans. -/
@@ -15,6 +16,7 @@ structure Operands where
   arg : Arg → String
   ctype : Ty → String
   separate : Array Span → List String
+  proc : CheckedProc
 
 def word (n : Nat) := s!"UINT64_C({n})"
 
@@ -25,6 +27,9 @@ private def relation : IR.WordRelation → String
 private def countGuard (e : Operands) (c : Counted) (minimum : Nat) := Id.run do
   let t := c.trip
   let needed := word (max 1 minimum)
+  if c.bulk.isSome && !t.postTest && t.phase == 0 && t.step == -1 &&
+      e.proc.zeroBranch? t.test == some (t.counter,t.exit,t.body) then
+    return s!"(laps = {e.place t.counter}) && laps >= {needed}"
   if let some (hi,lo) := t.distance? then
     let a := e.arg hi
     let b := e.arg lo

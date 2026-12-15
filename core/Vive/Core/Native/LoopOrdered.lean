@@ -17,7 +17,7 @@ private def operands (e : Emitter) : Operands :=
     let writes := spans.toList.filterMap fun s =>
       if e.proc.code[s.pc]! matches .step (.byteStore ..) .. then some s.view else none
     e.separateDescriptors writes (spans.toList.map (·.view))
-  ⟨e.place,e.arg,e.layout.ctype,separate⟩
+  ⟨e.place,e.arg,e.layout.ctype,separate,e.proc⟩
 
 private def doneElements (e : Emitter) (m : Elements) : Statement :=
   s!"{e.place m.read} = {e.place m.length}; {e.place m.written} = elements * {m.output.bytes}; " ++ go m.finish

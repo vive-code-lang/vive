@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Relocate.Guard
-import ViveProofs.Renderer.Ordered.Trips
 import ViveProofs.Renderer.Ordered.Span
 
 /-! The preheader obtains the initial countdown as its lap count.
@@ -12,26 +11,6 @@ open Vive Vive.C.Views Vive.C.Views.Relocate
 open C.Scalar.Ordered
 open Renderer.Ordered.Span
 variable {j : Job} {low : UInt64}
-
-private theorem seek (n : UInt64) : Trips.seek n 0 countdown = some n := by
-  rw [Trips.seek]
-  split
-  · rename_i hz
-    exact congrArg some hz.symm
-  · rename_i nz
-    have ne : n.toNat ≠ 0 := fun h => nz (UInt64.toNat_inj.mp h)
-    have pos : 0 < n := UInt64.lt_iff_toNat_lt.mpr (Nat.pos_of_ne_zero ne)
-    simp [countdown,Trips.delta,pos]
-
-private theorem finish (n : UInt64) : Trips.finish n n countdown n = ⟨true,some n⟩ := by
-  simp [Trips.finish,Trips.published,Trips.total,countdown,C.Scalar.Ordered.Runtime.room]
-
-theorem counted (n : UInt64) : Trips.result n 0 countdown = ⟨true,some n⟩ := by
-  have start : C.Scalar.Ordered.Runtime.shift? n countdown.negativePhase countdown.phase = some n := by simp [C.Scalar.Ordered.Runtime.shift?,countdown]
-  rw [Trips.result,start]
-  change Trips.complete n n countdown (Trips.seek n 0 countdown) = _
-  rw [seek]
-  exact finish n
 
 theorem windows (down : Bool) (len n w : UInt64) (positive : 0 < n.toNat) :
     (C.Views.Relocate.window down n len w).accepts = true ↔
@@ -63,20 +42,19 @@ theorem windows (down : Bool) (len n w : UInt64) (positive : 0 < n.toNat) :
 
 theorem takes : j.test low = true ↔ low ≤ j.laps ∧ Room j ∧ 1 < j.laps.toNat := by
   by_cases long : 1 < j.laps.toNat
-  · have win (start) : (j.window j.laps start).accepts = true ↔ j.fits start :=
+  · have win (start) : (j.window start).accepts = true ↔ j.fits start :=
       windows _ _ _ _ (by omega)
-    simp only [Job.test,counted,Bool.true_and,Option.any_some,Bool.and_eq_true,decide_eq_true_eq,win]
+    simp only [Job.test,Bool.and_eq_true,decide_eq_true_eq,win]
     have len : 1 < j.laps := UInt64.lt_iff_toNat_lt.mpr long
     exact ⟨fun ⟨⟨⟨lo,x⟩,y⟩,_⟩ => ⟨lo,⟨x,y⟩,long⟩,fun ⟨lo,h,_⟩ => ⟨⟨⟨lo,h.src⟩,h.dst⟩,len⟩⟩
   · have small : ¬1 < j.laps := fun h => long (UInt64.lt_iff_toNat_lt.mp h)
-    simp [Job.test,counted,small,long]
+    simp [Job.test,small,long]
 
-theorem helpers (trip : Trips.Checked header) (span : Span.Checked header) :
-    j.require trip span low = some (j.test low) := by
-  have count := Renderer.Ordered.Trips.evaluated (p := countdown) (start := j.laps) (limit := 0) trip (by decide)
-  rw [counted] at count
-  simp only [Job.require,count,Renderer.Ordered.Span.evaluated,Job.test,counted]
-  by_cases short : j.laps < low <;> cases read : (j.window j.laps j.src).accepts <;> cases write : (j.window j.laps j.dst).accepts <;>
-    simp [short,←UInt64.not_lt,read,write]
+theorem helpers (span : Span.Checked header) : j.require span low = some (j.test low) := by
+  simp only [Job.require,Renderer.Ordered.Span.evaluated,Job.test]
+  by_cases empty : j.laps = 0
+  · simp [empty]
+  by_cases short : j.laps < low <;> cases read : (j.window j.src).accepts <;> cases write : (j.window j.dst).accepts <;>
+    simp [empty,short,←UInt64.not_lt,read,write]
 
 end ViveProofs.Renderer.Views.Relocate

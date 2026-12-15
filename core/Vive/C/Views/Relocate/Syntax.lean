@@ -76,9 +76,9 @@ private def bump (p : Place) (down : Bool) (count : String) : Read Unit := do
   skip "* UINT64_C(1);"
 
 private def limit : Read (Place × UInt64) := do
-  skip "{ uint64_t laps; if (vv_loop_count("
+  skip "{ uint64_t laps; if ((laps ="
   let laps ← load
-  skip ", UINT64_C(0), true, UINT64_C(1), false, UINT64_C(0), VV_LOOP_NE, false, &laps) && laps >="
+  skip ") && laps >="
   return (laps,← Ordered.constant)
 
 private def copy (view read write : Place) (down : Bool) : Read (String × Option Place) := do
@@ -104,7 +104,8 @@ private def resume (view read write laps : Place) (down : Bool) (min : UInt64) :
   -- The prefix has an inner laps > 1 check. A complete copy must
   -- establish the same bound before it reads the last byte.
   guard (min > 1)
-  let some (.branch _ _ body,_) := Counted.Statement.parse ((← get).drop 2) | failure
+  let some (.branch _ yes no,_) := Counted.Statement.parse ((← get).drop 2) | failure
+  let body := if yes == next then no else yes
   return ⟨view,read,write,laps,down,min,body,fallback,some (prev,next)⟩
 
 def parse : Read Plan := do
