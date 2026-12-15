@@ -31,9 +31,9 @@ private theorem opening {t : C.Views.Counted.Loop}
     exact ⟨_,.inl rfl,physical⟩
 
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
-variable {f : Member p unit.definitions}
+variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
 
-private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
     (site : f.proc.code[pc]? = some (.step (.cmp cmp (.reg i) j) y n)) :
     ∃ x z, readArg s (.reg i) = .ok x ∧ readArg s j = .ok z := by
   obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site
@@ -41,14 +41,14 @@ private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Cur
   obtain ⟨_,b,_⟩ := Result.bind_ok rest
   exact ⟨_,_,a,b⟩
 
-theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
     (stack : Stack im notes policy scope m f start ks ls) (site : f.proc.code[pc]? = some ins)
     (fetch : f.worker.fetch loc = some b) (h : Choice root f pc ins b t) :
     ∃ l, (l = t.yes ∨ l = t.no) ∧ Offered f start s l b ∧ Adjustment (C.Views.Program.resolve unit.definitions) im.definition.worker.params.length
       (ordinary (C.Views.Program.resolve unit.definitions) f.worker ⟨l,cs,m.regions⟩ ls)
       (advance (C.Views.Program.resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls) := by
   let get := C.Views.Program.resolve unit.definitions
-  by_cases k : ViewC.Projection.conditional b
+  by_cases k : conditional b
   · obtain ⟨l,arm,provided,eq⟩ := selectConditional (get:=get) (ls:=ls) typed cur site fetch h k
     exact ⟨l,arm,provided,by rw [eq]; exact .standard .same⟩
   simp only [advance,fetch]
@@ -67,27 +67,21 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
   | paint check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     exact ⟨_,.inl rfl,rfl,paint cur check a b⟩
-  | preheader _ => contradiction
-  | gate ready =>
-    obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage ready
-    refine ⟨l,taken,rfl,?_⟩
-    simp only [pick]
-    exact .standard .same
+  | preheader _ | gate _ | capacity _ _ => contradiction
   | loop shape =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
-      (CountedLoop.opening shape (cur.storage.wideWord shape.1.1 a) (cur.storage.wideWord shape.1.2.1 b))
+      (CountedLoop.opening shape (cur.wideWord shape.1.1 a) (cur.wideWord shape.1.2.1 b))
     exact ⟨l,edge,rfl,.standard ok⟩
   | tile strip match_ shape view =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
-      (Tile.opening match_ shape (cur.storage.wideWord shape.1.1 a) (cur.storage.wideWord shape.1.2.1 b) fun item mem => lengthAvailable cur (view item mem))
+      (Tile.opening match_ shape (cur.wideWord shape.1.1 a) (cur.wideWord shape.1.2.1 b) fun item mem => lengthAvailable cur (view item mem))
     exact ⟨l,edge,rfl,.standard ok⟩
   | memmove check =>
     obtain ⟨l,edge,ok⟩ := memmove typed cur check
     exact ⟨l,edge,rfl,ok⟩
   | relocate check => exact ⟨_,.inl rfl,rfl,relocate typed cur check⟩
-  | capacity _ _ => contradiction
   | bounded spec =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,pick,edge,extra⟩ := bounded cur spec a b

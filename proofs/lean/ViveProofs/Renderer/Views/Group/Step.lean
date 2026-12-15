@@ -10,7 +10,7 @@ import ViveProofs.Renderer.Views.Group.Tables
 import ViveProofs.Renderer.Views.Group.Targets
 import ViveProofs.Renderer.Views.Group.Primitive
 import ViveProofs.Renderer.Views.Group.Access
-import ViveProofs.Renderer.Views.Group.Fields
+import ViveProofs.Renderer.Views.Iteration.Opening
 import ViveProofs.Optimization.BitDemand.Realization
 
 /-! Match one instruction of the original machine with the labeled
@@ -70,6 +70,51 @@ private theorem mappedStep (site : f.proc.code[pc]? = some ins) (at_ : At cfg im
   exact mapped typed cur stack edits site fetch rfl rule (regular typed cur stack edits site fetch rfl)
 
 include typed in
+private theorem checkedDispatch {mode : Option (ViewC.Projection.Body cfg f)} {rule : String → Instr → Block → Prop}
+    (cur : Current im notes policy scope m f start pc s c loc mode)
+    (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m)
+    (site : f.proc.code[pc]? = some ins)
+    (path : DispatchAt root f pc ins loc fun l => cfg.atLabel mode.isSome f pc l (rule l) ins)
+    (step_ : ∀ {l z} (next : Current im notes policy scope m f start pc s z l mode),
+      cfg.atLabel mode.isSome f pc l (rule l) ins → OrdinaryWith next stack edits) :
+    AdvancesWith cur stack edits := by
+  cases path with
+  | direct run_ =>
+    have match_ := step_ cur run_
+    obtain ⟨b,h,fetch,_⟩ := run_
+    unfold AdvancesWith
+    rw [direct fetch h]
+    exact match_
+  | opening fetch ready yes no y n =>
+    obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch yes no
+    have proof : cfg.atLabel mode.isSome f pc l (rule l) ins := by rcases side with rfl | rfl <;> assumption
+    have done := step_ next proof
+    simpa [AdvancesWith,C.Views.Program.advance,fetch,C.Views.Program.opening,ok] using done
+  | choose t fetch ready yes no y n =>
+    obtain ⟨l,taken,premises,physical⟩ := selectBranch (ls:=ls)
+      typed cur stack site fetch ready
+    have edge : l ∈ [t.yes,t.no] := by simpa using taken
+    have edge := ready.includes edge
+    obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ cfg.atLabel mode.isSome f pc l (rule l) ins := by
+      rcases taken with rfl | rfl
+      · exact ⟨yes,y⟩
+      · exact ⟨no,n⟩
+    have next := cur.selected fetch ready edge here premises
+    obtain ⟨out,run_,rel⟩ := step_ next proof
+    exact ⟨out,run_,rel.adjust physical⟩
+
+include typed in
+theorem projectedStep {body : ViewC.Projection.Body cfg f}
+    (cur : Current im notes policy scope m f start pc s c loc (some body))
+    (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m)
+    (site : f.proc.code[pc]? = some ins) : AdvancesWith cur stack edits := by
+  refine checkedDispatch (rule := ViewC.Projection.Step true f body.plan pc) typed cur stack edits site
+    (body.atLabel site cur.live) ?_
+  intro l z next h
+  obtain ⟨b,_,fetch,rule⟩ := h
+  exact mapped typed next stack edits site fetch rfl rule (localStep typed next stack edits site fetch rfl)
+
+include typed in
 private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cfg im.all f pc ins loc) :
     AdvancesWith cur stack edits := by
   cases land with
@@ -79,34 +124,14 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
     unfold AdvancesWith
     simp only [C.Views.Program.advance,fetch,C.Views.Program.openBatch,ran]
     exact mappedStep typed next stack edits site proof
-  | direct run_ =>
-    have match_ := mappedStep typed cur stack edits site run_
-    obtain ⟨b,h,fetch,_⟩ := run_
-    unfold AdvancesWith
-    rw [direct fetch h]
-    exact match_
   | marked fetch ready here proof =>
     obtain ⟨out,ok,next⟩ := Renderer.Views.Hoisted.set typed cur ready fetch here
     unfold AdvancesWith
     simp only [C.Views.Program.advance,fetch,C.Views.Program.mark,ok]
     exact mappedStep typed next stack edits site proof
-  | opening fetch ready yes no y n =>
-    obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch yes no
-    have proof : At cfg im.all f pc ins l := by rcases side with rfl | rfl <;> assumption
-    have done := mappedStep typed next stack edits site proof
-    simpa [AdvancesWith,C.Views.Program.advance,fetch,C.Views.Program.opening,ok] using done
-  | choose t fetch ready yes no y n =>
-    obtain ⟨l,taken,premises,physical⟩ := selectBranch (ls:=ls)
-      typed cur stack site fetch ready
-    have edge : l ∈ [t.yes,t.no] := by simpa using taken
-    have edge := ready.includes edge
-    obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ At cfg im.all f pc ins l := by
-      rcases taken with rfl | rfl
-      · exact ⟨yes,y⟩
-      · exact ⟨no,n⟩
-    have next := cur.selected fetch ready edge here premises
-    obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
-    exact ⟨out,run_,rel.adjust physical⟩
+  | dispatch path =>
+    refine checkedDispatch (rule := Rule root im.all f pc) typed cur stack edits site path ?_
+    exact fun next h => mappedStep typed next stack edits site h
 
 include typed in
 theorem ordinaryStep (cur : Current im notes policy scope m f start pc s c loc mode)

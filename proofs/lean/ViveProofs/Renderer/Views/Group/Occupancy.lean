@@ -34,6 +34,17 @@ theorem visible {mode : Option (ViewC.Projection.Body cfg f)} (slot : C.Views.wo
   | none => rfl
   | some _ => exact Projection.wide (wide slot).2
 
+theorem operandExists (pr : Option (ViewC.Projection.Body cfg f)) (a : readArg s arg = .ok v) :
+    ∃ w, readArg (representedBy pr s) arg = .ok w := by
+  cases pr with
+  | none => exact ⟨v,a⟩
+  | some _ => exact ⟨_,WordDemand.project_read _ a⟩
+
+include cur in
+theorem Current.wideWord (slot : C.Views.word? f.worker.vars dst = some k) (read : readArg s (.reg k) = .ok x) :
+    C.Views.readWord cs k = some x :=
+  cur.storage.wideWord slot (readArg_reg_iff.mpr ((visible slot).trans (readArg_reg_iff.mp read)))
+
 include typed cur in
 theorem presentWord (x : occupiedSlot f pc k .word) (slot : C.Views.word? f.worker.vars dst = some k) : ∃ b, C.Views.readWord cs k = some b := by
   obtain ⟨_,val,kind⟩ := fromMask typed cur x

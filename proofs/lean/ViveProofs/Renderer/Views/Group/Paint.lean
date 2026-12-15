@@ -11,9 +11,9 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open Workers (WordVal)
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
-variable {f : Member p unit.definitions}
+variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
 
-private theorem savedWord (cur : Current im notes policy scope m f start pc s cs loc) (h : Captured f arg) :
+private theorem savedWord (cur : Current im notes policy scope m f start pc s cs loc mode) (h : Captured f arg) :
     ∃ n, readArg s arg = .ok n := by
   cases h with
   | literal => exact ⟨_,rfl⟩
@@ -27,28 +27,29 @@ private theorem savedWord (cur : Current im notes policy scope m f start pc s cs
     rw [eq,entrySlots_arg valid] at same
     exact ⟨n,by simpa only [readArg,liveAt,same] using read⟩
 
-private theorem stable (h : Storage len m s cs locs) [Named locs vars] (read : readArg s arg = .ok n) (ok : steady vars i arg expr) :
-    ∀ x, WordVal (C.Views.lookup vars (Paint.slot cs i x)) expr n := by
+private theorem stable (cur : Current im notes policy scope m f start pc s cs loc mode)
+    (read : readArg s arg = .ok n) (ok : steady f.worker.vars i arg expr) :
+    ∀ x, WordVal (C.Views.lookup f.worker.vars (Paint.slot cs i x)) expr n := by
   intro x
   unfold steady at ok
   split at ok
   · cases ok; cases read; exact eval_literal (word_range _)
   · obtain ⟨key,ne⟩ := ok
     apply Renderer.Views.cell key
-    simpa [C.Views.readWord,Paint.slot,Ne.symm ne] using h.wideWord key read
+    simpa [C.Views.readWord,Paint.slot,Ne.symm ne] using cur.wideWord key read
   · contradiction
 
-theorem paint (cur : Current im notes policy scope m f start pc s cs loc) (ok : PaintCheck f t i arg)
+theorem paint (cur : Current im notes policy scope m f start pc s cs loc mode) (ok : PaintCheck f t i arg)
     (read : readArg s (.reg i) = .ok x) (upper : readArg s arg = .ok n) :
     Adjustment resolve arity (C.Views.Program.ordinary resolve f.worker ⟨t.fallback,cs,m.regions⟩ ls)
       (C.Views.Program.openPaint resolve f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable t) := by
   obtain ⟨key,put,field,apart,limit_,color,min_,_⟩ := ok.operands
   let vars := f.worker.vars
-  have idx := cur.storage.wideWord key read
+  have idx := cur.wideWord key read
   have projected := Paint.retain idx
   obtain ⟨b,get⟩ := savedWord cur ok.ready
-  have high := stable cur.storage upper limit_
-  have byte := stable cur.storage get color
+  have high := stable cur upper limit_
+  have byte := stable cur get color
   obtain ⟨k,d,bound,view,_,_,enc,back⟩ := viewRetained cur ok.view
   have at_ : k = ok.k := Option.some.inj (bound.symm.trans field)
   subst k

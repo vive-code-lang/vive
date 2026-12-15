@@ -2,8 +2,7 @@
 import Vive.Core.Native.ViewC.Group.Discovery
 import Vive.Core.Native.ViewC.Group.External
 import Vive.Core.Native.ViewC.Projection.Body
-import Vive.Core.Native.ViewC.Group.Fields
-import Vive.Core.Native.ViewC.Group.Order
+import Vive.Core.Native.ViewC.Group.Entry
 import Vive.Core.Native.ViewC.Hoisted.Access
 import Vive.Core.Native.ViewC.Iteration.Reload
 import Vive.Core.Native.ViewC.Group.Division
@@ -67,17 +66,9 @@ inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Membe
   | prepared (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
       (arity : f.wordSuffix) (label : C.Views.Control.Attached f.worker x.target pc)
       (step : At cfg all f pc ins x.target)
-  | direct (run : At cfg all f pc ins loc)
   | marked (fetch : f.worker.fetch loc = some (.mark o)) (ready : Hoisted.Ready f pc o)
       (here : C.Views.Control.Attached f.worker o.target pc) (actual : At cfg all f pc ins o.target)
-  | opening (fetch : f.worker.fetch loc = some (.opening o))
-      (ready : Iteration.Ready f pc o)
-      (yes : C.Views.Control.Attached f.worker o.gate.yes pc) (no : C.Views.Control.Attached f.worker o.gate.no pc)
-      (y : At cfg all f pc ins o.gate.yes) (n : At cfg all f pc ins o.gate.no)
-  | choose (t : C.Views.Edges) (fetch : f.worker.fetch loc = some b)
-      (count : Choice root f pc ins b t)
-      (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
-      (y : At cfg all f pc ins t.yes) (n : At cfg all f pc ins t.no)
+  | dispatch (body : DispatchAt root f pc ins loc (At cfg all f pc ins))
 
 section
 variable (cfg : Fields p root) (callees : WorkerIndex Member.version all)
@@ -123,15 +114,6 @@ private def ordinaryAt (loc : String) (site := f.lookup loc) :
     Result (PLift (At cfg all f pc ins loc)) :=
   cfg.readAt false f plan pc loc ins (check callees f plan pc ins loc) site
 
-private def branches (kind yes no : String) (ok : C.Views.Control.Attached f.worker yes pc →
-    C.Views.Control.Attached f.worker no pc → At cfg all f pc ins yes → At cfg all f pc ins no → r) : Result (PLift r) := do
-  if labels : C.Views.Control.Attached f.worker yes pc ∧ C.Views.Control.Attached f.worker no pc then
-    let y ← ordinaryAt cfg callees f plan pc ins yes
-    if eq : yes = no then return ⟨ok labels.1 labels.2 y.down (eq ▸ y.down)⟩
-    let n ← ordinaryAt cfg callees f plan pc ins no
-    return ⟨ok labels.1 labels.2 y.down n.down⟩
-  throw s!"{f.key.1}:{pc}: different {kind} targets"
-
 private def landing (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
   let ⟨row,get⟩ := f.lookup loc
   match row with
@@ -146,15 +128,10 @@ private def landing (loc : String) : Result (PLift (Landing cfg all f pc ins loc
       let a ← ordinaryAt cfg callees f plan pc ins o.target
       return ⟨.marked get h.down ok a.down⟩
     throw s!"{f.key.1}:{pc}: different flag target"
-  | some (.opening o) => do
-    let some h := Iteration.ready? f pc o | throw s!"{f.key.1}:{pc}: unproved iteration operands"
-    branches cfg callees f plan pc ins "iteration" o.gate.yes o.gate.no (.opening get h.down)
-  | some b => do
-    if let some ⟨t,valid⟩ := choice? f plan.words pc ins b then
-      return ← branches cfg callees f plan pc ins "dispatch" t.yes t.no (.choose t get valid)
-    let rule ← ordinaryAt cfg callees f plan pc ins loc ⟨some b,get⟩
-    return ⟨.direct rule.down⟩
-  | none => .error s!"{f.key.1}:{pc}: missing block"
+  | row => do
+    let run ← dispatchAt cfg false f plan pc ins loc (Rule root all f pc)
+      (check callees f plan pc ins) ⟨row,get⟩
+    return ⟨.dispatch run.down⟩
 
 end
 
@@ -269,10 +246,11 @@ theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
   · left
     cases ordinary with
     | projected c => have bad := c.width site; cases bad
-    | prepared _ _ _ h | direct h => exact someRule h
+    | prepared _ _ _ h => exact someRule h
     | marked _ _ _ h => exact someRule h
-    | opening _ _ _ _ h _ => exact someRule h
-    | choose _ _ _ _ _ h _ => exact someRule h
+    | dispatch run =>
+      cases run with
+      | direct h | opening _ _ _ _ h _ | choose _ _ _ _ _ h _ => exact someRule h
   · exact .inr ⟨loc,given⟩
 
 theorem Image.site (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ im.all)

@@ -13,8 +13,8 @@ open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Affine (Key Loop)
 open C.Views.Program (advance ordinary openAffine resolve)
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 
 include typed cur in
 private theorem readyAffine {t : Loop} (check : suppliedGuard f pc t) : Affine.Ready t.toGuard f.worker.vars cs := by
@@ -48,7 +48,7 @@ private theorem lit (ws : Incoming p root f.proc) (h : referenced f ws pc a b) :
       have valid : Accurate ws.rows p policy f.proc start := ws.valid im.found entered
       have same := valid.selected cur.history h.2 read (show readArg s (.lit n) = .ok n from rfl)
       have e : x=n := beq_iff_eq.mp same
-      simp [C.Views.Affine.Limit.get,Key.get,home,C.Views.readWord,cur.storage.atWord val (.inr (C.Views.named_word home)),e]
+      simp [C.Views.Affine.Limit.get,Key.get,home,C.Views.readWord,cur.storage.atWord ((visible home).trans val) (.inr (C.Views.named_word home)),e]
   · contradiction
 
 include typed cur stack in

@@ -1,11 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Transition
 import ViveProofs.Renderer.Views.Group.Division
-import ViveProofs.Renderer.Views.Group.Conditional
-import ViveProofs.Renderer.Views.Group.Prefix
 import ViveProofs.Renderer.Views.Group.Fields
 import ViveProofs.Optimization.BitDemand.Realization
-import ViveProofs.Renderer.Views.Iteration.Opening
 import ViveProofs.Renderer.Views.Iteration.Transition
 import ViveProofs.Renderer.Views.Iteration.Reload
 import ViveProofs.Renderer.Views.Projection.Scalar
@@ -233,49 +230,6 @@ theorem mapped (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc 
     rw [ViveProofs.Optimization.BitDemand.intact (f := ⟨f.proc,pc,s⟩) site shape]
     exact regular r
   | selected plan alias proof => exact load typed cur stack edits site fetch same plan alias proof
-
-variable {body : ViewC.Projection.Body cfg f}
-
-include typed in
-private theorem atProjected (cur : Current im notes policy scope m f start pc s c loc (some body))
-    (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m)
-    (site : f.proc.code[pc]? = some ins) (at_ : ViewC.Projection.At cfg f body.plan pc loc ins) : OrdinaryWith cur stack edits := by
-  obtain ⟨b,_,fetch,h⟩ := at_
-  exact mapped typed cur stack edits site fetch rfl h (localStep typed cur stack edits site fetch rfl)
-
-include typed in
-theorem projectedStep (cur : Current im notes policy scope m f start pc s c loc (some body))
-    (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m)
-    (site : f.proc.code[pc]? = some ins) : AdvancesWith cur stack edits := by
-  unfold AdvancesWith
-  cases body.atLabel site cur.live with
-  | direct h =>
-    have run_ := atProjected typed cur stack edits site h
-    obtain ⟨_,simple,fetch,_⟩ := h
-    rw [direct fetch simple]
-    exact run_
-  | opening fetch ready y n yes no =>
-    obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch y n
-    have at_ : ViewC.Projection.At cfg f body.plan pc l ins := by rcases side with rfl | rfl <;> assumption
-    simp only [C.Views.Program.advance,fetch,C.Views.Program.opening,ok]
-    exact atProjected typed next stack edits site at_
-  | prefixScan fetch ready here at_ =>
-    have e := Choice.prefixScan (root:=root) (ins:=ins) ready
-    have next := cur.selected fetch e (e.includes (List.mem_cons_self ..)) here rfl
-    obtain ⟨out,ran,related⟩ := atProjected typed next stack edits site at_
-    refine ⟨out,ran,related.adjust ?_⟩
-    simp only [C.Views.Program.advance,fetch]
-    exact prefixScan typed cur stack ready true
-  | choice fetch kind ready y n yes no =>
-    obtain ⟨l,taken,offer_,match_⟩ := selectConditional (get:=C.Views.Program.resolve unit.definitions) (ls:=ls) typed cur site fetch ready kind
-    have edge := ready.includes (List.mem_cons.mpr (taken.imp_right (List.mem_singleton.mpr ·)))
-    obtain ⟨here,at_⟩ : C.Views.Control.Attached f.worker l pc ∧ ViewC.Projection.At cfg f body.plan pc l ins := by
-      rcases taken with rfl | rfl
-      · exact ⟨y,yes⟩
-      · exact ⟨n,no⟩
-    have next := cur.selected fetch ready edge here offer_
-    rw [match_]
-    exact atProjected typed next stack edits site at_
 
 theorem Current.noProjection (cur : Current im notes policy scope m f start pc s c loc mode)
     (site : f.proc.code[pc]? = some (.step (.call name ts xs ws) y n)) : mode = none := by

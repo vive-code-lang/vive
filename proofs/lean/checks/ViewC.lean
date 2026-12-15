@@ -899,6 +899,34 @@ done:
         throwError "accepted an incorrect address or extent in a shortened field"
 
 run_cmd
+  -- The affine loop subtracts each pair from a private 32-bit
+  -- accumulator. Its column count must still come from the limit.
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub proc entry in data:bytes right:bytes count:word seed:word out?:word ok = out err =
+  locals i:word v:word y:word sum:word
+  set i 0
+  set sum seed
+loop:
+  lt i count -> body done
+body:
+  bytes.read v data i u8 ?
+  bytes.read y right i u8 ?
+  add v v y
+  sub sum sum v
+  add i i 1
+  jump loop
+done:
+  sar out sum seed 32
+  return ok
+end
+")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "entry")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "entry" src (some true))
+  let unit := a.product.unit
+  let defs := unit.definitions.map (·.replace "aff_columns = a2" "aff_columns = a3")
+  if (Native.ViewC.Group.readGroup a.graph "entry" a.header.wrapper.target {unit with definitions := defs}).isOk then
+    throwError "accepted the seed as the column count"
+
+run_cmd
   -- The accumulator can wrap a full word while the final signed
   -- shift observes its low 32 bits. A second client observes the
   -- high bits on one exit and needs a full-width object there.

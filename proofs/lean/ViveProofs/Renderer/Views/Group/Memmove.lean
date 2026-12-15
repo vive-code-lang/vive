@@ -12,8 +12,8 @@ open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Program (advance ordinary openMove resolve)
 open Renderer.Copying.Allocations (Mirror)
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 variable (ok : FullCopy f plan pc)
 include typed cur ok
 

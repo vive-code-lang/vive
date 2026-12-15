@@ -9,7 +9,7 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open Transfers.Separation (Accounts Separate Apart)
 variable {root sym : String} {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
 
 private theorem lookup (f : Member p texts) : p.findProc? f.proc.decl.name = some f.proc := by
   have key : f.proc.decl.name = f.key.1 := by simpa using List.find?_some (source f)
@@ -28,7 +28,7 @@ theorem Stack.accounted (stack : Stack im notes policy scope m f start ks ls) : 
     rw [form.proc]
     exact im.separation.forward (List.mem_of_find?_eq_some (source _)) (current (im:=im) before.history ih) site prep (source _)
 
-theorem pairAt (cur : Current im notes policy scope m f start pc s cs loc) (stack : Stack im notes policy scope m f start ks ls)
+theorem pairAt (cur : Current im notes policy scope m f start pc s cs loc mode) (stack : Stack im notes policy scope m f start ks ls)
     (hit : f.worker.fetch loc = some b) (use_ : transfers b) : Separate s 0 1 :=
   current (im:=im) cur.history stack.accounted _ (im.separation.seed _ (transfer_mem cur.member hit use_)) rfl
 

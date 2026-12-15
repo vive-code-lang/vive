@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Available
+import ViveProofs.Renderer.Views.Group.Occupancy
 import ViveProofs.Renderer.Words.Snapshots
 
 /-! Establish extent claims from the actual C header expression.
@@ -12,7 +13,7 @@ open C.Views (Bounded)
 open C.Views.Counted (operand constant)
 open Workers (WordVal)
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
-variable {f : Member p unit.definitions} (cur : Current im notes policy scope m f start pc s cs loc)
+variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)} (cur : Current im notes policy scope m f start pc s cs loc mode)
 variable {idx bound : C.Scalar.Place} {i j : Nat} {x n : UInt64}
 
 private def bounds (vars : C.Views.Vars) (j : Nat) (views : List C.Scalar.Place) : Gates :=
@@ -61,8 +62,8 @@ theorem bounded (h : BoundedCheck f d i j) (a : readArg s (.reg i) = .ok x) (b :
       (l = d.edges.yes ∨ l = d.edges.no) ∧ Allowed (C.Views.offered f.worker.vars l (.bounded d)) start := by
   have same := h.limit.kept (cur.history.preserves h.limit) (h.limit.seed (.head [])) f.found
   have limit := (Range.word_eq same).symm.trans (Range.seen b)
-  have left := Views.cell h.index (cur.storage.wideWord h.index a)
-  have right := Views.cell h.bound (cur.storage.wideWord h.bound b)
+  have left := Views.cell h.index (cur.wideWord h.index a)
+  have right := Views.cell h.bound (cur.wideWord h.bound b)
   obtain ⟨flag,matches_,ok⟩ := valid cur left right limit h.views
   have test_ : C.Views.test (C.Views.lookup f.worker.vars cs) d.cond_ = some flag := by rw [h.exact_]; exact condition matches_
   cases flag with

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Preheader
 import ViveProofs.Renderer.Views.Ordinal.Activation
+import ViveProofs.Renderer.Views.Group.Occupancy
 import ViveProofs.Renderer.Views.Group.Capacity
 import ViveProofs.Renderer.Views.Group.Order
 
@@ -32,7 +33,6 @@ theorem Offered.ordinals (ok : Offered f start s l b) (cur : Current im notes po
   subst b
   exact ok r rfl pick
 
-
 theorem Current.selected (cur : Current im notes policy scope m f start pc s c loc projection)
     (fetch : f.worker.fetch loc = some b) (choice : Choice root f pc ins b t) (edge : l ∈ b.targets)
     (here : C.Views.Control.Attached f.worker l pc) (ok : Offered f start s l b) :
@@ -44,20 +44,21 @@ theorem Current.selected (cur : Current im notes policy scope m f start pc s c l
     ordinals := ok.ordinals cur fetch edge (by cases choice <;> rfl)
     memos := cur.retain fetch edge (by cases choice <;> rfl)}
 
-private theorem operandExists (pr : Option (ViewC.Projection.Body cfg f)) (a : readArg s arg = .ok v) :
-    ∃ w, readArg (representedBy pr s) arg = .ok w := by
-  cases pr with
-  | none => exact ⟨v,a⟩
-  | some _ => exact ⟨_,WordDemand.project_read _ a⟩
+/-- A conditional dispatch carries the current C frame unchanged to
+    one of its two labels. -/
+def conditional (b : C.Views.Block) := b matches .preheader _ | .capacity _ | .gate _
 
 theorem selectConditional {get : C.Views.Program.Resolver} (typed : Core.Typing.WellTyped p root notes)
     (cur : Current im notes policy scope m f start pc s cs loc projection)
     (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some b)
-    (h : Choice root f pc ins b t) (kind : ViewC.Projection.conditional b) :
+    (h : Choice root f pc ins b t) (kind : conditional b) :
     ∃ l, (l = t.yes ∨ l = t.no) ∧ Offered f start s l b ∧
       advance get f.worker ⟨loc,cs,m.regions⟩ ls = ordinary get f.worker ⟨l,cs,m.regions⟩ ls := by
   simp only [advance,fetch]
   cases h <;> try contradiction
+  case gate ready =>
+    obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage (operandExists projection) ready
+    exact ⟨l,taken,rfl,by simp only [pick,C.Views.Program.decideBranch]⟩
   case preheader ready =>
     obtain ⟨l,pick,taken⟩ := preheader typed cur ready
     refine ⟨l,taken,?_,by simp only [pick,C.Views.Program.decideBranch]⟩
