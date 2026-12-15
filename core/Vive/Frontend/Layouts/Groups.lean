@@ -61,21 +61,37 @@ def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
   withSlots file? u fun name live =>
     u.frame.fields.filterMap fun field => if live field then some (name field.name) else none
 
-/-- Group exits require the corresponding entry group. A bare exit
-    can name an ordinary slot beside a hidden member with the same spelling. -/
-@[inline] def exitPart (frames : FrameSyntax.Index) (caller : Layout) (w : String) : Except String (List String) := do
-  if Source.hasMarker w '%' then
-    let u ← FrameSyntax.resolve frames w
-    unless caller.frames.any (·.key == u.frame.key) do throw s!"frame mismatch in result '{w}'"
-    return resultGroup (some caller.origin) u
-  let name := Text.before w ':'
-  if let some f := caller.frames.find? fun f => f.hides caller.origin name && f.fields.any (·.name == name) then
-    unless caller.entry.any (fun | .slot x => x.name == name | _ => false) do
-      throw s!"private field '{name}' of frame {f.name}"
-  return [w]
+/-- Scan directly for a single result. Repeated lookups share projected names. -/
+@[specialize] def resultNames (width : Nat) (xs : List α) (name? : α → Option String) :
+    Thunk (Analysis.NameIndex Bool) :=
+  if width == 1 then .pure ⟨fun n => Id.run <| xs.anyM fun x => pure ((name? x).any (· == n))⟩
+  else .mk fun _ => Analysis.withMembers width (xs.filterMap name?) .mk
 
-def result (frames : FrameSyntax.Index) (caller : Layout) (e : Exit) : Except String Exit := do
-  return {e with fields := ← e.fields.flatMapM (exitPart frames caller)}
+/-- Only imported frames can hide a name. A visible slot may share it. -/
+def Layout.openNames (caller : Layout) (width : Nat) : Thunk (Analysis.NameIndex Bool) :=
+  if caller.frames.all (·.origin == caller.origin) then .pure ⟨fun _ => true⟩
+  else resultNames width caller.entry fun | .slot f => some f.name | _ => none
+
+/-- Both exits share these lookups. Pass them to the reader as values
+    so that each forced index is built once. -/
+def exitPart (frames : FrameSyntax.Index) (caller : Layout) (width : Nat) :
+    Analysis.NameIndex (Except String (List String)) :=
+  let bound := resultNames width caller.frames fun f => some f.key
+  ⟨read bound (caller.openNames width)⟩
+where
+  read (bound visible : Thunk (Analysis.NameIndex Bool)) (w : String) : Except String (List String) := do
+    if Source.hasMarker w '%' then
+      let u ← FrameSyntax.resolve frames w
+      unless bound.get.get u.frame.key do throw s!"frame mismatch in result '{w}'"
+      return resultGroup (some caller.origin) u
+    let name := Text.before w ':'
+    unless visible.get.get name do
+      if let some f := caller.frames.find? fun f => f.hides caller.origin name && f.fields.any (·.name == name) then
+        throw s!"private field '{name}' of frame {f.name}"
+    return [w]
+
+def result (parts : Analysis.NameIndex (Except String (List String))) (e : Exit) : Except String Exit := do
+  return {e with fields := ← e.fields.flatMapM parts.get}
 
 def frameKeys (entry : List Field) (key : String → Option String) :=
   entry.filterMap fun | .group token => key token | _ => none
@@ -87,8 +103,9 @@ def groups (frames : FrameSyntax.Index) (origin : String) (p : Procedure) : Exce
   let parts ← p.frame.entry.mapM (entryField frames (some origin))
   let entry := parts.flatMap Prod.snd
   let layout : Layout := ⟨origin,parts.filterMap Prod.fst,entry⟩
-  let ok ← result frames layout p.frame.ok
-  let err ← result frames layout p.frame.err
+  let exits := exitPart frames layout (p.frame.ok.fields.length + p.frame.err.fields.length)
+  let ok ← result exits p.frame.ok
+  let err ← (if p.frame.ok = p.frame.err then pure ok else result exits p.frame.err)
   return ({p with frame := {p.frame with entry,ok,err}},some origin)
 
 end Vive.Frontend.Layouts

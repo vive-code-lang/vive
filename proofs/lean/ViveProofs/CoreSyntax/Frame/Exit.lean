@@ -7,7 +7,7 @@ import ViveProofs.Text.Scan
     to a hidden member, an individual exit needs a visible namesake. -/
 namespace ViveProofs.CoreSyntax.Schemas
 open Vive.FrameSyntax (Frame Use)
-open Vive.Frontend.Layouts (Layout exitPart resultGroup)
+open Vive.Frontend.Layouts (Layout exitPart resultGroup resultNames)
 open Layouts (Segments)
 open Header (bind_iff)
 
@@ -23,57 +23,56 @@ def ResultPart (frames : List Frame) (caller : Layout) (render : Use → List St
   (∃ u, Chosen frames w u ∧ Contains caller u.frame ∧ ts = render u) ∨
   (¬marked '%' w ∧ (Private caller (fieldName w) → VisibleSlot caller (fieldName w)) ∧ ts = [w])
 
-private theorem visible (caller : Layout) (n : String) :
-    caller.entry.any (fun | .slot x => x.name == n | _ => false) ↔ VisibleSlot caller n := by
-  rw [List.any_eq_true]
+private theorem resultNames_iff (xs : List α) (name? : α → Option String) :
+    (resultNames width xs name?).get.get n ↔ ∃ x ∈ xs, name? x = some n := by
+  have query (x : Option String) : x.any (· == n) ↔ x = some n := by cases x <;> simp
+  unfold resultNames
+  split <;> simp [Thunk.pure,Thunk.get,↓List.anyM_pure,Id.run,List.any_eq_true,query,Vive.Analysis.withMembers]
+
+private theorem visible (hidden : Private caller n) :
+    (caller.openNames width).get.get n ↔ VisibleSlot caller n := by
+  obtain ⟨f,mem,diff,_⟩ := hidden
+  have external : ¬caller.frames.all (·.origin == caller.origin) := by
+    simp only [List.all_eq_true,beq_iff_eq]
+    exact fun same => diff (same _ mem)
+  simp only [Layout.openNames,if_neg external,resultNames_iff]
   constructor
   · rintro ⟨_ | _ | _,mem,eq⟩ <;> simp at eq
     exact ⟨_,mem,eq⟩
   · rintro ⟨x,mem,rfl⟩
-    exact ⟨.slot x,mem,by simp⟩
+    exact ⟨.slot x,mem,rfl⟩
 
 private theorem ordinary (off : ¬marked '%' w) :
-    exitPart fs caller w = .ok ts ↔ (Private caller (fieldName w) → VisibleSlot caller (fieldName w)) ∧ ts = [w] := by
+    (exitPart fs caller width).get w = .ok ts ↔ (Private caller (fieldName w) → VisibleSlot caller (fieldName w)) ∧ ts = [w] := by
   have plain : ¬Vive.Source.hasMarker w '%' := fun h => off (marked_iff.mp h)
   have name_ : Vive.Text.before w ':' = fieldName w := by rw [Text.before_eq,Text.takeWhile];rfl
   let n := fieldName w
   let test := fun f : Frame => f.hides caller.origin n && f.fields.any (·.name == n)
-  have hidden : Private caller n ↔ ∃ f ∈ caller.frames, test f := by
+  have hidden : Private caller n ↔ (caller.frames.find? test).isSome := by
     simp [Private,test,Frame.hides,List.any_eq_true,and_assoc]
-  simp only [exitPart,if_neg plain,name_,←show n = fieldName w from rfl]
+  simp only [exitPart,exitPart.read,if_neg plain,name_,←show n = fieldName w from rfl]
   cases found : caller.frames.find? test with
   | none =>
-    have no : ¬Private caller n := by
-      rintro h
-      obtain ⟨f,mem,hit⟩ := hidden.mp h
-      exact List.find?_eq_none.mp found f mem hit
-    simp [no,pure,Except.pure,bind,Except.bind,eq_comm]
-  | some f =>
-    have yes := hidden.mpr ⟨f,List.mem_of_find?_eq_some found,List.find?_some found⟩
-    simp only [yes,true_implies,←visible]
-    split
-    · rename_i hit
-      exact ⟨fun e => ⟨hit,(Except.ok.inj e).symm⟩,fun h => congrArg Except.ok h.2.symm⟩
-    · rename_i miss
-      constructor
-      · intro bad; cases bad
-      · exact fun h => False.elim (miss h.1)
+    have no : ¬Private caller n := by simp [hidden,found]
+    split <;> simp [no,pure,Except.pure,bind,Except.bind] <;> exact eq_comm
+  | some _ =>
+    have yes : Private caller n := by simp [hidden,found]
+    simp only [yes,true_implies,←visible (width := width) yes]
+    split <;> simp_all [bind,Except.bind,pure,Except.pure] <;> exact eq_comm
 
 theorem exit_part (schemas : Collection ms fs) :
-    exitPart fs caller w = .ok ts ↔ ResultPart fs caller (resultGroup (some caller.origin)) w ts := by
+    (exitPart fs caller width).get w = .ok ts ↔ ResultPart fs caller (resultGroup (some caller.origin)) w ts := by
   by_cases h : marked '%' w
   · have hit : w.startsWith "%" := marked_iff.mpr h
     simp only [ResultPart,h,not_true_eq_false,false_and,or_false,
-      exitPart,Text.isPrefixOf_eq,hit,if_true,bind_iff,resolve_iff schemas hit]
+      exitPart,exitPart.read,Text.isPrefixOf_eq,hit,if_true,bind_iff,resolve_iff schemas hit]
     refine exists_congr fun u => and_congr_right fun _ => ?_
-    have all : caller.frames.any (·.key == u.frame.key) ↔ Contains caller u.frame := by
-      simp [Contains,List.any_eq_true]
-    split <;> simp_all [bind,Except.bind,pure,Except.pure] <;> exact eq_comm
+    split <;> simp_all [resultNames_iff,Contains,bind,Except.bind,pure,Except.pure] <;> exact eq_comm
   · have no (u) : ¬Chosen fs w u := fun sel => h sel.marker
     simp [ordinary h,ResultPart,no,h]
 
 theorem exit_iff (schemas : Collection ms fs) :
-    List.flatMapM (exitPart fs caller) ws = .ok ts ↔ Segments (ResultPart fs caller (resultGroup (some caller.origin))) ws ts :=
+    List.flatMapM (exitPart fs caller width).get ws = .ok ts ↔ Segments (ResultPart fs caller (resultGroup (some caller.origin))) ws ts :=
   Segments.flatMapM_iff (fun _ _ => exit_part schemas)
 
 theorem exit_contains (schemas : Collection ms fs) (words : Segments (ResultPart fs caller render) ws ts)
@@ -86,7 +85,7 @@ theorem exit_contains (schemas : Collection ms fs) (words : Segments (ResultPart
     simpa [eq] using has
   · exact False.elim (off sel.marker)
 
-theorem exit_public (schemas : Collection ms fs) (words : List.flatMapM (exitPart fs caller) ws = .ok ts)
+theorem exit_public (schemas : Collection ms fs) (words : List.flatMapM (exitPart fs caller width).get ws = .ok ts)
     (member : w ∈ ws) (off : ¬marked '%' w) (secret : Private caller (fieldName w)) :
     VisibleSlot caller (fieldName w) := by
   obtain ⟨_,parts,_⟩ := (exit_iff schemas).mp words

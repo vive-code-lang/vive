@@ -34,10 +34,8 @@ private theorem expanded (known : handlerReads.input c xs i = true)
 private theorem grouped_input (known : handlerReads.input c p.frame.entry i = true)
     (run : groups frames origin p = .ok (q,key)) :
     handlerReads.input c q.frame.entry i = true ∧ q.frame.logical = p.frame.logical := by
-  unfold groups at run
-  split at run
-  · obtain ⟨_,_,run⟩ := Core.Result.bind_ok run
-    obtain ⟨_,read,run⟩ := Core.Result.bind_ok run
+  by_cases group : grouped p.frame <;> simp only [groups,group,↓reduceIte,pure_bind] at run
+  · obtain ⟨_,read,run⟩ := Core.Result.bind_ok run
     repeat' obtain ⟨_,_,run⟩ := Core.Result.bind_ok run
     cases run
     exact ⟨expanded known read,rfl⟩

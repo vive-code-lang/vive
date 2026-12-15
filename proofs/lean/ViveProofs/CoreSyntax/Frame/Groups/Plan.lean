@@ -41,9 +41,16 @@ def Plan (fs : List Frame) (path : String) (p q : Procedure) (ns : Option String
 def Expansion (fs : List Frame) (path : String) (p q : Procedure) (ns : Option String) :=
   (¬Uses p.frame ∧ q = p ∧ ns = none) ∨ (Uses p.frame ∧ Plan fs path p q ns)
 
+private theorem reuse (f : Exit → Except String Exit) (k : Exit → Exit → Except String α) :
+    (f a >>= fun x => (if a = b then pure x else f b) >>= k x) =
+    (f a >>= fun x => f b >>= k x) := by
+  split
+  · subst b; cases f a <;> rfl
+  · rfl
+
 private theorem planned (schemas : Collection ms fs) (use_ : grouped p.frame) :
     groups fs path p = .ok (q,ns) ↔ Plan fs path p q ns := by
-  simp only [groups,use_,if_true,pure_bind]
+  simp only [groups,use_,if_true,pure_bind,reuse]
   simp only [bind_iff,input_iff schemas,result_iff schemas,
     pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
   constructor

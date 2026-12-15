@@ -8,7 +8,7 @@ namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Frame Use)
 open Vive.SourceSlots (Field)
 open Vive.Frontend.Layouts (Layout)
-open Vive.Frontend.Layouts (resultGroup result)
+open Vive.Frontend.Layouts (resultGroup result exitPart)
 open Vive.Source (Exit)
 open Header (bind_iff)
 open Layouts (Segments)
@@ -34,7 +34,8 @@ theorem named_result (p : Proper f) (live : (s,ls) ∈ f.states) :
 def Output (fs : List Frame) (caller : Layout) (ns : Option String) (old revised : Exit) :=
   ∃ words, Segments (ResultPart fs caller (projection ns)) old.fields words ∧ revised = {old with fields := words}
 
-theorem result_iff (schemas : Collection ms fs) : result fs caller old = .ok x ↔ Output fs caller (some caller.origin) old x := by
+theorem result_iff (schemas : Collection ms fs) :
+    result (exitPart fs caller width) old = .ok x ↔ Output fs caller (some caller.origin) old x := by
   have render : resultGroup (some caller.origin) = projection (some caller.origin) := funext (project _)
   simp only [result,bind_iff,exit_iff schemas,render,pure,Except.pure,Except.ok.injEq,Output]
   simp only [eq_comm]

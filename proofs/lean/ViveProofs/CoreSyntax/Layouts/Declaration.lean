@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.Layouts.Order
     the authored procedure. Each body row keeps its position. -/
 namespace ViveProofs.CoreSyntax.Layouts
 open Vive.Source (Declaration Procedure Module)
-open Vive.Frontend.Layouts (groups expandDeclaration annotate expandModule annotated infer)
+open Vive.Frontend.Layouts (grouped groups expandDeclaration annotate expandModule annotated infer)
 open Vive.Core (Result)
 
 def meta (d : Declaration) : Declaration := {d with body := #[], procedure := none}
@@ -44,8 +44,7 @@ theorem SameDecl.proc (h : SameDecl a b) (parsed : b.procedure = some p) :
   exact ⟨_,rfl,eq⟩
 
 theorem groups_mark (input : groups frames path p = .ok (q,names)) : mark q = mark p := by
-  unfold groups at input
-  split at input
+  by_cases group : grouped p.frame <;> simp only [groups,group,↓reduceIte,pure_bind] at input
   · repeat' obtain ⟨_,_,input⟩ := Result.bind_ok input
     cases input
     rfl
