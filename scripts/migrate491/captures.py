@@ -2599,7 +2599,7 @@ def _value_operations(files, scopes, pending, declared, siblings):
                 scope.member(role, fallbacks.get((src, name), name), {site: targets.pop()})
 
 
-def worker_parameters(src, row, labels):
+def _worker_parameters(src, row, labels):
     from .collections import _arguments
 
     names = [name for _, name in parameter_tokens(labels, row)]
@@ -2611,16 +2611,31 @@ def worker_parameters(src, row, labels):
 
 
 def unobserved_rows(src):
-    """Yield the lexical inputs of templates without a checked invocation."""
+    """Yield lexical inputs in unused templates and skipped workers."""
     from .template_inputs import _header
 
     unseen = {line for line in src.trace("template_headers") if not src.template_calls.get((src.path, line))}
-    if not unseen:
+    skipped = {line: col for line, (_, col) in src.trace("inactive_fn")}
+    if skipped:
+        for pos, _ in src.trace("signatures"):
+            skipped.pop(src.position(pos)[0], None)
+    if not unseen and not skipped:
         return
     loops = {src.tokens[form["head"]].line: form for form in src.selectors}
     scope = []
     for line, row in src.rows.items():
         indent = row[0].column
+        if line in skipped:
+            # Header dimensions use the catalog even if a parameter shadows it.
+            header, defaults = line, {}
+            col = skipped[line]
+            head = [t for t in row if t.column < col] if col else row
+            bindings = dict.fromkeys(_worker_parameters(src, head, [t.text for t in head]))
+            yield line, head, {}
+            if body := row[len(head) + 1:]:
+                yield line, body, bindings
+            scope = [(indent, bindings, False)]
+            continue
         if line in unseen:
             header = line
             _, head, first, fields, _ = _header(src, row)
@@ -2652,7 +2667,7 @@ def unobserved_rows(src):
         nested = []
         stem = labels[int(labels[0] in ("pub", "policy", "private")):]
         if stem and stem[0] in ("fn", "proc"):
-            nested = worker_parameters(src, row, labels)
+            nested = _worker_parameters(src, row, labels)
             bindings = bindings | dict.fromkeys(nested)
         if defaults:
             for token, spelling in _name_tokens(src, row):

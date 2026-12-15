@@ -24,7 +24,10 @@ static for enabled verb schema done in [1 table columns end]
             columns count aux:u8<Missing.mask>
           proc 11
           {close}
-          private {reader}(i:word = 0):word = word((limits.count)[i])
+          private fn checked(i:word):word
+            guard limits.aux[i] == 11
+            return i
+          private {reader}(i:word = 0):word = word((limits.count)[checked(i)?])
 
 private table samples u8 offsets starts u8
   "abc"

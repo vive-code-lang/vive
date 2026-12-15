@@ -585,10 +585,13 @@ The `bytes.len` instruction measures a byte view. In the guard,
 `bytes::*.len` counts the codes in `bytes`. In `Probe`, the first
 `Book.len` sets a type dimension and the second measures a local array.
 Include clients in the migration if their arguments change these selections.
-In a skipped one-line worker, parameters shadow catalog names in the
-body. Header dimensions still use the catalog. In the
+
+In a skipped worker, parameters and locals shadow catalog names in
+the body. Header dimensions still use the catalog. In the
 [literal table example](../tests/migration/numeric_tables.vive491),
-the inactive `(limits.count)[i]` becomes `limits::count[i]`.
+only the skipped branch declares `aux`. Its guard becomes
+`guard limits::aux[i] == 11` and the lookup becomes
+`limits::count[checked(i)?]`.
 
 For an indexed column, migration selects the table or code family that declared it.
 A draft [byte column and numeric table](../tests/migration/column_names.vive491)

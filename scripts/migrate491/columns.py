@@ -1058,29 +1058,27 @@ def selector_sites(sources, arguments, renames):
 
 
 def rewrite(src, sites, selected):
-    from .captures import worker_parameters
-
     extra, reads = selected.counts, selected.reads
     _schemas(src, sites)
 
     # A fixed dimension reads the owner. An opcode reads the full name, e.g. bytes.len.
     extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))
     extra.update(b.start for a, b in pairwise(src.tokens) if a.text == "tabulate")
-    skipped = {line: col for line, (_, col) in src.trace("inactive_fn") if col}
-    if skipped:
-        for pos, _ in src.trace("signatures"):
-            skipped.pop(src.position(pos)[0], None)
-    # Header dimensions use the catalog even if a parameter shadows it.
-    for line, col in skipped.items():
-        row = src.rows[line]
-        head = [t for t in row if t.column < col]
-        names = worker_parameters(src, head, [t.text for t in head])
-        unobserved(src, head, {})
-        unobserved(src, row[len(head) + 1:], dict.fromkeys(names))
-
     used = {r.owner for group in selected.indexed.values() for r in group}
     src.bindings["used"] = sorted(used.union(src.bindings["used"]))
     _selectors(src, reads, selected.indexed, selected.places, extra)
+    # A skipped table can declare columns absent from every checked schema.
+    skipped = {line for line, (kind, _) in src.trace("inactive_data") if kind == "table"}
+    if skipped:
+        from .collections import _arguments
+
+        for head, k, rows in src.declarations(("table",)):
+            if head[0].line not in skipped or len(head) != k + 2 or not rows or rows[0][0].text != "columns":
+                continue
+            owner = head[-1].text
+            for cell in _arguments(rows[0], 1):
+                label = src.text[cell[0].start:cell[-1].end].partition(":")[0].strip()
+                src.column_owners.setdefault((owner + "_" + label, False), owner)
 
 
 _OPEN_INDEX = re.compile(r"(?:\s*\))*\s*\[")
