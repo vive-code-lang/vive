@@ -235,6 +235,14 @@ structure Decision (p : CheckedProc) where
   proved : Std.HashSet Nat := {}
   offer : Option (Plan p) := none
 
+/-- The next load or store can fold in its element stride. -/
+private def elementOffset (p : CheckedProc) (i : Motion.Item) : Bool :=
+  match i.init, p.code[i.pc]! with
+  | .linear _ scale offset, .step _ next _ =>
+    offset == 0 && (Optimizer.Access.atInstr p.code[next]!).any fun a =>
+      a.index == .reg i.dst && a.width.toUInt64 == scale
+  | _, _ => false
+
 def select (program : Checked) (p : CheckedProc) (r : Region)
     (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) (proved : Nat → Bool)
     (ranges : Thunk SSA.WordFacts.Context) (descriptors : Thunk CallFrame.Plan) (trips : Option Nat) : Decision p := Id.run do
@@ -246,7 +254,9 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
     if !literal || !trips.any (· < 16) then return {offer := some (.objects r transfer accepted)}
   | none => pure ()
   unless scalarRegion p r do return {}
-  let motion := fun (m : Motion.Plan) => if m.items.isEmpty then none else some (Plan.motion (p := p) r m)
+  let motion := fun (m : Motion.Plan) =>
+    if m.items.isEmpty || ((Motion.entryBody? p r).isNone && m.items.all (elementOffset p)) then none
+    else some (Plan.motion (p := p) r m)
   if let some c := counted? p r f defs proved ranges then
     if c.bulk.isNone && c.guards.isEmpty && c.spans.isEmpty && c.fields.probes.isEmpty &&
         !c.arithmetic.bounded && c.trip.step.natAbs == 1 then

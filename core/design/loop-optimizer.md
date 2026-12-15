@@ -2481,8 +2481,12 @@ call. A [Rust caller](../tests/integration/loop_plans/motion.rs) checks
 the generated C and Rust workers against those observations.
 
 A comparison at the loop header can guard the initialization of cached
-words. If there is no such comparison and every cached word is a linear
-recurrence, C initializes them on entry from the occupied header words.
+words. Without that guard, if every candidate for motion just scales an
+index by the width of the next load or store, the planner leaves those
+offsets in the loop. The native compiler can fold them into addresses
+without keeping extra induction variables. For other unguarded motion
+plans consisting of linear recurrences, C initializes the cached words
+on entry from the occupied header words.
 The original destinations change only when execution reaches their writes.
 This keeps one loop body even when the first read or call can refuse.
 For other unguarded plans, C runs the original first iteration and
