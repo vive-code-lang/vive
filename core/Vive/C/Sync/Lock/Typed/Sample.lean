@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Sync.Lock.Flow
-import Vive.Core.Reference.Interleaving.Segments.Script
+import Vive.Core.Reference.Interleaving.Segments.Effects
 import Vive.Core.Reference.Library.Adapter.Structure
 import Vive.Core.Reference.Library.SharedCell.Reader
 
@@ -8,7 +8,7 @@ import Vive.Core.Reference.Library.SharedCell.Reader
 namespace Vive.C.Sync.Lock.Typed
 
 open Core.Reference
-open Core.Reference.Library.Adapter (Symbol Number Payload Fields Template)
+open Core.Reference.Library.Adapter (Symbol Number Payload Template)
 open Callback.Workers (Term)
 open Core.Reference.Interleaving
 abbrev Obj := Payload Term (Option Term)
@@ -45,36 +45,8 @@ def item (v : Option Term) : Field := .object (.atom v)
 @[simp] theorem word (t : Term) : (env x).value (field t) = some (.word (x.eval t)) := by cases t <;> rfl
 @[simp] theorem buffer (v : Option Term) : (env x).value (item v) = some (content (v.map x.eval)) := rfl
 
-mutual
-  private theorem sameVal (v : Obj) : v.value (base (x.withMem m)) = v.value (base x) := by
-    cases v with
-    | word w => cases w <;> rfl
-    | atom _ => rfl
-    | ref p => simp [Payload.value,sameVal p]
-    | record f => simp [Payload.value,sameFields f]
-
-  private theorem sameFields (f : Fields Term (Option Term)) : f.values (base (x.withMem m)) = f.values (base x) := by
-    cases f with
-    | nil => rfl
-    | cons v rest => simp [Fields.values,sameVal v,sameFields rest]
-end
-
-private theorem sameField (v : Field) : (env (x.withMem m)).value v = (env x).value v := by
-  cases v with
-  | vacant | saved => rfl
-  | word w => cases w <;> rfl
-  | object obj => exact congrArg some (sameVal x obj)
-
 @[simp] theorem cells (s : Frame) : (env (x.withMem m)).slots s = (env x).slots s := by
-  unfold Core.Reference.Library.Adapter.Env.slots; rw [show (env (x.withMem m)).value = (env x).value from funext (sameField x)]
-
-private theorem saved (s : Segments.Saved p Term Obj) : s.frame (env (x.withMem m)) = s.frame (env x) := by
-  simp [Segments.Saved.frame,Segments.Point.frame]
-
-theorem retained {cur : Cursor p} (at_ : cur.at (env x) a) (mem : Memory) : cur.at (env (x.withMem mem)) a := by
-  obtain ⟨banks,s,staged,rfl⟩ := at_
-  refine ⟨banks,s,staged,?_⟩
-  simp [Segments.Cursor.actual,Segments.Point.frame,saved]
+  exact congrFun (Segments.slots_eq (e := base (x.withMem m)) (f := base x) rfl rfl rfl) s
 
 @[noinline] def reader (c : Config) (tag : Bool) (p : Core.Checked) : Core.Reference.Library.Adapter.Reader (env (c := c) (b := tag)) p where
   primitive := Core.Reference.Library.Adapter.structured? base

@@ -7,12 +7,7 @@ namespace Vive.C.Sync.Carried.Typed
 
 open Core.Reference Interleaving
 open Core.Reference.Library
-open SharedCell (Content world Cells atom share held key)
-open Scheduler (World Activation)
-open Segments (Clock span)
-open Runtime (Installed driver)
-open Adapter (Env Payload Fields)
-variable {p : Core.Checked} {x : Sample} {r : Role} {s : Scenario} {d : Decision}
+open SharedCell (world Cells atom)
 
 abbrev Local := Carried.Local
 
@@ -35,17 +30,6 @@ structure EffectAt (op : Core.Op) (s : Cells) (action : Local) where
   exact_ : ∀ x : Sample, action.allowed x →
     runOp x.policy ((world x).slots s) x.mem op = .ok ⟨ok,(world x).slots out,action.memory x⟩
 
-private theorem init_ (yes : (Core.Reference.request x.policy x.mem 1).1 = ok) (slots : Cells) :
-    runOp x.policy ((world x).slots slots) x.mem (.init i (.lit 1)) =
-      .ok ⟨ok,(world x).slots (if ok then slots.set! i (atom .empty) else slots),(Core.Reference.request x.policy x.mem 1).2⟩ := by
-  simp only [runOp,readArg,bind,Except.bind,pure,Except.pure]
-  change (let (allowed,mem) := Core.Reference.request x.policy x.mem 1
-    if !allowed then Except.ok (Core.Reference.Effect.mk false ((world x).slots slots) mem)
-    else Except.ok ⟨true,((world x).slots slots).set! i (some (.buffer 1 #[])),mem⟩) = _
-  cases h : Core.Reference.request x.policy x.mem 1
-  rw [h] at yes
-  cases ok <;> simp_all [Env.put,atom,SharedCell.empty,-Array.set!_eq_setIfInBounds] <;> rfl
-
 private def changeAt (op : Core.Op) (s : Cells) (act : Local) (simple : Segments.simple op)
     (i : Nat) (ledger : ∀ x : Sample, (world x).memory i = act.memory x) : Option (EffectAt op s act) := do
   let eff ← SharedCell.primitive op s 0
@@ -62,24 +46,12 @@ def effect? (op : Core.Op) (s : Cells) (event : Local) :
   match op,event with
   | .init i (.lit size),.init ok =>
     if one : size = 1 then
-      some ⟨ok,if ok then s.set! i (atom .empty) else s,rfl,fun _ h => one ▸ init_ h _⟩
+      some ⟨ok,if ok then s.set! i (atom .empty) else s,rfl,
+        fun x h => one ▸ Segments.init_cell (world x) (v := atom .empty) rfl h _⟩
     else none
   | .put i j,.put => changeAt (.put i j) s .put rfl 0 (fun _ => rfl)
   | .take i j,.take => changeAt (.take i j) s .take rfl 0 (fun _ => rfl)
   | .releaseEmpty i,.free => changeAt (.releaseEmpty i) s .free rfl 1 (fun _ => rfl)
   | _,_ => none
-
-theorem EffectAt.turn {w : World} {loc : Cursor p} {event : Local}
-    (act : EffectAt op loc.current.slots event) (site : loc.code = some (.step op yes no))
-    (mem : w.memory = x.mem) (ok : loc.at (world x) a) (allows : event.allowed x) :
-    ∃ next, Hosted.select drv p options x.policy permit a (w,h) = .ok (.active next,{w with memory := event.memory x},h) ∧
-      (loc.goto (if act.ok then yes else no) act.out).at (world (x.withMem (event.memory x))) next := by
-  have here := Segments.Cursor.instruction site ok
-  obtain ⟨banks,saved,kept,rfl⟩ := ok
-  have call := act.exact_ x allows
-  rw [←mem] at call
-  obtain ⟨bs,moved⟩ := Segments.local_ (p := p) (cfg := options) here act.simple call
-  exact ⟨_,Segments.selected (Segments.simple_ordinary here act.simple) moved,
-    retained (cur := loc.goto (if act.ok then yes else no) act.out) (x := x) ⟨bs,saved,kept,rfl⟩ _⟩
 
 end Vive.C.Sync.Carried.Typed

@@ -45,18 +45,10 @@ inductive Move (text : String) (base : Table) (actor : Nat) (policy : Core.RunPo
   | local_ {op : Local UInt64} (ok : op.permitted policy m) : Move text base actor policy ⟨m,h⟩ (.local_ op) ⟨op.after_ policy m,h⟩
   | posted (reply : Post text base actor h pkt k) : Move text base actor policy ⟨m,h⟩ (.raw pkt) ⟨m,k⟩
 
-inductive Steps (text : String) (base : Table) (actor : Nat) (policy : Core.RunPolicy) : Store → List (Message UInt64) → Store → Prop
-  | nil : Steps text base actor policy a [] a
-  | cons (one : Move text base actor policy a q u) (rest : Steps text base actor policy u xs v) :
-      Steps text base actor policy a (q::xs) v
+abbrev Steps (text : String) (base : Table) (actor : Nat) (policy : Core.RunPolicy) :=
+  Trace.Stream (Move text base actor policy)
 
 variable {base : Table}
-
-theorem Steps.append (a : Steps t base actor pol i xs j) (b : Steps t base actor pol j ys k) :
-    Steps t base actor pol i (xs++ys) k := by
-  induction a with
-  | nil => exact b
-  | cons op _ ih => exact .cons op (ih b)
 
 theorem Move.repeat_ (m : Move t base actor pol h op h) (n : Nat) :
     Steps t base actor pol h (List.replicate n op) h := by
@@ -66,7 +58,7 @@ theorem Move.repeat_ (m : Move t base actor pol h op h) (n : Nat) :
 
 theorem Steps.stream {host : State} (moves : Steps text base actor pol s xs t)
     (cur : host.store = s) (provided : Provides lib e base actor host.host xs) :
-    ∃ k, Stream lib e pol host xs k ∧ k.store = t := by
+    ∃ k : State, Stream lib e pol host xs k ∧ k.store = t := by
   induction moves generalizing host with
   | nil => exact ⟨_,.nil,cur⟩
   | cons one _ ih =>

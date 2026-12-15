@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Trace
 import Vive.C.Sync.Lock.Typed.Packet
 import Vive.C.Sync.Lock.Typed.Local
 import Vive.C.Sync.Runtime.Effects
@@ -61,25 +62,14 @@ theorem Issued.provides {q : Packet Term} (one : Issued lib e h (q.map x.eval) k
   rw [Packet.op_map,Packet.ok_map,←Packet.mapped,←Packet.mapped] at sent
   exact sent
 
-structure State where
-  mem : Memory
-  host : Host
+abbrev State := Trace.State
 
 def Serves (lib : Installed text) (e : Services) (policy : Core.RunPolicy) (s : State) (event : Message UInt64) (t : State) :=
   match event with
   | .local_ a => a.permitted policy s.mem ∧ t = {s with mem := a.after_ policy s.mem}
   | .raw q => t.mem = s.mem ∧ Issued lib e s.host q t.host
 
-inductive Stream (lib : Installed text) (e : Services) (policy : Core.RunPolicy) : State → List (Message UInt64) → State → Prop
-  | nil : Stream lib e policy a [] a
-  | cons (event : Serves lib e policy a op mid) (tail : Stream lib e policy mid ops last) :
-      Stream lib e policy a (op::ops) last
-
-theorem Stream.append (a : Stream lib e policy first xs mid) (b : Stream lib e policy mid ys last) :
-    Stream lib e policy first (xs++ys) last := by
-  induction a with
-  | nil => exact b
-  | cons one _ ih => exact .cons one (ih b)
+abbrev Stream (lib : Installed text) (e : Services) (policy : Core.RunPolicy) := Trace.Stream (Serves lib e policy)
 
 theorem Stream.words (s : Stream lib e policy first xs last) : last.host.words = first.host.words := by
   induction s with
