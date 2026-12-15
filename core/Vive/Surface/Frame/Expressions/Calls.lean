@@ -365,8 +365,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut windows : Extents := {}
   let mut reads : Callables.InputReads := {}
   let shared := captures?.getD {}
-  let mut rows ← shared.rows (← get).path args byteProjection?
+  let place := (← get).path
+  let mut rows ← shared.rows place args byteProjection?
   let mut views := shared.fields
+  let peers : Thunk (Array Expr) := ⟨fun _ => args.filter (· matches .unary {text := "edit", ..} _)⟩
   let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
   let s ← get
@@ -407,8 +409,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let mut selected := none
     let mut opened? := none
     if let some (.window parent site first count) := range then
-      if (row || typed?.isSome) && !(row && args.any (exchangesResident (← get).path arg)) then
-        let place := (← get).path
+      if (row || typed?.isSome) && !(row && peers.get.any (exchangesResident place arg)) then
         let edits := mayEdit arg
         let pin := i < lastCut || edits
         if scan then
@@ -447,7 +448,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
           indexed := false
     let shared := mode == "&" && f.type.any (← get).calls.reborrows
     let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
-      args.any (editsResident (← get).path arg shared)
+      peers.get.any (editsResident place arg shared)
     if (indexed && mode == "edit") || sibling then
       let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved typed?
       residents := next
