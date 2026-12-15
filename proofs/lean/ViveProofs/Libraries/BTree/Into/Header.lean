@@ -17,9 +17,11 @@ open Resident.Stable (Indices)
 open FrameOccupancy.Composition
 
 inductive Method where | init | length | open_ | count | front | back | free | reuse | drop | clear | clearReuse
+  | direct (set : Bool) | releaseMap
   deriving DecidableEq
 
-def methods : List Method := [.init,.length,.open_,.count,.front,.back,.free,.reuse,.drop,.clear,.clearReuse]
+def methods : List Method := [.init,.length,.open_,.count,.front,.back,.free,.reuse,.drop,.clear,.clearReuse,
+  .direct false,.direct true,.releaseMap]
 
 theorem Method.listed (m : Method) : m ∈ methods := by cases m <;> simp [methods]
 
@@ -37,6 +39,8 @@ def name : Method → String
   | .drop => "btree_into_drop"
   | .clear => "btree_clear"
   | .clearReuse => "btree_clear_reuse"
+  | .direct set => if set then "btree_set_drop" else "btree_drop"
+  | .releaseMap => "btree_release_empty"
 
 def Impl (p : Checked) (q : CheckedProc) : Method → Type
   | .init => Vacancy.Init.Layout p q
@@ -50,6 +54,8 @@ def Impl (p : Checked) (q : CheckedProc) : Method → Type
   | .drop => Drop.Layout p q
   | .clear => Clear.Layout p q
   | .clearReuse => ClearReuse.Layout p q
+  | .direct _ => PLift (Body q Drop.direct 0)
+  | .releaseMap => PLift (Body q Empty.mapCode 8)
 
 def read (p : Checked) (q : CheckedProc) : (op : Method) → Option (Impl p q op)
   | .init => Vacancy.Init.inspect p q
@@ -63,6 +69,8 @@ def read (p : Checked) (q : CheckedProc) : (op : Method) → Option (Impl p q op
   | .drop => Drop.inspect p q
   | .clear => Clear.inspect p q
   | .clearReuse => ClearReuse.inspect p q
+  | .direct _ => body? q Drop.direct 0
+  | .releaseMap => body? q Empty.mapCode 8
 
 end Method
 
@@ -84,7 +92,12 @@ def signature (rs : List Record) : Method → List Ty → Option Ty
   | .count,[.ref iter,.word] => element rs iter false
   | .front,[iter,pair] | .back,[iter,pair] => if element rs iter false == some pair then some pair else none
   | .drop,[iter] | .free,[iter] => element rs iter false
-  | .clear,[map] | .clearReuse,[map] => element rs map true
+  | .clear,[map] | .clearReuse,[map] | .direct false,[map] | .releaseMap,[map] => element rs map true
+  | .direct true,[set] => do
+    let .product [map] := layout rs set | none
+    let pair ← element rs map true
+    let .product [_,.word] := layout rs pair | none
+    return pair
   | _,_ => none
 
 structure Header (rs : List Record) (p : Checked) (q : CheckedProc) (op : Method) where

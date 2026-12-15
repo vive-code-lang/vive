@@ -23,7 +23,11 @@ theorem advance (w : Into.Reader.Layout p q b) (x : Position) : (step x b).run p
   obtain ⟨n,t,ran,spec⟩ := Into.Reader.worker (pol:=x.policy) (m:=x.mem) w x.fit x.active
   exact ⟨n,_,_,_,ran,t,rfl,rfl,rfl,spec⟩
 
+structure ArenaInput extends Budget where
+  v : Arena
+
 abbrev Source : Into.Method → Type
+  | .direct _ | .releaseMap => ArenaInput
   | .init => Capacity
   | .length => Tree
   | .open_ => Tree
@@ -37,6 +41,8 @@ abbrev Source : Into.Method → Type
   | .clearReuse => Sized
 
 def model : (op : Into.Method) → Source op → Requirement
+  | .direct set, x => x.toBudget.exact_ #[some (Drop.item x.v set)] true #[none] (Drop.physical x.v x.mem)
+  | .releaseMap, x => x.toBudget.exact_ #[some x.v.object] (decide (x.v.n=0)) #[Empty.kept x.v] (Empty.after_ x.v x.mem)
   | .init, x => init x false
   | .length, x => count x.toBudget x.v.object x.v.n
   | .open_, x => originate x false false
@@ -54,6 +60,8 @@ theorem applies (op : Into.Method) (w : op.Impl p q) (x : Source op) : (model op
   | init =>
     obtain ⟨n,_,_,ran,h⟩ := Vacancy.Init.worker (pol:=x.policy) (m:=x.mem) w (UInt64.toNat_lt x.size)
     exact ⟨n,_,_,_,ran,rfl,h⟩
+  | direct set => exact x.toBudget.proved (Drop.map w.down x.v set)
+  | releaseMap => exact x.toBudget.proved (Empty.map w.down x.v)
   | length => exact x.toBudget.proved (Length.count w.down x.v)
   | open_ => exact x.toBudget.proved (Into.Open.worker w.down x.v x.fit.path)
   | count => exact x.toBudget.proved (Into.length w.down x.v x.s x.x)
@@ -68,6 +76,10 @@ theorem applies (op : Into.Method) (w : op.Impl p q) (x : Source op) : (model op
     exact ⟨n,_,_,_,ran,out,rfl,rfl,rfl,ok⟩
 
 def description : Into.Method → Description
+  | .direct _ => ⟨"BTree.Into.Drop.map","An ordered map or set of disposable items",
+      "Disposes every resident in reverse storage order",total,"Releases the links, sparse storage and nodes"⟩
+  | .releaseMap => ⟨"BTree.Into.Empty.map","An ordered map","Retires the empty map",
+      "A nonempty map is returned intact","Releases the exact capacity and owner identities on success"⟩
   | .init => ⟨"BTree.Vacancy.Init.worker","Word-sized requested reserve",acq,refuse,returned⟩
   | .length => ⟨"BTree.Length.count",fit,lengthInfo,total,keep⟩
   | .open_ => ⟨"BTree.Into.Open.worker",fit,opened,total,tracks⟩

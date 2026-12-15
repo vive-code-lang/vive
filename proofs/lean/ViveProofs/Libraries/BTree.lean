@@ -131,6 +131,11 @@ iterator it counts exactly the unread values. Closing the iterator
 releases both paths and returns the current map.
 
 `Into.certify` checks the selected ownership and capacity operations.
+`Into.Drop.map` accounts for the complete disposal of a map or set.
+The reference machine releases the links, then sparse slots in
+reverse index order, then the nodes. `Into.Empty.map` returns a
+nonempty map untouched. On an empty map it releases both allocations
+and the vacant slot capacity.
 `Vacancy.Init.worker` gives the reserve size, checked node capacity,
 three allocation decisions, precise rollback and the valid empty
 tree on success. `Into.Open.worker` turns the original map into a

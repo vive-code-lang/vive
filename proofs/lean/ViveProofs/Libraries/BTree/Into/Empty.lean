@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Into.History
+import ViveProofs.Libraries.BTree.Entry.Replace.Slot
 
 namespace ViveProofs.Libraries.BTree
 
@@ -15,14 +16,17 @@ namespace Empty
 
 open Resident.Stable.Scratch (retire)
 
-def code : List Instr :=
-  [.step (.unpack 0 [1, 2, 3, 4, 5, 6, 7]) 1 1,
+private def restore (fields : List Nat) : List Instr :=
+  [.step (.unpack 0 fields) 1 1,
    .step (.releaseEmpty 2) 2 5,
    .step (.drop 3) 3 3,
    .step (.drop 1) 4 4,
    .ret true,
-   .step (.pack 0 [1, 2, 3, 4, 5, 6, 7]) 6 6,
+   .step (.pack 0 fields) 6 6,
    .ret false]
+
+def code := restore [1,2,3,4,5,6,7]
+def mapCode := restore [1,2,3,4,5,6,7,8]
 
 def elements (v : Arena) (m : Memory) := {m with held := m.held-v.cells.size}
 def dispose (v : Arena) (m : Memory) := retire v.nodes (retire v.links (elements v m))
@@ -62,6 +66,26 @@ theorem worker (body : Body q code 7) (ok : Consuming v s x) :
     refine Records.pack (body.site 5) (Step.fields v s x) rfl ?_
     refine At.finish (body.site 6) #[some (value v s x)] rfl ?_
     simp [Post.exact,finish,result,live_]
+
+def kept (v : Arena) := if v.n=0 then none else some v.object
+def after_ (v : Arena) (m : Memory) := if v.n=0 then dispose v m else m
+
+/-- Refusal returns the whole map. Success retires both arenas and every vacant slot. -/
+theorem map (body : Body q mapCode 8) (v : Arena) :
+    ∃ cost, Returns p pol cost (Machine.frame q #[some v.object]) m (decide (v.n=0)) #[kept v] (after_ v m) := by
+  apply Produces.returns
+  refine Produces.start body (n:=9) (s:=Bank.empty.set 0 (some v.object)) ?_ rfl
+  refine Records.unpack (body.site 0) (Entry.Replace.original v) rfl ?_
+  refine remove (k:=v.n) (data:=v.cells) (body.site 1) rfl ?_ ?_
+  · intro no
+    refine Resident.Stable.Scratch.drop (body.site 2) v.links rfl ?_
+    refine Resident.Stable.Scratch.drop (body.site 3) v.nodes rfl ?_
+    refine At.finish (body.site 4) #[none] rfl ?_
+    simp [Post.exact,kept,after_,no,dispose,elements]
+  · intro yes
+    refine Records.pack (body.site 5) (Entry.Replace.original v) rfl ?_
+    refine At.finish (body.site 6) #[some v.object] rfl ?_
+    simp [Post.exact,kept,after_,Nat.ne_of_gt yes]
 
 end Empty
 

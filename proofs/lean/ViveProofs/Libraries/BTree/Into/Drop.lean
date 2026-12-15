@@ -52,6 +52,23 @@ theorem worker (g : Layout p q) (fit : Fits v z) (ok : Consuming v s x) :
   refine At.call g.free (g.body.site 1) (·.set 0 none) last rfl (restore_set rfl) ?_
   exact At.finish (g.body.site 2) #[none] rfl ⟨rfl,rfl,rfl⟩
 
+def direct : List Instr := [.step (.drop 0) 1 1,.ret true]
+
+def item (v : Arena) (set : Bool) := if set then Value.record [v.object] else v.object
+
+/-- Record disposal releases the links, then residents in reverse slot
+    order, then the node table. It does not traverse keys in order. -/
+def physical (v : Arena) (m : Memory) :=
+  release v.table (release v.entries (release (.owner v.links.id_ v.links.table) m))
+
+theorem map (body : Body q direct 0) (v : Arena) (set : Bool) :
+    ∃ cost, Returns p pol cost (Machine.frame q #[some (item v set)]) m true #[none] (physical v m) := by
+  apply Produces.returns
+  refine Produces.start body (n:=1) (s:=Bank.empty.set 0 (some (item v set))) ?_ rfl
+  refine Into.dispose (body.site 0) (item v set) rfl ?_
+  refine At.finish (body.site 1) #[none] rfl ⟨rfl,rfl,?_⟩
+  cases set <;> simp [item,physical,Arena.object,release]
+
 end Drop
 
 end Into

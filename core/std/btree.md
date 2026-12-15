@@ -132,7 +132,7 @@ These iterators are resources that the caller must close. `*_into_drop` disposes
 
 `btree_clear` and `btree_set_clear` dispose of entries in ascending order and release the backing storage. For each map pair the key is disposed of before its value. The empty tree supports lookup, cursors, ranges and insertion. A refused first insertion returns the empty tree and its inputs. Use `btree_clear_reuse` or `btree_set_clear_reuse` to keep the backing for refill. Both clear policies require implicit disposers.
 
-For entries with explicit settlement duties, consume the iterator and settle or transfer each entry. `btree_into_reuse_empty` or `btree_set_into_reuse_empty` recovers an empty collection with the original backing. A premature request returns the same iterator at the same position. To finish with the tree, `btree_drop` and `btree_set_drop` release disposable contents, and `btree_release_empty` releases an empty map after a drain. [Clear and refill checks](../bench/btree-into/README.md#clearing-and-refilling)
+For entries with explicit settlement duties, consume the iterator and settle or transfer each entry. `btree_into_reuse_empty` or `btree_set_into_reuse_empty` recovers an empty collection with the original backing. A premature request returns the same iterator at the same position. To finish with the tree, `btree_drop` and `btree_set_drop` release disposable contents. The reference machine visits slots in reverse storage order. Use `*_clear` for ascending key order. `btree_release_empty` releases an empty map after a drain and returns a nonempty map intact. [Clear and refill checks](../bench/btree-into/README.md#clearing-and-refilling)
 
 ## Storage and costs
 
