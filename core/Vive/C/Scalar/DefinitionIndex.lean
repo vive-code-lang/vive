@@ -33,23 +33,15 @@ theorem selected (hit : t.find name sym = some row) :
 
 def get (name : α → String) (sym : String) := (t.find name sym).map Prod.snd
 
-private theorem scan (name : α → String) (sym : String) (texts : List String) :
-    ((readEach read texts).find? fun p => name p.2 == sym).map Prod.snd =
-      texts.findSome? (fun text => (read text).filter (fun w => name w == sym)) := by
-  unfold readEach
-  induction texts with
-  | nil => rfl
-  | cons text rest ih =>
-    cases h : read text with
-    | none => simpa [h] using ih
-    | some w =>
-      by_cases same : name w = sym
-      · simp [h,Option.filter,same]
-      · simpa [h,Option.filter,same,beq_eq_false_iff_ne] using ih
-
 theorem first (name : α → String) (sym : String) :
     t.get name sym = texts.findSome? fun text => (read text).filter (fun w => name w == sym) := by
-  rw [get,find,t.complete,scan]
+  rw [get,find,t.complete,readEach,←List.head?_filter,List.filter_filterMap,List.head?_filterMap,List.map_findSome?]
+  congr 1
+  funext text
+  simp only [Function.comp_apply]
+  cases read text with
+  | none => rfl
+  | some w => cases h : name w == sym <;> simp [Option.filter,h]
 
 def worker {read : String → Option (Worker B V)} (index : DefinitionIndex read texts) (sym : String) :
     Option {d : Worker.DefinitionWith read texts sym // index.get (·.name) sym = some d.worker} :=
@@ -66,16 +58,14 @@ namespace Worker
 abbrev Index := DefinitionIndex Parser.parseWorker
 variable {read : String → Option (Worker B V)} {texts : List String} (t : DefinitionIndex read texts)
 
-private theorem first (texts : List String) :
-    resolveWith read texts sym = texts.findSome? fun text => (read text).filter (·.name == sym) := by
-  induction texts with
+theorem indexedWith (sym : String) : t.get (·.name) sym = resolveWith read texts sym := by
+  rw [DefinitionIndex.first]
+  generalize texts = seq
+  induction seq with
   | nil => rfl
   | cons text xs ih =>
-    rw [resolveWith_cons,ih]
+    rw [resolveWith_cons,←ih]
     cases h : (read text).filter (·.name == sym) <;> simp [h]
-
-theorem indexedWith (sym : String) : t.get (·.name) sym = resolveWith read texts sym := by
-  rw [first,DefinitionIndex.first]
 
 def locateIndexedWith (sym : String) :
     Option {d : DefinitionWith read texts sym // resolveWith read texts sym = some d.worker} :=

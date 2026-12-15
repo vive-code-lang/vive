@@ -38,13 +38,9 @@ def physical (texts : List String) : Resolver := resolveWith Parser.parsePhysica
 theorem resolveWith_cons {read : String → Option (Worker B V)} (text : String) (xs : List String) (symbol : String) :
     Worker.resolveWith read (text :: xs) symbol =
       ((read text).filter (·.name == symbol) <|> Worker.resolveWith read xs symbol) := by
-  unfold Worker.resolveWith
-  rw [Worker.locateWith]
-  split
-  · rename_i w found
-    by_cases named : w.name = symbol <;> cases rest : Worker.locateWith read symbol xs <;>
-      simp [found,named,rest,Option.filter,beq_eq_false_iff_ne]
-  · rename_i bad
-    cases rest : Worker.locateWith read symbol xs <;> simp [bad,rest]
+  unfold resolveWith
+  rw [locateWith]
+  split <;> rename_i h <;> cases rest : locateWith read symbol xs <;> simp [h,rest,Option.filter]
+  all_goals split <;> rfl
 
 end Vive.C.Scalar.Worker
