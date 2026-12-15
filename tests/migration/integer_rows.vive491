@@ -54,6 +54,7 @@ record Layer<T> row:Row<T> derive copy forget
 fn first_item<T>(x:Layer<T>):T => x.row.item
 record Entry<T> pair:Pair<T> value:T derive copy forget
 fn width<T>(item:T):word => sizeof<T>()
+fn shared_width<T>(a b:T):word => sizeof<T>()
 fn forward<T>(x:T):T => x
 private fn size_at<T>(pair:Pair<T>, n:T):word => sizeof<T>()
 fn selected_width(flag:bool):word
@@ -61,8 +62,9 @@ fn selected_width(flag:bool):word
   item := Entry(if flag then Pair(x,x) else Pair(255,255),255).value
   second := Entry((if flag then Pair(x,x) else Pair(255,255))?,255).value
   guard width(item)? == 8 && width(second)? == 8
-  chosen:Reading<word> := first_item(Layer(Row(if flag then Full(7) else Empty())))?
+  chosen:Reading<word> := first_item(Layer(Row(if flag then forward(Full(7))? else Empty())))?
   guard word(chosen.tag) == word(flag)
+  guard shared_width(Row(255),.(x))? == 8
   return size_at(.(x,x),forward(255)?)?
 
 record Tagged<T> tag:Mark<T> value:T derive copy forget

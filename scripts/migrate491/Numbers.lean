@@ -405,7 +405,7 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
   let nested := evidence.filter fun (f,_) =>
     let ty := declaredType f
     !c.typeParams.contains ty && needsTypeArgument c.typeParams ty
-  if nested.isEmpty then return false
+  if nested.isEmpty && !pinInputs then return false
   let scope := s.typeScope
   let raw : Core.TypeScope := {}
   let bindings := fun (f : Source.Formal) (ty : String) => do
