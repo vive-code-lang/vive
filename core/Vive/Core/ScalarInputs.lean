@@ -81,8 +81,9 @@ private def collectWrites (size : Nat) (changed : Std.HashSet Nat) : Instr → O
 /-- Share the ordinary preservation test across declared inputs. A known
     footprint covers both edges. Forwarded or possibly modified parameters
     still go through their original checks. -/
-private def localWrites (ctx : Forwarding p) (q : CheckedProc) (size : Nat) : Option (Std.HashSet Nat) :=
-  if !q.decl.requiredReadOnly.tail.isEmpty && q.decl.nativeLeaf.isNone && !q.decl.isMethod &&
+private def localWrites (ctx : Forwarding p) (q : CheckedProc) (size : Nat)
+    (positions := q.decl.requiredReadOnly) : Option (Std.HashSet Nat) :=
+  if !positions.tail.isEmpty && q.decl.nativeLeaf.isNone && !q.decl.isMethod &&
       (ctx.specializations q.decl.name).isEmpty then
     q.code.foldlM (collectWrites size) {}
   else none
@@ -114,9 +115,9 @@ private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests 
   (writes.any (!·.contains i) && args[i]?.any (scalarCandidate q.decl i)) ||
     requested ctx cache share.get q i
 
-@[simp] private theorem requestedInput_eq (cache : Requests p) q share i :
+@[simp] private theorem requestedInput_eq (cache : Requests p) q positions share i :
     requestedInput (.indexed p) cache q q.decl.args.toArray share
-      (localWrites (.indexed p) q q.decl.args.length) i = acceptsReadOnly p q i (.indexed p) := by
+      (localWrites (.indexed p) q q.decl.args.length positions) i = acceptsReadOnly p q i (.indexed p) := by
   unfold requestedInput
   rw [←List.size_toArray]
   rw [requested_eq]
@@ -169,7 +170,7 @@ private def preparedInputs {p : Checked} (reader : Reader p) (q : CheckedProc) (
   simp only [deferredIndex,Thunk.get,List.size_toArray,reader.context.property]
   congr 1
   funext i
-  exact (requestedInput_eq _ _ _ _).symm
+  exact (requestedInput_eq _ _ _ _ _).symm
 
 /-- Ordinary logical inputs and explicit physical reads preserve scalar
     values and owned storage. A borrowed input has its own loan permissions. -/
@@ -178,8 +179,9 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
   let arenas := StorageInputs.Arenas.forLoans program
   for proc in program.procs do
     let args := proc.decl.args.toArray
-    let writes := localWrites ctx proc args.size
-    let share := deferredIndex fun _ => sharedCalls proc proc.decl.requiredReadOnly id
+    let inputs := proc.decl.requiredReadOnly.filter fun i => args[i]?.any (·.ty.isScalar)
+    let writes := localWrites ctx proc args.size inputs
+    let share := deferredIndex fun _ => sharedCalls proc inputs id
     let storage := StorageInputs.candidates ctx proc arenas
     for i in proc.decl.requiredReadOnly do
       let some input := args[i]? |
