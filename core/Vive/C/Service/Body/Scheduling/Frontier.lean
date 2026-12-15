@@ -16,6 +16,10 @@ local instance [DecidableEq α] : DecidableEq (Array α) := sharedEq
 local instance : DecidableEq Function := sharedEq
 local instance : DecidableEq (Std.HashMap Nat Storage.Location) := sharedEq
 
+/-- Equal workers determine equal declaration lists. -/
+local instance (vs : Mapped.Body.Vars) : DecidableEq {xs // xs = vs} :=
+  fun a b => isTrue (Subtype.ext (a.property.trans b.property.symm))
+
 deriving instance DecidableEq for Local, World, Frame, Caller, Thread, Passing, Captured, Scope
 
 local instance sameScope : DecidableEq Scope := sharedEq

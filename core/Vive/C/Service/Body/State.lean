@@ -114,9 +114,13 @@ structure Frame where
   endCell : Nat
   rowBase : Nat
   visible : Storage.Bindings := []
+  /-- Keep parameters followed by locals for every read and write in this activation. -/
+  declarations : {vs : Vars // vs = fn.proc.vars} := ⟨_,rfl⟩
 
 def Frame.at? (f : Frame) (x : Nat) := f.refs[x]?
-def Frame.vars (f : Frame) : Vars := f.fn.proc.vars
+def Frame.vars (f : Frame) : Vars := f.declarations.val
+
+theorem Frame.vars_eq (f : Frame) : f.vars = f.fn.proc.vars := f.declarations.property
 
 def bankAt (w : World) (f : Frame) (i : Nat) : Option Row := do
   w.rows[← f.banks[i]?]?
