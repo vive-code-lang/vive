@@ -1554,12 +1554,25 @@ bare call parameter, repeated fields, array elements and the scalar
 result of a choice. A typed scalar expression keeps its arguments
 when used inline. Each arm computes with its own input types. When
 the choice retains a reference, the first arm supplies the referent's
-type spelling.
+type spelling. A generic value input that reads this reference keeps
+the referent's arguments.
 
 For `a:Key<P,T>` and `b:T`, compare the two arguments for `T`.
 Given `type Flag<I> = bool`, inputs `Key<f64,bool>` and `Flag<f32>`
 supply `P = f64` and `T = Flag<f32>`. A match for `P` survives
 different spellings of `T`.
+An implicit loan matches the written referent just as an explicit loan
+does. Given `type Check<P> = Key<P,bool>` and `key:Check<f64>`,
+either `key` or `&key` supplies `P = f64` to an `&Key<P,T>` input.
+
+The same rule applies within and across aggregates. With
+`record Pair<A,B> a:A b:B derive copy forget`, a parameter
+`Pair<Key<P,T>,Key<Q,T>>` can match
+`Pair<Key<f64,bool>,Key<f32,Flag<f32>>>`. It supplies `P = f64`,
+`Q = f32` and `T = Flag<f32>`. An open decimal passed as `Q`
+uses f32 precision. An input already typed `f64` fixes `Q = f64`
+because expansion of `Key<Q,T>` leaves only `T`. If the two fields
+have different storage for `T`, the pair does not match.
 
 Given `type Label<P> = word`, `a:word`, `b:Label<f32>` and
 `c:Label<f64>`, `[a,b,c][2]` carries `Label<f32>`. The value comes

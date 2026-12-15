@@ -28,34 +28,40 @@ abbrev Conflict := String × Ty × Ty
     throw (param, previous, ty)
   return bindings
 
+variable {m : Type → Type} [Monad m]
+
 mutual
-  /-- Collect parameter evidence from matching constructors in the checked slot types. -/
-  def collect (bindings : Env) (formal actual : Ty) : Except Conflict Env := do
+  /-- Visit corresponding type arguments in declaration order. -/
+  @[specialize] def gather (bind : Env → String → Ty → m Env) (bindings : Env) (formal actual : Ty) : m Env := do
     match formal, actual with
     | .var param, ty =>
-      bindParameter bindings param ty
+      bind bindings param ty
     | .named f fs, .named a ts =>
       if f != a || fs.length != ts.length then return bindings
-      collectMany bindings fs ts
-    | .view u f, .view v a => if !u || v then collect bindings f a else pure bindings
-    | .view false f, .bytes | .view _ f, .mutbytes => collect bindings f .octet
-    | .array m f, .array n a | .arrayPrefix m f, .arrayPrefix n a => if m == n then collect bindings f a else pure bindings
+      gatherMany bind bindings fs ts
+    | .view u f, .view v a => if !u || v then gather bind bindings f a else pure bindings
+    | .view false f, .bytes | .view _ f, .mutbytes => gather bind bindings f .octet
+    | .array m f, .array n a | .arrayPrefix m f, .arrayPrefix n a => if m == n then gather bind bindings f a else pure bindings
     | .view _ f, a@(.named ..) | .view false f, .ref a@(.named ..)
     | .view true f, .buf a | .view true f, .array _ a
     | .destinations f, .destinations a | .destination f, .destination a
     | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
-    | .ref f, .ref a => collect bindings f a
+    | .ref f, .ref a => gather bind bindings f a
     | .slice f, parent | .view false f, parent =>
       let some a := parent.sliceElement? | return bindings
-      collect bindings f a
+      gather bind bindings f a
     | _, _ => return bindings
 
   /-- Process nominal arguments or override types together, in declaration order. -/
-  def collectMany (bindings : Env) (fs ts : List Ty) : Except Conflict Env := do
+  @[specialize] private def gatherMany (bind : Env → String → Ty → m Env) (bindings : Env) (fs ts : List Ty) : m Env := do
     match fs,ts with
-    | f :: fs, t :: ts => collectMany (← collect bindings f t) fs ts
+    | f :: fs, t :: ts => gatherMany bind (← gather bind bindings f t) fs ts
     | _, _ => return bindings
 end
+
+def collect := gather bindParameter
+
+def collectMany := gatherMany bindParameter
 
 end TypeBindings
 

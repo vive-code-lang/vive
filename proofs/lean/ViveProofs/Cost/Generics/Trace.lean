@@ -68,7 +68,7 @@ private theorem traces_cons
   cases ts with
   | nil => rfl
   | cons t ts =>
-    dsimp only [traces, collectMany]
+    change read seed (trace p t ++ traces ps ts) = (do collectMany (← collect seed p t) ps ts)
     simp only [read_append, head, tail, bind, Except.bind]
 
 theorem trace_eq (p t : Ty) (seed : Env) : read seed (trace p t) = collect seed p t := by
@@ -83,8 +83,8 @@ theorem trace_eq (p t : Ty) (seed : Env) : read seed (trace p t) = collect seed 
   case' view.false.ref elem => cases elem
   all_goals first
     | rfl
-    | dsimp only [trace, collect]
-      simp_all [pure, Except.pure, bind, Except.bind]
+    | dsimp only [trace, collect, gather]
+      simp_all [pure, Except.pure, bind, Except.bind, collect, collectMany]
       all_goals repeat' (split <;> simp_all)
 
 theorem traces_eq (ps ts : List Ty) (seed : Env) : read seed (traces ps ts) = collectMany seed ps ts := by

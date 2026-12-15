@@ -125,13 +125,26 @@ def RecordShapes.scalarReferent? (shapes : RecordShapes) (ty : Core.Ty) :=
 def RecordShapes.scalarOperand? (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
   shapes.scalar? ty <|> (resolve ty).bind shapes.sharedScalar?
 
+/-- Preserve the written referent. An alias may contain type
+    arguments that determine a subsequent specialization. -/
+def RecordShapes.scalarLoan? (shapes : RecordShapes) (ty : String) : Option String := do
+  guard (ty.back == '>' || !shapes.isScalar ty)
+  if let some s := shapes.lookup? (Text.before ty '<') then
+    guard (s.layout matches .reference _ | .atom (.var _))
+  let ("ref",[value]) ← (shapes.application (unanchored ty)).toOption | none
+  guard (shapes.isScalar value)
+  return value
+
 /-- A Boolean alias and a shared Boolean have the same numeric role
     as a direct Boolean. Keep every integer's declared identity. -/
 @[inline] def RecordShapes.resolvedNumberType (shapes : RecordShapes) (resolve : String → Option Core.Ty)
     (ty : String) : Option Core.Ty → String
   | some .boolean => "bool"
   | some _ => ty
-  | none => ((resolve ty).bind shapes.scalarReferent?).getD ty
+  | none =>
+    match shapes.scalarLoan? ty with
+    | some value => if shapes.boolean value then "bool" else value
+    | none => ((resolve ty).bind shapes.scalarReferent?).getD ty
 
 def RecordShapes.numberType (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
   if ty == "word" then ty else shapes.resolvedNumberType resolve ty (shapes.scalar? ty)

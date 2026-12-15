@@ -1453,7 +1453,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-`type` preserves identity. Scalars keep the first matching type arguments, loan choices the first referent type. Borrowed literals use the input width. `domain Octet = u8` is distinct. `~Octet(0)` yields 255. `Octet(x > 0)` converts a Boolean.
+`type` preserves identity. Scalar inputs and fields keep the first matching type arguments. Loan choices keep the first referent type. Borrowed literals use the input width. `domain Octet = u8` is distinct. `~Octet(0)` yields 255. `Octet(x > 0)` converts a Boolean.
 
 `squares.vive`
 
@@ -1470,7 +1470,7 @@ pub fn squares(raw:word):word
   return word(total)?
 ```
 
-`./vive run squares.vive squares 10` returns 385. Input 11 refuses at `Count(raw)?`. Widen before multiplying because 4² exceeds `Count.max` and products reach 100.
+`./vive run squares.vive squares 10` returns 385. `Count(raw)?` refuses 11. Widen before multiplying because products reach 100, above `Count.max`.
 
 ### Choose between an exit and a stored result
 

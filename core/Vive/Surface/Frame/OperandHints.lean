@@ -67,15 +67,7 @@ variable {m : Type → Type} [Monad m]
 section
 variable (h : OperandContext m)
 
-/-- Preserve the written referent. An alias may contain type
-    arguments that determine a subsequent specialization. -/
-private def OperandContext.scalarLoan? (ty : String) : Option String := do
-  guard (ty.back == '>' || !h.shapes.isScalar ty)
-  if let some s := h.shapes.lookup? (Text.before ty '<') then
-    guard (s.layout matches .reference _ | .atom (.var _))
-  let ("ref",[value]) ← (h.shapes.application (unanchored ty)).toOption | none
-  guard (h.shapes.isScalar value)
-  return value
+private abbrev OperandContext.scalarLoan? := h.shapes.scalarLoan?
 
 private abbrev Callables.writtenArguments (s : Callables) :=
   AliasScope.writtenArguments s.aliasScope s.parameters
@@ -563,8 +555,6 @@ private def Peers.groups (p : Peers α) := [p.typed,p.floats,p.signed,p.literals
 
 private def Peers.defaults (p : Peers α) := p.floats ++ p.signed ++ p.literals
 
-private def Peers.computed (p : Peers α) := p.typed ++ p.floats ++ p.signed
-
 variable {α : Type} (h : OperandHints m α)
 
 private def OperandHints.addPeer (p : Peers β) (x : α) (v : β) : m (Peers β) := do
@@ -823,7 +813,7 @@ private def NamedConstructor.bindField (c : NamedConstructor) (calls : Callables
   let some aliases := calls.aliasScope | return selected
   let some (f,a) := aliases.inputs? scope formal pattern raw | return selected
   let mut written := types.written
-  for (p,t) in (Core.TypeBindings.collect [] f a).toOption.getD [] do
+  for (p,t) in AliasScope.capture calls.aliasScope calls.parameters [] f a do
     if (written.lookup p).isSome then continue
     let some chosen := storage.lookup p | continue
     if t != chosen && (scope.resolve calls.parameters (calls.spelling t)).toOption == some chosen then
@@ -979,10 +969,13 @@ def OperandHints.nestedHints
     let wanted := resolved.typeParams.filter fun param =>
       contextual.any fun (f,_) => f.type.any (needsTypeArgument [param])
     unless wanted.isEmpty do
-      for (f,x) in p.computed do
+      let supplied := fun (xs : Array (Source.Formal × α)) => xs.filterMapM fun (f,x) => do
         if f.type.any (needsTypeArgument wanted) && (h.declared (h.term x)).isNone then
-          known := known.push (f, ← h.ordinary x)
-      let .ok instance_ := h.calls.inferStorage c known complete | return hints
+          return some (f, ← h.ordinary x)
+        return none
+      let typed ← supplied p.typed
+      let defaults ← supplied (p.floats ++ p.signed)
+      let .ok instance_ := h.calls.inferStorage c (known ++ typed) complete defaults | return hints
       resolved := instance_
   for (f,x) in resolved.inputs.zip args do
     if !hints.contains f.name && resolved.needsContext f (h.term x) then

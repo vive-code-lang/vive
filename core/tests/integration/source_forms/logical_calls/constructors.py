@@ -387,7 +387,8 @@ pub fn caller(n:word) -> selected ordered choices:word
   first := right(yes, narrow)?
   second := [id(wide)?, narrow][1]
   key:Key<f32> := n
-  third := id(~key)?
+  flipped := id(~key)?
+  third := id(if yes then &flipped else &key)?
   a := flag(first, 16777217.0)?
   b := flag(second, 16777217.0)?
   c := sum(1.0, pick(right(u16(1), (if yes then 1 else third))?, 16777216.0)?)?
@@ -399,7 +400,11 @@ pub fn caller(n:word) -> selected ordered choices:word
         self.check_framed("sourceProgram")
 
     def test_a_borrowed_float_keeps_the_first_matching_argument(self):
-        fn = self.export("""type Mark<P> = f32
+        fn = self.export("""type Key<T,P> = T
+type Mark<P> = Key<f32,P>
+fn read<T,P>(v:&Key<T,P>):&Key<T,P>@v
+  guard sizeof<P>() == 4
+  return &v
 fn id<T>(x:T):T => x
 fn hold<T>(x:&T):&T@x => &x
 fn last<F:float>(a b c:F):F => c
@@ -408,11 +413,13 @@ pub fn caller(n:word) -> value first second:word
   a:Mark<f32> := 1.0
   b:Mark<f64> := f32(n)
   tag := last(id(1.0)?, id(a)?, hold(b)?)?
-  result := pick(tag, 16777217.0)?
+  copied := id(if n != 0 then read(tag)? else read(&b)?)?
+  result := pick(copied, 16777217.0)?
   other := pick(last(id(1.0)?, id(b)?, hold(a)?)?, 16777217.0)?
   return tag.bits, result.bits, other.bits
 """, [c.c_uint64])
         assert observe(fn, 77) == (0x429A0000, 0x4B800000, 0x4170000010000000)
+        assert not fn(0, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed("sourceProgram")
 
     def test_applied_input_uses_its_storage_after_a_peer_fixes_the_parameter(self):
@@ -438,6 +445,34 @@ pub fn caller(p:bool, n:word) -> count bits flag:word
         assert observe(fn, True, 0) == (255, 0x4B800000, 1)
         assert observe(fn, False, 0) == (0, 0x4B800000, 0)
         assert observe(fn, False, 1) == (0, 0x4B800000, 1)
+        self.check_framed("sourceProgram")
+
+    def test_aggregate_peers_retain_independent_type_arguments(self):
+        source = """type Flag<I> = bool
+type Key<P,T> = T
+type Check<P> = Key<P,bool>
+record Pair<A,B> a:A b:B derive copy forget
+type Row<P,Q,T> = Pair<Key<P,T>,Key<Q,T>>
+record Box<P,Q,T> row:Row<P,Q,T> derive copy forget
+fn read<P,T>(v:&Key<P,T>):&Key<P,T>@v => &v
+fn first<P,Q,T>(box:Box<P,Q,T>):T => box.row.a
+fn follow<T>(a b:Pair<T,T>):T => a.a
+fn high<P,Q,T>(row:Row<P,Q,T>, x:Q):Q => x
+fn pick<I:float>(tag:Flag<I>, x:I):I => if tag then x else -x
+pub fn caller(n:word) -> stored inline typed:word
+  key:Check<f64> := n != 0
+  a := read(key)?
+  b:Key<f32,Flag<f32>> := true
+  tag := first(Box(Pair(a,b)?)?)?
+  value := follow(Pair(n != 0, true)?, Pair(tag,tag)?)?
+  x := pick(value, 16777217.0)?
+  y := high(Pair(a,b)?, 16777217.0)?
+  z := high(Pair(a,b)?, f64(16777217.0))?
+  return x.bits, y.bits, z.bits
+"""
+        fn = self.export(source, [c.c_uint64])
+        for n, bits in [(0, 0xCB800000), (1, 0x4B800000)]:
+            assert observe(fn, n) == (bits, 0x4B800000, 0x4170000010000000)
         self.check_framed("sourceProgram")
 
     def test_scalar_arguments_can_come_from_different_inputs(self):

@@ -799,6 +799,15 @@ elements or choice arms with the selected scalar storage, Surface keeps
 the first written application. Later calls match that spelling against
 their input types.
 
+A single aggregate can supply several independent type arguments.
+A different spelling of a repeated scalar leaves the other matches
+intact. Checked slots must agree after alias expansion. An open
+literal defaults only after the typed operands and their written
+arguments have supplied the parameters they determine. When a choice retains
+a scalar loan, a generic value input that reads it keeps the first
+arm's referent type. Either arm can supply the value. An implicit shared
+loan matches the written referent before expanding its aliases.
+
 After a peer fixes an open parameter, a computed numeric
 argument can initialize storage of the formal's referent type.
 When a choice retains a reference to that argument, the shared

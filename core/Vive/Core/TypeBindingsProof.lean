@@ -18,7 +18,7 @@ theorem tuple_fold (patterns actuals : List Ty) (seed) :
     cases actuals with
     | nil => rfl
     | cons a as_ =>
-      dsimp only [collectMany]
+      change (do collectMany (← collect seed p a) ps as_) = _
       simp only [List.zip_cons_cons, List.foldlM_cons, ih]
 
 def Extends (base extra : Env) := ∀ n x, base.lookup n = some x → extra.lookup n = some x
@@ -100,7 +100,7 @@ private theorem all_types (t : Ty) : All sol t := by
     obtain ⟨bs,hit,ext,ok,keep⟩ := h seed agree
     refine ⟨bs,?_,ext,ok,?_⟩
     · simp only [Ty.subst]
-      dsimp only [collect, Ty.sliceElement?]
+      dsimp only [collect, gather, Ty.sliceElement?]
       simpa [substTuple] using hit
     intro more covered
     simp only [Ty.subst]
