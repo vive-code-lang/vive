@@ -687,11 +687,17 @@ A draft [byte column and numeric table](../tests/migration/column_names.vive491)
 can share both the owner and label. Migration gives the numeric column a
 fresh label and rewrites its reads. When a template supplies the label,
 all its expansions use the same suffix. The byte column keeps its name.
+When splitting a flat name such as `Book_rate`, migration quotes the
+selected family. Inside `static for Book in [Shelf]`, the new
+`` `Book`::rate[0] `` still reads Book. The draft `Book.rate[0]`
+becomes `Book::rate[0]` and reads Shelf. The same rule keeps
+`Book_{field}[0]` on Book while the row selects the field.
+
 The [column example](../tests/migration/columns.vive491) changes a
-fragment's default from `Tags_val` to `Tags::val`. A local byte view
+fragment's default from `Tags_val` to `` `Tags`::val ``. A local byte view
 named `Tags_val` keeps its original subscript. In a static loop's
 literal list, migration updates the cells supplying the indexed name. The example's
-tuple becomes `(Tags::txt, Tags_txt)` because the second name selects
+tuple becomes `` (`Tags`::txt, Tags_txt) `` because the second name selects
 a code member. Code members, record fields and named static tables
 can supply indexed names too. Migration copies their rows into a
 literal list at each static loop or inline initializer that needs
@@ -699,11 +705,11 @@ qualified columns. Later edits to the declaration will no longer
 affect those lists.
 In the example, `[item]` passes the outer row to the nested loop.
 In the next loop, `{Tags_val}` marks a binder that substitutes only
-inside braces. The bare `Tags_val[0]` still reads `Tags::val[0]`.
+inside braces. The bare `Tags_val[0]` still reads `` `Tags`::val[0] ``.
 When the loop uses one name for both a code member and a column,
 migration adds a tuple field for the indexed reads. In the example's
 initializer, `Weights::{key}` still uses `Tags_val` in the first row,
-while `key_indexed[0]` reads `Tags::val[0]`.
+while `key_indexed[0]` reads `` `Tags`::val[0] ``.
 
 Migration writes `0x` in code assignments and unsigned column
 literals, including defaults. In this example, `table=0X1` becomes

@@ -887,7 +887,8 @@ class _Index(NamedTuple):
     suffix: str = ""
 
     def spelling(self, owner):
-        return owner if self.worker == owner else owner + "::" + self.worker[len(owner) + 1:] + self.suffix
+        # Splitting a checked worker introduces a name that a bare template input could capture.
+        return owner if self.worker == owner else f"`{owner}`::{self.worker[len(owner) + 1:]}{self.suffix}"
 
 
 def _bound_selector(src, match, calls):
@@ -1297,8 +1298,7 @@ def _selectors(src, reads, indexes, places, extra):
                 for r in sorted(indexed):
                     names[r.worker] = r.spelling(r.flat)
                     if src.text.startswith(r.owner + "_{", pos):
-                        dot = pos + len(r.owner)
-                        src.replace(dot, dot + 1, "::")
+                        src.replace(pos, pos + len(r.owner) + 1, f"`{r.owner}`::")
             continue
         root, dot, suffix = match.groups()
         if not indexed and suffix not in ("len", "stride") and not (labels and "{" in suffix):
@@ -1322,6 +1322,8 @@ def _selectors(src, reads, indexes, places, extra):
                     for r in indexed):
                 start = _ungroup(src, pos, match.end(1))
                 _ungroup(src, start, match.end())
+                if dot == "_" and root.isidentifier():
+                    src.replace(*match.span(1), f"`{root}`")
                 src.replace(*match.span(2), "::")
                 src.selector_marks[match.start(2)] = 1, "::"
                 if tail := tails.pop():

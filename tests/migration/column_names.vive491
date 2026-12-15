@@ -1,5 +1,7 @@
-codes Book columns cost:bytes
-  Hit "xyz"
+codes Book columns cost:bytes mark:bytes rate:u8
+  Hit "xyz" "\xff" 9
+codes Shelf columns mark:bytes rate:u8
+  Hit "x" 2
 family Prices name label
   table {name}
     columns {label}:u16 cost_number:u8
@@ -7,7 +9,17 @@ family Prices name label
   end
 instantiate Prices Book cost
 instantiate Prices Other fee
+private fn stamp(edit data:mutbytes, i:word):word
+  static for Book field in [Shelf mark]
+    data[i] = Book_mark[0][0]
+    guard i == 1
+    guard Book_{field}[0] == "\xff"
+    return Book_rate[0] + Book.rate[0]
 fn main():word
+  data:u8[2] := [4 5]
+  if try stamp(edit data[..], 0, first)
+    fail
+  guard stamp(edit data[..], 1)? == 11 && data[0] == 255 && data[1] == 255
   total := 0
   static for key in [cost cost_number]
     total = total *% 10 +% Book_{key}[0]
