@@ -2,7 +2,36 @@
 import Vive.Analysis.Tables
 import Vive.Core.ScalarInputs.Forwarding
 
-namespace Vive.Core.ScalarInputs.Forwarded
+namespace Vive.Core.ScalarInputs
+
+private def mark (size : Nat) (changed : Std.HashSet Nat) (i : Nat) :=
+  if i < size then changed.insert i else changed
+
+private theorem mark_eq (lt : i < size) (xs : List Nat) (start : Std.HashSet Nat) :
+    (xs.foldl (mark size) start).contains i = (start.contains i || xs.contains i) := by
+  induction xs generalizing start with
+  | nil => simp
+  | cons j xs ih =>
+    rw [List.foldl_cons,ih]
+    by_cases h : j = i
+    · simp [mark,h,lt]
+    · by_cases inside : j < size <;> simp [mark,Ne.symm h,beq_eq_false_iff_ne.mpr h,inside,Std.HashSet.contains_insert]
+
+/-- Record only writes within the argument prefix. An unknown operand
+    footprint leaves the per-input checks in charge. -/
+@[inline] def collectWrites (size : Nat) (writes : α → Option (List Nat))
+    (changed : Std.HashSet Nat) (x : α) : Option (Std.HashSet Nat) :=
+  (writes x).map (·.foldl (mark size) changed)
+
+theorem collectWrites_eq (lt : i < size) (xs : List α) (writes : α → Option (List Nat)) (start : Std.HashSet Nat) :
+    (xs.foldlM (collectWrites size writes) start).any (!·.contains i) =
+      (!start.contains i && xs.all fun x => (writes x).any (!·.contains i)) := by
+  induction xs generalizing start with
+  | nil => simp
+  | cons x xs ih =>
+    cases h : writes x <;> simp [List.foldlM_cons,collectWrites,h,ih,mark_eq lt,Bool.and_assoc]
+
+namespace Forwarded
 
 /-- Each use records the target parameter and whether its argument was
     supplied without a window. Keep duplicates in dispatch order. -/
@@ -18,7 +47,7 @@ private theorem positions_eq (ws : List CallWindow) (j) :
 private def calls : Instr → List (Nat × Use)
   | .step (.call name _ args windows) .. =>
     let selected := positions windows
-    args.zipIdx.map fun (a,j) => (a,(name,j), !selected.contains j)
+    args.mapIdx fun j a => (a,(name,j), !selected.contains j)
   | _ => []
 
 private def primitive? : Instr → Option Op
@@ -37,13 +66,11 @@ private theorem next_eq (ins : Instr) (i) (enqueue) (todo) :
   unfold forward
   split
   · rename_i name ts args ws y n
-    simp only [calls]
-    generalize args.zipIdx = as
-    induction as generalizing todo with
-    | nil => rfl
-    | cons h t ih =>
-      obtain ⟨a,j⟩ := h
-      by_cases eq : a = i <;> simp [keep,eq,addUse] at * <;> apply ih
+    simp only [calls,List.mapIdx_eq_zipIdx_map,List.foldl_filterMap,List.foldl_map]
+    congr 1
+    funext queue pair
+    obtain ⟨a,j⟩ := pair
+    by_cases h : a = i <;> simp [keep,addUse,h]
   · rw [calls.eq_2] <;> first | rfl | assumption
 
 private theorem allows_eq (ins : Instr) (i) (xs) :
@@ -52,15 +79,12 @@ private theorem allows_eq (ins : Instr) (i) (xs) :
   unfold calls
   split
   · rename_i name ts args ws y n
-    simp only [primitive?,Option.all_none,Bool.and_true,permits,permitsWith,positions_eq]
-    generalize args.zipIdx = as
-    induction as with
-    | nil => rfl
-    | cons h t ih =>
-      obtain ⟨a,j⟩ := h
-      by_cases eq : a = i
-      · simp [eq,keep,allowed] at *; rw [ih]
-      · simp [bne,beq_eq_false_iff_ne.mpr eq,keep] at *; exact ih
+    simp only [primitive?,Option.all_none,Bool.and_true,permits,permitsWith,List.mapIdx_eq_zipIdx_map,
+      List.all_filterMap,List.all_map]
+    congr 1
+    funext pair
+    obtain ⟨a,j⟩ := pair
+    by_cases h : a = i <;> simp [keep,allowed,bne,positions_eq,h]
   · rename_i other
     unfold permits permitsWith
     split <;> first | exact (other _ _ _ _ _ _ rfl).elim | simp [primitive?, *]
@@ -68,18 +92,16 @@ private theorem allows_eq (ins : Instr) (i) (xs) :
 private theorem next_all (code : List Instr) (i) (e) (todo) :
     ((code.flatMap calls).filterMap (keep i)).foldl (addUse e) todo =
       code.foldl (forward i e) todo := by
-  induction code generalizing todo with
-  | nil => rfl
-  | cons h t ih => rw [List.flatMap_cons,List.filterMap_append,List.foldl_append,next_eq,ih,List.foldl_cons]
+  rw [List.filterMap_flatMap,List.flatMap,List.foldl_flatten,List.foldl_map]
+  simp only [next_eq]
 
 private theorem allows_all (code : List Instr) (i) (xs) :
     (((code.flatMap calls).filterMap (keep i)).all (allowed xs) &&
       (code.filterMap primitive?).all (formalKeeps d i)) = code.all (permits d xs i) := by
-  induction code with
-  | nil => rfl
-  | cons h t ih =>
-    rw [List.flatMap_cons,List.filterMap_append,List.all_append,List.all_cons,←ih,←allows_eq h]
-    cases eq : primitive? h <;> simp [eq,Bool.and_assoc,Bool.and_left_comm]
+  rw [List.filterMap_flatMap,List.all_flatMap,List.all_filterMap (f := primitive?)]
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true,List.all_eq_true,←allows_eq,forall_and]
+  rfl
 
 structure Worker where
   follow : Nat → Enqueue → List Formal → List Formal
@@ -89,18 +111,37 @@ private def worker (q : CheckedProc) : Worker :=
   { follow := fun i e todo => q.code.foldl (forward i e) todo
     valid := fun xs i => eligible q i && q.code.all (permits q.decl xs i) }
 
-/-- Number each call once. Non-call instructions retain their original
-    preservation test, including operations without a known write set. -/
+private theorem known_keeps (ok : (written true op).any (!·.contains i)) : formalKeeps d i op := by
+  unfold formalKeeps
+  split <;> try contradiction
+  cases h : written true op <;> simp_all [primitiveKeeps]
+
+private theorem primitive_eq (d : Proc) (rest : List Op) (width i : Nat) :
+    ((i < width && (rest.foldlM (collectWrites width (written true)) {}).any (!·.contains i)) ||
+      rest.all (formalKeeps d i)) = rest.all (formalKeeps d i) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq]
+  apply or_iff_right_of_imp
+  rintro ⟨inside,kept⟩
+  rw [collectWrites_eq inside] at kept
+  have all := (Bool.and_eq_true_iff.mp kept).2
+  exact List.all_eq_true.mpr fun op h => known_keeps (List.all_eq_true.mp all op h)
+
+/-- Number each call and collect the direct writes once per worker.
+    Unknown effects and potentially modified inputs use the full test. -/
 private def indexedWorker (q : CheckedProc) : Worker :=
   let code := q.code.toList
   let uses := Analysis.groupRows (code.flatMap calls) id
   let rest := code.filterMap primitive?
-  withAllowedSlots q.decl.args.toArray q fun permitsSlot =>
+  let slots := q.decl.args.toArray
+  let writes := rest.foldlM (collectWrites slots.size (written true)) {}
+  withAllowedSlots slots q fun permitsSlot =>
     { follow := fun i e todo => (uses.getD i []).foldl (addUse e) todo
-      valid := fun xs i => permitsSlot i && ((uses.getD i []).all (allowed xs) && rest.all (formalKeeps q.decl i)) }
+      valid := fun xs i => permitsSlot i && ((uses.getD i []).all (allowed xs) &&
+        ((i < slots.size && writes.any (!·.contains i)) || rest.all (formalKeeps q.decl i))) }
 
 private theorem worker_eq (q : CheckedProc) : indexedWorker q = worker q := by
-  simp only [indexedWorker,worker,Std.HashMap.getD_eq_getD_getElem?,Analysis.groupRows_eq,List.map_id,
+  simp only [indexedWorker,worker,primitive_eq,Std.HashMap.getD_eq_getD_getElem?,Analysis.groupRows_eq,List.map_id,
     withAllowedSlots_eq,next_all,allows_all,Array.foldl_toList,Array.all_toList]
 
 /-- Materialize only the procedures visited by the forwarding search. -/
@@ -155,4 +196,5 @@ theorem covered (p : Checked) (q : CheckedProc) (i : Nat)
   simp only [visit_eq,validate_eq] at ok
   exact Bool.or_eq_true_iff.mpr (.inr ok)
 
-end Vive.Core.ScalarInputs.Forwarded
+end Forwarded
+end Vive.Core.ScalarInputs
