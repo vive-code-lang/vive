@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.NameIndex.Group
+import Vive.Analysis.Unique
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Correspondence.Selection.Instances
 import Vive.Compiler.Package.Frames
@@ -25,10 +26,11 @@ private def definition (m : Package.Member) : Option Package.Body :=
 /-- Preserve submission order and resolve each kind of candidate on first
     use. A declaration or mismatched contract cannot hide a definition. -/
 def packages (units : List Package.Unit) : Inputs :=
+  letI : Hashable Record := ⟨fun r => hash r.name⟩
   let entries := Analysis.NameIndex.group (fun m : Package.Member => m.signature.name)
     (units.flatMap (·.members)) fun candidates =>
       (Thunk.mk fun _ => candidates.findSome? definition, Thunk.mk fun _ => candidates.find? (·.body.isNone))
-  ⟨fun n => (entries.get n).1.get, units.flatMap (·.methods), (units.flatMap (·.records)).eraseDups,
+  ⟨fun n => (entries.get n).1.get, units.flatMap (·.methods), Analysis.unique (units.flatMap (·.records)),
    fun n => (entries.get n).2.get⟩
 
 private theorem owner {units : List Package.Unit}
