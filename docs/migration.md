@@ -420,7 +420,10 @@ names in the row and quotes them so another column cannot change the
 price. The five prices still form the word 57418.
 A [column or mask](../tests/migration/price_columns.vive491) follows
 the selected member. Here `End::End.cents` is 57 and `End::End.mask`
-is 2, so the result is 572.
+is 2, so the result is 572. A row can also select the suffix
+itself. In [these two calls](../tests/migration/selected_mask.vive491),
+the first uses the built-in mask (2) even though the catalog has a
+column named `mask`. The second reads the `Price` column (29).
 
 The draft could select the same code member twice. In
 [this example](../tests/migration/inner_column.vive491),

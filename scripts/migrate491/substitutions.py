@@ -200,14 +200,14 @@ def scope_end(src, row, indent):
 
 
 def row_codes(src):
-    """Retain every checked use when a row shadows either side of a supplied code."""
+    """Retain every checked use when a supplied code name also binds a column."""
     shadowed = set()
     reads = defaultdict(list)
-    for pos, (use, (rows, (member, value))) in src.trace("row_code"):
+    for pos, (use, (rows, (role, value))) in src.trace("row_code"):
         term = NAME.match(src.text, pos)
         if pos in src.input_patterns or not term or not (key := term[0].strip("{}")).isidentifier():
             continue
-        reads[pos].append((term, use, rows, member, value))
+        reads[pos].append((term, use, rows, role, value))
         if not rows or pos in shadowed:
             continue
         origins = src.origins.get(src.locate(use[0]))
@@ -727,8 +727,10 @@ def selected_labels(src):
                 yield name, owner, rows, True, label
     for pos, reads in src.row_codes.items():
         if pos not in src.input_patterns:
-            for name, owner, rows, member, label in reads:
-                yield name, owner, rows, member, "`" + label + "`"
+            for name, owner, rows, role, label in reads:
+                # Quoting mask would request a column with that name.
+                value = label if role == "field" and label == "mask" else "`" + label + "`"
+                yield name, owner, rows, role != "catalog", value
 
 
 def rename_inputs(src, columns):
