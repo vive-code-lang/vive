@@ -23,30 +23,13 @@ def keyword (env : Bindings) (locals : Option LocalRow) (ts : Array Token) (i : 
   if Template.starts ts i then Template.gather ts i "" resolve
   else (i+1,resolve ts[i]!.text)
 
-/-- A legal header can start with a composed word even inside an
-    initializer. Replay the header context across complete words. -/
-private def headerAt (ts : Array Token) (i : Nat) (pick : Nat → Nat × String) : Bool := Id.run do
-  -- Opening the inputs ends any preceding header.
-  let marker := ts[:i].findRev? (fun t => t.text matches "(" | "{")
-  unless marker.any (·.text == "{") do return false
-  let mut first := 0
-  let mut q := Qualifier.bare
-  for j in [:i] do
-    if j < first then continue
-    let (next,word) := pick j
-    first := next
-    q := q.after word.front fun _ => word
-    if !Template.adjacent ts (next-1) then q := q.after ' ' fun _ => ""
-  return q.headerName
-
 private def localAt (env : Bindings) (locals : Option LocalRow) (source : String) (remaining : Nat) : Bool := Id.run do
   let pos := ⟨source.utf8ByteSize - remaining⟩
   if source.get (source.prev pos) == '(' then return false
   let .ok ts := lex "" source 1 | return false
   let column := (source.extract 0 pos).length + 1
   let some i := ts.findIdx? (·.column == column) | return false
-  let pick := keyword env locals ts
-  return localLabel ts i pick || headerAt ts i pick
+  return localLabel ts i (keyword env locals ts)
 
 /-- Bare members and call labels are literal. A colon can also introduce the type
     of a private local. Preserve its identity and let the operand reader

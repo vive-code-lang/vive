@@ -673,6 +673,18 @@ pub fn caller(inp:word) -> dst:word
         self.assertEqual(observe(fn, 91)[0], 106)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_supplied_initializer_selects_a_whole_worker_signature(self):
+        fn = self.export("""signature Whole(item:word) -> out:word
+fragment Pick(place dst, syntax item, syntax Op=:=, syntax Prefix=move, syntax Head=fn) local f
+  f {Op} Prefix Head:Whole => item +% {item}
+  dst = f(7)?
+pub fn caller(n:word) -> result:word
+  value := n
+  expand Pick(result,value)
+""", [WORD])
+        self.assertEqual(observe(fn, 13)[0], 20)
+        self.check_framed("sourceEvaluation")
+
     def test_supplied_arrow_closes_nested_worker_result(self):
         fn = self.export("""record Box<T> value:T
 fragment Choose(place dst,syntax arg,syntax arrow)

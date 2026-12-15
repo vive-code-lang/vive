@@ -4298,6 +4298,9 @@ use the same supplied `Ty`. For an implicitly opened
 field, write `row.value` or open `value` explicitly.
 The same rule holds in a `family` and a module-level `static for`.
 A family can supply the worker header tokens inside the loop.
+A fragment can write `f {Op} Prefix Head:Whole => item` with
+`Op=:=`, `Prefix=move` and `Head=fn`. If signature `Whole` declares
+`item`, the worker reads that input.
 For example, with `item` bound to 3, a local function
 `fn(item:word):word => item +% {item}` returns 10 for argument 7.
 To generate a role name from `syntax name`,

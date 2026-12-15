@@ -81,13 +81,33 @@ private def groupLabel (i : Nat) : Parse Bool := do
     unless ← Surface.accept "," do return false
   return false
 
+/-- A legal header can start with a composed word even inside an
+    initializer. Replay the header context across complete words. -/
+private def headerAt (ts : Array Token) (i : Nat) (pick : Nat → Nat × String) : Bool := Id.run do
+  if i == 0 then return false
+  if ts[i-1]!.text == ":=" then return true
+  -- Opening the inputs ends any preceding header.
+  let marker := ts[:i].findRev? (fun t => t.text matches "(" | "{")
+  let composed := marker.any (·.text == "{")
+  let mut first := if composed then 0 else i-2
+  let mut q := Substitution.Qualifier.bare
+  let mut assigned := false
+  for j in [first:i] do
+    if j < first then continue
+    let (next,word) := pick j
+    first := next
+    if next == i && (word == ":=" || assigned && word == "move") then return true
+    assigned := word == ":="
+    if composed then
+      q := q.after word.front fun _ => word
+      if !Template.adjacent ts (next-1) then q := q.after ' ' fun _ => ""
+  return q.headerName
+
 /-- A colon can type an initializer or the final name of a declaration group.
     Read the groups before substituting names so an operand label in the
     same row keeps its literal spelling. -/
 def localLabel (ts : Array Token) (i : Nat) (keyword : Nat → Nat × String) : Bool := Id.run do
-  -- An initializer can begin with an anonymous header such as fn:Sig.
-  let before := if i != 0 && ts[i-1]!.text == "move" then i-1 else i
-  if before != 0 && ts[before-1]!.text == ":=" then return true
+  if headerAt ts i keyword then return true
   let (next,op) := keyword (Logical.Calls.inlineStart ts 0 (ts.size-1))
   let start ← match op with
     | "let" => pure next

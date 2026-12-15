@@ -4957,13 +4957,13 @@ body, a match arm or the value of a static element. In a procedure,
 a nested loop. In an annotation such as `value:Ty`,
 `Ty` can name a template input even when an enclosing worker binds
 `Ty`. Adjacent typed groups follow the same binding rule whether
-separated by a space or a comma. The selected arrow ends this header. A static row
-can supply the worker keyword. When a statement row supplies `move`,
-a template input can supply `fn` before `()`, `(item:Ty)` or
-`(..Args)`. A compact `item(field):Record` binds `item` and opens
-`field`. A worker can bind roles with the same names as the columns
-that supplied its two keywords. Module-level static rows can
-supply both `move` and `fn`. Inside
+separated by a space or a comma. The selected arrow ends this header.
+A statement row, module row or template can supply the worker keyword
+and optional `move` before `()`, `(item:Ty)`, `(..Args)` or `:Whole`.
+A template can also supply the initializer marker `:=`. A compact
+`item(field):Record` binds `item` and opens `field`. A worker can bind
+roles with the same names as the columns that supplied its two keywords.
+Inside
 `static for n in [7]` and then `static for mk in [fn]`,
 `next := mk(n:word):word => n +% {n}` adds 7 to its argument.
 In an indented body, `static for n in [4]` makes both `n` and `{n}`
