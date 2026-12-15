@@ -69,30 +69,26 @@ def target (f : Member p ds) (e : Routed u f.worker.name) : Result (Target f e) 
   let some a := body? p f.proc e.routine | throw s!"{f.key.1}: different region recipe"
   if origin : e.binding.ordinary = f.definition.text ∧ f.definition.func.forward.isNone ∧ e.binding.params = f.worker.params then
     if ok : island f.proc (cycle a).key ∧ FloatingC.Hosted.NumericShape (cycle a).callee.decl ∧ homes f e.routine then
-      return ⟨⟨a,e.binding.valid,ok.1,ok.2.1,ok.2.2⟩,origin.1,origin.2.1,origin.2.2⟩
+      return ⟨⟨a,e.binding.shape,ok.1,ok.2.1,ok.2.2⟩,origin.1,origin.2.1,origin.2.2⟩
     throw s!"{f.key.1}: unsupported reduction frame"
   throw s!"{f.key.1}: different ordinary region entry"
 
-abbrev All (u : C.TranslationUnit) (fs : List (Member p ds)) :=
-  ∀ f ∈ fs, ∀ e, C.Views.Region.route u f.worker.name = some e → Nonempty (Target f e)
+abbrev RoutedTarget (u : C.TranslationUnit) (f : Member p ds) :=
+  ∀ e, C.Views.Region.route u f.worker.name = some e → Nonempty (Target f e)
 
-def check (u : C.TranslationUnit) : (fs : List (Member p ds)) → Result (PLift (All u fs))
-  | [] => .ok ⟨by simp [All]⟩
-  | f::rest => do
-    let after ← check u rest
-    match hit : C.Views.Region.route u f.worker.name with
-    | none =>
-      return ⟨by
-        rintro x used e pick
-        rcases List.mem_cons.mp used with rfl | use_
-        · rw [hit] at pick; contradiction
-        · exact after.down _ use_ e pick⟩
-    | some e =>
-      let a ← target f e
-      return ⟨by
-        rintro x used e' pick
-        rcases List.mem_cons.mp used with rfl | use_
-        · cases Option.some.inj (hit.symm.trans pick); exact ⟨a⟩
-        · exact after.down _ use_ e' pick⟩
+abbrev All (u : C.TranslationUnit) (fs : List (Member p ds)) := ∀ f ∈ fs, RoutedTarget u f
+
+private def inspectWorker (idx : C.Views.Region.Index u) (f : Member p ds) : Result (PLift (RoutedTarget u f)) :=
+  match hit : idx.find f.worker.name with
+  | none => .ok ⟨by simp [RoutedTarget,←idx.first,hit]⟩
+  | some e => do
+    let a ← target f e
+    return ⟨by simpa [RoutedTarget,←idx.first,hit] using (Nonempty.intro a)⟩
+
+def check (u : C.TranslationUnit) (fs : List (Member p ds)) (idx := C.Views.Region.index u) :
+    Result (PLift (All u fs)) := do
+  -- Report the last conflicting worker first.
+  let checked ← Certification.all (inspectWorker idx) fs.reverse
+  return ⟨by simpa only [List.mem_reverse] using checked.down⟩
 
 end Vive.Core.Native.ViewC.Region

@@ -35,52 +35,18 @@ def Routine.exec (r : Routine) (h : ByteIO.Host) (a : Args) (env : IEEE.Ambient.
   | .reduce k => k.data.publishes h a env st out.word last ∧ out.heap = a.heap
   | .rows k f => Ordered.perform k f h env a st out.heap last ∧ out.word = a.values 2
 
-inductive Candidate (text : String) where
-  | reduce (b : Binding text) (ok : b.kernel.Agrees)
-  | rows (b : Matrix.Binding text)
-  | ordered (b : Ordered.Binding text)
+/-- Once the reduction and its entry dispatch match, a conflicting
+    shape refuses the definition. Otherwise try the row helpers. -/
+def Routine.read : Reader Routine.valid := fun s ps =>
+  match Parser.reduction s ps with
+  | some k => k.accept.map fun x => ⟨.reduce x.val,x.property⟩
+  | none =>
+    match Matrix.rows s ps with
+    | some x => some ⟨.rows x.val none,x.property⟩
+    | none => (Ordered.rows s ps).map fun (x,f) => ⟨.rows x.val (some f),x.property⟩
 
-def Candidate.routine : Candidate text → Routine
-  | .reduce b _ => .reduce b.kernel
-  | .rows b => .rows b.kernel none
-  | .ordered b => .rows b.kernel (some b.final)
-
-theorem Candidate.valid (c : Candidate text) : c.routine.valid := by
-  cases c with
-  | reduce _ ok => exact ok
-  | rows b | ordered b => exact b.shape
-
-def Candidate.symbol : Candidate text → String
-  | .reduce b _ => b.symbol
-  | .rows b => b.symbol
-  | .ordered b => b.symbol
-
-def Candidate.params : Candidate text → Vars
-  | .reduce b _ => b.params
-  | .rows _ | .ordered _ => Matrix.Reader.parameters
-
-def Candidate.ordinary : Candidate text → String
-  | .reduce b _ => b.sections.ordinary
-  | .rows b => b.pieces.ordinary
-  | .ordered b => b.pieces.ordinary
-
-def recognize (text : String) : Option (Candidate text) :=
-  match binding text with
-  | some b => if ok : b.kernel.Agrees then some (.reduce b ok) else none
-  | none => (Matrix.identify text).map .rows <|> (Ordered.identify text).map .ordered
-
-structure Routed (unit : TranslationUnit) (sym : String) where
-  text : String
-  included : text ∈ unit.definitions
-  binding : Candidate text
-  named : binding.symbol = sym
-
-abbrev Routed.routine (e : Routed u s) := e.binding.routine
-
-def route (u : TranslationUnit) (sym : String) : Option (Routed u sym) :=
-  u.definitions.attach.findSome? fun ⟨text,member⟩ => do
-    let b ← recognize text
-    if named : b.symbol = sym then return ⟨text,member,b,named⟩
-    none
+abbrev Routed := Named Routine.read
+abbrev Routed.routine (e : Routed u s) := e.kernel
+def route (u : TranslationUnit) (sym : String) : Option (Routed u sym) := named Routine.read u sym
 
 end Vive.C.Views.Region

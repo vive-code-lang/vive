@@ -18,10 +18,24 @@ namespace Vive.C.Views.Region
 open Program (Next Saved)
 open Foreign (Protocol)
 
-def ordinary (text : String) :=
-  ((recognize text).map Candidate.ordinary).getD text
+/-- Share each parsed dispatch with the ordinary worker reader and
+    every call to the same symbol in the group. -/
+structure Index (u : TranslationUnit) where
+  entries : List (Definition Routine.read u)
+  complete : entries = u.definitions.attach.map (definition Routine.read u)
 
-def fallback (u : TranslationUnit) := {u with definitions := u.definitions.map ordinary}
+def index (u : TranslationUnit) : Index u := ⟨_,rfl⟩
+
+def Index.find (idx : Index u) (sym : String) : Option (Routed u sym) :=
+  idx.entries.findSome? (·.select sym)
+
+theorem Index.first (idx : Index u) (sym : String) : idx.find sym = route u sym := by
+  rw [Index.find,idx.complete,List.findSome?_map]
+  rfl
+
+def fallback (u : TranslationUnit) (idx := index u) :=
+  let ordinary (d : Definition Routine.read u) := (d.parsed.map Binding.ordinary).getD d.text
+  {u with definitions := idx.entries.map ordinary}
 
 def inputs (s : Slots) (heap : Heap) : Args :=
   ⟨fun i => (readWord s i).getD 0,fun i => (readView s i).getD ⟨none,0⟩,heap⟩

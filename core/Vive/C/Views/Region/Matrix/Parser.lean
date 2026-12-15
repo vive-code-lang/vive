@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Region.Matrix.ShapeParser
-import Vive.C.Views.Region.Dispatch
-import Vive.C.Scalar.Target.Unit
+import Vive.C.Views.Region.Entry
 
 /-!
 # The packed input, numerical expression and row store
@@ -102,37 +101,14 @@ def dispatch (k : Kernel) := complete do
 
 end Reader
 
-structure Binding (text : String) where
-  pieces : Sections
-  exact_ : pieces.source = text
-  kernel : Kernel
-  symbol : String
-  parsed : Reader.kernel pieces.helpers = some kernel
-  shape : valid kernel
-  header : Parser.signature pieces.header = some (symbol,Reader.parameters)
-  invokes : Reader.dispatch kernel pieces.decision = some ()
+def accept (s : Sections) (ps : Vars) (k : Kernel) : Option {x // valid x} :=
+  if h : valid k ∧ ps = Reader.parameters ∧ Reader.dispatch k s.decision = some () then
+    some ⟨k,h.1⟩
+  else none
 
-def identify (text : String) : Option (Binding text) := do
-  let ⟨parts,eq⟩ ← Region.Parser.sections text
-  match parsed : Reader.kernel parts.helpers,head : Region.Parser.signature parts.header with
-  | some k, some (name,ps) =>
-    if ok : valid k ∧ ps = Reader.parameters ∧ Reader.dispatch k parts.decision = some () then
-      return ⟨parts,eq,k,name,parsed,ok.1,ok.2.1 ▸ head,ok.2.2⟩
-    none
-  | _,_ => none
+def rows : Region.Reader valid := fun s ps => (Reader.kernel s.helpers).bind (accept s ps)
 
-structure Entry (unit : TranslationUnit) (sym : String) where
-  text : String
-  included : text ∈ unit.definitions
-  binding : Binding text
-  named : binding.symbol = sym
-
-abbrev Entry.kernel (e : Entry u s) := e.binding.kernel
-
-def locate (u : TranslationUnit) (sym : String) : Option (Entry u sym) :=
-  u.definitions.attach.findSome? fun ⟨text,member⟩ => do
-    let b ← identify text
-    if named : b.symbol = sym then return ⟨text,member,b,named⟩
-    none
+abbrev Entry := Named rows
+def locate := named rows
 
 end Vive.C.Views.Region.Matrix

@@ -83,25 +83,11 @@ private def verifyDispatch (k : Kernel) (vars : Vars) : Read Unit := do
 
 def routes (k : Kernel) (vars : Vars) (text : String) := complete (verifyDispatch k vars) text
 
+def reduction (s : Sections) (params : Vars) : Option Kernel := do
+  let k ← parseKernel s.helpers
+  routes k params s.decision
+  return k
+
 end Parser
-
-structure Binding (src : String) where
-  sections : Sections
-  kernel : Kernel
-  symbol : String
-  params : Vars
-  exact_ : sections.source = src
-  parsed : Parser.parseKernel sections.helpers = some kernel
-  header : Parser.signature sections.header = some (symbol,params)
-  called : Parser.routes kernel params sections.decision = some ()
-
-def binding (src : String) : Option (Binding src) := do
-  let ⟨parts,same_⟩ ← Parser.sections src
-  match a : Parser.parseKernel parts.helpers, b : Parser.signature parts.header with
-  | some k,some (symbol,params) =>
-    if c : Parser.routes k params parts.decision = some () then
-      return ⟨parts,k,symbol,params,same_,a,b,c⟩
-    none
-  | _,_ => none
 
 end Vive.C.Views.Region

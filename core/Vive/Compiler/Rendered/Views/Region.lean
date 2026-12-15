@@ -17,7 +17,8 @@ namespace Vive.Compiler.Rendered.Views.Region
 open Core
 open Native.ViewC.Region (All)
 
-def strip (product : C.Export) := {product with unit := C.Views.Region.fallback product.unit}
+def strip (product : C.Export) (idx := C.Views.Region.index product.unit) :=
+  {product with unit := C.Views.Region.fallback product.unit idx}
 
 structure Artifact (req : Request) (src tgt : Checked) (root : String) (action : Result C.Export) where
   product : C.Export
@@ -36,8 +37,9 @@ def read (req : Request) (src tgt : Checked) (root : String) (action : Result C.
   match action with
   | .error why => .error why
   | .ok product => do
-    let body ← Providers.read req src tgt root (.ok (strip product)) choices .ambient
-    let proof ← Native.ViewC.Region.check product.unit body.chain.image.all
+    let idx := C.Views.Region.index product.unit
+    let body ← Providers.read req src tgt root (.ok (strip product idx)) choices .ambient
+    let proof ← Native.ViewC.Region.check product.unit body.chain.image.all idx
     return ⟨product,rfl,body,proof.down⟩
 
 end Vive.Compiler.Rendered.Views.Region

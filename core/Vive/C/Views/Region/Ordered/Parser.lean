@@ -95,27 +95,9 @@ def kernel := complete (parse .binary32 <|> parse .binary64)
 
 end Reader
 
-structure Binding (text : String) where
-  pieces : Sections
-  exact_ : pieces.source = text
-  kernel : Matrix.Kernel
-  final : Final
-  marked : Marked
-  directives : marked.original = pieces.helpers
-  symbol : String
-  parsed : Reader.kernel marked.mark = some (kernel, final)
-  shape : Matrix.valid kernel
-  header : Parser.signature pieces.header = some (symbol,Matrix.Reader.parameters)
-  invokes : Matrix.Reader.dispatch kernel pieces.decision = some ()
-
-def identify (text : String) : Option (Binding text) := do
-  let ⟨parts,eq⟩ ← Region.Parser.sections text
-  let ⟨marked,found⟩ ← markers parts.helpers
-  match parsed : Reader.kernel marked.mark,head : Region.Parser.signature parts.header with
-  | some (k,final),some (name,ps) =>
-    if ok : Matrix.valid k ∧ ps = Matrix.Reader.parameters ∧ Matrix.Reader.dispatch k parts.decision = some () then
-      return ⟨parts,eq,k,final,marked,found,name,parsed,ok.1,ok.2.1 ▸ head,ok.2.2⟩
-    none
-  | _,_ => none
+def rows (s : Sections) (ps : Vars) : Option ({x // Matrix.valid x} × Final) := do
+  let ⟨marked,_⟩ ← markers s.helpers
+  let (k,after) ← Reader.kernel marked.mark
+  return (← Matrix.accept s ps k,after)
 
 end Vive.C.Views.Region.Ordered
