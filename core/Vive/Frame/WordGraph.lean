@@ -4,6 +4,7 @@ import Vive.Certification
 import Vive.Model.Encoding
 import Vive.Elaborate
 import Vive.Core.Check.Capabilities
+import Vive.Core.Check.Refusals
 
 namespace Vive.Frame.WordGraph
 
@@ -77,7 +78,7 @@ private def operation (p : Proc) : Op → Option Standard.Op
   | _ => none
 where system (op : System.Op) := some (.inl (.system op))
 
-private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Proc)) (pc : Nat) : Result Instruction := do
+private def instruction (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc)) (pc : Nat) : Result Instruction := do
   -- Vacant, untouched locals have no row in the projected bank. Check
   -- explicit slot operands and word indices before indexing the formal row.
   if !p.decl.locals.isEmpty then
@@ -93,8 +94,15 @@ private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Pr
   | .step (.call name _ slots []) a b => do
     let (id,callee) ← lookup name
     unless slots == List.range slots.length do throw "call operands must be a contiguous prefix in frame order"
-    let cut := Capabilities.callCut p pc callee
-    if p.decl.body[pc]!.tailCall && slots.length == p.decl.args.length then return .tail id
+    if slots.length == p.decl.args.length then
+      if p.decl.body[pc]!.tailCall then return .tail id
+      -- A fixed call can send both exits to the same return. When
+      -- their live slots differ, only the tail transfer fits.
+      if a == b && (p.code[a]! matches .ret true) then
+        let d := callee.decl
+        let split := d.yes.length != d.no.length || !(Analysis.withMembers d.yes.length d.no d.yes.all)
+        if split && d.fixedExit callee.code then return .tail id
+    let cut := Capabilities.callCut p pc callee.decl
     return .call ((slots.length,cut.1.2),cut.2) id a b
   | .step .joinStart .. => do
     unless p.decl.body[pc]!.totalFork do throw "fork can refuse launch"
@@ -103,7 +111,7 @@ private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Pr
       throw "fork operands must partition the entire frame in order"
     let (l,left) ← lookup site.left.name
     let (r,right) ← lookup site.right.name
-    let cut := Capabilities.forkCut p site left right
+    let cut := Capabilities.forkCut p site left.decl right.decl
     return .fork ((site.left.slots.length,cut.1.2),cut.2) l r site.both site.neither
   | .step (.call ..) .. => throw "call uses window preflight"
   | .step op a b =>
@@ -111,7 +119,7 @@ private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Pr
     return .step op a b
   | .fault => throw "explicit fault has no scheduler projection"
 
-partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : Certification.Result View := do
+partial def view (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc)) : Certification.Result View := do
   let failed := Certification.Failure.mk p.decl.name
   if p.decl.nativeLeaf.isSome then throw (failed none "native leaf has no scheduler body")
   if p.decl.isMethod then throw (failed none "method requires a selected implementation")
@@ -131,8 +139,8 @@ partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : 
 
 /-- Build the name table on the first call or fork. Keep thunk construction
     outside the specialized lookup so all sites share that table. -/
-@[noinline] private def targets (graph : Core.Checked) : Thunk (Std.HashMap String (Nat × Proc)) :=
-  Thunk.mk fun _ => Std.HashMap.ofList (graph.procs.mapIdx fun id q => (q.decl.name, (id,q.decl)))
+@[noinline] private def targets (graph : Core.Checked) : Thunk (Std.HashMap String (Nat × CheckedProc)) :=
+  Thunk.mk fun _ => Std.HashMap.ofList (graph.procs.mapIdx fun id q => (q.decl.name, (id,q)))
 
 def ofChecked (graph : Core.Checked) : Certification.Result (List View) :=
   let byName := targets graph

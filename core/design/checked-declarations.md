@@ -1903,6 +1903,10 @@ Some queries establish stronger or more specific results.
   operations on two literals and preserves the bits of full-width copies.
   It declines slots stored as octets. This projection checks the slot kind.
   The `typing` result covers the declared scalar type.
+  In [`calculate`](../tests/integration/tooling/middle.vive), the
+  increment uses the whole frame and cannot refuse. Both call exits
+  lead directly to a successful return. When their live slots differ,
+  the reader projects a tail call and checks the caller’s exit rows.
   `dequeRead` proves which element an admitted
   indexed or front read returns, including refusal.
 - The [journal proof](../tests/integration/foreign_callback/README.md#journal-writes-before-acknowledgement)

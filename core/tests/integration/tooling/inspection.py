@@ -436,6 +436,24 @@ def callable_bounds():
         assert selected["status"] == "proved" and selected["sourceCallable"] and selected["targetCallable"], selected
 
 
+def fixed_returns(path):
+    # Equal exit rows let the caller map either one to success. When
+    # only success supplies x, the second edge is unreachable.
+    for refusal in ("x", "-"):
+        path.write_text(f"""proc leaf in x?:word ok x err {refusal}
+  set x 1
+  return ok
+end
+pub proc run in x?:word ok x err -
+  call leaf x -> done done
+  done:
+  return ok
+end
+""")
+        row, = query("coverage", path, "run")["exports"]
+        assert row["proofs"]["scheduler"]["status"] == "proved", row
+
+
 def check():
     provider_reads()
     callable_bounds()
@@ -449,6 +467,7 @@ def check():
         scalar_inputs(Path(directory) / "scalar.vive")
         qualified_inputs(Path(directory))
         conditional_values(Path(directory))
+        fixed_returns(Path(directory) / "returns.vive")
     # Both files instantiate DequeScope. Only the root's private wrap is visible.
     file = "std/owned_deque.vive"
     wrap, = query("coverage", file, "deque_wrap")["exports"]
