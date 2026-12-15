@@ -223,7 +223,10 @@ reads `box.item.n` and then calls `box.item.score(change(edit box)?)?`
 in the same array literal. A private function with a `val` input copies
 `box.item` at its original position, before `change` edits `box`.
 An editing worker still gets the original field. A call that tests both
-exits uses the selected frame’s input modes.
+exits uses the selected frame’s input modes. In the
+[window example](../tests/migration/window_limits.vive491), the caller
+saves the inputs in order and increments `seen` even if the byte window
+is too short. The result place stays in the call.
 When a shared fragment or family calls different interfaces, the patch
 passes each caller’s choice as an input. The
 [counter and closure](../tests/migration/delegation.vive491) both use

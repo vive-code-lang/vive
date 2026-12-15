@@ -290,6 +290,9 @@ def rewrite(src):
                 args = [receiver, *args] if args != [[]] else [receiver]
             if stage is _rewrite:
                 args = _expanded(args, forwards)
+                # A full receiver frame also names the output places.
+                if offset in src.physical_receivers:
+                    args = args[:len(event["inputs"])]
             if inline:
                 fields = src.receiver_copies.setdefault(offset, {})
                 for j, (kind, _) in enumerate(event["inputs"][1:], 1):

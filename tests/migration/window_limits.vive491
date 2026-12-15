@@ -1,9 +1,19 @@
 fn pair(left right:bytes)
   guard left.len > 0, right.len > 0
 
+private fn count(edit seen:word):word
+  seen += 1
+  return seen
+
+private fn score(base:word, left right:bytes, tick:word):word
+  pair(left, right)?
+  return base +% tick
+
 fn select(src:bytes):word
-  if try pair(src[2,3], src[0,1])
-    return 1
+  seen := 0
+  if try seen.score(src[2,3], src[0,1], count(edit seen)?, value)
+    return value
+  guard seen == 1
   if try pair(src[2,18446744073709551615], src[0,1])
     return 3
   return 2
