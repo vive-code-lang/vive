@@ -170,6 +170,21 @@ pub fn caller(val n:word) -> field item member:word
         assert observe(fn, 42) == (42, 86, 49)
         self.check_framed()
 
+    def test_store_tagged_table_result(self):
+        fn = self.export("""table tint u8
+  5 7
+pub fn caller(src:bytes, edit dst:mutbytes)
+  n := word(src[0])
+  invoke tint n ?
+  n |= 512
+  bytes.write dst 0 u16be n ?
+""", [BYTE, c.c_size_t, BYTE, c.c_size_t], outputs=0)
+        key = (c.c_uint8 * 1)(1)
+        dst = (c.c_uint8 * 2)(90, 91)
+        assert not fn(key, 1, dst, 1) and list(dst) == [90, 91]
+        assert fn(key, 1, dst, 2) and list(dst) == [2, 7]
+        self.check_framed("renderedWorker", "renderedViews", "renderedExport")
+
     def test_bounded_byte_mean(self):
         fn = self.export("""pub fn caller(data:bytes, n total:word):word
   on fail return total

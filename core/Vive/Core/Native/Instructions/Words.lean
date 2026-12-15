@@ -96,7 +96,7 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
     match operand with | .reg i => e.narrowWords.contains i | _ => false
 
 @[inline] def Emitter.narrowBinary (e : Emitter) (pc dst : Nat) (op : Bin) (x y : Arg) : Bool :=
-  (LowWord.modular op && e.lowWords.contains dst) || LowWord.bitwise32 (e.fits32 pc) op x y
+  (LowWord.modular op && e.lowWords.contains dst) || LowWord.bitwise32 (e.stored32 pc) op x y
 
 def Emitter.invariantRegister (e : Emitter) (pc : Nat) (arg : Arg) : Bool := Id.run do
   let .reg i := arg | return false
