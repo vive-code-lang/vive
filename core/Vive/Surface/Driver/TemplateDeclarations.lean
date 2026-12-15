@@ -188,21 +188,17 @@ private def literalRows (arity : Nat) (c : Cursor) :=
 
 private def writtenLoop (path : String) (original : Array Token) (bound : String → Bool) : Option WrittenLoop := do
   let pos ← iterationSeparator? original bound
-  let splice := original[1]!.text == "expand"
-  let op := if splice then "expand" else "for"
-  let supplied := original[0]!.text != "static" || original[1]!.text != op || original[pos]!.text != "in"
-  let tokens := if !supplied then original else
-    let ts := original.modify 0 fun t => {t with text := "static"}
-    let ts := ts.modify 1 fun t => {t with text := op}
-    ts.modify pos fun t => {t with text := "in"}
-  -- Two written keys can name distinct columns after substitution.
-  let head := fun tokens => (Pass.finish (Frame.Family.loopHead true splice id) {path,tokens}).toOption
-  let (b,c) ← head tokens <|> do
-    -- A composed name is checked after substitution. Read its position
-    -- with a private key so the original spelling survives in the review.
-    let (b,c) ← head (tokens.map fun t => if t.text.contains '{' then
-      {t with text := "_",role := .privateWord t.text} else t)
-    return (b,{c with tokens})
+  let op := original[1]!.text
+  let mark := original[pos]!
+  let supplied := original[0]!.text != "static" || !(op matches "for" | "expand") || mark.text != "in"
+  let fields := (original.extract 2 pos).push {mark with text := "in"}
+  let head := fun tokens =>
+    (Pass.finish (Frame.Family.binders true id <* expect "in") {path,tokens}).toOption.map Prod.fst
+  -- Composed binders are checked after substitution. Keep their written keys.
+  let b ← head fields <|> head (fields.map fun t => if t.text.contains '{' then
+    {t with text := "_",role := .privateWord t.text} else t)
+  let tokens := original
+  let c : Cursor := {path,tokens,pos := pos+1}
   -- Consume the same opening as the checker. The root itself may still
   -- contain parts supplied by a future caller.
   let stop := tokens.size-4
@@ -219,7 +215,7 @@ private def writtenLoop (path : String) (original : Array Token) (bound : String
       "[" ++ (if arity == 1 then " " else ", ").intercalate cells ++ "]"
   let names := " ".intercalate b.fields.toList
   let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
-  let selector := if supplied then expression (selectorTokens original tokens (fun _ => false)) else
+  let selector := if supplied then expression (selectorTokens original original bound) else
     "static " ++ op ++ " " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input ++
       (if product then "(..)" else "")
   return ⟨b,c,product,literal?,input,selector⟩
