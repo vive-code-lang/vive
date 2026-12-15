@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.deque as ring
+import std.vector as v
+import std.map as table
+import std.result (Result)
+
+pub domain Count = word
+pub type Queue = ring.Deque<word>
+pub resource Batch data:v.Vector<word>
+pub resource Prices data:table.Map<word,word>
+pub variant Search = Found index:Count | Missing | ReadRefused derive copy forget
+
+pub fn window(q:&Queue, val start stop:Count):Result<Count,word>
+  match try ring.range(q, word(start), word(stop))
+    ok(it) =>
+      using it
+      return Ok(Count(ring.iter_len(q,it)?))
+    err => return Err(0)
+
+pub fn reversed(q:&Queue, val start stop:Count):Result<Count,word>
+  return window(q,stop,start)?
+
+pub fn join(edit left right:Batch):Result<word,word>
+  if try v.append(edit left.data,edit right.data) return Ok(0)
+  return Err(0)
+
+pub fn empty(batch:&Batch):Result<bool,word>
+  return Ok(Count(batch.data.len) == 0)
+
+pub fn index_of(batch:&Batch, val key:Count):Search
+  n := Count(batch.data.len)
+  i:Count := 0
+  while i < n
+    cell := batch.data[word(i)]?
+    if Count(cell) == key return Found(i)
+    i = i + 1
+  return Missing()
+
+pub fn member(batch:&Batch, val key:Count):Result<bool,word>
+  match index_of(batch,key)?
+    Found(_) => return Ok(true)
+    Missing => return Ok(false)
+    ReadRefused => return Err(0)
+
+pub fn zero(batch:&Batch, val key:Count):Search
+  return index_of(batch,0)?
+
+pub fn quote(view prices:Prices, val key:Count):Result<Count,word>
+  k := word(key)
+  match try table.get(&prices.data,&k)
+    ok(value) => return Ok(Count(value))
+    err => return Err(0)
+
+pub fn discard_price(view prices:Prices, val key:Count):Result<Count,word>
+  match quote(prices,key)?
+    Ok(_) => return Ok(0)
+    Err(code) => return Err(code)
+
+pub fn backwards(edit left right:Batch):Result<word,word>
+  return join(edit right,edit left)?

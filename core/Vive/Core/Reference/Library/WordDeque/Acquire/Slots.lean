@@ -15,7 +15,6 @@ abbrev Slot := Symbol Mark (Payload Mark Unit)
 abbrev Frame := Structured Mark Unit
 def view : Slot := .object (.ref (.tuple [.atom (),.word (.ref .head)]))
 def reg (n : Mark) : Slot := .word (.ref n)
-def lit (n : UInt64) : Slot := .word (.lit n)
 
 def count : Operation → Mark | .iter => .len | .range => .count
 def pos : Operation → Mark | .iter => .head | .range => .pos
@@ -53,17 +52,13 @@ theorem role (x : Input α s) (q : Operation) : (env x).object (token q) = (q.wi
     rw [x.val.valid.pos_zero]; rfl
   · rfl
 
-def args (q : Operation) (raw : Bool) : Frame :=
-  if raw then q.params view (reg .first) (reg .stop) .vacant
-  else q.arity.frame view (reg .first) (reg .stop) .vacant .vacant
+def args (q : Operation) : Frame := q.params view (reg .first) (reg .stop) .vacant
 
 def pattern (q : Operation) (raw : Bool) (s : Case) : Pattern Mark (Payload Mark Unit) where
-  args := args q raw
-  ok := !raw || s.ok q
-  out :=
-    if raw then q.params view (reg .first) (reg .stop) (if s.ok q then .object (token q) else .vacant)
-    else q.arity.frame view (reg .first) (reg .stop) (lit (if s.ok q then 0 else 1))
-      (if s.ok q then reg (count q) else lit 0)
+  args := args q
+  ok := s.ok q
+  out := q.params view (reg .first) (reg .stop)
+    (if !s.ok q then .vacant else if raw then .object (token q) else reg (count q))
 
 theorem meaning (q : Operation) (raw : Bool) (s : Case) (x : Input α s) :
     (pattern q raw s).eval (env x) = q.spec raw x.val := by

@@ -926,6 +926,15 @@ def byte_ordinals():
 
 
 def owned_collections():
+    rows = {r["sourceName"]: r["proofs"] for r in
+            query("coverage", "tests/integration/tooling/wrapped.vive")["exports"]}
+    for name, op in (("window", "deque.range"), ("join", "vector.append"), ("empty", "vector.is_empty"),
+                     ("index_of", "vector.find"), ("member", "vector.contains"), ("quote", "hashmap.get")):
+        claim = rows[name]["librarySemantics"]
+        assert claim["status"] == "proved" and claim["operation"] == op
+    for name in ("reversed", "zero", "discard_price", "backwards"):
+        assert "librarySemantics" not in rows[name], name
+
     store = query("coverage", "std/tests/sync/store.vive", "run")["exports"][0]
     assert store["proofs"]["retainedLocators"]["status"] in ("conditional", "proved")
     rows = query("coverage", "tests/integration/tooling/hash.vive")["exports"]

@@ -62,7 +62,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) 
     | .add,.ref .head,.ref .first => some ⟨.ref .sum,fun _ => word_sum _ _⟩
     | _,_,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (raw : Bool) :
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (raw : Bool) :
     Cases (q.spec (α:=α) raw) Case Mark (Payload Mark Unit) p where
   all := [⟨false,false⟩,⟨false,true⟩,⟨true,false⟩,⟨true,true⟩]
   covers := by rintro ⟨_ | _,_ | _⟩ <;> decide
@@ -75,14 +75,6 @@ private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (raw : Bool
 def raw? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation)
     (α : Type := UInt64) [Resident α] : Option (Implementation (q.spec (α:=α) true) p proc) :=
   (cases_ p q true).certify? proc
-
-def provider? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Provider p q proc) :=
-  if h : proc.decl.args.map (fun s => (s.ty,s.live)) = q.formals then
-    (raw? p proc q).map (Provider.mk h)
-  else none
-
-def observer? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Observer p q proc) :=
-  ScalarCall.certify? (cases_ p q false) proc true q.arity
 
 end Acquire
 

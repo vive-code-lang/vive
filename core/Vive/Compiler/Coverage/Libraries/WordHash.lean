@@ -39,4 +39,14 @@ def wordHash? (p : Checked) (proc worker : CheckedProc) (name : String) (types :
     else hashMethods (some p) proc.decl.args name types) | none
   return anchor name types (← method? p proc (caller name proc method))
 
+def mapValue? (p : Checked) (proc : CheckedProc) : Option Value := do
+  let d ← WordMap.Borrow.copied? p proc
+  let spec := proved [executionTheorem,"Vive.Core.Reference.Library.WordMap.Table.Unique.lookup",
+      "Vive.Core.Reference.Library.WordMap.Table.Valid.terminal"]
+    ["Tag 0 carries the stored word, including zero. On a miss, tag 1 carries zero",
+     "Preserves the map, query key and all memory including allocation counters"]
+    ["A word table satisfying Table.Valid in its declared one-field wrapper, a word key and a vacant result",
+     "Bucket count zero or a power of two from 8 to 2^63, load at most three quarters, unique keys and no holes before a resident on its probe path"]
+  return linearBound "S-LIBRARY-032" "hashmap.get" spec d.cost "skipped bucket"
+
 end Vive.Compiler.Coverage.Libraries

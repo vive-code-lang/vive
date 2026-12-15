@@ -816,7 +816,17 @@ pub fn iter(deq:&deque.Deque<word>):word
 
 Read `exports[0].bodies` for `iter` and the two deque operations
 specialized at `word`. Under `proofs`, `sourceProgram`, `sourceFramed`
-and `sourceOwnership` each report `proved`.
+and `sourceOwnership` each report `proved`. The `deque.len` claim under
+`librarySemantics` states that, for a valid word deque, the result is the
+number of live elements and the view and memory are unchanged.
+
+In the [collection client](../tests/integration/tooling/wrapped.vive),
+`window` selects a range and observes its length. The certificate checks
+the published window at the match arm and its absence on refusal.
+`index_of` reads a vector through a shared record, and `quote` reads a
+word map through a retained record. For each admitted entry, the report
+describes the returned tags and payloads. A client that substitutes a
+different key, discards the price or reverses the append gets no such claim.
 
 Append `--host-types METADATA` to a file query to bind native layout facts
 for an opaque owner at its declaring module. Each line uses the `nativeOwn`

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Lending
 import Vive.Core.Reference.Library.Adapter.Snapshot
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 import Vive.Core.Reference.Library.WordMap.Lookup
 import Vive.Core.Reference.Library.MapProbe.Borrow
 
@@ -78,5 +80,24 @@ private theorem meaning (q : Query) (b : Bool) (x : Input b K) :
 def paths [QueryKey.Reader K] [DecidableEq Instr] (q : Query) (p : Checked) : Cases (spec (K:=K) q) Bool Mark Part p :=
   ⟨[false,true],by decide,found,world,pat q,meaning q,fun b =>
     {worker:=probe.worker? p describes,primitive:=structured? (env b)}⟩
+
+open Collection.Dense.Edit
+def copied? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) :=
+  let c := (paths (K:=UInt64) .copy p).family.restrict (fun r => r.read = wordValue)
+  let plain (b) : Snapshot.Resident (some .word) (c.world b) :=
+    ⟨fun v => v matches .query | .value,fun x v h => by
+      cases v
+      case query => exact Snapshot.Represents.word _
+      case value =>
+        have same : x.val.val.read = wordValue := x.property
+        change Snapshot.Represents (some .word) x.val.val.resident
+        rw [Request.resident,same]
+        exact Snapshot.Represents.word _
+      all_goals contradiction⟩
+  let frame := Raw.reframe 3 fun i slot => match i with
+    | 0 => Raw.wrapper proc slot
+    | 1 => slot.referent
+    | _ => slot
+  Format.result.adapt? frame (Snapshot.family c plain) (fun _ _ => ⟨_,rfl⟩) proc
 
 end Vive.Core.Reference.Library.WordMap.Borrow

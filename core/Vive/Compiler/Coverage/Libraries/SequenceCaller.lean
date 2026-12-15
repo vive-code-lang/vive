@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Libraries.Report
+import Vive.Core.Reference.Library.Adapter.Lending
 import Vive.Core.Reference.Library.WordVector.Methods
 import Vive.Core.Reference.Library.ByteCopy.Methods
 import Vive.Core.Reference.Library.WordVector.Indexed
@@ -86,23 +87,27 @@ private def replyClaim : Format → Flow → String
 
 /-- Reuse the modeled SDK exits only with a proof that the whole
     caller encodes those exact exits, including its final memory. -/
-private def tagged (name : String) (m : Adapter.Raw.Contract) (f : Format) (k : Flow)
-    {I : Type} {input : I → m.Input}
-    (proof : Adapter.Implementation (fun i => f.returned (m.spec (input i)) k) p proc) : Value :=
+private def taggedIn (frame : Option Adapter.Layout) (name : String) (m : Adapter.Raw.Contract) (f : Format) (k : Flow)
+    {I : Type} {input : I → m.Input} {p : Checked} {proc : CheckedProc}
+    (proof : Adapter.Implementation (fun i => f.returned (frame.elim id Adapter.Layout.apply (m.spec (input i))) k) p proc) : Value :=
   let reply := "The caller returns normally. " ++ replyClaim f k ++ ". The remaining claims describe the modeled operation before reply encoding"
-  operation (anchor ("vector_" ++ name)) ("vector." ++ name) (methodReport m.meaning proof (some reply))
+  let text := if frame.isSome then
+    {m.meaning with input := "One-field vector records wrap " ++ m.meaning.input.decapitalize} else m.meaning
+  operation (anchor ("vector_" ++ name)) ("vector." ++ name) (methodReport text proof (some reply))
 
-private def vectorMetadata (p : Checked) (proc : CheckedProc) : Option Value := do
+private abbrev tagged := taggedIn none
+
+private def vectorMetadata (p : Checked) (proc : CheckedProc) (frame : Option Adapter.Layout := none) : Option Value := do
   let (_,true)::out := proc.decl.args.map fun s => (s.ty,s.live) | none
   -- A total query has no refusal branch to distinguish encodings.
   -- Use the declared sum or the ordinary tag-zero reply.
   let f ← (Format.outputs p out).head?
   for q in [Collection.Dense.Query.len,.capacity,.isEmpty] do
-    let some d := f.read? (q.contract.paths p) (fun _ _ => ⟨_,rfl⟩) proc | continue
+    let some d := f.adapt? frame (q.contract.paths p).family (fun _ _ => ⟨_,rfl⟩) proc | continue
     match q with
-    | .len => return tagged "len" (Collection.Methods.Storage.count .dense true) f .extract d
-    | .capacity => return tagged "capacity" (Collection.Methods.Storage.capacity .dense) f .extract d
-    | .isEmpty => return tagged "is_empty" (Collection.Methods.Storage.empty .dense) f .extract d
+    | .len => return taggedIn frame "len" (Collection.Methods.Storage.count .dense true) f .extract d
+    | .capacity => return taggedIn frame "capacity" (Collection.Methods.Storage.capacity .dense) f .extract d
+    | .isEmpty => return taggedIn frame "is_empty" (Collection.Methods.Storage.empty .dense) f .extract d
   none
 
 private def vectorInit (p : Checked) (proc : CheckedProc) : Option Value := do
@@ -192,6 +197,8 @@ private def vectorReadClaim : WordVector.Read.Query → String
   | .find .optional => "Tag 1 carries the first matching index, or tag 0 alone if the key never occurs"
   | .contains none => "Returns one if the key occurs in the live prefix and zero otherwise"
   | .contains (some .optional) => "Tag 1 carries one if the key occurs in the live prefix and zero otherwise"
+  | .search _ => "Tag 0 carries the first matching index. A miss returns tag 1 alone. The third alternative is unreachable"
+  | .member _ => "Tag 0 carries one if the key occurs in the live prefix and zero otherwise"
   | .contains _ => "Returns Ok(true) exactly when the key occurs in the live prefix"
 
 private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
@@ -202,6 +209,15 @@ private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
     [vectorReadClaim d.form,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
     ["A word vector with live length ≤ backing capacity < 2^64, word scalar inputs and fresh outputs"]
   return linearBound "S-LIBRARY-027" ("vector." ++ d.form.name) spec d.worker.cost "earlier word"
+
+def vectorValue? (p : Checked) (proc : CheckedProc) (elem : Ty) : Option Value := do
+  let view := Adapter.Raw.reframe 2 fun i x => if i = 0 then Adapter.Raw.wrapper proc x else x
+  if let some d := vectorMetadata p proc view then return d
+  if elem == .word then
+    if let some d := vectorRead p proc then return d
+  let owners := Adapter.Raw.reframe 2 fun _ v => .box v
+  let d ← Format.result.adapt? owners (Collection.Dense.Append.paths p).family (fun _ _ => ⟨_,rfl⟩) proc .status
+  return taggedIn owners "append" Collection.Dense.Methods.append .result .status d
 
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with

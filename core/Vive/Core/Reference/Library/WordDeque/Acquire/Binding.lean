@@ -1,113 +1,111 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.CallExecution
 import Vive.Core.Reference.Library.WordDeque.Acquire.Reader
-import Vive.Core.Reference.Library.Call
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 
-/-! Recover the role produced inside the scoped match. The caller’s
-    actual first call acquires the exact iterator, and the remaining
-    instructions observe it without returning it beyond its lifetime. -/
-namespace Vive.Core.Reference.Library.WordDeque
+/-! Certify the publication of a scoped iterator by the selected call.
+    The two physical spans end at the call and its selected continuation. -/
+namespace Vive.Core.Reference.Library.WordDeque.Acquire
+open Adapter Collection.Dense.Edit
 
-namespace Acquire
-open Adapter
+structure Arm (proc : CheckedProc) (q : Operation) where
+  pc : Nat
+  name : String
+  types : List Ty
+  actual : List Nat
+  yes : Nat
+  no : Nat
+  slot : Nat
+  selected : proc.code[pc]? = some (.step (.call name types actual []) yes no)
+  placed : actual[q.arity.size+1]? = some slot
 
-open Machine
-def pc : Operation → Nat | .iter => 0 | .range => 4
-def locals : Operation → Nat | .iter => 7 | .range => 11
-def roleSlot : Operation → Nat | .iter => 3 | .range => 7
-def params : Operation → List Nat | .iter => [0,3] | .range => [0,5,6,7]
-def yes (q : Operation) := pc q+1
+def Arm.enters (a : Arm proc q) (p : Checked) (input : Slots) (r : Request) (fuel : Nat) :=
+  ∀ ks, ∃ i j before after, i+j ≤ fuel ∧
+    let call := Machine.Next.next ⟨proc,a.pc,before⟩ ks r.mem
+    let exit := if (q.role r).isSome then a.yes else a.no
+    Machine.Span p r.policy i (.next (Machine.frame proc input) ks r.mem) call ∧
+    Machine.Span p r.policy j call (.next ⟨proc,exit,after⟩ ks r.mem) ∧
+    before[a.slot]? = some none ∧ after[a.slot]? = some (q.result r) ∧ Prefix (q.args r).pop after
 
-private def code (q : Operation) (name : String) (refusal : Nat) : List Instr :=
-  (match q with
-    | .iter => []
-    | .range => [.step (.set 14 (.reg 1)) 1 1,.step (.set 15 (.reg 2)) 2 2,
-                 .step (.set 5 (.reg 1)) 3 3,.step (.set 6 (.reg 2)) 4 4]) ++
-    [.step (.call name [] (params q) []) (yes q) refusal]
+theorem carries (x : Input UInt64 s) (a : Arm proc q) (t : Frame)
+    (h : t[a.slot]? = some (if s.ok q then .object (token q) else .vacant)) (v : Prefix (args q).pop t) :
+    ((env x).slots t)[a.slot]? = some (q.result x.val) ∧
+    Prefix (q.args x.val).pop ((env x).slots t) := by
+  refine ⟨?_,?_⟩
+  · simp only [Env.slots,Array.getElem?_map,h,Option.map_some,Operation.result,Operation.role,eligible x q]
+    cases s.ok q
+    · rfl
+    · exact congrArg (some ∘ some) (role x q)
+  cases q <;> exact (env x).prefix v
+
+abbrev seen (f : Option Format) (q : Operation) :=
+  f.elim (q.spec (α:=UInt64) false) (fun tag => tag.returned ∘ q.spec false)
+
+private def check [DecidableEq Instr] (p : Checked) (l : Option Format) (a : Arm proc q) (s : Case) :
+    Option (Plan (fun _ fuel => ∀ x : Input UInt64 s, a.enters p (seen l q x.val).args x.val fuel)) := do
+  let reader := (cases_ (α:=UInt64) p q false).reader s
+  let root := if l = some .pair then (args q).push .vacant else args q
+  let pre ← reader.prelude? proc a.pc root
+  match found : Machine.findProc p a.name with
+  | .error _ => none
+  | .ok target =>
+    let b := Binding.whole (env (α:=UInt64) (s:=s)) pre.out a.actual
+    let w ← reader.summarize? target b.passed pre.final
+    let next := b.resumed w.out
+    if h : target.decl.nativeLeaf.isSome = false ∧ a.actual.length ≤ w.out.size ∧
+        w.ok = s.ok q ∧ pre.out[a.slot]? = some .vacant ∧
+        next[a.slot]? = some (if s.ok q then .object (token q) else .vacant) ∧
+        Prefix (args q).pop next then
+      return ⟨pre.cost.call w.cost,fun n fuel limit x ks => by
+        obtain ⟨plain,enough,ok,fresh,wrote,kept⟩ := h
+        obtain ⟨i,hi,path⟩ := pre.path.span x ks
+        obtain ⟨j,hj,run⟩ := Machine.Span.call (f:=site env proc a.pc pre.out x) (ks:=ks)
+          a.selected (b.prepare x) found plain (w.returns x) (b.resume x w.out enough)
+        have eq : (env x).slots root = (seen l q x.val).args := by
+          unfold root
+          rcases l with _ | (_ | _ | _) <;> cases q <;> rfl
+        have status : w.ok = (q.role x.val).isSome := by
+          exact ok.trans (Bool.eq_iff_iff.mpr ((eligible x q).symm.trans (accepted q x.val).symm))
+        rw [←eq]
+        refine ⟨i,j,_,_,?_,path,?_,?_,carries x a next wrote kept⟩
+        · rw [Cost.call_bound] at limit
+          change i ≤ pre.cost.fixed at hi
+          change j ≤ w.cost.fixed+1 at hj
+          unfold Cost.bound at limit
+          omega
+        · rw [← status]; exact run
+        · simp [Env.slots,fresh,Env.value]⟩
+    none
 
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  target : Library.Worker p (Provider p q)
-  selected : target.proc.decl.sourceName = "deque_" ++ q.name
-  vacant : VacantLocals proc (locals q)
-  refusal : Nat
-  leading : proc.code.toList.take (pc q+1) = code q target.name refusal
-  observer : Observer p q proc
+  layout : Option Format
+  arm : Arm proc q
+  observer : Implementation (seen layout q) p proc
+  plan : Plan (fun _ fuel => ∀ s (x : Input UInt64 s), arm.enters p (seen layout q x.val).args x.val fuel)
+
+theorem Certificate.entered (c : Certificate p proc q) (r : Request) :
+    c.arm.enters p (seen c.layout q r).args r c.plan.cost.fixed :=
+  c.plan.proves 0 _ (Nat.le_refl _) (classify r) ⟨r,rfl⟩
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) :
     Option (Certificate p proc q) := do
-  let some (.step _ _ refusal) := proc.code[pc q]? | none
-  let t ← Library.Worker.find? p proc (pc q) (provider? p · q)
-  if h : t.proc.decl.sourceName = "deque_" ++ q.name ∧ VacantLocals proc (locals q) ∧
-      proc.code.toList.take (pc q+1) = code q t.name refusal then
-    return ⟨t,h.1,h.2.1,refusal,h.2.2,← observer? p proc q⟩
-  none
+  let n := q.arity.size+1
+  let l : Option Format ← match (proc.decl.args.drop n).map (·.ty) with
+    | [Ty.word] => some none
+    | [Ty.named name _] => if Format.sum? p name = some .result then some (some .result) else none
+    | [Ty.word,.word] => some (some .pair)
+    | _ => none
+  let cfg := cases_ (α:=UInt64) p q false
+  let observe : (form : Option Format) → Option (Implementation (seen form q) p proc)
+    | none => cfg.certify? proc
+    | some t => t.read? cfg (fun _ _ => ⟨_,rfl⟩) proc
+  let pc ← proc.code.findIdx? fun op => op matches .step (.call ..) ..
+  match h : proc.code[pc]? with
+  | some (.step (.call name ts actual []) y no) =>
+    match k : actual[n]? with
+    | none => none
+    | some i =>
+      let arm : Arm proc q := ⟨pc,name,ts,actual,y,no,i,h,k⟩
+      return ⟨l,arm,← observe l,← Plan.partition cfg.all cfg.covers (check p l arm)⟩
+  | _ => none
 
-private theorem site (c : Certificate p proc q) (i : Nat) (h : i < pc q+1) :
-    proc.code[i]? = (code q c.target.name c.refusal)[i]? := by
-  simpa [List.getElem?_take,h] using congrArg (fun xs => xs[i]?) c.leading
-
-private def copies (r : Request) (a b c d : Option Value) : Slots :=
-  #[some r.deq.view,word r.a,word r.b,none,none,c,d,none,none,none,none,none,none,none,a,b]
-private def before (q : Operation) (r : Request) :=
-  match q with
-  | .iter => #[some r.deq.view,none,none,none,none,none,none,none,none,none]
-  | .range => copies r (word r.a) (word r.b) (word r.a) (word r.b)
-
-private theorem setup (c : Certificate p proc q) (r : Request) :
-    exec p r.policy (fuel+pc q) (frame proc (r.args true q.arity)) [] r.mem =
-      run p r.policy proc r.mem fuel (pc q) (before q r) := by
-  rw [frame,entry_vacant_locals c.vacant]
-  cases q
-  · rfl
-  · let a := word r.a
-    let b := word r.b
-    have s : runOp r.policy (copies r none none none none) r.mem (.set 14 (.reg 1)) =
-        .ok ⟨true,copies r a none none none,r.mem⟩ := rfl
-    have t : runOp r.policy (copies r a none none none) r.mem (.set 15 (.reg 2)) =
-        .ok ⟨true,copies r a b none none,r.mem⟩ := rfl
-    have u : runOp r.policy (copies r a b none none) r.mem (.set 5 (.reg 1)) =
-        .ok ⟨true,copies r a b a none,r.mem⟩ := rfl
-    have v : runOp r.policy (copies r a b a none) r.mem (.set 6 (.reg 2)) =
-        .ok ⟨true,copies r a b a b,r.mem⟩ := rfl
-    exact (step (site c 0 (by decide)) s).trans ((step (site c 1 (by decide)) t).trans
-      ((step (site c 2 (by decide)) u).trans (step (site c 3 (by decide)) v)))
-
-private theorem called (c : Certificate p proc q) :
-    proc.code[pc q]? = some (.step (.call c.target.name [] (params q) []) (yes q) c.refusal) := by
-  rw [site c (pc q) (by omega)]
-  cases q <;> rfl
-
-def resumed (q : Operation) (proc : CheckedProc) (refusal : Nat) (r : Request) : Machine.Frame :=
-  let slots := restoreArgs (moveArgs (before q r) (params q)) (params q) (q.out r)
-  ⟨proc,if (q.role r).isSome then yes q else refusal,slots⟩
-
-theorem carries (q : Operation) (proc : CheckedProc) (refusal : Nat) (r : Request) :
-    (resumed q proc refusal r).slots[roleSlot q]? = some (q.result r) ∧
-    (resumed q proc refusal r).slots[0]? = some (some r.deq.view) := by
-  cases q <;> simp [resumed,roleSlot,restoreArgs,moveArgs,before,params,Operation.out,Operation.params,
-    copies,Array.set!_eq_setIfInBounds]
-
-def Certificate.enterCost (c : Certificate p proc q) := c.target.cert.worker.cost.fixed+1+pc q
-
-theorem Certificate.entered (c : Certificate p proc q) (r : Request) :
-    ∃ unused < c.enterCost, ∀ extra,
-      exec p r.policy (c.enterCost+extra) (frame proc (r.args true q.arity)) [] r.mem =
-        exec p r.policy (unused+extra) (resumed q proc c.refusal r) [] r.mem := by
-  have worker : Returns p r.policy c.target.cert.worker.cost.fixed (frame c.target.proc (q.args r)) r.mem
-      (q.role r).isSome (q.out r) r.mem := c.target.cert.worker.executes r
-  obtain ⟨full,done,pref⟩ := worker
-  have passed : prepareCall (before q r) (params q) [] = .ok (some (q.args r,[])) := by cases q <;> rfl
-  let caller : Machine.Frame := ⟨proc,pc q,before q r⟩
-  obtain ⟨unused,lt,run⟩ := Machine.prepared_call_exec caller (called c) passed
-    c.target.found c.target.ordinary done []
-  refine ⟨unused,by unfold enterCost; omega,fun extra => ?_⟩
-  have rw_ := run extra
-  have bound : (params q).length ≤ (q.out r).size := by cases q <;> exact Nat.le_refl _
-  change _ = exec p _ _ ⟨proc,_,restoreArgs (moveArgs (before q r) (params q)) (params q) full⟩ [] r.mem at rw_
-  rw [pref.restore bound] at rw_
-  rw [enterCost,Nat.add_right_comm,setup c r]
-  exact rw_
-
-end Acquire
-
-end Vive.Core.Reference.Library.WordDeque
+end Vive.Core.Reference.Library.WordDeque.Acquire

@@ -108,6 +108,7 @@ def effect? (op : Op) (s : Structured W V) (m : Nat) : Option (Adapter.Effect e 
         change (e x).object (.atom v)=.word (intWord n) at val
         simp only [runOp,readArg,(e x).held live,Env.put,Env.value,val,bind,Except.bind,pure,Except.pure]⟩
     none
+  | .scalar dst (.integer ⟨.bits,src,d⟩ (.reg i) (.lit b))
   | .scalar dst (.integer ⟨.set,src,d⟩ (.reg i) (.lit b)) => do
     if h : ty=some d ∧ src=d.rep ∧ b=0 then
       let ⟨v,live,plain⟩ ← r.pick s i
@@ -116,7 +117,7 @@ def effect? (op : Op) (s : Structured W V) (m : Nat) : Option (Adapter.Effect e 
         rw [h.1] at rep
         dsimp only
         rw [h.2.1,h.2.2, Env.put]
-        exact rep.assign ((e x).held live)⟩
+        exact rep.assign (p:=(e x).policy) ((e x).held live)⟩
     none
   | _ => none
 

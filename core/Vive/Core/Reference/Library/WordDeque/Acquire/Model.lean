@@ -51,15 +51,8 @@ def Operation.args (q : Operation) (r : Request α) := q.params (some r.deq.view
 def Operation.out (q : Operation) (r : Request α) := q.params (some r.deq.view) (word r.a) (word r.b) (q.result r)
 
 def Operation.spec (q : Operation) (raw : Bool) (r : Request α) : Call :=
-  if raw then ⟨q.args r,r.mem,r.policy,0,(q.role r).isSome,q.out r,r.mem⟩
-  else r.call true q.arity (some r.deq.view) (q.seen r) r.mem 0
-
-def Operation.formals (q : Operation) :=
-  [(Ty.ref ty,true)] ++ List.replicate q.arity.size (Ty.word,true) ++ [(Window.ty,false)]
-structure Provider (p : Checked) (q : Operation) (proc : CheckedProc) where
-  decl : proc.decl.args.map (fun s => (s.ty,s.live)) = q.formals
-  worker : Implementation (q.spec (α:=UInt64) true) p proc
-abbrev Observer (p : Checked) (q : Operation) (proc : CheckedProc) := ScalarCall true q.arity (q.spec (α:=UInt64) false) p proc
+  let observed := q.params (some r.deq.view) (word r.a) (word r.b) ((q.seen r).map Value.word)
+  ⟨q.args r,r.mem,r.policy,0,(q.role r).isSome,if raw then q.out r else observed,r.mem⟩
 
 end Acquire
 

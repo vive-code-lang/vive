@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Structure
-import Vive.Core.Reference.Library.Adapter.Cases
+import Vive.Core.Reference.Library.Adapter.Layout
 
 /-! A displaced resident can be returned in a Result or Option.
     Word clients may also return a tag and value in separate slots. -/
@@ -131,15 +131,18 @@ private def payload? (v : Symbol W (Payload W V)) :
 private theorem prefix_ (e : Env W V) (s : Template W V) :
     e.slots s.pop = (e.slots s).pop := by simp [Env.slots]
 
-def read? [DecidableEq W] [DecidableEq V] (format : Format)
-    (c : Cases spec K W (Payload W V) p)
+def adapt? [DecidableEq W] [DecidableEq V] (format : Format)
+    (frame : Option Layout) (c : Family spec K W (Payload W V) p)
     (structured : ∀ b x, ∃ e : Env W V, c.world b x = e.structured)
-    (q : CheckedProc) (flow := Flow.extract) : Option (Implementation (returned format (flow:=flow) ∘ spec) p q) := do
+    (q : CheckedProc) (flow := Flow.extract) : Option (Implementation (returned format (flow:=flow) ∘ frame.elim id Layout.apply ∘ spec) p q) := do
   if flow == .status && format != .pair then
     let some (Ty.named name _) := q.decl.args.getLast?.map (·.ty) | none
     guard (sum? p name == some format)
-  c.family.inspect? (returned format (flow:=flow)) (fun b => do
-    let t := c.pattern b
+  let project : (f : Option Layout) → c.Projection (f.elim id Layout.apply)
+    | none => fun b => some ⟨c.pattern b,fun _ => rfl⟩
+    | some l => fun b => l.template? (c.reader b) (c.pattern b)
+  c.inspect? (returned format (flow:=flow) ∘ frame.elim id Layout.apply) (fun b => do
+    let ⟨t,selected⟩ ← project frame b
     let args := if flow = .extract then t.args.pop else t.args
     let src := source flow t.args t.out
     let slot := src.back?.getD .vacant
@@ -149,7 +152,7 @@ def read? [DecidableEq W] [DecidableEq V] (format : Format)
                         out:=response format kept t.ok item (onRefusal flow t.ok) }
     return ⟨out,fun x => by
       obtain ⟨e,same⟩ := structured b x
-      change out.eval (c.world b x) = returned format (flow:=flow) (t.eval (c.world b x))
+      simp only [Function.comp_apply,←selected x]
       rw [same]
       have back : (e.structured.slots src).back?.join = e.structured.value slot := by
         simp only [slot,Env.slots,Array.back?,Array.size_map,Array.getElem?_map]
@@ -162,6 +165,12 @@ def read? [DecidableEq W] [DecidableEq V] (format : Format)
       all_goals try rfl
       all_goals by_cases copy : format == .pair <;> simp only [copy,↓reduceIte,Payload.render,eq]
       all_goals rfl⟩) q
+
+def read? [DecidableEq W] [DecidableEq V] (format : Format)
+    (c : Cases spec K W (Payload W V) p)
+    (structured : ∀ b x, ∃ e : Env W V, c.world b x = e.structured)
+    (q : CheckedProc) (flow := Flow.extract) : Option (Implementation (returned format (flow:=flow) ∘ spec) p q) :=
+  format.adapt? none c.family structured q flow
 
 end Format
 

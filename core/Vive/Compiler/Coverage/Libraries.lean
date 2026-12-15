@@ -91,6 +91,15 @@ private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
       ["The Boolean result is true exactly when the lengths and all corresponding bytes match"]
   none
 
+private def collectionValue? (p : Checked) (proc : CheckedProc) : Option Value := do
+  let ty := (← proc.decl.args.head?).ty
+  let Ty.named name _ := (match ty with | .ref t => t | _ => ty) | none
+  let [backing] := (← p.findRecord? name).fields | none
+  match backing.ty with
+  | .buf elem => Libraries.vectorValue? p proc elem
+  | .named _ [.word,.word] => Libraries.mapValue? p proc
+  | _ => none
+
 private def byInput (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc <|> Libraries.words? p proc
@@ -106,6 +115,6 @@ def librarySemantics (p : Checked) (proc : CheckedProc) (named : InstanceNames.R
     Libraries.dequeCaller? p proc name types <|> Libraries.collectionCaller? p proc name types
   byInput p proc <|> method proc (Identifier.short proc.decl.sourceName) (proc.decl.params.map Ty.var) <|>
   Libraries.firstCall? p proc named method <|>
-  Libraries.indexedRead? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|> Libraries.order? p proc
+  Libraries.indexedRead? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|> Libraries.order? p proc <|> collectionValue? p proc
 
 end Vive.Compiler.Coverage

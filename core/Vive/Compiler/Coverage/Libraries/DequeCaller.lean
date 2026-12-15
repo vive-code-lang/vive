@@ -53,14 +53,19 @@ private def dequeInit (p : Checked) (proc : CheckedProc) : Option Value := do
 private def dequeAcquire (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordDeque.Acquire.Operation.all do
     if let some c := WordDeque.Acquire.certify? p proc q then
+      if q = .iter then
+        let spec := proved [executionTheorem,"Vive.Core.Reference.Library.WordDeque.Ring.Valid.indexed"]
+          ["Returns the number of live elements, preserving the exact view and memory"] dequeAssumptions
+        return operation "S-LIBRARY-030" "deque.len" (withField spec "referenceInstructionBound" (encode c.observer.cost.fixed))
+      let error := if c.layout.isSome then "Err(0)" else "refuses invalid endpoints"
       let spec := proved ["Vive.Core.Reference.Library.WordDeque.Acquire.Certificate.entered",
         "Vive.Core.Reference.Library.WordDeque.Acquire.carries",
         executionTheorem]
         ["The selected producer publishes the exact half-open iterator window at the match-arm entry. Invalid endpoints leave the role slot vacant",
-         "The scoped observer returns the requested window length or Err(0), preserving the parent view, scalar snapshots and memory"]
+         s!"The scoped observer returns the requested window length or {error}, preserving the parent view, scalar snapshots and memory"]
         dequeAssumptions
       return operation "S-LOAN-003" ("deque." ++ q.name)
-        (withField spec "referenceInstructionBound" (encode c.observer.worker.cost.fixed))
+        (withField spec "referenceInstructionBound" (encode c.observer.cost.fixed))
   none
 
 /-- A tagged word reply can implement a deque operation without a
@@ -73,7 +78,7 @@ def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   | some (.ref (.named "Deque" [.word])) =>
     match arity with
     | 3 => pick ["len","capacity"] <|> dequeAcquire p proc
-    | 4 => pick ["get","iter_len","iter_next","iter_next_back"]
+    | 4 => pick ["get","iter_len","iter_next","iter_next_back"] <|> dequeAcquire p proc
     | _ => dequeAcquire p proc
   | some (.named "Deque" [.word]) =>
     match arity with
@@ -86,6 +91,7 @@ def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   | some (.named "DequeDrain" [.word]) => pick ["drain_next","drain_next_back","drain_finish_empty","drain_discard"]
   | some (.ref (.named "DequeDrain" [.word])) => pick ["drain_len"]
   | some (.named "DequeIntoIter" [.word]) => pick ["into_next","into_next_back","into_len","into_discard"]
+  | some (.ref (.named _ [.word])) => dequeAcquire p proc
   | some .word => dequeInit p proc
   | _ => none
 

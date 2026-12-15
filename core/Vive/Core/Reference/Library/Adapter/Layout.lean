@@ -11,6 +11,7 @@ inductive Place where
   | vacant
   | input (i : Nat)
   | output (i : Nat)
+  | box (place : Place)
   | record (outputs : List Nat)
   | change (place : Place) (path : PlacePath) (borrow : Bool)
 
@@ -25,6 +26,7 @@ def select (a : Call) : Place → Option Value
   | .vacant => none
   | .input i => a.args[i]!
   | .output i => a.out[i]!
+  | .box v => record #[select a v] [0]
   | .record is => record a.out is
   | .change v path loan => get (select a v) path loan
 
@@ -58,6 +60,12 @@ private def choose? (r : Reader e p) (c : Pattern W V) (v : Place) :
   | .vacant => some ⟨.vacant,fun _ => rfl⟩
   | .input i => some ⟨c.args[i]!,fun x => (e x).read _ _⟩
   | .output i => some ⟨c.out[i]!,fun x => (e x).read _ _⟩
+  | .box v => do
+    let ⟨s,h⟩ ← choose? r c v
+    let f ← r.primitive (.pack 0 [0]) #[s] 0
+    return ⟨f.out[0]!,fun x => by
+      rw [select,h x,←(e x).read]
+      exact packed (by simp) (f.sound x)⟩
   | .record is => do
     if h : 0 < c.out.size then
       let f ← r.primitive (.pack 0 is) c.out 0
