@@ -141,7 +141,7 @@ def _family_workers(files):
              "byte_lookup_api.vive": ("byte_translate", "translate_row_blocks")}
     sites = {(src.path, n): (src, path) for src in files.values()
              for n, (provider, _) in src.trace("family_use")
-             if (path := Path(src.locate(provider))).parent == src.draft / "core/std" and path.name in roles}
+             if src.bundled(path := Path(src.locate(provider))) in roles}
     if not sites:
         return
     bodies = {p: p.read_text().splitlines() for p in {path for _, path in sites.values()}}
@@ -181,7 +181,7 @@ def bind(files, signature):
     for src in files.values():
         for call, (provider, (line, bindings)) in src.trace("fragment_use"):
             path = Path(src.locate(provider))
-            if path not in files and path.is_relative_to(src.draft / "core/std"):
+            if src.bundled(path):
                 rebound = calls[path].setdefault((src, call, line), set())
                 rebound.update(name for name, value in bindings if value != name)
     return _expansions(files, signature, calls) if calls else ()

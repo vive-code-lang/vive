@@ -310,6 +310,13 @@ class Draft(Source):
         self._declarations = None
         self.rows = {line: list(row) for line, row in groupby(tokens, key=lambda t: t.line)}
 
+    def bundled(self, file, layer="core"):
+        """Name an SDK module only when the patch does not include its source."""
+        path = Path(file)
+        library = self.draft / layer / "std"
+        if path not in self.files and path.is_relative_to(library):
+            return path.relative_to(library).as_posix()
+
     def locate(self, name):
         path = self.labels.get(str(name), name)
         return os.path.normpath(self.path.parent / path)

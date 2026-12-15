@@ -1576,10 +1576,14 @@ def sdk_capture(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 357
     worker = src.replace("fn main():word\n", "fn main():word\n  clz := fn(x:word) => 61\n")
     alias = src.replace("fragment Align\n", "calls Short: min\nfn Short_min(x y:word):word => x\nfragment Align\n")
-    crc = draft / "core/std/native/crc32.vive"
-    files, edits = propose([crc], draft, vive=vive)
-    check_files(vive, [crc], files, edits)
-    assert not files[crc].issues
+    path.write_text("""import std/base64.vive
+fn example edit dst:mutbytes alphabet:bytes
+  base64_write_quad(edit dst, 0, alphabet, 17)?
+""")
+    for roots in ([path], [path, draft / "core/std/base64.vive"], [draft / "core/std/native/crc32.vive"]):
+        files, edits = propose(roots, draft, vive=vive)
+        check_files(vive, roots, files, edits)
+        assert not any(s.issues for s in files.values())
     private_tail = """import std/native/crc32.vive
 private asm fn trial data:bytes seed:word -> used value:word
   target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__

@@ -286,12 +286,12 @@ def qualified_aliases(files, manifests):
             src.replace(*span, name)
 
 
-def borrowed(src, sdk):
+def borrowed(src):
     """Use each imported byte protocol's new input roles on its local worker."""
     workers = ("ByteQuery_", "ByteBuilder_", "F32RowWorker_", "F32InputWorker_")
-    methods = {s["name"]: p.relative_to(sdk).as_posix() for s in src.signatures
+    methods = {s["name"]: module for s in src.signatures
                if s["scope"] == "imported" and s["name"].startswith(workers)
-               and (p := Path(s["declaration"]["file"])).is_relative_to(sdk)}
+               and (module := src.bundled(s["declaration"]["file"]))}
     if not methods:
         return {}, {}
     local = {s["name"]: s["parameters"] for s in src.signatures if s["scope"] == "local"}

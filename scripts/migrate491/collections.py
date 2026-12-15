@@ -72,11 +72,7 @@ _NAMES = {
 
 def renamed(src, origin, name):
     """Look up an export in its defining SDK file before applying local aliases."""
-    path = Path(origin)
-    sdk = src.draft / "core/std"
-    if path.parent != sdk:
-        return name
-    return _NAMES.get(path.name, {}).get(name, name)
+    return _NAMES.get(src.bundled(origin), {}).get(name, name)
 
 
 def local_name(src, name):
@@ -118,30 +114,30 @@ def _arguments(ts, i, separators=()):
         yield ts[start:]
 
 
-def _borrowed_workers(src, sdk, origins):
+def _borrowed_workers(src, origins):
     # A caller instantiates the family under its own name. The checked
     # declaration still points into the SDK, unlike the binding origin.
-    families = {sdk / "into_sequence.vive", sdk / "byte_lookup_api.vive", sdk / "sha_stream.vive",
-                sdk / "sha2_rounds.vive", sdk / "native/flushed_f32.vive"}
+    families = {"into_sequence.vive", "byte_lookup_api.vive", "sha_stream.vive",
+                "sha2_rounds.vive", "native/flushed_f32.vive"}
     for old in src.signatures:
-        path = Path(old["declaration"]["file"])
-        if path not in families or old["kind"] != "logical" or not old["public"]:
+        module = src.bundled(old["declaration"]["file"])
+        if module not in families or old["kind"] != "logical" or not old["public"]:
             continue
         params = [dict(p, mode="read") if p["type"] == "mutbytes" and p["mode"] == "edit" else p
                   for p in old["parameters"]]
-        if path.name == "into_sequence.vive" and old["name"].endswith("into_len"):
+        if module == "into_sequence.vive" and old["name"].endswith("into_len"):
             params = [dict(p, mode="read", type="&" + p["type"]) for p in params]
         if params != old["parameters"]:
             name = old["name"]
-            origins.setdefault(name, path.relative_to(sdk).as_posix())
+            origins.setdefault(name, module)
             src.shared_roles[name] = dict(old, parameters=params)
 
 
-def _ordered(src, sdk, origins):
+def _ordered(src, origins):
     """Recover a standard family's caller-supplied role from its checked worker."""
-    families = {"StableRadixRows": sdk / "radix_rows.vive", "OrderedBound": sdk / "ordered_bound.vive"}
+    families = {"StableRadixRows": "radix_rows.vive", "OrderedBound": "ordered_bound.vive"}
     workers = {s["name"]: s for s in src.signatures if s["scope"] == "local"
-               and Path(s["declaration"]["file"]) in families.values()}
+               and src.bundled(s["declaration"]["file"]) in families.values()}
     if not workers:
         return {}
     # A static list can generate several worker names at one written operand.
@@ -163,7 +159,7 @@ def _ordered(src, sdk, origins):
         head = args[0][0]
         names = sites[head.line, head.column] or {"".join(part.text for part in args[0])}
         slots = {n: workers[n]["parameters"][0] for n in names if n in workers
-                 and Path(workers[n]["declaration"]["file"]) == families[t.text]}
+                 and src.bundled(workers[n]["declaration"]["file"]) == families[t.text]}
         if not slots:
             continue
         types = {slot["type"] for slot in slots.values()}
@@ -171,7 +167,7 @@ def _ordered(src, sdk, origins):
             src.review(t.start, f"pass the data type to {t.text} for each generated worker")
             continue
         ty, = types
-        origins.update(dict.fromkeys(slots, families[t.text].name))
+        origins.update(dict.fromkeys(slots, families[t.text]))
         if t.text == "StableRadixRows":
             if not ty.startswith("mutview<"):
                 src.review(t.start, f"specify the row type of {ty}")
@@ -594,14 +590,12 @@ def rewrite(src, bindings):
     src.collection_locals = {}
     src.stored_replacements = {}
     src.fused_readers = set()
-    sdk = src.draft / "core/std"
-    origins = {n: p.relative_to(sdk).as_posix() for n, path in src.bindings["origins"]
-               if (p := Path(path)).is_relative_to(sdk)}
-    _borrowed_workers(src, sdk, origins)
-    methods, providers = interfaces.borrowed(src, sdk)
+    origins = {n: module for n, path in src.bindings["origins"] if (module := src.bundled(path))}
+    _borrowed_workers(src, origins)
+    methods, providers = interfaces.borrowed(src)
     origins.update(methods)
     origins.update((n, methods[member]) for n, member in providers.items())
-    sorters = _ordered(src, sdk, origins)
+    sorters = _ordered(src, origins)
     inferred = src.physical_inputs = {pos for pos, form in src.trace("calls") if form == "invoke"}
     receivers = {pos for pos, _ in src.trace("methods")}
     inputs = {s["name"]: s["parameters"] for s in src.signatures if s["kind"] in ("logical", "foreign")}
@@ -631,8 +625,7 @@ def rewrite(src, bindings):
     # In particular, a surviving "get" would change a copy into a live loan.
     pending = {(line, name) for line, entries in calls.items() for module, name in entries
                if module == "map.vive" and name in _NAMES[module] or name in _RESULTS}
-    aliases = {r["alias"]: p.relative_to(sdk).as_posix() for r in src.imports
-               if r["alias"] and (p := Path(r["path"])).is_relative_to(sdk)}
+    aliases = {r["alias"]: module for r in src.imports if r["alias"] and (module := src.bundled(r["path"]))}
     selected = {n: target for kind, n, target in src.bindings["selected"] if kind == "calls"}
     selected.update((n, target) for n, (kind, target) in bindings.items() if kind == "calls")
     ts = src.tokens

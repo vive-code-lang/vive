@@ -123,6 +123,12 @@ so an invalid prefix still skips later argument edits. If a later cut reads or
 forwards a name the tuple shadows, a `place` alias makes the new binding visible
 after the last initializer.
 
+When you migrate a provider alongside its caller, the patch keeps the
+provider's input modes and imports that source by relative path. For
+example, a bundled `base64_write_quad` now takes `dst`, while a migrated
+draft copy still takes `edit dst`. Keep modified SDK sources in your
+project and leave the draft compiler cache intact.
+
 A source file can still expand its own assembly fragments. If it imports
 a fragment the new SDK no longer exports, migration names it for review.
 For example, `Crc32Tail` is now private. Use

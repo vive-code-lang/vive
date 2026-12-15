@@ -41,9 +41,8 @@ def _provider(src, row):
         return module, module.rsplit(".", 1)[-1]
     path = Path(row["path"])
     for layer in ("core", "surface"):
-        library = src.draft / layer / "std"
-        if path.is_relative_to(library):
-            key = path.relative_to(library).with_suffix("")
+        if name := src.bundled(path, layer):
+            key = Path(name).with_suffix("")
             return "std." + ".".join(key.parts), key.name
     name = row.get("name", "")
     if row.get("alias") and not name.endswith(".vive") and "/" not in name and not name.startswith("std."):
@@ -533,4 +532,4 @@ def rewrite(src):
     for plan, role, member, path in references:
         plan[role] = written[path] + "." + member
         if role == "qualified":
-            plan["bundled"] = Path(path).is_relative_to(src.draft / "core/std")
+            plan["bundled"] = bool(src.bundled(path))
