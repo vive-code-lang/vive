@@ -31,7 +31,7 @@ def SlotState.origin? : SlotState → Option Nat
   | _ => none
 
 def SlotState.parents : SlotState → List Nat
-  | .loan roots => roots.roots
+  | .loan roots => inline roots.roots
   | .child owner _ => [owner]
   | .partitioned roots _ => roots
   | _ => []
@@ -66,8 +66,11 @@ structure LoanRoots where
 def SlotState.loanRoots (s : Array SlotState) (_queries : List Nat) : LoanRoots :=
   ⟨SlotState.hasLoan s⟩
 
-private def collectParents (roots : Std.HashSet Nat) (s : SlotState) :=
-  roots.insertMany s.parents
+-- Keep the growing set unique between loans. Inlining the first
+-- fold step also avoids a temporary list for a single parent.
+@[inline] private def collectParents (roots : Std.HashSet Nat) (s : SlotState) :=
+  let parents := inline s.parents
+  inline (parents.foldl Std.HashSet.insert roots)
 
 -- A single check needs no index. Multiple checks share one set of surviving parents.
 private def loanRoots (s : Array SlotState) (queries : List Nat) : LoanRoots :=
@@ -80,11 +83,13 @@ private def loanRoots (s : Array SlotState) (queries : List Nat) : LoanRoots :=
   · rfl
   · apply congrArg LoanRoots.mk
     funext i
+    have merge (xs : List Nat) (m : Std.HashSet Nat) : xs.foldl Std.HashSet.insert m = m.insertMany xs := by
+      induction xs generalizing m <;> simp_all [Std.HashSet.insertMany_cons]
     have all (xs : List SlotState) (roots : Std.HashSet Nat) :
         i ∈ xs.foldl collectParents roots ↔ i ∈ roots ∨ xs.any (·.retains i) := by
       induction xs generalizing roots with
       | nil => simp
-      | cons x xs ih => simp [ih,collectParents,SlotState.mem_parents,or_assoc]
+      | cons x xs ih => simp [ih,collectParents,merge,SlotState.mem_parents,or_assoc]
     apply Bool.eq_iff_iff.mpr
     simpa [SlotState.hasLoan] using (all s.toList {}).symm
 
