@@ -3,6 +3,7 @@ import Std.Data.HashMap
 import Vive.Analysis.Membership
 import Vive.Core.IR.FieldIdentity
 import Vive.Core.IR.Interface
+import Vive.Source.Delimited
 
 /-! Frame data shared by the frontends, checked calls and authoring queries. -/
 namespace Vive.Source
@@ -130,9 +131,12 @@ def Exit.tokens (e : Exit) (entry : List Field) : List String :=
     | f => some f.entryToken
    else []) ++ e.fields
 
+@[inline] def Exit.annotation (token : String) : Option (String × String) := do
+  let (name,some ty) ← slotField? token | none
+  if ty == "vacant" then none else some (name,ty)
+
 def Signature.resultType (s : Signature) (name : String) : Option String :=
-  (s.ok.fields ++ s.err.fields).findSome? fun token => match token.splitOn ":" with
-    | [field, type] => if field == name && type != "vacant" then some type else none
-    | _ => none
+  (s.ok.fields ++ s.err.fields).findSome? fun token =>
+    (Exit.annotation token).bind fun (key,ty) => if name == key then some ty else none
 
 end Vive.Source

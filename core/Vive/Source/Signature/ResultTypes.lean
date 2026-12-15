@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Delimited
 import Vive.Source.Signature.Types
 import Vive.Analysis.NameIndex
 
@@ -13,27 +12,13 @@ abbrev declaredType (s : Signature) (f : Formal) := f.type <|> s.resultType f.na
 abbrev withTypes (s : Signature) (visit : (Formal → Option String) → α) : α :=
   visit s.declaredType
 
-private def annotation (token : String) : Option (String × String) :=
-  match splitFields token ':' with
-  | [name,ty] => if ty == "vacant" then none else some (name,ty)
-  | _ => none
-
 private def index (s : Signature) :=
-  Analysis.NameIndex.first Prod.fst ((s.ok.fields ++ s.err.fields).filterMap annotation)
+  Analysis.Associations.table ((s.ok.fields ++ s.err.fields).filterMap Exit.annotation)
 
 private theorem lookup (s : Signature) (name : String) :
-    ((index s).get name).map Prod.snd = s.resultType name := by
-  unfold index Analysis.NameIndex.first resultType
-  generalize s.ok.fields ++ s.err.fields = xs
-  dsimp only
-  induction xs with
-  | nil => rfl
-  | cons tok xs ih =>
-    simp only [List.filterMap_cons,List.findSome?_cons,annotation,splitFields]
-    generalize tok.splitOn ":" = parts
-    match parts with
-    | [key,ty] => by_cases vacant : ty = "vacant" <;> by_cases same : key = name <;> simp_all
-    | [] | [_] | _::_::_::_ => exact ih
+    (index s)[name]? = s.resultType name := by
+  simp only [index,Analysis.Associations.lookup_table,List.lookup_eq_findSome?,resultType,
+    ←List.head?_filterMap,List.filterMap_filterMap]
 
 /-- Explicitly typed frames need no lookup. A single bare slot needs
     one search. Delay the table itself so specializing the lookup
@@ -48,7 +33,7 @@ private theorem lookup (s : Signature) (name : String) :
   let types := delayed s
   visit fun f => f.type <|> match types.get with
     | none => s.resultType f.name
-    | some table => (table.get f.name).map Prod.snd
+    | some table => table[f.name]?
 
 @[csimp] private theorem withTypes_eq : @withTypes = @withIndex := by
   funext α s visit
@@ -68,8 +53,7 @@ private theorem lookup (s : Signature) (name : String) :
 /-- Only a live slot can return a value or carry a loan. -/
 def liveSlot? (token : String) :=
   if hasMarker token '@' || hasMarker token '%' then none else
-    let parts := splitFields token ':'
-    if parts[1]? == some "vacant" then none else some (parts.head!, parts[1]?)
+    (slotField? token (complete := false)).filter (·.2 != some "vacant")
 
 /-- A written storage type inherits the entry loan. An earlier
     success annotation may also supply the origin on refusal. -/

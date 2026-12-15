@@ -7,7 +7,7 @@ import Vive.Frontend.Layouts.Propagation
     types. Callers can use signatures in the same file and exported
     signatures in other files. -/
 namespace Vive.Frontend.Layouts
-open Source (Declaration Procedure Formal Module splitFields)
+open Source (Declaration Procedure Formal Module slotField?)
 
 structure Catalog where
   declarations : Std.HashMap Site Procedure := {}
@@ -23,8 +23,8 @@ def Catalog.target? (c : Catalog) (path name : String) : Option Site :=
   if c.declarations.contains localSite then some localSite else c.publicNames[localSite.2]?
 
 def hostField? (host field : String) : Option (String × String) :=
-  match splitFields field ':' with
-  | [member,ty] => some (host ++ "." ++ member,ty)
+  match slotField? field with
+  | some (member,some ty) => some (host ++ "." ++ member,ty)
   | _ => none
 
 @[inline] def formalType? (site : Site) (typeOf : Formal → Option String) (f : Formal) : Option Job :=

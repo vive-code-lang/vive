@@ -18,6 +18,15 @@ namespace Vive.Source
     let key := word.extract ⟨i+2⟩ word.endPos
     if Text.hasPair key ':' then none else some (word.extract 0 ⟨i⟩,key)
 
+/-- Decode a local, host field or written exit. Header queries project the
+    leading name and type. Physical checks require the complete token. -/
+def slotField? (token : String) (complete := true) : Option (String × Option String) :=
+  match annotation? token with
+  | none => some (token,none)
+  | some (name,kind) =>
+    let ty := Text.before kind ':'
+    if complete && ty != kind then none else some (name,some ty)
+
 /-- Split on one scalar, preserving empty fields. -/
 abbrev splitFields (s : String) (c : Char) := s.splitOn (String.mk [c])
 

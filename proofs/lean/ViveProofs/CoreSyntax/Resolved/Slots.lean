@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Header.Fields
 import ViveProofs.CoreSyntax.Resolved.Annotation
 import ViveProofs.CoreSyntax.Types.Resolve
 
@@ -22,11 +23,11 @@ theorem slot_iff (scope : TypeScope) : slot scope.resolve params loc token = .ok
     · rename_i head spec split_
       simp only [slotType,bind_iff,pure,Except.pure,Except.ok.injEq] at h
       obtain ⟨⟨n,v⟩,name,⟨t,o⟩,origins,ty,type_,eq⟩ := h
-      exact ⟨head,spec,n,v,t,o,ty,(Text.splitOn_iff token ':').mp split_,Header.storageSlotName_iff.mp name,
+      exact ⟨head,spec,n,v,t,o,ty,Header.slotField_iff.mp split_,Header.storageSlotName_iff.mp name,
         annotation_iff.mp origins,(Types.resolve_iff _).mp type_,eq.symm⟩
     · contradiction
   · rintro ⟨head,spec,n,v,t,o,ty,split_,name,origins,type_,rfl⟩
-    have parts : token.splitOn ":" = [head,spec] := (Text.splitOn_iff token ':').mpr split_
+    have parts := (Header.slotField_iff (kind := some spec)).mpr split_
     simp [slot,parts,Header.storageSlotName_iff.mpr name,slotType,annotation_iff.mpr origins,
       (Types.resolve_iff _).mpr type_,bind,Except.bind,pure,Except.pure]
 

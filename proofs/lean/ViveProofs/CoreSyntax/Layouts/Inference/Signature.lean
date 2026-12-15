@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Header.Fields
 import ViveProofs.CoreSyntax.Layouts.Inference.Catalog
 import ViveProofs.Text.Scan
 
@@ -18,28 +19,20 @@ def Split (word name ty : String) :=
   word.toList = name.toList ++ ':' :: ty.toList ∧ ':' ∉ name.toList ∧ ':' ∉ ty.toList
 
 private def readType (name w : String) :=
-  match w.splitOn ":" with
-  | [n,ty] => if n == name && ty != "vacant" then some ty else none
-  | _ => none
+  (Vive.Source.Exit.annotation w).bind fun (key,ty) => if name == key then some ty else none
 
 def Typed (name ty w : String) := Split w name ty ∧ ty ≠ "vacant"
 
 private theorem readType_iff : readType name w = some ty ↔ Typed name ty w := by
-  constructor
-  · intro hit
-    unfold readType at hit
-    split at hit
-    · rename_i n t eq
-      split at hit
-      · rename_i ok
-        cases Option.some.inj hit
-        obtain ⟨rfl,ne⟩ := show n = name ∧ ty ≠ "vacant" by simpa using ok
-        exact ⟨(Text.splitOn_two w ':').mp eq,ne⟩
-      · cases hit
-    · cases hit
-  · rintro ⟨form,ne⟩
-    have eq : w.splitOn ":" = [name,ty] := (Text.splitOn_two w ':').mpr form
-    simp [readType,eq,ne]
+  unfold Typed Split
+  rw [← Text.splitOn_two w ':']
+  change _ ↔ w.splitOn ":" = [name,ty] ∧ ty ≠ "vacant"
+  simp only [readType,Vive.Source.Exit.annotation,Header.slotField,Vive.Source.splitFields]
+  generalize w.splitOn ":" = parts
+  match parts with
+  | [key,t] =>
+    by_cases h : t = ty <;> by_cases v : t = "vacant" <;> simp_all [eq_comm (a := key) (b := name)]
+  | [] | [_] | _::_::_::_ => simp
 
 def Result (sig : Signature) (name ty : String) :=
   ∃ pre tok post, sig.ok.fields ++ sig.err.fields = pre ++ tok :: post ∧

@@ -26,10 +26,10 @@ private theorem member_iff : hostField? host w = some (key,ty) ↔
     split at used
     · rename_i member t found
       obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj used)
-      exact ⟨member,(Text.splitOn_two _ ':').mp found,rfl⟩
+      exact ⟨member,Text.Delimited.two.mp (Header.slotField_iff.mp found),rfl⟩
     · cases used
   · rintro ⟨member,form,rfl⟩
-    have parts : w.splitOn ":" = [member,ty] := (Text.splitOn_two _ ':').mpr form
+    have parts := (Header.slotField_iff (kind := some ty)).mpr (Text.Delimited.two.mpr form)
     simp [parts]
 
 def Member (ms : List Module) (key ty : String) :=

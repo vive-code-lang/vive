@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Header.Fields
 import ViveProofs.CoreSyntax.Resolved.Annotation
 
 /-! A typed result references an existing formal. Its type resolves to
@@ -16,11 +17,9 @@ def ResultToken (token name : String) (kind : Option String) : Prop :=
   Text.Delimited ':' token.toList (name :: kind.toList)
 
 theorem exitSlot_iff : exitSlot token = .ok (name,kind) ↔ ResultToken token name kind := by
-  unfold exitSlot ResultToken Vive.Source.splitFields
-  rw [← Text.splitOn_iff]
-  change _ ↔ token.splitOn ":" = _
-  generalize token.splitOn ":" = parts
-  cases kind <;> split <;> simp_all [pure, Except.pure, throw, Option.toList]
+  unfold exitSlot ResultToken
+  rw [← Header.slotField_iff]
+  cases Vive.Source.slotField? token <;> simp
 
 def Declared (resolve : Resolve) (params : List String) (text : String) (arg : Slot) : Prop :=
   arg.ty.isHostBorrow = false ∧

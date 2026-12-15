@@ -14,8 +14,8 @@ def operandTypes (types : Std.HashMap String String) : Std.HashMap String String
     out.insert (SourceSlots.operandName name) (Surface.Frame.mapAnchors ty SourceSlots.operandName)
 
 def relabelField (name : String → String) (n : String) :=
-  if !n.contains ':' then name n else match splitFields n ':' with
-  | [label,ty] => name label ++ ":" ++ Surface.Frame.mapAnchors ty name
+  if !n.contains ':' then name n else match slotField? n with
+  | some (label,some ty) => name label ++ ":" ++ Surface.Frame.mapAnchors ty name
   | _ => name n
 
 /-- Entry positions, access modes and ownership on each exit are unchanged.

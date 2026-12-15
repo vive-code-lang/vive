@@ -41,7 +41,7 @@ def slotType (resolve : Resolve) (params : List String) (location name spelling 
   return { name, ty := ← resolve params spelling, live, origins, location := some location }
 
 def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
-  let [raw, spelling] := splitFields token ':' | throw s!"expected name:type, got '{token}'"
+  let some (raw,some spelling) := Source.slotField? token | throw s!"expected name:type, got '{token}'"
   let (name, vacant) ← SourceSlots.storageSlotName raw
   slotType resolve params location name spelling (!vacant)
 
@@ -61,10 +61,9 @@ def arguments (resolve : Resolve) (params : List String) (loc : String)
   signature.withTypes fun typeOf => signature.formals.mapM (argument resolve params loc typeOf)
 
 def exitSlot (token : String) : Result (String × Option String) :=
-  match splitFields token ':' with
-  | [name] => pure (name, none)
-  | [name, type] => pure (name, some type)
-  | _ => throw s!"invalid exit slot '{token}'"
+  match Source.slotField? token with
+  | some slot => .ok slot
+  | none => .error s!"invalid exit slot '{token}'"
 
 def liveOnExit (resolve : Resolve) (params : List String) (kind : Option String) (arg : Slot) : Result Bool := do
   let some type := kind | return true

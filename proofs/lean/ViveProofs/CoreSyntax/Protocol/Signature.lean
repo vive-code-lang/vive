@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Header.Fields
 import Vive.Source.Signature.ResultTypes
 import Vive.Frontend.Capabilities
 import ViveProofs.CoreSyntax.Protocol.Grants
@@ -65,15 +66,20 @@ private theorem preservedName (w : String) : fieldName (exitField lookup w) = fi
   simp only [exitField]
   split
   · rfl
-  simp only [liveSlot?]
   split
   · rfl
-  rename_i written pick
-  simp at pick
-  obtain ⟨_,_,rfl,rfl⟩ := pick
+  rename_i name written pick
+  have eq : fieldName w = name := by
+    simp only [liveSlot?] at pick
+    split at pick <;> try contradiction
+    rw [Header.slotField] at pick
+    unfold fieldName
+    generalize splitFields w ':' = parts at *
+    cases parts <;> simp_all [List.head!]
+  subst name
   split
   · rfl
-  cases lookup (splitFields w ':').head! (splitFields w ':')[1]?
+  cases lookup (fieldName w) written
   · rfl
   · exact fieldName_typed w _
 

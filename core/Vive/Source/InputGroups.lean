@@ -130,7 +130,7 @@ private def Plan.privateSlots (p : Plan) (sig : Source.Signature) :
   let visible := Std.HashSet.ofList (roles.map (·.name))
   let masks := (sig.ok.fields ++ sig.err.fields).filterMap fun token =>
     if visible.contains token || hasMarker token '%' || hasMarker token '@' then none
-    else (Frontend.Header.exitSlot token).toOption
+    else slotField? token
   let fields := roles.map (fun f => (f.name,f.type)) ++ masks
   let roots := fields.flatMap fun (n,ty) =>
     let args := ty.bind fun t => (Frontend.Header.annotation n t).toOption.bind Prod.snd
