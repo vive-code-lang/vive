@@ -81,26 +81,32 @@ private def windowSources? [Monad m] [Alternative m] (place : String → String)
   | .call t args, acc => producer t args acc
   | _, _ => failure
 
-private def lenders? (calls : Callables) (callee : Callable) (out : Source.Formal) : Option (List String) := do
+/-- Search the unspecialized inputs once for the selected results. -/
+private def elidedSource (calls : Callables) (c : Callable) := Thunk.mk fun _ =>
+  let calls := {calls with parameters := c.typeParams}
+  let parents := c.inputs.filterMap fun x => do
+    let ty ← x.type.bind calls.storageType?
+    guard (ty.isLoanResult && c.mode x != .take)
+    return ({name := x.name,ty} : Core.Field)
+  Core.loanSource? parents
+
+private def lenders? (calls : Callables) (callee : Callable) (out : Source.Formal)
+    (source := elidedSource calls callee) : Option (List String) := do
   let spelling ← out.type
   if let [_,roots] := spelling.splitOn "@" then return roots.split (fun c => c == '|' || c == '&')
   if let some receiver := callee.frame.openReceiver? then return [receiver]
-  let calls := {calls with parameters := callee.typeParams}
-  let parents := callee.inputs.filterMap fun x => do
-    let ty ← x.type.bind calls.storageType?
-    guard (ty.isLoanResult && callee.mode x != .take)
-    return ({name := x.name,ty} : Core.Field)
-  let parent ← Core.loanSource? parents
-  return [← parent (← calls.storageType? spelling)]
+  let parent ← source.get
+  return [← parent (← {calls with parameters := callee.typeParams}.storageType? spelling)]
 
 /-- These inputs can back a published loan or a scoped product. -/
 def resultLenders (calls : Callables) (callee : Callable) (positionsOnly := false)
     (results := callee.successResults) : List String :=
+  let source := elidedSource calls callee
   let lends := fun (ty : String) =>
     if ty.contains '@' then !positionsOnly || !(calls.storageType? ty).any Core.Ty.isLoan
     else !positionsOnly && (calls.storageType? ty).any Core.Ty.isLoanResult
   results.flatMap fun out =>
-    if out.type.any lends then (lenders? calls callee out).getD [] else []
+    if out.type.any lends then (lenders? calls callee out source).getD [] else []
 
 /-- Explicit result places can carry loans from either exit. -/
 def frameLenders (calls : Callables) (callee : Callable) : List String :=
