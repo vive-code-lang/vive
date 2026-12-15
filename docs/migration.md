@@ -1243,6 +1243,12 @@ with live owners stay checked. Packages and explicit arithmetic policies
 keep their original behavior. In the scalar example `run(0, 2)` now
 faults, while `run(0, 1)` still refuses.
 
+An invalid index or window refuses under either arithmetic policy.
+For example, with an empty byte input,
+[`input[0]`](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/build/library/bytes.vive)
+trapped in standalone draft Reference. The migrated function refuses
+even with `[trap]`.
+
 **A nested fault bypasses the caller’s failure handler.** In the
 [slot example](../tests/migration/checked_slots.vive491), draft Reference
 reported a trap for `next(4)`, while `try invoke next(4, high)` refused
