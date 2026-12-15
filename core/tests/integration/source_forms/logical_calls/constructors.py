@@ -399,6 +399,27 @@ pub fn caller(n:word) -> selected ordered choices:word
         assert observe(fn, 1) == (0x4B800000, 0x4170000010000000, 0x97000000)
         self.check_framed("sourceProgram")
 
+    def test_arithmetic_retains_the_first_matching_type_arguments(self):
+        fn = self.export("""type Mark<T,I> = T
+fn read<T,I>(v:&Mark<T,I>):&Mark<T,I>@v => &v
+fn width<T,I>(v:Mark<T,I>, x:I):I => x
+fn joined<T:float,I:float,J:float>(a:Mark<T,I>, b:Mark<T,J>):word
+  value := width(a + b, 16777217.0)?
+  return value.bits
+pub fn caller(n:word) -> first reversed wider:word
+  a:Mark<f32,f32> := f32(n)
+  b:Mark<f32,f64> := 1.0
+  byte:Mark<u8,f64> := 255
+  count:Mark<word,f32> := n
+  x := joined(a, b)?
+  y := joined(b, a)?
+  loan := read(byte +% count)?
+  z := width(loan, 16777217.0)?
+  return x, y, z.bits
+""", [WORD])
+        assert observe(fn, 2) == (0x4B800000, 0x4170000010000000, 0x4B800000)
+        self.check_framed("sourceProgram")
+
     def test_a_borrowed_float_keeps_the_first_matching_argument(self):
         fn = self.export("""type Key<T,P> = T
 type Mark<P> = Key<f32,P>

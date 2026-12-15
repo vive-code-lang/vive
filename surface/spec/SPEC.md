@@ -1602,6 +1602,13 @@ With `[c,b,a][2]` it infers `P = f64`. If `c` instead has type
 `Other<f32>` from `type Other<I> = word`, `[c,b,a][2]` keeps
 `Other<f32>`. That spelling supplies no argument to `Label<P>`.
 
+Arithmetic keeps the first written application whose storage matches
+the result. With `b:Label<f32>` and `c:Label<f64>`, both `a +% b`
+and `b +% c` carry `Label<f32>`. Reversing the operands to `c +% b`
+selects `Label<f64>`. The same rule applies inside generic procedures and
+when a call borrows the result.
+Only the data operand of a shift contributes. Predicates produce `bool`.
+
 Specializing one input can fix the storage of another. Given
 `type Byte<K> = u8` and `fn read<K>(k:K, v:&Byte<K>):&Byte<K>@v => &v`,
 a `word` argument for `k` fixes `K`. With `fn id<T>(x:T):T => x`,

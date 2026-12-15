@@ -799,6 +799,12 @@ elements or choice arms with the selected scalar storage, Surface keeps
 the first written application. Later calls match that spelling against
 their input types.
 
+A procedure body keeps a formal's applied spelling even when it
+denotes a numeric type parameter. Arithmetic keeps the first
+application with the result's storage. A call can borrow a temporary
+with that type. A shift uses its data operand alone. Predicates
+produce `bool`.
+
 A single aggregate can supply several independent type arguments.
 A different spelling of a repeated scalar leaves the other matches
 intact. Checked slots must agree after alias expansion. An open

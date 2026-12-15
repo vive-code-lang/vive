@@ -246,7 +246,7 @@ def enter (s : Callables) (name : String) (shapes : RecordShapes) : Callables ×
   let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
   let captured := TypeNames.captures proc.params fun n => shapes.direct.contains n || s.nominals.lookup? n == some n
   return ({s with nominals,captured,parameters := proc.params,parameterScope? := s.localTypes? name},
-          {shapes with procedure? := some proc,captured})
+          {shapes with procedure? := some proc,captured,scalarSlots := {}})
 
 end Callables
 

@@ -128,7 +128,7 @@ def RecordShapes.scalarOperand? (shapes : RecordShapes) (resolve : String → Op
 /-- Preserve the written referent. An alias may contain type
     arguments that determine a subsequent specialization. -/
 def RecordShapes.scalarLoan? (shapes : RecordShapes) (ty : String) : Option String := do
-  guard (ty.back == '>' || !shapes.isScalar ty)
+  guard (if ty.back == '>' then !shapes.scalarSlots.contains ty else !shapes.isScalar ty)
   if let some s := shapes.lookup? (Text.before ty '<') then
     guard (s.layout matches .reference _ | .atom (.var _))
   let ("ref",[value]) ← (shapes.application (unanchored ty)).toOption | none

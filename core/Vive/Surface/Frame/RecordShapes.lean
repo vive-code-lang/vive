@@ -106,6 +106,7 @@ structure RecordShapes where
   selectedNames : Std.HashSet String := {}
   direct : Std.HashMap String RecordShape := {}
   indirect : Option (String → Option RecordShape) := none
+  scalarSlots : Std.HashMap String Core.Ty := {}
   deriving Inhabited
 
 def RecordShapes.declared? (scope : RecordShapes) (name : String) :=
@@ -251,6 +252,7 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
   if ty.back != '>' then
     if shapes.scalarParam ty then return .var ty
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
+  if let some t := shapes.scalarSlots[ty]? then return t
   let head := Text.before ty '<'
   if head != "range" then
     let shape ← shapes.lookup? head
@@ -262,6 +264,12 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
         return ← (some (if t == .var p then value else t)).filter (·.isScalar)
   let params := shapes.procedure?.elim [] (·.params)
   (shapes.carrier? (← (Core.parseTy params ty).toOption)).filter shapes.scalarCarrier
+
+/-- A local slot's applied type can recur at each enclosing call. -/
+def RecordShapes.withSlotType (shapes : RecordShapes) (ty : String) : RecordShapes := Id.run do
+  if ty.back != '>' || shapes.scalarSlots.contains ty then return shapes
+  let some t := shapes.scalar? ty | return shapes
+  return {shapes with scalarSlots := shapes.scalarSlots.insert ty t}
 
 def RecordShapes.isScalar (shapes : RecordShapes) (ty : String) : Bool :=
   (shapes.scalar? ty).isSome

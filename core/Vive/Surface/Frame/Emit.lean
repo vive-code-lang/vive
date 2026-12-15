@@ -186,7 +186,8 @@ private def localSlot (name ty : String) (source : Option String := none) : Comp
     let word := if ty.isEmpty then name else name ++ ":" ++ ty
     let word := source.elim word (fun symbol => word ++ "=" ++ symbol)
     let newlyDeclared := if source.isNone then name :: st.newlyDeclared else st.newlyDeclared
-    (name, {st with localSlots := st.localSlots.push (name,word), types := st.types.insert name ty, newlyDeclared})
+    let shapes := if st.calls.aliases.isEmpty then st.shapes else st.shapes.withSlotType ty
+    (name, {st with localSlots := st.localSlots.push (name,word), types := st.types.insert name ty, newlyDeclared,shapes})
 
 def freshSlot (ty : String) : Compile String := do
   localSlot (← fresh) ty

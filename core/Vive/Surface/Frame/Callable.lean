@@ -92,11 +92,14 @@ def hasUnbound (bindings : Core.TypeBindings.Env) (ty : Core.Ty) : Bool :=
 
 /-- Two spellings can denote the same scalar. Keep its first application. -/
 private def AliasScope.refinesScalar (s : AliasScope) (params : List String) (old actual : Core.Ty) : Bool := Id.run do
-  unless actual matches .named .. do return false
-  let spelling := actual.spelling
-  unless AliasScope.hasArguments (some s) spelling && !AliasScope.hasArguments (some s) old.spelling do return false
+  let .named n args := actual | return false
+  if args.isEmpty && !AliasScope.hasArguments (some s) n then return false
+  if old matches .named .. then
+    if AliasScope.hasArguments (some s) old.spelling then return false
   let .ok scope := s.get | return false
-  let .ok t := scope.resolve params spelling | return false
+  if let some (_,body) := scope.alias? n then
+    if body == old && body.isScalar then return true
+  let .ok t := scope.resolve params actual.spelling | return false
   return (t.isScalar || t matches .var _) && (t == old || (scope.resolve params old.spelling).toOption.any (· == t))
 
 /-- Collect written arguments independently. Core matches the expanded slots. -/

@@ -119,10 +119,20 @@ private def OperandContext.scalarChoice (a b : Expr) (x y : String) : String := 
   if sx == sy || h.calls.aliases.isEmpty then return ty
   return (application (h.shapes.scalar? ty)).getD ty
 
+/-- Choose the first written application whose storage is the result type. -/
+private def OperandContext.typedNumber (result x y : String) : String := Id.run do
+  if !h.calls.erasesArguments || (x == result && y == result) then return result
+  let fits := fun t => h.calls.hasArguments t &&
+    (t == result || (h.shapes.scalar? t).any fun k => some k == h.shapes.scalar? result)
+  if fits x then return x
+  return if fits y then y else result
+
 @[inline] private def OperandContext.binaryScalar (op : String) (a b : Expr) (x y : String)
     (mixed := true) : String :=
   if op == "^" && h.shapes.boolean x && h.shapes.boolean y then "bool"
-  else h.shapes.operandType a b x y (mixed && commonArithmetic op)
+  else if h.calls.erasesArguments && (x == y || (b matches .literal ..) || (decimalAtom? b).isSome) &&
+      h.calls.hasArguments x && (h.shapes.bitType? x).isSome then x
+  else h.typedNumber (h.shapes.operandType a b x y (mixed && commonArithmetic op)) x y
 
 private def Callables.prefers (s : Callables) (old next : String) : IntegerFit → Bool
   | .identity => s.hasArguments next && !s.hasArguments old
@@ -518,8 +528,8 @@ def OperandContext.selection?
   -- Matching hints or a plain literal need no widening, even for min and max.
   let mixed := x != y && !(b matches .literal ..) && !(a matches .literal ..)
   if mixed then
-    if let some ty ← h.integerContext? a b x y then return ty
-    if extremum op then return (h.shapes.selectionType? a b x y).getD "word"
+    if let some ty ← h.integerContext? a b x y then return h.typedNumber ty x y
+    if extremum op then return h.typedNumber ((h.shapes.selectionType? a b x y).getD "word") x y
   return h.binaryScalar op a b x y mixed
 
 /-- A bare name supplies its scalar value in a fresh binding. -/
@@ -705,7 +715,11 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α
   let e := h.term x
   if (e matches .unary ..) && !arithmeticInput e then return none
   let some formal := h.calls.readType? c f | return none
+  let arith := arithmeticInput e && h.calls.erasesArguments
   if let .ref t := formal then
+    if arith && scalarRead t then
+      if let some ty ← h.typedPeer? x then
+        if h.calls.hasArguments ty && ((t matches .var _) || h.shapes.scalar? ty == some t) then return some ty
     unless t.isScalar && c.needsContext f e do return none
     return some (h.calls.spelling (if scalarInputSyntax e then t else formal))
   unless scalarRead formal do return none
@@ -713,7 +727,6 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α
   let precision := if applied && c.needsContext f e then some (h.calls.spelling formal) else none
   let declared := h.declared e
   let computed := e matches .call .. | .propagate .. | .field .. | .index ..
-  let arith := arithmeticInput e && h.calls.erasesArguments
   let some ty ← if declared.isSome then pure declared
     else if arith then h.typedPeer? x
     else if (computed && applied) || (← h.toOperandContext.lendsResult e) then
