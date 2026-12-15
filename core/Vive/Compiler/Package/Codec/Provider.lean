@@ -8,9 +8,7 @@ namespace Vive
 open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
-deriving instance ToJson, FromJson for Core.Assembly.Arch
-deriving instance ToJson, FromJson for Core.Assembly.Register
-deriving instance ToJson, FromJson for Core.Assembly.CpuBit
+deriving instance ToJson, FromJson for Core.Assembly.Arch, Core.Assembly.Register, Core.Assembly.CpuBit
 
 -- Runtime selectors have their own keys so older readers cannot
 -- mistake them for compiler guards.
@@ -54,20 +52,11 @@ instance : FromJson Core.Assembly.Variant where
     let clobbers ← j.getObjValAs? (List String) "clobbers"
     return {arch,features,clobbers,inputModes,instructions}
 
-deriving instance ToJson, FromJson for Core.Effects.Wait
-deriving instance ToJson, FromJson for Core.Effects.Provider
-deriving instance ToJson, FromJson for Core.Effects.Identity
-deriving instance ToJson, FromJson for Core.Effects.Event
-deriving instance ToJson, FromJson for Core.Effects.Node
-deriving instance ToJson, FromJson for Core.Effects.Flow
+deriving instance ToJson, FromJson for Core.Effects.Wait, Core.Effects.Provider, Core.Effects.Identity,
+  Core.Effects.Event, Core.Effects.Node, Core.Effects.Flow
 
-deriving instance ToJson, FromJson for Core.ForeignMode
-deriving instance ToJson, FromJson for Core.CastEvaluation
-deriving instance ToJson, FromJson for Core.ExpressionPolicy
-deriving instance ToJson, FromJson for Core.AmbientOp
-deriving instance ToJson, FromJson for Core.OwnerRead
-deriving instance ToJson, FromJson for Core.LinkedWorker
-deriving instance ToJson, FromJson for Core.LinkedCall
+deriving instance ToJson, FromJson for Core.ForeignMode, Core.CastEvaluation, Core.ExpressionPolicy,
+  Core.AmbientOp, Core.OwnerRead, Core.LinkedWorker, Core.LinkedCall
 
 -- The object carries the physical declaration. An explicit pair preserves a
 -- field loan even when its words spell an intrinsic operation.
@@ -85,10 +74,7 @@ instance : FromJson Core.RegionOp where
       return .lend address extent
     return .ofFields (← j.getObjValAs? _ "address") (← j.getObjValAs? _ "extent")
 
-deriving instance ToJson, FromJson for Core.NativeLeaf
-deriving instance ToJson, FromJson for Core.Foreign.CType
-deriving instance ToJson, FromJson for Core.Foreign.CInput
-deriving instance ToJson, FromJson for Core.Foreign.CResult
-deriving instance ToJson, FromJson for Core.Foreign.CCall
+deriving instance ToJson, FromJson for Core.NativeLeaf, Core.Foreign.CType, Core.Foreign.CInput,
+  Core.Foreign.CResult, Core.Foreign.CCall
 
 end Vive

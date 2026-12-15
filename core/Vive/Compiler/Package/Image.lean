@@ -8,21 +8,11 @@ namespace Vive
 open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.InstructionCodec
 
-deriving instance ToJson, FromJson for Core.Requirements.Property
-deriving instance ToJson, FromJson for Core.Requirements.IntegerLimit
-deriving instance ToJson, FromJson for Core.ProcInstance
-deriving instance ToJson, FromJson for Core.Requirements.Predicate
-deriving instance ToJson, FromJson for Core.Requirements.Origin
-deriving instance ToJson, FromJson for Core.Requirements.Use
+deriving instance ToJson, FromJson for Core.Requirements.Property, Core.Requirements.IntegerLimit,
+  Core.ProcInstance, Core.Requirements.Predicate, Core.Requirements.Origin, Core.Requirements.Use
 
-deriving instance ToJson, FromJson for Core.Footprint
-deriving instance ToJson, FromJson for Core.AccessPayload
-deriving instance ToJson, FromJson for Core.ExactAccess
-deriving instance ToJson, FromJson for Core.ReturnBounds.Fact
-deriving instance ToJson, FromJson for Core.ReturnBounds.Summary
-deriving instance ToJson, FromJson for Core.LoanSplit
-deriving instance ToJson, FromJson for Core.EarlySuccess
-deriving instance ToJson, FromJson for Core.CallSummary
+deriving instance ToJson, FromJson for Core.Footprint, Core.AccessPayload, Core.ExactAccess,
+  Core.ReturnBounds.Fact, Core.ReturnBounds.Summary, Core.LoanSplit, Core.EarlySuccess, Core.CallSummary
 
 namespace Compiler.Package
 
@@ -38,10 +28,7 @@ instance : FromJson FrameMasks where
     | .arr xs => fromJson? (α := Array Nat) (.arr xs)
     | j => MaskDeltas.decode <$> j.getObjValAs? (Array MaskDeltas.Change) "xor64"
 
-deriving instance ToJson, FromJson for SavedFrame
-deriving instance ToJson, FromJson for Body
-deriving instance ToJson, FromJson for Member
-deriving instance ToJson, FromJson for Unit
+deriving instance ToJson, FromJson for SavedFrame, Body, Member, Unit
 
 end Compiler.Package
 end Vive

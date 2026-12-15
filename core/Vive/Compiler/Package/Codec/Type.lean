@@ -9,14 +9,8 @@ import Vive.Core.IR.Interface
 namespace Vive
 open Lean
 open scoped Compiler.Package.TreeCodec
-deriving instance ToJson, FromJson for Core.IR.FieldIdentity
-deriving instance ToJson, FromJson for Core.IR.InterfaceMember
-deriving instance ToJson, FromJson for HostView.Element
-deriving instance ToJson, FromJson for HostView.Kind
-deriving instance ToJson, FromJson for Core.IR.WordWidth
-deriving instance ToJson, FromJson for Core.IntRep
-deriving instance ToJson, FromJson for Core.IntDomain
-deriving instance ToJson, FromJson for Core.IntType
+deriving instance ToJson, FromJson for Core.IR.FieldIdentity, Core.IR.InterfaceMember, HostView.Element,
+  HostView.Kind, Core.IR.WordWidth, Core.IntRep, Core.IntDomain, Core.IntType
 
 namespace Compiler.Package.TypeCodec
 open Core (Ty)

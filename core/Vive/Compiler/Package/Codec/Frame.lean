@@ -11,18 +11,10 @@ namespace Vive
 open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
-deriving instance ToJson, FromJson for Protocol.Kind
-deriving instance ToJson, FromJson for Protocol.Value
-deriving instance ToJson, FromJson for Channel.Side
-deriving instance ToJson, FromJson for Channel.Rights
-deriving instance ToJson, FromJson for AtomicLibrary.Ty
-deriving instance ToJson, FromJson for Interface.Settlement.Phase
-deriving instance ToJson, FromJson for ProtocolLibrary.Ty
-deriving instance ToJson, FromJson for Std.Library
+deriving instance ToJson, FromJson for Protocol.Kind, Protocol.Value, Channel.Side, Channel.Rights,
+  AtomicLibrary.Ty, Interface.Settlement.Phase, ProtocolLibrary.Ty, Std.Library
 
-deriving instance ToJson, FromJson for Core.IR.Grants
-deriving instance ToJson, FromJson for Core.IR.GrantSide
-deriving instance ToJson, FromJson for Core.IR.GrantCut
+deriving instance ToJson, FromJson for Core.IR.Grants, Core.IR.GrantSide, Core.IR.GrantCut
 /-- Most workers carry no protocol authority on any boundary. -/
 instance : ToJson Core.IR.CapabilityFrame where
   toJson f := if f.used then
@@ -34,10 +26,8 @@ instance : FromJson Core.IR.CapabilityFrame where
     if j matches .obj .leaf then return {}
     return ⟨← j.getObjValAs? _ "entry",← j.getObjValAs? _ "yes",← j.getObjValAs? _ "no"⟩
 
-deriving instance ToJson, FromJson for Core.Field
-deriving instance ToJson, FromJson for Core.HostOwnedBinding
-deriving instance ToJson, FromJson for Core.ValueUse
-deriving instance ToJson, FromJson for Core.StorageAllocator
+deriving instance ToJson, FromJson for Core.Field, Core.HostOwnedBinding, Core.ValueUse,
+  Core.StorageAllocator
 -- A Boolean denotes the original live or vacant method slot.
 instance : ToJson Core.MethodMode where
   toJson
@@ -52,10 +42,7 @@ instance : FromJson Core.MethodMode where
     | .str "edit" => .ok .edit
     | _ => .error "expected a method slot mode"
 
-deriving instance ToJson, FromJson for Core.Record
-deriving instance ToJson, FromJson for Core.ByteLiteral
-deriving instance ToJson, FromJson for Core.ByteSource
-deriving instance ToJson, FromJson for Core.FormalBinding
+deriving instance ToJson, FromJson for Core.Record, Core.ByteLiteral, Core.ByteSource, Core.FormalBinding
 /-- Package interfaces encode ordered roles separately from alternative
     parents. Keep the on-disk layout stable across compiler installations. -/
 private structure SlotImage extends Core.Field where
@@ -90,7 +77,6 @@ instance : FromJson Core.Slot where
             byteSource := s.byteSource?, derivedForget := s.derivedForget?, placeHome := s.placeHome?}
 
 
-deriving instance ToJson, FromJson for Core.WordTable
-deriving instance ToJson, FromJson for Core.ByteLayout
+deriving instance ToJson, FromJson for Core.WordTable, Core.ByteLayout
 
 end Vive

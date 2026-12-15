@@ -7,14 +7,10 @@ namespace Vive.Source
 open Lean
 open scoped Compiler.Package.TreeCodec
 
-deriving instance ToJson, FromJson for SlotMode
-deriving instance ToJson, FromJson for Formal
-deriving instance ToJson, FromJson for Field
-deriving instance ToJson, FromJson for Exit
+deriving instance ToJson, FromJson for SlotMode, Formal, Field, Exit
 private instance : ToJson Transfers := ⟨fun t => toJson t.names⟩
 private instance : FromJson Transfers := ⟨fun j => Transfers.ofList <$> fromJson? j⟩
-deriving instance ToJson, FromJson for LogicalCall
-deriving instance ToJson, FromJson for Signature
+deriving instance ToJson, FromJson for LogicalCall, Signature
 instance : ToJson Line where
   toJson x := Json.mkObj [("number",toJson x.number),
     ("words",toJson x.words),
@@ -36,12 +32,7 @@ instance : FromJson ArithmeticMode where
     let some mode := ArithmeticMode.parse? (text.splitOn " ")
       | throw s!"unknown arithmetic mode {text}"
     return mode
-deriving instance ToJson, FromJson for Procedure
-deriving instance ToJson, FromJson for TableType
-deriving instance ToJson, FromJson for ScopedPlace
-deriving instance ToJson, FromJson for TaskObservation
-deriving instance ToJson, FromJson for LabelDuties
-deriving instance ToJson, FromJson for Declaration
-deriving instance ToJson, FromJson for Module
+deriving instance ToJson, FromJson for Procedure, TableType, ScopedPlace, TaskObservation, LabelDuties,
+  Declaration, Module
 
 end Vive.Source

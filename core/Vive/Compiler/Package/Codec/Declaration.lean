@@ -8,8 +8,7 @@ namespace Vive
 open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
-deriving instance ToJson, FromJson for Core.Effects.Permit
-deriving instance ToJson, FromJson for Core.Effects.Policy
+deriving instance ToJson, FromJson for Core.Effects.Permit, Core.Effects.Policy
 
 instance : ToJson Core.Line where
   toJson x := Json.mkObj <|
@@ -39,15 +38,8 @@ instance : FromJson Core.Line where
       effectLimit := ← j.getObjValAs? _ "effectLimit",
       totalFork := ← j.getObjValAs? _ "totalFork",
       tailCall := ← j.getObjValAs? _ "tailCall"}
-deriving instance ToJson, FromJson for Core.TableSpec
-deriving instance ToJson, FromJson for Core.MapCapture
-deriving instance ToJson, FromJson for Core.MapSpec
-deriving instance ToJson, FromJson for Core.ChildWindow
-deriving instance ToJson, FromJson for Core.InterfaceImpl
-deriving instance ToJson, FromJson for Core.TypeBound
-deriving instance ToJson, FromJson for Core.Proc
-deriving instance ToJson, FromJson for Core.SliceInterface
-deriving instance ToJson, FromJson for Core.MethodBinding
+deriving instance ToJson, FromJson for Core.TableSpec, Core.MapCapture, Core.MapSpec, Core.ChildWindow,
+  Core.InterfaceImpl, Core.TypeBound, Core.Proc, Core.SliceInterface, Core.MethodBinding
 deriving instance ToJson for Core.ProcedureBindings
 
 instance : FromJson Core.ProcedureBindings where

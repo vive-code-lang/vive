@@ -33,11 +33,10 @@ private instance : ToJson (Std.HashSet String) where
   toJson s := toJson s.toList
 private instance : FromJson (Std.HashSet String) where
   fromJson? j := Std.HashSet.ofList <$> fromJson? j
-deriving instance ToJson, FromJson for Surface.Frame.LocalMark
-deriving instance ToJson, FromJson for Surface.SourcePart, Surface.Site, Surface.ColumnName, Surface.Frame.CellRole, Surface.Frame.CellSite, Surface.RangeStep, Surface.TokenRole, Surface.Token
-deriving instance ToJson, FromJson for Surface.Expr
-deriving instance ToJson, FromJson for Surface.Frame.PlaceNames, Surface.Frame.PlaceBinding
-deriving instance ToJson, FromJson for Surface.Frame.Logical.Parameter
+deriving instance ToJson, FromJson for Surface.Frame.LocalMark, Surface.SourcePart, Surface.Site,
+  Surface.ColumnName, Surface.Frame.CellRole, Surface.Frame.CellSite, Surface.RangeStep, Surface.TokenRole,
+  Surface.Token, Surface.Expr, Surface.Frame.PlaceNames, Surface.Frame.PlaceBinding,
+  Surface.Frame.Logical.Parameter
 
 private instance : ToJson Surface.Frame.PublishedInputs where
   toJson ps := toJson ps.val
@@ -50,7 +49,9 @@ private instance [ToJson α] : ToJson (Std.HashMap String α) where
 private instance [FromJson α] : FromJson (Std.HashMap String α) where
   fromJson? j := Std.HashMap.ofList <$> fromJson? j
 
-deriving instance ToJson, FromJson for Surface.Frame.HeaderRoles, Surface.Frame.Logical.SignatureTemplate
-deriving instance ToJson, FromJson for Surface.Frame.CapturedSignature, Surface.Frame.WorkerCondition, Surface.Frame.WorkerSite, Surface.Frame.FragmentHead, Surface.Frame.FragmentHeads, Surface.Frame.FragmentLocals, Surface.Frame.DeclarationFamily
+deriving instance ToJson, FromJson for Surface.Frame.HeaderRoles, Surface.Frame.Logical.SignatureTemplate,
+  Surface.Frame.CapturedSignature, Surface.Frame.WorkerCondition, Surface.Frame.WorkerSite,
+  Surface.Frame.FragmentHead, Surface.Frame.FragmentHeads, Surface.Frame.FragmentLocals,
+  Surface.Frame.DeclarationFamily
 
 end Vive.Compiler.Package

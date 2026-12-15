@@ -8,33 +8,15 @@ namespace Vive
 open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
-deriving instance ToJson, FromJson for Channel.Op
-deriving instance ToJson, FromJson for AtomicLibrary.Op
-deriving instance ToJson, FromJson for Interface.Settlement.Action
-deriving instance ToJson, FromJson for Interface.Settlement.Outcome
-deriving instance ToJson, FromJson for ProtocolLibrary.Op
-deriving instance ToJson, FromJson for HostView.Operation
-deriving instance ToJson, FromJson for BitEnd
-deriving instance ToJson, FromJson for Std.ProtocolOp
+deriving instance ToJson, FromJson for Channel.Op, AtomicLibrary.Op, Interface.Settlement.Action,
+  Interface.Settlement.Outcome, ProtocolLibrary.Op, HostView.Operation, BitEnd, Std.ProtocolOp
 
-deriving instance ToJson, FromJson for Core.IR.Arg
-deriving instance ToJson, FromJson for Core.IR.Cmp
-deriving instance ToJson, FromJson for Core.IR.LaneOp
-deriving instance ToJson, FromJson for Core.IR.LaneWidth
-deriving instance ToJson, FromJson for Core.IR.Bin
-deriving instance ToJson, FromJson for Core.IR.BankOp
-deriving instance ToJson, FromJson for Core.IR.Instruction
-deriving instance ToJson, FromJson for Core.OpenArg
-deriving instance ToJson, FromJson for Core.IntFn, Core.FloatFn, Core.OpenFn
-deriving instance ToJson, FromJson for Core.IntOp
+deriving instance ToJson, FromJson for Core.IR.Arg, Core.IR.Cmp, Core.IR.LaneOp, Core.IR.LaneWidth,
+  Core.IR.Bin, Core.IR.BankOp, Core.IR.Instruction, Core.OpenArg, Core.IntFn, Core.FloatFn, Core.OpenFn,
+  Core.IntOp
 
-deriving instance ToJson, FromJson for Core.PlacePath
-deriving instance ToJson, FromJson for Core.CallRange
-deriving instance ToJson, FromJson for Core.RefRelation
-deriving instance ToJson, FromJson for Core.ScalarOp
-deriving instance ToJson, FromJson for Core.WindowSeries
-deriving instance ToJson, FromJson for Core.WindowBorrow
-deriving instance ToJson, FromJson for Core.ObjectShape.Layout
+deriving instance ToJson, FromJson for Core.PlacePath, Core.CallRange, Core.RefRelation, Core.ScalarOp,
+  Core.WindowSeries, Core.WindowBorrow, Core.ObjectShape.Layout
 
 -- A plain layout describes an offset in bytes. Tag a row offset so that
 -- a reader cannot interpret it as a byte offset.
@@ -77,10 +59,7 @@ instance : FromJson Core.LoanExtent where
       else Core.LoanExtent.buffer <$> j.getObjValAs? Core.ObjectShape "buffer"
     | j => (Core.LoanExtent.fixed · none) <$> fromJson? j
 
-deriving instance ToJson, FromJson for Core.ObjectOp
-deriving instance ToJson, FromJson for Core.DestinationOp
-deriving instance ToJson, FromJson for Core.Operation
-deriving instance ToJson, FromJson for Core.ResidentCall
+deriving instance ToJson, FromJson for Core.ObjectOp, Core.DestinationOp, Core.Operation, Core.ResidentCall
 
 -- Stored bodies and admission keys encode the same physical instructions.
 -- Reuse the generic operation dispatch in both clients.
