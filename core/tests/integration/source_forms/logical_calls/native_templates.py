@@ -648,6 +648,18 @@ pub fn caller(inp:word) -> dst:word
         self.assertEqual(observe(fn, 91)[0], 106)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_supplied_arrow_closes_nested_worker_result(self):
+        fn = self.export("""record Box<T> value:T
+fragment Choose(place dst,syntax arg,syntax arrow)
+  work := fn(arg:word):Box<Box<word>> arrow Box(Box(arg +% arg))
+  using pair := work(7)?
+  dst = pair.value.value
+pub fn caller() -> out:word
+  expand Choose(out,3,=>)
+""", [])
+        self.assertEqual(observe(fn)[0], 14)
+        self.check_framed("sourceProgram")
+
     def test_worker_roles_shadow_bare_template_inputs(self):
         fn = self.export("""signature Data src:bytes
 fn fn(k:word):word => k

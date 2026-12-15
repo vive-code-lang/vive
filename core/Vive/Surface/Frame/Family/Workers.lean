@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Parameters
 import Vive.Source.Rows.Indented
+import Vive.Surface.IntegerOp
 import Vive.Surface.Frame.Family.Cells
 
 /-! Find written worker roles before expanding syntax inputs or static rows. -/
@@ -132,6 +133,9 @@ private def atOperator (candidate : String → Bool) (inputs : Array String)
     let key := ts[i]!.text
     -- One input cannot supply both `:=` and `=>`.
     if key == binding || !input inputs.contains key then continue
+    -- An arithmetic operator still needs its right operand. Only `>>`
+    -- can also complete a signature by closing nested type arguments.
+    if (IntegerOp.parse? ts[i-1]!.text).any (· != .shiftR) then continue
     let alternate := ts.set! i {ts[i]! with text := "=>"}
     let workers := atKeyword candidate alternate nested op
     heads := workers.map (fun h => {h with conditions := ⟨key,"=>",true⟩ :: h.conditions}) ++ heads
