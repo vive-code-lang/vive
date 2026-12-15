@@ -115,13 +115,21 @@ private theorem table {key g : String} {xs : Array Nat} {bound : Nat} (group : S
   simp [Render.table_eq,Written]
   repeat' first | apply And.intro | exact data | exact group | exact suffix_ | exact size_ | apply Single.append | decide
 
-private theorem selected (img : Vive.Surface.Frame.CodeLookup.Single.Image) (group : Single g) :
+open Vive.Surface.Frame (BytePool) in
+open Vive.Surface.Frame.CodeLookup.Single (Image) in
+private theorem selected (img : Image) (group : Single g) :
     Written (img.render g).toList := by
-  unfold Vive.Surface.Frame.CodeLookup.Single.Image.render
+  unfold Image.render
   rw [Array.toList_append,Array.toList_append]
   refine ((table group (by decide)).append (table group (by decide))).append ?_
-  have data : Single (Vive.Surface.Frame.BytePool.words img.bytes 1) :=
-    fun hit => (Grammar.ByteLiterals.decode_iff.mp (Codes.packed_literal img.bytes 1)).token.1 _ hit rfl
+  let key := (img.spellings.toList.flatMap fun item => item.1.toList).map UInt8.toNat
+  have token : img.literal = BytePool.words key.toArray 1 := by
+    simp [Image.literal,Image.foldBytes,
+      key,BytePool.words,←Array.foldl_toList,List.flatMap,List.foldl_flatten,List.foldl_map,
+      BytePool.words.put]
+  rw [token]
+  have data : Single (BytePool.words key.toArray 1) :=
+    fun hit => (Grammar.ByteLiterals.decode_iff.mp (Codes.packed_literal key.toArray 1)).token.1 _ hit rfl
   simp [Written]
   repeat' first | apply And.intro | exact group | exact data | apply Single.append | decide
 

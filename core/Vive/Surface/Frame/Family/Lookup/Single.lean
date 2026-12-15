@@ -259,14 +259,17 @@ def generate? (names : Array Item) : Option Image := do
     guard (shape.directory * cellBytes image.selectorBound ≤ budget)
     return image
 
-/-- Flatten the original spellings once for the table declaration. -/
-def Image.bytes (t : Image) : Array Nat :=
-  t.spellings.foldl (fun data (key,_) => key.foldl (fun out b => out.push b.toNat) data) #[]
+/-- Visit each byte once in spelling order. -/
+@[inline] def Image.foldBytes (t : Image) (emit : α → UInt8 → α) (init : α) :=
+  t.spellings.foldl (fun data (key,_) => key.foldl emit data) init
+
+def Image.literal (t : Image) :=
+  (t.foldBytes BytePool.appendByte "b\"").push '"'
 
 def Image.render (t : Image) (group : String) :=
   Packing.table group "selectors" t.selectors t.selectorBound ++
   Packing.table group "rows" t.rows (t.rows.foldl max 0) ++
-  #[s!"table {group}_names u8", "  " ++ BytePool.words t.bytes 1]
+  #[s!"table {group}_names u8", "  " ++ t.literal]
 
 def Shape.parameters (s : Shape) :=
   let layout := if s.width == 1 then "u8" else s!"u{8*s.width}le"

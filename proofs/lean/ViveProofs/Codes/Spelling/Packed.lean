@@ -15,7 +15,7 @@ def octets : Nat → UInt64 → List UInt8
   | width+1,n => n.toUInt8 :: octets width (n >>> 8)
 
 private def escaped (b : UInt8) :=
-  if BytePool.words.plain (Char.ofUInt8 b) then [Char.ofUInt8 b] else
+  if BytePool.appendByte.plain (Char.ofUInt8 b) then [Char.ofUInt8 b] else
     if b == 0 then ['\\','0'] else Text.Hex.escaped b
 
 private theorem literal_body (data : List UInt8) : Body true (data.flatMap escaped ++ ['"']) data := by
@@ -25,7 +25,7 @@ private theorem literal_body (data : List UInt8) : Body true (data.flatMap escap
     simp only [List.flatMap_cons,List.append_assoc,escaped]
     split
     · rename_i plain
-      simp [BytePool.words.plain] at plain
+      simp [BytePool.appendByte.plain] at plain
       obtain ⟨⟨⟨lo,hi⟩,mark⟩,slash⟩ := plain
       have small : b.toUInt32 ≤ 127 := Nat.le_trans hi (by decide)
       have raw := Body.raw mark slash (fun eq => by rw [eq] at lo; contradiction) ih
@@ -40,7 +40,7 @@ private theorem put_eq (width : Nat) (n : UInt64) (text : String) :
   | zero => simp [BytePool.words.put,octets]
   | succ k ih =>
     rw [BytePool.words.put,ih]
-    simp only [octets,List.flatMap_cons,escaped,inline]
+    simp only [octets,List.flatMap_cons,escaped,BytePool.appendByte,inline]
     split
     · simp [List.append_assoc]
     split <;> simp [Text.Hex.append_byte,Text.Hex.two_digits,Text.Hex.escaped,List.append_assoc]
