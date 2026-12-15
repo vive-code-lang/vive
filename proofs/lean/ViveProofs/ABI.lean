@@ -4,6 +4,7 @@ import ViveProofs.ABI.BorrowedOwners
 import ViveProofs.ABI.Tuple.Services.Closed
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Aggregates.Staged
+import ViveProofs.ABI.Aggregates.Incoming
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Vectors.Destructor
 import ViveProofs.ABI.Mapped.Owners.Receipts

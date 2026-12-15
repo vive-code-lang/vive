@@ -2,6 +2,7 @@
 import Vive.Compiler.ProofReport.Claims
 import Vive.Compiler.Rendered.Aggregates.Public
 import Vive.Compiler.Rendered.Aggregates.Staged
+import Vive.Compiler.Rendered.Aggregates.Incoming
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -50,8 +51,7 @@ def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result
   let ordinary := q.decl.args.all (·.ty == .word)
   let k := q.decl.args.countP (!·.live)
   guard (ordinary || k == 1 && q.decl.args.all fun v => match Native.MappedC.logical v.ty with
-    | some .word | some .flag => true
-    | some (.product _) => !v.live
+    | some .word | some .flag | some (.product _) => true
     | _ => false)
   guard (src.procs.any (fun p => p.decl.slots.any (fun s => s.ty matches .named ..)))
   let u ← external.get.toOption
@@ -59,18 +59,26 @@ def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result
   let l ← lowering.get.toOption
   let n := q.decl.args.length-k
   if !ordinary then
-    let c ← (Rendered.Aggregates.Staged.read src l.graph q.decl.name u (Optimization.choices l)).toOption
-    let refs := ["source","source_to_c","c_to_source","defined","rejected"]
-    let report := proved (refs.map ("ViveProofs.ABI.Aggregates.Staged." ++ ·))
-      ["The public adapter and its complete worker group are read from the same C unit, including guarded aggregate declarations",
-       "For admitted inputs the original graph and the public call agree on completed statuses, the live result and the final provider state. The Reference heap is preserved",
-       "Success commits one scalar or one ready snapshot. Refusal preserves the destination. Out-of-domain inputs refuse before any provider call",
-       "Each finite C execution avoids undefined modeled reads and operations"]
-      ["Inputs in the declared unsigned and boolean carriers, and a writable destination of the declared C type",
-       "Synchronous providers initialize their promised output stages and return without escaping pointers",
-       "Sufficient call stack and a C toolchain implementing the modeled integer operations, preprocessing and calling conventions"]
-    return counted report (details u.unit c.worker.image.keys ++
-      [("inputs",encode n),("providers",encode u.providers.length)])
+    let (base,extra,claims,assumptions,keys) ← if q.decl.args.any (fun v => v.live && (v.ty matches .named ..)) then do
+      let c ← (Rendered.Aggregates.Incoming.read src l.graph q.decl.name u (Optimization.choices l)).toOption
+      pure ("Incoming",["preflight","ranges"],
+        ["The adapter checks input alignment, byte ranges, separation from the destination, readiness and the declared bounds on active members"],
+        ["Typed arguments, matching initialized snapshot members and ready bytes on paths that read them, and the declared native sizes and alignments"],
+        c.worker.image.keys)
+    else do
+      let c ← (Rendered.Aggregates.Staged.read src l.graph q.decl.name u (Optimization.choices l)).toOption
+      pure ("Staged",[],["Out-of-domain inputs refuse before any provider call"],
+        ["Inputs in the declared unsigned and boolean carriers"],c.worker.image.keys)
+    let refs := ["source","source_to_c","c_to_source","defined","rejected"] ++ extra
+    let report := proved (refs.map ("ViveProofs.ABI.Aggregates." ++ base ++ "." ++ ·))
+      (["The public adapter and its complete worker group are read from the same C unit, including guarded aggregate declarations",
+        "For admitted inputs the original graph and the public call agree on completed statuses, the live result and the final provider state. The Reference heap is preserved",
+        "Success commits one scalar or one ready snapshot. Refusal preserves the destination. Preflight refusal does not enter the worker",
+        "Each finite C execution avoids undefined modeled reads and operations"] ++ claims)
+      (assumptions ++ ["A writable destination of the declared C type",
+        "Synchronous providers initialize their promised output stages and return without escaping pointers",
+        "Sufficient call stack and a C toolchain implementing the modeled integer and range operations, preprocessing and calling conventions"])
+    return counted report (details u.unit keys ++ [("inputs",encode n),("providers",encode u.providers.length)])
   let c ← (Rendered.Aggregates.Public.read src l.graph q.decl.name n k false (.ok u) (Optimization.choices l)).toOption
   let refs := ["source","correspondence","defined","invalid_destination","ranges"]
   let refs := if k == 0 then refs ++ ["status_iff"] else refs

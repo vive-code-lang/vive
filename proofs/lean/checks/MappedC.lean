@@ -6,6 +6,7 @@ import Vive.Compiler.Load
 import Vive.Compiler.Coverage.Load
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Aggregates.Staged
+import ViveProofs.ABI.Aggregates.Incoming
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
 import ViveProofs.Renderer.Copying.Words
@@ -234,6 +235,38 @@ run_cmd
   let bad := {unit_ with definitions := unit_.definitions.map (·.replace "(*a0).tag;" "(*a2).tag;")}
   if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph name symbol bad).isOk then
     throwError "accepted a read of the uninitialized output tag"
+
+open Vive.C.Mapped.Body (Datum) in
+run_cmd
+  let source ← Vive.Compiler.Coverage.loadFile "../../surface/tests/public-outcomes/entry.vive"
+  let name := "pick"
+  let (graph,_) ← IO.ofExcept (source.program.prepareRoots name)
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
+  let request : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
+  let u ← IO.ofExcept (request.emit source.program name)
+  let certify := Vive.Compiler.Rendered.Aggregates.Incoming.read graph l.graph name
+  unless (certify u).isOk do throwError "unverified public snapshot inputs"
+  let lhs := Datum.tagged 0 0 [.word 6]
+  let rhs := Datum.tagged 1 1 [.word 2]
+  let service : Vive.C.Scalar.Foreign.Service Unit := fun _ _ st => (⟨false,#[]⟩,st)
+  let old := some (Vive.C.Mapped.Body.Public.Cell.mk rhs (some 1))
+  let run := fun (pos : UInt64) (byte : UInt8) (left : Option Datum) (flag : Bool) =>
+    let f : Vive.C.Mapped.Body.Snapshots.Caller := {
+      address := fun x => if x == "x0" then pos else if x == "x1" then 128 else 192
+      size := fun _ => 24
+      align := fun _ => 8
+      ready := fun x => some (if x == "x0" then byte else 1)
+      data := fun x => if x == "x0" then left else if x == "x1" then some rhs else some (.flag flag)}
+    (Vive.C.Mapped.Body.Snapshots.invoke u service f old () 20).1
+  for flag in [false,true] do
+    let result := some (Vive.C.Mapped.Body.Public.Cell.mk (if flag then lhs else rhs) (some 1))
+    unless run 64 1 (some lhs) flag == .returned true result do throwError "wrong selected snapshot"
+  for (pos,byte,value) in [(176,1,some lhs),(65,1,some lhs),(64,0,none),(64,1,some (.tagged 0 0 [.word 8])),
+      (64,1,some (.tagged 2 0 []))] do
+    unless run pos byte value true == .returned false old do throwError "invalid snapshot committed"
+  for (key,change_) in [("x0->ready","x1->ready"),("tag == 1","tag == 0"),("overlap(x0,","overlap(x1,")] do
+    let bad := {u.unit with definitions := u.unit.definitions.map (·.replace key change_)}
+    if (certify {u with unit := bad}).isOk then throwError "accepted changed {key}"
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd

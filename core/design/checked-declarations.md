@@ -2505,6 +2505,19 @@ destructor call has no effect when the unit defines an empty
 helper for that exact C type. Overwriting the outer record
 preserves the copies that the procedure took earlier.
 
+Try `./vive coverage surface/tests/public-outcomes/entry.vive pick`.
+This [adapter](../Vive/C/Mapped/Worker/Snapshots.lean) takes two
+snapshots and a boolean. It checks each input's alignment, byte
+range and separation from the result before reading its ready byte.
+It bounds each tag and validates the active payload before copying
+either input into a worker local. The
+[proof](../../proofs/lean/ViveProofs/ABI/Aggregates/Incoming.lean)
+checks the ordered predicates against the source declarations.
+A failed preflight preserves the caller's result and service state.
+Equivalence on admission assumes typed arguments, initialized active
+members matching the source values, and the stated C sizes and
+alignments.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does

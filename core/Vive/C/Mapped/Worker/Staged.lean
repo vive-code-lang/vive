@@ -28,16 +28,20 @@ private def parameter (ty : String) : Scalar.TokenReader (Sum Scalar.Variable St
     let (v,ts) ← Scalar.Parser.variable? .ordinary ts
     return (.inl v,ts)
 
-private def declaration (text : String) : Option (String × String × String) := do
-  let start :: define_ :: decl :: "#endif" :: body := text.splitOn "\n" | none
-  let .name alias :: ts ← consume "typedef struct {" (← Scalar.Lexer.tokenize decl) | none
-  let [.name ty,.symbol ";"] ← consume "value; uint8_t ready; }" ts | none
-  guard (Scalar.Lexer.identifier alias && Scalar.Lexer.identifier ty)
-  guard (start == "#ifndef VV_DECL_" ++ ty && define_ == "#define VV_DECL_" ++ ty)
-  return (alias,ty,String.intercalate "\n" body)
+abbrev Aliases := List (String × String)
+
+def declarations : List String → Option (Aliases × String)
+  | start :: define_ :: decl :: "#endif" :: rows => do
+    let .name alias :: ts ← Scalar.Header.consume "typedef struct {" (← Scalar.Lexer.tokenize decl) | none
+    let [.name ty,.symbol ";"] ← Scalar.Header.consume "value; uint8_t ready; }" ts | none
+    guard (Scalar.Lexer.identifier alias && Scalar.Lexer.identifier ty)
+    guard (start == "#ifndef VV_DECL_" ++ ty && define_ == "#define VV_DECL_" ++ ty)
+    let (ds,text) ← declarations rows
+    return ((ty,alias)::ds,text)
+  | rows => some ([],String.intercalate "\n" rows)
 
 def snapshot (text : String) : Option Adapter := do
-  let (alias,ty,body) ← declaration text
+  let ([(ty,alias)],body) ← declarations (text.splitOn "\n") | none
   let (none,name,params,ts) ← Scalar.Parser.Tuple.functionWith (parameter ty) body | none
   let .inr out :: rev := params.reverse | none
   let inputs ← rev.reverse.mapM (fun v => match v with | .inl x => some x | _ => none)
@@ -86,13 +90,18 @@ inductive Status where
   | returned (ok : Bool) (result : Option Cell)
   deriving Repr,DecidableEq
 
-def Adapter.finish (a : Adapter) (old : Option Cell) : Body.State → Status
+def Stage.finish (stage : Stage) (index : Nat) (old : Option Cell) : Body.State → Status
   | .running .. => .running
   | .undefined => .undefined
   | .returned false _ => .returned false old
-  | .returned true cells => match cells a.inputs.length with
+  | .returned true cells => match cells index with
     | none => .undefined
-    | some v => .returned true (some (a.stage.cell v))
+    | some v => .returned true (some (stage.cell v))
+
+def Stage.invoke (stage : Stage) (n : Nat) (u : TranslationUnit) (svc : Scalar.Foreign.Service σ)
+    (name : String) (cells : Cells) (old : Option Cell) (st : σ) (k : Nat) :=
+  let (status,final) := Body.Providers.invoke u Mapped.Words.vacant svc name cells st k
+  (stage.finish n old status,final)
 
 inductive Input where
   | word (n : UInt64)
@@ -118,7 +127,6 @@ def invoke (u : Export) (svc : Scalar.Foreign.Service σ) (xs : List Input) (old
   let some a := u.unit.definitions.getLast?.bind parse | return (.undefined,st)
   let some admit := Scalar.admitted (Scalar.lookupInputs a.inputs (values xs)) a.checks | return (.undefined,st)
   if !admit then return (.returned false old,st)
-  let (status,final) := Body.Providers.invoke u.unit Mapped.Words.vacant svc a.target (supplied xs) st fuel
-  return (a.finish old status,final)
+  return a.stage.invoke a.inputs.length u.unit svc a.target (supplied xs) old st fuel
 
 end Vive.C.Mapped.Body.Public
