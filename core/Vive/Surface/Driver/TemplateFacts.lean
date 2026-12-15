@@ -2679,14 +2679,16 @@ private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token) (inde
         ({site := j,inputs,exit? := some row} : GuardCall)
   if let some names := names? then return names.eraseDups.filterMap (emit · false inputs)
   if let some key := input token then
-    if symbolicTail then
-      -- The caller can supply the test or its separator. Keep the
-      -- trailing syntax instead of assuming an operand count.
+    if let some arg := links.get[key]?.filter (!·.argument) then
+      return (emit arg.text false (key :: inputs)).toList
+    let holes := ts.any (·.text.contains '{') (i+1) &&
+      (statementExit? f.file (ts.map fun t => {t with text := word t}) scope i key true).isSome
+    if symbolicTail || holes then
+      -- A selected test, separator or operand can change the row.
+      -- Retain its spelling instead of assuming an operand count.
       let tail := headingText (ts.extract (i+1) ts.size)
       let row := scope.use (Json.mkObj [("command",.str key),("pattern",.str tail)])
       return [{site := j,inputs := key :: tail :: inputs,exit? := some row}]
-    if let some arg := links.get[key]?.filter (!·.argument) then
-      return (emit arg.text false (key :: inputs)).toList
     return (emit key true (key :: inputs)).toList
   return (emit token.text false inputs).toList
 
