@@ -492,7 +492,8 @@ their element types. If the alias or its qualifier would select
 a syntax or static input, the report quotes that root. A single
 bare type name can select a syntax input. Compound annotations
 can also substitute static inputs. In a default, only earlier
-inputs are in scope.
+inputs are in scope. In `x:&T, syntax T=Item`, the review follows
+`Item` as the referent of `x`.
 
 An applied default or a required operand also contributes the declared
 types read by `sizeof`, `alignof`, `all_bits_valid` and numeric properties

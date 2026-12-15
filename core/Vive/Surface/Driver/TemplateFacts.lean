@@ -152,8 +152,8 @@ private def suppliedPath? (args : Captured) (root name : String) :=
     let text := if root.front == '{' then name.replace root a.text else a.text ++ name.drop root.length
     {site := a.site,text,siblings := a.siblings,spelling? := a.spelling?.filter (·.caller)}
 
-private def fixedPath (site : Origin) (args : Captured) (root name : String) :=
-  (suppliedPath? args root name).getD (some {site,text := name})
+private def compoundType (text : String) :=
+  text.front == '&' || text.contains '[' || text.contains '<'
 
 private def boundTypes (args : Captured) (text : String) (lookup : String → Option Fixed) :=
   (typeRoots [text] args.contains).flatMap fun n =>
@@ -163,10 +163,8 @@ private def boundTypes (args : Captured) (text : String) (lookup : String → Op
     different files. Keep each type's scope when forwarding the expression. -/
 private def fixedName (site : Origin) (args : Captured) (text : String) : Option Fixed :=
   let lookup := fun (name : String) =>
-    match args[name]? with
-    | some value => value
-    | none => fixedPath site args (leadingName name) name
-  if !text.contains '[' && !text.contains '<' then lookup text else
+    (args[name]? <|> suppliedPath? args (leadingName name) name).getD (some {site,text := name})
+  if !compoundType text then lookup text else
   let known := args.filterMap fun _ value => value.map (·.text)
   let refs := boundTypes args text lookup
   some {site,text := Frame.Substitution.text text known,refs? := some refs}
@@ -319,7 +317,7 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     (fixedName site args word).map fun a =>
       let refs? := a.refs?.map (·.map fun (file,ty) => (file,bound fixed ty))
       {a with text := codeValues b a.site (.pure args) (bound fixed a.text),refs?}
-  let value := if usesScopes && (word.contains '[' || word.contains '<') then value.map fun a =>
+  let value := if usesScopes && compoundType word then value.map fun a =>
       let refs := boundTypes args word fun n =>
         if n.contains '{' then composedName site args n else fixedName site args n
       {a with refs? := some refs} else value
@@ -631,7 +629,9 @@ private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thun
     (closed : Bool) (ty : String)
     (selected := fun name => f.parameters.any (fun p => p.key == name && !p.input.captured)) :=
   if Identifier.valid ty && !selected ty then ((b.providers f.file).nominal? ty).toList
-  else (fixedArgument b f.definitionId inputs.get closed ty).toList.flatMap (nominalRefs b.providers)
+  else
+    let item := if ty.front == '&' then ty.drop 1 else ty
+    (fixedArgument b f.definitionId inputs.get closed item).toList.flatMap (nominalRefs b.providers)
 
 /-- Follow the type of each layout query in source order. A forwarded
     expression and its type operands can come from different files. -/

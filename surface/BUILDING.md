@@ -695,6 +695,8 @@ For a change to a type or a default, also check each input’s
 can give different sizes when callers supply their own values.
 For a typed input, `argument` shows which explicit operand must fit
 the type, including a literal or a place in a generated worker.
+For `x:&T, syntax T=Item`, look for the borrowed `Item` in the type
+inventory even if the fragment’s file declares another type named `T`.
 In `expand Give(dst,sizeof<Pair<{T},u8>>(),..)`, the full query
 appears as one `argument`. Check the expansion’s `references` for
 `Pair` and the type selected by `{T}`.

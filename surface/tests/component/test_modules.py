@@ -745,6 +745,9 @@ pub signature Row n:Width
         self.assertEqual(after['aliases']['model.Width']['resolved']['kind'], 'u32')
         self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+        files['model.vive'] = 'type T = u8\n' + files['model.vive'].replace('input:T', 'input:&T')
+        self.assertEqual(after['aliases'], request('api', **fields)['aliases'])
+
     def test_a_syntax_parameter_shadows_an_import_in_a_capture_type(self):
         provider = """import first as Keys
 import second as Ink
