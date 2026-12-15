@@ -62,27 +62,60 @@ private def describe {v : C.Views.Foreign.Protocol} (a : Rendered.Views.Provider
     ("providers",encode a.product.providers.length),("regions",encode w.regions.length),
     ("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length)]
 
+open Rendered.Views in
+private theorem arithmeticUnit (h : Arithmetic.emit on (some fast) (.ok raw) = .ok x) :
+    x = {raw with unit := x.unit} := by
+  obtain ⟨y,hy,h⟩ := Result.bind_ok h
+  cases Except.ok.inj hy
+  cases take : Arithmetic.pick on raw <;> simp [take] at h
+  obtain ⟨mid,hm,hp⟩ := Profile.origin h
+  cases Except.ok.inj hm
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp take
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp hp
+  rfl
+
+open Rendered.Views in
+/-- Keep both projections. Reuse the ordinary worker only for the identical
+    disabled export, including the metadata preserved by both selections. -/
+private def ordinary (choices : List Optimization.Worker)
+    (on : Result (Region.Artifact req src tgt root (Arithmetic.emit true (some fast) (.ok raw))))
+    (built : Arithmetic.emit false (some fast) (.ok raw) = disabled) :
+    Result (Providers.Artifact req src tgt root disabled .ambient) :=
+  let check := fun act => Providers.read req src tgt root act choices .ambient
+  match on, disabled with
+  | .ok a, .ok d =>
+    let u := a.ordinary.product.unit
+    if same : d.unit.declarations = u.declarations ∧ d.unit.definitions = u.definitions then
+      have issued : d = Region.strip a.product := by
+        have units : d.unit = u := congr (congrArg C.TranslationUnit.mk same.1) same.2
+        rw [arithmeticUnit built,arithmeticUnit a.generated,units]
+        unfold u
+        rw [←a.stripped]
+        rfl
+      .ok (issued.symm ▸ a.ordinary)
+    else check (.ok d)
+  | _,act => check act
+
+open Rendered.Views in
 private def regionReport (g : Checked) (l : Native.Lowering) (root : String) (product : C.Export) (why : String) : Value :=
   let gap := unsupported g root none
-  let select := fun on fast => Rendered.Views.Arithmetic.emit on (some fast) (.ok product)
   let choices := Optimization.choices l
-  let off := fun fast => match Rendered.Views.Providers.read publicRequest g l.graph root (select false fast) choices .ambient with
-    | .ok a => (true,describe a [fast] (region := .disabled))
-    | .error e => (false,gap e)
-  let on := fun fast =>
-    let read := Rendered.Views.Region.read publicRequest g l.graph root (select true fast) choices
-    let report := match read with
+  let read := fun fast =>
+    let on := Region.read publicRequest g l.graph root (Arithmetic.emit true (some fast) (.ok product)) choices
+    let off := ordinary choices on rfl
+    let without := match off with
+      | .ok a => describe a [fast] (region := .disabled)
+      | .error e => gap e
+    let report := match on with
       | .ok a => describe a.ordinary [fast] (region := .enabled)
       | .error e => gap e
-    (read.toOption,report)
-  let (offCold,withoutCold) := off false
-  let (offHot,withoutHot) := off true
-  let (cold,withCold) := on false
-  let (hot,withHot) := on true
-  let all := match offCold && offHot, cold, hot with
-    | true,some a,some b => describe a.ordinary [false,true] (ViewNumeric.primitives b.ordinary.chain.image.all)
+    (if off.isOk then on.toOption else none,without,report)
+  let (cold,withoutCold,withCold) := read false
+  let (hot,withoutHot,withHot) := read true
+  let all := match cold,hot with
+    | some a,some b => describe a.ordinary [false,true] (ViewNumeric.primitives b.ordinary.chain.image.all)
         (ViewCopies.used b.ordinary.chain.image.all) .either
-    | _,_,_ => gap why
+    | _,_ => gap why
   let pair := fun size speed => Value.object [("sizeOrUnoptimized",size),("speed",speed)]
   withField (withField all "regionDisabled" (pair withoutCold withoutHot)) "regionEnabled" (pair withCold withHot)
 
