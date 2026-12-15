@@ -59,17 +59,12 @@ instance : FromJson Core.LoanExtent where
       else Core.LoanExtent.buffer <$> j.getObjValAs? Core.ObjectShape "buffer"
     | j => (Core.LoanExtent.fixed · none) <$> fromJson? j
 
-deriving instance ToJson, FromJson for Core.ObjectOp, Core.DestinationOp, Core.Operation, Core.ResidentCall
+deriving instance ToJson, FromJson for Core.ObjectOp, Core.DestinationOp, Core.ResidentCall
 
--- Stored bodies and admission keys encode the same physical instructions.
--- Reuse the generic operation dispatch in both clients.
 namespace Compiler.Package.InstructionCodec
+deriving instance ToJson, FromJson for Core.Operation
 
-@[noinline, nospecialize] scoped instance [ToJson S] [ToJson W] : ToJson (Core.Operation S W) :=
-  inferInstance
-
-@[noinline, nospecialize] scoped instance [FromJson S] [FromJson W] : FromJson (Core.Operation S W) :=
-  inferInstance
-
+-- Share operation dispatch between stored bodies and admission keys.
+attribute [noinline, nospecialize] instToJsonOperation instFromJsonOperation
 end Compiler.Package.InstructionCodec
 end Vive

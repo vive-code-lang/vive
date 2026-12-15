@@ -7,7 +7,6 @@ import Vive.JsonOutput
 
 /-! Reuse checked frames by their normalized inputs and record definitions. -/
 namespace Vive.Compiler.Package
-open scoped InstructionCodec
 open Core Lean
 
 def InputKey.record (r : Record) : Record :=

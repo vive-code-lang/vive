@@ -6,7 +6,7 @@ import Vive.Compiler.Package.MaskDeltas
 /-! Package transport for checked bodies, summaries and source headers. -/
 namespace Vive
 open Lean
-open scoped Compiler.Package.TreeCodec Compiler.Package.InstructionCodec
+open scoped Compiler.Package.TreeCodec
 
 deriving instance ToJson, FromJson for Core.Requirements.Property, Core.Requirements.IntegerLimit,
   Core.ProcInstance, Core.Requirements.Predicate, Core.Requirements.Origin, Core.Requirements.Use
