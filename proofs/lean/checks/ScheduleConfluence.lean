@@ -48,7 +48,7 @@ private def expected (slots : Slots) (m : Memory) :=
 
 private instance (s m) : Decidable (expected s m) := by unfold expected; infer_instance
 
-private def turns := 92
+private def turns := 99
 
 private def Behavior (p : Checked) :=
   ∃ q, p.findProc? "run" = some q ∧

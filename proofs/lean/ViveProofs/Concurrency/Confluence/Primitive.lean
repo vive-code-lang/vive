@@ -52,7 +52,7 @@ def Thread.write (f : Thread) : Option Field := do
 
 def apply (m : Memory) (e : Option Field) := e.elim m (·.apply m)
 
-def primitive (op : Op) := plain op || (op matches .byteStore ..)
+def primitive (op : Op) := plain op || (op matches .byteStore .. | .object (.reborrow ..))
 
 private theorem plain_record (pure_ : plain op) : record slots op = none := by cases op <;> first | contradiction | rfl
 
@@ -73,6 +73,15 @@ theorem transport (ok : primitive op) (ran : runOp policy slots m op = .ok out) 
     rw [plain_record ok]
     exact varies
   · cases op <;> try contradiction
-    exact store ran n
+    case byteStore => exact store ran n
+    case object op =>
+      cases op <;> try contradiction
+      case reborrow dst src =>
+        have local_ : LocalEffect (fun m => runOp policy slots m (.object (.reborrow dst src))) := by
+          simp only [runOp,objectOp]
+          exact next fun _ => localOk _ _
+        have varies := local_ n m
+        simp only [ran,Except.map] at varies
+        exact varies
 
 end ViveProofs.Concurrency.Confluence
