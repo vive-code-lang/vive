@@ -457,6 +457,9 @@ pub family Build kind leave
             self.assertFalse(changes("(x:word):word => x", setting))
             self.assertTrue(changes("(x):word => word(x)", setting))
         self.assertFalse(changes("(item) ok(=) err(=)\n    return"))
+        out = " cold(item?) -> item\n    item = 0\n    return"
+        self.assertTrue(changes(out))
+        self.assertFalse(changes(out.replace("item?", "item?:word")))
         self.assertTrue(changes(" x:word {slot}\n    return"))
         # A caller choosing fn makes derive, copy and forget three untyped inputs.
         self.assertTrue(changes(" x:word derive copy forget"))

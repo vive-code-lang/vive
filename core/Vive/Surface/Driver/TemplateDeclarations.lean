@@ -988,6 +988,9 @@ def selectedPattern? (body : Array String) (site keyword : Nat) (tokens : Thunk 
     (ctx : Thunk Source.Headers.Context) (defaults : Frame.PlaceTypes) : Option SelectedPattern := Id.run do
   let is_ := fun n key => (choose (keyword+n) #[key]).isSome
   let token := fun n => (tokens.get[keyword+n]?.map Token.text).getD ""
+  -- An arrow after the input group rules out a raw in/ok/err header.
+  if token 2 == "(" && (Frame.Logical.afterInputs? tokens.get (keyword+2)).any
+      (fun i => tokens.get[i]?.any (fun t => t.text == "->" || t.text == "=>")) then return none
   let row := body[site]!.toSubstring.trimLeft
   let next := fun (s : Substring) => (s.dropWhile (!·.isWhitespace)).trimLeft
   let tail := if keyword == 0 then row else if keyword == 1 then next row else next (next row)

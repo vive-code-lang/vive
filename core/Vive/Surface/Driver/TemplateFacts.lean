@@ -2077,24 +2077,12 @@ private def Region.setDefaults (r : Region) (j : Nat) (defaults : Frame.PlaceTyp
 private def Region.headingSettings (r : Region) (path : String) (defaults : Frame.PlaceTypes)
     (p? : Option SelectedPattern) (symbolic : Bool) (sample : Array Token) : List Nat := Id.run do
   if p?.any (·.inherits) then return r.settings
-  let head := sample[0]!
-  let masked := symbolic && head.text == "fn" &&
-    (Frame.Logical.afterInputs? sample (Frame.Logical.argumentStart sample)).any
-      (fun pos => sample[pos]?.any (·.text == "ok"))
-  let sample := if masked then sample.set! 0 {head with text := "proc"} else sample
-  -- Ordinary inputs and exits settle inheritance before building
-  -- a frame. Let the full reader handle masks and spliced groups.
-  let direct := sample[0]!.text == "fn" && sample[2]?.any (·.text == "(") &&
-    !sample.any (fun t => t.text == ".." || t.text == "%")
-  let sample := if direct then Frame.Logical.signaturePlaces sample 2 else sample
+  -- A signature admits both logical roles and explicit slot masks.
+  let sample := if symbolic && sample[0]!.text == "fn" then
+    sample.modify 0 (fun t => {t with text := "signature"}) else sample
   let read := fun d =>
-    if direct then
-      match Frame.Logical.readPorts d {path := path,tokens := sample,pos := 3,typeParams := d.parameters} with
-      | .ok ports _ => some (ports.failure.isEmpty && !ports.outputs.head?.any (·.ty.isEmpty))
-      | .error .. => none
-    else
-      (Frame.Logical.parseTokens path none sample r.env.signatures d).toOption.map fun h =>
-        h.failure.isEmpty && !h.needsResultType
+    (Frame.Logical.parseTokens path none sample r.env.signatures d).toOption.map fun h =>
+      h.failure.isEmpty && !h.needsResultType
   let roles := {defaults with defaultType := none}
   if !r.named.isEmpty && read {roles with named := {}} == some true then
     return r.modes

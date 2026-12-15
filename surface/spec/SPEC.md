@@ -842,8 +842,9 @@ frame, code family or table belongs to the instance that wrote the row.
 When a caller supplies `places` or `signature`, type arguments and fixed
 counts in that setting keep their lexical scope. Within a family body,
 the report follows the nearest `places:` default if a selected heading
-can inherit it, including for an anonymous inline result. A typed input
-or a vacant physical slot is independent of this default. A written input
+can inherit it, including for an anonymous inline result or an initially
+vacant result place in `proc f(x?) -> x`. A typed place or a bare physical
+slot in `proc f(x) ok(=) err(=)` is independent of this default. A written input
 type also supersedes a named signature role, including a caller-supplied
 `edit`. Adjacent typed groups retain each lexical annotation with or
 without commas.

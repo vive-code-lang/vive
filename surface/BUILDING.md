@@ -658,7 +658,9 @@ For `{setting}: Row<Lane>` with `setting` set to `places`, check both
 `Row` and `Lane` if a field, logical input or result takes that default.
 An inline `pub form worker(x:word) => 0` can inherit the result type. For a
 fixed array, also check the reported count, such as `Colors.len`.
-A vacant slot in `proc name(item) ok(=) err(=)` has no type to inherit.
+In `proc name(item?) -> item`, the initially vacant result place can
+inherit a type. Writing `item?:word` fixes its type. A bare physical
+slot in `proc name(item) ok(=) err(=)` has no type to inherit.
 For `..Colors:Lane` check the ordered labels
 from `Colors`. A variable collection keyword also keeps its indented rows.
 
