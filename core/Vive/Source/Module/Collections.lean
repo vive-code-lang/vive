@@ -31,7 +31,7 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (names : FileExpor
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
     let .ok d := Surface.Frame.FamilyColumns.read scope (expansion.elim #[] (·.sites)) r.toRow stop d | return state
     let d := expansion.elim d (locateDeclaration · d)
-    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state d names.codes | return state
+    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state d names.codes (pending := true) | return state
     return updated
 
 /-- Only lexical selections enter source lookup. Column cells use their

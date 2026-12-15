@@ -20,7 +20,7 @@ namespace Scope
 theorem owned_family (owner : TypeNames) (bound : owner.bindings[short]? = some key)
     (raw : Thunk Vive.Source.Declaration) (codes : Vive.Surface.Frame.Codes) :
     owner.getD short short = key ∧
-      ((CodeGroup.Attributes.source raw owner.bindings).scope codes).group? short =
+      ((CodeGroup.Attributes.source raw owner.bindings pending).scope codes).group? short =
         (codes.provider? key <|> codes.group? key) := by
   have present : ¬owner.bindings.isEmpty := by
     intro empty

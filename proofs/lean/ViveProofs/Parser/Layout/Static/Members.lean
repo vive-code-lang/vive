@@ -18,8 +18,8 @@ private def prepared (attrs : CodeGroup.Attributes) (row : Vive.Source.Line) :=
   let d := attrs.declaration
   let d := {d with body := #[d.body[0]!,row]}
   match attrs with
-  | .source .. => Frame.CodeColumns.qualify d id
-  | .compiled _ => .ok d
+  | .source _ _ true => Frame.CodeColumns.qualify d id
+  | _ => .ok d
 
 /-- The selected cell has the declared unsigned width and belongs to
     the row denoted by the member's assigned ordinal. -/

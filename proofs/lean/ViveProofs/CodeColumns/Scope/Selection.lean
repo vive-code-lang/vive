@@ -109,10 +109,10 @@ private theorem first (attrs : CodeGroup.Attributes) (body : Array Line)
       rw [take_head,head]
       change ∃ e, attrs.prepare {attrs.declaration with body := #[site]} = .ok e ∧
         columns d id = columns e id
-      cases attrs with
-      | source => exact schemaOnly _ site rows run
-      | compiled =>
-        cases Except.ok.inj run
+      unfold CodeGroup.Attributes.prepare at run ⊢
+      split at run
+      · exact schemaOnly _ site rows run
+      · cases Except.ok.inj run
         exact ⟨_,rfl,columns_eq rfl (by simp)⟩
 
 /-- The schema determines the typed fields and their order. Preparing

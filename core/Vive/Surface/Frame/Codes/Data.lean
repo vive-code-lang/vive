@@ -9,18 +9,20 @@ import Vive.Surface.Frame.CodeColumns.Source
 /-! Code families, their imported rows and scoped member lookup. -/
 namespace Vive.Surface.Frame
 
+/-- Collected imports can expose cells before defaults and family
+    annotations are resolved. Checked and generated rows are ready. -/
 inductive CodeGroup.Attributes where
-  | source (rows : Thunk Source.Declaration) (names : Std.HashMap String String)
+  | source (rows : Thunk Source.Declaration) (names : Std.HashMap String String) (pending : Bool)
   | compiled (rows : Source.Declaration)
 
 def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declaration
-  | .source d _ => d.get
+  | .source d _ _ => d.get
   | .compiled d => d
 
 def CodeGroup.Attributes.prepare (attrs : CodeGroup.Attributes) (d : Source.Declaration) : Except String Source.Declaration :=
   match attrs with
-  | .source .. => CodeColumns.qualify d id
-  | .compiled _ => pure d
+  | .source _ _ true => CodeColumns.qualify d id
+  | _ => pure d
 
 /-- Right-to-left insertion keeps the first spelling in declaration order. -/
 def CodeGroup.namesByValue (entries : Array (String × Nat)) : Std.HashMap Nat String :=
@@ -132,7 +134,7 @@ def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Dec
     | .invalid e => .invalid e
   {codes with staticTables, direct := codes.direct.map fun _ group =>
     match group.attributes with
-    | some (.source d names) => group.withAttributes (.source (d.map locate) names)
+    | some (.source d names pending) => group.withAttributes (.source (d.map locate) names pending)
     | _ => group}
 
 def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
@@ -193,7 +195,7 @@ def Codes.inOwner (codes : Codes) (names : Std.HashMap String String) :=
 def CodeGroup.Attributes.scope (attrs : CodeGroup.Attributes) (codes : Codes) : Codes :=
   match attrs with
   | .compiled _ => codes
-  | .source _ names => codes.inOwner names
+  | .source _ names _ => codes.inOwner names
 
 def Codes.columnScope (codes : Codes) (d : Source.Declaration) :=
   match (codes.group? d.header.words[1]!).bind (·.attributes) with

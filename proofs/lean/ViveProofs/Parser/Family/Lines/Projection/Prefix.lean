@@ -22,7 +22,7 @@ open Vive.Surface.Frame.CodeColumns (declare schema?)
 
 structure Book (g : CodeGroup) : Prop where
   names : ∀ item ∈ g.members.toList, Single item.1
-  cells : ∀ a, g.attributes = some a → ∃ d names, a = .source d names ∧ Raw d.get.body
+  cells : ∀ a, g.attributes = some a → ∃ d names pending, a = .source d names pending ∧ Raw d.get.body
 
 def Books (codes : Library) :=
   (∀ key g, codes.group? key = some g → Book g) ∧
@@ -64,7 +64,7 @@ private theorem overlay {env : Library} (old : Books env) (valid : Book g) (k : 
   · cases hit; exact valid
   · exact old.1 _ _ hit
 
-theorem declared (old : Books env) (input : Raw d.body) (h : declare env d names = .ok (out,g)) : Books out := by
+theorem declared (old : Books env) (input : Raw d.body) (h : declare env d names pending = .ok (out,g)) : Books out := by
   unfold declare Library.declare at h
   split at h <;> try contradiction
   obtain ⟨_,_,h⟩ := bind_ok h
@@ -77,7 +77,7 @@ theorem declared (old : Books env) (input : Raw d.body) (h : declare env d names
     refine ⟨good.names,?_⟩
     intro a eq
     cases eq
-    exact ⟨_,_,rfl,input⟩
+    exact ⟨_,_,_,rfl,input⟩
 
 theorem Books.variant (old : Books env) (row : Line) (qualify : String → String) : Books (env.includeVariant row qualify) := by
   unfold Library.includeVariant

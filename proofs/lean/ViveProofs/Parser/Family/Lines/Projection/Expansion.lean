@@ -185,7 +185,7 @@ private theorem concat (h : Written xs) (init : Single s) : Single (xs.foldl (·
     is encoded before it is inserted into another physical row. -/
 private theorem rendered {token : String} (book : Book group) (attrs : group.attributes = some a)
     (h : Parser.Family.Projection.Rendered a d key token) : Single token := by
-  obtain ⟨_,_,rfl,_⟩ := book.cells _ attrs
+  obtain ⟨_,_,_,rfl,_⟩ := book.cells _ attrs
   obtain ⟨_,_,parts,_,_,_,values,rfl⟩ := h
   have valid : Written parts := by
     intro hex hit

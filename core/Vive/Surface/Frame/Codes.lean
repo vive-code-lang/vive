@@ -91,8 +91,9 @@ def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := 
 namespace CodeColumns
 open Source (Line Declaration)
 
-def declare (codes : Codes) (d : Declaration) (names : Std.HashMap String String := {}) : Except String (Codes × CodeGroup) :=
-  codes.declare d ((schema? d).map fun _ => .source (Thunk.pure d) names)
+def declare (codes : Codes) (d : Declaration) (names : Std.HashMap String String := {})
+    (pending := false) : Except String (Codes × CodeGroup) :=
+  codes.declare d ((schema? d).map fun _ => .source (Thunk.pure d) names pending)
 
 def addHeader (codes : Codes) (d : Declaration) : Except String Codes := do
   if (schema? d).isNone then return ← codes.add d

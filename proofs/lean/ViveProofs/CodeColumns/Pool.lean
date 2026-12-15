@@ -92,8 +92,8 @@ theorem window (fits : parts.flatten.length < 2^64) (hit : parts[i]? = some data
   exact ByteWindow.of_offsets h length decoded enough fmt load hit
 
 private theorem pair (h : Valid codes fields r) (live : j < fields.size)
-    (bytes : fields[j]!.encoding = .bytes) (src doc names) :
-    ∃ data, ByteCell (.source src names) j r.source data ∧ ByteCell (.compiled doc) j r.header data := by
+    (bytes : fields[j]!.encoding = .bytes) (src doc names pending) :
+    ∃ data, ByteCell (.source src names pending) j r.source data ∧ ByteCell (.compiled doc) j r.header data := by
   have meaning := h.cell live
   simp only [Meaning,bytes] at meaning
   obtain ⟨data,lit,encoded⟩ := meaning
@@ -108,18 +108,18 @@ private theorem pair (h : Valid codes fields r) (live : j < fields.size)
     the same bytes. Both readers therefore construct the same pool. -/
 theorem exported_column (schema : Schema d layout) (read : CodeColumns.columns d locate = .ok fields)
     (emitted : CodeColumns.elaborate codes d locate = .ok out) (live : j < fields.size)
-    (bytes : fields[j]!.encoding = .bytes) (names) :
+    (bytes : fields[j]!.encoding = .bytes) (names pending) :
     ∃ doc parts, out[0]? = some doc ∧
-      ByteRows (.source (.pure d) names) j parts ∧ ByteRows (.compiled doc) j parts := by
+      ByteRows (.source (.pure d) names pending) j parts ∧ ByteRows (.compiled doc) j parts := by
   obtain ⟨rows,valid,done⟩ := materialized schema read emitted
   let doc := {d with body := (d.body[0]! :: rows.map Material.header).toArray}
   have both (ms : List Material) (good : ∀ r ∈ ms, Valid codes fields r) :
-      ∃ parts, Matches (ByteCell (.source (.pure d) names) j) (ms.map Material.source) parts ∧
+      ∃ parts, Matches (ByteCell (.source (.pure d) names pending) j) (ms.map Material.source) parts ∧
         Matches (ByteCell (.compiled doc) j) (ms.map Material.header) parts := by
     induction ms with
     | nil => exact ⟨[],.nil,.nil⟩
     | cons r tail ih =>
-      obtain ⟨p,src,arch⟩ := pair (good r (by simp)) live bytes (.pure d) doc names
+      obtain ⟨p,src,arch⟩ := pair (good r (by simp)) live bytes (.pure d) doc names pending
       obtain ⟨parts,a,b⟩ := ih (fun r hr => good r (.tail _ hr))
       exact ⟨p::parts,.cons src a,.cons arch b⟩
   obtain ⟨parts,src,arch⟩ := both rows valid.2

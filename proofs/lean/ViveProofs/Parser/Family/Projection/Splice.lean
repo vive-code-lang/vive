@@ -85,8 +85,8 @@ def Single (attrs : CodeGroup.Attributes) (index : Nat) (d : Vive.Source.Declara
   ∃ row, attrs.declaration.body[index+1]? = some row ∧
     let choice := {attrs.declaration with body := #[attrs.declaration.body[0]!,row]}
     match attrs with
-    | .source .. => Vive.Surface.Frame.CodeColumns.qualify choice id = .ok d
-    | .compiled _ => d = choice
+    | .source _ _ true => Vive.Surface.Frame.CodeColumns.qualify choice id = .ok d
+    | _ => d = choice
 
 theorem single (h : Vive.Surface.Frame.CodeColumns.readRow attrs table index = .ok d) : Single attrs index d := by
   unfold Vive.Surface.Frame.CodeColumns.readRow at h
@@ -95,7 +95,7 @@ theorem single (h : Vive.Surface.Frame.CodeColumns.readRow attrs table index = .
   rename_i row item
   refine ⟨row,item,?_⟩
   cases attrs with
-  | source => exact h
+  | source _ _ pending => cases pending <;> first | exact h | cases h; rfl
   | compiled => cases h; rfl
 
 private theorem ordinal (h : CodeGroup.value group family key = .ok index) :
@@ -198,7 +198,7 @@ theorem rewritten (h : spliceRow scope path row = .ok result) : Rewritten scope 
 def ByteCell (j : Nat) (row : Vive.Source.Line) (data : List UInt8) :=
   ∃ raw, row.words[j+1]? = some raw ∧ Grammar.ByteCells.Literal raw data
 
-private theorem source_parts (h : Matches (Payload (.source decl names) j) rows parts) :
+private theorem source_parts (h : Matches (Payload (.source decl names pending) j) rows parts) :
     ∃ values : List (List UInt8), Matches (ByteCell j) rows values ∧ parts = values.map Text.Hex.encode := by
   induction h with
   | nil => exact ⟨[],.nil,rfl⟩
@@ -208,7 +208,7 @@ private theorem source_parts (h : Matches (Payload (.source decl names) j) rows 
     exact ⟨data::rest,.cons ⟨_,cell,parsed⟩ matched,rfl⟩
 
 /-- A source splice decodes to the selected cells' bytes in row order. -/
-theorem Rendered.source_bytes {name token : String} (h : Rendered (.source decl names) d name token) :
+theorem Rendered.source_bytes {name token : String} (h : Rendered (.source decl names pending) d name token) :
     ∃ cs j, ∃ values : List (List UInt8),
       Vive.Surface.Frame.CodeColumns.columns d id = .ok cs ∧
       cs[j]?.map Column.name = some name ∧ cs[j]!.encoding = .bytes ∧

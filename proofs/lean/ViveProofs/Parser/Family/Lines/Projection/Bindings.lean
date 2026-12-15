@@ -78,8 +78,13 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
     obtain ⟨⟨key,i⟩,at_,rfl⟩ := List.mem_map.mp mem
     exact List.forall_mem_cons.mpr ⟨ok.names _ at_,by simpa using number i⟩
   rename_i a hit
-  obtain ⟨src,names,rfl,clean⟩ := ok.cells a hit
-  obtain ⟨_,qual,h⟩ := bind_ok h
+  obtain ⟨src,names,pending,rfl,clean⟩ := ok.cells a hit
+  obtain ⟨d,qual,h⟩ := bind_ok h
+  have items : Items d := by
+    cases pending
+    · cases Except.ok.inj qual
+      exact fun _ hit => clean _ (List.mem_of_mem_drop hit)
+    · exact qualify_items clean qual
   obtain ⟨fields,_,h⟩ := bind_ok h
   dsimp only at h
   split at h <;> try contradiction
@@ -88,7 +93,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   obtain ⟨i,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp mem)
   obtain ⟨⟨name,_⟩,hit,entry⟩ := Vive.Core.Result.mapIdxM_source h idx
   have first := ok.names _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit))
-  have data := raw (qualify_items clean qual) i
+  have data := raw items i
   dsimp only at entry
   split at entry <;> try contradiction
   obtain ⟨rest,vs,same⟩ := (CodeColumns.readCells_iff ..).mp entry
