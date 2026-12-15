@@ -1832,6 +1832,12 @@ whose types are aliases or parameters. In
 retain their earlier values. The edits remain visible to the caller
 on either exit of `combine`.
 
+In a result call, a scalar value input can name a place also passed for
+edit. For `fn step(previous:word, edit n:word):word`, `step(n, edit n)?`
+saves the value of `n` at the first operand. The same rule applies when
+a lexical worker edits a captured scalar. A live loan of `n` still
+prevents the edit.
+
 An unmarked input supplies a value to an editable physical slot in a
 result call when its type is known to be scalar. This includes a parameter
 bounded by `integer` or `float`. An unbounded parameter or one

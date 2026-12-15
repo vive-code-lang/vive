@@ -629,6 +629,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let buffers := scope.inputViews ctx
     let authored := args.map Input.term
     let original := bufferArguments buffers fields authored
+    let grants := if complete then {} else
+      InputEdits.editSlots scope.names.place authored.toArray ((ctx.localCalls[c.target.text]?.map (·.actuals)).getD [])
     let st ← get
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
@@ -666,7 +668,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           actual := actual.push ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
-      let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
+      let later := pending > 0 || (cuts?.isSome && arg.window?.isSome) ||
+        InputEdits.savedRead grants scope.names.place ctx.calls f arg.term
       if scan && arg.window?.isSome then
         views := Surface.Frame.WorkerField.edits authored.toArray
         scan := false

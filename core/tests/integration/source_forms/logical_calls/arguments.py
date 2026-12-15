@@ -6,6 +6,28 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class Arguments(Caller):
+    def test_scalar_reads_around_explicit_and_captured_edits(self):
+        source = """fn step<T:integer>(edit n:T, first:T, middle:word, val last:T):word
+  n +%= 1
+  guard n != 0
+  return word(first) +% middle +% word(last)
+fn pair<T:integer>(val n:T):word
+  next := fn(old:T):word
+    n +%= 1
+    return word(old) +% word(n)
+  match try step(edit n, n, next(n)?, n)
+    ok(value) => return value +% word(n)
+    err => return 1000 +% word(n)
+pub fn caller(x:u8):word => pair(x)?
+"""
+        fn = self.export(source, [c.c_uint8])
+        assert observe(fn, 5)[0] == 29
+        assert observe(fn, 254)[0] == 1000
+        assert observe(fn, 255)[0] == 511
+        self.check_framed("sourceOwnership", "sourceEvaluation", "selectedExecution")
+        self.source.write_text(source.replace("old:T", "old:&T"))
+        self.assert_rejected([VIVE, "check", self.source], "'n' has a live read")
+
     def test_lent_scalar_inputs_keep_the_referent_on_both_exits(self):
         source = """fn stage<T:integer>(p:&T, val k:T, n:T):word
   k +%= 1

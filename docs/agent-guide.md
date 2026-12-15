@@ -272,7 +272,7 @@ Only a failed `peek` read yields 256. Overflow and invalid prefixes propagate be
 
 ### Evaluate once, publish deliberately
 
-Calls read scalar values and `val` inputs left to right and release saved copies on either exit. Edit first to pass the new value. For an editable physical scalar slot, `out := f(x)?` passes the value. Use `out := f(edit x)?` or `invoke f(x, out)?` to pass the place.
+Calls read scalars and `val` inputs left to right and release copies on either exit. In `f(x, edit x)?` the first input keeps its value. An editable physical scalar slot gets the value with `f(x)?` and the place with `f(edit x)?` or `invoke f(x, out)?`.
 
 Tuples stage values, so `a b = b a` swaps. `set r(...)` writes in sequence. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals or publish progress on both exits.
 

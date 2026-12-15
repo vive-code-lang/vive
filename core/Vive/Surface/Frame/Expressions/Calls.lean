@@ -350,6 +350,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut views := shared.fields
   let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
+  let s ← get
+  let grants := if complete then {} else
+    InputEdits.editSlots s.path args ((s.localCalls[t.text]?.map (·.actuals)).getD [])
   let last ← lastInputEdit args id
   -- A later worker can edit a cut. Capture it once for the whole group.
   let lastCut := if captures?.isSome then args.size else last
@@ -479,7 +482,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       if let some v ← eval.application? arg hint none then return v
       let ty ← hint.elim (bindingType arg) pure
       eval.value arg (some (← freshSlot ty))
-    let slot ← inputSlot operand (detach || i < last)
+    let slot ← inputSlot operand (detach || i < last || InputEdits.savedRead grants prior.path prior.calls f a)
     let v := slot.1
     let literal := !complete && detach && v.front.isDigit
     let mut snap? := if literal then some "word" else none

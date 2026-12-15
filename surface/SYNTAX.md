@@ -499,6 +499,9 @@ last inputs see the clock before and after the edit. This also applies
 if you name its type with `type Tick = word`, pass it through a generic
 procedure, or change a slice boundary in a later argument. A record
 passed by `val` also keeps its earlier field values.
+In `tick(clock, edit clock)?` the first input keeps the scalar value
+while the worker edits its place. A lexical worker that captures and
+edits `clock` can receive its current value with `tick(clock)?`.
 When an edit requires saving a generic value, Vive infers that its type
 must support copying. If it owns storage and you want to pass its
 updated contents, finish the edit first. Other inputs can still borrow

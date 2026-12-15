@@ -69,9 +69,27 @@ private def owner? : Expr → Option Token
   | _ => none
 
 private def place? (path : String → String) (e : Expr) : Option String :=
-  match fieldPath e with
-  | (.name t,fields) => some (path (".".intercalate (t.text :: fields)))
-  | (base,_) => (owner? base).map fun t => path t.text
+  if let .name t := e then some (path t.text) else
+    match fieldPath e with
+    | (.name t,fields) => some (path (".".intercalate (t.text :: fields)))
+    | (base,_) => (owner? base).map fun t => path t.text
+
+/-- In a result call an unmarked scalar names a value even when the
+    worker edits its place through another input or a lexical capture. -/
+def editSlots (path : String → String) (args : Array Expr)
+    (hidden : List (String × CallMode)) : Std.HashSet String := Id.run do
+  let mut slots : Std.HashSet String := {}
+  for a in args do
+    if let .unary {text := "edit", ..} place := a then
+      if let some n := place? path place then slots := slots.insert n
+  for (n,m) in hidden do
+    if m == .edit then slots := slots.insert n
+  return slots
+
+@[inline] def savedRead (edits : Std.HashSet String) (path : String → String)
+    (calls : Callables) (f : Source.Formal) : Expr → Bool
+  | .name t => !edits.isEmpty && edits.contains (path t.text) && !f.type.any calls.reborrows
+  | _ => false
 
 /-- A read input keeps its descriptor on both exits. An exclusive
     window still grants write access to its backing storage. -/
