@@ -6,19 +6,17 @@ import Vive.Core.TypeBindings
 namespace Vive.Core
 
 /-- Raw bytes and typed u8 descriptors both index individual octets. -/
-def Ty.isOctetView : Ty → Bool
-  | .bytes | .mutbytes | .view _ .octet => true
-  | _ => false
+def Ty.isOctetView (t : Ty) := t.viewsElement .octet && t.packedFormat?.isNone
 
 /-- An octet range can acquire a packed format. An existing format
     and other element types must agree. Access can only decrease. -/
 def Ty.lendsView (actual formal : Ty) :=
-  let layout := match actual,formal with
-    | .view _ a, .view _ b => a == b
-    | .packedBytes _ a, .packedBytes _ b => a == b
-    | a, .bytes | a, .mutbytes | a, .packedBytes .. | a, .view _ .octet => a.isOctetView
-    | _, _ => false
-  layout && (!formal.isExclusiveView || actual.isExclusiveView)
+  let units := match actual with
+    | .view _ t => formal.viewsElement t
+    | _ => formal.viewsElement .octet
+  actual.isWindow && units &&
+    actual.packedFormat?.all (fun fmt => formal.packedFormat?.any (fmt == ·)) &&
+    (!formal.isExclusiveView || actual.isExclusiveView)
 
 def Ty.acceptsCallArg (formal actual : Ty) :=
   actual == formal || actual.lendsView formal
@@ -36,13 +34,12 @@ def Ty.acceptsWholeLoan (target parent : Ty) : Bool :=
   | .slice t, s => s.sliceElement? == some t
   | _, _ => (target.isByteView && target.acceptsByteWindow parent) || parent.lendsView target
 
-private theorem Ty.octet_window (h : Ty.isOctetView t) : t.isWindow := by
-  unfold isOctetView at h
-  split at h <;> first | contradiction | rfl
-
 theorem Ty.lends_windows (h : Ty.lendsView actual formal) : actual.isWindow ∧ formal.isWindow := by
-  have same := (Bool.and_eq_true_iff.mp h).1
-  split at same <;> first | exact ⟨rfl,rfl⟩ | exact ⟨octet_window same,rfl⟩ | contradiction
+  simp only [Ty.lendsView,Bool.and_eq_true] at h
+  obtain ⟨a,b⟩ := h.1.1
+  refine ⟨a,?_⟩
+  split at b <;> unfold Ty.viewsElement at b <;> split at b <;>
+    first | rfl | simp [Ty.isWindow,(Bool.and_eq_true_iff.mp b).2]
 
 theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
     (dst.isWindow ∧ src.isWindow) ∨ (dst = .span ∧ src = .span) ∨
