@@ -62,39 +62,32 @@ private theorem graph (hit : expand roots next = .ok out) :
   exact ⟨seen,ran,by rw [eq]; exact collected next seen⟩
 
 private theorem propagate (ran : reachableFromRoots roots (Children next) = .ok seen) (rows : Collected next seen g) :
-    ∃ keys, dependents g.edges g.conflicts = .ok keys ∧ ∀ i, i ∈ keys ↔ Reached roots next i ∧ Conflict next i := by
-  classical
-  let allowed := seen.filter fun i => decide (Conflict next i)
-  have hit k : k ∈ allowed ↔ k ∈ seen ∧ Conflict next k := by simp [allowed]
+    i ∈ Dependents.members g.edges g.conflicts ↔ Reached roots next i ∧ Conflict next i := by
   obtain ⟨_,reached,_⟩ := reachableFromRoots_exact ran
-  have base : g.conflicts ⊆ allowed := by
-    intro k val
-    obtain ⟨m,end_⟩ := (rows.stopped _).mp val
-    exact (hit _).mpr ⟨m,.direct end_⟩
-  have step : ∀ k j, (k,j) ∈ g.edges → j ∈ allowed → k ∈ allowed := by
-    intro k j e yes
-    obtain ⟨m,via⟩ := (rows.forwarded _ _).mp e
-    exact (hit _).mpr ⟨m,.forwarded via ((hit _).mp yes).2⟩
-  obtain ⟨list,done,subset⟩ := dependents_least base step
-  refine ⟨list,done,fun i => ⟨?_,?_⟩⟩
-  · intro m
-    obtain ⟨s,c⟩ := (hit _).mp (subset m)
-    exact ⟨(reached _).mp s,c⟩
+  obtain ⟨start,step⟩ := Dependents.closed g.edges g.conflicts
+  constructor
+  · intro hit
+    refine Dependents.generated (P := fun k => Reached roots next k ∧ Conflict next k) hit ?_ ?_
+    · intro k val
+      obtain ⟨m,end_⟩ := (rows.stopped _).mp val
+      exact ⟨(reached _).mp m,.direct end_⟩
+    · intro k j e child
+      obtain ⟨m,via⟩ := (rows.forwarded _ _).mp e
+      exact ⟨(reached _).mp m,.forwarded via child.2⟩
   · rintro ⟨reports,error⟩
     induction error with
     | @direct k b =>
-      exact (dependents_closed done).1 ((rows.stopped k).mpr ⟨(reached _).mpr reports,b⟩)
+      exact start _ ((rows.stopped k).mpr ⟨(reached _).mpr reports,b⟩)
     | @forwarded k _ e _ ih =>
       have edge := (rows.forwarded k _).mpr ⟨(reached _).mpr reports,e⟩
-      exact (dependents_closed done).2 _ _ edge (ih (.step reports rfl e))
+      exact step _ _ edge (ih (.step reports rfl e))
 
 theorem affected_iff (hit : affected roots next = .ok keys) :
     i ∈ keys ↔ Reached roots next i ∧ Conflict next i := by
   obtain ⟨g,ok,used⟩ := Result.bind_ok hit
   obtain ⟨_,ran,rows⟩ := graph ok
-  obtain ⟨_,done,yes⟩ := propagate ran rows
-  cases Except.ok.inj (done.symm.trans used)
-  exact yes i
+  cases Except.ok.inj used
+  exact propagate ran rows
 
 def Finite (roots : List Formal) (next : Outgoing) :=
   ∃ available : List Formal, roots ⊆ available ∧ ∀ k ∈ available, ∀ c, Forward next k c → c ∈ available
@@ -114,12 +107,10 @@ theorem affected_ok (roots : List Formal) (next : Outgoing) :
   · rintro ⟨all,seeds,closed⟩
     obtain ⟨seen,ran⟩ := (admits_iff_finite_solution (callees := Children next)).mpr
       ⟨all,fun _ h => seeds h,fun k m => ⟨_,rfl,closed k m⟩⟩
-    obtain ⟨out,ex,_,value⟩ := foldFromRoots_of_order (inspect := fun k => (k,next k))
+    obtain ⟨out,ex,_⟩ := foldFromRoots_of_order (inspect := fun k => (k,next k))
       (getCalls := fun row => .ok (row.2.getD [])) (add := UsesGraph.add) (start := {}) ran
-    obtain ⟨keys,done,_⟩ := propagate ran (g := out.value) (by rw [value]; exact collected next seen)
-    refine ⟨keys,?_⟩
     unfold affected
     rw [ex]
-    exact done
+    exact ⟨_,rfl⟩
 
 end ViveProofs.Packages.BankWrites

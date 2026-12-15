@@ -175,6 +175,10 @@ uses the set of callers reached from native faults and active fault sites.
 `Faults.potential` also includes inactive sites. Neither closure
 predicts that a particular execution will fault.
 
+[Spawn authority](../../core/Vive/Core/Check/Spawn/Closure.lean) follows
+calls and method dispatches. [Bank write masks](ViveProofs/Packages/BankWrites/Masks.lean)
+list the demanded positions that lead to a bank conflict, in formal order.
+
 ### Worker schedules and waits
 
 #### Protocol grants

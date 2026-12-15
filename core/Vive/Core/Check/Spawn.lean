@@ -11,17 +11,16 @@ def roots (p : Checked) := p.procs.filterMap fun q => if direct q then some q.de
 
 /-- A declaration can require authority even if its current implementation
     never launches. Dispatch, callbacks and ordinary calls all convey it. -/
-def required (p : Checked) : Result (List String) := do
+def required (p : Checked) : Result (Std.HashSet String) := do
   let start := roots p
-  if start.isEmpty then return []
+  if start.isEmpty then return {}
   let bindings := (CallPolicy.Methods.collect p.methods).2
   let (_,edges) ← CallPolicy.collect (fun _ s => pure s) p.procs () bindings
-  dependents edges start
+  return Dependents.members edges start
 
 def check (p : Checked) : Result Unit := do
-  let names ← required p
-  if names.isEmpty then return
-  let needed := Std.HashSet.ofList names
+  let needed ← required p
+  if needed.isEmpty then return
   let some q := p.procs.find? fun q =>
     q.decl.spawn? == some false && needed.contains q.decl.name | return
   throw (s!"{q.decl.location}: S_EFFECT: '{q.decl.sourceName}' requires " ++ "!{spawn}")

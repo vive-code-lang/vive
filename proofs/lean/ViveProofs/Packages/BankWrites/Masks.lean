@@ -32,23 +32,17 @@ theorem demand_iff : k ∈ demand p banked ↔ Demanded p banked k := by
     change (if s.ty.isView then some (parameter q,k.2) else none) = some k
     rw [if_pos ty,←eq]
 
-private theorem absent (m : Reached [] next k) : False := by
-  induction m with
-  | root h => cases h
-  | step _ _ _ ih => exact ih
-
-private theorem empty (next : Outgoing) : affected [] next = .ok [] := by
-  obtain ⟨keys,ok⟩ := (affected_ok _ _).mpr (show Finite [] next from ⟨[],by simp,by simp⟩)
-  rw [ok,List.eq_nil_iff_forall_not_mem.mpr fun _ m => absent ((affected_iff ok).mp m).1]
-
 def outgoing (p : Checked) (procs : Std.HashMap String CheckedProc) := next? p.methods (index procs)
 
 private theorem run (p : Checked) (procs) (banked) :
     byteBankWrites p procs banked = (affected (demand p banked) (outgoing p procs)).map fun keys =>
-      masks (demand p banked) (.ofList keys) := by
+      masks (demand p banked) keys := by
   unfold outgoing byteBankWrites
   cases demand p banked with
-  | nil => rw [empty]; rfl
+  | nil =>
+    obtain ⟨_,ok⟩ := (affected_ok [] (next? p.methods (index procs))).mpr ⟨[],by simp,by simp⟩
+    rw [ok]
+    rfl
   | cons q qs =>
     simp only [List.isEmpty_cons,Bool.false_eq_true,if_false,pure_bind]
     cases affected (q::qs) (next? p.methods (index procs)) <;> rfl
@@ -87,7 +81,7 @@ theorem ordered (ok : byteBankWrites p procs banked = .ok table) :
   apply filterMap_agree
   intro k m
   have root : Reached (demand p banked) (outgoing p procs) k := .root m
-  simp [Std.HashSet.contains_ofList,affected_iff h,root]
+  simp [← Std.HashSet.mem_iff_contains,affected_iff h,root]
 
 def Needs (p : Checked) (procs : Std.HashMap String CheckedProc) (banked : String → Bool) (name : String) (i : Nat) :=
   ∃ k, Demanded p banked k ∧ k.1.name = name ∧ k.2 = i ∧ Conflict (outgoing p procs) k

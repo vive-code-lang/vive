@@ -119,10 +119,10 @@ def UsesGraph.add (g : UsesGraph) (row : Formal × Option (List Formal)) : UsesG
 
 /-- Expand each demanded formal once, then propagate conflicts back
     to callers at the positions from which the bank was passed. -/
-def affected (roots : List Formal) (outgoing : Formal → Option (List Formal)) : Result (List Formal) := do
+def affected (roots : List Formal) (outgoing : Formal → Option (List Formal)) : Result (Std.HashSet Formal) := do
   let g ← Analysis.Reachable.foldFromRoots roots (fun k => (k,outgoing k)) (fun row => .ok (row.2.getD []))
     UsesGraph.add {}
-  dependents g.value.edges g.value.conflicts
+  return Dependents.members g.value.edges g.value.conflicts
 
 def masks (roots : List Formal) (selected : Std.HashSet Formal) : Std.HashMap String (List Nat) :=
   roots.foldr (fun k table =>
@@ -134,6 +134,6 @@ def byteBankWrites (p : Checked) (procs : Std.HashMap String CheckedProc) (banke
   if roots.isEmpty then return {}
   let tables := index procs
   let positions ← affected roots (next? p.methods tables)
-  return masks roots (.ofList positions)
+  return masks roots positions
 
 end Vive.Core.BankEffects

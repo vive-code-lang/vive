@@ -37,13 +37,15 @@ theorem required_iff (done : required p = .ok names) : n ∈ names ↔ Needs p n
     · simp
     · intro h
       induction h with
-      | local_ mem b => rw [←empty]; exact seeded.mpr ⟨_,mem,b,rfl⟩
-      | call _ _ ih | method _ _ ih => cases ih
+      | local_ mem b => simpa [empty] using seeded.mpr ⟨_,mem,b,rfl⟩
+      | call _ _ ih | method _ _ ih => simp at ih
   obtain ⟨⟨⟨⟩,es⟩,graph,solved⟩ := Result.bind_ok done
   have edges (a b) : (a,b) ∈ es ↔ CallPolicy.Methods.Dispatch p.methods a b ∨ Calls p.procs a b := by
     rw [collected graph,CallPolicy.Methods.dispatch_iff]
+  cases Except.ok.inj solved
   constructor
-  · apply dependents_generated solved (Needs p)
+  · intro hit
+    refine Dependents.generated (P := Needs p) hit ?_ ?_
     · intro a ha
       obtain ⟨q,mem,b,rfl⟩ := seeded.mp ha
       exact .local_ mem b
@@ -51,10 +53,10 @@ theorem required_iff (done : required p = .ok names) : n ∈ names ↔ Needs p n
       rcases (edges a b).mp e with h | h
       · exact .method h child
       · exact .call h child
-  · obtain ⟨start,step⟩ := dependents_closed solved
+  · obtain ⟨start,step⟩ := Dependents.closed es (roots p)
     intro h
     induction h with
-    | local_ mem b => exact start (seeded.mpr ⟨_,mem,b,rfl⟩)
+    | local_ mem b => exact start _ (seeded.mpr ⟨_,mem,b,rfl⟩)
     | call e _ ih => exact step _ _ ((edges _ _).mpr (.inr e)) ih
     | method e _ ih => exact step _ _ ((edges _ _).mpr (.inl e)) ih
 
@@ -62,15 +64,13 @@ theorem authorized (ok : check p = .ok ()) (mem : q ∈ p.procs) (h : Needs p q.
     q.decl.spawn? ≠ some false := by
   obtain ⟨names,done,ok⟩ := Result.bind_ok ok
   have hit := (required_iff done).mpr h
-  split at ok
-  · rename_i empty
-    simp [List.isEmpty_iff.mp empty] at hit
-  simp only [pure_bind] at ok
+  have used : ¬names.isEmpty := fun h => Std.HashSet.not_mem_of_isEmpty h hit
+  simp only [if_neg used] at ok
   split at ok
   · contradiction
   · rename_i none_
     have safe := List.find?_eq_none.mp (Option.eq_none_iff_forall_not_mem.mpr none_) q mem
-    simpa [hit] using safe
+    simpa [Std.HashSet.mem_iff_contains.mp hit] using safe
 
 end Vive.Core.Spawn
 
